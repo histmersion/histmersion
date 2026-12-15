@@ -11,6 +11,7 @@ import util.database.{SharedState, SharedTransactor}
 import io.github.iltotore.iron.constraint.any.Pure
 
 trait CoverCandidates:
+  def calibre(query: CoverCandidates.Query): Either[Problems, Vector[CoverCandidates.Keys]]
   def covers(query: CoverCandidates.Query): Either[Problems, Vector[CoverCandidates.Keys]]
   def illustrations(query: CoverCandidates.Query): Either[Problems, Vector[Asset.Source]]
 
@@ -22,8 +23,18 @@ object CoverCandidates:
   object Limit extends Newtype[Int, Pure]:
     private[covers] def first[A](limit: Limit, values: Vector[A]): Vector[A] = values.take(unwrap(limit).max(1))
 
+  type Calibre = Calibre.T
+  object Calibre extends Newtype[String, Pure]:
+    def numeric(id: Calibre): Option[Calibre] =
+      Option.when(unwrap(id).nonEmpty && unwrap(id).forall(character => character >= '0' && character <= '9'))(id)
+
   final case class Query(only: Option[Asset.Source], refresh: Refresh, limit: Limit)
-  final case class Keys(source: Asset.Source, isbn: Option[CoverChoice.Isbn], oclc: Option[CoverChoice.Oclc])
+  final case class Keys(
+      source: Asset.Source,
+      isbn: Option[CoverChoice.Isbn],
+      oclc: Option[CoverChoice.Oclc],
+      calibre: Option[Calibre]
+  )
   final case class Snapshot(
       figures: Set[Asset.Source],
       covers: Set[Asset.Source],
@@ -58,6 +69,15 @@ object CoverCandidates:
       )
     )
 
+  private def calibre(keys: Vector[Keys], state: Snapshot, query: Query): Vector[Keys] =
+    Limit.first(
+      query.limit,
+      ordered(keys).filter(key =>
+        query.only.forall(_ == key.source) && key.calibre.flatMap(Calibre.numeric).nonEmpty &&
+          (query.refresh == Refresh.Refresh || !state.covers(key.source))
+      )
+    )
+
   private def illustrations(keys: Vector[Keys], state: Snapshot, query: Query): Vector[Asset.Source] =
     Limit.first(
       query.limit,
@@ -74,6 +94,13 @@ object CoverCandidates:
       repository: Repository,
       sources: Sources
   ) extends CoverCandidates:
+    def calibre(query: Query): Either[Problems, Vector[Keys]] = transactor.readOnly(transactor.read {
+      for
+        keys <- sources.keys(query.only)
+        state <- repository.snapshot(query.only)
+      yield CoverCandidates.calibre(keys, state, query)
+    })
+
     def covers(query: Query): Either[Problems, Vector[Keys]] = transactor.readOnly(transactor.read {
       for
         keys <- sources.keys(query.only)
@@ -89,6 +116,11 @@ object CoverCandidates:
     })
 
   final class InMemory[S](state: SharedState[S], memory: Memory[S]) extends CoverCandidates:
+    def calibre(query: Query): Either[Problems, Vector[Keys]] = state.readOnly {
+      val current = state.get()
+      Right(CoverCandidates.calibre(memory.keys(current), snapshot(current), query))
+    }
+
     private def snapshot(current: S): Snapshot =
       val media = memory.media(current)
       def selected(role: MediaRole): Set[Asset.Source] = media.pictures

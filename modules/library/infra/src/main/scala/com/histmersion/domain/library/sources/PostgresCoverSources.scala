@@ -15,10 +15,11 @@ final class PostgresCoverSources extends CoverCandidates.Sources:
   def keys(only: Option[Asset.Source])(using ReadTx): Either[Problems, Vector[CoverCandidates.Keys]] =
     sql"""SELECT s.citekey,
       (SELECT min(i.value COLLATE "C") FROM source_identifiers i WHERE i.source_uid = s.uid AND i.scheme = 'isbn'),
-      (SELECT min(i.value COLLATE "C") FROM source_identifiers i WHERE i.source_uid = s.uid AND i.scheme = 'oclc')
+      (SELECT min(i.value COLLATE "C") FROM source_identifiers i WHERE i.source_uid = s.uid AND i.scheme = 'oclc'),
+      s.calibre_id
       FROM sources s WHERE ($only::text IS NULL OR s.citekey = $only::text)
       ORDER BY s.citekey COLLATE "C"
       """
-      .query[(Asset.Source, Option[CoverChoice.Isbn], Option[CoverChoice.Oclc])]
+      .query[(Asset.Source, Option[CoverChoice.Isbn], Option[CoverChoice.Oclc], Option[CoverCandidates.Calibre])]
       .rows
       .map(_.map(_.transformInto[CoverCandidates.Keys]))

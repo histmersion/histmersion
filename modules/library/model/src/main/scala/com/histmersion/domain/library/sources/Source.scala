@@ -546,7 +546,8 @@ object Source:
           AssetName
             .ordered(state.oclcs.getOrElse(source.uid, Vector.empty).map(AssetName.lift.carried(_)))
             .headOption
-            .map(CoverChoice.Oclc.lift.carried(_))
+            .map(CoverChoice.Oclc.lift.carried(_)),
+          source.calibre.map(CoverCandidates.Calibre.lift.carried(_))
         ).transformInto[CoverCandidates.Keys]
       )
 
