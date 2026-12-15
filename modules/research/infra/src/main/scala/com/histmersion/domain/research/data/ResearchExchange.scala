@@ -51,35 +51,30 @@ final class ResearchExchange(
   def materialized(request: MergePlanner.Request, detached: PlanRules.Detached): Either[Problems, PlanRun] =
     detached match
       case captured: ResearchExchange.Captured =>
-        val encoding = ResearchExchange.Encoding(codec)
         val snapshot = captured.snapshot
         for
           incoming <- read[ResearchLine.Article](request, Kind.Article.entry)
           incomingVersions <- read[ResearchLine.Version](request, Kind.ArticleVersion.entry)
           incomingAliases <- read[ResearchLine.Alias](request, aliases)
-          left <- traverse(snapshot.articles)(value => encoding.articleLine(ResearchLine.Article.of(value)))
-          right <- traverse(incoming)(encoding.articleLine)
-          leftVersions <- traverse(snapshot.versions)(value =>
-            encoding.versionLine(ResearchLine.Version.of(value, codec.sha256(Text.bytes(value.saved.version.body))))
+          run <- ResearchExchange.planned(
+            local = ResearchExchange.Snapshot(
+              snapshot.articles.map(ResearchLine.Article.of),
+              snapshot.versions.map(value =>
+                ResearchLine.Version.of(value, codec.sha256(Text.bytes(value.saved.version.body)))
+              ),
+              snapshot.aliases.map(ResearchLine.Alias.of),
+              snapshot.versions.groupMap(_.articleUid)(value =>
+                ArticlePlan.Version(
+                  value.mark.uid,
+                  value.saved.version.updated,
+                  ArticlePlan.Text(value.saved.version.body, codec.sha256(Text.bytes(value.saved.version.body)))
+                )
+              )
+            ),
+            incoming = ResearchExchange.Snapshot(incoming, incomingVersions, incomingAliases, Map.empty),
+            codec
           )
-          rightVersions <- traverse(incomingVersions)(encoding.versionLine)
-        yield
-          val history = snapshot.versions.groupMap(_.articleUid)(value =>
-            ArticlePlan.Version(
-              value.mark.uid,
-              value.saved.version.updated,
-              ArticlePlan.Text(value.saved.version.body, codec.sha256(Text.bytes(value.saved.version.body)))
-            )
-          )
-          ResearchPlan(
-            ResearchPlan.Sides(right = right, left = left),
-            ResearchPlan.Sides(right = rightVersions, left = leftVersions),
-            ResearchPlan
-              .Sides(right = incomingAliases.map(_.transformInto[ArticleExchange.Alias]), left = snapshot.aliases),
-            history,
-            encoding,
-            right
-          )
+        yield run
       case _ => Left(NonEmptyVector.one(MergeRule.Set.Refused.UnexpectedSnapshot))
 
   private def read[A: JsonValueCodec](request: MergePlanner.Request, name: Entry.Name): Either[Problems, Vector[A]] =
@@ -96,14 +91,6 @@ final class ResearchExchange(
             catch case _: JsonReaderException => Left(NonEmptyVector.one(Bundle.Refused.InvalidRecord(name, line)))
         yield found :+ parsed
     }
-
-  private def traverse[A, B](values: Vector[A])(read: A => Either[Problems, B]): Either[Problems, Vector[B]] =
-    values.foldLeft[Either[Problems, Vector[B]]](Right(Vector.empty))((done, value) =>
-      for
-        found <- done
-        next <- read(value)
-      yield found :+ next
-    )
 
   def metadata(scope: Bundle.Scope): Either[Problems, Carried.Metadata] = shared.readOnly {
     articles.snapshot.map { snapshot =>
@@ -232,6 +219,36 @@ final class ResearchExchange(
       .fold(refusal => throw IllegalStateException(refusal.toString), identity)
 
 object ResearchExchange:
+  final case class Snapshot(
+      articles: Vector[ResearchLine.Article],
+      versions: Vector[ResearchLine.Version],
+      aliases: Vector[ResearchLine.Alias],
+      history: Map[Id[Record], Vector[ArticlePlan.Version]]
+  )
+
+  def planned(local: Snapshot, incoming: Snapshot, codec: Bundle.Codec): Either[Problems, PlanRun] =
+    val encoding = Encoding(codec)
+    def rows[A, B](values: Vector[A])(read: A => Either[Problems, B]): Either[Problems, Vector[B]] =
+      values.foldLeft[Either[Problems, Vector[B]]](Right(Vector.empty))((done, value) =>
+        for found <- done; next <- read(value) yield found :+ next
+      )
+    for
+      left <- rows(local.articles)(encoding.articleLine)
+      right <- rows(incoming.articles)(encoding.articleLine)
+      leftVersions <- rows(local.versions)(encoding.versionLine)
+      rightVersions <- rows(incoming.versions)(encoding.versionLine)
+    yield ResearchPlan(
+      ResearchPlan.Sides(right = right, left = left),
+      ResearchPlan.Sides(right = rightVersions, left = leftVersions),
+      ResearchPlan.Sides(
+        right = incoming.aliases.map(_.transformInto[ArticleExchange.Alias]),
+        left = local.aliases.map(_.transformInto[ArticleExchange.Alias])
+      ),
+      local.history,
+      encoding,
+      right
+    )
+
   final private case class Captured(snapshot: ArticleExchange.Snapshot) extends PlanRules.Detached
   final private case class Encoding(codec: Bundle.Codec) extends ResearchPlan.Encoding:
     private def stamped(kind: Kind, payload: Bundle.Payload): Either[Problems, Bundle.Payload] =
