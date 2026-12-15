@@ -123,7 +123,7 @@ object NaturalEarth:
       coordinates <- value.asArray
       x <- coordinates.lift(0).flatMap(_.asNumber).flatMap(_.toDouble).filter(_.isFinite)
       y <- coordinates.lift(1).flatMap(_.asNumber).flatMap(_.toDouble).filter(_.isFinite)
-    yield Point(x, y)
+    yield Point(x = x, y = y)
 
   private def ring(value: Json): Vector[Point] = value.asArray.toVector.flatten.flatMap(point)
 
@@ -178,7 +178,7 @@ object NaturalEarth:
           .grouped(2)
           .collect { case Seq(start, end) => (start, end) }
           .maxByOption((start, end) => end - start)
-          .map((start, end) => Point((start + end) / 2.0, centre.y))
+          .map((start, end) => Point((start + end) / 2.0, y = centre.y))
           .orElse(points.headOption)
     }
 

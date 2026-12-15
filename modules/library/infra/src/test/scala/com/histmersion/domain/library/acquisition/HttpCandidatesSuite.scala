@@ -3,7 +3,6 @@ package domain.library.acquisition
 
 import domain.kernel.time.Year
 import kernel.Secret
-import plugin.api.{Http as PluginHttp, Plugin, UpstreamBudget}
 import util.http.{Header, Http, Response, Status}
 import util.runtime.Live
 import util.storage.Content
@@ -14,6 +13,10 @@ import java.time.{Clock, Instant, LocalDate, ZoneOffset}
 import java.util.concurrent.atomic.AtomicReference
 
 final class HttpCandidatesSuite extends FunSuite:
+  private def withheld: CoreQuota.Access = new CoreQuota.Access:
+    def search(): CoreQuota.Admission = CoreQuota.Admission.Withheld
+    def observe(reply: CoreQuota.Reply): Unit = ()
+
   private def clock: Clock = Clock.fixed(Instant.parse("2026-12-13T10:00:00Z"), ZoneOffset.UTC)
   private def settings: Scholarly.Settings = Scholarly.Settings(
     openalex = Scholarly.Address("http://zq.test/openalex"),
@@ -46,7 +49,7 @@ final class HttpCandidatesSuite extends FunSuite:
       settings,
       addresses,
       Live.fixed(None),
-      UpstreamBudget.Lender.withheld,
+      withheld,
       clock
     )
     val found: Vector[Work] = searching
@@ -67,13 +70,13 @@ final class HttpCandidatesSuite extends FunSuite:
       val _ = calls.updateAndGet(_ :+ Candidate.Index("core"))
       Right(Response(Status(200), Vector.empty, Content.utf8("{}")))
     )
-    val missing = HttpCandidates(http, settings, addresses, Live.fixed(None), UpstreamBudget.Lender.withheld, clock)
-    val withheld = HttpCandidates(
+    val missing = HttpCandidates(http, settings, addresses, Live.fixed(None), withheld, clock)
+    val unasked = HttpCandidates(
       http,
       settings,
       addresses,
       Live.fixed(Some(Secret(Header.Value("fixture")))),
-      UpstreamBudget.Lender.withheld,
+      withheld,
       clock
     )
     val watch = key(Candidate.Index("core"))
@@ -83,21 +86,20 @@ final class HttpCandidatesSuite extends FunSuite:
       Left(Vector(Searching.Problem.Unconfigured(Candidate.Index("core"))))
     )
     assertEquals(
-      withheld.read(watch, since, Searching.Limit(25)).left.map(_.toVector),
+      unasked.read(watch, since, Searching.Limit(25)).left.map(_.toVector),
       Left(Vector(Searching.Problem.Unasked(Candidate.Index("core"))))
     )
     assertEquals(calls.get(), Vector.empty)
 
   test("CORE reserves a search and reports Retry-After to the shared budget"):
-    val purposes = AtomicReference(Vector.empty[UpstreamBudget.Purpose])
-    val observed = AtomicReference(Vector.empty[Either[Plugin.Failure, PluginHttp.Answer]])
-    val budgets = new UpstreamBudget.Lender:
-      def budget(upstream: UpstreamBudget.Upstream): UpstreamBudget = new UpstreamBudget:
-        def take(purpose: UpstreamBudget.Purpose): Either[Plugin.Failure, Unit] =
-          val _ = purposes.updateAndGet(_ :+ purpose)
-          Right(())
-        def observe(answer: Either[Plugin.Failure, PluginHttp.Answer]): Unit =
-          val _ = observed.updateAndGet(_ :+ answer)
+    val purposes = AtomicReference(Vector.empty[CoreQuota.Purpose])
+    val observed = AtomicReference(Vector.empty[CoreQuota.Reply])
+    val budgets = new CoreQuota.Access:
+      def search(): CoreQuota.Admission =
+        val _ = purposes.updateAndGet(_ :+ CoreQuota.Purpose.Search)
+        CoreQuota.Admission.Allowed
+      def observe(answer: CoreQuota.Reply): Unit =
+        val _ = observed.updateAndGet(_ :+ answer)
     val searching = HttpCandidates(
       Http.scripted(_ =>
         Right(Response(Status(429), Vector(Header(Header.Name("Retry-After"), Header.Value("60"))), Content.utf8("{}")))
@@ -109,9 +111,9 @@ final class HttpCandidatesSuite extends FunSuite:
       clock
     )
     assert(searching.read(key(Candidate.Index("core")), LocalDate.parse("2026-01-01"), Searching.Limit(25)).isLeft)
-    assertEquals(purposes.get(), Vector(UpstreamBudget.Purpose.Search))
+    assertEquals(purposes.get(), Vector(CoreQuota.Purpose.Search))
     observed.get() match
-      case Vector(Left(Plugin.Failure.RateLimited(Some(seconds), headers))) =>
-        assertEquals(seconds, Plugin.Failure.Seconds(60L))
-        assert(headers.contains(PluginHttp.Header.Name("retry-after")))
+      case Vector(CoreQuota.Reply.Throttled(Some(seconds), headers)) =>
+        assertEquals(seconds, CoreQuota.HeaderValue("60"))
+        assert(headers.contains(CoreQuota.HeaderName("retry-after")))
       case other => fail(other.toString)

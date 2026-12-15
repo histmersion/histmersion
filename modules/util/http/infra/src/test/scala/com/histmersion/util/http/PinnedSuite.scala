@@ -207,8 +207,8 @@ final class PinnedSuite extends FunSuite:
         result
     val small = Client(
       client.agent,
-      client.connectTimeout,
-      client.readTimeout,
+      connectTimeout = client.connectTimeout,
+      readTimeout = client.readTimeout,
       Client.Streaming(Client.ChunkBytes(17), Client.HeadBytes(4096L))
     )
     val result = Http.open(small)(

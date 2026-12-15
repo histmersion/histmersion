@@ -1,13 +1,16 @@
-package com.histmersion.util.identity.stored
+package com.histmersion
+package util.identity.stored
+
+import domain.kernel.entity.Id
+import kernel.boundary.db.NewtypeDb.given
+import util.database.{Instance, Sql, TestDatabase}
+import util.database.Sql.{rows, written}
+import util.identity.{Alias, Origin, Record, Tombstone}
 
 import com.augustnagro.magnum.sql
-import com.histmersion.util.database.{Instance, Sql, TestDatabase}
-import com.histmersion.util.database.Sql.{rows, written}
-import com.histmersion.util.identity.{Alias, Origin, Record, Tombstone}
-import com.histmersion.domain.kernel.entity.Id
-import com.histmersion.kernel.boundary.db.NewtypeDb.given
-import java.time.{Clock, Instant, ZoneOffset}
 import munit.FunSuite
+
+import java.time.{Clock, Instant, ZoneOffset}
 
 final class IdentityTablesSuite extends FunSuite:
   private val origin = Id.v7[Origin](Instant.parse("2026-12-04T10:00:00Z"), Id.Random(high = 1L, low = 2L))
@@ -49,7 +52,7 @@ final class IdentityTablesSuite extends FunSuite:
           read,
           (
             Right(Vector(Origin(origin, Some(Origin.Label("here")), at))),
-            Right(Vector(Alias(retired, current, Record.Kind("source"), None, at))),
+            Right(Vector(Alias(retired = retired, current = current, Record.Kind("source"), None, at))),
             Right(Vector(Tombstone(retired, Record.Kind("event"), origin, at))),
             Right(Vector(Alias.Removed(Alias.Name("hittite2003"), current, origin, at)))
           )

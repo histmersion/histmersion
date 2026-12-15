@@ -190,8 +190,8 @@ final class BundleContractSuite extends FunSuite:
           settings.page,
           settings.chunk,
           Bundle.Bytes(1L),
-          settings.record,
-          settings.manifest
+          record = settings.record,
+          manifest = settings.manifest
         )
       )
       val changing = new Live[Bundle.Settings]:
@@ -299,8 +299,8 @@ final class BundleContractSuite extends FunSuite:
             before.schemaVersion,
             BundleEncoding.contentId(metadata, Bundle.Scope(None), files, Vector(blob)),
             before.instance,
-            before.since,
-            before.asOf,
+            since = before.since,
+            asOf = before.asOf,
             files,
             before.blobs,
             before.reference

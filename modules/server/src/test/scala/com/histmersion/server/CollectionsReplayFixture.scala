@@ -3,6 +3,7 @@ package server
 
 import config.plugins.PluginsConfig
 import config.settings.Layers
+import domain.kernel.entity.IdSource
 import kernel.boundary.text.Show.shown
 import util.http.{Http, Response, Status}
 import util.plugins.{PluginHost, PluginSet, ProviderCalled}
@@ -27,19 +28,19 @@ final class CollectionsReplayFixture(library: Root):
   def http: Http = Http.scripted { request =>
     val uri = URI.create(request.url.shown)
     val _ = requests.updateAndGet(_ :+ request.url.shown)
-    val body = Option(uri.getPath).getOrElse("") match
-      case "/advancedsearch.php" =>
+    val body = Option(uri.getPath) match
+      case Some("/advancedsearch.php") =>
         Content.utf8("""{"response":{"docs":[{"identifier":"zqbook"},{"identifier":"zqlent"}]}}""")
-      case "/metadata/zqbook" =>
+      case Some("/metadata/zqbook") =>
         Content.utf8(
           """{"metadata":{"title":"A Zq book","creator":"Ivy Zqbook","date":"1911","publisher":"Zq Press","description":"About Zqland."},"files":[{"name":"zqbook.pdf","format":"Text PDF","size":"12324"}]}"""
         )
-      case "/metadata/zqlent" =>
+      case Some("/metadata/zqlent") =>
         Content.utf8(
           """{"metadata":{"title":"Lent Zq","access-restricted-item":"true"},"files":[{"name":"zqlent.pdf","format":"Text PDF","size":"12324"}]}"""
         )
-      case "/download/zqbook/zqbook.pdf" => CollectionsReplayFixture.pdf
-      case other                         => fail(s"unexpected fixture HTTP request: $other")
+      case Some("/download/zqbook/zqbook.pdf") => CollectionsReplayFixture.pdf
+      case other                               => fail(s"unexpected fixture HTTP request: $other")
     Right(Response(Status(200), Vector.empty, body))
   }
 
@@ -53,7 +54,13 @@ final class CollectionsReplayFixture(library: Root):
       Right(Ran(ExitCode.Success, Content.utf8(CollectionsReplayFixture.books)))
     }
     val guarded = Guarded(Duration.ofSeconds(5L), TestComposition.clock, ProviderCalled.Journal.none)
-    PluginHost(guarded, PluginLog(_, PluginBoot.Logged), http, processes).generation(
+    PluginHost(
+      guarded,
+      PluginLog(_, PluginBoot.Logged),
+      http,
+      processes,
+      IdSource.counting(TestComposition.clock.instant())
+    ).generation(
       guarded.discover(getClass.getClassLoader),
       PluginsConfig.of(layers.resolved, Map.empty),
       PluginSet.empty,

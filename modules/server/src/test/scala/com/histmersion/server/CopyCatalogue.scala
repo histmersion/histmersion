@@ -14,6 +14,7 @@ import domain.catalogue.places.{
   PostgresPlaceRepository,
   PostgresPlaceScopeRepository
 }
+import domain.kernel.entity.IdSource
 import domain.kernel.grant.Granted
 import domain.kernel.principal.Principal
 import domain.kernel.time.Year
@@ -27,11 +28,14 @@ import util.settings.Access
 import util.storage.Content
 
 import org.ekrich.config.{ConfigFactory, ConfigValueFactory}
+import scribe.Logger
 import sttp.tapir.server.netty.NettyConfig
 import sttp.tapir.server.netty.sync.NettySyncServer
 
 import java.time.Duration
+import java.util.concurrent.TimeUnit
 
+import scala.concurrent.duration.Duration as ScalaDuration
 import scala.io.{Source, StdIn}
 
 object CopyCatalogue:
@@ -83,7 +87,13 @@ object CopyCatalogue:
       .toOption
       .get
     val pluginSettings = PluginHostConfig.settings(layers.resolved).toOption.get
-    val generation = PluginBoot(getClass.getClassLoader, pluginSettings, Map.empty, TestComposition.clock)
+    val generation = PluginBoot(
+      getClass.getClassLoader,
+      pluginSettings,
+      Map.empty,
+      TestComposition.clock,
+      IdSource.counting(TestComposition.clock.instant())
+    )
       .generation(layers.resolved, PluginSet.empty, PluginSet.Rebuild.Everything)(using outbound)
     val catalogues = RegisteredCatalogues(
       Live.fixed(generation),
@@ -126,23 +136,23 @@ object CopyCatalogue:
       )
     val options = composition.options
     val served = composition.served.toList
-    val requestTimeout = scala.concurrent.duration.Duration(
+    val requestTimeout = ScalaDuration(
       layers.resolved.getLong("histmersion.server.request-timeout-seconds"),
-      java.util.concurrent.TimeUnit.SECONDS
+      TimeUnit.SECONDS
     )
     val server =
       NettySyncServer(options, NettyConfig.default.requestTimeout(requestTimeout).idleTimeout(requestTimeout))
         .host("127.0.0.1")
         .port(port)
     val binding = summon[Scope].lending(server.addEndpoints(served).start())
-    println(s"M6 ready ${binding.port}")
+    Logger.root.info(s"M6 ready ${binding.port}")
     var line = Option(StdIn.readLine())
     while line.isDefined do
       if line.contains("drain") then
         given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
         given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
         val answer = composition.eventsRunner.drain()
-        println(s"M6 drained ${answer.isRight}")
+        Logger.root.info(s"M6 drained ${answer.isRight}")
       else throw IllegalArgumentException("unknown copy-proof instruction")
       line = Option(StdIn.readLine())
   }

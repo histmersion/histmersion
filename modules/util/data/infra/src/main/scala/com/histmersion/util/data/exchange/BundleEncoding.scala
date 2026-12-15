@@ -56,9 +56,8 @@ object BundleEncoding extends Bundle.Codec:
 
   private def encoded(json: Json): Vector[Byte] =
     val legacy = reference(json) { obj =>
-      Vector("placesDigest", "periodsDigest").foldLeft(obj) { (fields, name) =>
-        if fields(name).forall(_.isNull) then fields.add(name, Json.fromString("")) else fields
-      }
+      val missing = Vector("placesDigest", "periodsDigest").filter(name => obj(name).forall(_.isNull))
+      JsonObject(obj.fields.filterNot(field => missing.contains(field._1)) ++ missing.map(_ -> Json.fromString("")))
     }
     (writeToString(canonical(legacy)) + "\n").getBytes(UTF_8).toVector
 

@@ -33,7 +33,7 @@ final class LiveArchivesSuite extends FunSuite:
           val first = parent.path(Key("first"))
           val second = parent.path(Key("second"))
           val tools = parent.path(Key("absent-tools"))
-          val configuration = AtomicReference(settings(first, tools))
+          val configuration = AtomicReference(settings(directory = first, tools = tools))
           val live = new Live[Backup.Settings]:
             def current: Backup.Settings = configuration.get()
           val archives = LiveArchives(
@@ -60,7 +60,7 @@ final class LiveArchivesSuite extends FunSuite:
           val opened = archives.download(file).fold(problems => fail(problems.toString), identity)
           val secondFiles = Files.mount(Location.Backups, second).fold(problems => fail(problems.toString), identity)
           assertEquals(secondFiles.write(name, Content.utf8("PGDMP second")), Right(()))
-          configuration.set(settings(second, tools))
+          configuration.set(settings(directory = second, tools = tools))
           assertEquals(archives.list().map(_.map(_.bytes)), Right(Vector(Backup.Bytes(12L))))
           assertEquals(opened.next().map(_.map(Content.ofVector(_).text)), Right(Some("PGDMP fi")))
           val redirected = archives.download(file).fold(problems => fail(problems.toString), identity)

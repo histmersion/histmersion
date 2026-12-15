@@ -1,8 +1,12 @@
-package com.histmersion.util.runtime
+package com.histmersion
+package util.runtime
 
+import munit.FunSuite
+
+import java.time.Duration
 import java.util.concurrent.{CountDownLatch, TimeUnit}
 import java.util.concurrent.atomic.AtomicReference
-import munit.FunSuite
+
 import scala.caps.SharedCapability
 
 final class RuntimeSuite extends FunSuite:
@@ -22,7 +26,7 @@ final class RuntimeSuite extends FunSuite:
   test("a tick repeats after every period until its scope ends"):
     val ticked = CountDownLatch(3)
     Scope.supervised {
-      Scope.every(java.time.Duration.ofMillis(1L))(ticked.countDown())
+      Scope.every(Duration.ofMillis(1L))(ticked.countDown())
       assert(ticked.await(10, TimeUnit.SECONDS), "the tick did not repeat")
     }
 

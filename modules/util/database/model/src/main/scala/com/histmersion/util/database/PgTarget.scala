@@ -7,6 +7,10 @@ import util.nonempty.NonEmptyVector
 
 import io.github.iltotore.iron.constraint.any.Pure
 
+import java.net.InetSocketAddress
+
+import scala.util.Try
+
 object PgTarget:
   type Argument = Argument.T
   object Argument extends Newtype[String, Pure]:
@@ -32,7 +36,7 @@ object PgTarget:
     val port = Option.when(hasPort)(authority.drop(colon + 1))
     if !text.startsWith("jdbc:postgresql:") || name.isBlank || name.contains('/') ||
       authority.contains('@') || authority.contains(',') || port.exists(p =>
-        !p.toIntOption.exists(n => n > 0 && n <= 65535)
+        !p.toIntOption.exists(number => number > 0 && Try(InetSocketAddress.createUnresolved(host, number)).isSuccess)
       )
     then Left(NonEmptyVector.one(Refused.UnsupportedUrl))
     else

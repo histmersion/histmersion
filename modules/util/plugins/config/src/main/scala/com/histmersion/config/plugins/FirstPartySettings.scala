@@ -26,7 +26,7 @@ object FirstPartySettings:
   def readers(changed: Plan.Key): Set[Plugin.Info.Id] =
     val path = text(changed)
     all
-      .filter(_.paths.exists(declared => covers(text(declared), path)))
+      .filter(_.paths.exists(declared => covers(declared = text(declared), changed = path)))
       .map(_.plugin)
       .toSet
 

@@ -2,6 +2,7 @@ package com.histmersion
 package cli
 
 import config.plugins.{PluginHostConfig, PluginsConfig}
+import domain.kernel.entity.IdSource
 import plugin.api.Registry
 import util.http.{Http, HttpProblem}
 import util.nonempty.NonEmptyVector
@@ -27,10 +28,11 @@ object CollectionProviders:
       loader: ClassLoader,
       clock: Clock,
       logs: PluginLog.Sink,
+      names: IdSource,
       journal: ProviderCalled.Journal = ProviderCalled.Journal.none
   ): Either[ConfigDecodingError, CollectionProviders] =
     PluginHostConfig.settings(root).map { settings =>
-      registered(root, environment, loader, clock, logs, journal, settings, Processes.launching(settings.bounds))
+      registered(root, environment, loader, clock, logs, journal, settings, Processes.launching(settings.bounds), names)
     }
 
   def withLauncher(
@@ -40,11 +42,12 @@ object CollectionProviders:
       clock: Clock,
       logs: PluginLog.Sink,
       journal: ProviderCalled.Journal,
-      launcher: Processes^
+      launcher: Processes^,
+      names: IdSource
   ): Either[ConfigDecodingError, CollectionProviders] =
     PluginHostConfig
       .settings(root)
-      .map(settings => registered(root, environment, loader, clock, logs, journal, settings, launcher))
+      .map(settings => registered(root, environment, loader, clock, logs, journal, settings, launcher, names))
 
   private def registered(
       root: Config,
@@ -54,11 +57,12 @@ object CollectionProviders:
       logs: PluginLog.Sink,
       journal: ProviderCalled.Journal,
       settings: PluginHostConfig,
-      launcher: Processes^
+      launcher: Processes^,
+      names: IdSource
   ): CollectionProviders =
     val guarded = Guarded(settings.callSeconds.period, clock, journal)
     val outbound = Http.scripted(request => Left(NonEmptyVector.one(HttpProblem.Malformed(request.url))))
-    val host = PluginHost(guarded, PluginLog(_, logs), outbound, launcher)
+    val host = PluginHost(guarded, PluginLog(_, logs), outbound, launcher, names)
     val generation = host.generation(
       guarded.discover(loader),
       PluginsConfig.of(root, environment),

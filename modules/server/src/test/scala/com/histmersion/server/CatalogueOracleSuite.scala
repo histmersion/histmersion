@@ -37,6 +37,7 @@ import domain.catalogue.places.{
   PostgresPlaceRepository,
   PostgresPlaceScopeRepository
 }
+import domain.kernel.entity.IdSource
 import domain.kernel.grant.Granted
 import domain.kernel.principal.Principal
 import domain.kernel.time.Year
@@ -73,7 +74,7 @@ import hearth.kindlings.sconfigderivation.ConfigReader
 import io.github.iltotore.iron.constraint.any.Pure
 import munit.FunSuite
 import org.ekrich.config.ConfigValueFactory
-import sttp.client4.{basicRequest, DefaultSyncBackend}
+import sttp.client4.{asByteArrayAlways, basicRequest, DefaultSyncBackend}
 import sttp.model.{Method, Uri}
 import sttp.tapir.server.netty.sync.NettySyncServer
 
@@ -640,7 +641,7 @@ final class CatalogueOracleSuite extends FunSuite:
             val path = expected(0)
             val target =
               Uri.parse(s"http://127.0.0.1:${binding.port}/api/tiles/$path").getOrElse(fail(s"bad tile path $path"))
-            val response = basicRequest.get(target).response(sttp.client4.asByteArrayAlways).send(backend)
+            val response = basicRequest.get(target).response(asByteArrayAlways).send(backend)
             val bytes = response.body
             val sha = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes))
             val tag = response.header("etag").getOrElse("-")
@@ -648,7 +649,7 @@ final class CatalogueOracleSuite extends FunSuite:
               val conditional = basicRequest
                 .get(target)
                 .header("If-None-Match", s"W/$tag")
-                .response(sttp.client4.asByteArrayAlways)
+                .response(asByteArrayAlways)
                 .send(backend)
               assertEquals(conditional.code.code, 304, path)
               assertEquals(conditional.body.length, 0, path)
@@ -685,7 +686,9 @@ final class CatalogueOracleSuite extends FunSuite:
           assertEquals(
             verdicts.count {
               case CatalogueOracle.Verdict.Intended(reason) => reason.startsWith("owner-approved 2026-12-12:")
-              case _                                        => false
+              case CatalogueOracle.Verdict.Same | CatalogueOracle.Verdict.NotYet(_) |
+                  CatalogueOracle.Verdict.Written(_) =>
+                false
             },
             76
           )
@@ -886,7 +889,13 @@ final class CatalogueOracleSuite extends FunSuite:
           .toOption
           .get
         val pluginSettings = PluginHostConfig.settings(layers.resolved).toOption.get
-        val plugins = PluginBoot(getClass.getClassLoader, pluginSettings, Map.empty, TestComposition.clock)
+        val plugins = PluginBoot(
+          getClass.getClassLoader,
+          pluginSettings,
+          Map.empty,
+          TestComposition.clock,
+          IdSource.counting(TestComposition.clock.instant())
+        )
           .generation(layers.resolved, PluginSet.empty, PluginSet.Rebuild.Everything)(using outbound)
         val catalogues = RegisteredCatalogues(
           Live.fixed(plugins),
@@ -1059,12 +1068,16 @@ final class CatalogueOracleSuite extends FunSuite:
         Files.mount(Location.Scratch, Root.lift.parsed(Raw.of(tmp)).toOption.getOrElse(fail("no root"))) match
           case Left(problems) => fail(problems.toString)
           case Right(mounted) => mounted
-      put(scratch, "gaz-init/places/regions.json", SeedRegions)
-      put(scratch, "gaz-init/places/sites/sites.json", SeedSites)
-      put(scratch, "gaz-init/gazetteer/extracts.json", ManifestJson)
-      putResource(scratch, "gaz-extracts/geonames-fixture.ndjson.gz", "/gazetteer/geonames-fixture.ndjson.gz")
+      put(scratch, relative = "gaz-init/places/regions.json", text = SeedRegions)
+      put(scratch, relative = "gaz-init/places/sites/sites.json", text = SeedSites)
+      put(scratch, relative = "gaz-init/gazetteer/extracts.json", text = ManifestJson)
+      putResource(
+        scratch,
+        relative = "gaz-extracts/geonames-fixture.ndjson.gz",
+        resource = "/gazetteer/geonames-fixture.ndjson.gz"
+      )
       List("zzgaz_hittite.jsonld", "zzgaz_kultepe.tsv", "zzgaz_kultepe.meta.json").foreach { f =>
-        putResource(scratch, s"gaz-lpf/$f", s"/gazetteer/lpf/$f")
+        putResource(scratch, relative = s"gaz-lpf/$f", resource = s"/gazetteer/lpf/$f")
       }
       val periods =
         PeriodService(
@@ -1178,11 +1191,12 @@ final class CatalogueOracleSuite extends FunSuite:
           val step = oracleStep(name)
           assertEquals(gazText(text = actual, tmp = tmp).stripSuffix("\n"), step.body.stripSuffix("\n"), name)
         def jobStep(name: String, started: (Int, String)): Unit =
-          check(name, started._1, started._2)
+          check(name = name, started._1, actual = started._2)
           drainJobs()
           val id = parsed(started._2).asObject.flatMap(_("id")).flatMap(_.asString).getOrElse(fail("no job id"))
           val job = get(s"/api/jobs/$id")
-          if CatalogueOracle.isGazetteerSame(s"$name, the job") then check(s"$name, the job", job._1, job._2)
+          if CatalogueOracle.isGazetteerSame(s"$name, the job") then
+            check(name = s"$name, the job", job._1, actual = job._2)
         try
           CatalogueOracle.plan
             .collect {
@@ -1193,58 +1207,67 @@ final class CatalogueOracleSuite extends FunSuite:
             .foreach { step =>
               def once(call: => (Int, String), name: String): Unit =
                 val r = call
-                check(name, r._1, r._2)
+                check(name = name, r._1, actual = r._2)
               step.header match
                 case "sources before"           => once(get("/api/places/sources"), "sources before")
                 case "sources after"            => once(get("/api/places/sources"), "sources after")
-                case "init"                     => jobStep("init", post("/api/init"))
+                case "init"                     => jobStep("init", post(path = "/api/init"))
                 case "places after the seed"    => once(get("/api/places?q=Zztell"), "places after the seed")
                 case "the seed's tree"          => once(get("/api/places/zzs_shore/tree"), "the seed's tree")
                 case "load geonames, a dry run" =>
-                  jobStep("load geonames, a dry run", post("/api/places/load?source=geonames"))
-                case "load geonames" => jobStep("load geonames", post("/api/places/load?source=geonames&apply=true"))
+                  jobStep("load geonames, a dry run", post(path = "/api/places/load?source=geonames"))
+                case "load geonames" =>
+                  jobStep("load geonames", post(path = "/api/places/load?source=geonames&apply=true"))
                 case "load tgn, its file missing" =>
-                  jobStep("load tgn, its file missing", post("/api/places/load?source=tgn&apply=true"))
-                case "load lpf"               => jobStep("load lpf", post("/api/places/load?source=lpf&apply=true"))
+                  jobStep("load tgn, its file missing", post(path = "/api/places/load?source=tgn&apply=true"))
+                case "load lpf" => jobStep("load lpf", post(path = "/api/places/load?source=lpf&apply=true"))
                 case "places after the loads" => once(get("/api/places?q=zzgaz"), "places after the loads")
                 case "a loaded place"         => once(get("/api/places?q=Hattusas"), "a loaded place")
                 case "a name by hand"         =>
-                  once(post("/api/places/zzs_ford/names", """{"name":"Zzcrossing","lang":"en"}"""), "a name by hand")
+                  once(
+                    post(path = "/api/places/zzs_ford/names", body = """{"name":"Zzcrossing","lang":"en"}"""),
+                    "a name by hand"
+                  )
                 case "an override" =>
                   once(
                     post(
-                      "/api/places/zzs_ford/override",
-                      """{"kind":"polity","periodStart":-1500,"periodEnd":-1000,"reason":"dug"}"""
+                      path = "/api/places/zzs_ford/override",
+                      body = """{"kind":"polity","periodStart":-1500,"periodEnd":-1000,"reason":"dug"}"""
                     ),
                     "an override"
                   )
                 case "a place by hand" =>
                   once(
                     post(
-                      "/api/places",
-                      """{"label":"Zzcairn","kind":"site","lon":34.7,"lat":40.1,"source":"survey"}"""
+                      path = "/api/places",
+                      body = """{"label":"Zzcairn","kind":"site","lon":34.7,"lat":40.1,"source":"survey"}"""
                     ),
                     "a place by hand"
                   )
-                case "rebuild"             => once(post("/api/places/rebuild"), "rebuild")
-                case "tool place_names {}" => checkText("tool place_names {}", mcp("place_names", Json.obj()))
+                case "rebuild"             => once(post(path = "/api/places/rebuild"), "rebuild")
+                case "tool place_names {}" =>
+                  checkText(name = "tool place_names {}", actual = mcp("place_names", Json.obj()))
                 case "tool place_names {\"placeId\":\"zzs_ford\"}" =>
                   checkText(
-                    "tool place_names {\"placeId\":\"zzs_ford\"}",
-                    mcp("place_names", Json.obj("place" -> Json.fromString("zzs_ford")))
+                    name = "tool place_names {\"placeId\":\"zzs_ford\"}",
+                    actual = mcp("place_names", Json.obj("place" -> Json.fromString("zzs_ford")))
                   )
-                case "tool place_override {}" => checkText("tool place_override {}", mcp("place_overrides", Json.obj()))
+                case "tool place_override {}" =>
+                  checkText(name = "tool place_override {}", actual = mcp("place_overrides", Json.obj()))
                 case "tool place_override {\"placeId\":\"zzs_ford\"}" =>
                   checkText(
-                    "tool place_override {\"placeId\":\"zzs_ford\"}",
-                    mcp("place_overrides", Json.obj("place" -> Json.fromString("zzs_ford")))
+                    name = "tool place_override {\"placeId\":\"zzs_ford\"}",
+                    actual = mcp("place_overrides", Json.obj("place" -> Json.fromString("zzs_ford")))
                   )
                 case "tool places {\"query\":\"zzs\"}" =>
-                  checkText("tool places {\"query\":\"zzs\"}", mcp("places", Json.obj("q" -> Json.fromString("zzs"))))
+                  checkText(
+                    name = "tool places {\"query\":\"zzs\"}",
+                    actual = mcp("places", Json.obj("q" -> Json.fromString("zzs")))
+                  )
                 case "tool places {\"id\":\"zzs_vale\",\"asOf\":-1500}" =>
                   checkText(
-                    "tool places {\"id\":\"zzs_vale\",\"asOf\":-1500}",
-                    mcp("place", Json.obj("id" -> Json.fromString("zzs_vale"), "asOf" -> Json.fromInt(-1500)))
+                    name = "tool places {\"id\":\"zzs_vale\",\"asOf\":-1500}",
+                    actual = mcp("place", Json.obj("id" -> Json.fromString("zzs_vale"), "asOf" -> Json.fromInt(-1500)))
                   )
                 case h if h.startsWith("geocode ") =>
                   val rest = h.stripPrefix("geocode ")
@@ -1271,7 +1294,7 @@ final class CatalogueOracleSuite extends FunSuite:
                   val answer = resolution.toOption.flatten.fold("none") { res =>
                     s"${res.describe.shown} at ${res.lon.shown} ${res.lat.shown} approximate=${res.approximate.map(a => a.describe.shown).mkString("; ")}"
                   }
-                  checkText(h, answer)
+                  checkText(name = h, actual = answer)
                 case other => fail(s"no replay request for gazetteer step $other")
             }
         finally backend.close()

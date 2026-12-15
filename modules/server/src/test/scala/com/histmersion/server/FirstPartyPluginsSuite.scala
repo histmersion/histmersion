@@ -3,6 +3,7 @@ package server
 
 import config.plugins.PluginHostConfig
 import config.settings.Layers
+import domain.kernel.entity.IdSource
 import plugin.api.{Plugin, Registry, SourceFetcher}
 import util.http.{Http, Response, Status, Url}
 import util.plugins.{CopyLimit, FetchOrder, FetchOutcome, PluginSet, ProviderCalled}
@@ -28,7 +29,13 @@ final class FirstPartyPluginsSuite extends FunSuite:
 
   private def boot(settings: Layers): PluginBoot =
     val host = PluginHostConfig.settings(settings.resolved).fold(problems => fail(problems.toString), identity)
-    PluginBoot(getClass.getClassLoader, host, Map.empty, TestComposition.clock)
+    PluginBoot(
+      getClass.getClassLoader,
+      host,
+      Map.empty,
+      TestComposition.clock,
+      IdSource.counting(TestComposition.clock.instant())
+    )
 
   private def plugins(settings: Layers)(using Http^): (Graph[Layers, Http^{}], Live[PluginSet]) =
     val graph = Graph[Layers, Http^{}](settings, TestComposition.clock)

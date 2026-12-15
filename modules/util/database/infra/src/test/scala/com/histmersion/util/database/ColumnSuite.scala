@@ -1,18 +1,21 @@
-package com.histmersion.util.database
+package com.histmersion
+package util.database
+
+import domain.kernel.entity.Id
+import domain.kernel.problem.Problems
+import domain.kernel.time.{Period, Year}
+import kernel.boundary.db.NewtypeDb.given
+import kernel.boundary.db.PeriodDb.given
+import kernel.boundary.db.TextArrayDb.given
+import kernel.boundary.db.UuidArrayDb.given
+import util.database.Sql.{rows, streamed, written}
+import util.database.StoredValues.{Count, Label, Tag}
+import util.nonempty.NonEmptyVector
 
 import com.augustnagro.magnum.sql
-import com.histmersion.domain.kernel.entity.Id
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.domain.kernel.time.{Period, Year}
-import com.histmersion.kernel.boundary.db.NewtypeDb.given
-import com.histmersion.kernel.boundary.db.PeriodDb.given
-import com.histmersion.kernel.boundary.db.TextArrayDb.given
-import com.histmersion.kernel.boundary.db.UuidArrayDb.given
-import com.histmersion.util.database.Sql.{rows, streamed, written}
-import com.histmersion.util.database.StoredValues.{Count, Label, Tag}
-import com.histmersion.util.nonempty.NonEmptyVector
-import java.time.Instant
 import munit.FunSuite
+
+import java.time.Instant
 
 final class ColumnSuite extends FunSuite:
   private val application = Instance.Holder("column-suite")
@@ -127,7 +130,9 @@ final class ColumnSuite extends FunSuite:
   test("uuid[] crosses as an array, in order, and back, and a NULL element is refused"):
     withTable { database =>
       final class Stored
-      val ids = Vector(2L, 1L, 2L).map(low => Id.v7[Stored](Instant.parse("2026-12-05T10:00:00Z"), Id.Random(1L, low)))
+      val ids = Vector(2L, 1L, 2L).map(low =>
+        Id.v7[Stored](Instant.parse("2026-12-05T10:00:00Z"), Id.Random(high = 1L, low = low))
+      )
       assertEquals(
         database.transactor.read(sql"SELECT $ids::uuid[]".query[Vector[Id[Stored]]].rows),
         Right(Vector(ids))

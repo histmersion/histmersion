@@ -1,6 +1,7 @@
 package com.histmersion
 package util.plugins.guard
 
+import domain.kernel.entity.IdSource
 import plugin.api.{Credential, Files, Plugin, Settings, Text}
 import util.http.Url
 import util.plugins.Grants
@@ -8,13 +9,16 @@ import util.storage.{Files as Storage, Key, Location, Root, StorageProblem}
 
 import munit.FunSuite
 
+import java.time.Instant
+
 final class GrantedFilesSuite extends FunSuite:
+  private val names = IdSource.counting(Instant.EPOCH)
   private val grants =
     Grants(Vector.empty[Url.Host], Vector(Files.Root("library-path"), Files.Root("unset")), Vector.empty, Vector.empty)
 
   test("a granted root reads, writes and lists below its directory"):
     assert(Storage.mount(Location.PluginRoot, Root("target/granted-files/written")).isRight)
-    val files = GrantedFiles(grants, GrantedFilesSuite.Folder("target/granted-files/written"))
+    val files = GrantedFiles(grants, GrantedFilesSuite.Folder("target/granted-files/written"), names)
     val root = Files.Root("library-path")
     assertEquals(files.write(root, Files.Path("books/one.txt"), Files.Content.of(Text.utf8Bytes("hi"))), Right(()))
     assertEquals(files.read(root, Files.Path("books/one.txt")).map(_.plain.toVector), Right(Vector[Byte](104, 105)))
@@ -27,7 +31,7 @@ final class GrantedFilesSuite extends FunSuite:
     val storage = Storage
       .mount(Location.PluginRoot, Root("target/granted-files/staged"))
       .fold(problems => fail(problems.toString), identity)
-    val files = GrantedFiles(grants, GrantedFilesSuite.Folder(directory))
+    val files = GrantedFiles(grants, GrantedFilesSuite.Folder(directory), names)
     val root = Files.Root("library-path")
     val bytes = Files.Content.of(Text.utf8Bytes("\u0001\u0002"))
     def staged(refuse: Boolean): Either[Plugin.Failure, Unit] =
@@ -58,7 +62,7 @@ final class GrantedFilesSuite extends FunSuite:
 
   test("a root whose directory is missing is refused naming its setting, and no directory is made"):
     val missing = Root("target/granted-files/never-made")
-    val files = GrantedFiles(grants, GrantedFilesSuite.Folder("target/granted-files/never-made"))
+    val files = GrantedFiles(grants, GrantedFilesSuite.Folder("target/granted-files/never-made"), names)
     val root = Files.Root("library-path")
     val refused = Left(Plugin.Failure.Invalid(Plugin.Failure.Field("library-path")))
     assertEquals(files.write(root, Files.Path("one.txt"), Files.Content.of(Text.utf8Bytes("hi"))), refused)
@@ -70,7 +74,7 @@ final class GrantedFilesSuite extends FunSuite:
 
   test("a path that climbs out, a root the manifest does not name, an unset root are refused"):
     assert(Storage.mount(Location.PluginRoot, Root("target/granted-files/refused")).isRight)
-    val files = GrantedFiles(grants, GrantedFilesSuite.Folder("target/granted-files/refused"))
+    val files = GrantedFiles(grants, GrantedFilesSuite.Folder("target/granted-files/refused"), names)
     val root = Files.Root("library-path")
     assertEquals(
       files.read(root, Files.Path("../etc/passwd")),

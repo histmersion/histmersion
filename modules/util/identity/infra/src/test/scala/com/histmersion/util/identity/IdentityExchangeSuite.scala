@@ -45,11 +45,11 @@ final class IdentityExchangeSuite extends FunSuite:
         val two = Tombstone(uid(2L), kind, origin, later)
         assertEquals(service.bury(two), Right(()))
         assertEquals(service.bury(one), Right(()))
-        val redirect = Alias(uid(3L), uid(4L), kind, None, early)
+        val redirect = Alias(retired = uid(3L), current = uid(4L), kind, None, early)
         assertEquals(service.redirect(redirect), Right(()))
         assertEquals(service.redirect(redirect), Right(()))
         assertEquals(
-          service.redirect(Alias(uid(3L), uid(3L), kind, None, early)),
+          service.redirect(Alias(retired = uid(3L), current = uid(3L), kind, None, early)),
           Left(NonEmptyVector.one(IdentityExchange.Refused.SelfRedirect))
         )
         val names = Vector(Alias.Name("𐐀"), Alias.Name("\uE000"), Alias.Name("é"), Alias.Name("Z"), Alias.Name("!"))
@@ -72,7 +72,7 @@ final class IdentityExchangeSuite extends FunSuite:
           shared.atomically {
             for
               _ <- service.revive(uid(1L))
-              _ <- service.redirect(Alias(uid(5L), uid(4L), kind, None, later))
+              _ <- service.redirect(Alias(retired = uid(5L), current = uid(4L), kind, None, later))
               _ <- failure
             yield ()
           },

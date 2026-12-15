@@ -1,13 +1,16 @@
-package com.histmersion.config.plugins
+package com.histmersion
+package config.plugins
 
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.kernel.Secret
-import com.histmersion.kernel.boundary.config.NewtypeConfig.given
-import com.histmersion.plugin.api.{Credential, Plugin, Registry, SecretVault, Settings}
-import com.histmersion.util.nonempty.NonEmptyVector
-import com.histmersion.util.plugins.PluginSet
+import domain.kernel.problem.Problems
+import kernel.Secret
+import kernel.boundary.config.NewtypeConfig.given
+import plugin.api.{Credential, Plugin, Registry, SecretVault, Settings}
+import util.nonempty.NonEmptyVector
+import util.plugins.PluginSet
+
 import hearth.kindlings.sconfigderivation.{ConfigReader, ConfigWriter}
 import org.ekrich.config.{Config, ConfigException, ConfigValueFactory}
+
 import java.util.concurrent.atomic.AtomicReference
 
 final class PluginBlock private[plugins] (
@@ -29,7 +32,7 @@ final class PluginBlock private[plugins] (
   def settings: Settings = this
 
   def asked: Either[Problems, Map[Credential.Setting, PluginSet.Reference]] =
-    val parsed = references.get().toVector.sortBy(_._1).map((path, text) => path -> reference(path, text))
+    val parsed = references.get().toVector.sortBy(_._1).map((path, text) => path -> reference(path = path, text = text))
     NonEmptyVector.from(parsed.flatMap(_._2.left.toOption)) match
       case Some(problems) => Left(problems)
       case None           =>

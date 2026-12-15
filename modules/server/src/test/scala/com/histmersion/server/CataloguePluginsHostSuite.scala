@@ -11,6 +11,7 @@ import domain.catalogue.places.{CatalogueState, Place}
 import domain.catalogue.places.refinement.Service as RefinementService
 import domain.catalogue.places.refinement.SiteType
 import domain.kernel.creator.Creator
+import domain.kernel.entity.IdSource
 import domain.kernel.grant.Granted
 import domain.kernel.principal.Principal
 import kernel.boundary.text.Show.shown
@@ -51,7 +52,13 @@ final class CataloguePluginsHostSuite extends FunSuite:
   private def generation(http: Http): PluginSet =
     val layers = Layers.of(reference, Layers.UserFile.none, Map.empty).toOption.get
     val settings = PluginHostConfig.settings(layers.resolved).toOption.get
-    PluginBoot(getClass.getClassLoader, settings, Map.empty, TestComposition.clock)
+    PluginBoot(
+      getClass.getClassLoader,
+      settings,
+      Map.empty,
+      TestComposition.clock,
+      IdSource.counting(TestComposition.clock.instant())
+    )
       .generation(layers.resolved, PluginSet.empty, PluginSet.Rebuild.Everything)(using http)
 
   test("SPI and domain refinement vocabularies have the same explicit wire values"):

@@ -33,7 +33,7 @@ final class QueryAccess private (
     val result = QueryAccess.provisioned(application, settings)
     val _ = current.updateAndGet {
       case QueryAccess.Role.Dedicated(_) => QueryAccess.Role.Dedicated(result.left.toOption)
-      case unavailable                   => unavailable
+      case unavailable @ (QueryAccess.Role.Dedicated(Some(_)) | QueryAccess.Role.Application(_)) => unavailable
     }
     QueryAccess.evict(source)
     result

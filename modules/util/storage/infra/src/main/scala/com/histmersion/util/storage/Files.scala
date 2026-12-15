@@ -62,7 +62,7 @@ sealed trait Files extends Io:
           var result: Either[Problems, Unit] = Right(())
           val length = Files.Count.rawOf(before.size)
           while offset < length && result.isRight do
-            val count = math.min(Files.Count.rawOf(chunk), length - offset)
+            val count = Files.Count.rawOf(chunk).min(length - offset)
             result = readRange(key, Files.Offset.of(offset), Files.Count.of(count)).map { chunk =>
               hash.update(Array.from(chunk.toBytes))
               offset += count
@@ -85,7 +85,7 @@ object Files:
         case Some(after) if after.version == before.version =>
           if at >= length then Right(None)
           else
-            val count = math.min(Count.rawOf(chunk), length - at)
+            val count = Count.rawOf(chunk).min(length - at)
             files.readRange(key, Offset.of(at), Count.of(count)).flatMap { bytes =>
               if offset.compareAndSet(at, at + count) then Right(Some(bytes))
               else Left(NonEmptyVector.one(StorageProblem.InvalidRange(files.location, key)))

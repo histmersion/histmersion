@@ -1,11 +1,15 @@
-package com.histmersion.util.runtime
+package com.histmersion
+package util.runtime
 
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.util.nonempty.NonEmptyVector
-import com.histmersion.util.runtime.Plan.{Key, Name}
+import domain.kernel.problem.Problems
+import util.nonempty.NonEmptyVector
+import util.runtime.Plan.{Key, Name}
+
+import munit.FunSuite
+
 import java.time.{Clock, Duration, Instant, ZoneId, ZoneOffset}
 import java.util.concurrent.atomic.AtomicReference
-import munit.FunSuite
+
 import scala.caps.SharedCapability
 
 final class GraphSuite extends FunSuite:
@@ -139,7 +143,9 @@ final class GraphSuite extends FunSuite:
     val world = World()
     import world.given
     val pool = world.poolNode
-    assert(world.graph.node[Pool](Name("pool"), Vector.empty, Vector.empty)(_ => Right(Pool(1, 1))).isLeft)
+    assert(
+      world.graph.node[Pool](Name("pool"), Vector.empty, Vector.empty)(_ => Right(Pool(size = 1, serial = 1))).isLeft
+    )
     val _ = intercept[IllegalArgumentException](
       world.graph.node[Client](Name("sneaky"), Vector.empty, Vector.empty)(building =>
         Right(Client(building(pool), "x"))

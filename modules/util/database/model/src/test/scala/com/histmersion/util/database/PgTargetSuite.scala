@@ -31,8 +31,20 @@ final class PgTargetSuite extends FunSuite:
       "jdbc:mysql:backup_test",
       "jdbc:postgresql://host/",
       "jdbc:postgresql://host:0/backup_test",
+      "jdbc:postgresql://host:65536/backup_test",
+      "jdbc:postgresql://host:-1/backup_test",
       "jdbc:postgresql://user:password@host/backup_test",
       "jdbc:postgresql://one,two/backup_test"
     ).foreach { text =>
       assert(PgTarget.from(DatabaseSettings.Url.written(text)).isLeft, text)
+    }
+
+  test("the first and last positive network ports are accepted without resolving the host"):
+    Vector("1", "65535").foreach { port =>
+      assertEquals(
+        PgTarget
+          .from(DatabaseSettings.Url.written(s"jdbc:postgresql://unresolved.invalid:$port/backup_test"))
+          .map(_.arguments),
+        Right(Vector("-h", "unresolved.invalid", "-p", port, "-d", "backup_test", "-w").map(PgTarget.Argument.of))
+      )
     }

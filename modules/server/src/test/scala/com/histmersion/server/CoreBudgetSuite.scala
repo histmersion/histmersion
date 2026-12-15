@@ -73,3 +73,8 @@ final class CoreBudgetSuite extends FunSuite:
     val service = UpstreamQuotaService.InMemory(SharedState(Option.empty[CoreQuota.State]), clock)
     val lender = CoreBudget.Lender(service, Live.fixed(limits), clock, Serial.Pause.waiting)
     assert(lender.budget(UpstreamBudget.Upstream("core")) eq lender.budget(UpstreamBudget.Upstream("core")))
+    assert(lender.searching eq lender.budget(UpstreamBudget.Upstream("core")))
+    assertEquals(lender.searching.search(), CoreQuota.Admission.Allowed)
+    assertEquals(service.state().map(_.searchTokens), Right(CoreQuota.Count(1L)))
+    lender.searching.observe(CoreQuota.Reply.Throttled(Some(CoreQuota.HeaderValue("60"))))
+    assertEquals(lender.searching.search(), CoreQuota.Admission.Withheld)

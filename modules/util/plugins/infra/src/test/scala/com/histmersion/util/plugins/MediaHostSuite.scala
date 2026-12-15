@@ -1,6 +1,7 @@
 package com.histmersion
 package util.plugins
 
+import domain.kernel.entity.IdSource
 import domain.kernel.problem.Outcome
 import plugin.api.{Http, Log, MediaEvent, MediaPlace, Plugin, Registry, SecretVault, Settings}
 import util.http.{Http as Outbound, Response, Status}
@@ -37,7 +38,7 @@ final class MediaHostSuite extends FunSuite:
       def info(line: Log.Line): Unit = ()
       def warn(line: Log.Line): Unit = ()
     val http = Outbound.scripted(_ => Right(Response(Status(200), Vector.empty, Content.utf8("{}"))))
-    (guard, PluginHost(guard, _ => log, http, Processes.launching(Map.empty)))
+    (guard, PluginHost(guard, _ => log, http, Processes.launching(Map.empty), IdSource.counting(clock.instant())))
   private def client: Http = new Http:
     def get(url: Http.Url, headers: Vector[Http.Header]): Either[Plugin.Failure, Http.Answer] = Left(
       Plugin.Failure.Unreachable

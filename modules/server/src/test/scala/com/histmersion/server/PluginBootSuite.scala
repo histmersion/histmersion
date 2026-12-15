@@ -1,14 +1,18 @@
-package com.histmersion.server
+package com.histmersion
+package server
 
-import com.histmersion.config.plugins.PluginHostConfig
-import com.histmersion.config.settings.Layers
-import com.histmersion.util.http.Http
-import com.histmersion.util.plugins.PluginSet
-import com.histmersion.util.runtime.{Graph, Plan}
-import java.time.Duration
-import java.net.URL
-import java.util.{Collections, Enumeration}
+import config.plugins.PluginHostConfig
+import config.settings.Layers
+import domain.kernel.entity.IdSource
+import util.http.Http
+import util.plugins.PluginSet
+import util.runtime.{Graph, Plan}
+
 import munit.FunSuite
+
+import java.net.URL
+import java.time.Duration
+import java.util.{Collections, Enumeration}
 
 final class PluginBootSuite extends FunSuite:
   private val reference =
@@ -40,7 +44,14 @@ final class PluginBootSuite extends FunSuite:
       .settings(layers.resolved)
       .fold(
         problems => fail(problems.toString),
-        settings => PluginBoot(empty, settings, Map.empty, TestComposition.clock)
+        settings =>
+          PluginBoot(
+            empty,
+            settings,
+            Map.empty,
+            TestComposition.clock,
+            IdSource.counting(TestComposition.clock.instant())
+          )
       )
 
   test("the server's first plugin generation is built from its settings; none on the class path is no failure"):

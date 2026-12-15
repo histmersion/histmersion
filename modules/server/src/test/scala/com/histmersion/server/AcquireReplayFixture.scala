@@ -3,6 +3,7 @@ package server
 
 import config.plugins.{FetchChainConfig, PluginHostConfig}
 import config.settings.Layers
+import domain.kernel.entity.IdSource
 import domain.library.acquisition.{ChainFetching, Fetching}
 import kernel.boundary.text.Show.shown
 import plugin.api.{Plugin, Registry, SourceFetcher, UpstreamBudget}
@@ -37,19 +38,19 @@ final class AcquireReplayFixture:
     val written = request.url.shown
     val _ = requests.updateAndGet(_ :+ written)
     val uri = URI.create(written)
-    val raw = Option(uri.getPath).getOrElse("")
-    val path = Option(uri.getHost).getOrElse("") match
-      case "api.openalex.org"  => "/openalex" + raw
-      case "api.crossref.org"  => "/crossref" + raw
-      case "api.unpaywall.org" => "/unpaywall" + raw.stripPrefix("/v2")
-      case "api.core.ac.uk"    => "/core" + raw.stripPrefix("/v3")
-      case "www.ebi.ac.uk"     => "/europepmc" + raw.stripPrefix("/europepmc/webservices/rest")
-      case "arxiv.org"         => "/arxiv" + raw
-      case "export.arxiv.org"  => "/arxiv-api" + raw.stripPrefix("/api")
-      case "api.datacite.org"  => "/datacite" + raw
-      case "repo.zq.example"   => raw
-      case _                   => "/unanswered"
-    val query = Option(uri.getQuery).getOrElse("")
+    val raw = Option(uri.getPath)
+    val path = (Option(uri.getHost), raw) match
+      case (Some("api.openalex.org"), Some(path))  => "/openalex" + path
+      case (Some("api.crossref.org"), Some(path))  => "/crossref" + path
+      case (Some("api.unpaywall.org"), Some(path)) => "/unpaywall" + path.stripPrefix("/v2")
+      case (Some("api.core.ac.uk"), Some(path))    => "/core" + path.stripPrefix("/v3")
+      case (Some("www.ebi.ac.uk"), Some(path))     => "/europepmc" + path.stripPrefix("/europepmc/webservices/rest")
+      case (Some("arxiv.org"), Some(path))         => "/arxiv" + path
+      case (Some("export.arxiv.org"), Some(path))  => "/arxiv-api" + path.stripPrefix("/api")
+      case (Some("api.datacite.org"), Some(path))  => "/datacite" + path
+      case (Some("repo.zq.example"), Some(path))   => path
+      case _                                       => "/unanswered"
+    val query = Option(uri.getQuery)
     val (status, body) = path match
       case "/openalex/works/https://doi.org/10.5555/zq.open2" =>
         (
@@ -58,7 +59,7 @@ final class AcquireReplayFixture:
             """{"id":"https://openalex.org/W2","doi":"https://doi.org/10.5555/zq.open2","display_name":"Bronze of Zqcove","publication_year":2018,"authorships":[{"author":{"display_name":"Lu Zqsecond"}}],"open_access":{"is_oa":true,"oa_status":"green"},"cited_by_count":12,"type":"article"}"""
           )
         )
-      case "/openalex/works" if query.contains("cites:") =>
+      case "/openalex/works" if query.exists(_.contains("cites:")) =>
         val (_, _, later) = DiscoveryUpstream.answer("/openalex/works/https://doi.org/10.5555/zq.later", "")
         (200, Content.utf8(s"""{"results":[$later]}"""))
       case "/crossref/works" =>
@@ -91,7 +92,7 @@ final class AcquireReplayFixture:
       case p if p.startsWith("/core/")      => (200, Content.utf8("""{"totalHits":0,"results":[]}"""))
       case p if p.startsWith("/europepmc/") => (200, Content.utf8("""{"resultList":{"result":[]}}"""))
       case _                                =>
-        val (code, _, text) = DiscoveryUpstream.answer(path, query)
+        val (code, _, text) = DiscoveryUpstream.answer(path = path, query = query)
         (code, Content.utf8(text))
     Right(Response(if status == 200 then Status(200) else Status(404), Vector.empty, body))
   }
@@ -101,7 +102,13 @@ final class AcquireReplayFixture:
     val host = PluginHostConfig.settings(layers.resolved).fold(problem => fail(problem.toString), identity)
     val chain = FetchChainConfig.settings(layers.resolved).fold(problem => fail(problem.toString), identity)
     given Http = http
-    val loaded = PluginBoot(getClass.getClassLoader, host, Map.empty, TestComposition.clock)
+    val loaded = PluginBoot(
+      getClass.getClassLoader,
+      host,
+      Map.empty,
+      TestComposition.clock,
+      IdSource.counting(TestComposition.clock.instant())
+    )
       .generation(layers.resolved, PluginSet.empty, PluginSet.Rebuild.Everything)
     val shelf = Staged
       .Contribution[SourceFetcher](Plugin.Info.Id("zq-shelf"), Registry.Id("zq-shelf"), AcquireReplayFixture.Shelf())

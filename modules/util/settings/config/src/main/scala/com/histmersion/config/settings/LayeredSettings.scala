@@ -1,12 +1,16 @@
-package com.histmersion.config.settings
+package com.histmersion
+package config.settings
 
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.kernel.boundary.config.NewtypeConfig.given
-import com.histmersion.util.nonempty.NonEmptyVector
-import com.histmersion.util.settings.{Catalogue, Page, Setting, SettingsFile, SettingsSource, Write}
+import domain.kernel.problem.Problems
+import kernel.boundary.config.NewtypeConfig.given
+import util.nonempty.NonEmptyVector
+import util.settings.{Catalogue, Page, Setting, SettingsFile, SettingsSource, Write}
+
 import hearth.kindlings.sconfigderivation.ConfigWriter
+
 import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.locks.ReentrantLock
+
 import scala.annotation.tailrec
 
 final class LayeredSettings(initial: Layers, val catalogue: Catalogue, stored: SettingsFile) extends SettingsSource:
@@ -37,7 +41,7 @@ final class LayeredSettings(initial: Layers, val catalogue: Catalogue, stored: S
         found = text.fold(Page.File.Version.missing)(_.version)
         _ <- write.expected
           .filter(_ != found)
-          .map(expected => NonEmptyVector.one(Write.Problem.Changed(expected, found)))
+          .map(expected => NonEmptyVector.one(Write.Problem.Changed(expected = expected, found = found)))
           .toLeft(())
         edited <- SettingsText.edited(text.fold(SettingsText.header)(LayeredSettings.raw), write.lastOfEach, catalogue)
         written <-

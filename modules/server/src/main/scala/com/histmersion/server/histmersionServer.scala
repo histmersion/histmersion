@@ -195,7 +195,9 @@ import sttp.tapir.server.netty.sync.NettySyncServer
 
 import java.security.SecureRandom
 import java.time.{Clock, Duration}
+import java.util.concurrent.TimeUnit
 
+import scala.concurrent.duration.Duration as ScalaDuration
 import scala.jdk.CollectionConverters.*
 
 @main def histmersionServer(arguments: String*): Unit =
@@ -250,8 +252,10 @@ import scala.jdk.CollectionConverters.*
       included <- LayeredSettings.included(written, stored).left.map(_.toString)
       userFile = Layers.UserFile.of(Some(s"$configDirectory/histmersion.conf"), written, included)
       layers <- Layers.of(reference, userFile, environment).left.map {
-        case unreadable: Setting.Problem.Unreadable => unreadable.toString
-        case refused                                => refused.sentence.toString
+        case unreadable @ Setting.Problem.Unreadable(_) => unreadable.toString
+        case refused @ (Setting.Problem.Mistyped(_, _) | Setting.Problem.Malformed(_) |
+            Setting.Problem.Undeclared(_)) =>
+          refused.sentence.toString
       }
       database <- DatabaseConfig.settings(layers.resolved).left.map(_.sentence)
       access <- AccessConfig.access(layers.resolved).left.map(_.toString)
@@ -432,7 +436,8 @@ import scala.jdk.CollectionConverters.*
                     noteLength <- Composition.noteLength(graph)
                     mcpLimits <- Composition.mcpLimits(graph)
                     storageLimits <- Composition.storageLimits(graph)
-                    plugins <- PluginBoot(loader, pluginHost, environment, clock).node(graph)
+                    plugins <- PluginBoot(loader, pluginHost, environment, clock, Ids(clock, SecureRandom()))
+                      .node(graph)
                     coreLimits <- CoreBudgetBoot.limits(graph)
                     verdicts <- Composition.verdictSettings(graph)
                     recheckSettings <- Composition.recheckSettings(graph)
@@ -515,9 +520,9 @@ import scala.jdk.CollectionConverters.*
                       ) =>
                     GazetteerMounts.of(
                       environment,
-                      System.getProperty("user.home"),
+                      userHome = System.getProperty("user.home"),
                       dataRoot,
-                      layers.resolved.getString("histmersion.init.data-dir"),
+                      dataDir = layers.resolved.getString("histmersion.init.data-dir"),
                       placesConf
                     ) match
                       case Left(problems) =>
@@ -710,7 +715,7 @@ import scala.jdk.CollectionConverters.*
                                         case ConverterSupervisor.Event.Health(Right(_)) => ()
                                         case other => Logger.root.info(s"converter: ${other.toString}"),
                                     Duration.ofMillis(
-                                      math.max(1L, layers.resolved.getLong("histmersion.converter.health-cache-ms"))
+                                      layers.resolved.getLong("histmersion.converter.health-cache-ms").max(1L)
                                     )
                                   )
                                   .fold(
@@ -1231,7 +1236,7 @@ import scala.jdk.CollectionConverters.*
                                     .credential(Plugin.Info.Id("oa-core"), Credential.Setting("api-key"))
                                     .map(_.map(Header.Value.lift.rewrapped(_)))
                                 ,
-                                budgets,
+                                budgets.searching,
                                 clock
                               ),
                               candidateLimits = candidateLimits,
@@ -1259,9 +1264,9 @@ import scala.jdk.CollectionConverters.*
                                   _ => {
                                     val hosts = layers.resolved.getStringList("histmersion.server.host").asScala.toList
                                     val port = layers.resolved.getInt("histmersion.server.port")
-                                    val requestTimeout = scala.concurrent.duration.Duration(
+                                    val requestTimeout = ScalaDuration(
                                       layers.resolved.getLong("histmersion.server.request-timeout-seconds"),
-                                      java.util.concurrent.TimeUnit.SECONDS
+                                      TimeUnit.SECONDS
                                     )
                                     Scope.every(database.lockCheck.every)(
                                       held
@@ -1271,7 +1276,7 @@ import scala.jdk.CollectionConverters.*
                                           Logger.root.error(s"the database is no longer held: ${problems.toString}")
                                         )
                                     )
-                                    Scope.every(java.time.Duration.ofSeconds(1), opened.workers)(
+                                    Scope.every(Duration.ofSeconds(1), opened.workers)(
                                       composition.authorizer
                                         .lend(Grant.CatalogueWrite, Principal.Local)(
                                           composition.mapTiles.current.rebuild
@@ -1282,7 +1287,7 @@ import scala.jdk.CollectionConverters.*
                                           Logger.root.error(s"map tile upkeep failed: ${problems.toString}")
                                         )
                                     )
-                                    Scope.every(java.time.Duration.ofSeconds(1), opened.workers)(
+                                    Scope.every(Duration.ofSeconds(1), opened.workers)(
                                       composition.authorizer
                                         .lend(Grant.CatalogueWrite, Principal.Local) {
                                           composition.runner.drain()
@@ -1293,7 +1298,7 @@ import scala.jdk.CollectionConverters.*
                                           Logger.root.error(s"a background job failed: ${problems.toString}")
                                         )
                                     )
-                                    Scope.every(java.time.Duration.ofSeconds(1), opened.workers)(
+                                    Scope.every(Duration.ofSeconds(1), opened.workers)(
                                       composition.authorizer
                                         .lend(Grant.LibraryWrite, Principal.Local)(composition.retractions.drain())
                                         .flatMap(identity)
@@ -1302,7 +1307,7 @@ import scala.jdk.CollectionConverters.*
                                           Logger.root.warn(s"the Retraction Watch refresh failed: ${problems.toString}")
                                         )
                                     )
-                                    Scope.every(java.time.Duration.ofSeconds(1), opened.workers)(
+                                    Scope.every(Duration.ofSeconds(1), opened.workers)(
                                       composition.authorizer
                                         .lend(Grant.LibraryWrite, Principal.Local)(composition.rechecking.tick())
                                         .flatMap(identity)
@@ -1311,7 +1316,7 @@ import scala.jdk.CollectionConverters.*
                                           Logger.root.warn(s"the acquisition recheck failed: ${problems.toString}")
                                         )
                                     )
-                                    Scope.every(java.time.Duration.ofSeconds(1), opened.workers)(
+                                    Scope.every(Duration.ofSeconds(1), opened.workers)(
                                       composition.authorizer
                                         .lend(Grant.CatalogueRead, Principal.Local)(
                                           composition.authorizer
@@ -1326,7 +1331,7 @@ import scala.jdk.CollectionConverters.*
                                           Logger.root.error(s"an events job failed: ${problems.toString}")
                                         )
                                     )
-                                    Scope.every(java.time.Duration.ofSeconds(1), opened.workers)(
+                                    Scope.every(Duration.ofSeconds(1), opened.workers)(
                                       composition.authorizer
                                         .lend(Grant.SettingsWrite, Principal.Local)(composition.basemapRunner.drain())
                                         .flatMap(identity)

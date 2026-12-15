@@ -80,8 +80,8 @@ final class StoredRestoreSuite extends FunSuite:
         database.migrate().fold(problems => fail(problems.toString), identity)
       )
       TestDatabase.scripted(
-        "m8_restore_source",
-        """INSERT INTO sources
+        suite = "m8_restore_source",
+        script = """INSERT INTO sources
         (citekey, title, authors, ocr_markdown, uid, origin, creator) VALUES
         ('zqrestore', 'Żółć and Γραφή', ARRAY['Synthetic author'], E'first line\nsecond line',
          '00000000-0000-0000-0000-000000000101', '00000000-0000-0000-0000-000000000001', '{"kind":"unattributed","surface":"rest"}');

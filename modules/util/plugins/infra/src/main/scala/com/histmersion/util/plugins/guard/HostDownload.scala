@@ -7,7 +7,7 @@ import util.http.{Address, Http as Outbound, HttpProblem, Request, Response, Sta
 import util.plugins.CopyLimit
 
 import java.security.{MessageDigest, NoSuchAlgorithmException}
-import java.util.HexFormat
+import java.util.{HexFormat, Locale}
 
 import scala.annotation.tailrec
 
@@ -54,9 +54,7 @@ final class HostDownload(outbound: Outbound, largest: CopyLimit) extends SourceF
         if copy.extension.plain.equalsIgnoreCase("pdf") && !Guarded.pdf(bytes) then
           log.info(Log.Line.of(s"${copy.url.plain} is named a PDF and is none: no copy"))
           HostDownload.garbled
-        else if !copy.md5.forall(expected =>
-            HostDownload.md5(bytes).contains(expected.plain.toLowerCase(java.util.Locale.ROOT))
-          )
+        else if !copy.md5.forall(expected => HostDownload.md5(bytes).contains(expected.plain.toLowerCase(Locale.ROOT)))
         then
           log.info(Log.Line.of(s"${copy.url.plain} does not match its record's MD5: no copy"))
           HostDownload.garbled

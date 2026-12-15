@@ -9,6 +9,7 @@ package cli {
   import api.library.ingest.Ingest
   import api.library.sources.Source
   import cli.kernel.{Exit, Shell}
+  import domain.kernel.entity.IdSource
   import plugin.api.{Plugin, Registry, SourceCollection, SourceFetcher, Text}
   import util.console.Console
   import util.plugins.{PluginSet, ProviderCalled}
@@ -161,7 +162,8 @@ package cli {
           clock,
           logs,
           journal,
-          launcher = scripted
+          launcher = scripted,
+          names = IdSource.counting(clock.instant())
         )
         .fold(error => fail(error.getMessage), identity)
 
@@ -305,7 +307,8 @@ package cli {
             Map.empty,
             getClass.getClassLoader,
             clock,
-            logs
+            logs,
+            IdSource.counting(clock.instant())
           )
           .fold(error => fail(error.getMessage), identity)
         val collection = providers.collection(id).getOrElse(fail("no collection"))

@@ -4,7 +4,6 @@ package domain.library.acquisition
 import domain.kernel.problem.Problems
 import domain.kernel.time.Year
 import kernel.{Newtype, Secret}
-import plugin.api.{Http as PluginHttp, Plugin, UpstreamBudget}
 import util.http.{Header, Http, Request, Response, Status, Url}
 import util.nonempty.NonEmptyVector
 import util.runtime.Live
@@ -24,7 +23,7 @@ final class HttpCandidates(
     scholarly: Scholarly.Settings,
     addresses: Searching.Addresses,
     coreKey: Live[Option[Secret[Header.Value]]],
-    budgets: UpstreamBudget.Lender,
+    budget: CoreQuota.Access,
     clock: Clock
 ) extends Searching:
   import HttpCandidates.*
@@ -209,11 +208,8 @@ final class HttpCandidates(
 
   private def core(index: Candidate.Index, query: Text, since: LocalDate, size: Text): Either[Problems, Vector[Work]] =
     coreKey.current.toRight(NonEmptyVector.one(Searching.Problem.Unconfigured(index))).flatMap { key =>
-      val budget = budgets.budget(UpstreamBudget.Upstream("core"))
-      budget
-        .take(UpstreamBudget.Purpose.Search)
-        .left
-        .map(_ => NonEmptyVector.one(Searching.Problem.Unasked(index)))
+      Either
+        .cond(budget.search() == CoreQuota.Admission.Allowed, (), NonEmptyVector.one(Searching.Problem.Unasked(index)))
         .flatMap { _ =>
           val answer = send(
             addresses.core,
@@ -226,28 +222,22 @@ final class HttpCandidates(
           )
           budget.observe(
             answer.fold(
-              _ => Left(Plugin.Failure.Unreachable),
+              _ => CoreQuota.Reply.Failed,
               response =>
                 val headers = response.headers
                   .map(header =>
-                    PluginHttp.Header.Name.lift.rewrapped(header.name.lowered) -> PluginHttp.Header.Value.Text.lift
+                    CoreQuota.HeaderName.lift.rewrapped(header.name.lowered) -> CoreQuota.HeaderValue.lift
                       .rewrapped(header.value)
                   )
                   .toMap
                 if response.status == Status(429) || response.status == Status(503) then
-                  Left(
-                    Plugin.Failure
-                      .RateLimited(response.retryAfter.map(Plugin.Failure.Seconds.lift.rewrapped(_)), headers)
+                  CoreQuota.Reply.Throttled(
+                    response.retryAfter
+                      .map(seconds => CoreQuota.HeaderValue.delay(CoreQuota.Seconds.lift.rewrapped(seconds).duration)),
+                    headers
                   )
-                else if response.status.family != Status.Family.Success then Left(Plugin.Failure.Unreachable)
-                else
-                  Right(
-                    PluginHttp.Answer(
-                      PluginHttp.Answer.Status.lift.rewrapped(response.status),
-                      headers,
-                      PluginHttp.Answer.Body.of(response.body.toBytes)
-                    )
-                  )
+                else if response.status.family != Status.Family.Success then CoreQuota.Reply.Failed
+                else CoreQuota.Reply.Answered(headers)
             )
           )
           answer.flatMap(successful(index, _)).flatMap(parsed(index, _)).map(Read.core)

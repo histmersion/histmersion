@@ -1,11 +1,14 @@
-package com.histmersion.util.runtime
+package com.histmersion
+package util.runtime
 
-import com.histmersion.domain.kernel.problem.{Outcome as KernelOutcome, Problem as KernelProblem, Problems}
-import com.histmersion.util.nonempty.NonEmptyVector
+import domain.kernel.problem.{Outcome as KernelOutcome, Problem as KernelProblem, Problems}
+import util.nonempty.NonEmptyVector
+
 import java.time.{Clock, Duration, Instant}
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.locks.ReentrantLock
+
 import scala.annotation.tailrec
 import scala.util.control.NonFatal
 
@@ -39,7 +42,7 @@ final class Graph[C, L] private (initial: C, clock: Clock):
         _ <- Plan((slots.get() :+ slot).map(_.node)).order.map(_ => ())
         current = state.get()
         next = Generation.Number.after(current.current)
-        _ <- built(Vector(slot), Rebuilding(current.config, Set.empty, current.current, next))
+        _ <- built(Vector(slot), Rebuilding(current.config, Set.empty, current = current.current, next = next))
       yield
         val _ = slots.updateAndGet(_ :+ slot)
         published(next, current.config)
@@ -56,7 +59,7 @@ final class Graph[C, L] private (initial: C, clock: Clock):
         rebuilt = order.flatMap(name => all.find(_.node.name == name))
         current = state.get().current
         next = Generation.Number.after(current)
-        _ <- built(rebuilt, Rebuilding(config, changed, current, next))
+        _ <- built(rebuilt, Rebuilding(config, changed, current = current, next = next))
       yield
         published(next, config)
         val notes = pinned(rebuilt.flatMap(_.hot.published(next).left.toOption.toVector.flatMap(_.toVector)))

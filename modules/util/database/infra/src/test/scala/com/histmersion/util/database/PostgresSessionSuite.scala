@@ -3,6 +3,7 @@ package util.database
 
 import Sql.rows
 import com.augustnagro.magnum.sql
+import hearth.kindlings.optics.syntax.*
 import munit.FunSuite
 
 import java.sql.Connection
@@ -48,24 +49,26 @@ final class PostgresSessionSuite extends FunSuite:
             RETURN 'fixture';
           END $$;"""
       )
-      TestDatabase.opened(settings.copy(poolSize = DatabaseSettings.PoolSize(2)), Instance.Holder("session-created")) {
-        database =>
-          Using.Manager { resources =>
-            val connections = Vector.fill(2)(resources(database.dataSource.getConnection()))
-            val pids = connections.map(pid)
-            assertEquals(pids.distinct.size, 2)
-            val statement = resources(
-              connections.headOption
-                .getOrElse(fail("no session"))
-                .prepareStatement(
-                  "SELECT count(*) FROM session_calls WHERE pid=? OR pid=?"
-                )
-            )
-            statement.setInt(1, pids.headOption.getOrElse(fail("no first backend")))
-            statement.setInt(2, pids.lastOption.getOrElse(fail("no second backend")))
-            val result = resources(statement.executeQuery())
-            assert(result.next())
-            assertEquals(result.getInt(1), 2)
-          }.get
+      TestDatabase.opened(
+        settings.modify(_.poolSize).setTo(DatabaseSettings.PoolSize(2)),
+        Instance.Holder("session-created")
+      ) { database =>
+        Using.Manager { resources =>
+          val connections = Vector.fill(2)(resources(database.dataSource.getConnection()))
+          val pids = connections.map(pid)
+          assertEquals(pids.distinct.size, 2)
+          val statement = resources(
+            connections.headOption
+              .getOrElse(fail("no session"))
+              .prepareStatement(
+                "SELECT count(*) FROM session_calls WHERE pid=? OR pid=?"
+              )
+          )
+          statement.setInt(1, pids.headOption.getOrElse(fail("no first backend")))
+          statement.setInt(2, pids.lastOption.getOrElse(fail("no second backend")))
+          val result = resources(statement.executeQuery())
+          assert(result.next())
+          assertEquals(result.getInt(1), 2)
+        }.get
       }
     }

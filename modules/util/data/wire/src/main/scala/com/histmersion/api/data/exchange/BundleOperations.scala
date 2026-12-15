@@ -151,8 +151,8 @@ object BundleOperations extends Catalogue[BundleOperations], Rendered[BundleOper
             .body(Operation.json[Bundle.Export])
             .streamed(result =>
               Output.Download(
-                "application/gzip",
-                s"attachment; filename=\"${result.sha256.shown}.hmx\"",
+                contentType = "application/gzip",
+                disposition = s"attachment; filename=\"${result.sha256.shown}.hmx\"",
                 Output.Download.Bytes.lift.carried(result.bytes)
               )
             )

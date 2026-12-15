@@ -7,6 +7,7 @@ package cli {
   import cli.kernel.{Exit, Shell, Transport}
   import config.settings.CliConfig
   import util.console.Console
+  import util.identity.Ids
   import util.plugins.guard.PluginLog
   import util.runtime.Scope
   import util.storage.{Files, Root}
@@ -15,6 +16,7 @@ package cli {
   import hearth.kindlings.sconfigderivation.ConfigReader
   import org.ekrich.config.ConfigValueFactory
 
+  import java.security.SecureRandom
   import java.time.{Clock, Duration}
 
   import scala.jdk.CollectionConverters.*
@@ -64,13 +66,14 @@ package cli {
                   environment,
                   classOf[UserSettings].getClassLoader,
                   Clock.systemUTC(),
-                  logs
+                  logs,
+                  Ids(Clock.systemUTC(), SecureRandom())
                 ) match
                   case Left(error) =>
                     console.problem(error.getMessage)
                     Exit.Usage
                   case Right(providers) =>
-                    val reached = Shell.Reach(chosen.server.orElse(ready.reach.server), ready.reach.key)
+                    val reached = Shell.Reach(server = chosen.server.orElse(ready.reach.server), key = ready.reach.key)
                     CollectionServer.live(transport, reached)(server =>
                       CollectionCommands(providers, server).run(chosen)
                     )

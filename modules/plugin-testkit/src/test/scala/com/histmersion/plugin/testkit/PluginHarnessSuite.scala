@@ -1,15 +1,18 @@
-package com.histmersion.plugin.testkit
+package com.histmersion
+package plugin.testkit
 
-import com.histmersion.plugin.api.{Http, Plugin, Registry, SecretVault, SourceFetcher, UpstreamBudget}
-import com.histmersion.util.http.{Method, Response, Status, Url}
-import com.histmersion.util.nonempty.NonEmptyVector
-import com.histmersion.util.plugins.{CopyLimit, PluginSet}
-import com.histmersion.util.plugins.guard.PluginLog
-import com.histmersion.util.storage.Content
-import java.time.{Clock, Duration, Instant, ZoneOffset}
-import java.util.concurrent.atomic.AtomicReference
+import plugin.api.{Http, Plugin, Registry, SecretVault, SourceFetcher, UpstreamBudget}
+import util.http.{Method, Response, Status, Url}
+import util.nonempty.NonEmptyVector
+import util.plugins.{CopyLimit, PluginSet}
+import util.plugins.guard.PluginLog
+import util.storage.Content
+
 import hearth.kindlings.optics.syntax.*
 import munit.FunSuite
+
+import java.time.{Clock, Duration, Instant, ZoneOffset}
+import java.util.concurrent.atomic.AtomicReference
 
 final class PluginHarnessSuite extends FunSuite:
   private val kit = Plugin.Info.Id("testkit-probe")
@@ -103,7 +106,9 @@ final class PluginHarnessSuite extends FunSuite:
       (
         harness.fetch(Registry.Id("probe-fetcher"), preprint).map {
           case SourceFetcher.Fetched.Found(file) => file.bytes.plain.toVector
-          case other                             => fail(other.toString)
+          case other @ (SourceFetcher.Fetched.Miss(_, _) | SourceFetcher.Fetched.Refused(_, _) |
+              SourceFetcher.Fetched.Elsewhere(_) | SourceFetcher.Fetched.AfterCopies(_, _)) =>
+            fail(other.toString)
         },
         harness.fetch(Registry.Id("probe-fetcher"), bare),
         harness.fetch(Registry.Id("elsewhere"), bare).left.map(_.head),

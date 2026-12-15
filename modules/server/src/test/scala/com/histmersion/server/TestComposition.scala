@@ -33,6 +33,7 @@ import domain.catalogue.places.refinement.Service as RefinementService
 import domain.catalogue.places.stored.SiteTypeDecoder
 import domain.kernel.creator.Creator
 import domain.kernel.entity.Id
+import domain.kernel.entity.IdSource
 import domain.kernel.grant.Granted
 import domain.kernel.paging.Paging
 import domain.kernel.principal.Principal
@@ -953,7 +954,7 @@ object TestComposition:
       .settings(layers.resolved)
       .fold(problem => throw AssertionError(problem.toString), identity)
     Live.fixed(
-      PluginBoot(getClass.getClassLoader, settings, Map.empty, clock)
+      PluginBoot(getClass.getClassLoader, settings, Map.empty, clock, IdSource.counting(clock.instant()))
         .generation(layers.resolved, PluginSet.empty, PluginSet.Rebuild.Everything)(using offline)
     )
 

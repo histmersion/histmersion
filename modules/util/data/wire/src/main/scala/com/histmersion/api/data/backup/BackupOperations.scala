@@ -139,8 +139,8 @@ object BackupOperations extends Catalogue[BackupOperations], Rendered[BackupOper
             .body(Operation.json[Backup.Info])
             .streamed(info =>
               Output.Download(
-                "application/octet-stream",
-                s"attachment; filename=\"${info.file.shown}\"",
+                contentType = "application/octet-stream",
+                disposition = s"attachment; filename=\"${info.file.shown}\"",
                 Output.Download.Bytes.lift.carried(info.bytes)
               )
             )

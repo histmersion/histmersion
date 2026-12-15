@@ -1,14 +1,13 @@
 package com.histmersion
 package util.plugins.guard
 
+import domain.kernel.entity.IdSource
 import domain.kernel.problem.Problems
 import plugin.api.{Files, Plugin, Settings}
 import util.plugins.Grants
 import util.storage.{Content, Files as Storage, Key, Location, Root, StorageProblem}
 
-import java.util.UUID
-
-final class GrantedFiles(grants: Grants, settings: Settings) extends Files:
+final class GrantedFiles(grants: Grants, settings: Settings, names: IdSource) extends Files:
   def read(root: Files.Root, path: Files.Path): Either[Plugin.Failure, Files.Content] =
     within(root, path)((folder, key) => folder.read(key)).map(content => Files.Content.of(content.toBytes))
 
@@ -29,7 +28,7 @@ final class GrantedFiles(grants: Grants, settings: Settings) extends Files:
       _ <- Either.cond(leaf.segments.size == 1, (), GrantedFiles.invalidPath)
       directory <- located(root)
       folder <- Storage.existing(Location.PluginRoot, directory).left.map(GrantedFiles.unmounted(root, _))
-      temporary <- GrantedFiles.key(Files.Path.of(s".histmersion-${UUID.randomUUID().toString}"))
+      temporary <- GrantedFiles.key(Files.Path.of(s".histmersion-${names.next[Files.Staged]().toString}"))
       key = temporary / leaf
       answer <-
         try

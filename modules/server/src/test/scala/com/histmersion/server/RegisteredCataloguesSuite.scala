@@ -5,6 +5,7 @@ import config.catalogue.EventsConfig
 import config.plugins.PluginHostConfig
 import config.settings.Layers
 import domain.catalogue.events.{Event, EventJobs}
+import domain.kernel.entity.IdSource
 import domain.kernel.time.Year
 import kernel.boundary.text.Show.shown
 import plugin.api.{CatalogueEvent, Json}
@@ -39,7 +40,13 @@ final class RegisteredCataloguesSuite extends FunSuite:
       .toOption
       .get
     val pluginSettings = PluginHostConfig.settings(layers.resolved).toOption.get
-    val plugins = PluginBoot(getClass.getClassLoader, pluginSettings, Map.empty, TestComposition.clock)
+    val plugins = PluginBoot(
+      getClass.getClassLoader,
+      pluginSettings,
+      Map.empty,
+      TestComposition.clock,
+      IdSource.counting(TestComposition.clock.instant())
+    )
       .generation(layers.resolved, PluginSet.empty, PluginSet.Rebuild.Everything)(using outbound)
     val catalogues = RegisteredCatalogues(
       Live.fixed(plugins),

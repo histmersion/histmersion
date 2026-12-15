@@ -1,8 +1,10 @@
-package com.histmersion.server
+package com.histmersion
+package server
 
-import com.histmersion.domain.library.acquisition.{CoreQuota, UpstreamQuotaService}
-import com.histmersion.plugin.api.{Http, Plugin, UpstreamBudget}
-import com.histmersion.util.runtime.{Live, Serial}
+import domain.library.acquisition.{CoreQuota, UpstreamQuotaService}
+import plugin.api.{Http, Plugin, UpstreamBudget}
+import util.runtime.{Live, Serial}
+
 import java.time.Clock
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -11,8 +13,13 @@ final class CoreBudget(
     limits: Live[CoreQuota.Limits],
     clock: Clock,
     pause: Serial.Pause
-) extends UpstreamBudget:
+) extends UpstreamBudget
+    with CoreQuota.Access:
   private val healthy = AtomicBoolean(true)
+  def search(): CoreQuota.Admission = take(UpstreamBudget.Purpose.Search) match
+    case Right(_) => CoreQuota.Admission.Allowed
+    case Left(_)  => CoreQuota.Admission.Withheld
+
   def take(purpose: UpstreamBudget.Purpose): Either[Plugin.Failure, Unit] =
     if !healthy.get() then Left(Plugin.Failure.Unreachable)
     else
@@ -45,6 +52,9 @@ final class CoreBudget(
           )
         )
       case Left(_) => CoreQuota.Reply.Failed
+    observe(reply)
+
+  def observe(reply: CoreQuota.Reply): Unit =
     if service.observe(limits.current, reply).isLeft then healthy.set(false)
 
 object CoreBudget:
@@ -55,6 +65,8 @@ object CoreBudget:
       pause: Serial.Pause
   ) extends UpstreamBudget.Lender:
     private val core: CoreBudget = CoreBudget(service, limits, clock, pause)
+
+    def searching: CoreQuota.Access = core
 
     def budget(upstream: UpstreamBudget.Upstream): UpstreamBudget =
       if upstream == UpstreamBudget.Upstream("core") then core else UpstreamBudget.withheld
