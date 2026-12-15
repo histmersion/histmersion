@@ -9,6 +9,7 @@ import util.nonempty.NonEmptyVector
 import util.plugins.guard.MediaCall
 
 import io.github.iltotore.iron.constraint.any.Pure
+import io.scalaland.chimney.dsl.*
 
 final class PluginRenditions(
     called: MediaCall,
@@ -38,7 +39,10 @@ final class PluginRenditions(
         val thumbnail = own.orElse {
           fallback match
             case Fallback.None      => None
-            case Fallback.Converter => thumbnails.thumbnail(original).toOption
+            case Fallback.Converter =>
+              thumbnails
+                .thumbnail(original.into[NewFigure].withFieldConst(_.name, Name.importThumbnail(key)).transform)
+                .toOption
         }
         CollectionImport.Downloaded(original, thumbnail)
 

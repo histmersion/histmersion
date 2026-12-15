@@ -328,9 +328,11 @@ object LandingPlugin:
         case _                           => previous.orElse(next)
 
     private def weight(failure: Plugin.Failure): Int = failure match
-      case Plugin.Failure.Refused(_)                                                                => 2
-      case Plugin.Failure.Unreachable | Plugin.Failure.RateLimited(_, _) | Plugin.Failure.Broken(_) => 1
-      case Plugin.Failure.NotFound | Plugin.Failure.Invalid(_)                                      => 0
+      case Plugin.Failure.Refused(_) => 2
+      case Plugin.Failure.Unreachable | Plugin.Failure.RateLimited(_, _) | Plugin.Failure.Broken(_) |
+          Plugin.Failure.Unreadable(_) =>
+        1
+      case Plugin.Failure.NotFound | Plugin.Failure.Invalid(_) => 0
 
     private def missing: SourceFetcher.Fetched =
       SourceFetcher.Fetched.Miss(SourceFetcher.Absence.NotHeld, Plugin.Failure.NotFound)

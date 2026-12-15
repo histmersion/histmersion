@@ -127,3 +127,4 @@ object HostDownload:
     case Plugin.Failure.Refused(_)        => SourceFetcher.Fetched.Refused(SourceFetcher.Refusal.BotChallenge, failure)
     case Plugin.Failure.Invalid(_)        => SourceFetcher.Fetched.Miss(SourceFetcher.Absence.Unconfigured, failure)
     case Plugin.Failure.Broken(_)         => SourceFetcher.Fetched.Miss(SourceFetcher.Absence.NotHeld, failure)
+    case Plugin.Failure.Unreadable(_)     => SourceFetcher.Fetched.Miss(SourceFetcher.Absence.NotHeld, failure)

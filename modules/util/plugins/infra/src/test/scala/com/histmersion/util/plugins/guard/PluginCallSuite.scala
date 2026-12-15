@@ -1,11 +1,14 @@
-package com.histmersion.util.plugins.guard
+package com.histmersion
+package util.plugins.guard
 
-import com.histmersion.domain.kernel.problem.{Fault, Outcome}
-import com.histmersion.plugin.api.Plugin
-import com.histmersion.util.plugins.ProviderCalled
+import domain.kernel.problem.{Fault, Outcome}
+import plugin.api.Plugin
+import util.plugins.ProviderCalled
+
+import munit.FunSuite
+
 import java.time.{Clock, Duration, Instant, ZoneOffset}
 import java.util.concurrent.{CountDownLatch, TimeUnit}
-import munit.FunSuite
 
 final class PluginCallSuite extends FunSuite:
   private val limit = Duration.ofMillis(200L)
@@ -30,9 +33,18 @@ final class PluginCallSuite extends FunSuite:
         Plugin.Failure.Refused(Plugin.Failure.Reason("lending only")),
         Plugin.Failure.NotFound,
         Plugin.Failure.Invalid(Plugin.Failure.Field("per-host")),
-        Plugin.Failure.Broken(Plugin.Failure.Breakage.Garbled)
+        Plugin.Failure.Broken(Plugin.Failure.Breakage.Garbled),
+        Plugin.Failure.Unreadable(Plugin.Failure.Reason("an unreadable record"))
       ).map(failure => PluginCall.Problem.Failed(Plugin.Info.Id("zq-plugin"), failure).outcome),
-      Vector(Outcome.Unreachable, Outcome.Unavailable, Outcome.Refused, Outcome.NotFound, Outcome.Usage, Outcome.Fault)
+      Vector(
+        Outcome.Unreachable,
+        Outcome.Unavailable,
+        Outcome.Refused,
+        Outcome.NotFound,
+        Outcome.Usage,
+        Outcome.Fault,
+        Outcome.Fault
+      )
     )
 
   test("an exception and a linkage error out of a plugin are contained as faults, naming the plugin"):

@@ -36,6 +36,7 @@ final class AssetSuite extends FunSuite:
     assertEquals(Asset.Time.advanced(stored = stored, offered = later), later)
 
   test("provider names preserve master's ASCII safe-name grammar and length cap"):
+    assertEquals(Name.importThumbnail(Asset.Key("File:Gate / à Rome.jpg")), Name("Gate_Rome.jpg.jpg"))
     assertEquals(
       Name.provider(Asset.Provider("met"), Asset.Key("123"), Name("Vase / à Rome")),
       Name("met-123-Vase_Rome")
