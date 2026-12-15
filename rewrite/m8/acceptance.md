@@ -2281,3 +2281,35 @@ util-data-infra passed eighteen suites / 97 cases, root `Test/compile` passed, a
 suites passed. Database tests used only scratch names ending `_test` on `127.0.0.1:55473`; real backup,
 restore and volume cases ran. Initial fixture argument-name errors were corrected before this successful
 run. No original answer or execution-ledger row changed, and no additional enforcement source changed.
+
+## 42. S7 — typed planning and session boundaries
+
+The wire step adds `api.data.exchange.Merge` with strict plan/resolution/session inputs, derived codecs and
+schemas, and complete issue, match, comparison and geometry response records. `MergeEncoding` converts
+the domain values with Chimney and explicit lifts where newtype names differ. Plans include editable
+`template` text and an `ok` verdict for client projections. These two additions are asserted separately;
+the remaining fields compare with the existing proven planner view. The comparison keeps every array in
+its returned order, treats omitted optional fields as null, and checks equivalent timestamp instants.
+
+`MergeControllers` plans kept, content-addressed bundles, checks the file's bundle identity, combines
+supplied selections then file selections then flags, and delegates revision-checked session reads/writes
+to the existing service. Independent input failures are accumulated. Planning and YAML parsing leave
+sessions unchanged. The fixture lends controllers within its service scope rather than returning captured
+capabilities.
+
+File ownership for `Define typed merge planning and session boundaries`:
+
+| Part | Files relative to its Scala source/test root |
+|---|---|
+| util-data-wire | `api/data/exchange/Merge.scala`, `api/data/exchange/MergeCodecSuite.scala` |
+| util-data-surface | `util/data/exchange/MergeEncoding.scala`, `util/data/exchange/MergeControllers.scala` |
+| server tests | `server/MergeProjectionSuite.scala`, `server/MergeSessionContractSuite.scala`, `server/MergePlanSurfaceSuite.scala` |
+| evidence | this section |
+
+With pinned Java 25.0.5.1, both wire platforms passed all four suites / fifteen cases, including five new
+codec cases on each. Surface compilation passed. The server selections passed five projection cases,
+ten shared PostgreSQL/InMemory session cases and two native kept-bundle planning cases. The latter prove
+stable repeated planning, flag/file precedence, no session writes, wrong-bundle refusal and accumulation
+of three independent YAML/flag errors. Database cases used only scratch `_test` names at
+`127.0.0.1:55473`. Initial primitive-constructor, explicit-conversion, fixture-warning and capture-signature
+errors were corrected before these successful selections. No original answer or execution-ledger row changed.
