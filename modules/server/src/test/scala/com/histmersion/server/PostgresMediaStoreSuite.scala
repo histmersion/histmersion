@@ -20,7 +20,7 @@ import domain.media.assets.{
   TargetFacts
 }
 import domain.media.imports.{ImportStore, MediaStore}
-import util.database.{Instance, TestDatabase}
+import util.database.{DatabaseSettings, Instance, TestDatabase}
 import util.identity.{Ids, OriginService, PostgresOriginRepository}
 import util.jobs.{JobService, PostgresJobRepository}
 
@@ -35,7 +35,8 @@ final class PostgresMediaStoreSuite extends MediaStoreContract:
 object PostgresMediaStoreSuite extends Assertions:
   def fixture[A](
       suite: String,
-      locations: Map[PictureTarget, TargetFacts.Location] = MediaStoreContract.locations
+      locations: Map[PictureTarget, TargetFacts.Location] = MediaStoreContract.locations,
+      verify: DatabaseSettings -> Unit = _ => ()
   )(use: MediaStoreContract.Fixture => A): A =
     TestDatabase.scratch(suite) { settings =>
       TestDatabase.opened(settings, Instance.Holder("media-store-suite")) { database =>
@@ -55,7 +56,7 @@ object PostgresMediaStoreSuite extends Assertions:
           PlaceService.Site(Year(1800L))
         )
         val categories = PictureCategoryService(database.transactor, PostgresPictureCategories())
-        use(
+        val result = use(
           MediaStoreContract.Fixture(
             MediaStore(database.transactor, pictures, displays, imports, categories),
             pictures,
@@ -71,5 +72,7 @@ object PostgresMediaStoreSuite extends Assertions:
             )
           )
         )
+        verify(settings)
+        result
       }
     }
