@@ -1,7 +1,7 @@
 package com.histmersion
 package cli.kernel
 
-import api.kernel.operation.Command
+import api.kernel.operation.{Command, Projection}
 import kernel.boundary.cli.NewtypeCli.spelled
 
 import com.github.plokhotnyuk.jsoniter_scala.core.writeToString
@@ -13,10 +13,18 @@ final class ActionProjection(listing: Command.Listing):
     original.command.projection.flatMap(_.action) match
       case None      => Right(prepared)
       case Some(job) =>
-        val apply = original.query.contains(job.apply.spelled -> "true")
-        val follow = original.query.contains(job.follow.spelled -> "true")
         for
-          _ <- Either.cond(!follow || apply, (), s"--${job.follow.spelled} needs --${job.apply.spelled}")
+          body <- Fields.decoded(prepared.body.getOrElse("{}"))
+          fields <- body.asObject.toRight("the body must be a JSON object")
+          explicit = original.query.collectFirst { case (name, value) if name == job.apply.spelled => value == "true" }
+          preview <- fields(job.preview.spelled).fold[Either[String, Option[Boolean]]](Right(None))(value =>
+            value.asBoolean.map(value => Some(value)).toRight(s"${job.preview.spelled} must be true or false")
+          )
+          apply = explicit.orElse(preview.map(!_)).getOrElse(job.mode == Projection.Action.Mode.Apply)
+          follow = original.query
+            .collectFirst { case (name, value) if name == job.follow.spelled => value == "true" }
+            .getOrElse(apply && job.following == Projection.Action.Following.Automatic)
+          _ <- Either.cond(!follow || apply, (), s"--${job.follow.spelled} needs an applied job")
           destination <-
             if !apply then Right(prepared.command)
             else
@@ -30,8 +38,6 @@ final class ActionProjection(listing: Command.Listing):
             (),
             "the job command requires a different permission"
           )
-          body <- Fields.decoded(prepared.body.getOrElse("{}"))
-          fields <- body.asObject.toRight("the body must be a JSON object")
           _ <- Either.cond(
             fields(job.preview.spelled).forall(_.asBoolean.contains(!apply)),
             (),

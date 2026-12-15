@@ -18,6 +18,11 @@ import api.library.acquisition.DiscoveryOperations
 import api.library.collections.CollectionsOperations
 import api.library.query.QueryOperations
 import api.library.search.SearchOperations
+import api.media.assets.AssetOperations
+import api.media.figures.FigureOperations
+import api.media.imports.ImportOperations
+import api.media.links.AssetLinkOperations
+import api.media.pictures.PictureOperations
 import api.personal.PersonalOperations
 import api.plugins.PluginsOperations
 import api.research.articles.ArticleOperations
@@ -69,5 +74,7 @@ object CatalogueRendering:
         AcquisitionOperations
       ) ++ of(DiscoveryOperations) ++ of(ArticleOperations) ++ of(AcquireOperations) ++ of(CollectionsOperations) ++ of(
         BasemapOperations
+      ) ++ of(PictureOperations) ++ of(AssetOperations) ++ of(AssetLinkOperations) ++ of(FigureOperations) ++ of(
+        ImportOperations
       )
     )
