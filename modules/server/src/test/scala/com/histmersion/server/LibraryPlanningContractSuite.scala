@@ -280,6 +280,82 @@ final class LibraryPlanningContractSuite extends FunSuite:
       case Twin.Memory   => "memory"
       case Twin.Database => "database"
 
+    test(s"$label: source folds retain local citations, write growing edge sets and drop self loops") {
+      fixture(twin) { home =>
+        val peer = insert(
+          home,
+          Citekey("zzpeer2000_other"),
+          put
+            .modify(_.doi)
+            .setTo(None)
+            .modify(_.title)
+            .setTo(Source.Title("An unrelated peer"))
+            .modify(_.body)
+            .setTo(None)
+            .modify(_.findings)
+            .setTo(Vector.empty)
+        )
+        val local = insert(
+          home,
+          Citekey("zzhome1995_walls"),
+          put
+            .modify(_.edges)
+            .setTo(
+              Vector(
+                Edge.Input(Edge.Name.of(peer.citekey), Edge.Kind.References, None),
+                Edge.Input(Edge.Name("missing2000_work"), Edge.Kind.Cites, None)
+              )
+            )
+        )
+        val work = MemoryWorld(SharedMemory(), 77L)
+        val foreign = insert(work, Citekey("zzwork1995_walls"), put)
+        val definition = home.exchange.entries.find(_.name == Entry.Name("entities/edges.ndjson")).get
+        def edge(target: Id[Record], kind: Edge.Kind): PlanMerge.Entry = PlanMerge.Entry(
+          definition.name,
+          result(
+            codec.stamped(
+              definition,
+              Text.payload(writeToString(LibraryLine.Resolved(foreign.uid, target, KindWord.of(kind)))),
+              Bundle.File.Lines(1)
+            )
+          )
+        )
+        val asked = request(work)
+          .modify(_.entries)
+          .using(_ ++ Vector(edge(peer.uid, Edge.Kind.Challenges), edge(local.uid, Edge.Kind.Cites)))
+        val before = result(home.sources.edges(local.citekey)) -> entries(work)
+        val planned = result(planner(home).plan(asked)(using readGrant))
+        assertEquals(planned.problems, Vector.empty)
+        assertEquals(
+          planned.rows.find(_.line.kind == Kind.Source).map(_.decision),
+          Some(BundlePlan.Decision.FastForward)
+        )
+        val resolved = planned.merge.entries
+          .filter(_.name == definition.name)
+          .map(row => readFromString[LibraryLine.Resolved](Text.raw(row.payload)))
+        assertEquals(
+          resolved.map(row => (row.srcUid, row.dstUid, row.kind)).toSet,
+          Set(
+            (local.uid, peer.uid, KindWord.of(Edge.Kind.References)),
+            (local.uid, peer.uid, KindWord.of(Edge.Kind.Challenges))
+          )
+        )
+        val parked = planned.merge.entries
+          .filter(_.name == Entry.Name("entities/unresolved-edges.ndjson"))
+          .map(row => readFromString[LibraryLine.Unresolved](Text.raw(row.payload)))
+        assertEquals(parked.map(_.dst), Vector(Edge.Name("missing2000_work")))
+        assertEquals(planned.merge.effects.tally.count(_ == PlanMerge.Count.SelfLoopsDropped), 1)
+        val reversed = result(planner(home).plan(asked.modify(_.entries).using(_.reverse))(using readGrant))
+        assertEquals(reversed.hash, planned.hash)
+        assertEquals(reversed.merge.entries, planned.merge.entries)
+        assertEquals(
+          planned.merge.information.map(Text.message),
+          Vector("edge cites from a source to itself (both ends merged into one) — left out")
+        )
+        assertEquals(result(home.sources.edges(local.citekey)) -> entries(work), before)
+      }
+    }
+
     test(s"$label: file planning streams native exports through temporary storage without publishing or writes") {
       fixture(twin) { home =>
         val work = MemoryWorld(SharedMemory(), 77L)
@@ -826,6 +902,7 @@ final class LibraryPlanningContractSuite extends FunSuite:
   }
 
   private object Text extends Newtype[String, Pure]:
+    def message(value: PlanQuestions.Text): String = unwrap(lift.carried(value))
     def payload(value: String): Bundle.Payload = Bundle.Payload.lift.carried(carry(value))
     def raw(value: Bundle.Payload): String = unwrap(lift.carried(value))
     def bytes(value: Body.Text): Vector[Byte] =
