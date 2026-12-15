@@ -171,7 +171,7 @@ final class Shell(
             if options.json == Shell.Asked.Yes || invocation.output == Invocation.Output.Json then Shell.Asked.Yes
             else Shell.Asked.No
           val followed =
-            if options.noWait == Shell.Asked.Yes then None
+            if options.noWait == Shell.Asked.Yes || invocation.following == Invocation.Following.Disabled then None
             else following.followed(invocation, answer.body, asking, json)
           followed.getOrElse(rendered(invocation, answer))
         case Right(answer) => failed(answer, invocation.output)

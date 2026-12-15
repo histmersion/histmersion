@@ -4,7 +4,7 @@ package cli
 import api.basemap.BasemapOperations
 import api.catalogue.gazetteer.GazetteerOperations
 import api.kernel.operation.Command
-import cli.kernel.{Exit, Shell, Transport}
+import cli.kernel.{Exit, Invocation, Shell, Transport}
 import util.console.Console
 import util.settings.Cli
 
@@ -100,6 +100,25 @@ final class JobFollowingSuite extends FunSuite:
     )
 
   private def fetch: Vector[String] = Vector("places", "fetch", "--source", "geonames")
+
+  test("a descriptor can request bounded following without a command-specific registration"):
+    val recorded = Recorded()
+    val paused = Paused()
+    val following = JobFollowing(Vector.empty, limits(Cli.Following.Timeout(3L)), paused)
+    val invocation = Invocation(
+      GazetteerOperations.command(GazetteerOperations.Sources),
+      Vector.empty,
+      Vector.empty,
+      None,
+      following = Invocation.Following.Requested
+    )
+    val asking = new Shell.Asking:
+      def get(path: Vector[String]): Either[Transport.Unreachable, Transport.Answer] =
+        assertEquals(path, Vector("api", "jobs", "j1"))
+        Right(Transport.Answer(200, done))
+    assertEquals(following.followed(invocation, queued, asking, Shell.Asked.Yes)(using recorded), Some(Exit.Done))
+    assertEquals(recorded.lines.toVector, Vector(done))
+    assertEquals(paused.waits.toVector, Vector.empty)
 
   private def ok(body: String): Either[Transport.Unreachable, Transport.Answer] = Right(Transport.Answer(200, body))
 
