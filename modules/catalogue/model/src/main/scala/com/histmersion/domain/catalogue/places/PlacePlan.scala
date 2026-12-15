@@ -31,7 +31,8 @@ final case class PlacePlan(
     encoding: PlacePlan.Encoding,
     raw: Vector[PlacePlan.Row],
     stage: PlacePlan.Stage = PlacePlan.Stage.Raw,
-    renamed: Vector[PlacePlan.Renamed] = Vector.empty
+    renamed: Vector[PlacePlan.Renamed] = Vector.empty,
+    foldedInformation: Vector[PlanQuestions.Text] = Vector.empty
 ) extends PlanRun:
   import BundlePlan.Decision
   import PlacePlan.*
@@ -46,7 +47,7 @@ final case class PlacePlan(
   def sourceQuestions(context: PairQuestions): Vector[PlanQuestions.Issue] = Vector.empty
   def relinked(citekeys: Map[PlanRelabels.Label, PlanRelabels.Label]): Either[Problems, PlanRun] = Right(this)
   def merged(context: PairQuestions, answers: PlanQuestions.Result): Either[Problems, PlanRun.Changed] = Right(
-    PlanRun.Changed(this, PlanMerge.empty)
+    PlanRun.Changed(this, PlanMerge.empty.modify(_.information).setTo(foldedInformation))
   )
 
   private def pairs(context: PairQuestions): Vector[(Row, Row)] = places.right
@@ -161,7 +162,7 @@ final case class PlacePlan(
       .map(next => copy(places = places.copy(right = next), stage = Stage.Localized, renamed = notices))
 
   def first(context: PairQuestions, answers: PlanQuestions.Result): Either[Problems, PlanRun.Changed] =
-    val initial = PlanMerge.empty.modify(_.information).setTo(renamed.map(Text.renamed))
+    val initial = PlanMerge.empty
     pairs(context)
       .foldLeft[Either[Problems, (Vector[Row], PlanMerge)]](Right(places.right -> initial)) { (done, pair) =>
         val (right, left) = pair
@@ -199,7 +200,12 @@ final case class PlacePlan(
           yield previous._1.map(row => if row.line.foreign == right.line.foreign then next else row) -> previous._2
             .followedBy(effect)
       }
-      .map(state => PlanRun.Changed(this.modify(_.places.right).setTo(state._1), state._2))
+      .map(state =>
+        PlanRun.Changed(
+          copy(places = places.copy(right = state._1), foldedInformation = state._2.information),
+          state._2.modify(_.information).setTo(renamed.map(Text.renamed))
+        )
+      )
 
 object PlacePlan:
   final case class Row(value: PlaceExchange.Recorded, shape: Option[Shape], line: BundlePlan.Line)

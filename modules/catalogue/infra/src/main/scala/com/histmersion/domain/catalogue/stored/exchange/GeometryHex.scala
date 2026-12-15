@@ -74,10 +74,12 @@ object GeometryHex extends Newtype[String, Pure] with Place.Geometry.Equality:
     }
 
   private def decoded(value: Ewkb.Geometry): Json =
+    def coordinate(value: Ewkb.Coordinate): Json =
+      Json.fromBigDecimal(BigDecimal(BigDecimal(Ewkb.Coordinate.number(value)).bigDecimal.stripTrailingZeros))
     def position(value: Ewkb.Position): Json =
       Json.arr(
-        Json.fromDouble(Ewkb.Coordinate.number(value.x)).get,
-        Json.fromDouble(Ewkb.Coordinate.number(value.y)).get
+        coordinate(value.x),
+        coordinate(value.y)
       )
     def sequence[A](values: Vector[A])(encode: A => Json): Json = Json.fromValues(values.map(encode))
     val (kind, body) = value match

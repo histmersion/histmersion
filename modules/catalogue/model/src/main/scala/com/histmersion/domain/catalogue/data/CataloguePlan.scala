@@ -22,7 +22,8 @@ import util.identity.Record
 
 import hearth.kindlings.optics.syntax.*
 
-final case class CataloguePlan(parts: PlanRuns) extends PlanRun:
+final case class CataloguePlan(parts: PlanRuns, override val reference: Option[Bundle.Reference] = None)
+    extends PlanRun:
   def owner: Contribution.Owner = CatalogueProtocol.contribution.owner
   def foreign: Vector[BundlePlan.Line] = parts.foreign
   def local: Vector[BundlePlan.Line] = parts.local
@@ -45,7 +46,7 @@ final case class CataloguePlan(parts: PlanRuns) extends PlanRun:
   override def projected: Either[Problems, Vector[PlanMerge.Entry]] = parts.projected
   override def preview: Either[Problems, Vector[PlanMerge.Entry]] = parts.preview
   def first(context: PairQuestions, answers: PlanQuestions.Result): Either[Problems, PlanRun.Changed] =
-    parts.first(context, answers).map(value => PlanRun.Changed(CataloguePlan(value.next), value.merge))
+    parts.first(context, answers).map(value => PlanRun.Changed(copy(parts = value.next), value.merge))
   def merged(context: PairQuestions, answers: PlanQuestions.Result): Either[Problems, PlanRun.Changed] =
     parts.merged(context, answers).flatMap { value =>
       val mapped = value.merge.folds.map(fold => fold.from -> fold.to).toMap
@@ -58,15 +59,15 @@ final case class CataloguePlan(parts: PlanRuns) extends PlanRun:
               case other                              => Right(PlanRun.Changed(other, PlanMerge.empty))
           yield (found._1 :+ changed.next) -> found._2.followedBy(changed.merge)
         }
-        .map(state => PlanRun.Changed(CataloguePlan(PlanRuns(state._1)), state._2))
+        .map(state => PlanRun.Changed(copy(parts = PlanRuns(state._1)), state._2))
     }
   def localized(
       mapped: Map[Id[Record], Id[Record]],
       labels: Map[Id[Record], PlanRelabels.Label]
   ): Either[Problems, PlanRun] =
-    parts.localized(mapped, labels).map(CataloguePlan(_))
+    parts.localized(mapped, labels).map(value => copy(parts = value))
   def relinked(citekeys: Map[PlanRelabels.Label, PlanRelabels.Label]): Either[Problems, PlanRun] =
-    parts.relinked(citekeys).map(CataloguePlan(_))
+    parts.relinked(citekeys).map(value => copy(parts = value))
 
 object CataloguePlan:
   final case class Sides[A](right: Vector[A], left: Vector[A])

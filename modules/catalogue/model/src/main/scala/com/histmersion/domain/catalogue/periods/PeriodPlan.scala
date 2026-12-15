@@ -30,7 +30,8 @@ final case class PeriodPlan(
     periods: CataloguePlan.Sides[PeriodPlan.Row],
     matchesById: Map[Id[Record], HistoricalPeriod.Id],
     encoding: PeriodPlan.Encoding,
-    references: PeriodPlan.References = PeriodPlan.References.Raw
+    references: PeriodPlan.References = PeriodPlan.References.Raw,
+    foldedInformation: Vector[PlanQuestions.Text] = Vector.empty
 ) extends PlanRun:
   import BundlePlan.Decision
   import PeriodPlan.*
@@ -47,7 +48,7 @@ final case class PeriodPlan(
   def sourceQuestions(context: PairQuestions): Vector[PlanQuestions.Issue] = Vector.empty
   def relinked(citekeys: Map[PlanRelabels.Label, PlanRelabels.Label]): Either[Problems, PlanRun] = Right(this)
   def merged(context: PairQuestions, answers: PlanQuestions.Result): Either[Problems, PlanRun.Changed] = Right(
-    PlanRun.Changed(this, PlanMerge.empty)
+    PlanRun.Changed(this, PlanMerge.empty.modify(_.information).setTo(foldedInformation))
   )
 
   private def pairs(context: PairQuestions): Vector[(Row, Row)] = periods.right
@@ -180,7 +181,12 @@ final case class PeriodPlan(
           yield previous._1.map(row => if row.line.foreign == right.line.foreign then next else row) -> previous._2
             .followedBy(effect)
       }
-      .map(state => PlanRun.Changed(this.modify(_.periods.right).setTo(state._1), state._2))
+      .map(state =>
+        PlanRun.Changed(
+          copy(periods = periods.copy(right = state._1), foldedInformation = state._2.information),
+          state._2.modify(_.information).setTo(Vector.empty)
+        )
+      )
 
 object PeriodPlan:
   enum References derives CanEqual:

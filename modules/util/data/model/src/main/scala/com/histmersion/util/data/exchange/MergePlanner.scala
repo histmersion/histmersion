@@ -318,7 +318,17 @@ object MergePlanner:
           NonEmptyVector.one(Refused.MissingReference(owner = dependency.owner, target = dependency.target))
         )
       val requirements = PlanRequirements(input, rows, emitted, resolved, fates)
-      val reported = emitted.modify(_.information).using(emitted.notices ++ requirements.information ++ _)
+      val reference = input.runs.runs.flatMap(_.reference).headOption
+      val referenceNotes = Option
+        .when(reference.exists(_ != input.manifest.reference))(
+          ReferenceCount.notice(input.manifest.reference)
+        )
+        .toVector
+      val reported = emitted
+        .modify(_.information)
+        .using(emitted.notices ++ requirements.information ++ _)
+        .modify(_.notes)
+        .using(_ ++ referenceNotes)
       val hash = Hash.of(input.manifest, raw, rows, resolved, reported, problems, fates)
       Result(
         hash,
@@ -355,6 +365,11 @@ object MergePlanner:
       .toVector
       .sortWith((one, other) => one.precedes(other))
       .headOption
+
+  private object ReferenceCount extends Newtype[Int, Pure]:
+    def notice(value: Bundle.Reference): PlanQuestions.Text = PlanQuestions.Text.read(
+      s"the gazetteer/periods differ from the bundle's (bundle: ${unwrap(lift.carried(value.places))} places, ${unwrap(lift.carried(value.periods))} periods) — events point into them by id"
+    )
 
   private def validRenames(
       input: Input,

@@ -7,6 +7,7 @@ import api.catalogue.gazetteer.{Gazetteer as WireGazetteer, GazetteerOperations}
 import api.catalogue.periods.{Dataset as WireDataset, PeriodsOperations}
 import api.catalogue.places.Place as WirePlace
 import api.library.sources.Put as WirePut
+import domain.catalogue.data.CatalogueProtocol
 import domain.catalogue.events.{Event, EventMerge, EventsControllers, GeometryCodec}
 import domain.catalogue.evidence.EvidenceControllers
 import domain.catalogue.exchange.CatalogueAuxiliary
@@ -20,17 +21,34 @@ import domain.kernel.principal.Principal
 import domain.kernel.problem.Problems
 import domain.kernel.time.Year
 import domain.library.{Citekey, WritingControllers}
+import domain.library.data.LibraryProtocol
 import domain.library.sources.{Body, Samples}
 import kernel.Newtype
+import kernel.boundary.json.NewtypeJson.given
 import kernel.boundary.text.Show.shown
 import plugin.api.{CatalogueQuery, Http, Plugin, Year as PluginYear}
-import util.data.exchange.{Bundle, BundleEncoding, ManifestEncoding, Span}
-import util.database.SharedState
-import util.identity.Origin
+import server.data.{IdentityContribution, IdentityProtocol}
+import util.data.exchange.{
+  Bundle,
+  BundleEncoding,
+  BundlePlan,
+  Kind,
+  ManifestEncoding,
+  MergePlanner,
+  MergePlans,
+  MergeRule,
+  PlanQuestions,
+  Span,
+  StoredBundles
+}
+import util.data.registry.Registry
+import util.database.{Schema, SharedState}
+import util.identity.{Origin, OriginService, Record, Tombstone}
 import util.jobs.JobService
 import util.plugins.ProviderCalled
 import util.plugins.guard.Guarded
 import util.runtime.Live
+import util.storage.{Files, Location, Root}
 
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString}
 import hearth.kindlings.jsoniterjson.Json
@@ -50,15 +68,118 @@ import java.util.zip.GZIPInputStream
 import scala.io.Source
 
 final class CatalogueReplaySuite extends FunSuite:
-  import CatalogueContributionSuite.{fixture, rows, Twin}
+  import CatalogueContributionSuite.{fixture, rows, Twin, World}
 
   private val codec = BundleEncoding.withManifests(ManifestEncoding())
+  private val registry = Registry
+    .from(Vector(LibraryProtocol.contribution, CatalogueProtocol.contribution, IdentityProtocol.contribution))
+    .fold(problem => fail(problem.toString), identity)
   private def right[A](value: Either[Problems, A]): A = value.fold(problems => fail(problems.toString), identity)
 
   private def resource(name: String): String =
     val source = Source.fromResource(name)
     try source.mkString
     finally source.close()
+
+  final private class Input(bytes: Vector[Byte]) extends Bundle.Input:
+    private val at = AtomicLong(0L)
+    def next(): Either[Problems, Option[Vector[Byte]]] =
+      val offset = at.getAndAdd(4096L).toInt
+      Right(Option.when(offset < bytes.size)(bytes.slice(offset, offset + 4096)))
+
+  private def stored(world: World^, instance: Bundle.Instance, clock: Clock): StoredBundles^ =
+    val source = BundleWiring.source(
+      registry,
+      Vector(world.library, world.carried, IdentityContribution(world.identities, codec)),
+      OriginService.InMemory(
+        Some(Origin(instance.id, instance.label, Record.Time.lift.carried(Bundle.Time.now(clock))))
+      ),
+      Schema.Version("116"),
+      Bundle.PageSize(2)
+    )
+    StoredBundles(
+      Files.inMemory(Location.Bundles),
+      source,
+      Bundle.Settings(
+        Root("bundles"),
+        Duration.ofDays(1),
+        Bundle.PageSize(2),
+        Bundle.Chunk(4096),
+        upload = Bundle.Bytes(10485760L),
+        record = Bundle.Bytes(1048576L),
+        manifest = Bundle.Bytes(1048576L)
+      ),
+      Schema.Version("116"),
+      codec,
+      clock
+    )
+
+  private def exported(archives: StoredBundles^): Vector[Byte] =
+    val bytes = Vector.newBuilder[Byte]
+    val output = new Bundle.Output:
+      def write(part: Vector[Byte]): Either[Problems, Unit] =
+        bytes ++= part
+        Right(())
+    val _ = right(archives.write(Bundle.Scope(None), output))
+    bytes.result()
+
+  private def snapshots(
+      world: World^,
+      here: Bundle.Instance,
+      ledger: Map[Id[Record], MergePlanner.LedgerEntry]
+  ): MergePlanner.Snapshots^ =
+    val foundation = new MergeRule.Set.Foundation:
+      def detached: Either[Problems, MergeRule.Set.Base] = world.identities
+        .snapshot(None)
+        .map(state =>
+          MergeRule.Set.Base(
+            here,
+            state.redirects.map(row => row.retired -> row.current).toMap,
+            ledger,
+            state.tombstones.map(_.record).toSet,
+            Set.empty,
+            Map.empty,
+            Vector.empty
+          )
+        )
+    right(
+      MergeRule.Set
+        .of(registry, Vector(world.library, world.carried, IdentityContribution(world.identities, codec)), foundation)
+    )
+
+  private def retired(world: World^, kind: Kind, label: String, clock: Clock): Tombstone =
+    val row = rows(world.carried, kind.entry, Bundle.Scope(None))
+      .map(row => DataOracle.json(Text.raw(row.payload)))
+      .find(row => DataOracle.text(row, "id") == label)
+      .getOrElse(fail(s"missing retiring $label"))
+    Tombstone(
+      Id.of[Record](UUID.fromString(DataOracle.text(row, "uid"))),
+      kind.record,
+      Id.of[Origin](UUID.fromString(DataOracle.text(row, "origin"))),
+      Record.Time.lift.carried(Bundle.Time.now(clock))
+    )
+
+  private def named(world: World^, places: Map[String, String]): Vector[(String, String)] =
+    val sources = rows(world.library, Kind.Source.entry, Bundle.Scope(None))
+      .map(row => DataOracle.json(Text.raw(row.payload)))
+      .map(row => DataOracle.text(row, "uid") -> DataOracle.text(row, "citekey"))
+      .toMap
+    Vector(world.library, world.carried).flatMap { owner =>
+      owner.entries.flatMap(entry =>
+        entry.record.toVector.flatMap { kind =>
+          rows(owner, entry.name, Bundle.Scope(None)).map { row =>
+            val value = DataOracle.json(Text.raw(row.payload))
+            val label = if kind == Kind.Source then DataOracle.text(value, "citekey")
+            else if kind == Kind.Attestation then
+              val target = DataOracle.text(value, "targetId")
+              sources(DataOracle.text(value, "sourceUid")) + ":" +
+                (if DataOracle.text(value, "targetType") == "place" then places.getOrElse(target, target) else target)
+            else DataOracle.text(value, "id")
+            DataOracle.text(value, "uid") -> s"${kind.record.shown}:$label"
+          }
+        }
+      )
+    }
 
   private def archive(bytes: Vector[Byte]): Map[String, Vector[Json]] =
     val input = GZIPInputStream(ByteArrayInputStream(bytes.toArray))
@@ -144,7 +265,7 @@ final class CatalogueReplaySuite extends FunSuite:
       .filter(record => record.timeSpan.outer.exists((from, to) => from.rawValue <= -1000L && to.rawValue >= -2000L))
 
   Twin.values.foreach { twin =>
-    test(s"${twin.label}: original compact catalogue mutations reproduce whole and since archives"):
+    test(s"${twin.label}: native catalogue bundles reproduce all three original plan rounds"):
       given Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
       given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
       given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
@@ -199,226 +320,369 @@ final class CatalogueReplaySuite extends FunSuite:
         ZoneOffset.UTC
       )
       fixture(twin, site, "m8_catalogue_replay", Some(creation)) { world =>
-        val place = PlacesControllers(world.places, TestComposition.placesLimits)
-        val event = EventsControllers(world.events, world.scope, TestComposition.eventsLimits, GeometryCodec())
-        val evidence =
-          EvidenceControllers(world.attestations, world.links, Live.fixed(event), TestComposition.eventsLimits)
-        val seed = PeriodsOperations.DatasetBody.lift.carried(Text.of(resource("periods/periodo-seed.json")))
-        val periodSources = PeriodsSources(() => Right(seed), _ => fail("unexpected PeriodO download"), Vector.empty)
-        val periods = PeriodsControllers(world.periods, periodSources, TestComposition.periodsBounds)
-        val jobs = JobService.InMemory(SharedState(Map.empty), clock, ids)
-        val files = TestComposition.gazetteerFiles
-        val runner = CatalogueJobs(
-          jobs,
-          world.gazetteer,
-          files,
-          world.periods,
-          periodSources,
-          TestComposition.periodsBounds,
-          clock,
-          TestComposition.gazetteerSettings
-        )
-        val gazetteer = GazetteerControllers(world.gazetteer, files, jobs, runner, TestComposition.gazetteerLimits)
-        def execute(index: Int): Unit =
-          val request = requests(489 + index)
-          val body = String(request.input.toArray, UTF_8)
-          val _ = moment.updateAndGet(_.plusSeconds(1L))
-          def placeId: WirePlace.Id =
-            WirePlace.Id.lift.carried(Text.of(request.path.stripPrefix("/api/places/").takeWhile(_ != '/')))
-          def eventId: WireEvent.Id =
-            WireEvent.Id.lift.carried(Text.of(request.path.stripPrefix("/api/events/").takeWhile(_ != '/')))
-          val result: Either[Problems, Any] = index match
-            case 0 => periods.applySeed(None)
-            case 1 =>
-              val parsed = right(
-                PeriodoDataset.parse(
-                  PeriodsOperations.DatasetBody.lift.carried(Text.of(body)),
-                  TestComposition.periodsBounds
+        fixture(twin, site, "m8_catalogue_plan_home", Some(creation)) { home =>
+          val seed = PeriodsOperations.DatasetBody.lift.carried(Text.of(resource("periods/periodo-seed.json")))
+          val periodSources = PeriodsSources(() => Right(seed), _ => fail("unexpected PeriodO download"), Vector.empty)
+          val jobs = JobService.InMemory(SharedState(Map.empty), clock, ids)
+          val files = TestComposition.gazetteerFiles
+          def execute(index: Int, world: World^): Unit =
+            val place = PlacesControllers(world.places, TestComposition.placesLimits)
+            val event = EventsControllers(world.events, world.scope, TestComposition.eventsLimits, GeometryCodec())
+            val evidence =
+              EvidenceControllers(world.attestations, world.links, Live.fixed(event), TestComposition.eventsLimits)
+            val periods = PeriodsControllers(world.periods, periodSources, TestComposition.periodsBounds)
+            val runner = CatalogueJobs(
+              jobs,
+              world.gazetteer,
+              files,
+              world.periods,
+              periodSources,
+              TestComposition.periodsBounds,
+              clock,
+              TestComposition.gazetteerSettings
+            )
+            val gazetteer = GazetteerControllers(world.gazetteer, files, jobs, runner, TestComposition.gazetteerLimits)
+            val request = requests(489 + index)
+            val body = String(request.input.toArray, UTF_8)
+            val _ = moment.updateAndGet(_.plusSeconds(1L))
+            def placeId: WirePlace.Id =
+              WirePlace.Id.lift.carried(Text.of(request.path.stripPrefix("/api/places/").takeWhile(_ != '/')))
+            def eventId: WireEvent.Id =
+              WireEvent.Id.lift.carried(Text.of(request.path.stripPrefix("/api/events/").takeWhile(_ != '/')))
+            val deleted = index match
+              case 14 | 15 => Some(retired(world, Kind.Place, placeId.shown, clock))
+              case 31      => Some(retired(world, Kind.Event, eventId.shown, clock))
+              case _       => None
+            val result: Either[Problems, Any] = index match
+              case 0 => periods.applySeed(None)
+              case 1 =>
+                val parsed = right(
+                  PeriodoDataset.parse(
+                    PeriodsOperations.DatasetBody.lift.carried(Text.of(body)),
+                    TestComposition.periodsBounds
+                  )
+                )
+                offer(
+                  "periods",
+                  parsed.authorities.map(_.id.shown) ++ parsed.authorities.flatMap(_.periods.map(_.id.shown))
+                )
+                periods.imported(
+                  Vector.empty,
+                  Some(WireDataset.Local),
+                  PeriodsOperations.DatasetBody.lift.carried(Text.of(body))
+                )
+              case 2 | 3 =>
+                val features = DataOracle.array(DataOracle.json(body), "features")
+                offer("places", features.map(DataOracle.text(_, "@id")))
+                gazetteer.imported(
+                  Some(if index == 2 then WireGazetteer.Kind("region") else WireGazetteer.Kind("site")),
+                  None,
+                  None,
+                  GazetteerOperations.Document.lift.carried(Text.of(body))
+                )
+              case 4 | 5 =>
+                if index == 4 then offer("places", Vector("zz_camp"))
+                place.addPlace(readFromString[WirePlace.AddBody](body))
+              case 6       => world.gazetteer.buildHierarchy()
+              case 8 | 9   => place.nameAdd(placeId, readFromString[WirePlace.NameBody](body))
+              case 10 | 11 => place.nameRemove(placeId, readFromString[WirePlace.NameBody](body))
+              case 12 | 13 => place.setOverride(placeId, readFromString[WirePlace.OverrideBody](body))
+              case 14      => place.merge(placeId, readFromString[WirePlace.MergeBody](body))
+              case 15      => place.remove(placeId, readFromString[WirePlace.RemoveBody](body))
+              case 16      => place.rename(placeId, readFromString[WirePlace.RenameBody](body))
+              case 17 | 18 =>
+                val key = request.path.stripPrefix("/api/sources/")
+                val findings =
+                  expected("entities/findings.ndjson").filter(row => DataOracle.text(row, "id").startsWith(s"$key#"))
+                offered.set(
+                  Vector(uid("sources", key)) ++ findings
+                    .sortBy(row => DataOracle.text(row, "id"))
+                    .map(row => UUID.fromString(DataOracle.text(row, "uid")))
+                )
+                world.sources.put(
+                  Citekey.lift.parsed(Text.of(key)).toOption.get,
+                  right(WritingControllers.domain(readFromString[WirePut](body))),
+                  summon[Creator]
+                )
+              case 19                          => world.gazetteer.rebuild(GazetteerService.ToleranceKm(10.0))
+              case 23 | 24 | 25 | 26 | 27 | 28 =>
+                offer("events", Vector(eventId.shown))
+                event.put(eventId -> readFromString[WireEvent.Put](body))
+              case 29 | 33 => event.patch(eventId -> readFromString[WireEvent.Patch](body))
+              case 30      => event.rename(eventId -> readFromString[WireEvent.RenameBody](body))
+              case 31      => event.delete(eventId)
+              case 32      =>
+                val records = imported
+                offer("events", records.map(_.eventId.shown))
+                val creator = Creator.Automated(
+                  Creator.Part.Known(Creator.Plugin("events-gvp")),
+                  Creator.Part.Known(Creator.Workflow("event-import")),
+                  Creator.Part.Known(Creator.Agent.Code),
+                  Creator.Part.Known(Creator.Surface.Internal)
+                )
+                world.imports.save(
+                  records.map(record => record -> EventMerge.Placement.New(record.eventId, EventMerge.Rationale.Fresh)),
+                  None
+                )(using creator)
+              case 34 | 35 | 36 | 37 | 38 =>
+                val input = readFromString[WireAttestation.Add](body)
+                val quoted = DataOracle.json(body).asObject.flatMap(_("quote")).flatMap(_.asString)
+                val kept =
+                  expected("entities/attestations.ndjson").find(row =>
+                    DataOracle.field(row, "quote").asString == quoted
+                  )
+                kept.foreach { row =>
+                  offered.set(Vector(UUID.fromString(DataOracle.text(row, "uid"))))
+                }
+                evidence.put(input)
+              case 39           => evidence.patch(WireAttestation.Id(3L) -> readFromString[PatchBody](body))
+              case 40 | 42 | 43 =>
+                expected("entities/attestations.ndjson")
+                  .find(row => DataOracle.field(row, "quote").asString.contains("Battle of Zzhill"))
+                  .foreach { row =>
+                    offered.set(Vector(UUID.fromString(DataOracle.text(row, "uid"))))
+                    moment.set(Instant.parse(DataOracle.text(row, "createdAt")))
+                  }
+                evidence.applyLinks(
+                  EvidenceOperations.EventId.lift.carried(eventId) -> readFromString[WireLinks.ApplyRequest](body)
+                )
+              case 7 | 41 => Right(())
+              case _      => fail(s"unsupported compact catalogue mutation: $index")
+            if DataReplay.expected(request).status >= 400 then
+              assert(result.isLeft, s"compact catalogue mutation $index")
+            else
+              assert(result.isRight, s"compact catalogue mutation $index: ${result.fold(_.toString, _ => "success")}")
+            if result.isRight then deleted.foreach(value => right(world.identities.bury(value)))
+          (0 to 43).filterNot(Set(20, 21, 22)).foreach(index => execute(index, world))
+          (1 to 43).filterNot(Set(20, 21, 22)).foreach(index => execute(index, home))
+          def compare(index: Int, scope: Bundle.Scope, world: World^): Unit =
+            val wantedArchive = archive(DataReplay.expected(requests(index)).body)
+            world.carried.entries.foreach { entry =>
+              val actual = rows(world.carried, entry.name, scope).map(row =>
+                OracleAnswer(identities)
+                  .of(200, Text.raw(right(codec.stamped(entry, row.payload, Bundle.File.Lines(1)))))
+              )
+              val wanted =
+                wantedArchive(entry.name.toString).map(row => OracleAnswer(identities).of(200, writeToString(row)))
+              assertEquals(actual, wanted, s"compact request $index, ${entry.name}")
+            }
+          compare(533, Bundle.Scope(None), world)
+          compare(533, Bundle.Scope(None), home)
+          val from = Bundle.Instance(origin, None)
+          val bundles = stored(world, from, clock)
+          val shared = exported(bundles)
+          val settings = MergeOracleFixture().settings
+          val initial = right(
+            bundles.read(Input(shared))(opened =>
+              Right(
+                MergePlanner.Request(
+                  opened.manifest,
+                  opened.entries,
+                  Vector.empty,
+                  None,
+                  settings,
+                  problems = opened.problems
                 )
               )
-              offer(
-                "periods",
-                parsed.authorities.map(_.id.shown) ++ parsed.authorities.flatMap(_.periods.map(_.id.shown))
-              )
-              periods.imported(
-                Vector.empty,
-                Some(WireDataset.Local),
-                PeriodsOperations.DatasetBody.lift.carried(Text.of(body))
-              )
-            case 2 | 3 =>
-              val features = DataOracle.array(DataOracle.json(body), "features")
-              offer("places", features.map(DataOracle.text(_, "@id")))
-              gazetteer.imported(
-                Some(if index == 2 then WireGazetteer.Kind("region") else WireGazetteer.Kind("site")),
-                None,
-                None,
-                GazetteerOperations.Document.lift.carried(Text.of(body))
-              )
-            case 4 | 5 =>
-              if index == 4 then offer("places", Vector("zz_camp"))
-              place.addPlace(readFromString[WirePlace.AddBody](body))
-            case 6       => world.gazetteer.buildHierarchy()
-            case 8 | 9   => place.nameAdd(placeId, readFromString[WirePlace.NameBody](body))
-            case 10 | 11 => place.nameRemove(placeId, readFromString[WirePlace.NameBody](body))
-            case 12 | 13 => place.setOverride(placeId, readFromString[WirePlace.OverrideBody](body))
-            case 14      => place.merge(placeId, readFromString[WirePlace.MergeBody](body))
-            case 15      => place.remove(placeId, readFromString[WirePlace.RemoveBody](body))
-            case 16      => place.rename(placeId, readFromString[WirePlace.RenameBody](body))
-            case 17 | 18 =>
-              val key = request.path.stripPrefix("/api/sources/")
-              val findings =
-                expected("entities/findings.ndjson").filter(row => DataOracle.text(row, "id").startsWith(s"$key#"))
-              offered.set(
-                Vector(uid("sources", key)) ++ findings
-                  .sortBy(row => DataOracle.text(row, "id"))
-                  .map(row => UUID.fromString(DataOracle.text(row, "uid")))
-              )
-              world.sources.put(
-                Citekey.lift.parsed(Text.of(key)).toOption.get,
-                right(WritingControllers.domain(readFromString[WirePut](body))),
-                summon[Creator]
-              )
-            case 19                          => world.gazetteer.rebuild(GazetteerService.ToleranceKm(10.0))
-            case 23 | 24 | 25 | 26 | 27 | 28 =>
-              offer("events", Vector(eventId.shown))
-              event.put(eventId -> readFromString[WireEvent.Put](body))
-            case 29 | 33 => event.patch(eventId -> readFromString[WireEvent.Patch](body))
-            case 30      => event.rename(eventId -> readFromString[WireEvent.RenameBody](body))
-            case 31      => event.delete(eventId)
-            case 32      =>
-              val records = imported
-              offer("events", records.map(_.eventId.shown))
-              val creator = Creator.Automated(
-                Creator.Part.Known(Creator.Plugin("events-gvp")),
-                Creator.Part.Known(Creator.Workflow("event-import")),
-                Creator.Part.Known(Creator.Agent.Code),
-                Creator.Part.Known(Creator.Surface.Internal)
-              )
-              world.imports.save(
-                records.map(record => record -> EventMerge.Placement.New(record.eventId, EventMerge.Rationale.Fresh)),
-                None
-              )(using creator)
-            case 34 | 35 | 36 | 37 | 38 =>
-              val input = readFromString[WireAttestation.Add](body)
-              val quoted = DataOracle.json(body).asObject.flatMap(_("quote")).flatMap(_.asString)
-              val kept =
-                expected("entities/attestations.ndjson").find(row => DataOracle.field(row, "quote").asString == quoted)
-              kept.foreach { row =>
-                offered.set(Vector(UUID.fromString(DataOracle.text(row, "uid"))))
-              }
-              evidence.put(input)
-            case 39           => evidence.patch(WireAttestation.Id(3L) -> readFromString[PatchBody](body))
-            case 40 | 42 | 43 =>
-              expected("entities/attestations.ndjson")
-                .find(row => DataOracle.field(row, "quote").asString.contains("Battle of Zzhill"))
-                .foreach { row =>
-                  offered.set(Vector(UUID.fromString(DataOracle.text(row, "uid"))))
-                  moment.set(Instant.parse(DataOracle.text(row, "createdAt")))
-                }
-              evidence.applyLinks(
-                EvidenceOperations.EventId.lift.carried(eventId) -> readFromString[WireLinks.ApplyRequest](body)
-              )
-            case 7 | 41 => Right(())
-            case _      => fail(s"unsupported compact catalogue mutation: $index")
-          if DataReplay.expected(request).status >= 400 then assert(result.isLeft, s"compact catalogue mutation $index")
-          else assert(result.isRight, s"compact catalogue mutation $index: ${result.fold(_.toString, _ => "success")}")
-        (0 to 43).filterNot(Set(20, 21, 22)).foreach(execute)
-        def compare(index: Int, scope: Bundle.Scope): Unit =
-          val wantedArchive = archive(DataReplay.expected(requests(index)).body)
-          world.carried.entries.foreach { entry =>
-            val actual = rows(world.carried, entry.name, scope).map(row =>
-              OracleAnswer(identities).of(200, Text.raw(right(codec.stamped(entry, row.payload, Bundle.File.Lines(1)))))
             )
-            val wanted =
-              wantedArchive(entry.name.toString).map(row => OracleAnswer(identities).of(200, writeToString(row)))
-            assertEquals(actual, wanted, s"compact request $index, ${entry.name}")
-          }
-        compare(533, Bundle.Scope(None))
-        val cutoff = right(world.carried.metadata(Bundle.Scope(None))).asOf.get
-        def diverge(index: Int): Unit =
-          val request = requests(index)
-          val body = String(request.input.toArray, UTF_8)
-          val _ = moment.updateAndGet(_.plusSeconds(1L))
-          def placeId: WirePlace.Id =
-            WirePlace.Id.lift.carried(Text.of(request.path.stripPrefix("/api/places/").takeWhile(_ != '/')))
-          def eventId: WireEvent.Id =
-            WireEvent.Id.lift.carried(Text.of(request.path.stripPrefix("/api/events/").takeWhile(_ != '/')))
-          request.setup.foreach { action =>
-            DataOracle.array(action, "operations").foreach { operation =>
-              DataOracle.text(operation, "operation") match
-                case "place-site-type" =>
-                  val _ = right(
-                    world.siteTypes(
-                      Vector(
-                        CatalogueAuxiliary.SiteType(
-                          Place.Id.lift.carried(Text.of(DataOracle.text(operation, "id"))),
-                          Some(Place.Entry.SiteType.lift.carried(Text.of(DataOracle.text(operation, "siteType")))),
-                          Some(Bundle.Time.now(clock))
+          )
+          val sharedSnapshots = snapshots(world, from, Map.empty)
+          val detached = right(world.transaction.readOnly(sharedSnapshots.detached(initial)))
+          val base = right(sharedSnapshots.materialized(initial, detached))
+          val ledger = base.runs.foreign
+            .map(line =>
+              line.foreign -> MergePlanner.LedgerEntry(
+                line.uid,
+                BundlePlan.Ledger(line.foreignRev, Option.when(line.presence == BundlePlan.Presence.Live)(line.rev))
+              )
+            )
+            .toMap
+          val cutoff = right(world.carried.metadata(Bundle.Scope(None))).asOf.get
+          def diverge(index: Int, world: World^): Unit =
+            val place = PlacesControllers(world.places, TestComposition.placesLimits)
+            val event = EventsControllers(world.events, world.scope, TestComposition.eventsLimits, GeometryCodec())
+            val evidence =
+              EvidenceControllers(world.attestations, world.links, Live.fixed(event), TestComposition.eventsLimits)
+            val request = requests(index)
+            val body = String(request.input.toArray, UTF_8)
+            val _ = moment.updateAndGet(_.plusSeconds(1L))
+            def placeId: WirePlace.Id =
+              WirePlace.Id.lift.carried(Text.of(request.path.stripPrefix("/api/places/").takeWhile(_ != '/')))
+            def eventId: WireEvent.Id =
+              WireEvent.Id.lift.carried(Text.of(request.path.stripPrefix("/api/events/").takeWhile(_ != '/')))
+            def assigned(entry: String, labels: Vector[String]): Unit =
+              if index < 547 then
+                offered.set(
+                  labels.map(label => UUID.nameUUIDFromBytes(s"catalogue-home-$entry-$label".getBytes(UTF_8)))
+                )
+              else offer(entry, labels)
+            val deleted = Option.when(index == 551)(retired(world, Kind.Place, placeId.shown, clock))
+            request.setup.foreach { action =>
+              DataOracle.array(action, "operations").foreach { operation =>
+                DataOracle.text(operation, "operation") match
+                  case "place-site-type" =>
+                    val _ = right(
+                      world.siteTypes(
+                        Vector(
+                          CatalogueAuxiliary.SiteType(
+                            Place.Id.lift.carried(Text.of(DataOracle.text(operation, "id"))),
+                            Some(Place.Entry.SiteType.lift.carried(Text.of(DataOracle.text(operation, "siteType")))),
+                            Some(Bundle.Time.now(clock))
+                          )
                         )
                       )
                     )
-                  )
-                case "period-create" =>
-                  val label = DataOracle.text(operation, "id")
-                  offer("periods", Vector(label))
-                  def bound(field: String): Year = Year
-                    .fromLong(
-                      DataOracle.field(operation, field).asNumber.flatMap(_.toLong).getOrElse(fail(s"missing $field"))
+                  case "period-create" =>
+                    val label = DataOracle.text(operation, "id")
+                    assigned("periods", Vector(label))
+                    def bound(field: String): Year = Year
+                      .fromLong(
+                        DataOracle.field(operation, field).asNumber.flatMap(_.toLong).getOrElse(fail(s"missing $field"))
+                      )
+                      .fold(problem => fail(problem.toString), identity)
+                    val _ = right(
+                      world.periods.write(
+                        Vector(
+                          HistoricalPeriod(
+                            HistoricalPeriod.Id.lift.carried(Text.of(label)),
+                            HistoricalPeriod.Label.lift.carried(Text.of(DataOracle.text(operation, "label"))),
+                            None,
+                            right(Span.from(start = Some(bound("from")), end = Some(bound("to")))),
+                            Some(HistoricalPeriod.Region.lift.carried(Text.of(DataOracle.text(operation, "region")))),
+                            None,
+                            None
+                          )
+                        ),
+                        Dataset.Local
+                      )(using Creator.unrecorded)
                     )
-                    .fold(problem => fail(problem.toString), identity)
-                  val _ = right(
-                    world.periods.write(
-                      Vector(
-                        HistoricalPeriod(
-                          HistoricalPeriod.Id.lift.carried(Text.of(label)),
-                          HistoricalPeriod.Label.lift.carried(Text.of(DataOracle.text(operation, "label"))),
-                          None,
-                          right(Span.from(start = Some(bound("from")), end = Some(bound("to")))),
-                          Some(HistoricalPeriod.Region.lift.carried(Text.of(DataOracle.text(operation, "region")))),
-                          None,
-                          None
-                        )
-                      ),
-                      Dataset.Local
-                    )(using Creator.unrecorded)
-                  )
-                case name => fail(s"unsupported compact setup operation: $name")
+                  case name => fail(s"unsupported compact setup operation: $name")
+              }
             }
+            val result: Either[Problems, Any] = index match
+              case 536 | 537 | 547 | 548 => event.patch(eventId -> readFromString[WireEvent.Patch](body))
+              case 538 | 549             =>
+                evidence.applyLinks(
+                  EvidenceOperations.EventId.lift.carried(eventId) -> readFromString[WireLinks.ApplyRequest](body)
+                )
+              case 550                         => place.rename(placeId, readFromString[WirePlace.RenameBody](body))
+              case 551                         => place.merge(placeId, readFromString[WirePlace.MergeBody](body))
+              case 552                         => event.rename(eventId -> readFromString[WireEvent.RenameBody](body))
+              case 541 | 542 | 553 | 556 | 557 =>
+                assigned("events", Vector(eventId.shown))
+                event.put(eventId -> readFromString[WireEvent.Put](body))
+              case 539 | 540 | 554 | 555 =>
+                assigned("places", Vector(DataOracle.text(DataOracle.json(body), "id")))
+                place.addPlace(readFromString[WirePlace.AddBody](body))
+              case 543 | 544 | 558 | 559 =>
+                val key = request.path.stripPrefix("/api/sources/")
+                if index < 547 then
+                  val value = DataOracle.field(
+                    DataOracle.json(String(DataReplay.expected(request).body.toArray, UTF_8)),
+                    "source"
+                  )
+                  offered.set(Vector(UUID.fromString(DataOracle.text(value, "uid"))))
+                else offer("sources", Vector(key))
+                world.sources.put(
+                  Citekey.lift.parsed(Text.of(key)).toOption.get,
+                  right(WritingControllers.domain(readFromString[WirePut](body))),
+                  summon[Creator]
+                )
+              case 545 | 546 | 560 | 561 =>
+                val quote = DataOracle.text(DataOracle.json(body), "quote")
+                if index < 547 then
+                  offered.set(Vector(UUID.nameUUIDFromBytes(s"catalogue-home-attestation-$quote".getBytes(UTF_8))))
+                else
+                  val record =
+                    changed("entities/attestations.ndjson").find(row => DataOracle.text(row, "quote") == quote).get
+                  offered.set(Vector(UUID.fromString(DataOracle.text(record, "uid"))))
+                evidence.put(readFromString[WireAttestation.Add](body))
+              case _ => fail(s"unsupported compact divergence: $index")
+            assert(result.isRight, s"compact catalogue mutation $index: ${result.fold(_.toString, _ => "success")}")
+            deleted.foreach(value => right(world.identities.bury(value)))
+          (547 to 561).foreach(index => diverge(index, world))
+          compare(562, Bundle.Scope(None), world)
+          compare(563, Bundle.Scope(Some(cutoff)), world)
+          val original = DataOracle.json(String(DataReplay.expected(requests(565)).body.toArray, UTF_8))
+          val into = Bundle.Instance(
+            Id.of[Origin](UUID.fromString(DataOracle.text(DataOracle.field(original, "into"), "id"))),
+            None
+          )
+          val writing = home.rebinding.at(site.modify(_.origin).setTo(into.id))
+          val receiving = home.copy(
+            sources = writing.sources,
+            places = writing.places,
+            events = writing.events,
+            attestations = writing.attestations,
+            links = writing.links,
+            periods = writing.periods
+          )
+          (536 to 546).foreach(index => diverge(index, receiving))
+          val current = snapshots(receiving, into, ledger)
+          val planner = receiving.planning match
+            case Some(state) => MergePlanner.InMemory(state, current)
+            case None        => MergePlanner(receiving.transaction, current)
+          val plans = receiving.planning match
+            case Some(_) => MergePlans.InMemory(planner, current, bundles)
+            case None    => MergePlans(planner, current, bundles)
+          val bundle = exported(bundles)
+          def plan(answers: Vector[PlanQuestions.Answer]): MergePlanner.Result = right(
+            plans.planFile(Input(bundle), MergePlans.Resolutions(answers, None), settings)(using
+              Granted.SettingsRead(Principal.Local)
+            )
+          )
+          val before = exported(stored(receiving, into, clock))
+          val first = plan(Vector.empty)
+          val actualIssues = DataOracle.array(MergeOracleView.plan(first, Vector.empty), "issues")
+          val originalIssues = DataOracle.array(original, "issues")
+          def labels(value: Json): Vector[String] =
+            Vector(DataOracle.text(value, "kind")) ++ Vector("left", "right").map(side =>
+              DataOracle.field(value, side).asObject.flatMap(_("label")).flatMap(_.asString).getOrElse("?")
+            )
+          val known = originalIssues.map(value => DataOracle.text(value, "id") -> labels(value)).toMap
+          def answers(index: Int): Vector[PlanQuestions.Answer] =
+            val resolutions =
+              DataOracle.field(DataOracle.json(String(requests(index).input.toArray, UTF_8)), "resolutions")
+            DataOracle.array(resolutions, "resolve").map { value =>
+              val target = actualIssues
+                .find(issue => labels(issue) == known(DataOracle.text(value, "issue")))
+                .getOrElse(fail("missing resolved issue"))
+              PlanQuestions.Answer(
+                readFromString[PlanQuestions.Id](writeToString(DataOracle.field(target, "id"))),
+                right(
+                  PlanQuestions.Choice
+                    .read(readFromString[PlanQuestions.Text](writeToString(DataOracle.field(value, "decision"))))
+                ),
+                None
+              )
+            }
+          val finalPlaces =
+            first.rows.filter(_.line.kind == Kind.Place).map(row => row.line.uid.shown -> row.line.label.shown).toMap
+          val renamedPlaces = rows(receiving.carried, Kind.Place.entry, Bundle.Scope(None))
+            .map(row => DataOracle.json(Text.raw(row.payload)))
+            .flatMap(row =>
+              finalPlaces.get(DataOracle.text(row, "uid")).map(label => DataOracle.text(row, "id") -> label)
+            )
+            .toMap
+          val names = (named(world, Map.empty) ++ named(receiving, renamedPlaces)).distinctBy(_._1).toMap ++
+            Map(origin.shown -> "instance:xcat", into.id.shown -> "instance:xhome")
+          Vector(565, 566, 567).zipWithIndex.foreach { (index, round) =>
+            val resolved = if round == 0 then Vector.empty else answers(index)
+            val result = if round == 0 then first else plan(resolved)
+            val heading = s"# the plan, round ${round + 1}"
+            val lines = DataOracle.resource("catalogue/exchange.txt").linesIterator.toVector
+            val start = lines.indexOf(heading)
+            assert(start >= 0)
+            val golden = lines.drop(start + 1).takeWhile(!_.startsWith("# ")).mkString("\n")
+            assertEquals(
+              DomainPlanOracle(names, titleInIds = true).answer(result, resolved),
+              "200 " + golden.stripSuffix("\n"),
+              heading
+            )
+            assertEquals(plan(resolved).hash, result.hash)
           }
-          val result: Either[Problems, Any] = index match
-            case 547 | 548 => event.patch(eventId -> readFromString[WireEvent.Patch](body))
-            case 549       =>
-              evidence.applyLinks(
-                EvidenceOperations.EventId.lift.carried(eventId) -> readFromString[WireLinks.ApplyRequest](body)
-              )
-            case 550             => place.rename(placeId, readFromString[WirePlace.RenameBody](body))
-            case 551             => place.merge(placeId, readFromString[WirePlace.MergeBody](body))
-            case 552             => event.rename(eventId -> readFromString[WireEvent.RenameBody](body))
-            case 553 | 556 | 557 =>
-              offer("events", Vector(eventId.shown))
-              event.put(eventId -> readFromString[WireEvent.Put](body))
-            case 554 | 555 =>
-              offer("places", Vector(DataOracle.text(DataOracle.json(body), "id")))
-              place.addPlace(readFromString[WirePlace.AddBody](body))
-            case 558 | 559 =>
-              val key = request.path.stripPrefix("/api/sources/")
-              offer("sources", Vector(key))
-              world.sources.put(
-                Citekey.lift.parsed(Text.of(key)).toOption.get,
-                right(WritingControllers.domain(readFromString[WirePut](body))),
-                summon[Creator]
-              )
-            case 560 | 561 =>
-              val quote = DataOracle.text(DataOracle.json(body), "quote")
-              val record =
-                changed("entities/attestations.ndjson").find(row => DataOracle.text(row, "quote") == quote).get
-              offered.set(Vector(UUID.fromString(DataOracle.text(record, "uid"))))
-              evidence.put(readFromString[WireAttestation.Add](body))
-            case _ => fail(s"unsupported compact divergence: $index")
-          assert(result.isRight, s"compact catalogue mutation $index: ${result.fold(_.toString, _ => "success")}")
-        (547 to 561).foreach(diverge)
-        compare(562, Bundle.Scope(None))
-        compare(563, Bundle.Scope(Some(cutoff)))
+          assertEquals(exported(stored(receiving, into, clock)), before)
+        }
       }
   }
 
