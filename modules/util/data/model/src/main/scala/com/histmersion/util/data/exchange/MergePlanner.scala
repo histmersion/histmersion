@@ -256,7 +256,7 @@ object MergePlanner:
               case Some(PlanQuestions.Alternative.KeepRight) =>
                 if line.presence == BundlePlan.Presence.Deleted then BundlePlan.Decision.Delete
                 else BundlePlan.Decision.FastForward
-              case _ if row.decision == BundlePlan.Decision.Held && line.source.flatMap(fates.get).exists {
+              case _ if row.decision == BundlePlan.Decision.Held && row.line.source.flatMap(fates.get).exists {
                     case SourceFate.Auto(_)        => true
                     case SourceFate.Gate(_, issue) => resolved.decision(issue).nonEmpty
                     case SourceFate.Same(_, _) | SourceFate.Deleted | SourceFate.New => false
@@ -313,13 +313,15 @@ object MergePlanner:
         .map(dependency =>
           NonEmptyVector.one(Refused.MissingReference(owner = dependency.owner, target = dependency.target))
         )
-      val hash = Hash.of(input.manifest, raw, rows, resolved, emitted, problems, fates)
+      val requirements = PlanRequirements(input, rows, emitted, resolved, fates)
+      val reported = emitted.modify(_.information).using(emitted.notices ++ requirements.information ++ _)
+      val hash = Hash.of(input.manifest, raw, rows, resolved, reported, problems, fates)
       Result(
         hash,
         rows,
         resolved,
         fates,
-        emitted,
+        reported,
         problems,
         missing.filter(_.requirement == BundlePlan.Requirement.Optional),
         folded.foreign.filter(_.presence == BundlePlan.Presence.Live),
@@ -330,7 +332,7 @@ object MergePlanner:
           .filter(_.presence == BundlePlan.Presence.Live)
           .map(line => PlanMerge.Entry(line.kind.entry, line.payload)) ++ preview,
         folded.runs.flatMap(_.skippedAliases).toSet,
-        PlanRequirements(input, rows, emitted, resolved, fates).lines,
+        requirements.lines,
         Wanted(runs.runs.flatMap(_.sketchesWanted(input)).toSet, runs.runs.flatMap(_.bodiesWanted(pairs)).toSet)
       )
 

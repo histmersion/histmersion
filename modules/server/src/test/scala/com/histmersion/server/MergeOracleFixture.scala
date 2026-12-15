@@ -12,6 +12,7 @@ import domain.kernel.entity.Id
 import domain.kernel.problem.Problems
 import domain.library.data.LibraryProtocol
 import domain.library.exchange.LibraryExchange
+import domain.library.findings.Finding
 import domain.library.sources.{Body, Source}
 import domain.library.stored.exchange.{FindingLine, LibraryLine, SourceLine}
 import domain.research.data.{ResearchData, ResearchExchange}
@@ -88,6 +89,7 @@ final class MergeOracleFixture extends Assertions:
       summary: Option[String] = None,
       notes: Option[String] = None,
       venue: Option[String] = None,
+      isbns: Option[Vector[String]] = None,
       origin: Id[Origin] = work
   )
 
@@ -100,6 +102,7 @@ final class MergeOracleFixture extends Assertions:
       "authors" -> strings(value.authors),
       "year" -> value.year.fold[Json](Json.Null)(Json.fromLong),
       "doi" -> optional(value.doi),
+      "isbns" -> value.isbns.fold[Json](Json.Null)(strings),
       "venue" -> optional(value.venue),
       "status" -> text(value.status),
       "topics" -> strings(Vector.empty),
@@ -199,6 +202,397 @@ final class MergeOracleFixture extends Assertions:
       "createdAt" -> text(at)
     )
   )
+
+  def finding(
+      name: String,
+      source: String,
+      label: String,
+      claim: String,
+      point: Option[(Double, Double)] = None,
+      span: Option[(Long, Long)] = None,
+      region: Option[String] = None,
+      confidence: Finding.Confidence = Finding.Confidence.High,
+      origin: Id[Origin] = work
+  ): FindingLine = decoded(
+    Json.obj(
+      "uid" -> text(uid(name).toString),
+      "origin" -> text(origin.toString),
+      "sourceUid" -> text(uid(source).toString),
+      "id" -> text(label),
+      "claim" -> text(claim),
+      "region" -> optional(region),
+      "lon" -> point.fold[Json](Json.Null)(value => Json.fromDouble(value._1).get),
+      "lat" -> point.fold[Json](Json.Null)(value => Json.fromDouble(value._2).get),
+      "period" -> span.fold[Json](Json.Null)(value =>
+        Json.obj("start" -> Json.fromLong(value._1), "end" -> Json.fromLong(value._2))
+      ),
+      "periodName" -> Json.Null,
+      "tags" -> strings(Vector("zz")),
+      "confidence" -> text(confidence.toString.toLowerCase(Locale.ROOT)),
+      "significance" -> Json.Null,
+      "updatedAt" -> text(at)
+    )
+  )
+
+  def findingFrames: (Frame, Frame) =
+    val right = Vector(
+      finding(
+        name = "wf-g1",
+        source = "w-guterbock",
+        label = "guterbock1997_perspectives#1",
+        claim = "The Hittite king ruled from Hattusa",
+        point = Some(34.6d -> 40d),
+        span = Some(-1600L -> -1200L),
+        region = Some("Anatolia"),
+        confidence = Finding.Confidence.Medium
+      ),
+      finding(
+        name = "wf-g2",
+        source = "w-guterbock",
+        label = "guterbock1997_perspectives#2",
+        claim = "Hittite scribes wrote treaties on clay tablets in Akkadian",
+        span = Some(-1400L -> -1300L),
+        region = Some("Anatolia")
+      ),
+      finding(
+        name = "wf-g3",
+        source = "w-guterbock",
+        label = "guterbock1997_perspectives#3",
+        claim = "Storm gods were worshipped in the capital",
+        point = Some(34.61d -> 40.01d),
+        span = Some(-1500L -> -1200L)
+      ),
+      finding(
+        name = "wf-k1",
+        source = "w-kuhrt",
+        label = "kuhrt1995_near#1",
+        claim = "Assyria rose after the collapse",
+        span = Some(-1100L -> -900L)
+      ),
+      finding(
+        name = "wf-p1",
+        source = "w-page",
+        label = "page2024_history#1",
+        claim = "The Catalogue of Ships preserves Mycenaean geography",
+        span = Some(-1300L -> -1200L)
+      ),
+      finding(
+        name = "wf-s1",
+        source = "w-smith",
+        label = "smith2019_ritual#1",
+        claim = "Kingship was sacral in early Mesopotamia"
+      ),
+      finding(name = "wf-s2", source = "w-smith", label = "smith2019_ritual#2", claim = "Temples redistributed grain"),
+      finding(name = "wf-n1", source = "w-new", label = "zznew2020_only#1", claim = "Only work has this claim"),
+      finding(name = "wf-n2", source = "w-new", label = "zznew2020_only#2", claim = "And this one")
+    )
+    val left = Vector(
+      finding(
+        name = "hf-g1",
+        source = "h-guterbock",
+        label = "guterbock1997_hittite#1",
+        claim = "the Hittite king ruled from Hattusa.",
+        point = Some(34.62d -> 40.02d),
+        span = Some(-1650L -> -1180L),
+        region = Some("anatolia"),
+        confidence = Finding.Confidence.Low,
+        origin = home
+      ),
+      finding(
+        name = "hf-g2",
+        source = "h-guterbock",
+        label = "guterbock1997_hittite#2",
+        claim = "Hittite scribes wrote treaties on clay tablets",
+        span = Some(-1350L -> -1250L),
+        region = Some("Anatolia"),
+        origin = home
+      ),
+      finding(
+        name = "hf-g7",
+        source = "h-guterbock",
+        label = "guterbock1997_hittite#7",
+        claim = "A claim far away in time",
+        span = Some(500L -> 600L)
+      ),
+      finding(
+        name = "hf-k1",
+        source = "h-kuhrt",
+        label = "kuhrt1995_ancient#1",
+        claim = "Assyria rose after the collapse",
+        point = Some(43.1d -> 36.3d),
+        span = Some(-1150L -> -950L),
+        region = Some("Assyria"),
+        origin = home
+      ),
+      finding(
+        name = "hf-p1",
+        source = "h-page",
+        label = "page1959_history#1",
+        claim = "The Catalogue of Ships preserves Mycenaean geography."
+      ),
+      finding(
+        name = "hf-x",
+        source = "h-themis",
+        label = "zznew2020_only#1",
+        claim = "A finding here under the bundle's id",
+        origin = home
+      )
+    )
+    foreign.modify(_.findings).setTo(right) -> local.modify(_.findings).setTo(left)
+
+  private def generated(seed: Int): String =
+    val random = Random(seed)
+    Vector
+      .fill(2000) {
+        val length = random.nextInt(7) + 3
+        random.alphanumeric.take(length).mkString
+      }
+      .mkString(" ")
+
+  def edgeFrames: (Frame, Frame) =
+    val bodyA = generated(11)
+    val bodyB =
+      bodyA.split(" ").zipWithIndex.map((word, index) => if index % 3 == 0 then s"x$index" else word).mkString(" ")
+    val bodyC = generated(12)
+    val bodies = Vector(bodyA, bodyB, bodyC)
+      .map(body => codec.sha256(body.getBytes(UTF_8).toVector) -> Diff3.Text.lift.carried(Text.of(body)))
+      .toMap
+    val right = Vector(
+      SourceSeed(
+        name = "e-jw",
+        key = "zzhrozny1931_empire",
+        title = "The Hittite Empire and its Neighbours",
+        Vector("Hrozny, B."),
+        Some(1931L)
+      ),
+      SourceSeed(
+        name = "e-tok",
+        key = "zzbittel1970_hattusha",
+        title = "Hattusha capital of the Hittites",
+        Vector("Bittel, Kurt", "Neve, Peter"),
+        Some(1970L),
+        venue = Some("Oxford")
+      ),
+      SourceSeed(
+        name = "e-first",
+        key = "zzgurney1952_hittites",
+        title = "The Hittites",
+        Vector("Gurney, O. R.", "Hawkins, J. D."),
+        Some(1952L)
+      ),
+      SourceSeed(
+        name = "e-reprint",
+        key = "zzgarstang1910_land",
+        title = "The Land of the Hittites (reprint)",
+        Vector("Garstang, John"),
+        Some(1975L),
+        venue = Some("Reprint edition")
+      ),
+      SourceSeed(
+        name = "e-far",
+        key = "zzgoetze1957_kleinasien",
+        title = "Kleinasien",
+        Vector("Goetze, Albrecht"),
+        Some(1933L)
+      ),
+      SourceSeed(
+        name = "e-body",
+        key = "zzmacqueen1986_hittites",
+        title = "The Hittites and their Contemporaries",
+        Vector("Macqueen, J. G."),
+        Some(1986L),
+        body = Some(bodyB)
+      ),
+      SourceSeed(
+        name = "e-differ",
+        key = "zzlehmann1977_kings",
+        title = "Kings of Hatti",
+        Vector("Lehmann, Johannes"),
+        Some(1977L),
+        body = Some(bodyC)
+      ),
+      SourceSeed(
+        name = "e-dois",
+        key = "zzbeckman1996_treaties",
+        title = "Hittite Diplomatic Texts",
+        Vector("Beckman, Gary"),
+        Some(1996L),
+        doi = Some("10.9999/zz.treaties.a")
+      ),
+      SourceSeed(
+        name = "e-isbn",
+        key = "zzhoffner2009_letters",
+        title = "Letters from the Hittite Kingdom",
+        Vector("Hoffner, Harry"),
+        Some(2009L),
+        isbns = Some(Vector("978-1-58983-212-1"))
+      ),
+      SourceSeed(
+        name = "e-two",
+        key = "zzcollins2007_hittites",
+        title = "The Hittites and Their World",
+        Vector("Collins, Billie Jean"),
+        Some(2007L)
+      ),
+      SourceSeed(
+        name = "e-alias",
+        key = "zzseeher2002_hethiter",
+        title = "Die Hethiter",
+        Vector("Seeher, Jürgen"),
+        Some(2002L)
+      ),
+      SourceSeed(
+        name = "e-overlap",
+        key = "zzotten1990_seals",
+        title = "Seals and Sealings of the Hittite Empire Period",
+        Vector("Otten, H.", "Neve, P.", "Seidl, U."),
+        Some(1990L)
+      ),
+      SourceSeed(
+        name = "e-ambiguous",
+        key = "zzdurand2010_rites",
+        title = "Rites of Hatti",
+        Vector("Durand, J."),
+        Some(2010L)
+      )
+    )
+    val left = Vector(
+      SourceSeed(
+        name = "f-jw",
+        key = "zzhrozny1931_empires",
+        title = "The Hittite Empire and its Neighbors",
+        Vector("Hrozný, Bedřich"),
+        Some(1931L),
+        origin = home
+      ),
+      SourceSeed(
+        name = "f-tok",
+        key = "zzbittel1970_hattusa",
+        title = "Hattusha the capital of the Hittites",
+        Vector("Kurt Bittel"),
+        Some(1971L),
+        venue = Some("Oxford University Press"),
+        origin = home
+      ),
+      SourceSeed(
+        name = "f-first",
+        key = "zzgurney1952_the",
+        title = "The Hittites",
+        Vector("Gurney, Oliver", "Gurney, Robert"),
+        Some(1952L),
+        origin = home
+      ),
+      SourceSeed(
+        name = "f-reprint",
+        key = "zzgarstang1910_hittites",
+        title = "The Land of the Hittites",
+        Vector("Garstang, J."),
+        Some(1910L),
+        origin = home
+      ),
+      SourceSeed(
+        name = "f-far",
+        key = "zzgoetze1957_kleinasien_2",
+        title = "Kleinasien",
+        Vector("Goetze, A."),
+        Some(1957L),
+        origin = home
+      ),
+      SourceSeed(
+        name = "f-body",
+        key = "zzmacqueen1986_contemporaries",
+        title = "The Hittites and Their Contemporaries in Asia Minor",
+        Vector("Macqueen, James"),
+        Some(1986L),
+        body = Some(bodyA),
+        origin = home
+      ),
+      SourceSeed(
+        name = "f-differ",
+        key = "zzlehmann1977_hatti",
+        title = "Kings of Hatti",
+        Vector("Lehmann, J."),
+        Some(1977L),
+        body = Some(bodyA),
+        origin = home
+      ),
+      SourceSeed(
+        name = "f-dois",
+        key = "zzbeckman1996_diplomatic",
+        title = "Hittite diplomatic texts",
+        Vector("Beckman, G."),
+        Some(1996L),
+        doi = Some("10.9999/zz.treaties.b"),
+        origin = home
+      ),
+      SourceSeed(
+        name = "f-isbn",
+        key = "zzhoffner2009_hittite_letters",
+        title = "Letters of the Hittites",
+        Vector("Unknown, A."),
+        Some(2010L),
+        isbns = Some(Vector("1589832124")),
+        origin = home
+      ),
+      SourceSeed(
+        name = "f-two-a",
+        key = "zzcollins2007_world",
+        title = "The Hittites and Their World",
+        Vector("Collins, B. J."),
+        Some(2007L),
+        origin = home
+      ),
+      SourceSeed(
+        name = "f-two-b",
+        key = "zzcollins2007_world_b",
+        title = "The Hittites and Their World",
+        Vector("Collins, Billie"),
+        Some(2008L),
+        origin = home
+      ),
+      SourceSeed(
+        name = "f-alias",
+        key = "zzseeher2002_hittites",
+        title = "The Hittites",
+        Vector("Seeher, Jurgen"),
+        Some(2002L),
+        origin = home
+      ),
+      SourceSeed(
+        name = "f-overlap",
+        key = "zzotten1990_sealings",
+        title = "The Hittite Empire Period: Seals, Sealings and Bullae",
+        Vector("Neve, Peter", "Seidl, Ursula", "Bittel, K."),
+        Some(1990L),
+        origin = home
+      ),
+      SourceSeed(
+        name = "f-amb-a",
+        key = "zzdurand2012_rites",
+        title = "Rites of Hatti",
+        Vector("Durand, Jean"),
+        Some(2012L),
+        origin = home
+      ),
+      SourceSeed(
+        name = "f-amb-b",
+        key = "zzdurand2013_rites",
+        title = "Rites of Hatti",
+        Vector("Durand, J."),
+        Some(2013L),
+        origin = home
+      )
+    )
+    Frame(
+      sources = right.map(source),
+      aliases = Vector(alias(name = "zzseeher_old", target = "e-alias")),
+      bodies = bodies
+    ) ->
+      Frame(
+        sources = left.map(source),
+        aliases = Vector(alias(name = "zzseeher_old", target = "f-alias")),
+        bodies = bodies
+      )
 
   final case class Frame(
       sources: Vector[SourceLine] = Vector.empty,
@@ -515,7 +909,12 @@ final class MergeOracleFixture extends Assertions:
     frame.bodies
   )
 
-  def input(request: MergePlanner.Request, incoming: Frame, here: Frame): MergePlanner.Input =
+  def input(
+      request: MergePlanner.Request,
+      incoming: Frame,
+      here: Frame,
+      history: Map[Id[Record], MergePlanner.LedgerEntry] = ledger
+  ): MergePlanner.Input =
     val library = accepted(
       LibraryExchange.planned(
         request,
@@ -560,7 +959,7 @@ final class MergeOracleFixture extends Assertions:
         MergeRule.Set.Base(
           Bundle.Instance(home, Some(Origin.Label("home"))),
           Map.empty,
-          ledger,
+          history,
           Set.empty,
           Set.empty,
           Map.empty,

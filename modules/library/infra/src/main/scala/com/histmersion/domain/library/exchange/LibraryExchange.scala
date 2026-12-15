@@ -750,8 +750,8 @@ object LibraryExchange:
           Left(NonEmptyVector.one(Bundle.Refused.InvalidRecord(Kind.Source.entry, Bundle.File.Lines(1))))
 
     def finding(line: BundlePlan.Line, template: LibraryPlan.Found): Either[Problems, LibraryPlan.Found] =
-      val _ = template
-      try found(readFromString[FindingLine](Text.raw(line.payload)), Map.empty).map(_.modify(_.line).setTo(line))
+      val keys = line.source.map(uid => uid -> template.value.citekey).toMap
+      try found(readFromString[FindingLine](Text.raw(line.payload)), keys).map(_.modify(_.line).setTo(line))
       catch
         case _: JsonReaderException =>
           Left(NonEmptyVector.one(Bundle.Refused.InvalidRecord(Kind.Finding.entry, Bundle.File.Lines(1))))
