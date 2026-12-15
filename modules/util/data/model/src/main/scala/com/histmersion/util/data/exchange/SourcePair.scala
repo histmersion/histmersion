@@ -13,7 +13,9 @@ final case class SourcePair(
     rightBody: Option[Bundle.Digest] = None,
     leftBody: Option[Bundle.Digest] = None,
     rightSide: Option[PlanQuestions.Side] = None,
-    leftSide: Option[PlanQuestions.Side] = None
+    leftSide: Option[PlanQuestions.Side] = None,
+    score: Option[MatchWeights.Weight] = None,
+    rationale: Vector[PlanQuestions.Text] = Vector.empty
 ) derives CanEqual
 
 object SourcePair:

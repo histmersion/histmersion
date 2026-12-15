@@ -130,7 +130,9 @@ final case class LibraryPlan(
       rightBody = pair.right.body,
       leftBody = pair.left.body,
       rightSide = Some(side(pair.right)),
-      leftSide = Some(side(pair.left))
+      leftSide = Some(side(pair.left)),
+      score = Some(pair.compared.score),
+      rationale = pair.compared.strong.map(Text.strong) ++ pair.compared.parts.map(Text.part)
     )
   )
 
