@@ -12,7 +12,8 @@ final case class PlanMerge(
     overrides: Map[Id[Record], BundlePlan.Decision],
     entries: Vector[PlanMerge.Entry],
     effects: Vector[PlanMerge.Entry],
-    information: Vector[PlanQuestions.Text]
+    information: Vector[PlanQuestions.Text],
+    notes: Vector[PlanQuestions.Text]
 ):
   def followedBy(other: PlanMerge): PlanMerge = PlanMerge(
     folds = folds ++ other.folds,
@@ -22,7 +23,8 @@ final case class PlanMerge(
     overrides = overrides ++ other.overrides,
     entries = entries ++ other.entries,
     effects = effects ++ other.effects,
-    information = information ++ other.information
+    information = information ++ other.information,
+    notes = notes ++ other.notes
   )
 
 object PlanMerge:
@@ -37,5 +39,6 @@ object PlanMerge:
     overrides = Map.empty,
     entries = Vector.empty,
     effects = Vector.empty,
-    information = Vector.empty
+    information = Vector.empty,
+    notes = Vector.empty
   )
