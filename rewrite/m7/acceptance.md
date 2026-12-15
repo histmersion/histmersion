@@ -22,7 +22,7 @@ revision and limitations. CI means the required `next` workflow checks.
 | **S4** IIIF/image boundary | implementation, original fixture replay and native codec smoke pass locally (§§47–48); live-size timing misses the interactive target | optimize large-image latency and complete restored-copy/native application coverage; no ≤100 ms acceptance claim |
 | **S5** media SPI and host | implemented and validated locally (§49); no push or CI claim | generation 17 signatures, guarded calls, rollback/grants/credentials, retained and targeted generations, call budgets and API-only consumer all pass |
 | **S6** ten first-party plugins | all ten implementations and offline proofs committed (§53–54); the entrypoint naming conflict is resolved and the scoped regression passes; free-text dating waits for Kindlings | grammar-dependent oracle lines remain open |
-| **S7** imports and jobs | atomic core, catalogue snapshots, report rendering and standalone HTTP/MCP declarations validated locally (§§56–61); production worker, job-kind registration and populated lifecycle contracts on both twins supplied in §66; original unknown-provider refusal restored in §70; four original Own reports and checked rendition/store projections pass on both twins in §71; provider settings, operation registration and complete original/restored import execution remain unfinished | complete imports reports/traces/final rows; populated import contract on both twins; Own/searched fixtures; progress, partial failure, checkpoint, cancellation/restart and maintenance tests; copy write comparison |
+| **S7** imports and jobs | atomic core, catalogue snapshots, report rendering and standalone HTTP/MCP declarations validated locally (§§56–61); production worker, job-kind registration and populated lifecycle contracts on both twins supplied in §66; original unknown-provider refusal restored in §70; Own/searched replay passes in §§71–72 and eighteen builtin report/trace/store projections pass on both twins in §73; provider settings, operation registration and complete original/restored import execution remain unfinished | complete imports reports/traces/final rows; populated import contract on both twins; Own/searched fixtures; progress, partial failure, checkpoint, cancellation/restart and maintenance tests; copy write comparison |
 | **S8** covers, figures and ingest hooks | licence filling and local uploads replayed (§§61–62); illustration choice, Calibre/Open Library acquisition, batched candidates and conversion publication supplied (§§63–65); note-file discovery/publication in §66; production batches/jobs in §69; named-source CLI and further original replay in §70; bounded oversized-cover classification in §71; seed integration and post-ingest selection remain unfinished | complete covers/Open Library/illustration/fill entries; populated cover/figure contracts on both twins; Calibre/converter fixtures; real source ingest/re-OCR/note-assets integration and copy comparison |
 | **S9** cards and pictures' map | not started; needs real M6 tiles and target services | full tile section, catalogue media lines and source/place/event cards; equivalent-place twin cases; raw restored-copy tiles, invalidation and ≤100 ms live-density report |
 | **S10** data contribution/M8 handoff | not started | media-licence contribution; carried entity/blob projections and merge decisions on both twins; registries/cache/job-kind proof; each remaining exchange section assigned to M8 |
@@ -4396,3 +4396,155 @@ servers used port 0. No restored-copy rehearsal or latency claim is added by thi
 Metals, update-oracle variable, live provider, paid provider, schema change, push, merge, reset, stash
 or other-branch change was used. Source commits contain signature headers. Whitespace checks are clean,
 and the post-prerequisite diff contains no enforcement path.
+
+## 73. Supported builtin import replay and the note-file boundary (2026-12-15)
+
+The continuation starts at clean `a3c2250fdf` on `m7-s7`, without a WIP commit. **S7 and S8 remain
+incomplete.** The two initial owner instructions are separate signed commits:
+
+- `ddb0bf7ad5`, `Take #554's formatted FixtureEdgesSuite`: only
+  `modules/architecture/src/test/scala/com/histmersion/architecture/FixtureEdgesSuite.scala`, byte-identical
+  to `562638e2f5` on `server-trace-fixture-edge`. No other enforcement file changes.
+- `a8892fa985`, `Accept the source pictures MCP tools`: only `rewrite/migration.md` §6, recording the
+  owner's 2026-12-15 acceptance of `media_covers` and `media_covers_job`.
+
+### Builtin reports, requests and stored projections
+
+`BuiltinImportOracleContract` runs one sequence on each store: preview and apply for Wikidata's place and
+event, depicts, Met, Cleveland, AIC, Pleiades, Open Context and Europeana. All eighteen reports match the
+unchanged `imports.txt`. The contract uses the production builtin plugins discovered through `Guarded`,
+real staged registration, secret-reference resolution, `RegisteredMedia`, collection adapters, bounded
+rendition reads and the owning catalogue category service. Transport and catalogue facts are fixture inputs.
+This does not register imports in the production server or exercise its HTTP composition.
+
+The complete effective traces match request order, configured User-Agent, status and response-body length,
+including Commons completion, per-record completion and image/thumbnail requests. The Europeana transport
+checks the supplied fixture key through the HTTP secret boundary and renders the already public fixture
+literal; it never renders a credential from user configuration. Only the test configuration adds the two
+fixture rendition hosts. Production manifests and discovery remain unchanged.
+
+The new supplemental input files group the existing plugin fixtures without importing plugin implementation
+classes. Their copied provenance verifies all eighteen recorded JSON input digests. The additional generated
+Commons/work responses reproduce master's fixture data and byte lengths. The original five answer files,
+all 209 captured exchanges and their 627 artifacts remain unchanged; both committed verification scripts pass.
+No executable-ledger status was promoted by these tests.
+
+The contract compares stored asset projections: safe names, MIME, original and thumbnail sizes/digests,
+dimensions, rights, author/credit, source/original URLs, geometry, period, kind, caption and creator. It checks
+display targets, roles, ranks, basis, property and item, the complete final checkpoint maps for the supported
+providers, and the Commons category's name and Wikidata reference. It applies only master's UUID text
+normalization; response arrays are never sorted. These are service/store projections, not complete SQL
+fingerprints on restored copies.
+
+Replay exposed and corrected these production differences:
+
+- Retain stated open-access refusals, including false and missing fields, and the unknown-licence wording.
+  Preserve the provider prefix for withheld searched records.
+- Retain a missing metadata response's actual status, request URL and body through a typed HTTP diagnostic.
+  Met preserves the object id. The metadata adapter opts in; default missing responses and access/rate-limit
+  failures keep their existing classifications. No SPI signature changes.
+- Preserve Own originals' and thumbnails' rendition dimensions; searched collections continue to measure
+  their bytes. The two paths have a focused rendition regression.
+- Complete and download each searched record before completing the next, while retaining Own batch
+  completion. All network/converter preparation stays outside the atomic publishing transaction.
+- Store a Wikidata checkpoint id for Own collections only. Searched checkpoints retain master's null id;
+  the shared plugin-import contract checks this on both stores.
+
+LoC and Smithsonian's four report/trace scenarios stay held on the previously recorded Kindlings grammar
+failure. The provider-keyed policy reader also stays held:
+
+```text
+java.lang.UnsupportedOperationException: init of empty list
+at hearth.kindlings.parser.internal.compiletime.GrammarExtractor$Extractor.action(GrammarExtractor.scala:194)
+
+Map key type com.histmersion.domain.media.assets.Asset.Provider.T is not String
+```
+
+Neither reproducer was rerun. No replacement grammar/reader, raw-key substitution, dependency pin or compiler
+setting changed. The fixture's explicit policy function is test data, not a production settings reader.
+
+### S8 stop: local source-note preparation needs a reviewed dependency
+
+The existing server-side `NoteFiles` prepares a source note, its `md_path` body and sibling figures, and
+`NoteImportService` publishes through the owning services. The generated CLI's `FileAccess.Note` currently
+carries only text, mtime, name and parent. Its local preparation must resolve `md_path` before sending the
+body and figures to the server. The CLI cannot import library-infra's `NoteFiles`, and has no edge to the
+existing `boundary-yaml` reader.
+
+A small local preparation draft reused `Document.note` and `Key` parsing. With root imports correctly scoped
+around the CLI's shadowing `kernel` package, `sbt --client "cli/compile"` exits 1 with:
+
+```text
+import kernel.boundary.yaml.{Document, Yaml}
+value yaml is not a member of com.histmersion.kernel.boundary
+(cli / Compile / compileIncremental) Compilation failed
+```
+
+Evidence: `target/m7-s8-note-boundary-compile2.log`. The earlier draft's import-shadowing diagnostics were
+corrected before this result. The uncompiled draft was removed; no CLI source change remains.
+
+The owner needs a separate enforcement prerequisite for the local YAML preparation boundary, for example
+the narrow `cli` to `boundary-yaml` dependency with its architecture proof, or a supplied shared preparation
+seam. This continuation changes neither the architecture table nor an allow-list. The brief says “no other
+enforcement edits (stop and report if one is needed)”; work stops at that boundary, without a handwritten
+YAML reader or another route around the missing edge.
+
+Remaining S7 work includes production policy/pacing/retry assembly, import operation registration and
+production registry/CLI snapshots, complete SQL fingerprints and restored-copy write/latency checks.
+Remaining S8 work includes the note-file seed/CLI/HTTP assembly, original-body file-route round trip,
+post-ingest cover/illustration selection, complete replay fingerprints and restored-copy checks. The
+independent assembly and restored-copy work is not marked complete or attributed entirely to Kindlings.
+
+### Verification and source ownership
+
+The focused builtin/HTTP/plugin gate passed **131 cases in eighteen suite executions**, zero failures and ignores
+(`target/m7-s7-builtin-contract14.log`): the two builtin store suites, fixture digest check, collection and
+plugin-import contracts, rendition regression, HTTP/guard regressions and all first-party plugin suites.
+The final aggregate sweep also covers the later configured-User-Agent and category-reference assertions.
+All sixteen requested tasks pass on the retained final source state
+(`target/m7-s7-builtin-final-gates2.log`), with **1,971 cases in 256 suite executions, zero failures and ignores**:
+
+| check | result |
+|---|---|
+| root `Test/compile` | passed |
+| all six media `testOnly *` tasks, including JavaScript | 148 cases, 41 suite executions passed |
+| all six catalogue `testOnly *` tasks, including JavaScript | 470 cases, 64 suite executions passed |
+| `plugin-fixtures-media-trace/testOnly *` | passed; no standalone suite in the API-only fixture part |
+| `architecture/testOnly *` | 21 cases, ten suite executions passed |
+| `server/testOnly *`, with the real converter enabled | 1,332 cases, 141 suite executions passed; real converter case passed |
+| `scripts/enforcement/format-check.sh` | negative syntax canary rejected; every tracked source formatted and parseable |
+| import/package audit | 23 Scala files inspected; zero require changes |
+| original answers and supporting capture integrity | both `--verify` scripts passed; no old fixture differs |
+
+Final formatter and import evidence is in `target/m7-s7-builtin-final-format2.log` and
+`target/m7-s7-builtin-final-imports.log`. No Scala source changed after the successful aggregate sweep.
+
+The first full sweep (`target/m7-s7-builtin-final-gates.log`) caught an existing Own accounting regression:
+the new searched withheld prefix also affected Own, producing `fixture (rejected): withdrawn` instead of
+`withdrawn`. The implementation now limits that prefix to searched collections. The existing assertion
+was preserved. The successful final sweep above reruns every required target after this correction.
+
+An early standalone formatter invocation selected the shell's older JDK and failed with
+`UnsupportedClassVersionError`; it was interrupted and rerun with the pinned JDK. An early thin-client
+focused invocation ended with `sbt server disconnected`; the successful focused sweep uses the foreground
+sbt server. Successful loads retain the tagless clone's `fatal: No names found, cannot describe anything.`
+diagnostic. No formatter, test enablement source, dependency or compiler setting was changed.
+
+Paths below omit `src/main/scala/com/histmersion/` or `src/test/scala/com/histmersion/` where the part is given.
+The signed source commit is `efd468c9cc`, `Replay builtin imports and preserve provider metadata` (27 files).
+
+| owning part | complete source-commit ownership |
+|---|---|
+| media-model | `domain/media/imports/CollectionImport.scala` |
+| media-infra | `domain/media/imports/{PluginCollection,PluginRenditions}.scala`; test `PluginRenditionsSuite.scala` |
+| media-surface | `domain/media/imports/ImportReports.scala` |
+| plugins-media | `plugins/media/{ArtInstituteCollection,ClevelandCollection,MediaRecord,MetCollection}.scala`; test `CollectionParsersSuite.scala` |
+| server | `server/{RegisteredMedia,ServerAnswers}.scala`; tests `server/{BuiltinImportOracleContract,BuiltinMediaFixture,BuiltinMediaFixtureSuite,InMemoryBuiltinImportOracleSuite,PostgresBuiltinImportOracleSuite,PluginMediaImportContract}.scala`; resources `oracle/media/builtin-{generated.json,inputs.json,inputs.md,provenance.json}` |
+| util-http-model/transport/infra | `util/http/Status.scala`, `util/http/Response.scala`, test `util/http/ResponseSuite.scala` |
+| util-plugins-host | `util/plugins/guard/GrantedHttp.scala`, test `util/plugins/guard/GrantedHttpSuite.scala` |
+
+This acceptance record is a separate documentation commit. No source comment, suppression, schema change,
+oracle update, live provider, paid provider, Metals session, push, merge, reset, stash or other-branch change
+was used. Database fixtures use scoped `_test` names on 127.0.0.1:55473. The required full sweep uses the
+pinned GraalVM Community Java 25.0.5.1, headless AWT and the enabled real converter in a fresh temporary
+project with bytecode writes and model downloads disabled. No restored-copy measurement is claimed.
