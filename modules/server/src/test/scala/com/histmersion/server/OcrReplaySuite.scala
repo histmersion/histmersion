@@ -1,28 +1,32 @@
-package com.histmersion.server
+package com.histmersion
+package server
+
+import api.library.ingest.Ingest as WireIngest
+import domain.kernel.entity.Id
+import domain.kernel.grant.Granted
+import domain.kernel.principal.Principal
+import domain.kernel.problem.Problems
+import domain.library.{Citekey, LibraryState}
+import domain.library.ingest.{Converter, Originals}
+import domain.library.oracle.LibraryOracle
+import domain.library.sources.{Body, Samples, Source}
+import kernel.boundary.text.Show.shown
+import util.jobs.Job
+import util.jobs.verified.Stage
+import util.runtime.Scope
+import util.settings.Access
 
 import com.github.plokhotnyuk.jsoniter_scala.core.readFromString
-import com.histmersion.api.library.ingest.Ingest as WireIngest
-import com.histmersion.domain.kernel.entity.Id
-import com.histmersion.domain.kernel.grant.Granted
-import com.histmersion.domain.kernel.principal.Principal
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.domain.library.{Citekey, LibraryState}
-import com.histmersion.domain.library.ingest.{Converter, Originals}
-import com.histmersion.domain.library.oracle.LibraryOracle
-import com.histmersion.domain.library.sources.{Body, Samples}
-import com.histmersion.kernel.boundary.text.Show.shown
-import com.histmersion.util.jobs.Job
-import com.histmersion.util.jobs.verified.Stage
-import com.histmersion.util.runtime.Scope
-import com.histmersion.util.settings.Access
 import hearth.kindlings.jsoniterjson.Json
 import hearth.kindlings.jsoniterjson.codec.JsonCodec.jsonValueCodec
 import hearth.kindlings.optics.syntax.*
-import java.util.concurrent.atomic.AtomicReference
 import munit.FunSuite
 import sttp.client4.{basicRequest, DefaultSyncBackend}
 import sttp.model.Uri
 import sttp.tapir.server.netty.sync.NettySyncServer
+
+import java.time.{Clock, Duration}
+import java.util.concurrent.atomic.AtomicReference
 
 final class OcrReplaySuite extends FunSuite:
   private def writer: Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
@@ -92,7 +96,10 @@ final class OcrReplaySuite extends FunSuite:
         assert(Stage.same(one = done.stage, other = Stage.Done))
         assertEquals(theirs.get("progress").flatMap(_.asString).map(_.takeWhile(_ != ',')), done.progress.map(_.shown))
         assertEquals(calls.get(), Vector(Converter.Quality.Fast, Converter.Quality.High))
-        assertEquals(composition.sources.get(before.citekey), Right(before))
+        val revised = before
+          .modify(_.updated)
+          .setTo(Source.Time.of(Clock.offset(TestComposition.clock, Duration.ofNanos(1000L))))
+        assertEquals(composition.sources.get(before.citekey), Right(revised))
         assertEquals(
           composition.sources.scan(before.citekey),
           Right(Some(Body.Text("# Converted\n\nA synthetic reading.\n")))

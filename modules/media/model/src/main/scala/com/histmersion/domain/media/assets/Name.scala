@@ -8,6 +8,8 @@ import io.github.iltotore.iron.constraint.any.Pure
 type Name = Name.T
 
 object Name extends Newtype[String, Pure]:
+  def sanitized(name: Name): Name = safe(unwrap(name))
+
   private[media] def from(text: String): Option[Name] = Option.when(text.trim.nonEmpty)(carry(text))
 
   private[media] def safe(text: String): Name =

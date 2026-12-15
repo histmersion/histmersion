@@ -10,10 +10,18 @@ import domain.kernel.problem.Problems
 import domain.library.Citekey
 import domain.library.ingest.PostgresQueueItemRepository
 import domain.library.ingest.QueueItemService
-import domain.library.ingest.{AcquisitionItems, HttpConversion, Ingest, StoredOriginals, Upload, Worker}
-import domain.library.sources.{Body, Source}
+import domain.library.ingest.{
+  AcquisitionItems,
+  ConversionService,
+  HttpConversion,
+  Ingest,
+  StoredOriginals,
+  Upload,
+  Worker
+}
+import domain.library.sources.{Body, PostgresSourceFacts, PostgresSourceRepository, Source}
 import domain.library.stored.StoredIngest
-import domain.media.assets.{Bytes as ImageBytes, FigureHeader, Mime, Name, NewFigure}
+import domain.media.assets.{AssetRepo, AssetService, Bytes as ImageBytes, FigureHeader, Mime, Name, NewFigure}
 import kernel.Newtype
 import kernel.boundary.converter.Conversion
 import kernel.boundary.db.NewtypeDb.given
@@ -26,7 +34,7 @@ import util.jobs.{Job, JobService, PostgresJobRepository}
 import util.jobs.verified.Stage
 import util.ocr.ConverterSupervisor
 import util.process.{Argument, Processes, Run, Service, Tool}
-import util.runtime.Scope
+import util.runtime.{Live, Scope}
 import util.storage.{Files, Key, Location, Root}
 
 import com.augustnagro.magnum.sql
@@ -113,7 +121,8 @@ final class RealConverterDbSuite extends FunSuite:
             HttpConversion(
               summon[Http],
               config.converter.settings.at(Text.url(fixture.getString("url"))),
-              Ids(TestComposition.clock, Random(19))
+              Ids(TestComposition.clock, Random(19)),
+              HttpConversion.Figures(Live.fixed(ImageBytes.Limit(1048576L)), FigureHeader)
             )
           val logs = Files.inMemory(Location.Logs)
           val supervisor = ConverterSupervisor(
@@ -187,7 +196,23 @@ final class RealConverterDbSuite extends FunSuite:
               sources,
               originals,
               jobs,
-              running.converter
+              running.converter,
+              publication = Some(
+                ConversionService(
+                  database.transactor,
+                  sources,
+                  AssetService(
+                    database.transactor,
+                    AssetRepo(),
+                    PostgresSourceFacts(PostgresSourceRepository()),
+                    AssetService.Site(
+                      TestComposition.clock,
+                      Ids(TestComposition.clock, Random(73)),
+                      TestComposition.origin
+                    )
+                  )
+                )
+              )
             )
             Scope.supervisedWith(worker) {
               assertEquals(worker.recover(), Right(Job.Count(0)))

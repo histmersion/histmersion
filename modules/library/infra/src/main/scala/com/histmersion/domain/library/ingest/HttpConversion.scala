@@ -4,20 +4,24 @@ package domain.library.ingest
 import domain.kernel.entity.IdSource
 import domain.kernel.problem.Problems
 import domain.library.sources.Body
-import domain.media.assets.{Bytes as ImageBytes, Mime, NewFigure}
+import domain.media.assets.{Bytes as ImageBytes, Mime, Name, NewFigure}
 import kernel.Newtype
 import kernel.boundary.converter.{Conversion, ConverterHttp}
 import kernel.boundary.json.Base64
 import util.http.{Client, Http, Url}
 import util.nonempty.NonEmptyVector
+import util.runtime.Live
 import util.storage.Content
 
+import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
 import io.scalaland.chimney.dsl.*
 
+import scala.annotation.tailrec
 import scala.collection.immutable.ArraySeq
 
-final class HttpConversion(http: Http, settings: Converter.Settings, ids: IdSource) extends Converter:
+final class HttpConversion(http: Http, settings: Converter.Settings, ids: IdSource, figures: HttpConversion.Figures)
+    extends Converter:
   private val client: ConverterHttp = ConverterHttp(
     http,
     Conversion.Settings(
@@ -49,15 +53,60 @@ final class HttpConversion(http: Http, settings: Converter.Settings, ids: IdSour
             case Converter.Quality.High => Conversion.Quality.High
         )
       )
-      .map(document =>
-        Converter.Document(
-          Body.Text.lift.carried(document.markdown),
-          Converter.Pages.lift.carried(document.pages),
-          HttpConversion.Count.images(document.images)
-        )
+      .flatMap(document =>
+        figures
+          .read(document.images)
+          .map(prepared =>
+            document
+              .into[Converter.Document]
+              .withFieldComputed(_.body, value => Body.Text.lift.carried(value.markdown))
+              .withFieldComputed(_.pages, value => Converter.Pages.lift.carried(value.pages))
+              .withFieldComputed(_.images, value => HttpConversion.Count.images(value.images))
+              .withFieldConst(_.figures, prepared)
+              .withFieldUnused(_.markdown)
+              .transform
+          )
       )
 
 object HttpConversion:
+  final class Figures(largest: Live[ImageBytes.Limit], measure: NewFigure.Measure):
+    def read(images: Vector[Conversion.Image]): Either[Problems, Vector[NewFigure]] =
+      val limit = largest.current
+      @tailrec def files(
+          remaining: List[Conversion.Image],
+          found: Vector[NewFigure]
+      ): Either[Problems, Vector[NewFigure]] =
+        remaining match
+          case Nil           => Right(found)
+          case image :: rest =>
+            Encoded.lift.carried(image.base64).file match
+              case Left(problems) => Left(problems)
+              case Right(bytes)   =>
+                val described = NewFigure.File(
+                  Name.sanitized(Name.lift.carried(image.name)),
+                  bytes,
+                  image.width.map(NewFigure.Width.lift.carried(_)),
+                  image.height.map(NewFigure.Height.lift.carried(_))
+                )
+                NewFigure.File.prepare(described, Mime.lift.carried(image.mime), limit) match
+                  case Some(figure) =>
+                    val measured = measure.file(figure.name, bytes)
+                    files(
+                      rest,
+                      found :+ figure
+                        .modify(_.width)
+                        .using(_.orElse(measured.width))
+                        .modify(_.height)
+                        .using(_.orElse(measured.height))
+                    )
+                  case None =>
+                    Left(
+                      NonEmptyVector.one(
+                        Converter.Problem.UnusableFigure(described.name, ImageBytes.size(bytes), limit)
+                      )
+                    )
+      files(images.toList, Vector.empty)
+
   final class Thumbnails(client: ConverterHttp, pixels: Conversion.Pixels, timeout: Client.Seconds)
       extends NewFigure.Thumbnails:
     def thumbnail(figure: NewFigure): Either[Problems, NewFigure] =
@@ -105,6 +154,13 @@ object HttpConversion:
 
   private object Encoded extends Newtype[String, Pure]:
     extension (encoded: T)
+      def file: Either[Problems, ImageBytes] =
+        Base64
+          .decoded(Base64.lift.carried(encoded))
+          .left
+          .map(_ => NonEmptyVector.one(Converter.Problem.Unreadable))
+          .map(bytes => ImageBytes.from(bytes.toVector))
+
       def decoded: Either[Problems, ImageBytes] =
         Base64
           .decoded(Base64.lift.carried(encoded))

@@ -5,6 +5,7 @@ import domain.kernel.problem.Problems
 import kernel.Newtype
 
 import io.github.iltotore.iron.constraint.any.Pure
+import io.scalaland.chimney.dsl.*
 
 import scala.annotation.tailrec
 import scala.caps.SharedCapability
@@ -29,6 +30,16 @@ object NewFigure:
 
   final case class File(name: Name, bytes: Bytes, width: Option[Width], height: Option[Height])
 
+  object File:
+    def prepare(file: File, mime: Mime, limit: Bytes.Limit): Option[NewFigure] =
+      Option.when(Bytes.admitted(file.bytes, limit))(
+        file
+          .into[NewFigure]
+          .withFieldComputed(_.name, file => Name.sanitized(file.name))
+          .withFieldConst(_.mime, mime)
+          .transform
+      )
+
   trait Measure:
     def file(name: Name, bytes: Bytes): File
 
@@ -39,9 +50,7 @@ object NewFigure:
     val byName = files.groupBy(_.name)
     Name.ordered(files.map(_.name).distinct).flatMap(name => byName.getOrElse(name, Vector.empty)).flatMap { file =>
       val mime = Mime.ofName(file.name)
-      Option.when(Mime.image(mime) && Bytes.admitted(file.bytes, limit))(
-        NewFigure(file.name, mime, file.bytes, file.width, file.height)
-      )
+      Option.when(Mime.image(mime))(file).flatMap(File.prepare(_, mime, limit))
     }
 
   def dedupe(figures: Vector[NewFigure]): Vector[NewFigure] =

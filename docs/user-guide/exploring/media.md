@@ -32,6 +32,11 @@ book's **cover** — from your local Calibre library, or from Open Library by IS
 illustration chosen among its figures (`histmersion media covers`). Covers are shown in your own
 page only; they carry no reuse licence and never travel in a bundle.
 
+Ingest and re-OCR publish converted text and extracted figures together. Each figure must fit
+`limits.asset-bytes`. Replacing a conversion preserves a figure's identity and metadata when its bytes
+are unchanged, including after a filename change. A failed figure write leaves the previous
+conversion intact.
+
 ## Which licences are accepted
 
 By default the providers store pictures under these licence families:

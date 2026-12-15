@@ -666,6 +666,26 @@ abstract class AssetServiceContract extends FunSuite:
       assertEquals(loaded(world.displays.sourcePicture(source, MediaRole.Illustration)), Some(previous))
     }
 
+  test("illustrations exclude nonimage conversion payloads even when their dimensions fit"):
+    admitted() { world =>
+      val binary = fitting(Name("attachment.bin"), 1).modify(_.mime).setTo(Mime("application/octet-stream"))
+      val _ = loaded(world.assets.addFigures(source, Vector(binary), creator))
+      assertEquals(
+        loaded(
+          world.illustrations.choose(source, IllustrationService.Mode.Preview, illustrationRules, creator, unavailable)
+        ),
+        IllustrationService.Selection.Skipped(IllustrationService.Reason.NoFigures)
+      )
+      val image = fitting(Name("image.png"), 2)
+      val _ = loaded(world.assets.addFigures(source, Vector(image), creator))
+      val chosen = selected(
+        loaded(
+          world.illustrations.choose(source, IllustrationService.Mode.Apply, illustrationRules, creator, unavailable)
+        )
+      )
+      assertEquals(chosen.figure, image)
+    }
+
   test("a surrounding shared transaction rolls back illustration choice and thumbnail bytes"):
     admitted() { world =>
       val _ = loaded(world.assets.addFigures(source, Vector(fitting(Name("fit.png"), 1)), creator))
