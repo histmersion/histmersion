@@ -41,7 +41,7 @@ object ClevelandCollection:
         Either.cond(
           row.text("share_license_status").exists(_.equalsIgnoreCase("CC0")),
           MediaRecord.cc0(author, credit, conf.licenceUrl),
-          MediaRecord.refused("share_license_status is not CC0")
+          MediaRecord.notOpen("share_license_status", row.text("share_license_status"))
         ),
         originalUrl =
           images.at("print").text("url").orElse(images.at("full").text("url")).map(MediaItem.OriginalUrl.of),

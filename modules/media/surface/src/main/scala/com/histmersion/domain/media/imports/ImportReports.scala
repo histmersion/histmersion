@@ -109,6 +109,8 @@ final class ImportReports(answers: Answers, samples: ImportReports.Samples):
         val family = record.rights.toOption.fold("unknown")(rights => Licence.Family.wire(rights.licence.family).shown)
         if rule == MediaImporter.Rule.Own then s"licence $family not allowed for ${provider.shown}"
         else s"licence $family not allowed"
+      case MediaImporter.Rejection.Withheld(reason) if rule != MediaImporter.Rule.Own =>
+        s"${provider.shown} (rejected): ${reason.shown}"
       case MediaImporter.Rejection.Withheld(_) | MediaImporter.Rejection.Attribution(_) |
           MediaImporter.Rejection.Match(_) | MediaImporter.Rejection.MissingPlace(_) |
           MediaImporter.Rejection.ChangedKey(_) =>

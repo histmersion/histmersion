@@ -46,9 +46,10 @@ final class CollectionImport(
               val indexed = byKey.map(record => record.key -> record).toMap
               Asset.Key.ordered(byKey.map(_.key)).flatMap(indexed.get)
             case MediaImporter.Rule.Museum | MediaImporter.Rule.Map(_) | MediaImporter.Rule.PlaceIds(_) => byKey
-          val completed = collection.complete(records) match
-            case Right(answer)  => answer
-            case Left(problems) => Completed(Map.empty, Vector(Failure.Operation(None, problems)))
+          val completed = importer.rule match
+            case MediaImporter.Rule.Own => completion(records)
+            case MediaImporter.Rule.Museum | MediaImporter.Rule.Map(_) | MediaImporter.Rule.PlaceIds(_) =>
+              Completed(Map.empty, Vector.empty)
           val prepared = prepare(plan, found, known, completed, context, refresh)
           store
             .commit(
@@ -60,6 +61,10 @@ final class CollectionImport(
             }
         }
     }
+
+  private def completion(records: Vector[MediaRecord]): Completed = collection.complete(records) match
+    case Right(answer)  => answer
+    case Left(problems) => Completed(Map.empty, Vector(Failure.Operation(None, problems)))
 
   private def prepare(
       plan: MediaImporter.Plan,
@@ -73,7 +78,17 @@ final class CollectionImport(
     val ranks = plan.kept.groupBy(_.use.target).view.mapValues(_.map(_.use.record.key).distinct).toMap
     @tailrec def loop(rest: List[Asset.Key], before: Prepared): Prepared = rest match
       case Nil         => before
-      case key :: tail => loop(tail, prepareOne(key, before, kept, ranks, found, known, completed, context, refresh))
+      case key :: tail =>
+        val next = importer.rule match
+          case MediaImporter.Rule.Own                                                                 => completed
+          case MediaImporter.Rule.Museum | MediaImporter.Rule.Map(_) | MediaImporter.Rule.PlaceIds(_) =>
+            if known.contains(key) then Completed(Map.empty, Vector.empty)
+            else completion(kept.getOrElse(key, Vector.empty).map(_.use.record).distinctBy(_.key))
+        val current = importer.rule match
+          case MediaImporter.Rule.Own                                                                 => before
+          case MediaImporter.Rule.Museum | MediaImporter.Rule.Map(_) | MediaImporter.Rule.PlaceIds(_) =>
+            Prepared(before.pictures, before.links, before.failed ++ next.failed)
+        loop(tail, prepareOne(key, current, kept, ranks, found, known, next, context, refresh))
     val files = importer.rule match
       case MediaImporter.Rule.Own => Asset.Key.ordered(plan.files)
       case MediaImporter.Rule.Museum | MediaImporter.Rule.Map(_) | MediaImporter.Rule.PlaceIds(_) => plan.files

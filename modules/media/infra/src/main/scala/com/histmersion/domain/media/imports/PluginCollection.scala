@@ -113,7 +113,14 @@ final class PluginCollection(
     val answered = answer.asked.filterNot(answer.unanswered).flatMap(id => targets.find(_.target == target(id)))
     CollectionImport.Found(
       statements.flatMap(_.toOption),
-      answered.map(value => MediaStore.Check(value.target, value.qid)),
+      answered.map(value =>
+        MediaStore.Check(
+          value.target,
+          description.matchRule match
+            case MediaMatchRule.Own                                                         => value.qid
+            case MediaMatchRule.Museum | MediaMatchRule.Map(_) | MediaMatchRule.PlaceIds(_) => None
+        )
+      ),
       errors ++ answer.failed.map(entry => failure(entry)) ++
         statements.flatMap(_.left.toOption).map(problems => CollectionImport.Failure.Operation(None, problems)),
       answer.categories.flatMap { (place, name) =>

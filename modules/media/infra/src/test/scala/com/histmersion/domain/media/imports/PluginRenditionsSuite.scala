@@ -98,6 +98,37 @@ final class PluginRenditionsSuite extends FunSuite:
         assertEquals((requests, conversions), (1, 1))
     }
 
+  test("Own originals and thumbnails retain provider dimensions while searched collections measure their bytes"):
+    val record = item
+      .modify(_.thumbUrl)
+      .setTo(Some(MediaItem.ThumbUrl("https://example.test/thumb")))
+      .modify(_.rendition)
+      .setTo(
+        Some(
+          MediaRendition(
+            MediaRendition.Mime("image/jpeg"),
+            Some(MediaRendition.Width(1280)),
+            Some(MediaRendition.Height(1037)),
+            thumbWidth = Some(MediaRendition.ThumbWidth(330)),
+            thumbHeight = Some(MediaRendition.ThumbHeight(267))
+          )
+        )
+      )
+    run(record = record, rule = MediaMatchRule.Own) { (answer, requests, conversions) =>
+      val found = answer.toOption.get
+      assertEquals(found.figure.width, Some(NewFigure.Width(1280)))
+      assertEquals(found.figure.height, Some(NewFigure.Height(1037)))
+      assertEquals(found.thumbnail.flatMap(_.width), Some(NewFigure.Width(330)))
+      assertEquals(found.thumbnail.flatMap(_.height), Some(NewFigure.Height(267)))
+      assertEquals((requests, conversions), (2, 0))
+    }
+    run(record = record) { (answer, requests, conversions) =>
+      val found = answer.toOption.get
+      assertEquals(found.figure.width, None)
+      assertEquals(found.thumbnail.flatMap(_.width), None)
+      assertEquals((requests, conversions), (2, 0))
+    }
+
   test("advertised and actual oversized renditions are refused before conversion"):
     run(record =
       item

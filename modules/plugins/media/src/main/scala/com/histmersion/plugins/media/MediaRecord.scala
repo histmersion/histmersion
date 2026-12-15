@@ -56,6 +56,8 @@ object MediaRecord:
 
   def garbled: Plugin.Failure = Plugin.Failure.Broken(Plugin.Failure.Breakage.Garbled)
   def refused(reason: String): Plugin.Failure = Plugin.Failure.Refused(Plugin.Failure.Reason.of(reason))
+  def notOpen(field: String, stated: Option[String]): Plugin.Failure =
+    refused(s"not Open Access ($field is ${stated.getOrElse("missing")})")
   def missing(field: String): Plugin.Failure = Plugin.Failure.Invalid(Plugin.Failure.Field.of(field))
 
   def period(first: Option[Long], last: Option[Long]): Option[Period] =
@@ -89,7 +91,7 @@ object MediaRecord:
       val read = licences.readUrl(Licence.of(value))
       read.id
         .filter(_ => read.family.plain != "unknown")
-        .toRight(refused(s"licence not recognised ($value)"))
+        .toRight(refused(s"unknown licence '$value'"))
         .map(_ =>
           MediaRights(
             Licence.of(value),

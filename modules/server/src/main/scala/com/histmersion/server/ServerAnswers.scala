@@ -68,6 +68,8 @@ final class ServerAnswers extends Answers:
   def wire(problem: Problem): WireProblem = problem match
     case PluginCall.Problem.Failed(_, Plugin.Failure.Unreadable(reason)) =>
       ServerAnswers.entry(WireProblem.Group("plugin"), WireProblem.Case("Unreadable"), ServerAnswers.text(reason.plain))
+    case PluginCall.Problem.Failed(_, Plugin.Failure.Refused(reason)) =>
+      ServerAnswers.entry(WireProblem.Group("plugin"), WireProblem.Case("Refused"), ServerAnswers.text(reason.plain))
     case request: CoversControllers.Problem =>
       val (kind, message) = request match
         case CoversControllers.Problem.DryJob =>

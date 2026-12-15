@@ -1,13 +1,27 @@
 package com.histmersion
 package plugins.media
 
-import plugin.api.Json
+import plugin.api.{Json, Plugin}
 
 import munit.FunSuite
 
 final class CollectionParsersSuite extends FunSuite:
   private val kit = MediaKit(getClass.getClassLoader)
   private def parsed(text: String): Json = Json.parse(text).toOption.get
+
+  test("open-access refusals retain the stated flag or missing field in the original wording"):
+    assertEquals(
+      MediaRecord.notOpen("isPublicDomain", Some("false")),
+      Plugin.Failure.Refused(Plugin.Failure.Reason("not Open Access (isPublicDomain is false)"))
+    )
+    assertEquals(
+      MediaRecord.notOpen("is_public_domain", None),
+      Plugin.Failure.Refused(Plugin.Failure.Reason("not Open Access (is_public_domain is missing)"))
+    )
+    assertEquals(
+      MediaRecord.notOpen("share_license_status", Some("Copyright")),
+      Plugin.Failure.Refused(Plugin.Failure.Reason("not Open Access (share_license_status is Copyright)"))
+    )
 
   test("Met trusts the object's public-domain flag and converts astronomical BCE years"):
     val item = MetCollection.record(kit.json("met-object"), kit.conf("met")).toOption.get

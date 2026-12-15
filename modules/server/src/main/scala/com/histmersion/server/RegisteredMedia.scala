@@ -152,7 +152,7 @@ final class RegisteredMedia(
         _ => RateGate(clock, Duration.ofMillis(described.metadata.requestIntervalMs.plain.toLong))
       )
       called = guarded.media(contribution)
-      metadataHttp = PacedHttp(GrantedHttp(grants, keyring, http), gate)
+      metadataHttp = PacedHttp(GrantedHttp(grants, keyring, http, diagnostics = GrantedHttp.Diagnostics.Missing), gate)
       renditionHttp = PacedHttp(
         GrantedHttp(grants, keyring, http, Some(Response.Largest.lift.carried(largest))),
         gate
