@@ -242,7 +242,9 @@ object PlanQuestions:
   final case class Condition(issue: Id, when: Alternative) derives CanEqual
   final case class Decision(choice: Choice, by: DecidedBy) derives CanEqual
   final case class Field(name: Text, left: Option[Text], right: Option[Text]) derives CanEqual
-  final case class Detail(fields: Vector[Field], text: Option[Diff3.Result]) derives CanEqual
+  final case class Comparison(base: Option[Diff3.Text], left: Diff3.Text, right: Diff3.Text, result: Diff3.Result)
+      derives CanEqual
+  final case class Detail(fields: Vector[Field], text: Option[Comparison]) derives CanEqual
   final case class Issue(
       id: Id,
       kind: Kind,

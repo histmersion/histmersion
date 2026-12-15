@@ -62,7 +62,16 @@ object MergePlanner:
       merge: PlanMerge,
       problems: Vector[Problems],
       omitted: Vector[BundlePlan.Dependency]
-  )
+  ):
+    def changes: Changes = Changes.of(
+      rows.count(_.decision.effect == BundlePlan.Effect.WriteRow) + merge.folds.size +
+        merge.renames.count(_.side == PlanMerge.Side.Local) + merge.effects.anchors.size +
+        merge.effects.tombstones.size + merge.effects.copies.size
+    )
+
+  type Changes = Changes.T
+  object Changes extends Newtype[Int, Pure]:
+    private[MergePlanner] def of(value: Int): Changes = carry(value)
 
   trait Snapshots extends SharedCapability:
     def detached(request: Request): Either[Problems, Detached]
@@ -193,7 +202,13 @@ object MergePlanner:
       folded <- changed.next.localized(folds.folds.map(fold => fold.from -> fold.to).toMap, renamed)
       projected <- folded.projected
     yield
-      val emitted = contributions.modify(_.entries).using(_ ++ projected)
+      val emitted = contributions
+        .modify(_.entries)
+        .using(_ ++ projected)
+        .modify(_.effects.touch)
+        .using(_ ++ contributions.folds.map(_.to))
+        .modify(_.effects.tally)
+        .using(_ ++ Vector.fill(contributions.folds.size)(PlanMerge.Count.Redirects))
       val finalLines = folded.foreign.map(line => line.foreign -> line).toMap
       val issueOf = resolved.issues.filter(_.condition.isEmpty)
       val resolvedRows = initial.map { row =>
@@ -282,7 +297,7 @@ object MergePlanner:
         .map(dependency =>
           NonEmptyVector.one(Refused.MissingReference(owner = dependency.owner, target = dependency.target))
         )
-      val hash = Hash.of(input.manifest, rows, resolved, emitted, problems, fates)
+      val hash = Hash.of(input.manifest, raw, rows, resolved, emitted, problems, fates)
       Result(
         hash,
         rows,
@@ -294,7 +309,9 @@ object MergePlanner:
       )
 
   private def ordered(one: BundlePlan.Line, other: BundlePlan.Line): Boolean =
-    if one.kind != other.kind then one.kind.ordinal < other.kind.ordinal
+    if one.presence != other.presence then one.presence.ordinal < other.presence.ordinal
+    else if one.presence == BundlePlan.Presence.Deleted then false
+    else if one.kind != other.kind then one.kind.ordinal < other.kind.ordinal
     else if one.foreign != other.foreign then one.foreign.precedes(other.foreign)
     else one.presence.ordinal < other.presence.ordinal
 
@@ -331,6 +348,7 @@ object MergePlanner:
   object Hash extends Newtype[String, Pure]:
     private[exchange] def of(
         manifest: Bundle.Manifest,
+        raw: Vector[BundlePlan.Line],
         rows: Vector[BundlePlan.Row],
         questions: PlanQuestions.Result,
         merge: PlanMerge,
@@ -339,27 +357,43 @@ object MergePlanner:
     ): Hash =
       def text[T, C](value: T)(using source: Newtype.Lift[T, String, C]): String = unwrap(lift.carried(value))
       val rowParts = rows.map(row =>
-        Vector(
-          text(row.line.kind.name),
-          row.line.foreign.toString,
-          row.line.uid.toString,
-          row.decision.toString,
-          text(row.line.foreignRev),
-          text(row.line.rev),
-          row.localRev.map(text(_)).getOrElse("")
-        ).mkString("\u0000")
+        s"${row.line.foreign.toString}>${row.line.uid.toString}:${row.decision.toString}:${text(row.line.rev)}:${row.localRev.map(text(_)).getOrElse("")}"
       )
       val issueParts =
-        questions.issues.map(issue => text(issue.issue.id) + "=" + issue.decision.fold("")(_.choice.toString))
-      val mappings = merge.folds.map(_.toString).sorted ++ merge.renames.map(_.toString).sorted
-      val entries = (merge.entries ++ merge.effects).map(entry => text(entry.name) + "\u0000" + text(entry.payload))
-      val matches = fates.toVector
-        .sortWith((one, other) => one._1.precedes(other._1))
-        .map((uid, fate) => uid.toString + "=" + fate.toString)
-      val parts =
-        Vector(manifest.bundleId.toString) ++ matches ++ rowParts ++ issueParts ++ mappings ++ entries ++ problems.map(
-          _.toString
+        questions.issues.map(issue =>
+          text(issue.issue.id) + "=" + issue.decision.fold("")(decision => text(decision.choice.wire))
         )
+      val renames = merge.renames
+        .filter(_.side == PlanMerge.Side.Local)
+        .map(rename => s"(${rename.uid.toString},${text(rename.from)},${text(rename.to)})")
+      val folds = merge.folds.flatMap(fold =>
+        raw
+          .find(_.foreign == fold.from)
+          .map(line => s"Fold(${line.kind.toString},${fold.from.toString},${fold.to.toString})")
+      )
+      val anchors = merge.effects.anchors.map(fix =>
+        s"AttestationFix(${fix.uid.toString},${fix.anchor.toString},${fix.chunk.toString},${fix.action == PlanMerge.AnchorAction.Drop})"
+      )
+      val matches = raw
+        .filter(_.kind == Kind.Source)
+        .sortWith((one, other) =>
+          if one.label == other.label then one.foreign.precedes(other.foreign)
+          else summon[Ordering[PlanRelabels.Label]].lt(one.label, other.label)
+        )
+        .flatMap(source =>
+          def line(left: Option[Id[Record]], outcome: String): String =
+            s"${source.foreign.toString}>${left.fold("")(_.toString)}:$outcome"
+          fates.get(source.foreign).toVector.flatMap {
+            case SourceFate.Same(_, _)    => Vector.empty
+            case SourceFate.New           => Vector(line(None, "new"))
+            case SourceFate.Deleted       => Vector(line(None, "deleted-here"))
+            case SourceFate.Auto(pair)    => Vector(line(Some(pair.left), "auto-merge"))
+            case SourceFate.Gate(pair, _) => Vector(line(Some(pair.left), "needs-decision"))
+          }
+        )
+      val parts = Vector(manifest.bundleId.toString) ++ matches ++ issueParts ++ problems
+        .flatMap(_.toVector)
+        .map(_.toString) ++ rowParts ++ (renames ++ anchors ++ folds).sorted
       val bytes = MessageDigest.getInstance("SHA-256").digest(parts.mkString("\n").getBytes(UTF_8))
       carry(bytes.map(byte => f"${byte & 0xff}%02x").mkString.take(8))
 
