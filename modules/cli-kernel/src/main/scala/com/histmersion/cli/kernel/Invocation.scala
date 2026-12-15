@@ -123,6 +123,8 @@ object Invocation:
       case option :: tail if option.startsWith("--") && option.contains('=') =>
         val (name, value) = option.drop(2).span(_ != '=')
         of(tail, positional, options :+ (name -> value.drop(1)), problems, switches)
+      case option :: tail if option.startsWith("--no-") && switches.contains(option.drop(5)) =>
+        of(tail, positional, options :+ (option.drop(5) -> "false"), problems, switches)
       case option :: tail if option.startsWith("--") && switches.contains(option.drop(2)) =>
         of(tail, positional, options :+ (option.drop(2) -> "true"), problems, switches)
       case option :: value :: tail if option.startsWith("--") && !value.startsWith("--") =>

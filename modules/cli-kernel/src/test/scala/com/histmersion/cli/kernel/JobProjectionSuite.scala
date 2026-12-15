@@ -80,6 +80,12 @@ final class JobProjectionSuite extends FunSuite:
   private def body(rig: Rig): Json =
     Fields.decoded(rig.requests.last.body.getOrElse(fail("no body"))).fold(fail(_), identity)
 
+  test("declared boolean switches accept a negative spelling without inventing undeclared options"):
+    val rig = Rig(listing)
+    assertEquals(rig.run("--no-refresh"), Exit.Done)
+    assertEquals(body(rig).asObject.flatMap(_("refresh")), Some(Json.fromBoolean(false)))
+    assert(Invocation.of(listing, Vector("pictures", "import", "fixture", "--no-unknown")).isLeft)
+
   test("a positional provider previews synchronously and never follows"):
     val rig = Rig(listing)
     assertEquals(rig.run("--limit", "5", "--refresh", "--json"), Exit.Done)
