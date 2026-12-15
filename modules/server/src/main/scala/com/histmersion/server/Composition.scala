@@ -118,7 +118,7 @@ import domain.library.findings.FindingService
 import domain.library.formatting.{FormatControllers, MarkdownParser}
 import domain.library.ingest.Worker
 import domain.library.ingest.{Controllers as IngestControllers, Handlers as IngestHandlers, Ingest, Originals, Upload}
-import domain.library.notes.{NoteImportService, NotePublication, SourceNote}
+import domain.library.notes.{NoteFiles, NoteImportService, NotePublication, SourceNote}
 import domain.library.page.SourcePages
 import domain.library.query.QueryService
 import domain.library.search.{Histogram, Search, SearchService}
@@ -238,6 +238,7 @@ import util.runtime.{Graph, Hot, Live, Plan, Scope}
 import util.settings.Setting
 import util.settings.{Access, Restarter, Roles, SettingsControllers, SettingsHandlers, SettingsService, SettingsSource}
 import util.settings.instance.{InstanceControllers, InstanceHandlers, InstanceInspections}
+import util.storage.Files
 import util.storage.inspection.Measurement
 
 import hearth.kindlings.di.DI
@@ -808,6 +809,8 @@ final class Composition(
       )
   lazy val libraryControllers: LibraryControllers = DI.wire[LibraryControllers]
   lazy val noteImports: NoteImportService = NoteImportService(mediaTransactions, sources, assets)
+  def noteSeed(files: Files^): NoteSeed^ =
+    NoteSeed(files, NoteFiles(files, sourceNotes, figureMeasure, assetLimit), noteImports, sources)
   lazy val notePublication: NotePublication = NotePublication(noteImports, figureMeasure, assetLimit)
   lazy val writingControllers: WritingControllers = DI.wire[WritingControllers]
   lazy val ingestControllers: IngestControllers = IngestControllers(sources, originals, ingestQueue)
