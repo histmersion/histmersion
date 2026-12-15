@@ -136,6 +136,22 @@ trait SharedTransactionContract extends FunSuite:
       assertEquals(f.scope.readOnly(Right(f.first.values)), Right(Vector(1)))
     }
 
+  test("snapshot reads join staged writes and publish nothing when the shared scope rolls back"):
+    fixture { f =>
+      assertEquals(
+        f.scope.atomically {
+          val _ = f.first.add(1)
+          val _ = f.second.add(2)
+          assertEquals(f.first.snapshotValues, Vector(1))
+          assertEquals(f.second.snapshotValues, Vector(2))
+          Left(refused)
+        },
+        Left(refused)
+      )
+      assertEquals(f.first.values, Vector.empty)
+      assertEquals(f.second.values, Vector.empty)
+    }
+
   test("a write cannot upgrade a read-only scope"):
     fixture { f =>
       val _ = intercept[IllegalStateException](f.scope.readOnly(f.first.add(1)))
@@ -195,5 +211,6 @@ object SharedTransactionContract:
     def readOnlyRefusal(problems: Problems): Either[Problems, Unit]
     def ordinaryRefusal(problems: Problems): Either[Problems, Unit]
     def values: Vector[Int]
+    def snapshotValues: Vector[Int]
 
   final case class Fixture(scope: SharedTransactor, first: Feature, second: Feature)
