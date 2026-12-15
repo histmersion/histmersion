@@ -1,6 +1,8 @@
 package com.histmersion
 package server
 
+import api.library.LibraryOperations
+import api.library.sources.{Import as WireImport, Imported as WireImported, Source as WireSource}
 import config.plugins.PluginsConfig
 import config.settings.Layers
 import domain.catalogue.places.Place
@@ -61,10 +63,16 @@ import util.plugins.{PluginHost, PluginSet, ProviderCalled, Staged}
 import util.plugins.guard.{Guarded, PluginLog}
 import util.process.{Argument, ExitCode, Processes, Ran, Tool}
 import util.runtime.Scope
+import util.settings.Access
 import util.storage.{Content, Files, Key, Location}
 
+import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString}
 import hearth.kindlings.optics.syntax.*
 import munit.{Assertions, FunSuite}
+import sttp.client4.{asByteArrayAlways, basicRequest, DefaultSyncBackend}
+import sttp.model.Uri
+import sttp.tapir.server.netty.NettyConfig
+import sttp.tapir.server.netty.sync.NettySyncServer
 
 import java.time.Duration
 import java.util.Random
@@ -383,6 +391,77 @@ abstract class AssetServiceContract extends FunSuite:
       assertEquals(loaded(world.sources.get(key)), before)
       assertEquals(loaded(world.sources.scan(key)), None)
       assertEquals(figures(world), Vector.empty)
+    }
+
+  test("HTTP note import publishes body and figures together and serves their original bytes"):
+    admitted() { world =>
+      val loopback = Access.Written("127.0.0.0/8").network.getOrElse(fail("no network"))
+      val boot = TestComposition(LibraryOracleServer.bundled, Vector(loopback), TestComposition.owner)
+      val base = boot.composition
+      val composition = boot.serving(
+        sources = world.sources,
+        findings = base.findings,
+        citations = base.citations,
+        storedAssets = Some(world.assets),
+        storedMediaTransactions = Some(world.transactions),
+        storedMedia = Some(world.reads)
+      )
+      val asked = WireImport(
+        text = WireImport.Text("---\ncitekey: zqfig2001_tell\ntitle: Local note\n---\nSource notes."),
+        citekey = None,
+        body = Some(WireSource.Scan("# Local note\n![Map](figures/a%20b.png)\n")),
+        mtime = None,
+        force = None,
+        figures = Some(Vector(WireImport.Figure(WireImport.Figure.Name("a b.png"), WireImport.Figure.Base64("AQID"))))
+      )
+      assert(composition.libraryHandlers.answer(LibraryOperations.ImportSource, asked, Principal.Anonymous).isLeft)
+      assertEquals(loaded(world.sources.get(key)).title, written.title)
+      Scope.supervisedWith(composition) {
+        def read[A](result: Either[Problems, A]): A =
+          result.fold(problems => Assertions.fail(problems.toString), identity)
+        val binding = summon[Scope].lendingWith(composition)(
+          NettySyncServer(composition.options, NettyConfig.default.eventLoopConfig(NettyConfig.EventLoopConfig.nio))
+            .host("127.0.0.1")
+            .port(0)
+            .addEndpoints(composition.served.toList)
+            .start()
+        )
+        val client = DefaultSyncBackend()
+        try
+          val uri = Uri.unsafeParse(s"http://127.0.0.1:${binding.port}/api/sources/import")
+          val response = basicRequest.post(uri).contentType("application/json").body(writeToString(asked)).send(client)
+          Assertions.assertEquals(response.code.code, 200, response.body.toString)
+          val report = readFromString[WireImported](response.body.getOrElse(Assertions.fail("no report")))
+          Assertions.assertEquals(report.imported, WireImported.Count(1))
+          Assertions.assertEquals(read(world.sources.scan(key)), Some(Body.Text("![Map](assets/a-b.png)")))
+          val file = basicRequest
+            .get(Uri.unsafeParse(s"http://127.0.0.1:${binding.port}/source/zqfig2001_tell/assets/a-b.png"))
+            .response(asByteArrayAlways)
+            .send(client)
+          Assertions.assertEquals(file.code.code, 200)
+          Assertions.assertEquals(file.body.toVector, Vector[Byte](1, 2, 3))
+          val before = read(world.sources.get(key))
+          val retained = read(world.assets.figures(source))
+          val invalid = asked
+            .modify(_.figures)
+            .setTo(
+              Some(
+                Vector(
+                  WireImport.Figure(
+                    WireImport.Figure.Name("bad.png"),
+                    WireImport.Figure.Base64("bad base64!")
+                  )
+                )
+              )
+            )
+          val refused = basicRequest.post(uri).contentType("application/json").body(writeToString(invalid)).send(client)
+          Assertions.assertEquals(refused.code.code, 400)
+          Assertions.assertEquals(read(world.sources.get(key)), before)
+          Assertions.assertEquals(read(world.assets.figures(source)), retained)
+        finally
+          client.close()
+          binding.stop()
+      }
     }
 
   private def importedNote(

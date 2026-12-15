@@ -138,10 +138,31 @@ object Projection:
         kind: Command.Parameter.Name,
         mtime: Command.Parameter.Name,
         force: Command.Parameter.Name,
-        strict: Command.Parameter.Name
+        strict: Command.Parameter.Name,
+        local: Option[Local] = None,
+        omit: Vector[Command.Parameter.Name] = Vector.empty
     ) derives CanEqual,
           KindlingsJsonValueCodec,
           KindlingsSchema
+
+    final case class Local(
+        path: Command.Parameter.Name,
+        identity: Command.Parameter.Name,
+        body: Command.Parameter.Name,
+        attachments: Command.Parameter.Name,
+        directory: Command.Segment.Text,
+        fallback: Command.Segment.Text,
+        parents: Count,
+        maxBytes: Size
+    ) derives CanEqual,
+          KindlingsJsonValueCodec,
+          KindlingsSchema
+
+    type Count = Count.T
+    object Count extends Newtype[Long, Pure]
+
+    type Size = Size.T
+    object Size extends Newtype[Long, Pure]
 
     final case class Result(
         imported: Command.Parameter.Name,

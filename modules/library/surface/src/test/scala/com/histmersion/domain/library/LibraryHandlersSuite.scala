@@ -11,14 +11,15 @@ import api.library.formatting.FormatReport
 import api.library.sources.{Alias as WireAlias, Passages as WirePassages, Source as WireSource, View as WireView}
 import domain.kernel.creator.Creator
 import domain.kernel.entity.Id
+import domain.kernel.grant.Granted
 import domain.kernel.principal.Principal
 import domain.kernel.problem.{Outcome, Problems}
 import domain.kernel.time.Year
 import domain.library.citations.{Articles, CitationService, Cited, Edge}
 import domain.library.findings.FindingService
 import domain.library.formatting.{FormatControllers, MarkdownParser}
-import domain.library.notes.SourceNote
-import domain.library.sources.{ArticleMentions, Body, Passages, Source, SourceService}
+import domain.library.notes.{NotePublication, SourceNote}
+import domain.library.sources.{ArticleMentions, Body, Import, Passages, Source, SourceService}
 import kernel.Newtype
 import kernel.boundary.text.Show.shown
 import operations.grant.{Authorizer, Grant}
@@ -212,6 +213,27 @@ final class LibraryHandlersSuite extends FunSuite:
       Some(Outcome.NotFound)
     )
 
+  test("importing note figures also needs media.write before parsing or publication"):
+    val asked = WireSource.Import(
+      text = WireSource.Import.Text("---"),
+      citekey = None,
+      body = None,
+      mtime = None,
+      force = None,
+      figures = Some(
+        Vector(
+          WireSource.Import.Figure(
+            WireSource.Import.Figure.Name("map.png"),
+            WireSource.Import.Figure.Base64("AQID")
+          )
+        )
+      )
+    )
+    assertEquals(
+      outcome(handlers(writers).answer(LibraryOperations.ImportSource, asked, Principal.Local)),
+      Some(Outcome.Refused)
+    )
+
   test("an import needs library.write; a note is written, skipped when the source changed after it, unless forced"):
     def note(text: String, mtime: Option[Long], force: Boolean): WireSource.Import =
       WireSource.Import(
@@ -219,7 +241,8 @@ final class LibraryHandlersSuite extends FunSuite:
         citekey = None,
         body = Some(WireSource.Scan("# Zqnote\n\u0000Walls.")),
         mtime = mtime.map(millis => WireSource.Import.Mtime.lift.carried(Stamp.of(millis))),
-        force = Option.when(force)(WireSource.Import.Force(literal = true))
+        force = Option.when(force)(WireSource.Import.Force(literal = true)),
+        figures = None
       )
     val fresh = note("---zqnote2020_walls", mtime = None, force = false)
     assertEquals(
@@ -281,7 +304,8 @@ final class LibraryHandlersSuite extends FunSuite:
           citekey = citekey,
           body = None,
           mtime = None,
-          force = None
+          force = None,
+          figures = None
         ),
         Principal.Local
       )
@@ -500,7 +524,17 @@ final class LibraryHandlersSuite extends FunSuite:
       ),
       notes = Listing
     )
-    LibraryHandlers(reads, WritingControllers(sources, reads, Listing, formatting), formatting, Authorizer(policy))
+    val publication = new NotePublication:
+      def publish(source: Import, figures: Vector[WireSource.Import.Figure], creator: Creator)(using
+          Granted.LibraryWrite,
+          Granted.MediaWrite
+      ): Either[Problems, Import.Done] = fail("this fixture has no media publisher")
+    LibraryHandlers(
+      reads,
+      WritingControllers(sources, reads, Listing, formatting, publication),
+      formatting,
+      Authorizer(policy)
+    )
 
   private def outcome(answer: Either[Problems, ?]): Option[Outcome] = answer.left.toOption.map(_.head.outcome)
 

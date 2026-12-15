@@ -5,6 +5,7 @@ import kernel.boundary.cli.NewtypeCli.{number, spelled}
 
 package cli {
 
+  import api.kernel.operation.Projection
   import cli.kernel.FileAccess
   import domain.kernel.problem.{Outcome, Problem}
   import util.nonempty.NonEmptyVector
@@ -83,6 +84,24 @@ package cli {
         .filter(key => key.name.spelled.endsWith(".md"))
         .sorted
         .map(key => files.path(key).spelled)
+
+    override def note(path: String, local: Option[Projection.Note.Local]): Either[String, FileAccess.Prepared] =
+      for
+        source <- read(path)
+        prepared <- local.fold[Either[String, FileAccess.Prepared]](Right(FileAccess.Prepared(source, Vector.empty))) {
+          settings =>
+            val cut = path.lastIndexOf('/')
+            val parent = if cut < 0 then "." else if cut == 0 then "/" else path.take(cut)
+            for
+              directory <- mounted(parent, create = false)
+              parts = directory.path(Key.Root).spelled.split('/').filter(_.nonEmpty).toVector
+              count = (settings.parents.number - 1L).toInt
+              _ <- Either.cond(count >= 0 && parts.size >= count, (), "the note has no corpus root")
+              root <- mounted("/" + parts.dropRight(count).mkString("/"), create = false)
+              fields <- NotePreparation(root, settings).read(source)
+            yield FileAccess.Prepared(source, fields)
+        }
+      yield prepared
 
     def write(directory: String, relative: String, text: String): Either[String, Unit] =
       for

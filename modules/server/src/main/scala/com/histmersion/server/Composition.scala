@@ -16,9 +16,9 @@ import api.data.maintenance.MaintenanceOperations
 import api.data.storage.StorageOperations
 import api.jobs.JobsOperations
 import api.kernel.BuildId
-import api.kernel.operation.{Catalogue, Command, Operation}
+import api.kernel.operation.{Catalogue, Command, Operation, Projection}
 import api.kernel.time.Year
-import api.library.LibraryOperations
+import api.library.{LibraryOperations, SourceFiles}
 import api.library.acquisition.DiscoveryOperations
 import api.library.acquisition.{AcquireOperations, AcquisitionOperations, RecheckOperations, SweepOperations}
 import api.library.collections.CollectionsOperations
@@ -117,7 +117,7 @@ import domain.library.findings.FindingService
 import domain.library.formatting.{FormatControllers, MarkdownParser}
 import domain.library.ingest.Worker
 import domain.library.ingest.{Controllers as IngestControllers, Handlers as IngestHandlers, Originals, Upload}
-import domain.library.notes.SourceNote
+import domain.library.notes.{NoteImportService, NotePublication, SourceNote}
 import domain.library.page.SourcePages
 import domain.library.query.QueryService
 import domain.library.search.{Histogram, Search, SearchService}
@@ -533,7 +533,9 @@ final class Composition(
       registry.commands[BundleOperations](BundleOperations) ++
       registry.commands[MaintenanceOperations](MaintenanceOperations) ++
       registry.commands[StorageOperations](StorageOperations) ++
-      registry.commands[LibraryOperations](LibraryOperations) ++
+      registry.commands[LibraryOperations](
+        SourceFiles(Projection.Note.Size.lift.carried(assetLimit))
+      ) ++
       registry.commands[SearchOperations](SearchOperations) ++
       registry.commands[QueryOperations](QueryOperations) ++
       registry.commands[PictureOperations](PictureOperations) ++
@@ -783,6 +785,8 @@ final class Composition(
     new GazetteerHandlers(gazetteerControllers, authorizer)
   lazy val formatting: FormatControllers = FormatControllers(sources, sourceArticles, MarkdownParser.tables)
   lazy val libraryControllers: LibraryControllers = DI.wire[LibraryControllers]
+  lazy val noteImports: NoteImportService = NoteImportService(mediaTransactions, sources, assets)
+  lazy val notePublication: NotePublication = NotePublication(noteImports, figureMeasure, assetLimit)
   lazy val writingControllers: WritingControllers = DI.wire[WritingControllers]
   lazy val ingestControllers: IngestControllers = IngestControllers(sources, originals, ingestQueue)
   lazy val ingestHandlers: IngestHandlers = DI.wire[IngestHandlers]

@@ -1,9 +1,11 @@
-package com.histmersion.api.library.sources
+package com.histmersion
+package api.library.sources
 
-import com.histmersion.api.kernel.WireConfig.Strict.given
-import com.histmersion.api.library.Citekey
-import com.histmersion.kernel.Newtype
-import com.histmersion.kernel.boundary.json.NewtypeJson.given
+import api.kernel.WireConfig.Strict.given
+import api.library.Citekey
+import kernel.Newtype
+import kernel.boundary.json.NewtypeJson.given
+
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
 import hearth.kindlings.tapirschemaderivation.KindlingsSchema
 import io.github.iltotore.iron.constraint.any.Pure
@@ -13,11 +15,20 @@ final case class Import(
     citekey: Option[Citekey],
     body: Option[Source.Scan],
     mtime: Option[Import.Mtime],
-    force: Option[Import.Force]
+    force: Option[Import.Force],
+    figures: Option[Vector[Import.Figure]]
 ) derives KindlingsJsonValueCodec,
       KindlingsSchema
 
 object Import:
+  final case class Figure(name: Figure.Name, base64: Figure.Base64) derives KindlingsJsonValueCodec, KindlingsSchema
+
+  object Figure:
+    type Name = Name.T
+    object Name extends Newtype[String, Pure]
+    type Base64 = Base64.T
+    object Base64 extends Newtype[String, Pure]
+
   type Text = Text.T
   object Text extends Newtype[String, Pure]
 

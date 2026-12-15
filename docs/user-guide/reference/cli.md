@@ -1,5 +1,14 @@
 # Command line (CLI)
 
+On `next`, `histmersion import <file-or-dir> [--force]` reads source notes on the caller's machine.
+It sends each note's YAML and notes text, file mtime, optional converted body and sibling images to
+`POST /api/sources/import`. Relative `md_path` values resolve from the corpus root, three parents above
+the note file; otherwise figures come from `md/<citekey>/figures`. Missing converted files are optional;
+empty, oversized and non-image figure files are omitted. The server validates and publishes the source
+and its additive figures atomically. Import requires `library.write`, plus `media.write` when it includes
+figures. Newer stored sources are skipped unless `--force` is given. `import --body '<request JSON>'`
+retains the direct HTTP form.
+
 M7 defines generated `media providers`, `media import <provider>` and
 `media import-job --body '<request JSON>'` commands, awaiting production server registration. The import action
 starts and follows a job by default; `--dry-run` previews synchronously and `--no-wait` returns its acknowledgement.

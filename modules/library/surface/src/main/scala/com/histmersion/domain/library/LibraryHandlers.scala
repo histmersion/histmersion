@@ -57,4 +57,10 @@ final class LibraryHandlers(
       case LibraryOperations.DeleteSource =>
         authorizer.lend(Grant.LibraryWrite, principal)(writing.delete(input._1, input._2)).flatten
       case LibraryOperations.ImportSource =>
-        authorizer.lend(Grant.LibraryWrite, principal)(writing.imported(input)).flatten
+        authorizer
+          .lend(Grant.LibraryWrite, principal) {
+            if input.figures.exists(_.nonEmpty) then
+              authorizer.lend(Grant.MediaWrite, principal)(writing.importedWithFigures(input)).flatten
+            else writing.imported(input)
+          }
+          .flatten

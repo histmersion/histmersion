@@ -1,7 +1,7 @@
 package com.histmersion
 package cli.kernel
 
-import api.kernel.operation.{Asked, Command}
+import api.kernel.operation.{Asked, Command, Projection}
 import kernel.boundary.cli.NewtypeCli.spelled
 
 import sttp.model.Uri
@@ -67,7 +67,12 @@ object Invocation:
         Option.when(command.projection.exists(_.confirmation.nonEmpty))("yes") ++
         command.projection.flatMap(_.job).map(_.noWait.spelled)
     val read = Read.of(rest.toList, Vector.empty, Vector.empty, Vector.empty, switches)
+    val direct = read.options.exists(_._1 == "body") && command.projection.flatMap(_.files).exists {
+      case Projection.Files.Import(_, _, _, _, _) => true
+      case Projection.Files.Export(_, _, _)       => false
+    }
     val captureNames = command.projection
+      .filterNot(_ => direct)
       .flatMap(_.argument)
       .map(name => Vector(name.spelled))
       .getOrElse(

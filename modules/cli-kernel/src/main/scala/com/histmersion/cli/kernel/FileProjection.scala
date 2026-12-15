@@ -46,7 +46,8 @@ final class FileProjection(
         local(Fields.projected(invocation, files))
           .flatMap(prepared => local(ActionProjection(listing).projected(original = invocation, prepared = prepared)))
           .map(exchange.show)
-      case Some(Projection.Files.Import(target, note, mode, follow, identity)) =>
+      case Some(Projection.Files.Import(_, _, _, _, _)) if invocation.body.nonEmpty => Right(exchange.show(invocation))
+      case Some(Projection.Files.Import(target, note, mode, follow, identity))      =>
         imported(invocation, listing, target = target, note = note, mode = mode, follow = follow, identity = identity)
       case Some(Projection.Files.Export(index, placement, note)) =>
         exported(invocation, listing, index, placement, note)
@@ -77,7 +78,8 @@ final class FileProjection(
       path <- local(invocation.captures.headOption.toRight("the command needs its file or directory"))
       paths <- mode match
         case Projection.Mode.Single    => local(files.read(path)).map(_ => Vector(path))
-        case Projection.Mode.Directory => local(files.notes(path, note.skip.map(_.spelled).toSet))
+        case Projection.Mode.Directory =>
+          local(files.read(path).map(_ => Vector(path)).orElse(files.notes(path, note.skip.map(_.spelled).toSet)))
     yield
       var imported = 0
       var skipped = Vector.empty[String]
@@ -86,7 +88,8 @@ final class FileProjection(
       paths.zipWithIndex.foreach { (path, index) =>
         console.line(s"${(index + 1).toString}/${paths.size.toString} $path")
         val result = for
-          source <- local(files.read(path))
+          prepared <- local(files.note(path, note.input.local))
+          source = prepared.note
           fallback = invocation.query
             .collectFirst { case ("kind", value) => value }
             .getOrElse(kind(source.parent, note))
@@ -99,7 +102,7 @@ final class FileProjection(
               note.input.mtime.spelled -> Json.fromLong(source.modified),
               note.input.force.spelled -> Json.fromBoolean(force),
               note.input.strict.spelled -> Json.fromBoolean(invocation.query.contains("strict" -> "true"))
-            )
+            ).filterNot((name, _) => note.input.omit.exists(_.spelled == name)) ++ prepared.fields
           )
           answer <- exchange.send(
             Invocation(destination, Vector.empty, Vector.empty, Some(writeToString(body)), invocation.output)

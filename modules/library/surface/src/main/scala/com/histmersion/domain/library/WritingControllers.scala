@@ -15,7 +15,7 @@ import domain.library.citations.Edge
 import domain.library.findings.Finding
 import domain.library.formatting.FormatControllers
 import domain.library.ingest.Originals
-import domain.library.notes.SourceNote
+import domain.library.notes.{NotePublication, SourceNote}
 import domain.library.sources.{Body, Deletion, Import, Patch, Put, Rename, Source, SourceService}
 import kernel.{Newtype, Refusal}
 import kernel.boundary.text.Show.shown
@@ -30,6 +30,7 @@ final class WritingControllers(
     reads: LibraryControllers,
     notes: SourceNote.Format,
     formatting: FormatControllers,
+    notePublication: NotePublication,
     originals: Originals = Originals.none
 ) extends SharedCapability:
   import WritingControllers.*
@@ -82,6 +83,15 @@ final class WritingControllers(
     )
 
   def imported(asked: WireSource.Import)(using Granted.LibraryWrite): Either[Problems, WireSource.Imported] =
+    planned(asked).flatMap(sources.imported(_, manual)).map(importReport)
+
+  def importedWithFigures(asked: WireSource.Import)(using
+      Granted.LibraryWrite,
+      Granted.MediaWrite
+  ): Either[Problems, WireSource.Imported] =
+    planned(asked).flatMap(notePublication.publish(_, asked.figures.getOrElse(Vector.empty), manual)).map(importReport)
+
+  private def planned(asked: WireSource.Import): Either[Problems, Import] =
     val text = SourceNote.Text.lift.carried(asked.text)
     for
       read <- notes.read(text).toRight(NonEmptyVector.one(SourceNote.Problem.Unframed))
@@ -93,22 +103,23 @@ final class WritingControllers(
           if asked.force.contains(WireSource.Import.Force(literal = true)) then None
           else asked.mtime.map(Import.Edited.lift.carried(_))
       )
-      done <- sources.imported(planned, manual)
-    yield done match
-      case Import.Done.Written(_) =>
-        WireSource.Imported(
-          imported = WireSource.Imported.Count(1),
-          failed = Vector.empty,
-          edgesResolved = WireSource.Imported.Count(0),
-          skipped = Vector.empty
-        )
-      case Import.Done.Skipped(citekey) =>
-        WireSource.Imported(
-          imported = WireSource.Imported.Count(0),
-          failed = Vector.empty,
-          edgesResolved = WireSource.Imported.Count(0),
-          skipped = Vector(WireCitekey.lift.carried(citekey))
-        )
+    yield planned
+
+  private def importReport(done: Import.Done): WireSource.Imported = done match
+    case Import.Done.Written(_) =>
+      WireSource.Imported(
+        imported = WireSource.Imported.Count(1),
+        failed = Vector.empty,
+        edgesResolved = WireSource.Imported.Count(0),
+        skipped = Vector.empty
+      )
+    case Import.Done.Skipped(citekey) =>
+      WireSource.Imported(
+        imported = WireSource.Imported.Count(0),
+        failed = Vector.empty,
+        edgesResolved = WireSource.Imported.Count(0),
+        skipped = Vector(WireCitekey.lift.carried(citekey))
+      )
 
   def delete(citekey: WireCitekey, asked: WireSource.Delete)(using
       Granted.LibraryWrite
