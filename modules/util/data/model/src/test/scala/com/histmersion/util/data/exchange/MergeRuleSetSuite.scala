@@ -37,7 +37,11 @@ final class MergeRuleSetSuite extends FunSuite:
       Right(MergeRule.Set.Base(input.here, Map.empty, Map.empty, Set.empty, Set.empty, Map.empty, Vector.empty))
   private def snapshots[C^](bindings: Vector[PlanRules^{C}]): MergePlanner.Snapshots^ =
     MergeRule.Set.of[C](registry, bindings, foundation).fold(problems => fail(problems.toString), identity)
-  private def bound(name: String, trace: AtomicReference[Vector[String]]): PlanRules = new PlanRules:
+  private def bound(
+      name: String,
+      trace: AtomicReference[Vector[String]],
+      foreign: Vector[BundlePlan.Line] = Vector.empty
+  ): PlanRules = new PlanRules:
     final private case class Captured(request: MergePlanner.Request) extends PlanRules.Detached
     def owner: Contribution.Owner = contribution(name).owner
     def entries: Vector[Entry] = contribution(name).carried
@@ -47,7 +51,7 @@ final class MergeRuleSetSuite extends FunSuite:
     def materialized(request: MergePlanner.Request, detached: PlanRules.Detached): Either[Problems, PlanRun] =
       assertEquals(detached, Captured(request))
       val _ = trace.updateAndGet(_ :+ ("materialize " + name))
-      Right(new Run(owner = owner))
+      Right(new Run(owner = owner, foreign = foreign))
 
   test("capture and materialization each follow owner registration order"):
     val trace = AtomicReference(Vector.empty[String])
@@ -79,6 +83,31 @@ final class MergeRuleSetSuite extends FunSuite:
     assertEquals(
       rules.materialized(changed, detached).left.toOption.map(_.toVector),
       Some(Vector(MergeRule.Set.Refused.ChangedRequest))
+    )
+
+  test("a tombstone also requires the declared owning feature's snapshot"):
+    val trace = AtomicReference(Vector.empty[String])
+    val owner = contribution("second")
+      .modify(_.mergeRules)
+      .setTo(
+        Vector(
+          MergeRule(Kind.Source, None, MergeRule.Referable.Yes, MergeRule.Planning.Active)
+        )
+      )
+    val declared = Registry.from(Vector(contribution("first"), owner)).fold(problem => fail(problem.toString), identity)
+    val deleted = line(uid(1), PlanRelabels.Label("deleted"), BundlePlan.Rev.deleted)
+      .modify(_.presence)
+      .setTo(BundlePlan.Presence.Deleted)
+    val rules = MergeRule.Set
+      .of(declared, Vector(bound("first", trace, Vector(deleted))), foundation)
+      .fold(problems => fail(problems.toString), identity)
+    val result = for
+      detached <- rules.detached(request)
+      input <- rules.materialized(request, detached)
+    yield input
+    assertEquals(
+      result.left.toOption.map(_.toVector),
+      Some(Vector(MergeRule.Set.Refused.MissingBinding(Kind.Source.entry)))
     )
 
   test("duplicate bindings and foreign owner entries are rejected before capture"):
