@@ -39,7 +39,8 @@ final case class DomainPlanOracle(names: Map[String, String], titleInIds: Boolea
 
   def readback(plan: Merge.Plan, value: Merge.Resolution, shape: Json): String =
     val complete = DomainPlanOracle.optionals(actual = DataOracle.json(writeToString(value)), expected = shape)
-    normal(DataOracle.json(writeToString(plan)), Map.empty).of(200, writeToString(complete)).drop(4)
+    val normalized = normal(DataOracle.json(writeToString(plan)), Map.empty).of(200, writeToString(complete)).drop(4)
+    OracleAnswer.laidOut(OracleAnswer.sorted(ordered(DataOracle.json(normalized))))
 
   private def normal(plan: Json, more: Map[String, String]): OracleAnswer =
     val metadata = DataOracle.array(plan, "issues").map { issue =>
@@ -66,11 +67,13 @@ final case class DomainPlanOracle(names: Map[String, String], titleInIds: Boolea
     case Json.Obj(fields) =>
       Json.Obj(JsonObject(fields.fields.map { (name, value) =>
         val nested = ordered(value)
-        val selected = if Set("issues", "problems", "resolutionErrors")(name) then
-          nested.asArray.fold(nested)(values =>
-            Json.fromValues(values.sortBy(value => OracleAnswer.laidOut(OracleAnswer.sorted(value))))
-          )
-        else nested
+        val selected =
+          if Set("issues", "resolve", "resolutions", "resolutionErrors", "problems", "decisions", "remembered")(name)
+          then
+            nested.asArray.fold(nested)(values =>
+              Json.fromValues(values.sortBy(value => OracleAnswer.laidOut(OracleAnswer.sorted(value))))
+            )
+          else nested
         name -> selected
       }))
     case Json.Arr(values) => Json.fromValues(values.map(ordered))

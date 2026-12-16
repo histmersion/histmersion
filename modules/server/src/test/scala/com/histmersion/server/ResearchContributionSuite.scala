@@ -46,11 +46,13 @@ import util.data.exchange.{
   Entry,
   Kind,
   ManifestEncoding,
+  MergeEncoding,
   MergePlanner,
   MergeRule,
   PlanMerge,
   PlanQuestions,
-  PlanRelabels
+  PlanRelabels,
+  Resolution
 }
 import util.data.registry.Registry
 import util.database.{DatabaseProblem, Instance, Schema, SharedMemory, SharedState, SharedTransactor, TestDatabase}
@@ -799,7 +801,8 @@ final class ResearchContributionSuite extends FunSuite:
             ("# home merges lib: the plan, every issue answered", second, answers)
           ).foreach { (heading, planned, resolved) =>
             val golden = ResearchOracle.blocks("exchange").find(_.heading == heading).getOrElse(fail(heading)).body
-            val actual = DomainPlanOracle(names).answer(planned, resolved)
+            val projected = MergeEncoding(ServerAnswers()).plan(planned, Resolution(resolved, None, None))
+            val actual = DomainPlanOracle(names).wire(projected, MergeOracleView.plan(planned, resolved))
             assertEquals(
               actual,
               "200 " + golden.stripSuffix("\n"),

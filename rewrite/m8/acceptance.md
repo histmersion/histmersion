@@ -2579,3 +2579,87 @@ the existing schema identifiers. This changes only wire `Merge.scala` and this e
 The OpenAPI contract suite now passes all three cases; both wire platforms pass all six suites /
 twenty-one cases after the annotation.
 
+## 52. S7 — frozen sessions, resolution files and non-media plans
+
+Library's two and Catalogue's three original plan rounds now pass through kept native bundle uploads
+and `MergeControllers` on both twins before comparison. Research's two rounds project the existing
+real-owner replay's planner results through production `MergeEncoding`; they are not an HTTP or
+kept-bundle replay. The controller/transport contracts are checked separately. No replay hydrates the
+owners with captured final table rows. Existing before/after export and stable-hash assertions remain.
+
+`MergeResolutionReplaySuite` executes the captured data session write/read and YAML parse requests
+through the public controllers on memory and PostgreSQL. Library's generated template and its actual
+parse result also compare against the original answers. The helper expands only missing null optionals,
+normalizes identities, and uses master's recorder's exact issue-array families and normalized template
+line sorting. The earlier failed template/read-back checks exposed missing recorder normalization;
+application issue order and the frozen answers were not changed to make those checks pass.
+
+Only four ledger rows change from `notYet` to `same`, retaining their original hashes:
+
+- `data/merge.txt` **# the session**;
+- `data/merge.txt` **# the resolution file and how it reads back**;
+- `library/exchange.txt` **# home merges lib: the resolution file**;
+- `library/exchange.txt` **# home merges lib: the resolution file read back**.
+
+The audit now counts 315 executed sections. All original answer files, request/response captures,
+manifest hashes and media S5d statuses remain unchanged. Historical-detail codec checks in §48 do not
+promote S8/S9 apply, list, show, ledger or final-table execution statuses.
+
+Files for `Replay frozen merge sessions and non-media plan views`: server
+`LibraryDomainPlanSuite.scala`, `CatalogueReplaySuite.scala`, `ResearchContributionSuite.scala`,
+`MergeResolutionReplaySuite.scala`, `DomainPlanOracle.scala`, `DataOracleSuite.scala`;
+`resources/oracle/m8/ledger.jsonl`; and this evidence.
+
+The exact held planning headings are `data/merge.txt` **# the plan**, and `media/exchange.txt`
+**# the plan, round 1** / **# the plan, round 2**. The mixed data bundle includes media asset and
+asset-link entries. `MediaProtocol` declares `entities/assets.ndjson` and
+`entities/asset-links.ndjson`, while production `BundleWiring.live` binds the non-media owners only.
+The existing refusal constructors are `Bundle.Refused.MissingBinding(owner, entry)` and
+`MergeRule.Set.Refused.MissingBinding(name)`. This is a binding inspection, not credit for executing
+the mixed plan. It remains held with S5d; no partial media plan or substituted answer is accepted.
+
+## 53. S7 — final validation and remaining decisions
+
+All sbt validation uses the pinned GraalVM Community Java 25.0.5.1 and sbt's own diagnostics, with
+`testOnly *` where applicable to bypass result caching. PostgreSQL cases use only the test cluster
+at `127.0.0.1:55473` and scratch database names ending `_test`. Metals is not used.
+
+| Check | Final result |
+|---|---|
+| `util-data-wire/compile`; JVM `testOnly *` | pass: 6 suites / 21 cases |
+| `util-data-wire-js/compile`; Scala.js `testOnly *` | pass: 6 suites / 21 cases |
+| `util-data-model/compile`; `testOnly *` | pass: 17 suites / 98 cases |
+| `util-data-infra/compile`; `testOnly *` | pass: 20 suites / 111 cases, including both twins |
+| `util-data-surface/compile`; `server/compile` | pass |
+| `operations/testOnly *ToolSuite` | pass: 1 suite / 8 cases |
+| server history projection, HTTP, session, resolution replay and plan projection suites | pass: 5 suites / 25 cases |
+| server history-name and alias-history contracts | pass: 2 suites / 6 cases |
+| server `McpSuite` | pass: 1 suite / 9 cases |
+| server Library/Catalogue/Research replay suites and `DataOracleSuite` | pass: 4 suites / 33 cases |
+| server OpenAPI contract and comparison suites | pass: 2 suites / 5 cases; frozen expectations unchanged |
+| `cli/compile`; `cli/testOnly *` | pass: 19 suites / 112 cases |
+| root `Test/compile` | pass |
+| `architecture/testOnly *` | pass: 12 suites / 24 cases |
+| `bash scripts/enforcement/format-check.sh` | pass: rejection canary and all tracked sources |
+| import-conventions audit over 82 changed Scala files | pass: zero package/import changes required |
+| `just -f docs/Justfile build` | pass: strict build, no issues |
+| staged and unstaged `git diff --check`; enforcement-path diff | pass: no whitespace errors or enforcement edits |
+| commit signatures | every new/rebased commit contains a PGP signature; cryptographic verification unavailable |
+
+The initial integration failures and their corrections are recorded in §§46–52. The broader initial
+server run failed Library template/read-back normalization, the reader MCP tool list, Catalogue optional
+shape alignment and the OpenAPI kind-name collision; every affected suite passes on its final run.
+Sbt also prints `fatal: No names found, cannot describe anything` while loading this clone; it does
+not prevent the successful tasks or the final zero exit status.
+
+`git verify-commit` could not open GPG's trust database (`Operation not permitted`); the escalation
+request failed with `approval request failed`. Signature presence is checked, but cryptographic
+verification is not claimed. No approval was bypassed.
+
+The owner may review the proposed observable differences in `rewrite/migration.md` §6. No rule change,
+enforcement edit, version-pin change or release decision is needed for the completed typed surfaces.
+Arbitrary historical JSON remains held on the exact Kindlings error in §48, on the owner's schedule.
+The media headings listed in §52 remain pending on S5d. No messages or pushes were sent. Task scratch
+sources, audit products and logs under `target/m8-s7` are removed after recording this evidence;
+normal build, proof and check outputs remain.
+
