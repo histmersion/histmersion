@@ -39,7 +39,8 @@ move behind the server's collection or a client-side collection provider).
 | - [ ] `restore` | |
 | - [ ] `maintenance` | `vacuum` |
 | - [ ] `bundle` | `export` `verify` `import` `instance` |
-| - [ ] `merge` | `plan` `apply` `list` `show` `ledger` |
+| - [x] `merge` | `plan` `list` `show` `ledger` — M8 S7; also `session`, `session put`, `resolutions` |
+| - [ ] `merge` | `apply` |
 | - [ ] `article` | `list` `get` `put` `patch` `lint` `check` `coverage` `review` `delete` `export` `import` `versions` `version` `rename` |
 | - [ ] `places` | `search` `show` `children` `site-types` `rename` `name` (`add` `rm` `list`) `set` `overrides` `merge` `rm` `add` `import` `seed` `fetch` `sources` `load` `rebuild` `build-hierarchy` |
 | - [ ] `periods` | `search` `show` `seed` `import` `fetch` |

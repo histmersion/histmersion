@@ -2552,3 +2552,20 @@ The HTTP suite passes four cases and the MCP suite passes nine. Initial integrat
 invalid limits/digests classified as server faults and the reader's outdated tool list; the final
 responses and expectations above replace those failures. No enforcement source or master answer changed.
 
+## 50. S7 — CLI planning and local resolution files
+
+`MergeCommands` streams a local bundle through the existing upload contract, or uses a kept digest
+without an upload. Planning uses the shared operation's projection for the resolution file, repeated
+flags, policy and all switch. Local-only captures are removed before encoding the request. Failed
+upload verification or a missing resolution file prevents planning. Authentication is retained for
+both requests. The returned template is written through `FileAccess` with its exact trailing newlines,
+and both leading and trailing `--json` select JSON output. Other merge commands use the generic shell.
+
+Files for `Integrate merge planning with local CLI bundles`: CLI `MergeCommands.scala`,
+`MergeCommandSuite.scala`, `histmersionCli.scala`, `CatalogueRendering.scala`; the CLI inventory;
+`docs/user-guide/how-to/backup-and-bundles.md`, `rewrite/migration.md`; and this evidence. The three
+command cases pass. Initial checks exposed the local capture leaking into the request and trailing
+`--json` being ignored; both are corrected. The user guide's strict documentation build passes without
+issues. The migration row names the proposed session/list/optional-field/diagnostic/CLI/MCP differences
+for owner review; no approval or Kindlings release is requested by this task.
+
