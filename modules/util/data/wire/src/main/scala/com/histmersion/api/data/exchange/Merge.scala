@@ -162,6 +162,7 @@ object Merge:
     type Id = Id.T
     object Id extends Newtype[String, Pure]
 
+    @encodedName("MergeIssueKind")
     enum Kind derives CanEqual, KindlingsJsonValueCodec, KindlingsSchema:
       @named("same-work") case SameWork
       @named("citekey-collision") case CitekeyCollision
