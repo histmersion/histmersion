@@ -42,6 +42,7 @@ sealed trait Files extends Io:
   def delete(key: Key): Either[Problems, Unit]
   def move(from: Key, to: Key): Either[Problems, Unit]
   def reserve[A](key: Key, pending: Key)(work: Files.Reservation^ ?=> Either[Problems, A]): Either[Problems, A]
+  def reservations[A](work: Files.Reservations^ ?=> Either[Problems, A]): Either[Problems, A]
   def temporary[A](work: Files^ ?=> A): Either[Problems, A]
   def chunks(key: Key, chunk: Files.Count): Either[Problems, Files.Chunks^] =
     stat(key) match
@@ -101,6 +102,10 @@ object Files:
   trait Reservation extends Io:
     def path: Root
     def write(content: Content): Either[Problems, Unit]
+    def publish(): Either[Problems, Unit]
+
+  trait Reservations extends Io:
+    def stage(key: Key, pending: Key, chunks: Chunks^): Either[Problems, Unit]
     def publish(): Either[Problems, Unit]
 
   trait Writer extends SharedCapability:
@@ -388,6 +393,56 @@ object Files:
             finally
               val _ = Disk.deleteIfExists(staged)
 
+    def reservations[A](work: Reservations^ ?=> Either[Problems, A]): Either[Problems, A] =
+      val staged = AtomicReference(Vector.empty[(Key, Key)])
+      val published = AtomicReference(Vector.empty[(Key, Key)])
+      val batch = new Reservations:
+        def stage(key: Key, pending: Key, chunks: Chunks^): Either[Problems, Unit] = guarded(key):
+          guarded(pending):
+            val claimed = staged.get().flatMap((key, pending) => Vector(key, pending))
+            if key.isRoot || pending.isRoot || key.within(pending) || pending.within(key) || exists(key) || exists(
+                pending
+              ) ||
+              claimed.exists(previous =>
+                key.within(previous) || previous.within(key) ||
+                  pending.within(previous) || previous.within(pending)
+              ) || published.get().nonEmpty
+            then refused(StorageProblem.NotAFile(location, key))
+            else
+              val _ = Disk.createDirectories(at(pending).getParent)
+              val _ = Disk.createFile(at(pending))
+              val _ = staged.updateAndGet(_ :+ (key -> pending))
+              writeChunks(pending, chunks)
+
+        def publish(): Either[Problems, Unit] =
+          staged.get().foldLeft[Either[Problems, Unit]](Right(())) { (done, pair) =>
+            done.flatMap { _ =>
+              val (key, pending) = pair
+              guarded(key) {
+                guarded(pending) {
+                  val _ = Disk.createDirectories(at(key).getParent)
+                  val _ = Disk.createLink(at(key), at(pending))
+                  val _ = published.updateAndGet(_ :+ pair)
+                  Right(())
+                }
+              }
+            }
+          }
+      var committed = false
+      try
+        val answer = work(using batch)
+        committed = answer.isRight
+        answer
+      finally
+        if !committed then
+          published.get().reverse.foreach { (key, pending) =>
+            if Disk.exists(at(key), LinkOption.NOFOLLOW_LINKS) && Disk.isSameFile(at(key), at(pending)) then
+              val _ = Disk.deleteIfExists(at(key))
+          }
+        staged.get().reverse.foreach { (_, pending) =>
+          val _ = Disk.deleteIfExists(at(pending))
+        }
+
   final private class Remembered(
       val location: Location,
       entries: AtomicReference[Map[Key, Entry]],
@@ -556,3 +611,53 @@ object Files:
         try work(using reservation)
         finally
           val _ = entries.updateAndGet(_ - at(pending))
+
+    def reservations[A](work: Reservations^ ?=> Either[Problems, A]): Either[Problems, A] =
+      val staged = AtomicReference(Vector.empty[(Key, Key)])
+      val published = AtomicReference(Map.empty[Key, Entry])
+      val batch = new Reservations:
+        def stage(key: Key, pending: Key, chunks: Chunks^): Either[Problems, Unit] =
+          val before = entries.get()
+          val claimed = staged.get().flatMap((key, pending) => Vector(key, pending))
+          if key.isRoot || pending.isRoot || key.within(pending) || pending.within(key) || exists(key) || exists(
+              pending
+            ) ||
+            claimed.exists(previous =>
+              key.within(previous) || previous.within(key) ||
+                pending.within(previous) || previous.within(pending)
+            ) || published.get().nonEmpty ||
+            !entries.compareAndSet(
+              before,
+              before.updated(at(pending), Entry(Content.utf8(""), counter.incrementAndGet()))
+            )
+          then refused(StorageProblem.NotAFile(location, key))
+          else
+            val _ = staged.updateAndGet(_ :+ (key -> pending))
+            writeChunks(pending, chunks)
+
+        def publish(): Either[Problems, Unit] =
+          staged.get().foldLeft[Either[Problems, Unit]](Right(())) { (done, pair) =>
+            done.flatMap { _ =>
+              val (key, pending) = pair
+              val before = entries.get()
+              before.get(at(pending)) match
+                case None          => refused(StorageProblem.Missing(location, pending))
+                case Some(content) =>
+                  if exists(key) || !entries.compareAndSet(before, before.updated(at(key), content)) then
+                    refused(StorageProblem.NotAFile(location, key))
+                  else
+                    val _ = published.updateAndGet(_.updated(at(key), content))
+                    Right(())
+            }
+          }
+      var committed = false
+      try
+        val answer = work(using batch)
+        committed = answer.isRight
+        answer
+      finally
+        val _ = entries.updateAndGet { current =>
+          val retained = if committed then current
+          else current.filterNot((key, entry) => published.get().get(key).exists(_ eq entry))
+          retained -- staged.get().map((_, pending) => at(pending))
+        }

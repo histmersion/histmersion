@@ -6,8 +6,115 @@ import util.nonempty.NonEmptyVector
 
 import munit.FunSuite
 
+import java.util.concurrent.atomic.AtomicReference
+
 abstract class FilesContractSuite(twin: String) extends FunSuite:
   def files(): Files
+
+  private def chunks(text: String): Files.Chunks =
+    val remaining = AtomicReference[Option[Content]](Some(Content.utf8(text)))
+    new Files.Chunks:
+      def next(): Either[Problems, Option[Content]] = Right(remaining.getAndSet(None))
+
+  test(s"$twin: a reservation group publishes every file and cleans its pending files"):
+    val store = files()
+    assertEquals(
+      store.reservations {
+        val group = summon[Files.Reservations]
+        for
+          _ <- group.stage(Key("one"), Key("one.part"), chunks("first"))
+          _ <- group.stage(Key("two"), Key("two.part"), chunks("second"))
+          _ = assert(!store.exists(Key("one")))
+          _ <- group.publish()
+          _ = assertEquals(store.read(Key("two")).map(_.text), Right("second"))
+        yield ()
+      },
+      Right(())
+    )
+    assertEquals(store.list(Key.Root), Right(Vector(Key("one"), Key("two"))))
+    assertEquals(store.read(Key("one")).map(_.text), Right("first"))
+
+  test(s"$twin: a refused write rolls back every published reservation"):
+    val store = files()
+    val failure: Problems = NonEmptyVector.one(StorageProblem.Missing(store.location, Key("missing")))
+    assertEquals(
+      store.reservations {
+        val group = summon[Files.Reservations]
+        for
+          _ <- group.stage(Key("one"), Key("one.part"), chunks("first"))
+          _ <- group.stage(Key("two"), Key("two.part"), chunks("second"))
+          _ <- group.publish()
+          result <- Left(failure)
+        yield result
+      },
+      Left(failure)
+    )
+    assertEquals(store.list(Key.Root), Right(Vector.empty))
+
+  test(s"$twin: a late publication race rolls back earlier files and retains the winner"):
+    val store = files()
+    assert(
+      store.reservations {
+        val group = summon[Files.Reservations]
+        for
+          _ <- group.stage(Key("one"), Key("one.part"), chunks("first"))
+          _ <- group.stage(Key("two"), Key("two.part"), chunks("second"))
+          _ <- store.write(Key("two"), Content.utf8("winner"))
+          _ <- group.publish()
+        yield ()
+      }.isLeft
+    )
+    assertEquals(store.list(Key.Root), Right(Vector(Key("two"))))
+    assertEquals(store.read(Key("two")).map(_.text), Right("winner"))
+
+  test(s"$twin: an exception after publication cleans reservations and preserves a replacement"):
+    val store = files()
+    val _ = intercept[IllegalArgumentException] {
+      store.reservations {
+        val group = summon[Files.Reservations]
+        for
+          _ <- group.stage(Key("one"), Key("one.part"), chunks("first"))
+          _ <- group.stage(Key("two"), Key("two.part"), chunks("second"))
+          _ <- group.publish()
+          _ <- store.write(Key("one"), Content.utf8("replacement"))
+        yield throw IllegalArgumentException("late write failure")
+      }
+    }
+    assertEquals(store.list(Key.Root), Right(Vector(Key("one"))))
+    assertEquals(store.read(Key("one")).map(_.text), Right("replacement"))
+
+  test(s"$twin: a failed chunk stream removes every pending reservation"):
+    val store = files()
+    val failure: Problems = NonEmptyVector.one(StorageProblem.Missing(store.location, Key("missing")))
+    val broken = new Files.Chunks:
+      def next(): Either[Problems, Option[Content]] = Left(failure)
+    assertEquals(
+      store.reservations {
+        val group = summon[Files.Reservations]
+        for
+          _ <- group.stage(Key("one"), Key("one.part"), chunks("first"))
+          _ <- group.stage(Key("two"), Key("two.part"), broken)
+          _ <- group.publish()
+        yield ()
+      },
+      Left(failure)
+    )
+    assertEquals(store.list(Key.Root), Right(Vector.empty))
+
+  test(s"$twin: reservation destinations and pending paths cannot overlap"):
+    val store = files()
+    assert(store.reservations(summon[Files.Reservations].stage(Key("a"), Key("a/b"), chunks("refused"))).isLeft)
+    assert(store.reservations(summon[Files.Reservations].stage(Key("a/b"), Key("a"), chunks("refused"))).isLeft)
+    assert(
+      store.reservations {
+        val group = summon[Files.Reservations]
+        for
+          _ <- group.stage(Key("one"), Key("one.part"), chunks("first"))
+          _ <- group.stage(Key("one/child"), Key("two.part"), chunks("refused"))
+        yield ()
+      }.isLeft
+    )
+    assertEquals(store.list(Key.Root), Right(Vector.empty))
 
   test(s"$twin: a reserved archive publishes once without replacing an existing file"):
     val store = files()
