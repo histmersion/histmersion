@@ -1,5 +1,10 @@
 # MCP tools
 
+On `next`, `bundle_import` calls the coordinated bundle import operation. Pass `body` with exactly one
+of `bundle` (a kept SHA-256) or `archive` (base64 bytes). Optional `dryRun: true` previews without writing
+owner rows, originals or history. Resolution selections use `resolutions`, `resolutionFile`, `resolve`
+and `editions`, as on REST. The tool requires `settings.read` and `settings.write`.
+
 On `next`, `media_covers` and `media_covers_job` project the same source pictures operations as HTTP.
 Both take their request in `body` and require `media.write`, including previews. The run defaults to
 `dryRun: true`; an apply names one `citekey`. The job requires `dryRun: false` and returns the queued job.

@@ -38,14 +38,20 @@ import io.scalaland.chimney.dsl.*
 
 import java.util.Locale
 
+import scala.caps.SharedCapability
+
 object LibraryImports:
+  trait Derived extends SharedCapability:
+    def rebuilt(sources: Vector[Id[Record]])(using WriteTx): Either[Problems, Unit]
+
   final private case class Batch(
       commands: Map[ImportBindings.Dispatch, Vector[SourceExchange.Import]],
       checks: Vector[Assessment.Recorded],
       originals: Vector[ImportBindings.Original],
       removedSources: Map[Citekey, Tombstone],
       removedFindings: Map[Id[Record], Tombstone],
-      blobs: Set[Bundle.Digest]
+      blobs: Set[Bundle.Digest],
+      touched: Vector[Id[Record]]
   ) extends ImportBindings.Batch:
     def owner: Contribution.Owner = LibraryProtocol.contribution.owner
     def entries: Vector[Entry] = LibraryProtocol.contribution.carried
@@ -180,8 +186,8 @@ object LibraryImports:
                 pending <- Text.pending(plan.manifest, digest)
               yield found :+ ImportBindings.Original(
                 originals.path(Key.Root),
-                existing.filter(key => Text.matches(digest, key)).sorted.headOption.getOrElse(requested),
-                pending,
+                key = existing.filter(key => Text.matches(digest, key)).sorted.headOption.getOrElse(requested),
+                pending = pending,
                 blob
               )
             }
@@ -198,7 +204,9 @@ object LibraryImports:
           row.line.kind match
             case Kind.Source  => keys.get(row.line.uid).map(SourceExchange.Import.RemovedSource(_)).toVector
             case Kind.Finding => Vector(SourceExchange.Import.RemovedFinding(row.line.uid))
-            case _            => Vector.empty
+            case Kind.Article | Kind.ArticleVersion | Kind.Asset | Kind.AssetLink | Kind.Attestation | Kind.Event |
+                Kind.Goal | Kind.QueueItem | Kind.Place | Kind.Period =>
+              Vector.empty
         }
         val wired = models.map { source =>
           val resolved = edges
@@ -208,8 +216,8 @@ object LibraryImports:
                 key <- keys.get(row.dstUid)
                 kind <- row.kind.kind
               yield Edge(
-                source.citekey,
-                key,
+                from = source.citekey,
+                to = key,
                 kind,
                 Creator.unrecorded,
                 Some(Edge.Time.lift.carried(Bundle.Time.now(site.clock)))
@@ -258,11 +266,16 @@ object LibraryImports:
             .flatMap(value => keys.get(value.record).map(_ -> value))
             .toMap,
           tombstones.filter(_.kind == Kind.Finding.record).map(value => value.record -> value).toMap,
-          incoming.filter(row => written(row.uid)).flatMap(row => row.bodySha256.toVector ++ row.originalSha256).toSet
+          incoming.filter(row => written(row.uid)).flatMap(row => row.bodySha256.toVector ++ row.originalSha256).toSet,
+          (models.map(_.uid) ++ findings.filter(row => written(row.uid)).map(_.sourceUid)).distinct
         )
 
-  final class Writer(sources: SourceService, assessments: AssessmentService, identity: IdentityExchange)
-      extends ImportBindings.Writer:
+  final class Writer(
+      sources: SourceService,
+      assessments: AssessmentService,
+      identity: IdentityExchange,
+      derived: Derived
+  ) extends ImportBindings.Writer:
     def owner: Contribution.Owner = LibraryProtocol.contribution.owner
     def write(batch: ImportBindings.Batch, dispatch: ImportBindings.Dispatch, creator: Creator)(using
         WriteTx,
@@ -288,7 +301,7 @@ object LibraryImports:
                     prepared.removedFindings
                       .get(uid)
                       .fold[Either[Problems, Unit]](Left(NonEmptyVector.one(Bundle.Refused.InvalidPage)))(identity.bury)
-                  case _ => Right(())
+                  case SourceExchange.Import.Scanned(_, _, _) | SourceExchange.Import.Rewired(_, _, _) => Right(())
               }
             }
             .flatMap { _ =>
@@ -297,6 +310,11 @@ object LibraryImports:
                 prepared.checks.foldLeft[Either[Problems, Unit]](Right(())) { (done, check) =>
                   done.flatMap(_ => assessments.imported(check.record, check.checked, Creator.unrecorded))
                 }
+            }
+            .flatMap { _ =>
+              if dispatch.entry == Kind.Source.entry && dispatch.step.stage == Entry.Stage.Derived then
+                derived.rebuilt(prepared.touched)
+              else Right(())
             }
         case _ => Left(NonEmptyVector.one(Bundle.Refused.InvalidPage))
 

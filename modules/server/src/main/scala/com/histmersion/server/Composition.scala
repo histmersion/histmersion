@@ -220,7 +220,7 @@ import util.data.backup.handlers.BackupHandlers
 import util.data.credits.{CreditControllers, Credits}
 import util.data.credits.handlers.CreditHandlers
 import util.data.exchange.BundleControllers
-import util.data.exchange.{HistoryControllers, MergeControllers, YamlResolution}
+import util.data.exchange.{BundleImportControllers, HistoryControllers, MergeControllers, YamlResolution}
 import util.data.exchange.handlers.BundleHandlers
 import util.data.exchange.handlers.MergeHandlers
 import util.data.maintenance.{Maintenance, MaintenanceControllers, MaintenanceService, VacuumJobs}
@@ -732,7 +732,8 @@ final class Composition(
   lazy val backupHandlers: BackupHandlers = BackupHandlers(backupControllers, authorizer, backups.chunks)
   lazy val bundleControllers: BundleControllers =
     BundleControllers(bundles.service, bundles.origins, answers, bundles.permit)
-  lazy val bundleHandlers: BundleHandlers = BundleHandlers(bundleControllers, authorizer, backups.chunks)
+  lazy val bundleHandlers: BundleHandlers =
+    BundleHandlers(bundleControllers, authorizer, backups.chunks, importControllers)
   lazy val mergeControllers: MergeControllers =
     MergeControllers(
       bundles.service,
@@ -743,7 +744,10 @@ final class Composition(
       answers
     )
   lazy val historyControllers: HistoryControllers = HistoryControllers(merges.history, merges.settings, answers)
-  lazy val mergeHandlers: MergeHandlers = MergeHandlers(mergeControllers, historyControllers, authorizer)
+  lazy val importControllers: BundleImportControllers =
+    BundleImportControllers(bundles.imports, bundles.service, mergeControllers, bundles.planning.settings, answers)
+  lazy val mergeHandlers: MergeHandlers =
+    MergeHandlers(mergeControllers, historyControllers, authorizer, importControllers)
   lazy val maintenanceService: MaintenanceService = maintenance.service(
     new Maintenance.Owners:
       def guarded(using ReadTx): Either[Problems, Maintenance.Rows] = sources.guarded

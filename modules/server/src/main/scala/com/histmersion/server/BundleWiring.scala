@@ -10,6 +10,7 @@ import domain.automation.worklists.{PostgresQueueRepository, QueueItem, QueueSer
 import domain.catalogue.events.{Event, EventExchange, PostgresEventExchange}
 import domain.catalogue.evidence.{Attestation, AttestationExchange, PostgresAttestationExchange}
 import domain.catalogue.exchange.{CatalogueExchange, CatalogueReferences, PostgresCatalogueAuxiliary}
+import domain.catalogue.gazetteer.GazetteerService
 import domain.catalogue.periods.{PeriodExchange, PostgresPeriodExchange}
 import domain.catalogue.places.{PlaceExchange, PostgresPlaceExchange}
 import domain.kernel.database.Transactor
@@ -24,7 +25,7 @@ import domain.library.findings.exchange.{FindingExchange, PostgresFindingExchang
 import domain.library.sources.{Body, SourceService}
 import domain.library.sources.exchange.{PostgresSourceExchange, SourceExchange}
 import domain.media.{MediaExchange, PostgresMediaExchange}
-import domain.media.assets.Asset
+import domain.media.assets.{Asset, Bytes}
 import domain.media.data.MediaCarried
 import domain.media.links.{AssetLink, MediaReferences}
 import domain.research.articles.{ArticleExchange, ArticleService, PostgresArticleExchange, Slug}
@@ -37,6 +38,7 @@ import util.data.exchange.{
   Carried,
   ContributedBundles,
   Entry,
+  ImportedBundles,
   LiveBundles,
   ManifestEncoding,
   MergeHistory,
@@ -66,7 +68,8 @@ final class BundleWiring(
     val origins: OriginService,
     val settings: Live[Bundle.Settings],
     val permit: Permit,
-    val planning: BundleWiring.Planning
+    val planning: BundleWiring.Planning,
+    val imports: ImportedBundles
 ) extends SharedCapability
 
 object BundleWiring:
@@ -256,7 +259,14 @@ object BundleWiring:
       shared: SharedTransactor,
       server: Schema.Version,
       permit: Permit,
-      clock: Clock
+      clock: Clock,
+      sources: SourceService,
+      assessments: AssessmentService,
+      originals: Files,
+      bodyLength: Body.Length,
+      assetLimit: Bytes.Limit,
+      tolerance: GazetteerService.ToleranceKm,
+      site: Carried.Site
   ): BundleWiring^ =
     val carried = source[C](registry, bindings, origins, server, settings.current.page)
     val archives = LiveBundles(settings, carried, server, ManifestEncoding(), clock)
@@ -274,7 +284,23 @@ object BundleWiring:
       origins,
       settings,
       permit,
-      Planning(MergePlans(MergePlanner(shared, snapshots), snapshots, archives), mergeSettings)
+      Planning(MergePlans(MergePlanner(shared, snapshots), snapshots, archives), mergeSettings),
+      ImportWiring.database(
+        transactor,
+        shared,
+        registry,
+        snapshots,
+        archives,
+        sources,
+        assessments,
+        originals,
+        bodyLength,
+        assetLimit,
+        tolerance,
+        settings,
+        site,
+        permit
+      )
     )
 
   def unbound(registry: Registry): Bundle.Source = new Bundle.Source:

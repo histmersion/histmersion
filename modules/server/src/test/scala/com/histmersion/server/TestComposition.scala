@@ -127,7 +127,10 @@ import util.data.credits.Credits
 import util.data.exchange.{
   BundleEncoding,
   BundleService,
+  Carried,
   History,
+  ImportedBundles,
+  ImportHistory,
   ManifestEncoding,
   MergeHistory,
   MergePlanner,
@@ -136,7 +139,8 @@ import util.data.exchange.{
   PlanRelabels,
   Report,
   Session,
-  StoredBundles
+  StoredBundles,
+  StoredImports
 }
 import util.data.maintenance.{Maintenance, MaintenanceService, Permit}
 import util.data.storage.{FileStorageReports, StorageReports}
@@ -868,10 +872,11 @@ object TestComposition:
     )
     val origins = OriginService.InMemory(Some(Origin(origin, None, Record.Time.lift.carried(Source.Time.of(clock)))))
     val memory = SharedMemory()
+    val previous = memory.cell(MergeHistory.State.empty)
     val foundation = MergeRule.Set.Foundation(
       origins,
       IdentityExchange.InMemory(memory.cell(IdentityExchange.State.empty)),
-      MergeHistory.InMemory(memory.cell(MergeHistory.State.empty)),
+      MergeHistory.InMemory(previous),
       memory
     )
     val snapshots = MergeRule.Set
@@ -884,7 +889,17 @@ object TestComposition:
       origins,
       Live.fixed(settings),
       backups.permit,
-      BundleWiring.Planning(plans, Live.fixed(mergeSettings))
+      BundleWiring.Planning(plans, Live.fixed(mergeSettings)),
+      ImportedBundles.InMemory(
+        memory.cell(()),
+        snapshots,
+        archives,
+        StoredImports(Vector.empty, Files.inMemory(Location.Scratch), settings.chunk, Composition.dataRegistry),
+        Vector.empty,
+        ImportHistory
+          .InMemory(memory.cell(History.State.empty), previous, Carried.Site(clock, Ids(clock, Random(83)), origin)),
+        backups.permit
+      )
     )
 
   def backups: BackupWiring^ =

@@ -145,6 +145,11 @@ imports data-model/infra, opens Postgres, parses a bundle itself or duplicates a
 | S7 | POST `/api/merge/plan`, `/api/merge/resolutions`; GET/PUT `/api/merge/sessions/{bundle}` | `merge_plan` (resolve, editions, all) | `merge plan <file>` uploads then plans, accepts resolutions/flags/edition policy and emits template |
 | S7/S9 | GET `/api/merges` (limit), `/api/merges/{id}`, `/api/merges/ledger` (uid/merge/limit) | `merges` actions list/show/ledger | `merge list`, `merge show`, `merge ledger` |
 | S8 | POST `/api/bundle/import` (uploaded bytes/dryRun), `/api/merge/import` (kept hash/resolutions/dryRun) | none | `bundle import`, with dry run and resolutions |
+
+S8's requested next projection adds `bundle_import` on MCP through the JSON import operation, with
+exactly one kept hash or base64 archive under `body`. The table above records master; the additive
+projection is proposed in migration §6. The CLI exposes the streamed `bundle import <file>` and
+the kept `merge import <digest>` through their shared operation descriptors.
 | S9 | POST `/api/merge/apply`; GET `/api/merge/apply/{job}` | no apply tool | `merge apply <file>` (resolutions, expected plan, confirmation/yes), follows job |
 | S10 | GET `/api/sources/{citekey}/export`, `/api/articles/{slug}/export`, `/api/queue/{list}/export`, `/api/export/goals`; POST `/api/seed`, owner note/queue import routes | `export_source`, `export_article`; no queue export/import, global seed or mirror tool | `export <dir>` (only/source/article/meta directories/no-meta), `seed <dir>`/force; owner article and queue export/import |
 | S10/M6 | POST `/api/init` reference-data bootstrap through catalogue services, preserving the `init` job | none | `init`, including `--fetch` and configured fetch-source order; dataset loading remains its owner's service |

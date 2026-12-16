@@ -51,11 +51,19 @@ final class MergeControllers(
     Bundle.Digest.lift.parsed(digest).left.map(_ => NonEmptyVector.one(MergeControllers.Refused.InvalidDigest))
 
   private def selected(request: WireMerge.Plan.Request): Either[Problems, Resolution] =
-    val direct = request.resolutions.fold[Either[Problems, Resolution]](Right(Resolution.empty))(encoding.resolution)
-    val fromFile = request.resolutionFile.fold[Either[Problems, Resolution]](Right(Resolution.empty))(text =>
+    resolved(request.resolutions, request.resolutionFile, request.resolve, request.editions)
+
+  def resolved(
+      resolutions: Option[WireMerge.Resolution],
+      resolutionFile: Option[WireMerge.Resolution.Text],
+      resolve: Option[Vector[WireMerge.Resolution.Flag]],
+      editions: Option[WireMerge.Editions]
+  ): Either[Problems, Resolution] =
+    val direct = resolutions.fold[Either[Problems, Resolution]](Right(Resolution.empty))(encoding.resolution)
+    val fromFile = resolutionFile.fold[Either[Problems, Resolution]](Right(Resolution.empty))(text =>
       file.parse(Resolution.Text.lift.carried(text))
     )
-    val flags = request.resolve.toVector.flatten.map(flag => Resolution.Flag.parsed(Resolution.Flag.lift.carried(flag)))
+    val flags = resolve.toVector.flatten.map(flag => Resolution.Flag.parsed(Resolution.Flag.lift.carried(flag)))
     val errors = direct.left.toOption.toVector.flatMap(_.toVector) ++
       fromFile.left.toOption.toVector.flatMap(_.toVector) ++ flags.flatMap(_.left.toOption).flatMap(_.toVector)
     NonEmptyVector.from(errors) match
@@ -69,12 +77,14 @@ final class MergeControllers(
           .overriddenBy(
             Resolution(
               flags.flatMap(_.toOption),
-              request.editions.transformInto[Option[PlanQuestions.Editions]],
+              editions.transformInto[Option[PlanQuestions.Editions]],
               None
             )
           )
 
 object MergeControllers:
   enum Refused extends Problem derives CanEqual:
-    case InvalidDigest
+    case InvalidDigest, ImportChoice, ArchiveEncoding
+    case NeedsApply(reason: PlanQuestions.Text)
+    case OpenIssue(title: PlanQuestions.Text)
     def outcome: Outcome = Outcome.Usage

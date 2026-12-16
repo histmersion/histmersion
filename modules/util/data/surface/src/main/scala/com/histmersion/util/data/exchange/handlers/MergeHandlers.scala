@@ -6,12 +6,22 @@ import domain.kernel.principal.Principal
 import domain.kernel.problem.Problems
 import operations.grant.{Authorizer, Grant}
 import operations.registry.Handlers
-import util.data.exchange.{HistoryControllers, MergeControllers}
+import util.data.exchange.{BundleImportControllers, HistoryControllers, MergeControllers}
 
-final class MergeHandlers(merges: MergeControllers, history: HistoryControllers, authorizer: Authorizer)
-    extends Handlers[MergeOperations]:
+final class MergeHandlers(
+    merges: MergeControllers,
+    history: HistoryControllers,
+    authorizer: Authorizer,
+    imports: BundleImportControllers
+) extends Handlers[MergeOperations]:
   def answer[I, O](operation: MergeOperations[I, O], input: I, principal: Principal): Either[Problems, O] =
     operation match
+      case MergeOperations.Import =>
+        authorizer
+          .lend(Grant.SettingsWrite, principal) {
+            authorizer.lend(Grant.SettingsRead, principal)(imports.imported(input)).flatten
+          }
+          .flatten
       case MergeOperations.Read    => authorizer.lend(Grant.SettingsRead, principal)(history.read(input)).flatten
       case MergeOperations.Plan    => authorizer.lend(Grant.SettingsRead, principal)(merges.plan(input)).flatten
       case MergeOperations.Session => authorizer.lend(Grant.SettingsRead, principal)(merges.session(input)).flatten

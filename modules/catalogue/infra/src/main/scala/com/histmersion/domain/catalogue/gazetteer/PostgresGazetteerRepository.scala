@@ -4,14 +4,16 @@ package domain.catalogue.gazetteer
 import domain.catalogue.places.Place
 import domain.kernel.creator.Creator
 import domain.kernel.database.{ReadTx, WriteTx}
+import domain.kernel.entity.Id
 import domain.kernel.problem.Problems
 import domain.kernel.time.Year
 import kernel.boundary.db.NewtypeDb.given
 import kernel.boundary.db.TextArrayDb.given
+import kernel.boundary.db.UuidArrayDb.given
 import util.data.exchange.{Bundle, Carried}
 import util.database.Sql.{rows, written}
 import util.database.stored.StoredCreator
-import util.identity.Reference
+import util.identity.{Record, Reference}
 
 import com.augustnagro.magnum.{sql, DbCodec, Frag}
 import com.github.plokhotnyuk.jsoniter_scala.core.writeToString
@@ -691,7 +693,23 @@ final class PostgresGazetteerRepository(exchange: Option[Carried.Site] = None) e
   private def selectedPlace(alias: Frag, ids: Option[Vector[Place.Id]]): Frag =
     ids.fold(sql"true")(selected => sql"$alias.id = ANY($selected::text[])")
 
-  private def insertAssignments(toleranceKm: GazetteerService.ToleranceKm, ids: Option[Vector[Place.Id]])(using
+  def materialiseSources(sources: Vector[Id[Record]], toleranceKm: GazetteerService.ToleranceKm)(using
+      WriteTx
+  ): Either[Problems, Unit] =
+    if sources.isEmpty then Right(())
+    else
+      val selected = sql"EXISTS (SELECT 1 FROM sources s WHERE s.citekey = f.citekey AND s.uid = ANY($sources::uuid[]))"
+      val _ = sql"LOCK TABLE findings IN SHARE MODE".update.written
+      val _ =
+        sql"""DELETE FROM finding_places p USING findings f WHERE f.id = p.finding_id AND $selected""".update.written
+      val _ = insertAssignments(toleranceKm, None, selected)
+      Right(())
+
+  private def insertAssignments(
+      toleranceKm: GazetteerService.ToleranceKm,
+      ids: Option[Vector[Place.Id]],
+      selected: Frag = sql"true"
+  )(using
       WriteTx
   ): (Int, Int) =
     val meters = GazetteerService.ToleranceKm.rawOf(toleranceKm).max(0.0) * 1000.0
@@ -703,7 +721,7 @@ final class PostgresGazetteerRepository(exchange: Option[Carried.Site] = None) e
             WHERE ${selectedPlace(
         sql"p",
         ids
-      )} AND f.geom IS NOT NULL AND p.geom IS NOT NULL AND ST_Dimension(p.geom) > 0
+      )} AND $selected AND f.geom IS NOT NULL AND p.geom IS NOT NULL AND ST_Dimension(p.geom) > 0
               AND NOT ${importedSql(sql"p")}
               AND NOT (f.id = ANY($phResolved::text[]))
               AND (f.period IS NULL OR f.period && p.period)
@@ -714,7 +732,7 @@ final class PostgresGazetteerRepository(exchange: Option[Carried.Site] = None) e
             WHERE ${selectedPlace(
         sql"p",
         ids
-      )} AND f.geom IS NOT NULL AND p.geom IS NOT NULL AND ST_Dimension(p.geom) = 0
+      )} AND $selected AND f.geom IS NOT NULL AND p.geom IS NOT NULL AND ST_Dimension(p.geom) = 0
               AND NOT ${importedSql(sql"p")}
               AND NOT ${explicitOnlySql(sql"p")}
               AND NOT (f.id = ANY($phIds::text[]))
@@ -723,7 +741,7 @@ final class PostgresGazetteerRepository(exchange: Option[Carried.Site] = None) e
             ON CONFLICT DO NOTHING""".update.written
     val byGeocode = sql"""INSERT INTO finding_places (finding_id, place_id)
             SELECT f.id, p.id FROM findings f JOIN places p ON p.geom && ST_Expand(f.geom, 1e-7)
-            WHERE ${selectedPlace(sql"p", ids)} AND f.geom IS NOT NULL
+            WHERE ${selectedPlace(sql"p", ids)} AND $selected AND f.geom IS NOT NULL
               AND CASE WHEN GeometryType(p.geom) = 'POINT'
                        THEN abs(ST_X(p.geom) - ST_X(f.geom)) < 1e-7 AND abs(ST_Y(p.geom) - ST_Y(f.geom)) < 1e-7
                        ELSE false END
@@ -736,14 +754,17 @@ final class PostgresGazetteerRepository(exchange: Option[Carried.Site] = None) e
             FROM findings f
             JOIN place_names n ON lower(n.name) = lower(f.region_name)
             JOIN places p ON p.id = n.place_id
-            WHERE ${selectedPlace(sql"p", ids)} AND f.geom IS NULL AND f.region_name IS NOT NULL AND f.region_name <> ''
+            WHERE ${selectedPlace(
+        sql"p",
+        ids
+      )} AND $selected AND f.geom IS NULL AND f.region_name IS NOT NULL AND f.region_name <> ''
               AND NOT ${importedSql(sql"p")}
               AND NOT ${explicitOnlySql(sql"p")}
               AND (f.period IS NULL OR f.period && p.period)
               AND (f.period IS NULL OR f.period && n.period)
             ON CONFLICT DO NOTHING""".update.written
-    val byPh = byPlaceholder(phNamed, ids)
-    val byRes = byResolution(ids)
+    val byPh = byPlaceholder(phNamed, ids, selected)
+    val byRes = byResolution(ids, selected)
     (byArea + byPoint + byGeocode + byPh, byName + byRes)
 
   final private case class PlaceholderRow(id: SqlText, name: Option[String], lo: Option[Long], hi: Option[Long])
@@ -787,7 +808,9 @@ final class PostgresGazetteerRepository(exchange: Option[Carried.Site] = None) e
     }
     (phIds, named)
 
-  private def byPlaceholder(named: Vector[(SqlText, Place.Id)], ids: Option[Vector[Place.Id]])(using WriteTx): Int =
+  private def byPlaceholder(named: Vector[(SqlText, Place.Id)], ids: Option[Vector[Place.Id]], selected: Frag)(using
+      WriteTx
+  ): Int =
     if named.isEmpty then 0
     else
       val fids = named.map(_._1)
@@ -816,7 +839,7 @@ final class PostgresGazetteerRepository(exchange: Option[Carried.Site] = None) e
             INSERT INTO finding_places (finding_id, place_id)
             SELECT DISTINCT r.fid, c.aid FROM r JOIN cover c ON c.rid = r.rid
             JOIN findings f ON f.id = r.fid JOIN places a ON a.id = c.aid
-            WHERE ${selectedPlace(sql"a", ids)} AND (f.period IS NULL OR f.period && a.period)
+            WHERE ${selectedPlace(sql"a", ids)} AND $selected AND (f.period IS NULL OR f.period && a.period)
             ON CONFLICT DO NOTHING""".update.written
 
   final private case class NamedRow(id: SqlText, name: String, lo: Option[Long], hi: Option[Long])
@@ -825,7 +848,7 @@ final class PostgresGazetteerRepository(exchange: Option[Carried.Site] = None) e
   private def namedRowFromTuple(tuple: namedRowTuple): NamedRow =
     NamedRow(id = tuple._1, name = tuple._2, lo = tuple._3, hi = tuple._4)
 
-  private def byResolution(ids: Option[Vector[Place.Id]])(using WriteTx): Int =
+  private def byResolution(ids: Option[Vector[Place.Id]], selected: Frag)(using WriteTx): Int =
     val named = sql"""SELECT f.id, btrim(f.region_name), lower(f.period), coalesce(upper(f.period) - 1, NULL)
                       FROM findings f
                       WHERE btrim(coalesce(f.region_name, '')) <> ''"""
@@ -871,7 +894,9 @@ final class PostgresGazetteerRepository(exchange: Option[Carried.Site] = None) e
         sql"""INSERT INTO finding_places (finding_id, place_id)
               SELECT r.fid, r.pid FROM unnest($fids::text[], $pids::text[]) AS r(fid, pid)
               JOIN findings f ON f.id = r.fid JOIN places p ON p.id = r.pid
-              WHERE ${selectedPlace(sql"p", ids)} AND NOT ${importedSql(sql"p")} AND ${explicitOnlySql(sql"p")}
+              WHERE ${selectedPlace(sql"p", ids)} AND $selected AND NOT ${importedSql(sql"p")} AND ${explicitOnlySql(
+            sql"p"
+          )}
                 AND (f.period IS NULL OR f.period && p.period)
             ON CONFLICT DO NOTHING""".update.written
 

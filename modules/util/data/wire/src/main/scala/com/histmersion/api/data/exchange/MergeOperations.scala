@@ -30,6 +30,9 @@ object MergeOperations extends Catalogue[MergeOperations], Rendered[MergeOperati
 
   case object Read extends MergeOperations[MergeHistory.Read, MergeHistory.View] with Requires[Permission.SettingsRead]
   case object Plan extends MergeOperations[Merge.Plan.Request, Merge.Plan] with Requires[Permission.SettingsRead]
+  case object Import
+      extends MergeOperations[Merge.Imported.Request, Merge.Imported]
+      with Requires[Permission.SettingsWrite]
   case object Session extends MergeOperations[Bundle.Digest, Merge.Session] with Requires[Permission.SettingsRead]
   case object Save
       extends MergeOperations[(Bundle.Digest, Merge.Session.Change), Merge.Session]
@@ -56,11 +59,13 @@ object MergeOperations extends Catalogue[MergeOperations], Rendered[MergeOperati
     val show: Catalogue.Declared[MergeOperations, ?, ?] = declare(Show)
     val ledger: Catalogue.Declared[MergeOperations, ?, ?] = declare(Ledger)
     val read: Catalogue.Declared[MergeOperations, ?, ?] = declare(Read)
-    Vector(plan, session, save, resolutions, list, ledger, read, show)
+    val imported: Catalogue.Declared[MergeOperations, ?, ?] = declare(Import)
+    Vector(plan, session, save, resolutions, list, ledger, read, show, imported)
 
   override def words[I, O](declared: MergeOperations[I, O]): Vector[Command.Word] = declared match
     case Read        => Vector(Command.Word("merge"), Command.Word("read"))
     case Plan        => Vector(Command.Word("merge"), Command.Word("plan"))
+    case Import      => Vector(Command.Word("merge"), Command.Word("import"))
     case Session     => Vector(Command.Word("merge"), Command.Word("session"))
     case Save        => Vector(Command.Word("merge"), Command.Word("session"), Command.Word("put"))
     case Resolutions => Vector(Command.Word("merge"), Command.Word("resolutions"))
@@ -69,36 +74,38 @@ object MergeOperations extends Catalogue[MergeOperations], Rendered[MergeOperati
     case Ledger      => Vector(Command.Word("merge"), Command.Word("ledger"))
 
   override def projection[I, O](declared: MergeOperations[I, O]): Option[Projection] = declared match
-    case Plan =>
-      Some(
-        Projection(
-          argument = Some(Command.Parameter.Name("bundle")),
-          switches = Vector(Command.Parameter.Name("all")),
-          fields = Vector(
-            Projection.Field(
-              Command.Parameter.Name("resolutions"),
-              Vector(Command.Parameter.Name("resolutionFile")),
-              Projection.Encoding.TextFile
-            ),
-            Projection.Field(
-              Command.Parameter.Name("resolve"),
-              Vector(Command.Parameter.Name("resolve")),
-              Projection.Encoding.Repeated
-            ),
-            Projection.Field(
-              Command.Parameter.Name("editions"),
-              Vector(Command.Parameter.Name("editions")),
-              Projection.Encoding.Text
-            )
-          ),
-          verdict = Some(Vector(Command.Parameter.Name("ok"))),
-          confirmation = None,
-          job = None
-        )
-      )
+    case Plan                                                       => Some(planning(Command.Parameter.Name("all")))
+    case Import                                                     => Some(planning(Command.Parameter.Name("dryRun")))
     case Session | Save | Resolutions | List | Show | Ledger | Read => None
 
+  private def planning(switch: Command.Parameter.Name): Projection =
+    Projection(
+      argument = Some(Command.Parameter.Name("bundle")),
+      switches = Vector(switch),
+      fields = Vector(
+        Projection.Field(
+          Command.Parameter.Name("resolutions"),
+          Vector(Command.Parameter.Name("resolutionFile")),
+          Projection.Encoding.TextFile
+        ),
+        Projection.Field(
+          Command.Parameter.Name("resolve"),
+          Vector(Command.Parameter.Name("resolve")),
+          Projection.Encoding.Repeated
+        ),
+        Projection.Field(
+          Command.Parameter.Name("editions"),
+          Vector(Command.Parameter.Name("editions")),
+          Projection.Encoding.Text
+        )
+      ),
+      verdict = Some(Vector(Command.Parameter.Name("ok"))),
+      confirmation = None,
+      job = None
+    )
+
   def markdown[I, O](declared: MergeOperations[I, O], asked: I, answer: O): Markdown = declared match
+    case Import      => MergeMarkdown.imported(answer)
     case Read        => MergeMarkdown.read(answer)
     case Plan        => MergeMarkdown.plan(answer)
     case Session     => MergeMarkdown.session(answer)
@@ -109,6 +116,18 @@ object MergeOperations extends Catalogue[MergeOperations], Rendered[MergeOperati
     case Ledger      => MergeMarkdown.ledger(answer)
 
   def operation[I, O](declared: MergeOperations[I, O]): Operation[I, O] = declared match
+    case Import =>
+      Operation(
+        Operation.Id("bundle_import"),
+        Operation.Summary(
+          "import a kept bundle or a base64 archive; dryRun leaves owner rows, originals and history unchanged"
+        ),
+        Surfaces.All,
+        Exchange.post(
+          Input.body(Operation.json[Merge.Imported.Request]).at("api", "merge", "import"),
+          Output.body(Operation.json[Merge.Imported])
+        )
+      )
     case Read =>
       Operation(
         Operation.Id("merges"),

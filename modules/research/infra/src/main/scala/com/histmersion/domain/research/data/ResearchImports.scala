@@ -62,6 +62,7 @@ object ResearchImports:
         texts <- blobs.texts(versions.filter(row => written(row.uid)).map(_.bodySha256).toSet)
         retained <- versions
           .filter(row => written(row.uid))
+          .sortBy(row => row.bodySha256 -> row.uid)
           .foldLeft[Either[Problems, Vector[ArticleExchange.Version]]](Right(Vector.empty)) { (done, row) =>
             val invalid =
               NonEmptyVector.one(Bundle.Refused.InvalidRecord(Kind.ArticleVersion.entry, Bundle.File.Lines(1)))
@@ -103,7 +104,9 @@ object ResearchImports:
           row.line.kind match
             case Kind.Article        => Vector(ArticleExchange.Import.RemovedArticle(row.line.uid))
             case Kind.ArticleVersion => Vector(ArticleExchange.Import.RemovedVersion(row.line.uid))
-            case _                   => Vector.empty
+            case Kind.Source | Kind.Finding | Kind.Asset | Kind.AssetLink | Kind.Attestation | Kind.Event | Kind.Goal |
+                Kind.QueueItem | Kind.Place | Kind.Period =>
+              Vector.empty
         }
         val commands = ResearchProtocol.contribution.carried.flatMap { entry =>
           val first = entry.steps.filter(_.stage == Entry.Stage.Rows).minByOption(_.rank)
@@ -170,7 +173,7 @@ object ResearchImports:
                     prepared.tombstones
                       .find(_.record == uid)
                       .fold[Either[Problems, Unit]](Left(NonEmptyVector.one(Bundle.Refused.InvalidPage)))(identity.bury)
-                  case _ => Right(())
+                  case ArticleExchange.Import.Aliased(_) | ArticleExchange.Import.Linked(_, _) => Right(())
               }
             )
         case _ => Left(NonEmptyVector.one(Bundle.Refused.InvalidPage))

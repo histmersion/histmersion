@@ -1,5 +1,11 @@
 # Command line (CLI)
 
+On `next`, `histmersion bundle import collection.hmx --dryRun` streams a local bundle and previews it.
+Omit `--dryRun` to import. `histmersion merge import <sha256> --dryRun` previews a previously uploaded
+bundle; it also accepts `--resolutions file.yaml`, repeated `--resolve issue=decision` and
+`--editions merge|separate`. Both commands support `--json`. A dry run leaves owner rows, originals
+and merge history unchanged. Imports refuse a snapshot changed during preparation and clean up new originals.
+
 On `next`, `histmersion import <file-or-dir> [--force]` reads source notes on the caller's machine.
 It sends each note's YAML and notes text, file mtime, optional converted body and sibling images to
 `POST /api/sources/import`. Relative `md_path` values resolve from the corpus root, three parents above

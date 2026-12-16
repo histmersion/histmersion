@@ -7,6 +7,20 @@ import kernel.boundary.text.Show.shown
 import com.github.plokhotnyuk.jsoniter_scala.core.{writeToString, JsonValueCodec}
 
 object MergeMarkdown:
+  def imported(value: Merge.Imported): Markdown = Markdown.lines(
+    Vector(
+      "### Bundle import",
+      "",
+      s"- **bundle:** ${value.bundleId.shown}",
+      s"- **dry run:** ${value.dryRun.shown}; **applied:** ${value.applied.shown}",
+      s"- **blobs:** ${value.blobs.shown}; **merge:** ${value.mergeId.fold("none")(_.shown)}",
+      ""
+    ) ++
+      value.counts.map(value => writeToString(value)) ++
+      value.problems.map(_.text.shown) ++ value.conflicts.map(_.shown) ++ value.notes.map(_.shown) ++
+      value.issues.map(_.title.shown)
+  )
+
   def read(value: MergeHistory.View): Markdown = value match
     case MergeHistory.View.List(value)   => list(value.merges)
     case MergeHistory.View.Show(value)   => detail(value)

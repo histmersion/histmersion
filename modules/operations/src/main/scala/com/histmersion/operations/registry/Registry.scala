@@ -50,7 +50,7 @@ final class Registry(
         val operation = catalogue.operation(declared)
         if operation.exchange.input.transfer == Input.Transfer.Streamed then
           operation.endpoint
-            .copy(input = operation.endpoint.input.map(value => Tuple1(value))(_._1).and(inputStreamBody))
+            .copy(input = operation.endpoint.input.map(value => Registry.Received(value))(_.value).and(inputStreamBody))
         else if operation.exchange.output.download.nonEmpty then
           operation.endpoint.copy(output = headers.and(inputStreamRangeBody))
         else operation.endpoint
@@ -142,13 +142,13 @@ final class Registry(
   ): ServerEndpoint[Any, Identity] =
     val operation = catalogue.operation(declared)
     operation.endpoint
-      .copy(input = operation.endpoint.input.map(value => Tuple1(value))(_._1).and(inputStreamBody))
+      .copy(input = operation.endpoint.input.map(value => Registry.Received(value))(_.value).and(inputStreamBody))
       .securityIn(extractFromRequest(request => request))
       .handleSecurity(request => authentication.principal(request).left.map(answers.error))
       .handle((principal: Principal) =>
-        (pair: (I, InputStream)) =>
+        (pair: (Registry.Received[I], InputStream)) =>
           Request.lend(pair._2, handlers.streamChunkSize) { request =>
-            Registry.attempt(handlers.receive(declared, pair._1, principal, request)).left.map(answers.error)
+            Registry.attempt(handlers.receive(declared, pair._1.value, principal, request)).left.map(answers.error)
           }
       )
 
@@ -174,6 +174,8 @@ final class Registry(
         case None           => ordinary(catalogue, handlers, declared)
 
 object Registry:
+  final private case class Received[I](value: I)
+
   private def attempt[A](work: => Either[Problems, A]): Either[Problems, A] =
     try work
     catch case raised: Problem.Raised => Left(raised.problems)

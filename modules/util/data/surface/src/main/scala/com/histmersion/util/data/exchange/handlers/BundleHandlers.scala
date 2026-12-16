@@ -6,11 +6,15 @@ import domain.kernel.principal.Principal
 import domain.kernel.problem.Problems
 import operations.grant.{Authorizer, Grant}
 import operations.registry.Handlers
-import util.data.exchange.BundleControllers
+import util.data.exchange.{BundleControllers, BundleImportControllers}
 import util.runtime.{Live, Request, Response}
 
-final class BundleHandlers(controllers: BundleControllers, authorizer: Authorizer, chunks: Live[Response.ChunkSize])
-    extends Handlers[BundleOperations]:
+final class BundleHandlers(
+    controllers: BundleControllers,
+    authorizer: Authorizer,
+    chunks: Live[Response.ChunkSize],
+    imports: BundleImportControllers
+) extends Handlers[BundleOperations]:
   override def streamChunkSize: Response.ChunkSize = chunks.current
 
   def answer[I, O](operation: BundleOperations[I, O], input: I, principal: Principal): Either[Problems, O] =
@@ -18,7 +22,7 @@ final class BundleHandlers(controllers: BundleControllers, authorizer: Authorize
       case BundleOperations.Export => authorizer.lend(Grant.SettingsWrite, principal)(controllers.create(input)).flatten
       case BundleOperations.Download =>
         authorizer.lend(Grant.SettingsRead, principal)(controllers.describe(input)).flatten
-      case BundleOperations.Verify | BundleOperations.Upload =>
+      case BundleOperations.Verify | BundleOperations.Upload | BundleOperations.Import =>
         throw UnsupportedOperationException("the operation requires a streamed request")
       case BundleOperations.Instance => authorizer.lend(Grant.SettingsRead, principal)(controllers.instance()).flatten
       case BundleOperations.Label => authorizer.lend(Grant.SettingsWrite, principal)(controllers.label(input)).flatten
@@ -31,6 +35,8 @@ final class BundleHandlers(controllers: BundleControllers, authorizer: Authorize
   ): Either[Problems, O] = operation match
     case BundleOperations.Verify => authorizer.lend(Grant.SettingsRead, principal)(controllers.verify(request)).flatten
     case BundleOperations.Upload => authorizer.lend(Grant.SettingsWrite, principal)(controllers.upload(request)).flatten
+    case BundleOperations.Import =>
+      authorizer.lend(Grant.SettingsWrite, principal)(imports.direct(input, request)).flatten
     case BundleOperations.Export | BundleOperations.Download | BundleOperations.Instance | BundleOperations.Label =>
       throw UnsupportedOperationException("the operation declares no streamed request")
 
@@ -42,6 +48,6 @@ final class BundleHandlers(controllers: BundleControllers, authorizer: Authorize
   ): Either[Problems, Unit] = operation match
     case BundleOperations.Download =>
       authorizer.lend(Grant.SettingsRead, principal)(controllers.stream(input, response)).flatten
-    case BundleOperations.Export | BundleOperations.Verify | BundleOperations.Upload | BundleOperations.Instance |
-        BundleOperations.Label =>
+    case BundleOperations.Export | BundleOperations.Verify | BundleOperations.Upload | BundleOperations.Import |
+        BundleOperations.Instance | BundleOperations.Label =>
       throw UnsupportedOperationException("the operation declares no streamed response")
