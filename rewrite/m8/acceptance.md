@@ -2659,7 +2659,9 @@ verification is not claimed. No approval was bypassed.
 The owner may review the proposed observable differences in `rewrite/migration.md` §6. No rule change,
 enforcement edit, version-pin change or release decision is needed for the completed typed surfaces.
 Arbitrary historical JSON remains held on the exact Kindlings error in §48, on the owner's schedule.
-The media headings listed in §52 remain pending on S5d. No messages or pushes were sent. Task scratch
-sources, audit products and logs under `target/m8-s7` are removed after recording this evidence;
-normal build, proof and check outputs remain.
+The media headings listed in §52 remain pending on S5d. No messages or pushes were sent. Removing
+task scratch sources, audit products and logs under `target/m8-s7` was attempted after recording
+this evidence. Both the sandboxed `rm -rf target/m8-s7` and its escalated retry were rejected with
+`approval request failed`; the directory therefore remains. No alternate deletion path was used.
+Normal build, proof and check outputs remain as well.
 
