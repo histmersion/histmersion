@@ -98,6 +98,7 @@ object ImportedBundles:
           problems = opened.problems
         )
         for
+          _ <- resolutions.checked(opened.manifest.bundleId)
           needed <- snapshots.texts(initial)
           bodies <- opened.texts(needed)
           request = initial.modify(_.bodies).setTo(bodies)

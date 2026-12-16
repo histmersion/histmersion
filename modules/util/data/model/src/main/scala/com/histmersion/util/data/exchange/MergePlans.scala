@@ -1,8 +1,10 @@
 package com.histmersion
 package util.data.exchange
 
+import domain.kernel.entity.Id
 import domain.kernel.grant.Granted
 import domain.kernel.problem.Problems
+import util.nonempty.NonEmptyVector
 
 import hearth.kindlings.optics.syntax.*
 
@@ -14,8 +16,14 @@ trait MergePlans extends SharedCapability:
   ): Either[Problems, MergePlanner.Result]
 
 object MergePlans:
-  final case class Resolutions(answers: Vector[PlanQuestions.Answer], editions: Option[PlanQuestions.Editions])
-      derives CanEqual
+  final case class Resolutions(
+      answers: Vector[PlanQuestions.Answer],
+      editions: Option[PlanQuestions.Editions],
+      bundle: Option[Id[Bundle]] = None
+  ) derives CanEqual:
+    def checked(actual: Id[Bundle]): Either[Problems, Unit] =
+      if bundle.exists(_ != actual) then Left(NonEmptyVector.one(Resolution.Refused.BundleMismatch(actual)))
+      else Right(())
 
   trait Reader extends SharedCapability:
     def read[A](input: Bundle.Input^)(work: (Opened^ -> Either[Problems, A])^): Either[Problems, A]
