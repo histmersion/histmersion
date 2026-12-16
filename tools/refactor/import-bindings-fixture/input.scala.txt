@@ -1,0 +1,17 @@
+package com.histmersion {
+  package util.data.exchange {
+    trait ImportService
+    object ImportService { final class InMemory extends ImportService }
+    final class ImportServiceContractSuite {
+      val label = "ImportService"
+      def run(value: ImportService): ImportService = value
+      def twin = new ImportService.InMemory
+      def current = ImportServiceContractSuite.this
+    }
+  }
+  package domain.library.exchange { object Imports { class Writer } }
+  package domain.research.data { object Imports { class Writer } }
+  package domain.automation.data { object Imports { class Writer } }
+  package domain.media.data { object Imports { class Writer } }
+  package domain.media.imports { trait ImportService; object Imports }
+}
