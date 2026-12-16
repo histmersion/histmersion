@@ -30,6 +30,10 @@ trait AssessmentService:
   def record(record: Assessment.Record, creator: Creator)(using
       Granted.LibraryWrite
   ): Either[Problems, Assessment.Checked]
+  def imported(record: Assessment.Record, checked: Assessment.Checked, creator: Creator)(using
+      WriteTx,
+      Granted.SettingsWrite
+  ): Either[Problems, Unit]
 
 object AssessmentService:
   trait Repository:
@@ -72,6 +76,11 @@ object AssessmentService:
     ): Either[Problems, Assessment.Checked] =
       transactor.write(repository.record(record, creator, Assessment.Checked.of(clock)))
 
+    def imported(record: Assessment.Record, checked: Assessment.Checked, creator: Creator)(using
+        WriteTx,
+        Granted.SettingsWrite
+    ): Either[Problems, Unit] = repository.record(record, creator, checked).map(_ => ())
+
   final class InMemory(state: SharedState[State], sources: SourceService, clock: Clock) extends AssessmentService:
     private val serial = Serial()
     def carried(source: Source)(using ReadTx): Either[Problems, Option[Assessment.Recorded]] =
@@ -105,12 +114,22 @@ object AssessmentService:
     }
     def record(record: Assessment.Record, creator: Creator)(using
         Granted.LibraryWrite
+    ): Either[Problems, Assessment.Checked] = recordAt(record, creator, Assessment.Checked.of(clock))
+
+    def imported(record: Assessment.Record, checked: Assessment.Checked, creator: Creator)(using
+        WriteTx,
+        Granted.SettingsWrite
+    ): Either[Problems, Unit] = recordAt(record, creator, checked).map(_ => ())
+
+    private def recordAt(
+        record: Assessment.Record,
+        creator: Creator,
+        checked: Assessment.Checked
     ): Either[Problems, Assessment.Checked] = state.joined {
       serial {
         sources.get(record.citekey).flatMap { source =>
           if source.citekey != record.citekey then Left(NonEmptyVector.one(Source.Problem.Missing(record.citekey)))
           else
-            val checked = Assessment.Checked.of(clock)
             val before: State = state.get()
             val kept = before.recorded.get(source.uid).fold(creator)(_._2)
             state.set(

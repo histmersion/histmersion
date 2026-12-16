@@ -226,6 +226,43 @@ final class PostgresSourceRepository extends Source.Repository:
         )}, ${source.origin}, ${source.sha256})""".update.written
     )
 
+  def carried(source: Source, expected: Option[Source.Time], isbns: Vector[Source.Isbn])(using
+      WriteTx
+  ): Either[Problems, Unit] =
+    val written = expected match
+      case None     => insert(source)
+      case Some(at) => rewrite(source, at)
+    written.map { _ =>
+      val _ =
+        sql"UPDATE sources SET origin = ${source.origin}, added_date = ${source.added} WHERE uid = ${source.uid}".update.written
+      val _ = sql"DELETE FROM source_identifiers WHERE source_uid = ${source.uid} AND scheme = 'isbn'".update.written
+      isbns.distinct.sorted.foreach { value =>
+        val _ =
+          sql"INSERT INTO source_identifiers (source_uid, scheme, value) VALUES (${source.uid}, 'isbn', $value)".update.written
+      }
+    }
+
+  def carriedFinding(finding: Finding)(using WriteTx): Either[Problems, Unit] =
+    val latitude = finding.point.map(_.latitude)
+    val longitude = finding.point.map(_.longitude)
+    val _ = sql"""INSERT INTO findings (uid, origin, id, citekey, claim, region_name, geom, period, period_name,
+                        tags, confidence, significance, creator, created_at, updated_at)
+                  VALUES (${finding.uid}, ${finding.origin}, ${finding.id}, ${finding.citekey}, ${finding.claim},
+                        ${finding.region}, ST_SetSRID(ST_MakePoint($longitude::float8, $latitude::float8), 4326),
+                        ${finding.period}, ${finding.periodName}, ${finding.tags},
+                        ${finding.confidence.map(FindingRow.word)}, ${finding.significance.map(FindingRow.word)},
+                        ${StoredCreator.written(finding.creator)}::jsonb, ${finding.created}, ${finding.updated})
+                  ON CONFLICT (uid) DO UPDATE SET origin = EXCLUDED.origin, id = EXCLUDED.id,
+                        citekey = EXCLUDED.citekey, claim = EXCLUDED.claim, region_name = EXCLUDED.region_name,
+                        geom = EXCLUDED.geom, period = EXCLUDED.period, period_name = EXCLUDED.period_name,
+                        tags = EXCLUDED.tags, confidence = EXCLUDED.confidence,
+                        significance = EXCLUDED.significance, updated_at = EXCLUDED.updated_at""".update.written
+    Right(())
+
+  def removeFinding(uid: Id[Record])(using WriteTx): Either[Problems, Unit] =
+    val _ = sql"DELETE FROM findings WHERE uid = $uid".update.written
+    Right(())
+
   def rewrite(source: Source, stored: Source.Time)(using WriteTx): Either[Problems, Source] =
     one(
       source,

@@ -1,10 +1,13 @@
-package com.histmersion.domain.library.acquisition
+package com.histmersion
+package domain.library.acquisition
 
-import com.histmersion.domain.kernel.time.Year
-import com.histmersion.domain.library.Citekey
-import com.histmersion.domain.library.sources.Source
-import com.histmersion.kernel.Newtype
+import domain.kernel.time.Year
+import domain.library.Citekey
+import domain.library.sources.Source
+import kernel.Newtype
+
 import io.github.iltotore.iron.constraint.any.Pure
+
 import java.time.{Clock, Instant, LocalDate}
 import java.time.temporal.ChronoUnit
 import java.util.Locale
@@ -119,9 +122,27 @@ object Assessment:
       notices: Vector[Notice],
       updates: Vector[Update],
       citedBy: Option[Work.Count],
-      influential: Option[Source.Count]
-  ):
-    def retracted: Flag = if verdict == Verdict.Retracted then Flag.Flagged else Flag.Clear
+      influential: Option[Source.Count],
+      retracted: Flag
+  )
+
+  object Record:
+    def apply(
+        citekey: Citekey,
+        verdict: Verdict,
+        notices: Vector[Notice],
+        updates: Vector[Update],
+        citedBy: Option[Work.Count],
+        influential: Option[Source.Count]
+    ): Record = new Record(
+      citekey,
+      verdict,
+      notices,
+      updates,
+      citedBy,
+      influential,
+      if verdict == Verdict.Retracted then Flag.Flagged else Flag.Clear
+    )
 
   final case class Recorded(record: Record, checked: Checked)
 

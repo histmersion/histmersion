@@ -22,6 +22,7 @@ final class IdentitySources(
   export core.{
     aliases,
     body,
+    carried,
     citekeys,
     current,
     edges,
