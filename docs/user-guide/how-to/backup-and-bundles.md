@@ -122,6 +122,33 @@ Delete `Histmersion.old` once the restored corpus looks right.
 | `POST` | `/api/maintenance/vacuum` | `VacuumRequest{analyze, tables[]}` | `JobInfo` of a `vacuum` job (follow it with `GET /api/jobs/{id}`); `tables` empty = `maintenance.vacuum-tables` |
 | `POST` | `/api/restore` | `RestoreRequest{file, force}` | `RestoreResult{file, schemaVersion, sourcesBefore, sourcesAfter, durationMs, warnings[]}` |
 
+### Merge sessions and history on next
+
+`histmersion merge plan <file-or-sha256>` uploads a local bundle by streaming it, or plans a bundle already
+kept by the server. `--resolutions choices.yaml` reads a local YAML file; repeated `--resolve issue=decision`
+flags override it, and `--editions merge|separate` overrides its policy. `--write-template choices.yaml`
+writes the editable template returned by the plan. `--json` returns the complete typed response. Planning
+does not save a session or change collection records. The Markdown response includes every issue, match
+and information line; `--all` is also accepted.
+
+| operation | REST | CLI / MCP |
+|---|---|---|
+| plan a kept bundle | `POST /api/merge/plan` | `merge plan`; `merge_plan` with the request in `body` |
+| read saved choices | `GET /api/merge/sessions/{bundle}` | `merge session <sha256>`; `merge_session` |
+| save choices | `PUT /api/merge/sessions/{bundle}` with `{expected, resolutions}` | `merge session put <sha256> --body …`; no MCP mutation |
+| parse YAML | `POST /api/merge/resolutions` with a text body | `merge resolutions --body 'resolve: {}'`; `merge_resolutions` with the YAML string in `body` |
+| list histories | `GET /api/merges?limit=…` | `merge list`; `merges` with `action: list` |
+| show a history | `GET /api/merges/{id-or-prefix}` | `merge show <id-or-prefix>`; `merges` with `action: show, id: …` |
+| read ledger | `GET /api/merges/ledger?uid=…&merge=…&limit=…` | `merge ledger`; `merges` with `action: ledger, uid: …, id: …` |
+
+A session read returns its `updatedAt` revision. Send that revision as `expected` when saving; send null
+for a session that has never been saved. A stale revision is refused with 409. History reads require
+settings-read authority, and saving requires settings-write authority. Limits must be positive. List
+responses contain a `merges` array; show responses distinguish imported and applied reports. Ledger
+reads accept a UID, a current or former source key, or a unique merge-id prefix. A supplied merge id is
+checked even when a UID selects the rows. Unknown or ambiguous references and unreadable stored reports
+are explicit refusals.
+
 | key | env | default | meaning |
 |---|---|---|---|
 | `backups.dir` | `HISTMERSION_BACKUPS_DIR` | `backups` (bundle: `<data>/backups`) | server-side directory for the archives |

@@ -6,7 +6,7 @@ import api.catalogue.periods.PeriodsOperations
 import api.catalogue.places.PlacesOperations
 import api.data.backup.BackupOperations
 import api.data.credits.CreditOperations
-import api.data.exchange.BundleOperations
+import api.data.exchange.{BundleOperations, MergeOperations}
 import api.data.maintenance.MaintenanceOperations
 import api.data.storage.StorageOperations
 import api.kernel.Markdown
@@ -63,7 +63,9 @@ object CatalogueRendering:
         PeriodsOperations
       ) ++ of(
         PlacesOperations
-      ) ++ of(CreditOperations) ++ of(BackupOperations) ++ of(BundleOperations) ++ of(MaintenanceOperations) ++ of(
+      ) ++ of(CreditOperations) ++ of(BackupOperations) ++ of(BundleOperations) ++ of(MergeOperations) ++ of(
+        MaintenanceOperations
+      ) ++ of(
         StorageOperations
       ) ++ of(
         LibraryOperations
