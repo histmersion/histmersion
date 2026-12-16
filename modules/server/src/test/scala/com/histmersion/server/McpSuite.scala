@@ -109,6 +109,7 @@ final class McpSuite extends FunSuite:
         "merge_session",
         "merge_resolutions",
         "merges",
+        "bundle_import",
         "vacuum",
         "maintenance_status",
         "data_storage",
