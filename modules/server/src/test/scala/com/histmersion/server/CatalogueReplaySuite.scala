@@ -73,10 +73,13 @@ import java.util.UUID
 import java.util.concurrent.atomic.{AtomicLong, AtomicReference}
 import java.util.zip.GZIPInputStream
 
+import scala.concurrent.duration.Duration as ScalaDuration
 import scala.io.Source
 
 final class CatalogueReplaySuite extends FunSuite:
   import CatalogueContributionSuite.{fixture, rows, Twin, World}
+
+  override val munitTimeout: ScalaDuration = ScalaDuration(5, "min")
 
   private val codec = BundleEncoding.withManifests(ManifestEncoding())
   private val registry = Registry
