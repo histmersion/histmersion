@@ -1,0 +1,86 @@
+package com.histmersion
+package server
+
+import hearth.kindlings.jsoniterjson.Json
+
+object AutomationLedger:
+  final case class Answer(answer: String, source: String, resource: String, sha256: String, lines: Int)
+
+  final case class Manifest(master: String, answers: Vector[Answer])
+
+  final case class Section(
+      answer: String,
+      test: String,
+      line: Int,
+      sha256: String,
+      owner: String,
+      prerequisites: Vector[String],
+      suite: String,
+      state: String,
+      requests: Vector[String],
+      artifacts: Vector[String],
+      capture: String
+  )
+
+  private def number(record: Json, name: String): Int =
+    DataOracle
+      .field(record, name)
+      .asNumber
+      .flatMap(_.toInt)
+      .getOrElse(throw IllegalArgumentException(s"invalid M9 $name"))
+
+  private def strings(record: Json, name: String): Vector[String] =
+    DataOracle.array(record, name).map(_.asString.getOrElse(throw IllegalArgumentException(s"invalid M9 $name")))
+
+  def manifest: Manifest =
+    val document = DataOracle.json(DataOracle.resource("m9/answers.json"))
+    Manifest(
+      DataOracle.text(document, "master"),
+      DataOracle.array(document, "answers").map { entry =>
+        Answer(
+          DataOracle.text(entry, "answer"),
+          DataOracle.text(entry, "source"),
+          DataOracle.text(entry, "resource"),
+          DataOracle.text(entry, "sha256"),
+          number(entry, "lines")
+        )
+      }
+    )
+
+  def sections: Vector[Section] =
+    DataOracle
+      .resource("m9/ledger.jsonl")
+      .linesIterator
+      .map { line =>
+        val entry = DataOracle.json(line)
+        Section(
+          DataOracle.text(entry, "answer"),
+          DataOracle.text(entry, "test"),
+          number(entry, "line"),
+          DataOracle.text(entry, "sha256"),
+          DataOracle.text(entry, "owner"),
+          strings(entry, "prerequisites"),
+          DataOracle.text(entry, "suite"),
+          DataOracle.text(entry, "state"),
+          strings(entry, "requests"),
+          strings(entry, "artifacts"),
+          DataOracle.text(entry, "capture")
+        )
+      }
+      .toVector
+
+  def blocks(text: String): Vector[(String, String)] =
+    val lines = text.linesIterator.toVector
+    val starts = lines.indices.filter(index => lines(index).startsWith("=== ")).toVector
+    starts.zip(starts.drop(1).appended(lines.size)).map { (start, end) =>
+      lines(start).drop(4) -> lines.slice(start, end).mkString("", "\n", "\n")
+    }
+
+  def replay(section: Section, executed: Set[String], actual: String): Either[String, String] =
+    if section.state != "same" || section.capture != "passing" || section.requests.isEmpty then
+      Left(s"${section.answer}: ${section.test} has no executed causal replay")
+    else if !section.prerequisites.appended(section.owner).forall(executed.contains) then
+      Left(s"${section.answer}: ${section.test} has unexecuted owners")
+    else if DataOracle.digest(actual) != section.sha256 then
+      Left(s"${section.answer}: ${section.test} differs from the frozen answer")
+    else Right(actual)

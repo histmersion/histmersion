@@ -1,0 +1,152 @@
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import re
+import subprocess
+
+
+ROOT = Path(__file__).resolve().parents[2]
+PIN = "411ba5c21f77bb722d9e4423279904fb4d9ef256"
+RESOURCES = "modules/server/src/test/resources/"
+OUTPUT = RESOURCES + "oracle/m9/"
+PREREQUISITES = {
+    "S1": ["S0"], "S2": ["S1"], "S3": ["S2"], "S4": ["S3"],
+    "S5": ["S4"], "S6": ["S4", "S5"],
+    "S7": [f"S{index}" for index in range(1, 7)], "S8": ["S7"],
+    "S9": ["S8"], "S10": ["S9"], "S11": ["S9", "S10"],
+    "S12": ["S11"], "S13": ["S12"], "S14": ["S3", "S5", "S7"],
+    "S15": [f"S{index}" for index in range(15)],
+}
+
+
+def sha256(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def git(*arguments):
+    return subprocess.check_output(["git", "-C", str(ROOT), *arguments])
+
+
+def encoded(value):
+    return (json.dumps(value, sort_keys=True, ensure_ascii=False, separators=(",", ":")) + "\n").encode()
+
+
+def dependencies(owner):
+    result = set(PREREQUISITES.get(owner, []))
+    for prerequisite in tuple(result):
+        result.update(dependencies(prerequisite))
+    return sorted(result, key=lambda slice: int(slice[1:]))
+
+
+def transcript_blocks(data):
+    lines = data.decode().splitlines(keepends=True)
+    starts = [index for index, line in enumerate(lines) if line.startswith("=== ")]
+    if not starts or starts[0] != 0:
+        raise ValueError("a transcript must start with an exact test heading")
+    blocks = [(lines[start].removeprefix("=== ").rstrip("\n"), start + 1,
+               "".join(lines[start:end]).encode())
+              for start, end in zip(starts, starts[1:] + [len(lines)])]
+    if len({name for name, _, _ in blocks}) != len(blocks):
+        raise ValueError("duplicate transcript test heading")
+    return blocks
+
+
+def ownership(document):
+    owners = {}
+    answer = None
+    for line in document.splitlines():
+        if match := re.fullmatch(r"#### `oracle/(automation/runs/[^`]+)` \(\d+\)", line):
+            answer = match[1]
+        elif line.startswith("### "):
+            answer = None
+        elif answer and (match := re.fullmatch(r"\| (.+) \| (S\d+) \| notYet \|", line)):
+            key = (answer, match[1])
+            if key in owners:
+                raise ValueError(f"duplicate ownership: {key}")
+            owners[key] = match[2]
+    return owners
+
+
+def supporting_owner(answer, label):
+    if answer == "automation/agent-trees.txt" or answer == "contract/toolbox.json":
+        return "S3"
+    if label.startswith("workflow"):
+        name = label.split()[1]
+        if name in {"review-article", "compile-article", "infer-filter", "propose-articles"}:
+            return "S10"
+        return "S11" if name == "hint-effect" else "S9"
+    if label.startswith("manager kind"):
+        return "S11"
+    if label.startswith(("objectives", "approval subject kinds")):
+        return "S10"
+    return "S3"
+
+
+def supporting_blocks(answer, data):
+    if answer in {"automation/agent-trees.txt", "contract/toolbox.json"}:
+        return [("<document>", 1, data)]
+    lines = data.decode().splitlines(keepends=True)
+    starts = [index for index, line in enumerate(lines) if line.strip() and not line.startswith(" ")]
+    return [(lines[start].rstrip("\n"), start + 1, "".join(lines[start:end]).encode())
+            for start, end in zip(starts, starts[1:] + [len(lines)])]
+
+
+def generated():
+    owners = ownership((ROOT / "rewrite/m9/acceptance.md").read_text())
+    if len(owners) != 191:
+        raise ValueError(f"expected 191 exact ownership rows, found {len(owners)}")
+    paths = git("ls-tree", "-r", "--name-only", PIN, RESOURCES + "oracle/automation").decode().splitlines()
+    paths += [RESOURCES + "oracle/registries/engine.txt", RESOURCES + "contract/toolbox.json"]
+    if len(paths) != 21:
+        raise ValueError("master automation answer inventory changed")
+    contents, answers, ledger = {}, [], []
+    observed = set()
+    for source in sorted(paths):
+        answer = source.removeprefix(RESOURCES).removeprefix("oracle/")
+        data = git("show", f"{PIN}:{source}")
+        destination = RESOURCES + "oracle/m9/frozen/" + answer
+        contents[destination] = data
+        answers.append(dict(answer=answer, source=source, resource=destination.removeprefix(RESOURCES + "oracle/"),
+                            sha256=sha256(data), lines=len(data.splitlines())))
+        is_run = answer.startswith("automation/runs/")
+        blocks = transcript_blocks(data) if is_run else supporting_blocks(answer, data)
+        for label, line, block in blocks:
+            if is_run:
+                key = (answer, label)
+                owner = owners[key]
+                observed.add(key)
+                suite = Path(answer).stem
+            else:
+                owner = supporting_owner(answer, label)
+                suite = ("ContractSnapshotSuite" if answer.startswith("contract/") else
+                         "RegistrySnapshotSuite" if answer.startswith("registries/") else "AutomationOracleSuite")
+            ledger.append(dict(answer=answer, test=label, line=line, sha256=sha256(block), owner=owner,
+                               prerequisites=dependencies(owner), suite=suite, state="notYet",
+                               requests=[], artifacts=[sha256(data)], capture="notRun"))
+    if observed != set(owners):
+        raise ValueError("ownership does not equal master's exact test names")
+    contents[OUTPUT + "answers.json"] = encoded(dict(master=PIN, answers=answers))
+    contents[OUTPUT + "ledger.jsonl"] = b"".join(encoded(row) for row in ledger)
+    return contents, answers, ledger
+
+
+def run(check):
+    contents, answers, ledger = generated()
+    for name, data in contents.items():
+        path = ROOT / name
+        if check:
+            if not path.is_file() or path.read_bytes() != data:
+                raise ValueError(f"immutable answer or ledger differs: {name}")
+        else:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            if path.exists() and "/frozen/" in name and path.read_bytes() != data:
+                raise ValueError(f"refusing to overwrite a frozen answer: {name}")
+            path.write_bytes(data)
+    print(f"M9: {len(answers)} frozen answers, {len(ledger)} uniquely owned sections, 191 exact run blocks")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--check", action="store_true")
+    run(parser.parse_args().check)
