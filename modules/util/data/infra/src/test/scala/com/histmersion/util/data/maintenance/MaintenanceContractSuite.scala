@@ -32,6 +32,7 @@ final class MaintenanceContractSuite extends FunSuite:
     case None, Exit, Thrown, Reconcile
 
   private trait Fixture extends SharedCapability:
+    val schemaVersion: Schema.Version
     val service: MaintenanceService
     val backups: BackupService
     val permit: Permit
@@ -123,6 +124,7 @@ final class MaintenanceContractSuite extends FunSuite:
         reservation.write(Content.utf8("PGDMP backup"))
     val archives = StoredArchives(storage, dump, clock, Files.Count(1024L))
     val fixture = new Fixture:
+      val schemaVersion: Schema.Version = Schema.Version("116")
       val permit: Permit = admission
       val service: MaintenanceService = MaintenanceService.InMemory(site, permit, Set(table))
       val backups: BackupService = BackupService.InMemory(archives, permit)
@@ -138,7 +140,7 @@ final class MaintenanceContractSuite extends FunSuite:
   private def postgres(name: String)(work: Fixture^ -> Unit): Unit =
     TestDatabase.scratchQuery(s"m8_contract_$name") { settings =>
       TestDatabase.opened(settings, Instance.Holder("m8-maintenance-contract")) { database =>
-        assert(database.migrate().isRight)
+        val version = database.migrate().fold(problems => fail(problems.toString), identity)
         assert(
           database.transactor
             .write(Right(sql"""CREATE TABLE maintenance_contract (label text PRIMARY KEY);
@@ -195,6 +197,7 @@ final class MaintenanceContractSuite extends FunSuite:
                     )
                   val admission = Permit()
                   val fixture = new Fixture:
+                    val schemaVersion: Schema.Version = version
                     def lossless: Boolean =
                       TestDatabase.contents(settings, Set("log_events", "log_writes", "log_counts")) == before
                     def failing(next: Failure): Unit = failure.set(next)
@@ -276,7 +279,7 @@ final class MaintenanceContractSuite extends FunSuite:
           .fold(problems => fail(problems.toString), identity)
         assertEquals(restored.sourcesBefore, Maintenance.Rows(0L))
         assertEquals(restored.sourcesAfter, Maintenance.Rows(3L))
-        assertEquals(restored.schemaVersion, Schema.Version("116"))
+        assertEquals(restored.schemaVersion, fixture.schemaVersion)
         assertEquals(restored.warnings, Vector.empty)
         assertEquals(fixture.contents, kept)
         assertEquals(fixture.service.status(), None)

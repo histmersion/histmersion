@@ -76,7 +76,9 @@ final class StoredRestoreSuite extends FunSuite:
 
   test("a real archive restores every application row and sequence losslessly into a separate test copy"):
     TestDatabase.scratch("m8_restore_source") { source =>
-      TestDatabase.opened(source, Instance.Holder("m8-restore-source"))(database => assert(database.migrate().isRight))
+      val version = TestDatabase.opened(source, Instance.Holder("m8-restore-source"))(database =>
+        database.migrate().fold(problems => fail(problems.toString), identity)
+      )
       TestDatabase.scripted(
         "m8_restore_source",
         """INSERT INTO sources
@@ -113,7 +115,7 @@ final class StoredRestoreSuite extends FunSuite:
             val restored = TestDatabase.contents(copy, Set.empty)
             Vector("log_events", "log_writes", "log_counts").foreach(name => assertEquals(restored(name), Vector.empty))
             TestDatabase.opened(copy, Instance.Holder("m8-restored-validate"))(database =>
-              assertEquals(database.migrate(), Right(Schema.Version("116")))
+              assertEquals(database.migrate(), Right(version))
             )
             assertEquals(TestDatabase.contents(copy, Set("log_events", "log_writes", "log_counts")), expected)
           }
