@@ -60,6 +60,8 @@ final class DataOracleSuite extends FunSuite:
         )(
           step.heading
         )) ||
+        (step.answer == "data/merge.txt" && step.kind == "table" &&
+          !DataMergePlanReplaySuite.proposed(step.heading.stripPrefix("## ").takeWhile(_ != ' '))) ||
         (Set("library/exchange.txt", "research/exchange.txt", "catalogue/exchange.txt", "media/exchange.txt")(
           step.answer
         ) &&
@@ -69,7 +71,7 @@ final class DataOracleSuite extends FunSuite:
       assert(step.artifacts.forall(_.matches("[0-9a-f]{64}")), step.id)
       if !executed then assert(DataOracle.replay(step)(fail("an unimplemented step executed")).isLeft, step.id)
     }
-    assertEquals(DataOracle.steps.count(_.status == "same"), 362)
+    assertEquals(DataOracle.steps.count(_.status == "same"), 444)
 
   test("catalogue's three and media's two plan rounds remain individually accountable"):
     def rounds(file: String): Vector[String] =

@@ -913,6 +913,16 @@ final class DataMergePlanReplaySuite extends FunSuite:
           clock,
           JobsControllers.info
         )
+        val database = home.database.getOrElse(fail("database row replay"))
+        def mapChanges: Vector[(Int, String)] = TestDatabase
+          .contents(database, Set("spatial_ref_sys"))
+          .getOrElse("map_changes", Vector.empty)
+          .map(DataOracle.json)
+          .map(row =>
+            DataOracle.field(row, "id").asNumber.flatMap(_.toInt).getOrElse(fail("map change id")) ->
+              DataOracle.text(row, "grp")
+          )
+        val changedBefore = mapChanges.map(_._1).maxOption.getOrElse(0)
         val job = Scope.supervisedWith(applyJobs) {
           given Granted.SettingsRead = Granted.SettingsRead(Principal.Local)
           given Granted.SettingsWrite = Granted.SettingsWrite(Principal.Local)
@@ -1014,34 +1024,89 @@ final class DataMergePlanReplaySuite extends FunSuite:
           heading = "# the ledger",
           body = writeToString(accepted(history.ledger(WireHistory.Query(uid = None, merge = None, limit = None))))
         )
-        val database = home.database.getOrElse(fail("database row replay"))
         val stored = BundleImportRows.spatialRows(database, TestDatabase.contents(database, Set.empty)) ++
           Map("spatial_ref_sys" -> BundleImportRows.referenceRows(database))
         val rowNames = historicalNames ++ stored.getOrElse("queue_items", Vector.empty).map(DataOracle.json).map { row =>
           DataOracle.text(row, "uid") -> s"queue:${DataOracle.text(row, "list")}:${DataOracle.text(row, "text")}"
         }
         val steps = DataOracle.steps.filter(_.answer == "data/merge.txt")
-        val mismatches = steps.zipWithIndex.filter(_._1.kind == "table").flatMap { (step, index) =>
-          val table = step.heading.stripPrefix("## ").takeWhile(_ != ' ')
-          val expected = DataOracle.block(step, steps.lift(index + 1))
-          val rows = stored
+        def tableOf(step: DataOracle.Step): String = step.heading.stripPrefix("## ").takeWhile(_ != ' ')
+        def section(step: DataOracle.Step, expected: String, rows: Vector[String]): String =
+          val header = s"## ${tableOf(step)} ${rows.size} rows"
+          if step.heading.contains(", ") then s"$header, ${DataOracle.digest(rows.mkString("\n")).take(16)}\n"
+          else if expected.linesIterator.size == 1 then s"$header\n"
+          else header + "\n" + rows.mkString("", "\n", if rows.isEmpty then "" else "\n")
+        def actualRows(table: String): Vector[Json] =
+          stored
             .getOrElse(table, Vector.empty)
-            .map { row =>
-              BundleImportRows.compact(OracleAnswer.sorted(DataOracle.json(recorded(row, rowNames))))
-            }
-            .sorted
-          val header = s"## $table ${rows.size} rows"
-          val actual =
-            if step.heading.contains(", ") then s"$header, ${DataOracle.digest(rows.mkString("\n")).take(16)}\n"
-            else if expected.linesIterator.size == 1 then s"$header\n"
-            else header + "\n" + rows.mkString("", "\n", if rows.isEmpty then "" else "\n")
-          Option
-            .when(!stored.contains(table) || actual != expected)(
-              s"$table (present: ${stored.contains(table)})\nexpected: $expected\nactual: $actual"
-            )
-            .toVector
+            .map(row => OracleAnswer.sorted(DataOracle.json(recorded(row, rowNames))))
+        def expectedRows(expected: String): Vector[Json] =
+          expected.linesIterator.drop(1).map(DataOracle.json).toVector
+        val tables = steps.zipWithIndex.filter(_._1.kind == "table").map { (step, index) =>
+          (step, DataOracle.block(step, steps.lift(index + 1)))
         }
-        if !inject then assert(mismatches.isEmpty, mismatches.mkString("\n\n"))
+        val mismatches =
+          tables.filterNot((step, _) => DataMergePlanReplaySuite.proposed(tableOf(step))).flatMap { (step, expected) =>
+            val table = tableOf(step)
+            val actual = section(step, expected, actualRows(table).map(BundleImportRows.compact).sorted)
+            Option
+              .when(!stored.contains(table) || actual != expected)(
+                s"$table (present: ${stored.contains(table)})\nexpected: $expected\nactual: $actual"
+              )
+              .orElse(DataOracle.replay(step)(actual).left.toOption)
+              .toVector
+          }
+        if !inject then
+          assert(mismatches.isEmpty, mismatches.mkString("\n\n"))
+          val proposed = tables.filter((step, _) => DataMergePlanReplaySuite.proposed(tableOf(step))).toMap.map {
+            (step, expected) => tableOf(step) -> expected
+          }
+          val history = actualRows("flyway_schema_history").map(row => DataOracle.text(row, "version"))
+          assertEquals(
+            section(
+              tables.find((step, _) => tableOf(step) == "flyway_schema_history").fold(fail("history"))(_._1),
+              proposed("flyway_schema_history"),
+              history.filter(_.toInt <= 116)
+            ),
+            proposed("flyway_schema_history")
+          )
+          assertEquals(history.filter(_.toInt > 116), Vector("117"))
+          assertEquals(
+            actualRows("jobs").map(BundleImportRows.compact).sorted,
+            expectedRows(proposed("jobs"))
+              .map(row => OracleAnswer.sorted(CatalogueOracle.currentJobShape(row)))
+              .map(BundleImportRows.compact)
+              .sorted
+          )
+          val merges = actualRows("merges").map(row => DataOracle.text(row, "bundle_sha256") -> row).toMap
+          assertEquals(
+            expectedRows(proposed("merges"))
+              .map(row =>
+                DomainPlanOracle.optionals(
+                  actual = merges.getOrElse(DataOracle.text(row, "bundle_sha256"), fail("merge row")),
+                  expected = row
+                )
+              )
+              .map(BundleImportRows.compact)
+              .sorted,
+            expectedRows(proposed("merges")).map(BundleImportRows.compact).sorted
+          )
+          assertEquals(merges.size, 2)
+          val bumped = mapChanges.filter(_._1 > changedBefore).map(_._2)
+          val changed = DataOracle
+            .array(DataOracle.json(writeToString(applied)), "counts")
+            .filter(count =>
+              Vector("inserted", "updated", "deleted")
+                .exists(name => DataOracle.field(count, name).asNumber.flatMap(_.toInt).exists(_ > 0))
+            )
+            .flatMap(count => DataMergePlanReplaySuite.mapGroups.get(DataOracle.text(count, "kind")))
+            .toSet
+          assertEquals(bumped.distinct, bumped)
+          assert(changed.subsetOf(bumped.toSet), s"changed ${changed.mkString(",")}, bumped ${bumped.mkString(",")}")
+          assert(
+            bumped.toSet.subsetOf(expectedRows(proposed("map_changes")).map(DataOracle.text(_, "grp")).toSet),
+            bumped.mkString(",")
+          )
       }
     }
 
@@ -1092,3 +1157,14 @@ final class DataMergePlanReplaySuite extends FunSuite:
         val part = before.take(128)
         pending.set(before.drop(part.size))
         Right(Some(part))
+
+object DataMergePlanReplaySuite:
+  def proposed: Set[String] = Set("flyway_schema_history", "jobs", "map_changes", "merges")
+  def mapGroups: Map[String, String] = Map(
+    "source" -> "corpus",
+    "finding" -> "corpus",
+    "asset" -> "media",
+    "attestation" -> "events",
+    "event" -> "events",
+    "place" -> "places"
+  )
