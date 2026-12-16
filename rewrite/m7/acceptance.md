@@ -5899,3 +5899,33 @@ the same approval-review rejection. Neither diagnostic is reported as a passed c
 No owner rule change is requested. Publishing and landing the enforcement prerequisite
 before S9, and removing the blocked scratch files, remain owner-side actions under
 the no-push instruction and the approval-review failure respectively.
+## S9/S10 rebase onto the landed M8 S6 planner (2026-12-16)
+
+Rebased all twelve media commits onto `next-base` at `8c4f81d0d5`, preserving their separate signed
+commits. PR #571 is merged: its exact `592b3fdfbe28c3d109dceccd4f934adf0298bf9d` commit is already
+in the base, with no duplicate migration-index change in the lane. Server composition retains both
+card settings and merge settings. Bundle wiring registers media for exports separately from the
+planner bindings until S5d supplies media's detached planning adapter; a media plan without that
+binding retains the planner's explicit missing-binding refusal.
+
+Validation used the pinned GraalVM CE 25.6.5.1 (Java 25.0.5.1), sbt 2.1.2, headless AWT and scratch
+`*_test` databases on `127.0.0.1:55473`. Root `Test/compile` passed. Each project below ran
+`testOnly *`, with zero cached test results:
+
+| Projects | Result |
+|---|---|
+| `media-model`, `media-infra`, `media-wire`, `media-wire-js`, `media-surface`, `media-config` | passed |
+| `util-data-model`, `util-data-infra`, `util-data-wire`, `util-data-wire-js`, `util-data-surface`, `util-data-config`, `util-data-verified` | passed |
+| `library-model`, `library-infra`, `library-wire`, `library-wire-js`, `library-surface`, `library-config`, `library-verified` | passed |
+| `catalogue-model`, `catalogue-infra`, `catalogue-wire`, `catalogue-wire-js`, `catalogue-surface`, `catalogue-config` | passed |
+| `architecture` | passed |
+| `server` | all 3,189 cases across the matrix passed after the converter fixture rerun; zero ignored |
+
+The first matrix run failed only `RealConverterDbSuite`: `set HISTMERSION_TEST_CONVERTER_DIR to the
+converter project`. Its fresh `testOnly` rerun with the existing converter checkout configured passed.
+An earlier root compilation lost its sbt connection; the foreground-server retry passed after the
+composition's generic capture types were made explicit. The staged format check passed, including its
+negative canary. The import-convention audit inspected both changed Scala files and found no changes
+needed; `git diff --check` passed. No oracle answer, Kindlings gap, M9 hold or enforcement file changed.
+Nothing was pushed.
+

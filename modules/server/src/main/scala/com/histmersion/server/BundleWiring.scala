@@ -255,9 +255,11 @@ object BundleWiring:
       shared: SharedTransactor,
       server: Schema.Version,
       permit: Permit,
-      clock: Clock
+      clock: Clock,
+      unplanned: Vector[Carried^{C}] = Vector.empty
   ): BundleWiring^ =
-    val carried = source[C](registry, bindings, origins, server, settings.current.page)
+    val exported: Vector[Carried^{C}] = bindings
+    val carried = source[C](registry, exported.++[Carried^{C}](unplanned), origins, server, settings.current.page)
     val archives = LiveBundles(settings, carried, server, ManifestEncoding(), clock)
     val foundation = MergeRule.Set.Foundation(
       origins,
