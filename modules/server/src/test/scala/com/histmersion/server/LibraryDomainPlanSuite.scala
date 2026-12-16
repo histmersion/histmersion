@@ -401,14 +401,18 @@ final class LibraryDomainPlanSuite extends FunSuite:
           val templateHeading = "# home merges lib: the resolution file"
           val templateBlock = s"$templateHeading\n${rendered.template(completed)}"
           assertEquals(
-            DataOracle.replaySection("library/exchange.txt", templateHeading, templateBlock),
+            DataOracle
+              .replaySection(answer = "library/exchange.txt", heading = templateHeading, actual = templateBlock),
             Right(templateBlock)
           )
           val parsed = accepted(controller.parse(completed.template)(using readGrant))
           val readHeading = "# home merges lib: the resolution file read back"
           val readBlock =
             s"$readHeading\n${rendered.readback(completed, parsed, DataOracle.json(section(readHeading)))}\n"
-          assertEquals(DataOracle.replaySection("library/exchange.txt", readHeading, readBlock), Right(readBlock))
+          assertEquals(
+            DataOracle.replaySection(answer = "library/exchange.txt", heading = readHeading, actual = readBlock),
+            Right(readBlock)
+          )
           Vector(
             ("# home merges lib: the first plan", first, Vector.empty[PlanQuestions.Answer]),
             ("# home merges lib: the plan, every issue answered", second, answers)

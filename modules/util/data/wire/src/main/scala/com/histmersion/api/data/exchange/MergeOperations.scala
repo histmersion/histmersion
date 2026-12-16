@@ -125,7 +125,7 @@ object MergeOperations extends Catalogue[MergeOperations], Rendered[MergeOperati
               Input.query(query[Option[MergeHistory.Reference]]("uid")),
               Input.query(query[Option[MergeHistory.Limit]]("limit"))
             )
-            .map(value => MergeHistory.Read(value._1, value._2, value._3, value._4))(value =>
+            .map(value => MergeHistory.Read(value._1, id = value._2, uid = value._3, value._4))(value =>
               (value.action, value.id, value.uid, value.limit)
             )
             .at("api", "merges", "read"),
@@ -208,7 +208,7 @@ object MergeOperations extends Catalogue[MergeOperations], Rendered[MergeOperati
               Input.query(query[Option[MergeHistory.Reference]]("merge")),
               Input.query(query[Option[MergeHistory.Limit]]("limit"))
             )
-            .map(value => MergeHistory.Query(value._1, value._2, value._3))(value =>
+            .map(value => MergeHistory.Query(uid = value._1, merge = value._2, value._3))(value =>
               (value.uid, value.merge, value.limit)
             )
             .at("api", "merges", "ledger"),

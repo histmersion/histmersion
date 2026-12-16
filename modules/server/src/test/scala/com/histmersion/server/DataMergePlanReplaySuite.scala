@@ -307,8 +307,8 @@ final class DataMergePlanReplaySuite extends FunSuite:
           moment.set(Instant.parse("2026-01-02T03:04:05Z"))
           source(
             world,
-            "zzalpha2001_storm",
-            "The Storm God",
+            name = "zzalpha2001_storm",
+            title = "The Storm God",
             2001,
             Vector("the storm god of Hatti is Tarhunna", "Hattusa burned around 1180 BC"),
             Some("as written at work"),
@@ -316,27 +316,42 @@ final class DataMergePlanReplaySuite extends FunSuite:
           )
           source(
             world,
-            "zzbeta2005_kingdom",
-            "The Kingdom",
+            name = "zzbeta2005_kingdom",
+            title = "The Kingdom",
             2005,
             Vector("a kingdom in central Anatolia"),
             None,
             status = "contested"
           )
-          source(world, "zzgamma1903_old", "An Old Book", 1903, Vector.empty, None)
+          source(world, name = "zzgamma1903_old", title = "An Old Book", 1903, Vector.empty, None)
           val _ =
-            accepted(sources(world).rename(key("zzgamma1903_old"), key("zzgamma1903_prolegomena"), summon[Creator]))
+            accepted(
+              sources(world)
+                .rename(citekey = key("zzgamma1903_old"), to = key("zzgamma1903_prolegomena"), summon[Creator])
+            )
           shared match
             case None =>
-              article(world, "zz_storm", "Storm gods", "concept", "Intro [[zzalpha2001_storm]].\n\nMiddle.\n\nEnd.")
               article(
                 world,
-                "zz_storm",
-                "Storm gods",
-                "concept",
-                "Intro [[zzalpha2001_storm]].\n\nMiddle part.\n\nEnd."
+                name = "zz_storm",
+                title = "Storm gods",
+                kind = "concept",
+                body = "Intro [[zzalpha2001_storm]].\n\nMiddle.\n\nEnd."
               )
-              article(world, "zz_kingdom", "Kingdoms", "culture", "One [[zzbeta2005_kingdom]].\n\nTwo.")
+              article(
+                world,
+                name = "zz_storm",
+                title = "Storm gods",
+                kind = "concept",
+                body = "Intro [[zzalpha2001_storm]].\n\nMiddle part.\n\nEnd."
+              )
+              article(
+                world,
+                name = "zz_kingdom",
+                title = "Kingdoms",
+                kind = "culture",
+                body = "One [[zzbeta2005_kingdom]].\n\nTwo."
+              )
             case Some(history) =>
               advance()
               advance()
@@ -346,8 +361,8 @@ final class DataMergePlanReplaySuite extends FunSuite:
               history.versions.foreach(row => accepted(exchange.retained(row)))
               history.aliases.foreach(row => accepted(exchange.aliased(row)))
               accepted(ArticleExchange.Derivation(exchange, sources(world), world.transaction).rebuilt)
-          addGoal(world, "zz_goal", "Know the storm gods")
-          addGoal(world, "zz_goal_gone", "A goal deleted later")
+          addGoal(world, name = "zz_goal", title = "Know the storm gods")
+          addGoal(world, name = "zz_goal_gone", title = "A goal deleted later")
           advance()
           offer(Vector("place:zz_site"))
           val places = PlacesControllers(world.places, TestComposition.placesLimits)
@@ -464,8 +479,8 @@ final class DataMergePlanReplaySuite extends FunSuite:
           .toMap
         source(
           work,
-          "zzalpha2001_storm",
-          "The Storm God",
+          name = "zzalpha2001_storm",
+          title = "The Storm God",
           2001,
           Vector(
             "the storm god of Hatti is Tarhunna of Arinna",
@@ -484,23 +499,37 @@ final class DataMergePlanReplaySuite extends FunSuite:
             summon[Creator]
           )
         )
-        val _ = accepted(sources(work).rename(key("zzbeta2005_kingdom"), key("zzbeta2005_hittites"), summon[Creator]))
+        val _ = accepted(
+          sources(work).rename(citekey = key("zzbeta2005_kingdom"), to = key("zzbeta2005_hittites"), summon[Creator])
+        )
         article(
           work,
-          "zz_storm",
-          "Storm gods",
-          "concept",
-          "Intro [[zzalpha2001_storm]].\n\nMiddle part, at work.\n\nEnd."
+          name = "zz_storm",
+          title = "Storm gods",
+          kind = "concept",
+          body = "Intro [[zzalpha2001_storm]].\n\nMiddle part, at work.\n\nEnd."
         )
         article(
           home,
-          "zz_storm",
-          "Storm gods",
-          "concept",
-          "Intro [[zzalpha2001_storm]].\n\nMiddle part, at home.\n\nEnd."
+          name = "zz_storm",
+          title = "Storm gods",
+          kind = "concept",
+          body = "Intro [[zzalpha2001_storm]].\n\nMiddle part, at home.\n\nEnd."
         )
-        article(work, "zz_kingdom", "Kingdoms", "culture", "One (work) [[zzbeta2005_kingdom]].\n\nTwo.")
-        article(home, "zz_kingdom", "Kingdoms", "culture", "One [[zzbeta2005_kingdom]].\n\nTwo (home).")
+        article(
+          work,
+          name = "zz_kingdom",
+          title = "Kingdoms",
+          kind = "culture",
+          body = "One (work) [[zzbeta2005_kingdom]].\n\nTwo."
+        )
+        article(
+          home,
+          name = "zz_kingdom",
+          title = "Kingdoms",
+          kind = "culture",
+          body = "One [[zzbeta2005_kingdom]].\n\nTwo (home)."
+        )
         val _ = accepted(work.events.delete(CatalogueEvent.Id("zz_event_gone")))
         accepted(
           work.identities.bury(
@@ -519,7 +548,7 @@ final class DataMergePlanReplaySuite extends FunSuite:
             Tombstone(gone.mark.uid, Kind.Goal.record, from, Record.Time.lift.carried(Bundle.Time.now(clock)))
           )
         )
-        source(work, "zzdelta2020_new", "A New Book", 2020, Vector("new at work"), None)
+        source(work, name = "zzdelta2020_new", title = "A New Book", 2020, Vector("new at work"), None)
         addQueue(work, QueueItem.List.Tasks, "a task work added")
         val foundation = new MergeRule.Set.Foundation:
           def detached: Either[Problems, MergeRule.Set.Base] = home.identities
@@ -592,7 +621,10 @@ final class DataMergePlanReplaySuite extends FunSuite:
         val actual = OracleAnswer(names ++ questions).of(200, writeToString(complete)).drop(4)
         assertEquals(actual, golden.stripSuffix("\n"), heading + "\n" + MergeOracleView.rows(core).mkString("\n"))
         val block = s"$heading\n$actual\n"
-        assertEquals(DataOracle.replaySection("data/merge.txt", heading, block), Right(block))
+        assertEquals(
+          DataOracle.replaySection(answer = "data/merge.txt", heading = heading, actual = block),
+          Right(block)
+        )
         assertEquals(planned(Some(resolution)).planHash, result.planHash)
         assertEquals(exported(workBundles) -> exported(homeBundles), before)
       }

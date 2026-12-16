@@ -27,8 +27,8 @@ final class CatalogueReferenceSuite extends FunSuite:
           Schema.Version("116"),
           Id.of[Bundle](UUID(0L, 1L)),
           Bundle.Instance(TestComposition.origin, None),
-          None,
-          None,
+          since = None,
+          asOf = None,
           Vector.empty,
           Bundle.Blobs(Bundle.Blobs.Count(0), Bundle.Bytes(0L)),
           reference

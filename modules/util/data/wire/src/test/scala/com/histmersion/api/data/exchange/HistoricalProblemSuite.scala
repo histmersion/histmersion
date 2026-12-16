@@ -21,10 +21,10 @@ final class HistoricalProblemSuite extends FunSuite:
     val json = """{"text":"ę😀\n\n"}"""
     Vector("Unclassified" -> "Unclassified", "Stored" -> "Unrecognised").foreach { (group, kind) =>
       assertEquals(
-        read(group, kind, json),
+        read(group = group, kind = kind, json = json),
         Some(HistoricalProblem.Data.Message(HistoricalProblem.Text(Merge.Text("ę😀\n\n"))))
       )
-      assertEquals(read(group, kind, json = """{"text":"kept","unexpected":true}"""), None)
+      assertEquals(read(group = group, kind = kind, json = """{"text":"kept","unexpected":true}"""), None)
     }
 
   test("held choices retain their nested conditional payload instead of describing JSON implementation classes"):

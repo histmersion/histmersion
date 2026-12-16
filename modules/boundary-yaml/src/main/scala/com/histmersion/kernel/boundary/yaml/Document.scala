@@ -40,8 +40,8 @@ object Document:
   object Scalar extends Newtype[String, Pure]:
     private[yaml] def read(value: Matchable): Option[Scalar] = value match
       case written: String     => Some(carry(written))
-      case number: JavaNumber => Some(carry(number.toString))
-      case truth: JavaBoolean => Some(carry(truth.toString))
+      case number: JavaNumber  => Some(carry(number.toString))
+      case truth: JavaBoolean  => Some(carry(truth.toString))
       case binary: Array[Byte] => Some(carry(String(binary, StandardCharsets.UTF_8)))
       case _                   => None
 
