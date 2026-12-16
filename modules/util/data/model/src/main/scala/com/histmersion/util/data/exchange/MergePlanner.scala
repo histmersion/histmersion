@@ -91,7 +91,7 @@ object MergePlanner:
     def detached(request: Request): Either[Problems, Detached]
     def materialized(request: Request, detached: Detached): Either[Problems, Input]
 
-  trait Detached
+  trait Detached derives CanEqual
 
   def apply(transactor: SharedTransactor, snapshots: Snapshots): MergePlanner = Implementation(transactor, snapshots)
 

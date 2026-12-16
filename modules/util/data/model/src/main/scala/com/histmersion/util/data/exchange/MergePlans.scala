@@ -20,7 +20,7 @@ object MergePlans:
   trait Reader extends SharedCapability:
     def read[A](input: Bundle.Input^)(work: (Opened^ -> Either[Problems, A])^): Either[Problems, A]
 
-  trait Opened extends SharedCapability:
+  trait Opened extends ImportBindings.Blobs:
     def manifest: Bundle.Manifest
     def entries: Vector[PlanMerge.Entry]
     def problems: Vector[Problems]

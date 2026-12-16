@@ -11,14 +11,17 @@ import util.storage.{Key, Root}
 import scala.caps.SharedCapability
 
 object ImportBindings:
-  final case class Original(root: Root, key: Key, pending: Key, blob: Bundle.Blob)
+  final case class Original(root: Root, key: Key, pending: Key, blob: Bundle.Blob) derives CanEqual
+
+  trait Blobs extends SharedCapability:
+    def blob[A](blob: Bundle.Blob)(work: (Bundle.Input^ -> Either[Problems, A])^): Either[Problems, A]
 
   trait Batch:
     def owner: Contribution.Owner
     def originals: Vector[Original]
 
   trait Preparation extends SharedCapability:
-    def prepare(plan: MergePlanner.Result, creator: Creator): Either[Problems, Batch]
+    def prepare(plan: MergePlanner.Result, creator: Creator, blobs: Blobs^): Either[Problems, Batch]
 
   trait Writer extends SharedCapability:
     def owner: Contribution.Owner
@@ -31,6 +34,6 @@ object ImportBindings:
     ): Either[Problems, Unit]
 
   trait Staging extends SharedCapability:
-    def staged[A](plan: MergePlanner.Result, creator: Creator)(
+    def staged[A](plan: MergePlanner.Result, creator: Creator, blobs: Blobs^)(
         work: (Prepared^ -> Either[Problems, A])^
     )(using Granted.SettingsWrite): Either[Problems, A]
