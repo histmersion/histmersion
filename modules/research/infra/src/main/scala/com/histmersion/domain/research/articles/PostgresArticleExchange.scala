@@ -17,6 +17,14 @@ import util.nonempty.NonEmptyVector
 import com.augustnagro.magnum.sql
 
 final class PostgresArticleExchange extends ArticleExchange.Repository:
+  def removeArticle(uid: Id[Record])(using WriteTx): Either[Problems, Unit] =
+    val _ = sql"DELETE FROM articles WHERE uid = $uid".update.written
+    Right(())
+
+  def removeVersion(uid: Id[Record])(using WriteTx): Either[Problems, Unit] =
+    val _ = sql"DELETE FROM article_versions WHERE uid = $uid".update.written
+    Right(())
+
   def snapshot(using ReadTx): Either[Problems, ArticleExchange.Snapshot] =
     for
       rows <- sql"${ArticleRow.selected} ORDER BY uid".query[ArticleRow.Tuple].rows

@@ -1,6 +1,7 @@
 package com.histmersion
 package domain.research.articles
 
+import domain.kernel.creator.Creator
 import domain.kernel.database.{ReadTx, Transactor, WriteTx}
 import domain.kernel.entity.Id
 import domain.kernel.grant.Granted
@@ -22,8 +23,17 @@ trait ArticleExchange:
   def retained(version: ArticleExchange.Version)(using Granted.ResearchWrite): Either[Problems, Unit]
   def aliased(alias: ArticleExchange.Alias)(using Granted.ResearchWrite): Either[Problems, Unit]
   def linked(slug: Slug, links: Set[Article.Link])(using Granted.ResearchWrite): Either[Problems, Unit]
+  def imported(change: ArticleExchange.Import, creator: Creator)(using Granted.SettingsWrite): Either[Problems, Unit]
 
 object ArticleExchange:
+  enum Import:
+    case Stored(article: Article, expected: Option[Article.Time])
+    case Retained(version: Version)
+    case Aliased(alias: Alias)
+    case Linked(slug: Slug, links: Set[Article.Link])
+    case RemovedArticle(uid: Id[Record])
+    case RemovedVersion(uid: Id[Record])
+
   final case class Derivation(articles: ArticleExchange, sources: SourceService, transaction: SharedTransactor):
     def rebuilt(using Granted.ResearchWrite): Either[Problems, Unit] = transaction.atomically {
       for
@@ -59,6 +69,8 @@ object ArticleExchange:
     def retain(version: Version)(using WriteTx): Either[Problems, Unit]
     def alias(alias: Alias)(using WriteTx): Either[Problems, Unit]
     def link(slug: Slug, links: Set[Article.Link])(using WriteTx): Either[Problems, Unit]
+    def removeArticle(uid: Id[Record])(using WriteTx): Either[Problems, Unit]
+    def removeVersion(uid: Id[Record])(using WriteTx): Either[Problems, Unit]
 
   def apply(transactor: Transactor, repository: Repository): ArticleExchange = Implementation(transactor, repository)
 
@@ -72,6 +84,18 @@ object ArticleExchange:
       transactor.write(repository.alias(alias))
     def linked(slug: Slug, links: Set[Article.Link])(using Granted.ResearchWrite): Either[Problems, Unit] =
       transactor.write(repository.link(slug, links))
+
+    def imported(change: Import, creator: Creator)(using Granted.SettingsWrite): Either[Problems, Unit] =
+      val _ = creator
+      transactor.write {
+        change match
+          case Import.Stored(article, expected) => repository.store(article, expected)
+          case Import.Retained(version)         => version.checked.flatMap(_ => repository.retain(version))
+          case Import.Aliased(alias)            => repository.alias(alias)
+          case Import.Linked(slug, links)       => repository.link(slug, links)
+          case Import.RemovedArticle(uid)       => repository.removeArticle(uid)
+          case Import.RemovedVersion(uid)       => repository.removeVersion(uid)
+      }
 
   final class InMemory(state: SharedState[ResearchState]) extends ArticleExchange:
     def snapshot: Either[Problems, Snapshot] =
@@ -102,6 +126,9 @@ object ArticleExchange:
         )
 
     def stored(article: Article, expected: Option[Article.Time])(using Granted.ResearchWrite): Either[Problems, Unit] =
+      store(article, expected)
+
+    private def store(article: Article, expected: Option[Article.Time]): Either[Problems, Unit] =
       state.joined {
         val kept = state.get()
         val current = kept.articles.values.find(_.uid == article.uid)
@@ -120,7 +147,9 @@ object ArticleExchange:
           moved.map(value => state.set(value.modify(_.articles).using(_.updated(article.slug, carried))))
       }
 
-    def retained(version: Version)(using Granted.ResearchWrite): Either[Problems, Unit] = state.joined {
+    def retained(version: Version)(using Granted.ResearchWrite): Either[Problems, Unit] = retain(version)
+
+    private def retain(version: Version): Either[Problems, Unit] = state.joined {
       version.checked.flatMap { _ =>
         val kept = state.get()
         kept.articles.values.find(_.uid == version.articleUid) match
@@ -149,7 +178,9 @@ object ArticleExchange:
       }
     }
 
-    def aliased(alias: Alias)(using Granted.ResearchWrite): Either[Problems, Unit] = state.joined {
+    def aliased(alias: Alias)(using Granted.ResearchWrite): Either[Problems, Unit] = aliasing(alias)
+
+    private def aliasing(alias: Alias): Either[Problems, Unit] = state.joined {
       val kept = state.get()
       kept.articles.values.find(_.uid == alias.articleUid) match
         case None          => Left(NonEmptyVector.one(Bundle.Refused.ConcurrentSnapshot))
@@ -166,9 +197,53 @@ object ArticleExchange:
     }
 
     def linked(slug: Slug, links: Set[Article.Link])(using Granted.ResearchWrite): Either[Problems, Unit] =
+      link(slug, links)
+
+    private def link(slug: Slug, links: Set[Article.Link]): Either[Problems, Unit] =
       state.joined {
         if !state.get().articles.contains(slug) then Left(NonEmptyVector.one(Article.Problem.Missing(slug)))
         else
           val _ = state.updateAndGet(_.modify(_.links).using(_.filterNot(_.from == slug) ++ links))
           Right(())
       }
+
+    def imported(change: Import, creator: Creator)(using Granted.SettingsWrite): Either[Problems, Unit] =
+      val _ = creator
+      change match
+        case Import.Stored(article, expected) => store(article, expected)
+        case Import.Retained(version)         => retain(version)
+        case Import.Aliased(alias)            => aliasing(alias)
+        case Import.Linked(slug, links)       => link(slug, links)
+        case Import.RemovedArticle(uid)       =>
+          state.joined {
+            val kept = state.get()
+            kept.articles.values.find(_.uid == uid) match
+              case None          => Right(())
+              case Some(article) =>
+                kept.deleted(article.slug).map { (next, _) =>
+                  state.set(
+                    next
+                      .modify(_.versionMarks)
+                      .using(
+                        _.filterNot((id, _) =>
+                          kept.versions.exists(saved => saved.id == id && saved.version.slug == article.slug)
+                        )
+                      )
+                      .modify(_.aliasTimes)
+                      .using(_.filter((alias, _) => next.aliases.contains(alias)))
+                  )
+                }
+          }
+        case Import.RemovedVersion(uid) =>
+          state.joined {
+            val kept = state.get()
+            val removed = kept.versionMarks.collect { case (id, mark) if mark.uid == uid => id }.toSet
+            state.set(
+              kept
+                .modify(_.versions)
+                .using(_.filterNot(saved => removed(saved.id)))
+                .modify(_.versionMarks)
+                .using(_ -- removed)
+            )
+            Right(())
+          }
