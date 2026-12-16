@@ -1,0 +1,1 @@
+{"body":"","method":"GET","path":"/api/goals/zzm9_capture","response":"{\"problems\":[{\"group\":\"NotFound\",\"case\":\"Entity\",\"data\":{\"typeName\":\"Goal.Slug\",\"key\":\"zzm9_capture\"},\"text\":\"no goal slug 'zzm9_capture'\"}],\"code\":\"not_found\"}","status":404}

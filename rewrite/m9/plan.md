@@ -102,7 +102,7 @@ loosening stops for the owner. This planning task changes no such file or rule.
 - Workers/forks/resources belong to a generation's scoped runtime. Reload retains in-flight generation state;
   restore fences earlier work and discards stale queued references. No direct threads/processes/files/HTTP in
   feature code, global clock, sleep, mutable shared holder, unsafe capture escape or copied master exception.
-- Oracle answers remain unchanged. No update environment, blanket normalization or manufactured final rows.
+- After the owner-authorized S0 recapture (Q4), oracle answers remain unchanged. No update environment, blanket normalization or manufactured final rows.
   Existing sanctioned migration differences need a narrow assertion alongside the original answer. Kindlings
   and Hearth gaps are fixed upstream; failed proofs, warnings or canaries are never suppressed.
 - All tests use isolated databases on port 55473 with names ending `_test`; reject every other target before
@@ -179,7 +179,7 @@ attribution; S6 reserves before each call (Q2), S7 fences and stops on lease los
 atomic final decisions (Q7), retaining original answers with separate intended-difference assertions.
 S7/S11–S13 test configured least-privilege system roles (Q5) and propose concrete defaults when needed.
 S2/S6/S8/S10–S13 execute their selected Q6 checks in §6.1; S15 requires all of them before cut-over.
-S0 reports every fresh-run discrepancy for the owner's decision (Q4) without changing frozen answers.
+S0 applies Q4's owner decision of 2026-12-16: current master supplies every M9 reference answer.
 
 S11 also executes the `SchedulerRunSuite` legacy `goal_schedules` conversion: paused watchers retain
 cron, sweeps, budget and next firing, with one recorded conversion and no spending on deployment.
@@ -205,7 +205,8 @@ abbreviates long text. It omits `source_chunks`, catalogue/map tables, `instance
 It therefore does not prove complete state, deletions, stable identity, raw bytes or causal replay.
 
 S0 runs the original suites on the pinned current master, using only guarded scratch targets and scripted
-providers/processes; original comparison enabled, updates disabled. It records exact suite/test/section
+providers/processes; per-test transcript comparisons run after the suites, updates disabled. Other original
+assertions stay enabled. Credential redaction precedes every artifact write. It records exact suite/test/section
 ownership, ordered requests/responses, model messages/tool calls/schema/usage/failures, fake runtime argv,
 sanitized environment and stream events, clock/ID inputs, source/definition/prompt fingerprints and fixture
 hashes. Retain one compact initial scenario input and replay causally through owner services; no committed
@@ -219,8 +220,9 @@ unique ownership; later slices execute actual production services and compare th
 A block spanning several slices stays `notYet` until every dependency executes. Copying an answer or comparing
 only an owner's projection is insufficient. New operation captures fill gaps for goals/queues/scratch/REST
 refusals not covered by transcripts, using current master and the same provenance discipline. New captures
-supplement frozen answers; if #67 reveals a mismatch, attach the exact discrepancy for Q4 before changing
-any expectation. Neither this plan nor the presence of old transcripts claims the recapture already passed.
+supplement the current-master answers selected in Q4. The recapture replaces all 191 original blocks and adds
+the three tests absent from the old frozen answers. Neither this plan nor the presence of transcripts claims
+complete causal capture or production equivalence; the remaining gates are reported in [capture.md](capture.md).
 
 ## 4. Laws, capabilities and proofs
 
@@ -287,7 +289,7 @@ accepts Q2, Q3, Q7 and Q6's additions. These decisions select behavior; they con
 | **Q1 — Attribution** | **Yes, master's full model.** Thread transport and creator through the registry and owner services; keep provenance separate from permission grants. Restore ADR 0029's unattributed REST/MCP default, explicit manual CLI/web and checked `createdBy`/`via`. Preserve existing record creators, nested agent null/absence semantics, bundle provenance, answer-producing model and master's replay/proposer and resumed-checkpoint run-level fallbacks. Invalid partial names/via refuse atomically. S1 closes held M5/M7 SQL/Markdown comparisons without dropping creator fields |
 | **Q2 — Budgets** | **Reserve before each call.** Reserve a conservative provider-enforceable upper bound across every applicable run/model/window cap before dispatch, settle actual usage and release unused reservation; refuse a call without a defensible bound. S6 proves concurrent reservation/settlement and tests token/cache/cost rounding, unknown/failed-call accounting and plan readings' external uncertainty. Preserve manual paid-fallthrough consent. The difference from master's one-call overshoot is accepted; no claim about a subscription's unknowable remaining balance follows |
 | **Q3 — Lease loss** | **Fence and stop.** No new admission, invalidate old write authority and stop owned processes/scopes with bounded grace; reconcile under the new lease before resume. Master's `AgentLease.claim` logs loss, and its start callback does not establish this guarantee. S7 proves races with fake clocks and two holders, including delayed results, reload and restore, and compares raw publication state alongside unchanged answers. The difference is accepted |
-| **Q4 — Oracle drift** | **Report the discrepancy; the owner decides.** Keep every frozen answer unchanged. Attach a separately generated current-master capture, exact discrepancy, revisions, artifact hashes and raw-state comparison; no silent re-record or added normalizer. S0 cannot declare that block captured/passing until the owner resolves it |
+| **Q4 — Oracle drift** | **Owner decision, 2026-12-16: current master is the reference for M9.** Re-record all 191 original automation blocks and the three tests without frozen answers from current master (`411ba5c21f77bb722d9e4423279904fb4d9ef256`). Replace the old answers; retain them only in git history. Redact credentials before capture writes and refuse unredacted run tokens. Compare each test after the run so a mismatch cannot skip its suite. Keep causal capture gaps explicit and every production section `notYet` until its implementation replays the reference |
 | **Q5 — Unattended permissions** | **Least-privilege configured system roles.** Restrict each role to its contributor's declared owner operations, with no inherited administrator key and refusal when authority is missing. Starting-person runs retain the intersection required by design/agents; test reload/revocation for resumed runs/tokens. Propose concrete defaults and their migration surface to the owner when S7/S11–S13 need them, before activation; the principle is decided, the defaults are not |
 | **Q6 — Parity+** | **All of them.** M9 includes #121, #124–#129, #131, #148, #72, #11 and #116, and #130 before cut-over. The ownership/check table below is mandatory slice evidence. Audit each against current master first; retain implemented behavior and prove additions separately alongside unchanged frozen answers. After-cut-over #48/#82/#95 and D18 runtime adoption stay after as already planned |
 | **Q7 — Approvals** | **Atomic final decision.** Publish the final decision atomically with transactional owner effects, locking/claiming the open row inside the same short transaction; preserve failed outcomes without exposing approved as an intermediate claim. Blocking approvals remain decisions whose resumed run performs the continuation. S8 proves the terminal transition table and raw stored state under crash/race/effect failure. Specify crash recovery for nontransactional effects before enabling them; an adopted-schema gap goes to the owner rather than a hidden pending state. The difference is accepted |
@@ -340,7 +342,7 @@ and no dry view mutates its own future scheduling inputs.
 
 | risk or unresolved fact | required control and owner slice |
 |---|---|
-| Existing transcripts are normalized deltas, gated and potentially stale; #67 has no fresh evidence here | S0 complete causal capture and executable ownership, unchanged answers, exact discrepancies to Q4; missing capture is a blocker for affected equivalence, never permission to invent it |
+| Stored transcripts are normalized deltas and can be stale; Q4 now selects fresh current-master answers | S0 complete causal capture and executable ownership against the re-recorded answers; independent state, clock, identity and byte checks remain required. Missing causal capture blocks affected equivalence, never permitting invented inputs |
 | Allowance/billing truth differs from local admission, especially concurrent calls and personal-plan readings | Q2 and S6 atomic conservative reservation with explicit uncertainty; proof is of the admission model, real provider responses/charges need scripted protocol and fault evidence |
 | Crash after external call or owner effect but before checkpoint | S7/S8/S11 replay/idempotence/fault windows and transactional owner publication; never promise exactly-once external billing. A required new durable mechanism that cannot fit the adopted schema goes to migration §3/owner |
 | Master's subject approval publishes an approved claim before effect settlement, which can later become failed | Q7/S8 atomic final publication and owner effect/failure contracts; do not prove a terminal-state table while the repository can leave that state |
@@ -357,5 +359,5 @@ then uncached `<project>/testOnly *` and `architecture/testOnly *`, the tracked
 Final acceptance requires cache-off verification, tool-grant/canary/integrity jobs, all contracts and original
 oracles, native server/CLI plus six provider/runtime plugins, plugin-template check, restored-copy write/read
 and latency evidence and required CI on the head. List exact commands/revisions/counts and any failure;
-no database suite skipped. This plan commits documents only, without capturing answers, selecting owner
-decisions, changing code/enforcement, contacting providers or promoting an existing ledger row.
+no database suite skipped. The S0 implementation and fresh recording selected by the owner are described
+in [capture.md](capture.md); no production ledger row is promoted by the presence of that evidence.
