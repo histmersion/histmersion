@@ -46,7 +46,13 @@ final class McpContractSuite extends FunSuite:
   test(
     "tools/list differs from master's for the instance, settings, personal, library, periods, places, events, gazetteer, jobs and evidence tools only where named"
   ):
-    assertEquals(differences(master = tools(master), next = tools(listed)).sorted, differs.keys.toVector.sorted)
+    val actual = differences(master = tools(master), next = tools(listed)).sorted
+    val expected = differs.keys.toVector.sorted
+    assertEquals(
+      actual,
+      expected,
+      s"unexpected: ${actual.diff(expected).mkString(", ")}; missing: ${expected.diff(actual).mkString(", ")}"
+    )
 
   test("a tool master offered opens with master's description, up to its first dash, unless named as reworded"):
     val before = descriptions(master)
@@ -144,6 +150,10 @@ object McpContractSuite:
     "backup: only next offers it" -> "M8 S2 registers backup creation; the frozen master excerpt predates data operations",
     "backup_status: only next offers it" -> "M8 S2 projects the shared backup status operation onto MCP",
     "backups: only next offers it" -> "M8 S2 lists archives; binary downloads remain explicitly excluded from MCP",
+    "merge_plan: only next offers it" -> "M8 S7 projects read-only kept-bundle planning through its shared operation",
+    "merge_resolutions: only next offers it" -> "M8 S7 projects YAML resolution parsing through its shared operation",
+    "merge_session: only next offers it" -> "M8 S7 exposes saved resolution reads; revision-checked writes remain REST and CLI",
+    "merges: only next offers it" -> "M8 S7 restores master's read-only history tool, absent from this frozen M2 excerpt",
     "vacuum: only next offers it" -> "M8 S3 registers vacuum; the frozen master excerpt predates maintenance operations",
     "maintenance_status: only next offers it" -> "M8 S3 exposes the requested maintenance status without a write grant",
     "event_catalogues: only next offers it" ->
