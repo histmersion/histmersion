@@ -53,11 +53,14 @@ final class Tool private (
         )
         val body = command.body match
           case Command.Body.Json => arguments.hcursor.downField(Tool.bodyField).focus.map(_.noSpaces)
-          case Command.Body.Text => arguments.hcursor.downField(Tool.bodyField).focus.map(_.noSpaces)
+          case Command.Body.Text => arguments.hcursor.downField(Tool.bodyField).as[String].toOption
           case Command.Body.Empty | Command.Body.Binary => None
         val headers = original.headers.filterNot(header =>
           header.is(HeaderNames.ContentType) || header.is(HeaderNames.ContentLength)
-        ) ++ body.map(_ => Header.contentType(MediaType.ApplicationJson))
+        ) ++ body.map(_ =>
+          Header.contentType(if command.body == Command.Body.Text then MediaType.TextPlain
+          else MediaType.ApplicationJson)
+        )
         val forwarded = original.withOverride(
           methodOverride = Some(Command.sent(command.method)),
           uriOverride = Some(original.uri.withPath(segments).withParams(query)),

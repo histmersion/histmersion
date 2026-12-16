@@ -22,7 +22,7 @@ import util.nonempty.NonEmptyVector
 import io.circe.Json
 import munit.FunSuite
 import sttp.model.{Method, QueryParams, Uri}
-import sttp.tapir.{path, query, AttributeKey}
+import sttp.tapir.{path, query, stringBody, AttributeKey}
 import sttp.tapir.model.{ConnectionInfo, ServerRequest}
 
 final class ToolSuite extends FunSuite:
@@ -83,6 +83,28 @@ final class ToolSuite extends FunSuite:
 
   test("the tools are the operations that offer MCP, named by their ids"):
     assertEquals(registry.tools[Probe](catalogue, Tool.Rendering.json).map(_.name), Vector(Operation.Id("mcp_only")))
+
+  test("a text-body tool forwards the literal document with its text content type"):
+    val text = new Catalogue[Probe]:
+      def operations: Vector[Catalogue.Declared[Probe, ?, ?]] = Vector(declare(Probe.Everywhere))
+      def operation[I, O](declared: Probe[I, O]): Operation[I, O] = declared match
+        case Probe.Everywhere =>
+          Operation(
+            Operation.Id("text"),
+            Operation.Summary("read text"),
+            Surfaces.All,
+            Exchange.post(Input.body(stringBody).map(_ => ())(_ => "").at("api", "text"), Output.empty)
+          )
+        case Probe.McpOnly => catalogue.operation(declared)
+    val document = "resolve: {}\ntexts:\n  O-one: |\n    ę😀\n"
+    val forwarded = registry
+      .tools[Probe](text, Tool.Rendering.json)
+      .head
+      .request(original, Json.obj("body" -> Json.fromString(document)))
+      .fold(result => fail(result.toString), identity)
+    assertEquals(forwarded.body, Some(document))
+    assertEquals(forwarded.asked.body, Some(document))
+    assertEquals(forwarded.request.header("Content-Type"), Some("text/plain"))
 
   test("a tool is described by its catalogue's guidance, else by its summary"):
     assertEquals(tool.description, "offered to MCP only")
