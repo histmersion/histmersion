@@ -16,4 +16,4 @@ trait PlanRules extends SharedCapability:
   def materialized(request: MergePlanner.Request, detached: PlanRules.Detached): Either[Problems, PlanRun]
 
 object PlanRules:
-  trait Detached
+  trait Detached derives CanEqual

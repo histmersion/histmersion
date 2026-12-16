@@ -198,6 +198,13 @@ final class StoredBundles(
               def manifest: Bundle.Manifest = value
               def entries: Vector[PlanMerge.Entry] = captured
               def problems: Vector[Problems] = verified.problems
+              def blob[A](blob: Bundle.Blob)(work: (Bundle.Input^ -> Either[Problems, A])^): Either[Problems, A] =
+                val key = Text.key(codec.blobPath(blob.sha256))
+                staged.stat(key).flatMap {
+                  case Some(stat) if Number.count(stat.size) == Number.size(blob.bytes) =>
+                    StoredBundles.this.opened(staged, key)(work)
+                  case _ => refused(Bundle.Refused.MissingBlob(blob.sha256))
+                }
               def texts(digests: Set[Bundle.Digest]): Either[Problems, Map[Bundle.Digest, Diff3.Text]] =
                 digests.toVector.sorted.foldLeft[Either[Problems, Map[Bundle.Digest, Diff3.Text]]](Right(Map.empty)) {
                   (done, digest) =>
@@ -541,6 +548,7 @@ object StoredBundles:
       def next(): Either[Problems, Option[Content]] = parts.next().map(_.map(Content.ofVector))
 
   private object Number extends Newtype[Long, Pure]:
+    def count(value: Files.Count): Long = unwrap(lift.carried(value))
     def chunk(chunk: Bundle.Chunk): Files.Count = Files.Count.lift.carried(carry(Bundle.Chunk.count(chunk).toLong))
     def size(bytes: Bundle.Bytes): Long = unwrap(lift.carried(bytes))
     def bytes(size: Long): Bundle.Bytes =
