@@ -5706,3 +5706,196 @@ target/m7-s10-s9-backup.sha256
 
 This set contains only files created during this task. Pre-existing S10 pure
 plan logs and the pinned master worktree are outside the deletion set.
+
+## Area-owned migrations and finalized S9 latency (2026-12-16)
+
+### Separate enforcement prerequisite and rebase
+
+`area-migrations` starts at `next-base` (`3ef1e9017d`) and ends at signed commit
+`7e34f850ca`, **Discover area-owned migrations in the runtime index**. Its exact
+file map, checks and corrected failed attempts are recorded in
+[the enforcement evidence](../area-migrations.md). It discovers all infra migration
+resources, carries their SQL into bootstrap managed resources, orders versions
+numerically, retains the adopted pins and rejects duplicate versions, missing pins,
+non-infra ownership and new sequence gaps. All eight build canaries passed.
+
+`m7-s9` was rebased onto that prerequisite. The old geometry-enforcement commit
+`74664015b8` was already present in `next-base`; its redundant replay was dropped,
+preserving the newer console documentation. The rebased S9 head before this task's
+schema change was `b54f9e490f`. No additional enforcement edit belongs to S9.
+Nothing is pushed or landed; the no-push instruction leaves the enforcement PR's
+remote CI and landing to the owner before S9 is published above it.
+
+### Library-owned V117 and restored data
+
+Signed commit `6457ce437b`, **Cover placed finding identities for cold hover counts**,
+owns one file:
+`modules/library/infra/src/main/resources/db/migration/V117__library_placed_finding_indexes.sql`.
+It adds `finding_places(place_id, finding_id)` and `findings(id) INCLUDE (citekey)`.
+V117 applied through the runtime migrator on the restored copy in 4,334 ms. The two
+indexes occupy 164,397,056 and 1,146,880 bytes respectively. Applied SQL and the
+seven adopted pins are unchanged thereafter.
+
+Exactly one restored database, `histmersion_m7_s9_index_test` on loopback port 55473,
+was used. The archive is `histmersion-20261215T025420Z.dump`, SHA-256
+`906a4631a4965f17c480032deaf1cfe1c3dff257a337bba38229b06dec5a895e`.
+The 10 GiB restore reserve was never lowered. Restoration took 1,034.426 seconds,
+produced no diagnostics, and left 43,659,468,800 bytes free from 65,557,209,088 before
+the restore. Initial database size was 19,055,572,671 bytes; after migration and the
+proof it was 19,227,629,247 bytes. `ANALYZE` ran on this copy.
+
+The density remains 26,349 assets, 4,841 display links, zero semantic links and
+60,800 checks, with 6,078,153,574 original bytes and 172,588,613 thumbnail bytes.
+The library has 17,086 findings and 1,865,745 finding/place links. All twenty benchmark
+places retain the same complete four-count answers across migration. An observed
+1,005-finding plan uses `findings_id_citekey` with zero
+heap fetches and 2,011 buffer hits, versus the previous primary-key scan's 3,015 hits.
+The old narrow place index remains selected in that plan; selection of the new
+place/finding index is not claimed. No planner hint or index outside a migration is used.
+
+### A missing production restore step in the benchmark runner
+
+The index alone did not pass the first fresh-process cohort. The externally restored
+copy had `random_page_cost=4` and `plan_cache_mode=auto`; the dump does not carry the
+database-level settings. Cold hover p95 was **581.383 / 444.719 / 430.720 ms** in the
+three processes, with pooled p95/max **581.365 / 1,069.819 ms**. These failures remain
+recorded as the unfinalized-copy cohort; they are not discarded or pooled into the
+accepted cohort. The SQL observer accounts for most of their slow request time.
+
+Master's `Db.databaseSettings` specifies `1.1` and `force_custom_plan`. Next already
+reapplies these settings, renews pools and query grants, and checks its retained lock
+in `Database.restored`. The benchmark runner previously called only `migrate()`.
+It now invokes that existing production finalizer under retained ownership and
+exclusive access before serving. Only the isolated copy's database settings change;
+no server-wide or role-wide optimizer setting changes.
+
+`media-restored-latency.py` now refuses a copy lacking those production restore
+settings before reading targets and records the settings in every result. Two new
+tests cover the guard and its ordering. The runner retains its assertion of zero
+application SQL/service reads at HTTP readiness; no counter reset or application
+warmup was added. This is a restore-lifecycle correction, not evidence that the full
+improvement comes from the indexes alone.
+
+### Three finalized fresh processes
+
+Runtime is pinned GraalVM Java 25.0.5.1, sbt 2.1.2 and Scala 3.10.2-RC2 on 14 logical
+CPUs. Each process runs twenty distinct populated place, event and source targets,
+including twenty hovers, and 68 density/filter/zoom tile cases. Each case then runs
+twenty warm samples with unchanged status, MIME, ETag and body SHA-256. Cold status,
+MIME, cache policy, ETag, length and digest also match across the three processes.
+Cold means the first request
+for each distinct case after HTTP/database readiness; there is no OS/page-cache eviction.
+SQL plan diagnostics ran separately from these timed HTTP cohorts.
+
+| Fresh process | Cold hover p50 / p95 / max ms | Warm hover p95 ms |
+|---|---|---:|
+| 1 | 10.399 / 34.445 / 73.716 | 10.557 |
+| 2 | 7.310 / 12.857 / 39.581 | 10.847 |
+| 3 | 8.974 / 13.324 / 55.291 | 23.592 |
+
+All three processes pass every card-kind and tile cold/warm p95 check. End load
+averages (one minute) were 6.357, 5.237 and 15.756. The accepted pooled distributions
+are below; percentiles per process above remain the independent repeat checks.
+
+| Kind | Cold samples; p50 / p95 / max ms | Warm samples; p50 / p95 / max ms |
+|---|---|---|
+| Place card | 60; 4.401 / 11.578 / 94.616 | 1,200; 3.592 / 7.280 / 82.669 |
+| Place hover | 60; 8.742 / 34.445 / 73.716 | 1,200; 7.969 / 12.462 / 138.997 |
+| Event card | 60; 5.602 / 31.808 / 115.782 | 1,200; 4.965 / 8.126 / 17.001 |
+| Source card | 60; 3.861 / 19.686 / 38.314 | 1,200; 3.372 / 11.867 / 19.996 |
+| Tiles | 204; 2.342 / 17.885 / 140.120 | 4,080; 1.147 / 3.132 / 55.179 |
+
+The isolated warm hover maximum of 138.997 ms is retained; the acceptance claim is
+the requested p95 bound, not an all-request maximum bound.
+
+### Concurrent writes and full byte audits
+
+The finalized third process runs the existing three-phase stress proof with 200
+measured metadata patches per write phase and twenty complete audits per audit phase.
+Each write phase restores the original caption in request 201 and verifies the
+5,255,970-byte figure's original byte digest. All reader statuses are 200, and writes
+invalidate the world tile. No concurrent reader maximum exceeds 100 ms.
+
+| Phase | Samples per endpoint | Tile p50 / p95 / max ms | Hover p50 / p95 / max ms |
+|---|---:|---|---|
+| Writes only | 698 | 1.942 / 16.819 / 47.089 | 7.798 / 10.182 / 37.822 |
+| Full hash audits only | 11,712 | 1.062 / 1.441 / 5.550 | 6.020 / 6.964 / 15.667 |
+| Both, whole phase | 11,104 | 0.981 / 1.392 / 32.208 | 5.743 / 7.430 / 24.251 |
+| Requests wholly within both active workers | 813 tile; 814 hover | 1.172 / 16.636 / 32.208 | 6.508 / 8.078 / 16.114 |
+
+Metadata-patch p50/p95/max is **45.957 / 54.096 / 185.911 ms** in the write-only phase
+and **47.017 / 48.762 / 60.789 ms** while audits overlap. The remaining 185.911 ms
+writer maximum is reported, not classified as outside-request contention.
+
+Audits take 84.471 seconds alone and 81.154 seconds in the mixed phase. A database
+activity snapshot observes the separate full-hash audit session waiting on
+`IO / DataFileRead`. That work is outside the foreground requests, but no exclusion
+or contention explanation is needed to make their measured maxima pass: they are
+already below 100 ms. Twenty audit-only passes preserve complete row hashes. The
+mixed passes preserve the other owned tables' hashes and asset row/byte totals;
+the write probes independently verify the figure's original bytes and caption.
+
+The three finalized server JVMs are distinct and all exit successfully. The sole
+restored copy is dropped after all clients close. A final port-55473 database-name
+query finds no `histmersion_m7_*_test` copy; disk headroom returns to about 59 GiB.
+
+### Validation and final commit file map
+
+| Selection | Executed cases | Result |
+|---|---:|---|
+| Root `Test/compile` after rebase and V117 | — | Passed |
+| Migration and maintenance suites | 9 | Passed |
+| Library finding selections, including both twins | 17 | Passed |
+| Catalogue place/map-tile selections, including both twins | 97 | Passed |
+| Server media replay, target facts, worker startup and readiness | 15 | Passed |
+| Architecture | 24 | Passed |
+| Complete server card/tile selections, including both card twins | 38 | Passed |
+| Area-inclusion fixture with real V117 and temporary V118/V119 | 1 end-to-end fixture | Passed |
+| Updated benchmark runner `server/Test/compile` | — | Passed |
+| Maintenance/pool-renewal rerun after finalizer change | 5 | Passed |
+| Restored-tool Python selection after the guard tests | 49 | Passed |
+| Final root `Test/compile` after the harness change | — | Passed |
+| Final architecture rerun | 24 | Passed |
+| Final canonical `histmersion/check` comment gate | — | Passed |
+| Final format check with the changed files staged | — | Passed, including the unparseable-source canary |
+| Import audit of the changed runner Scala source | 1 source | Passed; zero changes required |
+| `git diff --cached --check` | — | Passed |
+
+No selection above has a failed or ignored case. The enforcement prerequisite's
+135-case Scala matrix, five reusable migration fixtures, eight build canaries,
+import audit and staged formatting are recorded separately in its evidence file.
+
+The final harness/evidence commit's proposed subject is **Finalize restored media
+databases before latency measurements**. Its files are:
+
+- `modules/server/src/test/scala/com/histmersion/server/mediaRestoredServer.scala`:
+  call the existing production restore finalizer before zero-read readiness.
+- `scripts/dev/media-restored-latency.py`: validate and record production restore settings.
+- `scripts/dev/tests/test_media_restored_latency.py`: guard and pre-target-read regression cases.
+- `rewrite/m7/acceptance.md`: this evidence, failed cohort, limits and file map.
+
+The Kindlings gaps and M9 hold remain unchanged. No master answer, oracle capture,
+snapshot, dependency, compiler-plugin source, canary source or additional enforcement
+file changes. No remote PR update or CI result is claimed.
+
+### Cleanup and signature-verification limits
+
+Database cleanup passed as recorded above. File cleanup remains blocked by automatic
+approval review: wildcard requests, the explicit elevated retry, and a narrower
+verified list of ordinary files all return `Rejected("approval request failed")`,
+without a further reason. No alternate deletion mechanism is used. The verified
+remaining sets are the prior 121 files (5,859,604 bytes, patterns listed in the
+preceding cleanup section) and 32 files under `target/area-migrations-*` (1,213,072
+bytes): 153 files and 7,072,676 bytes in total. Build products and the pre-existing
+pinned master worktree are outside those deletion sets.
+
+Commits are made with `-S` and contain PGP signature headers. Cryptographic
+verification cannot complete in this sandbox: GPG cannot open `trustdb.gpg`
+(`Operation not permitted`), and the elevated verification attempt is rejected with
+`Rejected("approval request failed")`. An optional build-thread diagnostic likewise
+fails with `java.io.IOException: Operation not permitted`; its elevated retry has
+the same approval-review rejection. Neither diagnostic is reported as a passed check.
+
+No owner rule change is requested. Publishing and landing the enforcement prerequisite
+before S9, and removing the blocked scratch files, remain owner-side actions under
+the no-push instruction and the approval-review failure respectively.

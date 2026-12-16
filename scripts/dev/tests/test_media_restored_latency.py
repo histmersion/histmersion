@@ -1,4 +1,5 @@
 import io
+import json
 from pathlib import Path
 import runpy
 import unittest
@@ -27,7 +28,7 @@ class MediaRestoredLatency(unittest.TestCase):
 
     def test_freshness_refuses_a_process_that_already_read_sql(self):
         selected = {kind: list(range(20)) for kind in ("place", "event", "source")}
-        with patch.dict(self.tool["benchmark"].__globals__, {"inputs": lambda *_: selected, "require_server": lambda *_: None}), patch.dict(self.tool["READ"], {"metrics": lambda _: [1, 0, 0, 0, 0, 0, 0]}):
+        with patch.dict(self.tool["benchmark"].__globals__, {"inputs": lambda *_: selected, "require_server": lambda *_: None, "restore_settings": lambda *_: {}}), patch.dict(self.tool["READ"], {"metrics": lambda _: [1, 0, 0, 0, 0, 0, 0]}):
             with self.assertRaisesRegex(ValueError, "fresh process"):
                 self.tool["benchmark"]("unused", "one_test", 18080, 20)
 
@@ -40,7 +41,7 @@ class MediaRestoredLatency(unittest.TestCase):
 
     def test_twenty_distinct_targets_are_required_for_each_card_kind(self):
         selected = {"place": list(range(20)), "event": list(range(19)), "source": list(range(20))}
-        with patch.dict(self.tool["benchmark"].__globals__, {"inputs": lambda *_: selected, "require_server": lambda *_: None}):
+        with patch.dict(self.tool["benchmark"].__globals__, {"inputs": lambda *_: selected, "require_server": lambda *_: None, "restore_settings": lambda *_: {}}):
             with self.assertRaisesRegex(ValueError, "twenty distinct"):
                 self.tool["benchmark"]("unused", "one_test", 18080, 20)
 
@@ -50,6 +51,21 @@ class MediaRestoredLatency(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "only on next"):
                 tool["serve"]("master", "one_test", profile=True)
             launch.assert_not_called()
+
+    def test_measurements_require_production_restore_settings(self):
+        expected = {"random_page_cost": "1.1", "plan_cache_mode": "force_custom_plan"}
+        with patch.dict(self.tool["restore_settings"].__globals__, {"sql": lambda *_: json.dumps(expected)}):
+            self.assertEqual(self.tool["restore_settings"]("unused", "one_test"), expected)
+        for settings in ({"random_page_cost": "4", "plan_cache_mode": "auto"}, dict(expected, plan_cache_mode="auto"), dict(expected, random_page_cost="4"), {}):
+            with patch.dict(self.tool["restore_settings"].__globals__, {"sql": lambda *_: json.dumps(settings)}):
+                with self.assertRaisesRegex(ValueError, "production restore finalization"):
+                    self.tool["restore_settings"]("unused", "one_test")
+
+    def test_unfinalized_copy_is_refused_before_target_reads(self):
+        with patch.dict(self.tool["benchmark"].__globals__, {"require_server": lambda *_: None, "sql": lambda *_: '{"random_page_cost":"4","plan_cache_mode":"auto"}'}) as scope, patch.dict(self.tool["READ"], {"metrics": lambda _: self.fail("metrics read before restore validation")}):
+            with patch.dict(scope, {"inputs": lambda *_: self.fail("targets read before restore validation")}):
+                with self.assertRaisesRegex(ValueError, "production restore finalization"):
+                    self.tool["benchmark"]("unused", "one_test", 18080, 20)
 
     def test_http_and_sql_cannot_use_different_copies(self):
         with patch("urllib.request.urlopen", return_value=io.BytesIO(b"other_test")):

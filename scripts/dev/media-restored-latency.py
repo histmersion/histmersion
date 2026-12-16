@@ -39,6 +39,13 @@ def require_server(database, port):
             raise ValueError("HTTP and SQL must use the same restored copy")
 
 
+def restore_settings(binary, database):
+    settings = json.loads(sql(binary, database, "SELECT json_build_object('random_page_cost',current_setting('random_page_cost'),'plan_cache_mode',current_setting('plan_cache_mode'))"))
+    if settings != {"random_page_cost": "1.1", "plan_cache_mode": "force_custom_plan"}:
+        raise ValueError("the copy must complete production restore finalization before measurement: " + json.dumps(settings, sort_keys=True))
+    return settings
+
+
 def inputs(binary, database):
     return json.loads(sql(binary, database, """SELECT json_build_object(
       'place', (SELECT coalesce(json_agg(target_id ORDER BY n DESC, target_id COLLATE "C"), '[]') FROM
@@ -96,6 +103,7 @@ def audit_unchanged(found, expected, stable=True):
 def benchmark(binary, database, port, samples, first=True):
     database = checked(database, port, samples)
     require_server(database, port)
+    restored = restore_settings(binary, database)
     selected = inputs(binary, database)
     if any(len(selected[kind]) < 20 for kind in ("place", "event", "source")):
         raise ValueError("each card kind needs twenty distinct restored targets")
@@ -118,7 +126,7 @@ def benchmark(binary, database, port, samples, first=True):
         previous = READ["metrics"](port)
         cases.append({"case": label, "cold": cold, "observed": observed, "warm_samples": times})
     summary = summarized(cases)
-    return {"database": database, "port": 55473, "fresh_process": first,
+    return {"database": database, "port": 55473, "fresh_process": first, "restore_settings": restored,
         "cold_scope": "first request for each distinct case after HTTP and database-session readiness; no application reads or cache eviction before the fresh run",
         "load": os.getloadavg(), "summary": summary, "cases": cases, "sql_sites": query_sites(port),
         "cold_p95_within_100ms": all(value["cold"]["p95_within_100ms"] for value in summary.values()),
@@ -177,6 +185,7 @@ def stress(binary, database, port, samples, audits=20):
     if audits < 1 or audits > 20:
         raise ValueError("use one to twenty full hash audits")
     require_server(database, port)
+    restored = restore_settings(binary, database)
     selected = inputs(binary, database)
     key = selected["place"][0]
     paths = {"tile": "/api/tiles/media/0/0/0", "hover": "/api/places/" + urllib.parse.quote(key, safe="") + "?counts=true"}
@@ -240,7 +249,7 @@ def stress(binary, database, port, samples, audits=20):
     combined_run = concurrent(port, paths, combined, lambda: writing.is_set() and auditing.is_set())
     if any(combined_run["overlap_reads"].get(label, {}).get("samples", 0) < 20 for label in paths):
         raise ValueError("the overlapping write/audit phase needs twenty reads per endpoint")
-    return {"database": database, "port": 55473, "writes_only": write_run, "full_hash_audit_only": audit_run,
+    return {"database": database, "port": 55473, "restore_settings": restored, "writes_only": write_run, "full_hash_audit_only": audit_run,
         "overlapping_writes_and_audits": combined_run, "tile_invalidated": True,
         "scope": "one restored copy; separate metadata-write and full media row/byte hash-audit phases, followed by both together; overlap samples span both active workers"}
 

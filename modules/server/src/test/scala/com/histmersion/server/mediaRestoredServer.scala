@@ -17,7 +17,7 @@ import sttp.tapir.server.interceptor.metrics.MetricsRequestInterceptor
 import sttp.tapir.server.metrics.{EndpointMetric, Metric}
 
 import java.security.SecureRandom
-import java.time.{Clock, Instant, ZoneOffset}
+import java.time.{Clock, Duration, Instant, ZoneOffset}
 import java.util.concurrent.{ConcurrentHashMap, CountDownLatch, TimeUnit}
 import java.util.concurrent.atomic.AtomicLong
 
@@ -145,6 +145,14 @@ import scala.jdk.CollectionConverters.*
   Database
     .open(settings, Instance.Holder("media-restored-comparison"), observer) { database =>
       val _ = database.migrate().fold(problems => throw IllegalStateException(problems.toString), identity)
+      database.queryAccess { access =>
+        database
+          .holding {
+            database.exclusively(Duration.ZERO)(database.restored(access)).flatten
+          }
+          .flatten
+          .fold(problems => throw IllegalStateException(problems.toString), _ => ())
+      }
       MediaOracleServer.served(
         database,
         clock = clock,
