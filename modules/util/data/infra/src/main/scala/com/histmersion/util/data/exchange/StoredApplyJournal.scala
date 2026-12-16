@@ -68,7 +68,8 @@ final class StoredApplyJournal(site: Carried.Site) extends MergeApply.Journal:
     report.mergeId
       .fold[Either[Problems, Unit]](Right(())) { id =>
         for
-          stored <- ReportRow.applied(report)
+          historical <- report.forHistory
+          stored <- ReportRow.applied(historical)
           json = ReportRow.Json.encoded(stored)
           count = sql"UPDATE merges SET report = $json::jsonb WHERE id = $id".update.written
           _ <- Either.cond(count == 1, (), NonEmptyVector.one(History.Refused.InvalidState))

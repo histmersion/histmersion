@@ -112,9 +112,10 @@ object MergeApply:
                 (),
                 NonEmptyVector.one(History.Refused.InvalidState)
               )
+              historical <- report.forHistory
               next <- History.State.of(
                 before.merges
-                  .map(merge => if merge.header.id == id then merge.modify(_.report).setTo(report) else merge),
+                  .map(merge => if merge.header.id == id then merge.modify(_.report).setTo(historical) else merge),
                 before.decisions,
                 before.entries
               )
@@ -276,6 +277,8 @@ object MergeApply:
       .reported(plan, Report.Count(0))
       .modify(_.mergeId)
       .setTo(merge)
+      .modify(_.issues)
+      .setTo(Some(Vector.empty))
       .modify(_.mode)
       .setTo(
         Report.Mode.Applied(

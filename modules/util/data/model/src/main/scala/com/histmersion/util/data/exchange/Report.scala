@@ -2,9 +2,12 @@ package com.histmersion
 package util.data.exchange
 
 import domain.kernel.entity.Id
+import domain.kernel.problem.Problems
 import kernel.Newtype
 import util.data.backup.Backup
+import util.nonempty.NonEmptyVector
 
+import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
 import io.github.iltotore.iron.constraint.numeric.Positive
 
@@ -18,7 +21,17 @@ final case class Report(
     mergeId: Option[Id[History.Merge]],
     issues: Option[Vector[Report.Question]],
     mode: Report.Mode
-) derives CanEqual
+) derives CanEqual:
+  def forHistory: Either[Problems, Report] = mode match
+    case Report.Mode.Applied(hash, backup, tally, _, _, _) =>
+      Right(
+        this
+          .modify(_.mergeId)
+          .setTo(None)
+          .modify(_.mode)
+          .setTo(Report.Mode.Applied(hash, backup, tally, Some(Vector.empty), None, None))
+      )
+    case Report.Mode.Imported(_, _, _, _) => Left(NonEmptyVector.one(History.Refused.InvalidState))
 
 object Report:
   type Count = Count.T
