@@ -48,14 +48,7 @@ import util.identity.{IdentityExchange, PostgresIdentityExchange, Record}
 import util.runtime.Live
 import util.storage.Files
 
-import scala.caps.SharedCapability
-
 object ImportWiring:
-  private enum Selection[S <: SharedCapability] extends SharedCapability:
-    case Import extends Selection[ImportedBundles]
-    case Apply(backups: MergeApply.Backups, journal: MergeApply.Journal, followUps: MergeApply.FollowUps)
-        extends Selection[MergeApply]
-
   def database(
       transactor: Transactor,
       shared: SharedTransactor,
@@ -79,7 +72,7 @@ object ImportWiring:
         preview: Report.Preview,
         creator: Creator
     )(using Granted.SettingsWrite): Either[Problems, ImportedBundles.Result] =
-      configured(
+      importService(
         transactor,
         shared,
         registry,
@@ -93,8 +86,7 @@ object ImportWiring:
         tolerance,
         settings.current,
         site,
-        permit,
-        Selection.Import
+        permit
       ).importFile(input, resolutions, merge, preview, creator)
 
   def applying(
@@ -124,7 +116,7 @@ object ImportWiring:
         merge: MergeSettings,
         creator: Creator
     )(using Granted.SettingsWrite): Either[Problems, Report] =
-      configured(
+      applyService(
         transactor,
         shared,
         registry,
@@ -139,11 +131,13 @@ object ImportWiring:
         settings.current,
         site,
         permit,
-        Selection.Apply(backups, journal, followUps)
+        backups,
+        journal,
+        followUps
       )
         .applyFile(input, digest, expected, resolutions, merge, creator)
 
-  private def configured[S <: SharedCapability](
+  private def importService(
       transactor: Transactor,
       shared: SharedTransactor,
       registry: Registry,
@@ -157,9 +151,8 @@ object ImportWiring:
       tolerance: GazetteerService.ToleranceKm,
       settings: Bundle.Settings,
       site: Carried.Site,
-      permit: Permit,
-      selection: Selection[S]
-  ): S^ =
+      permit: Permit
+  ): ImportedBundles^ =
     val identity = IdentityExchange(transactor, PostgresIdentityExchange())
     val places = PlaceExchange(PostgresPlaceExchange())
     val periods = PeriodExchange(PostgresPeriodExchange())
@@ -217,44 +210,118 @@ object ImportWiring:
       settings.chunk,
       registry
     )
-    selection match
-      case Selection.Import =>
-        ImportedBundles(
-          transactor,
-          shared,
-          snapshots,
-          reader,
-          staging,
-          Vector(
-            AutomationImports.Writer(goals, queue, identity),
-            CatalogueImports.Writer(places, periods, events, attestations, auxiliary, identity),
-            LibraryImports.Writer(sources, assessments, identity, derived),
-            ResearchImports.Writer(articles, sources, identity),
-            MediaImports.Writer(media, identity),
-            IdentityImports.Writer(identity)
-          ),
-          StoredImportModes(),
-          StoredImportHistory(site),
-          permit
-        )
-      case Selection.Apply(backups, journal, followUps) =>
-        MergeApply(
-          transactor,
-          shared,
-          snapshots,
-          reader,
-          staging,
-          Vector(
-            AutomationImports.Writer(goals, queue, identity),
-            CatalogueImports.Writer(places, periods, events, attestations, auxiliary, identity),
-            LibraryImports.Writer(sources, assessments, identity, derived),
-            ResearchImports.Writer(articles, sources, identity),
-            MediaImports.Writer(media, identity),
-            IdentityImports.Writer(identity)
-          ),
-          StoredImportModes(),
-          backups,
-          journal,
-          followUps,
-          permit
-        )
+    ImportedBundles(
+      transactor,
+      shared,
+      snapshots,
+      reader,
+      staging,
+      Vector(
+        AutomationImports.Writer(goals, queue, identity),
+        CatalogueImports.Writer(places, periods, events, attestations, auxiliary, identity),
+        LibraryImports.Writer(sources, assessments, identity, derived),
+        ResearchImports.Writer(articles, sources, identity),
+        MediaImports.Writer(media, identity),
+        IdentityImports.Writer(identity)
+      ),
+      StoredImportModes(),
+      StoredImportHistory(site),
+      permit
+    )
+
+  private def applyService(
+      transactor: Transactor,
+      shared: SharedTransactor,
+      registry: Registry,
+      snapshots: MergePlanner.Snapshots,
+      reader: MergePlans.Reader,
+      sources: SourceService,
+      assessments: AssessmentService,
+      originals: Files,
+      bodyLength: Body.Length,
+      assetLimit: Bytes.Limit,
+      tolerance: GazetteerService.ToleranceKm,
+      settings: Bundle.Settings,
+      site: Carried.Site,
+      permit: Permit,
+      backups: MergeApply.Backups,
+      journal: MergeApply.Journal,
+      followUps: MergeApply.FollowUps
+  ): MergeApply^ =
+    val identity = IdentityExchange(transactor, PostgresIdentityExchange())
+    val places = PlaceExchange(PostgresPlaceExchange())
+    val periods = PeriodExchange(PostgresPeriodExchange())
+    val events = EventExchange(PostgresEventExchange())
+    val attestations = AttestationExchange(PostgresAttestationExchange())
+    val auxiliary = PostgresCatalogueAuxiliary()
+    val articles = ArticleExchange(transactor, PostgresArticleExchange())
+    val goals = GoalService(transactor, PostgresGoalRepository())
+    val queue = QueueService(transactor, PostgresQueueRepository(), site)
+    val media = MediaExchange(PostgresMediaExchange())
+    val findings = FindingExchange(PostgresFindingExchange())
+    val derived = new LibraryImports.Derived:
+      def rebuilt(sources: Vector[Id[Record]])(using WriteTx): Either[Problems, Unit] =
+        PostgresGazetteerRepository().materialiseSources(sources, tolerance)
+    val references = new CatalogueImports.References:
+      def labels(uids: Set[Id[Record]]): Either[Problems, Map[Id[Record], PlanRelabels.Label]] =
+        for
+          known <- sources.known(Set.empty, uids)
+          found <- transactor.read(findings.labels(uids))
+        yield known.sources.map(value => value.uid -> PlanRelabels.Label.lift.carried(value.citekey)).toMap ++
+          found.map((uid, label) => uid -> PlanRelabels.Label.lift.carried(label))
+    val mediaReferences = new MediaReferences.Import:
+      def source(uid: Id[Record]): Either[Problems, Option[Asset.Source]] =
+        sources
+          .known(Set.empty, Set(uid))
+          .map(_.sources.headOption.map(value => Asset.Source.lift.carried(value.citekey)))
+      def target(kind: AssetLink.Kind, uid: Id[Record]): Either[Problems, Option[AssetLink.Key]] = kind match
+        case AssetLink.Kind.Source  => source(uid).map(_.map(AssetLink.Key.lift.carried(_)))
+        case AssetLink.Kind.Finding =>
+          transactor.read(findings.labels(Set(uid))).map(_.get(uid).map(AssetLink.Key.lift.carried(_)))
+        case AssetLink.Kind.Place =>
+          transactor.read(places.labels(Set(uid))).map(_.get(uid).map(AssetLink.Key.lift.carried(_)))
+        case AssetLink.Kind.Event =>
+          transactor.read(events.labels(Set(uid))).map(_.get(uid).map(AssetLink.Key.lift.carried(_)))
+        case AssetLink.Kind.Article =>
+          articles.snapshot.map(_.articles.find(_.uid == uid).map(value => AssetLink.Key.lift.carried(value.slug)))
+    val staging = StoredImports(
+      Vector(
+        AutomationImports.Preparation(goals, queue, site),
+        CatalogueImports
+          .Preparation(CatalogueExchange.Database(transactor, shared), places, periods, events, references, site),
+        LibraryImports.Preparation(sources, originals, bodyLength, site),
+        ResearchImports.Preparation(articles, site),
+        MediaImports.Preparation(
+          MediaCarried.Database(transactor, shared),
+          media,
+          mediaReferences,
+          assetLimit,
+          settings.page,
+          site
+        ),
+        IdentityImports.Preparation()
+      ),
+      originals,
+      settings.chunk,
+      registry
+    )
+    MergeApply(
+      transactor,
+      shared,
+      snapshots,
+      reader,
+      staging,
+      Vector(
+        AutomationImports.Writer(goals, queue, identity),
+        CatalogueImports.Writer(places, periods, events, attestations, auxiliary, identity),
+        LibraryImports.Writer(sources, assessments, identity, derived),
+        ResearchImports.Writer(articles, sources, identity),
+        MediaImports.Writer(media, identity),
+        IdentityImports.Writer(identity)
+      ),
+      StoredImportModes(),
+      backups,
+      journal,
+      followUps,
+      permit
+    )
