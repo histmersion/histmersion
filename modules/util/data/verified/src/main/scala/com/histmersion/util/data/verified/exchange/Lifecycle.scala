@@ -48,6 +48,10 @@ object Lifecycle:
     !(terminal(from) && allows(from = from, to = to))
   }.ensuring(result => result)
 
+  def swaps(current: Lifecycle, expected: Lifecycle, to: Lifecycle): Boolean = {
+    swapped(current = current, expected = expected, to = to).isDefined
+  }.ensuring(result => result == (same(one = current, other = expected) && allows(from = current, to = to)))
+
   def pathFromRunning(state: Lifecycle): List[Lifecycle] = {
     if same(one = state, other = Running) then List(Running)
     else List(Running, state)
