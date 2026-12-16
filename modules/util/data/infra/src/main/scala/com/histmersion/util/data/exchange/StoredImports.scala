@@ -65,7 +65,7 @@ final class StoredImports[C^](
                   .blob(original.blob) { input =>
                     val chunks = new Files.Chunks:
                       def next(): Either[Problems, Option[Content]] = input.next().map(_.map(Content.ofVector))
-                    reservations.stage(original.key, original.pending, chunks)
+                    reservations.stage(key = original.key, pending = original.pending, chunks)
                   }
                   .flatMap(_ => verified(original.pending, original.blob))
             }

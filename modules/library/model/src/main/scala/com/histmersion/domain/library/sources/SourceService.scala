@@ -368,8 +368,9 @@ object SourceService:
         _ <- taken.fold[Either[Problems, Unit]](Right(()))(_ => Left(refused(Rename.Problem.Taken(to))))
         aliased <- repository.renamed(to)
         back <- aliased match
-          case Some(other) if other != current.citekey => Left(refused(Rename.Problem.Aliased(name = to, other = other)))
-          case itself                                  => Right(itself.isDefined)
+          case Some(other) if other != current.citekey =>
+            Left(refused(Rename.Problem.Aliased(name = to, other = other)))
+          case itself => Right(itself.isDefined)
         collision <- repository.collision(to)
         _ <- collision.fold[Either[Problems, Unit]](Right(()))(id => Left(refused(Rename.Problem.Collides(id, to))))
         shorts <- shortsOf(rename.from)

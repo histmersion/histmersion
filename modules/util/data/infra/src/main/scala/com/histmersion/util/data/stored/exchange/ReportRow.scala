@@ -140,17 +140,18 @@ private[data] object ReportRow:
 
   private def detail(value: PlanQuestions.Detail): Detail = value
     .into[Detail]
-    .withFieldComputed(_.fields, _.fields.map(row => Field(row.name, row.left, row.right)))
+    .withFieldComputed(_.fields, _.fields.map(row => Field(row.name, left = row.left, right = row.right)))
     .withFieldComputed(
       _.text,
       _.text.map(row =>
         Comparison(
           row.base,
-          row.left,
-          row.right,
+          left = row.left,
+          right = row.right,
           row.result.hunks.map {
-            case Diff3.Hunk.Agreed(lines)               => Hunk(conflict = false, Vector.empty, lines, Vector.empty)
-            case Diff3.Hunk.Conflict(base, left, right) => Hunk(conflict = true, base, left, right)
+            case Diff3.Hunk.Agreed(lines) => Hunk(conflict = false, Vector.empty, left = lines, Vector.empty)
+            case Diff3.Hunk.Conflict(base, left, right) =>
+              Hunk(conflict = true, base = base, left = left, right = right)
           }
         )
       )
@@ -159,10 +160,10 @@ private[data] object ReportRow:
       _.place,
       _.place.map(row =>
         Place(
-          row.leftGeometry.map(PlanQuestions.Text.lift.carried(_)),
-          row.rightGeometry.map(PlanQuestions.Text.lift.carried(_)),
-          row.leftSpan.map(_.transformInto[Span]),
-          row.rightSpan.map(_.transformInto[Span])
+          leftGeometry = row.leftGeometry.map(PlanQuestions.Text.lift.carried(_)),
+          rightGeometry = row.rightGeometry.map(PlanQuestions.Text.lift.carried(_)),
+          leftSpan = row.leftSpan.map(_.transformInto[Span]),
+          rightSpan = row.rightSpan.map(_.transformInto[Span])
         )
       )
     )
