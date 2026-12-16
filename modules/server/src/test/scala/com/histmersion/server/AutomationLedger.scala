@@ -38,10 +38,10 @@ object AutomationLedger:
       DataOracle.text(document, "master"),
       DataOracle.array(document, "answers").map { entry =>
         Answer(
-          DataOracle.text(entry, "answer"),
-          DataOracle.text(entry, "source"),
-          DataOracle.text(entry, "resource"),
-          DataOracle.text(entry, "sha256"),
+          answer = DataOracle.text(entry, "answer"),
+          source = DataOracle.text(entry, "source"),
+          resource = DataOracle.text(entry, "resource"),
+          sha256 = DataOracle.text(entry, "sha256"),
           number(entry, "lines")
         )
       }
@@ -59,17 +59,17 @@ object AutomationLedger:
             DataOracle.text(record, "test") == DataOracle.text(entry, "test")
         )
         Section(
-          DataOracle.text(entry, "answer"),
-          DataOracle.text(entry, "test"),
+          answer = DataOracle.text(entry, "answer"),
+          test = DataOracle.text(entry, "test"),
           number(entry, "line"),
-          DataOracle.text(entry, "sha256"),
-          DataOracle.text(entry, "owner"),
-          strings(entry, "prerequisites"),
-          DataOracle.text(entry, "suite"),
-          DataOracle.text(entry, "state"),
-          evidence.fold(strings(entry, "requests"))(strings(_, "requests")),
+          sha256 = DataOracle.text(entry, "sha256"),
+          owner = DataOracle.text(entry, "owner"),
+          prerequisites = strings(entry, "prerequisites"),
+          suite = DataOracle.text(entry, "suite"),
+          state = DataOracle.text(entry, "state"),
+          requests = evidence.fold(strings(entry, "requests"))(strings(_, "requests")),
           strings(entry, "artifacts") ++ evidence.toVector.flatMap(strings(_, "artifacts")),
-          evidence.fold(DataOracle.text(entry, "capture"))(DataOracle.text(_, "capture"))
+          capture = evidence.fold(DataOracle.text(entry, "capture"))(DataOracle.text(_, "capture"))
         )
       }
       .toVector
