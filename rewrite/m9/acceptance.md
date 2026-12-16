@@ -18,7 +18,7 @@ Required CI means the checks required on `next`, not a successful documentation 
 
 | slice | scope | state | evidence required before met |
 |---|---|---|---|
-| **S0** | Capture and executable ledger | notYet | Pinned master comparisons, 191 causal transcript blocks, complete requests/artifacts/raw-state checks and generated-tree/toolbox/registry provenance |
+| **S0** | Capture and executable ledger | notYet; current-master reference selected | [Capture report](capture.md): owner-authorized replacement of all 191 original blocks and three additional tests; complete causal capture gates remain explicit |
 | **S1** | Attribution | notYet | Q1; whole M5/M7 creator/Markdown/SQL comparisons and request/stored creator laws |
 | **S2** | Goals, worklists, scratch and activity | notYet | Populated twins; public CRUD/referrers/log/counters and M8 preservation; latency |
 | **S3** | Registry, generator and tool grants | notYet | Workflow/agent/tool/tree equality; compiler canaries and token/grant/refusal contracts |
@@ -43,30 +43,32 @@ to an executable section; a cross-slice section remains `notYet` until all prere
 
 Paths below are relative to master's `modules/server/src/test/resources/`. All 19 dedicated automation
 answer files, `oracle/registries/engine.txt` and `contract/toolbox.json` are absent at the audit base.
-The tables describe reference bytes, not a passing replay. S0 must run current master's original comparisons
-with `HISTMERSION_ORACLE_RUNS=1` and updates disabled on guarded scratch test databases. An absent database
-or tool fails that capture. If #67 exposes drift, use plan Q4; never silently replace an answer.
+The table now describes S0's freshly recorded, owner-selected current-master reference bytes, not a passing
+production replay or master's older stored answers. The 191 original ownership labels below remain the
+inventory baseline; §7 adds the three current-master tests. Run with `HISTMERSION_ORACLE_RUNS=1` and updates
+disabled on guarded scratch test databases, comparing transcripts independently after the run. An absent
+database or tool fails that capture. Future drift still requires an owner decision under plan Q4.
 
 | reference | lines | SHA-256 | transcript blocks | state |
 |---|---:|---|---:|---|
 | `oracle/automation/agent-trees.txt` | 367 | `4db5ad1f9a8695a4202d98931276b5dea9c8a0536f22656fde27a765730520eb` | — | notYet |
-| `oracle/automation/runs/AcquireRecheckDbSuite.txt` | 151 | `f46cc275227371d619066388b4486879701d2b8aee74b01c334ef8f23e517c24` | 12 | notYet |
-| `oracle/automation/runs/AgentEngineSuite.txt` | 498 | `27d8c2a8d5c94cc23357435a9495dbb65b0b7a2f21075e1a71f3eb3347fc80d5` | 30 | notYet |
-| `oracle/automation/runs/AutoEnrichRunSuite.txt` | 30 | `934ad908b96a077627e06484584b8336b663b4970ddbca0fb6e3eb70ce854611` | 5 | notYet |
-| `oracle/automation/runs/GoalAgentsRunSuite.txt` | 222 | `d65955779a59086960fa640234a98d99e40991bcf7d03af3dd5f31ac47fbb1ab` | 10 | notYet |
-| `oracle/automation/runs/IngestBacklogDbSuite.txt` | 351 | `5dc767871755cb065129cc20424c9648168047b5dca7b1df95630a8c20dadf5e` | 5 | notYet |
-| `oracle/automation/runs/ManagerAutopilotSuite.txt` | 468 | `0e8be32758785f8e0644018554ecb31d4fbce4b4858a3943ffd7c285ea6e58b9` | 9 | notYet |
-| `oracle/automation/runs/ManagerPhase2Suite.txt` | 204 | `5e91f8278e7466f47a20b01a1ec9dd485e86c5341679ba58a68d47bb40916a9c` | 7 | notYet |
-| `oracle/automation/runs/ManagerPhase3Suite.txt` | 201 | `046f585b8fb2881f9a29dc5af7664ee170b1384827096e84d6f1a49b87a4f8cd` | 9 | notYet |
-| `oracle/automation/runs/ManagerRunSuite.txt` | 384 | `fe6912af0f2c5efb144d7597ea9913f8c3fc296de46a263f7be43a8002afee7f` | 15 | notYet |
-| `oracle/automation/runs/ModelChainRunSuite.txt` | 143 | `1044dd74c5089596850a3459c4349710a6909ea3b29a61762a02b1ceed1ff767` | 9 | notYet |
-| `oracle/automation/runs/PlanQuotaRunSuite.txt` | 118 | `9ebd2fcd6a4b0c3c8c553bca0b05e7fd3e173df2d6f8a9e21fe95cdf429092d9` | 9 | notYet |
-| `oracle/automation/runs/PlanRefreshRunSuite.txt` | 106 | `470719ebb45c3de78b3fd643db2af9ba1e12fa82b357c1e331d6991a7ef9bbf9` | 12 | notYet |
-| `oracle/automation/runs/PluginAiRunSuite.txt` | 58 | `47f8922329ed0caeeef57ba370c4cc15749fc6a12493be6459d8628a4845792a` | 4 | notYet |
-| `oracle/automation/runs/ProbeRetrySuite.txt` | 11 | `83431027c2729018819a6f63a209c60a58063b9b155262a5bbc671c44c029709` | 4 | notYet |
-| `oracle/automation/runs/ReviewArticleRunSuite.txt` | 1,528 | `cfabaace0a7b480a8c16dc5f04d726b024808e2b0cf3e7d4dfa3e94097979726` | 31 | notYet |
-| `oracle/automation/runs/SchedulerDbSuite.txt` | 3,393 | `408e4a3b8c4a18a4c5225045213e9f775b79c90cbe2999586521ff7f24776eb7` | 12 | notYet |
-| `oracle/automation/runs/SchedulerRunSuite.txt` | 148 | `e525cc4bd4662f7775e95434e7850d185966641b8dfb71a573258707397b5ce6` | 8 | notYet |
+| `oracle/automation/runs/AcquireRecheckDbSuite.txt` | 392 | `79d1065580f7589c26edee40a5b415316f29ecd1c9663e7619b2cd4168468790` | 13 | notYet |
+| `oracle/automation/runs/AgentEngineSuite.txt` | 1,467 | `5635b43a0ca5640a0bb9ea59824272f5552fbdc94139dc7ae1ac94b23aacee8a` | 31 | notYet |
+| `oracle/automation/runs/AutoEnrichRunSuite.txt` | 106 | `6101510f00706a40be48f84fcd68e2f7d76bc839531d95c78f54179bf156c38b` | 5 | notYet |
+| `oracle/automation/runs/GoalAgentsRunSuite.txt` | 656 | `a0b0a97fdb6efb5dc3c810742d924e5390e2aaa2c166ff2bc9a6b5cec54b1d13` | 10 | notYet |
+| `oracle/automation/runs/IngestBacklogDbSuite.txt` | 873 | `327d08d36c67cd518db41aff766e37db9b1bd1cbece7f2c1517cf75bac6e41f2` | 5 | notYet |
+| `oracle/automation/runs/ManagerAutopilotSuite.txt` | 1,139 | `3e68d1c9ccffeb95f45bc63be0ab47bd642255a039a600f35a3ef49797893e92` | 9 | notYet |
+| `oracle/automation/runs/ManagerPhase2Suite.txt` | 543 | `9c62ed97d77e1a214083718de59918c938d87acd0c31a9140e9805bfabf157ba` | 7 | notYet |
+| `oracle/automation/runs/ManagerPhase3Suite.txt` | 504 | `466a562fbdc432da6762e33acaa144746092a38f11463f319087d3072e1adc6f` | 9 | notYet |
+| `oracle/automation/runs/ManagerRunSuite.txt` | 1,021 | `383b7632ec2406aae125500e856c61cde975f602806bfbdf83ab1139d4eaa7e6` | 15 | notYet |
+| `oracle/automation/runs/ModelChainRunSuite.txt` | 2,063 | `5ee6a7ca8e422bc6670380c39a43df756c8d10aa94ff929b3c35f4126aa44ae2` | 9 | notYet |
+| `oracle/automation/runs/PlanQuotaRunSuite.txt` | 694 | `8595adecbdc6bc4dade1d7319f7e3d8a4bcef5ed508facedbdf4e2c32df180fe` | 9 | notYet |
+| `oracle/automation/runs/PlanRefreshRunSuite.txt` | 3,296 | `8aa22a014ef2ee650054ad338ba98ce2fea9739fa537faf6952e26af09cb9ceb` | 13 | notYet |
+| `oracle/automation/runs/PluginAiRunSuite.txt` | 165 | `cee5e1fc3b0122dd0ad6ba2c466fff8f25628be8ec1c28556796a01e2dab83d1` | 4 | notYet |
+| `oracle/automation/runs/ProbeRetrySuite.txt` | 15 | `e738943807926a4a1ee0705c3f84e7c11fd3426ff1d47d7212e88a6de8813324` | 4 | notYet |
+| `oracle/automation/runs/ReviewArticleRunSuite.txt` | 4,649 | `60b402100f2fe6361c0f853e5a6ebfbab4d69a41bc574314f1d2ba707a3acbd0` | 31 | notYet |
+| `oracle/automation/runs/SchedulerDbSuite.txt` | 7,176 | `5f4c55bc36b0df98cef0ca0113b8b300857bc43f2e2c9f07cee966c772512d08` | 12 | notYet |
+| `oracle/automation/runs/SchedulerRunSuite.txt` | 441 | `ad5819187ffb7a6a8cacb3e0d11d27fe624f51cb48d40767326b1fc59300097f` | 8 | notYet |
 | `oracle/automation/workflows.txt` | 43 | `77a3e768deb1ca92f93576e5b17361084b495d77dc982d841dc5efd074aca946` | — | notYet |
 | `oracle/registries/engine.txt` | 27 | `8d4a8b9cc694ddf5158a9523bcc1de4b6212d845cc8b6a9dcb6776e7112b51cf` | — | notYet |
 | `contract/toolbox.json` | 1,673 | `4f84dbdaa4bec3a3777390c86ea34e9a68bbd322c59e877c88466311821da65f` | — | notYet |
@@ -529,7 +531,7 @@ and Q6's additions. Implementation evidence remains pending; these decisions pro
 | Q1: attribution | decided: yes, master's full model | S1, held M5/M7 rows and Markdown |
 | Q2: budgets | decided: reserve before each call | S6 spending proof and provider accounting |
 | Q3: lease loss | decided: fence and stop | S7 admission/publication and takeover |
-| Q4: oracle drift | decided: report discrepancy; owner decides | S0 unchanged frozen answers and separate fresh-run evidence |
+| Q4: oracle drift | owner decided 2026-12-16: current master is the M9 reference | S0 replaces the 191 original blocks and adds the three current-master tests without frozen answers; old answers remain in git history only |
 | Q5: unattended permissions | decided: least-privilege configured system roles; concrete defaults to propose when needed | S7/S11–S13 activation, reload/revocation tests |
 | Q6: parity+ | decided: all #121/#124–#129/#131/#148/#72/#11/#116 and #130 before cut-over | Plan §6.1 audit/ownership/checks in S2/S6/S8/S10–S13; M10 web and S15 final audit |
 | Q7: approvals | decided: atomic final decision | S8 terminal-state proof and crash/failure behavior |
@@ -550,8 +552,8 @@ Plan §5 assigns every literal M9 hold found in M5/M7/M8 acceptance and migratio
 
 M7's separate Kindlings/provider-policy/grammar holds remain M7's; M5's old R3 capture gap was later closed.
 M8's global sessions/import/apply/ledger/jobs/final rows remain M8's. None becomes an accepted exemption.
-The automation data check, complete #67 capture, live measurements, owner answers and TACIT spike feasibility
-could not be determined from static source inspection and remain explicit evidence work.
+The automation data check, complete #67 capture, live measurements and TACIT spike feasibility remain
+explicit evidence work. The seven owner answers are decided in plan §6; implementation is unproved.
 
 ## 6. Planning change verification
 
@@ -585,3 +587,13 @@ The pinned formatter passed independently. The build also emitted the existing n
 
 One coherent signed planning commit owns both documents, with subject
 `Plan M9 automation slices and acceptance evidence`. Nothing was pushed.
+
+## 7. S0 local evidence, 2026-12-16
+
+The [capture report](capture.md) records the current-master run, compact causal inputs, ownership and
+every check's result. It supersedes the planning-only statement above that no capture was performed.
+The owner selected current master on 2026-12-16. Its freshly recorded answers replace all 191 original
+blocks and add the three tests listed in `fresh-tests.json`. The executable ledger adds these tests to
+their existing owners (S9, S13 and S12), giving 257 sections. Every production section remains `notYet`;
+recorded answers and passing supporting tests establish no production equivalence. Clock/identity,
+HTTP/SPI, process and file capture completeness is tracked precisely in the report.

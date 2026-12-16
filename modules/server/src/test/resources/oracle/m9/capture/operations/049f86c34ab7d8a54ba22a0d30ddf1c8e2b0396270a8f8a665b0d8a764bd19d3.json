@@ -1,0 +1,1 @@
+{"body":"","method":"DELETE","path":"/api/queue/items/1","response":"{\"problems\":[{\"group\":\"NotFound\",\"case\":\"Entity\",\"data\":{\"typeName\":\"QueueItemId\",\"key\":\"1\"},\"text\":\"no queue item id '1'\"}],\"code\":\"not_found\"}","status":404}

@@ -1,0 +1,1 @@
+{"body":"","method":"GET","path":"/api/agent-state/zzm9_capture","response":"{\"problems\":[{\"group\":\"NotFound\",\"case\":\"Entity\",\"data\":{\"typeName\":\"AgentStateRecord.Key\",\"key\":\"zzm9_capture\"},\"text\":\"no agent state record key 'zzm9_capture'\"}],\"code\":\"not_found\"}","status":404}

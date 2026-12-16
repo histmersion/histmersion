@@ -1,0 +1,1 @@
+{"body":"{\"title\":\"Bad period\",\"periodStart\":20,\"periodEnd\":10}","method":"PUT","path":"/api/goals/zzm9_bad","response":"{\"problems\":[{\"group\":\"Invalid\",\"case\":\"Inverted\",\"data\":{\"start\":20,\"end\":10,\"at\":[\"goal 'zzm9_bad'\"]},\"text\":\"goal 'zzm9_bad': the period would start (20 CE) after it ends (10 CE)\"}],\"code\":\"invalid\"}","status":400}
