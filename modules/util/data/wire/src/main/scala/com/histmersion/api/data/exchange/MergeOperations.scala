@@ -1,6 +1,7 @@
 package com.histmersion
 package api.data.exchange
 
+import api.jobs.JobInfo
 import api.kernel.Markdown
 import api.kernel.operation.{
   Catalogue,
@@ -33,6 +34,8 @@ object MergeOperations extends Catalogue[MergeOperations], Rendered[MergeOperati
   case object Import
       extends MergeOperations[Merge.Imported.Request, Merge.Imported]
       with Requires[Permission.SettingsWrite]
+  case object Apply extends MergeOperations[Merge.Apply.Request, Merge.Apply] with Requires[Permission.SettingsWrite]
+  case object Applied extends MergeOperations[JobInfo.Id, Merge.Apply] with Requires[Permission.SettingsRead]
   case object Session extends MergeOperations[Bundle.Digest, Merge.Session] with Requires[Permission.SettingsRead]
   case object Save
       extends MergeOperations[(Bundle.Digest, Merge.Session.Change), Merge.Session]
@@ -60,12 +63,16 @@ object MergeOperations extends Catalogue[MergeOperations], Rendered[MergeOperati
     val ledger: Catalogue.Declared[MergeOperations, ?, ?] = declare(Ledger)
     val read: Catalogue.Declared[MergeOperations, ?, ?] = declare(Read)
     val imported: Catalogue.Declared[MergeOperations, ?, ?] = declare(Import)
-    Vector(plan, session, save, resolutions, list, ledger, read, show, imported)
+    val apply: Catalogue.Declared[MergeOperations, ?, ?] = declare(Apply)
+    val applied: Catalogue.Declared[MergeOperations, ?, ?] = declare(Applied)
+    Vector(plan, session, save, resolutions, list, ledger, read, show, imported, apply, applied)
 
   override def words[I, O](declared: MergeOperations[I, O]): Vector[Command.Word] = declared match
     case Read        => Vector(Command.Word("merge"), Command.Word("read"))
     case Plan        => Vector(Command.Word("merge"), Command.Word("plan"))
     case Import      => Vector(Command.Word("merge"), Command.Word("import"))
+    case Apply       => Vector(Command.Word("merge"), Command.Word("apply"))
+    case Applied     => Vector(Command.Word("merge"), Command.Word("apply-status"))
     case Session     => Vector(Command.Word("merge"), Command.Word("session"))
     case Save        => Vector(Command.Word("merge"), Command.Word("session"), Command.Word("put"))
     case Resolutions => Vector(Command.Word("merge"), Command.Word("resolutions"))
@@ -74,9 +81,49 @@ object MergeOperations extends Catalogue[MergeOperations], Rendered[MergeOperati
     case Ledger      => Vector(Command.Word("merge"), Command.Word("ledger"))
 
   override def projection[I, O](declared: MergeOperations[I, O]): Option[Projection] = declared match
-    case Plan                                                       => Some(planning(Command.Parameter.Name("all")))
-    case Import                                                     => Some(planning(Command.Parameter.Name("dryRun")))
-    case Session | Save | Resolutions | List | Show | Ledger | Read => None
+    case Apply =>
+      Some(
+        Projection(
+          argument = Some(Command.Parameter.Name("bundle")),
+          fields = Vector(
+            Projection.Field(
+              Command.Parameter.Name("plan"),
+              Vector(Command.Parameter.Name("planHash")),
+              Projection.Encoding.Text
+            ),
+            Projection.Field(
+              Command.Parameter.Name("resolutions"),
+              Vector(Command.Parameter.Name("resolutionFile")),
+              Projection.Encoding.TextFile
+            ),
+            Projection.Field(
+              Command.Parameter.Name("resolve"),
+              Vector(Command.Parameter.Name("resolve")),
+              Projection.Encoding.Repeated
+            ),
+            Projection.Field(
+              Command.Parameter.Name("editions"),
+              Vector(Command.Parameter.Name("editions")),
+              Projection.Encoding.Text
+            )
+          ),
+          confirmation = Some(Projection.Prompt("Back up and apply this merge plan?")),
+          job = Some(
+            Projection.Job(
+              command = words(Applied),
+              id = Vector(Command.Parameter.Name("job")),
+              state = Vector(Command.Parameter.Name("state")),
+              pending = Vector(Command.Segment.Text("running")),
+              done = Command.Segment.Text("done"),
+              problems = Vector(Command.Parameter.Name("problems")),
+              noWait = Command.Parameter.Name("no-wait")
+            )
+          )
+        )
+      )
+    case Plan   => Some(planning(Command.Parameter.Name("all")))
+    case Import => Some(planning(Command.Parameter.Name("dryRun")))
+    case Session | Save | Resolutions | List | Show | Ledger | Read | Applied => None
 
   private def planning(switch: Command.Parameter.Name): Projection =
     Projection(
@@ -106,6 +153,8 @@ object MergeOperations extends Catalogue[MergeOperations], Rendered[MergeOperati
 
   def markdown[I, O](declared: MergeOperations[I, O], asked: I, answer: O): Markdown = declared match
     case Import      => MergeMarkdown.imported(answer)
+    case Apply       => Merge.Apply.markdown(answer)
+    case Applied     => Merge.Apply.markdown(answer)
     case Read        => MergeMarkdown.read(answer)
     case Plan        => MergeMarkdown.plan(answer)
     case Session     => MergeMarkdown.session(answer)
@@ -116,6 +165,28 @@ object MergeOperations extends Catalogue[MergeOperations], Rendered[MergeOperati
     case Ledger      => MergeMarkdown.ledger(answer)
 
   def operation[I, O](declared: MergeOperations[I, O]): Operation[I, O] = declared match
+    case Apply =>
+      Operation(
+        Operation.Id("merge_apply"),
+        Operation.Summary(
+          "apply the expected merge plan after a backup; refuse stale plans or unresolved questions; one apply runs at a time"
+        ),
+        Surfaces.All,
+        Exchange.post(
+          Input.body(Operation.json[Merge.Apply.Request]).at("api", "merge", "apply"),
+          Output.body(Operation.json[Merge.Apply])
+        )
+      )
+    case Applied =>
+      Operation(
+        Operation.Id("merge_apply_status"),
+        Operation.Summary("follow a merge apply job, including interruption and failure"),
+        Surfaces.All,
+        Exchange.get(
+          Input.capture(path[JobInfo.Id]("job")).at("api", "merge", "apply"),
+          Output.body(Operation.json[Merge.Apply])
+        )
+      )
     case Import =>
       Operation(
         Operation.Id("bundle_import"),

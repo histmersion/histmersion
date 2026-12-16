@@ -32,6 +32,7 @@ import domain.catalogue.places.{CatalogueState, PictureCatalogueService, PlacesC
 import domain.catalogue.places.refinement.Service as RefinementService
 import domain.catalogue.places.stored.SiteTypeDecoder
 import domain.kernel.creator.Creator
+import domain.kernel.database.WriteTx
 import domain.kernel.entity.Id
 import domain.kernel.entity.IdSource
 import domain.kernel.grant.Granted
@@ -132,6 +133,7 @@ import util.data.exchange.{
   ImportedBundles,
   ImportHistory,
   ManifestEncoding,
+  MergeApply,
   MergeHistory,
   MergePlanner,
   MergePlans,
@@ -148,7 +150,7 @@ import util.database.{Schema, SharedMemory, SharedState, SharedTransactor, Write
 import util.http.Response
 import util.http.{Http, HttpProblem, Url}
 import util.identity.{Alias, IdentityExchange, Ids, Origin, OriginService, Record, RecordService, Referables, Reference}
-import util.jobs.{Job, JobService}
+import util.jobs.{Job, JobService, MergeApplyRuns}
 import util.log.{JournalFiles, LogInbox, LogService, LogWriter, Recording, Retention, Tracing}
 import util.nonempty.NonEmptyVector
 import util.ocr.ConverterSupervisor
@@ -851,7 +853,12 @@ object TestComposition:
     MergeWiring(
       Session.Service.InMemory(memory.cell(Map.empty), clock, backups.permit),
       History.InMemory(memory.cell(History.State.empty), labels),
-      Live.fixed(settings)
+      Live.fixed(settings),
+      MergeApplyRuns.InMemory(
+        JobService.InMemory(memory.cell(Map.empty[Id[Job], Job]), clock, Ids(clock, Random(87))),
+        memory.cell(())
+      ),
+      Live.fixed(MergeConfig.waitForRequest(config).fold(error => throw AssertionError(error.toString), identity))
     )
 
   def tileSettings: MapTileService.Settings =
@@ -899,7 +906,33 @@ object TestComposition:
         ImportHistory
           .InMemory(memory.cell(History.State.empty), previous, Carried.Site(clock, Ids(clock, Random(83)), origin)),
         backups.permit
-      )
+      ),
+      new BundleWiring.Applying:
+        def service(backup: MergeApply.Backups): MergeApply^ =
+          MergeApply.InMemory(
+            memory.cell(()),
+            snapshots,
+            archives,
+            StoredImports(Vector.empty, Files.inMemory(Location.Scratch), settings.chunk, Composition.dataRegistry),
+            Vector.empty,
+            backup,
+            MergeApply.Journal.InMemory(
+              memory.cell(History.State.empty),
+              previous,
+              memory.cell(Map.empty),
+              Carried.Site(clock, Ids(clock, Random(89)), origin)
+            ),
+            new MergeApply.FollowUps:
+              def record(plan: MergePlanner.Result, merge: Id[History.Merge], backup: Backup.File, creator: Creator)(
+                  using
+                  WriteTx,
+                  Granted.SettingsWrite
+              ): Either[Problems, MergeApply.Followed] =
+                val _ = (plan, merge, backup, creator)
+                Right(MergeApply.Followed(Vector.empty, Report.LogEntry(1)))
+            ,
+            backups.permit
+          )
     )
 
   def backups: BackupWiring^ =
@@ -929,7 +962,11 @@ object TestComposition:
       ),
       Live.fixed(StreamResponse.ChunkSize(1024)),
       Live.fixed(Files.Count(1024L)),
-      permit
+      permit,
+      new MergeApply.Backups:
+        def create(creator: Creator)(using granted: Granted.SettingsWrite): Either[Problems, Backup.File] =
+          val _ = (creator, granted)
+          archives.create(Backup.Time.now(clock), Backup.Keep(2)).map(_.file)
     )
   def maintenance(sources: SourceService, backups: BackupWiring^): MaintenanceWiring^ =
     val registered = Composition.dataRegistry.tables.map(_._2.name).toSet

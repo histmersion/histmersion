@@ -213,6 +213,35 @@ object MergeEncoding:
       )
       .transform
 
+    def applied(report: Report): Either[Problems, WireHistory.Applied] = report.mode match
+      case Report.Mode.Applied(hash, backup, tally, reviews, logEntry, changes) =>
+        val notices = report.problems.map(notice)
+        NonEmptyVector.from(notices.flatMap(_.left.toOption).flatMap(_.toVector)) match
+          case Some(problems) => Left(problems)
+          case None           =>
+            Right(
+              report
+                .into[WireHistory.Applied]
+                .withFieldComputed(_.bundleId, value => WireBundle.Id.lift.carried(value.bundleId))
+                .withFieldComputed(_.from, value => manifests.instance(value.from))
+                .withFieldConst(
+                  _.applied,
+                  if report.applied == Report.Status.Applied then WireBundle.Ok.passed else WireBundle.Ok.failed
+                )
+                .withFieldConst(_.planHash, hash.transformInto[WireMerge.Hash])
+                .withFieldConst(_.backup, backup.transformInto[Option[api.data.backup.Backup.File]])
+                .withFieldComputed(_.counts, _.counts.transformInto[Vector[WireHistory.Counts]])
+                .withFieldConst(_.tally, quantities(tally))
+                .withFieldConst(_.reviews, reviews.transformInto[Option[Vector[WireMerge.Text]]])
+                .withFieldConst(_.logEntry, logEntry.map(WireMerge.Count.lift.carried(_)))
+                .withFieldConst(_.replanChanges, changes.transformInto[Option[WireMerge.Count]])
+                .withFieldConst(_.problems, notices.flatMap(_.toOption))
+                .withFieldComputed(_.issues, _.issues.map(_.map(merges.question)))
+                .withFieldComputed(_.mergeId, _.mergeId.map(WireMerge.Uid.lift.carried(_)))
+                .transform
+            )
+      case Report.Mode.Imported(_, _, _, _) => Left(NonEmptyVector.one(History.Refused.InvalidState))
+
     def detail(value: History.Detail): Either[Problems, WireHistory.Detail] =
       val notices = value.report.problems.map(notice)
       NonEmptyVector.from(notices.flatMap(_.left.toOption).flatMap(_.toVector)) match

@@ -151,6 +151,7 @@ final class CoverReports(answers: Answers):
             eventRederive = None,
             events = None,
             init = None,
+            mergeApply = None,
             media = Some(JobDetail.Raw.lift.carried(MediaCovers.markdown(report(request, completed)))),
             planHash = None,
             recheck = None,

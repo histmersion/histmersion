@@ -10,6 +10,8 @@ import io.github.iltotore.iron.constraint.any.Pure
 import io.scalaland.chimney.dsl.*
 import org.ekrich.config.Config
 
+import java.time.Duration
+
 final case class MergeConfig(
     autoMerge: MatchWeights.Weight,
     newAtMost: MatchWeights.Weight,
@@ -26,7 +28,8 @@ final case class MergeConfig(
 
 object MergeConfig:
   type Wait = Wait.T
-  object Wait extends Newtype[Int, Pure]
+  object Wait extends Newtype[Int, Pure]:
+    private[MergeConfig] def duration(value: Wait): Duration = Duration.ofSeconds(unwrap(value).toLong.max(0L))
 
   final case class Weights(
       titleFingerprint: MatchWeights.Weight,
@@ -59,3 +62,6 @@ object MergeConfig:
   final case class RootConfig(histmersion: Block) derives ConfigReader
   def read(config: Config): Either[ConfigDecodingError, MergeSettings] =
     ConfigReader[RootConfig].from(config.root).map(_.histmersion.merge.settings)
+
+  def waitForRequest(config: Config): Either[ConfigDecodingError, Duration] =
+    ConfigReader[RootConfig].from(config.root).map(value => Wait.duration(value.histmersion.merge.applyWaitSeconds))

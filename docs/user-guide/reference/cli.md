@@ -1,5 +1,11 @@
 # Command line (CLI)
 
+S9 declares `merge apply <bundle> --plan <hash>`, with planning's `--resolutions`, repeated
+`--resolve` and `--editions` selections, confirmation, `--json` and bounded job following.
+`--no-wait` returns the acknowledgement; `merge apply-status <job>` reads its status.
+This draft is blocked in server composition and is not runnable yet; see
+[the S9 evidence](../../../rewrite/m8/acceptance.md#60-s9-repair-orchestration-and-composition-stop-2026-12-16).
+
 On `next`, `histmersion bundle import collection.hmx --dryRun` streams a local bundle and previews it.
 Omit `--dryRun` to import. `histmersion merge import <sha256> --dryRun` previews a previously uploaded
 bundle; it also accepts `--resolutions file.yaml`, repeated `--resolve issue=decision` and

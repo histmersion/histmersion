@@ -1,11 +1,15 @@
 package com.histmersion
 package api.data.exchange
 
+import api.jobs.JobInfo
+import api.kernel.Markdown
 import api.kernel.problem.Problem
 import api.kernel.time.Year
 import kernel.Newtype
 import kernel.boundary.json.NewtypeJson.given
 import kernel.boundary.json.WireConfig.Strict.given
+import kernel.boundary.text.Show.shown
+import util.nonempty.NonEmptyVector
 
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
 import hearth.kindlings.jsoniterderivation.annotations.named
@@ -16,6 +20,66 @@ import sttp.tapir.Schema.annotations.encodedName
 import java.util.{Base64, UUID}
 
 object Merge:
+  @encodedName("MergeApplyJob")
+  final case class Apply(
+      job: JobInfo.Id,
+      state: Apply.State,
+      bundle: Bundle.Digest,
+      planHash: Hash,
+      elapsedMs: Apply.Elapsed,
+      result: Option[MergeHistory.Applied],
+      problems: Option[NonEmptyVector[Problem]]
+  ) derives KindlingsJsonValueCodec,
+        KindlingsSchema
+
+  object Apply:
+    enum State derives CanEqual, KindlingsJsonValueCodec, KindlingsSchema:
+      @named("running") case Running
+      @named("done") case Done
+      @named("failed") case Failed
+      @named("interrupted") case Interrupted
+
+    type Elapsed = Elapsed.T
+    object Elapsed extends Newtype[Long, Pure]
+
+    @encodedName("MergeApplyRequest")
+    final case class Request(
+        bundle: Bundle.Digest,
+        planHash: Hash,
+        resolutions: Option[Resolution],
+        resolutionFile: Option[Resolution.Text],
+        resolve: Option[Vector[Resolution.Flag]],
+        editions: Option[Editions]
+    ) derives KindlingsJsonValueCodec,
+          KindlingsSchema
+
+    @encodedName("MergeApplyDetail")
+    final case class Detail(bundle: Bundle.Digest, planHash: Hash, result: Option[MergeHistory.Applied])
+        derives KindlingsJsonValueCodec,
+          KindlingsSchema
+
+    def markdown(value: Apply): Markdown = Markdown.lines(
+      Vector(
+        "### Merge apply",
+        "",
+        s"- **job:** ${value.job.shown}; **state:** ${word(value.state)}",
+        s"- **bundle:** ${value.bundle.shown}; **plan:** ${value.planHash.shown}",
+        s"- **elapsed:** ${value.elapsedMs.shown} ms"
+      ) ++ value.problems.toVector.flatMap(_.toVector).map(_.text.shown) ++
+        value.result.toVector.flatMap(result =>
+          Vector(
+            s"- **merge:** ${result.mergeId.fold("none")(_.shown)}; **backup:** ${result.backup.fold("none")(_.shown)}",
+            s"- **replan changes:** ${result.replanChanges.fold("not recorded")(_.shown)}"
+          ) ++ result.reviews.toVector.flatten.map(review => s"- **review:** ${review.shown}")
+        )
+    )
+
+    private def word(state: State): String = state match
+      case State.Running     => "running"
+      case State.Done        => "done"
+      case State.Failed      => "failed"
+      case State.Interrupted => "interrupted"
+
   type Text = Text.T
   object Text extends Newtype[String, Pure]
   type Count = Count.T

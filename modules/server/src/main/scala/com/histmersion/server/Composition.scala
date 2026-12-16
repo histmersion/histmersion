@@ -221,7 +221,13 @@ import util.data.backup.handlers.BackupHandlers
 import util.data.credits.{CreditControllers, Credits}
 import util.data.credits.handlers.CreditHandlers
 import util.data.exchange.BundleControllers
-import util.data.exchange.{BundleImportControllers, HistoryControllers, MergeControllers, YamlResolution}
+import util.data.exchange.{
+  BundleImportControllers,
+  HistoryControllers,
+  MergeApplyJobs,
+  MergeControllers,
+  YamlResolution
+}
 import util.data.exchange.handlers.BundleHandlers
 import util.data.exchange.handlers.MergeHandlers
 import util.data.maintenance.{Maintenance, MaintenanceControllers, MaintenanceService, VacuumJobs}
@@ -449,6 +455,7 @@ final class Composition(
       converterSupervisor.start()
       val _ = Scope.fork(backups.jobs.run())
       val _ = Scope.fork(vacuumJobs.run())
+      val _ = Scope.fork(mergeApplyJobs.run())
       val _ = Scope.fork(mediaRunner.run(problems => Logger.root.error(s"a media job failed: ${problems.toString}")))
       val pictures = ingestPictures()
       OcrConfig.Parallelism.workers(ocrParallelism).foreach { _ =>
@@ -726,7 +733,13 @@ final class Composition(
   lazy val mediaRunner: MediaJobRunner^ = MediaJobRunner(jobs, ImportJobPresentation(), answers)
   lazy val jobKinds: Job.Kinds[?]^ =
     new Job.Kinds(
-      Vector(basemapRunner, vacuumJobs, mediaRunner.control, mediaRunner.coverControl) ++ eventsRunner.controls
+      Vector(
+        basemapRunner,
+        vacuumJobs,
+        mergeApplyJobs,
+        mediaRunner.control,
+        mediaRunner.coverControl
+      ) ++ eventsRunner.controls
     )
   lazy val jobsControllers: JobsControllers^ = new JobsControllers(jobs, jobKinds)
   lazy val jobsHandlers: JobsHandlers^ = new JobsHandlers(jobsControllers, authorizer)
@@ -752,7 +765,20 @@ final class Composition(
   lazy val importControllers: BundleImportControllers =
     BundleImportControllers(bundles.imports, bundles.service, mergeControllers, bundles.planning.settings, answers)
   lazy val mergeHandlers: MergeHandlers =
-    MergeHandlers(mergeControllers, historyControllers, authorizer, importControllers)
+    MergeHandlers(mergeControllers, historyControllers, authorizer, importControllers, mergeApplyJobs)
+  lazy val mergeApplyJobs: MergeApplyJobs = MergeApplyJobs(
+    merges.runs,
+    bundles.applying.service(backups.beforeMerge),
+    bundles.service,
+    mergeControllers,
+    bundles.planning.settings,
+    merges.waitForRequest,
+    authorizer,
+    maintenance.admission,
+    answers,
+    clock,
+    JobsControllers.info
+  )
   lazy val maintenanceService: MaintenanceService = maintenance.service(
     new Maintenance.Owners:
       def guarded(using ReadTx): Either[Problems, Maintenance.Rows] = sources.guarded

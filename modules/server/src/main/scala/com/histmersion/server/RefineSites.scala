@@ -142,6 +142,7 @@ object RefineSites:
       eventRederive = None,
       events = None,
       init = None,
+      mergeApply = None,
       media = None,
       planHash = None,
       recheck = None,

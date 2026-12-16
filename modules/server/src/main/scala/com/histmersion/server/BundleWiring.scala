@@ -6,7 +6,7 @@ import config.settings.Layers
 import domain.automation.data.{AutomationExchange, AutomationReferences}
 import domain.automation.goals.{GoalService, PostgresGoalRepository}
 import domain.automation.subjects.{Goal, Subject}
-import domain.automation.worklists.{PostgresQueueRepository, QueueItem, QueueService}
+import domain.automation.worklists.{MergeFollowUps, PostgresQueueRepository, QueueItem, QueueService}
 import domain.catalogue.events.{Event, EventExchange, PostgresEventExchange}
 import domain.catalogue.evidence.{Attestation, AttestationExchange, PostgresAttestationExchange}
 import domain.catalogue.exchange.{CatalogueExchange, CatalogueReferences, PostgresCatalogueAuxiliary}
@@ -41,11 +41,13 @@ import util.data.exchange.{
   ImportedBundles,
   LiveBundles,
   ManifestEncoding,
+  MergeApply,
   MergeHistory,
   MergePlanner,
   MergePlans,
   MergeRule,
   MergeSettings,
+  StoredApplyJournal,
   StoredPlans
 }
 import util.data.maintenance.Permit
@@ -69,10 +71,13 @@ final class BundleWiring(
     val settings: Live[Bundle.Settings],
     val permit: Permit,
     val planning: BundleWiring.Planning,
-    val imports: ImportedBundles
+    val imports: ImportedBundles,
+    val applying: BundleWiring.Applying
 ) extends SharedCapability
 
 object BundleWiring:
+  trait Applying extends SharedCapability:
+    def service(backups: MergeApply.Backups): MergeApply^
   final class Planning(val service: MergePlans, val settings: Live[MergeSettings]) extends SharedCapability
 
   def media(
@@ -300,7 +305,32 @@ object BundleWiring:
         settings,
         site,
         permit
-      )
+      ),
+      new Applying:
+        def service(backups: MergeApply.Backups): MergeApply^ =
+          ImportWiring.applying(
+            transactor,
+            shared,
+            registry,
+            snapshots,
+            archives,
+            sources,
+            assessments,
+            originals,
+            bodyLength,
+            assetLimit,
+            tolerance,
+            settings,
+            site,
+            permit,
+            backups,
+            StoredApplyJournal(site),
+            MergeWiring.FollowUps(
+              MergeFollowUps(QueueService(transactor, PostgresQueueRepository(), site), shared),
+              IdentityExchange(transactor, PostgresIdentityExchange()),
+              site
+            )
+          )
     )
 
   def unbound(registry: Registry): Bundle.Source = new Bundle.Source:

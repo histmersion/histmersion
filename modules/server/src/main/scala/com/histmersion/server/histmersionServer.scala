@@ -465,6 +465,7 @@ import scala.jdk.CollectionConverters.*
                     mergeSettings <- BundleWiring.mergeNodes(graph)
                     cardSettings <- Composition.cardSettings(graph)
                     historySettings <- MergeWiring.nodes(graph)
+                    mergeWait <- MergeWiring.waitNodes(graph)
                   yield (
                     listLimit,
                     noteLength,
@@ -487,7 +488,7 @@ import scala.jdk.CollectionConverters.*
                     maintenanceSettings,
                     bundleSettings,
                     (coverSettings, illustrationRules, openLibrarySettings, cardSettings),
-                    (mergeSettings, historySettings)
+                    (mergeSettings, historySettings, mergeWait)
                   )
                 hot match
                   case Left(problems) =>
@@ -516,7 +517,7 @@ import scala.jdk.CollectionConverters.*
                           maintenanceSettings,
                           bundleSettings,
                           (coverSettings, illustrationRules, openLibrarySettings, cardSettings),
-                          (mergeSettings, historySettings)
+                          (mergeSettings, historySettings, mergeWait)
                         )
                       ) =>
                     GazetteerMounts.of(
@@ -1009,6 +1010,7 @@ import scala.jdk.CollectionConverters.*
                                 Carried.Site(clock, Ids(clock, SecureRandom()), origin.id),
                                 backups.permit,
                                 historySettings,
+                                mergeWait,
                                 clock
                               ),
                               maintenance = MaintenanceWiring.live(

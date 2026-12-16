@@ -3,9 +3,12 @@ package server
 
 import config.data.BackupsConfig
 import config.settings.Layers
+import domain.kernel.creator.Creator
+import domain.kernel.grant.Granted
 import domain.kernel.problem.Problems
 import kernel.boundary.config.NewtypeConfig.given
 import util.data.backup.{Backup, BackupJobs, BackupService, LiveArchives}
+import util.data.exchange.MergeApply
 import util.data.maintenance.Permit
 import util.database.DatabaseSettings
 import util.http.Http
@@ -26,7 +29,8 @@ final class BackupWiring(
     val settings: Live[Backup.Settings],
     val chunks: Live[Response.ChunkSize],
     val fileChunks: Live[Files.Count],
-    val permit: Permit = Permit()
+    val permit: Permit,
+    val beforeMerge: MergeApply.Backups
 ) extends SharedCapability
 
 object BackupWiring:
@@ -83,7 +87,11 @@ object BackupWiring:
       new Live[Files.Count]:
         def current: Files.Count = chunk.current.files
       ,
-      permit
+      permit,
+      new MergeApply.Backups:
+        def create(creator: Creator)(using granted: Granted.SettingsWrite): Either[Problems, Backup.File] =
+          val _ = (creator, granted)
+          archives.create(Backup.Time.now(clock), settings.current.keep).map(_.file)
     )
 
   private def malformed: Problems = NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.backups")))

@@ -269,6 +269,7 @@ object EventsJobRunner:
       eventRederive = None,
       events = Some(JobDetail.Raw.lift.carried(RawText.lifted(Subject.rawOf(subject)))),
       init = None,
+      mergeApply = None,
       media = None,
       planHash = None,
       recheck = None,

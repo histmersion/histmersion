@@ -188,6 +188,7 @@ final class GazetteerControllers(
       eventRederive = None,
       events = None,
       init = plan,
+      mergeApply = None,
       media = None,
       planHash = None,
       recheck = None,

@@ -29,12 +29,15 @@ import server.data.IdentityImports
 import util.data.exchange.{
   Bundle,
   Carried,
+  ImportBindings,
   ImportedBundles,
+  MergeApply,
   MergePlanner,
   MergePlans,
   MergeSettings,
   PlanRelabels,
   Report,
+  Resolution,
   StoredImportHistory,
   StoredImportModes,
   StoredImports
@@ -45,6 +48,8 @@ import util.database.SharedTransactor
 import util.identity.{IdentityExchange, PostgresIdentityExchange, Record}
 import util.runtime.Live
 import util.storage.Files
+
+import scala.caps.SharedCapability
 
 object ImportWiring:
   def database(
@@ -85,7 +90,51 @@ object ImportWiring:
         settings.current,
         site,
         permit
-      ).importFile(input, resolutions, merge, preview, creator)
+      ).imported.importFile(input, resolutions, merge, preview, creator)
+
+  def applying(
+      transactor: Transactor,
+      shared: SharedTransactor,
+      registry: Registry,
+      snapshots: MergePlanner.Snapshots,
+      reader: MergePlans.Reader,
+      sources: SourceService,
+      assessments: AssessmentService,
+      originals: Files,
+      bodyLength: Body.Length,
+      assetLimit: Bytes.Limit,
+      tolerance: GazetteerService.ToleranceKm,
+      settings: Live[Bundle.Settings],
+      site: Carried.Site,
+      permit: Permit,
+      backups: MergeApply.Backups,
+      journal: MergeApply.Journal,
+      followUps: MergeApply.FollowUps
+  ): MergeApply^ = new MergeApply:
+    def applyFile(
+        input: Bundle.Input^,
+        digest: Bundle.Digest,
+        expected: MergePlanner.Hash,
+        resolutions: Resolution,
+        merge: MergeSettings,
+        creator: Creator
+    )(using Granted.SettingsWrite): Either[Problems, Report] =
+      configured(
+        transactor,
+        shared,
+        registry,
+        snapshots,
+        reader,
+        sources,
+        assessments,
+        originals,
+        bodyLength,
+        assetLimit,
+        tolerance,
+        settings.current,
+        site,
+        permit
+      ).applying(backups, journal, followUps).applyFile(input, digest, expected, resolutions, merge, creator)
 
   private def configured(
       transactor: Transactor,
@@ -102,7 +151,7 @@ object ImportWiring:
       settings: Bundle.Settings,
       site: Carried.Site,
       permit: Permit
-  ): ImportedBundles^ =
+  ): Bound[?]^ =
     val identity = IdentityExchange(transactor, PostgresIdentityExchange())
     val places = PlaceExchange(PostgresPlaceExchange())
     val periods = PeriodExchange(PostgresPeriodExchange())
@@ -139,7 +188,7 @@ object ImportWiring:
           transactor.read(events.labels(Set(uid))).map(_.get(uid).map(AssetLink.Key.lift.carried(_)))
         case AssetLink.Kind.Article =>
           articles.snapshot.map(_.articles.find(_.uid == uid).map(value => AssetLink.Key.lift.carried(value.slug)))
-    ImportedBundles(
+    new Bound(
       transactor,
       shared,
       snapshots,
@@ -177,3 +226,24 @@ object ImportWiring:
       StoredImportHistory(site),
       permit
     )
+
+  final private class Bound[W^](
+      transactor: Transactor,
+      shared: SharedTransactor,
+      snapshots: MergePlanner.Snapshots,
+      reader: MergePlans.Reader,
+      staging: ImportBindings.Staging,
+      writers: Vector[ImportBindings.Writer^{W}],
+      modes: ImportBindings.Modes,
+      history: StoredImportHistory,
+      permit: Permit
+  ) extends SharedCapability:
+    def imported: ImportedBundles^ =
+      ImportedBundles[W](transactor, shared, snapshots, reader, staging, writers, modes, history, permit)
+
+    def applying(
+        backups: MergeApply.Backups,
+        journal: MergeApply.Journal,
+        followUps: MergeApply.FollowUps
+    ): MergeApply^ =
+      MergeApply[W](transactor, shared, snapshots, reader, staging, writers, modes, backups, journal, followUps, permit)

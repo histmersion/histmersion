@@ -1,5 +1,11 @@
 # REST API
 
+S9 declares `POST /api/merge/apply` with `bundle`, `planHash` and the same resolution selections
+as planning, plus `GET /api/merge/apply/{job}`. The response carries `job`, `state`, `bundle`,
+`planHash`, `elapsedMs`, optional `result` and `problems`. Admission requires `settings.write`
+and `settings.read`; status requires `settings.read`. This draft is blocked in server composition
+by capture checking and is not runnable yet; see [the S9 evidence](../../../rewrite/m8/acceptance.md#60-s9-repair-orchestration-and-composition-stop-2026-12-16).
+
 On `next`, `POST /api/bundle/import?dryRun=true` previews streamed `.hmx` bytes with `settings.write`.
 Omit `dryRun` to import. `POST /api/merge/import` accepts exactly one of `bundle` (a kept SHA-256)
 and `archive` (base64 bytes), plus optional `dryRun`, `resolutions`, `resolutionFile`, `resolve` and
