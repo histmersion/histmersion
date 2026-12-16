@@ -2313,3 +2313,38 @@ stable repeated planning, flag/file precedence, no session writes, wrong-bundle 
 of three independent YAML/flag errors. Database cases used only scratch `_test` names at
 `127.0.0.1:55473`. Initial primitive-constructor, explicit-conversion, fixture-warning and capture-signature
 errors were corrected before these successful selections. No original answer or execution-ledger row changed.
+
+## 43. S7 — typed merge-history reads and stored reports
+
+`History` provides list, prefix lookup and ledger reads over the data-owned merge tables. Its database
+implementation and in-memory twin share one eight-case contract. Both retain descending instant/unsigned
+UUID ordering for merges, code-point ordering for remembered decisions, and the ledger's recent versus
+kind/UID orders before limiting. A supplied merge is checked even when a UID selects the ledger rows.
+UID aliases, labels and redirect counts enter through an owner port; data performs no cross-owner SQL.
+Labels are keyed by both record kind and UUID. Live owner adapters and history surfaces follow separately.
+
+`Report` represents imported and applied historical results without live planner inputs. The owned strict
+`ReportRow` decoder preserves the nineteen tally counters, issue details, resolution decisions, replacement
+text and diagnostic metadata. An incomplete variant, unknown field, invalid vocabulary or malformed JSON
+is a contextual `merges.report` refusal; there is no fallback to another variant or an empty result.
+
+File ownership for `Read merge histories with matching twin query orders`:
+
+| Part | Files relative to its Scala source/test root |
+|---|---|
+| domain-kernel | `domain/kernel/entity/Id.scala`, `domain/kernel/entity/IdOrderSuite.scala` |
+| util-data-model | `util/data/exchange/History.scala`, `Report.scala`, `HistorySuite.scala` |
+| util-data-infra | `util/data/exchange/PostgresHistoryRepository.scala`, `util/data/stored/exchange/HistoryRows.scala`, `ReportRow.scala`, `util/data/exchange/HistoryContractSuite.scala`, `util/data/stored/exchange/ReportRowSuite.scala` |
+| evidence | this section |
+
+The focused checks pass two identity-order cases, five pure history cases, eight shared history cases and
+five stored-report cases. The full model selection passes seventeen suites. A full infra run initially
+failed seven backup/maintenance cases because the sbt server lacked `pg_dump` on PATH. Restarting it with
+the pinned JDK and PostgreSQL tool directory passes all twenty infra suites, including real backup,
+restore and volume cases. Scratch databases use only `_test` names at `127.0.0.1:55473`. These are history
+contracts, not credit for replaying an oracle write. No original answer or execution-ledger row changed.
+
+After the kind/UUID label-key regression was added, fresh focused history/report selections, root
+`Test/compile`, all eleven architecture suites, staged formatting and the ten-file import audit pass.
+An intermediate root run caught the not-yet-formatted contract edit; formatting it and rerunning the
+root gate corrected that failure. No enforcement source or configuration changed in this step.
