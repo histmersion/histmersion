@@ -32,7 +32,20 @@ final class WorkerStartupSuite extends FunSuite:
     val problems: Problems =
       NonEmptyVector.one(DatabaseProblem.Disconnected(Fault(Fault.Failure("recovery connection"), None)))
     val jobs = new JobService:
-      export delegate.{counts, create, detail, done, failed, find, pending, progress, stop, transition}
+      export delegate.{
+        counts,
+        create,
+        detail,
+        done,
+        failed,
+        find,
+        finished,
+        output,
+        pending,
+        progress,
+        stop,
+        transition
+      }
       def interrupted(kind: Job.Kind): Either[Problems, Job.Count] =
         if kind == Basemap.jobKind.kind then Left(problems) else delegate.interrupted(kind)
     val starts = AtomicInteger(0)

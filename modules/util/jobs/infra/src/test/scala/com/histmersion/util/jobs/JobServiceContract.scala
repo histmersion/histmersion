@@ -236,6 +236,22 @@ abstract class JobServiceContract extends FunSuite:
       )
     }
 
+  test("only running jobs record output, which survives a silent terminal transition"):
+    service { jobs =>
+      val output = Job.Output(Some(Job.Result("{\"applied\": true}")), Some(Job.Digest("bundle")))
+      val queued = created(jobs)
+      assertEquals(refusals(jobs.output(queued.id, output)), Vector(Job.Problem.Moved(queued.id)))
+      val running = walked(jobs, Stage.Running)
+      val written = jobs.output(running.id, output).getOrElse(fail("output"))
+      assertEquals(written.output, output)
+      val done = jobs.finished(running.id, summary = None, problems = None).getOrElse(fail("finished"))
+      assertEquals(done.output, output)
+      assertEquals(done.progress, None)
+      assertEquals(jobs.find(done.id), Right(done))
+      assertEquals(refusals(jobs.output(done.id, Job.Output.empty)), Vector(Job.Problem.Moved(done.id)))
+      assertEquals(jobs.find(done.id), Right(done))
+    }
+
   test("pending jobs retain their details and total id order, excluding terminal jobs and other kinds"):
     service { jobs =>
       val queued = created(jobs)

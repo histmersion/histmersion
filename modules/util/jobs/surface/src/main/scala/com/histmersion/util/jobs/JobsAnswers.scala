@@ -6,6 +6,13 @@ import api.kernel.problem.Problem as WireProblem
 import Job.Control
 
 object JobsAnswers:
+  def wire(problem: MergeApplyRuns.Refused): WireProblem = problem match
+    case MergeApplyRuns.Refused.Busy =>
+      entry(
+        WireProblem.Case("MergeApplyBusy"),
+        WireProblem.Text("a merge apply is still running; follow its job before applying again")
+      )
+
   def wire(problem: Job.Problem): WireProblem = problem match
     case Job.Problem.Missing(_) | Job.Problem.MissingText(_) =>
       entry(WireProblem.Case("Missing"), WireProblem.Text("the job does not exist"))

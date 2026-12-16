@@ -26,10 +26,21 @@ final case class Job(
     created: Job.Time,
     updated: Job.Time,
     detail: Option[Job.Detail],
+    output: Job.Output,
     problems: Option[NonEmptyVector[Job.Entry]]
 )
 
 object Job:
+  type Result = Result.T
+  object Result extends Newtype[String, Pure]:
+    private[jobs] def lifted(raw: String): Result = carry(raw)
+  type Digest = Digest.T
+  object Digest extends Newtype[String, Pure]:
+    private[jobs] def lifted(raw: String): Digest = carry(raw)
+  final case class Output(result: Option[Result], sha256: Option[Digest]) derives CanEqual
+  object Output:
+    def empty: Output = Output(result = None, sha256 = None)
+
   trait Control extends SharedCapability:
     def definition: Kinds.Entry
     def control(job: Job, action: Control.Action): Either[Problems, Job]
@@ -186,6 +197,7 @@ object Job:
       created = at,
       updated = at,
       detail = detail,
+      output = Output.empty,
       problems = problems
     )
 

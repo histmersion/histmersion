@@ -5,6 +5,16 @@ import api.kernel.problem.Problem
 import kernel.boundary.text.Show.shown
 
 object MergeAnswers:
+  def wire(problem: MergeApply.Refused): Problem =
+    val (kind, text) = problem match
+      case MergeApply.Refused.BundleChanged(_) =>
+        (Problem.Case("BundleChanged"), Problem.Text("the kept bundle changed; upload it and plan again"))
+      case MergeApply.Refused.PlanChanged(_, _) =>
+        (Problem.Case("PlanChanged"), Problem.Text("the plan changed; read its current hash before applying"))
+      case MergeApply.Refused.OpenQuestions =>
+        (Problem.Case("OpenQuestions"), Problem.Text("resolve every blocking question before applying the merge"))
+    Problem(Problem.Group("merge-apply"), kind, text)
+
   def wire(problem: MergeControllers.Refused): Problem = problem match
     case MergeControllers.Refused.InvalidDigest =>
       Problem(

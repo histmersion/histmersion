@@ -56,6 +56,7 @@ import util.data.exchange.{
   BundleAnswers,
   History,
   MergeAnswers,
+  MergeApply,
   MergeControllers,
   MergeEncoding,
   PlanQuestions,
@@ -65,7 +66,7 @@ import util.data.exchange.{
 import util.data.maintenance.{Maintenance, Permit}
 import util.database.{DatabaseProblem, Statement}
 import util.identity.Origin
-import util.jobs.{Job, JobsAnswers}
+import util.jobs.{Job, JobsAnswers, MergeApplyRuns}
 import util.log.{LogAnswers, LogProblem}
 import util.plugins.guard.PluginCall
 import util.runtime.Graph
@@ -132,6 +133,8 @@ final class ServerAnswers extends Answers:
     case Undecodable(input, failure)                 => ServerAnswers.undecodable(input, failure)
     case refused: Backup.Refused                     => ServerAnswers.backup(refused)
     case refused: Bundle.Refused                     => BundleAnswers.wire(refused)
+    case refused: MergeApply.Refused                 => MergeAnswers.wire(refused)
+    case refused: MergeApplyRuns.Refused             => JobsAnswers.wire(refused)
     case refused: History.Refused                    => MergeAnswers.wire(refused)
     case refused: Session.Refused                    => MergeAnswers.wire(refused)
     case refused: MergeControllers.Refused           => MergeAnswers.wire(refused)

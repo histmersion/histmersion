@@ -16,8 +16,9 @@ trait MergeApplyRuns extends SharedCapability:
   def finish(
       job: Id[Job],
       detail: Job.Detail,
-      summary: Job.Progress,
-      problems: Option[NonEmptyVector[Job.Entry]]
+      summary: Option[Job.Progress],
+      problems: Option[NonEmptyVector[Job.Entry]],
+      output: Job.Output
   ): Either[Problems, Job]
   def status(job: Id[Job]): Either[Problems, Job]
   def status(job: Job.Written): Either[Problems, Job]
@@ -54,8 +55,9 @@ object MergeApplyRuns:
     def finish(
         job: Id[Job],
         detail: Job.Detail,
-        summary: Job.Progress,
-        problems: Option[NonEmptyVector[Job.Entry]]
+        summary: Option[Job.Progress],
+        problems: Option[NonEmptyVector[Job.Entry]],
+        output: Job.Output
     ): Either[Problems, Job] = admission {
       transactions {
         for
@@ -66,9 +68,8 @@ object MergeApplyRuns:
             NonEmptyVector.one(Job.Problem.Moved(job))
           )
           _ <- jobs.detail(job, detail)
-          finished <- problems match
-            case None          => jobs.done(job, summary)
-            case Some(entries) => jobs.failed(job, summary, entries)
+          _ <- jobs.output(job, output)
+          finished <- jobs.finished(job, summary, problems)
         yield finished
       }
     }
@@ -87,9 +88,10 @@ object MergeApplyRuns:
     def finish(
         job: Id[Job],
         detail: Job.Detail,
-        summary: Job.Progress,
-        problems: Option[NonEmptyVector[Job.Entry]]
-    ): Either[Problems, Job] = service.finish(job, detail, summary, problems)
+        summary: Option[Job.Progress],
+        problems: Option[NonEmptyVector[Job.Entry]],
+        output: Job.Output
+    ): Either[Problems, Job] = service.finish(job, detail, summary, problems, output)
     def status(job: Id[Job]): Either[Problems, Job] = service.status(job)
     def status(job: Job.Written): Either[Problems, Job] = service.status(job)
     def interrupted(): Either[Problems, Job.Count] = service.interrupted()

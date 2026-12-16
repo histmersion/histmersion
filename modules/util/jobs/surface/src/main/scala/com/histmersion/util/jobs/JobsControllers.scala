@@ -57,7 +57,7 @@ object JobsControllers:
           )
         )
       ),
-      sha256 = ingest.map(_.sha256),
+      sha256 = job.output.sha256.map(JobInfo.Sha256.lift.carried(_)).orElse(ingest.map(_.sha256)),
       createdAt = JobInfo.CreatedAt.lift.carried(Wire.lifted(job.created.shown)),
       updatedAt = JobInfo.UpdatedAt.lift.carried(Wire.lifted(job.updated.shown)),
       acquireItem =

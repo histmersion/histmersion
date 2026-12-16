@@ -46,11 +46,15 @@ final class MergeApplyRunsContractSuite extends FunSuite:
           runs.start(initial, Creator.unrecorded).left.map(_.toVector),
           Left(Vector(MergeApplyRuns.Refused.Busy))
         )
-        val done = accepted(runs.finish(running.id, result, Job.Progress("done"), None))
+        val output = Job.Output(Some(Job.Result("{}")), Some(Job.Digest("bundle")))
+        val done = accepted(runs.finish(running.id, result, None, None, output))
         assert(Stage.same(one = done.stage, other = Stage.Done))
         assertEquals(done.detail, Some(result))
-        assert(runs.finish(running.id, late, Job.Progress("late"), None).isLeft)
+        assertEquals(done.output, output)
+        assertEquals(done.progress, None)
+        assert(runs.finish(running.id, late, Some(Job.Progress("late")), None, Job.Output.empty).isLeft)
         assertEquals(accepted(runs.status(running.id)).detail, Some(result))
+        assertEquals(accepted(runs.status(running.id)).output, output)
         assertEquals(accepted(runs.interrupted()), Job.Count(0))
         assert(runs.start(initial, Creator.unrecorded).isRight)
       }
@@ -60,7 +64,8 @@ final class MergeApplyRunsContractSuite extends FunSuite:
         val running = accepted(runs.start(initial, Creator.unrecorded))
         val entries =
           NonEmptyVector.one(Job.Entry(Job.Entry.Group("Apply"), Job.Entry.Case("Refused"), Job.Entry.Text("refused")))
-        val failed = accepted(runs.finish(running.id, result, Job.Progress("failed"), Some(entries)))
+        val failed =
+          accepted(runs.finish(running.id, result, Some(Job.Progress("failed")), Some(entries), Job.Output.empty))
         assert(Stage.same(one = failed.stage, other = Stage.Failed))
         assertEquals(failed.problems, Some(entries))
         assert(runs.start(initial, Creator.unrecorded).isRight)
@@ -74,7 +79,7 @@ final class MergeApplyRunsContractSuite extends FunSuite:
         assert(Stage.same(one = interrupted.stage, other = Stage.Failed))
         assertEquals(interrupted.detail, Some(initial))
         assertEquals(interrupted.problems, Some(NonEmptyVector.one(Job.Entry.interrupted)))
-        assert(runs.finish(running.id, late, Job.Progress("done"), None).isLeft)
+        assert(runs.finish(running.id, late, Some(Job.Progress("done")), None, Job.Output.empty).isLeft)
         assertEquals(accepted(runs.status(running.id)).detail, Some(initial))
         assertEquals(accepted(runs.interrupted()), Job.Count(0))
       }

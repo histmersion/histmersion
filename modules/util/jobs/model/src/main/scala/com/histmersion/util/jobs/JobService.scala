@@ -28,6 +28,12 @@ trait JobService:
   def stop(job: Id[Job], expected: Stage, stop: Job.Stop): Either[Problems, Job]
   def progress(job: Id[Job], note: Job.Progress): Either[Problems, Job]
   def detail(job: Id[Job], detail: Job.Detail): Either[Problems, Job]
+  def output(job: Id[Job], output: Job.Output): Either[Problems, Job]
+  def finished(
+      job: Id[Job],
+      summary: Option[Job.Progress],
+      problems: Option[NonEmptyVector[Job.Entry]]
+  ): Either[Problems, Job]
   def done(job: Id[Job], summary: Job.Progress): Either[Problems, Job]
   def failed(job: Id[Job], summary: Job.Progress, problems: NonEmptyVector[Job.Entry]): Either[Problems, Job]
   def interrupted(kind: Job.Kind): Either[Problems, Job.Count]
@@ -100,15 +106,33 @@ object JobService:
         yield written
       )
 
+    def output(job: Id[Job], output: Job.Output): Either[Problems, Job] =
+      transactor.write {
+        for
+          current <- repository.locked(job).flatMap(found => present(job, found))
+          _ <- Either.cond(Stage.same(one = current.stage, other = Stage.Running), (), kept(Job.Problem.Moved(job)))
+          written <- repository.detailed(
+            current.modify(_.output).setTo(output).modify(_.updated).setTo(Job.Time.of(clock))
+          )
+        yield written
+      }
+
+    def finished(
+        job: Id[Job],
+        summary: Option[Job.Progress],
+        problems: Option[NonEmptyVector[Job.Entry]]
+    ): Either[Problems, Job] =
+      conclude(job, summary, if problems.isEmpty then Stage.Done else Stage.Failed, problems)
+
     def done(job: Id[Job], summary: Job.Progress): Either[Problems, Job] =
-      conclude(job = job, summary = summary, to = Stage.Done, problems = None)
+      conclude(job = job, summary = Some(summary), to = Stage.Done, problems = None)
 
     def failed(job: Id[Job], summary: Job.Progress, problems: NonEmptyVector[Job.Entry]): Either[Problems, Job] =
-      conclude(job = job, summary = summary, to = Stage.Failed, problems = Some(problems))
+      conclude(job = job, summary = Some(summary), to = Stage.Failed, problems = Some(problems))
 
     private def conclude(
         job: Id[Job],
-        summary: Job.Progress,
+        summary: Option[Job.Progress],
         to: Stage,
         problems: Option[NonEmptyVector[Job.Entry]]
     ): Either[Problems, Job] =
@@ -119,7 +143,7 @@ object JobService:
           moved <- current.moved(expected = Stage.Running, to = to, at = at).left.map(kept)
           noted = moved
             .modify(_.progress)
-            .setTo(Some(summary))
+            .setTo(summary)
             .modify(_.problems)
             .setTo(problems)
           written <- repository.concluded(concluded = noted, from = current.stage)
@@ -187,26 +211,44 @@ object JobService:
         changed(job)(j => Right(j.modify(_.detail).setTo(Some(detail))))
       }
 
+    def output(job: Id[Job], output: Job.Output): Either[Problems, Job] = state.joined {
+      changed(job)(current =>
+        Either.cond(
+          Stage.same(one = current.stage, other = Stage.Running),
+          current.modify(_.output).setTo(output).modify(_.updated).setTo(Job.Time.of(clock)),
+          Job.Problem.Moved(job)
+        )
+      )
+    }
+
+    def finished(
+        job: Id[Job],
+        summary: Option[Job.Progress],
+        problems: Option[NonEmptyVector[Job.Entry]]
+    ): Either[Problems, Job] = state.joined {
+      conclude(job, summary, if problems.isEmpty then Stage.Done else Stage.Failed, problems)
+    }
+
     def done(job: Id[Job], summary: Job.Progress): Either[Problems, Job] =
       state.joined {
-        conclude(job = job, summary = summary, to = Stage.Done, problems = None)
+        conclude(job = job, summary = Some(summary), to = Stage.Done, problems = None)
       }
 
     def failed(job: Id[Job], summary: Job.Progress, problems: NonEmptyVector[Job.Entry]): Either[Problems, Job] =
       state.joined {
-        conclude(job = job, summary = summary, to = Stage.Failed, problems = Some(problems))
+        conclude(job = job, summary = Some(summary), to = Stage.Failed, problems = Some(problems))
       }
 
     private def conclude(
         job: Id[Job],
-        summary: Job.Progress,
+        summary: Option[Job.Progress],
         to: Stage,
         problems: Option[NonEmptyVector[Job.Entry]]
     ): Either[Problems, Job] =
       val at = Job.Time.of(clock)
       changed(job)(
         _.moved(expected = Stage.Running, to = to, at = at)
-          .map(_.modify(_.progress).setTo(Some(summary)).modify(_.problems).setTo(problems))
+          .map(_.modify(_.progress).setTo(summary).modify(_.problems).setTo(problems))
       )
 
     def interrupted(kind: Job.Kind): Either[Problems, Job.Count] =

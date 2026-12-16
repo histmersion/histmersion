@@ -1,6 +1,7 @@
 package com.histmersion
 package cli
 
+import api.data.exchange.MergeOperations
 import api.data.maintenance.MaintenanceOperations
 import api.jobs.JobsOperations
 import api.kernel.operation.Command
@@ -77,4 +78,54 @@ final class JobProjectionSuite extends FunSuite:
   test("a failed job reports its failure and never resubmits"):
     val exchange = Exchange(Vector(Right(status(id = "one", state = "failed"))), deadline = false)
     assertEquals(run(exchange).left.toOption.map(_.exit), Some(Exit.Unavailable))
+    assertEquals(exchange.sent.size, 1)
+
+  private def merge(exchange: Exchange, wait: JobProjection.Wait): Either[FileProjection.Failure, Exit] =
+    val apply = MergeOperations.command(MergeOperations.Apply)
+    val job = apply.projection.flatMap(_.job).getOrElse(fail("no merge apply job descriptor"))
+    JobProjection(exchange).run(
+      Invocation(apply, Vector.empty, Vector.empty, None),
+      Command.Listing(Vector(apply, MergeOperations.command(MergeOperations.Applied))),
+      job,
+      wait
+    )
+
+  test("merge apply follows its dedicated status without resubmitting the apply"):
+    val exchange = Exchange(
+      Vector(
+        Right(Transport.Answer(200, """{"job":"merge-one","state":"running"}""")),
+        Right(Transport.Answer(200, """{"job":"merge-one","state":"done"}"""))
+      ),
+      deadline = false
+    )
+    assertEquals(merge(exchange, JobProjection.Wait.Follow), Right(Exit.Done))
+    assertEquals(exchange.sent.count(_.command.method == Command.Method.Post), 1)
+    assertEquals(exchange.sent.last.command.words, MergeOperations.words(MergeOperations.Applied))
+    assertEquals(exchange.sent.last.captures, Vector("merge-one"))
+
+  test("failed and interrupted merge applies return a failure with the recorded problems"):
+    Vector("failed", "interrupted").foreach { state =>
+      val exchange = Exchange(
+        Vector(
+          Right(
+            Transport.Answer(
+              200,
+              s"""{"job":"merge-one","state":"$state","problems":[{"text":"the preimage changed"}]}"""
+            )
+          )
+        ),
+        deadline = false
+      )
+      val result = merge(exchange, JobProjection.Wait.Follow).left.toOption.getOrElse(fail("terminal refusal"))
+      assertEquals(result.exit, Exit.Unavailable)
+      assertEquals(result.sentence, "the preimage changed")
+      assertEquals(exchange.sent.size, 1)
+    }
+
+  test("merge apply no-wait returns the admitted job without polling"):
+    val exchange = Exchange(
+      Vector(Right(Transport.Answer(200, """{"job":"merge-one","state":"running"}"""))),
+      deadline = false
+    )
+    assertEquals(merge(exchange, JobProjection.Wait.Return), Right(Exit.Done))
     assertEquals(exchange.sent.size, 1)

@@ -52,10 +52,10 @@ final class MergeApplyJobs(
     Left(NonEmptyVector.one(Job.Control.Problem.Refused(job.id, action, Job.Control.Refusal.NotStoppable)))
 
   def start(
-      asked: WireApply.Request
+      asked: WireApply.Request,
+      creator: Creator
   )(using granted: Granted.SettingsWrite, read: Granted.SettingsRead): Either[Problems, WireApply] =
     val principal = granted.principal
-    val creator = Creator.Manual(Creator.Part.Unrecorded)
     val admitted = registering {
       if stopped.get() then Left(NonEmptyVector.one(MergeApplyRuns.Refused.Busy))
       else
@@ -168,7 +168,7 @@ final class MergeApplyJobs(
     )(fault => Left(NonEmptyVector.one(fault)))
     val (detail, problems, summary) = result match
       case Right(applied) =>
-        (WireApply.Detail(original.bundle, original.planHash, Some(applied)), None, Job.Progress("merge applied"))
+        (WireApply.Detail(original.bundle, original.planHash, Some(applied)), None, None)
       case Left(problems) =>
         val entries = problems.map(problem =>
           val wire = answers.wire(problem)
@@ -178,8 +178,8 @@ final class MergeApplyJobs(
             Job.Entry.Text.lift.carried(wire.text)
           )
         )
-        (original, Some(entries), Job.Progress("merge apply failed"))
-    runs.finish(job.id, MergeApplyJobs.Encoded.detail(detail), summary, problems)
+        (original, Some(entries), Some(Job.Progress("merge apply failed")))
+    runs.finish(job.id, MergeApplyJobs.Encoded.detail(detail), summary, problems, MergeApplyJobs.Encoded.output(detail))
 
 object MergeApplyJobs:
   final private class Work(
@@ -193,11 +193,15 @@ object MergeApplyJobs:
   ) extends SharedCapability
 
   private object Encoded extends Newtype[String, Pure]:
+    def output(value: WireApply.Detail): Job.Output = Job.Output(
+      value.result.map(result => Job.Result.lift.carried(carry(writeToString(result)))),
+      Some(Job.Digest.lift.carried(value.bundle))
+    )
     def detail(value: WireApply.Detail): Job.Detail = Job.Detail.lift.carried(
       carry(
         writeToString(
           JobDetail(
-            about = Some(JobDetail.About("Merge apply")),
+            about = None,
             basemap = None,
             eventImport = None,
             eventRederive = None,

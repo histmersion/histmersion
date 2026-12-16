@@ -6,6 +6,8 @@ import config.catalogue.PlacesConfig
 import config.data.{BundlesConfig, MergeConfig}
 import config.settings.Layers
 import domain.catalogue.gazetteer.GazetteerService
+import domain.kernel.creator.Creator
+import domain.kernel.grant.Granted
 import domain.kernel.principal.Principal
 import domain.kernel.problem.Problems
 import domain.library.acquisition.{AssessmentService, PostgresAssessmentRepository}
@@ -13,17 +15,25 @@ import domain.library.sources.Body
 import domain.media.assets.Bytes
 import domain.research.articles.{ArticleService, PostgresArticleRepository}
 import kernel.boundary.text.Show.shown
-import util.data.exchange.Carried
+import util.data.backup.Backup
+import util.data.exchange.{Bundle, Carried, MergePlanner, MergePlans, Report, Resolution}
 import util.data.maintenance.Permit
 import util.database.{Database, Instance, Schema, TestDatabase}
 import util.identity.{Ids, OriginService, PostgresOriginRepository}
-import util.runtime.Live
-import util.storage.{Files, Location}
+import util.runtime.{Live, Response, Scope}
+import util.settings.Access
+import util.storage.{Files, Key, Location, Root}
 
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString}
+import hearth.kindlings.optics.syntax.*
 import munit.FunSuite
+import sttp.client4.{basicRequest, DefaultSyncBackend}
+import sttp.model.{Method, Uri}
+import sttp.tapir.server.netty.sync.NettySyncServer
 
+import java.time.Duration
 import java.util.{Base64, Random}
+import java.util.concurrent.atomic.AtomicReference
 
 final class BundleImportReplaySuite extends FunSuite:
   private def accepted[A](value: Either[Problems, A]): A = value.fold(problems => fail(problems.toString), identity)
@@ -43,34 +53,36 @@ final class BundleImportReplaySuite extends FunSuite:
     val assessments = AssessmentService(database.transactor, PostgresAssessmentRepository(), TestComposition.clock)
     val originals = Files.inMemory(Location.IngestOriginals)
     val site = Carried.Site(TestComposition.clock, Ids(TestComposition.clock, Random(79)), here.id)
-    use(
-      BundleWiring.live(
-        Live.fixed(settings),
-        Live.fixed(merge),
-        Composition.dataRegistry,
-        Vector(
-          BundleWiring.automation(database.transactor, database.transactor, sources, articles, site),
-          BundleWiring.catalogue(database.transactor, database.transactor, sources, settings.page),
-          BundleWiring.library(database.transactor, assessments, originals, settings, Body.Length(4096)),
-          BundleWiring.research(database.transactor, database.transactor, settings.chunk),
-          BundleWiring.media(database.transactor, database.transactor, sources, articles, settings),
-          BundleWiring.identity(database.transactor)
-        ),
-        origins,
-        database.transactor,
-        database.transactor,
-        schema,
-        Permit(),
-        TestComposition.clock,
-        sources,
-        assessments,
-        originals,
-        Body.Length(4096),
-        Bytes.Limit(1048576),
-        GazetteerService.ToleranceKm.lift.carried(places.pointToleranceKm),
-        site
+    accepted(Files.temporary(Location.Bundles) {
+      use(
+        BundleWiring.live(
+          Live.fixed(settings.modify(_.directory).setTo(summon[Files].path(Key.Root))),
+          Live.fixed(merge),
+          Composition.dataRegistry,
+          Vector(
+            BundleWiring.automation(database.transactor, database.transactor, sources, articles, site),
+            BundleWiring.catalogue(database.transactor, database.transactor, sources, settings.page),
+            BundleWiring.library(database.transactor, assessments, originals, settings, Body.Length(4096)),
+            BundleWiring.research(database.transactor, database.transactor, settings.chunk),
+            BundleWiring.media(database.transactor, database.transactor, sources, articles, settings),
+            BundleWiring.identity(database.transactor)
+          ),
+          origins,
+          database.transactor,
+          database.transactor,
+          schema,
+          Permit(),
+          TestComposition.clock,
+          sources,
+          assessments,
+          originals,
+          Body.Length(4096),
+          Bytes.Limit(1048576),
+          GazetteerService.ToleranceKm.lift.carried(places.pointToleranceKm),
+          site
+        )
       )
-    )
+    })
 
   private def imported(wiring: BundleWiring^, request: Merge.Imported.Request): Either[Problems, Merge.Imported] =
     TestComposition(
@@ -80,13 +92,16 @@ final class BundleImportReplaySuite extends FunSuite:
       bundleWiring = Some(wiring)
     ).composition.mergeHandlers.answer(MergeOperations.Import, request, Principal.Local)
 
-  test("the frozen mixed archive imports through production owner dispatch and dry run leaves every table unchanged"):
+  private def captured: Vector[Byte] =
     val hash = "24a7d6af6a47577b9baa9cb2991b02b857d2e5d3187f4a656f0ffe39ad9589f7"
     val stream = getClass.getClassLoader.getResourceAsStream(s"oracle/m8/capture/$hash.bin")
     val bytes = try stream.readAllBytes()
     finally stream.close()
     assertEquals(DataOracle.digest(bytes), hash)
-    val archive = Base64.getEncoder.encodeToString(bytes)
+    bytes.toVector
+
+  test("the frozen mixed archive imports through production owner dispatch and dry run leaves every table unchanged"):
+    val archive = Base64.getEncoder.encodeToString(captured.toArray)
     TestDatabase.scratch("m8_import_replay") { settings =>
       TestDatabase.opened(settings, Instance.Holder("bundle-import-replay")) { database =>
         val schema = accepted(database.migrate())
@@ -126,3 +141,136 @@ final class BundleImportReplaySuite extends FunSuite:
         }
       }
     }
+
+  test("database apply backs up the preimage, commits every owner and replays without another backup"):
+    given Granted.SettingsRead = Granted.SettingsRead(Principal.Local)
+    given Granted.SettingsWrite = Granted.SettingsWrite(Principal.Local)
+    TestDatabase.scratch("m8_apply_replay") { settings =>
+      TestDatabase.opened(settings, Instance.Holder("merge-apply-replay")) { database =>
+        val schema = accepted(database.migrate())
+        accepted(Files.temporary(Location.Backups) {
+          val directory = summon[Files].path(Key("archives"))
+          val backups = BackupWiring.live(
+            BackupWiring.Settings(
+              Live.fixed(
+                Backup.Settings(
+                  directory = directory,
+                  tools = Root("../../runtime/postgres/.pixi/envs/default/bin"),
+                  timeout = Duration.ofSeconds(30),
+                  waitForRequest = Duration.ZERO,
+                  keep = Backup.Keep(2),
+                  drain = Duration.ofSeconds(1)
+                )
+              ),
+              Live.fixed(BackupWiring.Chunks(Files.Count(4096), Response.ChunkSize(4096)))
+            ),
+            settings,
+            None,
+            TestComposition.clock
+          )
+          fixture(database, schema) { wiring =>
+            val uploaded = accepted(wiring.service.upload(Input(captured)))
+            val merge = wiring.planning.settings.current
+            val plan = accepted(
+              wiring.planning.service.planFile(Input(captured), MergePlans.Resolutions(Vector.empty, None), merge)
+            )
+            val service = wiring.applying.service(backups.beforeMerge)
+            val creator = Creator.Manual(Creator.Part.Unrecorded)
+            val before = TestDatabase.contents(settings, Set.empty)
+            assertEquals(backups.service.list(), Right(Vector.empty))
+            val report = accepted(
+              service.applyFile(Input(captured), uploaded.sha256, plan.hash, Resolution.empty, merge, creator)
+            )
+            assertEquals(report.applied, Report.Status.Applied)
+            assert(report.mergeId.nonEmpty)
+            assert(TestDatabase.contents(settings, Set.empty) != before)
+            val saved = accepted(backups.service.list())
+            assertEquals(saved.size, 1)
+            val after = TestDatabase.contents(settings, Set.empty)
+            val again = accepted(
+              wiring.planning.service.planFile(Input(captured), MergePlans.Resolutions(Vector.empty, None), merge)
+            )
+            assertEquals(again.changes, MergePlanner.Changes(0))
+            val repeated = accepted(
+              service.applyFile(Input(captured), uploaded.sha256, again.hash, Resolution.empty, merge, creator)
+            )
+            assertEquals(repeated.mergeId, None)
+            assertEquals(backups.service.list(), Right(saved))
+            assertEquals(TestDatabase.contents(settings, Set.empty), after)
+            publicApply(wiring, backups, uploaded.sha256, again.hash)
+            assertEquals(backups.service.list(), Right(saved))
+            assertEquals(TestDatabase.contents(settings, Set.empty), after)
+          }
+        })
+      }
+    }
+
+  private def publicApply(
+      wiring: BundleWiring^,
+      backups: BackupWiring^,
+      digest: Bundle.Digest,
+      expected: MergePlanner.Hash
+  ): Unit =
+    val asked = readFromString[Merge.Apply.Request](s"""{"bundle":"${digest.shown}","planHash":"${expected.shown}"}""")
+    val loopback = Access.Written("127.0.0.0/8").network.getOrElse(fail("loopback"))
+    val composition = TestComposition(
+      LibraryOracleServer.bundled,
+      Vector(loopback),
+      TestComposition.owner,
+      backupWiring = Some(backups),
+      bundleWiring = Some(wiring)
+    ).composition
+    val served = composition.served.toList
+    val options = composition.options
+    val applyJobs = composition.mergeApplyJobs
+    Scope.supervisedWith(applyJobs) {
+      val _ = Scope.fork(applyJobs.run())
+      val binding =
+        summon[Scope].lending(NettySyncServer(options).host("127.0.0.1").port(0).addEndpoints(served).start())
+      val backend = DefaultSyncBackend()
+      def sent(method: String, path: String, body: String): (Int, String) =
+        val answer = basicRequest
+          .method(Method(method), Uri.unsafeParse(s"http://127.0.0.1:${binding.port}$path"))
+          .contentType("application/json")
+          .header("Accept", "application/json, text/event-stream")
+          .body(body)
+          .send(backend)
+        answer.code.code -> answer.body.merge
+      try
+        assertEquals(sent(method = "GET", path = "/api/merges", body = ""), 200 -> "[]")
+        val started = sent(method = "POST", path = "/api/merge/apply", body = writeToString(asked))
+        assertEquals(started._1, 200, started._2)
+        val job = readFromString[Merge.Apply](started._2)
+        assertEquals(job.state, Merge.Apply.State.Done)
+        assertEquals(job.result.flatMap(_.mergeId), None)
+        assertEquals(sent(method = "GET", path = s"/api/merge/apply/${job.job.shown}", body = ""), started)
+        val stale = sent(
+          method = "POST",
+          path = "/api/merge/apply",
+          body = s"""{"bundle":"${digest.shown}","planHash":"stale"}"""
+        )
+        assertEquals(stale._1, 200, stale._2)
+        val refused = readFromString[Merge.Apply](stale._2)
+        assertEquals(refused.state, Merge.Apply.State.Failed)
+        assertEquals(refused.problems.map(_.head.`case`.shown), Some("PlanChanged"))
+        val mcp = sent(
+          method = "POST",
+          path = "/mcp",
+          body =
+            s"""{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"merge_apply","arguments":{"body":${writeToString(
+                asked
+              )}}}}"""
+        )
+        assertEquals(mcp._1, 200, mcp._2)
+        assert(!mcp._2.contains("\"isError\":true"), mcp._2)
+        assert(mcp._2.contains("done"), mcp._2)
+      finally backend.close()
+    }
+    val reader = TestComposition(LibraryOracleServer.bundled, Vector.empty, TestComposition.reader).composition
+    assert(reader.mergeHandlers.answer(MergeOperations.Apply, asked, Principal.Local).isLeft)
+
+  final private class Input(bytes: Vector[Byte]) extends Bundle.Input:
+    private val pending = AtomicReference(bytes)
+    def next(): Either[Problems, Option[Vector[Byte]]] =
+      val before = pending.getAndSet(Vector.empty)
+      Right(Option.when(before.nonEmpty)(before))

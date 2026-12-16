@@ -2,10 +2,11 @@ package com.histmersion
 package util.data.exchange.handlers
 
 import api.data.exchange.MergeOperations
+import api.kernel.operation.Surface
 import domain.kernel.principal.Principal
 import domain.kernel.problem.Problems
 import operations.grant.{Authorizer, Grant}
-import operations.registry.Handlers
+import operations.registry.{Caller, Handlers, RequestedCreator}
 import util.data.exchange.{BundleImportControllers, HistoryControllers, MergeApplyJobs, MergeControllers}
 
 final class MergeHandlers(
@@ -16,11 +17,19 @@ final class MergeHandlers(
     applies: MergeApplyJobs
 ) extends Handlers[MergeOperations]:
   def answer[I, O](operation: MergeOperations[I, O], input: I, principal: Principal): Either[Problems, O] =
+    answerFrom(operation, input, Caller(principal, Surface.Rest))
+
+  override def answerFrom[I, O](operation: MergeOperations[I, O], input: I, caller: Caller): Either[Problems, O] =
+    val principal = caller.principal
     operation match
       case MergeOperations.Apply =>
         authorizer
           .lend(Grant.SettingsWrite, principal) {
-            authorizer.lend(Grant.SettingsRead, principal)(applies.start(input)).flatten
+            authorizer
+              .lend(Grant.SettingsRead, principal) {
+                RequestedCreator.read(None, None, caller.surface).flatMap(creator => applies.start(input, creator))
+              }
+              .flatten
           }
           .flatten
       case MergeOperations.Applied => authorizer.lend(Grant.SettingsRead, principal)(applies.status(input)).flatten

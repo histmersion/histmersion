@@ -23,9 +23,11 @@ final class PostgresJobRepository extends Job.Repository:
   def insert(job: Job)(using WriteTx): Either[Problems, Job] =
     counted(
       job,
-      sql"""INSERT INTO jobs (id, kind, status, progress, created_at, updated_at, creator, detail)
+      sql"""INSERT INTO jobs (id, kind, status, progress, created_at, updated_at, creator, detail, result, sha256)
             VALUES (${job.id}::text, ${job.kind}, ${wire(job.stage)}, ${job.progress}, ${job.created}, ${job.updated},
-                    ${StoredCreator.written(job.creator)}::jsonb, ${job.detail}::jsonb)""".update.written
+                    ${StoredCreator.written(
+          job.creator
+        )}::jsonb, ${job.detail}::jsonb, ${job.output.result}::jsonb, ${job.output.sha256})""".update.written
     )
 
   def find(job: Id[Job])(using ReadTx): Either[Problems, Option[Job]] =
@@ -73,7 +75,7 @@ final class PostgresJobRepository extends Job.Repository:
   def detailed(job: Job)(using WriteTx): Either[Problems, Job] =
     counted(
       job,
-      sql"UPDATE jobs SET detail = ${job.detail}::jsonb, updated_at = ${job.updated} WHERE id = ${job.id}::text AND status = ${wire(job.stage)}".update.written
+      sql"UPDATE jobs SET detail = ${job.detail}::jsonb, result = ${job.output.result}::jsonb, sha256 = ${job.output.sha256}, updated_at = ${job.updated} WHERE id = ${job.id}::text AND status = ${wire(job.stage)}".update.written
     )
 
   def counts(using ReadTx): Either[Problems, Vector[(Stage, Job.Count)]] =

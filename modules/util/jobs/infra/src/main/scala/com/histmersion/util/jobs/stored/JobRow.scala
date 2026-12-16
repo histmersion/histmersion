@@ -1,14 +1,16 @@
-package com.histmersion.util.jobs.stored
+package com.histmersion
+package util.jobs.stored
+
+import domain.kernel.creator.Creator
+import domain.kernel.entity.Id
+import kernel.boundary.db.NewtypeDb.given
+import util.database.stored.StoredCreator
+import util.jobs.Job
+import util.jobs.verified.Stage
+import util.nonempty.NonEmptyVector
 
 import com.augustnagro.magnum.{sql, DbCodec, Frag}
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, JsonReaderException}
-import com.histmersion.domain.kernel.creator.Creator
-import com.histmersion.domain.kernel.entity.Id
-import com.histmersion.kernel.boundary.db.NewtypeDb.given
-import com.histmersion.util.database.stored.StoredCreator
-import com.histmersion.util.jobs.Job
-import com.histmersion.util.jobs.verified.Stage
-import com.histmersion.util.nonempty.NonEmptyVector
 import hearth.kindlings.jsoniterjson.Json
 import hearth.kindlings.jsoniterjson.codec.JsonCodec.jsonValueCodec
 
@@ -59,6 +61,7 @@ final case class JobRow(
       created = created,
       updated = updated,
       detail = detail.map(Job.Detail.lifted),
+      output = Job.Output(result.map(Job.Result.lifted), sha256.map(Job.Digest.lifted)),
       problems = error
         .flatMap(StoredEntry.entries)
         .flatMap(entries =>

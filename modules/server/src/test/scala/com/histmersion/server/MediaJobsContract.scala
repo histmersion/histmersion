@@ -158,17 +158,29 @@ object MediaJobsContract extends Assertions:
     val retained = Rig(world)
 
   final private class Production(world: MediaStoreContract.Fixture) extends SharedCapability:
-    private val finished = LinkedBlockingQueue[Job]()
+    private val completedJobs = LinkedBlockingQueue[Job]()
     private val jobs = new JobService:
-      export world.jobs.{counts, create, detail, find, interrupted, pending, progress, stop, transition}
+      export world.jobs.{
+        counts,
+        create,
+        detail,
+        find,
+        finished,
+        interrupted,
+        output,
+        pending,
+        progress,
+        stop,
+        transition
+      }
       def failed(id: Id[Job], summary: Job.Progress, problems: NonEmptyVector[Job.Entry]): Either[Problems, Job] =
         world.jobs.failed(id, summary, problems).map { job =>
-          val _ = finished.add(job)
+          val _ = completedJobs.add(job)
           job
         }
       def done(id: Id[Job], summary: Job.Progress): Either[Problems, Job] =
         world.jobs.done(id, summary).map { job =>
-          val _ = finished.add(job)
+          val _ = completedJobs.add(job)
           job
         }
     val composition = TestComposition(
@@ -178,7 +190,7 @@ object MediaJobsContract extends Assertions:
       jobService = Some(jobs)
     ).composition
     val rig = Rig(world, Some(composition.mediaRunner))
-    def completed: Option[Job] = Option(finished.poll(10L, TimeUnit.SECONDS))
+    def completed: Option[Job] = Option(completedJobs.poll(10L, TimeUnit.SECONDS))
 
 abstract class MediaJobsContract extends FunSuite:
   import MediaJobsContract.*
