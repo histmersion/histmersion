@@ -63,7 +63,7 @@ final class MediaCarried(
     for
       figures <- gather(Kind.Asset.entry)
       links <- gather(Kind.AssetLink.entry)
-    yield MediaCarried.Captured(figures, links)
+    yield MediaCarried.Captured(figures = figures, links = links)
   }
 
   def materialized(request: MergePlanner.Request, detached: PlanRules.Detached): Either[Problems, PlanRun] =

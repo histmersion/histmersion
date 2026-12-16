@@ -44,10 +44,10 @@ trait PlanRun:
         PlanQuestions.Id.of(
           kind,
           row.line.kind,
-          Vector(row.line.foreign),
-          Vector(row.line.uid),
-          row.line.foreignRev,
-          row.localRev.getOrElse(BundlePlan.Rev("")),
+          right = Vector(row.line.foreign),
+          left = Vector(row.line.uid),
+          rightRev = row.line.foreignRev,
+          leftRev = row.localRev.getOrElse(BundlePlan.Rev("")),
           PlanQuestions.Text("")
         ),
         kind,
@@ -55,8 +55,8 @@ trait PlanRun:
         PlanQuestions.Severity.Blocking,
         if deleted then PlanQuestions.Text("deleted in the bundle, changed here since the last import")
         else PlanQuestions.Text("changed on both sides since the last import"),
-        Some(PlanQuestions.Side(row.line.uid, row.line.label, Vector.empty)),
-        Option.when(!deleted)(
+        left = Some(PlanQuestions.Side(row.line.uid, row.line.label, Vector.empty)),
+        right = Option.when(!deleted)(
           PlanQuestions.Side(
             row.line.foreign,
             context.input.runs.foreign.find(_.foreign == row.line.foreign).fold(row.line.label)(_.label),

@@ -46,7 +46,7 @@ final case class CataloguePlan(parts: PlanRuns, override val reference: Option[B
   override def projected: Either[Problems, Vector[PlanMerge.Entry]] = parts.projected
   override def preview: Either[Problems, Vector[PlanMerge.Entry]] = parts.preview
   def first(context: PairQuestions, answers: PlanQuestions.Result): Either[Problems, PlanRun.Changed] =
-    parts.first(context, answers).map(value => PlanRun.Changed(copy(parts = value.next), value.merge))
+    parts.first(context, answers).map(value => PlanRun.Changed(this.modify(_.parts).setTo(value.next), value.merge))
   def merged(context: PairQuestions, answers: PlanQuestions.Result): Either[Problems, PlanRun.Changed] =
     parts.merged(context, answers).flatMap { value =>
       val mapped = value.merge.folds.map(fold => fold.from -> fold.to).toMap
@@ -59,15 +59,15 @@ final case class CataloguePlan(parts: PlanRuns, override val reference: Option[B
               case other                              => Right(PlanRun.Changed(other, PlanMerge.empty))
           yield (found._1 :+ changed.next) -> found._2.followedBy(changed.merge)
         }
-        .map(state => PlanRun.Changed(copy(parts = PlanRuns(state._1)), state._2))
+        .map(state => PlanRun.Changed(this.modify(_.parts).setTo(PlanRuns(state._1)), state._2))
     }
   def localized(
       mapped: Map[Id[Record], Id[Record]],
       labels: Map[Id[Record], PlanRelabels.Label]
   ): Either[Problems, PlanRun] =
-    parts.localized(mapped, labels).map(value => copy(parts = value))
+    parts.localized(mapped, labels).map(value => this.modify(_.parts).setTo(value))
   def relinked(citekeys: Map[PlanRelabels.Label, PlanRelabels.Label]): Either[Problems, PlanRun] =
-    parts.relinked(citekeys).map(value => copy(parts = value))
+    parts.relinked(citekeys).map(value => this.modify(_.parts).setTo(value))
 
 object CataloguePlan:
   final case class Sides[A](right: Vector[A], left: Vector[A])

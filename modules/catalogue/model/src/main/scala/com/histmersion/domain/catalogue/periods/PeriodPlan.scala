@@ -163,7 +163,7 @@ final case class PeriodPlan(
               .modify(_.requirements)
               .setTo(Vector(PlanMerge.Requirement.Merge(right.line.foreign)))
               .modify(_.folds)
-              .setTo(Vector(PlanFolds.Fold(right.line.foreign, left.line.uid)))
+              .setTo(Vector(PlanFolds.Fold(from = right.line.foreign, to = left.line.uid)))
               .modify(_.replacements)
               .setTo(Option.unless(keep)(next.line).toVector)
               .modify(_.effects.touch)
@@ -183,7 +183,11 @@ final case class PeriodPlan(
       }
       .map(state =>
         PlanRun.Changed(
-          copy(periods = periods.copy(right = state._1), foldedInformation = state._2.information),
+          this
+            .modify(_.periods)
+            .setTo(periods.modify(_.right).setTo(state._1))
+            .modify(_.foldedInformation)
+            .setTo(state._2.information),
           state._2.modify(_.information).setTo(Vector.empty)
         )
       )

@@ -47,6 +47,8 @@ import java.time.{Clock, Instant, ZoneId, ZoneOffset}
 import java.util.UUID
 import java.util.concurrent.atomic.{AtomicLong, AtomicReference}
 
+import scala.util.Random
+
 final class AutomationContributionSuite extends FunSuite:
   private enum Twin(val label: String):
     case Memory extends Twin("memory")
@@ -356,7 +358,7 @@ final class AutomationContributionSuite extends FunSuite:
           val expected = right.zip(left).map((right, left) => right.mark.uid -> left.mark.uid).toSet
           val original = value(service.plan(asked)(using readGrant))
           assertEquals(original.merge.folds.map(fold => fold.from -> fold.to).toSet, expected)
-          val random = scala.util.Random(6006L)
+          val random = Random(6006L)
           (0 until 40).foreach { _ =>
             val reordered = value(service.plan(asked.modify(_.entries).using(random.shuffle(_)))(using readGrant))
             assertEquals(reordered.hash, original.hash)

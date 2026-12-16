@@ -75,7 +75,7 @@ object CardPicture:
       .values
       .toVector
       .flatMap { entries =>
-        entries.sortWith((left, right) => before(left, right, query, Choosing.Asset)).headOption
+        entries.sortWith((left, right) => before(left = left, right = right, query, Choosing.Asset)).headOption
       }
-      .sortWith((left, right) => before(left, right, query, Choosing.Card))
+      .sortWith((left, right) => before(left = left, right = right, query, Choosing.Card))
     query.limit.first(selected.map((asset, link) => of(asset, link.role)))

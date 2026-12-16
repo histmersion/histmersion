@@ -83,7 +83,7 @@ final private[exchange] case class CatalogueEncoding(
           .modify(_.creator)
           .setTo(previous.creator.map(_ => dto.creator).flatten)
       )
-    yield next.modify(_.line).using(retained(_, template))
+    yield next.modify(_.line).using(line => retained(next = line, template = template))
 
   def localized(
       value: PeriodPlan.Row,
@@ -103,7 +103,7 @@ final private[exchange] case class CatalogueEncoding(
         .modify(_.parentId)
         .using(_.map(value => parents.getOrElse(value, value)))
     )
-  yield next.modify(_.line).using(retained(_, value.line))
+  yield next.modify(_.line).using(line => retained(next = line, template = value.line))
 
   def place(value: PlaceLine): Either[Problems, PlacePlan.Row] = for
     model <- value.model(Bundle.File.Lines(1))
@@ -118,7 +118,7 @@ final private[exchange] case class CatalogueEncoding(
     previous <- read[PlaceLine](template)
     dto <- PlaceLine.of(value)
     next <- place(dto.modify(_.creator).setTo(previous.creator.map(_ => dto.creator).flatten))
-  yield next.modify(_.shape).setTo(shape).modify(_.line).using(retained(_, template))
+  yield next.modify(_.shape).setTo(shape).modify(_.line).using(line => retained(next = line, template = template))
 
   def localized(
       value: PlacePlan.Row,
@@ -142,7 +142,7 @@ final private[exchange] case class CatalogueEncoding(
         .modify(_.relations)
         .using(_.map(value => value.modify(_.parentId).using(id => parents.getOrElse(id, id))))
     )
-  yield next.modify(_.line).using(retained(_, value.line))
+  yield next.modify(_.line).using(line => retained(next = line, template = value.line))
 
   def event(value: EventLine): Either[Problems, EventPlan.Row] =
     val ids = (eventTemplates :+ value).map(row => row.uid -> row.id).toMap
@@ -154,8 +154,12 @@ final private[exchange] case class CatalogueEncoding(
         PlanRelabels.Label.lift.carried(value.id),
         value,
         None,
-        value.parentUid.map(uid => BundlePlan.Dependency(value.uid, uid, BundlePlan.Requirement.Optional)).toVector ++
-          value.edges.map(edge => BundlePlan.Dependency(value.uid, edge.dstUid, BundlePlan.Requirement.Optional))
+        value.parentUid
+          .map(uid => BundlePlan.Dependency(owner = value.uid, target = uid, BundlePlan.Requirement.Optional))
+          .toVector ++
+          value.edges.map(edge =>
+            BundlePlan.Dependency(owner = value.uid, target = edge.dstUid, BundlePlan.Requirement.Optional)
+          )
       )
     yield EventPlan.Row(
       model,
@@ -174,7 +178,7 @@ final private[exchange] case class CatalogueEncoding(
     previous <- read[EventLine](template)
     dto <- EventLine.of(value)
     next <- event(dto.modify(_.creator).setTo(previous.creator.map(_ => dto.creator).flatten))
-  yield next.modify(_.shape).setTo(shape).modify(_.line).using(retained(_, template))
+  yield next.modify(_.shape).setTo(shape).modify(_.line).using(line => retained(next = line, template = template))
 
   def localized(
       value: EventPlan.Row,
@@ -209,7 +213,7 @@ final private[exchange] case class CatalogueEncoding(
           .modify(_.participants)
           .using(_.map(_.modify(_.sourceUid).using(_.map(uid))))
       )
-    yield next.modify(_.line).using(retained(_, value.line))
+    yield next.modify(_.line).using(line => retained(next = line, template = value.line))
 
   def attestation(value: AttestationLine): Either[Problems, AttestationPlan.Row] = for
     kind <- Attestation.TargetType.parse(value.targetType).toRight(invalid(Kind.Attestation))
@@ -219,7 +223,7 @@ final private[exchange] case class CatalogueEncoding(
       Text.attestation(kind, value.targetId),
       value,
       Some(value.sourceUid),
-      Vector(BundlePlan.Dependency(value.uid, value.sourceUid, BundlePlan.Requirement.Required))
+      Vector(BundlePlan.Dependency(owner = value.uid, target = value.sourceUid, BundlePlan.Requirement.Required))
     )
   yield AttestationPlan.Row(
     row,
@@ -245,10 +249,10 @@ final private[exchange] case class CatalogueEncoding(
       next <- attestation(
         dto.modify(_.uid).using(uid).modify(_.sourceUid).using(uid).modify(_.targetUid).using(_.map(uid))
       )
-    yield next.modify(_.line).using(retained(_, value.line))
+    yield next.modify(_.line).using(line => retained(next = line, template = value.line))
 
   def folded(value: AttestationPlan.Row, template: BundlePlan.Line): Either[Problems, AttestationPlan.Row] =
-    Right(value.modify(_.line).using(retained(_, template)))
+    Right(value.modify(_.line).using(line => retained(next = line, template = template)))
 
   def positioned(
       value: AttestationPlan.Row,
@@ -264,7 +268,7 @@ final private[exchange] case class CatalogueEncoding(
         .modify(_.chunkOrd)
         .setTo(position.chunk)
     )
-  yield next.modify(_.line).using(retained(_, value.line))
+  yield next.modify(_.line).using(line => retained(next = line, template = value.line))
 
   def detail(left: PlacePlan.Row, right: PlacePlan.Row): PlanQuestions.Detail = PlanQuestions.Detail(
     Text.placeFields(left = left, right = right),

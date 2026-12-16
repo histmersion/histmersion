@@ -257,7 +257,7 @@ final class LibraryDomainPlanSuite extends FunSuite:
               val to = Citekey.lift
                 .parsed(readFromString[WireRename](body).newCitekey)
                 .fold(problem => fail(problem.toString), identity)
-              val _ = accepted(source.rename(key, to, summon[Creator]))
+              val _ = accepted(source.rename(citekey = key, to = to, summon[Creator]))
             else if request.path.endsWith("/delete") then
               val before = accepted(source.get(key))
               val done = accepted(source.delete(key, Deletion.Mode.Apply, summon[Creator]))
@@ -376,7 +376,10 @@ final class LibraryDomainPlanSuite extends FunSuite:
                 .toString
             )
             val block = s"$heading\n${actual.drop(4)}\n"
-            assertEquals(DataOracle.replaySection("library/exchange.txt", heading, block), Right(block))
+            assertEquals(
+              DataOracle.replaySection(answer = "library/exchange.txt", heading = heading, actual = block),
+              Right(block)
+            )
             assertEquals(plan(answers).hash, result.hash)
           }
           assertEquals(exported(reader) -> exported(archives(home, Bundle.Instance(into, None), clock)), before)

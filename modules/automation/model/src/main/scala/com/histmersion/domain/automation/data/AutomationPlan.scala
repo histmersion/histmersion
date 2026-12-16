@@ -119,13 +119,13 @@ final case class AutomationPlan(
         Kind.Goal,
         PlanQuestions.Severity.Blocking,
         Text.planTitle(left.value.goal.slug),
-        Some(PlanQuestions.Side(left.line.uid, left.line.label, encoding.approved(left.value))),
-        Some(PlanQuestions.Side(right.line.foreign, right.line.label, encoding.approved(right.value))),
+        left = Some(PlanQuestions.Side(left.line.uid, left.line.label, encoding.approved(left.value))),
+        right = Some(PlanQuestions.Side(right.line.foreign, right.line.label, encoding.approved(right.value))),
         Vector(PlanQuestions.Text("the plan approved later wins when both say when; here they do not")),
         Vector(Alt.KeepLeft, Alt.KeepRight),
         None,
         None,
-        Some(PlanQuestions.Detail(fields = encoding.plans(left.value, right.value), text = None)),
+        Some(PlanQuestions.Detail(fields = encoding.plans(left = left.value, right = right.value), text = None)),
         Set.empty
       )
   }
@@ -178,32 +178,38 @@ final case class AutomationPlan(
           next <- encoding.queued(row.value.modify(_.mark.uid).using(uid => mapped.getOrElse(uid, uid)), row.line)
         yield found :+ next
       }
-    yield copy(
-      goals = goals.copy(right = nextGoals),
-      queue = queue.copy(right = nextQueue),
-      aliases = aliases.copy(right =
-        aliases.right.map(alias => alias.modify(_.goalUid).using(uid => mapped.getOrElse(uid, uid)))
-      ),
-      mapping = (mapping.keySet ++ mapped.keySet)
-        .map(key => key -> mapped.getOrElse(mapping.getOrElse(key, key), mapping.getOrElse(key, key)))
-        .toMap,
-      names = names.map((uid, name) => mapped.getOrElse(uid, uid) -> name) ++ labels
-    )
+    yield this
+      .modify(_.goals.right)
+      .setTo(nextGoals)
+      .modify(_.queue.right)
+      .setTo(nextQueue)
+      .modify(_.aliases.right)
+      .using(_.map(alias => alias.modify(_.goalUid).using(uid => mapped.getOrElse(uid, uid))))
+      .modify(_.mapping)
+      .setTo(
+        (mapping.keySet ++ mapped.keySet)
+          .map(key => key -> mapped.getOrElse(mapping.getOrElse(key, key), mapping.getOrElse(key, key)))
+          .toMap
+      )
+      .modify(_.names)
+      .setTo(names.map((uid, name) => mapped.getOrElse(uid, uid) -> name) ++ labels)
 
   private def joined(left: Vector[Link], right: Vector[Link]): Vector[Link] =
     def same(one: Link, other: Link): Boolean = one.value.kind == other.value.kind &&
       (if one.uid.nonEmpty || other.uid.nonEmpty then one.uid == other.uid else one.value.ref == other.value.ref)
-    (left ++ right.filterNot(value => left.exists(same(_, value)))).sortWith { (one, other) =>
-      val kind = Goal.Slug.listed
-        .compare(Goal.Slug.lift.carried(one.value.kind.wire), Goal.Slug.lift.carried(other.value.kind.wire))
-      val ref = Goal.Slug.listed.compare(Goal.Slug.lift.carried(one.value.ref), Goal.Slug.lift.carried(other.value.ref))
-      if kind != 0 then kind < 0
-      else if ref != 0 then ref < 0
-      else
-        (one.uid, other.uid) match
-          case (None, Some(_))    => true
-          case (Some(a), Some(b)) => a.precedes(b)
-          case _                  => false
+    (left ++ right.filterNot(value => left.exists(previous => same(one = previous, other = value)))).sortWith {
+      (one, other) =>
+        val kind = Goal.Slug.listed
+          .compare(Goal.Slug.lift.carried(one.value.kind.wire), Goal.Slug.lift.carried(other.value.kind.wire))
+        val ref =
+          Goal.Slug.listed.compare(Goal.Slug.lift.carried(one.value.ref), Goal.Slug.lift.carried(other.value.ref))
+        if kind != 0 then kind < 0
+        else if ref != 0 then ref < 0
+        else
+          (one.uid, other.uid) match
+            case (None, Some(_))    => true
+            case (Some(a), Some(b)) => a.precedes(b)
+            case _                  => false
     }
 
   def merged(context: PairQuestions, answers: PlanQuestions.Result): Either[Problems, PlanRun.Changed] =
@@ -243,7 +249,9 @@ final case class AutomationPlan(
                                               else Decision.FastForward)))
             .modify(_.folds)
             .setTo(
-              Option.when(right.line.uid != left.line.uid)(PlanFolds.Fold(right.line.foreign, left.line.uid)).toVector
+              Option
+                .when(right.line.uid != left.line.uid)(PlanFolds.Fold(from = right.line.foreign, to = left.line.uid))
+                .toVector
             )
             .modify(_.replacements)
             .setTo(Vector(next.line))
@@ -272,7 +280,9 @@ final case class AutomationPlan(
                                                 else Decision.FastForward)))
               .modify(_.folds)
               .setTo(
-                Option.when(right.line.uid != left.line.uid)(PlanFolds.Fold(right.line.foreign, left.line.uid)).toVector
+                Option
+                  .when(right.line.uid != left.line.uid)(PlanFolds.Fold(from = right.line.foreign, to = left.line.uid))
+                  .toVector
               )
               .modify(_.replacements)
               .setTo(Vector(next.line))
@@ -329,11 +339,13 @@ final case class AutomationPlan(
           .orElse(aliases.left.find(_.alias == alias.alias).map(_.goalUid))
           .exists(uid => uid != alias.goalUid && !context.input.tombstoned(uid))
       )
-      val next = copy(
-        goals = goals.copy(right = retained),
-        queue = queue.copy(right = withQueue._1),
-        aliases = aliases.copy(right = localizedAliases.filterNot(omitted.contains))
-      )
+      val next = this
+        .modify(_.goals.right)
+        .setTo(retained)
+        .modify(_.queue.right)
+        .setTo(withQueue._1)
+        .modify(_.aliases.right)
+        .setTo(localizedAliases.filterNot(omitted.contains))
       val replacements =
         retained.map(_.line).filter(line => goals.right.find(_.line.foreign == line.foreign).exists(_.line != line))
       PlanRun.Changed(

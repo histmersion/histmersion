@@ -473,7 +473,10 @@ final class MediaDomainPlanSuite extends FunSuite:
               heading + "\n" + MergeOracleView.rows(result).mkString("\n")
             )
             val block = s"$heading\n${actual.drop(4)}\n"
-            assertEquals(DataOracle.replaySection("media/exchange.txt", heading, block), Right(block))
+            assertEquals(
+              DataOracle.replaySection(answer = "media/exchange.txt", heading = heading, actual = block),
+              Right(block)
+            )
             assertEquals(plan(answers).hash, result.hash)
           }
           assertEquals(exported(reader) -> exported(archives(home, Bundle.Instance(into, None))), before)

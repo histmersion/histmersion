@@ -27,6 +27,8 @@ import util.identity.{Origin, Record}
 import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
 
+import scala.annotation.tailrec
+
 final case class AttestationPlan(
     attestations: CataloguePlan.Sides[AttestationPlan.Row],
     raw: Vector[AttestationPlan.Row],
@@ -184,7 +186,9 @@ final case class AttestationPlan(
                 case None      => Right(state)
                 case Some(row) =>
                   val held =
-                    locals.find(left => same(left.target, row.target) && left.position.quote == row.position.quote)
+                    locals.find(left =>
+                      same(left = left.target, right = row.target) && left.position.quote == row.position.quote
+                    )
                   held match
                     case Some(left) =>
                       encoding
@@ -195,7 +199,7 @@ final case class AttestationPlan(
                             state.merge.followedBy(
                               PlanMerge.empty
                                 .modify(_.folds)
-                                .setTo(Vector(PlanFolds.Fold(row.line.foreign, left.line.uid)))
+                                .setTo(Vector(PlanFolds.Fold(from = row.line.foreign, to = left.line.uid)))
                                 .modify(_.replacements)
                                 .setTo(Vector(next.line))
                             )
@@ -254,30 +258,33 @@ final case class AttestationPlan(
                               )
             yield next
           }
-        yield relevant.filter(_.side == Side.Local).foldLeft(merged) { (state, attempt) =>
-          val keep = attempt.issue.flatMap(issue => answers.decision(issue.id)).exists(_.kind == Alt.KeepUnanchored)
-          val anchor = attempt.found
-            .flatMap(_.start.zip(attempt.found.flatMap(_.end)))
-            .map((start, end) =>
-              PlanMerge.Location(start = PlanMerge.Offset.lift.carried(start), end = PlanMerge.Offset.lift.carried(end))
-            )
-          val chunk = attempt.found.flatMap(_.chunk).map(PlanMerge.Chunk.lift.carried(_))
-          val action = if anchor.nonEmpty || keep then PlanMerge.AnchorAction.Keep else PlanMerge.AnchorAction.Drop
-          val tally = if anchor.nonEmpty then Vector(PlanMerge.Count.AttestationsReanchored)
-          else if action == PlanMerge.AnchorAction.Drop then Vector(PlanMerge.Count.AttestationsDropped)
-          else Vector.empty
-          state
-            .modify(_.merge)
-            .using(
-              _.followedBy(
-                PlanMerge.empty
-                  .modify(_.effects.anchors)
-                  .setTo(Vector(PlanMerge.Anchor(attempt.row.line.uid, anchor, chunk, action)))
-                  .modify(_.effects.tally)
-                  .setTo(tally)
+        yield
+          @tailrec def local(rest: List[Tried], merge: PlanMerge): PlanMerge = rest match
+            case Nil             => merge
+            case attempt :: tail =>
+              val keep = attempt.issue.flatMap(issue => answers.decision(issue.id)).exists(_.kind == Alt.KeepUnanchored)
+              val anchor = attempt.found
+                .flatMap(_.start.zip(attempt.found.flatMap(_.end)))
+                .map((start, end) =>
+                  PlanMerge
+                    .Location(start = PlanMerge.Offset.lift.carried(start), end = PlanMerge.Offset.lift.carried(end))
+                )
+              val chunk = attempt.found.flatMap(_.chunk).map(PlanMerge.Chunk.lift.carried(_))
+              val action = if anchor.nonEmpty || keep then PlanMerge.AnchorAction.Keep else PlanMerge.AnchorAction.Drop
+              val tally = if anchor.nonEmpty then Vector(PlanMerge.Count.AttestationsReanchored)
+              else if action == PlanMerge.AnchorAction.Drop then Vector(PlanMerge.Count.AttestationsDropped)
+              else Vector.empty
+              local(
+                tail,
+                merge.followedBy(
+                  PlanMerge.empty
+                    .modify(_.effects.anchors)
+                    .setTo(Vector(PlanMerge.Anchor(attempt.row.line.uid, anchor, chunk, action)))
+                    .modify(_.effects.tally)
+                    .setTo(tally)
+                )
               )
-            )
-        }
+          State(merged.rows, local(relevant.filter(_.side == Side.Local).toList, merged.merge))
       }
       .map(state => PlanRun.Changed(this.modify(_.attestations.right).setTo(state.rows), state.merge))
 

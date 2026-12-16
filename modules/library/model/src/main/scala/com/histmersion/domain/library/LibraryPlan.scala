@@ -109,7 +109,11 @@ final case class LibraryPlan(
             .fold[Either[Problems, Found]](Right(value))(line => encoding.finding(line, value))
         yield found :+ next
       }
-    yield copy(sources = sources.copy(right = nextSources), findings = findings.copy(right = nextFindings))
+    yield this
+      .modify(_.sources)
+      .setTo(sources.modify(_.right).setTo(nextSources))
+      .modify(_.findings)
+      .setTo(findings.modify(_.right).setTo(nextFindings))
 
   private def matcher: Source.Matcher = Source.Matcher(settings, sketches)
   private def matching(input: MergePlanner.Input): Source.Matcher.Matching =
@@ -516,14 +520,19 @@ final case class LibraryPlan(
           next <- encoding.related(entry, mapped)
         yield found :+ next
       }
-    yield copy(
-      sources = sources.copy(right = incoming),
-      findings = findings.copy(right = nextFindings),
-      aliases = aliases.map(alias => alias.modify(_.uid).using(uid => mapped.getOrElse(uid, uid))),
-      related = nextRelated,
-      rawAliases = rawAliases.map(alias => alias.modify(_.uid).using(uid => mapped.getOrElse(uid, uid))),
-      citations = citations.modify(_.right).using(_.map(_.localized(mapped)))
-    )
+    yield this
+      .modify(_.sources)
+      .setTo(sources.modify(_.right).setTo(incoming))
+      .modify(_.findings)
+      .setTo(findings.modify(_.right).setTo(nextFindings))
+      .modify(_.aliases)
+      .setTo(aliases.map(alias => alias.modify(_.uid).using(uid => mapped.getOrElse(uid, uid))))
+      .modify(_.related)
+      .setTo(nextRelated)
+      .modify(_.rawAliases)
+      .setTo(rawAliases.map(alias => alias.modify(_.uid).using(uid => mapped.getOrElse(uid, uid))))
+      .modify(_.citations)
+      .setTo(citations.modify(_.right).using(_.map(_.localized(mapped))))
 
   def merged(context: PairQuestions, answers: PlanQuestions.Result): Either[Problems, PlanRun.Changed] =
     Right(PlanRun.Changed(this, PlanMerge.empty))
@@ -601,7 +610,7 @@ final case class LibraryPlan(
                     Option.when(pair.tier != Source.Matcher.Tier.Strong)(PlanMerge.Count.SourcesByScore)
                 )
                 .modify(_.folds)
-                .setTo(Vector(PlanFolds.Fold(pair.right.line.foreign, pair.left.line.uid)))
+                .setTo(Vector(PlanFolds.Fold(from = pair.right.line.foreign, to = pair.left.line.uid)))
                 .modify(_.replacements)
                 .setTo(Vector(replacement.line))
             )
@@ -884,7 +893,7 @@ final case class LibraryPlan(
                 .Rename(
                   candidate.line.uid,
                   Kind.Source,
-                  candidate.line.label,
+                  from = candidate.line.label,
                   PlanRelabels.Label.lift.carried(key),
                   if resolved.decision.exists(_.choice.kind == Alt.RenameLeft) then PlanMerge.Side.Local
                   else PlanMerge.Side.Incoming

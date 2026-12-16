@@ -84,7 +84,8 @@ final class PlanningFoundationContractSuite extends FunSuite:
         val here = value(world.origins.here())
         val time = Record.Time.lift.carried(Bundle.Time.now(clock))
         val _ = value(world.identity.bury(Tombstone(uid(1L), Record.Kind("source"), here.id, time)))
-        val _ = value(world.identity.redirect(Alias(uid(2L), uid(3L), Record.Kind("source"), None, time)))
+        val _ =
+          value(world.identity.redirect(Alias(retired = uid(2L), current = uid(3L), Record.Kind("source"), None, time)))
         val _ =
           value(world.identity.removeAlias(Alias.Removed(Alias.Name("zzformer1995_walls"), uid(3L), here.id, time)))
         val before = world.identity.snapshot(None)

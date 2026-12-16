@@ -83,7 +83,9 @@ object AssetLine:
                 lon = Place.Lon.lift.carried(point.x)
               )
             )
-          case _ => Asset.Geometry.stored(Raw.wkb(value), None, Asset.Geometry.Form.Shape)
+          case Ewkb.Geometry.LineString(_) | Ewkb.Geometry.Polygon(_) | Ewkb.Geometry.MultiPoint(_) |
+              Ewkb.Geometry.MultiLineString(_) | Ewkb.Geometry.MultiPolygon(_) | Ewkb.Geometry.Collection(_) =>
+            Asset.Geometry.stored(Raw.wkb(value), None, Asset.Geometry.Form.Shape)
         }
         .toRight(invalid)
 

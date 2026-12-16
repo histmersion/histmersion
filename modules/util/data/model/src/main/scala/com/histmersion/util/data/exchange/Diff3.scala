@@ -83,7 +83,7 @@ object Diff3:
           else if second == before || first == second then pending ++= first
           else
             flush()
-            output += Hunk.Conflict(lifted(before), lifted(first), lifted(second))
+            output += Hunk.Conflict(base = lifted(before), left = lifted(first), right = lifted(second))
           if end < original.size then pending += original(end)
           source = end + 1
           one = here + 1

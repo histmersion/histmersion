@@ -82,8 +82,8 @@ final case class PlanQuestions(drafts: Vector[PlanQuestions.Issue]):
                 case Some(_)                                              => Standing.Dropped
     val live = all.flatMap { issue =>
       standing(issue.id, Set.empty) match
-        case Standing.Dropped => None
-        case state            =>
+        case Standing.Dropped                               => None
+        case state @ (Standing.Live | Standing.Conditional) =>
           val condition = if state == Standing.Live then None else issue.condition
           Some(Resolved(issue, condition, decision(issue)))
     }

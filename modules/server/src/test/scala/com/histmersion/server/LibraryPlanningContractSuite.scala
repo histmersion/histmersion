@@ -316,7 +316,9 @@ final class LibraryPlanningContractSuite extends FunSuite:
           result(
             codec.stamped(
               definition,
-              Text.payload(writeToString(LibraryLine.Resolved(foreign.uid, target, KindWord.of(kind)))),
+              Text.payload(
+                writeToString(LibraryLine.Resolved(srcUid = foreign.uid, dstUid = target, KindWord.of(kind)))
+              ),
               Bundle.File.Lines(1)
             )
           )
@@ -435,7 +437,9 @@ final class LibraryPlanningContractSuite extends FunSuite:
         val left = insert(home, Citekey("zzhome1995_walls"), put)
         val right = insert(work, Citekey("zzformer1995_walls"), put)
         val _ = result(
-          work.sources.rename(right.citekey, Citekey("zzwork1995_walls"), Samples.bare.creator)(using writeGrant)
+          work.sources.rename(citekey = right.citekey, Citekey("zzwork1995_walls"), Samples.bare.creator)(using
+            writeGrant
+          )
         )
         val asked = request(work).modify(_.entries).using(_.filter(_.name == Entry.Name("entities/aliases.ndjson")))
         val before = entries(home) -> entries(work)
@@ -486,7 +490,9 @@ final class LibraryPlanningContractSuite extends FunSuite:
           put.modify(_.summary).setTo(Some(Source.Summary("From the bundle")))
         )
         val _ = result(
-          work.sources.rename(right.citekey, Citekey("zzwork1995_history"), Samples.bare.creator)(using writeGrant)
+          work.sources.rename(citekey = right.citekey, Citekey("zzwork1995_history"), Samples.bare.creator)(using
+            writeGrant
+          )
         )
         val before = entries(home) -> entries(work)
         val service = planner(home)
@@ -742,7 +748,9 @@ final class LibraryPlanningContractSuite extends FunSuite:
         val work = MemoryWorld(SharedMemory(), 77L)
         val old = Citekey("zzold1995_walls")
         val _ = insert(home, old, put)
-        val _ = result(home.sources.rename(old, Citekey("zzhome1995_walls"), Samples.bare.creator)(using writeGrant))
+        val _ = result(
+          home.sources.rename(citekey = old, Citekey("zzhome1995_walls"), Samples.bare.creator)(using writeGrant)
+        )
         val right = insert(
           work,
           old,
@@ -758,7 +766,9 @@ final class LibraryPlanningContractSuite extends FunSuite:
             .modify(_.body)
             .setTo(None)
         )
-        val _ = result(work.sources.rename(old, Citekey("zzwork1995_harbour"), Samples.bare.creator)(using writeGrant))
+        val _ = result(
+          work.sources.rename(citekey = old, Citekey("zzwork1995_harbour"), Samples.bare.creator)(using writeGrant)
+        )
         val asked = request(work)
         val service = planner(home)
         val first = result(service.plan(asked)(using readGrant))
@@ -813,7 +823,9 @@ final class LibraryPlanningContractSuite extends FunSuite:
         val former = Citekey("zzformer1995_walls")
         val _ = insert(home, Citekey("zzhome1995_walls"), put)
         val _ = insert(work, former, put)
-        val _ = result(work.sources.rename(former, Citekey("zzwork1995_walls"), Samples.bare.creator)(using writeGrant))
+        val _ = result(
+          work.sources.rename(citekey = former, Citekey("zzwork1995_walls"), Samples.bare.creator)(using writeGrant)
+        )
         val at = Bundle.Time.now(Samples.site.clock)
         val service = planner(home, Map(PlanRelabels.Label.lift.carried(former) -> at))
         val plan = result(service.plan(request(work))(using readGrant))

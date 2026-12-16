@@ -159,7 +159,15 @@ final case class PlacePlan(
           next <- encoding.localized(row, mapped, labels, references, kept)
         yield found :+ next
       }
-      .map(next => copy(places = places.copy(right = next), stage = Stage.Localized, renamed = notices))
+      .map(next =>
+        this
+          .modify(_.places)
+          .setTo(places.modify(_.right).setTo(next))
+          .modify(_.stage)
+          .setTo(Stage.Localized)
+          .modify(_.renamed)
+          .setTo(notices)
+      )
 
   def first(context: PairQuestions, answers: PlanQuestions.Result): Either[Problems, PlanRun.Changed] =
     val initial = PlanMerge.empty
@@ -184,7 +192,7 @@ final case class PlacePlan(
               .modify(_.requirements)
               .setTo(Vector(PlanMerge.Requirement.Merge(right.line.foreign)))
               .modify(_.folds)
-              .setTo(Vector(PlanFolds.Fold(right.line.foreign, left.line.uid)))
+              .setTo(Vector(PlanFolds.Fold(from = right.line.foreign, to = left.line.uid)))
               .modify(_.replacements)
               .setTo(Option.unless(keep)(next.line).toVector)
               .modify(_.effects.touch)
@@ -202,7 +210,11 @@ final case class PlacePlan(
       }
       .map(state =>
         PlanRun.Changed(
-          copy(places = places.copy(right = state._1), foldedInformation = state._2.information),
+          this
+            .modify(_.places)
+            .setTo(places.modify(_.right).setTo(state._1))
+            .modify(_.foldedInformation)
+            .setTo(state._2.information),
           state._2.modify(_.information).setTo(renamed.map(Text.renamed))
         )
       )

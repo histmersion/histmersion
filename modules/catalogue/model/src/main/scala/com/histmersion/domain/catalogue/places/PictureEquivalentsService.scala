@@ -72,7 +72,9 @@ object PictureEquivalentsService:
         val nearby = located.collect {
           case Right((place, points))
               if asked.exists(value => Geocode.Key.ofLabel(value.label) == Geocode.Key.ofLabel(place.label)) &&
-                own.exists(left => points.exists(right => Degrees.near(Kilometres.degrees(distance), left, right))) =>
+                own.exists(left =>
+                  points.exists(right => Degrees.near(Kilometres.degrees(distance), left = left, right = right))
+                ) =>
             place.id
         }
         val aliases = kept.aliases.collect {

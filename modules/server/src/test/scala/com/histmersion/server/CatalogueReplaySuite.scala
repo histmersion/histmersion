@@ -314,7 +314,8 @@ final class CatalogueReplaySuite extends FunSuite:
           .find(row => DataOracle.text(row, if entry == "sources" then "citekey" else "id") == current)
           .map(row => UUID.fromString(DataOracle.text(row, "uid")))
           .getOrElse(UUID.nameUUIDFromBytes(s"catalogue-replay-unused-$entry-$label".getBytes(UTF_8)))
-      def offer(entry: String, labels: Vector[String]): Unit = offered.set(labels.map(uid(entry, _)))
+      def offer(entry: String, labels: Vector[String]): Unit =
+        offered.set(labels.map(label => uid(entry = entry, label = label)))
       val creation = Clock.fixed(
         Instant.parse(DataOracle.text(expected("entities/attestations.ndjson").head, "createdAt")),
         ZoneOffset.UTC
@@ -609,14 +610,19 @@ final class CatalogueReplaySuite extends FunSuite:
             None
           )
           val writing = home.rebinding.at(site.modify(_.origin).setTo(into.id))
-          val receiving = home.copy(
-            sources = writing.sources,
-            places = writing.places,
-            events = writing.events,
-            attestations = writing.attestations,
-            links = writing.links,
-            periods = writing.periods
-          )
+          val receiving: World^ = home
+            .modify(_.sources)
+            .setTo(writing.sources)
+            .modify(_.places)
+            .setTo(writing.places)
+            .modify(_.events)
+            .setTo(writing.events)
+            .modify(_.attestations)
+            .setTo(writing.attestations)
+            .modify(_.links)
+            .setTo(writing.links)
+            .modify(_.periods)
+            .setTo(writing.periods)
           (536 to 546).foreach(index => diverge(index, receiving))
           val current = snapshots(receiving, into, ledger)
           val planner = receiving.planning match
@@ -681,7 +687,10 @@ final class CatalogueReplaySuite extends FunSuite:
               heading
             )
             val block = s"$heading\n${actual.drop(4)}\n"
-            assertEquals(DataOracle.replaySection("catalogue/exchange.txt", heading, block), Right(block))
+            assertEquals(
+              DataOracle.replaySection(answer = "catalogue/exchange.txt", heading = heading, actual = block),
+              Right(block)
+            )
             assertEquals(plan(resolved).hash, result.hash)
           }
           assertEquals(exported(stored(receiving, into, clock)), before)

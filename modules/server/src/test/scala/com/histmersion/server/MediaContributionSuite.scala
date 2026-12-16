@@ -291,8 +291,8 @@ final class MediaContributionSuite extends FunSuite:
                   Some(figure.caption),
                   Some(figure.license),
                   Some(figure.geom.map(value => loaded(AssetLine.Geometry.geometry(value)))),
-                  figure.period.map(_.start),
-                  figure.period.map(_.end)
+                  start = figure.period.map(_.start),
+                  end = figure.period.map(_.end)
                 ),
                 creator
               )
@@ -376,7 +376,15 @@ final class MediaContributionSuite extends FunSuite:
             world.assets.patch(
               key,
               figure.name,
-              Asset.Patch(saved.revision, None, Some(Some(Asset.Caption("Changed caption"))), None, None, None, None),
+              Asset.Patch(
+                saved.revision,
+                None,
+                Some(Some(Asset.Caption("Changed caption"))),
+                None,
+                None,
+                start = None,
+                end = None
+              ),
               creator
             )
           )
@@ -394,18 +402,28 @@ final class MediaContributionSuite extends FunSuite:
           val collision = Id.of[Record](UUID(0L, 102L))
           val incomingLink = Id.of[Record](UUID(0L, 103L))
           val local =
-            AssetPlan.Figure(figure.uid, figure.sourceUid, figure.name, Bytes.Digest.lift.carried(figure.sha256))
+            AssetPlan.Figure(
+              uid = figure.uid,
+              source = figure.sourceUid,
+              figure.name,
+              Bytes.Digest.lift.carried(figure.sha256)
+            )
           val folded = AssetPlan.reconcile(
-            Vector(local),
-            Vector(
-              AssetPlan.Figure(equalHash, incomingSource, Name("same.png"), local.sha256),
-              AssetPlan.Figure(collision, incomingSource, local.name, Bytes.sha256(Bytes.from(Vector(99.toByte))))
+            local = Vector(local),
+            incoming = Vector(
+              AssetPlan.Figure(uid = equalHash, source = incomingSource, Name("same.png"), local.sha256),
+              AssetPlan.Figure(
+                uid = collision,
+                source = incomingSource,
+                local.name,
+                Bytes.sha256(Bytes.from(Vector(99.toByte)))
+              )
             ),
             Vector(AssetPlan.Pair(local = local.source, incoming = incomingSource, AssetPlan.Body.Incoming)),
             Name("incoming")
           )
           assertEquals(folded.folded, Map(equalHash -> local.uid))
-          val renamed = Name.free(local.name, Name("incoming"), Set(local.name))
+          val renamed = Name.free(name = local.name, Name("incoming"), Set(local.name))
           assertEquals(folded.renamed, Vector(AssetPlan.Renamed(collision, renamed)))
           assertEquals(folded.bodies, Vector(AssetPlan.BodyRename(local.source, from = local.name, to = renamed)))
           val linked = links.find(_.assetUid == figure.uid).get
@@ -413,15 +431,15 @@ final class MediaContributionSuite extends FunSuite:
             AssetLinkPlan.Target.Referable(_)
           )
           val semantic = AssetLinkPlan.Link(
-            linked.uid,
-            linked.assetUid,
+            uid = linked.uid,
+            asset = linked.assetUid,
             AssetLink.Relation.from(linked.relation).get,
             AssetLink.Kind.from(linked.targetType).get,
             target
           )
           val duplicate = semantic.modify(_.uid).setTo(incomingLink).modify(_.asset).setTo(equalHash)
           assertEquals(
-            AssetLinkPlan.reconcile(Vector(semantic), Vector(duplicate), folded.folded).folded,
+            AssetLinkPlan.reconcile(local = Vector(semantic), incoming = Vector(duplicate), folded.folded).folded,
             folded.folded.updated(incomingLink, semantic.uid)
           )
           val fixture = MergeOracleFixture()
@@ -454,14 +472,14 @@ final class MediaContributionSuite extends FunSuite:
           val snapshot = loaded(world.carried.detached(request))
           val run = loaded(world.carried.materialized(request, snapshot))
           val pair = SourcePair(
-            incomingSource,
-            figure.sourceUid,
+            right = incomingSource,
+            left = figure.sourceUid,
             None,
             PlanQuestions.Text("same source"),
             SourcePair.Method.StrongKey
           )
           val context = PairQuestions(
-            fixture.input(empty, frame, frame).modify(_.runs).setTo(PlanRuns(Vector(run))),
+            fixture.input(empty, incoming = frame, here = frame).modify(_.runs).setTo(PlanRuns(Vector(run))),
             Vector.empty,
             Map(incomingSource -> SourceFate.Auto(pair)),
             Vector(pair),

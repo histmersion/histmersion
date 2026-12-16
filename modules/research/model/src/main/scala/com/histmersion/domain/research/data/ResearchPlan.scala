@@ -215,14 +215,16 @@ final case class ResearchPlan(
       nextVersions <- versions.right.foldLeft[Either[Problems, Vector[Version]]](Right(Vector.empty)) { (done, row) =>
         for
           found <- done
-          changed <- encoding.version(row, uid(row.line.uid), uid(row.article))
+          changed <- encoding.version(row, uid = uid(row.line.uid), article = uid(row.article))
         yield found :+ changed
       }
-    yield copy(
-      articles = articles.copy(right = next),
-      versions = versions.copy(right = nextVersions),
-      aliases = aliases.copy(right = aliases.right.map(value => value.modify(_.articleUid).using(uid)))
-    )
+    yield this
+      .modify(_.articles)
+      .setTo(articles.modify(_.right).setTo(next))
+      .modify(_.versions)
+      .setTo(versions.modify(_.right).setTo(nextVersions))
+      .modify(_.aliases)
+      .setTo(aliases.modify(_.right).setTo(aliases.right.map(value => value.modify(_.articleUid).using(uid))))
 
   private def rewritten(body: Article.Body): Article.Body = ArticlePlan.Retarget(body, citekeys).result
   private def retained(raw: Row, uid: Id[Record]): PlanMerge.Version = PlanMerge.Version(
@@ -311,7 +313,9 @@ final case class ResearchPlan(
               else
                 val mergedBody = compared match
                   case TextOutcome.Merged(body, _) if auto => Some(body)
-                  case _                                   => None
+                  case TextOutcome.Same | TextOutcome.Keep | TextOutcome.Forward | TextOutcome.NoBase |
+                      TextOutcome.Merged(_, _) | TextOutcome.Conflict(_, _) =>
+                    None
                 val fold = auto || choice.contains(Alt.File) || choice.contains(Alt.KeepRight) && !sameUid
                 if fold then
                   val fromFile = choice.contains(Alt.File)
@@ -384,7 +388,9 @@ final case class ResearchPlan(
             val (row, effect) = changed
             val folding = auto || choice.contains(Alt.File) || choice.contains(Alt.KeepRight) && !sameUid
             val folds =
-              Option.when(folding && !sameUid)(PlanFolds.Fold(pair.right.line.foreign, pair.left.line.uid)).toVector
+              Option
+                .when(folding && !sameUid)(PlanFolds.Fold(from = pair.right.line.foreign, to = pair.left.line.uid))
+                .toVector
             val extra = effect
               .modify(_.folds)
               .using(_ ++ folds)
@@ -455,10 +461,11 @@ final case class ResearchPlan(
           .exists(uid => uid != value.articleUid && !context.input.tombstoned(uid))
       )
       PlanRun.Changed(
-        copy(
-          articles = articles.copy(right = relinked._1),
-          aliases = aliases.copy(right = carried.filterNot(omitted.contains))
-        ),
+        this
+          .modify(_.articles)
+          .setTo(articles.modify(_.right).setTo(relinked._1))
+          .modify(_.aliases)
+          .setTo(aliases.modify(_.right).setTo(carried.filterNot(omitted.contains))),
         relinked._2.modify(_.notes).using(_ ++ omitted.map(value => Text.omitted(value.alias)))
       )
 

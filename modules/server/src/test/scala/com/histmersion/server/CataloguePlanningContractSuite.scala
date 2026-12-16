@@ -356,7 +356,11 @@ final class CataloguePlanningContractSuite extends FunSuite:
                 )
             )(using readGrant)
           )
-          val keepRight = answered(PlanQuestions.Alternative.KeepRight, local, PlanQuestions.Alternative.KeepUnanchored)
+          val keepRight = answered(
+            keep = PlanQuestions.Alternative.KeepRight,
+            local,
+            choice = PlanQuestions.Alternative.KeepUnanchored
+          )
           assertEquals(keepRight.issues.errors, Vector.empty)
           assert(!keepRight.issues.issues.exists(_.issue.id == incoming.id))
           assertEquals(keepRight.merge.effects.anchors.map(_.uid), local.left.map(_.uid).toVector)
@@ -367,11 +371,16 @@ final class CataloguePlanningContractSuite extends FunSuite:
           )
           assertEquals(keepRight.merge.effects.tombstones, Vector.empty)
           val retained =
-            answered(PlanQuestions.Alternative.KeepLeft, incoming, PlanQuestions.Alternative.KeepUnanchored)
+            answered(
+              keep = PlanQuestions.Alternative.KeepLeft,
+              incoming,
+              choice = PlanQuestions.Alternative.KeepUnanchored
+            )
           assertEquals(retained.issues.errors, Vector.empty)
           assertEquals(retained.lines.count(_.kind == Kind.Attestation), 2)
           assertEquals(retained.merge.effects.tombstones, Vector.empty)
-          val dropped = answered(PlanQuestions.Alternative.KeepLeft, incoming, PlanQuestions.Alternative.Drop)
+          val dropped =
+            answered(keep = PlanQuestions.Alternative.KeepLeft, incoming, choice = PlanQuestions.Alternative.Drop)
           assertEquals(dropped.lines.count(_.kind == Kind.Attestation), 1)
           assertEquals(dropped.merge.effects.tombstones.map(_.uid), incoming.right.map(_.uid).toVector)
           assertEquals(accepted(service.plan(asked)(using readGrant)).hash, open.hash)

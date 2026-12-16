@@ -743,7 +743,7 @@ final class ResearchContributionSuite extends FunSuite:
             )
           val initial = frame(home)
           val ancestry = model
-            .input(model.request(initial), initial, initial, Map.empty)
+            .input(model.request(initial), incoming = initial, here = initial, Map.empty)
             .runs
             .foreign
             .map(line =>
@@ -769,7 +769,10 @@ final class ResearchContributionSuite extends FunSuite:
             .modify(_.manifest.asOf)
             .setTo(accepted(world.carried.metadata(Bundle.Scope(None))).asOf)
           val input =
-            model.input(asked, incoming, local, ancestry).modify(_.here).setTo(Bundle.Instance(homeOrigin, None))
+            model
+              .input(asked, incoming = incoming, here = local, ancestry)
+              .modify(_.here)
+              .setTo(Bundle.Instance(homeOrigin, None))
           val before = accepted(world.exchange.snapshot) -> accepted(home.exchange.snapshot)
           val first = accepted(MergePlanner.decide(input, Vector.empty, None))
           val originalPlan = DataOracle.json(String(DataReplay.expected(requests(24)).body.toArray, UTF_8))
@@ -803,7 +806,10 @@ final class ResearchContributionSuite extends FunSuite:
               heading
             )
             val block = s"$heading\n${actual.drop(4)}\n"
-            assertEquals(DataOracle.replaySection("research/exchange.txt", heading, block), Right(block))
+            assertEquals(
+              DataOracle.replaySection(answer = "research/exchange.txt", heading = heading, actual = block),
+              Right(block)
+            )
             assertEquals(accepted(MergePlanner.decide(input, resolved, None)).hash, planned.hash)
           }
           assertEquals(accepted(world.exchange.snapshot) -> accepted(home.exchange.snapshot), before)
@@ -879,7 +885,10 @@ final class ResearchContributionSuite extends FunSuite:
         val incoming =
           readFromString[ResearchLine.Version](accepted(codec.stamped(definition, payload, Bundle.File.Lines(1))).shown)
         val empty = ResearchExchange.Snapshot(Vector.empty, Vector.empty, Vector.empty, Map.empty)
-        val run = accepted(ResearchExchange.planned(empty, empty.copy(versions = Vector(incoming)), codec))
+        val run =
+          accepted(
+            ResearchExchange.planned(local = empty, incoming = empty.modify(_.versions).setTo(Vector(incoming)), codec)
+          )
         assertEquals(run.foreign.map(_.foreignRev), Vector(BundlePlan.Rev.lift.carried(incoming.rev.get)))
         val bytes = Vector.newBuilder[Byte]
         val blob = versions.head.blobs.head

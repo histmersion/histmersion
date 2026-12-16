@@ -156,7 +156,9 @@ final case class EventPlan(
           next <- encoding.localized(row, mapped, labels, stage)
         yield found :+ next
       }
-      .map(next => copy(events = events.copy(right = next), stage = Stage.Localized))
+      .map(next =>
+        this.modify(_.events).setTo(events.modify(_.right).setTo(next)).modify(_.stage).setTo(Stage.Localized)
+      )
 
   def merged(context: PairQuestions, answers: PlanQuestions.Result): Either[Problems, PlanRun.Changed] =
     val automatic = pairs(context)
@@ -184,7 +186,7 @@ final case class EventPlan(
             .setTo(
               Option
                 .when(pair.right.line.uid != pair.left.line.uid)(
-                  PlanFolds.Fold(pair.right.line.foreign, pair.left.line.uid)
+                  PlanFolds.Fold(from = pair.right.line.foreign, to = pair.left.line.uid)
                 )
                 .toVector
             )

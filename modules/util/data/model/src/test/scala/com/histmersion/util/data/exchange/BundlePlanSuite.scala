@@ -122,7 +122,11 @@ final class BundlePlanSuite extends FunSuite:
       presence <- Gen.oneOf(Presence.values.toVector)
       membership <- Gen.oneOf(Membership.values.toVector)
       permutation <- Gen.pick(3, palette.take(3)).map(_.toVector)
-    yield Generated(BundlePlan(foreign, translated, Local(current, presence, remembered)), membership, permutation)
+    yield Generated(
+      BundlePlan(foreign = foreign, localized = translated, Local(current, presence, remembered)),
+      membership,
+      permutation
+    )
     val law = Prop.forAll(state) { generated =>
       val plan = generated.plan
       val membership = generated.membership
@@ -130,8 +134,8 @@ final class BundlePlanSuite extends FunSuite:
       val mapped = (palette.take(3).zip(permutation) :+ (Rev.deleted -> Rev.deleted)).toMap
       val local = plan.local
       val renamed = BundlePlan(
-        mapped(plan.foreign),
-        mapped(plan.localized),
+        foreign = mapped(plan.foreign),
+        localized = mapped(plan.localized),
         Local(
           local.rev.map(mapped),
           local.presence,

@@ -252,7 +252,10 @@ final class MergePlanOracleSuite extends FunSuite:
       }
       val rendered = MergeOracleView.render(scenario.name, result, request.answers)
       assertEquals(rendered, "=== " + block, "the complete recorded section")
-      assertEquals(DataOracle.replaySection("merge/plans.txt", "=== " + scenario.name, rendered), Right(rendered))
+      assertEquals(
+        DataOracle.replaySection(answer = "merge/plans.txt", "=== " + scenario.name, actual = rendered),
+        Right(rendered)
+      )
     }
   }
 

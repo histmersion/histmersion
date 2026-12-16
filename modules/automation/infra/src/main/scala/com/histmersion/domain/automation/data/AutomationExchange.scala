@@ -267,7 +267,7 @@ object AutomationExchange:
         val links =
           model.links.zip(row.links.toVector.flatten).map((value, raw) => AutomationPlan.Link(value, raw.refUid))
         val dependencies = model.parentUid.toVector.map(uid =>
-          BundlePlan.Dependency(model.mark.uid, uid, BundlePlan.Requirement.Optional)
+          BundlePlan.Dependency(owner = model.mark.uid, target = uid, BundlePlan.Requirement.Optional)
         )
         AutomationPlan.GoalRow(
           model,

@@ -303,7 +303,7 @@ object ResearchExchange:
           BundlePlan.Rev.lift.carried(revision),
           BundlePlan.Presence.Live,
           None,
-          Vector(BundlePlan.Dependency(row.uid, row.articleUid, BundlePlan.Requirement.Required)),
+          Vector(BundlePlan.Dependency(owner = row.uid, target = row.articleUid, BundlePlan.Requirement.Required)),
           payload
         )
       )

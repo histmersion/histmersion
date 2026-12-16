@@ -402,9 +402,11 @@ object MergePlanner:
         fates: Map[Id[Record], SourceFate]
     ): Hash =
       def text[T, C](value: T)(using source: Newtype.Lift[T, String, C]): String = unwrap(lift.carried(value))
-      val rowParts = rows.map(row =>
-        s"${row.line.foreign.toString}>${row.line.uid.toString}:${row.decision.toString}:${text(row.line.rev)}:${row.localRev.map(text(_)).getOrElse("")}"
-      )
+      val rowParts = rows.map { row =>
+        val prefix =
+          s"${row.line.foreign.toString}>${row.line.uid.toString}:${row.decision.toString}:${text(row.line.rev)}:"
+        row.localRev.fold(prefix)(revision => prefix + text(revision))
+      }
       val issueParts =
         questions.issues.map(issue =>
           text(issue.issue.id) + "=" + issue.decision.fold("")(decision => text(decision.choice.wire))

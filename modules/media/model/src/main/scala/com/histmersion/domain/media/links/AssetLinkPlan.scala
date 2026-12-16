@@ -30,8 +30,8 @@ object AssetLinkPlan:
     incoming.foreach { link =>
       folded.get(link.asset).foreach { asset =>
         val target = link.target match
-          case Target.Referable(uid) => Target.Referable(folded.getOrElse(uid, uid))
-          case label                 => label
+          case Target.Referable(uid)   => Target.Referable(folded.getOrElse(uid, uid))
+          case label @ Target.Label(_) => label
         ordered
           .find(value =>
             value.asset == asset && value.relation == link.relation && value.kind == link.kind && value.target == target

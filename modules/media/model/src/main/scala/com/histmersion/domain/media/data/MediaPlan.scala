@@ -178,7 +178,7 @@ final case class MediaPlan(
           )
         )
       information = planned.renamed.flatMap(rename =>
-        figures.right.find(_.value.uid == rename.uid).map(row => Text.renamed(row.value.name, rename.name))
+        figures.right.find(_.value.uid == rename.uid).map(row => Text.renamed(from = row.value.name, to = rename.name))
       )
       bodyRenames = planned.renamed
         .flatMap(rename =>

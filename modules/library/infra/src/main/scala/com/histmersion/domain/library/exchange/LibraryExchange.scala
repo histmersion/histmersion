@@ -124,8 +124,8 @@ final class LibraryExchange private (
               file <- original.fold[Either[Problems, Option[(Key, Files.Stat)]]](Right(None))(originalFile)
             yield found :+ SourceLine.of(
               row.value,
-              row.body.map(body => codec.sha256(Text.body(body))),
-              original,
+              body = row.body.map(body => codec.sha256(Text.body(body))),
+              original = original,
               file.flatMap(value => Text.extension(value._1)),
               row.isbns
             )
@@ -742,7 +742,7 @@ object LibraryExchange:
           original <- Text.original(value.sha256)
           next <- candidate(
             SourceLine
-              .of(value, digest, original, extension, right.isbns)
+              .of(value, body = digest, original = original, extension, right.isbns)
               .modify(_.creator)
               .using(_.filter(_ => l.creator.nonEmpty)),
             left.aliases ++ right.aliases
@@ -809,7 +809,7 @@ object LibraryExchange:
           BundlePlan.Rev.lift.carried(revision),
           BundlePlan.Presence.Live,
           Some(value.sourceUid),
-          Vector(BundlePlan.Dependency(value.uid, value.sourceUid, BundlePlan.Requirement.Required)),
+          Vector(BundlePlan.Dependency(owner = value.uid, target = value.sourceUid, BundlePlan.Requirement.Required)),
           payload
         )
       )
@@ -837,7 +837,7 @@ object LibraryExchange:
         extension = original.flatMap(digest => templates.find(_.originalSha256.contains(digest)).flatMap(_.originalExt))
         next <- candidate(
           SourceLine
-            .of(value, template.body, original, extension, template.isbns)
+            .of(value, body = template.body, original = original, extension, template.isbns)
             .modify(_.creator)
             .using(_.filter(_ => previous.creator.nonEmpty)),
           template.aliases
