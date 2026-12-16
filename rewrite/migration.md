@@ -27,9 +27,12 @@ does not change, and with the old app installed beside it so that rollback is sw
   with V115 and V116** (its own release, its own backup), so the new app's first start against the live database
   applies nothing. If that deploy has not happened, the new app's start refuses a database below V116 instead of
   migrating it (a release must not do two risky things at once).
-- **The cut-over release adds no migration.** The first new migration (V117+) ships in a later release, after the
-  rollback window (§5) has closed. Every new migration is rehearsed on a restored copy of the live database and
-  carries a data check that runs before it (`§3`).
+- **The cut-over release adds one migration, and only indexes.** `V117__library_placed_finding_indexes.sql` adds two
+  indexes (`finding_places (place_id, finding_id)`, `findings (id) INCLUDE (citekey)`) that cold hover counts need to
+  meet the interactive budget; it changes no table and no row (owner decision 2026-12-17). The current app's Flyway
+  refuses a history row it does not know, so rolling back drops both indexes and V117's history row first (§5). Every
+  other new migration (V118+) ships in a later release, after the rollback window has closed. Every new migration is
+  rehearsed on a restored copy of the live database and carries a data check that runs before it (`§3`).
 - No data is copied between schemas, no table is rewritten at the cut-over: at 25 GB with 17.8 M place names, a copy
   would be the riskiest step of the whole plan, and the adopted schema makes it unnecessary.
 
@@ -112,19 +115,21 @@ feedback: "test at real volumes"), against the current app's figures on the same
 3. Run the data check on the live database (read-only). Stop if it reports anything not already decided.
 4. Stop the old service. Install the new bundle; it keeps the user's settings and environment (ADR 0006); the old
    bundle stays installed under its own directory.
-5. Start the new service against the live database. It applies no migration (§2) and refuses to start if Flyway
-   would apply one.
+5. Start the new service against the live database. It applies V117 only (§2: two indexes, no data change) and
+   refuses to start if Flyway would apply any other migration.
 6. Smoke: health, a search, a source page, an article page, an MCP `tools/list`, `histmersion state`, one agent probe.
 7. Update the research workspace (skills, hooks, `.mcp.json`) for §6's differences, in one commit.
 
 **Rollback window** (two weeks, or until the owner closes it): no migration ships. Rolling back is: stop the new
-service, start the old one. Because the schema did not change and the new app writes only what the old one reads
+service; in one transaction, `DROP INDEX finding_places_place_finding; DROP INDEX findings_id_citekey; DELETE FROM
+flyway_schema_history WHERE version = '117';`; start the old one. The cut-over rehearsal runs this step on its restored
+copy and starts the old app against it. Because no table or row changed and the new app writes only what the old one reads
 (§4.6), no restore is needed. If the new app wrote something the old one cannot read (a defect §4.6 missed), the
 rollback is: stop, restore the step-2 backup into a fresh database name, point the old app at it, and replay the
 owner's own changes since the cut-over from the structured log's `Written` events by hand.
 
 **After the window:** the old bundle is removed, the current repository's `master` is replaced by the new tree (one
-signed commit; `README.md` decision D1), and forward migrations (V117+) start.
+signed commit; `README.md` decision D1), and forward migrations (V118+) start.
 
 ## 6. Intended differences (filled during the rewrite, decided by the owner)
 
