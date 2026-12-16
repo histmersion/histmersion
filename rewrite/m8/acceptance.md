@@ -23,9 +23,9 @@ the named proof on the landed head; local evidence retains revision/limitations.
 | **S5a** library contribution | owner export and decision scope audited in §32; registered canonical exports, compact whole/since equality and populated evidence handoff on both twins | S6/S8/S9 retain import-dependent home mutations, planning, apply and final-row execution; no complete exchange-scenario acceptance |
 | **S5b** catalogue contribution | registered four-kind and seven-auxiliary contribution; canonical owner decisions, twin contracts and compact whole/since replay; §34 | S6/S7 execute all three planning rounds; S8/S9 imports/apply/ledger/final rows remain pending |
 | **S5c** research contribution | registered article/version/alias owner adapter, retained history, pure decisions and shared twin replay; §36 | S6/S8/S9 retain import/plan/apply/ledger/final-state execution; no complete exchange-scenario acceptance |
-| **S5d** media contribution | M7 S10 supplies registered owner metadata/blob adapters, pure decisions and shared twin projection contracts; exact handoff in [M7 acceptance](../m7/acceptance.md#s10-contribution-and-s5d-handoff-2026-12-15) | S6/S7 retain both planning rounds/sessions; S8/S9 retain import/apply/ledger and incremental final-row execution; no complete exchange-scenario acceptance |
+| **S5d** media contribution | registered detached owner planning, metadata and original-byte adapters; shared twin projection/fold contracts and both native plan rounds; §39 | S7 retains sessions; S8/S9 retain import/apply/ledger and incremental final-row execution; no complete exchange-scenario acceptance |
 | **S5e** goals/worklists/identity | registered owner services, carried projections, folds and merge follow-ups; shared contracts and unchanged data-answer comparisons; §35 | S6/S8/S9 retain global planning/import/apply/job orchestration; M9's engine is no prerequisite for these owner data paths |
-| **S6** planner/proofs | implemented and locally verified; §37 and [cache-off report](s6-verification.md); CI not run | all 24,602 planner lines and seven nonmedia domain rounds pass; media's two rounds remain pending on S5d |
+| **S6** planner/proofs | implemented and locally verified; §37, media's native rounds in §39 and [cache-off report](s6-verification.md); CI not run | all 24,602 planner lines and all nine domain rounds pass locally |
 | **S7** sessions/resolutions/history | not started | session/plan/template/readback/list/show/ledger REST/MCP/CLI, stale/ambiguous/refused cases, deterministic queries and two-twin contracts |
 | **S8** import/dry run | not started | every empty/incremental import result and final row, whole/since scopes, repeated import/dry-run/refusal/fault rollback on both twins and file stores |
 | **S9** apply/jobs/lifecycle | not started | all apply/ledger/home rows and follow-ups, backup-first/hash check/replan zero, concurrency/restart tests, valid lifecycle proof, write equivalence |
@@ -2008,3 +2008,119 @@ The log independently records the same 411 suite completions and 2,900 cases, wi
 planning passed 14. `bash scripts/enforcement/format-check.sh` passed its parse-error canary and tracked
 source check with the pinned JDK; `git diff --check` passed. No test or enforcement setting was disabled.
 CI was not run and nothing was pushed. S5d media dependencies retain the exact pending headings in §37.
+
+## 39. S5d media contribution and both S6 media rounds (2026-12-16)
+
+Stacked on the validated `m7-s9` head `69d172d8f9dd748a8f2b632629b1b413142f7f58`, with the
+landed S6 planner in `next-base`. `MediaCarried` now implements `Carried.Planned`: it gathers local
+figure/link metadata and owner references in one ambient shared read transaction, then materializes
+pure `MediaPlan` inputs after that snapshot closes. Composition supplies the existing `Bundle.Codec`
+port. No dependency edge, enforcement source or compiler setting changed.
+
+The adapter retains M7 S10's original-byte access and source-only carried entries. Equal hashes in
+folded sources keep local figure identities and metadata; semantic links follow those folds. Taken
+names use the deterministic collection suffix and reserve earlier choices; selected incoming bodies
+receive the corresponding rename effects. Caption conflicts remain generic ancestry decisions.
+No covers, provider assets, thumbnails, media links or checks are carried.
+
+The second media phase also folds semantic links after library-owned finding identities are localized.
+A native source/finding/figure/link folding scenario exercises that owner ordering on both twins.
+
+`MediaContributionSuite` runs the same shared/later entry, metadata, bounded blob and fold contract on
+both twins. Its new assertions exercise the detached adapter, local-metadata retention, semantic-link
+folds, repeated materialization and unchanged owner state. The original archive projections retain
+their full target UID coverage and SHA-256/byte comparisons.
+
+`MediaDomainPlanSuite` rebuilds shared state through source creation/licensing, figure uploads, metadata
+patches, licence inheritance and semantic-link services on both twins, then diverges through the owner
+write services. Recorded archives supply stable identities; captured upload requests supply original
+bytes. It restores no later checkpoint and writes no desired final rows. The focused native bundle
+composition is library/media/identity; catalogue targets without a local catalogue owner remain labels.
+Shared import ancestry comes from the actual owner snapshots. Native exports go through
+`StoredBundles` and `MergePlans.planFile`, with the registered production owner planning adapter.
+
+Both unchanged `media/exchange.txt` plan headings compare in full, including the original raw caption
+conflict issue ID, decisions, counts, source matches and rename information. The collection-name mask
+matches master's existing short-instance-ID normalization. Repeated plans retain their hash, and
+before/after native exports prove that planning writes nothing. Only those two ledger rows change from
+`notYet` to `same`; their original hashes, dependencies and answer bytes remain unchanged. The shared
+execution-credit test now accounts for 313 completed sections. Sessions, import/apply/ledger and final
+incremental rows retain their existing S7/S8/S9 ownership. The Kindlings gaps and M9 hold are unchanged.
+
+### Commit ownership
+
+- `69d172d8f9` — **Keep media exports registered beside the landed planner**: the server's
+  `BundleWiring.scala` and `histmersionServer.scala`, plus `rewrite/m7/acceptance.md`. This is the
+  validated rebase head for PR #565.
+- `fc9620d8e5` — **Register detached media planning with owner snapshots**: media-model's
+  `data/MediaPlan.scala`; media-infra's `data/MediaCarried.scala` and `data/MediaPlanning.scala`;
+  the two server composition files above; and `server/MediaContributionSuite.scala`.
+- **Complete media folds and replay both native plan rounds**: media-model's `data/MediaPlan.scala`
+  completes link folds after other owners localize their targets. Server tests are
+  `MediaDomainPlanSuite.scala`, `MediaContributionSuite.scala` and `DataOracleSuite.scala`; the
+  remaining files are `oracle/m8/ledger.jsonl` and this acceptance record.
+
+### Final local checks
+
+The final source state passed root `Test/compile` and all 28 `testOnly *` tasks in one invocation:
+29 successful sbt tasks, 448 suite executions and 3,193 cases, with zero failures, errors or ignored
+cases. Test result caching was bypassed. The pinned runtime was GraalVM CE 25.6.5.1 (Java 25.0.5.1)
+with sbt 2.1.2 and headless AWT. Every database suite used scratch `*_test` databases on
+`127.0.0.1:55473`; the real converter fixture was enabled and its existing project explicitly configured.
+
+Each project below ran `<project>/testOnly *`. The M7 column records the separate validated rebase;
+its converter fixture rerun is documented in M7 acceptance. The final M8 matrix passed without a rerun.
+
+| Project | M7 cases | M8 cases | Result on both branches |
+|---|---:|---:|---|
+| `media-model` | 71 | 71 | passed |
+| `media-infra` | 40 | 40 | passed |
+| `media-wire` | 20 | 20 | passed |
+| `media-wire-js` | 20 | 20 | passed |
+| `media-surface` | 4 | 4 | passed |
+| `media-config` | 15 | 15 | passed |
+| `util-data-model` | 86 | 86 | passed |
+| `util-data-infra` | 77 | 77 | passed |
+| `util-data-wire` | 10 | 10 | passed |
+| `util-data-wire-js` | 10 | 10 | passed |
+| `util-data-surface` | 0 | 0 | completed; no test classes |
+| `util-data-config` | 4 | 4 | passed |
+| `util-data-verified` | 0 | 0 | completed; no test classes |
+| `library-model` | 172 | 172 | passed |
+| `library-infra` | 324 | 324 | passed |
+| `library-wire` | 44 | 44 | passed |
+| `library-wire-js` | 44 | 44 | passed |
+| `library-surface` | 81 | 81 | passed |
+| `library-config` | 21 | 21 | passed |
+| `library-verified` | 12 | 12 | passed |
+| `catalogue-model` | 51 | 51 | passed |
+| `catalogue-infra` | 343 | 343 | passed |
+| `catalogue-wire` | 12 | 12 | passed |
+| `catalogue-wire-js` | 12 | 12 | passed |
+| `catalogue-surface` | 69 | 69 | passed |
+| `catalogue-config` | 9 | 9 | passed |
+| `architecture` | 24 | 24 | passed |
+| `server` | 1,614 | 1,618 | passed |
+| **Total** | **3,189** | **3,193** | **zero failures or ignored cases** |
+
+Root `Test/compile` passed separately on M7 and again on the final M8 source state. The staged
+`bash scripts/enforcement/format-check.sh` passed its negative canary and every tracked source on
+both branches. The final import audit inspected all eight changed Scala files with zero mismatches;
+the M7 audit inspected its two changed composition files. `git diff --check` passed.
+`just -f docs/Justfile build` passed with no issues. The build's pre-existing
+`fatal: No names found, cannot describe anything.` version lookup was nonblocking.
+
+The focused final contribution/planning invocation passed eight cases: four shared/later projection
+contracts and four native planning cases across both twins. The complete matrix subsequently repeated
+them. No oracle answer, snapshot or contract was re-recorded. The media answer retains SHA-256
+`9a77ce6a21e006f972dae11aef5b7740512afa11a3617145cf4df0b1e9420229`. Commits were created with `-S`;
+the lane history retains PGP signature headers. No enforcement file changed. There are no implementation
+blockers or new design decisions. CI was not run and nothing was pushed.
+
+### Scratch cleanup approval failure
+
+The temporary source directory `target/m8-s5d-work/` was deleted. The 37 task logs (8,348,845 bytes) matching
+`target/m8-s5d-*.log` remain: automatic approval rejected the wildcard cleanup and the elevated retry
+listing those exact verified files. Both failed before execution with
+`Rejected("approval request failed")`, without a further reason. No alternate deletion mechanism was
+used. Removing those logs remains blocked by approval review; the source work and validation are complete.

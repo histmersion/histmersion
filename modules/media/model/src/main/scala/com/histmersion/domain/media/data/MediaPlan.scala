@@ -148,6 +148,13 @@ final case class MediaPlan(
       Vector.empty,
       label(context)
     )
+    val foldedAssets =
+      figures.right.filter(row => row.line.foreign != row.value.uid).map(row => row.value.uid -> row.value.uid).toMap
+    val incomingLinks = links.right.filter(row => row.line.foreign == row.value.uid)
+    val linked =
+      AssetLinkPlan.reconcile(local = links.left.map(_.value), incoming = incomingLinks.map(_.value), foldedAssets)
+    val linkUids = incomingLinks.map(_.value.uid).toSet
+    val foldedLinks = linked.folded.filter((from, to) => linkUids(from) && from != to)
     for
       assets <- traverse(figures.right) { row =>
         planned.renamed
@@ -156,7 +163,20 @@ final case class MediaPlan(
             encoding.figure(row, row.value.modify(_.name).setTo(rename.name))
           )
       }
-      next = this.modify(_.figures.right).setTo(assets)
+      next = this
+        .modify(_.figures.right)
+        .setTo(assets)
+        .modify(_.links.right)
+        .setTo(
+          links.right.map(row =>
+            foldedLinks
+              .get(row.value.uid)
+              .flatMap(uid => links.left.find(_.value.uid == uid))
+              .fold(row)(left =>
+                left.modify(_.line.foreign).setTo(row.line.foreign).modify(_.line.foreignRev).setTo(row.line.foreignRev)
+              )
+          )
+        )
       information = planned.renamed.flatMap(rename =>
         figures.right.find(_.value.uid == rename.uid).map(row => Text.renamed(row.value.name, rename.name))
       )
@@ -180,7 +200,17 @@ final case class MediaPlan(
       effects = PlanMerge.Effects.empty.modify(_.bodyRenames).setTo(bodyRenames)
     yield PlanRun.Changed(
       next,
-      PlanMerge.empty.modify(_.information).setTo(information).modify(_.effects).setTo(effects)
+      PlanMerge.empty
+        .modify(_.information)
+        .setTo(information)
+        .modify(_.effects)
+        .setTo(effects)
+        .modify(_.folds)
+        .setTo(
+          foldedLinks.toVector
+            .sortWith((one, other) => one._1.precedes(other._1))
+            .map((from, to) => PlanFolds.Fold(from = from, to = to))
+        )
     )
 
 object MediaPlan:

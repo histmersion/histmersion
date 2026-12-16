@@ -46,14 +46,16 @@ final class DataOracleSuite extends FunSuite:
       assert(owners(step.owner), step.id)
       assert(step.dependencies.nonEmpty, step.id)
       val executed = step.answer == "merge/plans.txt" ||
-        (Set("library/exchange.txt", "research/exchange.txt", "catalogue/exchange.txt")(step.answer) &&
+        (Set("library/exchange.txt", "research/exchange.txt", "catalogue/exchange.txt", "media/exchange.txt")(
+          step.answer
+        ) &&
           step.kind == "plan" && step.owner == "S6")
       assertEquals(step.status, if executed then "same" else "notYet", step.id)
       assert(step.artifacts.nonEmpty, step.id)
       assert(step.artifacts.forall(_.matches("[0-9a-f]{64}")), step.id)
       if !executed then assert(DataOracle.replay(step)(fail("an unimplemented step executed")).isLeft, step.id)
     }
-    assertEquals(DataOracle.steps.count(_.status == "same"), 311)
+    assertEquals(DataOracle.steps.count(_.status == "same"), 313)
 
   test("catalogue's three and media's two plan rounds remain individually accountable"):
     def rounds(file: String): Vector[String] =
@@ -63,7 +65,7 @@ final class DataOracleSuite extends FunSuite:
     assertEquals(rounds("catalogue"), Vector("# the plan, round 1", "# the plan, round 2", "# the plan, round 3"))
     assertEquals(rounds("media"), Vector("# the plan, round 1", "# the plan, round 2"))
     val media = DataOracle.steps.filter(step => step.answer == "media/exchange.txt" && step.kind == "plan")
-    assert(media.forall(step => step.status == "notYet" && step.dependencies.contains("S5d")))
+    assert(media.forall(step => step.status == "same" && step.dependencies.contains("S5d")))
 
   test("resolution-file comments remain payload and all domain exchange files are assigned"):
     val steps = DataOracle.steps

@@ -473,6 +473,10 @@ final class MediaContributionSuite extends FunSuite:
             Map(equalHash -> figure.uid, incomingLink -> linked.uid)
           )
           assertEquals(changed.next.foreign.find(_.foreign == equalHash).map(_.uid), Some(figure.uid))
+          val kept = readFromString[AssetLine](raw(changed.next.foreign.find(_.foreign == equalHash).get.payload))
+          val original = run.local.find(_.uid == figure.uid).get
+          assertEquals(kept.caption, readFromString[AssetLine](raw(original.payload)).caption)
+          assertNotEquals(kept.caption, offeredFigure.caption)
           assertEquals(loaded(world.carried.materialized(request, snapshot)).foreign, run.foreign)
           assertEquals(rows(world.carried, Kind.Asset.entry), after)
           val sourceGaps = figures
