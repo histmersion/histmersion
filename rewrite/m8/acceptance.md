@@ -2665,3 +2665,139 @@ this evidence. Both the sandboxed `rm -rf target/m8-s7` and its escalated retry 
 `approval request failed`; the directory therefore remains. No alternate deletion path was used.
 Normal build, proof and check outputs remain as well.
 
+## 54. Refresh shared JSON and S7 on current next (2026-12-16)
+
+The refreshed base is `next-base` at `5c66fe2a3cb5620294222cb9273ef1cd12ff225a`, including M7 S9/S10,
+area migrations and S5d. PR #569 is one signed commit, `a031a126e71eea4e8e0b0f7372e271671b38cb3d`,
+`Share strict JSON configuration with stored codecs`. The Source and Picture conflicts retain the new
+CardPicture imports. The committed relocation tool ran over the module tree again and updated those
+two consumers plus `CardPicture.scala`. No application import of `api.kernel.WireConfig` remains.
+The existing CatalogueProvider relocation applies to the current source unchanged.
+
+That commit owns the configuration move, consuming wire imports, CLI/server reachability metadata,
+E-SCHEMA's home and its rules/canary tests, the relocation tool and fixtures, ADR 0026 and the two design
+documents. Its enforcement diff is limited to `KernelRules.scala`, `RulesSuite.scala` and the new
+E-SCHEMA wire-kernel canary. ADR 0026 records the owner's 2026-12-16 decision: #569 remains one PR;
+the base branch's old E-SCHEMA may fail `integrity-base-rules` once, and every other check must pass.
+
+All #569 local checks below pass with pinned GraalVM 25.6.5.1 / Java 25.0.5.1 and sbt 2.1.2.
+Every listed platform ran `testOnly *`, with zero cached test results.
+
+| Check | Result |
+|---|---|
+| root `Test/compile` | pass |
+| `boundary-json`, `wire-kernel` — JVM and Scala.js | pass, all four tasks |
+| catalogue, library, media, personal and research wire — JVM and Scala.js | pass, all ten tasks |
+| util-basemap, util-data, util-jobs, util-log, util-plugins and util-settings wire — JVM and Scala.js | pass, all twelve tasks |
+| `architecture/testOnly *` | pass: 12 suites / 24 cases |
+| `enforcement-rules/testOnly *` | pass: 3 suites / 237 cases |
+| `enforcement-canaries/testOnly *`, including verification canaries | pass: 4 suites / 160 cases |
+| `scripts/enforcement/build-canaries.sh` | pass: E-ALTERNATIVE, E-ASSETCOMMENT, E-FORMAT, E-GRAPH, E-LIB, E-MIG, E-PLUGINSCAN, E-STYLESHEET |
+| staged tracked-source format check and rejection canary | pass |
+| relocation fixture and idempotence; changed application import audit | pass; 128 Scala files need no import changes |
+| staged/unstaged whitespace checks | pass |
+
+The sixteen S7 commits after `d542b107e2` were replayed with signatures onto #569, producing rebase head
+`f32a944006`. Range comparison preserves thirteen patches unchanged. Three conflict adaptations retain
+the landed S5d acceptance evidence, combine card and history settings in server startup, and combine
+media execution credit with S7's four resolution/session headings. The resulting ledger has 317
+credited sections before this continuation. No S7 enforcement path changes.
+
+### Empty catalogue reference fingerprints
+
+The mixed plan exposed a production mismatch: catalogue emitted `Some("")` for an empty seed fingerprint,
+while the bundle reader's existing legacy normalization decodes the wire's empty string as `None`.
+Planning therefore reported that identical empty gazetteer/period sets differed. Catalogue now produces
+the canonical absent fingerprint. The existing bundle codec still writes the legacy empty strings.
+`CatalogueReferenceSuite` proves a native manifest round trip on both memory and PostgreSQL.
+
+Files for `Preserve empty catalogue fingerprints across bundle reads`: catalogue-infra
+`exchange/CatalogueExchange.scala` and server `CatalogueReferenceSuite.scala`.
+
+### Complete the held public planning replays
+
+`DataMergePlanReplaySuite` creates the shared and divergent scenario through native owner services.
+Research's exchange ports transfer the actual shared article/version identities into home, matching
+the initial import; independently created version UUIDs would incorrectly add one planned change.
+The complete mixed bundle uses all six production owner bindings and a kept native upload, then plans
+through `MergeControllers`. Its full `data/merge.txt` **# the plan** answer matches, with fifteen changes,
+the two resolved issues and the original array order. Normalization follows this answer's recorder:
+object keys are sorted; arrays retain their order. Repeated public/core hashes agree and both owner
+exports remain byte-identical across planning.
+
+Both `media/exchange.txt` rounds now pass through kept native uploads and `MergeControllers` on memory
+and PostgreSQL. Their complete frozen answers remain equal, public and core hashes agree, repeated
+public hashes agree, and the original no-write assertions remain. This resolves the three headings
+held on media in §52. No original answer, request/response artifact, manifest hash or section hash changes.
+Only `data/merge.txt:24` gains new ledger credit in this continuation; the audit now counts 318 sections.
+The existing S8/S9 apply and final-row entries retain their ownership and status.
+
+Files for `Replay mixed data and media plans through public controllers`: server
+`DataMergePlanReplaySuite.scala`, `MediaDomainPlanSuite.scala`, `CatalogueContributionSuite.scala`,
+`DataOracleSuite.scala`; `oracle/m8/ledger.jsonl`; and this acceptance record.
+
+### Account for S7's public MCP tools
+
+The first complete server run executed 184 suites and 1,654 cases with no ignored cases. Its only
+failure was `McpContractSuite`: the expected differences omitted S7's four public operations,
+`merge_plan`, `merge_resolutions`, `merge_session` and `merges`. A diagnostic rerun reported exactly
+those four additions and no missing entries. `MergeOperations` declares all four on MCP; session
+writes and the separate history commands retain their existing REST/CLI surfaces. The frozen M2
+master excerpt contains none of the four names. The contract test now explicitly expects each
+addition with its reason and reports unexpected/missing differences directly. No frozen contract
+is re-recorded.
+
+File for `Record the exposed merge tools in the MCP contract`: server `McpContractSuite.scala`.
+
+### Final S7 validation
+
+The final invocation exits zero on the pinned JDK. All tests below use `testOnly *`, with no cached
+test results. PostgreSQL tests use port 55473 and disposable databases ending `_test`; native
+PostgreSQL 18 tools match the test server. The real converter is enabled with its prepared offline
+runtime and headless Java. The final server, CLI and architecture runs have zero failed or ignored
+cases. The first server failure above is corrected and the complete server suite reruns successfully.
+
+| Check | Result |
+|---|---|
+| root `Test/compile` | pass, including the final contract change |
+| `util-data-config/testOnly *` | pass: 3 suites / 6 cases |
+| `util-data-model/testOnly *` | pass: 17 suites / 98 cases |
+| `util-data-infra/testOnly *` | pass: 20 suites / 111 cases |
+| `util-data-wire/testOnly *`; `util-data-wire-js/testOnly *` | pass: 6 suites / 21 cases each |
+| `util-data-surface/testOnly *`; `util-data-verified/testOnly *` | pass: no test cases; verification gate passes |
+| `catalogue-infra/testOnly *` | pass: 39 suites / 343 cases |
+| `operations/testOnly *ToolSuite` | pass: 1 suite / 8 cases |
+| `util-settings-config/testOnly *` | pass: 11 suites / 68 cases |
+| `server/testOnly *` | pass: 184 suites / 1,654 cases, including all new replays and both fingerprint twins |
+| `cli/testOnly *` | pass: 19 suites / 112 cases |
+| `architecture/testOnly *` | pass: 12 suites / 24 cases |
+| staged tracked-source format check and rejection canary | pass |
+| import-conventions audit over 87 changed S7 Scala files | pass: zero package/import changes required |
+| staged/unstaged whitespace checks; enforcement-path and frozen-artifact diffs | pass: no whitespace errors, S7 enforcement edits or artifact re-records |
+
+The earlier focused run of `DataMergePlanReplaySuite` and `CatalogueReferenceSuite` passes all three
+cases. An exploratory whole-tree import diagnostic reports 753 mismatches among 2,743 files,
+including fixtures, unchanged sources and a negative canary. The changed application audit for #569
+and the complete changed-source audit for S7 both pass; no broad style rewrite is made.
+
+Signed commit `27aefa82d6aea31096410085f2a37e55b10bda97` owns the fingerprint fix and its regression
+test. The other two continuation commit subjects and their files are listed above. Every rebased and
+new commit contains a PGP signature. `git verify-commit` cannot open `trustdb.gpg` (`Operation not
+permitted`), and automatic approval rejects its escalated retry with `approval request failed`.
+Cryptographic verification is therefore unavailable.
+
+An initial formatter was accidentally started with Java 22 and failed with
+`UnsupportedClassVersionError` (class-file version 67 versus supported version 66). Both final
+tracked-source checks pass with the pinned JDK. Termination of the stale formatter is blocked by
+`Operation not permitted`; automatic approval rejects the escalated termination with
+`approval request failed`, without further reason. No alternate termination or verification path is
+used. These tooling limitations require no source or rule change.
+
+The owner's one-time #569 integrity exception remains the only landing decision recorded here.
+Remote CI and landing are not performed. No branch is pushed and no message is sent to another person.
+
+After recording the results, deleting this task's scratch directory `target/rebase-569-573` is attempted
+with `rm -rf -- target/rebase-569-573`. Automatic approval rejects both the sandboxed command and its
+escalated retry with `approval request failed`, without further reason. The directory remains; no
+alternate deletion method is used. The prior lane's `target/m8-s7` directory is already absent.
+Normal generated build, proof and check outputs are retained.

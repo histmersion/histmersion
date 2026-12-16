@@ -47,7 +47,7 @@ import domain.catalogue.places.{
 }
 import domain.catalogue.stored.exchange.{AttestationLine, CatalogueLine, EventLine, PeriodLine, PlaceLine}
 import domain.kernel.creator.Creator
-import domain.kernel.database.{ReadTx, WriteTx}
+import domain.kernel.database.{ReadTx, Transactor, WriteTx}
 import domain.kernel.grant.Granted
 import domain.kernel.principal.Principal
 import domain.kernel.problem.Problems
@@ -112,6 +112,7 @@ object CatalogueContributionSuite extends Assertions:
       library: LibraryExchange^,
       historical: Historical^,
       identities: IdentityExchange,
+      postgres: Option[Transactor],
       rebinding: Rebinding
   )
 
@@ -354,6 +355,7 @@ object CatalogueContributionSuite extends Assertions:
             ),
             historical,
             identity,
+            None,
             new Rebinding:
               def at(active: SourceService.Site): Writers^ =
                 val location = Carried.Site(active.clock, active.ids, active.origin)
@@ -487,6 +489,7 @@ object CatalogueContributionSuite extends Assertions:
                   QueueService(database.transactor, PostgresQueueRepository(), site)
                 ),
                 IdentityExchange(database.transactor, PostgresIdentityExchange()),
+                Some(database.transactor),
                 new Rebinding:
                   def at(active: SourceService.Site): Writers^ =
                     val location = Carried.Site(active.clock, active.ids, active.origin)
