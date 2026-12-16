@@ -9,18 +9,19 @@ import domain.media.assets.AssetsCarried
 import domain.media.links.{AssetLinksCarried, MediaReferences}
 import domain.media.stored.exchange.{AssetLine, AssetLinkLine}
 import kernel.Newtype
-import util.data.exchange.{Bundle, Carried, Entry, Kind}
+import util.data.exchange.{Bundle, Carried, Entry, Kind, MergePlanner, MergeRule, PlanRules, PlanRun}
 import util.data.registry.Contribution
 import util.database.SharedTransactor
 import util.identity.Record
 import util.nonempty.NonEmptyVector
 
-import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, JsonReaderException}
+import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, JsonReaderException, JsonValueCodec}
 import io.github.iltotore.iron.constraint.any.Pure
 
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicReference
 
+import scala.annotation.tailrec
 import scala.util.Try
 
 final class MediaCarried(
@@ -28,12 +29,76 @@ final class MediaCarried(
     media: MediaExchange,
     references: MediaReferences.Exchange,
     pageSize: Bundle.PageSize,
-    chunk: Bundle.Chunk
-) extends Carried:
+    chunk: Bundle.Chunk,
+    codec: Bundle.Codec
+) extends Carried.Planned:
   import MediaCarried.{Count, Text}
 
   def owner: Contribution.Owner = MediaProtocol.contribution.owner
   def entries: Vector[Entry] = MediaProtocol.contribution.carried
+
+  def detached(request: MergePlanner.Request): Either[Problems, PlanRules.Detached] = reader.snapshot {
+    def gather(entry: Entry.Name): Either[Problems, Vector[Bundle.Row]] =
+      @tailrec def next(
+          after: Option[Id[Record]],
+          done: List[Vector[Bundle.Row]]
+      ): Either[Problems, Vector[Bundle.Row]] =
+        val selected = if entry == Kind.Asset.entry then
+          media
+            .figures(Bundle.Scope(None), after, pageSize)
+            .flatMap(values => traverse(values)(AssetsCarried(references).row))
+        else
+          media
+            .links(Bundle.Scope(None), after, pageSize)
+            .flatMap(values => traverse(values)(AssetLinksCarried(references).row))
+        selected match
+          case Left(problems) => Left(problems)
+          case Right(rows)    =>
+            if rows.size < Count.page(pageSize) then Right((rows :: done).reverseIterator.flatten.toVector)
+            else
+              Text.uid(rows.lastOption.map(_.cursor)) match
+                case Left(problems) => Left(problems)
+                case Right(cursor)  => next(cursor, rows :: done)
+      next(None, Nil)
+    for
+      figures <- gather(Kind.Asset.entry)
+      links <- gather(Kind.AssetLink.entry)
+    yield MediaCarried.Captured(figures, links)
+  }
+
+  def materialized(request: MergePlanner.Request, detached: PlanRules.Detached): Either[Problems, PlanRun] =
+    detached match
+      case captured: MediaCarried.Captured =>
+        val encoding = MediaPlanning(codec)
+        def read[A: JsonValueCodec](name: Entry.Name): Either[Problems, Vector[A]] =
+          traverse(request.entries.filter(_.name == name).zipWithIndex) { (entry, index) =>
+            for
+              line <- Count.line(index + 1)
+              _ <- checked(entries.find(_.name == name).get, entry.payload, line)
+              _ <- codec.checked(entries.find(_.name == name).get, entry.payload, line)
+              value <-
+                try Right(readFromString[A](Text.raw(entry.payload)))
+                catch case _: JsonReaderException => Left(NonEmptyVector.one(Bundle.Refused.InvalidRecord(name, line)))
+            yield value
+          }
+        for
+          incoming <- read[AssetLine](Kind.Asset.entry)
+          incomingLinks <- read[AssetLinkLine](Kind.AssetLink.entry)
+          local <- traverse(captured.figures)(row => encoding.figure(readFromString[AssetLine](Text.raw(row.payload))))
+          foreign <- traverse(incoming)(encoding.figure)
+          localLinks <- traverse(captured.links) { row =>
+            val value = readFromString[AssetLinkLine](Text.raw(row.payload))
+            encoding.link(value, local.find(_.value.uid == value.assetUid).map(_.value.source))
+          }
+          foreignLinks <- traverse(incomingLinks)(value =>
+            encoding.link(value, foreign.find(_.value.uid == value.assetUid).map(_.value.source))
+          )
+        yield MediaPlan(
+          MediaPlan.Sides(left = local, right = foreign),
+          MediaPlan.Sides(left = localLinks, right = foreignLinks),
+          encoding
+        )
+      case _ => Left(NonEmptyVector.one(MergeRule.Set.Refused.UnexpectedSnapshot))
 
   def page(
       entry: Entry.Name,
@@ -125,6 +190,8 @@ final class MediaCarried(
     NonEmptyVector.from(found.flatMap(_.left.toOption.toVector.flatMap(_.toVector))).toLeft(found.flatMap(_.toOption))
 
 object MediaCarried:
+  final private case class Captured(figures: Vector[Bundle.Row], links: Vector[Bundle.Row]) extends PlanRules.Detached
+
   trait Reader:
     def snapshot[A](work: ReadTx ?=> Either[Problems, A]): Either[Problems, A]
 
@@ -142,4 +209,6 @@ object MediaCarried:
           .toRight(NonEmptyVector.one(Bundle.Refused.InvalidPage))
 
   private object Count extends Newtype[Int, Pure]:
+    def line(value: Int): Either[Problems, Bundle.File.Lines] =
+      Bundle.File.Lines.lift.parsed(carry(value)).left.map(_ => NonEmptyVector.one(Bundle.Refused.InvalidPage))
     def page(value: Bundle.PageSize): Int = unwrap(lift.carried(value))

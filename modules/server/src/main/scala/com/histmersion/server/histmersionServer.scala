@@ -977,6 +977,8 @@ import scala.jdk.CollectionConverters.*
                                       library.chunkChars
                                     ),
                                   BundleWiring.research(transactor, opened.transactor, bundleSettings.current.chunk),
+                                  BundleWiring
+                                    .media(transactor, opened.transactor, sources, articles, bundleSettings.current),
                                   BundleWiring.identity(transactor)
                                 ),
                                 OriginService(opened.transactor, PostgresOriginRepository()),
@@ -984,11 +986,7 @@ import scala.jdk.CollectionConverters.*
                                 opened.transactor,
                                 schema,
                                 backups.permit,
-                                clock,
-                                unplanned = Vector(
-                                  BundleWiring
-                                    .media(transactor, opened.transactor, sources, articles, bundleSettings.current)
-                                )
+                                clock
                               ),
                               maintenance = MaintenanceWiring.live(
                                 maintenanceSettings,

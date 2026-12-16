@@ -78,7 +78,7 @@ object BundleWiring:
       sources: SourceService,
       articles: ArticleService,
       settings: Bundle.Settings
-  ): Carried =
+  ): MediaCarried =
     val events = EventExchange(PostgresEventExchange())
     val references = new MediaReferences.Exchange:
       def source(key: Asset.Source): Either[Problems, Option[Id[Record]]] =
@@ -104,7 +104,8 @@ object BundleWiring:
       MediaExchange(PostgresMediaExchange()),
       references,
       settings.page,
-      settings.chunk
+      settings.chunk,
+      BundleEncoding.withManifests(ManifestEncoding())
     )
 
   def research(transactor: Transactor, shared: SharedTransactor, chunk: Bundle.Chunk): ResearchExchange =
@@ -255,11 +256,9 @@ object BundleWiring:
       shared: SharedTransactor,
       server: Schema.Version,
       permit: Permit,
-      clock: Clock,
-      unplanned: Vector[Carried^{C}] = Vector.empty
+      clock: Clock
   ): BundleWiring^ =
-    val exported: Vector[Carried^{C}] = bindings
-    val carried = source[C](registry, exported.++[Carried^{C}](unplanned), origins, server, settings.current.page)
+    val carried = source[C](registry, bindings, origins, server, settings.current.page)
     val archives = LiveBundles(settings, carried, server, ManifestEncoding(), clock)
     val foundation = MergeRule.Set.Foundation(
       origins,

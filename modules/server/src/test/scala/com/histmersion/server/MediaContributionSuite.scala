@@ -31,7 +31,20 @@ import domain.media.links.{AssetLink, AssetLinkPlan, AssetLinkRepo, AssetLinkSer
 import domain.media.stored.exchange.{AssetLine, AssetLinkLine}
 import kernel.Newtype
 import kernel.boundary.json.NewtypeJson.given
-import util.data.exchange.{Bundle, BundleEncoding, Carried, Entry, Kind, ManifestEncoding}
+import util.data.exchange.{
+  Bundle,
+  BundleEncoding,
+  Carried,
+  Entry,
+  Kind,
+  ManifestEncoding,
+  PairQuestions,
+  PlanMerge,
+  PlanQuestions,
+  PlanRuns,
+  SourceFate,
+  SourcePair
+}
 import util.database.{Instance, SharedMemory, TestDatabase}
 import util.identity.{Origin, Record}
 
@@ -56,7 +69,7 @@ final class MediaContributionSuite extends FunSuite:
       sources: SourceService,
       assets: AssetService,
       links: AssetLinkService,
-      carried: Carried^,
+      carried: MediaCarried^,
       checks: LicenceCheck,
       pictures: PictureService
   )
@@ -150,7 +163,8 @@ final class MediaContributionSuite extends FunSuite:
               MediaExchange.InMemory(state, memory),
               references,
               Bundle.PageSize(1),
-              Bundle.Chunk(113)
+              Bundle.Chunk(113),
+              codec
             ),
             LicenceCheck.InMemory(state, memory),
             PictureService.InMemory(state, memory, TargetFacts.Known[LibraryState](locations), site)
@@ -182,7 +196,8 @@ final class MediaContributionSuite extends FunSuite:
                   MediaExchange(PostgresMediaExchange()),
                   references,
                   Bundle.PageSize(1),
-                  Bundle.Chunk(113)
+                  Bundle.Chunk(113),
+                  codec
                 ),
                 LicenceCheck(database.transactor, PostgresLicenceCheck()),
                 PictureService(database.transactor, AssetRepo(), facts, TargetFacts.Known[Unit](locations), site)
@@ -409,6 +424,57 @@ final class MediaContributionSuite extends FunSuite:
             AssetLinkPlan.reconcile(Vector(semantic), Vector(duplicate), folded.folded).folded,
             folded.folded.updated(incomingLink, semantic.uid)
           )
+          val fixture = MergeOracleFixture()
+          val frame = fixture.Frame()
+          val empty = fixture.request(frame)
+          val offeredFigure = readFromString[AssetLine](
+            raw(after.find(row => readFromString[AssetLine](raw(row.payload)).uid == figure.uid).get.payload)
+          )
+            .modify(_.uid)
+            .setTo(equalHash)
+            .modify(_.sourceUid)
+            .setTo(incomingSource)
+            .modify(_.caption)
+            .setTo(Some(Asset.Caption("Incoming metadata")))
+          val offeredLink = linked.modify(_.uid).setTo(incomingLink).modify(_.assetUid).setTo(equalHash)
+          val incomingEntries = Vector(
+            PlanMerge.Entry(Kind.Asset.entry, Bundle.Payload.lift.carried(JsonText.of(writeToString(offeredFigure)))),
+            PlanMerge.Entry(Kind.AssetLink.entry, Bundle.Payload.lift.carried(JsonText.of(writeToString(offeredLink))))
+          ).map(entry =>
+            entry
+              .modify(_.payload)
+              .setTo(
+                loaded(
+                  codec
+                    .stamped(world.carried.entries.find(_.name == entry.name).get, entry.payload, Bundle.File.Lines(1))
+                )
+              )
+          )
+          val request = empty.modify(_.entries).setTo(incomingEntries)
+          val snapshot = loaded(world.carried.detached(request))
+          val run = loaded(world.carried.materialized(request, snapshot))
+          val pair = SourcePair(
+            incomingSource,
+            figure.sourceUid,
+            None,
+            PlanQuestions.Text("same source"),
+            SourcePair.Method.StrongKey
+          )
+          val context = PairQuestions(
+            fixture.input(empty, frame, frame).modify(_.runs).setTo(PlanRuns(Vector(run))),
+            Vector.empty,
+            Map(incomingSource -> SourceFate.Auto(pair)),
+            Vector(pair),
+            Vector.empty
+          )
+          val changed = loaded(run.first(context, PlanQuestions(Vector.empty).resolved(Vector.empty, Map.empty, None)))
+          assertEquals(
+            changed.merge.folds.map(value => value.from -> value.to).toMap,
+            Map(equalHash -> figure.uid, incomingLink -> linked.uid)
+          )
+          assertEquals(changed.next.foreign.find(_.foreign == equalHash).map(_.uid), Some(figure.uid))
+          assertEquals(loaded(world.carried.materialized(request, snapshot)).foreign, run.foreign)
+          assertEquals(rows(world.carried, Kind.Asset.entry), after)
           val sourceGaps = figures
             .filter(_.license.isEmpty)
             .sortBy(value => Bundle.Cursor.lift.carried(value.name))(using Bundle.Cursor.codepoint)
