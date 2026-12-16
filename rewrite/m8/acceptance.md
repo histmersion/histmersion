@@ -3791,3 +3791,99 @@ remain; no alternate deletion mechanism is used.
 Earlier automatic approval review also rejects deletion of the synthetic archive
 left by the old fixture with the same message. The fixture is repaired to use
 temporary storage. The remaining untracked archive is not committed.
+
+## 61. S9 stored job detail and home row credit (2026-12-16)
+
+This continuation starts at `fb0271081c` and supersedes §60's stop. No enforcement
+source, configuration, allow-list, compiler flag or suppression changes; nothing is
+pushed. The stored-JSON blocker is resolved by the coordinator's direction: stored merge
+documents keep the one shared strict configuration (`WireConfig.Strict`), and the null
+spelling becomes a proposed migration §6 row instead of a second configuration.
+
+### Job row shape
+
+The apply job no longer stores a stringified copy of its status under a new
+`detail.mergeApply` field. The run records master's shape: the plan hash in `detail`,
+the bundle digest in `sha256` (set when the run starts, inside the admitting
+transaction), the report in `result`. Dedicated status reads its typed answer back from
+them. `JobDetail.mergeApply`, its mechanical migration tool and the adapters expecting it
+are removed, so `OpenApiContractSuite` and `CatalogueOracleJobSuite` pass unchanged;
+`McpContractSuite` lists `merge_apply` and `merge_apply_status` as next-only tools (the
+existing proposed §6 row). The runs contract checks the recorded digest on both twins.
+
+### Home rows of the mixed apply
+
+All 86 home tables are compared. Eighty-two match master byte for byte and are credited
+through `tools/refactor/CreditM8Ledger.py`. Four differ, each pinned exactly by
+`DataMergePlanReplaySuite` (any other drift fails) and each a proposed §6 row:
+
+| Table | Pinned difference |
+| --- | --- |
+| `merges` | equal once absent optional fields are read as master's `null` (strict config) |
+| `jobs` | equal once the shared record's `detail.basemap: null` is added (M6 S5b) |
+| `map_changes` | 9 rows against 14; the apply bumps each changed group exactly once (`corpus`, `events`, plus `media`); master's import and apply touched every group |
+| `flyway_schema_history` | master's 7 rows plus next's V117 (M7 S9); an owner question against §2 |
+
+They and the `# home's rows` heading stay `notYet` until the owner decides.
+
+### Library apply round
+
+`LibraryApplyReplaySuite` replays master's library exchange through next's owners: the
+lib collection's writes from the captured requests, a real import into home, both sides'
+edits, the plan with every question answered (the citekey collision renamed to
+`zxtaken2020_xlib`), and a persistent apply job. It exposed two apply bugs in
+`LibraryImports`, both fixed:
+
+- a source folded into the local one keeps the local body, which the bundle does not
+  carry; its scan was refused as `MissingBlob`. It is now read from the local source;
+- a parked edge was promoted to a resolved edge whose target the same apply deletes
+  (`edges_dst_source` violation). A removed source is no promotion target; the edge stays
+  parked, as on master.
+
+All 17 S9 steps of `library/exchange.txt` (applied, merges, the merge, the ledger, the
+heading and twelve tables) now match master byte for byte.
+
+### S9 credit
+
+| Answer | S9 steps | same |
+| --- | --- | --- |
+| `data/merge.txt` | 91 | 86 |
+| `library/exchange.txt` | 17 | 17 |
+| `research/exchange.txt` | 30 | 0 |
+| `catalogue/exchange.txt` | 25 | 0 |
+| `media/exchange.txt` | 7 | 0 |
+| total | 170 | 103 |
+
+The ledger holds 457 `same` steps in all.
+
+### Still open
+
+- Research (30), catalogue (25, three rounds) and media (7) apply rounds. The existing
+  domain plan suites rebuild home by repeating the shared writes on a contribution-level
+  world; an apply replay needs a real import into a full world, as the library replay
+  does. Media's setup also needs places, an event, covers and licences the plan suite
+  skips.
+- Master cross-reading next's writes is argued in the §6 rows (master reads `report` as
+  JSON, absent optionals as `None`, and skips unknown job-detail keys) but not executed
+  against a master build.
+- `BundleImportReplaySuite` needs the Postgres client tools at
+  `runtime/postgres/.pixi/envs/default/bin`; a fresh worktree has none, so the run linked
+  the shared runtime's directory there for the duration of the validation.
+
+### Validation
+
+Pinned GraalVM CE 25.6.5.1 (Java 25.0.5.1), sbt 2.1.2, no Metals, the test cluster on
+port 55473 (`histmersion_test`), `-Djava.awt.headless=true`.
+
+| Forced task | Result |
+| --- | --- |
+| `server/testOnly *` | 189 suites: 187 pass; `BackupOracleSuite` and `RestoreReplaySuite` refused `ToolMissing` (no `pg_dump` on `PATH`) and pass when rerun with the cluster's client tools on `PATH` |
+| `util-data-infra/testOnly *` | 24 suites pass (with `pg_dump` on `PATH`; without it the three backup suites refuse `ToolMissing`) |
+| `util-jobs-infra/testOnly *` | 7 suites pass, the runs contract on both twins |
+| `library-infra/testOnly *` | 41 suites pass |
+| `util-data-wire/testOnly *` | 8 suites pass |
+| `cli/testOnly *` | 20 suites pass |
+| `architecture/testOnly *` | 12 suites pass |
+| root `Test/compile` | passes |
+| `scripts/enforcement/format-check.sh` | canary fails as required; every tracked source formatted |
+| `ImportConventions.scala --check` | 23 changed Scala files, 0 changes required |
