@@ -107,12 +107,17 @@ final class CanarySuite extends FunSuite:
       val flags = flagsByPart.getOrElse(part, fail(s"$part is not a project the rules plugin runs in"))
       assert(flags.contains(captureFlag), s"$part is not capture-checked")
       val sources = scalaFiles(partDirectory)
-      val on = Probe.withPlugin(plugin, classpath, flags).withClasspath(captureSupport).errors(sources)
+      val on =
+        Probe.withPlugin(pluginJar = plugin, classpath = classpath, flags).withClasspath(captureSupport).errors(sources)
       assert(on.nonEmpty, s"$canary compiled under capture checking: the escape is not caught")
       assertEquals(on.filter(ruleId.findFirstIn(_).isDefined), Nil, "a rule fired: the canary must fail in the checker")
       assert(on.exists(captureError.findFirstIn(_).isDefined), on.mkString("\n"))
       val off = Probe
-        .withPlugin(plugin, classpath, flags.filterNot(flag => flag == captureFlag || flag == separationFlag))
+        .withPlugin(
+          pluginJar = plugin,
+          classpath = classpath,
+          flags.filterNot(flag => flag == captureFlag || flag == separationFlag)
+        )
         .withClasspath(captureSupport)
       assertEquals(off.errors(sources), Nil, "without capture checking the canary must compile")
 
@@ -252,11 +257,11 @@ final class CanarySuite extends FunSuite:
       val support =
         (scalaFiles(partDirectory.resolve("support")) ++ scalaFiles(caseDirectory.resolve("support"))).distinct
       val probe =
-        if support.isEmpty then Probe.withPlugin(plugin, classpath, flags)
+        if support.isEmpty then Probe.withPlugin(pluginJar = plugin, classpath = classpath, flags)
         else
           val output = Files.createTempDirectory("canary-support")
           assertEquals(Probe(List("-source:future", captureFlag), classpath).errorsInto(output, support), Nil)
-          Probe.withPlugin(plugin, classpath, flags).withClasspath(output)
+          Probe.withPlugin(pluginJar = plugin, classpath = classpath, flags).withClasspath(output)
       val canary = scalaFiles(caseDirectory)
       assert(canary.nonEmpty, s"${caseDirectory.toString} holds no canary")
       val refused = probe.errors(canary)

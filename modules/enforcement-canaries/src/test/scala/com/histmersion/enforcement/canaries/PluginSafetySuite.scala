@@ -52,7 +52,10 @@ final class PluginSafetySuite extends FunSuite:
       val plain =
         options.filterNot(flag => flag.startsWith("-P:histmersion:") || flag == "-Xplugin-require:histmersion")
       assert(Probe(plain, classpath).errors(List(source)).exists(_.contains("from safe code")))
-      assertEquals(Probe.withPlugin(input("plugin"), classpath, options).errors(List(source)), Nil)
+      assertEquals(
+        Probe.withPlugin(pluginJar = input("plugin"), classpath = classpath, options).errors(List(source)),
+        Nil
+      )
 
   test("the generated policy separates main and test for plugins and used upstreams"):
     for (part, options) <- flags if part.startsWith("plugins-") || part.startsWith("upstreams-") do
