@@ -82,6 +82,33 @@ final private[data] case class ReportRow(
       .transform
 
 private[data] object ReportRow:
+  def applied(value: Report): Either[Problems, ReportRow] = value.mode match
+    case Report.Mode.Applied(hash, backup, tally, reviews, log, changes) =>
+      if value.problems.nonEmpty then Left(invalid)
+      else
+        Right(
+          ReportRow(
+            value.bundleId,
+            value.from.transformInto[Instance],
+            value.applied == Report.Status.Applied,
+            value.counts.map(row => row.into[Counts].withFieldComputed(_.kind, _.kind.record).transform),
+            Vector.empty,
+            value.notes,
+            value.mergeId,
+            value.issues.map(_.map(question)),
+            dryRun = None,
+            blobs = None,
+            conflicts = None,
+            Some(hash),
+            backup,
+            Some(Tally.of(tally)),
+            reviews = reviews,
+            log,
+            replanChanges = changes
+          )
+        )
+    case Report.Mode.Imported(_, _, _, _) => Left(invalid)
+
   def imported(value: Report): Either[Problems, ReportRow] = value.mode match
     case Report.Mode.Imported(preview, blobs, conflicts, hash) =>
       if value.problems.nonEmpty then Left(invalid)
@@ -245,6 +272,31 @@ private[data] object ReportRow:
       PlanMerge.Count.PlacesMerged -> placesMerged,
       PlanMerge.Count.PeriodsMerged -> periodsMerged
     )
+
+  object Tally:
+    def of(counts: Map[PlanMerge.Count, Report.Count]): Tally =
+      def at(kind: PlanMerge.Count): Report.Count = counts.getOrElse(kind, Report.Count(0))
+      Tally(
+        sourcesMerged = at(PlanMerge.Count.SourcesMerged),
+        sourcesByScore = at(PlanMerge.Count.SourcesByScore),
+        sourcesRenamed = at(PlanMerge.Count.SourcesRenamed),
+        aliases = at(PlanMerge.Count.Aliases),
+        findingsMerged = at(PlanMerge.Count.FindingsMerged),
+        assetsMerged = at(PlanMerge.Count.AssetsMerged),
+        attestationsReanchored = at(PlanMerge.Count.AttestationsReanchored),
+        attestationsDropped = at(PlanMerge.Count.AttestationsDropped),
+        selfLoopsDropped = at(PlanMerge.Count.SelfLoopsDropped),
+        articlesThreeWay = at(PlanMerge.Count.ArticlesThreeWay),
+        articlesFastForward = at(PlanMerge.Count.ArticlesFastForward),
+        articlesBoth = at(PlanMerge.Count.ArticlesBoth),
+        articlesFromFile = at(PlanMerge.Count.ArticlesFromFile),
+        eventsMerged = at(PlanMerge.Count.EventsMerged),
+        goalsMerged = at(PlanMerge.Count.GoalsMerged),
+        queueMerged = at(PlanMerge.Count.QueueMerged),
+        redirects = at(PlanMerge.Count.Redirects),
+        placesMerged = at(PlanMerge.Count.PlacesMerged),
+        periodsMerged = at(PlanMerge.Count.PeriodsMerged)
+      )
 
   final case class Question(
       id: PlanQuestions.Id,

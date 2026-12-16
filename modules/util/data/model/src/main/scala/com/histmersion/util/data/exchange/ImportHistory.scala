@@ -22,6 +22,9 @@ trait ImportHistory extends SharedCapability:
   ): Either[Problems, Option[Id[History.Merge]]]
 
 object ImportHistory:
+  private[data] enum Purpose derives CanEqual:
+    case Import, Apply
+
   final private[exchange] case class Pending(merge: History.Merge, entries: Vector[History.Entry])
 
   private[exchange] def pending(
@@ -29,7 +32,8 @@ object ImportHistory:
       existing: MergeHistory.State,
       digest: Bundle.Digest,
       blobs: Report.Count,
-      site: Carried.Site
+      site: Carried.Site,
+      purpose: Purpose = Purpose.Import
   ): Either[Problems, Option[Pending]] =
     val rows =
       if plan.manifest.instance.id == plan.here.id then Vector.empty
@@ -40,12 +44,15 @@ object ImportHistory:
             .filterNot(next => existing.ledger.get(row.line.foreign).exists(_.revision == next))
             .map(row -> _)
         }
-    if plan.problems.nonEmpty || plan.issues.errors.nonEmpty || plan.needsApply.nonEmpty ||
+    if plan.problems.nonEmpty || plan.issues.errors.nonEmpty || purpose == Purpose.Import && plan.needsApply.nonEmpty ||
       plan.issues.issues.exists(value =>
         value.issue.severity == PlanQuestions.Severity.Blocking && value.condition.isEmpty && value.decision.isEmpty
       )
     then Left(NonEmptyVector.one(Bundle.Refused.InvalidPage))
-    else if rows.isEmpty && !plan.rows.exists(_.decision.effect == BundlePlan.Effect.WriteRow) then Right(None)
+    else if purpose == Purpose.Import && rows.isEmpty && !plan.rows.exists(
+        _.decision.effect == BundlePlan.Effect.WriteRow
+      )
+    then Right(None)
     else
       val id = site.ids.next[History.Merge]()
       val at = Bundle.Time.now(site.clock)
