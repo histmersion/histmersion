@@ -26,8 +26,8 @@ the named proof on the landed head; local evidence retains revision/limitations.
 | **S5d** media contribution | registered detached owner planning, metadata and original-byte adapters; shared twin projection/fold contracts and both native plan rounds; §39 | S7 retains sessions; S8/S9 retain import/apply/ledger and incremental final-row execution; no complete exchange-scenario acceptance |
 | **S5e** goals/worklists/identity | registered owner services, carried projections, folds and merge follow-ups; shared contracts and unchanged data-answer comparisons; §35 | S6/S8/S9 retain global planning/import/apply/job orchestration; M9's engine is no prerequisite for these owner data paths |
 | **S6** planner/proofs | implemented and locally verified; §37, media's native rounds in §39 and [cache-off report](s6-verification.md); CI not run | all 24,602 planner lines and all nine domain rounds pass locally |
-| **S7** sessions/resolutions/history | not started | session/plan/template/readback/list/show/ledger REST/MCP/CLI, stale/ambiguous/refused cases, deterministic queries and two-twin contracts |
-| **S8** import/dry run | coordinator contracts and signed owner preparations; latest catalogue contract harness fails capture checking; §§57–58 | no public-import execution credit; every empty/incremental import result and final row, whole/since scopes, repeated import/dry-run/refusal/fault rollback on both twins and file stores |
+| **S7** sessions/resolutions/history | implemented and rebased; local gates pass in §59; CI not run | session/plan/template/readback/list/show/ledger REST/MCP/CLI, stale/ambiguous/refused cases, deterministic queries and two-twin contracts |
+| **S8** import/dry run | catalogue dispatch, production assembly and public operations implemented; 36 mixed-archive carried sections proved in §59; CI not run | 159 S8 sections remain unproved, including separate empty/incremental scenarios and complete file/global-row acceptance; coordinator twins retain rollback and refusal contracts |
 | **S9** apply/jobs/lifecycle | not started | all apply/ledger/home rows and follow-ups, backup-first/hash check/replan zero, concurrency/restart tests, valid lifecycle proof, write equivalence |
 | **S10** mirror/seed | owner note foundations only | byte-identical notes and full tree/figure/meta output; real supported seed/import round trips, confinement/mtime/force/alias pruning and file equivalence |
 | **S11** lint/fixes | domain fixtures/test-side runners are partial proof boundaries | all 34 reports and eight safe-fix registrations through public runner, counters/final rows, WhenNamed/stale/idempotence/bounded-loop cases and combined dispatch |
@@ -3380,3 +3380,172 @@ The owned interactive sbt server is shut down after the failed check.
 
 Cleanup of `target/m8-s8`, `target/format-check` and `target/s8-*.log` is rejected by automatic
 approval review with `approval request failed`; none is deleted through another mechanism.
+
+## 59. S7 and S8 rebase and public imports (2026-12-16)
+
+`next-base` is refreshed to `1a049ebda136b018cf7d1eb0c04ee0d2458c1342`. S7 is replayed with
+signed commits onto it. The YAML document keeps the new Java scalar aliases and S7's scalar,
+presence and key readers. The settings contract keeps all three merge-history settings and
+the minhash seed, in the order emitted by the settings registry. S8 is then replayed onto
+S7's repaired head, `ecbca1d9038aa8f8fa73439fffdd5a9d0a79572d`. Its migration conflict retains
+the landed M9 decisions and the S8 proposal; source renaming retains the shared transaction
+and named alias arguments. No enforcement, rule, classification, dependency or canary changes.
+
+The original thirty staged drafts are first protected by a signed WIP commit. After replay,
+only that temporary commit is soft-reset, restoring all thirty drafts to the index. The
+finished drafts are included in the proper commits below; no WIP commit remains. No stash,
+push, unsigned commit or verification bypass is used.
+
+The catalogue harness's capture error is resolved by matching the SQL result directly before
+evaluating its lent work. Capability collections remain parameters of their consumers and are
+consumed through `map`/`foldLeft` in place. The decoded archive uses a shared input cell rather
+than retaining an unscoped iterator in a shared input capability.
+
+Production assembly supplies the six owners, staged original store, checked snapshots,
+shared transaction, importing modes and atomic history. Page and chunk settings are read
+at import time. Direct streamed REST/CLI imports and kept/base64 REST/MCP/CLI imports use
+the same coordinator. The operation descriptors retain the dry-run, resolutions and edition
+inputs. A typed transport wrapper keeps an upload's query input beside its stream; the
+regression exercises both queried and unit-input uploads. Reader-only principals cannot
+invoke either import write.
+
+The mixed frozen archive is imported through the public operation handler over the production
+PostgreSQL owner wiring. Dry run preserves every table and sequence; repeated import preserves
+the entire resulting database. It reproduces all master result fields after normalizing the
+plan hash, with the additive `ok` verdict excluded from that comparison. That additive verdict,
+typed refusal diagnostics and the requested MCP tool are proposed in migration §6. The result
+section therefore remains `notYet` for strict byte equality.
+
+The replay verifies the SHA-256 of each complete rendered frozen table section, retaining
+array order and all columns. It credits these **36** `data/import.txt` sections as `same`:
+
+`alias_tombstones`, `article_aliases`, `article_links`, `article_versions`, `articles`,
+`assessments`, `asset_links`, `assets`, `attestations`, `edges`, `event_aliases`,
+`event_catalogue`, `event_datings`, `event_edges`, `event_participants`, `events`,
+`finding_places`, `findings`, `goal_aliases`, `goals`, `periods`, `place_aliases`,
+`place_footprints`, `place_links`, `place_names`, `place_relations`, `place_types`, `places`,
+`queue_items`, `source_aliases`, `source_chunks`, `source_identifiers`, `sources`, `tombstones`,
+`uid_aliases` and `unresolved_edges`.
+
+The comparison found and corrected three concrete write differences. Carried creators use
+the existing SQL column serializer that omits absent optional fields; the stored JSON codec's
+null-preserving contract is unchanged. Article versions are allocated in archive blob order.
+The derived stage rebuilds finding placements for touched source identities through the
+catalogue's existing placement rules, with a source predicate on every assignment path.
+
+No frozen answer, capture, section hash, dependency or artifact is re-recorded. The ledger
+now has **354** `same` sections overall and **159 S8 `notYet`** sections:
+
+| answer | remaining S8 sections | exact evidence boundary |
+|---|---:|---|
+| `data/import.txt` | 56 | the additive result verdict prevents strict result equality; the overall rows marker and 54 remaining table sections have no complete frozen-section replay in this test, including history, instance, migration, map, UI and spatial-reference sections |
+| `catalogue/data.txt` | 17 | its separate empty catalogue archive and complete auxiliary-row scenario are not replayed through the public import |
+| `catalogue/exchange.txt` | 24 | its since-history archive, local copy changes and final rows are not replayed through the public import |
+| `library/exchange.txt` | 27 | its whole/incremental archive sequence and complete original/file/referrer comparisons are not replayed through the public import |
+| `research/exchange.txt` | 23 | its whole/incremental archive sequence and retained-history/derived-link final state are not replayed through the public import |
+| `media/exchange.txt` | 12 | its whole/incremental archive sequence, original bytes and semantic-link final state are not replayed through the public import |
+
+Thus public import implementation and the mixed carried-row comparison are established;
+complete S8 oracle acceptance is not. S9 apply and home-state credit is unchanged. Existing
+coordinator contracts retain the database/memory refusal, fault rollback, snapshot-change,
+file cleanup and history-failure cases; those are supplementary contracts, not credit for
+the unexecuted frozen scenarios above. No compiler-rule exception is requested from the owner.
+
+Signed S7 fixes are `d8c03fe854`, `Name automation ledger arguments inside callbacks`, and
+`ecbca1d903`, `Repair S7 callbacks under the current lambda rules`. The former repairs the
+landed M9 ledger callbacks exposed by the newly applied rules. The latter covers YAML,
+settings, util-data and the server's S7 callback sites.
+
+Signed S8 continuation commits and their coherent file groups:
+
+| commit | subject | files |
+|---|---|---|
+| `8bee0b6307` | Add a scoped repair for carried creator columns | `UseCarriedCreatorColumns.scala` and its before/after fixture; committed before applying the tool |
+| `9065aebbb4` | Repair committed S8 callbacks under the lambda rules | automation `AutomationImports`; library `SourceService`; util-data `ImportHistory`, `StoredImports`, `ReportRow`, `ImportedBundlesContractSuite` |
+| `8dd59a3cdb` | Prepare catalogue rows for coordinated bundle imports | the twelve catalogue model/infra/contract files proposed in §58 |
+| `e605ddce2b` | Check resolution bundle identities before import staging | util-data `ImportedBundles`, `MergePlans`, `ResolutionSuite` |
+| `8308276968` | Expose coordinated bundle imports through shared operations | the server assembly and public operation files from §58, renamed `BundleImportControllers`; library/research retained writes, scoped gazetteer derivation, upload registry wrapper, HTTP/MCP/CLI/wire and mixed-archive regressions, three reference pages and migration/plan proposals |
+| `7b63b3e404` | Include bundle imports in the MCP tool contract | server `McpSuite.scala`; add the requested write tool to the complete ordered tool expectation |
+| final evidence commit | Record rebased import validation and frozen row credit | this section, `DataOracleSuite` and the ledger's 36 execution statuses plus two attempt annotations |
+
+The 32 files in `8308276968`, with paths relative to their owning source package:
+
+| location | files |
+|---|---|
+| server main | `BundleWiring.scala`, `Composition.scala`, `ImportWiring.scala`, `histmersionServer.scala` |
+| server test | `BundleHttpSuite.scala`, `BundleImportReplaySuite.scala`, `BundleImportRows.scala`, `McpContractSuite.scala`, `MergeHttpSuite.scala`, `TestComposition.scala` |
+| util-data surface | `exchange/BundleImportControllers.scala`, `exchange/MergeAnswers.scala`, `exchange/MergeControllers.scala`, `exchange/handlers/BundleHandlers.scala`, `exchange/handlers/MergeHandlers.scala` |
+| util-data wire | `exchange/BundleOperations.scala`, `exchange/Merge.scala`, `exchange/MergeMarkdown.scala`, `exchange/MergeOperations.scala`; test `exchange/ImportOperationSuite.scala` |
+| catalogue infra | `gazetteer/PostgresGazetteerRepository.scala` |
+| library infra | `exchange/LibraryImports.scala`, `sources/PostgresSourceRepository.scala` |
+| research infra | `articles/PostgresArticleExchange.scala`, `data/ResearchImports.scala` |
+| operations | `registry/Registry.scala` |
+| CLI test | `ImportCommandSuite.scala` |
+| reference pages | `cli.md`, `mcp-tools.md`, `rest-api.md` |
+| rewrite | `m8/plan.md`, `migration.md` |
+
+Validation uses the pinned GraalVM JDK 25.0.5.1 / CE 25.6.5.1, sbt's server/client, headless
+AWT and the real converter enabled. Database tests use only port 55473 and disposable names
+ending `_test`; no Metals session is used.
+
+S7 passes util-data config (3 suites / 6 cases), model (17 / 98), infra (20 / 111), wire
+and wire-js (6 / 21 each), the surface/verified gates, settings (11 / 68), catalogue infra
+(39 / 343), server (186 / 1,663), CLI (19 / 112), architecture (12 / 24) and root
+`Test/compile`. Forced `testOnly *` runs have no failed or ignored cases. Staged formatting
+and the 88-file import audit pass. Its final range scan over `next-base..m8-s7` is clean.
+
+S8's forced owner suites all pass with no failed or ignored cases:
+
+| part | suites / cases |
+|---|---:|
+| util-data config | 3 / 6 |
+| util-data model | 17 / 100 |
+| util-data infra | 23 / 135 |
+| util-data wire and wire-js | 7 / 23 each |
+| util-data surface and verified | gates pass; no test suites |
+| library model and infra | 70 / 503 |
+| research model and infra | 44 / 328 |
+| automation model and infra | 3 / 4; infra has no test suites |
+| media model and infra | 28 / 111 |
+| catalogue model and infra | 54 / 400 |
+
+The commands use `sbt --client` with `<part>/testOnly *` for each listed part. The focused
+public import check passes `BundleImportReplaySuite`, `BundleHttpSuite`, `MergeHttpSuite`,
+`McpContractSuite`, `ImportCommandSuite` and `ImportOperationSuite`, including the exact
+36-section hash comparison. The creator-column syntax tool's fixture and idempotence check
+pass. The staged format script passes its rejection canary and all tracked sources;
+`ImportConventions.scala --check` inspects 150 changed Scala files with zero mismatches.
+
+The remaining complete gates pass:
+
+| check | result |
+|---|---|
+| operations `testOnly *` | 7 suites / 36 cases |
+| server `testOnly *`, final full rerun | 188 suites / 1,666 cases |
+| CLI `testOnly *` | 20 suites / 113 cases |
+| architecture `testOnly *` | 12 suites / 24 cases |
+| root `Test/compile` | pass, including the JVM and JavaScript test sources |
+
+Every executed final suite has zero failed or ignored cases. The final chained invocation
+is `sbt --client 'cli/testOnly *; architecture/testOnly *; Test/compile; server/testOnly *'`.
+The enabled converter case passes as part of the full server run. Final formatting and
+the 150-file import audit also pass after the MCP expectation change.
+
+The first full server invocation finds one outdated tool-list expectation in
+`McpSuite.tools/list offers every operation marked for MCP`: its diff adds
+`+  "bundle_import",` after `merges`. Commit `7b63b3e404` adds exactly that requested
+tool to the expectation and leaves the reader-only list intact. This is an additive
+contract expectation, not a frozen-answer or snapshot re-record.
+
+The owned sbt server is shut down normally. Requested deletion of `target/m8-s8`,
+`target/format-check`, `target/rebase-*.log` and `target/s8-*.log` is rejected by automatic
+approval review on both the ordinary command and its escalated retry, with
+`approval request failed` and no further reason. Existing scratch remains; no alternative
+deletion mechanism is used.
+
+Both final branch ranges are scanned with `gitleaks git --config .gitleaks.toml
+--log-opts='next-base..<head>' --redact --no-banner`; the final-head results are reported
+with the heads. All replayed and continuation commit objects carry PGP signatures. No push
+is attempted. The only remaining acceptance boundary is the 159 unproved S8 sections listed
+above, with the additive public differences proposed in migration §6. There is no unresolved
+compiler, capture-checking, architecture or test failure and no proposed rule change.
