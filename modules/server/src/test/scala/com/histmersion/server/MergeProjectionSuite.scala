@@ -20,7 +20,7 @@ final class MergeProjectionSuite extends FunSuite:
         assertEquals(found.fields.map(_._1).toSet -- wanted.fields.map(_._1).toSet, Set.empty, path)
         Json.Obj(JsonObject(wanted.fields.map { (name, value) =>
           val field = found(name) match
-            case Some(present) => optionalFields(present, value, s"$path.$name")
+            case Some(present) => optionalFields(actual = present, expected = value, s"$path.$name")
             case None          =>
               value match
                 case Json.Null => Json.Null
@@ -32,7 +32,7 @@ final class MergeProjectionSuite extends FunSuite:
           case (Some(found), Some(wanted)) =>
             assertEquals(found.size, wanted.size, path)
             Json.fromValues(found.zip(wanted).zipWithIndex.map { case ((found, wanted), index) =>
-              optionalFields(found, wanted, s"$path[$index]")
+              optionalFields(actual = found, expected = wanted, s"$path[$index]")
             })
           case _ if path == "plan.asOf" =>
             (actual.asString, expected.asString) match
@@ -73,7 +73,7 @@ final class MergeProjectionSuite extends FunSuite:
       val legacy = Json.Obj(JsonObject(actual.fields.filterNot((name, _) => Set("template", "ok")(name))))
       val expected = MergeOracleView.plan(result, Vector.empty)
       assertEquals(
-        writeToString(OracleAnswer.sorted(optionalFields(legacy, expected, "plan"))),
+        writeToString(OracleAnswer.sorted(optionalFields(actual = legacy, expected = expected, "plan"))),
         writeToString(OracleAnswer.sorted(expected))
       )
   }

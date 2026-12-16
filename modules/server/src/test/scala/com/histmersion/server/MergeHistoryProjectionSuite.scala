@@ -15,7 +15,7 @@ import io.github.iltotore.iron.constraint.any.Pure
 import munit.FunSuite
 
 import java.nio.charset.StandardCharsets.UTF_8
-import java.util.UUID
+import java.util.{Locale, UUID}
 
 final class MergeHistoryProjectionSuite extends FunSuite:
   private def encoding: MergeEncoding.Historical = MergeEncoding.Historical(ServerAnswers())
@@ -77,7 +77,7 @@ final class MergeHistoryProjectionSuite extends FunSuite:
     val json = DataOracle.json(writeToString(applied.tally))
     PlanMerge.Count.values.zipWithIndex.foreach { (key, index) =>
       val name = key.toString
-      val field = name.take(1).toLowerCase(java.util.Locale.ROOT) + name.drop(1)
+      val field = name.take(1).toLowerCase(Locale.ROOT) + name.drop(1)
       assertEquals(DataOracle.field(json, field).asNumber.flatMap(_.toInt), Some(index + 1), field)
     }
 

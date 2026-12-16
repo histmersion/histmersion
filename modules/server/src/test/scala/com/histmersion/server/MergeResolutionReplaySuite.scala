@@ -72,7 +72,10 @@ final class MergeResolutionReplaySuite extends FunSuite:
         val complete =
           DomainPlanOracle.optionals(actual = DataOracle.json(writeToString(saved)), expected = expectedSession)
         val sessionBlock = "# the session\n" + normal.of(200, writeToString(complete)).drop(4) + "\n"
-        assertEquals(DataOracle.replaySection("data/merge.txt", "# the session", sessionBlock), Right(sessionBlock))
+        assertEquals(
+          DataOracle.replaySection(answer = "data/merge.txt", heading = "# the session", actual = sessionBlock),
+          Right(sessionBlock)
+        )
 
         val document = String(requests(17).input.toArray, UTF_8)
         val text = readFromString[Merge.Resolution.Text](writeToString(Json.fromString(document)))
@@ -84,7 +87,11 @@ final class MergeResolutionReplaySuite extends FunSuite:
             writeToString(readback)
           ) + "\n"
         assertEquals(
-          DataOracle.replaySection("data/merge.txt", "# the resolution file and how it reads back", resolutionBlock),
+          DataOracle.replaySection(
+            answer = "data/merge.txt",
+            heading = "# the resolution file and how it reads back",
+            actual = resolutionBlock
+          ),
           Right(resolutionBlock)
         )
       }

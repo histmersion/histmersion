@@ -20,10 +20,10 @@ final class SettingsContractSuite extends FunSuite:
     "histmersion.bundles.max-bytes",
     "histmersion.bundles.record-bytes",
     "histmersion.bundles.manifest-bytes",
-    "histmersion.merge.minhash-seed",
     "histmersion.merge-history.list-limit",
     "histmersion.merge-history.ledger-limit",
     "histmersion.merge-history.queue-label-chars",
+    "histmersion.merge.minhash-seed",
     "histmersion.limits.coverage-reason-chars",
     "histmersion.limits.article-versions",
     "histmersion.limits.article-summary-chars",
@@ -223,7 +223,16 @@ final class SettingsContractSuite extends FunSuite:
       val setting = bundled.settings.find(setting => text(setting.key) == key).getOrElse(fail(key))
       assertEquals(
         actual(setting, reason(setting)),
-        Expected(key, "merge-history", "number", doc, Some(default), Some(variable), None, None)
+        Expected(
+          key = key,
+          section = "merge-history",
+          kind = "number",
+          doc = doc,
+          default = Some(default),
+          variable = Some(variable),
+          restart = None,
+          credential = None
+        )
       )
     }
 
