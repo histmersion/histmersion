@@ -21,6 +21,7 @@ object MergePlans:
     def read[A](input: Bundle.Input^)(work: (Opened^ -> Either[Problems, A])^): Either[Problems, A]
 
   trait Opened extends ImportBindings.Blobs:
+    def digest: Bundle.Digest
     def manifest: Bundle.Manifest
     def entries: Vector[PlanMerge.Entry]
     def problems: Vector[Problems]

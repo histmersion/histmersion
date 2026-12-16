@@ -8,7 +8,7 @@ import domain.kernel.grant.Granted
 import domain.kernel.principal.Principal
 import domain.kernel.problem.Problems
 import util.data.maintenance.Permit
-import util.data.registry.Contribution
+import util.data.registry.{Contribution, OwnedTable, Registry}
 import util.database.{Instance, Schema, SharedMemory, SharedState, SharedTransactor, TestDatabase}
 import util.database.Sql.{rows, written}
 import util.identity.Origin
@@ -24,6 +24,9 @@ import java.util.concurrent.atomic.AtomicInteger
 final class ImportServiceContractSuite extends FunSuite:
   private enum Twin:
     case Database, Memory
+
+  private enum Writing:
+    case Accept, Refuse, RefuseHistory
 
   private def settings: MergeSettings =
     val weight = MatchWeights.Weight(0d)
@@ -91,9 +94,12 @@ final class ImportServiceContractSuite extends FunSuite:
     def read[A](input: Bundle.Input^)(work: (MergePlans.Opened^ -> Either[Problems, A])^): Either[Problems, A] =
       val _ = input
       work(new MergePlans.Opened:
+        def digest: Bundle.Digest = BundleEncoding.sha256(Vector.empty)
         def manifest: Bundle.Manifest = ImportServiceContractSuite.this.manifest
         def entries: Vector[PlanMerge.Entry] = Vector.empty
         def problems: Vector[Problems] = validation
+        def describe(digest: Bundle.Digest): Either[Problems, Bundle.Blob] =
+          Left(NonEmptyVector.one(Bundle.Refused.MissingBlob(digest)))
         def texts(digests: Set[Bundle.Digest]): Either[Problems, Map[Bundle.Digest, Diff3.Text]] =
           val _ = digests
           Right(Map.empty)
@@ -129,7 +135,17 @@ final class ImportServiceContractSuite extends FunSuite:
 
   final private case class Batch() extends ImportBindings.Batch:
     def owner: Contribution.Owner = Contribution.Owner("probe")
+    def entries: Vector[Entry] = Vector(
+      Entry(
+        Kind.Source.entry,
+        Some(Kind.Source),
+        Some(Schema.Table("sources")),
+        Vector(Entry.Step(Entry.Stage.Rows, Entry.Rank(1))),
+        Vector.empty
+      )
+    )
     def originals: Vector[ImportBindings.Original] = Vector.empty
+    def blobs: Set[Bundle.Digest] = Set.empty
 
   private trait World extends ImportBindings.Writer:
     def count: Either[Problems, Int]
@@ -142,49 +158,75 @@ final class ImportServiceContractSuite extends FunSuite:
     ): ImportService^
     def owner: Contribution.Owner = Contribution.Owner("probe")
 
-  final private class MemoryWorld(memory: SharedMemory, state: SharedState[Int]) extends World:
+  private def history(writing: Writing): ImportHistory = new ImportHistory:
+    def record(plan: MergePlanner.Result, digest: Bundle.Digest, blobs: Report.Count, creator: Creator)(using
+        WriteTx,
+        Granted.SettingsWrite
+    ): Either[Problems, Option[Id[History.Merge]]] =
+      val _ = (plan, digest, blobs, creator)
+      writing match
+        case Writing.RefuseHistory           => Left(refused)
+        case Writing.Accept | Writing.Refuse => Right(None)
+
+  final private class MemoryWorld(memory: SharedMemory, state: SharedState[Int], writing: Writing) extends World:
     def count: Either[Problems, Int] = Right(state.get())
     def change(): Either[Problems, Unit] = state.joined {
       state.set(state.get() + 1)
       Right(())
     }
-    def write(batch: ImportBindings.Batch, creator: Creator)(using
+    def write(batch: ImportBindings.Batch, dispatch: ImportBindings.Dispatch, creator: Creator)(using
         WriteTx,
         Granted.SettingsWrite
     ): Either[Problems, Unit] =
-      val _ = (batch, creator)
-      change().flatMap(_ => Left(refused))
+      val _ = (batch, dispatch, creator)
+      change().flatMap(_ => written(writing))
     def service(
         snapshots: MergePlanner.Snapshots,
         reader: MergePlans.Reader,
         staging: ImportBindings.Staging,
         permit: Permit
-    ): ImportService^ = ImportService.InMemory(memory.cell(()), snapshots, reader, staging, Vector(this), permit)
+    ): ImportService^ =
+      ImportService.InMemory(memory.cell(()), snapshots, reader, staging, Vector(this), history(writing), permit)
 
-  final private class DatabaseWorld(transactor: Transactor & SharedTransactor) extends World:
+  final private class DatabaseWorld(transactor: Transactor & SharedTransactor, writing: Writing) extends World:
     def count: Either[Problems, Int] = transactor.read(sql"SELECT n FROM import_probe".query[Int].rows.map(_.head))
     def change(): Either[Problems, Unit] = transactor.write {
       val _ = sql"UPDATE import_probe SET n = n + 1".update.written
       Right(())
     }
-    def write(batch: ImportBindings.Batch, creator: Creator)(using
+    def write(batch: ImportBindings.Batch, dispatch: ImportBindings.Dispatch, creator: Creator)(using
         WriteTx,
         Granted.SettingsWrite
     ): Either[Problems, Unit] =
-      val _ = (batch, creator)
+      val _ = (batch, dispatch, creator)
       val _ = sql"UPDATE import_probe SET n = n + 1".update.written
-      Left(refused)
+      written(writing)
     def service(
         snapshots: MergePlanner.Snapshots,
         reader: MergePlans.Reader,
         staging: ImportBindings.Staging,
         permit: Permit
-    ): ImportService^ = ImportService(transactor, transactor, snapshots, reader, staging, Vector(this), permit)
+    ): ImportService^ =
+      ImportService(
+        transactor,
+        transactor,
+        snapshots,
+        reader,
+        staging,
+        Vector(this),
+        StoredImportModes(),
+        history(writing),
+        permit
+      )
 
-  private def fixture(twin: Twin)(work: World => Unit): Unit = twin match
+  private def written(writing: Writing): Either[Problems, Unit] = writing match
+    case Writing.Accept | Writing.RefuseHistory => Right(())
+    case Writing.Refuse                         => Left(refused)
+
+  private def fixture(twin: Twin, writing: Writing = Writing.Refuse)(work: World => Unit): Unit = twin match
     case Twin.Memory =>
       val memory = SharedMemory()
-      work(MemoryWorld(memory, memory.cell(0)))
+      work(MemoryWorld(memory, memory.cell(0), writing))
     case Twin.Database =>
       TestDatabase.scratch("import-service") { settings =>
         TestDatabase.opened(settings, Instance.Holder("import-service")) { database =>
@@ -197,7 +239,7 @@ final class ImportServiceContractSuite extends FunSuite:
             },
             Right(())
           )
-          work(DatabaseWorld(transactor))
+          work(DatabaseWorld(transactor, writing))
         }
       }
 
@@ -212,13 +254,53 @@ final class ImportServiceContractSuite extends FunSuite:
         val _ = blobs
         val _ = preparations.incrementAndGet()
         (if concurrent then world.change() else Right(())).map(_ => Batch())
-    StoredImports(Vector(preparation), Files.inMemory(Location.Scratch), Bundle.Chunk(4096))
+    val registry = Registry
+      .from(
+        Vector(
+          Contribution(
+            Contribution.Owner("probe"),
+            Vector.empty,
+            tables = Vector(OwnedTable(Schema.Table("sources"))),
+            carried = Batch().entries
+          )
+        )
+      )
+      .fold(conflict => fail(conflict.toString), identity)
+    StoredImports(Vector(preparation), Files.inMemory(Location.Scratch), Bundle.Chunk(4096), registry)
 
   private def run(service: ImportService^, preview: Report.Preview): Either[Problems, ImportService.Result] =
     given Granted.SettingsWrite = Granted.SettingsWrite(Principal.Local)
     service.importFile(input, MergePlans.Resolutions(Vector.empty, None), settings, preview, Creator.unrecorded)
 
   Twin.values.foreach { twin =>
+    test(s"${twin.toString}: history refusal rolls back previously successful owner writes"):
+      fixture(twin, Writing.RefuseHistory) { world =>
+        val prepared = AtomicInteger(0)
+        val permit = Permit()
+        val service =
+          world.service(snapshots(world), reader(Vector.empty), staging(world, prepared, concurrent = false), permit)
+        assertEquals(run(service, Report.Preview.Apply).left.map(_.toVector), Left(refused.toVector))
+        assertEquals(world.count, Right(0))
+        assertEquals(prepared.get(), 1)
+        assertEquals(permit.active, None)
+      }
+
+    test(s"${twin.toString}: successful import commits its owner writes and releases admission"):
+      fixture(twin, Writing.Accept) { world =>
+        val prepared = AtomicInteger(0)
+        val permit = Permit()
+        val service =
+          world.service(snapshots(world), reader(Vector.empty), staging(world, prepared, concurrent = false), permit)
+        val result = run(service, Report.Preview.Apply).fold(problems => fail(problems.toString), identity)
+        assertEquals(result.applied, Report.Status.Applied)
+        assertEquals(result.digest, BundleEncoding.sha256(Vector.empty))
+        assertEquals(result.blobs, Report.Count(0))
+        assertEquals(result.mergeId, None)
+        assertEquals(world.count, Right(1))
+        assertEquals(prepared.get(), 1)
+        assertEquals(permit.active, None)
+      }
+
     test(s"${twin.toString}: dry run does not prepare or write"):
       fixture(twin) { world =>
         val prepared = AtomicInteger(0)

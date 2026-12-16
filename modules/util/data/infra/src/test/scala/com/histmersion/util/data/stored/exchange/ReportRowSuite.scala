@@ -150,6 +150,8 @@ final class ReportRowSuite extends FunSuite:
     assertEquals(found.flatMap(_.decision.map(_.by)), Vector(PlanQuestions.DecidedBy.Remembered))
     assertEquals(found.flatMap(_.detail.flatMap(_.text.map(_.left))), Vector(Diff3.Text("one\n\n")))
     assertEquals(found.flatMap(_.condition.map(_.when)), Vector(PlanQuestions.Alternative.Both))
+    val encoded = accepted(ReportRow.imported(result))
+    assertEquals(accepted(ReportRow.Json.parsed(ReportRow.Json.encoded(encoded))), result)
     assertEquals(question.modify(_.kind).setTo(PlanQuestions.Text("unknown")).model, Left(invalid))
 
   test("diagnostic metadata survives the owned stored shape"):

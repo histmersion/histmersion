@@ -82,6 +82,92 @@ final private[data] case class ReportRow(
       .transform
 
 private[data] object ReportRow:
+  def imported(value: Report): Either[Problems, ReportRow] = value.mode match
+    case Report.Mode.Imported(preview, blobs, conflicts, hash) =>
+      if value.problems.nonEmpty then Left(invalid)
+      else
+        Right(
+          ReportRow(
+            value.bundleId,
+            value.from.transformInto[Instance],
+            value.applied == Report.Status.Applied,
+            value.counts.map(row => row.into[Counts].withFieldComputed(_.kind, _.kind.record).transform),
+            Vector.empty,
+            value.notes,
+            value.mergeId,
+            value.issues.map(_.map(question)),
+            Some(preview == Report.Preview.Preview),
+            blobs = Some(blobs),
+            conflicts = Some(conflicts),
+            hash,
+            None,
+            None,
+            reviews = None,
+            logEntry = None,
+            replanChanges = None
+          )
+        )
+    case Report.Mode.Applied(_, _, _, _, _, _) => Left(invalid)
+
+  private def question(value: Report.Question): Question = value
+    .into[Question]
+    .withFieldComputed(_.kind, _.kind.wire)
+    .withFieldComputed(
+      _.severity,
+      _.severity match
+        case PlanQuestions.Severity.Blocking => PlanQuestions.Text("blocking")
+        case PlanQuestions.Severity.Default  => PlanQuestions.Text("default")
+        case PlanQuestions.Severity.Info     => PlanQuestions.Text("info")
+    )
+    .withFieldComputed(_.entity, _.entity.record)
+    .withFieldComputed(_.left, _.left.map(_.transformInto[Side]))
+    .withFieldComputed(_.right, _.right.map(_.transformInto[Side]))
+    .withFieldRenamed(_.rationale, _.why)
+    .withFieldComputed(_.options, _.options.map(_.wire))
+    .withFieldComputed(_.suggested, _.suggested.map(_.wire))
+    .withFieldComputed(_.condition, _.condition.map(row => Condition(row.issue, row.when.wire)))
+    .withFieldComputed(_.decision, _.decision.map(_.choice.wire))
+    .withFieldComputed(
+      _.decidedBy,
+      _.decision.map(_.by match
+        case PlanQuestions.DecidedBy.Resolution => PlanQuestions.Text("resolution")
+        case PlanQuestions.DecidedBy.Policy     => PlanQuestions.Text("policy")
+        case PlanQuestions.DecidedBy.Default    => PlanQuestions.Text("default")
+        case PlanQuestions.DecidedBy.Remembered => PlanQuestions.Text("remembered"))
+    )
+    .withFieldComputed(_.detail, _.detail.map(detail))
+    .transform
+
+  private def detail(value: PlanQuestions.Detail): Detail = value
+    .into[Detail]
+    .withFieldComputed(_.fields, _.fields.map(row => Field(row.name, row.left, row.right)))
+    .withFieldComputed(
+      _.text,
+      _.text.map(row =>
+        Comparison(
+          row.base,
+          row.left,
+          row.right,
+          row.result.hunks.map {
+            case Diff3.Hunk.Agreed(lines)               => Hunk(conflict = false, Vector.empty, lines, Vector.empty)
+            case Diff3.Hunk.Conflict(base, left, right) => Hunk(conflict = true, base, left, right)
+          }
+        )
+      )
+    )
+    .withFieldComputed(
+      _.place,
+      _.place.map(row =>
+        Place(
+          row.leftGeometry.map(PlanQuestions.Text.lift.carried(_)),
+          row.rightGeometry.map(PlanQuestions.Text.lift.carried(_)),
+          row.leftSpan.map(_.transformInto[Span]),
+          row.rightSpan.map(_.transformInto[Span])
+        )
+      )
+    )
+    .transform
+
   private def invalid: Problems =
     NonEmptyVector.one(DatabaseProblem.Unreadable(Schema.Table("merges"), Schema.Column("report")))
   private def sequence[A](values: Vector[Either[Problems, A]]): Either[Problems, Vector[A]] =
