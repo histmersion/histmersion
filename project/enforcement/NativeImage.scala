@@ -28,7 +28,7 @@ object NativeImage {
         Seq(
           tool.getAbsolutePath,
           "--no-fallback",
-          "-J-Xmx7g",
+          "-J-Xmx10g",
           "-cp",
           classpath,
           "-o",

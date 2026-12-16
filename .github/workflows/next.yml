@@ -73,6 +73,10 @@ jobs:
         run: |
           bash scripts/bundle/toolchain.sh install
           echo "JAVA_HOME=$(bash scripts/bundle/toolchain.sh path)" >> "$GITHUB_ENV"
+      - name: compile the CLI and the server and resolve their class paths, with sbt's full heap
+        run: sbt -batch "cli/Runtime/fullClasspathAsJars; server/Runtime/fullClasspathAsJars"
+      - name: sbt keeps 3 GB beside the native-image builder's 10 GB on the 16 GB runner
+        run: printf -- '-Xmx3g\n' > .jvmopts
       - name: the hello CLI and server build as native images, capture-checked and with kernel-verified linked, and run
         run: sbt -batch "cli/nativeHello; server/nativeHello"
 
