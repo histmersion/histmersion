@@ -1,5 +1,11 @@
 # REST API
 
+On `next`, `POST /api/bundle/import?dryRun=true` previews streamed `.hmx` bytes with `settings.write`.
+Omit `dryRun` to import. `POST /api/merge/import` accepts exactly one of `bundle` (a kept SHA-256)
+and `archive` (base64 bytes), plus optional `dryRun`, `resolutions`, `resolutionFile`, `resolve` and
+`editions`. That operation requires `settings.read` and `settings.write`. Dry runs leave owner rows,
+originals and history unchanged; prepared writes recheck the snapshot before their coordinated transaction.
+
 On `next`, `POST /api/sources/import` accepts an optional `figures` array of `{name, base64}` beside
 `text`, `citekey`, `body`, `mtime` and `force`. Figure-bearing imports require both `library.write` and
 `media.write`. The server measures the images, applies its filename/MIME/size policy and publishes through

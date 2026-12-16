@@ -151,6 +151,7 @@ object McpContractSuite:
     "backup_status: only next offers it" -> "M8 S2 projects the shared backup status operation onto MCP",
     "backups: only next offers it" -> "M8 S2 lists archives; binary downloads remain explicitly excluded from MCP",
     "merge_plan: only next offers it" -> "M8 S7 projects read-only kept-bundle planning through its shared operation",
+    "bundle_import: only next offers it" -> "M8 S8 projects coordinated direct and kept imports and dry runs through one shared operation",
     "merge_resolutions: only next offers it" -> "M8 S7 projects YAML resolution parsing through its shared operation",
     "merge_session: only next offers it" -> "M8 S7 exposes saved resolution reads; revision-checked writes remain REST and CLI",
     "merges: only next offers it" -> "M8 S7 restores master's read-only history tool, absent from this frozen M2 excerpt",

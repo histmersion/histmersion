@@ -12,6 +12,18 @@ object MergeAnswers:
         Problem.Case("InvalidDigest"),
         Problem.Text("a bundle reference must be its sha256: 64 lowercase hexadecimal digits")
       )
+    case MergeControllers.Refused.ImportChoice =>
+      Problem(
+        Problem.Group("merge"),
+        Problem.Case("ImportChoice"),
+        Problem.Text("give exactly one kept bundle hash or base64 archive")
+      )
+    case MergeControllers.Refused.ArchiveEncoding =>
+      Problem(Problem.Group("merge"), Problem.Case("ArchiveEncoding"), Problem.Text("the archive must be valid base64"))
+    case MergeControllers.Refused.NeedsApply(reason) =>
+      Problem(Problem.Group("merge"), Problem.Case("NeedsApply"), Problem.Text.lift.carried(reason))
+    case MergeControllers.Refused.OpenIssue(title) =>
+      Problem(Problem.Group("merge"), Problem.Case("OpenIssue"), Problem.Text.lift.carried(title))
 
   def wire(problem: Session.Refused): Problem = problem match
     case Session.Refused.Concurrent(bundle) =>

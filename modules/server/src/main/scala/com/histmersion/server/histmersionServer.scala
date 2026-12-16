@@ -992,7 +992,14 @@ import scala.jdk.CollectionConverters.*
                                 opened.transactor,
                                 schema,
                                 backups.permit,
-                                clock
+                                clock,
+                                sources,
+                                assessments,
+                                originalFiles,
+                                library.chunkChars,
+                                media.limits.assetBytes,
+                                GazetteerService.ToleranceKm.lift.carried(placesConf.pointToleranceKm),
+                                Carried.Site(clock, Ids(clock, SecureRandom()), origin.id)
                               ),
                               merges = MergeWiring.live(
                                 transactor,

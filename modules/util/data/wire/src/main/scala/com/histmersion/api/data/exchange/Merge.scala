@@ -13,7 +13,7 @@ import hearth.kindlings.tapirschemaderivation.KindlingsSchema
 import io.github.iltotore.iron.constraint.any.Pure
 import sttp.tapir.Schema.annotations.encodedName
 
-import java.util.UUID
+import java.util.{Base64, UUID}
 
 object Merge:
   type Text = Text.T
@@ -62,6 +62,46 @@ object Merge:
     @encodedName("MergeSessionChange")
     final case class Change(expected: Option[Bundle.Time], resolutions: Resolution)
         derives KindlingsJsonValueCodec,
+          KindlingsSchema
+
+  @encodedName("BundleImportResult")
+  final case class Imported(
+      bundleId: Bundle.Id,
+      from: Bundle.Instance,
+      dryRun: Bundle.Ok,
+      applied: Bundle.Ok,
+      counts: Vector[MergeHistory.Counts],
+      blobs: Count,
+      problems: Vector[Problem],
+      conflicts: Vector[Text],
+      notes: Vector[Text],
+      mergeId: Option[Uid],
+      issues: Vector[Issue],
+      planHash: Option[Hash],
+      ok: Bundle.Ok
+  ) derives KindlingsJsonValueCodec,
+        KindlingsSchema
+
+  object Imported:
+    type DryRun = DryRun.T
+    object DryRun extends Newtype[Boolean, Pure]
+
+    type Archive = Archive.T
+    object Archive extends Newtype[String, Pure]:
+      def decoded(value: Archive): Option[Vector[Byte]] =
+        try Some(Base64.getDecoder.decode(unwrap(value)).toVector)
+        catch case _: IllegalArgumentException => None
+
+    @encodedName("BundleImportRequest")
+    final case class Request(
+        bundle: Option[Bundle.Digest],
+        archive: Option[Archive],
+        dryRun: Option[DryRun],
+        resolutions: Option[Resolution],
+        resolutionFile: Option[Resolution.Text],
+        resolve: Option[Vector[Resolution.Flag]],
+        editions: Option[Editions]
+    ) derives KindlingsJsonValueCodec,
           KindlingsSchema
 
   @encodedName("MergePlan")

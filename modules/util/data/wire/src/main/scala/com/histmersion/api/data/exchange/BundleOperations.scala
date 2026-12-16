@@ -32,6 +32,9 @@ object BundleOperations extends Catalogue[BundleOperations], Rendered[BundleOper
   case object Download extends BundleOperations[Bundle.Digest, Bundle.Export] with Requires[Permission.SettingsRead]
   case object Verify extends BundleOperations[Unit, Bundle.Verified] with Requires[Permission.SettingsRead]
   case object Upload extends BundleOperations[Unit, Bundle.Upload] with Requires[Permission.SettingsWrite]
+  case object Import
+      extends BundleOperations[Option[Merge.Imported.DryRun], Merge.Imported]
+      with Requires[Permission.SettingsWrite]
   case object Instance extends BundleOperations[Unit, Bundle.Instance] with Requires[Permission.SettingsRead]
   case object Label
       extends BundleOperations[Bundle.Label.Change, Bundle.Instance]
@@ -44,7 +47,8 @@ object BundleOperations extends Catalogue[BundleOperations], Rendered[BundleOper
     val uploaded: Catalogue.Declared[BundleOperations, ?, ?] = declare(Upload)
     val instance: Catalogue.Declared[BundleOperations, ?, ?] = declare(Instance)
     val label: Catalogue.Declared[BundleOperations, ?, ?] = declare(Label)
-    Vector(exported, downloaded, verified, uploaded, instance, label)
+    val imported: Catalogue.Declared[BundleOperations, ?, ?] = declare(Import)
+    Vector(exported, downloaded, verified, uploaded, instance, label, imported)
 
   private def surfaces: Surfaces = Surfaces.Only(
     NonEmptyVector.of(Surface.Rest, Surface.Cli),
@@ -56,6 +60,7 @@ object BundleOperations extends Catalogue[BundleOperations], Rendered[BundleOper
     case Download => Vector(Command.Word("bundle"), Command.Word("download"))
     case Verify   => Vector(Command.Word("bundle"), Command.Word("verify"))
     case Upload   => Vector(Command.Word("bundle"), Command.Word("upload"))
+    case Import   => Vector(Command.Word("bundle"), Command.Word("import"))
     case Instance => Vector(Command.Word("bundle"), Command.Word("instance"))
     case Label    => Vector(Command.Word("bundle"), Command.Word("instance"), Command.Word("set"))
 
@@ -93,7 +98,17 @@ object BundleOperations extends Catalogue[BundleOperations], Rendered[BundleOper
         )
       )
     case Upload => Some(Projection(argument = Some(Command.Parameter.Name("file")), confirmation = None, job = None))
-    case Label  =>
+    case Import =>
+      Some(
+        Projection(
+          argument = Some(Command.Parameter.Name("file")),
+          switches = Vector(Command.Parameter.Name("dryRun")),
+          verdict = Some(Vector(Command.Parameter.Name("ok"))),
+          confirmation = None,
+          job = None
+        )
+      )
+    case Label =>
       Some(
         Projection(
           fields = Vector(
@@ -119,17 +134,29 @@ object BundleOperations extends Catalogue[BundleOperations], Rendered[BundleOper
     case Download => Bundle.exported(answer)
     case Verify   => Bundle.verified(answer)
     case Upload   => Bundle.uploaded(answer)
+    case Import   => MergeMarkdown.imported(answer)
     case Instance => Bundle.instance(answer)
     case Label    => Bundle.instance(answer)
 
   override def received[I, O](declared: BundleOperations[I, O], answer: O): Option[Markdown] = declared match
     case Verify                               => Some(Bundle.verified(answer))
     case Upload                               => Some(Bundle.uploaded(answer))
+    case Import                               => Some(MergeMarkdown.imported(answer))
     case Export | Download | Instance | Label => None
 
   private def binary: Input[Unit] = Input.empty.uploaded
 
   def operation[I, O](declared: BundleOperations[I, O]): Operation[I, O] = declared match
+    case Import =>
+      Operation(
+        Operation.Id("bundle_import_file"),
+        Operation.Summary("import a streamed bundle, or preview it with dryRun"),
+        surfaces,
+        Exchange.post(
+          Input.query(query[Option[Merge.Imported.DryRun]]("dryRun")).uploaded.at("api", "bundle", "import"),
+          Output.body(Operation.json[Merge.Imported])
+        )
+      )
     case Export =>
       Operation(
         Operation.Id("bundle_export"),

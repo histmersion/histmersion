@@ -91,7 +91,7 @@ final class PostgresArticleExchange extends ArticleExchange.Repository:
                     VALUES (${article.uid}, ${article.origin}, ${article.slug}, ${article.title},
                        ${ArticleRow.word(article.kind)}, ${article.body}, ${article.summary}, ${article.tags},
                        ${article.regions}, ${article.period}, $filter::jsonb, $reasons::jsonb,
-                       ${StoredCreator.written(article.creator)}::jsonb, ${article.created}, ${article.updated})
+                       ${StoredCreator.column(article.creator)}, ${article.created}, ${article.updated})
                     ON CONFLICT (uid) DO UPDATE SET origin = EXCLUDED.origin, title = EXCLUDED.title,
                        kind = EXCLUDED.kind, body = EXCLUDED.body, summary = EXCLUDED.summary,
                        tags = EXCLUDED.tags, regions = EXCLUDED.regions, period = EXCLUDED.period,
@@ -102,7 +102,7 @@ final class PostgresArticleExchange extends ArticleExchange.Repository:
     val saved = version.saved.version
     val count = sql"""INSERT INTO article_versions (uid, origin, slug, body, summary, updated_at, created_at, creator)
                       SELECT ${version.mark.uid}, ${version.mark.origin}, slug, ${saved.body}, ${saved.summary},
-                             ${saved.updated}, ${saved.replaced}, ${StoredCreator.written(saved.creator)}::jsonb
+                             ${saved.updated}, ${saved.replaced}, ${StoredCreator.column(saved.creator)}
                       FROM articles WHERE uid = ${version.articleUid}
                       ON CONFLICT (uid) DO UPDATE SET origin = EXCLUDED.origin, slug = EXCLUDED.slug,
                         body = EXCLUDED.body, summary = EXCLUDED.summary, updated_at = EXCLUDED.updated_at,

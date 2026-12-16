@@ -61,7 +61,7 @@ final class BundleHttpSuite extends FunSuite:
       val _ = work
       Left(NonEmptyVector.one(Bundle.Refused.MissingBlob(blob.sha256)))
 
-  test("the bundle workflow streams over HTTP, refuses stale labels and exposes no MCP mutation"):
+  test("bundle imports share dry runs across streamed HTTP, kept requests and MCP"):
     val layers = Layers
       .of(LibraryOracleServer.bundled, Layers.UserFile.none, Map.empty)
       .fold(problem => fail(problem.toString), identity)
@@ -83,7 +83,8 @@ final class BundleHttpSuite extends FunSuite:
       defaults.origins,
       Live.fixed(settings),
       backups.permit,
-      defaults.planning
+      defaults.planning,
+      defaults.imports
     )
     val loopback = Access.Written("127.0.0.0/8").network.getOrElse(fail("loopback"))
     val composition = TestComposition(
@@ -93,7 +94,10 @@ final class BundleHttpSuite extends FunSuite:
       backupWiring = Some(backups),
       bundleWiring = Some(wiring)
     ).composition
-    assert(!composition.tools.exists(_.name.shown.startsWith("bundle_")))
+    assertEquals(
+      composition.tools.filter(_.name.shown.startsWith("bundle_")).map(_.name.shown),
+      Vector("bundle_import")
+    )
     assert(composition.bundleHandlers.answer(BundleOperations.Instance, (), Principal.Anonymous).isLeft)
     val site = Site(composition, files)
     Scope.supervisedWith(site) {
@@ -129,6 +133,40 @@ final class BundleHttpSuite extends FunSuite:
           .send(client)
         assertEquals(uploaded.code.code, 200, uploaded.body.merge)
         assertEquals(DataOracle.text(DataOracle.json(uploaded.body.merge), "sha256"), digest)
+        val preview = basicRequest
+          .post(uri"http://127.0.0.1:${binding.port}/api/bundle/import?dryRun=true")
+          .contentType("application/octet-stream")
+          .body(download.body)
+          .send(client)
+        assertEquals(preview.code.code, 200, preview.body.merge)
+        val previewed = DataOracle.json(preview.body.merge)
+        assertEquals(DataOracle.field(previewed, "dryRun").asBoolean, Some(true))
+        assertEquals(DataOracle.field(previewed, "applied").asBoolean, Some(false))
+        val keptPreview = basicRequest
+          .post(uri"http://127.0.0.1:${binding.port}/api/merge/import")
+          .contentType("application/json")
+          .body(s"""{"bundle":"$digest","dryRun":true}""")
+          .send(client)
+        assertEquals(keptPreview.code.code, 200, keptPreview.body.merge)
+        assertEquals(DataOracle.json(keptPreview.body.merge), previewed)
+        val mcp = basicRequest
+          .post(uri"http://127.0.0.1:${binding.port}/mcp")
+          .contentType("application/json")
+          .header("Accept", "application/json, text/event-stream")
+          .body(
+            s"""{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"bundle_import","arguments":{"body":{"bundle":"$digest","dryRun":true}}}}"""
+          )
+          .send(client)
+        assertEquals(mcp.code.code, 200, mcp.body.merge)
+        assert(!mcp.body.merge.contains("\"isError\":true"), mcp.body.merge)
+        assert(mcp.body.merge.contains("Bundle import"), mcp.body.merge)
+        val imported = basicRequest
+          .post(uri"http://127.0.0.1:${binding.port}/api/bundle/import")
+          .contentType("application/octet-stream")
+          .body(download.body)
+          .send(client)
+        assertEquals(imported.code.code, 200, imported.body.merge)
+        assertEquals(DataOracle.field(DataOracle.json(imported.body.merge), "applied").asBoolean, Some(true))
         val before = files.list(Key.Root)
         val refused =
           basicRequest

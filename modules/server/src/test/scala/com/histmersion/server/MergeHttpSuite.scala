@@ -103,4 +103,6 @@ final class MergeHttpSuite extends FunSuite:
   test("a read-only principal cannot save a session"):
     fixture(TestComposition.reader) { send =>
       assertEquals(send("PUT", s"/api/merge/sessions/$digest", document)._1, 403)
+      assertEquals(send("POST", "/api/merge/import", s"""{"bundle":"$digest","dryRun":true}""")._1, 403)
+      assertEquals(send("POST", "/api/bundle/import", "")._1, 403)
     }

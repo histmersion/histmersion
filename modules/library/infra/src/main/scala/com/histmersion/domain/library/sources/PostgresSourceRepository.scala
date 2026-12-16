@@ -169,10 +169,10 @@ final class PostgresSourceRepository extends Source.Repository:
     val _ = sql"DELETE FROM unresolved_edges WHERE src = $citekey".update.written
     val _ = wired.resolved.map(edge => sql"""INSERT INTO edges (src, dst, kind, creator, created_at)
             VALUES (${edge.from}, ${edge.to}, ${KindWord.of(edge.kind)},
-                    ${StoredCreator.written(edge.creator)}::jsonb, ${edge.created})
+                    ${StoredCreator.column(edge.creator)}, ${edge.created})
             ON CONFLICT DO NOTHING""".update.written)
     val _ = wired.parked.map(edge => sql"""INSERT INTO unresolved_edges (src, dst, kind, creator)
-            VALUES (${edge.from}, ${edge.to}, ${KindWord.of(edge.kind)}, ${StoredCreator.written(edge.creator)}::jsonb)
+            VALUES (${edge.from}, ${edge.to}, ${KindWord.of(edge.kind)}, ${StoredCreator.column(edge.creator)})
             ON CONFLICT DO NOTHING""".update.written)
     Right(restamp(Vector(citekey), stamp))
 
@@ -251,7 +251,7 @@ final class PostgresSourceRepository extends Source.Repository:
                         ${finding.region}, ST_SetSRID(ST_MakePoint($longitude::float8, $latitude::float8), 4326),
                         ${finding.period}, ${finding.periodName}, ${finding.tags},
                         ${finding.confidence.map(FindingRow.word)}, ${finding.significance.map(FindingRow.word)},
-                        ${StoredCreator.written(finding.creator)}::jsonb, ${finding.created}, ${finding.updated})
+                        ${StoredCreator.column(finding.creator)}, ${finding.created}, ${finding.updated})
                   ON CONFLICT (uid) DO UPDATE SET origin = EXCLUDED.origin, id = EXCLUDED.id,
                         citekey = EXCLUDED.citekey, claim = EXCLUDED.claim, region_name = EXCLUDED.region_name,
                         geom = EXCLUDED.geom, period = EXCLUDED.period, period_name = EXCLUDED.period_name,
