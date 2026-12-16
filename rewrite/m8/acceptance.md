@@ -27,7 +27,7 @@ the named proof on the landed head; local evidence retains revision/limitations.
 | **S5e** goals/worklists/identity | registered owner services, carried projections, folds and merge follow-ups; shared contracts and unchanged data-answer comparisons; §35 | S6/S8/S9 retain global planning/import/apply/job orchestration; M9's engine is no prerequisite for these owner data paths |
 | **S6** planner/proofs | implemented and locally verified; §37, media's native rounds in §39 and [cache-off report](s6-verification.md); CI not run | all 24,602 planner lines and all nine domain rounds pass locally |
 | **S7** sessions/resolutions/history | not started | session/plan/template/readback/list/show/ledger REST/MCP/CLI, stale/ambiguous/refused cases, deterministic queries and two-twin contracts |
-| **S8** import/dry run | scoped owner-staging candidate fails Scala separation checking; §55 | no new execution credit; every empty/incremental import result and final row, whole/since scopes, repeated import/dry-run/refusal/fault rollback on both twins and file stores |
+| **S8** import/dry run | coordinator contracts and signed owner preparations; latest catalogue contract harness fails capture checking; §§57–58 | no public-import execution credit; every empty/incremental import result and final row, whole/since scopes, repeated import/dry-run/refusal/fault rollback on both twins and file stores |
 | **S9** apply/jobs/lifecycle | not started | all apply/ledger/home rows and follow-ups, backup-first/hash check/replan zero, concurrency/restart tests, valid lifecycle proof, write equivalence |
 | **S10** mirror/seed | owner note foundations only | byte-identical notes and full tree/figure/meta output; real supported seed/import round trips, confinement/mtime/force/alias pruning and file equivalence |
 | **S11** lint/fixes | domain fixtures/test-side runners are partial proof boundaries | all 34 reports and eight safe-fix registrations through public runner, counters/final rows, WhenNamed/stale/idempotence/bounded-loop cases and combined dispatch |
@@ -3232,3 +3232,151 @@ the head. Ledger comparison confirms 318 `same` sections and 195 S8 `notYet` sec
 only the two attempt annotations changed. No branch is pushed. There is no remaining
 compiler or architecture-rule blocker in this working tree, and no rule change is requested
 from the owner. The new migration §6 row remains proposed.
+
+## 58. S8 — catalogue import harness capture block (2026-12-16)
+
+Continuation starts on `m8-s8` at `03aa4449ef`, with the 28 owner files from §57 staged and no
+WIP commit. Those files are committed first, unchanged, in the five proposed groups. Each
+commit is signed:
+
+| commit | subject | files |
+|---|---|---|
+| `a4c18ef98b` | Prepare library rows and originals for coordinated imports | the eleven library/identity-source files listed in §57 |
+| `c64cb4c9e2` | Prepare research rows for coordinated imports | the three research files listed in §57 |
+| `0e9ba08c77` | Prepare automation rows for coordinated imports | the five automation files listed in §57 |
+| `269be95529` | Prepare media rows for coordinated imports | the seven media files listed in §57 |
+| `19aa87e669` | Prepare identity rows for coordinated imports | the two identity files listed in §57 |
+
+`51c019d817`, `Add a scoped repair for carried SQL outcomes`, is also signed. Its files are
+`tools/refactor/RepairCarriedSqlOutcomes.scala` and the input/expected files under
+`tools/refactor/carried-sql-outcomes-fixture/`. The syntax refactor corrects the new catalogue
+repositories' mistaken assumptions that `Sql.written` returns an `Either` and that the
+creator serializer is named `write`. Its fixture passes for update maps, generators,
+creator serialization, unrelated methods and idempotence. It is committed separately from
+its application. The resulting writes retain the existing transaction's exception handling.
+
+Thirty further Scala files are staged implementation drafts. They are **not accepted S8
+implementation**, and are not committed as completed product changes. The proposed coherent
+groups, if finished and validated, are:
+
+- `Prepare catalogue rows for coordinated imports` — twelve files:
+  - catalogue model: `events/EventExchange.scala`, `evidence/AttestationExchange.scala`,
+    `exchange/CatalogueAuxiliary.scala`, `periods/PeriodExchange.scala`,
+    `places/PlaceExchange.scala`;
+  - catalogue infra: `events/PostgresEventExchange.scala`,
+    `evidence/PostgresAttestationExchange.scala`, `exchange/CatalogueImports.scala`,
+    `exchange/PostgresCatalogueAuxiliary.scala`, `periods/PostgresPeriodExchange.scala`,
+    `places/PostgresPlaceExchange.scala`;
+  - catalogue infra test: `exchange/CarriedCatalogueContractSuite.scala`.
+- `Assemble coordinated bundle imports in the server` — five server files:
+  `BundleWiring.scala`, `ImportWiring.scala`, `histmersionServer.scala`,
+  `BundleHttpSuite.scala`, `TestComposition.scala`.
+- `Expose direct and kept imports through shared operations` — thirteen files:
+  - util-data model: `exchange/ImportedBundles.scala`, `exchange/MergePlans.scala`;
+  - util-data model test: `exchange/ResolutionSuite.scala`;
+  - util-data surface: `exchange/ImportControllers.scala`, `exchange/MergeAnswers.scala`,
+    `exchange/MergeControllers.scala`, `exchange/handlers/BundleHandlers.scala`,
+    `exchange/handlers/MergeHandlers.scala`;
+  - util-data wire: `exchange/BundleOperations.scala`, `exchange/Merge.scala`,
+    `exchange/MergeMarkdown.scala`, `exchange/MergeOperations.scala`;
+  - server: `Composition.scala`.
+
+The catalogue draft adds carried writes on the four record ports and seven auxiliary
+collections, then prepares detached batches for registry dispatch. The server draft
+assembles the six import owners over the shared transaction, original store and history.
+Capability collections are passed to their consumers and consumed in place through
+`map`/`foldLeft`; none is indexed, searched or bound to a local collection.
+
+The surface draft routes streamed REST/CLI input and JSON kept-hash/base64 input through
+`ImportedBundles`. JSON input is intended to give MCP a direct archive input through the
+shared operation declaration. This is an unverified draft choice; no MCP, REST or CLI
+import acceptance test has executed. Resolution bundle identity is carried into the
+coordinator so a streamed import can check it before staging. The new decoder and the
+surface behavior still need their tests and reference-page updates.
+
+Compilation of the catalogue main sources passes. The first carried-place/period contract
+run executes four cases: both memory cases pass; both PostgreSQL cases fail because normal
+write triggers replace the carried timestamps. The contract harness had not enabled the
+import transaction flag. The subsequent attempt enables that flag before invoking its
+lent write callback and fails capture checking. The final command is:
+
+```text
+sbt --client 'catalogue-infra/testOnly *CarriedCatalogueContractSuite; util-data-model/testOnly *ResolutionSuite; util-data-surface/compile; server/compile'
+```
+
+The exact diagnostic body at catalogue infra test
+`exchange/CarriedCatalogueContractSuite.scala:68:22` is:
+
+```text
+-- [E007] Type Mismatch Error
+68 |                      _ <- sql"SELECT set_config('histmersion.importing', 'on', true)".query[String].rows
+   |                      ^
+   |Found:    (x$1: Vector[String]{val prefix1: Array[Object^'s1]^'s2}) ->{work, contextual$2}
+   |
+   |  Either[
+   |    com.histmersion.util.nonempty.NonEmptyVector[
+   |      com.histmersion.domain.kernel.problem.Problem^'s3]^'s4,
+   |  B^'s5]^'s6
+   |Required: Vector[String] =>
+   |  Either[
+   |    com.histmersion.util.nonempty.NonEmptyVector[
+   |      com.histmersion.domain.kernel.problem.Problem^'s7]^'s8,
+   |  B^'s9]
+   |
+   |Note that capability `any` cannot flow into capture set {} of value x8.
+   |
+   |where:    =>  refers to a root capability created in anonymous function of type (using contextual$2²: com.histmersion.domain.kernel.database.WriteTx):
+   |  Either[com.histmersion.domain.kernel.problem.Problems, B] when checking argument to parameter f of method flatMap
+   |          any is a root capability classified as Unscoped in the type of value prefix1
+   |
+69 |                      result <- work
+70 |                    yield result
+```
+
+The task explicitly says to report a blocking diagnostic and stop. Implementation stops at
+this diagnostic. No rule, capture classification, dependency edge, compiler setting,
+suppression, canary or enforcement file changes. This is a failing harness design, not
+evidence that a conforming import implementation is impossible. No owner decision to
+weaken enforcement is requested.
+
+There is **no new public-operation parity credit**. All 195 S8 sections remain `notYet`:
+
+| frozen answer | S8 sections | remaining reason |
+|---|---:|---|
+| `data/import.txt` | 92 | assembled public import/result and complete row comparison have not executed; final harness does not compile |
+| `catalogue/data.txt` | 17 | empty imports and their carried/auxiliary rows have not run through the public operation |
+| `catalogue/exchange.txt` | 24 | incremental/copy imports remain unexecuted; local renames, deletions and anchor follow-ups are not complete in the draft |
+| `library/exchange.txt` | 27 | owner preparations are committed; public empty/incremental imports and full body/original/derived-row comparisons remain unexecuted |
+| `research/exchange.txt` | 23 | owner preparations are committed; public import/history/derived-link final-state comparison remains unexecuted |
+| `media/exchange.txt` | 12 | owner preparations are committed; public imports, original bytes and semantic-link final-state comparison remain unexecuted |
+
+The six groups above exhaust the S8 ledger ownership. Existing S9 apply/merge/final-state
+ownership remains unchanged. Whole/since scopes, repeated import, dry run and refusals,
+fault rollback on both twins and file stores still need assembled-operation coverage.
+No frozen answer, artifact, section hash, status or dependency is re-recorded or changed.
+Only the two import attempt annotations point to this section; §57's coordinator evidence
+remains recorded there. The ledger still has 318 `same` sections overall.
+
+Validation for this continuation uses the pinned GraalVM JDK 25.0.5.1, sbt 2.1.2 and
+headless AWT, without Metals. Database tests use only the test cluster on port 55473 and
+disposable names ending `_test`.
+
+| check | result |
+|---|---|
+| catalogue model/infra main compilation | pass before the final test-harness change; no catalogue main source changes afterward |
+| carried catalogue contract, initial executed run | 2 memory cases pass; 2 PostgreSQL cases fail with trigger-replaced timestamps |
+| carried catalogue contract, final run | test compilation fails with the capture diagnostic above; no tests execute |
+| resolution suite, util-data surface and server in the final chained invocation | not reached after the first task fails |
+| remaining touched-part suites, server/CLI suites, architecture and root `Test/compile` | not run after the explicit stop condition; §57's earlier results are not claimed for these drafts |
+| staged format script | pass: rejection canary and all tracked sources |
+| import-conventions `--check` | pass: 140 changed Scala files inspected, zero changes required |
+| SQL-outcome refactor fixture | pass |
+| `git diff --cached --check` | pass |
+| gitleaks `next-base..HEAD` | pass before the evidence commit; final-head result is reported separately |
+
+The six new commit objects contain PGP signatures. No trust or signing configuration is
+changed. No WIP commit is replaced, branch switched, stash created or push attempted.
+The owned interactive sbt server is shut down after the failed check.
+
+Cleanup of `target/m8-s8`, `target/format-check` and `target/s8-*.log` is rejected by automatic
+approval review with `approval request failed`; none is deleted through another mechanism.
