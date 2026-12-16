@@ -1,0 +1,8 @@
+[error] -- Error: input.scala:5:5
+[error] [E-COPY] State.copy rebuilds a record
+[error] -- Error: input.scala:5:24
+[error] [E-COPY] Sides.copy rebuilds a record
+[error] -- Error: input.scala:6:36
+[error] [E-COPY] State.copy rebuilds a record
+[error] -- Error: input.scala:3:19
+[error] [E-ARG] pass enabled by name
