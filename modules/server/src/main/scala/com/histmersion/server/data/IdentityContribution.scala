@@ -21,7 +21,7 @@ import util.data.exchange.{
   SourcePair
 }
 import util.data.registry.Contribution
-import util.identity.{IdentityExchange, Record}
+import util.identity.{IdentityExchange, Record, Tombstone}
 import util.identity.stored.TombstoneLine
 import util.nonempty.NonEmptyVector
 
@@ -133,6 +133,7 @@ object IdentityContribution:
     def local: Vector[BundlePlan.Line] = Vector.empty
     def labels: Map[Kind, Set[PlanRelabels.Label]] = Map.empty
     def bodies: Map[Bundle.Digest, Diff3.Text] = Map.empty
+    override def tombstones: Vector[Tombstone] = rows.map(_.value.model)
     override def projected: Either[Problems, Vector[PlanMerge.Entry]] = Right(
       rows.map(row => PlanMerge.Entry(IdentityProtocol.tombstones.name, row.line.payload))
     )
