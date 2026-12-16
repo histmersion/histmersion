@@ -2,7 +2,7 @@ package com.histmersion
 package domain.catalogue.events
 
 import domain.catalogue.events.stored.EventRow
-import domain.kernel.database.ReadTx
+import domain.kernel.database.{ReadTx, WriteTx}
 import domain.kernel.entity.Id
 import domain.kernel.problem.Problems
 import domain.kernel.time.Year
@@ -11,7 +11,7 @@ import kernel.boundary.db.TextArrayDb.given
 import kernel.boundary.db.UuidArrayDb.given
 import util.data.exchange.{Bundle, Carried}
 import util.database.{DatabaseProblem, Schema}
-import util.database.Sql.rows
+import util.database.Sql.{rows, written}
 import util.database.stored.StoredCreator
 import util.identity.{Origin, Record}
 import util.nonempty.NonEmptyVector
@@ -20,6 +20,75 @@ import com.augustnagro.magnum.sql
 import hearth.kindlings.optics.syntax.*
 
 final class PostgresEventExchange extends EventExchange.Repository:
+  def imported(values: Vector[EventExchange.Recorded], at: Bundle.Time)(using WriteTx): Either[Problems, Unit] =
+    values
+      .foldLeft[Either[Problems, Unit]](Right(())) { (done, value) =>
+        done.flatMap { _ =>
+          val event = value.event
+          val creator = StoredCreator.column(value.mark.creator)
+          val scale = Option.when(event.scaleStated == Event.ScaleStated.Stated)(event.scale)
+          {
+            val _ = sql"""INSERT INTO events (uid, origin, id, label, kind, not_before, begin_by, end_from, not_after,
+                    historicity, geom, place_id, description, citekey, updated_at, scale, catalogue, names,
+                    wikidata, central, plus_minus, dating_method, creator, created_at)
+              VALUES (${value.mark.uid}, ${value.mark.origin}, ${event.id}, ${event.label}, ${event.kind},
+                ${event.timeSpan.notBefore}, ${event.timeSpan.beginBy}, ${event.timeSpan.endFrom},
+                ${event.timeSpan.notAfter}, ${event.historicity},
+                ST_SetSRID(ST_GeomFromGeoJSON(${event.geometry}), 4326), ${event.placeId}, ${event.description},
+                ${event.citekey}, ${value.mark.updated}, $scale, ${event.catalogue}, ${event.names}::text[],
+                ${event.wikidata}, ${event.central}, ${event.plusMinus}, ${event.datingMethod}, $creator, $at)
+              ON CONFLICT (uid) DO UPDATE SET origin = EXCLUDED.origin, label = EXCLUDED.label,
+                kind = EXCLUDED.kind, not_before = EXCLUDED.not_before, begin_by = EXCLUDED.begin_by,
+                end_from = EXCLUDED.end_from, not_after = EXCLUDED.not_after, historicity = EXCLUDED.historicity,
+                geom = EXCLUDED.geom, place_id = EXCLUDED.place_id, description = EXCLUDED.description,
+                citekey = EXCLUDED.citekey, updated_at = EXCLUDED.updated_at, scale = EXCLUDED.scale,
+                catalogue = EXCLUDED.catalogue, names = EXCLUDED.names, wikidata = EXCLUDED.wikidata,
+                central = EXCLUDED.central, plus_minus = EXCLUDED.plus_minus,
+                dating_method = EXCLUDED.dating_method""".update.written; Right(())
+          }
+        }
+      }
+      .flatMap { _ =>
+        values.foldLeft[Either[Problems, Unit]](Right(())) { (done, value) =>
+          done.flatMap { _ =>
+            val id = value.event.id
+            for
+              _ <- {
+                val _ = sql"""UPDATE events SET parent_id = (SELECT id FROM events WHERE uid = ${value.parentUid}),
+                          updated_at = ${value.mark.updated} WHERE uid = ${value.mark.uid}""".update.written; Right(())
+              }
+              _ <- { val _ = sql"DELETE FROM event_datings WHERE event_id = $id".update.written; Right(()) }
+              _ <- { val _ = sql"DELETE FROM event_edges WHERE src_id = $id".update.written; Right(()) }
+              _ <- { val _ = sql"DELETE FROM event_participants WHERE event_id = $id".update.written; Right(()) }
+              _ <- value.datings.foldLeft[Either[Problems, Unit]](Right(())) { (done, dating) =>
+                done.flatMap { _ =>
+                  val _ =
+                    sql"""INSERT INTO event_datings (event_id, citekey, not_before, begin_by, end_from, not_after, method, note)
+                      VALUES ($id, ${dating.citekey}, ${dating.timeSpan.notBefore}, ${dating.timeSpan.beginBy},
+                        ${dating.timeSpan.endFrom}, ${dating.timeSpan.notAfter}, ${dating.method}, ${dating.note})
+                      ON CONFLICT DO NOTHING""".update.written;
+                  Right(())
+                }
+              }
+              _ <- value.edges.foldLeft[Either[Problems, Unit]](Right(())) { (done, found) =>
+                done.flatMap { _ =>
+                  val _ = sql"""INSERT INTO event_edges (src_id, dst_id, kind, citekey, note)
+                      SELECT $id, id, ${found._1.kind}, ${found._1.citekey}, ${found._1.note}
+                      FROM events WHERE uid = ${found._2} ON CONFLICT DO NOTHING""".update.written; Right(())
+                }
+              }
+              _ <- value.participants.foldLeft[Either[Problems, Unit]](Right(())) { (done, participant) =>
+                done.flatMap { _ =>
+                  val _ = sql"""INSERT INTO event_participants (event_id, actor, role, citekey)
+                      VALUES ($id, ${participant.actor}, ${participant.role}, ${participant.citekey})
+                      ON CONFLICT DO NOTHING""".update.written; Right(())
+                }
+              }
+            yield ()
+          }
+        }
+      }
+
   def labels(uids: Set[Id[Record]])(using ReadTx): Either[Problems, Map[Id[Record], Event.Id]] =
     val selected = uids.toVector.sortWith(_.precedes(_))
     sql"SELECT uid, id FROM events WHERE uid = ANY($selected::uuid[]) ORDER BY uid"

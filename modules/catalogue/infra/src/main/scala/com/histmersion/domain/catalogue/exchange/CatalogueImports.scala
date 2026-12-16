@@ -1,0 +1,357 @@
+package com.histmersion
+package domain.catalogue.exchange
+
+import domain.catalogue.data.CatalogueProtocol
+import domain.catalogue.events.{Event, EventExchange, EventService}
+import domain.catalogue.events.stored.EventCorrectionRow
+import domain.catalogue.evidence.{Attestation, AttestationExchange}
+import domain.catalogue.periods.{PeriodExchange, StoredPeriod}
+import domain.catalogue.places.{Place, PlaceExchange}
+import domain.catalogue.stored.{CandidatePassageJson, CatalogueRecordJson}
+import domain.catalogue.stored.exchange.{AttestationLine, CatalogueLine, EventLine, PeriodLine, PlaceLine}
+import domain.kernel.creator.Creator
+import domain.kernel.database.WriteTx
+import domain.kernel.entity.Id
+import domain.kernel.grant.Granted
+import domain.kernel.problem.Problems
+import kernel.Newtype
+import util.data.exchange.{
+  Bundle,
+  BundlePlan,
+  Carried,
+  Entry,
+  ImportBindings,
+  Kind,
+  MergePlanner,
+  PlanMerge,
+  PlanRelabels
+}
+import util.data.registry.Contribution
+import util.identity.{IdentityExchange, Record}
+import util.nonempty.NonEmptyVector
+
+import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString, JsonReaderException, JsonValueCodec}
+import hearth.kindlings.jsoniterjson.Json
+import hearth.kindlings.jsoniterjson.codec.JsonCodec.jsonValueCodec
+import hearth.kindlings.optics.syntax.*
+import io.github.iltotore.iron.constraint.any.Pure
+import io.scalaland.chimney.dsl.*
+
+import java.time.Instant
+import java.time.format.DateTimeParseException
+
+object CatalogueImports:
+  trait References:
+    def labels(uids: Set[Id[Record]]): Either[Problems, Map[Id[Record], PlanRelabels.Label]]
+
+  final private case class Batch(
+      places: Vector[PlaceExchange.Recorded],
+      periods: Vector[StoredPeriod],
+      events: Vector[EventExchange.Recorded],
+      attestations: Vector[AttestationExchange.Recorded],
+      auxiliary: Map[Entry.Name, CatalogueAuxiliary.Import],
+      at: Bundle.Time
+  ) extends ImportBindings.Batch:
+    def owner: Contribution.Owner = CatalogueProtocol.contribution.owner
+    def entries: Vector[Entry] = CatalogueProtocol.contribution.carried
+    def originals: Vector[ImportBindings.Original] = Vector.empty
+    def blobs: Set[Bundle.Digest] = Set.empty
+
+  final class Preparation(
+      reader: CatalogueExchange.Reader,
+      places: PlaceExchange,
+      periods: PeriodExchange,
+      events: EventExchange,
+      references: References,
+      site: Carried.Site
+  ) extends ImportBindings.Preparation:
+    def prepare(
+        plan: MergePlanner.Result,
+        creator: Creator,
+        blobs: ImportBindings.Blobs^
+    ): Either[Problems, ImportBindings.Batch] =
+      val _ = creator
+      val _ = blobs
+      val written = plan.rows
+        .filter(row =>
+          row.decision == BundlePlan.Decision.Insert ||
+            row.decision == BundlePlan.Decision.FastForward
+        )
+        .map(_.line.uid)
+        .toSet
+      for
+        placeLines <- read[PlaceLine](plan.preview, Kind.Place.entry)
+        periodLines <- read[PeriodLine](plan.preview, Kind.Period.entry)
+        eventLines <- read[EventLine](plan.preview, Kind.Event.entry)
+        attestations <- read[AttestationLine](plan.preview, Kind.Attestation.entry)
+        placeAliases <- read[CatalogueLine.PlaceAlias](plan.preview, Entry.Name("entities/place-aliases.ndjson"))
+        eventAliases <- read[CatalogueLine.EventAlias](plan.preview, Entry.Name("entities/event-aliases.ndjson"))
+        siteTypes <- read[CatalogueLine.SiteType](plan.preview, Entry.Name("entities/site-types.ndjson"))
+        catalogues <- read[CatalogueLine.Catalogue](plan.preview, Entry.Name("entities/event-catalogue.ndjson"))
+        corrections <- read[CatalogueLine.Correction](plan.preview, Entry.Name("entities/corrections.ndjson"))
+        candidates <- read[CatalogueLine.Candidate](plan.preview, Entry.Name("entities/event-candidates.ndjson"))
+        checks <- read[CatalogueLine.Check](plan.preview, Entry.Name("entities/event-checks.ndjson"))
+        external <- references.labels(
+          (eventLines.flatMap(value =>
+            value.sourceUid.toVector ++
+              value.datings.flatMap(_.sourceUid) ++ value.edges.flatMap(_.sourceUid) ++ value.participants.flatMap(
+                _.sourceUid
+              )
+          ) ++
+            attestations.flatMap(value => Vector(value.sourceUid) ++ value.targetUid) ++ candidates.map(
+              _.sourceUid
+            )).toSet
+        )
+        labels = external ++ plan.lines.map(line => line.uid -> line.label) ++ plan.rows.map(row =>
+          row.line.uid -> row.line.label
+        )
+        local <- reader.snapshot {
+          for
+            placeIds <- places.labels((placeLines.map(_.uid) ++ placeAliases.map(_.placeUid)).toSet)
+            periodIds <- periods.labels(periodLines.map(_.uid).toSet)
+            eventIds <- events.labels(
+              (eventLines.map(_.uid) ++ eventLines.flatMap(_.parentUid) ++ eventLines.flatMap(_.edges.map(_.dstUid)) ++
+                eventAliases.map(_.eventUid) ++ attestations.flatMap(_.targetUid)).toSet
+            )
+          yield (placeIds, periodIds, eventIds)
+        }
+        placeIds = local._1 ++ placeLines.filter(value => written(value.uid)).map(value => value.uid -> value.id)
+        eventIds = local._3 ++ eventLines.filter(value => written(value.uid)).map(value => value.uid -> value.id)
+        placeRenames = placeLines.flatMap(value => placeIds.get(value.uid).map(value.id -> _)).toMap
+        placeRows <- traverse(placeLines.filter(value => written(value.uid)))(_.model(Bundle.File.Lines(1)))
+        periodRows <- traverse(periodLines.filter(value => written(value.uid)))(_.model(Bundle.File.Lines(1)))
+        eventRows <- traverse(eventLines.filter(value => written(value.uid))) { value =>
+          value.model(eventIds, Bundle.File.Lines(1)).map { snapshot =>
+            snapshot.fields
+              .modify(_.event.placeId)
+              .using(_.map(id => placeRenames.getOrElse(id, id)))
+              .modify(_.event.citekey)
+              .setTo(value.sourceUid.flatMap(labels.get).map(Event.Citekey.lift.carried(_)).orElse(value.citekey))
+              .modify(_.event.createdAt)
+              .setTo(Some(EventService.createdAt(site.clock)))
+              .modify(_.datings)
+              .using(
+                _.map(dating =>
+                  dating
+                    .modify(_.citekey)
+                    .setTo(
+                      snapshot.datingSources
+                        .get(dating.citekey)
+                        .flatten
+                        .flatMap(labels.get)
+                        .map(Event.Citekey.lift.carried(_))
+                        .getOrElse(dating.citekey)
+                    )
+                )
+              )
+              .modify(_.participants)
+              .using(
+                _.map(participant =>
+                  participant
+                    .modify(_.citekey)
+                    .setTo(
+                      snapshot.participantSources
+                        .get(participant.actor -> participant.role)
+                        .flatten
+                        .flatMap(labels.get)
+                        .map(Event.Citekey.lift.carried(_))
+                        .orElse(participant.citekey)
+                    )
+                )
+              )
+              .modify(_.edges)
+              .setTo(snapshot.edges.flatMap { edge =>
+                eventIds
+                  .get(edge.target)
+                  .map(id =>
+                    Event.Edge(
+                      srcId = value.id,
+                      dstId = id,
+                      edge.kind,
+                      edge.sourceUid.flatMap(labels.get).map(Event.Citekey.lift.carried(_)).getOrElse(edge.citekey),
+                      edge.note
+                    ) -> edge.target
+                  )
+              })
+          }
+        }
+        attested <- traverse(attestations.filter(value => written(value.uid))) { value =>
+          for
+            source <- labels.get(value.sourceUid).toRight(invalid(Kind.Attestation.entry))
+            kind <- Attestation.TargetType.parse(value.targetType).toRight(invalid(Kind.Attestation.entry))
+            by <- value.creator
+              .fold[Option[Creator]](Some(Creator.unrecorded))(_.creator)
+              .toRight(invalid(Kind.Attestation.entry))
+            created <- Moment.parse(value.createdAt)
+          yield
+            val target = value.targetUid
+              .flatMap(uid =>
+                kind match
+                  case Attestation.TargetType.Event   => eventIds.get(uid).map(Attestation.TargetId.lift.carried(_))
+                  case Attestation.TargetType.Place   => placeIds.get(uid).map(Attestation.TargetId.lift.carried(_))
+                  case Attestation.TargetType.Finding => labels.get(uid).map(Attestation.TargetId.lift.carried(_))
+                  case Attestation.TargetType.EventDating | Attestation.TargetType.Edge => None
+              )
+              .getOrElse(value.targetId)
+            AttestationExchange.Recorded(
+              value
+                .into[Attestation]
+                .withFieldConst(_.id, Attestation.Id.lifted(0L))
+                .withFieldConst(_.citekey, Event.Citekey.lift.carried(source))
+                .withFieldConst(_.targetType, kind)
+                .withFieldConst(_.targetId, target)
+                .transform,
+              Carried.Mark(value.uid, value.origin, value.updatedAt, by),
+              created
+            )
+        }
+        catalogueRows <- traverse(catalogues) { value =>
+          CatalogueRecordJson
+            .read(writeToString(value.record))
+            .toRight(invalid(Entry.Name("entities/event-catalogue.ndjson")))
+            .map(record => CatalogueAuxiliary.Catalogue(value.eventUid, record, value.retrievedAt))
+        }
+        corrected <- traverse(corrections) { value =>
+          val target = value.eventUid
+            .flatMap(eventIds.get)
+            .map(Event.Correction.TargetId.lift.carried(_))
+            .getOrElse(
+              Event.Correction.TargetId.lift.carried(
+                placeRenames.getOrElse(Place.Id.lift.carried(value.targetId), Place.Id.lift.carried(value.targetId))
+              )
+            )
+          EventCorrectionRow(
+            Event.Correction.Id.lifted(0L),
+            value.targetKind,
+            target,
+            value.field,
+            value = Text.embedded(value.value),
+            upstreamValue = Text.embedded(value.upstreamValue),
+            value.status,
+            value.upstream,
+            value.upstreamNow.map(Text.embedded),
+            value.createdAt,
+            value.checkedAt,
+            None
+          ).correction
+            .map(CatalogueAuxiliary.Corrected(_, value.eventUid, value.updatedAt))
+        }
+        proposed <- traverse(candidates) { value =>
+          for
+            status <- Event.Candidate.Status
+              .parse(value.status)
+              .toRight(invalid(Entry.Name("entities/event-candidates.ndjson")))
+            id <- eventIds.get(value.eventUid).toRight(invalid(Entry.Name("entities/event-candidates.ndjson")))
+            source <- labels.get(value.sourceUid).toRight(invalid(Entry.Name("entities/event-candidates.ndjson")))
+          yield CatalogueAuxiliary.Candidate(
+            value.eventUid,
+            Event.Candidate(
+              id,
+              Event.Citekey.lift.carried(source),
+              value.score,
+              status,
+              value.findings,
+              CandidatePassageJson.read(writeToString(value.passages)),
+              value.reasons,
+              None
+            ),
+            value.computedAt
+          )
+        }
+      yield Batch(
+        placeRows,
+        periodRows,
+        eventRows,
+        attested,
+        Map(
+          Entry.Name("entities/place-aliases.ndjson") -> CatalogueAuxiliary.Import(placeAliases =
+            placeAliases
+              .filterNot(value => plan.skippedAliases(PlanRelabels.Label.lift.carried(value.alias)))
+              .flatMap(value =>
+                placeIds
+                  .get(value.placeUid)
+                  .map(id =>
+                    CatalogueAuxiliary.PlaceAlias(Place.Alias(value.alias, id), value.placeUid, value.createdAt)
+                  )
+              )
+          ),
+          Entry.Name("entities/event-aliases.ndjson") -> CatalogueAuxiliary.Import(eventAliases =
+            eventAliases
+              .filterNot(value => plan.skippedAliases(PlanRelabels.Label.lift.carried(value.alias)))
+              .map(value => CatalogueAuxiliary.EventAlias(value.alias, value.eventUid, value.createdAt))
+          ),
+          Entry.Name("entities/site-types.ndjson") -> CatalogueAuxiliary.Import(siteTypes =
+            siteTypes.map(value =>
+              CatalogueAuxiliary
+                .SiteType(placeRenames.getOrElse(value.placeId, value.placeId), value.value, value.checkedAt)
+            )
+          ),
+          Entry.Name("entities/event-catalogue.ndjson") -> CatalogueAuxiliary.Import(catalogues = catalogueRows),
+          Entry.Name("entities/corrections.ndjson") -> CatalogueAuxiliary.Import(corrections = corrected),
+          Entry.Name("entities/event-candidates.ndjson") -> CatalogueAuxiliary.Import(candidates = proposed),
+          Entry.Name("entities/event-checks.ndjson") -> CatalogueAuxiliary.Import(checks =
+            checks.map(value => CatalogueAuxiliary.Check(value.eventUid, value.checkedAt))
+          )
+        ),
+        Bundle.Time.now(site.clock)
+      )
+
+  final class Writer(
+      places: PlaceExchange,
+      periods: PeriodExchange,
+      events: EventExchange,
+      attestations: AttestationExchange,
+      auxiliary: CatalogueAuxiliary,
+      identity: IdentityExchange
+  ) extends ImportBindings.Writer:
+    def owner: Contribution.Owner = CatalogueProtocol.contribution.owner
+    def write(batch: ImportBindings.Batch, dispatch: ImportBindings.Dispatch, creator: Creator)(using
+        WriteTx,
+        Granted.SettingsWrite
+    ): Either[Problems, Unit] =
+      given Creator = creator
+      batch match
+        case value: Batch =>
+          val written =
+            if dispatch.entry == Kind.Place.entry && dispatch.step.rank == Entry.Rank(31) then
+              places.imported(value.places, value.at)
+            else if dispatch.entry == Kind.Period.entry then periods.imported(value.periods, value.at)
+            else if dispatch.entry == Kind.Event.entry && dispatch.step.rank == Entry.Rank(46) then
+              events.imported(value.events, value.at)
+            else if dispatch.entry == Kind.Attestation.entry && dispatch.step.rank == Entry.Rank(103) then
+              attestations.imported(value.attestations)
+            else value.auxiliary.get(dispatch.entry).fold[Either[Problems, Unit]](Right(()))(auxiliary.imported)
+          written.flatMap { _ =>
+            val revived =
+              if dispatch.entry == Kind.Place.entry then value.places.map(_.mark.uid)
+              else if dispatch.entry == Kind.Period.entry then value.periods.flatMap(_.mark.map(_.uid))
+              else if dispatch.entry == Kind.Event.entry then value.events.map(_.mark.uid)
+              else if dispatch.entry == Kind.Attestation.entry then value.attestations.map(_.mark.uid)
+              else Vector.empty
+            revived.foldLeft[Either[Problems, Unit]](Right(()))((done, uid) => done.flatMap(_ => identity.revive(uid)))
+          }
+        case _ => Left(invalid(dispatch.entry))
+
+  private def read[A: JsonValueCodec](entries: Vector[PlanMerge.Entry], name: Entry.Name): Either[Problems, Vector[A]] =
+    try Right(entries.filter(_.name == name).map(entry => readFromString[A](Text.raw(entry.payload))))
+    catch case _: JsonReaderException => Left(invalid(name))
+
+  private def traverse[A, B](values: Vector[A])(read: A => Either[Problems, B]): Either[Problems, Vector[B]] =
+    values.foldLeft[Either[Problems, Vector[B]]](Right(Vector.empty))((done, value) =>
+      for previous <- done; next <- read(value) yield previous :+ next
+    )
+
+  private def invalid(name: Entry.Name): Problems =
+    NonEmptyVector.one(Bundle.Refused.InvalidRecord(name, Bundle.File.Lines(1)))
+
+  private object Text extends Newtype[String, Pure]:
+    def raw(value: Bundle.Payload): String = unwrap(lift.carried(value))
+    def embedded(value: Json): String = value match
+      case Json.Str(text) => text
+      case other          => writeToString(other)
+    def created(value: Event.CreatedAt): String = unwrap(lift.carried(value))
+
+  private object Moment extends Newtype[Instant, Pure]:
+    def parse(value: Event.CreatedAt): Either[Problems, Bundle.Time] =
+      try Right(Bundle.Time.lift.carried(carry(Instant.parse(Text.created(value)))))
+      catch case _: DateTimeParseException => Left(invalid(Kind.Attestation.entry))

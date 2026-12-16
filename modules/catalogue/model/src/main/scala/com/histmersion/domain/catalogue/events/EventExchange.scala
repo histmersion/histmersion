@@ -3,7 +3,7 @@ package domain.catalogue.events
 
 import domain.catalogue.places.CatalogueState
 import domain.catalogue.places.Place
-import domain.kernel.database.ReadTx
+import domain.kernel.database.{ReadTx, WriteTx}
 import domain.kernel.entity.Id
 import domain.kernel.problem.Problems
 import util.data.exchange.{Bundle, Carried, Fingerprint, Kind}
@@ -14,6 +14,7 @@ import util.nonempty.NonEmptyVector
 import hearth.kindlings.optics.syntax.*
 
 trait EventExchange:
+  def imported(values: Vector[EventExchange.Recorded], at: Bundle.Time)(using WriteTx): Either[Problems, Unit]
   def labels(uids: Set[Id[Record]])(using ReadTx): Either[Problems, Map[Id[Record], Event.Id]]
   def uid(id: Event.Id)(using ReadTx): Either[Problems, Option[Id[Record]]]
   def records(scope: Bundle.Scope, after: Option[Id[Record]], size: Bundle.PageSize)(using
@@ -128,6 +129,8 @@ object EventExchange:
   trait Repository extends EventExchange
 
   def apply(repository: Repository): EventExchange = new EventExchange:
+    def imported(values: Vector[Recorded], at: Bundle.Time)(using WriteTx): Either[Problems, Unit] =
+      repository.imported(values, at)
     def labels(uids: Set[Id[Record]])(using ReadTx): Either[Problems, Map[Id[Record], Event.Id]] =
       repository.labels(uids)
     def uid(id: Event.Id)(using ReadTx): Either[Problems, Option[Id[Record]]] = repository.uid(id)
@@ -136,6 +139,44 @@ object EventExchange:
     ): Either[Problems, Vector[Recorded]] = repository.records(scope, after, size)
 
   final class InMemory(state: SharedState[CatalogueState]) extends EventExchange:
+    def imported(values: Vector[Recorded], at: Bundle.Time)(using WriteTx): Either[Problems, Unit] = state.joined {
+      val _ = at
+      val _ = CatalogueState.updated(state) { current =>
+        val ids = values.map(_.event.id).toSet
+        val uids = current.eventUids ++ values.map(value => value.event.id -> value.mark.uid)
+        val labels = uids.map(_.swap)
+        current
+          .modify(_.events)
+          .using(_ ++ values.map { value =>
+            val previous = current.events.get(value.event.id)
+            value.event.id -> value.event
+              .modify(_.parentId)
+              .setTo(value.parentUid.flatMap(labels.get))
+              .modify(_.creator)
+              .setTo(previous.flatMap(_.creator).orElse(Some(value.mark.creator)))
+              .modify(_.createdAt)
+              .setTo(previous.flatMap(_.createdAt).orElse(value.event.createdAt))
+          })
+          .modify(_.eventUids)
+          .setTo(uids)
+          .modify(_.eventMarks)
+          .using(_ ++ values.map { value =>
+            value.event.id -> current.eventMarks
+              .get(value.event.id)
+              .fold(value.mark)(previous => value.mark.modify(_.creator).setTo(previous.creator))
+          })
+          .modify(_.eventDatings)
+          .using(_.filterNot(value => ids(value.eventId)) ++ values.flatMap(_.datings))
+          .modify(_.eventEdges)
+          .using(_.filterNot(value => ids(value.srcId)) ++ values.flatMap(_.edges).flatMap { (edge, uid) =>
+            labels.get(uid).map(id => edge.modify(_.dstId).setTo(id))
+          })
+          .modify(_.eventParticipants)
+          .using(_.filterNot(value => ids(value.eventId)) ++ values.flatMap(_.participants))
+      }
+      Right(())
+    }
+
     def labels(uids: Set[Id[Record]])(using ReadTx): Either[Problems, Map[Id[Record], Event.Id]] =
       val current = state.get()
       Right(

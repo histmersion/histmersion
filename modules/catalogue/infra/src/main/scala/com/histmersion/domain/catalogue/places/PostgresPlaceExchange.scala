@@ -1,7 +1,7 @@
 package com.histmersion
 package domain.catalogue.places
 
-import domain.kernel.database.ReadTx
+import domain.kernel.database.{ReadTx, WriteTx}
 import domain.kernel.entity.Id
 import domain.kernel.problem.Problems
 import domain.kernel.time.Year
@@ -9,7 +9,7 @@ import kernel.boundary.db.NewtypeDb.given
 import kernel.boundary.db.UuidArrayDb.given
 import util.data.exchange.{Bundle, Carried}
 import util.database.{DatabaseProblem, Schema}
-import util.database.Sql.rows
+import util.database.Sql.{rows, written}
 import util.database.stored.StoredCreator
 import util.identity.{Origin, Record}
 import util.nonempty.NonEmptyVector
@@ -17,6 +17,75 @@ import util.nonempty.NonEmptyVector
 import com.augustnagro.magnum.sql
 
 final class PostgresPlaceExchange extends PlaceExchange.Repository:
+  def imported(values: Vector[PlaceExchange.Recorded], at: Bundle.Time)(using WriteTx): Either[Problems, Unit] =
+    values
+      .foldLeft[Either[Problems, Unit]](Right(())) { (done, value) =>
+        done.flatMap { _ =>
+          val place = value.place
+          val creator = StoredCreator.column(value.mark.creator)
+          {
+            val _ = sql"""INSERT INTO places (uid, origin, id, label, kind, geom, period, source, properties,
+                    dataset, updated_at, creator, created_at)
+              VALUES (${value.mark.uid}, ${value.mark.origin}, ${place.id}, ${place.label}, ${place.kind},
+                ST_SetSRID(ST_GeomFromGeoJSON(${place.geometry}), 4326),
+                int8range(${value.period.flatMap(_.start)}::bigint, ${value.period.flatMap(_.end)}::bigint, '[]'),
+                ${place.source}, ${place.properties}::jsonb, 'local', ${value.mark.updated}, $creator, $at)
+              ON CONFLICT (uid) DO UPDATE SET origin = EXCLUDED.origin, label = EXCLUDED.label,
+                kind = EXCLUDED.kind, geom = EXCLUDED.geom, period = EXCLUDED.period,
+                source = EXCLUDED.source, properties = EXCLUDED.properties, dataset = EXCLUDED.dataset,
+                updated_at = EXCLUDED.updated_at""".update.written; Right(())
+          }
+        }
+      }
+      .flatMap { _ =>
+        values.foldLeft[Either[Problems, Unit]](Right(())) { (done, value) =>
+          done.flatMap { _ =>
+            val id = value.place.id
+            for
+              _ <- {
+                val _ = sql"DELETE FROM place_names WHERE place_id = $id AND import_source = ''".update.written;
+                Right(())
+              }
+              _ <- { val _ = sql"DELETE FROM place_relations WHERE child_id = $id".update.written; Right(()) }
+              _ <- { val _ = sql"DELETE FROM place_links WHERE place_id = $id".update.written; Right(()) }
+              _ <- { val _ = sql"DELETE FROM place_types WHERE place_id = $id".update.written; Right(()) }
+              _ <- value.names.foldLeft[Either[Problems, Unit]](Right(())) { (done, name) =>
+                done.flatMap { _ =>
+                  val _ = sql"""INSERT INTO place_names (place_id, name, lang, period)
+                      VALUES ($id, ${name.name}, coalesce(${name.lang}, ''),
+                        int8range(${name.period.start}::bigint, ${name.period.end}::bigint, '[]'))
+                      ON CONFLICT DO NOTHING""".update.written; Right(())
+                }
+              }
+              _ <- value.relations.foldLeft[Either[Problems, Unit]](Right(())) { (done, relation) =>
+                done.flatMap { _ =>
+                  val _ = sql"""INSERT INTO place_relations (child_id, parent_id, kind, period)
+                      SELECT $id, ${relation.parentId}, ${relation.kind},
+                        int8range(${relation.period.start}::bigint, ${relation.period.end}::bigint, '[]')
+                      WHERE EXISTS (SELECT 1 FROM places WHERE id = ${relation.parentId})
+                      ON CONFLICT DO NOTHING""".update.written; Right(())
+                }
+              }
+              _ <- value.links.foldLeft[Either[Problems, Unit]](Right(())) { (done, link) =>
+                done.flatMap { _ =>
+                  val _ = sql"""INSERT INTO place_links (place_id, scheme, external_id, relation)
+                      VALUES ($id, ${link.scheme}, ${link.externalId}, ${link.relation})
+                      ON CONFLICT DO NOTHING""".update.written; Right(())
+                }
+              }
+              _ <- value.types.foldLeft[Either[Problems, Unit]](Right(())) { (done, kind) =>
+                done.flatMap { _ =>
+                  val _ = sql"""INSERT INTO place_types (place_id, type_label, period, citekey)
+                      VALUES ($id, ${kind.typeLabel},
+                        int8range(${kind.period.start}::bigint, ${kind.period.end}::bigint, '[]'), ${kind.citekey})
+                      ON CONFLICT DO NOTHING""".update.written; Right(())
+                }
+              }
+            yield ()
+          }
+        }
+      }
+
   def labels(uids: Set[Id[Record]])(using ReadTx): Either[Problems, Map[Id[Record], Place.Id]] =
     val selected = uids.toVector.sortWith(_.precedes(_))
     sql"SELECT uid, id FROM places WHERE uid = ANY($selected::uuid[]) ORDER BY uid"
