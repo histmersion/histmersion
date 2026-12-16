@@ -6,7 +6,7 @@ import domain.kernel.grant.Granted
 import domain.kernel.problem.{Outcome, Problem, Problems}
 import kernel.Newtype
 import util.database.{SharedState, SharedTransactor}
-import util.identity.Record
+import util.identity.{Record, Tombstone}
 import util.nonempty.NonEmptyVector
 
 import hearth.kindlings.optics.syntax.*
@@ -71,7 +71,8 @@ object MergePlanner:
       preview: Vector[PlanMerge.Entry],
       skippedAliases: Set[PlanRelabels.Label],
       needsApply: Vector[PlanQuestions.Text],
-      wanted: Wanted
+      wanted: Wanted,
+      tombstones: Vector[Tombstone] = Vector.empty
   ):
     def changes: Changes = Changes.of(
       rows.count(_.decision.effect == BundlePlan.Effect.WriteRow) + merge.folds.size +
@@ -347,7 +348,8 @@ object MergePlanner:
           .map(line => PlanMerge.Entry(line.kind.entry, line.payload)) ++ preview,
         folded.runs.flatMap(_.skippedAliases).toSet,
         requirements.lines,
-        Wanted(runs.runs.flatMap(_.sketchesWanted(input)).toSet, runs.runs.flatMap(_.bodiesWanted(pairs)).toSet)
+        Wanted(runs.runs.flatMap(_.sketchesWanted(input)).toSet, runs.runs.flatMap(_.bodiesWanted(pairs)).toSet),
+        folded.runs.flatMap(_.tombstones)
       )
 
   private def ordered(one: BundlePlan.Line, other: BundlePlan.Line): Boolean =

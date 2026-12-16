@@ -177,47 +177,59 @@ final class StoredBundles(
     temporary {
       val staged = summon[Files]
       val rows = Vector.newBuilder[PlanMerge.Entry]
-      inspected(
-        input,
-        (entry, payload) =>
-          rows += PlanMerge.Entry(entry.name, payload)
-          Right(())
-        ,
-        (header, body) =>
-          val key = Text.key(header.path)
-          staged
-            .writeChunks(key, receiving(body, header.bytes))
-            .flatMap(_ => staged.sha256(key, fileChunk))
-            .map(Hex.fromFile)
-      ).flatMap { verified =>
-        verified.manifest match
-          case None        => refused(Bundle.Refused.InvalidManifest)
-          case Some(value) =>
-            val captured = rows.result()
-            val opened = new MergePlans.Opened:
-              def manifest: Bundle.Manifest = value
-              def entries: Vector[PlanMerge.Entry] = captured
-              def problems: Vector[Problems] = verified.problems
-              def blob[A](blob: Bundle.Blob)(work: (Bundle.Input^ -> Either[Problems, A])^): Either[Problems, A] =
-                val key = Text.key(codec.blobPath(blob.sha256))
-                staged.stat(key).flatMap {
-                  case Some(stat) if Number.count(stat.size) == Number.size(blob.bytes) =>
-                    StoredBundles.this.opened(staged, key)(work)
-                  case _ => refused(Bundle.Refused.MissingBlob(blob.sha256))
-                }
-              def texts(digests: Set[Bundle.Digest]): Either[Problems, Map[Bundle.Digest, Diff3.Text]] =
-                digests.toVector.sorted.foldLeft[Either[Problems, Map[Bundle.Digest, Diff3.Text]]](Right(Map.empty)) {
-                  (done, digest) =>
-                    val key = Text.key(codec.blobPath(digest))
-                    for
-                      found <- done
-                      text <-
-                        if staged.exists(key) then staged.read(key).map(value => Some(Text.body(value)))
-                        else Right(None)
-                    yield text.fold(found)(value => found.updated(digest, value))
-                }
-            work(opened)
-      }
+      for
+        _ <- staged.writeChunks(uploadKey, receiving(input, settings.upload))
+        archiveDigest <- staged.sha256(uploadKey, fileChunk).map(Hex.fromFile)
+        result <- opened(staged, uploadKey) { archive =>
+          inspected(
+            archive,
+            (entry, payload) =>
+              rows += PlanMerge.Entry(entry.name, payload)
+              Right(())
+            ,
+            (header, body) =>
+              val key = Text.key(header.path)
+              staged
+                .writeChunks(key, receiving(body, header.bytes))
+                .flatMap(_ => staged.sha256(key, fileChunk))
+                .map(Hex.fromFile)
+          ).flatMap { verified =>
+            verified.manifest match
+              case None        => refused(Bundle.Refused.InvalidManifest)
+              case Some(value) =>
+                val captured = rows.result()
+                val opened = new MergePlans.Opened:
+                  def digest: Bundle.Digest = archiveDigest
+                  def manifest: Bundle.Manifest = value
+                  def entries: Vector[PlanMerge.Entry] = captured
+                  def problems: Vector[Problems] = verified.problems
+                  def describe(digest: Bundle.Digest): Either[Problems, Bundle.Blob] =
+                    staged.stat(Text.key(codec.blobPath(digest))).flatMap {
+                      case Some(stat) => Right(Bundle.Blob(digest, Number.bytes(Number.count(stat.size))))
+                      case None       => refused(Bundle.Refused.MissingBlob(digest))
+                    }
+                  def blob[A](blob: Bundle.Blob)(work: (Bundle.Input^ -> Either[Problems, A])^): Either[Problems, A] =
+                    val key = Text.key(codec.blobPath(blob.sha256))
+                    staged.stat(key).flatMap {
+                      case Some(stat) if Number.count(stat.size) == Number.size(blob.bytes) =>
+                        StoredBundles.this.opened(staged, key)(work)
+                      case _ => refused(Bundle.Refused.MissingBlob(blob.sha256))
+                    }
+                  def texts(digests: Set[Bundle.Digest]): Either[Problems, Map[Bundle.Digest, Diff3.Text]] =
+                    digests.toVector.sorted
+                      .foldLeft[Either[Problems, Map[Bundle.Digest, Diff3.Text]]](Right(Map.empty)) { (done, digest) =>
+                        val key = Text.key(codec.blobPath(digest))
+                        for
+                          found <- done
+                          text <-
+                            if staged.exists(key) then staged.read(key).map(value => Some(Text.body(value)))
+                            else Right(None)
+                        yield text.fold(found)(value => found.updated(digest, value))
+                      }
+                work(opened)
+          }
+        }
+      yield result
     }
 
   private def inspected(

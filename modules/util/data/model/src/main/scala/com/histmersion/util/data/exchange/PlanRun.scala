@@ -4,7 +4,7 @@ package util.data.exchange
 import domain.kernel.entity.Id
 import domain.kernel.problem.Problems
 import util.data.registry.Contribution
-import util.identity.Record
+import util.identity.{Record, Tombstone}
 
 trait PlanRun:
   def owner: Contribution.Owner
@@ -16,6 +16,7 @@ trait PlanRun:
   def fragments: Map[Bundle.Digest, Vector[Diff3.Text]] = Map.empty
   def relabels: Map[PlanRelabels.Label, PlanRelabels.Label] = Map.empty
   def identities: Set[Id[Record]] = Set.empty
+  def tombstones: Vector[Tombstone] = Vector.empty
   def projected: Either[Problems, Vector[PlanMerge.Entry]] = Right(Vector.empty)
   def preview: Either[Problems, Vector[PlanMerge.Entry]] = projected
   def skippedAliases: Set[PlanRelabels.Label] = Set.empty

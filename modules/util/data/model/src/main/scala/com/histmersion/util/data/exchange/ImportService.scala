@@ -3,6 +3,7 @@ package util.data.exchange
 
 import domain.kernel.creator.Creator
 import domain.kernel.database.{Transactor, WriteTx}
+import domain.kernel.entity.Id
 import domain.kernel.grant.Granted
 import domain.kernel.problem.Problems
 import util.data.maintenance.Permit
@@ -23,7 +24,14 @@ trait ImportService extends SharedCapability:
   )(using Granted.SettingsWrite): Either[Problems, ImportService.Result]
 
 object ImportService:
-  final case class Result(plan: MergePlanner.Result, applied: Report.Status, preview: Report.Preview)
+  final case class Result(
+      plan: MergePlanner.Result,
+      applied: Report.Status,
+      preview: Report.Preview,
+      digest: Bundle.Digest,
+      blobs: Report.Count,
+      mergeId: Option[Id[History.Merge]]
+  )
 
   private trait Transactions extends SharedCapability:
     def snapshot[A](work: => Either[Problems, A]): Either[Problems, A]
@@ -47,9 +55,20 @@ object ImportService:
       reader: MergePlans.Reader,
       staging: ImportBindings.Staging,
       writers: Vector[ImportBindings.Writer^{W}],
+      modes: ImportBindings.Modes,
+      history: ImportHistory,
       permit: Permit
   ): ImportService^ =
-    new Implementation[W](Transactions.Database(transactor, shared), snapshots, reader, staging, writers, permit)
+    new Implementation[W](
+      Transactions.Database(transactor, shared),
+      snapshots,
+      reader,
+      staging,
+      writers,
+      modes,
+      history,
+      permit
+    )
 
   final private class Implementation[W^](
       transactions: Transactions,
@@ -57,6 +76,8 @@ object ImportService:
       reader: MergePlans.Reader,
       staging: ImportBindings.Staging,
       writers: Vector[ImportBindings.Writer^{W}],
+      modes: ImportBindings.Modes,
+      history: ImportHistory,
       permit: Permit
   ) extends ImportService:
     def importFile(
@@ -67,6 +88,7 @@ object ImportService:
         creator: Creator
     )(using Granted.SettingsWrite): Either[Problems, Result] = permit(Permit.Operation.Bundle) {
       reader.read(input) { opened =>
+        val digest = opened.digest
         val initial = MergePlanner.Request(
           opened.manifest,
           opened.entries,
@@ -82,13 +104,13 @@ object ImportService:
           before <- transactions.snapshot(snapshots.detached(request))
           input <- snapshots.materialized(request, before)
           plan <- MergePlanner.decide(input, resolutions.answers, resolutions.editions)
-          status <-
+          result <-
             if preview == Report.Preview.Preview || plan.problems.nonEmpty || plan.issues.errors.nonEmpty ||
               plan.issues.issues.exists(issue =>
                 issue.issue.severity == PlanQuestions.Severity.Blocking && issue.condition.isEmpty && issue.decision.isEmpty
               ) ||
               plan.needsApply.nonEmpty
-            then Right(Report.Status.Skipped)
+            then Right(Result(plan, Report.Status.Skipped, preview, digest, Report.Count.of(0), None))
             else
               staging.staged(plan, creator, opened) { prepared =>
                 transactions.commit {
@@ -97,11 +119,12 @@ object ImportService:
                     _ <-
                       if before == current then Right(())
                       else Left(NonEmptyVector.one(Bundle.Refused.ConcurrentSnapshot))
-                    _ <- prepared.write[W](writers, creator)
-                  yield Report.Status.Applied
+                    _ <- prepared.write[W](writers, creator, modes)
+                    merge <- history.record(plan, digest, prepared.blobs, creator)
+                  yield Result(plan, Report.Status.Applied, preview, digest, prepared.blobs, merge)
                 }
               }
-        yield Result(plan, status, preview)
+        yield result
       }
     }
 
@@ -111,10 +134,20 @@ object ImportService:
       reader: MergePlans.Reader,
       staging: ImportBindings.Staging,
       writers: Vector[ImportBindings.Writer^{W}],
+      history: ImportHistory,
       permit: Permit
   ) extends ImportService:
     private val service: ImportService^ =
-      new Implementation[W](Transactions.Memory(state), snapshots, reader, staging, writers, permit)
+      new Implementation[W](
+        Transactions.Memory(state),
+        snapshots,
+        reader,
+        staging,
+        writers,
+        ImportBindings.Modes.InMemory(),
+        history,
+        permit
+      )
     def importFile(
         input: Bundle.Input^,
         resolutions: MergePlans.Resolutions,
