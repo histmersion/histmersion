@@ -1,6 +1,9 @@
 //> using scala 3.7.4
 //> using dep org.scalameta:scalameta_2.13:4.15.2
 
+package com.histmersion
+package tools.refactor
+
 import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.{Files, Path}
 
