@@ -48,9 +48,16 @@ final class ResolutionSuite extends FunSuite:
     assertEquals(file.overriddenBy(flags), Resolution(Vector(right, changed), flags.editions, file.bundle))
     assertEquals(file.overriddenBy(Resolution.empty), file)
     assertEquals(Resolution.empty.overriddenBy(file), file)
-    assertEquals(file.forBundle(bundle), Right(MergePlans.Resolutions(file.resolve, file.editions)))
+    assertEquals(file.forBundle(bundle), Right(MergePlans.Resolutions(file.resolve, file.editions, file.bundle)))
     assert(file.forBundle(Id.of[Bundle](UUID(0L, 2L))).isLeft)
     assertEquals(Resolution.empty.forBundle(bundle), Right(MergePlans.Resolutions(Vector.empty, None)))
+
+  test("streamed imports check resolution bundle identity before staging"):
+    val bundle = Id.of[Bundle](UUID(0L, 1L))
+    val selected = MergePlans.Resolutions(Vector.empty, None, Some(bundle))
+    assertEquals(selected.checked(bundle), Right(()))
+    assert(selected.checked(Id.of[Bundle](UUID(0L, 2L))).isLeft)
+    assertEquals(selected.modify(_.bundle).setTo(None).checked(bundle), Right(()))
 
   private def emptyPlan: MergePlanner.Result = MergePlanner
     .decide(MergePlannerSuite.in(Vector.empty), Vector.empty, None)
