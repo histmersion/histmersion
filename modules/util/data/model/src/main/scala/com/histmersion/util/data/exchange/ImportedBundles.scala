@@ -14,16 +14,16 @@ import hearth.kindlings.optics.syntax.*
 
 import scala.caps.SharedCapability
 
-trait ImportService extends SharedCapability:
+trait ImportedBundles extends SharedCapability:
   def importFile(
       input: Bundle.Input^,
       resolutions: MergePlans.Resolutions,
       settings: MergeSettings,
       preview: Report.Preview,
       creator: Creator
-  )(using Granted.SettingsWrite): Either[Problems, ImportService.Result]
+  )(using Granted.SettingsWrite): Either[Problems, ImportedBundles.Result]
 
-object ImportService:
+object ImportedBundles:
   final case class Result(
       plan: MergePlanner.Result,
       applied: Report.Status,
@@ -58,7 +58,7 @@ object ImportService:
       modes: ImportBindings.Modes,
       history: ImportHistory,
       permit: Permit
-  ): ImportService^ =
+  ): ImportedBundles^ =
     new Implementation[W](
       Transactions.Database(transactor, shared),
       snapshots,
@@ -79,7 +79,7 @@ object ImportService:
       modes: ImportBindings.Modes,
       history: ImportHistory,
       permit: Permit
-  ) extends ImportService:
+  ) extends ImportedBundles:
     def importFile(
         input: Bundle.Input^,
         resolutions: MergePlans.Resolutions,
@@ -136,8 +136,8 @@ object ImportService:
       writers: Vector[ImportBindings.Writer^{W}],
       history: ImportHistory,
       permit: Permit
-  ) extends ImportService:
-    private val service: ImportService^ =
+  ) extends ImportedBundles:
+    private val service: ImportedBundles^ =
       new Implementation[W](
         Transactions.Memory(state),
         snapshots,

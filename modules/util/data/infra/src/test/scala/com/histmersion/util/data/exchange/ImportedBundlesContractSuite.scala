@@ -21,7 +21,7 @@ import munit.FunSuite
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicInteger
 
-final class ImportServiceContractSuite extends FunSuite:
+final class ImportedBundlesContractSuite extends FunSuite:
   private enum Twin:
     case Database, Memory
 
@@ -95,7 +95,7 @@ final class ImportServiceContractSuite extends FunSuite:
       val _ = input
       work(new MergePlans.Opened:
         def digest: Bundle.Digest = BundleEncoding.sha256(Vector.empty)
-        def manifest: Bundle.Manifest = ImportServiceContractSuite.this.manifest
+        def manifest: Bundle.Manifest = ImportedBundlesContractSuite.this.manifest
         def entries: Vector[PlanMerge.Entry] = Vector.empty
         def problems: Vector[Problems] = validation
         def describe(digest: Bundle.Digest): Either[Problems, Bundle.Blob] =
@@ -155,7 +155,7 @@ final class ImportServiceContractSuite extends FunSuite:
         reader: MergePlans.Reader,
         staging: ImportBindings.Staging,
         permit: Permit
-    ): ImportService^
+    ): ImportedBundles^
     def owner: Contribution.Owner = Contribution.Owner("probe")
 
   private def history(writing: Writing): ImportHistory = new ImportHistory:
@@ -185,8 +185,8 @@ final class ImportServiceContractSuite extends FunSuite:
         reader: MergePlans.Reader,
         staging: ImportBindings.Staging,
         permit: Permit
-    ): ImportService^ =
-      ImportService.InMemory(memory.cell(()), snapshots, reader, staging, Vector(this), history(writing), permit)
+    ): ImportedBundles^ =
+      ImportedBundles.InMemory(memory.cell(()), snapshots, reader, staging, Vector(this), history(writing), permit)
 
   final private class DatabaseWorld(transactor: Transactor & SharedTransactor, writing: Writing) extends World:
     def count: Either[Problems, Int] = transactor.read(sql"SELECT n FROM import_probe".query[Int].rows.map(_.head))
@@ -206,8 +206,8 @@ final class ImportServiceContractSuite extends FunSuite:
         reader: MergePlans.Reader,
         staging: ImportBindings.Staging,
         permit: Permit
-    ): ImportService^ =
-      ImportService(
+    ): ImportedBundles^ =
+      ImportedBundles(
         transactor,
         transactor,
         snapshots,
@@ -268,7 +268,7 @@ final class ImportServiceContractSuite extends FunSuite:
       .fold(conflict => fail(conflict.toString), identity)
     StoredImports(Vector(preparation), Files.inMemory(Location.Scratch), Bundle.Chunk(4096), registry)
 
-  private def run(service: ImportService^, preview: Report.Preview): Either[Problems, ImportService.Result] =
+  private def run(service: ImportedBundles^, preview: Report.Preview): Either[Problems, ImportedBundles.Result] =
     given Granted.SettingsWrite = Granted.SettingsWrite(Principal.Local)
     service.importFile(input, MergePlans.Resolutions(Vector.empty, None), settings, preview, Creator.unrecorded)
 
