@@ -2569,3 +2569,13 @@ command cases pass. Initial checks exposed the local capture leaking into the re
 issues. The migration row names the proposed session/list/optional-field/diagnostic/CLI/MCP differences
 for owner review; no approval or Kindlings release is requested by this task.
 
+## 51. S7 — stable merge issue schema name
+
+Registering the merge endpoints introduced another schema named `Kind`. The frozen OpenAPI comparison
+caught four references to the existing citation kind shifting from `Kind3` to `Kind4`. Give
+`Merge.Issue.Kind` the explicit encoded name `MergeIssueKind`, so adding merge operations preserves
+the existing schema identifiers. This changes only wire `Merge.scala` and this evidence, under
+`Name the merge issue schema explicitly`. No contract capture or comparison expectation is changed.
+The OpenAPI contract suite now passes all three cases; both wire platforms pass all six suites /
+twenty-one cases after the annotation.
+
