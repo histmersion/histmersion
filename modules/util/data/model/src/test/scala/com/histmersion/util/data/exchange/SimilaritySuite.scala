@@ -67,25 +67,36 @@ final class SimilaritySuite extends FunSuite:
       Fingerprint.Text("repeat repeat repeat")
     )
     check(Prop.forAll(Gen.oneOf(samples), Gen.oneOf(samples)) { (left, right) =>
-      val one = MinHash.Text.sketch(MinHash.Text.lift.carried(left), MinHash.Size(32), MinHash.Shingle(5))
-      val other = MinHash.Text.sketch(MinHash.Text.lift.carried(right), MinHash.Size(32), MinHash.Shingle(5))
+      val one = MinHash.Text
+        .sketch(MinHash.Text.lift.carried(left), MinHash.Size(32), MinHash.Shingle(5), MinHash.Seed(0x9e3779b9))
+      val other = MinHash.Text
+        .sketch(MinHash.Text.lift.carried(right), MinHash.Size(32), MinHash.Shingle(5), MinHash.Seed(0x9e3779b9))
       val order = summon[Ordering[Fingerprint.Similarity]]
       one.minima.size == 32 && one.similarity(one) == Fingerprint.Similarity(1d) &&
       one.similarity(other) == other.similarity(one) &&
       order.gteq(one.similarity(other), Fingerprint.Similarity(0d)) &&
       order.lteq(one.similarity(other), Fingerprint.Similarity(1d)) &&
-      one == MinHash.Text.sketch(MinHash.Text.lift.carried(left), MinHash.Size(32), MinHash.Shingle(5))
+      one == MinHash.Text
+        .sketch(MinHash.Text.lift.carried(left), MinHash.Size(32), MinHash.Shingle(5), MinHash.Seed(0x9e3779b9))
     })
 
   test("sketches of different sizes or missing signatures have no measured overlap"):
     val text = MinHash.Text("one two three four five six")
-    val one = MinHash.Text.sketch(text, MinHash.Size(32), MinHash.Shingle(5))
-    val other = MinHash.Text.sketch(text, MinHash.Size(64), MinHash.Shingle(5))
+    val one = MinHash.Text.sketch(text, MinHash.Size(32), MinHash.Shingle(5), MinHash.Seed(0x9e3779b9))
+    val other = MinHash.Text.sketch(text, MinHash.Size(64), MinHash.Shingle(5), MinHash.Seed(0x9e3779b9))
     assertEquals(one.similarity(other), Fingerprint.Similarity(0d))
     assertEquals(one.similarity(MinHash(Vector.empty)), Fingerprint.Similarity(0d))
-    val empty = MinHash.Text.sketch(text, MinHash.Size(0), MinHash.Shingle(5))
+    val empty = MinHash.Text.sketch(text, MinHash.Size(0), MinHash.Shingle(5), MinHash.Seed(0x9e3779b9))
     assertEquals(empty.minima, Vector.empty)
     assertEquals(empty.similarity(empty), Fingerprint.Similarity(0d))
+
+  test("the injected seed selects deterministic sketch permutations"):
+    val text = MinHash.Text("one two three four five six")
+    val seeded = MinHash.Text.sketch(text, MinHash.Size(32), MinHash.Shingle(5), MinHash.Seed(17))
+    val repeated = MinHash.Text.sketch(text, MinHash.Size(32), MinHash.Shingle(5), MinHash.Seed(17))
+    val different = MinHash.Text.sketch(text, MinHash.Size(32), MinHash.Shingle(5), MinHash.Seed(19))
+    assertEquals(seeded, repeated)
+    assertNotEquals(seeded.minima, different.minima)
 
   test("match weights sum in the declared evidence order"):
     assertEquals(

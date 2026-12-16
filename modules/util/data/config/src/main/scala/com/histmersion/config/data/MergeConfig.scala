@@ -19,7 +19,8 @@ final case class MergeConfig(
     weights: MergeConfig.Weights,
     placeWithinKm: MergeSettings.Km,
     placeOverlapAtLeast: Fingerprint.Similarity,
-    applyWaitSeconds: MergeConfig.Wait
+    applyWaitSeconds: MergeConfig.Wait,
+    minhashSeed: MinHash.Seed
 ) derives ConfigReader:
   def settings: MergeSettings = this.transformInto[MergeSettings]
 

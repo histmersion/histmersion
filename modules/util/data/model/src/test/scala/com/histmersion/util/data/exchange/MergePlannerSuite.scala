@@ -361,7 +361,8 @@ object MergePlannerSuite:
         alias = weight
       ),
       placeWithinKm = MergeSettings.Km(0d),
-      placeOverlapAtLeast = similarity
+      placeOverlapAtLeast = similarity,
+      minhashSeed = MinHash.Seed(0x9e3779b9)
     )
 
   def manifest: Bundle.Manifest = Bundle.Manifest(

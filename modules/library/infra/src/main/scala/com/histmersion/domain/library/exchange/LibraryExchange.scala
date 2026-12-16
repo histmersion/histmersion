@@ -592,7 +592,12 @@ object LibraryExchange:
         request.editions,
         bodies.view
           .mapValues(body =>
-            MinHash.Text.sketch(MinHash.Text.lift.carried(body), request.settings.minhashSize, MinHash.Shingle(5))
+            MinHash.Text.sketch(
+              MinHash.Text.lift.carried(body),
+              request.settings.minhashSize,
+              MinHash.Shingle(5),
+              request.settings.minhashSeed
+            )
           )
           .toMap,
         bodies,

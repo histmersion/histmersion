@@ -11,6 +11,7 @@ final class MergeConfigSuite extends FunSuite:
     auto-merge = 14
     new-at-most = 4
     minhash-size = 64
+    minhash-seed = -1640531527
     finding-near-at-least = 0.6
     finding-within-km = 50
     place-within-km = 5
@@ -49,6 +50,7 @@ final class MergeConfigSuite extends FunSuite:
     assertEquals(settings.autoMerge, MatchWeights.Weight(14d))
     assertEquals(settings.newAtMost, MatchWeights.Weight(4d))
     assertEquals(settings.minhashSize, MinHash.Size(64))
+    assertEquals(settings.minhashSeed, MinHash.Seed(0x9e3779b9))
     assertEquals(settings.findingNearAtLeast, Fingerprint.Similarity(0.6d))
     assertEquals(settings.findingWithinKm, MergeSettings.Km(50d))
     assertEquals(settings.placeWithinKm, MergeSettings.Km(5d))
@@ -66,11 +68,13 @@ final class MergeConfigSuite extends FunSuite:
     val overridden = ConfigFactory
       .parseString("""histmersion.merge {
       minhash-size = 0
+      minhash-seed = 17
       weights.title-fingerprint = 2.5
     }""")
       .withFallback(config)
     val settings = MergeConfig.read(overridden).fold(error => fail(error.toString), identity)
     assertEquals(settings.minhashSize, MinHash.Size(0))
+    assertEquals(settings.minhashSeed, MinHash.Seed(17))
     assertEquals(settings.weights.titleFingerprint, MatchWeights.Weight(2.5d))
     val invalid = ConfigFactory.parseString("histmersion.merge.minhash-size = -1").withFallback(config)
     assert(MergeConfig.read(invalid).isLeft)

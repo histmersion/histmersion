@@ -20,6 +20,7 @@ final class SettingsContractSuite extends FunSuite:
     "histmersion.bundles.max-bytes",
     "histmersion.bundles.record-bytes",
     "histmersion.bundles.manifest-bytes",
+    "histmersion.merge.minhash-seed",
     "histmersion.limits.coverage-reason-chars",
     "histmersion.limits.article-versions",
     "histmersion.limits.article-summary-chars",

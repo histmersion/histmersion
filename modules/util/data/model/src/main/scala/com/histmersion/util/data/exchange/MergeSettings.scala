@@ -13,7 +13,8 @@ final case class MergeSettings(
     findingWithinKm: MergeSettings.Km,
     weights: MatchWeights,
     placeWithinKm: MergeSettings.Km,
-    placeOverlapAtLeast: Fingerprint.Similarity
+    placeOverlapAtLeast: Fingerprint.Similarity,
+    minhashSeed: MinHash.Seed
 ) derives CanEqual
 
 object MergeSettings:

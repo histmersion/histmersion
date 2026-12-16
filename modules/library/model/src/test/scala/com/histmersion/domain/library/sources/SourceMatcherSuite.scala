@@ -105,7 +105,8 @@ final class SourceMatcherSuite extends FunSuite:
     findingWithinKm = MergeSettings.Km(50d),
     weights,
     placeWithinKm = MergeSettings.Km(5d),
-    Fingerprint.Similarity(0.8d)
+    Fingerprint.Similarity(0.8d),
+    minhashSeed = MinHash.Seed(0x9e3779b9)
   )
   private def matcher: Source.Matcher = Source.Matcher(settings, Map.empty)
 

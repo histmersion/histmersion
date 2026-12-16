@@ -107,7 +107,8 @@ final class LibraryPlanningContractSuite extends FunSuite:
       alias = MatchWeights.Weight(8d)
     ),
     placeWithinKm = MergeSettings.Km(5d),
-    Fingerprint.Similarity(0.8d)
+    Fingerprint.Similarity(0.8d),
+    minhashSeed = MinHash.Seed(0x9e3779b9)
   )
 
   private def put: Put = Put(
