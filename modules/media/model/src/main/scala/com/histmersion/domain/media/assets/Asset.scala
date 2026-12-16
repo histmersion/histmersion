@@ -177,6 +177,7 @@ object Asset:
     def provider(provider: Provider, key: Key)(using ReadTx): Either[Problems, Option[Asset]]
     def known(provider: Provider, keys: Vector[Key])(using ReadTx): Either[Problems, Map[Key, Known]]
     def insert(asset: Asset)(using WriteTx): Either[Problems, Asset]
+    def carried(asset: Asset, expected: Option[Revision[Asset]])(using WriteTx): Either[Problems, Unit]
     def retain(asset: Asset)(using WriteTx): Either[Problems, Unit]
     def rewrite(asset: Asset, expected: Revision[Asset])(using WriteTx): Either[Problems, Asset]
     def revise(asset: Asset, expected: Revision[Asset])(using WriteTx): Either[Problems, Asset]

@@ -1,27 +1,54 @@
 package com.histmersion
 package domain.media
 
-import domain.kernel.database.ReadTx
-import domain.kernel.entity.Id
+import domain.kernel.creator.Creator
+import domain.kernel.database.{ReadTx, WriteTx}
+import domain.kernel.entity.{Id, Revision}
+import domain.kernel.grant.Granted
 import domain.kernel.problem.Problems
 import domain.kernel.rights.Licence
-import domain.media.assets.{Asset, Bytes, Mime, Name, NewFigure}
-import domain.media.links.AssetLinkRepo
+import domain.media.assets.{Asset, AssetRepo, Bytes, Mime, Name, NewFigure}
+import domain.media.links.{AssetLink, AssetLinkRepo}
 import domain.media.stored.exchange.AssetLine
 import kernel.boundary.db.{Binary, PeriodDb}
 import kernel.boundary.db.BinaryDb.given
 import kernel.boundary.db.NewtypeDb.given
 import kernel.boundary.geometry.Ewkb
-import util.data.exchange.{Bundle, Carried}
+import util.data.exchange.{Bundle, Carried, Kind}
 import util.database.{DatabaseProblem, Schema}
-import util.database.Sql.rows
+import util.database.Sql.{rows, written}
 import util.database.stored.StoredCreator
-import util.identity.{Origin, Record}
+import util.identity.{Origin, Record, Tombstone}
 import util.nonempty.NonEmptyVector
 
 import com.augustnagro.magnum.sql
 
 final class PostgresMediaExchange extends MediaExchange.Repository:
+  def store(asset: Asset, expected: Option[Revision[Asset]], creator: Creator)(using
+      WriteTx,
+      Granted.SettingsWrite
+  ): Either[Problems, Unit] =
+    val _ = creator
+    AssetRepo().carried(asset, expected)
+  def link(value: AssetLink.Prepared, expected: Option[Bundle.Time], creator: Creator)(using
+      WriteTx,
+      Granted.SettingsWrite
+  ): Either[Problems, Unit] =
+    val _ = creator
+    AssetLinkRepo().store(value, expected)
+  def remove(value: Tombstone, expected: Bundle.Time, creator: Creator)(using
+      WriteTx,
+      Granted.SettingsWrite
+  ): Either[Problems, Unit] =
+    val _ = creator
+    val count =
+      if value.kind == Kind.Asset.record then
+        sql"DELETE FROM assets WHERE uid = ${value.record} AND updated_at = $expected".update.written
+      else if value.kind == Kind.AssetLink.record then
+        sql"DELETE FROM asset_links WHERE uid = ${value.record} AND updated_at = $expected".update.written
+      else 0
+    Either.cond(count == 1, (), NonEmptyVector.one(Bundle.Refused.ConcurrentSnapshot))
+
   private type Columns = (
       (Id[Record], Id[Origin], Asset.Source, Name),
       (Mime, Bundle.Digest, Bundle.Bytes, Option[NewFigure.Width]),

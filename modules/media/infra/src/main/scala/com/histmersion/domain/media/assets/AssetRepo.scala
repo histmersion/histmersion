@@ -5,11 +5,13 @@ import domain.kernel.database.{ReadTx, WriteTx}
 import domain.kernel.entity.{Id, Revision}
 import domain.kernel.problem.Problems
 import domain.kernel.rights.{Attribution, Licence}
+import domain.media.MediaExchange
 import domain.media.assets.stored.AssetRow
 import kernel.boundary.db.Binary
 import kernel.boundary.db.BinaryDb.given
 import kernel.boundary.db.NewtypeDb.given
 import kernel.boundary.db.TextArrayDb.given
+import util.data.exchange.Bundle
 import util.database.Sql.{rows, written}
 import util.database.stored.StoredCreator
 import util.nonempty.NonEmptyVector
@@ -118,6 +120,29 @@ final private[histmersion] class AssetRepo extends Asset.Repository:
     Either
       .cond(attempted(asset) == 1, (), NonEmptyVector.one(Asset.Problem.Conflict(asset.uid)))
       .flatMap(_ => saved(asset.uid))
+
+  def carried(asset: Asset, expected: Option[Revision[Asset]])(using WriteTx): Either[Problems, Unit] =
+    for
+      held <- find(asset.uid)
+      _ <- Either.cond(held.map(_.revision) == expected, (), NonEmptyVector.one(Bundle.Refused.ConcurrentSnapshot))
+      _ <- Either.cond(
+        held.forall(_.origin match
+          case Asset.Origin.Source(_, _, _)      => true
+          case Asset.Origin.Provider(_, _, _, _) => false),
+        (),
+        NonEmptyVector.one(Bundle.Refused.InvalidPage)
+      )
+      incoming = held.fold(asset)(old => MediaExchange.carried(existing = old, incoming = asset))
+      _ <- expected match
+        case None           => insert(incoming).map(_ => ())
+        case Some(revision) => rewrite(incoming, revision).map(_ => ())
+      _ <- incoming.origin match
+        case Asset.Origin.Provider(_, _, _, _) => Left(NonEmptyVector.one(Bundle.Refused.InvalidPage))
+        case Asset.Origin.Source(source, _, _) =>
+          val _ =
+            sql"UPDATE assets SET citekey = $source, origin = ${incoming.provenance.origin}, updated_at = ${incoming.provenance.updated} WHERE uid = ${incoming.uid}".update.written
+          Right(())
+    yield ()
 
   def retain(asset: Asset)(using WriteTx): Either[Problems, Unit] =
     Either.cond(attempted(asset) == 0, (), NonEmptyVector.one(Asset.Problem.Conflict(asset.uid)))
