@@ -3116,3 +3116,119 @@ Deleting this continuation's scratch with `rm -rf -- target/m8-s8` is attempted 
 Automatic approval review rejects both the normal command and the escalated retry with
 `approval request failed`, without a further reason. The directory remains; no alternative
 deletion method is used. Normal generated build/proof/check outputs are retained.
+
+## 57. S8 — compiled import coordination and staged owner writes (2026-12-16)
+
+The skeleton's capture failure in §§55–56 is resolved. Capability collections remain inside
+`map` and `foldLeft`; preparation produces immutable batches, and database dispatch receives
+its writer collection only inside the staged callback. No rule, classification, dependency
+edge, canary or enforcement file changes.
+
+Signed commits:
+
+- `ab875f3c6f`, `Separate import preparation from database dispatch`: `ImportBindings.scala`,
+  `StoredImports.scala` and `ImportBindingsSuite.scala`. The storage fixture uses
+  `Files.inMemory(Location.Scratch)`; the skeleton compiles and its test passes.
+- `2ae6781938`, `Coordinate staged imports with snapshot rechecks and rollback`: the import
+  service and memory twin, streamed blob access, detached snapshot equality and coordinator
+  contracts.
+- `3ee7dd267a`, `Publish staged originals and record import history atomically`: the fifteen
+  changed util-data files. Grouped reservations validate and publish streamed originals,
+  remove newly published files on refusal, and retain pre-existing originals. Dispatch
+  follows the registry's stages with the importing transaction flag. The archive digest is
+  computed from bounded temporary storage. History and foreign-to-local ledger writes join
+  the owner transaction; the memory implementation rolls them back with owner changes.
+- `c72107be70`, `Add a scoped rename for bundle import concepts`, and `9beac3d05d`,
+  `Place the import rename tool in its refactor namespace`: the syntax refactor and its
+  before/after fixture, committed separately from its product changes. The fixture checks
+  owned namespaces, unrelated media imports, string literals and idempotence.
+- `aeaa241807`, `Distinguish bundle coordination from media imports`: the coordinator and
+  its contract are now `ImportedBundles` and `ImportedBundlesContractSuite`.
+
+Focused coordinator validation passes on database and memory: six staging cases, twelve
+service cases, six history cases and five stored-report cases. This covers successful apply,
+dry run, invalid input, changed snapshots, writer refusal, final-history refusal, rollback,
+admission release, unchanged reimport, local-instance imports, digest failure and preservation
+of existing originals. The source port's additional four database/memory cases also pass.
+
+The current owner changes are staged, uncommitted implementation work. Their proposed commit
+groups are:
+
+| proposed subject | files relative to `modules/` |
+|---|---|
+| `Prepare library rows and originals for coordinated imports` | library `exchange/LibraryImports.scala`; sources `Source.scala`, `SourceService.scala`, `SourceExchange.scala`, `PostgresSourceRepository.scala`, `CarriedSourceContractSuite.scala`; acquisition `Assessment.scala`, `AssessmentService.scala`, `PostgresAssessmentRepository.scala`, `AssessmentServiceContract.scala`; server `IdentitySources.scala` |
+| `Prepare research rows for coordinated imports` | research `data/ResearchImports.scala`, `articles/ArticleExchange.scala`, `articles/PostgresArticleExchange.scala` |
+| `Prepare automation rows for coordinated imports` | automation `data/AutomationImports.scala`, `goals/GoalService.scala`, `goals/PostgresGoalRepository.scala`, `worklists/QueueService.scala`, `worklists/PostgresQueueRepository.scala` |
+| `Prepare media rows for coordinated imports` | media `data/MediaImports.scala`, `MediaExchange.scala`, `PostgresMediaExchange.scala`, `assets/Asset.scala`, `assets/AssetRepo.scala`, `links/AssetLinkRepo.scala`, `links/MediaReferences.scala` |
+| `Prepare identity rows for coordinated imports` | server `data/IdentityImports.scala`, `data/IdentityContribution.scala` |
+
+S8 is incomplete. Catalogue preparation and dispatch, assembled production and memory import
+services, and direct/kept REST, MCP and CLI operations are absent. The staged owner adapters
+do not establish full carried-row parity: derived finding placement, cross-owner rename
+revisions and the remaining owner effects still need executable comparison. The assessment
+model now retains the carried retraction flag independently of its verdict. Its focused
+database/memory validation passes together with the carried source port: three suites,
+ten cases.
+
+No frozen S8 answer is claimed as matched through a public operation. The two import attempt
+annotations point here instead of the resolved capture block; every ledger status, section
+hash, artifact and dependency remains unchanged. No frozen answer or snapshot is re-recorded.
+
+The first broad validation passes util-data (40 suites / 231 cases), library (69 / 496),
+research (44 / 328), automation model (3 / 4) and media (28 / 111), before the later focused
+service additions. Server compilation initially reports the missing `IdentitySources.carried`
+forwarder and passes after adding it. The ensuing complete server test run aborts with
+`Forked test process exited with code 134`. The macOS crash report shows `EXC_CRASH`,
+`SIGABRT` and `___RegisterApplication_block_invoke` in AWT application registration. CLI,
+architecture and root test compilation are not reached in that run. Subsequent validation
+uses the pinned JDK and headless AWT for the server suite.
+
+The independent check then passes CLI (19 suites / 112 cases) and fails architecture with
+`[E-CONCEPT] ImportService is defined twice among the model parts` and
+`[E-CONCEPT] Imports is defined twice among the infra parts`. The existing media import
+service keeps its name. The coordinator becomes `ImportedBundles`; owner bindings become
+`LibraryImports`, `ResearchImports`, `AutomationImports` and `MediaImports`. These are distinct
+concepts with distinct names; no architecture rule or classification changes. A fresh complete
+validation starts after the rename.
+
+That complete run exits successfully with `JAVA_TOOL_OPTIONS=-Djava.awt.headless=true`, the
+pinned JDK and only test databases on port 55473:
+
+| check | final result on the current working tree |
+|---|---|
+| util-data model and infra suites | pass: 40 suites / 233 cases |
+| library model and infra suites | pass: 70 suites / 502 cases |
+| research model and infra suites | pass: 44 suites / 328 cases |
+| automation model and infra suites | pass: 3 suites / 4 cases; infra has no test suites |
+| media model and infra suites | pass: 28 suites / 111 cases |
+| server suites | pass: 185 suites / 1,655 cases; the optional real-converter case is disabled by its fixture default |
+| CLI suites | pass: 19 suites / 112 cases |
+| architecture suites | pass: 12 suites / 24 cases, including `E-CONCEPT` |
+| root `Test/compile` | pass |
+| staged format script | pass, including the rejection canary |
+| import audit | pass: 45 changed Scala files, zero changes required |
+| rename-tool fixture | pass after placing the entry point in its refactor namespace |
+
+The optional converter case is controlled by `HISTMERSION_TEST_CONVERTER`, independently of
+headless AWT. An additional command enables the existing clone-local converter and passes
+with `SharedTransactionScopeSuite` (two suites / three cases), then passes in isolation
+(one suite / one case). Neither focused run fails or ignores a case. This exercises the
+remaining server case without claiming that the first server invocation enabled it.
+
+The commit objects contain PGP signatures. `git verify-commit HEAD` cannot read the GPG trust
+database in the sandbox (`Operation not permitted`); automatic approval review rejects the
+escalated verification with `approval request failed`. No trust or signing configuration is
+changed to bypass that refusal.
+
+Requested cleanup of `target/m8-s8` and this continuation's `target/s8-*.log` files is rejected
+by automatic approval review with `approval request failed`. They remain; no alternative
+deletion mechanism is used. Stopping the stray formatter from the earlier wrong-JDK launch
+is also rejected by automatic approval review. Neither that process nor GPG trust settings
+is modified through another mechanism.
+
+The range scan `gitleaks git --config .gitleaks.toml --log-opts='next-base..HEAD' --redact
+--no-banner` passes before the final evidence commit; its final-head result is reported with
+the head. Ledger comparison confirms 318 `same` sections and 195 S8 `notYet` sections, with
+only the two attempt annotations changed. No branch is pushed. There is no remaining
+compiler or architecture-rule blocker in this working tree, and no rule change is requested
+from the owner. The new migration §6 row remains proposed.
