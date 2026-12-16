@@ -1,0 +1,16 @@
+package com.histmersion
+package domain.catalogue.places
+
+object Sample:
+  def imported() =
+    val creator = StoredCreator.write(value)
+    val first = sql"INSERT INTO places VALUES ($creator)".update.written.map(_ => ())
+    for
+      _ <- sql"DELETE FROM places".update.written
+      _ <- other.written.map(_ => ())
+    yield first
+  def unrelated() = sql"DELETE FROM places".update.written.map(_ => ())
+
+package elsewhere:
+  object Sample:
+    def imported() = StoredCreator.write(value)
