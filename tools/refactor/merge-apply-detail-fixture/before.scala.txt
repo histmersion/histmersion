@@ -1,0 +1,6 @@
+val detail = JobDetail(
+  media = Some(existing),
+  planHash = None,
+  vacuum = None
+)
+val unrelated = Other(media = None, planHash = None)
