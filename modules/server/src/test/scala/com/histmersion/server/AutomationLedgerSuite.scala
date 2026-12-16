@@ -5,7 +5,7 @@ import hearth.kindlings.optics.syntax.*
 import munit.FunSuite
 
 final class AutomationLedgerSuite extends FunSuite:
-  test("the 21 original answers retain their byte hashes and source pin"):
+  test("the 21 current master answers retain their byte hashes and source pin"):
     val manifest = AutomationLedger.manifest
     assertEquals(manifest.master, "411ba5c21f77bb722d9e4423279904fb4d9ef256")
     assertEquals(manifest.answers.size, 21)
@@ -15,11 +15,11 @@ final class AutomationLedgerSuite extends FunSuite:
       assertEquals(text.linesIterator.size, answer.lines, answer.answer)
     }
 
-  test("all 191 exact run blocks have one owner and their original ordered section digest"):
+  test("all 194 exact run blocks have one owner and their ordered section digest"):
     val sections = AutomationLedger.sections
     assertEquals(sections.map(section => section.answer -> section.test).distinct.size, sections.size)
     val runs = sections.filter(_.answer.startsWith("automation/runs/"))
-    assertEquals(runs.size, 191)
+    assertEquals(runs.size, 194)
     AutomationLedger.manifest.answers.filter(_.answer.startsWith("automation/runs/")).foreach { answer =>
       val blocks = AutomationLedger.blocks(DataOracle.resource(answer.resource))
       val owned = runs.filter(_.answer == answer.answer)
@@ -30,7 +30,7 @@ final class AutomationLedgerSuite extends FunSuite:
       assert(section.owner.matches("S\\d+"), section.test)
       assert(section.prerequisites.nonEmpty, section.test)
       assertEquals(section.state, "notYet")
-      assertEquals(section.capture, "notRun")
+      assert(Set("notRun", "partial", "drift").contains(section.capture), section.test)
       assert(section.artifacts.nonEmpty, section.test)
     }
 

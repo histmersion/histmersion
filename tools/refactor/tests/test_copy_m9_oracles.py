@@ -23,7 +23,7 @@ class CopyM9OraclesTest(unittest.TestCase):
         contents, answers, ledger = M9.generated()
         self.assertEqual(len(answers), 21)
         runs = [row for row in ledger if row["answer"].startswith("automation/runs/")]
-        self.assertEqual(len(runs), 191)
+        self.assertEqual(len(runs), 194)
         self.assertEqual(len({(row["answer"], row["test"]) for row in ledger}), len(ledger))
         self.assertTrue(all(row["state"] == "notYet" and row["capture"] == "notRun" for row in ledger))
         for answer in answers:
@@ -39,13 +39,18 @@ class CopyM9OraclesTest(unittest.TestCase):
         self.assertEqual(M9.dependencies("S9"), [f"S{index}" for index in range(9)])
         self.assertEqual(M9.dependencies("S13"), [f"S{index}" for index in range(13)])
 
-    def test_fresh_only_cases_are_assigned_without_creating_frozen_expectations(self):
+    def test_additional_cases_have_the_owner_selected_current_master_reference(self):
         contents, _, _ = M9.generated()
         import json
         fresh = json.loads(contents[M9.OUTPUT + "fresh-tests.json"])["tests"]
         self.assertEqual(len(fresh), 3)
         self.assertEqual({row["owner"] for row in fresh}, {"S9", "S12", "S13"})
-        self.assertTrue(all(row["reference"] == "absent" and row["state"] == "notYet" for row in fresh))
+        self.assertTrue(all(row["reference"] == "current master" and row["state"] == "notYet" for row in fresh))
+
+    def test_encoding_refuses_run_tokens_before_the_write(self):
+        token = "hmrt_" + "0123456789abcdef" * 4
+        with self.assertRaisesRegex(ValueError, "unredacted"):
+            M9.encoded(dict(answer="HISTMERSION_RUN_TOKEN=" + token))
 
 
 if __name__ == "__main__":

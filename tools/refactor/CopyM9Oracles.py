@@ -49,7 +49,14 @@ def encoded(value):
         if isinstance(item, (list, tuple)):
             return "[" + ",".join(map(render, item)) + "]"
         return json.dumps(item, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
-    return (render(value) + "\n").encode()
+    try:
+        text = json.dumps(value, ensure_ascii=False, separators=(",", ":"), allow_nan=False, sort_keys=True)
+    except TypeError:
+        text = render(value)
+    result = (text + "\n").encode()
+    if re.search(rb"hmrt_[0-9a-fA-F]+", result):
+        raise ValueError("refusing to write an unredacted capture run token")
+    return result
 
 
 def dependencies(owner):
@@ -120,12 +127,26 @@ def generated():
     paths += [RESOURCES + "oracle/registries/engine.txt", RESOURCES + "contract/toolbox.json"]
     if len(paths) != 21:
         raise ValueError("master automation answer inventory changed")
+    decision = ROOT / OUTPUT / "reference-decision.json"
+    refreshed = decision.is_file()
+    reference_hashes = {}
+    if refreshed:
+        selected = json.loads(decision.read_text())
+        if selected["master"] != PIN or selected["owner"] != "current master is the reference for M9":
+            raise ValueError("M9 reference decision does not select the pinned current master")
+        reference_hashes = {entry["path"]: entry["sha256"] for entry in selected["answers"]}
+    fresh_owners = {(f"automation/runs/{Path(source).stem}.txt", name): owner
+                    for source, owner, _, name in FRESH_TESTS}
     contents, answers, ledger = {}, [], []
     observed = set()
     for source in sorted(paths):
         answer = source.removeprefix(RESOURCES).removeprefix("oracle/")
-        data = git("show", f"{PIN}:{source}")
         destination = RESOURCES + "oracle/m9/frozen/" + answer
+        data = (ROOT / destination).read_bytes() if refreshed else git("show", f"{PIN}:{source}")
+        if re.search(rb"hmrt_[0-9a-fA-F]+", data):
+            raise ValueError("refusing to write an unredacted capture run token")
+        if refreshed and reference_hashes.get(answer) != sha256(data):
+            raise ValueError(f"owner-selected current-master answer differs: {answer}")
         contents[destination] = data
         answers.append(dict(answer=answer, source=source, resource=destination.removeprefix(RESOURCES + "oracle/"),
                             sha256=sha256(data), lines=len(data.splitlines())))
@@ -134,7 +155,7 @@ def generated():
         for label, line, block in blocks:
             if is_run:
                 key = (answer, label)
-                owner = owners[key]
+                owner = (owners | fresh_owners)[key]
                 observed.add(key)
                 suite = Path(answer).stem
             else:
@@ -144,8 +165,10 @@ def generated():
             ledger.append(dict(answer=answer, test=label, line=line, sha256=sha256(block), owner=owner,
                                prerequisites=dependencies(owner), suite=suite, state="notYet",
                                requests=[], artifacts=[sha256(data)], capture="notRun"))
-    if observed != set(owners):
+    if observed != set(owners) | (set(fresh_owners) if refreshed else set()):
         raise ValueError("ownership does not equal master's exact test names")
+    if refreshed and set(reference_hashes) != {entry["answer"] for entry in answers}:
+        raise ValueError("owner-selected answer inventory differs")
     contents[OUTPUT + "answers.json"] = encoded(dict(master=PIN, answers=answers))
     contents[OUTPUT + "ledger.jsonl"] = b"".join(encoded(row) for row in ledger)
     fresh = []
@@ -159,7 +182,9 @@ def generated():
             raise ValueError("a fresh-only case already has a frozen answer")
         fresh.append(dict(suite=suite, test=name, source=source, source_sha256=sha256(data), owner=owner,
                           contribution=contribution, prerequisites=dependencies(owner), state="notYet",
-                          capture="notRun", reference="absent", decision="Q4 pending"))
+                          capture="recorded" if refreshed else "notRun",
+                          reference="current master" if refreshed else "absent",
+                          decision="Owner 2026-12-16: current master is the M9 reference" if refreshed else "Q4 pending"))
     contents[OUTPUT + "fresh-tests.json"] = encoded(dict(master=PIN, tests=fresh))
     resources = git("ls-tree", "-r", "--name-only", PIN, "agents", "skills", "plugin", "docs/writing-guide.md").decode().splitlines()
     contents[OUTPUT + "definition-inputs.json"] = encoded(dict(master=PIN, files=[
@@ -180,7 +205,8 @@ def run(check):
             if path.exists() and "/frozen/" in name and path.read_bytes() != data:
                 raise ValueError(f"refusing to overwrite a frozen answer: {name}")
             path.write_bytes(data)
-    print(f"M9: {len(answers)} frozen answers, {len(ledger)} uniquely owned sections, 191 exact run blocks")
+    runs = sum(row["answer"].startswith("automation/runs/") for row in ledger)
+    print(f"M9: {len(answers)} answers, {len(ledger)} uniquely owned sections, {runs} exact run blocks")
 
 
 if __name__ == "__main__":

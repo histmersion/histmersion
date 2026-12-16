@@ -48,11 +48,16 @@ object AutomationLedger:
     )
 
   def sections: Vector[Section] =
+    val captures = DataOracle.array(DataOracle.json(DataOracle.resource("m9/evidence.json")), "captures")
     DataOracle
       .resource("m9/ledger.jsonl")
       .linesIterator
       .map { line =>
         val entry = DataOracle.json(line)
+        val evidence = captures.find(record =>
+          DataOracle.text(record, "answer") == DataOracle.text(entry, "answer") &&
+            DataOracle.text(record, "test") == DataOracle.text(entry, "test")
+        )
         Section(
           DataOracle.text(entry, "answer"),
           DataOracle.text(entry, "test"),
@@ -62,9 +67,9 @@ object AutomationLedger:
           strings(entry, "prerequisites"),
           DataOracle.text(entry, "suite"),
           DataOracle.text(entry, "state"),
-          strings(entry, "requests"),
-          strings(entry, "artifacts"),
-          DataOracle.text(entry, "capture")
+          evidence.fold(strings(entry, "requests"))(strings(_, "requests")),
+          strings(entry, "artifacts") ++ evidence.toVector.flatMap(strings(_, "artifacts")),
+          evidence.fold(DataOracle.text(entry, "capture"))(DataOracle.text(_, "capture"))
         )
       }
       .toVector

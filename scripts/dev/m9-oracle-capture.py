@@ -20,6 +20,16 @@ def sha256(data):
     return hashlib.sha256(data).hexdigest()
 
 
+def index(entries):
+    return [dict(path=path, sha256=value) for path, value in sorted(entries.items())]
+
+
+def compare(expected, actual):
+    return dict(passing=expected == actual,
+                actual_sha256=sha256(actual.encode()),
+                expected_sha256=sha256(expected.encode()) if expected is not None else None)
+
+
 def target(url):
     parsed = urlparse(url.removeprefix("jdbc:"))
     if (parsed.scheme != "postgresql" or parsed.hostname != "127.0.0.1" or parsed.port != 55473
@@ -69,16 +79,19 @@ def run(tree, output, url, pg, jdk, only):
         raise ValueError("capture requires a fresh dedicated test database")
     subprocess.run([str(pg / "createdb"), "-h", "127.0.0.1", "-p", "55473", "-U", "histmersion", name], check=True)
     output.mkdir(parents=True)
+    (output / "tmp").mkdir()
     env = os.environ | dict(JAVA_HOME=str(jdk), PATH=str(jdk / "bin") + os.pathsep + os.environ["PATH"],
                             HISTMERSION_TEST_DB_URL=url, HISTMERSION_TEST_DB_REQUIRED="1",
                             HISTMERSION_TEST_FORKS="1", HISTMERSION_TEST_GROUPS_SERVER="1",
                             HISTMERSION_ORACLE_RUNS="1", HISTMERSION_UPDATE_ORACLE="0",
                             HISTMERSION_UPDATE_CONTRACT="0", HISTMERSION_UPDATE_TRAFFIC="0", HISTMERSION_M9_CAPTURE_DIR=str(output),
                             HISTMERSION_DB_USER="histmersion", HISTMERSION_DB_PASS="histmersion",
-                            HISTMERSION_TEST_DB_USER="histmersion", HISTMERSION_TEST_DB_PASS="histmersion")
+                            HISTMERSION_TEST_DB_USER="histmersion", HISTMERSION_TEST_DB_PASS="histmersion",
+                            TMPDIR=str(output / "tmp"))
     _, _, ledger = tool("CopyM9Oracles").generated()
     names = {row["suite"] for row in ledger}
     names |= {"AgentGeneratorSuite", "PromptTrimSuite", "CliClientsSuite", "CodexHomeSuite", "AiTrafficSuite", "AiProvidersSuite"}
+    names |= {"ClaudeCodeSuite", "CliProcessSuite", "RunTokensClockSuite"}
     sources = subprocess.check_output(["git", "-C", str(tree), "ls-tree", "-r", "--name-only", PIN,
                                        "modules/server/src/test/scala"], text=True).splitlines()
     suites = []
@@ -101,19 +114,21 @@ def run(tree, output, url, pg, jdk, only):
     fixtures = {name: sha256((tree / name).read_bytes()) for name in tool("InstrumentM9Capture").EDITS}
     fixtures.update({str(path.relative_to(tree)): sha256(path.read_bytes())
                      for path in (tree / "modules/server/src/test/scala/com/histmersion/server/agents").glob("M9*.scala")})
-    (output / "inputs.json").write_text(json.dumps(dict(master=PIN, command=command, source_hashes=fingerprints, fixture_hashes=fixtures,
+    (output / "inputs.json").write_text(json.dumps(dict(master=PIN, command=command, source_hashes=index(fingerprints), fixture_hashes=index(fixtures),
                                                        url_guard="127.0.0.1:55473/*_test", update=False), sort_keys=True) + "\n")
     with (output / "master.log").open("w") as log:
         result = subprocess.run(["sbt", "--server", "-batch", "-J-Xmx8g", command], cwd=tree, env=env, stdout=log,
                                 stderr=subprocess.STDOUT, timeout=3600)
     (output / "exit.json").write_text(json.dumps(dict(exit=result.returncode)) + "\n")
-    print(f"M9 master comparisons exited {result.returncode}; frozen answers unchanged")
+    print(f"M9 master assertions exited {result.returncode}; transcript comparisons run at finalize")
     return result.returncode
 
 
-def events(output):
+def events(output, kinds=None):
     for path in sorted(output.glob("event-*.json")):
         row = json.loads(path.read_text())
+        if kinds is not None and row["kind"] not in kinds:
+            continue
         body = (output / (row["body"]["sha256"] + ".json")).read_bytes()
         if sha256(body) != row["body"]["sha256"] or len(body) != row["body"]["bytes"]:
             raise ValueError("capture event artifact failed its digest")
@@ -130,7 +145,7 @@ def finalize(tree, output, pg):
     expected_runs = [row for row in ledger if row["answer"].startswith("automation/runs/") and row["suite"] in selected_names]
     discrepancies, captured, states, supporting = [], [], [], []
     toolchains = {}
-    for database in sorted({event["value"] for event in events(output) if event["kind"] == "database"}):
+    for database in sorted({event["value"] for event in events(output, {"database"})}):
         target(f"jdbc:postgresql://127.0.0.1:55473/{database}")
         query = """SELECT json_build_object('server', current_setting('server_version'),
           'extensions', (SELECT jsonb_object_agg(extname, extversion) FROM pg_extension),
@@ -162,7 +177,7 @@ def finalize(tree, output, pg):
                                            actual_sha256=sha256(actual.encode()), expected_sha256=None))
                 continue
             expected = block.decode().split("\n", 1)[1].strip()
-            same = expected == actual
+            same = compare(expected, actual)["passing"]
             captured.append(dict(answer=answer, test=event["test"], passing=same, artifact=event["body"]["sha256"]))
             if not same:
                 diff = "\n".join(difflib.unified_diff(expected.splitlines(), actual.splitlines(),
@@ -202,22 +217,26 @@ def finalize(tree, output, pg):
     result["limitations"] = [
         "Original comparisons and captured artifacts do not execute next's production services.",
         "Clock and identity inputs are not yet independently taped at every master boundary.",
+        "HTTP records do not yet cover every provider SPI/factory/generation boundary.",
         "Fake runtime files capture scripted streams; a complete ordered process-boundary tape is still required.",
+        "Corpus/blob/home file boundaries still need complete ordered raw-byte capture.",
     ]
-    result["instrumentation"] = {str(path.relative_to(ROOT)): sha256(path.read_bytes())
+    result["instrumentation"] = index({str(path.relative_to(ROOT)): sha256(path.read_bytes())
                                  for path in [ROOT / "tools/refactor/InstrumentM9Capture.py",
                                               ROOT / "scripts/dev/m9-oracle-capture.py",
-                                              *sorted((ROOT / "scripts/dev/m9").glob("*.scala"))]}
+                                              *sorted((ROOT / "scripts/dev/m9").glob("*.scala"))]})
     result["fixture_diff_sha256"] = sha256(subprocess.check_output(["git", "-C", str(tree), "diff", "--binary"]))
     roots = ["agents", "skills", "plugin", "db", "modules/config/src/main", "modules/core/src/main",
              "modules/server/src/main/scala/com/histmersion/domain/automation",
              "modules/server/src/main/scala/com/histmersion/server/agents", "docs/research-writing.md",
              ".sdkmanrc", "project/build.properties", "build.sbt", "scripts/bundle/graalvm-pins.txt"]
     canonical = subprocess.check_output(["git", "-C", str(tree), "ls-tree", "-r", "--name-only", PIN, *roots], text=True)
-    result["canonical_inputs"] = {name: sha256((tree / name).read_bytes()) for name in canonical.splitlines()}
+    result["canonical_inputs"] = index({name: sha256((tree / name).read_bytes()) for name in canonical.splitlines()})
     (output / "report.json").write_bytes(frozen.encoded(result))
     (output / "state-digests.json").write_bytes(frozen.encoded(states))
-    print(f"M9 report: {len(captured)}/{len(expected_runs)} run blocks, {len(discrepancies)} discrepancies; owner review required for drift")
+    print(f"M9 report: {len(captured)}/{len(expected_runs)} run blocks, {len(discrepancies)} discrepancies")
+    return bool(discrepancies or result["missing"] or any(
+        int(report[field] or 0) for report in reports for field in ("failures", "errors", "skipped")))
 
 
 if __name__ == "__main__":
@@ -232,4 +251,4 @@ if __name__ == "__main__":
     args = parser.parse_args()
     if args.action == "run":
         raise SystemExit(run(args.tree, args.output, args.url, args.pg, args.jdk, args.only))
-    finalize(args.tree, args.output, args.pg)
+    raise SystemExit(finalize(args.tree, args.output, args.pg))

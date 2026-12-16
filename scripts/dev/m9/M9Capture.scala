@@ -12,6 +12,7 @@ import sttp.ai.core.agent.{AgentFailure, AgentResponse, AgentResult}
 import sttp.ai.core.agent.testing.RecordedRequest
 
 import java.net.URI
+import java.nio.ByteBuffer
 import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.{Files, Path, StandardOpenOption}
 import java.security.MessageDigest
@@ -26,6 +27,39 @@ object M9Capture:
   private val context = InheritableThreadLocal[(String, String)]()
   private val directory = Path.of(sys.env("HISTMERSION_M9_CAPTURE_DIR"))
   private val roots = TrieMap.empty[Path, (String, String)]
+  private val runToken = "hmrt_[0-9a-fA-F]+".r
+  private val credential =
+    "(?i)((?:[a-z_]*(?:token|secret|password)|(?:api|secret|access)[_-]?key|authorization)[\\\\\"]*\\s*[:=]\\s*[\\\\\"]*)([^\\s\\\"\\\\,}]+)".r
+  private val bearer = "(?i)Bearer\\s+(?!REDACTED\\b)[a-z0-9._~+/-]+".r
+  private val providerKey = "\\bsk-[a-zA-Z0-9_-]+".r
+
+  def redact(value: String): String =
+    val runs = runToken.replaceAllIn(value, "REDACTED")
+    val headers = bearer.replaceAllIn(runs, "REDACTED")
+    val fields = credential.replaceAllIn(headers, matched => matched.group(1) + "REDACTED")
+    providerKey.replaceAllIn(fields, "REDACTED")
+
+  private def secretKey(key: String): Boolean =
+    val normalized = key.toLowerCase(java.util.Locale.ROOT).replaceAll("[-_]", "")
+    Set("key", "apikey", "xapikey", "authorization", "password", "secret").contains(normalized) ||
+    normalized.endsWith("apikey") || normalized.endsWith("secretkey") || normalized.endsWith("accesskey") ||
+    normalized.endsWith("token") || normalized.endsWith("tokenhash") ||
+    normalized.endsWith("secret") || normalized.endsWith("password")
+
+  def redactJson(value: Json): Json = value match
+    case Json.Str(text)                                                                 => Json.fromString(redact(text))
+    case Json.Arr(values) if values.size == 2 && values.head.asString.exists(secretKey) =>
+      Json.arr(values.head, Json.fromString("REDACTED"))
+    case Json.Arr(values) => Json.fromValues(values.map(redactJson))
+    case Json.Obj(fields) =>
+      Json.fromJsonObject(JsonObject.fromIterable(fields.fields.map { (key, entry) =>
+        key -> (if secretKey(key) then Json.fromString("REDACTED") else redactJson(entry))
+      }))
+    case other => other
+
+  def safe(value: String): String =
+    require(redact(value) == value, "refusing to write a capture credential")
+    value
 
   def guard(url: String): Unit =
     require(url.matches("jdbc:postgresql://127\\.0\\.0\\.1:55473/[a-z0-9_]+_test"), "unsafe M9 capture database")
@@ -43,7 +77,7 @@ object M9Capture:
     MessageDigest.getInstance("SHA-256").digest(bytes).map(byte => f"${byte & 0xff}%02x").mkString
 
   private def artifact(value: String): Json =
-    val bytes = value.getBytes(UTF_8)
+    val bytes = safe(redact(value)).getBytes(UTF_8)
     val digest = hash(bytes)
     val destination = directory.resolve(s"$digest.json")
     val _ = Files.write(destination, bytes, StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING)
@@ -53,7 +87,9 @@ object M9Capture:
     RawJson.parse(writeToString(input)).fold(error => throw IllegalStateException(error.toString), identity)
 
   private def bytes(input: Array[Byte]): Json =
-    Json.obj("base64" -> Json.fromString(java.util.Base64.getEncoder.encodeToString(input)))
+    val text = UTF_8.newDecoder().decode(ByteBuffer.wrap(input)).toString
+    val clean = safe(redact(text)).getBytes(UTF_8)
+    Json.obj("base64" -> Json.fromString(java.util.Base64.getEncoder.encodeToString(clean)))
 
   def model[Out](call: LlmCall[Out]): Unit =
     event(
@@ -136,6 +172,16 @@ object M9Capture:
 
   def event(kind: String, input: String): Unit = event(kind, Json.fromString(input))
 
+  def recorder(kind: String): Json => Unit =
+    val site = Option(context.get())
+    input =>
+      site.foreach { owner =>
+        val previous = context.get()
+        context.set(owner)
+        try event(kind, input)
+        finally context.set(previous)
+      }
+
   def event(kind: String, input: Json): Unit =
     Option(context.get()).foreach { (suite, test) =>
       val index = sequence.getAndIncrement()
@@ -144,7 +190,7 @@ object M9Capture:
         "test" -> Json.fromString(test),
         "index" -> Json.fromLong(index),
         "kind" -> Json.fromString(kind),
-        "body" -> artifact(input.noSpaces)
+        "body" -> artifact(redactJson(input).noSpaces)
       )
       val _ = Files.writeString(directory.resolve(f"event-$index%08d.json"), record.noSpaces, UTF_8)
     }
