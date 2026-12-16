@@ -1,6 +1,7 @@
 package com.histmersion
 package server
 
+import api.data.exchange.{Bundle as WireBundle, Merge as WireMerge}
 import api.library.sources.Put as WirePut
 import api.media.assets.Asset as WireAsset
 import domain.kernel.creator.Creator
@@ -52,18 +53,26 @@ import util.data.exchange.{
   Bundle,
   BundleEncoding,
   BundlePlan,
+  BundleService,
   ContributedBundles,
   Kind,
   ManifestEncoding,
+  MergeControllers,
+  MergeEncoding,
   MergePlanner,
   MergePlans,
   MergeRule,
   PlanQuestions,
-  StoredBundles
+  Resolution,
+  Session,
+  StoredBundles,
+  YamlResolution
 }
+import util.data.maintenance.Permit
 import util.data.registry.Registry
 import util.database.{Instance, Schema, SharedMemory, TestDatabase}
 import util.identity.{IdentityExchange, Origin, OriginService, PostgresIdentityExchange, Record, Tombstone}
+import util.runtime.Live
 import util.storage.{Files, Location, Root}
 
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString}
@@ -443,6 +452,31 @@ final class MediaDomainPlanSuite extends FunSuite:
           )
           val plans = MergePlans(home.planner(snapshots), snapshots, reader)
           val bundle = exported(reader)
+          val permit = Permit()
+          val kept = BundleService(reader, permit)
+          val uploaded = accepted(kept.upload(Input(bundle))(using Granted.SettingsWrite(Principal.Local)))
+          assertEquals(uploaded.problems, Vector.empty)
+          val memory = SharedMemory()
+          val controller = MergeControllers(
+            kept,
+            plans,
+            Session.Service.InMemory(memory.cell(Map.empty), TestComposition.clock, permit),
+            YamlResolution(),
+            Live.fixed(decisions),
+            ServerAnswers()
+          )
+          def publicPlan(answers: Vector[PlanQuestions.Answer]): WireMerge.Plan = accepted(
+            controller.plan(
+              WireMerge.Plan.Request(
+                WireBundle.Digest.lift.carried(uploaded.sha256),
+                Some(MergeEncoding(ServerAnswers()).resolution(Resolution(answers, None, None))),
+                None,
+                None,
+                None,
+                None
+              )
+            )
+          )
           def plan(answers: Vector[PlanQuestions.Answer]): MergePlanner.Result =
             accepted(plans.planFile(Input(bundle), MergePlans.Resolutions(answers, None), decisions))
           val before = exported(reader) -> exported(archives(home, Bundle.Instance(into, None)))
@@ -464,8 +498,10 @@ final class MediaDomainPlanSuite extends FunSuite:
           ).foreach { (heading, result, answers) =>
             val lines = DataOracle.resource("media/exchange.txt").linesIterator.toVector
             val golden = lines.drop(lines.indexOf(heading) + 1).takeWhile(!_.startsWith("# ")).mkString("\n")
+            val published = publicPlan(answers)
+            assertEquals(published.planHash.shown, result.hash.shown)
             val actual = DomainPlanOracle(names, titleInIds = true)
-              .answer(result, answers)
+              .wire(published, DataOracle.json(golden))
               .replace("-" + from.shown.take(8) + ".", "-LABEL.")
             assertEquals(
               actual,
@@ -478,6 +514,7 @@ final class MediaDomainPlanSuite extends FunSuite:
               Right(block)
             )
             assertEquals(plan(answers).hash, result.hash)
+            assertEquals(publicPlan(answers).planHash, published.planHash)
           }
           assertEquals(exported(reader) -> exported(archives(home, Bundle.Instance(into, None))), before)
         }
