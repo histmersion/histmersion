@@ -4,20 +4,24 @@ package domain.automation.worklists
 import domain.automation.goals.GoalService
 import domain.kernel.creator.Creator
 import domain.kernel.database.{ReadTx, Transactor, WriteTx}
+import domain.kernel.entity.Id
 import domain.kernel.problem.Problems
 import util.data.exchange.{Bundle, Carried}
 import util.database.SharedState
+import util.identity.Record
 import util.nonempty.NonEmptyVector
 
 import hearth.kindlings.optics.syntax.*
 
 trait QueueService:
+  def labels(uids: Set[Id[Record]]): Either[Problems, Map[Id[Record], QueueItem.Text]]
   def snapshot: Either[Problems, Vector[QueueItem]]
   def add(value: QueueItem.Add)(using Creator): Either[Problems, QueueItem]
   def put(value: QueueItem, expected: Option[Bundle.Time])(using Creator): Either[Problems, Unit]
 
 object QueueService:
   trait Repository:
+    def labels(uids: Set[Id[Record]])(using ReadTx): Either[Problems, Map[Id[Record], QueueItem.Text]]
     def snapshot(using ReadTx): Either[Problems, Vector[QueueItem]]
     def insert(value: QueueItem)(using WriteTx): Either[Problems, QueueItem]
     def put(value: QueueItem, expected: Option[Bundle.Time])(using WriteTx): Either[Problems, Unit]
@@ -46,6 +50,8 @@ object QueueService:
 
   final private class Implementation(transactor: Transactor, repository: Repository, site: Carried.Site)
       extends QueueService:
+    def labels(uids: Set[Id[Record]]): Either[Problems, Map[Id[Record], QueueItem.Text]] =
+      transactor.read(repository.labels(uids))
     def snapshot: Either[Problems, Vector[QueueItem]] = transactor.read(repository.snapshot)
     def add(value: QueueItem.Add)(using Creator): Either[Problems, QueueItem] =
       transactor.write(repository.insert(fresh(value, site)))
@@ -53,6 +59,8 @@ object QueueService:
       transactor.write(repository.put(value, expected))
 
   final class InMemory(state: SharedState[Vector[QueueItem]], site: Carried.Site) extends QueueService:
+    def labels(uids: Set[Id[Record]]): Either[Problems, Map[Id[Record], QueueItem.Text]] =
+      Right(state.get().filter(value => uids(value.mark.uid)).map(value => value.mark.uid -> value.text).toMap)
     private val sequence = SharedState(QueueItem.Id.next(state.get()))
 
     def snapshot: Either[Problems, Vector[QueueItem]] = Right(

@@ -12,6 +12,7 @@ import util.nonempty.NonEmptyVector
 import hearth.kindlings.optics.syntax.*
 
 trait PlaceExchange:
+  def labels(uids: Set[Id[Record]])(using ReadTx): Either[Problems, Map[Id[Record], Place.Id]]
   def candidates(using ReadTx): Either[Problems, Vector[Place]]
   def records(scope: Bundle.Scope, after: Option[Id[Record]], size: Bundle.PageSize)(using
       ReadTx
@@ -89,6 +90,7 @@ object PlaceExchange:
         )
 
   trait Repository:
+    def labels(uids: Set[Id[Record]])(using ReadTx): Either[Problems, Map[Id[Record], Place.Id]]
     def candidates(using ReadTx): Either[Problems, Vector[Place]]
     def records(scope: Bundle.Scope, after: Option[Id[Record]], size: Bundle.PageSize)(using
         ReadTx
@@ -97,12 +99,22 @@ object PlaceExchange:
   def apply(repository: Repository): PlaceExchange = Implementation(repository)
 
   final private class Implementation(repository: Repository) extends PlaceExchange:
+    def labels(uids: Set[Id[Record]])(using ReadTx): Either[Problems, Map[Id[Record], Place.Id]] =
+      repository.labels(uids)
     def candidates(using ReadTx): Either[Problems, Vector[Place]] = repository.candidates
     def records(scope: Bundle.Scope, after: Option[Id[Record]], size: Bundle.PageSize)(using
         ReadTx
     ): Either[Problems, Vector[Recorded]] = repository.records(scope, after, size)
 
   final class InMemory(state: SharedState[CatalogueState]) extends PlaceExchange:
+    def labels(uids: Set[Id[Record]])(using ReadTx): Either[Problems, Map[Id[Record], Place.Id]] =
+      val current = state.get()
+      Right(
+        current.placeMarks.toVector
+          .filter((id, mark) => current.places.contains(id) && uids(mark.uid))
+          .map((id, mark) => mark.uid -> id)
+          .toMap
+      )
     def candidates(using ReadTx): Either[Problems, Vector[Place]] = Right(
       state
         .get()

@@ -8,6 +8,7 @@ import domain.kernel.problem.Problems
 import domain.kernel.time.Year
 import kernel.boundary.db.NewtypeDb.given
 import kernel.boundary.db.TextArrayDb.given
+import kernel.boundary.db.UuidArrayDb.given
 import util.data.exchange.{Bundle, Carried}
 import util.database.{DatabaseProblem, Schema}
 import util.database.Sql.rows
@@ -19,6 +20,12 @@ import com.augustnagro.magnum.sql
 import hearth.kindlings.optics.syntax.*
 
 final class PostgresEventExchange extends EventExchange.Repository:
+  def labels(uids: Set[Id[Record]])(using ReadTx): Either[Problems, Map[Id[Record], Event.Id]] =
+    val selected = uids.toVector.sortWith(_.precedes(_))
+    sql"SELECT uid, id FROM events WHERE uid = ANY($selected::uuid[]) ORDER BY uid"
+      .query[(Id[Record], Event.Id)]
+      .rows
+      .map(_.toMap)
   def uid(id: Event.Id)(using ReadTx): Either[Problems, Option[Id[Record]]] =
     sql"SELECT uid FROM events WHERE id = $id ORDER BY uid".query[Id[Record]].rows.map(_.headOption)
   private type Head = (

@@ -14,6 +14,7 @@ import util.nonempty.NonEmptyVector
 import hearth.kindlings.optics.syntax.*
 
 trait EventExchange:
+  def labels(uids: Set[Id[Record]])(using ReadTx): Either[Problems, Map[Id[Record], Event.Id]]
   def uid(id: Event.Id)(using ReadTx): Either[Problems, Option[Id[Record]]]
   def records(scope: Bundle.Scope, after: Option[Id[Record]], size: Bundle.PageSize)(using
       ReadTx
@@ -127,12 +128,22 @@ object EventExchange:
   trait Repository extends EventExchange
 
   def apply(repository: Repository): EventExchange = new EventExchange:
+    def labels(uids: Set[Id[Record]])(using ReadTx): Either[Problems, Map[Id[Record], Event.Id]] =
+      repository.labels(uids)
     def uid(id: Event.Id)(using ReadTx): Either[Problems, Option[Id[Record]]] = repository.uid(id)
     def records(scope: Bundle.Scope, after: Option[Id[Record]], size: Bundle.PageSize)(using
         ReadTx
     ): Either[Problems, Vector[Recorded]] = repository.records(scope, after, size)
 
   final class InMemory(state: SharedState[CatalogueState]) extends EventExchange:
+    def labels(uids: Set[Id[Record]])(using ReadTx): Either[Problems, Map[Id[Record], Event.Id]] =
+      val current = state.get()
+      Right(
+        current.eventUids.toVector
+          .filter((id, uid) => current.events.contains(id) && uids(uid))
+          .map((id, uid) => uid -> id)
+          .toMap
+      )
     def uid(id: Event.Id)(using ReadTx): Either[Problems, Option[Id[Record]]] = Right(state.get().eventUids.get(id))
     def records(scope: Bundle.Scope, after: Option[Id[Record]], size: Bundle.PageSize)(using
         ReadTx
