@@ -39,6 +39,14 @@ class CopyM9OraclesTest(unittest.TestCase):
         self.assertEqual(M9.dependencies("S9"), [f"S{index}" for index in range(9)])
         self.assertEqual(M9.dependencies("S13"), [f"S{index}" for index in range(13)])
 
+    def test_fresh_only_cases_are_assigned_without_creating_frozen_expectations(self):
+        contents, _, _ = M9.generated()
+        import json
+        fresh = json.loads(contents[M9.OUTPUT + "fresh-tests.json"])["tests"]
+        self.assertEqual(len(fresh), 3)
+        self.assertEqual({row["owner"] for row in fresh}, {"S9", "S12", "S13"})
+        self.assertTrue(all(row["reference"] == "absent" and row["state"] == "notYet" for row in fresh))
+
 
 if __name__ == "__main__":
     unittest.main()

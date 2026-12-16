@@ -1,4 +1,5 @@
 import argparse
+from decimal import Decimal
 import hashlib
 import json
 from pathlib import Path
@@ -18,6 +19,14 @@ PREREQUISITES = {
     "S12": ["S11"], "S13": ["S12"], "S14": ["S3", "S5", "S7"],
     "S15": [f"S{index}" for index in range(15)],
 }
+FRESH_TESTS = (
+    ("domain/automation/agents/AgentEngineSuite.scala", "S9", "S7",
+     "watchdog: a step that comes back from a stalled run is not checkpointed; the resumed run does it again"),
+    ("server/agents/AcquireRecheckDbSuite.scala", "S13", "S2",
+     "the research state: each acquisition's verdict and who acts, its history, each task's actor"),
+    ("server/agents/PlanRefreshRunSuite.scala", "S12", "S6",
+     "the views of the plan pools write nothing: agent quota, agent models and the scheduler, read-only"),
+)
 
 
 def sha256(data):
@@ -29,7 +38,18 @@ def git(*arguments):
 
 
 def encoded(value):
-    return (json.dumps(value, sort_keys=True, ensure_ascii=False, separators=(",", ":")) + "\n").encode()
+    def render(item):
+        if isinstance(item, Decimal):
+            if not item.is_finite():
+                raise ValueError("capture JSON must contain finite decimal values")
+            return str(item)
+        if isinstance(item, dict):
+            return "{" + ",".join(json.dumps(key, ensure_ascii=False) + ":" + render(value)
+                                   for key, value in sorted(item.items())) + "}"
+        if isinstance(item, (list, tuple)):
+            return "[" + ",".join(map(render, item)) + "]"
+        return json.dumps(item, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+    return (render(value) + "\n").encode()
 
 
 def dependencies(owner):
@@ -128,6 +148,23 @@ def generated():
         raise ValueError("ownership does not equal master's exact test names")
     contents[OUTPUT + "answers.json"] = encoded(dict(master=PIN, answers=answers))
     contents[OUTPUT + "ledger.jsonl"] = b"".join(encoded(row) for row in ledger)
+    fresh = []
+    for relative, owner, contribution, name in FRESH_TESTS:
+        source = "modules/server/src/test/scala/com/histmersion/" + relative
+        data = git("show", f"{PIN}:{source}")
+        if data.decode().count(f'test("{name}"):') != 1:
+            raise ValueError(f"fresh current-master case is not uniquely registered: {name}")
+        suite = Path(source).stem
+        if (f"automation/runs/{suite}.txt", name) in owners:
+            raise ValueError("a fresh-only case already has a frozen answer")
+        fresh.append(dict(suite=suite, test=name, source=source, source_sha256=sha256(data), owner=owner,
+                          contribution=contribution, prerequisites=dependencies(owner), state="notYet",
+                          capture="notRun", reference="absent", decision="Q4 pending"))
+    contents[OUTPUT + "fresh-tests.json"] = encoded(dict(master=PIN, tests=fresh))
+    resources = git("ls-tree", "-r", "--name-only", PIN, "agents", "skills", "plugin", "docs/writing-guide.md").decode().splitlines()
+    contents[OUTPUT + "definition-inputs.json"] = encoded(dict(master=PIN, files=[
+        dict(path=name, sha256=sha256(git("show", f"{PIN}:{name}"))) for name in resources
+    ]))
     return contents, answers, ledger
 
 
