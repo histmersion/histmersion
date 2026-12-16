@@ -1,8 +1,10 @@
 import argparse
 import base64
 import difflib
+import gzip
 import hashlib
 import importlib.util
+import io
 import json
 from pathlib import Path
 import re
@@ -14,6 +16,7 @@ LIMIT = 4_000_000
 JSON_SPEC = importlib.util.spec_from_file_location("m9_json", Path(__file__).with_name("CopyM9Oracles.py"))
 JSON = importlib.util.module_from_spec(JSON_SPEC)
 JSON_SPEC.loader.exec_module(JSON)
+GEAR = [int.from_bytes(hashlib.sha256(bytes([value])).digest()[:8], "big") for value in range(256)]
 
 
 def encoded(value):
@@ -22,6 +25,62 @@ def encoded(value):
 
 def digest(data):
     return hashlib.sha256(data).hexdigest()
+
+
+def text_chunks(value):
+    chunks, start, rolling = [], 0, 0
+    for index, character in enumerate(value, 1):
+        rolling = ((rolling << 1) + GEAR[ord(character) & 255]) & ((1 << 64) - 1)
+        size = index - start
+        if size >= 4096 or (size >= 256 and rolling & 1023 == 0):
+            chunks.append(value[start:index])
+            start, rolling = index, 0
+    if start < len(value):
+        chunks.append(value[start:])
+    return chunks
+
+
+def list_chunks(values):
+    chunks, start = [], 0
+    for index, value in enumerate(values, 1):
+        size = index - start
+        if size >= 64 or (size >= 16 and int(digest(encoded(value))[:2], 16) & 31 == 0):
+            chunks.append(values[start:index])
+            start = index
+    if start < len(values):
+        chunks.append(values[start:])
+    return chunks
+
+
+def archive(contents):
+    payload = encoded(dict(entries=[dict(path=name, value=data.decode())
+                                    for name, data in sorted(contents.items(), key=lambda entry: (entry[1], entry[0]))]))
+    compressed = gzip.compress(payload, mtime=0)
+    wrapper = dict(format="causal-automation-archive-v1", archive="archive.json",
+                   sha256=digest(contents["scenario.json"]), inputs=len(contents))
+    return {"scenario.json": encoded(wrapper),
+            "archive.json": encoded(dict(gzip=base64.b64encode(compressed).decode()))}
+
+
+def unpack(contents):
+    wrapper = json.loads(contents["scenario.json"])
+    if wrapper.get("format") != "causal-automation-archive-v1":
+        return contents
+    if wrapper["archive"] != "archive.json":
+        raise ValueError("unsafe M9 archive reference")
+    compressed = base64.b64decode(json.loads(contents["archive.json"])["gzip"], validate=True)
+    with gzip.GzipFile(fileobj=io.BytesIO(compressed)) as stream:
+        payload = stream.read(64_000_001)
+    if len(payload) > 64_000_000:
+        raise ValueError("M9 archive expands beyond its bounded input size")
+    entries = json.loads(payload, parse_float=JSON.Decimal)["entries"]
+    logical = {entry["path"]: entry["value"].encode() for entry in entries}
+    if len(logical) != len(entries) or len(logical) != wrapper["inputs"] or digest(logical["scenario.json"]) != wrapper["sha256"]:
+        raise ValueError("M9 archive inventory or scenario hash differs")
+    for name, data in logical.items():
+        if name != "scenario.json" and (not re.fullmatch(r"[0-9a-f]{64}\.json", name) or digest(data) != name[:-5]):
+            raise ValueError("M9 archived input hash differs")
+    return logical
 
 
 def capture_tool():
@@ -54,16 +113,27 @@ def bindings(events, tree):
                             roots.append(path)
                 if entry["path"] == "args":
                     args = base64.b64decode(entry["bytes"]["base64"]).decode().splitlines()
-                    for flag in ("--output-schema", "--output-last-message", "--mcp-config", "--settings"):
+                    for flag in ("--output-schema", "--output-last-message", "--mcp-config", "--settings", "--system-prompt-file"):
                         if flag in args and args.index(flag) + 1 < len(args):
                             path = args[args.index(flag) + 1]
                             if path.startswith("/"):
                                 roots.append(str(Path(path).parent))
-                    for flag in ("--dir", "--cd", "-C"):
+                    for flag in ("--dir", "--cd", "-C", "--plugin-dir"):
                         if flag in args and args.index(flag) + 1 < len(args):
                             path = args[args.index(flag) + 1]
                             if path.startswith("/"):
                                 roots.append(path)
+                if re.fullmatch(r"out(?:-\d+)?\.jsonl", entry["path"]):
+                    text = base64.b64decode(entry["bytes"]["base64"]).decode()
+                    for line in text.splitlines():
+                        try:
+                            message = json.loads(line)
+                        except json.JSONDecodeError:
+                            continue
+                        if isinstance(message, dict) and message.get("type") == "system" and message.get("subtype") == "init":
+                            cwd = message.get("cwd")
+                            if isinstance(cwd, str) and cwd.startswith("/"):
+                                roots.append(cwd)
     return sorted({root: f"M9_ROOT_{index}" for index, root in enumerate(dict.fromkeys(roots))}.items(),
                   key=lambda pair: (-len(pair[0]), pair[0]))
 
@@ -101,6 +171,14 @@ def expand(value, read):
             return expand(json.loads(data, parse_float=JSON.Decimal), read)
         if set(value) == {"$m9Text"}:
             return "".join(expand(part, read) for part in value["$m9Text"])
+        if set(value) == {"$m9List"}:
+            result = []
+            for part in value["$m9List"]:
+                chunk = expand(part, read)
+                if not isinstance(chunk, list):
+                    raise ValueError("invalid M9 list chunk")
+                result.extend(chunk)
+            return result
         return {key: expand(item, read) for key, item in value.items()}
     if isinstance(value, list):
         return [expand(item, read) for item in value]
@@ -120,7 +198,10 @@ def compact(source, tree):
         for discrepancy in report.get("discrepancies", [])
     ])
     inputs = json.loads((source / "inputs.json").read_text())
-    roots = bindings(tool.events(source), tree)
+    for field in ("source_hashes", "fixture_hashes"):
+        if isinstance(inputs.get(field), dict):
+            inputs[field] = tool.index(inputs[field])
+    roots = bindings(tool.events(source, {"files", "process-fixture"}), tree)
     artifacts = {}
 
     def retain(value):
@@ -130,14 +211,15 @@ def compact(source, tree):
         return name
 
     def pack(value):
-        if isinstance(value, str) and len(encoded(value)) > 256 and "\n\n" in value:
-            parts = value.split("\n\n")
-            parts = [part + ("\n\n" if index < len(parts) - 1 else "") for index, part in enumerate(parts)]
+        if isinstance(value, str) and len(encoded(value)) > 1024:
+            parts = text_chunks(value)
             value = {"$m9Text": [{"input": retain(part)} if len(encoded(part)) > 128 else part for part in parts]}
         elif isinstance(value, dict):
             value = {key: pack(item) for key, item in value.items()}
         elif isinstance(value, list):
             value = [pack(item) for item in value]
+            if len(value) > 64:
+                value = {"$m9List": [{"input": retain(chunk)} for chunk in list_chunks(value)]}
         if len(encoded(value)) > 256:
             return {"input": retain(value)}
         return value
@@ -200,8 +282,10 @@ def compact(source, tree):
                   source_report_sha256=report_source_sha256,
                   root_bindings=[dict(name=name, raw_path_sha256=digest(root.encode())) for root, name in roots])
     artifacts["scenario.json"] = encoded(result)
-    manifest = dict(master=tool.PIN, content=sorted(name for name in artifacts if name != "scenario.json"),
-                    artifacts={"scenario.json": digest(artifacts["scenario.json"])},
+    if sum(map(len, artifacts.values())) > LIMIT:
+        artifacts = archive(artifacts)
+    manifest = dict(master=tool.PIN, content=sorted(name for name in artifacts if name not in {"scenario.json", "archive.json"}),
+                    artifacts={name: digest(data) for name, data in artifacts.items() if name in {"scenario.json", "archive.json"}},
                     bytes=sum(map(len, artifacts.values())), complete=report["complete"])
     artifacts["provenance.json"] = encoded(manifest)
     if sum(map(len, artifacts.values())) > LIMIT:
@@ -228,10 +312,12 @@ def verified(directory):
     if total != manifest["bytes"] or total + (directory / "provenance.json").stat().st_size > LIMIT:
         raise ValueError("capture size differs or exceeds its compact budget")
 
+    logical = unpack({name: (directory / name).read_bytes() for name in names})
+
     def read(name):
-        if name not in names:
+        if name not in logical:
             raise ValueError("unmanifested capture reference")
-        return (directory / name).read_bytes()
+        return logical[name]
 
     scenario = json.loads(read("scenario.json"))
     reconstructed = {}
@@ -255,6 +341,7 @@ def verified(directory):
         if "input" in record:
             expand(record["input"], read)
     return scenario, dict(artifacts=len(names) + 1, bytes=total + (directory / "provenance.json").stat().st_size,
+                          logical_artifacts=len(logical),
                           states=len(scenario["states"]), tables=len(table_names), records=len(scenario["records"]),
                           captured=len(scenario["report"].get("captured", [])),
                           discrepancies=len(scenario["report"].get("discrepancies", [])), complete=manifest["complete"])
@@ -262,6 +349,7 @@ def verified(directory):
 
 def differences(directory, suite=None, test=None):
     scenario, _ = verified(directory)
+    logical = unpack({path.name: path.read_bytes() for path in directory.glob("*.json") if path.name != "provenance.json"})
     answers = {entry["answer"]: entry for entry in JSON.generated()[1]}
     for discrepancy in scenario["report"]["discrepancies"]:
         name = Path(discrepancy["answer"]).stem
@@ -269,7 +357,7 @@ def differences(directory, suite=None, test=None):
             continue
         record = next(row for row in scenario["records"] if row["kind"] == "transcript" and
                       row["suite"] == name and row["test"] == discrepancy["test"])
-        actual = expand(record["input"], lambda filename: (directory / filename).read_bytes()).strip()
+        actual = expand(record["input"], lambda filename: logical[filename]).strip()
         if digest(actual.encode()) != discrepancy["actual_sha256"]:
             raise ValueError("fresh transcript does not reconstruct its compared bytes")
         reference = answers[discrepancy["answer"]]
@@ -292,14 +380,15 @@ def run(source, tree, check, destination):
         raise ValueError("compact M9 captures belong in their declared resource directory")
     if not check:
         destination.mkdir(parents=True, exist_ok=True)
+        for path in destination.glob("*.json"):
+            if path.name not in contents:
+                path.unlink()
     for name, data in contents.items():
         path = destination / name
         if check:
             if not path.is_file() or path.read_bytes() != data:
                 raise ValueError(f"compact capture differs: {name}")
         else:
-            if path.exists() and path.read_bytes() != data:
-                raise ValueError(f"refusing to overwrite retained capture evidence: {name}")
             path.write_bytes(data)
     print(f"M9 compact capture: {len(contents)} artifacts, {sum(map(len, contents.values()))} bytes; no per-step dumps")
 

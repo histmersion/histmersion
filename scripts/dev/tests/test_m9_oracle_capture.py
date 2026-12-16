@@ -40,6 +40,37 @@ class M9OracleCaptureTest(unittest.TestCase):
         self.assertTrue(all("/src/test/" in name for name in INSTRUMENT.EDITS))
         self.assertTrue(all("HISTMERSION_UPDATE" not in after for edits in INSTRUMENT.EDITS.values() for _, after in edits))
 
+    def test_comparisons_are_independent_and_do_not_raise_on_a_mismatch(self):
+        results = [M9.compare(expected, actual) for expected, actual in (("old", "new"), ("same", "same"), (None, "fresh"))]
+        self.assertEqual([row["passing"] for row in results], [False, True, False])
+        self.assertIsNone(results[-1]["expected_sha256"])
+        source = M9.subprocess.check_output(["git", "show", f"{M9.PIN}:{INSTRUMENT.TEST}server/agents/RunTranscripts.scala"], text=True)
+        changed = INSTRUMENT.transform(source, INSTRUMENT.EDITS[INSTRUMENT.TEST + "server/agents/RunTranscripts.scala"])
+        teardown = changed.split("override def afterEach", 1)[1].split("override def munitFixtures", 1)[0]
+        self.assertNotIn("fail(", teardown)
+        self.assertNotIn("write(recorded)", teardown)
+
+    def test_file_fingerprints_are_records_rather_than_secret_named_keys(self):
+        self.assertEqual(M9.index({"ApiKey.scala": "digest"}), [dict(path="ApiKey.scala", sha256="digest")])
+
+    def test_instrumentation_repeats_deletions_and_refuses_unrelated_changes(self):
+        name = INSTRUMENT.TEST + "server/agents/Fixture.scala"
+        with tempfile.TemporaryDirectory(dir=M9.ROOT / "target") as temporary:
+            tree = Path(temporary)
+            path = tree / name
+            path.parent.mkdir(parents=True)
+            path.write_text("before delete")
+            def original(command, **kwargs):
+                return INSTRUMENT.PIN if command[-1] == "HEAD" else "before delete"
+            with patch.object(INSTRUMENT, "EDITS", {name: [(" delete", "")]}), patch.object(INSTRUMENT.subprocess, "check_output", original):
+                INSTRUMENT.run(tree, False)
+                INSTRUMENT.run(tree, False)
+                INSTRUMENT.run(tree, True)
+                self.assertEqual(path.read_text(), "before")
+                path.write_text("unrelated")
+                with self.assertRaisesRegex(ValueError, "other fixture"):
+                    INSTRUMENT.run(tree, False)
+
     def test_capture_artifact_corruption_is_refused(self):
         with tempfile.TemporaryDirectory(dir=M9.ROOT / "target") as name:
             directory = Path(name)

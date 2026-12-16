@@ -61,6 +61,15 @@ class CompactM9CaptureTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             M9.bind("/tmp/unregistered/schema.json", [("/tmp/owned", "FIXTURE")])
 
+    def test_runtime_prompt_plugin_and_scripted_cwd_roots_are_declared_from_their_fields(self):
+        def file(path, text):
+            return dict(path=path, bytes=dict(base64=base64.b64encode(text.encode()).decode()))
+        files = [file("args", "--system-prompt-file\n/tmp/prompt/system.md\n--plugin-dir\n/tmp/plugin\n"),
+                 file("out.jsonl", '{"type":"system","subtype":"init","cwd":"/tmp/scripted/work"}\n')]
+        roots = M9.bindings([dict(kind="files", value=dict(root="/tmp/fake", files=files))], M9.ROOT / "target/master")
+        for path in ("/tmp/prompt/system.md", "/tmp/plugin/agents/probe.md", "/tmp/scripted/work"):
+            self.assertTrue(M9.bind(path, roots).startswith("M9_ROOT_"))
+
     def test_every_column_including_identity_and_creator_affects_the_digest(self):
         original = {"goals": [dict(uid="one", creator=dict(kind="manual"), body="full text")]}
         for changed in (
@@ -77,6 +86,11 @@ class CompactM9CaptureTest(unittest.TestCase):
         self.assertIn(str(amount).encode(), M9.encoded(dict(cost=amount)))
         self.assertNotEqual(M9.summary(dict(usage=[dict(cost=amount)])), M9.summary(dict(usage=[dict(cost=other)])))
 
+    def test_native_json_and_exact_decimal_paths_use_the_same_canonical_bytes(self):
+        expected = '{"a":[1,"𐍈"],"z":{"cost":2}}\n'.encode()
+        self.assertEqual(M9.encoded(dict(z=dict(cost=2), a=[1, "𐍈"])), expected)
+        self.assertEqual(M9.encoded(dict(z=dict(cost=Decimal("2")), a=[1, "𐍈"])), expected)
+
     def test_text_file_binding_preserves_unicode_bytes_and_the_independent_raw_hash(self):
         raw = "𐍈 /tmp/owned/paper\r\n\n".encode()
         bound = M9.bind(dict(base64=base64.b64encode(raw).decode()), [("/tmp/owned", "FIXTURE")])
@@ -91,6 +105,31 @@ class CompactM9CaptureTest(unittest.TestCase):
         self.assertEqual(calls, [])
         with self.assertRaisesRegex(ValueError, "hash"):
             M9.expand(dict(input="0" * 64 + ".json"), lambda _: b"corrupt")
+
+    def test_chunks_preserve_bytes_and_array_order_and_share_unchanged_content(self):
+        text = "".join(M9.digest(str(index).encode()) + "𐍈\n" for index in range(500))
+        original = M9.text_chunks(text)
+        changed = M9.text_chunks(text[:8000] + "inserted" + text[8000:])
+        self.assertEqual("".join(original), text)
+        self.assertGreater(len(set(original) & set(changed)), len(original) // 2)
+        values = [M9.digest(str(index).encode()) for index in range(500)]
+        chunks = M9.list_chunks(values)
+        self.assertEqual(M9.expand({"$m9List": chunks}, lambda _: self.fail("unexpected read")), values)
+        with self.assertRaisesRegex(ValueError, "list chunk"):
+            M9.expand({"$m9List": ["not an array"]}, lambda _: self.fail("unexpected read"))
+
+    def test_archive_round_trip_preserves_exact_bytes_and_every_content_hash(self):
+        data = M9.encoded(dict(cost=Decimal("0.12345678901234567890123456789"), text="𐍈\r\n"))
+        name = M9.digest(data) + ".json"
+        contents = {name: data, "scenario.json": M9.encoded(dict(input=name))}
+        packed = M9.archive(contents)
+        self.assertEqual(M9.unpack(packed), contents)
+        self.assertEqual(M9.archive(contents), packed)
+        with self.assertRaisesRegex(ValueError, "input hash"):
+            M9.unpack(M9.archive({name: M9.encoded(dict(cost=0)), "scenario.json": contents["scenario.json"]}))
+        token = "hmrt_" + "0123456789abcdef" * 4
+        with self.assertRaisesRegex(ValueError, "unredacted"):
+            M9.archive({"scenario.json": json.dumps(dict(answer=token)).encode()})
 
 
 if __name__ == "__main__":

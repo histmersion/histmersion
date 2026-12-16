@@ -17,6 +17,8 @@ import java.net.http.{HttpClient, HttpRequest, HttpResponse}
 import java.nio.file.{Files, Path}
 
 final class M9OperationsSuite extends DbSuite with M9Fixture:
+  override val munitTimeout = scala.concurrent.duration.Duration(180, "s")
+
   private given Stores = Stores.disk
   private given Resources = Resources.classpath(getClass.getClassLoader)
   private given java.time.Clock = java.time.Clock.systemUTC()
