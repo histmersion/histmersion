@@ -1,10 +1,11 @@
 package com.histmersion
 package domain.kernel.entity
 
-import kernel.EntityNewtype
+import kernel.{EntityNewtype, Newtype}
 import kernel.verified.identity.Uuid7
 
 import io.github.iltotore.iron.constraint.any.Pure
+import io.github.iltotore.iron.constraint.string.Match
 
 import java.lang.Long as JavaLong
 import java.time.Instant
@@ -13,6 +14,12 @@ import java.util.UUID
 type Id[E] = Id.T[E]
 
 object Id extends EntityNewtype[UUID, Pure]:
+  type Prefix = Prefix.T
+  object Prefix extends Newtype[String, Match["[0-9a-f-]+"]]:
+    private[Id] def text(value: Prefix): String = unwrap(value)
+
+  def hasPrefix[E](id: Id[E], prefix: Prefix): Boolean = unwrap(id).toString.startsWith(Prefix.text(prefix))
+
   def v7[E](at: Instant, random: Id.Random): Id[E] =
     carry(UUID(Uuid7.high(epochMillis = at.toEpochMilli, randomA = random.high), Uuid7.low(random.low)))
 
