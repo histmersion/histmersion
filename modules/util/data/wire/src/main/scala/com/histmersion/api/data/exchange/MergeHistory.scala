@@ -20,9 +20,6 @@ object MergeHistory:
   type Revision = Revision.T
   object Revision extends Newtype[String, Pure]
 
-  @encodedName("MergeListing")
-  final case class Listing(merges: Vector[Info]) derives KindlingsJsonValueCodec, KindlingsSchema
-
   enum Action derives KindlingsJsonValueCodec, KindlingsSchema:
     @named("list") case List
     @named("show") case Show
@@ -34,7 +31,7 @@ object MergeHistory:
         KindlingsSchema
 
   enum View derives KindlingsJsonValueCodec, KindlingsSchema:
-    case List(value: Listing)
+    case List(value: Vector[Info])
     case Show(value: Detail)
     case Ledger(value: MergeHistory.Ledger)
 
@@ -51,6 +48,10 @@ object MergeHistory:
       redirects: Merge.Count
   ) derives KindlingsJsonValueCodec,
         KindlingsSchema
+
+  object Info:
+    def listingJson: KindlingsJsonValueCodec[Vector[Info]] = summon[KindlingsJsonValueCodec[Vector[Info]]]
+    def listingSchema: KindlingsSchema[Vector[Info]] = summon[KindlingsSchema[Vector[Info]]]
 
   @encodedName("MergeHistoryQuery")
   final case class Query(uid: Option[Reference], merge: Option[Reference], limit: Option[Limit])

@@ -44,7 +44,7 @@ object MergeOperations extends Catalogue[MergeOperations], Rendered[MergeOperati
       extends MergeOperations[Merge.Resolution.Text, Merge.Resolution]
       with Requires[Permission.SettingsRead]
   case object List
-      extends MergeOperations[Option[MergeHistory.Limit], MergeHistory.Listing]
+      extends MergeOperations[Option[MergeHistory.Limit], Vector[MergeHistory.Info]]
       with Requires[Permission.SettingsRead]
   case object Show
       extends MergeOperations[MergeHistory.Reference, MergeHistory.Detail]
@@ -160,7 +160,7 @@ object MergeOperations extends Catalogue[MergeOperations], Rendered[MergeOperati
     case Session     => MergeMarkdown.session(answer)
     case Save        => MergeMarkdown.session(answer)
     case Resolutions => MergeMarkdown.resolution(answer)
-    case List        => MergeMarkdown.list(answer.merges)
+    case List        => MergeMarkdown.list(answer)
     case Show        => MergeMarkdown.detail(answer)
     case Ledger      => MergeMarkdown.ledger(answer)
 
@@ -273,7 +273,12 @@ object MergeOperations extends Catalogue[MergeOperations], Rendered[MergeOperati
         human,
         Exchange.get(
           Input.query(query[Option[MergeHistory.Limit]]("limit")).at("api", "merges"),
-          Output.body(Operation.json[MergeHistory.Listing])
+          Output.body(
+            Operation.json[Vector[MergeHistory.Info]](using
+              MergeHistory.Info.listingJson,
+              MergeHistory.Info.listingSchema
+            )
+          )
         )
       )
     case Show =>

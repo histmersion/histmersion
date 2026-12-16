@@ -23,10 +23,10 @@ final class HistoryControllers(history: History, settings: Live[History.Settings
         ledger(WireHistory.Query(uid = query.uid, merge = query.id, limit = query.limit))
           .map(WireHistory.View.Ledger(_))
 
-  def list(limit: Option[WireHistory.Limit])(using Granted.SettingsRead): Either[Problems, WireHistory.Listing] =
+  def list(limit: Option[WireHistory.Limit])(using Granted.SettingsRead): Either[Problems, Vector[WireHistory.Info]] =
     size(limit, settings.current.listLimit)
       .flatMap(history.list)
-      .map(rows => WireHistory.Listing(rows.map(encoding.info)))
+      .map(rows => rows.map(encoding.info))
 
   def show(reference: WireHistory.Reference)(using Granted.SettingsRead): Either[Problems, WireHistory.Detail] =
     for

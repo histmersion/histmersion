@@ -22,7 +22,7 @@ object MergeMarkdown:
   )
 
   def read(value: MergeHistory.View): Markdown = value match
-    case MergeHistory.View.List(value)   => list(value.merges)
+    case MergeHistory.View.List(value)   => list(value)
     case MergeHistory.View.Show(value)   => detail(value)
     case MergeHistory.View.Ledger(value) => ledger(value)
 
