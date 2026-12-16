@@ -1,7 +1,0 @@
-val detail = JobDetail(
-  mergeApply = None,
-  media = Some(existing),
-  planHash = None,
-  vacuum = None
-)
-val unrelated = Other(media = None, planHash = None)

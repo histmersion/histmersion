@@ -25,7 +25,6 @@ final class ImportJobPresentation extends MediaJobRunner.Presentation:
             eventRederive = None,
             events = None,
             init = None,
-            mergeApply = None,
             media = Some(JobDetail.Raw.lift.carried(Text.lifted(description))),
             planHash = None,
             recheck = None,

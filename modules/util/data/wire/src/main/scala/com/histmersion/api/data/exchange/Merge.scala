@@ -53,11 +53,6 @@ object Merge:
     ) derives KindlingsJsonValueCodec,
           KindlingsSchema
 
-    @encodedName("MergeApplyDetail")
-    final case class Detail(bundle: Bundle.Digest, planHash: Hash, result: Option[MergeHistory.Applied])
-        derives KindlingsJsonValueCodec,
-          KindlingsSchema
-
     def markdown(value: Apply): Markdown = Markdown.lines(
       Vector(
         "### Merge apply",

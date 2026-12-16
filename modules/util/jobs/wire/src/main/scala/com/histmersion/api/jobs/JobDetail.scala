@@ -17,7 +17,6 @@ final case class JobDetail(
     eventRederive: Option[EventRederiveReport],
     events: Option[JobDetail.Raw],
     init: Option[InitPlan],
-    mergeApply: Option[JobDetail.Raw],
     media: Option[JobDetail.Raw],
     planHash: Option[JobDetail.Raw],
     recheck: Option[JobDetail.RecheckJob],

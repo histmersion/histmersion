@@ -1,6 +1,7 @@
 package com.histmersion
 package util.data.exchange
 
+import api.data.exchange.{Bundle as WireBundle, Merge as WireMerge, MergeHistory as WireHistory}
 import api.data.exchange.Merge.Apply as WireApply
 import api.jobs.{JobDetail, JobInfo}
 import domain.kernel.creator.Creator
@@ -67,11 +68,16 @@ final class MergeApplyJobs(
           _ <- bundles.describe(digest)
           selected <- resolutions.resolved(asked.resolutions, asked.resolutionFile, asked.resolve, asked.editions)
           lease <- admission.lease()
-          detail = WireApply.Detail(asked.bundle, asked.planHash, None)
-          job <- runs.start(MergeApplyJobs.Encoded.detail(detail), creator)
+          job <- runs.start(
+            MergeApplyJobs.Encoded.detail(asked.planHash),
+            MergeApplyJobs.Encoded.output(asked.bundle, None),
+            creator
+          )
         yield
           val result = Signal[Either[Problems, Job]]()
-          val _ = waiting.add(MergeApplyJobs.Work(job, detail, selected, creator, principal, lease, result))
+          val _ = waiting.add(
+            MergeApplyJobs.Work(job, asked.bundle, asked.planHash, selected, creator, principal, lease, result)
+          )
           (job, result)
     }
     admitted.flatMap { (job, result) =>
@@ -83,16 +89,20 @@ final class MergeApplyJobs(
     runs.status(Job.Written.lift.carried(id)).flatMap(status)
 
   private def status(job: Job): Either[Problems, WireApply] =
+    val malformed = NonEmptyVector.one(Job.Problem.MalformedDetail(job.id))
     for
-      detail <- job.detail
+      planHash <- job.detail
         .flatMap(value => Try(readFromString[JobDetail](value.shown)).toOption)
-        .flatMap(_.mergeApply)
-        .flatMap(value => Try(readFromString[WireApply.Detail](value.shown)).toOption)
-        .toRight(NonEmptyVector.one(Job.Problem.MalformedDetail(job.id)))
+        .flatMap(_.planHash)
+        .toRight(malformed)
+      bundle <- job.output.sha256.toRight(malformed)
+      result <- job.output.result.fold[Either[Problems, Option[WireHistory.Applied]]](Right(None))(value =>
+        Try(readFromString[WireHistory.Applied](value.shown)).toOption.map(Some(_)).toRight(malformed)
+      )
       state =
         if Stage.same(one = job.stage, other = Stage.Running) || Stage.same(one = job.stage, other = Stage.Queued) then
           ApplyState.Running
-        else if Stage.same(one = job.stage, other = Stage.Done) && detail.result.nonEmpty then ApplyState.Done
+        else if Stage.same(one = job.stage, other = Stage.Done) && result.nonEmpty then ApplyState.Done
         else if job.problems.exists(_.contains(Job.Entry.interrupted)) then ApplyState.Interrupted
         else ApplyState.Failed
     yield WireApply(
@@ -102,10 +112,10 @@ final class MergeApplyJobs(
         case ApplyState.Done        => WireApply.State.Done
         case ApplyState.Failed      => WireApply.State.Failed
         case ApplyState.Interrupted => WireApply.State.Interrupted,
-      detail.bundle,
-      detail.planHash,
+      WireBundle.Digest.lift.carried(bundle),
+      WireMerge.Hash.lift.carried(planHash),
       MergeApplyJobs.Number.elapsed(job, clock),
-      detail.result,
+      result,
       info(job).problems
     )
 
@@ -114,14 +124,15 @@ final class MergeApplyJobs(
       while true do
         val work = waiting.take()
         val job = work.job
-        val detail = work.detail
+        val bundle = work.bundle
+        val planHash = work.planHash
         val resolutions = work.resolutions
         val creator = work.creator
         val principal = work.principal
         val lease = work.lease
-        val result = Faults.last(lease(process(job, detail, resolutions, creator, principal)).flatten)(fault =>
-          Left(NonEmptyVector.one(fault))
-        )
+        val result = Faults.last(
+          lease(process(job, bundle, planHash, resolutions, creator, principal)).flatten
+        )(fault => Left(NonEmptyVector.one(fault)))
         work.result.complete(result)
     finally
       registering {
@@ -134,7 +145,8 @@ final class MergeApplyJobs(
 
   private def process(
       job: Job,
-      original: WireApply.Detail,
+      bundle: WireBundle.Digest,
+      planHash: WireMerge.Hash,
       resolutions: Resolution,
       creator: Creator,
       principal: Principal
@@ -146,14 +158,14 @@ final class MergeApplyJobs(
             .lend(Grant.SettingsRead, principal) {
               for
                 digest <- Bundle.Digest.lift
-                  .parsed(original.bundle)
+                  .parsed(bundle)
                   .left
                   .map(_ => NonEmptyVector.one(MergeControllers.Refused.InvalidDigest))
                 report <- bundles.download(digest)(input =>
                   service.applyFile(
                     input,
                     digest,
-                    MergePlanner.Hash.lift.carried(original.planHash),
+                    MergePlanner.Hash.lift.carried(planHash),
                     resolutions,
                     settings.current,
                     creator
@@ -166,9 +178,8 @@ final class MergeApplyJobs(
         }
         .flatten
     )(fault => Left(NonEmptyVector.one(fault)))
-    val (detail, problems, summary) = result match
-      case Right(applied) =>
-        (WireApply.Detail(original.bundle, original.planHash, Some(applied)), None, None)
+    val (applied, problems, summary) = result match
+      case Right(applied) => (Some(applied), None, None)
       case Left(problems) =>
         val entries = problems.map(problem =>
           val wire = answers.wire(problem)
@@ -178,13 +189,20 @@ final class MergeApplyJobs(
             Job.Entry.Text.lift.carried(wire.text)
           )
         )
-        (original, Some(entries), Some(Job.Progress("merge apply failed")))
-    runs.finish(job.id, MergeApplyJobs.Encoded.detail(detail), summary, problems, MergeApplyJobs.Encoded.output(detail))
+        (None, Some(entries), Some(Job.Progress("merge apply failed")))
+    runs.finish(
+      job.id,
+      MergeApplyJobs.Encoded.detail(planHash),
+      summary,
+      problems,
+      MergeApplyJobs.Encoded.output(bundle, applied)
+    )
 
 object MergeApplyJobs:
   final private class Work(
       val job: Job,
-      val detail: WireApply.Detail,
+      val bundle: WireBundle.Digest,
+      val planHash: WireMerge.Hash,
       val resolutions: Resolution,
       val creator: Creator,
       val principal: Principal,
@@ -193,11 +211,11 @@ object MergeApplyJobs:
   ) extends SharedCapability
 
   private object Encoded extends Newtype[String, Pure]:
-    def output(value: WireApply.Detail): Job.Output = Job.Output(
-      value.result.map(result => Job.Result.lift.carried(carry(writeToString(result)))),
-      Some(Job.Digest.lift.carried(value.bundle))
+    def output(bundle: WireBundle.Digest, applied: Option[WireHistory.Applied]): Job.Output = Job.Output(
+      applied.map(result => Job.Result.lift.carried(carry(writeToString(result)))),
+      Some(Job.Digest.lift.carried(bundle))
     )
-    def detail(value: WireApply.Detail): Job.Detail = Job.Detail.lift.carried(
+    def detail(planHash: WireMerge.Hash): Job.Detail = Job.Detail.lift.carried(
       carry(
         writeToString(
           JobDetail(
@@ -207,9 +225,8 @@ object MergeApplyJobs:
             eventRederive = None,
             events = None,
             init = None,
-            mergeApply = Some(JobDetail.Raw.lift.carried(carry(writeToString(value)))),
             media = None,
-            planHash = Some(JobDetail.Raw.lift.carried(value.planHash)),
+            planHash = Some(JobDetail.Raw.lift.carried(planHash)),
             recheck = None,
             skippedPeriodCount = JobDetail.SkippedCount(0),
             skippedPeriods = Vector.empty,

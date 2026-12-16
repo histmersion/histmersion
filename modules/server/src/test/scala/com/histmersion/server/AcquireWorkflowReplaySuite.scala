@@ -93,12 +93,7 @@ final class AcquireWorkflowReplaySuite extends FunSuite:
     val expected = blocks.getOrElse(name, fail(name)).split("\njob:|\n  >", 2).headOption.getOrElse(fail(name))
     assertEquals(status, expected.take(3).toInt, name)
     val actual = readFromString[Json](text)
-    if status == 200 then
-      assertEquals(
-        projected(actual),
-        projected(CatalogueOracle.currentJobShape(readFromString[Json](expected.drop(4)))),
-        name
-      )
+    if status == 200 then assertEquals(projected(actual), projected(readFromString[Json](expected.drop(4))), name)
     else assert(field(actual, "problems").flatMap(_.asArray).exists(_.nonEmpty), name)
     actual
 

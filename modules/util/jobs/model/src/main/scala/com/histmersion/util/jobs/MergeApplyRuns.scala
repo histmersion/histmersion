@@ -12,7 +12,7 @@ import util.runtime.Serial
 import scala.caps.SharedCapability
 
 trait MergeApplyRuns extends SharedCapability:
-  def start(detail: Job.Detail, creator: Creator): Either[Problems, Job]
+  def start(detail: Job.Detail, output: Job.Output, creator: Creator): Either[Problems, Job]
   def finish(
       job: Id[Job],
       detail: Job.Detail,
@@ -41,13 +41,14 @@ object MergeApplyRuns:
 
   final private class Implementation(jobs: JobService, transactions: Transactions) extends MergeApplyRuns:
     private val admission = Serial()
-    def start(detail: Job.Detail, creator: Creator): Either[Problems, Job] = admission {
+    def start(detail: Job.Detail, output: Job.Output, creator: Creator): Either[Problems, Job] = admission {
       transactions {
         for
           active <- jobs.pending(kind)
           _ <- Either.cond(active.isEmpty, (), NonEmptyVector.one(Refused.Busy))
           created <- jobs.create(kind, creator, Some(detail))
-          running <- jobs.transition(created.id, expected = Stage.Queued, to = Stage.Running)
+          _ <- jobs.transition(created.id, expected = Stage.Queued, to = Stage.Running)
+          running <- jobs.output(created.id, output)
         yield running
       }
     }
@@ -84,7 +85,8 @@ object MergeApplyRuns:
 
   final class InMemory(jobs: JobService, state: SharedState[Unit]) extends MergeApplyRuns:
     private val service = Implementation(jobs, Transactions.Memory(state))
-    def start(detail: Job.Detail, creator: Creator): Either[Problems, Job] = service.start(detail, creator)
+    def start(detail: Job.Detail, output: Job.Output, creator: Creator): Either[Problems, Job] =
+      service.start(detail, output, creator)
     def finish(
         job: Id[Job],
         detail: Job.Detail,
