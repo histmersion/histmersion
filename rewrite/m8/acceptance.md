@@ -2496,3 +2496,36 @@ the body, the decoded request and its content type. Pinned Java 25.0.5.1
 `operations/testOnly *ToolSuite` passes all eight cases. These two files and this evidence belong to
 `Forward MCP text bodies without JSON quoting`. No master answer was changed.
 
+## 48. S7 — typed historical views
+
+The owner's continuation replaces §45's blanket S7 stop with typed views wherever master gives the
+data a shape. `HistoricalProblem` derives strict codecs and Tapir schemas for the recorded sentence,
+held-choice and unknown-choice payload families. `MergeHistory` gives imported/applied reports,
+all nineteen tally fields, per-kind counts, resolutions, remembered answers, list rows and ledger
+rows explicit wire records. `MergeEncoding.Historical` preserves these values and refuses an
+unknown or damaged payload with `MergeEncoding.Historical.Unexposed`; it never discards a diagnostic
+or turns arbitrary JSON into a string response.
+
+Master's `BundleImporter` records imports only after an empty problem list and clears the applied
+report's problems before recording it. The four frozen non-media historical details
+(`data/merge.txt` **# the merge**, `library/exchange.txt` **# home merges lib: the merge**,
+`research/exchange.txt` **# home merges lib: the merge**, and `catalogue/exchange.txt`
+**# the merge**) all have empty diagnostic arrays. Their complete typed
+decode/encode projections compare against the original captured answers, including null optionals.
+Reading these captures is codec evidence, not execution credit for their pending apply headings.
+
+The genuinely open payload field remains stored as `Report.Notice.data` / `Bundle.Payload`.
+Exposing arbitrary `merges.report.problems[].data` still needs the upstream Kindlings fix quoted
+in §45: `Cannot derive tapir Schema for hearth.kindlings.jsoniterjson.JsonNumber: no implicit
+Schema[T] found`. No frozen non-media historical heading is held on that gap. The pin stays at
+0.4.1; there is no handwritten schema, enforcement change, release request or upstream message.
+
+Files for `Expose typed merge history views`: wire `HistoricalProblem.scala`, `MergeHistory.scala`,
+`HistoricalProblemSuite.scala`; surface `MergeEncoding.scala`; server
+`MergeHistoryProjectionSuite.scala`, `DomainPlanOracle.scala`; and this evidence. The oracle helper
+expands omitted null optionals and uses the existing identity normalization. The library template
+normalization sorts resolution lines after normalizing ids, as master's own recorder does; it does
+not change the response's issue order. Captured answers
+are unchanged. Pinned Java 25.0.5.1 wire compile and all five suites / nineteen cases pass on JVM
+and Scala.js. The historical projection suite passes four cases.
+
