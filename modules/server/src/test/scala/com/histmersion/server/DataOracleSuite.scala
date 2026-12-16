@@ -39,7 +39,7 @@ final class DataOracleSuite extends FunSuite:
     }
     assertEquals(steps.map(_.answer).toSet, DataOracle.answers.map(_.name).toSet)
 
-  test("execution credit belongs only to the planner, resolution, carried import and note replays"):
+  test("execution credit belongs only to the planner, resolution, import, note and apply replays"):
     val owners =
       Set("S1", "S2", "S3", "S4", "S5a", "S5b", "S5c", "S5d", "S5e", "S6", "S7", "S8", "S9", "S10", "S11", "S12", "S13")
     DataOracle.steps.foreach { step =>
@@ -52,7 +52,11 @@ final class DataOracleSuite extends FunSuite:
         (step.answer == "data/merge.txt" && Set(
           "# the session",
           "# the plan",
-          "# the resolution file and how it reads back"
+          "# the resolution file and how it reads back",
+          "# applied",
+          "# merges",
+          "# the merge",
+          "# the ledger"
         )(
           step.heading
         )) ||
@@ -65,7 +69,7 @@ final class DataOracleSuite extends FunSuite:
       assert(step.artifacts.forall(_.matches("[0-9a-f]{64}")), step.id)
       if !executed then assert(DataOracle.replay(step)(fail("an unimplemented step executed")).isLeft, step.id)
     }
-    assertEquals(DataOracle.steps.count(_.status == "same"), 358)
+    assertEquals(DataOracle.steps.count(_.status == "same"), 362)
 
   test("catalogue's three and media's two plan rounds remain individually accountable"):
     def rounds(file: String): Vector[String] =

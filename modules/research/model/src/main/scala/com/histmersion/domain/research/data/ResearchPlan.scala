@@ -235,7 +235,10 @@ final case class ResearchPlan(
   )
 
   def merged(context: PairQuestions, answers: PlanQuestions.Result): Either[Problems, PlanRun.Changed] =
-    val matched = pairs(context)
+    val selected = pairs(context)
+    val matched = selected.filter(automatic) ++ selected
+      .filterNot(automatic)
+      .sortBy(pair => Bundle.Cursor.lift.carried(issueId(pair)))(using Bundle.Cursor.codepoint)
     val names = bothLabels(context)
     val merged =
       matched.foldLeft[Either[Problems, (Vector[Row], PlanMerge)]](Right(articles.right -> PlanMerge.empty)) {

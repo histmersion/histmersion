@@ -41,7 +41,7 @@ final case class Article(
     origin: Id[Origin],
     created: Option[Article.Time],
     updated: Article.Time
-)
+) derives CanEqual
 
 object Article:
   final case class Note(article: Article, generated: Option[Body]):

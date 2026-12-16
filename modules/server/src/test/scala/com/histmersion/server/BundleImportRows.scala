@@ -13,8 +13,11 @@ import munit.Assertions.*
 import java.sql.DriverManager
 
 object BundleImportRows:
-  def check(settings: DatabaseSettings, result: Merge.Imported, rows: Map[String, Vector[String]]): Unit =
-    val projected = rows ++ Map(
+  def referenceRows(settings: DatabaseSettings): Vector[String] =
+    query(settings, "SELECT to_jsonb(t)::text FROM spatial_ref_sys t ORDER BY srid")
+
+  def spatialRows(settings: DatabaseSettings, rows: Map[String, Vector[String]]): Map[String, Vector[String]] =
+    rows ++ Map(
       "findings" -> query(
         settings,
         """SELECT (to_jsonb(t) || jsonb_build_object('geom', ST_AsGeoJSON(geom, 17, 2)::jsonb))::text FROM findings t ORDER BY uid"""
@@ -36,6 +39,8 @@ object BundleImportRows:
         """SELECT (to_jsonb(t) || jsonb_build_object('geom', ST_AsGeoJSON(geom, 17, 2)::jsonb))::text FROM place_footprints t ORDER BY id"""
       )
     )
+  def check(settings: DatabaseSettings, result: Merge.Imported, rows: Map[String, Vector[String]]): Unit =
+    val projected = spatialRows(settings, rows)
     val labelled = Vector(
       ("sources", "citekey", "source:"),
       ("findings", "id", "finding:"),
@@ -118,7 +123,7 @@ object BundleImportRows:
     "uid_aliases",
     "unresolved_edges"
   )).distinct.sorted
-  private def compact(value: Json): String = value match
+  def compact(value: Json): String = value match
     case Json.Obj(fields) =>
       fields.fields
         .map((key, value) => s"${writeToString(Json.fromString(key))} : ${compact(value)}")

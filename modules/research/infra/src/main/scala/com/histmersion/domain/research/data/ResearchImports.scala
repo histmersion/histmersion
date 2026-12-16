@@ -6,8 +6,9 @@ import domain.kernel.database.WriteTx
 import domain.kernel.entity.Id
 import domain.kernel.grant.Granted
 import domain.kernel.problem.Problems
-import domain.library.sources.SourceService
-import domain.research.articles.{Article, ArticleExchange}
+import domain.library.Citekey
+import domain.library.sources.{Rename, SourceService}
+import domain.research.articles.{Article, ArticleExchange, ResearchReferrer}
 import domain.research.stored.ResearchLine
 import kernel.Newtype
 import util.data.exchange.{Bundle, BundlePlan, Carried, Entry, ImportBindings, Kind, MergePlanner, PlanMerge}
@@ -20,14 +21,22 @@ import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
 import io.scalaland.chimney.dsl.*
 
+import java.time.Clock
+
 object ResearchImports:
   private enum Rebuild:
     case All
     case Selected(uids: Set[Id[Record]])
 
+  final private case class Preimage(exact: Vector[Article], referred: Option[Article]):
+    def accepts(article: Article): Boolean =
+      exact.contains(article) || referred.exists(_.modify(_.updated).setTo(article.updated) == article)
+
   final private case class Batch(
       commands: Map[ImportBindings.Dispatch, Vector[ArticleExchange.Import]],
       rebuild: Rebuild,
+      preimages: Map[Id[Record], Preimage],
+      snapshots: Map[Id[Record], Carried.Mark],
       tombstones: Vector[Tombstone],
       blobs: Set[Bundle.Digest]
   ) extends ImportBindings.Batch:
@@ -35,19 +44,75 @@ object ResearchImports:
     def entries: Vector[Entry] = ResearchProtocol.contribution.carried
     def originals: Vector[ImportBindings.Original] = Vector.empty
 
-  final class Preparation(articles: ArticleExchange, site: Carried.Site) extends ImportBindings.Preparation:
+  final class Preparation(articles: ArticleExchange, sources: SourceService, site: Carried.Site)
+      extends ImportBindings.Preparation:
     def prepare(
         plan: MergePlanner.Result,
         creator: Creator,
         blobs: ImportBindings.Blobs^
     ): Either[Problems, ImportBindings.Batch] =
-      val _ = creator
       val written = plan.rows
         .filter(row => row.decision == BundlePlan.Decision.Insert || row.decision == BundlePlan.Decision.FastForward)
         .map(_.line.uid)
         .toSet
       for
         current <- articles.snapshot
+        _ <- Either.cond(
+          plan.merge.effects.snapshots.subsetOf(current.articles.map(_.uid).toSet),
+          (),
+          NonEmptyVector.one(Bundle.Refused.InvalidPage)
+        )
+        known <- sources.known(
+          Set.empty,
+          plan.rows.filter(row => row.line.kind == Kind.Source && written(row.line.uid)).map(_.line.uid).toSet
+        )
+        renamed <- plan.rows
+          .filter(row => row.line.kind == Kind.Source && written(row.line.uid))
+          .foldLeft[Either[Problems, Vector[(Rename, Set[Citekey])]]](Right(Vector.empty)) { (done, row) =>
+            for
+              found <- done
+              target <- Citekey.lift
+                .parsed(
+                  plan.merge.renames
+                    .find(value => value.uid == row.line.uid && value.kind == Kind.Source)
+                    .fold(row.line.label)(_.to)
+                )
+                .left
+                .map(_ => NonEmptyVector.one(Bundle.Refused.InvalidPage))
+              next <- known.sources.find(_.uid == row.line.uid).filter(_.citekey != target) match
+                case None           => Right(found)
+                case Some(previous) =>
+                  for
+                    rename <- Rename.of(from = previous.citekey, to = target)
+                    shorts <- previous.citekey.shortForms.foldLeft[Either[Problems, Set[Citekey]]](Right(Set.empty)) {
+                      (done, key) =>
+                        for
+                          found <- done
+                          resolved <- sources.current(key)
+                        yield if resolved.contains(previous.citekey) then found + key else found
+                    }
+                  yield found :+ (rename -> shorts)
+            yield next
+          }
+        anticipated <- renamed.foldLeft[Either[Problems, Vector[Article]]](Right(current.articles)) { (done, change) =>
+          done.flatMap { previous =>
+            val retexts = ResearchReferrer
+              .retexted(previous, Set.empty, change._1, change._2, site.clock)
+              .map(_._1)
+              .map(value => value.slug -> value)
+              .toMap
+            previous.foldLeft[Either[Problems, Vector[Article]]](Right(Vector.empty)) { (done, article) =>
+              for
+                found <- done
+                next <- retexts
+                  .get(article.slug)
+                  .fold[Either[Problems, Article]](Right(article))(value =>
+                    Article.Rename.Retext.applied(article, value, creator).map(_._1)
+                  )
+              yield found :+ next
+            }
+          }
+        }
         incoming <- read[ResearchLine.Article](plan.preview, Kind.Article.entry)
         versions <- read[ResearchLine.Version](plan.preview, Kind.ArticleVersion.entry)
         aliases <- read[ResearchLine.Alias](plan.preview, Entry.Name("entities/article-aliases.ndjson"))
@@ -88,6 +153,29 @@ object ResearchImports:
               )
             )
           }
+        extra <- plan.merge.effects.versions
+          .foldLeft[Either[Problems, Vector[ArticleExchange.Version]]](Right(Vector.empty)) { (done, version) =>
+            for
+              found <- done
+              article <- (models ++ current.articles)
+                .find(_.uid == version.article)
+                .toRight(NonEmptyVector.one(Bundle.Refused.InvalidPage))
+            yield found :+ ArticleExchange.Version(
+              Carried.Mark(site.ids.next[Record](), site.origin, Bundle.Time.now(site.clock), Creator.unrecorded),
+              article.uid,
+              Article.Version.Saved(
+                Article.Version.Id.after(None),
+                Article.Version(
+                  article.slug,
+                  Article.Body.lift.carried(version.body),
+                  version.summary.map(Article.Summary.lift.carried(_)),
+                  updated = Article.Time.lift.carried(version.versionOf),
+                  Creator.unrecorded,
+                  replaced = Article.Time.lift.carried(Bundle.Time.now(site.clock))
+                )
+              )
+            )
+          }
       yield
         val stored = models.map(article =>
           ArticleExchange.Import.Stored(
@@ -116,7 +204,8 @@ object ResearchImports:
                 if step.stage == Entry.Stage.Derived then Vector.empty
                 else if first.contains(step) then renames
                 else stored ++ removed
-              else if entry.record.contains(Kind.ArticleVersion) then retained.map(ArticleExchange.Import.Retained(_))
+              else if entry.record.contains(Kind.ArticleVersion) then
+                (extra ++ retained).map(ArticleExchange.Import.Retained(_))
               else aliases.map(value => ArticleExchange.Import.Aliased(value.transformInto[ArticleExchange.Alias]))
             ImportBindings.Dispatch(ResearchProtocol.contribution.owner, entry.name, step) -> selected
           }
@@ -126,9 +215,29 @@ object ResearchImports:
             plan.merge.renames.exists(_.kind == Kind.Source)
           then Rebuild.All
           else Rebuild.Selected(models.map(_.uid).toSet)
-        Batch(commands, rebuild, plan.tombstones, versions.filter(row => written(row.uid)).map(_.bodySha256).toSet)
+        Batch(
+          commands,
+          rebuild,
+          current.articles
+            .map(article =>
+              article.uid -> Preimage(
+                Vector(article) ++
+                  renames.collect { case ArticleExchange.Import.Stored(value, _) if value.uid == article.uid => value },
+                anticipated.find(value => value.uid == article.uid && value != article)
+              )
+            )
+            .toMap,
+          plan.merge.effects.snapshots.toVector
+            .sortWith(_.precedes(_))
+            .map(uid =>
+              uid -> Carried.Mark(site.ids.next[Record](), site.origin, Bundle.Time.now(site.clock), Creator.unrecorded)
+            )
+            .toMap,
+          plan.tombstones,
+          versions.filter(row => written(row.uid)).map(_.bodySha256).toSet
+        )
 
-  final class Writer(articles: ArticleExchange, sources: SourceService, identity: IdentityExchange)
+  final class Writer(articles: ArticleExchange, sources: SourceService, identity: IdentityExchange, clock: Clock)
       extends ImportBindings.Writer:
     def owner: Contribution.Owner = ResearchProtocol.contribution.owner
     def write(batch: ImportBindings.Batch, dispatch: ImportBindings.Dispatch, creator: Creator)(using
@@ -158,24 +267,77 @@ object ResearchImports:
             }
           yield ()
         case prepared: Batch =>
-          prepared.commands
-            .getOrElse(dispatch, Vector.empty)
-            .foldLeft[Either[Problems, Unit]](Right(()))((done, change) =>
-              done.flatMap(_ => articles.imported(change, creator)).flatMap { _ =>
-                change match
-                  case ArticleExchange.Import.Stored(article, _)  => identity.revive(article.uid)
-                  case ArticleExchange.Import.Retained(version)   => identity.revive(version.mark.uid)
-                  case ArticleExchange.Import.RemovedArticle(uid) =>
-                    prepared.tombstones
-                      .find(_.record == uid)
-                      .fold[Either[Problems, Unit]](Left(NonEmptyVector.one(Bundle.Refused.InvalidPage)))(identity.bury)
-                  case ArticleExchange.Import.RemovedVersion(uid) =>
-                    prepared.tombstones
-                      .find(_.record == uid)
-                      .fold[Either[Problems, Unit]](Left(NonEmptyVector.one(Bundle.Refused.InvalidPage)))(identity.bury)
-                  case ArticleExchange.Import.Aliased(_) | ArticleExchange.Import.Linked(_, _) => Right(())
-              }
-            )
+          articles.snapshot.flatMap { current =>
+            prepared.commands
+              .getOrElse(dispatch, Vector.empty)
+              .foldLeft[Either[Problems, Unit]](Right(()))((done, change) =>
+                done
+                  .flatMap { _ =>
+                    change match
+                      case ArticleExchange.Import.Stored(article, _) =>
+                        val previous = current.articles.find(_.uid == article.uid)
+                        for
+                          _ <- Either.cond(
+                            previous.fold(!prepared.preimages.contains(article.uid))(value =>
+                              prepared.preimages.get(article.uid).exists(_.accepts(value))
+                            ),
+                            (),
+                            NonEmptyVector.one(Bundle.Refused.ConcurrentSnapshot)
+                          )
+                          _ <- previous
+                            .zip(prepared.snapshots.get(article.uid))
+                            .filter(_ => dispatch.step.rank == Entry.Rank(43))
+                            .fold[Either[Problems, Unit]](Right(())) { (before, allocated) =>
+                              val at = Article.Time.following(before.updated, clock)
+                              val mark = allocated.modify(_.updated).setTo(Bundle.Time.lift.carried(at))
+                              val version = ArticleExchange.Version(
+                                mark,
+                                before.uid,
+                                Article.Version.Saved(
+                                  Article.Version.Id.after(None),
+                                  Article.Version(
+                                    before.slug,
+                                    before.body,
+                                    before.summary,
+                                    updated = before.updated,
+                                    Creator.unrecorded,
+                                    replaced = at
+                                  )
+                                )
+                              )
+                              for
+                                _ <- articles.imported(ArticleExchange.Import.Retained(version), creator)
+                                _ <- identity.revive(mark.uid)
+                              yield ()
+                            }
+                          _ <- articles
+                            .imported(ArticleExchange.Import.Stored(article, previous.map(_.updated)), creator)
+                        yield ()
+                      case ArticleExchange.Import.Retained(_) | ArticleExchange.Import.Aliased(_) |
+                          ArticleExchange.Import.Linked(_, _) | ArticleExchange.Import.RemovedArticle(_) |
+                          ArticleExchange.Import.RemovedVersion(_) =>
+                        articles.imported(change, creator)
+                  }
+                  .flatMap { _ =>
+                    change match
+                      case ArticleExchange.Import.Stored(article, _)  => identity.revive(article.uid)
+                      case ArticleExchange.Import.Retained(version)   => identity.revive(version.mark.uid)
+                      case ArticleExchange.Import.RemovedArticle(uid) =>
+                        prepared.tombstones
+                          .find(_.record == uid)
+                          .fold[Either[Problems, Unit]](Left(NonEmptyVector.one(Bundle.Refused.InvalidPage)))(
+                            identity.bury
+                          )
+                      case ArticleExchange.Import.RemovedVersion(uid) =>
+                        prepared.tombstones
+                          .find(_.record == uid)
+                          .fold[Either[Problems, Unit]](Left(NonEmptyVector.one(Bundle.Refused.InvalidPage)))(
+                            identity.bury
+                          )
+                      case ArticleExchange.Import.Aliased(_) | ArticleExchange.Import.Linked(_, _) => Right(())
+                  }
+              )
+          }
         case _ => Left(NonEmptyVector.one(Bundle.Refused.InvalidPage))
 
   private def read[A: JsonValueCodec](entries: Vector[PlanMerge.Entry], name: Entry.Name): Either[Problems, Vector[A]] =

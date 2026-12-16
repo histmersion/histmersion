@@ -195,7 +195,7 @@ object ImportWiring:
         CatalogueImports
           .Preparation(CatalogueExchange.Database(transactor, shared), places, periods, events, references, site),
         LibraryImports.Preparation(sources, originals, bodyLength, site),
-        ResearchImports.Preparation(articles, site),
+        ResearchImports.Preparation(articles, sources, site),
         MediaImports.Preparation(
           MediaCarried.Database(transactor, shared),
           media,
@@ -220,7 +220,7 @@ object ImportWiring:
         AutomationImports.Writer(goals, queue, identity),
         CatalogueImports.Writer(places, periods, events, attestations, auxiliary, identity),
         LibraryImports.Writer(sources, assessments, identity, derived),
-        ResearchImports.Writer(articles, sources, identity),
+        ResearchImports.Writer(articles, sources, identity, site.clock),
         MediaImports.Writer(media, identity),
         IdentityImports.Writer(identity)
       ),
@@ -290,7 +290,7 @@ object ImportWiring:
         CatalogueImports
           .Preparation(CatalogueExchange.Database(transactor, shared), places, periods, events, references, site),
         LibraryImports.Preparation(sources, originals, bodyLength, site),
-        ResearchImports.Preparation(articles, site),
+        ResearchImports.Preparation(articles, sources, site),
         MediaImports.Preparation(
           MediaCarried.Database(transactor, shared),
           media,
@@ -315,7 +315,7 @@ object ImportWiring:
         AutomationImports.Writer(goals, queue, identity),
         CatalogueImports.Writer(places, periods, events, attestations, auxiliary, identity),
         LibraryImports.Writer(sources, assessments, identity, derived),
-        ResearchImports.Writer(articles, sources, identity),
+        ResearchImports.Writer(articles, sources, identity, site.clock),
         MediaImports.Writer(media, identity),
         IdentityImports.Writer(identity)
       ),

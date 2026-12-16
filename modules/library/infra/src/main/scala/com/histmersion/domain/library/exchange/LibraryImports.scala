@@ -287,7 +287,13 @@ object LibraryImports:
           prepared.commands
             .getOrElse(dispatch, Vector.empty)
             .foldLeft[Either[Problems, Unit]](Right(())) { (done, change) =>
-              done.flatMap(_ => sources.carried(change, creator)).flatMap { _ =>
+              val by = change match
+                case SourceExchange.Import.Stored(_, _, _) => Creator.unrecorded
+                case SourceExchange.Import.Scanned(_, _, _) | SourceExchange.Import.Rewired(_, _, _) |
+                    SourceExchange.Import.Aliased(_) | SourceExchange.Import.Found(_) |
+                    SourceExchange.Import.RemovedSource(_) | SourceExchange.Import.RemovedFinding(_) =>
+                  creator
+              done.flatMap(_ => sources.carried(change, by)).flatMap { _ =>
                 change match
                   case SourceExchange.Import.Stored(source, _, _) => identity.revive(source.uid)
                   case SourceExchange.Import.Found(finding)       => identity.revive(finding.uid)
