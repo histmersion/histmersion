@@ -23,7 +23,19 @@ object UseCarriedCreatorColumns:
       .get
       .collect {
         case method: Defn.Def
-            if Set("imported", "write", "retain", "store", "carriedFinding", "rewire")(method.name.value) =>
+            if Set(
+              "imported",
+              "write",
+              "retain",
+              "store",
+              "carriedFinding",
+              "rewire",
+              "insert",
+              "put",
+              "rewrite",
+              "retexted",
+              "replace"
+            )(method.name.value) =>
           val names = method.collect {
             case Defn.Val(_, List(Pat.Var(name)), _, value) if creator(value) => name.value
           }.toSet

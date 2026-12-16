@@ -5,6 +5,18 @@ object Sample:
   def retain(value: Creator): Unit =
     sql"INSERT INTO b VALUES (${StoredCreator.written(value)}::jsonb)".update.written
   def render(value: Creator): String = StoredCreator.written(value)
+  def insert(value: Creator): Unit =
+    sql"INSERT INTO jobs VALUES (${StoredCreator.written(
+      value
+    )}::jsonb)".update.written
+  def put(value: Creator): Unit =
+    sql"INSERT INTO articles VALUES (${StoredCreator.written(value)}::jsonb)".update.written
+  def rewrite(value: Creator): Unit =
+    sql"INSERT INTO versions VALUES (${StoredCreator.written(value)}::jsonb)".update.written
+  def retexted(value: Creator): Unit =
+    sql"INSERT INTO versions VALUES (${StoredCreator.written(value)}::jsonb)".update.written
+  def replace(value: Creator): Unit =
+    sql"INSERT INTO versions VALUES (${StoredCreator.written(value)}::jsonb)".update.written
   def store(value: Creator): Unit =
     sql"INSERT INTO c VALUES (${StoredCreator.written(value)}::jsonb)".update.written
   def carriedFinding(value: Creator): Unit =
