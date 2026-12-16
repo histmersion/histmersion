@@ -339,9 +339,12 @@ object CatalogueExchange:
 
   private def reference(places: Vector[Place], periods: Vector[StoredPeriod]): Bundle.Reference =
     def digest(ids: Vector[Bundle.Cursor]): Option[Bundle.Reference.Digest] =
-      val text = ids.sorted(using Bundle.Cursor.codepoint).map(Text.rawKey(_)).mkString(",")
-      Some(Text.referenceDigest(if ids.isEmpty then ""
-      else MessageDigest.getInstance("MD5").digest(text.getBytes(UTF_8)).map(byte => f"${byte & 0xff}%02x").mkString))
+      Option.when(ids.nonEmpty) {
+        val text = ids.sorted(using Bundle.Cursor.codepoint).map(Text.rawKey(_)).mkString(",")
+        Text.referenceDigest(
+          MessageDigest.getInstance("MD5").digest(text.getBytes(UTF_8)).map(byte => f"${byte & 0xff}%02x").mkString
+        )
+      }
     val placeIds =
       places.filter(_.dataset.contains(Place.Dataset("seed"))).map(place => Bundle.Cursor.lift.carried(place.id))
     val periodIds = periods.filter(_.dataset == Dataset.Seed).map(value => Bundle.Cursor.lift.carried(value.period.id))
