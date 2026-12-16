@@ -1,21 +1,36 @@
 package com.histmersion
 package domain.media
 
-import domain.kernel.database.ReadTx
-import domain.kernel.entity.Id
+import domain.kernel.creator.Creator
+import domain.kernel.database.{ReadTx, WriteTx}
+import domain.kernel.entity.{Id, Revision}
+import domain.kernel.grant.Granted
 import domain.kernel.problem.Problems
 import domain.kernel.rights.Licence
 import domain.media.assets.{Asset, AssetService, Bytes, Mime, Name, NewFigure}
 import domain.media.links.AssetLink
 import kernel.Newtype
-import util.data.exchange.{Bundle, Carried}
+import util.data.exchange.{Bundle, Carried, Kind}
 import util.database.SharedState
-import util.identity.Record
+import util.identity.{Record, Referable, Tombstone}
 import util.nonempty.NonEmptyVector
 
+import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
 
 trait MediaExchange:
+  def store(asset: Asset, expected: Option[Revision[Asset]], creator: Creator)(using
+      WriteTx,
+      Granted.SettingsWrite
+  ): Either[Problems, Unit]
+  def link(value: AssetLink.Prepared, expected: Option[Bundle.Time], creator: Creator)(using
+      WriteTx,
+      Granted.SettingsWrite
+  ): Either[Problems, Unit]
+  def remove(value: Tombstone, expected: Bundle.Time, creator: Creator)(using
+      WriteTx,
+      Granted.SettingsWrite
+  ): Either[Problems, Unit]
   def figures(scope: Bundle.Scope, after: Option[Id[Record]], size: Bundle.PageSize)(using
       ReadTx
   ): Either[Problems, Vector[MediaExchange.Figure]]
@@ -27,6 +42,28 @@ trait MediaExchange:
   ): Either[Problems, Option[Vector[Byte]]]
 
 object MediaExchange:
+  def carried(existing: Asset, incoming: Asset): Asset =
+    val origin = (existing.origin, incoming.origin) match
+      case (Asset.Origin.Source(_, page, original), Asset.Origin.Source(source, _, _)) =>
+        Asset.Origin.Source(source, page = page, original = original)
+      case (_, origin) => origin
+    incoming
+      .modify(_.origin)
+      .setTo(origin)
+      .modify(_.provenance.creator)
+      .setTo(existing.provenance.creator)
+      .modify(_.provenance.created)
+      .setTo(existing.provenance.created)
+      .modify(_.rights.url)
+      .setTo(existing.rights.url)
+      .modify(_.rights.author)
+      .setTo(existing.rights.author)
+      .modify(_.rights.credit)
+      .setTo(existing.rights.credit)
+      .modify(_.thumbnail)
+      .setTo(if existing.figure.sha256 == incoming.figure.sha256 then existing.thumbnail else None)
+      .modify(_.retrieved)
+      .setTo(existing.retrieved)
   final case class Figure(
       mark: Carried.Mark,
       source: Asset.Source,
@@ -87,6 +124,21 @@ object MediaExchange:
   def apply(repository: Repository): MediaExchange = Implementation(repository)
 
   final private class Implementation(repository: Repository) extends MediaExchange:
+    def store(asset: Asset, expected: Option[Revision[Asset]], creator: Creator)(using
+        WriteTx,
+        Granted.SettingsWrite
+    ): Either[Problems, Unit] =
+      repository.store(asset, expected, creator)
+    def link(value: AssetLink.Prepared, expected: Option[Bundle.Time], creator: Creator)(using
+        WriteTx,
+        Granted.SettingsWrite
+    ): Either[Problems, Unit] =
+      repository.link(value, expected, creator)
+    def remove(value: Tombstone, expected: Bundle.Time, creator: Creator)(using
+        WriteTx,
+        Granted.SettingsWrite
+    ): Either[Problems, Unit] =
+      repository.remove(value, expected, creator)
     def figures(scope: Bundle.Scope, after: Option[Id[Record]], size: Bundle.PageSize)(using
         ReadTx
     ): Either[Problems, Vector[Figure]] = repository.figures(scope, after, size)
@@ -98,6 +150,138 @@ object MediaExchange:
     ): Either[Problems, Option[Vector[Byte]]] = repository.bytes(blob, offset, chunk)
 
   final class InMemory[S](state: SharedState[S], memory: AssetService.Memory[S]) extends MediaExchange:
+    def store(asset: Asset, expected: Option[Revision[Asset]], creator: Creator)(using
+        WriteTx,
+        Granted.SettingsWrite
+    ): Either[Problems, Unit] = state.joined {
+      val _ = creator
+      val before = state.get()
+      val media = memory.media(before)
+      val held = media.assets.get(asset.uid)
+      if held.map(_.revision) != expected then Left(NonEmptyVector.one(Bundle.Refused.ConcurrentSnapshot))
+      else
+        asset.origin match
+          case Asset.Origin.Provider(_, _, _, _) => Left(NonEmptyVector.one(Bundle.Refused.InvalidPage))
+          case Asset.Origin.Source(source, _, _) =>
+            for
+              _ <- Either.cond(
+                held.forall(_.origin match
+                  case Asset.Origin.Source(_, _, _)      => true
+                  case Asset.Origin.Provider(_, _, _, _) => false),
+                (),
+                NonEmptyVector.one(Bundle.Refused.InvalidPage)
+              )
+              _ <- memory.admitted(before, source)
+              _ <- Either.cond(
+                !media.assets.values.exists(value =>
+                  value.uid != asset.uid && value.origin.belongsTo(source) && value.figure.name == asset.figure.name
+                ),
+                (),
+                NonEmptyVector.one(Asset.Problem.Conflict(asset.uid))
+              )
+            yield
+              val saved = held.fold(asset)(old => carried(existing = old, incoming = asset))
+              val linked = held.fold(media.links) { previous =>
+                previous.origin match
+                  case Asset.Origin.Provider(_, _, _, _)    => media.links
+                  case Asset.Origin.Source(oldSource, _, _) =>
+                    media.links.map { link =>
+                      if link.prepared.input.source != oldSource || link.prepared.input.name != previous.figure.name
+                      then link
+                      else
+                        link
+                          .modify(_.prepared.input.source)
+                          .setTo(source)
+                          .modify(_.prepared.input.name)
+                          .setTo(saved.figure.name)
+                    }
+              }
+              state.set(
+                memory.updated(
+                  before,
+                  media
+                    .modify(_.assets)
+                    .using(_.updated(asset.uid, saved))
+                    .modify(_.links)
+                    .setTo(linked)
+                    .after(media)
+                )
+              )
+    }
+    def link(value: AssetLink.Prepared, expected: Option[Bundle.Time], creator: Creator)(using
+        WriteTx,
+        Granted.SettingsWrite
+    ): Either[Problems, Unit] = state.joined {
+      val _ = creator
+      val before = state.get()
+      val media = memory.media(before)
+      val old = media.links.find(_.prepared.uid == value.uid)
+      if old.map(row => Bundle.Time.lift.carried(row.prepared.provenance.updated)) != expected then
+        Left(NonEmptyVector.one(Bundle.Refused.ConcurrentSnapshot))
+      else if !media.assets.values.exists(asset =>
+          asset.origin.belongsTo(value.input.source) && asset.figure.name == value.input.name
+        )
+      then Left(NonEmptyVector.one(Bundle.Refused.InvalidPage))
+      else
+        val number = old.fold(AssetLink.Number.next(media.lastLink))(_.number)
+        val saved = old.fold(value)(previous =>
+          value
+            .modify(_.provenance.creator)
+            .setTo(previous.prepared.provenance.creator)
+            .modify(_.provenance.created)
+            .setTo(previous.prepared.provenance.created)
+        )
+        val next = media
+          .modify(_.links)
+          .using(_.filterNot(_.prepared.uid == value.uid) :+ AssetLink(number, saved))
+          .modify(_.lastLink)
+          .setTo(if old.isEmpty then number else media.lastLink)
+        state.set(memory.updated(before, next))
+        Right(())
+    }
+    def remove(value: Tombstone, expected: Bundle.Time, creator: Creator)(using
+        WriteTx,
+        Granted.SettingsWrite
+    ): Either[Problems, Unit] = state.joined {
+      val _ = creator
+      val before = state.get()
+      val media = memory.media(before)
+      val uid = Id.lift[Asset].carried(value.record)
+      val at = Referable.Removed.lift.carried(value.deleted)
+      val known =
+        if value.kind == Kind.Asset.record then
+          media.assets.get(uid).map(asset => Bundle.Time.lift.carried(asset.provenance.updated))
+        else if value.kind == Kind.AssetLink.record then
+          media.links
+            .find(row => Id.lift[Record].carried(row.prepared.uid) == value.record)
+            .map(row => Bundle.Time.lift.carried(row.prepared.provenance.updated))
+        else None
+      if !known.contains(expected) then Left(NonEmptyVector.one(Bundle.Refused.ConcurrentSnapshot))
+      else
+        val removedLinks = media.assets
+          .get(uid)
+          .toVector
+          .flatMap { asset =>
+            media.links.filter(link =>
+              asset.origin.belongsTo(link.prepared.input.source) && asset.figure.name == link.prepared.input.name
+            )
+          }
+          .map(link => Id.lift[Record].carried(link.prepared.uid))
+          .toSet
+        val next =
+          if value.kind == Kind.Asset.record then
+            media
+              .modify(_.assets)
+              .using(_ - uid)
+              .modify(_.links)
+              .using(_.filterNot(link => removedLinks(Id.lift[Record].carried(link.prepared.uid))))
+              .modify(_.removed)
+              .using(_ ++ removedLinks.map(_ -> at))
+          else
+            media.modify(_.links).using(_.filterNot(link => Id.lift[Record].carried(link.prepared.uid) == value.record))
+        state.set(memory.updated(before, next.modify(_.removed).using(_.updated(value.record, at)).after(media)))
+        Right(())
+    }
     def figures(scope: Bundle.Scope, after: Option[Id[Record]], size: Bundle.PageSize)(using
         ReadTx
     ): Either[Problems, Vector[Figure]] = Right(

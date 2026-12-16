@@ -18,6 +18,10 @@ trait MediaReferences:
   def deleting(source: Asset.Source, keys: Set[Asset.Source], at: Asset.Time)(using WriteTx): Either[Problems, Unit]
 
 object MediaReferences:
+  trait Import:
+    def source(uid: Id[Record]): Either[Problems, Option[Asset.Source]]
+    def target(kind: AssetLink.Kind, uid: Id[Record]): Either[Problems, Option[AssetLink.Key]]
+
   trait Exchange:
     def source(key: Asset.Source): Either[Problems, Option[Id[Record]]]
     def target(target: AssetLink.Target): Either[Problems, Option[Id[Record]]]

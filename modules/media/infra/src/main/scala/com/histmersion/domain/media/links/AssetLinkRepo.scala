@@ -18,6 +18,17 @@ import util.nonempty.NonEmptyVector
 import com.augustnagro.magnum.sql
 
 final private[histmersion] class AssetLinkRepo extends AssetLink.Repository:
+  def store(value: AssetLink.Prepared, expected: Option[Bundle.Time])(using WriteTx): Either[Problems, Unit] =
+    expected match
+      case None     => insert(value).map(_ => ())
+      case Some(at) =>
+        val input = value.input
+        val count = sql"""UPDATE asset_links SET citekey = ${input.source}, asset_name = ${input.name},
+          relation = ${input.relation.word}, target_type = ${input.target.kind.word}, target_id = ${input.target.key},
+          xywh = ${input.region}, notes = ${input.notes}, origin = ${value.provenance.origin}, updated_at = ${value.provenance.updated}
+          WHERE uid = ${value.uid} AND updated_at = $at""".update.written
+        Either.cond(count == 1, (), NonEmptyVector.one(Bundle.Refused.ConcurrentSnapshot))
+
   def carried(scope: Bundle.Scope, after: Option[Id[Record]], size: Bundle.PageSize)(using
       ReadTx
   ): Either[Problems, Vector[MediaExchange.Link]] =
