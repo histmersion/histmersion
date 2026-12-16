@@ -192,7 +192,7 @@ final class RegisteredMedia(
         described.metadata,
         metadataHttp,
         facts,
-        PluginRenditions(
+        new PluginRenditions(
           called,
           described.provider.stored,
           renditionHttp,

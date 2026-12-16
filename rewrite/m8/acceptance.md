@@ -2469,3 +2469,19 @@ The YAML-edge cherry-pick is patch-identical to `7410244f3b` by range comparison
 changed after that prerequisite. Both branch heads and every new application commit contain a signature.
 Temporary sources, jars, probe database files, signing messages and task logs under `target/` are cleaned
 after recording this evidence; normal build, proof and check outputs remain. Nothing was pushed.
+
+## 46. S7 — refresh and captured media construction
+
+Rebased the eight S7 application/evidence commits onto `shared-json-config-pr` at `d542b107e2`, dropping
+the landed S6 base and the YAML-edge prerequisite already present upstream. The resulting rebase head
+was `e6342fcf1d`. Every replayed commit retains a PGP signature. No other branch was updated or pushed.
+
+The refreshed compiler rejected the existing `RegisteredMedia` construction with
+`object PluginRenditions ... does not take parameters`. Explicit `new PluginRenditions(...)` constructs
+the class whose constructor captures its HTTP and thumbnail capabilities. This changes only
+`server/RegisteredMedia.scala`; it changes no provider behavior or enforcement rule.
+
+Pinned Java 25.0.5.1 `server/compile` passes after this correction and the S7 wiring type correction.
+The subsequent CLI test compilation stopped on a mutable field in the new test fixture; that separate
+fixture is being corrected before its own step is committed.
+
