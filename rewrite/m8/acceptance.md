@@ -2933,3 +2933,186 @@ Cleanup of this task's scratch is attempted with `rm -rf -- target/m8-s8`. Autom
 rejects both the ordinary command and its escalated retry with `approval request failed`, without
 a further reason. The directory remains; no alternative deletion method is used. Normal generated
 build/proof/check outputs are retained. The final evidence commit includes this cleanup limitation.
+
+## 56. S8 — staging-scope capture classification failure (2026-12-16)
+
+Continuation starts clean on `m8-s8` at `2c773ebc21`. Both S8 briefs, this acceptance record,
+the plan and master's `BundleImporter`, `BundleImport` and `ImportOptions` are read. The prior
+evidence-only commit is retained: this attempt does not supersede its rejected design with a
+working import implementation.
+
+The new candidate gives data-infra one staging bracket. Owners return detached preparations,
+including original-file destinations and blob descriptors. The bracket streams originals through
+`util.storage` reservations, publishes them before the transaction, and lends a separate prepared
+database-write object. The model service compiles with admission around staging and commit,
+read-only snapshot capture, materialization outside the transaction, dry-run/validation refusal,
+and an exact detached-snapshot equality check inside the shared write transaction before owner
+dispatch. No claim is made that the unexecuted coordinator satisfies those contracts.
+
+After explicit capture annotations, the final command is
+`sbt --client 'util-data-infra/compile'`, using the pinned JDK and product Scala 3.10.2-RC2.
+It fails in the candidate
+`modules/util/data/infra/src/main/scala/com/histmersion/util/data/exchange/StoredImports.scala`:
+
+```text
+-- [E007] Type Mismatch Error: StoredImports.scala:62:42
+62 |            val writes = DatabaseWrites[C](registry, owners, detached)
+   |                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |Found:    com.histmersion.util.data.exchange.StoredImports.DatabaseWrites[C]{
+   |  val owners:
+   |    (StoredImports.this.owners² :
+   |      Vector[com.histmersion.util.data.exchange.ImportService.Owner^{C}])
+   |}^
+   |Required: com.histmersion.util.data.exchange.StoredImports.DatabaseWrites[C]{
+   |  val owners:
+   |    Vector[com.histmersion.util.data.exchange.ImportService.Owner^'s1]^'s2
+   |}^'s3
+   |
+   |Note that capability `C` is not classified as trait SharedCapability, therefore it
+   |cannot flow into capture set 's1 of value writes of SharedCapability elements.
+   |
+   |where:    ^       refers to a root capability classified as SharedCapability created in value writes when constructing instance com.histmersion.util.data.exchange.StoredImports.DatabaseWrites[C]
+   |          owners  is a value in class DatabaseWrites
+   |          owners² is a value in class StoredImports
+
+-- [E007] Type Mismatch Error: StoredImports.scala:82:11
+82 |          (binding, preparation) match
+   |           ^^^^^^^
+   |Found:    (binding : Option[com.histmersion.util.data.exchange.ImportService.Owner^{C}])
+   |Required: Option[com.histmersion.util.data.exchange.ImportService.Owner^'s4]^'s5
+   |
+   |Note that capability `C` is not classified as trait SharedCapability, therefore it
+   |cannot flow into capture set 's4 of SharedCapability elements.
+
+(util-data-infra / Compile / compileIncremental) Compilation failed
+```
+
+This is a capture-classification failure, not the earlier recursive callback's separation
+diagnostic and not an `E-*` enforcement-plugin diagnostic. The generic capture parameter of the
+combined preparation/write owner binding does not establish that its contents can inhabit the
+shared prepared-write value. Explicit `DatabaseWrites[C]` and the explicit
+`Option[ImportService.Owner^{C}]` annotation do not establish that classification. No rule,
+classifier, compiler flag, dependency, edge or suppression is changed. Per the task's stop
+condition, the candidate service, staging implementation, blob-reader extension and detached
+equality change are removed. **S8 remains incomplete.** No import endpoint, MCP tool or CLI
+command is added, and no new frozen answer is matched.
+
+The next proposed design splits owner preparation and database dispatch into distinct ports.
+Preparation bindings may capture staged blob access and return immutable owner-owned row batches
+and original-file requests. Database writer bindings are constructed separately over only the
+owner's transactor or shared memory state, without the preparation binding or file access.
+The staging bracket lends a prepared dispatch object over these database-only ports and detached
+batches; it does not carry the unconstrained preparation capture parameter `C` into that object.
+Validate this construction before implementing owner adapters or surfaces. Preserve bounded blob
+streaming, common rollback, admission and exact snapshot recheck. This refinement has not been
+compiled; these diagnostics do not prove that every conforming staging-scope design is impossible.
+No owner decision to loosen a rule is requested.
+
+### Retained independent storage primitive
+
+`Files.reservations` lends one group with streamed `stage` and `publish` operations. Its mounted
+implementation publishes with non-replacing hard links; the memory implementation uses the same
+bracket semantics. Pending files are removed at bracket exit. A returned `Left` or thrown exception
+also removes files published by this group, preserving a target replaced by another writer.
+Existing single-file reservation behavior is unchanged.
+
+Six shared contract cases run on mounted and memory files: two-file success, refusal after
+publication, a late publication race, an exception after publication with a replaced target,
+stream failure before publication, and overlapping reservation paths.
+The first test run exposes a mounted/memory difference: the mounted bracket catches the callback's
+`IllegalArgumentException` as a file failure. The group bracket now propagates callback exceptions
+on both twins while cleaning up. The first four-case storage run then passes all four suites
+and 63 cases; the final six-case version is checked again below.
+This primitive is retained independently of the removed import candidate.
+
+### Shared-transaction investigation
+
+`PostgresTransactor.Context` owns a `ScopedValue` per context; no process-global transaction scope
+is found. A shared scope binds only around the opening thread's callback, with its owner lock held
+until the binding returns. Shared database maintenance transactors intentionally use the same
+context. `SharedMemory` similarly owns its binding per memory instance. The worker's conversion
+publication returns from its shared transaction before `JobService.done` opens its ordinary write.
+The prior failure therefore requires reproduction before changing either guard.
+
+`SharedTransactionScopeSuite` exercises eight concurrent workers, each performing 128 iterations
+of shared write/read/write scopes, a returned refusal, an exception, and subsequent successful
+scopes on both twins. Its final version also performs an ordinary write after each scope cycle,
+including a real database query, to exercise the boundary in the recorded converter stack.
+The initial focused run of this suite and enabled `RealConverterDbSuite` passes all three cases.
+The initial stress run covers 11,264 shared scopes per twin, followed by another scope cycle on
+the parent thread. No guard is changed and no transaction defect is claimed fixed.
+
+The final stress version also nests calls inside 64 unrelated shared-memory contexts to exercise
+interference between scoped-value keys. It covers 13,312 shared scopes per twin, followed by three
+scopes on the parent thread, and 3,073 ordinary writes per twin. No worker is forked from inside a
+transaction. The full server run uses the ordinary-write version; the final focused run exercises
+the additional unrelated contexts.
+
+### Validation and commit accounting
+
+All final checks use pinned GraalVM 25.6.5.1 / Java 25.0.5.1, with no Metals. Database tests
+use disposable names ending `_test` on `127.0.0.1:55473`. Environment-dependent sbt runs use
+`sbt --server -batch`, with PostgreSQL tools on `PATH`, the real converter enabled and headless
+Java. Every test task uses `testOnly *` or an explicit suite pattern to bypass result caching.
+
+The first broad command runs storage compile/tests, data-model compile/tests, data-infra
+compile/tests, database-infra tests and then the server. It stops at compilation of the test
+probe because its public `transactions` value exposes `Transactor & SharedTransactor`:
+
+```text
+[E-CAPABILITY-MEMBER] DatabaseProbe.transactions hands out com.histmersion.domain.kernel.database.Transactor &
+  com.histmersion.util.database.SharedTransactor, a library type capture checking does not track:
+  keep it private to the part that wraps it (rewrite/enforcement.md §5.8)
+```
+
+The probe now keeps the transactor private and exposes only its shared-scope port. No runtime
+guard or enforcement rule changes. The next command,
+`sbt --server -batch 'server/testOnly *; cli/testOnly *; architecture/testOnly *; Test/compile'`,
+passes. After adding the two remaining storage cases and unrelated-context stress, the final
+focused command is
+`sbt --server -batch 'util-storage-infra/testOnly *; server/testOnly *SharedTransactionScopeSuite *RealConverterDbSuite; server/testOnly *RealConverterDbSuite'`.
+It also passes. The real converter passes in four runs during this continuation: the initial
+focused run, the complete server suite and both final focused runs. The opening-thread error
+is **not reproduced**, and its original cause remains unestablished.
+
+| Check | Result |
+|---|---|
+| `util-storage-infra/compile`; final `util-storage-infra/testOnly *` | pass: 4 suites / 67 cases |
+| `util-data-model/compile`; `util-data-model/testOnly *` | pass: 17 suites / 98 cases |
+| `util-data-infra/compile`; `util-data-infra/testOnly *` after candidate removal | pass: 20 suites / 111 cases |
+| `util-database-infra/testOnly *` | pass: 18 suites / 102 cases, including both shared-transaction contracts |
+| `server/testOnly *` | pass: 185 suites / 1,656 cases; none failed or ignored |
+| final `SharedTransactionScopeSuite` and `RealConverterDbSuite` | pass: 2 suites / 3 cases |
+| final isolated `RealConverterDbSuite` | pass: 1 suite / 1 case |
+| `cli/testOnly *` | pass: 19 suites / 112 cases |
+| `architecture/testOnly *` | pass: 12 suites / 24 cases |
+| root `Test/compile` | pass on the final Scala sources |
+| staged `bash scripts/enforcement/format-check.sh` | pass, including the rejection canary |
+| `ImportConventions.scala --check` over all three retained Scala files | pass: zero package/import changes required |
+| staged/unstaged whitespace checks | pass |
+| pre-documentation `gitleaks git --config .gitleaks.toml --log-opts='next-base..HEAD' --redact --no-banner` | pass: 23 commits, no leaks; the final-head scan is reported with the head |
+
+Ledger comparison against the starting head confirms that only the two import attempt
+annotations change. Section hashes, statuses, order, artifacts and dependencies are unchanged:
+318 sections remain `same`, and all 195 S8 sections remain `notYet`. No frozen artifact is
+re-recorded. The storage primitive and test additions implement no difference in an existing
+public operation, so migration §6 has no proposed behavior row for this continuation.
+
+Signed commits and their files:
+
+- `65cabe727f` — `Lend grouped file reservations with rollback cleanup`: storage-infra
+  `Files.scala` and `FilesContractSuite.scala`.
+- `63351b2be0` — `Stress shared transaction scope exit across worker threads`: server
+  `SharedTransactionScopeSuite.scala`.
+- `Record the S8 staging capture block and validation`: this acceptance section and the two
+  attempt annotations in the M8 ledger. The original `2c773ebc21` evidence commit remains,
+  because there is still no import implementation superseding it.
+
+No branch is pushed or changed other than the authorized commits on `m8-s8`. No message is sent
+to another person. The remaining design decision is the uncompiled preparation/database-port
+split described above; no rule exception is proposed.
+
+Deleting this continuation's scratch with `rm -rf -- target/m8-s8` is attempted after validation.
+Automatic approval review rejects both the normal command and the escalated retry with
+`approval request failed`, without a further reason. The directory remains; no alternative
+deletion method is used. Normal generated build/proof/check outputs are retained.
