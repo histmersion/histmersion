@@ -86,7 +86,8 @@ object LibraryImports:
         keys = known.sources.map(source => source.uid -> source.citekey).toMap ++ incoming.map(row =>
           row.uid -> row.citekey
         )
-        targets = known.renamed ++ keys.values.map(key => key -> key)
+        leaving = removed.filter(_.line.kind == Kind.Source).flatMap(row => keys.get(row.line.uid)).toSet
+        targets = (known.renamed ++ keys.values.map(key => key -> key)).filterNot((_, key) => leaving(key))
         models <- incoming
           .filter(row => written(row.uid))
           .foldLeft[Either[Problems, Vector[Source]]](Right(Vector.empty)) { (done, row) =>
@@ -104,10 +105,13 @@ object LibraryImports:
               body <- row.bodySha256 match
                 case None         => Right(None)
                 case Some(digest) =>
-                  texts
-                    .get(digest)
-                    .map(value => Some(Body.Text.lift.carried(value)))
-                    .toRight(NonEmptyVector.one(Bundle.Refused.MissingBlob(digest)))
+                  texts.get(digest) match
+                    case Some(value) => Right(Some(Body.Text.lift.carried(value)))
+                    case None        =>
+                      known.sources
+                        .collectFirst { case source if source.uid == row.uid => source.citekey }
+                        .fold[Either[Problems, Option[Body.Text]]](Right(None))(sources.scan)
+                        .flatMap(_.toRight(NonEmptyVector.one(Bundle.Refused.MissingBlob(digest))).map(Some(_)))
             yield
               val renamed =
                 body.map(value => Text.renamed(value, plan.merge.effects.bodyRenames.getOrElse(row.uid, Vector.empty)))

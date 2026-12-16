@@ -132,7 +132,7 @@ object BundleImportRows:
     case Json.Arr(values)                   => values.map(compact).mkString("[ ", ", ", " ]")
     case other                              => writeToString(other)
 
-  private def query(settings: DatabaseSettings, sql: String): Vector[String] =
+  def query(settings: DatabaseSettings, sql: String): Vector[String] =
     TestDatabase.checkedTarget(settings.url.shown)
     val connection = DriverManager.getConnection(settings.url.shown, settings.login.shown, "")
     try
