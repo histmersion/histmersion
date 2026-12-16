@@ -25,9 +25,9 @@ final class PostgresJobRepository extends Job.Repository:
       job,
       sql"""INSERT INTO jobs (id, kind, status, progress, created_at, updated_at, creator, detail, result, sha256)
             VALUES (${job.id}::text, ${job.kind}, ${wire(job.stage)}, ${job.progress}, ${job.created}, ${job.updated},
-                    ${StoredCreator.written(
+                    ${StoredCreator.column(
           job.creator
-        )}::jsonb, ${job.detail}::jsonb, ${job.output.result}::jsonb, ${job.output.sha256})""".update.written
+        )}, ${job.detail}::jsonb, ${job.output.result}::jsonb, ${job.output.sha256})""".update.written
     )
 
   def find(job: Id[Job])(using ReadTx): Either[Problems, Option[Job]] =
