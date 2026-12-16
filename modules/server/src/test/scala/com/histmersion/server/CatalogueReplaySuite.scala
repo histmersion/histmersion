@@ -6,6 +6,7 @@ import api.catalogue.evidence.{Attestation as WireAttestation, EventLinks as Wir
 import api.catalogue.gazetteer.{Gazetteer as WireGazetteer, GazetteerOperations}
 import api.catalogue.periods.{Dataset as WireDataset, PeriodsOperations}
 import api.catalogue.places.Place as WirePlace
+import api.data.exchange.{Bundle as WireBundle, Merge as WireMerge}
 import api.library.sources.Put as WirePut
 import domain.catalogue.data.CatalogueProtocol
 import domain.catalogue.events.{Event, EventMerge, EventsControllers, GeometryCodec}
@@ -32,17 +33,24 @@ import util.data.exchange.{
   Bundle,
   BundleEncoding,
   BundlePlan,
+  BundleService,
   Kind,
   ManifestEncoding,
+  MergeControllers,
+  MergeEncoding,
   MergePlanner,
   MergePlans,
   MergeRule,
   PlanQuestions,
+  Resolution,
+  Session,
   Span,
-  StoredBundles
+  StoredBundles,
+  YamlResolution
 }
+import util.data.maintenance.Permit
 import util.data.registry.Registry
-import util.database.{Schema, SharedState}
+import util.database.{Schema, SharedMemory, SharedState}
 import util.identity.{Origin, OriginService, Record, Tombstone}
 import util.jobs.JobService
 import util.plugins.ProviderCalled
@@ -632,6 +640,31 @@ final class CatalogueReplaySuite extends FunSuite:
             case Some(_) => MergePlans.InMemory(planner, current, bundles)
             case None    => MergePlans(planner, current, bundles)
           val bundle = exported(bundles)
+          val permit = Permit()
+          val kept = BundleService(bundles, permit)
+          val uploaded = right(kept.upload(Input(bundle))(using Granted.SettingsWrite(Principal.Local)))
+          assertEquals(uploaded.problems, Vector.empty)
+          val memory = SharedMemory()
+          val controller = MergeControllers(
+            kept,
+            plans,
+            Session.Service.InMemory(memory.cell(Map.empty), clock, permit),
+            YamlResolution(),
+            Live.fixed(settings),
+            ServerAnswers()
+          )
+          def publicPlan(answers: Vector[PlanQuestions.Answer]): WireMerge.Plan = right(
+            controller.plan(
+              WireMerge.Plan.Request(
+                WireBundle.Digest.lift.carried(uploaded.sha256),
+                Some(MergeEncoding(ServerAnswers()).resolution(Resolution(answers, None, None))),
+                resolutionFile = None,
+                resolve = None,
+                editions = None,
+                all = None
+              )
+            )(using Granted.SettingsRead(Principal.Local))
+          )
           def plan(answers: Vector[PlanQuestions.Answer]): MergePlanner.Result = right(
             plans.planFile(Input(bundle), MergePlans.Resolutions(answers, None), settings)(using
               Granted.SettingsRead(Principal.Local)
@@ -680,7 +713,8 @@ final class CatalogueReplaySuite extends FunSuite:
             val start = lines.indexOf(heading)
             assert(start >= 0)
             val golden = lines.drop(start + 1).takeWhile(!_.startsWith("# ")).mkString("\n")
-            val actual = DomainPlanOracle(names, titleInIds = true).answer(result, resolved)
+            val actual = DomainPlanOracle(names, titleInIds = true)
+              .wire(publicPlan(resolved), MergeOracleView.plan(result, resolved))
             assertEquals(
               actual,
               "200 " + golden.stripSuffix("\n"),

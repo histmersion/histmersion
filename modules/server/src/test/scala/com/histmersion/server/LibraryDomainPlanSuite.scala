@@ -1,6 +1,7 @@
 package com.histmersion
 package server
 
+import api.data.exchange.{Bundle as WireBundle, Merge as WireMerge}
 import api.library.Citekey as WireCitekey
 import api.library.sources.{Patch as WirePatch, Put as WirePut, Rename as WireRename}
 import domain.automation.data.{AutomationExchange, AutomationProtocol}
@@ -27,20 +28,28 @@ import util.data.exchange.{
   Bundle,
   BundleEncoding,
   BundlePlan,
+  BundleService,
   Carried,
   ContributedBundles,
   Kind,
   ManifestEncoding,
+  MergeControllers,
+  MergeEncoding,
   MergePlanner,
   MergePlans,
   MergeRule,
   PlanQuestions,
   PlanRelabels,
-  StoredBundles
+  Resolution,
+  Session,
+  StoredBundles,
+  YamlResolution
 }
+import util.data.maintenance.Permit
 import util.data.registry.Registry
 import util.database.{Instance, Schema, SharedMemory, TestDatabase}
 import util.identity.{IdentityExchange, Origin, OriginService, PostgresIdentityExchange, Record, Tombstone}
+import util.runtime.Live
 import util.storage.{Files, Location, Root}
 
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString}
@@ -332,6 +341,31 @@ final class LibraryDomainPlanSuite extends FunSuite:
           val plans = twin match
             case Twin.Memory   => MergePlans.InMemory(home.planner(snapshots), snapshots, reader)
             case Twin.Database => MergePlans(home.planner(snapshots), snapshots, reader)
+          val permit = Permit()
+          val kept = BundleService(reader, permit)
+          val uploaded = accepted(kept.upload(Input(bundle))(using Granted.SettingsWrite(Principal.Local)))
+          assertEquals(uploaded.problems, Vector.empty)
+          val memory = SharedMemory()
+          val controller = MergeControllers(
+            kept,
+            plans,
+            Session.Service.InMemory(memory.cell(Map.empty), clock, permit),
+            YamlResolution(),
+            Live.fixed(decisions),
+            ServerAnswers()
+          )
+          def publicPlan(answers: Vector[PlanQuestions.Answer]): WireMerge.Plan = accepted(
+            controller.plan(
+              WireMerge.Plan.Request(
+                WireBundle.Digest.lift.carried(uploaded.sha256),
+                Some(MergeEncoding(ServerAnswers()).resolution(Resolution(answers, None, None))),
+                resolutionFile = None,
+                resolve = None,
+                editions = None,
+                all = None
+              )
+            )(using readGrant)
+          )
           def plan(answers: Vector[PlanQuestions.Answer]): MergePlanner.Result =
             accepted(plans.planFile(Input(bundle), MergePlans.Resolutions(answers, None), decisions)(using readGrant))
           val before = exported(reader) -> exported(archives(home, Bundle.Instance(into, None), clock))
@@ -362,12 +396,25 @@ final class LibraryDomainPlanSuite extends FunSuite:
             .map(source => source.uid.shown -> s"source:${source.citekey.shown}")
             .toMap ++
             Map(from.shown -> "instance:lib", into.shown -> "instance:home")
+          val completed = publicPlan(answers)
+          val rendered = DomainPlanOracle(names)
+          val templateHeading = "# home merges lib: the resolution file"
+          val templateBlock = s"$templateHeading\n${rendered.template(completed)}"
+          assertEquals(
+            DataOracle.replaySection("library/exchange.txt", templateHeading, templateBlock),
+            Right(templateBlock)
+          )
+          val parsed = accepted(controller.parse(completed.template)(using readGrant))
+          val readHeading = "# home merges lib: the resolution file read back"
+          val readBlock =
+            s"$readHeading\n${rendered.readback(completed, parsed, DataOracle.json(section(readHeading)))}\n"
+          assertEquals(DataOracle.replaySection("library/exchange.txt", readHeading, readBlock), Right(readBlock))
           Vector(
             ("# home merges lib: the first plan", first, Vector.empty[PlanQuestions.Answer]),
             ("# home merges lib: the plan, every issue answered", second, answers)
           ).foreach { (heading, result, answers) =>
             val golden = section(heading)
-            val actual = DomainPlanOracle(names).answer(result, answers)
+            val actual = DomainPlanOracle(names).wire(publicPlan(answers), MergeOracleView.plan(result, answers))
             assertEquals(
               actual,
               "200 " + golden.stripSuffix("\n"),
