@@ -18,6 +18,7 @@ trait QueueService:
   def snapshot: Either[Problems, Vector[QueueItem]]
   def add(value: QueueItem.Add)(using Creator): Either[Problems, QueueItem]
   def put(value: QueueItem, expected: Option[Bundle.Time])(using Creator): Either[Problems, Unit]
+  def remove(uid: Id[Record], expected: Bundle.Time)(using Creator): Either[Problems, Unit]
 
 object QueueService:
   trait Repository:
@@ -25,6 +26,7 @@ object QueueService:
     def snapshot(using ReadTx): Either[Problems, Vector[QueueItem]]
     def insert(value: QueueItem)(using WriteTx): Either[Problems, QueueItem]
     def put(value: QueueItem, expected: Option[Bundle.Time])(using WriteTx): Either[Problems, Unit]
+    def remove(uid: Id[Record], expected: Bundle.Time)(using WriteTx): Either[Problems, Unit]
 
   def apply(transactor: Transactor, repository: Repository, site: Carried.Site): QueueService =
     Implementation(transactor, repository, site)
@@ -57,8 +59,18 @@ object QueueService:
       transactor.write(repository.insert(fresh(value, site)))
     def put(value: QueueItem, expected: Option[Bundle.Time])(using Creator): Either[Problems, Unit] =
       transactor.write(repository.put(value, expected))
+    def remove(uid: Id[Record], expected: Bundle.Time)(using Creator): Either[Problems, Unit] =
+      transactor.write(repository.remove(uid, expected))
 
   final class InMemory(state: SharedState[Vector[QueueItem]], site: Carried.Site) extends QueueService:
+    def remove(uid: Id[Record], expected: Bundle.Time)(using Creator): Either[Problems, Unit] = state.atomically {
+      val kept = state.get()
+      if !kept.exists(value => value.mark.uid == uid && value.mark.updated == expected) then
+        Left(NonEmptyVector.one(GoalService.Refused.Concurrent))
+      else
+        state.set(kept.filterNot(_.mark.uid == uid))
+        Right(())
+    }
     def labels(uids: Set[Id[Record]]): Either[Problems, Map[Id[Record], QueueItem.Text]] =
       Right(state.get().filter(value => uids(value.mark.uid)).map(value => value.mark.uid -> value.text).toMap)
     private val sequence = SharedState(QueueItem.Id.next(state.get()))

@@ -18,11 +18,14 @@ trait GoalService:
   def snapshot: Either[Problems, GoalService.State]
   def canonical(slug: Goal.Slug): Either[Problems, Goal.Slug]
   def put(value: StoredGoal, expected: Option[Bundle.Time])(using Creator): Either[Problems, Unit]
+  def imported(value: StoredGoal, expected: Option[Bundle.Time])(using Creator): Either[Problems, Unit]
   def rename(uid: Id[Record], slug: Goal.Slug, at: Bundle.Time)(using Creator): Either[Problems, Unit]
   def alias(value: StoredGoal.Alias)(using Creator): Either[Problems, Unit]
   def delete(uid: Id[Record], expected: Bundle.Time)(using Creator): Either[Problems, Unit]
 
 object GoalService:
+  private enum Provenance:
+    case Local, Carried
   final case class State(goals: Vector[StoredGoal], aliases: Vector[StoredGoal.Alias])
   object State:
     def empty: State = State(Vector.empty, Vector.empty)
@@ -47,6 +50,7 @@ object GoalService:
     def labels(uids: Set[Id[Record]])(using ReadTx): Either[Problems, Map[Id[Record], Goal.Slug]]
     def snapshot(using ReadTx): Either[Problems, State]
     def put(value: StoredGoal, expected: Option[Bundle.Time])(using WriteTx): Either[Problems, Unit]
+    def carried(value: StoredGoal, expected: Option[Bundle.Time])(using WriteTx): Either[Problems, Unit]
     def rename(uid: Id[Record], slug: Goal.Slug, at: Bundle.Time)(using WriteTx): Either[Problems, Unit]
     def alias(value: StoredGoal.Alias)(using WriteTx): Either[Problems, Unit]
     def delete(uid: Id[Record], expected: Bundle.Time)(using WriteTx): Either[Problems, Unit]
@@ -59,6 +63,8 @@ object GoalService:
     def canonical(slug: Goal.Slug): Either[Problems, Goal.Slug] = snapshot.map(State.canonical(_, slug))
     def put(value: StoredGoal, expected: Option[Bundle.Time])(using Creator): Either[Problems, Unit] =
       transactor.write(repository.put(value, expected))
+    def imported(value: StoredGoal, expected: Option[Bundle.Time])(using Creator): Either[Problems, Unit] =
+      transactor.write(repository.carried(value, expected))
     def rename(uid: Id[Record], slug: Goal.Slug, at: Bundle.Time)(using Creator): Either[Problems, Unit] =
       transactor.write(repository.rename(uid, slug, at))
     def alias(value: StoredGoal.Alias)(using Creator): Either[Problems, Unit] =
@@ -74,6 +80,14 @@ object GoalService:
     def snapshot: Either[Problems, State] = Right(State.ordered(state.get()))
     def canonical(slug: Goal.Slug): Either[Problems, Goal.Slug] = Right(State.canonical(state.get(), slug))
     def put(value: StoredGoal, expected: Option[Bundle.Time])(using Creator): Either[Problems, Unit] =
+      stored(value, expected, Provenance.Local)
+    def imported(value: StoredGoal, expected: Option[Bundle.Time])(using Creator): Either[Problems, Unit] =
+      stored(value, expected, Provenance.Carried)
+    private def stored(
+        value: StoredGoal,
+        expected: Option[Bundle.Time],
+        provenance: Provenance
+    )(using Creator): Either[Problems, Unit] =
       state.atomically {
         val before = state.get()
         val held = before.goals.find(_.mark.uid == value.mark.uid)
@@ -86,11 +100,15 @@ object GoalService:
         then refused(Refused.Concurrent)
         else
           val kept = held.fold(value)(old =>
-            value
-              .modify(_.mark.origin)
-              .setTo(old.mark.origin)
-              .modify(_.createdAt)
-              .setTo(old.createdAt)
+            val incoming = provenance match
+              case Provenance.Local =>
+                value
+                  .modify(_.mark.origin)
+                  .setTo(old.mark.origin)
+                  .modify(_.createdAt)
+                  .setTo(old.createdAt)
+              case Provenance.Carried => value
+            incoming
               .modify(_.mark.creator)
               .setTo(old.mark.creator)
               .modify(_.links)
