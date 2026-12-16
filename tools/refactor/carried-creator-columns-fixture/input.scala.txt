@@ -1,0 +1,13 @@
+object Sample:
+  def imported(value: Creator): Unit =
+    val creator = StoredCreator.written(value)
+    sql"INSERT INTO a VALUES ($creator::jsonb, ${StoredCreator.written(value)}::jsonb, $payload::jsonb)".update.written
+  def retain(value: Creator): Unit =
+    sql"INSERT INTO b VALUES (${StoredCreator.written(value)}::jsonb)".update.written
+  def render(value: Creator): String = StoredCreator.written(value)
+  def store(value: Creator): Unit =
+    sql"INSERT INTO c VALUES (${StoredCreator.written(value)}::jsonb)".update.written
+  def carriedFinding(value: Creator): Unit =
+    sql"INSERT INTO d VALUES (${StoredCreator.written(value)}::jsonb)".update.written
+  def rewire(value: Creator): Unit =
+    sql"INSERT INTO edges VALUES (${StoredCreator.written(value)}::jsonb)".update.written
