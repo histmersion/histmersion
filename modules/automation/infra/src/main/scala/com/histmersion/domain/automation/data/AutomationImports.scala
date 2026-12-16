@@ -98,10 +98,10 @@ object AutomationImports:
           items.map(value => value -> work.find(_.mark.uid == value.mark.uid).map(_.mark.updated)),
           renames,
           aliases.map(_.transformInto[StoredGoal.Alias]),
-          plan.tombstones
+          removedGoals = plan.tombstones
             .filter(value => removed(value.record))
             .flatMap(value => current.goals.find(_.mark.uid == value.record).map(old => value -> old.mark.updated)),
-          plan.tombstones
+          removedQueue = plan.tombstones
             .filter(value => removed(value.record))
             .flatMap(value => work.find(_.mark.uid == value.record).map(old => value -> old.mark.updated))
         )

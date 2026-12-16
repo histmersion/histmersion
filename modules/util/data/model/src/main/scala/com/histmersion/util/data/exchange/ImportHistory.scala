@@ -36,7 +36,7 @@ object ImportHistory:
       else
         plan.rows.flatMap { row =>
           row.decision
-            .ledger(row.line.foreignRev, row.line.rev, row.localRev, row.line.presence)
+            .ledger(foreign = row.line.foreignRev, localized = row.line.rev, row.localRev, row.line.presence)
             .filterNot(next => existing.ledger.get(row.line.foreign).exists(_.revision == next))
             .map(row -> _)
         }
@@ -51,7 +51,16 @@ object ImportHistory:
       val at = Bundle.Time.now(site.clock)
       val header = History.Header(id, plan.manifest.bundleId, digest, plan.manifest.instance, at, None, None)
       val entries = rows.map { (row, next) =>
-        History.Entry(row.line.foreign, row.line.kind, id, next.foreign, row.line.uid, next.after, row.decision, at)
+        History.Entry(
+          foreignUid = row.line.foreign,
+          row.line.kind,
+          id,
+          next.foreign,
+          localUid = row.line.uid,
+          next.after,
+          row.decision,
+          at
+        )
       }
       Right(Some(Pending(History.Merge(header, reported(plan, blobs), None), entries)))
 
@@ -92,8 +101,8 @@ object ImportHistory:
           issue.severity,
           issue.entity,
           issue.title,
-          issue.left,
-          issue.right,
+          left = issue.left,
+          right = issue.right,
           issue.rationale,
           issue.options,
           issue.suggested,
