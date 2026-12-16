@@ -2400,3 +2400,72 @@ All checks use pinned Java 25.0.5.1 and scratch `_test` databases at `127.0.0.1:
 
 No original answer or execution-ledger row changed. These checks do not claim the pending S7 public
 operations, CLI or exchange-request replay, or any media S5d heading.
+
+## 45. S7 — historical JSON schema prerequisite
+
+The next step, `Expose typed merge history views`, needs the historical diagnostic's `data` field to
+remain arbitrary JSON. `Report.Notice` and its stored row already retain that data. The attempted wire
+record was placed inside `api.data.exchange.Merge.Report`, with the existing strict JSON configuration:
+
+```scala
+@encodedName("MergeHistoricalProblem")
+final case class Notice(
+    group: Problem.Group,
+    @named("case") kind: Problem.Case,
+    data: Json,
+    text: Problem.Text
+) derives KindlingsJsonValueCodec,
+      KindlingsSchema
+```
+
+It imports `hearth.kindlings.jsoniterjson.Json` and the supplied
+`hearth.kindlings.jsoniterjson.codec.JsonCodec.jsonValueCodec`. With pinned Java 25.0.5.1,
+`util-data-wire/compile; util-data-wire-js/compile` fails in the first task:
+
+```text
+Macro derivation failed with the following errors:
+  - Cannot derive tapir Schema for hearth.kindlings.jsoniterjson.JsonNumber:
+    no implicit Schema[T] found and type is not a singleton, case class,
+    sealed trait/enum, Option, collection, or map.
+```
+
+The diagnostic also states that `JsonNumber` has no implicit `Schema` or `KindlingsSchema`, is not a
+built-in supported type and is not a case class or sealed enumeration. The pinned 0.4.1 schema-derivation
+sources contain primitive built-ins but no JSON-AST integration. The JSON-AST and OpenAPI-jsoniter source
+artifacts supply no such integration either. The Scala.js task was not reached. The failed candidate is
+not retained in application code; this section is the reproduction, and the committed backend remains
+compilable.
+
+**S7 is blocked and incomplete.** Dependency policy §1.2 requires the gap to be fixed upstream and
+forbids a handwritten schema, wrapper or alternative library during the wait. The task permits only the
+unchanged YAML-edge prerequisite under enforcement; adopting a fixed Kindlings version would edit
+`project/enforcement/Versions.scala`, so the lane stops without changing that pin or another rule.
+
+The upstream change should give `Json` an accurate schema for literal JSON objects, arrays, numbers,
+strings, booleans and null, including nested values, rather than describing its implementation ADT.
+Suggested upstream subject: `Derive Tapir schemas for the Kindlings JSON AST`. The owner needs to select
+or publish a version providing that support and authorize its adoption in an enforcement-only prerequisite.
+No upstream issue, pull request or message has been posted by this task.
+
+The completed signed application steps are YAML resolution parsing, typed planning/session boundaries,
+history services and stored reports, and owner-backed labels/counts. Public history responses/operations,
+plan/session operation registration, CLI integration and the requested S7 exchange-request replays remain
+pending. No original answer or executable-ledger status was changed, and all media S5d headings stay pending.
+
+Final validation after removing the failed wire candidate:
+
+| Check | Result |
+|---|---|
+| `util-data-wire/testOnly *`; `util-data-wire-js/testOnly *` | pass: 4 suites / 15 cases on each platform |
+| root `Test/compile` | pass |
+| `enforcement-rules/testOnly *` | pass: 3 suites / 237 cases |
+| `enforcement-canaries/testOnly *` | pass on fresh retry: all 4 suites / 160 cases; the combined initial run lost its sbt connection after the first 3 suites |
+| `architecture/testOnly *` | pass on the final retry: 11 suites / 23 cases |
+| `scripts/enforcement/build-canaries.sh` | pass: E-ALTERNATIVE, E-ASSETCOMMENT, E-FORMAT, E-GRAPH, E-LIB, E-MIG, E-PLUGINSCAN, E-STYLESHEET |
+| staged format and diff check; strict documentation build | pass |
+| historical JSON-schema probe | failed as quoted above; Scala.js probe not reached |
+
+The YAML-edge cherry-pick is patch-identical to `7410244f3b` by range comparison. No enforcement path
+changed after that prerequisite. Both branch heads and every new application commit contain a signature.
+Temporary sources, jars, probe database files, signing messages and task logs under `target/` are cleaned
+after recording this evidence; normal build, proof and check outputs remain. Nothing was pushed.
