@@ -6,6 +6,7 @@ import domain.kernel.entity.Id
 import domain.kernel.problem.Problems
 import domain.kernel.time.Year
 import kernel.boundary.db.NewtypeDb.given
+import kernel.boundary.db.UuidArrayDb.given
 import util.data.exchange.{Bundle, Carried}
 import util.database.{DatabaseProblem, Schema}
 import util.database.Sql.rows
@@ -16,6 +17,12 @@ import util.nonempty.NonEmptyVector
 import com.augustnagro.magnum.sql
 
 final class PostgresPlaceExchange extends PlaceExchange.Repository:
+  def labels(uids: Set[Id[Record]])(using ReadTx): Either[Problems, Map[Id[Record], Place.Id]] =
+    val selected = uids.toVector.sortWith(_.precedes(_))
+    sql"SELECT uid, id FROM places WHERE uid = ANY($selected::uuid[]) ORDER BY uid"
+      .query[(Id[Record], Place.Id)]
+      .rows
+      .map(_.toMap)
   private type Candidate = (
       (Place.Id, Place.Label, Place.Kind, Option[Place.Geometry]),
       (Option[Year], Option[Year], Option[Place.Source], Option[Place.Properties]),

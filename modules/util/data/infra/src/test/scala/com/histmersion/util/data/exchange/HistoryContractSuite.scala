@@ -7,9 +7,10 @@ import domain.kernel.principal.Principal
 import domain.kernel.problem.Problems
 import kernel.boundary.db.NewtypeDb.given
 import util.data.stored.exchange.{ReportRow, ResolutionRow}
-import util.database.{Instance, SharedMemory, TestDatabase}
+import util.database.{DatabaseProblem, Instance, Schema, SharedMemory, TestDatabase}
 import util.database.Sql.written
 import util.identity.{Alias, Origin, Record}
+import util.nonempty.NonEmptyVector
 
 import com.augustnagro.magnum.sql
 import munit.FunSuite
@@ -127,9 +128,10 @@ final class HistoryContractSuite extends FunSuite:
                 VALUES (${row.id}, ${row.bundleId}, ${row.bundleSha256}, ${row.from.id}, ${row.from.label}, ${row.appliedAt}, $json::jsonb, $selected::jsonb)""".update.written
             }
             records.foreach { row =>
+              val decision = PlanQuestions.Text("FastForward")
               val _ =
                 sql"""INSERT INTO merge_ledger(foreign_uid, kind, merge_id, foreign_rev, local_uid, local_rev_after, decision, recorded_at)
-                VALUES (${row.foreignUid}, ${row.kind.record}, ${row.mergeId}, ${row.foreignRev}, ${row.localUid}, ${row.localRevAfter}, 'FastForward', ${row.recordedAt})""".update.written
+                VALUES (${row.foreignUid}, ${row.kind.record}, ${row.mergeId}, ${row.foreignRev}, ${row.localUid}, ${row.localRevAfter}, $decision, ${row.recordedAt})""".update.written
             }
             decisions.foreach { (issue, value) =>
               val _ =
@@ -140,6 +142,38 @@ final class HistoryContractSuite extends FunSuite:
           work(History(database.transactor, PostgresHistoryRepository(), Labels()))
         }
       }
+
+  test("damaged stored history identifies the report or resolution column without an empty fallback"):
+    TestDatabase.scratch("merge-history-corrupt") { settings =>
+      TestDatabase.opened(settings, Instance.Holder("merge-history-corrupt")) { database =>
+        val _ = accepted(database.migrate())
+        val row = merge(1L).header
+        val json = ReportRow.Json.encoded(report(1L))
+        val invalid = ResolutionRow.Json("{\"unexpected\":1}")
+        val _ = accepted(database.transactor.write {
+          val _ =
+            sql"""INSERT INTO merges(id, bundle_id, bundle_sha256, from_instance, from_label, applied_at, report, resolutions)
+            VALUES (${row.id}, ${row.bundleId}, ${row.bundleSha256}, ${row.from.id}, ${row.from.label}, ${row.appliedAt}, $json::jsonb, $invalid::jsonb)""".update.written
+          Right(())
+        })
+        val service = History(database.transactor, PostgresHistoryRepository(), Labels())
+        val prefix = Id.Prefix("00000000-0000-0000-0000-000000000001")
+        assertEquals(
+          service.show(prefix)(using grant),
+          Left(NonEmptyVector.one(DatabaseProblem.Unreadable(Schema.Table("merges"), Schema.Column("resolutions"))))
+        )
+        val damaged = ReportRow.Json("{\"unexpected\":1}")
+        val _ = accepted(database.transactor.write {
+          val _ =
+            sql"UPDATE merges SET report = $damaged::jsonb, resolutions = NULL WHERE id = ${row.id}".update.written
+          Right(())
+        })
+        assertEquals(
+          service.show(prefix)(using grant),
+          Left(NonEmptyVector.one(DatabaseProblem.Unreadable(Schema.Table("merges"), Schema.Column("report"))))
+        )
+      }
+    }
 
   Twin.values.foreach { twin =>
     test(s"${twin.toString}: history lists use descending UUID ties and include owned counts"):

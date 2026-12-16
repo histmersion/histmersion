@@ -11,12 +11,14 @@ import util.database.SharedState
 import util.identity.Record
 
 trait FindingExchange:
+  def labels(uids: Set[Id[Record]])(using ReadTx): Either[Problems, Map[Id[Record], Finding.Id]]
   def findings(scope: Bundle.Scope, after: Option[Id[Record]], size: Bundle.PageSize)(using
       ReadTx
   ): Either[Problems, Vector[Finding]]
 
 object FindingExchange:
   trait Repository:
+    def labels(uids: Set[Id[Record]])(using ReadTx): Either[Problems, Map[Id[Record], Finding.Id]]
     def findings(scope: Bundle.Scope, after: Option[Id[Record]], size: Bundle.PageSize)(using
         ReadTx
     ): Either[Problems, Vector[Finding]]
@@ -24,11 +26,15 @@ object FindingExchange:
   def apply(repository: Repository): FindingExchange = Implementation(repository)
 
   final private class Implementation(repository: Repository) extends FindingExchange:
+    def labels(uids: Set[Id[Record]])(using ReadTx): Either[Problems, Map[Id[Record], Finding.Id]] =
+      repository.labels(uids)
     def findings(scope: Bundle.Scope, after: Option[Id[Record]], size: Bundle.PageSize)(using
         ReadTx
     ): Either[Problems, Vector[Finding]] = repository.findings(scope, after, size)
 
   final class InMemory(state: SharedState[LibraryState]) extends FindingExchange:
+    def labels(uids: Set[Id[Record]])(using ReadTx): Either[Problems, Map[Id[Record], Finding.Id]] =
+      Right(state.get().findings.filter(value => uids(value.uid)).map(value => value.uid -> value.id).toMap)
     def findings(scope: Bundle.Scope, after: Option[Id[Record]], size: Bundle.PageSize)(using
         ReadTx
     ): Either[Problems, Vector[Finding]] = Right(

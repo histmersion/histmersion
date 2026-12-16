@@ -14,6 +14,7 @@ import util.nonempty.NonEmptyVector
 import hearth.kindlings.optics.syntax.*
 
 trait GoalService:
+  def labels(uids: Set[Id[Record]]): Either[Problems, Map[Id[Record], Goal.Slug]]
   def snapshot: Either[Problems, GoalService.State]
   def canonical(slug: Goal.Slug): Either[Problems, Goal.Slug]
   def put(value: StoredGoal, expected: Option[Bundle.Time])(using Creator): Either[Problems, Unit]
@@ -43,6 +44,7 @@ object GoalService:
   private def refused(value: Refused): Either[Problems, Unit] = Left(NonEmptyVector.one(value))
 
   trait Repository:
+    def labels(uids: Set[Id[Record]])(using ReadTx): Either[Problems, Map[Id[Record], Goal.Slug]]
     def snapshot(using ReadTx): Either[Problems, State]
     def put(value: StoredGoal, expected: Option[Bundle.Time])(using WriteTx): Either[Problems, Unit]
     def rename(uid: Id[Record], slug: Goal.Slug, at: Bundle.Time)(using WriteTx): Either[Problems, Unit]
@@ -51,6 +53,8 @@ object GoalService:
 
   def apply(transactor: Transactor, repository: Repository): GoalService = Implementation(transactor, repository)
   final private class Implementation(transactor: Transactor, repository: Repository) extends GoalService:
+    def labels(uids: Set[Id[Record]]): Either[Problems, Map[Id[Record], Goal.Slug]] =
+      transactor.read(repository.labels(uids))
     def snapshot: Either[Problems, State] = transactor.read(repository.snapshot)
     def canonical(slug: Goal.Slug): Either[Problems, Goal.Slug] = snapshot.map(State.canonical(_, slug))
     def put(value: StoredGoal, expected: Option[Bundle.Time])(using Creator): Either[Problems, Unit] =
@@ -63,6 +67,10 @@ object GoalService:
       transactor.write(repository.delete(uid, expected))
 
   final class InMemory(state: SharedState[State], identity: IdentityExchange, site: Carried.Site) extends GoalService:
+    def labels(uids: Set[Id[Record]]): Either[Problems, Map[Id[Record], Goal.Slug]] =
+      Right(
+        state.get().goals.filter(value => uids(value.mark.uid)).map(value => value.mark.uid -> value.goal.slug).toMap
+      )
     def snapshot: Either[Problems, State] = Right(State.ordered(state.get()))
     def canonical(slug: Goal.Slug): Either[Problems, Goal.Slug] = Right(State.canonical(state.get(), slug))
     def put(value: StoredGoal, expected: Option[Bundle.Time])(using Creator): Either[Problems, Unit] =

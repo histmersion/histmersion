@@ -6,6 +6,7 @@ import domain.kernel.database.ReadTx
 import domain.kernel.entity.Id
 import domain.kernel.problem.Problems
 import kernel.boundary.db.NewtypeDb.given
+import kernel.boundary.db.UuidArrayDb.given
 import util.data.exchange.{Bundle, Carried}
 import util.database.{DatabaseProblem, Schema}
 import util.database.Sql.rows
@@ -17,6 +18,12 @@ import com.augustnagro.magnum.sql
 import hearth.kindlings.optics.syntax.*
 
 final class PostgresPeriodExchange extends PeriodExchange.Repository:
+  def labels(uids: Set[Id[Record]])(using ReadTx): Either[Problems, Map[Id[Record], HistoricalPeriod.Id]] =
+    val selected = uids.toVector.sortWith(_.precedes(_))
+    sql"SELECT uid, id FROM periods WHERE uid = ANY($selected::uuid[]) ORDER BY uid"
+      .query[(Id[Record], HistoricalPeriod.Id)]
+      .rows
+      .map(_.toMap)
   private type Columns = (PeriodRow.Tuple, (Id[Record], Id[Origin], Bundle.Time, String))
 
   def candidates(using ReadTx): Either[Problems, Vector[StoredPeriod]] =

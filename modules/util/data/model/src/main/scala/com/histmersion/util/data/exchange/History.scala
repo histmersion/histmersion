@@ -12,6 +12,7 @@ import util.identity.{Alias, Record}
 import util.nonempty.NonEmptyVector
 
 import io.github.iltotore.iron.constraint.any.{Not, Pure}
+import io.github.iltotore.iron.constraint.numeric.Positive
 import io.github.iltotore.iron.constraint.string.Blank
 
 import java.util.Locale
@@ -24,6 +25,12 @@ trait History extends SharedCapability:
   def ledger(query: History.Query)(using Granted.SettingsRead): Either[Problems, History.Ledger]
 
 object History:
+  final case class Settings(listLimit: Bundle.PageSize, ledgerLimit: Bundle.PageSize, queueLabelChars: Characters)
+      derives CanEqual
+  type Characters = Characters.T
+  object Characters extends Newtype[Int, Positive]:
+    def first[A](size: Characters, values: Vector[A]): Vector[A] = values.take(unwrap(size))
+
   final case class Header(
       id: Id[Merge],
       bundleId: Id[Bundle],

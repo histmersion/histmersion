@@ -21,6 +21,9 @@ final class SettingsContractSuite extends FunSuite:
     "histmersion.bundles.record-bytes",
     "histmersion.bundles.manifest-bytes",
     "histmersion.merge.minhash-seed",
+    "histmersion.merge-history.list-limit",
+    "histmersion.merge-history.ledger-limit",
+    "histmersion.merge-history.queue-label-chars",
     "histmersion.limits.coverage-reason-chars",
     "histmersion.limits.article-versions",
     "histmersion.limits.article-summary-chars",
@@ -196,6 +199,31 @@ final class SettingsContractSuite extends FunSuite:
           restart = None,
           credential = None
         )
+      )
+    }
+
+  test("merge history defaults are numeric, documented, noncredential settings rebuilt on reload"):
+    val defaults = List(
+      ("list-limit", "default number of merge histories listed", "50", "HISTMERSION_MERGE_HISTORY_LIST_LIMIT"),
+      (
+        "ledger-limit",
+        "default number of merge ledger entries returned",
+        "200",
+        "HISTMERSION_MERGE_HISTORY_LEDGER_LIMIT"
+      ),
+      (
+        "queue-label-chars",
+        "Unicode characters retained from queue text in ledger labels",
+        "60",
+        "HISTMERSION_MERGE_HISTORY_QUEUE_LABEL_CHARS"
+      )
+    )
+    defaults.foreach { (leaf, doc, default, variable) =>
+      val key = s"histmersion.merge-history.$leaf"
+      val setting = bundled.settings.find(setting => text(setting.key) == key).getOrElse(fail(key))
+      assertEquals(
+        actual(setting, reason(setting)),
+        Expected(key, "merge-history", "number", doc, Some(default), Some(variable), None, None)
       )
     }
 

@@ -310,6 +310,9 @@ report.
 |---|---|---|---|
 | `bundles.dir` | `HISTMERSION_BUNDLES_DIR` | `bundles` (bundle: `<data>/bundles`) | server-side scratch where an export is built before its download |
 | `bundles.stale-minutes` | `HISTMERSION_BUNDLES_STALE_MINUTES` | `60` | a finished export — or an uploaded bundle not planned or imported since — older than this is deleted by the next export or upload |
+| `merge-history.list-limit` | `HISTMERSION_MERGE_HISTORY_LIST_LIMIT` | `50` | default number of merge histories listed when no limit is supplied |
+| `merge-history.ledger-limit` | `HISTMERSION_MERGE_HISTORY_LEDGER_LIMIT` | `200` | default number of ledger entries returned when no limit is supplied |
+| `merge-history.queue-label-chars` | `HISTMERSION_MERGE_HISTORY_QUEUE_LABEL_CHARS` | `60` | Unicode characters retained from a queue item's text in ledger labels |
 | `merge.auto-merge` | `HISTMERSION_MERGE_AUTO` | `14` | a score at or above this, with no hard flag (two DOIs, years more than one apart), merges without asking |
 | `merge.new-at-most` | `HISTMERSION_MERGE_NEW_AT_MOST` | `4` | a score at or below this is a different work; in between, the user decides |
 | `merge.minhash-size` | `HISTMERSION_MERGE_MINHASH_SIZE` | `64` | hash functions per OCR-body sketch |

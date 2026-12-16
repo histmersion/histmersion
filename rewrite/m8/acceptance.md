@@ -2348,3 +2348,55 @@ After the kind/UUID label-key regression was added, fresh focused history/report
 `Test/compile`, all eleven architecture suites, staged formatting and the ten-file import audit pass.
 An intermediate root run caught the not-yet-formatted contract edit; formatting it and rerunning the
 root gate corrected that failure. No enforcement source or configuration changed in this step.
+
+## 44. S7 — owner-backed history labels and redirect accounting
+
+`HistoryNames` resolves UUIDs and current or former source keys, decorates ledger rows by record kind and
+UUID, and delegates redirect reads/counts to identity's `Alias.History`. The latter has a database service
+and an in-memory twin over the existing identity state. Finding, place, period, event, goal and queue
+lookups fetch only the requested UUIDs through their owners. Sources, articles and assets reuse existing
+bounded owner lookups. Article versions, asset links and attestations retain master's absent ledger label.
+Queue labels retain sixty Unicode characters by default, rather than sixty UTF-16 code units.
+
+History list/ledger defaults and the queue-label budget are positive configuration values with environment
+overrides and settings metadata. Their defaults remain 50, 200 and 60. The additions are documented in the
+user guide and migration §6, and the settings contract checks their complete metadata. Its original
+`settings.json` capture is unchanged. An initial full settings selection caught the missing accounting
+and descriptions; the corrected eleven-suite selection passes. Descriptions in `reference.conf` are
+functional metadata read into the settings catalogue.
+
+File ownership for `Resolve merge history labels through owner read ports`:
+
+| Part | Files relative to its Scala source/test root |
+|---|---|
+| identity | `util/identity/Alias.scala`, `util/identity/PostgresAliasHistory.scala` |
+| library | `domain/library/findings/exchange/FindingExchange.scala`, `PostgresFindingExchange.scala` |
+| catalogue | `domain/catalogue/{places/PlaceExchange,periods/PeriodExchange,events/EventExchange}.scala` and their three `Postgres*Exchange.scala` repositories |
+| automation | `domain/automation/{goals/GoalService,worklists/QueueService}.scala`, `PostgresGoalRepository.scala`, `PostgresQueueRepository.scala` |
+| data | `util/data/exchange/History.scala`, `PostgresHistoryRepository.scala`, `HistoryContractSuite.scala`; `config/data/HistoryConfig.scala`, `HistoryConfigSuite.scala` |
+| settings | `reference.conf`, `config/settings/SettingsContractSuite.scala` |
+| server | `server/HistoryNames.scala`, `HistoryNamesContractSuite.scala`, `AliasHistoryContractSuite.scala`, `CatalogueContributionSuite.scala` |
+| documentation | this section, migration §6, the backup/bundle guide's settings table |
+
+The data history contract now also proves that damaged stored reports and resolutions identify the
+correct `merges` column, without a fallback. Fixture decision vocabulary is bound as a parameter. The
+native fixture lends its shared history capability within the existing world scope; initial capture
+classification diagnostics were corrected without changing compiler flags or rules.
+
+All checks use pinned Java 25.0.5.1 and scratch `_test` databases at `127.0.0.1:55473`:
+
+| Check | Result |
+|---|---|
+| `util-identity-model/testOnly *`; `util-identity-infra/testOnly *` | pass: 4 and 6 suites |
+| `automation-model/testOnly *`; `automation-infra/testOnly *` | pass: 3 model suites; infra has no test suites |
+| `library-model/testOnly *`; `library-infra/testOnly *` | pass: 29 and 40 suites |
+| `catalogue-model/testOnly *`; `catalogue-infra/testOnly *` | pass: 14 and 37 suites |
+| `util-data-config/testOnly *`; `util-settings-config/testOnly *` | pass: 3 and 11 suites |
+| `util-data-infra/testOnly *HistoryContractSuite` | pass: 9 cases |
+| server `*CatalogueContributionSuite`, `*CataloguePlanningContractSuite`, `*HistoryNamesContractSuite`, `*AliasHistoryContractSuite` | pass: 4 suites, 24 cases |
+| root `Test/compile`; `architecture/testOnly *` | pass; 11 architecture suites / 23 cases |
+| staged format; 24-file import audit; staged diff check | pass; zero import mismatches |
+| `just -f docs/Justfile build` | pass, no issues |
+
+No original answer or execution-ledger row changed. These checks do not claim the pending S7 public
+operations, CLI or exchange-request replay, or any media S5d heading.

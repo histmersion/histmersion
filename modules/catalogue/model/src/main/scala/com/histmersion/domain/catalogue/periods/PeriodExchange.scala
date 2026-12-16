@@ -10,6 +10,7 @@ import util.identity.Record
 import util.nonempty.NonEmptyVector
 
 trait PeriodExchange:
+  def labels(uids: Set[Id[Record]])(using ReadTx): Either[Problems, Map[Id[Record], HistoricalPeriod.Id]]
   def candidates(using ReadTx): Either[Problems, Vector[StoredPeriod]]
   def records(scope: Bundle.Scope, after: Option[Id[Record]], size: Bundle.PageSize)(using
       ReadTx
@@ -17,6 +18,7 @@ trait PeriodExchange:
 
 object PeriodExchange:
   trait Repository:
+    def labels(uids: Set[Id[Record]])(using ReadTx): Either[Problems, Map[Id[Record], HistoricalPeriod.Id]]
     def candidates(using ReadTx): Either[Problems, Vector[StoredPeriod]]
     def records(scope: Bundle.Scope, after: Option[Id[Record]], size: Bundle.PageSize)(using
         ReadTx
@@ -25,12 +27,22 @@ object PeriodExchange:
   def apply(repository: Repository): PeriodExchange = Implementation(repository)
 
   final private class Implementation(repository: Repository) extends PeriodExchange:
+    def labels(uids: Set[Id[Record]])(using ReadTx): Either[Problems, Map[Id[Record], HistoricalPeriod.Id]] =
+      repository.labels(uids)
     def candidates(using ReadTx): Either[Problems, Vector[StoredPeriod]] = repository.candidates
     def records(scope: Bundle.Scope, after: Option[Id[Record]], size: Bundle.PageSize)(using
         ReadTx
     ): Either[Problems, Vector[StoredPeriod]] = repository.records(scope, after, size)
 
   final class InMemory(state: SharedState[PeriodService.State]) extends PeriodExchange:
+    def labels(uids: Set[Id[Record]])(using ReadTx): Either[Problems, Map[Id[Record], HistoricalPeriod.Id]] =
+      Right(
+        state
+          .get()
+          .periods
+          .flatMap(value => value.mark.filter(mark => uids(mark.uid)).map(_.uid -> value.period.id))
+          .toMap
+      )
     def candidates(using ReadTx): Either[Problems, Vector[StoredPeriod]] = Right(
       state.get().periods.sortBy(value => Bundle.Cursor.lift.carried(value.period.id))(using Bundle.Cursor.codepoint)
     )

@@ -9,6 +9,7 @@ import domain.kernel.entity.Id
 import domain.kernel.problem.Problems
 import kernel.boundary.db.NewtypeDb.given
 import kernel.boundary.db.TextArrayDb.given
+import kernel.boundary.db.UuidArrayDb.given
 import util.data.exchange.Bundle
 import util.database.Schema
 import util.database.Sql.{rows, written}
@@ -21,6 +22,12 @@ import com.github.plokhotnyuk.jsoniter_scala.core.writeToString
 import io.scalaland.chimney.dsl.*
 
 final class PostgresGoalRepository extends GoalService.Repository:
+  def labels(uids: Set[Id[Record]])(using ReadTx): Either[Problems, Map[Id[Record], Goal.Slug]] =
+    val selected = uids.toVector.sortWith(_.precedes(_))
+    sql"SELECT uid, slug FROM goals WHERE uid = ANY($selected::uuid[]) ORDER BY uid"
+      .query[(Id[Record], Goal.Slug)]
+      .rows
+      .map(_.toMap)
   def snapshot(using ReadTx): Either[Problems, GoalService.State] =
     for
       found <- sql"${GoalRecordRow.selected} ORDER BY g.uid"

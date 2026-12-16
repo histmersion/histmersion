@@ -1,6 +1,8 @@
 package com.histmersion
 package server
 
+import domain.automation.goals.{GoalService, PostgresGoalRepository}
+import domain.automation.worklists.{PostgresQueueRepository, QueueService}
 import domain.catalogue.data.CatalogueProtocol
 import domain.catalogue.events.{
   Event,
@@ -10,6 +12,7 @@ import domain.catalogue.events.{
   EventReadService,
   EventService,
   GeometryCodec,
+  PostgresEventExchange,
   PostgresEventImportRepository,
   PostgresEventRepository
 }
@@ -24,13 +27,21 @@ import domain.catalogue.evidence.{
 import domain.catalogue.evidence.passages.Passage
 import domain.catalogue.exchange.{CatalogueAuxiliary, CatalogueExchange, PostgresCatalogueAuxiliary}
 import domain.catalogue.gazetteer.{Gazetteer, GazetteerService, Geocode, PostgresGazetteerRepository}
-import domain.catalogue.periods.{Dataset, HistoricalPeriod, PeriodExchange, PeriodService, PostgresPeriodRepository}
+import domain.catalogue.periods.{
+  Dataset,
+  HistoricalPeriod,
+  PeriodExchange,
+  PeriodService,
+  PostgresPeriodExchange,
+  PostgresPeriodRepository
+}
 import domain.catalogue.places.{
   CatalogueState,
   Place,
   PlaceExchange,
   PlaceScopeService,
   PlaceService,
+  PostgresPlaceExchange,
   PostgresPlaceRepository,
   PostgresPlaceScopeRepository
 }
@@ -48,11 +59,23 @@ import domain.library.exchange.LibraryExchange
 import domain.library.findings.exchange.{FindingExchange, PostgresFindingExchange}
 import domain.library.sources.{Body, Passages, PostgresSourceRepository, Put, Samples, Source, SourceService}
 import domain.library.sources.exchange.{PostgresSourceExchange, SourceExchange}
+import domain.media.assets.{IdentityService, IdentityStore}
+import domain.research.articles.{ArticleService, PostgresArticleRepository, ResearchState}
 import kernel.Newtype
-import util.data.exchange.{Bundle, BundleEncoding, Carried, Entry, Kind, ManifestEncoding, Span}
+import util.data.exchange.{Bundle, BundleEncoding, Carried, Entry, History, Kind, ManifestEncoding, Span}
 import util.data.registry.Registry
 import util.database.{Instance, Schema, SharedMemory, SharedState, SharedTransactor, TestDatabase}
-import util.identity.{IdentityExchange, Origin, OriginService, PostgresIdentityExchange, Record}
+import util.identity.{
+  Alias,
+  IdentityExchange,
+  Origin,
+  OriginService,
+  PostgresAliasHistory,
+  PostgresIdentityExchange,
+  PostgresRecordRepository,
+  Record,
+  RecordService
+}
 import util.runtime.Live
 import util.storage.{Files, Location}
 
@@ -87,9 +110,13 @@ object CatalogueContributionSuite extends Assertions:
       transaction: SharedTransactor,
       planning: Option[SharedState[Unit]],
       library: LibraryExchange^,
+      historical: Historical^,
       identities: IdentityExchange,
       rebinding: Rebinding
   )
+
+  final private[server] case class Historical(names: HistoryNames^, goals: GoalService, queue: QueueService)
+      extends SharedCapability
 
   final private[server] case class Writers(
       sources: SourceService,
@@ -190,6 +217,34 @@ object CatalogueContributionSuite extends Assertions:
         val periodState = memory.cell(PeriodService.State(Vector.empty, Map.empty))
         val library = memory.cell(LibraryState.empty)
         val sources = SourceService.InMemory(library, sourceSite)
+        val identityState = memory.cell(IdentityExchange.State.empty)
+        val identity = IdentityExchange.InMemory(identityState)
+        val goals = GoalService.InMemory(memory.cell(GoalService.State.empty), identity, site)
+        val queue = QueueService.InMemory(memory.cell(Vector.empty), site)
+        val historical = Historical(
+          HistoryNames(
+            CatalogueExchange.Memory(),
+            sources,
+            FindingExchange.InMemory(library),
+            ArticleService.InMemory(memory.cell(ResearchState.empty)),
+            PlaceExchange.InMemory(state),
+            PeriodExchange.InMemory(periodState),
+            EventExchange.InMemory(state),
+            IdentityService.InMemory(library, Source.Media()),
+            goals,
+            queue,
+            Alias.History.InMemory(identityState),
+            Live.fixed(
+              History.Settings(
+                listLimit = Bundle.PageSize(50),
+                ledgerLimit = Bundle.PageSize(200),
+                History.Characters(60)
+              )
+            )
+          ),
+          goals,
+          queue
+        )
         val passages = passage(sources)
         val findings = new Event.FindingRef.Source:
           def located: Either[Problems, Vector[Event.FindingRef.Located]] =
@@ -297,7 +352,8 @@ object CatalogueContributionSuite extends Assertions:
               Bundle.Chunk(128),
               sourceSite.chunk
             ),
-            IdentityExchange.InMemory(memory.cell(IdentityExchange.State.empty)),
+            historical,
+            identity,
             new Rebinding:
               def at(active: SourceService.Site): Writers^ =
                 val location = Carried.Site(active.clock, active.ids, active.origin)
@@ -401,6 +457,34 @@ object CatalogueContributionSuite extends Assertions:
                   Bundle.PageSize(1),
                   Bundle.Chunk(128),
                   sourceSite.chunk
+                ),
+                Historical(
+                  HistoryNames(
+                    CatalogueExchange.Database(database.transactor, database.transactor),
+                    sources,
+                    FindingExchange(PostgresFindingExchange()),
+                    ArticleService(database.transactor, PostgresArticleRepository()),
+                    PlaceExchange(PostgresPlaceExchange()),
+                    PeriodExchange(PostgresPeriodExchange()),
+                    EventExchange(PostgresEventExchange()),
+                    IdentityService(
+                      database.transactor,
+                      IdentityStore(),
+                      RecordService(database.transactor, PostgresRecordRepository())
+                    ),
+                    GoalService(database.transactor, PostgresGoalRepository()),
+                    QueueService(database.transactor, PostgresQueueRepository(), site),
+                    Alias.History(database.transactor, PostgresAliasHistory()),
+                    Live.fixed(
+                      History.Settings(
+                        listLimit = Bundle.PageSize(50),
+                        ledgerLimit = Bundle.PageSize(200),
+                        History.Characters(60)
+                      )
+                    )
+                  ),
+                  GoalService(database.transactor, PostgresGoalRepository()),
+                  QueueService(database.transactor, PostgresQueueRepository(), site)
                 ),
                 IdentityExchange(database.transactor, PostgresIdentityExchange()),
                 new Rebinding:

@@ -8,7 +8,9 @@ import kernel.Newtype
 import kernel.boundary.db.NewtypeDb.given
 import kernel.boundary.db.UuidArrayDb.given
 import util.data.stored.exchange.{HistoryRows, PlanningRows, ReportRow, ResolutionRow}
+import util.database.{DatabaseProblem, Schema}
 import util.database.Sql.rows
+import util.nonempty.NonEmptyVector
 
 import com.augustnagro.magnum.sql
 import io.github.iltotore.iron.constraint.any.Pure
@@ -46,7 +48,15 @@ final class PostgresHistoryRepository extends History.Repository:
               parsed <- ReportRow.Json.parsed(report)
               selected <- resolution match
                 case None        => Right(None)
-                case Some(value) => ResolutionRow.Json.parsed(value).map(Some(_))
+                case Some(value) =>
+                  ResolutionRow.Json
+                    .parsed(value)
+                    .left
+                    .map(_ =>
+                      NonEmptyVector
+                        .one(DatabaseProblem.Unreadable(Schema.Table("merges"), Schema.Column("resolutions")))
+                    )
+                    .map(Some(_))
               remembered <-
                 sql"SELECT issue_id, decision FROM merge_decisions WHERE merge_id = $id ORDER BY issue_id COLLATE \"C\""
                   .query[PlanningRows.Decision.Columns]

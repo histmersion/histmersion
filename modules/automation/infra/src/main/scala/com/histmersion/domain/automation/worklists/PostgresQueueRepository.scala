@@ -4,17 +4,26 @@ package domain.automation.worklists
 import domain.automation.goals.GoalService
 import domain.automation.stored.QueueRecordRow
 import domain.kernel.database.{ReadTx, WriteTx}
+import domain.kernel.entity.Id
 import domain.kernel.problem.Problems
 import kernel.boundary.db.NewtypeDb.given
+import kernel.boundary.db.UuidArrayDb.given
 import util.data.exchange.Bundle
 import util.database.Sql.{rows, written}
 import util.database.stored.StoredCreator
+import util.identity.Record
 import util.nonempty.NonEmptyVector
 
 import com.augustnagro.magnum.sql
 import hearth.kindlings.optics.syntax.*
 
 final class PostgresQueueRepository extends QueueService.Repository:
+  def labels(uids: Set[Id[Record]])(using ReadTx): Either[Problems, Map[Id[Record], QueueItem.Text]] =
+    val selected = uids.toVector.sortWith(_.precedes(_))
+    sql"SELECT uid, text FROM queue_items WHERE uid = ANY($selected::uuid[]) ORDER BY uid"
+      .query[(Id[Record], QueueItem.Text)]
+      .rows
+      .map(_.toMap)
   def snapshot(using ReadTx): Either[Problems, Vector[QueueItem]] =
     sql"${QueueRecordRow.selected} ORDER BY uid"
       .query[QueueRecordRow.Columns]
