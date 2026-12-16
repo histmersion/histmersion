@@ -1,7 +1,7 @@
 package com.histmersion
 package domain.catalogue.places
 
-import domain.kernel.database.ReadTx
+import domain.kernel.database.{ReadTx, WriteTx}
 import domain.kernel.entity.Id
 import domain.kernel.problem.Problems
 import util.data.exchange.{Bundle, Carried, Kind}
@@ -12,6 +12,7 @@ import util.nonempty.NonEmptyVector
 import hearth.kindlings.optics.syntax.*
 
 trait PlaceExchange:
+  def imported(values: Vector[PlaceExchange.Recorded], at: Bundle.Time)(using WriteTx): Either[Problems, Unit]
   def labels(uids: Set[Id[Record]])(using ReadTx): Either[Problems, Map[Id[Record], Place.Id]]
   def candidates(using ReadTx): Either[Problems, Vector[Place]]
   def records(scope: Bundle.Scope, after: Option[Id[Record]], size: Bundle.PageSize)(using
@@ -90,6 +91,7 @@ object PlaceExchange:
         )
 
   trait Repository:
+    def imported(values: Vector[Recorded], at: Bundle.Time)(using WriteTx): Either[Problems, Unit]
     def labels(uids: Set[Id[Record]])(using ReadTx): Either[Problems, Map[Id[Record], Place.Id]]
     def candidates(using ReadTx): Either[Problems, Vector[Place]]
     def records(scope: Bundle.Scope, after: Option[Id[Record]], size: Bundle.PageSize)(using
@@ -99,6 +101,8 @@ object PlaceExchange:
   def apply(repository: Repository): PlaceExchange = Implementation(repository)
 
   final private class Implementation(repository: Repository) extends PlaceExchange:
+    def imported(values: Vector[Recorded], at: Bundle.Time)(using WriteTx): Either[Problems, Unit] =
+      repository.imported(values, at)
     def labels(uids: Set[Id[Record]])(using ReadTx): Either[Problems, Map[Id[Record], Place.Id]] =
       repository.labels(uids)
     def candidates(using ReadTx): Either[Problems, Vector[Place]] = repository.candidates
@@ -107,6 +111,44 @@ object PlaceExchange:
     ): Either[Problems, Vector[Recorded]] = repository.records(scope, after, size)
 
   final class InMemory(state: SharedState[CatalogueState]) extends PlaceExchange:
+    def imported(values: Vector[Recorded], at: Bundle.Time)(using WriteTx): Either[Problems, Unit] = state.joined {
+      val _ = at
+      val _ = CatalogueState.updated(state) { current =>
+        val ids = values.map(_.place.id).toSet
+        val places = current.places ++ values.map(value => value.place.id -> value.place)
+        current
+          .modify(_.places)
+          .setTo(places)
+          .modify(_.placeMarks)
+          .using(_ ++ values.map { value =>
+            value.place.id -> current.placeMarks
+              .get(value.place.id)
+              .fold(value.mark)(previous => value.mark.modify(_.creator).setTo(previous.creator))
+          })
+          .modify(_.placePeriods)
+          .using(
+            _ ++ values.map(value =>
+              value.place.id -> Some(value.period.getOrElse(Place.Period(start = None, end = None)))
+            )
+          )
+          .modify(_.names)
+          .using(
+            _.filterNot(value => ids(value.placeId) && value.importSource == Place.Name.ImportSource("")) ++
+              values.flatMap(_.names)
+          )
+          .modify(_.relations)
+          .using(
+            _.filterNot(value => ids(value.childId)) ++
+              values.flatMap(_.relations).filter(value => places.contains(value.parentId))
+          )
+          .modify(_.links)
+          .using(_.filterNot(value => ids(value.placeId)) ++ values.flatMap(_.links))
+          .modify(_.types)
+          .using(_.filterNot(value => ids(value.placeId)) ++ values.flatMap(_.types))
+      }
+      Right(())
+    }
+
     def labels(uids: Set[Id[Record]])(using ReadTx): Either[Problems, Map[Id[Record], Place.Id]] =
       val current = state.get()
       Right(

@@ -2,14 +2,14 @@ package com.histmersion
 package domain.catalogue.periods
 
 import domain.catalogue.periods.stored.PeriodRow
-import domain.kernel.database.ReadTx
+import domain.kernel.database.{ReadTx, WriteTx}
 import domain.kernel.entity.Id
 import domain.kernel.problem.Problems
 import kernel.boundary.db.NewtypeDb.given
 import kernel.boundary.db.UuidArrayDb.given
 import util.data.exchange.{Bundle, Carried}
 import util.database.{DatabaseProblem, Schema}
-import util.database.Sql.rows
+import util.database.Sql.{rows, written}
 import util.database.stored.StoredCreator
 import util.identity.{Origin, Record}
 import util.nonempty.NonEmptyVector
@@ -18,6 +18,38 @@ import com.augustnagro.magnum.sql
 import hearth.kindlings.optics.syntax.*
 
 final class PostgresPeriodExchange extends PeriodExchange.Repository:
+  def imported(values: Vector[StoredPeriod], at: Bundle.Time)(using WriteTx): Either[Problems, Unit] =
+    values
+      .foldLeft[Either[Problems, Unit]](Right(())) { (done, value) =>
+        done.flatMap { _ =>
+          value.mark.toRight(NonEmptyVector.one(Bundle.Refused.InvalidPage)).flatMap { mark =>
+            val period = value.period
+            val creator = StoredCreator.column(mark.creator)
+            val local = Dataset.wire(Dataset.Local)
+            {
+              val _ = sql"""INSERT INTO periods (uid, origin, id, label, authority, period, region, dataset,
+                    updated_at, creator, created_at)
+                VALUES (${mark.uid}, ${mark.origin}, ${period.id}, ${period.label}, ${period.authority},
+                  int8range(${period.period.start}::bigint, ${period.period.end}::bigint, '[]'),
+                  ${period.region}, $local, ${mark.updated}, $creator, $at)
+                ON CONFLICT (uid) DO UPDATE SET origin = EXCLUDED.origin, label = EXCLUDED.label,
+                  authority = EXCLUDED.authority, period = EXCLUDED.period, region = EXCLUDED.region,
+                  dataset = EXCLUDED.dataset, updated_at = EXCLUDED.updated_at""".update.written; Right(())
+            }
+          }
+        }
+      }
+      .flatMap { _ =>
+        values.foldLeft[Either[Problems, Unit]](Right(())) { (done, value) =>
+          done.flatMap { _ =>
+            value.mark.toRight(NonEmptyVector.one(Bundle.Refused.InvalidPage)).flatMap { mark =>
+              val _ = sql"""UPDATE periods SET parent_id = (SELECT id FROM periods WHERE id = ${value.period.parentId}),
+                    updated_at = ${mark.updated} WHERE uid = ${mark.uid}""".update.written; Right(())
+            }
+          }
+        }
+      }
+
   def labels(uids: Set[Id[Record]])(using ReadTx): Either[Problems, Map[Id[Record], HistoricalPeriod.Id]] =
     val selected = uids.toVector.sortWith(_.precedes(_))
     sql"SELECT uid, id FROM periods WHERE uid = ANY($selected::uuid[]) ORDER BY uid"

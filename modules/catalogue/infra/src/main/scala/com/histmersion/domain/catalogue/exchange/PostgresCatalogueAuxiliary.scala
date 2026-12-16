@@ -4,7 +4,8 @@ package domain.catalogue.exchange
 import domain.catalogue.events.Event
 import domain.catalogue.events.stored.EventCorrectionRow
 import domain.catalogue.places.Place
-import domain.catalogue.stored.{CandidatePassageJson, CatalogueRecordJson}
+import domain.catalogue.stored.{CandidatePassageJson, CatalogueRecordJson, CorrectionJson}
+import domain.kernel.creator.Creator
 import domain.kernel.database.{ReadTx, WriteTx}
 import domain.kernel.entity.Id
 import domain.kernel.problem.Problems
@@ -14,6 +15,7 @@ import util.data.exchange.{Bundle, Entry}
 import util.database.{DatabaseProblem, Schema}
 import util.database.Sql.rows
 import util.database.Sql.written
+import util.database.stored.StoredCreator
 import util.identity.Record
 import util.nonempty.NonEmptyVector
 
@@ -22,6 +24,119 @@ import com.github.plokhotnyuk.jsoniter_scala.core.JsonReaderException
 
 final class PostgresCatalogueAuxiliary extends CatalogueAuxiliary:
   import CatalogueAuxiliary.*
+
+  def imported(value: Import)(using WriteTx): Either[Problems, Unit] =
+    for
+      _ <- value.placeAliases.foldLeft[Either[Problems, Unit]](Right(())) { (done, alias) =>
+        done.flatMap { _ =>
+          val _ = sql"""INSERT INTO place_aliases (alias, place_id, created_at)
+                SELECT ${alias.value.alias}, id, ${alias.createdAt} FROM places
+                WHERE uid = ${alias.placeUid} AND id <> ${alias.value.alias}
+                  AND NOT EXISTS (SELECT 1 FROM places WHERE id = ${alias.value.alias})
+                ON CONFLICT (alias) DO NOTHING""".update.written; Right(())
+        }
+      }
+      _ <- value.eventAliases.foldLeft[Either[Problems, Unit]](Right(())) { (done, alias) =>
+        done.flatMap { _ =>
+          val _ = sql"""INSERT INTO event_aliases (alias, event_id, created_at)
+                SELECT ${alias.alias}, id, ${alias.createdAt} FROM events
+                WHERE uid = ${alias.eventUid} AND id <> ${alias.alias}
+                  AND NOT EXISTS (SELECT 1 FROM events WHERE id = ${alias.alias})
+                ON CONFLICT (alias) DO NOTHING""".update.written; Right(())
+        }
+      }
+      _ <- value.siteTypes.foldLeft[Either[Problems, Unit]](Right(())) { (done, value) =>
+        done.flatMap { _ =>
+          val _ = sql"""UPDATE places SET site_type = ${value.value}, site_type_checked_at = ${value.checkedAt}
+                WHERE id = ${value.placeId} AND ${value.checkedAt}::timestamptz IS NOT NULL
+                  AND (site_type_checked_at IS NULL OR site_type_checked_at < ${value.checkedAt})""".update.written;
+          Right(())
+        }
+      }
+      _ <- value.catalogues.foldLeft[Either[Problems, Unit]](Right(())) { (done, value) =>
+        done.flatMap { _ =>
+          val record = value.record
+          val document = CatalogueRecordJson.written(record)
+          {
+            val _ = sql"""INSERT INTO event_catalogue (provider, provider_id, event_id, url, label, kind, not_before,
+                    begin_by, end_from, not_after, lat, lon, vei, magnitude, deaths, historicity, record, retrieved_at)
+                SELECT ${record.provider}, ${record.providerId}, id, ${record.url}, ${record.label}, ${record.kind},
+                  ${record.timeSpan.notBefore}, ${record.timeSpan.beginBy}, ${record.timeSpan.endFrom},
+                  ${record.timeSpan.notAfter}, ${record.lat}, ${record.lon}, ${record.vei}, ${record.magnitude},
+                  ${record.deaths}, ${record.historicity}, $document::jsonb, ${value.retrievedAt}
+                FROM events WHERE uid = ${value.eventUid}
+                ON CONFLICT (provider, provider_id) DO UPDATE SET event_id = EXCLUDED.event_id, url = EXCLUDED.url,
+                  label = EXCLUDED.label, kind = EXCLUDED.kind, not_before = EXCLUDED.not_before,
+                  begin_by = EXCLUDED.begin_by, end_from = EXCLUDED.end_from, not_after = EXCLUDED.not_after,
+                  lat = EXCLUDED.lat, lon = EXCLUDED.lon, vei = EXCLUDED.vei, magnitude = EXCLUDED.magnitude,
+                  deaths = EXCLUDED.deaths, historicity = EXCLUDED.historicity, record = EXCLUDED.record,
+                  retrieved_at = EXCLUDED.retrieved_at WHERE event_catalogue.retrieved_at < EXCLUDED.retrieved_at""".update.written;
+            Right(())
+          }
+        }
+      }
+      _ <- value.corrections.foldLeft[Either[Problems, Unit]](Right(())) { (done, value) =>
+        done.flatMap { _ =>
+          val correction = value.value
+          for
+            document <- CorrectionJson.written(correction.value)
+            upstream <- CorrectionJson.written(correction.upstreamValue)
+            now <- correction.upstreamNow.fold[Either[Problems, Option[String]]](Right(None))(value =>
+              CorrectionJson.written(value).map(Some(_))
+            )
+            creator = StoredCreator.written(Creator.unrecorded)
+            _ <- {
+              val _ = sql"""INSERT INTO corrections (target_kind, target_id, field, value, upstream, upstream_value,
+                          upstream_now, status, created_at, updated_at, checked_at, creator)
+                       VALUES (${correction.targetKind}, ${correction.targetId}, ${correction.field.wire},
+                         $document::jsonb, ${correction.upstream}, $upstream::jsonb, $now::jsonb,
+                         ${correction.status.wire}, ${correction.createdAt}::timestamptz, ${value.updatedAt},
+                         ${correction.checkedAt}::timestamptz, $creator::jsonb)
+                       ON CONFLICT (target_kind, target_id, field) DO UPDATE SET value = EXCLUDED.value,
+                         upstream = EXCLUDED.upstream, upstream_value = EXCLUDED.upstream_value,
+                         upstream_now = EXCLUDED.upstream_now, status = EXCLUDED.status, created_at = EXCLUDED.created_at,
+                         updated_at = EXCLUDED.updated_at, checked_at = EXCLUDED.checked_at
+                       WHERE greatest(corrections.updated_at, corrections.checked_at) <
+                         greatest(EXCLUDED.updated_at, EXCLUDED.checked_at)""".update.written; Right(())
+            }
+          yield ()
+        }
+      }
+      _ <- value.candidates.foldLeft[Either[Problems, Unit]](Right(())) { (done, value) =>
+        done.flatMap { _ =>
+          val candidate = value.value
+          val passages = CandidatePassageJson.written(candidate.passages)
+          val creator = StoredCreator.written(Creator.unrecorded)
+          val confirmed = Event.Candidate.Status.Confirmed.wire
+          val rejected = Event.Candidate.Status.Rejected.wire
+          val proposed = Event.Candidate.Status.Proposed.wire
+          {
+            val _ = sql"""INSERT INTO event_link_candidates (event_id, citekey, score, status, findings, passages,
+                    reasons, computed_at, creator)
+                SELECT id, ${candidate.citekey}, ${candidate.score}, ${candidate.status.wire},
+                  ${candidate.findings}::text[], $passages::jsonb, ${candidate.reasons}::text[],
+                  ${value.computedAt}, $creator::jsonb FROM events WHERE uid = ${value.eventUid}
+                ON CONFLICT (event_id, citekey) DO UPDATE SET
+                  status = CASE WHEN event_link_candidates.status = $confirmed OR EXCLUDED.status = $confirmed THEN $confirmed
+                    WHEN event_link_candidates.status = $rejected OR EXCLUDED.status = $rejected THEN $rejected ELSE $proposed END,
+                  score = CASE WHEN event_link_candidates.computed_at < EXCLUDED.computed_at THEN EXCLUDED.score ELSE event_link_candidates.score END,
+                  findings = CASE WHEN event_link_candidates.computed_at < EXCLUDED.computed_at THEN EXCLUDED.findings ELSE event_link_candidates.findings END,
+                  passages = CASE WHEN event_link_candidates.computed_at < EXCLUDED.computed_at THEN EXCLUDED.passages ELSE event_link_candidates.passages END,
+                  reasons = CASE WHEN event_link_candidates.computed_at < EXCLUDED.computed_at THEN EXCLUDED.reasons ELSE event_link_candidates.reasons END,
+                  computed_at = greatest(event_link_candidates.computed_at, EXCLUDED.computed_at)""".update.written;
+            Right(())
+          }
+        }
+      }
+      _ <- value.checks.foldLeft[Either[Problems, Unit]](Right(())) { (done, value) =>
+        done.flatMap { _ =>
+          val _ = sql"""INSERT INTO event_link_checks (event_id, checked_at)
+                SELECT id, ${value.checkedAt} FROM events WHERE uid = ${value.eventUid}
+                ON CONFLICT (event_id) DO UPDATE SET checked_at = EXCLUDED.checked_at
+                WHERE event_link_checks.checked_at < EXCLUDED.checked_at""".update.written; Right(())
+        }
+      }
+    yield ()
 
   def setSiteTypes(values: Vector[SiteType], at: Bundle.Time)(using WriteTx): Either[Problems, Unit] =
     values.foreach { value =>
