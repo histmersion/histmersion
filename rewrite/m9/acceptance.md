@@ -1,0 +1,586 @@
+# M9 acceptance skeleton (started 2026-12-16)
+
+The M9 row of [the roadmap](../roadmap.md), split by [plan.md](plan.md). This is an evidence ledger,
+not implementation acceptance. Audit base: `next-base`,
+`8c4f81d0d57d80ee03bf18023927af1fb8a79073`. Master inspected at
+`411ba5c21f77bb722d9e4423279904fb4d9ef256`.
+
+Next has goal/queue/subject services and M8 exchange contributions and planning. Those foundations do not
+prove the automation engine. No M9 capture, scenario execution, proof, provider call or restored-copy latency
+measurement was performed by this planning change. Every M9 oracle section below is `notYet`.
+Hashes and labels were read from git objects. No original answer, snapshot or contract was re-recorded;
+no code, enforcement, stored schema or owner decision changed.
+
+“Met” requires the named evidence on the landed head; record local revision and limits separately from CI.
+Required CI means the checks required on `next`, not a successful documentation commit.
+
+## 1. Slice state
+
+| slice | scope | state | evidence required before met |
+|---|---|---|---|
+| **S0** | Capture and executable ledger | notYet | Pinned master comparisons, 191 causal transcript blocks, complete requests/artifacts/raw-state checks and generated-tree/toolbox/registry provenance |
+| **S1** | Attribution | notYet | Q1; whole M5/M7 creator/Markdown/SQL comparisons and request/stored creator laws |
+| **S2** | Goals, worklists, scratch and activity | notYet | Populated twins; public CRUD/referrers/log/counters and M8 preservation; latency |
+| **S3** | Registry, generator and tool grants | notYet | Workflow/agent/tool/tree equality; compiler canaries and token/grant/refusal contracts |
+| **S4** | HTTP AI plugins and host | notYet | Guarded generation calls, HTTP/testkit/third-party provider traces and native registration |
+| **S5** | CLI runtime plugins | notYet | Three real plugins; fake executable streams/homes/tools/limits/cancel; native smoke |
+| **S6** | Models, allowances and plan pools | notYet | Q2; chain/price/window/floor/refresh contracts, atomic admission and cache-off proofs |
+| **S7** | Runs, steps and leases | notYet | Q3/Q5; lifecycle proof, durable replay/dry-run/restore/watchdog/concurrent lease contracts |
+| **S8** | Approvals | notYet | Q7; one claim/effect, blocking continuation, manual policy, crash/race/rollback and lifecycle proof |
+| **S9** | Library workflows and goal planning | notYet | Actual source/acquisition/goal writes, verified quotes, dry runs and plan effects |
+| **S10** | Research workflows | notYet | All review/compile/filter/proposal cases, M5 fixer validation and owner rows |
+| **S11** | Managers, hints, holds, retries and cron | notYet | Four contributed kinds; once-only dispatch/evaluation, holds/backoff/cron and proofs |
+| **S12** | Scheduler and focus | notYet | Non-blocking tick, pure dry pass, all capacity/ordering/why/focus/stall cases and budgets |
+| **S13** | Autopilot, drain and housework | notYet | Manual defaults, caps/digest/depth/ingest/recheck/restart, worker quiescence and proofs |
+| **S14** | TACIT sidecar spike | notYet | Measured startup/memory/stable compiler/scope refusal report; no adoption decision |
+| **S15** | Complete equivalence | notYet | Every section; restored-copy read/write/file/master cross-read, native, proofs and required CI |
+
+No M9 roadmap acceptance is established. Inherited obligations are in plan §5 and §5 below; their original
+milestones retain ownership of their answer ledgers. S0 assigns each captured request and supporting artifact
+to an executable section; a cross-slice section remains `notYet` until all prerequisites execute.
+
+## 2. Oracle inventory and section ledger
+
+Paths below are relative to master's `modules/server/src/test/resources/`. All 19 dedicated automation
+answer files, `oracle/registries/engine.txt` and `contract/toolbox.json` are absent at the audit base.
+The tables describe reference bytes, not a passing replay. S0 must run current master's original comparisons
+with `HISTMERSION_ORACLE_RUNS=1` and updates disabled on guarded scratch test databases. An absent database
+or tool fails that capture. If #67 exposes drift, use plan Q4; never silently replace an answer.
+
+| reference | lines | SHA-256 | transcript blocks | state |
+|---|---:|---|---:|---|
+| `oracle/automation/agent-trees.txt` | 367 | `4db5ad1f9a8695a4202d98931276b5dea9c8a0536f22656fde27a765730520eb` | — | notYet |
+| `oracle/automation/runs/AcquireRecheckDbSuite.txt` | 151 | `f46cc275227371d619066388b4486879701d2b8aee74b01c334ef8f23e517c24` | 12 | notYet |
+| `oracle/automation/runs/AgentEngineSuite.txt` | 498 | `27d8c2a8d5c94cc23357435a9495dbb65b0b7a2f21075e1a71f3eb3347fc80d5` | 30 | notYet |
+| `oracle/automation/runs/AutoEnrichRunSuite.txt` | 30 | `934ad908b96a077627e06484584b8336b663b4970ddbca0fb6e3eb70ce854611` | 5 | notYet |
+| `oracle/automation/runs/GoalAgentsRunSuite.txt` | 222 | `d65955779a59086960fa640234a98d99e40991bcf7d03af3dd5f31ac47fbb1ab` | 10 | notYet |
+| `oracle/automation/runs/IngestBacklogDbSuite.txt` | 351 | `5dc767871755cb065129cc20424c9648168047b5dca7b1df95630a8c20dadf5e` | 5 | notYet |
+| `oracle/automation/runs/ManagerAutopilotSuite.txt` | 468 | `0e8be32758785f8e0644018554ecb31d4fbce4b4858a3943ffd7c285ea6e58b9` | 9 | notYet |
+| `oracle/automation/runs/ManagerPhase2Suite.txt` | 204 | `5e91f8278e7466f47a20b01a1ec9dd485e86c5341679ba58a68d47bb40916a9c` | 7 | notYet |
+| `oracle/automation/runs/ManagerPhase3Suite.txt` | 201 | `046f585b8fb2881f9a29dc5af7664ee170b1384827096e84d6f1a49b87a4f8cd` | 9 | notYet |
+| `oracle/automation/runs/ManagerRunSuite.txt` | 384 | `fe6912af0f2c5efb144d7597ea9913f8c3fc296de46a263f7be43a8002afee7f` | 15 | notYet |
+| `oracle/automation/runs/ModelChainRunSuite.txt` | 143 | `1044dd74c5089596850a3459c4349710a6909ea3b29a61762a02b1ceed1ff767` | 9 | notYet |
+| `oracle/automation/runs/PlanQuotaRunSuite.txt` | 118 | `9ebd2fcd6a4b0c3c8c553bca0b05e7fd3e173df2d6f8a9e21fe95cdf429092d9` | 9 | notYet |
+| `oracle/automation/runs/PlanRefreshRunSuite.txt` | 106 | `470719ebb45c3de78b3fd643db2af9ba1e12fa82b357c1e331d6991a7ef9bbf9` | 12 | notYet |
+| `oracle/automation/runs/PluginAiRunSuite.txt` | 58 | `47f8922329ed0caeeef57ba370c4cc15749fc6a12493be6459d8628a4845792a` | 4 | notYet |
+| `oracle/automation/runs/ProbeRetrySuite.txt` | 11 | `83431027c2729018819a6f63a209c60a58063b9b155262a5bbc671c44c029709` | 4 | notYet |
+| `oracle/automation/runs/ReviewArticleRunSuite.txt` | 1,528 | `cfabaace0a7b480a8c16dc5f04d726b024808e2b0cf3e7d4dfa3e94097979726` | 31 | notYet |
+| `oracle/automation/runs/SchedulerDbSuite.txt` | 3,393 | `408e4a3b8c4a18a4c5225045213e9f775b79c90cbe2999586521ff7f24776eb7` | 12 | notYet |
+| `oracle/automation/runs/SchedulerRunSuite.txt` | 148 | `e525cc4bd4662f7775e95434e7850d185966641b8dfb71a573258707397b5ce6` | 8 | notYet |
+| `oracle/automation/workflows.txt` | 43 | `77a3e768deb1ca92f93576e5b17361084b495d77dc982d841dc5efd074aca946` | — | notYet |
+| `oracle/registries/engine.txt` | 27 | `8d4a8b9cc694ddf5158a9523bcc1de4b6212d845cc8b6a9dcb6776e7112b51cf` | — | notYet |
+| `contract/toolbox.json` | 1,673 | `4f84dbdaa4bec3a3777390c86ea34e9a68bbd322c59e877c88466311821da65f` | — | notYet |
+
+### 2.1 Transcript sections (191)
+
+Each row below names the **exact** test name after `=== ` in its answer file. Markdown headings inside
+notes, comparisons, autopilot views and scheduler reports are payload of that row, not separate tests.
+The responsible slice is the last required implementation owner; it also needs earlier engine/provider/
+owner-service slices in plan §2. S0 checks block uniqueness, order and digests, and S15 executes everything.
+A future executable ledger retains exact labels plus request/artifact/dependency references and digest.
+S4–S8 still carry their provider/model/run/approval contracts and exact projections. The complete engine,
+model-chain, plan-quota, plan-refresh and plugin-AI transcript families are assigned to S9 because their
+fixtures execute the library workflow; no earlier projection receives whole-block credit.
+
+The master harness records normalized changed-row deltas and excludes tables. Acceptance additionally needs
+causal replay from compact inputs, complete before/after owner rows (including deletions, creator and identity),
+and raw file/byte/usage checks. These stronger checks do not replace the original block comparison.
+
+#### `oracle/automation/runs/AcquireRecheckDbSuite.txt` (12)
+
+| section | responsible slice | state |
+|---|---|---|
+| a pass: the item the corpus holds with its text closes, a metadata-only source is fetched into, the rest is tried and keeps why | S13 | notYet |
+| due again after every-days, or at once under a new fetcher generation; one item by id, due or not | S13 | notYet |
+| the caps: per pass, per day; a status line with what is due | S13 | notYet |
+| under the autopilot's shared allowance: the watchers' backlog first, then at most share-percent of it | S13 | notYet |
+| draining: the managers' pass does nothing and a pass by hand is refused, a dry run still lists | S13 | notYet |
+| through the real chain: the legal fetchers only, even with acquire.allow-unauthorised = true; a copy found goes into the metadata-only source | S13 | notYet |
+| --all: a job over every open item with a DOI, due or not, past every cap; each check recorded, the finds counted | S13 | notYet |
+| a person's capped pass of more than one item is a job too; one item answers at once | S13 | notYet |
+| one job at a time: a second request names the running one; the scheduled passes wait; the status line shows it | S13 | notYet |
+| draining: the job stops after the item in flight, the drain waits for it, and a tick resumes it once lifted | S13 | notYet |
+| after a restart: the interrupted job is resumed — by the tick, or by --all again — skipping what it checked | S13 | notYet |
+| --all stays on the legal chain: a fetcher the config marks unauthorised is never asked | S13 | notYet |
+
+#### `oracle/automation/runs/AgentEngineSuite.txt` (30)
+
+| section | responsible slice | state |
+|---|---|---|
+| enrich-source: verified answers become one patch; quotes checked, places geocoded, steps checkpointed | S9 | notYet |
+| #1424 enrich-source: findings whose places the gazetteer does not know are asked again, naming them | S9 | notYet |
+| each step is offered only its allowlist: classify may look things up, the others get no tool at all | S9 | notYet |
+| resume replays every finished step: no LLM step runs twice | S9 | notYet |
+| prompt injection in the body: a write tool is not even offered, and a hostile status is only proposed | S9 | notYet |
+| a run that reaches its budget is paused, not failed, and can resume with a higher one | S9 | notYet |
+| refused up front: agents off, an unpriced model, an unknown pipeline, a missing source | S9 | notYet |
+| cancel a queued run; a finished run cannot be resumed or cancelled | S9 | notYet |
+| restart: a running agent run is paused as interrupted, and the OCR reconciliation leaves it alone | S9 | notYet |
+| enrich-source P2: metadata compared upstream, refs and assess run, the acquisition item ticked off | S9 | notYet |
+| enrich-source P2: a retraction found by assess outranks the model's status proposal | S9 | notYet |
+| an acquisition item, fix or rounds on the wrong pipeline is refused before the run is queued | S9 | notYet |
+| approvals: approving applies the change once, a second decision is a conflict, rejecting changes nothing | S9 | notYet |
+| approvals configured auto are applied at once and recorded already approved | S9 | notYet |
+| trace pruning: messages older than keep-messages-days go, recent ones and every step stay | S9 | notYet |
+| a blocking approval decided between being opened and the run's move to waiting is not lost | S9 | notYet |
+| stop() while a run is executing: the run is paused and the pool thread exits | S9 | notYet |
+| enrich-source dry run: every read and model step runs, nothing is written, each write is recorded on its step | S9 | notYet |
+| a dry run paused and resumed is still a dry run: a resume never turns it into one that writes | S9 | notYet |
+| a role's own model (--model-for) is checked before the run is queued | S9 | notYet |
+| the model that served a step is recorded beside the configured one (claude -p's modelUsage) | S9 | notYet |
+| V072: each LLM step records its first call's input and its turns — claude -p's stream, an HTTP loop's first response | S9 | notYet |
+| compare: two enrich-source runs side by side — models and prices per step, attempts, quote check, places, unique claims | S9 | notYet |
+| #1450 agents.step.max-tokens reaches claude -p as CLAUDE_CODE_MAX_OUTPUT_TOKENS; a step's own cap wins | S9 | notYet |
+| #1450 an answer over the output cap pauses the run at once — a configuration error, no retry spent | S9 | notYet |
+| #941 an answer that does not decode records the decoder's path and message, and the retry is told them | S9 | notYet |
+| #1461 cache reads count at agents.budgets.cache-read-weight: a cache-heavy run is not paused at its raw total | S9 | notYet |
+| #1461 a review-article run gets its pipeline's run-tokens default; another pipeline the global one | S9 | notYet |
+| restart: an interrupted run nobody watches resumes by itself; a person's run waits for them | S9 | notYet |
+| watchdog: a run with no sign of life has its process tree killed and is paused stalled; the third stall fails it | S9 | notYet |
+
+#### `oracle/automation/runs/AutoEnrichRunSuite.txt` (5)
+
+| section | responsible slice | state |
+|---|---|---|
+| an ingest queues exactly one enrich-source run and says so; a second import of the same file queues none | S9 | notYet |
+| managers on (phase 2): the ingest hands the source to the enrich manager — an item, no run — and says it is paused | S11 | notYet |
+| switch off, or agents off: nothing queued and nothing said | S9 | notYet |
+| an already-enriched source (it has findings) is converted again but not re-enriched | S9 | notYet |
+| a chain with no model that can run is a note on the job — the ingest is done all the same | S9 | notYet |
+
+#### `oracle/automation/runs/GoalAgentsRunSuite.txt` (10)
+
+| section | responsible slice | state |
+|---|---|---|
+| plan-goal: the plan waits for a person, nothing is created; approving re-queues the run, which applies it | S9 | notYet |
+| plan-goal: a rejected plan changes nothing; a cancelled waiting run rejects its approval | S9 | notYet |
+| compile-article: claim table, evidence, draft, then the run WAITS; approval writes the new article and chains a review | S10 | notYet |
+| compile-article (#958): a hand-written Not used section is sent back; the writer's reason is stored, the list generated | S10 | notYet |
+| compile-article: extending appends under a heading with ifUpdatedAt; a write meanwhile drops it (412), never overwrites | S10 | notYet |
+| compile-article: extending, approved in time, appends under the named heading | S10 | notYet |
+| compile-article: with article-publish = auto the run does not wait (still never overwrites a slug) | S10 | notYet |
+| refused up front: a new article without a filter or a title; compile options on another pipeline; an unknown goal | S10 | notYet |
+| plan-goal dry run: no approval is opened and nothing is created; the plan it would apply is on its step | S9 | notYet |
+| compile-article dry run: the draft is treated as approved, the article it would create is on its step; no review run | S10 | notYet |
+
+#### `oracle/automation/runs/IngestBacklogDbSuite.txt` (5)
+
+| section | responsible slice | state |
+|---|---|---|
+| a sweep finding 30 legal OA works with an allowance of 20: 20 ingested, 10 in the backlog, 0 on the acquisition list; the next day the backlog drains | S13 | notYet |
+| one entry per DOI across watchers, linked to both goals; a work with no legal file goes to the acquisition list on its day | S13 | notYet |
+| the shared cap (autopilot on) bounds the drain across watchers; a paused watcher's backlog waits | S13 | notYet |
+| repair-acquire: a sweep's open-access acquisition items move into the backlog, one in the corpus is removed, a closed one and a person's stay | S13 | notYet |
+| the backlog in the repair's and the switch's answers; an entry steered by its DOI like any item | S13 | notYet |
+
+#### `oracle/automation/runs/ManagerAutopilotSuite.txt` (9)
+
+| section | responsible slice | state |
+|---|---|---|
+| autopilot, checked approvals: a planned goal is planned, seeded, compiled and reviewed with no person | S13 | notYet |
+| autopilot, approvals a person's (the defaults): managers and plans start, nothing is approved by itself | S13 | notYet |
+| sub-goals get their managers; no sub-goals at the depth limit; off pauses what it runs, on resumes exactly that | S13 | notYet |
+| a reviewed goal gets a watcher on the slow cron and no seeding manager | S13 | notYet |
+| article-plan cap: the area's daily cap leaves a second plan for a person; a manager that says no is never decided | S13 | notYet |
+| older approvals a person decides never crowd the code-decided ones out of a tick | S13 | notYet |
+| shared ingest cap: every watcher's ingests today count; at the cap a sweep ingests nothing | S13 | notYet |
+| extend: an article whose filter returns uncited, unreasoned sources gets an article-extend item, then rests | S13 | notYet |
+| housekeeping: the safe lint repairs run on their cadence, recorded and logged; off, nothing runs | S13 | notYet |
+
+#### `oracle/automation/runs/ManagerPhase2Suite.txt` (7)
+
+| section | responsible slice | state |
+|---|---|---|
+| infer-filter: an unfiltered article's review waits for it; the filter is checked, approved, recorded; then the review runs | S11 | notYet |
+| infer-filter with article-filter = auto records at once; a person's enqueue brings an infer-filter item too | S11 | notYet |
+| seed: propose-articles → the article-plan approval (always a person) → compile items without a chained run → a review item and the goal link | S11 | notYet |
+| seed: a rejected plan compiles nothing; Extend on a goal queues the next proposal | S11 | notYet |
+| enrich: an ingest queues an item (manager created paused); enriched sources are skipped; Enrich on an article | S11 | notYet |
+| stale: a converged article whose filter gained a source is selected again, at the lowest priority | S11 | notYet |
+| extend: the article button queues an extension in the review manager; it compiles without a chained run | S11 | notYet |
+
+#### `oracle/automation/runs/ManagerPhase3Suite.txt` (9)
+
+| section | responsible slice | state |
+|---|---|---|
+| watch: created paused with its cron and one item per sweep; nothing starts before it is resumed | S11 | notYet |
+| watch sweep with auto-ingest ON: legal OA picks ingested up to the daily cap (one with no legal copy queued instead), the open ones past it in the backlog, the closed queued; events record it | S13 | notYet |
+| watch sweep with auto-ingest OFF (the default): every pick goes to the acquisition list, nothing is ingested | S13 | notYet |
+| cron: a due watcher re-opens its settled sweeps once and moves on; a paused one fires nothing; an open one is left to finish | S11 | notYet |
+| cron on other managers: checked when set; the review manager's refills whatever its low water; the enrich manager has none | S11 | notYet |
+| a model's effect (MCP: propose) waits for a person: nothing changes until approved; approve applies it, reject leaves it | S11 | notYet |
+| a proposed settings change applies on approval; a person's own hint cannot carry one; a bad one is refused up front | S11 | notYet |
+| suggest: the server's planner model reads the hint; code sends an unknown target back; the proposal waits for approval | S11 | notYet |
+| daily cap: once a manager's metered spend today reaches its dailyUsd it starts nothing (said once); raised, it goes on | S11 | notYet |
+
+#### `oracle/automation/runs/ManagerRunSuite.txt` (15)
+
+| section | responsible slice | state |
+|---|---|---|
+| selection, dispatch and the stop rules over runs: 3 runs to converge; max runs, no progress, churn | S11 | notYet |
+| omission churn no longer stops an article whose open critique pairs go down (§6.8) | S11 | notYet |
+| max runs per article and no progress stop with a task; a failed run backs off, the third stops | S11 | notYet |
+| capacity: the global cap counts a person's runs; maxRuns; another writer on the article waits | S11 | notYet |
+| pause stops new runs; pause with runs pauses them and resume brings them back; stop cancels | S11 | notYet |
+| starved: a role with no usable model starts nothing and says so once; freed, it starts | S11 | notYet |
+| holds: until a date, until a source exists; released by the tick | S11 | notYet |
+| crash: a run committed but never submitted runs exactly once on restart, and is evaluated once | S11 | notYet |
+| crash: a manager's run running at boot is paused interrupted and resumes by itself | S11 | notYet |
+| restart: runs interrupted or paused at boot hold their places; maxRuns 2 never has more than 2 running (#1803) | S11 | notYet |
+| lease: one holder; another takes over only after it expires; renewing keeps it | S11 | notYet |
+| lease: a second server's agents wait for the lease; its holder's start runs them | S11 | notYet |
+| hints: snapshotted into the run, they reach the fixer's and the skeptic's user message; a once-hint is retired | S11 | notYet |
+| hint effects: prioritise by target, hold until a date, skip | S11 | notYet |
+| the Review button: enqueue routes to the review manager (created paused), priority 10 | S11 | notYet |
+
+#### `oracle/automation/runs/ModelChainRunSuite.txt` (9)
+
+| section | responsible slice | state |
+|---|---|---|
+| the first model below its allowance is passed over: the chain's next one runs every step, the run says so once | S9 | notYet |
+| every model below its allowance: the run PAUSES with the reset time, and resumes by itself once a window frees | S9 | notYet |
+| a model that runs out DURING a step hands it to the chain's next model; the cut attempt is not a retry | S9 | notYet |
+| a plan's own usage limit (claude -p) skips the model until its reset; the chain's next takes the step | S9 | notYet |
+| a provider failure still pauses the run (provider) — only a plan's limit moves down the chain | S9 | notYet |
+| chains and allowances saved over config survive a restart; reset goes back to config; bad input is refused | S9 | notYet |
+| a saved chain decides which model a run uses; an unready chained model is shown, not refused | S9 | notYet |
+| doctor: the free model listing (GET only), a model missing upstream, an unpriced model, claude-code's login without the account | S9 | notYet |
+| /mcp/agent answers only to a live run token, with ITS agent's tools; the settings and the doctor are reachable over REST | S9 | notYet |
+
+#### `oracle/automation/runs/PlanQuotaRunSuite.txt` (9)
+
+| section | responsible slice | state |
+|---|---|---|
+| a plan below its floor PAUSES the run (plan-quota) until the reset — never falls through to the paid key | S9 | notYet |
+| a held pool later in the chain: the run still resumes by itself at the other pool's reset | S9 | notYet |
+| with fallthrough on for the role, the chain falls from the plan to the paid key; a free local model never needs it | S9 | notYet |
+| the hold switch, a provider refusal, a stale reading: the pick's view; floors saved over config | S9 | notYet |
+| a plan model with NO price is ready, costs 0 USD, and its run is still budgeted by tokens | S9 | notYet |
+| a METERED unpriced model is still refused; claude-code set to use an API key needs a price | S9 | notYet |
+| readings: the newest per window wins, an older observation never overwrites it | S9 | notYet |
+| the quota-guard report: recorded, and answered with stop once the pool is below its floor | S9 | notYet |
+| REST: quota, hold, and the guard endpoint takes a RUN TOKEN where writes need the API key | S9 | notYet |
+
+#### `oracle/automation/runs/PlanRefreshRunSuite.txt` (12)
+
+| section | responsible slice | state |
+|---|---|---|
+| #989: a run wanting a pool paused only on a STALE reading takes a fresh one first, and goes on | S9 | notYet |
+| #989: below its floor on a FRESH reading the run pauses with no refresh; a hold is never refreshed away | S9 | notYet |
+| #989: the allowance check resumes a run paused on a stale reading once a fresh one shows headroom (throttled) | S9 | notYet |
+| #989: a run paused on a pool still below its floor stays paused; nothing is read without such a run | S9 | notYet |
+| #989: no reading yet — the pool is read before its first use | S9 | notYet |
+| #4035: on its schedule a pool is read while the autopilot is on and work wants it, once per interval; a run's reading counts | S9 | notYet |
+| #4035: no scheduled read without a login, with the schedule off, or before the scheduler has left work waiting | S9 | notYet |
+| #1827: a model parked after its plan's limit comes back once a reading taken SINCE says the pool is usable | S9 | notYet |
+| #989: single flight — concurrent picks wanting the same pool take ONE fresh reading | S9 | notYet |
+| #989: no login — the pool is unavailable and its models never offered (and nothing is probed) | S9 | notYet |
+| #989: the ChatGPT plan — a stale reading is refreshed through the app-server; no codex login is unavailable | S9 | notYet |
+| #989: `agent quota refresh` over HTTP — the API key, a FAKE claude probed, the count in `agent quota` | S9 | notYet |
+
+#### `oracle/automation/runs/PluginAiRunSuite.txt` (4)
+
+| section | responsible slice | state |
+|---|---|---|
+| the plugin from its own jar is registered with its secret resolved, and reported by reference only | S9 | notYet |
+| enrich-source runs on the third-party provider through the server's own factory and the host's tool loop | S9 | notYet |
+| a chain passes over a plugin model whose plan reports its limit, to the chain's next model | S9 | notYet |
+| agent models, the doctor and models set see the provider while it is registered, and refuse it once it is gone | S9 | notYet |
+
+#### `oracle/automation/runs/ProbeRetrySuite.txt` (4)
+
+| section | responsible slice | state |
+|---|---|---|
+| an empty title and a null year are sent back with the problems; the second answer matches | S6 | notYet |
+| a model that never fills them: the probe reports the answer incomplete, never as matching | S6 | notYet |
+| claude-code: a prose answer is asked again with why; the typed second answer matches (#915) | S5 | notYet |
+| claude-code: prose every time — no typed answer, and the probe says why | S5 | notYet |
+
+#### `oracle/automation/runs/ReviewArticleRunSuite.txt` (31)
+
+| section | responsible slice | state |
+|---|---|---|
+| review only: the panel runs in parallel with its own tools, merged by code; a proposal becomes an approval | S10 | notYet |
+| fix: the fixer's revision is written with ifUpdatedAt; a rejection raised again is escalated to the backlog | S10 | notYet |
+| fix: a revision rejected by a check is retried WITH that revision, to be amended rather than redone | S10 | notYet |
+| fix: a retry after a bad anchor carries the previous edits back, and the amended edits are written | S10 | notYet |
+| fix: the skeptic's evidence is verified against the record and reaches the fixer under its finding | S10 | notYet |
+| fix: check_edits, called inside the step, reports exactly the problems the validation then raises | S10 | notYet |
+| check_edits: a whole draft body, an unknown article, and neither edits nor body | S10 | notYet |
+| fix (#958): coverage drift is a mechanical finding; the fixer answers it with a reason and deletes the hand-written list | S10 | notYet |
+| review (#958): an article with no filter keeps the old rule (a hand-written Not used is required) and the run says so | S10 | notYet |
+| fix: a concurrent writer wins — the fix is dropped on 412 and the next round reviews their text | S10 | notYet |
+| resume after a provider failure in the panel replays the finished parallel steps | S10 | notYet |
+| refused up front: an unknown article, a role with no model, too many rounds | S10 | notYet |
+| fix: pass 1 full → fixer → targeted re-check → fixer → re-check → a full panel confirms | S10 | notYet |
+| fix: the confirming panel is skipped while a MAJOR is open (final-panel = clear), and runs with always | S10 | notYet |
+| #934: one backlog item per article listing its open MAJORs — rewritten by the next run, closed when none is open | S10 | notYet |
+| #934: an open item of the article the ledger does not know (the interactive skill's) is rewritten, not duplicated | S10 | notYet |
+| the term count: a MAJOR count finding an earlier run stored is superseded by the minor one; the article is MINOR | S10 | notYet |
+| the ledger is the article's: it follows a rename and goes with the article | S10 | notYet |
+| fix dry run: nothing is written, yet round 2 reviews the fixer's unwritten revision | S10 | notYet |
+| --model-for: the overridden role's calls use its model, the other roles keep theirs; over --model too | S10 | notYet |
+| compare: two review-article runs — verdicts, findings per reviewer and kind, the major findings they share | S10 | notYet |
+| #1840: a rules answer that reports spot-checks with no lookup is sent back; the retry that reads the record stands | S10 | notYet |
+| #1840: on the last attempt an answer without verified spot-checks is kept, with a warning on the run | S10 | notYet |
+| #1840: the ledger tells the reviewers that read the database it does not replace their look-ups; not the cold reader | S10 | notYet |
+| critiques: the skeptic rules on every open pair; one is taken up in one paragraph, one is not material — converged | S10 | notYet |
+| critiques: a missing-critique MAJOR on no pair, and an unruled open pair, are sent back; the fixer sets one aside | S10 | notYet |
+| critiques (§6.9): a missing critique on an edge not yet recorded is minor in pass 1 too; its proposal waits for a person | S10 | notYet |
+| §6.9 late new critiques: what the final pass finds new is deferred — the run ends MINOR, the next run fixes it and converges | S10 | notYet |
+| §6.9 not-fixed co-citation: a paragraph that names the work it answers gets the citation from code; the re-check confirms | S10 | notYet |
+| §6.9 not-fixed co-citation: a claim without the citation is sent back, then recorded not fixed — the next fixer is told where it goes | S10 | notYet |
+| §6.9 regression: a later fix that splits a closed critique from its claim is sent back; the amended fix keeps it | S10 | notYet |
+
+#### `oracle/automation/runs/SchedulerDbSuite.txt` (12)
+
+| section | responsible slice | state |
+|---|---|---|
+| goal-first, 3 runs at once: the pinned goal, then a person's priority, then the oldest; the queue says why; nothing is held | S12 | notYet |
+| with agents idle the status is a dry pass: what one would start, nothing started | S12 | notYet |
+| goal-plan manual: the plan's run waits for a person and holds no place; the next goal's work takes it | S12 | notYet |
+| gathering goals keep their place: a goal still gathering sources starts beside the pinned goal under review | S12 | notYet |
+| goal plans are decided by code whatever the focus, within the open sub-goals | S12 | notYet |
+| goal plans wait while too many planned goals are unfinished: no plan-goal run, none decided by code, a person still may | S12 | notYet |
+| the digest: open approvals by kind; one worklog line a UTC day after digest-hour; a kind decided at once | S13 | notYet |
+| the daily caps scale with the backlog, up to the ceiling | S13 | notYet |
+| drain: nothing new starts, the runs in flight finish, drained once none runs; undrain and on lift it | S13 | notYet |
+| stalls: every unfinished goal with no progress, the reason and the action | S12 | notYet |
+| seed before the plan: sourceless goals sweep their candidates (no model) and ingest legal open access within the caps | S13 | notYet |
+| #3763: no proposal while a goal's articles are in progress; once they are done, the next one is proposed | S12 | notYet |
+
+#### `oracle/automation/runs/SchedulerRunSuite.txt` (8)
+
+| section | responsible slice | state |
+|---|---|---|
+| currency-check: assess and followups over the goal's sources; one edge proposal, one acquisition item — never twice | S9 | notYet |
+| acquisition-sweep: the goal's queries searched, corpus and queue left out, the ranking model's picks queued once | S9 | notYet |
+| #3761 acquisition-sweep over the stored candidates: the unseen ranked, the picks queued and the rest seen; none new, no model | S9 | notYet |
+| schedules: a cron is checked, too frequent is refused; setting one makes a PAUSED watcher of the goal with that sweep | S11 | notYet |
+| migration: goal_schedules rows become the goal's paused watcher (cron, sweeps, budget, next firing), logged, once | S11 | notYet |
+| a run a schedule started (origin scheduler) that pauses leaves a backlog item; a person's does not | S11 | notYet |
+| currency-check dry run: assess without applying; the edge proposal, the acquisition item and the log are only recorded | S9 | notYet |
+| acquisition-sweep dry run: the ranking runs; the picks it would queue are recorded, none is queued | S9 | notYet |
+
+### 2.2 Workflow and agent/tool sections
+
+`oracle/automation/workflows.txt` contains the following nine workflow entries (each description included),
+fifteen agent entries and ten tool entries. Compare their original order and full sentences, then compare the
+generated typed role/definition/step dispatchers. The permission-intersection test is additional evidence,
+not a reason to widen the reference allowlist.
+
+| exact entry header | responsible slice | state |
+|---|---|---|
+| workflow enrich-source · v2 · source · roles=extractor | S9 | notYet |
+| workflow review-article · v6 · article · roles=reviewer,cold-reader,skeptic,fixer | S10 | notYet |
+| workflow plan-goal · v1 · goal · roles=planner | S9 | notYet |
+| workflow compile-article · v2 · article · roles=extractor,writer | S10 | notYet |
+| workflow currency-check · v1 · goal · roles= | S9 | notYet |
+| workflow acquisition-sweep · v1 · goal · roles=planner | S9 | notYet |
+| workflow infer-filter · v1 · article · roles=planner | S10 | notYet |
+| workflow hint-effect · v1 · manager · roles=planner | S11 | notYet |
+| workflow propose-articles · v1 · goal · roles=planner | S10 | notYet |
+| agent acquisition-ranker · tools= | S3 | notYet |
+| agent article-cold-reader · tools= | S3 | notYet |
+| agent article-fixer · tools=get_source,passages,neighbors,search,query,check_edits | S3 | notYet |
+| agent article-planner · tools=search,facets,get_article,article_coverage,get_source | S3 | notYet |
+| agent article-rules-reviewer · tools=get_source,passages,neighbors,search,query,article_coverage | S3 | notYet |
+| agent article-skeptic · tools=get_source,passages,neighbors,search,query,followups | S3 | notYet |
+| agent compile-extractor · tools= | S3 | notYet |
+| agent compile-writer · tools=check_edits | S3 | notYet |
+| agent enrich-classify · tools=facets,search | S3 | notYet |
+| agent enrich-findings · tools= | S3 | notYet |
+| agent enrich-notes · tools= | S3 | notYet |
+| agent filter-inferrer · tools=search,facets,get_article,get_source | S3 | notYet |
+| agent goal-planner · tools=search,facets,get_source | S3 | notYet |
+| agent hint-reader · tools= | S3 | notYet |
+| agent probe · tools=get_source | S3 | notYet |
+| tool get_source | S3 | notYet |
+| tool passages | S3 | notYet |
+| tool search | S3 | notYet |
+| tool facets | S3 | notYet |
+| tool neighbors | S3 | notYet |
+| tool query | S3 | notYet |
+| tool get_article | S3 | notYet |
+| tool followups | S3 | notYet |
+| tool check_edits | S3 | notYet |
+| tool article_coverage | S3 | notYet |
+
+### 2.3 Engine registry sections
+
+All 27 rows of `oracle/registries/engine.txt` are owned here. Duplicate/missing tool, workflow,
+manager-kind, item-kind, objective and effect registration must fail construction. Descriptions, versions,
+targets, ordering and per-role allowlists are compared as well as counts. Tabs are displayed as ` · ` below.
+
+| exact row | responsible slice | state |
+|---|---|---|
+| workflow · enrich-source · v2 · source · extractor:facets+search · outputs=true | S9 | notYet |
+| workflow · review-article · v6 · article · reviewer:article_coverage+get_source+neighbors+passages+query+search,cold-reader:,skeptic:followups+get_source+neighbors+passages+query+search,fixer:check_edits+get_source+neighbors+passages+query+search · outputs=true | S10 | notYet |
+| workflow · plan-goal · v1 · goal · planner:facets+get_source+search · outputs=false | S9 | notYet |
+| workflow · compile-article · v2 · article · extractor:,writer:check_edits · outputs=false | S10 | notYet |
+| workflow · currency-check · v1 · goal ·  · outputs=false | S9 | notYet |
+| workflow · acquisition-sweep · v1 · goal · planner: · outputs=false | S9 | notYet |
+| workflow · infer-filter · v1 · article · planner:facets+get_article+get_source+search · outputs=false | S10 | notYet |
+| workflow · propose-articles · v1 · goal · planner:article_coverage+facets+get_article+get_source+search · outputs=false | S10 | notYet |
+| workflow · hint-effect · v1 · manager · planner: · outputs=false | S11 | notYet |
+| tool · get_source | S3 | notYet |
+| tool · passages | S3 | notYet |
+| tool · search | S3 | notYet |
+| tool · facets | S3 | notYet |
+| tool · neighbors | S3 | notYet |
+| tool · query | S3 | notYet |
+| tool · get_article | S3 | notYet |
+| tool · followups | S3 | notYet |
+| tool · check_edits | S3 | notYet |
+| tool · article_coverage | S3 | notYet |
+| manager kind · review · items=article-review,infer-filter,article-extend · cron=- | S11 | notYet |
+| manager kind · enrich · items=source-enrich · cron=- | S11 | notYet |
+| manager kind · seed · items=propose-articles,article-compile,plan-goal · cron=- | S11 | notYet |
+| manager kind · watch · items=acquisition-sweep,currency-check,oa-ingest · cron=@weekly | S11 | notYet |
+| objectives · 1 | S10 | notYet |
+| approval subject kinds · ArticleFilter | S10 | notYet |
+| roster tools · get_source,passages,search,facets,neighbors,query,get_article,followups,check_edits,article_coverage | S3 | notYet |
+| roster roles · extractor,reviewer,cold-reader,skeptic,fixer,planner,writer,probe | S3 | notYet |
+
+### 2.4 Generated trees and toolbox sections
+
+| reference and owned section | responsible slice | state | proof |
+|---|---|---|---|
+| `oracle/automation/agent-trees.txt`, whole 367-line answer: definitions fingerprint, answer summary, known tools and every generated directory/file length/hash | S3 | notYet | Generate from canonical agents/skills/writing guide; byte equality of actual trees for every runtime, normalized generatedAt only; idempotence, path confinement and stale-file pruning |
+| `contract/toolbox.json`, whole 1,673-line contract | S3 | notYet | All ten tool schemas/descriptions and fifteen definitions' offered tools; role/step/permission intersection and refusal tests; record any owner-approved registry shape differences explicitly |
+| Roadmap `PluginTreeSuite` requirement | S0/S3/S5 | notYet | S0 locates current equivalent task: no path with that suite name was found in the inspected master tree; current generator/oracle suites do not justify assuming a missing check passed |
+
+### 2.5 Supporting and cross-area sections
+
+These entries remain `notYet` for M9's contribution. They do not reset or promote evidence already
+recorded in another milestone's ledger. S0 identifies the exact captured section/request within each family.
+
+| reference sections owned or supplied by M9 | responsible slice | state |
+|---|---|---|
+| `oracle/job-kinds.txt`: agent kind/detail; `oracle/data/storage.txt`: run/job counts; `oracle/data-tree.txt`: AgentHomes/CodexSessions and automation stores | S7/S15, composed with M1/M8 | notYet |
+| `oracle/registries/data.txt`: automation tables/stores/entries/worker contributions; `oracle/alias-tables.txt`: goals; automation goal/queue/alias rows of `data/{bundle,import,merge}.txt` | S2/S15 retain M8 S5e/S6; global replay stays M8 | notYet |
+| `research/articles.txt`: successful R6 puts including `tool put_article (a culture)`, R7 patches, R9 retext versions, R12 lint/fix versions and their `_Created by_`/SQL creators | S1 with M5 | notYet |
+| `research/articles.txt`: `delete eps` (captured line 6439), `rows after the renames and deletes` (6467); article-rename goal links; library referrers' automation columns/worklog | S2 with M5/library | notYet |
+| M7 S8 restored source-note import source/asset creator kind/surface, plus corresponding media/source read and stored-row sections | S1 with M7 | notYet |
+| `contract/openapi.json`, MCP/CLI/help/settings/plugin contracts: every M9 operation/config/provider/runtime and global provenance flags; agent MCP schema/token projection | Each owning slice; S15 audit | notYet |
+| About/config/counters/activity projections: agent counts/enabled state, five boards' counts/latest/fresh/seen, run/manager worklog and structured log | S2/S7/S13/S15 | notYet |
+
+## 3. Contracts, grants, laws and proof gates
+
+Every service contract runs against populated Postgres `Implementation` and shared-state `InMemory`
+twins, including real higher-owner port implementations. List suites, revisions, cases, failures and limitations
+when evidence lands. Existing M8 owner tests do not establish the public engine or its verification.
+
+| gate | state | required evidence |
+|---|---|---|
+| ownership and canonical data | notYet | No automation import of higher domains, cross-owner SQL or second models; jobs/identity/util.log owner APIs; all owned tables/stores and contributed callbacks registered |
+| attribution | notYet | Q1 decision, request→service→stored creator→view/Markdown and approval/model/replay provenance; existing creators retained, invalid input atomic, no creator exclusions |
+| services and transactions | notYet | Contracts for Goal, Queue, AgentState, Run, Approval, ModelSettings/Quota/Budget, Lease, Manager, Focus, Scheduler, Autopilot and Drain; refusal/races/rollback across owner state |
+| capability grants | notYet | Correct per-role/definition/step tools and starter intersection; enforcement §5.8 negative/positive/flag-off canaries, no forge/write/escape/undeclared read; token expiry/revoke/cross-scope checks |
+| plugins and runtimes | notYet | Six real plugins, guarded generation lifetime, manifest host/process/file/secret grants, external jar/testkit/template/SPI/safety/scan checks; bounded streams and owned process cleanup, native registration |
+| models and spending | notYet | Q2/Q5, concurrent reservation/accounting/window/floor/readings/fallthrough laws; no paid fallback by accident; unknown usage/failure states explicit |
+| lifecycles and durability | notYet | Production run/step/approval CAS calls verified tables; deterministic parallel checkpoints, dry-run persistence, crashes/restart/restore/lease loss and cancel races; no repeated completed model call |
+| managers and scheduling | notYet | Four manager kinds, bounded retries/backoff/holds/cron; dispatch commit-before-submit/evaluate once; non-blocking tick, read-only dry pass, fair deterministic strategy/caps/target exclusions |
+| autopilot and approvals | notYet | Manual defaults, Q5 scheduled roles, approving principal/System write grants, bounded auto policies, drain/recheck/backlog/housekeeping/digest; no duplicate or unauthorized effects |
+| proof report | notYet | Same shipped source, generated check project, production adapter laws; source/compiler/solver/config pins, fresh cache-off VC/termination counts and report hashes, zero invalid/unknown/timeout |
+| definitions and parsing | notYet | Canonical include/audience/placeholder validation, no missing/duplicate registration, D21 boundary; parse/render/codec/cron/order laws; generated output byte equality and safe paths |
+| operations and ordering | notYet | All REST/MCP/CLI/settings/Markdown/reference rows, gated reads/writes, idempotency/revisions; unique-key/code-point/COLLATE C and tied/permuted/Unicode/nested-array tests |
+| M8 maintenance and exchange | notYet | All worker quiesce/fence/reconcile/resume registrations; existing Goal/Queue aliases/creators/carried/mirror/follow-ups preserved, no extra carried run/approval/manager kind |
+| build and native | notYet | Affected compile/test, uncached testOnly, architecture, import audit, format/docs, canary/integrity jobs and native server/CLI plus plugin-template smoke; required CI on the head |
+
+Plan §4 assigns the pure decisions to S6/S7/S8/S11/S12/S13. Cron/JSON/YAML/Markdown/quote processing,
+network/process behavior, concurrency and full loops are verified by laws/contracts/oracles, not by a claim
+that Stainless proves the whole engine. Exactly-once external billing is not established by a checkpoint proof.
+
+## 4. Restored-copy equivalence and budgets
+
+**Not run.** Record backup date/hash, anonymization, master/next/source/toolchain revisions, schema,
+aggregate table/file/blob counts, runtime/machine characteristics and guarded `*_test` targets on port 55473.
+Never connect a test to the live database. No provider credentials or personal/runtime-home data enter fixtures.
+
+Run identical scripted reads/writes, lifecycle actions and workflows through public operations on independent
+restores, then compare every affected owner table and file. Include deleted/refused/rollback states, clocks,
+stable identity, nested creator fields, alias/tombstone/trigger effects, steps/messages/usage, proposals,
+review ledgers and generated trees. State each normalization and assert raw bytes/identity independently.
+
+| equivalence direction or scenario | state | evidence required |
+|---|---|---|
+| master scripted runs/public operations → next | notYet | Same responses/status/Markdown, all row/file effects, checkpoint/approval/manager scheduling and refusal states |
+| next-written automation database/checkpoints → master | notYet | Original app reads every retained shape/creator/problem/step during rollback window, without lost relationships |
+| master/next M8 backup and Goal/Queue bundle cross-reads | notYet | Existing automation table/creator/alias/queue preservation with M8's complete global proof; engine activity not newly shared |
+| source/article/figure attribution held by M5/M7 | notYet | Identical attribution inputs at both surfaces; full original row/Markdown assertions and accepted Q1 behavior, no filtered creator fields |
+| active work during reload/restore/drain/lease takeover | notYet | Old generations cannot publish stale results; no duplicate committed dispatch/effect/checkpoint; bounded stop/reconcile/resume |
+| TACIT supervised sidecar experiment | notYet | Stable-compiler feasibility, per-session/peak memory, startup/cancel/cleanup and permitted/refused capability evidence; no product adoption inferred |
+
+Measure cold/warm p50/p95/max with sample/query counts, concurrency, returned sizes and contention at actual
+restored densities, including messages/steps/approvals/managers/goals/queues. Interactive target: **≤100 ms**
+for admission/progress/status, list/detail, approvals, goal/worklist/scratch, models/quota, scheduler/why/
+focus/stalls and counters. Bound the tick while candidate search, refresh, model calls and housework stall.
+Record long job/model completion separately. A tiny fixture, compile, warmed result or scripted zero-latency
+provider does not establish restored-copy latency. Record created scratch-resource cleanup and exact gaps.
+
+## 5. Inherited holds and owner questions
+
+Accepted M9 differences: **none**. Every question in plan §6 is open, with recommendations only:
+
+| question | state | gate |
+|---|---|---|
+| Q1: restore complete ADR 0029 request/model/approval/replay attribution? | open | S1, held M5/M7 rows and Markdown |
+| Q2: enforceable conservative per-call reservation instead of master's one-call overshoot? | open | S6 spending proof and provider accounting |
+| Q3: fence and pause/stop active work on lease loss? | open | S7 admission/publication and takeover |
+| Q4: review fresh #67 mismatches alongside unchanged frozen answers? | open | S0 affected reference sections |
+| Q5: concrete least-privilege scheduled/System roles and reload/revocation policy? | open | S7/S11–S13 activation |
+| Q6: which inventoried automation parity+ improvements enter M9? | open | Scope/checks of the relevant slices |
+| Q7: atomic approval claim/effect/final settlement versus master's transient approved claim? | open | S8 terminal-state proof and crash/failure behavior |
+
+Plan §5 assigns every literal M9 hold found in M5/M7/M8 acceptance and migration:
+
+| inherited obligation | state | owner evidence to attach |
+|---|---|---|
+| M5 pairing controller registration and R11 fixer validation | notYet | S3/S10 actual check_edits/DraftService.checked/review pipeline, critique regression cases |
+| M5 R6/R7/R9/R12 and source/article migration attribution | notYet | S1 full creators/versions/Markdown with exact attribution inputs, owner Q1 |
+| M5 R9 renamed article goal links | notYet | S2 transactional automation callback, alias/refusal/rollback contracts |
+| M5 R9c source-delete logEntry and final rows | notYet | S2 real worklog write and full causal rename/delete sequence |
+| M7 S8 four source/asset creator kind/surface differences | notYet | S1 restored local file/directory CLI→REST source/figure replay; accepted file/figure protocol alone is insufficient |
+| M8 S5e/S6 rich Goal/Queue/alias/carried/plan/follow-up foundations | notYet for M9 runtime | S2 regression, S7/S11–S13 runtime/proofs; preserve M8's existing credit without claiming its pending sessions/import/apply complete |
+| Migration source createdBy/via/import/rename/delete/referrers | notYet | S1/S2 request context and actual owner effects, independent surface differences preserved |
+| Migration About agent counts and agentsEnabled | notYet | S7/S15 jobs projection and UI-config contract |
+| Migration board counters/latest/fresh/agents | notYet | S2/S13/S15 owner facts and live-density budgets, personal seen marks retained |
+
+M7's separate Kindlings/provider-policy/grammar holds remain M7's; M5's old R3 capture gap was later closed.
+M8's global sessions/import/apply/ledger/jobs/final rows remain M8's. None becomes an accepted exemption.
+The automation data check, complete #67 capture, live measurements, owner answers and TACIT spike feasibility
+could not be determined from static source inspection and remain explicit evidence work.
+
+## 6. Planning change verification
+
+The planning commit contains only `rewrite/m9/plan.md` and this file. Local document/build-check results are
+reported with the commit; they do not promote any oracle, contract, proof or latency row above. No M9
+implementation test, current-master capture, DB run, native image or CI execution is claimed by this skeleton.
+
+Local checks on 2026-12-16 use the audit base's unchanged code. The final run uses the pinned GraalVM CE
+25.6.5.1 (Java 25.0.5.1), sbt 2.1.2 and Scala 3.10.2-RC2. The command was
+`sbt --server -batch "automation-model/compile; automation-model/test; automation-model/testOnly *; architecture/testOnly *"`:
+the fresh server form retained the selected JDK after a thin-client retry disconnected. Compile passed;
+uncached automation-model ran three suites/four cases, and architecture ran twelve suites/24 cases,
+with zero failures, errors or ignored cases. The preceding `test` used cached results; only `testOnly *`
+is counted as fresh execution. Automation's verified part still has zero declarations, not M9 proof credit.
+The log is `target/m9-plan-checks-final.log`.
+
+`bash scripts/enforcement/format-check.sh` passed its negative parse canary and all tracked sources with
+the pinned JDK (`target/m9-plan-format-pinned.log`). `just -f docs/Justfile build` passed with no issues.
+The document audit checked all 21 reference hashes, all 191 exact transcript labels once each as `notYet`,
+both files' S0–S15/Q1–Q7 coverage, local links and absence of absolute local paths. `git diff --check`
+passed after removing an extra final blank line. No Scala changed, so no changed-source import audit applies.
+
+The first thin-client checks passed under the shell's Java 22; the subsequent retry failed with
+`[error] sbt server disconnected`. The fresh pinned run above resolves that verification gap.
+The first formatter hung with `UnsupportedClassVersionError`: its dependency requires class-file version
+67.0, while Java 22 supports only 66.0. Its owned process remains: stopping it failed with
+`operation not permitted`, then automatic approval review rejected the elevated stop with
+`Rejected("approval request failed")`, without further reason. No alternate stop mechanism was used.
+The pinned formatter passed independently. The build also emitted the existing nonblocking version lookup
+`fatal: No names found, cannot describe anything.` No code or enforcement change was made to address it.
+
+One coherent signed planning commit owns both documents, with subject
+`Plan M9 automation slices and acceptance evidence`. Nothing was pushed.
