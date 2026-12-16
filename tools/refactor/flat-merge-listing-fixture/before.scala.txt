@@ -1,0 +1,12 @@
+object MergeHistory:
+  @encodedName("MergeListing")
+  final case class Listing(merges: Vector[Info]) derives KindlingsJsonValueCodec, KindlingsSchema
+
+  enum View:
+    case List(value: Listing)
+
+val response: MergeHistory.Listing = value
+val wire: WireHistory.Listing = WireHistory.Listing(rows.map(encoding.info))
+val markdown = list(value.merges)
+val operation = MergeMarkdown.list(answer.merges)
+val unaffected = Another.List(value)

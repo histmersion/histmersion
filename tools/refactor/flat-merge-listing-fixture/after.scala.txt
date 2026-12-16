@@ -1,0 +1,9 @@
+object MergeHistory:
+  enum View:
+    case List(value: Vector[Info])
+
+val response: Vector[MergeHistory.Info] = value
+val wire: Vector[WireHistory.Info] = rows.map(encoding.info)
+val markdown = list(value)
+val operation = MergeMarkdown.list(answer)
+val unaffected = Another.List(value)
