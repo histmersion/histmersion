@@ -519,19 +519,20 @@ focus/stalls and counters. Bound the tick while candidate search, refresh, model
 Record long job/model completion separately. A tiny fixture, compile, warmed result or scripted zero-latency
 provider does not establish restored-copy latency. Record created scratch-resource cleanup and exact gaps.
 
-## 5. Inherited holds and owner questions
+## 5. Inherited holds and owner decisions
 
-Accepted M9 differences: **none**. Every question in plan §6 is open, with recommendations only:
+The owner decided Q1–Q7 on 2026-12-16; plan §6 records the answers. Migration §6 accepts Q2, Q3, Q7
+and Q6's additions. Implementation evidence remains pending; these decisions promote no replay row.
 
 | question | state | gate |
 |---|---|---|
-| Q1: restore complete ADR 0029 request/model/approval/replay attribution? | open | S1, held M5/M7 rows and Markdown |
-| Q2: enforceable conservative per-call reservation instead of master's one-call overshoot? | open | S6 spending proof and provider accounting |
-| Q3: fence and pause/stop active work on lease loss? | open | S7 admission/publication and takeover |
-| Q4: review fresh #67 mismatches alongside unchanged frozen answers? | open | S0 affected reference sections |
-| Q5: concrete least-privilege scheduled/System roles and reload/revocation policy? | open | S7/S11–S13 activation |
-| Q6: which inventoried automation parity+ improvements enter M9? | open | Scope/checks of the relevant slices |
-| Q7: atomic approval claim/effect/final settlement versus master's transient approved claim? | open | S8 terminal-state proof and crash/failure behavior |
+| Q1: attribution | decided: yes, master's full model | S1, held M5/M7 rows and Markdown |
+| Q2: budgets | decided: reserve before each call | S6 spending proof and provider accounting |
+| Q3: lease loss | decided: fence and stop | S7 admission/publication and takeover |
+| Q4: oracle drift | decided: report discrepancy; owner decides | S0 unchanged frozen answers and separate fresh-run evidence |
+| Q5: unattended permissions | decided: least-privilege configured system roles; concrete defaults to propose when needed | S7/S11–S13 activation, reload/revocation tests |
+| Q6: parity+ | decided: all #121/#124–#129/#131/#148/#72/#11/#116 and #130 before cut-over | Plan §6.1 audit/ownership/checks in S2/S6/S8/S10–S13; M10 web and S15 final audit |
+| Q7: approvals | decided: atomic final decision | S8 terminal-state proof and crash/failure behavior |
 
 Plan §5 assigns every literal M9 hold found in M5/M7/M8 acceptance and migration:
 
