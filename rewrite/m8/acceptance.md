@@ -3549,3 +3549,245 @@ with the heads. All replayed and continuation commit objects carry PGP signature
 is attempted. The only remaining acceptance boundary is the 159 unproved S8 sections listed
 above, with the additive public differences proposed in migration §6. There is no unresolved
 compiler, capture-checking, architecture or test failure and no proposed rule change.
+
+## 60. S9 empty-capture repair and apply validation (2026-12-16)
+
+The continuation starts at `7093894861` on `m8-s9`. That superseded stop-only
+commit is dropped. Its migration proposals are retained and updated with executable
+evidence. The source commit `8dfd6c9120` remains in history, followed by
+`8a9952acbc`, **Construct import and apply services in separate methods**.
+No other branch, enforcement source, dependency edge, allow-list, compiler flag,
+canary or suppression is changed. Nothing is pushed.
+
+The first authorized attempt uses `Import()`, empty-capture enum indices
+`ImportedBundles^{}` / `MergeApply^{}`, and explicit empty-capture type
+arguments at both `configured` calls. It still fails with E007:
+
+| Site in ImportWiring.scala | Diagnostic |
+| --- | --- |
+| 97:8, `Selection.Import()` | found `Selection[ImportedBundles^'s1]^`, required `Selection[ImportedBundles^{any}]^²`; capability `any` cannot flow into capture set `{}` |
+| 142:8, `Selection.Apply(...)` | found `Selection[MergeApply^'s2]^`, required `Selection[MergeApply^{any}]^²`; capability `any` cannot flow into capture set `{}` |
+| 221:11, `case Selection.Import()` | found `(x16 : Selection.Import^{x10})`, required `Boolean`; capability `x10` cannot flow into capture set `{}` |
+
+The second authorized shape compiles: plain `importService` and `applyService`
+methods construct their services directly from their parameters. There is no enum,
+shared selector, polymorphic callback or rebound capability collection. Inline
+writer vectors stay in the construction scope and are consumed by the existing
+fold/map coordinator. The later import wiring adjustment supplies the source port
+to research preparation.
+
+### Executed apply behavior
+
+The native mixed replay constructs the work collection through owner APIs,
+exports next's archive, and imports that archive into the empty home collection.
+It no longer hand-crafts a matching home collection or copies stored article rows.
+Subsequent source, finding, article, event, goal and queue changes use the owner
+ports. The replay starts a real PostgreSQL-backed merge-apply job, joins its worker,
+and verifies terminal status remains readable after that worker stops.
+
+A source rename legitimately retexts an article before its prepared article write.
+Research preparation records the exact preimage and predicted referrer content.
+The writer accepts that predicted content with the revision observed inside the
+commit, since the referrer's clock can advance after preparation. Every other
+article field must match. The regression advances that clock and injects an
+unexpected title edit with the same revision; apply refuses
+`Bundle.Refused.ConcurrentSnapshot`, rolls back the complete export, and can
+retry the legitimate rename. The prepared write still uses repository CAS.
+
+Successful job reports retain master's empty open-issue list. Stored apply reports
+retain master's pre-follow-up shape: no merge id, log entry or replan count, and
+an empty reviews array. The complete job result keeps those final fields.
+Both the in-memory and PostgreSQL journals use the same pure projection.
+Research applies automatic article merges before explicit decisions, with explicit
+decisions ordered by issue id, preserving master's review task/result order even
+when the record UUID order changes.
+
+Research now retains the planned incoming text versions and snapshots the local
+article after legitimate source-reference rewriting, before replacing its body.
+The native replay retains nine versions in master's sequence. Source-triggered
+snapshots retain the unrecorded creator used by master. Existing checked
+`UseCarriedCreatorColumns` fixtures extend to normal article/version and job
+inserts; their SQL writes use `StoredCreator.column`, preserving the existing
+creator document codec and its explicit-null contract.
+
+The native upload/apply replay takes a real PostgreSQL backup, applies the
+mixed bundle through production wiring, checks a zero-change replan, and verifies
+a replay takes no additional backup and changes no rows. Temporary bundle and
+backup locations prevent fixture files from accumulating. Public HTTP and MCP
+tests start and follow the same registered worker; stale-plan jobs carry typed
+`merge-apply/PlanChanged` problems, and a reader cannot admit an apply. Caller
+attribution retains the actual surface. CLI tests follow the dedicated status
+operation without resubmitting, preserve failed/interrupted outcomes, and submit
+only once for no-wait requests.
+
+### Frozen answers and additive expectations
+
+The unchanged `data/merge.txt` sections `# applied`, `# merges`, `# the merge`
+and `# the ledger` match in full. The ledger records only those executed matches:
+**358 sections are same**, including four S9 sections. All original frozen
+bytes, section hashes, owners, dependencies and ordering remain unchanged.
+The flat listing is master's array shape; its codec and schema are derived in the
+wire part and reused by the shared operation and replay.
+
+Normalization preserves array order and nonvolatile fields. It masks only the
+existing measured values, timestamps, UUID/name identities, digests and backup
+stamp. A pure regression checks those limits. The mixed replay's record identities
+come from the existing compact bundle inputs; only identities are taken from the
+captures, while state is built through next's owner operations and archives.
+
+The explicit S9 brief adds MCP apply/status, and the optional generic job detail
+adds `mergeApply: null` for unrelated jobs. The MCP expectation adds exactly
+`merge_apply` and `merge_apply_status` for the owner and only status for a reader.
+The acquisition and catalogue replay adapters add only missing nullable
+`basemap` / `mergeApply` fields to old job expectations, including nested jobs.
+No captured answer is re-recorded. Migration §6 retains the three proposed
+differences: MCP apply/status, staging/backup outside the write transaction, and
+typed failed-job refusals.
+
+### Stored JSON rule blocker
+
+S9 remains incomplete. The complete home SQL row comparison is retained as a
+failing diagnostic; no table section receives execution credit. The four complete
+response sections above match before that assertion. The remaining domain apply
+rounds and master cross-reading next's writes have not been completed.
+
+The stored merge report and resolution encoders currently use the shared Strict
+configuration, which omits absent optional fields. Master's frozen SQL documents
+retain explicit nulls. An attempted local strict configuration preserving nulls
+fails compilation at `RecordedJson.scala:7:8`:
+
+```text
+[E-SCHEMA] a second JsoniterConfig: codecs and schemas share the one in boundary-json (rewrite/design/kernel.md §6)
+```
+
+The failing experiment and its unused migration tool are removed. Implementation
+stops on this rule as the S9 brief requires. No configuration, enforcement source,
+allow-list or suppression is changed. Proposed owner direction: support a strict
+legacy stored-document profile centrally in boundary-json while retaining the
+single-configuration rule, or explicitly decide the stored-null contract. This
+is a proposal, not an accepted migration difference.
+
+The final mixed replay compares all 86 home table sections without weakening the
+assertion. Eighty-two match diagnostically; the complete row result still fails
+and no table section is credited. The four remaining differences are:
+
+| Table | Exact comparison result / remaining difference |
+| --- | --- |
+| `flyway_schema_history` | expected 7 rows, actual 8; next includes V117 |
+| `jobs` | both 1 row; only added `detail.basemap` and `detail.mergeApply` differ |
+| `map_changes` | expected 14 rows, actual 9; cache-invalidation transaction rows remain unclassified |
+| `merges` | both 2 rows; absent nullable report and resolution fields differ from explicit nulls |
+
+The two other mixed-replay cases pass: unexpected same-revision referrer edits
+roll back and retry, and normalization preserves array order and nonvolatile
+tokens. The failing complete-row assertion remains in the retained test.
+
+The full server run also exposes three additive expectation failures. They are
+left unchanged after the rule stop:
+
+```text
+CatalogueOracleJobSuite.scala:14: munit.ComparisonFailException
+recorded jobs expect an explicit absent basemap plan
+```
+
+Its expected object lacks the newly added `mergeApply: null`.
+
+```text
+McpContractSuite.scala:55: munit.ComparisonFailException
+unexpected: merge_apply: only next offers it, merge_apply_status: only next offers it; missing:
+```
+
+```text
+OpenApiContractSuite.scala:42: munit.ComparisonFailException
+diff assertion failed
++schema JobDetail.properties: only next has mergeApply = {"type":["string","null"]}
+```
+
+The standalone mixed row failure is at `DataMergePlanReplaySuite.scala:984`
+(`munit.FailException`). These are remaining failures, not approved differences
+or green full-server evidence.
+
+### Validation evidence
+
+The pinned GraalVM CE 25.6.5.1 / Java 25.0.5.1 and sbt 2.1.2 run without Metals.
+Every database run uses port **55473** and names ending in `_test`.
+The original full server attempt reports five additive-expectation failures and
+then exits with `Forked test process exited with code 134`. macOS records
+`EXC_CRASH / SIGABRT` in AWT/AppKit application registration
+(`___RegisterApplication_block_invoke`). The owned server is restarted with
+`JAVA_TOOL_OPTIONS=-Djava.awt.headless=true`; no repository setting changes.
+
+After correcting the additive expectations, acquisition, catalogue and MCP
+replays pass. Root `Test/compile` passes. A preceding compile overlapped formatting
+and reported E-FORMAT; the formatted retry passes. CLI passes 20 suites / 116
+cases and architecture passes all 12 suites.
+
+The existing apply contracts pass on both twins: 20 coordinator cases and six
+apply-run cases. The report projection adds two pure cases and the shared wire
+operation adds three. The final validation compiles the touched library,
+research, data and jobs parts, server and CLI, then root `Test/compile`.
+Forced `testOnly *` runs cover library infra, research model/infra, data
+model/infra/wire, jobs infra, CLI, architecture and server. Final results are
+recorded below.
+
+The final import audit inspects **192 Scala/tool files** across `next-base`
+and the worktree and reports zero required changes. The staged format script
+passes both its E-FORMAT canary and every tracked source. An initial standalone
+formatter invocation accidentally used the shell JDK and failed with
+`UnsupportedClassVersionError`; the pinned-JDK retry passes. No source was
+changed by that failed invocation.
+
+| Final forced test task | Result |
+| --- | --- |
+| `library-infra/testOnly *` | 41 suites pass |
+| `research-model/testOnly *` | 15 suites pass |
+| `research-infra/testOnly *` | 29 suites pass |
+| `util-data-model/testOnly *` | 19 suites pass, including the report projection |
+| `util-data-infra/testOnly *` | 24 suites pass, including both coordinator twins |
+| `util-jobs-infra/testOnly *` | 7 suites / 55 cases pass |
+| `util-data-wire/testOnly *` | 8 suites pass |
+| `cli/testOnly *` | 20 suites / 116 cases pass |
+| `architecture/testOnly *` | 12 suites pass |
+| `server/testOnly *` | 188 suites: 184 pass, four fail; zero errors/cached suites; no AWT abort |
+| `catalogue-infra/testOnly *EventExchangeSuite` | 1 suite / 2 cases pass |
+| `util-jobs-surface/testOnly *` | 1 suite / 1 case passes |
+| `util-basemap-surface/testOnly *` | 2 suites / 28 cases pass |
+
+The source-head gitleaks scan of `next-base..HEAD` inspects 63 commits and
+reports no leaks. The final evidence commit contains only these two documents;
+the range scan is repeated after that commit.
+
+The unchanged lifecycle source retains its earlier cache-off evidence:
+`util-data-verified/verify` reports **329 valid conditions**, comprising
+314 Valid and 15 Trivial, zero cached, invalid, unknown or timed-out conditions;
+report SHA-256
+`988afde57d878248c9527d8b2cdf1481017b96c494ab82238c67d06cf26d19e8`.
+The server used `-Dhistmersion.verify.fresh=true` (`--vc-cache=false`), with the
+solver and proof policy from `s6-verification.md` unchanged. Both exhaustive
+adapter laws pass. This continuation does not claim another cache-off proof.
+
+### Commit ownership
+
+| Commit | Files / purpose |
+| --- | --- |
+| `8a9952acbc` | `server/ImportWiring.scala`: direct construction fallback |
+| `2386975e19` | `tools/refactor/FlattenMergeListing.scala` and before/after fixtures: checked mechanical migration |
+| `8dd1cc720f` | wire `MergeHistory`, `MergeMarkdown`, `MergeOperations`; surface `HistoryControllers`: flat listing result and wire codec/schema |
+| `f4c7a48bd3` | server `AcquireWorkflowReplaySuite`, `CatalogueOracle`, `McpSuite`: strictly additive expectations |
+| `0c927242f3` | catalogue model `EventExchange`, infra `PostgresEventExchange` / `CatalogueImports`, server `CatalogueContributionSuite`: event deletion owner and both-twin coverage |
+| `3314d9aa40` | jobs model `Job` / `JobService` / `MergeApplyRuns`, infra `PostgresJobRepository` / `JobRow` and service/run contracts; jobs surface `JobsAnswers` / `JobsControllers`; data surface `MergeAnswers` / `MergeApplyJobs` / `MergeHandlers`; server `ServerAnswers`, bundle HTTP/import, media jobs and startup tests; CLI job projections, basemap test facade and wire operation suite: typed status plus legacy result/digest retention |
+| `c3c408e2a5` | `tools/refactor/UseCarriedCreatorColumns.scala` and its before/after fixtures: checked article/version and job insert migration |
+| `5680d4a3f0` | data model `Report` / `MergeApply` / `ReportSuite`, infra `StoredApplyJournal`: historical projection shared by both journals |
+| `3a80148a70` | research infra `PostgresArticleRepository`, jobs infra `PostgresJobRepository`: result of the checked creator-column migration |
+| `561c51b1b5` | library infra `LibraryImports`; research model `Article` / `ResearchPlan`, infra `ResearchImports`; server `ImportWiring`, `DataMergePlanReplaySuite`, `BundleImportRows`, `DataOracleSuite`, oracle ledger: legitimate preimages, retained versions and native replay, including the unresolved full-row diagnostic |
+| final evidence commit | `rewrite/m8/acceptance.md`, `rewrite/migration.md`: executed results, exact stop diagnostic and proposed differences |
+
+The owned headless sbt server shuts down normally through its client; its process
+exits with code zero. Automatic approval review rejects the explicitly requested
+cleanup of `target/s9-*` and `target/format-check` with `approval request failed`,
+without a further reason. All 104 S9 scratch files and the format-check directory
+remain; no alternate deletion mechanism is used.
+
+Earlier automatic approval review also rejects deletion of the synthetic archive
+left by the old fixture with the same message. The fixture is repaired to use
+temporary storage. The remaining untracked archive is not committed.
