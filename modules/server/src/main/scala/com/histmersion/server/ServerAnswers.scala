@@ -51,7 +51,17 @@ import operations.registry.{Answers, RequestedCreator, Undecodable}
 import plugin.api.Plugin
 import util.basemap.{Basemap, BasemapAnswers}
 import util.data.backup.{Backup, BackupControllers, LiveArchives, LiveRestore, Restore, StoredArchives}
-import util.data.exchange.{Bundle, BundleAnswers}
+import util.data.exchange.{
+  Bundle,
+  BundleAnswers,
+  History,
+  MergeAnswers,
+  MergeControllers,
+  MergeEncoding,
+  PlanQuestions,
+  Resolution,
+  Session
+}
 import util.data.maintenance.{Maintenance, Permit}
 import util.database.{DatabaseProblem, Statement}
 import util.identity.Origin
@@ -119,10 +129,16 @@ final class ServerAnswers extends Answers:
         WireProblem.Case("NotPermitted"),
         WireProblem.Text("the request is not permitted to do this")
       )
-    case Undecodable(input, failure)    => ServerAnswers.undecodable(input, failure)
-    case refused: Backup.Refused        => ServerAnswers.backup(refused)
-    case refused: Bundle.Refused        => BundleAnswers.wire(refused)
-    case Origin.Problem.ConcurrentLabel =>
+    case Undecodable(input, failure)                 => ServerAnswers.undecodable(input, failure)
+    case refused: Backup.Refused                     => ServerAnswers.backup(refused)
+    case refused: Bundle.Refused                     => BundleAnswers.wire(refused)
+    case refused: History.Refused                    => MergeAnswers.wire(refused)
+    case refused: Session.Refused                    => MergeAnswers.wire(refused)
+    case refused: MergeControllers.Refused           => MergeAnswers.wire(refused)
+    case refused: Resolution.Refused                 => MergeAnswers.wire(refused)
+    case refused: PlanQuestions.Refused              => MergeAnswers.wire(refused)
+    case refused: MergeEncoding.Historical.Unexposed => MergeAnswers.wire(refused)
+    case Origin.Problem.ConcurrentLabel              =>
       ServerAnswers.entry(
         WireProblem.Group("instance"),
         WireProblem.Case("ConcurrentLabel"),

@@ -60,8 +60,8 @@ cut-over acceptance (`../migration.md` §6 decides what may change).
 - [ ] `patch_asset` — Update metadata on an asset
 - [ ] `asset_links` — Search/show asset links
 - [ ] `delete_asset_link` — Delete an asset link
-- [ ] `merge_plan` — Plan the import of another collection's bundle (read-only)
-- [ ] `merges` — What this collection took in from other collections (read-only)
+- [x] `merge_plan` — Plan the import of another collection's bundle (read-only), M8 S7
+- [x] `merges` — What this collection took in from other collections (read-only), M8 S7
 - [ ] `rename_label` — New slug or id for an article, event, goal or place
 - [ ] `lint` — Health-check the corpus, 34 rules
 - [ ] `queue` — The three lists: acquire, tasks, log

@@ -3,7 +3,7 @@ package util.data.exchange
 
 import api.data.exchange.{Bundle as WireBundle, Merge as WireMerge}
 import domain.kernel.grant.Granted
-import domain.kernel.problem.Problems
+import domain.kernel.problem.{Outcome, Problem, Problems}
 import operations.registry.Answers
 import util.nonempty.NonEmptyVector
 import util.runtime.Live
@@ -48,7 +48,7 @@ final class MergeControllers(
     yield encoding.session(result)
 
   private def parsed(digest: WireBundle.Digest): Either[Problems, Bundle.Digest] =
-    Bundle.Digest.lift.parsed(digest).left.map(_ => NonEmptyVector.one(Bundle.Refused.InvalidManifest))
+    Bundle.Digest.lift.parsed(digest).left.map(_ => NonEmptyVector.one(MergeControllers.Refused.InvalidDigest))
 
   private def selected(request: WireMerge.Plan.Request): Either[Problems, Resolution] =
     val direct = request.resolutions.fold[Either[Problems, Resolution]](Right(Resolution.empty))(encoding.resolution)
@@ -73,3 +73,8 @@ final class MergeControllers(
               None
             )
           )
+
+object MergeControllers:
+  enum Refused extends Problem derives CanEqual:
+    case InvalidDigest
+    def outcome: Outcome = Outcome.Usage

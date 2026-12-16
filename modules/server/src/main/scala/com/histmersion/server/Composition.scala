@@ -11,7 +11,7 @@ import api.catalogue.periods.PeriodsOperations
 import api.catalogue.places.PlacesOperations
 import api.data.backup.BackupOperations
 import api.data.credits.CreditOperations
-import api.data.exchange.BundleOperations
+import api.data.exchange.{BundleOperations, MergeOperations}
 import api.data.maintenance.MaintenanceOperations
 import api.data.storage.StorageOperations
 import api.jobs.JobsOperations
@@ -220,7 +220,9 @@ import util.data.backup.handlers.BackupHandlers
 import util.data.credits.{CreditControllers, Credits}
 import util.data.credits.handlers.CreditHandlers
 import util.data.exchange.BundleControllers
+import util.data.exchange.{HistoryControllers, MergeControllers, YamlResolution}
 import util.data.exchange.handlers.BundleHandlers
+import util.data.exchange.handlers.MergeHandlers
 import util.data.maintenance.{Maintenance, MaintenanceControllers, MaintenanceService, VacuumJobs}
 import util.data.maintenance.handlers.MaintenanceHandlers
 import util.data.registry.Registry as DataRegistry
@@ -304,6 +306,7 @@ final class Composition(
     val storageReports: StorageReports,
     val backups: BackupWiring^,
     val bundles: BundleWiring^,
+    val merges: MergeWiring^,
     val maintenance: MaintenanceWiring^,
     private val clock: Clock,
     val listLimit: Live[Paging.Size],
@@ -548,6 +551,7 @@ final class Composition(
       registry.commands[CreditOperations](CreditOperations) ++
       registry.commands[BackupOperations](BackupOperations) ++
       registry.commands[BundleOperations](BundleOperations) ++
+      registry.commands[MergeOperations](MergeOperations) ++
       registry.commands[MaintenanceOperations](MaintenanceOperations) ++
       registry.commands[StorageOperations](StorageOperations) ++
       registry.commands[LibraryOperations](
@@ -584,6 +588,7 @@ final class Composition(
       CreditOperations.requirements ++
       BackupOperations.requirements ++
       BundleOperations.requirements ++
+      MergeOperations.requirements ++
       MaintenanceOperations.requirements ++
       StorageOperations.requirements ++
       LibraryOperations.requirements ++ IngestOperations.requirements ++
@@ -728,6 +733,17 @@ final class Composition(
   lazy val bundleControllers: BundleControllers =
     BundleControllers(bundles.service, bundles.origins, answers, bundles.permit)
   lazy val bundleHandlers: BundleHandlers = BundleHandlers(bundleControllers, authorizer, backups.chunks)
+  lazy val mergeControllers: MergeControllers =
+    MergeControllers(
+      bundles.service,
+      bundles.planning.service,
+      merges.sessions,
+      YamlResolution(),
+      bundles.planning.settings,
+      answers
+    )
+  lazy val historyControllers: HistoryControllers = HistoryControllers(merges.history, merges.settings, answers)
+  lazy val mergeHandlers: MergeHandlers = MergeHandlers(mergeControllers, historyControllers, authorizer)
   lazy val maintenanceService: MaintenanceService = maintenance.service(
     new Maintenance.Owners:
       def guarded(using ReadTx): Either[Problems, Maintenance.Rows] = sources.guarded
@@ -960,6 +976,7 @@ final class Composition(
       registry.documented[CreditOperations](CreditOperations) ++
       registry.documented[BackupOperations](BackupOperations) ++
       registry.documented[BundleOperations](BundleOperations) ++
+      registry.documented[MergeOperations](MergeOperations) ++
       registry.documented[MaintenanceOperations](MaintenanceOperations) ++
       registry.documented[StorageOperations](StorageOperations) ++
       registry.documented[LibraryOperations](LibraryOperations) ++
@@ -1001,6 +1018,7 @@ final class Composition(
       admitted[CreditOperations](CreditOperations, creditHandlers) ++
       admitted[BackupOperations](BackupOperations, backupHandlers) ++
       admitted[BundleOperations](BundleOperations, bundleHandlers) ++
+      admitted[MergeOperations](MergeOperations, mergeHandlers) ++
       admitted[MaintenanceOperations](MaintenanceOperations, maintenanceHandlers) ++
       admitted[StorageOperations](StorageOperations, storageHandlers) ++
       admitted[LibraryOperations](LibraryOperations, libraryHandlers) ++
@@ -1044,6 +1062,7 @@ final class Composition(
       registry.tools[CreditOperations](CreditOperations, Tool.Rendering.of(CreditOperations)) ++
       registry.tools[BackupOperations](BackupOperations, Tool.Rendering.of(BackupOperations)) ++
       registry.tools[BundleOperations](BundleOperations, Tool.Rendering.of(BundleOperations)) ++
+      registry.tools[MergeOperations](MergeOperations, Tool.Rendering.of(MergeOperations)) ++
       registry.tools[MaintenanceOperations](MaintenanceOperations, Tool.Rendering.of(MaintenanceOperations)) ++
       registry.tools[StorageOperations](StorageOperations, Tool.Rendering.of(StorageOperations)) ++
       registry.tools[LibraryOperations](LibraryOperations, Tool.Rendering.of(LibraryOperations)) ++

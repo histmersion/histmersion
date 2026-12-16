@@ -5,7 +5,7 @@ import api.catalogue.periods.PeriodsOperations
 import api.kernel.BuildId
 import api.settings.instance.{About, Info}
 import config.catalogue.{EventsConfig, MapTilesConfig, PlacesConfig}
-import config.data.{BundlesConfig, DataConfig, MergeConfig}
+import config.data.{BundlesConfig, DataConfig, HistoryConfig, MergeConfig}
 import config.library.{CandidateSweepConfig, DiscoveryConfig, IngestConfig, LibraryConfig}
 import config.media.{CardConfig, IiifConfig, IllustrationConfig, MediaConfig, OpenLibraryConfig}
 import config.plugins.PluginHostConfig
@@ -127,11 +127,15 @@ import util.data.credits.Credits
 import util.data.exchange.{
   BundleEncoding,
   BundleService,
+  History,
   ManifestEncoding,
   MergeHistory,
   MergePlanner,
   MergePlans,
   MergeRule,
+  PlanRelabels,
+  Report,
+  Session,
   StoredBundles
 }
 import util.data.maintenance.{Maintenance, MaintenanceService, Permit}
@@ -139,7 +143,7 @@ import util.data.storage.{FileStorageReports, StorageReports}
 import util.database.{Schema, SharedMemory, SharedState, SharedTransactor, Writes}
 import util.http.Response
 import util.http.{Http, HttpProblem, Url}
-import util.identity.{IdentityExchange, Ids, Origin, OriginService, Record, RecordService, Referables, Reference}
+import util.identity.{Alias, IdentityExchange, Ids, Origin, OriginService, Record, RecordService, Referables, Reference}
 import util.jobs.{Job, JobService}
 import util.log.{JournalFiles, LogInbox, LogService, LogWriter, Recording, Retention, Tracing}
 import util.nonempty.NonEmptyVector
@@ -603,6 +607,7 @@ final case class TestComposition(
         IiifConfig.settings(bundledLayers).fold(problem => throw AssertionError(problem.toString), identity)
       ),
       bundles = bundles,
+      merges = TestComposition.merges(bundledLayers, backups),
       openWork = domain.automation.subjects.OpenWorkService
         .InMemory(transactions.cell(domain.automation.subjects.OpenWork.Snapshot.empty)),
       settings = settings,
@@ -819,6 +824,32 @@ final case class TestComposition(
       .fold(problem => throw AssertionError(problem.toString), identity)
 
 object TestComposition:
+  def merges(config: Config, backups: BackupWiring^): MergeWiring =
+    val settings = HistoryConfig.read(config).fold(error => throw AssertionError(error.toString), identity)
+    val memory = SharedMemory()
+    val labels = new History.Labels:
+      def target(reference: History.Reference): Either[Problems, Option[Id[Record]]] =
+        val _ = reference
+        Right(None)
+      def names(
+          records: Set[History.Key]
+      ): Either[Problems, Map[History.Key, PlanRelabels.Label]] =
+        val _ = records
+        Right(Map.empty)
+      def redirects(record: Id[Record]): Either[Problems, Vector[Alias]] =
+        val _ = record
+        Right(Vector.empty)
+      def counts(
+          merges: Set[Id[History.Merge]]
+      ): Either[Problems, Map[Id[History.Merge], Report.Count]] =
+        val _ = merges
+        Right(Map.empty)
+    MergeWiring(
+      Session.Service.InMemory(memory.cell(Map.empty), clock, backups.permit),
+      History.InMemory(memory.cell(History.State.empty), labels),
+      Live.fixed(settings)
+    )
+
   def tileSettings: MapTileService.Settings =
     val config = ConfigFactory.parseString(LibraryOracleServer.bundled).resolve()
     val tiles = MapTilesConfig.settings(config).fold(p => throw AssertionError(p.toString), identity)
