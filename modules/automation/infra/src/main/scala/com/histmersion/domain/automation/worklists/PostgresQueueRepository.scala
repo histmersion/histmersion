@@ -18,6 +18,10 @@ import com.augustnagro.magnum.sql
 import hearth.kindlings.optics.syntax.*
 
 final class PostgresQueueRepository extends QueueService.Repository:
+  def remove(uid: Id[Record], expected: Bundle.Time)(using WriteTx): Either[Problems, Unit] =
+    val count = sql"DELETE FROM queue_items WHERE uid = $uid AND updated_at = $expected".update.written
+    Either.cond(count == 1, (), NonEmptyVector.one(GoalService.Refused.Concurrent))
+
   def labels(uids: Set[Id[Record]])(using ReadTx): Either[Problems, Map[Id[Record], QueueItem.Text]] =
     val selected = uids.toVector.sortWith(_.precedes(_))
     sql"SELECT uid, text FROM queue_items WHERE uid = ANY($selected::uuid[]) ORDER BY uid"

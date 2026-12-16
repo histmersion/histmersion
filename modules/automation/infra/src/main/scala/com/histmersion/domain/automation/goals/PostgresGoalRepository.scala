@@ -92,6 +92,12 @@ final class PostgresGoalRepository extends GoalService.Repository:
       else putFields(value, expected)
     }
 
+  def carried(value: StoredGoal, expected: Option[Bundle.Time])(using WriteTx): Either[Problems, Unit] =
+    put(value, expected).map { _ =>
+      val _ =
+        sql"UPDATE goals SET origin = ${value.mark.origin}, created_at = ${value.createdAt} WHERE uid = ${value.mark.uid}".update.written
+    }
+
   private def putFields(value: StoredGoal, expected: Option[Bundle.Time])(using WriteTx): Either[Problems, Unit] =
     val plan = value.plan.map(_.transformInto[WorkProposal.Plan]).map(writeToString(_))
     val start = value.period.flatMap(_.start)
