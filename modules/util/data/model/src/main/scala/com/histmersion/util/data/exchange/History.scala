@@ -279,6 +279,7 @@ object History:
 
   enum Refused extends Problem derives CanEqual:
     case BlankReference
+    case InvalidLimit
     case InvalidId(value: Reference)
     case Missing(prefix: Id.Prefix)
     case Ambiguous(prefix: Id.Prefix)
@@ -286,6 +287,6 @@ object History:
     case MissingDetail(id: Id[Merge])
     case InvalidState
     def outcome: Outcome = this match
-      case BlankReference | InvalidId(_) | Ambiguous(_) => Outcome.Usage
-      case Missing(_) | RecordMissing(_)                => Outcome.NotFound
-      case MissingDetail(_) | InvalidState              => Outcome.Fault
+      case BlankReference | InvalidLimit | InvalidId(_) | Ambiguous(_) => Outcome.Usage
+      case Missing(_) | RecordMissing(_)                               => Outcome.NotFound
+      case MissingDetail(_) | InvalidState                             => Outcome.Fault

@@ -464,6 +464,7 @@ import scala.jdk.CollectionConverters.*
                     openLibrarySettings <- Composition.openLibrarySettings(graph)
                     mergeSettings <- BundleWiring.mergeNodes(graph)
                     cardSettings <- Composition.cardSettings(graph)
+                    historySettings <- MergeWiring.nodes(graph)
                   yield (
                     listLimit,
                     noteLength,
@@ -486,7 +487,7 @@ import scala.jdk.CollectionConverters.*
                     maintenanceSettings,
                     bundleSettings,
                     (coverSettings, illustrationRules, openLibrarySettings, cardSettings),
-                    mergeSettings
+                    (mergeSettings, historySettings)
                   )
                 hot match
                   case Left(problems) =>
@@ -515,7 +516,7 @@ import scala.jdk.CollectionConverters.*
                           maintenanceSettings,
                           bundleSettings,
                           (coverSettings, illustrationRules, openLibrarySettings, cardSettings),
-                          mergeSettings
+                          (mergeSettings, historySettings)
                         )
                       ) =>
                     GazetteerMounts.of(
@@ -991,6 +992,16 @@ import scala.jdk.CollectionConverters.*
                                 opened.transactor,
                                 schema,
                                 backups.permit,
+                                clock
+                              ),
+                              merges = MergeWiring.live(
+                                transactor,
+                                opened.transactor,
+                                sources,
+                                articles,
+                                Carried.Site(clock, Ids(clock, SecureRandom()), origin.id),
+                                backups.permit,
+                                historySettings,
                                 clock
                               ),
                               maintenance = MaintenanceWiring.live(

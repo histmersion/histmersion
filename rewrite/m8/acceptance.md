@@ -2529,3 +2529,26 @@ not change the response's issue order. Captured answers
 are unchanged. Pinned Java 25.0.5.1 wire compile and all five suites / nineteen cases pass on JVM
 and Scala.js. The historical projection suite passes four cases.
 
+## 49. S7 — public merge operations
+
+One `MergeOperations` catalogue supplies the REST endpoints, command contracts, permission requirements,
+schemas and Markdown renderings. It registers plan, session read/save, resolution-file parsing, list,
+show and ledger. MCP keeps master's read-only `merges` action tool plus `merge_plan`, `merge_session`
+and `merge_resolutions`; session writes require the human REST/CLI surface and settings-write grant.
+Fixed `ledger` and `read` routes precede the show capture. Invalid digest and nonpositive history limits
+are usage refusals (400), missing history is 404, stale session revisions are 409 and readers cannot save.
+
+Production `MergeWiring` supplies the two stored services and owner-backed labels from the existing
+repositories, maintenance permit and reloadable history settings. Test composition uses the same
+controllers with the memory services. Renderings retain issue options, dependencies, evidence and
+typed comparisons, report tallies/counts, revisions, replacement text and ledger identities.
+
+Files for `Register merge planning sessions and history operations`: wire `MergeOperations.scala`,
+`MergeMarkdown.scala`, `MergeMarkdownSuite.scala`; model `History.scala`; surface
+`HistoryControllers.scala`, `MergeControllers.scala`, `MergeAnswers.scala`, `handlers/MergeHandlers.scala`;
+server `MergeWiring.scala`, `Composition.scala`, `histmersionServer.scala`, `ServerAnswers.scala`,
+`TestComposition.scala`, `MergeHttpSuite.scala`, `McpSuite.scala`; REST/MCP inventories; and this evidence.
+The HTTP suite passes four cases and the MCP suite passes nine. Initial integration checks caught
+invalid limits/digests classified as server faults and the reader's outdated tool list; the final
+responses and expectations above replace those failures. No enforcement source or master answer changed.
+

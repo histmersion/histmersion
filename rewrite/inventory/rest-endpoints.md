@@ -207,15 +207,15 @@ Besides these, the server serves routes the OpenAPI document does not list: `/mc
 - [ ] `/api/bundle/verify` POST
 - [ ] `/api/bundle/import` POST
 - [ ] `/api/bundle/upload` POST
-- [ ] `/api/merge/plan` POST
+- [x] `/api/merge/plan` POST — M8 S7
 - [ ] `/api/merge/import` POST
 - [ ] `/api/merge/apply` POST
 - [ ] `/api/merge/apply/{job}` GET
-- [ ] `/api/merge/sessions/{bundle}` GET PUT
-- [ ] `/api/merge/resolutions` POST
-- [ ] `/api/merges` GET
-- [ ] `/api/merges/ledger` GET
-- [ ] `/api/merges/{id}` GET
+- [x] `/api/merge/sessions/{bundle}` GET PUT — M8 S7, revision-checked writes
+- [x] `/api/merge/resolutions` POST — M8 S7
+- [x] `/api/merges` GET — M8 S7
+- [x] `/api/merges/ledger` GET — M8 S7
+- [x] `/api/merges/{id}` GET — M8 S7
 - [ ] `/api/lint` GET
 - [ ] `/api/lint/fix` POST
 - [ ] `/api/lint/markdown` POST
