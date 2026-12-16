@@ -64,7 +64,7 @@ import domain.research.articles.{ArticleService, PostgresArticleRepository, Rese
 import kernel.Newtype
 import util.data.exchange.{Bundle, BundleEncoding, Carried, Entry, History, Kind, ManifestEncoding, Span}
 import util.data.registry.Registry
-import util.database.{Instance, Schema, SharedMemory, SharedState, SharedTransactor, TestDatabase}
+import util.database.{DatabaseSettings, Instance, Schema, SharedMemory, SharedState, SharedTransactor, TestDatabase}
 import util.identity.{
   Alias,
   IdentityExchange,
@@ -112,7 +112,9 @@ object CatalogueContributionSuite extends Assertions:
       library: LibraryExchange^,
       historical: Historical^,
       identities: IdentityExchange,
+      eventRecords: EventExchange,
       postgres: Option[Transactor],
+      database: Option[DatabaseSettings],
       rebinding: Rebinding
   )
 
@@ -355,6 +357,8 @@ object CatalogueContributionSuite extends Assertions:
             ),
             historical,
             identity,
+            EventExchange.InMemory(state),
+            None,
             None,
             new Rebinding:
               def at(active: SourceService.Site): Writers^ =
@@ -489,7 +493,9 @@ object CatalogueContributionSuite extends Assertions:
                   QueueService(database.transactor, PostgresQueueRepository(), site)
                 ),
                 IdentityExchange(database.transactor, PostgresIdentityExchange()),
+                EventExchange(PostgresEventExchange()),
                 Some(database.transactor),
+                Some(settings),
                 new Rebinding:
                   def at(active: SourceService.Site): Writers^ =
                     val location = Carried.Site(active.clock, active.ids, active.origin)
@@ -573,6 +579,45 @@ final class CatalogueContributionSuite extends FunSuite:
     .transform
 
   Twin.values.foreach { twin =>
+    test(s"${twin.label}: exchange removal deletes an event and detaches its children idempotently"):
+      given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
+      given Creator = Creator.Unattributed(Creator.Surface.Rest)
+      fixture(twin, Samples.site, s"catalogue_exchange_removed_${twin.label}") { world =>
+        val parent = Event.Id("removed-parent")
+        val child = Event.Id("retained-child")
+        val input = Event.Put(
+          Event.Label("A parent"),
+          Event.Kind("battle"),
+          Event.TimeSpan(notBefore = Some(Year(-1300L)), beginBy = None, endFrom = None, notAfter = None),
+          Event.Historicity("attested"),
+          geometry = None,
+          placeId = None,
+          parentId = None,
+          description = None,
+          citekey = None,
+          scale = None,
+          datings = Vector.empty,
+          edges = Vector.empty,
+          participants = Vector.empty
+        )
+        val _ = right(world.events.put(parent, input))
+        val _ = right(world.events.put(child, input.modify(_.parentId).setTo(Some(parent))))
+        val before = rows(world.carried, Kind.Event.entry, Bundle.Scope(None))
+          .map(row => readFromString[EventLine](Text.raw(row.payload)))
+        val uid = before.find(_.id == parent).getOrElse(fail("missing parent")).uid
+        def removed(): Unit =
+          val result = world.postgres match
+            case Some(database) => database.write(world.eventRecords.removed(uid))
+            case None           => world.eventRecords.removed(uid)(using new WriteTx {})
+          right(result)
+        removed()
+        removed()
+        val after = rows(world.carried, Kind.Event.entry, Bundle.Scope(None))
+          .map(row => readFromString[EventLine](Text.raw(row.payload)))
+        assertEquals(after.map(_.id), Vector(child))
+        assertEquals(after.flatMap(_.parentUid), Vector.empty)
+      }
+
     test(s"${twin.label}: catalogue bindings carry real evidence and retain decided candidates in since exports"):
       given Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
       given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)

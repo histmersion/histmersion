@@ -20,6 +20,10 @@ import com.augustnagro.magnum.sql
 import hearth.kindlings.optics.syntax.*
 
 final class PostgresEventExchange extends EventExchange.Repository:
+  def removed(uid: Id[Record])(using WriteTx): Either[Problems, Unit] =
+    val _ = sql"DELETE FROM events WHERE uid = $uid".update.written
+    Right(())
+
   def imported(values: Vector[EventExchange.Recorded], at: Bundle.Time)(using WriteTx): Either[Problems, Unit] =
     values
       .foldLeft[Either[Problems, Unit]](Right(())) { (done, value) =>

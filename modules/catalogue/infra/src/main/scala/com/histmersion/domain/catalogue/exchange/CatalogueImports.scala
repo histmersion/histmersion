@@ -27,7 +27,7 @@ import util.data.exchange.{
   PlanRelabels
 }
 import util.data.registry.Contribution
-import util.identity.{IdentityExchange, Record}
+import util.identity.{IdentityExchange, Record, Tombstone}
 import util.nonempty.NonEmptyVector
 
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString, JsonReaderException, JsonValueCodec}
@@ -48,6 +48,7 @@ object CatalogueImports:
       places: Vector[PlaceExchange.Recorded],
       periods: Vector[StoredPeriod],
       events: Vector[EventExchange.Recorded],
+      removedEvents: Vector[Tombstone],
       attestations: Vector[AttestationExchange.Recorded],
       auxiliary: Map[Entry.Name, CatalogueAuxiliary.Import],
       at: Bundle.Time
@@ -80,6 +81,14 @@ object CatalogueImports:
         .map(_.line.uid)
         .toSet
       for
+        removedEvents <- plan.rows
+          .filter(row => row.line.kind == Kind.Event && row.decision == BundlePlan.Decision.Delete)
+          .foldLeft[Either[Problems, Vector[Tombstone]]](Right(Vector.empty)) { (done, row) =>
+            for
+              found <- done
+              tombstone <- plan.tombstones.find(_.record == row.line.foreign).toRight(invalid(Kind.Event.entry))
+            yield found :+ tombstone.modify(_.record).setTo(row.line.uid)
+          }
         placeLines <- read[PlaceLine](plan.preview, Kind.Place.entry)
         periodLines <- read[PeriodLine](plan.preview, Kind.Period.entry)
         eventLines <- read[EventLine](plan.preview, Kind.Event.entry)
@@ -262,6 +271,7 @@ object CatalogueImports:
         placeRows,
         periodRows,
         eventRows,
+        removedEvents,
         attested,
         Map(
           Entry.Name("entities/place-aliases.ndjson") -> CatalogueAuxiliary.Import(placeAliases =
@@ -313,7 +323,15 @@ object CatalogueImports:
       batch match
         case value: Batch =>
           val written =
-            if dispatch.entry == Kind.Place.entry && dispatch.step.rank == Entry.Rank(31) then
+            if dispatch.entry == Kind.Event.entry && dispatch.step.rank == Entry.Rank(41) then
+              value.removedEvents.foldLeft[Either[Problems, Unit]](Right(())) { (done, tombstone) =>
+                for
+                  _ <- done
+                  _ <- events.removed(tombstone.record)
+                  _ <- identity.bury(tombstone)
+                yield ()
+              }
+            else if dispatch.entry == Kind.Place.entry && dispatch.step.rank == Entry.Rank(31) then
               places.imported(value.places, value.at)
             else if dispatch.entry == Kind.Period.entry then periods.imported(value.periods, value.at)
             else if dispatch.entry == Kind.Event.entry && dispatch.step.rank == Entry.Rank(46) then

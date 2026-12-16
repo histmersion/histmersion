@@ -14,6 +14,7 @@ import util.nonempty.NonEmptyVector
 import hearth.kindlings.optics.syntax.*
 
 trait EventExchange:
+  def removed(uid: Id[Record])(using WriteTx): Either[Problems, Unit]
   def imported(values: Vector[EventExchange.Recorded], at: Bundle.Time)(using WriteTx): Either[Problems, Unit]
   def labels(uids: Set[Id[Record]])(using ReadTx): Either[Problems, Map[Id[Record], Event.Id]]
   def uid(id: Event.Id)(using ReadTx): Either[Problems, Option[Id[Record]]]
@@ -129,6 +130,7 @@ object EventExchange:
   trait Repository extends EventExchange
 
   def apply(repository: Repository): EventExchange = new EventExchange:
+    def removed(uid: Id[Record])(using WriteTx): Either[Problems, Unit] = repository.removed(uid)
     def imported(values: Vector[Recorded], at: Bundle.Time)(using WriteTx): Either[Problems, Unit] =
       repository.imported(values, at)
     def labels(uids: Set[Id[Record]])(using ReadTx): Either[Problems, Map[Id[Record], Event.Id]] =
@@ -139,6 +141,13 @@ object EventExchange:
     ): Either[Problems, Vector[Recorded]] = repository.records(scope, after, size)
 
   final class InMemory(state: SharedState[CatalogueState]) extends EventExchange:
+    def removed(uid: Id[Record])(using WriteTx): Either[Problems, Unit] = state.joined {
+      val _ = CatalogueState.updated(state) { current =>
+        current.eventUids.find(_._2 == uid).fold(current)((id, _) => EventService.deleted(current, id))
+      }
+      Right(())
+    }
+
     def imported(values: Vector[Recorded], at: Bundle.Time)(using WriteTx): Either[Problems, Unit] = state.joined {
       val _ = at
       val _ = CatalogueState.updated(state) { current =>
