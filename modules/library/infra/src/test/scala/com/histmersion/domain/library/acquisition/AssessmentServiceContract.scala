@@ -1,12 +1,15 @@
-package com.histmersion.domain.library.acquisition
+package com.histmersion
+package domain.library.acquisition
 
-import com.histmersion.domain.kernel.creator.Creator
-import com.histmersion.domain.kernel.grant.Granted
-import com.histmersion.domain.kernel.problem.Problem
-import com.histmersion.domain.library.{Citekey, LibraryState}
-import com.histmersion.domain.library.sources.{Samples, Source}
-import java.time.{Clock, Instant, LocalDate, ZoneOffset}
+import domain.kernel.creator.Creator
+import domain.kernel.grant.Granted
+import domain.kernel.problem.Problem
+import domain.library.{Citekey, LibraryState}
+import domain.library.sources.{Samples, Source}
+
 import munit.FunSuite
+
+import java.time.{Clock, Instant, LocalDate, ZoneOffset}
 
 abstract class AssessmentServiceContract extends FunSuite:
   protected def withService[A](seeded: LibraryState, clock: Clock)(
@@ -38,6 +41,22 @@ abstract class AssessmentServiceContract extends FunSuite:
         rows.filterNot(_.doi == retracted.doi).map(row => service.noticed(row.doi)),
         Vector(Right(Vector.empty[Assessment.Notice]))
       )
+    }
+
+  test("a carried retraction flag survives independently of the assessment verdict"):
+    withService(library, clock) { service =>
+      val record = Assessment.Record(
+        Samples.tell.citekey,
+        Assessment.Verdict.Current,
+        Vector.empty,
+        Vector.empty,
+        None,
+        None,
+        Assessment.Flag.Flagged
+      )
+      val checked = Assessment.Checked.of(clock)
+      assertEquals(service.record(record, Creator.unrecorded), Right(checked))
+      assertEquals(service.recorded(Samples.tell.citekey), Right(Some(Assessment.Recorded(record, checked))))
     }
 
   test("a verdict is recorded for a stored source, again over the first, and refused for a missing one"):

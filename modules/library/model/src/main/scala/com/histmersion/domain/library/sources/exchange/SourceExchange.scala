@@ -5,6 +5,8 @@ import domain.kernel.database.ReadTx
 import domain.kernel.entity.Id
 import domain.kernel.problem.Problems
 import domain.library.{Citekey, LibraryState}
+import domain.library.citations.Edge
+import domain.library.findings.Finding
 import domain.library.sources.{Body, Source}
 import util.data.exchange.Bundle
 import util.database.SharedState
@@ -26,6 +28,15 @@ trait SourceExchange:
   def isbns(uid: Id[Record])(using ReadTx): Either[Problems, Vector[Source.Isbn]]
 
 object SourceExchange:
+  enum Import:
+    case Stored(source: Source, expected: Option[Source.Time], isbns: Vector[Source.Isbn])
+    case Scanned(citekey: Citekey, scan: Option[Body.Text], body: Body)
+    case Rewired(citekey: Citekey, wired: Edge.Wired, at: Source.Time)
+    case Aliased(alias: Alias)
+    case Found(finding: Finding)
+    case RemovedSource(citekey: Citekey)
+    case RemovedFinding(uid: Id[Record])
+
   final case class Alias(value: Source.Alias, uid: Id[Record], created: Source.Time)
 
   trait Repository:

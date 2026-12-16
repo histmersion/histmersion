@@ -11,7 +11,9 @@ import domain.library.{Citekey, LibraryState}
 import domain.library.checks.Check
 import domain.library.citations.Edge
 import domain.library.findings.Finding
+import domain.library.sources.exchange.SourceExchange
 import kernel.Words
+import util.data.exchange.Bundle
 import util.data.maintenance.Maintenance
 import util.database.{SharedState, Writes}
 import util.identity.{Origin, Record}
@@ -50,6 +52,10 @@ trait SourceService:
       Granted.LibraryWrite
   ): Either[Problems, Source]
   def imported(asked: Import, creator: Creator)(using Granted.LibraryWrite): Either[Problems, Import.Done]
+  def carried(change: SourceExchange.Import, creator: Creator)(using
+      WriteTx,
+      Granted.SettingsWrite
+  ): Either[Problems, Unit]
   def patch(citekey: Citekey, patch: Patch, creator: Creator)(using Granted.LibraryWrite): Either[Problems, Source]
   def licensed(citekey: Citekey, licence: Source.Licence)(using Granted.LibraryWrite): Either[Problems, Source.Licensed]
   def edges(citekey: Citekey): Either[Problems, Edge.Wired]
@@ -349,78 +355,132 @@ object SourceService:
     def rename(citekey: Citekey, to: Citekey, creator: Creator)(using
         Granted.LibraryWrite
     ): Either[Problems, Rename.Done] =
+      transactor.write(renameIn(citekey = citekey, to = to, creator))
+
+    private def renameIn(citekey: Citekey, to: Citekey, creator: Creator)(using
+        WriteTx
+    ): Either[Problems, Rename.Done] =
       val at = Source.Time.of(currentSite.clock)
-      transactor.write(
-        for
-          current <- found(citekey)
-          rename <- Rename.of(from = current.citekey, to = to)
-          taken <- repository.find(to)
-          _ <- taken.fold[Either[Problems, Unit]](Right(()))(_ => Left(refused(Rename.Problem.Taken(to))))
-          aliased <- repository.renamed(to)
-          back <- aliased match
-            case Some(other) if other != current.citekey =>
-              Left(refused(Rename.Problem.Aliased(name = to, other = other)))
-            case itself => Right(itself.isDefined)
-          collision <- repository.collision(to)
-          _ <- collision.fold[Either[Problems, Unit]](Right(()))(id => Left(refused(Rename.Problem.Collides(id, to))))
-          shorts <- shortsOf(rename.from)
-          _ <- if back then repository.unalias(name = to, current = current.citekey, at) else Right(())
-          findings <- repository.rekey(rename, at)
-          referred <- referrers.renamed(rename, shorts, creator)
-          promoted <- promotedTo(to, at)
-          mentioning <- repository.mentioning(rename.needle)
-          retexts = mentioning.flatMap(Rename.Retext.of(rename, shorts))
-          _ <- retexts.foldLeft[Either[Problems, Unit]](Right(()))((done, retext) =>
-            done.flatMap(_ => repository.retext(retext._1, at))
-          )
-          _ <- repository.alias(rename, at)
-          source <- found(to)
-        yield Rename.Done(
-          source = source,
-          from = current.citekey,
-          findings = findings,
-          retexted = retexts.map(_._1),
-          links = Rename.Count.total(retexts.map(_._2)),
-          promoted = promoted,
-          referred = referred
+      for
+        current <- found(citekey)
+        rename <- Rename.of(from = current.citekey, to = to)
+        taken <- repository.find(to)
+        _ <- taken.fold[Either[Problems, Unit]](Right(()))(_ => Left(refused(Rename.Problem.Taken(to))))
+        aliased <- repository.renamed(to)
+        back <- aliased match
+          case Some(other) if other != current.citekey => Left(refused(Rename.Problem.Aliased(name = to, other = other)))
+          case itself                                  => Right(itself.isDefined)
+        collision <- repository.collision(to)
+        _ <- collision.fold[Either[Problems, Unit]](Right(()))(id => Left(refused(Rename.Problem.Collides(id, to))))
+        shorts <- shortsOf(rename.from)
+        _ <- if back then repository.unalias(name = to, current = current.citekey, at) else Right(())
+        findings <- repository.rekey(rename, at)
+        referred <- referrers.renamed(rename, shorts, creator)
+        promoted <- promotedTo(to, at)
+        mentioning <- repository.mentioning(rename.needle)
+        retexts = mentioning.flatMap(Rename.Retext.of(rename, shorts))
+        _ <- retexts.foldLeft[Either[Problems, Unit]](Right(()))((done, retext) =>
+          done.flatMap(_ => repository.retext(retext._1, at))
         )
+        _ <- repository.alias(rename, at)
+        source <- found(to)
+      yield Rename.Done(
+        source = source,
+        from = current.citekey,
+        findings = findings,
+        retexted = retexts.map(_._1),
+        links = Rename.Count.total(retexts.map(_._2)),
+        promoted = promoted,
+        referred = referred
       )
 
     def delete(citekey: Citekey, mode: Deletion.Mode, creator: Creator, expected: Option[Deletion.Expected])(using
         Granted.LibraryWrite
     ): Either[Problems, Deletion] =
+      transactor.write(deleteIn(citekey, mode, creator, expected))
+
+    private def deleteIn(citekey: Citekey, mode: Deletion.Mode, creator: Creator, expected: Option[Deletion.Expected])(
+        using WriteTx
+    ): Either[Problems, Deletion] =
       val at = Source.Time.of(currentSite.clock)
-      transactor.write(
-        for
-          current <- found(citekey)
-          formers <- repository.formers(current.citekey)
-          _ <- expected.fold[Either[Problems, Unit]](Right(()))(_.checked(current, formers))
-          aliases = formers.toVector.sorted
-          keys = current.citekey +: aliases
-          counted <- repository.counted(current.citekey)
-          citing <- repository.citing(current.citekey)
-          shorts <- shortsOf(current.citekey)
-          report <- referrers.report(Deletion.Report.counted(counted), current, keys, shorts)
-          sharing <- current.sha256.fold[Either[Problems, Vector[Citekey]]](Right(Vector.empty))(repository.holders)
-          deletion = Deletion(
-            source = current,
-            mode = mode,
-            aliases = aliases,
-            edgesIn = citing,
-            report = report,
-            sharing =
-              if sharing.exists(_ != current.citekey) then Deletion.Sharing.Shared else Deletion.Sharing.Unshared
-          )
-          _ <- mode match
-            case Deletion.Mode.DryRun => Right(())
-            case Deletion.Mode.Apply  =>
-              for
-                _ <- deletion.refusal.toLeft(())
-                _ <- referrers.deleting(current, keys)
-                _ <- repository.remove(current.citekey, citing, creator, at)
-              yield ()
-        yield deletion
-      )
+      for
+        current <- found(citekey)
+        formers <- repository.formers(current.citekey)
+        _ <- expected.fold[Either[Problems, Unit]](Right(()))(_.checked(current, formers))
+        aliases = formers.toVector.sorted
+        keys = current.citekey +: aliases
+        counted <- repository.counted(current.citekey)
+        citing <- repository.citing(current.citekey)
+        shorts <- shortsOf(current.citekey)
+        report <- referrers.report(Deletion.Report.counted(counted), current, keys, shorts)
+        sharing <- current.sha256.fold[Either[Problems, Vector[Citekey]]](Right(Vector.empty))(repository.holders)
+        deletion = Deletion(
+          source = current,
+          mode = mode,
+          aliases = aliases,
+          edgesIn = citing,
+          report = report,
+          sharing =
+            if sharing.exists(_ != current.citekey) then Deletion.Sharing.Shared else Deletion.Sharing.Unshared
+        )
+        _ <- mode match
+          case Deletion.Mode.DryRun => Right(())
+          case Deletion.Mode.Apply  =>
+            for
+              _ <- deletion.refusal.toLeft(())
+              _ <- referrers.deleting(current, keys)
+              _ <- repository.remove(current.citekey, citing, creator, at)
+            yield ()
+      yield deletion
+
+    def carried(change: SourceExchange.Import, creator: Creator)(using
+        WriteTx,
+        Granted.SettingsWrite
+    ): Either[Problems, Unit] =
+      change match
+        case SourceExchange.Import.Stored(source, expected, isbns) =>
+          for
+            known <- repository.known(Set.empty, Set(source.uid))
+            old = known.sources.headOption
+            _ <- Either.cond(
+              old.map(_.updated) == expected,
+              (),
+              NonEmptyVector.one(Bundle.Refused.ConcurrentSnapshot)
+            )
+            moved <- old.filter(_.citekey != source.citekey) match
+              case None           => Right(old)
+              case Some(previous) =>
+                renameIn(citekey = previous.citekey, to = source.citekey, creator).map(done => Some(done.source))
+            imported = moved.fold(source)(previous =>
+              source
+                .modify(_.creator)
+                .setTo(previous.creator)
+                .modify(_.licence)
+                .setTo(previous.licence)
+                .modify(_.calibre)
+                .setTo(previous.calibre)
+            )
+            _ <- repository.carried(imported, moved.map(_.updated), isbns)
+          yield ()
+        case SourceExchange.Import.Scanned(key, scan, body) => repository.rescan(key, scan, body)
+        case SourceExchange.Import.Rewired(key, wired, at)  => repository.rewire(key, wired, at)
+        case SourceExchange.Import.Aliased(alias)           =>
+          for
+            parent <- repository.known(Set.empty, Set(alias.uid))
+            target <- parent.sources.headOption.toRight(
+              NonEmptyVector.one(Bundle.Refused.ConcurrentSnapshot)
+            )
+            held <- repository.renamed(alias.value.former)
+            _ <-
+              if held.nonEmpty || alias.value.former == target.citekey then Right(())
+              else
+                Rename
+                  .of(from = alias.value.former, to = target.citekey)
+                  .flatMap(rename => repository.alias(rename, alias.created))
+          yield ()
+        case SourceExchange.Import.Found(finding)      => repository.carriedFinding(finding)
+        case SourceExchange.Import.RemovedSource(key)  => deleteIn(key, Deletion.Mode.Apply, creator, None).map(_ => ())
+        case SourceExchange.Import.RemovedFinding(uid) => repository.removeFinding(uid)
 
     private def shortsOf(citekey: Citekey)(using ReadTx): Either[Problems, Set[Citekey]] =
       val forms = citekey.shortForms.toSet
@@ -744,6 +804,9 @@ object SourceService:
     def rename(citekey: Citekey, to: Citekey, creator: Creator)(using
         Granted.LibraryWrite
     ): Either[Problems, Rename.Done] =
+      renameIn(citekey = citekey, to = to, creator)
+
+    private def renameIn(citekey: Citekey, to: Citekey, creator: Creator): Either[Problems, Rename.Done] =
       state.joined {
         val library = state.get()
         val at = Source.Time.of(site.clock)
@@ -823,6 +886,14 @@ object SourceService:
     def delete(citekey: Citekey, mode: Deletion.Mode, creator: Creator, expected: Option[Deletion.Expected])(using
         Granted.LibraryWrite
     ): Either[Problems, Deletion] =
+      deleteIn(citekey, mode, creator, expected)
+
+    private def deleteIn(
+        citekey: Citekey,
+        mode: Deletion.Mode,
+        creator: Creator,
+        expected: Option[Deletion.Expected]
+    ): Either[Problems, Deletion] =
       state.joined {
         val library = state.get()
         val at = Source.Time.of(site.clock)
@@ -869,6 +940,97 @@ object SourceService:
           }
         }
       }
+
+    def carried(change: SourceExchange.Import, creator: Creator)(using
+        WriteTx,
+        Granted.SettingsWrite
+    ): Either[Problems, Unit] = state.joined {
+      val kept = state.get()
+      change match
+        case SourceExchange.Import.Stored(source, expected, isbns) =>
+          val old = kept.sources.values.find(_.uid == source.uid)
+          for
+            _ <- Either.cond(
+              old.map(_.updated) == expected,
+              (),
+              NonEmptyVector.one(Bundle.Refused.ConcurrentSnapshot)
+            )
+            _ <- old
+              .filter(_.citekey != source.citekey)
+              .fold[Either[Problems, Unit]](Right(()))(previous =>
+                renameIn(citekey = previous.citekey, to = source.citekey, creator).map(_ => ())
+              )
+            _ <- Either.cond(
+              !state.get().sources.get(source.citekey).exists(_.uid != source.uid),
+              (),
+              refused(Rename.Problem.Taken(source.citekey))
+            )
+          yield
+            val imported = old.fold(source)(previous =>
+              source
+                .modify(_.creator)
+                .setTo(previous.creator)
+                .modify(_.licence)
+                .setTo(previous.licence)
+                .modify(_.calibre)
+                .setTo(previous.calibre)
+            )
+            val _ = state.updateAndGet(
+              _.modify(_.sources)
+                .using(_.updated(source.citekey, imported))
+                .modify(_.isbns)
+                .using(_.updated(source.uid, isbns.distinct.sorted))
+            )
+        case SourceExchange.Import.Scanned(key, scan, body) =>
+          if !kept.sources.contains(key) then Left(missing(key))
+          else
+            state.set(
+              kept
+                .modify(_.scans)
+                .using(values => scan.fold(values - key)(value => values.updated(key, value)))
+                .modify(_.bodies)
+                .using(_.updated(key, body))
+            )
+            Right(())
+        case SourceExchange.Import.Rewired(key, wired, at) =>
+          if !kept.sources.contains(key) then Left(missing(key))
+          else
+            state.set(
+              kept
+                .modify(_.edges)
+                .using(_.filterNot(_.from == key) ++ wired.resolved)
+                .modify(_.unresolved)
+                .using(_.filterNot(_.from == key) ++ wired.parked)
+                .modify(_.sources)
+                .using(values => values.updated(key, values(key).modify(_.updated).setTo(at)))
+            )
+            Right(())
+        case SourceExchange.Import.Aliased(alias) =>
+          kept.sources.values.find(_.uid == alias.uid) match
+            case None         => Left(NonEmptyVector.one(Bundle.Refused.ConcurrentSnapshot))
+            case Some(parent) =>
+              if !kept.renamed.contains(alias.value.former) && alias.value.former != parent.citekey then
+                state.set(
+                  kept
+                    .modify(_.renamed)
+                    .using(_.updated(alias.value.former, parent.citekey))
+                    .modify(_.aliasTimes)
+                    .using(_.updated(alias.value.former, alias.created))
+                )
+              Right(())
+        case SourceExchange.Import.Found(finding) =>
+          if !kept.sources.contains(finding.citekey) then Left(missing(finding.citekey))
+          else
+            val preserved = kept.findings
+              .find(_.uid == finding.uid)
+              .fold(finding)(old => finding.modify(_.creator).setTo(old.creator).modify(_.created).setTo(old.created))
+            state.set(kept.modify(_.findings).using(_.filterNot(_.uid == finding.uid) :+ preserved))
+            Right(())
+        case SourceExchange.Import.RemovedSource(key)  => deleteIn(key, Deletion.Mode.Apply, creator, None).map(_ => ())
+        case SourceExchange.Import.RemovedFinding(uid) =>
+          state.set(kept.modify(_.findings).using(_.filterNot(_.uid == uid)))
+          Right(())
+    }
 
     private def removed(planned: Deletion, citing: Vector[Edge], creator: Creator, at: Source.Time): Deletion =
       val key = planned.source.citekey

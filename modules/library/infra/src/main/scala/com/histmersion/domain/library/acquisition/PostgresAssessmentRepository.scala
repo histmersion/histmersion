@@ -1,17 +1,20 @@
-package com.histmersion.domain.library.acquisition
+package com.histmersion
+package domain.library.acquisition
+
+import domain.kernel.creator.Creator
+import domain.kernel.database.{ReadTx, WriteTx}
+import domain.kernel.problem.Problems
+import domain.library.Citekey
+import domain.library.sources.Source
+import domain.library.stored.StoredNotices
+import kernel.boundary.db.NewtypeDb.given
+import util.database.{DatabaseProblem, Schema}
+import util.database.Sql.{rows, written}
+import util.database.stored.StoredCreator
+import util.nonempty.NonEmptyVector
 
 import com.augustnagro.magnum.sql
-import com.histmersion.domain.kernel.creator.Creator
-import com.histmersion.domain.kernel.database.{ReadTx, WriteTx}
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.domain.library.Citekey
-import com.histmersion.domain.library.sources.Source
-import com.histmersion.domain.library.stored.StoredNotices
-import com.histmersion.kernel.boundary.db.NewtypeDb.given
-import com.histmersion.util.database.{DatabaseProblem, Schema}
-import com.histmersion.util.database.Sql.{rows, written}
-import com.histmersion.util.database.stored.StoredCreator
-import com.histmersion.util.nonempty.NonEmptyVector
+
 import scala.annotation.tailrec
 
 final class PostgresAssessmentRepository extends AssessmentService.Repository:
@@ -28,20 +31,30 @@ final class PostgresAssessmentRepository extends AssessmentService.Repository:
       .map(_.map((nature, reason, date) => Assessment.Notice(nature, reason, date)))
 
   def recorded(citekey: Citekey)(using ReadTx): Either[Problems, Option[Assessment.Recorded]] =
-    sql"""SELECT verdict, notices::text, cited_by, influential, checked_at FROM assessments
+    sql"""SELECT verdict, notices::text, cited_by, influential, checked_at, retracted FROM assessments
           WHERE citekey = $citekey ORDER BY citekey"""
-      .query[((Assessment.Verdict.Wire, String), (Option[Work.Count], Option[Source.Count], Assessment.Checked))]
+      .query[
+        ((Assessment.Verdict.Wire, String), (Option[Work.Count], Option[Source.Count], Assessment.Checked), Boolean)
+      ]
       .rows
       .flatMap(found =>
         found.headOption match
-          case None                                                        => Right(None)
-          case Some(((verdict, notices), (citedBy, influential, checked))) =>
+          case None                                                                   => Right(None)
+          case Some(((verdict, notices), (citedBy, influential, checked), retracted)) =>
             for
               decided <- Assessment.Verdict.values.find(_.wire == verdict).toRight(unreadable(Schema.Column("verdict")))
               read <- StoredNotices.read(notices).toRight(unreadable(Schema.Column("notices")))
             yield Some(
               Assessment.Recorded(
-                Assessment.Record(citekey, decided, read._1, read._2, citedBy, influential),
+                Assessment.Record(
+                  citekey,
+                  decided,
+                  read._1,
+                  read._2,
+                  citedBy,
+                  influential,
+                  if retracted then Assessment.Flag.Flagged else Assessment.Flag.Clear
+                ),
                 checked
               )
             )
