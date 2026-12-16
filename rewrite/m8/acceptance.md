@@ -2485,3 +2485,14 @@ Pinned Java 25.0.5.1 `server/compile` passes after this correction and the S7 wi
 The subsequent CLI test compilation stopped on a mutable field in the new test fixture; that separate
 fixture is being corrected before its own step is committed.
 
+## 47. S7 — literal MCP text bodies
+
+`operations/registry/Tool.scala` forwards a text body's JSON string value as literal text and marks the
+forwarded request `text/plain`. JSON operation bodies keep their JSON representation. This is required
+for the resolution-file operation: quoting YAML again changes its document shape.
+
+`operations/registry/ToolSuite.scala` adds a regression with newlines and supplementary Unicode, checking
+the body, the decoded request and its content type. Pinned Java 25.0.5.1
+`operations/testOnly *ToolSuite` passes all eight cases. These two files and this evidence belong to
+`Forward MCP text bodies without JSON quoting`. No master answer was changed.
+
