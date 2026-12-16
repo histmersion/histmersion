@@ -27,7 +27,7 @@ the named proof on the landed head; local evidence retains revision/limitations.
 | **S5e** goals/worklists/identity | registered owner services, carried projections, folds and merge follow-ups; shared contracts and unchanged data-answer comparisons; §35 | S6/S8/S9 retain global planning/import/apply/job orchestration; M9's engine is no prerequisite for these owner data paths |
 | **S6** planner/proofs | implemented and locally verified; §37, media's native rounds in §39 and [cache-off report](s6-verification.md); CI not run | all 24,602 planner lines and all nine domain rounds pass locally |
 | **S7** sessions/resolutions/history | not started | session/plan/template/readback/list/show/ledger REST/MCP/CLI, stale/ambiguous/refused cases, deterministic queries and two-twin contracts |
-| **S8** import/dry run | not started | every empty/incremental import result and final row, whole/since scopes, repeated import/dry-run/refusal/fault rollback on both twins and file stores |
+| **S8** import/dry run | scoped owner-staging candidate fails Scala separation checking; §55 | no new execution credit; every empty/incremental import result and final row, whole/since scopes, repeated import/dry-run/refusal/fault rollback on both twins and file stores |
 | **S9** apply/jobs/lifecycle | not started | all apply/ledger/home rows and follow-ups, backup-first/hash check/replan zero, concurrency/restart tests, valid lifecycle proof, write equivalence |
 | **S10** mirror/seed | owner note foundations only | byte-identical notes and full tree/figure/meta output; real supported seed/import round trips, confinement/mtime/force/alias pruning and file equivalence |
 | **S11** lint/fixes | domain fixtures/test-side runners are partial proof boundaries | all 34 reports and eight safe-fix registrations through public runner, counters/final rows, WhenNamed/stale/idempotence/bounded-loop cases and combined dispatch |
@@ -2801,3 +2801,135 @@ with `rm -rf -- target/rebase-569-573`. Automatic approval rejects both the sand
 escalated retry with `approval request failed`, without further reason. The directory remains; no
 alternate deletion method is used. The prior lane's `target/m8-s7` directory is already absent.
 Normal generated build, proof and check outputs are retained.
+
+## 55. S8 — scoped owner-staging separation failure (2026-12-16)
+
+The clone began clean on `m8-s8` at `ed79ffa355`, also the `m8-s7` head. No WIP commit was present.
+Read the S8 row, the transaction/blob requirements in plan §4, the contribution ranks, master
+`BundleImporter`, `BundleImport`, `ImportOptions`, `ImportStage`, `RowsIn`, `SourcesCarried` and
+`SourceBundleRepo`. Master's direct importer plans before writing, returns a skipped report for a
+dry run or unresolved/invalid decisions, writes rows/blobs/derived stages in contribution order,
+and records successful imports. Its original-file sink calls the content store from inside the
+database transaction; the rewrite's no-I/O transaction rule requires a different staging boundary.
+
+A candidate in
+`modules/util/data/model/src/main/scala/com/histmersion/util/data/exchange/ImportService.scala`
+used scoped owner staging and an ordered dispatcher. Its service captured detached snapshots in a
+shared read transaction, materialized outside the transaction, checked admission, prepared owner
+resources, then rechecked the detached snapshot and dispatched all registered steps in one shared
+write transaction. The intended memory twin used the existing `SharedMemory` transaction. A candidate
+`ImportServiceContractSuite.scala` in data-infra specified ordering, dry-run isolation, validation
+refusal, late-stage rollback and a write racing staging on both twins. These tests never ran.
+
+The scoped protocol and rejected call were:
+
+```scala
+trait Staging extends SharedCapability:
+  def staged[A](plan: MergePlanner.Result, opened: MergePlans.Opened^)(
+      work: (Pending^ -> Either[Problems, A])^
+  ): Either[Problems, A]
+
+bindings(index).staged(plan, opened)(pending =>
+  prepared(tail, found :+ (owner -> pending))
+)
+```
+
+With pinned GraalVM 25.6.5.1 / Java 25.0.5.1 and product Scala 3.10.2-RC2, the command
+`sbt --client 'util-data-infra/testOnly *ImportServiceContractSuite'` stopped at model compilation:
+
+```text
+ImportService.scala:85:54
+Separation failure: argument of type
+  (pending: ImportService.Pending^) ->{work, C, opened} Either[Problems, A]
+corresponds to capture-polymorphic formal parameter work
+and hides capabilities {work, C, opened}.
+Some of these overlap with the captures of the function prefix
+with type ImportService.Staging^{C}.
+
+Hidden set of current argument        : {work, C, opened}
+Hidden footprint of current argument  : {work, C, opened}
+Capture set of function prefix        : {C}
+Footprint set of function prefix      : {C}
+The two sets overlap at               : {C}
+(util-data-model / Compile / compileIncremental) Compilation failed
+```
+
+This is the compiler's separation check, not an `E-*` plugin diagnostic. The callback that recursively
+prepares the other owners retains the same capture set as its current owner binding. No compiler flag,
+suppression, library pin, edge, allow-list or enforcement source was changed. Earlier candidate errors
+were a primitive public Boolean (replaced with an admission enum) and incomplete capture annotations;
+the final error above remains. One intervening client was inadvertently started with Java 22; it was
+interrupted, and the quoted final attempt used the pinned JDK. No Metals session was used.
+
+Per the task's stop instruction, the failed service, unexecuted test and candidate `Detached` equality
+change are removed. **S8 remains incomplete.** No import endpoint, MCP tool or CLI command is added;
+no database import, blob publication or original-file cleanup is claimed. No frozen answer has gained
+public-operation equivalence, and all S8 ledger statuses remain `notYet`. The result and rows ledger
+entries link this failed attempt without changing their immutable section hashes or claiming execution.
+No behaviour difference is implemented, so migration §6 receives no proposed behaviour row.
+
+Proposed design change for review: give a single data-infra staging scope ownership of the blob
+lifecycle, accept detached owner preparation results, and lend only prepared database writes to the
+coordinator. If originals need a new multi-reservation primitive, add it at `util.storage` and exercise
+cleanup through its existing mounted and memory implementations. Preserve bounded streaming, shared
+owner rollback, maintenance admission and an exact snapshot recheck. Do not relax separation checking
+or declare the rejected callback independent of its captured owners. This proposal has not been
+implemented or proved compilable; the diagnostic establishes a failure of this candidate, not that
+every conforming S8 design is impossible. No owner decision to loosen a rule is requested.
+
+Files for the evidence-only commit `Record the S8 owner-staging separation failure`: this acceptance
+section and the two attempt annotations in `modules/server/src/test/resources/oracle/m8/ledger.jsonl`.
+The removed candidate files belong to no proposed implementation commit.
+
+### Validation after removing the candidate
+
+All tests use `testOnly *`, with the converter explicitly enabled and headless Java. PostgreSQL
+targets are disposable `_test` databases at port 55473. The pinned JDK is used throughout these
+final checks. Since the thin client drops environment variables, these environment-dependent runs
+use the documented `sbt --server -batch` form. No original answer or contract is re-recorded.
+
+The first invocation runs model compile/tests, infra compile/tests and the complete server suite;
+its server failure prevents the following CLI, architecture and root tasks from running. A separate
+invocation runs `cli/testOnly *; architecture/testOnly *; Test/compile; server/testOnly *RealConverterDbSuite`.
+
+| Check | Result |
+|---|---|
+| `util-data-model/compile`; `util-data-model/testOnly *` | pass: 17 suites / 98 cases |
+| `util-data-infra/compile`; `util-data-infra/testOnly *` | pass: 20 suites / 111 cases |
+| `server/testOnly *` | fail: 184 suites / 1,654 cases; one failed case, none ignored |
+| `server/testOnly *RealConverterDbSuite` in isolation | pass: one suite / one case |
+| `cli/testOnly *` | pass: 19 suites / 112 cases |
+| `architecture/testOnly *` | pass: 12 suites / 24 cases |
+| root `Test/compile` | pass |
+| staged-file `scripts/enforcement/format-check.sh` | pass, including its rejection canary |
+| import-conventions `--check` over retained S8 Scala changes | pass: zero files inspected; no Scala changes retained |
+| ledger metadata comparison against S7 | pass: only two attempt annotations; all hashes/statuses/order retained; 318 completed sections and 195 pending S8 entries |
+| staged whitespace check | pass |
+| pre-commit `gitleaks git --config .gitleaks.toml --log-opts='next-base..HEAD' --redact --no-banner` | pass: 20 commits, no leaks |
+
+The complete server run's only failed case is the unchanged
+`RealConverterDbSuite.the real sidecar converts a fixture PDF through an asynchronous worker into Postgres`:
+
+```text
+java.lang.IllegalStateException: a shared transaction belongs to its opening thread
+  at PostgresTransactor$Scope.check(PostgresTransactor.scala:130)
+  at PostgresTransactor.write(PostgresTransactor.scala:45)
+  at JobService$Implementation.conclude(JobService.scala:127)
+  at JobService$Implementation.done(JobService.scala:104)
+  at Worker.processing(Worker.scala:114)
+  at RealConverterDbSuite.scala:219
+```
+
+The isolated retry passes without a source or configuration change. This does not erase the complete
+run's failure or establish its cause; the branch's full server validation remains red. No transaction
+thread guard is changed. The rule/design review above and this intermittent worker failure are the
+remaining findings for the owner. The stopped import candidate has no executable or oracle evidence.
+
+After the initial signed evidence commit, gitleaks scans all 21 commits in `next-base..HEAD` and finds
+no leaks. The commit contains a PGP signature and the working tree is clean. No branch is pushed;
+`m8-s7` remains at the requested starting head.
+
+Cleanup of this task's scratch is attempted with `rm -rf -- target/m8-s8`. Automatic approval review
+rejects both the ordinary command and its escalated retry with `approval request failed`, without
+a further reason. The directory remains; no alternative deletion method is used. Normal generated
+build/proof/check outputs are retained. The final evidence commit includes this cleanup limitation.
