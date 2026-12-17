@@ -81,6 +81,12 @@ On the `next` server, `data_credits` takes no arguments and returns a table of d
 sources, uses, linked licences and attribution. It requires instance-read permission and
 uses the same configured records as `GET /api/data/credits` and `histmersion data credits`.
 
+On the `next` server, `lint` takes `rule` (repeatable) and answers the corpus report of
+`GET /api/lint` as Markdown, with the same permissions, order and refusals. Its `fix`
+flag and its `article`, `source` and `text` subjects are not offered yet: the repairs are
+`POST /api/lint/fix` and `histmersion lint fix`, and one article or source is checked by
+`article lint` and `lint source`.
+
 On the `next` server, `data_storage` takes no arguments and requires settings-read permission.
 It reports the configured basemap directory's size, file count, unfinished downloads,
 demanded-tile caches, volume space and shrink advice. A partial size is a lower bound;

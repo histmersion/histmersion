@@ -6,11 +6,14 @@ import config.settings.Layers
 import domain.catalogue.places.{PlaceScopeService, PostgresPlaceScopeRepository}
 import domain.kernel.entity.Id
 import domain.library.Citekey
+import domain.library.checks.{CheckService, PostgresCheckRepository}
 import domain.library.citations.{Articles, CitationService, Edge, PostgresEdgeRepository}
 import domain.library.findings.{FindingService, PostgresFindingRepository}
+import domain.library.formatting.MarkdownParser
 import domain.library.query.QueryService
 import domain.library.search.{PostgresSearchRepository, SearchService}
 import domain.library.sources.{ArticleMentions, MediaReferrer, PostgresSourceRepository, Source, SourceService}
+import domain.media.assets.{LicenceCheck, PostgresLicenceCheck}
 import domain.media.links.PostgresMediaReferences
 import domain.research.articles.{ArticleService, PostgresArticleRepository, ResearchReferrer}
 import util.database.Database
@@ -78,6 +81,19 @@ object LibraryOracleServer:
           sources = sources,
           findings = findings,
           citations = citations,
+          storedSourceChecks = Some(
+            CheckService(
+              transactor = database.transactor,
+              repository = PostgresCheckRepository(),
+              site = CheckService.Site(
+                sources = sources,
+                suggestions = checks.suggestions,
+                budget = library.reindexChars,
+                parser = MarkdownParser.tables
+              )
+            )
+          ),
+          storedLicences = Some(LicenceCheck(database.transactor, PostgresLicenceCheck())),
           sourceArticles = Articles.Known(Map(Edge.Name("zq_article") -> Articles.Title("Zq walls"))),
           query = QueryService(reader, TestComposition.clock),
           search = SearchService(

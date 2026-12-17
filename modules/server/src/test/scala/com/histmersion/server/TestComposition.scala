@@ -5,7 +5,7 @@ import api.catalogue.periods.PeriodsOperations
 import api.kernel.BuildId
 import api.settings.instance.{About, Info}
 import config.catalogue.{EventsConfig, MapTilesConfig, PlacesConfig}
-import config.data.{BundlesConfig, DataConfig, HistoryConfig, MergeConfig}
+import config.data.{BundlesConfig, DataConfig, HistoryConfig, LintConfig, MergeConfig}
 import config.library.{CandidateSweepConfig, DiscoveryConfig, IngestConfig, LibraryConfig}
 import config.media.{CardConfig, IiifConfig, IllustrationConfig, MediaConfig, OpenLibraryConfig}
 import config.plugins.PluginHostConfig
@@ -60,9 +60,10 @@ import domain.library.acquisition.{
   Verdict,
   WorklistService
 }
-import domain.library.checks.Check
+import domain.library.checks.{Check, CheckService as SourceChecks}
 import domain.library.citations.{Articles, CitationService, Cited}
 import domain.library.findings.FindingService
+import domain.library.formatting.MarkdownParser
 import domain.library.ingest.{ConversionService, Converter, Ingest, Originals, StoredOriginals, Worker}
 import domain.library.notes.stored.NoteYaml
 import domain.library.query.QueryService
@@ -88,7 +89,7 @@ import domain.media.assets.{
   ReadService,
   TargetFacts
 }
-import domain.media.assets.{CardService, MediaMapLayer, PictureMapProjection}
+import domain.media.assets.{CardService, LicenceCheck, MediaMapLayer, PictureMapProjection}
 import domain.media.covers.{CoverCandidates, CoverFiles, CoverService, OpenLibraryService}
 import domain.media.figures.{FigureService, IllustrationService}
 import domain.media.imports.ImportService
@@ -415,6 +416,8 @@ final case class TestComposition(
       storedAssetLinks: Option[AssetLinkService] = None,
       storedMediaIdentity: Option[IdentityService] = None,
       storedBookmarks: Option[BookmarkService] = None,
+      storedSourceChecks: Option[SourceChecks] = None,
+      storedLicences: Option[LicenceCheck] = None,
       sourceArticles: Articles = Articles.none,
       query: QueryService = TestComposition.query,
       search: SearchService = SearchService.InMemory(
@@ -816,7 +819,26 @@ final case class TestComposition(
       retractions = Retraction.Mirror(scholarly, assessed, scholarlySettings.retractions),
       fetching = fetching,
       acquirePolicy = Live.fixed(acquirePolicy),
-      log = TestComposition.log
+      log = TestComposition.log,
+      sourceChecks = storedSourceChecks.getOrElse(
+        SourceChecks.InMemory(
+          library,
+          SourceChecks.Site(
+            sources = sources,
+            suggestions = LibraryConfig
+              .checks(bundledLayers)
+              .fold(problem => throw AssertionError(problem.toString), _.suggestions),
+            budget = LibraryConfig
+              .settings(bundledLayers)
+              .fold(problem => throw AssertionError(problem.toString), _.reindexChars),
+            parser = MarkdownParser.tables
+          )
+        )
+      ),
+      licences = storedLicences.getOrElse(LicenceCheck.InMemory(library, Source.Media())),
+      lintLimit = Live.fixed(
+        LintConfig.read(bundledLayers).fold(problem => throw AssertionError(problem.toString), identity)
+      )
     )
 
   def bundledUi: Ui =

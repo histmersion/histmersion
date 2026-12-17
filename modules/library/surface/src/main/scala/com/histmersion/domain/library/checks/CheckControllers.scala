@@ -1,33 +1,33 @@
-package com.histmersion.domain.library.checks
+package com.histmersion
+package domain.library.checks
 
-import com.histmersion.api.library.Citekey as WireCitekey
-import com.histmersion.api.library.checks.Check as WireCheck
-import com.histmersion.domain.kernel.grant.Granted
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.domain.library.Citekey
-import com.histmersion.domain.library.citations.Edge
-import com.histmersion.domain.library.formatting.FormatWording
-import com.histmersion.kernel.Newtype
-import com.histmersion.kernel.boundary.text.Show.shown
+import api.library.Citekey as WireCitekey
+import api.library.checks.Check as WireCheck
+import domain.kernel.grant.Granted
+import domain.kernel.problem.Problems
+import domain.library.Citekey
+import domain.library.citations.Edge
+import domain.library.formatting.FormatWording
+import kernel.Newtype
+import kernel.boundary.text.Show.shown
+
 import io.github.iltotore.iron.constraint.any.Pure
 
 final class CheckControllers(checks: CheckService):
   import CheckControllers.*
 
-  def reports(limit: WireCheck.Limit): Either[Problems, Vector[WireCheck]] =
-    checks.report(Check.Rule.all).map(_.map(check => reported(check, limit)))
+  def reports(limit: WireCheck.Limit): Either[Problems, Vector[WireCheck]] = reports(Check.Rule.all, limit)
+
+  def reports(rules: Vector[Check.Rule], limit: WireCheck.Limit): Either[Problems, Vector[WireCheck]] =
+    checks.report(rules).map(_.map(check => reported(check, limit)))
 
   def fix(using Granted.LibraryWrite): Either[Problems, WireCheck.Fixed] =
     checks.fix.map { fixed =>
       val reindexed = fixed.reindexed
-      val left =
-        if reindexed.remaining.size == 0 then "" else s", ${reindexed.remaining.shown} still stale"
       WireCheck.Fixed(
         applied = Vector(
-          WireCheck.Applied.lift.carried(Line.of(s"resolve-edges: ${fixed.resolved.shown} edge target(s) rewritten")),
-          WireCheck.Applied.lift.carried(
-            Line.of(s"reindex: ${reindexed.sources.shown} source(s) → ${reindexed.chunks.shown} chunk(s)$left")
-          )
+          WireCheck.Applied.lift.carried(resolvedLine(fixed.resolved)),
+          WireCheck.Applied.lift.carried(reindexedLine(reindexed))
         ),
         edgesResolved = WireCheck.Count.lift.carried(fixed.resolved),
         sourcesReindexed = WireCheck.Count.lift.carried(reindexed.sources),
@@ -56,6 +56,12 @@ object CheckControllers:
   type Line = Line.T
   object Line extends Newtype[String, Pure]:
     private[checks] def of(text: String): Line = carry(text)
+
+  def resolvedLine(resolved: Edge.Count): Line = Line.of(s"resolve-edges: ${resolved.shown} edge target(s) rewritten")
+
+  def reindexedLine(reindexed: Check.Reindexed): Line =
+    val left = if reindexed.remaining.size == 0 then "" else s", ${reindexed.remaining.shown} still stale"
+    Line.of(s"reindex: ${reindexed.sources.shown} source(s) → ${reindexed.chunks.shown} chunk(s)$left")
 
   private def listed(citekeys: Vector[Citekey]): String = citekeys.map(_.shown).mkString(", ")
 

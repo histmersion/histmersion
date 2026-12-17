@@ -10,6 +10,7 @@ import api.catalogue.maptiles.MapTilesOperations
 import api.catalogue.periods.PeriodsOperations
 import api.catalogue.places.PlacesOperations
 import api.data.backup.BackupOperations
+import api.data.checks.LintOperations
 import api.data.credits.CreditOperations
 import api.data.exchange.{BundleOperations, MergeOperations}
 import api.data.maintenance.MaintenanceOperations
@@ -57,6 +58,7 @@ import config.settings.Ui
 import config.settings.{Layers, McpConfig}
 import config.storage.StorageConfig
 import domain.automation.subjects.{Approval, OpenWorkService, SubjectService}
+import domain.catalogue.checks.CatalogueChecks
 import domain.catalogue.events.{
   Event,
   EventJobs,
@@ -78,7 +80,7 @@ import domain.kernel.database.{ReadTx, Transactor}
 import domain.kernel.entity.{Id, IdSource}
 import domain.kernel.grant.Granted
 import domain.kernel.paging.Paging
-import domain.kernel.problem.Problems
+import domain.kernel.problem.{Problem, Problems}
 import domain.library.{LibraryControllers, LibraryHandlers, WritingControllers}
 import domain.library.{QueryControllers, QueryHandlers}
 import domain.library.{SearchControllers, SearchHandlers}
@@ -113,6 +115,7 @@ import domain.library.acquisition.{
   Verdict,
   WorklistService
 }
+import domain.library.checks.{CheckService as SourceChecks, LibraryChecks}
 import domain.library.citations.{Articles, CitationService}
 import domain.library.collections.{Collections, CollectionsControllers, PluginCollections, Routes as CollectionsRoutes}
 import domain.library.findings.FindingService
@@ -136,6 +139,8 @@ import domain.media.assets.{
   Iiif,
   IiifControllers,
   ImageRenderer,
+  LicenceCheck,
+  MediaChecks,
   NewFigure,
   PictureControllers,
   PictureHandlers,
@@ -191,6 +196,7 @@ import domain.research.articles.{
   PatchControllers,
   PutControllers,
   RenameControllers,
+  ResearchChecks,
   ReviewControllers,
   VersionsControllers,
   WritingService
@@ -218,6 +224,8 @@ import util.basemap.{BasemapControllers, BasemapJobs, BasemapService}
 import util.basemap.handlers.BasemapHandlers
 import util.data.backup.BackupControllers
 import util.data.backup.handlers.BackupHandlers
+import util.data.checks.{CheckControllers as LintControllers, CheckService as LintService, Report as LintReport}
+import util.data.checks.handlers.CheckHandlers
 import util.data.credits.{CreditControllers, Credits}
 import util.data.credits.handlers.CreditHandlers
 import util.data.exchange.BundleControllers
@@ -382,6 +390,9 @@ final class Composition(
     val fetching: Fetching,
     val acquirePolicy: Live[Acquiring.Policy],
     val log: ServerLog,
+    val sourceChecks: SourceChecks,
+    val licences: LicenceCheck,
+    val lintLimit: Live[LintReport.Limit],
     val converterSupervisor: ConverterSupervisor = ConverterSupervisor.none,
     val ocrParallelism: OcrConfig.Parallelism = OcrConfig.Parallelism(1),
     private val collectionCallBudget: Duration = Duration.ofSeconds(60L),
@@ -843,6 +854,17 @@ final class Composition(
   )
   lazy val mirrorControllers: MirrorControllers = MirrorControllers(mirror)
   lazy val mirrorHandlers: MirrorHandlers = MirrorHandlers(mirrorControllers, authorizer)
+  lazy val lintService: LintService = LintService(
+    Composition.dataRegistry,
+    Vector(
+      CatalogueChecks(events),
+      MediaChecks(licences),
+      LibraryChecks(sourceChecks),
+      ResearchChecks(auditControllers)
+    )
+  ).fold(problems => throw Problem.Raised(problems), identity)
+  lazy val lintControllers: LintControllers = LintControllers(lintService, lintLimit)
+  lazy val lintHandlers: CheckHandlers = CheckHandlers(lintControllers, authorizer)
   lazy val runner: CatalogueJobs = new CatalogueJobs(
     jobs = jobs,
     gazetteer = gazetteer,
@@ -1021,6 +1043,7 @@ final class Composition(
       registry.documented[MaintenanceOperations](MaintenanceOperations) ++
       registry.documented[StorageOperations](StorageOperations) ++
       registry.documented[MirrorOperations](MirrorOperations) ++
+      registry.documented[LintOperations](LintOperations) ++
       registry.documented[LibraryOperations](LibraryOperations) ++
       registry.documented[SearchOperations](SearchOperations) ++
       registry.documented[QueryOperations](QueryOperations) ++
@@ -1064,6 +1087,7 @@ final class Composition(
       admitted[MaintenanceOperations](MaintenanceOperations, maintenanceHandlers) ++
       admitted[StorageOperations](StorageOperations, storageHandlers) ++
       admitted[MirrorOperations](MirrorOperations, mirrorHandlers) ++
+      admitted[LintOperations](LintOperations, lintHandlers) ++
       admitted[LibraryOperations](LibraryOperations, libraryHandlers) ++
       admitted[SearchOperations](SearchOperations, searchHandlers) ++
       admitted[QueryOperations](QueryOperations, queryHandlers) ++
@@ -1109,6 +1133,7 @@ final class Composition(
       registry.tools[MaintenanceOperations](MaintenanceOperations, Tool.Rendering.of(MaintenanceOperations)) ++
       registry.tools[StorageOperations](StorageOperations, Tool.Rendering.of(StorageOperations)) ++
       registry.tools[MirrorOperations](MirrorOperations, Tool.Rendering.of(MirrorOperations)) ++
+      registry.tools[LintOperations](LintOperations, Tool.Rendering.of(LintOperations)) ++
       registry.tools[LibraryOperations](LibraryOperations, Tool.Rendering.of(LibraryOperations)) ++
       registry.tools[SearchOperations](SearchOperations, Tool.Rendering.of(SearchOperations)) ++
       registry.tools[QueryOperations](QueryOperations, Tool.Rendering.of(QueryOperations)) ++

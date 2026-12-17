@@ -6,7 +6,7 @@ import api.kernel.BuildId
 import api.settings.instance.{About, Info}
 import config.basemap.BasemapConfig
 import config.catalogue.{EventsConfig, PeriodsConfig, PlacesConfig}
-import config.data.{BackupsConfig, DataConfig}
+import config.data.{BackupsConfig, DataConfig, LintConfig}
 import config.database.DatabaseConfig
 import config.http.HttpConfig
 import config.library.{CandidateSweepConfig, DiscoveryConfig, IngestConfig, LibraryConfig, OcrConfig}
@@ -81,8 +81,10 @@ import domain.library.acquisition.{
   UpstreamQuotaService,
   WorklistService
 }
+import domain.library.checks.{CheckService as SourceChecks, PostgresCheckRepository}
 import domain.library.citations.{CitationService, PostgresEdgeRepository}
 import domain.library.findings.{FindingService, PostgresFindingRepository}
+import domain.library.formatting.MarkdownParser
 import domain.library.ingest.PostgresQueueItemRepository
 import domain.library.ingest.QueueItemService
 import domain.library.ingest.{AcquisitionItems, ConversionService, HttpConversion, Ingest, StoredOriginals, Worker}
@@ -119,6 +121,7 @@ import domain.media.assets.{
   ProviderAsset
 }
 import domain.media.assets.{AssetService, CatalogueTargetFacts, FigureHeader, IdentityStore, PictureControllers}
+import domain.media.assets.{LicenceCheck, PostgresLicenceCheck}
 import domain.media.covers.{CoverCandidateStore, CoverFiles, CoverService, OpenLibraryService}
 import domain.media.figures.{FigureStore, IllustrationService}
 import domain.media.imports.ImportStore
@@ -293,6 +296,8 @@ import scala.jdk.CollectionConverters.*
       pluginHost <- PluginHostConfig.settings(layers.resolved).left.map(_.toString)
       fetchChain <- FetchChainConfig.settings(layers.resolved).left.map(_.toString)
       library <- LibraryConfig.settings(layers.resolved).left.map(_.toString)
+      sourceLint <- LibraryConfig.checks(layers.resolved).left.map(_.toString)
+      lintLimit <- LintConfig.read(layers.resolved).left.map(_.toString)
       media <- MediaConfig.settings(layers.resolved).left.map(_.toString)
       timeline <- LibraryConfig.timeline(layers.resolved).left.map(_.toString)
       research <- ResearchConfig.settings(layers.resolved).left.map(_.toString)
@@ -1268,6 +1273,18 @@ import scala.jdk.CollectionConverters.*
                               fetching = fetching,
                               acquirePolicy = acquirePolicy,
                               log = log,
+                              sourceChecks = SourceChecks(
+                                transactor,
+                                PostgresCheckRepository(),
+                                SourceChecks.Site(
+                                  sources = sources,
+                                  suggestions = sourceLint.suggestions,
+                                  budget = library.reindexChars,
+                                  parser = MarkdownParser.tables
+                                )
+                              ),
+                              licences = LicenceCheck(transactor, PostgresLicenceCheck()),
+                              lintLimit = Live.fixed(lintLimit),
                               converterSupervisor = supervisor,
                               ocrParallelism = ocr.converter.parallelism,
                               collectionCallBudget = pluginHost.callSeconds.period

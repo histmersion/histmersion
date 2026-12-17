@@ -51,6 +51,7 @@ import operations.registry.{Answers, RequestedCreator, Undecodable}
 import plugin.api.Plugin
 import util.basemap.{Basemap, BasemapAnswers}
 import util.data.backup.{Backup, BackupControllers, LiveArchives, LiveRestore, Restore, StoredArchives}
+import util.data.checks.CheckPlan
 import util.data.exchange.{
   Bundle,
   BundleAnswers,
@@ -346,6 +347,7 @@ final class ServerAnswers extends Answers:
         WireProblem.Case("Unreadable"),
         Sentence.unreadable(table, column)
       )
+    case lint: CheckPlan.Problem      => ServerAnswers.lint(lint)
     case tile: MapTileService.Problem => MapTilesAnswers.wire(tile)
     case basemap: Basemap.Problem     => BasemapAnswers.wire(basemap)
     case job: Job.Problem             => JobsAnswers.wire(job)
@@ -1274,6 +1276,29 @@ object ServerAnswers:
           WireProblem.Case("Undeclared"),
           WireProblem.Text("the settings file names a key under histmersion that is no setting")
         )
+
+  private def lint(problem: CheckPlan.Problem): WireProblem =
+    val (kind, message) = problem match
+      case CheckPlan.Problem.Unknown(asked, known) =>
+        (
+          WireProblem.Case("Unknown"),
+          text(
+            s"unknown lint rule(s): ${asked.map(_.shown).mkString(", ")} — known rules: ${known.map(_.shown).mkString(", ")}"
+          )
+        )
+      case CheckPlan.Problem.Unserved(rules) =>
+        (
+          WireProblem.Case("Unserved"),
+          text(s"lint rule(s) registered but not yet served by their owner: ${rules.map(_.shown).mkString(", ")}")
+        )
+      case CheckPlan.Problem.Unregistered(owner, rule) =>
+        (
+          WireProblem.Case("Unregistered"),
+          text(s"the owner ${owner.shown} serves the lint rule ${rule.shown} without registering it")
+        )
+      case CheckPlan.Problem.Unanswered(rule) =>
+        (WireProblem.Case("Unanswered"), text(s"the owner of the lint rule ${rule.shown} did not report it"))
+    entry(WireProblem.Group("lint"), kind, message)
 
   private def worklist(problem: Worklist.Problem): WireProblem =
     val (kind, text) = problem match

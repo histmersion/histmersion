@@ -5,6 +5,7 @@ import api.basemap.BasemapOperations
 import api.catalogue.periods.PeriodsOperations
 import api.catalogue.places.PlacesOperations
 import api.data.backup.BackupOperations
+import api.data.checks.LintOperations
 import api.data.credits.CreditOperations
 import api.data.exchange.{BundleOperations, MergeOperations}
 import api.data.maintenance.MaintenanceOperations
@@ -67,7 +68,7 @@ object CatalogueRendering:
         MaintenanceOperations
       ) ++ of(
         StorageOperations
-      ) ++ of(
+      ) ++ of(LintOperations) ++ of(
         LibraryOperations
       ) ++ of(
         SearchOperations

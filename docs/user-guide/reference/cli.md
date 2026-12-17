@@ -97,6 +97,12 @@ reads the log file with `--from file` in place of `--file`. `histmersion log pro
 prints every step of the trace a problem was raised in, oldest first, as
 `GET /api/problems/{id}` does. Reading the log needs the settings-read permission.
 
+On `next`, `histmersion lint [--rule <name>]...` prints the corpus report of
+`GET /api/lint`, and `histmersion lint fix [--rule <name>]...` applies the safe repairs of
+`POST /api/lint/fix` and prints what it did. `lint fix` makes one bounded pass; run it
+again while it reports sources still stale. The `--fix`, `--article`, `--source` and
+`--file` flags of the combined command are not offered yet.
+
 On `next`, `histmersion lint source --citekey <key>` reports formatting issues in
 a source's summary and notes. `histmersion fix source format --citekey <key>`
 applies safe repairs and reports what remains. Both support `--json`. Source

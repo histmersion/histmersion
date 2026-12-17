@@ -115,6 +115,7 @@ final class McpSuite extends FunSuite:
         "vacuum",
         "maintenance_status",
         "data_storage",
+        "lint",
         "get_source",
         "passages",
         "export_source",
@@ -254,6 +255,7 @@ final class McpSuite extends FunSuite:
         "merge_apply_status",
         "maintenance_status",
         "data_storage",
+        "lint",
         "log"
       )
     )

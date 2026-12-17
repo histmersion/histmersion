@@ -5,13 +5,20 @@ import domain.kernel.database.Transactor
 import domain.kernel.grant.Granted
 import domain.kernel.problem.Problems
 import domain.library.LibraryState
+import domain.library.citations.Edge
 import domain.library.formatting.Format
 import domain.library.sources.{Body, SourceService}
 import util.database.SharedState
 
 trait CheckService:
   def report(rules: Vector[Check.Rule]): Either[Problems, Vector[Check]]
-  def fix(using Granted.LibraryWrite): Either[Problems, Check.Fixed]
+  def resolve(using Granted.LibraryWrite): Either[Problems, Edge.Count]
+  def reindex(using Granted.LibraryWrite): Either[Problems, Check.Reindexed]
+  def fix(using Granted.LibraryWrite): Either[Problems, Check.Fixed] =
+    for
+      resolved <- resolve
+      reindexed <- reindex
+    yield Check.Fixed(resolved = resolved, reindexed = reindexed)
 
 object CheckService:
   final case class Site(
@@ -27,38 +34,37 @@ object CheckService:
   private def reported(shelf: Shelf, rules: Vector[Check.Rule], site: Site): Vector[Check] =
     rules.map(rule => Check(rule, shelf.found(rule, site.suggestions, site.parser)))
 
-  private def fixed(site: Site, shelf: () => Either[Problems, Shelf])(using
+  private def reindexed(site: Site, shelf: Either[Problems, Shelf])(using
       Granted.LibraryWrite
-  ): Either[Problems, Check.Fixed] =
-    for
-      resolved <- site.sources.resolve(Check.fixer)
-      stale <- shelf().map(_.unindexed)
-    yield
+  ): Either[Problems, Check.Reindexed] =
+    shelf.map(_.unindexed).map { stale =>
       val batch = Shelf.budgeted(stale, site.budget)
       val written = batch.flatMap(scanned => site.sources.reindexed(scanned.citekey).toOption)
-      Check.Fixed(
-        resolved = resolved,
-        reindexed = Check.Reindexed(
-          sources = Check.Count.of(written.size),
-          chunks = Check.Count.of(written.map(_.chunks.size).sum),
-          remaining = Check.Count.of(stale.size - batch.size)
-        )
+      Check.Reindexed(
+        sources = Check.Count.of(written.size),
+        chunks = Check.Count.of(written.map(_.chunks.size).sum),
+        remaining = Check.Count.of(stale.size - batch.size)
       )
+    }
 
   final private class Implementation(transactor: Transactor, repository: Check.Repository, site: Site)
       extends CheckService:
     def report(rules: Vector[Check.Rule]): Either[Problems, Vector[Check]] =
       transactor.read(repository.shelf).map(shelf => reported(shelf, rules, site))
 
-    def fix(using Granted.LibraryWrite): Either[Problems, Check.Fixed] =
-      fixed(site, () => transactor.read(repository.shelf))
+    def resolve(using Granted.LibraryWrite): Either[Problems, Edge.Count] = site.sources.resolve(Check.fixer)
+
+    def reindex(using Granted.LibraryWrite): Either[Problems, Check.Reindexed] =
+      reindexed(site, transactor.read(repository.shelf))
 
   final class InMemory(state: SharedState[LibraryState], site: Site) extends CheckService:
     def report(rules: Vector[Check.Rule]): Either[Problems, Vector[Check]] =
       Right(reported(shelved(state.get()), rules, site))
 
-    def fix(using Granted.LibraryWrite): Either[Problems, Check.Fixed] =
-      fixed(site, () => Right(shelved(state.get())))
+    def resolve(using Granted.LibraryWrite): Either[Problems, Edge.Count] = site.sources.resolve(Check.fixer)
+
+    def reindex(using Granted.LibraryWrite): Either[Problems, Check.Reindexed] =
+      reindexed(site, Right(shelved(state.get())))
 
   private def shelved(library: LibraryState): Shelf =
     Shelf(

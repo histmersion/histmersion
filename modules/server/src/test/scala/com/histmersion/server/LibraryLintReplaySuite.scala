@@ -1,17 +1,12 @@
 package com.histmersion
 package server
 
-import api.library.checks.Check as WireCheck
-import domain.kernel.grant.Granted
-import domain.kernel.principal.Principal
-import domain.library.checks.{CheckControllers, CheckService, PostgresCheckRepository}
-import domain.library.formatting.MarkdownParser
 import domain.library.oracle.LibraryOracle
 import util.database.{Database, Instance, TestDatabase}
 import util.database.Sql.{rows, written}
 
 import com.augustnagro.magnum.{sql, Frag}
-import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString}
+import com.github.plokhotnyuk.jsoniter_scala.core.readFromString
 import hearth.kindlings.jsoniterjson.{Json, JsonObject}
 import hearth.kindlings.jsoniterjson.codec.JsonCodec
 import munit.FunSuite
@@ -35,26 +30,13 @@ final class LibraryLintReplaySuite extends FunSuite:
       }
       .toMap
 
-  private def library: Set[String] = WireCheck.Rule.values.map(rule => wireWord(rule)).toSet
-
-  private def wireWord(rule: WireCheck.Rule): String =
-    writeToString(rule).stripPrefix("\"").stripSuffix("\"")
-
   private def notYet: Map[String, String] = Map(
-    "finding-geocode" -> "the places' rules over findings (catalogue, S6a/M6) through M8's runner",
-    "finding-unplaced" -> "the places' rules over findings (catalogue, S6a/M6) through M8's runner",
-    "finding-placeholder" -> "the places' rules over findings (catalogue, S6a/M6) through M8's runner",
-    "place-kind" -> "the places' own rules (catalogue, M6)",
-    "place-grid-point" -> "the places' own rules (catalogue, M6)",
-    "place-imported-point-area" -> "the places' own rules (catalogue, M6)",
-    "dangling-article-links" -> "research's rules (M5)",
-    "article-filler" -> "research's rules (M5)",
-    "article-uncited-paragraph" -> "research's rules (M5)",
-    "article-thin-summary" -> "research's rules (M5)",
-    "article-critique-pairing" -> "research's rules (M5)",
-    "article-markdown" -> "research's rules (M5)",
-    "media-licence" -> "media's rule (M7)",
-    "event-correction-conflict" -> "the events' rule (catalogue, M6)"
+    "finding-geocode" -> "the places' rules over findings: S11's remaining catalogue adapters",
+    "finding-unplaced" -> "the places' rules over findings: S11's remaining catalogue adapters",
+    "finding-placeholder" -> "the places' rules over findings: S11's remaining catalogue adapters",
+    "place-kind" -> "the places' own rules: S11's remaining catalogue adapters",
+    "place-grid-point" -> "the places' own rules: S11's remaining catalogue adapters",
+    "place-imported-point-area" -> "the places' own rules: S11's remaining catalogue adapters"
   )
 
   private def parsed(text: String): Json =
@@ -88,54 +70,26 @@ final class LibraryLintReplaySuite extends FunSuite:
       .send(backend)
     (answer.code.code, answer.body.merge)
 
-  private def controllers(database: Database): CheckControllers =
-    CheckControllers(
-      CheckService(
-        transactor = database.transactor,
-        repository = PostgresCheckRepository(),
-        site = CheckService.Site(
-          sources = LibraryOracleServer.stored(database),
-          suggestions = LibraryOracleServer.checks.suggestions,
-          budget = LibraryOracleServer.settings.reindexChars,
-          parser = MarkdownParser.tables
-        )
-      )
-    )
+  private def served(backend: SyncBackend, port: Int, method: Method, path: String): (Int, String) =
+    val answer = basicRequest.method(method, Uri.unsafeParse(s"http://127.0.0.1:$port$path")).send(backend)
+    (answer.code.code, answer.body.merge)
 
-  private def reported(checks: CheckControllers, answers: OracleAnswer, master: String): Vector[String] =
-    val ours = checks
-      .reports(WireCheck.Limit(50))
-      .fold(problems => fail(problems.toString), identity)
-      .map(check => answers.tool(laid(parsed(writeToString(check)))))
-    val theirs = masterRules(master).filter(rule => word(rule).exists(library.contains)).map(laid)
-    val unread = masterRules(master).flatMap(word).filterNot(library.contains).filterNot(notYet.contains)
-    unread.map(rule => s"master's rule $rule is neither the library's nor recorded as not yet") ++
-      Option.when(ours != theirs)(s"--- master\n${theirs.mkString("\n")}\n--- next\n${ours.mkString("\n")}").toVector
+  private def reported(backend: SyncBackend, port: Int, answers: OracleAnswer, master: String): Vector[String] =
+    val (status, body) = served(backend, port, Method.GET, "/api/lint")
+    val ours = field(parsed(body), "rules").flatMap(_.asArray).fold(Vector.empty)(_.toVector)
+    val names = ours.flatMap(word).toSet
+    val theirs = masterRules(master).filter(rule => word(rule).exists(names.contains)).map(laid)
+    val unread = masterRules(master).flatMap(word).filterNot(names.contains).filterNot(notYet.contains)
+    val mine = ours.map(rule => answers.tool(laid(rule)))
+    Option.when(status != 200)(s"GET /api/lint answered $status: $body").toVector ++
+      unread.map(rule => s"master's rule $rule is neither served nor recorded as not yet") ++
+      Option.when(mine != theirs)(s"--- master\n${theirs.mkString("\n")}\n--- next\n${mine.mkString("\n")}").toVector
 
-  private def fixed(checks: CheckControllers, master: String): Option[String] =
-    val ours =
-      checks.fix(using Granted.LibraryWrite(Principal.Local)).fold(problems => fail(problems.toString), identity)
-    val kept = Set("applied", "edgesResolved", "sourcesReindexed", "chunksWritten", "remaining")
-    val theirs = parsed(master.stripPrefix("200 ")) match
-      case Json.Obj(fields) =>
-        Json.Obj(
-          JsonObject(
-            fields.fields
-              .filter((key, _) => kept.contains(key))
-              .map {
-                case ("applied", Json.Arr(lines)) =>
-                  "applied" -> Json.Arr(
-                    lines.filter(line =>
-                      line.asString.exists(text => text.startsWith("resolve-edges:") || text.startsWith("reindex:"))
-                    )
-                  )
-                case other => other
-              }
-          )
-        )
-      case other => other
-    val mine = laid(parsed(writeToString(ours)))
-    Option.when(mine != laid(theirs))(s"the safe fixes\n--- master\n${laid(theirs)}\n--- next\n$mine")
+  private def fixed(backend: SyncBackend, port: Int, master: String): Option[String] =
+    val (status, body) = served(backend, port, Method.POST, "/api/lint/fix")
+    val mine = laid(parsed(body))
+    val theirs = laid(parsed(master.stripPrefix("200 ")))
+    Option.when(status != 200 || mine != theirs)(s"the safe fixes ($status)\n--- master\n$theirs\n--- next\n$mine")
 
   private def projected(table: String): Frag = table match
     case "source_chunks" => sql"SELECT to_jsonb(x)::text FROM (SELECT citekey, ord, heading FROM source_chunks) x"
@@ -199,14 +153,14 @@ final class LibraryLintReplaySuite extends FunSuite:
             )
           )
           val answers = OracleAnswer(named(database))
-          val checks = controllers(database)
           val before = collection
             .find(_.name == "every rule")
             .fold(Vector("lint.txt has no step \"every rule\""))(every =>
-              reported(checks, answers, every.answer).map(problem => s"every rule: $problem")
+              reported(client, port, answers, every.answer).map(problem => s"every rule: $problem")
             )
-          val fixes = fixed(checks, sections("the safe fixes")).toVector
-          val after = reported(checks, answers, sections("every rule after")).map(p => s"every rule after: $p")
+          val fixes = fixed(client, port, sections("the safe fixes")).toVector
+          val after =
+            reported(client, port, answers, sections("every rule after")).map(p => s"every rule after: $p")
           val rows = tables.flatMap { table =>
             val ours = dumped(database, answers, table)
             Option.when(!masterRows(table).contains(ours))(

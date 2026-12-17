@@ -158,6 +158,22 @@ relations that its dedicated role may read. Personal tables and the write log ar
 excluded. If the dedicated role cannot be provisioned or reached, both operations
 answer 503 with group `query`, case `RoleUnavailable`.
 
+On `next`, `GET /api/lint` runs the corpus lint through every owner's registered rules
+(library, research, catalogue, media) in the registered report order. It requires
+`settings.read` plus the four areas' read permissions (`library.read`, `research.read`,
+`catalogue.read`, `media.read`). Each repeated `rule` names one rule; names ignore case and
+surrounding blanks, come back in the order asked and once each, and none means every rule
+served. An unknown name answers 400 (group `lint`, case `Unknown`) listing every unknown
+and every known name. A registered rule whose owner does not serve it yet answers 503
+(case `Unserved`); today these are `finding-geocode`, `finding-unplaced`,
+`finding-placeholder`, `place-kind`, `place-grid-point` and `place-imported-point-area`,
+and the default report leaves them out. `count` is always the true total and `items` lists
+at most `lint.max-items`. `POST /api/lint/fix` requires `settings.write`, `library.write`,
+`research.write` and `catalogue.write`; it runs the every-call repairs
+(`unresolved-short-citekeys`, then `stale-chunks`) and, by rank, those of the rules named;
+an unknown name selects nothing. The answer carries every counter, zero when untouched.
+`POST /api/lint/markdown` is not served on `next` yet.
+
 On `next`, `GET /api/sources/{citekey}/lint` requires `library.read` and reports
 formatting issues in the source's summary and notes. `POST /api/sources/{citekey}/lint/fix`
 requires `library.write`, applies safe repairs, and returns the remaining issues and
