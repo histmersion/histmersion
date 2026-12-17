@@ -15,6 +15,7 @@ enum DatabaseProblem extends Problem derives CanEqual:
   case Unreadable(table: Schema.Table, column: Schema.Column)
   case UnregisteredMaintenanceTable(table: Schema.Table)
   case MissingMaintenanceTable(table: Schema.Table)
+  case MissingStatistics
 
   def outcome: Outcome = this match
     case Unreachable(_, _)               => Outcome.Unreachable
@@ -28,3 +29,4 @@ enum DatabaseProblem extends Problem derives CanEqual:
     case Unreadable(_, _)                => Outcome.Fault
     case UnregisteredMaintenanceTable(_) => Outcome.Refused
     case MissingMaintenanceTable(_)      => Outcome.NotFound
+    case MissingStatistics               => Outcome.Fault
