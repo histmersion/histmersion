@@ -28,9 +28,9 @@ final class PostgresCandidateRepository extends Candidate.Repository:
         found_by, state, first_seen, last_seen, creator)
       VALUES (${candidate.goal}, ${candidate.doi}, ${candidate.title}, ${candidate.year}::integer, ${candidate.authors},
         ${candidate.venue}, ${candidate.abstractText}, $open, ${candidate.arxivId}, ${candidate.foundBy},
-        ${Candidate.State.New.wire}, ${candidate.firstSeen}, ${candidate.lastSeen}, ${StoredCreator.written(
+        ${Candidate.State.New.wire}, ${candidate.firstSeen}, ${candidate.lastSeen}, ${StoredCreator.column(
         candidate.creator
-      )}::jsonb)
+      )})
       ON CONFLICT (goal, doi) DO UPDATE SET last_seen = EXCLUDED.last_seen,
         found_by = ARRAY(SELECT DISTINCT found COLLATE "C" FROM unnest(source_candidates.found_by || EXCLUDED.found_by) found ORDER BY found COLLATE "C"),
         abstract = coalesce(source_candidates.abstract, EXCLUDED.abstract), is_oa = source_candidates.is_oa OR EXCLUDED.is_oa
@@ -63,9 +63,9 @@ final class PostgresCandidateRepository extends Candidate.Repository:
   def record(watch: Candidate.Watch)(using WriteTx): Either[Problems, Candidate.Watch] =
     sql"""WITH upserted AS (INSERT INTO candidate_watches (goal, kind, subject, index_name, watermark, last_run, last_error, last_found, creator)
       VALUES (${watch.key.goal}, ${watch.key.kind.wire}, ${watch.key.subject}, ${watch.key.index}, ${watch.watermark},
-        ${watch.lastRun}, ${WatchRow.written(watch.lastError)}::jsonb, ${watch.lastFound}, ${StoredCreator.written(
+        ${watch.lastRun}, ${WatchRow.written(watch.lastError)}::jsonb, ${watch.lastFound}, ${StoredCreator.column(
         watch.creator
-      )}::jsonb)
+      )})
       ON CONFLICT (goal, kind, subject, index_name) DO UPDATE SET
         watermark = coalesce(EXCLUDED.watermark, candidate_watches.watermark), last_run = EXCLUDED.last_run,
         last_error = EXCLUDED.last_error, last_found = EXCLUDED.last_found

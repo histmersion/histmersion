@@ -88,7 +88,7 @@ final class PostgresAssessmentRepository extends AssessmentService.Repository:
                   creator)
                 VALUES (${record.citekey}, $checked, $retracted,
                   ${StoredNotices.written(record.notices, record.updates)}::jsonb, ${record.citedBy},
-                  ${record.influential}, ${record.verdict.wire}, ${StoredCreator.written(creator)}::jsonb)
+                  ${record.influential}, ${record.verdict.wire}, ${StoredCreator.column(creator)})
                 ON CONFLICT (citekey) DO UPDATE SET checked_at = EXCLUDED.checked_at, retracted = EXCLUDED.retracted,
                   notices = EXCLUDED.notices, cited_by = EXCLUDED.cited_by, influential = EXCLUDED.influential,
                   verdict = EXCLUDED.verdict""".update.written

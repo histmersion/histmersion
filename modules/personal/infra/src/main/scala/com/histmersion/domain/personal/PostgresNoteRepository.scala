@@ -1,15 +1,17 @@
-package com.histmersion.domain.personal
+package com.histmersion
+package domain.personal
+
+import domain.kernel.database.{ReadTx, WriteTx}
+import domain.kernel.entity.Id
+import domain.kernel.problem.Problems
+import domain.personal.stored.{Malformed, NoteRow, StoredOwner, TargetColumns}
+import kernel.boundary.db.NewtypeDb.given
+import util.database.Schema
+import util.database.Sql.{rows, written}
+import util.database.stored.StoredCreator
+import util.nonempty.NonEmptyVector
 
 import com.augustnagro.magnum.sql
-import com.histmersion.domain.kernel.database.{ReadTx, WriteTx}
-import com.histmersion.domain.kernel.entity.Id
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.domain.personal.stored.{Malformed, NoteRow, StoredOwner, TargetColumns}
-import com.histmersion.kernel.boundary.db.NewtypeDb.given
-import com.histmersion.util.database.Schema
-import com.histmersion.util.database.Sql.{rows, written}
-import com.histmersion.util.database.stored.StoredCreator
-import com.histmersion.util.nonempty.NonEmptyVector
 
 final class PostgresNoteRepository extends Note.Repository:
   def live(owner: Personal.Owner)(using ReadTx): Either[Problems, Vector[Note]] =
@@ -36,7 +38,7 @@ final class PostgresNoteRepository extends Note.Repository:
             VALUES (${note.id}, $owner, ${columns.kind}, ${columns.key}, ${columns.uid}, ${note.shown},
                     ${columns.latitude}, ${columns.longitude}, ${columns.start}, ${columns.end}, ${note.body},
                     ${note.origin}, ${note.created}, ${note.updated},
-                    ${StoredCreator.written(note.creator)}::jsonb)""".update.written
+                    ${StoredCreator.column(note.creator)})""".update.written
     )
 
   def edit(note: Note, read: Personal.Time)(using WriteTx): Either[Problems, Note] =

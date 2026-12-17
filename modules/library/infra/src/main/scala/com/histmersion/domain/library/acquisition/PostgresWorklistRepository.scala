@@ -42,7 +42,7 @@ final class PostgresWorklistRepository extends Worklist.Repository:
     sql"""WITH inserted AS (INSERT INTO queue_items (list, text, topic, status, reason, created_at, done_at, goal_slug,
         created_job, creator, actor)
       VALUES (${WorklistRow.acquire}, ${item.text}, ${item.topic}, ${item.status.wire}, ${item.reason},
-        ${item.created}, ${item.done}, ${item.goal}, ${item.createdBy}, ${StoredCreator.written(item.creator)}::jsonb,
+        ${item.created}, ${item.done}, ${item.goal}, ${item.createdBy}, ${StoredCreator.column(item.creator)},
         ${item.actor.map(
         _.wire
       )}) RETURNING ${WorklistRow.columns}) SELECT ${WorklistRow.columns} FROM inserted ORDER BY id"""
