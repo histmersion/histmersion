@@ -1,7 +1,9 @@
-package com.histmersion.web.kernel.request
+package com.histmersion
+package web.kernel.request
 
-import com.histmersion.api.kernel.SessionToken
-import com.histmersion.api.kernel.operation.Command
+import api.kernel.SessionToken
+import api.kernel.operation.Command
+
 import munit.FunSuite
 
 final class FetcherSuite extends FunSuite:
@@ -14,6 +16,13 @@ final class FetcherSuite extends FunSuite:
     )
     assertEquals(Fetcher.proving(Call.to(Command.Method.Delete), token).length, 1)
     assertEquals(Fetcher.proving(Call.to(Command.Method.Get), token), Vector.empty)
+
+  test("a change from the page is attributed to the person via the web page, a read is not"):
+    assertEquals(
+      Fetcher.attributed(Call.to(Command.Method.Patch)),
+      Vector("X-Histmersion-Creation" -> """{"via":"web"}""")
+    )
+    assertEquals(Fetcher.attributed(Call.to(Command.Method.Get)), Vector.empty)
 
   test("a page that was given no session sends no token"):
     assertEquals(Fetcher.proving(Call.to(Command.Method.Post), None), Vector.empty)

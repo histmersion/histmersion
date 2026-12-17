@@ -1,9 +1,13 @@
-package com.histmersion.web.kernel.request
+package com.histmersion
+package web.kernel.request
 
-import com.histmersion.api.kernel.{ApiKey, BuildId, SessionToken}
-import com.histmersion.api.kernel.operation.Command
+import api.kernel.{ApiKey, BuildId, SessionToken}
+import api.kernel.creator.Creation
+import api.kernel.operation.Command
+
 import com.raquo.laminar.api.L.EventStream
 import org.scalajs.dom.{fetch, Headers, HttpMethod, RequestCredentials, RequestInit, Response}
+
 import scala.scalajs.js.Promise
 
 trait Fetcher:
@@ -24,10 +28,14 @@ object Fetcher:
     if call.method == Command.Method.Get then Vector.empty
     else session.toVector.map(token => SessionToken.header -> SessionToken.written(token))
 
+  def attributed(call: Call): Vector[(String, String)] =
+    if call.method == Command.Method.Get then Vector.empty
+    else Vector(Creation.Requested.header -> Creation.Requested(createdBy = None, via = Some(Creation.Via.Web)).written)
+
   def opening: Call = Call.to(Command.Method.Post).segment(ApiKey.opening)
 
   final private class Browser(build: PageBuild, session: Option[SessionToken]) extends Fetcher:
-    def send(call: Call): EventStream[Answer] = exchange(call, proving(call, session))
+    def send(call: Call): EventStream[Answer] = exchange(call, proving(call, session) ++ attributed(call))
 
     def open(key: ApiKey): EventStream[Answer] = exchange(opening, Vector(ApiKey.bearer(key)))
 
