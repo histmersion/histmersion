@@ -42,17 +42,78 @@ final class FileProjection(
 
   private def notes(invocation: Invocation, listing: Command.Listing): Either[FileProjection.Failure, Exit] =
     invocation.command.projection.flatMap(_.files) match
-      case None =>
-        local(Fields.projected(invocation, files))
-          .flatMap(prepared => local(ActionProjection(listing).projected(original = invocation, prepared = prepared)))
-          .map(exchange.show)
+      case None                                                                     => sent(invocation, listing)
       case Some(Projection.Files.Import(_, _, _, _, _)) if invocation.body.nonEmpty => Right(exchange.show(invocation))
-      case Some(Projection.Files.Import(target, note, mode, follow, identity))      =>
+      case Some(Projection.Files.Seed(_, _, _, _)) if invocation.body.nonEmpty      => Right(exchange.show(invocation))
+      case Some(Projection.Files.Seed(sources, directory, resolve, articles))       =>
+        invocation.captures.headOption.filter(files.directory) match
+          case None       => sent(invocation, listing)
+          case Some(path) =>
+            seeded(
+              invocation,
+              listing,
+              path,
+              sources = sources,
+              directory = directory,
+              resolve = resolve,
+              articles = articles
+            )
+      case Some(Projection.Files.Import(target, note, mode, follow, identity)) =>
         imported(invocation, listing, target = target, note = note, mode = mode, follow = follow, identity = identity)
       case Some(Projection.Files.Export(index, placement, note)) =>
         exported(invocation, listing, index, placement, note)
       case Some(Projection.Files.Mirror(render)) =>
         mirrored(invocation, listing, render)
+
+  private def sent(invocation: Invocation, listing: Command.Listing): Either[FileProjection.Failure, Exit] =
+    local(Fields.projected(invocation, files))
+      .flatMap(prepared => local(ActionProjection(listing).projected(original = invocation, prepared = prepared)))
+      .map(exchange.show)
+
+  private def seeded(
+      invocation: Invocation,
+      listing: Command.Listing,
+      path: String,
+      sources: Vector[Command.Word],
+      directory: Command.Segment.Text,
+      resolve: Vector[Command.Word],
+      articles: Vector[Command.Word]
+  ): Either[FileProjection.Failure, Exit] =
+    val trimmed = path.stripSuffix("/")
+    val named = directory.spelled
+    val below = s"$trimmed/$named"
+    val (notes, root) =
+      if files.directory(below) then (below, Some(trimmed))
+      else if trimmed.split('/').lastOption.contains(named) then
+        (
+          trimmed,
+          Some(trimmed.dropRight(named.length).stripSuffix("/")).map(parent => if parent.isEmpty then "/" else parent)
+        )
+      else (trimmed, None)
+    val forced = invocation.query.filter(_ == ("force" -> "true"))
+    def each(words: Vector[Command.Word], folder: String): Either[FileProjection.Failure, Exit] =
+      command(listing, words).flatMap { target =>
+        target.projection.flatMap(_.files) match
+          case Some(Projection.Files.Import(into, note, mode, follow, identity)) =>
+            imported(
+              Invocation(target, Vector(folder), forced, None, invocation.output),
+              listing,
+              target = into,
+              note = note,
+              mode = mode,
+              follow = follow,
+              identity = identity
+            )
+          case _ =>
+            Left(FileProjection.Failure(s"${words.map(_.spelled).mkString(" ")} reads no note files", Exit.Fault))
+      }
+    console.line(s"seeding notes from $notes on this machine")
+    for
+      noted <- each(sources, notes)
+      unify <- command(listing, resolve)
+      unified = exchange.show(Invocation(unify, Vector.empty, Vector.empty, None, invocation.output))
+      written <- root.fold[Either[FileProjection.Failure, Exit]](Right(Exit.Done))(each(articles, _))
+    yield Vector(noted, unified, written).find(_ != Exit.Done).getOrElse(Exit.Done)
 
   private def command(listing: Command.Listing, words: Vector[Command.Word]): Either[FileProjection.Failure, Command] =
     local(

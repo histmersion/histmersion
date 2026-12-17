@@ -73,6 +73,7 @@ import util.plugins.guard.PluginCall
 import util.runtime.Graph
 import util.runtime.Request
 import util.settings.{Access, Restarter, Setting, Write}
+import util.storage.{Location, StorageProblem}
 
 import sttp.tapir.{Codec, CodecFormat, DecodeResult}
 
@@ -348,6 +349,36 @@ final class ServerAnswers extends Answers:
         Sentence.unreadable(table, column)
       )
     case lint: CheckPlan.Problem      => ServerAnswers.lint(lint)
+    case SeedControllers.Problem.Unconfigured =>
+      ServerAnswers.entry(
+        WireProblem.Group("seed"),
+        WireProblem.Case("Unconfigured"),
+        WireProblem.Text("the server has no corpus folder: set histmersion.corpus.dir (HISTMERSION_CORPUS_DIR)")
+      )
+    case SeedControllers.Problem.Outside =>
+      ServerAnswers.entry(
+        WireProblem.Group("seed"),
+        WireProblem.Case("Outside"),
+        WireProblem.Text("the folder is not inside the server's corpus folder")
+      )
+    case StorageProblem.Absent(Location.CorpusFolder, root) =>
+      ServerAnswers.entry(
+        WireProblem.Group("storage"),
+        WireProblem.Case("Absent"),
+        ServerAnswers.text(s"not a directory on the server: ${root.shown}")
+      )
+    case StorageProblem.Missing(Location.CorpusFolder, key) =>
+      ServerAnswers.entry(
+        WireProblem.Group("storage"),
+        WireProblem.Case("Missing"),
+        ServerAnswers.text(s"not on the server: ${key.shown}")
+      )
+    case StorageProblem.NotADirectory(Location.CorpusFolder, key) =>
+      ServerAnswers.entry(
+        WireProblem.Group("storage"),
+        WireProblem.Case("NotADirectory"),
+        ServerAnswers.text(s"not a directory on the server: ${key.shown}")
+      )
     case tile: MapTileService.Problem => MapTilesAnswers.wire(tile)
     case basemap: Basemap.Problem     => BasemapAnswers.wire(basemap)
     case job: Job.Problem             => JobsAnswers.wire(job)

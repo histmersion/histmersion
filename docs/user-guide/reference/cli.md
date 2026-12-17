@@ -173,7 +173,14 @@ source note under `sources/<citekey>.md` and every article note under `<kind>/<s
 rendered by the same renderer as `export_source` and `article export`. A full export removes the
 notes of known old citekeys from `sources/` and nothing else; `--only <record>` (repeatable) writes
 just the named records and removes nothing. `histmersion mirror note <name> <record>` prints one
-mirror note. Both require settings-read permission. Queue files, `GOALS.md` and the per-kind
+mirror note. Both require settings-read permission.
+
+On the `next` server, `histmersion seed <dir>` imports a folder of notes. When `<dir>` is a folder on
+this machine, the CLI reads it like `histmersion import`: the source notes of `<dir>/sources` (or of
+`<dir>` itself), with their bodies and figures, then `edges resolve`, then the article notes of the
+folder around the sources. Otherwise the server seeds `<dir>` inside its corpus folder
+(`histmersion.corpus.dir`, `HISTMERSION_CORPUS_DIR`); with no `<dir>`, the whole corpus folder. A note
+older than its stored source is skipped unless `--force`. Queue files, `GOALS.md` and the per-kind
 directory options of master's `export` are not yet available.
 
 On the `next` server, `histmersion events` lists events. Use `--text siege` for

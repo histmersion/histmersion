@@ -20,4 +20,16 @@ object Root extends Newtype[String, Pure]:
     def orElse(fallback: Root): Root = if unwrap(root).trim.isEmpty then fallback else root
     def /(key: Key): Root = carry(Path.of(unwrap(root)).resolve(key.text).toString)
     def parent: Root = Option(Path.of(unwrap(root)).toAbsolutePath.getParent).fold(root)(path => carry(path.toString))
+    def confined(asked: Root): Option[Key] =
+      Option
+        .when(!unwrap(asked).contains('\u0000') && !unwrap(root).contains('\u0000')) {
+          val base = Path.of(unwrap(root)).toAbsolutePath.normalize
+          val target = base.resolve(unwrap(asked).trim).normalize
+          Option.when(target.startsWith(base)) {
+            val below = base.relativize(target)
+            Vector.range(0, below.getNameCount).map(below.getName(_).toString).filter(_.nonEmpty).mkString("/")
+          }
+        }
+        .flatten
+        .flatMap(text => Key.parsed(text).toOption)
   private[storage] def of(text: String): Root = carry(text)

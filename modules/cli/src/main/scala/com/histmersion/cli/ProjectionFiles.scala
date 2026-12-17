@@ -53,6 +53,8 @@ package cli {
           .left
           .map(_ => s"cannot complete download: $path")
       yield ()
+    override def directory(path: String): Boolean = mounted(path, create = false).isRight
+
     def prepare(directory: String): Either[String, Unit] = mounted(directory, create = true).map(_ => ())
 
     def read(path: String): Either[String, FileAccess.Note] =

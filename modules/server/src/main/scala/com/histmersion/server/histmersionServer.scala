@@ -1036,7 +1036,8 @@ import scala.jdk.CollectionConverters.*
                               ),
                               storageReports = FileStorageReports(
                                 Composition.dataRegistry,
-                                Vector(StorageReports.Target(Location.Basemap, basemapRoot)),
+                                Vector(StorageReports.Target(Location.Basemap, basemapRoot)) ++
+                                  ingest.corpus.dir.specified.map(StorageReports.Target(Location.CorpusFolder, _)),
                                 storageLimits,
                                 clock
                               ),
@@ -1221,6 +1222,7 @@ import scala.jdk.CollectionConverters.*
                               originals = originals,
                               ingestQueue = worker,
                               uploadLimit = ingest.limits.uploadBytes,
+                              corpus = ingest.corpus.dir.specified,
                               findings = FindingService(
                                 transactor = transactor,
                                 repository = PostgresFindingRepository(),

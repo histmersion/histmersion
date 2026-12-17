@@ -104,6 +104,12 @@ object Projection:
     )
     case Export(index: Vector[Command.Word], placement: Lookup, note: Note)
     case Mirror(render: Vector[Command.Word])
+    case Seed(
+        sources: Vector[Command.Word],
+        directory: Command.Segment.Text,
+        resolve: Vector[Command.Word],
+        articles: Vector[Command.Word]
+    )
 
   final case class Lookup(
       command: Vector[Command.Word],

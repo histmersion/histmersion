@@ -19,3 +19,15 @@ final class RootSuite extends FunSuite:
       Root.searchPath(Some(s"first$separator${separator}second$separator")),
       Vector(Root("first"), Root("second"))
     )
+
+  test("a requested folder is confined to the root: relative or absolute inside it, never outside"):
+    val root = Root("/corpus/wiki")
+    assertEquals(root.confined(Root("")), Some(Key.Root))
+    assertEquals(root.confined(Root("sources")), Some(Key("sources")))
+    assertEquals(root.confined(Root("sources/../sources/")), Some(Key("sources")))
+    assertEquals(root.confined(Root("/corpus/wiki/sources")), Some(Key("sources")))
+    assertEquals(root.confined(Root("/corpus/wiki")), Some(Key.Root))
+    assertEquals(root.confined(Root("../other")), None)
+    assertEquals(root.confined(Root("/corpus/wikis")), None)
+    assertEquals(root.confined(Root("/elsewhere")), None)
+    assertEquals(root.confined(Root("bad\u0000name")), None)

@@ -1,7 +1,8 @@
 package com.histmersion
 package server
 
-import api.library.LibraryOperations
+import api.library.{Citekey as WireCitekey, LibraryOperations}
+import api.library.notes.Seed
 import api.library.sources.{Import as WireImport, Imported as WireImported, Source as WireSource}
 import config.plugins.PluginsConfig
 import config.settings.Layers
@@ -26,6 +27,7 @@ import domain.media.assets.{
   Bytes,
   DisplayedPicture,
   DisplayService,
+  FigureHeader,
   MediaItem,
   MediaRole,
   Mime,
@@ -75,7 +77,7 @@ import sttp.model.Uri
 import sttp.tapir.server.netty.NettyConfig
 import sttp.tapir.server.netty.sync.NettySyncServer
 
-import java.time.Duration
+import java.time.{Duration, Instant}
 import java.util.Random
 import java.util.concurrent.atomic.AtomicReference
 
@@ -639,6 +641,104 @@ abstract class AssetServiceContract extends FunSuite:
           client.close()
           binding.stop()
       }
+    }
+
+  test("HTTP seed imports only inside the corpus folder, skips older notes unless forced and serves the figures"):
+    admitted() { world =>
+      given Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
+      val loopback = Access.Written("127.0.0.0/8").network.getOrElse(fail("no network"))
+      val note = Key("sources/zqfig2001_tell.md")
+      val older = Key("older/zqfig2001_tell.md")
+      val text = "---\ncitekey: zqfig2001_tell\ntitle: Seeded note\nmd_path: md/converted/paper.md\n---\nNotes."
+      val outcome = Files.temporary(Location.Scratch) {
+        val corpus = summon[Files]
+        val _ = loaded(corpus.write(note, Content.utf8(text)))
+        val _ = loaded(corpus.write(older, Content.utf8(text)))
+        val _ =
+          loaded(corpus.write(Key("md/converted/paper.md"), Content.utf8("# Seeded note\n![Map](figures/a%20b.png)\n")))
+        val _ = loaded(corpus.write(Key("md/converted/figures/a b.png"), Content.ofVector(Vector[Byte](1, 2, 3))))
+        val _ = loaded(corpus.write(Key("sources/notes.txt"), Content.utf8("not a note")))
+        val _ = loaded(corpus.touch(note, Instant.parse("2100-01-01T00:00:00Z")))
+        val _ = loaded(corpus.touch(older, Instant.parse("1970-01-02T00:00:00Z")))
+        val olderDirectory = corpus.path(Key("older")).shown
+        val boot = TestComposition(LibraryOracleServer.bundled, Vector(loopback), TestComposition.owner)
+        val base = boot.composition
+        val composition = boot.serving(
+          sources = world.sources,
+          findings = base.findings,
+          citations = base.citations,
+          storedAssets = Some(world.assets),
+          storedMediaTransactions = Some(world.transactions),
+          storedMedia = Some(world.reads),
+          corpus = Some(corpus.path(Key.Root))
+        )
+        Scope.supervisedWith(composition) {
+          val binding = summon[Scope].lendingWith(composition)(
+            NettySyncServer(composition.options, NettyConfig.default.eventLoopConfig(NettyConfig.EventLoopConfig.nio))
+              .host("127.0.0.1")
+              .port(0)
+              .addEndpoints(composition.served.toList)
+              .start()
+          )
+          val client = DefaultSyncBackend()
+          def seeded(body: String): (Int, String) =
+            val response = basicRequest
+              .post(Uri.unsafeParse(s"http://127.0.0.1:${binding.port}/api/seed"))
+              .contentType("application/json")
+              .body(body)
+              .send(client)
+            (response.code.code, response.body.fold(identity, identity))
+          def report(body: String): WireImported =
+            val (code, text) = seeded(body)
+            Assertions.assertEquals(code, 200, text)
+            readFromString[WireImported](text)
+          def read[A](result: Either[Problems, A]): A =
+            result.fold(problems => Assertions.fail(problems.toString), identity)
+          try
+            val first = report("""{"dir":"sources"}""")
+            Assertions.assertEquals(first.imported, WireImported.Count(1))
+            Assertions.assertEquals(first.failed, Vector.empty)
+            Assertions.assertEquals(read(world.sources.get(key)).title, Source.Title("Seeded note"))
+            Assertions.assertEquals(read(world.sources.scan(key)), Some(Body.Text("![Map](assets/a-b.png)")))
+            val file = basicRequest
+              .get(Uri.unsafeParse(s"http://127.0.0.1:${binding.port}/source/zqfig2001_tell/assets/a-b.png"))
+              .response(asByteArrayAlways)
+              .send(client)
+            Assertions.assertEquals(file.code.code, 200)
+            Assertions.assertEquals(file.body.toVector, Vector[Byte](1, 2, 3))
+            val stale = report(s"""{"dir":"$olderDirectory"}""")
+            Assertions.assertEquals(
+              (stale.imported, stale.skipped),
+              (WireImported.Count(0), Vector(WireCitekey("zqfig2001_tell")))
+            )
+            val forced = report("""{"dir":"older","force":true}""")
+            Assertions.assertEquals((forced.imported, forced.skipped), (WireImported.Count(1), Vector.empty))
+            val whole = report("{}")
+            Assertions.assertEquals(whole.imported, WireImported.Count(0))
+            Assertions.assertEquals(seeded("""{"dir":"../outside"}""")._1, 400)
+            Assertions.assertEquals(seeded("""{"dir":"/"}""")._1, 400)
+            Assertions.assertEquals(seeded("""{"dir":"missing"}""")._1, 404)
+            Assertions.assertEquals(seeded("""{"dir":"sources/notes.txt"}""")._1, 409)
+            Assertions.assertEquals(seeded("""{"dir":"sources","extra":1}""")._1, 400)
+          finally
+            client.close()
+            binding.stop()
+        }
+      }
+      assert(outcome.isRight, outcome.toString)
+      val unconfigured = SeedControllers(
+        None,
+        NoteYaml(),
+        FigureHeader,
+        Bytes.Limit(1024L),
+        world.notes,
+        world.sources,
+        ServerAnswers()
+      )
+      assertEquals(
+        unconfigured.seed(Seed(None, None)).left.map(_.toVector),
+        Left(Vector(SeedControllers.Problem.Unconfigured))
+      )
     }
 
   private def importedNote(

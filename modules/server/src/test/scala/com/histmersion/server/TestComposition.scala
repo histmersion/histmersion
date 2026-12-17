@@ -439,6 +439,7 @@ final case class TestComposition(
           snippet = TestComposition.searching.snippet.words
         )
       ),
+      corpus: Option[Root] = None,
       originals: Originals = StoredOriginals(
         originals = Files.inMemory(Location.IngestOriginals),
         acquired = Files.inMemory(Location.Spool)
@@ -751,6 +752,7 @@ final case class TestComposition(
       query = query,
       ingestQueue = queue,
       uploadLimit = ingest.limits.uploadBytes,
+      corpus = corpus,
       findings = findings,
       citations = citations,
       sourceArticles = sourceArticles,

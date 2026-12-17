@@ -288,7 +288,7 @@ object LibraryMarkdown:
     if found.isEmpty then Vector("_No former citekeys._")
     else found.map(alias => s"- `${alias.alias.shown}` → `${alias.citekey.shown}`")
 
-  private def imported(done: Source.Imported): Vector[String] =
+  private[library] def imported(done: Source.Imported): Vector[String] =
     Vector(
       s"imported ${done.imported.shown}, skipped ${done.skipped.size} (newer in DB), failed ${done.failed.size}, " +
         s"edges unified ${done.edgesResolved.shown}"

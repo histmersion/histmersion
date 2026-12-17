@@ -360,6 +360,15 @@ files to those records and empty `prune`. `GET /api/mirror/{name}/{record}` retu
 Markdown note, rendered by its owner; an unregistered name answers 404. There is no MCP tool; the
 CLI commands are `histmersion export <dir>` and `histmersion mirror note`.
 
+On the `next` server, `POST /api/seed` with `{dir?, force?}` imports every source note (`*.md`) of a
+folder inside the server's corpus folder (`histmersion.corpus.dir`), each with its body (`md_path`) and
+the figures beside it, then unifies the unresolved edges; it requires library-write and media-write
+permission. `dir` is relative to the corpus folder or an absolute path inside it; absent, the corpus
+folder itself. A folder outside it answers 400 `seed`/`Outside`, a missing one 404, an unconfigured
+corpus folder 503 `seed`/`Unconfigured`. A note older than its stored source is listed under
+`skipped` unless `force` is true; the answer is the note import's `{imported, failed, edgesResolved,
+skipped}`. There is no MCP tool; the CLI command is `histmersion seed`.
+
 **Errors.** Every endpoint fails the same way: the body is `{"problems": [{group, case, data, text}, …], "code"?}` —
 one or more problems, each with its group and case, its fields (`data`) and its English sentence (`text`) — and the
 status is the first problem's group's: 400 invalid input (a request body that is not a document of its format

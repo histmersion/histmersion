@@ -14,6 +14,9 @@ trait FileAccess:
   def binary(path: String)(produce: FileAccess.Binary^ => Either[String, Unit]): Either[String, Unit] =
     val _ = produce
     Left(s"binary file access unavailable: $path")
+  def directory(path: String): Boolean =
+    val _ = path
+    false
   def prepare(directory: String): Either[String, Unit]
   def read(path: String): Either[String, FileAccess.Note]
   def notes(directory: String, skip: Set[String]): Either[String, Vector[String]]

@@ -26,6 +26,7 @@ import api.library.acquisition.DiscoveryOperations
 import api.library.acquisition.{AcquireOperations, AcquisitionOperations, RecheckOperations, SweepOperations}
 import api.library.collections.CollectionsOperations
 import api.library.ingest.IngestOperations
+import api.library.notes.SeedOperations
 import api.library.query.QueryOperations
 import api.library.search.SearchOperations
 import api.log.LogOperations
@@ -266,7 +267,7 @@ import util.runtime.{Graph, Hot, Live, Plan, Scope}
 import util.settings.Setting
 import util.settings.{Access, Restarter, Roles, SettingsControllers, SettingsHandlers, SettingsService, SettingsSource}
 import util.settings.instance.{InstanceControllers, InstanceHandlers, InstanceInspections}
-import util.storage.Files
+import util.storage.{Files, Root}
 import util.storage.inspection.Measurement
 
 import hearth.kindlings.di.DI
@@ -365,6 +366,7 @@ final class Composition(
     val originals: Originals,
     val ingestQueue: Worker,
     val uploadLimit: Upload.Size,
+    val corpus: Option[Root],
     val findings: FindingService,
     val citations: CitationService,
     val sourceArticles: Articles,
@@ -585,6 +587,7 @@ final class Composition(
       registry.commands[MaintenanceOperations](MaintenanceOperations) ++
       registry.commands[StorageOperations](StorageOperations) ++
       registry.commands[MirrorOperations](MirrorOperations) ++
+      registry.commands[SeedOperations](SeedOperations) ++
       registry.commands[LibraryOperations](
         SourceFiles(Projection.Note.Size.lift.carried(assetLimit))
       ) ++
@@ -623,6 +626,7 @@ final class Composition(
       MaintenanceOperations.requirements ++
       StorageOperations.requirements ++
       MirrorOperations.requirements ++
+      SeedOperations.requirements ++
       LibraryOperations.requirements ++ IngestOperations.requirements ++
       SearchOperations.requirements ++
       QueryOperations.requirements ++
@@ -875,6 +879,9 @@ final class Composition(
   lazy val lintControllers: LintControllers = LintControllers(lintService, lintLimit)
   lazy val lintHandlers: CheckHandlers =
     CheckHandlers(lintControllers, LintSubjects(formatting, articleFormattingControllers, authorizer), authorizer)
+  lazy val seedControllers: SeedControllers =
+    SeedControllers(corpus, sourceNotes, figureMeasure, assetLimit, noteImports, sources, answers)
+  lazy val seedHandlers: SeedHandlers = SeedHandlers(seedControllers, authorizer)
   lazy val runner: CatalogueJobs = new CatalogueJobs(
     jobs = jobs,
     gazetteer = gazetteer,
@@ -1054,6 +1061,7 @@ final class Composition(
       registry.documented[StorageOperations](StorageOperations) ++
       registry.documented[MirrorOperations](MirrorOperations) ++
       registry.documented[LintOperations](LintOperations) ++
+      registry.documented[SeedOperations](SeedOperations) ++
       registry.documented[LibraryOperations](LibraryOperations) ++
       registry.documented[SearchOperations](SearchOperations) ++
       registry.documented[QueryOperations](QueryOperations) ++
@@ -1098,6 +1106,7 @@ final class Composition(
       admitted[StorageOperations](StorageOperations, storageHandlers) ++
       admitted[MirrorOperations](MirrorOperations, mirrorHandlers) ++
       admitted[LintOperations](LintOperations, lintHandlers) ++
+      admitted[SeedOperations](SeedOperations, seedHandlers) ++
       admitted[LibraryOperations](LibraryOperations, libraryHandlers) ++
       admitted[SearchOperations](SearchOperations, searchHandlers) ++
       admitted[QueryOperations](QueryOperations, queryHandlers) ++
@@ -1144,6 +1153,7 @@ final class Composition(
       registry.tools[StorageOperations](StorageOperations, Tool.Rendering.of(StorageOperations)) ++
       registry.tools[MirrorOperations](MirrorOperations, Tool.Rendering.of(MirrorOperations)) ++
       registry.tools[LintOperations](LintOperations, Tool.Rendering.of(LintOperations)) ++
+      registry.tools[SeedOperations](SeedOperations, Tool.Rendering.of(SeedOperations)) ++
       registry.tools[LibraryOperations](LibraryOperations, Tool.Rendering.of(LibraryOperations)) ++
       registry.tools[SearchOperations](SearchOperations, Tool.Rendering.of(SearchOperations)) ++
       registry.tools[QueryOperations](QueryOperations, Tool.Rendering.of(QueryOperations)) ++
