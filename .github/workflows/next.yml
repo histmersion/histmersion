@@ -73,19 +73,17 @@ jobs:
         run: |
           bash scripts/bundle/toolchain.sh install
           echo "JAVA_HOME=$(bash scripts/bundle/toolchain.sh path)" >> "$GITHUB_ENV"
-      - name: compile the CLI and the server and resolve their class paths, with sbt's full heap
-        run: sbt -batch "cli/Runtime/fullClasspathAsJars; server/Runtime/fullClasspathAsJars"
-      - name: sbt keeps 2 GB beside the native-image builder's 10 GB on the 16 GB runner
-        run: printf -- '-Xmx2g\n' > .jvmopts
-      - name: 8 GB of swap on the runner's scratch disk, so the builder's memory beyond its heap slows the build instead of killing the runner
+      - name: compile the CLI and the server and write their native-image commands; sbt exits before the builder starts
+        run: sbt --server -batch "cli/nativeImageCommand; server/nativeImageCommand"
+      - name: 4 GB of swap on the runner's scratch disk, as a margin for the builder's memory beyond its heap
         run: |
-          sudo fallocate -l 8G /mnt/native-swap
+          sudo fallocate -l 4G /mnt/native-swap
           sudo chmod 600 /mnt/native-swap
           sudo mkswap /mnt/native-swap
           sudo swapon /mnt/native-swap
           free -h
       - name: the hello CLI and server build as native images, capture-checked and with kernel-verified linked, and run
-        run: sbt -batch "cli/nativeHello; server/nativeHello"
+        run: scripts/enforcement/native-hello.sh histmersion histmersion-server
 
   build-canaries:
     runs-on: ubuntu-24.04

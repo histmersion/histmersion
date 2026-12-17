@@ -8,12 +8,19 @@ object NativeImage {
   val nativeImage = taskKey[Unit]("M-NATIVE: builds the part's native image with the active GraalVM")
   val nativeHello =
     taskKey[Unit]("M-NATIVE: builds the native image, runs it once with --self-check and fails unless it says hello")
+  val nativeImageCommand =
+    taskKey[File](
+      "M-NATIVE: writes the native-image command, one argument per line, so it can run after sbt exits"
+    )
+  private val nativeImageArguments =
+    taskKey[Seq[String]]("M-NATIVE: the native-image command line for the part")
+
+  val helloWord: String = "hello from the capture-checked native"
 
   private def binary(base: File, name: String): File = base / "target" / "native" / name
 
   def settings(name: String, mainClassName: String): Seq[Setting[?]] = Seq(
-    nativeImage := Def.uncached {
-      val log = streams.value.log
+    nativeImageArguments := Def.uncached {
       val converter = fileConverter.value
       val classpath = (Runtime / fullClasspathAsJars).value
         .map(entry => converter.toPath(entry.data).toString)
@@ -24,17 +31,27 @@ object NativeImage {
         sys.error(s"[M-NATIVE] no native-image beside the active JDK ($home): activate the pinned GraalVM")
       val out = binary((ThisBuild / baseDirectory).value, name)
       IO.createDirectory(out.getParentFile)
-      val command =
-        Seq(
-          tool.getAbsolutePath,
-          "--no-fallback",
-          "-J-Xmx10g",
-          "-cp",
-          classpath,
-          "-o",
-          out.getAbsolutePath,
-          mainClassName
-        )
+      Seq(
+        tool.getAbsolutePath,
+        "--no-fallback",
+        "-J-Xmx10g",
+        "-cp",
+        classpath,
+        "-o",
+        out.getAbsolutePath,
+        mainClassName
+      )
+    },
+    nativeImageCommand := Def.uncached {
+      val written = binary((ThisBuild / baseDirectory).value, name + ".command")
+      IO.writeLines(written, nativeImageArguments.value)
+      streams.value.log.info(s"[M-NATIVE] $name: command written to $written")
+      written
+    },
+    nativeImage := Def.uncached {
+      val log = streams.value.log
+      val command = nativeImageArguments.value
+      val out = binary((ThisBuild / baseDirectory).value, name)
       val exit = Process(command).!(ProcessLogger(line => log.info(line), line => log.warn(line)))
       if exit != 0 then sys.error(s"[M-NATIVE] native-image failed for $name (exit $exit)")
       log.info(s"[M-NATIVE] $name: ${out.length / 1024 / 1024} MiB")
@@ -43,8 +60,7 @@ object NativeImage {
       nativeImage.value
       val out = binary((ThisBuild / baseDirectory).value, name)
       val said = Process(Seq(out.getAbsolutePath, "--self-check")).!!
-      if !said.contains("hello from the capture-checked native") then
-        sys.error(s"[M-NATIVE] $name ran but did not say hello:\n$said")
+      if !said.contains(helloWord) then sys.error(s"[M-NATIVE] $name ran but did not say hello:\n$said")
       streams.value.log.info(s"[M-NATIVE] $name said: ${said.trim}")
     }
   )
