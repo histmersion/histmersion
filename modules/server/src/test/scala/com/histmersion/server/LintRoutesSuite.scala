@@ -134,6 +134,25 @@ final class LintRoutesSuite extends FunSuite:
       finally client.close()
     }
 
+  test("the memory twin reports what a write put in it, and a repeated safe fix changes nothing"):
+    posting() { send =>
+      val (put, written) =
+        send(Method.PUT, "/api/sources/zzlint2001_tags", """{"title":"Tagged","tags":["Bad Tag"],"year":2001}""")
+      assertEquals(put, 200, written)
+      val (status, body) = send(Method.GET, "/api/lint?rule=non-canonical-tag", "")
+      assertEquals(status, 200, body)
+      val rule = readFromString[Lint](body).rules
+      assertEquals(rule.map(_.count.shown), Vector("1"))
+      assertEquals(
+        rule.flatMap(_.items).map(item => s"${item.citekey.shown} ${item.detail.shown}"),
+        Vector("zzlint2001_tags tag 'Bad Tag' → 'bad_tag'")
+      )
+      val (first, once) = send(Method.POST, "/api/lint/fix", "")
+      val (second, twice) = send(Method.POST, "/api/lint/fix", "")
+      assertEquals((first, second), (200, 200), s"$once\n$twice")
+      assertEquals(readFromString[Lint.Fixed](twice), readFromString[Lint.Fixed](once))
+    }
+
   test("the lint tool answers master's Markdown for named rules, repairs first with fix, and checks one subject"):
     posting() { send =>
       val clean = mcp(send, """{"rules":["media-licence"]}""")

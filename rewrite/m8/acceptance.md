@@ -30,7 +30,7 @@ the named proof on the landed head; local evidence retains revision/limitations.
 | **S8** import/dry run | catalogue dispatch, production assembly and public operations implemented; 36 mixed-archive carried sections proved in §59; CI not run | 159 S8 sections remain unproved, including separate empty/incremental scenarios and complete file/global-row acceptance; coordinator twins retain rollback and refusal contracts |
 | **S9** apply/jobs/lifecycle | not started | all apply/ledger/home rows and follow-ups, backup-first/hash check/replan zero, concurrency/restart tests, valid lifecycle proof, write equivalence |
 | **S10** mirror/seed | generic mirror placement/traversal, library/research render ports, `GET /api/mirror` + note, CLI `export <dir>` with alias pruning; four source-note steps of `data/notes.txt` replayed byte-identical (articles notYet: replay setup fills summaries); local checks only | byte-identical notes and full tree/figure/meta output; real supported seed/import round trips, confinement/mtime/force/alias pruning and file equivalence |
-| **S11** lint/fixes | domain fixtures/test-side runners are partial proof boundaries | all 34 reports and eight safe-fix registrations through public runner, counters/final rows, WhenNamed/stale/idempotence/bounded-loop cases and combined dispatch |
+| **S11** lint/fixes | global service, public REST/MCP/CLI operations and 28 of 34 rules with 3 of 8 fixes served (§63); library and research lint answers replayed through the public endpoints; CI not run | all 34 reports and eight safe-fix registrations through public runner, counters/final rows, WhenNamed/stale/idempotence/bounded-loop cases and combined dispatch |
 | **S12** diagnostics/counts/storage | existing credit/storage/file-report foundation only | actual owner counts/physical sizes, complete storage report/data-tree, cache expiry/restore invalidation, budgets and two-twin cases |
 | **S13** complete equivalence | not run | all oracle steps, read/write/file comparisons, both backup/bundle cross-read directions, cache-off proofs, live-density budgets, native/architecture/required CI |
 
@@ -3995,3 +3995,53 @@ linked for the duration of the runs.
 | `scripts/enforcement/format-check.sh` | canary fails as required; every tracked source formatted |
 | `UseCarriedCreatorColumns.scala --self-test` | passes |
 | `ImportConventions.scala --check` | 23 changed Scala files, 0 changes required |
+
+## 63. S11 — global lint service and public operations (2026-12-17, partial)
+
+S11 is implemented in part on branch `m8-s11`; this is **not S11 acceptance**.
+
+What runs through public execution now:
+
+- util-data model `checks`: `CheckPlan` (registered report order across owners; requested
+  names trimmed, case-folded, deduplicated in the order asked; unknown names refused with
+  every unknown and known name; fixes by rank, every-call ones always, named ones on request,
+  unknown names selecting nothing), `CheckService` over the owners' `Checks` ports with its
+  memory twin, `Report` and `Fixed` (all eleven counters). A registered rule its owner does not
+  serve is refused as `Unserved` when named and left out of the default report.
+- Owner adapters: library (20 rules; `unresolved-short-citekeys` rank 10 and `stale-chunks`
+  rank 20 as separate every-call fixes), research (6 rules; `article-critique-pairing` rank 80
+  when named), media (`media-licence`), catalogue (`event-correction-conflict`).
+- Operations: `GET /api/lint`, `POST /api/lint/fix` (REST, CLI `lint`, `lint fix`) and the
+  MCP `lint` tool with master's `rules`, `fix`, `article`, `source` arguments
+  (`POST /api/lint/tool`); `lint.max-items` from settings. Proposed §6 rows: permissions, the
+  tool's route, the CLI spelling, per-owner snapshots and the unserved rules.
+
+Frozen answers matched through the public endpoints on Postgres:
+
+| answer | sections | result |
+|---|---|---|
+| `library/lint.txt` | `every rule`, `the safe fixes` (whole answer, all twelve fields), `every rule after`, `the rows` | same for the 28 served rules; the six place/finding rules recorded `notYet` |
+| `research/lint.txt` | per-rule report, named fix (whole answer), report after, every-call fix, aggregate before/after | same (`ResearchOracleReplaySuite`, 454 cases) |
+| `library/sources.txt` | `tool lint {"source":…}` | same (146 same, none left not yet) |
+| `data/lint.txt` | `the safe fixes on a copy` | the all-zero answer equals a repeated fix on the library collection (idempotence); the copy's own precondition is not replayed |
+| `media/pictures.txt` | `GET /api/lint?rule=media-licence`, `tool lint` | the memory twin answers master's tool text; the Postgres replay still compares a test-side projection (`MediaContributionSuite`) |
+
+Not done, with the reason:
+
+- `finding-geocode`, `finding-unplaced`, `finding-placeholder`, `place-kind`,
+  `place-grid-point`, `place-imported-point-area`: reports and the five named fixes (ranks
+  30–70) need master's `PlaceReview`, `PointAreas`, `FindingPlaceRepo` and geocoder logic
+  ported into catalogue; next has none of it yet. `CatalogueLintSuite` still runs its
+  test-side queries for the three place rules.
+- `data/lint.txt` `every rule` over the replayed work collection (S0's `DataOracleSuite`
+  request 4) needs the setup operations of request 2 and the bundle round trip replayed.
+- `POST /api/lint/markdown` and the tool's `text`/`field` subject; the CLI's bounded
+  repair loop and `--fix`/`--article`/`--source`/`--file` flags of the combined command.
+- Stale-token cases beyond the owners' existing guarded writes (library reindex, research
+  pairing) were not added at the global level.
+
+Validation: `util-data-model` `CheckServiceSuite` 9 cases, `util-data-config`
+`LintConfigSuite` 2, `LintRoutesSuite` 7, `LibraryLintReplaySuite` 2,
+`ResearchOracleReplaySuite` 454, `LibraryOracleReplaySuite` 4, `McpSuite` 9,
+`McpContractSuite` 2, `OpenApiContractSuite` 3, `DataContributionsSuite` 5, library
+check suites 24 and `cli/test` all pass.

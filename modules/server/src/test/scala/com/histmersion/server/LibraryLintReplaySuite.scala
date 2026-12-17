@@ -159,6 +159,8 @@ final class LibraryLintReplaySuite extends FunSuite:
               reported(client, port, answers, every.answer).map(problem => s"every rule: $problem")
             )
           val fixes = fixed(client, port, sections("the safe fixes")).toVector
+          val idle = DataOracle.resource("data/lint.txt").split("# the safe fixes on a copy\n").last
+          val again = fixed(client, port, idle).map(problem => s"the safe fixes again change nothing: $problem")
           val after =
             reported(client, port, answers, sections("every rule after")).map(p => s"every rule after: $p")
           val rows = tables.flatMap { table =>
@@ -167,7 +169,7 @@ final class LibraryLintReplaySuite extends FunSuite:
               s"rows of $table\n--- master\n${masterRows(table).mkString}\n--- next\n$ours"
             )
           }
-          puts ++ before ++ fixes ++ after ++ rows
+          puts ++ before ++ fixes ++ again.toVector ++ after ++ rows
         }
       }
     }
