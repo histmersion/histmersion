@@ -14,7 +14,7 @@ import util.storage.Root
 import io.github.iltotore.iron.constraint.any.Pure
 import io.github.iltotore.iron.constraint.numeric.Positive
 
-import java.time.{Clock, Duration, Instant}
+import java.time.{Clock, Duration, Instant, LocalDate, ZoneOffset}
 import java.time.temporal.ChronoUnit
 import java.util.UUID
 
@@ -38,6 +38,7 @@ object Bundle:
   type Time = Time.T
   object Time extends Newtype[Instant, Pure]:
     def now(clock: Clock): Time = carry(clock.instant())
+    def startOf(day: LocalDate): Time = carry(day.atStartOfDay(ZoneOffset.UTC).toInstant)
     def advanced(now: Time, previous: Option[Time]): Time =
       val instant = unwrap(now).truncatedTo(ChronoUnit.MICROS)
       carry(

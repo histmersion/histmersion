@@ -14,7 +14,7 @@ import util.database.stored.StoredCreator
 import util.identity.Record
 import util.nonempty.NonEmptyVector
 
-import com.augustnagro.magnum.sql
+import com.augustnagro.magnum.{sql, Frag}
 import hearth.kindlings.optics.syntax.*
 
 final class PostgresQueueRepository extends QueueService.Repository:
@@ -28,8 +28,16 @@ final class PostgresQueueRepository extends QueueService.Repository:
       .query[(Id[Record], QueueItem.Text)]
       .rows
       .map(_.toMap)
-  def snapshot(using ReadTx): Either[Problems, Vector[QueueItem]] =
-    sql"${QueueRecordRow.selected} ORDER BY uid"
+  def listed(list: QueueItem.List)(using ReadTx): Either[Problems, Vector[QueueItem]] =
+    parsed(sql"${QueueRecordRow.selected} WHERE list = ${list.wire} ORDER BY id")
+
+  def cleared(list: QueueItem.List)(using WriteTx): Either[Problems, Vector[QueueItem.Id]] =
+    sql"DELETE FROM queue_items WHERE list = ${list.wire} RETURNING id".query[QueueItem.Id].rows.map(_.sorted)
+
+  def snapshot(using ReadTx): Either[Problems, Vector[QueueItem]] = parsed(sql"${QueueRecordRow.selected} ORDER BY uid")
+
+  private def parsed(selection: Frag)(using ReadTx): Either[Problems, Vector[QueueItem]] =
+    selection
       .query[QueueRecordRow.Columns]
       .rows
       .map(_.map(QueueRecordRow.fromTuple))

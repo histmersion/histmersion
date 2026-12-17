@@ -5,6 +5,7 @@ import domain.automation.goals.GoalService
 import domain.kernel.creator.Creator
 import domain.kernel.database.{ReadTx, Transactor, WriteTx}
 import domain.kernel.entity.Id
+import domain.kernel.grant.Granted
 import domain.kernel.problem.Problems
 import util.data.exchange.{Bundle, Carried}
 import util.database.SharedState
@@ -19,9 +20,16 @@ trait QueueService:
   def add(value: QueueItem.Add)(using Creator): Either[Problems, QueueItem]
   def put(value: QueueItem, expected: Option[Bundle.Time])(using Creator): Either[Problems, Unit]
   def remove(uid: Id[Record], expected: Bundle.Time)(using Creator): Either[Problems, Unit]
+  def listed(list: QueueItem.List): Either[Problems, Vector[QueueItem]]
+  def replace(file: QueueFile, mode: QueueFile.Mode)(using
+      Granted.ResearchWrite,
+      Creator
+  ): Either[Problems, QueueFile.Imported]
 
 object QueueService:
   trait Repository:
+    def listed(list: QueueItem.List)(using ReadTx): Either[Problems, Vector[QueueItem]]
+    def cleared(list: QueueItem.List)(using WriteTx): Either[Problems, Vector[QueueItem.Id]]
     def labels(uids: Set[Id[Record]])(using ReadTx): Either[Problems, Map[Id[Record], QueueItem.Text]]
     def snapshot(using ReadTx): Either[Problems, Vector[QueueItem]]
     def insert(value: QueueItem)(using WriteTx): Either[Problems, QueueItem]
@@ -50,6 +58,16 @@ object QueueService:
       closedJob = None
     )
 
+  private def entered(list: QueueItem.List, entry: QueueFile.Entry, site: Carried.Site)(using Creator): QueueItem =
+    val row = fresh(QueueItem.Add(list, entry.text, entry.topic, None), site)
+    row
+      .modify(_.status)
+      .setTo(entry.status)
+      .modify(_.createdAt)
+      .setTo(entry.createdAt.getOrElse(row.mark.updated))
+      .modify(_.doneAt)
+      .setTo(Option.when(entry.status == QueueItem.Status.Done)(row.mark.updated))
+
   final private class Implementation(transactor: Transactor, repository: Repository, site: Carried.Site)
       extends QueueService:
     def labels(uids: Set[Id[Record]]): Either[Problems, Map[Id[Record], QueueItem.Text]] =
@@ -61,6 +79,21 @@ object QueueService:
       transactor.write(repository.put(value, expected))
     def remove(uid: Id[Record], expected: Bundle.Time)(using Creator): Either[Problems, Unit] =
       transactor.write(repository.remove(uid, expected))
+    def listed(list: QueueItem.List): Either[Problems, Vector[QueueItem]] = transactor.read(repository.listed(list))
+    def replace(file: QueueFile, mode: QueueFile.Mode)(using
+        Granted.ResearchWrite,
+        Creator
+    ): Either[Problems, QueueFile.Imported] =
+      transactor.write {
+        for
+          removed <- mode match
+            case QueueFile.Mode.Replace => repository.cleared(file.list)
+            case QueueFile.Mode.Merge   => Right(Vector.empty)
+          _ <- file.entries.foldLeft[Either[Problems, Unit]](Right(())) { (before, entry) =>
+            before.flatMap(_ => repository.insert(entered(file.list, entry, site)).map(_ => ()))
+          }
+        yield file.imported(removed)
+      }
 
   final class InMemory(state: SharedState[Vector[QueueItem]], site: Carried.Site) extends QueueService:
     def remove(uid: Id[Record], expected: Bundle.Time)(using Creator): Either[Problems, Unit] = state.atomically {
@@ -78,6 +111,26 @@ object QueueService:
     def snapshot: Either[Problems, Vector[QueueItem]] = Right(
       state.get().sortWith((a, b) => a.mark.uid.precedes(b.mark.uid))
     )
+    def listed(list: QueueItem.List): Either[Problems, Vector[QueueItem]] =
+      Right(state.get().filter(_.list == list).sortBy(_.id))
+    def replace(file: QueueFile, mode: QueueFile.Mode)(using
+        Granted.ResearchWrite,
+        Creator
+    ): Either[Problems, QueueFile.Imported] =
+      state.atomically {
+        val before = state.get()
+        val removed = mode match
+          case QueueFile.Mode.Replace => before.filter(_.list == file.list).sortBy(_.id).map(_.id)
+          case QueueFile.Mode.Merge   => Vector.empty
+        val kept = mode match
+          case QueueFile.Mode.Replace => before.filterNot(_.list == file.list)
+          case QueueFile.Mode.Merge   => before
+        val added = file.entries.map(entry =>
+          entered(file.list, entry, site).modify(_.id).setTo(sequence.getAndUpdate(QueueItem.Id.advance))
+        )
+        state.set(kept ++ added)
+        Right(file.imported(removed))
+      }
     def add(value: QueueItem.Add)(using Creator): Either[Problems, QueueItem] = state.atomically {
       val row = fresh(value, site).modify(_.id).setTo(sequence.getAndUpdate(QueueItem.Id.advance))
       if state.get().exists(_.mark.uid == row.mark.uid) then Left(NonEmptyVector.one(GoalService.Refused.Concurrent))

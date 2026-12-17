@@ -354,11 +354,21 @@ lower bounds. The matching MCP tool is `data_storage` and the CLI command is
 
 On the `next` server, `GET /api/mirror` requires settings-read permission and returns
 `{files: [{name, record, path}], prune: [path]}`: every file of the Markdown mirror in the
-owners' registration order (sources under `sources/`, articles under their kind's directory) and
+owners' registration order (sources under `sources/`, articles under their kind's directory, the work
+lists under `meta/` as `ACQUIRE.md`, `TASKS.md` and `LOG.md`) and
 the files of known old citekeys a full export removes. Repeated `only` parameters restrict the
 files to those records and empty `prune`. `GET /api/mirror/{name}/{record}` returns one file's
 Markdown note, rendered by its owner; an unregistered name answers 404. There is no MCP tool; the
 CLI commands are `histmersion export <dir>` and `histmersion mirror note`.
+
+On the `next` server, `GET /api/queue/{list}/export` (`acquire`, `tasks` or `log`) requires
+research-read permission and returns the work list as its meta file, `ACQUIRE.md`, `TASKS.md` or
+`LOG.md`: headings for the topics, `- [ ]`/`- [x]` items (plain bullets in the log, newest entry
+first) and the notes as the file's prose. `POST /api/queue/{list}/import` with `{text, replace?}`
+requires research-write permission and reads such a file back: its items and prose blocks replace the
+list, or are added to it when `replace` is false; the answer is `{list, items, notes, replaced}`. An
+unknown list answers 400 `queue`/`UnknownList`. There is no MCP tool; the CLI reaches the files
+through `histmersion export`.
 
 On the `next` server, `POST /api/seed` with `{dir?, force?}` imports every source note (`*.md`) of a
 folder inside the server's corpus folder (`histmersion.corpus.dir`), each with its body (`md_path`) and

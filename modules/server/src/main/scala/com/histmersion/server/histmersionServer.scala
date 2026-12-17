@@ -16,6 +16,7 @@ import config.plugins.{FetchChainConfig, PluginHostConfig}
 import config.research.ResearchConfig
 import config.settings.{AccessConfig, LayeredSettings, Layers, LogConfig, ReferenceConf, ReloadConfig, RolesConfig, Ui}
 import domain.automation.subjects.{PostgresSubjectRepository, SubjectService}
+import domain.automation.worklists.{PostgresQueueRepository, QueueService}
 import domain.catalogue.events.EventReadService
 import domain.catalogue.events.{
   EventImportService,
@@ -1223,6 +1224,11 @@ import scala.jdk.CollectionConverters.*
                               ingestQueue = worker,
                               uploadLimit = ingest.limits.uploadBytes,
                               corpus = ingest.corpus.dir.specified,
+                              queues = QueueService(
+                                transactor,
+                                PostgresQueueRepository(),
+                                Carried.Site(clock, Ids(clock, SecureRandom()), origin.id)
+                              ),
                               findings = FindingService(
                                 transactor = transactor,
                                 repository = PostgresFindingRepository(),

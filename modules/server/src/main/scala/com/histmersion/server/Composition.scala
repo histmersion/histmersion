@@ -1,6 +1,7 @@
 package com.histmersion
 package server
 
+import api.automation.worklists.QueueOperations
 import api.basemap.BasemapOperations
 import api.catalogue.events.EventCataloguesOperations
 import api.catalogue.events.EventsOperations
@@ -58,7 +59,9 @@ import config.research.ResearchConfig
 import config.settings.Ui
 import config.settings.{Layers, McpConfig}
 import config.storage.StorageConfig
+import domain.automation.data.MetaMirror
 import domain.automation.subjects.{Approval, OpenWorkService, SubjectService}
+import domain.automation.worklists.{QueueControllers, QueueHandlers, QueueService}
 import domain.catalogue.checks.CatalogueChecks
 import domain.catalogue.events.{
   Event,
@@ -367,6 +370,7 @@ final class Composition(
     val ingestQueue: Worker,
     val uploadLimit: Upload.Size,
     val corpus: Option[Root],
+    val queues: QueueService,
     val findings: FindingService,
     val citations: CitationService,
     val sourceArticles: Articles,
@@ -588,6 +592,7 @@ final class Composition(
       registry.commands[StorageOperations](StorageOperations) ++
       registry.commands[MirrorOperations](MirrorOperations) ++
       registry.commands[SeedOperations](SeedOperations) ++
+      registry.commands[QueueOperations](QueueOperations) ++
       registry.commands[LibraryOperations](
         SourceFiles(Projection.Note.Size.lift.carried(assetLimit))
       ) ++
@@ -627,6 +632,7 @@ final class Composition(
       StorageOperations.requirements ++
       MirrorOperations.requirements ++
       SeedOperations.requirements ++
+      QueueOperations.requirements ++
       LibraryOperations.requirements ++ IngestOperations.requirements ++
       SearchOperations.requirements ++
       QueryOperations.requirements ++
@@ -862,9 +868,11 @@ final class Composition(
   lazy val storageControllers: StorageControllers^ = DI.wire[StorageControllers]
   lazy val storageHandlers: StorageHandlers^ = DI.wire[StorageHandlers]
   lazy val mirror: Mirror = Mirror(
-    Composition.dataRegistry.mirror.map(_._2),
-    Vector(SourceMirror(sources, libraryControllers), NoteMirror(articles, articleExports))
+    Composition.dataRegistry.mirror.map(_._2) :+ MetaMirror.files,
+    Vector(SourceMirror(sources, libraryControllers), NoteMirror(articles, articleExports), MetaMirror(queues))
   )
+  lazy val queueControllers: QueueControllers = QueueControllers(queues)
+  lazy val queueHandlers: QueueHandlers = QueueHandlers(queueControllers, authorizer)
   lazy val mirrorControllers: MirrorControllers = MirrorControllers(mirror)
   lazy val mirrorHandlers: MirrorHandlers = MirrorHandlers(mirrorControllers, authorizer)
   lazy val lintService: LintService = LintService(
@@ -1062,6 +1070,7 @@ final class Composition(
       registry.documented[MirrorOperations](MirrorOperations) ++
       registry.documented[LintOperations](LintOperations) ++
       registry.documented[SeedOperations](SeedOperations) ++
+      registry.documented[QueueOperations](QueueOperations) ++
       registry.documented[LibraryOperations](LibraryOperations) ++
       registry.documented[SearchOperations](SearchOperations) ++
       registry.documented[QueryOperations](QueryOperations) ++
@@ -1107,6 +1116,7 @@ final class Composition(
       admitted[MirrorOperations](MirrorOperations, mirrorHandlers) ++
       admitted[LintOperations](LintOperations, lintHandlers) ++
       admitted[SeedOperations](SeedOperations, seedHandlers) ++
+      admitted[QueueOperations](QueueOperations, queueHandlers) ++
       admitted[LibraryOperations](LibraryOperations, libraryHandlers) ++
       admitted[SearchOperations](SearchOperations, searchHandlers) ++
       admitted[QueryOperations](QueryOperations, queryHandlers) ++
@@ -1154,6 +1164,7 @@ final class Composition(
       registry.tools[MirrorOperations](MirrorOperations, Tool.Rendering.of(MirrorOperations)) ++
       registry.tools[LintOperations](LintOperations, Tool.Rendering.of(LintOperations)) ++
       registry.tools[SeedOperations](SeedOperations, Tool.Rendering.of(SeedOperations)) ++
+      registry.tools[QueueOperations](QueueOperations, Tool.Rendering.of(QueueOperations)) ++
       registry.tools[LibraryOperations](LibraryOperations, Tool.Rendering.of(LibraryOperations)) ++
       registry.tools[SearchOperations](SearchOperations, Tool.Rendering.of(SearchOperations)) ++
       registry.tools[QueryOperations](QueryOperations, Tool.Rendering.of(QueryOperations)) ++

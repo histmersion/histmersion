@@ -2,6 +2,7 @@ package com.histmersion
 package server
 
 import api.kernel.problem.Problem as WireProblem
+import domain.automation.worklists.QueueControllers
 import domain.catalogue.events.Event
 import domain.catalogue.evidence.Attestation
 import domain.catalogue.gazetteer.{GazetteerAnswers, GazetteerLoader, GazetteerService}
@@ -348,7 +349,13 @@ final class ServerAnswers extends Answers:
         WireProblem.Case("Unreadable"),
         Sentence.unreadable(table, column)
       )
-    case lint: CheckPlan.Problem              => ServerAnswers.lint(lint)
+    case lint: CheckPlan.Problem                    => ServerAnswers.lint(lint)
+    case QueueControllers.Problem.UnknownList(list) =>
+      ServerAnswers.entry(
+        WireProblem.Group("queue"),
+        WireProblem.Case("UnknownList"),
+        ServerAnswers.text(s"unknown queue list '${list.shown}' — one of: acquire, tasks, log")
+      )
     case SeedControllers.Problem.Unconfigured =>
       ServerAnswers.entry(
         WireProblem.Group("seed"),
