@@ -1,6 +1,7 @@
 package com.histmersion
 package cli.kernel
 
+import api.kernel.creator.Creation
 import util.console.Console
 
 import munit.FunSuite
@@ -75,6 +76,41 @@ final class ShellSuite extends FunSuite:
     )
     assertEquals(Shell.Options.of(Vector("--no-wait", "version")).noWait, Shell.Asked.Yes)
     assertEquals(Shell.Options.of(Vector("version")).noWait, Shell.Asked.No)
+
+  test("the command line is the person by default; --by-* flags name an automated caller over the settings"):
+    val plain = Shell.Options.of(Vector("version"))
+    assertEquals(plain.agent.requested, Creation.Requested(createdBy = None, via = Some(Creation.Via.Cli)))
+    val configured = Shell.Agent(
+      Vector(
+        Shell.Agent.Part.Plugin -> "configured",
+        Shell.Agent.Part.Workflow -> "sweep",
+        Shell.Agent.Part.Provider -> " "
+      )
+    )
+    val flagged = Shell.Options.of(
+      Vector("--by-plugin", "fixture", "--json", "--by-agent", "reader", "--by-provider", "local", "version")
+    )
+    assertEquals(flagged.rest, Vector("version"))
+    assertEquals(flagged.json, Shell.Asked.Yes)
+    assertEquals(
+      flagged.agent.orElse(configured).requested,
+      Creation.Requested(
+        createdBy = Some(
+          Creation.By(
+            plugin = Some(Creation.Plugin("fixture")),
+            workflow = Some(Creation.Workflow("sweep")),
+            agentDefinition = Some(Creation.Definition("reader")),
+            provider = Some(Creation.Provider("local")),
+            model = None
+          )
+        ),
+        via = Some(Creation.Via.Cli)
+      )
+    )
+    assertEquals(
+      Shell.Agent(Vector(Shell.Agent.Part.Model -> "")).requested,
+      Creation.Requested(createdBy = None, via = Some(Creation.Via.Cli))
+    )
 
   private def nowhere: Shell.Reach = Shell.Reach(server = None, key = None)
 

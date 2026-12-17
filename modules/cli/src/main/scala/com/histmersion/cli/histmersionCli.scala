@@ -40,6 +40,11 @@ package cli {
         unready.exit
       case Right(ready) =>
         val options = Shell.Options.of(arguments.toVector)
+        val configured = Shell.Agent(
+          Shell.Agent.Part.values.toVector.map(part =>
+            part -> ready.layers.resolved.getString(s"histmersion.cli.agent.${part.setting}")
+          )
+        )
         PeriodsFiles.arguments(options.rest) match
           case Left(sentence) =>
             console.problem(sentence)
@@ -54,7 +59,8 @@ package cli {
                 attempts = CliConfig.retryAttempts
               ),
               Clock.systemUTC(),
-              period => Scope.sleep(period)
+              period => Scope.sleep(period),
+              options.agent.orElse(configured).requested
             )(transport =>
               val chosen = options.modify(_.rest).setTo(rest)
               if chosen.selfCheck == Shell.Asked.Yes then Shell.selfCheck

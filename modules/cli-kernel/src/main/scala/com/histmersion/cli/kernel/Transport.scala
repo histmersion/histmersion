@@ -1,6 +1,7 @@
 package com.histmersion
 package cli.kernel
 
+import api.kernel.creator.Creation
 import api.kernel.operation.Command
 import api.kernel.problem.Error
 import kernel.boundary.cli.NewtypeCli.spelled
@@ -68,11 +69,17 @@ object Transport:
       Rejected(Exit.of(error.outcome), error.problems.toVector.map(_.text.spelled).mkString("; "))
     catch case NonFatal(_) => Rejected(Exit.Fault, s"the server refused the download: ${status.toString}")
 
-  def live[A](chunkSize: Int, following: Following, clock: Clock, waitForProgress: Duration -> Unit)(
+  def live[A](
+      chunkSize: Int,
+      following: Following,
+      clock: Clock,
+      waitForProgress: Duration -> Unit,
+      requested: Creation.Requested
+  )(
       work: Transport => A
   ): A =
     val backend = DefaultSyncBackend()
-    try work(Live(backend, chunkSize, following, clock, waitForProgress))
+    try work(Live(backend, chunkSize, following, clock, waitForProgress, requested))
     finally backend.close()
 
   def scripted(answer: Request -> Either[Unreachable, Answer]): Transport = Scripted(answer)
@@ -82,11 +89,13 @@ object Transport:
       chunkSize: Int,
       following: Following,
       clock: Clock,
-      waitForProgress: Duration -> Unit
+      waitForProgress: Duration -> Unit,
+      requested: Creation.Requested
   ) extends Transport:
     override def upload(request: Request, source: FileAccess.Source^): Either[Unreachable, Answer] =
       val prepared = basicRequest
         .method(Command.sent(request.method), request.url)
+        .header(Creation.Requested.header, requested.written)
         .readTimeout(RequestDuration.fromNanos(following.timeout.toNanos))
       val keyed = request.key.fold(prepared)(key => prepared.header(HeaderNames.Authorization, s"Bearer $key"))
       try
@@ -128,6 +137,7 @@ object Transport:
       val timeout = if request.method == Command.Method.Get then following.maximumBackoff else following.timeout
       val prepared = basicRequest
         .method(Command.sent(request.method), request.url)
+        .header(Creation.Requested.header, requested.written)
         .readTimeout(RequestDuration.fromNanos(timeout.toNanos))
       val keyed = request.key.fold(prepared)(key => prepared.header(HeaderNames.Authorization, s"Bearer $key"))
       val bodied = request.body.fold(keyed)(body =>

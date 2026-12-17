@@ -2,12 +2,15 @@ package com.histmersion
 package cli.kernel
 
 import api.kernel.Markdown
+import api.kernel.creator.Creation
 import api.kernel.operation.Command
 import api.kernel.problem.Error
 import kernel.boundary.cli.NewtypeCli.spelled
 import util.console.Console
 
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString, JsonValueCodec}
+import hearth.kindlings.jsoniterjson.Json
+import hearth.kindlings.jsoniterjson.codec.JsonCodec.jsonValueCodec
 import sttp.model.Uri
 
 import scala.annotation.tailrec
@@ -241,33 +244,88 @@ object Shell:
       help: Asked,
       selfCheck: Asked,
       noWait: Asked,
+      agent: Agent,
       rest: Vector[String]
   )
+
+  final case class Agent(stated: Vector[(Agent.Part, String)]):
+    def orElse(configured: Agent): Agent =
+      Agent(stated ++ configured.stated.filterNot(pair => stated.exists(_._1 == pair._1)))
+
+    def requested: Creation.Requested =
+      val named = Agent.Part.values.toVector.flatMap(part =>
+        stated.reverse.collectFirst { case (`part`, text) if text.trim.nonEmpty => part.field -> Json.fromString(text) }
+      )
+      Creation.Requested(
+        createdBy = Option.when(named.nonEmpty)(readFromString[Creation.By](writeToString(Fields.objectOf(named)))),
+        via = Some(Creation.Via.Cli)
+      )
+
+  object Agent:
+    enum Part derives CanEqual:
+      case Plugin, Workflow, Definition, Provider, Model
+
+      def flag: String = this match
+        case Plugin     => "--by-plugin"
+        case Workflow   => "--by-workflow"
+        case Definition => "--by-agent"
+        case Provider   => "--by-provider"
+        case Model      => "--by-model"
+
+      def field: String = this match
+        case Plugin     => "plugin"
+        case Workflow   => "workflow"
+        case Definition => "agentDefinition"
+        case Provider   => "provider"
+        case Model      => "model"
+
+      def setting: String = this match
+        case Plugin     => "plugin"
+        case Workflow   => "workflow"
+        case Definition => "definition"
+        case Provider   => "provider"
+        case Model      => "model"
+
+    def nobody: Agent = Agent(Vector.empty)
 
   object Options:
     private val noWaiting = "--no-wait"
 
     def of(arguments: Vector[String]): Options =
-      of(arguments.toList, None, json = Asked.No, help = Asked.No, selfCheck = Asked.No)
+      of(arguments.toList, None, json = Asked.No, help = Asked.No, selfCheck = Asked.No, agent = Agent.nobody)
 
     @tailrec def of(
         arguments: List[String],
         server: Option[String],
         json: Asked,
         help: Asked,
-        selfCheck: Asked
+        selfCheck: Asked,
+        agent: Agent
     ): Options = arguments match
-      case "--server" :: url :: tail => of(tail, Some(url), json = json, help = help, selfCheck = selfCheck)
-      case "--json" :: tail          => of(tail, server, json = Asked.Yes, help = help, selfCheck = selfCheck)
-      case "--help" :: tail          => of(tail, server, json = json, help = Asked.Yes, selfCheck = selfCheck)
-      case "--self-check" :: tail    => of(tail, server, json = json, help = help, selfCheck = Asked.Yes)
-      case rest                      =>
+      case "--server" :: url :: tail =>
+        of(tail, Some(url), json = json, help = help, selfCheck = selfCheck, agent = agent)
+      case "--json" :: tail => of(tail, server, json = Asked.Yes, help = help, selfCheck = selfCheck, agent = agent)
+      case "--help" :: tail => of(tail, server, json = json, help = Asked.Yes, selfCheck = selfCheck, agent = agent)
+      case "--self-check" :: tail =>
+        of(tail, server, json = json, help = help, selfCheck = Asked.Yes, agent = agent)
+      case flag :: value :: tail if Agent.Part.values.exists(_.flag == flag) =>
+        val part = Agent.Part.values.filter(_.flag == flag).toVector
+        of(
+          tail,
+          server,
+          json = json,
+          help = help,
+          selfCheck = selfCheck,
+          agent = Agent(agent.stated ++ part.map(_ -> value))
+        )
+      case rest =>
         Options(
           server = server,
           json = json,
           help = help,
           selfCheck = selfCheck,
           noWait = if rest.contains(noWaiting) then Asked.Yes else Asked.No,
+          agent = agent,
           rest = rest.toVector.filterNot(_ == noWaiting)
         )
 
