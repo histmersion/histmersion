@@ -4,6 +4,7 @@ package server
 import config.library.{CandidateSweepConfig, DiscoveryConfig}
 import config.settings.Layers
 import domain.automation.subjects.{PostgresSubjectRepository, SubjectService}
+import domain.automation.worklists.{PostgresQueueRepository, QueueService}
 import domain.kernel.creator.Creator
 import domain.kernel.entity.Id
 import domain.kernel.grant.Granted
@@ -19,6 +20,7 @@ import domain.library.ingest.{AcquisitionItems, Converter, Originals}
 import domain.library.sources.{Body, Source as LibrarySource}
 import kernel.Secret
 import util.database.SharedState
+import util.data.exchange.Carried
 import util.database.{Instance, TestDatabase}
 import util.http.Header
 import util.identity.Ids
@@ -221,7 +223,12 @@ final class AcquireWorkflowReplaySuite extends FunSuite:
             )
           ),
           converter = converter,
-          items = AcquisitionItems(QueueItemService(database.transactor, PostgresQueueItemRepository()))
+          items = AcquisitionItems(QueueItemService(database.transactor, PostgresQueueItemRepository())),
+          queues = QueueService(
+            database.transactor,
+            PostgresQueueRepository(),
+            Carried.Site(TestComposition.clock, Ids(TestComposition.clock, Random(89)), TestComposition.origin)
+          )
         )
         given Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
         val creator = Creator.Manual(Creator.Part.Known(Creator.Surface.Rest))
