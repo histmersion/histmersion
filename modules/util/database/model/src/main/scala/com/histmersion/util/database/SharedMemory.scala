@@ -11,7 +11,7 @@ import scala.util.NotGiven
 import scala.util.control.NonFatal
 
 final class SharedMemory extends SharedTransactor:
-  private val current = ScopedValue.newInstance[SharedMemory.Scope]()
+  private val current = Ambient[SharedMemory.Scope]()
   private val lock = ReentrantLock()
 
   def cell[A](initial: A): SharedState[A] = new SharedState(this, initial)
@@ -24,27 +24,25 @@ final class SharedMemory extends SharedTransactor:
 
   private[database] def joined[A](work: => Either[Problems, A]): Either[Problems, A] =
     check()
-    if current.isBound then
-      val scope = current.get()
-      if scope.mode == SharedMemory.Mode.ReadOnly then
-        throw IllegalStateException("a shared read-only transaction cannot be upgraded")
-      scope.joined(work)
-    else work
+    current.bound match
+      case Some(scope) =>
+        if scope.mode == SharedMemory.Mode.ReadOnly then
+          throw IllegalStateException("a shared read-only transaction cannot be upgraded")
+        scope.joined(work)
+      case None => work
 
   private def shared[A](mode: SharedMemory.Mode)(work: => Either[Problems, A]): Either[Problems, A] =
-    if current.isBound then
-      val scope = current.get()
-      check()
-      if mode == SharedMemory.Mode.Write && scope.mode == SharedMemory.Mode.ReadOnly then
-        throw IllegalStateException("a shared read-only transaction cannot be upgraded")
-      scope.joined(work)
-    else
-      locked {
-        val scope = SharedMemory.Scope(mode)
-        try
-          ScopedValue
-            .where(current, scope)
-            .call(() =>
+    current.bound match
+      case Some(scope) =>
+        check()
+        if mode == SharedMemory.Mode.Write && scope.mode == SharedMemory.Mode.ReadOnly then
+          throw IllegalStateException("a shared read-only transaction cannot be upgraded")
+        scope.joined(work)
+      case None =>
+        locked {
+          val scope = SharedMemory.Scope(mode)
+          try
+            current.binding(scope) {
               val answer = scope.joined(work)
               scope.exception.get().foreach(error => throw error)
               scope.failure.get() match
@@ -52,12 +50,12 @@ final class SharedMemory extends SharedTransactor:
                 case None           =>
                   scope.cells.get().foreach(_.publish())
                   answer
-            )
-        finally scope.cells.get().foreach(_.discard())
-      }
+            }
+          finally scope.cells.get().foreach(_.discard())
+        }
 
   private def check(): Unit =
-    if current.isBound && !lock.isHeldByCurrentThread then
+    if current.bound.nonEmpty && !lock.isHeldByCurrentThread then
       throw IllegalStateException("a shared transaction belongs to its opening thread")
 
   private[database] def locked[A](work: => A): A =
@@ -67,14 +65,14 @@ final class SharedMemory extends SharedTransactor:
     finally lock.unlock()
 
   private[database] def enlisted(cell: SharedState[?]): Boolean =
-    if !current.isBound then false
-    else
-      val scope = current.get()
-      if scope.mode == SharedMemory.Mode.ReadOnly then
-        throw IllegalStateException("a shared read-only transaction cannot be upgraded")
-      if !scope.cells.get().exists(_ eq cell) then
-        val _ = scope.cells.updateAndGet(cell :: _)
-      true
+    current.bound match
+      case None        => false
+      case Some(scope) =>
+        if scope.mode == SharedMemory.Mode.ReadOnly then
+          throw IllegalStateException("a shared read-only transaction cannot be upgraded")
+        if !scope.cells.get().exists(_ eq cell) then
+          val _ = scope.cells.updateAndGet(cell :: _)
+        true
 
 object SharedMemory:
   private enum Mode derives CanEqual:

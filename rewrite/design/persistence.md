@@ -58,7 +58,13 @@ Services retain `Transactor.read` and `write`. An orchestrator uses the
 on dynamically nested transactions above: the lexical `NotGiven[ReadTx]` guard
 still prevents opening a transaction while directly holding its capability.
 
-The carrier is JDK 25 `ScopedValue`, bound for the outermost `atomically` call.
+The carrier is a thread-local binding (`util.database.Ambient`), set for the outermost
+`atomically` call and removed when it returns or throws. It was JDK 25 `ScopedValue` until
+2026-12-17: on the GraalVM JVM (CE 25.5 and 25.6), once the Graal JIT compiles `ScopedValue`'s
+lookup, a virtual thread can read the binding another virtual thread made on the same carrier,
+and the opening thread can lose its own (C2, the interpreter, Temurin and native images are
+unaffected). The JVM-mode server and the test suites run that JIT, so the full server suite saw
+`a shared transaction belongs to its opening thread` once the lookup was hot.
 It carries private transaction machinery, never a public connection or a returned
 transaction capability. Each joined `read` or `write` lends its capture-checked
 `ReadTx` or `WriteTx` only to its existing callback. The atomic block receives no
@@ -73,9 +79,9 @@ Independent compositions have independent carriers. A nested atomic block
 joins it; joined service calls neither commit nor acquire another maintenance
 permit. A read may join a write scope. A write in a read-only scope is refused,
 without upgrading it. A different database is refused rather than silently
-starting a second transaction. Structured child threads inherit JDK scoped values,
-but transaction use from a child is refused because JDBC connections are confined
-to the opening thread. Unstructured work has no binding. Cancellation and every
+starting a second transaction. No other thread inherits the binding: a fork, structured
+or not, has none, and its transaction is its own, because JDBC connections are confined
+to the opening thread. Cancellation and every
 exception leave through the outer transaction's rollback path.
 
 Only the outermost block commits. A returned `Left` or a failed joined write marks

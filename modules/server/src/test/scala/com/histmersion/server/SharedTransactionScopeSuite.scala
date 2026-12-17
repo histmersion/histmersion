@@ -11,12 +11,15 @@ import util.runtime.Scope
 import com.augustnagro.magnum.sql
 import munit.FunSuite
 
+import java.util.concurrent.Exchanger
+
 import scala.caps.SharedCapability
 
 final class SharedTransactionScopeSuite extends FunSuite:
   private trait Probe extends SharedCapability:
     def transactions: SharedTransactor
     def ordinary: Either[Problems, Int]
+    def unlocked: Either[Problems, Int] = ordinary
     def cycle(index: Int): Either[Problems, Int] =
       for
         first <- transactions.atomically(Right(index))
@@ -35,6 +38,7 @@ final class SharedTransactionScopeSuite extends FunSuite:
     def ordinary: Either[Problems, Int] = state.joined {
       Right(state.updateAndGet(_ + 1))
     }
+    override def unlocked: Either[Problems, Int] = state.joined(Right(0))
 
   private def exercise(probe: Probe): Unit =
     val contexts = Vector.fill(64)(SharedMemory())
@@ -57,6 +61,42 @@ final class SharedTransactionScopeSuite extends FunSuite:
       workers.foreach(_.join())
     }
     assertEquals(probe.cycle(999), Right(999))
+
+  private def interleaved(probe: Probe, pairs: Int, rounds: Int): Unit =
+    val handoffs = Vector.fill(pairs)(Exchanger[Int]())
+    Scope.supervisedWith(probe) {
+      val openers = handoffs.map { handoff =>
+        Scope.fork {
+          (0 until rounds).foreach { round =>
+            val inside = probe.transactions.atomically {
+              val _ = handoff.exchange(round)
+              probe.ordinary.map(_ => round)
+            }
+            assertEquals(inside, Right(round))
+          }
+        }
+      }
+      val outsiders = handoffs.map { handoff =>
+        Scope.fork {
+          (0 until rounds).foreach { round =>
+            assertEquals(handoff.exchange(round), round)
+            assert(probe.unlocked.isRight)
+          }
+        }
+      }
+      (openers ++ outsiders).foreach(_.join())
+    }
+
+  test("a memory binding stays on its opening thread while bound threads park on shared carriers"):
+    val memory = SharedMemory()
+    interleaved(MemoryProbe(memory, memory.cell(0)), pairs = 16, rounds = 4000)
+
+  test("a database binding stays on its opening thread while bound threads park on shared carriers"):
+    TestDatabase.scratch("shared-scope-carriers") { settings =>
+      TestDatabase.opened(settings, Instance.Holder("shared-scope-carriers")) { database =>
+        interleaved(DatabaseProbe(database.transactor), pairs = 2, rounds = 3000)
+      }
+    }
 
   test("memory shared bindings end after success, refusal and exception on concurrent workers"):
     val memory = SharedMemory()

@@ -33,20 +33,20 @@ final class PostgresTransactor private[database] (
   )
 
   def read[A](work: ReadTx ?=> A)(using NotGiven[ReadTx]): A =
-    if current.isBound then
-      val scope = current.get()
-      scope.check(pool)
-      work(using Connected.Read(scope.connection, observer))
-    else fenced(reads.transact(work(using Connected.Read(summon[DbTx], observer))))
+    current.bound match
+      case Some(scope) =>
+        scope.check(pool)
+        work(using Connected.Read(scope.connection, observer))
+      case None => fenced(reads.transact(work(using Connected.Read(summon[DbTx], observer))))
 
   def write[A](work: WriteTx ?=> Either[Problems, A])(using NotGiven[ReadTx]): Either[Problems, A] =
-    if current.isBound then
-      val scope = current.get()
-      scope.check(pool)
-      if scope.mode == PostgresTransactor.Mode.ReadOnly then
-        throw IllegalStateException("a shared read-only transaction cannot be upgraded")
-      scope.joined(work(using Connected.Write(scope.connection, observer)))
-    else admitted(committed(work))
+    current.bound match
+      case Some(scope) =>
+        scope.check(pool)
+        if scope.mode == PostgresTransactor.Mode.ReadOnly then
+          throw IllegalStateException("a shared read-only transaction cannot be upgraded")
+        scope.joined(work(using Connected.Write(scope.connection, observer)))
+      case None => admitted(committed(work))
 
   def atomically[A](work: => Either[Problems, A])(using NotGiven[ReadTx]): Either[Problems, A] =
     shared(PostgresTransactor.Mode.Write)(work)
@@ -62,40 +62,38 @@ final class PostgresTransactor private[database] (
         case None             => work
 
   private def shared[A](mode: PostgresTransactor.Mode)(work: => Either[Problems, A]): Either[Problems, A] =
-    if current.isBound then
-      val scope = current.get()
-      scope.check(pool)
-      if mode == PostgresTransactor.Mode.Write && scope.mode == PostgresTransactor.Mode.ReadOnly then
-        throw IllegalStateException("a shared read-only transaction cannot be upgraded")
-      scope.joined(work)
-    else
-      def opened: Either[Problems, A] =
-        try
-          val driver = if mode == PostgresTransactor.Mode.ReadOnly then snapshots else writes
-          driver.transact {
-            val scope = PostgresTransactor.Scope(summon[DbTx], mode, pool)
-            scope.owner.lock()
-            try
-              ScopedValue
-                .where(current, scope)
-                .call(() =>
+    current.bound match
+      case Some(scope) =>
+        scope.check(pool)
+        if mode == PostgresTransactor.Mode.Write && scope.mode == PostgresTransactor.Mode.ReadOnly then
+          throw IllegalStateException("a shared read-only transaction cannot be upgraded")
+        scope.joined(work)
+      case None =>
+        def opened: Either[Problems, A] =
+          try
+            val driver = if mode == PostgresTransactor.Mode.ReadOnly then snapshots else writes
+            driver.transact {
+              val scope = PostgresTransactor.Scope(summon[DbTx], mode, pool)
+              scope.owner.lock()
+              try
+                current.binding(scope) {
                   val answer = scope.joined(work)
                   scope.exception.get().foreach(error => throw error)
                   scope.failure.get() match
                     case Some(problems) => throw PostgresTransactor.RolledBack(problems)
                     case None           => answer
-                )
-            finally scope.owner.unlock()
-          }
-        catch case rolledBack: PostgresTransactor.RolledBack => Left(rolledBack.problems)
-      admitted(opened)
+                }
+              finally scope.owner.unlock()
+            }
+          catch case rolledBack: PostgresTransactor.RolledBack => Left(rolledBack.problems)
+        admitted(opened)
 
   def snapshot[A](work: ReadTx ?=> A)(using NotGiven[ReadTx]): A =
-    if current.isBound then
-      val scope = current.get()
-      scope.check(pool)
-      work(using Connected.Read(scope.connection, observer))
-    else fenced(snapshots.transact(work(using Connected.Read(summon[DbTx], observer))))
+    current.bound match
+      case Some(scope) =>
+        scope.check(pool)
+        work(using Connected.Read(scope.connection, observer))
+      case None => fenced(snapshots.transact(work(using Connected.Read(summon[DbTx], observer))))
 
   private def fenced[A](work: => A): A = quiet match
     case Some(guard) => guard(work).fold(problems => throw Problem.Raised(problems), identity)
@@ -115,7 +113,7 @@ final class PostgresTransactor private[database] (
 
 object PostgresTransactor:
   final class Context:
-    private[database] val current = ScopedValue.newInstance[Scope]()
+    private[database] val current = Ambient[Scope]()
 
   private[database] enum Mode derives CanEqual:
     case ReadOnly, Write
