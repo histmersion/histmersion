@@ -33,6 +33,7 @@ import util.database.Database
 import util.identity.{IdentityExchange, Ids, Origin, OriginService, PostgresIdentityExchange, PostgresOriginRepository}
 import util.runtime.Scope
 import util.settings.Access
+import util.storage.Root
 
 import munit.Assertions
 import sttp.client4.{DefaultSyncBackend, SyncBackend}
@@ -70,7 +71,7 @@ object LibraryOracleServer:
   enum Places derives CanEqual:
     case InMemory, Stored
 
-  def served[A](database: Database, places: Places)(use: (SyncBackend, Int) -> A): A =
+  def served[A](database: Database, places: Places, corpus: Option[Root] = None)(use: (SyncBackend, Int) -> A): A =
     val library = settings
     val sources = stored(database)
     val citations = CitationService(
@@ -145,6 +146,7 @@ object LibraryOracleServer:
               )
           ,
           sourceArticles = Articles.Known(Map(Edge.Name("zq_article") -> Articles.Title("Zq walls"))),
+          corpus = corpus,
           query = QueryService(reader, TestComposition.clock),
           search = SearchService(
             transactor = database.transactor,

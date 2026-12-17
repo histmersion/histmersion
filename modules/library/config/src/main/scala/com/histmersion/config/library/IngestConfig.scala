@@ -1,8 +1,10 @@
-package com.histmersion.config.library
+package com.histmersion
+package config.library
 
-import com.histmersion.domain.library.ingest.Upload
-import com.histmersion.util.storage.Root as StorageRoot
-import com.histmersion.kernel.boundary.config.NewtypeConfig.given
+import domain.library.ingest.Upload
+import kernel.boundary.config.NewtypeConfig.given
+import util.storage.Root as StorageRoot
+
 import hearth.kindlings.sconfigderivation.{ConfigDecodingError, ConfigReader}
 import org.ekrich.config.Config
 

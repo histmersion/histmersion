@@ -1,7 +1,9 @@
-package com.histmersion.config.library
+package com.histmersion
+package config.library
 
-import com.histmersion.domain.library.ingest.Upload
-import com.histmersion.util.storage.Root
+import domain.library.ingest.Upload
+import util.storage.Root
+
 import munit.FunSuite
 import org.ekrich.config.ConfigFactory
 

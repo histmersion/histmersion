@@ -348,7 +348,7 @@ final class ServerAnswers extends Answers:
         WireProblem.Case("Unreadable"),
         Sentence.unreadable(table, column)
       )
-    case lint: CheckPlan.Problem      => ServerAnswers.lint(lint)
+    case lint: CheckPlan.Problem              => ServerAnswers.lint(lint)
     case SeedControllers.Problem.Unconfigured =>
       ServerAnswers.entry(
         WireProblem.Group("seed"),
