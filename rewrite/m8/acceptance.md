@@ -30,7 +30,7 @@ the named proof on the landed head; local evidence retains revision/limitations.
 | **S8** import/dry run | catalogue dispatch, production assembly and public operations implemented; 36 mixed-archive carried sections proved in §59; CI not run | 159 S8 sections remain unproved, including separate empty/incremental scenarios and complete file/global-row acceptance; coordinator twins retain rollback and refusal contracts |
 | **S9** apply/jobs/lifecycle | not started | all apply/ledger/home rows and follow-ups, backup-first/hash check/replan zero, concurrency/restart tests, valid lifecycle proof, write equivalence |
 | **S10** mirror/seed | generic mirror placement/traversal, library/research render ports, `GET /api/mirror` + note, CLI `export <dir>` with alias pruning; four source-note steps of `data/notes.txt` replayed byte-identical (articles notYet: replay setup fills summaries); local checks only | byte-identical notes and full tree/figure/meta output; real supported seed/import round trips, confinement/mtime/force/alias pruning and file equivalence |
-| **S11** lint/fixes | global service, public REST/MCP/CLI operations and 28 of 34 rules with 3 of 8 fixes served (§63); library and research lint answers replayed through the public endpoints; CI not run | all 34 reports and eight safe-fix registrations through public runner, counters/final rows, WhenNamed/stale/idempotence/bounded-loop cases and combined dispatch |
+| **S11** lint/fixes | global service, public REST/MCP/CLI operations and all 34 rules with all 8 fixes served (§63, §64); library and research lint answers replayed through the public endpoints, eight `library/lint.txt` sections credited; Markdown checks, the CLI's bounded loop and `data/lint.txt` `every rule` open; CI not run | all 34 reports and eight safe-fix registrations through public runner, counters/final rows, WhenNamed/stale/idempotence/bounded-loop cases and combined dispatch |
 | **S12** diagnostics/counts/storage | existing credit/storage/file-report foundation only | actual owner counts/physical sizes, complete storage report/data-tree, cache expiry/restore invalidation, budgets and two-twin cases |
 | **S13** complete equivalence | not run | all oracle steps, read/write/file comparisons, both backup/bundle cross-read directions, cache-off proofs, live-density budgets, native/architecture/required CI |
 
@@ -4045,3 +4045,45 @@ Validation: `util-data-model` `LintServiceSuite` 9 cases, `util-data-config`
 `ResearchOracleReplaySuite` 454, `LibraryOracleReplaySuite` 4, `McpSuite` 9,
 `McpContractSuite` 2, `OpenApiContractSuite` 3, `DataContributionsSuite` 5, library
 check suites 24 and `cli/test` all pass.
+
+## 64. S11 continued — the place and finding rules (2026-12-17, partial)
+
+Branch `m8-s11b`, stacked on `m8-s11`. Still **not S11 acceptance**: the Markdown checks and
+`data/lint.txt` `every rule` remain open (below).
+
+What now runs through public execution:
+
+- catalogue model: `gazetteer.FindingCheck` (the moves, placements and placeholders of master's
+  geocoder repair, their lint lines, the great-circle distance, the atlas grid centre) and
+  `FindingCheckService` over the local gazetteer's geocoder (`Geocoding.resolve`; no network);
+  `places.PlaceReview` (place-kind's proposals), `places.PointAreas` (the point-area listing and
+  its fix line), `places.GridRelocation` and `PlaceCheckService`. Each service has a Postgres
+  implementation (`PostgresFindingCheckRepository`, `PostgresPlaceCheckRepository`, every query
+  totally ordered) and an in-memory twin over `CatalogueState`; one contract per service runs on
+  both. The in-memory state carries no linked records' coordinates, so its grid relocation is
+  always empty.
+- Adapters: the master registry, frozen by `DataContributionsSuite`, keeps `finding-geocode`,
+  `finding-unplaced` and `finding-placeholder` with the library, so `LibraryChecks` serves them
+  through `PlacementChecks` over the catalogue's `FindingCheckService` (library sees catalogue);
+  `CatalogueChecks` serves `place-kind`, `place-grid-point` and `place-imported-point-area` beside
+  `event-correction-conflict`. All 34 rules and the eight safe fixes (ranks 10–80) are served;
+  no rule is `Unserved`.
+- `LibraryLintReplaySuite` replays the whole collection including both place imports, every
+  rule, the safe fixes, the three named-fix sections and every rule after, and credits eight
+  `library/lint.txt` ledger sections by digest (`DataOracle.replaySection`): both place imports,
+  `every rule`, `the safe fixes`, the three named sections and `every rule after` (362 `same`).
+  The puts (creator trimmed) and `the rows` stay `notYet`.
+- `CatalogueLintSuite` reads the three place rules through `CatalogueChecks` over the
+  Postgres `PlaceCheckService` instead of test-side SQL and matches `catalogue/data.txt`'s rows.
+
+Proposed §6 row: `place-imported-point-area`'s re-match reads whole place names, not
+`Geocode.attempts`' readings (`rewrite/migration.md` §6).
+
+Not done, with the reason:
+
+- `POST /api/lint/markdown`, the tool's `text`/`field` subject and the CLI's bounded fix loop with
+  `--fix/--article/--source/--file`: not started in this part.
+- `data/lint.txt` `every rule` (request 4 of `DataOracleSuite`'s work collection with request 2's
+  setup and the bundle round trip): not started in this part; every rule it names is now served.
+- `catalogue/data.txt` `# lint` stays `notYet`: its replay still assembles the answer in the test
+  rather than through `GET /api/lint`.

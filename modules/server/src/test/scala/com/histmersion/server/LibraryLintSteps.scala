@@ -1,4 +1,5 @@
-package com.histmersion.server
+package com.histmersion
+package server
 
 object LibraryLintSteps:
   final case class Put(title: String, year: Option[Int], fields: Vector[(String, String)])

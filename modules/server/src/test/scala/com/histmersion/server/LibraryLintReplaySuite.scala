@@ -13,6 +13,7 @@ import munit.FunSuite
 import sttp.client4.{basicRequest, SyncBackend}
 import sttp.model.{Method, Uri}
 
+import scala.collection.mutable.ArrayBuffer
 import scala.concurrent.duration.Duration
 
 final class LibraryLintReplaySuite extends FunSuite:
@@ -64,11 +65,44 @@ final class LibraryLintReplaySuite extends FunSuite:
       .header("Content-Type", "application/json")
       .body(request.body)
       .send(backend)
+    transcript += ((s"${request.method} ${request.path}", answer.code.code, answer.body.merge))
     (answer.code.code, answer.body.merge)
+
+  private val transcript = ArrayBuffer.empty[(String, Int, String)]
 
   private def served(backend: SyncBackend, port: Int, method: Method, path: String): (Int, String) =
     val answer = basicRequest.method(method, Uri.unsafeParse(s"http://127.0.0.1:$port$path")).send(backend)
+    transcript += ((s"${method.method} $path", answer.code.code, answer.body.merge))
     (answer.code.code, answer.body.merge)
+
+  private def rendered(heading: String, answers: OracleAnswer, exchanges: Vector[(Int, String)]): String =
+    (heading +: exchanges.map((status, body) => s"${status.toString} ${answers.tool(laid(parsed(body)))}"))
+      .mkString("", "\n", "\n")
+
+  private def heard(asked: String): Vector[(Int, String)] =
+    transcript.toVector.collect { case (request, status, body) if request == asked => (status, body) }
+
+  private def credited(answers: OracleAnswer): Vector[String] =
+    val reports = heard("GET /api/lint")
+    val fixes = heard("POST /api/lint/fix")
+    val imports = Vector("site" -> "== places import sites", "region" -> "== places import regions")
+    val sections =
+      imports.map((kind, heading) =>
+        heading -> rendered(heading, answers, heard(s"POST /api/places/import?kind=$kind"))
+      ) ++
+        Vector(
+          "== every rule" -> rendered("== every rule", answers, reports.take(1)),
+          "# the safe fixes" -> rendered("# the safe fixes", answers, fixes.take(1)),
+          "# every rule after" -> rendered("# every rule after", answers, reports.drop(1).take(1))
+        ) ++ namedRules.map { rule =>
+          val heading = s"# $rule: the report, the fix named, the report again"
+          val report = heard(s"GET /api/lint?rule=$rule")
+          val fix = heard(s"POST /api/lint/fix?rule=$rule")
+          heading -> rendered(heading, answers, report.take(1) ++ fix ++ report.drop(1))
+        }
+    sections.flatMap((heading, text) =>
+      DataOracle.replaySection(answer = "library/lint.txt", heading = heading, actual = text).left.toOption
+    )
 
   private def reported(
       backend: SyncBackend,
@@ -186,7 +220,7 @@ final class LibraryLintReplaySuite extends FunSuite:
               s"rows of $table\n--- master\n${masterRows(table).mkString}\n--- next\n$ours"
             )
           }
-          puts ++ before ++ fixes ++ again.toVector ++ fixedByName ++ after ++ rows
+          puts ++ before ++ fixes ++ again.toVector ++ fixedByName ++ after ++ rows ++ credited(answers)
         }
       }
     }
@@ -220,3 +254,15 @@ final class LibraryLintReplaySuite extends FunSuite:
         "the rows"
       )
     )
+
+object LibraryLintReplaySuite:
+  def credited(heading: String): Boolean = Set(
+    "== places import sites",
+    "== places import regions",
+    "== every rule",
+    "# the safe fixes",
+    "# finding-geocode: the report, the fix named, the report again",
+    "# finding-unplaced: the report, the fix named, the report again",
+    "# finding-placeholder: the report, the fix named, the report again",
+    "# every rule after"
+  ).contains(heading)
