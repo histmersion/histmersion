@@ -54,6 +54,7 @@ import domain.research.articles.{
   PostgresArticleRepository,
   PutControllers,
   ResearchReferrer,
+  ResearchState,
   Slug
 }
 import domain.research.articles.stored.Yaml as ArticleYaml
@@ -232,9 +233,18 @@ final class DataMergePlanReplaySuite extends FunSuite:
             new LibraryControllers.Images:
               def absolute(citekey: WireCitekey, markdown: Markdown): Markdown = markdown
           )
+          val articleRows = Vector("zz_storm", "zz_kingdom").map { name =>
+            val stored = accepted(reads.load(slug(name))).getOrElse(fail(s"no article $name"))
+            stored.slug -> stored.modify(_.summary).setTo(None)
+          }
+          val storedRows = ArticleService.InMemory(
+            SharedMemory().cell(ResearchState.empty.modify(_.articles).setTo(articleRows.toMap))
+          )
           val articleNotes = ExportControllers(
-            reads,
-            CoverageService(CoverageService.Site(reads, library, search, citations, Search.Selection.Most(1000))),
+            storedRows,
+            CoverageService(
+              CoverageService.Site(storedRows, library, search, citations, Search.Selection.Most(1000))
+            ),
             ArticleYaml()
           )
           val rendered =
