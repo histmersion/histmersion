@@ -50,7 +50,7 @@ final class PostgresEventExchange extends EventExchange.Repository:
         values.foldLeft[Either[Problems, Unit]](Right(())) { (done, value) =>
           done.flatMap { _ =>
             val event = value.event
-            val creator = StoredCreator.column(value.mark.creator)
+            val creator = StoredCreator.carried(value.mark.creator)
             val scale = Option.when(event.scaleStated == Event.ScaleStated.Stated)(event.scale)
             {
               val _ = sql"""INSERT INTO events (uid, origin, id, label, kind, not_before, begin_by, end_from, not_after,
