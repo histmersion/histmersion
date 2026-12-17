@@ -37,10 +37,13 @@ import domain.catalogue.evidence.{
 import domain.catalogue.evidence.passages.Passage
 import domain.catalogue.gazetteer.{
   CatalogueJobs,
+  FindingCheck,
+  FindingCheckService,
   Gazetteer,
   GazetteerControllers,
   GazetteerService,
   Geocode,
+  PostgresFindingCheckRepository,
   PostgresGazetteerRepository
 }
 import domain.catalogue.periods.{PeriodoDataset, PeriodService, PeriodsSources, PostgresPeriodRepository}
@@ -48,10 +51,13 @@ import domain.catalogue.places.PictureSiteService
 import domain.catalogue.places.PostgresPictureSites
 import domain.catalogue.places.{
   PictureCatalogueService,
+  Place,
+  PlaceCheckService,
   PlacesControllers,
   PlaceScopeService,
   PlaceService,
   PostgresPictureCatalogue,
+  PostgresPlaceCheckRepository,
   PostgresPlaceRepository,
   PostgresPlaceScopeRepository,
   PostgresPlaceSourceReferrer,
@@ -1284,6 +1290,33 @@ import scala.jdk.CollectionConverters.*
                                 )
                               ),
                               licences = LicenceCheck(transactor, PostgresLicenceCheck()),
+                              findingChecks =
+                                FindingCheckService(
+                                  transactor,
+                                  PostgresFindingCheckRepository(),
+                                  PostgresGazetteerRepository(),
+                                  FindingCheck.Settings(
+                                    placeholderMin =
+                                      Geocode.PlaceholderMin.lift.carried(placesConf.geocodePlaceholderMin),
+                                    repairKm = FindingCheck.Km.lift.carried(placesConf.geocodeRepairKm),
+                                    tolerance = GazetteerService.ToleranceKm.lift.carried(placesConf.pointToleranceKm)
+                                  ),
+                                  clock
+                                ),
+                              placeChecks = PlaceCheckService(
+                                transactor,
+                                PostgresPlaceCheckRepository(),
+                                PlaceCheckService.Settings(
+                                  extant = PlacesConfig.pleiadesExtant,
+                                  kinds = pointAreaKinds.toVector.map(kind => Place.Kind.lift.carried(kind)).distinct,
+                                  batch = PlaceCheckService.Batch.lift.carried(placesConf.sources.pointAreaFixBatch),
+                                  budget = PlaceCheckService.BudgetSeconds.lift.carried(
+                                    placesConf.sources.pointAreaFixSeconds
+                                  ),
+                                  tolerance = GazetteerService.ToleranceKm.lift.carried(placesConf.pointToleranceKm)
+                                ),
+                                clock
+                              ),
                               lintLimit = Live.fixed(lintLimit),
                               converterSupervisor = supervisor,
                               ocrParallelism = ocr.converter.parallelism,

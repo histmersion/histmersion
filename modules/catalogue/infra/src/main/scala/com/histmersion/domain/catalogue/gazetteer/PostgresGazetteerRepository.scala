@@ -35,14 +35,11 @@ final class PostgresGazetteerRepository(exchange: Option[Carried.Site] = None) e
   private def range(lo: Frag, hi: Frag): Frag =
     sql"int8range($lo, CASE WHEN $hi IS NULL THEN NULL ELSE $hi + 1 END, '[)')"
 
-  private def importedSql(alias: Frag): Frag =
-    sql"coalesce($alias.import_source, '') IN ('wikidata', 'geonames', 'tgn')"
+  private def importedSql(alias: Frag): Frag = PostgresGazetteerRepository.importedSql(alias)
 
-  private def explicitOnlySql(alias: Frag): Frag =
-    sql"coalesce(ST_Dimension($alias.geom) = 0 AND (coalesce($alias.kind, '') NOT IN ('site', 'feature') OR coalesce($alias.location_precision = 'grid-cell', false)), false)"
+  private def explicitOnlySql(alias: Frag): Frag = PostgresGazetteerRepository.explicitOnlySql(alias)
 
-  private def placeholderSql(f: Frag): Frag =
-    sql"(CASE WHEN $f.geom IS NULL OR GeometryType($f.geom) <> 'POINT' THEN false WHEN histmersion_grid_centre(ST_X($f.geom), ST_Y($f.geom)) THEN true ELSE EXISTS (SELECT 1 FROM places q WHERE ST_PointOnSurface(q.geom) && ST_Expand($f.geom, 1e-6) AND ST_Dimension(q.geom) > 0 AND q.kind <> 'site' AND NOT ${importedSql(sql"q")} AND ST_DWithin(ST_PointOnSurface(q.geom), $f.geom, 1e-6)) OR EXISTS (SELECT 1 FROM places q WHERE q.geom && ST_Expand($f.geom, 1e-6) AND NOT ${importedSql(sql"q")} AND ${explicitOnlySql(sql"q")} AND ST_DWithin(q.geom, $f.geom, 1e-6)) END)"
+  private def placeholderSql(f: Frag): Frag = PostgresGazetteerRepository.placeholderSql(f)
 
   private def tierSql: Frag =
     sql"CASE WHEN p.import_source IS NULL THEN 0 WHEN p.import_source LIKE 'lpf:%' THEN 1 WHEN p.import_source = 'wikidata' THEN 2 WHEN p.import_source = 'tgn' THEN 3 WHEN p.import_source = 'geonames' THEN 4 ELSE 5 END"
@@ -1087,3 +1084,13 @@ final class PostgresGazetteerRepository(exchange: Option[Carried.Site] = None) e
       sql"""INSERT INTO seed_versions (name, version) VALUES ($n, $v)
             ON CONFLICT (name) DO UPDATE SET version = EXCLUDED.version, applied_at = now()""".update.written
     Right(())
+
+object PostgresGazetteerRepository:
+  private[catalogue] def importedSql(alias: Frag): Frag =
+    sql"coalesce($alias.import_source, '') IN ('wikidata', 'geonames', 'tgn')"
+
+  private[catalogue] def explicitOnlySql(alias: Frag): Frag =
+    sql"coalesce(ST_Dimension($alias.geom) = 0 AND (coalesce($alias.kind, '') NOT IN ('site', 'feature') OR coalesce($alias.location_precision = 'grid-cell', false)), false)"
+
+  private[gazetteer] def placeholderSql(f: Frag): Frag =
+    sql"(CASE WHEN $f.geom IS NULL OR GeometryType($f.geom) <> 'POINT' THEN false WHEN histmersion_grid_centre(ST_X($f.geom), ST_Y($f.geom)) THEN true ELSE EXISTS (SELECT 1 FROM places q WHERE ST_PointOnSurface(q.geom) && ST_Expand($f.geom, 1e-6) AND ST_Dimension(q.geom) > 0 AND q.kind <> 'site' AND NOT ${importedSql(sql"q")} AND ST_DWithin(ST_PointOnSurface(q.geom), $f.geom, 1e-6)) OR EXISTS (SELECT 1 FROM places q WHERE q.geom && ST_Expand($f.geom, 1e-6) AND NOT ${importedSql(sql"q")} AND ${explicitOnlySql(sql"q")} AND ST_DWithin(q.geom, $f.geom, 1e-6)) END)"

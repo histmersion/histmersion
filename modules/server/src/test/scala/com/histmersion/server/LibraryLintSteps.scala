@@ -8,10 +8,48 @@ object LibraryLintSteps:
 
   def request(step: String): Option[LibraryWrittenSteps.Request] =
     val citekey = step.stripPrefix("put ")
-    puts
-      .get(citekey)
-      .filter(_ => step.startsWith("put "))
-      .map(put => LibraryWrittenSteps.Request(method = "PUT", path = s"/api/sources/$citekey", body = source(put)))
+    imports
+      .get(step)
+      .orElse(
+        puts
+          .get(citekey)
+          .filter(_ => step.startsWith("put "))
+          .map(put => LibraryWrittenSteps.Request(method = "PUT", path = s"/api/sources/$citekey", body = source(put)))
+      )
+
+  private def feature(id: String, title: String, geometry: String): String =
+    s"""{"@id":"$id","type":"Feature","properties":{"title":"$title"},"geometry":$geometry}"""
+
+  private def pointAt(lon: Double, lat: Double): String = s"""{"type":"Point","coordinates":[$lon,$lat]}"""
+
+  private def imports: Map[String, LibraryWrittenSteps.Request] =
+    val sites = (1 to 4).map(i =>
+      feature(
+        id = s"zx_pt$i",
+        title = if i == 1 then "Zxville" else s"Zxpoint $i",
+        geometry = pointAt(lon = 30.0, lat = 30.0)
+      )
+    )
+    val fort = feature(id = "zx_fort", title = "Zxfort", geometry = pointAt(lon = 33.0, lat = 36.0))
+    val ville = feature(
+      id = "zx_ville",
+      title = "Zxville",
+      geometry = """{"type":"Polygon","coordinates":[[[40.0,40.0],[42.0,40.0],[42.0,42.0],[40.0,42.0],[40.0,40.0]]]}"""
+    )
+    def collection(features: Seq[String]): String =
+      features.mkString("""{"type":"FeatureCollection","features":[""", ",", "]}")
+    Map(
+      "places import sites" -> LibraryWrittenSteps.Request(
+        method = "POST",
+        path = "/api/places/import?kind=site",
+        body = collection(sites :+ fort)
+      ),
+      "places import regions" -> LibraryWrittenSteps.Request(
+        method = "POST",
+        path = "/api/places/import?kind=region",
+        body = collection(Vector(ville))
+      )
+    )
 
   private def quoted(text: String): String =
     "\"" + text.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n") + "\""

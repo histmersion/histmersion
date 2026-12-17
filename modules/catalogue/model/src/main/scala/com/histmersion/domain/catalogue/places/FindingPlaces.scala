@@ -20,7 +20,7 @@ object FindingPlaces:
     type Id = Id.T
     object Id extends Newtype[String, Pure]:
       private[catalogue] def lifted(raw: String): Id = carry(raw)
-      private[places] def rawOf(value: Id): String = unwrap(value)
+      private[catalogue] def rawOf(value: Id): String = unwrap(value)
 
   private object Radius extends Newtype[Double, Pure]:
     private[FindingPlaces] def contains(

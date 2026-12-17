@@ -30,14 +30,10 @@ final class LibraryLintReplaySuite extends FunSuite:
       }
       .toMap
 
-  private def notYet: Map[String, String] = Map(
-    "finding-geocode" -> "the places' rules over findings: S11's remaining catalogue adapters",
-    "finding-unplaced" -> "the places' rules over findings: S11's remaining catalogue adapters",
-    "finding-placeholder" -> "the places' rules over findings: S11's remaining catalogue adapters",
-    "place-kind" -> "the places' own rules: S11's remaining catalogue adapters",
-    "place-grid-point" -> "the places' own rules: S11's remaining catalogue adapters",
-    "place-imported-point-area" -> "the places' own rules: S11's remaining catalogue adapters"
-  )
+  private def namedRules: Vector[String] = Vector("finding-geocode", "finding-unplaced", "finding-placeholder")
+
+  private def recordedAnswers(section: String): Vector[String] =
+    section.split("\n(?=\\d{3} )").toVector.map(_.stripSuffix("\n"))
 
   private def parsed(text: String): Json =
     readFromString(text)(using JsonCodec.jsonValueCodec)
@@ -74,19 +70,38 @@ final class LibraryLintReplaySuite extends FunSuite:
     val answer = basicRequest.method(method, Uri.unsafeParse(s"http://127.0.0.1:$port$path")).send(backend)
     (answer.code.code, answer.body.merge)
 
-  private def reported(backend: SyncBackend, port: Int, answers: OracleAnswer, master: String): Vector[String] =
-    val (status, body) = served(backend, port, Method.GET, "/api/lint")
+  private def reported(
+      backend: SyncBackend,
+      port: Int,
+      answers: OracleAnswer,
+      master: String,
+      path: String = "/api/lint"
+  ): Vector[String] =
+    val (status, body) = served(backend, port, Method.GET, path)
     val ours = field(parsed(body), "rules").flatMap(_.asArray).fold(Vector.empty)(_.toVector)
     val names = ours.flatMap(word).toSet
     val theirs = masterRules(master).filter(rule => word(rule).exists(names.contains)).map(laid)
-    val unread = masterRules(master).flatMap(word).filterNot(names.contains).filterNot(notYet.contains)
+    val unread = masterRules(master).flatMap(word).filterNot(names.contains)
     val mine = ours.map(rule => answers.tool(laid(rule)))
-    Option.when(status != 200)(s"GET /api/lint answered $status: $body").toVector ++
-      unread.map(rule => s"master's rule $rule is neither served nor recorded as not yet") ++
+    Option.when(status != 200)(s"GET $path answered $status: $body").toVector ++
+      unread.map(rule => s"master's rule $rule is not served") ++
       Option.when(mine != theirs)(s"--- master\n${theirs.mkString("\n")}\n--- next\n${mine.mkString("\n")}").toVector
 
-  private def fixed(backend: SyncBackend, port: Int, master: String): Option[String] =
-    val (status, body) = served(backend, port, Method.POST, "/api/lint/fix")
+  private def namedFix(backend: SyncBackend, port: Int, answers: OracleAnswer, rule: String): Vector[String] =
+    val recorded = recordedAnswers(sections(s"$rule: the report, the fix named, the report again"))
+    recorded match
+      case Vector(before, fix, after) =>
+        reported(backend, port, answers, master = before, path = s"/api/lint?rule=$rule")
+          .map(p => s"$rule before: $p") ++
+          fixed(backend, port, master = fix, path = s"/api/lint/fix?rule=$rule")
+            .map(p => s"$rule fix: $p")
+            .toVector ++
+          reported(backend, port, answers, master = after, path = s"/api/lint?rule=$rule")
+            .map(p => s"$rule after: $p")
+      case other => Vector(s"$rule: lint.txt records ${other.size.toString} answers, not three")
+
+  private def fixed(backend: SyncBackend, port: Int, master: String, path: String = "/api/lint/fix"): Option[String] =
+    val (status, body) = served(backend, port, Method.POST, path)
     val mine = laid(parsed(body))
     val theirs = laid(parsed(master.stripPrefix("200 ")))
     Option.when(status != 200 || mine != theirs)(s"the safe fixes ($status)\n--- master\n$theirs\n--- next\n$mine")
@@ -135,7 +150,7 @@ final class LibraryLintReplaySuite extends FunSuite:
     TestDatabase.scratch("l1formatlintreplay") { settings =>
       TestDatabase.opened(settings, Instance.Holder("library-lint-replay")) { database =>
         val _ = database.migrate().getOrElse(fail("the migration chain did not apply"))
-        LibraryOracleServer.served(database) { (client, port) =>
+        LibraryOracleServer.served(database, LibraryOracleServer.Places.Stored) { (client, port) =>
           val collection = OracleAnswer.blocks(sections("the collection"))
           val puts = collection.flatMap { block =>
             LibraryLintSteps.request(block.name).flatMap { request =>
@@ -156,20 +171,22 @@ final class LibraryLintReplaySuite extends FunSuite:
           val before = collection
             .find(_.name == "every rule")
             .fold(Vector("lint.txt has no step \"every rule\""))(every =>
-              reported(client, port, answers, every.answer).map(problem => s"every rule: $problem")
+              reported(client, port, answers, master = every.answer).map(problem => s"every rule: $problem")
             )
-          val fixes = fixed(client, port, sections("the safe fixes")).toVector
+          val fixes = fixed(client, port, master = sections("the safe fixes")).toVector
           val idle = DataOracle.resource("data/lint.txt").split("# the safe fixes on a copy\n").last
-          val again = fixed(client, port, idle).map(problem => s"the safe fixes again change nothing: $problem")
+          val again =
+            fixed(client, port, master = idle).map(problem => s"the safe fixes again change nothing: $problem")
+          val fixedByName = namedRules.flatMap(rule => namedFix(client, port, answers, rule))
           val after =
-            reported(client, port, answers, sections("every rule after")).map(p => s"every rule after: $p")
+            reported(client, port, answers, master = sections("every rule after")).map(p => s"every rule after: $p")
           val rows = tables.flatMap { table =>
             val ours = dumped(database, answers, table)
             Option.when(!masterRows(table).contains(ours))(
               s"rows of $table\n--- master\n${masterRows(table).mkString}\n--- next\n$ours"
             )
           }
-          puts ++ before ++ fixes ++ again.toVector ++ after ++ rows
+          puts ++ before ++ fixes ++ again.toVector ++ fixedByName ++ after ++ rows
         }
       }
     }
@@ -185,7 +202,7 @@ final class LibraryLintReplaySuite extends FunSuite:
     val collection = OracleAnswer.blocks(sections("the collection")).map(_.name)
     assertEquals(
       collection.filterNot(name => LibraryLintSteps.request(name).isDefined || name == "every rule"),
-      Vector("places import sites", "places import regions")
+      Vector.empty
     )
     assertEquals(
       sections("the rows").linesIterator.filter(_.startsWith("## ")).map(_.split(" ")(1)).toSet,

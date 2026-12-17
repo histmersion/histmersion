@@ -47,6 +47,8 @@ object PlacesConfig:
 
   final case class Root(histmersion: Block) derives ConfigReader
 
+  def pleiadesExtant: Year = Year(2100L)
+
   def settings(root: Config): Either[ConfigDecodingError, PlacesConfig] =
     ConfigReader[Root].from(root.root).map(_.histmersion.places)
 

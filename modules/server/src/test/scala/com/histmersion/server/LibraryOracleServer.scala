@@ -3,7 +3,20 @@ package server
 
 import config.library.LibraryConfig
 import config.settings.Layers
-import domain.catalogue.places.{PlaceScopeService, PostgresPlaceScopeRepository}
+import domain.catalogue.gazetteer.{
+  FindingCheckService,
+  Gazetteer,
+  GazetteerService,
+  Geocode,
+  PostgresFindingCheckRepository,
+  PostgresGazetteerRepository
+}
+import domain.catalogue.places.{
+  PlaceCheckService,
+  PlaceScopeService,
+  PostgresPlaceCheckRepository,
+  PostgresPlaceScopeRepository
+}
 import domain.kernel.entity.Id
 import domain.library.Citekey
 import domain.library.checks.{CheckService, PostgresCheckRepository}
@@ -52,6 +65,12 @@ object LibraryOracleServer:
       .fold(problem => Assertions.fail(problem), identity)
 
   def served[A](database: Database)(use: (SyncBackend, Int) -> A): A =
+    served(database, LibraryOracleServer.Places.InMemory)(use)
+
+  enum Places derives CanEqual:
+    case InMemory, Stored
+
+  def served[A](database: Database, places: Places)(use: (SyncBackend, Int) -> A): A =
     val library = settings
     val sources = stored(database)
     val citations = CitationService(
@@ -94,6 +113,37 @@ object LibraryOracleServer:
             )
           ),
           storedLicences = Some(LicenceCheck(database.transactor, PostgresLicenceCheck())),
+          storedFindingChecks = Some(
+            FindingCheckService(
+              database.transactor,
+              PostgresFindingCheckRepository(),
+              PostgresGazetteerRepository(),
+              TestComposition.findingCheckSettings,
+              TestComposition.clock
+            )
+          ),
+          storedPlaceChecks = Some(
+            PlaceCheckService(
+              database.transactor,
+              PostgresPlaceCheckRepository(),
+              TestComposition.placeCheckSettings,
+              TestComposition.clock
+            )
+          ),
+          gazetteer = places match
+            case Places.InMemory => TestComposition.gazetteer
+            case Places.Stored   =>
+              GazetteerService(
+                database.transactor,
+                PostgresGazetteerRepository(),
+                GazetteerService.Site(
+                  placeholderMin = Geocode.PlaceholderMin(4),
+                  openStartWindowYears = Gazetteer.WindowYears(300),
+                  pointAreaKinds = Gazetteer.DefaultPointAreaKinds.toSet,
+                  batch = GazetteerService.BatchSize(1000)
+                )
+              )
+          ,
           sourceArticles = Articles.Known(Map(Edge.Name("zq_article") -> Articles.Title("Zq walls"))),
           query = QueryService(reader, TestComposition.clock),
           search = SearchService(

@@ -69,11 +69,17 @@ import domain.catalogue.events.{
   GeometryCodec
 }
 import domain.catalogue.evidence.{AttestationService, EventLinkService, EvidenceControllers, EvidenceHandlers}
-import domain.catalogue.gazetteer.{CatalogueJobs, Gazetteer, GazetteerControllers, GazetteerService}
+import domain.catalogue.gazetteer.{
+  CatalogueJobs,
+  FindingCheckService,
+  Gazetteer,
+  GazetteerControllers,
+  GazetteerService
+}
 import domain.catalogue.gazetteer.handlers.GazetteerHandlers
 import domain.catalogue.maptiles.{MapTilesControllers, MapTileService, MapTilesHandlers}
 import domain.catalogue.periods.{PeriodoDataset, PeriodsControllers, PeriodService, PeriodsHandlers, PeriodsSources}
-import domain.catalogue.places.{PlacesControllers, PlaceScopeService, PlaceService, PlacesHandlers}
+import domain.catalogue.places.{PlaceCheckService, PlacesControllers, PlaceScopeService, PlaceService, PlacesHandlers}
 import domain.catalogue.places.refinement.Service
 import domain.kernel.creator.Creator
 import domain.kernel.database.{ReadTx, Transactor}
@@ -115,7 +121,7 @@ import domain.library.acquisition.{
   Verdict,
   WorklistService
 }
-import domain.library.checks.{CheckService as SourceChecks, LibraryChecks}
+import domain.library.checks.{CheckService as SourceChecks, LibraryChecks, PlacementChecks}
 import domain.library.citations.{Articles, CitationService}
 import domain.library.collections.{Collections, CollectionsControllers, PluginCollections, Routes as CollectionsRoutes}
 import domain.library.findings.FindingService
@@ -393,6 +399,8 @@ final class Composition(
     val log: ServerLog,
     val sourceChecks: SourceChecks,
     val licences: LicenceCheck,
+    val findingChecks: FindingCheckService,
+    val placeChecks: PlaceCheckService,
     val lintLimit: Live[LintReport.Limit],
     val converterSupervisor: ConverterSupervisor = ConverterSupervisor.none,
     val ocrParallelism: OcrConfig.Parallelism = OcrConfig.Parallelism(1),
@@ -858,9 +866,9 @@ final class Composition(
   lazy val lintService: LintService = LintService(
     Composition.dataRegistry,
     Vector(
-      CatalogueChecks(events),
+      CatalogueChecks(events, placeChecks),
       MediaChecks(licences),
-      LibraryChecks(sourceChecks),
+      LibraryChecks(sourceChecks, PlacementChecks(findingChecks)),
       ResearchChecks(auditControllers)
     )
   ).fold(problems => throw Problem.Raised(problems), identity)

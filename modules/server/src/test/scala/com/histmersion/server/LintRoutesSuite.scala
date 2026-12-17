@@ -56,6 +56,12 @@ final class LintRoutesSuite extends FunSuite:
     "superseded-without-edge",
     "article-markdown",
     "note-markdown",
+    "finding-geocode",
+    "finding-unplaced",
+    "place-kind",
+    "place-grid-point",
+    "place-imported-point-area",
+    "finding-placeholder",
     "media-licence",
     "event-correction-conflict"
   )
@@ -78,14 +84,14 @@ final class LintRoutesSuite extends FunSuite:
       assertEquals(names(body), Vector("media-licence", "dangling-edges"))
     }
 
-  test("an unknown rule is refused with every unknown name; a registered rule nobody serves yet is unavailable"):
+  test("an unknown rule is refused with every unknown name; every registered rule is served"):
     served() { send =>
       val (unknown, refusal) = send(Method.GET, "/api/lint?rule=no-such-rule&rule=dangling-edges")
       assertEquals(unknown, 400, refusal)
       assert(refusal.contains("unknown lint rule(s): no-such-rule"), refusal)
-      val (unserved, answer) = send(Method.GET, "/api/lint?rule=place-kind")
-      assertEquals(unserved, 503, answer)
-      assert(answer.contains("place-kind"), answer)
+      val (placed, answer) = send(Method.GET, "/api/lint?rule=place-kind&rule=finding-geocode")
+      assertEquals(placed, 200, answer)
+      assertEquals(names(answer), Vector("place-kind", "finding-geocode"))
     }
 
   test("the safe fixes on an empty corpus change nothing and report every counter at zero"):
@@ -100,8 +106,15 @@ final class LintRoutesSuite extends FunSuite:
       val (again, repeated) = send(Method.POST, "/api/lint/fix?rule=unknown-rule")
       assertEquals(again, 200, repeated)
       assertEquals(readFromString[Lint.Fixed](repeated), fixed)
-      val (named, refusal) = send(Method.POST, "/api/lint/fix?rule=place-kind")
-      assertEquals(named, 503, refusal)
+      val (named, kinds) = send(Method.POST, "/api/lint/fix?rule=place-kind&rule=finding-geocode")
+      assertEquals(named, 200, kinds)
+      assertEquals(
+        readFromString[Lint.Fixed](kinds).applied.map(_.shown),
+        fixed.applied.map(_.shown) ++ Vector(
+          "finding-geocode: 0 finding(s) moved to the place the current geocoder chooses",
+          "place-kind: 0 place(s) reclassified, 0 merged into their replacement"
+        )
+      )
     }
 
   private def tool(arguments: String): String =

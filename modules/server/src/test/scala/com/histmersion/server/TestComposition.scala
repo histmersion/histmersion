@@ -18,6 +18,8 @@ import domain.catalogue.evidence.{Attestation, AttestationService, EventLinkServ
 import domain.catalogue.evidence.passages.Passage
 import domain.catalogue.gazetteer.{
   CatalogueJobs,
+  FindingCheck,
+  FindingCheckService,
   Gazetteer,
   GazetteerControllers,
   GazetteerService,
@@ -28,7 +30,14 @@ import domain.catalogue.maptiles.{MapTileService, MvtWriter}
 import domain.catalogue.periods.{HistoricalPeriod, PeriodoDataset, PeriodService, PeriodsSources}
 import domain.catalogue.places.PictureEquivalentsService
 import domain.catalogue.places.PlaceScopeService
-import domain.catalogue.places.{CatalogueState, PictureCatalogueService, PlacesControllers, PlaceService}
+import domain.catalogue.places.{
+  CatalogueState,
+  PictureCatalogueService,
+  Place,
+  PlaceCheckService,
+  PlacesControllers,
+  PlaceService
+}
 import domain.catalogue.places.refinement.Service as RefinementService
 import domain.catalogue.places.stored.SiteTypeDecoder
 import domain.kernel.creator.Creator
@@ -418,6 +427,8 @@ final case class TestComposition(
       storedBookmarks: Option[BookmarkService] = None,
       storedSourceChecks: Option[SourceChecks] = None,
       storedLicences: Option[LicenceCheck] = None,
+      storedFindingChecks: Option[FindingCheckService] = None,
+      storedPlaceChecks: Option[PlaceCheckService] = None,
       sourceArticles: Articles = Articles.none,
       query: QueryService = TestComposition.query,
       search: SearchService = SearchService.InMemory(
@@ -836,6 +847,12 @@ final case class TestComposition(
         )
       ),
       licences = storedLicences.getOrElse(LicenceCheck.InMemory(library, Source.Media())),
+      findingChecks = storedFindingChecks.getOrElse(
+        FindingCheckService.InMemory(catalogue, GeometryCodec(), TestComposition.findingCheckSettings)
+      ),
+      placeChecks = storedPlaceChecks.getOrElse(
+        PlaceCheckService.InMemory(catalogue, GeometryCodec(), TestComposition.placeCheckSettings)
+      ),
       lintLimit = Live.fixed(
         LintConfig.read(bundledLayers).fold(problem => throw AssertionError(problem.toString), identity)
       )
@@ -1198,6 +1215,22 @@ object TestComposition:
   def offline: Http = Http.scripted(request => Left(NonEmptyVector.one(HttpProblem.Malformed(request.url))))
 
   def mcpLimits: Mcp.Limits = Mcp.Limits(Mcp.ResultMaxChars(100000), Mcp.ArgumentsMaxChars(67108864))
+
+  def findingCheckSettings: FindingCheck.Settings =
+    FindingCheck.Settings(
+      placeholderMin = Geocode.PlaceholderMin(4),
+      repairKm = FindingCheck.Km(100.0),
+      tolerance = GazetteerService.ToleranceKm(10.0)
+    )
+
+  def placeCheckSettings: PlaceCheckService.Settings =
+    PlaceCheckService.Settings(
+      extant = PlacesConfig.pleiadesExtant,
+      kinds = Vector(Place.Kind("region"), Place.Kind("polity"), Place.Kind("people")),
+      batch = PlaceCheckService.Batch(2000),
+      budget = PlaceCheckService.BudgetSeconds(20),
+      tolerance = GazetteerService.ToleranceKm(10.0)
+    )
 
   def gazetteer: GazetteerService =
     GazetteerService.InMemory(
