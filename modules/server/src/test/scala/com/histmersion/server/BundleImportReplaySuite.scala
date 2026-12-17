@@ -155,7 +155,7 @@ final class BundleImportReplaySuite extends FunSuite:
               Live.fixed(
                 Backup.Settings(
                   directory = directory,
-                  tools = Root("../../runtime/postgres/.pixi/envs/default/bin"),
+                  tools = Root(""),
                   timeout = Duration.ofSeconds(30),
                   waitForRequest = Duration.ZERO,
                   keep = Backup.Keep(2),
@@ -165,7 +165,7 @@ final class BundleImportReplaySuite extends FunSuite:
               Live.fixed(BackupWiring.Chunks(Files.Count(4096), Response.ChunkSize(4096)))
             ),
             settings,
-            None,
+            PostgresFixture.searchPath,
             TestComposition.clock
           )
           fixture(database, schema) { wiring =>
