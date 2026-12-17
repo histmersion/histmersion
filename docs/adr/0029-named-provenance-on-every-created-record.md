@@ -280,6 +280,33 @@ drafter's writes to the reviewer.
   endpoint the command-line runtimes call (`/mcp/agent/<agent>`) is built once per definition and cannot see the
   calling run's token, so its tools still act as `agent-tools`; they only read.
 
+### On `next`: the request's attribution travels with the call (M9 S1, owner decision Q1 of 2026-12-16)
+
+The re-implementation keeps this model whole and changes only how a request carries it.
+
+- The operations registry reads the request's attribution once, as transport context. Every call carries the surface
+  it came by (REST, or MCP for a tool call forwarded in process). A call may also carry a header,
+  `X-Histmersion-Creation: {"createdBy":{…},"via":"cli"}`, with the same strict shape as the body fields. The
+  registry puts both on `operations.registry.Caller`. An unreadable header is refused with 400 before any handler
+  runs.
+- The command-line client sends the header on every request: `via: cli` and the `--by-*` flags or
+  `histmersion.cli.agent.*`. The web page sends `via: web` on every change. Master instead inserted `via` and
+  `createdBy` into the JSON body of each attributed operation. On `next` the CLI's commands are generated from the
+  server's listing, so they cannot tell an attributed body from another. A header attributes the body-less writes
+  too: a fix, a delete or a rename from the CLI is `Manual(cli)`.
+- The write bodies keep master's optional `createdBy` and `via`. These are source put, patch, rename and import, and
+  article put, patch and import. A body's own field wins over the header's, as master's CLI let an explicit body field
+  win over its identity.
+- `RequestedCreator.of(caller, asked)` is the one parse boundary. It applies master's rules without change:
+  - REST with no `via` is `Unattributed(rest)`, and a `via` makes it `Manual(via)`;
+  - MCP is `Unattributed(mcp)`, and MCP ignores `via`;
+  - a `createdBy` is `Automated(plugin, workflow, agent, surface)`;
+  - a partial or malformed `createdBy` is refused before anything is written.
+
+  Permissions stay the principal's. Attribution never grants anything.
+- Stored creators are written through `StoredCreator.column`, which leaves out absent outer fields as master's
+  `withoutNulls` did. The full nested `agent` is kept.
+
 ## Consequences
 
 - No create path compiles without a creator in scope, and after V116 none runs without one.
