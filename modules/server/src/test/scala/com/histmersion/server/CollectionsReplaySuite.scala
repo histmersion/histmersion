@@ -15,6 +15,7 @@ import domain.library.ingest.{Converter, Originals, Upload}
 import domain.library.sources.Body
 import kernel.boundary.json.NewtypeJson.given
 import kernel.boundary.text.Show.shown
+import operations.registry.Caller
 import util.database.{Database, Instance, TestDatabase}
 import util.jobs.Job
 import util.runtime.{Live, Scope}
@@ -131,7 +132,14 @@ final class CollectionsReplaySuite extends FunSuite:
           fields.fields.filterNot(entry => Set("citekey", "isbn", "storedOriginal", "original", "counted")(entry._1))
         )
       )
-      val _ = value(composition.writingControllers.put(wireKey, readFromString[WireSource.Put](writeToString(put))))
+      val _ = value(
+        composition.writingControllers.put(
+          wireKey,
+          readFromString[WireSource.Put](writeToString(put)),
+          WireSource.Strict(literal = false),
+          Caller.direct(Principal.Local)
+        )
+      )
       if fields("storedOriginal").flatMap(_.asBoolean).contains(true) then
         val upload = Upload(Upload.Name("paper.pdf"), Upload.Bytes.copied(Content.utf8(s"%PDF fixture $key").toBytes))
         val sha = value(composition.originals.digest(upload))

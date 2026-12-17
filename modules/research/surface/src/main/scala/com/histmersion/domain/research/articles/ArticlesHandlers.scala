@@ -5,7 +5,7 @@ import api.research.articles.ArticleOperations
 import domain.kernel.principal.Principal
 import domain.kernel.problem.Problems
 import operations.grant.{Authorizer, Grant}
-import operations.registry.Handlers
+import operations.registry.{Caller, Handlers}
 
 final class ArticlesHandlers(
     controllers: ArticlesControllers,
@@ -25,6 +25,10 @@ final class ArticlesHandlers(
     authorizer: Authorizer
 ) extends Handlers[ArticleOperations]:
   def answer[I, O](operation: ArticleOperations[I, O], input: I, principal: Principal): Either[Problems, O] =
+    answerFrom(operation, input, Caller.direct(principal))
+
+  override def answerFrom[I, O](operation: ArticleOperations[I, O], input: I, caller: Caller): Either[Problems, O] =
+    val principal = caller.principal
     operation match
       case ArticleOperations.Slugs          => authorizer.lend(Grant.ResearchRead, principal)(controllers.slugs).flatten
       case ArticleOperations.SourceArticles =>
@@ -38,23 +42,23 @@ final class ArticlesHandlers(
       case ArticleOperations.ExportArticle =>
         authorizer.lend(Grant.ResearchRead, principal)(exports.exported(input)).flatten
       case ArticleOperations.ImportArticle =>
-        authorizer.lend(Grant.ResearchWrite, principal)(imports.imported(input)).flatten
+        authorizer.lend(Grant.ResearchWrite, principal)(imports.imported(input, caller)).flatten
       case ArticleOperations.NotePlacement =>
         authorizer.lend(Grant.ResearchWrite, principal)(imports.placement(input)).flatten
       case ArticleOperations.LintArticle =>
         authorizer.lend(Grant.ResearchRead, principal)(formatting.lint(input)).flatten
       case ArticleOperations.FixArticleFormat =>
-        authorizer.lend(Grant.ResearchWrite, principal)(formatting.fix(input)).flatten
+        authorizer.lend(Grant.ResearchWrite, principal)(formatting.fix(input, caller)).flatten
       case ArticleOperations.PutArticle =>
-        authorizer.lend(Grant.ResearchWrite, principal)(puts.put(input._1, input._2, input._3)).flatten
+        authorizer.lend(Grant.ResearchWrite, principal)(puts.put(input._1, input._2, input._3, caller)).flatten
       case ArticleOperations.PatchArticle =>
-        authorizer.lend(Grant.ResearchWrite, principal)(patches.patch(input._1, input._2, input._3)).flatten
+        authorizer.lend(Grant.ResearchWrite, principal)(patches.patch(input._1, input._2, input._3, caller)).flatten
       case ArticleOperations.ArticleVersions =>
         authorizer.lend(Grant.ResearchRead, principal)(versions.versions(input)).flatten
       case ArticleOperations.ArticleVersion =>
         authorizer.lend(Grant.ResearchRead, principal)(versions.version(input._1, input._2)).flatten
       case ArticleOperations.RenameArticle =>
-        authorizer.lend(Grant.ResearchWrite, principal)(renames.rename(input._1, input._2)).flatten
+        authorizer.lend(Grant.ResearchWrite, principal)(renames.rename(input._1, input._2, caller)).flatten
       case ArticleOperations.DeleteArticle =>
         authorizer.lend(Grant.ResearchWrite, principal)(deletes.delete(input)).flatten
       case ArticleOperations.ArticleReview =>

@@ -22,6 +22,7 @@ import domain.library.findings.{Finding, FindingService}
 import domain.library.notes.SourceNote
 import domain.library.sources.{ArticleMentions, Body, Passages, Source, SourceService, View}
 import kernel.{Newtype, Refusal}
+import operations.registry.RequestedCreator
 import util.nonempty.NonEmptyVector
 
 final class LibraryControllers(
@@ -348,51 +349,7 @@ object LibraryControllers:
       otherStatus = other.map(found => wire(found.status))
     )
 
-  def wire(creator: Creator): Creation = creator match
-    case Creator.Manual(surface) =>
-      Creation(Creation.Kind.Manual, known(surface).map(wire), None, None, None, None)
-    case Creator.Automated(plugin, workflow, agent, surface) =>
-      Creation(
-        kind = Creation.Kind.Automated,
-        surface = known(surface).map(wire),
-        plugin = known(plugin).map(Creation.Plugin.lift.carried(_)),
-        workflow = known(workflow).map(Creation.Workflow.lift.carried(_)),
-        agent = known(agent).map(wire),
-        job = None
-      )
-    case Creator.Unattributed(surface) =>
-      Creation(Creation.Kind.Unattributed, Some(wire(surface)), None, None, None, None)
-    case Creator.Unknown(job) =>
-      Creation(Creation.Kind.Unknown, None, None, None, None, job.map(Creation.Job.lift.carried(_)))
-
-  private def known[A](part: Creator.Part[A]): Option[A] = part match
-    case Creator.Part.Known(name) => Some(name)
-    case Creator.Part.Unrecorded  => None
-
-  private def wire(agent: Creator.Agent): Creation.Agent = agent match
-    case Creator.Agent.Model(definition, provider, model) =>
-      Creation.Agent(
-        kind = Creation.Agent.Runner.Model,
-        definition = Some(Creation.Definition.lift.carried(definition)),
-        provider = Some(Creation.Provider.lift.carried(provider)),
-        model = Some(Creation.Model.lift.carried(model))
-      )
-    case Creator.Agent.RunModels(definition) =>
-      Creation.Agent(
-        kind = Creation.Agent.Runner.Model,
-        definition = definition.map(Creation.Definition.lift.carried(_)),
-        provider = None,
-        model = None
-      )
-    case Creator.Agent.Code =>
-      Creation.Agent(kind = Creation.Agent.Runner.Code, definition = None, provider = None, model = None)
-
-  private def wire(surface: Creator.Surface): Creation.Surface = surface match
-    case Creator.Surface.Rest     => Creation.Surface.Rest
-    case Creator.Surface.Mcp      => Creation.Surface.Mcp
-    case Creator.Surface.Cli      => Creation.Surface.Cli
-    case Creator.Surface.Web      => Creation.Surface.Web
-    case Creator.Surface.Internal => Creation.Surface.Internal
+  def wire(creator: Creator): Creation = RequestedCreator.creation(creator)
 
   def wire(status: Source.Status): WireSource.Status = status match
     case Source.Status.Foundational => WireSource.Status.Foundational

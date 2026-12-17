@@ -575,7 +575,9 @@ abstract class AssetServiceContract extends FunSuite:
         body = Some(WireSource.Scan("# Local note\n![Map](figures/a%20b.png)\n")),
         mtime = None,
         force = None,
-        figures = Some(Vector(WireImport.Figure(WireImport.Figure.Name("a b.png"), WireImport.Figure.Base64("AQID"))))
+        figures = Some(Vector(WireImport.Figure(WireImport.Figure.Name("a b.png"), WireImport.Figure.Base64("AQID")))),
+        createdBy = None,
+        via = None
       )
       assert(composition.libraryHandlers.answer(LibraryOperations.ImportSource, asked, Principal.Anonymous).isLeft)
       assertEquals(loaded(world.sources.get(key)).title, written.title)
@@ -596,6 +598,10 @@ abstract class AssetServiceContract extends FunSuite:
           Assertions.assertEquals(response.code.code, 200, response.body.toString)
           val report = readFromString[WireImported](response.body.getOrElse(Assertions.fail("no report")))
           Assertions.assertEquals(report.imported, WireImported.Count(1))
+          Assertions.assertEquals(
+            read(world.assets.figures(source)).map(_.provenance.creator),
+            Vector(Creator.Unattributed(Creator.Surface.Rest))
+          )
           Assertions.assertEquals(read(world.sources.scan(key)), Some(Body.Text("![Map](assets/a-b.png)")))
           val body = basicRequest
             .get(Uri.unsafeParse(s"http://127.0.0.1:${binding.port}/api/sources/zqfig2001_tell/view?section=body"))

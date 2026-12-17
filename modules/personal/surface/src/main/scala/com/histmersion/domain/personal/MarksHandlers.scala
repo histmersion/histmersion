@@ -11,7 +11,7 @@ final class MarksHandlers(controllers: MarksControllers, authorizer: Authorizer)
   override def answerFrom[I, O](operation: PersonalOperations[I, O], input: I, caller: Caller): Either[Problems, O] =
     operation match
       case PersonalOperations.AddBookmark =>
-        authorizer.lend(Grant.PersonalWrite, caller.principal)(controllers.addBookmark(input, caller.surface)).flatten
+        authorizer.lend(Grant.PersonalWrite, caller.principal)(controllers.addBookmark(input, caller)).flatten
       case PersonalOperations.Bookmarks | PersonalOperations.EditBookmark | PersonalOperations.RemoveBookmark |
           PersonalOperations.Notes | PersonalOperations.ShowNote | PersonalOperations.AddNote |
           PersonalOperations.EditNote | PersonalOperations.RemoveNote | PersonalOperations.Reading |
@@ -26,7 +26,9 @@ final class MarksHandlers(controllers: MarksControllers, authorizer: Authorizer)
           .lend(Grant.PersonalRead, principal)(controllers.bookmarks(input._1, input._2, input._3))
           .flatten
       case PersonalOperations.AddBookmark =>
-        authorizer.lend(Grant.PersonalWrite, principal)(controllers.addBookmark(input)).flatten
+        authorizer
+          .lend(Grant.PersonalWrite, principal)(controllers.addBookmark(input, Caller.direct(principal)))
+          .flatten
       case PersonalOperations.EditBookmark =>
         authorizer.lend(Grant.PersonalWrite, principal)(controllers.editBookmark(input._1, input._2)).flatten
       case PersonalOperations.RemoveBookmark =>

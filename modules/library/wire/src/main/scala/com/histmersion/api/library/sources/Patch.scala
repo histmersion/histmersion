@@ -1,6 +1,7 @@
 package com.histmersion
 package api.library.sources
 
+import api.kernel.creator.Creation
 import api.kernel.time.Year
 import api.library.citations.Edge
 import api.library.findings.Finding
@@ -23,7 +24,9 @@ final case class Patch(
     tags: Option[Patch.Tags],
     findings: Option[Patch.Findings],
     edges: Option[Patch.Edges],
-    ifUpdatedAt: Option[At]
+    ifUpdatedAt: Option[At],
+    createdBy: Option[Creation.By],
+    via: Option[Creation.Via]
 ) derives KindlingsJsonValueCodec,
       KindlingsSchema
 

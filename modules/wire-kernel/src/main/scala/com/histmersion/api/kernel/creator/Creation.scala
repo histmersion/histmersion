@@ -6,6 +6,7 @@ import kernel.boundary.json.NewtypeJson.given
 import kernel.boundary.json.WireConfig.given
 import kernel.boundary.text.Show.shown
 
+import com.github.plokhotnyuk.jsoniter_scala.core.writeToString
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
 import hearth.kindlings.jsoniterderivation.annotations.named
 import hearth.kindlings.tapirschemaderivation.KindlingsSchema
@@ -22,7 +23,7 @@ final case class Creation(
       KindlingsSchema
 
 object Creation:
-  export Request.By
+  export Request.{By, Requested}
 
   object Request:
     import kernel.boundary.json.WireConfig.Strict.given
@@ -35,6 +36,19 @@ object Creation:
         model: Option[Model]
     ) derives KindlingsJsonValueCodec,
           KindlingsSchema
+
+    final case class Requested(createdBy: Option[By], via: Option[Via]) derives KindlingsJsonValueCodec, KindlingsSchema
+
+    object Requested:
+      def header: String = "X-Histmersion-Creation"
+
+      def unstated: Requested = Requested(createdBy = None, via = None)
+
+      extension (asked: Requested)
+        def over(transported: Requested): Requested =
+          Requested(createdBy = asked.createdBy.orElse(transported.createdBy), via = asked.via.orElse(transported.via))
+
+        def written: String = writeToString(asked)
 
   enum Via derives CanEqual, KindlingsJsonValueCodec, KindlingsSchema:
     @named("rest") case Rest

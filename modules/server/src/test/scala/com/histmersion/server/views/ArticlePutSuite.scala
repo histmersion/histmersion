@@ -1,6 +1,7 @@
 package com.histmersion
 package server.views
 
+import domain.kernel.creator.Creator
 import domain.research.articles.{Article, ArticleService, ResearchState, Slug}
 import server.{OracleAnswer, ResearchOracle, TestComposition}
 import util.database.SharedState
@@ -61,13 +62,13 @@ final class ArticlePutSuite extends FunSuite:
       .block
       .body
 
-  private def unattributed(answer: String): String =
+  private def unidentified(answer: String): String =
     val (status, body) = answer.splitAt(4)
     readFromString(body)(using JsonCodec.jsonValueCodec) match
       case Json.Obj(fields) =>
         val kept = fields.fields.map {
           case ("article", Json.Obj(row)) =>
-            "article" -> Json.Obj(JsonObject(row.fields.filterNot((key, _) => key == "uid" || key == "creator")))
+            "article" -> Json.Obj(JsonObject(row.fields.filterNot((key, _) => key == "uid")))
           case other => other
         }
         status + OracleAnswer.laidOut(OracleAnswer.sorted(Json.Obj(JsonObject(kept))))
@@ -86,19 +87,19 @@ final class ArticlePutSuite extends FunSuite:
       .flatMap(_.asString)
       .getOrElse(fail(s"no MCP text in $body"))
 
-  private def uncredited(markdown: String): String =
-    markdown.linesIterator.filterNot(_.startsWith("_Created by ")).mkString("\n")
-
-  test("put messy answers master's view but for the uid and the attribution; the article, its links stored"):
+  test("put messy answers master's view, its attribution included, but for the uid; the article, its links stored"):
     val state = SharedState(ResearchState.empty)
     served(TestComposition.owner, state) { send =>
       assert(send(Method.PUT, "/api/sources/zralpha1990_walls", alpha).startsWith("200 "))
       val put = step("put messy (formatting to repair)")
       val written = send(Method.PUT, put.path, put.body)
-      assertNoDiff(unattributed(written), unattributed(answer("put messy (formatting to repair)")))
-      assert(written.contains("\"kind\" : \"manual\""), written)
+      assertNoDiff(unidentified(written), unidentified(answer("put messy (formatting to repair)")))
     }
     val stored = state.get()
+    assertEquals(
+      stored.articles.get(Slug("zr_messy")).map(_.creator),
+      Some(Creator.Unattributed(Creator.Surface.Rest))
+    )
     assertEquals(stored.articles.keySet, Set(Slug("zr_messy")))
     assertEquals(
       stored.links,
@@ -119,14 +120,14 @@ final class ArticlePutSuite extends FunSuite:
     assertEquals(state.get().versions.map(_.version.slug), Vector(Slug("zr_messy")))
     assertEquals(state.get().links, Set.empty[Article.Link])
 
-  test("put_article over MCP answers master's Markdown but for the attribution line"):
+  test("put_article over MCP answers master's Markdown, its unnamed MCP attribution line included"):
     served(TestComposition.owner, SharedState(ResearchState.empty)) { send =>
       assert(send(Method.PUT, "/api/sources/zralpha1990_walls", alpha).startsWith("200 "))
       val call = step("tool put_article (a culture)")
       val answered = send(Method.POST, "/mcp", call.body.replace("\"article\":", "\"body\":"))
       assertNoDiff(
-        uncredited(OracleAnswer(Map.empty).tool(toolText(answered.drop(4)))),
-        uncredited(answer("tool put_article (a culture)"))
+        OracleAnswer(Map.empty).tool(toolText(answered.drop(4))),
+        answer("tool put_article (a culture)")
       )
     }
 

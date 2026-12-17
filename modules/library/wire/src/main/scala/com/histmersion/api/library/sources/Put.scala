@@ -1,6 +1,7 @@
 package com.histmersion
 package api.library.sources
 
+import api.kernel.creator.Creation
 import api.kernel.time.Year
 import api.library.citations.Edge
 import api.library.findings.Finding
@@ -31,6 +32,8 @@ final case class Put(
     provenance: Option[Provenance],
     calibreId: Option[CalibreId],
     findings: Option[Vector[Finding.Input]],
-    edges: Option[Vector[Edge.Input]]
+    edges: Option[Vector[Edge.Input]],
+    createdBy: Option[Creation.By],
+    via: Option[Creation.Via]
 ) derives KindlingsJsonValueCodec,
       KindlingsSchema

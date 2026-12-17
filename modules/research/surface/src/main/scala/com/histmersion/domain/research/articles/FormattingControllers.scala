@@ -3,10 +3,10 @@ package domain.research.articles
 
 import api.library.formatting.{FormatIssue, FormatReport}
 import api.research.articles.Slug as WireSlug
-import domain.kernel.creator.Creator
 import domain.kernel.grant.Granted
 import domain.kernel.problem.Problems
 import domain.library.formatting.Format
+import operations.registry.{Caller, RequestedCreator}
 import util.nonempty.NonEmptyVector
 
 final class FormattingControllers(
@@ -23,10 +23,11 @@ final class FormattingControllers(
       issues <- shown(found)
     yield report(found, issues, Vector.empty)
 
-  def fix(asked: WireSlug)(using Granted.ResearchWrite): Either[Problems, FormatReport] =
+  def fix(asked: WireSlug, caller: Caller)(using Granted.ResearchWrite): Either[Problems, FormatReport] =
     for
+      creator <- RequestedCreator.of(caller)
       found <- stored(asked)
-      repaired <- formatting.repaired(found, Creator.Manual(Creator.Part.Unrecorded))
+      repaired <- formatting.repaired(found, creator)
     yield report(
       repaired.article,
       repaired.issues.map(wording.issue),

@@ -82,7 +82,9 @@ final class LibraryHandlersSuite extends FunSuite:
           )
         )
       ),
-      edges = None
+      edges = None,
+      createdBy = None,
+      via = None
     )
 
   test("format reports need library.read; a reader cannot repair"):
@@ -137,7 +139,7 @@ final class LibraryHandlersSuite extends FunSuite:
     )
 
   test("a rename needs library.write and answers both citekeys, the source and what moved; a bad new one is usage"):
-    val asked = WireSource.Rename(WireCitekey("zqalpha1991_walls"))
+    val asked = WireSource.Rename(WireCitekey("zqalpha1991_walls"), createdBy = None, via = None)
     val tellKey = WireCitekey("zqalpha1990_tell")
     assertEquals(
       outcome(handlers(readers).answer(LibraryOperations.RenameSource, (tellKey, asked), Principal.Local)),
@@ -147,7 +149,11 @@ final class LibraryHandlersSuite extends FunSuite:
     assertEquals(
       outcome(
         answered
-          .answer(LibraryOperations.RenameSource, (tellKey, WireSource.Rename(WireCitekey("ZQ bad"))), Principal.Local)
+          .answer(
+            LibraryOperations.RenameSource,
+            (tellKey, WireSource.Rename(WireCitekey("ZQ bad"), createdBy = None, via = None)),
+            Principal.Local
+          )
       ),
       Some(Outcome.Usage)
     )
@@ -228,7 +234,9 @@ final class LibraryHandlersSuite extends FunSuite:
             WireSource.Import.Figure.Base64("AQID")
           )
         )
-      )
+      ),
+      createdBy = None,
+      via = None
     )
     assertEquals(
       outcome(handlers(writers).answer(LibraryOperations.ImportSource, asked, Principal.Local)),
@@ -243,7 +251,9 @@ final class LibraryHandlersSuite extends FunSuite:
         body = Some(WireSource.Scan("# Zqnote\n\u0000Walls.")),
         mtime = mtime.map(millis => WireSource.Import.Mtime.lift.carried(Stamp.of(millis))),
         force = Option.when(force)(WireSource.Import.Force(literal = true)),
-        figures = None
+        figures = None,
+        createdBy = None,
+        via = None
       )
     val fresh = note("---zqnote2020_walls", mtime = None, force = false)
     assertEquals(
@@ -306,7 +316,9 @@ final class LibraryHandlersSuite extends FunSuite:
           body = None,
           mtime = None,
           force = None,
-          figures = None
+          figures = None,
+          createdBy = None,
+          via = None
         ),
         Principal.Local
       )
@@ -401,7 +413,9 @@ final class LibraryHandlersSuite extends FunSuite:
       tags = Some(WireSource.Patch.Tags(add = Some(Vector(WireSource.Tag("walls"))), remove = None, replace = None)),
       findings = None,
       edges = None,
-      ifUpdatedAt = None
+      ifUpdatedAt = None,
+      createdBy = None,
+      via = None
     )
     val written = patched(tags)
     assertEquals(written.map(_.source.citekey), Right(WireCitekey("zqalpha1990_tell")))
@@ -440,7 +454,9 @@ final class LibraryHandlersSuite extends FunSuite:
             tags = None,
             findings = None,
             edges = None,
-            ifUpdatedAt = None
+            ifUpdatedAt = None,
+            createdBy = None,
+            via = None
           ),
           WireSource.Strict(literal = false)
         ),
