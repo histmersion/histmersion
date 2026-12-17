@@ -9,6 +9,7 @@ import domain.kernel.grant.Granted
 import domain.kernel.principal.Principal
 import domain.kernel.problem.Problems
 import domain.kernel.time.Year
+import util.data.diagnostics.Figure
 import util.nonempty.NonEmptyVector
 
 import hearth.kindlings.optics.syntax.*
@@ -620,6 +621,11 @@ abstract class EventServiceContract extends FunSuite:
     }
 
   private def ids(page: Event.Page): Vector[String] = page.events.map(e => Event.Id.rawOf(e.id))
+
+  test("the events figure counts every stored event, as the unfiltered list's total does"):
+    withSeeded { events =>
+      assertEquals(events.counted, Right(Figure.Count(4L)))
+    }
 
   test("list orders by span, label, id and pages with next"):
     withSeeded { events =>

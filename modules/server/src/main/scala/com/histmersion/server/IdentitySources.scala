@@ -26,6 +26,7 @@ final class IdentitySources(
     citekeys,
     current,
     edges,
+    figures,
     findings,
     get,
     guarded,

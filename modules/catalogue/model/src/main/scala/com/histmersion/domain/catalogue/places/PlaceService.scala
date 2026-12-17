@@ -10,6 +10,7 @@ import domain.kernel.grant.Granted
 import domain.kernel.problem.Problems
 import domain.kernel.time.Year
 import kernel.Newtype
+import util.data.diagnostics.Figure
 import util.data.exchange.{Bundle, Carried}
 import util.database.SharedState
 import util.nonempty.NonEmptyVector
@@ -20,6 +21,7 @@ import io.github.iltotore.iron.constraint.any.Pure
 import java.util.Locale
 
 trait PlaceService:
+  def counted: Either[Problems, Figure.Count]
   def search(asked: Place.Search)(using Granted.CatalogueRead): Either[Problems, Vector[Place.Hit]]
   def get(id: Place.Id, asOf: Option[Year])(using Granted.CatalogueRead): Either[Problems, Place.Entry]
   def counts(id: Place.Id)(using Granted.CatalogueRead): Either[Problems, Place.Entry.Counts]
@@ -107,6 +109,7 @@ object PlaceService:
     private[catalogue] def rawOf(value: GeoJson.T): String = unwrap(value)
 
   trait Repository:
+    def counted(using ReadTx): Either[Problems, Figure.Count]
     def search(asked: Place.Search, modernFrom: Year)(using ReadTx): Either[Problems, Vector[Place.Hit]]
     def get(id: Place.Id, asOf: Option[Year], modernFrom: Year)(using
         ReadTx
@@ -164,6 +167,8 @@ object PlaceService:
       referrers: Referrers
   ) extends PlaceService:
     private def resolved(id: Place.Id)(using ReadTx): Place.Id = repository.aliasOf(id).getOrElse(id)
+
+    def counted: Either[Problems, Figure.Count] = transactor.read(repository.counted)
 
     def search(asked: Place.Search)(using grant: Granted.CatalogueRead): Either[Problems, Vector[Place.Hit]] =
       transactor.read(repository.search(asked, site.modernFrom))
@@ -272,6 +277,8 @@ object PlaceService:
       exchange: Option[Carried.Site] = None
   ) extends PlaceService:
     private def current: CatalogueState = state.get()
+
+    def counted: Either[Problems, Figure.Count] = Right(Figure.Count.size(current.places))
 
     private def changed(step: CatalogueState -> CatalogueState): CatalogueState =
       state.updateAndGet { before =>

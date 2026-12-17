@@ -8,6 +8,7 @@ import domain.kernel.grant.Granted
 import domain.kernel.problem.Problems
 import domain.kernel.time.Year
 import kernel.Newtype
+import util.data.diagnostics.Figure
 import util.data.exchange.{Bundle, Carried}
 import util.database.SharedState
 import util.identity.{Origin, Record}
@@ -28,6 +29,7 @@ trait PeriodService:
       ids: Vector[HistoricalPeriod.Id]
   ): Either[Problems, Map[HistoricalPeriod.Id, Option[HistoricalPeriod.Id]]]
   def presetCount: Either[Problems, PeriodService.Count]
+  def figures: Either[Problems, PeriodService.Figures]
   def write(rows: Vector[HistoricalPeriod], dataset: Dataset)(using
       Creator
   )(using Granted.CatalogueWrite): Either[Problems, PeriodService.Count]
@@ -48,6 +50,8 @@ object PeriodService:
     def of(rows: Vector[?]): Count = carry(rows.size)
 
     private[periods] def counted(raw: Int): Count = carry(raw)
+
+  final case class Figures(periods: Figure.Count, presets: Figure.Count) derives CanEqual
 
   type SeedName = SeedName.T
   object SeedName extends Newtype[String, Pure]
@@ -79,6 +83,7 @@ object PeriodService:
         ReadTx
     ): Either[Problems, Map[HistoricalPeriod.Id, Option[HistoricalPeriod.Id]]]
     def presetCount(using ReadTx): Either[Problems, Count]
+    def figures(using ReadTx): Either[Problems, Figures]
     def write(rows: Vector[StoredPeriod], at: Time)(using WriteTx)(using Creator): Either[Problems, Count]
     def retainPresets(ids: Vector[HistoricalPeriod.Id])(using WriteTx): Either[Problems, Count]
     def deleteSeedExcept(ids: Vector[HistoricalPeriod.Id])(using WriteTx): Either[Problems, Count]
@@ -143,6 +148,8 @@ object PeriodService:
     def presetCount: Either[Problems, Count] =
       transactor.read(repository.presetCount)
 
+    def figures: Either[Problems, Figures] = transactor.read(repository.figures)
+
     def write(rows: Vector[HistoricalPeriod], dataset: Dataset)(using
         creator: Creator
     )(using grant: Granted.CatalogueWrite): Either[Problems, Count] =
@@ -201,6 +208,15 @@ object PeriodService:
 
     def presetCount: Either[Problems, Count] =
       Right(Count.of(all.filter(_.period.preset.isDefined)))
+
+    def figures: Either[Problems, Figures] =
+      val periods = all
+      Right(
+        Figures(
+          periods = Figure.Count.size(periods),
+          presets = Figure.Count.size(periods.filter(_.period.preset.isDefined))
+        )
+      )
 
     def write(rows: Vector[HistoricalPeriod], dataset: Dataset)(using
         creator: Creator
