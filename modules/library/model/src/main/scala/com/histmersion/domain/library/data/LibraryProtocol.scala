@@ -14,6 +14,8 @@ import util.database.Schema
 import util.storage.Location
 
 object LibraryProtocol:
+  def notes: Export = Export(Export.Name("sources"), Export.Placement.InDirectory(Export.Directory("sources")))
+
   def contribution: Contribution = Contribution(
     owner = Contribution.Owner("library"),
     stores = Vector(
@@ -128,7 +130,7 @@ object LibraryProtocol:
         MergeRule.Planning.Active
       )
     ),
-    mirror = Vector(Export(Export.Name("sources"), Export.Placement.InDirectory(Export.Directory("sources")))),
+    mirror = Vector(notes),
     tasks = Vector(Task(Task.Name("reindex"))),
     checks = Vector(
       Rule(Rule.Name("dangling-edges"), None, Rule.Order(0)),

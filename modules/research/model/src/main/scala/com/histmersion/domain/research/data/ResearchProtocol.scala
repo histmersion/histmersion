@@ -11,6 +11,8 @@ import util.data.registry.{Contribution, OwnedTable}
 import util.database.Schema
 
 object ResearchProtocol:
+  def notes: Export = Export(Export.Name("articles"), Export.Placement.ByType)
+
   def contribution: Contribution = Contribution(
     owner = Contribution.Owner("research"),
     stores = Vector.empty,
@@ -58,7 +60,7 @@ object ResearchProtocol:
       ),
       MergeRule(Kind.ArticleVersion, None, MergeRule.Referable.No, MergeRule.Planning.Inactive)
     ),
-    mirror = Vector(Export(Export.Name("articles"), Export.Placement.ByType)),
+    mirror = Vector(notes),
     checks = Vector(
       Rule(Rule.Name("dangling-article-links"), None, Rule.Order(14)),
       Rule(Rule.Name("article-filler"), None, Rule.Order(19)),

@@ -155,6 +155,14 @@ size, file count, archive and cache details, volume space and shrink advice. It 
 settings-read permission. `--json` returns entries, volumes and measurement problems;
 partial byte and file counts are lower bounds.
 
+On the `next` server, `histmersion export <dir>` writes the Markdown mirror into `<dir>`: every
+source note under `sources/<citekey>.md` and every article note under `<kind>/<slug>.md`, each
+rendered by the same renderer as `export_source` and `article export`. A full export removes the
+notes of known old citekeys from `sources/` and nothing else; `--only <record>` (repeatable) writes
+just the named records and removes nothing. `histmersion mirror note <name> <record>` prints one
+mirror note. Both require settings-read permission. Queue files, `GOALS.md` and the per-kind
+directory options of master's `export` are not yet available.
+
 On the `next` server, `histmersion events` lists events. Use `--text siege` for
 event labels and descriptions, `--title <text>` for labels, and `--tag` or `--place`
 for the linked sources. `--from` and `--to` accept either order. The related commands

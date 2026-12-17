@@ -328,6 +328,14 @@ advice and its volume. Volumes report total and free bytes. Measurements are bou
 lower bounds. The matching MCP tool is `data_storage` and the CLI command is
 `histmersion data storage`. This report currently measures the configured basemap directory.
 
+On the `next` server, `GET /api/mirror` requires settings-read permission and returns
+`{files: [{name, record, path}], prune: [path]}`: every file of the Markdown mirror in the
+owners' registration order (sources under `sources/`, articles under their kind's directory) and
+the files of known old citekeys a full export removes. Repeated `only` parameters restrict the
+files to those records and empty `prune`. `GET /api/mirror/{name}/{record}` returns one file's
+Markdown note, rendered by its owner; an unregistered name answers 404. There is no MCP tool; the
+CLI commands are `histmersion export <dir>` and `histmersion mirror note`.
+
 **Errors.** Every endpoint fails the same way: the body is `{"problems": [{group, case, data, text}, …], "code"?}` —
 one or more problems, each with its group and case, its fields (`data`) and its English sentence (`text`) — and the
 status is the first problem's group's: 400 invalid input (a request body that is not a document of its format

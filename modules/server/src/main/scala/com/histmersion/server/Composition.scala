@@ -13,6 +13,7 @@ import api.data.backup.BackupOperations
 import api.data.credits.CreditOperations
 import api.data.exchange.{BundleOperations, MergeOperations}
 import api.data.maintenance.MaintenanceOperations
+import api.data.mirror.MirrorOperations
 import api.data.storage.StorageOperations
 import api.jobs.JobsOperations
 import api.kernel.{BuildId, Markdown}
@@ -118,7 +119,7 @@ import domain.library.findings.FindingService
 import domain.library.formatting.{FormatControllers, MarkdownParser}
 import domain.library.ingest.Worker
 import domain.library.ingest.{Controllers as IngestControllers, Handlers as IngestHandlers, Ingest, Originals, Upload}
-import domain.library.notes.{NoteFiles, NoteImportService, NotePublication, SourceNote}
+import domain.library.notes.{NoteFiles, NoteImportService, NotePublication, SourceMirror, SourceNote}
 import domain.library.page.SourcePages
 import domain.library.query.QueryService
 import domain.library.search.{Histogram, Search, SearchService}
@@ -196,7 +197,7 @@ import domain.research.articles.{
 }
 import domain.research.articles.review.{LedgerService, ReviewService}
 import domain.research.articles.stored.Yaml
-import domain.research.data.ResearchData
+import domain.research.data.{NoteMirror, ResearchData}
 import kernel.Newtype
 import kernel.boundary.markdown.MarkdownHtml
 import kernel.boundary.text.Show.shown
@@ -225,6 +226,8 @@ import util.data.exchange.handlers.BundleHandlers
 import util.data.exchange.handlers.MergeHandlers
 import util.data.maintenance.{Maintenance, MaintenanceControllers, MaintenanceService, VacuumJobs}
 import util.data.maintenance.handlers.MaintenanceHandlers
+import util.data.mirror.{Mirror, MirrorControllers}
+import util.data.mirror.handlers.MirrorHandlers
 import util.data.registry.Registry as DataRegistry
 import util.data.storage.{StorageControllers, StorageReports}
 import util.data.storage.handlers.StorageHandlers
@@ -554,6 +557,7 @@ final class Composition(
       registry.commands[MergeOperations](MergeOperations) ++
       registry.commands[MaintenanceOperations](MaintenanceOperations) ++
       registry.commands[StorageOperations](StorageOperations) ++
+      registry.commands[MirrorOperations](MirrorOperations) ++
       registry.commands[LibraryOperations](
         SourceFiles(Projection.Note.Size.lift.carried(assetLimit))
       ) ++
@@ -591,6 +595,7 @@ final class Composition(
       MergeOperations.requirements ++
       MaintenanceOperations.requirements ++
       StorageOperations.requirements ++
+      MirrorOperations.requirements ++
       LibraryOperations.requirements ++ IngestOperations.requirements ++
       SearchOperations.requirements ++
       QueryOperations.requirements ++
@@ -806,6 +811,12 @@ final class Composition(
   lazy val maintenanceHandlers: MaintenanceHandlers = MaintenanceHandlers(maintenanceControllers, authorizer)
   lazy val storageControllers: StorageControllers^ = DI.wire[StorageControllers]
   lazy val storageHandlers: StorageHandlers^ = DI.wire[StorageHandlers]
+  lazy val mirror: Mirror = Mirror(
+    Composition.dataRegistry.mirror.map(_._2),
+    Vector(SourceMirror(sources, libraryControllers), NoteMirror(articles, articleExports))
+  )
+  lazy val mirrorControllers: MirrorControllers = MirrorControllers(mirror)
+  lazy val mirrorHandlers: MirrorHandlers = MirrorHandlers(mirrorControllers, authorizer)
   lazy val runner: CatalogueJobs = new CatalogueJobs(
     jobs = jobs,
     gazetteer = gazetteer,
@@ -983,6 +994,7 @@ final class Composition(
       registry.documented[MergeOperations](MergeOperations) ++
       registry.documented[MaintenanceOperations](MaintenanceOperations) ++
       registry.documented[StorageOperations](StorageOperations) ++
+      registry.documented[MirrorOperations](MirrorOperations) ++
       registry.documented[LibraryOperations](LibraryOperations) ++
       registry.documented[SearchOperations](SearchOperations) ++
       registry.documented[QueryOperations](QueryOperations) ++
@@ -1025,6 +1037,7 @@ final class Composition(
       admitted[MergeOperations](MergeOperations, mergeHandlers) ++
       admitted[MaintenanceOperations](MaintenanceOperations, maintenanceHandlers) ++
       admitted[StorageOperations](StorageOperations, storageHandlers) ++
+      admitted[MirrorOperations](MirrorOperations, mirrorHandlers) ++
       admitted[LibraryOperations](LibraryOperations, libraryHandlers) ++
       admitted[SearchOperations](SearchOperations, searchHandlers) ++
       admitted[QueryOperations](QueryOperations, queryHandlers) ++
@@ -1069,6 +1082,7 @@ final class Composition(
       registry.tools[MergeOperations](MergeOperations, Tool.Rendering.of(MergeOperations)) ++
       registry.tools[MaintenanceOperations](MaintenanceOperations, Tool.Rendering.of(MaintenanceOperations)) ++
       registry.tools[StorageOperations](StorageOperations, Tool.Rendering.of(StorageOperations)) ++
+      registry.tools[MirrorOperations](MirrorOperations, Tool.Rendering.of(MirrorOperations)) ++
       registry.tools[LibraryOperations](LibraryOperations, Tool.Rendering.of(LibraryOperations)) ++
       registry.tools[SearchOperations](SearchOperations, Tool.Rendering.of(SearchOperations)) ++
       registry.tools[QueryOperations](QueryOperations, Tool.Rendering.of(QueryOperations)) ++

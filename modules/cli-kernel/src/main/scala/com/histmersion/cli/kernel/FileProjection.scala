@@ -51,6 +51,8 @@ final class FileProjection(
         imported(invocation, listing, target = target, note = note, mode = mode, follow = follow, identity = identity)
       case Some(Projection.Files.Export(index, placement, note)) =>
         exported(invocation, listing, index, placement, note)
+      case Some(Projection.Files.Mirror(render)) =>
+        mirrored(invocation, listing, render)
 
   private def command(listing: Command.Listing, words: Vector[Command.Word]): Either[FileProjection.Failure, Command] =
     local(
@@ -225,6 +227,55 @@ final class FileProjection(
       console.line(
         s"exported ${(slugs.size - failed.size).toString} ${note.noun.spelled}(s) to $directory, failed ${failed.size.toString}"
       )
+      failed.take(10).foreach(problem => console.problem(s"  ! $problem"))
+      if failed.isEmpty then Exit.Done else Exit.Refused
+
+  private def mirrored(
+      invocation: Invocation,
+      listing: Command.Listing,
+      render: Vector[Command.Word]
+  ): Either[FileProjection.Failure, Exit] =
+    def text(entry: Json, name: String): Option[String] = Fields.at(entry, Vector(name)).flatMap(_.asString)
+    for
+      directory <- local(invocation.captures.headOption.toRight("the command needs its directory"))
+      _ <- local(files.prepare(directory))
+      note <- command(listing, render)
+      answer <- exchange.send(Invocation(invocation.command, Vector.empty, invocation.query, None))
+      decoded <- parsed(answer.body)
+      entries <- Fields
+        .at(decoded, Vector("files"))
+        .flatMap(_.asArray)
+        .flatMap(_.foldLeft[Option[Vector[(String, String, String)]]](Some(Vector.empty)) { (before, entry) =>
+          for
+            done <- before
+            name <- text(entry, "name")
+            record <- text(entry, "record")
+            path <- text(entry, "path")
+          yield done :+ (name, record, path)
+        })
+        .toRight(FileProjection.Failure("the server's mirror files cannot be read", Exit.Fault))
+      pruned <- strings(decoded, "prune")
+    yield
+      var failed = Vector.empty[String]
+      entries.zipWithIndex.foreach { case ((name, record, path), position) =>
+        console.line(s"${(position + 1).toString}/${entries.size.toString} $path")
+        val written = for
+          rendered <- exchange.send(Invocation(note, Vector(name, record), Vector.empty, None))
+          _ <- local(files.write(directory = directory, relative = path, text = rendered.body))
+        yield ()
+        written.left.foreach(problem => failed = failed :+ s"$path: ${problem.sentence}")
+      }
+      val removals = pruned.map(path => path -> files.remove(directory = directory, relative = path))
+      val removed = removals.collect { case (path, Right(FileAccess.Removal.Removed)) => path }
+      removals.foreach {
+        case (path, Left(sentence)) => failed = failed :+ s"$path: $sentence"
+        case (_, Right(_))          => ()
+      }
+      console.line(
+        s"exported ${(entries.size - failed.size).max(0).toString} note(s) to $directory, failed ${failed.size.toString}"
+      )
+      if removed.nonEmpty then
+        console.line(s"removed ${removed.size.toString} note(s) of old names: ${removed.mkString(", ")}")
       failed.take(10).foreach(problem => console.problem(s"  ! $problem"))
       if failed.isEmpty then Exit.Done else Exit.Refused
 

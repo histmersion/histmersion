@@ -100,3 +100,30 @@ final class NoteRoundTripSuite extends FunSuite:
 
   test("exported notes preserve source metadata and findings and normalize the supplied OCR on import"):
     assertEquals(roundTrips.mkString("\n\n"), "")
+
+  test("the mirror places every source under sources/ and serves the source's own exported note for it"):
+    TestDatabase.scratch("notemirror") { settings =>
+      TestDatabase.opened(settings, Instance.Holder("library-note-mirror")) { database =>
+        val _ = database.migrate().getOrElse(fail("the migration chain did not apply"))
+        TestDatabase.scripted(suite = "notemirror", script = LibraryOracle.resource("fixture-crafted.sql"))
+        LibraryOracleServer.served(database) { (client, port) =>
+          val all = citekeys(got(client, port, "/api/citekeys"))
+          val files = parsed(got(client, port, "/api/mirror")).asObject
+            .flatMap(_("files"))
+            .flatMap(_.asArray)
+            .getOrElse(fail("no mirror files"))
+            .flatMap(_.asObject)
+            .filter(_("name").flatMap(_.asString).contains("sources"))
+          assertEquals(files.flatMap(_("path")).flatMap(_.asString), all.map(citekey => s"sources/$citekey.md"))
+          all.foreach { citekey =>
+            assertEquals(
+              got(client, port, s"/api/mirror/sources/$citekey"),
+              got(client, port, s"/api/sources/$citekey/export"),
+              citekey
+            )
+          }
+          val unknown = basicRequest.get(Uri.unsafeParse(s"http://127.0.0.1:$port/api/mirror/goals/zz")).send(client)
+          assertEquals(unknown.code.code, 404)
+        }
+      }
+    }
