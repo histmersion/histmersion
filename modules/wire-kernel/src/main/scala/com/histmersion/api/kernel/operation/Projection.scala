@@ -103,6 +103,7 @@ object Projection:
         identity: Option[Lookup]
     )
     case Export(index: Vector[Command.Word], placement: Lookup, note: Note)
+    case Mirror(render: Vector[Command.Word])
 
   final case class Lookup(
       command: Vector[Command.Word],

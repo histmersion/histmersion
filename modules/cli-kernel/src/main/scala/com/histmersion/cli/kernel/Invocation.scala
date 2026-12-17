@@ -70,6 +70,7 @@ object Invocation:
     val direct = read.options.exists(_._1 == "body") && command.projection.flatMap(_.files).exists {
       case Projection.Files.Import(_, _, _, _, _) => true
       case Projection.Files.Export(_, _, _)       => false
+      case Projection.Files.Mirror(_)             => false
     }
     val captureNames = command.projection
       .filterNot(_ => direct)

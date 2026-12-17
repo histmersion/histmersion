@@ -110,6 +110,16 @@ package cli {
         _ <- files.write(key, Content.utf8(text)).left.map(_ => s"cannot write: $directory/$relative")
       yield ()
 
+    override def remove(directory: String, relative: String): Either[String, FileAccess.Removal] =
+      for
+        files <- mounted(directory, create = false)
+        key <- parsed(relative)
+        removal <-
+          if !files.plain(key) then Right(FileAccess.Removal.Absent)
+          else
+            files.delete(key).left.map(_ => s"cannot remove: $directory/$relative").map(_ => FileAccess.Removal.Removed)
+      yield removal
+
     private def nested(files: Files, directories: Vector[Key]): Either[String, Vector[Key]] =
       var result: Either[String, Vector[Key]] = Right(Vector.empty)
       directories.foreach { directory =>
