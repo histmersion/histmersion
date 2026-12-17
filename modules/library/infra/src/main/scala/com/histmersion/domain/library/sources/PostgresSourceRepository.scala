@@ -204,7 +204,7 @@ final class PostgresSourceRepository extends Source.Repository:
       val parked = move.parked
       val _ = sql"""INSERT INTO edges (src, dst, kind, creator, created_at)
                     VALUES (${edge.from}, ${edge.to}, ${KindWord.of(edge.kind)},
-                            ${StoredCreator.written(edge.creator)}::jsonb, ${edge.created})
+                            ${StoredCreator.column(edge.creator)}, ${edge.created})
                     ON CONFLICT DO NOTHING""".update.written
       sql"""DELETE FROM unresolved_edges
              WHERE src = ${parked.from} AND dst = ${parked.to} AND kind = ${KindWord.of(parked.kind)}""".update.written
@@ -309,7 +309,7 @@ final class PostgresSourceRepository extends Source.Repository:
             VALUES (${finding.id}, ${finding.uid}, ${finding.citekey}, ${finding.claim}, ${finding.region},
                     ST_SetSRID(ST_MakePoint($longitude::float8, $latitude::float8), 4326), ${finding.period},
                     ${finding.periodName}, ${finding.tags}, ${finding.confidence.map(FindingRow.word)},
-                    ${finding.significance.map(FindingRow.word)}, ${StoredCreator.written(finding.creator)}::jsonb,
+                    ${finding.significance.map(FindingRow.word)}, ${StoredCreator.column(finding.creator)},
                     ${finding.created}, ${finding.updated}, ${finding.origin})
             ON CONFLICT (id) DO UPDATE SET citekey = EXCLUDED.citekey, claim = EXCLUDED.claim,
               region_name = EXCLUDED.region_name, geom = EXCLUDED.geom, period = EXCLUDED.period,
@@ -416,7 +416,7 @@ final class PostgresSourceRepository extends Source.Repository:
       WriteTx
   ): Either[Problems, Unit] =
     val _ = sql"""INSERT INTO unresolved_edges (src, dst, kind, creator)
-                  SELECT src, dst, kind, ${StoredCreator.written(creator)}::jsonb FROM edges
+                  SELECT src, dst, kind, ${StoredCreator.column(creator)} FROM edges
                   WHERE dst = $citekey AND src <> $citekey
                   ON CONFLICT DO NOTHING""".update.written
     val removed = sql"DELETE FROM sources WHERE citekey = $citekey".update.written

@@ -724,7 +724,7 @@ final class ResearchOracleReplaySuite extends FunSuite:
                     creator, uid, origin, created_at,
                     CASE WHEN slug = 'zr_messy' THEN NULL ELSE updated_at END)::text
          FROM public.articles ORDER BY slug COLLATE "C"""",
-      """SELECT ROW(slug, body, summary, updated_at, CASE WHEN slug = 'zr_messy' THEN NULL ELSE origin END)::text
+      """SELECT ROW(slug, body, summary, updated_at, creator, CASE WHEN slug = 'zr_messy' THEN NULL ELSE origin END)::text
          FROM public.article_versions
          ORDER BY slug COLLATE "C", updated_at, id""",
       """SELECT ROW(src_slug, target_kind, target)::text FROM public.article_links
@@ -852,7 +852,7 @@ final class ResearchOracleReplaySuite extends FunSuite:
       assertNoDiff(answers.of(status, body), fixing.block.body)
       assertEquals(researchRows(connection), master)
       assertNotEquals(unrepaired, master)
-      assertEquals(lines(connection, creator).map(_.contains("\"manual\"")), Vector(true))
+      assertEquals(lines(connection, creator), Vector("""{"kind": "unattributed", "surface": "rest"}"""))
       assertEquals(
         lines(
           connection,
@@ -889,7 +889,7 @@ final class ResearchOracleReplaySuite extends FunSuite:
         connection,
         query =
           """SELECT ROW(slug, title, kind, body, summary, tags, regions, period, coverage_filter, coverage_reasons,
-                      CASE WHEN slug = ? THEN NULL ELSE ROW(creator, uid, origin, created_at, updated_at) END)::text
+                      creator, CASE WHEN slug = ? THEN NULL ELSE ROW(uid, origin, created_at, updated_at) END)::text
            FROM public.articles ORDER BY slug COLLATE "C"""",
         slug = slug
       ),
@@ -900,26 +900,11 @@ final class ResearchOracleReplaySuite extends FunSuite:
       )
     ) ++ researchRows(connection).drop(2)
 
-  private def unattributed(answer: String): String =
+  private def sortedAnswer(answer: String): String =
     val (status, body) = answer.splitAt(4)
-    def dropped(json: Json, path: List[String]): Json = (json, path) match
-      case (Json.Obj(fields), key :: Nil)  => Json.Obj(JsonObject(fields.fields.filterNot(_._1 == key)))
-      case (Json.Obj(fields), key :: rest) =>
-        Json.Obj(
-          JsonObject(
-            fields.fields.map((name, value) => if name == key then name -> dropped(value, rest) else name -> value)
-          )
-        )
-      case (other, _) => other
-    val named = List(List("article", "creator"))
-    status + OracleAnswer.laidOut(
-      OracleAnswer.sorted(named.foldLeft(readFromString(body)(using JsonCodec.jsonValueCodec))(dropped))
-    )
+    status + OracleAnswer.laidOut(OracleAnswer.sorted(readFromString(body)(using JsonCodec.jsonValueCodec)))
 
-  private def unattributedMarkdown(text: String): String =
-    text.linesIterator.filterNot(_.startsWith("_Created by ")).mkString("\n")
-
-  test("R6: next's puts preserve named identities and whole answers under the recorded attribution decision"):
+  test("R6: next's puts preserve named identities, master's attribution and whole answers"):
     val captures = checkedCaptures
     val selected = tables(captures)
     val puts = ResearchOracle.ledger.filter(entry => entry.owner == "R6" && entry.kind == "step")
@@ -943,13 +928,8 @@ final class ResearchOracleReplaySuite extends FunSuite:
           assert(toolError(body).nonEmpty || body.contains("\"error\""), s"$heading: $body")
           assertEquals(researchRows(connection), before, heading)
         else if capture.path == "/mcp" then
-          assert(names.of(status, toolText(body)).contains("_Created by a person"))
           assert(master.contains("_Created by an unnamed caller via the MCP at TS_"))
-          assertNoDiff(
-            unattributedMarkdown(names.of(status, toolText(body)).stripPrefix(s"$status ")),
-            unattributedMarkdown(master),
-            heading
-          )
+          assertNoDiff(names.of(status, toolText(body)).stripPrefix(s"$status "), master, heading)
         else if master.take(3).toIntOption.exists(_ >= 400) then
           assertEquals(status.toString, master.take(3), heading)
           assertEquals(researchRows(connection), before, heading)
@@ -965,24 +945,12 @@ final class ResearchOracleReplaySuite extends FunSuite:
             bound(connection, query = "SELECT uid::text FROM public.articles WHERE slug = ?", slug = slug),
             Vector(uid)
           )
-          assertNoDiff(
-            laid(field(row, "creator")),
-            laid(
-              json(
-                """{"agent":null,"job":null,"kind":"manual","plugin":null,"surface":null,"workflow":null}"""
-              )
-            )
-          )
+          assertNoDiff(laid(field(row, "creator")), laid(field(field(answered(entry), "article"), "creator")), heading)
           val named = OracleAnswer(names.names.updated(uid, expectedUid))
-          assertNoDiff(unattributed(named.of(status, body)), unattributed(master), heading)
+          assertNoDiff(sortedAnswer(named.of(status, body)), sortedAnswer(master), heading)
         if !master.take(3).toIntOption.exists(_ >= 400) && !(capture.path == "/mcp" && master.startsWith("200 {")) then
           val slug = (if capture.path == "/mcp" then "zr_culture" else capture.path.stripPrefix("/api/articles/"))
             .takeWhile(_ != '?')
-          assert(
-            bound(connection, query = "SELECT creator::text FROM public.articles WHERE slug = ?", slug = slug)
-              .forall(_.contains("\"manual\"")),
-            heading
-          )
           after.foreach { state =>
             val mine = writtenRows(connection, slug)
             restore(connection, state, selected)
@@ -1003,7 +971,7 @@ final class ResearchOracleReplaySuite extends FunSuite:
       ),
       lines(
         connection,
-        """SELECT ROW(slug, body, summary, updated_at)::text FROM public.article_versions
+        """SELECT ROW(slug, body, summary, updated_at, creator)::text FROM public.article_versions
            ORDER BY slug COLLATE "C", updated_at, id"""
       )
     ) ++ researchRows(connection).drop(2)
@@ -1067,9 +1035,7 @@ final class ResearchOracleReplaySuite extends FunSuite:
         else
           val written = versionCreators(connection, slug)
           if heading == beside then assertEquals(written, versions, heading)
-          else
-            assertEquals(written.size, versions.size + 1, heading)
-            assert(written.lastOption.exists(_.contains("\"manual\"")), s"$heading: ${written.mkString(", ")}")
+          else assertEquals(written.size, versions.size + 1, heading)
           after.foreach { state =>
             val excluded = if heading == beside then "" else slug
             val mine = patchedRows(connection, excluded)
@@ -1142,7 +1108,7 @@ final class ResearchOracleReplaySuite extends FunSuite:
       ),
       lines(
         connection,
-        """SELECT ROW(slug, body, summary, updated_at)::text FROM public.article_versions
+        """SELECT ROW(slug, body, summary, updated_at, creator)::text FROM public.article_versions
            ORDER BY slug COLLATE "C", updated_at, id"""
       )
     ) ++ researchRows(connection).drop(2) ++ identityRows(connection)
@@ -1200,7 +1166,10 @@ final class ResearchOracleReplaySuite extends FunSuite:
       assertEquals(mine.take(4).map(_.size), Vector(8, 21, 13, 1))
       val written = lines(connection, "SELECT creator::text FROM public.article_versions ORDER BY id")
       assertEquals(written.take(creators.size), creators)
-      assertEquals(written.drop(creators.size).map(_.contains("\"manual\"")), Vector(true, true))
+      assertEquals(
+        written.drop(creators.size),
+        Vector.fill(2)("""{"kind": "unattributed", "surface": "rest"}""")
+      )
       restore(connection, renamed, selected)
       assertEquals(mine, renamedRows(connection, rewritten))
       Vector(
@@ -1246,7 +1215,7 @@ final class ResearchOracleReplaySuite extends FunSuite:
       ),
       lines(
         connection,
-        """SELECT ROW(slug, body, summary, updated_at)::text FROM public.article_versions
+        """SELECT ROW(slug, body, summary, updated_at, creator)::text FROM public.article_versions
            ORDER BY slug COLLATE "C", updated_at, id"""
       ),
       lines(
@@ -1277,7 +1246,7 @@ final class ResearchOracleReplaySuite extends FunSuite:
       assertNoDiff(names.of(status, body), rename.block.body)
       val mine = referredRows(connection, rewritten)
       val written = lines(connection, "SELECT creator::text FROM public.article_versions ORDER BY id")
-      assertEquals(written.drop(versions).map(_.contains("\"manual\"")), Vector(true, true, true, true))
+      assertEquals(written.drop(versions), Vector.fill(4)("""{"kind": "unattributed", "surface": "rest"}"""))
       restore(connection, renamed, selected)
       assertEquals(mine, referredRows(connection, rewritten))
       val (refusal, cited, _) = step("== delete eps refused (cited)")
@@ -1313,7 +1282,7 @@ final class ResearchOracleReplaySuite extends FunSuite:
       val done = reads.writing.rename(
         slug = Slug("zr_walls"),
         to = Slug("zr_city_walls"),
-        Creator.Manual(Creator.Part.Unrecorded)
+        Creator.Unattributed(Creator.Surface.Rest)
       )
       assertEquals(done.map(_.rewritten), Right(Vector(Slug("zr_harbour"), Slug("zr_index"))))
       val controllers = ArticlesControllers(reads.articles, reads.sources)
@@ -1340,7 +1309,7 @@ final class ResearchOracleReplaySuite extends FunSuite:
       val done = reads.sources.rename(
         citekey = Citekey("zralpha1990_walls"),
         to = Citekey("zralpha1991_walls"),
-        creator = Creator.Manual(Creator.Part.Unrecorded)
+        creator = Creator.Unattributed(Creator.Surface.Rest)
       )
       assert(done.isRight, done.toString)
       val heading = "== GET walls after the source's rename"
