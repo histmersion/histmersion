@@ -49,6 +49,7 @@ final class DataOracleSuite extends FunSuite:
         BundleImportRows.tables.contains(step.heading.split(" ")(1))) || step.answer == "merge/plans.txt" ||
         (step.answer == "data/notes.txt" && step.heading.startsWith("== source ")) ||
         (step.answer == "library/exchange.txt" && Set("S7", "S9")(step.owner)) ||
+        (step.answer == "research/exchange.txt" && step.owner == "S9") ||
         (step.answer == "data/merge.txt" && Set(
           "# the session",
           "# the plan",
@@ -71,7 +72,7 @@ final class DataOracleSuite extends FunSuite:
       assert(step.artifacts.forall(_.matches("[0-9a-f]{64}")), step.id)
       if !executed then assert(DataOracle.replay(step)(fail("an unimplemented step executed")).isLeft, step.id)
     }
-    assertEquals(DataOracle.steps.count(_.status == "same"), 461)
+    assertEquals(DataOracle.steps.count(_.status == "same"), 491)
 
   test("catalogue's three and media's two plan rounds remain individually accountable"):
     def rounds(file: String): Vector[String] =

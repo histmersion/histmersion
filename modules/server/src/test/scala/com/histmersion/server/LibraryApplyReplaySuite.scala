@@ -493,7 +493,7 @@ final class LibraryApplyReplaySuite extends FunSuite:
     }
 
 object LibraryApplyReplaySuite:
-  final private class Input(bytes: Vector[Byte]) extends Bundle.Input:
+  final private[server] class Input(bytes: Vector[Byte]) extends Bundle.Input:
     private val pending = AtomicReference(bytes)
     def next(): Either[Problems, Option[Vector[Byte]]] =
       val before = pending.get()

@@ -122,7 +122,14 @@ object ResearchImports:
             for
               found <- done
               model <- row.model(Bundle.File.Lines(1))
-            yield found :+ model.modify(_.created).setTo(Some(Article.Time.lift.carried(Bundle.Time.now(site.clock))))
+              local = anticipated.find(_.uid == model.uid)
+            yield found :+ model
+              .modify(_.created)
+              .setTo(Some(Article.Time.lift.carried(Bundle.Time.now(site.clock))))
+              .modify(_.filter)
+              .setTo(local.flatMap(_.filter))
+              .modify(_.reasons)
+              .setTo(local.fold(Map.empty[Article.Target, Article.Rationale])(_.reasons))
           }
         texts <- blobs.texts(versions.filter(row => written(row.uid)).map(_.bodySha256).toSet)
         retained <- versions
