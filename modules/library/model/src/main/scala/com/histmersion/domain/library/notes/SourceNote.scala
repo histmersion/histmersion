@@ -1,22 +1,32 @@
-package com.histmersion.domain.library.notes
+package com.histmersion
+package domain.library.notes
 
-import com.histmersion.domain.kernel.geo.{Latitude, LatLon, Longitude}
-import com.histmersion.domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
-import com.histmersion.domain.kernel.time.{Period, Year}
-import com.histmersion.domain.library.Citekey
-import com.histmersion.domain.library.citations.{Edge, Neighbor}
-import com.histmersion.domain.library.findings.Finding
-import com.histmersion.domain.library.sources.{Body, Import, Put, Source}
-import com.histmersion.kernel.{Newtype, Refusal}
-import com.histmersion.util.nonempty.NonEmptyVector
+import domain.kernel.geo.{Latitude, LatLon, Longitude}
+import domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
+import domain.kernel.time.{Period, Year}
+import domain.library.Citekey
+import domain.library.citations.{Edge, Neighbor}
+import domain.library.findings.Finding
+import domain.library.sources.{Body, Import, Put, Source}
+import kernel.{Newtype, Refusal}
+import util.nonempty.NonEmptyVector
+
 import io.github.iltotore.iron.constraint.any.Pure
 
 final case class SourceNote(
     source: Source,
     findings: Vector[Finding],
     supersededBy: Option[Edge.Name],
+    outgoing: Vector[Edge.Outgoing],
     body: Option[Source.Notes]
-)
+):
+  def unexpressed(written: SourceNote.Text): Vector[Edge.Outgoing] =
+    val recovered = Linked
+      .of(source.citekey, Some(Source.Notes.lift.carried(written)), source.topics, supersededBy, Vector.empty)
+      .edges
+      .map(edge => Edge.Outgoing(to = edge.to, kind = edge.kind))
+      .toSet
+    outgoing.filterNot(recovered.contains)
 
 object SourceNote:
   type Text = Text.T
@@ -34,6 +44,10 @@ object SourceNote:
         case neighbor if neighbor.direction == Neighbor.Direction.Out && neighbor.kind == Edge.Kind.SupersededBy =>
           neighbor.other.name
       },
+      outgoing = neighbors.collect {
+        case neighbor if neighbor.direction == Neighbor.Direction.Out =>
+          Edge.Outgoing(to = neighbor.other.name, kind = neighbor.kind)
+      },
       body = source.notes.flatMap(_.trimmed)
     )
 
@@ -48,6 +62,7 @@ object SourceNote:
       calibre: Option[Source.CalibreId],
       status: Option[Source.Status],
       supersededBy: Option[Edge.Name],
+      relations: Vector[Read.Related],
       topics: Vector[Source.Topic],
       regions: Vector[Source.Region],
       tags: Vector[Source.Tag],
@@ -71,8 +86,9 @@ object SourceNote:
         published <- Read.years(year)
         span <- period.period
         found <- Read.all(findings.map(_.input))
+        kept <- Read.kept(relations)
       yield
-        val linked = Linked.of(key, Some(Source.Notes.lift.carried(text)), topics, supersededBy)
+        val linked = Linked.of(key, Some(Source.Notes.lift.carried(text)), topics, supersededBy, kept)
         val heading = title.getOrElse(Source.Title.lift.carried(asked.getOrElse(Read.Name(""))))
         Import(
           citekey = key,
@@ -154,6 +170,17 @@ object SourceNote:
           significance = significance
         )
 
+    final case class Related(kind: Option[Edge.Kind], to: Option[Edge.Name])
+
+    private[notes] def kept(relations: Vector[Related]): Either[Problems, Vector[Edge.Input]] =
+      val read = relations.map(related =>
+        (related.kind, related.to.flatMap(_.present)) match
+          case (Some(kind), Some(to)) => Right(Edge.Input(to = to, kind = kind, from = None))
+          case _                      => Left(Problem.Unrelated)
+      )
+      val (refusals, edges) = read.partitionMap(identity)
+      NonEmptyVector.from(refusals).toLeft(edges)
+
     private[notes] def refused[T](refusal: Refusal[T]): Problems =
       NonEmptyVector.one(Problem.Malformed(refusal.newtype))
 
@@ -172,8 +199,10 @@ object SourceNote:
     case Unframed
     case Unnamed
     case Malformed(newtype: Newtype.Name)
+    case Unrelated
 
     def outcome: Outcome = this match
       case Unframed     => Outcome.Usage
       case Unnamed      => Outcome.Usage
       case Malformed(_) => Outcome.Usage
+      case Unrelated    => Outcome.Usage

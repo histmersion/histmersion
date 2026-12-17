@@ -1,12 +1,16 @@
-package com.histmersion.domain.library.notes
+package com.histmersion
+package domain.library.notes
 
-import com.histmersion.domain.library.Citekey
-import com.histmersion.domain.library.citations.Edge
-import com.histmersion.domain.library.sources.Source
-import com.histmersion.kernel.Newtype
+import domain.library.Citekey
+import domain.library.citations.Edge
+import domain.library.sources.Source
+import kernel.Newtype
+
 import io.github.iltotore.iron.constraint.any.Pure
+
 import java.util.Locale
 import java.util.regex.Pattern
+
 import scala.jdk.CollectionConverters.*
 
 final case class Linked(edges: Vector[Edge.Input], topics: Vector[Source.Topic])
@@ -43,7 +47,8 @@ object Linked:
       citekey: Citekey,
       notes: Option[Source.Notes],
       topics: Vector[Source.Topic],
-      supersededBy: Option[Edge.Name]
+      supersededBy: Option[Edge.Name],
+      kept: Vector[Edge.Input]
   ): Linked =
     val targets = notes.toVector.flatMap(Target.in).distinct.filterNot(_ == Target.lift.carried(citekey))
     val (cited, named) = targets.partition(Target.dated)
@@ -55,7 +60,7 @@ object Linked:
       cited.map(target => Edge.Input(to = Edge.Name.lift.carried(target), kind = Edge.Kind.References, from = None))
     val have = topics.map(Target.folded).toSet
     Linked(
-      edges = (superseded.toVector ++ relations ++ links).distinct,
+      edges = (superseded.toVector ++ relations ++ links ++ kept).distinct,
       topics = topics ++ named
         .filterNot(target => have.contains(Target.folded(Source.Topic.lift.carried(target))))
         .map(Source.Topic.lift.carried(_))

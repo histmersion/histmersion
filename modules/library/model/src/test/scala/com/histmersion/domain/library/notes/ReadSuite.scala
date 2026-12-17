@@ -1,12 +1,14 @@
-package com.histmersion.domain.library.notes
+package com.histmersion
+package domain.library.notes
 
-import com.histmersion.domain.kernel.geo.Latitude
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.domain.kernel.time.{Period, Year}
-import com.histmersion.domain.library.Citekey
-import com.histmersion.domain.library.citations.Edge
-import com.histmersion.domain.library.findings.Finding
-import com.histmersion.domain.library.sources.{Body, Import, Source}
+import domain.kernel.geo.Latitude
+import domain.kernel.problem.Problems
+import domain.kernel.time.{Period, Year}
+import domain.library.Citekey
+import domain.library.citations.Edge
+import domain.library.findings.Finding
+import domain.library.sources.{Body, Import, Source}
+
 import munit.FunSuite
 
 final class ReadSuite extends FunSuite:
@@ -20,6 +22,7 @@ final class ReadSuite extends FunSuite:
       period: SourceNote.Read.Span = none,
       findings: Vector[SourceNote.Read.Noted] = Vector.empty,
       supersededBy: Option[Edge.Name] = None,
+      relations: Vector[SourceNote.Read.Related] = Vector.empty,
       topics: Vector[Source.Topic] = Vector.empty,
       body: Option[Source.Notes] = None
   ): SourceNote.Read =
@@ -34,6 +37,7 @@ final class ReadSuite extends FunSuite:
       calibre = None,
       status = None,
       supersededBy = supersededBy,
+      relations = relations,
       topics = topics,
       regions = Vector.empty,
       tags = Vector.empty,
@@ -132,6 +136,32 @@ final class ReadSuite extends FunSuite:
       )
     )
     assertEquals(found.map(_.put.topics), Right(Vector(Source.Topic("walls"), Source.Topic("bronze_age"))))
+
+  test("the relations are edges after the links; one repeating a link is kept once; none leaves master's edges"):
+    val refutes = SourceNote.Read.Related(Some(Edge.Kind.Refutes), Some(Edge.Name("zqalpha1990_tell")))
+    val repeated = SourceNote.Read.Related(Some(Edge.Kind.References), Some(Edge.Name("zqbeta2001_cove")))
+    assertEquals(
+      imported(read(citekey = walls, relations = Vector(refutes, repeated)), None).map(_.put.edges),
+      Right(
+        Vector(
+          Edge.Input(to = Edge.Name("zqbeta2001_cove"), kind = Edge.Kind.References, from = None),
+          Edge.Input(to = Edge.Name("zqalpha1990_tell"), kind = Edge.Kind.Refutes, from = None)
+        )
+      )
+    )
+    assertEquals(
+      imported(read(citekey = walls), None).map(_.put.edges),
+      Right(Vector(Edge.Input(to = Edge.Name("zqbeta2001_cove"), kind = Edge.Kind.References, from = None)))
+    )
+
+  test("a relation with no kind the library knows, or naming no source, is refused"):
+    val unknown = SourceNote.Read.Related(None, Some(Edge.Name("zqalpha1990_tell")))
+    val blank = SourceNote.Read.Related(Some(Edge.Kind.Cites), Some(Edge.Name("  ")))
+    val missing = SourceNote.Read.Related(Some(Edge.Kind.Cites), None)
+    assertEquals(
+      imported(read(citekey = walls, relations = Vector(unknown, blank, missing)), None).left.map(_.toVector),
+      Left(Vector(SourceNote.Problem.Unrelated, SourceNote.Problem.Unrelated, SourceNote.Problem.Unrelated))
+    )
 
   test("the body asked for is the scan, the note's body its notes, the edit time carried"):
     val found = read(citekey = walls, body = Some(Source.Notes("A note."))).imported(

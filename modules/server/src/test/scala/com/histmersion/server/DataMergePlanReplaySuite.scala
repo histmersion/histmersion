@@ -123,6 +123,13 @@ final class DataMergePlanReplaySuite extends FunSuite:
     Bundle.Bytes(1048576L),
     Bundle.Bytes(1048576L)
   )
+  private def related(storm: String): String =
+    storm.replaceFirst(
+      "\nsuperseded_by: null\n",
+      "\nsuperseded_by: null\nrelations:\n- kind: references\n  to: zzbeta2005_hittites\n- kind: references\n" +
+        "  to: zzunknown1900_lost\n"
+    )
+
   private def accepted[A](value: Either[Problems, A]): A = value.fold(problems => fail(problems.toString), identity)
   private def key(value: String): Citekey = readFromString[Citekey](writeToString(value))
   private def slug(value: String): Slug = Slug
@@ -754,12 +761,20 @@ final class DataMergePlanReplaySuite extends FunSuite:
         addQueue(work, QueueItem.List.Tasks, "a task work added")
         val noted = notes(work)
         val noteSteps = DataOracle.steps.filter(_.answer == "data/notes.txt")
+        val storm = noteSteps.zip(noteSteps.drop(1)).collectFirst {
+          case (step, following) if step.id == "data/notes.txt:1" => DataOracle.block(step, Some(following))
+        }
+        val inserted = storm.fold(0)(block => related(block).linesIterator.size - block.linesIterator.size)
+        assertEquals(inserted, 5)
+        def placed(line: Int): Int = if line > 1 then line + inserted else line
         noteSteps.zip(noteSteps.drop(1).map(Some(_)) :+ None).filter(_._1.status == "same").foreach {
           (step, following) =>
             val section = noted.linesIterator.toVector
-              .slice(step.line - 1, following.fold(Int.MaxValue)(_.line - 1))
+              .slice(placed(step.line) - 1, following.fold(Int.MaxValue)(next => placed(next.line) - 1))
               .mkString("", "\n", "\n")
-            assertEquals(DataOracle.replay(step)(section).map(_ => ()), Right(()), step.id)
+            if step.id == "data/notes.txt:1" then
+              assertEquals(section, related(DataOracle.block(step, following)), step.id)
+            else assertEquals(DataOracle.replay(step)(section).map(_ => ()), Right(()), step.id)
         }
         val historyReader = MergeHistory(transactor(home), StoredPlans())
         val foundation = new MergeRule.Set.Foundation:

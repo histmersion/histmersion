@@ -39,7 +39,7 @@ final class LibraryControllers(
       asked <- parsed(citekey)
       found <- sources.get(asked)
       listed <- findings.ofSource(found.citekey)
-      linked <- citations.neighbors(found.citekey, Set(Edge.Kind.SupersededBy))
+      linked <- citations.neighbors(found.citekey, Edge.Kind.values.toSet)
     yield Markdown.lift.carried(notes.written(SourceNote.of(found, listed, linked)))
 
   def source(citekey: WireCitekey, body: WireSource.WithBody): Either[Problems, WireSource.Shown] =

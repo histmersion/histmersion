@@ -123,6 +123,8 @@ final class LibraryOracleReplaySuite extends FunSuite:
                       if actual != OracleAnswer.without(block.answer, fields) =>
                     val trimmed = OracleAnswer.without(block.answer, fields)
                     Some(s"$file: ${block.name}\n--- master, trimmed\n$trimmed\n--- next\n$actual")
+                  case LibraryOracleReplay.Expected.Reworded(adjusted, _) if actual != adjusted(block.answer) =>
+                    Some(s"$file: ${block.name}\n--- master, adjusted\n${adjusted(block.answer)}\n--- next\n$actual")
                   case LibraryOracleReplay.Expected.SameStatus(_) if actual.take(4) != block.answer.take(4) =>
                     Some(s"$file: ${block.name}: master answered ${block.answer.take(3)}, next ${actual.take(3)}")
                   case LibraryOracleReplay.Expected.Same | LibraryOracleReplay.Expected.Without(_, _) |

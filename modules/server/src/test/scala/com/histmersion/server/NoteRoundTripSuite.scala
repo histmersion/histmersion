@@ -114,6 +114,30 @@ final class NoteRoundTripSuite extends FunSuite:
         text("path") -> got(client, port, s"/api/mirror/${text("name")}/${text("record")}")
       }
 
+  private def articles(client: SyncBackend, port: Int): Vector[String] =
+    parsed(got(client, port, "/api/mirror")).asObject
+      .flatMap(_("files"))
+      .flatMap(_.asArray)
+      .getOrElse(fail("no mirror files"))
+      .flatMap(_.asObject)
+      .filter(_("name").flatMap(_.asString).contains("articles"))
+      .flatMap(_("record").flatMap(_.asString))
+
+  private def edges(client: SyncBackend, port: Int): Vector[String] =
+    citekeys(got(client, port, "/api/citekeys")).flatMap { citekey =>
+      parsed(got(client, port, s"/api/neighbors/$citekey")).asArray.toVector.flatten.flatMap(_.asObject).map {
+        neighbor =>
+          def text(name: String): String = neighbor(name).flatMap(_.asString).getOrElse(s"no $name")
+          s"$citekey ${text("direction")} ${text("kind")} ${text("citekey")}"
+      }
+    }
+
+  private def coverages(client: SyncBackend, port: Int): Vector[String] =
+    articles(client, port).map(slug => s"$slug ${got(client, port, s"/api/articles/$slug/coverage")}")
+
+  private def graph(client: SyncBackend, port: Int): (Vector[String], Vector[String]) =
+    (edges(client, port), coverages(client, port))
+
   private def digest(tree: Vector[(String, String)]): String =
     val hash = MessageDigest.getInstance("SHA-256")
     tree.sortBy(_._1).foreach((path, text) => hash.update(s"$path\u0000$text\u0000".getBytes(UTF_8)))
@@ -122,17 +146,29 @@ final class NoteRoundTripSuite extends FunSuite:
   private object Relative extends Newtype[String, Pure]:
     def key(path: String): Key = Key.lift.parsed(carry(path)).getOrElse(fail(s"not a relative path: $path"))
 
-  test("a mirror written into the corpus folder seeds back into the same source notes, byte for byte"):
+  test("a resolved library's mirror seeds back into the same source notes, edges and coverage"):
     TestDatabase.scratch("noteseed") { settings =>
       TestDatabase.opened(settings, Instance.Holder("library-note-seed")) { database =>
         val _ = database.migrate().getOrElse(fail("the migration chain did not apply"))
         TestDatabase.scripted(suite = "noteseed", script = LibraryOracle.resource("fixture-crafted.sql"))
         val outcome = Files.temporary(Location.Scratch) {
           val corpus = summon[Files]
-          val before = LibraryOracleServer.served(database)((client, port) => mirrored(client, port))
+          val (before, linked) =
+            LibraryOracleServer.served(database) { (client, port) =>
+              val resolved = basicRequest
+                .post(Uri.unsafeParse(s"http://127.0.0.1:$port/api/edges/resolve"))
+                .header("Content-Type", "application/json")
+                .body("")
+                .send(client)
+              assertEquals(resolved.code.code, 200, resolved.body.merge)
+              (mirrored(client, port), graph(client, port))
+            }
           assert(before.nonEmpty)
+          assert(linked._1.contains("zqbeta2001_cove out refutes zqalpha1990_tell"), linked._1.mkString("\n"))
+          assert(linked._1.contains("zqalpha1990_tell out challenges zqgamma1975_kings"), linked._1.mkString("\n"))
+          assert(linked._2.nonEmpty)
           before.foreach((path, text) => assert(corpus.write(Relative.key(path), Content.utf8(text)).isRight, path))
-          val (answer, after) =
+          val (answer, after, relinked) =
             LibraryOracleServer.served(database, LibraryOracleServer.Places.InMemory, Some(corpus.path(Key.Root))) {
               (client, port) =>
                 val seeded = basicRequest
@@ -140,13 +176,15 @@ final class NoteRoundTripSuite extends FunSuite:
                   .header("Content-Type", "application/json")
                   .body("""{"dir":"sources","force":true}""")
                   .send(client)
-                (s"${seeded.code.code} ${seeded.body.merge}", mirrored(client, port))
+                (s"${seeded.code.code} ${seeded.body.merge}", mirrored(client, port), graph(client, port))
             }
           def seededTree(tree: Vector[(String, String)]) = tree.filter(_._1.startsWith("sources/"))
           val notes = seededTree(before).size
           assert(answer.startsWith(s"""200 {"imported":$notes,"failed":[]"""), answer)
           assertEquals(seededTree(after), seededTree(before))
           assertEquals(digest(seededTree(after)), digest(seededTree(before)))
+          assertEquals(relinked._1.mkString("\n"), linked._1.mkString("\n"))
+          assertEquals(relinked._2.mkString("\n"), linked._2.mkString("\n"))
         }
         assert(outcome.isRight, outcome.toString)
       }

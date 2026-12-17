@@ -77,16 +77,28 @@ object LibraryOracleReplay:
     case "get_source"                                         => Expected.Same
     case "export_source" if call.arguments.contains("zqnone") =>
       Expected.Refused("a refusal's text is next's problem (migration.md §6)")
+    case "export_source" if call.arguments.contains("zqalpha1990_tell")      => Expected.Reworded(related, relatedEdges)
     case "export_source"                                                     => Expected.Same
     case "search" | "facets" | "geo_when" | "histogram" | "query" | "schema" => Expected.Same
     case "lint"                                                              => Expected.Same
     case _ => Expected.NotYet("the writes and the checks: M4")
 
+  private def related: String -> String = text =>
+    text.replaceFirst(
+      "\nsuperseded_by: null\n",
+      "\nsuperseded_by: null\nrelations:\n- kind: challenges\n  to: zqgamma1975_kings\n- kind: references\n" +
+        "  to: zq_article\n- kind: references\n  to: zqbeta2001_cove\n"
+    )
+
+  private def relatedEdges: String =
+    "a source note carries the outgoing edges no other field gives back, so export then seed is lossless " +
+      "(migration.md §6, M8 S10, accepted, owner decision 2026-12-17)"
+
   private def renderedFromAnswer: String =
     "a tool's Markdown is rendered from the answer alone, which does not name the citekey asked (migration.md §6)"
 
   def counted: Map[String, Int] =
-    Map("same" -> 146, "status" -> 17, "reworded" -> 7, "refused" -> 8)
+    Map("same" -> 144, "status" -> 17, "reworded" -> 9, "refused" -> 8)
 
   private def unlisted: Set[String] = Set("log_counts", "log_events", "log_writes", "bookmarks", "notes", "read_marks")
 
@@ -109,10 +121,11 @@ object LibraryOracleReplay:
       case passages if passages.startsWith("/passages") => Expected.Same
       case "/articles" if citekey == "zqnone2000_x"     =>
         Expected.SameStatus("a refusal's body is next's problem: outcome, group, case, text (migration.md §6)")
-      case "/articles"              => Expected.Same
-      case "/lint"                  => Expected.Same
-      case "/export"                => Expected.Same
-      case "/view?section=nonsense" =>
+      case "/articles"                                => Expected.Same
+      case "/lint"                                    => Expected.Same
+      case "/export" if citekey == "zqalpha1990_tell" => Expected.Reworded(related, relatedEdges)
+      case "/export"                                  => Expected.Same
+      case "/view?section=nonsense"                   =>
         Expected.SameStatus("a refusal's body is next's problem: outcome, group, case, text (migration.md §6)")
       case view if view.startsWith("/view") => Expected.Same
       case _ if citekey == "zqnone2000_x"   =>

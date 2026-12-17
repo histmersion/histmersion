@@ -818,6 +818,7 @@ object LibraryHandlersSuite:
           calibre = None,
           status = Some(Source.Status.Current),
           supersededBy = None,
+          relations = Vector.empty,
           topics = Vector.empty,
           regions = Vector.empty,
           tags = Vector.empty,

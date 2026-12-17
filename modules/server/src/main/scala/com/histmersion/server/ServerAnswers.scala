@@ -619,6 +619,12 @@ object ServerAnswers:
           WireProblem.Case("Malformed"),
           WireProblem.Text("the note names a citekey, a year or a coordinate the library cannot hold")
         )
+      case SourceNote.Problem.Unrelated =>
+        entry(
+          group,
+          WireProblem.Case("Unrelated"),
+          WireProblem.Text("a relation in the note names no source or a kind of edge the library does not know")
+        )
 
   private def deleted(problem: Deletion.Problem): WireProblem = problem match
     case Deletion.Problem.Referenced(_, _, _) =>

@@ -1,20 +1,30 @@
-package com.histmersion.domain.library.notes.stored
+package com.histmersion
+package domain.library.notes.stored
 
-import com.histmersion.domain.library.citations.Edge
-import com.histmersion.domain.library.findings.Finding
-import com.histmersion.domain.library.notes.SourceNote
-import com.histmersion.domain.library.sources.Source
-import com.histmersion.kernel.Newtype
-import com.histmersion.kernel.boundary.yaml.Document
-import com.histmersion.kernel.boundary.yaml.Yaml.{Field, Key, Mapping}
+import domain.library.citations.Edge
+import domain.library.citations.stored.KindWord
+import domain.library.findings.Finding
+import domain.library.notes.SourceNote
+import domain.library.sources.Source
+import kernel.Newtype
+import kernel.boundary.yaml.Document
+import kernel.boundary.yaml.Yaml.{Field, Key, Mapping}
+
 import io.github.iltotore.iron.constraint.any.Pure
+
 import java.util.Locale
 
 final class NoteYaml extends SourceNote.Format:
   import NoteYaml.*
 
   def written(note: SourceNote): SourceNote.Text =
+    val expressible = rendered(note, Vector.empty)
+    val unexpressed = note.unexpressed(expressible)
+    if unexpressed.isEmpty then expressible else rendered(note, unexpressed)
+
+  private def rendered(note: SourceNote, relations: Vector[Edge.Outgoing]): SourceNote.Text =
     val source = note.source
+    val related = Option.when(relations.nonEmpty)(Field.of(Key("relations"), relations.map(relation))).toVector
     Mapping(
       Vector(
         Field.of(Key("citekey"), source.citekey),
@@ -26,7 +36,8 @@ final class NoteYaml extends SourceNote.Format:
         Field.of(Key("source"), source.provenance),
         Field.of(Key("calibre_id"), source.calibre),
         Field.of(Key("status"), word(source.status)),
-        Field.of(Key("superseded_by"), note.supersededBy),
+        Field.of(Key("superseded_by"), note.supersededBy)
+      ) ++ related ++ Vector(
         Field.of(Key("topics"), source.topics),
         Field.of(Key("regions"), source.regions),
         Field.of(Key("tags"), source.tags),
@@ -53,6 +64,7 @@ final class NoteYaml extends SourceNote.Format:
         calibre = front.get[Source.CalibreId](Key("calibre_id")),
         status = front.get[Word](Key("status")).flatMap(status),
         supersededBy = front.get[Edge.Name](Key("superseded_by")),
+        relations = front.documents(Key("relations")).map(related),
         topics = front.get[Vector[Source.Topic]](Key("topics")).getOrElse(Vector.empty),
         regions = front.get[Vector[Source.Region]](Key("regions")).getOrElse(Vector.empty),
         tags = front.get[Vector[Source.Tag]](Key("tags")).getOrElse(Vector.empty),
@@ -87,6 +99,15 @@ object NoteYaml:
       tags = front.get[Vector[Finding.Tag]](Key("tags")).getOrElse(Vector.empty),
       confidence = front.get[Word](Key("confidence")).flatMap(confidence),
       significance = front.get[Word](Key("significance")).flatMap(significance)
+    )
+
+  private def relation(edge: Edge.Outgoing): Mapping =
+    Mapping(Vector(Field.of(Key("kind"), KindWord.of(edge.kind)), Field.of(Key("to"), edge.to)))
+
+  private def related(front: Document): SourceNote.Read.Related =
+    SourceNote.Read.Related(
+      kind = front.get[Word](Key("kind")).flatMap(word => KindWord.lift.carried(word.folded).kind),
+      to = front.get[Edge.Name](Key("to"))
     )
 
   private def status(read: Word): Option[Source.Status] =
