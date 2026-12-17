@@ -26,6 +26,20 @@ final class CheckControllers(checks: CheckService, limit: Live[Report.Limit]):
   ): Either[Problems, Lint.Fixed] =
     checks.fix(rules.map(Rule.Name.lift.carried(_))).map(CheckControllers.wire)
 
+  def repaired(rules: Vector[Lint.Name])(using
+      Granted.LibraryRead,
+      Granted.ResearchRead,
+      Granted.CatalogueRead,
+      Granted.MediaRead,
+      Granted.LibraryWrite,
+      Granted.ResearchWrite,
+      Granted.CatalogueWrite
+  ): Either[Problems, Lint] =
+    for
+      fixed <- fix(rules)
+      found <- report(rules)
+    yield Lint(rules = found.rules, fixed = fixed.applied)
+
 object CheckControllers:
   private def wire(report: Report): Lint.Rule =
     Lint.Rule(

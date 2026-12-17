@@ -216,6 +216,7 @@ import server.views.{
   ArticleFormatWording,
   ArticlePages,
   ArticleRoutes,
+  LintSubjects,
   PictureViews,
   ResolveControllers,
   ResolveHandlers
@@ -864,7 +865,8 @@ final class Composition(
     )
   ).fold(problems => throw Problem.Raised(problems), identity)
   lazy val lintControllers: LintControllers = LintControllers(lintService, lintLimit)
-  lazy val lintHandlers: CheckHandlers = CheckHandlers(lintControllers, authorizer)
+  lazy val lintHandlers: CheckHandlers =
+    CheckHandlers(lintControllers, LintSubjects(formatting, articleFormattingControllers, authorizer), authorizer)
   lazy val runner: CatalogueJobs = new CatalogueJobs(
     jobs = jobs,
     gazetteer = gazetteer,

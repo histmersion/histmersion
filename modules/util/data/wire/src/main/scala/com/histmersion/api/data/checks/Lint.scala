@@ -37,6 +37,30 @@ object Lint:
   type Applied = Applied.T
   object Applied extends Newtype[String, Pure]
 
+  type Repair = Repair.T
+  object Repair extends Newtype[Boolean, Pure]:
+    extension (repair: Repair)
+      def chosen[A](repairing: => A, reading: => A): A = if unwrap(repair) then repairing else reading
+
+  type Subject = Subject.T
+  object Subject extends Newtype[String, Pure]
+
+  type Text = Text.T
+  object Text extends Newtype[String, Pure]:
+    def of(markdown: Markdown): Text = lift.carried(markdown)
+
+    extension (text: Text) def markdown: Markdown = Markdown.lift.carried(text)
+
+  final case class Asked(
+      rules: Option[Vector[Name]],
+      fix: Option[Repair],
+      article: Option[Subject],
+      source: Option[Subject]
+  ) derives KindlingsJsonValueCodec,
+        KindlingsSchema
+
+  final case class Answer(markdown: Text) derives KindlingsJsonValueCodec, KindlingsSchema
+
   final case class Item(citekey: Target, detail: Detail) derives KindlingsJsonValueCodec, KindlingsSchema
 
   final case class Rule(rule: Name, description: Description, count: Count, items: Vector[Item])

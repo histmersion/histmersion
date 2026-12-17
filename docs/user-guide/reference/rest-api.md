@@ -172,7 +172,9 @@ at most `lint.max-items`. `POST /api/lint/fix` requires `settings.write`, `libra
 `research.write` and `catalogue.write`; it runs the every-call repairs
 (`unresolved-short-citekeys`, then `stale-chunks`) and, by rank, those of the rules named;
 an unknown name selects nothing. The answer carries every counter, zero when untouched.
-`POST /api/lint/markdown` is not served on `next` yet.
+`POST /api/lint/tool` (query `rules`, `fix`, `article`, `source`) is the MCP `lint` tool's
+route: it answers `{markdown}` with the tool's text. `POST /api/lint/markdown` is not served
+on `next` yet.
 
 On `next`, `GET /api/sources/{citekey}/lint` requires `library.read` and reports
 formatting issues in the source's summary and notes. `POST /api/sources/{citekey}/lint/fix`

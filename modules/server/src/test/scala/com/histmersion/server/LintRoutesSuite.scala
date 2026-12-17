@@ -104,6 +104,49 @@ final class LintRoutesSuite extends FunSuite:
       assertEquals(named, 503, refusal)
     }
 
+  private def tool(arguments: String): String =
+    s"""{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"lint","arguments":$arguments}}"""
+
+  private def mcp(send: (Method, String, String) => (Int, String), arguments: String): String =
+    val (status, body) = send(Method.POST, "/mcp", tool(arguments))
+    assertEquals(status, 200, body)
+    body
+
+  private def posting[A](role: Roles.Name = TestComposition.owner)(
+      work: ((Method, String, String) => (Int, String)) -> A
+  ): A =
+    val loopback = Access.Written("127.0.0.0/8").network.getOrElse(fail("no network"))
+    val composition = TestComposition(LibraryOracleServer.bundled, Vector(loopback), role).composition
+    val server = NettySyncServer(composition.options).host("127.0.0.1").port(0).addEndpoints(composition.served.toList)
+    Scope.supervisedWith(composition) {
+      val binding = summon[Scope].lendingWith(composition)(server.start())
+      val client = DefaultSyncBackend()
+      try
+        work((method, path, body) =>
+          val response = basicRequest
+            .method(method, Uri.unsafeParse(s"http://127.0.0.1:${binding.port}$path"))
+            .header("Content-Type", "application/json")
+            .header("Accept", "application/json, text/event-stream")
+            .body(body)
+            .send(client)
+          (response.code.code, response.body.merge)
+        )
+      finally client.close()
+    }
+
+  test("the lint tool answers master's Markdown for named rules, repairs first with fix, and checks one subject"):
+    posting() { send =>
+      val clean = mcp(send, """{"rules":["media-licence"]}""")
+      assert(clean.contains("""### Lint: clean (1 rule(s) checked)\n\n_clean: media-licence_"""), clean)
+      val fixed = mcp(send, """{"rules":["dangling-edges"],"fix":true}""")
+      assert(fixed.contains("""- fixed: resolve-edges: 0 edge target(s) rewritten"""), fixed)
+      assert(fixed.contains("""_clean: dangling-edges_"""), fixed)
+      val unknown = mcp(send, """{"rules":["no-such-rule"]}""")
+      assert(unknown.contains("unknown lint rule(s): no-such-rule"), unknown)
+      val source = mcp(send, """{"source":"zz_missing2026"}""")
+      assert(source.contains("\"isError\":true"), source)
+    }
+
   test("a reader may not run the safe fixes, and one without research read may not read the corpus report"):
     served(TestComposition.reader) { send =>
       val (fix, refused) = send(Method.POST, "/api/lint/fix")

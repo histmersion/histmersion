@@ -101,7 +101,8 @@ On `next`, `histmersion lint [--rule <name>]...` prints the corpus report of
 `GET /api/lint`, and `histmersion lint fix [--rule <name>]...` applies the safe repairs of
 `POST /api/lint/fix` and prints what it did. `lint fix` makes one bounded pass; run it
 again while it reports sources still stale. The `--fix`, `--article`, `--source` and
-`--file` flags of the combined command are not offered yet.
+`--file` flags of the combined command are not offered yet; one article or source is
+checked by `article lint` and `lint source`.
 
 On `next`, `histmersion lint source --citekey <key>` reports formatting issues in
 a source's summary and notes. `histmersion fix source format --citekey <key>`

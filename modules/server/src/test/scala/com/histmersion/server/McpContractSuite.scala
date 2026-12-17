@@ -426,7 +426,7 @@ object McpContractSuite:
     "data_credits: only next offers it" ->
       "the original client's dataset-credit table is supplied by the server's configured read operation on REST, MCP and the CLI (ADR 0064)",
     "lint: only next offers it" ->
-      "master's corpus lint tool (OpsTools) runs every owner's registered rules through the global check service; the frozen contract's subset predates it, and the tool's fix flag and article/source/text subjects remain S11's",
+      "master's corpus lint tool (OpsTools) runs every owner's registered rules through the global check service, with its rules, fix, article and source arguments; the frozen contract's subset predates it, and the text subject remains S11's",
     "data_storage: only next offers it" ->
       "the registered basemap file-store report is an authorized data operation on REST, MCP and the CLI; the whole About storage view remains separate (ADR 0065)"
   )

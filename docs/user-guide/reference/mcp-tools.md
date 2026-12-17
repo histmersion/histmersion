@@ -81,11 +81,14 @@ On the `next` server, `data_credits` takes no arguments and returns a table of d
 sources, uses, linked licences and attribution. It requires instance-read permission and
 uses the same configured records as `GET /api/data/credits` and `histmersion data credits`.
 
-On the `next` server, `lint` takes `rule` (repeatable) and answers the corpus report of
-`GET /api/lint` as Markdown, with the same permissions, order and refusals. Its `fix`
-flag and its `article`, `source` and `text` subjects are not offered yet: the repairs are
-`POST /api/lint/fix` and `histmersion lint fix`, and one article or source is checked by
-`article lint` and `lint source`.
+On the `next` server, `lint` takes `rules`, `fix`, `article` and `source`. With neither
+subject it answers the corpus report of `GET /api/lint` as Markdown, with the same
+permissions, order and refusals; `fix: true` first applies the safe repairs of
+`POST /api/lint/fix` (and needs their write permissions) and lists them as `fixed:` lines.
+`article` (a slug) or `source` (a citekey) checks that one record's formatting, and with
+`fix: true` applies its wording-safe repairs, as `article lint` and `lint source` do. The
+`text` subject (Markdown not stored yet) is not offered yet. The tool answers through
+`POST /api/lint/tool`, whose query takes the same four arguments.
 
 On the `next` server, `data_storage` takes no arguments and requires settings-read permission.
 It reports the configured basemap directory's size, file count, unfinished downloads,

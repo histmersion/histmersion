@@ -79,14 +79,14 @@ object LibraryOracleReplay:
       Expected.Refused("a refusal's text is next's problem (migration.md §6)")
     case "export_source"                                                     => Expected.Same
     case "search" | "facets" | "geo_when" | "histogram" | "query" | "schema" => Expected.Same
-    case "lint" => Expected.NotYet("the combined lint tool's routing is M8's (migration.md §6, lint_source)")
-    case _      => Expected.NotYet("the writes and the checks: M4")
+    case "lint"                                                              => Expected.Same
+    case _ => Expected.NotYet("the writes and the checks: M4")
 
   private def renderedFromAnswer: String =
     "a tool's Markdown is rendered from the answer alone, which does not name the citekey asked (migration.md §6)"
 
   def counted: Map[String, Int] =
-    Map("same" -> 145, "status" -> 17, "reworded" -> 7, "refused" -> 8, "not yet" -> 1)
+    Map("same" -> 146, "status" -> 17, "reworded" -> 7, "refused" -> 8)
 
   private def unlisted: Set[String] = Set("log_counts", "log_events", "log_writes", "bookmarks", "notes", "read_marks")
 
