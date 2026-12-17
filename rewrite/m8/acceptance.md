@@ -3887,3 +3887,111 @@ port 55473 (`histmersion_test`), `-Djava.awt.headless=true`.
 | root `Test/compile` | passes |
 | `scripts/enforcement/format-check.sh` | canary fails as required; every tracked source formatted |
 | `ImportConventions.scala --check` | 23 changed Scala files, 0 changes required |
+
+## 62. S9 research, media and catalogue apply rounds (2026-12-17)
+
+This continuation starts at `68e7f5ac62`. No enforcement source, configuration, allow-list, compiler flag,
+canary or suppression changes; nothing is pushed. Each round replays master's scenario through next's owners in
+the model of `LibraryApplyReplaySuite`: the source collection's writes from the captured requests, a real import of
+its bundle into home, both sides' edits, the plan answered as master answered it, and an apply through a persistent
+job, then every frozen S9 section compared byte for byte.
+
+The owner decided the V117 row: migration §6 now reads "accepted, owner decision 2026-12-17 (#583)".
+
+### Research round (`ResearchApplyReplaySuite`)
+
+lib's sources and articles, a real import of lib's first bundle into home, both sides' edits, lib's whole and
+since-the-shared-history bundles imported into a fresh copy and into inc, the plan with every question kept right,
+and the apply. One apply bug, fixed in `ResearchImports`: an article the plan writes was rebuilt from its bundle
+line, which carries neither the coverage filter nor the coverage reasons, so the apply wiped home's reason on
+`zr_walls`; the written article now keeps the local filter and reasons. The two article-version identities lib's
+database assigns (`uuidv7()`, as on master) are aligned with master's captured ones after the writes, because the
+ledger orders entries by foreign uid; the in-memory twin draws them from the site's identities (open, below).
+All 30 S9 steps match, including `review_ledgers` of the copy and inc imports.
+
+### Media round (`MediaApplyReplaySuite`)
+
+The source collection is built as master's media scenario built it: the place import (`zq_tell`, `zq_cove`), both
+sources with their findings, the source licence, the event `zq_siege`, the figures and their patches, the links, a
+link created and deleted into the bundle's tombstone, and the filled licences; then a real import into an empty
+home, both sides' changes, the plan answered as the plan rounds answer it, and the apply. Output is normalised by
+master's media rules. No apply bug surfaced: the applied answer, the ledger and home's four media tables match,
+asset-link serial ids included (7 steps). Covers, the bookmark and the ISBN/Calibre setup rows are not replayed:
+none reaches the bundle or a compared table.
+
+### Catalogue round (`CatalogueReplaySuite`, postgres apply case)
+
+The plan replay runs a third time with home built by a real import of cat's shared bundle instead of repeated
+writes; the three frozen plan rounds still match, and home's changes are timed before cat's as on master. The apply
+of the third round's answers exposed these bugs, fixed:
+
+- a place renamed on the other side kept its local id (the upsert matched the uid but never changed the id), so its
+  names were written under a missing id (`place_names_place_id_fkey`). The import now follows the rename first, as
+  master's `followRenames` did: the local place takes the incoming id, the old id stays an alias, attestations and
+  asset links follow. Events follow renames the same way;
+- a place the plan deletes (`zz_well`, merged into `zz_hill` on cat) was never removed. Delete rows of places are
+  removed and buried as events' were; `PlaceExchange.removed` exists on both twins, and the in-memory exchange
+  follows renames too (`PlaceExchangeSuite` covers both on both twins);
+- every catalogue row a catalogue repository wrote itself stored its creator with explicit nulls, and an automated
+  creator's agent kept nested nulls through `StoredCreator.column`. The checked creator-column migration
+  (`tools/refactor/UseCarriedCreatorColumns.scala`, fixture extended) now covers the catalogue writes, an event
+  written from a bundle line stores the carried creator without nested nulls (`StoredCreator.carried`; master's own
+  writes keep an agent's null fields, which the media import oracles check), and `event_catalogue.record` is stored
+  without null fields.
+
+21 of the 25 S9 steps match (merges, the merge, the `# home's rows` heading and 18 tables). Four stay `notYet` and
+are pinned exactly by the replay (any other drift fails):
+
+| Step | Remaining difference |
+| --- | --- |
+| `# applied` | `replanChanges` 1 against master's 0 |
+| `# the ledger` | the first import records no `RecordTombstone` rows for the bundle's place and event tombstones |
+| `## attestations` | home's own attestation `zzpairb2001_home:zz_hill` is not anchored to its passage (offsets null) |
+| `## tombstones` | the attestation the plan drops (`zzpaira2001_cat:zz_mound`) is not buried: the plan's effect tombstones are not written |
+
+### S9 credit
+
+| Answer | S9 steps | same |
+| --- | --- | --- |
+| `data/merge.txt` | 91 | 86 |
+| `library/exchange.txt` | 17 | 17 |
+| `research/exchange.txt` | 30 | 30 |
+| `catalogue/exchange.txt` | 25 | 21 |
+| `media/exchange.txt` | 7 | 7 |
+| total | 170 | 161 |
+
+The ledger holds 515 `same` steps in all.
+
+### Still open
+
+- The four catalogue steps above. The tombstone and ledger rows need the identity owner to write a plan's effect
+  tombstones (with a clock it does not have today) and the catalogue's import rules to plan `RecordTombstone` rows
+  for place and event tombstones; the attestation anchor is a home-side write in the replay harness, not the apply.
+  `replanChanges` is expected to follow from the dropped attestation's tombstone.
+- Twin parity: the in-memory event exchange does not follow an event rename on import; the PostgreSQL article
+  repository draws version identities from `uuidv7()` where the in-memory one draws them from the site's identities.
+- `data/merge.txt`: the four pinned tables and its `# home's rows` heading; `flyway_schema_history` is now an
+  accepted difference.
+- Master cross-reading next's writes is still argued, not executed.
+- One full server run failed the catalogue apply case once with `Fault(IllegalStateException, a shared transaction
+  belongs to its opening thread)` from `applyJobs.start` inside `Scope.supervisedWith`; it passed in every isolated
+  run and in the final full run. The cause (a shared scope seen from the supervised thread) is not established.
+
+### Validation
+
+Pinned GraalVM CE 25.6.5.1 (Java 25.0.5.1), sbt 2.1.2, no Metals, the test cluster on port 55473
+(`histmersion_test`), `-Djava.awt.headless=true`, the cluster's client tools on `PATH` and the shared pixi runtime
+linked for the duration of the runs.
+
+| Forced task | Result |
+| --- | --- |
+| `server/testOnly *` | 191 suites pass, zero cached |
+| `cli/testOnly *` | 20 suites pass |
+| `architecture/testOnly *` | 12 suites pass |
+| `research-infra/testOnly *` / `research-model/testOnly *` | 29 / 15 suites pass |
+| `catalogue-infra/testOnly *` / `catalogue-model/testOnly *` | 40 / 14 suites pass (`PlaceExchangeSuite` twins included) |
+| `util-database-infra/testOnly *` | 18 suites pass |
+| root `Test/compile` | passes |
+| `scripts/enforcement/format-check.sh` | canary fails as required; every tracked source formatted |
+| `UseCarriedCreatorColumns.scala --self-test` | passes |
+| `ImportConventions.scala --check` | 23 changed Scala files, 0 changes required |
