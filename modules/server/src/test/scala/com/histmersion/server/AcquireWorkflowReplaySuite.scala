@@ -60,11 +60,9 @@ final class AcquireWorkflowReplaySuite extends FunSuite:
     case Json.Arr(values)                                         => Json.Arr(values.map(projected))
     case Json.Obj(fields)                                         =>
       val check = fields("checkedAt").isDefined
-      val manual = fields("kind").flatMap(_.asString).contains("manual")
       Json.obj(fields.fields.filterNot(_._1 == "basemap").sortBy(_._1).map { (key, value) =>
         key -> (if key == "reason" && check then Json.fromString("typed rationale")
                 else if key == "lastError" && !value.isNull then Json.fromString("unavailable")
-                else if key == "surface" && manual then Json.Null
                 else if key == "notes" then
                   Json.Arr(
                     value.asArray

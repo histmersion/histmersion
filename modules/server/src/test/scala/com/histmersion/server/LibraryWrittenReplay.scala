@@ -17,10 +17,8 @@ object LibraryWrittenReplay:
   def expected(step: String): Expected = step match
     case put if put.startsWith("put ") && !put.startsWith("put refused") =>
       Expected.Without(
-        Set("creator", "uid"),
-        "a REST write's creator without createdBy is M9's " +
-          "attribution (migration.md §6); master named a uid by its record's last name, after the renames and " +
-          "deletes later in its run (W3)"
+        Set("uid"),
+        "master named a uid by its record's last name, after the renames and deletes later in its run (W3)"
       )
     case "put refused: a bad citekey" | "put refused: an unknown key" | "put refused: an edge from another source" =>
       Expected.SameStatus("a refusal's body is next's problem: outcome, group, case, text (migration.md §6)")

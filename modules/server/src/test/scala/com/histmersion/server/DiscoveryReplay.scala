@@ -16,9 +16,8 @@ object DiscoveryReplay:
   def expected(step: String): Expected = step match
     case put if put.startsWith("put ") =>
       Expected.Without(
-        Set("illustration", "creator", "uid"),
-        "as written.txt's puts: illustration is media's (M7), a REST write's creator M9's attribution, uid named by " +
-          "master after later renames"
+        Set("illustration", "uid"),
+        "as written.txt's puts: illustration is media's (M7), uid named by master after later renames"
       )
     case "discover (blank)" | "meta zqa_nodoi" | "meta zqa_missing" | "meta 10.5555/zq.unknown" | "refs zqa_nodoi" |
         "assess zqa_nodoi" | "assess (bad id)" =>

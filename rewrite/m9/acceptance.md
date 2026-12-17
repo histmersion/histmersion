@@ -19,7 +19,7 @@ Required CI means the checks required on `next`, not a successful documentation 
 | slice | scope | state | evidence required before met |
 |---|---|---|---|
 | **S0** | Capture and executable ledger | notYet; current-master reference selected | [Capture report](capture.md): owner-authorized replacement of all 191 original blocks and three additional tests; complete causal capture gates remain explicit |
-| **S1** | Attribution | partly met (§8): request context, library/research/media/personal writes, CLI/web, M5 replays whole | Q1; whole M5/M7 creator/Markdown/SQL comparisons and request/stored creator laws; the remaining owners and the restored M7 S8 rerun listed in §8 |
+| **S1** | Attribution | partly met (§8, §8.1): request context, every owner's writes take the request's creator, stored creators without nulls, CLI/web, M5 replays whole | Q1; whole M5/M7 creator/Markdown/SQL comparisons and request/stored creator laws; the remaining owners and the restored M7 S8 rerun listed in §8 |
 | **S2** | Goals, worklists, scratch and activity | notYet | Populated twins; public CRUD/referrers/log/counters and M8 preservation; latency |
 | **S3** | Registry, generator and tool grants | notYet | Workflow/agent/tool/tree equality; compiler canaries and token/grant/refusal contracts |
 | **S4** | HTTP AI plugins and host | notYet | Guarded generation calls, HTTP/testkit/third-party provider traces and native registration |
@@ -613,14 +613,24 @@ Q1 is applied with master's model and rules; ADR 0029's "On `next`" section reco
 Ledger states in `oracle/research/ledger.tsv` are unchanged: the R6 successful puts stay `intended` for their
 generated UID, which the replay still maps; attribution is no longer part of any difference there.
 
+### 8.1 Second part (branch `m9-s1b`, 2026-12-17)
+
+Owner decision 2026-12-17: every write from the CLI or the web is attributed, including writes whose body carries no
+`createdBy`/`via`; migration §6's header row is accepted.
+
+| part | built | proof |
+|---|---|---|
+| owners | catalogue (places and overrides, period seed/import/fetch, events put/patch/rename/delete and their three jobs, attestations put/patch, event links compute/apply, gazetteer jobs and imports, site-type refine), library acquisition (queue additions, discovery references/follow-ups/assessment, recheck, sweep, identifier ingest, collections, upload and re-OCR), util data (bundle import from REST and from the stream, restore, vacuum, reindex), basemap fetch and personal notes take `RequestedCreator.of(caller)`; no creator is derived from the principal or recorded as `Manual(Unrecorded)` any more. A queue addition without a named creator is `manual` on its surface, master's queue rule (`Worklist.queuedBy`). Streamed requests carry the `Caller` too (`Handlers.receive`) | `RequestAttributionSuite` (queue: plain REST, CLI, web, automated; places: CLI and plain REST), `QueuedBySuite` |
+| frozen answers credited | the creator projections are removed and the answers compare whole: the queue writes of `acquisition/acquire.txt` (`AcquireOracleReplaySuite`: six additions and `acquire done`; `AcquireWorkflowReplaySuite`: the same queue answers inside its 35 blocks, no longer projecting the manual surface; M4 A4); the five successful puts of `library/written.txt` (`LibraryWrittenReplaySuite`) and of `acquisition/discovery.txt` (`DiscoveryReplaySuite`); "the source written" of `acquisition/ingest.txt` (`IdentifierIngestReplaySuite`); "GET the imported note" of `library/sources.txt` (`LibraryImportReplaySuite`) | the named suites on `histmersion_test` |
+| stored shape | personal notes, jobs, periods, events and their corrections, event imports, attestations, event-link candidates, places and overrides, gazetteer loads, the catalogue's bundle auxiliaries, acquisition candidates, watches, queue items and assessments write `StoredCreator.column` (absent outer fields omitted, as master's `DropNulls`); `StoredCreator.written` is left only inside `column` | the catalogue, acquisition, data and jobs DB suites and replays listed in the lane report |
+
 Remaining for S1:
 
-- Catalogue (places, periods, events, attestations, event links, refine), library acquisition (queue
-  additions, discovery, collections, ingest), util data (bundle import, maintenance) and basemap still record
-  `Manual(Unrecorded)` or a principal-derived creator. They need the same `Caller` threading and their
-  bodies' `createdBy`/`via` (migration §6 rows 267, 269, 287, 314, 315, 323 stay as recorded until then).
-  Personal notes, jobs, periods, events, attestations, places and acquisition still write creators with
-  `StoredCreator.written`, so absent fields are stored as JSON nulls.
+- The write bodies of places (`Add`, `OverrideSet`), attestations, events (put, patch, the three jobs' requests),
+  site-type refine, the queue addition, the acquisition requests and the collections' requests do not carry
+  master's `createdBy`/`via` yet; their creator comes from the request (header and surface) only, so an MCP caller
+  of those tools cannot name itself (§6 rows on places, refine, A4, `put_attestation`, `event_links`,
+  `patch_event`). Restoring them is a wire change with contract snapshots of its own.
 - Run, approval, replay and proposer fallbacks and answer-producing model attribution (`RunCtx.byAnswer`) wait for
   S7/S8 (the engine does not exist yet). The plan's `RunCreatorSuite`, `CreatorParseSuite` and
   `StoredCreatorSuite` blocks are covered only where the kernel and request rules already exist.

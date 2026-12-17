@@ -43,8 +43,9 @@ no evidence for it. The plan itself (`README.md`, `inventory/`, `design/`, `enfo
 - **Stale replay classifications.** Steps stay `notYet` after their owner lands (the library's citing-articles and
   resolve steps, `map.txt`'s reads, the coverage `searches` after #482), so the counts understate what is done and may
   hide a difference.
-- **M9's attribution blocks whole answers**: the creator and `createdBy`/`via` keep every successful source and
-  article write from comparing whole (M4, M5 R6).
+- **M9's attribution** (S1, 2026-12-17): source and article writes, the queue additions, discovery's puts, the
+  identifier ingest's source and the imported note now compare their creators whole; the catalogue's and
+  acquisition's write bodies still lack master's `createdBy`/`via` (`m9/acceptance.md` §8.1).
 - **M8 is the critical path**: 176 of research's ledger entries, every `exchange.txt` and the combined lint wait on it,
   and it depends on M5, M6 and M7, none finished.
 - **Acquisition**: A1 and A2 have not started, and production's research state answers 503.

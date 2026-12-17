@@ -255,7 +255,7 @@ final class IdentifierIngestReplaySuite extends FunSuite:
               }
           ingest(name = "ingest 10.5555/zq.open (an open copy)", body = """{"id":"10.5555/zq.open"}""")
           val (readStatus, writtenSource) = sent(client, port, "GET", "/api/sources/zqauthor2019_roads", "")
-          val inherited = Set("illustration", "creator", "uid")
+          val inherited = Set("illustration", "uid")
           assertEquals(
             LibraryWrittenReplay.trimmed(answers.of(readStatus, writtenSource), inherited),
             LibraryWrittenReplay.trimmed(expected("the source written"), inherited)

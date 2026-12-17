@@ -306,6 +306,9 @@ The re-implementation keeps this model whole and changes only how a request carr
   Permissions stay the principal's. Attribution never grants anything.
 - Stored creators are written through `StoredCreator.column`, which leaves out absent outer fields as master's
   `withoutNulls` did. The full nested `agent` is kept.
+- Every owner's write takes the caller's creator; none derives one from the principal. A streamed request (a
+  bundle import) carries the same `Caller`. The acquisition queue keeps master's own rule: an addition without a
+  named creator is `Manual` on the surface it came by.
 
 ## Consequences
 

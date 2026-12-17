@@ -38,15 +38,6 @@ final class AcquireOracleReplaySuite extends FunSuite:
       Json.obj(fields.fields.map((key, value) => key -> normalized(value)).sortBy((key, _) => key)*)
     case Json.Null | Json.Bool(_) | Json.Num(_) | Json.Str(_) => json
 
-  private def intendedCreator(json: Json): Json = json match
-    case Json.Obj(fields) =>
-      Json.Obj(fields.mapValues {
-        case Json.Obj(creator) if creator("kind").flatMap(_.asString).contains("manual") =>
-          Json.obj(creator.fields.map((key, value) => key -> (if key == "surface" then Json.Null else value))*)
-        case other => other
-      })
-    case Json.Null | Json.Bool(_) | Json.Num(_) | Json.Str(_) | Json.Arr(_) => json
-
   test("the supported queue writes replay master's unchanged acquire oracle, with named wire differences"):
     val loopback = Access.Written("127.0.0.0/8").network.getOrElse(fail("network"))
     val composition =
@@ -97,7 +88,7 @@ final class AcquireOracleReplaySuite extends FunSuite:
           val recorded = expected.getOrElse(name, fail(name))
           assertEquals(response.code.code, recorded.take(3).toInt, name)
           if response.code.code == 200 then
-            assertEquals(actual, normalized(intendedCreator(readFromString[Json](recorded.drop(4)))), name)
+            assertEquals(actual, normalized(readFromString[Json](recorded.drop(4))), name)
           else
             assert(actual.asObject.flatMap(_("outcome")).flatMap(_.asString).isDefined, name)
             assert(actual.asObject.flatMap(_("problems")).flatMap(_.asArray).exists(_.nonEmpty), name)

@@ -236,8 +236,10 @@ with `scripts/dev/acquire-oracle-prerequisites.py` against an isolated native ma
 synthetic goal and links. They are not claimed as next endpoint replays. No replayable acquire block remains
 unproven. About reads live settings, retained attempts and the persisted shared CORE quota.
 
-The oracle comparisons normalize timestamps, UUIDs and dates. Named projections are the registry's manual
-creator surface, typed check rationale, vector watch errors, typed sweep notes, and the inherited nullable
+The oracle comparisons normalize timestamps, UUIDs and dates. Named projections are typed check rationale
+(the registry's manual creator surface was projected away until M9 S1, which records master's `manual`/`rest`
+for a plain REST queue addition; `AcquireOracleReplaySuite` and `AcquireWorkflowReplaySuite` now compare the
+creator whole), vector watch errors, typed sweep notes, and the inherited nullable
 `JobDetail.basemap`. MCP candidate Markdown is compared in full; dry-sweep Markdown projects only CORE's
 unavailable note and unread-watch explanation. Refusals compare status and require nonempty typed problems.
 No oracle answer was edited or re-recorded. The two tool additions are stated in `McpContractSuite` and

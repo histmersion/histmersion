@@ -52,9 +52,8 @@ final class LibraryImportReplaySuite extends FunSuite:
       LibraryWrittenReplay.Expected.SameStatus("a refusal's body is next's problem: outcome, group, case, text")
     case "GET the imported note" =>
       LibraryWrittenReplay.Expected.Without(
-        Set("creator", "uid"),
-        "the creator is M9's attribution; a finding's uid " +
-          "is next's own record"
+        Set("uid"),
+        "a finding's uid is next's own record"
       )
     case _ => LibraryWrittenReplay.Expected.Same
 
