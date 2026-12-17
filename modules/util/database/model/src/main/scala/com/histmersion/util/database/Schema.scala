@@ -10,7 +10,8 @@ object Schema:
   object DeadRows extends Newtype[Long, Pure]
 
   type Bytes = Bytes.T
-  object Bytes extends Newtype[Long, Pure]
+  object Bytes extends Newtype[Long, Pure]:
+    def total(sizes: Vector[Bytes]): Bytes = carry(sizes.foldLeft(0L)((sum, size) => sum + unwrap(size)))
 
   final case class Statistics(deadRows: DeadRows, bytes: Bytes) derives CanEqual
 
