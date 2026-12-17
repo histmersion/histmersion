@@ -15,10 +15,10 @@ final class QueueControllers(queues: QueueService):
       items <- queues.listed(known)
     yield Markdown.lift.carried(QueueFile.of(known, items).text)
 
-  def imported(list: QueueImported.List, request: QueueImport)(using
+  def imported(list: QueueImported.List, request: QueueImport, creator: Creator)(using
       Granted.ResearchWrite
   ): Either[Problems, QueueImported] =
-    given Creator = Creator.Manual(Creator.Part.Known(Creator.Surface.Rest))
+    given Creator = creator
     val mode =
       if request.replace.contains(QueueImport.Replace(literal = false)) then QueueFile.Mode.Merge
       else QueueFile.Mode.Replace
