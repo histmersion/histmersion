@@ -370,6 +370,14 @@ list, or are added to it when `replace` is false; the answer is `{list, items, n
 unknown list answers 400 `queue`/`UnknownList`. There is no MCP tool; the CLI reaches the files
 through `histmersion export`.
 
+On the `next` server, `GET /api/export/goals` requires research-read permission and returns every
+goal as `GOALS.md`: the summary, the tree (sub-goals nested by heading), status, period, regions,
+tags, run cap, the parent of a goal in a parent cycle, the notes, the links (articles and sources as
+`[[…]]` with their titles or `(not found)`, searches, queue items with their open or done state) and
+the approved plan. The same file is the mirror's `meta/GOALS.md` (`GET /api/mirror/meta/GOALS`),
+which `histmersion export` writes beside the queue files. It is an export only; nothing reads it
+back. A goal's schedules are not rendered yet. There is no MCP tool.
+
 On the `next` server, `POST /api/seed` with `{dir?, force?}` imports every source note (`*.md`) of a
 folder inside the server's corpus folder (`histmersion.corpus.dir`), each with its body (`md_path`) and
 the figures beside it, then unifies the unresolved edges; it requires library-write and media-write

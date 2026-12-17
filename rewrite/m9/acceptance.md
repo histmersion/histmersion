@@ -637,3 +637,26 @@ Remaining for S1:
 - M7 S8 restored-copy rerun: `scripts/dev/media-restored-notes.py` now sends master `via: cli` when next imports
   through the local CLI, so both sides are compared as `manual`/`cli`, the way master's CLI stamped them. The rerun
   needs two restored copies (about 19 GB and a 15-minute restore) and has not been run in this slice.
+
+## 9. S2, first part: `GOALS.md` (branch `m9-s2`, 2026-12-18)
+
+| part | built | proof |
+|---|---|---|
+| model | `goals.GoalsFile`: master's `GoalsExport.render` over the stored goals (summary in lifecycle order, the parent tree by slug with cycle members at the top, headings capped at `######`, period/regions/tags/parent/run-cap facts, notes, Articles/Sources/Searches/Queue items, the approved plan); `GoalsFile.Titles`, the automation-owned port for source and article titles; a queue item's title and open/done state come from automation's own `QueueService`, matched on the item number's exact spelling | `GoalsFileSuite` (12): master's `GoalsExportSuite` whole-file answer and cases (empty, shuffled input, updated times left out, missing/renamed items, gone targets, multi-line text, parent cycle, heading cap), plus run cap, open period and plan works |
+| surface and wire | `GoalOperations.ExportGoals` (`goals_export`, `GET /api/export/goals`, REST only as on master, research-read), `GoalControllers`, `GoalHandlers`; `MetaMirror` lists `GOALS` after the three work lists, so `histmersion export` writes `meta/GOALS.md` | `GoalsExportSuite`: the same populated file from the in-memory and PostgreSQL twins; the endpoint, `/api/mirror/meta/GOALS` and the mirror index over HTTP |
+| composition | `server.views.GoalLinkTitles` implements the port over `SourceService.known` and `ArticleService.refs`, exact citekey/slug only, as master's join | the server suites above |
+
+Blocks that wait:
+
+- **Schedules** (`**Schedules**`, `- <kind> · \`<cron>\` · on|off · cap … USD`): master renders `goal_schedules` rows
+  only, while `StoredGoal.schedules` merges them with the `watch:<goal>` managers' crons for the bundles. The block
+  is not rendered until S11 owns schedules and watchers and can tell them apart; a goal with a `goal_schedules` row
+  renders without its block until then.
+- **Approved plan** and **run cap** render from the stored `plan`/`budget_usd`, as master does; the writers are
+  S9 (plan-goal approval) and S6 (run caps). No placeholder is rendered for a goal without them, as on master.
+
+Remaining for S2 (not started on this branch): public goal CRUD, links, rename and referrers on REST/MCP/CLI;
+`AgentStateService` and its operations; activity, log and counters; queue add/patch/delete/list operations beyond
+the file import/export; Goal referable through identity; the research→automation article-rename callback (M5 R9)
+and the source-delete worklog entry (M5 R9c); Q6 #124 status history; the shared contracts named in plan §2 and the
+interactive budgets.

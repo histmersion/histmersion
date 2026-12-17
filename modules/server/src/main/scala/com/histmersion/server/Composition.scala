@@ -1,6 +1,7 @@
 package com.histmersion
 package server
 
+import api.automation.goals.GoalOperations
 import api.automation.worklists.QueueOperations
 import api.basemap.BasemapOperations
 import api.catalogue.events.EventCataloguesOperations
@@ -60,6 +61,7 @@ import config.settings.Ui
 import config.settings.{Layers, McpConfig}
 import config.storage.StorageConfig
 import domain.automation.data.MetaMirror
+import domain.automation.goals.{GoalControllers, GoalHandlers, GoalService}
 import domain.automation.subjects.{Approval, OpenWorkService, SubjectService}
 import domain.automation.worklists.{QueueControllers, QueueHandlers, QueueService}
 import domain.catalogue.checks.CatalogueChecks
@@ -226,6 +228,7 @@ import server.views.{
   ArticleFormatWording,
   ArticlePages,
   ArticleRoutes,
+  GoalLinkTitles,
   LintSubjects,
   PictureViews,
   ResolveControllers,
@@ -371,6 +374,7 @@ final class Composition(
     val uploadLimit: Upload.Size,
     val corpus: Option[Root],
     val queues: QueueService,
+    val goals: GoalService,
     val findings: FindingService,
     val citations: CitationService,
     val sourceArticles: Articles,
@@ -593,6 +597,7 @@ final class Composition(
       registry.commands[MirrorOperations](MirrorOperations) ++
       registry.commands[SeedOperations](SeedOperations) ++
       registry.commands[QueueOperations](QueueOperations) ++
+      registry.commands[GoalOperations](GoalOperations) ++
       registry.commands[LibraryOperations](
         SourceFiles(Projection.Note.Size.lift.carried(assetLimit))
       ) ++
@@ -633,6 +638,7 @@ final class Composition(
       MirrorOperations.requirements ++
       SeedOperations.requirements ++
       QueueOperations.requirements ++
+      GoalOperations.requirements ++
       LibraryOperations.requirements ++ IngestOperations.requirements ++
       SearchOperations.requirements ++
       QueryOperations.requirements ++
@@ -869,8 +875,14 @@ final class Composition(
   lazy val storageHandlers: StorageHandlers^ = DI.wire[StorageHandlers]
   lazy val mirror: Mirror = Mirror(
     Composition.dataRegistry.mirror.map(_._2) :+ MetaMirror.files,
-    Vector(SourceMirror(sources, libraryControllers), NoteMirror(articles, articleExports), MetaMirror(queues))
+    Vector(
+      SourceMirror(sources, libraryControllers),
+      NoteMirror(articles, articleExports),
+      MetaMirror(queues, goalControllers)
+    )
   )
+  lazy val goalControllers: GoalControllers = GoalControllers(goals, queues, GoalLinkTitles(sources, articles))
+  lazy val goalHandlers: GoalHandlers = GoalHandlers(goalControllers, authorizer)
   lazy val queueControllers: QueueControllers = QueueControllers(queues)
   lazy val queueHandlers: QueueHandlers = QueueHandlers(queueControllers, authorizer)
   lazy val mirrorControllers: MirrorControllers = MirrorControllers(mirror)
@@ -1071,6 +1083,7 @@ final class Composition(
       registry.documented[LintOperations](LintOperations) ++
       registry.documented[SeedOperations](SeedOperations) ++
       registry.documented[QueueOperations](QueueOperations) ++
+      registry.documented[GoalOperations](GoalOperations) ++
       registry.documented[LibraryOperations](LibraryOperations) ++
       registry.documented[SearchOperations](SearchOperations) ++
       registry.documented[QueryOperations](QueryOperations) ++
@@ -1117,6 +1130,7 @@ final class Composition(
       admitted[LintOperations](LintOperations, lintHandlers) ++
       admitted[SeedOperations](SeedOperations, seedHandlers) ++
       admitted[QueueOperations](QueueOperations, queueHandlers) ++
+      admitted[GoalOperations](GoalOperations, goalHandlers) ++
       admitted[LibraryOperations](LibraryOperations, libraryHandlers) ++
       admitted[SearchOperations](SearchOperations, searchHandlers) ++
       admitted[QueryOperations](QueryOperations, queryHandlers) ++

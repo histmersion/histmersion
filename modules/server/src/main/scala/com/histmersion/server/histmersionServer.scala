@@ -15,6 +15,7 @@ import config.ocr.OcrRuntimeConfig
 import config.plugins.{FetchChainConfig, PluginHostConfig}
 import config.research.ResearchConfig
 import config.settings.{AccessConfig, LayeredSettings, Layers, LogConfig, ReferenceConf, ReloadConfig, RolesConfig, Ui}
+import domain.automation.goals.{GoalService, PostgresGoalRepository}
 import domain.automation.subjects.{PostgresSubjectRepository, SubjectService}
 import domain.automation.worklists.{PostgresQueueRepository, QueueService}
 import domain.catalogue.events.EventReadService
@@ -1229,6 +1230,7 @@ import scala.jdk.CollectionConverters.*
                                 PostgresQueueRepository(),
                                 Carried.Site(clock, Ids(clock, SecureRandom()), origin.id)
                               ),
+                              goals = GoalService(transactor, PostgresGoalRepository()),
                               findings = FindingService(
                                 transactor = transactor,
                                 repository = PostgresFindingRepository(),

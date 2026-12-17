@@ -12,6 +12,7 @@ import config.plugins.PluginHostConfig
 import config.research.ResearchConfig
 import config.settings.{LayeredSettings, Layers, ReferenceConf, Ui}
 import config.storage.StorageConfig
+import domain.automation.goals.GoalService
 import domain.automation.subjects.{SubjectService, SubjectState}
 import domain.automation.worklists.QueueService
 import domain.catalogue.events.{Event, EventImportService, EventJobs, EventsControllers, EventService, GeometryCodec}
@@ -445,6 +446,11 @@ final case class TestComposition(
         transactions.cell(Vector.empty),
         Carried.Site(TestComposition.clock, Ids(TestComposition.clock, Random(89)), TestComposition.origin)
       ),
+      goals: GoalService = GoalService.InMemory(
+        transactions.cell(GoalService.State.empty),
+        IdentityExchange.InMemory(transactions.cell(IdentityExchange.State.empty)),
+        Carried.Site(TestComposition.clock, Ids(TestComposition.clock, Random(97)), TestComposition.origin)
+      ),
       originals: Originals = StoredOriginals(
         originals = Files.inMemory(Location.IngestOriginals),
         acquired = Files.inMemory(Location.Spool)
@@ -759,6 +765,7 @@ final case class TestComposition(
       uploadLimit = ingest.limits.uploadBytes,
       corpus = corpus,
       queues = queues,
+      goals = goals,
       findings = findings,
       citations = citations,
       sourceArticles = sourceArticles,
