@@ -6,25 +6,30 @@ import domain.kernel.grant.Granted
 import domain.kernel.principal.Principal
 import domain.kernel.problem.Problems
 import operations.grant.{Authorizer, Grant}
-import operations.registry.Handlers
+import operations.registry.{Caller, Handlers}
 import util.data.checks.{CheckControllers, Subjects}
 
 final class CheckHandlers(controllers: CheckControllers, subjects: Subjects, authorizer: Authorizer)
     extends Handlers[LintOperations]:
   def answer[I, O](operation: LintOperations[I, O], input: I, principal: Principal): Either[Problems, O] =
+    answerFrom(operation, input, Caller.direct(principal))
+
+  override def answerFrom[I, O](operation: LintOperations[I, O], input: I, caller: Caller): Either[Problems, O] =
+    val principal = caller.principal
     operation match
       case LintOperations.Report =>
         authorizer.lend(Grant.SettingsRead, principal)(reading(principal)(controllers.report(input))).flatten
       case LintOperations.Fix =>
         authorizer.lend(Grant.SettingsWrite, principal)(writing(principal)(controllers.fix(input))).flatten
-      case LintOperations.Tool => tool(input, principal)
+      case LintOperations.Tool => tool(input, caller)
 
-  private def tool(asked: Lint.Asked, principal: Principal): Either[Problems, Lint.Answer] =
+  private def tool(asked: Lint.Asked, caller: Caller): Either[Problems, Lint.Answer] =
+    val principal = caller.principal
     val repair = asked.fix.getOrElse(Lint.Repair(literal = false))
     val rules = asked.rules.getOrElse(Vector.empty)
     val answered = (asked.article, asked.source) match
-      case (Some(slug), _)    => subjects.article(slug, repair, principal)
-      case (None, Some(cite)) => subjects.source(cite, repair, principal)
+      case (Some(slug), _)    => subjects.article(slug, repair, caller)
+      case (None, Some(cite)) => subjects.source(cite, repair, caller)
       case (None, None)       =>
         repair
           .chosen(
