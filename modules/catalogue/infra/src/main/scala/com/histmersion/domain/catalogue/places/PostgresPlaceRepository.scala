@@ -7,6 +7,7 @@ import domain.kernel.database.{ReadTx, WriteTx}
 import domain.kernel.problem.Problems
 import domain.kernel.time.Year
 import kernel.boundary.db.NewtypeDb.given
+import util.data.diagnostics.Figure
 import util.data.exchange.{Bundle, Carried}
 import util.database.Sql.{rows, written}
 
@@ -27,6 +28,9 @@ final class PostgresPlaceRepository(tolerance: GazetteerService.ToleranceKm, exc
     }
     value
   }
+
+  def counted(using ReadTx): Either[Problems, Figure.Count] =
+    sql"SELECT count(*) FROM places".query[Figure.Count].rows.map(_.headOption.getOrElse(Figure.Count(0L)))
 
   def search(asked: Place.Search, modernFrom: Year)(using ReadTx): Either[Problems, Vector[Place.Hit]] =
     PlaceQueries.search(asked, modernFrom)

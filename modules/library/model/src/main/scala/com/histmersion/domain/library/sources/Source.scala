@@ -17,6 +17,7 @@ import domain.media.covers.{CoverCandidates, CoverChoice}
 import domain.media.figures.FigureService
 import domain.media.links.{AssetLink, LinkAliases as SemanticAliases}
 import kernel.Newtype
+import util.data.diagnostics.Figure
 import util.data.exchange.{Bundle, BundlePlan, Fingerprint, MatchWeights, MergeSettings, MinHash, PlanQuestions}
 import util.data.maintenance.Maintenance
 import util.identity.{Origin, Readable as Unreads, Record, Referable as References, Reference}
@@ -604,6 +605,7 @@ object Source:
 
   trait Repository:
     def guarded(using ReadTx): Either[Problems, Maintenance.Rows]
+    def figures(using ReadTx): Either[Problems, Figures]
     def bodySizes(after: Option[Maintenance.After])(using ReadTx): Either[Problems, Vector[Sized]]
     def isbn(uid: Id[Record])(using ReadTx): Either[Problems, Option[Isbn]]
     def holders(sha256: Sha256)(using ReadTx): Either[Problems, Vector[Citekey]]
@@ -649,6 +651,7 @@ object Source:
 
   final case class Mentioning(citekey: Citekey, summary: Option[Summary], notes: Option[Notes])
   final case class Sized(citekey: Citekey, chars: Body.Chars)
+  final case class Figures(sources: Figure.Count, findings: Figure.Count) derives CanEqual
 
   trait Referrer:
     def renamed(rename: Rename, shorts: Set[Citekey], creator: Creator)(using

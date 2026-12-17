@@ -16,6 +16,7 @@ import kernel.boundary.db.NewtypeDb.given
 import kernel.boundary.db.PeriodDb.given
 import kernel.boundary.db.TextArrayDb.given
 import kernel.boundary.db.UuidArrayDb.given
+import util.data.diagnostics.Figure
 import util.data.maintenance.Maintenance
 import util.database.Schema
 import util.database.Sql.rows
@@ -29,6 +30,16 @@ import com.augustnagro.magnum.sql
 final class PostgresSourceRepository extends Source.Repository:
   def guarded(using ReadTx): Either[Problems, Maintenance.Rows] =
     sql"SELECT count(*) FROM sources".query[Maintenance.Rows].rows.map(_.headOption.getOrElse(Maintenance.Rows(0L)))
+
+  def figures(using ReadTx): Either[Problems, Source.Figures] =
+    sql"SELECT (SELECT count(*) FROM sources), (SELECT count(*) FROM findings)"
+      .query[(Figure.Count, Figure.Count)]
+      .rows
+      .map(
+        _.headOption.fold(Source.Figures(sources = Figure.Count(0L), findings = Figure.Count(0L)))(
+          (sources, findings) => Source.Figures(sources = sources, findings = findings)
+        )
+      )
 
   def bodySizes(after: Option[Maintenance.After])(using ReadTx): Either[Problems, Vector[Source.Sized]] =
     sql"""SELECT citekey, coalesce(length(ocr_markdown), 0) FROM sources

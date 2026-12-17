@@ -8,6 +8,7 @@ import domain.kernel.problem.Problems
 import kernel.boundary.db.PeriodDb
 import kernel.boundary.db.NewtypeDb.given
 import kernel.boundary.db.TextArrayDb.given
+import util.data.diagnostics.Figure
 import util.database.Schema
 import util.database.Sql.{rows, written}
 import util.database.stored.StoredCreator
@@ -60,6 +61,16 @@ final class PostgresPeriodRepository extends PeriodService.Repository:
         .query[(HistoricalPeriod.Id, Option[HistoricalPeriod.Id])]
         .rows
         .map(_.toMap)
+
+  def figures(using ReadTx): Either[Problems, PeriodService.Figures] =
+    sql"SELECT count(*), count(*) FILTER (WHERE preset IS NOT NULL) FROM periods"
+      .query[(Figure.Count, Figure.Count)]
+      .rows
+      .map(
+        _.headOption.fold(PeriodService.Figures(periods = Figure.Count(0L), presets = Figure.Count(0L)))(
+          (periods, presets) => PeriodService.Figures(periods = periods, presets = presets)
+        )
+      )
 
   def presetCount(using ReadTx): Either[Problems, PeriodService.Count] =
     sql"SELECT count(*)::int FROM periods WHERE preset IS NOT NULL"

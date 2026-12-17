@@ -5,6 +5,7 @@ import com.histmersion.domain.kernel.grant.Granted
 import com.histmersion.domain.kernel.principal.Principal
 import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.domain.kernel.time.{Period, Year}
+import com.histmersion.util.data.diagnostics.Figure
 import munit.FunSuite
 
 abstract class PeriodServiceContract extends FunSuite:
@@ -147,8 +148,14 @@ abstract class PeriodServiceContract extends FunSuite:
         Year(-1000L),
         preset = Some(PresetRegion.Aegean)
       )
+      val before = periods.figures.fold(problems => fail(problems.toString), identity)
       val _ = periods.write(Vector(first), Dataset.Seed)(using web)
       assertEquals(periods.presetCount.map(_.toString), Right(PeriodService.Count.counted(1).toString))
+      val after = periods.figures.fold(problems => fail(problems.toString), identity)
+      assertEquals(before.presets, Figure.Count(0L))
+      assertEquals(after.presets, Figure.Count(1L))
+      assert(summon[Ordering[Figure.Count]].gt(after.periods, before.periods))
+      assert(summon[Ordering[Figure.Count]].gteq(after.periods, after.presets))
       val rewritten = period(
         HistoricalPeriod.Id("zz_p"),
         HistoricalPeriod.Label("Zzq preset renamed"),

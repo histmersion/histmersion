@@ -10,6 +10,7 @@ import domain.kernel.grant.Granted
 import domain.kernel.problem.Problems
 import domain.kernel.time.Year
 import kernel.Newtype
+import util.data.diagnostics.Figure
 import util.data.exchange.{Bundle, Carried}
 import util.database.SharedState
 import util.identity.Record
@@ -26,6 +27,7 @@ import scala.annotation.tailrec
 import scala.math.{abs, cos, toRadians}
 
 trait EventService:
+  def counted: Either[Problems, Figure.Count]
   def list(query: Event.Query)(using Granted.CatalogueRead): Either[Problems, Event.Page]
   def geo(query: Event.Query, limit: Event.Geo.Limit, tolerance: EventService.GeoTolerance)(using
       Granted.CatalogueRead
@@ -91,6 +93,7 @@ object EventService:
   )
 
   trait Repository:
+    def counted(using ReadTx): Either[Problems, Figure.Count]
     def list(query: Event.Query, sources: Event.Query.SourceFilter)(using ReadTx): Either[Problems, Event.Page]
     def geo(
         query: Event.Query,
@@ -409,6 +412,8 @@ object EventService:
     def list(query: Event.Query)(using grant: Granted.CatalogueRead): Either[Problems, Event.Page] =
       transactor.read(repository.list(query.normalized, sources))
 
+    def counted: Either[Problems, Figure.Count] = transactor.read(repository.counted)
+
     def geo(query: Event.Query, limit: Event.Geo.Limit, tolerance: GeoTolerance)(using
         grant: Granted.CatalogueRead
     ): Either[Problems, Event.Geo.List] =
@@ -568,6 +573,8 @@ object EventService:
     private def catalogue: CatalogueState = state.get()
 
     private def events: Vector[Event] = catalogue.events.values.toVector
+
+    def counted: Either[Problems, Figure.Count] = Right(Figure.Count.size(catalogue.events))
 
     private def selected(query: Event.Query): Vector[Event] = {
       val keys = sources(query)

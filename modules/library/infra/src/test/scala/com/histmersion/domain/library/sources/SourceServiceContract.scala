@@ -13,6 +13,7 @@ import domain.library.checks.Check
 import domain.library.citations.Edge
 import domain.library.collections.Collection
 import domain.library.findings.Finding
+import util.data.diagnostics.Figure
 import util.data.maintenance.Maintenance
 import util.database.{SharedState, TestDatabase}
 import util.identity.{Origin, Readable, Record, RecordService, Referable, Reference}
@@ -154,6 +155,14 @@ abstract class SourceServiceContract extends FunSuite:
     withService(Samples.only(Samples.bare)) { sources =>
       assertEquals(sources.isbn(Samples.bare.citekey), Right(None))
       assert(sources.isbn(Citekey("zq_unknown_isbn")).isLeft)
+    }
+
+  test("the library's figures count its stored sources and findings, and nothing in an empty library"):
+    withService(library) { sources =>
+      assertEquals(sources.figures, Right(Source.Figures(sources = Figure.Count(2L), findings = Figure.Count(0L))))
+    }
+    withService(LibraryState.empty) { sources =>
+      assertEquals(sources.figures, Right(Source.Figures(sources = Figure.Count(0L), findings = Figure.Count(0L))))
     }
 
   private def library: LibraryState = LibraryState(

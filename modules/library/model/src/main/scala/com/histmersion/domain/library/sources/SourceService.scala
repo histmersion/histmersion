@@ -13,6 +13,7 @@ import domain.library.citations.Edge
 import domain.library.findings.Finding
 import domain.library.sources.exchange.SourceExchange
 import kernel.Words
+import util.data.diagnostics.Figure
 import util.data.exchange.Bundle
 import util.data.maintenance.Maintenance
 import util.database.{SharedState, Writes}
@@ -27,6 +28,7 @@ import java.util.concurrent.atomic.AtomicReference
 trait SourceService:
   def restored(origin: Id[Origin])(using Granted.SettingsWrite, Writes.Quiet): Either[Problems, Unit]
   def guarded(using ReadTx): Either[Problems, Maintenance.Rows]
+  def figures: Either[Problems, Source.Figures]
   def reindexed(slice: Maintenance.Slice, budget: Check.Budget, creator: Creator)(using
       Granted.SettingsWrite
   ): Either[Problems, Maintenance.Reindexed]
@@ -162,6 +164,7 @@ object SourceService:
         val _ = restoredSite.updateAndGet((current: Site) => current.modify(_.origin).setTo(origin))
       }
     def guarded(using ReadTx): Either[Problems, Maintenance.Rows] = repository.guarded
+    def figures: Either[Problems, Source.Figures] = transactor.read(repository.figures)
 
     def reindexed(slice: Maintenance.Slice, budget: Check.Budget, creator: Creator)(using
         Granted.SettingsWrite
@@ -548,6 +551,14 @@ object SourceService:
     def guarded(using ReadTx): Either[Problems, Maintenance.Rows] = Right(
       Maintenance.Rows.counted(state.get().sources.values.toVector)
     )
+    def figures: Either[Problems, Source.Figures] =
+      val library = state.get()
+      Right(
+        Source.Figures(
+          sources = Figure.Count.size(library.sources.values),
+          findings = Figure.Count.size(library.findings)
+        )
+      )
 
     def reindexed(slice: Maintenance.Slice, budget: Check.Budget, creator: Creator)(using
         Granted.SettingsWrite

@@ -6,6 +6,7 @@ import domain.kernel.grant.Granted
 import domain.kernel.principal.Principal
 import domain.kernel.problem.Problems
 import domain.kernel.time.Year
+import util.data.diagnostics.Figure
 
 import munit.FunSuite
 
@@ -82,6 +83,11 @@ abstract class PlaceServiceContract extends FunSuite:
 
   private def ids(found: Either[Problems, Vector[Place.Hit]]): Either[Problems, Vector[Place.Id]] =
     found.map(_.map(_.summary.id))
+
+  test("the places figure counts every stored place"):
+    withService { places =>
+      assertEquals(places.counted, Right(Figure.Count(3L)))
+    }
 
   test("search lists the gazetteer by findings, then label; q narrows by name and label; asOf filters by period"):
     withService { places =>

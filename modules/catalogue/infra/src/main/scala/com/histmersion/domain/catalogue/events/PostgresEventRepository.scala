@@ -21,6 +21,7 @@ import domain.kernel.time.Year
 import kernel.boundary.db.NewtypeDb.given
 import kernel.boundary.db.TextArrayDb.given
 import kernel.boundary.db.UuidArrayDb.given
+import util.data.diagnostics.Figure
 import util.data.exchange.{Bundle, Carried}
 import util.database.{DatabaseProblem, Schema}
 import util.database.Sql.{rows, written}
@@ -148,6 +149,9 @@ final class PostgresEventRepository(
         .rows
       dating <- datingByIds(tuples.map(EventRow.idOf))
     yield tuples.map(t => (t, dating.get(EventRow.idOf(t))))
+
+  def counted(using ReadTx): Either[Problems, Figure.Count] =
+    sql"SELECT count(*) FROM events".query[Figure.Count].rows.map(_.headOption.getOrElse(Figure.Count(0L)))
 
   def list(query: Event.Query, sources: Event.Query.SourceFilter)(using ReadTx): Either[Problems, Event.Page] =
     for
