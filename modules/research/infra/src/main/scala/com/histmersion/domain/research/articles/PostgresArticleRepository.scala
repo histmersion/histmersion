@@ -189,7 +189,7 @@ final class PostgresArticleRepository extends Article.Repository:
       .flatMap(stored => Either.cond(stored == rewrite.expected, (), stale))
       .flatMap { _ =>
         val _ = sql"""INSERT INTO article_versions (slug, body, summary, updated_at, creator, created_at)
-                      SELECT slug, body, summary, updated_at, ${StoredCreator.written(creator)}::jsonb, ${rewrite.at}
+                      SELECT slug, body, summary, updated_at, ${StoredCreator.column(creator)}, ${rewrite.at}
                       FROM articles WHERE slug = ${rewrite.slug}""".update.written
         val rewritten = sql"""UPDATE articles SET body = ${rewrite.body}, summary = ${rewrite.summary},
                                 updated_at = ${rewrite.at}
@@ -208,7 +208,7 @@ final class PostgresArticleRepository extends Article.Repository:
                         VALUES (${article.slug}, ${article.uid}, ${article.title}, ${ArticleRow.word(article.kind)},
                                 ${article.body}, ${article.summary}, ${article.tags}, ${article.regions},
                                 ${article.period}, $filter::jsonb, $reasons::jsonb,
-                                ${StoredCreator.written(article.creator)}::jsonb, ${article.origin}, ${article.created},
+                                ${StoredCreator.column(article.creator)}, ${article.origin}, ${article.created},
                                 ${article.updated})
                         ON CONFLICT (slug) DO NOTHING""".update.written
     val replaced =
@@ -333,7 +333,7 @@ final class PostgresArticleRepository extends Article.Repository:
         val stale: Problems = NonEmptyVector.one(Article.Problem.Stale(retext.slug, retext.expected))
         val reasons = CoverageStored.written(retext.text.reasons)
         val _ = sql"""INSERT INTO article_versions (slug, body, summary, updated_at, creator, created_at)
-                      SELECT slug, body, summary, updated_at, ${StoredCreator.written(creator)}::jsonb, ${retext.at}
+                      SELECT slug, body, summary, updated_at, ${StoredCreator.column(creator)}, ${retext.at}
                       FROM articles WHERE slug = ${retext.slug} AND updated_at = ${retext.expected}""".update.written
         val written = sql"""UPDATE articles SET body = ${retext.text.body}, summary = ${retext.text.summary},
                               coverage_reasons = $reasons::jsonb, updated_at = ${retext.at}
@@ -354,7 +354,7 @@ final class PostgresArticleRepository extends Article.Repository:
     val filter = article.filter.map(CoverageStored.written)
     val reasons = CoverageStored.written(article.reasons)
     val _ = sql"""INSERT INTO article_versions (slug, body, summary, updated_at, creator, created_at)
-                  SELECT slug, body, summary, updated_at, ${StoredCreator.written(creator)}::jsonb,
+                  SELECT slug, body, summary, updated_at, ${StoredCreator.column(creator)},
                          ${article.updated}
                   FROM articles WHERE slug = ${article.slug}""".update.written
     val _ = sql"""UPDATE articles SET title = ${article.title}, kind = ${ArticleRow.word(article.kind)},
