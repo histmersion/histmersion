@@ -19,7 +19,7 @@ import kernel.boundary.json.WireConfig.given
 
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
 import hearth.kindlings.tapirschemaderivation.KindlingsSchema
-import sttp.tapir.{path, plainBody, query}
+import sttp.tapir.{path, query}
 
 sealed trait AcquisitionOperations[I, O]
 
@@ -35,7 +35,6 @@ object AcquisitionOperations extends Catalogue[AcquisitionOperations], Rendered[
       extends AcquisitionOperations[(Worklist.Id, Worklist.Edit), Worklist]
       with Requires[Permission.LibraryWrite]
   case object Remove extends AcquisitionOperations[Worklist.Id, Worklist] with Requires[Permission.LibraryWrite]
-  case object Export extends AcquisitionOperations[Unit, Worklist.Document] with Requires[Permission.LibraryRead]
   case object Candidates
       extends AcquisitionOperations[
         (Option[Worklist.Goal], Option[Candidate.State], Option[Candidate.Limit], Option[Candidate.Offset]),
@@ -61,7 +60,6 @@ object AcquisitionOperations extends Catalogue[AcquisitionOperations], Rendered[
     case Add        => Vector(Command.Word("acquire"), Command.Word("add"))
     case Edit       => Vector(Command.Word("acquire"), Command.Word("done"))
     case Remove     => Vector(Command.Word("acquire"), Command.Word("rm"))
-    case Export     => Vector(Command.Word("acquire"), Command.Word("export"))
     case Candidates => Vector(Command.Word("candidates"), Command.Word("list"))
     case Mark       => Vector(Command.Word("candidates"), Command.Word("mark"))
     case Watches    => Vector(Command.Word("candidates"), Command.Word("watches"))
@@ -73,13 +71,12 @@ object AcquisitionOperations extends Catalogue[AcquisitionOperations], Rendered[
     val add: Catalogue.Declared[AcquisitionOperations, ?, ?] = declare(Add)
     val edit: Catalogue.Declared[AcquisitionOperations, ?, ?] = declare(Edit)
     val remove: Catalogue.Declared[AcquisitionOperations, ?, ?] = declare(Remove)
-    val exported: Catalogue.Declared[AcquisitionOperations, ?, ?] = declare(Export)
     val candidates: Catalogue.Declared[AcquisitionOperations, ?, ?] = declare(Candidates)
     val mark: Catalogue.Declared[AcquisitionOperations, ?, ?] = declare(Mark)
     val watches: Catalogue.Declared[AcquisitionOperations, ?, ?] = declare(Watches)
     val state: Catalogue.Declared[AcquisitionOperations, ?, ?] = declare(State)
     val why: Catalogue.Declared[AcquisitionOperations, ?, ?] = declare(Why)
-    Vector(list, add, edit, remove, exported, candidates, mark, watches, state, why)
+    Vector(list, add, edit, remove, candidates, mark, watches, state, why)
 
   def operation[I, O](declared: AcquisitionOperations[I, O]): Operation[I, O] = declared match
     case List =>
@@ -124,16 +121,6 @@ object AcquisitionOperations extends Catalogue[AcquisitionOperations], Rendered[
         exchange = Exchange.delete(
           Input.capture(path[Worklist.Id]("id")).at("api", "queue", "items"),
           Output.body(Operation.json[Worklist])
-        )
-      )
-    case Export =>
-      Operation(
-        id = Operation.Id("acquire_export"),
-        summary = Operation.Summary("export the acquisition list as Markdown"),
-        surfaces = Surfaces.All,
-        exchange = Exchange.get(
-          Input.empty.at("api", "queue", "acquire", "export"),
-          Output.body(plainBody[Worklist.Document])
         )
       )
     case Candidates =>

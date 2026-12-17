@@ -47,7 +47,7 @@ the current exclusive operation. Restore and reindex are available through REST 
 It requires `catalogue.read` and uses the same operation as `GET /api/events/catalogues` and
 `histmersion events catalogues`.
 
-On `next`, acquisition reads are `acquire_list`, `acquire_export`, `candidates`,
+On `next`, acquisition reads are `acquire_list`, `candidates`,
 `candidate_watches`, `research_state` and `acquire_why` (`id`). They require
 `library.read`. `research_state` combines open approvals, acquisitions, tasks and
 paused runs, with optional `kind`, `goal` and `who` filters. Writes require

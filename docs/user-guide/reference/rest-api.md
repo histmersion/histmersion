@@ -132,8 +132,8 @@ its stored detail records the normalized table plan. `POST /api/reindex?after=â€
 During restore, admitted work drains and new database operations refuse until admission reopens.
 
 On `next`, the acquire list uses `GET`/`POST /api/queue/acquire`,
-`PATCH`/`DELETE /api/queue/items/{id}`, `GET /api/queue/acquire/export` and
-`POST /api/queue/acquire/recheck`. Candidates use `GET /api/acquire/candidates`,
+`PATCH`/`DELETE /api/queue/items/{id}` and `POST /api/queue/acquire/recheck`; its meta file is
+`GET /api/queue/acquire/export`, the work lists' shared export. Candidates use `GET /api/acquire/candidates`,
 `POST /api/acquire/candidates/mark`, `POST /api/acquire/candidates/sweep` and
 `GET /api/acquire/candidates/watches?goal=â€¦`. Reads require `library.read`; writes
 require `library.write`. Recheck bodies accept `dryRun`, `all`, `id`, `limit` and

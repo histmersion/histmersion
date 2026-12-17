@@ -275,7 +275,6 @@ object McpContractSuite:
     "acquire_add: only next offers it" -> "A4 adds this operation; the frozen M2 master contract contains no acquisition tools",
     "acquire_edit: only next offers it" -> "A4 adds this operation; the frozen M2 master contract contains no acquisition tools",
     "acquire_remove: only next offers it" -> "A4 adds this operation; the frozen M2 master contract contains no acquisition tools",
-    "acquire_export: only next offers it" -> "A4 adds this operation; the frozen M2 master contract contains no acquisition tools",
     "candidates: only next offers it" -> "A4 adds this operation; the frozen M2 master contract contains no acquisition tools",
     "candidates_mark: only next offers it" -> "A4 adds this operation; the frozen M2 master contract contains no acquisition tools",
     "candidate_watches: only next offers it" -> "A4 adds this operation; the frozen M2 master contract contains no acquisition tools",

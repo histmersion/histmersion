@@ -10,7 +10,6 @@ object AcquisitionMarkdown:
     case AcquisitionOperations.Add        => Markdown.lines(Vector(s"added: ${line(answer)}"))
     case AcquisitionOperations.Edit       => Markdown.lines(Vector(s"changed: ${line(answer)}"))
     case AcquisitionOperations.Remove     => Markdown.lines(Vector(s"removed: ${line(answer)}"))
-    case AcquisitionOperations.Export     => Markdown.lines(Vector(answer.shown))
     case AcquisitionOperations.Candidates => Markdown.lines(candidateLines(answer))
     case AcquisitionOperations.Mark       =>
       Markdown.lines(Vector(s"${answer.updated.shown} candidate(s) marked ${answer.state.shown}."))
@@ -103,34 +102,3 @@ object AcquisitionMarkdown:
     case Research.Outcome.NoCopy            => "no copy"
     case Research.Outcome.Failed(why)       => why.toVector.map(_.text.shown).mkString("; ")
     case Research.Outcome.OldCheck(note, _) => note.fold("old check")(_.shown)
-
-  def exportText(items: Vector[Worklist]): Worklist.Document =
-    val preamble = items.filter(_.topic.isEmpty).map(_.text.shown).filter(_.trim.nonEmpty)
-    val head = if preamble.nonEmpty then preamble.mkString("\n\n")
-    else
-      "# 📥 ACQUIRE — the acquisition queue\n\nWhat to buy / borrow / download → Calibre. `[ ]` = to get · `[x]` = done.\n\n---"
-    val topical = items.filter(_.topic.isDefined)
-    val groups = topical
-      .map(_.topic)
-      .distinct
-      .sortBy(topic => topical.filter(_.topic == topic).map(_.id).min)
-      .map(topic => (topic, topical.filter(_.topic == topic)))
-    var previous = Vector.empty[String]
-    val blocks = Vector.newBuilder[String]
-    blocks += head
-    groups.foreach { (topic, grouped) =>
-      val path = topic.toVector.flatMap(_.shown.split(" > ", -1).toVector.filter(_.nonEmpty))
-      val first = path.indices.find(i => previous.lift(i) != Some(path(i))).getOrElse(path.size - 1).max(0)
-      val headings =
-        path.indices.drop(first).map(i => if path(i).startsWith("**") then path(i) else s"${"#" * (i + 2)} ${path(i)}")
-      previous = path
-      val body = grouped
-        .sortBy(_.id)
-        .map { item =>
-          if item.status == Worklist.Status("note") then item.text.shown
-          else s"- [${if item.status == Worklist.Status("done") then "x" else " "}] ${item.text.shown}"
-        }
-        .mkString("\n")
-      blocks += (headings.mkString("\n\n") + "\n" + body)
-    }
-    Worklist.Document.lift.carried(Markdown.lines(Vector(blocks.result().mkString("\n\n") + "\n")))

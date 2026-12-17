@@ -157,7 +157,6 @@ final class McpSuite extends FunSuite:
         "acquire_add",
         "acquire_edit",
         "acquire_remove",
-        "acquire_export",
         "candidates",
         "candidates_mark",
         "candidate_watches",

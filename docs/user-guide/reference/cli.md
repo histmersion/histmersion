@@ -81,7 +81,8 @@ so prefix the command with `--json` to select raw output. All file operations
 run on the client through the server's command descriptors and require the same HTTP permissions.
 
 On `next`, the acquire commands are `acquire add`, `acquire list`, `acquire done`,
-`acquire rm`, `acquire recheck`, `acquire export` and `acquire why`. Writes take
+`acquire rm`, `acquire recheck` and `acquire why`; `ACQUIRE.md` is written by
+`histmersion export` into its meta folder. Writes take
 their JSON request under `--body`; marking an item done is
 `histmersion acquire done --id 6 --body '{"status":"done","reason":"bought"}'`.
 Preview a legal recheck with `histmersion acquire recheck --body '{"dryRun":true}'`.

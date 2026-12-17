@@ -69,8 +69,6 @@ object Worklist:
   object Actor extends Newtype[String, Pure]
   type All = All.T
   object All extends Newtype[Boolean, Pure]
-  type Document = Document.T
-  object Document extends Newtype[String, Pure]
   type Label = Label.T
   object Label extends Newtype[String, Pure]
 

@@ -3,7 +3,6 @@ package domain.library.acquisition
 
 import api.kernel.problem.Problem as WireProblem
 import api.kernel.time.Year as WireYear
-import api.library.acquisition.AcquisitionMarkdown
 import api.library.acquisition.{Candidate as WireCandidate, Research as WireResearch, Worklist as WireWorklist}
 import domain.kernel.creator.Creator
 import domain.kernel.grant.Granted
@@ -86,9 +85,6 @@ final class AcquisitionControllers(
 
   def remove(id: WireWorklist.Id)(using Granted.LibraryWrite): Either[Problems, WireWorklist] =
     worklist.remove(Worklist.Id.lift.carried(id)).map(wire)
-
-  def exportText()(using Granted.LibraryRead): Either[Problems, WireWorklist.Document] =
-    worklist.list(Worklist.Scope.All).map(items => AcquisitionMarkdown.exportText(items.map(wire)))
 
   def listed(
       goal: Option[WireWorklist.Goal],

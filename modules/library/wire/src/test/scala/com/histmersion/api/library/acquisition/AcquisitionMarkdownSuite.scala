@@ -1,7 +1,9 @@
-package com.histmersion.api.library.acquisition
+package com.histmersion
+package api.library.acquisition
+
+import kernel.boundary.text.Show.shown
 
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString}
-import com.histmersion.kernel.boundary.text.Show.shown
 import munit.FunSuite
 
 final class AcquisitionMarkdownSuite extends FunSuite:
@@ -25,24 +27,6 @@ final class AcquisitionMarkdownSuite extends FunSuite:
       closedBy = None,
       creator = None,
       actor = None
-    )
-
-  test("export preserves master's ungrouped prose and emits topic checkboxes in first-item order"):
-    val items = Vector(
-      item(Worklist.Id(1), Worklist.Text("Find the synthetic ledger"), None, Worklist.Status("open")),
-      item(Worklist.Id(2), Worklist.Text("A synthetic atlas"), None, Worklist.Status("done")),
-      item(Worklist.Id(3), Worklist.Text("Get 10.5555/example"), Some(Worklist.Topic("zq")), Worklist.Status("open")),
-      item(Worklist.Id(4), Worklist.Text("Bought"), Some(Worklist.Topic("zq")), Worklist.Status("done"))
-    )
-    assertEquals(
-      AcquisitionMarkdown.exportText(items).shown,
-      "Find the synthetic ledger\n\nA synthetic atlas\n\n## zq\n- [ ] Get 10.5555/example\n- [x] Bought\n"
-    )
-
-  test("an empty acquisition export has the default preamble"):
-    assertEquals(
-      AcquisitionMarkdown.exportText(Vector.empty).shown,
-      "# 📥 ACQUIRE — the acquisition queue\n\nWhat to buy / borrow / download → Calibre. `[ ]` = to get · `[x]` = done.\n\n---\n"
     )
 
   test("marking and queue operations render through their single catalogue"):
