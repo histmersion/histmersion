@@ -332,8 +332,14 @@ object Shell:
   def usage(command: Command): String =
     val captures =
       command.projection
-        .flatMap(_.argument)
-        .map(name => Vector(s"<${name.spelled}>"))
+        .flatMap(projection =>
+          projection.argument.map(name =>
+            projection.argumentPresence match
+              case Command.Parameter.Presence.Required => s"<${name.spelled}>"
+              case Command.Parameter.Presence.Optional => s"[<${name.spelled}>]"
+          )
+        )
+        .map(Vector(_))
         .getOrElse(
           command.path.filter(_.role == Command.Segment.Role.Capture).map(segment => s"<${segment.text.spelled}>")
         )
@@ -352,7 +358,10 @@ object Shell:
         projection.baseline.map(name => s"[--${name.spelled} <json>]").toVector ++
         Option.when(projection.baseline.isEmpty)("[--json]").toVector ++
         projection.transfer.map(transfer => s"[--${transfer.output.spelled} <file>]").toVector ++
-        projection.transfer.flatMap(_.directory).map(name => s"[--${name.spelled} <directory>]").toVector
+        projection.transfer.flatMap(_.directory).map(name => s"[--${name.spelled} <directory>]").toVector ++
+        projection.files.toVector
+          .flatMap(_.relocated)
+          .flatMap(section => Vector(s"[--${section.directory.spelled} <directory>]", s"[--${section.skip.spelled}]"))
         ++ projection.confirmation.map(_ => "[--yes]").toVector ++ projection.job
           .map(job => s"[--${job.noWait.spelled}]")
           .toVector

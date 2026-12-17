@@ -44,7 +44,18 @@ object MirrorOperations extends Catalogue[MirrorOperations], Rendered[MirrorOper
       Some(
         Projection(
           argument = Some(Command.Parameter.Name("dir")),
-          files = Some(Projection.Files.Mirror(words(Note))),
+          files = Some(
+            Projection.Files.Mirror(
+              words(Note),
+              Vector(
+                Projection.Section(
+                  name = Command.Segment.Text("meta"),
+                  directory = Command.Parameter.Name("meta-dir"),
+                  skip = Command.Parameter.Name("no-meta")
+                )
+              )
+            )
+          ),
           confirmation = None,
           job = None
         )

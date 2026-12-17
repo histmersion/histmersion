@@ -93,3 +93,15 @@ final class SeedProjectionSuite extends FunSuite:
       assertEquals(requests.map(_._1.replaceFirst("^http://localhost:1", "")), Vector("/api/seed"))
       assertEquals(requests.head._2, Some("""{"dir":"/nowhere/on/this/machine","force":true}"""))
     }
+
+  test("no folder asks the server to seed its whole corpus folder"):
+    seeded(_ => Vector("--force")) { (_, requests) =>
+      assertEquals(requests.map(_._1.replaceFirst("^http://localhost:1", "")), Vector("/api/seed"))
+      assertEquals(requests.head._2, Some("""{"force":true}"""))
+    }
+
+  test("the seed command's usage shows its folder as optional, as master's did"):
+    assert(
+      Shell.usage(SeedOperations.command(SeedOperations.SeedNotes)).startsWith("seed [<dir>] "),
+      Shell.usage(SeedOperations.command(SeedOperations.SeedNotes))
+    )

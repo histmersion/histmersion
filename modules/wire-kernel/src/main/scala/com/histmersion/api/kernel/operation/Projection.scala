@@ -12,6 +12,7 @@ import sttp.tapir.Schema.annotations.encodedName
 
 final case class Projection(
     argument: Option[Command.Parameter.Name] = None,
+    argumentPresence: Command.Parameter.Presence = Command.Parameter.Presence.Required,
     switches: Vector[Command.Parameter.Name] = Vector.empty,
     fields: Vector[Projection.Field] = Vector.empty,
     groups: Vector[Projection.Group] = Vector.empty,
@@ -103,13 +104,28 @@ object Projection:
         identity: Option[Lookup]
     )
     case Export(index: Vector[Command.Word], placement: Lookup, note: Note)
-    case Mirror(render: Vector[Command.Word])
+    case Mirror(render: Vector[Command.Word], sections: Vector[Section] = Vector.empty)
     case Seed(
         sources: Vector[Command.Word],
         directory: Command.Segment.Text,
         resolve: Vector[Command.Word],
         articles: Vector[Command.Word]
     )
+
+    def relocated: Vector[Section] = this match
+      case Mirror(_, sections)   => sections
+      case Import(_, _, _, _, _) => Vector.empty
+      case Export(_, _, _)       => Vector.empty
+      case Seed(_, _, _, _)      => Vector.empty
+
+  @encodedName("CliMirrorSection")
+  final case class Section(
+      name: Command.Segment.Text,
+      directory: Command.Parameter.Name,
+      skip: Command.Parameter.Name
+  ) derives CanEqual,
+        KindlingsJsonValueCodec,
+        KindlingsSchema
 
   final case class Lookup(
       command: Vector[Command.Word],

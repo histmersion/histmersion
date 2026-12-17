@@ -36,6 +36,7 @@ object SeedOperations extends Catalogue[SeedOperations], Rendered[SeedOperations
       Some(
         Projection(
           argument = Some(Command.Parameter.Name("dir")),
+          argumentPresence = Command.Parameter.Presence.Optional,
           switches = Vector(Command.Parameter.Name("force")),
           files = Some(
             Projection.Files.Seed(

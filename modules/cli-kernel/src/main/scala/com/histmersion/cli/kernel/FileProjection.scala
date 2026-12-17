@@ -62,8 +62,8 @@ final class FileProjection(
         imported(invocation, listing, target = target, note = note, mode = mode, follow = follow, identity = identity)
       case Some(Projection.Files.Export(index, placement, note)) =>
         exported(invocation, listing, index, placement, note)
-      case Some(Projection.Files.Mirror(render)) =>
-        mirrored(invocation, listing, render)
+      case Some(Projection.Files.Mirror(render, sections)) =>
+        mirrored(invocation, listing, render, sections)
 
   private def sent(invocation: Invocation, listing: Command.Listing): Either[FileProjection.Failure, Exit] =
     local(Fields.projected(invocation, files))
@@ -294,14 +294,30 @@ final class FileProjection(
   private def mirrored(
       invocation: Invocation,
       listing: Command.Listing,
-      render: Vector[Command.Word]
+      render: Vector[Command.Word],
+      sections: Vector[Projection.Section]
   ): Either[FileProjection.Failure, Exit] =
     def text(entry: Json, name: String): Option[String] = Fields.at(entry, Vector(name)).flatMap(_.asString)
+    val sectionOptions = sections.flatMap(section => Vector(section.directory.spelled, section.skip.spelled)).toSet
+    def skipped(name: String): Boolean =
+      sections.exists(section =>
+        section.name.spelled == name && invocation.query.contains(section.skip.spelled -> "true")
+      )
+    def placed(directory: String, name: String, path: String): (String, String) =
+      sections
+        .filter(_.name.spelled == name)
+        .flatMap(section =>
+          invocation.query.collect { case (option, folder) if option == section.directory.spelled => folder }
+        )
+        .headOption
+        .fold(directory -> path)(folder => folder -> path.split('/').drop(1).mkString("/"))
     for
       directory <- local(invocation.captures.headOption.toRight("the command needs its directory"))
       _ <- local(files.prepare(directory))
       note <- command(listing, render)
-      answer <- exchange.send(Invocation(invocation.command, Vector.empty, invocation.query, None))
+      answer <- exchange.send(
+        Invocation(invocation.command, Vector.empty, invocation.query.filterNot(pair => sectionOptions(pair._1)), None)
+      )
       decoded <- parsed(answer.body)
       entries <- Fields
         .at(decoded, Vector("files"))
@@ -315,14 +331,17 @@ final class FileProjection(
           yield done :+ (name, record, path)
         })
         .toRight(FileProjection.Failure("the server's mirror files cannot be read", Exit.Fault))
+        .map(_.filterNot((name, _, _) => skipped(name)))
       pruned <- strings(decoded, "prune")
     yield
       var failed = Vector.empty[String]
       entries.zipWithIndex.foreach { case ((name, record, path), position) =>
         console.line(s"${(position + 1).toString}/${entries.size.toString} $path")
+        val (folder, relative) = placed(directory, name, path)
         val written = for
           rendered <- exchange.send(Invocation(note, Vector(name, record), Vector.empty, None))
-          _ <- local(files.write(directory = directory, relative = path, text = rendered.body))
+          _ <- local(files.prepare(folder))
+          _ <- local(files.write(directory = folder, relative = relative, text = rendered.body))
         yield ()
         written.left.foreach(problem => failed = failed :+ s"$path: ${problem.sentence}")
       }

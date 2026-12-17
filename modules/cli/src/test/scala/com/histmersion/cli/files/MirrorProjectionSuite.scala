@@ -19,7 +19,9 @@ final class MirrorProjectionSuite extends FunSuite:
     """{"files":[{"name":"sources","record":"zzalpha","path":"sources/zzalpha.md"},""" +
       """{"name":"articles","record":"zz_storm","path":"concept/zz_storm.md"}],"prune":["sources/zzold.md"]}"""
 
-  private def exported(arguments: Vector[String], answer: String)(check: (Files, Vector[String]) => Unit): Unit =
+  private def exported(arguments: Vector[String], answer: String, metaDir: Option[Key] = None)(
+      check: (Files, Vector[String]) => Unit
+  ): Unit =
     val result = Files.temporary(Location.Scratch) {
       val files = summon[Files]
       assert(files.write(Key("mirror/sources/zzold.md"), Content.utf8("old")).isRight)
@@ -43,6 +45,7 @@ final class MirrorProjectionSuite extends FunSuite:
             )
           else if url.contains("/api/mirror/sources/zzalpha") then Transport.Answer(200, "alpha note")
           else if url.contains("/api/mirror/articles/zz_storm") then Transport.Answer(200, "storm note")
+          else if url.contains("/api/mirror/meta/TASKS") then Transport.Answer(200, "tasks file")
           else Transport.Answer(200, answer)
         )
       }
@@ -55,7 +58,11 @@ final class MirrorProjectionSuite extends FunSuite:
         Shell.Reach(server = Some("http://localhost:1"), key = None),
         Shell.Rendering.raw,
         ProjectionFiles()
-      ).run(Vector("export", files.path(Key("mirror")).spelled) ++ arguments)
+      ).run(
+        Vector("export", files.path(Key("mirror")).spelled) ++ arguments ++ metaDir.toVector.flatMap(key =>
+          Vector("--meta-dir", files.path(key).spelled)
+        )
+      )
       assertEquals(exit, Exit.Done)
       check(files, requests.toVector)
     }
@@ -77,3 +84,30 @@ final class MirrorProjectionSuite extends FunSuite:
       assert(files.exists(Key("mirror/sources/zzold.md")))
       assert(requests.exists(_.endsWith("/api/mirror?only=zzalpha")), requests)
     }
+
+  private def withMeta: String =
+    """{"files":[{"name":"sources","record":"zzalpha","path":"sources/zzalpha.md"},""" +
+      """{"name":"meta","record":"TASKS","path":"meta/TASKS.md"}],"prune":[]}"""
+
+  test("the meta files go to meta/ by default and to --meta-dir when given, which the server never sees"):
+    exported(Vector.empty, withMeta) { (files, _) =>
+      assertEquals(files.read(Key("mirror/meta/TASKS.md")).map(_.text), Right("tasks file"))
+    }
+    exported(Vector.empty, withMeta, Some(Key("bookkeeping"))) { (files, requests) =>
+      assertEquals(files.read(Key("bookkeeping/TASKS.md")).map(_.text), Right("tasks file"))
+      assert(!files.exists(Key("mirror/meta/TASKS.md")))
+      assertEquals(files.read(Key("mirror/sources/zzalpha.md")).map(_.text), Right("alpha note"))
+      assert(requests.exists(_.endsWith("/api/mirror")), requests)
+    }
+
+  test("--no-meta writes the notes and leaves the meta files out"):
+    exported(Vector("--no-meta"), withMeta) { (files, requests) =>
+      assertEquals(files.read(Key("mirror/sources/zzalpha.md")).map(_.text), Right("alpha note"))
+      assert(!files.exists(Key("mirror/meta/TASKS.md")))
+      assert(!requests.exists(_.contains("/api/mirror/meta/")), requests)
+      assert(requests.exists(_.endsWith("/api/mirror")), requests)
+    }
+
+  test("export's usage names the meta options as master's did"):
+    val usage = Shell.usage(MirrorOperations.command(MirrorOperations.Index))
+    assert(usage.contains("[--meta-dir <directory>] [--no-meta]"), usage)

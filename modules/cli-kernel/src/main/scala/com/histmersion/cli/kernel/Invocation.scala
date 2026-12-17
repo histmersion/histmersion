@@ -62,15 +62,17 @@ object Invocation:
 
   private def supplied(command: Command, rest: Vector[String]): Either[Vector[Problem], Invocation] =
     val baseline = command.projection.flatMap(_.baseline).map(_.spelled)
+    val sections = command.projection.flatMap(_.files).toVector.flatMap(_.relocated)
     val switches =
-      command.projection.toVector.flatMap(_.switches).map(_.spelled).toSet ++ Option.when(baseline.isEmpty)("json") ++
+      command.projection.toVector.flatMap(_.switches).map(_.spelled).toSet ++ sections.map(_.skip.spelled) ++
+        Option.when(baseline.isEmpty)("json") ++
         Option.when(command.projection.exists(_.confirmation.nonEmpty))("yes") ++
         command.projection.flatMap(_.job).map(_.noWait.spelled)
     val read = Read.of(rest.toList, Vector.empty, Vector.empty, Vector.empty, switches)
     val direct = read.options.exists(_._1 == "body") && command.projection.flatMap(_.files).exists {
       case Projection.Files.Import(_, _, _, _, _) => true
       case Projection.Files.Export(_, _, _)       => false
-      case Projection.Files.Mirror(_)             => false
+      case Projection.Files.Mirror(_, _)          => false
       case Projection.Files.Seed(_, _, _, _)      => true
     }
     val captureNames = command.projection
@@ -83,8 +85,14 @@ object Invocation:
     val optionNames = command.parameters.map(_.name.spelled).toSet ++ switches ++
       command.projection.toVector.flatMap(_.fields).map(_.option.spelled) ++ baseline ++
       command.projection.flatMap(_.transfer).map(_.output.spelled) ++
-      command.projection.flatMap(_.transfer).flatMap(_.directory).map(_.spelled) + "body"
-    val missingCaptures = captureNames.drop(read.positional.size).map(Problem.MissingArgument(_))
+      command.projection.flatMap(_.transfer).flatMap(_.directory).map(_.spelled) ++
+      sections.map(_.directory.spelled) + "body"
+    val optionalArgument = !direct && command.projection.exists(projection =>
+      projection.argument.nonEmpty && projection.argumentPresence == Command.Parameter.Presence.Optional
+    )
+    val missingCaptures =
+      if optionalArgument then Vector.empty
+      else captureNames.drop(read.positional.size).map(Problem.MissingArgument(_))
     val extra = read.positional.drop(captureNames.size).map(Problem.ExtraArgument(_))
     val unknown = read.options.map(_._1).filterNot(optionNames.contains).distinct.map(Problem.UnknownOption(_))
     val missingOptions = command.parameters
