@@ -19,7 +19,7 @@ Required CI means the checks required on `next`, not a successful documentation 
 | slice | scope | state | evidence required before met |
 |---|---|---|---|
 | **S0** | Capture and executable ledger | notYet; current-master reference selected | [Capture report](capture.md): owner-authorized replacement of all 191 original blocks and three additional tests; complete causal capture gates remain explicit |
-| **S1** | Attribution | notYet | Q1; whole M5/M7 creator/Markdown/SQL comparisons and request/stored creator laws |
+| **S1** | Attribution | partly met (§8): request context, library/research/media/personal writes, CLI/web, M5 replays whole | Q1; whole M5/M7 creator/Markdown/SQL comparisons and request/stored creator laws; the remaining owners and the restored M7 S8 rerun listed in §8 |
 | **S2** | Goals, worklists, scratch and activity | notYet | Populated twins; public CRUD/referrers/log/counters and M8 preservation; latency |
 | **S3** | Registry, generator and tool grants | notYet | Workflow/agent/tool/tree equality; compiler canaries and token/grant/refusal contracts |
 | **S4** | HTTP AI plugins and host | notYet | Guarded generation calls, HTTP/testkit/third-party provider traces and native registration |
@@ -597,3 +597,33 @@ blocks and add the three tests listed in `fresh-tests.json`. The executable ledg
 their existing owners (S9, S13 and S12), giving 257 sections. Every production section remains `notYet`;
 recorded answers and passing supporting tests establish no production equivalence. Clock/identity,
 HTTP/SPI, process and file capture completeness is tracked precisely in the report.
+
+## 8. S1 attribution, first part (branch `m9-s1`, 2026-12-17)
+
+Q1 is applied with master's model and rules; ADR 0029's "On `next`" section records how it is carried.
+
+| part | built | proof |
+|---|---|---|
+| transport context | `operations.registry.Caller` carries the surface and the request's `Creation.Requested` (header `X-Histmersion-Creation`, strict, refused 400 `creator`/`Unreadable` before any handler); `RequestedCreator.of(caller[, body])` is the one parse boundary (body over header; REST unattributed, `via` → manual, `createdBy` → automated on the actual surface, MCP ignores `via`, partial/malformed refused); `RequestedCreator.creation` is the single wire conversion (the copies in library and research surfaces removed) | `RequestedCreatorSuite` (5), `RequestAttributionSuite` (4: REST/CLI/web/body-over-header/automated; six refusals write nothing; MCP unattributed and automated; article put and patch versions) |
+| wire | `createdBy`/`via` restored on source put, patch, rename, import and article put, patch, import (master's records); `Creation.Requested` | `McpSuite` (the unknown-key list now master's), `OpenApiContractSuite`, `McpContractSuite` |
+| owners | library writes (put, patch, rename, import with and without figures, delete, resolve, format fix), research writes (put, patch, rename, format fix, note import), media imports, covers, licences and asset links, personal bookmarks take the caller's creator; research articles/versions and library edges/findings/unresolved edges store creators through `StoredCreator.column` (absent outer fields omitted, as master) | `LibraryHandlersSuite`, `ArticlePutSuite` (master's answer with its creator, master's MCP Markdown whole), asset contract (a REST note import's figure is `unattributed`/`rest`), research/library infra DB suites |
+| CLI and web | global `--by-plugin/--by-workflow/--by-agent/--by-provider/--by-model` over `histmersion.cli.agent.*`, sent with `via: cli` on every request; the web page sends `via: web` on every change | `ShellSuite`, `FetcherSuite` |
+| held M5 comparisons | `ResearchOracleReplaySuite` R6, R7, R9a/b/c, R12 compare creators exactly: article rows include `creator`, every version projection includes `creator`, R6's MCP Markdown is compared whole (no `_Created by_` removal) | 454 tests pass on `histmersion_test` |
+
+Ledger states in `oracle/research/ledger.tsv` are unchanged: the R6 successful puts stay `intended` for their
+generated UID, which the replay still maps; attribution is no longer part of any difference there.
+
+Remaining for S1:
+
+- Catalogue (places, periods, events, attestations, event links, refine), library acquisition (queue
+  additions, discovery, collections, ingest), util data (bundle import, maintenance) and basemap still record
+  `Manual(Unrecorded)` or a principal-derived creator. They need the same `Caller` threading and their
+  bodies' `createdBy`/`via` (migration §6 rows 267, 269, 287, 314, 315, 323 stay as recorded until then).
+  Personal notes, jobs, periods, events, attestations, places and acquisition still write creators with
+  `StoredCreator.written`, so absent fields are stored as JSON nulls.
+- Run, approval, replay and proposer fallbacks and answer-producing model attribution (`RunCtx.byAnswer`) wait for
+  S7/S8 (the engine does not exist yet). The plan's `RunCreatorSuite`, `CreatorParseSuite` and
+  `StoredCreatorSuite` blocks are covered only where the kernel and request rules already exist.
+- M7 S8 restored-copy rerun: `scripts/dev/media-restored-notes.py` now sends master `via: cli` when next imports
+  through the local CLI, so both sides are compared as `manual`/`cli`, the way master's CLI stamped them. The rerun
+  needs two restored copies (about 19 GB and a 15-minute restore) and has not been run in this slice.

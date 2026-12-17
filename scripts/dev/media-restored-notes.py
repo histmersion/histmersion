@@ -131,7 +131,8 @@ def replay(binary, master_database, next_database, master_port, next_port, cli_c
             cli = local_import(cli_classpath, next_port, text, body, figure, coursier_cache)
         else:
             attachments = {"assets": [figure]} if side == "master" else {"figures": [{"name": figure["name"], "base64": figure["base64"]}]}
-            status, response = request(side, "/api/sources/import", {"text": text, "body": body, "force": True, **attachments})
+            attribution = {"via": "cli"} if side == "master" and cli_classpath is not None else {}
+            status, response = request(side, "/api/sources/import", {"text": text, "body": body, "force": True, **attachments, **attribution})
             if status != 200 or json.loads(response)["imported"] != 1:
                 raise ValueError(f"the restored note import failed: {side}, status={status}")
         status, rendered = request(side, f"/api/sources/{SOURCE}/view?section=body")
