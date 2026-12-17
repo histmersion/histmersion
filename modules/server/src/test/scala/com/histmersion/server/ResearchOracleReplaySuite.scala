@@ -8,6 +8,7 @@ import domain.kernel.creator.Creator
 import domain.kernel.grant.Granted
 import domain.kernel.principal.Principal
 import domain.library.Citekey
+import domain.library.checks.{CheckService, PostgresCheckRepository}
 import domain.library.citations.{CitationService, PostgresEdgeRepository}
 import domain.library.findings.{FindingService, PostgresFindingRepository}
 import domain.library.formatting.MarkdownParser
@@ -202,6 +203,18 @@ final class ResearchOracleReplaySuite extends FunSuite:
           sources = sources,
           findings = FindingService(database.transactor, PostgresFindingRepository(), sources),
           citations = built.citations,
+          storedSourceChecks = Some(
+            CheckService(
+              transactor = database.transactor,
+              repository = PostgresCheckRepository(),
+              site = CheckService.Site(
+                sources = sources,
+                suggestions = LibraryOracleServer.checks.suggestions,
+                budget = library.reindexChars,
+                parser = MarkdownParser.tables
+              )
+            )
+          ),
           sourceArticles = ArticleTitles(articles),
           search = SearchService(
             transactor = database.transactor,
@@ -253,26 +266,18 @@ final class ResearchOracleReplaySuite extends FunSuite:
       case other => fail(s"R0 never replays a fixture-producing write: $other $path")
     (response.code.code, response.body.fold(identity, identity), response.header("Location").getOrElse("-"))
 
-  private def audited(rule: String): Option[WireAudit.Rule] =
-    WireAudit.Rule.values.find(known => writeToString(known) == s"\"$rule\"")
-
-  private def lintRule(path: String): Option[WireAudit.Rule] =
-    Option.when(path.startsWith("/api/lint?rule="))(path.stripPrefix("/api/lint?rule=")).flatMap(audited)
-
   private def json(text: String): Json = readFromString(text)(using JsonCodec.jsonValueCodec)
 
-  private def reported(reads: Reads, rules: Vector[WireAudit.Rule]): Vector[Json] =
-    reads.audits
-      .reports(rules, WireAudit.Limit(50))
-      .fold(problems => fail(problems.toString), _.map(audit => json(writeToString(audit))))
+  private def ruled(words: Vector[String]): String = words.map(word => s"rule=$word").mkString("?", "&", "")
 
-  private def linted(reads: Reads, rule: WireAudit.Rule): (Int, String, String) =
-    val answer = Json.fromJsonObject(
-      JsonObject(
-        Vector("fixed" -> Json.fromValues(Vector.empty), "rules" -> Json.fromValues(reported(reads, Vector(rule))))
-      )
-    )
-    (200, writeToString(answer)(using JsonCodec.jsonValueCodec), "-")
+  private def reported(client: SyncBackend, port: Int, words: Vector[String]): Vector[Json] =
+    val (status, body, _) =
+      request(client = client, port = port, method = "GET", path = s"/api/lint${ruled(words)}", body = "")
+    assertEquals(status, 200, body)
+    field(json(body), "rules").asArray.toVector.flatten
+
+  private def linted(client: SyncBackend, port: Int, word: String): (Int, String, String) =
+    request(client = client, port = port, method = "GET", path = s"/api/lint${ruled(Vector(word))}", body = "")
 
   private def asked(capture: ResearchOracle.Capture): String =
     val renamed = Vector(
@@ -513,13 +518,12 @@ final class ResearchOracleReplaySuite extends FunSuite:
       val reads = ResearchOracle.ledger.filter(entry => entry.block.file == file && entry.method.nonEmpty)
       val selected = tables(captures)
       val answers = OracleAnswer(OracleAnswer.names(ResearchOracle.resource(s"names-$file.tsv")))
-      withServing(file) { (connection, port, client, built) =>
+      withServer(file) { (connection, port, client) =>
         reads.foreach { entry =>
           val capture =
             ResearchOracle.captured(entry, captures).getOrElse(fail(s"missing checkpoint ${entry.block.heading}"))
           restore(connection, capture, selected)
-          val (status, body, location) = lintRule(capture.path)
-            .fold(request(client, port, capture.method, capture.path, asked(capture)))(linted(built, _))
+          val (status, body, location) = request(client, port, capture.method, capture.path, asked(capture))
           if entry.owner == "R14" && entry.status == "same" then
             val note = if capture.path == "/mcp" then toolText(body) else s"$status $body"
             assertNoDiff(note, entry.block.body, entry.block.heading)
@@ -587,13 +591,20 @@ final class ResearchOracleReplaySuite extends FunSuite:
   private def field(json: Json, name: String): Json =
     json.asObject.flatMap(_(name)).getOrElse(fail(s"no $name in the answer"))
 
-  private def fixing(reads: Reads, rules: Vector[WireAudit.Rule]): Vector[String] =
-    given Granted.ResearchWrite = Granted.ResearchWrite(Principal.Local)
-    reads.audits.fix(rules).fold(problems => fail(problems.toString), _.applied.map(_.shown))
+  private def fixing(client: SyncBackend, port: Int, words: Vector[String]): (Int, String) =
+    val (status, body, _) =
+      request(
+        client = client,
+        port = port,
+        method = "POST",
+        path = s"/api/lint/fix${if words.isEmpty then "" else ruled(words)}",
+        body = ""
+      )
+    (status, body)
 
   private def laid(json: Json): String = OracleAnswer.laidOut(OracleAnswer.sorted(json))
 
-  test("R13: research's six rules report, fix and report again as master's lint.txt, through a test-side runner"):
+  test("R13: research's six rules report, fix and report again as master's lint.txt, through the public lint"):
     val captures = checkedCaptures
     val selected = tables(captures)
     val answers = OracleAnswer(OracleAnswer.names(ResearchOracle.resource("names-lint.tsv")))
@@ -607,29 +618,10 @@ final class ResearchOracleReplaySuite extends FunSuite:
       field(answer, "applied").asArray.toVector.flatten
         .flatMap(_.asString)
         .filter(line => words.exists(word => line.startsWith(s"$word:")))
-    withReads("audits") { (connection, reads) =>
-      val suppliedCounters = Vector(
-        "chunksWritten",
-        "edgesResolved",
-        "findingsPlaced",
-        "findingsRegeocoded",
-        "placesMerged",
-        "placesReclassified",
-        "placesRelocated",
-        "pointAreasRemaining",
-        "pointAreasRemoved",
-        "remaining",
-        "sourcesReindexed"
-      ).map(name => name -> Json.fromInt(0))
-      def fixed(rule: WireAudit.Rule): String =
-        val supplied = Vector("resolve-edges: 0 edge target(s) rewritten", "reindex: 0 source(s) → 0 chunk(s)")
-        val applied = supplied ++ fixing(reads, Vector(rule))
-        val answer = Json.Obj(
-          JsonObject(
-            ("applied" -> Json.fromValues(applied.map(Json.fromString))) +: suppliedCounters
-          )
-        )
-        answers.of(200, writeToString(answer)(using JsonCodec.jsonValueCodec))
+    withServing("audits") { (connection, port, client, _) =>
+      def fixed(word: String): String =
+        val (status, body) = fixing(client, port, Vector(word))
+        answers.of(status, body)
       def stored: Vector[Vector[String]] = researchRows(connection) ++ identityRows(connection) ++ Vector(
         lines(connection, "SELECT citekey::text FROM public.sources ORDER BY citekey COLLATE \"C\""),
         lines(connection, "SELECT ROW(alias, citekey)::text FROM public.source_aliases ORDER BY alias COLLATE \"C\"")
@@ -659,7 +651,11 @@ final class ResearchOracleReplaySuite extends FunSuite:
       val whole = entry(file = "lint", heading = "== lint")
       restore(connection, ResearchOracle.captured(whole, captures).getOrElse(fail("no lint checkpoint")), selected)
       assertEquals(stored, master, "master's rows did not change between the lint and its end")
-      assertEquals(reported(reads, rules).map(laid), research(answered(whole)), "the aggregate lint's research rules")
+      assertEquals(
+        reported(client, port, words).map(laid),
+        research(answered(whole)),
+        "the aggregate lint's research rules"
+      )
       assertEquals(
         field(answered(whole), "rules").asArray.toVector.flatten
           .flatMap(rule => field(rule, "rule").asString)
@@ -667,12 +663,12 @@ final class ResearchOracleReplaySuite extends FunSuite:
         words,
         "master reports research's rules in this order"
       )
-      rules.zip(words).foreach { (rule, word) =>
-        val (status, body, _) = linted(reads, rule)
+      words.foreach { word =>
+        val (status, body, _) = linted(client, port, word)
         assertNoDiff(answers.of(status, body), entry(file = "lint", heading = s"== lint $word").block.body, word)
-        assertNoDiff(fixed(rule), entry(file = "lint", heading = s"== lint fix $word").block.body, word)
+        assertNoDiff(fixed(word), entry(file = "lint", heading = s"== lint fix $word").block.body, word)
         assertEquals(stored, master, s"$word: the rows after its named fix")
-        val (afterStatus, afterBody, _) = linted(reads, rule)
+        val (afterStatus, afterBody, _) = linted(client, port, word)
         assertNoDiff(
           answers.of(afterStatus, afterBody),
           entry(file = "lint", heading = s"== lint $word after").block.body,
@@ -680,11 +676,13 @@ final class ResearchOracleReplaySuite extends FunSuite:
         )
       }
       val everySafe = answered(entry(file = "lint", heading = "== lint fix (every safe rule)"))
-      assertEquals(fixing(reads, Vector.empty), researchLines(everySafe))
+      val (everyStatus, everyBody) = fixing(client, port, Vector.empty)
+      assertEquals(everyStatus, 200, everyBody)
+      assertEquals(researchLines(json(everyBody)), researchLines(everySafe))
       assertEquals(researchLines(everySafe), Vector.empty)
       assertEquals(stored, master, "the rows after every safe fix")
       assertEquals(
-        reported(reads, rules).map(laid),
+        reported(client, port, words).map(laid),
         research(answered(entry(file = "lint", heading = "== lint after")))
       )
     }
