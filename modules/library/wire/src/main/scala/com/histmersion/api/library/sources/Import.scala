@@ -1,6 +1,7 @@
 package com.histmersion
 package api.library.sources
 
+import api.kernel.creator.Creation
 import api.library.Citekey
 import kernel.Newtype
 import kernel.boundary.json.NewtypeJson.given
@@ -16,7 +17,9 @@ final case class Import(
     body: Option[Source.Scan],
     mtime: Option[Import.Mtime],
     force: Option[Import.Force],
-    figures: Option[Vector[Import.Figure]]
+    figures: Option[Vector[Import.Figure]],
+    createdBy: Option[Creation.By],
+    via: Option[Creation.Via]
 ) derives KindlingsJsonValueCodec,
       KindlingsSchema
 

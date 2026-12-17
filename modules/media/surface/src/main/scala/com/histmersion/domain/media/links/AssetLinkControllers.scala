@@ -1,7 +1,7 @@
 package com.histmersion
 package domain.media.links
 
-import api.kernel.operation.Surface
+import api.kernel.creator.Creation
 import api.media.assets.Asset as WireAsset
 import api.media.links.{AssetLink as WireLink, AssetLinkOperations}
 import domain.kernel.grant.Granted
@@ -29,9 +29,9 @@ final class AssetLinkControllers(links: AssetLinkService):
       )
       .map(found => WireLink.Page.of(found.map(AssetLinkControllers.wire)))
 
-  def create(input: WireLink.Create, surface: Surface)(using Granted.MediaWrite): Either[Problems, WireLink] =
+  def create(input: WireLink.Create, caller: Caller)(using Granted.MediaWrite): Either[Problems, WireLink] =
     for
-      creator <- RequestedCreator.read(input.createdBy, input.via, surface)
+      creator <- RequestedCreator.of(caller, Creation.Requested(createdBy = input.createdBy, via = input.via))
       saved <- links.create(
         AssetLink.Input(
           source = Asset.Source.lift.carried(input.citekey),
@@ -46,10 +46,10 @@ final class AssetLinkControllers(links: AssetLinkService):
       )
     yield AssetLinkControllers.wire(saved)
 
-  def delete(id: WireLink.Id, surface: Surface)(using Granted.MediaWrite): Either[Problems, WireLink.Deleted] =
+  def delete(id: WireLink.Id, caller: Caller)(using Granted.MediaWrite): Either[Problems, WireLink.Deleted] =
     val number = AssetLink.Number.lift.carried(id)
     for
-      creator <- RequestedCreator.read(None, None, surface)
+      creator <- RequestedCreator.of(caller)
       deleted <- links.delete(number, creator)
       response <- deleted match
         case AssetLink.Deleted.Removed => Right(WireLink.Deleted(id, WireLink.Deleted.Value(literal = true)))
@@ -60,7 +60,7 @@ object AssetLinkControllers:
   final class Handlers(controllers: AssetLinkControllers, authorizer: Authorizer)
       extends OperationHandlers[AssetLinkOperations]:
     def answer[I, O](operation: AssetLinkOperations[I, O], input: I, principal: Principal): Either[Problems, O] =
-      answerFrom(operation, input, Caller(principal, Surface.Rest))
+      answerFrom(operation, input, Caller.direct(principal))
 
     override def answerFrom[I, O](
         operation: AssetLinkOperations[I, O],
@@ -70,9 +70,9 @@ object AssetLinkControllers:
       case AssetLinkOperations.List =>
         authorizer.lend(Grant.MediaRead, caller.principal)(controllers.list(input)).flatten
       case AssetLinkOperations.Create =>
-        authorizer.lend(Grant.MediaWrite, caller.principal)(controllers.create(input, caller.surface)).flatten
+        authorizer.lend(Grant.MediaWrite, caller.principal)(controllers.create(input, caller)).flatten
       case AssetLinkOperations.Delete =>
-        authorizer.lend(Grant.MediaWrite, caller.principal)(controllers.delete(input, caller.surface)).flatten
+        authorizer.lend(Grant.MediaWrite, caller.principal)(controllers.delete(input, caller)).flatten
 
   private def relation(wire: WireLink.Relation): AssetLink.Relation = wire match
     case WireLink.Relation.Depicts     => AssetLink.Relation.Depicts

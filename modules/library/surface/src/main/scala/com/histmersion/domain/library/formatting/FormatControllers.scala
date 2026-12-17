@@ -10,6 +10,7 @@ import domain.kernel.problem.Problems
 import domain.library.LibraryControllers
 import domain.library.citations.{Articles, Edge}
 import domain.library.sources.{Patch, Source, SourceService}
+import operations.registry.{Caller, RequestedCreator}
 import util.nonempty.NonEmptyVector
 
 final class FormatControllers(sources: SourceService, articles: Articles, parser: Format.Parser):
@@ -61,8 +62,9 @@ final class FormatControllers(sources: SourceService, articles: Articles, parser
       text = None
     )
 
-  def fix(citekey: WireCitekey)(using Granted.LibraryWrite): Either[Problems, FormatReport] =
+  def fix(citekey: WireCitekey, caller: Caller)(using Granted.LibraryWrite): Either[Problems, FormatReport] =
     for
+      creator <- RequestedCreator.of(caller)
       key <- LibraryControllers.parsed(citekey)
       source <- sources.get(key)
       summary = source.summary.map(text =>
@@ -82,14 +84,19 @@ final class FormatControllers(sources: SourceService, articles: Articles, parser
         )
       )
       done = lines(summary, Format.Field.Summary) ++ lines(notes, Format.Field.Notes)
-      _ <- if done.isEmpty then Right(()) else patched(source, summary = summary, notes = notes)
+      _ <- if done.isEmpty then Right(()) else patched(source, summary = summary, notes = notes, creator = creator)
       report <- lint(WireCitekey.lift.carried(source.citekey))
     yield FormatReport(report.subject, report.issues, done, None)
 
   private def lines(fixed: Option[Format.Fixed], field: Format.Field): Vector[FormatReport.Fixed] =
     fixed.toVector.flatMap(_.applied).map(FormatWording.fixed(field, _))
 
-  private def patched(source: Source, summary: Option[Format.Fixed], notes: Option[Format.Fixed])(using
+  private def patched(
+      source: Source,
+      summary: Option[Format.Fixed],
+      notes: Option[Format.Fixed],
+      creator: Creator
+  )(using
       Granted.LibraryWrite
   ): Either[Problems, Unit] =
     sources
@@ -108,6 +115,6 @@ final class FormatControllers(sources: SourceService, articles: Articles, parser
           edges = None,
           expected = Some(source.updated)
         ),
-        Creator.Manual(Creator.Part.Unrecorded)
+        creator
       )
       .map(_ => ())

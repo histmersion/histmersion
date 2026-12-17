@@ -1,12 +1,12 @@
 package com.histmersion
 package domain.library
 
+import api.kernel.creator.Creation
 import api.kernel.time.Year as WireYear
 import api.library.Citekey as WireCitekey
 import api.library.citations.{Edge as WireEdge, Resolved as WireResolved}
 import api.library.findings.Finding as WireFinding
 import api.library.sources.Source as WireSource
-import domain.kernel.creator.Creator
 import domain.kernel.geo.{Latitude, LatLon, Longitude}
 import domain.kernel.grant.Granted
 import domain.kernel.problem.Problems
@@ -19,6 +19,7 @@ import domain.library.notes.{NotePublication, SourceNote}
 import domain.library.sources.{Body, Deletion, Import, Patch, Put, Rename, Source, SourceService}
 import kernel.{Newtype, Refusal}
 import kernel.boundary.text.Show.shown
+import operations.registry.{Caller, RequestedCreator}
 import util.nonempty.NonEmptyVector
 
 import io.github.iltotore.iron.constraint.any.Pure
@@ -35,14 +36,15 @@ final class WritingControllers(
 ) extends SharedCapability:
   import WritingControllers.*
 
-  def put(citekey: WireCitekey, asked: WireSource.Put, strict: WireSource.Strict = WireSource.Strict(literal = false))(
-      using Granted.LibraryWrite
+  def put(citekey: WireCitekey, asked: WireSource.Put, strict: WireSource.Strict, caller: Caller)(using
+      Granted.LibraryWrite
   ): Either[Problems, WireSource.Shown] =
     for
+      creator <- RequestedCreator.of(caller, Creation.Requested(createdBy = asked.createdBy, via = asked.via))
       key <- parsed(citekey)
       put <- domain(asked)
       _ <- formatting.gate(put.summary, put.notes, strict)
-      written <- sources.put(key, put, manual)
+      written <- sources.put(key, put, creator)
       shown <- reads.source(WireCitekey.lift.carried(written.citekey), WireSource.WithBody(literal = true))
       issues <- formatting.shown(written)
     yield WireSource.Shown(shown.source, shown.findings, issues, shown.illustration)
@@ -50,29 +52,35 @@ final class WritingControllers(
   def patch(
       citekey: WireCitekey,
       asked: WireSource.Patch,
-      strict: WireSource.Strict = WireSource.Strict(literal = false)
+      strict: WireSource.Strict,
+      caller: Caller
   )(using
       Granted.LibraryWrite
   ): Either[Problems, WireSource.Shown] =
     for
+      creator <- RequestedCreator.of(caller, Creation.Requested(createdBy = asked.createdBy, via = asked.via))
       key <- parsed(citekey)
       patch <- domain(asked)
       _ <- formatting.gate(patch.summary, patch.notes, strict)
-      written <- sources.patch(key, patch, manual)
+      written <- sources.patch(key, patch, creator)
       shown <- reads.source(WireCitekey.lift.carried(written.citekey), WireSource.WithBody(literal = true))
       issues <- formatting.shown(written)
     yield WireSource.Shown(shown.source, shown.findings, issues, shown.illustration)
 
-  def resolve(using Granted.LibraryWrite): Either[Problems, WireResolved] =
-    sources.resolve(manual).map(moved => WireResolved(WireResolved.Count.lift.carried(moved)))
+  def resolve(caller: Caller)(using Granted.LibraryWrite): Either[Problems, WireResolved] =
+    RequestedCreator
+      .of(caller)
+      .flatMap(sources.resolve)
+      .map(moved => WireResolved(WireResolved.Count.lift.carried(moved)))
 
-  def rename(citekey: WireCitekey, asked: WireSource.Rename)(using
+  def rename(citekey: WireCitekey, asked: WireSource.Rename, caller: Caller)(using
       Granted.LibraryWrite
   ): Either[Problems, WireSource.Renamed] =
     for
+      creator <- RequestedCreator.of(caller, Creation.Requested(createdBy = asked.createdBy, via = asked.via))
       key <- parsed(citekey)
       to <- parsed(asked.newCitekey)
-      done <- sources.rename(citekey = key, to = to, creator = manual)
+      done <- sources.rename(citekey = key, to = to, creator = creator)
       shown <- reads.source(WireCitekey.lift.carried(done.source.citekey), WireSource.WithBody(literal = false))
     yield WireSource.Renamed(
       oldCitekey = WireCitekey.lift.carried(done.from),
@@ -82,14 +90,24 @@ final class WritingControllers(
       calibreId = done.source.calibre.map(WireSource.CalibreId.lift.carried(_))
     )
 
-  def imported(asked: WireSource.Import)(using Granted.LibraryWrite): Either[Problems, WireSource.Imported] =
-    planned(asked).flatMap(sources.imported(_, manual)).map(importReport)
+  def imported(asked: WireSource.Import, caller: Caller)(using
+      Granted.LibraryWrite
+  ): Either[Problems, WireSource.Imported] =
+    for
+      creator <- RequestedCreator.of(caller, Creation.Requested(createdBy = asked.createdBy, via = asked.via))
+      plan <- planned(asked)
+      done <- sources.imported(plan, creator)
+    yield importReport(done)
 
-  def importedWithFigures(asked: WireSource.Import)(using
+  def importedWithFigures(asked: WireSource.Import, caller: Caller)(using
       Granted.LibraryWrite,
       Granted.MediaWrite
   ): Either[Problems, WireSource.Imported] =
-    planned(asked).flatMap(notePublication.publish(_, asked.figures.getOrElse(Vector.empty), manual)).map(importReport)
+    for
+      creator <- RequestedCreator.of(caller, Creation.Requested(createdBy = asked.createdBy, via = asked.via))
+      plan <- planned(asked)
+      done <- notePublication.publish(plan, asked.figures.getOrElse(Vector.empty), creator)
+    yield importReport(done)
 
   private def planned(asked: WireSource.Import): Either[Problems, Import] =
     val text = SourceNote.Text.lift.carried(asked.text)
@@ -121,14 +139,15 @@ final class WritingControllers(
         skipped = Vector(WireCitekey.lift.carried(citekey))
       )
 
-  def delete(citekey: WireCitekey, asked: WireSource.Delete)(using
+  def delete(citekey: WireCitekey, asked: WireSource.Delete, caller: Caller)(using
       Granted.LibraryWrite
   ): Either[Problems, WireSource.Deletion] =
     val mode = if asked.apply.contains(WireSource.Delete.Apply(literal = true)) then Deletion.Mode.Apply
     else Deletion.Mode.DryRun
     for
+      creator <- RequestedCreator.of(caller)
       key <- parsed(citekey)
-      done <- Deletion.Service(sources, originals).delete(citekey = key, mode = mode, creator = manual)
+      done <- Deletion.Service(sources, originals).delete(citekey = key, mode = mode, creator = creator)
     yield wire(done)
 
 object WritingControllers:
@@ -139,8 +158,6 @@ object WritingControllers:
         if failed.file.area == Originals.Area.Acquired && failed.file.key.segments.size == 1 then path
         else "it could not be removed"
       carry(s"$path: $reason")
-
-  private def manual: Creator = Creator.Manual(Creator.Part.Unrecorded)
 
   def wire(done: Deletion): WireSource.Deletion =
     WireSource.Deletion(

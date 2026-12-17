@@ -1,20 +1,22 @@
 package com.histmersion
 package domain.research.articles
 
+import api.kernel.creator.Creation
 import api.research.articles.{Article as WireArticle, Slug as WireSlug}
-import domain.kernel.creator.Creator
 import domain.kernel.grant.Granted
 import domain.kernel.problem.Problems
 import domain.kernel.time.Year
+import operations.registry.{Caller, RequestedCreator}
 
 final class PatchControllers(articles: ArticlesControllers, writing: WritingService, puts: PutControllers):
-  def patch(asked: WireSlug, patch: WireArticle.Patch, strict: WireArticle.Strict)(using
+  def patch(asked: WireSlug, patch: WireArticle.Patch, strict: WireArticle.Strict, caller: Caller)(using
       Granted.ResearchWrite
   ): Either[Problems, WireArticle.Shown] =
     for
+      creator <- RequestedCreator.of(caller, Creation.Requested(createdBy = patch.createdBy, via = patch.via))
       slug <- Slug.parsed(Slug.Asked.lift.carried(asked)).left.map(PutControllers.refused)
       wanted <- PatchControllers.domain(patch)
-      written <- writing.patch(slug, wanted, PutControllers.gate(strict), Creator.Manual(Creator.Part.Unrecorded))
+      written <- writing.patch(slug, wanted, PutControllers.gate(strict), creator)
       view <- articles.view(Slug.Asked.lift.carried(written.slug))
       shown <- puts.shown(view)
     yield shown

@@ -1,12 +1,13 @@
 package com.histmersion
 package domain.research.articles
 
+import api.kernel.creator.Creation
 import api.research.articles.Article as WireArticle
 import api.research.articles.Slug as WireSlug
 import api.research.articles.Article.Import
-import domain.kernel.creator.Creator
 import domain.kernel.grant.Granted
 import domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
+import operations.registry.{Caller, RequestedCreator}
 import util.nonempty.NonEmptyVector
 
 final class ImportControllers(articles: ArticleService, writing: WritingService, notes: Article.Note.Format):
@@ -25,8 +26,9 @@ final class ImportControllers(articles: ArticleService, writing: WritingService,
       slug <- Slug.parsed(parsed.slug).left.map(PutControllers.refused)
     yield Import.Placement(WireSlug.lift.carried(slug), WireArticle.Kind.lift.carried(parsed.put.kind))
 
-  def imported(asked: Import)(using Granted.ResearchWrite): Either[Problems, Import.Result] =
+  def imported(asked: Import, caller: Caller)(using Granted.ResearchWrite): Either[Problems, Import.Result] =
     for
+      creator <- RequestedCreator.of(caller, Creation.Requested(createdBy = asked.createdBy, via = asked.via))
       parsed <- read(asked)
       slug <- Slug.parsed(parsed.slug).left.map(PutControllers.refused)
       current <- articles.canonical(slug)
@@ -49,7 +51,7 @@ final class ImportControllers(articles: ArticleService, writing: WritingService,
               slug,
               parsed.put,
               PutControllers.gate(asked.strict.getOrElse(WireArticle.Strict(literal = false))),
-              Creator.Manual(Creator.Part.Unrecorded)
+              creator
             )
             .map(_ => ())
     yield Import.Result(

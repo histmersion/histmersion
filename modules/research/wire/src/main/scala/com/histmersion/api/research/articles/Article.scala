@@ -332,7 +332,9 @@ object Article:
         kind: Option[Kind],
         mtime: Option[Import.Mtime],
         force: Option[Import.Force],
-        strict: Option[Strict]
+        strict: Option[Strict],
+        createdBy: Option[Creation.By],
+        via: Option[Creation.Via]
     ) derives KindlingsJsonValueCodec,
           KindlingsSchema
 
@@ -382,7 +384,9 @@ object Article:
         periodStart: Option[Year],
         periodEnd: Option[Year],
         filter: Option[Put.Filter],
-        reasons: Option[Vector[Put.Reason]]
+        reasons: Option[Vector[Put.Reason]],
+        createdBy: Option[Creation.By],
+        via: Option[Creation.Via]
     ) derives KindlingsJsonValueCodec,
           KindlingsSchema
 
@@ -417,7 +421,9 @@ object Article:
         ifUpdatedAt: Option[At],
         filter: Option[Put.Filter],
         reasons: Option[Vector[Put.Reason]],
-        critiqueReasons: Option[Vector[Patch.Critique]]
+        critiqueReasons: Option[Vector[Patch.Critique]],
+        createdBy: Option[Creation.By],
+        via: Option[Creation.Via]
     ) derives KindlingsJsonValueCodec,
           KindlingsSchema
 

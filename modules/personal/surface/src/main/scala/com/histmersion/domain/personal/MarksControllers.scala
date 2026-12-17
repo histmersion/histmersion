@@ -1,7 +1,6 @@
 package com.histmersion
 package domain.personal
 
-import api.kernel.operation.Surface
 import api.kernel.time.Year as WireYear
 import api.personal.{
   Bookmark as WireBookmark,
@@ -20,7 +19,7 @@ import domain.kernel.paging.Paging
 import domain.kernel.problem.Problems
 import domain.kernel.time.Year
 import kernel.{Newtype, Refusal, Words}
-import operations.registry.RequestedCreator
+import operations.registry.{Caller, RequestedCreator}
 import util.identity.{Readable, Reference}
 import util.nonempty.NonEmptyVector
 import util.runtime.Live
@@ -169,7 +168,7 @@ final class MarksControllers(
       .flatMap(owner => bookmarks.list(owner, asked))
       .map(_.map(listed => wire(listed.record, listed.shown.target, listed.shown.title)))
 
-  def addBookmark(request: WireBookmark.New, surface: Surface = Surface.Rest)(using
+  def addBookmark(request: WireBookmark.New, caller: Caller)(using
       granted: Granted.PersonalWrite
   ): Either[Problems, WireBookmark] =
     for
@@ -180,7 +179,7 @@ final class MarksControllers(
         label = request.label.map(Bookmark.Label.lift.carried(_)),
         shown = request.title.map(Target.Label.lift.carried(_))
       )
-      creator <- RequestedCreator.read(None, None, surface)
+      creator <- RequestedCreator.of(caller)
       bookmark <- bookmarks.addListed(owner, added, creator)
     yield wire(bookmark.record, bookmark.shown.target, bookmark.shown.title)
 

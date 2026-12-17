@@ -23,8 +23,83 @@ object RequestedCreator:
     case Missing(field: Field)
     case Malformed(newtype: Newtype.Name)
     case PartialAgent
+    case Unreadable
 
     def outcome: Outcome = Outcome.Usage
+
+  def of(caller: Caller): Either[Problems, Creator] =
+    read(caller.requested.createdBy, caller.requested.via, caller.surface)
+
+  def of(caller: Caller, asked: Creation.Requested): Either[Problems, Creator] =
+    val stated = asked.over(caller.requested)
+    read(stated.createdBy, stated.via, caller.surface)
+
+  def creation(creator: Creator): Creation = creator match
+    case Creator.Manual(surface) =>
+      Creation(
+        kind = Creation.Kind.Manual,
+        surface = known(surface).map(creation),
+        plugin = None,
+        workflow = None,
+        agent = None,
+        job = None
+      )
+    case Creator.Automated(plugin, workflow, agent, surface) =>
+      Creation(
+        kind = Creation.Kind.Automated,
+        surface = known(surface).map(creation),
+        plugin = known(plugin).map(Creation.Plugin.lift.carried(_)),
+        workflow = known(workflow).map(Creation.Workflow.lift.carried(_)),
+        agent = known(agent).map(creation),
+        job = None
+      )
+    case Creator.Unattributed(surface) =>
+      Creation(
+        kind = Creation.Kind.Unattributed,
+        surface = Some(creation(surface)),
+        plugin = None,
+        workflow = None,
+        agent = None,
+        job = None
+      )
+    case Creator.Unknown(job) =>
+      Creation(
+        kind = Creation.Kind.Unknown,
+        surface = None,
+        plugin = None,
+        workflow = None,
+        agent = None,
+        job = job.map(Creation.Job.lift.carried(_))
+      )
+
+  private def known[A](part: Creator.Part[A]): Option[A] = part match
+    case Creator.Part.Known(name) => Some(name)
+    case Creator.Part.Unrecorded  => None
+
+  private def creation(agent: Creator.Agent): Creation.Agent = agent match
+    case Creator.Agent.Model(definition, provider, model) =>
+      Creation.Agent(
+        kind = Creation.Agent.Runner.Model,
+        definition = Some(Creation.Definition.lift.carried(definition)),
+        provider = Some(Creation.Provider.lift.carried(provider)),
+        model = Some(Creation.Model.lift.carried(model))
+      )
+    case Creator.Agent.RunModels(definition) =>
+      Creation.Agent(
+        kind = Creation.Agent.Runner.Model,
+        definition = definition.map(Creation.Definition.lift.carried(_)),
+        provider = None,
+        model = None
+      )
+    case Creator.Agent.Code =>
+      Creation.Agent(kind = Creation.Agent.Runner.Code, definition = None, provider = None, model = None)
+
+  private def creation(surface: Creator.Surface): Creation.Surface = surface match
+    case Creator.Surface.Rest     => Creation.Surface.Rest
+    case Creator.Surface.Mcp      => Creation.Surface.Mcp
+    case Creator.Surface.Cli      => Creation.Surface.Cli
+    case Creator.Surface.Web      => Creation.Surface.Web
+    case Creator.Surface.Internal => Creation.Surface.Internal
 
   def read(by: Option[Creation.By], via: Option[Creation.Via], surface: Surface): Either[Problems, Creator] =
     val actual = surface match
@@ -88,6 +163,11 @@ object RequestedCreator:
         (
           WireProblem.Case("PartialAgent"),
           Line.of("createdBy agentDefinition, provider and model must be supplied together")
+        )
+      case Problem.Unreadable =>
+        (
+          WireProblem.Case("Unreadable"),
+          Line.of(s"the ${Creation.Requested.header} header must be a JSON object of createdBy and via")
         )
     WireProblem(WireProblem.Group("creator"), problemCase, WireProblem.Text.lift.carried(line))
 

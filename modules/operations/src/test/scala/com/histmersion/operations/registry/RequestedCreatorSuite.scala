@@ -4,6 +4,7 @@ package operations.registry
 import api.kernel.creator.Creation
 import api.kernel.operation.Surface
 import domain.kernel.creator.Creator
+import domain.kernel.principal.Principal
 
 import hearth.kindlings.optics.syntax.*
 import munit.FunSuite
@@ -11,6 +12,79 @@ import munit.FunSuite
 final class RequestedCreatorSuite extends FunSuite:
   private def code: Creation.By =
     Creation.By(Some(Creation.Plugin("fixture")), Some(Creation.Workflow("read")), None, None, None)
+
+  private def caller(surface: Surface, by: Option[Creation.By], via: Option[Creation.Via]): Caller =
+    Caller(principal = Principal.Local, surface = surface, requested = Creation.Requested(createdBy = by, via = via))
+
+  test("the transported attribution applies when the body states none, and a body's own fields win"):
+    assertEquals(
+      RequestedCreator.of(Caller.direct(Principal.Local)),
+      Right(Creator.Unattributed(Creator.Surface.Rest))
+    )
+    assertEquals(
+      RequestedCreator.of(caller(Surface.Rest, None, Some(Creation.Via.Cli))),
+      Right(Creator.Manual(Creator.Part.Known(Creator.Surface.Cli)))
+    )
+    assertEquals(
+      RequestedCreator.of(
+        caller(Surface.Rest, None, Some(Creation.Via.Cli)),
+        Creation.Requested(createdBy = None, via = Some(Creation.Via.Web))
+      ),
+      Right(Creator.Manual(Creator.Part.Known(Creator.Surface.Web)))
+    )
+    assertEquals(
+      RequestedCreator.of(caller(Surface.Rest, Some(code), Some(Creation.Via.Cli)), Creation.Requested.unstated),
+      Right(
+        Creator.Automated(
+          Creator.Part.Known(Creator.Plugin("fixture")),
+          Creator.Part.Known(Creator.Workflow("read")),
+          Creator.Part.Known(Creator.Agent.Code),
+          Creator.Part.Known(Creator.Surface.Cli)
+        )
+      )
+    )
+    assertEquals(
+      RequestedCreator
+        .of(
+          caller(Surface.Mcp, Some(code), None),
+          Creation.Requested(createdBy = Some(code.modify(_.workflow).setTo(None)), via = None)
+        )
+        .left
+        .map(_.toVector),
+      Left(Vector(RequestedCreator.Problem.Missing(RequestedCreator.Field.Workflow)))
+    )
+
+  test("a creator reads back on the wire as master's creation record, every kind and runner"):
+    assertEquals(
+      RequestedCreator.creation(Creator.Unattributed(Creator.Surface.Mcp)),
+      Creation(Creation.Kind.Unattributed, Some(Creation.Surface.Mcp), None, None, None, None)
+    )
+    assertEquals(
+      RequestedCreator.creation(Creator.Manual(Creator.Part.Unrecorded)),
+      Creation(Creation.Kind.Manual, None, None, None, None, None)
+    )
+    assertEquals(
+      RequestedCreator.creation(Creator.Unknown(Some(Creator.Job("job-1")))),
+      Creation(Creation.Kind.Unknown, None, None, None, None, Some(Creation.Job("job-1")))
+    )
+    assertEquals(
+      RequestedCreator.creation(
+        Creator.Automated(
+          Creator.Part.Known(Creator.Plugin("fixture")),
+          Creator.Part.Unrecorded,
+          Creator.Part.Known(Creator.Agent.RunModels(Some(Creator.Definition("reader")))),
+          Creator.Part.Known(Creator.Surface.Internal)
+        )
+      ),
+      Creation(
+        Creation.Kind.Automated,
+        Some(Creation.Surface.Internal),
+        Some(Creation.Plugin("fixture")),
+        None,
+        Some(Creation.Agent(Creation.Agent.Runner.Model, Some(Creation.Definition("reader")), None, None)),
+        None
+      )
+    )
 
   test("unnamed HTTP and MCP calls retain their actual surface while an explicit HTTP via means manual"):
     assertEquals(RequestedCreator.read(None, None, Surface.Rest), Right(Creator.Unattributed(Creator.Surface.Rest)))

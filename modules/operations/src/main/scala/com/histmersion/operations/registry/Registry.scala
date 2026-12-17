@@ -127,9 +127,13 @@ final class Registry(
       .handleSecurity(request =>
         authentication
           .principal(request)
+          .flatMap(principal =>
+            Calling
+              .requested(request)
+              .map(requested => Caller(principal, Calling.surface(request), requested))
+          )
           .left
           .map(answers.error)
-          .map(principal => Caller(principal, Calling.surface(request)))
       )
       .handle((caller: Caller) =>
         (input: I) => Registry.attempt(handlers.answerFrom(declared, input, caller)).left.map(answers.error)
