@@ -5,6 +5,8 @@ import api.catalogue.events.Event as WireEvent
 import api.catalogue.evidence.Attestation as WireAttestation
 import api.catalogue.places.Place as WirePlace
 import api.data.exchange.{Bundle as WireBundle, Merge}
+import api.kernel.Markdown
+import api.library.Citekey as WireCitekey
 import api.library.sources.{Patch as WirePatch, Put as WirePut}
 import api.research.articles.{Article as WireArticle, Slug as WireSlug}
 import domain.automation.goals.{GoalService, PostgresGoalRepository, StoredGoal}
@@ -13,7 +15,7 @@ import domain.automation.worklists.{PostgresQueueRepository, QueueItem, QueueSer
 import domain.catalogue.events.{Event as CatalogueEvent, EventsControllers, GeometryCodec}
 import domain.catalogue.evidence.EvidenceControllers
 import domain.catalogue.periods.{Dataset, HistoricalPeriod}
-import domain.catalogue.places.PlacesControllers
+import domain.catalogue.places.{PlacesControllers, PlaceScopeService, PostgresPlaceScopeRepository}
 import domain.kernel.creator.Creator
 import domain.kernel.database.Transactor
 import domain.kernel.entity.{Id, IdSource}
@@ -21,15 +23,20 @@ import domain.kernel.grant.Granted
 import domain.kernel.principal.Principal
 import domain.kernel.problem.Problems
 import domain.kernel.time.{Period, Year}
-import domain.library.{Citekey, WritingControllers}
+import domain.library.{Citekey, LibraryControllers, WritingControllers}
 import domain.library.citations.{Articles, CitationService, Cited, PostgresEdgeRepository}
+import domain.library.findings.{FindingService, PostgresFindingRepository}
 import domain.library.formatting.MarkdownParser
+import domain.library.notes.stored.NoteYaml
+import domain.library.search.{PostgresSearchRepository, Search, SearchService}
 import domain.library.sources.{PostgresSourceFacts, PostgresSourceRepository, Samples, Source, SourceService}
 import domain.media.assets.{Asset, AssetRepo, AssetService, Bytes, Mime, Name, NewFigure}
 import domain.research.articles.{
   Article,
   ArticleExchange,
   ArticleService,
+  CoverageService,
+  ExportControllers,
   FormattingService,
   PostgresArticleExchange,
   PostgresArticleRepository,
@@ -38,6 +45,7 @@ import domain.research.articles.{
   Slug,
   WritingService
 }
+import domain.research.articles.stored.Yaml as ArticleYaml
 import kernel.boundary.json.NewtypeJson.given
 import kernel.boundary.text.Show.shown
 import server.data.IdentityContribution
@@ -156,6 +164,43 @@ final class DataMergePlanReplaySuite extends FunSuite:
         def goals(world: World^): GoalService = GoalService(transactor(world), PostgresGoalRepository())
         def queue(world: World^): QueueService =
           QueueService(transactor(world), PostgresQueueRepository(), Carried.Site(clock, ids, from))
+        def notes(world: World^): String =
+          val library = sources(world)
+          val reads = articles(world)
+          val citations = CitationService(
+            transactor(world),
+            PostgresEdgeRepository(),
+            CitationService.Site(library, Articles.none, Cited.Graph.Depth(1), Cited.Graph.Depth(3))
+          )
+          val search = SearchService(
+            transactor(world),
+            PostgresSearchRepository(),
+            SearchService.Site(
+              PlaceScopeService(transactor(world), PostgresPlaceScopeRepository()),
+              TestComposition.searching.snippet.words
+            )
+          )
+          val sourceNotes = LibraryControllers(
+            library,
+            FindingService(transactor(world), PostgresFindingRepository(), library),
+            citations,
+            NoteYaml(),
+            new LibraryControllers.Images:
+              def absolute(citekey: WireCitekey, markdown: Markdown): Markdown = markdown
+          )
+          val articleNotes = ExportControllers(
+            reads,
+            CoverageService(CoverageService.Site(reads, library, search, citations, Search.Selection.Most(1000))),
+            ArticleYaml()
+          )
+          val rendered =
+            Vector("zzalpha2001_storm", "zzbeta2005_hittites", "zzgamma1903_prolegomena", "zzdelta2020_new").map {
+              name =>
+                s"== source $name\n${accepted(sourceNotes.exported(readFromString[WireCitekey](writeToString(name)))).shown}"
+            } ++ Vector("zz_storm", "zz_kingdom").map { name =>
+              s"== article $name\n${accepted(articleNotes.exported(readFromString[WireSlug](writeToString(name)))).shown}"
+            }
+          rendered.mkString("\n")
         def bindings(world: World^) = Vector(
           BundleWiring.automation(
             transactor(world),
@@ -550,6 +595,15 @@ final class DataMergePlanReplaySuite extends FunSuite:
         )
         source(work, name = "zzdelta2020_new", title = "A New Book", 2020, Vector("new at work"), None)
         addQueue(work, QueueItem.List.Tasks, "a task work added")
+        val noted = notes(work)
+        val noteSteps = DataOracle.steps.filter(_.answer == "data/notes.txt")
+        noteSteps.zip(noteSteps.drop(1).map(Some(_)) :+ None).filter(_._1.status == "same").foreach {
+          (step, following) =>
+            val section = noted.linesIterator.toVector
+              .slice(step.line - 1, following.fold(Int.MaxValue)(_.line - 1))
+              .mkString("", "\n", "\n")
+            assertEquals(DataOracle.replay(step)(section).map(_ => ()), Right(()), step.id)
+        }
         val foundation = new MergeRule.Set.Foundation:
           def detached: Either[Problems, MergeRule.Set.Base] = home.identities
             .snapshot(None)
