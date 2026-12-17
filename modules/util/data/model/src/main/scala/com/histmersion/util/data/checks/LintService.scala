@@ -6,23 +6,23 @@ import domain.kernel.problem.Problems
 import util.data.registry.Registry
 import util.nonempty.NonEmptyVector
 
-trait CheckService:
+trait LintService:
   def rules: Vector[Rule.Name]
   def unserved: Vector[Rule.Name]
-  def report(requested: Vector[Rule.Name], limit: Report.Limit)(using
+  def report(requested: Vector[Rule.Name], limit: LintReport.Limit)(using
       Granted.LibraryRead,
       Granted.ResearchRead,
       Granted.CatalogueRead,
       Granted.MediaRead
-  ): Either[Problems, Vector[Report]]
+  ): Either[Problems, Vector[LintReport]]
   def fix(requested: Vector[Rule.Name])(using
       Granted.LibraryWrite,
       Granted.ResearchWrite,
       Granted.CatalogueWrite
   ): Either[Problems, Fixed]
 
-object CheckService:
-  def apply(registry: Registry, owners: Vector[Checks]): Either[Problems, CheckService] =
+object LintService:
+  def apply(registry: Registry, owners: Vector[Checks]): Either[Problems, LintService] =
     planned(registry, owners).map(plan => Implementation(plan, owners))
 
   def memory(registry: Registry, owners: Vector[Checks]): Either[Problems, InMemory] =
@@ -31,51 +31,52 @@ object CheckService:
   private def planned(registry: Registry, owners: Vector[Checks]): Either[Problems, CheckPlan] =
     CheckPlan.of(registry, owners.flatMap(checks => checks.served.map(rule => CheckPlan.Served(checks.owner, rule))))
 
-  final private class Implementation(plan: CheckPlan, owners: Vector[Checks]) extends CheckService:
+  final private class Implementation(plan: CheckPlan, owners: Vector[Checks]) extends LintService:
     def rules: Vector[Rule.Name] = plan.rules
     def unserved: Vector[Rule.Name] = plan.unserved
-    def report(requested: Vector[Rule.Name], limit: Report.Limit)(using
+    def report(requested: Vector[Rule.Name], limit: LintReport.Limit)(using
         Granted.LibraryRead,
         Granted.ResearchRead,
         Granted.CatalogueRead,
         Granted.MediaRead
-    ): Either[Problems, Vector[Report]] = reported(plan, owners, requested, limit)
+    ): Either[Problems, Vector[LintReport]] = reported(plan, owners, requested, limit)
     def fix(requested: Vector[Rule.Name])(using
         Granted.LibraryWrite,
         Granted.ResearchWrite,
         Granted.CatalogueWrite
     ): Either[Problems, Fixed] = fixed(plan, owners, requested)
 
-  final class InMemory private[CheckService] (plan: CheckPlan, owners: Vector[Checks]) extends CheckService:
+  final class InMemory private[LintService] (plan: CheckPlan, owners: Vector[Checks]) extends LintService:
     def rules: Vector[Rule.Name] = plan.rules
     def unserved: Vector[Rule.Name] = plan.unserved
-    def report(requested: Vector[Rule.Name], limit: Report.Limit)(using
+    def report(requested: Vector[Rule.Name], limit: LintReport.Limit)(using
         Granted.LibraryRead,
         Granted.ResearchRead,
         Granted.CatalogueRead,
         Granted.MediaRead
-    ): Either[Problems, Vector[Report]] = reported(plan, owners, requested, limit)
+    ): Either[Problems, Vector[LintReport]] = reported(plan, owners, requested, limit)
     def fix(requested: Vector[Rule.Name])(using
         Granted.LibraryWrite,
         Granted.ResearchWrite,
         Granted.CatalogueWrite
     ): Either[Problems, Fixed] = fixed(plan, owners, requested)
 
-  private def reported(plan: CheckPlan, owners: Vector[Checks], requested: Vector[Rule.Name], limit: Report.Limit)(using
+  private def reported(plan: CheckPlan, owners: Vector[Checks], requested: Vector[Rule.Name], limit: LintReport.Limit)(
+      using
       Granted.LibraryRead,
       Granted.ResearchRead,
       Granted.CatalogueRead,
       Granted.MediaRead
-  ): Either[Problems, Vector[Report]] =
+  ): Either[Problems, Vector[LintReport]] =
     for
       chosen <- plan.reports(requested)
-      found <- owners.foldLeft[Either[Problems, Vector[Report]]](Right(Vector.empty)) { (done, checks) =>
+      found <- owners.foldLeft[Either[Problems, Vector[LintReport]]](Right(Vector.empty)) { (done, checks) =>
         done.flatMap { reports =>
           val mine = chosen.filter(_.owner == checks.owner).map(_.rule.name)
           if mine.isEmpty then Right(reports) else checks.report(mine, limit).map(reports ++ _)
         }
       }
-      ordered <- chosen.foldLeft[Either[Problems, Vector[Report]]](Right(Vector.empty)) { (done, owned) =>
+      ordered <- chosen.foldLeft[Either[Problems, Vector[LintReport]]](Right(Vector.empty)) { (done, owned) =>
         done.flatMap(reports =>
           found
             .filter(_.rule == owned.rule.name)

@@ -6,7 +6,7 @@ import domain.kernel.grant.Granted
 import domain.kernel.problem.Problems
 import util.runtime.Live
 
-final class CheckControllers(checks: CheckService, limit: Live[Report.Limit]):
+final class LintControllers(checks: LintService, limit: Live[LintReport.Limit]):
   def rules: Vector[Lint.Name] = checks.rules.map(Lint.Name.lift.carried(_))
 
   def report(rules: Vector[Lint.Name])(using
@@ -17,14 +17,14 @@ final class CheckControllers(checks: CheckService, limit: Live[Report.Limit]):
   ): Either[Problems, Lint] =
     checks
       .report(rules.map(Rule.Name.lift.carried(_)), limit.current)
-      .map(reports => Lint(rules = reports.map(CheckControllers.wire), fixed = Vector.empty))
+      .map(reports => Lint(rules = reports.map(LintControllers.wire), fixed = Vector.empty))
 
   def fix(rules: Vector[Lint.Name])(using
       Granted.LibraryWrite,
       Granted.ResearchWrite,
       Granted.CatalogueWrite
   ): Either[Problems, Lint.Fixed] =
-    checks.fix(rules.map(Rule.Name.lift.carried(_))).map(CheckControllers.wire)
+    checks.fix(rules.map(Rule.Name.lift.carried(_))).map(LintControllers.wire)
 
   def repaired(rules: Vector[Lint.Name])(using
       Granted.LibraryRead,
@@ -40,8 +40,8 @@ final class CheckControllers(checks: CheckService, limit: Live[Report.Limit]):
       found <- report(rules)
     yield Lint(rules = found.rules, fixed = fixed.applied)
 
-object CheckControllers:
-  private def wire(report: Report): Lint.Rule =
+object LintControllers:
+  private def wire(report: LintReport): Lint.Rule =
     Lint.Rule(
       rule = Lint.Name.lift.carried(report.rule),
       description = Lint.Description.lift.carried(report.description),

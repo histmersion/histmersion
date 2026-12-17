@@ -4040,7 +4040,7 @@ Not done, with the reason:
 - Stale-token cases beyond the owners' existing guarded writes (library reindex, research
   pairing) were not added at the global level.
 
-Validation: `util-data-model` `CheckServiceSuite` 9 cases, `util-data-config`
+Validation: `util-data-model` `LintServiceSuite` 9 cases, `util-data-config`
 `LintConfigSuite` 2, `LintRoutesSuite` 7, `LibraryLintReplaySuite` 2,
 `ResearchOracleReplaySuite` 454, `LibraryOracleReplaySuite` 4, `McpSuite` 9,
 `McpContractSuite` 2, `OpenApiContractSuite` 3, `DataContributionsSuite` 5, library

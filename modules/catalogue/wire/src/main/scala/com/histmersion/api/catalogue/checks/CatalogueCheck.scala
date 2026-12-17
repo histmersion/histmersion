@@ -5,7 +5,7 @@ import kernel.Newtype
 
 import io.github.iltotore.iron.constraint.any.Pure
 
-object Check:
+object CatalogueCheck:
   enum Rule derives CanEqual:
     case PlaceKind, PlaceGridPoint, PlaceImportedPointArea, EventCorrectionConflict
 

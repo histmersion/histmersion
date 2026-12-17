@@ -225,7 +225,7 @@ import util.basemap.{BasemapControllers, BasemapJobs, BasemapService}
 import util.basemap.handlers.BasemapHandlers
 import util.data.backup.BackupControllers
 import util.data.backup.handlers.BackupHandlers
-import util.data.checks.{CheckControllers as LintControllers, CheckService as LintService, Report as LintReport}
+import util.data.checks.{LintControllers, LintReport, LintService}
 import util.data.checks.handlers.CheckHandlers
 import util.data.credits.{CreditControllers, Credits}
 import util.data.credits.handlers.CreditHandlers

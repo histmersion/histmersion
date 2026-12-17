@@ -8,12 +8,12 @@ import util.data.registry.Contribution
 trait Checks:
   def owner: Contribution.Owner
   def served: Vector[Rule.Name]
-  def report(rules: Vector[Rule.Name], limit: Report.Limit)(using
+  def report(rules: Vector[Rule.Name], limit: LintReport.Limit)(using
       Granted.LibraryRead,
       Granted.ResearchRead,
       Granted.CatalogueRead,
       Granted.MediaRead
-  ): Either[Problems, Vector[Report]]
+  ): Either[Problems, Vector[LintReport]]
   def fix(
       rule: Rule.Name
   )(using Granted.LibraryWrite, Granted.ResearchWrite, Granted.CatalogueWrite): Either[Problems, Fixed]

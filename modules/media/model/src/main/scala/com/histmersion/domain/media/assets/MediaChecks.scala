@@ -3,7 +3,7 @@ package domain.media.assets
 
 import domain.kernel.grant.Granted
 import domain.kernel.problem.Problems
-import util.data.checks.{Checks, Fixed, Report, Rule}
+import util.data.checks.{Checks, Fixed, LintReport, Rule}
 import util.data.registry.Contribution
 
 final class MediaChecks(licences: LicenceCheck) extends Checks:
@@ -11,20 +11,22 @@ final class MediaChecks(licences: LicenceCheck) extends Checks:
 
   def served: Vector[Rule.Name] = Vector(LicenceCheck.rule)
 
-  def report(rules: Vector[Rule.Name], limit: Report.Limit)(using
+  def report(rules: Vector[Rule.Name], limit: LintReport.Limit)(using
       Granted.LibraryRead,
       Granted.ResearchRead,
       Granted.CatalogueRead,
       Granted.MediaRead
-  ): Either[Problems, Vector[Report]] =
+  ): Either[Problems, Vector[LintReport]] =
     if !rules.contains(LicenceCheck.rule) then Right(Vector.empty)
     else
       licences.gaps.map(gaps =>
         Vector(
-          Report.listed(
+          LintReport.listed(
             LicenceCheck.rule,
-            Report.Description.lift.carried(LicenceCheck.description),
-            gaps.map(gap => Report.Item(Report.Target.lift.carried(gap.item), Report.Detail.lift.carried(gap.detail))),
+            LintReport.Description.lift.carried(LicenceCheck.description),
+            gaps.map(gap =>
+              LintReport.Item(LintReport.Target.lift.carried(gap.item), LintReport.Detail.lift.carried(gap.detail))
+            ),
             limit
           )
         )

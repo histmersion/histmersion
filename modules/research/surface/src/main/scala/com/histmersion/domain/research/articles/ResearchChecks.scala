@@ -4,7 +4,7 @@ package domain.research.articles
 import api.research.articles.Audit as Wire
 import domain.kernel.grant.Granted
 import domain.kernel.problem.Problems
-import util.data.checks.{Checks, Fixed, Report, Rule}
+import util.data.checks.{Checks, Fixed, LintReport, Rule}
 import util.data.registry.Contribution
 
 final class ResearchChecks(audits: AuditControllers) extends Checks:
@@ -12,12 +12,12 @@ final class ResearchChecks(audits: AuditControllers) extends Checks:
 
   def served: Vector[Rule.Name] = ResearchChecks.rules.map(ResearchChecks.named)
 
-  def report(rules: Vector[Rule.Name], limit: Report.Limit)(using
+  def report(rules: Vector[Rule.Name], limit: LintReport.Limit)(using
       Granted.LibraryRead,
       Granted.ResearchRead,
       Granted.CatalogueRead,
       Granted.MediaRead
-  ): Either[Problems, Vector[Report]] =
+  ): Either[Problems, Vector[LintReport]] =
     val asked = ResearchChecks.rules.filter(rule => rules.contains(ResearchChecks.named(rule)))
     audits
       .reports(asked, Wire.Limit.lift.carried(limit))
@@ -46,12 +46,12 @@ object ResearchChecks:
     case Wire.Rule.ArticleCritiquePairing  => Rule.Name("article-critique-pairing")
     case Wire.Rule.ArticleMarkdown         => Rule.Name("article-markdown")
 
-  private def reported(rule: Rule.Name, wire: Wire): Report =
-    Report(
+  private def reported(rule: Rule.Name, wire: Wire): LintReport =
+    LintReport(
       rule = rule,
-      description = Report.Description.lift.carried(wire.description),
-      count = Report.Count.lift.carried(wire.count),
+      description = LintReport.Description.lift.carried(wire.description),
+      count = LintReport.Count.lift.carried(wire.count),
       items = wire.items.map(item =>
-        Report.Item(Report.Target.lift.carried(item.citekey), Report.Detail.lift.carried(item.detail))
+        LintReport.Item(LintReport.Target.lift.carried(item.citekey), LintReport.Detail.lift.carried(item.detail))
       )
     )

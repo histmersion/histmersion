@@ -1,11 +1,11 @@
 package com.histmersion
 package domain.catalogue.checks
 
-import api.catalogue.checks.Check
+import api.catalogue.checks.CatalogueCheck
 import domain.catalogue.events.{EventsControllers, EventService}
 import domain.kernel.grant.Granted
 import domain.kernel.problem.Problems
-import util.data.checks.{Checks, Fixed, Report, Rule}
+import util.data.checks.{Checks, Fixed, LintReport, Rule}
 import util.data.registry.Contribution
 
 final class CatalogueChecks(events: EventService) extends Checks:
@@ -13,24 +13,25 @@ final class CatalogueChecks(events: EventService) extends Checks:
 
   def served: Vector[Rule.Name] = Vector(CatalogueChecks.conflicts)
 
-  def report(rules: Vector[Rule.Name], limit: Report.Limit)(using
+  def report(rules: Vector[Rule.Name], limit: LintReport.Limit)(using
       Granted.LibraryRead,
       Granted.ResearchRead,
       Granted.CatalogueRead,
       Granted.MediaRead
-  ): Either[Problems, Vector[Report]] =
+  ): Either[Problems, Vector[LintReport]] =
     if !rules.contains(CatalogueChecks.conflicts) then Right(Vector.empty)
     else
       events.correctionConflicts.map { found =>
         val items = found
           .map(EventsControllers.Conflict.of)
           .map(conflict =>
-            Report.Item(Report.Target.lift.carried(conflict.target), Report.Detail.lift.carried(conflict.detail))
+            LintReport
+              .Item(LintReport.Target.lift.carried(conflict.target), LintReport.Detail.lift.carried(conflict.detail))
           )
         Vector(
-          Report.listed(
+          LintReport.listed(
             CatalogueChecks.conflicts,
-            Report.Description.lift.carried(Check.Rule.EventCorrectionConflict.description),
+            LintReport.Description.lift.carried(CatalogueCheck.Rule.EventCorrectionConflict.description),
             items,
             limit
           )

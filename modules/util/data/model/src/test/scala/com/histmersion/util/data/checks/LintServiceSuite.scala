@@ -11,7 +11,7 @@ import munit.FunSuite
 
 import java.util.concurrent.atomic.AtomicReference
 
-final class CheckServiceSuite extends FunSuite:
+final class LintServiceSuite extends FunSuite:
   private def reading[A](
       work: (Granted.LibraryRead, Granted.ResearchRead, Granted.CatalogueRead, Granted.MediaRead) ?=> A
   ): A =
@@ -71,20 +71,20 @@ final class CheckServiceSuite extends FunSuite:
       failing: Option[Rule.Name] = None,
       answering: Option[Rule.Name] = None
   ) extends Checks:
-    def report(rules: Vector[Rule.Name], limit: Report.Limit)(using
+    def report(rules: Vector[Rule.Name], limit: LintReport.Limit)(using
         Granted.LibraryRead,
         Granted.ResearchRead,
         Granted.CatalogueRead,
         Granted.MediaRead
-    ): Either[Problems, Vector[Report]] =
+    ): Either[Problems, Vector[LintReport]] =
       val _ = calls.updateAndGet(_ :+ s"report ${rules.mkString(",")}")
       Right(rules.map { rule =>
-        Report.listed(
+        LintReport.listed(
           answering.getOrElse(rule),
-          Report.Description("about the rule"),
+          LintReport.Description("about the rule"),
           Vector(
-            Report.Item(Report.Target("first"), Report.Detail("one")),
-            Report.Item(Report.Target("second"), Report.Detail("two"))
+            LintReport.Item(LintReport.Target("first"), LintReport.Detail("one")),
+            LintReport.Item(LintReport.Target("second"), LintReport.Detail("two"))
           ),
           limit
         )
@@ -113,10 +113,10 @@ final class CheckServiceSuite extends FunSuite:
     Owner(beta, Vector(Rule.Name("b1")), calls)
   )
 
-  private def service(calls: AtomicReference[Vector[String]]): CheckService =
-    CheckService.memory(registry, owners(calls)).getOrElse(fail("the owners do not match the registry"))
+  private def service(calls: AtomicReference[Vector[String]]): LintService =
+    LintService.memory(registry, owners(calls)).getOrElse(fail("the owners do not match the registry"))
 
-  private def names(reports: Either[Problems, Vector[Report]]): Either[Problems, Vector[Rule.Name]] =
+  private def names(reports: Either[Problems, Vector[LintReport]]): Either[Problems, Vector[Rule.Name]] =
     reports.map(_.map(_.rule))
 
   test("the rules are listed in the registered report order across owners; unserved ones are named"):
@@ -126,27 +126,27 @@ final class CheckServiceSuite extends FunSuite:
 
   test("the default report covers every served rule in order, counting every item and listing up to the limit"):
     val calls = AtomicReference(Vector.empty[String])
-    val reports = reading(service(calls).report(Vector.empty, Report.Limit(1))).fold(_ => Vector.empty, identity)
+    val reports = reading(service(calls).report(Vector.empty, LintReport.Limit(1))).fold(_ => Vector.empty, identity)
     assertEquals(reports.map(_.rule), Vector(Rule.Name("a2"), Rule.Name("b1"), Rule.Name("a1")))
-    assertEquals(reports.map(_.count), Vector.fill(3)(Report.Count(2)))
+    assertEquals(reports.map(_.count), Vector.fill(3)(LintReport.Count(2)))
     assertEquals(reports.map(_.items.size), Vector(1, 1, 1))
     assertEquals(calls.get(), Vector("report a2,a1", "report b1"))
 
   test("requested rules come in the order asked, deduplicated, ignoring case and surrounding blanks"):
     val checks = service(AtomicReference(Vector.empty))
     assertEquals(
-      names(reading(checks.report(Vector(Rule.Name(" B1 "), Rule.Name("a2"), Rule.Name("b1")), Report.Limit(5)))),
+      names(reading(checks.report(Vector(Rule.Name(" B1 "), Rule.Name("a2"), Rule.Name("b1")), LintReport.Limit(5)))),
       Right(Vector(Rule.Name("b1"), Rule.Name("a2")))
     )
     assertEquals(
-      names(reading(checks.report(Vector(Rule.Name("  "), Rule.Name("")), Report.Limit(5)))),
+      names(reading(checks.report(Vector(Rule.Name("  "), Rule.Name("")), LintReport.Limit(5)))),
       Right(Vector(Rule.Name("a2"), Rule.Name("b1"), Rule.Name("a1")))
     )
 
   test("an unknown rule is refused with every unknown name and the known ones; an unserved one is unavailable"):
     val checks = service(AtomicReference(Vector.empty))
     assertEquals(
-      names(reading(checks.report(Vector(Rule.Name(" zz "), Rule.Name("a1"), Rule.Name("Yy")), Report.Limit(5)))),
+      names(reading(checks.report(Vector(Rule.Name(" zz "), Rule.Name("a1"), Rule.Name("Yy")), LintReport.Limit(5)))),
       Left(
         NonEmptyVector.one(
           CheckPlan.Problem.Unknown(asked = Vector(Rule.Name("zz"), Rule.Name("Yy")), known = checks.rules)
@@ -154,7 +154,7 @@ final class CheckServiceSuite extends FunSuite:
       )
     )
     assertEquals(
-      names(reading(checks.report(Vector(Rule.Name("b2")), Report.Limit(5)))),
+      names(reading(checks.report(Vector(Rule.Name("b2")), LintReport.Limit(5)))),
       Left(NonEmptyVector.one(CheckPlan.Problem.Unserved(Vector(Rule.Name("b2")))))
     )
 
@@ -171,7 +171,7 @@ final class CheckServiceSuite extends FunSuite:
 
   test("a failing fix stops the later ones and reports its problem"):
     val calls = AtomicReference(Vector.empty[String])
-    val failing = CheckService
+    val failing = LintService
       .memory(
         registry,
         Vector(
@@ -189,17 +189,17 @@ final class CheckServiceSuite extends FunSuite:
   test("an owner serving a rule it did not register is refused when the service is built"):
     val calls = AtomicReference(Vector.empty[String])
     assertEquals(
-      CheckService.memory(registry, Vector(Owner(beta, Vector(Rule.Name("a1")), calls))).map(_.rules),
+      LintService.memory(registry, Vector(Owner(beta, Vector(Rule.Name("a1")), calls))).map(_.rules),
       Left(NonEmptyVector.one(CheckPlan.Problem.Unregistered(beta, Rule.Name("a1"))))
     )
 
   test("an owner that answers another rule than the one asked is a fault, not a silent gap"):
     val calls = AtomicReference(Vector.empty[String])
-    val wrong = CheckService
+    val wrong = LintService
       .memory(registry, Vector(Owner(beta, Vector(Rule.Name("b1")), calls, answering = Some(Rule.Name("a1")))))
       .getOrElse(fail("the owners do not match the registry"))
     assertEquals(
-      names(reading(wrong.report(Vector(Rule.Name("b1")), Report.Limit(5)))),
+      names(reading(wrong.report(Vector(Rule.Name("b1")), LintReport.Limit(5)))),
       Left(NonEmptyVector.one(CheckPlan.Problem.Unanswered(Rule.Name("b1"))))
     )
 

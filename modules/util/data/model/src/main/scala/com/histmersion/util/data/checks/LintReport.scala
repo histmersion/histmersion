@@ -5,14 +5,14 @@ import kernel.Newtype
 
 import io.github.iltotore.iron.constraint.any.Pure
 
-final case class Report(
+final case class LintReport(
     rule: Rule.Name,
-    description: Report.Description,
-    count: Report.Count,
-    items: Vector[Report.Item]
+    description: LintReport.Description,
+    count: LintReport.Count,
+    items: Vector[LintReport.Item]
 ) derives CanEqual
 
-object Report:
+object LintReport:
   type Description = Description.T
   object Description extends Newtype[String, Pure]
 
@@ -32,5 +32,5 @@ object Report:
 
   final case class Item(target: Target, detail: Detail) derives CanEqual
 
-  def listed(rule: Rule.Name, description: Description, found: Vector[Item], limit: Limit): Report =
-    Report(rule = rule, description = description, count = Count.of(found), items = limit.listed(found))
+  def listed(rule: Rule.Name, description: Description, found: Vector[Item], limit: Limit): LintReport =
+    LintReport(rule = rule, description = description, count = Count.of(found), items = limit.listed(found))

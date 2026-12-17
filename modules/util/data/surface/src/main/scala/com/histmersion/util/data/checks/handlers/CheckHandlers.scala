@@ -7,9 +7,9 @@ import domain.kernel.principal.Principal
 import domain.kernel.problem.Problems
 import operations.grant.{Authorizer, Grant}
 import operations.registry.{Caller, Handlers}
-import util.data.checks.{CheckControllers, Subjects}
+import util.data.checks.{LintControllers, Subjects}
 
-final class CheckHandlers(controllers: CheckControllers, subjects: Subjects, authorizer: Authorizer)
+final class CheckHandlers(controllers: LintControllers, subjects: Subjects, authorizer: Authorizer)
     extends Handlers[LintOperations]:
   def answer[I, O](operation: LintOperations[I, O], input: I, principal: Principal): Either[Problems, O] =
     answerFrom(operation, input, Caller.direct(principal))
