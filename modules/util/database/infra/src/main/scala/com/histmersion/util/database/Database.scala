@@ -124,7 +124,38 @@ object Database:
     private[database] def belongs(other: Database): Boolean = database eq other
     def apply[A](work: => A): Either[Problems, A] = guard(work)
 
-  final class Maintenance private[database] (pool: DataSource, gate: WriteGate):
+  final class Maintenance private[database] (pool: DataSource, gate: WriteGate) extends PhysicalStats:
+    def database: Either[Problems, PhysicalStats.Database] =
+      gate.admit {
+        try
+          connect(pool) {
+            sql"SELECT current_database()::text, pg_database_size(current_database())"
+              .query[(PhysicalStats.Name, Schema.Bytes)]
+              .run()
+              .headOption
+              .map((name, bytes) => PhysicalStats.Database(name, bytes))
+              .toRight(NonEmptyVector.one(DatabaseProblem.MissingStatistics))
+          }
+        catch case Faults.Caught(fault) => Left(NonEmptyVector.one(DatabaseProblem.Disconnected(fault)))
+      }.flatten
+
+    def tables: Either[Problems, Vector[PhysicalStats.Table]] =
+      gate.admit {
+        try
+          Right(connect(pool) {
+            sql"""SELECT c.relname::text, pg_total_relation_size(c.oid)
+                    FROM pg_class c JOIN pg_namespace ns ON ns.oid = c.relnamespace
+                   WHERE c.relkind IN ('r', 'm') AND ns.nspname NOT IN ('pg_catalog', 'information_schema')
+                     AND ns.nspname NOT LIKE 'pg_toast%'
+                   ORDER BY 2 DESC, c.relname::text COLLATE "C""""
+              .query[(Schema.Table, Schema.Bytes)]
+              .run()
+              .toVector
+              .map((name, bytes) => PhysicalStats.Table(name, bytes))
+          })
+        catch case Faults.Caught(fault) => Left(NonEmptyVector.one(DatabaseProblem.Disconnected(fault)))
+      }.flatten
+
     def tables(registered: Set[Schema.Table]): Either[Problems, Set[Schema.Table]] =
       gate.admit {
         try
