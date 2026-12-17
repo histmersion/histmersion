@@ -99,7 +99,10 @@ final class RecheckManagementSuite extends FunSuite:
     val first = runner(c, subjects, clock, Live.fixed(schedule))
     val controllers = RecheckControllers(first, clock, JobsControllers.info)
     val started = controllers
-      .run(Rechecked.Asked(None, Some(Rechecked.All(literal = true)), None, None, None))
+      .run(
+        Rechecked.Asked(None, Some(Rechecked.All(literal = true)), None, None, None),
+        Creator.Unattributed(Creator.Surface.Rest)
+      )
       .getOrElse(fail("start"))
     val job = started.job.getOrElse(fail("job"))
     assertEquals(first.drain(), Right(()))

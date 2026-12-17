@@ -1,16 +1,19 @@
-package com.histmersion.domain.library.ingest
+package com.histmersion
+package domain.library.ingest
 
-import com.histmersion.api.library.Citekey as WireCitekey
-import com.histmersion.api.library.ingest.Ingest as WireIngest
-import com.histmersion.domain.kernel.creator.Creator
-import com.histmersion.domain.kernel.grant.Granted
-import com.histmersion.domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
-import com.histmersion.domain.library.{Citekey, LibraryControllers}
-import com.histmersion.domain.library.sources.SourceService
-import com.histmersion.kernel.Newtype
-import com.histmersion.kernel.boundary.text.Show.shown
-import com.histmersion.util.nonempty.NonEmptyVector
+import api.library.Citekey as WireCitekey
+import api.library.ingest.Ingest as WireIngest
+import domain.kernel.creator.Creator
+import domain.kernel.grant.Granted
+import domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
+import domain.library.{Citekey, LibraryControllers}
+import domain.library.sources.SourceService
+import kernel.Newtype
+import kernel.boundary.text.Show.shown
+import util.nonempty.NonEmptyVector
+
 import io.github.iltotore.iron.constraint.any.Pure
+
 import scala.caps.SharedCapability
 
 final class Controllers(sources: SourceService, originals: Originals, queue: Ingest.Queue) extends SharedCapability:
@@ -21,7 +24,8 @@ final class Controllers(sources: SourceService, originals: Originals, queue: Ing
       filename: Option[WireIngest.Name],
       force: Option[WireIngest.Force],
       acquireItem: Option[WireIngest.Item],
-      parts: Vector[WireIngest.Part]
+      parts: Vector[WireIngest.Part],
+      creator: Creator
   )(using Granted.LibraryWrite): Either[Problems, WireIngest.Accepted] =
     for
       _ <- repeated(parts)
@@ -54,7 +58,7 @@ final class Controllers(sources: SourceService, originals: Originals, queue: Ing
           acquireItem = item.map(Ingest.Item.lift.carried(_))
         ),
         upload = Upload(Upload.Name.lift.carried(name), Upload.Bytes.lift.carried(file.bytes)),
-        creator = Creator.Manual(Creator.Part.Unrecorded)
+        creator = creator
       )
     yield WireIngest.Accepted(
       jobId = WireIngest.JobId.lift.carried(job.id),
@@ -63,7 +67,7 @@ final class Controllers(sources: SourceService, originals: Originals, queue: Ing
       sha256 = queue.context(job).map(_.sha256).map(WireIngest.Sha256.lift.carried(_))
     )
 
-  def reocr(citekey: WireCitekey, quality: Option[WireIngest.Quality])(using
+  def reocr(citekey: WireCitekey, quality: Option[WireIngest.Quality], creator: Creator)(using
       Granted.LibraryWrite
   ): Either[Problems, WireIngest.Accepted] =
     for
@@ -75,7 +79,7 @@ final class Controllers(sources: SourceService, originals: Originals, queue: Ing
       job <- queue.reocr(
         source.citekey,
         if quality.contains(WireIngest.Quality(literal = true)) then Converter.Quality.High else Converter.Quality.Fast,
-        Creator.Manual(Creator.Part.Unrecorded)
+        creator
       )
     yield WireIngest.Accepted(
       WireIngest.JobId.lift.carried(job.id),

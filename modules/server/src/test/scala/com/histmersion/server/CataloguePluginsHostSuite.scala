@@ -113,7 +113,7 @@ final class CataloguePluginsHostSuite extends FunSuite:
     assertEquals(state.get().places(place.id).siteType.map(_.shown), Some("sanctuary"))
     assertEquals(
       composition.jobs.findWritten(Job.Written.lift.carried(started.id)).toOption.map(_.creator),
-      Some(Creator.Manual(Creator.Part.Unrecorded))
+      Some(Creator.Unattributed(Creator.Surface.Rest))
     )
     assertEquals(
       composition.jobs.findWritten(Job.Written.lift.carried(started.id)).toOption.map(_.stage),

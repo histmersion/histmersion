@@ -8,7 +8,6 @@ import domain.catalogue.places.refinement.{Service, SiteType}
 import domain.kernel.creator.Creator
 import domain.kernel.entity.Id
 import domain.kernel.grant.Granted
-import domain.kernel.principal.Principal
 import domain.kernel.problem.Problems
 import kernel.Newtype
 import kernel.boundary.text.Show.shown
@@ -43,16 +42,13 @@ final class RefineSites(
 
   def restored()(using quiet: Writes.Quiet): Either[Problems, Unit] = quiet(pending.clear())
 
-  def start(request: SiteType.Request)(using granted: Granted.CatalogueWrite): Either[Problems, Job] =
+  def start(request: SiteType.Request, creator: Creator)(using Granted.CatalogueWrite): Either[Problems, Job] =
     for
       _ <- Either.cond(
         plugins.current.refiners.exists(_.id == Registry.Id("wikidata")),
         (),
         NonEmptyVector.one(SiteType.Problem.Unavailable)
       )
-      creator = granted.principal match
-        case Principal.Person(_) | Principal.Local => Creator.Manual(Creator.Part.Unrecorded)
-        case Principal.Anonymous                   => Creator.Unattributed(Creator.Surface.Internal)
       created <- jobs.create(Job.Kind("site-types"), creator, Some(RefineSites.detail(request)))
     yield
       val _ = pending.add(RefineSites.Work(created.id, request))

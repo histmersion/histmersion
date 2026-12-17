@@ -1,14 +1,20 @@
-package com.histmersion.domain.library.acquisition
+package com.histmersion
+package domain.library.acquisition
 
-import com.histmersion.api.library.acquisition.DiscoveryOperations
-import com.histmersion.domain.kernel.principal.Principal
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.operations.grant.{Authorizer, Grant}
-import com.histmersion.operations.registry.Handlers
+import api.library.acquisition.DiscoveryOperations
+import domain.kernel.creator.Creator
+import domain.kernel.principal.Principal
+import domain.kernel.problem.Problems
+import operations.grant.{Authorizer, Grant}
+import operations.registry.{Caller, Handlers, RequestedCreator}
 
 final class DiscoveryRoutes(controllers: DiscoveryControllers^, authorizer: Authorizer)
     extends Handlers[DiscoveryOperations]:
   def answer[I, O](operation: DiscoveryOperations[I, O], input: I, principal: Principal): Either[Problems, O] =
+    answerFrom(operation, input, Caller.direct(principal))
+
+  override def answerFrom[I, O](operation: DiscoveryOperations[I, O], input: I, caller: Caller): Either[Problems, O] =
+    val principal = caller.principal
     operation match
       case DiscoveryOperations.Discover =>
         authorizer.lend(Grant.LibraryRead, principal)(controllers.discover(input)).flatten
@@ -16,11 +22,26 @@ final class DiscoveryRoutes(controllers: DiscoveryControllers^, authorizer: Auth
       case DiscoveryOperations.Wikirefs =>
         authorizer.lend(Grant.LibraryRead, principal)(controllers.wikirefs(input)).flatten
       case DiscoveryOperations.References =>
-        authorizer.lend(Grant.LibraryWrite, principal)(controllers.references(input)).flatten
+        RequestedCreator
+          .of(caller)
+          .flatMap(creator =>
+            given Creator = creator
+            authorizer.lend(Grant.LibraryWrite, principal)(controllers.references(input)).flatten
+          )
       case DiscoveryOperations.Followups =>
-        authorizer.lend(Grant.LibraryWrite, principal)(controllers.followups(input)).flatten
+        RequestedCreator
+          .of(caller)
+          .flatMap(creator =>
+            given Creator = creator
+            authorizer.lend(Grant.LibraryWrite, principal)(controllers.followups(input)).flatten
+          )
       case DiscoveryOperations.Assess =>
-        authorizer.lend(Grant.LibraryWrite, principal)(controllers.assess(input)).flatten
+        RequestedCreator
+          .of(caller)
+          .flatMap(creator =>
+            given Creator = creator
+            authorizer.lend(Grant.LibraryWrite, principal)(controllers.assess(input)).flatten
+          )
       case DiscoveryOperations.Retractions =>
         authorizer.lend(Grant.LibraryRead, principal)(controllers.retractions()).flatten
       case DiscoveryOperations.Refresh =>

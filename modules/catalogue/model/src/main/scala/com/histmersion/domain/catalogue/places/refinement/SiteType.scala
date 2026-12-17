@@ -2,6 +2,7 @@ package com.histmersion
 package domain.catalogue.places.refinement
 
 import domain.catalogue.places.Place
+import domain.kernel.creator.Creator
 import domain.kernel.grant.Granted
 import domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
 import kernel.Newtype
@@ -180,11 +181,11 @@ object SiteType:
   final case class Request(apply: Apply, refresh: Refresh, limit: Option[Limit])
 
   trait Runner extends SharedCapability:
-    def start(request: Request)(using Granted.CatalogueWrite): Either[Problems, Job]
+    def start(request: Request, creator: Creator)(using Granted.CatalogueWrite): Either[Problems, Job]
 
   object Runner:
     def unavailable: Runner = new Runner:
-      def start(request: Request)(using Granted.CatalogueWrite): Either[Problems, Job] =
+      def start(request: Request, creator: Creator)(using Granted.CatalogueWrite): Either[Problems, Job] =
         Left(NonEmptyVector.one(Problem.Unavailable))
 
   enum Problem extends KernelProblem derives CanEqual:

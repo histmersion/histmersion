@@ -169,6 +169,10 @@ object Worklist:
 
   def missing(id: Id): Problems = NonEmptyVector.one(Problem.Missing(id))
 
+  def queuedBy(requested: Creator): Creator = requested match
+    case Creator.Unattributed(surface) => Creator.Manual(Creator.Part.Known(surface))
+    case Creator.Manual(_) | Creator.Automated(_, _, _, _) | Creator.Unknown(_) => requested
+
   def checked(added: Added): Either[Problems, Added] =
     Text
       .checked(added.text)

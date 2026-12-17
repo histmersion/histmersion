@@ -4,6 +4,7 @@ package domain.catalogue.events
 import api.catalogue.events.{Event as WireEvent, EventsOperations}
 import api.kernel.time.Year as WireYear
 import domain.catalogue.places.{CatalogueState, Place, PlaceScopeService}
+import domain.kernel.creator.Creator
 import domain.kernel.grant.Granted
 import domain.kernel.principal.Principal
 import domain.kernel.time.Year
@@ -17,6 +18,8 @@ import java.time.{Clock, Instant, ZoneOffset}
 import java.util.Random
 
 final class EventsControllersSuite extends FunSuite:
+  private given Creator = Creator.Unattributed(Creator.Surface.Rest)
+
   private def event(id: Event.Id): Event = Event(
     id = id,
     label = Event.Label("catalogue event"),

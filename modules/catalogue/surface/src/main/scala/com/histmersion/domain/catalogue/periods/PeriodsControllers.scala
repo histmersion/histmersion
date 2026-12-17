@@ -10,7 +10,6 @@ import api.catalogue.periods.{
 import api.kernel.time.Year as WireYear
 import domain.kernel.creator.Creator
 import domain.kernel.grant.Granted
-import domain.kernel.principal.Principal
 import domain.kernel.problem.Problems
 import domain.kernel.time.Year
 import kernel.boundary.text.Show.shown
@@ -64,7 +63,7 @@ final class PeriodsControllers(
 
   def applySeed(replace: Option[PeriodsOperations.Replace])(using
       granted: Granted.CatalogueWrite
-  ): Either[Problems, WirePeriod.ImportResult] =
+  )(using Creator): Either[Problems, WirePeriod.ImportResult] =
     for
       document <- sources.seedDocument()
       dataset <- PeriodoDataset.parse(document, bounds)
@@ -89,7 +88,7 @@ final class PeriodsControllers(
       collections: Vector[PeriodsOperations.Collection],
       dataset: Option[WireDataset],
       body: PeriodsOperations.DatasetBody
-  )(using granted: Granted.CatalogueWrite): Either[Problems, WirePeriod.ImportResult] =
+  )(using granted: Granted.CatalogueWrite)(using Creator): Either[Problems, WirePeriod.ImportResult] =
     for
       parsed <- PeriodoDataset.parse(body, bounds)
       filtered = PeriodoDataset.only(
@@ -102,7 +101,7 @@ final class PeriodsControllers(
   def fetch(
       source: PeriodsOperations.Source,
       collections: Vector[PeriodsOperations.Collection]
-  )(using granted: Granted.CatalogueWrite): Either[Problems, WirePeriod.ImportResult] =
+  )(using granted: Granted.CatalogueWrite)(using Creator): Either[Problems, WirePeriod.ImportResult] =
     if source.shown.trim.toLowerCase(Locale.ROOT) != "periodo" then
       Left(NonEmptyVector.one(HistoricalPeriod.Problem.UnknownSource))
     else
@@ -128,14 +127,15 @@ final class PeriodsControllers(
       yield written
 
   private def write(dataset: PeriodoDataset, kind: Dataset)(using
-      granted: Granted.CatalogueWrite
+      granted: Granted.CatalogueWrite,
+      creator: Creator
   ): Either[Problems, WirePeriod.ImportResult] =
     val roots = !PeriodoDataset.curated(dataset)
     val ids = dataset.authorities.flatMap(authority => authority.id +: authority.periods.map(_.id))
     for
       placement <- periods.placement(ids)
       rows = PeriodoDataset.toPeriods(dataset, placement, roots)
-      written <- periods.write(rows, kind)(using creator(granted.principal))
+      written <- periods.write(rows, kind)(using creator)
       presets <- periods.presetCount
     yield WirePeriod.ImportResult(
       periods = WirePeriod.ImportResult.Periods.lift.carried(written),
@@ -149,11 +149,6 @@ final class PeriodsControllers(
     )
 
 object PeriodsControllers:
-  private def creator(principal: Principal): Creator = principal match
-    case Principal.Anonymous => Creator.Unattributed(Creator.Surface.Internal)
-    case Principal.Person(_) => Creator.Manual(Creator.Part.Unrecorded)
-    case Principal.Local     => Creator.Unattributed(Creator.Surface.Rest)
-
   private def bound(name: String, value: Option[WireYear]): Either[Problems, Option[Year]] =
     value match
       case None       => Right(None)

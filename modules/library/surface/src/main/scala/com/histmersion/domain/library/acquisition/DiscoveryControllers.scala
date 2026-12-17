@@ -71,7 +71,11 @@ final class DiscoveryControllers(discovery: Discovery, mirror: Retraction.Mirror
         )
       )
 
-  def references(asked: Requested.References)(using Granted.LibraryWrite): Either[Problems, Cited] =
+  def references(asked: Requested.References)(using
+      Granted.LibraryWrite
+  )(using
+      creator: Creator
+  ): Either[Problems, Cited] =
     discovery
       .references(Work.Written.lift.carried(asked.id), mode(asked.apply), creator)
       .map(found =>
@@ -98,7 +102,11 @@ final class DiscoveryControllers(discovery: Discovery, mirror: Retraction.Mirror
         )
       )
 
-  def followups(asked: Requested.Followups)(using Granted.LibraryWrite): Either[Problems, Citing] =
+  def followups(asked: Requested.Followups)(using
+      Granted.LibraryWrite
+  )(using
+      creator: Creator
+  ): Either[Problems, Citing] =
     year(asked.since).flatMap(since =>
       discovery
         .followups(
@@ -139,7 +147,11 @@ final class DiscoveryControllers(discovery: Discovery, mirror: Retraction.Mirror
         )
     )
 
-  def assess(asked: Requested.Assessment)(using Granted.LibraryWrite): Either[Problems, Assessed] =
+  def assess(asked: Requested.Assessment)(using
+      Granted.LibraryWrite
+  )(using
+      creator: Creator
+  ): Either[Problems, Assessed] =
     discovery
       .assess(
         Work.Written.lift.carried(asked.id),
@@ -159,8 +171,6 @@ final class DiscoveryControllers(discovery: Discovery, mirror: Retraction.Mirror
     mirror.update().map(mirrored)
 
 object DiscoveryControllers:
-  private[acquisition] def creator: Creator = Creator.Manual(Creator.Part.Unrecorded)
-
   private[acquisition] def assessed(found: Assessment): Assessed =
     Assessed(
       applied = found.applied.map(status),

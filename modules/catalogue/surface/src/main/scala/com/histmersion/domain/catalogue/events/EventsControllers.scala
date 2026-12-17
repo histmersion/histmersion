@@ -13,7 +13,6 @@ import domain.catalogue.gazetteer.RawText
 import domain.catalogue.places.{Place, PlaceScopeService}
 import domain.kernel.creator.Creator
 import domain.kernel.grant.Granted
-import domain.kernel.principal.Principal
 import domain.kernel.problem.Problems
 import domain.kernel.time.{Period, Year}
 import kernel.Newtype
@@ -168,7 +167,8 @@ final class EventsControllers(
     yield wireLeadPage(found)
 
   def put(input: (WireEvent.Id, WireEvent.Put))(using
-      granted: Granted.CatalogueWrite
+      granted: Granted.CatalogueWrite,
+      creator: Creator
   ): Either[Problems, WireEvent.Entry] =
     val (id, body) = input
     for
@@ -176,24 +176,26 @@ final class EventsControllers(
         scaleOf(asked).map(Event.Patch.Change.kept)
       )
       in <- putOf(Event.Id.lift.carried(id), body, scale)
-      entry <- events.put(Event.Id.lift.carried(id), in)(using creator(granted.principal))(using granted)
+      entry <- events.put(Event.Id.lift.carried(id), in)(using creator)(using granted)
     yield wireEntry(entry)
 
   def patch(input: (WireEvent.Id, WireEvent.Patch))(using
-      granted: Granted.CatalogueWrite
+      granted: Granted.CatalogueWrite,
+      creator: Creator
   ): Either[Problems, WireEvent.Entry] =
     val (id, body) = input
     for
       in <- patchOf(Event.Id.lift.carried(id), body)
-      entry <- events.patch(Event.Id.lift.carried(id), in)(using creator(granted.principal))(using granted)
+      entry <- events.patch(Event.Id.lift.carried(id), in)(using creator)(using granted)
     yield wireEntry(entry)
 
   def rename(input: (WireEvent.Id, WireEvent.RenameBody))(using
-      granted: Granted.CatalogueWrite
+      granted: Granted.CatalogueWrite,
+      creator: Creator
   ): Either[Problems, WireEvent.Renamed] =
     val (id, body) = input
     events
-      .rename(Event.Id.lift.carried(id), Event.Id.lift.carried(body.to))(using creator(granted.principal))(using
+      .rename(Event.Id.lift.carried(id), Event.Id.lift.carried(body.to))(using creator)(using
         granted
       )
       .map(renamed =>
@@ -205,45 +207,49 @@ final class EventsControllers(
         )
       )
 
-  def delete(id: WireEvent.Id)(using granted: Granted.CatalogueWrite): Either[Problems, WireEvent.Deleted] =
+  def delete(id: WireEvent.Id)(using
+      granted: Granted.CatalogueWrite,
+      creator: Creator
+  ): Either[Problems, WireEvent.Deleted] =
     events
-      .delete(Event.Id.lift.carried(id))(using creator(granted.principal))(using granted)
+      .delete(Event.Id.lift.carried(id))(using creator)(using granted)
       .map(gone =>
         WireEvent.Deleted(id = WireEvent.Id.lift.carried(gone), deleted = WireEvent.Deleted.Flag(literal = true))
       )
 
   def importJob(body: WireEvent.ImportRequest, writes: EventsControllers.Writes)(using
-      granted: Granted.CatalogueWrite
+      granted: Granted.CatalogueWrite,
+      creator: Creator
   ): Either[Problems, JobInfo] =
+    val _ = granted
     for
       request <- requestOf(body)
       _ <- writes.work.available(request.provider)
       info <- writes.work.known(request.provider)
-      job <- writes.runner.start(EventsJobRunner.Asked.Import(request, info.title))(using creator(granted.principal))
+      job <- writes.runner.start(EventsJobRunner.Asked.Import(request, info.title))(using creator)
     yield wireJob(job)
 
   def rederiveJob(body: WireEvent.RederiveRequest, writes: EventsControllers.Writes)(using
-      granted: Granted.CatalogueWrite
+      granted: Granted.CatalogueWrite,
+      creator: Creator
   ): Either[Problems, JobInfo] =
+    val _ = granted
     val request = rederiveRequestOf(body)
     for
       _ <- request.provider.fold[Either[Problems, Unit]](Right(()))(provider =>
         writes.work.known(provider).map(_ => ())
       )
-      job <- writes.runner.start(EventsJobRunner.Asked.Rederive(request))(using creator(granted.principal))
+      job <- writes.runner.start(EventsJobRunner.Asked.Rederive(request))(using creator)
     yield wireJob(job)
 
   def candidatesJob(body: WireEvent.CandidatesRequest, writes: EventsControllers.Writes)(using
-      granted: Granted.CatalogueWrite
+      granted: Granted.CatalogueWrite,
+      creator: Creator
   ): Either[Problems, JobInfo] =
+    val _ = granted
     writes.runner
-      .start(EventsJobRunner.Asked.Candidates(candidatesRequestOf(body)))(using creator(granted.principal))
+      .start(EventsJobRunner.Asked.Candidates(candidatesRequestOf(body)))(using creator)
       .map(wireJob)
-
-  private def creator(principal: Principal): Creator = principal match
-    case Principal.Anonymous => Creator.Unattributed(Creator.Surface.Internal)
-    case Principal.Person(_) => Creator.Manual(Creator.Part.Unrecorded)
-    case Principal.Local     => Creator.Unattributed(Creator.Surface.Rest)
 
   private def scaleOf(value: WireEvent.Scale): Either[Problems, Event.Patch.Change[Event.Scale]] =
     val text = value.shown.trim

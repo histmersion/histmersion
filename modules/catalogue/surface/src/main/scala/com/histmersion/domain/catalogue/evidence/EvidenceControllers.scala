@@ -13,7 +13,6 @@ import domain.catalogue.events.{Event, EventsControllers}
 import domain.catalogue.gazetteer.RawText
 import domain.kernel.creator.Creator
 import domain.kernel.grant.Granted
-import domain.kernel.principal.Principal
 import domain.kernel.problem.Problems
 import util.nonempty.NonEmptyVector
 import util.runtime.Live
@@ -42,18 +41,22 @@ final class EvidenceControllers(
   def show(id: WireAttestation.Id)(using granted: Granted.CatalogueRead): Either[Problems, WireAttestation] =
     attestations.get(Attestation.Id.lift.carried(id)).map(wireOf)
 
-  def put(body: WireAttestation.Add)(using granted: Granted.CatalogueWrite): Either[Problems, WireAttestation] =
+  def put(body: WireAttestation.Add)(using
+      granted: Granted.CatalogueWrite
+  )(using
+      creator: Creator
+  ): Either[Problems, WireAttestation] =
     for
       targetType <- targetTypeOf(body.targetType)
-      created <- attestations.add(addOf(body, targetType))(using creator(granted.principal))(using granted)
+      created <- attestations.add(addOf(body, targetType))(using creator)(using granted)
     yield wireOf(created)
 
   def patch(input: (WireAttestation.Id, PatchBody))(using
       granted: Granted.CatalogueWrite
-  ): Either[Problems, WireAttestation] =
+  )(using creator: Creator): Either[Problems, WireAttestation] =
     val (id, body) = input
     attestations
-      .patch(Attestation.Id.lift.carried(id), patchOf(body))(using creator(granted.principal))(using granted)
+      .patch(Attestation.Id.lift.carried(id), patchOf(body))(using creator)(using granted)
       .map(wireOf)
 
   def remove(id: WireAttestation.Id)(using granted: Granted.CatalogueWrite): Either[Problems, WireAttestation] =
@@ -61,12 +64,13 @@ final class EvidenceControllers(
 
   def linksQuery(input: EvidenceOperations.LinksInput)(using
       read: Granted.CatalogueRead,
-      write: Granted.CatalogueWrite
+      write: Granted.CatalogueWrite,
+      creator: Creator
   ): Either[Problems, WireEventLinks.Answer] =
     input._1 match
       case Some(id) =>
         links
-          .links(Event.Id.lift.carried(id))(using creator(write.principal))(using read, write)
+          .links(Event.Id.lift.carried(id))(using creator)(using read, write)
           .map(found => WireEventLinks.Answer(links = Some(wireLinks(found)), leads = None))
       case None => leadsQuery(input)
 
@@ -104,10 +108,11 @@ final class EvidenceControllers(
 
   def linksFor(id: EvidenceOperations.EventId)(using
       read: Granted.CatalogueRead,
-      write: Granted.CatalogueWrite
+      write: Granted.CatalogueWrite,
+      creator: Creator
   ): Either[Problems, WireEventLinks] =
     links
-      .links(Event.Id.lift.carried(id))(using creator(write.principal))(using read, write)
+      .links(Event.Id.lift.carried(id))(using creator)(using read, write)
       .map(wireLinks)
 
   def storedLinksFor(id: EvidenceOperations.EventId)(using
@@ -117,7 +122,8 @@ final class EvidenceControllers(
 
   def applyLinks(input: (EvidenceOperations.EventId, WireEventLinks.ApplyRequest))(using
       read: Granted.CatalogueRead,
-      write: Granted.CatalogueWrite
+      write: Granted.CatalogueWrite,
+      creator: Creator
   ): Either[Problems, WireEventLinks.ApplyResult] =
     val (id, body) = input
     val request = EventLinkService.Apply(
@@ -128,7 +134,7 @@ final class EvidenceControllers(
       reject = body.reject.getOrElse(Vector.empty).map(ck => Event.Citekey.lift.carried(ck))
     )
     links
-      .apply(Event.Id.lift.carried(id), request)(using creator(write.principal))(using read, write)
+      .apply(Event.Id.lift.carried(id), request)(using creator)(using read, write)
       .map(result =>
         WireEventLinks.ApplyResult(
           links = wireLinks(result.links),
@@ -246,8 +252,3 @@ final class EvidenceControllers(
     AttestationService.Limit.lifted(
       AttestationService.Limit.rawOf(wanted).max(1).min(AttestationService.Limit.rawOf(cap).max(1))
     )
-
-  private def creator(principal: Principal): Creator = principal match
-    case Principal.Anonymous => Creator.Unattributed(Creator.Surface.Internal)
-    case Principal.Person(_) => Creator.Manual(Creator.Part.Unrecorded)
-    case Principal.Local     => Creator.Unattributed(Creator.Surface.Rest)

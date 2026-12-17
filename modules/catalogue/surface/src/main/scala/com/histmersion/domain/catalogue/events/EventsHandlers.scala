@@ -3,10 +3,11 @@ package domain.catalogue.events
 
 import api.catalogue.events.Event as WireEvent
 import api.catalogue.events.EventsOperations
+import domain.kernel.creator.Creator
 import domain.kernel.principal.Principal
 import domain.kernel.problem.Problems
 import operations.grant.{Authorizer, Grant}
-import operations.registry.{Handlers, Presentation}
+import operations.registry.{Caller, Handlers, Presentation, RequestedCreator}
 import util.runtime.Live
 
 final class EventsHandlers(
@@ -16,6 +17,10 @@ final class EventsHandlers(
     presentation: Presentation[WireEvent.Entry] = Presentation.unchanged
 ) extends Handlers[EventsOperations]:
   def answer[I, O](operation: EventsOperations[I, O], input: I, principal: Principal): Either[Problems, O] =
+    answerFrom(operation, input, Caller.direct(principal))
+
+  override def answerFrom[I, O](operation: EventsOperations[I, O], input: I, caller: Caller): Either[Problems, O] =
+    val principal = caller.principal
     val current = controllers.current
     operation match
       case EventsOperations.Events =>
@@ -33,16 +38,51 @@ final class EventsHandlers(
       case EventsOperations.Leads =>
         authorizer.lend(Grant.CatalogueRead, principal)(current.leads(input)).flatten
       case EventsOperations.Put =>
-        authorizer.lend(Grant.CatalogueWrite, principal)(presentation.write(current.put(input))).flatten
+        RequestedCreator
+          .of(caller)
+          .flatMap(creator =>
+            given Creator = creator
+            authorizer.lend(Grant.CatalogueWrite, principal)(presentation.write(current.put(input))).flatten
+          )
       case EventsOperations.Patch =>
-        authorizer.lend(Grant.CatalogueWrite, principal)(presentation.write(current.patch(input))).flatten
+        RequestedCreator
+          .of(caller)
+          .flatMap(creator =>
+            given Creator = creator
+            authorizer.lend(Grant.CatalogueWrite, principal)(presentation.write(current.patch(input))).flatten
+          )
       case EventsOperations.Rename =>
-        authorizer.lend(Grant.CatalogueWrite, principal)(current.rename(input)).flatten
+        RequestedCreator
+          .of(caller)
+          .flatMap(creator =>
+            given Creator = creator
+            authorizer.lend(Grant.CatalogueWrite, principal)(current.rename(input)).flatten
+          )
       case EventsOperations.Delete =>
-        authorizer.lend(Grant.CatalogueWrite, principal)(current.delete(input)).flatten
+        RequestedCreator
+          .of(caller)
+          .flatMap(creator =>
+            given Creator = creator
+            authorizer.lend(Grant.CatalogueWrite, principal)(current.delete(input)).flatten
+          )
       case EventsOperations.Import =>
-        authorizer.lend(Grant.CatalogueWrite, principal)(current.importJob(input, writes)).flatten
+        RequestedCreator
+          .of(caller)
+          .flatMap(creator =>
+            given Creator = creator
+            authorizer.lend(Grant.CatalogueWrite, principal)(current.importJob(input, writes)).flatten
+          )
       case EventsOperations.Rederive =>
-        authorizer.lend(Grant.CatalogueWrite, principal)(current.rederiveJob(input, writes)).flatten
+        RequestedCreator
+          .of(caller)
+          .flatMap(creator =>
+            given Creator = creator
+            authorizer.lend(Grant.CatalogueWrite, principal)(current.rederiveJob(input, writes)).flatten
+          )
       case EventsOperations.Candidates =>
-        authorizer.lend(Grant.CatalogueWrite, principal)(current.candidatesJob(input, writes)).flatten
+        RequestedCreator
+          .of(caller)
+          .flatMap(creator =>
+            given Creator = creator
+            authorizer.lend(Grant.CatalogueWrite, principal)(current.candidatesJob(input, writes)).flatten
+          )

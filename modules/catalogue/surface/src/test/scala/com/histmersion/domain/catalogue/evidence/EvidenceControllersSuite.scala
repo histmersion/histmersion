@@ -6,6 +6,7 @@ import api.catalogue.evidence.{Attestation as WireAttestation, EvidenceOperation
 import domain.catalogue.events.{Event, EventsControllers, EventService}
 import domain.catalogue.evidence.passages.Passage
 import domain.catalogue.places.{CatalogueState, Place, PlaceScopeService}
+import domain.kernel.creator.Creator
 import domain.kernel.grant.Granted
 import domain.kernel.principal.Principal
 import util.database.SharedState
@@ -19,6 +20,7 @@ import java.time.{Clock, Instant, ZoneOffset}
 import java.util.Random
 
 final class EvidenceControllersSuite extends FunSuite:
+  private given Creator = Creator.Unattributed(Creator.Surface.Rest)
   private def proximity: EventService.Proximity = EventService.Proximity(
     linksKm = EventService.Tolerance.Km.lifted(150.0),
     linksYears = EventService.Tolerance.Years.lifted(100L),

@@ -11,7 +11,6 @@ import api.personal.{
   Target as WireTarget,
   UnreadPage as WireUnreadPage
 }
-import domain.kernel.creator.Creator
 import domain.kernel.entity.Id
 import domain.kernel.geo.{Latitude, Longitude}
 import domain.kernel.grant.Granted
@@ -126,13 +125,14 @@ final class MarksControllers(
       .flatMap(owner => notes.find(owner, Id.lift[Note].carried(id)))
       .map(listed => wire(listed.record, listed.shown.target, listed.shown.title))
 
-  def addNote(request: WireNote.New)(using granted: Granted.PersonalWrite): Either[Problems, WireNote] =
+  def addNote(request: WireNote.New, caller: Caller)(using granted: Granted.PersonalWrite): Either[Problems, WireNote] =
     for
       owner <- Personal.Owner.of(granted.principal)
       target <- target(request.target)
       body <- Note.Written.lift.carried(request.text).tidied(noteLength.current)
       added = NoteService.Added(target = target, body = body, shown = request.title.map(Target.Label.lift.carried(_)))
-      note <- notes.add(owner, added, manual)
+      creator <- RequestedCreator.of(caller)
+      note <- notes.add(owner, added, creator)
     yield wire(note, note.target, note.shown)
 
   def editNote(id: WireNote.Id, edit: WireNote.Edit)(using granted: Granted.PersonalWrite): Either[Problems, WireNote] =
@@ -200,8 +200,6 @@ final class MarksControllers(
       .map(bookmark => wire(bookmark, bookmark.target, bookmark.shown))
 
 object MarksControllers:
-  private def manual: Creator = Creator.Manual(Creator.Part.Unrecorded)
-
   private def counter(marked: Seen.Marked): WireSeen.Counter =
     WireSeen.Counter(
       key = WireSeen.Board.lift.carried(marked.window.board),

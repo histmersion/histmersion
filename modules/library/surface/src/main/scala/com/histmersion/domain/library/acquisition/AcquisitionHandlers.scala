@@ -1,17 +1,25 @@
-package com.histmersion.domain.library.acquisition
+package com.histmersion
+package domain.library.acquisition
 
-import com.histmersion.api.library.acquisition.AcquisitionOperations
-import com.histmersion.domain.kernel.principal.Principal
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.operations.grant.{Authorizer, Grant}
-import com.histmersion.operations.registry.Handlers
+import api.library.acquisition.AcquisitionOperations
+import domain.kernel.principal.Principal
+import domain.kernel.problem.Problems
+import operations.grant.{Authorizer, Grant}
+import operations.registry.{Caller, Handlers, RequestedCreator}
 
 final class AcquisitionHandlers(controllers: AcquisitionControllers, authorizer: Authorizer)
     extends Handlers[AcquisitionOperations]:
   def answer[I, O](operation: AcquisitionOperations[I, O], input: I, principal: Principal): Either[Problems, O] =
+    answerFrom(operation, input, Caller.direct(principal))
+
+  override def answerFrom[I, O](operation: AcquisitionOperations[I, O], input: I, caller: Caller): Either[Problems, O] =
+    val principal = caller.principal
     operation match
       case AcquisitionOperations.List => authorizer.lend(Grant.LibraryRead, principal)(controllers.list(input)).flatten
-      case AcquisitionOperations.Add  => authorizer.lend(Grant.LibraryWrite, principal)(controllers.add(input)).flatten
+      case AcquisitionOperations.Add  =>
+        RequestedCreator
+          .of(caller)
+          .flatMap(creator => authorizer.lend(Grant.LibraryWrite, principal)(controllers.add(input, creator)).flatten)
       case AcquisitionOperations.Edit =>
         authorizer.lend(Grant.LibraryWrite, principal)(controllers.edit(input._1, input._2)).flatten
       case AcquisitionOperations.Remove =>

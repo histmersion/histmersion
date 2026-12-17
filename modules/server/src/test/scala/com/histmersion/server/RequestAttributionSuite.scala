@@ -185,3 +185,55 @@ final class RequestAttributionSuite extends FunSuite:
       stored.versions.map(_.version.creator),
       Vector(Creator.Manual(Creator.Part.Known(Creator.Surface.Cli)))
     )
+
+  private def creationIn(answer: String): Option[String] =
+    "\"creator\"\\s*:\\s*\\{[^}]*\\}".r.findFirstIn(answer).map(_.replaceAll("\\s", ""))
+
+  test("a queue addition without a named creator is by hand on its surface; a named one is automated"):
+    def queued(creation: Option[String]): Sent =
+      Sent(
+        method = Method.POST,
+        path = "/api/queue/acquire",
+        body = """{"text":"Get 10.5555/zq.attributed"}""",
+        creation
+      )
+    val (answers, _) = sources(send =>
+      Vector(
+        send(queued(None)),
+        send(queued(Some("""{"via":"cli"}"""))),
+        send(queued(Some("""{"via":"web"}"""))),
+        send(queued(Some("""{"via":"cli","createdBy":{"plugin":"fixture","workflow":"enrich"}}""")))
+      )
+    )
+    assertEquals(answers.map(_._1), Vector.fill(4)(200), answers.mkString("\n"))
+    val creations = answers.map(answer => creationIn(answer._2).getOrElse(fail(answer._2)))
+    assert(creations(0).contains("\"kind\":\"manual\"") && creations(0).contains("\"surface\":\"rest\""), creations(0))
+    assert(creations(1).contains("\"kind\":\"manual\"") && creations(1).contains("\"surface\":\"cli\""), creations(1))
+    assert(creations(2).contains("\"kind\":\"manual\"") && creations(2).contains("\"surface\":\"web\""), creations(2))
+    assert(
+      creations(3).contains("\"kind\":\"automated\"") && creations(3).contains("\"plugin\":\"fixture\""),
+      creations(3)
+    )
+
+  test("an event put from the CLI is the person's by the CLI, and from plain REST unattributed"):
+    def put(id: String, creation: Option[String]): Sent =
+      Sent(
+        method = Method.PUT,
+        path = s"/api/events/$id",
+        body = """{"label":"A Zq event","kind":"event","timeSpan":{"notBefore":-900,"notAfter":-800}}""",
+        creation = creation
+      )
+    def shown(id: String): Sent = Sent(method = Method.GET, path = s"/api/events/$id", body = "", creation = None)
+    val (answers, _) = sources(send =>
+      Vector(
+        send(put("zq_cli_event", Some("""{"via":"cli"}"""))),
+        send(put("zq_rest_event", None)),
+        send(shown("zq_cli_event")),
+        send(shown("zq_rest_event"))
+      )
+    )
+    assertEquals(answers.map(_._1), Vector(200, 200, 200, 200), answers.mkString("\n"))
+    val cli = creationIn(answers(2)._2).getOrElse(fail(answers(2)._2))
+    val rest = creationIn(answers(3)._2).getOrElse(fail(answers(3)._2))
+    assert(cli.contains("\"kind\":\"manual\"") && cli.contains("\"surface\":\"cli\""), cli)
+    assert(rest.contains("\"kind\":\"unattributed\"") && rest.contains("\"surface\":\"rest\""), rest)

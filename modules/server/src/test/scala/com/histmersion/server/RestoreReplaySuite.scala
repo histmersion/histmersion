@@ -158,7 +158,10 @@ final class RestoreReplaySuite extends FunSuite:
                         JobsControllers.info
                       )
                       val result = controllers
-                        .restore(WireMaintenance.Restore(WireBackup.File.lift.carried(archive.file), None))
+                        .restore(
+                          WireMaintenance.Restore(WireBackup.File.lift.carried(archive.file), None),
+                          Creator.Unattributed(Creator.Surface.Rest)
+                        )
                         .fold(problems => fail(problems.toString), identity)
                       assertEquals(result.schemaVersion, WireMaintenance.Version.lift.carried(version))
                       assertEquals(TestDatabase.contents(targetSettings, excluded), before)

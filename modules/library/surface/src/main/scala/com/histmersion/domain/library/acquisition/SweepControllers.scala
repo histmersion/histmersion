@@ -2,6 +2,7 @@ package com.histmersion
 package domain.library.acquisition
 
 import api.library.acquisition.{Candidate as WireCandidate, Rechecked, Swept, Worklist as WireWorklist}
+import domain.kernel.creator.Creator
 import domain.kernel.grant.Granted
 import domain.kernel.problem.Problems
 import kernel.Newtype
@@ -12,13 +13,13 @@ import io.github.iltotore.iron.constraint.any.Pure
 import scala.caps.SharedCapability
 
 final class SweepControllers(sweeping: Sweeping) extends SharedCapability:
-  def run(input: Swept.Asked)(using Granted.LibraryWrite): Either[Problems, Swept] =
+  def run(input: Swept.Asked, creator: Creator)(using Granted.LibraryWrite): Either[Problems, Swept] =
     input.goal.toRight(NonEmptyVector.one(Sweeping.Problem.GoalRequired)).flatMap { goal =>
       sweeping
         .sweep(
           Worklist.Goal.lift.carried(goal),
           if input.dryRun.contains(Rechecked.DryRun(literal = true)) then Recheck.Mode.DryRun else Recheck.Mode.Apply,
-          DiscoveryControllers.creator
+          creator
         )
         .map { report =>
           Swept(

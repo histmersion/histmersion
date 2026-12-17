@@ -5,6 +5,7 @@ import api.catalogue.places.{Place as WirePlace, PlacesOperations}
 import api.kernel.time.Year as WireYear
 import domain.catalogue.events.{Event, EventService}
 import domain.catalogue.gazetteer.GazetteerService
+import domain.kernel.creator.Creator
 import domain.kernel.entity.Id
 import domain.kernel.grant.Granted
 import domain.kernel.principal.{Principal, User}
@@ -19,6 +20,7 @@ import munit.FunSuite
 import java.time.Instant
 
 final class PlacesControllersSuite extends FunSuite:
+  private given Creator = Creator.Unattributed(Creator.Surface.Rest)
   private def refinementRequest: WirePlace.RefineBody = WirePlace.RefineBody(
     dryRun = None,
     refresh = None,

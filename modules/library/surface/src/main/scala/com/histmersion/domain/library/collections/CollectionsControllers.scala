@@ -38,7 +38,9 @@ final class CollectionsControllers(collections: Collections, sources: SourceServ
   def auditLocal(snapshot: Wire.Snapshot): Either[Problems, Wire.Audit] =
     collections.auditItems(snapshot.items.map(provided)).map(audited)
 
-  def receive(asked: Wire.Receive)(using Granted.LibraryWrite): Either[Problems, Wire.Imported] =
+  def receive(
+      asked: Wire.Receive
+  )(using Granted.LibraryWrite)(using creator: Creator): Either[Problems, Wire.Imported] =
     for
       citekey <- asked.citekey.fold[Either[Problems, Option[Citekey]]](Right(None))(key => parsed(key).map(Some(_)))
       found <- collections.receive(provided(asked.item), citekey, creator)
@@ -79,7 +81,9 @@ final class CollectionsControllers(collections: Collections, sources: SourceServ
       }
     )
 
-  def updateAll(name: Wire.Name, asked: Wire.Apply)(using Granted.LibraryWrite): Either[Problems, Wire.UpdateAll] =
+  def updateAll(name: Wire.Name, asked: Wire.Apply)(using
+      Granted.LibraryWrite
+  )(using creator: Creator): Either[Problems, Wire.UpdateAll] =
     collections.updateAll(Collection.Name.lift.carried(name), mode(asked.apply), creator).map { found =>
       Wire.UpdateAll(
         found.map(row =>
@@ -125,7 +129,9 @@ final class CollectionsControllers(collections: Collections, sources: SourceServ
       )
       .map(found => Wire.Search(found.entries.map(entry), Wire.Count.lift.carried(found.total)))
 
-  def imported(name: Wire.Name, asked: Wire.Import)(using Granted.LibraryWrite): Either[Problems, Wire.Imported] =
+  def imported(name: Wire.Name, asked: Wire.Import)(using
+      Granted.LibraryWrite
+  )(using creator: Creator): Either[Problems, Wire.Imported] =
     for
       citekey <- asked.citekey.fold[Either[Problems, Option[Citekey]]](Right(None))(key => parsed(key).map(Some(_)))
       found <- collections.importItem(
@@ -149,7 +155,9 @@ final class CollectionsControllers(collections: Collections, sources: SourceServ
     found.problems.map(answers.wire)
   )
 
-  def link(name: Wire.Name, asked: Wire.Link)(using Granted.LibraryWrite): Either[Problems, Wire.Linked] =
+  def link(name: Wire.Name, asked: Wire.Link)(using
+      Granted.LibraryWrite
+  )(using creator: Creator): Either[Problems, Wire.Linked] =
     parsed(asked.citekey)
       .flatMap(key =>
         collections.link(Collection.Name.lift.carried(name), key, Collection.Id.lift.carried(asked.id), creator)
@@ -158,7 +166,9 @@ final class CollectionsControllers(collections: Collections, sources: SourceServ
         Wire.Linked(WireCitekey.lift.carried(source.citekey), asked.id, Wire.Text.lift.carried(source.title))
       )
 
-  def push(name: Wire.Name, asked: Wire.Push)(using Granted.LibraryWrite): Either[Problems, Wire.Pushed] =
+  def push(name: Wire.Name, asked: Wire.Push)(using
+      Granted.LibraryWrite
+  )(using creator: Creator): Either[Problems, Wire.Pushed] =
     parsed(asked.citekey)
       .flatMap(key =>
         collections.push(
@@ -177,7 +187,9 @@ final class CollectionsControllers(collections: Collections, sources: SourceServ
         )
       )
 
-  def update(name: Wire.Name, asked: Wire.Update)(using Granted.LibraryWrite): Either[Problems, Wire.Updated] =
+  def update(name: Wire.Name, asked: Wire.Update)(using
+      Granted.LibraryWrite
+  )(using creator: Creator): Either[Problems, Wire.Updated] =
     parsed(asked.citekey)
       .flatMap(key => collections.update(Collection.Name.lift.carried(name), key, creator))
       .map(found =>
@@ -189,7 +201,9 @@ final class CollectionsControllers(collections: Collections, sources: SourceServ
         )
       )
 
-  def set(name: Wire.Name, asked: Wire.SetFields)(using Granted.LibraryWrite): Either[Problems, Wire.SetDone] =
+  def set(name: Wire.Name, asked: Wire.SetFields)(using
+      Granted.LibraryWrite
+  )(using creator: Creator): Either[Problems, Wire.SetDone] =
     collections
       .set(
         Collection.Name.lift.carried(name),
@@ -233,7 +247,9 @@ final class CollectionsControllers(collections: Collections, sources: SourceServ
       isbn <- sources.isbn(source.citekey)
     yield exported(source, None, isbn)
 
-  def recorded(asked: Wire.CalibrePush)(using Granted.LibraryWrite): Either[Problems, Wire.Recorded] =
+  def recorded(
+      asked: Wire.CalibrePush
+  )(using Granted.LibraryWrite)(using creator: Creator): Either[Problems, Wire.Recorded] =
     parsed(asked.citekey)
       .flatMap(key =>
         sources.patch(
@@ -250,7 +266,9 @@ final class CollectionsControllers(collections: Collections, sources: SourceServ
         )
       )
 
-  def sync(name: Wire.Name, asked: Wire.Apply)(using Granted.LibraryWrite): Either[Problems, Wire.Sync] =
+  def sync(name: Wire.Name, asked: Wire.Apply)(using
+      Granted.LibraryWrite
+  )(using creator: Creator): Either[Problems, Wire.Sync] =
     collections
       .sync(
         Collection.Name.lift.carried(name),
@@ -284,7 +302,9 @@ final class CollectionsControllers(collections: Collections, sources: SourceServ
   def archiveInfo(id: Wire.Id): Either[Problems, Archive.Item] =
     collections.item(Collection.Name.archive, Collection.Id.lift.carried(id)).map(archive)
 
-  def archiveImport(asked: Archive.Import)(using Granted.LibraryWrite): Either[Problems, Ingested] =
+  def archiveImport(
+      asked: Archive.Import
+  )(using Granted.LibraryWrite)(using creator: Creator): Either[Problems, Ingested] =
     for
       citekey <- asked.citekey.fold[Either[Problems, Option[Citekey]]](Right(None))(key => parsed(key).map(Some(_)))
       found <- collections.importItem(
@@ -381,7 +401,6 @@ object CollectionsControllers:
     metadata.year.map(WireYear.lift.carried(_))
   )
 
-  private def creator: Creator = Creator.Manual(Creator.Part.Unrecorded)
   private def mode(flag: Option[Wire.Flag]): Collection.Mode =
     if flag.contains(Wire.Flag(literal = true)) then Collection.Mode.Apply else Collection.Mode.Preview
   private def flag(value: Boolean): Wire.Flag = if value then Wire.Flag(literal = true) else Wire.Flag(literal = false)

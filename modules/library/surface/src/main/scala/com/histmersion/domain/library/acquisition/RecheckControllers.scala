@@ -3,6 +3,7 @@ package domain.library.acquisition
 
 import api.jobs.{JobDetail, JobInfo}
 import api.library.acquisition.{Candidate as WireCandidate, Discovered, Rechecked, Worklist as WireWorklist}
+import domain.kernel.creator.Creator
 import domain.kernel.grant.Granted
 import domain.kernel.problem.Problems
 import kernel.Newtype
@@ -29,7 +30,7 @@ final class RecheckControllers(rechecking: Rechecking, clock: Clock, info: Job -
     )).toRight(NonEmptyVector.one(Rechecking.Problem.Unreadable))
   }
 
-  def run(input: Rechecked.Asked)(using Granted.LibraryWrite): Either[Problems, Rechecked] =
+  def run(input: Rechecked.Asked, creator: Creator)(using Granted.LibraryWrite): Either[Problems, Rechecked] =
     val asked = Recheck.Asked(
       mode =
         if input.dryRun.contains(Rechecked.DryRun(literal = true)) then Recheck.Mode.DryRun else Recheck.Mode.Apply,
@@ -50,7 +51,7 @@ final class RecheckControllers(rechecking: Rechecking, clock: Clock, info: Job -
     rechecking
       .run(
         asked,
-        DiscoveryControllers.creator,
+        creator,
         count =>
           Job.Detail.lift.carried(
             Rechecked.Document.of(

@@ -24,9 +24,9 @@ final class MaintenanceControllers(
     answers: Answers,
     renderJob: Job -> JobInfo
 ) extends SharedCapability:
-  private def creator: Creator = Creator.Manual(Creator.Part.Unrecorded)
-
-  def restore(input: WireMaintenance.Restore)(using Granted.SettingsWrite): Either[Problems, WireMaintenance.Restored] =
+  def restore(input: WireMaintenance.Restore, creator: Creator)(using
+      Granted.SettingsWrite
+  ): Either[Problems, WireMaintenance.Restored] =
     for
       file <- Backup.File
         .from(Backup.Raw.lift.carried(input.file))
@@ -48,10 +48,10 @@ final class MaintenanceControllers(
       )
       .transform
 
-  def vacuum(input: WireMaintenance.Vacuum)(using Granted.SettingsWrite): Either[Problems, JobInfo] =
+  def vacuum(input: WireMaintenance.Vacuum, creator: Creator)(using Granted.SettingsWrite): Either[Problems, JobInfo] =
     vacuumJobs.start(input, settings.current.tables, creator).map(renderJob)
 
-  def reindex(after: Option[WireMaintenance.After], limit: Option[WireMaintenance.Limit])(using
+  def reindex(after: Option[WireMaintenance.After], limit: Option[WireMaintenance.Limit], creator: Creator)(using
       Granted.SettingsWrite
   ): Either[Problems, WireMaintenance.Reindexed] =
     service

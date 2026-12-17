@@ -25,7 +25,7 @@ final class BundleImportControllers(
 ) extends SharedCapability:
   private val encoding = MergeEncoding(answers)
 
-  def imported(asked: WireMerge.Imported.Request)(using
+  def imported(asked: WireMerge.Imported.Request, creator: Creator)(using
       Granted.SettingsWrite,
       Granted.SettingsRead
   ): Either[Problems, WireMerge.Imported] =
@@ -36,34 +36,40 @@ final class BundleImportControllers(
             .parsed(digest)
             .left
             .map(_ => NonEmptyVector.one(MergeControllers.Refused.InvalidDigest))
-            .flatMap(value => bundles.download(value)(input => run(input, selected, asked.dryRun)))
+            .flatMap(value => bundles.download(value)(input => run(input, selected, asked.dryRun, creator)))
         case (None, Some(archive)) =>
           WireMerge.Imported.Archive
             .decoded(archive)
             .toRight(NonEmptyVector.one(MergeControllers.Refused.ArchiveEncoding))
-            .flatMap(bytes => streamed(SharedState(Some(bytes)), selected, asked.dryRun))
+            .flatMap(bytes => streamed(SharedState(Some(bytes)), selected, asked.dryRun, creator))
         case (None, None) | (Some(_), Some(_)) => Left(NonEmptyVector.one(MergeControllers.Refused.ImportChoice))
     }
 
   private def streamed(
       pending: SharedState[Option[Vector[Byte]]],
       selected: Resolution,
-      dryRun: Option[WireMerge.Imported.DryRun]
+      dryRun: Option[WireMerge.Imported.DryRun],
+      creator: Creator
   )(using
       Granted.SettingsWrite
   ): Either[Problems, WireMerge.Imported] =
     val input = new Bundle.Input:
       def next(): Either[Problems, Option[Vector[Byte]]] = pending.atomically(Right(pending.getAndSet(None)))
-    run(input, selected, dryRun)
+    run(input, selected, dryRun, creator)
 
-  def direct(dryRun: Option[WireMerge.Imported.DryRun], request: Request^)(using
+  def direct(dryRun: Option[WireMerge.Imported.DryRun], request: Request^, creator: Creator)(using
       Granted.SettingsWrite
   ): Either[Problems, WireMerge.Imported] =
     val input = new Bundle.Input:
       def next(): Either[Problems, Option[Vector[Byte]]] = request.next()
-    run(input, Resolution.empty, dryRun)
+    run(input, Resolution.empty, dryRun, creator)
 
-  private def run(input: Bundle.Input^, selected: Resolution, dryRun: Option[WireMerge.Imported.DryRun])(using
+  private def run(
+      input: Bundle.Input^,
+      selected: Resolution,
+      dryRun: Option[WireMerge.Imported.DryRun],
+      creator: Creator
+  )(using
       Granted.SettingsWrite
   ): Either[Problems, WireMerge.Imported] =
     val preview = BundleImportControllers.Preview.selected(dryRun)
@@ -73,7 +79,7 @@ final class BundleImportControllers(
         MergePlans.Resolutions(selected.resolve, selected.editions, selected.bundle),
         settings.current,
         preview,
-        Creator.Manual(Creator.Part.Unrecorded)
+        creator
       )
       .map { result =>
         val plan = encoding.plan(result.plan, selected)

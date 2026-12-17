@@ -12,7 +12,7 @@ trait Handlers[Op[_, _]] extends SharedCapability:
   def answer[I, O](operation: Op[I, O], input: I, principal: Principal): Either[Problems, O]
   def answerFrom[I, O](operation: Op[I, O], input: I, caller: Caller): Either[Problems, O] =
     answer(operation, input, caller.principal)
-  def receive[I, O](operation: Op[I, O], input: I, principal: Principal, request: Request^): Either[Problems, O] =
+  def receive[I, O](operation: Op[I, O], input: I, caller: Caller, request: Request^): Either[Problems, O] =
     throw UnsupportedOperationException("the operation declares no streamed request")
 
   def streamChunkSize: Response.ChunkSize =
@@ -32,10 +32,10 @@ object Handlers:
       override def receive[I, O](
           operation: Op[I, O],
           input: I,
-          principal: Principal,
+          caller: Caller,
           request: Request^
       ): Either[Problems, O] =
-        admission(catalogue.operation(operation).id)(handlers.receive(operation, input, principal, request))
+        admission(catalogue.operation(operation).id)(handlers.receive(operation, input, caller, request))
 
       override def streamChunkSize: Response.ChunkSize = handlers.streamChunkSize
 

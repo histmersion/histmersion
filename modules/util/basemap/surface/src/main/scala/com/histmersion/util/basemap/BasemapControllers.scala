@@ -6,7 +6,6 @@ import api.jobs.{JobDetail, JobInfo}
 import api.kernel.problem.Problem as WireProblem
 import domain.kernel.creator.Creator
 import domain.kernel.grant.Granted
-import domain.kernel.principal.Principal
 import domain.kernel.problem.Problems
 import kernel.boundary.text.Show.shown
 import util.jobs.{Job, JobService}
@@ -35,7 +34,7 @@ final class BasemapControllers(
 
   def fetch(input: (WireBasemap.LayerWire, WireBasemap.DryRun))(using
       Granted.SettingsWrite
-  ): Either[Problems, JobInfo] =
+  )(using Creator): Either[Problems, JobInfo] =
     fetch(
       WireBasemap.FetchQuery(
         layer = input._1,
@@ -50,7 +49,8 @@ final class BasemapControllers(
 
   def fetch(input: WireBasemap.FetchQuery)(using
       granted: Granted.SettingsWrite
-  ): Either[Problems, JobInfo] =
+  )(using creator: Creator): Either[Problems, JobInfo] =
+    val _ = granted
     val query = queryOf(input)
     basemap.plan(query) match
       case Left(problems) => Left(problems)
@@ -82,7 +82,7 @@ final class BasemapControllers(
           for job <- runner.start(
               jobs.create(
                 kind = Basemap.jobKind.kind,
-                creator = creator(granted.principal),
+                creator = creator,
                 detail = Some(Job.Detail.lift.carried(Note.lifted(writeToString(detail)(using detailCodec))))
               )
             )
@@ -275,11 +275,6 @@ object BasemapControllers:
     }
     buffer.flip()
     buffer
-
-  private def creator(principal: Principal): Creator = principal match
-    case Principal.Anonymous => Creator.Unattributed(Creator.Surface.Internal)
-    case Principal.Person(_) => Creator.Manual(Creator.Part.Unrecorded)
-    case Principal.Local     => Creator.Unattributed(Creator.Surface.Rest)
 
   private def info(job: Job): JobInfo =
     JobInfo(

@@ -8,7 +8,6 @@ import domain.catalogue.events.EventsControllers
 import domain.catalogue.places.refinement.SiteType
 import domain.kernel.creator.Creator
 import domain.kernel.grant.Granted
-import domain.kernel.principal.Principal
 import domain.kernel.problem.Problems
 import domain.kernel.time.Year
 import kernel.Newtype
@@ -113,7 +112,11 @@ final class PlacesControllers(
   ): Either[Problems, Vector[WirePlace.Override]] =
     places.overrides(place.map(value => Place.Id.lift.carried(value))).map(_.map(wireOverride))
 
-  def addPlace(body: WirePlace.AddBody)(using granted: Granted.CatalogueWrite): Either[Problems, WirePlace.Summary] =
+  def addPlace(body: WirePlace.AddBody)(using
+      granted: Granted.CatalogueWrite
+  )(using
+      creator: Creator
+  ): Either[Problems, WirePlace.Summary] =
     for
       label <- text(name = "label", raw = body.label.shown)
       kind <- kindOf(body.kind)
@@ -138,7 +141,7 @@ final class PlacesControllers(
           lang = lang,
           period = period
         )
-      )(using creator(granted.principal))(using granted)
+      )(using creator)(using granted)
     yield wireSummary(added)
 
   def nameAdd(id: WirePlace.Id, body: WirePlace.NameBody)(using
@@ -160,7 +163,8 @@ final class PlacesControllers(
     yield wireNameChanged(changed)
 
   def setOverride(id: WirePlace.Id, body: WirePlace.OverrideBody)(using
-      granted: Granted.CatalogueWrite
+      granted: Granted.CatalogueWrite,
+      creator: Creator
   ): Either[Problems, WirePlace.OverrideChanged] =
     for
       kind <- optional(body.kind, kindOf)
@@ -189,7 +193,7 @@ final class PlacesControllers(
       reason <- reasonOf(body.reason)
       reset = body.reset.exists(_.shown == "true")
       edit <- editOf(kind, period, point, reason, reset)
-      changed <- places.setOverride(Place.Id.lift.carried(id), edit)(using creator(granted.principal))(using granted)
+      changed <- places.setOverride(Place.Id.lift.carried(id), edit)(using creator)(using granted)
     yield wireOverrideChanged(changed)
 
   def merge(id: WirePlace.Id, body: WirePlace.MergeBody)(using
@@ -218,7 +222,8 @@ final class PlacesControllers(
     yield wireRenamed(renamed)
 
   def refineSiteTypes(body: WirePlace.RefineBody)(using
-      granted: Granted.CatalogueWrite
+      granted: Granted.CatalogueWrite,
+      creator: Creator
   ): Either[Problems, JobInfo] =
     val apply = if body.dryRun.exists(_.shown == "true") then SiteType.Apply.DryRun else SiteType.Apply.Apply
     for started <- refinement.start(
@@ -226,7 +231,8 @@ final class PlacesControllers(
           apply = apply,
           refresh = if body.refresh.exists(_.shown == "true") then SiteType.Refresh.Refresh else SiteType.Refresh.Reuse,
           limit = body.limit.flatMap(limit => SiteType.Limit.lift.parsed(limit).toOption)
-        )
+        ),
+        creator
       )
     yield EventsControllers.wireJob(started)
 
@@ -274,11 +280,6 @@ object PlacesControllers:
   private def LangShape = "^[a-z]{2,3}(-[a-z0-9]{2,8})*$".r
   private def MaxName = 200
   private def MaxReason = 500
-
-  private def creator(principal: Principal): Creator = principal match
-    case Principal.Anonymous => Creator.Unattributed(Creator.Surface.Internal)
-    case Principal.Person(_) => Creator.Manual(Creator.Part.Unrecorded)
-    case Principal.Local     => Creator.Unattributed(Creator.Surface.Rest)
 
   private def editOf(
       kind: Option[Place.Kind],

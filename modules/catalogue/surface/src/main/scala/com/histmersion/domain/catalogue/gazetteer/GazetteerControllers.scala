@@ -8,7 +8,6 @@ import api.kernel.time.Year as WireYear
 import domain.catalogue.places.Place
 import domain.kernel.creator.Creator
 import domain.kernel.grant.Granted
-import domain.kernel.principal.Principal
 import domain.kernel.problem.Problems
 import kernel.boundary.text.Show.shown
 import util.jobs.{Job, JobService}
@@ -39,7 +38,11 @@ final class GazetteerControllers(
       registered <- contributions.sources
     yield stored.map(wireSource) ++ registered.map(wireContribution)
 
-  def init(fetch: Option[WireGazetteer.Fetch])(using granted: Granted.CatalogueWrite): Either[Problems, JobInfo] =
+  def init(fetch: Option[WireGazetteer.Fetch])(using
+      granted: Granted.CatalogueWrite,
+      creator: Creator
+  ): Either[Problems, JobInfo] =
+    val _ = granted
     contributions.sources.flatMap { registered =>
       val wanted =
         if fetch.exists(value => value.shown == "true") then
@@ -55,12 +58,14 @@ final class GazetteerControllers(
           check = InitPlan.Check.lift.carried(GazetteerService.LoadApply.Applies.lifted(raw = false))
         ),
         about = None
-      )(using creator(granted.principal))
+      )(using creator)
     }
 
   def load(source: WireGazetteer.Source, apply: Option[WireGazetteer.Apply])(using
-      granted: Granted.CatalogueWrite
+      granted: Granted.CatalogueWrite,
+      creator: Creator
   ): Either[Problems, JobInfo] =
+    val _ = granted
     kindOf(source).flatMap { kind =>
       val name = Gazetteer.Kind.Wire.rawOf(Gazetteer.Kind.wireOf(kind))
       val dry = !apply.exists(value => value.shown == "true")
@@ -73,10 +78,14 @@ final class GazetteerControllers(
           check = InitPlan.Check.lift.carried(GazetteerService.LoadApply.Applies.lifted(dry))
         ),
         about = None
-      )(using creator(granted.principal))
+      )(using creator)
     }
 
-  def fetch(source: WireGazetteer.Source)(using granted: Granted.CatalogueWrite): Either[Problems, JobInfo] =
+  def fetch(source: WireGazetteer.Source)(using
+      granted: Granted.CatalogueWrite,
+      creator: Creator
+  ): Either[Problems, JobInfo] =
+    val _ = granted
     contributions.sources.flatMap { registered =>
       val selected = if registered.exists(_.key.shown == source.shown) then Right(source.shown)
       else kindOf(source).map(kind => Gazetteer.Kind.Wire.rawOf(Gazetteer.Kind.wireOf(kind)))
@@ -90,7 +99,7 @@ final class GazetteerControllers(
             check = InitPlan.Check.lift.carried(GazetteerService.LoadApply.Applies.lifted(raw = false))
           ),
           about = Some(s"fetch $name")
-        )(using creator(granted.principal))
+        )(using creator)
       }
     }
 
@@ -112,7 +121,7 @@ final class GazetteerControllers(
       batch: Option[WireGazetteer.Batch],
       dataset: Option[WireGazetteer.Dataset],
       document: GazetteerOperations.Document
-  )(using granted: Granted.CatalogueWrite): Either[Problems, WireGazetteer.ImportResult] =
+  )(using granted: Granted.CatalogueWrite, creator: Creator): Either[Problems, WireGazetteer.ImportResult] =
     val defaultKind = kind
       .map(value => value.shown.trim.toLowerCase(Locale.ROOT))
       .filter(k => Place.Kind.known.contains(k))
@@ -149,7 +158,7 @@ final class GazetteerControllers(
           acc
             .flatMap(sum =>
               gazetteer
-                .importText(None, which, group)(using creator(granted.principal))
+                .importText(None, which, group)(using creator)
                 .map(part => add(sum = sum, part = part))
             )
         }
@@ -160,12 +169,16 @@ final class GazetteerControllers(
       .rebuild(limits.toleranceKm)(using granted)
       .map(wireRebuild)
 
-  def buildHierarchy()(using granted: Granted.CatalogueWrite): Either[Problems, WireGazetteer.HierarchyResult] =
+  def buildHierarchy()(using
+      granted: Granted.CatalogueWrite,
+      creator: Creator
+  ): Either[Problems, WireGazetteer.HierarchyResult] =
+    val _ = granted
     startJob(
       kind = JobInfo.Kind.PlacesHierarchy,
       plan = None,
       about = Some("build the spatial hierarchy")
-    )(using creator(granted.principal)).map(job =>
+    )(using creator).map(job =>
       WireGazetteer.HierarchyResult(
         edgesCreated = WireGazetteer.Count.lift.carried(Gazetteer.Count.lifted(0L)),
         polygonPlaces = WireGazetteer.Count.lift.carried(Gazetteer.Count.lifted(0L)),
@@ -227,11 +240,6 @@ object GazetteerControllers:
     )
 
   final case class Limits(importBatch: GazetteerService.BatchSize, toleranceKm: GazetteerService.ToleranceKm)
-
-  private def creator(principal: Principal): Creator = principal match
-    case Principal.Anonymous => Creator.Unattributed(Creator.Surface.Internal)
-    case Principal.Person(_) => Creator.Manual(Creator.Part.Unrecorded)
-    case Principal.Local     => Creator.Unattributed(Creator.Surface.Rest)
 
   private def add(sum: Gazetteer.ImportResult, part: Gazetteer.ImportResult): Gazetteer.ImportResult =
     Gazetteer.ImportResult(

@@ -46,7 +46,7 @@ final class AcquisitionControllers(
       Vector.empty
     )
 
-  def add(input: WireWorklist.New)(using Granted.LibraryWrite): Either[Problems, WireWorklist] =
+  def add(input: WireWorklist.New, requested: Creator)(using Granted.LibraryWrite): Either[Problems, WireWorklist] =
     status(input.status).flatMap { selected =>
       worklist
         .add(
@@ -58,7 +58,7 @@ final class AcquisitionControllers(
             created = input.createdAt.map(Worklist.Time.lift.carried(_)),
             goal = input.goal.map(Worklist.Goal.lift.carried(_)),
             job = input.job.map(Worklist.Job.lift.carried(_)),
-            creator = Creator.Manual(Creator.Part.Unrecorded)
+            creator = Worklist.queuedBy(requested)
           )
         )
         .map(wire)

@@ -2,6 +2,7 @@ package com.histmersion
 package domain.library.acquisition
 
 import api.library.acquisition.{Discovered, Ingested, Requested}
+import domain.kernel.creator.Creator
 import domain.kernel.grant.Granted
 import domain.kernel.problem.Problems
 import domain.library.{Citekey, LibraryControllers}
@@ -12,7 +13,7 @@ import scala.caps.SharedCapability
 final class AcquireControllers(acquiring: Acquiring) extends SharedCapability:
   import AcquireControllers.*
 
-  def ingest(asked: Requested.Ingest, caller: Acquiring.Caller)(using
+  def ingest(asked: Requested.Ingest, caller: Acquiring.Caller, creator: Creator)(using
       Granted.LibraryWrite
   ): Either[Problems, Ingested] =
     for
@@ -31,7 +32,7 @@ final class AcquireControllers(acquiring: Acquiring) extends SharedCapability:
             else Acquiring.Chain.LegalOnly,
           caller = caller
         ),
-        DiscoveryControllers.creator
+        creator
       )
     yield wire(report)
 

@@ -12,11 +12,12 @@ final class MarksHandlers(controllers: MarksControllers, authorizer: Authorizer)
     operation match
       case PersonalOperations.AddBookmark =>
         authorizer.lend(Grant.PersonalWrite, caller.principal)(controllers.addBookmark(input, caller)).flatten
+      case PersonalOperations.AddNote =>
+        authorizer.lend(Grant.PersonalWrite, caller.principal)(controllers.addNote(input, caller)).flatten
       case PersonalOperations.Bookmarks | PersonalOperations.EditBookmark | PersonalOperations.RemoveBookmark |
-          PersonalOperations.Notes | PersonalOperations.ShowNote | PersonalOperations.AddNote |
-          PersonalOperations.EditNote | PersonalOperations.RemoveNote | PersonalOperations.Reading |
-          PersonalOperations.MarkRead | PersonalOperations.MarkOpened | PersonalOperations.Unread |
-          PersonalOperations.MarkSeen =>
+          PersonalOperations.Notes | PersonalOperations.ShowNote | PersonalOperations.EditNote |
+          PersonalOperations.RemoveNote | PersonalOperations.Reading | PersonalOperations.MarkRead |
+          PersonalOperations.MarkOpened | PersonalOperations.Unread | PersonalOperations.MarkSeen =>
         answer(operation, input, caller.principal)
 
   def answer[I, O](operation: PersonalOperations[I, O], input: I, principal: Principal): Either[Problems, O] =
@@ -40,7 +41,7 @@ final class MarksHandlers(controllers: MarksControllers, authorizer: Authorizer)
       case PersonalOperations.ShowNote =>
         authorizer.lend(Grant.PersonalRead, principal)(controllers.showNote(input)).flatten
       case PersonalOperations.AddNote =>
-        authorizer.lend(Grant.PersonalWrite, principal)(controllers.addNote(input)).flatten
+        authorizer.lend(Grant.PersonalWrite, principal)(controllers.addNote(input, Caller.direct(principal))).flatten
       case PersonalOperations.EditNote =>
         authorizer.lend(Grant.PersonalWrite, principal)(controllers.editNote(input._1, input._2)).flatten
       case PersonalOperations.RemoveNote =>

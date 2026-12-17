@@ -148,11 +148,21 @@ final class Registry(
     operation.endpoint
       .copy(input = operation.endpoint.input.map(value => Registry.Received(value))(_.value).and(inputStreamBody))
       .securityIn(extractFromRequest(request => request))
-      .handleSecurity(request => authentication.principal(request).left.map(answers.error))
-      .handle((principal: Principal) =>
+      .handleSecurity(request =>
+        authentication
+          .principal(request)
+          .flatMap(principal =>
+            Calling
+              .requested(request)
+              .map(requested => Caller(principal, Calling.surface(request), requested))
+          )
+          .left
+          .map(answers.error)
+      )
+      .handle((caller: Caller) =>
         (pair: (Registry.Received[I], InputStream)) =>
           Request.lend(pair._2, handlers.streamChunkSize) { request =>
-            Registry.attempt(handlers.receive(declared, pair._1.value, principal, request)).left.map(answers.error)
+            Registry.attempt(handlers.receive(declared, pair._1.value, caller, request)).left.map(answers.error)
           }
       )
 

@@ -33,11 +33,15 @@ final class MergeHandlers(
           .flatten
       case MergeOperations.Applied => authorizer.lend(Grant.SettingsRead, principal)(applies.status(input)).flatten
       case MergeOperations.Import  =>
-        authorizer
-          .lend(Grant.SettingsWrite, principal) {
-            authorizer.lend(Grant.SettingsRead, principal)(imports.imported(input)).flatten
-          }
-          .flatten
+        RequestedCreator
+          .of(caller)
+          .flatMap(creator =>
+            authorizer
+              .lend(Grant.SettingsWrite, principal) {
+                authorizer.lend(Grant.SettingsRead, principal)(imports.imported(input, creator)).flatten
+              }
+              .flatten
+          )
       case MergeOperations.Read    => authorizer.lend(Grant.SettingsRead, principal)(history.read(input)).flatten
       case MergeOperations.Plan    => authorizer.lend(Grant.SettingsRead, principal)(merges.plan(input)).flatten
       case MergeOperations.Session => authorizer.lend(Grant.SettingsRead, principal)(merges.session(input)).flatten

@@ -5,7 +5,7 @@ import api.data.exchange.BundleOperations
 import domain.kernel.principal.Principal
 import domain.kernel.problem.Problems
 import operations.grant.{Authorizer, Grant}
-import operations.registry.Handlers
+import operations.registry.{Caller, Handlers, RequestedCreator}
 import util.data.exchange.{BundleControllers, BundleImportControllers}
 import util.runtime.{Live, Request, Response}
 
@@ -30,13 +30,19 @@ final class BundleHandlers(
   override def receive[I, O](
       operation: BundleOperations[I, O],
       input: I,
-      principal: Principal,
+      caller: Caller,
       request: Request^
   ): Either[Problems, O] = operation match
-    case BundleOperations.Verify => authorizer.lend(Grant.SettingsRead, principal)(controllers.verify(request)).flatten
-    case BundleOperations.Upload => authorizer.lend(Grant.SettingsWrite, principal)(controllers.upload(request)).flatten
+    case BundleOperations.Verify =>
+      authorizer.lend(Grant.SettingsRead, caller.principal)(controllers.verify(request)).flatten
+    case BundleOperations.Upload =>
+      authorizer.lend(Grant.SettingsWrite, caller.principal)(controllers.upload(request)).flatten
     case BundleOperations.Import =>
-      authorizer.lend(Grant.SettingsWrite, principal)(imports.direct(input, request)).flatten
+      RequestedCreator
+        .of(caller)
+        .flatMap(creator =>
+          authorizer.lend(Grant.SettingsWrite, caller.principal)(imports.direct(input, request, creator)).flatten
+        )
     case BundleOperations.Export | BundleOperations.Download | BundleOperations.Instance | BundleOperations.Label =>
       throw UnsupportedOperationException("the operation declares no streamed request")
 

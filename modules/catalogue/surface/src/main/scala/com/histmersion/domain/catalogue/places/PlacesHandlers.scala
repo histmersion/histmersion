@@ -3,10 +3,11 @@ package domain.catalogue.places
 
 import api.catalogue.places.Place as WirePlace
 import api.catalogue.places.PlacesOperations
+import domain.kernel.creator.Creator
 import domain.kernel.principal.Principal
 import domain.kernel.problem.Problems
 import operations.grant.{Authorizer, Grant}
-import operations.registry.{Handlers, Presentation}
+import operations.registry.{Caller, Handlers, Presentation, RequestedCreator}
 
 final class PlacesHandlers(
     controllers: PlacesControllers^,
@@ -14,6 +15,10 @@ final class PlacesHandlers(
     presentation: Presentation[WirePlace.Detail] = Presentation.unchanged
 ) extends Handlers[PlacesOperations]:
   def answer[I, O](operation: PlacesOperations[I, O], input: I, principal: Principal): Either[Problems, O] =
+    answerFrom(operation, input, Caller.direct(principal))
+
+  override def answerFrom[I, O](operation: PlacesOperations[I, O], input: I, caller: Caller): Either[Problems, O] =
+    val principal = caller.principal
     operation match
       case PlacesOperations.Search =>
         authorizer
@@ -42,13 +47,23 @@ final class PlacesHandlers(
       case PlacesOperations.Links =>
         authorizer.lend(Grant.CatalogueRead, principal)(controllers.links(input)).flatten
       case PlacesOperations.AddPlace =>
-        authorizer.lend(Grant.CatalogueWrite, principal)(controllers.addPlace(input)).flatten
+        RequestedCreator
+          .of(caller)
+          .flatMap(creator =>
+            given Creator = creator
+            authorizer.lend(Grant.CatalogueWrite, principal)(controllers.addPlace(input)).flatten
+          )
       case PlacesOperations.NameAdd =>
         authorizer.lend(Grant.CatalogueWrite, principal)(controllers.nameAdd(input._1, input._2)).flatten
       case PlacesOperations.NameRemove =>
         authorizer.lend(Grant.CatalogueWrite, principal)(controllers.nameRemove(input._1, input._2)).flatten
       case PlacesOperations.Override =>
-        authorizer.lend(Grant.CatalogueWrite, principal)(controllers.setOverride(input._1, input._2)).flatten
+        RequestedCreator
+          .of(caller)
+          .flatMap(creator =>
+            given Creator = creator
+            authorizer.lend(Grant.CatalogueWrite, principal)(controllers.setOverride(input._1, input._2)).flatten
+          )
       case PlacesOperations.Merge =>
         authorizer.lend(Grant.CatalogueWrite, principal)(controllers.merge(input._1, input._2)).flatten
       case PlacesOperations.Remove =>
@@ -56,4 +71,9 @@ final class PlacesHandlers(
       case PlacesOperations.Rename =>
         authorizer.lend(Grant.CatalogueWrite, principal)(controllers.rename(input._1, input._2)).flatten
       case PlacesOperations.SiteTypesRefine =>
-        authorizer.lend(Grant.CatalogueWrite, principal)(controllers.refineSiteTypes(input)).flatten
+        RequestedCreator
+          .of(caller)
+          .flatMap(creator =>
+            given Creator = creator
+            authorizer.lend(Grant.CatalogueWrite, principal)(controllers.refineSiteTypes(input)).flatten
+          )
