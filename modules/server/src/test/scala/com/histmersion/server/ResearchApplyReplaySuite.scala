@@ -244,7 +244,7 @@ final class ResearchApplyReplaySuite extends FunSuite:
             val _ = accepted(writer(world, here).patch(slug, asked, WritingService.Gate.Lenient, summon[Creator]))
             if request.database.endsWith("_xlib_test") then
               val captured = ResearchApplyReplaySuite
-                .versions(DataReplay.expected(requests(19)).body)
+                .entries(DataReplay.expected(requests(19)).body, "entities/article-versions.ndjson")
                 .filter(version => DataOracle.text(version, "articleUid") == DataOracle.text(row, "uid"))
                 .map(version => UUID.fromString(DataOracle.text(version, "uid")).toString)
               assertEquals(
@@ -328,9 +328,7 @@ final class ResearchApplyReplaySuite extends FunSuite:
       "SELECT json_build_array(alias_uid::text, 'alias-of:' || uid::text)::text FROM uid_aliases"
     ).flatMap(pairs(world, _))
     def instance(world: World^, name: String): Vector[(String, String)] =
-      pairs(world, "SELECT json_build_array(id::text, 'x')::text FROM instance").map((id, _) =>
-        id -> s"instance:$name"
-      )
+      pairs(world, "SELECT json_build_array(id::text, 'x')::text FROM instance").map((id, _) => id -> s"instance:$name")
     val steps = DataOracle.steps.filter(_.answer == "research/exchange.txt")
     def tables(world: World^, heading: String, names: Map[String, String]): Vector[String] =
       val start = steps.indexWhere(_.heading == heading)
@@ -347,7 +345,8 @@ final class ResearchApplyReplaySuite extends FunSuite:
             BundleImportRows.compact(OracleAnswer.sorted(DataOracle.json(LibraryApplyReplaySuite.recorded(row, names))))
           )
           .sorted
-        val actual = s"## ${table._1} ${found.size} rows\n" + found.mkString("", "\n", if found.isEmpty then "" else "\n")
+        val actual =
+          s"## ${table._1} ${found.size} rows\n" + found.mkString("", "\n", if found.isEmpty then "" else "\n")
         val differs = Option.when(actual != expected)(s"$heading ${table._1}\nexpected: $expected\nactual: $actual")
         if step.owner != "S9" then differs.toVector
         else differs.orElse(DataOracle.replay(step)(actual).left.toOption).toVector
@@ -475,7 +474,10 @@ final class ResearchApplyReplaySuite extends FunSuite:
             Option
               .when(actual != golden)(s"$heading\nexpected:\n$golden\nactual:\n$actual")
               .orElse(
-                DataOracle.replaySection(answer = "research/exchange.txt", heading = heading, actual = block).left.toOption
+                DataOracle
+                  .replaySection(answer = "research/exchange.txt", heading = heading, actual = block)
+                  .left
+                  .toOption
               )
               .toVector
           val history = HistoryControllers(
@@ -494,11 +496,13 @@ final class ResearchApplyReplaySuite extends FunSuite:
               heading = "# home merges lib: merges",
               body = writeToString(accepted(history.list(None)))(using WireHistory.Info.listingJson)
             ) ++
-            compared(heading = "# home merges lib: the merge", body = writeToString(accepted(history.show(reference)))) ++
+            compared(
+              heading = "# home merges lib: the merge",
+              body = writeToString(accepted(history.show(reference)))
+            ) ++
             compared(
               heading = "# home merges lib: the ledger",
-              body =
-                writeToString(accepted(history.ledger(WireHistory.Query(uid = None, merge = None, limit = None))))
+              body = writeToString(accepted(history.ledger(WireHistory.Query(uid = None, merge = None, limit = None))))
             ) ++ tables(home, "# home's rows", names) ++ tables(lib, "# lib's rows", names)
           (first, whole, part, names, found)
         }
@@ -517,7 +521,7 @@ final class ResearchApplyReplaySuite extends FunSuite:
     assert(all.isEmpty, all.mkString("\n\n"))
 
 object ResearchApplyReplaySuite:
-  def versions(bundle: Vector[Byte]): Vector[Json] =
+  def entries(bundle: Vector[Byte], entry: String): Vector[Json] =
     val input = GZIPInputStream(ByteArrayInputStream(bundle.toArray))
     try
       @tailrec def entries(found: Vector[Json]): Vector[Json] =
@@ -529,8 +533,7 @@ object ResearchApplyReplaySuite:
           val content = String(input.readNBytes(size), UTF_8)
           val _ = input.readNBytes((512 - size % 512) % 512)
           entries(
-            if name.endsWith("article-versions.ndjson") then
-              found ++ content.linesIterator.map(DataOracle.json).toVector
+            if name == entry then found ++ content.linesIterator.map(DataOracle.json).toVector
             else found
           )
       entries(Vector.empty)

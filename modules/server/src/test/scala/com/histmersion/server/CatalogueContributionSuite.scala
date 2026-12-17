@@ -113,7 +113,7 @@ object CatalogueContributionSuite extends Assertions:
       historical: Historical^,
       identities: IdentityExchange,
       eventRecords: EventExchange,
-      postgres: Option[Transactor],
+      postgres: Option[Transactor & SharedTransactor],
       database: Option[DatabaseSettings],
       rebinding: Rebinding
   )
