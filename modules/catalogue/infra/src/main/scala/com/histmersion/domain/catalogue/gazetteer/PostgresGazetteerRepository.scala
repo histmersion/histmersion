@@ -328,7 +328,7 @@ final class PostgresGazetteerRepository(exchange: Option[Carried.Site] = None) e
           lo = sql"d.lo",
           hi = sql"d.hi"
         )}, d.source, d.props::jsonb, 'seed', $key, d.ref, $ver, d.su,
-                       ${StoredCreator.written(creator)}::jsonb, now()
+                       ${StoredCreator.column(creator)}, now()
                 FROM jsonb_to_recordset(${jsonText(doc)}::jsonb)
                   AS d(id text, label text, kind text, gjson text, gwkt text, lo bigint, hi bigint, su boolean,
                        source text, props text, ref text)
@@ -565,7 +565,7 @@ final class PostgresGazetteerRepository(exchange: Option[Carried.Site] = None) e
                    CASE WHEN d.gjson IS NOT NULL THEN ST_SetSRID(ST_GeomFromGeoJSON(d.gjson), 4326)
                         WHEN d.gwkt IS NOT NULL THEN ST_GeomFromText(d.gwkt, 4326) END,
                    ${range(lo = sql"d.lo", hi = sql"d.hi")}, d.source, d.props::jsonb, $ds,
-                   ${StoredCreator.written(creator)}::jsonb, now(), coalesce(d.uid::uuid, uuidv7()),
+                   ${StoredCreator.column(creator)}, now(), coalesce(d.uid::uuid, uuidv7()),
                    coalesce(d.origin::uuid, histmersion_instance_id())
             FROM jsonb_to_recordset(${jsonText(doc)}::jsonb)
               AS d(id text, label text, kind text, gjson text, gwkt text, lo bigint, hi bigint, source text, props text, uid text, origin text)

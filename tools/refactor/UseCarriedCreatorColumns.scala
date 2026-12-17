@@ -34,10 +34,18 @@ object UseCarriedCreatorColumns:
               "put",
               "rewrite",
               "retexted",
-              "replace"
+              "replace",
+              "saveCandidates",
+              "create",
+              "insertPlace",
+              "applyEdit",
+              "writeImportedPlaces",
+              "upsertTextPlaces",
+              "loop"
             )(method.name.value) =>
           val names = method.collect {
             case Defn.Val(_, List(Pat.Var(name)), _, value) if creator(value) => name.value
+            case Enumerator.Val(Pat.Var(name), value) if creator(value)       => name.value
           }.toSet
           val calls = method.collect { case Term.Select(Term.Name("StoredCreator"), name @ Term.Name("written")) =>
             Edit(name.pos.start, name.pos.end, "column")

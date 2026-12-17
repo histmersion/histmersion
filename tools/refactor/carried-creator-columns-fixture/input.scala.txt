@@ -23,3 +23,10 @@ object Sample:
     sql"INSERT INTO d VALUES (${StoredCreator.written(value)}::jsonb)".update.written
   def rewire(value: Creator): Unit =
     sql"INSERT INTO edges VALUES (${StoredCreator.written(value)}::jsonb)".update.written
+  def saveCandidates(value: Creator): Either[Problems, Unit] =
+    for
+      document <- written(value)
+      creator = StoredCreator.written(value)
+    yield sql"INSERT INTO e VALUES ($document::jsonb, $creator::jsonb)".update.written
+  def loop(value: Creator): Unit =
+    sql"INSERT INTO f VALUES (${StoredCreator.written(value)}::jsonb)".update.written

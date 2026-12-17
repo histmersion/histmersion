@@ -63,7 +63,7 @@ final class PostgresCatalogueAuxiliary extends CatalogueAuxiliary:
                 SELECT ${record.provider}, ${record.providerId}, id, ${record.url}, ${record.label}, ${record.kind},
                   ${record.timeSpan.notBefore}, ${record.timeSpan.beginBy}, ${record.timeSpan.endFrom},
                   ${record.timeSpan.notAfter}, ${record.lat}, ${record.lon}, ${record.vei}, ${record.magnitude},
-                  ${record.deaths}, ${record.historicity}, $document::jsonb, ${value.retrievedAt}
+                  ${record.deaths}, ${record.historicity}, jsonb_strip_nulls($document::jsonb), ${value.retrievedAt}
                 FROM events WHERE uid = ${value.eventUid}
                 ON CONFLICT (provider, provider_id) DO UPDATE SET event_id = EXCLUDED.event_id, url = EXCLUDED.url,
                   label = EXCLUDED.label, kind = EXCLUDED.kind, not_before = EXCLUDED.not_before,
@@ -84,14 +84,14 @@ final class PostgresCatalogueAuxiliary extends CatalogueAuxiliary:
             now <- correction.upstreamNow.fold[Either[Problems, Option[String]]](Right(None))(value =>
               CorrectionJson.written(value).map(Some(_))
             )
-            creator = StoredCreator.written(Creator.unrecorded)
+            creator = StoredCreator.column(Creator.unrecorded)
             _ <- {
               val _ = sql"""INSERT INTO corrections (target_kind, target_id, field, value, upstream, upstream_value,
                           upstream_now, status, created_at, updated_at, checked_at, creator)
                        VALUES (${correction.targetKind}, ${correction.targetId}, ${correction.field.wire},
                          $document::jsonb, ${correction.upstream}, $upstream::jsonb, $now::jsonb,
                          ${correction.status.wire}, ${correction.createdAt}::timestamptz, ${value.updatedAt},
-                         ${correction.checkedAt}::timestamptz, $creator::jsonb)
+                         ${correction.checkedAt}::timestamptz, $creator)
                        ON CONFLICT (target_kind, target_id, field) DO UPDATE SET value = EXCLUDED.value,
                          upstream = EXCLUDED.upstream, upstream_value = EXCLUDED.upstream_value,
                          upstream_now = EXCLUDED.upstream_now, status = EXCLUDED.status, created_at = EXCLUDED.created_at,
@@ -106,7 +106,7 @@ final class PostgresCatalogueAuxiliary extends CatalogueAuxiliary:
         done.flatMap { _ =>
           val candidate = value.value
           val passages = CandidatePassageJson.written(candidate.passages)
-          val creator = StoredCreator.written(Creator.unrecorded)
+          val creator = StoredCreator.column(Creator.unrecorded)
           val confirmed = Event.Candidate.Status.Confirmed.wire
           val rejected = Event.Candidate.Status.Rejected.wire
           val proposed = Event.Candidate.Status.Proposed.wire
@@ -115,7 +115,7 @@ final class PostgresCatalogueAuxiliary extends CatalogueAuxiliary:
                     reasons, computed_at, creator)
                 SELECT id, ${candidate.citekey}, ${candidate.score}, ${candidate.status.wire},
                   ${candidate.findings}::text[], $passages::jsonb, ${candidate.reasons}::text[],
-                  ${value.computedAt}, $creator::jsonb FROM events WHERE uid = ${value.eventUid}
+                  ${value.computedAt}, $creator FROM events WHERE uid = ${value.eventUid}
                 ON CONFLICT (event_id, citekey) DO UPDATE SET
                   status = CASE WHEN event_link_candidates.status = $confirmed OR EXCLUDED.status = $confirmed THEN $confirmed
                     WHEN event_link_candidates.status = $rejected OR EXCLUDED.status = $rejected THEN $rejected ELSE $proposed END,

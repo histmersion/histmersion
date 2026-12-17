@@ -147,9 +147,9 @@ private[places] object PlaceWriteQueries:
             VALUES (${in.id}, ${in.label}, ${in.kind},
                     ST_SetSRID(ST_GeomFromGeoJSON(${Place.Geometry.rawOf(geom)}::text), 4326),
                     ${periodSql(lo = lo, hi = hi)}::int8range,
-                    ${in.source}, $props::jsonb, 'local', ${StoredCreator.written(
+                    ${in.source}, $props::jsonb, 'local', ${StoredCreator.column(
           creator
-        )}::jsonb, coalesce(${mark.map(_.updated)}::timestamptz, now()),
+        )}, coalesce(${mark.map(_.updated)}::timestamptz, now()),
           coalesce(${mark.map(_.uid)}::uuid, uuidv7()),
           coalesce(${mark.map(_.origin)}::uuid, histmersion_instance_id()),
           coalesce(${mark.map(_.updated)}::timestamptz, now()))""".update.written
@@ -317,7 +317,7 @@ private[places] object PlaceWriteQueries:
                        CASE WHEN $lon::float8 IS NULL THEN NULL
                             ELSE ST_SetSRID(ST_MakePoint($lon::float8, $lat::float8), 4326) END,
                        CASE WHEN $lon::float8 IS NULL THEN NULL ELSE p.geom END,
-                       ${StoredCreator.written(creator)}::jsonb
+                       ${StoredCreator.column(creator)}
                 FROM places p WHERE p.id = $id
                 ON CONFLICT (place_id) DO UPDATE SET
                   kind = coalesce(EXCLUDED.kind, place_overrides.kind),

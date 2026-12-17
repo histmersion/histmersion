@@ -93,7 +93,7 @@ final class PostgresEventImportRepository(events: PostgresEventRepository, excha
                     CASE WHEN ${record.lat}::float8 IS NULL OR ${record.lon}::float8 IS NULL THEN NULL
                          ELSE ST_SetSRID(ST_MakePoint(${record.lon}::float8, ${record.lat}::float8), 4326) END,
                     ${record.description}, $wikidata, $names::text[], ${record.provider}, ${record.central},
-                    ${record.plusMinus}, ${record.datingMethod}, ${StoredCreator.written(creator)}::jsonb,
+                    ${record.plusMinus}, ${record.datingMethod}, ${StoredCreator.column(creator)},
                     $at::timestamptz, coalesce(${mark.map(_.uid)}::uuid, uuidv7()),
                     coalesce(${mark.map(_.origin)}::uuid, histmersion_instance_id()),
                     coalesce(${mark.map(_.updated)}::timestamptz, now()))""".update.written
@@ -160,7 +160,8 @@ final class PostgresEventImportRepository(events: PostgresEventRepository, excha
                     ${EventTaxonomy.canonical(record.kind)},
                     ${record.timeSpan.notBefore}, ${record.timeSpan.beginBy}, ${record.timeSpan.endFrom},
                     ${record.timeSpan.notAfter}, ${record.lat}, ${record.lon}, ${record.vei}, ${record.magnitude},
-                    ${record.deaths}, ${record.historicity}, $document::jsonb, coalesce($retrieved::timestamptz, now()))
+                    ${record.deaths}, ${record.historicity}, jsonb_strip_nulls($document::jsonb),
+                    coalesce($retrieved::timestamptz, now()))
             ON CONFLICT (provider, provider_id) DO UPDATE SET
               event_id = EXCLUDED.event_id, url = EXCLUDED.url, label = EXCLUDED.label, kind = EXCLUDED.kind,
               not_before = EXCLUDED.not_before, begin_by = EXCLUDED.begin_by, end_from = EXCLUDED.end_from,

@@ -764,7 +764,7 @@ final class PostgresEventRepository(
                   CASE WHEN $geom::text IS NULL THEN NULL
                        ELSE ST_SetSRID(ST_GeomFromGeoJSON($geom::text), 4326) END,
                   ${in.placeId}, ${in.parentId}, ${in.description}, ${in.citekey}, $scale,
-                  ${StoredCreator.written(creator)}::jsonb, $at::timestamptz,
+                  ${StoredCreator.column(creator)}, $at::timestamptz,
                   coalesce(${mark.map(_.uid)}::uuid, uuidv7()),
                   coalesce(${mark.map(_.origin)}::uuid, histmersion_instance_id()),
                   coalesce(${mark.map(_.updated)}::timestamptz, now()))
@@ -951,7 +951,7 @@ final class PostgresEventRepository(
             yield sql"""INSERT INTO corrections (target_kind, target_id, field, value, upstream, upstream_value,
                                                  creator, created_at)
                         VALUES ($eventTarget, $id, ${value.field.wire}, $stated::jsonb, $upstream,
-                                $catalogued::jsonb, ${StoredCreator.written(creator)}::jsonb, $at::timestamptz)
+                                $catalogued::jsonb, ${StoredCreator.column(creator)}, $at::timestamptz)
                         ON CONFLICT (target_kind, target_id, field) DO UPDATE SET value = EXCLUDED.value,
                           upstream = EXCLUDED.upstream, upstream_value = EXCLUDED.upstream_value,
                           upstream_now = NULL, status = ${Event.Correction.Status.Active.wire},

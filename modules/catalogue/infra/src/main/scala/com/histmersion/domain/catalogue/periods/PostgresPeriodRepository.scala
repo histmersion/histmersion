@@ -77,7 +77,7 @@ final class PostgresPeriodRepository extends PeriodService.Repository:
           end = row.period.period.end
         )}::int8range,
                     ${row.period.region}, ${row.period.parentId}, ${Dataset.wire(row.dataset)},
-                    ${row.period.preset.map(_.wire)}, ${StoredCreator.written(creator)}::jsonb, $at::timestamptz,
+                    ${row.period.preset.map(_.wire)}, ${StoredCreator.column(creator)}, $at::timestamptz,
                     coalesce(${row.mark.map(_.uid)}::uuid, uuidv7()),
                     coalesce(${row.mark.map(_.origin)}::uuid, histmersion_instance_id()), $at::timestamptz)
             ON CONFLICT (id) DO UPDATE SET

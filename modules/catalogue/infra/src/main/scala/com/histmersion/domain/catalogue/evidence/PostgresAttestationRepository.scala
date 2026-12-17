@@ -84,9 +84,9 @@ final class PostgresAttestationRepository(exchange: Option[Carried.Site] = None,
                 chunk_ord, page, canvas, xywh, cts_urn, note, creator, uid, origin, created_at, updated_at)
               VALUES (${att.citekey}, ${att.targetType.wire}, ${att.targetId},
                 ${att.quote}, ${att.prefix}, ${att.suffix}, ${att.charStart}, ${att.charEnd}, ${att.chunkOrd},
-                ${att.page}, ${att.canvas}, ${att.xywh}, ${att.ctsUrn}, ${att.note}, ${StoredCreator.written(
+                ${att.page}, ${att.canvas}, ${att.xywh}, ${att.ctsUrn}, ${att.note}, ${StoredCreator.column(
             creator
-          )}::jsonb, coalesce(${mark.map(_.uid)}::uuid, uuidv7()),
+          )}, coalesce(${mark.map(_.uid)}::uuid, uuidv7()),
                 coalesce(${mark.map(_.origin)}::uuid, histmersion_instance_id()),
                 coalesce($createdAt::timestamptz, now()),
                 coalesce(${mark.map(_.updated)}::timestamptz, now()))

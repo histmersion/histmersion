@@ -96,9 +96,9 @@ final class PostgresEventLinkRepository(
       val _ =
         sql"""INSERT INTO event_link_candidates (event_id, citekey, score, findings, passages, reasons, creator, computed_at)
               VALUES ($id, ${c.citekey}, ${c.score}, ${c.findings}::text[], ${CandidatePassageJson
-            .written(c.passages)}::jsonb, ${c.reasons}::text[], ${StoredCreator.written(
+            .written(c.passages)}::jsonb, ${c.reasons}::text[], ${StoredCreator.column(
             creator
-          )}::jsonb, coalesce($at::timestamptz, now()))
+          )}, coalesce($at::timestamptz, now()))
               ON CONFLICT (event_id, citekey) DO UPDATE SET score = EXCLUDED.score, findings = EXCLUDED.findings,
                 passages = EXCLUDED.passages, reasons = EXCLUDED.reasons, computed_at = EXCLUDED.computed_at""".update.written
     }
