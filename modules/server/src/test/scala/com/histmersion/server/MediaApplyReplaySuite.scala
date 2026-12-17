@@ -253,7 +253,9 @@ final class MediaApplyReplaySuite extends FunSuite:
       val added = NewFigure.dedupe(inputs.map { value =>
         val name = Name.lift.carried(value.name)
         val bytes = Bytes.from(
-          accepted(Base64.decoded(Base64.lift.carried(value.base64)).left.map(problem => fail(problem.toString))).toVector
+          accepted(
+            Base64.decoded(Base64.lift.carried(value.base64)).left.map(problem => fail(problem.toString))
+          ).toVector
         )
         val measured = FigureHeader.file(name, bytes)
         NewFigure(
@@ -269,7 +271,7 @@ final class MediaApplyReplaySuite extends FunSuite:
           .filter(row => DataOracle.text(row, "name") == value.name.shown)
           .map(row => UUID.fromString(DataOracle.text(row, "uid")))
           .headOption
-          .getOrElse(UUID.nameUUIDFromBytes(s"media-apply-${index}-${value.name.shown}".getBytes(UTF_8)))
+          .getOrElse(UUID.nameUUIDFromBytes(s"media-apply-$index-${value.name.shown}".getBytes(UTF_8)))
       })
       val _ = accepted(assets(world, here).addFigures(key, added, summon[Creator]))
       assertEquals(offered.get(), Vector.empty)
@@ -287,7 +289,11 @@ final class MediaApplyReplaySuite extends FunSuite:
         )
       )
       val _ = accepted(
-        FigureControllers(ReadService(transactor(world), MediaRepo(), facts), assets(world, here), LibraryControllers.wire)
+        FigureControllers(
+          ReadService(transactor(world), MediaRepo(), facts),
+          assets(world, here),
+          LibraryControllers.wire
+        )
           .patch(
             WireAsset.Source.lift.carried(key),
             WireAsset.Name.lift.carried(name),
@@ -402,8 +408,14 @@ final class MediaApplyReplaySuite extends FunSuite:
       link(20, world, here, shared("entities/tombstones.ndjson"))
       assertEquals(offered.get(), Vector.empty)
       retired.foreach(uid => unlink(world, here, None, Some(uid)))
-      val _ = accepted(FigureStore(transactor(world), PostgresFigureSources(), clock).fillLicences(FigureService.Mode.Preview, summon[Creator]))
-      val _ = accepted(FigureStore(transactor(world), PostgresFigureSources(), clock).fillLicences(FigureService.Mode.Apply, summon[Creator]))
+      val _ = accepted(
+        FigureStore(transactor(world), PostgresFigureSources(), clock)
+          .fillLicences(FigureService.Mode.Preview, summon[Creator])
+      )
+      val _ = accepted(
+        FigureStore(transactor(world), PostgresFigureSources(), clock)
+          .fillLicences(FigureService.Mode.Apply, summon[Creator])
+      )
     val permit = Permit()
     def assessments(world: World^): AssessmentService =
       AssessmentService(transactor(world), PostgresAssessmentRepository(), clock)
@@ -473,9 +485,7 @@ final class MediaApplyReplaySuite extends FunSuite:
       "SELECT json_build_array(alias_uid::text, 'alias-of:' || uid::text)::text FROM uid_aliases"
     ).flatMap(pairs(world, _))
     def instance(world: World^, name: String): Vector[(String, String)] =
-      pairs(world, "SELECT json_build_array(id::text, 'x')::text FROM instance").map((id, _) =>
-        id -> s"instance:$name"
-      )
+      pairs(world, "SELECT json_build_array(id::text, 'x')::text FROM instance").map((id, _) => id -> s"instance:$name")
     val steps = DataOracle.steps.filter(_.answer == "media/exchange.txt")
     val mismatches =
       fixture(Twin.Postgres, fixtureSite, "m8_media_apply_src") { src =>
@@ -586,7 +596,9 @@ final class MediaApplyReplaySuite extends FunSuite:
             val block = s"$heading\n$actual\n"
             Option
               .when(actual != golden)(s"$heading\nexpected:\n$golden\nactual:\n$actual")
-              .orElse(DataOracle.replaySection(answer = "media/exchange.txt", heading = heading, actual = block).left.toOption)
+              .orElse(
+                DataOracle.replaySection(answer = "media/exchange.txt", heading = heading, actual = block).left.toOption
+              )
               .toVector
           val history = HistoryControllers(
             History(transactor(home), PostgresHistoryRepository(), home.historical.names),
@@ -680,7 +692,8 @@ object MediaApplyReplaySuite:
   private def parsed(text: String): Option[Json] = Try(DataOracle.json(text)).toOption
 
   def recorded(body: String, names: Map[String, String], golden: String): String =
-    val expected = parsed(golden.replaceAll("(?m)(\" : )N(,?)$", "$1\"N\"$2")).getOrElse(throw IllegalArgumentException(golden))
+    val expected =
+      parsed(golden.replaceAll("(?m)(\" : )N(,?)$", "$1\"N\"$2")).getOrElse(throw IllegalArgumentException(golden))
     val actual = digested(DataOracle.json(body))
     val text = normalised(
       OracleAnswer.laidOut(
