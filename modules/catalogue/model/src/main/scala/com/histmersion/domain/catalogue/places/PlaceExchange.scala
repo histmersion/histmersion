@@ -12,6 +12,7 @@ import util.nonempty.NonEmptyVector
 import hearth.kindlings.optics.syntax.*
 
 trait PlaceExchange:
+  def removed(uid: Id[Record])(using WriteTx): Either[Problems, Unit]
   def imported(values: Vector[PlaceExchange.Recorded], at: Bundle.Time)(using WriteTx): Either[Problems, Unit]
   def labels(uids: Set[Id[Record]])(using ReadTx): Either[Problems, Map[Id[Record], Place.Id]]
   def candidates(using ReadTx): Either[Problems, Vector[Place]]
@@ -91,6 +92,7 @@ object PlaceExchange:
         )
 
   trait Repository:
+    def removed(uid: Id[Record])(using WriteTx): Either[Problems, Unit]
     def imported(values: Vector[Recorded], at: Bundle.Time)(using WriteTx): Either[Problems, Unit]
     def labels(uids: Set[Id[Record]])(using ReadTx): Either[Problems, Map[Id[Record], Place.Id]]
     def candidates(using ReadTx): Either[Problems, Vector[Place]]
@@ -101,6 +103,7 @@ object PlaceExchange:
   def apply(repository: Repository): PlaceExchange = Implementation(repository)
 
   final private class Implementation(repository: Repository) extends PlaceExchange:
+    def removed(uid: Id[Record])(using WriteTx): Either[Problems, Unit] = repository.removed(uid)
     def imported(values: Vector[Recorded], at: Bundle.Time)(using WriteTx): Either[Problems, Unit] =
       repository.imported(values, at)
     def labels(uids: Set[Id[Record]])(using ReadTx): Either[Problems, Map[Id[Record], Place.Id]] =
@@ -111,9 +114,56 @@ object PlaceExchange:
     ): Either[Problems, Vector[Recorded]] = repository.records(scope, after, size)
 
   final class InMemory(state: SharedState[CatalogueState]) extends PlaceExchange:
+    def removed(uid: Id[Record])(using WriteTx): Either[Problems, Unit] = state.joined {
+      val _ = CatalogueState.updated(state) { current =>
+        val gone = current.placeMarks.filter((_, mark) => mark.uid == uid).keySet
+        current
+          .modify(_.places)
+          .using(_ -- gone)
+          .modify(_.placeMarks)
+          .using(_ -- gone)
+          .modify(_.placePeriods)
+          .using(_ -- gone)
+          .modify(_.names)
+          .using(_.filterNot(value => gone(value.placeId)))
+          .modify(_.relations)
+          .using(_.filterNot(value => gone(value.childId) || gone(value.parentId)))
+          .modify(_.footprints)
+          .using(_.filterNot(value => gone(value.placeId)))
+          .modify(_.links)
+          .using(_.filterNot(value => gone(value.placeId)))
+          .modify(_.overrides)
+          .using(_.filterNot(value => gone(value.placeId)))
+          .modify(_.aliases)
+          .using(_.filterNot((_, target) => gone(target)))
+          .modify(_.placements)
+          .using(_.filterNot((_, placed) => gone(placed)))
+          .modify(_.descriptions)
+          .using(_.filterNot(value => gone(value.placeId)))
+          .modify(_.types)
+          .using(_.filterNot(value => gone(value.placeId)))
+          .modify(_.counts)
+          .using(_ -- gone)
+          .modify(_.events)
+          .using(_.map((key, event) => key -> event.modify(_.placeId).using(_.filterNot(gone))))
+      }
+      Right(())
+    }
+
     def imported(values: Vector[Recorded], at: Bundle.Time)(using WriteTx): Either[Problems, Unit] = state.joined {
       val _ = at
-      val _ = CatalogueState.updated(state) { current =>
+      val _ = CatalogueState.updated(state) { stored =>
+        val current = InMemory.moved(
+          stored,
+          values
+            .flatMap(value =>
+              stored.placeMarks
+                .filter((id, mark) => mark.uid == value.mark.uid && id != value.place.id)
+                .keys
+                .map(_ -> value.place.id)
+            )
+            .toMap
+        )
         val ids = values.map(_.place.id).toSet
         val places = current.places ++ values.map(value => value.place.id -> value.place)
         current
@@ -216,3 +266,39 @@ object PlaceExchange:
             )
           }
         Right(Bundle.PageSize.first(size, selected))
+
+  object InMemory:
+    private[places] def moved(current: CatalogueState, moves: Map[Place.Id, Place.Id]): CatalogueState =
+      def renamed(id: Place.Id): Place.Id = moves.getOrElse(id, id)
+      def rekeyed[A](values: Map[Place.Id, A]): Map[Place.Id, A] = values.map((id, value) => renamed(id) -> value)
+      val taken = moves.values.map(to => Place.Alias.Alias.lifted(Place.Id.rawOf(to))).toSet
+      val retired = moves.map((from, to) => Place.Alias.Alias.lifted(Place.Id.rawOf(from)) -> to)
+      current
+        .modify(_.places)
+        .using(places => places.map((id, place) => renamed(id) -> place.modify(_.id).setTo(renamed(id))))
+        .modify(_.placeMarks)
+        .using(rekeyed)
+        .modify(_.placePeriods)
+        .using(rekeyed)
+        .modify(_.events)
+        .using(_.map((key, event) => key -> event.modify(_.placeId).using(_.map(renamed))))
+        .modify(_.names)
+        .using(_.map(_.modify(_.placeId).using(renamed)))
+        .modify(_.relations)
+        .using(_.map(_.modify(_.childId).using(renamed).modify(_.parentId).using(renamed)))
+        .modify(_.footprints)
+        .using(_.map(_.modify(_.placeId).using(renamed)))
+        .modify(_.links)
+        .using(_.map(_.modify(_.placeId).using(renamed)))
+        .modify(_.overrides)
+        .using(_.map(_.modify(_.placeId).using(renamed)))
+        .modify(_.aliases)
+        .using(aliases => (aliases -- taken).map((alias, target) => alias -> renamed(target)) ++ retired)
+        .modify(_.placements)
+        .using(_.map((finding, placed) => finding -> renamed(placed)))
+        .modify(_.descriptions)
+        .using(_.map(_.modify(_.placeId).using(renamed)))
+        .modify(_.types)
+        .using(_.map(_.modify(_.placeId).using(renamed)))
+        .modify(_.counts)
+        .using(_.map((key, value) => renamed(key) -> value))

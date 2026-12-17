@@ -5,7 +5,7 @@ import domain.catalogue.events.GeometryCodec
 import domain.catalogue.gazetteer.GazetteerService
 import domain.catalogue.stored.exchange.{GeometryHex, PlaceLine}
 import domain.kernel.creator.Creator
-import domain.kernel.database.ReadTx
+import domain.kernel.database.{ReadTx, WriteTx}
 import domain.kernel.entity.{Id, IdSource}
 import domain.kernel.grant.Granted
 import domain.kernel.principal.Principal
@@ -33,6 +33,7 @@ final class PlaceExchangeSuite extends FunSuite:
           PlaceService,
           PlaceExchange,
           [B] => (ReadTx ?=> Either[Problems, B]) => Either[Problems, B],
+          [B] => (WriteTx ?=> Either[Problems, B]) => Either[Problems, B],
           AtomicReference[Instant]
       ) => A
   ): A =
@@ -58,6 +59,7 @@ final class PlaceExchangeSuite extends FunSuite:
           ),
           PlaceExchange.InMemory(state),
           [B] => (work: ReadTx ?=> Either[Problems, B]) => work(using new ReadTx {}),
+          [B] => (work: WriteTx ?=> Either[Problems, B]) => work(using new WriteTx {}),
           moment
         )
       case Twin.Postgres =>
@@ -72,6 +74,7 @@ final class PlaceExchangeSuite extends FunSuite:
               ),
               PlaceExchange(PostgresPlaceExchange()),
               [B] => (work: ReadTx ?=> Either[Problems, B]) => database.transactor.snapshot(work),
+              [B] => (work: WriteTx ?=> Either[Problems, B]) => database.transactor.write(work),
               moment
             )
           }
@@ -81,7 +84,7 @@ final class PlaceExchangeSuite extends FunSuite:
     test(s"${twin.label}: owner writes preserve place identity, strict scopes and archive projections"):
       given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
       given Creator = Creator.Unattributed(Creator.Surface.Rest)
-      withWorld(twin) { (service, exchange, read, moment) =>
+      withWorld(twin) { (service, exchange, read, _, moment) =>
         val input = Place.Add(
           Place.Id("z_first"),
           Place.Label("A site"),
@@ -128,6 +131,40 @@ final class PlaceExchangeSuite extends FunSuite:
         assertEquals(since.head.mark.uid, whole.head.mark.uid)
         assertEquals(since.head.mark.origin, whole.head.mark.origin)
         assertEquals(since.head.mark.creator, whole.head.mark.creator)
+      }
+
+    test(s"${twin.label}: an import follows the other side's rename and removes a retired place"):
+      given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
+      given Creator = Creator.Unattributed(Creator.Surface.Rest)
+      withWorld(twin) { (service, exchange, read, write, _) =>
+        val input = Place.Add(
+          Place.Id("z_port"),
+          Place.Label("A port"),
+          Place.Kind("site"),
+          Place.Point(lat = Place.Lat(40.0), lon = Place.Lon(34.6)),
+          Place.Source("fixture"),
+          Vector.empty,
+          None,
+          None
+        )
+        assert(service.add(input).isRight)
+        val stored = read(exchange.records(Bundle.Scope(None), None, Bundle.PageSize(10)))
+          .fold(problems => fail(problems.toString), identity)
+        assertEquals(stored.map(_.place.id), Vector(input.id))
+        val renamed = stored.map(_.modify(_.place.id).setTo(Place.Id("z_harbour")))
+        assertEquals(write(exchange.imported(renamed, stored.map(_.mark.updated).max)), Right(()))
+        assertEquals(read(exchange.candidates).map(_.map(_.id)), Right(Vector(Place.Id("z_harbour"))))
+        assertEquals(
+          read(exchange.labels(stored.map(_.mark.uid).toSet)),
+          Right(stored.map(_.mark.uid -> Place.Id("z_harbour")).toMap)
+        )
+        assertEquals(
+          write(stored.map(_.mark.uid).foldLeft[Either[Problems, Unit]](Right(())) { (done, uid) =>
+            done.flatMap(_ => exchange.removed(uid))
+          }),
+          Right(())
+        )
+        assertEquals(read(exchange.candidates), Right(Vector.empty))
       }
   }
 

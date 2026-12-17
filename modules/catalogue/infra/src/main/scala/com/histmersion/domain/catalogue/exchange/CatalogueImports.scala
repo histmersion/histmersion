@@ -49,6 +49,7 @@ object CatalogueImports:
       periods: Vector[StoredPeriod],
       events: Vector[EventExchange.Recorded],
       removedEvents: Vector[Tombstone],
+      removedPlaces: Vector[Tombstone],
       attestations: Vector[AttestationExchange.Recorded],
       auxiliary: Map[Entry.Name, CatalogueAuxiliary.Import],
       at: Bundle.Time
@@ -87,6 +88,14 @@ object CatalogueImports:
             for
               found <- done
               tombstone <- plan.tombstones.find(_.record == row.line.foreign).toRight(invalid(Kind.Event.entry))
+            yield found :+ tombstone.modify(_.record).setTo(row.line.uid)
+          }
+        removedPlaces <- plan.rows
+          .filter(row => row.line.kind == Kind.Place && row.decision == BundlePlan.Decision.Delete)
+          .foldLeft[Either[Problems, Vector[Tombstone]]](Right(Vector.empty)) { (done, row) =>
+            for
+              found <- done
+              tombstone <- plan.tombstones.find(_.record == row.line.foreign).toRight(invalid(Kind.Place.entry))
             yield found :+ tombstone.modify(_.record).setTo(row.line.uid)
           }
         placeLines <- read[PlaceLine](plan.preview, Kind.Place.entry)
@@ -271,7 +280,8 @@ object CatalogueImports:
         placeRows,
         periodRows,
         eventRows,
-        removedEvents,
+        removedEvents = removedEvents,
+        removedPlaces = removedPlaces,
         attested,
         Map(
           Entry.Name("entities/place-aliases.ndjson") -> CatalogueAuxiliary.Import(placeAliases =
@@ -332,7 +342,15 @@ object CatalogueImports:
                 yield ()
               }
             else if dispatch.entry == Kind.Place.entry && dispatch.step.rank == Entry.Rank(31) then
-              places.imported(value.places, value.at)
+              value.removedPlaces
+                .foldLeft[Either[Problems, Unit]](Right(())) { (done, tombstone) =>
+                  for
+                    _ <- done
+                    _ <- places.removed(tombstone.record)
+                    _ <- identity.bury(tombstone)
+                  yield ()
+                }
+                .flatMap(_ => places.imported(value.places, value.at))
             else if dispatch.entry == Kind.Period.entry then periods.imported(value.periods, value.at)
             else if dispatch.entry == Kind.Event.entry && dispatch.step.rank == Entry.Rank(46) then
               events.imported(value.events, value.at)

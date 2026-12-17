@@ -1,7 +1,8 @@
 package com.histmersion
 package domain.catalogue.events
 
-import domain.catalogue.events.stored.EventRow
+import domain.catalogue.events.stored.{AssetLinkTarget, EventRow}
+import domain.catalogue.evidence.Attestation
 import domain.kernel.database.{ReadTx, WriteTx}
 import domain.kernel.entity.Id
 import domain.kernel.problem.Problems
@@ -24,15 +25,35 @@ final class PostgresEventExchange extends EventExchange.Repository:
     val _ = sql"DELETE FROM events WHERE uid = $uid".update.written
     Right(())
 
+  private def followed(from: Event.Id, to: Event.Id)(using WriteTx): Unit =
+    val _ = sql"DELETE FROM event_aliases WHERE alias = $to".update.written
+    val _ = sql"UPDATE events SET id = $to WHERE id = $from".update.written
+    val _ =
+      sql"""UPDATE attestations SET target_id = $to
+            WHERE target_type = ${Attestation.TargetType.Event.wire} AND target_id = $from""".update.written
+    val _ =
+      sql"""UPDATE asset_links SET target_id = $to
+            WHERE target_type = ${AssetLinkTarget.Event.wire} AND target_id = $from""".update.written
+    val _ =
+      sql"""INSERT INTO event_aliases (alias, event_id) VALUES ($from, $to)
+            ON CONFLICT (alias) DO UPDATE SET event_id = EXCLUDED.event_id""".update.written
+
   def imported(values: Vector[EventExchange.Recorded], at: Bundle.Time)(using WriteTx): Either[Problems, Unit] =
     values
       .foldLeft[Either[Problems, Unit]](Right(())) { (done, value) =>
-        done.flatMap { _ =>
-          val event = value.event
-          val creator = StoredCreator.column(value.mark.creator)
-          val scale = Option.when(event.scaleStated == Event.ScaleStated.Stated)(event.scale)
-          {
-            val _ = sql"""INSERT INTO events (uid, origin, id, label, kind, not_before, begin_by, end_from, not_after,
+        for
+          _ <- done
+          stored <- sql"SELECT id FROM events WHERE uid = ${value.mark.uid}".query[Event.Id].rows
+        yield stored.filter(_ != value.event.id).foreach(from => followed(from = from, to = value.event.id))
+      }
+      .flatMap(_ =>
+        values.foldLeft[Either[Problems, Unit]](Right(())) { (done, value) =>
+          done.flatMap { _ =>
+            val event = value.event
+            val creator = StoredCreator.column(value.mark.creator)
+            val scale = Option.when(event.scaleStated == Event.ScaleStated.Stated)(event.scale)
+            {
+              val _ = sql"""INSERT INTO events (uid, origin, id, label, kind, not_before, begin_by, end_from, not_after,
                     historicity, geom, place_id, description, citekey, updated_at, scale, catalogue, names,
                     wikidata, central, plus_minus, dating_method, creator, created_at)
               VALUES (${value.mark.uid}, ${value.mark.origin}, ${event.id}, ${event.label}, ${event.kind},
@@ -49,9 +70,10 @@ final class PostgresEventExchange extends EventExchange.Repository:
                 catalogue = EXCLUDED.catalogue, names = EXCLUDED.names, wikidata = EXCLUDED.wikidata,
                 central = EXCLUDED.central, plus_minus = EXCLUDED.plus_minus,
                 dating_method = EXCLUDED.dating_method""".update.written; Right(())
+            }
           }
         }
-      }
+      )
       .flatMap { _ =>
         values.foldLeft[Either[Problems, Unit]](Right(())) { (done, value) =>
           done.flatMap { _ =>

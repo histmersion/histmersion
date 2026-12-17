@@ -7,6 +7,7 @@ import io.github.iltotore.iron.constraint.any.Pure
 
 enum AssetLinkTarget(val wire: AssetLinkTarget.Wire) derives CanEqual:
   case Event extends AssetLinkTarget(AssetLinkTarget.Wire("event"))
+  case Place extends AssetLinkTarget(AssetLinkTarget.Wire("place"))
 
 object AssetLinkTarget:
   type Wire = Wire.T

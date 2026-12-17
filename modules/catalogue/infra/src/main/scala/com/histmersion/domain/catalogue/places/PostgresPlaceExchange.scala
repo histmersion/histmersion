@@ -1,6 +1,8 @@
 package com.histmersion
 package domain.catalogue.places
 
+import domain.catalogue.events.stored.AssetLinkTarget
+import domain.catalogue.evidence.Attestation
 import domain.kernel.database.{ReadTx, WriteTx}
 import domain.kernel.entity.Id
 import domain.kernel.problem.Problems
@@ -17,14 +19,35 @@ import util.nonempty.NonEmptyVector
 import com.augustnagro.magnum.sql
 
 final class PostgresPlaceExchange extends PlaceExchange.Repository:
+  def removed(uid: Id[Record])(using WriteTx): Either[Problems, Unit] =
+    val _ = sql"DELETE FROM places WHERE uid = $uid".update.written
+    Right(())
+
   def imported(values: Vector[PlaceExchange.Recorded], at: Bundle.Time)(using WriteTx): Either[Problems, Unit] =
     values
       .foldLeft[Either[Problems, Unit]](Right(())) { (done, value) =>
-        done.flatMap { _ =>
-          val place = value.place
-          val creator = StoredCreator.column(value.mark.creator)
-          {
-            val _ = sql"""INSERT INTO places (uid, origin, id, label, kind, geom, period, source, properties,
+        for
+          _ <- done
+          stored <- sql"SELECT id FROM places WHERE uid = ${value.mark.uid}".query[Place.Id].rows
+          _ <- stored
+            .filter(_ != value.place.id)
+            .foldLeft[Either[Problems, Unit]](Right(()))((renamed, from) =>
+              renamed.flatMap(_ => PlaceWriteQueries.rename(from = from, to = value.place.id)).map { _ =>
+                val _ = sql"""UPDATE attestations SET target_id = ${value.place.id}
+                      WHERE target_type = ${Attestation.TargetType.Place.wire} AND target_id = $from""".update.written
+                val _ = sql"""UPDATE asset_links SET target_id = ${value.place.id}
+                      WHERE target_type = ${AssetLinkTarget.Place.wire} AND target_id = $from""".update.written
+              }
+            )
+        yield ()
+      }
+      .flatMap(_ =>
+        values.foldLeft[Either[Problems, Unit]](Right(())) { (done, value) =>
+          done.flatMap { _ =>
+            val place = value.place
+            val creator = StoredCreator.column(value.mark.creator)
+            {
+              val _ = sql"""INSERT INTO places (uid, origin, id, label, kind, geom, period, source, properties,
                     dataset, updated_at, creator, created_at)
               VALUES (${value.mark.uid}, ${value.mark.origin}, ${place.id}, ${place.label}, ${place.kind},
                 ST_SetSRID(ST_GeomFromGeoJSON(${place.geometry}), 4326),
@@ -34,9 +57,10 @@ final class PostgresPlaceExchange extends PlaceExchange.Repository:
                 kind = EXCLUDED.kind, geom = EXCLUDED.geom, period = EXCLUDED.period,
                 source = EXCLUDED.source, properties = EXCLUDED.properties, dataset = EXCLUDED.dataset,
                 updated_at = EXCLUDED.updated_at""".update.written; Right(())
+            }
           }
         }
-      }
+      )
       .flatMap { _ =>
         values.foldLeft[Either[Problems, Unit]](Right(())) { (done, value) =>
           done.flatMap { _ =>
