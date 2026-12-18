@@ -54,6 +54,18 @@ final class MountedFilesSuite extends FilesContractSuite("mounted"):
     )
     assert(!Disk.exists(directory.resolve("absent")))
 
+  test("a bounded listing skips a name no key can hold but counts it toward its limit"):
+    val directory = Disk.createTempDirectory("files-listed")
+    val _ = Disk.createFile(directory.resolve("back\\slash"))
+    val _ = Disk.createFile(directory.resolve("plain"))
+    val store = Files.existing(Location.Scratch, Root.of(directory.toString)).fold(p => fail(p.toString), identity)
+    assertEquals(
+      store.listed(Key.Root, Files.Count(2L)),
+      Right(Files.Listing(Vector(Key("plain")), Files.Listing.Rest.Complete))
+    )
+    assertEquals(store.listed(Key.Root, Files.Count(1L)).map(_.rest), Right(Files.Listing.Rest.Truncated))
+    assertEquals(store.delete(Key.Root), Right(()))
+
   test("directories are minted only for existing directories inside the mounted root"):
     val root = Disk.createTempDirectory("directory-root")
     val outside = Disk.createTempDirectory("directory-outside")
