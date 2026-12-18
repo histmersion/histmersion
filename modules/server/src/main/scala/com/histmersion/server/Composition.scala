@@ -148,8 +148,8 @@ import domain.library.collections.{Collections, CollectionsControllers, PluginCo
 import domain.library.data.LibraryFigures
 import domain.library.findings.FindingService
 import domain.library.formatting.{FormatControllers, MarkdownParser}
-import domain.library.ingest.{IngestJobKinds, Worker}
 import domain.library.ingest.{Controllers as IngestControllers, Handlers as IngestHandlers, Ingest, Originals, Upload}
+import domain.library.ingest.{IngestJobKinds, Worker}
 import domain.library.notes.{NoteFiles, NoteImportService, NotePublication, SourceMirror, SourceNote}
 import domain.library.page.SourcePages
 import domain.library.query.QueryService
