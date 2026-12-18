@@ -26,7 +26,7 @@ final class InProcess(endpoints: Vector[ServerEndpoint[Any, Identity]], decodeFa
   )(using IdentityMonad, InProcess.Listened)
 
   def answer(request: ServerRequest, body: Option[String]): InProcess.Reply =
-    val sent = body.fold(request)(text => request.attribute(InProcess.sentKey, InProcess.Sent(text)))
+    val sent = request.attribute(InProcess.sentKey, InProcess.Sent(body))
     interpreter(sent) match
       case RequestResult.Response(response, _) => InProcess.Reply(response.code, response.body)
       case RequestResult.Failure(_)            => InProcess.Reply(StatusCode.NotFound, None)
@@ -34,7 +34,7 @@ final class InProcess(endpoints: Vector[ServerEndpoint[Any, Identity]], decodeFa
 object InProcess:
   final case class Reply(status: StatusCode, body: Option[String])
 
-  final private case class Sent(text: String)
+  final private case class Sent(text: Option[String])
 
   private def sentKey: AttributeKey[Sent] = AttributeKey[Sent]
 
@@ -42,7 +42,7 @@ object InProcess:
     val streams: Streams[NoStreams] = NoStreams
 
     def toRaw[R](serverRequest: ServerRequest, bodyType: RawBodyType[R], maxBytes: Option[Long]): RawValue[R] =
-      val text = serverRequest.attribute(sentKey).fold("")(_.text)
+      val text = serverRequest.attribute(sentKey).flatMap(_.text).fold("")(sent => sent)
       val bytes = text.getBytes(StandardCharsets.UTF_8)
       bodyType match
         case RawBodyType.StringBody(_)   => RawValue(text)
