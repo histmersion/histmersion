@@ -1,7 +1,7 @@
 package com.histmersion
 package server
 
-import domain.automation.agents.AgentDefinition
+import domain.automation.agents.{AgentDefinition, ToolName}
 import domain.automation.workflows.Contributions
 import domain.library.agents.LibraryAgentTools
 import domain.research.agents.ResearchAgentTools
@@ -29,3 +29,5 @@ final class AgentRegistry(library: LibraryAgentTools^, research: ResearchAgentTo
       objectives = Vector.empty,
       effects = Vector.empty
     )
+
+  def offered: Vector[ToolName] = contributions.tools.map(_.name)

@@ -89,6 +89,23 @@ final class AgentTreesSuite extends FunSuite:
       .fold(problems => fail(problems.toString), identity)
     assertEquals(outcome, Right((AgentTree.Count.of(1), false, true, true, true)))
 
+  test("plugin/ and the marketplace are the repository tree generated from agents/ and skills/, file for file"):
+    val tree = RuntimeTrees
+      .repository(canonical(None), settings, canonical(None).known(offered).toSet)
+      .fold(problems => fail(problems.toString), identity)
+    val produced = tree.files.map(file => file.path.text -> file.text.written)
+    val stale = produced.collect {
+      case (path, text) if checkedIn(path) != Some(text) => path
+    }
+    assertEquals(stale, Vector.empty)
+    val listed =
+      Vector(Key("plugin/agents"), Key("plugin/skills")).flatMap(walked).map(key => Entry.lift.carried(key).text)
+    assertEquals(
+      listed.filterNot(produced.map(_._1).toSet),
+      Vector.empty,
+      "files in plugin/ the generator does not write"
+    )
+
   test("a path outside the tree is refused before anything is written"):
     val escaping = Vector("../escape.md", "/etc/escape.md", "codex/../../escape.md").map(path =>
       AgentTree.File(AgentTree.Path.of(path), AgentTree.Text.of("x"))
@@ -109,6 +126,18 @@ object AgentTreesSuite:
   type Entry = Entry.T
   object Entry extends Newtype[String, Pure]:
     extension (entry: Entry) def text: String = unwrap(entry)
+    def of(text: String): Entry = carry(text)
+
+  private def checkedIn(path: String): Option[String] =
+    Key.lift.parsed(Entry.of(path)).toOption.flatMap(key => repository.read(key).toOption).map(_.text)
+
+  private def walked(directory: Key): Vector[Key] =
+    repository
+      .list(directory)
+      .toOption
+      .toVector
+      .flatten
+      .flatMap(child => if repository.plain(child) then Vector(child) else walked(child))
 
   private def clock: Clock = Clock.fixed(Instant.parse("2026-12-18T00:00:00Z"), ZoneOffset.UTC)
 

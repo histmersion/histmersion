@@ -4,7 +4,7 @@ import kernel.boundary.cli.NewtypeCli.spelled
 
 package cli {
 
-  import api.automation.agents.AgentStateOperations
+  import api.automation.agents.{AgentOperations, AgentStateOperations}
   import api.automation.goals.GoalOperations
   import api.automation.worklists.QueueOperations
   import api.kernel.operation.{Command, Surface}
@@ -213,6 +213,40 @@ package cli {
       assertEquals(
         sent(Vector("agent-state", "set", "zq", "--value", """{"n":1}""")),
         Vector("""Put http://127.0.0.1:1/api/agent-state/zq Some({"value":"{\"n\":1}"})""")
+      )
+
+    test("agent generate takes master's repeatable --runtime and --out and posts them as the request's fields"):
+      val generate =
+        Command.Listing(AgentOperations.operations.map(declared => AgentOperations.command(declared.declared)))
+      assertEquals(generate.commands.map(_.words.map(_.spelled).mkString(" ")), Vector("agent generate"))
+      val masterUsage = resource("master-4bbd94b98/cli-help.txt").linesIterator
+        .dropWhile(_ != "==== histmersion agent generate")
+        .drop(1)
+        .next()
+      assertEquals(
+        masterUsage,
+        "Usage: histmersion agent generate [--runtime <string>]... [--out <string>] [--json]"
+      )
+      val usage = Shell.usage(generate.commands.head)
+      assert(usage.contains("--runtime"), usage)
+      assert(usage.contains("--out"), usage)
+      val console = Recorded()
+      val transport = Transport.scripted(request =>
+        Right(
+          if request.url.toString.endsWith("/commands") then Transport.Answer(200, writeToString(generate))
+          else Transport.Answer(200, s"${request.method.toString} ${request.url.toString} ${request.body.toString}")
+        )
+      )
+      val shell = Shell(transport, Shell.Reach(server = Some("http://127.0.0.1:1"), key = None), Shell.Rendering.raw)
+      val exit = shell.run(
+        Vector("agent", "generate", "--runtime", "codex", "--runtime", "opencode", "--out", "/srv/agents")
+      )(using console)
+      assertEquals(exit, Exit.Done, console.problems.mkString("\n"))
+      assertEquals(
+        console.lines.toVector,
+        Vector(
+          """Post http://127.0.0.1:1/api/agents/generate Some({"runtimes":["codex","opencode"],"out":"/srv/agents"})"""
+        )
       )
 
     test("the explicit formatting repair selects the write operation beneath article lint"):

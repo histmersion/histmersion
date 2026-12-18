@@ -13,6 +13,7 @@ import config.research.ResearchConfig
 import config.settings.{LayeredSettings, Layers, ReferenceConf, Ui}
 import config.storage.StorageConfig
 import domain.automation.agents.{AgentStateService, Scratch}
+import domain.automation.agents.generation.AgentGeneration
 import domain.automation.goals.{GoalRecordService, GoalService}
 import domain.automation.subjects.{SubjectService, SubjectState}
 import domain.automation.worklists.QueueService
@@ -460,6 +461,8 @@ final case class TestComposition(
       goalRecords: GoalRecordService = GoalRecordService.InMemory(goalState, goalIdentity, goalSite),
       agentStates: AgentStateService = AgentStateService.InMemory(transactions.cell(Map.empty), TestComposition.clock),
       agentStateLimits: Scratch.Limits = TestComposition.scratchLimits,
+      agentGeneration: AgentGeneration = TestComposition.agentGeneration,
+      agentHomes: Root = Root("target/agent-homes"),
       articleFollower: Article.Rename.Follower = Article.Rename.Follower.none,
       originals: Originals = StoredOriginals(
         originals = Files.inMemory(Location.IngestOriginals),
@@ -786,6 +789,8 @@ final case class TestComposition(
       goalRecords = goalRecords,
       agentStates = agentStates,
       agentStateLimits = Live.fixed(agentStateLimits),
+      agentGeneration = Live.fixed(agentGeneration),
+      agentHomes = agentHomes,
       articleFollower = articleFollower,
       findings = findings,
       citations = citations,
@@ -906,6 +911,19 @@ final case class TestComposition(
 
 object TestComposition:
   def scratchLimits: Scratch.Limits = Scratch.Limits(Scratch.Digits(1000), Scratch.Bytes(1048576))
+
+  def agentGeneration: AgentGeneration =
+    AgentGeneration.served(
+      AgentGeneration
+        .Served(publicUrl = AgentGeneration.Url("http://localhost:8000"), agentMcp = AgentGeneration.Url("")),
+      claudeMod = AgentGeneration.Mod.On,
+      interactiveMod = AgentGeneration.Mod.Off,
+      codexToolOutputTokens = AgentGeneration.Tokens(6000),
+      codexBase = AgentGeneration.CodexBase.Lean,
+      homepage = AgentGeneration.Url("https://github.com/histmersion/histmersion"),
+      author = AgentGeneration.Author("Histmersion"),
+      opencodeSchema = AgentGeneration.Url("https://opencode.ai/config.json")
+    )
 
   def merges(config: Config, backups: BackupWiring^): MergeWiring =
     val settings = HistoryConfig.read(config).fold(error => throw AssertionError(error.toString), identity)

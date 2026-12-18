@@ -494,6 +494,7 @@ import scala.jdk.CollectionConverters.*
                     noteLength <- Composition.noteLength(graph)
                     mcpLimits <- Composition.mcpLimits(graph)
                     agentStateLimits <- Composition.agentStateLimits(graph)
+                    agentGeneration <- Composition.agentGeneration(graph)
                     storageLimits <- Composition.storageLimits(graph)
                     storageBudgets <- Composition.storageBudgets(graph)
                     plugins <- PluginBoot(loader, pluginHost, environment, clock, Ids(clock, SecureRandom()))
@@ -529,7 +530,7 @@ import scala.jdk.CollectionConverters.*
                   yield (
                     listLimit,
                     noteLength,
-                    (mcpLimits, agentStateLimits),
+                    (mcpLimits, agentStateLimits, agentGeneration),
                     (storageLimits, storageBudgets),
                     plugins,
                     coreLimits,
@@ -558,7 +559,7 @@ import scala.jdk.CollectionConverters.*
                         (
                           listLimit,
                           noteLength,
-                          (mcpLimits, agentStateLimits),
+                          (mcpLimits, agentStateLimits, agentGeneration),
                           (storageLimits, storageBudgets),
                           plugins,
                           coreLimits,
@@ -1302,6 +1303,8 @@ import scala.jdk.CollectionConverters.*
                               ),
                               agentStates = AgentStateService(transactor, PostgresAgentStateRepository(), clock),
                               agentStateLimits = agentStateLimits,
+                              agentGeneration = agentGeneration,
+                              agentHomes = agentRuntimes.orElse(dataHome / Key("agents")),
                               articleFollower = GoalLinkFollower(GoalService.References(PostgresGoalRepository())),
                               findings = FindingService(
                                 transactor = transactor,

@@ -1,7 +1,7 @@
 package com.histmersion
 package server
 
-import api.automation.agents.AgentStateOperations
+import api.automation.agents.{AgentOperations, AgentStateOperations}
 import api.automation.goals.GoalOperations
 import api.automation.worklists.QueueOperations
 import api.basemap.BasemapOperations
@@ -45,7 +45,7 @@ import api.research.articles.ArticleOperations
 import api.research.resolve.ResolveOperations
 import api.settings.SettingsOperations
 import api.settings.instance.{About, Info, InstanceOperations, UiConfig}
-import config.automation.AgentStateConfig
+import config.automation.{AgentStateConfig, GenerationConfig}
 import config.catalogue.EventsConfig
 import config.data.StorageBudgetsConfig
 import config.library.OcrConfig
@@ -65,6 +65,13 @@ import config.settings.Ui
 import config.settings.{Layers, McpConfig}
 import config.storage.StorageConfig
 import domain.automation.agents.{AgentStateControllers, AgentStateHandlers, AgentStateService, Scratch}
+import domain.automation.agents.generation.{
+  AgentGeneration,
+  AgentHandlers,
+  AgentTreeControllers,
+  BundledTrees,
+  TreeGenerator
+}
 import domain.automation.data.MetaMirror
 import domain.automation.goals.{GoalControllers, GoalHandlers, GoalRecordService, GoalService}
 import domain.automation.subjects.{Approval, OpenWorkService, SubjectService}
@@ -402,6 +409,8 @@ final class Composition(
     val goalRecords: GoalRecordService,
     val agentStates: AgentStateService,
     val agentStateLimits: Live[Scratch.Limits],
+    val agentGeneration: Live[AgentGeneration],
+    val agentHomes: Root,
     val articleFollower: Article.Rename.Follower,
     val findings: FindingService,
     val citations: CitationService,
@@ -628,6 +637,7 @@ final class Composition(
       registry.commands[QueueOperations](QueueOperations) ++
       registry.commands[GoalOperations](GoalOperations) ++
       registry.commands[AgentStateOperations](AgentStateOperations) ++
+      registry.commands[AgentOperations](AgentOperations) ++
       registry.commands[LibraryOperations](
         SourceFiles(Projection.Note.Size.lift.carried(assetLimit))
       ) ++
@@ -670,6 +680,7 @@ final class Composition(
       QueueOperations.requirements ++
       GoalOperations.requirements ++
       AgentStateOperations.requirements ++
+      AgentOperations.requirements ++
       LibraryOperations.requirements ++ IngestOperations.requirements ++
       SearchOperations.requirements ++
       QueryOperations.requirements ++
@@ -1109,6 +1120,9 @@ final class Composition(
   lazy val researchAgentTools: ResearchAgentTools =
     ResearchAgentTools(getControllers, draftControllers, coverageControllers)
   lazy val agentRegistry: AgentRegistry^ = AgentRegistry(libraryAgentTools, researchAgentTools)
+  lazy val agentTrees: TreeGenerator = BundledTrees(agentGeneration, agentHomes, agentRegistry.offered, clock)
+  lazy val agentTreeControllers: AgentTreeControllers = AgentTreeControllers(agentTrees)
+  lazy val agentHandlers: AgentHandlers = AgentHandlers(agentTreeControllers, authorizer)
   lazy val acquiring: Acquiring = Acquiring(
     sources,
     discovery,
@@ -1163,6 +1177,7 @@ final class Composition(
       registry.documented[QueueOperations](QueueOperations) ++
       registry.documented[GoalOperations](GoalOperations) ++
       registry.documented[AgentStateOperations](AgentStateOperations) ++
+      registry.documented[AgentOperations](AgentOperations) ++
       registry.documented[LibraryOperations](LibraryOperations) ++
       registry.documented[SearchOperations](SearchOperations) ++
       registry.documented[QueryOperations](QueryOperations) ++
@@ -1213,6 +1228,7 @@ final class Composition(
       admitted[QueueOperations](QueueOperations, queueHandlers) ++
       admitted[GoalOperations](GoalOperations, goalHandlers) ++
       admitted[AgentStateOperations](AgentStateOperations, agentStateHandlers) ++
+      admitted[AgentOperations](AgentOperations, agentHandlers) ++
       admitted[LibraryOperations](LibraryOperations, libraryHandlers) ++
       admitted[SearchOperations](SearchOperations, searchHandlers) ++
       admitted[QueryOperations](QueryOperations, queryHandlers) ++
@@ -1263,6 +1279,7 @@ final class Composition(
       registry.tools[QueueOperations](QueueOperations, Tool.Rendering.of(QueueOperations)) ++
       registry.tools[GoalOperations](GoalOperations, Tool.Rendering.of(GoalOperations)) ++
       registry.tools[AgentStateOperations](AgentStateOperations, Tool.Rendering.of(AgentStateOperations)) ++
+      registry.tools[AgentOperations](AgentOperations, Tool.Rendering.of(AgentOperations)) ++
       registry.tools[LibraryOperations](LibraryOperations, Tool.Rendering.of(LibraryOperations)) ++
       registry.tools[SearchOperations](SearchOperations, Tool.Rendering.of(SearchOperations)) ++
       registry.tools[QueryOperations](QueryOperations, Tool.Rendering.of(QueryOperations)) ++
@@ -1433,6 +1450,24 @@ object Composition:
             .settings(building.config.resolved)
             .left
             .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.agents.state"))))
+      )(using Hot.Release.nothing, outbound)
+      .map(hot => Live.of(graph, hot))
+
+  def agentGeneration(graph: Graph[Layers, Http^{}])(using outbound: Http^): Either[Problems, Live[AgentGeneration]] =
+    graph
+      .node[AgentGeneration](
+        Plan.Name("agents.generation"),
+        Vector.empty,
+        Vector(
+          Plan.Key("histmersion.server.public-url"),
+          Plan.Key("histmersion.agents.providers"),
+          Plan.Key("histmersion.agents.runtimes")
+        )
+      )(building =>
+        GenerationConfig
+          .settings(building.config.resolved)
+          .left
+          .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.agents.runtimes"))))
       )(using Hot.Release.nothing, outbound)
       .map(hot => Live.of(graph, hot))
 
