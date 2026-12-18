@@ -139,6 +139,8 @@ object InMemoryAssetLinkServiceSuite:
         ReadTx
     ): Either[Problems, Deletion.Report] = Right(Deletion.Report.none)
     def deleting(source: Source, keys: Vector[Citekey])(using WriteTx): Either[Problems, Unit] = Right(())
+    def recorded(deletion: Deletion)(using WriteTx): Either[Problems, Option[Deletion.LogEntry]] =
+      Source.Referrer.unrecorded
 
   private object Inserting:
     final case class Ready(links: AssetLinkService, creator: Creator)

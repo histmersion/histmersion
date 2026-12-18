@@ -76,8 +76,8 @@ object LibraryReferrersReplay:
 
   private def libraryOnly: Expected =
     Expected.LibraryParts(
-      "the other areas' blockers, mentions and counts come from their Source.Referrer (M6–M9), " +
-        "logEntry from the automation's log (M9); finding places are written by S6a's Placement (lane 2), which " +
+      "the catalogue's blockers and counts come from its Source.Referrer (M6); the automation's goal links, " +
+        "worklist mentions and log entry are compared whole (M9 S2); finding places are written by S6a's Placement (lane 2), which " +
         "master's patch ran again"
     )
 
@@ -184,20 +184,17 @@ object LibraryReferrersReplay:
       "finding-places",
       "attestations",
       "attestations-of",
-      "event-datings",
-      "goal-links"
+      "event-datings"
     )
-
-  private def libraryCounts: Set[String] = Set("mentions", "logEntry")
 
   def ofLibrary(answer: String): String =
     val (status, body) = answer.splitAt(4)
     Try(readFromString(body)(using JsonCodec.jsonValueCodec)).toOption match
       case Some(Json.Obj(fields)) =>
-        val kept = fields.fields.collect {
-          case ("counts", Json.Arr(counts))                 => "counts" -> Json.Arr(counts.filterNot(ofAnother))
-          case ("blockers", Json.Arr(blockers))             => "blockers" -> Json.Arr(blockers.filter(byArticle))
-          case (key, value) if !libraryCounts.contains(key) => key -> value
+        val kept = fields.fields.map {
+          case ("counts", Json.Arr(counts))     => "counts" -> Json.Arr(counts.filterNot(ofAnother))
+          case ("blockers", Json.Arr(blockers)) => "blockers" -> Json.Arr(blockers.filter(byArticle))
+          case (key, value)                     => key -> value
         }
         status + OracleAnswer.laidOut(Json.Obj(JsonObject(kept)))
       case _ => answer

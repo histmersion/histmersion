@@ -2,7 +2,9 @@ package com.histmersion
 package server
 
 import api.research.articles.{Audit as WireAudit, Slug as WireSlug}
+import domain.automation.goals.{GoalService, PostgresGoalRepository}
 import domain.automation.subjects.{PostgresSubjectRepository, SubjectService}
+import domain.automation.worklists.{PostgresQueueRepository, QueueService}
 import domain.catalogue.places.{PlaceScopeService, PostgresPlaceScopeRepository}
 import domain.kernel.creator.Creator
 import domain.kernel.grant.Granted
@@ -13,7 +15,7 @@ import domain.library.citations.{CitationService, PostgresEdgeRepository}
 import domain.library.findings.{FindingService, PostgresFindingRepository}
 import domain.library.formatting.MarkdownParser
 import domain.library.search.{PostgresSearchRepository, SearchService}
-import domain.library.sources.{PostgresSourceRepository, Source, SourceService}
+import domain.library.sources.{AutomationSourceReferrer, PostgresSourceRepository, Source, SourceService}
 import domain.research.articles.{
   Article,
   ArticlesControllers,
@@ -34,6 +36,7 @@ import domain.research.articles.{
 import domain.research.articles.review.{LedgerService, PostgresLedgerRepository, ReviewService}
 import kernel.boundary.text.Show.shown
 import server.views.{ArticleFormatWording, ArticleMentioning, ArticleTitles, PageCapture}
+import util.data.exchange.Carried
 import util.database.{Database, Instance, TestDatabase}
 import util.identity.Ids
 import util.runtime.Scope
@@ -150,7 +153,19 @@ final class ResearchOracleReplaySuite extends FunSuite:
         ids = Ids(TestComposition.clock, Random(7)),
         origin = TestComposition.origin
       ),
-      referrers = Source.Referrer.Registry(Vector(ResearchReferrer(PostgresArticleRepository(), TestComposition.clock)))
+      referrers = Source.Referrer.Registry(
+        Vector(
+          ResearchReferrer(PostgresArticleRepository(), TestComposition.clock),
+          AutomationSourceReferrer(
+            GoalService.References(PostgresGoalRepository()),
+            QueueService.Worklog(
+              PostgresQueueRepository(),
+              Carried.Site(TestComposition.clock, Ids(TestComposition.clock, Random(11)), TestComposition.origin)
+            ),
+            TestComposition.clock
+          )
+        )
+      )
     )
     val citations = CitationService(
       transactor = database.transactor,
@@ -1258,9 +1273,18 @@ final class ResearchOracleReplaySuite extends FunSuite:
       assertEquals(deleted.step, "rows after the renames and deletes")
       restore(connection, deleting, selected)
       val (deleteStatus, deleteBody, _) = request(client, port, deleting.method, deleting.path, deleting.body)
-      assertNoDiff(
-        OracleAnswer.without(names.of(deleteStatus, deleteBody), Set("logEntry")),
-        OracleAnswer.without(delete.block.body, Set("logEntry"))
+      assertNoDiff(names.of(deleteStatus, deleteBody), delete.block.body)
+      assertEquals(
+        lines(
+          connection,
+          "SELECT ROW(id, list, text, status, topic, creator::text)::text FROM public.queue_items ORDER BY id"
+        ),
+        Vector(
+          s"""(1,log,"deleted zreps1999_lost (A Lost Report): 1 chunks",open,${TestComposition.clock
+              .instant()
+              .toString
+              .take(10)},"{""kind"": ""manual"", ""surface"": ""internal""}")"""
+        )
       )
       val gone = referredRows(connection, Vector.empty)
       assertEquals(gone.headOption.map(_.size), Some(7))

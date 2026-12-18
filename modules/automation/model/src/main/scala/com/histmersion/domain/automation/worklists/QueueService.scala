@@ -35,6 +35,29 @@ object QueueService:
     def insert(value: QueueItem)(using WriteTx): Either[Problems, QueueItem]
     def put(value: QueueItem, expected: Option[Bundle.Time])(using WriteTx): Either[Problems, Unit]
     def remove(uid: Id[Record], expected: Bundle.Time)(using WriteTx): Either[Problems, Unit]
+    def mentioning(needles: Vector[QueueItem.Needle])(using ReadTx): Either[Problems, Vector[QueueItem]]
+
+  trait Worklog:
+    def mentioning(needles: Vector[QueueItem.Needle])(using ReadTx): Either[Problems, Vector[QueueItem]]
+    def logged(text: QueueItem.Text, topic: QueueItem.Topic, creator: Creator)(using
+        WriteTx
+    ): Either[Problems, QueueItem]
+
+  object Worklog:
+    def apply(repository: Repository, site: Carried.Site): Worklog = Stored(repository, site)
+
+    final private class Stored(repository: Repository, site: Carried.Site) extends Worklog:
+      def mentioning(needles: Vector[QueueItem.Needle])(using ReadTx): Either[Problems, Vector[QueueItem]] =
+        repository.mentioning(needles)
+      def logged(text: QueueItem.Text, topic: QueueItem.Topic, creator: Creator)(using
+          WriteTx
+      ): Either[Problems, QueueItem] =
+        repository.insert(fresh(QueueItem.Add(QueueItem.List.Log, text, Some(topic), None), site)(using creator))
+
+    def mentioned(items: Vector[QueueItem], needles: Vector[QueueItem.Needle]): Vector[QueueItem] =
+      items
+        .filter(item => item.status != QueueItem.Status.Note && needles.exists(QueueItem.Needle.in(item)))
+        .sortBy(_.id)
 
   def apply(transactor: Transactor, repository: Repository, site: Carried.Site): QueueService =
     Implementation(transactor, repository, site)
@@ -107,6 +130,24 @@ object QueueService:
     def labels(uids: Set[Id[Record]]): Either[Problems, Map[Id[Record], QueueItem.Text]] =
       Right(state.get().filter(value => uids(value.mark.uid)).map(value => value.mark.uid -> value.text).toMap)
     private val sequence = SharedState(QueueItem.Id.next(state.get()))
+
+    def kept: GoalService.References.Kept =
+      val before = state.get()
+      () => state.set(before)
+
+    def worklog: Worklog = new Worklog:
+      def mentioning(needles: Vector[QueueItem.Needle])(using ReadTx): Either[Problems, Vector[QueueItem]] =
+        Right(Worklog.mentioned(state.get(), needles))
+      def logged(text: QueueItem.Text, topic: QueueItem.Topic, creator: Creator)(using
+          WriteTx
+      ): Either[Problems, QueueItem] =
+        state.joined {
+          val row = fresh(QueueItem.Add(QueueItem.List.Log, text, Some(topic), None), site)(using creator)
+            .modify(_.id)
+            .setTo(sequence.getAndUpdate(QueueItem.Id.advance))
+          val _ = state.updateAndGet(_ :+ row)
+          Right(row)
+        }
 
     def snapshot: Either[Problems, Vector[QueueItem]] = Right(
       state.get().sortWith((a, b) => a.mark.uid.precedes(b.mark.uid))

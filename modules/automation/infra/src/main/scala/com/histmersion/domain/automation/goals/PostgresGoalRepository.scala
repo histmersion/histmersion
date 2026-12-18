@@ -161,4 +161,30 @@ final class PostgresGoalRepository extends GoalService.Repository:
     val removed = sql"DELETE FROM goals WHERE uid = $uid AND updated_at = $expected".update.written
     if removed == 0 then refused(GoalService.Refused.Concurrent) else Right(())
 
+  def linking(kind: Goal.Link.Kind, refs: Vector[Subject])(using ReadTx): Either[Problems, Vector[Goal.Link]] =
+    sql"""SELECT goal_slug, ref FROM goal_links WHERE kind = ${kind.wire} AND ref = ANY($refs::text[])
+      ORDER BY goal_slug COLLATE "C", ref COLLATE "C"
+      """
+      .query[(Goal.Slug, Subject)]
+      .rows
+      .map(_.map((goal, ref) => Goal.Link(goal, kind, ref)))
+
+  def unlinked(kind: Goal.Link.Kind, refs: Vector[Subject])(using WriteTx): Either[Problems, Vector[Goal.Link]] =
+    sql"""WITH gone AS (DELETE FROM goal_links WHERE kind = ${kind.wire} AND ref = ANY($refs::text[]) RETURNING goal_slug, ref)
+      SELECT goal_slug, ref FROM gone ORDER BY goal_slug COLLATE "C", ref COLLATE "C"
+      """
+      .query[(Goal.Slug, Subject)]
+      .rows
+      .map(_.map((goal, ref) => Goal.Link(goal, kind, ref)))
+
+  def followed(kind: Goal.Link.Kind, from: Subject, to: Subject)(using WriteTx): Either[Problems, Vector[Goal.Link]] =
+    sql"""WITH moved AS (UPDATE goal_links SET ref = $to WHERE kind = ${kind.wire} AND ref = $from
+        AND NOT EXISTS (SELECT 1 FROM goal_links held WHERE held.goal_slug = goal_links.goal_slug AND held.kind = ${kind.wire} AND held.ref = $to)
+        RETURNING goal_slug, ref)
+      SELECT goal_slug, ref FROM moved ORDER BY goal_slug COLLATE "C", ref COLLATE "C"
+      """
+      .query[(Goal.Slug, Subject)]
+      .rows
+      .map(_.map((goal, ref) => Goal.Link(goal, kind, ref)))
+
   private def refused(value: GoalService.Refused): Either[Problems, Unit] = Left(NonEmptyVector.one(value))

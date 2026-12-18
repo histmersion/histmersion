@@ -42,7 +42,8 @@ object WritingService:
       reasons: Article.Rationale.Chars,
       ids: IdSource,
       origin: Id[Origin],
-      clock: Clock
+      clock: Clock,
+      follower: Article.Rename.Follower = Article.Rename.Follower.none
   ):
     def made(creator: Creator): Article.Made =
       Article.Made(uid = ids.next[Record](), origin = origin, creator = creator, at = Article.Time.of(clock))
@@ -125,7 +126,8 @@ object WritingService:
           retexts = texts.map((found, text) => retext(site, rename.after(found.slug), found, text, canonical)),
           expected = article.updated
         ),
-        creator
+        creator,
+        site.follower
       )
     yield done
 

@@ -7,6 +7,7 @@ import domain.kernel.database.{ReadTx, WriteTx}
 import domain.kernel.entity.Id
 import domain.kernel.problem.Problems
 import kernel.boundary.db.NewtypeDb.given
+import kernel.boundary.db.TextArrayDb.given
 import kernel.boundary.db.UuidArrayDb.given
 import util.data.exchange.Bundle
 import util.database.Sql.{rows, written}
@@ -35,6 +36,14 @@ final class PostgresQueueRepository extends QueueService.Repository:
     sql"DELETE FROM queue_items WHERE list = ${list.wire} RETURNING id".query[QueueItem.Id].rows.map(_.sorted)
 
   def snapshot(using ReadTx): Either[Problems, Vector[QueueItem]] = parsed(sql"${QueueRecordRow.selected} ORDER BY uid")
+
+  def mentioning(needles: Vector[QueueItem.Needle])(using ReadTx): Either[Problems, Vector[QueueItem]] =
+    parsed(
+      sql"""${QueueRecordRow.selected} WHERE status <> ${QueueItem.Status.Note.wire}
+        AND EXISTS (SELECT 1 FROM unnest($needles::text[]) AS n(needle)
+          WHERE strpos(lower(text || ' ' || coalesce(reason, '')), lower(n.needle)) > 0)
+        ORDER BY id"""
+    ).map(found => QueueService.Worklog.mentioned(found, needles))
 
   private def parsed(selection: Frag)(using ReadTx): Either[Problems, Vector[QueueItem]] =
     selection

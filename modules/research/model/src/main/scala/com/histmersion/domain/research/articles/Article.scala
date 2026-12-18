@@ -596,6 +596,15 @@ object Article:
     def of(from: Slug, to: Slug): Either[Problems, Rename] =
       Either.cond(from != to, new Rename(from = from, to = to), NonEmptyVector.one(Problem.Taken(to)))
 
+    trait Follower:
+      def followed(from: Slug, to: Slug)(using WriteTx): Either[Problems, Unit]
+
+    object Follower:
+      def none: Follower = Unfollowed
+
+      private object Unfollowed extends Follower:
+        def followed(from: Slug, to: Slug)(using WriteTx): Either[Problems, Unit] = Right(())
+
     private[articles] def mentions(slug: Slug, article: Article): Boolean =
       val texts = article.body +: (article.summary.map(Body.lift.carried(_)).toVector ++
         article.reasons.toVector.flatMap((target, text) => Vector(Body.lift.carried(target), Body.lift.carried(text))))

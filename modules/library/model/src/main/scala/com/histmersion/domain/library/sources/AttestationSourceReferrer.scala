@@ -47,6 +47,9 @@ final class AttestationSourceReferrer(references: Attestation.SourceReferences) 
   def deleting(source: Source, keys: Vector[Citekey])(using WriteTx): Either[Problems, Unit] =
     references.deleting(Event.Citekey.lift.carried(source.citekey))
 
+  def recorded(deletion: Deletion)(using WriteTx): Either[Problems, Option[Deletion.LogEntry]] =
+    Source.Referrer.unrecorded
+
 object AttestationSourceReferrer:
   final class Held(references: Attestation.SourceReferences.InMemory) extends Source.Referrer.Held:
     private val plain = AttestationSourceReferrer(references)
@@ -61,6 +64,9 @@ object AttestationSourceReferrer:
 
     def deleting(source: Source, keys: Vector[Citekey])(using WriteTx): Either[Problems, Unit] =
       plain.deleting(source, keys)
+
+    def recorded(deletion: Deletion)(using WriteTx): Either[Problems, Option[Deletion.LogEntry]] =
+      plain.recorded(deletion)
 
     def saved: Source.Referrer.Saved =
       val kept = references.kept

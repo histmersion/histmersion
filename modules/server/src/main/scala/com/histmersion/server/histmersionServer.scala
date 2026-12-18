@@ -101,6 +101,7 @@ import domain.library.query.QueryService
 import domain.library.search.{PostgresEventSourceFilter, PostgresSearchRepository, SearchService}
 import domain.library.sources.{
   AttestationSourceReferrer,
+  AutomationSourceReferrer,
   EventSourceReferrer,
   LibraryLinkAliases,
   MediaReferrer,
@@ -146,7 +147,13 @@ import domain.personal.{
   ReadingService,
   SeenService
 }
-import domain.research.articles.{ArticleService, PostgresArticleRepository, ResearchLinkAliases, ResearchReferrer}
+import domain.research.articles.{
+  ArticleService,
+  GoalLinkFollower,
+  PostgresArticleRepository,
+  ResearchLinkAliases,
+  ResearchReferrer
+}
 import domain.research.articles.review.{LedgerService, PostgresLedgerRepository}
 import kernel.Secret
 import kernel.boundary.config.NewtypeConfig.given
@@ -391,7 +398,13 @@ import scala.jdk.CollectionConverters.*
               AttestationSourceReferrer(PostgresAttestationSourceReferences()),
               MediaReferrer(PostgresMediaReferences(), clock),
               ResearchReferrer(PostgresArticleRepository(), clock),
-              EventSourceReferrer(PostgresEventSourceReferences())
+              EventSourceReferrer(PostgresEventSourceReferences()),
+              AutomationSourceReferrer(
+                GoalService.References(PostgresGoalRepository()),
+                QueueService
+                  .Worklog(PostgresQueueRepository(), Carried.Site(clock, Ids(clock, SecureRandom()), origin)),
+                clock
+              )
             )
           )
         )
@@ -1231,6 +1244,7 @@ import scala.jdk.CollectionConverters.*
                                 Carried.Site(clock, Ids(clock, SecureRandom()), origin.id)
                               ),
                               goals = GoalService(transactor, PostgresGoalRepository()),
+                              articleFollower = GoalLinkFollower(GoalService.References(PostgresGoalRepository())),
                               findings = FindingService(
                                 transactor = transactor,
                                 repository = PostgresFindingRepository(),

@@ -8,6 +8,9 @@ import util.data.exchange.{Bundle, Carried, Fingerprint}
 import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
 
+import java.time.{Clock, LocalDate, ZoneOffset}
+import java.util.Locale
+
 import scala.util.Try
 
 final case class QueueItem(
@@ -59,13 +62,21 @@ object QueueItem:
       unwrap(lift.carried(Fingerprint.Text.folded(Fingerprint.Text.lift.carried(value)))).trim.replaceAll("\\s+", " ")
     )
   type Topic = Topic.T
-  object Topic extends Newtype[String, Pure]
+  object Topic extends Newtype[String, Pure]:
+    def day(clock: Clock): Topic = carry(LocalDate.now(clock.withZone(ZoneOffset.UTC)).toString)
   type Reason = Reason.T
   object Reason extends Newtype[String, Pure]
   type Job = Job.T
   object Job extends Newtype[String, Pure]
   type Word = Word.T
   object Word extends Newtype[String, Pure]
+  type Needle = Needle.T
+  object Needle extends Newtype[String, Pure]:
+    private[worklists] def in(item: QueueItem)(needle: Needle): Boolean =
+      val reason = item.reason.fold("")(found => unwrap(lift.carried(found)))
+      (unwrap(lift.carried(item.text)) + " " + reason)
+        .toLowerCase(Locale.ROOT)
+        .contains(unwrap(needle).toLowerCase(Locale.ROOT))
 
   enum List(val wire: Word) derives CanEqual:
     case Acquire extends List(Word("acquire"))

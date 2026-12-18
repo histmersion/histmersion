@@ -203,6 +203,8 @@ final class DataMergePlanReplaySuite extends FunSuite:
               actual.report(source, keys, shorts)
             def deleting(source: Source, keys: Vector[Citekey])(using WriteTx): Either[Problems, Unit] =
               actual.deleting(source, keys)
+            def recorded(deletion: Deletion)(using WriteTx): Either[Problems, Option[Deletion.LogEntry]] =
+              actual.recorded(deletion)
         def sources(world: World^): SourceService = SourceService(
           transactor(world),
           PostgresSourceRepository(),

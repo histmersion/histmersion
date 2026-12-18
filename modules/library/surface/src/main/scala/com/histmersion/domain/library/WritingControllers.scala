@@ -189,7 +189,7 @@ object WritingControllers:
       filesFailed = done.filesFailed.map(failed => WireSource.Deletion.File.lift.carried(FileFailure.of(failed))),
       mentions = done.report.mentions.map(WireSource.Deletion.Mention.lift.carried(_)),
       calibreId = done.source.calibre.map(WireSource.CalibreId.lift.carried(_)),
-      logEntry = None
+      logEntry = done.logEntry.map(WireSource.Deletion.LogEntry.lift.carried(_))
     )
 
   private def wire(kind: Deletion.Kind): WireSource.Deletion.Kind = kind match

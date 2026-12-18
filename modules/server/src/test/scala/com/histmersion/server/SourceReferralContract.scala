@@ -1,17 +1,20 @@
-package com.histmersion.server
+package com.histmersion
+package server
 
-import com.histmersion.domain.kernel.creator.Creator
-import com.histmersion.domain.kernel.database.{ReadTx, WriteTx}
-import com.histmersion.domain.kernel.grant.Granted
-import com.histmersion.domain.kernel.principal.Principal
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.domain.library.Citekey
-import com.histmersion.domain.library.sources.{Deletion, Put, Rename, Source, SourceService}
-import com.histmersion.domain.research.articles.{Article, ArticleService, Critique, Slug}
-import com.histmersion.util.identity.{Ids, Record}
-import com.histmersion.util.nonempty.NonEmptyVector
-import java.util.Random
+import domain.kernel.creator.Creator
+import domain.kernel.database.{ReadTx, WriteTx}
+import domain.kernel.grant.Granted
+import domain.kernel.principal.Principal
+import domain.kernel.problem.Problems
+import domain.library.Citekey
+import domain.library.sources.{Deletion, Put, Rename, Source, SourceService}
+import domain.research.articles.{Article, ArticleService, Critique, Slug}
+import util.identity.{Ids, Record}
+import util.nonempty.NonEmptyVector
+
 import munit.FunSuite
+
+import java.util.Random
 
 abstract class SourceReferralContract extends FunSuite:
   import SourceReferralContract.*
@@ -272,6 +275,9 @@ object SourceReferralContract:
 
     def deleting(source: Source, keys: Vector[Citekey])(using WriteTx): Either[Problems, Unit] =
       Left(NonEmptyVector.one(Source.Problem.Missing(source.citekey)))
+
+    def recorded(deletion: Deletion)(using WriteTx): Either[Problems, Option[Deletion.LogEntry]] =
+      Left(NonEmptyVector.one(Source.Problem.Missing(deletion.source.citekey)))
 
   final class Unchanged extends Source.Referrer.Saved:
     def restore(): Unit = ()

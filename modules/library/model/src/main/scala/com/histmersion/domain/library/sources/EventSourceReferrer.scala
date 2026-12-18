@@ -65,6 +65,9 @@ final class EventSourceReferrer(references: Event.SourceReferences) extends Sour
   def deleting(source: Source, keys: Vector[Citekey])(using WriteTx): Either[Problems, Unit] =
     references.deleting(keys.map(Event.Citekey.lift.carried(_)))
 
+  def recorded(deletion: Deletion)(using WriteTx): Either[Problems, Option[Deletion.LogEntry]] =
+    Source.Referrer.unrecorded
+
 object EventSourceReferrer:
   final class Held(references: Event.SourceReferences.InMemory) extends Source.Referrer.Held:
     private val plain = EventSourceReferrer(references)
@@ -79,6 +82,9 @@ object EventSourceReferrer:
 
     def deleting(source: Source, keys: Vector[Citekey])(using WriteTx): Either[Problems, Unit] =
       plain.deleting(source, keys)
+
+    def recorded(deletion: Deletion)(using WriteTx): Either[Problems, Option[Deletion.LogEntry]] =
+      plain.recorded(deletion)
 
     def saved: Source.Referrer.Saved =
       val kept = references.kept

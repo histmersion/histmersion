@@ -27,7 +27,7 @@ final class ResearchHandoffSuite extends FunSuite:
   test("R17 accounts for every unresolved M5/M4 heading without inventing an owner decision"):
     val audit = rows("r17-audit.tsv")
     val expected = ResearchOracle.ledger.filter(entry => entry.owner != "M8" && entry.status == "notYet")
-    assertEquals(audit.size, 24)
+    assertEquals(audit.size, 23)
     assertEquals(
       audit.map(_.take(5)),
       expected.map(entry =>
@@ -42,7 +42,7 @@ final class ResearchHandoffSuite extends FunSuite:
     }
     assertEquals(
       ResearchOracle.ledger.groupMapReduce(_.status)(_ => 1)(_ + _),
-      Map("same" -> 162, "intended" -> 65, "notYet" -> 200)
+      Map("same" -> 163, "intended" -> 65, "notYet" -> 199)
     )
 
   test("the four research-owned branch section markers contain no answer or import assertion"):

@@ -578,9 +578,9 @@ object WritingServiceContract:
         Granted.ResearchWrite
     ): Either[Problems, Article] = articles.patched(patched, creator)
     def mentioning(slug: Slug): Either[Problems, Vector[Article]] = articles.mentioning(slug)
-    def renamed(planned: Article.Rename.Planned, creator: Creator)(using
+    def renamed(planned: Article.Rename.Planned, creator: Creator, follower: Article.Rename.Follower)(using
         Granted.ResearchWrite
-    ): Either[Problems, Article.Rename.Done] = articles.renamed(planned, creator)
+    ): Either[Problems, Article.Rename.Done] = articles.renamed(planned, creator, follower)
     def deleted(slug: Slug)(using Granted.ResearchWrite): Either[Problems, Article] = articles.deleted(slug)
 
   def over(articles: ArticleService): WritingService.Site =

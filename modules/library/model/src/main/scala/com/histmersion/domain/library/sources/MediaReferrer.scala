@@ -13,7 +13,9 @@ import hearth.kindlings.optics.syntax.*
 
 import java.time.Clock
 
-sealed trait MediaReferrer extends Source.Referrer
+sealed trait MediaReferrer extends Source.Referrer:
+  def recorded(deletion: Deletion)(using WriteTx): Either[Problems, Option[Deletion.LogEntry]] =
+    Source.Referrer.unrecorded
 
 object MediaReferrer:
   def apply(references: MediaReferences, clock: Clock): MediaReferrer = Implementation(references, clock)
