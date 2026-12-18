@@ -466,19 +466,18 @@ object OpenApiContractSuite:
   def aboutParts: Vector[String] = Vector(
     "schema About.properties: only master has agentLease = " +
       """{"anyOf":[{"$ref":"#/components/schemas/AgentLeaseInfo"},{"type":"null"}]}""",
-    "schema About.properties: only master has counts = " +
-      """{"anyOf":[{"$ref":"#/components/schemas/CorpusCounts"},{"type":"null"}]}""",
     "schema About.properties: only master has lastBackup = " +
       """{"anyOf":[{"$ref":"#/components/schemas/Info1"},{"type":"null"}]}""",
     "schema About.properties: only master has lastBackupAgeSeconds = " +
       """{"type":["integer","null"],"format":"int64"}""",
-    """schema About.properties: only master has plugins = {"$ref":"#/components/schemas/PluginsReport"}""",
-    """schema About.properties: only master has storage = {"$ref":"#/components/schemas/Report"}"""
+    """schema About.properties: only master has plugins = {"$ref":"#/components/schemas/PluginsReport"}"""
   )
 
   def inspectionExcerpt: Vector[String] = Vector(
     "schema RecheckStatus (next: Recheck): a schema is missing",
-    "schema UpstreamQuota (next: Upstream): a schema is missing"
+    "schema UpstreamQuota (next: Upstream): a schema is missing",
+    "schema CorpusCounts: a schema is missing",
+    "schema Report (next: StorageReport): a schema is missing"
   )
 
   def errorOutcome: Vector[String] = Vector(
@@ -499,7 +498,7 @@ object OpenApiContractSuite:
     "schema Write.required: only next lists literalConsent, reload",
     "schema Written.required: only next lists changed, unchanged, version, created, restart, warnings, restartable",
     "schema ReloadReport.required: only next lists applied, restartOnly, rebuilt, plugins, draining, errors, warnings",
-    "schema About.required: only next lists problems, configFile, upstreams",
+    "schema About.required: only next lists problems, configFile, storage, upstreams",
     "schema BuildStamp (next: Build).required: only next lists dirty",
     """schema ConfigFileInfo (next: ConfigFile): only next has required = ["loaded","unknownKeys"]""",
     "schema JobCounts (next: Jobs): only next has required = " +

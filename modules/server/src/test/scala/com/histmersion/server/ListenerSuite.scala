@@ -87,7 +87,10 @@ final class ListenerSuite extends FunSuite:
     val found = answers(Vector("session", "settings"), trusted = Vector(loopback), trustedAs = TestComposition.reader)
     assertEquals(found.map(_._1), Vector(200, 200))
     assert(found(0)._2.contains(""""permissions":["instance.read","settings.read","catalogue.read"]"""), found(0)._2)
-    assert(found(0)._2.contains(""""operations":["version","health","session","about""""), found(0)._2)
+    assert(
+      found(0)._2.contains(""""operations":["version","health","session","config","commands","about""""),
+      found(0)._2
+    )
     assert(!found(0)._2.contains(""""settings_write""""), found(0)._2)
     assert(!found(0)._2.contains(""""bookmarks""""), found(0)._2)
 
@@ -147,8 +150,16 @@ final class ListenerSuite extends FunSuite:
       """{"name":"Histmersion","build":{"version":"test","gitCommit":null,"commitDate":null,"dirty":false,""" +
         """"licence":"AGPL-3.0-or-later","sourceUrl":"https://github.com/histmersion/histmersion"},""" +
         """"health":{"status":"ok","db":"ok","schemaVersion":"116","converter":null,"warnings":[]},""" +
-        """"jobs":{"queued":0,"running":0,"done":0,"failed":0,"paused":0,"cancelled":0},"problems":[],""" +
-        """"configFile":{"path":null,"loaded":false,"unknownKeys":[]},""" +
+        """"jobs":{"queued":0,"running":0,"done":0,"failed":0,"paused":0,"cancelled":0},""" +
+        """"counts":{"sources":0,"findings":0,"articles":0,"events":0,"places":0,"periods":0,"presets":0},""" +
+        """"problems":[],"configFile":{"path":null,"loaded":false,"unknownKeys":[]},""" +
+        """"storage":{"measuring":false,"measuredAt":"2026-12-05T10:15:30Z","tookMillis":0,"ageSeconds":0,""" +
+        """"entries":[{"key":"database","label":"database (Postgres)","group":"database","path":null,"bytes":0,""" +
+        """"files":null,"exists":true,"partial":false,"within":null,"detail":"histmersion_memory",""" +
+        """"shrink":"histmersion maintenance vacuum; agents.keep-messages-days trims the agents' message traces",""" +
+        """"volume":null,"host":"server"}],"tables":[],"volumes":[],""" +
+        """"backups":{"count":0,"bytes":0,"newest":null,"keep":2},"lowFreeBytes":10000000000,"hints":[],""" +
+        """"problems":[]},""" +
         """"acquireRecheck":{"closedWeek":0,"due":0,"enabled":true,"everyDays":7,"fetchedToday":0,""" +
         """"fetchedWeek":0,"job":null,"nextPass":null,"note":"it runs on the managers' tick, which is not running on this server",""" +
         """"perDay":40,"triedToday":0,"withDoi":0},""" +
