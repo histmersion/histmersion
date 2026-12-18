@@ -1147,7 +1147,7 @@ final class DataMergePlanReplaySuite extends FunSuite:
               case _                                   => "# the rows\n"
             assertEquals(DataOracle.replay(step)(block), Right(block), step.id)
           }
-          assertEquals(credited.size, 157)
+          assertEquals(credited.size, 158)
           val lintStep = DataOracle.steps.filter(_.answer == "data/lint.txt")
           val lintBlock = s"# every rule\n${recorded(exchanges(2).text, Map.empty)}\n"
           assertNoDiff(lintBlock, DataOracle.block(lintStep(0), lintStep.lift(1)))
@@ -1597,8 +1597,7 @@ object DataMergePlanReplaySuite:
     "import result",
     "data/import.txt:204",
     "data/import.txt:220",
-    "data/import.txt:263",
-    "data/import.txt:307"
+    "data/import.txt:263"
   )
   def harnessCredited(step: DataOracle.Step): Boolean = step.answer match
     case "data/bundle.txt" => true

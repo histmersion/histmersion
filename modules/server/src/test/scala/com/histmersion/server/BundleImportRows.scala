@@ -102,7 +102,7 @@ object BundleImportRows:
       .map(row =>
         DataOracle.json(normalization.of(200, writeToString(BundleListing.masked(DataOracle.json(row)))).drop(4))
       )
-      .map(value => compact(OracleAnswer.sorted(value)))
+      .map(value => tokens(compact(OracleAnswer.sorted(value))))
       .sorted
     if table == "flyway_schema_history" then s"## $table ${actual.size.toString} rows\n"
     else if actual.size > 200 then
@@ -136,6 +136,11 @@ object BundleImportRows:
     "uid_aliases",
     "unresolved_edges"
   )).distinct.sorted
+  def tokens(row: String): String =
+    val stamped = "\\d{8}T\\d{6}Z(?:-\\d+)?".r.replaceAllIn(row, "STAMP")
+    val planned = "plan [0-9a-f]{8}\\b".r.replaceAllIn(stamped, "plan PLAN")
+    "(?<![-\\w])[0-9a-f]{8}(?![-\\w])".r.replaceAllIn(planned, "SHORT")
+
   def compact(value: Json): String = value match
     case Json.Obj(fields) =>
       fields.fields
