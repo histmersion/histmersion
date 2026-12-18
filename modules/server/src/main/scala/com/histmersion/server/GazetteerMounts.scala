@@ -1,16 +1,18 @@
-package com.histmersion.server
+package com.histmersion
+package server
 
-import com.histmersion.config.catalogue.PlacesConfig
-import com.histmersion.domain.catalogue.gazetteer.{Gazetteer, StorageGazetteerFiles}
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.kernel.boundary.config.NewtypeConfig.given
-import com.histmersion.kernel.boundary.text.Show.shown
-import com.histmersion.util.data.storage.StorageReports
-import com.histmersion.util.http.Http
-import com.histmersion.util.nonempty.NonEmptyVector
-import com.histmersion.util.plugins.Grants
-import com.histmersion.util.settings.Setting
-import com.histmersion.util.storage.{Files, Key, Location, Root}
+import config.catalogue.PlacesConfig
+import domain.catalogue.gazetteer.{Gazetteer, StorageGazetteerFiles}
+import domain.kernel.problem.Problems
+import kernel.boundary.config.NewtypeConfig.given
+import kernel.boundary.text.Show.shown
+import util.data.storage.StorageReports
+import util.http.Http
+import util.nonempty.NonEmptyVector
+import util.plugins.Grants
+import util.settings.Setting
+import util.storage.{Files, Key, Location, Root}
+
 import hearth.kindlings.sconfigderivation.ConfigReader
 import org.ekrich.config.ConfigValueFactory
 
