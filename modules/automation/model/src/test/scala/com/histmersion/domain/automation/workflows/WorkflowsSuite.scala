@@ -1,0 +1,198 @@
+package com.histmersion
+package domain.automation.workflows
+
+import domain.automation.agents.{AgentDefinition, AgentRole, AgentRoster, AnsweringTool, Tool, ToolName}
+
+import munit.FunSuite
+
+final class WorkflowsSuite extends FunSuite:
+  final private class Declared(
+      val id: WorkflowDefinition.Id,
+      val roles: Vector[AgentRole],
+      val definitions: Vector[AgentDefinition[?]]
+  ) extends WorkflowDefinition:
+    def version: WorkflowDefinition.Version = WorkflowDefinition.Version(1)
+    def target: WorkflowDefinition.Target = WorkflowDefinition.Target.Article
+    def description: WorkflowDefinition.Description = WorkflowDefinition.Description("declared for the registry")
+
+  final private class Kind(val kind: ManagerKindDefinition.Kind, val items: Vector[ManagerKindDefinition.Item])
+      extends ManagerKindDefinition:
+    def cron: Option[ManagerKindDefinition.Cron] = None
+
+  final private class Objective(val objective: ObjectiveProgress.Objective) extends ObjectiveProgress
+  final private class Effect(val subject: ApprovalEffect.Subject) extends ApprovalEffect
+
+  private val review = Declared(
+    WorkflowDefinition.Id("review-article"),
+    Vector(AgentRole.Reviewer, AgentRole.ColdReader, AgentRole.Skeptic, AgentRole.Fixer),
+    Vector(
+      AgentDefinition.ArticleRulesReviewer,
+      AgentDefinition.ArticleColdReader,
+      AgentDefinition.ArticleSkeptic,
+      AgentDefinition.ArticleFixer
+    )
+  )
+  private val compile = Declared(
+    WorkflowDefinition.Id("compile-article"),
+    Vector(AgentRole.Extractor, AgentRole.Writer),
+    Vector(AgentDefinition.CompileExtractor, AgentDefinition.CompileWriter)
+  )
+
+  private val contributions = Contributions(
+    Vector(review, compile),
+    AnsweringTool.contributed,
+    Vector(
+      AgentDefinition.ArticleRulesReviewer,
+      AgentDefinition.ArticleColdReader,
+      AgentDefinition.ArticleSkeptic,
+      AgentDefinition.ArticleFixer,
+      AgentDefinition.CompileExtractor,
+      AgentDefinition.CompileWriter,
+      AgentDefinition.Probe
+    ),
+    Vector(
+      Kind(ManagerKindDefinition.Kind("review"), Vector(ManagerKindDefinition.Item("article-review"))),
+      Kind(ManagerKindDefinition.Kind("seed"), Vector(ManagerKindDefinition.Item("article-compile")))
+    ),
+    Vector(Objective(ObjectiveProgress.Objective("articles"))),
+    Vector(Effect(ApprovalEffect.Subject("ArticleFilter")))
+  )
+
+  private def changed(
+      workflows: Vector[WorkflowDefinition] = contributions.workflows,
+      tools: Vector[Tool.Contribution] = contributions.tools,
+      definitions: Vector[AgentDefinition[?]] = contributions.definitions,
+      managerKinds: Vector[ManagerKindDefinition] = contributions.managerKinds,
+      objectives: Vector[ObjectiveProgress] = contributions.objectives,
+      effects: Vector[ApprovalEffect] = contributions.effects
+  ): Contributions = Contributions(workflows, tools, definitions, managerKinds, objectives, effects)
+
+  private def refused(changed: Contributions): Vector[Workflows.Refused] =
+    Workflows
+      .of(changed)
+      .left
+      .toOption
+      .map(_.toVector.collect { case r: Workflows.Refused => r })
+      .getOrElse(Vector.empty)
+
+  test("complete contributions register, in the order given"):
+    val workflows = Workflows.of(contributions).toOption.get
+    assertEquals(workflows.definitions.map(_.id), Vector(review.id, compile.id))
+    assertEquals(workflows.definition(compile.id).map(_.id), Some(compile.id))
+    assertEquals(workflows.agent(AgentDefinition.Probe.name).map(_.name), Some(AgentDefinition.Probe.name))
+
+  test("the roster is every contributed tool, then every workflow role in order and the probe"):
+    assertEquals(
+      Workflows.of(contributions).map(_.roster),
+      Right(
+        AgentRoster(
+          AnsweringTool.contributed.map(_.name),
+          Vector(
+            AgentRole.Reviewer,
+            AgentRole.ColdReader,
+            AgentRole.Skeptic,
+            AgentRole.Fixer,
+            AgentRole.Extractor,
+            AgentRole.Writer,
+            AgentRole.Probe
+          )
+        )
+      )
+    )
+
+  test("a role's allowed tools are the union of its definitions' tools"):
+    assertEquals(review.allowedTools(AgentRole.Reviewer), AgentDefinition.ArticleRulesReviewer.tools)
+    assertEquals(review.allowedTools(AgentRole.ColdReader), Vector.empty)
+    assertEquals(compile.allowedTools(AgentRole.Writer), Vector(ToolName("check_edits")))
+    assertEquals(compile.allowedTools(AgentRole.Planner), Vector.empty)
+
+  test("a workflow, tool or definition registered twice is refused, naming it"):
+    val twice = changed(
+      workflows = contributions.workflows :+ review,
+      tools = contributions.tools ++ AnsweringTool.contributed.take(1),
+      definitions = contributions.definitions :+ AgentDefinition.Probe
+    )
+    assertEquals(
+      refused(twice),
+      Vector(
+        Workflows.Refused.WorkflowsTwice(Vector(review.id)),
+        Workflows.Refused.ToolsTwice(Vector(ToolName("get_source"))),
+        Workflows.Refused.DefinitionsTwice(Vector(AgentDefinition.Probe.name))
+      )
+    )
+
+  test("a manager kind, item kind, objective or effect registered twice is refused"):
+    val twice = changed(
+      managerKinds = contributions.managerKinds :+
+        Kind(ManagerKindDefinition.Kind("review"), Vector(ManagerKindDefinition.Item("article-compile"))),
+      objectives = contributions.objectives ++ contributions.objectives,
+      effects = contributions.effects ++ contributions.effects
+    )
+    assertEquals(
+      refused(twice),
+      Vector(
+        Workflows.Refused.KindsTwice(Vector(ManagerKindDefinition.Kind("review"))),
+        Workflows.Refused.ItemsTwice(Vector(ManagerKindDefinition.Item("article-compile"))),
+        Workflows.Refused.ObjectivesTwice(Vector(ObjectiveProgress.Objective("articles"))),
+        Workflows.Refused.EffectsTwice(Vector(ApprovalEffect.Subject("ArticleFilter")))
+      )
+    )
+
+  test("a definition naming a tool nobody contributes is refused, naming the tools"):
+    val missing = changed(tools = AnsweringTool.contributed.filterNot(_.name == ToolName("check_edits")))
+    assertEquals(
+      refused(missing),
+      Vector(
+        Workflows.Refused.ToolsMissing(AgentDefinition.ArticleFixer.name, Vector(ToolName("check_edits"))),
+        Workflows.Refused.ToolsMissing(AgentDefinition.CompileWriter.name, Vector(ToolName("check_edits")))
+      )
+    )
+
+  test("a workflow's definition must be registered and take one of the workflow's roles"):
+    val unregistered =
+      changed(definitions = contributions.definitions.filterNot(_.name == AgentDefinition.CompileWriter.name))
+    assertEquals(
+      refused(unregistered),
+      Vector(Workflows.Refused.DefinitionUnregistered(compile.id, AgentDefinition.CompileWriter.name))
+    )
+    val outside = Declared(WorkflowDefinition.Id("outside"), Vector(AgentRole.Writer), Vector(AgentDefinition.Probe))
+    assertEquals(
+      refused(changed(workflows = contributions.workflows :+ outside)),
+      Vector(Workflows.Refused.DefinitionOutsideRoles(outside.id, AgentDefinition.Probe.name, AgentRole.Probe))
+    )
+
+  test("a definition whose role no workflow runs is refused, naming the roles there are"):
+    val planner = changed(definitions = contributions.definitions :+ AgentDefinition.HintReader)
+    val roles = Workflows.of(contributions).map(_.roster.roles).toOption.get
+    assertEquals(
+      refused(planner),
+      Vector(Workflows.Refused.RoleUnused(AgentDefinition.HintReader.name, AgentRole.Planner, roles))
+    )
+
+  test("every refusal is reported at once"):
+    val broken = changed(workflows = contributions.workflows :+ review, tools = Vector.empty)
+    assertEquals(Workflows.of(broken).left.map(_.toVector.size), Left(6))
+
+  test("only the engine mints a tool grant, and a grant opens only its own tools"):
+    val forged = compileErrors(
+      "Tool.Grant[Tool.GetSource](domain.automation.subjects.AgentRun.Step(domain.automation.subjects.AgentRun.Id(\"r\"), domain.automation.subjects.AgentRun.Step.Name(\"s\")))"
+    )
+    assert(forged.contains("Grant"), forged)
+    val getSource = AnsweringTool[Tool.GetSource](Tool.Contribution.Answer("read"), Set.empty)
+    val allowed = compileErrors(
+      "def allowed(using Tool.Grant[Tool.All[(Tool.Search, Tool.GetSource)]]) = getSource.call(Tool.Contribution.Arguments(\"{}\"))"
+    )
+    assertEquals(allowed, "")
+    assertEquals(getSource.name, ToolName("get_source"))
+    val wrongRole = compileErrors(
+      "def wrong(using Tool.Grant[Tool.All[(Tool.Search, Tool.Facets)]]) = getSource.call(Tool.Contribution.Arguments(\"{}\"))"
+    )
+    assert(wrongRole.contains("Grant"), wrongRole)
+    val ungranted = compileErrors("getSource.call(Tool.Contribution.Arguments(\"{}\"))")
+    assert(ungranted.contains("Grant"), ungranted)
+
+  test("a tool grant is no write permission"):
+    val write = compileErrors(
+      "def write(using domain.kernel.grant.Granted.LibraryWrite): Unit = (); def tool(using Tool.Grant[Tool.GetSource]): Unit = write"
+    )
+    assert(write.contains("LibraryWrite"), write)

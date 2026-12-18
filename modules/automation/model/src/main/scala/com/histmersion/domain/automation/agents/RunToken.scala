@@ -1,0 +1,64 @@
+package com.histmersion
+package domain.automation.agents
+
+import domain.automation.subjects.AgentRun
+import domain.kernel.problem.{Outcome, Problem}
+import kernel.{Newtype, Secret}
+
+import io.github.iltotore.iron.constraint.any.Pure
+
+import java.time.{Duration, Instant}
+
+final class RunToken private[agents] (
+    private[agents] val text: Secret[RunToken.Text],
+    val definition: AgentDefinition.Name,
+    val step: AgentRun.Step,
+    val expires: RunToken.Expiry
+):
+  private[agents] def live(now: Instant): Boolean = RunToken.Expiry.after(expires, now)
+
+  private[agents] def proves(offered: RunToken.Offered): Boolean =
+    text.verifies(offered.text)(RunToken.Text.same)
+
+  override def toString: String = s"RunToken($definition, ${step.run})"
+
+object RunToken:
+  type Text = Text.T
+  object Text extends Newtype[String, Pure]:
+    private[agents] def drawn(written: String): Text = carry(written)
+    private[RunToken] def same(issued: Text, presented: Text): Boolean =
+      val (expected, offered) = (unwrap(issued), unwrap(presented))
+      expected.length == offered.length &&
+      expected.indices.foldLeft(0)((difference, at) => difference | (expected(at) ^ offered(at))) == 0
+
+  final class Offered private (private[agents] val text: Text):
+    override def toString: String = "RunToken.Offered(hidden)"
+
+  object Offered:
+    def bearer(text: Text): Offered = Offered(text)
+
+  type Lifetime = Lifetime.T
+  object Lifetime extends Newtype[Duration, Pure]:
+    def of(duration: Duration): Lifetime = carry(duration)
+
+    private[agents] def bounded(lifetime: Lifetime): Duration =
+      val asked = unwrap(lifetime)
+      if asked.compareTo(Duration.ofSeconds(1)) < 0 then Duration.ofSeconds(1) else asked
+
+  type Expiry = Expiry.T
+  object Expiry extends Newtype[Instant, Pure]:
+    private[agents] def of(now: Instant, lifetime: Lifetime): Expiry = carry(now.plus(Lifetime.bounded(lifetime)))
+    private[agents] def after(expiry: Expiry, now: Instant): Boolean = unwrap(expiry).isAfter(now)
+
+  enum Path derives CanEqual:
+    case Shared
+    case Agent(name: AgentDefinition.Name)
+
+  final case class Admission(definition: AgentDefinition.Name, step: AgentRun.Step) derives CanEqual
+
+  enum Refused extends Problem derives CanEqual:
+    case Unauthenticated
+    case OtherAgent(holder: AgentDefinition.Name, asked: AgentDefinition.Name)
+    case OtherStep(holder: AgentRun.Step, asked: AgentRun.Step)
+
+    def outcome: Outcome = Outcome.Refused
