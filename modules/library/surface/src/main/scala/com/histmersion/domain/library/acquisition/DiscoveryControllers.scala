@@ -116,35 +116,47 @@ final class DiscoveryControllers(discovery: Discovery, mirror: Retraction.Mirror
           mode(asked.apply),
           creator
         )
-        .map(found =>
-          Citing(
-            backend = found.backend match
-              case Followup.Backend.SemanticScholar => Discovered.Text("semantic-scholar")
-              case Followup.Backend.Openalex        => Discovered.Text("openalex")
-            ,
-            count = Discovered.Count.lift.carried(Count.of(found.followups)),
-            doi = Some(Discovered.Doi.lift.carried(found.doi)),
-            edgesAdded = Discovered.Count.lift.carried(found.added),
-            followups = found.followups.map(proposed =>
-              Citing.Followup(
-                arxiv = proposed.followup.arxiv.map(Discovered.Text.lift.carried(_)),
-                citedBy = proposed.followup.citedBy.map(Discovered.Count.lift.carried(_)),
-                citekey = proposed.citekey.map(Discovered.Citekey.lift.carried(_)),
-                contexts = proposed.followup.contexts.map(Discovered.Text.lift.carried(_)),
-                doi = proposed.followup.doi.map(Discovered.Doi.lift.carried(_)),
-                intents = proposed.followup.intents.map(Discovered.Text.lift.carried(_)),
-                isInfluential = proposed.followup.influence match
-                  case Followup.Influence.Influential => Citing.Influential(literal = true)
-                  case Followup.Influence.Background  => Citing.Influential(literal = false)
-                ,
-                proposedKind = kind(proposed.kind),
-                title = proposed.followup.title.map(Discovered.Text.lift.carried(_)),
-                year = proposed.followup.year.map(WireYear.lift.carried(_))
-              )
-            ),
-            target = Discovered.Text.lift.carried(found.asked)
-          )
+        .map(citing)
+    )
+
+  def proposed(
+      id: Discovered.Text,
+      since: Option[WireYear],
+      limit: Option[Discovered.Limit]
+  ): Either[Problems, Citing] =
+    year(since).flatMap(from =>
+      discovery
+        .proposed(Work.Written.lift.carried(id), from, limit.map(Scholarly.Limit.lift.carried(_)))
+        .map(citing)
+    )
+
+  private def citing(found: Discovery.Followed): Citing =
+    Citing(
+      backend = found.backend match
+        case Followup.Backend.SemanticScholar => Discovered.Text("semantic-scholar")
+        case Followup.Backend.Openalex        => Discovered.Text("openalex")
+      ,
+      count = Discovered.Count.lift.carried(Count.of(found.followups)),
+      doi = Some(Discovered.Doi.lift.carried(found.doi)),
+      edgesAdded = Discovered.Count.lift.carried(found.added),
+      followups = found.followups.map(proposed =>
+        Citing.Followup(
+          arxiv = proposed.followup.arxiv.map(Discovered.Text.lift.carried(_)),
+          citedBy = proposed.followup.citedBy.map(Discovered.Count.lift.carried(_)),
+          citekey = proposed.citekey.map(Discovered.Citekey.lift.carried(_)),
+          contexts = proposed.followup.contexts.map(Discovered.Text.lift.carried(_)),
+          doi = proposed.followup.doi.map(Discovered.Doi.lift.carried(_)),
+          intents = proposed.followup.intents.map(Discovered.Text.lift.carried(_)),
+          isInfluential = proposed.followup.influence match
+            case Followup.Influence.Influential => Citing.Influential(literal = true)
+            case Followup.Influence.Background  => Citing.Influential(literal = false)
+          ,
+          proposedKind = kind(proposed.kind),
+          title = proposed.followup.title.map(Discovered.Text.lift.carried(_)),
+          year = proposed.followup.year.map(WireYear.lift.carried(_))
         )
+      ),
+      target = Discovered.Text.lift.carried(found.asked)
     )
 
   def assess(asked: Requested.Assessment)(using

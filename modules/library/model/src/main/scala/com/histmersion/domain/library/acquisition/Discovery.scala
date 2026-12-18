@@ -99,6 +99,21 @@ final class Discovery(
       creator: Creator
   )(using Granted.LibraryWrite): Either[Problems, Followed] =
     for
+      (aimed, reported) <- listing(written, since, limit)
+      added <- aimed.writable(mode) match
+        case Some(to) => citing(to, reported.followups, creator)
+        case None     => Right(Added.none)
+    yield Followed(written, reported.doi, reported.backend, reported.followups, added)
+
+  def proposed(written: Work.Written, since: Option[Year], limit: Option[Scholarly.Limit]): Either[Problems, Followed] =
+    listing(written, since, limit).map((_, reported) => reported)
+
+  private def listing(
+      written: Work.Written,
+      since: Option[Year],
+      limit: Option[Scholarly.Limit]
+  ): Either[Problems, (Target, Followed)] =
+    for
       aimed <- target(written)
       doi <- aimed.doi.toRight(NonEmptyVector.one(Identifier.Problem.NoDoi(written, Identifier.Purpose.Citations)))
       work = scholarly.work(doi).getOrElse(Work.empty(doi))
@@ -112,10 +127,7 @@ final class Discovery(
       proposed = ranked.map(followup =>
         Followup.Proposed(followup, followup.proposed(work.year), followup.doi.flatMap(holding.get))
       )
-      added <- aimed.writable(mode) match
-        case Some(to) => citing(to, proposed, creator)
-        case None     => Right(Added.none)
-    yield Followed(written, doi, listed.backend, proposed, added)
+    yield (aimed, Followed(written, doi, listed.backend, proposed, Added.none))
 
   def assess(written: Work.Written, mode: Mode, force: Assessment.Force, creator: Creator)(using
       Granted.LibraryWrite
