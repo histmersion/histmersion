@@ -132,6 +132,58 @@ final class ProtocolSuite extends FunSuite:
       Left(Registry.Conflict.DuplicateRecord(Kind.Source))
     )
 
+  test("alias families are ordered across owners, find a labelled kind and refuse duplicates or foreign tables"):
+    val place = Alias(
+      Alias.Noun("place"),
+      Alias.Word("id"),
+      record = Alias.Column(Schema.Table("places"), Schema.Column("id")),
+      alias = Alias.Column(Schema.Table("place_aliases"), Schema.Column("alias")),
+      target = Schema.Column("place_id"),
+      labels = Some(Kind.Place),
+      order = Alias.Order(4)
+    )
+    val event = Alias(
+      Alias.Noun("event"),
+      Alias.Word("id"),
+      record = Alias.Column(Schema.Table("events"), Schema.Column("id")),
+      alias = Alias.Column(Schema.Table("event_aliases"), Schema.Column("alias")),
+      target = Schema.Column("event_id"),
+      labels = Some(Kind.Event),
+      order = Alias.Order(2)
+    )
+    val catalogue = Contribution(
+      owner = Contribution.Owner("catalogue"),
+      stores = Vector.empty,
+      tables = Vector(
+        OwnedTable(Schema.Table("places")),
+        OwnedTable(Schema.Table("place_aliases")),
+        OwnedTable(Schema.Table("events")),
+        OwnedTable(Schema.Table("event_aliases"))
+      ),
+      aliases = Vector(place, event)
+    )
+    val registry = registered(Vector(source, catalogue))
+    assertEquals(registry.aliases.map(_._2.noun), Vector(Alias.Noun("event"), Alias.Noun("place")))
+    assertEquals(registry.aliasOf(Kind.Place), Some(place))
+    assertEquals(registry.aliasOf(Kind.Source), None)
+    val second = Contribution(owner = Contribution.Owner("research"), stores = Vector.empty)
+    assertEquals(
+      Registry.from(
+        Vector(catalogue, second.modify(_.aliases).setTo(Vector(place.modify(_.order).setTo(Alias.Order(9)))))
+      ),
+      Left(Registry.Conflict.DuplicateAlias(Alias.Noun("place")))
+    )
+    assertEquals(
+      Registry.from(
+        Vector(catalogue.modify(_.aliases).setTo(Vector(place, event.modify(_.labels).setTo(Some(Kind.Place)))))
+      ),
+      Left(Registry.Conflict.DuplicateAliasLabel(Kind.Place))
+    )
+    assertEquals(
+      Registry.from(Vector(catalogue.modify(_.tables).setTo(Vector.empty).modify(_.aliases).setTo(Vector(place)))),
+      Left(Registry.Conflict.ForeignTable(Contribution.Owner("catalogue"), Schema.Table("places")))
+    )
+
   test("an import stage and rank cannot be registered twice for the same entry"):
     val step = Entry.Step(Entry.Stage.Rows, Entry.Rank(10))
     val value = source.modify(_.carried).setTo(source.carried.map(_.modify(_.steps).setTo(Vector(step, step))))

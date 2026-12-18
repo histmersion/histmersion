@@ -9,7 +9,7 @@ import util.data.exchange.Kind
 import util.data.exchange.MergeRule
 import util.data.maintenance.Task
 import util.data.mirror.Export
-import util.data.registry.{Contribution, OwnedTable}
+import util.data.registry.{Alias, Contribution, OwnedTable}
 import util.database.Schema
 import util.storage.Location
 
@@ -161,5 +161,16 @@ object LibraryProtocol:
       Rule(Rule.Name("finding-unplaced"), Some(Rule.Fix(Rule.Rank(40), Rule.Selection.WhenNamed)), Rule.Order(27)),
       Rule(Rule.Name("finding-placeholder"), None, Rule.Order(31))
     ),
-    figures = Vector(Figure.Noun("sources"), Figure.Noun("findings"))
+    figures = Vector(Figure.Noun("sources"), Figure.Noun("findings")),
+    aliases = Vector(
+      Alias(
+        Alias.Noun("source"),
+        Alias.Word("citekey"),
+        record = Alias.Column(Schema.Table("sources"), Schema.Column("citekey")),
+        alias = Alias.Column(Schema.Table("source_aliases"), Schema.Column("alias")),
+        target = Schema.Column("citekey"),
+        labels = None,
+        order = Alias.Order(0)
+      )
+    )
   )

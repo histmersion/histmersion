@@ -4,7 +4,7 @@ package domain.automation.data
 import util.data.exchange.Entry
 import util.data.exchange.Kind
 import util.data.exchange.MergeRule
-import util.data.registry.{Contribution, OwnedTable}
+import util.data.registry.{Alias, Contribution, OwnedTable}
 import util.database.Schema
 import util.storage.Location
 
@@ -97,6 +97,17 @@ object AutomationProtocol:
         ),
         MergeRule.Referable.No,
         MergeRule.Planning.Inactive
+      )
+    ),
+    aliases = Vector(
+      Alias(
+        Alias.Noun("goal"),
+        Alias.Word("slug"),
+        record = Alias.Column(Schema.Table("goals"), Schema.Column("slug")),
+        alias = Alias.Column(Schema.Table("goal_aliases"), Schema.Column("alias")),
+        target = Schema.Column("goal_slug"),
+        labels = Some(Kind.Goal),
+        order = Alias.Order(3)
       )
     )
   )

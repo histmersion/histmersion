@@ -72,6 +72,11 @@ final case class Registry private (contributions: Vector[Contribution]) derives 
   def figures: Vector[(Contribution.Owner, Figure.Noun)] =
     contributions.flatMap(value => value.figures.map(noun => value.owner -> noun))
 
+  def aliases: Vector[(Contribution.Owner, Alias)] =
+    contributions.flatMap(value => value.aliases.map(alias => value.owner -> alias)).sortBy(_._2.order)
+
+  def aliasOf(kind: Kind): Option[Alias] = aliases.map(_._2).find(_.labels.contains(kind))
+
   def importSteps: Vector[Registry.Import] =
     carried
       .flatMap { (owner, entry) =>
@@ -106,6 +111,8 @@ object Registry:
     case MissingImportSteps(entry: Entry.Name)
     case DuplicateImportStep(entry: Entry.Name, step: Entry.Step)
     case UnknownCheck(name: Rule.Name)
+    case DuplicateAlias(noun: Alias.Noun)
+    case DuplicateAliasLabel(kind: Kind)
 
   def from(contributions: Vector[Contribution]): Either[Conflict, Registry] =
     val stores = contributions.flatMap(_.stores)
@@ -122,6 +129,8 @@ object Registry:
       _ <- duplicate(candidate.checks.map(_._2.name)).map(Conflict.DuplicateCheck(_)).toLeft(())
       _ <- duplicate(candidate.tasks.map(_._2.name)).map(Conflict.DuplicateTask(_)).toLeft(())
       _ <- duplicate(candidate.figures.map(_._2)).map(Conflict.DuplicateFigure(_)).toLeft(())
+      _ <- duplicate(candidate.aliases.map(_._2.noun)).map(Conflict.DuplicateAlias(_)).toLeft(())
+      _ <- duplicate(candidate.aliases.flatMap(_._2.labels)).map(Conflict.DuplicateAliasLabel(_)).toLeft(())
       _ <- contributions.iterator.flatMap(invalid).nextOption().toLeft(())
     yield candidate
 
@@ -131,7 +140,8 @@ object Registry:
       case CacheSpec.Holding.InTables(tables)                           => tables
       case CacheSpec.Holding.InMemory | CacheSpec.Holding.InStore(_, _) => Vector.empty)
     val claimed = contribution.backup.guarded.map(_.table) ++ contribution.backup.rowsLeftOut ++
-      contribution.carried.flatMap(_.table) ++ contribution.mergeRules.flatMap(_.label.map(_.table)) ++ cached
+      contribution.carried.flatMap(_.table) ++ contribution.mergeRules.flatMap(_.label.map(_.table)) ++ cached ++
+      contribution.aliases.flatMap(alias => Vector(alias.record.table, alias.alias.table))
     val foreign =
       claimed.filterNot(owned).map(table => Conflict.ForeignTable(owner = contribution.owner, table = table))
     foreign ++ contribution.carried.flatMap { entry =>
