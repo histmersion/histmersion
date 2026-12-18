@@ -4234,3 +4234,61 @@ Also: `util.data.registry.Alias` is `AliasFamily` (E-CONCEPT clash with identity
 Ledger: 963 → 983 `same`. Not done: the existing replays (`DataMergePlanReplaySuite` and the others built on
 `TestComposition.serving`) still use the test composition — they need in-memory owners and the replay clock, which the
 production function does not take; MCP and CLI drives over the harness; `init`/`acquire_recheck` stop controls.
+
+## 68. S13 — MCP and the CLI over the production server (2026-12-18, partial)
+
+Branch `m8-s13d`, stacked on `m8-s13c`. Still **not S13 acceptance**.
+
+**MCP.** The M8 steps whose frozen answers are MCP output are the tool steps of the supporting `research/articles.txt`
+and `media/pictures.txt`. `ServedToolReplaySuite` runs `Serving.serve` (through `DataWorkHarness.production`) over a
+scratch database, restores each step's pinned-master checkpoint while the server runs, and sends master's `tools/call`
+over HTTP to `/mcp`. Argument adaptations are the existing rows only: the research ones R0 already used, and for media
+`create_asset_link` (row "asset_links is a read tool…") and `patch_asset` with its patch under `body` and the revision
+read from the asset's detail (row 188 and the new proposed row).
+
+| answer | MCP steps | result |
+|---|---:|---|
+| `research/articles.txt` | 24 (20 tool blocks, 4 headings inside their Markdown) | **24 same**: every tool step R0 had matched through the test composition (`get_article` ×7, `list_articles` ×6, `patch_article`, `article_versions`, `article_version`, `article_coverage`, `article_review`, `check_edits`, `export_article`) |
+| `media/pictures.txt` | 12 (10 tool blocks, 2 inner headings) | **7 same** (`assets`, both `asset_links` reads, the created link #8 and its heading, `delete_asset_link {"id":1}`, `lint`); `assets` of an unknown source is row 178; both refusals (`nope.png`, link 999) are row 230; `patch_asset` and its heading add the `UID` and `Revision` lines (proposed row) |
+
+A production bug the replay found (commit "Give an in-process call only the body it is sent"): the `/mcp` request is
+itself answered in process with the JSON-RPC envelope as its body, and a tool called without its `body` argument
+inherited that and decoded the envelope (`unknown key 'jsonrpc'…`). `InProcess` now always sets the call's own body
+(`InProcessSuite`).
+
+**The CLI.** No M8 frozen answer is CLI output: master's data, exchange and resolution answers were all taken over REST
+(the resolution file is `MergeResolutions.Text.template`, credited by S7). Driving the CLI in process against the
+harness also needs a test edge the architecture does not grant: server tests cannot see `cli`, and cli tests cannot
+build the server. Proposed rule change (not made): `Architecture.testEdges("server")` adds `"cli"` (test scope only;
+the CLI stays database-free). Until then no CLI step is claimed.
+
+**The merge replay through production.** `DataMergePlanReplaySuite` no longer builds a test composition: each world
+(work, restored, copy, fixed) is served by `Serving.serve` with master's own settings (`backups.keep = 2`,
+`init.auto = false`, the world's directories), the cluster's tools on `PATH`, and the replay clock as the context's
+clock (a genuine part of `SystemContext`; no in-memory owners or test hooks enter production). The owners' setup
+writes stay direct service calls on the same databases. Every request answers 200; the comparisons stand, with these
+consequences:
+
+- **Two production fixes** (commit "Root the log store…"): About measured the logs under the platform fallback while
+  the writer wrote `<runtime.data-dir>/logs`, and the gazetteer's LPF drop folder was rooted in `init.data-dir`
+  (`db/gazetteer/lpf`, relative) where master rooted it in the data directory.
+- **Three steps return to `notYet`**: the two bundle manifests (`data/bundle.txt:2`, `:221`) carry `"schemaVersion" :
+  "117"` (accepted V117, #583) — the test composition had passed 116 by hand; and `data/import.txt:293`
+  (`site_undated_build`) holds one row because next keeps the undated-site counts fresh every second (proposed row).
+  Each is asserted with exactly its difference.
+- `data/storage.txt` (notYet) now differs only by the proposed largest-tables order and by five stores mounted at start
+  existing empty (proposed row); asserted with both applied.
+
+Ledger: 983 → **1011** `same` (+24 research, +7 media, −3 above). `DataOracleSuite` counts them.
+
+Not done, with the reason:
+
+- **The 24 basemap rows of `data-tree.txt`**: `BasemapTreeOracleSuite` (util-basemap-infra) proves the files against
+  its own `https-manifest.tsv`, not against `data-tree.txt`, which only server tests can read; crediting needs either
+  the basemap workload reachable from the served harness (a basemap fetch with the recorded upstream, which the
+  production `Http` would send to the network) or a shared check of the manifest against `data-tree.txt`. Not started.
+- **`init`/`acquire_recheck` stop controls**: not started (each needs a pause/cancel in its runner, then registration).
+- **Cross-reading** with a built `master` worktree, **restored-density equivalence and the performance report**: not
+  started; the latter still needs the anonymised restorable backup.
+- The other replays on `TestComposition.serving` (catalogue, media, library, research apply/import rounds) still use
+  in-memory or partially wired owners; each can move the way the data replay did.
