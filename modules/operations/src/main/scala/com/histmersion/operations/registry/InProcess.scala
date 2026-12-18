@@ -1,19 +1,22 @@
-package com.histmersion.operations.registry
+package com.histmersion
+package operations.registry
 
-import java.io.ByteArrayInputStream
-import java.nio.ByteBuffer
-import java.nio.charset.{Charset, StandardCharsets}
 import sttp.capabilities.Streams
 import sttp.model.{HasHeaders, StatusCode}
 import sttp.monad.IdentityMonad
 import sttp.shared.Identity
+import sttp.tapir.{AttributeKey, CodecFormat, RawBodyType, WebSocketBodyOutput}
 import sttp.tapir.capabilities.NoStreams
 import sttp.tapir.model.ServerRequest
 import sttp.tapir.server.ServerEndpoint
 import sttp.tapir.server.interceptor.RequestResult
 import sttp.tapir.server.interceptor.decodefailure.{DecodeFailureHandler, DecodeFailureInterceptor}
 import sttp.tapir.server.interpreter.{BodyListener, RawValue, RequestBody, ServerInterpreter, ToResponseBody}
-import sttp.tapir.{AttributeKey, CodecFormat, RawBodyType, WebSocketBodyOutput}
+
+import java.io.ByteArrayInputStream
+import java.nio.ByteBuffer
+import java.nio.charset.{Charset, StandardCharsets}
+
 import scala.util.{Success, Try}
 
 final class InProcess(endpoints: Vector[ServerEndpoint[Any, Identity]], decodeFailures: DecodeFailureHandler[Identity]):
