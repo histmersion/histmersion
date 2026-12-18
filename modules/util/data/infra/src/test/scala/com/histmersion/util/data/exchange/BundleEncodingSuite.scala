@@ -86,6 +86,13 @@ final class BundleEncodingSuite extends FunSuite:
     assertEquals(BundleEncoding.manifest(bytes), Right(manifest))
     val text = Content.from(bytes.iterator).text
     assert(text.contains("\"placesDigest\":\"\""))
+    assertEquals("\"reference\":".r.findAllMatchIn(text).size, 1, text)
+    assert(
+      text.contains(
+        "\"reference\":{\"periods\":0,\"periodsDigest\":\"period digest\",\"places\":4,\"placesDigest\":\"\"}"
+      ),
+      text
+    )
     assert(text.contains("\"since\":\"2026-12-01T00:00:00Z\""))
     assertEquals(BundleEncoding.compatibility(manifest, Schema.Version("116")), Vector.empty)
     assert(

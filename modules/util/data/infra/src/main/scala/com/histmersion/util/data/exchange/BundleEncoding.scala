@@ -83,7 +83,10 @@ object BundleEncoding extends Bundle.Codec:
   private def reference(json: Json)(transform: JsonObject => JsonObject): Json =
     json.asObject.fold(json) { root =>
       root("reference").flatMap(_.asObject).fold(json) { obj =>
-        Json.fromJsonObject(root.add("reference", Json.fromJsonObject(transform(obj))))
+        val replaced = Json.fromJsonObject(transform(obj))
+        Json.fromJsonObject(JsonObject(root.fields.map { (name, value) =>
+          name -> (if name == "reference" then replaced else value)
+        }))
       }
     }
 
