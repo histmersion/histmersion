@@ -19,6 +19,7 @@ object GenerationConfig:
       claudeMod: Boolean,
       interactiveMod: Boolean,
       pluginHomepage: AgentGeneration.Url,
+      pluginAuthor: AgentGeneration.Author,
       opencodeSchema: AgentGeneration.Url
   ) derives ConfigReader
   final case class Agents(providers: Providers, runtimes: Runtimes) derives ConfigReader
@@ -35,6 +36,7 @@ object GenerationConfig:
         codexToolOutputTokens = providers.codex.toolOutputTokens,
         codexBase = AgentGeneration.CodexBase.configured(providers.codex.baseInstructions),
         homepage = runtimes.pluginHomepage,
+        author = runtimes.pluginAuthor,
         opencodeSchema = runtimes.opencodeSchema
       )
     }

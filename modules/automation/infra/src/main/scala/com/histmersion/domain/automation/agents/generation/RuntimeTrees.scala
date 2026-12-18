@@ -20,7 +20,7 @@ final class RuntimeTrees private (
         "name" -> PrettyJson.text(plugin),
         "description" -> PrettyJson.text(description),
         "version" -> PrettyJson.text(version),
-        "author" -> Json.obj("name" -> PrettyJson.text(author)),
+        "author" -> Json.obj("name" -> PrettyJson.text(settings.author.text)),
         "homepage" -> PrettyJson.text(settings.homepage.text),
         "keywords" -> PrettyJson.texts(Vector("research", "history", "archaeology", "mythology", "mcp", "postgis"))
       )
@@ -95,7 +95,12 @@ final class RuntimeTrees private (
     val version = AgentGeneration.Version.text(AgentGeneration.pluginVersion)
     interactivePlugin(version, mcp = None, mod = AgentGeneration.Mod.Off).map((path, file) => s"plugin/$path" -> file) +
       (".claude-plugin/marketplace.json" ->
-        marketplaceJson(marketplace = interactivePluginName, source = "./plugin", version = version))
+        marketplaceJson(
+          marketplace = interactivePluginName,
+          source = "./plugin",
+          version = version,
+          owner = settings.author
+        ))
 
   private def claudeCode(generation: AgentGeneration, version: String): Map[String, String] =
     val headless = canonical.definitions.filter(_.runtimes.contains(AgentRuntime.ClaudeCode))
@@ -115,7 +120,12 @@ final class RuntimeTrees private (
     val market =
       Map(
         ".claude-plugin/marketplace.json" ->
-          marketplaceJson(marketplace = localMarketplace, source = s"./$interactivePluginName", version = version)
+          marketplaceJson(
+            marketplace = localMarketplace,
+            source = s"./$interactivePluginName",
+            version = version,
+            owner = generation.author
+          )
       ) ++
         interactivePlugin(version, generation.mcp.map(_.text), generation.interactiveMod)
           .map((path, file) => s"$interactivePluginName/$path" -> file)
@@ -297,7 +307,6 @@ object RuntimeTrees:
   private def localMarketplace = "histmersion-local"
   private def codexBaseFile = "base-instructions.md"
   private def claudeAnswerTool = "StructuredOutput"
-  private def author = "Mateusz Kubuszok"
   private def interactiveDescription =
     "Query and enrich the Histmersion research corpus (comparative mythology, folklore, Bronze-Age history, " +
       "Indo-European origins) over MCP and the histmersion CLI, instead of grepping markdown files."
@@ -330,11 +339,16 @@ object RuntimeTrees:
       )
     )
 
-  private def marketplaceJson(marketplace: String, source: String, version: String): String =
+  private def marketplaceJson(
+      marketplace: String,
+      source: String,
+      version: String,
+      owner: AgentGeneration.Author
+  ): String =
     PrettyJson.written(
       Json.obj(
         "name" -> PrettyJson.text(marketplace),
-        "owner" -> Json.obj("name" -> PrettyJson.text(author)),
+        "owner" -> Json.obj("name" -> PrettyJson.text(owner.text)),
         "metadata" -> Json.obj(
           "description" -> PrettyJson.text(
             "Local marketplace for the Histmersion plugin — MCP tools and skills for the research corpus."

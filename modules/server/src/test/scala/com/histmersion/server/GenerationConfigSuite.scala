@@ -18,6 +18,7 @@ final class GenerationConfigSuite extends FunSuite:
       codexToolOutputTokens = AgentGeneration.Tokens(6000),
       codexBase = AgentGeneration.CodexBase.Lean,
       homepage = AgentGeneration.Url("https://github.com/histmersion/histmersion"),
+      author = AgentGeneration.Author("Histmersion"),
       opencodeSchema = AgentGeneration.Url("https://opencode.ai/config.json")
     )
 
