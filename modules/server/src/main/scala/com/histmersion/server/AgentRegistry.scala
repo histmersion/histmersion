@@ -6,10 +6,10 @@ import domain.automation.workflows.Contributions
 import domain.library.agents.LibraryAgentTools
 import domain.research.agents.ResearchAgentTools
 
-import scala.caps.SharedCapability
+import scala.caps.{CapSet, SharedCapability}
 
 final class AgentRegistry(library: LibraryAgentTools^, research: ResearchAgentTools) extends SharedCapability:
-  def contributions: Contributions[{library}] =
+  def contributions: Contributions[CapSet^{library}] =
     Contributions(
       workflows = Vector.empty,
       tools = Vector(
