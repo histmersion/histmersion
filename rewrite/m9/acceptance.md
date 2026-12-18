@@ -719,3 +719,34 @@ for the acquisition list (it stays A4's `acquire_list`/`acquire_add`, whose chec
 and counters; Q6 #124 status history; interactive budgets (the queue list reads the whole goal state per request for
 the items' goals); a bound on a JSON number's expansion in a scratch document (PostgreSQL refuses more than 131072
 integer digits; an enormous exponent is expanded in memory before that refusal), which needs a configured limit.
+
+### 9.4 Bounded scratch values (branch `m9-s2e`, 2026-12-18)
+
+| part | built | proof |
+|---|---|---|
+| model and config | `Scratch.Limits` (`Digits`, `Bytes`); `config.automation.AgentStateConfig` reads `histmersion.agents.state.number-digits` (1000, 1 to 16383) and `max-bytes` (1 MiB), each with its `HISTMERSION_AGENTS_STATE_*` variable; the server builds them as a live setting (`Composition.agentStateLimits`) | `AgentStateConfigSuite` (3), `SettingsContractSuite` (9: the two keys are the additions migration §6 lists) |
+| surface | `AgentStateControllers.document(value, limits)`: the text's UTF-8 size checked before parsing; each number's digits in plain notation and the normalised document's size computed from precision and scale, before anything is written out; refusals `agentState`/`LongNumber` and `agentState`/`TooLarge` (400). The JSON reader already refuses an exponent beyond ±6177 as `NotJson` | `AgentStateServiceContract` (renamed from `AgentStateContract`, as plan §2 names it) on both twins (`InMemoryAgentStateSuite`, `PostgresAgentStateSuite`: 6 each): a number at the digit limit round-trips through PostgreSQL before and after the point, longer ones and `1e1000000000` are refused and nothing is listed, a document exactly at the byte limit as stored is kept and one byte under is refused, sizes count UTF-8 bytes; `AutomationOperationsReplaySuite` unchanged (22 same, 1 intended) |
+
+Migration §6 has the proposed row for the two settings and the refusals.
+
+Remaining for S2 after this branch, in the brief's order:
+
+- **Activity and counters.** `/api/log`, the MCP `log` tool and `histmersion log` are util.log's and already served.
+  Master's activity (`/api/activity`, MCP `activity`, CLI `activity`) is one SQL union over `jobs` (with the run
+  columns `pipeline`, `goal_slug`, `target_kind`/`target_id`, `acquire_item` and `detail` keys, which util.jobs'
+  `Job` does not carry), the worklog's `log` items and the person's approval decisions; `/api/ui/counters` (REST only on
+  master) joins the work lists' open counts and latest change, open approvals, goals, the agents' glance (running and
+  queued `agent` jobs, the autopilot's switch and drain, only while `agents.enabled`) and personal's seen marks. Proposed
+  shape: a page of facts from each owner in the same order (`t` descending, then the key in byte order, `limit + 1` each)
+  — util.jobs for jobs and runs, automation's `QueueService` for the worklog and an approvals read for decisions —
+  merged in automation with master's cursor; counters as one automation board read beside util.jobs' per-kind counts,
+  joined with the seen marks in `server.views`. Both need S7's run columns and S8's approval rows read through their
+  owners; not started.
+- **Q6 #124.** Neither master nor the adopted schema has a place for a goal's status history (#121's diagnosis asks for
+  a `goal_status_history` row per transition); the plan forbids a migration in the cut-over. The choice — a new table
+  through migration §3, or worklog `log` items linked to the goal (editable and deletable by a person, so not an
+  immutable history) — is the owner's. Not started.
+- **Contracts and budgets.** `AgentStateServiceContract` is written; `GoalRecordContract` and `QueueOperationsContract`
+  hold what plan §2 calls `GoalServiceContract` and `QueueServiceContract` and keep their names until they are
+  consolidated. The queue list's goal lookup (`QueueControllers.goalsOf`: every item against every goal's links, after
+  reading the whole goal state) is unmeasured: no restored copy exists on the test cluster.
