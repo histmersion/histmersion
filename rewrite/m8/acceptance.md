@@ -4204,3 +4204,33 @@ Not done, with the reason:
 - **MCP and CLI drives** over the harness, **cross-reading** (a built `master` worktree and scratch `*_test` copies),
   **restored-density equivalence and the performance report** (the anonymised restorable backup at live density): not
   started.
+
+## 67. S13 — the served function as the harness (2026-12-18, partial)
+
+Branch `m8-s13c`, stacked on `m8-s13b` (c8be0bec8f). Still **not S13 acceptance**.
+
+**The server from a function.** `histmersionServer` reads the process (environment, `user.home`, `java.io.tmpdir`,
+`os.name`, the system clock) into a `SystemContext` and calls `Serving.serve(context, bundled, listening)`; the body is
+the former `serve` moved unchanged apart from those reads (`git diff --color-moved`: every other line equal). The
+`Listening` callback receives the bound composition, its port and the stop; production's `Listening.untilStopped`
+waits as before. `DataWorkHarness.production` runs the same function with a test's context (a scratch config dir,
+port 0, a fixed clock, home and temp outside the measured root) and drives it over HTTP.
+
+The first run found a production bug: with `runtime.data-dir` set and no bundled runtime, the structured log went to
+the platform fallback (`~/Library/Application Support/Histmersion/logs`) instead of `<runtime.data-dir>/logs`, against
+reference.conf's own description and master; fixed.
+
+| answer | steps | result |
+|---|---:|---|
+| `data-tree.txt` | 37 | **12 same** (`DataTreeReplaySuite`, through the production function): config file and backup (382 bytes normalised), the structured log, the acquisition spool, the directories; line 37 differs only by the original's extension (proposed §6 row); the 24 basemap file rows come from master's direct basemap workload, replayed by `BasemapTreeOracleSuite` in util-basemap-infra, which the server tests cannot reach |
+| `job-kinds.txt` | 161 | **158 same**: ingest, reocr, agent, places-fetch, places-hierarchy and site-types registered by their owners as `Job.Kinds.Unstoppable`; `unknown` is `Kinds.named`'s fallback. `init` and `acquire_recheck` need a real pause/cancel before they can be listed as stoppable; `events-candidates` is the proposed row |
+| `data/import.txt` | 92 | **88 same**: `spatial_ref_sys` under master's short-token rule (the cluster's PostGIS 3.6.4 rows give master's digest) |
+
+The replay wrote the settings by their full key (`histmersion.limits.search`; proposed §6 row: master accepted
+`limits.search`) and sent `literalConsent`/`reload` (§6 row 237).
+
+Also: `util.data.registry.Alias` is `AliasFamily` (E-CONCEPT clash with identity's `Alias`).
+
+Ledger: 963 → 983 `same`. Not done: the existing replays (`DataMergePlanReplaySuite` and the others built on
+`TestComposition.serving`) still use the test composition — they need in-memory owners and the replay clock, which the
+production function does not take; MCP and CLI drives over the harness; `init`/`acquire_recheck` stop controls.
