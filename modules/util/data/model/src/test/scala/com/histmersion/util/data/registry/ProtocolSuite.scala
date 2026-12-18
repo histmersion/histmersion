@@ -184,6 +184,29 @@ final class ProtocolSuite extends FunSuite:
       Left(Registry.Conflict.ForeignTable(Contribution.Owner("catalogue"), Schema.Table("places")))
     )
 
+  test("an alias family words its rule and the note a followed alias leaves by its noun and word"):
+    val goal = Alias(
+      Alias.Noun("goal"),
+      Alias.Word("slug"),
+      record = Alias.Column(Schema.Table("goals"), Schema.Column("slug")),
+      alias = Alias.Column(Schema.Table("goal_aliases"), Schema.Column("alias")),
+      target = Schema.Column("goal_slug"),
+      labels = Some(Kind.Goal),
+      order = Alias.Order(3)
+    )
+    assertEquals(
+      goal.rule,
+      Alias.Rule(
+        "The old slug stays an alias: every read and every write that names it (put, patch, delete, rename, a " +
+          "reference) goes to the record under its new slug, and the answer names the new slug."
+      )
+    )
+    assertEquals(
+      goal.followed(asked = Alias.Label("zz_old"), now = Alias.Label("zz_new")),
+      Some(Alias.Note("_`zz_old` is an old slug of this goal — it went to `zz_new`._"))
+    )
+    assertEquals(goal.followed(asked = Alias.Label("zz_new"), now = Alias.Label("zz_new")), None)
+
   test("an import stage and rank cannot be registered twice for the same entry"):
     val step = Entry.Step(Entry.Stage.Rows, Entry.Rank(10))
     val value = source.modify(_.carried).setTo(source.carried.map(_.modify(_.steps).setTo(Vector(step, step))))
