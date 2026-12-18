@@ -11,9 +11,9 @@ import api.catalogue.maptiles.MapTilesOperations
 import api.catalogue.periods.PeriodsOperations
 import api.catalogue.places.PlacesOperations
 import api.data.backup.BackupOperations
-import api.data.diagnostics.AboutOperations
 import api.data.checks.LintOperations
 import api.data.credits.CreditOperations
+import api.data.diagnostics.AboutOperations
 import api.data.exchange.{BundleOperations, MergeOperations}
 import api.data.maintenance.MaintenanceOperations
 import api.data.mirror.MirrorOperations
@@ -65,6 +65,7 @@ import domain.automation.data.MetaMirror
 import domain.automation.subjects.{Approval, OpenWorkService, SubjectService}
 import domain.automation.worklists.{QueueControllers, QueueHandlers, QueueService}
 import domain.catalogue.checks.CatalogueChecks
+import domain.catalogue.data.CatalogueFigures
 import domain.catalogue.events.{
   Event,
   EventJobs,
@@ -130,6 +131,7 @@ import domain.library.acquisition.{
 import domain.library.checks.{CheckService as SourceChecks, LibraryChecks, PlacementChecks}
 import domain.library.citations.{Articles, CitationService}
 import domain.library.collections.{Collections, CollectionsControllers, PluginCollections, Routes as CollectionsRoutes}
+import domain.library.data.LibraryFigures
 import domain.library.findings.FindingService
 import domain.library.formatting.{FormatControllers, MarkdownParser}
 import domain.library.ingest.Worker
@@ -215,6 +217,7 @@ import domain.research.articles.{
 }
 import domain.research.articles.review.{LedgerService, ReviewService}
 import domain.research.articles.stored.Yaml
+import domain.research.data.ResearchFigures
 import domain.research.data.{NoteMirror, ResearchData}
 import kernel.Newtype
 import kernel.boundary.markdown.MarkdownHtml
@@ -243,6 +246,7 @@ import util.data.checks.{LintControllers, LintReport, LintService}
 import util.data.checks.handlers.CheckHandlers
 import util.data.credits.{CreditControllers, Credits}
 import util.data.credits.handlers.CreditHandlers
+import util.data.diagnostics.DiagnosticsService
 import util.data.exchange.BundleControllers
 import util.data.exchange.{
   BundleImportControllers,
@@ -258,7 +262,6 @@ import util.data.maintenance.handlers.MaintenanceHandlers
 import util.data.mirror.{Mirror, MirrorControllers}
 import util.data.mirror.handlers.MirrorHandlers
 import util.data.registry.Registry as DataRegistry
-import util.data.diagnostics.DiagnosticsService
 import util.data.storage.{
   StorageBudgets,
   StorageCache,
@@ -267,11 +270,8 @@ import util.data.storage.{
   StorageReport,
   StorageReports
 }
-import util.database.PhysicalStats
-import domain.catalogue.data.CatalogueFigures
-import domain.library.data.LibraryFigures
-import domain.research.data.ResearchFigures
 import util.data.storage.handlers.StorageHandlers
+import util.database.PhysicalStats
 import util.database.{Schema, SharedTransactor, Writes}
 import util.http.Http
 import util.identity.{Origin, OriginService, PostgresOriginRepository}

@@ -1,11 +1,13 @@
-package com.histmersion.domain.catalogue.periods
+package com.histmersion
+package domain.catalogue.periods
 
-import com.histmersion.domain.kernel.creator.Creator
-import com.histmersion.domain.kernel.grant.Granted
-import com.histmersion.domain.kernel.principal.Principal
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.domain.kernel.time.{Period, Year}
-import com.histmersion.util.data.diagnostics.Figure
+import domain.kernel.creator.Creator
+import domain.kernel.grant.Granted
+import domain.kernel.principal.Principal
+import domain.kernel.problem.Problems
+import domain.kernel.time.{Period, Year}
+import util.data.diagnostics.Figure
+
 import munit.FunSuite
 
 abstract class PeriodServiceContract extends FunSuite:

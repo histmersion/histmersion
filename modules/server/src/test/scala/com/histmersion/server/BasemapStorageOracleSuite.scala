@@ -9,9 +9,9 @@ import domain.kernel.grant.Granted
 import domain.kernel.principal.Principal
 import kernel.boundary.text.Show.shown
 import util.basemap.Basemap
-import util.data.registry.{Contribution, Registry}
 import util.data.backup.Backup
 import util.data.diagnostics.DiagnosticsService
+import util.data.registry.{Contribution, Registry}
 import util.data.storage.{FileStorageReports, StorageBudgets, StorageCache, StorageControllers, StorageReports}
 import util.http.Http
 import util.runtime.{Graph, Live, Plan, Scope}

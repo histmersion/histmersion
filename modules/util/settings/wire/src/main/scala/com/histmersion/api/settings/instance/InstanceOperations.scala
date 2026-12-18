@@ -1,6 +1,8 @@
-package com.histmersion.api.settings.instance
+package com.histmersion
+package api.settings.instance
 
-import com.histmersion.api.kernel.operation.{
+import api.kernel.Markdown
+import api.kernel.operation.{
   Catalogue,
   Command,
   Exchange,
@@ -14,8 +16,7 @@ import com.histmersion.api.kernel.operation.{
   Surface,
   Surfaces
 }
-import com.histmersion.api.kernel.Markdown
-import com.histmersion.util.nonempty.NonEmptyVector
+import util.nonempty.NonEmptyVector
 
 sealed trait InstanceOperations[I, O]
 
