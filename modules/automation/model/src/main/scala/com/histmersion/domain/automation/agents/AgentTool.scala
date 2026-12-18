@@ -11,13 +11,13 @@ import io.github.iltotore.iron.constraint.any.Pure
 import scala.annotation.publicInBinary
 import scala.compiletime.{erasedValue, summonInline}
 
-trait Tool
+trait AgentTool
 
-object Tool:
+object AgentTool:
   final case class Named[T](name: ToolName) derives CanEqual
 
-  type All[Ts <: Tuple] <: Tool = Ts match
-    case EmptyTuple   => Tool
+  type All[Ts <: Tuple] <: AgentTool = Ts match
+    case EmptyTuple   => AgentTool
     case head *: tail => head & All[tail]
 
   final class Names[Ts <: Tuple] @publicInBinary private[agents] (val names: Vector[ToolName])
@@ -29,10 +29,10 @@ object Tool:
       case _: EmptyTuple     => Vector.empty
       case _: (head *: tail) => summonInline[Named[head]].name +: listed[tail]
 
-  final class Grant[+T <: Tool] private[agents] (val step: AgentRun.Step) extends Authority
+  final class Grant[+T <: AgentTool] private[agents] (val step: AgentRun.Step) extends Authority
 
   trait Contribution:
-    type Granting <: Tool
+    type Granting <: AgentTool
     def name: ToolName
     def description: Contribution.Description
     def inputSchema: Contribution.Schema
@@ -40,7 +40,7 @@ object Tool:
     def call(arguments: Contribution.Arguments)(using Grant[Granting]): Either[Problems, Contribution.Answer]
 
   object Contribution:
-    abstract class Of[T <: Tool](using named: Named[T]) extends Contribution:
+    abstract class Of[T <: AgentTool](using named: Named[T]) extends Contribution:
       final type Granting = T
       final def name: ToolName = named.name
 
@@ -59,42 +59,42 @@ object Tool:
     type Answer = Answer.T
     object Answer extends Newtype[String, Pure]
 
-  trait GetSource extends Tool
+  trait GetSource extends AgentTool
   object GetSource:
     given Named[GetSource] = Named(ToolName("get_source"))
 
-  trait Passages extends Tool
+  trait Passages extends AgentTool
   object Passages:
     given Named[Passages] = Named(ToolName("passages"))
 
-  trait Search extends Tool
+  trait Search extends AgentTool
   object Search:
     given Named[Search] = Named(ToolName("search"))
 
-  trait Facets extends Tool
+  trait Facets extends AgentTool
   object Facets:
     given Named[Facets] = Named(ToolName("facets"))
 
-  trait Neighbors extends Tool
+  trait Neighbors extends AgentTool
   object Neighbors:
     given Named[Neighbors] = Named(ToolName("neighbors"))
 
-  trait Query extends Tool
+  trait Query extends AgentTool
   object Query:
     given Named[Query] = Named(ToolName("query"))
 
-  trait GetArticle extends Tool
+  trait GetArticle extends AgentTool
   object GetArticle:
     given Named[GetArticle] = Named(ToolName("get_article"))
 
-  trait Followups extends Tool
+  trait Followups extends AgentTool
   object Followups:
     given Named[Followups] = Named(ToolName("followups"))
 
-  trait CheckEdits extends Tool
+  trait CheckEdits extends AgentTool
   object CheckEdits:
     given Named[CheckEdits] = Named(ToolName("check_edits"))
 
-  trait ArticleCoverage extends Tool
+  trait ArticleCoverage extends AgentTool
   object ArticleCoverage:
     given Named[ArticleCoverage] = Named(ToolName("article_coverage"))

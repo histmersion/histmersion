@@ -3,13 +3,13 @@ package domain.automation.agents
 
 import kernel.Newtype
 
-import Tool.*
+import AgentTool.*
 import io.github.iltotore.iron.constraint.any.Pure
 
 abstract class AgentDefinition[Ts <: Tuple](val name: AgentDefinition.Name, val role: AgentRole)(using
-    offered: Tool.Names[Ts]
+    offered: AgentTool.Names[Ts]
 ):
-  final type Granting = Tool.All[Ts]
+  final type Granting = AgentTool.All[Ts]
   final def tools: Vector[ToolName] = offered.names
 
 object AgentDefinition:
