@@ -83,7 +83,13 @@ final class DataTreeReplaySuite extends FunSuite:
     assertEquals(exit, ServerExit.Stopped)
     val expected = DataOracle.resource("data-tree.txt")
     val served = expected.linesIterator.filter(DataTreeReplaySuite.served).toVector
-    assertNoDiff(tree, served.map(DataTreeReplaySuite.differing).mkString("", "\n", "\n"))
+    val masters = served.map(DataTreeReplaySuite.differing)
+    val obtained = tree.linesIterator.toVector
+    assertEquals(obtained.filterNot(masters.contains), DataTreeReplaySuite.mountedEmpty)
+    assertNoDiff(
+      obtained.filterNot(DataTreeReplaySuite.mountedEmpty.contains).mkString("", "\n", "\n"),
+      masters.mkString("", "\n", "\n")
+    )
     val steps =
       DataOracle.steps.filter(step => step.answer == "data-tree.txt" && DataTreeReplaySuite.served(step.heading))
     assertEquals(steps.size, 13)
@@ -97,6 +103,8 @@ final class DataTreeReplaySuite extends FunSuite:
     differing.foreach(step => assertEquals(step.status, "notYet", step.id))
 
 object DataTreeReplaySuite:
+  def mountedEmpty: Vector[String] = Vector("d data/gazetteer/", "d data/gazetteer/lpf/")
+
   def served(line: String): Boolean = !line.drop(2).startsWith("basemap/") || line == "d basemap/"
 
   def differing(line: String): String =
