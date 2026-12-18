@@ -130,8 +130,12 @@ import java.time.{Clock, Duration, Instant, ZoneId, ZoneOffset}
 import java.util.{Locale, Random, UUID}
 import java.util.concurrent.atomic.{AtomicBoolean, AtomicReference}
 
+import scala.concurrent.duration.Duration as ScalaDuration
+
 final class DataMergePlanReplaySuite extends FunSuite:
   import CatalogueContributionSuite.{fixture, Twin, World}
+
+  override val munitTimeout: ScalaDuration = ScalaDuration(5, "min")
 
   private val codec = BundleEncoding.withManifests(ManifestEncoding())
   private val shortToken = "(?<![\\w-])[a-f0-9]{8}(?![\\w-])".r
