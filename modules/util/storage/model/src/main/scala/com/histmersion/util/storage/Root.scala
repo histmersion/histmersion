@@ -11,6 +11,9 @@ import java.nio.file.Path
 type Root = Root.T
 
 object Root extends Newtype[String, Pure]:
+  enum Placement derives CanEqual:
+    case Inside, Apart
+
   def searchPath(text: Option[String]): Vector[Root] =
     text.toVector.flatMap(_.split(File.pathSeparator).toVector).filter(_.nonEmpty).map(carry)
 
@@ -19,6 +22,10 @@ object Root extends Newtype[String, Pure]:
     def specified: Option[Root] = Option.when(unwrap(root).trim.nonEmpty)(root)
     def orElse(fallback: Root): Root = if unwrap(root).trim.isEmpty then fallback else root
     def /(key: Key): Root = carry(Path.of(unwrap(root)).resolve(key.text).toString)
+    def placing(inner: Root): Placement =
+      if Path.of(unwrap(inner)).toAbsolutePath.normalize.startsWith(Path.of(unwrap(root)).toAbsolutePath.normalize)
+      then Placement.Inside
+      else Placement.Apart
     def parent: Root = Option(Path.of(unwrap(root)).toAbsolutePath.getParent).fold(root)(path => carry(path.toString))
     def confined(asked: Root): Option[Key] =
       Option

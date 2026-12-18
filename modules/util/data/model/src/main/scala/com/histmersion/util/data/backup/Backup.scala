@@ -99,7 +99,9 @@ object Backup:
           .map(_._1)
 
   type Bytes = Bytes.T
-  object Bytes extends Newtype[Long, Not[Negative]]
+  object Bytes extends Newtype[Long, Not[Negative]]:
+    def total(sizes: Vector[Bytes]): Bytes =
+      refine(sizes.foldLeft(0L)((sum, size) => sum + unwrap(size))).getOrElse(Bytes(0L))
   type Digest = Digest.T
   object Digest extends Newtype[String, Match["[a-f0-9]{64}"]]
 

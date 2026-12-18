@@ -5,7 +5,7 @@ import api.catalogue.periods.PeriodsOperations
 import api.kernel.BuildId
 import api.settings.instance.{About, Info}
 import config.catalogue.{EventsConfig, MapTilesConfig, PlacesConfig}
-import config.data.{BundlesConfig, DataConfig, HistoryConfig, LintConfig, MergeConfig}
+import config.data.{BundlesConfig, DataConfig, HistoryConfig, LintConfig, MergeConfig, StorageBudgetsConfig}
 import config.library.{CandidateSweepConfig, DiscoveryConfig, IngestConfig, LibraryConfig}
 import config.media.{CardConfig, IiifConfig, IllustrationConfig, MediaConfig, OpenLibraryConfig}
 import config.plugins.PluginHostConfig
@@ -157,7 +157,7 @@ import util.data.exchange.{
 }
 import util.data.maintenance.{Maintenance, MaintenanceService, Permit}
 import util.data.storage.{FileStorageReports, StorageReports}
-import util.database.{Schema, SharedMemory, SharedState, SharedTransactor, Writes}
+import util.database.{PhysicalStats, Schema, SharedMemory, SharedState, SharedTransactor, Writes}
 import util.http.Response
 import util.http.{Http, HttpProblem, Url}
 import util.identity.{Alias, IdentityExchange, Ids, Origin, OriginService, Record, RecordService, Referables, Reference}
@@ -191,6 +191,10 @@ final case class TestComposition(
     plugins: Live[PluginSet] = Live.fixed(PluginSet.empty),
     jobService: Option[JobService] = None,
     dataRoots: Vector[StorageReports.Target] = Vector.empty,
+    physicalStats: PhysicalStats = PhysicalStats.Fixed(
+      Right(PhysicalStats.Database(PhysicalStats.Name("histmersion_memory"), Schema.Bytes(0L))),
+      Right(Vector.empty)
+    ),
     upstreams: Http = TestComposition.offline,
     assessments: Option[AssessmentService] = None,
     siteTypes: RefinementService = RefinementService.InMemory(SharedState(CatalogueState.empty)),
@@ -489,6 +493,9 @@ final case class TestComposition(
     val storageConfig = StorageConfig
       .settings(layers.resolved.withFallback(ConfigFactory.parseString(LibraryOracleServer.bundled)).resolve())
       .fold(problem => throw AssertionError(problem.toString), identity)
+    val storageBudgets = StorageBudgetsConfig
+      .read(layers.resolved.withFallback(ConfigFactory.parseString(LibraryOracleServer.bundled)).resolve())
+      .fold(problem => throw AssertionError(problem.toString), identity)
     val settings = runtimeSettings.getOrElse(LayeredSettings(layers, ReferenceConf.of(reference).catalogue, file))
     val jobs = jobService.getOrElse(
       JobService.InMemory(
@@ -742,6 +749,8 @@ final case class TestComposition(
         Live.fixed(storageConfig.limits),
         TestComposition.clock
       ),
+      storageBudgets = Live.fixed(storageBudgets),
+      physicalStats = physicalStats,
       clock = TestComposition.clock,
       listLimit = livePageSize.getOrElse(Live.fixed(Paging.Size(200))),
       liveEvents = liveEvents,

@@ -18,17 +18,11 @@ import scala.annotation.tailrec
 final class Inspector private (
     location: Location,
     root: Path,
-    limits: Measurement.Limits,
-    clock: Clock,
-    started: Instant
+    budget: Inspector.Budget
 ) extends Io:
-  private val spent = AtomicLong(0L)
-
   def where: Root = Root.of(root.toString)
 
-  private def take(): Boolean =
-    spent.incrementAndGet() <= Measurement.Entries.rawOf(limits.entries) &&
-      Duration.between(started, clock.instant()).toMillis < Measurement.Millis.rawOf(limits.millis)
+  private def take(): Boolean = budget.take()
 
   private def guarded[A](key: Key)(body: => Either[Problems, A]): Either[Problems, A] =
     try body
@@ -100,11 +94,24 @@ final class Inspector private (
     }
 
 object Inspector:
+  final class Budget private (limits: Measurement.Limits, clock: Clock, started: Instant):
+    private val spent = AtomicLong(0L)
+
+    private[inspection] def take(): Boolean =
+      spent.incrementAndGet() <= Measurement.Entries.rawOf(limits.entries) &&
+        Duration.between(started, clock.instant()).toMillis < Measurement.Millis.rawOf(limits.millis)
+
+  object Budget:
+    def started(limits: Measurement.Limits, clock: Clock): Budget = new Budget(limits, clock, clock.instant())
+
   def at(location: Location, root: Root, limits: Measurement.Limits, clock: Clock): Either[Problems, Inspector] =
+    sharing(location, root, Budget.started(limits, clock))
+
+  def sharing(location: Location, root: Root, budget: Budget): Either[Problems, Inspector] =
     try
       val path = Path.of(root.text).toAbsolutePath.normalize
       val canonical = if Disk.exists(path) then path.toRealPath() else path
-      Right(new Inspector(location, canonical, limits, clock, clock.instant()))
+      Right(new Inspector(location, canonical, budget))
     catch case Faults.Caught(fault) => Left(NonEmptyVector.one(StorageProblem.Unmounted(location, root, fault)))
 
   @tailrec private def nearest(path: Path): Option[Path] =

@@ -10,7 +10,9 @@ import domain.kernel.principal.Principal
 import kernel.boundary.text.Show.shown
 import util.basemap.Basemap
 import util.data.registry.{Contribution, Registry}
-import util.data.storage.{FileStorageReports, StorageControllers, StorageReports}
+import util.data.backup.Backup
+import util.data.diagnostics.DiagnosticsService
+import util.data.storage.{FileStorageReports, StorageBudgets, StorageCache, StorageControllers, StorageReports}
 import util.http.Http
 import util.runtime.{Graph, Live, Plan, Scope}
 import util.settings.{Access, Roles}
@@ -43,7 +45,32 @@ final class BasemapStorageOracleSuite extends FunSuite:
       Live.fixed(Measurement.Limits(Measurement.Entries(1000L), Measurement.Millis(60000L))),
       TestComposition.clock
     )
-    StorageControllers(reports).read()(using Granted.SettingsRead(Principal.Local))
+    controlled(reports).read()(using Granted.SettingsRead(Principal.Local))
+
+  private def controlled(reports: StorageReports): StorageControllers = StorageControllers(
+    reports,
+    StorageCache(
+      Live.fixed(StorageCache.Settings(ttl = Duration.ofSeconds(60), waiting = Duration.ZERO)),
+      TestComposition.clock
+    ),
+    Live.fixed(
+      StorageBudgets(
+        cache = StorageCache.Settings(ttl = Duration.ofSeconds(60), waiting = Duration.ZERO),
+        tables = DiagnosticsService.Limit(5),
+        lowFree = StorageBudgets.LowFree(10000000000L)
+      )
+    ),
+    Live.fixed(
+      Backup.Settings(
+        directory = Root("backups"),
+        tools = Root("tools"),
+        timeout = Duration.ofSeconds(60),
+        waitForRequest = Duration.ofSeconds(60),
+        keep = Backup.Keep(2),
+        drain = Duration.ofSeconds(60)
+      )
+    )
+  )
 
   private def written(files: Files^, key: Key, content: Content): Unit =
     val result = files.write(key, content)
@@ -79,7 +106,7 @@ final class BasemapStorageOracleSuite extends FunSuite:
         Live.fixed(Measurement.Limits(Measurement.Entries(1000L), Measurement.Millis(60000L))),
         TestComposition.clock
       )
-      val controllers = StorageControllers(reports)
+      val controllers = controlled(reports)
       val report = controllers.read()(using Granted.SettingsRead(Principal.Local))
       val entry = report.entries
         .find(_.key == WireReport.Entry.Key("basemap"))
@@ -132,12 +159,14 @@ final class BasemapStorageOracleSuite extends FunSuite:
         limits,
         TestComposition.clock
       )
-      val controllers = StorageControllers(reports)
+      val controllers = controlled(reports)
       given Granted.SettingsRead = Granted.SettingsRead(Principal.Local)
       val before = controllers.read()
       assertEquals(before.entries.map(_.bytes), Vector(Some(WireReport.Entry.Bytes(10L))))
       val reloaded = graph.reload(capped, Set(Plan.Key("histmersion.storage.max-entries")), Duration.ZERO)
       assertEquals(reloaded.map(_.rebuilt), Right(Vector(Plan.Name("storage.limits"))))
+      assertEquals(controllers.read().entries.map(_.bytes), Vector(Some(WireReport.Entry.Bytes(10L))))
+      controllers.invalidate()
       val after = controllers.read()
       assertEquals(after.entries.map(_.bytes), Vector(Some(WireReport.Entry.Bytes(0L))))
       assertEquals(after.entries.map(_.partial), Vector(WireReport.Entry.Partial(literal = true)))
@@ -247,8 +276,9 @@ final class BasemapStorageOracleSuite extends FunSuite:
           val rest = basicRequest.get(uri"http://127.0.0.1:${binding.port}/api/data/storage").send(backend)
           assertEquals(rest.code.code, 200)
           val report = readFromString[WireReport](rest.body.fold(identity, identity))
-          assertEquals(report.entries.headOption.flatMap(_.bytes), Some(WireReport.Entry.Bytes(3000L)))
-          assertEquals(report.entries.headOption.flatMap(_.detail), Some(WireReport.Entry.Detail("map cache 3.0 kB")))
+          val basemap = report.entries.find(_.key == WireReport.Entry.Key("basemap"))
+          assertEquals(basemap.flatMap(_.bytes), Some(WireReport.Entry.Bytes(3000L)))
+          assertEquals(basemap.flatMap(_.detail), Some(WireReport.Entry.Detail("map cache 3.0 kB")))
           assert(report.problems.isEmpty)
           assert(report.volumes.nonEmpty)
           val commands = basicRequest.get(uri"http://127.0.0.1:${binding.port}/api/commands").send(backend)
@@ -278,7 +308,17 @@ final class BasemapStorageOracleSuite extends FunSuite:
             .flatMap(_.asString)
             .getOrElse(fail("no MCP storage text"))
           val rows = StorageOperations
-            .markdown(StorageOperations.Read, (), WireReport(report.entries, Vector.empty, report.problems))
+            .markdown(
+              StorageOperations.Read,
+              (),
+              report
+                .modify(_.volumes)
+                .setTo(Vector.empty)
+                .modify(_.hints)
+                .setTo(Vector.empty)
+                .modify(_.problems)
+                .setTo(Vector.empty)
+            )
             .shown
           assert(text.startsWith(rows))
           assert(text.contains("## Volumes"))
