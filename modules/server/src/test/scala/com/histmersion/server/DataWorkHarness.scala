@@ -137,15 +137,33 @@ object DataWorkHarness:
         val exchanges = requests.map { call =>
           tick()
           val _ = composition.log.writer.round()
-          val request = basicRequest
-            .method(call.method, Uri.unsafeParse(s"http://127.0.0.1:${binding.port.toString}${call.path}"))
-            .response(asByteArrayAlways)
-          val answer = call.body.fold(request.send(client))(body =>
-            request.body(body.bytes.toArray).contentType(body.contentType).send(client)
-          )
-          Exchange(call.path, answer.code.code, answer.body.toVector)
+          exchanged(client, binding.port, call)
         }
         val _ = composition.log.writer.round()
         exchanges
       finally client.close()
     }
+
+  private def exchanged(client: SyncBackend, port: Int, call: Call): Exchange =
+    val request = basicRequest
+      .method(call.method, Uri.unsafeParse(s"http://127.0.0.1:${port.toString}${call.path}"))
+      .response(asByteArrayAlways)
+    val answer = call.body.fold(request.send(client))(body =>
+      request.body(body.bytes.toArray).contentType(body.contentType).send(client)
+    )
+    Exchange(call.path, answer.code.code, answer.body.toVector)
+
+  trait Conversation:
+    def apply(send: Call => Exchange): Unit
+
+  def production(context: SystemContext, conversation: Conversation): ServerExit =
+    Serving.serve(
+      context,
+      Serving.Bundled.read(classOf[Composition].getClassLoader),
+      (_, port, _) =>
+        val client: SyncBackend = DefaultSyncBackend()
+        try
+          conversation(call => exchanged(client, port, call))
+          ServerExit.Stopped
+        finally client.close()
+    )

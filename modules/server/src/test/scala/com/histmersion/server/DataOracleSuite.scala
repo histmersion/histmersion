@@ -74,13 +74,15 @@ final class DataOracleSuite extends FunSuite:
         step.answer == "registries/data.txt" || step.answer == "alias-tables.txt" ||
         (step.answer == "job-kinds.txt" && !Set(1, 11, 21, 51, 61, 81, 91, 111, 131, 161)(step.line)) ||
         DataMergePlanReplaySuite.harnessCredited(step) ||
+        (step.answer == "data-tree.txt" && DataTreeReplaySuite.served(step.heading) &&
+          DataTreeReplaySuite.differing(step.heading) == step.heading) ||
         Set("data/lint.txt:1", "catalogue/data.txt:1")(step.id)
       assertEquals(step.status, if executed then "same" else "notYet", step.id)
       assert(step.artifacts.nonEmpty, step.id)
       assert(step.artifacts.forall(_.matches("[0-9a-f]{64}")), step.id)
       if !executed then assert(DataOracle.replay(step)(fail("an unimplemented step executed")).isLeft, step.id)
     }
-    assertEquals(DataOracle.steps.count(_.status == "same"), 963)
+    assertEquals(DataOracle.steps.count(_.status == "same"), 975)
 
   test("catalogue's three and media's two plan rounds remain individually accountable"):
     def rounds(file: String): Vector[String] =
