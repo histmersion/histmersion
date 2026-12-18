@@ -16,6 +16,8 @@ object AgentDefinition:
   type Name = Name.T
   object Name extends Newtype[String, Pure]:
     val listed: Ordering[Name] = Ordering.by(unwrap)
+    private[automation] def written(raw: String): Name = carry(raw)
+    private[automation] def text(name: Name): String = unwrap(name)
 
   object AcquisitionRanker extends AgentDefinition[EmptyTuple](Name("acquisition-ranker"), AgentRole.Planner)
   object ArticleColdReader extends AgentDefinition[EmptyTuple](Name("article-cold-reader"), AgentRole.ColdReader)

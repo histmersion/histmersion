@@ -51,7 +51,7 @@ database or tool fails that capture. Future drift still requires an owner decisi
 
 | reference | lines | SHA-256 | transcript blocks | state |
 |---|---:|---|---:|---|
-| `oracle/automation/agent-trees.txt` | 367 | `4db5ad1f9a8695a4202d98931276b5dea9c8a0536f22656fde27a765730520eb` | — | notYet |
+| `oracle/automation/agent-trees.txt` | 367 | `4db5ad1f9a8695a4202d98931276b5dea9c8a0536f22656fde27a765730520eb` | — | intended (§10) |
 | `oracle/automation/runs/AcquireRecheckDbSuite.txt` | 392 | `79d1065580f7589c26edee40a5b415316f29ecd1c9663e7619b2cd4168468790` | 13 | notYet |
 | `oracle/automation/runs/AgentEngineSuite.txt` | 1,467 | `5635b43a0ca5640a0bb9ea59824272f5552fbdc94139dc7ae1ac94b23aacee8a` | 31 | notYet |
 | `oracle/automation/runs/AutoEnrichRunSuite.txt` | 106 | `6101510f00706a40be48f84fcd68e2f7d76bc839531d95c78f54179bf156c38b` | 5 | notYet |
@@ -448,7 +448,7 @@ targets, ordering and per-role allowlists are compared as well as counts. Tabs a
 
 | reference and owned section | responsible slice | state | proof |
 |---|---|---|---|
-| `oracle/automation/agent-trees.txt`, whole 367-line answer: definitions fingerprint, answer summary, known tools and every generated directory/file length/hash | S3 | notYet | Generate from canonical agents/skills/writing guide; byte equality of actual trees for every runtime, normalized generatedAt only; idempotence, path confinement and stale-file pruning |
+| `oracle/automation/agent-trees.txt`, whole 367-line answer: definitions fingerprint, answer summary, known tools and every generated directory/file length/hash | S3 | intended (§10; 367 of 367 equal on master's `histmersion-dev` skill, 355 same and 12 intended on next's, migration §6) | Generate from canonical agents/skills/writing guide; byte equality of actual trees for every runtime, normalized generatedAt only; idempotence, path confinement and stale-file pruning |
 | `contract/toolbox.json`, whole 1,673-line contract | S3 | notYet | All ten tool schemas/descriptions and fifteen definitions' offered tools; role/step/permission intersection and refusal tests; record any owner-approved registry shape differences explicitly |
 | Roadmap `PluginTreeSuite` requirement | S0/S3/S5 | notYet | S0 locates current equivalent task: no path with that suite name was found in the inspected master tree; current generator/oracle suites do not justify assuming a missing check passed |
 
@@ -750,3 +750,26 @@ Remaining for S2 after this branch, in the brief's order:
   hold what plan §2 calls `GoalServiceContract` and `QueueServiceContract` and keep their names until they are
   consolidated. The queue list's goal lookup (`QueueControllers.goalsOf`: every item against every goal's links, after
   reading the whole goal state) is unmeasured: no restored copy exists on the test cluster.
+
+## 10. S3: registry, definitions, generator and tool grants (branches `m9-s3`, `m9-s3b`, 2026-12-18)
+
+| part | built | proof |
+|---|---|---|
+| protocols and grants (`m9-s3`) | `Contributions`, `Workflows.of` (every duplicate or missing registration refused at once), the fifteen typed `AgentDefinition`s, `AgentTool.Grant`, `Toolbox.lent`, `RunTokens` | `WorkflowsSuite`, `ToolboxSuite`, `RunTokensSuite`; `AutomationRegistrySuite` (the fifteen `agent` lines of `workflows.txt`, `roster roles` of `engine.txt`) |
+| canonical definitions | automation-model `agents.generation`: `Definition` (master's fingerprint text), `Skill`, `Fragment`, `Canonical` (audience parts, markers, placeholders, the headless system prompt, the checks, the definitions hash, the known tools), `AgentGeneration`, `AgentTree`; automation-infra `DefinitionFormat` (front matter through `boundary-yaml`), `CanonicalFiles` (the checkout's `agents/`, `agents/_shared/`, `docs/writing-guide.md`, `skills/*/SKILL.md` through `util.storage`) | `DefinitionFormatSuite` (9): defaults, CRLF, every header refusal, unused role, skill name, audience parts, marker flaws, placeholder rendering, missing include/skill/tool |
+| generator and writer | `RuntimeTrees` (master's Claude Code, Codex and opencode trees and the repository's `plugin/`), `QuotaGuardMod`, `PrettyJson` (master's layout), `TreeWriter` (every path a `util.storage.Key`, refused before anything is written; a file rewritten only when its text changed; a file the previous manifest listed under a generated runtime and no longer produced is removed, nothing else; `claude-code/login`; `manifest.json`); automation-config `GenerationConfig` | `AgentTreesSuite` (6): `agent-trees.txt` 367 of 367 lines equal on master's `histmersion-dev` skill (`oracle/m9/inputs/histmersion-dev-SKILL.md`, the hash S0 recorded); on next's skill exactly the twelve lines of migration §6; each file's `tools.histmersion` and `model-role` equal its typed `AgentDefinition`; idempotence; pruning that keeps unlisted files and other runtimes; confinement. `GenerationConfigSuite` (2), `SettingsContractSuite` (the two added settings) |
+
+Frozen answers credited: `agent-trees.txt` whole (intended: 355 same, 12 intended of 367; 367 same on master's inputs).
+
+Remaining for S3, in order:
+
+- the definitions are read from a checkout's directory; the server needs them bundled as resources with an index (master's
+  `agents/index.txt` resource generator), which is a build change under `project/enforcement/` and waits for an
+  enforcement-only PR;
+- the `generate` wire/surface operation (REST, MCP, CLI) and its server wiring;
+- the owners' read adapters (library: get_source, passages, search, facets, neighbors, query, followups; research:
+  get_article, check_edits, article_coverage) and `toolbox.json`, the ten `tool` lines of `workflows.txt` and
+  `engine.txt`, `roster tools`;
+- server registration in `ToolboxOrder`'s order with `Workflows.of` over the real contributions;
+- the restricted agent MCP at `/mcp/agent[/<definition>]`, the run-token lifetime setting and the MCP read latency;
+- ports of `AgentGeneratorSuite`, `PromptTrimSuite` and `AgentRosterSuite`.
