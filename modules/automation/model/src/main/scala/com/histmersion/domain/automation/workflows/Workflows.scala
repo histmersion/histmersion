@@ -5,9 +5,9 @@ import domain.automation.agents.{AgentDefinition, AgentRole, AgentRoster, AgentT
 import domain.kernel.problem.{Outcome, Problem, Problems}
 import util.nonempty.NonEmptyVector
 
-final class Workflows private (contributions: Contributions):
+final class Workflows[C^] private (contributions: Contributions[C]):
   def definitions: Vector[WorkflowDefinition] = contributions.workflows
-  def tools: Vector[AgentTool.Contribution] = contributions.tools
+  def tools: Vector[AgentTool.Contribution^{C}] = contributions.tools
   def agents: Vector[AgentDefinition[?]] = contributions.definitions
   def managerKinds: Vector[ManagerKindDefinition] = contributions.managerKinds
   def objectives: Vector[ObjectiveProgress] = contributions.objectives
@@ -33,23 +33,30 @@ object Workflows:
 
     def outcome: Outcome = Outcome.Fault
 
-  def of(contributions: Contributions): Either[Problems, Workflows] =
-    NonEmptyVector.from(refusals(contributions)).fold(Right(Workflows(contributions)))(Left(_))
+  def of[C^](contributions: Contributions[C]): Either[Problems, Workflows[C]] =
+    NonEmptyVector.from(refusals(contributions)) match
+      case Some(problems) => Left(problems)
+      case None           => Right(Workflows(contributions))
 
-  private def roster(contributions: Contributions): AgentRoster =
+  private def roster[C^](contributions: Contributions[C]): AgentRoster =
     AgentRoster(
       contributions.tools.map(_.name),
       (contributions.workflows.flatMap(_.roles) :+ AgentRole.Probe).distinct
     )
 
-  private def refusals(contributions: Contributions): Vector[Problem] =
-    val Contributions(workflows, tools, definitions, kinds, objectives, effects) = contributions
-    val contributed = tools.map(_.name).toSet
+  private def refusals[C^](contributions: Contributions[C]): Vector[Problem] =
+    val workflows = contributions.workflows
+    val definitions = contributions.definitions
+    val kinds = contributions.managerKinds
+    val objectives = contributions.objectives
+    val effects = contributions.effects
+    val toolNames = contributions.tools.map(_.name)
+    val contributed = toolNames.toSet
     val registered = definitions.map(_.name).toSet
     val roles = roster(contributions).roles
     Vector(
       twice(workflows.map(_.id)).map(Refused.WorkflowsTwice(_)),
-      twice(tools.map(_.name)).map(Refused.ToolsTwice(_)),
+      twice(toolNames).map(Refused.ToolsTwice(_)),
       twice(definitions.map(_.name)).map(Refused.DefinitionsTwice(_)),
       twice(kinds.map(_.kind)).map(Refused.KindsTwice(_)),
       twice(kinds.flatMap(_.items)).map(Refused.ItemsTwice(_)),

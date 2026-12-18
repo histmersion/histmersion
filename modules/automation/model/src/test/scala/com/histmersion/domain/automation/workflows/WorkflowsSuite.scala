@@ -65,9 +65,9 @@ final class WorkflowsSuite extends FunSuite:
       managerKinds: Vector[ManagerKindDefinition] = contributions.managerKinds,
       objectives: Vector[ObjectiveProgress] = contributions.objectives,
       effects: Vector[ApprovalEffect] = contributions.effects
-  ): Contributions = Contributions(workflows, tools, definitions, managerKinds, objectives, effects)
+  ): Contributions[{}] = Contributions(workflows, tools, definitions, managerKinds, objectives, effects)
 
-  private def refused(changed: Contributions): Vector[Workflows.Refused] =
+  private def refused(changed: Contributions[{}]): Vector[Workflows.Refused] =
     Workflows
       .of(changed)
       .left
