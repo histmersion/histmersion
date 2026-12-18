@@ -2,10 +2,11 @@ package com.histmersion
 package server
 
 import api.jobs.{InitPlan, JobDetail, JobInfo, JobsOperations}
+import kernel.boundary.json.NewtypeJson.given
 import kernel.boundary.text.Show.shown
 import util.jobs.Job
 
-import com.github.plokhotnyuk.jsoniter_scala.core.readFromString
+import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString}
 import hearth.kindlings.optics.syntax.*
 import munit.FunSuite
 
@@ -72,9 +73,13 @@ final class BasemapJobKindsOracleSuite extends FunSuite:
       )
   )
 
-  private def job(detail: Option[JobDetail], citekey: Option[JobInfo.Citekey]): JobInfo = JobInfo(
+  private def job(
+      detail: Option[JobDetail],
+      citekey: Option[JobInfo.Citekey],
+      kind: JobInfo.Kind = JobInfo.Kind.BasemapFetch
+  ): JobInfo = JobInfo(
     id = JobInfo.Id("j"),
-    kind = JobInfo.Kind.BasemapFetch,
+    kind = kind,
     status = JobInfo.Status.Done,
     citekey = citekey,
     progress = None,
@@ -113,6 +118,52 @@ final class BasemapJobKindsOracleSuite extends FunSuite:
     val rows = details.map((name, detail) => s"  $name\t${subject(job(detail = Some(detail), citekey = None))}")
     val cited = s"  citekey\t${subject(job(detail = None, citekey = Some(JobInfo.Citekey("hattusa_1990"))))}"
     assertNoDiff((Vector(header) ++ rows :+ cited).mkString("", "\n", "\n"), original.mkString("", "\n", "\n"))
+
+  test("every registered job kind and every kind's subjects render as master's job-kinds answer"):
+    val composition =
+      TestComposition("histmersion { server { port = 8000 } }", Vector.empty, TestComposition.owner).composition
+    val entries = composition.jobKinds.entries.map(entry => entry.kind.shown -> entry).toMap
+    val steps = DataOracle.steps.filter(_.answer == "job-kinds.txt")
+    val lines = DataOracle.resource("job-kinds.txt").linesIterator.toVector
+    val rendered = lines.foldLeft(Vector.empty[(String, String)]) { (done, line) =>
+      if line.startsWith("  ") then
+        val kind = readFromString[JobInfo.Kind](writeToString(done.lastOption.fold("")(_._1)))
+        val name = line.drop(2).takeWhile(_ != '\t')
+        val subject = name match
+          case "citekey" => this.subject(job(None, Some(JobInfo.Citekey("hattusa_1990")), kind))
+          case named     =>
+            this.subject(job(details.find(_._1 == named).map(_._2), None, kind))
+        done :+ (done.last._1 -> s"  $name\t$subject")
+      else
+        val kind = line.takeWhile(_ != '\t')
+        val header = entries
+          .get(kind)
+          .fold("")(entry =>
+            s"${entry.kind.shown}\t${entry.name.shown}\tstoppable=${entry.stoppable == Job.Kinds.Stoppable.Yes}"
+          )
+        done :+ (kind -> header)
+    }
+    assertEquals(steps.size, rendered.size)
+    val (credited, missed) = steps.zip(rendered).partition((step, _) => step.status == "same")
+    credited.foreach((step, line) =>
+      assertEquals(DataOracle.replay(step)(line._2 + "\n"), Right(line._2 + "\n"), step.id)
+    )
+    assertEquals(
+      missed.map(_._1.heading.takeWhile(_ != '\t')),
+      Vector(
+        "ingest",
+        "reocr",
+        "init",
+        "agent",
+        "acquire_recheck",
+        "places-fetch",
+        "places-hierarchy",
+        "events-candidates",
+        "site-types",
+        "unknown"
+      )
+    )
+    missed.foreach((step, line) => assertNotEquals(line._2, lines(step.line - 1), step.id))
 
   test("job subjects preserve initialization, vacuum and recheck variants"):
     val nothing = InitPlan(

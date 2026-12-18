@@ -217,7 +217,8 @@ final case class TestComposition(
     backupWiring: Option[BackupWiring^] = None,
     maintenanceWiring: Option[MaintenanceWiring^] = None,
     bundleWiring: Option[BundleWiring^] = None,
-    discovery: StorageReports.Discovery = StorageReports.Discovery.none
+    discovery: StorageReports.Discovery = StorageReports.Discovery.none,
+    compositionClock: Clock = TestComposition.clock
 ):
   val transactions: SharedMemory = SharedMemory()
   val library: SharedState[LibraryState] = transactions.cell(LibraryState.empty)
@@ -771,7 +772,7 @@ final case class TestComposition(
       ),
       storageBudgets = Live.fixed(storageBudgets),
       physicalStats = physicalStats,
-      clock = TestComposition.clock,
+      clock = compositionClock,
       listLimit = livePageSize.getOrElse(Live.fixed(Paging.Size(200))),
       liveEvents = liveEvents,
       noteLength = Live.fixed(Note.Length(50000)),

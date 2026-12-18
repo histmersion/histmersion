@@ -72,7 +72,7 @@ object DataWorkHarness:
             directory = layout.backups,
             tools = Root(""),
             timeout = Duration.ofSeconds(60),
-            waitForRequest = Duration.ZERO,
+            waitForRequest = Duration.ofSeconds(25),
             keep = Backup.Keep(2),
             drain = Duration.ofSeconds(1)
           )
@@ -80,7 +80,7 @@ object DataWorkHarness:
         Live.fixed(BackupWiring.Chunks(Files.Count(65536L), Response.ChunkSize(65536)))
       ),
       database,
-      None,
+      PostgresFixture.searchPath,
       clock
     )
 
@@ -101,24 +101,49 @@ object DataWorkHarness:
   def asked(composition: Composition^, paths: Vector[String]): Vector[Exchange] =
     sent(composition, paths.map(Method.GET -> _))
 
+  trait Tick:
+    def apply(): Unit
+
+  object Tick:
+    def still: Tick = () => ()
+
+  final case class Call(method: Method, path: String, body: Option[Call.Body])
+
+  object Call:
+    final case class Body(bytes: Vector[Byte], contentType: String)
+
+    def plain(method: Method, path: String): Call = Call(method, path, None)
+    def json(method: Method, path: String, body: String): Call =
+      Call(method, path, Some(Body(body.getBytes(UTF_8).toVector, "application/json")))
+    def bytes(method: Method, path: String, body: Vector[Byte]): Call =
+      Call(method, path, Some(Body(body, "application/octet-stream")))
+
   def sent(composition: Composition^, requests: Vector[(Method, String)]): Vector[Exchange] =
+    called(composition, requests.map((method, path) => Call.plain(method, path)))
+
+  def called(composition: Composition^, requests: Vector[Call], tick: Tick = Tick.still): Vector[Exchange] =
     Scope.supervisedWith(composition) {
+      val _ = Scope.fork(composition.backups.jobs.run())
+      val endpoints = composition.served(using Response.Transport.within(summon[Scope]))
       val binding = summon[Scope].lendingWith(composition)(
         NettySyncServer(composition.options)
           .host("127.0.0.1")
           .port(0)
-          .addEndpoints(composition.served.toList)
+          .addEndpoints(endpoints.toList)
           .start()
       )
       val client: SyncBackend = DefaultSyncBackend()
       try
-        val exchanges = requests.map { (method, path) =>
+        val exchanges = requests.map { call =>
+          tick()
           val _ = composition.log.writer.round()
-          val answer = basicRequest
-            .method(method, Uri.unsafeParse(s"http://127.0.0.1:${binding.port.toString}$path"))
+          val request = basicRequest
+            .method(call.method, Uri.unsafeParse(s"http://127.0.0.1:${binding.port.toString}${call.path}"))
             .response(asByteArrayAlways)
-            .send(client)
-          Exchange(path, answer.code.code, answer.body.toVector)
+          val answer = call.body.fold(request.send(client))(body =>
+            request.body(body.bytes.toArray).contentType(body.contentType).send(client)
+          )
+          Exchange(call.path, answer.code.code, answer.body.toVector)
         }
         val _ = composition.log.writer.round()
         exchanges

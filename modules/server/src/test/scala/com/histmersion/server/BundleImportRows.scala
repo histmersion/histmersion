@@ -96,6 +96,19 @@ object BundleImportRows:
     }
     assert(mismatches.isEmpty, mismatches.mkString("\n\n"))
 
+  def section(table: String, rows: Vector[String], names: Map[String, String]): String =
+    val normalization = OracleAnswer(names)
+    val actual = rows
+      .map(row =>
+        DataOracle.json(normalization.of(200, writeToString(BundleListing.masked(DataOracle.json(row)))).drop(4))
+      )
+      .map(value => compact(OracleAnswer.sorted(value)))
+      .sorted
+    if table == "flyway_schema_history" then s"## $table ${actual.size.toString} rows\n"
+    else if actual.size > 200 then
+      s"## $table ${actual.size.toString} rows, ${DataOracle.digest(actual.mkString("\n")).take(16)}\n"
+    else s"## $table ${actual.size.toString} rows\n" + actual.mkString("", "\n", if actual.isEmpty then "" else "\n")
+
   def tables: Vector[String] = (Composition.dataRegistry.carried.flatMap(_._2.table).map(_.shown) ++ Vector(
     "alias_tombstones",
     "article_aliases",

@@ -80,22 +80,29 @@ final class DataContributionsSuite extends FunSuite:
       assertEquals(DataOracle.replay(step)(actual(step.line - 1) + "\n"), Right(actual(step.line - 1) + "\n"), step.id)
     }
 
-  test("every alias table and the alias kind each bundle record is labelled by match master's columns"):
+  test("every alias table, its wording and the alias kind each bundle record is labelled by match master's"):
     def column(value: Alias.Column): String = s"${value.table.shown}.${value.name.shown}"
-    val tables = registry.aliases.map((_, alias) =>
-      s"${alias.noun.shown}\t${alias.word.shown}\t${column(alias.record)}\t" +
-        s"${alias.alias.table.shown}.${alias.alias.name.shown} -> ${alias.target.shown}"
+    val tables = registry.aliases.flatMap((_, alias) =>
+      Vector(
+        s"${alias.noun.shown}\t${alias.word.shown}\t${column(alias.record)}\t" +
+          s"${alias.alias.table.shown}.${alias.alias.name.shown} -> ${alias.target.shown}",
+        s"  rule\t${alias.rule.shown}",
+        s"  followed\t${alias.followed(asked = Alias.Label("old_one"), now = Alias.Label("new_one")).fold("-")(_.shown)}"
+      )
     )
     val bundles =
       Kind.values.toVector.map(kind => s"bundle ${kind.name.shown}\t${registry.aliasOf(kind).fold("-")(_.noun.shown)}")
     val steps = DataOracle.steps.filter(_.answer == "alias-tables.txt")
-    val credited = steps.filter(DataContributionsSuite.aliasCredited)
     val rendered = tables ++ bundles
-    assertEquals(credited.size, rendered.size)
-    credited
+    assertEquals(steps.size, rendered.size)
+    steps
       .zip(rendered)
       .foreach((step, line) => assertEquals(DataOracle.replay(step)(line + "\n"), Right(line + "\n"), step.id))
-    assertEquals(steps.size - credited.size, 10)
+
+  test("an alias family adds no note when a record is asked for by its own label"):
+    registry.aliases.foreach((_, alias) =>
+      assertEquals(alias.followed(asked = Alias.Label("same"), now = Alias.Label("same")), None)
+    )
 
   test("report selection preserves requested order and refuses unknowns while repairs retain EveryFix"):
     val selected = Vector(Rule.Name("article-markdown"), Rule.Name("place-kind"), Rule.Name("article-markdown"))
@@ -183,9 +190,3 @@ final class DataContributionsSuite extends FunSuite:
       })
       assertEquals(registry.aliases.find(_._2.noun.shown == fields.head).map(_._1.shown), Some(owner))
     }
-
-object DataContributionsSuite:
-  def aliasCredited(step: DataOracle.Step): Boolean =
-    step.answer == "alias-tables.txt" && !step.heading.startsWith("  rule\t") && !step.heading.startsWith(
-      "  followed\t"
-    )

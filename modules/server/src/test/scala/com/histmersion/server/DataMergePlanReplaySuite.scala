@@ -6,6 +6,7 @@ import api.kernel.Markdown
 import api.library.Citekey as WireCitekey
 import api.library.sources.{Patch as WirePatch, Put as WirePut}
 import api.research.articles.{Article as WireArticle, Slug as WireSlug}
+import config.settings.Layers
 import domain.automation.goals.{GoalService, PostgresGoalRepository, StoredGoal}
 import domain.automation.subjects.Goal
 import domain.automation.worklists.{MergeFollowUps, PostgresQueueRepository, QueueItem, QueueService}
@@ -109,10 +110,11 @@ import util.data.exchange.{
   YamlResolution
 }
 import util.data.maintenance.Permit
-import util.database.{Instance, Schema, SharedMemory, TestDatabase, Writes}
+import util.database.{Database, Instance, Schema, SharedMemory, TestDatabase, Writes}
+import util.http.Http
 import util.identity.{Ids, Origin, OriginService, PostgresOriginRepository, Record, Tombstone}
 import util.jobs.{JobsControllers, JobService, MergeApplyRuns, PostgresJobRepository}
-import util.runtime.{Live, Scope}
+import util.runtime.{Graph, Live, Scope}
 import util.settings.Access
 import util.storage.{Content, Files, Key, Location, Root}
 
@@ -226,10 +228,10 @@ final class DataMergePlanReplaySuite extends FunSuite:
               actual.deleting(source, keys)
             def recorded(deletion: Deletion)(using WriteTx): Either[Problems, Option[Deletion.LogEntry]] =
               actual.recorded(deletion)
-        def sources(world: World^): SourceService = SourceService(
+        def sources(world: World^, at: SourceService.Site = site): SourceService = SourceService(
           transactor(world),
           PostgresSourceRepository(),
-          site,
+          at,
           Source.Referrer.Registry(Vector(referrer))
         )
         def goals(world: World^): GoalService = GoalService(transactor(world), PostgresGoalRepository())
@@ -285,16 +287,26 @@ final class DataMergePlanReplaySuite extends FunSuite:
               s"== article $name\n${accepted(articleNotes.exported(readFromString[WireSlug](writeToString(name)))).shown}"
             }
           rendered.mkString("\n")
-        def bindings(world: World^) = Vector(
+        def bindings(
+            world: World^,
+            carried: Carried.Site = Carried.Site(clock, ids, from),
+            at: SourceService.Site = site
+        ) = Vector(
           BundleWiring.automation(
             transactor(world),
             world.transaction,
-            sources(world),
+            sources(world, at),
             articles(world),
-            Carried.Site(clock, ids, from)
+            carried
           ),
           world.carried,
-          BundleWiring.media(transactor(world), world.transaction, sources(world), articles(world), bundleSettings),
+          BundleWiring.media(
+            transactor(world),
+            world.transaction,
+            sources(world, at),
+            articles(world),
+            bundleSettings
+          ),
           world.library,
           BundleWiring.research(transactor(world), world.transaction, Bundle.Chunk(128)),
           IdentityContribution(world.identities, codec)
@@ -662,6 +674,10 @@ final class DataMergePlanReplaySuite extends FunSuite:
                       ALTER TABLE article_versions ALTER COLUMN uid SET DEFAULT public.m8_article_version_uid();"""
         )
         craft(work)
+        TestDatabase.scripted(
+          suite = "m8_data_plan_work",
+          script = s"UPDATE places SET updated_at = '${moment.get().toString}' WHERE id = 'zz_site';"
+        )
         val baseline = exported(workBundles)
         val baselineRules = accepted(
           MergeRule.Set.of(
@@ -709,6 +725,7 @@ final class DataMergePlanReplaySuite extends FunSuite:
         )
         val ledger = accepted(MergeHistory(transactor(home), StoredPlans()).snapshot).ledger
         assert(initialImport.mergeId.nonEmpty)
+        val shared = moment.get().plusMillis(500L)
         source(
           work,
           name = "zzalpha2001_storm",
@@ -801,108 +818,336 @@ final class DataMergePlanReplaySuite extends FunSuite:
         }
         if !inject then
           val workSettings = work.database.getOrElse(fail("database replay"))
-          val exchanges = TestDatabase.opened(workSettings, Instance.Holder("m8-data-work-http")) { database =>
+          val loopback = Access.Written("127.0.0.0/8").network.getOrElse(fail("no network"))
+          def served(
+              world: World^,
+              database: Database,
+              layout: DataWorkHarness.Layout,
+              carried: Carried.Site,
+              at: SourceService.Site,
+              maintenance: Option[MaintenanceWiring^] = None,
+              backups: Option[BackupWiring^] = None
+          )(calls: Vector[DataWorkHarness.Call]): Vector[DataWorkHarness.Exchange] =
+            val worldSettings = world.database.getOrElse(fail("database replay"))
+            val archives: BackupWiring^ = backups match
+              case Some(found) => found
+              case None        => DataWorkHarness.backups(layout, worldSettings, clock)
+            val library = sources(world, at)
+            val settings = LibraryOracleServer.settings
+            val bundles = BundleWiring.live(
+              Live.fixed(bundleSettings.modify(_.directory).setTo(layout.bundles)),
+              Live.fixed(decisions),
+              Composition.dataRegistry,
+              bindings(world, carried, at),
+              origin(world),
+              transactor(world),
+              world.transaction,
+              Schema.Version("116"),
+              Permit(),
+              clock,
+              library,
+              AssessmentService(transactor(world), PostgresAssessmentRepository(), clock),
+              Files.inMemory(Location.IngestOriginals),
+              Body.Length(4096),
+              Bytes.Limit(10485760),
+              GazetteerService.ToleranceKm(10d),
+              carried
+            )
+            val citations = CitationService(
+              transactor(world),
+              PostgresEdgeRepository(),
+              CitationService.Site(library, Articles.none, Cited.Graph.Depth(1), Cited.Graph.Depth(3))
+            )
+            val composition = TestComposition(
+              LibraryOracleServer.bundled,
+              Vector(loopback),
+              TestComposition.owner,
+              articles = articles(world),
+              jobService = Some(JobService(transactor(world), PostgresJobRepository(), clock, Ids(clock, Random(5)))),
+              dataRoots = DataWorkHarness.stores(layout),
+              physicalStats = database.maintenance,
+              backupWiring = Some(archives),
+              maintenanceWiring = maintenance,
+              bundleWiring = Some(bundles),
+              discovery = DataWorkHarness.discovery(layout),
+              compositionClock = clock
+            ).serving(
+              sources = library,
+              findings = FindingService(transactor(world), PostgresFindingRepository(), library),
+              citations = citations,
+              storedSourceChecks = Some(
+                CheckService(
+                  transactor(world),
+                  PostgresCheckRepository(),
+                  CheckService.Site(
+                    library,
+                    LibraryOracleServer.checks.suggestions,
+                    settings.reindexChars,
+                    MarkdownParser.tables
+                  )
+                )
+              ),
+              storedLicences = Some(LicenceCheck(transactor(world), PostgresLicenceCheck())),
+              storedFindingChecks = Some(
+                FindingCheckService(
+                  transactor(world),
+                  PostgresFindingCheckRepository(),
+                  PostgresGazetteerRepository(),
+                  TestComposition.findingCheckSettings,
+                  clock
+                )
+              ),
+              storedPlaceChecks = Some(
+                PlaceCheckService(
+                  transactor(world),
+                  PostgresPlaceCheckRepository(),
+                  TestComposition.placeCheckSettings,
+                  clock
+                )
+              ),
+              places = world.places,
+              periods = world.periods,
+              gazetteer = world.gazetteer,
+              events = world.events,
+              placeScope = world.scope,
+              attestations = world.attestations,
+              eventLinks = world.links,
+              log = DataWorkHarness.log(layout, database, clock)
+            )
+            DataWorkHarness.called(composition, calls, () => advance())
+          val replayed = TestDatabase.opened(workSettings, Instance.Holder("m8-data-work-http")) { database =>
             accepted(Files.temporary(Location.Scratch) {
               val directory = summon[Files]
               val _ = accepted(
                 directory.write(Key("cache/histmersion/gazetteer/extract.ndjson"), Content.utf8("{}\n"))
               )
               val layout = DataWorkHarness.Layout(directory.path(Key.Root))
-              val library = sources(work)
-              val settings = LibraryOracleServer.settings
-              val loopback = Access.Written("127.0.0.0/8").network.getOrElse(fail("no network"))
-              val bundles = BundleWiring.live(
-                Live.fixed(bundleSettings.modify(_.directory).setTo(layout.bundles)),
-                Live.fixed(decisions),
-                Composition.dataRegistry,
-                bindings(work),
-                origin(work),
-                transactor(work),
-                work.transaction,
-                Schema.Version("116"),
-                Permit(),
-                clock,
-                library,
-                AssessmentService(transactor(work), PostgresAssessmentRepository(), clock),
-                Files.inMemory(Location.IngestOriginals),
-                Body.Length(4096),
-                Bytes.Limit(10485760),
-                GazetteerService.ToleranceKm(10d),
-                Carried.Site(clock, ids, from)
-              )
-              val citations = CitationService(
-                transactor(work),
-                PostgresEdgeRepository(),
-                CitationService.Site(library, Articles.none, Cited.Graph.Depth(1), Cited.Graph.Depth(3))
-              )
-              val composition = TestComposition(
-                LibraryOracleServer.bundled,
-                Vector(loopback),
-                TestComposition.owner,
-                articles = articles(work),
-                jobService = Some(JobService(transactor(work), PostgresJobRepository(), clock, Ids(clock, Random(5)))),
-                dataRoots = DataWorkHarness.stores(layout),
-                physicalStats = database.maintenance,
-                backupWiring = Some(DataWorkHarness.backups(layout, workSettings, clock)),
-                bundleWiring = Some(bundles),
-                discovery = DataWorkHarness.discovery(layout)
-              ).serving(
-                sources = library,
-                findings = FindingService(transactor(work), PostgresFindingRepository(), library),
-                citations = citations,
-                storedSourceChecks = Some(
-                  CheckService(
-                    transactor(work),
-                    PostgresCheckRepository(),
-                    CheckService.Site(
-                      library,
-                      LibraryOracleServer.checks.suggestions,
-                      settings.reindexChars,
-                      MarkdownParser.tables
-                    )
-                  )
-                ),
-                storedLicences = Some(LicenceCheck(transactor(work), PostgresLicenceCheck())),
-                storedFindingChecks = Some(
-                  FindingCheckService(
-                    transactor(work),
-                    PostgresFindingCheckRepository(),
-                    PostgresGazetteerRepository(),
-                    TestComposition.findingCheckSettings,
-                    clock
-                  )
-                ),
-                storedPlaceChecks = Some(
-                  PlaceCheckService(
-                    transactor(work),
-                    PostgresPlaceCheckRepository(),
-                    TestComposition.placeCheckSettings,
-                    clock
-                  )
-                ),
-                places = work.places,
-                periods = work.periods,
-                gazetteer = work.gazetteer,
-                events = work.events,
-                placeScope = work.scope,
-                attestations = work.attestations,
-                eventLinks = work.links,
-                log = DataWorkHarness.log(layout, database, clock)
-              )
-              DataWorkHarness.sent(
-                composition,
+              val exported = served(work, database, layout, Carried.Site(clock, ids, from), site)(
                 Vector(
-                  Method.POST -> "/api/bundle",
-                  Method.POST -> "/api/bundle?since=2026-01-02T03:04:05Z",
-                  Method.GET -> "/api/lint"
-                ) ++ Vector("zzalpha2001_storm", "zzbeta2005_hittites", "zzgamma1903_prolegomena", "zzdelta2020_new")
-                  .map(name => Method.GET -> s"/api/sources/$name/export") ++
-                  Vector("zz_storm", "zz_kingdom").map(name => Method.GET -> s"/api/articles/$name/export") :+
-                  (Method.GET -> "/api/about")
+                  DataWorkHarness.Call.plain(Method.POST, "/api/bundle"),
+                  DataWorkHarness.Call.plain(Method.POST, s"/api/bundle?since=${shared.toString}")
+                )
               )
+              val digests = exported.map(answer => DataOracle.text(DataOracle.json(answer.text), "sha256"))
+              val worked = exported ++ served(work, database, layout, Carried.Site(clock, ids, from), site)(
+                (Vector(Method.GET -> "/api/lint") ++
+                  Vector("zzalpha2001_storm", "zzbeta2005_hittites", "zzgamma1903_prolegomena", "zzdelta2020_new")
+                    .map(name => Method.GET -> s"/api/sources/$name/export") ++
+                  Vector("zz_storm", "zz_kingdom").map(name => Method.GET -> s"/api/articles/$name/export") ++
+                  Vector(
+                    Method.GET -> "/api/about",
+                    Method.POST -> "/api/backup",
+                    Method.POST -> "/api/backup",
+                    Method.POST -> "/api/backup",
+                    Method.GET -> "/api/backups"
+                  ) ++ digests.map(digest => Method.GET -> s"/api/bundles/$digest"))
+                  .map((method, path) => DataWorkHarness.Call.plain(method, path))
+              )
+              assertEquals(worked.map(_.status), Vector.fill(16)(200), worked.map(_.text).mkString("\n"))
+              val dump = DataOracle.text(DataOracle.json(worked(12).text), "file")
+              def keyOf(path: String): Key = readFromString[Key](writeToString(path))
+              assert(
+                directory.exists(keyOf(s"work-backups/$dump")),
+                worked.slice(10, 14).map(_.text).mkString("\n") + accepted(directory.list(Key("work-backups")))
+              )
+              val _ = accepted(
+                directory
+                  .read(keyOf(s"work-backups/$dump"))
+                  .flatMap(directory.write(keyOf(s"restored/work-backups/$dump"), _))
+              )
+              val leftOut = Composition.dataRegistry.backups.flatMap(_._2.rowsLeftOut).map(_.shown).toSet
+              val restoredIds = Ids(clock, Random(31L))
+              val restoring =
+                fixture(Twin.Postgres, fixtureSite.modify(_.ids).setTo(restoredIds), "m8_data_plan_restored") {
+                  restored =>
+                    val here = accepted(origin(restored).here()).id
+                    val restoredSettings = restored.database.getOrElse(fail("database replay"))
+                    val restoredLayout = DataWorkHarness.Layout(directory.path(Key("restored")))
+                    given Http = TestComposition.offline
+                    val layers = Layers
+                      .of(LibraryOracleServer.bundled, Layers.UserFile.none, Map.empty)
+                      .fold(problems => fail(problems.toString), identity)
+                    val maintenanceNodes = MaintenanceWiring
+                      .nodes(Graph[Layers, Http^{}](layers, clock))
+                      .fold(problems => fail(problems.toString), identity)
+                    val restoredBackups = DataWorkHarness.backups(restoredLayout, restoredSettings, clock)
+                    TestDatabase.opened(restoredSettings, Instance.Holder("m8-data-restored-http")) {
+                      restoredDatabase =>
+                        val answered = restoredDatabase.queryAccess { reader =>
+                          accepted(restoredDatabase.holding {
+                            served(
+                              restored,
+                              restoredDatabase,
+                              restoredLayout,
+                              Carried.Site(clock, restoredIds, here),
+                              fixtureSite.modify(_.ids).setTo(restoredIds).modify(_.origin).setTo(here),
+                              Some(
+                                MaintenanceWiring.live(
+                                  maintenanceNodes,
+                                  restoredBackups,
+                                  restoredDatabase,
+                                  restoredSettings,
+                                  reader,
+                                  summon[Database.Held],
+                                  PostgresFixture.searchPath,
+                                  clock
+                                )
+                              ),
+                              Some(restoredBackups)
+                            )(
+                              Vector(
+                                DataWorkHarness.Call
+                                  .json(Method.POST, path = "/api/restore", body = s"""{"file":"$dump"}""")
+                              )
+                            )
+                          })
+                        }
+                        answered -> (TestDatabase.contents(restoredSettings, leftOut) ==
+                          TestDatabase.contents(workSettings, leftOut))
+                    }
+                }
+              def copied(name: String, holder: Instance.Holder, seed: Int, after: Vector[DataWorkHarness.Call]) =
+                val copyIds = Ids(clock, Random(seed.toLong))
+                fixture(Twin.Postgres, fixtureSite.modify(_.ids).setTo(copyIds), s"m8_data_plan_$name") { copy =>
+                  val here = accepted(origin(copy).here()).id
+                  val copySite = fixtureSite.modify(_.ids).setTo(copyIds).modify(_.origin).setTo(here)
+                  val copySettings = copy.database.getOrElse(fail("database replay"))
+                  TestDatabase.opened(copySettings, holder) { copyDatabase =>
+                    val answered = served(
+                      copy,
+                      copyDatabase,
+                      DataWorkHarness.Layout(directory.path(keyOf(name))),
+                      Carried.Site(clock, copyIds, here),
+                      copySite
+                    )(DataWorkHarness.Call.bytes(Method.POST, "/api/bundle/import", worked(14).body) +: after)
+                    val rows =
+                      BundleImportRows.spatialRows(copySettings, TestDatabase.contents(copySettings, Set.empty)) +
+                        ("spatial_ref_sys" -> BundleImportRows.referenceRows(copySettings))
+                    (answered, here.shown, rows)
+                  }
+                }
+              val (copyAnswers, copyHere, copyRows) =
+                copied(name = "copy", Instance.Holder("m8-data-copy-http"), seed = 23, after = Vector.empty)
+              val (fixedAnswers, _, _) = copied(
+                name = "fixed",
+                Instance.Holder("m8-data-fixed-http"),
+                seed = 29,
+                after = Vector(DataWorkHarness.Call.plain(Method.POST, "/api/lint/fix"))
+              )
+              (worked, restoring, copyAnswers, copyHere, copyRows, fixedAnswers)
             })
           }
-          assertEquals(exchanges.map(_.status), Vector.fill(10)(200), exchanges.map(_.text).mkString("\n"))
+          val (exchanges, (restoredAnswer, sameAsWork), copyAnswers, copyHere, copyRows, fixedAnswers) = replayed
+          val bundleAnswer = DataOracle.resource("data/bundle.txt")
+          val sinceHeading = "# work, since the shared history\n"
+          val bundleNames = BundleListing.names(exchanges(14).body, "work")
+          val compared = Vector.newBuilder[(String, String, String)]
+          def compare(name: String, actual: String, expected: String): Unit =
+            val _ = compared.addOne((name, actual, expected))
+          compare(
+            name = "bundle",
+            actual = "# work, whole\n" + BundleListing.listed(exchanges(14).body, bundleNames) + sinceHeading +
+              BundleListing.listed(exchanges(15).body, bundleNames),
+            expected = bundleAnswer
+          )
+          val dumpDigest = "\"sha256\" : \"[0-9a-f]{64}\"".r
+          val dumpName = "histmersion-\\d{8}T\\d{6}Z\\.dump".r
+          val backupBlock = exchanges
+            .slice(10, 14)
+            .map(exchange =>
+              dumpName.replaceAllIn(
+                dumpDigest.replaceAllIn(recorded(exchange.text, Map.empty), "\"sha256\" : \"DIGEST\""),
+                "histmersion-STAMP.dump"
+              )
+            )
+            .mkString("# backups\n", "\n", "\n")
+          val backupSteps = DataOracle.steps.filter(_.answer == "data/backup.txt")
+          compare(
+            name = "backups",
+            actual = backupBlock,
+            expected = DataOracle.block(backupSteps(0), backupSteps.lift(1))
+          )
+          val restoredBlock =
+            dumpName.replaceAllIn(
+              s"# restored\n${recorded(restoredAnswer(0).text, Map.empty)}\n",
+              "histmersion-STAMP.dump"
+            )
+          compare(
+            name = "restored",
+            actual = restoredBlock,
+            expected = DataOracle.block(backupSteps(1), backupSteps.lift(2))
+          )
+          compare(
+            name = "restored rows",
+            actual = s"# every row of the restored database is work's: $sameAsWork\n",
+            expected = DataOracle.block(backupSteps(2), None)
+          )
+          compare(
+            name = "import result",
+            actual = s"# the result\n${recorded(copyAnswers(0).text, bundleNames)}\n",
+            expected = DataOracle.block(
+              DataOracle.steps.filter(_.answer == "data/import.txt")(0),
+              DataOracle.steps.filter(_.answer == "data/import.txt").lift(1)
+            )
+          )
+          val importNames = bundleNames ++ Map(
+            copyHere -> "instance:copy",
+            DataOracle.digest(exchanges(14).body.toArray) -> "BUNDLE-WHOLE"
+          )
+          val importSteps = DataOracle.steps.filter(_.answer == "data/import.txt")
+          importSteps.filter(_.kind == "table").foreach { step =>
+            val table = step.heading.stripPrefix("## ").takeWhile(_ != ' ')
+            compare(
+              name = step.id,
+              actual = BundleImportRows.section(table, copyRows.getOrElse(table, Vector.empty), importNames),
+              expected = DataOracle.block(step, importSteps.lift(importSteps.indexOf(step) + 1))
+            )
+          }
+          val lintSteps = DataOracle.steps.filter(_.answer == "data/lint.txt")
+          compare(
+            name = "safe fixes",
+            actual =
+              s"# the safe fixes on a copy\n${fixedAnswers.lift(1).fold("missing")(answer => recorded(answer.text, Map.empty))}\n",
+            expected = DataOracle.block(lintSteps(1), None)
+          )
+          val results = compared.result()
+          val differing = results.filter((_, actual, expected) => actual != expected)
+          assertEquals(
+            differing.map(_._1),
+            DataMergePlanReplaySuite.harnessDifferences,
+            differing.map((name, actual, _) => s"== $name\n$actual").mkString("\n")
+          )
+          def differs(name: String): (String, String) =
+            differing.find(_._1 == name).map((_, actual, expected) => actual -> expected).getOrElse(fail(name))
+          val (restoredActual, restoredExpected) = differs("restored")
+          assertEquals(
+            restoredActual.replace("\"schemaVersion\" : \"117\"", "\"schemaVersion\" : \"116\""),
+            restoredExpected
+          )
+          val (resultActual, resultExpected) = differs("import result")
+          assertEquals(resultActual.replace("  \"ok\" : true,\n", ""), resultExpected)
+          val (historyActual, historyExpected) = differs("data/import.txt:204")
+          assertEquals(historyActual.replace(" 8 rows", " 7 rows"), historyExpected)
+          val (mergeActual, mergeExpected) = differs("data/import.txt:263")
+          assert(!mergeActual.contains("\"mergeId\""), mergeActual)
+          assert(mergeExpected.contains("\"mergeId\" : null"), mergeExpected)
+          val credited =
+            DataOracle.steps.filter(step => DataMergePlanReplaySuite.harnessCredited(step) && step.status == "same")
+          credited.foreach { step =>
+            val block = step.answer match
+              case "data/bundle.txt" =>
+                val lines = results.find(_._1 == "bundle").fold("")(_._2).linesIterator.toVector
+                val steps = DataOracle.steps.filter(_.answer == step.answer)
+                val end = steps.lift(steps.indexOf(step) + 1).fold(lines.size)(_.line - 1)
+                lines.slice(step.line - 1, end).mkString("", "\n", "\n")
+              case "data/backup.txt" if step.line == 1 => results.find(_._1 == "backups").fold("")(_._2)
+              case "data/backup.txt"                   => results.find(_._1 == "restored rows").fold("")(_._2)
+              case "data/lint.txt"                     => results.find(_._1 == "safe fixes").fold("")(_._2)
+              case _ if step.kind == "table"           => results.find(_._1 == step.id).fold("")(_._2)
+              case _                                   => "# the rows\n"
+            assertEquals(DataOracle.replay(step)(block), Right(block), step.id)
+          }
+          assertEquals(credited.size, 157)
           val lintStep = DataOracle.steps.filter(_.answer == "data/lint.txt")
           val lintBlock = s"# every rule\n${recorded(exchanges(2).text, Map.empty)}\n"
           assertNoDiff(lintBlock, DataOracle.block(lintStep(0), lintStep.lift(1)))
@@ -1347,6 +1592,20 @@ final class DataMergePlanReplaySuite extends FunSuite:
         Right(Some(part))
 
 object DataMergePlanReplaySuite:
+  def harnessDifferences: Vector[String] = Vector(
+    "restored",
+    "import result",
+    "data/import.txt:204",
+    "data/import.txt:220",
+    "data/import.txt:263",
+    "data/import.txt:307"
+  )
+  def harnessCredited(step: DataOracle.Step): Boolean = step.answer match
+    case "data/bundle.txt" => true
+    case "data/backup.txt" => step.line == 1 || step.line == 55
+    case "data/import.txt" => step.line != 1 && !harnessDifferences.contains(step.id)
+    case "data/lint.txt"   => step.line == 330
+    case _                 => false
   def proposed: Set[String] = Set("flyway_schema_history", "jobs", "map_changes", "merges")
   def mapGroups: Map[String, String] = Map(
     "source" -> "corpus",

@@ -32,7 +32,7 @@ the named proof on the landed head; local evidence retains revision/limitations.
 | **S10** mirror/seed | generic mirror placement/traversal, library/research render ports, `GET /api/mirror` + note, CLI `export <dir>` with alias pruning; `POST /api/seed` (corpus confinement, mtime skip, force, figures with their URLs and bytes, both twins) and CLI `seed <dir>` (host-side over the note imports, else the server); mirror→corpus→seed round trip on the crafted fixture gives byte-identical source notes (SHA-256 equal) and, after `edges resolve`, the same edges in both directions for every source and the same coverage for every article: a source note carries the outgoing edges no other field gives back in a `relations:` block, read back on import (migration §6, accepted, owner decision 2026-12-17; master's own seed dropped the `zqbeta2001_cove refutes zqalpha1990_tell` edge and the tell's three row-only edges); the two frozen exports of `zqalpha1990_tell` (REST and MCP) and `data/notes.txt:1` (`zzalpha2001_storm`) differ by that block only, intended and compared with it inserted; the other five steps of `data/notes.txt` replayed byte-identical (articles stored as master's fixture stored them, summary null); the three queue files are the registered `meta` mirror export (`meta/{ACQUIRE,TASKS,LOG}.md`) over automation's queue file render/parse, byte-identical to master's on master's ACQUIRE/LOG fixtures (TASKS with master's one added blank line), `GET /api/queue/{list}/export` and `POST /api/queue/{list}/import` (replace/merge) on both twins, CLI `export --meta-dir`/`--no-meta`, and `seed` with no folder as on master; no frozen answer covers the queue files; local checks only; `GOALS.md` (`/api/export/goals`), CLI `queue export/import <dir>` and `export --sources-dir`/`--articles-dir` not built | byte-identical notes and full tree/figure/meta output; real supported seed/import round trips, confinement/mtime/force/alias pruning and file equivalence |
 | **S11** lint/fixes | global service, public REST/MCP/CLI operations and all 34 rules with all 8 fixes served (§63, §64); library and research lint answers replayed through the public endpoints, eight `library/lint.txt` sections credited; Markdown checks, the CLI's bounded loop and `data/lint.txt` `every rule` open; CI not run | all 34 reports and eight safe-fix registrations through public runner, counters/final rows, WhenNamed/stale/idempotence/bounded-loop cases and combined dispatch |
 | **S12** diagnostics/counts/storage | existing credit/storage/file-report foundation only | actual owner counts/physical sizes, complete storage report/data-tree, cache expiry/restore invalidation, budgets and two-twin cases |
-| **S13** complete equivalence | started (§65): served-composition HTTP harness over the replayed work collection; registry/alias rows, `data/lint.txt` `every rule` and `catalogue/data.txt` `# lint` credited; `data/storage.txt` equal but for one proposed §6 row; backup/bundle cross-reading, read/write/file equivalence at restored density and performance not run | all oracle steps, read/write/file comparisons, both backup/bundle cross-read directions, cache-off proofs, live-density budgets, native/architecture/required CI |
+| **S13** complete equivalence | started (§65, §66): served-composition HTTP harness over the replayed work collection; registry/alias rows, `data/bundle.txt`, `data/lint.txt`, `alias-tables.txt` and 87/92 `data/import.txt`, 2/3 `data/backup.txt`, 151/161 `job-kinds.txt` credited, the rest explained or proposed §6 rows; `data/storage.txt` equal but for one proposed §6 row; `data-tree.txt`, the `@main` harness, MCP/CLI drives, backup/bundle cross-reading, read/write/file equivalence at restored density and performance not run | all oracle steps, read/write/file comparisons, both backup/bundle cross-read directions, cache-off proofs, live-density budgets, native/architecture/required CI |
 
 No dedicated M8 roadmap acceptance is established by this planning commit. Dependencies remain named in plan §2
 and [M4](../m4/acceptance.md), [M5](../m5/acceptance.md), [M6](../m6/acceptance.md),
@@ -4146,3 +4146,61 @@ Not done, with the reason (this part stopped here):
   each needs its comparison written.
 - **The `@main` composition as a harness**, MCP and CLI drives, `alias-tables.txt` wording, `data-tree.txt`,
   `job-kinds.txt`.
+
+## 66. S13 — harness replays of the data answers (2026-12-18, partial)
+
+Branch `m8-s13b`, stacked on `m8-s13` (971b6cc4e6). Still **not S13 acceptance**: it closes the data answers the served
+harness can reach and records what remains.
+
+**Harness.** `DataMergePlanReplaySuite` builds the served composition through one local builder for any Postgres
+world (work, a restored copy, an import copy, a fixed copy), with the production `BundleWiring.live`,
+`BackupWiring.live` (the cluster's `pg_dump`/`pg_restore` through `PostgresFixture.searchPath`, the 25-second request
+wait of `reference.conf`) and, for the restore, `MaintenanceWiring.live` over the restored database.
+`DataWorkHarness.called` sends bodies (bundle bytes, JSON), forks the backup worker as `Composition.startWorkers` does,
+serves the endpoints with the scope's streaming transport (so `GET /api/bundles/{sha256}` downloads), and advances the
+replay clock by one second per request (backups are named by the second, as master's were). `TestComposition` takes
+the composition's clock (`compositionClock`). After the existing requests, work answers three `POST /api/backup`,
+`GET /api/backups` and both bundle downloads; the dump is restored into a fresh world over `POST /api/restore`; the
+whole bundle is imported into a fresh copy over `POST /api/bundle/import`, and into another followed by
+`POST /api/lint/fix`.
+
+`BundleListing` (server tests) renders a bundle as master's `bundle.txt` section; `BundleListingSuite` proves it on
+master's own captured bundles (requests 2 and 3), byte for byte. Names come from the bundle's own records.
+
+One normalisation beyond §65's: after crafting work, the place `zz_site` is given the replay clock's moment as
+`updated_at`. The place import writes the carried time and then its names, whose `histmersion_touch_place` trigger
+sets the database's `now()` — master's code and next's alike; master's run had one clock, the replay has two, so
+without it the place fell after the shared-history point and into the since bundle.
+
+| answer | steps | result |
+|---|---:|---|
+| `data/bundle.txt` | 67 | **67 same**: both bundles, every manifest, entity, auxiliary and blob entry |
+| `data/backup.txt` | 3 | **2 same** (`# backups`, `# every row of the restored database is work's: true`); `# restored` differs only by `"schemaVersion" : "117"` (V117, accepted 2026-12-17, #583), asserted with that one replacement |
+| `data/import.txt` | 92 | **87 same** (36 before, 51 now: the `# the rows` marker and 50 tables, including `instance`, `merge_ledger`, `ui_seen`, `agent_autopilot`); `# the result` differs only by the additive `ok` (proposed S8 row); `flyway_schema_history` 8 rows (V117); `map_changes` 5 rows against 9 (the proposed `map_changes` row: one row per transaction and group touched); `merges` lacks `report.mergeId: null` (the proposed stored-merge-documents row); `spatial_ref_sys` 8500 rows under another digest (PostGIS reference rows the app does not write; master's normalisation of them is not reproduced yet) |
+| `data/lint.txt` | 2 | **2 same**: `# the safe fixes on a copy` through `POST /api/lint/fix` on the imported copy |
+| `alias-tables.txt` | 27 | **27 same**: each registered `Alias` family words its `rule` and its `followed` note from its noun and word (`Alias.rule`, `Alias.followed`) |
+| `job-kinds.txt` | 161 | **151 same**: every subject line of every kind, and the headers of `merge-apply`, `vacuum`, `basemap-fetch`, `events-import`, `events-rederive`, `media-import`, `media-covers`; 10 headers remain (below) |
+
+Production fixes the replays found:
+
+- `BundleEncoding` wrote the manifest's `reference` twice (Kindlings' `JsonObject.add` appends where circe's
+  replaced): once without the digests, once with master's `""`. It now replaces the field (`BundleEncodingSuite`).
+- Job kind names: `merge-apply` is master's "Merge another collection" (was "Apply a merge"), `media-import` master's
+  "Fetch pictures" (was "Import pictures").
+
+Ledger: 681 → 963 `same` (`DataOracleSuite`).
+
+Not done, with the reason:
+
+- **`job-kinds.txt`, 10 headers**: `ingest`, `reocr`, `init`, `agent`, `acquire_recheck`, `places-fetch`,
+  `places-hierarchy`, `site-types` run in next but register no `Job.Kinds` entry, so no name or stop control is listed
+  for them; `unknown` needs a fallback name for an unregistered kind ("Some new kind"); `events-candidates` is
+  stoppable in next (proposed §6 row). Each is an owner's registration in its own module.
+- **`data-tree.txt`** (37): needs the production server run with configured data, cache and config directories
+  (settings writes, config reload, an ingest, basemap fetches) — the `@main` composition as a harness.
+- **The `@main` composition as a harness**: `histmersionServer.serve` is one 1,300-line function that reads
+  `System.getenv`, `user.home`, `os.name`, `java.io.tmpdir` and the system clock and ends in `stop.awaited()`;
+  extracting it into a function over a passed-in context with a listening callback is not started.
+- **MCP and CLI drives** over the harness, **cross-reading** (a built `master` worktree and scratch `*_test` copies),
+  **restored-density equivalence and the performance report** (the anonymised restorable backup at live density): not
+  started.
