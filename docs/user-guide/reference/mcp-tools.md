@@ -40,6 +40,15 @@ sub-goals, links, run cap and approved plan (`slug`). `put_goal` and `patch_goal
 REST body under `body`; `goal_links` adds a link (`slug`, `body: {kind, ref, note?}`) and answers the
 link, and `goal_unlink` (`slug`, `kind`, `ref`) removes one. The writes require `research.write`. A goal
 is deleted or renamed with the REST API or the CLI only.
+
+On `next`, master's one `queue` tool is four: `queue_list` (`list` tasks or log, `all`, `goal`, `job`)
+requires `research.read`; `queue_add` (`list` and `body: {text, topic?, status?, reason?, createdAt?,
+goal?, job?, createdBy?, via?}`), `queue_patch` (`id` and `body: {status?, text?, topic?, reason?,
+goal?, closedBy?, actor?}`, an item of any list) and `queue_delete` (`id`) require `research.write`. An
+addition that names no `createdBy` is the person's, `manual` over MCP. Master's `agent_state` tool is
+`agent_state_list`, `agent_state` (`key`) and `put_agent_state` (`key`, `body: {value}`, a JSON document
+as text); `delete_agent_state` (`key`) deletes one. They read with `research.read` and write with
+`research.write`.
 `assets` takes `citekey` and lists the source's file metadata and binary URLs with `media.read`.
 An unknown source returns an empty file table, matching the REST list operation.
 `patch_asset` requires `media.write`, the same two path arguments and a `body` containing the current
@@ -58,8 +67,9 @@ On `next`, acquisition reads are `acquire_list`, `candidates`,
 `candidate_watches`, `research_state` and `acquire_why` (`id`). They require
 `library.read`. `research_state` combines open approvals, acquisitions, tasks and
 paused runs, with optional `kind`, `goal` and `who` filters. Writes require
-`library.write`: `acquire_add`, `acquire_edit`,
-`acquire_remove`, `acquire_recheck`, `candidates_mark` and `candidates_sweep`.
+`library.write`: `acquire_add`, `acquire_recheck`, `candidates_mark` and `candidates_sweep`. An
+acquisition item is changed or removed with `queue_patch` and `queue_delete`, which need
+`library.write` for it.
 JSON write requests are under `body`; for example,
 `candidates_sweep` takes `{"body":{"goal":"my-goal","dryRun":true}}`.
 Rechecks always use the legal fetch chain. A dry recheck asks no upstream; a dry

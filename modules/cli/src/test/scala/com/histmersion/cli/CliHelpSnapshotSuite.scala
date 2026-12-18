@@ -4,7 +4,9 @@ import kernel.boundary.cli.NewtypeCli.spelled
 
 package cli {
 
+  import api.automation.agents.AgentStateOperations
   import api.automation.goals.GoalOperations
+  import api.automation.worklists.QueueOperations
   import api.kernel.operation.{Command, Surface}
   import api.research.articles.ArticleOperations
   import cli.kernel.{Exit, Invocation, Shell, Transport}
@@ -146,6 +148,71 @@ package cli {
         Vector(
           """Patch http://127.0.0.1:1/api/goals/zq-goal Some({"notes":"progress","budgetUsd":2.5,"periodStart":-1200})"""
         )
+      )
+
+    test("the queue and agent-state families offer master's done, rm, list, get and set, one operation each"):
+      val families = Command.Listing(
+        (QueueOperations.operations
+          .filter(declared => QueueOperations.operation(declared.declared).surfaces.offered.contains(Surface.Cli))
+          .map(declared => QueueOperations.command(declared.declared))) ++
+          AgentStateOperations.operations
+            .filter(declared =>
+              AgentStateOperations.operation(declared.declared).surfaces.offered.contains(Surface.Cli)
+            )
+            .map(declared => AgentStateOperations.command(declared.declared))
+      )
+      def family(word: String): Set[String] = families.commands
+        .filter(_.words.headOption.exists(_.spelled == word))
+        .map(_.words.drop(1).map(_.spelled).mkString(" "))
+        .toSet
+      def master(word: String): Set[String] = resource("master-4bbd94b98/cli-help.txt").linesIterator
+        .filter(_.startsWith(s"==== histmersion $word "))
+        .map(_.stripPrefix(s"==== histmersion $word "))
+        .toSet
+      assertEquals(family("agent-state") -- master("agent-state"), Set("delete"))
+      assertEquals(master("agent-state") -- family("agent-state"), Set.empty[String])
+      assertEquals(family("queue") -- master("queue"), Set("list", "add"))
+      assertEquals(
+        master("queue") -- family("queue"),
+        Set(
+          "acquire",
+          "acquire add",
+          "acquire recheck",
+          "acquire why",
+          "tasks",
+          "tasks add",
+          "log",
+          "log add",
+          "edit",
+          "patch",
+          "export",
+          "import"
+        )
+      )
+      val console = Recorded()
+      val transport = Transport.scripted(request =>
+        Right(
+          if request.url.toString.endsWith("/commands") then Transport.Answer(200, writeToString(families))
+          else Transport.Answer(200, s"${request.method.toString} ${request.url.toString} ${request.body.toString}")
+        )
+      )
+      val shell = Shell(transport, Shell.Reach(server = Some("http://127.0.0.1:1"), key = None), Shell.Rendering.raw)
+      def sent(arguments: Vector[String]): Vector[String] =
+        val before = console.lines.size
+        val exit = shell.run(arguments)(using console)
+        assertEquals(exit, Exit.Done, console.problems.mkString("\n"))
+        console.lines.toVector.drop(before)
+      assertEquals(
+        sent(Vector("queue", "done", "1", "--status", "done")),
+        Vector("""Patch http://127.0.0.1:1/api/queue/items/1 Some({"status":"done"})""")
+      )
+      assertEquals(
+        sent(Vector("queue", "add", "tasks", "--text", "Measure", "--topic", "walls")),
+        Vector("""Post http://127.0.0.1:1/api/queue/tasks Some({"text":"Measure","topic":"walls"})""")
+      )
+      assertEquals(
+        sent(Vector("agent-state", "set", "zq", "--value", """{"n":1}""")),
+        Vector("""Put http://127.0.0.1:1/api/agent-state/zq Some({"value":"{\"n\":1}"})""")
       )
 
     test("the explicit formatting repair selects the write operation beneath article lint"):

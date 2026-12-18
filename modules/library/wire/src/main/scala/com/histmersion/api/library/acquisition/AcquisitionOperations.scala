@@ -31,10 +31,6 @@ object AcquisitionOperations extends Catalogue[AcquisitionOperations], Rendered[
       extends AcquisitionOperations[Option[Worklist.All], Worklist.Listed]
       with Requires[Permission.LibraryRead]
   case object Add extends AcquisitionOperations[Worklist.New, Worklist] with Requires[Permission.LibraryWrite]
-  case object Edit
-      extends AcquisitionOperations[(Worklist.Id, Worklist.Edit), Worklist]
-      with Requires[Permission.LibraryWrite]
-  case object Remove extends AcquisitionOperations[Worklist.Id, Worklist] with Requires[Permission.LibraryWrite]
   case object Candidates
       extends AcquisitionOperations[
         (Option[Worklist.Goal], Option[Candidate.State], Option[Candidate.Limit], Option[Candidate.Offset]),
@@ -58,8 +54,6 @@ object AcquisitionOperations extends Catalogue[AcquisitionOperations], Rendered[
   override def words[I, O](declared: AcquisitionOperations[I, O]): Vector[Command.Word] = declared match
     case List       => Vector(Command.Word("acquire"), Command.Word("list"))
     case Add        => Vector(Command.Word("acquire"), Command.Word("add"))
-    case Edit       => Vector(Command.Word("acquire"), Command.Word("done"))
-    case Remove     => Vector(Command.Word("acquire"), Command.Word("rm"))
     case Candidates => Vector(Command.Word("candidates"), Command.Word("list"))
     case Mark       => Vector(Command.Word("candidates"), Command.Word("mark"))
     case Watches    => Vector(Command.Word("candidates"), Command.Word("watches"))
@@ -69,14 +63,12 @@ object AcquisitionOperations extends Catalogue[AcquisitionOperations], Rendered[
   def operations: Vector[Catalogue.Declared[AcquisitionOperations, ?, ?]] =
     val list: Catalogue.Declared[AcquisitionOperations, ?, ?] = declare(List)
     val add: Catalogue.Declared[AcquisitionOperations, ?, ?] = declare(Add)
-    val edit: Catalogue.Declared[AcquisitionOperations, ?, ?] = declare(Edit)
-    val remove: Catalogue.Declared[AcquisitionOperations, ?, ?] = declare(Remove)
     val candidates: Catalogue.Declared[AcquisitionOperations, ?, ?] = declare(Candidates)
     val mark: Catalogue.Declared[AcquisitionOperations, ?, ?] = declare(Mark)
     val watches: Catalogue.Declared[AcquisitionOperations, ?, ?] = declare(Watches)
     val state: Catalogue.Declared[AcquisitionOperations, ?, ?] = declare(State)
     val why: Catalogue.Declared[AcquisitionOperations, ?, ?] = declare(Why)
-    Vector(list, add, edit, remove, candidates, mark, watches, state, why)
+    Vector(list, add, candidates, mark, watches, state, why)
 
   def operation[I, O](declared: AcquisitionOperations[I, O]): Operation[I, O] = declared match
     case List =>
@@ -96,30 +88,6 @@ object AcquisitionOperations extends Catalogue[AcquisitionOperations], Rendered[
         surfaces = Surfaces.All,
         exchange = Exchange.post(
           Input.body(Operation.json[Worklist.New]).at("api", "queue", "acquire"),
-          Output.body(Operation.json[Worklist])
-        )
-      )
-    case Edit =>
-      Operation(
-        id = Operation.Id("acquire_edit"),
-        summary = Operation.Summary("change an acquisition item or mark it done"),
-        surfaces = Surfaces.All,
-        exchange = Exchange.patch(
-          Input
-            .pair(
-              Input.capture(path[Worklist.Id]("id")).at("api", "queue", "items"),
-              Input.body(Operation.json[Worklist.Edit])
-            ),
-          Output.body(Operation.json[Worklist])
-        )
-      )
-    case Remove =>
-      Operation(
-        id = Operation.Id("acquire_remove"),
-        summary = Operation.Summary("remove an acquisition item"),
-        surfaces = Surfaces.All,
-        exchange = Exchange.delete(
-          Input.capture(path[Worklist.Id]("id")).at("api", "queue", "items"),
           Output.body(Operation.json[Worklist])
         )
       )

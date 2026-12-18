@@ -1,6 +1,7 @@
 package com.histmersion
 package server
 
+import api.automation.agents.AgentStateOperations
 import api.automation.goals.GoalOperations
 import api.automation.worklists.QueueOperations
 import api.basemap.BasemapOperations
@@ -62,6 +63,7 @@ import config.research.ResearchConfig
 import config.settings.Ui
 import config.settings.{Layers, McpConfig}
 import config.storage.StorageConfig
+import domain.automation.agents.{AgentStateControllers, AgentStateHandlers, AgentStateService}
 import domain.automation.data.MetaMirror
 import domain.automation.goals.{GoalControllers, GoalHandlers, GoalRecordService, GoalService}
 import domain.automation.subjects.{Approval, OpenWorkService, SubjectService}
@@ -395,6 +397,7 @@ final class Composition(
     val queues: QueueService,
     val goals: GoalService,
     val goalRecords: GoalRecordService,
+    val agentStates: AgentStateService,
     val articleFollower: Article.Rename.Follower,
     val findings: FindingService,
     val citations: CitationService,
@@ -620,6 +623,7 @@ final class Composition(
       registry.commands[SeedOperations](SeedOperations) ++
       registry.commands[QueueOperations](QueueOperations) ++
       registry.commands[GoalOperations](GoalOperations) ++
+      registry.commands[AgentStateOperations](AgentStateOperations) ++
       registry.commands[LibraryOperations](
         SourceFiles(Projection.Note.Size.lift.carried(assetLimit))
       ) ++
@@ -661,6 +665,7 @@ final class Composition(
       SeedOperations.requirements ++
       QueueOperations.requirements ++
       GoalOperations.requirements ++
+      AgentStateOperations.requirements ++
       LibraryOperations.requirements ++ IngestOperations.requirements ++
       SearchOperations.requirements ++
       QueryOperations.requirements ++
@@ -943,7 +948,10 @@ final class Composition(
     )
   )
   lazy val goalHandlers: GoalHandlers = GoalHandlers(goalControllers, authorizer)
-  lazy val queueControllers: QueueControllers = QueueControllers(queues)
+  lazy val agentStateControllers: AgentStateControllers = AgentStateControllers(agentStates)
+  lazy val agentStateHandlers: AgentStateHandlers = AgentStateHandlers(agentStateControllers, authorizer)
+  lazy val queueControllers: QueueControllers =
+    QueueControllers(queues, goals, AcquisitionQueueItems(worklist, authorizer))
   lazy val queueHandlers: QueueHandlers = QueueHandlers(queueControllers, authorizer)
   lazy val mirrorControllers: MirrorControllers = MirrorControllers(mirror)
   lazy val mirrorHandlers: MirrorHandlers = MirrorHandlers(mirrorControllers, authorizer)
@@ -1145,6 +1153,7 @@ final class Composition(
       registry.documented[SeedOperations](SeedOperations) ++
       registry.documented[QueueOperations](QueueOperations) ++
       registry.documented[GoalOperations](GoalOperations) ++
+      registry.documented[AgentStateOperations](AgentStateOperations) ++
       registry.documented[LibraryOperations](LibraryOperations) ++
       registry.documented[SearchOperations](SearchOperations) ++
       registry.documented[QueryOperations](QueryOperations) ++
@@ -1191,8 +1200,10 @@ final class Composition(
       admitted[MirrorOperations](MirrorOperations, mirrorHandlers) ++
       admitted[LintOperations](LintOperations, lintHandlers) ++
       admitted[SeedOperations](SeedOperations, seedHandlers) ++
+      admitted[AcquisitionOperations](AcquisitionOperations, acquisitionHandlers) ++
       admitted[QueueOperations](QueueOperations, queueHandlers) ++
       admitted[GoalOperations](GoalOperations, goalHandlers) ++
+      admitted[AgentStateOperations](AgentStateOperations, agentStateHandlers) ++
       admitted[LibraryOperations](LibraryOperations, libraryHandlers) ++
       admitted[SearchOperations](SearchOperations, searchHandlers) ++
       admitted[QueryOperations](QueryOperations, queryHandlers) ++
@@ -1208,7 +1219,6 @@ final class Composition(
       } ++
       admitted[ArticleOperations](ArticleOperations, articleHandlers) ++
       admitted[ResolveOperations](ResolveOperations, resolveHandlers) ++
-      admitted[AcquisitionOperations](AcquisitionOperations, acquisitionHandlers) ++
       admitted[RecheckOperations](RecheckOperations, recheckHandlers) ++
       admitted[SweepOperations](SweepOperations, sweepHandlers) ++
       admitted[DiscoveryOperations](DiscoveryOperations, discoveryHandlers) ++
@@ -1243,6 +1253,7 @@ final class Composition(
       registry.tools[SeedOperations](SeedOperations, Tool.Rendering.of(SeedOperations)) ++
       registry.tools[QueueOperations](QueueOperations, Tool.Rendering.of(QueueOperations)) ++
       registry.tools[GoalOperations](GoalOperations, Tool.Rendering.of(GoalOperations)) ++
+      registry.tools[AgentStateOperations](AgentStateOperations, Tool.Rendering.of(AgentStateOperations)) ++
       registry.tools[LibraryOperations](LibraryOperations, Tool.Rendering.of(LibraryOperations)) ++
       registry.tools[SearchOperations](SearchOperations, Tool.Rendering.of(SearchOperations)) ++
       registry.tools[QueryOperations](QueryOperations, Tool.Rendering.of(QueryOperations)) ++

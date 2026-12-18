@@ -8,8 +8,6 @@ object AcquisitionMarkdown:
   def of[I, O](declared: AcquisitionOperations[I, O], answer: O): Markdown = declared match
     case AcquisitionOperations.List       => Markdown.lines(worklistLines(answer))
     case AcquisitionOperations.Add        => Markdown.lines(Vector(s"added: ${line(answer)}"))
-    case AcquisitionOperations.Edit       => Markdown.lines(Vector(s"changed: ${line(answer)}"))
-    case AcquisitionOperations.Remove     => Markdown.lines(Vector(s"removed: ${line(answer)}"))
     case AcquisitionOperations.Candidates => Markdown.lines(candidateLines(answer))
     case AcquisitionOperations.Mark       =>
       Markdown.lines(Vector(s"${answer.updated.shown} candidate(s) marked ${answer.state.shown}."))

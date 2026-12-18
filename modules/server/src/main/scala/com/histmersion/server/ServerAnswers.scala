@@ -2,8 +2,9 @@ package com.histmersion
 package server
 
 import api.kernel.problem.Problem as WireProblem
+import domain.automation.agents.{AgentStateControllers, AgentStateService}
 import domain.automation.goals.{GoalControllers, GoalRecordService, GoalService}
-import domain.automation.worklists.QueueControllers
+import domain.automation.worklists.{QueueControllers, QueueItem}
 import domain.catalogue.events.Event
 import domain.catalogue.evidence.Attestation
 import domain.catalogue.gazetteer.{GazetteerAnswers, GazetteerLoader, GazetteerService}
@@ -350,16 +351,54 @@ final class ServerAnswers extends Answers:
         WireProblem.Case("Unreadable"),
         Sentence.unreadable(table, column)
       )
-    case lint: CheckPlan.Problem                    => ServerAnswers.lint(lint)
-    case refused: GoalRecordService.Refused         => ServerAnswers.goal(refused)
-    case asked: GoalControllers.Problem             => ServerAnswers.goal(asked)
-    case refused: GoalService.Refused               => ServerAnswers.goal(refused)
+    case lint: CheckPlan.Problem                => ServerAnswers.lint(lint)
+    case refused: GoalRecordService.Refused     => ServerAnswers.goal(refused)
+    case asked: GoalControllers.Problem         => ServerAnswers.goal(asked)
+    case refused: GoalService.Refused           => ServerAnswers.goal(refused)
+    case AgentStateService.Refused.Missing(key) =>
+      ServerAnswers.entry(
+        WireProblem.Group("agentState"),
+        WireProblem.Case("Missing"),
+        ServerAnswers.text(s"no agent state record key '${key.shown}'")
+      )
+    case AgentStateControllers.Problem.NotJson(value) =>
+      ServerAnswers.entry(
+        WireProblem.Group("agentState"),
+        WireProblem.Case("NotJson"),
+        ServerAnswers.text(s"value is not a JSON document the store can hold: ${value.shown.take(80)}")
+      )
     case QueueControllers.Problem.UnknownList(list) =>
       ServerAnswers.entry(
         WireProblem.Group("queue"),
         WireProblem.Case("UnknownList"),
         ServerAnswers.text(s"unknown queue list '${list.shown}' — one of: acquire, tasks, log")
       )
+    case QueueControllers.Problem.AcquisitionList =>
+      ServerAnswers.entry(
+        WireProblem.Group("queue"),
+        WireProblem.Case("AcquisitionList"),
+        ServerAnswers.text("the acquisition list is listed and added to by acquire_list and acquire_add")
+      )
+    case QueueControllers.Problem.UnknownStatus(word) =>
+      ServerAnswers.entry(
+        WireProblem.Group("queue"),
+        WireProblem.Case("UnknownStatus"),
+        ServerAnswers.text(s"unknown queue item status '${word.shown}' (one of: open, done, note)")
+      )
+    case QueueControllers.Problem.UnknownActor(word) =>
+      ServerAnswers.entry(
+        WireProblem.Group("queue"),
+        WireProblem.Case("UnknownActor"),
+        ServerAnswers.text(s"unknown queue item actor '${word.shown}' (one of: person, agents)")
+      )
+    case QueueItem.Refused.Missing(id) =>
+      ServerAnswers.entry(
+        WireProblem.Group("queue"),
+        WireProblem.Case("Missing"),
+        ServerAnswers.text(s"no queue item id '${id.shown}'")
+      )
+    case QueueItem.Refused.BlankText =>
+      ServerAnswers.entry(WireProblem.Group("queue"), WireProblem.Case("BlankText"), ServerAnswers.text("text: empty"))
     case SeedControllers.Problem.Unconfigured =>
       ServerAnswers.entry(
         WireProblem.Group("seed"),

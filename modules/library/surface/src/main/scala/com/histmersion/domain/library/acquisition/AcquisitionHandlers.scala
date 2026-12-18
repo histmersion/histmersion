@@ -20,10 +20,6 @@ final class AcquisitionHandlers(controllers: AcquisitionControllers, authorizer:
         RequestedCreator
           .of(caller)
           .flatMap(creator => authorizer.lend(Grant.LibraryWrite, principal)(controllers.add(input, creator)).flatten)
-      case AcquisitionOperations.Edit =>
-        authorizer.lend(Grant.LibraryWrite, principal)(controllers.edit(input._1, input._2)).flatten
-      case AcquisitionOperations.Remove =>
-        authorizer.lend(Grant.LibraryWrite, principal)(controllers.remove(input)).flatten
       case AcquisitionOperations.Candidates =>
         authorizer
           .lend(Grant.LibraryRead, principal)(controllers.listed(input._1, input._2, input._3, input._4))

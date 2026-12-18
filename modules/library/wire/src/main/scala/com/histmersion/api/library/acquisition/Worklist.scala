@@ -95,16 +95,6 @@ object Worklist:
       job: Option[Job]
   ) derives KindlingsJsonValueCodec,
         KindlingsSchema
-  final case class Edit(
-      status: Option[Status],
-      text: Option[Text],
-      topic: Option[Topic],
-      reason: Option[Reason],
-      goal: Option[Goal],
-      closedBy: Option[Job],
-      actor: Option[Actor]
-  ) derives KindlingsJsonValueCodec,
-        KindlingsSchema
   final case class Listed(list: Name, items: Vector[Worklist], checks: Vector[Check], goals: Vector[GoalRef])
       derives KindlingsJsonValueCodec,
         KindlingsSchema

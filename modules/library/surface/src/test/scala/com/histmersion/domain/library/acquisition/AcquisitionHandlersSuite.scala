@@ -84,32 +84,13 @@ final class AcquisitionHandlersSuite extends FunSuite:
       Some(Vector(Outcome.Refused))
     )
 
-  test("queue operations share validation, state transitions and return the removed record"):
+  test("an added item is listed open"):
     val service = handlers(both, Some(Attempt.Generation("fixture")))
     val added = service.answer(AcquisitionOperations.Add, input, Principal.Local).getOrElse(fail("add"))
-    val done = WireWorklist.Edit(
-      Some(WireWorklist.Status("done")),
-      None,
-      None,
-      Some(WireWorklist.Reason("bought")),
-      None,
-      None,
-      None
-    )
-    val closed = service.answer(AcquisitionOperations.Edit, (added.id, done), Principal.Local).getOrElse(fail("done"))
-    assertEquals(closed.status, WireWorklist.Status("done"))
-    assertEquals(service.answer(AcquisitionOperations.List, None, Principal.Local).map(_.items), Right(Vector.empty))
-    assertEquals(service.answer(AcquisitionOperations.Remove, added.id, Principal.Local), Right(closed))
-    assertEquals(
-      service
-        .answer(AcquisitionOperations.Remove, added.id, Principal.Local)
-        .left
-        .toOption
-        .map(_.toVector.map(_.outcome)),
-      Some(Vector(Outcome.NotFound))
-    )
+    assertEquals(added.status, WireWorklist.Status("open"))
+    assertEquals(service.answer(AcquisitionOperations.List, None, Principal.Local).map(_.items), Right(Vector(added)))
 
-  test("unknown states and actors are rejected before writes"):
+  test("unknown candidate states are rejected before writes"):
     val service = handlers(both, Some(Attempt.Generation("fixture")))
     assertEquals(
       service
@@ -118,15 +99,6 @@ final class AcquisitionHandlersSuite extends FunSuite:
           WireCandidate.Mark(Vector.empty, WireCandidate.State("wrong")),
           Principal.Local
         )
-        .left
-        .toOption
-        .map(_.toVector.map(_.outcome)),
-      Some(Vector(Outcome.Usage))
-    )
-    val wrong = WireWorklist.Edit(None, None, None, None, None, None, Some(WireWorklist.Actor("wrong")))
-    assertEquals(
-      service
-        .answer(AcquisitionOperations.Edit, (WireWorklist.Id(1), wrong), Principal.Local)
         .left
         .toOption
         .map(_.toVector.map(_.outcome)),

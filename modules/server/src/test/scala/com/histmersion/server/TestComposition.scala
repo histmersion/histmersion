@@ -12,6 +12,7 @@ import config.plugins.PluginHostConfig
 import config.research.ResearchConfig
 import config.settings.{LayeredSettings, Layers, ReferenceConf, Ui}
 import config.storage.StorageConfig
+import domain.automation.agents.AgentStateService
 import domain.automation.goals.{GoalRecordService, GoalService}
 import domain.automation.subjects.{SubjectService, SubjectState}
 import domain.automation.worklists.QueueService
@@ -457,6 +458,7 @@ final case class TestComposition(
       ),
       goals: GoalService = GoalService.InMemory(goalState, goalIdentity, goalSite),
       goalRecords: GoalRecordService = GoalRecordService.InMemory(goalState, goalIdentity, goalSite),
+      agentStates: AgentStateService = AgentStateService.InMemory(transactions.cell(Map.empty), TestComposition.clock),
       articleFollower: Article.Rename.Follower = Article.Rename.Follower.none,
       originals: Originals = StoredOriginals(
         originals = Files.inMemory(Location.IngestOriginals),
@@ -780,6 +782,7 @@ final case class TestComposition(
       queues = queues,
       goals = goals,
       goalRecords = goalRecords,
+      agentStates = agentStates,
       articleFollower = articleFollower,
       findings = findings,
       citations = citations,

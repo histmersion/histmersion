@@ -131,8 +131,9 @@ its stored detail records the normalized table plan. `POST /api/reindex?after=â€
 `GET /api/maintenance/status` requires `settings.read` and returns `{active}`, with `null` when idle.
 During restore, admitted work drains and new database operations refuse until admission reopens.
 
-On `next`, the acquire list uses `GET`/`POST /api/queue/acquire`,
-`PATCH`/`DELETE /api/queue/items/{id}` and `POST /api/queue/acquire/recheck`; its meta file is
+On `next`, the acquire list uses `GET`/`POST /api/queue/acquire` and
+`POST /api/queue/acquire/recheck`; its items are changed and removed with the work lists'
+`PATCH`/`DELETE /api/queue/items/{id}` (library-write permission for an acquisition item); its meta file is
 `GET /api/queue/acquire/export`, the work lists' shared export. Candidates use `GET /api/acquire/candidates`,
 `POST /api/acquire/candidates/mark`, `POST /api/acquire/candidates/sweep` and
 `GET /api/acquire/candidates/watches?goal=â€¦`. Reads require `library.read`; writes
@@ -397,6 +398,28 @@ old slug answers and is written as the goal it was renamed to. Refusals: 404 `go
 `goal`/`Unnamed` (a new slug outside lower-case letters, digits, `_`, `.`, `-`), `goal`/`Orphaned` (an
 unknown parent), `period`/`EndsBeforeStart`, 409 `goal`/`Taken`. `goal_delete` and `goal_rename` are
 REST and CLI only.
+
+On the `next` server, the work lists' operations read with research-read and write with
+research-write permission. `GET /api/queue/{list}?all&goal&job` (`queue_list`, tasks or log) answers
+`{list, items, checks, goals}`: the open items by id (`all=true` every item and prose block), with
+`goal` the items serving that goal (its own or linked from it, done ones with `all`), with `job` those
+a run or job wrote or ticked off, and for each item the goals it belongs to. `POST /api/queue/{list}`
+(`queue_add`, `{text, topic?, status?, reason?, createdAt?, goal?, job?, createdBy?, via?}`) answers the
+item; an addition that names no creator is `manual` on its surface, and a log item given no topic
+joins today's entry (the UTC date). `PATCH /api/queue/items/{id}` (`queue_patch`, `{status?, text?,
+topic?, reason?, goal?, closedBy?, actor?}`) changes an item of any list (done keeps the first
+completion time, any other status clears it; an empty topic, reason or goal clears it) and
+`DELETE /api/queue/items/{id}` (`queue_delete`) answers the item removed; an acquisition item is
+changed by the library under library-write permission. The acquisition list itself is
+`GET`/`POST /api/queue/acquire`. Refusals: 404 `queue`/`Missing`, 400 `queue`/`UnknownList`,
+`queue`/`AcquisitionList`, `queue`/`UnknownStatus`, `queue`/`UnknownActor`, `queue`/`BlankText`.
+
+The agents' scratch state: `GET /api/agent-state` (`agent_state_list`) lists `[{key, value,
+updatedAt}]` by key in byte order; `GET /api/agent-state/{key}` (`agent_state`) answers one entry;
+`PUT /api/agent-state/{key}` (`put_agent_state`, `{value}`) stores `value`, a JSON document as text, as
+the database normalises it (`{"count": 1}`), and answers the entry; `DELETE /api/agent-state/{key}`
+(`delete_agent_state`) answers `{key, deleted}`. Refusals: 404 `agentState`/`Missing`, 400
+`agentState`/`NotJson`. Reads need research-read and writes research-write permission.
 
 On the `next` server, `POST /api/seed` with `{dir?, force?}` imports every source note (`*.md`) of a
 folder inside the server's corpus folder (`histmersion.corpus.dir`), each with its body (`md_path`) and

@@ -80,11 +80,10 @@ the draft body. Use `--json` for raw HTTP output; on patch, it takes the baselin
 so prefix the command with `--json` to select raw output. All file operations
 run on the client through the server's command descriptors and require the same HTTP permissions.
 
-On `next`, the acquire commands are `acquire add`, `acquire list`, `acquire done`,
-`acquire rm`, `acquire recheck` and `acquire why`; `ACQUIRE.md` is written by
-`histmersion export` into its meta folder. Writes take
-their JSON request under `--body`; marking an item done is
-`histmersion acquire done --id 6 --body '{"status":"done","reason":"bought"}'`.
+On `next`, the acquire commands are `acquire add`, `acquire list`, `acquire recheck` and
+`acquire why`; `ACQUIRE.md` is written by `histmersion export` into its meta folder. Writes take
+their JSON request under `--body`. An item of any list is marked done, edited or removed with the
+queue commands: `histmersion queue done 6 --status done --reason bought`, `histmersion queue rm 6`.
 Preview a legal recheck with `histmersion acquire recheck --body '{"dryRun":true}'`.
 Candidates use `candidates list`, `candidates sweep --body '{"goal":"my-goal"}'`,
 `candidates mark --body '{"ids":[1],"state":"seen"}'` and `candidates watches --goal my-goal`.
@@ -170,6 +169,17 @@ goal operations of the REST API: `get` prints a goal with its sub-goals, links a
 `link` takes `--kind`, `--ref` and `--note`; `rename` takes `--to`; `put` takes the goal as `--body`.
 Reads need research-read and writes research-write permission. `goals plan`, `schedule` and
 `schedules` wait for the engine.
+
+On the `next` server, `histmersion queue list|add|done|rm` are the work lists' operations:
+`queue list tasks` shows the open items (`--all` every item and the prose blocks, `--goal <slug>` the
+items serving a goal, `--job <id>` those a run or job wrote or ticked off); `queue add tasks --text …`
+takes `--topic`, `--status`, `--reason`, `--goal` and `--job` (a log item given no topic joins today's
+entry); `queue done <id>` changes an item of any list (`--status done|open|note`, `--text`, `--topic`,
+`--reason`, `--goal`, `--closed-by`, `--actor person|agents`; an empty value clears a topic, reason or
+goal); `queue rm <id>` removes one. The acquisition list is read and added to with `acquire list` and
+`acquire add`. `histmersion agent-state list|get|set|delete` reads and writes the agents' scratch state:
+`set <key> --value '<json>'` stores a JSON document as the database normalises it. Reads need
+research-read and writes research-write permission.
 
 On the `next` server, `histmersion data storage` reports the configured basemap directory's
 size, file count, archive and cache details, volume space and shrink advice. It requires

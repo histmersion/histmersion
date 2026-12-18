@@ -10,25 +10,22 @@ import sttp.client4.{basicRequest, DefaultSyncBackend}
 import sttp.model.{Method, Uri}
 import sttp.tapir.server.netty.sync.NettySyncServer
 
-final class GoalOperationsReplaySuite extends FunSuite:
-  import GoalOperationsReplaySuite.*
+final class AutomationOperationsReplaySuite extends FunSuite:
+  import AutomationOperationsReplaySuite.*
 
   private def captured: Vector[Exchange] =
     val capture = AutomationCapture.open("operations/")
     capture.events
       .filter(event => DataOracle.text(event, "kind") == "operation")
-      .flatMap { event =>
+      .map { event =>
         val asked = capture.expand(DataOracle.field(event, "input"))
-        val path = DataOracle.text(asked, "path")
-        Option.when(path.startsWith("/api/goals/"))(
-          Exchange(
-            index = AutomationCapture.number(event, "index"),
-            method = DataOracle.text(asked, "method"),
-            path = path,
-            body = DataOracle.text(asked, "body"),
-            status = AutomationCapture.number(asked, "status"),
-            response = DataOracle.field(asked, "response").asString.getOrElse(fail("a response is text"))
-          )
+        Exchange(
+          index = AutomationCapture.number(event, "index"),
+          method = DataOracle.text(asked, "method"),
+          path = DataOracle.text(asked, "path"),
+          body = DataOracle.text(asked, "body"),
+          status = AutomationCapture.number(asked, "status"),
+          response = DataOracle.field(asked, "response").asString.getOrElse(fail("a response is text"))
         )
       }
 
@@ -55,23 +52,32 @@ final class GoalOperationsReplaySuite extends FunSuite:
       finally client.close()
     }
 
-  test("master's nine goal requests of the M9 operations capture answer master's statuses and records"):
+  test("master's 23 goal, queue and agent-state requests of the M9 operations capture answer master's records"):
     val exchanges = captured
-    assertEquals(exchanges.map(_.index), Vector(4, 9, 14, 19, 24, 29, 34, 109, 114))
+    assertEquals(exchanges.map(_.index), Vector.range(0, 23).map(step => 4 + step * 5))
+    assertEquals(
+      exchanges.map(exchange => exchange.path.split('/').take(3).mkString("/")).distinct,
+      Vector("/api/goals", "/api/queue", "/api/agent-state")
+    )
     val answers = replayed(exchanges)
     exchanges.zip(answers).foreach { (master, next) =>
-      assertEquals(next._1, master.status, s"event ${master.index}: ${next._2}")
+      assertEquals(next._1, expectedStatus(master), s"event ${master.index}: ${next._2}")
       if master.status == 200 then
         assertEquals(comparable(DataOracle.json(next._2)), comparable(DataOracle.json(master.response)))
         timestamps(DataOracle.json(next._2)).foreach(at => assertEquals(at, stamped, s"event ${master.index}"))
     }
 
-object GoalOperationsReplaySuite:
+object AutomationOperationsReplaySuite:
   final case class Exchange(index: Int, method: String, path: String, body: String, status: Int, response: String)
+
+  def expectedStatus(master: Exchange): Int =
+    if master.index == notJson then 400 else master.status
+
+  private def notJson: Int = 74
 
   private def stamped: Json = Json.fromString(TestComposition.clock.instant().toString)
 
-  private def times: Set[String] = Set("updatedAt", "createdAt")
+  private def times: Set[String] = Set("updatedAt", "createdAt", "doneAt")
 
   def comparable(value: Json): Json = value match
     case Json.Obj(fields) =>
@@ -88,6 +94,10 @@ object GoalOperationsReplaySuite:
 
   def timestamps(value: Json): Vector[Json] = value match
     case Json.Obj(fields) =>
-      fields.fields.flatMap((name, entry) => if times(name) then Vector(entry) else timestamps(entry)).toVector
+      fields.fields
+        .flatMap((name, entry) =>
+          if !times(name) then timestamps(entry) else if entry.isNull then Vector.empty else Vector(entry)
+        )
+        .toVector
     case Json.Arr(values) => values.toVector.flatMap(timestamps)
     case _                => Vector.empty

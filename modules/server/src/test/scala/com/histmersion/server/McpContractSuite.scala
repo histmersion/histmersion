@@ -273,8 +273,6 @@ object McpContractSuite:
     "article_review: only next offers it" ->
       "M5 R10b adds this operation; the frozen M2 master contract contains no research tools",
     "acquire_add: only next offers it" -> "A4 adds this operation; the frozen M2 master contract contains no acquisition tools",
-    "acquire_edit: only next offers it" -> "A4 adds this operation; the frozen M2 master contract contains no acquisition tools",
-    "acquire_remove: only next offers it" -> "A4 adds this operation; the frozen M2 master contract contains no acquisition tools",
     "candidates: only next offers it" -> "A4 adds this operation; the frozen M2 master contract contains no acquisition tools",
     "candidates_mark: only next offers it" -> "A4 adds this operation; the frozen M2 master contract contains no acquisition tools",
     "candidate_watches: only next offers it" -> "A4 adds this operation; the frozen M2 master contract contains no acquisition tools",
@@ -301,6 +299,24 @@ object McpContractSuite:
       "M9 S2 restores master's goal_links for adding a link (POST /api/goals/{slug}/links, body)",
     "goal_unlink: only next offers it" ->
       "master's goal_links with remove: true, now a tool of its own (DELETE /api/goals/{slug}/links) (M9 S2)",
+    "queue_list: only next offers it" ->
+      ("master's queue tool with action list, now a tool of its own (GET /api/queue/{list}); the frozen M2 excerpt " +
+        "lists no queue tool (M9 S2)"),
+    "queue_add: only next offers it" ->
+      "master's queue tool with action add, now a tool of its own (POST /api/queue/{list}) (M9 S2)",
+    "queue_patch: only next offers it" ->
+      ("master's queue tool with action done, now a tool of its own that changes any field " +
+        "(PATCH /api/queue/items/{id}); it replaces A4's acquire_edit (M9 S2)"),
+    "queue_delete: only next offers it" ->
+      "master offered no MCP removal; DELETE /api/queue/items/{id}, replacing A4's acquire_remove (M9 S2)",
+    "agent_state_list: only next offers it" ->
+      "master's agent_state tool without key, now a tool of its own (GET /api/agent-state) (M9 S2)",
+    "agent_state: only next offers it" ->
+      "M9 S2 restores master's agent_state, absent from this frozen M2 excerpt; with key it shows one entry",
+    "put_agent_state: only next offers it" ->
+      "master's agent_state tool with key and value, now a tool of its own (PUT /api/agent-state/{key}) (M9 S2)",
+    "delete_agent_state: only next offers it" ->
+      "M9 S2 restores master's delete_agent_state, absent from this frozen M2 excerpt",
     "ping: only master offers it" -> "liveness is the tool health, the same operation as GET /api/health",
     "config: only master offers it" ->
       ("master's one tool with an action is four operations: settings (get), settings_write (set, unset), " +

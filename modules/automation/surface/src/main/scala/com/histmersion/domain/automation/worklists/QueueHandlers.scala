@@ -12,14 +12,27 @@ final class QueueHandlers(controllers: QueueControllers, authorizer: Authorizer)
     answerFrom(operation, input, Caller.direct(principal))
 
   override def answerFrom[I, O](operation: QueueOperations[I, O], input: I, caller: Caller): Either[Problems, O] =
+    val principal = caller.principal
     operation match
       case QueueOperations.ExportQueue =>
-        authorizer.lend(Grant.ResearchRead, caller.principal)(controllers.exported(input)).flatten
+        authorizer.lend(Grant.ResearchRead, principal)(controllers.exported(input)).flatten
       case QueueOperations.ImportQueue =>
         RequestedCreator
           .of(caller)
           .flatMap(creator =>
             authorizer
-              .lend(Grant.ResearchWrite, caller.principal)(controllers.imported(input._1, input._2, creator))
+              .lend(Grant.ResearchWrite, principal)(controllers.imported(input._1, input._2, creator))
               .flatten
           )
+      case QueueOperations.ListQueue =>
+        authorizer
+          .lend(Grant.ResearchRead, principal)(
+            controllers.list(input._1, all = input._2, goal = input._3, job = input._4)
+          )
+          .flatten
+      case QueueOperations.AddItem =>
+        authorizer.lend(Grant.ResearchWrite, principal)(controllers.add(input._1, input._2, caller)).flatten
+      case QueueOperations.PatchItem =>
+        authorizer.lend(Grant.ResearchWrite, principal)(controllers.patch(input._1, input._2, caller)).flatten
+      case QueueOperations.DeleteItem =>
+        authorizer.lend(Grant.ResearchWrite, principal)(controllers.delete(input, caller)).flatten

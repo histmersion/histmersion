@@ -691,9 +691,31 @@ Frozen answers credited: master's nine goal requests of the S2 operations captur
 (`m9/capture/operations/scenario.json` events 4, 9, 14, 19, 24, 29, 34, 109, 114: get missing, put, get, patch, put with
 an inverted period, get the refused goal, put with an unknown key, delete, get the deleted goal) answer master's
 statuses, and the 200 bodies compare whole with null fields dropped and `updatedAt`/`createdAt` taken as the replay's
-clock (`GoalOperationsReplaySuite`). The capture's other fourteen requests (queue and agent state) stay `notYet`, so the
+clock (`GoalOperationsReplaySuite`, since 9.3 `AutomationOperationsReplaySuite`). The capture's other fourteen requests (queue and agent state) stay `notYet`, so the
 `operations` evidence entry stays `notYet` (9 of 23).
 
 Remaining for S2: the view's `schedules` (S11), `goals plan`/`schedule`/`schedules` (S9/S11); queue list, add, patch,
 delete operations; `AgentStateService` and its operations; activity, log and counters; Q6 #124 status history;
 interactive budgets (the goal reads and writes load the whole goal state per request).
+
+### 9.3 Queue operations and the agents' scratch state (branch `m9-s2d`, 2026-12-18)
+
+| part | built | proof |
+|---|---|---|
+| queue model | `QueueItem.Addition`, `Patch` (a field kept, cleared or set), `Breadth`, `Scope` (open or every item, a goal's own and linked items, a job's items) and `Refused` (`Missing`, `BlankText`); the pure rules `added` (master's: blank text refused, a log item without topic under the UTC day, `done_at` for a done item, the actor from the creator), `patched` (done keeps the first completion, any other status clears it and the closing job, the stamp advanced past the previous one) and `queuedBy` (an unnamed caller is the person on its surface); `QueueService.scoped`, `addition`, `patched`, `removed` on both twins, the repository's `scoped`, `located` (`FOR UPDATE`), `changed`, `deleted`, every query ordered by id | `QueueOperationsContract` on both twins (`InMemoryQueueOperationsSuite`, `PostgresQueueOperationsSuite`: 3 each) |
+| scratch model | `Scratch` (key, normalised JSON document, update time; keys in byte order), `AgentStateService` (`listed`, `found`, `put`, `delete`; `Refused.Missing`), `Implementation` over `PostgresAgentStateRepository` (`agent_state`, `ORDER BY key COLLATE "C"`, the document stored as `jsonb` and read back as its text), `InMemory` over a shared map | `AgentStateContract` on both twins (`InMemoryAgentStateSuite`, `PostgresAgentStateSuite`: 3 each), including eight documents whose normalised text PostgreSQL returns unchanged |
+| wire and surface | `api.automation.worklists.QueueItem` (master's item, `Listing{list, items, checks, goals}`, `Add`, `Patch`, Markdown) and `QueueOperations` `queue_patch`, `queue_delete`, `queue_list`, `queue_add` (CLI `queue done`, `rm`, `list`, `add`); `QueueControllers` (one parse boundary; `RequestedCreator.of(caller, body)` for an addition; `QueueControllers.Acquisitions`, the port through which an acquisition item goes to the library); `api.automation.agents.AgentState` and `AgentStateOperations` `agent_state_list`, `agent_state`, `put_agent_state`, `delete_agent_state` (CLI `agent-state list`, `get`, `set`, `delete`); `AgentStateControllers` (the document parsed and normalised as `jsonb` prints it); refusals in `ServerAnswers` | `McpSuite`, `McpContractSuite`, `OpenApiContractSuite`, `CliHelpSnapshotSuite` (both families against master's help, three generated requests) |
+| library | A4's `acquire_edit` and `acquire_remove` removed; `server.AcquisitionQueueItems` implements the port over `WorklistService` under library-write; the acquisition operations are routed before the work lists' `{list}` | `AcquireOracleReplaySuite`, `AcquireWorkflowReplaySuite` (`acquire done`, `acquire rm`, `acquire rm (again)` unchanged), `AcquisitionHandlersSuite` |
+
+Frozen answers credited: all 23 requests of the S2 operations capture replay in order on one server
+(`AutomationOperationsReplaySuite`): master's statuses, and every 200 body compared whole with null fields dropped,
+`creator` included (`manual`/`rest` for the addition that named no creator), and `updatedAt`, `createdAt`, `doneAt` taken
+as the replay's clock. Event 74 (`PUT /api/agent-state/zzm9_invalid` with a value that is not JSON) answers 400
+`agentState`/`NotJson` where master answered 500; the replay asserts that intended difference (migration §6), and event 79
+shows nothing was written, as on master. The `operations` evidence entry is `intended` (22 same, 1 intended, of 23).
+
+Remaining for S2: the view's `schedules` (S11), `goals plan`/`schedule`/`schedules` (S9/S11); `queue_list`/`queue_add`
+for the acquisition list (it stays A4's `acquire_list`/`acquire_add`, whose checks are the library's); activity, log
+and counters; Q6 #124 status history; interactive budgets (the queue list reads the whole goal state per request for
+the items' goals); a bound on a JSON number's expansion in a scratch document (PostgreSQL refuses more than 131072
+integer digits; an enormous exponent is expanded in memory before that refusal), which needs a configured limit.

@@ -63,29 +63,6 @@ final class AcquisitionControllers(
         .map(wire)
     }
 
-  def edit(id: WireWorklist.Id, input: WireWorklist.Edit)(using Granted.LibraryWrite): Either[Problems, WireWorklist] =
-    for
-      selected <- status(input.status)
-      actor <- input.actor.fold[Either[Problems, Option[Worklist.Actor]]](Right(None))(raw =>
-        Worklist.Actor.parse(Worklist.Actor.Wire.lift.carried(raw)).toRight(unknown(Worklist.Field.Actor)).map(Some(_))
-      )
-      item <- worklist.edit(
-        Worklist.Id.lift.carried(id),
-        Worklist.Edit(
-          status = selected,
-          text = input.text.map(Worklist.Text.lift.carried(_)),
-          topic = input.topic.map(Worklist.Topic.lift.carried(_)),
-          reason = input.reason.map(Worklist.Reason.lift.carried(_)),
-          goal = input.goal.map(Worklist.Goal.lift.carried(_)),
-          closedBy = input.closedBy.map(Worklist.Job.lift.carried(_)),
-          actor = actor
-        )
-      )
-    yield wire(item)
-
-  def remove(id: WireWorklist.Id)(using Granted.LibraryWrite): Either[Problems, WireWorklist] =
-    worklist.remove(Worklist.Id.lift.carried(id)).map(wire)
-
   def listed(
       goal: Option[WireWorklist.Goal],
       state: Option[WireCandidate.State],
