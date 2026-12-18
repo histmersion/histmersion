@@ -57,27 +57,27 @@ final class StorageCache[A](settings: Live[StorageCache.Settings], clock: Clock)
     @tailrec def loop(remaining: Long): StorageCache.Read[A] =
       held.get() match
         case StorageCache.State.Kept(value, at, _)         => answered(value, at)
-        case StorageCache.State.Cold(_) if remaining <= 0L => StorageCache.Read.Cold()
+        case StorageCache.State.Cold(_) if remaining <= 0L => StorageCache.Read.Cold
         case StorageCache.State.Cold(_)                    => loop(arrived.awaitNanos(remaining))
-    if patience.isZero || patience.isNegative then current
+    if patience.isZero || patience.isNegative then peek()
     else
       waiting.lock()
       try loop(patience.toNanos)
       finally waiting.unlock()
 
-  private def current: StorageCache.Read[A] = held.get() match
+  def peek(): StorageCache.Read[A] = held.get() match
     case StorageCache.State.Kept(value, at, _) => answered(value, at)
-    case StorageCache.State.Cold(_)            => StorageCache.Read.Cold()
+    case StorageCache.State.Cold(_)            => StorageCache.Read.Cold
 
 object StorageCache:
   final case class Settings(ttl: Duration, waiting: Duration) derives CanEqual
 
   final class Claim private[StorageCache] (private[StorageCache] val generation: Long)
 
-  enum Read[A] derives CanEqual:
+  enum Read[+A] derives CanEqual:
     case Fresh(value: A, measuredAt: Instant, age: Duration)
     case Stale(value: A, measuredAt: Instant, age: Duration)
-    case Cold()
+    case Cold
 
   enum Refreshed derives CanEqual:
     case Measured, Invalidated

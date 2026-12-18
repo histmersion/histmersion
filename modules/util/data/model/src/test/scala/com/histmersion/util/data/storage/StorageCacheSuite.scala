@@ -26,7 +26,7 @@ final class StorageCacheSuite extends FunSuite:
   test("cold until measured, then the same copy is fresh, then stale after its time to live"):
     val clock = Ticking(start)
     val cache = StorageCache[String](Live.fixed(settings), clock)
-    assertEquals(cache.read(), StorageCache.Read.Cold[String]())
+    assertEquals(cache.read(), StorageCache.Read.Cold)
     assertEquals(measured(cache, "report 1"), StorageCache.Refreshed.Measured)
     clock.advance(Duration.ofSeconds(10))
     assertEquals(cache.read(), StorageCache.Read.Fresh("report 1", start, Duration.ofSeconds(10)))
@@ -41,11 +41,11 @@ final class StorageCacheSuite extends FunSuite:
     val cache = StorageCache[String](Live.fixed(settings), clock)
     assertEquals(measured(cache, "before"), StorageCache.Refreshed.Measured)
     cache.invalidate()
-    assertEquals(cache.read(), StorageCache.Read.Cold[String]())
+    assertEquals(cache.read(), StorageCache.Read.Cold)
     val claim = cache.claim().getOrElse(fail("no claim on a cold copy"))
     cache.invalidate()
     assertEquals(cache.keep(claim, "measured across the restore"), StorageCache.Refreshed.Invalidated)
-    assertEquals(cache.read(), StorageCache.Read.Cold[String]())
+    assertEquals(cache.read(), StorageCache.Read.Cold)
     assertEquals(measured(cache, "after"), StorageCache.Refreshed.Measured)
     assertEquals(cache.read(), StorageCache.Read.Fresh("after", start, Duration.ZERO))
 
@@ -55,7 +55,7 @@ final class StorageCacheSuite extends FunSuite:
     val first = cache.claim().getOrElse(fail("no first claim"))
     assert(cache.claim().isEmpty)
     val started = System.nanoTime()
-    assertEquals(cache.read(), StorageCache.Read.Cold[String]())
+    assertEquals(cache.read(), StorageCache.Read.Cold)
     assert(Duration.ofNanos(System.nanoTime() - started).toMillis < 100L)
     cache.release(first)
     assert(cache.claim().nonEmpty)
@@ -78,4 +78,4 @@ final class StorageCacheSuite extends FunSuite:
       Live.fixed(StorageCache.Settings(ttl = Duration.ofSeconds(60), waiting = Duration.ofMillis(20))),
       clock
     )
-    assertEquals(brief.read(), StorageCache.Read.Cold[String]())
+    assertEquals(brief.read(), StorageCache.Read.Cold)

@@ -134,7 +134,9 @@ final class CatalogueRenderingSuite extends FunSuite:
     assert(rendered.contains("The contributor"))
 
   test("the discovered data storage command renders sizes, cache details and volume information"):
-    val answer = """{"entries":[{"key":"basemap","label":"Terrain cache","group":"caches","path":"cache/basemap",""" +
+    val answer = """{"measuring":false,"measuredAt":"2026-12-18T10:00:00Z","tookMillis":3,"ageSeconds":0,""" +
+      """"tables":[{"name":"sources","bytes":4000}],"backups":null,"lowFreeBytes":10000000000,"hints":[],""" +
+      """"entries":[{"key":"basemap","label":"Terrain cache","group":"caches","path":"cache/basemap",""" +
       """"bytes":2000,"files":1,"exists":true,"partial":false,"within":null,"detail":"map cache 2.0 kB",""" +
       """"shrink":"histmersion basemap rm","volume":"disk","host":"server"}],""" +
       """"volumes":[{"id":"disk","totalBytes":2000,"freeBytes":1000}],"problems":[]}"""
@@ -143,6 +145,7 @@ final class CatalogueRenderingSuite extends FunSuite:
     assert(rendered.contains("Terrain cache"))
     assert(rendered.contains("map cache 2.0 kB"))
     assert(rendered.contains("1.0 kB free of 2.0 kB"))
+    assert(rendered.contains("largest tables: sources 4.0 kB"))
 
   private def note: String =
     """{"id":"0190a2b4-0000-7000-8000-000000000002","target":{"kind":"period","from":-1600,"to":-1200},""" +

@@ -44,6 +44,7 @@ import api.research.resolve.ResolveOperations
 import api.settings.SettingsOperations
 import api.settings.instance.{About, Info, InstanceOperations, UiConfig}
 import config.catalogue.EventsConfig
+import config.data.StorageBudgetsConfig
 import config.library.OcrConfig
 import config.library.{
   AcquirePolicyConfig,
@@ -257,7 +258,19 @@ import util.data.maintenance.handlers.MaintenanceHandlers
 import util.data.mirror.{Mirror, MirrorControllers}
 import util.data.mirror.handlers.MirrorHandlers
 import util.data.registry.Registry as DataRegistry
-import util.data.storage.{StorageControllers, StorageReports}
+import util.data.diagnostics.DiagnosticsService
+import util.data.storage.{
+  StorageBudgets,
+  StorageCache,
+  StorageControllers,
+  StorageFigures,
+  StorageReport,
+  StorageReports
+}
+import util.database.PhysicalStats
+import domain.catalogue.data.CatalogueFigures
+import domain.library.data.LibraryFigures
+import domain.research.data.ResearchFigures
 import util.data.storage.handlers.StorageHandlers
 import util.database.{Schema, SharedTransactor, Writes}
 import util.http.Http
@@ -335,6 +348,8 @@ final class Composition(
     val basemapSite: BasemapService.Site,
     val credits: Credits,
     val storageReports: StorageReports,
+    val storageBudgets: Live[StorageBudgets],
+    val physicalStats: PhysicalStats,
     val backups: BackupWiring^,
     val bundles: BundleWiring^,
     val merges: MergeWiring^,
@@ -825,6 +840,7 @@ final class Composition(
     ,
     new Maintenance.Recovery:
       def invalidate()(using quiet: Writes.Quiet): Vector[Problems] =
+        storageCache.invalidate()
         Vector(runner.restored(), refinement.restored(), basemapRunner.restored(), rechecking.restored())
           .flatMap(_.left.toOption)
       def reconcile(transactor: Transactor, creator: Creator)(using
@@ -871,7 +887,32 @@ final class Composition(
       JobsControllers.info
     )
   lazy val maintenanceHandlers: MaintenanceHandlers = MaintenanceHandlers(maintenanceControllers, authorizer)
-  lazy val storageControllers: StorageControllers^ = DI.wire[StorageControllers]
+  lazy val diagnostics: DiagnosticsService = DiagnosticsService(
+    Composition.dataRegistry,
+    Vector(CatalogueFigures(events, places, periods), LibraryFigures(sources), ResearchFigures(articles)),
+    physicalStats
+  ).fold(problems => throw Problem.Raised(problems), identity)
+  lazy val storageCache: StorageCache[StorageReport] = StorageCache(
+    new Live[StorageCache.Settings]:
+      def current: StorageCache.Settings = storageBudgets.current.cache
+    ,
+    clock
+  )
+  lazy val storageControllers: StorageControllers^ = StorageControllers(
+    StorageFigures(
+      storageReports,
+      diagnostics,
+      backups.service,
+      new Live[StorageFigures.Settings]:
+        def current: StorageFigures.Settings =
+          StorageFigures.Settings(tables = storageBudgets.current.tables, keep = backups.settings.current.keep)
+      ,
+      clock
+    ),
+    storageCache,
+    storageBudgets,
+    backups.settings
+  )
   lazy val storageHandlers: StorageHandlers^ = DI.wire[StorageHandlers]
   lazy val mirror: Mirror = Mirror(
     Composition.dataRegistry.mirror.map(_._2) :+ MetaMirror.files,
@@ -1367,6 +1408,25 @@ object Composition:
         StorageConfig
           .settings(building.config.resolved)
           .map(_.limits)
+          .left
+          .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.storage"))))
+      )(using Hot.Release.nothing, outbound)
+      .map(hot => Live.of(graph, hot))
+
+  def storageBudgets(graph: Graph[Layers, Http^{}])(using outbound: Http^): Either[Problems, Live[StorageBudgets]] =
+    graph
+      .node[StorageBudgets](
+        Plan.Name("storage.budgets"),
+        Vector.empty,
+        Vector(
+          Plan.Key("histmersion.storage.ttl-seconds"),
+          Plan.Key("histmersion.storage.wait-millis"),
+          Plan.Key("histmersion.storage.top-tables"),
+          Plan.Key("histmersion.storage.low-free-gb")
+        )
+      )(building =>
+        StorageBudgetsConfig
+          .read(building.config.resolved)
           .left
           .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.storage"))))
       )(using Hot.Release.nothing, outbound)

@@ -156,6 +156,7 @@ import kernel.boundary.text.Show.shown
 import operations.grant.{Authorizer, Grant}
 import operations.registry.Undecodable
 import plugin.api.{Credential, Plugin}
+import server.data.InstalledStores
 import server.views.{ArticleMentioning, ArticleTitles}
 import util.basemap.{
   Basemap,
@@ -449,6 +450,7 @@ import scala.jdk.CollectionConverters.*
                     noteLength <- Composition.noteLength(graph)
                     mcpLimits <- Composition.mcpLimits(graph)
                     storageLimits <- Composition.storageLimits(graph)
+                    storageBudgets <- Composition.storageBudgets(graph)
                     plugins <- PluginBoot(loader, pluginHost, environment, clock, Ids(clock, SecureRandom()))
                       .node(graph)
                     coreLimits <- CoreBudgetBoot.limits(graph)
@@ -483,7 +485,7 @@ import scala.jdk.CollectionConverters.*
                     listLimit,
                     noteLength,
                     mcpLimits,
-                    storageLimits,
+                    (storageLimits, storageBudgets),
                     plugins,
                     coreLimits,
                     verdicts,
@@ -512,7 +514,7 @@ import scala.jdk.CollectionConverters.*
                           listLimit,
                           noteLength,
                           mcpLimits,
-                          storageLimits,
+                          (storageLimits, storageBudgets),
                           plugins,
                           coreLimits,
                           verdicts,
@@ -1038,11 +1040,25 @@ import scala.jdk.CollectionConverters.*
                               ),
                               storageReports = FileStorageReports(
                                 Composition.dataRegistry,
-                                Vector(StorageReports.Target(Location.Basemap, basemapRoot)) ++
+                                Vector(
+                                  StorageReports.Target(Location.Backups, backupSettings.backups.current.directory),
+                                  StorageReports.Target(
+                                    Location.IngestOriginals,
+                                    runtime.fold(ingest.converter.spoolDir)(_.data / Key("uploads"))
+                                  ),
+                                  StorageReports.Target(
+                                    Location.Spool,
+                                    ingest.acquire.spoolDir.orElse(fallbackSpool)
+                                  ),
+                                  StorageReports.Target(Location.Basemap, basemapRoot),
+                                  StorageReports.Target(Location.Logs, recording.dir, Some(InstalledStores.logs))
+                                ) ++
                                   ingest.corpus.dir.specified.map(StorageReports.Target(Location.CorpusFolder, _)),
                                 storageLimits,
                                 clock
                               ),
+                              storageBudgets = storageBudgets,
+                              physicalStats = opened.maintenance,
                               ui = ui,
                               webBuild = build,
                               sessions = SessionKey.random(SecureRandom()),
@@ -1347,6 +1363,16 @@ import scala.jdk.CollectionConverters.*
                                     val requestTimeout = ScalaDuration(
                                       layers.resolved.getLong("histmersion.server.request-timeout-seconds"),
                                       TimeUnit.SECONDS
+                                    )
+                                    Scope.every(Duration.ofSeconds(1))(
+                                      composition.authorizer
+                                        .lend(Grant.SettingsRead, Principal.Local)(
+                                          composition.storageControllers.refresh()
+                                        )
+                                        .left
+                                        .foreach(problems =>
+                                          Logger.root.warn(s"the storage measurement failed: ${problems.toString}")
+                                        )
                                     )
                                     Scope.every(database.lockCheck.every)(
                                       held
