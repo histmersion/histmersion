@@ -28,42 +28,16 @@ final class DataTreeReplaySuite extends FunSuite:
     val (exit, tree) = TestDatabase.scratch("m8_data_tree") { database =>
       accepted(Files.temporary(Location.Scratch) {
         val scratch = summon[Files]
-        val _ = accepted(scratch.write(Key("home/.keep"), Content.utf8("")))
-        val _ = accepted(scratch.write(Key("tmp/.keep"), Content.utf8("")))
-        val root = scratch.path(Key("run")).shown
         val url = database.url.shown
-        val settings =
-          s"""# the oracle's settings
-             |histmersion {
-             |  db.url = "$url"
-             |  runtime.data-dir = "$root/data"
-             |  converter.spool-dir = "$root/spool"
-             |  acquire.spool-dir = "$root/acquire-spool"
-             |  backups.dir = "$root/backups"
-             |  bundles.dir = "$root/bundles"
-             |  basemap.dir = "$root/basemap"
-             |  agents.runtimes.dir = "$root/data/agents"
-             |  limits.search = 5
-             |}
-             |""".stripMargin
-        val _ = accepted(scratch.write(Key("run/config/histmersion.conf"), Content.utf8(settings)))
-        val context = SystemContext(
-          environment = Map(
-            "HISTMERSION_CONFIG_DIR" -> s"$root/config",
-            "HISTMERSION_PORT" -> "0",
-            "HISTMERSION_DB_USER" -> database.login.shown,
-            "HISTMERSION_DB_PASS" -> "",
-            "HISTMERSION_CONVERTER_URL" -> "http://127.0.0.1:9",
-            "XDG_CACHE_HOME" -> scratch.path(Key("cache")).shown,
-            "XDG_DATA_HOME" -> scratch.path(Key("share")).shown
-          ),
-          userHome = scratch.path(Key("home")).shown,
-          temporary = scratch.path(Key("tmp")).shown,
-          platform = SystemContext.Platform.Other,
-          clock = Clock.fixed(Instant.parse("2026-12-18T12:00:00Z"), ZoneOffset.UTC)
+        val installed = DataWorkHarness.installed(
+          scratch,
+          database,
+          Vector("limits.search = 5"),
+          Clock.fixed(Instant.parse("2026-12-18T12:00:00Z"), ZoneOffset.UTC)
         )
+        val root = installed.root
         val exit = DataWorkHarness.production(
-          context,
+          installed.context,
           send =>
             assertEquals(send(DataWorkHarness.Call.plain(Method.GET, "/api/health")).status, 200)
             assertEquals(send(DataWorkHarness.Call.plain(Method.GET, "/api/about")).status, 200)

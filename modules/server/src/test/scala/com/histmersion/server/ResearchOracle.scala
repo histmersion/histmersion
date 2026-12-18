@@ -6,6 +6,7 @@ import hearth.kindlings.jsoniterjson.codec.JsonCodec
 
 import java.nio.charset.StandardCharsets.UTF_8
 import java.security.MessageDigest
+import java.sql.Connection
 
 import scala.io.{Codec, Source}
 
@@ -118,6 +119,58 @@ object ResearchOracle:
     case "exchange" => "xlib"
     case "links"    => "llib"
     case other      => throw IllegalArgumentException(s"unknown research scenario $other")
+
+  def tables(captures: Vector[Capture]): Vector[String] =
+    captures
+      .map(_.fixture)
+      .distinct
+      .flatMap { name =>
+        resource(name).linesIterator.collect {
+          case line if line.startsWith("INSERT INTO public.") =>
+            line.stripPrefix("INSERT INTO public.").takeWhile(_ != ' ')
+        }
+      }
+      .distinct
+      .sorted
+
+  def restore(connection: Connection, capture: Capture, tables: Vector[String]): Unit =
+    val statement = connection.createStatement()
+    try
+      val _ = statement.execute("SET session_replication_role = replica")
+      if tables.nonEmpty then
+        val _ = statement.execute(
+          s"TRUNCATE ${tables.map(table => s"public.$table").mkString(", ")} RESTART IDENTITY CASCADE"
+        )
+      val _ = statement.execute(resource(capture.fixture))
+    finally statement.close()
+
+  def asked(capture: Capture): String =
+    val renamed = Vector(
+      "\"name\":\"put_article\"" -> ("\"article\":" -> "\"body\":"),
+      "\"name\":\"patch_article\"" -> ("\"patch\":" -> "\"body\":"),
+      "\"name\":\"list_articles\"" -> ("\"query\":" -> "\"text\":")
+    )
+    val argued = renamed
+      .collectFirst { case (tool, argument) if capture.path == "/mcp" && capture.body.contains(tool) => argument }
+      .fold(capture.body)((master, next) => capture.body.replace(master, next))
+    if capture.path == "/mcp" && argued.contains("\"name\":\"check_edits\"") then
+      "(\"arguments\":\\{\"slug\":\"[^\"]*\"),".r
+        .replaceFirstIn(argued, "$1,\"body\":{")
+        .stripSuffix("}}}") + "}}}}"
+    else argued
+
+  def toolText(body: String): String =
+    val payload = body.linesIterator.find(_.startsWith("data:")).map(_.stripPrefix("data:").trim).getOrElse(body)
+    readFromString(payload)(using JsonCodec.jsonValueCodec).asObject
+      .flatMap(_("result"))
+      .flatMap(_.asObject)
+      .flatMap(_("content"))
+      .flatMap(_.asArray)
+      .flatMap(_.headOption)
+      .flatMap(_.asObject)
+      .flatMap(_("text"))
+      .flatMap(_.asString)
+      .getOrElse(throw IllegalArgumentException(s"no MCP text in $body"))
 
   def captured(entry: Entry, captures: Vector[Capture]): Option[Capture] =
     captures.find { capture =>

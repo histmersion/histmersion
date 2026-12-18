@@ -70,29 +70,10 @@ final class ResearchOracleReplaySuite extends FunSuite:
     )
     ResearchOracle.captures
 
-  private def tables(captures: Vector[ResearchOracle.Capture]): Vector[String] =
-    captures
-      .map(_.fixture)
-      .distinct
-      .flatMap { name =>
-        ResearchOracle.resource(name).linesIterator.collect {
-          case line if line.startsWith("INSERT INTO public.") =>
-            line.stripPrefix("INSERT INTO public.").takeWhile(_ != ' ')
-        }
-      }
-      .distinct
-      .sorted
+  private def tables(captures: Vector[ResearchOracle.Capture]): Vector[String] = ResearchOracle.tables(captures)
 
   private def restore(connection: Connection, capture: ResearchOracle.Capture, tables: Vector[String]): Unit =
-    val statement = connection.createStatement()
-    try
-      val _ = statement.execute("SET session_replication_role = replica")
-      if tables.nonEmpty then
-        val _ = statement.execute(
-          s"TRUNCATE ${tables.map(table => s"public.$table").mkString(", ")} RESTART IDENTITY CASCADE"
-        )
-      val _ = statement.execute(ResearchOracle.resource(capture.fixture))
-    finally statement.close()
+    ResearchOracle.restore(connection, capture, tables)
 
   final private case class Reads(
       articles: ArticleService,
@@ -294,20 +275,7 @@ final class ResearchOracleReplaySuite extends FunSuite:
   private def linted(client: SyncBackend, port: Int, word: String): (Int, String, String) =
     request(client = client, port = port, method = "GET", path = s"/api/lint${ruled(Vector(word))}", body = "")
 
-  private def asked(capture: ResearchOracle.Capture): String =
-    val renamed = Vector(
-      "\"name\":\"put_article\"" -> ("\"article\":" -> "\"body\":"),
-      "\"name\":\"patch_article\"" -> ("\"patch\":" -> "\"body\":"),
-      "\"name\":\"list_articles\"" -> ("\"query\":" -> "\"text\":")
-    )
-    val argued = renamed
-      .collectFirst { case (tool, argument) if capture.path == "/mcp" && capture.body.contains(tool) => argument }
-      .fold(capture.body)((master, next) => capture.body.replace(master, next))
-    if capture.path == "/mcp" && argued.contains("\"name\":\"check_edits\"") then
-      "(\"arguments\":\\{\"slug\":\"[^\"]*\"),".r
-        .replaceFirstIn(argued, "$1,\"body\":{")
-        .stripSuffix("}}}") + "}}}}"
-    else argued
+  private def asked(capture: ResearchOracle.Capture): String = ResearchOracle.asked(capture)
 
   private def refusal(entry: ResearchOracle.Entry): Boolean =
     entry.block.body.take(3).toIntOption.exists(_ >= 400) || toolRefusal(entry)
@@ -357,18 +325,7 @@ final class ResearchOracleReplaySuite extends FunSuite:
       .when(result.flatMap(_("isError")).flatMap(_.asBoolean).contains(true))(toolText(body))
       .filter(_.trim.nonEmpty)
 
-  private def toolText(body: String): String =
-    val payload = body.linesIterator.find(_.startsWith("data:")).map(_.stripPrefix("data:").trim).getOrElse(body)
-    readFromString(payload)(using JsonCodec.jsonValueCodec).asObject
-      .flatMap(_("result"))
-      .flatMap(_.asObject)
-      .flatMap(_("content"))
-      .flatMap(_.asArray)
-      .flatMap(_.headOption)
-      .flatMap(_.asObject)
-      .flatMap(_("text"))
-      .flatMap(_.asString)
-      .getOrElse(fail(s"no MCP text in $body"))
+  private def toolText(body: String): String = ResearchOracle.toolText(body)
 
   test("R0 accounts for every step, bundle section and row assertion without splitting Markdown answers"):
     val ledger = ResearchOracle.ledger
