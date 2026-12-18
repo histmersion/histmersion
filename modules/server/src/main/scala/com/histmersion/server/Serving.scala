@@ -412,7 +412,7 @@ object Serving:
         .roots(
           environment,
           userHome = userHome,
-          dataDir = layers.resolved.getString("histmersion.init.data-dir"),
+          dataDir = dataHome.shown,
           placesConf
         )
         .left
@@ -608,7 +608,7 @@ object Serving:
                       environment,
                       userHome = userHome,
                       dataRoot,
-                      dataDir = layers.resolved.getString("histmersion.init.data-dir"),
+                      dataDir = dataHome.shown,
                       placesConf
                     ) match
                       case Left(problems) =>
@@ -1116,7 +1116,7 @@ object Serving:
                                     spool = ingest.acquire.spoolDir.orElse(fallbackSpool),
                                     bundles = bundleSettings.current.directory,
                                     basemap = basemapRoot,
-                                    logs = runtime.fold(fallbackData)(_.data) / Key("logs"),
+                                    logs = runtime.fold(dataHome)(_.data) / Key("logs"),
                                     corpus = ingest.corpus.dir.specified,
                                     roots = installedRoots,
                                     gazetteer = gazetteerTargets

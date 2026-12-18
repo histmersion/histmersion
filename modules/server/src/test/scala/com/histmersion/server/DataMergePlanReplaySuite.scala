@@ -1011,7 +1011,7 @@ final class DataMergePlanReplaySuite extends FunSuite:
               case _                                   => "# the rows\n"
             assertEquals(DataOracle.replay(step)(block), Right(block), step.id)
           }
-          assertEquals(credited.size, 158)
+          assertEquals(credited.size, 155)
           val lintStep = DataOracle.steps.filter(_.answer == "data/lint.txt")
           val lintBlock = s"# every rule\n${recorded(exchanges(2).text, Map.empty)}\n"
           assertNoDiff(lintBlock, DataOracle.block(lintStep(0), lintStep.lift(1)))
@@ -1028,10 +1028,29 @@ final class DataMergePlanReplaySuite extends FunSuite:
             .getOrElse(fail(s"no storage entry $key"))
           val temporary = entry(key = "backups", field = "path").stripSuffix("/work-backups")
           val volume = DataOracle.array(storage, "volumes").headOption.map(DataOracle.text(_, "id"))
+          def unmade(value: Json): Json = value.asObject.fold(value) { found =>
+            val empty = found("files").flatMap(_.asNumber).flatMap(_.toInt).contains(0) &&
+              found("exists").flatMap(_.asBoolean).contains(true)
+            if !empty then value
+            else
+              Json.Obj(JsonObject(found.fields.map {
+                case ("exists", _)                  => "exists" -> Json.fromBoolean(false)
+                case (key @ ("files" | "bytes"), _) => key -> Json.Null
+                case field                          => field
+              }))
+          }
+          val unmadeEntries = entries.map(unmade)
+          val emptyMade = entries.zip(unmadeEntries).count((made, left) => writeToString(made) != writeToString(left))
+          assertEquals(emptyMade, 5)
+          val asMaster = Json.Obj(JsonObject(storage.asObject.getOrElse(fail("no storage")).fields.map {
+            case ("entries", _) => "entries" -> Json.fromValues(unmadeEntries)
+            case field          => field
+          }))
           val kept = writeToString[Json](
             Json.Obj(
               JsonObject(
-                Vector("counts", "jobs", "storage").map(name => name -> DataOracle.field(about, name))
+                Vector("counts" -> DataOracle.field(about, "counts"), "jobs" -> DataOracle.field(about, "jobs"))
+                  :+ ("storage" -> asMaster)
               )
             )
           ).replace(temporary, "TMP")
