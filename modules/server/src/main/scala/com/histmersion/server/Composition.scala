@@ -192,6 +192,7 @@ import domain.personal.{
   SeenService
 }
 import domain.research.articles.{
+  Article,
   ArticlesControllers,
   ArticleService,
   ArticlesHandlers,
@@ -393,6 +394,7 @@ final class Composition(
     val corpus: Option[Root],
     val queues: QueueService,
     val goals: GoalService,
+    val articleFollower: Article.Rename.Follower,
     val findings: FindingService,
     val citations: CitationService,
     val sourceArticles: Articles,
@@ -722,7 +724,8 @@ final class Composition(
         reasons = research.coverageReasonChars,
         ids = ids,
         origin = origin,
-        clock = clock
+        clock = clock,
+        follower = articleFollower
       )
     )
   lazy val putControllers: PutControllers =

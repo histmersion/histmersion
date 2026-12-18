@@ -660,3 +660,20 @@ Remaining for S2 (not started on this branch): public goal CRUD, links, rename a
 the file import/export; Goal referable through identity; the research→automation article-rename callback (M5 R9)
 and the source-delete worklog entry (M5 R9c); Q6 #124 status history; the shared contracts named in plan §2 and the
 interactive budgets.
+
+### 9.1 Referrers: goal links, worklist mentions and the deletion's log entry (branch `m9-s2b`, 2026-12-18)
+
+| part | built | proof |
+|---|---|---|
+| automation ports | `GoalService.References` (a goal link's kind and refs: `linking`, `unlinked`, `followed`, the last moving a link unless its goal already links the new ref, master's `UPDATE … NOT EXISTS`) and `QueueService.Worklog` (`mentioning`: items other than notes whose text or reason holds a needle, by id; `logged`: one `log` item), each over the repository in the caller's transaction, with `InMemory` twins on the shared state (the worklog shares the queue's id sequence) | `AutomationReferrerContract` on both twins (`InMemoryAutomationReferrerSuite`, `PostgresAutomationReferrerSuite`: 4 each) |
+| library | `AutomationSourceReferrer` (master's `GoalSourceReferrer` and `WorkListSourceReferrer`): a source's goal links counted and removed; worklist items linking `[[key]]` (any of its citekeys, case-insensitive) reported as mentions; after the delete, master's line (`deleted <key> (<title>): <n> <part>, …, <n> stored originals, Calibre entry <id> kept`) logged under the UTC day as `manual`/`internal`, its id the deletion's `logEntry`. `Source.Referrer.recorded` is the protocol's new step, run last in the delete's transaction; the planned originals reach the delete through `Deletion.Expected`, so the line counts them | dry run reports and writes nothing; apply removes the link and logs item 4 with master's text, topic and creator; a referrer failing after automation's leaves links and worklog unchanged (both twins) |
+| research | `Article.Rename.Follower`, called by `ArticleService.renamed` inside the rename's transaction; `GoalLinkFollower` moves goal links of kind `article` (M5 R9); an article delete leaves them, as master does | the contract's rename case on both twins |
+| composition | production registers the referrer after the catalogue's, and the follower on the writing service | `ResearchOracleReplaySuite` (454), the library replays |
+
+Frozen answers credited:
+
+- `research/articles.txt` **`delete eps`** (line 6439): compared whole, `logEntry` included, plus the logged row
+  (`(1,log,"deleted zreps1999_lost (A Lost Report): 1 chunks",open,<day>,manual/internal)`); its ledger row is `same`
+  and it left `r17-audit.tsv` (same 163, notYet 199). `rows after the renames and deletes` was already `same`.
+- `library/referrers.txt` deletes: `goal-links` counts, `mentions` and `logEntry` are no longer projected out of
+  `LibraryReferrersReplaySuite`; master's `mentions: [1]` and `logEntry: 3` are matched.

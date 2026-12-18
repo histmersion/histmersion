@@ -3,6 +3,8 @@ package server
 
 import config.library.LibraryConfig
 import config.settings.Layers
+import domain.automation.goals.{GoalService, PostgresGoalRepository}
+import domain.automation.worklists.{PostgresQueueRepository, QueueService}
 import domain.catalogue.gazetteer.{
   FindingCheckService,
   Gazetteer,
@@ -25,10 +27,18 @@ import domain.library.findings.{FindingService, PostgresFindingRepository}
 import domain.library.formatting.MarkdownParser
 import domain.library.query.QueryService
 import domain.library.search.{PostgresSearchRepository, SearchService}
-import domain.library.sources.{ArticleMentions, MediaReferrer, PostgresSourceRepository, Source, SourceService}
+import domain.library.sources.{
+  ArticleMentions,
+  AutomationSourceReferrer,
+  MediaReferrer,
+  PostgresSourceRepository,
+  Source,
+  SourceService
+}
 import domain.media.assets.{LicenceCheck, PostgresLicenceCheck}
 import domain.media.links.PostgresMediaReferences
 import domain.research.articles.{ArticleService, PostgresArticleRepository, ResearchReferrer}
+import util.data.exchange.Carried
 import util.database.Database
 import util.identity.{IdentityExchange, Ids, Origin, OriginService, PostgresIdentityExchange, PostgresOriginRepository}
 import util.runtime.Scope
@@ -202,7 +212,12 @@ object LibraryOracleServer:
       referrers = Source.Referrer.Registry(
         Vector(
           MediaReferrer(PostgresMediaReferences(), clock),
-          ResearchReferrer(PostgresArticleRepository(), clock)
+          ResearchReferrer(PostgresArticleRepository(), clock),
+          AutomationSourceReferrer(
+            GoalService.References(PostgresGoalRepository()),
+            QueueService.Worklog(PostgresQueueRepository(), Carried.Site(clock, Ids(clock, random), origin)),
+            clock
+          )
         )
       )
     )

@@ -44,7 +44,7 @@ abstract class RenamingServiceContract extends FunSuite:
 
   private def planned(services: Services, planned: Article.Rename.Planned): Either[Problems, Article.Rename.Done] =
     given Granted.ResearchWrite = Granted.ResearchWrite(Principal.Local)
-    services.articles.renamed(planned, manual)
+    services.articles.renamed(planned, manual, Article.Rename.Follower.none)
 
   private def loaded(services: Services, slug: Slug): Option[Article] =
     services.articles.load(slug) match
@@ -320,12 +320,12 @@ object RenamingServiceContract:
   final class Racing(articles: ArticleService, rival: () => Either[Problems, Unit])
       extends WritingServiceContract.Delegating(articles):
     private val raced = AtomicBoolean(false)
-    override def renamed(planned: Article.Rename.Planned, creator: Creator)(using
+    override def renamed(planned: Article.Rename.Planned, creator: Creator, follower: Article.Rename.Follower)(using
         Granted.ResearchWrite
     ): Either[Problems, Article.Rename.Done] =
       if raced.compareAndSet(false, true) then
         val _ = rival()
-      articles.renamed(planned, creator)
+      articles.renamed(planned, creator, follower)
 
   def harbour: Article = walls
     .modify(_.slug)

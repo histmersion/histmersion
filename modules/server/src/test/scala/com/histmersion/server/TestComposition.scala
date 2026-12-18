@@ -455,6 +455,7 @@ final case class TestComposition(
         IdentityExchange.InMemory(transactions.cell(IdentityExchange.State.empty)),
         Carried.Site(TestComposition.clock, Ids(TestComposition.clock, Random(97)), TestComposition.origin)
       ),
+      articleFollower: Article.Rename.Follower = Article.Rename.Follower.none,
       originals: Originals = StoredOriginals(
         originals = Files.inMemory(Location.IngestOriginals),
         acquired = Files.inMemory(Location.Spool)
@@ -775,6 +776,7 @@ final case class TestComposition(
       corpus = corpus,
       queues = queues,
       goals = goals,
+      articleFollower = articleFollower,
       findings = findings,
       citations = citations,
       sourceArticles = sourceArticles,

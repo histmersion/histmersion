@@ -1,7 +1,7 @@
 package com.histmersion
 package domain.automation.goals
 
-import domain.automation.subjects.Goal
+import domain.automation.subjects.{Goal, Subject}
 import domain.kernel.creator.Creator
 import domain.kernel.database.{ReadTx, Transactor, WriteTx}
 import domain.kernel.entity.Id
@@ -54,6 +54,108 @@ object GoalService:
     def rename(uid: Id[Record], slug: Goal.Slug, at: Bundle.Time)(using WriteTx): Either[Problems, Unit]
     def alias(value: StoredGoal.Alias)(using WriteTx): Either[Problems, Unit]
     def delete(uid: Id[Record], expected: Bundle.Time)(using WriteTx): Either[Problems, Unit]
+    def linking(kind: Goal.Link.Kind, refs: Vector[Subject])(using ReadTx): Either[Problems, Vector[Goal.Link]]
+    def unlinked(kind: Goal.Link.Kind, refs: Vector[Subject])(using WriteTx): Either[Problems, Vector[Goal.Link]]
+    def followed(kind: Goal.Link.Kind, from: Subject, to: Subject)(using
+        WriteTx
+    ): Either[Problems, Vector[Goal.Link]]
+
+  trait References:
+    def linking(kind: Goal.Link.Kind, refs: Vector[Subject])(using ReadTx): Either[Problems, Vector[Goal.Link]]
+    def unlinked(kind: Goal.Link.Kind, refs: Vector[Subject])(using WriteTx): Either[Problems, Vector[Goal.Link]]
+    def followed(kind: Goal.Link.Kind, from: Subject, to: Subject)(using
+        WriteTx
+    ): Either[Problems, Vector[Goal.Link]]
+
+  object References:
+    def apply(repository: Repository): References = Stored(repository)
+
+    final private class Stored(repository: Repository) extends References:
+      def linking(kind: Goal.Link.Kind, refs: Vector[Subject])(using ReadTx): Either[Problems, Vector[Goal.Link]] =
+        repository.linking(kind, refs)
+      def unlinked(kind: Goal.Link.Kind, refs: Vector[Subject])(using WriteTx): Either[Problems, Vector[Goal.Link]] =
+        repository.unlinked(kind, refs)
+      def followed(kind: Goal.Link.Kind, from: Subject, to: Subject)(using
+          WriteTx
+      ): Either[Problems, Vector[Goal.Link]] = repository.followed(kind, from = from, to = to)
+
+    trait Kept:
+      def restore(): Unit
+
+    def listed(links: Vector[Goal.Link]): Vector[Goal.Link] =
+      links.sortBy(link => (link.goal, Goal.Slug.lift.carried(link.ref)))(using
+        Ordering.Tuple2(using Goal.Slug.listed, Goal.Slug.listed)
+      )
+
+    final class InMemory(state: SharedState[State], site: Carried.Site) extends References:
+      def kept: Kept =
+        val before = state.get()
+        () => state.set(before)
+
+      def linking(kind: Goal.Link.Kind, refs: Vector[Subject])(using ReadTx): Either[Problems, Vector[Goal.Link]] =
+        Right(listed(found(state.get(), kind, refs.toSet)))
+
+      def unlinked(kind: Goal.Link.Kind, refs: Vector[Subject])(using WriteTx): Either[Problems, Vector[Goal.Link]] =
+        state.joined {
+          val named = refs.toSet
+          val before = state.get()
+          val gone = found(before, kind, named)
+          val touched = gone.map(_.goal).toSet
+          val at = Bundle.Time.now(site.clock)
+          state.set(
+            before
+              .modify(_.goals)
+              .using(
+                _.map(goal =>
+                  if !touched(goal.goal.slug) then goal
+                  else
+                    goal
+                      .modify(_.links)
+                      .using(_.filterNot(link => link.kind == kind && named(link.ref)))
+                      .modify(_.mark.updated)
+                      .setTo(at)
+                )
+              )
+          )
+          Right(listed(gone))
+        }
+
+      def followed(kind: Goal.Link.Kind, from: Subject, to: Subject)(using
+          WriteTx
+      ): Either[Problems, Vector[Goal.Link]] =
+        state.joined {
+          val before = state.get()
+          val moving = before.goals.filter(goal =>
+            goal.links.exists(link => link.kind == kind && link.ref == from) &&
+              !goal.links.exists(link => link.kind == kind && link.ref == to)
+          )
+          val moved = moving.map(_.mark.uid).toSet
+          state.set(
+            before
+              .modify(_.goals)
+              .using(
+                _.map(goal =>
+                  if !moved(goal.mark.uid) then goal
+                  else
+                    goal
+                      .modify(_.links)
+                      .using(
+                        _.map(link =>
+                          if link.kind == kind && link.ref == from then link.modify(_.ref).setTo(to) else link
+                        )
+                      )
+                )
+              )
+          )
+          Right(listed(moving.map(goal => Goal.Link(goal.goal.slug, kind, to))))
+        }
+
+    private def found(state: State, kind: Goal.Link.Kind, refs: Set[Subject]): Vector[Goal.Link] =
+      state.goals.flatMap(goal =>
+        goal.links.collect {
+          case link if link.kind == kind && refs(link.ref) => Goal.Link(goal.goal.slug, kind, link.ref)
+        }
+      )
 
   def apply(transactor: Transactor, repository: Repository): GoalService = Implementation(transactor, repository)
   final private class Implementation(transactor: Transactor, repository: Repository) extends GoalService:

@@ -426,16 +426,17 @@ object SourceService:
           report = report,
           sharing =
             if sharing.exists(_ != current.citekey) then Deletion.Sharing.Shared else Deletion.Sharing.Unshared
-        )
-        _ <- mode match
-          case Deletion.Mode.DryRun => Right(())
+        ).planned(expected)
+        done <- mode match
+          case Deletion.Mode.DryRun => Right(deletion)
           case Deletion.Mode.Apply  =>
             for
               _ <- deletion.refusal.toLeft(())
               _ <- referrers.deleting(current, keys)
               _ <- repository.remove(current.citekey, citing, creator, at)
-            yield ()
-      yield deletion
+              entry <- referrers.recorded(deletion)
+            yield deletion.modify(_.logEntry).setTo(entry)
+      yield done
 
     def carried(change: SourceExchange.Import, creator: Creator)(using
         WriteTx,
@@ -940,7 +941,7 @@ object SourceService:
             edgesIn = citing,
             report = report,
             sharing = if shared then Deletion.Sharing.Shared else Deletion.Sharing.Unshared
-          )
+          ).planned(expected)
           planning.flatMap { planned =>
             mode match
               case Deletion.Mode.DryRun => Right(planned)
@@ -948,7 +949,9 @@ object SourceService:
                 for
                   _ <- planned.refusal.toLeft(())
                   _ <- referrers.deleting(current, keys)
-                yield removed(planned, citing, creator, at)
+                  done = removed(planned, citing, creator, at)
+                  entry <- referrers.recorded(done)
+                yield done.modify(_.logEntry).setTo(entry)
           }
         }
       }

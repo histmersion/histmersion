@@ -23,8 +23,16 @@ final case class Deletion(
     report: Deletion.Report,
     files: Vector[Originals.File] = Vector.empty,
     filesFailed: Vector[Originals.Failed] = Vector.empty,
-    sharing: Deletion.Sharing = Deletion.Sharing.Unshared
+    sharing: Deletion.Sharing = Deletion.Sharing.Unshared,
+    logEntry: Option[Deletion.LogEntry] = None
 ):
+  def logLine: Deletion.LogLine = Deletion.LogLine.of(this)
+
+  def planned(expected: Option[Deletion.Expected]): Deletion =
+    val all = expected.fold(Vector.empty[Originals.File])(_.files)
+    val kept = if sharing == Deletion.Sharing.Shared then all.filterNot(_.area == Originals.Area.Original) else all
+    this.modify(_.files).setTo(kept)
+
   def refusal: Option[Problems] =
     NonEmptyVector.from(
       report.blockers
@@ -40,7 +48,25 @@ object Deletion:
   enum Sharing derives CanEqual:
     case Unshared, Shared
 
-  final case class Expected(source: Source, aliases: Set[Citekey]):
+  type LogEntry = LogEntry.T
+  object LogEntry extends Newtype[Int, Pure]
+
+  type LogLine = LogLine.T
+  object LogLine extends Newtype[String, Pure]:
+    private[sources] def of(deletion: Deletion): LogLine =
+      val parts = deletion.report.counts
+        .filter(_.rows != Rows(0))
+        .map(count => s"${count.rows} ${count.part.logged}")
+      val stored = deletion.files.size match
+        case 0     => Vector.empty
+        case 1     => Vector("1 stored original")
+        case count => Vector(s"$count stored originals")
+      val calibre = deletion.source.calibre.map(id => s"Calibre entry $id kept").toVector
+      val all = parts ++ stored ++ calibre
+      val named = s"deleted ${deletion.source.citekey} (${deletion.source.title})"
+      carry(named + (if all.isEmpty then "" else ": " + all.mkString(", ")))
+
+  final case class Expected(source: Source, aliases: Set[Citekey], files: Vector[Originals.File]):
     private[sources] def checked(current: Source, formers: Set[Citekey]): Either[Problems, Unit] =
       if current.citekey == source.citekey && current.updated == source.updated && current.sha256 == source.sha256 && formers == aliases
       then Right(())
@@ -77,20 +103,36 @@ object Deletion:
           source.sha256.filterNot(_ => holders.exists(_ != source.citekey)),
           source.citekey +: aliases.toVector.sorted
         )
-        done <- sources.delete(citekey, mode, creator, Some(Expected(source, aliases)))
-      yield
-        val kept = if done.sharing == Sharing.Shared then files.filterNot(_.area == Originals.Area.Original) else files
-        val planned = done.modify(_.files).setTo(kept)
-        mode match
-          case Mode.DryRun => planned
-          case Mode.Apply  => planned.modify(_.filesFailed).setTo(originals.remove(kept))
+        done <- sources.delete(citekey, mode, creator, Some(Expected(source, aliases, files)))
+      yield mode match
+        case Mode.DryRun => done
+        case Mode.Apply  => done.modify(_.filesFailed).setTo(originals.remove(done.files))
 
   enum Mode derives CanEqual:
     case DryRun, Apply
 
-  enum Part derives CanEqual:
-    case Findings, FindingPlaces, EdgesOut, ParkedOut, EdgesIn, Chunks, Assets, AssetLinks, AssetLinksTo, Attestations,
-      AttestationsOf, Assessments, Aliases, Identifiers, EventDatings, GoalLinks, CoverageReasons
+  enum Part(val logged: Part.Logged) derives CanEqual:
+    case Findings extends Part(Part.Logged("findings"))
+    case FindingPlaces extends Part(Part.Logged("finding places"))
+    case EdgesOut extends Part(Part.Logged("edges out"))
+    case ParkedOut extends Part(Part.Logged("parked edges out"))
+    case EdgesIn extends Part(Part.Logged("edges in (parked)"))
+    case Chunks extends Part(Part.Logged("chunks"))
+    case Assets extends Part(Part.Logged("assets"))
+    case AssetLinks extends Part(Part.Logged("asset links"))
+    case AssetLinksTo extends Part(Part.Logged("asset links to"))
+    case Attestations extends Part(Part.Logged("attestations"))
+    case AttestationsOf extends Part(Part.Logged("attestations of"))
+    case Assessments extends Part(Part.Logged("assessments"))
+    case Aliases extends Part(Part.Logged("aliases"))
+    case Identifiers extends Part(Part.Logged("identifiers"))
+    case EventDatings extends Part(Part.Logged("event datings"))
+    case GoalLinks extends Part(Part.Logged("goal links"))
+    case CoverageReasons extends Part(Part.Logged("coverage reasons"))
+
+  object Part:
+    type Logged = Logged.T
+    object Logged extends Newtype[String, Pure]
 
   type Rows = Rows.T
   object Rows extends Newtype[Int, Pure]:

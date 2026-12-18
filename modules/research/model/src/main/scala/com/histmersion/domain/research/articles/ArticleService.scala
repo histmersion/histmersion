@@ -2,7 +2,7 @@ package com.histmersion
 package domain.research.articles
 
 import domain.kernel.creator.Creator
-import domain.kernel.database.Transactor
+import domain.kernel.database.{Transactor, WriteTx}
 import domain.kernel.entity.Id
 import domain.kernel.grant.Granted
 import domain.kernel.paging.Paging
@@ -36,7 +36,7 @@ trait ArticleService:
   def written(write: Article.Written, creator: Creator)(using Granted.ResearchWrite): Either[Problems, Article]
   def patched(patched: Article.Patched, creator: Creator)(using Granted.ResearchWrite): Either[Problems, Article]
   def mentioning(slug: Slug): Either[Problems, Vector[Article]]
-  def renamed(planned: Article.Rename.Planned, creator: Creator)(using
+  def renamed(planned: Article.Rename.Planned, creator: Creator, follower: Article.Rename.Follower)(using
       Granted.ResearchWrite
   ): Either[Problems, Article.Rename.Done]
   def deleted(slug: Slug)(using Granted.ResearchWrite): Either[Problems, Article]
@@ -97,12 +97,16 @@ object ArticleService:
         yield found
       )
     def mentioning(slug: Slug): Either[Problems, Vector[Article]] = transactor.read(repository.mentioning(slug))
-    def renamed(planned: Article.Rename.Planned, creator: Creator)(using
+    def renamed(planned: Article.Rename.Planned, creator: Creator, follower: Article.Rename.Follower)(using
         Granted.ResearchWrite
     ): Either[Problems, Article.Rename.Done] =
       val rename = planned.rename
       transactor
-        .write(repository.rename(planned, creator))
+        .write(
+          repository
+            .rename(planned, creator)
+            .flatMap(_ => follower.followed(from = rename.from, to = rename.to))
+        )
         .map(_ =>
           Article.Rename.Done(from = rename.from, to = rename.to, rewritten = planned.retexts.map(_.slug).sorted)
         )
@@ -235,7 +239,7 @@ object ArticleService:
       }
     def mentioning(slug: Slug): Either[Problems, Vector[Article]] =
       Right(state.get().mentioning(slug))
-    def renamed(planned: Article.Rename.Planned, creator: Creator)(using
+    def renamed(planned: Article.Rename.Planned, creator: Creator, follower: Article.Rename.Follower)(using
         Granted.ResearchWrite
     ): Either[Problems, Article.Rename.Done] =
       state.joined {
@@ -245,7 +249,9 @@ object ArticleService:
           kept.renamed(planned, creator) match
             case Left(problems)         => Left(problems)
             case Right((written, done)) =>
-              if state.compareAndSet(before = kept, after = recorded(before = kept, after = written)) then Right(done)
+              if state.compareAndSet(before = kept, after = recorded(before = kept, after = written)) then
+                given WriteTx = new WriteTx {}
+                follower.followed(from = planned.rename.from, to = planned.rename.to).map(_ => done)
               else attempt()
         attempt()
       }

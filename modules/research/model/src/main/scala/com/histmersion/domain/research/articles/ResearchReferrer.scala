@@ -13,7 +13,9 @@ import java.time.Clock
 
 import scala.annotation.tailrec
 
-sealed trait ResearchReferrer extends Source.Referrer
+sealed trait ResearchReferrer extends Source.Referrer:
+  def recorded(deletion: Deletion)(using WriteTx): Either[Problems, Option[Deletion.LogEntry]] =
+    Source.Referrer.unrecorded
 
 object ResearchReferrer:
   def apply(repository: Article.Repository, clock: Clock): ResearchReferrer =

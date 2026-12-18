@@ -267,7 +267,7 @@ final class IngestSuite extends FunSuite:
     test(s"a changed preflight refuses deletion before removing its source or files; postgres=$postgres"):
       withServices(postgres, Vector(source)) { (sources, _, _, originals, files, _) =>
         val stored = originals.store(upload, sha).getOrElse(fail("no original"))
-        val stale = Deletion.Expected(source.modify(_.sha256).setTo(None), Set.empty)
+        val stale = Deletion.Expected(source.modify(_.sha256).setTo(None), Set.empty, Vector.empty)
         assert(sources.delete(key, Deletion.Mode.Apply, creator, Some(stale))(using writer).isLeft)
         assert(sources.get(key).isRight)
         assert(files.exists(stored.key))

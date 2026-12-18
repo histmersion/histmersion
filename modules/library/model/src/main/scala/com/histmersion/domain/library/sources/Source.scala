@@ -661,8 +661,11 @@ object Source:
         ReadTx
     ): Either[Problems, Deletion.Report]
     def deleting(source: Source, keys: Vector[Citekey])(using WriteTx): Either[Problems, Unit]
+    def recorded(deletion: Deletion)(using WriteTx): Either[Problems, Option[Deletion.LogEntry]]
 
   object Referrer:
+    def unrecorded: Either[Problems, Option[Deletion.LogEntry]] = Right(None)
+
     type Table = Table.T
     object Table extends Newtype[String, Pure]
 
@@ -716,6 +719,17 @@ object Source:
                 case Right(())      => loop(other)
         loop(all.toList)
 
+      def recorded(deletion: Deletion)(using WriteTx): Either[Problems, Option[Deletion.LogEntry]] =
+        @tailrec def loop(rest: List[Referrer]): Either[Problems, Option[Deletion.LogEntry]] =
+          rest match
+            case Nil            => Right(None)
+            case first :: other =>
+              first.recorded(deletion) match
+                case Left(problems)     => Left(problems)
+                case Right(Some(entry)) => Right(Some(entry))
+                case Right(None)        => loop(other)
+        loop(all.toList)
+
     object Registry:
       def none: Registry = Registry(Vector.empty)
 
@@ -765,6 +779,11 @@ object Source:
         val kept = all.map(_.saved)
         given WriteTx = new WriteTx {}
         restoredOn(kept, registry.deleting(source, keys))
+
+      def recorded(deletion: Deletion): Either[Problems, Option[Deletion.LogEntry]] =
+        val kept = all.map(_.saved)
+        given WriteTx = new WriteTx {}
+        restoredOn(kept, registry.recorded(deletion))
 
       private def restoredOn[A](kept: Vector[Saved], done: Either[Problems, A]): Either[Problems, A] =
         done.left.map { problems =>

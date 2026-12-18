@@ -387,6 +387,8 @@ object AssetLinkServiceContract:
     def deleting(source: Source, keys: Vector[Citekey])(using WriteTx): Either[Problems, Unit] = checked(
       Asset.Source.lift.carried(source.citekey)
     )
+    def recorded(deletion: Deletion)(using WriteTx): Either[Problems, Option[Deletion.LogEntry]] =
+      Source.Referrer.unrecorded
 
   final private class Unchanged extends Source.Referrer.Saved:
     def restore(): Unit = ()
