@@ -116,6 +116,7 @@ object PartExtras {
         }.taskValue
       )
     case "util-database-infra" => TestDatabase.settings ++ MigrationIndex.settings
+    case "automation-infra"    => AgentDefinitionIndex.settings
     case "util-jobs-infra"     => TestDatabase.settings ++ TestDatabase.sharedWith("util-database-infra")
     case "util-identity-infra" => TestDatabase.settings ++ TestDatabase.sharedWith("util-database-infra")
     case "personal-infra"      => TestDatabase.settings ++ TestDatabase.sharedWith("util-database-infra")
