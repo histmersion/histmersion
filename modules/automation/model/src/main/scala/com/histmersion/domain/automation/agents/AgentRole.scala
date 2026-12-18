@@ -17,6 +17,7 @@ enum AgentRole(val name: AgentRole.Name) derives CanEqual:
 
 object AgentRole:
   type Name = Name.T
-  object Name extends Newtype[String, Pure]
+  object Name extends Newtype[String, Pure]:
+    private[automation] def written(raw: String): Name = carry(raw)
 
   def named(name: Name): Option[AgentRole] = values.find(_.name == name)
