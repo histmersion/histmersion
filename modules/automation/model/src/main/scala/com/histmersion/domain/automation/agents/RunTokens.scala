@@ -42,5 +42,5 @@ final class RunTokens(clock: Clock, random: RandomGenerator, state: SharedState[
     else Left(NonEmptyVector.one(RunToken.Refused.OtherStep(holder = admission.step, asked = step)))
 
 object RunTokens:
-  private val prefix = "hmrt_"
-  private val longs = 4
+  private[agents] def prefix: String = "hmrt_"
+  private def longs: Int = 4

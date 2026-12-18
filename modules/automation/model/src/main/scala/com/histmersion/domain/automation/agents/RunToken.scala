@@ -4,6 +4,7 @@ package domain.automation.agents
 import domain.automation.subjects.AgentRun
 import domain.kernel.problem.{Outcome, Problem}
 import kernel.{Newtype, Secret}
+import util.http.Header
 
 import io.github.iltotore.iron.constraint.any.Pure
 
@@ -26,6 +27,15 @@ object RunToken:
   type Text = Text.T
   object Text extends Newtype[String, Pure]:
     private[agents] def drawn(written: String): Text = carry(written)
+    def presented(authorization: Header.Value): Option[Text] =
+      val written = unwrap(lift.carried(authorization))
+      Option
+        .when(written.startsWith(bearerScheme))(written.stripPrefix(bearerScheme).trim)
+        .filter(token => token.startsWith(RunTokens.prefix) && token.length > RunTokens.prefix.length)
+        .map(carry)
+
+    private def bearerScheme = "Bearer "
+
     private[RunToken] def same(issued: Text, presented: Text): Boolean =
       val (expected, offered) = (unwrap(issued), unwrap(presented))
       expected.length == offered.length &&
@@ -44,6 +54,10 @@ object RunToken:
     private[agents] def bounded(lifetime: Lifetime): Duration =
       val asked = unwrap(lifetime)
       if asked.compareTo(Duration.ofSeconds(1)) < 0 then Duration.ofSeconds(1) else asked
+
+  type Grace = Grace.T
+  object Grace extends Newtype[Duration, Pure]:
+    extension (grace: Grace) def after(limit: Duration): Lifetime = Lifetime.of(limit.plus(unwrap(grace)))
 
   type Expiry = Expiry.T
   object Expiry extends Newtype[Instant, Pure]:

@@ -59,6 +59,7 @@ final class SettingsContractSuite extends FunSuite:
     "histmersion.agents.runtimes.opencode-schema",
     "histmersion.agents.state.number-digits",
     "histmersion.agents.state.max-bytes",
+    "histmersion.agents.run-tokens.grace-seconds",
     "histmersion.basemap.fetch-hosts",
     "histmersion.basemap.sampling.max-pixels",
     "histmersion.basemap.sampling.decoded-cache-entries",
