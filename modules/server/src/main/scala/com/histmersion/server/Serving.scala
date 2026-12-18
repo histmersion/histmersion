@@ -352,12 +352,12 @@ object Serving:
         .from(
           ConfigValueFactory.fromAnyRef(
             if context.platform == SystemContext.Platform.MacOs then
-              s"${userHome}/Library/Application Support/Histmersion"
+              s"$userHome/Library/Application Support/Histmersion"
             else
               environment
                 .get("XDG_DATA_HOME")
                 .filter(_.nonEmpty)
-                .fold(s"${userHome}/.local/share/histmersion")(_ + "/histmersion")
+                .fold(s"$userHome/.local/share/histmersion")(_ + "/histmersion")
           )
         )
         .left
@@ -389,9 +389,9 @@ object Serving:
       originals = StoredOriginals(originals = originalFiles, acquired = acquiredFiles)
       shown <- LibraryConfig.pages(layers.resolved).left.map(_.toString)
       logConf <- LogConfig.settings(layers.resolved).left.map(_.toString)
-      recording = logConf.recording(runtime.fold(fallbackData)(_.data) / Key("logs/structured"))
-      logFiles <- Files.mount(Location.Logs, recording.dir).left.map(_.toString)
       dataHome = runtimeConfig.dataDir.orElse(fallbackData)
+      recording = logConf.recording(dataHome / Key("logs/structured"))
+      logFiles <- Files.mount(Location.Logs, recording.dir).left.map(_.toString)
       agentRuntimes <- ConfigReader[Root]
         .from(layers.resolved.getValue("histmersion.agents.runtimes.dir"))
         .left
