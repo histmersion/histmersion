@@ -12,7 +12,7 @@ import io.github.iltotore.iron.constraint.any.Pure
 import sttp.tapir.Validator
 import sttp.tapir.Schema.annotations.{description, validate}
 
-object AgentInput:
+object ResearchToolInput:
   type Op = Op.T
   object Op extends Newtype[String, Pure]
 

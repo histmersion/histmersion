@@ -2,7 +2,7 @@ package com.histmersion
 package domain.research.agents
 
 import api.kernel.Markdown
-import api.research.agents.AgentInput
+import api.research.agents.ResearchToolInput
 import api.research.articles.{Article as WireArticle, ArticleOperations, Draft as WireDraft}
 import domain.automation.agents.AgentTool
 import domain.automation.agents.AgentTool.Contribution
@@ -18,21 +18,21 @@ import hearth.kindlings.tapirschemaderivation.KindlingsSchema
 final class ResearchAgentTools(get: GetControllers, drafts: DraftControllers, coverage: CoverageControllers):
   import ResearchAgentTools.*
 
-  val article: Contribution^{} = new Read[AgentTool.GetArticle, AgentInput.GetArticle](
+  val article: Contribution^{} = new Read[AgentTool.GetArticle, ResearchToolInput.GetArticle](
     Contribution.Description(
       "One compiled article by slug: body, summary, the generated coverage sections, the sources it cites (title, year, status), backlinks. `parts` = comma-separated body,summary,coverage,cited,backlinks."
     )
   ):
-    def answered(asked: AgentInput.GetArticle): Either[Problems, Markdown] =
+    def answered(asked: ResearchToolInput.GetArticle): Either[Problems, Markdown] =
       val input = (asked.slug, WireArticle.Brief(literal = false), asked.parts)
       get.get(input._1, input._2).map(ArticleOperations.markdown(ArticleOperations.GetArticle, input, _))
 
-  val checkEdits: Contribution^{} = new Read[AgentTool.CheckEdits, AgentInput.CheckEdits](
+  val checkEdits: Contribution^{} = new Read[AgentTool.CheckEdits, ResearchToolInput.CheckEdits](
     Contribution.Description(
       "Dry-run edits (or a whole draft `body`) against the stored article: which edits apply, and what the review checks find in the result. Nothing is written."
     )
   ):
-    def answered(asked: AgentInput.CheckEdits): Either[Problems, Markdown] =
+    def answered(asked: ResearchToolInput.CheckEdits): Either[Problems, Markdown] =
       edits(asked.edits.getOrElse(Vector.empty)).flatMap { parsed =>
         val check = WireDraft.Asked.Check(
           edits = Option.when(parsed.nonEmpty)(parsed),
@@ -43,21 +43,21 @@ final class ResearchAgentTools(get: GetControllers, drafts: DraftControllers, co
         drafts.check(input._1, input._2).map(ArticleOperations.markdown(ArticleOperations.CheckDraft, input, _))
       }
 
-  val articleCoverage: Contribution^{} = new Read[AgentTool.ArticleCoverage, AgentInput.ArticleCoverage](
+  val articleCoverage: Contribution^{} = new Read[AgentTool.ArticleCoverage, ResearchToolInput.ArticleCoverage](
     Contribution.Description(
       "An article's recorded filter: its sources, which are cited, each other one's stored reason, the drift (sources with no reason), and the generated Not used list and Method note."
     )
   ):
-    def answered(asked: AgentInput.ArticleCoverage): Either[Problems, Markdown] =
+    def answered(asked: ResearchToolInput.ArticleCoverage): Either[Problems, Markdown] =
       coverage.coverage(asked.slug).map(ArticleOperations.markdown(ArticleOperations.CoverageOf, asked.slug, _))
 
 object ResearchAgentTools:
   enum Problem extends KernelProblem derives CanEqual:
-    case UnknownOp(op: AgentInput.Op)
+    case UnknownOp(op: ResearchToolInput.Op)
 
     def outcome: Outcome = Outcome.Usage
 
-  private def edits(asked: Vector[AgentInput.EditAnswer]): Either[Problems, Vector[WireDraft.Asked.Edit]] =
+  private def edits(asked: Vector[ResearchToolInput.EditAnswer]): Either[Problems, Vector[WireDraft.Asked.Edit]] =
     asked.foldLeft[Either[Problems, Vector[WireDraft.Asked.Edit]]](Right(Vector.empty))((parsed, edit) =>
       parsed.flatMap(done =>
         ToolInput

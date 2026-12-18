@@ -16,7 +16,7 @@ import hearth.kindlings.tapirschemaderivation.KindlingsSchema
 import io.github.iltotore.iron.constraint.any.Pure
 import sttp.tapir.Schema.annotations.{description, format}
 
-object AgentInput:
+object LibraryToolInput:
   type Section = Section.T
   object Section extends Newtype[String, Pure]
 
