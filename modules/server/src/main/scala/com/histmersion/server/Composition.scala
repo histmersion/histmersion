@@ -111,7 +111,6 @@ import domain.library.{LibraryControllers, LibraryHandlers, WritingControllers}
 import domain.library.{QueryControllers, QueryHandlers}
 import domain.library.{SearchControllers, SearchHandlers}
 import domain.library.acquisition.UpstreamQuotaService
-import domain.library.agents.LibraryAgentTools
 import domain.library.acquisition.{
   AcquireControllers,
   AcquireRoutes,
@@ -142,6 +141,7 @@ import domain.library.acquisition.{
   Verdict,
   WorklistService
 }
+import domain.library.agents.LibraryAgentTools
 import domain.library.checks.{CheckService as SourceChecks, LibraryChecks, PlacementChecks}
 import domain.library.citations.{Articles, CitationService}
 import domain.library.collections.{Collections, CollectionsControllers, PluginCollections, Routes as CollectionsRoutes}
@@ -203,6 +203,7 @@ import domain.personal.{
   ReadingService,
   SeenService
 }
+import domain.research.agents.ResearchAgentTools
 import domain.research.articles.{
   Article,
   ArticlesControllers,
@@ -230,7 +231,6 @@ import domain.research.articles.{
   VersionsControllers,
   WritingService
 }
-import domain.research.agents.ResearchAgentTools
 import domain.research.articles.review.{LedgerService, ReviewService}
 import domain.research.articles.stored.Yaml
 import domain.research.data.ResearchFigures
