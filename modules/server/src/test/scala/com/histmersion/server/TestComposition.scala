@@ -756,6 +756,7 @@ final case class TestComposition(
       storageReports = FileStorageReports(
         Composition.dataRegistry,
         dataRoots,
+        StorageReports.Discovery.none,
         Live.fixed(storageConfig.limits),
         TestComposition.clock
       ),

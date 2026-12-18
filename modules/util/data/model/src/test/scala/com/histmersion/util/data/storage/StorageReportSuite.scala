@@ -4,7 +4,7 @@ package util.data.storage
 import util.data.backup.Backup
 import util.data.diagnostics.Figure
 import util.data.registry.Contribution
-import util.storage.{Location, Root}
+import util.storage.{Key, Location, Root}
 import util.storage.inspection.Measurement
 
 import munit.FunSuite
@@ -67,6 +67,64 @@ final class StorageReportSuite extends FunSuite:
       entry(Location.Logs, logs, Root("/tmp/a/b/c"))
     )
     assertEquals(StorageReport.nested(entries).map(_.within), Vector(None, Some(outer), Some(first), Some(first)))
+
+  test("the gathered rest of the data directory is never within a store nor holds one"):
+    val other = entry(Location.DataDirectory, StorageReport.otherData.name, Root("/tmp/work-data"))
+    val gathered = StorageReport.Entry(
+      other.store,
+      other.root,
+      other.measurement,
+      None,
+      Vector.empty,
+      None,
+      Some(StorageReport.Gathered(Vector(Key("notes")), StorageReport.Gathered.Rest.Complete))
+    )
+    val entries = Vector(
+      entry(Location.Logs, logs, Root("/tmp/work-data/logs")),
+      gathered,
+      entry(Location.Install, Contribution.Store.Name("outer"), Root("/tmp"))
+    )
+    assertEquals(
+      StorageReport.nested(entries).map(_.within),
+      Vector(Some(Contribution.Store.Name("outer")), None, None)
+    )
+    assertEquals(StorageReport.nested(entries).map(_.gathered), entries.map(_.gathered))
+
+  test("a discovered child is covered by a store inside it or around it, not by a sibling"):
+    val shown = Vector(Root("/tmp/cache/histmersion/gazetteer"), Root("/tmp/data/agents/codex"))
+    assertEquals(
+      StorageReport.uncovered(
+        Root("/tmp/cache/histmersion"),
+        Vector(Key("gazetteer"), Key("gazetteerx"), Key("pip")),
+        shown
+      ),
+      Vector(Key("gazetteerx"), Key("pip"))
+    )
+    assertEquals(
+      StorageReport.uncovered(Root("/tmp/data"), Vector(Key("agents"), Key("notes")), shown),
+      Vector(Key("notes"))
+    )
+    assertEquals(StorageReport.uncovered(Root("/tmp"), Vector(Key("cache"), Key("other")), shown), Vector(Key("other")))
+
+  test("a cache directory's child is shown as master's cache:<name> in the caches group"):
+    val store = StorageReport.cached(Key("pip"))
+    assertEquals(
+      (store.location, store.name, store.label, store.group),
+      (
+        Location.CacheDirectory,
+        Contribution.Store.Name("cache:pip"),
+        Contribution.Store.Label("cache: pip"),
+        Contribution.Store.Group("caches")
+      )
+    )
+    assertEquals(
+      (StorageReport.otherData.name, StorageReport.otherData.label, StorageReport.otherData.group),
+      (
+        Contribution.Store.Name("data-other"),
+        Contribution.Store.Label("other files in the data directory"),
+        Contribution.Store.Group("other")
+      )
+    )
 
   test("stores are shown in master's order, unknown locations last in the order given"):
     val shuffled = Vector(Location.Logs, Location.Recordings, Location.Backups, Location.Scratch, Location.Basemap)
