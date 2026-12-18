@@ -120,3 +120,22 @@ final class StorageReportSuite extends FunSuite:
     assert(rendered.contains("vector 2.0 kB"))
     assert(rendered.contains("histmersion basemap rm"))
     assert(rendered.contains("problem: an unreadable entry"))
+
+  test("the data directory's other files name eight of them and count the rest as master did"):
+    import StorageReport.Entry.Path
+    val names = Vector(Path("a"), Path("b"), Path("c"), Path("d"), Path("e"), Path("f"), Path("g"), Path("h"))
+      ++ Vector(Path("i"), Path("j"))
+    val directory = StorageReport.Entry.Path("/data")
+    val complete = StorageReport.Entry.Detail.Listing.Complete
+    val truncated = StorageReport.Entry.Detail.Listing.Truncated
+    assertEquals(
+      StorageReport.Entry.Detail.listed(directory, names, complete).shown,
+      "/data: a, b, c, d, e, f, g, h and 2 more"
+    )
+    assertEquals(StorageReport.Entry.Detail.listed(directory, names.take(2), complete).shown, "/data: a, b")
+    assertEquals(
+      StorageReport.Entry.Detail.listed(directory, names, truncated).shown,
+      "/data: a, b, c, d, e, f, g, h and at least 2 more"
+    )
+    assertEquals(StorageReport.Entry.Detail.listed(directory, names.take(1), truncated).shown, "/data: a and more")
+    assertEquals(StorageReport.Problem.unlisted(directory).shown, "/data: the directory could not be listed")

@@ -131,17 +131,27 @@ final class StorageControllers(
     val partial = (measured.measurement +: measured.details.map(_.measured))
       .exists(_.partial == Measurement.Partial.Partial)
     val key = WireReport.Entry.Key.lift.carried(measured.store.name)
+    val path = WireReport.Entry.Path.lift.carried(measured.root)
+    val listed = measured.gathered.map(found =>
+      WireReport.Entry.Detail.listed(
+        path,
+        found.names.map(WireReport.Entry.Path.lift.carried(_)),
+        found.rest match
+          case StorageReport.Gathered.Rest.Complete  => WireReport.Entry.Detail.Listing.Complete
+          case StorageReport.Gathered.Rest.Truncated => WireReport.Entry.Detail.Listing.Truncated
+      )
+    )
     WireReport.Entry(
       key = key,
       label = WireReport.Entry.Label.lift.carried(measured.store.label),
       group = WireReport.Entry.Group.lift.carried(measured.store.group),
-      path = Some(WireReport.Entry.Path.lift.carried(measured.root)),
+      path = Option.when(measured.gathered.isEmpty)(path),
       bytes = Option.when(present)(WireReport.Entry.Bytes.lift.carried(measured.measurement.bytes)),
       files = Option.when(present)(WireReport.Entry.Files.lift.carried(measured.measurement.files)),
       exists = if present then WireReport.Entry.Exists(literal = true) else WireReport.Entry.Exists(literal = false),
       partial = if partial then WireReport.Entry.Partial(literal = true) else WireReport.Entry.Partial(literal = false),
       within = measured.within.map(WireReport.Entry.Key.lift.carried(_)),
-      detail = WireReport.Entry.Detail.of(measured.details.map(detail)),
+      detail = WireReport.Entry.Detail.of(listed.toVector ++ measured.details.map(detail)),
       shrink = WireReport.Entry.Advice
         .shrink(key, keep)
         .orElse(measured.store.shrink.map(WireReport.Entry.Advice.lift.carried(_))),
@@ -169,6 +179,8 @@ final class StorageControllers(
       )
     case StorageReport.Problem.Limited(store) =>
       WireReport.Problem.limited(WireReport.Entry.Key.lift.carried(store))
-    case StorageReport.Problem.Database(_) => WireReport.Problem.database
-    case StorageReport.Problem.Tables(_)   => WireReport.Problem.tables
-    case StorageReport.Problem.Listing(_)  => WireReport.Problem.backups
+    case StorageReport.Problem.Database(_)            => WireReport.Problem.database
+    case StorageReport.Problem.Tables(_)              => WireReport.Problem.tables
+    case StorageReport.Problem.Listing(_)             => WireReport.Problem.backups
+    case StorageReport.Problem.Unlisted(directory, _) =>
+      WireReport.Problem.unlisted(WireReport.Entry.Path.lift.carried(directory))

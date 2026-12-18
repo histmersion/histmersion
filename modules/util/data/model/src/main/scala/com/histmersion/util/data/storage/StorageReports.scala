@@ -14,3 +14,8 @@ object StorageReports:
   final case class Target(location: Location, root: Root, installed: Option[Contribution.Store] = None)
       derives CanEqual:
     def store(registry: Registry): Option[Contribution.Store] = registry.at(location).orElse(installed)
+
+  final case class Discovery(caches: Option[Root], data: Option[Root]) derives CanEqual
+
+  object Discovery:
+    def none: Discovery = Discovery(caches = None, data = None)

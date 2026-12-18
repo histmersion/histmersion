@@ -373,6 +373,35 @@ import scala.jdk.CollectionConverters.*
       logConf <- LogConfig.settings(layers.resolved).left.map(_.toString)
       recording = logConf.recording(runtime.fold(fallbackData)(_.data) / Key("logs/structured"))
       logFiles <- Files.mount(Location.Logs, recording.dir).left.map(_.toString)
+      dataHome = runtimeConfig.dataDir.orElse(fallbackData)
+      agentRuntimes <- ConfigReader[Root]
+        .from(layers.resolved.getValue("histmersion.agents.runtimes.dir"))
+        .left
+        .map(_.toString)
+      codexHome <- ConfigReader[Root]
+        .from(layers.resolved.getValue("histmersion.agents.providers.codex.home"))
+        .left
+        .map(_.toString)
+      cacheRoot <- ConfigReader[Root]
+        .from(
+          ConfigValueFactory.fromAnyRef(
+            s"${GazetteerMounts.cacheHome(environment, System.getProperty("user.home"))}/histmersion"
+          )
+        )
+        .left
+        .map(_.toString)
+      gazetteerRoots <- GazetteerMounts
+        .roots(
+          environment,
+          userHome = System.getProperty("user.home"),
+          dataDir = layers.resolved.getString("histmersion.init.data-dir"),
+          placesConf
+        )
+        .left
+        .map(_.toString)
+      storedRoots = InstalledStores.targets(
+        InstalledStores.Roots(data = dataHome, bundle = runtime.map(_.home), agents = agentRuntimes, codex = codexHome)
+      ) ++ gazetteerRoots.targets(dataHome)
     yield Database.open(database, Instance.Holder("histmersion-server")) { opened =>
       opened.holding {
         val logIds = Ids(clock, SecureRandom())
@@ -1066,10 +1095,13 @@ import scala.jdk.CollectionConverters.*
                                     Location.Spool,
                                     ingest.acquire.spoolDir.orElse(fallbackSpool)
                                   ),
+                                  StorageReports.Target(Location.Bundles, bundleSettings.current.directory),
                                   StorageReports.Target(Location.Basemap, basemapRoot),
                                   StorageReports.Target(Location.Logs, recording.dir, Some(InstalledStores.logs))
                                 ) ++
-                                  ingest.corpus.dir.specified.map(StorageReports.Target(Location.CorpusFolder, _)),
+                                  ingest.corpus.dir.specified.map(StorageReports.Target(Location.CorpusFolder, _)) ++
+                                  storedRoots,
+                                StorageReports.Discovery(caches = Some(cacheRoot), data = Some(dataHome)),
                                 storageLimits,
                                 clock
                               ),

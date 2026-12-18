@@ -42,6 +42,7 @@ final class BasemapStorageOracleSuite extends FunSuite:
     val reports = FileStorageReports(
       registry,
       Vector(StorageReports.Target(Location.Basemap, root)),
+      StorageReports.Discovery.none,
       Live.fixed(Measurement.Limits(Measurement.Entries(1000L), Measurement.Millis(60000L))),
       TestComposition.clock
     )
@@ -103,6 +104,7 @@ final class BasemapStorageOracleSuite extends FunSuite:
       val reports = FileStorageReports(
         Composition.dataRegistry,
         Vector(StorageReports.Target(Location.Basemap, root)),
+        StorageReports.Discovery.none,
         Live.fixed(Measurement.Limits(Measurement.Entries(1000L), Measurement.Millis(60000L))),
         TestComposition.clock
       )
@@ -156,6 +158,7 @@ final class BasemapStorageOracleSuite extends FunSuite:
       val reports = FileStorageReports(
         Composition.dataRegistry,
         Vector(StorageReports.Target(Location.Basemap, files.path(Key.Root))),
+        StorageReports.Discovery.none,
         limits,
         TestComposition.clock
       )

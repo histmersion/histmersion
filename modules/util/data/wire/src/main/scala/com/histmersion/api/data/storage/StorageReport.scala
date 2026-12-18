@@ -111,6 +111,19 @@ object StorageReport:
       def of(parts: Vector[Detail]): Option[Detail] =
         Option.when(parts.nonEmpty)(carry(parts.map(part => unwrap(part)).mkString(" · ")))
 
+      enum Listing derives CanEqual:
+        case Complete, Truncated
+
+      def listed(directory: Path, names: Vector[Path], listing: Listing): Detail =
+        val shown = 8
+        val beyond = names.size - shown
+        val rest = listing match
+          case Listing.Complete if beyond > 0  => s" and $beyond more"
+          case Listing.Complete                => ""
+          case Listing.Truncated if beyond > 0 => s" and at least $beyond more"
+          case Listing.Truncated               => " and more"
+        carry(s"${directory.shown}: ${names.take(shown).map(_.shown).mkString(", ")}$rest")
+
     type Advice = Advice.T
     object Advice extends Newtype[String, Pure]:
       def shrink(key: Key, keep: Backups.Keep): Option[Advice] = key.shown match
@@ -209,6 +222,7 @@ object StorageReport:
     def database: Problem = carry("database size: the database could not be measured")
     def tables: Problem = carry("largest tables: the tables could not be measured")
     def backups: Problem = carry("backups: the archives could not be listed")
+    def unlisted(directory: Entry.Path): Problem = carry(s"${directory.shown}: the directory could not be listed")
 
   def markdown(report: StorageReport): Markdown =
     val rows = report.entries.map { entry =>

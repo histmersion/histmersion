@@ -7,7 +7,7 @@ import util.data.backup.Backup
 import util.data.diagnostics.Figure
 import util.data.registry.Contribution
 import util.database.PhysicalStats
-import util.storage.{Location, Root}
+import util.storage.{Key, Location, Root}
 import util.storage.inspection.Measurement
 
 import io.github.iltotore.iron.constraint.any.Pure
@@ -31,7 +31,42 @@ object StorageReport:
       measurement: Measurement,
       volume: Option[Measurement.Volume],
       details: Vector[Detail],
-      within: Option[Contribution.Store.Name]
+      within: Option[Contribution.Store.Name],
+      gathered: Option[Gathered] = None
+  )
+
+  final case class Gathered(names: Vector[Key], rest: Gathered.Rest) derives CanEqual
+
+  object Gathered:
+    enum Rest derives CanEqual:
+      case Complete, Truncated
+
+  def cached(found: Key): Contribution.Store = Contribution.Store(
+    Location.CacheDirectory,
+    Contribution.Store.Name.cache(found),
+    Contribution.Store.Label.cache(found),
+    Contribution.Store.Group("caches"),
+    None,
+    Vector.empty,
+    Vector.empty
+  )
+
+  def uncovered(directory: Root, children: Vector[Key], shown: Vector[Root]): Vector[Key] =
+    children.filterNot { name =>
+      val child = directory / name
+      shown.exists(store =>
+        store.placing(child) == Root.Placement.Inside || child.placing(store) == Root.Placement.Inside
+      )
+    }
+
+  def otherData: Contribution.Store = Contribution.Store(
+    Location.DataDirectory,
+    Contribution.Store.Name("data-other"),
+    Contribution.Store.Label("other files in the data directory"),
+    Contribution.Store.Group("other"),
+    None,
+    Vector.empty,
+    Vector.empty
   )
 
   final case class Measured(at: Measured.At, took: Measured.Millis) derives CanEqual
@@ -82,6 +117,7 @@ object StorageReport:
     case Database(causes: Problems)
     case Tables(causes: Problems)
     case Listing(causes: Problems)
+    case Unlisted(directory: Root, causes: Problems)
 
   def shown: Vector[Location] = Vector(
     Location.DatabaseCluster,
@@ -116,7 +152,8 @@ object StorageReport:
   def nested(entries: Vector[Entry]): Vector[Entry] =
     entries.zipWithIndex.map { (entry, index) =>
       val parents = entries.zipWithIndex.filter { (other, at) =>
-        at != index && other.root.placing(entry.root) == Root.Placement.Inside &&
+        at != index && entry.gathered.isEmpty && other.gathered.isEmpty &&
+        other.root.placing(entry.root) == Root.Placement.Inside &&
         (entry.root.placing(other.root) == Root.Placement.Apart || at < index)
       }
       val nearest = parents.find((candidate, _) =>
@@ -128,6 +165,7 @@ object StorageReport:
         measurement = entry.measurement,
         volume = entry.volume,
         details = entry.details,
-        within = entry.within.orElse(nearest.map(_._1.store.name))
+        within = entry.within.orElse(nearest.map(_._1.store.name)),
+        gathered = entry.gathered
       )
     }
