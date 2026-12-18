@@ -108,7 +108,8 @@ object StoredGoal:
   type Region = Region.T
   object Region extends Newtype[String, Pure]
   type Budget = Budget.T
-  object Budget extends Newtype[BigDecimal, Pure]
+  object Budget extends Newtype[BigDecimal, Pure]:
+    def capped(asked: Budget): Option[Budget] = Option.when(unwrap(asked) > 0)(asked)
   type Cron = Cron.T
   object Cron extends Newtype[String, Pure]
   type Enabled = Enabled.T
