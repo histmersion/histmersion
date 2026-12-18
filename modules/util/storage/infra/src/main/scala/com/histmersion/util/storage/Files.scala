@@ -39,6 +39,7 @@ sealed trait Files extends Io:
   def deleteEmpty(key: Key): Either[Problems, Unit]
   def exists(key: Key): Boolean
   def list(prefix: Key): Either[Problems, Vector[Key]]
+  def listed(prefix: Key, limit: Files.Count): Either[Problems, Files.Listing]
   def delete(key: Key): Either[Problems, Unit]
   def move(from: Key, to: Key): Either[Problems, Unit]
   def reserve[A](key: Key, pending: Key)(work: Files.Reservation^ ?=> Either[Problems, A]): Either[Problems, A]
@@ -137,6 +138,16 @@ object Files:
   type Version = Version.T
   object Version extends Newtype[String, Pure]:
     private[storage] def of(text: String): Version = carry(text)
+
+  final case class Listing(children: Vector[Key], rest: Listing.Rest) derives CanEqual
+
+  object Listing:
+    enum Rest derives CanEqual:
+      case Complete, Truncated
+
+    private[storage] def bounded(children: Vector[Key], limit: Count): Listing =
+      val bound = Count.rawOf(limit).max(0L).min(Int.MaxValue.toLong).toInt
+      if children.size > bound then Listing(children.take(bound), Rest.Truncated) else Listing(children, Rest.Complete)
 
   final private case class Entry(content: Content, revision: Long)
 
@@ -357,6 +368,22 @@ object Files:
             case None          => Right(children.collect { case Right(name) => prefix / name }.sorted)
         finally names.close()
 
+    def listed(prefix: Key, limit: Count): Either[Problems, Listing] = guarded(prefix):
+      val path = at(prefix)
+      if !Disk.isDirectory(path) then Right(Listing(Vector.empty, Listing.Rest.Complete))
+      else
+        val bound = Count.rawOf(limit).max(0L).min(Long.MaxValue - 1L)
+        val names = Disk.list(path)
+        try
+          val read = names.limit(bound + 1L).iterator.asScala.toVector
+          val children = read
+            .take(bound.min(Int.MaxValue.toLong).toInt)
+            .flatMap(child => Key.parsed(child.getFileName.toString).toOption)
+            .map(name => prefix / name)
+            .sorted
+          Right(Listing(children, if read.size.toLong > bound then Listing.Rest.Truncated else Listing.Rest.Complete))
+        finally names.close()
+
     def delete(key: Key): Either[Problems, Unit] = guarded(key):
       Right(erase(at(key)))
 
@@ -560,6 +587,9 @@ object Files:
           .distinct
           .sorted
       )
+
+    def listed(prefix: Key, limit: Count): Either[Problems, Listing] =
+      list(prefix).map(children => Listing.bounded(children, limit))
 
     def delete(key: Key): Either[Problems, Unit] =
       val full = at(key)

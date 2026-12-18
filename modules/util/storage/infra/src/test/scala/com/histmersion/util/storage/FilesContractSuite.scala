@@ -233,6 +233,32 @@ abstract class FilesContractSuite(twin: String) extends FunSuite:
     assertEquals(store.list(Key("m")), Right(Vector(Key("m/x"), Key("m/y"))))
     assertEquals(store.list(Key("none")), Right(Vector.empty))
 
+  test(s"$twin: a bounded listing answers every child within its limit and says when it stopped short"):
+    val store = files()
+    List(Key("c"), Key("a/x"), Key("b/y/deep")).foreach(key =>
+      assertEquals(store.write(key, Content.utf8("x")), Right(()))
+    )
+    assertEquals(
+      store.listed(Key.Root, Files.Count(3L)),
+      Right(Files.Listing(Vector(Key("a"), Key("b"), Key("c")), Files.Listing.Rest.Complete))
+    )
+    assertEquals(
+      store.listed(Key("b"), Files.Count(5L)),
+      Right(Files.Listing(Vector(Key("b/y")), Files.Listing.Rest.Complete))
+    )
+    val bounded = store.listed(Key.Root, Files.Count(2L)).getOrElse(fail("no bounded listing"))
+    assertEquals(bounded.rest, Files.Listing.Rest.Truncated)
+    assertEquals(bounded.children.size, 2)
+    assert(bounded.children.forall(Vector(Key("a"), Key("b"), Key("c")).contains))
+    assertEquals(
+      store.listed(Key.Root, Files.Count(0L)).map(_.rest),
+      Right(Files.Listing.Rest.Truncated)
+    )
+    assertEquals(
+      store.listed(Key("none"), Files.Count(2L)),
+      Right(Files.Listing(Vector.empty, Files.Listing.Rest.Complete))
+    )
+
   test(s"$twin: delete removes a file or a whole tree, and a missing key is no problem"):
     val store = files()
     assertEquals(store.write(Key("t/a"), Content.utf8("a")), Right(()))
