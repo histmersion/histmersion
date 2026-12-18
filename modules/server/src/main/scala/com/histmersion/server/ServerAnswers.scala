@@ -367,6 +367,20 @@ final class ServerAnswers extends Answers:
         WireProblem.Case("NotJson"),
         ServerAnswers.text(s"value is not a JSON document the store can hold: ${value.shown.take(80)}")
       )
+    case AgentStateControllers.Problem.LongNumber(most) =>
+      ServerAnswers.entry(
+        WireProblem.Group("agentState"),
+        WireProblem.Case("LongNumber"),
+        ServerAnswers.text(
+          s"value holds a number of more than ${most.shown} digits written out in full (agents.state.number-digits)"
+        )
+      )
+    case AgentStateControllers.Problem.TooLarge(most) =>
+      ServerAnswers.entry(
+        WireProblem.Group("agentState"),
+        WireProblem.Case("TooLarge"),
+        ServerAnswers.text(s"value is larger than ${most.shown} bytes as sent or as stored (agents.state.max-bytes)")
+      )
     case QueueControllers.Problem.UnknownList(list) =>
       ServerAnswers.entry(
         WireProblem.Group("queue"),

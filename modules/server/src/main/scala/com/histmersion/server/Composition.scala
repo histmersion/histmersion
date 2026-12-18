@@ -45,6 +45,7 @@ import api.research.articles.ArticleOperations
 import api.research.resolve.ResolveOperations
 import api.settings.SettingsOperations
 import api.settings.instance.{About, Info, InstanceOperations, UiConfig}
+import config.automation.AgentStateConfig
 import config.catalogue.EventsConfig
 import config.data.StorageBudgetsConfig
 import config.library.OcrConfig
@@ -63,7 +64,7 @@ import config.research.ResearchConfig
 import config.settings.Ui
 import config.settings.{Layers, McpConfig}
 import config.storage.StorageConfig
-import domain.automation.agents.{AgentStateControllers, AgentStateHandlers, AgentStateService}
+import domain.automation.agents.{AgentStateControllers, AgentStateHandlers, AgentStateService, Scratch}
 import domain.automation.data.MetaMirror
 import domain.automation.goals.{GoalControllers, GoalHandlers, GoalRecordService, GoalService}
 import domain.automation.subjects.{Approval, OpenWorkService, SubjectService}
@@ -398,6 +399,7 @@ final class Composition(
     val goals: GoalService,
     val goalRecords: GoalRecordService,
     val agentStates: AgentStateService,
+    val agentStateLimits: Live[Scratch.Limits],
     val articleFollower: Article.Rename.Follower,
     val findings: FindingService,
     val citations: CitationService,
@@ -948,7 +950,7 @@ final class Composition(
     )
   )
   lazy val goalHandlers: GoalHandlers = GoalHandlers(goalControllers, authorizer)
-  lazy val agentStateControllers: AgentStateControllers = AgentStateControllers(agentStates)
+  lazy val agentStateControllers: AgentStateControllers = AgentStateControllers(agentStates, agentStateLimits)
   lazy val agentStateHandlers: AgentStateHandlers = AgentStateHandlers(agentStateControllers, authorizer)
   lazy val queueControllers: QueueControllers =
     QueueControllers(queues, goals, AcquisitionQueueItems(worklist, authorizer))
@@ -1413,6 +1415,17 @@ object Composition:
           .map(picked)
           .left
           .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(key)))
+      )(using Hot.Release.nothing, outbound)
+      .map(hot => Live.of(graph, hot))
+
+  def agentStateLimits(graph: Graph[Layers, Http^{}])(using outbound: Http^): Either[Problems, Live[Scratch.Limits]] =
+    graph
+      .node[Scratch.Limits](Plan.Name("agents.state"), Vector.empty, Vector(Plan.Key("histmersion.agents.state")))(
+        building =>
+          AgentStateConfig
+            .settings(building.config.resolved)
+            .left
+            .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.agents.state"))))
       )(using Hot.Release.nothing, outbound)
       .map(hot => Live.of(graph, hot))
 

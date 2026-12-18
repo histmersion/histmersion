@@ -464,6 +464,7 @@ import scala.jdk.CollectionConverters.*
                     listLimit <- Composition.listLimit(graph)
                     noteLength <- Composition.noteLength(graph)
                     mcpLimits <- Composition.mcpLimits(graph)
+                    agentStateLimits <- Composition.agentStateLimits(graph)
                     storageLimits <- Composition.storageLimits(graph)
                     storageBudgets <- Composition.storageBudgets(graph)
                     plugins <- PluginBoot(loader, pluginHost, environment, clock, Ids(clock, SecureRandom()))
@@ -499,7 +500,7 @@ import scala.jdk.CollectionConverters.*
                   yield (
                     listLimit,
                     noteLength,
-                    mcpLimits,
+                    (mcpLimits, agentStateLimits),
                     (storageLimits, storageBudgets),
                     plugins,
                     coreLimits,
@@ -528,7 +529,7 @@ import scala.jdk.CollectionConverters.*
                         (
                           listLimit,
                           noteLength,
-                          mcpLimits,
+                          (mcpLimits, agentStateLimits),
                           (storageLimits, storageBudgets),
                           plugins,
                           coreLimits,
@@ -1268,6 +1269,7 @@ import scala.jdk.CollectionConverters.*
                                 Carried.Site(clock, Ids(clock, SecureRandom()), origin.id)
                               ),
                               agentStates = AgentStateService(transactor, PostgresAgentStateRepository(), clock),
+                              agentStateLimits = agentStateLimits,
                               articleFollower = GoalLinkFollower(GoalService.References(PostgresGoalRepository())),
                               findings = FindingService(
                                 transactor = transactor,

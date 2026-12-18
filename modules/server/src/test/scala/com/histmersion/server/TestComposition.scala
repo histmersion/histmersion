@@ -12,7 +12,7 @@ import config.plugins.PluginHostConfig
 import config.research.ResearchConfig
 import config.settings.{LayeredSettings, Layers, ReferenceConf, Ui}
 import config.storage.StorageConfig
-import domain.automation.agents.AgentStateService
+import domain.automation.agents.{AgentStateService, Scratch}
 import domain.automation.goals.{GoalRecordService, GoalService}
 import domain.automation.subjects.{SubjectService, SubjectState}
 import domain.automation.worklists.QueueService
@@ -459,6 +459,7 @@ final case class TestComposition(
       goals: GoalService = GoalService.InMemory(goalState, goalIdentity, goalSite),
       goalRecords: GoalRecordService = GoalRecordService.InMemory(goalState, goalIdentity, goalSite),
       agentStates: AgentStateService = AgentStateService.InMemory(transactions.cell(Map.empty), TestComposition.clock),
+      agentStateLimits: Scratch.Limits = TestComposition.scratchLimits,
       articleFollower: Article.Rename.Follower = Article.Rename.Follower.none,
       originals: Originals = StoredOriginals(
         originals = Files.inMemory(Location.IngestOriginals),
@@ -783,6 +784,7 @@ final case class TestComposition(
       goals = goals,
       goalRecords = goalRecords,
       agentStates = agentStates,
+      agentStateLimits = Live.fixed(agentStateLimits),
       articleFollower = articleFollower,
       findings = findings,
       citations = citations,
@@ -902,6 +904,8 @@ final case class TestComposition(
       .fold(problem => throw AssertionError(problem.toString), identity)
 
 object TestComposition:
+  def scratchLimits: Scratch.Limits = Scratch.Limits(Scratch.Digits(1000), Scratch.Bytes(1048576))
+
   def merges(config: Config, backups: BackupWiring^): MergeWiring =
     val settings = HistoryConfig.read(config).fold(error => throw AssertionError(error.toString), identity)
     val memory = SharedMemory()

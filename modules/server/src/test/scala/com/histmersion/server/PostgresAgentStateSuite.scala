@@ -6,7 +6,7 @@ import util.database.{Instance, TestDatabase}
 
 import scala.concurrent.duration.Duration
 
-final class PostgresAgentStateSuite extends AgentStateContract:
+final class PostgresAgentStateSuite extends AgentStateServiceContract:
   override def munitTimeout: Duration = Duration(5, "min")
 
   protected def withStates[A](use: AgentStateService => A): A =

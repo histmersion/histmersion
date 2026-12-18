@@ -54,6 +54,8 @@ final class SettingsContractSuite extends FunSuite:
     "histmersion.cli.follow-failed-polls",
     "histmersion.periods.min-year",
     "histmersion.periods.max-year",
+    "histmersion.agents.state.number-digits",
+    "histmersion.agents.state.max-bytes",
     "histmersion.basemap.fetch-hosts",
     "histmersion.basemap.sampling.max-pixels",
     "histmersion.basemap.sampling.decoded-cache-entries",
