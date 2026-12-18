@@ -1,7 +1,7 @@
 package com.histmersion
 package domain.automation.workflows
 
-import domain.automation.agents.{AgentDefinition, AgentRole, AgentRoster, AnsweringTool, Tool, ToolName}
+import domain.automation.agents.{AgentDefinition, AgentRole, AgentRoster, AgentTool, AnsweringTool, ToolName}
 
 import munit.FunSuite
 
@@ -60,7 +60,7 @@ final class WorkflowsSuite extends FunSuite:
 
   private def changed(
       workflows: Vector[WorkflowDefinition] = contributions.workflows,
-      tools: Vector[Tool.Contribution] = contributions.tools,
+      tools: Vector[AgentTool.Contribution] = contributions.tools,
       definitions: Vector[AgentDefinition[?]] = contributions.definitions,
       managerKinds: Vector[ManagerKindDefinition] = contributions.managerKinds,
       objectives: Vector[ObjectiveProgress] = contributions.objectives,
@@ -175,24 +175,24 @@ final class WorkflowsSuite extends FunSuite:
 
   test("only the engine mints a tool grant, and a grant opens only its own tools"):
     val forged = compileErrors(
-      "Tool.Grant[Tool.GetSource](domain.automation.subjects.AgentRun.Step(domain.automation.subjects.AgentRun.Id(\"r\"), domain.automation.subjects.AgentRun.Step.Name(\"s\")))"
+      "AgentTool.Grant[AgentTool.GetSource](domain.automation.subjects.AgentRun.Step(domain.automation.subjects.AgentRun.Id(\"r\"), domain.automation.subjects.AgentRun.Step.Name(\"s\")))"
     )
     assert(forged.contains("Grant"), forged)
-    val getSource = AnsweringTool[Tool.GetSource](Tool.Contribution.Answer("read"), Set.empty)
+    val getSource = AnsweringTool[AgentTool.GetSource](AgentTool.Contribution.Answer("read"), Set.empty)
     val allowed = compileErrors(
-      "def allowed(using Tool.Grant[Tool.All[(Tool.Search, Tool.GetSource)]]) = getSource.call(Tool.Contribution.Arguments(\"{}\"))"
+      "def allowed(using AgentTool.Grant[AgentTool.All[(AgentTool.Search, AgentTool.GetSource)]]) = getSource.call(AgentTool.Contribution.Arguments(\"{}\"))"
     )
     assertEquals(allowed, "")
     assertEquals(getSource.name, ToolName("get_source"))
     val wrongRole = compileErrors(
-      "def wrong(using Tool.Grant[Tool.All[(Tool.Search, Tool.Facets)]]) = getSource.call(Tool.Contribution.Arguments(\"{}\"))"
+      "def wrong(using AgentTool.Grant[AgentTool.All[(AgentTool.Search, AgentTool.Facets)]]) = getSource.call(AgentTool.Contribution.Arguments(\"{}\"))"
     )
     assert(wrongRole.contains("Grant"), wrongRole)
-    val ungranted = compileErrors("getSource.call(Tool.Contribution.Arguments(\"{}\"))")
+    val ungranted = compileErrors("getSource.call(AgentTool.Contribution.Arguments(\"{}\"))")
     assert(ungranted.contains("Grant"), ungranted)
 
   test("a tool grant is no write permission"):
     val write = compileErrors(
-      "def write(using domain.kernel.grant.Granted.LibraryWrite): Unit = (); def tool(using Tool.Grant[Tool.GetSource]): Unit = write"
+      "def write(using domain.kernel.grant.Granted.LibraryWrite): Unit = (); def tool(using AgentTool.Grant[AgentTool.GetSource]): Unit = write"
     )
     assert(write.contains("LibraryWrite"), write)

@@ -1,11 +1,11 @@
 package com.histmersion
 package domain.automation.workflows
 
-import domain.automation.agents.{AgentDefinition, Tool}
+import domain.automation.agents.{AgentDefinition, AgentTool}
 
 final case class Contributions(
     workflows: Vector[WorkflowDefinition],
-    tools: Vector[Tool.Contribution],
+    tools: Vector[AgentTool.Contribution],
     definitions: Vector[AgentDefinition[?]],
     managerKinds: Vector[ManagerKindDefinition],
     objectives: Vector[ObjectiveProgress],
