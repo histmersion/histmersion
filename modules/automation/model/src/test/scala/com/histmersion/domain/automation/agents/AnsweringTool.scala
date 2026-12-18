@@ -3,28 +3,36 @@ package domain.automation.agents
 
 import domain.kernel.problem.Problems
 
-final class AnsweringTool[T <: Tool](answer: Tool.Contribution.Answer, val reads: Set[Tool.Contribution.Read])(using
-    Tool.Named[T]
-) extends Tool.Contribution.Of[T]:
-  def description: Tool.Contribution.Description = Tool.Contribution.Description("answers one fixed text")
-  def inputSchema: Tool.Contribution.Schema = Tool.Contribution.Schema("{\"type\":\"object\"}")
-  def call(arguments: Tool.Contribution.Arguments)(using Tool.Grant[T]): Either[Problems, Tool.Contribution.Answer] =
+final class AnsweringTool[T <: AgentTool](
+    answer: AgentTool.Contribution.Answer,
+    val reads: Set[AgentTool.Contribution.Read]
+)(using
+    AgentTool.Named[T]
+) extends AgentTool.Contribution.Of[T]:
+  def description: AgentTool.Contribution.Description = AgentTool.Contribution.Description("answers one fixed text")
+  def inputSchema: AgentTool.Contribution.Schema = AgentTool.Contribution.Schema("{\"type\":\"object\"}")
+  def call(arguments: AgentTool.Contribution.Arguments)(using
+      AgentTool.Grant[T]
+  ): Either[Problems, AgentTool.Contribution.Answer] =
     Right(answer)
 
 object AnsweringTool:
-  private def library = Set(Tool.Contribution.Read.Library)
-  private def research = Set(Tool.Contribution.Read.Research)
+  private def library = Set(AgentTool.Contribution.Read.Library)
+  private def research = Set(AgentTool.Contribution.Read.Research)
 
-  def contributed: Vector[Tool.Contribution] =
+  def contributed: Vector[AgentTool.Contribution] =
     Vector(
-      AnsweringTool[Tool.GetSource](Tool.Contribution.Answer("get_source answered"), library),
-      AnsweringTool[Tool.Passages](Tool.Contribution.Answer("passages answered"), library),
-      AnsweringTool[Tool.Search](Tool.Contribution.Answer("search answered"), library),
-      AnsweringTool[Tool.Facets](Tool.Contribution.Answer("facets answered"), library),
-      AnsweringTool[Tool.Neighbors](Tool.Contribution.Answer("neighbors answered"), library),
-      AnsweringTool[Tool.Query](Tool.Contribution.Answer("query answered"), library),
-      AnsweringTool[Tool.GetArticle](Tool.Contribution.Answer("get_article answered"), research),
-      AnsweringTool[Tool.Followups](Tool.Contribution.Answer("followups answered"), library),
-      AnsweringTool[Tool.CheckEdits](Tool.Contribution.Answer("check_edits answered"), research),
-      AnsweringTool[Tool.ArticleCoverage](Tool.Contribution.Answer("article_coverage answered"), library ++ research)
+      AnsweringTool[AgentTool.GetSource](AgentTool.Contribution.Answer("get_source answered"), library),
+      AnsweringTool[AgentTool.Passages](AgentTool.Contribution.Answer("passages answered"), library),
+      AnsweringTool[AgentTool.Search](AgentTool.Contribution.Answer("search answered"), library),
+      AnsweringTool[AgentTool.Facets](AgentTool.Contribution.Answer("facets answered"), library),
+      AnsweringTool[AgentTool.Neighbors](AgentTool.Contribution.Answer("neighbors answered"), library),
+      AnsweringTool[AgentTool.Query](AgentTool.Contribution.Answer("query answered"), library),
+      AnsweringTool[AgentTool.GetArticle](AgentTool.Contribution.Answer("get_article answered"), research),
+      AnsweringTool[AgentTool.Followups](AgentTool.Contribution.Answer("followups answered"), library),
+      AnsweringTool[AgentTool.CheckEdits](AgentTool.Contribution.Answer("check_edits answered"), research),
+      AnsweringTool[AgentTool.ArticleCoverage](
+        AgentTool.Contribution.Answer("article_coverage answered"),
+        library ++ research
+      )
     )

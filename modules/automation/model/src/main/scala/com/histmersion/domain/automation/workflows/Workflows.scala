@@ -1,13 +1,13 @@
 package com.histmersion
 package domain.automation.workflows
 
-import domain.automation.agents.{AgentDefinition, AgentRole, AgentRoster, Tool, ToolName}
+import domain.automation.agents.{AgentDefinition, AgentRole, AgentRoster, AgentTool, ToolName}
 import domain.kernel.problem.{Outcome, Problem, Problems}
 import util.nonempty.NonEmptyVector
 
 final class Workflows private (contributions: Contributions):
   def definitions: Vector[WorkflowDefinition] = contributions.workflows
-  def tools: Vector[Tool.Contribution] = contributions.tools
+  def tools: Vector[AgentTool.Contribution] = contributions.tools
   def agents: Vector[AgentDefinition[?]] = contributions.definitions
   def managerKinds: Vector[ManagerKindDefinition] = contributions.managerKinds
   def objectives: Vector[ObjectiveProgress] = contributions.objectives
