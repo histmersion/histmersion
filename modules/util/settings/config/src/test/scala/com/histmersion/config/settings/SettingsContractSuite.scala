@@ -55,6 +55,7 @@ final class SettingsContractSuite extends FunSuite:
     "histmersion.periods.min-year",
     "histmersion.periods.max-year",
     "histmersion.agents.runtimes.plugin-homepage",
+    "histmersion.agents.runtimes.plugin-author",
     "histmersion.agents.runtimes.opencode-schema",
     "histmersion.agents.state.number-digits",
     "histmersion.agents.state.max-bytes",

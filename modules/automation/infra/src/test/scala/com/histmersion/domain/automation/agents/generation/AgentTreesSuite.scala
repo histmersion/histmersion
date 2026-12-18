@@ -13,15 +13,26 @@ import java.time.{Clock, Instant, ZoneOffset}
 final class AgentTreesSuite extends FunSuite:
   import AgentTreesSuite.*
 
-  test("agent-trees.txt: every generated file of every runtime equals master's byte for byte, on master's inputs"):
+  test(
+    "agent-trees.txt: on master's inputs only the manifests naming the plugin author and the hashes listing them differ"
+  ):
     val written = generatedLines(canonical(masterDevelopmentSkill))
-    assertEquals(written, answer)
+    assertEquals(written.size, answer.size)
+    val changed = written.zip(answer).collect { case (next, frozen) if next != frozen => label(frozen) }
+    assertEquals(changed, authorManifests :+ "manifest.json")
+    assertEquals(written.zip(answer).map((next, _) => label(next)), answer.map(label))
 
   test("agent-trees.txt: next's histmersion-dev skill changes only the definitions hash and the files it reaches"):
     val written = generatedLines(canonical(checkoutSkill))
     assertEquals(written.size, answer.size)
     val changed = written.zip(answer).collect { case (next, frozen) if next != frozen => label(frozen) }
     assertEquals(changed, movedToolchain)
+
+  test("the configured plugin author names the plugin manifests' author and the marketplace's owner"):
+    val tree = generated(canonical(checkoutSkill), AgentRuntime.generated)
+    val manifests = tree.files.filter(file => authorManifests.contains(file.path.text))
+    assertEquals(manifests.map(_.path.text).sorted, authorManifests)
+    manifests.foreach(file => assert(file.text.written.contains("\"name\": \"Histmersion\""), file.path.text))
 
   test("each definition's tools.histmersion and model-role equal its typed AgentDefinition"):
     val written = canonical(checkoutSkill).definitions
@@ -137,6 +148,7 @@ object AgentTreesSuite:
       codexToolOutputTokens = AgentGeneration.Tokens(6000),
       codexBase = AgentGeneration.CodexBase.Lean,
       homepage = AgentGeneration.Url("https://github.com/histmersion/histmersion"),
+      author = AgentGeneration.Author("Histmersion"),
       opencodeSchema = AgentGeneration.Url("https://opencode.ai/config.json")
     )
 
@@ -149,6 +161,13 @@ object AgentTreesSuite:
     read(Key("modules/server/src/test/resources/oracle/m9/frozen/automation/agent-trees.txt")).linesIterator.toVector
 
   private def label(line: String): String = line.takeWhile(_ != '\t')
+
+  private def authorManifests: Vector[String] =
+    Vector(
+      "claude-code/.claude-plugin/marketplace.json",
+      "claude-code/headless/.claude-plugin/plugin.json",
+      "claude-code/histmersion/.claude-plugin/plugin.json"
+    )
 
   private def movedToolchain: Vector[String] =
     Vector(

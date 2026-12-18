@@ -3,7 +3,7 @@
   "description": "Query and enrich the Histmersion research corpus (comparative mythology, folklore, Bronze-Age history, Indo-European origins) over MCP and the histmersion CLI, instead of grepping markdown files.",
   "version": "0.3.0",
   "author": {
-    "name": "Mateusz Kubuszok"
+    "name": "Histmersion"
   },
   "homepage": "https://github.com/histmersion/histmersion",
   "keywords": [

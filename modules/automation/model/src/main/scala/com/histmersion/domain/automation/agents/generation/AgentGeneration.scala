@@ -14,6 +14,7 @@ final case class AgentGeneration(
     codexToolOutputTokens: AgentGeneration.Tokens,
     codexBase: AgentGeneration.CodexBase,
     homepage: AgentGeneration.Url,
+    author: AgentGeneration.Author,
     opencodeSchema: AgentGeneration.Url
 )
 
@@ -29,6 +30,7 @@ object AgentGeneration:
       codexToolOutputTokens: Tokens,
       codexBase: CodexBase,
       homepage: Url,
+      author: Author,
       opencodeSchema: Url
   ): AgentGeneration =
     val public = at.publicUrl.text.stripSuffix("/")
@@ -42,6 +44,7 @@ object AgentGeneration:
       codexToolOutputTokens = codexToolOutputTokens,
       codexBase = codexBase,
       homepage = homepage,
+      author = author,
       opencodeSchema = opencodeSchema
     )
 
@@ -49,6 +52,10 @@ object AgentGeneration:
   object Url extends Newtype[String, Pure]:
     private[AgentGeneration] def of(raw: String): Url = carry(raw)
     extension (url: Url) private[generation] def text: String = unwrap(url)
+
+  type Author = Author.T
+  object Author extends Newtype[String, Pure]:
+    extension (author: Author) private[generation] def text: String = unwrap(author)
 
   type Tokens = Tokens.T
   object Tokens extends Newtype[Int, Pure]:
