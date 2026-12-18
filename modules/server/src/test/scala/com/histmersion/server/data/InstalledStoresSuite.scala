@@ -6,6 +6,7 @@ import util.data.registry.Contribution
 import util.data.storage.StorageReports
 import util.storage.{Location, Root}
 
+import hearth.kindlings.optics.syntax.*
 import munit.FunSuite
 
 final class InstalledStoresSuite extends FunSuite:
@@ -31,6 +32,35 @@ final class InstalledStoresSuite extends FunSuite:
         Location.AgentHomes -> Root("/data/agents"),
         Location.CodexSessions -> Root("/data/agents/codex/home")
       )
+    )
+
+  test("the served stores keep master's order and measure the whole logs directory, corpus only when set"):
+    val roots = InstalledStores.Roots(data = Root("/data"), bundle = None, agents = Root(""), codex = Root(""))
+    val stores = InstalledStores.Served(
+      backups = Root("/b"),
+      originals = Root("/o"),
+      spool = Root("/s"),
+      bundles = Root("/x"),
+      basemap = Root("/m"),
+      logs = Root("/data/logs"),
+      corpus = None,
+      roots = roots,
+      gazetteer = Vector(StorageReports.Target(Location.GazetteerFolder, Root("/data/gazetteer")))
+    )
+    assertEquals(
+      placed(InstalledStores.served(stores)),
+      Vector(
+        Location.Backups -> Root("/b"),
+        Location.IngestOriginals -> Root("/o"),
+        Location.Spool -> Root("/s"),
+        Location.Bundles -> Root("/x"),
+        Location.Basemap -> Root("/m"),
+        Location.Logs -> Root("/data/logs")
+      ) ++ placed(InstalledStores.targets(roots)) :+ (Location.GazetteerFolder -> Root("/data/gazetteer"))
+    )
+    assertEquals(
+      placed(InstalledStores.served(stores.modify(_.corpus).setTo(Some(Root("/corpus"))))).lift(6),
+      Some(Location.CorpusFolder -> Root("/corpus"))
     )
 
   test("without a bundle no cluster or install is shown, and configured agent and Codex homes win"):

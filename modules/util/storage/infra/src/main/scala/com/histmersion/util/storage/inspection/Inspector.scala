@@ -20,8 +20,6 @@ final class Inspector private (
     root: Path,
     budget: Inspector.Budget
 ) extends Io:
-  def where: Root = Root.of(root.toString)
-
   private def take(): Boolean = budget.take()
 
   private def guarded[A](key: Key)(body: => Either[Problems, A]): Either[Problems, A] =

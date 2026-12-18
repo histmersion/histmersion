@@ -399,9 +399,13 @@ import scala.jdk.CollectionConverters.*
         )
         .left
         .map(_.toString)
-      storedRoots = InstalledStores.targets(
-        InstalledStores.Roots(data = dataHome, bundle = runtime.map(_.home), agents = agentRuntimes, codex = codexHome)
-      ) ++ gazetteerRoots.targets(dataHome)
+      installedRoots = InstalledStores.Roots(
+        data = dataHome,
+        bundle = runtime.map(_.home),
+        agents = agentRuntimes,
+        codex = codexHome
+      )
+      gazetteerTargets = gazetteerRoots.targets(dataHome)
     yield Database.open(database, Instance.Holder("histmersion-server")) { opened =>
       opened.holding {
         val logIds = Ids(clock, SecureRandom())
@@ -1087,22 +1091,19 @@ import scala.jdk.CollectionConverters.*
                               ),
                               storageReports = FileStorageReports(
                                 Composition.dataRegistry,
-                                Vector(
-                                  StorageReports.Target(Location.Backups, backupSettings.backups.current.directory),
-                                  StorageReports.Target(
-                                    Location.IngestOriginals,
-                                    runtime.fold(ingest.converter.spoolDir)(_.data / Key("uploads"))
-                                  ),
-                                  StorageReports.Target(
-                                    Location.Spool,
-                                    ingest.acquire.spoolDir.orElse(fallbackSpool)
-                                  ),
-                                  StorageReports.Target(Location.Bundles, bundleSettings.current.directory),
-                                  StorageReports.Target(Location.Basemap, basemapRoot),
-                                  StorageReports.Target(Location.Logs, recording.dir, Some(InstalledStores.logs))
-                                ) ++
-                                  ingest.corpus.dir.specified.map(StorageReports.Target(Location.CorpusFolder, _)) ++
-                                  storedRoots,
+                                InstalledStores.served(
+                                  InstalledStores.Served(
+                                    backups = backupSettings.backups.current.directory,
+                                    originals = runtime.fold(ingest.converter.spoolDir)(_.data / Key("uploads")),
+                                    spool = ingest.acquire.spoolDir.orElse(fallbackSpool),
+                                    bundles = bundleSettings.current.directory,
+                                    basemap = basemapRoot,
+                                    logs = runtime.fold(fallbackData)(_.data) / Key("logs"),
+                                    corpus = ingest.corpus.dir.specified,
+                                    roots = installedRoots,
+                                    gazetteer = gazetteerTargets
+                                  )
+                                ),
                                 StorageReports.Discovery(caches = Some(cacheRoot), data = Some(dataHome)),
                                 storageLimits,
                                 clock

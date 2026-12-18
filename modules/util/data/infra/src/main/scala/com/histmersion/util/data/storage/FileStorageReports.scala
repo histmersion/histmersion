@@ -70,7 +70,7 @@ final class FileStorageReports(
     Inspector.sharing(Location.CacheDirectory, root, budget) match
       case Left(causes)     => Found.unlisted(root, causes)
       case Right(inspector) =>
-        listed(Location.CacheDirectory, inspector.where, covering, limit).flatMap(found =>
+        listed(Location.CacheDirectory, root, covering, limit).flatMap(found =>
           inspector.volume.map(volume => found -> volume)
         ) match
           case Left(causes)                 => Found.unlisted(root, causes)
@@ -80,9 +80,7 @@ final class FileStorageReports(
               val store = StorageReport.cached(name)
               inspector
                 .measure(name)
-                .map(measurement =>
-                  StorageReport.Entry(store, inspector.where / name, measurement, volume, Vector.empty, None)
-                )
+                .map(measurement => StorageReport.Entry(store, root / name, measurement, volume, Vector.empty, None))
                 .left
                 .map(StorageReport.Problem.Unavailable(store.name, _))
             })
@@ -92,7 +90,7 @@ final class FileStorageReports(
     Inspector.sharing(Location.DataDirectory, root, budget) match
       case Left(causes)     => Found.unlisted(root, causes)
       case Right(inspector) =>
-        listed(Location.DataDirectory, inspector.where, covering, limit).flatMap(found =>
+        listed(Location.DataDirectory, root, covering, limit).flatMap(found =>
           inspector.volume.map(volume => found -> volume)
         ) match
           case Left(causes)                                         => Found.unlisted(root, causes)
@@ -105,7 +103,7 @@ final class FileStorageReports(
                 Right(
                   StorageReport.Entry(
                     store,
-                    inspector.where,
+                    root,
                     Measurement.total(measured.collect { case Right(measurement) => measurement }),
                     volume,
                     Vector.empty,
@@ -125,7 +123,7 @@ final class FileStorageReports(
       measurement <- inspector.measure(Key.Root)
       volume <- inspector.volume
       details <- described(inspector, store)
-    yield StorageReport.Entry(store, inspector.where, measurement, volume, details, None)
+    yield StorageReport.Entry(store, target.root, measurement, volume, details, None)
 
   private def described(
       inspector: Inspector,

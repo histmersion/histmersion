@@ -50,6 +50,29 @@ object InstalledStores:
 
   final case class Roots(data: Root, bundle: Option[Root], agents: Root, codex: Root) derives CanEqual
 
+  final case class Served(
+      backups: Root,
+      originals: Root,
+      spool: Root,
+      bundles: Root,
+      basemap: Root,
+      logs: Root,
+      corpus: Option[Root],
+      roots: Roots,
+      gazetteer: Vector[StorageReports.Target]
+  )
+
+  def served(stores: Served): Vector[StorageReports.Target] =
+    Vector(
+      StorageReports.Target(Location.Backups, stores.backups),
+      StorageReports.Target(Location.IngestOriginals, stores.originals),
+      StorageReports.Target(Location.Spool, stores.spool),
+      StorageReports.Target(Location.Bundles, stores.bundles),
+      StorageReports.Target(Location.Basemap, stores.basemap),
+      StorageReports.Target(Location.Logs, stores.logs, Some(logs))
+    ) ++ stores.corpus.map(StorageReports.Target(Location.CorpusFolder, _)) ++ targets(stores.roots) ++
+      stores.gazetteer
+
   def targets(roots: Roots): Vector[StorageReports.Target] =
     val agentHomes = roots.agents.orElse(roots.data / Key("agents"))
     roots.bundle.toVector.flatMap(home =>
