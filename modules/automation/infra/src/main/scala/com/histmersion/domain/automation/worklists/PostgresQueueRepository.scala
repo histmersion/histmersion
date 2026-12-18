@@ -32,6 +32,35 @@ final class PostgresQueueRepository extends QueueService.Repository:
   def listed(list: QueueItem.List)(using ReadTx): Either[Problems, Vector[QueueItem]] =
     parsed(sql"${QueueRecordRow.selected} WHERE list = ${list.wire} ORDER BY id")
 
+  def scoped(list: QueueItem.List, scope: QueueItem.Scope)(using ReadTx): Either[Problems, Vector[QueueItem]] =
+    val within = scope match
+      case QueueItem.Scope.Listed(QueueItem.Breadth.All)  => sql"TRUE"
+      case QueueItem.Scope.Listed(QueueItem.Breadth.Open) => sql"status = ${QueueItem.Status.Open.wire}"
+      case QueueItem.Scope.ForGoal(goal, linked, breadth) =>
+        val open = breadth match
+          case QueueItem.Breadth.All  => sql"TRUE"
+          case QueueItem.Breadth.Open => sql"status = ${QueueItem.Status.Open.wire}"
+        sql"""status <> ${QueueItem.Status.Note.wire} AND $open
+          AND (goal_slug = $goal OR id::text = ANY($linked::text[]))"""
+      case QueueItem.Scope.ForJob(job) =>
+        sql"status <> ${QueueItem.Status.Note.wire} AND (created_job = $job OR closed_job = $job)"
+    parsed(sql"${QueueRecordRow.selected} WHERE list = ${list.wire} AND $within ORDER BY id")
+
+  def located(id: QueueItem.Id)(using WriteTx): Either[Problems, Option[QueueItem]] =
+    parsed(sql"${QueueRecordRow.selected} WHERE id = $id ORDER BY id FOR UPDATE").map(_.headOption)
+
+  def changed(value: QueueItem)(using WriteTx): Either[Problems, Unit] =
+    val count =
+      sql"""UPDATE queue_items SET text = ${value.text}, topic = ${value.topic}, status = ${value.status.wire},
+        reason = ${value.reason}, goal_slug = ${value.goal}, closed_job = ${value.closedJob},
+        actor = ${value.actor.map(_.wire)}, done_at = ${value.doneAt}, updated_at = ${value.mark.updated}
+        WHERE id = ${value.id}""".update.written
+    Either.cond(count == 1, (), NonEmptyVector.one(QueueItem.Refused.Missing(value.id)))
+
+  def deleted(id: QueueItem.Id)(using WriteTx): Either[Problems, Unit] =
+    val count = sql"DELETE FROM queue_items WHERE id = $id".update.written
+    Either.cond(count == 1, (), NonEmptyVector.one(QueueItem.Refused.Missing(id)))
+
   def cleared(list: QueueItem.List)(using WriteTx): Either[Problems, Vector[QueueItem.Id]] =
     sql"DELETE FROM queue_items WHERE list = ${list.wire} RETURNING id".query[QueueItem.Id].rows.map(_.sorted)
 

@@ -21,6 +21,10 @@ trait QueueService:
   def put(value: QueueItem, expected: Option[Bundle.Time])(using Creator): Either[Problems, Unit]
   def remove(uid: Id[Record], expected: Bundle.Time)(using Creator): Either[Problems, Unit]
   def listed(list: QueueItem.List): Either[Problems, Vector[QueueItem]]
+  def scoped(list: QueueItem.List, scope: QueueItem.Scope): Either[Problems, Vector[QueueItem]]
+  def addition(value: QueueItem.Addition)(using Creator): Either[Problems, QueueItem]
+  def patched(id: QueueItem.Id, patch: QueueItem.Patch)(using Creator): Either[Problems, QueueItem]
+  def removed(id: QueueItem.Id)(using Creator): Either[Problems, QueueItem]
   def replace(file: QueueFile, mode: QueueFile.Mode)(using
       Granted.ResearchWrite,
       Creator
@@ -36,6 +40,10 @@ object QueueService:
     def put(value: QueueItem, expected: Option[Bundle.Time])(using WriteTx): Either[Problems, Unit]
     def remove(uid: Id[Record], expected: Bundle.Time)(using WriteTx): Either[Problems, Unit]
     def mentioning(needles: Vector[QueueItem.Needle])(using ReadTx): Either[Problems, Vector[QueueItem]]
+    def scoped(list: QueueItem.List, scope: QueueItem.Scope)(using ReadTx): Either[Problems, Vector[QueueItem]]
+    def located(id: QueueItem.Id)(using WriteTx): Either[Problems, Option[QueueItem]]
+    def changed(value: QueueItem)(using WriteTx): Either[Problems, Unit]
+    def deleted(id: QueueItem.Id)(using WriteTx): Either[Problems, Unit]
 
   trait Worklog:
     def mentioning(needles: Vector[QueueItem.Needle])(using ReadTx): Either[Problems, Vector[QueueItem]]
@@ -58,6 +66,8 @@ object QueueService:
       items
         .filter(item => item.status != QueueItem.Status.Note && needles.exists(QueueItem.Needle.in(item)))
         .sortBy(_.id)
+
+  private def missing(id: QueueItem.Id): Problems = NonEmptyVector.one(QueueItem.Refused.Missing(id))
 
   def apply(transactor: Transactor, repository: Repository, site: Carried.Site): QueueService =
     Implementation(transactor, repository, site)
@@ -103,6 +113,28 @@ object QueueService:
     def remove(uid: Id[Record], expected: Bundle.Time)(using Creator): Either[Problems, Unit] =
       transactor.write(repository.remove(uid, expected))
     def listed(list: QueueItem.List): Either[Problems, Vector[QueueItem]] = transactor.read(repository.listed(list))
+    def scoped(list: QueueItem.List, scope: QueueItem.Scope): Either[Problems, Vector[QueueItem]] =
+      transactor.read(repository.scoped(list, scope))
+    def addition(value: QueueItem.Addition)(using creator: Creator): Either[Problems, QueueItem] =
+      val mark = site.fresh(QueueItem.queuedBy(creator))
+      QueueItem
+        .added(QueueItem.Id(0), mark, value, site.clock)
+        .flatMap(row => transactor.write(repository.insert(row)))
+    def patched(id: QueueItem.Id, patch: QueueItem.Patch)(using Creator): Either[Problems, QueueItem] =
+      transactor.write {
+        for
+          held <- repository.located(id).flatMap(_.toRight(missing(id)))
+          next <- QueueItem.patched(held, patch, Bundle.Time.now(site.clock))
+          _ <- repository.changed(next)
+        yield next
+      }
+    def removed(id: QueueItem.Id)(using Creator): Either[Problems, QueueItem] =
+      transactor.write {
+        for
+          held <- repository.located(id).flatMap(_.toRight(missing(id)))
+          _ <- repository.deleted(id)
+        yield held
+      }
     def replace(file: QueueFile, mode: QueueFile.Mode)(using
         Granted.ResearchWrite,
         Creator
@@ -154,6 +186,35 @@ object QueueService:
     )
     def listed(list: QueueItem.List): Either[Problems, Vector[QueueItem]] =
       Right(state.get().filter(_.list == list).sortBy(_.id))
+    def scoped(list: QueueItem.List, scope: QueueItem.Scope): Either[Problems, Vector[QueueItem]] =
+      Right(state.get().filter(item => item.list == list && QueueItem.Scope.holds(scope)(item)).sortBy(_.id))
+    def addition(value: QueueItem.Addition)(using creator: Creator): Either[Problems, QueueItem] = state.atomically {
+      val mark = site.fresh(QueueItem.queuedBy(creator))
+      QueueItem.added(sequence.get(), mark, value, site.clock).map { row =>
+        val _ = sequence.getAndUpdate(QueueItem.Id.advance)
+        val _ = state.updateAndGet(_ :+ row)
+        row
+      }
+    }
+    def patched(id: QueueItem.Id, patch: QueueItem.Patch)(using Creator): Either[Problems, QueueItem] =
+      state.atomically {
+        for
+          held <- state.get().find(_.id == id).toRight(missing(id))
+          next <- QueueItem.patched(held, patch, Bundle.Time.now(site.clock))
+        yield
+          val _ = state.updateAndGet(_.map(row => if row.id == id then next else row))
+          next
+      }
+    def removed(id: QueueItem.Id)(using Creator): Either[Problems, QueueItem] = state.atomically {
+      state
+        .get()
+        .find(_.id == id)
+        .toRight(missing(id))
+        .map { held =>
+          val _ = state.updateAndGet(_.filterNot(_.id == id))
+          held
+        }
+    }
     def replace(file: QueueFile, mode: QueueFile.Mode)(using
         Granted.ResearchWrite,
         Creator
