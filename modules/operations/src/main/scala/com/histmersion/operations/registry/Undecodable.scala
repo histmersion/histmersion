@@ -1,15 +1,17 @@
-package com.histmersion.operations.registry
+package com.histmersion
+package operations.registry
 
-import com.histmersion.domain.kernel.problem.{Outcome, Problem, Problems}
-import com.histmersion.kernel.Newtype
-import com.histmersion.kernel.boundary.json.Undeclared
-import com.histmersion.util.nonempty.NonEmptyVector
+import domain.kernel.problem.{Outcome, Problem, Problems}
+import kernel.Newtype
+import kernel.boundary.json.Undeclared
+import util.nonempty.NonEmptyVector
+
 import io.github.iltotore.iron.constraint.any.Pure
 import sttp.capabilities.StreamMaxLengthExceededException
+import sttp.tapir.{DecodeResult, EndpointInput, EndpointIO, ValidationError, Validator}
 import sttp.tapir.DecodeResult.Error.JsonDecodeException
 import sttp.tapir.server.interceptor.DecodeFailureContext
 import sttp.tapir.server.interceptor.decodefailure.DefaultDecodeFailureHandler
-import sttp.tapir.{DecodeResult, EndpointInput, EndpointIO, ValidationError, Validator}
 
 final case class Undecodable(input: Undecodable.Input, failure: Undecodable.Failure) extends Problem derives CanEqual:
   def outcome: Outcome = Outcome.Usage
@@ -31,6 +33,7 @@ object Undecodable:
   type Sent = Sent.T
   object Sent extends Newtype[String, Pure]:
     private[Undecodable] def of(value: Any): Sent = carry(String.valueOf(value))
+    private[registry] def said(text: String): Sent = carry(text)
 
     private[Undecodable] def from(context: DecodeFailureContext): Option[Sent] = context.failingInput match
       case EndpointInput.Query(name, _, _, _) =>
