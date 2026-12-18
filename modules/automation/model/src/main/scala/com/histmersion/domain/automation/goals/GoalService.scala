@@ -33,6 +33,19 @@ object GoalService:
       .find(_.alias == slug)
       .flatMap(alias => state.goals.find(_.mark.uid == alias.goalUid))
       .fold(slug)(_.goal.slug)
+    def located(state: State, slug: Goal.Slug): Option[StoredGoal] =
+      val current = canonical(state, slug)
+      state.goals.find(_.goal.slug == current)
+
+    def parent(state: State, goal: StoredGoal): Option[Goal.Slug] =
+      goal.parentUid.flatMap(uid => state.goals.find(_.mark.uid == uid)).map(_.goal.slug)
+
+    def children(state: State, goal: StoredGoal): Vector[StoredGoal] =
+      state.goals.filter(_.parentUid.contains(goal.mark.uid)).sortBy(_.goal.slug)(using Goal.Slug.listed)
+
+    def listed(state: State, status: Option[Goal.Status]): Vector[StoredGoal] =
+      state.goals.filter(goal => status.forall(_ == goal.goal.status)).sortBy(_.goal.slug)(using Goal.Slug.listed)
+
     def ordered(value: State): State = State(
       value.goals.map(StoredGoal.ordered).sortWith((a, b) => a.mark.uid.precedes(b.mark.uid)),
       value.aliases.sortBy(_.alias)(using Goal.Slug.listed)
@@ -59,6 +72,13 @@ object GoalService:
     def followed(kind: Goal.Link.Kind, from: Subject, to: Subject)(using
         WriteTx
     ): Either[Problems, Vector[Goal.Link]]
+    def link(uid: Id[Record], link: StoredGoal.Link, at: Bundle.Time)(using WriteTx, Creator): Either[Problems, Unit]
+    def unlink(uid: Id[Record], kind: Goal.Link.Kind, ref: Subject, at: Bundle.Time)(using
+        WriteTx
+    ): Either[Problems, Removal]
+
+  enum Removal derives CanEqual:
+    case Removed, Absent
 
   trait References:
     def linking(kind: Goal.Link.Kind, refs: Vector[Subject])(using ReadTx): Either[Problems, Vector[Goal.Link]]

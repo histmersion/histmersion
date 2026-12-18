@@ -14,6 +14,10 @@ object Goal:
   object Slug extends Newtype[String, Pure]:
     def stated(slug: Slug): Option[Slug] = Option(unwrap(slug).trim).filter(_.nonEmpty).map(carry)
 
+    def named(slug: Slug): Option[Slug] = stated(slug).filter(trimmed => unwrap(trimmed).matches(rule))
+
+    private def rule: String = "[a-z0-9][a-z0-9_.-]{0,120}"
+
     def listed: Ordering[Slug] = Ordering.fromLessThan((one, other) => before(one = unwrap(one), other = unwrap(other)))
 
     private def before(one: String, other: String): Boolean =

@@ -187,4 +187,29 @@ final class PostgresGoalRepository extends GoalService.Repository:
       .rows
       .map(_.map((goal, ref) => Goal.Link(goal, kind, ref)))
 
+  def link(uid: Id[Record], link: StoredGoal.Link, at: Bundle.Time)(using
+      WriteTx,
+      Creator
+  ): Either[Problems, Unit] =
+    val by = StoredCreator.column(summon[Creator])
+    val added = sql"""INSERT INTO goal_links (goal_slug, kind, ref, note, created_at, creator)
+      SELECT slug, ${link.kind.wire}, ${link.ref}, ${link.note}, ${link.createdAt}, $by FROM goals WHERE uid = $uid
+      ON CONFLICT (goal_slug, kind, ref) DO NOTHING""".update.written
+    if added == 0 then
+      val _ = sql"""UPDATE goal_links SET note = coalesce(${link.note}, note)
+        WHERE goal_slug = (SELECT slug FROM goals WHERE uid = $uid) AND kind = ${link.kind.wire} AND ref = ${link.ref}""".update.written
+    else
+      val _ = sql"UPDATE goals SET updated_at = $at WHERE uid = $uid".update.written
+    Right(())
+
+  def unlink(uid: Id[Record], kind: Goal.Link.Kind, ref: Subject, at: Bundle.Time)(using
+      WriteTx
+  ): Either[Problems, GoalService.Removal] =
+    val removed = sql"""DELETE FROM goal_links
+      WHERE goal_slug = (SELECT slug FROM goals WHERE uid = $uid) AND kind = ${kind.wire} AND ref = $ref""".update.written
+    if removed == 0 then Right(GoalService.Removal.Absent)
+    else
+      val _ = sql"UPDATE goals SET updated_at = $at WHERE uid = $uid".update.written
+      Right(GoalService.Removal.Removed)
+
   private def refused(value: GoalService.Refused): Either[Problems, Unit] = Left(NonEmptyVector.one(value))
