@@ -45,7 +45,7 @@ import api.research.articles.ArticleOperations
 import api.research.resolve.ResolveOperations
 import api.settings.SettingsOperations
 import api.settings.instance.{About, Info, InstanceOperations, UiConfig}
-import config.automation.{AgentStateConfig, GenerationConfig}
+import config.automation.{AgentStateConfig, GenerationConfig, ToolResultCapConfig}
 import config.catalogue.EventsConfig
 import config.data.StorageBudgetsConfig
 import config.library.OcrConfig
@@ -64,7 +64,7 @@ import config.research.ResearchConfig
 import config.settings.Ui
 import config.settings.{Layers, McpConfig}
 import config.storage.StorageConfig
-import domain.automation.agents.{AgentStateControllers, AgentStateHandlers, AgentStateService, Scratch}
+import domain.automation.agents.{AgentStateControllers, AgentStateHandlers, AgentStateService, Scratch, ToolResultCap}
 import domain.automation.agents.generation.{
   AgentGeneration,
   AgentHandlers,
@@ -411,6 +411,7 @@ final class Composition(
     val agentStateLimits: Live[Scratch.Limits],
     val agentGeneration: Live[AgentGeneration],
     val agentHomes: Root,
+    val toolResultCaps: Live[ToolResultCap],
     val articleFollower: Article.Rename.Follower,
     val findings: FindingService,
     val citations: CitationService,
@@ -1116,9 +1117,9 @@ final class Composition(
   lazy val discoveryControllers: DiscoveryControllers = DiscoveryControllers(discovery, retractions)
   lazy val discoveryHandlers: DiscoveryRoutes = DiscoveryRoutes(discoveryControllers, authorizer)
   lazy val libraryAgentTools: LibraryAgentTools^ =
-    LibraryAgentTools(libraryControllers, searchControllers, queryControllers, discoveryControllers)
+    LibraryAgentTools(libraryControllers, searchControllers, queryControllers, discoveryControllers, toolResultCaps)
   lazy val researchAgentTools: ResearchAgentTools =
-    ResearchAgentTools(getControllers, draftControllers, coverageControllers)
+    ResearchAgentTools(getControllers, draftControllers, coverageControllers, toolResultCaps)
   lazy val agentRegistry: AgentRegistry^ = AgentRegistry(libraryAgentTools, researchAgentTools)
   lazy val agentTrees: TreeGenerator = BundledTrees(agentGeneration, agentHomes, agentRegistry.offered, clock)
   lazy val agentTreeControllers: AgentTreeControllers = AgentTreeControllers(agentTrees)
@@ -1468,6 +1469,17 @@ object Composition:
           .settings(building.config.resolved)
           .left
           .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.agents.runtimes"))))
+      )(using Hot.Release.nothing, outbound)
+      .map(hot => Live.of(graph, hot))
+
+  def toolResultCaps(graph: Graph[Layers, Http^{}])(using outbound: Http^): Either[Problems, Live[ToolResultCap]] =
+    graph
+      .node[ToolResultCap](Plan.Name("agents.tools"), Vector.empty, Vector(Plan.Key("histmersion.agents.tools")))(
+        building =>
+          ToolResultCapConfig
+            .settings(building.config.resolved)
+            .left
+            .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.agents.tools"))))
       )(using Hot.Release.nothing, outbound)
       .map(hot => Live.of(graph, hot))
 

@@ -12,7 +12,7 @@ import config.plugins.PluginHostConfig
 import config.research.ResearchConfig
 import config.settings.{LayeredSettings, Layers, ReferenceConf, Ui}
 import config.storage.StorageConfig
-import domain.automation.agents.{AgentStateService, Scratch}
+import domain.automation.agents.{AgentStateService, Scratch, ToolResultCap}
 import domain.automation.agents.generation.AgentGeneration
 import domain.automation.goals.{GoalRecordService, GoalService}
 import domain.automation.subjects.{SubjectService, SubjectState}
@@ -463,6 +463,7 @@ final case class TestComposition(
       agentStateLimits: Scratch.Limits = TestComposition.scratchLimits,
       agentGeneration: AgentGeneration = TestComposition.agentGeneration,
       agentHomes: Root = Root("target/agent-homes"),
+      toolResultCaps: ToolResultCap = TestComposition.toolResultCaps,
       articleFollower: Article.Rename.Follower = Article.Rename.Follower.none,
       originals: Originals = StoredOriginals(
         originals = Files.inMemory(Location.IngestOriginals),
@@ -791,6 +792,7 @@ final case class TestComposition(
       agentStateLimits = Live.fixed(agentStateLimits),
       agentGeneration = Live.fixed(agentGeneration),
       agentHomes = agentHomes,
+      toolResultCaps = Live.fixed(toolResultCaps),
       articleFollower = articleFollower,
       findings = findings,
       citations = citations,
@@ -911,6 +913,9 @@ final case class TestComposition(
 
 object TestComposition:
   def scratchLimits: Scratch.Limits = Scratch.Limits(Scratch.Digits(1000), Scratch.Bytes(1048576))
+
+  def toolResultCaps: ToolResultCap =
+    ToolResultCap(ToolResultCap.Chars(8000), ToolResultCap.Chars(4000), ToolResultCap.Rows(50))
 
   def agentGeneration: AgentGeneration =
     AgentGeneration.served(
