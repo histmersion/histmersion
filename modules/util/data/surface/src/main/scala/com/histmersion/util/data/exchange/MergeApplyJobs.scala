@@ -48,7 +48,7 @@ final class MergeApplyJobs(
   private val encoding = MergeEncoding.Historical(answers)
 
   def definition: Job.Kinds.Entry =
-    Job.Kinds.Entry(MergeApplyRuns.kind, Job.Kinds.Name("Apply a merge"), Job.Kinds.Stoppable.No)
+    Job.Kinds.Entry(MergeApplyRuns.kind, Job.Kinds.Name("Merge another collection"), Job.Kinds.Stoppable.No)
   def control(job: Job, action: Job.Control.Action): Either[Problems, Job] =
     Left(NonEmptyVector.one(Job.Control.Problem.Refused(job.id, action, Job.Control.Refusal.NotStoppable)))
 

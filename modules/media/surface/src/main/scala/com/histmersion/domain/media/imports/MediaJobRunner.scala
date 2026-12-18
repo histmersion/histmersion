@@ -247,7 +247,7 @@ object MediaJobRunner:
     def outcome: Outcome = Outcome.Conflict
 
   def imports: Job.Kinds.Entry =
-    Job.Kinds.Entry(Job.Kind("media-import"), Job.Kinds.Name("Import pictures"), Job.Kinds.Stoppable.Yes)
+    Job.Kinds.Entry(Job.Kind("media-import"), Job.Kinds.Name("Fetch pictures"), Job.Kinds.Stoppable.Yes)
   def covers: Job.Kinds.Entry =
     Job.Kinds.Entry(
       Job.Kind("media-covers"),
