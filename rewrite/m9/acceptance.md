@@ -751,7 +751,7 @@ Remaining for S2 after this branch, in the brief's order:
   consolidated. The queue list's goal lookup (`QueueControllers.goalsOf`: every item against every goal's links, after
   reading the whole goal state) is unmeasured: no restored copy exists on the test cluster.
 
-## 10. S3: registry, definitions, generator and tool grants (branches `m9-s3`, `m9-s3b`, `m9-s3c`, 2026-12-18)
+## 10. S3: registry, definitions, generator and tool grants (branches `m9-s3`, `m9-s3b`, `m9-s3c`, `m9-s3d`, 2026-12-18)
 
 | part | built | proof |
 |---|---|---|
@@ -760,23 +760,23 @@ Remaining for S2 after this branch, in the brief's order:
 | generator and writer | `RuntimeTrees` (master's Claude Code, Codex and opencode trees and the repository's `plugin/`), `QuotaGuardMod`, `PrettyJson` (master's layout), `TreeWriter` (every path a `util.storage.Key`, refused before anything is written; a file rewritten only when its text changed; a file the previous manifest listed under a generated runtime and no longer produced is removed, nothing else; `claude-code/login`; `manifest.json`); automation-config `GenerationConfig` | `AgentTreesSuite` (7): `agent-trees.txt` on master's `histmersion-dev` skill (`oracle/m9/inputs/histmersion-dev-SKILL.md`, the hash S0 recorded) differs only in the three manifests naming the plugin author and `manifest.json`; on next's skill exactly the twelve lines of migration §6; the configured author names the manifests and the marketplace's owner; each file's `tools.histmersion` and `model-role` equal its typed `AgentDefinition`; idempotence; pruning that keeps unlisted files and other runtimes; confinement. `GenerationConfigSuite` (2), `SettingsContractSuite` (the three added settings) |
 | owners' read tools (`m9-s3c`) | library-wire `agents.LibraryToolInput` and research-wire `agents.ResearchToolInput` (the ten tools' input records, descriptions as `@description`, `followups.since` as `int32` and `check_edits`'s `op` as a string enumeration, as master showed them); operations `ToolInput` (a record's JSON Schema as sttp-ai wrote it: options nullable, no `$schema`, no titles; arguments read into the record, an unreadable one refused as `Undecodable` usage); library-surface `agents.LibraryAgentTools` (get_source, passages, search, facets, neighbors, query, followups over `LibraryControllers`, `SearchControllers`, `QueryControllers` and `DiscoveryControllers`, each answering the Markdown its operation renders); research-surface `agents.ResearchAgentTools` (get_article, check_edits, article_coverage over `GetControllers`, `DraftControllers`, `CoverageControllers`); a report-only `Discovery.proposed` and `DiscoveryControllers.proposed` for followups, which never apply edges and need no write grant; `Contributions[C^]`, `Workflows[C^]` and `Toolbox.lent[C^]` carry the tools' capture set (followups captures the discovery's HTTP) | `AgentToolboxSuite` (6): every name and description, every input schema (six byte for byte, four with the §6 row's nullable fields), each definition's offered tools, the `tool` lines of `workflows.txt` and `engine.txt` and `roster tools`, and `Workflows.of` over the real contributions refusing nothing but the fourteen roles no workflow registers yet |
 | server registration (`m9-s3c`) | `server/AgentRegistry` (the ten tools in master's `ToolboxOrder` order, the fifteen bundled definitions), built in `Composition` as `agentRegistry` | `AgentToolboxSuite` on `TestComposition` |
+| bundled definitions (`m9-s3d`) | util-storage `Files.bundled`, a read-only twin over a class loader's resources and their `index.txt` (every change refused as `StorageProblem.ReadOnly`); `CanonicalFiles.Layout` (the checkout's and the bundle's) and `CanonicalFiles.bundled` over #601's `agents/` resources | `ReadableFilesContractSuite` on all three twins, `BundledFilesSuite` (8); `AgentTreesSuite`: the bundle reads as the checkout and generates the same tree |
+| generate (`m9-s3d`) | wire `AgentOperations.Generate` with master's `GenerateRequest`/`GenerateResult` at `POST /api/agents/generate` and `histmersion agent generate [--runtime …]… [--out …]`, REST and CLI only as master served it (settings.write); model port `TreeGenerator`, infra `BundledTrees` (bundled definitions, live `GenerationConfig`, the registry's offered tools, `agents.runtimes.dir` else `<data>/agents`), surface `AgentTreeControllers`/`AgentHandlers`; server wiring | `AgentTreeControllersSuite` (3), `AgentGenerateSuite` (2: a real generation into a temporary store, idempotent; refusal without settings.write), `CliHelpSnapshotSuite` (master's usage line and the request posted); `AgentTreesSuite`'s plugin-tree check: `plugin/` and `.claude-plugin/marketplace.json` equal `RuntimeTrees.repository` and `plugin/` holds nothing else |
+| result caps (`m9-s3d`) | model `ToolResultCap` (master's cut at a line with its trailer, body slice, row cap, compact source record shortening notes then mentions, plain chip links), `ToolResultCapConfig` over `histmersion.agents.tools.*` (0 = off), live; the library's seven and research's three tools shape their answers with master's hints | `ToolResultCapSuite` (8, master's cases), `ToolResultCapConfigSuite` (2), `QueryRowsSuite` (3) |
+| agent gateway (`m9-s3d`) | `RunToken.Text.presented` (the boundary constructor from the `Authorization` header: `Bearer hmrt_…` only, so an API key is never taken for a run token); `RunToken.Grace` and `RunTokenConfig` over `histmersion.agents.run-tokens.grace-seconds` (60, 1–3600); `AgentGateway` (`admitted`, then `during` the admitted step until S7 supplies the current one, then `Toolbox.lent`; `listed` and `called`) | `AgentGatewaySuite` (3: each of the ten tools through every definition lent it, refusals by definition and by reads, other agent, forged token, API key and malformed headers), `RunTokenConfigSuite` (2), `AgentGatewayToolsSuite` (the ten registered tools reached through the gateway on `TestComposition`) |
 
 Frozen answers credited: `agent-trees.txt` whole (intended: 355 same, 12 intended of 367; 363 same and 4 intended, the plugin author, on master's inputs). `contract/toolbox.json`'s `tools` (ten tools: six same, four intended by the §6 row of 2026-12-18) and every role's `tools` (fifteen same); each role's `answer` schema waits for the workflows that own the answers (S9–S11) and S4's schema rendering. The ten `tool` lines of `workflows.txt`, the ten `tool` rows and `roster tools` of `engine.txt`: same.
 
 Remaining for S3, in order:
 
-- the definitions are read from a checkout's directory; the server needs them bundled as resources with an index (master's
-  `agents/index.txt` resource generator), which is a build change under `project/enforcement/` and waits for an
-  enforcement-only PR;
-- the tools' result caps (master's `ToolResultCap` over `agents.tools`: `result-max-chars`, `body-chars`,
-  `query-max-rows`, the compact source record and plain links); the tools answer their operations' Markdown uncut;
 - `Workflows.of` over the real contributions succeeds only once S9–S11 register the workflows that use the fourteen
   non-probe roles; until then the server keeps the contributions and the suite pins the refusals to exactly those roles;
-- the `generate` wire/surface operation (REST, MCP, CLI), its server wiring and the `PluginTreeSuite` check over
-  `RuntimeTrees.repository`;
-- the restricted agent MCP at `/mcp/agent[/<definition>]`: `Toolbox.lent` is `private[agents]`, so the endpoint, or a
-  public gateway that admits a run token and lends the toolbox, lives in the automation parts; a boundary
-  constructor for `RunToken.Text` from the bearer header; the run-token grace setting; the permission → `Read`
-  mapping; the MCP read latency. The tools' calls are compiled but exercised by no test until that gateway exists,
-  because a grant can only be lent inside `domain.automation.agents`;
+- the restricted agent MCP's HTTP endpoint at `/mcp/agent[/<definition>]` over `AgentGateway`: a Chimp server per
+  request whose `tools/list` is `AgentGateway.listed` and whose calls are `AgentGateway.called`, secured by
+  `RunToken.Text.presented` instead of `Authentication` (operations' `Mcp` serves only the principal's operations
+  today); the run tokens and the gateway built in `Composition`; the starter's permissions → `Contribution.Read`
+  mapping (`LibraryRead` → `Library`, `ResearchRead` → `Research`, `CatalogueRead` → `Catalogue`, `MediaRead` →
+  `Media`), which needs the run's starter S7 records; the MCP read latency, measured over HTTP once the endpoint exists;
+- the grace's use when S7 issues a step's token (`grace.after(step limit)`);
+- generating the trees at start while `agents.runtimes.generate` and `agents.enabled` hold, as master did;
 - ports of `AgentGeneratorSuite`, `PromptTrimSuite` and `AgentRosterSuite`.
