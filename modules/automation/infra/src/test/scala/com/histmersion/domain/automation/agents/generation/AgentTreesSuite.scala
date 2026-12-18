@@ -28,6 +28,20 @@ final class AgentTreesSuite extends FunSuite:
     val changed = written.zip(answer).collect { case (next, frozen) if next != frozen => label(frozen) }
     assertEquals(changed, movedToolchain)
 
+  test("the bundled definitions read as the checkout's, and generate the same tree"):
+    val bundled = CanonicalFiles
+      .bundled(offered, AgentRole.values.toVector)
+      .fold(problems => fail(problems.toString), identity)
+    val checkout = canonical(None)
+    assertEquals(bundled.definitions, checkout.definitions)
+    assertEquals(bundled.skills, checkout.skills)
+    assertEquals(bundled.fragments.sortBy(_.name.text), checkout.fragments.sortBy(_.name.text))
+    assertEquals(bundled.fingerprint, checkout.fingerprint)
+    assertEquals(
+      generated(bundled, AgentRuntime.generated),
+      generated(checkout, AgentRuntime.generated)
+    )
+
   test("the configured plugin author names the plugin manifests' author and the marketplace's owner"):
     val tree = generated(canonical(checkoutSkill), AgentRuntime.generated)
     val manifests = tree.files.filter(file => authorManifests.contains(file.path.text))

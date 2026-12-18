@@ -4,12 +4,15 @@ package util.storage
 import domain.kernel.problem.Problems
 import util.nonempty.NonEmptyVector
 
-import munit.FunSuite
-
 import java.util.concurrent.atomic.AtomicReference
 
-abstract class FilesContractSuite(twin: String) extends FunSuite:
+abstract class FilesContractSuite(twin: String) extends ReadableFilesContractSuite(twin):
   def files(): Files
+
+  def seeded(entries: Vector[(Key, Content)]): Files =
+    val store = files()
+    entries.foreach((key, content) => assertEquals(store.write(key, content), Right(())))
+    store
 
   private def chunks(text: String): Files.Chunks =
     val remaining = AtomicReference[Option[Content]](Some(Content.utf8(text)))

@@ -165,6 +165,36 @@ object Files:
   def inMemory(location: Location): Files =
     Remembered(location, AtomicReference(Map.empty), AtomicLong(0L), Key.Root)
 
+  def bundled(location: Location, loader: ClassLoader, directory: Key): Either[Problems, Files] =
+    val read = resource(location, loader, directory / Key("index.txt")).map(index =>
+      index.text.linesIterator
+        .map(_.trim)
+        .filter(_.nonEmpty)
+        .toVector
+        .map(line =>
+          Key
+            .parsed(line)
+            .left
+            .map(_ => NonEmptyVector.one(StorageProblem.Unlisted(location, directory)))
+            .flatMap(key => resource(location, loader, directory / key).map(content => key -> content))
+        )
+    )
+    read match
+      case Left(problems) => Left(problems)
+      case Right(entries) =>
+        NonEmptyVector.from(entries.flatMap(_.left.toOption.toVector.flatMap(_.toVector))) match
+          case Some(problems) => Left(problems)
+          case None => Right(Bundled(location, directory, entries.collect { case Right(entry) => entry }.toMap))
+
+  private def resource(location: Location, loader: ClassLoader, key: Key): Either[Problems, Content] =
+    try
+      Option(loader.getResourceAsStream(key.text)) match
+        case None         => refused(StorageProblem.Missing(location, key))
+        case Some(stream) =>
+          try Right(Content.of(IArray.unsafeFromArray(stream.readAllBytes())))
+          finally stream.close()
+    catch case Faults.Caught(fault) => refused(StorageProblem.Failed(location, key, fault))
+
   def temporary[A](location: Location)(work: Files^ ?=> A): Either[Problems, A] =
     try
       val directory = Disk.createTempDirectory("histmersion-")
@@ -691,3 +721,71 @@ object Files:
           else current.filterNot((key, entry) => published.get().get(key).exists(_ eq entry))
           retained -- staged.get().map((_, pending) => at(pending))
         }
+
+  final private class Bundled(val location: Location, directory: Key, entries: Map[Key, Content]) extends Files:
+    def path(key: Key): Root = Root.of(s"resource:${(directory / key).text}")
+    def directory[A](key: Key)(work: Directory^ ?=> A): Either[Problems, A] =
+      refused(StorageProblem.NotADirectory(location, key))
+
+    private def isDirectory(key: Key): Boolean = entries.keysIterator.exists(entry => entry != key && entry.within(key))
+
+    def read(key: Key): Either[Problems, Content] =
+      entries.get(key) match
+        case Some(content)            => Right(content)
+        case None if isDirectory(key) => refused(StorageProblem.NotAFile(location, key))
+        case None                     => refused(StorageProblem.Missing(location, key))
+
+    def readable(key: Key): Either[Problems, Unit] = read(key).map(_ => ())
+    def touch(key: Key, at: Instant): Either[Problems, Unit] = refused(StorageProblem.ReadOnly(location, key))
+
+    def stat(key: Key): Either[Problems, Option[Stat]] =
+      if isDirectory(key) then refused(StorageProblem.NotAFile(location, key))
+      else
+        Right(
+          entries
+            .get(key)
+            .map(content => Stat(Count.of(content.size), Version.of(content.size.toString), Modified.of(0L)))
+        )
+
+    def usable: Either[Problems, Option[Count]] = Right(None)
+
+    def readRange(key: Key, offset: Offset, count: Count): Either[Problems, Content] =
+      read(key).flatMap { content =>
+        val start = Offset.rawOf(offset)
+        val length = Count.rawOf(count)
+        if start < 0L || length < 0L || start > content.size || length > content.size - start then
+          refused(StorageProblem.InvalidRange(location, key))
+        else Right(Content.of(content.toBytes.slice(start.toInt, (start + length).toInt)))
+      }
+
+    def writeChunks(key: Key, chunks: Chunks^): Either[Problems, Unit] =
+      refused(StorageProblem.ReadOnly(location, key))
+    def writeStreaming(key: Key, producer: Producer^): Either[Problems, Unit] =
+      refused(StorageProblem.ReadOnly(location, key))
+    def write(key: Key, content: Content): Either[Problems, Unit] = refused(StorageProblem.ReadOnly(location, key))
+    def append(key: Key, content: Content): Either[Problems, Unit] = refused(StorageProblem.ReadOnly(location, key))
+    def executable(key: Key): Boolean = false
+    def plain(key: Key): Boolean = entries.contains(key)
+    def deleteEmpty(key: Key): Either[Problems, Unit] = refused(StorageProblem.ReadOnly(location, key))
+    def exists(key: Key): Boolean = entries.contains(key) || isDirectory(key)
+
+    def list(prefix: Key): Either[Problems, Vector[Key]] =
+      val depth = prefix.segments.length
+      Right(
+        entries.keysIterator
+          .filter(entry => entry != prefix && entry.within(prefix))
+          .map(entry => prefix / entry.segments(depth))
+          .toVector
+          .distinct
+          .sorted
+      )
+
+    def listed(prefix: Key, limit: Count): Either[Problems, Listing] =
+      list(prefix).map(children => Listing.bounded(children, limit))
+    def delete(key: Key): Either[Problems, Unit] = refused(StorageProblem.ReadOnly(location, key))
+    def move(from: Key, to: Key): Either[Problems, Unit] = refused(StorageProblem.ReadOnly(location, from))
+    def reserve[A](key: Key, pending: Key)(work: Reservation^ ?=> Either[Problems, A]): Either[Problems, A] =
+      refused(StorageProblem.ReadOnly(location, key))
+    def reservations[A](work: Reservations^ ?=> Either[Problems, A]): Either[Problems, A] =
+      refused(StorageProblem.ReadOnly(location, Key.Root))
+    def temporary[A](work: Files^ ?=> A): Either[Problems, A] = refused(StorageProblem.ReadOnly(location, Key.Root))
