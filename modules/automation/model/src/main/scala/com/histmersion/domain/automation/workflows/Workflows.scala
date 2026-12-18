@@ -1,0 +1,81 @@
+package com.histmersion
+package domain.automation.workflows
+
+import domain.automation.agents.{AgentDefinition, AgentRole, AgentRoster, Tool, ToolName}
+import domain.kernel.problem.{Outcome, Problem, Problems}
+import util.nonempty.NonEmptyVector
+
+final class Workflows private (contributions: Contributions):
+  def definitions: Vector[WorkflowDefinition] = contributions.workflows
+  def tools: Vector[Tool.Contribution] = contributions.tools
+  def agents: Vector[AgentDefinition[?]] = contributions.definitions
+  def managerKinds: Vector[ManagerKindDefinition] = contributions.managerKinds
+  def objectives: Vector[ObjectiveProgress] = contributions.objectives
+  def effects: Vector[ApprovalEffect] = contributions.effects
+
+  def definition(id: WorkflowDefinition.Id): Option[WorkflowDefinition] = definitions.find(_.id == id)
+  def agent(name: AgentDefinition.Name): Option[AgentDefinition[?]] = agents.find(_.name == name)
+  def roster: AgentRoster = Workflows.roster(contributions)
+
+object Workflows:
+  enum Refused extends Problem derives CanEqual:
+    case WorkflowsTwice(ids: Vector[WorkflowDefinition.Id])
+    case ToolsTwice(names: Vector[ToolName])
+    case DefinitionsTwice(names: Vector[AgentDefinition.Name])
+    case ToolsMissing(definition: AgentDefinition.Name, tools: Vector[ToolName])
+    case DefinitionUnregistered(workflow: WorkflowDefinition.Id, definition: AgentDefinition.Name)
+    case DefinitionOutsideRoles(workflow: WorkflowDefinition.Id, definition: AgentDefinition.Name, role: AgentRole)
+    case RoleUnused(definition: AgentDefinition.Name, role: AgentRole, roles: Vector[AgentRole])
+    case KindsTwice(kinds: Vector[ManagerKindDefinition.Kind])
+    case ItemsTwice(items: Vector[ManagerKindDefinition.Item])
+    case ObjectivesTwice(objectives: Vector[ObjectiveProgress.Objective])
+    case EffectsTwice(subjects: Vector[ApprovalEffect.Subject])
+
+    def outcome: Outcome = Outcome.Fault
+
+  def of(contributions: Contributions): Either[Problems, Workflows] =
+    NonEmptyVector.from(refusals(contributions)).fold(Right(Workflows(contributions)))(Left(_))
+
+  private def roster(contributions: Contributions): AgentRoster =
+    AgentRoster(
+      contributions.tools.map(_.name),
+      (contributions.workflows.flatMap(_.roles) :+ AgentRole.Probe).distinct
+    )
+
+  private def refusals(contributions: Contributions): Vector[Problem] =
+    val Contributions(workflows, tools, definitions, kinds, objectives, effects) = contributions
+    val contributed = tools.map(_.name).toSet
+    val registered = definitions.map(_.name).toSet
+    val roles = roster(contributions).roles
+    Vector(
+      twice(workflows.map(_.id)).map(Refused.WorkflowsTwice(_)),
+      twice(tools.map(_.name)).map(Refused.ToolsTwice(_)),
+      twice(definitions.map(_.name)).map(Refused.DefinitionsTwice(_)),
+      twice(kinds.map(_.kind)).map(Refused.KindsTwice(_)),
+      twice(kinds.flatMap(_.items)).map(Refused.ItemsTwice(_)),
+      twice(objectives.map(_.objective)).map(Refused.ObjectivesTwice(_)),
+      twice(effects.map(_.subject)).map(Refused.EffectsTwice(_))
+    ).flatten ++
+      definitions.flatMap { definition =>
+        val missing = definition.tools.filterNot(contributed)
+        Option.when(missing.nonEmpty)(Refused.ToolsMissing(definition.name, missing)).toVector ++
+          Option
+            .when(!roles.contains(definition.role))(Refused.RoleUnused(definition.name, definition.role, roles))
+            .toVector
+      } ++
+      workflows.flatMap { workflow =>
+        workflow.definitions.flatMap { definition =>
+          Option
+            .when(!registered.contains(definition.name))(Refused.DefinitionUnregistered(workflow.id, definition.name))
+            .toVector ++
+            Option
+              .when(!workflow.roles.contains(definition.role))(
+                Refused.DefinitionOutsideRoles(workflow.id, definition.name, definition.role)
+              )
+              .toVector
+        }
+      }
+
+  private def twice[K: Ordering](keys: Vector[K]): Option[Vector[K]] =
+    val repeated = keys.groupBy(identity).collect { case (key, all) if all.size > 1 => key }.toVector.sorted
+    Option.when(repeated.nonEmpty)(repeated)
