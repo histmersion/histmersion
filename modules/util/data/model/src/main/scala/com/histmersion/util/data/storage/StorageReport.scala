@@ -2,14 +2,13 @@ package com.histmersion
 package util.data.storage
 
 import domain.kernel.problem.Problems
+import kernel.Newtype
 import util.data.backup.Backup
 import util.data.diagnostics.Figure
 import util.data.registry.Contribution
 import util.database.PhysicalStats
 import util.storage.{Location, Root}
 import util.storage.inspection.Measurement
-
-import kernel.Newtype
 
 import io.github.iltotore.iron.constraint.any.Pure
 

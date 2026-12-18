@@ -1,9 +1,11 @@
-package com.histmersion.api.settings.instance
+package com.histmersion
+package api.settings.instance
+
+import api.kernel.Markdown
+import api.kernel.operation.Command
+import kernel.boundary.text.Show.shown
 
 import com.github.plokhotnyuk.jsoniter_scala.core.writeToString
-import com.histmersion.api.kernel.Markdown
-import com.histmersion.api.kernel.operation.Command
-import com.histmersion.kernel.boundary.text.Show.shown
 
 object InstanceMarkdown:
   def of[I, O](declared: InstanceOperations[I, O], answer: O): Markdown = declared match

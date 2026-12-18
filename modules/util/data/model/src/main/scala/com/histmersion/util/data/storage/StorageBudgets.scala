@@ -1,8 +1,8 @@
 package com.histmersion
 package util.data.storage
 
-import util.data.diagnostics.DiagnosticsService
 import kernel.Newtype
+import util.data.diagnostics.DiagnosticsService
 
 import io.github.iltotore.iron.constraint.any.Pure
 
