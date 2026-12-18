@@ -7,7 +7,7 @@ import util.data.checks.Rule
 import util.data.exchange.{Entry, Kind, MergeRule}
 import util.data.maintenance.CacheSpec
 import util.data.mirror.Export
-import util.data.registry.{Alias, Contribution, Registry}
+import util.data.registry.{AliasFamily, Contribution, Registry}
 
 import munit.FunSuite
 
@@ -81,13 +81,13 @@ final class DataContributionsSuite extends FunSuite:
     }
 
   test("every alias table, its wording and the alias kind each bundle record is labelled by match master's"):
-    def column(value: Alias.Column): String = s"${value.table.shown}.${value.name.shown}"
+    def column(value: AliasFamily.Column): String = s"${value.table.shown}.${value.name.shown}"
     val tables = registry.aliases.flatMap((_, alias) =>
       Vector(
         s"${alias.noun.shown}\t${alias.word.shown}\t${column(alias.record)}\t" +
           s"${alias.alias.table.shown}.${alias.alias.name.shown} -> ${alias.target.shown}",
         s"  rule\t${alias.rule.shown}",
-        s"  followed\t${alias.followed(asked = Alias.Label("old_one"), now = Alias.Label("new_one")).fold("-")(_.shown)}"
+        s"  followed\t${alias.followed(asked = AliasFamily.Label("old_one"), now = AliasFamily.Label("new_one")).fold("-")(_.shown)}"
       )
     )
     val bundles =
@@ -101,7 +101,7 @@ final class DataContributionsSuite extends FunSuite:
 
   test("an alias family adds no note when a record is asked for by its own label"):
     registry.aliases.foreach((_, alias) =>
-      assertEquals(alias.followed(asked = Alias.Label("same"), now = Alias.Label("same")), None)
+      assertEquals(alias.followed(asked = AliasFamily.Label("same"), now = AliasFamily.Label("same")), None)
     )
 
   test("report selection preserves requested order and refuses unknowns while repairs retain EveryFix"):

@@ -9,7 +9,7 @@ import util.data.exchange.Kind
 import util.data.exchange.MergeRule
 import util.data.maintenance.Task
 import util.data.mirror.Export
-import util.data.registry.{Alias, Contribution, OwnedTable}
+import util.data.registry.{AliasFamily, Contribution, OwnedTable}
 import util.database.Schema
 import util.storage.Location
 
@@ -163,14 +163,14 @@ object LibraryProtocol:
     ),
     figures = Vector(Figure.Noun("sources"), Figure.Noun("findings")),
     aliases = Vector(
-      Alias(
-        Alias.Noun("source"),
-        Alias.Word("citekey"),
-        record = Alias.Column(Schema.Table("sources"), Schema.Column("citekey")),
-        alias = Alias.Column(Schema.Table("source_aliases"), Schema.Column("alias")),
+      AliasFamily(
+        AliasFamily.Noun("source"),
+        AliasFamily.Word("citekey"),
+        record = AliasFamily.Column(Schema.Table("sources"), Schema.Column("citekey")),
+        alias = AliasFamily.Column(Schema.Table("source_aliases"), Schema.Column("alias")),
         target = Schema.Column("citekey"),
         labels = None,
-        order = Alias.Order(0)
+        order = AliasFamily.Order(0)
       )
     )
   )

@@ -4111,7 +4111,7 @@ the six note exports and `GET /api/about`.
 
 | answer | steps | result |
 |---|---:|---|
-| `registries/data.txt` | 133 | **same** (all): the production registry renders every row, now including the five `alias kind` rows from each owner's registered `Alias` family (`DataContributionsSuite`) |
+| `registries/data.txt` | 133 | **same** (all): the production registry renders every row, now including the five `alias kind` rows from each owner's registered `AliasFamily` (`DataContributionsSuite`) |
 | `alias-tables.txt` | 27 | **17 same**: the five family rows (tables, columns) and the twelve `bundle <Kind>` rows; the ten `rule`/`followed` text rows stay `notYet` — next has no shared alias rule/followed-note wording (each owner words its own rename answers), so no production text exists to compare |
 | `data/lint.txt` | 2 | **`# every rule` same** through `GET /api/lint` on the replayed work collection (request 4); `# the safe fixes on a copy` stays `notYet` (needs the fixed copy imported from work's bundle over HTTP, then `POST /api/lint/fix`) |
 | `catalogue/data.txt` | 49 | **`# lint` same** through `GET /api/lint` over the catalogue fixture with Postgres events, places and checks (`CatalogueLintSuite`); the 48 bundle/import/plan steps stay with their slices |
@@ -4178,7 +4178,7 @@ without it the place fell after the shared-history point and into the since bund
 | `data/backup.txt` | 3 | **2 same** (`# backups`, `# every row of the restored database is work's: true`); `# restored` differs only by `"schemaVersion" : "117"` (V117, accepted 2026-12-17, #583), asserted with that one replacement |
 | `data/import.txt` | 92 | **87 same** (36 before, 51 now: the `# the rows` marker and 50 tables, including `instance`, `merge_ledger`, `ui_seen`, `agent_autopilot`); `# the result` differs only by the additive `ok` (proposed S8 row); `flyway_schema_history` 8 rows (V117); `map_changes` 5 rows against 9 (the proposed `map_changes` row: one row per transaction and group touched); `merges` lacks `report.mergeId: null` (the proposed stored-merge-documents row); `spatial_ref_sys` 8500 rows under another digest (PostGIS reference rows the app does not write; master's normalisation of them is not reproduced yet) |
 | `data/lint.txt` | 2 | **2 same**: `# the safe fixes on a copy` through `POST /api/lint/fix` on the imported copy |
-| `alias-tables.txt` | 27 | **27 same**: each registered `Alias` family words its `rule` and its `followed` note from its noun and word (`Alias.rule`, `Alias.followed`) |
+| `alias-tables.txt` | 27 | **27 same**: each registered `AliasFamily` words its `rule` and its `followed` note from its noun and word (`AliasFamily.rule`, `AliasFamily.followed`; named `Alias` until §67, renamed apart from identity's `Alias`) |
 | `job-kinds.txt` | 161 | **151 same**: every subject line of every kind, and the headers of `merge-apply`, `vacuum`, `basemap-fetch`, `events-import`, `events-rederive`, `media-import`, `media-covers`; 10 headers remain (below) |
 
 Production fixes the replays found:

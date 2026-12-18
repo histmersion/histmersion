@@ -7,7 +7,7 @@ import util.data.exchange.Entry
 import util.data.exchange.Kind
 import util.data.exchange.MergeRule
 import util.data.maintenance.CacheSpec
-import util.data.registry.{Alias, Contribution, OwnedTable}
+import util.data.registry.{AliasFamily, Contribution, OwnedTable}
 import util.database.Schema
 
 object CatalogueProtocol:
@@ -173,23 +173,23 @@ object CatalogueProtocol:
     ),
     figures = Vector(Figure.Noun("events"), Figure.Noun("places"), Figure.Noun("periods"), Figure.Noun("presets")),
     aliases = Vector(
-      Alias(
-        Alias.Noun("event"),
-        Alias.Word("id"),
-        record = Alias.Column(Schema.Table("events"), Schema.Column("id")),
-        alias = Alias.Column(Schema.Table("event_aliases"), Schema.Column("alias")),
+      AliasFamily(
+        AliasFamily.Noun("event"),
+        AliasFamily.Word("id"),
+        record = AliasFamily.Column(Schema.Table("events"), Schema.Column("id")),
+        alias = AliasFamily.Column(Schema.Table("event_aliases"), Schema.Column("alias")),
         target = Schema.Column("event_id"),
         labels = Some(Kind.Event),
-        order = Alias.Order(2)
+        order = AliasFamily.Order(2)
       ),
-      Alias(
-        Alias.Noun("place"),
-        Alias.Word("id"),
-        record = Alias.Column(Schema.Table("places"), Schema.Column("id")),
-        alias = Alias.Column(Schema.Table("place_aliases"), Schema.Column("alias")),
+      AliasFamily(
+        AliasFamily.Noun("place"),
+        AliasFamily.Word("id"),
+        record = AliasFamily.Column(Schema.Table("places"), Schema.Column("id")),
+        alias = AliasFamily.Column(Schema.Table("place_aliases"), Schema.Column("alias")),
         target = Schema.Column("place_id"),
         labels = Some(Kind.Place),
-        order = Alias.Order(4)
+        order = AliasFamily.Order(4)
       )
     )
   )

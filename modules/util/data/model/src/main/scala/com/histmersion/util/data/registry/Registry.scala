@@ -72,10 +72,10 @@ final case class Registry private (contributions: Vector[Contribution]) derives 
   def figures: Vector[(Contribution.Owner, Figure.Noun)] =
     contributions.flatMap(value => value.figures.map(noun => value.owner -> noun))
 
-  def aliases: Vector[(Contribution.Owner, Alias)] =
+  def aliases: Vector[(Contribution.Owner, AliasFamily)] =
     contributions.flatMap(value => value.aliases.map(alias => value.owner -> alias)).sortBy(_._2.order)
 
-  def aliasOf(kind: Kind): Option[Alias] = aliases.map(_._2).find(_.labels.contains(kind))
+  def aliasOf(kind: Kind): Option[AliasFamily] = aliases.map(_._2).find(_.labels.contains(kind))
 
   def importSteps: Vector[Registry.Import] =
     carried
@@ -111,8 +111,8 @@ object Registry:
     case MissingImportSteps(entry: Entry.Name)
     case DuplicateImportStep(entry: Entry.Name, step: Entry.Step)
     case UnknownCheck(name: Rule.Name)
-    case DuplicateAlias(noun: Alias.Noun)
-    case DuplicateAliasLabel(kind: Kind)
+    case DuplicateAliasFamily(noun: AliasFamily.Noun)
+    case DuplicateFamilyLabel(kind: Kind)
 
   def from(contributions: Vector[Contribution]): Either[Conflict, Registry] =
     val stores = contributions.flatMap(_.stores)
@@ -129,8 +129,8 @@ object Registry:
       _ <- duplicate(candidate.checks.map(_._2.name)).map(Conflict.DuplicateCheck(_)).toLeft(())
       _ <- duplicate(candidate.tasks.map(_._2.name)).map(Conflict.DuplicateTask(_)).toLeft(())
       _ <- duplicate(candidate.figures.map(_._2)).map(Conflict.DuplicateFigure(_)).toLeft(())
-      _ <- duplicate(candidate.aliases.map(_._2.noun)).map(Conflict.DuplicateAlias(_)).toLeft(())
-      _ <- duplicate(candidate.aliases.flatMap(_._2.labels)).map(Conflict.DuplicateAliasLabel(_)).toLeft(())
+      _ <- duplicate(candidate.aliases.map(_._2.noun)).map(Conflict.DuplicateAliasFamily(_)).toLeft(())
+      _ <- duplicate(candidate.aliases.flatMap(_._2.labels)).map(Conflict.DuplicateFamilyLabel(_)).toLeft(())
       _ <- contributions.iterator.flatMap(invalid).nextOption().toLeft(())
     yield candidate
 

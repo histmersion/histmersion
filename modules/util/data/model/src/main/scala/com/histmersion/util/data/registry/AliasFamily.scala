@@ -7,20 +7,20 @@ import util.database.Schema
 
 import io.github.iltotore.iron.constraint.any.Pure
 
-final case class Alias(
-    noun: Alias.Noun,
-    word: Alias.Word,
-    record: Alias.Column,
-    alias: Alias.Column,
+final case class AliasFamily(
+    noun: AliasFamily.Noun,
+    word: AliasFamily.Word,
+    record: AliasFamily.Column,
+    alias: AliasFamily.Column,
     target: Schema.Column,
     labels: Option[Kind],
-    order: Alias.Order
+    order: AliasFamily.Order
 ) derives CanEqual:
-  def rule: Alias.Rule = Alias.Rule.of(word)
-  def followed(asked: Alias.Label, now: Alias.Label): Option[Alias.Note] =
-    Alias.Note.followed(this, asked = asked, now = now)
+  def rule: AliasFamily.Rule = AliasFamily.Rule.of(word)
+  def followed(asked: AliasFamily.Label, now: AliasFamily.Label): Option[AliasFamily.Note] =
+    AliasFamily.Note.followed(this, asked = asked, now = now)
 
-object Alias:
+object AliasFamily:
   type Label = Label.T
   object Label extends Newtype[String, Pure]
 
@@ -33,7 +33,7 @@ object Alias:
 
   type Note = Note.T
   object Note extends Newtype[String, Pure]:
-    def followed(family: Alias, asked: Label, now: Label): Option[Note] =
+    def followed(family: AliasFamily, asked: Label, now: Label): Option[Note] =
       Option.when(asked != now)(
         carry(s"_`$asked` is an old ${family.word} of this ${family.noun} — it went to `$now`._")
       )

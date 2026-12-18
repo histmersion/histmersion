@@ -133,23 +133,23 @@ final class ProtocolSuite extends FunSuite:
     )
 
   test("alias families are ordered across owners, find a labelled kind and refuse duplicates or foreign tables"):
-    val place = Alias(
-      Alias.Noun("place"),
-      Alias.Word("id"),
-      record = Alias.Column(Schema.Table("places"), Schema.Column("id")),
-      alias = Alias.Column(Schema.Table("place_aliases"), Schema.Column("alias")),
+    val place = AliasFamily(
+      AliasFamily.Noun("place"),
+      AliasFamily.Word("id"),
+      record = AliasFamily.Column(Schema.Table("places"), Schema.Column("id")),
+      alias = AliasFamily.Column(Schema.Table("place_aliases"), Schema.Column("alias")),
       target = Schema.Column("place_id"),
       labels = Some(Kind.Place),
-      order = Alias.Order(4)
+      order = AliasFamily.Order(4)
     )
-    val event = Alias(
-      Alias.Noun("event"),
-      Alias.Word("id"),
-      record = Alias.Column(Schema.Table("events"), Schema.Column("id")),
-      alias = Alias.Column(Schema.Table("event_aliases"), Schema.Column("alias")),
+    val event = AliasFamily(
+      AliasFamily.Noun("event"),
+      AliasFamily.Word("id"),
+      record = AliasFamily.Column(Schema.Table("events"), Schema.Column("id")),
+      alias = AliasFamily.Column(Schema.Table("event_aliases"), Schema.Column("alias")),
       target = Schema.Column("event_id"),
       labels = Some(Kind.Event),
-      order = Alias.Order(2)
+      order = AliasFamily.Order(2)
     )
     val catalogue = Contribution(
       owner = Contribution.Owner("catalogue"),
@@ -163,21 +163,21 @@ final class ProtocolSuite extends FunSuite:
       aliases = Vector(place, event)
     )
     val registry = registered(Vector(source, catalogue))
-    assertEquals(registry.aliases.map(_._2.noun), Vector(Alias.Noun("event"), Alias.Noun("place")))
+    assertEquals(registry.aliases.map(_._2.noun), Vector(AliasFamily.Noun("event"), AliasFamily.Noun("place")))
     assertEquals(registry.aliasOf(Kind.Place), Some(place))
     assertEquals(registry.aliasOf(Kind.Source), None)
     val second = Contribution(owner = Contribution.Owner("research"), stores = Vector.empty)
     assertEquals(
       Registry.from(
-        Vector(catalogue, second.modify(_.aliases).setTo(Vector(place.modify(_.order).setTo(Alias.Order(9)))))
+        Vector(catalogue, second.modify(_.aliases).setTo(Vector(place.modify(_.order).setTo(AliasFamily.Order(9)))))
       ),
-      Left(Registry.Conflict.DuplicateAlias(Alias.Noun("place")))
+      Left(Registry.Conflict.DuplicateAliasFamily(AliasFamily.Noun("place")))
     )
     assertEquals(
       Registry.from(
         Vector(catalogue.modify(_.aliases).setTo(Vector(place, event.modify(_.labels).setTo(Some(Kind.Place)))))
       ),
-      Left(Registry.Conflict.DuplicateAliasLabel(Kind.Place))
+      Left(Registry.Conflict.DuplicateFamilyLabel(Kind.Place))
     )
     assertEquals(
       Registry.from(Vector(catalogue.modify(_.tables).setTo(Vector.empty).modify(_.aliases).setTo(Vector(place)))),
@@ -185,27 +185,27 @@ final class ProtocolSuite extends FunSuite:
     )
 
   test("an alias family words its rule and the note a followed alias leaves by its noun and word"):
-    val goal = Alias(
-      Alias.Noun("goal"),
-      Alias.Word("slug"),
-      record = Alias.Column(Schema.Table("goals"), Schema.Column("slug")),
-      alias = Alias.Column(Schema.Table("goal_aliases"), Schema.Column("alias")),
+    val goal = AliasFamily(
+      AliasFamily.Noun("goal"),
+      AliasFamily.Word("slug"),
+      record = AliasFamily.Column(Schema.Table("goals"), Schema.Column("slug")),
+      alias = AliasFamily.Column(Schema.Table("goal_aliases"), Schema.Column("alias")),
       target = Schema.Column("goal_slug"),
       labels = Some(Kind.Goal),
-      order = Alias.Order(3)
+      order = AliasFamily.Order(3)
     )
     assertEquals(
       goal.rule,
-      Alias.Rule(
+      AliasFamily.Rule(
         "The old slug stays an alias: every read and every write that names it (put, patch, delete, rename, a " +
           "reference) goes to the record under its new slug, and the answer names the new slug."
       )
     )
     assertEquals(
-      goal.followed(asked = Alias.Label("zz_old"), now = Alias.Label("zz_new")),
-      Some(Alias.Note("_`zz_old` is an old slug of this goal — it went to `zz_new`._"))
+      goal.followed(asked = AliasFamily.Label("zz_old"), now = AliasFamily.Label("zz_new")),
+      Some(AliasFamily.Note("_`zz_old` is an old slug of this goal — it went to `zz_new`._"))
     )
-    assertEquals(goal.followed(asked = Alias.Label("zz_new"), now = Alias.Label("zz_new")), None)
+    assertEquals(goal.followed(asked = AliasFamily.Label("zz_new"), now = AliasFamily.Label("zz_new")), None)
 
   test("an import stage and rank cannot be registered twice for the same entry"):
     val step = Entry.Step(Entry.Stage.Rows, Entry.Rank(10))

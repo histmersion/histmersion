@@ -25,7 +25,7 @@ final case class Contribution(
     checks: Vector[Rule] = Vector.empty,
     figures: Vector[Figure.Noun] = Vector.empty,
     figuresScope: Figure.Scope = Figure.Scope.Corpus,
-    aliases: Vector[Alias] = Vector.empty
+    aliases: Vector[AliasFamily] = Vector.empty
 ) derives CanEqual
 
 object Contribution:

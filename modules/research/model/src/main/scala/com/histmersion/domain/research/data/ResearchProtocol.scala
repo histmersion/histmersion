@@ -7,7 +7,7 @@ import util.data.exchange.Entry
 import util.data.exchange.Kind
 import util.data.exchange.MergeRule
 import util.data.mirror.Export
-import util.data.registry.{Alias, Contribution, OwnedTable}
+import util.data.registry.{AliasFamily, Contribution, OwnedTable}
 import util.database.Schema
 
 object ResearchProtocol:
@@ -75,14 +75,14 @@ object ResearchProtocol:
     ),
     figures = Vector(Figure.Noun("articles")),
     aliases = Vector(
-      Alias(
-        Alias.Noun("article"),
-        Alias.Word("slug"),
-        record = Alias.Column(Schema.Table("articles"), Schema.Column("slug")),
-        alias = Alias.Column(Schema.Table("article_aliases"), Schema.Column("alias")),
+      AliasFamily(
+        AliasFamily.Noun("article"),
+        AliasFamily.Word("slug"),
+        record = AliasFamily.Column(Schema.Table("articles"), Schema.Column("slug")),
+        alias = AliasFamily.Column(Schema.Table("article_aliases"), Schema.Column("alias")),
         target = Schema.Column("slug"),
         labels = Some(Kind.Article),
-        order = Alias.Order(1)
+        order = AliasFamily.Order(1)
       )
     )
   )
