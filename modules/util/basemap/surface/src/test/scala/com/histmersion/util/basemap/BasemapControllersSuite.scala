@@ -377,7 +377,7 @@ final class BasemapControllersSuite extends FunSuite:
     lazy val runner: BasemapJobs = new BasemapJobs(basemap, jobs)
     lazy val controllers: BasemapControllers = new BasemapControllers(basemap, jobs, runner, sourceSite)
     lazy val handlers: BasemapHandlers = new BasemapHandlers(controllers, authorizer)
-    lazy val kinds: Job.Kinds[?] = new Job.Kinds(Vector(runner))
+    lazy val kinds: Job.Kinds[?] = new Job.Kinds(Vector(runner), Vector.empty)
 
   private def bytesOf(buffer: ByteBuffer): Vector[Byte] =
     val size = buffer.remaining()
@@ -734,7 +734,7 @@ final class BasemapControllersSuite extends FunSuite:
     assertEquals(recorded(rig, job).stage, Stage.Paused)
     assertEquals(recorded(rig, job).progress, Some(Job.Progress("paused after: fetch vector")))
     assertEquals(rig.store.read(Basemap.Layer.Vector), Right(None))
-    val restarted = new Job.Kinds(Vector(new BasemapJobs(rig.basemap, rig.jobs)))
+    val restarted = new Job.Kinds(Vector(new BasemapJobs(rig.basemap, rig.jobs)), Vector.empty)
     assertEquals(
       refusal(restarted.control(recorded(rig, job), Job.Control.Action.Resume)),
       Some(Job.Control.Refusal.PausedBeforeRestart)

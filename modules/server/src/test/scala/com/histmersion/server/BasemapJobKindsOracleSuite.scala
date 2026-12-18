@@ -136,11 +136,11 @@ final class BasemapJobKindsOracleSuite extends FunSuite:
         done :+ (done.last._1 -> s"  $name\t$subject")
       else
         val kind = line.takeWhile(_ != '\t')
-        val header = entries
-          .get(kind)
-          .fold("")(entry =>
-            s"${entry.kind.shown}\t${entry.name.shown}\tstoppable=${entry.stoppable == Job.Kinds.Stoppable.Yes}"
-          )
+        val registered =
+          if kind == "unknown" then Some(composition.jobKinds.named(Job.Kind("some-new-kind"))) else entries.get(kind)
+        val header = registered.fold("")(entry =>
+          s"$kind\t${entry.name.shown}\tstoppable=${entry.stoppable == Job.Kinds.Stoppable.Yes}"
+        )
         done :+ (kind -> header)
     }
     assertEquals(steps.size, rendered.size)
@@ -150,18 +150,7 @@ final class BasemapJobKindsOracleSuite extends FunSuite:
     )
     assertEquals(
       missed.map(_._1.heading.takeWhile(_ != '\t')),
-      Vector(
-        "ingest",
-        "reocr",
-        "init",
-        "agent",
-        "acquire_recheck",
-        "places-fetch",
-        "places-hierarchy",
-        "events-candidates",
-        "site-types",
-        "unknown"
-      )
+      Vector("init", "acquire_recheck", "events-candidates")
     )
     missed.foreach((step, line) => assertNotEquals(line._2, lines(step.line - 1), step.id))
 

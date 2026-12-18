@@ -29,7 +29,7 @@ final class JobsHandlersSuite extends FunSuite:
         val _ = calls.incrementAndGet()
         val _ = action
         Right(job)
-    val controller = new JobsControllers(jobs, new Job.Kinds(Vector(owner)))
+    val controller = new JobsControllers(jobs, new Job.Kinds(Vector(owner), Vector.empty))
     val reader = Authorizer(new Authorizer.Policy:
       def permits(principal: Principal): Set[Grant.Name] = Set(Grant.InstanceRead.name))
     val handlers = new JobsHandlers(controller, reader)

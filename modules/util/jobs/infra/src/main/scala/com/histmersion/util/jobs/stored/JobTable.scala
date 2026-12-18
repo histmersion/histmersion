@@ -23,6 +23,8 @@ object JobTable:
 
   def runs: Job.Kind = Job.Kind("agent")
 
+  def registeredRuns: Job.Kinds.Unstoppable = Job.Kinds.Unstoppable(runs, Job.Kinds.Name("Agent run"))
+
   def counted(rows: Iterator[JobRow]^): Report =
     @tailrec def loop(read: Long, runRows: Long, refused: Map[Refusal, Long], unreadable: Map[Unread, Long]): Report =
       if !rows.hasNext then Report(read = read, runs = runRows, refused = refused, unreadable = unreadable)

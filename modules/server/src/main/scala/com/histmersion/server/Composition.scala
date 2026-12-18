@@ -93,6 +93,7 @@ import domain.catalogue.gazetteer.{
   FindingCheckService,
   Gazetteer,
   GazetteerControllers,
+  GazetteerJobKinds,
   GazetteerService
 }
 import domain.catalogue.gazetteer.handlers.GazetteerHandlers
@@ -147,7 +148,7 @@ import domain.library.collections.{Collections, CollectionsControllers, PluginCo
 import domain.library.data.LibraryFigures
 import domain.library.findings.FindingService
 import domain.library.formatting.{FormatControllers, MarkdownParser}
-import domain.library.ingest.Worker
+import domain.library.ingest.{IngestJobKinds, Worker}
 import domain.library.ingest.{Controllers as IngestControllers, Handlers as IngestHandlers, Ingest, Originals, Upload}
 import domain.library.notes.{NoteFiles, NoteImportService, NotePublication, SourceMirror, SourceNote}
 import domain.library.page.SourcePages
@@ -292,6 +293,7 @@ import util.database.{Schema, SharedTransactor, Writes}
 import util.http.Http
 import util.identity.{Origin, OriginService, PostgresOriginRepository}
 import util.jobs.{Job, JobsControllers, JobService, JobsHandlers, PostgresJobRepository}
+import util.jobs.stored.JobTable
 import util.log.{LogControllers, LogHandlers}
 import util.nonempty.NonEmptyVector
 import util.ocr.ConverterSupervisor
@@ -514,7 +516,7 @@ final class Composition(
 
   def startWorkers()(using Scope): Either[Problems, Unit] =
     for
-      _ <- recoverKinds(jobKinds.entries.toList)
+      _ <- recoverKinds(recoveredKinds.toList)
       count <- ingestQueue.recover()
       _ <- recheckControllers.recover()
     yield
@@ -821,8 +823,17 @@ final class Composition(
         mergeApplyJobs,
         mediaRunner.control,
         mediaRunner.coverControl
-      ) ++ eventsRunner.controls
+      ) ++ eventsRunner.controls,
+      Vector(
+        IngestJobKinds.Ingest,
+        IngestJobKinds.Reocr,
+        JobTable.registeredRuns,
+        GazetteerJobKinds.PlacesFetch,
+        GazetteerJobKinds.PlacesHierarchy,
+        GazetteerJobKinds.SiteTypes
+      )
     )
+  private def recoveredKinds: Vector[Job.Kinds.Entry] = jobKinds.controlled
   lazy val jobsControllers: JobsControllers^ = new JobsControllers(jobs, jobKinds)
   lazy val jobsHandlers: JobsHandlers^ = new JobsHandlers(jobsControllers, authorizer)
   lazy val creditControllers: CreditControllers = DI.wire[CreditControllers]
@@ -904,7 +915,7 @@ final class Composition(
           Job.Kind("media-import"),
           Job.Kind("media-covers"),
           Job.Kind("merge-apply")
-        ) ++ jobKinds.entries.map(_.kind)
+        ) ++ recoveredKinds.map(_.kind)
         origins ++ kinds.distinct.flatMap(kind => restored.interrupted(kind).left.toOption)
   )
   lazy val vacuumJobs: VacuumJobs = VacuumJobs(maintenanceService, jobs, maintenance.admission, answers)

@@ -14,6 +14,7 @@ import io.github.iltotore.iron.constraint.any.Pure
 
 import java.time.{Clock, Instant}
 import java.time.temporal.ChronoUnit
+import java.util.Locale
 
 import scala.caps.SharedCapability
 
@@ -57,8 +58,11 @@ object Job:
 
       def outcome: Outcome = Outcome.Conflict
 
-  final class Kinds[C^](contributions: Vector[Control^{C}]) extends SharedCapability:
-    def entries: Vector[Kinds.Entry] =
+  final class Kinds[C^](contributions: Vector[Control^{C}], unstoppable: Vector[Kinds.Unstoppable])
+      extends SharedCapability:
+    def entries: Vector[Kinds.Entry] = controlled ++ unstoppable.map(_.entry)
+
+    def controlled: Vector[Kinds.Entry] =
       val result = Vector.newBuilder[Kinds.Entry]
       var index = 0
       while index < contributions.size do
@@ -73,11 +77,20 @@ object Job:
         contributions(index).control(job, action)
       else Left(NonEmptyVector.one(Control.Problem.Refused(job.id, action, Control.Refusal.NotStoppable)))
 
+    def named(kind: Kind): Kinds.Entry =
+      entries
+        .find(_.kind == kind)
+        .getOrElse(Kinds.Entry(kind, Kinds.Name.unregistered(kind), Kinds.Stoppable.No))
+
   object Kinds:
     final case class Entry(kind: Kind, name: Name, stoppable: Stoppable) derives CanEqual
 
+    final case class Unstoppable(kind: Kind, name: Name) derives CanEqual:
+      def entry: Entry = Entry(kind, name, Stoppable.No)
+
     type Name = Name.T
-    object Name extends Newtype[String, Pure]
+    object Name extends Newtype[String, Pure]:
+      private[jobs] def unregistered(kind: Kind): Name = carry(Kind.words(kind))
 
     enum Stoppable derives CanEqual:
       case Yes, No
@@ -85,6 +98,9 @@ object Job:
   type Kind = Kind.T
   object Kind extends Newtype[String, Pure]:
     private[jobs] def lifted(raw: String): Kind = carry(raw)
+    private[jobs] def words(kind: Kind): String =
+      val spaced = unwrap(kind).replace('-', ' ').replace('_', ' ')
+      spaced.take(1).toUpperCase(Locale.ROOT) + spaced.drop(1)
 
   type Written = Written.T
   object Written extends Newtype[String, Pure]:
