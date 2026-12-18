@@ -1,6 +1,7 @@
 package com.histmersion
 package server
 
+import domain.automation.goals.{GoalReferable, GoalService}
 import domain.catalogue.events.{Event, EventService}
 import domain.kernel.problem.Problems
 import domain.library.sources.{Source, SourceService}
@@ -33,11 +34,17 @@ object PersonalOwners:
       articles: ArticleService,
       events: EventService,
       reading: Event.Referable.Reading,
+      goals: GoalService,
       pictures: IdentityService,
       records: RecordService
   ): Either[Problems, PersonalOwners] =
     of(
-      Vector(Source.Referable(sources), ArticleReferable(articles), Event.Referable(events, reading)),
+      Vector(
+        Source.Referable(sources),
+        ArticleReferable(articles),
+        Event.Referable(events, reading),
+        GoalReferable(goals)
+      ),
       Vector(Source.Readable(sources), ArticleReadable(articles)),
       records,
       Vector(PictureReferable(pictures))

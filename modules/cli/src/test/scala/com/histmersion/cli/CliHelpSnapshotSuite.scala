@@ -4,7 +4,8 @@ import kernel.boundary.cli.NewtypeCli.spelled
 
 package cli {
 
-  import api.kernel.operation.Command
+  import api.automation.goals.GoalOperations
+  import api.kernel.operation.{Command, Surface}
   import api.research.articles.ArticleOperations
   import cli.kernel.{Exit, Invocation, Shell, Transport}
   import util.console.Console
@@ -111,6 +112,41 @@ package cli {
       assertEquals(failure, Exit.NotFound)
       assertEquals(errors.lines.toVector, Vector(refused))
       assertEquals(errors.problems.toVector, Vector.empty)
+
+    test("the goal family offers master's list, get, update, link, unlink and rename beside show, put and delete"):
+      val goals = Command.Listing(
+        GoalOperations.operations
+          .filter(declared => GoalOperations.operation(declared.declared).surfaces.offered.contains(Surface.Cli))
+          .map(declared => GoalOperations.command(declared.declared))
+      )
+      val master = resource("master-4bbd94b98/cli-help.txt").linesIterator
+        .filter(_.startsWith("==== histmersion goals "))
+        .map(_.stripPrefix("==== histmersion goals "))
+        .toSet
+      val offered = goals.commands
+        .filter(_.words.headOption.exists(_.spelled == "goals"))
+        .map(_.words.drop(1).map(_.spelled).mkString(" "))
+        .toSet
+      assertEquals(master -- offered, Set("plan", "schedule", "schedules"))
+      assertEquals(offered -- master, Set("show", "put", "delete"))
+      val console = Recorded()
+      val transport = Transport.scripted(request =>
+        Right(
+          if request.url.toString.endsWith("/commands") then Transport.Answer(200, writeToString(goals))
+          else Transport.Answer(200, s"${request.method.toString} ${request.url.toString} ${request.body.toString}")
+        )
+      )
+      val exit = Shell(transport, Shell.Reach(server = Some("http://127.0.0.1:1"), key = None), Shell.Rendering.raw)
+        .run(Vector("goals", "update", "zq-goal", "--notes", "progress", "--budget-usd", "2.5", "--from", "-1200"))(
+          using console
+        )
+      assertEquals(exit, Exit.Done, console.problems.mkString("\n"))
+      assertEquals(
+        console.lines.toVector,
+        Vector(
+          """Patch http://127.0.0.1:1/api/goals/zq-goal Some({"notes":"progress","budgetUsd":2.5,"periodStart":-1200})"""
+        )
+      )
 
     test("the explicit formatting repair selects the write operation beneath article lint"):
       val invocation = Invocation

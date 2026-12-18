@@ -2,6 +2,7 @@ package com.histmersion
 package server
 
 import api.kernel.problem.Problem as WireProblem
+import domain.automation.goals.{GoalControllers, GoalRecordService, GoalService}
 import domain.automation.worklists.QueueControllers
 import domain.catalogue.events.Event
 import domain.catalogue.evidence.Attestation
@@ -350,6 +351,9 @@ final class ServerAnswers extends Answers:
         Sentence.unreadable(table, column)
       )
     case lint: CheckPlan.Problem                    => ServerAnswers.lint(lint)
+    case refused: GoalRecordService.Refused         => ServerAnswers.goal(refused)
+    case asked: GoalControllers.Problem             => ServerAnswers.goal(asked)
+    case refused: GoalService.Refused               => ServerAnswers.goal(refused)
     case QueueControllers.Problem.UnknownList(list) =>
       ServerAnswers.entry(
         WireProblem.Group("queue"),
@@ -415,6 +419,58 @@ object ServerAnswers:
       case Maintenance.Refused.Stopped =>
         (WireProblem.Case("Stopped"), WireProblem.Text("the maintenance worker has stopped taking jobs"))
     entry(WireProblem.Group("maintenance"), name, message)
+
+  private def goal(problem: GoalRecordService.Refused): WireProblem = problem match
+    case GoalRecordService.Refused.Missing(slug) =>
+      entry(WireProblem.Group("goal"), WireProblem.Case("Missing"), text(s"no goal slug '${slug.shown}'"))
+    case GoalRecordService.Refused.Orphaned(parent) =>
+      entry(
+        WireProblem.Group("goal"),
+        WireProblem.Case("Orphaned"),
+        text(s"parentSlug: no goal slug '${parent.shown}'")
+      )
+    case GoalRecordService.Refused.Unnamed(slug) =>
+      entry(
+        WireProblem.Group("goal"),
+        WireProblem.Case("Unnamed"),
+        text(
+          s"'${slug.shown}' is not a goal slug (lower-case letters, digits, '_', '.' and '-', at most 121 characters)"
+        )
+      )
+    case GoalRecordService.Refused.Taken(slug) =>
+      entry(
+        WireProblem.Group("goal"),
+        WireProblem.Case("Taken"),
+        text(s"goal slug '${slug.shown}' is another goal's slug or old slug")
+      )
+
+  private def goal(problem: GoalControllers.Problem): WireProblem = problem match
+    case GoalControllers.Problem.UnknownStatus(word) =>
+      entry(
+        WireProblem.Group("goal"),
+        WireProblem.Case("UnknownStatus"),
+        text(s"unknown goal status '${word.shown}' (one of: planned, seeding, compiled, reviewed, done)")
+      )
+    case GoalControllers.Problem.UnknownKind(word) =>
+      entry(
+        WireProblem.Group("goal"),
+        WireProblem.Case("UnknownKind"),
+        text(s"unknown goal link kind '${word.shown}' (one of: source, article, query, queue-item)")
+      )
+    case GoalControllers.Problem.Malformed(newtype) =>
+      entry(WireProblem.Group("goal"), WireProblem.Case("Malformed"), text(s"not a valid ${newtype.text}"))
+
+  private def goal(problem: GoalService.Refused): WireProblem = problem match
+    case GoalService.Refused.Concurrent =>
+      entry(
+        WireProblem.Group("goal"),
+        WireProblem.Case("Concurrent"),
+        WireProblem.Text("the goal changed while it was being written; read it again")
+      )
+    case GoalService.Refused.Taken =>
+      entry(WireProblem.Group("goal"), WireProblem.Case("Taken"), WireProblem.Text("the goal slug is taken"))
+    case GoalService.Refused.Missing =>
+      entry(WireProblem.Group("goal"), WireProblem.Case("Missing"), WireProblem.Text("no such goal"))
 
   private def backup(problem: Backup.Refused): WireProblem =
     val (name, message) = problem match

@@ -1,6 +1,8 @@
 package com.histmersion
 package server
 
+import domain.automation.goals.{GoalRecordService, GoalService, PostgresGoalRepository}
+import domain.automation.subjects.Goal
 import domain.catalogue.events.{Event, EventService, GeometryCodec, PostgresEventRepository}
 import domain.kernel.creator.Creator
 import domain.kernel.entity.Id
@@ -45,6 +47,7 @@ import domain.research.articles.{
 import kernel.Words
 import kernel.boundary.json.Uuid
 import server.views.ArticleTitles
+import util.data.exchange.Carried
 import util.database.{Database, Instance, TestDatabase}
 import util.identity.{
   Ids,
@@ -132,8 +135,13 @@ final class ReferrerSuite extends FunSuite:
       )
     )
 
-  private def changed(library: SourceService, research: WritingService, happenings: EventService, assets: AssetService)(
-      using
+  private def changed(
+      library: SourceService,
+      research: WritingService,
+      happenings: EventService,
+      assets: AssetService,
+      goals: GoalRecordService
+  )(using
       Granted.LibraryWrite,
       Granted.ResearchWrite,
       Granted.CatalogueWrite,
@@ -141,6 +149,10 @@ final class ReferrerSuite extends FunSuite:
   ): Map[Reference.Kind, Vector[Either[String, Unit]]] =
     given Creator = manual
     Map(
+      Reference.Kind.Goal -> Vector(
+        goals.rename(slug = MovedGoal.slug, to = MovedGoalTo.slug).map(_ => ()).left.map(_.toString),
+        goals.delete(GoneGoal.slug).map(_ => ()).left.map(_.toString)
+      ),
       Reference.Kind.Event -> Vector(
         happenings.rename(from = MovedEvent.id, to = MovedEventTo.id).map(_ => ()).left.map(_.toString),
         happenings.delete(GoneEvent.id).map(_ => ()).left.map(_.toString)
@@ -216,6 +228,7 @@ final class ReferrerSuite extends FunSuite:
             articles,
             happenings,
             TestComposition.eventReading,
+            GoalService(database.transactor, PostgresGoalRepository()),
             IdentityService(
               database.transactor,
               IdentityStore(),
@@ -285,6 +298,18 @@ final class ReferrerSuite extends FunSuite:
               .mark(Personal.Owner.Local, ReadingService.Marked(item, ReadMark.Change.Read, None))
               .fold(problems => fail(problems.toString), _ => ())
         }
+        val goalRecords = GoalRecordService(
+          database.transactor,
+          PostgresGoalRepository(),
+          Carried.Site(TestComposition.clock, Ids(TestComposition.clock, Random(71)), here)
+        )
+        Vector(KeptGoal, MovedGoal, GoneGoal).foreach { sample =>
+          given Creator = manual
+          goalRecords.put(sample.slug, GoalRecordContract.asked).fold(problems => fail(problems.toString), _ => ())
+          bookmarks
+            .add(Personal.Owner.Local, BookmarkService.Added(target = sample.item, label = None, shown = None), manual)
+            .fold(problems => fail(problems.toString), _ => ())
+        }
         Vector(KeptEvent, MovedEvent, GoneEvent).foreach { sample =>
           given Creator = manual
           given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
@@ -295,7 +320,7 @@ final class ReferrerSuite extends FunSuite:
         }
         val changes =
           given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
-          changed(library, research, happenings, assets)
+          changed(library, research, happenings, assets, goalRecords)
         assertEquals(changes.keySet, owners.referables.kinds)
         assertEquals(changes.values.flatten.collect { case Left(problem) => problem }.toVector, Vector.empty)
         val kept = articles
@@ -311,7 +336,7 @@ final class ReferrerSuite extends FunSuite:
         val described = owners.referables
           .describe(stored.map(_.reference).toSet)
           .fold(problems => fail(problems.toString), identity)
-        assertEquals(stored.size, 12)
+        assertEquals(stored.size, 15)
         assertEquals(stored.filterNot(found => described.contains(found.reference)), Vector.empty)
         val listed = bookmarks
           .list(Personal.Owner.Local, asked)
@@ -352,6 +377,15 @@ final class ReferrerSuite extends FunSuite:
           },
           bookmarked.toString
         )
+        assertEquals(bookmarked.get(KeptGoal.key), Some(Referable.State.Live))
+        assertEquals(bookmarked.get(MovedGoalTo.key), Some(Referable.State.Renamed(MovedGoalTo.key)))
+        assert(
+          bookmarked.get(GoneGoal.key).exists {
+            case Referable.State.Deleted(_)                                                        => true
+            case Referable.State.Live | Referable.State.Renamed(_) | Referable.State.MergedInto(_) => false
+          },
+          bookmarked.toString
+        )
         assertEquals(bookmarked.get(KeptEvent.key), Some(Referable.State.Live))
         assertEquals(bookmarked.get(MovedEventTo.key), Some(Referable.State.Renamed(MovedEventTo.key)))
         assert(
@@ -366,6 +400,14 @@ final class ReferrerSuite extends FunSuite:
 
 object ReferrerSuite:
   private def manual: Creator = Creator.Manual(Creator.Part.Unrecorded)
+
+  final private case class Aimed(slug: Goal.Slug, key: Target.Key):
+    def item: Target.Item = Target.Item(Reference.Kind.Goal, key, None)
+
+  private def KeptGoal: Aimed = Aimed(Goal.Slug("zqkept-goal"), Target.Key("zqkept-goal"))
+  private def MovedGoal: Aimed = Aimed(Goal.Slug("zqmoved-goal"), Target.Key("zqmoved-goal"))
+  private def MovedGoalTo: Aimed = Aimed(Goal.Slug("zqmoved-goal-now"), Target.Key("zqmoved-goal-now"))
+  private def GoneGoal: Aimed = Aimed(Goal.Slug("zqgone-goal"), Target.Key("zqgone-goal"))
 
   final private case class Happened(id: Event.Id, key: Target.Key, label: Event.Label):
     def item: Target.Item = Target.Item(Reference.Kind.Event, key, None)

@@ -72,7 +72,7 @@ final class GoalsExportSuite extends FunSuite:
     value(goals.put(stored(2, Goal.Slug("harbour-walls"), Some(1)), None))
     val added = value(queues.add(QueueItem.Add(QueueItem.List.Tasks, QueueItem.Text("Measure the walls"), None, None)))
     assertEquals(added.id, QueueItem.Id(1))
-    Fixture.file(value(GoalControllers(goals, queues, GoalsFile.Titles.none).file).text)
+    Fixture.file(value(GoalControllers.file(goals, queues, GoalsFile.Titles.none)).text)
 
   private val expected =
     """# 🎯 GOALS — research goals

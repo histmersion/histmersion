@@ -378,6 +378,26 @@ the approved plan. The same file is the mirror's `meta/GOALS.md` (`GET /api/mirr
 which `histmersion export` writes beside the queue files. It is an export only; nothing reads it
 back. A goal's schedules are not rendered yet. There is no MCP tool.
 
+On the `next` server, the goals' own operations read with research-read and write with
+research-write permission. `GET /api/goals?status&limit&offset` (`goals`) pages the goals by slug,
+`{total, goals, offset, next?}`; an unknown status answers 400 `goal`/`UnknownStatus`.
+`GET /api/goals/{slug}` (`goal`) answers `Goal{slug, title, status, notes?, tags, regions,
+periodStart?, periodEnd?, parentSlug?, updatedAt, creator, createdAt}` and
+`GET /api/goals/{slug}/view` (`goal_view`) adds the sub-goals, the links with the title of what each
+names (and a queue item's list), the run cap and the approved plan; a goal's schedules are not
+answered yet. `PUT /api/goals/{slug}` (`put_goal`, `{title, status?, notes?, tags?, regions?,
+periodStart?, periodEnd?, parentSlug?, createdBy?, via?}`) creates a goal attributed to the request
+or replaces one's fields, keeping its creator; `PATCH` (`patch_goal`) changes only the fields it names
+(a period bound alone replaces that bound, `budgetUsd` 0 or less clears the run cap).
+`DELETE /api/goals/{slug}` (`goal_delete`) answers `{slug, deleted}`;
+`POST /api/goals/{slug}/rename` (`goal_rename`, `{to}`) answers `{entity: "goal", from, to,
+rewritten}`. `POST /api/goals/{slug}/links` (`goal_links`, `{kind, ref, note?, createdBy?, via?}`)
+answers the link; `DELETE /api/goals/{slug}/links?kind&ref` (`goal_unlink`) answers `{removed}`. An
+old slug answers and is written as the goal it was renamed to. Refusals: 404 `goal`/`Missing`, 400
+`goal`/`Unnamed` (a new slug outside lower-case letters, digits, `_`, `.`, `-`), `goal`/`Orphaned` (an
+unknown parent), `period`/`EndsBeforeStart`, 409 `goal`/`Taken`. `goal_delete` and `goal_rename` are
+REST and CLI only.
+
 On the `next` server, `POST /api/seed` with `{dir?, force?}` imports every source note (`*.md`) of a
 folder inside the server's corpus folder (`histmersion.corpus.dir`), each with its body (`md_path`) and
 the figures beside it, then unifies the unresolved edges; it requires library-write and media-write

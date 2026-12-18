@@ -61,7 +61,7 @@ import config.settings.Ui
 import config.settings.{Layers, McpConfig}
 import config.storage.StorageConfig
 import domain.automation.data.MetaMirror
-import domain.automation.goals.{GoalControllers, GoalHandlers, GoalService}
+import domain.automation.goals.{GoalControllers, GoalHandlers, GoalRecordService, GoalService}
 import domain.automation.subjects.{Approval, OpenWorkService, SubjectService}
 import domain.automation.worklists.{QueueControllers, QueueHandlers, QueueService}
 import domain.catalogue.checks.CatalogueChecks
@@ -376,6 +376,7 @@ final class Composition(
     val corpus: Option[Root],
     val queues: QueueService,
     val goals: GoalService,
+    val goalRecords: GoalRecordService,
     val articleFollower: Article.Rename.Follower,
     val findings: FindingService,
     val citations: CitationService,
@@ -884,7 +885,16 @@ final class Composition(
       MetaMirror(queues, goalControllers)
     )
   )
-  lazy val goalControllers: GoalControllers = GoalControllers(goals, queues, GoalLinkTitles(sources, articles))
+  lazy val goalControllers: GoalControllers = GoalControllers(
+    goals,
+    goalRecords,
+    queues,
+    GoalLinkTitles(sources, articles),
+    GoalControllers.Limits(
+      page = GoalControllers.Limits.Size.lift.carried(searchLimits.page),
+      most = GoalControllers.Limits.Size.lift.carried(searchLimits.most)
+    )
+  )
   lazy val goalHandlers: GoalHandlers = GoalHandlers(goalControllers, authorizer)
   lazy val queueControllers: QueueControllers = QueueControllers(queues)
   lazy val queueHandlers: QueueHandlers = QueueHandlers(queueControllers, authorizer)
@@ -1182,6 +1192,7 @@ final class Composition(
       registry.tools[LintOperations](LintOperations, Tool.Rendering.of(LintOperations)) ++
       registry.tools[SeedOperations](SeedOperations, Tool.Rendering.of(SeedOperations)) ++
       registry.tools[QueueOperations](QueueOperations, Tool.Rendering.of(QueueOperations)) ++
+      registry.tools[GoalOperations](GoalOperations, Tool.Rendering.of(GoalOperations)) ++
       registry.tools[LibraryOperations](LibraryOperations, Tool.Rendering.of(LibraryOperations)) ++
       registry.tools[SearchOperations](SearchOperations, Tool.Rendering.of(SearchOperations)) ++
       registry.tools[QueryOperations](QueryOperations, Tool.Rendering.of(QueryOperations)) ++

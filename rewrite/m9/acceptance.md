@@ -677,3 +677,23 @@ Frozen answers credited:
   and it left `r17-audit.tsv` (same 163, notYet 199). `rows after the renames and deletes` was already `same`.
 - `library/referrers.txt` deletes: `goal-links` counts, `mentions` and `logEntry` are no longer projected out of
   `LibraryReferrersReplaySuite`; master's `mentions: [1]` and `logEntry: 3` are matched.
+
+### 9.2 Public goal operations (branch `m9-s2c`, 2026-12-18)
+
+| part | built | proof |
+|---|---|---|
+| model | `GoalRecordService` (put, patch, delete, rename, link, unlink by slug, an old slug followed to its goal), its pure plans over `GoalService.State` (`written`, `patched`, `renamed`, `located`: period checked by `Span.from`, parent and new slug checked, creator and creation time kept on a replace, a bound given alone replacing that bound, a run cap of 0 or less clearing it) and `GoalService.State` reads (`listed`, `children`, `parent`, `located`); `Implementation` over the repository in one transaction, `InMemory` over the shared goal state through `GoalService.InMemory`; repository `link` (a held link keeps its note unless a new one is given) and `unlink`, both touching `updated_at` with the clock | `GoalRecordContract` on both twins (`InMemoryGoalRecordSuite`, `PostgresGoalRecordSuite`: 6 each) |
+| identity | `GoalReferable`, the `Reference.Kind.Goal` owner (live slugs and old slugs from the goal state), registered in `PersonalOwners` beside sources, articles and events | `ReferrerSuite` (G102): kept, renamed and deleted goals bookmarked and described `Live`, `Renamed`, `Deleted` |
+| wire and surface | `api.automation.goals.Goal` (master's record, list, put, patch, deleted, renamed, link, link add, removed, view with plan and run cap; master's Markdown), `GoalOperations` `goals`, `goal`, `goal_view`, `put_goal`, `patch_goal`, `goal_delete`, `goal_rename`, `goal_links`, `goal_unlink`; `GoalControllers` (the one parse boundary, `RequestedCreator.of(caller, body)` for put and link, `RequestedCreator.of(caller)` otherwise) and `GoalHandlers` under research read/write; refusals in `ServerAnswers` (`goal`/`Missing`, `Unnamed`, `Orphaned`, `Taken`, `UnknownStatus`, `UnknownKind`, `Concurrent`) | `GoalMarkdownSuite` (3), `McpSuite`, `McpContractSuite`, `OpenApiContractSuite`, `CliHelpSnapshotSuite` (the goal family against master's help, the generated `update` request) |
+| composition | `Composition.goalRecords`, production over `PostgresGoalRepository` with the server's `Carried.Site`; `TestComposition` shares one goal state between `goals` and `goalRecords` | the suites above |
+
+Frozen answers credited: master's nine goal requests of the S2 operations capture
+(`m9/capture/operations/scenario.json` events 4, 9, 14, 19, 24, 29, 34, 109, 114: get missing, put, get, patch, put with
+an inverted period, get the refused goal, put with an unknown key, delete, get the deleted goal) answer master's
+statuses, and the 200 bodies compare whole with null fields dropped and `updatedAt`/`createdAt` taken as the replay's
+clock (`GoalOperationsReplaySuite`). The capture's other fourteen requests (queue and agent state) stay `notYet`, so the
+`operations` evidence entry stays `notYet` (9 of 23).
+
+Remaining for S2: the view's `schedules` (S11), `goals plan`/`schedule`/`schedules` (S9/S11); queue list, add, patch,
+delete operations; `AgentStateService` and its operations; activity, log and counters; Q6 #124 status history;
+interactive budgets (the goal reads and writes load the whole goal state per request).
