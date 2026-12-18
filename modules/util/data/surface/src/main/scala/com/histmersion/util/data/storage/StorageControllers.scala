@@ -51,8 +51,12 @@ final class StorageControllers(
 
   private def keep: WireReport.Backups.Keep = WireReport.Backups.Keep.lift.carried(backups.current.keep)
 
-  private def unmeasured: WireReport = WireReport(
-    measuring = WireReport.Measuring(literal = true),
+  def withheld: WireReport = empty(WireReport.Measuring(literal = false))
+
+  private def unmeasured: WireReport = empty(WireReport.Measuring(literal = true))
+
+  private def empty(measuring: WireReport.Measuring): WireReport = WireReport(
+    measuring = measuring,
     measuredAt = None,
     tookMillis = None,
     ageSeconds = None,
@@ -76,8 +80,8 @@ final class StorageControllers(
       ageSeconds = Some(WireReport.Seconds.lift.carried(StorageReport.Measured.Age.of(age))),
       entries = entries,
       tables = report.tables.map(table =>
-        WireReport.Table(
-          name = WireReport.Table.Name.lift.carried(table.name),
+        WireReport.TableSize(
+          name = WireReport.TableSize.Name.lift.carried(table.name),
           bytes = WireReport.Entry.Bytes.lift.carried(table.bytes)
         )
       ),

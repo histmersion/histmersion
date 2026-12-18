@@ -26,7 +26,6 @@ object InstanceOperations extends Catalogue[InstanceOperations], Rendered[Instan
   case object Version extends InstanceOperations[Unit, Info] with Requires[Permission.InstanceRead]
   case object Health extends InstanceOperations[Unit, Health] with Requires[Permission.InstanceRead]
   case object Session extends InstanceOperations[Unit, Session] with Requires[Permission.InstanceRead]
-  case object About extends InstanceOperations[Unit, About] with Requires[Permission.InstanceRead]
   case object Config extends InstanceOperations[Unit, UiConfig] with Requires[Permission.InstanceRead]
   case object Commands extends InstanceOperations[Unit, Command.Listing] with Requires[Permission.InstanceRead]
 
@@ -34,14 +33,13 @@ object InstanceOperations extends Catalogue[InstanceOperations], Rendered[Instan
     val version: Catalogue.Declared[InstanceOperations, ?, ?] = declare(Version)
     val health: Catalogue.Declared[InstanceOperations, ?, ?] = declare(Health)
     val session: Catalogue.Declared[InstanceOperations, ?, ?] = declare(Session)
-    val about: Catalogue.Declared[InstanceOperations, ?, ?] = declare(About)
     val config: Catalogue.Declared[InstanceOperations, ?, ?] = declare(Config)
     val commands: Catalogue.Declared[InstanceOperations, ?, ?] = declare(Commands)
-    Vector(version, health, session, about, config, commands)
+    Vector(version, health, session, config, commands)
 
   override def words[I, O](declared: InstanceOperations[I, O]): Vector[Command.Word] = declared match
-    case Config                                        => Vector(Command.Word("ui"), Command.Word("config"))
-    case Version | Health | Session | About | Commands => Command.Word.of(operation(declared).id)
+    case Config                                => Vector(Command.Word("ui"), Command.Word("config"))
+    case Version | Health | Session | Commands => Command.Word.of(operation(declared).id)
 
   override def guidance[I, O](declared: InstanceOperations[I, O]): Option[Operation.Guidance] = declared match
     case Health =>
@@ -51,7 +49,7 @@ object InstanceOperations extends Catalogue[InstanceOperations], Rendered[Instan
             "schema version."
         )
       )
-    case Version | Session | About | Config | Commands => None
+    case Version | Session | Config | Commands => None
 
   def operation[I, O](declared: InstanceOperations[I, O]): Operation[I, O] = declared match
     case Version =>
@@ -74,13 +72,6 @@ object InstanceOperations extends Catalogue[InstanceOperations], Rendered[Instan
         summary = Operation.Summary("who the request acts as and which permissions it holds"),
         surfaces = Surfaces.All,
         exchange = Exchange.get(Input.empty.at("api", "session"), Output.body(Operation.json[Session]))
-      )
-    case About =>
-      Operation(
-        id = Operation.Id("about"),
-        summary = Operation.Summary("the server's build, health, jobs and configuration file, with what went wrong"),
-        surfaces = Surfaces.All,
-        exchange = Exchange.get(Input.empty.at("api", "about"), Output.body(Operation.json[About]))
       )
     case Config =>
       Operation(

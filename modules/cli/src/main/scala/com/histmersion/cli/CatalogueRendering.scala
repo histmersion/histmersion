@@ -7,6 +7,7 @@ import api.catalogue.places.PlacesOperations
 import api.data.backup.BackupOperations
 import api.data.checks.LintOperations
 import api.data.credits.CreditOperations
+import api.data.diagnostics.AboutOperations
 import api.data.exchange.{BundleOperations, MergeOperations}
 import api.data.maintenance.MaintenanceOperations
 import api.data.storage.StorageOperations
@@ -60,7 +61,9 @@ object CatalogueRendering:
 
   def every: CatalogueRendering =
     CatalogueRendering(
-      of(InstanceOperations) ++ of(PluginsOperations) ++ of(SettingsOperations) ++ of(PersonalOperations) ++ of(
+      of(InstanceOperations) ++ of(AboutOperations) ++ of(PluginsOperations) ++ of(SettingsOperations) ++ of(
+        PersonalOperations
+      ) ++ of(
         PeriodsOperations
       ) ++ of(
         PlacesOperations

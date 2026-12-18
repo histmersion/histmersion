@@ -10,7 +10,6 @@ object InstanceMarkdown:
     case InstanceOperations.Version  => Markdown.lines(version(answer))
     case InstanceOperations.Health   => Markdown.lines(health(answer))
     case InstanceOperations.Session  => Markdown.lines(session(answer))
-    case InstanceOperations.About    => Markdown.lines(about(answer))
     case InstanceOperations.Config   => Markdown.lines(Vector(writeToString[UiConfig](answer)))
     case InstanceOperations.Commands => Markdown.lines(commands(answer))
 
@@ -37,7 +36,7 @@ object InstanceMarkdown:
       s"operations: ${Markdown.list(session.operations.map(_.shown), "none")}"
     )
 
-  private def about(about: About): Vector[String] =
+  def about(about: About): Vector[String] =
     val build = about.build
     val jobs = about.jobs
     Vector(

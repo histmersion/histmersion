@@ -23,7 +23,7 @@ final case class StorageReport(
     tookMillis: Option[StorageReport.Millis],
     ageSeconds: Option[StorageReport.Seconds],
     entries: Vector[StorageReport.Entry],
-    tables: Vector[StorageReport.Table],
+    tables: Vector[StorageReport.TableSize],
     volumes: Vector[StorageReport.Volume],
     backups: Option[StorageReport.Backups],
     lowFreeBytes: StorageReport.Entry.Bytes,
@@ -142,9 +142,9 @@ object StorageReport:
     type Host = Host.T
     object Host extends Newtype[String, Pure]
 
-  final case class Table(name: Table.Name, bytes: Entry.Bytes) derives KindlingsJsonValueCodec, KindlingsSchema
+  final case class TableSize(name: TableSize.Name, bytes: Entry.Bytes) derives KindlingsJsonValueCodec, KindlingsSchema
 
-  object Table:
+  object TableSize:
     type Name = Name.T
     object Name extends Newtype[String, Pure]
 

@@ -11,6 +11,7 @@ import api.catalogue.maptiles.MapTilesOperations
 import api.catalogue.periods.PeriodsOperations
 import api.catalogue.places.PlacesOperations
 import api.data.backup.BackupOperations
+import api.data.diagnostics.AboutOperations
 import api.data.checks.LintOperations
 import api.data.credits.CreditOperations
 import api.data.exchange.{BundleOperations, MergeOperations}
@@ -223,6 +224,8 @@ import operations.registry.{Admission, Handlers, Mcp, Registry, Tool}
 import plugin.api.UpstreamBudget
 import server.data.Contributions
 import server.views.{
+  AboutControllers,
+  AboutHandlers,
   ArticleFilters,
   ArticleFormatWording,
   ArticlePages,
@@ -589,6 +592,7 @@ final class Composition(
     registry.rest(catalogue, Handlers.admitted(catalogue, handlers, requestAdmission), transport)
   lazy val listing: Command.Listing = Command.Listing(
     registry.commands[InstanceOperations](InstanceOperations) ++
+      registry.commands[AboutOperations](AboutOperations) ++
       registry.commands[PluginsOperations](PluginsOperations) ++
       registry.commands[SettingsOperations](SettingsOperations) ++
       registry.commands[PersonalOperations](PersonalOperations) ++
@@ -630,7 +634,7 @@ final class Composition(
       registry.commands[LogOperations](LogOperations)
   )
   lazy val requirements: Operation.Requirements = Operation.Requirements(
-    InstanceOperations.requirements ++ PluginsOperations.requirements ++ SettingsOperations.requirements ++ PersonalOperations.requirements ++
+    InstanceOperations.requirements ++ AboutOperations.requirements ++ PluginsOperations.requirements ++ SettingsOperations.requirements ++ PersonalOperations.requirements ++
       PeriodsOperations.requirements ++
       PlacesOperations.requirements ++
       EventsOperations.requirements ++
@@ -692,6 +696,8 @@ final class Composition(
     inspections
   )
   lazy val instanceHandlers: InstanceHandlers = DI.wire[InstanceHandlers]
+  lazy val aboutControllers: AboutControllers^ = AboutControllers(instanceControllers, diagnostics, storageControllers)
+  lazy val aboutHandlers: AboutHandlers^ = AboutHandlers(aboutControllers, authorizer)
   lazy val articlesControllers: ArticlesControllers = ArticlesControllers(articles, sources)
   lazy val coverage: CoverageService =
     CoverageService(CoverageService.Site(articles, sources, search, citations, research.coverageSources))
@@ -1092,6 +1098,7 @@ final class Composition(
 
   private[server] def documented: Vector[AnyEndpoint] =
     registry.documented[InstanceOperations](InstanceOperations) ++
+      registry.documented[AboutOperations](AboutOperations) ++
       registry.documented[PluginsOperations](PluginsOperations) ++
       registry.documented[SettingsOperations](SettingsOperations) ++
       registry.documented[PersonalOperations](PersonalOperations) ++
@@ -1138,6 +1145,7 @@ final class Composition(
       transport: StreamResponse.Transport = StreamResponse.Transport.unavailable
   ): Vector[ServerEndpoint[Any, Identity]] =
     admitted[InstanceOperations](InstanceOperations, instanceHandlers) ++
+      admitted[AboutOperations](AboutOperations, aboutHandlers) ++
       admitted[PluginsOperations](PluginsOperations, pluginsHandlers) ++
       admitted[SettingsOperations](SettingsOperations, settingsHandlers) ++
       admitted[PersonalOperations](PersonalOperations, marksHandlers) ++
@@ -1185,6 +1193,7 @@ final class Composition(
 
   private[server] def tools: Vector[Tool] =
     registry.tools[InstanceOperations](InstanceOperations, Tool.Rendering.of(InstanceOperations)) ++
+      registry.tools[AboutOperations](AboutOperations, Tool.Rendering.of(AboutOperations)) ++
       registry.tools[PluginsOperations](PluginsOperations, Tool.Rendering.of(PluginsOperations)) ++
       registry.tools[SettingsOperations](SettingsOperations, Tool.Rendering.of(SettingsOperations)) ++
       registry.tools[PersonalOperations](PersonalOperations, Tool.Rendering.of(PersonalOperations)) ++
