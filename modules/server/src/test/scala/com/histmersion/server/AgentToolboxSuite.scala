@@ -1,0 +1,94 @@
+package com.histmersion
+package server
+
+import domain.automation.agents.{AgentDefinition, AgentRole}
+import domain.automation.workflows.Workflows
+import domain.kernel.problem.Problem
+import kernel.boundary.text.Show.shown
+
+import com.github.plokhotnyuk.jsoniter_scala.core.writeToString
+import hearth.kindlings.jsoniterjson.Json
+import hearth.kindlings.jsoniterjson.codec.JsonCodec
+import munit.FunSuite
+
+final class AgentToolboxSuite extends FunSuite:
+  final private case class Tool(name: String, description: String, schema: String)
+  final private case class Registered(tools: Vector[Tool], refused: Vector[Problem])
+
+  private lazy val registered: Registered =
+    val composition = TestComposition(LibraryOracleServer.bundled, Vector.empty, TestComposition.owner).composition
+    val contributions = composition.agentRegistry.contributions
+    Registered(
+      tools = contributions.tools.map(tool =>
+        Tool(name = tool.name.shown, description = tool.description.shown, schema = tool.inputSchema.shown)
+      ),
+      refused = Workflows.of(contributions).left.toOption.toVector.flatMap(_.toVector)
+    )
+
+  private def answer(name: String): Vector[String] =
+    DataOracle.resource(s"m9/frozen/$name").linesIterator.toVector
+
+  private def toolbox: Json = DataOracle.json(DataOracle.resource("m9/frozen/contract/toolbox.json"))
+
+  private def compact(json: Json): String = writeToString(json)(using JsonCodec.jsonValueCodec)
+
+  private def names: Vector[String] = registered.tools.map(_.name)
+
+  private val nullable: Map[String, Vector[String]] = Map(
+    "passages" -> Vector("regex"),
+    "search" -> Vector("topics", "tags", "authors", "status"),
+    "neighbors" -> Vector("kinds"),
+    "check_edits" -> Vector("edits")
+  )
+
+  private def nullified(schema: String, field: String): String =
+    val at = schema.indexOf(s"\"$field\":{")
+    val typed = schema.indexOf("\"type\":\"", at)
+    val end = schema.indexOf('"', typed + 8)
+    val kind = schema.substring(typed + 8, end)
+    schema.substring(0, typed) + s"\"type\":[\"$kind\",\"null\"]" + schema.substring(end + 1)
+
+  test("toolbox.json tools: each tool's name and description are the reference's"):
+    val tools = DataOracle.field(toolbox, "tools")
+    registered.tools.foreach { tool =>
+      val reference = DataOracle.field(tools, tool.name)
+      assertEquals(tool.name, DataOracle.text(reference, "name"))
+      assertEquals(tool.description, DataOracle.text(reference, "description"))
+    }
+
+  test("toolbox.json tools: input schemas equal the reference's, but for fields a wire record cannot default"):
+    val tools = DataOracle.field(toolbox, "tools")
+    registered.tools.foreach { tool =>
+      val reference = compact(DataOracle.field(DataOracle.field(tools, tool.name), "inputSchema"))
+      val expected = nullable.getOrElse(tool.name, Vector.empty).foldLeft(reference)(nullified)
+      assertEquals(compact(DataOracle.json(tool.schema)), expected, tool.name)
+    }
+
+  test("toolbox.json tools: six schemas are the reference's byte for byte"):
+    val tools = DataOracle.field(toolbox, "tools")
+    val same = registered.tools.filter(tool =>
+      compact(DataOracle.json(tool.schema)) ==
+        compact(DataOracle.field(DataOracle.field(tools, tool.name), "inputSchema"))
+    )
+    assertEquals(same.map(_.name), names.filterNot(nullable.contains))
+
+  test("toolbox.json roles: each definition offers the reference's tools"):
+    val roles = DataOracle.field(toolbox, "roles")
+    AgentDefinition.bundled.foreach { definition =>
+      val reference = DataOracle.array(DataOracle.field(roles, definition.name.shown), "tools").flatMap(_.asString)
+      assertEquals(definition.tools.map(_.shown), reference, definition.name.shown)
+    }
+
+  test("workflows.txt and engine.txt: the tool lines and the roster's tools"):
+    assertEquals(names.map(name => s"tool $name"), answer("automation/workflows.txt").filter(_.startsWith("tool ")))
+    assertEquals(names.map(name => s"tool\t$name"), answer("registries/engine.txt").filter(_.startsWith("tool\t")))
+    assertEquals(
+      Vector(s"roster tools\t${names.mkString(",")}"),
+      answer("registries/engine.txt").filter(_.startsWith("roster tools"))
+    )
+
+  test("the real contributions register every tool once and leave only the roles no workflow registers yet"):
+    val waiting = AgentDefinition.bundled
+      .filterNot(_.role == AgentRole.Probe)
+      .map(definition => Workflows.Refused.RoleUnused(definition.name, definition.role, Vector(AgentRole.Probe)))
+    assertEquals(registered.refused, waiting)

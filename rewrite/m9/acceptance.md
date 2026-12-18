@@ -751,25 +751,32 @@ Remaining for S2 after this branch, in the brief's order:
   consolidated. The queue list's goal lookup (`QueueControllers.goalsOf`: every item against every goal's links, after
   reading the whole goal state) is unmeasured: no restored copy exists on the test cluster.
 
-## 10. S3: registry, definitions, generator and tool grants (branches `m9-s3`, `m9-s3b`, 2026-12-18)
+## 10. S3: registry, definitions, generator and tool grants (branches `m9-s3`, `m9-s3b`, `m9-s3c`, 2026-12-18)
 
 | part | built | proof |
 |---|---|---|
 | protocols and grants (`m9-s3`) | `Contributions`, `Workflows.of` (every duplicate or missing registration refused at once), the fifteen typed `AgentDefinition`s, `AgentTool.Grant`, `Toolbox.lent`, `RunTokens` | `WorkflowsSuite`, `ToolboxSuite`, `RunTokensSuite`; `AutomationRegistrySuite` (the fifteen `agent` lines of `workflows.txt`, `roster roles` of `engine.txt`) |
 | canonical definitions | automation-model `agents.generation`: `Definition` (master's fingerprint text), `Skill`, `Fragment`, `Canonical` (audience parts, markers, placeholders, the headless system prompt, the checks, the definitions hash, the known tools), `AgentGeneration`, `AgentTree`; automation-infra `DefinitionFormat` (front matter through `boundary-yaml`), `CanonicalFiles` (the checkout's `agents/`, `agents/_shared/`, `docs/writing-guide.md`, `skills/*/SKILL.md` through `util.storage`) | `DefinitionFormatSuite` (9): defaults, CRLF, every header refusal, unused role, skill name, audience parts, marker flaws, placeholder rendering, missing include/skill/tool |
 | generator and writer | `RuntimeTrees` (master's Claude Code, Codex and opencode trees and the repository's `plugin/`), `QuotaGuardMod`, `PrettyJson` (master's layout), `TreeWriter` (every path a `util.storage.Key`, refused before anything is written; a file rewritten only when its text changed; a file the previous manifest listed under a generated runtime and no longer produced is removed, nothing else; `claude-code/login`; `manifest.json`); automation-config `GenerationConfig` | `AgentTreesSuite` (7): `agent-trees.txt` on master's `histmersion-dev` skill (`oracle/m9/inputs/histmersion-dev-SKILL.md`, the hash S0 recorded) differs only in the three manifests naming the plugin author and `manifest.json`; on next's skill exactly the twelve lines of migration §6; the configured author names the manifests and the marketplace's owner; each file's `tools.histmersion` and `model-role` equal its typed `AgentDefinition`; idempotence; pruning that keeps unlisted files and other runtimes; confinement. `GenerationConfigSuite` (2), `SettingsContractSuite` (the three added settings) |
+| owners' read tools (`m9-s3c`) | library-wire and research-wire `agents.AgentInput` (the ten tools' input records, descriptions as `@description`, `followups.since` as `int32` and `check_edits`'s `op` as a string enumeration, as master showed them); operations `ToolInput` (a record's JSON Schema as sttp-ai wrote it: options nullable, no `$schema`, no titles; arguments read into the record, an unreadable one refused as `Undecodable` usage); library-surface `agents.LibraryAgentTools` (get_source, passages, search, facets, neighbors, query, followups over `LibraryControllers`, `SearchControllers`, `QueryControllers` and `DiscoveryControllers`, each answering the Markdown its operation renders); research-surface `agents.ResearchAgentTools` (get_article, check_edits, article_coverage over `GetControllers`, `DraftControllers`, `CoverageControllers`); a report-only `Discovery.proposed` and `DiscoveryControllers.proposed` for followups, which never apply edges and need no write grant; `Contributions[C^]`, `Workflows[C^]` and `Toolbox.lent[C^]` carry the tools' capture set (followups captures the discovery's HTTP) | `AgentToolboxSuite` (6): every name and description, every input schema (six byte for byte, four with the §6 row's nullable fields), each definition's offered tools, the `tool` lines of `workflows.txt` and `engine.txt` and `roster tools`, and `Workflows.of` over the real contributions refusing nothing but the fourteen roles no workflow registers yet |
+| server registration (`m9-s3c`) | `server/AgentRegistry` (the ten tools in master's `ToolboxOrder` order, the fifteen bundled definitions), built in `Composition` as `agentRegistry` | `AgentToolboxSuite` on `TestComposition` |
 
-Frozen answers credited: `agent-trees.txt` whole (intended: 355 same, 12 intended of 367; 363 same and 4 intended, the plugin author, on master's inputs).
+Frozen answers credited: `agent-trees.txt` whole (intended: 355 same, 12 intended of 367; 363 same and 4 intended, the plugin author, on master's inputs). `contract/toolbox.json`'s `tools` (ten tools: six same, four intended by the §6 row of 2026-12-18) and every role's `tools` (fifteen same); each role's `answer` schema waits for the workflows that own the answers (S9–S11) and S4's schema rendering. The ten `tool` lines of `workflows.txt`, the ten `tool` rows and `roster tools` of `engine.txt`: same.
 
 Remaining for S3, in order:
 
 - the definitions are read from a checkout's directory; the server needs them bundled as resources with an index (master's
   `agents/index.txt` resource generator), which is a build change under `project/enforcement/` and waits for an
   enforcement-only PR;
-- the `generate` wire/surface operation (REST, MCP, CLI) and its server wiring;
-- the owners' read adapters (library: get_source, passages, search, facets, neighbors, query, followups; research:
-  get_article, check_edits, article_coverage) and `toolbox.json`, the ten `tool` lines of `workflows.txt` and
-  `engine.txt`, `roster tools`;
-- server registration in `ToolboxOrder`'s order with `Workflows.of` over the real contributions;
-- the restricted agent MCP at `/mcp/agent[/<definition>]`, the run-token lifetime setting and the MCP read latency;
+- the tools' result caps (master's `ToolResultCap` over `agents.tools`: `result-max-chars`, `body-chars`,
+  `query-max-rows`, the compact source record and plain links); the tools answer their operations' Markdown uncut;
+- `Workflows.of` over the real contributions succeeds only once S9–S11 register the workflows that use the fourteen
+  non-probe roles; until then the server keeps the contributions and the suite pins the refusals to exactly those roles;
+- the `generate` wire/surface operation (REST, MCP, CLI), its server wiring and the `PluginTreeSuite` check over
+  `RuntimeTrees.repository`;
+- the restricted agent MCP at `/mcp/agent[/<definition>]`: `Toolbox.lent` is `private[agents]`, so the endpoint, or a
+  public gateway that admits a run token and lends the toolbox, lives in the automation parts; a boundary
+  constructor for `RunToken.Text` from the bearer header; the run-token grace setting; the permission → `Read`
+  mapping; the MCP read latency. The tools' calls are compiled but exercised by no test until that gateway exists,
+  because a grant can only be lent inside `domain.automation.agents`;
 - ports of `AgentGeneratorSuite`, `PromptTrimSuite` and `AgentRosterSuite`.

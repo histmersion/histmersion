@@ -103,6 +103,7 @@ import domain.library.{LibraryControllers, LibraryHandlers, WritingControllers}
 import domain.library.{QueryControllers, QueryHandlers}
 import domain.library.{SearchControllers, SearchHandlers}
 import domain.library.acquisition.UpstreamQuotaService
+import domain.library.agents.LibraryAgentTools
 import domain.library.acquisition.{
   AcquireControllers,
   AcquireRoutes,
@@ -221,6 +222,7 @@ import domain.research.articles.{
   VersionsControllers,
   WritingService
 }
+import domain.research.agents.ResearchAgentTools
 import domain.research.articles.review.{LedgerService, ReviewService}
 import domain.research.articles.stored.Yaml
 import domain.research.data.ResearchFigures
@@ -1102,6 +1104,11 @@ final class Composition(
   lazy val sweepHandlers: SweepRoutes = SweepRoutes(SweepControllers(sweeping), authorizer)
   lazy val discoveryControllers: DiscoveryControllers = DiscoveryControllers(discovery, retractions)
   lazy val discoveryHandlers: DiscoveryRoutes = DiscoveryRoutes(discoveryControllers, authorizer)
+  lazy val libraryAgentTools: LibraryAgentTools^ =
+    LibraryAgentTools(libraryControllers, searchControllers, queryControllers, discoveryControllers)
+  lazy val researchAgentTools: ResearchAgentTools =
+    ResearchAgentTools(getControllers, draftControllers, coverageControllers)
+  lazy val agentRegistry: AgentRegistry^ = AgentRegistry(libraryAgentTools, researchAgentTools)
   lazy val acquiring: Acquiring = Acquiring(
     sources,
     discovery,

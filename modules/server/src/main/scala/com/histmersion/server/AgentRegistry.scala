@@ -1,0 +1,31 @@
+package com.histmersion
+package server
+
+import domain.automation.agents.AgentDefinition
+import domain.automation.workflows.Contributions
+import domain.library.agents.LibraryAgentTools
+import domain.research.agents.ResearchAgentTools
+
+import scala.caps.SharedCapability
+
+final class AgentRegistry(library: LibraryAgentTools^, research: ResearchAgentTools) extends SharedCapability:
+  def contributions: Contributions[{library}] =
+    Contributions(
+      workflows = Vector.empty,
+      tools = Vector(
+        library.getSource,
+        library.passages,
+        library.searched,
+        library.facets,
+        library.neighbors,
+        library.queried,
+        research.article,
+        library.followups,
+        research.checkEdits,
+        research.articleCoverage
+      ),
+      definitions = AgentDefinition.bundled,
+      managerKinds = Vector.empty,
+      objectives = Vector.empty,
+      effects = Vector.empty
+    )
