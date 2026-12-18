@@ -33,6 +33,13 @@ picture REST reads. They return Markdown; their declared arguments carry the sam
 types as HTTP. Binary file and thumbnail downloads use the HTTP URLs in picture records.
 
 `get_asset` reads source figure metadata with `citekey` and `name` and requires `media.read`.
+
+On `next`, master's one `goals` tool is three reads requiring `research.read`: `goals` lists
+(`status`, `limit`, `offset`), `goal` shows one goal's record and `goal_view` one goal with its
+sub-goals, links, run cap and approved plan (`slug`). `put_goal` and `patch_goal` take `slug` and the
+REST body under `body`; `goal_links` adds a link (`slug`, `body: {kind, ref, note?}`) and answers the
+link, and `goal_unlink` (`slug`, `kind`, `ref`) removes one. The writes require `research.write`. A goal
+is deleted or renamed with the REST API or the CLI only.
 `assets` takes `citekey` and lists the source's file metadata and binary URLs with `media.read`.
 An unknown source returns an empty file table, matching the REST list operation.
 `patch_asset` requires `media.write`, the same two path arguments and a `body` containing the current

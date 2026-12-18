@@ -164,6 +164,13 @@ On the `next` server, `histmersion data credits` lists dataset sources, uses, li
 attribution. `--json` retains the source URL, optional licence URL and `onMap` flag for each
 record. The command is discovered from the server and requires instance-read permission.
 
+On the `next` server, `histmersion goals list|show|get|put|update|delete|rename|link|unlink` are the
+goal operations of the REST API: `get` prints a goal with its sub-goals, links and approved plan,
+`show` its record; `update` takes `--title`, `--status`, `--notes`, `--budget-usd`, `--from`, `--to`;
+`link` takes `--kind`, `--ref` and `--note`; `rename` takes `--to`; `put` takes the goal as `--body`.
+Reads need research-read and writes research-write permission. `goals plan`, `schedule` and
+`schedules` wait for the engine.
+
 On the `next` server, `histmersion data storage` reports the configured basemap directory's
 size, file count, archive and cache details, volume space and shrink advice. It requires
 settings-read permission. `--json` returns entries, volumes and measurement problems;

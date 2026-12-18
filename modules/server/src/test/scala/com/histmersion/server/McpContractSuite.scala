@@ -289,6 +289,18 @@ object McpContractSuite:
     "retractions: only next offers it" -> "A1 adds this operation; the frozen M2 master contract contains no acquisition tools",
     "update_retractions: only next offers it" ->
       "A1 adds this operation; the frozen M2 master contract contains no acquisition tools",
+    "goals: only next offers it" ->
+      ("M9 S2 restores master's goals tool, absent from this frozen M2 excerpt; without slug it lists, as master's did " +
+        "(migration.md §6)"),
+    "goal: only next offers it" -> "master's goals tool with slug, one goal's record (GET /api/goals/{slug}) (M9 S2)",
+    "goal_view: only next offers it" ->
+      "master's goals tool with slug showed the goal's view (GET /api/goals/{slug}/view), now a tool of its own (M9 S2)",
+    "put_goal: only next offers it" -> "M9 S2 restores master's put_goal; the REST body is the argument body",
+    "patch_goal: only next offers it" -> "M9 S2 restores master's patch_goal; the REST body is the argument body",
+    "goal_links: only next offers it" ->
+      "M9 S2 restores master's goal_links for adding a link (POST /api/goals/{slug}/links, body)",
+    "goal_unlink: only next offers it" ->
+      "master's goal_links with remove: true, now a tool of its own (DELETE /api/goals/{slug}/links) (M9 S2)",
     "ping: only master offers it" -> "liveness is the tool health, the same operation as GET /api/health",
     "config: only master offers it" ->
       ("master's one tool with an action is four operations: settings (get), settings_write (set, unset), " +

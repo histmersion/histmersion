@@ -12,7 +12,7 @@ import config.plugins.PluginHostConfig
 import config.research.ResearchConfig
 import config.settings.{LayeredSettings, Layers, ReferenceConf, Ui}
 import config.storage.StorageConfig
-import domain.automation.goals.GoalService
+import domain.automation.goals.{GoalRecordService, GoalService}
 import domain.automation.subjects.{SubjectService, SubjectState}
 import domain.automation.worklists.QueueService
 import domain.catalogue.events.{Event, EventImportService, EventJobs, EventsControllers, EventService, GeometryCodec}
@@ -219,6 +219,11 @@ final case class TestComposition(
   val transactions: SharedMemory = SharedMemory()
   val library: SharedState[LibraryState] = transactions.cell(LibraryState.empty)
   val catalogue: SharedState[CatalogueState] = transactions.cell(CatalogueState.empty)
+  val goalState: SharedState[GoalService.State] = transactions.cell(GoalService.State.empty)
+  private val goalIdentity: IdentityExchange =
+    IdentityExchange.InMemory(transactions.cell(IdentityExchange.State.empty))
+  private val goalSite: Carried.Site =
+    Carried.Site(TestComposition.clock, Ids(TestComposition.clock, Random(97)), TestComposition.origin)
 
   def composition: Composition^ = memory(TestComposition.noConverter)
   def composition(basemap: BasemapService, basemapSite: BasemapService.Site): Composition^ =
@@ -450,11 +455,8 @@ final case class TestComposition(
         transactions.cell(Vector.empty),
         Carried.Site(TestComposition.clock, Ids(TestComposition.clock, Random(89)), TestComposition.origin)
       ),
-      goals: GoalService = GoalService.InMemory(
-        transactions.cell(GoalService.State.empty),
-        IdentityExchange.InMemory(transactions.cell(IdentityExchange.State.empty)),
-        Carried.Site(TestComposition.clock, Ids(TestComposition.clock, Random(97)), TestComposition.origin)
-      ),
+      goals: GoalService = GoalService.InMemory(goalState, goalIdentity, goalSite),
+      goalRecords: GoalRecordService = GoalRecordService.InMemory(goalState, goalIdentity, goalSite),
       articleFollower: Article.Rename.Follower = Article.Rename.Follower.none,
       originals: Originals = StoredOriginals(
         originals = Files.inMemory(Location.IngestOriginals),
@@ -518,6 +520,7 @@ final case class TestComposition(
         articles,
         events,
         TestComposition.eventReading,
+        goals,
         storedMediaIdentity.getOrElse(IdentityService.InMemory(library, Source.Media())),
         RecordService.InMemory(transactions.cell(Record.Fates.none))
       )
@@ -776,6 +779,7 @@ final case class TestComposition(
       corpus = corpus,
       queues = queues,
       goals = goals,
+      goalRecords = goalRecords,
       articleFollower = articleFollower,
       findings = findings,
       citations = citations,

@@ -175,6 +175,7 @@ final class ArticlePersonalSuite extends FunSuite:
         articles,
         composition.events,
         TestComposition.eventReading,
+        composition.goals,
         IdentityService.InMemory(SharedState(LibraryState.empty), Source.Media()),
         RecordService.InMemory(fates)
       )

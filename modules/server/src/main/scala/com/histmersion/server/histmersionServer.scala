@@ -15,7 +15,7 @@ import config.ocr.OcrRuntimeConfig
 import config.plugins.{FetchChainConfig, PluginHostConfig}
 import config.research.ResearchConfig
 import config.settings.{AccessConfig, LayeredSettings, Layers, LogConfig, ReferenceConf, ReloadConfig, RolesConfig, Ui}
-import domain.automation.goals.{GoalService, PostgresGoalRepository}
+import domain.automation.goals.{GoalRecordService, GoalService, PostgresGoalRepository}
 import domain.automation.subjects.{PostgresSubjectRepository, SubjectService}
 import domain.automation.worklists.{PostgresQueueRepository, QueueService}
 import domain.catalogue.events.EventReadService
@@ -443,6 +443,7 @@ import scala.jdk.CollectionConverters.*
                   clock
                 ),
                 EventReading(Authorizer(ServerPolicy(roles))),
+                GoalService(transactor, PostgresGoalRepository()),
                 IdentityService(transactor, IdentityStore(), RecordService(transactor, PostgresRecordRepository())),
                 RecordService(transactor, PostgresRecordRepository())
               )
@@ -1260,6 +1261,11 @@ import scala.jdk.CollectionConverters.*
                                 Carried.Site(clock, Ids(clock, SecureRandom()), origin.id)
                               ),
                               goals = GoalService(transactor, PostgresGoalRepository()),
+                              goalRecords = GoalRecordService(
+                                transactor,
+                                PostgresGoalRepository(),
+                                Carried.Site(clock, Ids(clock, SecureRandom()), origin.id)
+                              ),
                               articleFollower = GoalLinkFollower(GoalService.References(PostgresGoalRepository())),
                               findings = FindingService(
                                 transactor = transactor,
