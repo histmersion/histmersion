@@ -11,12 +11,19 @@ import domain.automation.subjects.Goal
 import domain.automation.worklists.{MergeFollowUps, PostgresQueueRepository, QueueItem, QueueService}
 import domain.catalogue.events.Event as CatalogueEvent
 import domain.catalogue.evidence.Attestation
-import domain.catalogue.gazetteer.GazetteerService
+import domain.catalogue.gazetteer.{
+  FindingCheckService,
+  GazetteerService,
+  PostgresFindingCheckRepository,
+  PostgresGazetteerRepository
+}
 import domain.catalogue.periods.{Dataset, HistoricalPeriod}
 import domain.catalogue.places.{
   Place,
+  PlaceCheckService,
   PlaceExchange,
   PlaceScopeService,
+  PostgresPlaceCheckRepository,
   PostgresPlaceExchange,
   PostgresPlaceScopeRepository
 }
@@ -29,8 +36,10 @@ import domain.kernel.problem.Problems
 import domain.kernel.time.{Period, Year}
 import domain.library.{Citekey, LibraryControllers, WritingControllers}
 import domain.library.acquisition.{AssessmentService, PostgresAssessmentRepository}
+import domain.library.checks.{CheckService, PostgresCheckRepository}
 import domain.library.citations.{Articles, CitationService, Cited, PostgresEdgeRepository}
 import domain.library.findings.{Finding, FindingService, PostgresFindingRepository}
+import domain.library.formatting.MarkdownParser
 import domain.library.notes.stored.NoteYaml
 import domain.library.search.{PostgresSearchRepository, Search, SearchService}
 import domain.library.sources.{
@@ -44,7 +53,17 @@ import domain.library.sources.{
   SourceService
 }
 import domain.library.sources.exchange.SourceExchange
-import domain.media.assets.{Asset, AssetRepo, AssetService, Bytes, Mime, Name, NewFigure}
+import domain.media.assets.{
+  Asset,
+  AssetRepo,
+  AssetService,
+  Bytes,
+  LicenceCheck,
+  Mime,
+  Name,
+  NewFigure,
+  PostgresLicenceCheck
+}
 import domain.research.articles.{
   Article,
   ArticleService,
@@ -90,17 +109,19 @@ import util.data.exchange.{
   YamlResolution
 }
 import util.data.maintenance.Permit
-import util.database.{Schema, SharedMemory, TestDatabase, Writes}
+import util.database.{Instance, Schema, SharedMemory, TestDatabase, Writes}
 import util.identity.{Ids, Origin, OriginService, PostgresOriginRepository, Record, Tombstone}
 import util.jobs.{JobsControllers, JobService, MergeApplyRuns, PostgresJobRepository}
 import util.runtime.{Live, Scope}
-import util.storage.{Files, Location, Root}
+import util.settings.Access
+import util.storage.{Content, Files, Key, Location, Root}
 
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString}
 import hearth.kindlings.jsoniterjson.{Json, JsonObject}
 import hearth.kindlings.jsoniterjson.codec.JsonCodec.jsonValueCodec
 import hearth.kindlings.optics.syntax.*
 import munit.FunSuite
+import sttp.model.Method
 
 import java.nio.charset.StandardCharsets.UTF_8
 import java.time.{Clock, Duration, Instant, ZoneId, ZoneOffset}
@@ -778,6 +799,146 @@ final class DataMergePlanReplaySuite extends FunSuite:
               assertEquals(section, related(DataOracle.block(step, following)), step.id)
             else assertEquals(DataOracle.replay(step)(section).map(_ => ()), Right(()), step.id)
         }
+        if !inject then
+          val workSettings = work.database.getOrElse(fail("database replay"))
+          val exchanges = TestDatabase.opened(workSettings, Instance.Holder("m8-data-work-http")) { database =>
+            accepted(Files.temporary(Location.Scratch) {
+              val directory = summon[Files]
+              val _ = accepted(
+                directory.write(Key("cache/histmersion/gazetteer/extract.ndjson"), Content.utf8("{}\n"))
+              )
+              val layout = DataWorkHarness.Layout(directory.path(Key.Root))
+              val library = sources(work)
+              val settings = LibraryOracleServer.settings
+              val loopback = Access.Written("127.0.0.0/8").network.getOrElse(fail("no network"))
+              val bundles = BundleWiring.live(
+                Live.fixed(bundleSettings.modify(_.directory).setTo(layout.bundles)),
+                Live.fixed(decisions),
+                Composition.dataRegistry,
+                bindings(work),
+                origin(work),
+                transactor(work),
+                work.transaction,
+                Schema.Version("116"),
+                Permit(),
+                clock,
+                library,
+                AssessmentService(transactor(work), PostgresAssessmentRepository(), clock),
+                Files.inMemory(Location.IngestOriginals),
+                Body.Length(4096),
+                Bytes.Limit(10485760),
+                GazetteerService.ToleranceKm(10d),
+                Carried.Site(clock, ids, from)
+              )
+              val citations = CitationService(
+                transactor(work),
+                PostgresEdgeRepository(),
+                CitationService.Site(library, Articles.none, Cited.Graph.Depth(1), Cited.Graph.Depth(3))
+              )
+              val composition = TestComposition(
+                LibraryOracleServer.bundled,
+                Vector(loopback),
+                TestComposition.owner,
+                articles = articles(work),
+                jobService = Some(JobService(transactor(work), PostgresJobRepository(), clock, Ids(clock, Random(5)))),
+                dataRoots = DataWorkHarness.stores(layout),
+                physicalStats = database.maintenance,
+                backupWiring = Some(DataWorkHarness.backups(layout, workSettings, clock)),
+                bundleWiring = Some(bundles),
+                discovery = DataWorkHarness.discovery(layout)
+              ).serving(
+                sources = library,
+                findings = FindingService(transactor(work), PostgresFindingRepository(), library),
+                citations = citations,
+                storedSourceChecks = Some(
+                  CheckService(
+                    transactor(work),
+                    PostgresCheckRepository(),
+                    CheckService.Site(
+                      library,
+                      LibraryOracleServer.checks.suggestions,
+                      settings.reindexChars,
+                      MarkdownParser.tables
+                    )
+                  )
+                ),
+                storedLicences = Some(LicenceCheck(transactor(work), PostgresLicenceCheck())),
+                storedFindingChecks = Some(
+                  FindingCheckService(
+                    transactor(work),
+                    PostgresFindingCheckRepository(),
+                    PostgresGazetteerRepository(),
+                    TestComposition.findingCheckSettings,
+                    clock
+                  )
+                ),
+                storedPlaceChecks = Some(
+                  PlaceCheckService(
+                    transactor(work),
+                    PostgresPlaceCheckRepository(),
+                    TestComposition.placeCheckSettings,
+                    clock
+                  )
+                ),
+                places = work.places,
+                periods = work.periods,
+                gazetteer = work.gazetteer,
+                events = work.events,
+                placeScope = work.scope,
+                attestations = work.attestations,
+                eventLinks = work.links,
+                log = DataWorkHarness.log(layout, database, clock)
+              )
+              DataWorkHarness.sent(
+                composition,
+                Vector(
+                  Method.POST -> "/api/bundle",
+                  Method.POST -> "/api/bundle?since=2026-01-02T03:04:05Z",
+                  Method.GET -> "/api/lint"
+                ) ++ Vector("zzalpha2001_storm", "zzbeta2005_hittites", "zzgamma1903_prolegomena", "zzdelta2020_new")
+                  .map(name => Method.GET -> s"/api/sources/$name/export") ++
+                  Vector("zz_storm", "zz_kingdom").map(name => Method.GET -> s"/api/articles/$name/export") :+
+                  (Method.GET -> "/api/about")
+              )
+            })
+          }
+          assertEquals(exchanges.map(_.status), Vector.fill(10)(200), exchanges.map(_.text).mkString("\n"))
+          val lintStep = DataOracle.steps.filter(_.answer == "data/lint.txt")
+          val lintBlock = s"# every rule\n${recorded(exchanges(2).text, Map.empty)}\n"
+          assertNoDiff(lintBlock, DataOracle.block(lintStep(0), lintStep.lift(1)))
+          assertEquals(
+            DataOracle.replaySection(answer = "data/lint.txt", heading = "# every rule", actual = lintBlock),
+            Right(lintBlock)
+          )
+          val about = DataOracle.json(exchanges(9).text)
+          val storage = DataOracle.field(about, "storage")
+          val entries = DataOracle.array(storage, "entries")
+          def entry(key: String, field: String): String = entries
+            .find(value => DataOracle.text(value, "key") == key)
+            .map(value => DataOracle.text(value, field))
+            .getOrElse(fail(s"no storage entry $key"))
+          val temporary = entry(key = "backups", field = "path").stripSuffix("/work-backups")
+          val volume = DataOracle.array(storage, "volumes").headOption.map(DataOracle.text(_, "id"))
+          val kept = writeToString[Json](
+            Json.Obj(
+              JsonObject(
+                Vector("counts", "jobs", "storage").map(name => name -> DataOracle.field(about, name))
+              )
+            )
+          ).replace(temporary, "TMP")
+            .replace("\"" + volume.getOrElse(fail("no volume measured")) + "\"", "\"VOLUME\"")
+            .replace(entry(key = "database", field = "detail"), "histmersion_s6o_work_test")
+          val storageStep = DataOracle.steps.filter(_.answer == "data/storage.txt")
+          val logRowsLarger = DataOracle
+            .block(storageStep(0), None)
+            .replace("\"name\" : \"articles\"", "\"name\" : \"ARTICLES\"")
+            .replace("\"name\" : \"log_events\"", "\"name\" : \"articles\"")
+            .replace("\"name\" : \"ARTICLES\"", "\"name\" : \"log_events\"")
+          assertNoDiff(
+            recorded(kept, Map.empty) + "\n",
+            logRowsLarger,
+            writeToString(DataOracle.field(storage, "tables"))
+          )
         val historyReader = MergeHistory(transactor(home), StoredPlans())
         val foundation = new MergeRule.Set.Foundation:
           def detached: Either[Problems, MergeRule.Set.Base] =

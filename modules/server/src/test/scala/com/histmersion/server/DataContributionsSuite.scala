@@ -7,7 +7,7 @@ import util.data.checks.Rule
 import util.data.exchange.{Entry, Kind, MergeRule}
 import util.data.maintenance.CacheSpec
 import util.data.mirror.Export
-import util.data.registry.{Contribution, Registry}
+import util.data.registry.{Alias, Contribution, Registry}
 
 import munit.FunSuite
 
@@ -74,9 +74,28 @@ final class DataContributionsSuite extends FunSuite:
         .map(_._2.name.shown)
         .mkString(","),
       "lint fixes\t" + registry.fixes(registry.checks.map(_._2.name)).map(_._2.name.shown).mkString(",")
+    ) ++ registry.aliases.map((_, alias) => s"alias kind\t${alias.noun.shown}\t${alias.word.shown}")
+    assertNoDiff(actual.mkString("\n"), original.stripSuffix("\n"))
+    DataOracle.steps.filter(_.answer == "registries/data.txt").foreach { step =>
+      assertEquals(DataOracle.replay(step)(actual(step.line - 1) + "\n"), Right(actual(step.line - 1) + "\n"), step.id)
+    }
+
+  test("every alias table and the alias kind each bundle record is labelled by match master's columns"):
+    def column(value: Alias.Column): String = s"${value.table.shown}.${value.name.shown}"
+    val tables = registry.aliases.map((_, alias) =>
+      s"${alias.noun.shown}\t${alias.word.shown}\t${column(alias.record)}\t" +
+        s"${alias.alias.table.shown}.${alias.alias.name.shown} -> ${alias.target.shown}"
     )
-    val expected = original.linesIterator.takeWhile(!_.startsWith("alias kind\t")).mkString("\n")
-    assertNoDiff(actual.mkString("\n"), expected)
+    val bundles =
+      Kind.values.toVector.map(kind => s"bundle ${kind.name.shown}\t${registry.aliasOf(kind).fold("-")(_.noun.shown)}")
+    val steps = DataOracle.steps.filter(_.answer == "alias-tables.txt")
+    val credited = steps.filter(DataContributionsSuite.aliasCredited)
+    val rendered = tables ++ bundles
+    assertEquals(credited.size, rendered.size)
+    credited
+      .zip(rendered)
+      .foreach((step, line) => assertEquals(DataOracle.replay(step)(line + "\n"), Right(line + "\n"), step.id))
+    assertEquals(steps.size - credited.size, 10)
 
   test("report selection preserves requested order and refuses unknowns while repairs retain EveryFix"):
     val selected = Vector(Rule.Name("article-markdown"), Rule.Name("place-kind"), Rule.Name("article-markdown"))
@@ -162,4 +181,11 @@ final class DataContributionsSuite extends FunSuite:
       assert(registry.carried.exists { (registeredOwner, entry) =>
         registeredOwner.shown == owner && entry.name.shown.contains("aliases.ndjson")
       })
+      assertEquals(registry.aliases.find(_._2.noun.shown == fields.head).map(_._1.shown), Some(owner))
     }
+
+object DataContributionsSuite:
+  def aliasCredited(step: DataOracle.Step): Boolean =
+    step.answer == "alias-tables.txt" && !step.heading.startsWith("  rule\t") && !step.heading.startsWith(
+      "  followed\t"
+    )

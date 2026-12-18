@@ -32,7 +32,7 @@ the named proof on the landed head; local evidence retains revision/limitations.
 | **S10** mirror/seed | generic mirror placement/traversal, library/research render ports, `GET /api/mirror` + note, CLI `export <dir>` with alias pruning; `POST /api/seed` (corpus confinement, mtime skip, force, figures with their URLs and bytes, both twins) and CLI `seed <dir>` (host-side over the note imports, else the server); mirror→corpus→seed round trip on the crafted fixture gives byte-identical source notes (SHA-256 equal) and, after `edges resolve`, the same edges in both directions for every source and the same coverage for every article: a source note carries the outgoing edges no other field gives back in a `relations:` block, read back on import (migration §6, accepted, owner decision 2026-12-17; master's own seed dropped the `zqbeta2001_cove refutes zqalpha1990_tell` edge and the tell's three row-only edges); the two frozen exports of `zqalpha1990_tell` (REST and MCP) and `data/notes.txt:1` (`zzalpha2001_storm`) differ by that block only, intended and compared with it inserted; the other five steps of `data/notes.txt` replayed byte-identical (articles stored as master's fixture stored them, summary null); the three queue files are the registered `meta` mirror export (`meta/{ACQUIRE,TASKS,LOG}.md`) over automation's queue file render/parse, byte-identical to master's on master's ACQUIRE/LOG fixtures (TASKS with master's one added blank line), `GET /api/queue/{list}/export` and `POST /api/queue/{list}/import` (replace/merge) on both twins, CLI `export --meta-dir`/`--no-meta`, and `seed` with no folder as on master; no frozen answer covers the queue files; local checks only; `GOALS.md` (`/api/export/goals`), CLI `queue export/import <dir>` and `export --sources-dir`/`--articles-dir` not built | byte-identical notes and full tree/figure/meta output; real supported seed/import round trips, confinement/mtime/force/alias pruning and file equivalence |
 | **S11** lint/fixes | global service, public REST/MCP/CLI operations and all 34 rules with all 8 fixes served (§63, §64); library and research lint answers replayed through the public endpoints, eight `library/lint.txt` sections credited; Markdown checks, the CLI's bounded loop and `data/lint.txt` `every rule` open; CI not run | all 34 reports and eight safe-fix registrations through public runner, counters/final rows, WhenNamed/stale/idempotence/bounded-loop cases and combined dispatch |
 | **S12** diagnostics/counts/storage | existing credit/storage/file-report foundation only | actual owner counts/physical sizes, complete storage report/data-tree, cache expiry/restore invalidation, budgets and two-twin cases |
-| **S13** complete equivalence | not run | all oracle steps, read/write/file comparisons, both backup/bundle cross-read directions, cache-off proofs, live-density budgets, native/architecture/required CI |
+| **S13** complete equivalence | started (§65): served-composition HTTP harness over the replayed work collection; registry/alias rows, `data/lint.txt` `every rule` and `catalogue/data.txt` `# lint` credited; `data/storage.txt` equal but for one proposed §6 row; backup/bundle cross-reading, read/write/file equivalence at restored density and performance not run | all oracle steps, read/write/file comparisons, both backup/bundle cross-read directions, cache-off proofs, live-density budgets, native/architecture/required CI |
 
 No dedicated M8 roadmap acceptance is established by this planning commit. Dependencies remain named in plan §2
 and [M4](../m4/acceptance.md), [M5](../m5/acceptance.md), [M6](../m6/acceptance.md),
@@ -4086,4 +4086,63 @@ Not done, with the reason:
 - `data/lint.txt` `every rule` (request 4 of `DataOracleSuite`'s work collection with request 2's
   setup and the bundle round trip): not started in this part; every rule it names is now served.
 - `catalogue/data.txt` `# lint` stays `notYet`: its replay still assembles the answer in the test
-  rather than through `GET /api/lint`.
+  rather than through `GET /api/lint`. (Superseded by §65: credited through `GET /api/lint`.)
+
+## 65. S13 — served harness and the deferred data answers (2026-12-18, partial)
+
+Branch `m8-s13`, stacked on `m8-s12b` (PR #598: the store roots and discovery the storage answer needs).
+This is **not S13 acceptance**; it closes the answers earlier slices left for S13 that the served composition can
+reach now, and records exactly what remains.
+
+**Harness.** `DataWorkHarness` (server tests) serves the production `Composition` (its `served` endpoints and
+`options`, i.e. the request log interceptor) over Netty on port 0, with Postgres owner services, the production
+`BundleWiring.live`, `BackupWiring.live`, `Database.maintenance` as the physical-stat port, a Postgres `ServerLog`
+whose journal writes `<data>/logs/structured` (one writer round before each request, as the background writer
+would), and master's directory layout (`work-backups`, `work-spool`, `work-acquire`, `work-bundles`, `work-data`,
+`work-basemap`, `cache/histmersion/gazetteer/extract.ndjson` as master's suite wrote it). The store roots come from
+`InstalledStores.served`, the function the server's `@main` now calls, not a test copy. It is still built through
+`TestComposition.serving`: the `@main` composition is one function that reads the process environment and cannot
+be instantiated in a test; extracting it is the remaining harness step. MCP and CLI projections are not driven yet.
+
+In `DataMergePlanReplaySuite`, after the work collection is replayed through the owner services (master's
+`craftWork`, the shared-history import and request 2's `editBoth` setup), the harness sends master's requests 2–11
+to work over HTTP: two bundle exports (`POST /api/bundle`, `?since=`, the accepted §6 export action), `GET /api/lint`,
+the six note exports and `GET /api/about`.
+
+| answer | steps | result |
+|---|---:|---|
+| `registries/data.txt` | 133 | **same** (all): the production registry renders every row, now including the five `alias kind` rows from each owner's registered `Alias` family (`DataContributionsSuite`) |
+| `alias-tables.txt` | 27 | **17 same**: the five family rows (tables, columns) and the twelve `bundle <Kind>` rows; the ten `rule`/`followed` text rows stay `notYet` — next has no shared alias rule/followed-note wording (each owner words its own rename answers), so no production text exists to compare |
+| `data/lint.txt` | 2 | **`# every rule` same** through `GET /api/lint` on the replayed work collection (request 4); `# the safe fixes on a copy` stays `notYet` (needs the fixed copy imported from work's bundle over HTTP, then `POST /api/lint/fix`) |
+| `catalogue/data.txt` | 49 | **`# lint` same** through `GET /api/lint` over the catalogue fixture with Postgres events, places and checks (`CatalogueLintSuite`); the 48 bundle/import/plan steps stay with their slices |
+| `data/storage.txt` | 1 | equal to master's bytes except the order of the 4th and 5th largest tables (proposed §6 row below); stays `notYet`, asserted with the difference applied |
+
+Normalisations beyond master's own (`TMP`, `VOLUME`, measured numbers, timestamps): the scratch database's name is
+replaced by master's `histmersion_s6o_work_test`, as master replaced its temporary root; all three values are read
+from next's own answer, not assumed.
+
+Two production fixes the replay found (commit "Show configured store paths…"): the storage report showed an existing
+store by its resolved real path and a missing one by its configured path (macOS `/private/var` beside `/var`, so
+`within` could not see nesting across them) — every entry now shows its configured root, as master did; and the logs
+store measured only `<data>/logs/structured` where master measured `<data>/logs`.
+
+Proposed §6 row (rewrite/migration.md): the storage report's five largest tables are ordered by physical size, and
+on the work fixture next's `log_events` is 180,224 bytes against `articles` 172,032 (one 8 KiB page), so it ranks
+fourth and `articles` fifth; master's answer has them the other way round.
+
+Ledger: 529 → 681 `same` (`DataOracleSuite`). Validation: `util-data-model` `ProtocolSuite` 10, `InstalledStoresSuite`
+5, `DataContributionsSuite` 6, `DataOracleSuite` 6, `DataCaptureOracleSuite` 5, `CatalogueLintSuite` 3,
+`DataMergePlanReplaySuite` 3, `FileStorageReportsSuite` 3, `BasemapStorageOracleSuite` 6, `AboutViewSuite` 2, all
+passing on the shared test cluster (port 55473).
+
+Not done, with the reason (this part stopped here):
+
+- **Cross-reading** (master's code over next's writes, both backup and bundle directions): needs a built `master`
+  worktree and its server run against scratch `*_test` copies; not started.
+- **Restored-copy read/write/file equivalence and the performance report**: need the restorable anonymised backup
+  at live density; the harness above runs at fixture density only, which the plan rules out as evidence.
+- **`data/backup.txt`, `data/bundle.txt`, the rest of `data/import.txt`, `data/lint.txt` safe fixes**: the harness can
+  now reach them (real `pg_dump` through `BackupWiring.live`, bundle export and import through `BundleWiring.live`);
+  each needs its comparison written.
+- **The `@main` composition as a harness**, MCP and CLI drives, `alias-tables.txt` wording, `data-tree.txt`,
+  `job-kinds.txt`.

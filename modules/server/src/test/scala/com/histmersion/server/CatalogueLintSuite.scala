@@ -3,6 +3,7 @@ package server
 
 import domain.catalogue.checks.CatalogueChecks
 import domain.catalogue.events.{EventsControllers, GeometryCodec}
+import domain.catalogue.gazetteer.{FindingCheckService, PostgresFindingCheckRepository, PostgresGazetteerRepository}
 import domain.catalogue.places.{
   PlaceCheckService,
   PlaceScopeService,
@@ -11,9 +12,16 @@ import domain.catalogue.places.{
 }
 import domain.kernel.grant.Granted
 import domain.kernel.principal.Principal
+import domain.library.checks.{CheckService, PostgresCheckRepository}
+import domain.library.citations.{Articles, CitationService, PostgresEdgeRepository}
+import domain.library.findings.{FindingService, PostgresFindingRepository}
+import domain.library.formatting.MarkdownParser
+import domain.media.assets.{LicenceCheck, PostgresLicenceCheck}
+import domain.research.articles.{ArticleService, PostgresArticleRepository}
 import kernel.boundary.text.Show.shown
 import util.data.checks.{LintReport, Rule}
 import util.database.{Instance, TestDatabase}
+import util.settings.Access
 
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString}
 import hearth.kindlings.jsoniterjson.{Json, JsonObject}
@@ -108,6 +116,77 @@ final class CatalogueLintSuite extends FunSuite:
           )
           assertEquals(canonical(answered), canonical(recorded(report.rule.shown)), report.rule.shown)
         }
+      }
+    }
+
+  test("GET /api/lint over the catalogue fixture answers data.txt's lint section through the served composition"):
+    TestDatabase.scratch("catalogue_lint_served") { settings =>
+      TestDatabase.opened(settings, Instance.Holder("catalogue-lint-served")) { database =>
+        val _ = database.migrate().getOrElse(fail("the migration chain did not apply"))
+        val connection = DriverManager.getConnection(settings.url.shown, settings.login.shown, "")
+        try
+          val statement = connection.createStatement()
+          try
+            val _ = statement.execute(CatalogueOracle.resource("fixture.sql"))
+          finally statement.close()
+        finally connection.close()
+        val library = LibraryOracleServer.settings
+        val sources = LibraryOracleServer.stored(database)
+        val loopback = Access.Written("127.0.0.0/8").network.getOrElse(fail("no network"))
+        val composition = TestComposition(
+          LibraryOracleServer.bundled,
+          Vector(loopback),
+          TestComposition.owner,
+          articles = ArticleService(database.transactor, PostgresArticleRepository())
+        ).serving(
+          sources = sources,
+          findings = FindingService(database.transactor, PostgresFindingRepository(), sources),
+          citations = CitationService(
+            database.transactor,
+            PostgresEdgeRepository(),
+            CitationService.Site(sources, Articles.none, library.graph.depth, library.graph.maxDepth)
+          ),
+          storedSourceChecks = Some(
+            CheckService(
+              database.transactor,
+              PostgresCheckRepository(),
+              CheckService.Site(
+                sources,
+                LibraryOracleServer.checks.suggestions,
+                library.reindexChars,
+                MarkdownParser.tables
+              )
+            )
+          ),
+          storedLicences = Some(LicenceCheck(database.transactor, PostgresLicenceCheck())),
+          storedFindingChecks = Some(
+            FindingCheckService(
+              database.transactor,
+              PostgresFindingCheckRepository(),
+              PostgresGazetteerRepository(),
+              TestComposition.findingCheckSettings,
+              TestComposition.clock
+            )
+          ),
+          storedPlaceChecks = Some(
+            PlaceCheckService(
+              database.transactor,
+              PostgresPlaceCheckRepository(),
+              TestComposition.placeCheckSettings,
+              TestComposition.clock
+            )
+          ),
+          events = EventComponents.postgres(database.transactor, TestComposition.clock)(TestComposition.bundledEvents)
+        )
+        val answered = DataWorkHarness.asked(composition, Vector("/api/lint"))
+        val section = answered.map(exchange => OracleAnswer(Map.empty).of(exchange.status, exchange.text))
+        val block = ("# lint" +: section).mkString("", "\n", "\n")
+        val step = DataOracle.steps.filter(_.answer == "catalogue/data.txt")
+        assertNoDiff(block, DataOracle.block(step(0), step.lift(1)))
+        assertEquals(
+          DataOracle.replaySection(answer = "catalogue/data.txt", heading = "# lint", actual = block),
+          Right(block)
+        )
       }
     }
 

@@ -216,7 +216,8 @@ final case class TestComposition(
     tileService: Option[MapTileService] = None,
     backupWiring: Option[BackupWiring^] = None,
     maintenanceWiring: Option[MaintenanceWiring^] = None,
-    bundleWiring: Option[BundleWiring^] = None
+    bundleWiring: Option[BundleWiring^] = None,
+    discovery: StorageReports.Discovery = StorageReports.Discovery.none
 ):
   val transactions: SharedMemory = SharedMemory()
   val library: SharedState[LibraryState] = transactions.cell(LibraryState.empty)
@@ -491,7 +492,8 @@ final case class TestComposition(
       eventsLimits: EventsControllers.Limits = TestComposition.eventsLimits,
       attestations: AttestationService = TestComposition.attestations(catalogue),
       eventLinks: EventLinkService = TestComposition.eventLinks(catalogue),
-      eventJobs: EventJobs^ = TestComposition.eventJobs(catalogue)
+      eventJobs: EventJobs^ = TestComposition.eventJobs(catalogue),
+      log: ServerLog = TestComposition.log
   ): Composition^ =
     val layers = Layers
       .of(reference, Layers.UserFile.none, Map.empty)
@@ -763,7 +765,7 @@ final case class TestComposition(
       storageReports = FileStorageReports(
         Composition.dataRegistry,
         dataRoots,
-        StorageReports.Discovery.none,
+        discovery,
         Live.fixed(storageConfig.limits),
         TestComposition.clock
       ),
@@ -873,7 +875,7 @@ final case class TestComposition(
       retractions = Retraction.Mirror(scholarly, assessed, scholarlySettings.retractions),
       fetching = fetching,
       acquirePolicy = Live.fixed(acquirePolicy),
-      log = TestComposition.log,
+      log = log,
       sourceChecks = storedSourceChecks.getOrElse(
         SourceChecks.InMemory(
           library,
