@@ -1009,11 +1009,6 @@ final class DataMergePlanReplaySuite extends FunSuite:
             restoredActual.replace("\"schemaVersion\" : \"117\"", "\"schemaVersion\" : \"116\""),
             restoredExpected
           )
-          val (bundleActual, bundleExpected) = differs("bundle")
-          assertEquals(
-            bundleActual.replace("\"schemaVersion\" : \"117\"", "\"schemaVersion\" : \"116\""),
-            bundleExpected
-          )
           val (undatedActual, undatedExpected) = differs("data/import.txt:293")
           assertEquals(undatedExpected, "## site_undated_build 0 rows\n")
           assert(undatedActual.startsWith("## site_undated_build 1 rows\n"), undatedActual)
@@ -1085,7 +1080,7 @@ final class DataMergePlanReplaySuite extends FunSuite:
               case _                                   => "# the rows\n"
             assertEquals(DataOracle.replay(step)(block), Right(block), step.id)
           }
-          assertEquals(credited.size, 155)
+          assertEquals(credited.size, 157)
           val lintStep = DataOracle.steps.filter(_.answer == "data/lint.txt")
           val lintBlock = s"# every rule\n${recorded(exchanges(2).text, Map.empty)}\n"
           assertNoDiff(lintBlock, DataOracle.block(lintStep(0), lintStep.lift(1)))
@@ -1561,7 +1556,6 @@ final class DataMergePlanReplaySuite extends FunSuite:
 
 object DataMergePlanReplaySuite:
   def harnessDifferences: Vector[String] = Vector(
-    "bundle",
     "restored",
     "import result",
     "data/import.txt:204",
@@ -1569,9 +1563,8 @@ object DataMergePlanReplaySuite:
     "data/import.txt:263",
     "data/import.txt:293"
   )
-  def manifests: Set[Int] = Set(2, 221)
   def harnessCredited(step: DataOracle.Step): Boolean = step.answer match
-    case "data/bundle.txt" => !manifests.contains(step.line)
+    case "data/bundle.txt" => true
     case "data/backup.txt" => step.line == 1 || step.line == 55
     case "data/import.txt" => step.line != 1 && !harnessDifferences.contains(step.id)
     case "data/lint.txt"   => step.line == 330

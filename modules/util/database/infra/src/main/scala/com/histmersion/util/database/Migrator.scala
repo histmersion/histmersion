@@ -21,6 +21,18 @@ import scala.jdk.CollectionConverters.*
 object Migrator:
   private val location = "db/migration"
   private val adopted = "116"
+  private[database] def indexOnly: Set[String] = Set("117")
+
+  def lastDataChange(applied: Schema.Version): Schema.Version =
+    names
+      .map(number)
+      .filterNot(indexOnly.contains)
+      .filterNot(version => MigrationVersion.fromVersion(version).isNewerThan(Schema.Version.text(applied)))
+      .lastOption
+      .map(Schema.Version.written)
+      .getOrElse(applied)
+
+  private[database] def number(name: String): String = name.drop(1).takeWhile(_.isDigit)
 
   def migrate(pool: DataSource): Either[Problems, Schema.Version] =
     ensureQueryRole(pool)
