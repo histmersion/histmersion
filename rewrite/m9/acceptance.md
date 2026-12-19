@@ -23,9 +23,9 @@ Required CI means the checks required on `next`, not a successful documentation 
 | **S2** | Goals, worklists, scratch and activity | notYet | Populated twins; public CRUD/referrers/log/counters and M8 preservation; latency |
 | **S3** | Registry, generator and tool grants | met on `m9-s3e` for S3's share (§10), pending landing and required CI; the token issue (S7), the workflows' roles (S9–S11) and the answer schemas (S4) are their slices' | Workflow/agent/tool/tree equality; compiler canaries and token/grant/refusal contracts |
 | **S4** | HTTP AI plugins and host | met on `m9-s4c` for S4's share (§11, §11.1, §11.2), pending landing and required CI. Done: SPI generation 21, guarded host calls, the three HTTP plugins, the client port, the bounded loop and the guarded adapter. All 46 of 46 recorded requests are equal, and every outcome line but twelve worded failures (§6). Also done: the `hello-ai` third-party provider through the real factory, and the rollback, reload, credential and leak checks. Still with other slices: S6/S7 (chains and runs call the clients) and S9–S11 (answer schemas, `PluginAiRunSuite`) | Guarded generation calls, HTTP/testkit/third-party provider traces and native registration |
-| **S5** | CLI runtime plugins | partly met on `m9-s5b` (§12, §12.1): the three real plugins, the commands grant, the streamed process and the step adapter with its JVM smoke. Not yet: codex's home lock and retention (owner's choice of SPI port or host store), `ProbeRetrySuite`'s two claude-code blocks (S6 probe, S7 retries), the native smoke (no surface runs a step before S7) | Three real plugins; fake executable streams/homes/tools/limits/cancel; native smoke |
+| **S5** | CLI runtime plugins | S5's own share met on `m9-s5d` (§12, §12.1, §12.2): the three real plugins, the commands grant, the streamed process, the step adapter with its JVM smoke, the host's Codex home lock and retention, and the one strict-schema transform in plugin-api. Left to later slices: `ProbeRetrySuite`'s two claude-code blocks (S6 probe, S7 retries), the native smoke of a step (no surface runs a step before S7) | Three real plugins; fake executable streams/homes/tools/limits/cancel; native smoke |
 | **S6** | Models, allowances and plan pools | notYet | Q2; chain/price/window/floor/refresh contracts, atomic admission and cache-off proofs |
-| **S7** | Runs, steps and leases | notYet | Q3/Q5; lifecycle proof, durable replay/dry-run/restore/watchdog/concurrent lease contracts |
+| **S7** | Runs, steps and leases | notYet | Q3/Q5; lifecycle proof, durable replay/dry-run/restore/watchdog/concurrent lease contracts; S5's native smoke: a native server runs one scripted command-line step through the run operation (§12.2) |
 | **S8** | Approvals | notYet | Q7; one claim/effect, blocking continuation, manual policy, crash/race/rollback and lifecycle proof |
 | **S9** | Library workflows and goal planning | notYet | Actual source/acquisition/goal writes, verified quotes, dry runs and plan effects |
 | **S10** | Research workflows | notYet | All review/compile/filter/proposal cases, M5 fixer validation and owner rows |
@@ -1008,11 +1008,51 @@ the `chatgpt-plan` pool's name. Three §6 rows are proposed
 
 Not yet, with their reason:
 
-- master's `CodexHomeSuite` (the home's shared lock and its retention: transcripts older than `keep-sessions-days`
-  deleted, the SQLite files vacuumed with `sqlite3`, skipped while a run holds the home). The plugin can neither list,
-  date nor delete files in the generated home, nor run a second program, through the SPI; the part waits for the
-  owner's choice between a new SPI port (a granted home with its retention) and a host-side retention of the
-  `CodexSessions` store.
+- master's `CodexHomeSuite`: done in §12.2 after the owner's decision.
 - `ProbeRetrySuite`'s two claude-code blocks: they run through the probe operation and the step's retry with the
   validation's words, which do not exist yet (S6's probe, S7's retries); the step adapter they need is here.
 - the native smoke: no operation runs a step yet (runs are S7), so a native binary has no surface to call it through.
+
+### 12.2 The Codex home on the host and one strict schema (branch `m9-s5d`, 2026-12-19)
+
+Stacked on `m9-s5b` (`03e4f2ea90`). No real `claude`, `codex`, `opencode` or `sqlite3` ran, no model was called, no
+user home was touched (scratch homes under `target/`, scripted executables and a scripted `sqlite3`), and nothing was
+recorded again.
+
+- **Owner decision 2026-12-19, the Codex home is the host's**: retention is a host policy over the `CodexSessions`
+  store; the plugin gets no SPI port or grant. `util.plugins.guard.HeldHomes` holds a store's shared lock for every
+  `GrantedAiRun` launch whose rendered paths fall in it (the generated `codex/home` or the folder
+  `agents.providers.codex.home` names). **automation-model** `CodexRetention` (master's pure rules: transcripts under
+  `sessions/`/`archived_sessions/` older than `keep-sessions-days`, oldest first; the top-level `*.sqlite` files;
+  a pass due once per `retention-every-hours`) and **automation-infra** `CodexHome`: after a command-line step, a due
+  pass takes the home's exclusive lock without waiting (skipped while a run holds it, tried again after the next
+  step), deletes the stale transcripts, prunes the emptied folders and vacuums each SQLite file with the configured
+  `sqlite3` under its bounds; the server logs the pass. **automation-config** `CodexRetentionConfig`, live through the
+  settings graph (`Composition.codexRetention`); the new `agents.providers.codex.vacuum-seconds` (§6).
+- **Owner decision 2026-12-19, one strict schema**: `plugin.api.Json#strictSchema`, a pure value function, replaces
+  `plugins-ai-cli`'s `OutputSchema.strict` and `plugins-ai-http`'s `SchemaJson.strict` (both deleted); third-party
+  providers use the same copy. SPI generation 21's record is written again and gains only `Json.strictSchema`
+  (`SpiSurfaceSuite` on it); `spi/README.md` says so.
+
+Evidence, local, uncached `testOnly`: plugin-api `JsonSuite` 5 (2 new: the strict form of an awkward schema, its
+idempotence, a boolean schema, a bare root); util-plugins-host `GrantedAiRunSuite` 5 (1 new: a launch inside a held
+home holds its shared lock, one outside leaves it free), `SpiSurfaceSuite` 2; automation-model `CodexRetentionSuite`
+2 (new); automation-config `CodexRetentionConfigSuite` 2 (new); automation-infra `CodexHomeSuite` 4 (new),
+`ToolLoopSuite` 8; util-settings-config 11 suites (`SettingsContractSuite` 9 with the new key); plugins-ai-http 53;
+plugins-ai-cli `CliClientsSuite` 7, `ClaudeCodeSuite` 17, `ClaudeCodeKitSuite` 5; plugin-testkit 5 suites; server
+`CliRuntimesSuite` 5 (1 new: after a real codex plugin step the host deletes the old transcript and its emptied
+folder, keeps the recent one and vacuums the home's SQLite file).
+
+Frozen answers matched: of master's `CodexHomeSuite`, all 3 cases hold with master's values (two of three transcripts
+of 100 bytes deleted, 200 bytes freed, the emptied month folder gone, `archived_sessions/` kept, `auth.json` and
+`extractor.config.toml` untouched, `sqlite3 <file> VACUUM;` for `state_5.sqlite` then `thread_history_1.sqlite`, the
+summary `2 transcripts deleted`; nothing done while a run holds the home, two deleted after; nothing with
+`keep-sessions-days = 0` and the vacuum off, two failures for two failing vacuums, a missing home skipped), the
+holder a shared lock on the same thread where master used a second thread. Of master's `CodexRetentionSuite`, the
+two rule cases hold; its third (the defaults and About's shrink hint) is `SettingsContractSuite`'s snapshot and the
+storage oracle. Of master's `AnswerSchemasSuite`, nothing moves here: next's strict form is the one S4 and S5 already
+pin through `RecordedRequestsSuite` and `CliClientsSuite`. Two §6 rows are proposed (M9 S5).
+
+The native smoke stays S7's: no operation, REST, MCP or CLI, runs a model step before runs exist, so a native binary
+has no surface to drive a scripted step through; the step path's native reachability is checked when S7's run
+operation lands.
