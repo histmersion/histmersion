@@ -33,11 +33,12 @@ final class ToolLoopSuite extends FunSuite:
 
   final private class Scripted(turns: List[ModelTurn], offered: Set[ModelClient.Feature]) extends ModelClient:
     private val left = AtomicReference(turns)
-    val asked: AtomicReference[Vector[ModelTurn.Request]] = AtomicReference(Vector.empty[ModelTurn.Request])
+    private val sent: AtomicReference[Vector[ModelTurn.Request]] = AtomicReference(Vector.empty[ModelTurn.Request])
+    def asked: Vector[ModelTurn.Request] = sent.get()
     def ref: ModelRef = ModelRef(ModelRef.Provider("scripted"), ModelRef.Model("m"))
     def features: Set[ModelClient.Feature] = offered
     def turn(request: ModelTurn.Request): Either[Problems, ModelTurn] =
-      val _ = asked.updateAndGet(_ :+ request)
+      val _ = sent.updateAndGet(_ :+ request)
       left.getAndUpdate(_.drop(1)).headOption.toRight(fail("no scripted turn"))
 
   private val a = ModelTurn.ServedBy("a")
@@ -91,7 +92,7 @@ final class ToolLoopSuite extends FunSuite:
       all
     )
     val result = ToolLoop(step(3), runner, ToolLoop.Decider.never).run(client).fold(p => fail(p.toString), identity)
-    val asked = client.asked.get()
+    val asked = client.asked
     assertEquals(asked.map(_.tools.size), Vector(1, 1, 0))
     assertEquals(asked(1).messages.last, Message.User(Message.Text("[Iteration 2 of 3]")))
     assertEquals(asked(2).messages.last, Message.User(Message.Text("[Iteration 3 of 3]")))
@@ -109,7 +110,7 @@ final class ToolLoopSuite extends FunSuite:
   test("a provider without markers or tools is sent neither"):
     val client = Scripted(List(turn(Message.Text("{}"), ModelTurn.Stop.EndTurn, a)), Set.empty)
     val result = ToolLoop(step(3), runner, ToolLoop.Decider.never).run(client)
-    assertEquals(client.asked.get().map(_.tools.size), Vector(0))
+    assertEquals(client.asked.map(_.tools.size), Vector(0))
     assertEquals(result.map(_.finish), Right(ToolLoop.Finish.Answered))
 
   test("a forced final answer replaces the marker with the instruction and withholds tools"):
@@ -126,8 +127,8 @@ final class ToolLoopSuite extends FunSuite:
       all
     )
     val result = ToolLoop(step(5), runner, decider).run(client).fold(p => fail(p.toString), identity)
-    assertEquals(client.asked.get()(1).messages.last, Message.User(Message.Text("Answer now.")))
-    assertEquals(client.asked.get()(1).tools, Vector.empty)
+    assertEquals(client.asked(1).messages.last, Message.User(Message.Text("Answer now.")))
+    assertEquals(client.asked(1).tools, Vector.empty)
     assertEquals(result.finish, forced)
     assertEquals(result.iterations.count, 2)
 
