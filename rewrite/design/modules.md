@@ -27,7 +27,7 @@ Composition and clients:
 | project | holds | depends on |
 |---|---|---|
 | `server` | `@main def histmersionServer`, the composition (builds every service, controller and registry; implements none), `server.views` (operations joining domains), `server.instance` (version, health, about, the page's config and counters, restart) | every `*-surface`, `*-infra`, `*-config`, the operations runtime, the HTTP and MCP adapters, the plugin host |
-| `cli` | `@main def histmersionCli`, the command line generated from the operation catalogue, the console adapters | every `*-wire` (JVM), `cli-kernel`, `console`, the boundary instances for scallop; `util-storage-infra` (the files it reads: the user's settings file and the token file, through `Files` as the server reads them) and `util-settings-config` (`reference.conf` and the layers that resolve `cli.*`) — never another model, infra or surface part, never `util.database` |
+| `cli` | `@main def histmersionCli`, the command line generated from the operation catalogue, the console adapters; also on the server's test class path only, so the end-to-end harness drives the CLI against a served composition (owner decision 2026-12-19, `Architecture.testEdges`, pinned by `FixtureEdgesSuite`; the CLI itself stays database-free) | every `*-wire` (JVM), `cli-kernel`, `console`, the boundary instances for scallop; `util-storage-infra` (the files it reads: the user's settings file and the token file, through `Files` as the server reads them) and `util-settings-config` (`reference.conf` and the layers that resolve `cli.*`) — never another model, infra or surface part, never `util.database` |
 | `web` | `@main def histmersionWeb`, the Laminar page | every `*-wire` (JS), `web-kernel` — nothing else |
 
 ## 2. The kernel projects

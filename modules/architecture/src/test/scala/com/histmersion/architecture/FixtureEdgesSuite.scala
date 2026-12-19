@@ -24,7 +24,7 @@ final class FixtureEdgesSuite extends FunSuite:
       Set("plugin-testkit" -> "plugin-fixtures-testkit-probe", "server" -> "plugin-fixtures-media-trace")
     )
 
-  test("every test-only edge is one of the owner's: the two fixtures and the server's tests' console"):
+  test("every test-only edge is one of the owner's: the two fixtures and the server's tests' console and CLI"):
     val source = Source.fromResource("histmersion/project-edges.tsv")
     val edges = try
       source
@@ -42,7 +42,8 @@ final class FixtureEdgesSuite extends FunSuite:
       Set(
         "plugin-testkit" -> "plugin-fixtures-testkit-probe",
         "server" -> "plugin-fixtures-media-trace",
-        "server" -> "console"
+        "server" -> "console",
+        "server" -> "cli"
       )
     )
 
