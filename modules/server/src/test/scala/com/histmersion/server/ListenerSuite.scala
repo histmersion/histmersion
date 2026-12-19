@@ -27,9 +27,10 @@ final class ListenerSuite extends FunSuite:
   private def answers(
       paths: Vector[String],
       trusted: Vector[Access.Network],
-      trustedAs: Roles.Name = TestComposition.owner
+      trustedAs: Roles.Name = TestComposition.owner,
+      settings: String = reference
   ): Vector[(Int, String)] =
-    val endpoints = TestComposition(reference, trusted, trustedAs).composition.endpoints.toList
+    val endpoints = TestComposition(settings, trusted, trustedAs).composition.endpoints.toList
     Scope.supervised {
       val binding = summon[Scope].lending(NettySyncServer().host("127.0.0.1").port(0).addEndpoints(endpoints).start())
       val backend = DefaultSyncBackend()
@@ -166,6 +167,18 @@ final class ListenerSuite extends FunSuite:
         """"upstreams":[{"blockedUntil":null,"blockedWhy":null,"dailyTokens":900,"day":"2026-12-05","lookupTokens":0,""" +
         """"observedAt":null,"perMinute":20,"rateLimit":null,"rateRemaining":null,"searchDailyTokens":600,""" +
         """"searchTokens":0,"upstream":"core"}]}"""
+    )
+
+  test("About's re-check block is master's empty one while the re-check is off"):
+    val off = reference + "histmersion.acquire.recheck.enabled = false\n"
+    val found = answers(Vector("about"), trusted = Vector(loopback), settings = off)
+    assertEquals(found.map(_._1), Vector(200))
+    assert(
+      found(0)._2.contains(
+        """"acquireRecheck":{"closedWeek":0,"due":0,"enabled":false,"everyDays":0,"fetchedToday":0,""" +
+          """"fetchedWeek":0,"job":null,"nextPass":null,"note":null,"perDay":0,"triedToday":0,"withDoi":0}"""
+      ),
+      found(0)._2
     )
 
   test("the web page's configuration answers the bundled UI settings, no key needed from a trusted network"):
