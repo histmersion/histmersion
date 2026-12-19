@@ -181,7 +181,9 @@ object Guarded:
       Plugin.Info.Id("ai-anthropic") -> "com.histmersion.plugins.aihttp.AnthropicPlugin",
       Plugin.Info.Id("ai-openai") -> "com.histmersion.plugins.aihttp.OpenAiPlugin",
       Plugin.Info.Id("ai-local") -> "com.histmersion.plugins.aihttp.LocalPlugin",
-      Plugin.Info.Id("ai-claude-code") -> "com.histmersion.plugins.aicli.ClaudeCodePlugin"
+      Plugin.Info.Id("ai-claude-code") -> "com.histmersion.plugins.aicli.ClaudeCodePlugin",
+      Plugin.Info.Id("ai-codex") -> "com.histmersion.plugins.aicli.CodexPlugin",
+      Plugin.Info.Id("ai-opencode") -> "com.histmersion.plugins.aicli.OpencodePlugin"
     ).exists((id, name) => id == info.id && provider.getName == name)
     if builtIn && provider.getClassLoader.eq(classOf[Plugin].getClassLoader) then Staged.Ownership.Host
     else Staged.Ownership.External
