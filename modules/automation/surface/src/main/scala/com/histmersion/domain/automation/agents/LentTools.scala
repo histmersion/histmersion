@@ -2,7 +2,9 @@ package com.histmersion
 package domain.automation.agents
 
 import domain.automation.agents.AgentTool.Contribution
+import domain.kernel.principal.Principal
 import domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
+import operations.grant.{Authorizer, Grant}
 import operations.registry.{Mcp, ToolInput}
 import util.http.Header
 import util.nonempty.NonEmptyVector
@@ -40,6 +42,16 @@ object LentTools:
     case Unrouted
 
     def outcome: Outcome = Outcome.NotFound
+
+  def readable(authorizer: Authorizer, principal: Principal): Set[Contribution.Read] =
+    val held = authorizer.permitted(principal).map(_.name)
+    Contribution.Read.values.toSet.filter(read => held.contains(granting(read).name))
+
+  private def granting(read: Contribution.Read): Grant[?] = read match
+    case Contribution.Read.Library   => Grant.LibraryRead
+    case Contribution.Read.Research  => Grant.ResearchRead
+    case Contribution.Read.Catalogue => Grant.CatalogueRead
+    case Contribution.Read.Media     => Grant.MediaRead
 
   private def admitted(asked: Mcp.Gate.Asked): Either[Problems, (RunToken.Offered, RunToken.Path)] =
     for

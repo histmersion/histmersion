@@ -87,6 +87,18 @@ final class AgentToolboxSuite extends FunSuite:
       answer("registries/engine.txt").filter(_.startsWith("roster tools"))
     )
 
+  test("workflows.txt: every definition's agent line; engine.txt: the roster's roles are the roles there are"):
+    assertEquals(
+      AgentDefinition.bundled.map(definition =>
+        s"agent ${definition.name.shown}\ttools=${definition.tools.map(_.shown).mkString(",")}"
+      ),
+      answer("automation/workflows.txt").filter(_.startsWith("agent "))
+    )
+    assertEquals(
+      Vector(s"roster roles\t${AgentRole.values.toVector.map(_.name.shown).mkString(",")}"),
+      answer("registries/engine.txt").filter(_.startsWith("roster roles"))
+    )
+
   test("the real contributions register every tool once and leave only the roles no workflow registers yet"):
     val waiting = AgentDefinition.bundled
       .filterNot(_.role == AgentRole.Probe)
