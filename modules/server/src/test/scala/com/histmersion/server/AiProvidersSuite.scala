@@ -270,6 +270,22 @@ final class AiProvidersSuite extends FunSuite:
       val seen = (problems.map(sentence) ++ problems.map(_.toString) ++ logged.get() :+ set.toString).mkString("\n")
       assert(logged.get().nonEmpty)
       assert(!seen.contains(sentinel), seen)
+      assert(!seen.contains("Classify the source."), seen)
+    }
+
+  test("a credential the provider asks for must resolve; doctor says it was given, never what it is"):
+    Http.open(client) {
+      val tokened = scripted + "\nhistmersion.plugins.hello-ai.token = \"env:ZQ_HELLO_AI_TOKEN\""
+      val missing = generation(tokened)
+      assert(missing.status(Plugin.Info.Id("hello-ai")).exists(_ != PluginSet.Status.Registered))
+      assertEquals(missing.ai.filter(_.id == Registry.Id("hello-ai")), Vector.empty)
+      val given_ = generation(tokened, Map("ZQ_HELLO_AI_TOKEN" -> "t-sentinel-0815"))
+      val checks = clients(given_).doctor(echo, ModelClients.Reach.Offline).map(_.checks.map(_.detail))
+      assertEquals(
+        checks,
+        Right(Vector(ModelClients.Title("a scripted reply"), ModelClients.Title("given (never shown)")))
+      )
+      assert(!given_.toString.contains("t-sentinel-0815"))
     }
 
 object AiProvidersSuite:
