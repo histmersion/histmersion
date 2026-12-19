@@ -51,18 +51,20 @@ final class BundleControllers(
           .transform
       )
 
-  def instance()(using Granted.SettingsRead): Either[Problems, WireBundle.Instance] =
+  def instance()(using Granted.SettingsRead): Either[Problems, WireBundle.Instance.Info] =
     val _ = summon[Granted.SettingsRead]
-    origins.here().map(here => instanceOf(Bundle.Instance(here.id, here.label)))
+    origins.here().map(manifests.info)
 
-  def label(change: WireBundle.Label.Change)(using Granted.SettingsWrite): Either[Problems, WireBundle.Instance] =
+  def label(change: WireBundle.Label.Change)(using
+      Granted.SettingsWrite
+  ): Either[Problems, WireBundle.Instance.Info] =
     permit(Permit.Operation.Bundle)(
       origins
         .label(
           expected = change.expected.map(Origin.Label.lift.carried(_)),
           label = change.label.map(Origin.Label.lift.carried(_))
         )
-        .map(here => instanceOf(Bundle.Instance(here.id, here.label)))
+        .map(manifests.info)
     )
 
   def stream(digest: WireBundle.Digest, response: Response^)(using Granted.SettingsRead): Either[Problems, Unit] =
@@ -81,8 +83,6 @@ final class BundleControllers(
 
   private def parsed(digest: WireBundle.Digest): Either[Problems, Bundle.Digest] =
     Bundle.Digest.lift.parsed(digest).left.map(_ => NonEmptyVector.one(Bundle.Refused.InvalidManifest))
-
-  private def instanceOf(instance: Bundle.Instance): WireBundle.Instance = manifests.instance(instance)
 
   private def manifest(value: Bundle.Manifest): WireBundle.Manifest = manifests.wire(value)
 

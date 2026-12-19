@@ -202,6 +202,9 @@ final class BundleHttpSuite extends FunSuite:
         assert(unknown.body.merge.contains("extra"))
         val current = basicRequest.get(uri"http://127.0.0.1:${binding.port}/api/instance").send(client)
         assertEquals(DataOracle.text(DataOracle.json(current.body.merge), "label"), "work")
+        val createdAt = DataOracle.text(DataOracle.json(current.body.merge), "createdAt")
+        assert(createdAt.matches("""\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z"""), current.body.merge)
+        assertEquals(DataOracle.text(DataOracle.json(labelled.body.merge), "createdAt"), createdAt)
       finally client.close()
     }
 

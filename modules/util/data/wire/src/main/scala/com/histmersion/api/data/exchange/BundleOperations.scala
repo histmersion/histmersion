@@ -35,9 +35,9 @@ object BundleOperations extends Catalogue[BundleOperations], Rendered[BundleOper
   case object Import
       extends BundleOperations[Option[Merge.Imported.DryRun], Merge.Imported]
       with Requires[Permission.SettingsWrite]
-  case object Instance extends BundleOperations[Unit, Bundle.Instance] with Requires[Permission.SettingsRead]
+  case object Instance extends BundleOperations[Unit, Bundle.Instance.Info] with Requires[Permission.SettingsRead]
   case object Label
-      extends BundleOperations[Bundle.Label.Change, Bundle.Instance]
+      extends BundleOperations[Bundle.Label.Change, Bundle.Instance.Info]
       with Requires[Permission.SettingsWrite]
 
   def operations: Vector[Catalogue.Declared[BundleOperations, ?, ?]] =
@@ -204,7 +204,7 @@ object BundleOperations extends Catalogue[BundleOperations], Rendered[BundleOper
         Operation.Id("bundle_instance"),
         Operation.Summary("read the instance identity and label"),
         surfaces,
-        Exchange.get(Input.empty.at("api", "instance"), Output.body(Operation.json[Bundle.Instance]))
+        Exchange.get(Input.empty.at("api", "instance"), Output.body(Operation.json[Bundle.Instance.Info]))
       )
     case Label =>
       Operation(
@@ -213,6 +213,6 @@ object BundleOperations extends Catalogue[BundleOperations], Rendered[BundleOper
         surfaces,
         Exchange.put(
           Input.body(Operation.json[Bundle.Label.Change]).at("api", "instance"),
-          Output.body(Operation.json[Bundle.Instance])
+          Output.body(Operation.json[Bundle.Instance.Info])
         )
       )
