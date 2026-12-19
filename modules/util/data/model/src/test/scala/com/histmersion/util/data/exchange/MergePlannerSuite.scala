@@ -73,6 +73,14 @@ final class MergePlannerSuite extends FunSuite:
     assertEquals(result.manifest, manifest)
     assertEquals(result.here, in(Vector.empty).here)
 
+  test("a bundle from this instance itself is noted as its own, a bundle from another is not"):
+    val row = line(uid(1), PlanRelabels.Label("source"), BundlePlan.Rev("source"))
+    val shared = in(Vector(new Run(foreign = Vector(row))))
+    val own = shared.modify(_.here).setTo(manifest.instance)
+    val note = PlanQuestions.Text.read("this instance's own bundle: rows changed here since are kept")
+    assertEquals(accepted(MergePlanner.decide(own, Vector.empty, None)).merge.notes, Vector(note))
+    assertEquals(accepted(MergePlanner.decide(shared, Vector.empty, None)).merge.notes, Vector.empty)
+
   test("new owned findings become inserts after their source identity folds") {
     val source = line(uid(1), PlanRelabels.Label("incoming"), BundlePlan.Rev("incoming"))
     val local = line(uid(2), PlanRelabels.Label("local"), BundlePlan.Rev("local"))
