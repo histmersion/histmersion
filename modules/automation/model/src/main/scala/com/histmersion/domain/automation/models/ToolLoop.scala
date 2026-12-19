@@ -151,7 +151,9 @@ object ToolLoop:
   object System extends Newtype[String, Pure]
 
   type MaxTokens = MaxTokens.T
-  object MaxTokens extends Newtype[Int, Pure]
+  object MaxTokens extends Newtype[Int, Pure]:
+    private[models] def tokens(maxTokens: MaxTokens): Long = unwrap(maxTokens).toLong.max(0L)
+    private[models] def of(count: Int): MaxTokens = carry(count)
 
   type Iteration = Iteration.T
   object Iteration extends Newtype[Int, Pure]:
