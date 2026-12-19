@@ -2,7 +2,7 @@ package com.histmersion
 package server
 
 import kernel.boundary.text.Show.shown
-import util.database.TestDatabase
+import util.database.{DatabaseSettings, TestDatabase}
 import util.runtime.Scope
 import util.storage.{Content, Files, Key, Location}
 
@@ -21,6 +21,13 @@ final class DataTreeReplaySuite extends FunSuite:
 
   private def accepted[A](result: Either[?, A]): A = result.fold(problems => fail(problems.toString), identity)
 
+  private def databaseNow(database: DatabaseSettings): Instant =
+    val stamped = BundleImportRows.query(
+      database,
+      """SELECT to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')"""
+    )
+    Instant.parse(stamped.headOption.getOrElse(fail("the database answered no time")))
+
   private def field(json: String, name: String): Option[String] =
     DataOracle.json(json).asObject.flatMap(_(name)).flatMap(_.asString)
 
@@ -33,7 +40,7 @@ final class DataTreeReplaySuite extends FunSuite:
           scratch,
           database,
           Vector("limits.search = 5"),
-          Clock.fixed(Instant.parse("2026-12-18T12:00:00Z"), ZoneOffset.UTC)
+          Clock.fixed(databaseNow(database), ZoneOffset.UTC)
         )
         val root = installed.root
         val exit = DataWorkHarness.production(
