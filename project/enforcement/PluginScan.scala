@@ -31,6 +31,11 @@ object PluginScan {
       "com.histmersion.plugins.events.GvpPlugin",
       "com.histmersion.plugins.events.NoaaPlugin",
       "com.histmersion.plugins.events.WikidataPlugin"
+    ),
+    "plugins-ai-http" -> Set(
+      "com.histmersion.plugins.aihttp.AnthropicPlugin",
+      "com.histmersion.plugins.aihttp.OpenAiPlugin",
+      "com.histmersion.plugins.aihttp.LocalPlugin"
     )
   )
 

@@ -52,6 +52,90 @@ method 9 default ()Lcom/histmersion/plugin/api/AiCapabilities;
 method 9 derived$CanEqual ()Lscala/CanEqual; signature ()Lscala/CanEqual<Lcom/histmersion/plugin/api/AiCapabilities;Lcom/histmersion/plugin/api/AiCapabilities;>;
 method 9 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/api/AiCapabilities;
 method 9 unapply (Lcom/histmersion/plugin/api/AiCapabilities;)Lcom/histmersion/plugin/api/AiCapabilities;
+class 49 com/histmersion/plugin/api/AiCheck$ java/lang/Object scala/deriving/Mirror$Product,java/io/Serializable signature Ljava/lang/Object;Lscala/deriving/Mirror$Product;
+field 25 MODULE$ Lcom/histmersion/plugin/api/AiCheck$;
+method 1 apply (Ljava/lang/String;Lcom/histmersion/plugin/api/AiCheck$Level;Ljava/lang/String;)Lcom/histmersion/plugin/api/AiCheck;
+method 1 derived$CanEqual ()Lscala/CanEqual; signature ()Lscala/CanEqual<Lcom/histmersion/plugin/api/AiCheck;Lcom/histmersion/plugin/api/AiCheck;>;
+method 1 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/api/AiCheck;
+method 1 unapply (Lcom/histmersion/plugin/api/AiCheck;)Lcom/histmersion/plugin/api/AiCheck;
+method 4161 fromProduct (Lscala/Product;)Ljava/lang/Object;
+class 49 com/histmersion/plugin/api/AiCheck$Detail$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<Ljava/lang/String;>;
+field 25 MODULE$ Lcom/histmersion/plugin/api/AiCheck$Detail$;
+method 1 <init> ()V
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/AiCheck$Level$ java/lang/Object scala/deriving/Mirror$Sum,java/io/Serializable signature Ljava/lang/Object;Lscala/deriving/Mirror$Sum;
+field 16409 Fail Lcom/histmersion/plugin/api/AiCheck$Level;
+field 16409 Ok Lcom/histmersion/plugin/api/AiCheck$Level;
+field 16409 Warn Lcom/histmersion/plugin/api/AiCheck$Level;
+field 25 MODULE$ Lcom/histmersion/plugin/api/AiCheck$Level$;
+method 1 <init> ()V
+method 1 derived$CanEqual ()Lscala/CanEqual; signature ()Lscala/CanEqual<Lcom/histmersion/plugin/api/AiCheck$Level;Lcom/histmersion/plugin/api/AiCheck$Level;>;
+method 1 fromOrdinal (I)Lcom/histmersion/plugin/api/AiCheck$Level;
+method 1 ordinal (Lcom/histmersion/plugin/api/AiCheck$Level;)I
+method 1 valueOf (Ljava/lang/String;)Lcom/histmersion/plugin/api/AiCheck$Level;
+method 1 values ()[Lcom/histmersion/plugin/api/AiCheck$Level;
+method 4161 ordinal (Ljava/lang/Object;)I
+class 17441 com/histmersion/plugin/api/AiCheck$Level java/lang/Object scala/reflect/Enum signature Ljava/lang/Object;Lscala/reflect/Enum;
+method 1 <init> ()V
+method 1 productElementName (I)Ljava/lang/String;
+method 1 productElementNames ()Lscala/collection/Iterator; signature ()Lscala/collection/Iterator<Ljava/lang/String;>;
+method 1 productIterator ()Lscala/collection/Iterator; signature ()Lscala/collection/Iterator<Ljava/lang/Object;>;
+method 1 productPrefix ()Ljava/lang/String;
+method 9 derived$CanEqual ()Lscala/CanEqual; signature ()Lscala/CanEqual<Lcom/histmersion/plugin/api/AiCheck$Level;Lcom/histmersion/plugin/api/AiCheck$Level;>;
+method 9 fromOrdinal (I)Lcom/histmersion/plugin/api/AiCheck$Level;
+method 9 valueOf (Ljava/lang/String;)Lcom/histmersion/plugin/api/AiCheck$Level;
+method 9 values ()[Lcom/histmersion/plugin/api/AiCheck$Level;
+class 49 com/histmersion/plugin/api/AiCheck$Name$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<Ljava/lang/String;>;
+field 25 MODULE$ Lcom/histmersion/plugin/api/AiCheck$Name$;
+method 1 <init> ()V
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/AiCheck$Reach$ java/lang/Object scala/deriving/Mirror$Sum,java/io/Serializable signature Ljava/lang/Object;Lscala/deriving/Mirror$Sum;
+field 16409 Offline Lcom/histmersion/plugin/api/AiCheck$Reach;
+field 16409 Online Lcom/histmersion/plugin/api/AiCheck$Reach;
+field 25 MODULE$ Lcom/histmersion/plugin/api/AiCheck$Reach$;
+method 1 <init> ()V
+method 1 derived$CanEqual ()Lscala/CanEqual; signature ()Lscala/CanEqual<Lcom/histmersion/plugin/api/AiCheck$Reach;Lcom/histmersion/plugin/api/AiCheck$Reach;>;
+method 1 fromOrdinal (I)Lcom/histmersion/plugin/api/AiCheck$Reach;
+method 1 ordinal (Lcom/histmersion/plugin/api/AiCheck$Reach;)I
+method 1 valueOf (Ljava/lang/String;)Lcom/histmersion/plugin/api/AiCheck$Reach;
+method 1 values ()[Lcom/histmersion/plugin/api/AiCheck$Reach;
+method 4161 ordinal (Ljava/lang/Object;)I
+class 17441 com/histmersion/plugin/api/AiCheck$Reach java/lang/Object scala/reflect/Enum signature Ljava/lang/Object;Lscala/reflect/Enum;
+method 1 <init> ()V
+method 1 productElementName (I)Ljava/lang/String;
+method 1 productElementNames ()Lscala/collection/Iterator; signature ()Lscala/collection/Iterator<Ljava/lang/String;>;
+method 1 productIterator ()Lscala/collection/Iterator; signature ()Lscala/collection/Iterator<Ljava/lang/Object;>;
+method 1 productPrefix ()Ljava/lang/String;
+method 9 derived$CanEqual ()Lscala/CanEqual; signature ()Lscala/CanEqual<Lcom/histmersion/plugin/api/AiCheck$Reach;Lcom/histmersion/plugin/api/AiCheck$Reach;>;
+method 9 fromOrdinal (I)Lcom/histmersion/plugin/api/AiCheck$Reach;
+method 9 valueOf (Ljava/lang/String;)Lcom/histmersion/plugin/api/AiCheck$Reach;
+method 9 values ()[Lcom/histmersion/plugin/api/AiCheck$Reach;
+class 49 com/histmersion/plugin/api/AiCheck java/lang/Object scala/Product,java/io/Serializable signature Ljava/lang/Object;Lscala/Product;Ljava/io/Serializable;
+method 1 <init> (Ljava/lang/String;Lcom/histmersion/plugin/api/AiCheck$Level;Ljava/lang/String;)V
+method 1 _1 ()Ljava/lang/String;
+method 1 _2 ()Lcom/histmersion/plugin/api/AiCheck$Level;
+method 1 _3 ()Ljava/lang/String;
+method 1 canEqual (Ljava/lang/Object;)Z
+method 1 copy (Ljava/lang/String;Lcom/histmersion/plugin/api/AiCheck$Level;Ljava/lang/String;)Lcom/histmersion/plugin/api/AiCheck;
+method 1 copy$default$1 ()Ljava/lang/String;
+method 1 copy$default$2 ()Lcom/histmersion/plugin/api/AiCheck$Level;
+method 1 copy$default$3 ()Ljava/lang/String;
+method 1 detail ()Ljava/lang/String;
+method 1 equals (Ljava/lang/Object;)Z
+method 1 hashCode ()I
+method 1 level ()Lcom/histmersion/plugin/api/AiCheck$Level;
+method 1 name ()Ljava/lang/String;
+method 1 productArity ()I
+method 1 productElement (I)Ljava/lang/Object;
+method 1 productElementName (I)Ljava/lang/String;
+method 1 productElementNames ()Lscala/collection/Iterator; signature ()Lscala/collection/Iterator<Ljava/lang/String;>;
+method 1 productIterator ()Lscala/collection/Iterator; signature ()Lscala/collection/Iterator<Ljava/lang/Object;>;
+method 1 productPrefix ()Ljava/lang/String;
+method 1 toString ()Ljava/lang/String;
+method 9 apply (Ljava/lang/String;Lcom/histmersion/plugin/api/AiCheck$Level;Ljava/lang/String;)Lcom/histmersion/plugin/api/AiCheck;
+method 9 derived$CanEqual ()Lscala/CanEqual; signature ()Lscala/CanEqual<Lcom/histmersion/plugin/api/AiCheck;Lcom/histmersion/plugin/api/AiCheck;>;
+method 9 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/api/AiCheck;
+method 9 unapply (Lcom/histmersion/plugin/api/AiCheck;)Lcom/histmersion/plugin/api/AiCheck;
 class 49 com/histmersion/plugin/api/AiFailure$ java/lang/Object scala/deriving/Mirror$Sum,java/io/Serializable signature Ljava/lang/Object;Lscala/deriving/Mirror$Sum;
 field 25 MODULE$ Lcom/histmersion/plugin/api/AiFailure$;
 method 1 derived$CanEqual ()Lscala/CanEqual; signature ()Lscala/CanEqual<Lcom/histmersion/plugin/api/AiFailure;Lcom/histmersion/plugin/api/AiFailure;>;
@@ -474,11 +558,15 @@ class 1537 com/histmersion/plugin/api/AiProvider java/lang/Object  signature Lja
 method 1 capabilities ()Lcom/histmersion/plugin/api/AiCapabilities;
 method 1 check (Ljava/lang/String;)Lscala/util/Either; signature (Ljava/lang/String;)Lscala/util/Either<Lcom/histmersion/plugin/api/AiFailure;Lscala/runtime/BoxedUnit;>;
 method 1 description ()Ljava/lang/String;
+method 1 doctor (Lcom/histmersion/plugin/api/AiCheck$Reach;Lcom/histmersion/plugin/api/AiHttp;)Lscala/collection/immutable/Vector; signature (Lcom/histmersion/plugin/api/AiCheck$Reach;Lcom/histmersion/plugin/api/AiHttp;)Lscala/collection/immutable/Vector<Lcom/histmersion/plugin/api/AiCheck;>;
+method 1 models (Lcom/histmersion/plugin/api/AiHttp;)Lscala/util/Either; signature (Lcom/histmersion/plugin/api/AiHttp;)Lscala/util/Either<Lcom/histmersion/plugin/api/AiFailure;Lscala/collection/immutable/Vector<Ljava/lang/String;>;>;
 method 1025 title ()Ljava/lang/String;
 method 1025 turn (Lcom/histmersion/plugin/api/AiTurn$Request;Lcom/histmersion/plugin/api/AiHttp;)Lscala/util/Either; signature (Lcom/histmersion/plugin/api/AiTurn$Request;Lcom/histmersion/plugin/api/AiHttp;)Lscala/util/Either<Lcom/histmersion/plugin/api/AiFailure;Lcom/histmersion/plugin/api/AiTurn;>;
 method 9 capabilities$ (Lcom/histmersion/plugin/api/AiProvider;)Lcom/histmersion/plugin/api/AiCapabilities;
 method 9 check$ (Lcom/histmersion/plugin/api/AiProvider;Ljava/lang/String;)Lscala/util/Either;
 method 9 description$ (Lcom/histmersion/plugin/api/AiProvider;)Ljava/lang/String;
+method 9 doctor$ (Lcom/histmersion/plugin/api/AiProvider;Lcom/histmersion/plugin/api/AiCheck$Reach;Lcom/histmersion/plugin/api/AiHttp;)Lscala/collection/immutable/Vector;
+method 9 models$ (Lcom/histmersion/plugin/api/AiProvider;Lcom/histmersion/plugin/api/AiHttp;)Lscala/util/Either;
 class 49 com/histmersion/plugin/api/AiStop$ java/lang/Object scala/deriving/Mirror$Sum,java/io/Serializable signature Ljava/lang/Object;Lscala/deriving/Mirror$Sum;
 field 16409 EndTurn Lcom/histmersion/plugin/api/AiStop;
 field 16409 MaxTokens Lcom/histmersion/plugin/api/AiStop;

@@ -2,7 +2,7 @@ package com.histmersion
 package util.plugins.guard
 
 import domain.kernel.problem.Problems
-import plugin.api.{AiCapabilities, AiFailure, AiHttp, AiProvider, AiTurn, Plugin}
+import plugin.api.{AiCapabilities, AiCheck, AiFailure, AiHttp, AiProvider, AiTurn, Plugin}
 import util.plugins.{ProviderCalled, Staged}
 import util.plugins.PluginGeneration.*
 
@@ -19,6 +19,18 @@ final class AiCall private[guard] (provider: Staged.Contribution[AiProvider], ca
     provider.lend([C^] =>
       (value: AiProvider^{C}) =>
         call.guarded(ProviderCalled.Operation.ai(ProviderCalled.Ai.Check))(Right(value.check(model)))
+    )
+
+  def models(http: AiHttp^): Either[Problems, Either[AiFailure, Vector[AiTurn.Request.Model]]] =
+    provider.lend([C^] =>
+      (value: AiProvider^{C}) =>
+        call.guarded(ProviderCalled.Operation.ai(ProviderCalled.Ai.Models))(Right(value.models(http)))
+    )
+
+  def doctor(reach: AiCheck.Reach, http: AiHttp^): Either[Problems, Vector[AiCheck]] =
+    provider.lend([C^] =>
+      (value: AiProvider^{C}) =>
+        call.guarded(ProviderCalled.Operation.ai(ProviderCalled.Ai.Doctor))(Right(value.doctor(reach, http)))
     )
 
   def turn(request: AiTurn.Request, http: AiHttp^): Either[Problems, Either[AiFailure, AiTurn]] =
