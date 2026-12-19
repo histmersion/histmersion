@@ -1,0 +1,11 @@
+{
+  "reflection": [
+    { "type": "com.histmersion.plugins.aihttp.AnthropicPlugin", "methods": [{ "name": "<init>", "parameterTypes": [] }] },
+    { "type": "com.histmersion.plugins.aihttp.LocalPlugin", "methods": [{ "name": "<init>", "parameterTypes": [] }] },
+    { "type": "com.histmersion.plugins.aihttp.OpenAiPlugin", "methods": [{ "name": "<init>", "parameterTypes": [] }] }
+  ],
+  "resources": [
+    { "glob": "META-INF/histmersion/**" },
+    { "glob": "META-INF/services/com.histmersion.plugin.api.Plugin" }
+  ]
+}
