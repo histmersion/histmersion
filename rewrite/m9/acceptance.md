@@ -918,3 +918,55 @@ Master's `AiProvidersSuite` cases left to their slices:
 
 S4's own evidence is complete. Still owned by other slices: S6/S7 call `ModelClients` and `ToolLoop` from model chains
 and runs; S9–S11 render each role's answer schema from its record and own the four `PluginAiRunSuite.txt` blocks.
+
+## 12. S5, first part: the runtime SPI, the commands grant and claude-code (branch `m9-s5`, 2026-12-19)
+
+Stacked on `m9-s4c` (`7c26541de6`). The frozen answers are master's `ClaudeCodeSuite` and `CliProcessSuite` cases (its
+recorded `claude -p` stream-json events, argument vectors and environments); nothing was recorded again, no real
+`claude`, `codex` or `opencode` ran and no model was called. No user home was touched: generated trees and the step's
+folders are scratch folders under `target/`.
+
+- **Owner decision 2026-12-19, the `commands` grant**: a manifest lists settings keys whose values name an executable;
+  the plugin runs exactly the program its own setting names, read at the call and resolved on PATH by the host. Recorded
+  in `design/plugins.md` §2 beside `endpoints`.
+- **util-process**: `Processes.streamed`, master's `CliProcess` at its owner: the server's environment with put and
+  removed variables, a working folder from util.storage, the input on standard input, every output line seen as it
+  arrives (a `Streamed.Watch` may stop the run), a bounded standard-error tail, and the owned process tree (its own
+  process group through setsid or perl, every descendant seen while it ran) killed on overrun, a stop, the caller's
+  interrupt, and when a grandchild keeps the output open after the program exited. **util-storage**: `Files.folder`, and
+  a temporary folder mounted at its real path.
+- **SPI generation 21** (not landed, so its record is written again): `AiRuntime` (an `AiProvider` whose `step` runs a
+  whole agent step), the lent `AiRun` (scratch files, host-rendered `AiRun.Path`s, `launch` of the granted program),
+  `Settings.entries`, and `AiFailure.LimitedUntil`, `UngrantedCommand`, `Unlaunched`, `Overran`. **Host**:
+  `Grants.commands`, `guard.GrantedAiRun` (the scratch folder, the rendering, the grant, the bounds from the new
+  `histmersion.plugin-host.runtimes` settings), `guard.AiCall.step`, the testkit's `PluginHarness.step` (public API
+  recorded again deliberately). The model client port carries the new failures, worded by `ModelWording`.
+- **plugins-ai-cli**: `ClaudeCodePlugin` registers `claude-code` from master's `agents.providers.claude-code.*`
+  (first-party host paths; the reserved name owned by the host); it is a personal-plan provider unless
+  `allow-non-loopback`, so the host refuses it beyond loopback as master did. Its bytecode is scanned: the entrypoint is
+  in `PluginScan.firstPartyEntrypoints` and the part an E-PLUGINSCAN canary target (the build canary fails
+  `plugins-ai-cli/compile` on a planted `java/io/File`; the real scan passes). Native metadata recorded.
+
+Evidence, local, uncached `testOnly`: util-process `StreamedSuite` 9, `ServiceSuite` 7, `LaunchingProcessesSuite` 11;
+util-storage 5 suites, 88; util-plugins-model, util-plugins-config, util-plugins-infra with `GrantedAiRunSuite` 4 new,
+util-plugins-host (`SpiSurfaceSuite` on the new record), plugin-testkit, plugin-api, util-settings-config
+(`SettingsContractSuite` with the four new settings), plugins-ai-http 53, plugins-ai-cli `ClaudeCodeSuite` 17 and
+`ClaudeCodeKitSuite` 5 (the real plugin through the testkit's guard with a scripted executable: arguments, input,
+environment, MCP configuration, an empty work folder, the generated agent launch, a missing and an unset command, an
+overrun); server `FirstPartyPluginsSuite` 4, `AiProvidersSuite` 8, `AiTrafficSuite` 4, `PluginBootSuite` 2.
+
+Frozen answers matched: of master's `ClaudeCodeSuite`, the argument (3), environment (2), MCP configuration, schema
+marker and stream-json/result cases (9: trace and usage, last of two results, JSON as text, max turns, `jsonInText`,
+the guard's abort, the usage limit with its reset time, denied tools and the MCP server, the served model) hold with
+master's values; the probe argv and environment, the plan readings (`rate_limit_event`), the first-call tokens and the
+pool-driven stop are S6's (plan quotas and probes). Of master's `CliProcessSuite`, all 7 cases hold, its process hooks
+replaced by the watch and the caller's scope. Two §6 rows are proposed (M9 S5).
+
+Not yet, with their part:
+
+- S5b: `codex` (its generated CODEX_HOME, the profile, `--output-schema`, `-o`, the shared home lock and retention)
+  and `opencode` (its generated config, isolation environment, the schema in the message) as plugins in
+  `plugins-ai-cli`, with `CliClientsSuite` and `CodexHomeSuite`;
+- S5c: the automation's step adapter, so a chain's `claude-code:`/`codex:`/`opencode:` model runs a step through
+  `AiCall.step` (run grant, generated trees root, the server user's home and the runtime bounds from the composition),
+  `ProbeRetrySuite`'s two claude-code blocks, and the JVM and native plugin/template smoke.
