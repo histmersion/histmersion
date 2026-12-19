@@ -14,6 +14,11 @@ import scala.jdk.OptionConverters.*
 sealed trait Processes extends Io:
   def executable: Option[Root]
   def session[A](tool: Tool)(work: ProcessSession^ ?=> A): A
+  def streamed[S](
+      launch: Streamed.Launch,
+      working: Directory^,
+      watch: Streamed.Watch[S]^
+  ): Either[Problems, Streamed[S]]
   def service[A](launch: Service.Launch, output: Content => Unit)(work: Service^ ?=> A)(using
       Scope
   ): Either[Problems, A]
@@ -42,6 +47,13 @@ object Processes:
     ): Either[Problems, A] =
       Service.open(launch, output, builder => { val _ = builder.directory(working.file) })(work)
 
+    def streamed[S](
+        launch: Streamed.Launch,
+        working: Directory^,
+        watch: Streamed.Watch[S]^
+    ): Either[Problems, Streamed[S]] =
+      Streamed.run(launch, working, watch)
+
     def session[A](tool: Tool)(work: ProcessSession^ ?=> A): A =
       val session = ProcessSession.Launching(tool, limits.get(tool))
       try work(using session)
@@ -61,5 +73,16 @@ object Processes:
         Scope
     ): Either[Problems, A] =
       service(launch, output)(work)
+
+    def streamed[S](
+        launch: Streamed.Launch,
+        working: Directory^,
+        watch: Streamed.Watch[S]^
+    ): Either[Problems, Streamed[S]] =
+      answer(launch.tool, launch.arguments).map { ran =>
+        val lines = ran.output.text.split('\n').toVector.filter(_.nonEmpty).map(Streamed.Line.of)
+        val stop = lines.foldLeft(Option.empty[S])((before, line) => before.orElse(watch.seen(line)))
+        Streamed(lines, ran.exit, Streamed.Diagnostics.of(""), Streamed.Drained.Completely, stop)
+      }
 
     def session[A](tool: Tool)(work: ProcessSession^ ?=> A): A = work(using ProcessSession.Scripted(tool, answer))
