@@ -23,7 +23,7 @@ Required CI means the checks required on `next`, not a successful documentation 
 | **S2** | Goals, worklists, scratch and activity | notYet | Populated twins; public CRUD/referrers/log/counters and M8 preservation; latency |
 | **S3** | Registry, generator and tool grants | met on `m9-s3e` for S3's share (§10), pending landing and required CI; the token issue (S7), the workflows' roles (S9–S11) and the answer schemas (S4) are their slices' | Workflow/agent/tool/tree equality; compiler canaries and token/grant/refusal contracts |
 | **S4** | HTTP AI plugins and host | met on `m9-s4c` for S4's share (§11, §11.1, §11.2), pending landing and required CI. Done: SPI generation 21, guarded host calls, the three HTTP plugins, the client port, the bounded loop and the guarded adapter. All 46 of 46 recorded requests are equal, and every outcome line but twelve worded failures (§6). Also done: the `hello-ai` third-party provider through the real factory, and the rollback, reload, credential and leak checks. Still with other slices: S6/S7 (chains and runs call the clients) and S9–S11 (answer schemas, `PluginAiRunSuite`) | Guarded generation calls, HTTP/testkit/third-party provider traces and native registration |
-| **S5** | CLI runtime plugins | notYet | Three real plugins; fake executable streams/homes/tools/limits/cancel; native smoke |
+| **S5** | CLI runtime plugins | partly met on `m9-s5b` (§12, §12.1): the three real plugins, the commands grant, the streamed process and the step adapter with its JVM smoke. Not yet: codex's home lock and retention (owner's choice of SPI port or host store), `ProbeRetrySuite`'s two claude-code blocks (S6 probe, S7 retries), the native smoke (no surface runs a step before S7) | Three real plugins; fake executable streams/homes/tools/limits/cancel; native smoke |
 | **S6** | Models, allowances and plan pools | notYet | Q2; chain/price/window/floor/refresh contracts, atomic admission and cache-off proofs |
 | **S7** | Runs, steps and leases | notYet | Q3/Q5; lifecycle proof, durable replay/dry-run/restore/watchdog/concurrent lease contracts |
 | **S8** | Approvals | notYet | Q7; one claim/effect, blocking continuation, manual policy, crash/race/rollback and lifecycle proof |
@@ -970,3 +970,49 @@ Not yet, with their part:
 - S5c: the automation's step adapter, so a chain's `claude-code:`/`codex:`/`opencode:` model runs a step through
   `AiCall.step` (run grant, generated trees root, the server user's home and the runtime bounds from the composition),
   `ProbeRetrySuite`'s two claude-code blocks, and the JVM and native plugin/template smoke.
+
+### 12.1 Codex, opencode and the step adapter (branch `m9-s5b`, 2026-12-19)
+
+Stacked on `m9-s5` (`37bfaf8579`). No real `claude`, `codex` or `opencode` ran, no model was called, no user home was
+touched (scripted executables and generated trees under `target/`), and nothing was recorded again.
+
+- **plugins-ai-cli**: `CodexPlugin` registers `codex` (`codex exec --json -p <role> -m <model> --output-schema
+  <scratch> --skip-git-repo-check -C <work> -o <scratch> -`, CODEX_HOME the generated `codex/home` or the folder
+  `agents.providers.codex.home` names, the API keys removed unless `use-api-key`, the run token; the role's profile must
+  be generated; the strict output schema; the `-o` file wins over the stream's last message; a personal-plan provider).
+  `OpencodePlugin` registers `opencode` (`opencode run --agent <role> --format json -m <provider/model> --dir <work>`,
+  the generated XDG and config folders, Claude Code's files and autoupdate off, the schema in the message; a model
+  without its provider refused). Each runs exactly the program its own `command` setting names (the `commands` grant).
+  Both entrypoints are in `PluginScan.firstPartyEntrypoints` and the host's built-in ownership list; their
+  ServiceLoader entries are in the part's native metadata. The server discovers 31 plugins.
+- **automation-model**: `StepClient` and `ModelStep` (role, known and built-in tools, the run's MCP grant, the quota
+  URL); `ToolLoop.run(client, whole)` runs a `StepClient`'s step once and reads it as the loop's result.
+  **automation-infra**: `PluginStepClient`, handed out by `PluginModelClients` for an `AiRuntime` provider, lending
+  the step a `GrantedAiRun` (the plugin's grants and settings, the composition's launcher, generated trees, the server
+  user's home and `histmersion.plugin-host.runtimes` bounds; refused by name without the bounds). **server**:
+  `Composition.modelRuntimes`, built in `Serving`.
+
+Evidence, local, uncached `testOnly`: plugins-ai-cli `CliClientsSuite` 7 (new), `ClaudeCodeSuite` 17,
+`ClaudeCodeKitSuite` 5; automation-model `ToolLoopSuite` 8 (2 new); server `CliRuntimesSuite` 4 (new, the JVM smoke:
+the three real plugins discovered as the server discovers them, one step each through the host's loop on a scripted
+executable, the answer decoded), `AiProvidersSuite` 8, `AiTrafficSuite` 4, `FirstPartyPluginsSuite` 4,
+`PluginBootSuite` 2; `architecture` 13 suites; root `Test/compile`, the format check, the import conventions.
+
+Frozen answers matched: of master's `CliClientsSuite`, all 7 cases hold with master's values (codex's argument
+vector, schema file in the strict form, CODEX_HOME, removed keys, run token, empty working folder, input, usage and
+tool calls; its usage limit and missing profile; its prose answer passed to the validator; its loopback refusal;
+opencode's argument vector, environment, schema in the message, fenced answer, usage and tool calls; its limit and
+model shape; the fence and limit wording) but two assertions that are S6's: the ChatGPT pool read after a step and
+the `chatgpt-plan` pool's name. Three §6 rows are proposed
+(M9 S5).
+
+Not yet, with their reason:
+
+- master's `CodexHomeSuite` (the home's shared lock and its retention: transcripts older than `keep-sessions-days`
+  deleted, the SQLite files vacuumed with `sqlite3`, skipped while a run holds the home). The plugin can neither list,
+  date nor delete files in the generated home, nor run a second program, through the SPI; the part waits for the
+  owner's choice between a new SPI port (a granted home with its retention) and a host-side retention of the
+  `CodexSessions` store.
+- `ProbeRetrySuite`'s two claude-code blocks: they run through the probe operation and the step's retry with the
+  validation's words, which do not exist yet (S6's probe, S7's retries); the step adapter they need is here.
+- the native smoke: no operation runs a step yet (runs are S7), so a native binary has no surface to call it through.
