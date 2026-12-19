@@ -26,10 +26,27 @@ object PeriodDb:
       statement.setObject(position, PeriodDb.text(period), Types.OTHER)
 
     private def parsed(row: ResultSet, position: Int, text: String): Period =
-      PeriodDb.period(text).getOrElse(throw refused(row, position, s"$text is no bounded range of historical years"))
+      PeriodDb.period(text).getOrElse {
+        val reason = Refusal.Reason(s"$text is no bounded range of historical years")
+        val refusal = Refusal[Period](Newtype.Name("Period"), reason)
+        throw if PeriodDb.outsideHistory(text) then StoredRefusal.historicalAt(row, position, refusal)
+        else StoredRefusal.at(row, position, refusal)
+      }
 
     private def refused(row: ResultSet, position: Int, reason: String): StoredRefusal =
       StoredRefusal.at(row, position, Refusal[Period](Newtype.Name("Period"), Refusal.Reason(reason)))
+
+  def outsideHistory(text: String): Boolean = text match
+    case Bounded(lower, upper) => refusedStart(lower) || refusedEnd(upper)
+    case OpenStart(upper)      => refusedEnd(upper)
+    case OpenEnd(lower)        => refusedStart(lower)
+    case _                     => false
+
+  private def refusedStart(lower: String | Null): Boolean =
+    lower.nn.toLongOption.exists(start => Year.lift.parse(start).isLeft)
+
+  private def refusedEnd(upper: String | Null): Boolean =
+    upper.nn.toLongOption.exists(bound => Year.lift.parse(Int8Range.endOf(bound)).isLeft)
 
   private def Bounded = """\[(-?\d+),(-?\d+)\)""".r
 

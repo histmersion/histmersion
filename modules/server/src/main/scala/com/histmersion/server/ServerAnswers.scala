@@ -351,6 +351,12 @@ final class ServerAnswers extends Answers:
         WireProblem.Case("Unreadable"),
         Sentence.unreadable(table, column)
       )
+    case DatabaseProblem.UncorrectedSpan(table, column) =>
+      ServerAnswers.entry(
+        WireProblem.Group("database"),
+        WireProblem.Case("UncorrectedSpan"),
+        Sentence.uncorrected(table, column)
+      )
     case lint: CheckPlan.Problem                => ServerAnswers.lint(lint)
     case refused: GoalRecordService.Refused     => ServerAnswers.goal(refused)
     case asked: GoalControllers.Problem         => ServerAnswers.goal(asked)

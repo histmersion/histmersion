@@ -69,3 +69,9 @@ final class PeriodDbSuite extends FunSuite:
   test("invalid optional bounds are refused without turning them into an open period"):
     Vector("empty", "[0,)", "(,1)", "[5,3)", "[1,2]", "(,99999999999999999999)", "[1000001,)")
       .foreach(text => assertEquals(PeriodDb.bounds(text), None, text))
+
+  test("a span outside history is one with a year 0 or a year beyond the bounds, open or closed"):
+    Vector("[0,5)", "[-9,1)", "[0,)", "(,1)", "[-14000001,-3)", "[1000001,)")
+      .foreach(text => assert(PeriodDb.outsideHistory(text), text))
+    Vector("empty", "[5,3)", "[1,2]", "[-3,7)", "(,)", "garbage")
+      .foreach(text => assert(!PeriodDb.outsideHistory(text), text))

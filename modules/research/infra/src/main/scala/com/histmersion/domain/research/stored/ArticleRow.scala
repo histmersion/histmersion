@@ -32,7 +32,7 @@ final private[research] case class ArticleRow(
     for
       classified <- Article.Kind.of(kind).toRight(ArticleRow.Malformed.Kind)
       span <- period.fold[Either[ArticleRow.Malformed, Option[Period]]](Right(None))(value =>
-        PeriodDb.period(value).map(Some(_)).toRight(ArticleRow.Malformed.Period)
+        ArticleRow.span(value).map(Some(_))
       )
       selection <- filter.fold[Either[ArticleRow.Malformed, Option[Article.Filter]]](Right(None))(value =>
         CoverageStored.filter(value).map(Some(_)).toRight(ArticleRow.Malformed.Filter)
@@ -85,14 +85,23 @@ private[research] object ArticleRow:
     )
 
   enum Malformed derives CanEqual:
-    case Kind, Period, Filter, Reasons, Creator
+    case Kind, Period, UncorrectedPeriod, Filter, Reasons, Creator
 
     def column: Schema.Column = this match
-      case Kind    => Schema.Column("kind")
-      case Period  => Schema.Column("period")
-      case Filter  => Schema.Column("coverage_filter")
-      case Reasons => Schema.Column("coverage_reasons")
-      case Creator => Schema.Column("creator")
+      case Kind                       => Schema.Column("kind")
+      case Period | UncorrectedPeriod => Schema.Column("period")
+      case Filter                     => Schema.Column("coverage_filter")
+      case Reasons                    => Schema.Column("coverage_reasons")
+      case Creator                    => Schema.Column("creator")
+
+    def problem(table: Schema.Table): Problem = this match
+      case UncorrectedPeriod                          => DatabaseProblem.UncorrectedSpan(table = table, column = column)
+      case Kind | Period | Filter | Reasons | Creator => DatabaseProblem.Unreadable(table = table, column = column)
+
+  def span(text: String): Either[Malformed, Period] =
+    PeriodDb
+      .period(text)
+      .toRight(if PeriodDb.outsideHistory(text) then Malformed.UncorrectedPeriod else Malformed.Period)
 
   def word(kind: Article.Kind): Article.Kind.Word = Article.Kind.word(kind)
 
@@ -116,7 +125,5 @@ private[research] object ArticleRow:
                  coverage_reasons::text, creator::text, origin, created_at, updated_at FROM articles"""
 
   def decoded(read: Vector[Either[Malformed, Article]]): Either[Problems, Vector[Article]] =
-    val refused: Vector[Problem] = read.collect { case Left(malformed) =>
-      DatabaseProblem.Unreadable(table = Schema.Table("articles"), column = malformed.column)
-    }
+    val refused: Vector[Problem] = read.collect { case Left(malformed) => malformed.problem(Schema.Table("articles")) }
     NonEmptyVector.from(refused).toLeft(read.collect { case Right(article) => article })

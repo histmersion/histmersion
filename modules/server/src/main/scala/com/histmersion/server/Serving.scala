@@ -195,7 +195,7 @@ import util.identity.{
   RecordService
 }
 import util.jobs.{JobService, PostgresJobRepository}
-import util.log.{JournalFiles, LogInbox, LogService, LogWriter, PostgresLogRepository, TracedTransactor, Tracing}
+import util.log.{JournalFiles, LogInbox, LogService, LogWriter, PostgresLogRepository, Trace, TracedTransactor, Tracing}
 import util.ocr.ConverterSupervisor
 import util.plugins.Grants
 import util.plugins.ProviderCalled
@@ -263,6 +263,17 @@ object Serving:
         ServerExit.Failed
 
   def serve(context: SystemContext, bundled: Bundled, listening: Listening): ServerExit =
+    run(context, bundled, listening, SpanCorrecting.Start.Serve)
+
+  def correctSpans(context: SystemContext, bundled: Bundled): ServerExit =
+    run(context, bundled, Listening.untilStopped, SpanCorrecting.Start.CorrectSpans)
+
+  private def run(
+      context: SystemContext,
+      bundled: Bundled,
+      listening: Listening,
+      start: SpanCorrecting.Start
+  ): ServerExit =
     val reference = bundled.reference
     val index = bundled.index
     val built = bundled.built
@@ -467,8 +478,9 @@ object Serving:
             )
           )
         )
-        opened
-          .migrate()
+        SpanCorrecting
+          .ahead(start, opened.transactor, inbox, logWriter, Trace.minted(logIds, None))
+          .flatMap(_ => opened.migrate())
           .flatMap(schema =>
             OriginService(transactor, PostgresOriginRepository()).here().map(origin => (schema, origin))
           )
@@ -507,7 +519,8 @@ object Serving:
               )
               .map(owners => (schema, origin, owners, sources, articles))
           ) match
-          case Left(problems) =>
+          case Left(problems) if SpanCorrecting.ended(problems) => ServerExit.Stopped
+          case Left(problems)                                   =>
             Logger.root.error(
               s"the database could not be migrated, names no origin, or an item kind has two owners: ${problems.toString}"
             )

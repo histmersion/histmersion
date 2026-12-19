@@ -13,6 +13,7 @@ enum DatabaseProblem extends Problem derives CanEqual:
   case WritesInFlight(outstanding: Writes.Outstanding)
   case SchemaBehind(found: Schema.Version, required: Schema.Version)
   case Unreadable(table: Schema.Table, column: Schema.Column)
+  case UncorrectedSpan(table: Schema.Table, column: Schema.Column)
   case UnregisteredMaintenanceTable(table: Schema.Table)
   case MissingMaintenanceTable(table: Schema.Table)
   case MissingStatistics
@@ -27,6 +28,7 @@ enum DatabaseProblem extends Problem derives CanEqual:
     case WritesInFlight(_)               => Outcome.Conflict
     case SchemaBehind(_, _)              => Outcome.Unavailable
     case Unreadable(_, _)                => Outcome.Fault
+    case UncorrectedSpan(_, _)           => Outcome.Conflict
     case UnregisteredMaintenanceTable(_) => Outcome.Refused
     case MissingMaintenanceTable(_)      => Outcome.NotFound
     case MissingStatistics               => Outcome.Fault

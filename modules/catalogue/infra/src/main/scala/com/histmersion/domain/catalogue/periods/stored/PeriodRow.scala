@@ -19,7 +19,12 @@ final case class PeriodRow(
 ):
   def stored: Either[MalformedPeriodRow, StoredPeriod] =
     for
-      bounds <- PeriodDb.bounds(period).toRight(MalformedPeriodRow.UnknownPeriod)
+      bounds <- PeriodDb
+        .bounds(period)
+        .toRight(
+          if PeriodDb.outsideHistory(period) then MalformedPeriodRow.UncorrectedPeriod
+          else MalformedPeriodRow.UnknownPeriod
+        )
       span <- Span.from(start = bounds._1, end = bounds._2).left.map(_ => MalformedPeriodRow.UnknownPeriod)
       presetRegion <- preset match
         case None         => Right(None)
