@@ -90,6 +90,37 @@ object TestDatabase:
   private def scratchName(suite: String): String =
     scopedName(suite = suite, location = getClass.getProtectionDomain.getCodeSource.getLocation.toExternalForm)
 
+  def emptying(tables: Vector[String]): String =
+    if tables.isEmpty then ""
+    else
+      val listed = tables.map(table => s"'public.$table'").mkString(", ")
+      s"""DO $$emptied$$
+        |DECLARE
+        |  target regclass;
+        |  owned regclass;
+        |  first bigint;
+        |BEGIN
+        |  FOR target IN
+        |    WITH RECURSIVE reached(relation) AS (
+        |      SELECT listed::regclass::oid FROM unnest(ARRAY[$listed]::text[]) AS listed
+        |      UNION
+        |      SELECT c.conrelid FROM pg_constraint c JOIN reached ON c.confrelid = reached.relation WHERE c.contype = 'f'
+        |    )
+        |    SELECT relation::regclass FROM reached ORDER BY relation::regclass::text COLLATE "C"
+        |  LOOP
+        |    EXECUTE format('DELETE FROM %s', target);
+        |    FOR owned, first IN
+        |      SELECT d.objid::regclass, s.seqstart FROM pg_depend d JOIN pg_sequence s ON s.seqrelid = d.objid
+        |      WHERE d.classid = 'pg_class'::regclass AND d.refclassid = 'pg_class'::regclass
+        |        AND d.refobjid = target AND d.deptype IN ('a', 'i')
+        |      ORDER BY d.objid::regclass::text COLLATE "C"
+        |    LOOP
+        |      PERFORM setval(owned, first, false);
+        |    END LOOP;
+        |  END LOOP;
+        |END
+        |$$emptied$$;""".stripMargin
+
   def scripted(suite: String, script: String): Unit =
     val connection =
       DriverManager.getConnection(withDatabase(url = adminUrl, database = scratchName(suite)), setting("login"), "")

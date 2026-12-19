@@ -1,6 +1,8 @@
 package com.histmersion
 package server
 
+import util.database.TestDatabase
+
 import com.github.plokhotnyuk.jsoniter_scala.core.readFromString
 import hearth.kindlings.jsoniterjson.codec.JsonCodec
 
@@ -138,9 +140,7 @@ object ResearchOracle:
     try
       val _ = statement.execute("SET session_replication_role = replica")
       if tables.nonEmpty then
-        val _ = statement.execute(
-          s"TRUNCATE ${tables.map(table => s"public.$table").mkString(", ")} RESTART IDENTITY CASCADE"
-        )
+        val _ = statement.execute(TestDatabase.emptying(tables))
       val _ = statement.execute(resource(capture.fixture))
     finally statement.close()
 
