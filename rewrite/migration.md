@@ -33,6 +33,19 @@ does not change, and with the old app installed beside it so that rollback is sw
   refuses a history row it does not know, so rolling back drops both indexes and V117's history row first (§5). Every
   other new migration (V118+) ships in a later release, after the rollback window has closed. Every new migration is
   rehearsed on a restored copy of the live database and carries a data check that runs before it (`§3`).
+- **Stored spans D5 refuses are corrected by a cut-over data step, not a migration** (owner decision 2026-12-19).
+  The live data holds spans with a year 0 or a start below the earliest year (§70 of `m8/acceptance.md`: 50 rows in
+  `articles`, `periods`, `places`, `place_footprints`, `place_names` and `place_relations`). The rule: a start of year
+  0 becomes 1, an end of year 0 becomes −1, a start below −10,000,000 becomes −10,000,000. The new app's
+  `histmersion-server --correct-spans` applies it once, in one transaction, over every `int8range` column of every
+  base table (generated columns follow their sources; triggers stay on, so the derived rows and `updated_at` follow),
+  records every changed row as a `Written` event of the structured log (table, key, `before -> after`) and stops
+  without migrating. It is no Flyway migration, so V117 stays the cut-over's only one; the corrected years are ones the
+  current app reads, so the rollback below needs nothing more. Until it has run, a read meeting such a span answers
+  `database`/`UncorrectedSpan` (409) naming the table, the column and the command.
+- Bundles carry the newest migration that changes tables or rows (owner decision 2026-12-19): index-only migrations
+  (V117) do not raise a bundle's `schemaVersion`, which stays 116, so the current app imports the new app's bundles.
+  `MigrationStampSuite` proves the stamp against the SQL of every migration.
 - No data is copied between schemas, no table is rewritten at the cut-over: at 25 GB with 17.8 M place names, a copy
   would be the riskiest step of the whole plan, and the adopted schema makes it unnecessary.
 
@@ -115,6 +128,10 @@ feedback: "test at real volumes"), against the current app's figures on the same
 3. Run the data check on the live database (read-only). Stop if it reports anything not already decided.
 4. Stop the old service. Install the new bundle; it keeps the user's settings and environment (ADR 0006); the old
    bundle stays installed under its own directory.
+   With the new bundle installed and before its service starts, run `histmersion-server --correct-spans` once (§2:
+   the span correction). It changes only the rows the rule names, logs each one, and stops; if a corrected span would be
+   inverted (start after end) Postgres refuses the statement, the transaction rolls back and nothing changes. Rehearsed on the restored copy of 2026-12-19: 50 rows in
+   7 s, none left, and every read that refused them answers again.
 5. Start the new service against the live database. It applies V117 only (§2: two indexes, no data change) and
    refuses to start if Flyway would apply any other migration.
 6. Smoke: health, a search, a source page, an article page, an MCP `tools/list`, `histmersion state`, one agent probe.
@@ -123,8 +140,9 @@ feedback: "test at real volumes"), against the current app's figures on the same
 **Rollback window** (two weeks, or until the owner closes it): no migration ships. Rolling back is: stop the new
 service; in one transaction, `DROP INDEX finding_places_place_finding; DROP INDEX findings_id_citekey; DELETE FROM
 flyway_schema_history WHERE version = '117';`; start the old one. The cut-over rehearsal runs this step on its restored
-copy and starts the old app against it. Because no table or row changed and the new app writes only what the old one reads
-(§4.6), no restore is needed. If the new app wrote something the old one cannot read (a defect §4.6 missed), the
+copy and starts the old app against it. Because no table changed, the only rows the cut-over itself changed are the
+corrected spans (whose years the old app reads), and the new app writes only what the old one reads (§4.6), no restore
+is needed; the spans stay corrected. If the new app wrote something the old one cannot read (a defect §4.6 missed), the
 rollback is: stop, restore the step-2 backup into a fresh database name, point the old app at it, and replay the
 owner's own changes since the cut-over from the structured log's `Written` events by hand.
 
@@ -170,6 +188,11 @@ veto any row later; a veto becomes a lane's task. A row added after that date st
 | M8 S13 (proposed): the MCP `patch_asset` tool takes the patch under `body` with the `revision` it was read at (master took `caption`, `kind`, … beside `citekey` and `name`), and its answer, the asset's detail, adds the `UID` and `Revision` lines a following patch needs; the other lines are master's | MCP | one operation per tool with its request under `body` (as `create_asset_link`, row above); writes carry their revision (G85) | proposed |
 | M8 S13 (proposed): an article's `createdAt` is the stored instant with its fraction (`2026-12-11T19:13:32.216914Z`); master cut it to the second. Seen on every article read of the restored live copy (§70) | REST, MCP | the stored instant, as the other instants next answers | proposed |
 | M8 S13 (proposed): the map's change rows of a group are compacted into one (the weights summed) by the server's once-a-second upkeep, so right after a start a restored copy holds 1 `corpus` row where master, which compacts at the next tile request, still held 6,225; every group's total weight is equal (§70) | stored data (`map_changes`) | the same compaction, run by the upkeep instead of a request | proposed |
+| M8 S13: a bundle's `schemaVersion` is the newest migration that changes tables or rows (116), not the database's (117, which health and About still show); master stamped its newest migration, so with V117 this differs | bundles, REST, CLI | owner decision 2026-12-19, so the current app imports the new app's bundles | decided |
+| M8 S13: `histmersion-server --correct-spans` rewrites stored spans with a year 0 or a start below −10,000,000 (start 0 → 1, end 0 → −1, start → −10,000,000), each logged; master has no such command and kept those spans | server command, data | owner decision 2026-12-19 (D5 in the live data, §2) | decided |
+| M8 S13 (proposed): a stored span the new app refuses answers `database`/`UncorrectedSpan` (409) naming the table, the column and `--correct-spans`; master read such spans | REST, MCP, CLI | D5: no year 0, no year before −10,000,000; a refused stored value is the user's to correct, not a server fault | proposed |
+| M8 S13 (proposed): `GET`/`PUT /api/instance` answer master's `InstanceInfo` (`id`, `label`, `createdAt` as `YYYY-MM-DDTHH:MM:SS.ffffffZ`); its Markdown is next's `Instance`/`Label` lines with a `Created:` line (master: `**Instance** id · label` and `_created …_`) | REST, MCP, CLI | every surface renders Markdown from one wire record | proposed |
+| M8 S13 (proposed): the settings file is master's (`$HISTMERSION_CONFIG`, else `$XDG_CONFIG_HOME/histmersion/histmersion.conf`, else `~/.config/histmersion/histmersion.conf`); next's earlier `HISTMERSION_CONFIG_DIR` is gone, and the backup is `<file>.bak` beside the named file | server, CLI | the configuration reference documents master's rule | proposed |
 | M8 S13 (proposed): `POST /api/settings` names a setting by its full key (`histmersion.limits.search`); master also accepted the key without the `histmersion.` root (`limits.search`), which the data-tree run wrote. The file written is byte-for-byte master's (382 bytes, normalised) | REST, MCP, CLI | one key per setting, as the settings page lists it | proposed |
 | `place-imported-point-area`'s fix re-matches the sources whose finding's whole place name (by `histmersion_place_key`) is a removed place's label or name and an explicit-only seed place's label; master also read each name's qualified and compass readings (`Geocode.attempts`), so a finding named "Eastern Bohemia" whose only seed match is through a reading is matched again by the next `places rebuild` rather than by the fix | REST, MCP, CLI (`lint fix --rule place-imported-point-area`) | the readings live in the catalogue model and the removal is one SQL transaction in the catalogue repository | proposed (M8 S11, 2026-12-17) |
 | Card picture responses use the schema title `CardPicture` instead of `MediaThumb`, state UUID format for asset identities and reference the closed stored role vocabulary instead of an unconstrained string. The JSON fields and their values retain master's card contract | OpenAPI source/place/event responses | describe the typed card projection accurately; preserve one wire type for each concept | proposed (M7 S9, 2026-12-15) |
