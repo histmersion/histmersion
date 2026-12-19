@@ -14,7 +14,7 @@ import domain.catalogue.places.Place
 import domain.kernel.creator.Creator
 import domain.kernel.entity.Id
 import domain.kernel.grant.Granted
-import domain.kernel.problem.Problems
+import domain.kernel.problem.{Problem as KernelProblem, Problems}
 import kernel.boundary.text.Show.shown
 import util.database.Writes
 import util.jobs.{Job, JobService}
@@ -31,9 +31,11 @@ import java.io.InputStream
 import java.nio.charset.StandardCharsets
 import java.time.Clock
 import java.util.Locale
-import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.{ConcurrentHashMap, ConcurrentLinkedQueue}
+import java.util.concurrent.locks.ReentrantLock
 import java.util.zip.GZIPInputStream
 
+import scala.annotation.tailrec
 import scala.caps.SharedCapability
 import scala.io.Codec
 import scala.io.Source
@@ -51,12 +53,64 @@ final class CatalogueJobs(
     contributions: Gazetteer.Contributions^ = Gazetteer.Contributions.empty
 ) extends SharedCapability:
   private val pending = new ConcurrentLinkedQueue[Id[Job]]()
+  private val resumed = ConcurrentHashMap.newKeySet[Id[Job]]()
+  private val paused = ConcurrentHashMap.newKeySet[Id[Job]]()
+  private val requested = new ConcurrentHashMap[Id[Job], Job.Stop]()
+  private val lifecycle = ReentrantLock()
+
+  private def locked[A](body: => A): A =
+    lifecycle.lock()
+    try body
+    finally lifecycle.unlock()
 
   def restored()(using quiet: Writes.Quiet): Either[Problems, Unit] = quiet(pending.clear())
+
+  def control: Job.Control = InitControl()
 
   def enqueue(job: Id[Job]): Unit =
     pending.add(job)
     ()
+
+  final private class InitControl extends Job.Control:
+    def definition: Job.Kinds.Entry = GazetteerJobKinds.Init
+
+    def control(job: Job, action: Job.Control.Action): Either[Problems, Job] =
+      locked {
+        jobs.find(job.id).flatMap { fresh =>
+          def refused(reason: Job.Control.Refusal): Either[Problems, Job] =
+            Left(NonEmptyVector.one(Job.Control.Problem.Refused(fresh.id, action, reason)))
+          if fresh.kind != definition.kind then refused(Job.Control.Refusal.NotStoppable)
+          else if Stage.isTerminal(fresh.stage) then refused(Job.Control.Refusal.Ended)
+          else
+            (action, fresh.stage) match
+              case (Job.Control.Action.Pause, Stage.Running) =>
+                if Option(requested.get(fresh.id)).contains(Job.Stop.Cancel) then refused(Job.Control.Refusal.Stopping)
+                else
+                  val _ = requested.put(fresh.id, Job.Stop.Pause)
+                  Right(fresh)
+              case (Job.Control.Action.Pause, Stage.Paused)  => refused(Job.Control.Refusal.AlreadyPaused)
+              case (Job.Control.Action.Pause, _)             => refused(Job.Control.Refusal.NotStarted)
+              case (Job.Control.Action.Resume, Stage.Paused) =>
+                if !paused.contains(fresh.id) then refused(Job.Control.Refusal.PausedBeforeRestart)
+                else
+                  jobs.transition(job = fresh.id, expected = Stage.Paused, to = Stage.Running).map { running =>
+                    val _ = paused.remove(fresh.id)
+                    val _ = resumed.add(fresh.id)
+                    val _ = pending.add(fresh.id)
+                    running
+                  }
+              case (Job.Control.Action.Resume, _)             => refused(Job.Control.Refusal.NotPaused)
+              case (Job.Control.Action.Cancel, Stage.Running) =>
+                val _ = requested.put(fresh.id, Job.Stop.Cancel)
+                Right(fresh)
+              case (Job.Control.Action.Cancel, stage) =>
+                jobs.stop(job = fresh.id, expected = stage, stop = Job.Stop.Cancel).map { cancelled =>
+                  val _ = pending.removeIf(waiting => waiting == fresh.id)
+                  val _ = paused.remove(fresh.id)
+                  cancelled
+                }
+        }
+      }
 
   def drain()(using granted: Granted.CatalogueWrite): Unit =
     def loop(): Unit =
@@ -67,10 +121,17 @@ final class CatalogueJobs(
           loop()
     loop()
 
+  private def started(job: Id[Job]): Option[Job] =
+    locked {
+      if resumed.remove(job) then
+        jobs.find(job).toOption.filter(found => Stage.same(one = found.stage, other = Stage.Running))
+      else jobs.transition(job = job, expected = Stage.Queued, to = Stage.Running).toOption
+    }
+
   private def run(job: Id[Job])(using Granted.CatalogueWrite): Unit =
-    jobs.transition(job = job, expected = Stage.Queued, to = Stage.Running) match
-      case Left(_)        => ()
-      case Right(running) =>
+    started(job) match
+      case None          => ()
+      case Some(running) =>
         if running.kind.shown == "places-hierarchy" then runHierarchy(running)
         else
           val plan = running.detail
@@ -92,20 +153,49 @@ final class CatalogueJobs(
           val name = fetch.shown
           s"${if check then "dry run of" else "fetch"} $name" -> (() => loadSource(name, dry = check))
         )
-    val results = steps.map { (name, step) =>
-      val _ = jobs.progress(job = job.id, note = Job.Progress.lift.carried(RawText.lifted(name)))
-      val outcome =
-        try step().left.map(_.head)
-        catch
-          case e: Exception =>
-            Left(
-              GazetteerLoader.Problem.Unreadable(
-                where = GazetteerLoader.Problem.Where.lifted(name),
-                damage = GazetteerLoader.Problem.Damage.lifted(e.getClass.getSimpleName)
-              )
-            )
-      name -> outcome
+    @tailrec
+    def loop(
+        rest: List[(String, () => Either[Problems, String])],
+        results: Vector[(String, Either[KernelProblem, String])]
+    ): Either[Job.Stop, Vector[(String, Either[KernelProblem, String])]] =
+      rest match
+        case Nil                  => Right(results)
+        case (name, step) :: tail =>
+          val _ = jobs.progress(job = job.id, note = Job.Progress.lift.carried(RawText.lifted(name)))
+          Option(requested.get(job.id)) match
+            case Some(stop) => Left(stop)
+            case None       =>
+              val outcome =
+                try step().left.map(_.head)
+                catch
+                  case e: Exception =>
+                    Left(
+                      GazetteerLoader.Problem.Unreadable(
+                        where = GazetteerLoader.Problem.Where.lifted(name),
+                        damage = GazetteerLoader.Problem.Damage.lifted(e.getClass.getSimpleName)
+                      )
+                    )
+              loop(tail, results :+ (name -> outcome))
+    loop(steps.toList, Vector.empty) match
+      case Left(stop)     => stopped(job, stop)
+      case Right(results) =>
+        val failed = results.collect { case (name, Left(problem)) => name -> problem }
+        Option(requested.get(job.id)).filter(_ => failed.nonEmpty) match
+          case Some(stop) => stopped(job, stop)
+          case None       =>
+            val _ = requested.remove(job.id)
+            concluded(job, results)
+
+  private def stopped(job: Job, stop: Job.Stop): Unit =
+    locked {
+      val _ = requested.remove(job.id)
+      jobs.stop(job = job.id, expected = Stage.Running, stop = stop) match
+        case Right(_) if stop == Job.Stop.Pause =>
+          val _ = paused.add(job.id)
+        case _ => ()
     }
+
+  private def concluded(job: Job, results: Vector[(String, Either[KernelProblem, String])]): Unit =
     val failed = results.collect { case (name, Left(problem)) => name -> problem }
     val done = results.collect { case (name, Right(summary)) => s"$name: $summary" }
     val summary = if done.isEmpty then "nothing to do" else done.mkString("; ")

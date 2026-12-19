@@ -872,28 +872,57 @@ final class DataMergePlanReplaySuite extends FunSuite:
                     answered -> (TestDatabase.contents(restoredSettings, leftOut) ==
                       TestDatabase.contents(workSettings, leftOut))
                 }
-              def copied(name: String, seed: Int, after: Vector[DataWorkHarness.Call]) =
+              def copied(
+                  name: String,
+                  seed: Int,
+                  after: Vector[DataWorkHarness.Call],
+                  bundles: Vector[Vector[Byte]] = Vector(worked(14).body)
+              ) =
                 val copyIds = Ids(clock, Random(seed.toLong))
                 fixture(Twin.Postgres, fixtureSite.modify(_.ids).setTo(copyIds), s"m8_data_plan_$name") { copy =>
                   val here = accepted(origin(copy).here()).id
                   val copySettings = copy.database.getOrElse(fail("database replay"))
                   val answered = served(directory, copy, at(keyOf(name)))(
-                    DataWorkHarness.Call.bytes(Method.POST, "/api/bundle/import", worked(14).body) +: after
+                    bundles.map(bundle =>
+                      DataWorkHarness.Call.bytes(Method.POST, "/api/bundle/import", bundle)
+                    ) ++ after
                   )
                   val rows =
                     BundleImportRows.spatialRows(copySettings, TestDatabase.contents(copySettings, Set.empty)) +
                       ("spatial_ref_sys" -> BundleImportRows.referenceRows(copySettings))
                   (answered, here.shown, rows)
                 }
+              val copying = moment.get()
               val (copyAnswers, copyHere, copyRows) = copied(name = "copy", seed = 23, after = Vector.empty)
               val (fixedAnswers, _, _) = copied(
                 name = "fixed",
                 seed = 29,
                 after = Vector(DataWorkHarness.Call.plain(Method.POST, "/api/lint/fix"))
               )
-              (worked, restoring, copyAnswers, copyHere, copyRows, fixedAnswers)
+              val masters = DataReplay.requests("DataOracleSuite")
+              val masterWhole = DataReplay.expected(masters(2)).body
+              val masterSince = DataReplay.expected(masters(3)).body
+              moment.set(copying)
+              val fromMaster = copied(name = "master", seed = 23, after = Vector.empty, bundles = Vector(masterWhole))
+              val sinceStart = moment.get()
+              val nextSince = copied(
+                name = "next_since",
+                seed = 37,
+                after = Vector.empty,
+                bundles = Vector(worked(14).body, worked(15).body)
+              )
+              moment.set(sinceStart)
+              val masterSinceCopy = copied(
+                name = "master_since",
+                seed = 37,
+                after = Vector.empty,
+                bundles = Vector(masterWhole, masterSince)
+              )
+              val crossRead = (masterWhole, fromMaster, nextSince, masterSinceCopy)
+              (worked, restoring, copyAnswers, copyHere, copyRows, fixedAnswers, crossRead)
             })
-          val (exchanges, (restoredAnswer, sameAsWork), copyAnswers, copyHere, copyRows, fixedAnswers) = replayed
+          val (exchanges, (restoredAnswer, sameAsWork), copyAnswers, copyHere, copyRows, fixedAnswers, crossRead) =
+            replayed
           val bundleAnswer = DataOracle.resource("data/bundle.txt")
           val sinceHeading = "# work, since the shared history\n"
           val bundleNames = BundleListing.names(exchanges(14).body, "work")
@@ -995,6 +1024,51 @@ final class DataMergePlanReplaySuite extends FunSuite:
           val (mergeActual, mergeExpected) = differs("data/import.txt:263")
           assert(!mergeActual.contains("\"mergeId\""), mergeActual)
           assert(mergeExpected.contains("\"mergeId\" : null"), mergeExpected)
+          val (masterWhole, (masterAnswers, masterHere, masterRows), nextSince, masterSince) = crossRead
+          val (nextSinceAnswers, nextSinceHere, nextSinceRows) = nextSince
+          val (masterSinceAnswers, masterSinceHere, masterSinceRows) = masterSince
+          assertEquals(
+            (masterAnswers ++ nextSinceAnswers ++ masterSinceAnswers).map(_.status),
+            Vector.fill(5)(200),
+            (masterAnswers ++ nextSinceAnswers ++ masterSinceAnswers).map(_.text).mkString("\n")
+          )
+          val masterDigests = BundleListing.names(masterWhole, "work").filter(_._2 == "instance:work") ++ Map(
+            masterHere -> "instance:copy",
+            masterSinceHere -> "instance:copy",
+            DataOracle.digest(masterWhole.toArray) -> "BUNDLE-WHOLE",
+            DataOracle.digest(exchanges(15).body.toArray) -> "BUNDLE-SINCE",
+            DataOracle.digest(DataReplay.expected(DataReplay.requests("DataOracleSuite")(3)).body.toArray) ->
+              "BUNDLE-SINCE"
+          )
+          val sinceNames = importNames ++ masterDigests ++ Map(nextSinceHere -> "instance:copy")
+          def readAlike(
+              left: Map[String, Vector[String]],
+              right: Map[String, Vector[String]],
+              names: Map[String, String]
+          ): Vector[String] =
+            val listed = importSteps.filter(_.kind == "table").map(_.heading.stripPrefix("## ").takeWhile(_ != ' '))
+            val logged = Composition.dataRegistry.backups.flatMap(_._2.rowsLeftOut).map(_.shown).toSet
+            (left.keySet ++ right.keySet).toVector.sorted
+              .filterNot(logged)
+              .filter(table =>
+                if listed.contains(table) then
+                  BundleImportRows.section(table, left.getOrElse(table, Vector.empty), names) !=
+                    BundleImportRows.section(table, right.getOrElse(table, Vector.empty), names)
+                else left.get(table) != right.get(table)
+              )
+          assertEquals(
+            recorded(masterAnswers(0).text, importNames ++ masterDigests),
+            recorded(copyAnswers(0).text, importNames ++ masterDigests)
+          )
+          assertEquals(
+            readAlike(left = masterRows, right = copyRows, names = importNames ++ masterDigests),
+            Vector.empty
+          )
+          assertEquals(
+            masterSinceAnswers.map(answer => recorded(answer.text, sinceNames)),
+            nextSinceAnswers.map(answer => recorded(answer.text, sinceNames))
+          )
+          assertEquals(readAlike(left = masterSinceRows, right = nextSinceRows, names = sinceNames), Vector.empty)
           val credited =
             DataOracle.steps.filter(step => DataMergePlanReplaySuite.harnessCredited(step) && step.status == "same")
           credited.foreach { step =>

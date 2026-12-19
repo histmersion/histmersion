@@ -124,6 +124,59 @@ final class RecheckManagementSuite extends FunSuite:
       Right(Some(Job.Progress("2/2 items · 0 closed · 0 fetched · 2 no legal copy · 0 failed")))
     )
 
+  test("a recheck job pauses between items, resumes over what it had not checked and refuses a stop once ended"):
+    given Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
+    val fixture = AcquireReplayFixture()
+    val state = SharedState(SubjectState.empty)
+    val subjects = SubjectService.InMemory(state)
+    val calls = AtomicInteger(0)
+    val pausing = AtomicReference[Runnable](() => ())
+    val delegate = fixture.fetching(UpstreamBudget.Lender.withheld)
+    val fetching = new Fetching:
+      def generation: Attempt.Generation = delegate.generation
+      def fetch(wanted: Fetching.Wanted, path: Fetching.Path): Fetching.Fetched =
+        val answer = delegate.fetch(wanted, path)
+        if calls.incrementAndGet() == 1 then pausing.get().run()
+        answer
+    val c = TestComposition(
+      fixture.reference,
+      Vector.empty,
+      TestComposition.owner,
+      subjects = subjects,
+      upstreams = fixture.http,
+      fetching = fetching
+    ).composition
+    seed(c)
+    val rechecking = runner(c, subjects, clock, Live.fixed(schedule))
+    val control = rechecking.control
+    assertEquals(control.definition, Rechecking.entry)
+    val started = RecheckControllers(rechecking, clock, JobsControllers.info)
+      .run(
+        Rechecked.Asked(None, Some(Rechecked.All(literal = true)), None, None, None),
+        Creator.Unattributed(Creator.Surface.Rest)
+      )
+      .getOrElse(fail("start"))
+    val written = Job.Written.lift.carried(started.job.getOrElse(fail("job")).id)
+    pausing.set { () =>
+      val asked = c.jobs.findWritten(written).flatMap(job => control.control(job, Job.Control.Action.Pause))
+      assert(asked.isRight, asked.toString)
+    }
+    assertEquals(rechecking.drain(), Right(()))
+    assertEquals(calls.get(), 1)
+    val paused = c.jobs.findWritten(written).getOrElse(fail("paused"))
+    assertEquals(paused.stage, Stage.Paused)
+    assertEquals(control.control(paused, Job.Control.Action.Resume).map(_.stage), Right(Stage.Running))
+    assertEquals(rechecking.drain(), Right(()))
+    assertEquals(calls.get(), 2)
+    val ended = c.jobs.findWritten(written).getOrElse(fail("ended"))
+    assertEquals(ended.stage, Stage.Done)
+    val histories = c.attempts.of(Vector(Worklist.Id(1), Worklist.Id(2))).getOrElse(fail("histories"))
+    assertEquals(histories.values.toVector.map(_.size), Vector(1, 1))
+    assertEquals(
+      control.control(ended, Job.Control.Action.Pause).left.map(_.toVector),
+      Left(Vector(Job.Control.Problem.Refused(ended.id, Job.Control.Action.Pause, Job.Control.Refusal.Ended)))
+    )
+
   test("scheduled passes respect the live switch, drain, interval and shared daily share"):
     given Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
     val fixture = AcquireReplayFixture()

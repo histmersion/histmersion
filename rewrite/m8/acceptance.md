@@ -32,7 +32,7 @@ the named proof on the landed head; local evidence retains revision/limitations.
 | **S10** mirror/seed | generic mirror placement/traversal, library/research render ports, `GET /api/mirror` + note, CLI `export <dir>` with alias pruning; `POST /api/seed` (corpus confinement, mtime skip, force, figures with their URLs and bytes, both twins) and CLI `seed <dir>` (host-side over the note imports, else the server); mirror→corpus→seed round trip on the crafted fixture gives byte-identical source notes (SHA-256 equal) and, after `edges resolve`, the same edges in both directions for every source and the same coverage for every article: a source note carries the outgoing edges no other field gives back in a `relations:` block, read back on import (migration §6, accepted, owner decision 2026-12-17; master's own seed dropped the `zqbeta2001_cove refutes zqalpha1990_tell` edge and the tell's three row-only edges); the two frozen exports of `zqalpha1990_tell` (REST and MCP) and `data/notes.txt:1` (`zzalpha2001_storm`) differ by that block only, intended and compared with it inserted; the other five steps of `data/notes.txt` replayed byte-identical (articles stored as master's fixture stored them, summary null); the three queue files are the registered `meta` mirror export (`meta/{ACQUIRE,TASKS,LOG}.md`) over automation's queue file render/parse, byte-identical to master's on master's ACQUIRE/LOG fixtures (TASKS with master's one added blank line), `GET /api/queue/{list}/export` and `POST /api/queue/{list}/import` (replace/merge) on both twins, CLI `export --meta-dir`/`--no-meta`, and `seed` with no folder as on master; no frozen answer covers the queue files; local checks only; `GOALS.md` (`/api/export/goals`), CLI `queue export/import <dir>` and `export --sources-dir`/`--articles-dir` not built | byte-identical notes and full tree/figure/meta output; real supported seed/import round trips, confinement/mtime/force/alias pruning and file equivalence |
 | **S11** lint/fixes | global service, public REST/MCP/CLI operations and all 34 rules with all 8 fixes served (§63, §64); library and research lint answers replayed through the public endpoints, eight `library/lint.txt` sections credited; Markdown checks, the CLI's bounded loop and `data/lint.txt` `every rule` open; CI not run | all 34 reports and eight safe-fix registrations through public runner, counters/final rows, WhenNamed/stale/idempotence/bounded-loop cases and combined dispatch |
 | **S12** diagnostics/counts/storage | existing credit/storage/file-report foundation only | actual owner counts/physical sizes, complete storage report/data-tree, cache expiry/restore invalidation, budgets and two-twin cases |
-| **S13** complete equivalence | started (§65, §66): served-composition HTTP harness over the replayed work collection; registry/alias rows, `data/bundle.txt`, `data/lint.txt`, `alias-tables.txt` and 87/92 `data/import.txt`, 2/3 `data/backup.txt`, 151/161 `job-kinds.txt` credited, the rest explained or proposed §6 rows; `data/storage.txt` equal but for one proposed §6 row; `data-tree.txt`, the `@main` harness, MCP/CLI drives, backup/bundle cross-reading, read/write/file equivalence at restored density and performance not run | all oracle steps, read/write/file comparisons, both backup/bundle cross-read directions, cache-off proofs, live-density budgets, native/architecture/required CI |
+| **S13** complete equivalence | started (§65–§69; 160/161 `job-kinds.txt` since §69): served-composition HTTP harness over the replayed work collection; registry/alias rows, `data/bundle.txt`, `data/lint.txt`, `alias-tables.txt` and 87/92 `data/import.txt`, 2/3 `data/backup.txt`, 151/161 `job-kinds.txt` credited, the rest explained or proposed §6 rows; `data/storage.txt` equal but for one proposed §6 row; `data-tree.txt`, the `@main` harness, MCP/CLI drives, backup/bundle cross-reading, read/write/file equivalence at restored density and performance not run | all oracle steps, read/write/file comparisons, both backup/bundle cross-read directions, cache-off proofs, live-density budgets, native/architecture/required CI |
 
 No dedicated M8 roadmap acceptance is established by this planning commit. Dependencies remain named in plan §2
 and [M4](../m4/acceptance.md), [M5](../m5/acceptance.md), [M6](../m6/acceptance.md),
@@ -140,7 +140,7 @@ injection. Check identity and provenance separately where cross-run volatile fie
 |---|---|---|
 | master's backup → next restore | not run | all retained rows/schema/bytea readable, log-row exclusion explicit, restore reconciliation correct |
 | next's backup → master restore | not run | original app's reads/data check and table/bytea equality |
-| master's whole/since bundle → next import | not run | same owner records/blobs/aliases/tombstones and derived data |
+| master's whole/since bundle → next import | **met at fixture density** (§69): master's captured work bundles imported over HTTP into the production server give the same rows as next's own | same owner records/blobs/aliases/tombstones and derived data |
 | next's whole/since bundle → master import | not run | original app imports and reads results without data loss |
 | next-written database → master's reads/data check | not run | all written stored shapes and relationships readable during rollback window |
 | notes/mirror round trips | not run | single source/article renderers preserve exported text and supported imports; full tree/figure/meta comparison |
@@ -4292,3 +4292,69 @@ Not done, with the reason:
   started; the latter still needs the anonymised restorable backup.
 - The other replays on `TestComposition.serving` (catalogue, media, library, research apply/import rounds) still use
   in-memory or partially wired owners; each can move the way the data replay did.
+
+## 69. S13 — the init and recheck stop controls (2026-12-19, partial)
+
+Branch `m8-s13e`, stacked on `m8-s13d` (6a6d0a7599). Still **not S13 acceptance**.
+
+Master's `init` and `acquire_recheck` jobs are stoppable: its `BackgroundJob` checks a requested stop at every
+progress note, a pause ends the job `paused` and a resume runs the body again (the init plan from its first step; the
+recheck over the items its checkpoint has not checked yet), a cancel of a queued or paused job ends it at once.
+Next now registers both as `Job.Control`s in the composition's `Job.Kinds`:
+
+- `CatalogueJobs.control` (`GazetteerJobKinds.Init`, "Import reference data", stoppable): a pause or cancel asked of
+  a running init job is taken before its next step (after that step's progress note, as master did); a pause ends
+  it `paused after: <step>`; a resume in the same process moves it back to running and runs the plan from its first
+  step; a paused job from before a restart answers `PausedBeforeRestart`; a stop asked after the last step ends the
+  job as it finished, unless a step failed (master's `ending`).
+- `Rechecking.control` (`Rechecking.entry`, "Check what to acquire again", stoppable): the request is taken between
+  two items, like the autopilot drain; a resumed job goes on over what its checkpoint has not checked, and its
+  progress line counts the items before the pause.
+
+| answer | steps | result |
+|---|---:|---|
+| `job-kinds.txt` | 161 | **160 same**: the `init` and `acquire_recheck` headers now render master's `stoppable=true`; `events-candidates` stays the proposed row |
+
+Tests: `GazetteerControllersSuite` 8 (new: an init job paused from inside its gazetteer step stops before its
+period presets, resumes from its first step, refuses a stop once ended, and a queued one cancels), `RecheckManagementSuite`
+3 (new: paused from inside the first item's fetch, resumed over the second, refused once done),
+`BasemapJobKindsOracleSuite` 4, `DataOracleSuite` 6. Ledger: 1011 → **1013** `same`.
+
+**Master's bundles read by next.** The oracle holds master's own work bundles as master's server answered them
+(`DataOracleSuite` requests 2 and 3: the whole bundle and the one since the shared history, manifests at schema 116).
+`DataMergePlanReplaySuite` now serves three more fresh worlds through `Serving.serve`, each on the replay clock from the
+moment the `copy` world started:
+
+- `master`: `POST /api/bundle/import` of master's whole bundle. Its answer equals the `copy` world's (next's own whole
+  bundle; frozen `# the result` modulo the proposed `ok` row), and every table equals `copy`'s, so all 88 credited
+  `data/import.txt` tables and the four explained differences hold for master's bytes as for next's.
+- `next_since` and `master_since`: each imports its app's whole bundle and then the bundle since the shared history; both
+  answers and every table are equal between the two.
+
+Names normalised: master's work instance id, each world's own instance and the bundles' digests (the bytes differ only by
+`schemaVersion`). `log_events` is left out of the table comparison, as the backups leave it out
+(`rowsLeftOut`): it records the requests themselves. Every import answers 200; next accepts the schema-116 bundles.
+
+The other cross-read directions need master's own server: next's bundle and backup read by master, and master's reads
+and data check over a next-written database. They need a built master worktree run against scratch `*_test` copies;
+master's backup restored by next needs a master-written dump, which the oracle masks (`data/backup.txt`) and does not
+keep. Not started here (see the end of this section).
+
+Not done, with the reason:
+
+- **The 24 basemap rows of `data-tree.txt`**: master wrote them with `fake://` layer sources; next refuses every
+  non-HTTPS source (its outbound policy; `combined-tree/README.md` in util-basemap-infra's tests). `BasemapTreeOracleSuite` replays master's
+  workload with HTTPS sources and matches master's own HTTPS run file for file (`https-manifest.tsv`); its tree differs
+  from `data-tree.txt` only in the two `remote.json` files, which record the source URL (47 → 61 and 65 → 79 bytes:
+  `https://pmtiles.test/` is 14 bytes longer than `fake://`). Crediting the rows in the server ledger still needs that
+  run reachable from the server tests (they cannot read util-basemap-infra's test resources).
+- **CLI drives**: no M8 frozen answer is CLI output (§68); driving the CLI against the harness needs the test edge
+  `server` → `cli`, an owner decision (§68's proposed rule change).
+- **Next's bundle and backup read by master, master's reads over a next-written database, master's backup restored by
+  next**: need master's server. The installed binary is the owner's live service; running it against scratch copies
+  means isolating every path and the database through the environment, and building a master worktree instead costs a
+  full master build. Neither was started.
+- **Cache-off proofs, restored-density read/write/file equivalence and the live-density budgets**: need the restorable
+  anonymised backup at live density, which does not exist yet (no anonymised copy of the live data is on the machine;
+  82 GiB of disk are free, so a restore fits once one is made). Making one is an owner decision: what is anonymised and
+  how.

@@ -5,6 +5,7 @@ import api.catalogue.gazetteer.{Gazetteer as WireGazetteer, GazetteerOperations}
 import domain.catalogue.gazetteer.handlers.GazetteerHandlers
 import domain.catalogue.periods.{PeriodoDataset, PeriodService, PeriodsSources}
 import domain.catalogue.places.CatalogueState
+import domain.kernel.creator.Creator
 import domain.kernel.entity.Id
 import domain.kernel.grant.Granted
 import domain.kernel.principal.Principal
@@ -23,6 +24,7 @@ import java.nio.charset.StandardCharsets
 import java.security.{MessageDigest, SecureRandom}
 import java.time.{Clock, Instant, ZoneOffset}
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicReference
 
 import scala.caps.SharedCapability
 
@@ -115,7 +117,8 @@ final class GazetteerControllersSuite extends FunSuite:
       manifestValue: Gazetteer.Manifest,
       extracts: Map[String, Gazetteer.Files.Blob],
       seeds: Map[String, Gazetteer.Files.Blob],
-      drops: Vector[Gazetteer.Files.DroppedFile]
+      drops: Vector[Gazetteer.Files.DroppedFile],
+      seeding: AtomicReference[Runnable]
   ) extends Gazetteer.Files,
         SharedCapability:
     def manifest: Either[Problems, Gazetteer.Manifest] = Right(manifestValue)
@@ -137,6 +140,7 @@ final class GazetteerControllersSuite extends FunSuite:
     def dropFiles: Either[Problems, Vector[Gazetteer.Files.DroppedFile]] = Right(drops)
     def seedWhere: Gazetteer.Files.Where = Gazetteer.Files.Where.lifted("/gaz/seed")
     def seedEntries: Either[Problems, Vector[Gazetteer.Files.SeedEntry]] =
+      seeding.get().run()
       Right(
         seeds.keys.toVector.sorted.map(rel =>
           Gazetteer.Files.SeedEntry(
@@ -164,7 +168,8 @@ final class GazetteerControllersSuite extends FunSuite:
       seeds: Map[String, Gazetteer.Files.Blob],
       drops: Vector[Gazetteer.Files.DroppedFile]
   ):
-    val files: Gazetteer.Files^ = new FakeFiles(manifest, extracts, seeds, drops)
+    val seeding: AtomicReference[Runnable] = AtomicReference[Runnable](() => ())
+    val files: Gazetteer.Files^ = new FakeFiles(manifest, extracts, seeds, drops, seeding)
     val gazetteer: GazetteerService = GazetteerService.InMemory(
       SharedState(CatalogueState.empty),
       GazetteerService.Site(
@@ -377,3 +382,49 @@ final class GazetteerControllersSuite extends FunSuite:
     assertEquals(job.stage.toString, "Done")
     assert(job.progress.exists(note => note.shown.contains("edges from")), job.progress.toString)
     assert(job.progress.exists(note => note.shown.contains("polygons")), job.progress.toString)
+
+  test("an init job pauses between its steps, resumes from its first step and cancels while queued"):
+    given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
+    given Creator = Creator.Unattributed(Creator.Surface.Rest)
+    val rig = emptyRig
+    val control = rig.runner.control
+    assertEquals(control.definition, GazetteerJobKinds.Init)
+    val started = rig.controllers.init(None)
+    assert(started.isRight, started.toString)
+    val written = started.toOption.get.id.shown
+    val queued = jobOf(rig, written)
+    assertEquals(
+      control.control(queued, Job.Control.Action.Pause),
+      Left(
+        NonEmptyVector.one(
+          Job.Control.Problem.Refused(queued.id, Job.Control.Action.Pause, Job.Control.Refusal.NotStarted)
+        )
+      )
+    )
+    rig.seeding.set { () =>
+      val asked = control.control(jobOf(rig, written), Job.Control.Action.Pause)
+      assert(asked.isRight, asked.toString)
+    }
+    rig.runner.drain()
+    val paused = jobOf(rig, written)
+    assertEquals(paused.stage.toString, "Paused")
+    assertEquals(paused.progress.map(_.shown), Some("paused after: period presets"))
+    rig.seeding.set(() => ())
+    val resumed = control.control(paused, Job.Control.Action.Resume)
+    assertEquals(resumed.map(_.stage.toString), Right("Running"))
+    rig.runner.drain()
+    val ended = jobOf(rig, written)
+    assertEquals(ended.stage.toString, "Failed")
+    val failures = ended.problems.toVector.flatMap(_.toVector).map(_.text.shown.takeWhile(_ != ':'))
+    assertEquals(failures, Vector("gazetteer", "period presets"))
+    assertEquals(
+      control.control(ended, Job.Control.Action.Cancel),
+      Left(
+        NonEmptyVector.one(Job.Control.Problem.Refused(ended.id, Job.Control.Action.Cancel, Job.Control.Refusal.Ended))
+      )
+    )
+    val another = rig.controllers.init(None).toOption.get.id.shown
+    val cancelled = control.control(jobOf(rig, another), Job.Control.Action.Cancel)
+    assertEquals(cancelled.map(_.stage.toString), Right("Cancelled"))
+    rig.runner.drain()
+    assertEquals(jobOf(rig, another).stage.toString, "Cancelled")
