@@ -35,8 +35,13 @@ jobs:
       - name: the agent hook refuses edits of the owner's files and allows a lane's enforcement changes
         run: scripts/enforcement/tests/hook-test.sh
 
-  build:
+  build-suites:
+    name: build (${{ matrix.suites }} suites)
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        suites: [server, others]
     env:
       CI: "true"
     steps:
@@ -55,16 +60,18 @@ jobs:
           cache: true
       - name: a throwaway PostgreSQL 18 with PostGIS (the bundled runtime) for the DB suites, which never skip
         run: bash scripts/dev/test-db.sh up 55432 "$RUNNER_TEMP/test-db" | tee -a "$GITHUB_ENV"
-      - name: 8 GB of swap on the runner's scratch disk, as a margin for sbt, three forked suites and the database together
-        run: |
-          sudo fallocate -l 8G /mnt/build-swap
-          sudo chmod 600 /mnt/build-swap
-          sudo mkswap /mnt/build-swap
-          sudo swapon /mnt/build-swap
-          free -h
-          df -h / /mnt
-      - name: compile every project (M-VERIFY proves the verified parts) and run every suite and canary
-        run: sbt -Dhistmersion.verify.fresh=true -batch "testOnly *"
+      - name: compile every project (M-VERIFY proves the verified parts) and run this shard's suites and canaries
+        run: scripts/enforcement/suites.sh ${{ matrix.suites }}
+
+  build:
+    needs: build-suites
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - name: both shards compiled every project, and every suite and canary ran in one of them and passed
+        env:
+          SHARDS: ${{ needs.build-suites.result }}
+        run: test "$SHARDS" = success
 
   native:
     runs-on: ubuntu-24.04
