@@ -117,6 +117,8 @@ final class AiProvidersSuite extends FunSuite:
           Registry.Id("openai") -> Plugin.Info.Id("ai-openai"),
           Registry.Id("local") -> Plugin.Info.Id("ai-local"),
           Registry.Id("claude-code") -> Plugin.Info.Id("ai-claude-code"),
+          Registry.Id("codex") -> Plugin.Info.Id("ai-codex"),
+          Registry.Id("opencode") -> Plugin.Info.Id("ai-opencode"),
           Registry.Id("hello-ai") -> Plugin.Info.Id("hello-ai")
         )
       )
@@ -150,7 +152,7 @@ final class AiProvidersSuite extends FunSuite:
       )
       assertEquals(
         models.client(ModelRef(ModelRef.Provider("gemini"), ModelRef.Model("pro"))).left.map(sentences),
-        Left(Vector("gemini:pro: no AI provider 'gemini' (one of: anthropic, claude-code, openai)"))
+        Left(Vector("gemini:pro: no AI provider 'gemini' (one of: anthropic, claude-code, codex, openai, opencode)"))
       )
     }
 
