@@ -325,11 +325,16 @@ object MergePlanner:
           ReferenceCount.notice(input.manifest.reference)
         )
         .toVector
+      val ownNotes = Option
+        .when(input.manifest.instance.id == input.here.id)(
+          PlanQuestions.Text.read("this instance's own bundle: rows changed here since are kept")
+        )
+        .toVector
       val reported = emitted
         .modify(_.information)
         .using(emitted.notices ++ requirements.information ++ _)
         .modify(_.notes)
-        .using(_ ++ referenceNotes)
+        .using(_ ++ referenceNotes ++ ownNotes)
       val hash = Hash.of(input.manifest, raw, rows, resolved, reported, problems, fates)
       Result(
         hash,
