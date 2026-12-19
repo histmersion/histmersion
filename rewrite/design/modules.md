@@ -134,7 +134,7 @@ one listed (`dependencies.md`); a known alternative on any class path is E-ALTER
 | `upstreams-<service>` (openalex, crossref, archiveorg, core, pmc, europepmc, wikidata, jats, landing, dating, media, unpaywall) | plugin-api, sttp core, the JSON AST (`kindlings-jsoniter-json`) | the host, every area |
 | `plugins-<kind>` (fetchers, events, media, gazetteers, ai-http, ai-cli, calibre, vaults) | plugin-api, their upstreams; `plugin-testkit` on their test class path only (`Architecture.testEdges`), as a plugin author's tests have it | the host, every area |
 | `plugin-testkit` | plugin-host | areas |
-| `plugin-fixtures/*` | plugin-api only; never on the server's class path (`testkit-probe` is on `plugin-testkit`'s test class path only, and `media-trace` on the server's test class path only, for the media import's HTTP trace through the plugin guard (owner decision 2026-12-15): `Architecture.testEdges`, `test->compile` edges pinned by `FixtureEdgesSuite`) | everything else |
+| `plugin-fixtures/*` | plugin-api only; never on the server's class path (`testkit-probe` is on `plugin-testkit`'s test class path only, and `media-trace` on the server's test class path only, for the media import's HTTP trace through the plugin guard (owner decision 2026-12-15), and `hello-ai` on the server's test class path only, a third-party AI provider through the server's real factory (owner decision 2026-12-19): `Architecture.testEdges`, `test->compile` edges pinned by `FixtureEdgesSuite`) | everything else |
 | `plugin-resolver` | console, coursier | everything else |
 
 `Architecture.runtimeEdges` adds every first-party `Plugin` part to `server` with `runtime->compile` mappings.
