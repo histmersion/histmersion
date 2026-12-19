@@ -133,6 +133,20 @@ final class PluginsConfigSuite extends FunSuite:
       Left(NonEmptyVector.one(PluginSet.Problem.Unreadable(Plugin.Info.Id("zq-bare"), Settings.Key("enabled"))))
     )
 
+  test("a switch written as text, as an environment variable substitutes it, reads as HOCON's booleans"):
+    def enabled(text: String) =
+      configured(s"histmersion.plugins.zq-bare.enabled = \"$text\"")
+        .block(bare, loader)
+        .fold(problems => fail(problems.toString), identity)
+        .enabled
+    assertEquals(enabled("false"), Right(false))
+    assertEquals(enabled("off"), Right(false))
+    assertEquals(enabled("true"), Right(true))
+    assertEquals(
+      enabled("maybe"),
+      Left(NonEmptyVector.one(PluginSet.Problem.Unreadable(Plugin.Info.Id("zq-bare"), Settings.Key("enabled"))))
+    )
+
   test("the credentials a plugin asks for are references: the environment, a literal, or a vault"):
     val read = block(
       """histmersion.plugins.zq-probe {
