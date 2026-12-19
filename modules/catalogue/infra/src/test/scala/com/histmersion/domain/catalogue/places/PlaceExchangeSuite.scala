@@ -13,8 +13,10 @@ import domain.kernel.problem.Problems
 import domain.kernel.time.Year
 import util.data.exchange.{Bundle, Carried}
 import util.database.{Instance, SharedState, TestDatabase}
+import util.database.Sql.written
 import util.identity.{Origin, Record}
 
+import com.augustnagro.magnum.sql
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString}
 import hearth.kindlings.optics.syntax.*
 import munit.FunSuite
@@ -166,7 +168,75 @@ final class PlaceExchangeSuite extends FunSuite:
         )
         assertEquals(read(exchange.candidates), Right(Vector.empty))
       }
+
+    test(s"${twin.label}: planning reads only the places a bundle names by id or by kind and label"):
+      given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
+      given Creator = Creator.Unattributed(Creator.Surface.Rest)
+      withWorld(twin) { (service, exchange, read, _, _) =>
+        val input = Place.Add(
+          Place.Id("z_first"),
+          Place.Label("A site"),
+          Place.Kind("site"),
+          Place.Point(lat = Place.Lat(40.0), lon = Place.Lon(34.6)),
+          Place.Source("fixture"),
+          Vector.empty,
+          None,
+          None
+        )
+        assert(service.add(input).isRight)
+        assert(
+          service.add(input.modify(_.id).setTo(Place.Id("a_second")).modify(_.label).setTo(Place.Label("Port"))).isRight
+        )
+        def named(ids: Set[Place.Id], labels: Set[(Place.Kind, Place.Label)]) =
+          read(exchange.named(ids, labels)).map(_.map(_.id))
+        assertEquals(named(Set(Place.Id("a_second")), Set.empty), Right(Vector(Place.Id("a_second"))))
+        assertEquals(
+          named(Set.empty, Set(Place.Kind("site") -> Place.Label("The A-site of"))),
+          Right(Vector(input.id))
+        )
+        assertEquals(named(Set.empty, Set(Place.Kind("region") -> Place.Label("A site"))), Right(Vector.empty))
+        assertEquals(read(exchange.seed), Right(PlaceExchange.Seed.of(Vector.empty)))
+      }
   }
+
+  test("the seed digest Postgres computes is the one the bundle reference hashes"):
+    given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
+    given Creator = Creator.Unattributed(Creator.Surface.Rest)
+    TestDatabase.scratch("m8_place_seed", collation = TestDatabase.Collation.Linguistic) { settings =>
+      TestDatabase.opened(settings, Instance.Holder("place-seed")) { database =>
+        val _ = database.migrate().fold(problems => fail(problems.toString), identity)
+        val service = PlaceService(
+          database.transactor,
+          PostgresPlaceRepository(GazetteerService.ToleranceKm(10.0), None),
+          PlaceService.Site(Year(1800L))
+        )
+        val ids = Vector(Place.Id("zz_b"), Place.Id("Zz_a"), Place.Id("zz_é"), Place.Id("zz_𐐀"))
+        ids.foreach(id =>
+          assert(
+            service
+              .add(
+                Place.Add(
+                  id,
+                  Place.Label("Seed"),
+                  Place.Kind("site"),
+                  Place.Point(lat = Place.Lat(1.0), lon = Place.Lon(2.0)),
+                  Place.Source("fixture"),
+                  Vector.empty,
+                  None,
+                  None
+                )
+              )
+              .isRight
+          )
+        )
+        val seeded = database.transactor.write(Right(sql"UPDATE places SET dataset = 'seed'".update.written))
+        assertEquals(seeded, Right(ids.size))
+        assertEquals(
+          database.transactor.read(PostgresPlaceExchange().seed),
+          Right(PlaceExchange.Seed.of(ids))
+        )
+      }
+    }
 
   test("EWKB geometry archives preserve each geometry family and reject malformed bytes"):
     val samples = Vector(

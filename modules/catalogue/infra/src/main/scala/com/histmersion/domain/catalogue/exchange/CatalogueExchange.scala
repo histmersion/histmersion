@@ -58,20 +58,22 @@ final class CatalogueExchange(
         result.map(_ => found)
       }
     }
+    val offered = request.entries
+      .filter(_.name == Kind.Place.entry)
+      .flatMap(row =>
+        try Vector(readFromString[PlaceLine](Text.raw(row.payload)))
+        catch case _: JsonReaderException => Vector.empty
+      )
     for
       rows <- captured
-      knownPlaces <- places.candidates
+      knownPlaces <- places.named(offered.map(_.id).toSet, offered.map(line => line.kind -> line.label).toSet)
+      seeded <- places.seed
       knownPeriods <- periods.candidates
     yield CatalogueExchange.Snapshot(
       rows,
       knownPlaces,
       knownPeriods,
-      Some(
-        CatalogueExchange.reference(
-          knownPlaces.filter(_.dataset.contains(Place.Dataset("seed"))).map(_.id),
-          knownPeriods
-        )
-      )
+      Some(CatalogueExchange.reference(seeded, knownPeriods))
     )
   }
 
@@ -81,6 +83,20 @@ final class CatalogueExchange(
       case _                                    => refused(Bundle.Refused.ConcurrentSnapshot)
 
   def metadata(scope: Bundle.Scope): Either[Problems, Carried.Metadata] =
+    clocked(scope).flatMap { latest =>
+      reader.snapshot {
+        for
+          seededPlaces <- places.seed
+          knownPeriods <- periods.candidates
+        yield Carried.Metadata(latest, Some(CatalogueExchange.reference(seededPlaces, knownPeriods)))
+      }
+    }
+
+  override def recheck(scope: Bundle.Scope, expected: Carried.Metadata): Either[Problems, Carried.Metadata] =
+    val _ = scope
+    Right(expected)
+
+  private def clocked(scope: Bundle.Scope): Either[Problems, Option[Bundle.Time]] =
     var latest = Option.empty[Bundle.Time]
     entries
       .foldLeft[Either[Problems, Unit]](Right(())) { (done, entry) =>
@@ -100,14 +116,7 @@ final class CatalogueExchange(
           result
         }
       }
-      .flatMap { _ =>
-        reader.snapshot {
-          for
-            seededPlaces <- places.seeded
-            knownPeriods <- periods.candidates
-          yield Carried.Metadata(latest, Some(CatalogueExchange.reference(seededPlaces, knownPeriods)))
-        }
-      }
+      .map(_ => latest)
 
   def page(
       entry: Entry.Name,
@@ -342,7 +351,7 @@ object CatalogueExchange:
     CataloguePlanning(snapshot.entries, snapshot.places, snapshot.periods, snapshot.reference)
       .materialized(request, codec)
 
-  private def reference(seeded: Vector[Place.Id], periods: Vector[StoredPeriod]): Bundle.Reference =
+  private def reference(seeded: PlaceExchange.Seed, periods: Vector[StoredPeriod]): Bundle.Reference =
     def digest(ids: Vector[Bundle.Cursor]): Option[Bundle.Reference.Digest] =
       Option.when(ids.nonEmpty) {
         val text = ids.sorted(using Bundle.Cursor.codepoint).map(Text.rawKey(_)).mkString(",")
@@ -350,11 +359,10 @@ object CatalogueExchange:
           MessageDigest.getInstance("MD5").digest(text.getBytes(UTF_8)).map(byte => f"${byte & 0xff}%02x").mkString
         )
       }
-    val placeIds = seeded.map(id => Bundle.Cursor.lift.carried(id))
     val periodIds = periods.filter(_.dataset == Dataset.Seed).map(value => Bundle.Cursor.lift.carried(value.period.id))
     Bundle.Reference(
-      places = ReferenceCount.of(placeIds.size),
-      placesDigest = digest(placeIds),
+      places = seeded.count,
+      placesDigest = seeded.digest,
       periods = ReferenceCount.of(periodIds.size),
       periodsDigest = digest(periodIds)
     )
