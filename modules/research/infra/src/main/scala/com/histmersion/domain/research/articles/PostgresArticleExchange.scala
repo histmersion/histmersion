@@ -25,13 +25,17 @@ final class PostgresArticleExchange extends ArticleExchange.Repository:
     val _ = sql"DELETE FROM article_versions WHERE uid = $uid".update.written
     Right(())
 
-  def snapshot(using ReadTx): Either[Problems, ArticleExchange.Snapshot] =
+  def snapshot(using ReadTx): Either[Problems, ArticleExchange.Snapshot] = changed(None)
+
+  def changed(since: Option[Bundle.Time])(using ReadTx): Either[Problems, ArticleExchange.Snapshot] =
     for
-      rows <- sql"${ArticleRow.selected} ORDER BY uid".query[ArticleRow.Tuple].rows
+      rows <- sql"""${ArticleRow.selected} WHERE ($since::timestamptz IS NULL OR updated_at > $since)
+                    ORDER BY uid""".query[ArticleRow.Tuple].rows
       articles <- ArticleRow.decoded(rows.map(ArticleRow.fromTuple).map(_.article))
       versions <- sql"""SELECT v.id, v.slug, v.body, v.summary, v.updated_at, v.creator::text, v.created_at,
                                v.uid, v.origin, a.uid
-                        FROM article_versions v JOIN articles a ON a.slug = v.slug ORDER BY v.uid"""
+                        FROM article_versions v JOIN articles a ON a.slug = v.slug
+                        WHERE ($since::timestamptz IS NULL OR v.created_at > $since) ORDER BY v.uid"""
         .query[(VersionRow.Tuple, Id[Record], Id[Origin], Id[Record])]
         .rows
       history <- versions.foldLeft[Either[Problems, Vector[ArticleExchange.Version]]](Right(Vector.empty)) {
@@ -52,7 +56,8 @@ final class PostgresArticleExchange extends ArticleExchange.Repository:
           )
       }
       aliases <- sql"""SELECT x.alias, a.uid, x.created_at FROM article_aliases x
-                       JOIN articles a ON a.slug = x.slug ORDER BY x.alias COLLATE "C""""
+                       JOIN articles a ON a.slug = x.slug
+                       WHERE ($since::timestamptz IS NULL OR x.created_at > $since) ORDER BY x.alias COLLATE "C""""
         .query[(Slug, Id[Record], Article.Time)]
         .rows
     yield ArticleExchange.Snapshot(articles, history, aliases.map(ArticleExchange.Alias.apply))

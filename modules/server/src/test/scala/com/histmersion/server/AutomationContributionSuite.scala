@@ -67,14 +67,19 @@ final class AutomationContributionSuite extends FunSuite:
       goals,
       queue,
       new AutomationReferences:
-        def uid(kind: Goal.Link.Kind, ref: Subject): Either[Problems, Option[Id[Record]]] =
+        def uids(kind: Goal.Link.Kind, refs: Set[Subject]): Either[Problems, Map[Subject, Id[Record]]] =
           kind match
             case Goal.Link.Kind.QueueItem =>
-              queue.snapshot.map(
-                _.find(row => QueueItem.Id.fromReference(QueueItem.Text.lift.carried(ref)).contains(row.id))
-                  .map(_.mark.uid)
+              queue.snapshot.map(items =>
+                refs.toVector
+                  .flatMap(ref =>
+                    items
+                      .find(row => QueueItem.Id.fromReference(QueueItem.Text.lift.carried(ref)).contains(row.id))
+                      .map(row => ref -> row.mark.uid)
+                  )
+                  .toMap
               )
-            case Goal.Link.Kind.Source | Goal.Link.Kind.Article | Goal.Link.Kind.Query => Right(None)
+            case Goal.Link.Kind.Source | Goal.Link.Kind.Article | Goal.Link.Kind.Query => Right(Map.empty)
       ,
       shared,
       BundleEncoding.withManifests(ManifestEncoding())

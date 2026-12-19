@@ -7,4 +7,4 @@ import domain.kernel.problem.Problems
 import util.identity.Record
 
 trait AutomationReferences:
-  def uid(kind: Goal.Link.Kind, ref: Subject): Either[Problems, Option[Id[Record]]]
+  def uids(kind: Goal.Link.Kind, refs: Set[Subject]): Either[Problems, Map[Subject, Id[Record]]]

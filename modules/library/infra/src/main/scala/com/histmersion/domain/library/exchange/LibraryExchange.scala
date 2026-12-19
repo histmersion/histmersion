@@ -116,15 +116,17 @@ final class LibraryExchange private (
   def materialized(request: MergePlanner.Request, detached: PlanRules.Detached): Either[Problems, PlanRun] =
     detached match
       case captured: LibraryExchange.Captured =>
+        val hashed = captured.sources.map(row => row -> row.body.map(body => codec.sha256(Text.body(body))))
         val existing =
-          captured.sources.foldLeft[Either[Problems, Vector[SourceLine]]](Right(Vector.empty)) { (done, row) =>
+          hashed.foldLeft[Either[Problems, Vector[SourceLine]]](Right(Vector.empty)) { (done, scanned) =>
+            val (row, digest) = scanned
             for
               found <- done
               original <- Text.original(row.value.sha256)
               file <- original.fold[Either[Problems, Option[(Key, Files.Stat)]]](Right(None))(originalFile)
             yield found :+ SourceLine.of(
               row.value,
-              body = row.body.map(body => codec.sha256(Text.body(body))),
+              body = digest,
               original = original,
               file.flatMap(value => Text.extension(value._1)),
               row.isbns
@@ -173,9 +175,9 @@ final class LibraryExchange private (
               localSources,
               localFindings,
               captured.aliases.map(LibraryLine.Alias.of),
-              captured.sources
-                .flatMap(_.body)
-                .map(body => codec.sha256(Text.body(body)) -> Diff3.Text.lift.carried(body))
+              hashed
+                .flatMap((row, digest) => digest.zip(row.body))
+                .map((digest, body) => digest -> Diff3.Text.lift.carried(body))
                 .toMap,
               citations = localCitations
             ),
@@ -585,12 +587,17 @@ object LibraryExchange:
     yield
       val wanted = (locals ++ foreign).flatMap(_.body).toSet
       val bodies = request.bodies ++ snapshot.bodies
+      val localByUid = locals.map(local => local.value.uid -> local).toMap
+      val compared = Source.Matcher.sketchesWanted(right = foreign, left = locals) ++ foreign.flatMap(_.body) ++
+        foreign.flatMap(offered => localByUid.get(offered.value.uid).flatMap(_.body))
       LibraryPlan(
         LibraryPlan.Sides(right = foreign, left = locals),
         LibraryPlan.Sides(right = foreignFindings, left = localFindings),
         request.settings,
         request.editions,
-        bodies.view
+        bodies
+          .filter((digest, _) => compared(digest))
+          .view
           .mapValues(body =>
             MinHash.Text.sketch(
               MinHash.Text.lift.carried(body),
@@ -615,7 +622,7 @@ object LibraryExchange:
         citations = LibraryPlan.Sides(right = references, left = snapshot.citations),
         related = related,
         fragments = bodies
-          .filter((digest, _) => wanted(digest))
+          .filter((digest, _) => wanted(digest) && compared(digest))
           .view
           .mapValues(body =>
             bodyLength.positive.toVector.flatMap(size =>

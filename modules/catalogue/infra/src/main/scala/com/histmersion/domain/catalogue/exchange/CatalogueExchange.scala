@@ -66,7 +66,12 @@ final class CatalogueExchange(
       rows,
       knownPlaces,
       knownPeriods,
-      Some(CatalogueExchange.reference(knownPlaces, knownPeriods))
+      Some(
+        CatalogueExchange.reference(
+          knownPlaces.filter(_.dataset.contains(Place.Dataset("seed"))).map(_.id),
+          knownPeriods
+        )
+      )
     )
   }
 
@@ -98,9 +103,9 @@ final class CatalogueExchange(
       .flatMap { _ =>
         reader.snapshot {
           for
-            knownPlaces <- places.candidates
+            seededPlaces <- places.seeded
             knownPeriods <- periods.candidates
-          yield Carried.Metadata(latest, Some(CatalogueExchange.reference(knownPlaces, knownPeriods)))
+          yield Carried.Metadata(latest, Some(CatalogueExchange.reference(seededPlaces, knownPeriods)))
         }
       }
 
@@ -236,12 +241,14 @@ final class CatalogueExchange(
       auxiliary
         .candidates(scope)
         .flatMap(values =>
-          traverse(values) { value =>
-            references.source(value.value.citekey).flatMap(_.toRight(invalid(entry))).map { source =>
-              row(
-                Text.parts(Vector(value.eventUid.toString, source.toString)),
-                Text.payload(writeToString(CatalogueLine.candidate(value, source)))
-              )
+          references.sourceUids(values.map(_.value.citekey).toSet).flatMap { uids =>
+            traverse(values) { value =>
+              uids.get(value.value.citekey).toRight(invalid(entry)).map { source =>
+                row(
+                  Text.parts(Vector(value.eventUid.toString, source.toString)),
+                  Text.payload(writeToString(CatalogueLine.candidate(value, source)))
+                )
+              }
             }
           }
         )
@@ -253,9 +260,7 @@ final class CatalogueExchange(
     else refused(Bundle.Refused.UnexpectedEntry(entry))
 
   private def sourceUids(keys: Set[Event.Citekey]): Either[Problems, Map[Event.Citekey, Id[Record]]] =
-    traverse(keys.toVector.sortBy(Bundle.Cursor.lift.carried(_))(using Bundle.Cursor.codepoint))(key =>
-      references.source(key).map(_.map(key -> _))
-    ).map(_.flatten.toMap)
+    references.sourceUids(keys)
 
   def checked(entry: Entry, payload: Bundle.Payload, line: Bundle.File.Lines): Either[Problems, Bundle.References] =
     def refs(uid: Option[Id[Record]], needed: Vector[Id[Record]]): Bundle.References =
@@ -337,7 +342,7 @@ object CatalogueExchange:
     CataloguePlanning(snapshot.entries, snapshot.places, snapshot.periods, snapshot.reference)
       .materialized(request, codec)
 
-  private def reference(places: Vector[Place], periods: Vector[StoredPeriod]): Bundle.Reference =
+  private def reference(seeded: Vector[Place.Id], periods: Vector[StoredPeriod]): Bundle.Reference =
     def digest(ids: Vector[Bundle.Cursor]): Option[Bundle.Reference.Digest] =
       Option.when(ids.nonEmpty) {
         val text = ids.sorted(using Bundle.Cursor.codepoint).map(Text.rawKey(_)).mkString(",")
@@ -345,8 +350,7 @@ object CatalogueExchange:
           MessageDigest.getInstance("MD5").digest(text.getBytes(UTF_8)).map(byte => f"${byte & 0xff}%02x").mkString
         )
       }
-    val placeIds =
-      places.filter(_.dataset.contains(Place.Dataset("seed"))).map(place => Bundle.Cursor.lift.carried(place.id))
+    val placeIds = seeded.map(id => Bundle.Cursor.lift.carried(id))
     val periodIds = periods.filter(_.dataset == Dataset.Seed).map(value => Bundle.Cursor.lift.carried(value.period.id))
     Bundle.Reference(
       places = ReferenceCount.of(placeIds.size),

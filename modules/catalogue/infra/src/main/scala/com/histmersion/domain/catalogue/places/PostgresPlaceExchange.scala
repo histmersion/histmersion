@@ -122,6 +122,9 @@ final class PostgresPlaceExchange extends PlaceExchange.Repository:
       Option[Place.Dataset]
   )
 
+  def seeded(using ReadTx): Either[Problems, Vector[Place.Id]] =
+    sql"""SELECT id FROM places WHERE dataset = 'seed' ORDER BY id COLLATE "C"""".query[Place.Id].rows
+
   def candidates(using ReadTx): Either[Problems, Vector[Place]] =
     sql"""SELECT id, label, kind, ST_AsGeoJSON(geom, 17), lower(period), upper(period) - 1,
                  source, properties::text, dataset FROM places ORDER BY id COLLATE "C"

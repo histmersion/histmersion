@@ -88,11 +88,15 @@ object BundleWiring:
       settings: Bundle.Settings
   ): MediaCarried =
     val events = EventExchange(PostgresEventExchange())
+    val sourceService = sources
     val references = new MediaReferences.Exchange:
       def source(key: Asset.Source): Either[Problems, Option[Id[Record]]] =
         Citekey.lift.parsed(key).toOption match
           case None      => Right(None)
-          case Some(key) => sources.known(Set(key), Set.empty).map(_.sources.headOption.map(_.uid))
+          case Some(key) => sourceService.known(Set(key), Set.empty).map(_.sources.headOption.map(_.uid))
+
+      override def sourceUids(keys: Set[Asset.Source]): Either[Problems, Map[Asset.Source, Id[Record]]] =
+        BundleWiring.sourceUids(sourceService, keys)(key => Citekey.lift.parsed(key).toOption)
 
       def target(target: AssetLink.Target): Either[Problems, Option[Id[Record]]] = target.kind match
         case AssetLink.Kind.Place   => Right(None)
@@ -106,7 +110,7 @@ object BundleWiring:
           val id = Finding.Id.lift.carried(target.key)
           Finding.Id.source(id) match
             case None      => Right(None)
-            case Some(key) => sources.findings(key).map(_.find(_.id == id).map(_.uid))
+            case Some(key) => sourceService.findings(key).map(_.find(_.id == id).map(_.uid))
     MediaCarried(
       MediaCarried.Database(transactor, shared),
       MediaExchange(PostgresMediaExchange()),
@@ -151,20 +155,27 @@ object BundleWiring:
       articles: ArticleService,
       queue: QueueService
   ): AutomationReferences = new AutomationReferences:
-    def uid(kind: Goal.Link.Kind, ref: Subject): Either[Problems, Option[Id[Record]]] = kind match
+    def uids(kind: Goal.Link.Kind, refs: Set[Subject]): Either[Problems, Map[Subject, Id[Record]]] = kind match
       case Goal.Link.Kind.Source =>
-        Citekey.lift.parsed(ref).toOption match
-          case None      => Right(None)
-          case Some(key) => sources.known(Set(key), Set.empty).map(_.sources.headOption.map(_.uid))
+        BundleWiring.sourceUids(sources, refs)(ref => Citekey.lift.parsed(ref).toOption)
       case Goal.Link.Kind.Article =>
-        Slug.lift.parsed(ref).toOption match
-          case None       => Right(None)
-          case Some(slug) => articles.known(Set(slug), Set.empty).map(_.articles.headOption.map(_.uid))
+        val slugs = refs.toVector.flatMap(ref => Slug.lift.parsed(ref).toOption.map(ref -> _))
+        if slugs.isEmpty then Right(Map.empty)
+        else
+          articles.known(slugs.map(_._2).toSet, Set.empty).map { known =>
+            val bySlug = known.articles.map(article => article.slug -> article.uid).toMap
+            slugs.flatMap((ref, slug) => bySlug.get(known.aliases.getOrElse(slug, slug)).map(ref -> _)).toMap
+          }
       case Goal.Link.Kind.QueueItem =>
-        queue.snapshot.map(
-          _.find(row => QueueItem.Id.fromReference(QueueItem.Text.lift.carried(ref)).contains(row.id)).map(_.mark.uid)
-        )
-      case Goal.Link.Kind.Query => Right(None)
+        val ids =
+          refs.toVector.flatMap(ref => QueueItem.Id.fromReference(QueueItem.Text.lift.carried(ref)).map(ref -> _))
+        if ids.isEmpty then Right(Map.empty)
+        else
+          queue.snapshot.map { items =>
+            val byId = items.map(item => item.id -> item.mark.uid).toMap
+            ids.flatMap((ref, id) => byId.get(id).map(ref -> _)).toMap
+          }
+      case Goal.Link.Kind.Query => Right(Map.empty)
 
   def catalogue(
       transactor: Transactor,
@@ -184,18 +195,32 @@ object BundleWiring:
       BundleEncoding.withManifests(ManifestEncoding())
     )
 
-  def catalogueReferences(sources: SourceService): CatalogueReferences = new CatalogueReferences:
+  def sourceUids[K](sources: SourceService, refs: Set[K])(
+      citekey: K => Option[Citekey]
+  ): Either[Problems, Map[K, Id[Record]]] =
+    val keys = refs.toVector.flatMap(ref => citekey(ref).map(ref -> _))
+    if keys.isEmpty then Right(Map.empty)
+    else
+      sources.known(keys.map(_._2).toSet, Set.empty).map { known =>
+        val byCitekey = known.sources.map(source => source.citekey -> source.uid).toMap
+        keys.flatMap((ref, key) => byCitekey.get(known.renamed.getOrElse(key, key)).map(ref -> _)).toMap
+      }
+
+  def catalogueReferences(sourceService: SourceService): CatalogueReferences = new CatalogueReferences:
     def source(citekey: Event.Citekey): Either[Problems, Option[Id[Record]]] =
       Citekey.lift.parsed(citekey).toOption match
         case None      => Right(None)
-        case Some(key) => sources.known(Set(key), Set.empty).map(_.sources.headOption.map(_.uid))
+        case Some(key) => sourceService.known(Set(key), Set.empty).map(_.sources.headOption.map(_.uid))
+
+    override def sourceUids(citekeys: Set[Event.Citekey]): Either[Problems, Map[Event.Citekey, Id[Record]]] =
+      BundleWiring.sourceUids(sourceService, citekeys)(key => Citekey.lift.parsed(key).toOption)
 
     def finding(citekey: Event.Citekey, id: Attestation.TargetId): Either[Problems, Option[Id[Record]]] =
       val _ = citekey
       val findingId = Finding.Id.lift.carried(id)
       Finding.Id.source(findingId) match
         case None      => Right(None)
-        case Some(key) => sources.findings(key).map(_.find(_.id == findingId).map(_.uid))
+        case Some(key) => sourceService.findings(key).map(_.find(_.id == findingId).map(_.uid))
 
   def library(
       transactor: Transactor,

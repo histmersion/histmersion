@@ -16,6 +16,7 @@ trait PlaceExchange:
   def imported(values: Vector[PlaceExchange.Recorded], at: Bundle.Time)(using WriteTx): Either[Problems, Unit]
   def labels(uids: Set[Id[Record]])(using ReadTx): Either[Problems, Map[Id[Record], Place.Id]]
   def candidates(using ReadTx): Either[Problems, Vector[Place]]
+  def seeded(using ReadTx): Either[Problems, Vector[Place.Id]]
   def records(scope: Bundle.Scope, after: Option[Id[Record]], size: Bundle.PageSize)(using
       ReadTx
   ): Either[Problems, Vector[PlaceExchange.Recorded]]
@@ -96,6 +97,7 @@ object PlaceExchange:
     def imported(values: Vector[Recorded], at: Bundle.Time)(using WriteTx): Either[Problems, Unit]
     def labels(uids: Set[Id[Record]])(using ReadTx): Either[Problems, Map[Id[Record], Place.Id]]
     def candidates(using ReadTx): Either[Problems, Vector[Place]]
+    def seeded(using ReadTx): Either[Problems, Vector[Place.Id]]
     def records(scope: Bundle.Scope, after: Option[Id[Record]], size: Bundle.PageSize)(using
         ReadTx
     ): Either[Problems, Vector[Recorded]]
@@ -109,6 +111,7 @@ object PlaceExchange:
     def labels(uids: Set[Id[Record]])(using ReadTx): Either[Problems, Map[Id[Record], Place.Id]] =
       repository.labels(uids)
     def candidates(using ReadTx): Either[Problems, Vector[Place]] = repository.candidates
+    def seeded(using ReadTx): Either[Problems, Vector[Place.Id]] = repository.seeded
     def records(scope: Bundle.Scope, after: Option[Id[Record]], size: Bundle.PageSize)(using
         ReadTx
     ): Either[Problems, Vector[Recorded]] = repository.records(scope, after, size)
@@ -214,6 +217,9 @@ object PlaceExchange:
         .values
         .toVector
         .sortBy(value => Bundle.Cursor.lift.carried(value.id))(using Bundle.Cursor.codepoint)
+    )
+    def seeded(using ReadTx): Either[Problems, Vector[Place.Id]] = candidates.map(
+      _.filter(_.dataset.contains(Place.Dataset("seed"))).map(_.id)
     )
     def records(scope: Bundle.Scope, after: Option[Id[Record]], size: Bundle.PageSize)(using
         ReadTx

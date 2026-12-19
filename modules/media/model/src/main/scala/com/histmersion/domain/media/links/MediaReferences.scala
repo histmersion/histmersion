@@ -25,6 +25,10 @@ object MediaReferences:
   trait Exchange:
     def source(key: Asset.Source): Either[Problems, Option[Id[Record]]]
     def target(target: AssetLink.Target): Either[Problems, Option[Id[Record]]]
+    def sourceUids(keys: Set[Asset.Source]): Either[Problems, Map[Asset.Source, Id[Record]]] =
+      keys.toVector.foldLeft[Either[Problems, Map[Asset.Source, Id[Record]]]](Right(Map.empty))((done, key) =>
+        done.flatMap(found => source(key).map(_.fold(found)(uid => found + (key -> uid))))
+      )
 
   type Count = Count.T
   object Count extends Newtype[Int, Pure]:

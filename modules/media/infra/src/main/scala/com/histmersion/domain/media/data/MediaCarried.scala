@@ -46,7 +46,7 @@ final class MediaCarried(
         val selected = if entry == Kind.Asset.entry then
           media
             .figures(Bundle.Scope(None), after, pageSize)
-            .flatMap(values => traverse(values)(AssetsCarried(references).row))
+            .flatMap(values => AssetsCarried(references).rows(values))
         else
           media
             .links(Bundle.Scope(None), after, pageSize)
@@ -109,7 +109,7 @@ final class MediaCarried(
     Text.uid(after).flatMap { cursor =>
       reader.snapshot {
         val found = if entry == Kind.Asset.entry then
-          media.figures(scope, cursor, size).flatMap(values => traverse(values)(AssetsCarried(references).row))
+          media.figures(scope, cursor, size).flatMap(values => AssetsCarried(references).rows(values))
         else if entry == Kind.AssetLink.entry then
           media.links(scope, cursor, size).flatMap(values => traverse(values)(AssetLinksCarried(references).row))
         else Left(NonEmptyVector.one(Bundle.Refused.UnexpectedEntry(entry)))

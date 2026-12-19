@@ -19,6 +19,7 @@ import scala.annotation.tailrec
 
 trait ArticleExchange:
   def snapshot: Either[Problems, ArticleExchange.Snapshot]
+  def changed(since: Option[Bundle.Time]): Either[Problems, ArticleExchange.Snapshot]
   def stored(article: Article, expected: Option[Article.Time])(using Granted.ResearchWrite): Either[Problems, Unit]
   def retained(version: ArticleExchange.Version)(using Granted.ResearchWrite): Either[Problems, Unit]
   def aliased(alias: ArticleExchange.Alias)(using Granted.ResearchWrite): Either[Problems, Unit]
@@ -63,8 +64,16 @@ object ArticleExchange:
   final case class Alias(alias: Slug, articleUid: Id[Record], createdAt: Article.Time)
   final case class Snapshot(articles: Vector[Article], versions: Vector[Version], aliases: Vector[Alias])
 
+  object Snapshot:
+    def changed(whole: Snapshot, since: Option[Bundle.Time]): Snapshot = Snapshot(
+      whole.articles.filter(value => Bundle.Time.newer(value, Bundle.Time.lift.carried(value.updated), since).nonEmpty),
+      whole.versions.filter(value => Bundle.Time.newer(value, value.mark.updated, since).nonEmpty),
+      whole.aliases.filter(value => Bundle.Time.newer(value, Bundle.Time.lift.carried(value.createdAt), since).nonEmpty)
+    )
+
   trait Repository:
     def snapshot(using ReadTx): Either[Problems, Snapshot]
+    def changed(since: Option[Bundle.Time])(using ReadTx): Either[Problems, Snapshot]
     def store(article: Article, expected: Option[Article.Time])(using WriteTx): Either[Problems, Unit]
     def retain(version: Version)(using WriteTx): Either[Problems, Unit]
     def alias(alias: Alias)(using WriteTx): Either[Problems, Unit]
@@ -76,6 +85,8 @@ object ArticleExchange:
 
   final private class Implementation(transactor: Transactor, repository: Repository) extends ArticleExchange:
     def snapshot: Either[Problems, Snapshot] = transactor.snapshot(repository.snapshot)
+    def changed(since: Option[Bundle.Time]): Either[Problems, Snapshot] =
+      transactor.snapshot(repository.changed(since))
     def stored(article: Article, expected: Option[Article.Time])(using Granted.ResearchWrite): Either[Problems, Unit] =
       transactor.write(repository.store(article, expected))
     def retained(version: Version)(using Granted.ResearchWrite): Either[Problems, Unit] =
@@ -98,6 +109,8 @@ object ArticleExchange:
       }
 
   final class InMemory(state: SharedState[ResearchState]) extends ArticleExchange:
+    def changed(since: Option[Bundle.Time]): Either[Problems, Snapshot] = snapshot.map(Snapshot.changed(_, since))
+
     def snapshot: Either[Problems, Snapshot] =
       val kept = state.get()
       val versions = kept.versions.map(saved =>
