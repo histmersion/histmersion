@@ -116,7 +116,7 @@ object Definition:
     case ToolsUnoffered(tools: Vector[String])
     case WebUnknown, WritesUnknown, TurnsNotPositive, InteractiveUnset
     case RuntimesUnknown(runtimes: Vector[String])
-    case RoleUnused(role: AgentRole)
+    case RoleUnused(role: AgentRole, roles: Vector[AgentRole])
     case AudienceUnknown(audience: String)
     case MarkerUnclosed(audience: String)
     case MarkerNested(audience: String, open: String)

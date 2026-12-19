@@ -95,7 +95,7 @@ final class DefinitionFormatSuite extends FunSuite:
         )
         .left
         .map(_.flaw),
-      Left(Definition.Flaw.RoleUnused(AgentRole.Probe))
+      Left(Definition.Flaw.RoleUnused(AgentRole.Probe, Vector(AgentRole.Planner)))
     )
 
   test("a skill must name itself"):

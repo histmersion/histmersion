@@ -28,7 +28,7 @@ object DefinitionFormat:
       (front, body) <- split(markdown)
       document <- read(front)
       written <- fields(name, document, body, offered)
-      _ <- Either.cond(roles.contains(written.role), (), Definition.Flaw.RoleUnused(written.role))
+      _ <- Either.cond(roles.contains(written.role), (), Definition.Flaw.RoleUnused(written.role, roles))
     yield written
     parsed.left.map(Definition.Refused(file, _))
 
