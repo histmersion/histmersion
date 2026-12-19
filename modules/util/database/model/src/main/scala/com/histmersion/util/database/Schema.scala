@@ -18,6 +18,7 @@ object Schema:
   type Version = Version.T
   object Version extends Newtype[String, Pure]:
     private[database] def written(text: String): Version = carry(text)
+    private[database] def text(version: Version): String = unwrap(version)
 
   type Table = Table.T
   object Table extends Newtype[String, Pure]:

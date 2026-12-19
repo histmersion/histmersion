@@ -181,7 +181,7 @@ import util.data.credits.Credits
 import util.data.exchange.Carried
 import util.data.maintenance.Relocation
 import util.data.storage.{FileStorageReports, StorageReports}
-import util.database.{Database, Instance, SharedState}
+import util.database.{Database, Instance, Migrator, SharedState}
 import util.http.Response
 import util.http.{Header, Http, Request, Url}
 import util.identity.{
@@ -1077,7 +1077,7 @@ object Serving:
                                 OriginService(opened.transactor, PostgresOriginRepository()),
                                 transactor,
                                 opened.transactor,
-                                schema,
+                                Migrator.lastDataChange(schema),
                                 backups.permit,
                                 clock,
                                 sources,
