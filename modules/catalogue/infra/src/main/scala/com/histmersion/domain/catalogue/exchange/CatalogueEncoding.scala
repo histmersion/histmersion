@@ -29,6 +29,8 @@ final private[exchange] case class CatalogueEncoding(
       AttestationPlan.Encoding:
   import CatalogueEncoding.*
 
+  private val templateIds = eventTemplates.map(row => row.uid -> row.id).toMap
+
   private def line[A: JsonValueCodec](
       kind: Kind,
       uid: Id[Record],
@@ -145,7 +147,7 @@ final private[exchange] case class CatalogueEncoding(
   yield next.modify(_.line).using(line => retained(next = line, template = value.line))
 
   def event(value: EventLine): Either[Problems, EventPlan.Row] =
-    val ids = (eventTemplates :+ value).map(row => row.uid -> row.id).toMap
+    val ids = templateIds.updated(value.uid, value.id)
     for
       model <- value.model(ids, Bundle.File.Lines(1))
       row <- line(
