@@ -13,9 +13,8 @@ concurrency:
 
 jobs:
   upload:
-    if: vars.REMOTE_CACHE == 'on'
+    if: vars.REMOTE_CACHE == 'on' && github.event_name == 'push' && github.ref == 'refs/heads/next'
     runs-on: ubuntu-24.04
-    environment: remote-cache
     env:
       CI: "true"
       BUILDBUDDY_API_KEY: ${{ secrets.BUILDBUDDY_API_KEY }}
