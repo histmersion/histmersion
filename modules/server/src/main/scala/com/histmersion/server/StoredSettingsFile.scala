@@ -6,11 +6,11 @@ import com.histmersion.util.settings.{Page, Setting, SettingsFile, Write}
 import com.histmersion.util.storage.{Content, Files, Key, Location, Root}
 import sttp.tapir.{Codec, CodecFormat, DecodeResult}
 
-final class StoredSettingsFile(root: Root) extends SettingsFile:
+final class StoredSettingsFile(root: Root, file: Key, backup: Key, backupName: Write.Backup) extends SettingsFile:
   def read: Either[Problems, Option[Page.File.Text]] =
     Files.mount(Location.UserConfig, root).flatMap { files =>
-      if !files.exists(StoredSettingsFile.file) then Right(None)
-      else files.read(StoredSettingsFile.file).map(content => StoredSettingsFile.text(content.text))
+      if !files.exists(file) then Right(None)
+      else files.read(file).map(content => StoredSettingsFile.text(content.text))
     }
 
   def included(file: Setting.Lock.File): Either[Problems, Option[Page.File.Text]] =
@@ -25,21 +25,18 @@ final class StoredSettingsFile(root: Root) extends SettingsFile:
   def replace(text: Page.File.Text): Either[Problems, Option[Write.Backup]] =
     Files.mount(Location.UserConfig, root).flatMap { files =>
       for
-        backup <-
-          if !files.exists(StoredSettingsFile.file) then Right(None)
+        saved <-
+          if !files.exists(file) then Right(None)
           else
             files
-              .read(StoredSettingsFile.file)
-              .flatMap(files.write(StoredSettingsFile.backup, _))
-              .map(_ => Some(Write.Backup("histmersion.conf.bak")))
-        _ <- files.write(StoredSettingsFile.file, Content.utf8(StoredSettingsFile.codec.encode(text)))
-      yield backup
+              .read(file)
+              .flatMap(files.write(backup, _))
+              .map(_ => Some(backupName))
+        _ <- files.write(file, Content.utf8(StoredSettingsFile.codec.encode(text)))
+      yield saved
     }
 
 object StoredSettingsFile:
-  private def file: Key = Key("histmersion.conf")
-  private def backup: Key = Key("histmersion.conf.bak")
-
   private def codec: Codec[String, Page.File.Text, CodecFormat.TextPlain] =
     summon[Codec[String, Page.File.Text, CodecFormat.TextPlain]]
 

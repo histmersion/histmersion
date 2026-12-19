@@ -14,12 +14,12 @@ package cli {
 
   import sttp.tapir.{Codec, CodecFormat, DecodeResult}
 
-  final class UserSettings(reference: String, directory: Root, environment: Map[String, String]):
+  final class UserSettings(reference: String, directory: Root, file: Key, environment: Map[String, String]):
     def reach: Either[UserSettings.Unready, Shell.Reach] =
       loaded.map(_.reach)
 
     def loaded: Either[UserSettings.Unready, UserSettings.Ready] =
-      val stored = UserSettings.Stored(directory)
+      val stored = UserSettings.Stored(directory, file)
       for
         written <- stored.read.left.map(UserSettings.Unready.Unread(_))
         included <- LayeredSettings.included(written, stored).left.map(UserSettings.Unready.Unread(_))
@@ -89,8 +89,8 @@ package cli {
       case StorageProblem.Unlisted(_, key)   => s"${key.spelled} cannot be listed"
       case other                             => other.toString
 
-    final private class Stored(directory: Root) extends SettingsFile.Reading:
-      def read: Either[Problems, Option[Page.File.Text]] = readIfThere(Key("histmersion.conf"))
+    final private class Stored(directory: Root, file: Key) extends SettingsFile.Reading:
+      def read: Either[Problems, Option[Page.File.Text]] = readIfThere(file)
 
       def included(file: Setting.Lock.File): Either[Problems, Option[Page.File.Text]] =
         Key.lift.parsed(file) match

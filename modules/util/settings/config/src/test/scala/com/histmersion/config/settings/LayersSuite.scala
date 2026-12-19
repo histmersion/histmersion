@@ -370,3 +370,24 @@ final class LayersSuite extends FunSuite:
     assertEquals(kept.resolved.getInt("histmersion.server.port"), 8000)
     assertEquals(kept.resolved.hasPath("histmersion.db.url"), false)
     assertEquals(kept.file, after.file)
+
+  test(
+    "the settings file is HISTMERSION_CONFIG, else XDG_CONFIG_HOME's histmersion/histmersion.conf, else ~/.config's"
+  ):
+    val home = "/home/reader"
+    assertEquals(
+      Layers.UserFile.located(Map("HISTMERSION_CONFIG" -> " /etc/work.conf "), home),
+      Layers.UserFile.Located(directory = "/etc", name = "work.conf")
+    )
+    assertEquals(
+      Layers.UserFile.located(Map("HISTMERSION_CONFIG" -> "~/notes/h.conf", "XDG_CONFIG_HOME" -> "/x"), home),
+      Layers.UserFile.Located(directory = "/home/reader/notes", name = "h.conf")
+    )
+    assertEquals(
+      Layers.UserFile.located(Map("HISTMERSION_CONFIG" -> "  ", "XDG_CONFIG_HOME" -> "/x"), home),
+      Layers.UserFile.Located(directory = "/x/histmersion", name = "histmersion.conf")
+    )
+    assertEquals(
+      Layers.UserFile.located(Map("XDG_CONFIG_HOME" -> ""), home).path,
+      "/home/reader/.config/histmersion/histmersion.conf"
+    )

@@ -120,6 +120,19 @@ object Layers:
   object UserFile:
     def none: UserFile = UserFile(path = None, text = None)
 
+    final case class Located(directory: String, name: String) derives CanEqual:
+      def path: String = s"$directory/$name"
+
+    def located(environment: Map[String, String], home: String): Located =
+      def set(variable: String): Option[String] = environment.get(variable).map(_.trim).filter(_.nonEmpty)
+      val file = set("HISTMERSION_CONFIG")
+        .map(path => if path == "~" || path.startsWith("~/") then home + path.drop(1) else path)
+        .getOrElse(s"${set("XDG_CONFIG_HOME").getOrElse(s"$home/.config")}/histmersion/$userFileName")
+      file.lastIndexOf('/') match
+        case -1    => Located(directory = ".", name = file)
+        case 0     => Located(directory = "/", name = file.drop(1))
+        case slash => Located(directory = file.take(slash), name = file.drop(slash + 1))
+
     def of(
         path: Option[String],
         written: Option[Page.File.Text],
