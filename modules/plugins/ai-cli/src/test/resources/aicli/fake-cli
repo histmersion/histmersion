@@ -4,7 +4,8 @@ for argument in "$@"; do printf '%s\n' "$argument"; done > "$record/args"
 ls -A > "$record/cwd"
 for name in ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN OPENAI_API_KEY CODEX_API_KEY CODEX_HOME HISTMERSION_RUN_TOKEN \
   HISTMERSION_QUOTA_URL ENABLE_CLAUDEAI_MCP_SERVERS CLAUDE_CODE_MAX_OUTPUT_TOKENS CLAUDE_CONFIG_DIR \
-  CLAUDE_CODE_DISABLE_ARTIFACT DISABLE_AUTOUPDATER XDG_CONFIG_HOME OPENCODE_CONFIG_DIR; do
+  CLAUDE_CODE_DISABLE_ARTIFACT DISABLE_AUTOUPDATER XDG_CONFIG_HOME OPENCODE_CONFIG_DIR OPENCODE_DISABLE_CLAUDE_CODE \
+  OPENCODE_DISABLE_AUTOUPDATE; do
   eval "value=\${$name-<unset>}"
   printf '%s=%s\n' "$name" "$value"
 done > "$record/env"
@@ -12,6 +13,7 @@ previous=""
 for argument in "$@"; do
   if [ "$previous" = "--mcp-config" ]; then cp "$argument" "$record/mcp.json"; fi
   if [ "$previous" = "--system-prompt-file" ]; then cp "$argument" "$record/system.md"; fi
+  if [ "$previous" = "--output-schema" ]; then cp "$argument" "$record/output-schema.json"; fi
   previous="$argument"
 done
 cat > "$record/stdin"
