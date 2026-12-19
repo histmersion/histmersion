@@ -8,6 +8,8 @@ import domain.automation.models.{
   Answer,
   JsonAnswer,
   Message,
+  ModelClient,
+  ModelClients,
   ModelRef,
   ModelTurn,
   ModelWording,
@@ -134,23 +136,7 @@ final class AiTrafficSuite extends FunSuite:
 
   private def run(up: Upstream, scenario: Scenario)(using Http^): Vector[String] =
     up.script(scenario.answers)
-    val layers = Layers
-      .of(reference + "\n" + providers(up.port, scenario), Layers.UserFile.none, Map.empty)
-      .fold(problem => fail(problem.toString), identity)
-    val host = PluginHostConfig.settings(layers.resolved).fold(problems => fail(problems.toString), identity)
-    val generation = PluginBoot(
-      loader = getClass.getClassLoader,
-      settings = host,
-      environment = Map.empty,
-      clock = TestComposition.clock,
-      names = IdSource.counting(TestComposition.clock.instant())
-    ).generation(layers.resolved, PluginSet.empty, PluginSet.Rebuild.Everything)
-    val models = PluginModelClients(
-      Live.fixed(generation),
-      Guarded(Duration.ofSeconds(30L), TestComposition.clock, ProviderCalled.Journal.none),
-      summon[Http],
-      PluginModelClients.Listening.Loopback
-    )
+    val models = clients(providers(up.port, scenario))
     val ref = ModelRef(
       ModelRef.Provider.lift.carried(written(scenario.provider)),
       ModelRef.Model.lift.carried(written(scenario.model))
@@ -164,6 +150,58 @@ final class AiTrafficSuite extends FunSuite:
           case Left(problems) => Vector(s"engine: provider error: ${sentences(problems)}")
           case Right(found)   => rendered(found)
         (head :+ s"client: ${ModelWording.named(ref).shown}") ++ up.requests ++ engine
+
+  private def clients(settings: String)(using outbound: Http^): PluginModelClients^ =
+    val layers = Layers
+      .of(reference + "\n" + settings, Layers.UserFile.none, Map.empty)
+      .fold(problem => fail(problem.toString), identity)
+    val host = PluginHostConfig.settings(layers.resolved).fold(problems => fail(problems.toString), identity)
+    val generation = PluginBoot(
+      loader = getClass.getClassLoader,
+      settings = host,
+      environment = Map.empty,
+      clock = TestComposition.clock,
+      names = IdSource.counting(TestComposition.clock.instant())
+    ).generation(layers.resolved, PluginSet.empty, PluginSet.Rebuild.Everything)
+    PluginModelClients(
+      Live.fixed(generation),
+      Guarded(Duration.ofSeconds(30L), TestComposition.clock, ProviderCalled.Journal.none),
+      outbound,
+      PluginModelClients.Listening.Loopback
+    )
+
+  test("the providers are listed, a switched-off one among them, and doctor names why a model cannot run"):
+    Http.open(client) {
+      val models = clients(
+        """histmersion.agents.providers.anthropic.api-key = "k-test"
+          |histmersion.plugins.ai-openai.enabled = false""".stripMargin
+      )
+      val listed = models.providers.fold(problems => fail(problems.toString), identity)
+      assertEquals(
+        listed.map(found => (found.name, found.state)),
+        Vector(
+          ModelRef.Provider("anthropic") -> ModelClients.State.Registered,
+          ModelRef.Provider("local") -> ModelClients.State.Registered,
+          ModelRef.Provider("openai") -> ModelClients.State.SwitchedOff
+        )
+      )
+      assertEquals(listed.head.features, Set(ModelClient.Feature.Tools, ModelClient.Feature.IterationMarkers))
+      assertEquals(models.models(ModelRef.Provider("anthropic")), Right(Vector.empty))
+      val sonnet = ModelRef(ModelRef.Provider("anthropic"), ModelRef.Model("claude-sonnet-4-5"))
+      assertEquals(
+        models.doctor(sonnet, ModelClients.Reach.Offline),
+        Right(ModelClients.Doctor(sonnet, Vector.empty, Vector.empty))
+      )
+      val gpt = ModelRef(ModelRef.Provider("openai"), ModelRef.Model("gpt-5"))
+      assertEquals(
+        models.doctor(gpt, ModelClients.Reach.Offline).map(_.refused),
+        Right(Vector(ModelClients.Problem.SwitchedOff(gpt, ModelClients.PluginName("ai-openai"))))
+      )
+      assertEquals(
+        models.client(ModelRef(ModelRef.Provider("nowhere"), ModelRef.Model("m"))).left.map(_.toVector.map(sentence)),
+        Left(Vector("nowhere:m: no AI provider 'nowhere' (one of: anthropic, local)"))
+      )
+    }
 
   private def sentences(problems: Problems): String = problems.toVector.map(sentence).mkString("; ")
 
