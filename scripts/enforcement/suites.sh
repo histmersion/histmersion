@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+usage="usage: suites.sh all|server|others"
+server='com.histmersion.server.*'
+case "${1:?$usage}" in
+  all) filter='*' ;;
+  server) filter="$server" ;;
+  others) filter="* -$server" ;;
+  *)
+    echo "$usage" >&2
+    exit 2
+    ;;
+esac
+
+sbt -Dhistmersion.verify.fresh=true -batch "testOnly $filter"

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-usage="usage: integrity.sh signatures|base-rules|base-canaries <base checkout> <head checkout> <base sha> <head sha> [<base branch>]"
+usage="usage: integrity.sh signatures|base-rules|base-rules-suites|base-rules-builds|base-canaries <base checkout> <head checkout> <base sha> <head sha> [<base branch>|<suites: server|others>]"
 step="${1:?$usage}"
 base="$(cd "${2:?$usage}" && pwd)"
 head="$(cd "${3:?$usage}" && pwd)"
@@ -52,7 +52,19 @@ case "$step" in
     cd "$head"
     scripts/enforcement/format-check.sh
     npm ci --no-audit --no-fund --ignore-scripts
-    sbt -Dhistmersion.verify.fresh=true -batch "testOnly *"
+    scripts/enforcement/suites.sh all
+    scripts/enforcement/build-canaries.sh
+    ;;
+  base-rules-suites)
+    "$scripts/overlay.sh" "$base" "$head"
+    cd "$head"
+    npm ci --no-audit --no-fund --ignore-scripts
+    scripts/enforcement/suites.sh "${6:?$usage}"
+    ;;
+  base-rules-builds)
+    "$scripts/overlay.sh" "$base" "$head"
+    cd "$head"
+    scripts/enforcement/format-check.sh
     scripts/enforcement/build-canaries.sh
     ;;
   base-canaries)
