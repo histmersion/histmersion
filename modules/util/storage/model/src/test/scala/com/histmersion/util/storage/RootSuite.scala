@@ -11,6 +11,15 @@ final class RootSuite extends FunSuite:
     assertEquals(Root("  ").specified, None)
     assertEquals(Root("somewhere").specified, Some(Root("somewhere")))
 
+  test("a configured folder that starts with ~ is expanded at the home, as a plugin's folder setting is"):
+    val home = Root("/Users/someone")
+    assertEquals(Root("~").expandedAt(home), home)
+    assertEquals(Root("~/.codex").expandedAt(home), Root("/Users/someone/.codex"))
+    assertEquals(Root("~/agents/codex/home").expandedAt(home), Root("/Users/someone/agents/codex/home"))
+    assertEquals(Root("~other/.codex").expandedAt(home), Root("~other/.codex"))
+    assertEquals(Root("/srv/codex").expandedAt(home), Root("/srv/codex"))
+    assertEquals(Root("").expandedAt(home), Root(""))
+
   test("search paths preserve precedence and omit empty entries"):
     val separator = File.pathSeparator
     assertEquals(Root.searchPath(None), Vector.empty)
