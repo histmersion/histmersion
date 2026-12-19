@@ -61,7 +61,13 @@ object FirstPartySettings:
       Vector(
         FirstPartySettings(Plugin.Info.Id("ai-anthropic"), Vector(Plan.Key("histmersion.agents.providers.anthropic"))),
         FirstPartySettings(Plugin.Info.Id("ai-openai"), Vector(Plan.Key("histmersion.agents.providers.openai"))),
-        FirstPartySettings(Plugin.Info.Id("ai-local"), Vector(Plan.Key("histmersion.agents.providers.local")))
+        FirstPartySettings(Plugin.Info.Id("ai-local"), Vector(Plan.Key("histmersion.agents.providers.local"))),
+        FirstPartySettings(
+          Plugin.Info.Id("ai-claude-code"),
+          Vector(Plan.Key("histmersion.agents.providers.claude-code"))
+        ),
+        FirstPartySettings(Plugin.Info.Id("ai-codex"), Vector(Plan.Key("histmersion.agents.providers.codex"))),
+        FirstPartySettings(Plugin.Info.Id("ai-opencode"), Vector(Plan.Key("histmersion.agents.providers.opencode")))
       ) ++
       Vector(
         FirstPartySettings(
