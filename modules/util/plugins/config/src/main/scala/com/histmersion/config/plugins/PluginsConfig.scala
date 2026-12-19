@@ -56,7 +56,8 @@ final class PluginsConfig private (root: Config, environment: Map[String, String
           tools <- PluginsConfig.listed[Processes.Tool](declared, "tools")
           extensions <- PluginsConfig.listed[Grants.Extension](declared, "registries")
           endpoints <- PluginsConfig.listed[Settings.Key](declared, "endpoints")
-        yield Grants(hosts, roots, tools, extensions, endpoints)
+          commands <- PluginsConfig.listed[Settings.Key](declared, "commands")
+        yield Grants(hosts, roots, tools, extensions, endpoints = endpoints, commands = commands)
       read.toRight(unreadable)
     catch case _: ConfigException => Left(unreadable)
 
