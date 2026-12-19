@@ -2,11 +2,11 @@
 set -euo pipefail
 
 usage="usage: suites.sh all|server|others"
-server='com.histmersion.server.*'
+server=('com.histmersion.server.*' 'com.histmersion.domain.catalogue.*' 'com.histmersion.domain.research.*')
 case "${1:?$usage}" in
   all) filter='*' ;;
-  server) filter="$server" ;;
-  others) filter="* -$server" ;;
+  server) filter="${server[*]}" ;;
+  others) filter="* ${server[*]/#/-}" ;;
   *)
     echo "$usage" >&2
     exit 2
