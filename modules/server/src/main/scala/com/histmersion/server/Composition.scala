@@ -493,7 +493,8 @@ final class Composition(
     val ocrParallelism: OcrConfig.Parallelism = OcrConfig.Parallelism(1),
     private val collectionCallBudget: Duration = Duration.ofSeconds(60L),
     val liveEvents: Option[Live[EventComponents]] = None,
-    val modelListening: PluginModelClients.Listening = PluginModelClients.Listening.Remote
+    val modelListening: PluginModelClients.Listening = PluginModelClients.Listening.Remote,
+    val modelRuntimes: Option[PluginModelClients.Runtimes^] = None
 ) extends SharedCapability:
   private lazy val remoteCovers: OpenLibrary.Fetch^ =
     val settings = openLibrarySettings
@@ -1096,7 +1097,7 @@ final class Composition(
   lazy val registeredGazetteers: RegisteredGazetteers =
     RegisteredGazetteers(plugins, pluginGuard, pluginHttp, gazetteer, gazetteerSettings.batch)
   lazy val eventCatalogues: CatalogueProviderHandlers = CatalogueProviderHandlers(plugins, pluginGuard, authorizer)
-  lazy val models: ModelClients = PluginModelClients(plugins, pluginGuard, pluginHttp, modelListening)
+  lazy val models: ModelClients = PluginModelClients(plugins, pluginGuard, pluginHttp, modelListening, modelRuntimes)
   lazy val gazetteerControllers: GazetteerControllers =
     new GazetteerControllers(gazetteer, gazetteerFiles, jobs, runner, gazetteerLimits, registeredGazetteers)
   lazy val gazetteerHandlers: GazetteerHandlers =

@@ -92,7 +92,7 @@ object PluginModelClient:
         .fold(ModelTurn.ServedBy.lift.carried(ref.model))(served => ModelTurn.ServedBy.lift.carried(served))
     )
 
-  private def usage(spent: AiUsage): Usage =
+  private[models] def usage(spent: AiUsage): Usage =
     Usage(
       input = Usage.Tokens.lift.carried(spent.input),
       output = Usage.Tokens.lift.carried(spent.output),
