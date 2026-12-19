@@ -2473,6 +2473,7 @@ method 1 bytes ()[B
 method 1 com$histmersion$plugin$api$Json$$value ()Lhearth/kindlings/jsoniterjson/Json;
 method 1 isNull ()Z
 method 1 render ()Ljava/lang/String;
+method 1 strictSchema ()Lcom/histmersion/plugin/api/Json;
 method 9 array (Lscala/collection/immutable/Vector;)Lcom/histmersion/plugin/api/Json; signature (Lscala/collection/immutable/Vector<Lcom/histmersion/plugin/api/Json;>;)Lcom/histmersion/plugin/api/Json;
 method 9 boolean (Z)Lcom/histmersion/plugin/api/Json;
 method 9 nullValue ()Lcom/histmersion/plugin/api/Json;
