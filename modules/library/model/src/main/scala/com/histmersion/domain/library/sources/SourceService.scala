@@ -25,6 +25,8 @@ import hearth.kindlings.optics.syntax.*
 import java.time.Clock
 import java.util.concurrent.atomic.AtomicReference
 
+import scala.annotation.tailrec
+
 trait SourceService:
   def restored(origin: Id[Origin])(using Granted.SettingsWrite, Writes.Quiet): Either[Problems, Unit]
   def guarded(using ReadTx): Either[Problems, Maintenance.Rows]
@@ -838,29 +840,23 @@ object SourceService:
           referred <- referrers.renamed(rename, shorts, creator)
         yield
           val moved = library.findings.count(_.citekey == rename.from)
-          val _ = state.updateAndGet((now: LibraryState) =>
+          val (renamed, promoted, retexts) = published { now =>
             val withoutBack =
               if back then now.modify(_.renamed).using(_ - to).modify(_.aliasTimes).using(_ - to) else now
-            referrers.rekeyed(rekeyed(withoutBack, rename, at), rename)
-          )
-          val promoted = promotedTo(to, at)
-          val retexts = state
-            .get()
-            .sources
-            .values
-            .toVector
-            .filter(source =>
-              (source.summary.map(Rename.Text.lift.carried(_)).toVector ++ source.notes.map(
-                Rename.Text.lift.carried(_)
-              ))
-                .exists(_.mentions(rename.needle))
-            )
-            .sortBy(_.citekey)
-            .flatMap(source =>
-              Rename.Retext.of(rename, shorts)(Source.Mentioning(source.citekey, source.summary, source.notes))
-            )
-          val _ = state.updateAndGet((now: LibraryState) =>
-            now
+            val (promotedState, promoted) =
+              promotedIn(referrers.rekeyed(rekeyed(withoutBack, rename, at), rename), to, at)
+            val retexts = promotedState.sources.values.toVector
+              .filter(source =>
+                (source.summary.map(Rename.Text.lift.carried(_)).toVector ++ source.notes.map(
+                  Rename.Text.lift.carried(_)
+                ))
+                  .exists(_.mentions(rename.needle))
+              )
+              .sortBy(_.citekey)
+              .flatMap(source =>
+                Rename.Retext.of(rename, shorts)(Source.Mentioning(source.citekey, source.summary, source.notes))
+              )
+            val after = promotedState
               .modify(_.sources)
               .using(sources =>
                 retexts.foldLeft(sources)((kept, retext) =>
@@ -884,9 +880,10 @@ object SourceService:
               .using(_.updated(rename.from, rename.to))
               .modify(_.aliasTimes)
               .using(_.updated(rename.from, at))
-          )
+            after -> (after.sources(to), promoted, retexts)
+          }
           Rename.Done(
-            source = state.get().sources(to),
+            source = renamed,
             from = rename.from,
             findings = Rename.Count.of(moved),
             retexted = retexts.map(_._1),
@@ -1124,8 +1121,12 @@ object SourceService:
         .modify(_.renamed)
         .using(_.map((former, now) => former -> key(now)))
 
-    private def promotedTo(to: Citekey, at: Source.Time): Rename.Count =
-      val library = state.get()
+    @tailrec private def published[A](change: LibraryState => (LibraryState, A)): A =
+      val before = state.get()
+      val (after, result) = change(before)
+      if state.compareAndSet(before = before, after = after) then result else published(change)
+
+    private def promotedIn(library: LibraryState, to: Citekey, at: Source.Time): (LibraryState, Rename.Count) =
       val names = library.unresolved
         .flatMap(edge => edge.to.citekey.map(_ -> edge.to))
         .filter((name, _) => name == to || to.shortForms.contains(name))
@@ -1146,16 +1147,13 @@ object SourceService:
       val added = promoted
         .filterNot(edge => held.contains((edge.from, edge.to, edge.kind)))
         .distinctBy(edge => (edge.from, edge.kind))
-      val _ = state.updateAndGet((now: LibraryState) =>
-        now
-          .modify(_.unresolved)
-          .using(_.filterNot(waiting.contains))
-          .modify(_.edges)
-          .using(_ ++ added)
-          .modify(_.sources)
-          .using(touched(_, added.map(_.from).toSet, at))
-      )
-      Rename.Count.of(added.size)
+      library
+        .modify(_.unresolved)
+        .using(_.filterNot(waiting.contains))
+        .modify(_.edges)
+        .using(_ ++ added)
+        .modify(_.sources)
+        .using(touched(_, added.map(_.from).toSet, at)) -> Rename.Count.of(added.size)
 
     private def touched(sources: Map[Citekey, Source], citing: Set[Citekey], at: Source.Time): Map[Citekey, Source] =
       sources.map((citekey, source) =>
