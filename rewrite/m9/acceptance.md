@@ -24,7 +24,7 @@ Required CI means the checks required on `next`, not a successful documentation 
 | **S3** | Registry, generator and tool grants | met on `m9-s3e` for S3's share (§10), pending landing and required CI; the token issue (S7), the workflows' roles (S9–S11) and the answer schemas (S4) are their slices' | Workflow/agent/tool/tree equality; compiler canaries and token/grant/refusal contracts |
 | **S4** | HTTP AI plugins and host | met on `m9-s4c` for S4's share (§11, §11.1, §11.2), pending landing and required CI. Done: SPI generation 21, guarded host calls, the three HTTP plugins, the client port, the bounded loop and the guarded adapter. All 46 of 46 recorded requests are equal, and every outcome line but twelve worded failures (§6). Also done: the `hello-ai` third-party provider through the real factory, and the rollback, reload, credential and leak checks. Still with other slices: S6/S7 (chains and runs call the clients) and S9–S11 (answer schemas, `PluginAiRunSuite`) | Guarded generation calls, HTTP/testkit/third-party provider traces and native registration |
 | **S5** | CLI runtime plugins | S5's own share met on `m9-s5d` (§12, §12.1, §12.2): the three real plugins, the commands grant, the streamed process, the step adapter with its JVM smoke, the host's Codex home lock and retention, and the one strict-schema transform in plugin-api. Left to later slices: `ProbeRetrySuite`'s two claude-code blocks (S6 probe, S7 retries), the native smoke of a step (no surface runs a step before S7) | Three real plugins; fake executable streams/homes/tools/limits/cancel; native smoke |
-| **S6** | Models, allowances and plan pools | notYet | Q2; chain/price/window/floor/refresh contracts, atomic admission and cache-off proofs |
+| **S6** | Models, allowances and plan pools | partly met on `m9-s6` (§13): the verified admission, the concurrent gate, windows, limits, allowances, prices and the chain's choice with their laws. Not yet: settings twins and repositories, the turn's bound and the gate around every call, plan pools, readings and refresh, the probe, wire and surface | Q2; chain/price/window/floor/refresh contracts, atomic admission and cache-off proofs |
 | **S7** | Runs, steps and leases | notYet | Q3/Q5; lifecycle proof, durable replay/dry-run/restore/watchdog/concurrent lease contracts; S5's native smoke: a native server runs one scripted command-line step through the run operation (§12.2); the Codex home's retention pass moves off the step's thread into a supervised background job, so a step's answer is not delayed by the vacuum |
 | **S8** | Approvals | notYet | Q7; one claim/effect, blocking continuation, manual policy, crash/race/rollback and lifecycle proof |
 | **S9** | Library workflows and goal planning | notYet | Actual source/acquisition/goal writes, verified quotes, dry runs and plan effects |
@@ -1056,3 +1056,55 @@ pin through `RecordedRequestsSuite` and `CliClientsSuite`. Two §6 rows are prop
 The native smoke stays S7's: no operation, REST, MCP or CLI, runs a model step before runs exist, so a native binary
 has no surface to drive a scripted step through; the step path's native reachability is checked when S7's run
 operation lands.
+
+## 13. S6, first part: the spending algebra (branch `m9-s6`, 2026-12-19)
+
+Stacked on `m9-s5d` (`9ba18f05f8`). No provider was called, no runtime ran, no user home was touched and nothing was
+recorded again. Owner decision Q2 (reserve before each call) is built in; its §6 row is marked decided.
+
+- **automation-verified** (`domain.automation.verified.spending`, the area's first verified part): `Tally` (cap,
+  settled, reserved) with `reserving`, `settling`, `expiring` and `available`. Stainless proves every condition: an
+  admitted bound keeps settled + reserved within the cap and lowers the available amount by exactly the bound; a
+  refused one (no positive bound, or one that does not fit) changes nothing; settling an actual use within its bound
+  keeps the tally within the cap and gives back exactly the bound less the use; an aged-out spend never breaks the
+  cap; the available amount is never negative.
+- **automation-model** (`domain.automation.models`):
+  - `Admissions`, the process-wide gate over `Tally`: a call claims a bound on every applicable cap and is admitted
+    on all or none (claims on one cap summed); a call with no defensible bound is refused (`Unbounded`); settling
+    records the actual use (an unknown use counts the whole bound, an overrun is recorded in full and named), releases
+    the rest and is idempotent; caps are reconfigurable; settled history read at start counts. One atomic reference
+    updated by compare-and-set; a reservation lives in memory (§6).
+  - `Window` (rolling, UTC calendar day and month), `Spend`, `Limit` with its state, verdict and headroom, `Allowance`
+    and its targets, `Price` and `Billing` (a free metered model is not paid), `Measure` with whole-unit rounding up,
+    `Chain` and its pure choice (master's grouping of passed models; a paid model after a spent plan only with the
+    role's fallthrough), `Misread` for the settings grammar, `ModelRef.Wire`.
+
+Evidence, local, uncached `testOnly`: automation-verified `TallyLawSuite` 5 (5,000 cases each); automation-model
+`AdmissionsLawSuite` 10 (eight concurrent reservers and an observer over 60 generated plans of 40 calls each: no
+observed state ever holds more than a cap, every reservation settles to zero held; settle-then-release gives back
+exactly the unused bound; a refused claim holds nothing; unbounded calls refused; idempotent settling; overruns;
+summed claims; a day cap freeing at midnight; a release before dispatch; history), `WindowLawSuite` 7 (a spend counts
+exactly from its time until it is freed; frees on the next UTC midnight or month start, across leap days and the
+year's end; never counts again; text round trip), `ChainLawSuite` 6 (the pick equals a reference walk; with
+fallthrough the first usable model; every earlier model passed once in master's order; the choice is stable and
+ignores models after the pick; the earliest reset and held pools), `AllowanceSuite` 10 (master's `ModelChainsSuite`
+cases for limits, allowances, limit states, freesAt, verdict, headroom and the 99 % reserve; prices; USD rounding
+law). Stainless: automation-verified 347 conditions valid. `architecture` 13 suites; root `Test/compile`; the format
+check and import conventions.
+
+Frozen answers: none of S6's oracle sections is matched yet. `ModelChainRunSuite`, `PlanQuotaRunSuite` and
+`PlanRefreshRunSuite` run whole agent runs (S7's lifecycle; §2.1 assigns their blocks to S9), and
+`ProbeRetrySuite`'s two S6 blocks need the probe operation. Master's pure `ModelChainsSuite` cases above are the
+parity this part shows.
+
+Not yet, with their part:
+
+- S6b: the model settings service twins over `agent_role_chains`, `agent_role_fallthrough` and `agent_allowances`
+  (saved over config, reset to config), the settings readers (`agents.roles`, `agents.prices`, `agents.allowances`,
+  `agents.budgets`, `agents.quota.fallthrough`), the turn's bound and the gate around every `ModelClient` turn and
+  command-line step, the spends read back at start, and the shared contract suites on both twins.
+- S6c: plan pools (`claude-plan`, `chatgpt-plan`), readings (the newest per window wins), floors, holds, refusals,
+  refresh with single flight and fake clocks, the cool-down a plan's limit sets, and the ChatGPT pool read after a
+  step.
+- S6d: the wire and surface (models, reset, allowance, quota, hold, floors, fallthrough, refresh, guard, doctor and
+  probe) on REST, MCP and CLI, with their Markdown.
