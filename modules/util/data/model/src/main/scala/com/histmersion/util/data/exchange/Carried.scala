@@ -17,6 +17,8 @@ trait Carried extends SharedCapability:
   def owner: Contribution.Owner
   def entries: Vector[Entry]
   def metadata(scope: Bundle.Scope): Either[Problems, Carried.Metadata]
+  def recheck(scope: Bundle.Scope, expected: Carried.Metadata): Either[Problems, Carried.Metadata] =
+    metadata(scope).map(current => if current == expected then expected else current)
   def page(
       entry: Entry.Name,
       scope: Bundle.Scope,

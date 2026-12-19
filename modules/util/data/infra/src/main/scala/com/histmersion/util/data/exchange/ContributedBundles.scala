@@ -31,14 +31,21 @@ final class ContributedBundles[C^](
           refused(Bundle.Refused.MissingBinding(owner, name))
         else work(bindings(index))
 
-  def metadata(scope: Bundle.Scope): Either[Problems, Bundle.Metadata] =
+  def metadata(scope: Bundle.Scope): Either[Problems, Bundle.Metadata] = gathered(None, scope)
+
+  private def gathered(expected: Option[Bundle.Metadata], scope: Bundle.Scope): Either[Problems, Bundle.Metadata] =
     for
       _ <- entries.foldLeft[Either[Problems, Unit]](Right(()))((done, entry) =>
         done.flatMap(_ => binding(entry._2.name)(_ => Right(())))
       )
       origin <- origins.here()
       parts <- bindings.foldLeft[Either[Problems, Vector[Carried.Metadata]]](Right(Vector.empty))((done, part) =>
-        done.flatMap(found => part.metadata(scope).map(found :+ _))
+        done.flatMap(found =>
+          (expected match
+            case None        => part.metadata(scope)
+            case Some(known) => part.recheck(scope, Carried.Metadata(known.asOf, Some(known.reference)))
+          ).map(found :+ _)
+        )
       )
     yield Bundle.Metadata(
       schema,
@@ -69,7 +76,7 @@ final class ContributedBundles[C^](
     binding(entry.name)(_.checked(entry, payload, line))
 
   def consistent(scope: Bundle.Scope, expected: Bundle.Metadata, files: Vector[Bundle.File]): Either[Problems, Unit] =
-    metadata(scope).flatMap { current =>
+    gathered(Some(expected), scope).flatMap { current =>
       if current != expected then refused(Bundle.Refused.ConcurrentSnapshot)
       else files.foldLeft[Either[Problems, Unit]](Right(()))((done, file) => done.flatMap(_ => unchanged(file, scope)))
     }
@@ -97,7 +104,7 @@ final class ContributedBundles[C^](
                   codec
                     .stamped(entries.find(_._2.name == file.path).get._2, row.payload, Bundle.File.Lines.of(count))
                     .map { payload =>
-                      codec.bytes(payload).foreach(hash.update)
+                      BundleEncoding.feed(hash, codec.bytes(payload))
                       after = Some(row.cursor)
                     }
               }

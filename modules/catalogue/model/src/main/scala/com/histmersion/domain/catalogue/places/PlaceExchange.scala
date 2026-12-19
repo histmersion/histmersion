@@ -4,24 +4,56 @@ package domain.catalogue.places
 import domain.kernel.database.{ReadTx, WriteTx}
 import domain.kernel.entity.Id
 import domain.kernel.problem.Problems
+import kernel.Newtype
 import util.data.exchange.{Bundle, Carried, Kind}
 import util.database.SharedState
 import util.identity.Record
 import util.nonempty.NonEmptyVector
 
 import hearth.kindlings.optics.syntax.*
+import io.github.iltotore.iron.constraint.any.Pure
+
+import java.nio.charset.StandardCharsets.UTF_8
+import java.security.MessageDigest
 
 trait PlaceExchange:
   def removed(uid: Id[Record])(using WriteTx): Either[Problems, Unit]
   def imported(values: Vector[PlaceExchange.Recorded], at: Bundle.Time)(using WriteTx): Either[Problems, Unit]
   def labels(uids: Set[Id[Record]])(using ReadTx): Either[Problems, Map[Id[Record], Place.Id]]
   def candidates(using ReadTx): Either[Problems, Vector[Place]]
-  def seeded(using ReadTx): Either[Problems, Vector[Place.Id]]
+  def seed(using ReadTx): Either[Problems, PlaceExchange.Seed]
+  def named(ids: Set[Place.Id], labels: Set[(Place.Kind, Place.Label)])(using ReadTx): Either[Problems, Vector[Place]]
   def records(scope: Bundle.Scope, after: Option[Id[Record]], size: Bundle.PageSize)(using
       ReadTx
   ): Either[Problems, Vector[PlaceExchange.Recorded]]
 
 object PlaceExchange:
+  final case class Seed(count: Bundle.Reference.Count, digest: Option[Bundle.Reference.Digest]) derives CanEqual
+
+  object Seed:
+    def of(ids: Vector[Place.Id]): Seed =
+      val text = ids
+        .map(id => Bundle.Cursor.lift.carried(id))
+        .sorted(using Bundle.Cursor.codepoint)
+        .map(SeedText.of)
+        .mkString(",")
+      Seed(
+        SeedCount.of(ids.size),
+        Option.when(ids.nonEmpty)(
+          SeedText.digest(
+            MessageDigest.getInstance("MD5").digest(text.getBytes(UTF_8)).map(byte => f"${byte & 0xff}%02x").mkString
+          )
+        )
+      )
+
+    private object SeedText extends Newtype[String, Pure]:
+      private[Seed] def of(cursor: Bundle.Cursor): String = unwrap(lift.carried(cursor))
+      private[Seed] def digest(hex: String): Bundle.Reference.Digest =
+        Bundle.Reference.Digest.lift.carried(carry(hex))
+
+    private object SeedCount extends Newtype[Int, Pure]:
+      private[Seed] def of(count: Int): Bundle.Reference.Count = Bundle.Reference.Count.lift.carried(carry(count))
+
   enum Match derives CanEqual:
     case Same, Different
 
@@ -97,7 +129,8 @@ object PlaceExchange:
     def imported(values: Vector[Recorded], at: Bundle.Time)(using WriteTx): Either[Problems, Unit]
     def labels(uids: Set[Id[Record]])(using ReadTx): Either[Problems, Map[Id[Record], Place.Id]]
     def candidates(using ReadTx): Either[Problems, Vector[Place]]
-    def seeded(using ReadTx): Either[Problems, Vector[Place.Id]]
+    def seed(using ReadTx): Either[Problems, Seed]
+    def named(ids: Set[Place.Id], labels: Set[(Place.Kind, Place.Label)])(using ReadTx): Either[Problems, Vector[Place]]
     def records(scope: Bundle.Scope, after: Option[Id[Record]], size: Bundle.PageSize)(using
         ReadTx
     ): Either[Problems, Vector[Recorded]]
@@ -111,7 +144,10 @@ object PlaceExchange:
     def labels(uids: Set[Id[Record]])(using ReadTx): Either[Problems, Map[Id[Record], Place.Id]] =
       repository.labels(uids)
     def candidates(using ReadTx): Either[Problems, Vector[Place]] = repository.candidates
-    def seeded(using ReadTx): Either[Problems, Vector[Place.Id]] = repository.seeded
+    def seed(using ReadTx): Either[Problems, Seed] = repository.seed
+    def named(ids: Set[Place.Id], labels: Set[(Place.Kind, Place.Label)])(using
+        ReadTx
+    ): Either[Problems, Vector[Place]] = repository.named(ids, labels)
     def records(scope: Bundle.Scope, after: Option[Id[Record]], size: Bundle.PageSize)(using
         ReadTx
     ): Either[Problems, Vector[Recorded]] = repository.records(scope, after, size)
@@ -218,9 +254,17 @@ object PlaceExchange:
         .toVector
         .sortBy(value => Bundle.Cursor.lift.carried(value.id))(using Bundle.Cursor.codepoint)
     )
-    def seeded(using ReadTx): Either[Problems, Vector[Place.Id]] = candidates.map(
-      _.filter(_.dataset.contains(Place.Dataset("seed"))).map(_.id)
+    def named(ids: Set[Place.Id], labels: Set[(Place.Kind, Place.Label)])(using
+        ReadTx
+    ): Either[Problems, Vector[Place]] = candidates.map(
+      _.filter(found =>
+        ids.contains(found.id) || labels.exists(pair =>
+          pair._1 == found.kind && Place.Label.matchKey(pair._2) == Place.Label.matchKey(found.label)
+        )
+      )
     )
+    def seed(using ReadTx): Either[Problems, Seed] =
+      candidates.map(found => Seed.of(found.filter(_.dataset.contains(Place.Dataset("seed"))).map(_.id)))
     def records(scope: Bundle.Scope, after: Option[Id[Record]], size: Bundle.PageSize)(using
         ReadTx
     ): Either[Problems, Vector[Recorded]] =

@@ -8,6 +8,7 @@ import domain.kernel.entity.Id
 import domain.kernel.problem.Problems
 import domain.kernel.time.Year
 import kernel.boundary.db.NewtypeDb.given
+import kernel.boundary.db.TextArrayDb.given
 import kernel.boundary.db.UuidArrayDb.given
 import util.data.exchange.{Bundle, Carried}
 import util.database.{DatabaseProblem, Schema}
@@ -122,8 +123,14 @@ final class PostgresPlaceExchange extends PlaceExchange.Repository:
       Option[Place.Dataset]
   )
 
-  def seeded(using ReadTx): Either[Problems, Vector[Place.Id]] =
-    sql"""SELECT id FROM places WHERE dataset = 'seed' ORDER BY id COLLATE "C"""".query[Place.Id].rows
+  def seed(using ReadTx): Either[Problems, PlaceExchange.Seed] =
+    sql"""SELECT count(*)::int, md5(string_agg(id, ',' ORDER BY id COLLATE "C"))
+          FROM places WHERE dataset = 'seed'"""
+      .query[(Bundle.Reference.Count, Option[Bundle.Reference.Digest])]
+      .rows
+      .map(found =>
+        found.headOption.fold(PlaceExchange.Seed.of(Vector.empty))(row => PlaceExchange.Seed(row._1, row._2))
+      )
 
   def candidates(using ReadTx): Either[Problems, Vector[Place]] =
     sql"""SELECT id, label, kind, ST_AsGeoJSON(geom, 17), lower(period), upper(period) - 1,
@@ -131,20 +138,39 @@ final class PostgresPlaceExchange extends PlaceExchange.Repository:
        """
       .query[Candidate]
       .rows
+      .map(_.map(place))
+
+  def named(ids: Set[Place.Id], labels: Set[(Place.Kind, Place.Label)])(using ReadTx): Either[Problems, Vector[Place]] =
+    val wanted = ids.toVector
+    val kinds = labels.toVector.map(_._1)
+    val keys = labels.toVector.map(pair => Place.Label.matchKey(pair._2))
+    sql"""SELECT id, label, kind, ST_AsGeoJSON(geom, 17), lower(period), upper(period) - 1,
+                 source, properties::text, dataset FROM places
+          WHERE id = ANY($wanted::text[])
+             OR (kind, regexp_replace(regexp_replace(lower(label), '[[:<:]](of|the|and)[[:>:]]', '', 'g'), '[^a-z0-9]+', '', 'g'))
+                IN (SELECT * FROM unnest($kinds::text[], $keys::text[]))
+          ORDER BY id COLLATE "C"
+       """
+      .query[Candidate]
+      .rows
       .map(
-        _.map(value =>
-          Place(
-            value._1._1,
-            value._1._2,
-            value._1._3,
-            value._1._4,
-            Place.Period(start = value._2._1, end = value._2._2),
-            value._2._3,
-            value._2._4,
-            dataset = value._3
-          )
+        _.map(place).filter(found =>
+          ids.contains(found.id) || labels
+            .exists(pair => pair._1 == found.kind && Place.Label.matchKey(pair._2) == Place.Label.matchKey(found.label))
         )
       )
+
+  private def place(value: Candidate): Place =
+    Place(
+      value._1._1,
+      value._1._2,
+      value._1._3,
+      value._1._4,
+      Place.Period(start = value._2._1, end = value._2._2),
+      value._2._3,
+      value._2._4,
+      dataset = value._3
+    )
 
   private type Head = (
       (Place.Id, Place.Label, Place.Kind, Option[Place.Geometry]),
