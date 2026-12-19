@@ -78,8 +78,13 @@ final case class Shelf(
       titled(source => source.status == Source.Status.Superseded && !superseding.contains(source.citekey))
 
     case Rule.NoteMarkdown =>
+      val context = Format.Context(
+        purpose = Format.Purpose.Source,
+        resolved = None,
+        citekeys = Some(citekeys.map(Format.Text.lift.carried(_)).toSet)
+      )
       ordered.flatMap(source =>
-        Format.source(source, parser, Format.Context.source).map(issue => Item(source.citekey, Detail.Formatted(issue)))
+        Format.source(source, parser, context).map(issue => Item(source.citekey, Detail.Formatted(issue)))
       )
 
   def unindexed: Vector[Scanned] =
