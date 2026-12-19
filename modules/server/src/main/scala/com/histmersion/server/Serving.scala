@@ -424,6 +424,7 @@ object Serving:
       agentsAtStart <- GenerationConfig.atStart(layers.resolved).left.map(_.toString)
       codexHome <- ConfigReader[Root]
         .from(layers.resolved.getValue("histmersion.agents.providers.codex.home"))
+        .map(_.expandedAt(serverHome))
         .left
         .map(_.toString)
       cacheRoot <- ConfigReader[Root]
