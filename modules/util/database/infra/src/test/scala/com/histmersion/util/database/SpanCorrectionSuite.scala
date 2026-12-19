@@ -3,8 +3,8 @@ package util.database
 
 import domain.kernel.time.Period
 import kernel.boundary.db.PeriodDb.given
-import util.database.Sql.{rows, written}
 import util.database.SpanCorrection.change
+import util.database.Sql.{rows, written}
 
 import com.augustnagro.magnum.sql
 import munit.FunSuite
