@@ -3,14 +3,17 @@ package domain.library.acquisition
 
 import domain.kernel.creator.Creator
 import domain.kernel.database.{ReadTx, WriteTx}
+import domain.kernel.entity.Id
 import domain.kernel.problem.Problems
 import domain.library.Citekey
 import domain.library.sources.Source
 import domain.library.stored.StoredNotices
 import kernel.boundary.db.NewtypeDb.given
+import util.data.exchange.Bundle
 import util.database.{DatabaseProblem, Schema}
 import util.database.Sql.{rows, written}
 import util.database.stored.StoredCreator
+import util.identity.Record
 import util.nonempty.NonEmptyVector
 
 import com.augustnagro.magnum.sql
@@ -33,32 +36,50 @@ final class PostgresAssessmentRepository extends AssessmentService.Repository:
   def recorded(citekey: Citekey)(using ReadTx): Either[Problems, Option[Assessment.Recorded]] =
     sql"""SELECT verdict, notices::text, cited_by, influential, checked_at, retracted FROM assessments
           WHERE citekey = $citekey ORDER BY citekey"""
-      .query[
-        ((Assessment.Verdict.Wire, String), (Option[Work.Count], Option[Source.Count], Assessment.Checked), Boolean)
-      ]
+      .query[PostgresAssessmentRepository.Stored]
       .rows
       .flatMap(found =>
         found.headOption match
-          case None                                                                   => Right(None)
-          case Some(((verdict, notices), (citedBy, influential, checked), retracted)) =>
-            for
-              decided <- Assessment.Verdict.values.find(_.wire == verdict).toRight(unreadable(Schema.Column("verdict")))
-              read <- StoredNotices.read(notices).toRight(unreadable(Schema.Column("notices")))
-            yield Some(
-              Assessment.Recorded(
-                Assessment.Record(
-                  citekey,
-                  decided,
-                  read._1,
-                  read._2,
-                  citedBy,
-                  influential,
-                  if retracted then Assessment.Flag.Flagged else Assessment.Flag.Clear
-                ),
-                checked
-              )
-            )
+          case None      => Right(None)
+          case Some(row) => decoded(citekey, row).map(Some(_))
       )
+
+  def changed(since: Option[Bundle.Time], after: Option[Id[Record]], size: Bundle.PageSize)(using
+      ReadTx
+  ): Either[Problems, Vector[(Id[Record], Assessment.Recorded)]] =
+    sql"""SELECT s.uid, a.citekey, a.verdict, a.notices::text, a.cited_by, a.influential, a.checked_at, a.retracted
+          FROM assessments a JOIN sources s ON s.citekey = a.citekey
+          WHERE ($since::timestamptz IS NULL OR a.checked_at > $since)
+            AND ($after::uuid IS NULL OR s.uid > $after::uuid)
+          ORDER BY s.uid LIMIT $size"""
+      .query[((Id[Record], Citekey), PostgresAssessmentRepository.Stored)]
+      .rows
+      .flatMap(found =>
+        found.foldLeft[Either[Problems, Vector[(Id[Record], Assessment.Recorded)]]](Right(Vector.empty))((done, row) =>
+          done.flatMap(kept => decoded(row._1._2, row._2).map(recorded => kept :+ (row._1._1 -> recorded)))
+        )
+      )
+
+  private def decoded(
+      citekey: Citekey,
+      row: PostgresAssessmentRepository.Stored
+  ): Either[Problems, Assessment.Recorded] =
+    val ((verdict, notices), (citedBy, influential, checked), retracted) = row
+    for
+      decided <- Assessment.Verdict.values.find(_.wire == verdict).toRight(unreadable(Schema.Column("verdict")))
+      read <- StoredNotices.read(notices).toRight(unreadable(Schema.Column("notices")))
+    yield Assessment.Recorded(
+      Assessment.Record(
+        citekey,
+        decided,
+        read._1,
+        read._2,
+        citedBy,
+        influential,
+        if retracted then Assessment.Flag.Flagged else Assessment.Flag.Clear
+      ),
+      checked
+    )
 
   def mirror(rows: Vector[Retraction])(using WriteTx): Either[Problems, Retraction.Count] =
     val _ = sql"DELETE FROM retraction_watch".update.written
@@ -97,3 +118,7 @@ final class PostgresAssessmentRepository extends AssessmentService.Repository:
 
   private def unreadable(column: Schema.Column): Problems =
     NonEmptyVector.one(DatabaseProblem.Unreadable(table = Schema.Table("assessments"), column = column))
+
+object PostgresAssessmentRepository:
+  private type Stored =
+    ((Assessment.Verdict.Wire, String), (Option[Work.Count], Option[Source.Count], Assessment.Checked), Boolean)

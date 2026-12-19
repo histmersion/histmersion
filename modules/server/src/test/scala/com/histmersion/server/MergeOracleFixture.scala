@@ -922,7 +922,8 @@ final class MergeOracleFixture extends Assertions:
         request,
         LibraryExchange.Snapshot(here.sources, here.findings, here.aliases, here.bodies),
         codec,
-        Body.Length(100000)
+        Body.Length(100000),
+        LibraryExchange.Bodies.none
       )
     )
     val research = accepted(
