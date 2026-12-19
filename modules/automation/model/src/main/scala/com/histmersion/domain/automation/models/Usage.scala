@@ -25,6 +25,7 @@ object Usage:
   type Tokens = Tokens.T
   object Tokens extends Newtype[Long, Pure]:
     def none: Tokens = Tokens(0L)
+    private[models] def of(count: Long): Tokens = carry(count)
     extension (tokens: Tokens)
       def +(other: Tokens): Tokens = carry(unwrap(tokens) + unwrap(other))
       private[models] def count: Long = unwrap(tokens)
