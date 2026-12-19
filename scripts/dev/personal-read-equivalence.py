@@ -100,7 +100,7 @@ class Equivalence:
         empty = home / 'empty.conf'
         empty.touch()
         env = dict(HOME=str(home), PATH='/usr/bin:/bin', TMPDIR=str(home),
-                   HISTMERSION_CONFIG=str(empty), HISTMERSION_CONFIG_DIR=str(home / 'config'),
+                   HISTMERSION_CONFIG=str(empty),
                    HISTMERSION_RUNTIME='false', HISTMERSION_INIT_AUTO='false',
                    HISTMERSION_DATA_DIR=str(home / 'data'), HISTMERSION_INIT_DATA_DIR=str(home / 'init-data'),
                    HISTMERSION_BACKUPS_DIR=str(home / 'backups'), HISTMERSION_LOG_DIR=str(home / 'logs'),

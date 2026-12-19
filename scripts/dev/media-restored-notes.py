@@ -41,7 +41,7 @@ def local_import(log, port, text, body, figure, coursier_cache):
         converted.write_text(body)
         image.write_bytes(base64.b64decode(figure["base64"], validate=True))
         environment = {key: value for key, value in os.environ.items() if not key.startswith("HISTMERSION_")}
-        environment["HISTMERSION_CONFIG_DIR"] = str(config)
+        environment["HISTMERSION_CONFIG"] = str(config / "histmersion.conf")
         java = Path(environment["JAVA_HOME"]) / "bin/java"
         checks = []
         for form, path in (("file", note), ("directory", note.parent)):

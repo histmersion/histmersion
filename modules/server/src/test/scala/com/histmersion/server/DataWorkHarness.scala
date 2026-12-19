@@ -188,13 +188,13 @@ object DataWorkHarness:
     ) ++ settings
     val _ = files
       .write(
-        served.at / Key("config/histmersion.conf"),
+        served.at / Key("config/histmersion/histmersion.conf"),
         Content.utf8(lines.map(line => s"  $line\n").mkString("histmersion {\n", "", "}\n"))
       )
       .fold(problems => fail(problems.toString), identity)
     SystemContext(
       environment = Map(
-        "HISTMERSION_CONFIG_DIR" -> files.path(served.at / Key("config")).shown,
+        "XDG_CONFIG_HOME" -> files.path(served.at / Key("config")).shown,
         "HISTMERSION_PORT" -> "0",
         "HISTMERSION_DB_USER" -> database.login.shown,
         "HISTMERSION_DB_PASS" -> "",
@@ -229,7 +229,7 @@ object DataWorkHarness:
     Installed(
       SystemContext(
         environment = Map(
-          "HISTMERSION_CONFIG_DIR" -> s"$root/config",
+          "HISTMERSION_CONFIG" -> s"$root/config/histmersion.conf",
           "HISTMERSION_PORT" -> "0",
           "HISTMERSION_DB_USER" -> database.login.shown,
           "HISTMERSION_DB_PASS" -> "",

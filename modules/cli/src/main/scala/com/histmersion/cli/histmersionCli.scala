@@ -5,12 +5,12 @@ import kernel.boundary.config.NewtypeConfig.given
 package cli {
 
   import cli.kernel.{Exit, Shell, Transport}
-  import config.settings.CliConfig
+  import config.settings.{CliConfig, Layers}
   import util.console.Console
   import util.identity.Ids
   import util.plugins.guard.PluginLog
   import util.runtime.Scope
-  import util.storage.{Files, Root}
+  import util.storage.{Files, Key, Root}
 
   import hearth.kindlings.optics.syntax.*
   import hearth.kindlings.sconfigderivation.ConfigReader
@@ -24,16 +24,18 @@ package cli {
   @main def histmersionCli(arguments: String*): Unit =
     given console: Console = Console.standard
     val environment = System.getenv().asScala.toMap
-    val configDirectory = environment
-      .get("HISTMERSION_CONFIG_DIR")
-      .getOrElse(s"${System.getProperty("user.home")}/.config/histmersion")
+    val settingsFile = Layers.UserFile.located(environment, System.getProperty("user.home"))
     val stream = classOf[UserSettings].getClassLoader.getResourceAsStream("reference.conf")
     val reference =
       try String(stream.readAllBytes(), "UTF-8")
       finally stream.close()
-    val reach = ConfigReader[Root].from(ConfigValueFactory.fromAnyRef(configDirectory)) match
-      case Left(refused) => Left(UserSettings.Unready.Undecoded(refused.getMessage))
-      case Right(root)   => UserSettings(reference, root, environment).loaded
+    val located = for
+      root <- ConfigReader[Root].from(ConfigValueFactory.fromAnyRef(settingsFile.directory))
+      file <- ConfigReader[Key].from(ConfigValueFactory.fromAnyRef(settingsFile.name))
+    yield (root, file)
+    val reach = located match
+      case Left(refused)       => Left(UserSettings.Unready.Undecoded(refused.getMessage))
+      case Right((root, file)) => UserSettings(reference, root, file, environment).loaded
     val exit = reach match
       case Left(unready) =>
         console.problem(unready.sentence)

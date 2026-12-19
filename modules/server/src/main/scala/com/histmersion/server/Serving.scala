@@ -204,7 +204,7 @@ import util.plugins.guard.{Guarded, HostDownload}
 import util.process.Processes
 import util.runtime.Response as StreamResponse
 import util.runtime.{Graph, Live, Scope, Serial}
-import util.settings.{Page, Reload, Setting}
+import util.settings.{Page, Reload, Setting, Write}
 import util.storage.{Files, Key, Location, Root, Watcher}
 
 import hearth.kindlings.sconfigderivation.ConfigReader
@@ -286,16 +286,20 @@ object Serving:
       http.send(Request.get(url)).flatMap(response => document(response.body.text))
     val environment = context.environment
     val userHome = context.userHome
-    val configDirectory = environment
-      .get("HISTMERSION_CONFIG_DIR")
-      .getOrElse(s"$userHome/.config/histmersion")
+    val settingsFile = Layers.UserFile.located(environment, userHome)
     val clock = context.clock
     val started = for
-      root <- ConfigReader[Root].from(ConfigValueFactory.fromAnyRef(configDirectory)).left.map(_.toString)
-      stored = StoredSettingsFile(root)
+      root <- ConfigReader[Root].from(ConfigValueFactory.fromAnyRef(settingsFile.directory)).left.map(_.toString)
+      settingsKey <- ConfigReader[Key].from(ConfigValueFactory.fromAnyRef(settingsFile.name)).left.map(_.toString)
+      backup <- ConfigReader[Key].from(ConfigValueFactory.fromAnyRef(s"${settingsFile.name}.bak")).left.map(_.toString)
+      backupName <- ConfigReader[Write.Backup]
+        .from(ConfigValueFactory.fromAnyRef(s"${settingsFile.name}.bak"))
+        .left
+        .map(_.toString)
+      stored = StoredSettingsFile(root, file = settingsKey, backup = backup, backupName = backupName)
       written <- stored.read.left.map(_.toString)
       included <- LayeredSettings.included(written, stored).left.map(_.toString)
-      userFile = Layers.UserFile.of(Some(s"$configDirectory/histmersion.conf"), written, included)
+      userFile = Layers.UserFile.of(Some(settingsFile.path), written, included)
       layers <- Layers.of(reference, userFile, environment).left.map {
         case unreadable @ Setting.Problem.Unreadable(_) => unreadable.toString
         case refused @ (Setting.Problem.Mistyped(_, _) | Setting.Problem.Malformed(_) |
@@ -1547,7 +1551,7 @@ object Serving:
                                             Logger.root
                                               .error(s"the settings file cannot be watched: ${problems.toString}")
                                           case Right(watched) =>
-                                            Watcher(watched, Key("histmersion.conf")).watch(debounce.period) { () =>
+                                            Watcher(watched, settingsKey).watch(debounce.period) { () =>
                                               val reloaded = composition.reloading.reload()
                                               reloaded.result match
                                                 case Reload.Result.Refused(problems) =>
