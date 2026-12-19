@@ -1,13 +1,17 @@
-package com.histmersion.util.process
+package com.histmersion
+package util.process
 
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.kernel.Newtype
-import com.histmersion.util.runtime.Scope
-import com.histmersion.util.storage.{Directory, Files, Key, Location, Root}
+import domain.kernel.problem.Problems
+import kernel.Newtype
+import util.runtime.Scope
+import util.storage.{Directory, Files, Key, Location, Root}
+
 import io.github.iltotore.iron.constraint.any.Pure
+import munit.FunSuite
+
 import java.util.concurrent.{CountDownLatch, TimeUnit}
 import java.util.concurrent.atomic.AtomicInteger
-import munit.FunSuite
+
 import scala.concurrent.duration.Duration
 import scala.util.Try
 
