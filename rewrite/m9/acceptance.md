@@ -22,7 +22,7 @@ Required CI means the checks required on `next`, not a successful documentation 
 | **S1** | Attribution | partly met (§8, §8.1): request context, every owner's writes take the request's creator, stored creators without nulls, CLI/web, M5 replays whole | Q1; whole M5/M7 creator/Markdown/SQL comparisons and request/stored creator laws; the remaining owners and the restored M7 S8 rerun listed in §8 |
 | **S2** | Goals, worklists, scratch and activity | notYet | Populated twins; public CRUD/referrers/log/counters and M8 preservation; latency |
 | **S3** | Registry, generator and tool grants | met on `m9-s3e` for S3's share (§10), pending landing and required CI; the token issue (S7), the workflows' roles (S9–S11) and the answer schemas (S4) are their slices' | Workflow/agent/tool/tree equality; compiler canaries and token/grant/refusal contracts |
-| **S4** | HTTP AI plugins and host | partly met on `m9-s4` (§11): SPI generation 21, guarded host calls, the three HTTP plugins and native registration; 37 of 46 recorded requests equal; the loop, third-party fixture and remaining lines are S4b's | Guarded generation calls, HTTP/testkit/third-party provider traces and native registration |
+| **S4** | HTTP AI plugins and host | partly met on `m9-s4` and `m9-s4b` (§11, §11.1): SPI generation 21, guarded host calls, the three HTTP plugins, the client port, the bounded loop and the guarded adapter; 46 of 46 recorded requests and every outcome line equal but twelve worded failures (§6); the `hello-ai` fixture (owner: test edge), rollback/reload/log checks remain | Guarded generation calls, HTTP/testkit/third-party provider traces and native registration |
 | **S5** | CLI runtime plugins | notYet | Three real plugins; fake executable streams/homes/tools/limits/cancel; native smoke |
 | **S6** | Models, allowances and plan pools | notYet | Q2; chain/price/window/floor/refresh contracts, atomic admission and cache-off proofs |
 | **S7** | Runs, steps and leases | notYet | Q3/Q5; lifecycle proof, durable replay/dry-run/restore/watchdog/concurrent lease contracts |
@@ -839,4 +839,53 @@ Not yet, with their slice:
   factory, the switched-off provider, and doctor/model listing (S6's doctor uses them).
 - S9, as §2.1 assigns: the four `PluginAiRunSuite.txt` blocks.
 - Enforcement (owner): `PluginScan.firstPartyEntrypoints` and `Canary.pluginScanTargets` do not list
-  `plugins-ai-http`, so its bytecode scan and approved entrypoints are not checked yet.
+  `plugins-ai-http`, so its bytecode scan and approved entrypoints are not checked yet. Done in §11.1.
+
+### 11.1 Second part: the client port, the bounded loop and the guarded adapter (branch `m9-s4b`, 2026-12-19)
+
+Stacked on `m9-s4` (`de8f194dff`). The frozen answer is the same `traffic/ai.txt`, also copied unchanged to the
+server's `traffic/ai.txt` (master's path; `AiTrafficSuite` checks its SHA-256). Nothing was recorded again; no paid
+API was called.
+
+- **Enforcement** (owner decision 2026-12-19): `plugins-ai-http`'s three entrypoints are in
+  `PluginScan.firstPartyEntrypoints` and the part is an E-PLUGINSCAN canary target; the build canary fails
+  `plugins-ai-http/compile` on a planted `java/io/File`, and the real scan passes. The `endpoints` grant is recorded
+  as approved in `design/plugins.md` §2.
+- **SPI generation 21** (not landed, so its record is written again): `AiProvider.models` and `AiProvider.doctor`
+  (`AiCheck` with its level and reach), defaulting to nothing as master's did; `guard.AiCall` lends both. The
+  generation keeps each registered plugin's grants and settings block (`PluginSet.Access`), carried over a targeted
+  rebuild.
+- **automation-model** (`domain.automation.models`): the client port `ModelClient` (one turn) and `ModelClients`
+  (client, providers, models, doctor) with its problems; `ToolLoop`, the host's bounded loop as sttp-ai 0.12 ran it
+  for master: tools offered on every call but the last, `[Iteration n of m]` before each later call for providers
+  with markers (sent, never kept in the history), an unknown tool answered `Tool not found: <name>`, a forced final
+  answer through a `Decider`, the answer decoded through the step's `Answer` with the finish and opening excerpt.
+- **automation-infra**: `PluginModelClients`, the adapter over `guard.AiCall` and `GrantedAiHttp` (switched-off and
+  unknown providers, the personal-plan refusal beyond loopback, the provider's own check, the served-by fallback to
+  the model asked); `JsonAnswer`, decoding against the schema's required fields, then the type.
+  **automation-surface**: `ModelWording`, wired into `ServerAnswers`. **server**: `Composition.models`, its listening
+  mode read from `histmersion.server.host`.
+
+Evidence, local, uncached `testOnly`: 53 suites, 257 tests over `automation-model` (`ToolLoopSuite` 6 new),
+`automation-infra`, `automation-surface`, `plugins-ai-http`, `plugin-testkit`, `plugin-api`, `util-plugins-model`,
+`server` `AiTrafficSuite` (4 new) and `FirstPartyPluginsSuite`, `architecture`; `util-plugins-host` 13 suites, 88
+tests (`SpiSurfaceSuite` on the new record); root `Test/compile`, the format check, the import conventions and
+gitleaks.
+
+Frozen answers matched: all **46 of 46** recorded requests of `traffic/ai.txt`, byte for byte but the host client's
+own User-Agent and Accept-Encoding (the first §6 row of M9 S4), including the 9 later ones (markers, tool results,
+`Tool not found`, the forced instruction, the last call without tools, master's echo of a tool input); every
+`answer`, `raw answer`, `finish`, `tool call`, `usage`, `engine usage`, `call`, `served by` and `trace` line of the 46
+sections; and of the `client:`/`engine:` lines all but twelve, each in `AiTrafficSuite` with next's words (§6, M9 S4b).
+The switched-off provider's line is master's. Provider listing, model listing and doctor are proved through the real
+plugins (a switched-off provider listed with its state; doctor naming why a model cannot run).
+
+Not yet, with their slice:
+
+- The `hello-ai` third-party fixture through the actual factory: the server's tests may reach only the
+  `media-trace` fixture (`Architecture.testEdges`, `FixtureEdgesSuite`); a test edge `server → plugin-fixtures-hello-ai`
+  needs the owner (question in the PR).
+- Master's `AiProvidersSuite` cases, staged rollback, targeted reload with in-flight retention and the no-key-in-logs
+  check on this path.
+- S9–S11: the answer records and their schemas rendered from them (this part takes the schema text as given); the
+  four `PluginAiRunSuite.txt` blocks. S6/S7: model chains and runs call `ModelClients` and `ToolLoop`.
