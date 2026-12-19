@@ -20,7 +20,7 @@ object HistmersionBuild extends AutoPlugin {
       (state: State) => LoadCheck.verified(previous(state))
     },
     Global / concurrentRestrictions += Tags.limit(Tags.ForkedTestGroup, 3)
-  ) ++ CiRemoteCache.settings(sys.env)
+  ) ++ CiRemoteCache.settings(sys.env, sys.props.get("user.home"))
 
   def root: Project =
     Project(rootId, file("."))
