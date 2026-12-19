@@ -253,6 +253,15 @@ is a fixture.
   else widens. A host that neither `hosts` nor a current `endpoints` URL names is refused unsent, as an ungranted
   host is. So a user who points `agents.providers.local.base-url` at another server moves the provider there
   without a new grant, and a plugin cannot reach a host its user did not write into its own settings.
+- **The `commands` grant** (M9 S5, approved by the owner, 2026-12-19): a manifest may list `commands`, settings keys
+  whose values name an executable (a command-line AI runtime's `agents.providers.claude-code.command`). The plugin may
+  run exactly the program one of those settings names, read from the plugin's settings when the call is made and
+  resolved on PATH by the host; nothing else widens, and a program no current `commands` setting names is refused
+  unstarted. The run's time bound is the provider's own `timeout-seconds`; its output bound and termination grace are
+  the host's `plugin-host` settings. The host runs it through util.process's streamed run (the server's environment
+  with the plugin's changes, its input, a scratch working folder, each output line as it arrives, the owned process
+  tree killed on overrun, cancel or a stop the host's watch decides). A path the program needs (a scratch file, a
+  generated tree, a home) is a host-rendered reference, so the plugin never sees or names an absolute path.
 
 ## 3. One guard (G119)
 
