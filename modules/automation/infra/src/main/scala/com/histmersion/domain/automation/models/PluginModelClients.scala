@@ -1,0 +1,193 @@
+package com.histmersion
+package domain.automation.models
+
+import domain.kernel.problem.Problems
+import plugin.api.{AiCapabilities, AiCheck, AiFailure, AiHttp, AiProvider, Plugin, Registry}
+import util.http.Http
+import util.nonempty.NonEmptyVector
+import util.plugins.{Keyring, PluginSet, Staged}
+import util.plugins.guard.{GrantedAiHttp, Guarded}
+import util.runtime.Live
+
+final class PluginModelClients(
+    plugins: Live[PluginSet],
+    guarded: Guarded,
+    outbound: Http^,
+    listening: PluginModelClients.Listening
+) extends ModelClients:
+  import PluginModelClients.*
+
+  def client(ref: ModelRef): Either[Problems, ModelClient] =
+    val generation = plugins.current
+    val admitted =
+      for
+        contribution <- registered(generation, ref)
+        call = guarded.ai(contribution)
+        described <- call.describe
+        _ <- Either.cond(
+          !(described.capabilities.has(AiCapabilities.Feature.PersonalPlan) && listening == Listening.Remote),
+          (),
+          NonEmptyVector.one(ModelClients.Problem.PlanOutsideLoopback(ref))
+        )
+        checked <- call.check(PluginModelClient.model(ref))
+        _ <- checked.left.map(failure =>
+          NonEmptyVector.one(failure match
+            case AiFailure.Limited(_) => PluginModelClients.problem(ref, failure)
+            case AiFailure.Unset(_) | AiFailure.Unusable(_, _) | AiFailure.Unsupported(_) |
+                AiFailure.Answered(_, _, _) | AiFailure.Unreadable(_, _) | AiFailure.Unreachable(_, _) |
+                AiFailure.Ungranted(_) =>
+              ModelClients.Problem.Unready(ref, PluginModelClients.failure(failure)))
+        )
+        granted <- access(generation, contribution)
+      yield (contribution, call, granted, PluginModelClient.features(described.capabilities))
+    admitted match
+      case Left(problems)                                 => Left(problems)
+      case Right((contribution, call, granted, features)) =>
+        Right(PluginModelClient(ref, call, lent(generation, contribution, granted), features))
+
+  def providers: Either[Problems, Vector[ModelClients.Provider]] =
+    val generation = plugins.current
+    val switchedOff = generation.plugins.collect {
+      case PluginSet.Entry(info, PluginSet.Status.Disabled) if provided(info.id).isDefined =>
+        ModelClients.Provider(
+          name = provided(info.id).getOrElse(ModelRef.Provider("")),
+          plugin = ModelClients.PluginName.lift.carried(info.id),
+          title = ModelClients.Title.lift.carried(info.id),
+          description = ModelClients.Title(""),
+          features = Set.empty,
+          state = ModelClients.State.SwitchedOff
+        )
+    }
+    generation.ai
+      .foldLeft[Either[Problems, Vector[ModelClients.Provider]]](Right(Vector.empty)) { (before, contribution) =>
+        for
+          found <- before
+          described <- guarded.ai(contribution).describe
+        yield found :+ ModelClients.Provider(
+          name = ModelRef.Provider.lift.carried(contribution.id),
+          plugin = ModelClients.PluginName.lift.carried(contribution.plugin),
+          title = ModelClients.Title.lift.carried(described.title),
+          description = ModelClients.Title.lift.carried(described.description),
+          features = PluginModelClient.features(described.capabilities),
+          state = ModelClients.State.Registered
+        )
+      }
+      .map(_ ++ switchedOff)
+
+  def models(provider: ModelRef.Provider): Either[Problems, Vector[ModelRef]] =
+    val generation = plugins.current
+    val ref = ModelRef(provider, ModelRef.Model(""))
+    val granted =
+      for
+        contribution <- registered(generation, ref)
+        found <- access(generation, contribution)
+      yield (contribution, found)
+    granted match
+      case Left(problems)               => Left(problems)
+      case Right((contribution, found)) =>
+        for
+          listed <- guarded.ai(contribution).models(lent(generation, contribution, found))
+          names <- listed.left.map(failure =>
+            NonEmptyVector.one(ModelClients.Problem.Unlisted(provider, PluginModelClients.failure(failure)))
+          )
+        yield names.map(name => ModelRef(provider, ModelRef.Model.lift.carried(name)))
+
+  def doctor(ref: ModelRef, reach: ModelClients.Reach): Either[Problems, ModelClients.Doctor] =
+    val generation = plugins.current
+    val refused = client(ref).left.toOption.fold(Vector.empty)(_.toVector)
+    generation.ai.find(_.id == Registry.Id.lift.carried(ref.provider)) match
+      case None               => Right(ModelClients.Doctor(ref, refused, Vector.empty))
+      case Some(contribution) =>
+        access(generation, contribution) match
+          case Left(problems) => Left(problems)
+          case Right(found)   =>
+            guarded
+              .ai(contribution)
+              .doctor(PluginModelClients.reach(reach), lent(generation, contribution, found))
+              .map(checks => ModelClients.Doctor(ref, refused, checks.map(PluginModelClients.check)))
+
+  private def access(
+      generation: PluginSet,
+      contribution: Staged.Contribution[AiProvider]
+  ): Either[Problems, PluginSet.Access] =
+    generation.access
+      .get(contribution.plugin)
+      .toRight(NonEmptyVector.one(PluginSet.Problem.NotInstalled(contribution.plugin)))
+
+  private def lent(
+      generation: PluginSet,
+      contribution: Staged.Contribution[AiProvider],
+      found: PluginSet.Access
+  ): GrantedAiHttp^ =
+    val keyring = Keyring(contribution.plugin)
+    keyring.settle(generation)
+    GrantedAiHttp(found.grants, found.settings, keyring, outbound)
+
+object PluginModelClients:
+  enum Listening derives CanEqual:
+    case Loopback, Remote
+
+  private def provided(plugin: Plugin.Info.Id): Option[ModelRef.Provider] =
+    Option.when(plugin.plain.startsWith("ai-"))(ModelRef.Provider.lift.carried(Plugin.Info.Id.of(plugin.plain.drop(3))))
+
+  private def registered(
+      generation: PluginSet,
+      ref: ModelRef
+  ): Either[Problems, Staged.Contribution[AiProvider]] =
+    val id = Registry.Id.lift.carried(ref.provider)
+    generation.ai.find(_.id == id).toRight {
+      val switchedOff = generation.plugins.collectFirst {
+        case PluginSet.Entry(info, PluginSet.Status.Disabled)
+            if provided(info.id).contains(ref.provider) || info.id.plain == id.plain =>
+          ModelClients.Problem.SwitchedOff(ref, ModelClients.PluginName.lift.carried(info.id))
+      }
+      NonEmptyVector.one(
+        switchedOff.getOrElse(
+          ModelClients.Problem.Unknown(ref, generation.ai.map(entry => ModelRef.Provider.lift.carried(entry.id)))
+        )
+      )
+    }
+
+  private[models] def failure(failure: AiFailure): ModelClients.Failure = failure match
+    case AiFailure.Unset(setting)            => ModelClients.Failure.Unset(ModelClients.Setting.lift.carried(setting))
+    case AiFailure.Unusable(setting, reason) =>
+      ModelClients.Failure.Unusable(
+        ModelClients.Setting.lift.carried(setting),
+        ModelClients.Reason.lift.carried(reason)
+      )
+    case AiFailure.Unsupported(reason) => ModelClients.Failure.Unsupported(ModelClients.Reason.lift.carried(reason))
+    case AiFailure.Answered(url, status, said) =>
+      ModelClients.Failure.Answered(
+        ModelClients.Url.lift.carried(url),
+        ModelClients.Status.lift.carried(status),
+        ModelClients.Reason.lift.carried(said)
+      )
+    case AiFailure.Unreadable(url, reason) =>
+      ModelClients.Failure.Unreadable(ModelClients.Url.lift.carried(url), ModelClients.Reason.lift.carried(reason))
+    case AiFailure.Unreachable(url, reason) =>
+      ModelClients.Failure.Unreachable(ModelClients.Url.lift.carried(url), ModelClients.Reason.lift.carried(reason))
+    case AiFailure.Ungranted(url) => ModelClients.Failure.Ungranted(ModelClients.Url.lift.carried(url))
+    case AiFailure.Limited(_)     => ModelClients.Failure.Unsupported(ModelClients.Reason("a plan limit"))
+
+  private[models] def problem(ref: ModelRef, failure: AiFailure): ModelClients.Problem = failure match
+    case AiFailure.Limited(retryAfter) =>
+      ModelClients.Problem.Limited(ref, retryAfter.map(ModelClients.Seconds.lift.carried(_)))
+    case other @ (AiFailure.Unset(_) | AiFailure.Unusable(_, _) | AiFailure.Unsupported(_) |
+        AiFailure.Answered(_, _, _) | AiFailure.Unreadable(_, _) | AiFailure.Unreachable(_, _) |
+        AiFailure.Ungranted(_)) =>
+      ModelClients.Problem.Failed(ref, PluginModelClients.failure(other))
+
+  private def reach(reach: ModelClients.Reach): AiCheck.Reach = reach match
+    case ModelClients.Reach.Offline => AiCheck.Reach.Offline
+    case ModelClients.Reach.Online  => AiCheck.Reach.Online
+
+  private def check(found: AiCheck): ModelClients.Check =
+    ModelClients.Check(
+      ModelClients.Title.lift.carried(found.name),
+      found.level match
+        case AiCheck.Level.Ok   => ModelClients.Check.Level.Ok
+        case AiCheck.Level.Warn => ModelClients.Check.Level.Warn
+        case AiCheck.Level.Fail => ModelClients.Check.Level.Fail
+      ,
+      ModelClients.Title.lift.carried(found.detail)
+    )

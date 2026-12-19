@@ -83,6 +83,7 @@ import domain.automation.agents.generation.{
 }
 import domain.automation.data.MetaMirror
 import domain.automation.goals.{GoalControllers, GoalHandlers, GoalRecordService, GoalService}
+import domain.automation.models.{ModelClients, PluginModelClients}
 import domain.automation.subjects.{Approval, OpenWorkService, SubjectService}
 import domain.automation.worklists.{QueueControllers, QueueHandlers, QueueService}
 import domain.catalogue.checks.CatalogueChecks
@@ -466,7 +467,8 @@ final class Composition(
     val converterSupervisor: ConverterSupervisor = ConverterSupervisor.none,
     val ocrParallelism: OcrConfig.Parallelism = OcrConfig.Parallelism(1),
     private val collectionCallBudget: Duration = Duration.ofSeconds(60L),
-    val liveEvents: Option[Live[EventComponents]] = None
+    val liveEvents: Option[Live[EventComponents]] = None,
+    val modelListening: PluginModelClients.Listening = PluginModelClients.Listening.Remote
 ) extends SharedCapability:
   private lazy val remoteCovers: OpenLibrary.Fetch^ =
     val settings = openLibrarySettings
@@ -1035,6 +1037,7 @@ final class Composition(
   lazy val registeredGazetteers: RegisteredGazetteers =
     RegisteredGazetteers(plugins, pluginGuard, pluginHttp, gazetteer, gazetteerSettings.batch)
   lazy val eventCatalogues: CatalogueProviderHandlers = CatalogueProviderHandlers(plugins, pluginGuard, authorizer)
+  lazy val models: ModelClients = PluginModelClients(plugins, pluginGuard, pluginHttp, modelListening)
   lazy val gazetteerControllers: GazetteerControllers =
     new GazetteerControllers(gazetteer, gazetteerFiles, jobs, runner, gazetteerLimits, registeredGazetteers)
   lazy val gazetteerHandlers: GazetteerHandlers =
