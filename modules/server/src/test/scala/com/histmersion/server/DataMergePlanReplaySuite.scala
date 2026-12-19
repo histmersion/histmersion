@@ -1057,14 +1057,9 @@ final class DataMergePlanReplaySuite extends FunSuite:
             .replace("\"" + volume.getOrElse(fail("no volume measured")) + "\"", "\"VOLUME\"")
             .replace(entry(key = "database", field = "detail"), "histmersion_s6o_work_test")
           val storageStep = DataOracle.steps.filter(_.answer == "data/storage.txt")
-          val logRowsLarger = DataOracle
-            .block(storageStep(0), None)
-            .replace("\"name\" : \"articles\"", "\"name\" : \"ARTICLES\"")
-            .replace("\"name\" : \"log_events\"", "\"name\" : \"articles\"")
-            .replace("\"name\" : \"ARTICLES\"", "\"name\" : \"log_events\"")
           assertNoDiff(
-            recorded(kept, Map.empty) + "\n",
-            logRowsLarger,
+            tablesByName(recorded(kept, Map.empty)),
+            tablesByName(DataOracle.block(storageStep(0), None)),
             writeToString(DataOracle.field(storage, "tables"))
           )
         val historyReader = MergeHistory(transactor(home), StoredPlans())
@@ -1425,6 +1420,22 @@ final class DataMergePlanReplaySuite extends FunSuite:
           )
       }
     }
+
+  private def tablesByName(answer: String): String =
+    val report = DataOracle.json(answer)
+    val storage = DataOracle.field(report, "storage")
+    val byName = DataOracle.array(storage, "tables").sortBy(DataOracle.text(_, "name"))
+    def replaced(record: Json, name: String, value: Json): Json =
+      Json.Obj(JsonObject(record.asObject.fold(Vector.empty)(_.fields.toVector).map {
+        case (`name`, _) => name -> value
+        case field       => field
+      }))
+    val normal = replaced(
+      record = report,
+      name = "storage",
+      value = replaced(record = storage, name = "tables", value = Json.fromValues(byName))
+    )
+    OracleAnswer.laidOut(OracleAnswer.sorted(normal)) + "\n"
 
   private def recorded(body: String, names: Map[String, String]): String =
     val measured = Set(
