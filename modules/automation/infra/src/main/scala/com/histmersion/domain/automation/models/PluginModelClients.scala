@@ -136,7 +136,13 @@ object PluginModelClients:
   enum Listening derives CanEqual:
     case Loopback, Remote
 
-  final case class Runtimes(launcher: Processes, trees: Root, home: Root, bounds: GrantedAiRun.Bounds)
+  final case class Runtimes(
+      launcher: Processes,
+      trees: Root,
+      home: Root,
+      bounds: GrantedAiRun.Bounds,
+      codex: CodexHome
+  )
 
   private[models] def unbounded: ModelClients.Failure =
     ModelClients.Failure.Unset(ModelClients.Setting("plugin-host.runtimes"))

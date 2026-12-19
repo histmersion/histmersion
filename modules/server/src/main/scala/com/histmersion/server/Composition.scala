@@ -45,7 +45,7 @@ import api.research.articles.ArticleOperations
 import api.research.resolve.ResolveOperations
 import api.settings.SettingsOperations
 import api.settings.instance.{About, Info, InstanceOperations, UiConfig}
-import config.automation.{AgentStateConfig, GenerationConfig, ToolResultCapConfig}
+import config.automation.{AgentStateConfig, CodexRetentionConfig, GenerationConfig, ToolResultCapConfig}
 import config.catalogue.EventsConfig
 import config.data.StorageBudgetsConfig
 import config.library.OcrConfig
@@ -83,7 +83,7 @@ import domain.automation.agents.generation.{
 }
 import domain.automation.data.MetaMirror
 import domain.automation.goals.{GoalControllers, GoalHandlers, GoalRecordService, GoalService}
-import domain.automation.models.{ModelClients, PluginModelClients}
+import domain.automation.models.{CodexRetention, ModelClients, PluginModelClients}
 import domain.automation.subjects.{Approval, OpenWorkService, SubjectService}
 import domain.automation.worklists.{QueueControllers, QueueHandlers, QueueService}
 import domain.catalogue.checks.CatalogueChecks
@@ -1512,6 +1512,20 @@ object Composition:
           .settings(building.config.resolved)
           .left
           .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.agents.runtimes"))))
+      )(using Hot.Release.nothing, outbound)
+      .map(hot => Live.of(graph, hot))
+
+  def codexRetention(graph: Graph[Layers, Http^{}])(using outbound: Http^): Either[Problems, Live[CodexRetention]] =
+    graph
+      .node[CodexRetention](
+        Plan.Name("agents.codex-retention"),
+        Vector.empty,
+        Vector(Plan.Key("histmersion.agents.providers.codex"), Plan.Key("histmersion.plugin-host.tools.sqlite3"))
+      )(building =>
+        CodexRetentionConfig
+          .settings(building.config.resolved)
+          .left
+          .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.agents.providers.codex"))))
       )(using Hot.Release.nothing, outbound)
       .map(hot => Live.of(graph, hot))
 
