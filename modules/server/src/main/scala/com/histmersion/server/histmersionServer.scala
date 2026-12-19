@@ -19,9 +19,10 @@ import scala.jdk.CollectionConverters.*
     clock = Clock.systemUTC()
   )
   val exit = arguments match
-    case Seq("--self-check") => Serving.selfCheck(bundled)
-    case Seq()               => Serving.serve(context, bundled, Serving.Listening.untilStopped)
-    case _                   =>
-      Logger.root.error(s"unknown arguments: ${arguments.mkString(" ")}; only --self-check")
+    case Seq("--self-check")    => Serving.selfCheck(bundled)
+    case Seq("--correct-spans") => Serving.correctSpans(context, bundled)
+    case Seq()                  => Serving.serve(context, bundled, Serving.Listening.untilStopped)
+    case _                      =>
+      Logger.root.error(s"unknown arguments: ${arguments.mkString(" ")}; only --self-check or --correct-spans")
       ServerExit.Usage
   if exit != ServerExit.Stopped then System.exit(exit.code)

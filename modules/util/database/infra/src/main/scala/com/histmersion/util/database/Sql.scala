@@ -53,6 +53,15 @@ object Sql:
     catch
       case failure: SqlException =>
         StoredRefusal.within(failure) match
+          case Some(refused) if refused.historical =>
+            Left(
+              NonEmptyVector.one(
+                DatabaseProblem.UncorrectedSpan(
+                  table = Schema.Table.written(refused.table),
+                  column = Schema.Column.written(refused.column)
+                )
+              )
+            )
           case Some(refused) =>
             Left(
               NonEmptyVector.one(

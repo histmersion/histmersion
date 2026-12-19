@@ -68,16 +68,29 @@ final class ColumnSuite extends FunSuite:
       )
     }
 
-  test("an empty or year-0 range stored by hand is the stored-data problem"):
+  test("an empty range stored by hand is unreadable, a year-0 or out-of-bound one awaits the span correction"):
     withTable { database =>
       val written = database.transactor.write(
-        Right(sql"INSERT INTO stored (id, span) VALUES (1, 'empty'), (2, '[0,3)'), (3, NULL)".update.written)
+        Right(
+          sql"""INSERT INTO stored (id, span)
+                VALUES (1, 'empty'), (2, '[0,3)'), (3, NULL), (4, '[-14000001,-5)'), (5, '[-9,1)')""".update.written
+        )
       )
-      assertEquals(written, Right(3))
+      assertEquals(written, Right(5))
       def span(id: Int) = sql"SELECT span FROM stored WHERE id = $id".query[Period]
+      val uncorrected = Left(
+        NonEmptyVector.one(
+          DatabaseProblem.UncorrectedSpan(
+            table = Schema.Table.written("stored"),
+            column = Schema.Column.written("span")
+          )
+        )
+      )
       assertEquals(database.transactor.read(span(1).rows), unreadable("span"))
-      assertEquals(database.transactor.read(span(2).rows), unreadable("span"))
+      assertEquals(database.transactor.read(span(2).rows), uncorrected)
       assertEquals(database.transactor.read(span(3).rows), unreadable("span"))
+      assertEquals(database.transactor.read(span(4).rows), uncorrected)
+      assertEquals(database.transactor.read(span(5).rows), uncorrected)
       assertEquals(
         database.transactor.read(sql"SELECT span FROM stored WHERE id = 3".query[Option[Period]].rows),
         Right(Vector(None))

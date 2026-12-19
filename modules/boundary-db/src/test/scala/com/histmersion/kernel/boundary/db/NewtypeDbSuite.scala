@@ -20,7 +20,7 @@ final class NewtypeDbSuite extends FunSuite:
     val refusal = Position.parse(0L).left.getOrElse(fail("0 is not a position"))
     val wrapped = RuntimeException(
       "query failed",
-      IllegalStateException("row", StoredRefusal(table = "t", column = "c", refusal = refusal))
+      IllegalStateException("row", StoredRefusal(table = "t", column = "c", refusal = refusal, historical = false))
     )
     assertEquals(StoredRefusal.within(wrapped).map(_.refusal), Some(refusal))
     assertEquals(StoredRefusal.within(RuntimeException("other")), None)

@@ -41,6 +41,18 @@ object Sentence extends Newtype[String, Pure]:
       carry(s"a value stored in ${text(table)}.${text(column)} cannot be read; the data needs a repair")
     )
 
+  def uncorrected(table: Schema.Table, column: Schema.Column): WireProblem.Text =
+    WireProblem.Text.lift.carried(
+      carry(
+        s"a span stored in ${located(table, column)} has a year 0 or a year outside -10000000 to 1000000, " +
+          "which this version does not accept; run `histmersion-server --correct-spans` once, then retry"
+      )
+    )
+
+  private def located(table: Schema.Table, column: Schema.Column): String =
+    if text(column) == "?column?" || text(table) == "a computed value" then "the database"
+    else s"${text(table)}.${text(column)}"
+
   private def oneOf(known: Vector[Undecodable.Sent]): String =
     if known.isEmpty then "" else known.map(text).mkString(" (one of: ", ", ", ")")
 

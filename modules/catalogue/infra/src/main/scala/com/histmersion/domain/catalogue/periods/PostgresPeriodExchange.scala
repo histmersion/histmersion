@@ -66,9 +66,7 @@ final class PostgresPeriodExchange extends PeriodExchange.Repository:
           .fromTuple(value)
           .stored
           .left
-          .map(problem =>
-            NonEmptyVector.one(DatabaseProblem.Unreadable(table = Schema.Table("periods"), column = problem.column))
-          )
+          .map(problem => NonEmptyVector.one(problem.problem(Schema.Table("periods"))))
       )
       NonEmptyVector
         .from(decoded.flatMap(_.left.toOption.toVector.flatMap(_.toVector)))
@@ -90,9 +88,7 @@ final class PostgresPeriodExchange extends PeriodExchange.Repository:
             .fromTuple(row._1)
             .stored
             .left
-            .map(problem =>
-              NonEmptyVector.one(DatabaseProblem.Unreadable(table = Schema.Table("periods"), column = problem.column))
-            )
+            .map(problem => NonEmptyVector.one(problem.problem(Schema.Table("periods"))))
           by <- StoredCreator
             .read(row._2._4)
             .toRight(

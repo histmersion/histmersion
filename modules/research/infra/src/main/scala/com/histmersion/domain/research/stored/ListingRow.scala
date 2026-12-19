@@ -4,7 +4,6 @@ import com.augustnagro.magnum.{sql, Frag}
 import com.histmersion.domain.kernel.problem.{Problem, Problems}
 import com.histmersion.domain.kernel.time.Period
 import com.histmersion.domain.research.articles.{Article, Listing, Slug}
-import com.histmersion.kernel.boundary.db.PeriodDb
 import com.histmersion.util.database.{DatabaseProblem, Schema}
 import com.histmersion.util.nonempty.NonEmptyVector
 
@@ -22,7 +21,7 @@ final private[research] case class ListingRow(
     for
       classified <- Article.Kind.of(kind).toRight(ArticleRow.Malformed.Kind)
       span <- period.fold[Either[ArticleRow.Malformed, Option[Period]]](Right(None))(text =>
-        PeriodDb.period(text).map(Some(_)).toRight(ArticleRow.Malformed.Period)
+        ArticleRow.span(text).map(Some(_))
       )
     yield Listing.Row(
       slug = slug,
@@ -65,7 +64,5 @@ private[research] object ListingRow:
 
   def decoded(rows: Vector[ListingRow]): Either[Problems, Vector[Listing.Row]] =
     val read = rows.map(_.row)
-    val refused: Vector[Problem] = read.collect { case Left(malformed) =>
-      DatabaseProblem.Unreadable(table = Schema.Table("articles"), column = malformed.column)
-    }
+    val refused: Vector[Problem] = read.collect { case Left(malformed) => malformed.problem(Schema.Table("articles")) }
     NonEmptyVector.from(refused).toLeft(read.collect { case Right(row) => row })

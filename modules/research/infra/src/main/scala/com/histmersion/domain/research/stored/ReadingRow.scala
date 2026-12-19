@@ -4,8 +4,7 @@ import com.histmersion.domain.kernel.entity.Id
 import com.histmersion.domain.kernel.problem.{Problem, Problems}
 import com.histmersion.domain.kernel.time.Period
 import com.histmersion.domain.research.articles.{Article, Slug}
-import com.histmersion.kernel.boundary.db.PeriodDb
-import com.histmersion.util.database.{DatabaseProblem, Schema}
+import com.histmersion.util.database.Schema
 import com.histmersion.util.identity.Record
 import com.histmersion.util.nonempty.NonEmptyVector
 
@@ -17,9 +16,7 @@ final private[research] case class ReadingRow(
 ):
   def entry: Either[ArticleRow.Malformed, Article.Entry] =
     period
-      .fold[Either[ArticleRow.Malformed, Option[Period]]](Right(None))(text =>
-        PeriodDb.period(text).map(Some(_)).toRight(ArticleRow.Malformed.Period)
-      )
+      .fold[Either[ArticleRow.Malformed, Option[Period]]](Right(None))(text => ArticleRow.span(text).map(Some(_)))
       .map(span => Article.Entry(slug, uid, title, span))
 
 private[research] object ReadingRow:
@@ -30,7 +27,5 @@ private[research] object ReadingRow:
 
   def decoded(rows: Vector[ReadingRow]): Either[Problems, Vector[Article.Entry]] =
     val read = rows.map(_.entry)
-    val refused: Vector[Problem] = read.collect { case Left(malformed) =>
-      DatabaseProblem.Unreadable(table = Schema.Table("articles"), column = malformed.column)
-    }
+    val refused: Vector[Problem] = read.collect { case Left(malformed) => malformed.problem(Schema.Table("articles")) }
     NonEmptyVector.from(refused).toLeft(read.collect { case Right(entry) => entry })

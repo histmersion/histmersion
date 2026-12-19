@@ -34,6 +34,21 @@ final class SentenceSuite extends FunSuite:
       )
     )
 
+  test("a stored span this version refuses is a conflict naming its table, column and the correction"):
+    val problem = DatabaseProblem.UncorrectedSpan(Schema.Table("places"), Schema.Column("period"))
+    assertEquals(problem.outcome, Outcome.Conflict)
+    assertEquals(
+      ServerAnswers().wire(problem),
+      WireProblem(
+        WireProblem.Group("database"),
+        WireProblem.Case("UncorrectedSpan"),
+        WireProblem.Text(
+          "a span stored in places.period has a year 0 or a year outside -10000000 to 1000000, which this version " +
+            "does not accept; run `histmersion-server --correct-spans` once, then retry"
+        )
+      )
+    )
+
   test("an unavailable query role is classified without exposing its internal fault"):
     val problem = DatabaseProblem.QueryRoleUnavailable(
       DatabaseSettings.Login("histmersion_query"),
