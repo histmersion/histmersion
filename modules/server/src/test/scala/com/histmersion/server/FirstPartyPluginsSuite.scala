@@ -80,7 +80,8 @@ final class FirstPartyPluginsSuite extends FunSuite:
         Plugin.Info.Id("ai-local")
       )
     )
-    assertEquals(set.plugins.size, 27)
+    assertEquals(set.plugins.size, 28)
+    assertEquals(set.status(Plugin.Info.Id("hello-ai")), Some(PluginSet.Status.Disabled))
     assertEquals(set.ai.map(_.id).toSet, Set("anthropic", "openai", "local").map(Registry.Id.of))
     assertEquals(
       set.media.map(_.id).toSet,
