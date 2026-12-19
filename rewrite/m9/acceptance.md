@@ -24,7 +24,7 @@ Required CI means the checks required on `next`, not a successful documentation 
 | **S3** | Registry, generator and tool grants | met on `m9-s3e` for S3's share (§10), pending landing and required CI; the token issue (S7), the workflows' roles (S9–S11) and the answer schemas (S4) are their slices' | Workflow/agent/tool/tree equality; compiler canaries and token/grant/refusal contracts |
 | **S4** | HTTP AI plugins and host | met on `m9-s4c` for S4's share (§11, §11.1, §11.2), pending landing and required CI. Done: SPI generation 21, guarded host calls, the three HTTP plugins, the client port, the bounded loop and the guarded adapter. All 46 of 46 recorded requests are equal, and every outcome line but twelve worded failures (§6). Also done: the `hello-ai` third-party provider through the real factory, and the rollback, reload, credential and leak checks. Still with other slices: S6/S7 (chains and runs call the clients) and S9–S11 (answer schemas, `PluginAiRunSuite`) | Guarded generation calls, HTTP/testkit/third-party provider traces and native registration |
 | **S5** | CLI runtime plugins | S5's own share met on `m9-s5d` (§12, §12.1, §12.2): the three real plugins, the commands grant, the streamed process, the step adapter with its JVM smoke, the host's Codex home lock and retention, and the one strict-schema transform in plugin-api. Left to later slices: `ProbeRetrySuite`'s two claude-code blocks (S6 probe, S7 retries), the native smoke of a step (no surface runs a step before S7) | Three real plugins; fake executable streams/homes/tools/limits/cancel; native smoke |
-| **S6** | Models, allowances and plan pools | partly met on `m9-s6` (§13): the verified admission, the concurrent gate, windows, limits, allowances, prices and the chain's choice with their laws. Not yet: settings twins and repositories, the turn's bound and the gate around every call, plan pools, readings and refresh, the probe, wire and surface | Q2; chain/price/window/floor/refresh contracts, atomic admission and cache-off proofs |
+| **S6** | Models, allowances and plan pools | partly met on `m9-s6` and `m9-s6b` (§13, §13.1): the verified admission, the concurrent gate, windows, limits, allowances, prices and the chain's choice with their laws; the model settings twins and readers; the gate around one turn with its bound. Not yet: the caps a call claims and the composition's wiring, plan pools, readings and refresh, the probe, wire and surface | Q2; chain/price/window/floor/refresh contracts, atomic admission and cache-off proofs |
 | **S7** | Runs, steps and leases | notYet | Q3/Q5; lifecycle proof, durable replay/dry-run/restore/watchdog/concurrent lease contracts; S5's native smoke: a native server runs one scripted command-line step through the run operation (§12.2); the Codex home's retention pass moves off the step's thread into a supervised background job, so a step's answer is not delayed by the vacuum |
 | **S8** | Approvals | notYet | Q7; one claim/effect, blocking continuation, manual policy, crash/race/rollback and lifecycle proof |
 | **S9** | Library workflows and goal planning | notYet | Actual source/acquisition/goal writes, verified quotes, dry runs and plan effects |
@@ -1108,3 +1108,31 @@ Not yet, with their part:
   step.
 - S6d: the wire and surface (models, reset, allowance, quota, hold, floors, fallthrough, refresh, guard, doctor and
   probe) on REST, MCP and CLI, with their Markdown.
+
+### 13.1 Second part: the settings twins and the gate around a turn (branch `m9-s6b`, 2026-12-19)
+
+Stacked on `m9-s6` (`a5d6c982d4`). No provider was called and nothing was recorded again.
+
+- **automation-model**: `ModelSettings`, what is saved and what is in effect for a role or a target with its source
+  (saved over config; config's allowances first, the saved ones after, as master listed them); `ModelSettingsService`
+  with its `Implementation` and `InMemory`; `ModelSettings.Fallthrough`, master's comma list of roles.
+  `ReservingClient`, a `ModelClient` that reserves a turn's bound on the caps it is given before the call, refuses the
+  call unasked when one does not fit, and settles the reported use after it (a failed call without usage and a thrown
+  one settle the whole bound). The bound: the UTF-8 bytes sent plus a fixed overhead, plus the call's max tokens; in
+  USD the input at the dearest input rate. `ModelTurn.Request.sent`, the bytes a request sends.
+- **automation-infra**: `PostgresModelSettingsRepository` over `agent_role_chains`, `agent_role_fallthrough` and
+  `agent_allowances` (queries ordered with `COLLATE "C"`), `stored.StoredLimit` for master's `limits` JSON; a stored
+  allowance whose target or limits no longer read is kept as unreadable, so it blocks what it covers.
+- **automation-config**: `ModelSettingsConfig`, `agents.roles`, `agents.prices`, `agents.allowances` and
+  `agents.quota.fallthrough` into `ModelSettings.Defaults`.
+
+Evidence, local, uncached `testOnly`: server `InMemoryModelSettingsSuite` 5 and `PostgresModelSettingsSuite` 6 (the
+shared `ModelSettingsServiceContract` on both twins, plus master's stored shapes on Postgres), automation-config
+`ModelSettingsConfigSuite` 2, automation-model `ReservingClientSuite` 5 (two laws: the bound's arithmetic over
+generated prompts; a provider within its bound never settles more than was reserved), `ToolLoopSuite` 8.
+
+Not yet, with their part (S6c): which caps a call claims (the run's tokens and USD from S7's runs, `daily-usd`,
+`monthly-usd`, every allowance limit covering the model) and the composition that wraps every client in
+`ReservingClient`; the overhead's setting; the spends read back from `agent_steps` at start; the pick over the chain
+with each model's standing; a command-line runtime's step, which has no provider-enforceable bound (§6, question to
+the owner); then plan pools, readings and refresh, and the surface (S6d).
