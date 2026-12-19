@@ -92,11 +92,10 @@ final class ResearchExchange(
     }
 
   def metadata(scope: Bundle.Scope): Either[Problems, Carried.Metadata] = shared.readOnly {
-    articles.snapshot.map { snapshot =>
+    articles.changed(scope.since).map { snapshot =>
       val clocks = snapshot.articles.map(value => Bundle.Time.lift.carried(value.updated)) ++
-        snapshot.versions.map(_.mark.updated) ++ snapshot.aliases.map(value =>
-          Bundle.Time.lift.carried(value.createdAt)
-        )
+        snapshot.versions.map(_.mark.updated) ++ snapshot.aliases
+          .map(value => Bundle.Time.lift.carried(value.createdAt))
       Carried.Metadata(clocks.filter(at => Bundle.Time.newer(at, at, scope.since).nonEmpty).maxOption, None)
     }
   }
@@ -108,7 +107,7 @@ final class ResearchExchange(
       size: Bundle.PageSize
   ): Either[Problems, Bundle.Page] =
     shared.readOnly {
-      articles.snapshot.flatMap { snapshot =>
+      articles.changed(scope.since).flatMap { snapshot =>
         val rows =
           if entry == Kind.Article.entry then
             Some(

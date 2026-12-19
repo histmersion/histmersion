@@ -5,6 +5,7 @@ import domain.automation.goals.{GoalService, StoredGoal}
 import domain.automation.stored.{GoalLine, QueueLine}
 import domain.automation.subjects.{Goal, OpenWork, Subject}
 import domain.automation.worklists.{QueueItem, QueueService}
+import domain.kernel.entity.Id
 import domain.kernel.problem.Problems
 import kernel.Newtype
 import util.data.exchange.{
@@ -23,6 +24,7 @@ import util.data.exchange.{
 }
 import util.data.registry.Contribution
 import util.database.SharedTransactor
+import util.identity.Record
 import util.nonempty.NonEmptyVector
 
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString, JsonReaderException, JsonValueCodec}
@@ -45,27 +47,39 @@ final class AutomationExchange(
   def entries: Vector[Entry] = AutomationProtocol.contribution.carried
   private def aliases: Entry.Name = Entry.Name("entities/goal-aliases.ndjson")
 
-  private def linked(value: StoredGoal): Either[Problems, Vector[GoalLine.Link]] = traverse(value.links)(link =>
-    references
-      .uid(link.kind, link.ref)
-      .map(uid =>
-        GoalLine.Link(
-          link.kind.wire,
-          if link.kind == Goal.Link.Kind.QueueItem then uid.fold(link.ref)(value => Text.subject(value.toString))
-          else link.ref,
-          uid,
-          link.note,
-          link.createdAt
+  private def resolved(chosen: Vector[StoredGoal]): Either[Problems, Map[(Goal.Link.Kind, Subject), Id[Record]]] =
+    val links = chosen.flatMap(_.links)
+    Goal.Link.Kind.values.toVector.foldLeft[Either[Problems, Map[(Goal.Link.Kind, Subject), Id[Record]]]](
+      Right(Map.empty)
+    ) { (done, kind) =>
+      val refs = links.filter(_.kind == kind).map(_.ref).toSet
+      if refs.isEmpty then done
+      else
+        done.flatMap(found =>
+          references.uids(kind, refs).map(uids => found ++ uids.toVector.map(pair => (kind, pair._1) -> pair._2))
         )
-      )
-  )
+    }
+
+  private def linked(
+      value: StoredGoal,
+      uids: Map[(Goal.Link.Kind, Subject), Id[Record]]
+  ): Vector[GoalLine.Link] = value.links.map { link =>
+    val uid = uids.get((link.kind, link.ref))
+    GoalLine.Link(
+      link.kind.wire,
+      if link.kind == Goal.Link.Kind.QueueItem then uid.fold(link.ref)(value => Text.subject(value.toString))
+      else link.ref,
+      uid,
+      link.note,
+      link.createdAt
+    )
+  }
 
   def detached(request: MergePlanner.Request): Either[Problems, PlanRules.Detached] = shared.readOnly {
     for
       state <- goals.snapshot
-      linkedGoals <- traverse(state.goals)(value =>
-        linked(value).map(links => AutomationExchange.Captured.Goal(value, links))
-      )
+      uids <- resolved(state.goals)
+      linkedGoals = state.goals.map(value => AutomationExchange.Captured.Goal(value, linked(value, uids)))
       items <- queue.snapshot
     yield AutomationExchange.Captured(linkedGoals, items, state.aliases)
   }
@@ -108,29 +122,15 @@ final class AutomationExchange(
     shared.readOnly {
       if entry == Kind.Goal.entry then
         goals.snapshot.flatMap { state =>
-          traverse(state.goals.filter(value => Bundle.Time.newer(value, value.mark.updated, scope.since).nonEmpty)) {
-            value =>
-              traverse(value.links)(link =>
-                references
-                  .uid(link.kind, link.ref)
-                  .map(uid =>
-                    GoalLine.Link(
-                      link.kind.wire,
-                      if link.kind == Goal.Link.Kind.QueueItem then
-                        uid.fold(link.ref)(value => Text.subject(value.toString))
-                      else link.ref,
-                      uid,
-                      link.note,
-                      link.createdAt
-                    )
-                  )
-              ).map(links =>
-                value.mark.updated -> row(
-                  Text.cursor(value.mark.uid.toString),
-                  Text.payload(writeToString(GoalLine.of(value, links)))
-                )
+          val chosen = state.goals.filter(value => Bundle.Time.newer(value, value.mark.updated, scope.since).nonEmpty)
+          resolved(chosen).map(uids =>
+            chosen.map(value =>
+              value.mark.updated -> row(
+                Text.cursor(value.mark.uid.toString),
+                Text.payload(writeToString(GoalLine.of(value, linked(value, uids))))
               )
-          }
+            )
+          )
         }
       else if entry == Kind.QueueItem.entry then
         queue.snapshot.map(
