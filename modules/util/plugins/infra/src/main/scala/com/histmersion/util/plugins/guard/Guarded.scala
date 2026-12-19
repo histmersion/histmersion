@@ -180,7 +180,8 @@ object Guarded:
       Plugin.Info.Id("media-europeana") -> "com.histmersion.plugins.media.EuropeanaPlugin",
       Plugin.Info.Id("ai-anthropic") -> "com.histmersion.plugins.aihttp.AnthropicPlugin",
       Plugin.Info.Id("ai-openai") -> "com.histmersion.plugins.aihttp.OpenAiPlugin",
-      Plugin.Info.Id("ai-local") -> "com.histmersion.plugins.aihttp.LocalPlugin"
+      Plugin.Info.Id("ai-local") -> "com.histmersion.plugins.aihttp.LocalPlugin",
+      Plugin.Info.Id("ai-claude-code") -> "com.histmersion.plugins.aicli.ClaudeCodePlugin"
     ).exists((id, name) => id == info.id && provider.getName == name)
     if builtIn && provider.getClassLoader.eq(classOf[Plugin].getClassLoader) then Staged.Ownership.Host
     else Staged.Ownership.External
