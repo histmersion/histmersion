@@ -54,6 +54,7 @@ final class SettingsContractSuite extends FunSuite:
     "histmersion.cli.follow-failed-polls",
     "histmersion.periods.min-year",
     "histmersion.periods.max-year",
+    "histmersion.agents.providers.codex.vacuum-seconds",
     "histmersion.agents.runtimes.plugin-homepage",
     "histmersion.agents.runtimes.plugin-author",
     "histmersion.agents.runtimes.opencode-schema",

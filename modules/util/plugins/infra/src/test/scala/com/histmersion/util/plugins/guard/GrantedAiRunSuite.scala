@@ -16,8 +16,14 @@ final class GrantedAiRunSuite extends FunSuite:
 
   private val granted = Grants(Vector.empty, Vector.empty, Vector.empty, Vector.empty, commands = Vector(command))
 
+  private val homeKey = Settings.Key("agents.providers.zq.home")
+
   private def settings(program: String): Settings = new Settings:
-    def text(key: Settings.Key) = Right(Option.when(key == command)(Settings.Text.of(program)))
+    def text(key: Settings.Key) = Right(
+      Option
+        .when(key == command)(Settings.Text.of(program))
+        .orElse(Option.when(key == homeKey)(Settings.Text("/zq/home")))
+    )
     def texts(key: Settings.Key) = Right(Vector.empty)
     def number(key: Settings.Key) = Right(None)
     def flag(key: Settings.Key) = Right(None)
@@ -30,11 +36,18 @@ final class GrantedAiRunSuite extends FunSuite:
   private def launch(arguments: Vector[AiRun.Argument]): AiRun.Launch =
     AiRun.Launch(command, arguments, Vector.empty, AiRun.Launch.Input(""), Plugin.Failure.Seconds(5L))
 
-  private def lent[A](grants: Grants, program: String, seen: AtomicReference[Vector[(Tool, Vector[Argument])]])(
+  private def lent[A](
+      grants: Grants,
+      program: String,
+      seen: AtomicReference[Vector[(Tool, Vector[Argument])]],
+      homes: Vector[HeldHomes.Home] = Vector.empty,
+      free: AtomicReference[Vector[Boolean]] = AtomicReference(Vector.empty)
+  )(
       use: AiRun^ => A
   ): Either[Problems, A] =
     val processes = Processes.scripted { (tool, arguments) =>
       val _ = seen.updateAndGet(_ :+ (tool -> arguments))
+      homes.foreach(home => free.updateAndGet(_ :+ home.exclusively(()).isDefined))
       Right(Ran(ExitCode.Success, Content.utf8("answered\n")))
     }
     GrantedAiRun.lent(
@@ -43,10 +56,22 @@ final class GrantedAiRunSuite extends FunSuite:
       processes,
       Files.inMemory(Location.AgentHomes),
       Root("/home/zq"),
-      bounds
+      bounds,
+      HeldHomes.of(homes)
     )(
       use
     )
+
+  test("a launch whose paths fall in a held home holds the home's shared lock while it runs; others leave it free"):
+    val seen = AtomicReference(Vector.empty[(Tool, Vector[Argument])])
+    val home = HeldHomes.Home(Location.CodexSessions, Root("/zq/home"))
+    val free = AtomicReference(Vector.empty[Boolean])
+    val inside = launch(Vector(AiRun.Argument.At(AiRun.Path.Setting(homeKey))))
+    val apart = launch(Vector(AiRun.Argument.At(AiRun.Path.Work)))
+    val ran = lent(granted, "zq", seen, Vector(home), free)(run => (run.launch(inside), run.launch(apart)))
+    assert(ran.exists((first, second) => first.isRight && second.isRight), ran)
+    assertEquals(free.get(), Vector(false, true))
+    assertEquals(home.exclusively("tidied"), Some("tidied"))
 
   test("a command the grant does not list starts nothing"):
     val seen = AtomicReference(Vector.empty[(Tool, Vector[Argument])])
