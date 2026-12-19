@@ -86,7 +86,11 @@ final class SettingsContractSuite extends FunSuite:
     "histmersion.plugin-host.tools.calibredb.grace",
     "histmersion.plugin-host.tools.sqlite3.time",
     "histmersion.plugin-host.tools.sqlite3.output",
-    "histmersion.plugin-host.tools.sqlite3.grace"
+    "histmersion.plugin-host.tools.sqlite3.grace",
+    "histmersion.plugin-host.runtimes.output",
+    "histmersion.plugin-host.runtimes.diagnostics",
+    "histmersion.plugin-host.runtimes.drain",
+    "histmersion.plugin-host.runtimes.grace"
   )
 
   private val withoutDefault: List[String] = List("histmersion.db.url")

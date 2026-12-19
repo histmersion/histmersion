@@ -21,7 +21,7 @@ final class GrantedAiHttpSuite extends FunSuite:
     Vector.empty,
     Vector.empty,
     Vector(Grants.Extension.AiProviders),
-    Vector(endpoint)
+    endpoints = Vector(endpoint)
   )
   private val settings: Settings = new Settings:
     def text(key: Settings.Key) = Right(Option.when(key == endpoint)(Settings.Text("http://127.0.0.1:4321/zq")))
@@ -29,6 +29,7 @@ final class GrantedAiHttpSuite extends FunSuite:
     def number(key: Settings.Key) = Right(None)
     def flag(key: Settings.Key) = Right(None)
     def credential(key: Settings.Key) = Right(None)
+    def entries(key: Settings.Key) = Right(Vector.empty)
 
   private def keyring(held: Boolean): Keyring =
     val settled = Keyring(plugin)
