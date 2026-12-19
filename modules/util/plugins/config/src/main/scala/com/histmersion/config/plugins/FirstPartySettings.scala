@@ -9,6 +9,11 @@ import hearth.kindlings.sconfigderivation.ConfigWriter
 import org.ekrich.config.{Config, ConfigException, ConfigFactory}
 
 final case class FirstPartySettings(plugin: Plugin.Info.Id, paths: Vector[Plan.Key]):
+  def literal(path: String): Boolean =
+    val full = FirstPartySettings.prefix + path
+    paths.exists(declared => FirstPartySettings.covers(declared = FirstPartySettings.text(declared), changed = full)) &&
+    FirstPartySettings.literalKeys.exists(key => FirstPartySettings.text(key) == full)
+
   def fallback(root: Config): Config =
     paths.map(FirstPartySettings.text).foldLeft(ConfigFactory.empty) { (built, path) =>
       try
@@ -37,6 +42,13 @@ object FirstPartySettings:
 
   private def acquire: Vector[Plan.Key] = Vector(Plan.Key("histmersion.acquire"))
 
+  private def literalKeys: Vector[Plan.Key] = Vector(
+    Plan.Key("histmersion.acquire.core.api-key"),
+    Plan.Key("histmersion.agents.providers.anthropic.api-key"),
+    Plan.Key("histmersion.agents.providers.openai.api-key"),
+    Plan.Key("histmersion.agents.providers.local.api-key")
+  )
+
   private def all: Vector[FirstPartySettings] =
     Vector(
       Plugin.Info.Id("archive-org"),
@@ -46,6 +58,11 @@ object FirstPartySettings:
       Plugin.Info.Id("pmc"),
       Plugin.Info.Id("arxiv")
     ).map(FirstPartySettings(_, acquire)) ++
+      Vector(
+        FirstPartySettings(Plugin.Info.Id("ai-anthropic"), Vector(Plan.Key("histmersion.agents.providers.anthropic"))),
+        FirstPartySettings(Plugin.Info.Id("ai-openai"), Vector(Plan.Key("histmersion.agents.providers.openai"))),
+        FirstPartySettings(Plugin.Info.Id("ai-local"), Vector(Plan.Key("histmersion.agents.providers.local")))
+      ) ++
       Vector(
         FirstPartySettings(
           Plugin.Info.Id("events-gvp"),

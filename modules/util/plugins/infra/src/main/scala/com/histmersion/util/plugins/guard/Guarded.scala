@@ -4,6 +4,7 @@ package util.plugins.guard
 import domain.kernel.problem.{Problem as KernelProblem, Problems}
 import kernel.boundary.faults.Faults
 import plugin.api.{
+  AiProvider,
   EventCatalogue,
   GazetteerSource,
   Http,
@@ -73,6 +74,9 @@ final class Guarded(limit: Duration, clock: Clock, journal: ProviderCalled.Journ
 
   def media(contribution: Staged.Contribution[MediaCollection]): MediaCall =
     MediaCall(contribution, call(contribution.plugin))
+
+  def ai(contribution: Staged.Contribution[AiProvider]): AiCall =
+    AiCall(contribution, call(contribution.plugin))
 
   def mediaHttp[A](contribution: Staged.Contribution[MediaCollection], http: Http^)(
       use: Http^ => Either[Problems, A]
@@ -173,7 +177,10 @@ object Guarded:
       Plugin.Info.Id("media-pleiades") -> "com.histmersion.plugins.media.PleiadesPlugin",
       Plugin.Info.Id("media-opencontext") -> "com.histmersion.plugins.media.OpenContextPlugin",
       Plugin.Info.Id("media-smithsonian") -> "com.histmersion.plugins.media.SmithsonianPlugin",
-      Plugin.Info.Id("media-europeana") -> "com.histmersion.plugins.media.EuropeanaPlugin"
+      Plugin.Info.Id("media-europeana") -> "com.histmersion.plugins.media.EuropeanaPlugin",
+      Plugin.Info.Id("ai-anthropic") -> "com.histmersion.plugins.aihttp.AnthropicPlugin",
+      Plugin.Info.Id("ai-openai") -> "com.histmersion.plugins.aihttp.OpenAiPlugin",
+      Plugin.Info.Id("ai-local") -> "com.histmersion.plugins.aihttp.LocalPlugin"
     ).exists((id, name) => id == info.id && provider.getName == name)
     if builtIn && provider.getClassLoader.eq(classOf[Plugin].getClassLoader) then Staged.Ownership.Host
     else Staged.Ownership.External

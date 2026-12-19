@@ -4,6 +4,7 @@ package util.plugins
 import domain.kernel.problem.{Fault, Outcome, Problem as KernelProblem, Problems}
 import kernel.{Newtype, Secret}
 import plugin.api.{
+  AiProvider,
   Credential,
   EventCatalogue,
   GazetteerSource,
@@ -29,7 +30,8 @@ final case class PluginSet(
     catalogues: Vector[Staged.Contribution[EventCatalogue]] = Vector.empty,
     gazetteers: Vector[Staged.Contribution[GazetteerSource]] = Vector.empty,
     refiners: Vector[Staged.Contribution[SiteTypeRefiner]] = Vector.empty,
-    media: Vector[Staged.Contribution[MediaCollection]] = Vector.empty
+    media: Vector[Staged.Contribution[MediaCollection]] = Vector.empty,
+    ai: Vector[Staged.Contribution[AiProvider]] = Vector.empty
 ):
   def status(plugin: Plugin.Info.Id): Option[PluginSet.Status] = plugins.find(_.info.id == plugin).map(_.status)
 

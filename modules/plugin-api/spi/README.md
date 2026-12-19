@@ -61,3 +61,11 @@ preview parameters. Generation 18's record remains unchanged.
 Generation 20 adds `Plugin.Failure.Unreadable(reason)` for an individual upstream record that cannot be read.
 It retains the plugin's diagnostic through the guard, separate from an access refusal or a broken plugin.
 The host reports a fault and continues other records and targets. Previous generation records remain unchanged.
+
+Generation 21 adds AI providers over HTTP: `aiProviders` in the generation-scoped context (the `ai-providers`
+manifest grant), the `AiProvider` contract and its data records (`AiTurn` with its `Request`, `AiMessage`,
+`AiTool`, `AiUsage`, `AiStop`, `AiCapabilities`) and `AiFailure`, the SPI's own failure of a model call, with no
+kernel problem or upstream library type. A provider's `turn` borrows the host's `AiHttp` for one call: the host
+limits it to the plugin's granted endpoints, fills in hidden credentials as the request leaves, and answers every
+status for the provider to read. The host owns the tool loop, the answer's validation and every budget; a turn
+carries the usage and stop reason they settle from. Generation 20's record remains unchanged.

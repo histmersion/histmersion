@@ -1,0 +1,37 @@
+package com.histmersion
+package plugin.api
+
+import scala.language.experimental.safe
+
+/** Why a provider gives no turn. A value, never an exception: the host turns each case into its own problem, names the
+  * model beside it unless the provider's failures are verbatim, and pauses the run, except for [[Limited]], after which
+  * the chain's next model is asked.
+  */
+enum AiFailure derives CanEqual:
+  /** A setting the call needs is empty: the key the hosted API asks for. */
+  case Unset(setting: Settings.Key)
+
+  /** A setting cannot be used as it is written: a base URL that is no URL. */
+  case Unusable(setting: Settings.Key, reason: AiFailure.Reason)
+
+  /** The model cannot do what the step asks of it (an answer schema for a model without structured output). */
+  case Unsupported(reason: AiFailure.Reason)
+
+  /** The upstream answered with an error status; `said` is what it said, its error's message when it gave one. */
+  case Answered(url: Http.Url, status: AiHttp.Answer.Status, said: AiFailure.Reason)
+
+  /** The upstream answered, but not in the shape the provider reads. */
+  case Unreadable(url: Http.Url, reason: AiFailure.Reason)
+
+  /** No answer at all: no connection, a URL the host cannot send to, no answer within the call's time. */
+  case Unreachable(url: Http.Url, reason: AiFailure.Reason)
+
+  /** The URL is outside the plugin's granted endpoints: nothing was sent. */
+  case Ungranted(url: Http.Url)
+
+  /** The provider's plan reports its own usage limit; `retryAfter` is what it said, in seconds, when it said. */
+  case Limited(retryAfter: Option[Plugin.Failure.Seconds])
+
+object AiFailure:
+  type Reason = Reason.T
+  object Reason extends Plugin.Value[String]

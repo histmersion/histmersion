@@ -82,12 +82,15 @@ object GrantedHttp:
     val sameHost = next.host.isDefined && next.host == request.url.host
     Request(Method.Get, next, request.headers, if sameHost then request.hidden else Vector.empty, None)
 
-  private def plain(headers: Vector[Http.Header]): Vector[Header] =
+  private[guard] def plain(headers: Vector[Http.Header]): Vector[Header] =
     headers.collect { case Http.Header(name, Http.Header.Value.Plain(text)) =>
       Header(Header.Name.lift.rewrapped(name), Header.Value.lift.rewrapped(text))
     }
 
-  private def signed(headers: Vector[Http.Header], keyring: Keyring): Either[Plugin.Failure, Vector[Header.Hidden]] =
+  private[guard] def signed(
+      headers: Vector[Http.Header],
+      keyring: Keyring
+  ): Either[Plugin.Failure, Vector[Header.Hidden]] =
     val looked = headers.collect {
       case Http.Header(name, Http.Header.Value.Hidden(credential)) =>
         keyring

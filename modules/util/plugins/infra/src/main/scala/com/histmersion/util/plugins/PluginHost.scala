@@ -5,6 +5,7 @@ import domain.kernel.entity.IdSource
 import domain.kernel.problem.{Problem as KernelProblem, Problems}
 import kernel.Secret
 import plugin.api.{
+  AiProvider,
   Credential,
   EventCatalogue,
   GazetteerSource,
@@ -103,6 +104,7 @@ final class PluginHost(
           gazetteerIds = progress.resolution.accepted.flatMap(_.added.gazetteers.map(_.id)).toSet,
           refinerIds = progress.resolution.accepted.flatMap(_.added.refiners.map(_.id)).toSet,
           mediaIds = progress.resolution.accepted.flatMap(_.added.media.map(_.id)).toSet,
+          aiIds = progress.resolution.accepted.flatMap(_.added.ai.map(_.id)).toSet,
           ownership = found.ownership
         )
         registered = context.lend(lent => guarded.register(found, block.settings, lent))
@@ -113,7 +115,8 @@ final class PluginHost(
           context.eventCatalogues.staged,
           context.gazetteerSources.staged,
           context.siteTypeRefiners.staged,
-          context.mediaCollections.staged
+          context.mediaCollections.staged,
+          context.aiProviders.staged
         )
         _ <- registered
         asked <- block.asked
@@ -145,6 +148,7 @@ final class PluginHost(
       gazetteers = kept.flatMap(_.added.gazetteers),
       refiners = kept.flatMap(_.added.refiners),
       media = kept.flatMap(_.added.media),
+      ai = kept.flatMap(_.added.ai),
       notes = notes ++ progress.notes
     )
 
@@ -245,7 +249,8 @@ object PluginHost:
       catalogues: Vector[Staged.Contribution[EventCatalogue]],
       gazetteers: Vector[Staged.Contribution[GazetteerSource]],
       refiners: Vector[Staged.Contribution[SiteTypeRefiner]],
-      media: Vector[Staged.Contribution[MediaCollection]]
+      media: Vector[Staged.Contribution[MediaCollection]],
+      ai: Vector[Staged.Contribution[AiProvider]]
   ):
     def admissible(plugin: Plugin.Info.Id, earlier: Vector[Added]): Either[Problems, Unit] =
       val occupied = conflicts(added = vaults, earlier = earlier.flatMap(_.vaults)) ||
@@ -254,7 +259,8 @@ object PluginHost:
         conflicts(added = catalogues, earlier = earlier.flatMap(_.catalogues)) ||
         conflicts(added = gazetteers, earlier = earlier.flatMap(_.gazetteers)) ||
         conflicts(added = refiners, earlier = earlier.flatMap(_.refiners)) ||
-        conflicts(added = media, earlier = earlier.flatMap(_.media))
+        conflicts(added = media, earlier = earlier.flatMap(_.media)) ||
+        conflicts(added = ai, earlier = earlier.flatMap(_.ai))
       Either.cond(
         !occupied,
         (),
@@ -332,7 +338,8 @@ object PluginHost:
             previous.catalogues.filter(_.plugin == info.id),
             previous.gazetteers.filter(_.plugin == info.id),
             previous.refiners.filter(_.plugin == info.id),
-            previous.media.filter(_.plugin == info.id)
+            previous.media.filter(_.plugin == info.id),
+            previous.ai.filter(_.plugin == info.id)
           ),
           Map.empty,
           previous.credentials.filter((held, _) => held.plugin == info.id)

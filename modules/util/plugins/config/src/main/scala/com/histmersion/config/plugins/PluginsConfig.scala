@@ -3,7 +3,7 @@ package config.plugins
 
 import domain.kernel.problem.Problems
 import kernel.boundary.config.NewtypeConfig.given
-import plugin.api.{Files, Plugin, Processes}
+import plugin.api.{Files, Plugin, Processes, Settings}
 import util.http.Url
 import util.nonempty.NonEmptyVector
 import util.plugins.{Grants, PluginSet}
@@ -55,7 +55,8 @@ final class PluginsConfig private (root: Config, environment: Map[String, String
           roots <- PluginsConfig.listed[Files.Root](declared, "roots")
           tools <- PluginsConfig.listed[Processes.Tool](declared, "tools")
           extensions <- PluginsConfig.listed[Grants.Extension](declared, "registries")
-        yield Grants(hosts, roots, tools, extensions)
+          endpoints <- PluginsConfig.listed[Settings.Key](declared, "endpoints")
+        yield Grants(hosts, roots, tools, extensions, endpoints)
       read.toRight(unreadable)
     catch case _: ConfigException => Left(unreadable)
 

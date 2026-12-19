@@ -2,7 +2,7 @@ package com.histmersion
 package util.plugins
 
 import kernel.Newtype
-import plugin.api.{Files, Processes}
+import plugin.api.{Files, Processes, Settings}
 import util.http.Url
 
 import io.github.iltotore.iron.constraint.any.Pure
@@ -11,7 +11,8 @@ final case class Grants(
     hosts: Vector[Url.Host],
     roots: Vector[Files.Root],
     tools: Vector[Processes.Tool],
-    extensions: Vector[Grants.Extension]
+    extensions: Vector[Grants.Extension],
+    endpoints: Vector[Settings.Key] = Vector.empty
 ):
   def reaches(url: Url): Url.Coverage =
     url.host match
@@ -38,6 +39,7 @@ object Grants:
     val SiteTypeRefiners: Extension = Extension("site-type-refiners")
     val MediaCollections: Extension = Extension("media-collections")
     val SourceFetchers: Extension = Extension("source-fetchers")
+    val AiProviders: Extension = Extension("ai-providers")
 
   enum Lent derives CanEqual:
     case Granted, Withheld
