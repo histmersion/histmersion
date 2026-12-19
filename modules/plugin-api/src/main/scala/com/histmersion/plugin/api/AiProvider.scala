@@ -19,6 +19,21 @@ trait AiProvider:
     val _ = model
     Right(())
 
+  /** The models the upstream serves, for the person choosing one; empty when the provider cannot list them. The host
+    * lends `http` for this call only, as for a turn; a provider that lists from its own settings sends nothing.
+    */
+  def models(http: AiHttp^): Either[AiFailure, Vector[AiTurn.Request.Model]] =
+    val _ = http
+    Right(Vector.empty)
+
+  /** What the provider finds when it checks itself for `agent doctor`, one entry per check, in the order to show them.
+    * Under [[AiCheck.Reach.Offline]] it sends nothing; under `Online` it may ask the upstream through `http`. A detail
+    * never shows a credential.
+    */
+  def doctor(reach: AiCheck.Reach, http: AiHttp^): Vector[AiCheck] =
+    val _ = (reach, http)
+    Vector.empty
+
   /** One model call. The host lends `http` for this call only, limited to the plugin's granted endpoints; it answers an
     * HTTP error status as a response for the provider to read. The provider's plan reporting its own limit is
     * [[AiFailure.Limited]]: the host asks the chain's next model meanwhile.

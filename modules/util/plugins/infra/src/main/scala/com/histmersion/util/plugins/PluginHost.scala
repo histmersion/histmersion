@@ -116,7 +116,8 @@ final class PluginHost(
           context.gazetteerSources.staged,
           context.siteTypeRefiners.staged,
           context.mediaCollections.staged,
-          context.aiProviders.staged
+          context.aiProviders.staged,
+          Some(PluginSet.Access(granted, block.settings))
         )
         _ <- registered
         asked <- block.asked
@@ -149,6 +150,7 @@ final class PluginHost(
       refiners = kept.flatMap(_.added.refiners),
       media = kept.flatMap(_.added.media),
       ai = kept.flatMap(_.added.ai),
+      access = kept.flatMap(candidate => candidate.added.access.map(candidate.info.id -> _)).toMap,
       notes = notes ++ progress.notes
     )
 
@@ -250,7 +252,8 @@ object PluginHost:
       gazetteers: Vector[Staged.Contribution[GazetteerSource]],
       refiners: Vector[Staged.Contribution[SiteTypeRefiner]],
       media: Vector[Staged.Contribution[MediaCollection]],
-      ai: Vector[Staged.Contribution[AiProvider]]
+      ai: Vector[Staged.Contribution[AiProvider]],
+      access: Option[PluginSet.Access]
   ):
     def admissible(plugin: Plugin.Info.Id, earlier: Vector[Added]): Either[Problems, Unit] =
       val occupied = conflicts(added = vaults, earlier = earlier.flatMap(_.vaults)) ||
@@ -339,7 +342,8 @@ object PluginHost:
             previous.gazetteers.filter(_.plugin == info.id),
             previous.refiners.filter(_.plugin == info.id),
             previous.media.filter(_.plugin == info.id),
-            previous.ai.filter(_.plugin == info.id)
+            previous.ai.filter(_.plugin == info.id),
+            previous.access.get(info.id)
           ),
           Map.empty,
           previous.credentials.filter((held, _) => held.plugin == info.id)

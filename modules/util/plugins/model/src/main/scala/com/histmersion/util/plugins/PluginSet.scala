@@ -31,7 +31,8 @@ final case class PluginSet(
     gazetteers: Vector[Staged.Contribution[GazetteerSource]] = Vector.empty,
     refiners: Vector[Staged.Contribution[SiteTypeRefiner]] = Vector.empty,
     media: Vector[Staged.Contribution[MediaCollection]] = Vector.empty,
-    ai: Vector[Staged.Contribution[AiProvider]] = Vector.empty
+    ai: Vector[Staged.Contribution[AiProvider]] = Vector.empty,
+    access: Map[Plugin.Info.Id, PluginSet.Access] = Map.empty
 ):
   def status(plugin: Plugin.Info.Id): Option[PluginSet.Status] = plugins.find(_.info.id == plugin).map(_.status)
 
@@ -45,6 +46,8 @@ object PluginSet:
   def empty: PluginSet = PluginSet(Vector.empty, Vector.empty, Vector.empty, Map.empty, Vector.empty)
 
   final case class Entry(info: Plugin.Info, status: Status) derives CanEqual
+
+  final case class Access(grants: Grants, settings: Settings)
 
   enum Status derives CanEqual:
     case Registered
