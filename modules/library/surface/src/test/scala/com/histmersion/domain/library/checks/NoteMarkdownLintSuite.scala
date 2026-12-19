@@ -1,14 +1,17 @@
-package com.histmersion.domain.library.checks
+package com.histmersion
+package domain.library.checks
 
-import com.histmersion.domain.kernel.creator.Creator
-import com.histmersion.domain.kernel.entity.Id
-import com.histmersion.domain.library.Citekey
-import com.histmersion.domain.library.checks.Check.{Detail, Item, Rule, Suggestions}
-import com.histmersion.domain.library.formatting.{Format, MarkdownParser}
-import com.histmersion.domain.library.sources.Source
-import com.histmersion.util.identity.{Origin, Record}
-import java.time.{Clock, Instant, ZoneOffset}
+import domain.kernel.creator.Creator
+import domain.kernel.entity.Id
+import domain.library.Citekey
+import domain.library.checks.Check.{Detail, Item, Rule, Suggestions}
+import domain.library.formatting.{Format, MarkdownParser}
+import domain.library.sources.Source
+import util.identity.{Origin, Record}
+
 import munit.FunSuite
+
+import java.time.{Clock, Instant, ZoneOffset}
 
 final class NoteMarkdownLintSuite extends FunSuite:
   private def clock: Clock = Clock.fixed(Instant.parse("2026-12-05T10:00:00Z"), ZoneOffset.UTC)
