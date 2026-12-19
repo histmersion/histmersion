@@ -4339,3 +4339,22 @@ The other cross-read directions need master's own server: next's bundle and back
 and data check over a next-written database. They need a built master worktree run against scratch `*_test` copies;
 master's backup restored by next needs a master-written dump, which the oracle masks (`data/backup.txt`) and does not
 keep. Not started here (see the end of this section).
+
+Not done, with the reason:
+
+- **The 24 basemap rows of `data-tree.txt`**: master wrote them with `fake://` layer sources; next refuses every
+  non-HTTPS source (its outbound policy; `combined-tree/README.md` in util-basemap-infra's tests). `BasemapTreeOracleSuite` replays master's
+  workload with HTTPS sources and matches master's own HTTPS run file for file (`https-manifest.tsv`); its tree differs
+  from `data-tree.txt` only in the two `remote.json` files, which record the source URL (47 → 61 and 65 → 79 bytes:
+  `https://pmtiles.test/` is 14 bytes longer than `fake://`). Crediting the rows in the server ledger still needs that
+  run reachable from the server tests (they cannot read util-basemap-infra's test resources).
+- **CLI drives**: no M8 frozen answer is CLI output (§68); driving the CLI against the harness needs the test edge
+  `server` → `cli`, an owner decision (§68's proposed rule change).
+- **Next's bundle and backup read by master, master's reads over a next-written database, master's backup restored by
+  next**: need master's server. The installed binary is the owner's live service; running it against scratch copies
+  means isolating every path and the database through the environment, and building a master worktree instead costs a
+  full master build. Neither was started.
+- **Cache-off proofs, restored-density read/write/file equivalence and the live-density budgets**: need the restorable
+  anonymised backup at live density, which does not exist yet (no anonymised copy of the live data is on the machine;
+  82 GiB of disk are free, so a restore fits once one is made). Making one is an owner decision: what is anonymised and
+  how.
