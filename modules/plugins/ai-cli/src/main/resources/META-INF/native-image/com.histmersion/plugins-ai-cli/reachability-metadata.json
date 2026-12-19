@@ -1,6 +1,8 @@
 {
   "reflection": [
-    { "type": "com.histmersion.plugins.aicli.ClaudeCodePlugin", "methods": [{ "name": "<init>", "parameterTypes": [] }] }
+    { "type": "com.histmersion.plugins.aicli.ClaudeCodePlugin", "methods": [{ "name": "<init>", "parameterTypes": [] }] },
+    { "type": "com.histmersion.plugins.aicli.CodexPlugin", "methods": [{ "name": "<init>", "parameterTypes": [] }] },
+    { "type": "com.histmersion.plugins.aicli.OpencodePlugin", "methods": [{ "name": "<init>", "parameterTypes": [] }] }
   ],
   "resources": [
     { "glob": "META-INF/histmersion/**" },

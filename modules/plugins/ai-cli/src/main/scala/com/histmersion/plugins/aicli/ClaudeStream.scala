@@ -49,10 +49,10 @@ object ClaudeStream:
       read.mcp
     )
 
-  private def field(json: Json, names: String*): Option[Json] =
+  private[aicli] def field(json: Json, names: String*): Option[Json] =
     names.foldLeft(Option(json))((found, name) => found.flatMap(_.asObject).flatMap(_(name)))
 
-  private def text(json: Json, names: String*): Option[String] = field(json, names*).flatMap(_.asString)
+  private[aicli] def text(json: Json, names: String*): Option[String] = field(json, names*).flatMap(_.asString)
 
   private def tokens(json: Json, keys: String*): Long =
     keys.iterator.flatMap(key => field(json, key).flatMap(_.asLong)).nextOption().getOrElse(0L)
