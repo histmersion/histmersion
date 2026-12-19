@@ -3,6 +3,7 @@ package domain.automation.models
 
 import domain.automation.agents.{AgentTool, ToolName}
 import domain.kernel.problem.Problems
+import util.nonempty.NonEmptyVector
 
 import munit.FunSuite
 
@@ -181,3 +182,62 @@ final class ToolLoopSuite extends FunSuite:
       ToolLoop(step(2), runner, ToolLoop.Decider.never).run(failing).left.map(_.toVector),
       Left(Vector(ModelClients.Problem.Limited(ModelRef(ModelRef.Provider("p"), ModelRef.Model("m")), None)))
     )
+
+  private def whole = ModelStep(Some(ModelStep.Role("probe")), Vector(ToolName("search")), Vector.empty, None, None)
+
+  final private class Stepped(answer: ModelStep.Ran) extends StepClient:
+    private val sent: AtomicReference[Vector[ModelStep.Request]] = AtomicReference(Vector.empty[ModelStep.Request])
+    def asked: Vector[ModelStep.Request] = sent.get()
+    def ref: ModelRef = ModelRef(ModelRef.Provider("runtime"), ModelRef.Model("m"))
+    def features: Set[ModelClient.Feature] = Set.empty
+    def turn(request: ModelTurn.Request): Either[Problems, ModelTurn] =
+      val _ = request
+      Left(NonEmptyVector.one(ModelClients.Problem.Limited(ref, None)))
+    def step(request: ModelStep.Request): Either[Problems, ModelStep.Ran] =
+      val _ = sent.updateAndGet(_ :+ request)
+      Right(answer)
+
+  test("a command-line runtime runs the whole step once: its tool calls, answer, usage and models become the result"):
+    val searched = call(Message.Call.Id("c1"), ToolName("search"))
+    val client = Stepped(
+      ModelStep.Ran(
+        history = Vector(
+          Message.Assistant(Message.Text(""), Vector(searched)),
+          Message.ToolResult(searched.id, searched.tool, Message.Text("found")),
+          Message.Assistant(Message.Text("{}"), Vector.empty)
+        ),
+        answer = Some(Message.Text("{}")),
+        said = Some(Message.Text("Done.")),
+        finish = ModelStep.Finish.Answered,
+        turns = ToolLoop.Iteration(2),
+        calls = Vector(ToolLoop.Call(ModelTurn.ServedBy("served"), usage(Usage.Tokens(7L)))),
+        usage = usage(Usage.Tokens(7L))
+      )
+    )
+    val result =
+      ToolLoop(step(3), runner, ToolLoop.Decider.never).run(client, whole).fold(p => fail(p.toString), identity)
+    assertEquals(result.answer, Right("{}"))
+    assertEquals(result.finish, ToolLoop.Finish.Answered)
+    assertEquals(result.iterations, ToolLoop.Iteration(2))
+    assertEquals(result.ran, Vector(ToolLoop.Ran(searched, ToolLoop.Iteration(1), Message.Text("found"))))
+    assertEquals(result.servedBy, Vector(ModelTurn.ServedBy("served")))
+    assertEquals(result.history.headOption, Some(Message.User(Message.Text("ask"))))
+    assertEquals(client.asked.map(asked => (asked.offered, asked.step)), Vector((Vector(ToolName("search")), whole)))
+
+  test("a runtime's failed step keeps its reason as the finish, and the answer is not decoded"):
+    val reason = ToolLoop.Reason("claude -p exited 1 without a result")
+    val client = Stepped(
+      ModelStep.Ran(
+        Vector.empty,
+        answer = None,
+        said = None,
+        ModelStep.Finish.Failed(reason),
+        ToolLoop.Iteration(1),
+        Vector.empty,
+        usage(Usage.Tokens.none)
+      )
+    )
+    val result =
+      ToolLoop(step(3), runner, ToolLoop.Decider.never).run(client, whole).fold(p => fail(p.toString), identity)
+    assertEquals(result.finish, ToolLoop.Finish.Forced(reason))
+    assert(result.answer.isLeft, result.answer.toString)
