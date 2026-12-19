@@ -67,6 +67,9 @@ object ModelClients:
     case Unreadable(url: Url, reason: Reason)
     case Unreachable(url: Url, reason: Reason)
     case Ungranted(url: Url)
+    case UngrantedCommand(setting: Setting)
+    case Unlaunched(setting: Setting, reason: Reason)
+    case Overran(setting: Setting, seconds: Seconds)
 
   enum Problem extends KernelProblem derives CanEqual:
     case Unknown(ref: ModelRef, known: Vector[ModelRef.Provider])
@@ -75,15 +78,17 @@ object ModelClients:
     case Failed(ref: ModelRef, failure: Failure)
     case Unready(ref: ModelRef, failure: Failure)
     case Limited(ref: ModelRef, retryAfter: Option[Seconds])
+    case LimitedUntil(ref: ModelRef, resetsAt: Seconds)
     case Unlisted(provider: ModelRef.Provider, failure: Failure)
 
     def outcome: Outcome = this match
       case Unknown(_, _)                                                                 => Outcome.Usage
       case Unlisted(_, _)                                                                => Outcome.Unavailable
       case SwitchedOff(_, _) | PlanOutsideLoopback(_)                                    => Outcome.Refused
-      case Limited(_, _)                                                                 => Outcome.Unavailable
+      case Limited(_, _) | LimitedUntil(_, _)                                            => Outcome.Unavailable
       case Unready(_, _)                                                                 => Outcome.Usage
       case Failed(_, Failure.Unset(_) | Failure.Unusable(_, _) | Failure.Unsupported(_)) => Outcome.Usage
-      case Failed(_, Failure.Ungranted(_))                                               => Outcome.Refused
-      case Failed(_, Failure.Unreachable(_, _))                                          => Outcome.Unreachable
+      case Failed(_, Failure.Ungranted(_) | Failure.UngrantedCommand(_))                 => Outcome.Refused
+      case Failed(_, Failure.Unreachable(_, _) | Failure.Unlaunched(_, _))               => Outcome.Unreachable
+      case Failed(_, Failure.Overran(_, _))                                              => Outcome.Unavailable
       case Failed(_, Failure.Answered(_, _, _) | Failure.Unreadable(_, _))               => Outcome.Fault
