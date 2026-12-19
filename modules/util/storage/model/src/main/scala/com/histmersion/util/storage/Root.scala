@@ -21,6 +21,11 @@ object Root extends Newtype[String, Pure]:
     private[storage] def text: String = unwrap(root)
     def specified: Option[Root] = Option.when(unwrap(root).trim.nonEmpty)(root)
     def orElse(fallback: Root): Root = if unwrap(root).trim.isEmpty then fallback else root
+    def expandedAt(home: Root): Root =
+      val raw = unwrap(root)
+      if raw == "~" then home
+      else if raw.startsWith("~/") then Key.parsed(raw.drop(2)).toOption.fold(home)(below => home / below)
+      else root
     def /(key: Key): Root = carry(Path.of(unwrap(root)).resolve(key.text).toString)
     def placing(inner: Root): Placement =
       if Path.of(unwrap(inner)).toAbsolutePath.normalize.startsWith(Path.of(unwrap(root)).toAbsolutePath.normalize)
