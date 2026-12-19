@@ -8,6 +8,7 @@ import domain.kernel.problem.Problems
 
 import hearth.kindlings.optics.syntax.*
 
+import scala.annotation.tailrec
 import scala.util.matching.Regex
 
 object Geocoding:
@@ -39,27 +40,72 @@ object Geocoding:
       at: Option[Place.Period],
       placeholderMin: Geocode.PlaceholderMin
   )(using ReadTx): Either[Problems, Option[Resolution]] =
-    Right(
-      Geocode
-        .attempts(name)
-        .iterator
-        .flatMap(a =>
-          attempt(repository, Resolution.Asked.lifted(Attempt.Name.rawOf(name).trim), a, hint, at, placeholderMin)
-        )
-        .nextOption()
-        .flatten
-    )
+    Right(remembering(repository, Remembered.empty, name, hint, at, placeholderMin).resolution)
 
-  private def attempt(
+  final case class Remembered(candidates: Map[(Geocode.Key, Option[Place.Id]), Vector[Candidate]])
+
+  object Remembered:
+    def empty: Remembered = Remembered(Map.empty)
+
+    def prefetched(
+        repository: GazetteerService.Repository,
+        asked: Vector[(Attempt.Name, Option[Place.Period])],
+        min: Geocode.PlaceholderMin
+    )(using ReadTx): Either[Problems, Remembered] =
+      val attempts = asked.flatMap(named => Geocode.attempts(named._1).map(_ -> named._2))
+      val keys = attempts.flatMap(attempt =>
+        attempt._1.key +: attempt._1.within.map(in => Geocode.key(Attempt.Within.rawOf(in))).toVector
+      )
+      for
+        plain <- repository.geocodeCandidatesOf(keys.toSet)
+        pairs = attempts.flatMap(attempt =>
+          attempt._1.within.toVector.flatMap { in =>
+            val around = plain
+              .getOrElse(Geocode.key(Attempt.Within.rawOf(in)), Vector.empty)
+              .toList
+              .filter(c => Geocode.Candidate.Dimension.rawOf(c.dimension) == 2)
+            Geocode.rank(around, KindHint.Region, attempt._2, min).headOption.map(w => (attempt._1.key, w.id))
+          }
+        )
+        inside <- repository.geocodeCandidatesWithin(pairs.toSet)
+      yield
+        val unbounded = plain.foldLeft(Map.empty[(Geocode.Key, Option[Place.Id]), Vector[Candidate]])((known, pair) =>
+          known.updated((pair._1, None), pair._2)
+        )
+        Remembered(inside.foldLeft(unbounded)((known, pair) => known.updated((pair._1._1, Some(pair._1._2)), pair._2)))
+
+  final case class Resolved(resolution: Option[Resolution], remembered: Remembered)
+
+  def remembering(
       repository: GazetteerService.Repository,
-      asked: Resolution.Asked,
-      a: Attempt,
+      remembered: Remembered,
+      name: Attempt.Name,
       hint: KindHint,
       at: Option[Place.Period],
       min: Geocode.PlaceholderMin
-  )(using ReadTx): Iterator[Option[Resolution]] =
-    val h = if a.approx.exists(_.isOnlyWithin) then KindHint.Region else hint
-    chosen(repository, asked, a, h, at, min).map(toward(repository, _, a)).iterator
+  )(using ReadTx): Resolved =
+    val asked = Resolution.Asked.lifted(Attempt.Name.rawOf(name).trim)
+    @tailrec def loop(attempts: List[Attempt], known: Remembered): Resolved = attempts match
+      case Nil       => Resolved(None, known)
+      case a :: rest =>
+        val h = if a.approx.exists(_.isOnlyWithin) then KindHint.Region else hint
+        val picked = chosen(repository, asked, a, h, at, min, known)
+        picked.resolution match
+          case Some(found) => Resolved(toward(repository, found, a), picked.remembered)
+          case None        => loop(rest, picked.remembered)
+    loop(Geocode.attempts(name).toList, remembered)
+
+  private def candidatesOf(
+      repository: GazetteerService.Repository,
+      key: Geocode.Key,
+      within: Option[Place.Id],
+      known: Remembered
+  )(using ReadTx): (Vector[Candidate], Remembered) =
+    known.candidates.get((key, within)) match
+      case Some(found) => (found, known)
+      case None        =>
+        val found = repository.geocodeCandidates(key, within).getOrElse(Vector.empty)
+        (found, Remembered(known.candidates.updated((key, within), found)))
 
   private def toward(repository: GazetteerService.Repository, r: Resolution, a: Attempt)(using
       ReadTx
@@ -81,30 +127,21 @@ object Geocoding:
       a: Attempt,
       h: KindHint,
       at: Option[Place.Period],
-      min: Geocode.PlaceholderMin
-  )(using ReadTx): Option[Resolution] =
+      min: Geocode.PlaceholderMin,
+      known: Remembered
+  )(using ReadTx): Resolved =
     a.within match
       case None =>
-        Geocode.choose(
-          asked,
-          a,
-          Geocode.rank(repository.geocodeCandidates(a.key, None).getOrElse(Vector.empty).toList, h, at, min),
-          min
-        )
+        val (found, next) = candidatesOf(repository, a.key, None, known)
+        Resolved(Geocode.choose(asked, a, Geocode.rank(found.toList, h, at, min), min), next)
       case Some(in) =>
-        val within = repository
-          .geocodeCandidates(Geocode.key(Attempt.Within.rawOf(in)), None)
-          .getOrElse(Vector.empty)
-          .toList
-          .filter(c => Geocode.Candidate.Dimension.rawOf(c.dimension) == 2)
-        Geocode.rank(within, KindHint.Region, at, min).headOption.flatMap { w =>
-          Geocode.choose(
-            asked,
-            a,
-            Geocode.rank(repository.geocodeCandidates(a.key, Some(w.id)).getOrElse(Vector.empty).toList, h, at, min),
-            min
-          )
-        }
+        val (around, next) = candidatesOf(repository, Geocode.key(Attempt.Within.rawOf(in)), None, known)
+        val within = around.toList.filter(c => Geocode.Candidate.Dimension.rawOf(c.dimension) == 2)
+        Geocode.rank(within, KindHint.Region, at, min).headOption match
+          case None    => Resolved(None, next)
+          case Some(w) =>
+            val (found, last) = candidatesOf(repository, a.key, Some(w.id), next)
+            Resolved(Geocode.choose(asked, a, Geocode.rank(found.toList, h, at, min), min), last)
 
   def inMemoryResolve(
       state: CatalogueState,

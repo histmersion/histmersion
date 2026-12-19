@@ -45,11 +45,6 @@ object FindingCheckService:
       clock: Clock
   ): FindingCheckService = Implementation(transactor, repository, gazetteer, settings, clock)
 
-  private def traversed[A, B](values: Vector[A])(step: A => Either[Problems, Option[B]]): Either[Problems, Vector[B]] =
-    values.foldLeft[Either[Problems, Vector[B]]](Right(Vector.empty)) { (done, value) =>
-      done.flatMap(found => step(value).map(found ++ _))
-    }
-
   final private class Implementation(
       transactor: Transactor,
       repository: Repository,
@@ -57,26 +52,56 @@ object FindingCheckService:
       settings: FindingCheck.Settings,
       clock: Clock
   ) extends FindingCheckService:
-    private def resolved(name: FindingCheck.Name, hint: Geocode.KindHint, at: Option[Place.Period])(using
-        ReadTx
-    ): Either[Problems, Option[Geocode.Resolution]] =
-      Geocoding.resolve(gazetteer, FindingCheck.Name.asked(name), hint, at, settings.placeholderMin)
+
+    private def remembered(
+        name: FindingCheck.Name,
+        at: Option[Place.Period],
+        known: Geocoding.Remembered,
+        hint: Geocode.KindHint
+    )(using ReadTx): Geocoding.Resolved =
+      Geocoding.remembering(gazetteer, known, FindingCheck.Name.asked(name), hint, at, settings.placeholderMin)
 
     private def movesIn(using ReadTx): Either[Problems, Vector[FindingCheck.Move]] =
-      repository.legacyPoints.flatMap(points =>
-        traversed(points)(located =>
-          resolved(located.name, Geocode.KindHint.Unknown, located.period)
-            .map(_.map(FindingCheck.Move(located, _)).filter(_.worthMoving(settings.repairKm)))
+      @tailrec def loop(
+          rest: List[FindingCheck.Located],
+          known: Geocoding.Remembered,
+          moves: Vector[FindingCheck.Move]
+      ): Vector[FindingCheck.Move] = rest match
+        case Nil             => moves
+        case located :: tail =>
+          val found = remembered(located.name, located.period, known, Geocode.KindHint.Unknown)
+          loop(
+            tail,
+            found.remembered,
+            moves ++ found.resolution.map(FindingCheck.Move(located, _)).filter(_.worthMoving(settings.repairKm))
+          )
+      for
+        points <- repository.legacyPoints
+        known <- Geocoding.Remembered.prefetched(
+          gazetteer,
+          points.map(point => FindingCheck.Name.asked(point.name) -> point.period),
+          settings.placeholderMin
         )
-      )
+      yield loop(points.toList, known, Vector.empty)
 
     private def placementsIn(using ReadTx): Either[Problems, Vector[FindingCheck.Placement]] =
-      repository.unplaced.flatMap(named =>
-        traversed(named)(finding =>
-          resolved(finding.name, Geocode.KindHint.Unknown, finding.period)
-            .map(_.map(FindingCheck.Placement(finding, _)))
+      @tailrec def loop(
+          rest: List[FindingCheck.Named],
+          known: Geocoding.Remembered,
+          placements: Vector[FindingCheck.Placement]
+      ): Vector[FindingCheck.Placement] = rest match
+        case Nil             => placements
+        case finding :: tail =>
+          val found = remembered(finding.name, finding.period, known, Geocode.KindHint.Unknown)
+          loop(tail, found.remembered, placements ++ found.resolution.map(FindingCheck.Placement(finding, _)))
+      for
+        named <- repository.unplaced
+        known <- Geocoding.Remembered.prefetched(
+          gazetteer,
+          named.map(finding => FindingCheck.Name.asked(finding.name) -> finding.period),
+          settings.placeholderMin
         )
-      )
+      yield loop(named.toList, known, Vector.empty)
 
     def moves()(using Granted.CatalogueRead): Either[Problems, Vector[FindingCheck.Move]] = transactor.read(movesIn)
 
@@ -84,14 +109,27 @@ object FindingCheckService:
       transactor.read(placementsIn)
 
     def placeholders()(using Granted.CatalogueRead): Either[Problems, Vector[FindingCheck.Placeholder]] =
+      @tailrec def loop(
+          rest: List[FindingCheck.Placeholder],
+          known: Geocoding.Remembered,
+          kept: Vector[FindingCheck.Placeholder]
+      )(using ReadTx): Vector[FindingCheck.Placeholder] = rest match
+        case Nil                 => kept
+        case placeholder :: tail =>
+          placeholder.name match
+            case None       => loop(tail, known, kept :+ placeholder)
+            case Some(name) =>
+              val found = remembered(name, placeholder.period, known, Geocode.KindHint.Region)
+              loop(tail, found.remembered, if found.resolution.isEmpty then kept :+ placeholder else kept)
       transactor.read(
-        repository.placeholders.flatMap(found =>
-          traversed(found)(placeholder =>
-            placeholder.name.fold(Right(Some(placeholder)))(name =>
-              resolved(name, Geocode.KindHint.Region, placeholder.period).map(_.fold(Some(placeholder))(_ => None))
-            )
+        for
+          found <- repository.placeholders
+          known <- Geocoding.Remembered.prefetched(
+            gazetteer,
+            found.flatMap(placeholder => placeholder.name.map(FindingCheck.Name.asked(_) -> placeholder.period)),
+            settings.placeholderMin
           )
-        )
+        yield loop(found.toList, known, Vector.empty)
       )
 
     def regeocode()(using Granted.CatalogueWrite): Either[Problems, FindingCheck.Count] =

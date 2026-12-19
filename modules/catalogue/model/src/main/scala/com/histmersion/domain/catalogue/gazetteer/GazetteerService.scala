@@ -226,6 +226,21 @@ object GazetteerService:
     def geocodeCandidates(key: Geocode.Key, within: Option[Place.Id])(using
         ReadTx
     ): Either[Problems, Vector[Geocode.Candidate]]
+    def geocodeCandidatesOf(keys: Set[Geocode.Key])(using
+        ReadTx
+    ): Either[Problems, Map[Geocode.Key, Vector[Geocode.Candidate]]] =
+      keys.toVector.foldLeft[Either[Problems, Map[Geocode.Key, Vector[Geocode.Candidate]]]](Right(Map.empty))(
+        (done, key) =>
+          done.flatMap(found => geocodeCandidates(key, None).map(candidates => found + (key -> candidates)))
+      )
+    def geocodeCandidatesWithin(pairs: Set[(Geocode.Key, Place.Id)])(using
+        ReadTx
+    ): Either[Problems, Map[(Geocode.Key, Place.Id), Vector[Geocode.Candidate]]] =
+      pairs.toVector.foldLeft[Either[Problems, Map[(Geocode.Key, Place.Id), Vector[Geocode.Candidate]]]](
+        Right(Map.empty)
+      )((done, pair) =>
+        done.flatMap(found => geocodeCandidates(pair._1, Some(pair._2)).map(candidates => found + (pair -> candidates)))
+      )
     def geocodeToward(
         placeId: Place.Id,
         box: (Geocode.CompassFraction, Geocode.CompassFraction, Geocode.CompassFraction, Geocode.CompassFraction)
