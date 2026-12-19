@@ -1,8 +1,10 @@
-package com.histmersion.util.plugins
+package com.histmersion
+package util.plugins
 
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.plugin.api.{Credential, Plugin, Settings}
-import com.histmersion.util.http.Url
+import domain.kernel.problem.Problems
+import plugin.api.{Credential, Plugin, Settings}
+import util.http.Url
+
 import java.util.concurrent.atomic.AtomicReference
 
 final class ProbeConfiguration(
