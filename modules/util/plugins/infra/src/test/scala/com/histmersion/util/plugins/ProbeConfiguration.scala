@@ -50,6 +50,8 @@ object ProbeConfiguration:
     def texts(key: Settings.Key): Either[Plugin.Failure, Vector[Settings.Text]] = Right(Vector.empty)
     def number(key: Settings.Key): Either[Plugin.Failure, Option[Settings.Number]] = Right(None)
     def flag(key: Settings.Key): Either[Plugin.Failure, Option[Settings.Flag]] = Right(None)
+    def entries(key: Settings.Key): Either[Plugin.Failure, Vector[(Settings.Key, Option[Settings.Text])]] =
+      Right(Vector.empty)
 
     def credential(key: Settings.Key): Either[Plugin.Failure, Option[Credential]] =
       Right(written.references.get(key).map { reference =>

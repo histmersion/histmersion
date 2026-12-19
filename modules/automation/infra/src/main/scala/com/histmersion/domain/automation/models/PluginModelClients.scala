@@ -32,10 +32,11 @@ final class PluginModelClients(
         checked <- call.check(PluginModelClient.model(ref))
         _ <- checked.left.map(failure =>
           NonEmptyVector.one(failure match
-            case AiFailure.Limited(_) => PluginModelClients.problem(ref, failure)
+            case AiFailure.Limited(_) | AiFailure.LimitedUntil(_) => PluginModelClients.problem(ref, failure)
             case AiFailure.Unset(_) | AiFailure.Unusable(_, _) | AiFailure.Unsupported(_) |
                 AiFailure.Answered(_, _, _) | AiFailure.Unreadable(_, _) | AiFailure.Unreachable(_, _) |
-                AiFailure.Ungranted(_) =>
+                AiFailure.Ungranted(_) | AiFailure.UngrantedCommand(_) | AiFailure.Unlaunched(_, _) |
+                AiFailure.Overran(_, _) =>
               ModelClients.Problem.Unready(ref, PluginModelClients.failure(failure)))
         )
         granted <- access(generation, contribution)
@@ -166,15 +167,31 @@ object PluginModelClients:
       ModelClients.Failure.Unreadable(ModelClients.Url.lift.carried(url), ModelClients.Reason.lift.carried(reason))
     case AiFailure.Unreachable(url, reason) =>
       ModelClients.Failure.Unreachable(ModelClients.Url.lift.carried(url), ModelClients.Reason.lift.carried(reason))
-    case AiFailure.Ungranted(url) => ModelClients.Failure.Ungranted(ModelClients.Url.lift.carried(url))
-    case AiFailure.Limited(_)     => ModelClients.Failure.Unsupported(ModelClients.Reason("a plan limit"))
+    case AiFailure.Ungranted(url)            => ModelClients.Failure.Ungranted(ModelClients.Url.lift.carried(url))
+    case AiFailure.UngrantedCommand(setting) =>
+      ModelClients.Failure.UngrantedCommand(ModelClients.Setting.lift.carried(setting))
+    case AiFailure.Unlaunched(setting, reason) =>
+      ModelClients.Failure.Unlaunched(
+        ModelClients.Setting.lift.carried(setting),
+        ModelClients.Reason.lift.carried(reason)
+      )
+    case AiFailure.Overran(setting, seconds) =>
+      ModelClients.Failure.Overran(
+        ModelClients.Setting.lift.carried(setting),
+        ModelClients.Seconds.lift.carried(seconds)
+      )
+    case AiFailure.Limited(_) | AiFailure.LimitedUntil(_) =>
+      ModelClients.Failure.Unsupported(ModelClients.Reason("a plan limit"))
 
   private[models] def problem(ref: ModelRef, failure: AiFailure): ModelClients.Problem = failure match
     case AiFailure.Limited(retryAfter) =>
       ModelClients.Problem.Limited(ref, retryAfter.map(ModelClients.Seconds.lift.carried(_)))
+    case AiFailure.LimitedUntil(resetsAt) =>
+      ModelClients.Problem.LimitedUntil(ref, ModelClients.Seconds.lift.carried(resetsAt))
     case other @ (AiFailure.Unset(_) | AiFailure.Unusable(_, _) | AiFailure.Unsupported(_) |
         AiFailure.Answered(_, _, _) | AiFailure.Unreadable(_, _) | AiFailure.Unreachable(_, _) |
-        AiFailure.Ungranted(_)) =>
+        AiFailure.Ungranted(_) | AiFailure.UngrantedCommand(_) | AiFailure.Unlaunched(_, _) |
+        AiFailure.Overran(_, _)) =>
       ModelClients.Problem.Failed(ref, PluginModelClients.failure(other))
 
   private def reach(reach: ModelClients.Reach): AiCheck.Reach = reach match

@@ -8,6 +8,7 @@ import kernel.{Newtype, Secret}
 import kernel.boundary.config.NewtypeConfig.given
 import plugin.api.{
   AiFailure,
+  AiRuntime,
   AiTurn,
   CataloguePage,
   CatalogueQuery,
@@ -47,6 +48,7 @@ import util.plugins.guard.{
   CollectionCall,
   GazetteerCall,
   GrantedAiHttp,
+  GrantedAiRun,
   GrantedHttp,
   Guarded,
   HostDownload,
@@ -54,6 +56,7 @@ import util.plugins.guard.{
   PluginLog
 }
 import util.process.Processes
+import util.storage.{Files, Location, Root}
 
 import hearth.kindlings.sconfigderivation.ConfigWriter
 import io.github.iltotore.iron.constraint.any.Pure
@@ -75,7 +78,8 @@ final class PluginHarness private (
     download: HostDownload,
     budgets: UpstreamBudget.Lender,
     grants: Map[Plugin.Info.Id, Grants],
-    blocks: Map[Plugin.Info.Id, Settings]
+    blocks: Map[Plugin.Info.Id, Settings],
+    site: PluginHarness.Site
 ):
   /** Whether the plugin registered, was disabled by its settings, or failed with the host's problems. */
   def status: PluginSet.Status = set.status(plugin).getOrElse(PluginSet.Status.Disabled)
@@ -228,6 +232,32 @@ final class PluginHarness private (
         guarded.ai(contribution).turn(request, http)
       case None => Left(NonEmptyVector.one(TestkitProblem.NoAi(provider)))
 
+  /** One step of the command-line runtime the plugin registered as `provider`, as the server runs it: through the
+    * host's guard, in a scratch folder of its own deleted afterwards, running the program its `commands` setting names
+    * through the site's processes, with the given runtime trees, home and bounds.
+    */
+  def step(
+      provider: Registry.Id,
+      request: AiRuntime.Step,
+      runtimes: PluginHarness.Runtimes
+  ): Either[Problems, Either[AiFailure, AiRuntime.Ran]] =
+    set.ai.find(_.id == provider) match
+      case Some(contribution) =>
+        val trees = runtimes.trees
+          .flatMap(root => Files.existing(Location.AgentHomes, root).toOption)
+          .getOrElse(Files.inMemory(Location.AgentHomes))
+        GrantedAiRun
+          .lent(
+            grants.getOrElse(contribution.plugin, Grants.none),
+            blocks.getOrElse(contribution.plugin, PluginHarness.unset),
+            site.processes,
+            trees,
+            runtimes.home,
+            runtimes.bounds
+          )(run => guarded.ai(contribution).step(request, run))
+          .flatten
+      case None => Left(NonEmptyVector.one(TestkitProblem.NoAi(provider)))
+
   private def client(owner: Plugin.Info.Id): ApiHttp =
     val keyring = Keyring(owner)
     keyring.settle(set)
@@ -311,6 +341,11 @@ object PluginHarness:
       processes: Processes = Processes.launching(Map.empty)
   )
 
+  /** Where a command-line AI runtime's step runs: the generated runtime trees, if any, the server user's home a `~`
+    * setting means, and the host's bounds on what its program writes (`histmersion.plugin-host.runtimes`).
+    */
+  final case class Runtimes(trees: Option[Root], home: Root, bounds: GrantedAiRun.Bounds)
+
   /** A request as it reached the wire. */
   final case class Request(method: Method, url: Url) derives CanEqual
 
@@ -351,7 +386,8 @@ object PluginHarness:
           HostDownload(wire.outbound, site.largest),
           site.budgets,
           grants,
-          blocks
+          blocks,
+          site
         )
       )
       _ <- wire.problems.toLeft(())
@@ -373,6 +409,7 @@ object PluginHarness:
     def number(key: Settings.Key) = Right(None)
     def flag(key: Settings.Key) = Right(None)
     def credential(key: Settings.Key) = Right(None)
+    def entries(key: Settings.Key) = Right(Vector.empty)
 
   private def sink(lines: AtomicReference[Vector[LogLine]]): PluginLog.Sink = new PluginLog.Sink:
     def written(level: PluginLog.Level, text: PluginLog.Text): Unit =

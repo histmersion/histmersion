@@ -40,6 +40,11 @@ object ModelWording:
             retryAfter.fold("")(seconds => s"; retry after ${seconds.shown} s")
         )
       )
+    case ModelClients.Problem.LimitedUntil(ref, resetsAt) =>
+      entry(
+        WireProblem.Case("Limited"),
+        Line.of(s"${wire(ref)}: the provider's plan has reached its limit; it resets at ${resetsAt.shown} (epoch s)")
+      )
     case ModelClients.Problem.Unlisted(provider, failure) =>
       entry(
         WireProblem.Case("Unlisted"),
@@ -82,6 +87,12 @@ object ModelWording:
     case ModelClients.Failure.Unreachable(url, reason) => s"cannot reach ${url.shown} — ${reason.shown}"
     case ModelClients.Failure.Ungranted(url)           =>
       s"${url.shown} is outside the plugin's granted endpoints; nothing was sent"
+    case ModelClients.Failure.UngrantedCommand(setting) =>
+      s"histmersion.${setting.shown} names no program the plugin's commands grant lists; nothing was started"
+    case ModelClients.Failure.Unlaunched(setting, reason) =>
+      s"cannot run the program histmersion.${setting.shown} names — ${reason.shown}"
+    case ModelClients.Failure.Overran(setting, seconds) =>
+      s"the program histmersion.${setting.shown} names did not finish within ${seconds.shown} s"
 
   private def saidChars: Int = 200
 
