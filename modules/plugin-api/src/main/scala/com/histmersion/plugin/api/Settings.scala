@@ -15,6 +15,11 @@ trait Settings:
   def flag(key: Settings.Key): Either[Plugin.Failure, Option[Settings.Flag]]
   def credential(key: Settings.Key): Either[Plugin.Failure, Option[Credential]]
 
+  /** The entries of a block of named texts (`env { NAME = "1" }`), sorted by name; an entry set to `null` is `None`. A
+    * block that is absent is empty; a key that names no block is `Invalid`.
+    */
+  def entries(key: Settings.Key): Either[Plugin.Failure, Vector[(Settings.Key, Option[Settings.Text])]]
+
 object Settings:
   /** A key relative to the plugin's block, dotted for a nested one: `per-host`, `limits.per-host`. */
   type Key = Key.T

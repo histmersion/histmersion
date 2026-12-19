@@ -70,4 +70,9 @@ limits it to the plugin's granted endpoints, fills in hidden credentials as the 
 status for the provider to read. The host owns the tool loop, the answer's validation and every budget; a turn
 carries the usage and stop reason they settle from. A provider may also list its models and answer `agent doctor`
 with its own `AiCheck`s, offline or asking its upstream, each through the same guard and lent `AiHttp`.
-Generation 20's record remains unchanged.
+A command-line runtime (`AiRuntime`, M9 S5) is an AI provider whose `step` runs a whole agent step in the person's
+own CLI; the host lends `AiRun` for that step only: a scratch folder of its own, host-rendered paths (`AiRun.Path`),
+and the one program its `commands` manifest grant's setting names, run with its owned process tree under the host's
+bounds. `Settings.entries` reads a block of named texts (a runtime's `env`). `AiFailure` gains the plan limit with its
+reset time and the command's own failures (ungranted, not started, overran). Generation 20's record remains
+unchanged.
