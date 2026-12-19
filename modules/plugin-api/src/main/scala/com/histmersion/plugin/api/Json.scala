@@ -1,4 +1,5 @@
-package com.histmersion.plugin.api
+package com.histmersion
+package plugin.api
 
 import com.github.plokhotnyuk.jsoniter_scala.core.{
   readFromArray,
@@ -9,6 +10,7 @@ import com.github.plokhotnyuk.jsoniter_scala.core.{
 }
 import hearth.kindlings.jsoniterjson.{Json as Ast, JsonObject}
 import hearth.kindlings.jsoniterjson.codec.JsonCodec.jsonValueCodec
+
 import scala.caps.assumeSafe
 import scala.language.experimental.captureChecking
 
