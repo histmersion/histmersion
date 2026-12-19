@@ -44,8 +44,12 @@ final class ToolLoopSuite extends FunSuite:
   private val b = ModelTurn.ServedBy("b")
   private val searchTool = ToolName("search")
 
-  private def turn(text: Message.Text, stop: ModelTurn.Stop, served: ModelTurn.ServedBy, calls: Message.Call*)
-      : ModelTurn =
+  private def turn(
+      text: Message.Text,
+      stop: ModelTurn.Stop,
+      served: ModelTurn.ServedBy,
+      calls: Message.Call*
+  ): ModelTurn =
     ModelTurn(
       Option.when(!text.blank)(text),
       calls.toVector,
@@ -92,7 +96,10 @@ final class ToolLoopSuite extends FunSuite:
     assertEquals(asked(1).messages.last, Message.User(Message.Text("[Iteration 2 of 3]")))
     assertEquals(asked(2).messages.last, Message.User(Message.Text("[Iteration 3 of 3]")))
     assert(!asked(2).messages.contains(Message.User(Message.Text("[Iteration 2 of 3]"))))
-    assertEquals(result.ran.map(_.output), Vector(Message.Text("ran search"), Message.Text("Tool not found: query"), Message.Text("ran search")))
+    assertEquals(
+      result.ran.map(_.output),
+      Vector(Message.Text("ran search"), Message.Text("Tool not found: query"), Message.Text("ran search"))
+    )
     assertEquals(result.finish, ToolLoop.Finish.IterationLimit)
     assertEquals(result.answer, Right("{}"))
     assertEquals(result.servedBy, Vector(ModelTurn.ServedBy("b"), ModelTurn.ServedBy("a")))
@@ -130,7 +137,8 @@ final class ToolLoopSuite extends FunSuite:
     assertEquals(
       result.answer,
       Left(
-        ToolLoop.Problem.Undecoded(Answer.Decoding.NotSchema, Some(ToolLoop.Finish.TokenLimit), Some(Message.Text("{\"w")))
+        ToolLoop.Problem
+          .Undecoded(Answer.Decoding.NotSchema, Some(ToolLoop.Finish.TokenLimit), Some(Message.Text("{\"w")))
       )
     )
 

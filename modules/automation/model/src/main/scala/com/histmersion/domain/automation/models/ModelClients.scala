@@ -6,7 +6,9 @@ import kernel.Newtype
 
 import io.github.iltotore.iron.constraint.any.Pure
 
-trait ModelClients:
+import scala.caps.SharedCapability
+
+trait ModelClients extends SharedCapability:
   def client(ref: ModelRef): Either[Problems, ModelClient]
   def providers: Either[Problems, Vector[ModelClients.Provider]]
   def models(provider: ModelRef.Provider): Either[Problems, Vector[ModelRef]]
@@ -71,13 +73,17 @@ object ModelClients:
     case SwitchedOff(ref: ModelRef, plugin: PluginName)
     case PlanOutsideLoopback(ref: ModelRef)
     case Failed(ref: ModelRef, failure: Failure)
+    case Unready(ref: ModelRef, failure: Failure)
     case Limited(ref: ModelRef, retryAfter: Option[Seconds])
+    case Unlisted(provider: ModelRef.Provider, failure: Failure)
 
     def outcome: Outcome = this match
-      case Unknown(_, _)                                   => Outcome.Usage
-      case SwitchedOff(_, _) | PlanOutsideLoopback(_)      => Outcome.Refused
-      case Limited(_, _)                                   => Outcome.Unavailable
+      case Unknown(_, _)                                                                 => Outcome.Usage
+      case Unlisted(_, _)                                                                => Outcome.Unavailable
+      case SwitchedOff(_, _) | PlanOutsideLoopback(_)                                    => Outcome.Refused
+      case Limited(_, _)                                                                 => Outcome.Unavailable
+      case Unready(_, _)                                                                 => Outcome.Usage
       case Failed(_, Failure.Unset(_) | Failure.Unusable(_, _) | Failure.Unsupported(_)) => Outcome.Usage
-      case Failed(_, Failure.Ungranted(_))                 => Outcome.Refused
-      case Failed(_, Failure.Unreachable(_, _))            => Outcome.Unreachable
-      case Failed(_, Failure.Answered(_, _, _) | Failure.Unreadable(_, _)) => Outcome.Fault
+      case Failed(_, Failure.Ungranted(_))                                               => Outcome.Refused
+      case Failed(_, Failure.Unreachable(_, _))                                          => Outcome.Unreachable
+      case Failed(_, Failure.Answered(_, _, _) | Failure.Unreadable(_, _))               => Outcome.Fault

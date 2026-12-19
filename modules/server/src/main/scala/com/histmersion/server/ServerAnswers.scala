@@ -4,6 +4,7 @@ package server
 import api.kernel.problem.Problem as WireProblem
 import domain.automation.agents.{AgentGateway, AgentStateControllers, AgentStateService, LentTools, RunToken, Toolbox}
 import domain.automation.goals.{GoalControllers, GoalRecordService, GoalService}
+import domain.automation.models.{ModelClients, ModelWording, ToolLoop}
 import domain.automation.worklists.{QueueControllers, QueueItem}
 import domain.catalogue.events.Event
 import domain.catalogue.evidence.Attestation
@@ -123,6 +124,8 @@ final class ServerAnswers extends Answers:
       )
     case request: ImportsControllers.Problem  => ImportWording.request(request)
     case provider: ImportProvider.Problem     => ImportWording.provider(provider)
+    case model: ModelClients.Problem          => ModelWording.problem(model)
+    case answer: ToolLoop.Problem             => ModelWording.undecoded(answer)
     case target: ImportTarget.Problem         => ImportWording.target(target)
     case job: MediaJobRunner.Problem          => ImportWording.job(job)
     case image: Iiif.Problem                  => MediaWording.iiif(image)

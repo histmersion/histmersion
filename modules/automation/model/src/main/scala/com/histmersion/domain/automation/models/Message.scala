@@ -21,6 +21,7 @@ object Message:
     extension (text: Text)
       private[models] def blank: Boolean = unwrap(text).isEmpty
       private[models] def excerpt(chars: Int): Text = carry(unwrap(text).trim.take(chars))
+    private[models] def written(text: Text): String = unwrap(text)
 
   final case class Call(id: Call.Id, tool: ToolName, input: Call.Input) derives CanEqual
 

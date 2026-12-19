@@ -18,6 +18,7 @@ import config.research.ResearchConfig
 import config.settings.{AccessConfig, LayeredSettings, Layers, LogConfig, ReferenceConf, ReloadConfig, RolesConfig, Ui}
 import domain.automation.agents.{AgentStateService, PostgresAgentStateRepository, RunTokens}
 import domain.automation.goals.{GoalRecordService, GoalService, PostgresGoalRepository}
+import domain.automation.models.PluginModelClients
 import domain.automation.subjects.{PostgresSubjectRepository, SubjectService}
 import domain.automation.worklists.{PostgresQueueRepository, QueueService}
 import domain.catalogue.events.EventReadService
@@ -222,6 +223,11 @@ import scala.concurrent.duration.Duration as ScalaDuration
 import scala.jdk.CollectionConverters.*
 
 object Serving:
+  def listening(hosts: Vector[String]): PluginModelClients.Listening =
+    if hosts.nonEmpty && hosts.forall(host => Set("127.0.0.1", "localhost", "::1").contains(host)) then
+      PluginModelClients.Listening.Loopback
+    else PluginModelClients.Listening.Remote
+
   final case class Bundled(reference: String, index: String, built: Option[BuildId], loader: ClassLoader)
 
   object Bundled:
@@ -1294,6 +1300,9 @@ object Serving:
                                 clock = clock
                               ),
                               liveEvents = Some(eventComponents),
+                              modelListening = Serving.listening(
+                                layers.resolved.getStringList("histmersion.server.host").asScala.toVector
+                              ),
                               noteLength = noteLength,
                               mcpLimits = mcpLimits,
                               sources = sources,
