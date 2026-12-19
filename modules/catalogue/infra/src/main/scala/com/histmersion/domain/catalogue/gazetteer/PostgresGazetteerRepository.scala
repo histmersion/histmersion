@@ -987,27 +987,97 @@ final class PostgresGazetteerRepository(exchange: Option[Carried.Site] = None) e
             WHERE p.geom IS NOT NULL
               AND ($w::text IS NULL
                    OR ST_Intersects(p.geom, (SELECT w2.geom FROM places w2 WHERE w2.id = $w::text)))
-            GROUP BY p.id, h.nlo, h.nhi"""
+            GROUP BY p.id, h.nlo, h.nhi
+            ORDER BY p.id, h.nlo NULLS FIRST, h.nhi NULLS FIRST"""
         .query[candidateRowTuple]
         .rows
-        .map(_.map(candidateRowFromTuple))
-        .map(_.map { row =>
-          Geocode.Candidate(
-            id = row.id,
-            label = row.label,
-            kind = Geocode.Candidate.Kind.lifted(row.kind),
-            byLabel = if row.byLabel then Geocode.Candidate.ByLabel.ByLabel else Geocode.Candidate.ByLabel.ByPosition,
-            from = row.nlo.flatMap(Gazetteer.YearLong.year),
-            to = row.nhi.flatMap(Gazetteer.YearLong.year),
-            dimension = Geocode.Candidate.Dimension.lifted(row.dim),
-            area = Geocode.Candidate.Area.lifted(row.area),
-            shared = Geocode.Approximation.Rough.Places.lifted(row.shared),
-            lon = Place.Lon.lifted(row.lon),
-            lat = Place.Lat.lifted(row.lat),
-            tier = Gazetteer.Rank.lifted(row.tier),
-            gridCell = if row.grid then Geocode.Candidate.GridCell.GridCell else Geocode.Candidate.GridCell.Exact
-          )
-        })
+        .map(_.map(tuple => candidate(candidateRowFromTuple(tuple))))
+
+  override def geocodeCandidatesOf(keys: Set[Geocode.Key])(using
+      ReadTx
+  ): Either[Problems, Map[Geocode.Key, Vector[Geocode.Candidate]]] =
+    val asked = keys.toVector.filter(key => Geocode.Key.rawOf(key).nonEmpty)
+    if asked.isEmpty then Right(keys.map(_ -> Vector.empty[Geocode.Candidate]).toMap)
+    else
+      sql"""WITH wanted AS (SELECT DISTINCT unnest($asked::text[]) AS key),
+            hit AS (
+              SELECT w.key, p.id, true AS by_label, NULL::bigint AS nlo, NULL::bigint AS nhi
+              FROM wanted w JOIN places p ON histmersion_place_key(p.label) = w.key
+              UNION ALL
+              SELECT w.key, n.place_id, false, lower(n.period), coalesce(upper(n.period) - 1, NULL)
+              FROM wanted w JOIN place_names n ON histmersion_place_key(n.name) = w.key)
+            SELECT h.key, p.id, p.label, p.kind, bool_or(h.by_label),
+                   greatest(lower(p.period), h.nlo), least(coalesce(upper(p.period) - 1, NULL), h.nhi),
+                   ST_Dimension(p.geom), ST_Area(p.geom),
+                   CASE WHEN ST_Dimension(p.geom) = 0
+                        THEN (SELECT count(*)::int FROM places q WHERE q.geom && p.geom AND ST_Equals(q.geom, p.geom))
+                        ELSE 1 END,
+                   ST_X(ST_PointOnSurface(p.geom)), ST_Y(ST_PointOnSurface(p.geom)),
+                   $tierSql,
+                   coalesce(p.location_precision = 'grid-cell', false)
+            FROM hit h JOIN places p ON p.id = h.id
+            WHERE p.geom IS NOT NULL
+            GROUP BY h.key, p.id, h.nlo, h.nhi
+            ORDER BY h.key, p.id, h.nlo NULLS FIRST, h.nhi NULLS FIRST"""
+        .query[(Geocode.Key, candidateRowTuple)]
+        .rows
+        .map { found =>
+          val grouped = found.groupMap(_._1)(row => candidate(candidateRowFromTuple(row._2)))
+          keys.map(key => key -> grouped.getOrElse(key, Vector.empty)).toMap
+        }
+
+  override def geocodeCandidatesWithin(pairs: Set[(Geocode.Key, Place.Id)])(using
+      ReadTx
+  ): Either[Problems, Map[(Geocode.Key, Place.Id), Vector[Geocode.Candidate]]] =
+    val asked = pairs.toVector.filter(pair => Geocode.Key.rawOf(pair._1).nonEmpty)
+    if asked.isEmpty then Right(pairs.map(_ -> Vector.empty[Geocode.Candidate]).toMap)
+    else
+      val keys = asked.map(_._1)
+      val withins = asked.map(_._2)
+      sql"""WITH wanted AS (SELECT DISTINCT w.key, w.within FROM unnest($keys::text[], $withins::text[]) AS w(key, within)),
+            hit AS (
+              SELECT w.key, w.within, p.id, true AS by_label, NULL::bigint AS nlo, NULL::bigint AS nhi
+              FROM wanted w JOIN places p ON histmersion_place_key(p.label) = w.key
+              UNION ALL
+              SELECT w.key, w.within, n.place_id, false, lower(n.period), coalesce(upper(n.period) - 1, NULL)
+              FROM wanted w JOIN place_names n ON histmersion_place_key(n.name) = w.key)
+            SELECT h.key, h.within, p.id, p.label, p.kind, bool_or(h.by_label),
+                   greatest(lower(p.period), h.nlo), least(coalesce(upper(p.period) - 1, NULL), h.nhi),
+                   ST_Dimension(p.geom), ST_Area(p.geom),
+                   CASE WHEN ST_Dimension(p.geom) = 0
+                        THEN (SELECT count(*)::int FROM places q WHERE q.geom && p.geom AND ST_Equals(q.geom, p.geom))
+                        ELSE 1 END,
+                   ST_X(ST_PointOnSurface(p.geom)), ST_Y(ST_PointOnSurface(p.geom)),
+                   $tierSql,
+                   coalesce(p.location_precision = 'grid-cell', false)
+            FROM hit h JOIN places p ON p.id = h.id
+            WHERE p.geom IS NOT NULL
+              AND ST_Intersects(p.geom, (SELECT w2.geom FROM places w2 WHERE w2.id = h.within))
+            GROUP BY h.key, h.within, p.id, h.nlo, h.nhi
+            ORDER BY h.key, h.within, p.id, h.nlo NULLS FIRST, h.nhi NULLS FIRST"""
+        .query[((Geocode.Key, Place.Id), candidateRowTuple)]
+        .rows
+        .map { found =>
+          val grouped = found.groupMap(_._1)(row => candidate(candidateRowFromTuple(row._2)))
+          pairs.map(pair => pair -> grouped.getOrElse(pair, Vector.empty)).toMap
+        }
+
+  private def candidate(row: CandidateRow): Geocode.Candidate =
+    Geocode.Candidate(
+      id = row.id,
+      label = row.label,
+      kind = Geocode.Candidate.Kind.lifted(row.kind),
+      byLabel = if row.byLabel then Geocode.Candidate.ByLabel.ByLabel else Geocode.Candidate.ByLabel.ByPosition,
+      from = row.nlo.flatMap(Gazetteer.YearLong.year),
+      to = row.nhi.flatMap(Gazetteer.YearLong.year),
+      dimension = Geocode.Candidate.Dimension.lifted(row.dim),
+      area = Geocode.Candidate.Area.lifted(row.area),
+      shared = Geocode.Approximation.Rough.Places.lifted(row.shared),
+      lon = Place.Lon.lifted(row.lon),
+      lat = Place.Lat.lifted(row.lat),
+      tier = Gazetteer.Rank.lifted(row.tier),
+      gridCell = if row.grid then Geocode.Candidate.GridCell.GridCell else Geocode.Candidate.GridCell.Exact
+    )
 
   final private case class TowardRow(lon: Double, lat: Double)
 
