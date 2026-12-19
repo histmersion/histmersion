@@ -12,8 +12,11 @@ final case class Grants(
     roots: Vector[Files.Root],
     tools: Vector[Processes.Tool],
     extensions: Vector[Grants.Extension],
-    endpoints: Vector[Settings.Key] = Vector.empty
+    endpoints: Vector[Settings.Key] = Vector.empty,
+    commands: Vector[Settings.Key] = Vector.empty
 ):
+  def launches(command: Settings.Key): Grants.Lent = lent(commands.contains(command))
+
   def reaches(url: Url): Url.Coverage =
     url.host match
       case Some(host) if hosts.exists(host.within(_) == Url.Coverage.Within) => Url.Coverage.Within
