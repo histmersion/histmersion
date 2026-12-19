@@ -3,7 +3,9 @@ package domain.automation.models
 
 import domain.kernel.problem.Problems
 
-trait ModelClient:
+import scala.caps.SharedCapability
+
+trait ModelClient extends SharedCapability:
   def ref: ModelRef
   def features: Set[ModelClient.Feature]
   def turn(request: ModelTurn.Request): Either[Problems, ModelTurn]
