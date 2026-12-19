@@ -6,14 +6,17 @@ import plugin.api.{AiCapabilities, AiCheck, AiFailure, AiHttp, AiProvider, Plugi
 import util.http.Http
 import util.nonempty.NonEmptyVector
 import util.plugins.{Keyring, PluginSet, Staged}
-import util.plugins.guard.{GrantedAiHttp, Guarded}
+import util.plugins.guard.{AiCall, GrantedAiHttp, GrantedAiRun, Guarded}
+import util.process.Processes
 import util.runtime.Live
+import util.storage.Root
 
 final class PluginModelClients(
     plugins: Live[PluginSet],
     guarded: Guarded,
     outbound: Http^,
-    listening: PluginModelClients.Listening
+    listening: PluginModelClients.Listening,
+    runtimes: Option[PluginModelClients.Runtimes^]
 ) extends ModelClients:
   import PluginModelClients.*
 
@@ -40,10 +43,15 @@ final class PluginModelClients(
               ModelClients.Problem.Unready(ref, PluginModelClients.failure(failure)))
         )
         granted <- access(generation, contribution)
-      yield (contribution, call, granted, PluginModelClient.features(described.capabilities))
+        kind <- call.runtime
+      yield (contribution, call, granted, PluginModelClient.features(described.capabilities), kind)
     admitted match
-      case Left(problems)                                 => Left(problems)
-      case Right((contribution, call, granted, features)) =>
+      case Left(problems)                                        => Left(problems)
+      case Right((_, call, granted, _, AiCall.Kind.CommandLine)) =>
+        runtimes match
+          case Some(bounded) => Right(PluginStepClient(ref, call, granted, bounded))
+          case None          => Left(NonEmptyVector.one(ModelClients.Problem.Failed(ref, PluginModelClients.unbounded)))
+      case Right((contribution, call, granted, features, AiCall.Kind.Turns)) =>
         Right(PluginModelClient(ref, call, lent(generation, contribution, granted), features))
 
   def providers: Either[Problems, Vector[ModelClients.Provider]] =
@@ -127,6 +135,11 @@ final class PluginModelClients(
 object PluginModelClients:
   enum Listening derives CanEqual:
     case Loopback, Remote
+
+  final case class Runtimes(launcher: Processes, trees: Root, home: Root, bounds: GrantedAiRun.Bounds)
+
+  private[models] def unbounded: ModelClients.Failure =
+    ModelClients.Failure.Unset(ModelClients.Setting("plugin-host.runtimes"))
 
   private def provided(plugin: Plugin.Info.Id): Option[ModelRef.Provider] =
     Option.when(plugin.plain.startsWith("ai-"))(ModelRef.Provider.lift.carried(Plugin.Info.Id.of(plugin.plain.drop(3))))
