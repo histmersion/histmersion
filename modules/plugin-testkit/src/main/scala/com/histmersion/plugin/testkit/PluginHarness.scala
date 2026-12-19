@@ -51,6 +51,7 @@ import util.plugins.guard.{
   GrantedAiRun,
   GrantedHttp,
   Guarded,
+  HeldHomes,
   HostDownload,
   MediaCall,
   PluginLog
@@ -253,7 +254,8 @@ final class PluginHarness private (
             site.processes,
             trees,
             runtimes.home,
-            runtimes.bounds
+            runtimes.bounds,
+            HeldHomes.none
           )(run => guarded.ai(contribution).step(request, run))
           .flatten
       case None => Left(NonEmptyVector.one(TestkitProblem.NoAi(provider)))

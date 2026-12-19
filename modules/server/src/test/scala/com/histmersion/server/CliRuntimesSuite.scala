@@ -5,6 +5,8 @@ import config.plugins.{PluginHostConfig, PluginsConfig}
 import config.settings.Layers
 import domain.automation.models.{
   Answer,
+  CodexHome,
+  CodexRetention,
   JsonAnswer,
   Message,
   ModelClients,
@@ -19,8 +21,8 @@ import kernel.Newtype
 import kernel.boundary.text.Show.shown
 import util.http.Http
 import util.plugins.{PluginHost, PluginSet, ProviderCalled}
-import util.plugins.guard.{GrantedAiRun, Guarded, PluginLog}
-import util.process.{Argument, Processes, ProcessSession, Run, Tool}
+import util.plugins.guard.{GrantedAiRun, Guarded, HeldHomes, PluginLog}
+import util.process.{Argument, ExitCode, Processes, ProcessSession, Ran, Run, Tool}
 import util.runtime.Live
 import util.storage.{Content, Files, Key, Location, Root}
 
@@ -30,6 +32,7 @@ import io.github.iltotore.iron.constraint.any.Pure
 import munit.FunSuite
 
 import java.time.Duration
+import java.util.concurrent.atomic.AtomicReference
 
 final class CliRuntimesSuite extends FunSuite:
   import CliRuntimesSuite.*
@@ -57,15 +60,32 @@ final class CliRuntimesSuite extends FunSuite:
   private def unbounded(using outbound: Http^): PluginModelClients^ =
     PluginModelClients(Live.fixed(generation("")), guarded, outbound, PluginModelClients.Listening.Loopback, None)
 
-  private def ran(runtime: Runtime)(using outbound: Http^): Either[String, ToolLoop.Result[Document]] =
+  private def ran(
+      runtime: Runtime,
+      passes: AtomicReference[Vector[CodexRetention.Pass]] = AtomicReference(Vector.empty),
+      vacuums: AtomicReference[Vector[Vector[Argument]]] = AtomicReference(Vector.empty)
+  )(using outbound: Http^): Either[String, ToolLoop.Result[Document]] =
     val place = Place.named(runtime.provider)
     val script = place.script(runtime)
     val set = generation(s"""histmersion.agents.providers.${runtime.provider}.command = "$script"""")
+    val vacuum = new CodexHome.Launcher:
+      def launching(limits: Map[Tool, Run.Limits]): Processes =
+        Processes.scripted { (_, arguments) =>
+          val _ = vacuums.updateAndGet(_ :+ arguments)
+          Right(Ran(ExitCode.Success, Content.utf8("")))
+        }
     val runtimes = PluginModelClients.Runtimes(
       Processes.launching(Map.empty),
       trees = place.trees,
       home = place.root,
-      bounds = bounds
+      bounds = bounds,
+      codex = CodexHome(
+        HeldHomes.Home(Location.CodexSessions, place.trees / Key("codex/home")),
+        Live.fixed(retention),
+        vacuum,
+        TestComposition.clock,
+        pass => { val _ = passes.updateAndGet(_ :+ pass) }
+      )
     )
     PluginModelClients(Live.fixed(set), guarded, outbound, PluginModelClients.Listening.Loopback, Some(runtimes))
       .client(runtime.ref)
@@ -92,6 +112,34 @@ final class CliRuntimesSuite extends FunSuite:
       assertEquals(result.ran.map(_.output), Vector(Message.Text("# X 2020")))
       assertEquals(result.servedBy, Vector(ModelTurn.ServedBy("gpt-5.6")))
       assertEquals(Place.named(Runtime.Codex.provider).recorded, "Classify the source.")
+    }
+
+  test("after a codex step the host tidies the generated Codex home: old transcripts deleted, its SQLite vacuumed"):
+    Http.open(AiProvidersSuite.client) {
+      val place = Place.named(Runtime.Codex.provider)
+      val old = Key("trees/codex/home/sessions/2026/08/01/rollout-old.jsonl")
+      val recent = Key("trees/codex/home/sessions/2026/12/04/rollout-new.jsonl")
+      Vector(old -> 60L, recent -> 1L, Key("trees/codex/home/state_5.sqlite") -> 400L).foreach((key, days) =>
+        place.files
+          .write(key, Content.utf8("x" * 100))
+          .flatMap(_ => place.files.touch(key, TestComposition.clock.instant().minus(Duration.ofDays(days))))
+          .fold(problems => fail(problems.toString), identity)
+      )
+      val passes = AtomicReference(Vector.empty[CodexRetention.Pass])
+      val vacuums = AtomicReference(Vector.empty[Vector[Argument]])
+      assert(ran(Runtime.Codex, passes, vacuums).isRight)
+      assert(!place.files.exists(old) && place.files.exists(recent))
+      assert(!place.files.exists(Key("trees/codex/home/sessions/2026/08")), "the emptied month folder is gone")
+      assertEquals(
+        vacuums.get(),
+        Vector(
+          Vector(
+            Text.argument(Text.shown(place.files.path(Key("trees/codex/home/state_5.sqlite")))),
+            Argument("VACUUM;")
+          )
+        )
+      )
+      assert(passes.get().map(_.summary.shown).headOption.exists(_.startsWith("1 transcript deleted")), passes.get())
     }
 
   test("a chain's opencode model runs one whole step with the schema in its message"):
@@ -127,6 +175,15 @@ object CliRuntimesSuite:
     case ClaudeCode extends Runtime("claude-code", ModelRef(ModelRef.Provider("claude-code"), ModelRef.Model("sonnet")))
     case Codex extends Runtime("codex", ModelRef(ModelRef.Provider("codex"), ModelRef.Model("gpt-5.6")))
     case Opencode extends Runtime("opencode", ModelRef(ModelRef.Provider("opencode"), ModelRef.Model("openai/gpt-5")))
+
+  def retention: CodexRetention =
+    CodexRetention(
+      CodexRetention.Days(14),
+      CodexRetention.Vacuum.On,
+      CodexRetention.Hours(24),
+      Tool("sqlite3"),
+      Run.Limits(Run.Time(5000L), Run.Output(4096), Run.Grace(500L))
+    )
 
   def bounds: GrantedAiRun.Bounds =
     GrantedAiRun.Bounds(Run.Output(1048576), Run.Output(4000), Run.Grace(2000L), Run.Grace(2000L))
