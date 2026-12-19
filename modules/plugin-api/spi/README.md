@@ -68,4 +68,6 @@ manifest grant), the `AiProvider` contract and its data records (`AiTurn` with i
 kernel problem or upstream library type. A provider's `turn` borrows the host's `AiHttp` for one call: the host
 limits it to the plugin's granted endpoints, fills in hidden credentials as the request leaves, and answers every
 status for the provider to read. The host owns the tool loop, the answer's validation and every budget; a turn
-carries the usage and stop reason they settle from. Generation 20's record remains unchanged.
+carries the usage and stop reason they settle from. A provider may also list its models and answer `agent doctor`
+with its own `AiCheck`s, offline or asking its upstream, each through the same guard and lent `AiHttp`.
+Generation 20's record remains unchanged.
