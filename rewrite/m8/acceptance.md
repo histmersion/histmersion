@@ -4476,3 +4476,49 @@ local body. Remaining, not fixed here: the export computes the seed-place digest
 manifest, once in the consistency check); the import still loads every place as a planning candidate.
 
 Tests run: the touched parts' suites, 42 suites / 293 tests in the last batch plus the ones above, all green.
+
+## 72. S13 — since export and import at master's speed (2026-12-19, partial)
+
+Branch `m8-s13h`, stacked on `m8-s13g` (ec32c1d8a8). Still **not S13 acceptance**. Setup as in §71, on a fresh restore
+of the live backup of 2026-12-19 02:55 into a scratch `_test` database, its spans corrected by `--correct-spans` (50
+rows); next on the JVM with every path in scratch; the copy was dropped afterwards and nothing from it is committed.
+
+Causes found by the Postgres statement log and stack sampling, and fixed:
+
+- **The seed-place digest** is computed once per export, in SQL (`PlaceExchange.seed`: the count and the MD5 of the
+  sorted ids, master's query), instead of loading 1.8 M places; the consistency check reuses the manifest's reference
+  (`Carried.recheck`) instead of computing it again. `PlaceExchangeSuite` proves that Postgres's digest is the one the
+  bundle reference hashes (ids with upper case, a non-ASCII letter and a supplementary-plane character).
+- **The export read every entry four times**: a discarded metadata pre-check in `LiveBundles.create`, and a second
+  consistency pass after the archive was written from the staged files (blobs stay checked against their SHA-256 while
+  they stream). Both are gone; one metadata read, one staging, one consistency pass remain.
+- **Assessments** are paged by source uid in one query (`AssessmentService.changed`) instead of per source.
+- **Hashing** feeds a whole line to the digest at once instead of byte by byte.
+- **Import planning reads only the places the bundle names**, by id or by kind and match key (`PlaceExchange.named`),
+  instead of every place as a candidate.
+- **Library planning** takes the local bodies' digests from SQL and loads only the bodies a compared pair needs
+  (`LibraryExchange.Bodies`, each checked against its digest; a mismatch is `ConcurrentSnapshot`).
+- **Event planning** built the uid → id map of every event once per event (quadratic); it is built once.
+
+**Timings, restored copy** (same machine, load average 17–21 from other work; warm runs, the first after a start in
+brackets):
+
+| request | before (m8-s13g, this copy) | after | master (§70) |
+|---|---:|---:|---:|
+| `POST /api/bundle?since=` | 3.9–14 s | **1.40–1.49 s** (2.1–2.5 s) | 1.7 s |
+| since import (dry run) | 13–18 s | **8.6–13 s**, median 10.4 s (12.8–22 s) | 8–12 s |
+
+The import answer is byte-identical to the one before these changes; the exported entries and reference are the same.
+0.85 s of the export is the seed digest itself, the same query master runs. The import's spread follows the machine's
+load (the slowest run, 25 s, sampled no hot spot of its own).
+
+`ImportConventions` threw `NoSuchFileException`, not because of the tool: the paths had been passed as one argument
+joined by newlines (zsh does not split an unquoted variable). Passed one per argument, it brought the seven files in
+line (`StoredRefusal`, `NewtypeDbSuite`, `ArticleRow`, `ListingRow`, `ReadingRow`, `Sentence`, `StoredSettingsFile`).
+
+No new §6 row: nothing here changes an answer.
+
+Tests run: catalogue-infra, util-data-infra, util-data-model, library-infra, library-model, boundary-db and
+research-infra whole (1,498 tests), then library-model again, 15 server suites (the bundle, merge-plan, replay, oracle,
+contribution and store suites, `MigrationStampSuite`) and architecture (285 tests); all green. Format check clean;
+`ImportConventions --check` over the 24 changed Scala files: none to change.
