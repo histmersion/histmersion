@@ -247,6 +247,12 @@ is a fixture.
   for (or that has not resolved) is `Invalid` naming it, and nothing is sent. `Plugin.Context`, `Http`, `Files` and `Processes` extend `SharedCapability`: the host lends its capture-checked `util.http`
   capability through them, which capture checking refuses for a plain trait; a plugin is not capture-checked, so
   keeping `context.http` past the server's `Http.open` block is not caught (the server opens it for its whole run).
+- **The `endpoints` grant** (M9 S4, approved as built by the owner, 2026-12-19): a manifest may list `endpoints`,
+  settings keys whose values are URLs (an AI provider's `base-url`). The plugin may reach exactly the host named by
+  one of those URLs, read from the plugin's settings when the call is made, not when the plugin is loaded; nothing
+  else widens. A host that neither `hosts` nor a current `endpoints` URL names is refused unsent, as an ungranted
+  host is. So a user who points `agents.providers.local.base-url` at another server moves the provider there
+  without a new grant, and a plugin cannot reach a host its user did not write into its own settings.
 
 ## 3. One guard (G119)
 
