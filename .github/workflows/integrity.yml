@@ -55,8 +55,60 @@ jobs:
           ${{ needs.subject.outputs.base-sha }} ${{ github.event.pull_request.head.sha }}
           ${{ github.event.pull_request.base.ref }}
 
-  integrity-base-rules:
+  integrity-base-rules-suites:
     needs: subject
+    name: integrity-base-rules (${{ matrix.suites }} suites)
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        suites: [server, others]
+    env:
+      CI: "true"
+      BUILDBUDDY_API_KEY: ${{ vars.REMOTE_CACHE == 'on' && secrets.BUILDBUDDY_READ_API_KEY || '' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.subject.outputs.base-sha }}
+          path: base
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: head
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: kubuszok/github-actions/setup-scala@main
+        with:
+          jvm: temurin:25
+          apps: sbt
+      - uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
+        with:
+          manifest-path: base/runtime/postgres/pixi.toml
+          cache: false
+      - name: a throwaway PostgreSQL 18 with PostGIS from the base branch's runtime, for the DB suites, which never skip
+        run: bash base/scripts/dev/test-db.sh up 55432 "$RUNNER_TEMP/test-db" | tee -a "$GITHUB_ENV"
+      - name: 8 GB of swap on the runner's scratch disk, as a margin for sbt, three forked suites and the database together
+        run: |
+          sudo fallocate -l 8G /mnt/build-swap
+          sudo chmod 600 /mnt/build-swap
+          sudo mkswap /mnt/build-swap
+          sudo swapon /mnt/build-swap
+          free -h
+          df -h / /mnt
+      - name: the pull request's code under the base branch's enforcement, every project compiled and this shard's suites
+        run: >-
+          base/scripts/enforcement/integrity.sh base-rules-suites base head
+          ${{ needs.subject.outputs.base-sha }} ${{ github.event.pull_request.head.sha }} ${{ matrix.suites }}
+      - name: the memory and swap the shard left in use, and the time tasks stalled on memory
+        if: always()
+        run: |
+          free -h
+          cat /proc/pressure/memory
+
+  integrity-base-rules-builds:
+    needs: subject
+    name: integrity-base-rules (format and build canaries)
     runs-on: ubuntu-24.04
     env:
       CI: "true"
@@ -79,16 +131,22 @@ jobs:
         with:
           jvm: temurin:25
           apps: sbt scalafmt:${{ steps.scalafmt.outputs.version }}
-      - uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
-        with:
-          manifest-path: base/runtime/postgres/pixi.toml
-          cache: false
-      - name: a throwaway PostgreSQL 18 with PostGIS from the base branch's runtime, for the DB suites, which never skip
-        run: bash base/scripts/dev/test-db.sh up 55432 "$RUNNER_TEMP/test-db" | tee -a "$GITHUB_ENV"
-      - name: the pull request's code under the base branch's enforcement
+      - name: the pull request's code under the base branch's enforcement, its format check and build canaries
         run: >-
-          base/scripts/enforcement/integrity.sh base-rules base head
+          base/scripts/enforcement/integrity.sh base-rules-builds base head
           ${{ needs.subject.outputs.base-sha }} ${{ github.event.pull_request.head.sha }}
+
+  integrity-base-rules:
+    needs: [subject, integrity-base-rules-suites, integrity-base-rules-builds]
+    if: always() && needs.subject.result != 'skipped'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: both suite shards, the format check and the build canaries passed under the base branch's enforcement
+        env:
+          SUBJECT: ${{ needs.subject.result }}
+          SUITES: ${{ needs.integrity-base-rules-suites.result }}
+          BUILDS: ${{ needs.integrity-base-rules-builds.result }}
+        run: test "$SUBJECT" = success && test "$SUITES" = success && test "$BUILDS" = success
 
   integrity-base-canaries:
     needs: subject
