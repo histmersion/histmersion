@@ -14,6 +14,7 @@ import hearth.kindlings.jsoniterjson.{Json, JsonObject}
 import hearth.kindlings.jsoniterjson.codec.JsonCodec.jsonValueCodec
 import io.github.iltotore.iron.constraint.any.Pure
 
+import java.nio.ByteBuffer
 import java.nio.charset.StandardCharsets.UTF_8
 import java.security.MessageDigest
 import java.time.Instant
@@ -159,8 +160,13 @@ object BundleEncoding extends Bundle.Codec:
 
   def sha256(bytes: Vector[Byte]): Bundle.Digest =
     val hash = MessageDigest.getInstance("SHA-256")
-    bytes.foreach(hash.update)
+    feed(hash, bytes)
     Hex.digest(hash.digest())
+
+  private[exchange] def feed(hash: MessageDigest, bytes: Vector[Byte]): Unit =
+    val buffer = ByteBuffer.allocate(bytes.size)
+    bytes.foreach(byte => buffer.put(byte))
+    hash.update(buffer.flip())
 
   def blobPath(digest: Bundle.Digest): Entry.Name = Text.blob(Hex.text(digest))
 

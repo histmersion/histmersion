@@ -26,11 +26,9 @@ final class LiveBundles(
       .flatten
   def create(scope: Bundle.Scope): Either[Problems, Bundle.Export] =
     val current = settings.current
-    source.metadata(scope).flatMap { _ =>
-      Files
-        .mount(Location.Bundles, current.directory)
-        .flatMap(files => StoredBundles(files, source, current, server, codec, clock).create(scope))
-    }
+    Files
+      .mount(Location.Bundles, current.directory)
+      .flatMap(files => StoredBundles(files, source, current, server, codec, clock).create(scope))
   def write(scope: Bundle.Scope, output: Bundle.Output^): Either[Problems, Bundle.Manifest] =
     val current = settings.current
     Files

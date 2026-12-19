@@ -74,7 +74,7 @@ final class StoredBundles(
                   val checked = new Bundle.Input:
                     def next(): Either[Problems, Option[Vector[Byte]]] = input.next().flatMap {
                       case Some(bytes) =>
-                        bytes.foreach(hash.update)
+                        BundleEncoding.feed(hash, bytes)
                         Right(Some(bytes))
                       case None =>
                         if Hex.digest(hash.digest()) == blob.sha256 then Right(None)
@@ -84,7 +84,6 @@ final class StoredBundles(
                 }
               case None => opened(staged, Text.key(header.path))(work)
         _ <- StoredTar.write(headers, sources, output, chunk)
-        _ <- source.consistent(scope, metadata, listed)
       yield manifest
     }
 
@@ -141,7 +140,7 @@ final class StoredBundles(
                                     then refused(Bundle.Refused.SizeExceeded)
                                     else
                                       writer.append(Content.ofVector(line)).map { _ =>
-                                        line.foreach(digest.update)
+                                        BundleEncoding.feed(digest, line)
                                         val _ = bytes.addAndGet(line.size.toLong)
                                         val _ = stagedBytes.addAndGet(line.size.toLong)
                                         val _ = count.incrementAndGet()
@@ -369,7 +368,7 @@ final class StoredBundles(
           .flatMap(_ => source.checked(entry, payload, Bundle.File.Lines.of(at)))
           .flatMap(references => inspect(payload, references))
     consume(input) { bytes =>
-      bytes.foreach(hash.update)
+      BundleEncoding.feed(hash, bytes)
       var result: Either[Problems, Unit] = Right(())
       bytes.foreach { byte =>
         if result.isRight then
@@ -540,7 +539,7 @@ object StoredBundles:
 
   private def hashed(input: Bundle.Input^): Either[Problems, Bundle.Digest] =
     val hash = MessageDigest.getInstance("SHA-256")
-    consume(input) { part => part.foreach(hash.update); Right(()) }.map(_ => Hex.digest(hash.digest()))
+    consume(input) { part => BundleEncoding.feed(hash, part); Right(()) }.map(_ => Hex.digest(hash.digest()))
 
   private def limited(input: Bundle.Input^, limit: Bundle.Bytes): Bundle.Input^ = new Bundle.Input:
     private val size = AtomicReference(0L)
