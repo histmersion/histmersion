@@ -7,6 +7,8 @@ import domain.kernel.problem.{Problem, Problems}
 import kernel.{Newtype, Secret}
 import kernel.boundary.config.NewtypeConfig.given
 import plugin.api.{
+  AiFailure,
+  AiTurn,
   CataloguePage,
   CatalogueQuery,
   EventCatalogue,
@@ -20,6 +22,7 @@ import plugin.api.{
   Plugin,
   Registry,
   SecretVault,
+  Settings,
   SiteTypeRefiner,
   SourceFetcher,
   UpstreamBudget
@@ -39,9 +42,11 @@ import util.plugins.{
   ProviderCalled
 }
 import util.plugins.guard.{
+  AiCall,
   CatalogueCall,
   CollectionCall,
   GazetteerCall,
+  GrantedAiHttp,
   GrantedHttp,
   Guarded,
   HostDownload,
@@ -69,7 +74,8 @@ final class PluginHarness private (
     guarded: Guarded,
     download: HostDownload,
     budgets: UpstreamBudget.Lender,
-    grants: Map[Plugin.Info.Id, Grants]
+    grants: Map[Plugin.Info.Id, Grants],
+    blocks: Map[Plugin.Info.Id, Settings]
 ):
   /** Whether the plugin registered, was disabled by its settings, or failed with the host's problems. */
   def status: PluginSet.Status = set.status(plugin).getOrElse(PluginSet.Status.Disabled)
@@ -200,6 +206,28 @@ final class PluginHarness private (
         GazetteerCall.Report(Vector.empty, Vector.empty, Some(NonEmptyVector.one(TestkitProblem.NoGazetteer(id))))
     GazetteerReport(report.accepted, report.refused, report.failure, log.drop(beforeLog), requests.drop(beforeRequests))
 
+  /** The AI provider the plugin registered as `provider`, through the host's guard. */
+  def ai(provider: Registry.Id): Either[Problems, AiCall] =
+    set.ai.find(_.id == provider).map(guarded.ai).toRight(NonEmptyVector.one(TestkitProblem.NoAi(provider)))
+
+  /** One model call of the AI provider the plugin registered as `provider`, as the server's loop makes it: through the
+    * host's guard, with the host's client limited to the plugin's granted endpoints and its credentials filled in as
+    * the request leaves. Its request joins [[requests]].
+    */
+  def turn(provider: Registry.Id, request: AiTurn.Request): Either[Problems, Either[AiFailure, AiTurn]] =
+    set.ai.find(_.id == provider) match
+      case Some(contribution) =>
+        val keyring = Keyring(contribution.plugin)
+        keyring.settle(set)
+        val http = GrantedAiHttp(
+          grants.getOrElse(contribution.plugin, Grants.none),
+          blocks.getOrElse(contribution.plugin, PluginHarness.unset),
+          keyring,
+          wire.outbound
+        )
+        guarded.ai(contribution).turn(request, http)
+      case None => Left(NonEmptyVector.one(TestkitProblem.NoAi(provider)))
+
   private def client(owner: Plugin.Info.Id): ApiHttp =
     val keyring = Keyring(owner)
     keyring.settle(set)
@@ -302,6 +330,9 @@ object PluginHarness:
       grants = discovered.found
         .map(found => found.info.id -> configuration.grants(found.info, site.loader).getOrElse(Grants.none))
         .toMap
+      blocks = discovered.found
+        .flatMap(found => configuration.block(found.info, site.loader).toOption.map(found.info.id -> _.settings))
+        .toMap
       host = PluginHost(
         guarded,
         PluginLog(_, sink(lines)),
@@ -319,7 +350,8 @@ object PluginHarness:
           guarded,
           HostDownload(wire.outbound, site.largest),
           site.budgets,
-          grants
+          grants,
+          blocks
         )
       )
       _ <- wire.problems.toLeft(())
@@ -334,6 +366,13 @@ object PluginHarness:
         .withValue(ConfigUtil.joinPath("histmersion", "plugins", id), block.root)
       Right(PluginsConfig.of(root, site.environment))
     catch case _: ConfigException => Left(NonEmptyVector.one(TestkitProblem.Unparsed(plugin)))
+
+  private def unset: Settings = new Settings:
+    def text(key: Settings.Key) = Right(None)
+    def texts(key: Settings.Key) = Right(Vector.empty)
+    def number(key: Settings.Key) = Right(None)
+    def flag(key: Settings.Key) = Right(None)
+    def credential(key: Settings.Key) = Right(None)
 
   private def sink(lines: AtomicReference[Vector[LogLine]]): PluginLog.Sink = new PluginLog.Sink:
     def written(level: PluginLog.Level, text: PluginLog.Text): Unit =

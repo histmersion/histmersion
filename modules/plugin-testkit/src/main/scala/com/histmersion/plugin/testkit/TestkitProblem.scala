@@ -40,6 +40,9 @@ enum TestkitProblem extends Problem derives CanEqual:
   case NoCollection(collection: Registry.Id)
   case NoMedia(collection: Registry.Id)
 
+  /** The plugin registered no AI provider of this id. */
+  case NoAi(provider: Registry.Id)
+
   /** `HISTMERSION_PLUGIN_HTTP` names no mode: `live`, `record` or `replay`. */
   case UnknownMode
 
@@ -48,7 +51,7 @@ enum TestkitProblem extends Problem derives CanEqual:
 
   def outcome: Outcome = this match
     case Missing(_) | NoVault(_) | NoFetcher(_) | NoCollection(_) | NoMedia(_) | NoCatalogue(_) | NoGazetteer(_) |
-        NoRefiner(_) | NothingRecorded(_) =>
+        NoRefiner(_) | NoAi(_) | NothingRecorded(_) =>
       Outcome.NotFound
     case Unparsed(_) | UnknownMode     => Outcome.Usage
     case Unrecorded(_) | Unreadable(_) => Outcome.Fault
