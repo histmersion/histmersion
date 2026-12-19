@@ -21,7 +21,14 @@ object Allowance:
       case Model(model)       => model == ref
       case Provider(provider) => ref.provider == provider
 
+    def wire: Target.Wire = Target.Wire.of(this)
+
   object Target:
+    type Wire = Wire.T
+    object Wire extends Newtype[String, Pure]:
+      private[models] def of(target: Target): Wire = carry(target.text)
+      def parsed(wire: Wire): Either[Misread, Target] = written(unwrap(wire))
+
     private[models] def written(raw: String): Either[Misread, Target] =
       val text = raw.trim
       if text.endsWith(":*") && text.length > 2 then
