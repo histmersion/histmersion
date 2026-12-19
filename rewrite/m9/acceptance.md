@@ -22,7 +22,7 @@ Required CI means the checks required on `next`, not a successful documentation 
 | **S1** | Attribution | partly met (§8, §8.1): request context, every owner's writes take the request's creator, stored creators without nulls, CLI/web, M5 replays whole | Q1; whole M5/M7 creator/Markdown/SQL comparisons and request/stored creator laws; the remaining owners and the restored M7 S8 rerun listed in §8 |
 | **S2** | Goals, worklists, scratch and activity | notYet | Populated twins; public CRUD/referrers/log/counters and M8 preservation; latency |
 | **S3** | Registry, generator and tool grants | met on `m9-s3e` for S3's share (§10), pending landing and required CI; the token issue (S7), the workflows' roles (S9–S11) and the answer schemas (S4) are their slices' | Workflow/agent/tool/tree equality; compiler canaries and token/grant/refusal contracts |
-| **S4** | HTTP AI plugins and host | partly met on `m9-s4` and `m9-s4b` (§11, §11.1): SPI generation 21, guarded host calls, the three HTTP plugins, the client port, the bounded loop and the guarded adapter; 46 of 46 recorded requests and every outcome line equal but twelve worded failures (§6); the `hello-ai` fixture (owner: test edge), rollback/reload/log checks remain | Guarded generation calls, HTTP/testkit/third-party provider traces and native registration |
+| **S4** | HTTP AI plugins and host | met on `m9-s4c` for S4's share (§11, §11.1, §11.2), pending landing and required CI. Done: SPI generation 21, guarded host calls, the three HTTP plugins, the client port, the bounded loop and the guarded adapter. All 46 of 46 recorded requests are equal, and every outcome line but twelve worded failures (§6). Also done: the `hello-ai` third-party provider through the real factory, and the rollback, reload, credential and leak checks. Still with other slices: S6/S7 (chains and runs call the clients) and S9–S11 (answer schemas, `PluginAiRunSuite`) | Guarded generation calls, HTTP/testkit/third-party provider traces and native registration |
 | **S5** | CLI runtime plugins | notYet | Three real plugins; fake executable streams/homes/tools/limits/cancel; native smoke |
 | **S6** | Models, allowances and plan pools | notYet | Q2; chain/price/window/floor/refresh contracts, atomic admission and cache-off proofs |
 | **S7** | Runs, steps and leases | notYet | Q3/Q5; lifecycle proof, durable replay/dry-run/restore/watchdog/concurrent lease contracts |
@@ -880,12 +880,41 @@ sections; and of the `client:`/`engine:` lines all but twelve, each in `AiTraffi
 The switched-off provider's line is master's. Provider listing, model listing and doctor are proved through the real
 plugins (a switched-off provider listed with its state; doctor naming why a model cannot run).
 
-Not yet, with their slice:
+The `hello-ai` fixture, master's `AiProvidersSuite` cases on this path, staged rollback, targeted reload with
+in-flight retention and the no-key-in-logs check are done in §11.2.
 
-- The `hello-ai` third-party fixture through the actual factory: the server's tests may reach only the
-  `media-trace` fixture (`Architecture.testEdges`, `FixtureEdgesSuite`); a test edge `server → plugin-fixtures-hello-ai`
-  needs the owner (question in the PR).
-- Master's `AiProvidersSuite` cases, staged rollback, targeted reload with in-flight retention and the no-key-in-logs
-  check on this path.
-- S9–S11: the answer records and their schemas rendered from them (this part takes the schema text as given); the
-  four `PluginAiRunSuite.txt` blocks. S6/S7: model chains and runs call `ModelClients` and `ToolLoop`.
+### 11.2 Third part: the third-party provider, reload, rollback and leaks (branch `m9-s4c`, 2026-12-19)
+
+- **Edge** (owner decision 2026-12-19): `server → plugin-fixtures-hello-ai`, test scope only, like `media-trace`'s:
+  `Architecture.testEdges`, pinned by `FixtureEdgesSuite`, listed in `design/modules.md`.
+- **Fixture** `plugin-fixtures-hello-ai`: a scripted provider with no network, discovered through `ServiceLoader` like
+  any installed plugin. It answers from its settings and calls a named tool once when it is offered. It refuses the
+  model `broken` in its check and reports a plan limit for `limited`. It lists two models, answers doctor, and asks
+  for an optional credential. A flag makes it a personal-plan provider. It is switched off by default, so the
+  server's test class path lists it as Disabled (`FirstPartyPluginsSuite` counts 28).
+- **Fix**: a plugin's `enabled` switch set through the environment arrives as text. The host refused it, and the
+  plugin failed instead of being switched off. The switch now reads HOCON's boolean words
+  (`PluginsConfigSuite` +1).
+- **`AiProvidersSuite`** (server, 8 tests) runs through the real discovery, the host and `PluginModelClients`:
+  - a third-party provider registers beside the first-party ones;
+  - a reserved name (`local`, also while `ai-local` is switched off) or a malformed name is refused, and the
+    plugin's staged contributions are rolled back;
+  - providers switched off by settings or by the environment, and unknown ones, are refused by name, in master's
+    words;
+  - the provider's own check and the loopback rule apply;
+  - a plugin's turns run in the host's loop: the tool runs, the answer is decoded, and each turn is counted;
+  - its plan limit, models and doctor;
+  - a targeted reload rebuilds only the plugin whose settings changed (`Rebuild.Only`, and the carried plugin does
+    not register again), while a client in flight keeps its generation's provider;
+  - a credential that does not resolve keeps the provider out; once given, doctor says so without showing it;
+  - no key and no prompt appears in a plugin's log line, a problem or the generation's record.
+
+Master's `AiProvidersSuite` cases left to their slices:
+- the command-line runtimes (S5);
+- the interceptors that see every turn: trace, budget, slots, the first-call probe (S6/S7, through `ToolLoop.Decider`
+  and the runs);
+- the rendered answer schema and reasoning options (S9–S11, with the answer records);
+- billing and quota (S6).
+
+S4's own evidence is complete. Still owned by other slices: S6/S7 call `ModelClients` and `ToolLoop` from model chains
+and runs; S9–S11 render each role's answer schema from its record and own the four `PluginAiRunSuite.txt` blocks.
