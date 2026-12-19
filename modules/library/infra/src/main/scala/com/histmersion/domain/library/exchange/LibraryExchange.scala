@@ -75,17 +75,18 @@ final class LibraryExchange private (
     var at = Option.empty[Id[Record]]
     var captured = Vector.empty[LibraryExchange.Captured.Scanned]
     var ended = false
-    var status: Either[Problems, Unit] = Right(())
+    val digests = sources.scanned
+    var status: Either[Problems, Unit] = digests.map(_ => ())
     while !ended && status.isRight do
       status = sources.sources(scope, at, pageSize).flatMap { selected =>
         selected
           .foldLeft[Either[Problems, Unit]](Right(())) { (done, source) =>
             for
               _ <- done
-              body <- sources.scan(source.citekey)
+              scanned <- digests
               isbns <- sources.isbns(source.uid)
               wired <- citations.wired(source.citekey)
-            yield captured :+= LibraryExchange.Captured.Scanned(source, body, isbns, wired)
+            yield captured :+= LibraryExchange.Captured.Scanned(source, scanned.get(source.citekey), isbns, wired)
           }
           .map { _ =>
             at = selected.lastOption.map(_.uid)
@@ -116,7 +117,23 @@ final class LibraryExchange private (
   def materialized(request: MergePlanner.Request, detached: PlanRules.Detached): Either[Problems, PlanRun] =
     detached match
       case captured: LibraryExchange.Captured =>
-        val hashed = captured.sources.map(row => row -> row.body.map(body => codec.sha256(Text.body(body))))
+        val hashed = captured.sources.map(row => row -> row.digest)
+        val texts = new LibraryExchange.Bodies:
+          def of(digests: Set[Bundle.Digest]): Either[Problems, Map[Bundle.Digest, Diff3.Text]] =
+            val wanted = hashed.collect { case (row, Some(digest)) if digests(digest) => row.value.citekey -> digest }
+            if wanted.isEmpty then Right(Map.empty)
+            else
+              reader.snapshot(sources.scans(wanted.map(_._1).toSet)).flatMap { found =>
+                wanted.foldLeft[Either[Problems, Map[Bundle.Digest, Diff3.Text]]](Right(Map.empty)) { (done, pair) =>
+                  done.flatMap(kept =>
+                    found
+                      .get(pair._1)
+                      .filter(body => codec.sha256(Text.body(body)) == pair._2)
+                      .toRight(NonEmptyVector.one(Bundle.Refused.ConcurrentSnapshot))
+                      .map(body => kept + (pair._2 -> Diff3.Text.lift.carried(body)))
+                  )
+                }
+              }
         val existing =
           hashed.foldLeft[Either[Problems, Vector[SourceLine]]](Right(Vector.empty)) { (done, scanned) =>
             val (row, digest) = scanned
@@ -175,14 +192,12 @@ final class LibraryExchange private (
               localSources,
               localFindings,
               captured.aliases.map(LibraryLine.Alias.of),
-              hashed
-                .flatMap((row, digest) => digest.zip(row.body))
-                .map((digest, body) => digest -> Diff3.Text.lift.carried(body))
-                .toMap,
+              Map.empty,
               citations = localCitations
             ),
             codec,
-            bodyLength
+            bodyLength,
+            texts
           )
         yield run
       case _ => refused(Bundle.Refused.ConcurrentSnapshot)
@@ -297,12 +312,15 @@ final class LibraryExchange private (
           }
         }
       }
-    else if Set(
-        Entry.Name("entities/edges.ndjson"),
-        Entry.Name("entities/unresolved-edges.ndjson"),
-        Entry.Name("entities/assessments.ndjson")
-      )(entry)
-    then related(entry, scope, after, size)
+    else if entry == Entry.Name("entities/assessments.ndjson") then
+      Text.uid(after).flatMap { starting =>
+        reader.snapshot(assessments.changed(scope.since, starting, size)).map { found =>
+          val rows = found.map(pair => assessmentRow(pair._1, pair._2))
+          Bundle.Page(rows, Option.when(rows.size == Limit.count(size))(rows.lastOption.map(_.cursor)).flatten)
+        }
+      }
+    else if Set(Entry.Name("entities/edges.ndjson"), Entry.Name("entities/unresolved-edges.ndjson"))(entry) then
+      related(entry, scope, after, size)
     else refused(Bundle.Refused.UnexpectedEntry(entry))
 
   private def related(
@@ -318,16 +336,15 @@ final class LibraryExchange private (
         var rows = Vector.empty[Bundle.Row]
         var ended = false
         var result: Either[Problems, Unit] = Right(())
-        val sourceScope = if entry == Entry.Name("entities/assessments.ndjson") then Bundle.Scope(None) else scope
         while !ended && rows.size <= Limit.count(size) && result.isRight do
           val selected = if include then sources.source(at.get).map(_.toVector)
-          else sources.sources(sourceScope, at, Bundle.PageSize(1))
+          else sources.sources(scope, at, Bundle.PageSize(1))
           include = false
           result = selected.flatMap {
             case Vector()           => ended = true; Right(())
             case Vector(source, _*) =>
               at = Some(source.uid)
-              relatedRows(entry, scope, source).map { found =>
+              relatedRows(entry, source).map { found =>
                 rows ++= found.filter(row => after.forall(Bundle.Cursor.codepoint.lt(_, row.cursor)))
               }
           }
@@ -341,60 +358,52 @@ final class LibraryExchange private (
       }
     }
 
-  private def relatedRows(entry: Entry.Name, scope: Bundle.Scope, source: Source)(using
+  private def assessmentRow(uid: Id[Record], recorded: Assessment.Recorded): Bundle.Row =
+    val record = recorded.record
+    val line = LibraryLine.Checked(
+      uid,
+      recorded.checked,
+      record.retracted == Assessment.Flag.Flagged,
+      readFromString[StoredNotices](StoredNotices.written(record.notices, record.updates)),
+      record.citedBy,
+      record.influential,
+      record.verdict.wire
+    )
+    Bundle.Row(Text.cursor(uid), Text.payload(writeToString(line)), Vector.empty)
+
+  private def relatedRows(entry: Entry.Name, source: Source)(using
       ReadTx
   ): Either[Problems, Vector[Bundle.Row]] =
-    if entry == Entry.Name("entities/assessments.ndjson") then
-      assessments
-        .carried(source)
-        .map(_.toVector.flatMap { recorded =>
-          val record = recorded.record
-          val line = LibraryLine.Checked(
-            source.uid,
-            recorded.checked,
-            record.retracted == Assessment.Flag.Flagged,
-            readFromString[StoredNotices](StoredNotices.written(record.notices, record.updates)),
-            record.citedBy,
-            record.influential,
-            record.verdict.wire
-          )
-          Bundle.Time.newer(
-            Bundle.Row(Text.cursor(source.uid), Text.payload(writeToString(line)), Vector.empty),
-            Bundle.Time.lift.carried(recorded.checked),
-            scope.since
-          )
-        })
-    else
-      citations.wired(source.citekey).flatMap { wired =>
-        if entry == Entry.Name("entities/unresolved-edges.ndjson") then
-          Right(
-            wired.parked
-              .map { edge =>
-                val line = LibraryLine.Unresolved.of(edge, source.uid)
-                Bundle.Row(
-                  Text.related(source.uid, target = Text.edge(edge.to), kind = Text.kind(KindWord.of(edge.kind))),
-                  Text.payload(writeToString(line)),
-                  Vector.empty
-                )
-              }
-              .sortBy(_.cursor)(using Bundle.Cursor.codepoint)
-          )
-        else
-          sources.known(wired.resolved.map(_.to).toSet).flatMap { known =>
-            wired.resolved
-              .foldLeft[Either[Problems, Vector[Bundle.Row]]](Right(Vector.empty)) { (done, edge) =>
-                for
-                  found <- done
-                  target <- known.get(edge.to).toRight(NonEmptyVector.one(Source.Problem.Missing(edge.to)))
-                yield found :+ Bundle.Row(
-                  Text.related(source.uid, target = Text.id(target.uid), kind = Text.kind(KindWord.of(edge.kind))),
-                  Text.payload(writeToString(LibraryLine.Resolved.of(edge, source = source.uid, target = target.uid))),
-                  Vector.empty
-                )
-              }
-              .map(_.sortBy(_.cursor)(using Bundle.Cursor.codepoint))
-          }
-      }
+    citations.wired(source.citekey).flatMap { wired =>
+      if entry == Entry.Name("entities/unresolved-edges.ndjson") then
+        Right(
+          wired.parked
+            .map { edge =>
+              val line = LibraryLine.Unresolved.of(edge, source.uid)
+              Bundle.Row(
+                Text.related(source.uid, target = Text.edge(edge.to), kind = Text.kind(KindWord.of(edge.kind))),
+                Text.payload(writeToString(line)),
+                Vector.empty
+              )
+            }
+            .sortBy(_.cursor)(using Bundle.Cursor.codepoint)
+        )
+      else
+        sources.known(wired.resolved.map(_.to).toSet).flatMap { known =>
+          wired.resolved
+            .foldLeft[Either[Problems, Vector[Bundle.Row]]](Right(Vector.empty)) { (done, edge) =>
+              for
+                found <- done
+                target <- known.get(edge.to).toRight(NonEmptyVector.one(Source.Problem.Missing(edge.to)))
+              yield found :+ Bundle.Row(
+                Text.related(source.uid, target = Text.id(target.uid), kind = Text.kind(KindWord.of(edge.kind))),
+                Text.payload(writeToString(LibraryLine.Resolved.of(edge, source = source.uid, target = target.uid))),
+                Vector.empty
+              )
+            }
+            .map(_.sortBy(_.cursor)(using Bundle.Cursor.codepoint))
+        }
+    }
 
   def checked(entry: Entry, payload: Bundle.Payload, line: Bundle.File.Lines): Either[Problems, Bundle.References] =
     try
@@ -513,11 +522,21 @@ object LibraryExchange:
       citations: Vector[LibraryPlan.Citation] = Vector.empty
   )
 
+  trait Bodies:
+    def of(digests: Set[Bundle.Digest]): Either[Problems, Map[Bundle.Digest, Diff3.Text]]
+
+  object Bodies:
+    def none: Bodies = new Bodies:
+      def of(digests: Set[Bundle.Digest]): Either[Problems, Map[Bundle.Digest, Diff3.Text]] =
+        val _ = digests
+        Right(Map.empty)
+
   def planned(
       request: MergePlanner.Request,
       snapshot: Snapshot,
       codec: Bundle.Codec,
-      bodyLength: Body.Length
+      bodyLength: Body.Length,
+      local: Bodies^
   ): Either[Problems, PlanRun] =
     for
       incomingSources <- read[SourceLine](request, Kind.Source.entry, codec)
@@ -584,12 +603,13 @@ object LibraryExchange:
         (done, row) =>
           for found <- done; next <- encoding.found(row, keys) yield found :+ next
       }
+      localByUid = locals.map(value => value.value.uid -> value).toMap
+      compared = Source.Matcher.sketchesWanted(right = foreign, left = locals) ++ foreign.flatMap(_.body) ++
+        foreign.flatMap(offered => localByUid.get(offered.value.uid).flatMap(_.body))
+      loaded <- local.of(compared -- request.bodies.keySet -- snapshot.bodies.keySet)
     yield
       val wanted = (locals ++ foreign).flatMap(_.body).toSet
-      val bodies = request.bodies ++ snapshot.bodies
-      val localByUid = locals.map(local => local.value.uid -> local).toMap
-      val compared = Source.Matcher.sketchesWanted(right = foreign, left = locals) ++ foreign.flatMap(_.body) ++
-        foreign.flatMap(offered => localByUid.get(offered.value.uid).flatMap(_.body))
+      val bodies = request.bodies ++ snapshot.bodies ++ loaded
       LibraryPlan(
         LibraryPlan.Sides(right = foreign, left = locals),
         LibraryPlan.Sides(right = foreignFindings, left = localFindings),
@@ -639,7 +659,12 @@ object LibraryExchange:
   ) extends PlanRules.Detached
 
   private object Captured:
-    final case class Scanned(value: Source, body: Option[Body.Text], isbns: Vector[Source.Isbn], wired: Edge.Wired)
+    final case class Scanned(
+        value: Source,
+        digest: Option[Bundle.Digest],
+        isbns: Vector[Source.Isbn],
+        wired: Edge.Wired
+    )
 
   private def read[A: JsonValueCodec](
       request: MergePlanner.Request,

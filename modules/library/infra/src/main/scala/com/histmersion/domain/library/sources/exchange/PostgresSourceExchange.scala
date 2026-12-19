@@ -62,6 +62,21 @@ final class PostgresSourceExchange extends SourceExchange.Repository:
       .rows
       .map(_.headOption.flatten)
 
+  def scans(citekeys: Set[Citekey])(using ReadTx): Either[Problems, Map[Citekey, Body.Text]] =
+    val wanted = citekeys.toVector
+    sql"""SELECT citekey, ocr_markdown FROM sources
+          WHERE citekey = ANY($wanted::text[]) AND ocr_markdown IS NOT NULL ORDER BY citekey"""
+      .query[(Citekey, Body.Text)]
+      .rows
+      .map(_.toMap)
+
+  def scanned(using ReadTx): Either[Problems, Map[Citekey, Bundle.Digest]] =
+    sql"""SELECT citekey, encode(sha256(convert_to(ocr_markdown, 'UTF8')), 'hex') FROM sources
+          WHERE ocr_markdown IS NOT NULL ORDER BY citekey"""
+      .query[(Citekey, Bundle.Digest)]
+      .rows
+      .map(_.toMap)
+
   def isbns(uid: Id[Record])(using ReadTx): Either[Problems, Vector[Source.Isbn]] =
     sql"""SELECT value FROM source_identifiers WHERE source_uid = $uid AND scheme = 'isbn'
           ORDER BY value COLLATE "C"""".query[Source.Isbn].rows

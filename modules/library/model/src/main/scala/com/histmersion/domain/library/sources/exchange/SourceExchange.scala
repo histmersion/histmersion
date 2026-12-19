@@ -8,10 +8,16 @@ import domain.library.{Citekey, LibraryState}
 import domain.library.citations.Edge
 import domain.library.findings.Finding
 import domain.library.sources.{Body, Source}
+import kernel.Newtype
 import util.data.exchange.Bundle
 import util.database.SharedState
 import util.identity.Record
 import util.nonempty.NonEmptyVector
+
+import io.github.iltotore.iron.constraint.any.Pure
+
+import java.nio.charset.StandardCharsets.UTF_8
+import java.security.MessageDigest
 
 import scala.annotation.tailrec
 
@@ -25,9 +31,20 @@ trait SourceExchange:
   ): Either[Problems, Vector[Source]]
   def known(keys: Set[Citekey])(using ReadTx): Either[Problems, Map[Citekey, Source]]
   def scan(citekey: Citekey)(using ReadTx): Either[Problems, Option[Body.Text]]
+  def scans(citekeys: Set[Citekey])(using ReadTx): Either[Problems, Map[Citekey, Body.Text]]
+  def scanned(using ReadTx): Either[Problems, Map[Citekey, Bundle.Digest]]
   def isbns(uid: Id[Record])(using ReadTx): Either[Problems, Vector[Source.Isbn]]
 
 object SourceExchange:
+  def digestOf(body: Body.Text): Bundle.Digest = Hex.digest(body)
+
+  private object Hex extends Newtype[String, Pure]:
+    private[SourceExchange] def digest(body: Body.Text): Bundle.Digest =
+      val bytes = MessageDigest.getInstance("SHA-256").digest(unwrap(lift.carried(body)).getBytes(UTF_8))
+      Bundle.Digest.lift
+        .parsed(carry(bytes.iterator.map(byte => f"${byte & 255}%02x").mkString))
+        .fold(refusal => throw IllegalStateException(refusal.toString), identity)
+
   enum Import:
     case Stored(source: Source, expected: Option[Source.Time], isbns: Vector[Source.Isbn])
     case Scanned(citekey: Citekey, scan: Option[Body.Text], body: Body)
@@ -49,6 +66,8 @@ object SourceExchange:
     ): Either[Problems, Vector[Source]]
     def known(keys: Set[Citekey])(using ReadTx): Either[Problems, Map[Citekey, Source]]
     def scan(citekey: Citekey)(using ReadTx): Either[Problems, Option[Body.Text]]
+    def scans(citekeys: Set[Citekey])(using ReadTx): Either[Problems, Map[Citekey, Body.Text]]
+    def scanned(using ReadTx): Either[Problems, Map[Citekey, Bundle.Digest]]
     def isbns(uid: Id[Record])(using ReadTx): Either[Problems, Vector[Source.Isbn]]
 
   def apply(repository: Repository): SourceExchange = Implementation(repository)
@@ -63,6 +82,9 @@ object SourceExchange:
     ): Either[Problems, Vector[Source]] = repository.sources(scope, after, size)
     def known(keys: Set[Citekey])(using ReadTx): Either[Problems, Map[Citekey, Source]] = repository.known(keys)
     def scan(citekey: Citekey)(using ReadTx): Either[Problems, Option[Body.Text]] = repository.scan(citekey)
+    def scans(citekeys: Set[Citekey])(using ReadTx): Either[Problems, Map[Citekey, Body.Text]] =
+      repository.scans(citekeys)
+    def scanned(using ReadTx): Either[Problems, Map[Citekey, Bundle.Digest]] = repository.scanned
     def isbns(uid: Id[Record])(using ReadTx): Either[Problems, Vector[Source.Isbn]] = repository.isbns(uid)
 
   final class InMemory(state: SharedState[LibraryState]) extends SourceExchange:
@@ -112,6 +134,12 @@ object SourceExchange:
       Right(state.get().sources.filter((key, _) => keys.contains(key)))
     def scan(citekey: Citekey)(using ReadTx): Either[Problems, Option[Body.Text]] = Right(
       state.get().scans.get(citekey)
+    )
+    def scans(citekeys: Set[Citekey])(using ReadTx): Either[Problems, Map[Citekey, Body.Text]] = Right(
+      state.get().scans.filter((key, _) => citekeys.contains(key))
+    )
+    def scanned(using ReadTx): Either[Problems, Map[Citekey, Bundle.Digest]] = Right(
+      state.get().scans.map((key, body) => key -> SourceExchange.digestOf(body))
     )
     def isbns(uid: Id[Record])(using ReadTx): Either[Problems, Vector[Source.Isbn]] =
       Right(state.get().isbns.getOrElse(uid, Vector.empty).sorted(using Source.Isbn.codepoint))

@@ -8,6 +8,7 @@ import domain.kernel.grant.{Granted, Permission}
 import domain.kernel.problem.Problems
 import domain.library.Citekey
 import domain.library.sources.{Source, SourceService}
+import util.data.exchange.Bundle
 import util.database.SharedState
 import util.identity.Record
 import util.nonempty.NonEmptyVector
@@ -19,6 +20,9 @@ import java.time.Clock
 
 trait AssessmentService:
   def carried(source: Source)(using ReadTx): Either[Problems, Option[Assessment.Recorded]]
+  def changed(since: Option[Bundle.Time], after: Option[Id[Record]], size: Bundle.PageSize)(using
+      ReadTx
+  ): Either[Problems, Vector[(Id[Record], Assessment.Recorded)]]
   def mirrored()(using Granted[Permission.LibraryRead | Permission.LibraryWrite]): Either[Problems, Retraction.Count]
   def noticed(doi: Work.Doi)(using
       Granted[Permission.LibraryRead | Permission.LibraryWrite]
@@ -40,6 +44,9 @@ object AssessmentService:
     def mirrored()(using ReadTx): Either[Problems, Retraction.Count]
     def noticed(doi: Work.Doi)(using ReadTx): Either[Problems, Vector[Assessment.Notice]]
     def recorded(citekey: Citekey)(using ReadTx): Either[Problems, Option[Assessment.Recorded]]
+    def changed(since: Option[Bundle.Time], after: Option[Id[Record]], size: Bundle.PageSize)(using
+        ReadTx
+    ): Either[Problems, Vector[(Id[Record], Assessment.Recorded)]]
     def mirror(rows: Vector[Retraction])(using WriteTx): Either[Problems, Retraction.Count]
     def record(record: Assessment.Record, creator: Creator, checked: Assessment.Checked)(using
         WriteTx
@@ -59,6 +66,9 @@ object AssessmentService:
       extends AssessmentService:
     def carried(source: Source)(using ReadTx): Either[Problems, Option[Assessment.Recorded]] =
       repository.recorded(source.citekey)
+    def changed(since: Option[Bundle.Time], after: Option[Id[Record]], size: Bundle.PageSize)(using
+        ReadTx
+    ): Either[Problems, Vector[(Id[Record], Assessment.Recorded)]] = repository.changed(since, after, size)
     def mirrored()(using
         Granted[Permission.LibraryRead | Permission.LibraryWrite]
     ): Either[Problems, Retraction.Count] =
@@ -85,6 +95,28 @@ object AssessmentService:
     private val serial = Serial()
     def carried(source: Source)(using ReadTx): Either[Problems, Option[Assessment.Recorded]] =
       serial(Right(state.get().recorded.get(source.uid).map(_._1.modify(_.record.citekey).setTo(source.citekey))))
+    def changed(since: Option[Bundle.Time], after: Option[Id[Record]], size: Bundle.PageSize)(using
+        ReadTx
+    ): Either[Problems, Vector[(Id[Record], Assessment.Recorded)]] =
+      serial {
+        val recorded = state.get().recorded
+        sources.known(citekeys = Set.empty, uids = recorded.keySet).map { known =>
+          Bundle.PageSize.first(
+            size,
+            known.sources
+              .flatMap(source =>
+                recorded
+                  .get(source.uid)
+                  .map(pair => source.uid -> pair._1.modify(_.record.citekey).setTo(source.citekey))
+              )
+              .filter(pair =>
+                after.forall(_.precedes(pair._1)) &&
+                  Bundle.Time.newer(pair, Bundle.Time.lift.carried(pair._2.checked), since).nonEmpty
+              )
+              .sortWith((one, other) => one._1.precedes(other._1))
+          )
+        }
+      }
     def mirrored()(using
         Granted[Permission.LibraryRead | Permission.LibraryWrite]
     ): Either[Problems, Retraction.Count] =

@@ -305,7 +305,8 @@ final class LibraryDomainPlanSuite extends FunSuite:
               initial,
               LibraryExchange.Snapshot(Vector.empty, Vector.empty, Vector.empty, Map.empty),
               codec,
-              site.chunk
+              site.chunk,
+              LibraryExchange.Bodies.none
             )
           )
           val ledger = firstRun.foreign
