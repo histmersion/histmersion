@@ -1,0 +1,207 @@
+package com.histmersion
+package domain.automation.models
+
+import domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
+import kernel.Newtype
+
+import io.github.iltotore.iron.constraint.any.Pure
+
+import scala.annotation.tailrec
+
+final class ToolLoop[A](step: ToolLoop.Step[A], runner: ToolLoop.Runner, decider: ToolLoop.Decider):
+  import ToolLoop.*
+
+  def run(client: ModelClient): Either[Problems, Result[A]] =
+    iterate(client, Progress.start(step.prompt))
+
+  @tailrec private def iterate(client: ModelClient, progress: Progress): Either[Problems, Result[A]] =
+    if progress.completed.count >= step.maxIterations.count then Right(finished(progress, Ending.Exhausted))
+    else
+      val iteration = progress.completed.next
+      val decision = decider.decide(Spent(progress.completed, progress.usage, progress.calls))
+      val lastByCount = iteration.count == step.maxIterations.count
+      val forced = decision match
+        case Decision.FinishNow(reason, _) => Some(Finish.Forced(reason))
+        case Decision.Continue             => None
+      val closingCall = lastByCount || forced.isDefined
+      val sent = decision match
+        case Decision.FinishNow(_, instruction) => progress.history :+ Message.User(instruction)
+        case Decision.Continue                  =>
+          if iteration.count > 1 && client.features.contains(ModelClient.Feature.IterationMarkers) then
+            progress.history :+ Message.User(Message.Text.iteration(iteration = iteration, of = step.maxIterations))
+          else progress.history
+      val offered =
+        if closingCall || !client.features.contains(ModelClient.Feature.Tools) then Vector.empty else step.tools
+      val request = ModelTurn.Request(
+        system = step.system,
+        messages = sent,
+        tools = offered,
+        answer = step.answer.shape,
+        maxTokens = step.maxTokens,
+        iteration = iteration,
+        maxIterations = step.maxIterations
+      )
+      client.turn(request) match
+        case Left(problems) => Left(problems)
+        case Right(turn)    =>
+          val spent = progress.spent(turn)
+          val text = turn.text.getOrElse(Message.Text.empty)
+          val closing = if text.blank then spent.history else spent.history :+ Message.Assistant(text, Vector.empty)
+          if turn.stop == ModelTurn.Stop.MaxTokens then
+            Right(finished(spent.closed(closing), Ending.Answered(text, Finish.TokenLimit, iteration)))
+          else if closingCall then
+            val reason = if lastByCount then Finish.IterationLimit else forced.getOrElse(Finish.IterationLimit)
+            val answered = if !text.blank then text else spent.lastWord
+            Right(finished(spent.closed(closing), Ending.Answered(answered, reason, iteration)))
+          else if turn.calls.isEmpty then
+            Right(finished(spent.closed(closing), Ending.Answered(text, Finish.Answered, iteration)))
+          else iterate(client, ran(spent.said(Message.Assistant(text, turn.calls)), turn.calls, iteration))
+
+  private def ran(progress: Progress, calls: Vector[Message.Call], iteration: Iteration): Progress =
+    @tailrec def next(before: Progress, pending: List[Message.Call]): Progress = pending match
+      case Nil            => before
+      case called :: rest =>
+        val output =
+          if step.tools.exists(_.name == called.tool) then runner.call(called)
+          else Message.Text.missingTool(called.tool)
+        next(before.ran(Ran(called, iteration, output)), rest)
+    next(progress, calls.toList)
+
+  private def finished(progress: Progress, ending: Ending): Result[A] =
+    ending match
+      case Ending.Exhausted =>
+        val raw = progress.lastWord
+        Result.of(decoded(raw, Finish.IterationLimit), raw, Finish.IterationLimit, progress, progress.completed)
+      case Ending.Answered(raw, finish, iteration) =>
+        Result.of(decoded(raw, finish), raw, finish, progress, iteration)
+
+  private def decoded(raw: Message.Text, finish: Finish): Either[KernelProblem, A] =
+    val began = Option.when(!raw.excerpt(excerptChars).blank)(raw.excerpt(excerptChars))
+    finish match
+      case Finish.TokenLimit => Left(Problem.Undecoded(Answer.Decoding.NotSchema, Some(finish), began))
+      case Finish.Answered   => step.answer.decode(raw).left.map(Problem.Undecoded(_, None, began))
+      case Finish.IterationLimit | Finish.Forced(_) =>
+        step.answer.decode(raw).left.map(Problem.Undecoded(_, Some(finish), began))
+
+object ToolLoop:
+  private def excerptChars: Int = 300
+
+  type System = System.T
+  object System extends Newtype[String, Pure]
+
+  type MaxTokens = MaxTokens.T
+  object MaxTokens extends Newtype[Int, Pure]
+
+  type Iteration = Iteration.T
+  object Iteration extends Newtype[Int, Pure]:
+    def none: Iteration = Iteration(0)
+    extension (iteration: Iteration)
+      private[models] def count: Int = unwrap(iteration)
+      def next: Iteration = carry(unwrap(iteration) + 1)
+
+  type Reason = Reason.T
+  object Reason extends Newtype[String, Pure]
+
+  final case class Step[A](
+      system: System,
+      prompt: Message.Text,
+      tools: Vector[ModelTurn.Offered],
+      answer: Answer[A],
+      maxIterations: Iteration,
+      maxTokens: MaxTokens
+  )
+
+  trait Runner:
+    def call(called: Message.Call): Message.Text
+
+  trait Decider:
+    def decide(spent: Spent): Decision
+
+  object Decider:
+    def never: Decider = (_: Spent) => Decision.Continue
+
+  final case class Spent(completed: Iteration, usage: Usage, calls: Vector[Call]) derives CanEqual
+
+  enum Decision derives CanEqual:
+    case Continue
+    case FinishNow(reason: Reason, instruction: Message.Text)
+
+  enum Finish derives CanEqual:
+    case Answered, IterationLimit, TokenLimit
+    case Forced(reason: Reason)
+
+  final case class Call(servedBy: ModelTurn.ServedBy, usage: Usage) derives CanEqual
+
+  final case class Ran(call: Message.Call, iteration: Iteration, output: Message.Text) derives CanEqual
+
+  final case class Result[A](
+      answer: Either[KernelProblem, A],
+      raw: Message.Text,
+      finish: Finish,
+      iterations: Iteration,
+      ran: Vector[Ran],
+      usage: Usage,
+      calls: Vector[Call],
+      history: Vector[Message]
+  ):
+    def servedBy: Vector[ModelTurn.ServedBy] =
+      calls
+        .groupMapReduce(_.servedBy)(_.usage.output.count)(_ + _)
+        .toVector
+        .sortBy((served, output) => (-output, served))
+        .map(_._1)
+
+  object Result:
+    private[ToolLoop] def of[A](
+        answer: Either[KernelProblem, A],
+        raw: Message.Text,
+        finish: Finish,
+        progress: Progress,
+        iterations: Iteration
+    ): Result[A] =
+      Result(answer, raw, finish, iterations, progress.ran, progress.usage, progress.calls, progress.history)
+
+  enum Problem extends KernelProblem derives CanEqual:
+    case Undecoded(decoding: Answer.Decoding, finish: Option[Finish], began: Option[Message.Text])
+
+    def outcome: Outcome = Outcome.Fault
+
+  private enum Ending:
+    case Exhausted
+    case Answered(raw: Message.Text, finish: Finish, iteration: Iteration)
+
+  final private case class Progress(
+      history: Vector[Message],
+      completed: Iteration,
+      ran: Vector[Ran],
+      usage: Usage,
+      calls: Vector[Call]
+  ):
+    def spent(turn: ModelTurn): Progress =
+      val used = turn.usage.getOrElse(Usage.none)
+      Progress(history, completed.next, ran, usage + used, calls :+ Call(turn.servedBy, used))
+
+    def said(message: Message): Progress = Progress(history :+ message, completed, ran, usage, calls)
+
+    def ran(record: Ran): Progress =
+      Progress(
+        history :+ Message.ToolResult(record.call.id, record.call.tool, record.output),
+        completed,
+        ran :+ record,
+        usage,
+        calls
+      )
+
+    def closed(messages: Vector[Message]): Progress = Progress(messages, completed, ran, usage, calls)
+
+    def lastWord: Message.Text =
+      history.reverseIterator
+        .collectFirst {
+          case Message.Assistant(text, _) if !text.blank => text
+          case Message.ToolResult(_, _, output)          => output
+        }
+        .getOrElse(Message.Text("No answer available"))
+
+  private object Progress:
+    def start(prompt: Message.Text): Progress =
+      Progress(Vector(Message.User(prompt)), Iteration.none, Vector.empty, Usage.none, Vector.empty)
