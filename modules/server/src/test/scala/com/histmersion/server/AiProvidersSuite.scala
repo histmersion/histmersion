@@ -70,7 +70,7 @@ final class AiProvidersSuite extends FunSuite:
 
   private def clients(set: PluginSet, listening: PluginModelClients.Listening = PluginModelClients.Listening.Loopback)(
       using outbound: Http^
-  ): PluginModelClients^ = PluginModelClients(Live.fixed(set), guarded, outbound, listening)
+  ): PluginModelClients^ = PluginModelClients(Live.fixed(set), guarded, outbound, listening, None)
 
   private def sentences(problems: Problems): Vector[String] = problems.toVector.map(sentence)
 
