@@ -1,13 +1,16 @@
-package com.histmersion.config.plugins
+package com.histmersion
+package config.plugins
 
-import com.histmersion.kernel.Newtype
-import com.histmersion.kernel.boundary.config.NewtypeConfig.given
-import com.histmersion.util.process.{Run, Tool}
+import kernel.Newtype
+import kernel.boundary.config.NewtypeConfig.given
+import util.process.{Run, Tool}
+
 import hearth.kindlings.sconfigderivation.{ConfigDecodingError, ConfigReader}
 import hearth.kindlings.sconfigderivation.annotations.configKey
 import io.github.iltotore.iron.constraint.numeric.Positive
-import java.time.Duration
 import org.ekrich.config.Config
+
+import java.time.Duration
 
 final case class PluginHostConfig(
     callSeconds: PluginHostConfig.CallSeconds,
