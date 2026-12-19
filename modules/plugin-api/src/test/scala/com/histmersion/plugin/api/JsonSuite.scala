@@ -36,3 +36,28 @@ final class JsonSuite extends FunSuite:
     val fields = Json.parse(value.render).toOption.flatMap(_.asObject).get
     assertEquals(fields.fields.map(_._1), Vector("quoted", "values"))
     assertEquals(fields("quoted").flatMap(_.asString), Some("a\"b"))
+
+  test("a schema's strict form closes every object, requires every property and makes the optional ones nullable"):
+    val schema = Json
+      .parse(
+        """{"$defs":{"Y":{"type":"object","required":["v"],"properties":{"v":{"type":"integer"}}}},"type":"object","required":["a"],"properties":{"a":{"type":"string"},"b":{"type":"string","enum":["x","y"]},"c":{"$ref":"#/$defs/Y"},"d":{"type":["string","null"]}}}"""
+      )
+      .toOption
+      .get
+    val strict = schema.strictSchema
+    assertEquals(
+      strict.render,
+      """{"additionalProperties":false,"required":["a","b","c","d"],"$defs":{"Y":{"additionalProperties":false,"required":["v"],"type":"object","properties":{"v":{"type":"integer"}}}},"type":"object","properties":{"a":{"type":"string"},"b":{"type":["string","null"],"enum":["x","y",null]},"c":{"anyOf":[{"$ref":"#/$defs/Y"},{"type":"null"}]},"d":{"type":["string","null"]}}}"""
+    )
+    assertEquals(strict.strictSchema.render, strict.render)
+
+  test("a boolean schema and a bare root become closed objects; a value that is no schema stays as it is"):
+    assertEquals(
+      Json.boolean(value = true).strictSchema.render,
+      """{"additionalProperties":false,"type":"object","properties":{}}"""
+    )
+    assertEquals(
+      Json.obj(Vector("description" -> Json.string("D"))).strictSchema.render,
+      """{"description":"D","type":"object","properties":{},"additionalProperties":false}"""
+    )
+    assertEquals(Json.string("x").strictSchema.render, "\"x\"")
