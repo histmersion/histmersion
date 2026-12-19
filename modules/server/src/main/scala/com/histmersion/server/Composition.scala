@@ -844,7 +844,9 @@ final class Composition(
         vacuumJobs,
         mergeApplyJobs,
         mediaRunner.control,
-        mediaRunner.coverControl
+        mediaRunner.coverControl,
+        runner.control,
+        rechecking.control
       ) ++ eventsRunner.controls,
       Vector(
         IngestJobKinds.Ingest,
