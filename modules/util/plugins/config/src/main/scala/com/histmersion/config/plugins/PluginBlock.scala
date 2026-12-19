@@ -23,7 +23,13 @@ final class PluginBlock private[plugins] (
   private val references = AtomicReference(Map.empty[String, String])
 
   def enabled: Either[Problems, Boolean] =
-    lookup(Settings.Key("enabled"))(using ConfigReader[Boolean]).left
+    lookup(Settings.Key("enabled"))(using ConfigReader[Boolean])
+      .orElse(lookup(Settings.Key("enabled"))(using ConfigReader[String]).flatMap {
+        case Some("true" | "yes" | "on")  => Right(Some(true))
+        case Some("false" | "no" | "off") => Right(Some(false))
+        case Some(_) | None               => Left(Plugin.Failure.Invalid(Plugin.Failure.Field("enabled")))
+      })
+      .left
       .map(_ => NonEmptyVector.one(PluginSet.Problem.Unreadable(plugin, Settings.Key("enabled"))))
       .map(_.getOrElse(false))
 
