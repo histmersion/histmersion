@@ -1,4 +1,14 @@
-package com.histmersion.operations.registry
+package com.histmersion
+package operations.registry
+
+import api.kernel.operation.Operation
+import api.kernel.problem.Error
+import domain.kernel.principal.Principal
+import domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
+import kernel.Newtype
+import kernel.boundary.text.Show.shown
+import operations.grant.Authorizer
+import util.nonempty.NonEmptyVector
 
 import chimp.server.{
   McpServer,
@@ -11,24 +21,11 @@ import chimp.server.{
   ToolSchema
 }
 import chimp.server.transport.SecuredServerHttpTransport
-import com.histmersion.api.kernel.operation.Operation
-import com.histmersion.api.kernel.problem.Error
-import com.histmersion.domain.kernel.principal.Principal
-import com.histmersion.domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
-import com.histmersion.kernel.Newtype
-import com.histmersion.util.nonempty.NonEmptyVector
-import com.histmersion.kernel.boundary.text.Show.shown
-import com.histmersion.operations.grant.Authorizer
 import io.circe.{Decoder, DecodingFailure, Json}
 import io.circe.parser.parse
 import io.github.iltotore.iron.constraint.any.Pure
-import scala.caps.SharedCapability
-import scala.math.max
 import sttp.model.{HeaderNames, StatusCode}
 import sttp.shared.Identity
-import sttp.tapir.model.ServerRequest
-import sttp.tapir.server.ServerEndpoint
-import sttp.tapir.server.interceptor.decodefailure.DecodeFailureHandler
 import sttp.tapir.{
   emptyInput,
   extractFromRequest,
@@ -39,6 +36,12 @@ import sttp.tapir.{
   stringToPath,
   EndpointInput
 }
+import sttp.tapir.model.ServerRequest
+import sttp.tapir.server.ServerEndpoint
+import sttp.tapir.server.interceptor.decodefailure.DecodeFailureHandler
+
+import scala.caps.SharedCapability
+import scala.math.max
 
 final class Mcp(
     authentication: Authentication,

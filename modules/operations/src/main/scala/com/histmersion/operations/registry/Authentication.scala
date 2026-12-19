@@ -1,7 +1,9 @@
-package com.histmersion.operations.registry
+package com.histmersion
+package operations.registry
 
-import com.histmersion.domain.kernel.principal.Principal
-import com.histmersion.domain.kernel.problem.Problems
+import domain.kernel.principal.Principal
+import domain.kernel.problem.Problems
+
 import sttp.tapir.model.ServerRequest
 
 trait Authentication:

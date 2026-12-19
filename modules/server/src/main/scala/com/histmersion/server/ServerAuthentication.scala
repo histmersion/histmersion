@@ -1,16 +1,19 @@
-package com.histmersion.server
+package com.histmersion
+package server
 
-import com.histmersion.api.kernel.SessionToken
-import com.histmersion.domain.kernel.principal.Principal
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.kernel.boundary.json.NewtypeJson.given
-import com.histmersion.operations.registry.Authentication
-import com.histmersion.util.nonempty.NonEmptyVector
-import com.histmersion.util.settings.{Access, Forwarding}
-import java.util.Locale
+import api.kernel.SessionToken
+import domain.kernel.principal.Principal
+import domain.kernel.problem.Problems
+import kernel.boundary.json.NewtypeJson.given
+import operations.registry.Authentication
+import util.nonempty.NonEmptyVector
+import util.settings.{Access, Forwarding}
+
 import sttp.model.{HeaderNames, Method}
 import sttp.tapir.{Codec, CodecFormat, DecodeResult}
 import sttp.tapir.model.ServerRequest
+
+import java.util.Locale
 
 final class ServerAuthentication(access: Access, sessions: SessionKey) extends Authentication:
   def principal(request: ServerRequest): Either[Problems, Principal] =

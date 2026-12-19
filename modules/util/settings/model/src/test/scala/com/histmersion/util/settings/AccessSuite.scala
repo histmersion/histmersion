@@ -1,6 +1,8 @@
-package com.histmersion.util.settings
+package com.histmersion
+package util.settings
 
-import com.histmersion.kernel.Secret
+import kernel.Secret
+
 import munit.FunSuite
 
 final class AccessSuite extends FunSuite:

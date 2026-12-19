@@ -1,6 +1,7 @@
-package com.histmersion.operations.registry
+package com.histmersion
+package operations.registry
 
-import com.histmersion.api.kernel.operation.{
+import api.kernel.operation.{
   Catalogue,
   Command,
   Exchange,
@@ -12,15 +13,17 @@ import com.histmersion.api.kernel.operation.{
   Surface,
   Surfaces
 }
-import com.histmersion.operations.grant.{Authorizer, Grant}
-import com.histmersion.api.kernel.problem.Problem as WireProblem
-import com.histmersion.domain.kernel.principal.Principal
-import com.histmersion.domain.kernel.problem.{Problem, Problems}
-import com.histmersion.util.nonempty.NonEmptyVector
+import api.kernel.problem.Problem as WireProblem
+import domain.kernel.principal.Principal
+import domain.kernel.problem.{Problem, Problems}
+import operations.grant.{Authorizer, Grant}
+import util.nonempty.NonEmptyVector
+
 import munit.FunSuite
-import scala.caps.SharedCapability
-import sttp.tapir.model.ServerRequest
 import sttp.tapir.EndpointIO
+import sttp.tapir.model.ServerRequest
+
+import scala.caps.SharedCapability
 
 final class RegistrySuite extends FunSuite, SharedCapability:
   private val catalogue = new Catalogue[Probe]:

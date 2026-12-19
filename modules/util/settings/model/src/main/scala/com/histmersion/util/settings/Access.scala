@@ -1,8 +1,11 @@
-package com.histmersion.util.settings
+package com.histmersion
+package util.settings
 
-import com.histmersion.domain.kernel.problem.{Outcome, Problem as KernelProblem}
-import com.histmersion.kernel.{Newtype, Secret}
+import domain.kernel.problem.{Outcome, Problem as KernelProblem}
+import kernel.{Newtype, Secret}
+
 import io.github.iltotore.iron.constraint.any.Pure
+
 import java.nio.charset.StandardCharsets.UTF_8
 import java.security.MessageDigest
 import java.util.Locale
