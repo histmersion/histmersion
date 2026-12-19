@@ -18,7 +18,7 @@ import config.research.ResearchConfig
 import config.settings.{AccessConfig, LayeredSettings, Layers, LogConfig, ReferenceConf, ReloadConfig, RolesConfig, Ui}
 import domain.automation.agents.{AgentStateService, PostgresAgentStateRepository, RunTokens}
 import domain.automation.goals.{GoalRecordService, GoalService, PostgresGoalRepository}
-import domain.automation.models.PluginModelClients
+import domain.automation.models.{CodexHome, PluginModelClients}
 import domain.automation.subjects.{PostgresSubjectRepository, SubjectService}
 import domain.automation.worklists.{PostgresQueueRepository, QueueService}
 import domain.catalogue.events.EventReadService
@@ -202,7 +202,7 @@ import util.log.{JournalFiles, LogInbox, LogService, LogWriter, PostgresLogRepos
 import util.ocr.ConverterSupervisor
 import util.plugins.Grants
 import util.plugins.ProviderCalled
-import util.plugins.guard.{GrantedAiRun, Guarded, HostDownload}
+import util.plugins.guard.{GrantedAiRun, Guarded, HeldHomes, HostDownload}
 import util.process.Processes
 import util.runtime.Response as StreamResponse
 import util.runtime.{Graph, Live, Scope, Serial}
@@ -546,6 +546,7 @@ object Serving:
                     agentStateLimits <- Composition.agentStateLimits(graph)
                     agentGeneration <- Composition.agentGeneration(graph)
                     toolResultCaps <- Composition.toolResultCaps(graph)
+                    codexRetention <- Composition.codexRetention(graph)
                     storageLimits <- Composition.storageLimits(graph)
                     storageBudgets <- Composition.storageBudgets(graph)
                     plugins <- PluginBoot(loader, pluginHost, environment, clock, Ids(clock, SecureRandom()))
@@ -583,7 +584,7 @@ object Serving:
                   yield (
                     listLimit,
                     noteLength,
-                    (mcpLimits, agentStateLimits, agentGeneration, toolResultCaps),
+                    (mcpLimits, agentStateLimits, agentGeneration, toolResultCaps, codexRetention),
                     (storageLimits, storageBudgets),
                     plugins,
                     coreLimits,
@@ -619,7 +620,7 @@ object Serving:
                         (
                           listLimit,
                           noteLength,
-                          (mcpLimits, agentStateLimits, agentGeneration, toolResultCaps),
+                          (mcpLimits, agentStateLimits, agentGeneration, toolResultCaps, codexRetention),
                           (storageLimits, storageBudgets),
                           plugins,
                           coreLimits,
@@ -1374,7 +1375,19 @@ object Serving:
                                       bounds.diagnostics,
                                       drain = bounds.drain,
                                       grace = bounds.grace
-                                    )
+                                    ),
+                                  codex = CodexHome(
+                                    HeldHomes.Home(
+                                      Location.CodexSessions,
+                                      codexHome.orElse(
+                                        agentRuntimes.orElse(dataHome / Key("agents")) / Key("codex/home")
+                                      )
+                                    ),
+                                    codexRetention,
+                                    CodexHome.Launcher.host,
+                                    clock,
+                                    pass => Logger.root.info(s"codex home retention: ${pass.summary.shown}")
+                                  )
                                 )
                               ),
                               noteLength = noteLength,
