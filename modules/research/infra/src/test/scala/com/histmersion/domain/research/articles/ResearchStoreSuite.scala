@@ -64,8 +64,11 @@ final class ResearchStoreSuite extends FunSuite:
     Vector("null", "[]", "false", "{", "{\"a\":null}", "{\"a\":4}").foreach(value =>
       assertEquals(row.modify(_.reasons).setTo(value).article, Left(ArticleRow.Malformed.Reasons))
     )
-    Vector("empty", "(,)", "[0,2)", "[-1100,-1200)").foreach(value =>
+    Vector("empty", "(,)", "[-1100,-1200)").foreach(value =>
       assertEquals(row.modify(_.period).setTo(Some(value)).article, Left(ArticleRow.Malformed.Period))
+    )
+    Vector("[0,2)", "[-14000001,-5)", "[-9,1)").foreach(value =>
+      assertEquals(row.modify(_.period).setTo(Some(value)).article, Left(ArticleRow.Malformed.UncorrectedPeriod))
     )
     assertEquals(row.modify(_.kind).setTo(Article.Kind.Word(" ")).article, Left(ArticleRow.Malformed.Kind))
     assertEquals(row.modify(_.creator).setTo("{}").article, Left(ArticleRow.Malformed.Creator))
