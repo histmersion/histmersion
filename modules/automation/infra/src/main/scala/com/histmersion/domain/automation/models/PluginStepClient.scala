@@ -22,15 +22,23 @@ final class PluginStepClient(
     Left(NonEmptyVector.one(ModelClients.Problem.Failed(ref, PluginStepClient.wholeSteps)))
 
   def step(request: ModelStep.Request): Either[Problems, ModelStep.Ran] =
-    Files.existing(Location.AgentHomes, runtimes.trees) match
+    val ran = Files.existing(Location.AgentHomes, runtimes.trees) match
       case Right(trees) => stepIn(trees, request)
       case Left(_)      => stepIn(Files.inMemory(Location.AgentHomes), request)
+    runtimes.codex.afterStep()
+    ran
 
   private def stepIn(trees: Files^, request: ModelStep.Request): Either[Problems, ModelStep.Ran] =
     GrantedAiRun
-      .lent(access.grants, access.settings, runtimes.launcher, trees, runtimes.home, runtimes.bounds)(run =>
-        call.step(PluginStepClient.request(ref, request), run)
-      )
+      .lent(
+        access.grants,
+        access.settings,
+        runtimes.launcher,
+        trees,
+        runtimes.home,
+        runtimes.bounds,
+        runtimes.codex.held
+      )(run => call.step(PluginStepClient.request(ref, request), run))
       .flatten
       .flatMap(_.left.map(failure => NonEmptyVector.one(PluginModelClients.problem(ref, failure))))
       .map(PluginStepClient.ran(ref, _))

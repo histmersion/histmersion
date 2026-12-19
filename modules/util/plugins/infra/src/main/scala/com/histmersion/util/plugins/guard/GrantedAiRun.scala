@@ -19,7 +19,8 @@ final class GrantedAiRun private (
     scratch: Files^,
     trees: Files^,
     home: Root,
-    bounds: GrantedAiRun.Bounds
+    bounds: GrantedAiRun.Bounds,
+    homes: HeldHomes
 ) extends AiRun:
   def write(file: AiRun.File, content: AiRun.Content): Either[AiFailure, Unit] =
     GrantedAiRun
@@ -65,8 +66,12 @@ final class GrantedAiRun private (
           grace = bounds.grace
         )
       )
-      ran <- scratch
-        .directory(GrantedAiRun.work)(launcher.streamed(streamed, summon[Directory], Streamed.Watch.none[Unit]))
+      ran <- homes
+        .during(places(launch))(
+          scratch.directory(GrantedAiRun.work)(
+            launcher.streamed(streamed, summon[Directory], Streamed.Watch.none[Unit])
+          )
+        )
         .flatten
         .left
         .map(problems => GrantedAiRun.failure(command, program, launch.timeout, problems))
@@ -78,6 +83,11 @@ final class GrantedAiRun private (
         case Streamed.Drained.Completely => AiRun.Ran.Drained.Completely
         case Streamed.Drained.Abandoned  => AiRun.Ran.Drained.Abandoned
     )
+
+  private def places(launch: AiRun.Launch): Vector[Root] =
+    (launch.arguments ++ launch.changes.collect { case AiRun.Change.Put(_, value) => value })
+      .collect { case AiRun.Argument.At(path) => path }
+      .flatMap(path => place(path).toOption)
 
   private def configured(key: Settings.Key): Option[GrantedAiRun.Text] =
     settings.text(key).toOption.flatten.map(_.plain.trim).filter(_.nonEmpty).map(GrantedAiRun.Text.of)
@@ -130,14 +140,17 @@ object GrantedAiRun:
       launcher: Launcher,
       trees: Files^,
       home: Root,
-      bounds: Bounds
+      bounds: Bounds,
+      homes: HeldHomes
   )(use: AiRun^ => A): Either[Problems, A] =
     Files
       .temporary(Location.Scratch) {
         val scratch = summon[Files]
         scratch
           .folder(work)
-          .map(_ => use(GrantedAiRun(grants, settings, launcher, scratch = scratch, trees = trees, home, bounds)))
+          .map(_ =>
+            use(GrantedAiRun(grants, settings, launcher, scratch = scratch, trees = trees, home, bounds, homes))
+          )
       }
       .flatten
 
