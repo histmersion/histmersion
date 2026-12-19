@@ -1,6 +1,7 @@
-package com.histmersion.fixtures.helloai
+package com.histmersion
+package fixtures.helloai
 
-import com.histmersion.plugin.api.{
+import plugin.api.{
   AiCapabilities,
   AiCheck,
   AiFailure,
