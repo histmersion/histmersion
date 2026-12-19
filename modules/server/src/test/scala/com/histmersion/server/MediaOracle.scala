@@ -81,9 +81,8 @@ object MediaOracle:
     require(artifact.bytes.forall(_ == value.size.toLong), s"media artifact length changed: ${artifact.file}")
     value
 
-  def restore(suite: String, artifact: Artifact): Unit =
-    val sql = String(checked(artifact).toArray, UTF_8)
-    val tables = sql.linesIterator
+  def tables(artifact: Artifact): Vector[String] =
+    String(checked(artifact).toArray, UTF_8).linesIterator
       .collect {
         case line if line.startsWith("INSERT INTO public.") =>
           line.stripPrefix("INSERT INTO public.").takeWhile(_ != ' ')
@@ -91,9 +90,11 @@ object MediaOracle:
       .toVector
       .distinct
       .sorted
-    val clear = if tables.isEmpty then ""
-    else s"TRUNCATE ${tables.map(table => s"public.$table").mkString(", ")} RESTART IDENTITY CASCADE;"
-    TestDatabase.scripted(suite = suite, script = s"SET session_replication_role = replica; $clear\n$sql")
+
+  def restore(suite: String, artifact: Artifact): Unit =
+    val sql = String(checked(artifact).toArray, UTF_8)
+    val clear = TestDatabase.emptying(tables(artifact))
+    TestDatabase.scripted(suite = suite, script = s"SET session_replication_role = replica;\n$clear\n$sql")
 
   def read(capture: Capture): Boolean =
     val path = capture.request.path.takeWhile(_ != '?')
