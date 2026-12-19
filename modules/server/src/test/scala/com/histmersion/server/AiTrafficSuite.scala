@@ -181,6 +181,7 @@ final class AiTrafficSuite extends FunSuite:
         listed.map(found => (found.name, found.state)),
         Vector(
           ModelRef.Provider("anthropic") -> ModelClients.State.Registered,
+          ModelRef.Provider("claude-code") -> ModelClients.State.Registered,
           ModelRef.Provider("local") -> ModelClients.State.Registered,
           ModelRef.Provider("openai") -> ModelClients.State.SwitchedOff
         )
@@ -199,7 +200,7 @@ final class AiTrafficSuite extends FunSuite:
       )
       assertEquals(
         models.client(ModelRef(ModelRef.Provider("nowhere"), ModelRef.Model("m"))).left.map(_.toVector.map(sentence)),
-        Left(Vector("nowhere:m: no AI provider 'nowhere' (one of: anthropic, local)"))
+        Left(Vector("nowhere:m: no AI provider 'nowhere' (one of: anthropic, claude-code, local)"))
       )
     }
 
