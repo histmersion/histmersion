@@ -1,0 +1,32 @@
+name: remote-cache
+
+on:
+  push:
+    branches: [next]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: remote-cache-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  upload:
+    if: vars.REMOTE_CACHE == 'on'
+    runs-on: ubuntu-24.04
+    environment: remote-cache
+    env:
+      CI: "true"
+      BUILDBUDDY_API_KEY: ${{ secrets.BUILDBUDDY_API_KEY }}
+      HISTMERSION_REMOTE_CACHE_UPLOAD: "true"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: kubuszok/github-actions/setup-scala@main
+        with:
+          jvm: temurin:25
+          apps: sbt
+      - name: next's compiled projects and tests, uploaded to the remote cache the pull requests' builds read
+        run: sbt -batch "Test/compile"

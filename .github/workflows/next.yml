@@ -44,6 +44,7 @@ jobs:
         suites: [server, others]
     env:
       CI: "true"
+      BUILDBUDDY_API_KEY: ${{ secrets.BUILDBUDDY_READ_API_KEY }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -77,6 +78,7 @@ jobs:
     runs-on: ubuntu-24.04
     env:
       CI: "true"
+      BUILDBUDDY_API_KEY: ${{ secrets.BUILDBUDDY_READ_API_KEY }}
     steps:
       - uses: actions/checkout@v4
         with:
