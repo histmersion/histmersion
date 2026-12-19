@@ -4433,3 +4433,46 @@ produced.
 
 Scratch databases (`m8s13_live_test`, `m8s13_next_test`), the servers, the backups and bundles were removed after the
 run; the master worktree stays for the next cross-read.
+
+## 71. S13 — the bundle stamp, the span correction and the slow exchanges (2026-12-19, partial)
+
+Branch `m8-s13g`, stacked on `m8-s13f` (b4a5d311c1), with the owner's decisions of 2026-12-19. Still **not S13
+acceptance**. Setup as in §70: the live backup of 2026-12-19 02:55 restored into a scratch `_test` database
+(`pg_restore -j 4`, 9 min 49 s), next and master (`da330851a5`, `.claude/worktrees/master-build`) on the JVM with every
+path in scratch; nothing from the copy is committed.
+
+**Bundle stamp.** Bundles carry the newest migration that changes tables or rows; `Migrator.indexOnly` names V117 and
+`MigrationStampSuite` (3) proves, from every migration's SQL, that the declared set is exactly the index-only
+migrations and that the stamp is the last other one (116). Next's bundle manifests now equal master's frozen
+`data/bundle.txt` lines 2 and 221, which the replay credits (ledger 1013 → **1015** `same`). **Next's since bundle →
+master import: met** — master `da330851a5` on a copy of the corrected restored database (V117 rolled back by §5's
+step) imports next's since bundle (stamp 116, 54,001 bytes, the corrected rows among its entries): 200, applied, no
+problems, in 23 s.
+
+**Span correction (D5).** `histmersion-server --correct-spans` (`util.database.SpanCorrection`, `server/SpanCorrecting`)
+rehearsed on the restored copy: before it, article text search, `/api/periods`, `/api/lint` and the since export
+answered 409 `database`/`UncorrectedSpan` (they answered 500 `Unreadable` before this branch); the command corrected
+**50** rows (1 `articles`, 2 `periods`, 19 `places`, 19 `place_footprints`, 3 `place_names`, 6 `place_relations`) in
+7 s, wrote 50 `Written` events in one trace, and left none; afterwards all four reads answer 200. `SpanCorrectionSuite`
+(1), `ColumnSuite` (8), `PeriodDbSuite` (7), `SentenceSuite` (5). `migration.md` §2 and §5 carry the rule.
+
+**Fixes with a test that failed before them:** `GET`/`PUT /api/instance` answer `createdAt` (`BundleHttpSuite`); the
+server and CLI read `HISTMERSION_CONFIG` and `XDG_CONFIG_HOME` (`LayersSuite`, and the data harnesses, which now place
+their settings through both); note-markdown checks for bare stored citekeys as master's corpus-wide check did
+(`NoteMarkdownLintSuite`): the restored copy counts **291**, master's figure (275 before).
+
+**Timings, restored copy** (warm, same machine; master's from §70):
+
+| request | before (this copy) | after | master |
+|---|---:|---:|---:|
+| `POST /api/bundle?since=` | 18.8 s (§70: 75 s) | 4.5–6.7 s | 1.7 s |
+| since import (dry run) | 94–107 s (§70: 154–276 s) | 14–17 s | 8–12 s |
+| `GET /api/lint` | 162–250 s | 32–35 s | 134 s |
+
+Causes found by stack sampling and fixed: per-finding geocode queries (now two batched prefetches), the catalogue's
+reference digest loading 1.8 M places, per-link and per-row reference lookups (goal links reading the whole queue per
+queue-item link), research reading every article per page, and library planning hashing, sketching and cutting every
+local body. Remaining, not fixed here: the export computes the seed-place digest over 1.8 M ids twice (once for the
+manifest, once in the consistency check); the import still loads every place as a planning candidate.
+
+Tests run: the touched parts' suites, 42 suites / 293 tests in the last batch plus the ones above, all green.
