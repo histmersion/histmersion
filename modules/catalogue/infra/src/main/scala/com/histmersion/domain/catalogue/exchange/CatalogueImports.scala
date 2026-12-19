@@ -129,7 +129,8 @@ object CatalogueImports:
             periodIds <- periods.labels(periodLines.map(_.uid).toSet)
             eventIds <- events.labels(
               (eventLines.map(_.uid) ++ eventLines.flatMap(_.parentUid) ++ eventLines.flatMap(_.edges.map(_.dstUid)) ++
-                eventAliases.map(_.eventUid) ++ attestations.flatMap(_.targetUid)).toSet
+                eventAliases.map(_.eventUid) ++ attestations.flatMap(_.targetUid) ++ candidates.map(_.eventUid) ++
+                corrections.flatMap(_.eventUid)).toSet
             )
           yield (placeIds, periodIds, eventIds)
         }
