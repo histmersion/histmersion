@@ -1,0 +1,3 @@
+com.histmersion.plugins.aihttp.AnthropicPlugin
+com.histmersion.plugins.aihttp.OpenAiPlugin
+com.histmersion.plugins.aihttp.LocalPlugin
