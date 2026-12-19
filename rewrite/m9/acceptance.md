@@ -22,7 +22,7 @@ Required CI means the checks required on `next`, not a successful documentation 
 | **S1** | Attribution | partly met (§8, §8.1): request context, every owner's writes take the request's creator, stored creators without nulls, CLI/web, M5 replays whole | Q1; whole M5/M7 creator/Markdown/SQL comparisons and request/stored creator laws; the remaining owners and the restored M7 S8 rerun listed in §8 |
 | **S2** | Goals, worklists, scratch and activity | notYet | Populated twins; public CRUD/referrers/log/counters and M8 preservation; latency |
 | **S3** | Registry, generator and tool grants | met on `m9-s3e` for S3's share (§10), pending landing and required CI; the token issue (S7), the workflows' roles (S9–S11) and the answer schemas (S4) are their slices' | Workflow/agent/tool/tree equality; compiler canaries and token/grant/refusal contracts |
-| **S4** | HTTP AI plugins and host | notYet | Guarded generation calls, HTTP/testkit/third-party provider traces and native registration |
+| **S4** | HTTP AI plugins and host | partly met on `m9-s4` (§11): SPI generation 21, guarded host calls, the three HTTP plugins and native registration; 37 of 46 recorded requests equal; the loop, third-party fixture and remaining lines are S4b's | Guarded generation calls, HTTP/testkit/third-party provider traces and native registration |
 | **S5** | CLI runtime plugins | notYet | Three real plugins; fake executable streams/homes/tools/limits/cancel; native smoke |
 | **S6** | Models, allowances and plan pools | notYet | Q2; chain/price/window/floor/refresh contracts, atomic admission and cache-off proofs |
 | **S7** | Runs, steps and leases | notYet | Q3/Q5; lifecycle proof, durable replay/dry-run/restore/watchdog/concurrent lease contracts |
@@ -785,3 +785,58 @@ S3's own work is done (`m9-s3e`). What its sections still wait for belongs to ot
   those roles);
 - S4 with S9–S11: each role's `answer` schema in `toolbox.json`, and `PromptTrimSuite`'s per-role ceiling over it;
 - S15: the agent MCP's read latency on a restored copy.
+
+## 11. S4, first part: AI SPI, guarded host and HTTP plugins (branch `m9-s4`, 2026-12-19)
+
+Base `a791208ef2`. Frozen answer: master's `traffic/ai.txt` (733 lines, 46 sections, 46 recorded requests, SHA-256
+`0254a082dbbe542d5af659a3b7af78af3c5ee8cb7c7da61e48cce872496584c6`), copied unchanged to
+`modules/plugins/ai-http/src/test/resources/aihttp/traffic.txt`. Nothing was recorded again; no paid API was called.
+
+- **SPI generation 21** (`plugin-api`): `AiProvider` (`check`, `turn(request, http: AiHttp^)`), data-only `AiTurn`
+  with `AiTurn.Request`, `AiMessage`, `AiTool`, `AiUsage` (input, output, cache read/write, reasoning), `AiStop`,
+  `AiCapabilities` (features: tools, structured output, iteration markers, verbatim failures, personal plan),
+  `AiFailure` (the SPI's own: unset, unusable, unsupported, answered with status, unreadable, unreachable, ungranted,
+  limited with retry-after) and the lent capability `AiHttp`; `Plugin.Context.aiProviders`. No kernel problem and no
+  sttp-ai type in the SPI. Record `spi/21/plugin-api-api.txt` (4,061 lines); `SpiSurfaceSuite` passes on it.
+- **Host** (`util-plugins`): the `ai-providers` registry grant and staged kind (the first-party names `anthropic`,
+  `openai`, `local`, `claude-code`, `codex`, `opencode` reserved for the host's own plugins), `PluginSet.ai`, carried
+  over a targeted rebuild like the other kinds; `guard.AiCall` (describe, check, turn, each through `PluginCall`'s
+  guard and budget, lending the provider for the one call; a turn with negative token counts or an unnamed tool call
+  is the plugin's defect); `guard.GrantedAiHttp`, the lent `AiHttp` over util.http (one HTTP/1.1 POST under the call's
+  timeout, the key filled in as a hidden header, any status answered, a host outside the manifest's hosts and its new
+  `endpoints` grant refused unsent). The providers read master's settings `histmersion.agents.providers.<name>.*` as
+  first-party host paths; their raw `api-key` is a literal credential as `acquire.core.api-key` already was.
+- **Testkit**: `PluginHarness.ai` and `PluginHarness.turn` (the host's guard and granted client), `TestkitProblem.NoAi`;
+  `api/public-api.txt` recorded again deliberately.
+- **Plugins** (`plugins-ai-http`, package `com.histmersion.plugins.aihttp`): `AnthropicPlugin`, `OpenAiPlugin`,
+  `LocalPlugin`, discovered through `ServiceLoader` like every first-party plugin, with their native reflection and
+  resource metadata, defaults and grants; safe mode, capture checking, separation checking and explicit nulls as the
+  generated policy requires.
+
+Evidence, local, uncached `testOnly`: `plugins-ai-http` 53 (`RecordedRequestsSuite` 40, `AiHttpPluginsKitSuite` 8,
+`AnswerReadingSuite` 5); `util-plugins-host` 13 suites, 88 tests, `GrantedAiHttpSuite` 5 new and `SpiSurfaceSuite` on
+generation 21; `util-plugins-model` 5 suites (`StagedSuite` +1); `util-plugins-config` 3 suites; `plugin-api` 7 suites;
+`plugin-testkit` 5 suites; `architecture` and root `Test/compile` (§11 below the push).
+
+Frozen answers matched: of the 46 recorded requests, the 37 first requests (`request 1` of every section that sends
+one) are master's byte for byte, method, path, every header but the host's own (User-Agent, Accept-Encoding: the
+first §6 row of M9 S4) and the whole body, through the real plugins, the testkit's guard and util.http's client
+against a loopback server. They cover both tool schema modes (OpenAI strict and as given, with master's key orders),
+the closed and strict answer schemas, answer descriptions, the iteration-free first call, trailing-slash base URLs,
+keyless and keyed local servers. The structured-output refusal is master's sentence. One schema (`Findings`, local
+with a key and strict tools) exists in the transcript only in its strict form, so that request is checked as
+`strict` over its own output. Answer reading (`AnswerReadingSuite`) follows master's scripted answers: tool calls in
+the order master returned them, cache tokens counted in the input, unnamed and id-less calls, error messages and
+the paths master named (`choices[0].message.role`, `usage`).
+
+Not yet, with their slice:
+
+- S4b (stacked on this branch): the automation-model client port and the host's bounded tool loop (iteration
+  markers, the last call without tools, unknown tools answered `Tool not found`, a forced final answer, answer
+  decoding), the server's guarded adapter over `AiCall`; then the 9 later requests and every `answer`, `raw answer`,
+  `finish`, `tool call`, `usage`, `engine usage`, `call`, `served by`, `trace`, `engine:` and `client:` line of
+  `traffic/ai.txt` (the second §6 row of M9 S4 for the wording), the `hello-ai` third-party fixture through the actual
+  factory, the switched-off provider, and doctor/model listing (S6's doctor uses them).
+- S9, as §2.1 assigns: the four `PluginAiRunSuite.txt` blocks.
+- Enforcement (owner): `PluginScan.firstPartyEntrypoints` and `Canary.pluginScanTargets` do not list
+  `plugins-ai-http`, so its bytecode scan and approved entrypoints are not checked yet.
