@@ -9,9 +9,11 @@ import util.nonempty.NonEmptyVector
 import util.plugins.PluginSet
 
 import hearth.kindlings.sconfigderivation.{ConfigReader, ConfigWriter}
-import org.ekrich.config.{Config, ConfigException, ConfigValueFactory}
+import org.ekrich.config.{Config, ConfigException, ConfigValueFactory, ConfigValueType}
 
 import java.util.concurrent.atomic.AtomicReference
+
+import scala.jdk.CollectionConverters.*
 
 final class PluginBlock private[plugins] (
     plugin: Plugin.Info.Id,
@@ -58,6 +60,26 @@ final class PluginBlock private[plugins] (
       val _ = references.updateAndGet(_.updated(PluginBlock.path(key), text))
       Credential(Credential.Setting.lift.rewrapped(key))
     })
+
+  def entries(key: Settings.Key): Either[Plugin.Failure, Vector[(Settings.Key, Option[Settings.Text])]] =
+    val path = PluginBlock.path(key)
+    val invalid = Plugin.Failure.Invalid(Plugin.Failure.Field.lift.rewrapped(key))
+    try
+      if !merged.hasPathOrNull(path) || merged.getIsNull(path) then Right(Vector.empty)
+      else
+        val block = merged.getObject(path)
+        val names = block.keySet.asScala.toVector.sorted
+        val read: Vector[Either[Plugin.Failure, (Settings.Key, Option[Settings.Text])]] = names.map { name =>
+          val value = block.get(name)
+          val entry = PluginBlock.read[Settings.Key](name)
+          value.valueType match
+            case ConfigValueType.NULL => Right(entry -> None)
+            case ConfigValueType.STRING | ConfigValueType.NUMBER | ConfigValueType.BOOLEAN | ConfigValueType.LIST |
+                ConfigValueType.OBJECT =>
+              ConfigReader[Settings.Text].from(value).map(text => entry -> Some(text)).left.map(_ => invalid)
+        }
+        read.collectFirst { case Left(failure) => failure }.toLeft(read.collect { case Right(found) => found })
+    catch case _: ConfigException => Left(invalid)
 
   private def lookup[A](key: Settings.Key)(using reader: ConfigReader[A]): Either[Plugin.Failure, Option[A]] =
     val path = PluginBlock.path(key)

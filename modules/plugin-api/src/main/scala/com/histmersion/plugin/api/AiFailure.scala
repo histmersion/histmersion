@@ -32,6 +32,21 @@ enum AiFailure derives CanEqual:
   /** The provider's plan reports its own usage limit; `retryAfter` is what it said, in seconds, when it said. */
   case Limited(retryAfter: Option[Plugin.Failure.Seconds])
 
+  /** The provider's plan reports its own usage limit and when it resets, in seconds since the epoch. */
+  case LimitedUntil(resetsAt: AiFailure.EpochSeconds)
+
+  /** The `command` setting names a program the plugin's `commands` grant does not list: nothing was started. */
+  case UngrantedCommand(command: Settings.Key)
+
+  /** The program the `command` setting names could not be started, or wrote more than the host reads. */
+  case Unlaunched(command: Settings.Key, reason: AiFailure.Reason)
+
+  /** The program did not finish within its time and was killed with every process it started. */
+  case Overran(command: Settings.Key, seconds: Plugin.Failure.Seconds)
+
 object AiFailure:
   type Reason = Reason.T
   object Reason extends Plugin.Value[String]
+
+  type EpochSeconds = EpochSeconds.T
+  object EpochSeconds extends Plugin.Value[Long]

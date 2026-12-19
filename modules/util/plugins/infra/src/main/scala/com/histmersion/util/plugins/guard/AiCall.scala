@@ -2,7 +2,7 @@ package com.histmersion
 package util.plugins.guard
 
 import domain.kernel.problem.Problems
-import plugin.api.{AiCapabilities, AiCheck, AiFailure, AiHttp, AiProvider, AiTurn, Plugin}
+import plugin.api.{AiCapabilities, AiCheck, AiFailure, AiHttp, AiProvider, AiRun, AiRuntime, AiTurn, Plugin}
 import util.plugins.{ProviderCalled, Staged}
 import util.plugins.PluginGeneration.*
 
@@ -41,7 +41,45 @@ final class AiCall private[guard] (provider: Staged.Contribution[AiProvider], ca
         )
     )
 
+  def runtime: Either[Problems, AiCall.Kind] =
+    provider.lend([C^] =>
+      (value: AiProvider^{C}) =>
+        call.guarded(ProviderCalled.Operation.ai(ProviderCalled.Ai.Describe))(
+          Right(value match
+            case _: AiRuntime => AiCall.Kind.CommandLine
+            case _            => AiCall.Kind.Turns)
+        )
+    )
+
+  def step(request: AiRuntime.Step, run: AiRun^): Either[Problems, Either[AiFailure, AiRuntime.Ran]] =
+    provider.lend([C^] =>
+      (value: AiProvider^{C}) =>
+        call.guarded(ProviderCalled.Operation.ai(ProviderCalled.Ai.Turn))(
+          value match
+            case runtime: AiRuntime => AiCall.ran(runtime.step(request, run))
+            case _                  =>
+              Right(Left(AiFailure.Unsupported(AiFailure.Reason("this provider answers single model calls"))))
+        )
+    )
+
 object AiCall:
+  enum Kind derives CanEqual:
+    case Turns, CommandLine
+
+  private[guard] def ran(
+      answer: Either[AiFailure, AiRuntime.Ran]
+  ): Either[Plugin.Failure, Either[AiFailure, AiRuntime.Ran]] =
+    answer match
+      case Left(failure) => Right(Left(failure))
+      case Right(ran)    =>
+        val usages = ran.usage +: ran.served.map(_.usage)
+        val counted = usages.forall(usage =>
+          Vector(usage.input, usage.output, usage.cacheRead, usage.cacheWrite, usage.reasoning).forall(_.plain >= 0L)
+        )
+        if !counted then Left(Plugin.Failure.Invalid(Plugin.Failure.Field("usage")))
+        else if ran.turns.plain < 0 then Left(Plugin.Failure.Invalid(Plugin.Failure.Field("turns")))
+        else Right(Right(ran))
+
   final case class Description(
       title: AiProvider.Title,
       description: AiProvider.Description,

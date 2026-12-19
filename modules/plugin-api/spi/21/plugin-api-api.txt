@@ -993,7 +993,7 @@ method 9 fromOrdinal (I)Lcom/histmersion/plugin/api/AiRun$Path;
 class 49 com/histmersion/plugin/api/AiRun$Ran$ java/lang/Object scala/deriving/Mirror$Product,java/io/Serializable signature Ljava/lang/Object;Lscala/deriving/Mirror$Product;
 field 25 MODULE$ Lcom/histmersion/plugin/api/AiRun$Ran$;
 method 1 <init> ()V
-method 1 apply (Lscala/collection/immutable/Vector;ILjava/lang/String;Z)Lcom/histmersion/plugin/api/AiRun$Ran; signature (Lscala/collection/immutable/Vector<Ljava/lang/String;>;ILjava/lang/String;Z)Lcom/histmersion/plugin/api/AiRun$Ran;
+method 1 apply (Lscala/collection/immutable/Vector;ILjava/lang/String;Lcom/histmersion/plugin/api/AiRun$Ran$Drained;)Lcom/histmersion/plugin/api/AiRun$Ran; signature (Lscala/collection/immutable/Vector<Ljava/lang/String;>;ILjava/lang/String;Lcom/histmersion/plugin/api/AiRun$Ran$Drained;)Lcom/histmersion/plugin/api/AiRun$Ran;
 method 1 derived$CanEqual ()Lscala/CanEqual; signature ()Lscala/CanEqual<Lcom/histmersion/plugin/api/AiRun$Ran;Lcom/histmersion/plugin/api/AiRun$Ran;>;
 method 1 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/api/AiRun$Ran;
 method 1 unapply (Lcom/histmersion/plugin/api/AiRun$Ran;)Lcom/histmersion/plugin/api/AiRun$Ran;
@@ -1002,6 +1002,27 @@ class 49 com/histmersion/plugin/api/AiRun$Ran$Diagnostics$ com/histmersion/plugi
 field 25 MODULE$ Lcom/histmersion/plugin/api/AiRun$Ran$Diagnostics$;
 method 1 <init> ()V
 method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/AiRun$Ran$Drained$ java/lang/Object scala/deriving/Mirror$Sum,java/io/Serializable signature Ljava/lang/Object;Lscala/deriving/Mirror$Sum;
+field 16409 Abandoned Lcom/histmersion/plugin/api/AiRun$Ran$Drained;
+field 16409 Completely Lcom/histmersion/plugin/api/AiRun$Ran$Drained;
+field 25 MODULE$ Lcom/histmersion/plugin/api/AiRun$Ran$Drained$;
+method 1 <init> ()V
+method 1 derived$CanEqual ()Lscala/CanEqual; signature ()Lscala/CanEqual<Lcom/histmersion/plugin/api/AiRun$Ran$Drained;Lcom/histmersion/plugin/api/AiRun$Ran$Drained;>;
+method 1 fromOrdinal (I)Lcom/histmersion/plugin/api/AiRun$Ran$Drained;
+method 1 ordinal (Lcom/histmersion/plugin/api/AiRun$Ran$Drained;)I
+method 1 valueOf (Ljava/lang/String;)Lcom/histmersion/plugin/api/AiRun$Ran$Drained;
+method 1 values ()[Lcom/histmersion/plugin/api/AiRun$Ran$Drained;
+method 4161 ordinal (Ljava/lang/Object;)I
+class 17441 com/histmersion/plugin/api/AiRun$Ran$Drained java/lang/Object scala/reflect/Enum signature Ljava/lang/Object;Lscala/reflect/Enum;
+method 1 <init> ()V
+method 1 productElementName (I)Ljava/lang/String;
+method 1 productElementNames ()Lscala/collection/Iterator; signature ()Lscala/collection/Iterator<Ljava/lang/String;>;
+method 1 productIterator ()Lscala/collection/Iterator; signature ()Lscala/collection/Iterator<Ljava/lang/Object;>;
+method 1 productPrefix ()Ljava/lang/String;
+method 9 derived$CanEqual ()Lscala/CanEqual; signature ()Lscala/CanEqual<Lcom/histmersion/plugin/api/AiRun$Ran$Drained;Lcom/histmersion/plugin/api/AiRun$Ran$Drained;>;
+method 9 fromOrdinal (I)Lcom/histmersion/plugin/api/AiRun$Ran$Drained;
+method 9 valueOf (Ljava/lang/String;)Lcom/histmersion/plugin/api/AiRun$Ran$Drained;
+method 9 values ()[Lcom/histmersion/plugin/api/AiRun$Ran$Drained;
 class 49 com/histmersion/plugin/api/AiRun$Ran$Exit$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<Ljava/lang/Integer;>;
 field 25 MODULE$ Lcom/histmersion/plugin/api/AiRun$Ran$Exit$;
 method 1 <init> ()V
@@ -1011,19 +1032,19 @@ field 25 MODULE$ Lcom/histmersion/plugin/api/AiRun$Ran$Line$;
 method 1 <init> ()V
 method 9 <clinit> ()V
 class 49 com/histmersion/plugin/api/AiRun$Ran java/lang/Object scala/Product,java/io/Serializable signature Ljava/lang/Object;Lscala/Product;Ljava/io/Serializable;
-method 1 <init> (Lscala/collection/immutable/Vector;ILjava/lang/String;Z)V signature (Lscala/collection/immutable/Vector<Ljava/lang/String;>;ILjava/lang/String;Z)V
+method 1 <init> (Lscala/collection/immutable/Vector;ILjava/lang/String;Lcom/histmersion/plugin/api/AiRun$Ran$Drained;)V signature (Lscala/collection/immutable/Vector<Ljava/lang/String;>;ILjava/lang/String;Lcom/histmersion/plugin/api/AiRun$Ran$Drained;)V
 method 1 _1 ()Lscala/collection/immutable/Vector; signature ()Lscala/collection/immutable/Vector<Ljava/lang/String;>;
 method 1 _2 ()I
 method 1 _3 ()Ljava/lang/String;
-method 1 _4 ()Z
+method 1 _4 ()Lcom/histmersion/plugin/api/AiRun$Ran$Drained;
 method 1 canEqual (Ljava/lang/Object;)Z
-method 1 copy (Lscala/collection/immutable/Vector;ILjava/lang/String;Z)Lcom/histmersion/plugin/api/AiRun$Ran; signature (Lscala/collection/immutable/Vector<Ljava/lang/String;>;ILjava/lang/String;Z)Lcom/histmersion/plugin/api/AiRun$Ran;
+method 1 copy (Lscala/collection/immutable/Vector;ILjava/lang/String;Lcom/histmersion/plugin/api/AiRun$Ran$Drained;)Lcom/histmersion/plugin/api/AiRun$Ran; signature (Lscala/collection/immutable/Vector<Ljava/lang/String;>;ILjava/lang/String;Lcom/histmersion/plugin/api/AiRun$Ran$Drained;)Lcom/histmersion/plugin/api/AiRun$Ran;
 method 1 copy$default$1 ()Lscala/collection/immutable/Vector; signature ()Lscala/collection/immutable/Vector<Ljava/lang/String;>;
 method 1 copy$default$2 ()I
 method 1 copy$default$3 ()Ljava/lang/String;
-method 1 copy$default$4 ()Z
+method 1 copy$default$4 ()Lcom/histmersion/plugin/api/AiRun$Ran$Drained;
 method 1 diagnostics ()Ljava/lang/String;
-method 1 drained ()Z
+method 1 drained ()Lcom/histmersion/plugin/api/AiRun$Ran$Drained;
 method 1 equals (Ljava/lang/Object;)Z
 method 1 exit ()I
 method 1 hashCode ()I
@@ -1035,7 +1056,7 @@ method 1 productElementNames ()Lscala/collection/Iterator; signature ()Lscala/co
 method 1 productIterator ()Lscala/collection/Iterator; signature ()Lscala/collection/Iterator<Ljava/lang/Object;>;
 method 1 productPrefix ()Ljava/lang/String;
 method 1 toString ()Ljava/lang/String;
-method 9 apply (Lscala/collection/immutable/Vector;ILjava/lang/String;Z)Lcom/histmersion/plugin/api/AiRun$Ran; signature (Lscala/collection/immutable/Vector<Ljava/lang/String;>;ILjava/lang/String;Z)Lcom/histmersion/plugin/api/AiRun$Ran;
+method 9 apply (Lscala/collection/immutable/Vector;ILjava/lang/String;Lcom/histmersion/plugin/api/AiRun$Ran$Drained;)Lcom/histmersion/plugin/api/AiRun$Ran; signature (Lscala/collection/immutable/Vector<Ljava/lang/String;>;ILjava/lang/String;Lcom/histmersion/plugin/api/AiRun$Ran$Drained;)Lcom/histmersion/plugin/api/AiRun$Ran;
 method 9 derived$CanEqual ()Lscala/CanEqual; signature ()Lscala/CanEqual<Lcom/histmersion/plugin/api/AiRun$Ran;Lcom/histmersion/plugin/api/AiRun$Ran;>;
 method 9 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/api/AiRun$Ran;
 method 9 unapply (Lcom/histmersion/plugin/api/AiRun$Ran;)Lcom/histmersion/plugin/api/AiRun$Ran;
