@@ -16,14 +16,16 @@ import domain.media.assets.Bytes
 import domain.research.articles.{ArticleService, PostgresArticleRepository}
 import kernel.boundary.text.Show.shown
 import util.data.backup.Backup
-import util.data.exchange.{Bundle, Carried, MergePlanner, MergePlans, Report, Resolution}
+import util.data.exchange.{Bundle, Carried, Entry, MergePlanner, MergePlans, Report, Resolution}
 import util.data.maintenance.Permit
 import util.database.{Database, Instance, Schema, TestDatabase}
+import util.database.Sql.{rows, written}
 import util.identity.{Ids, OriginService, PostgresOriginRepository}
 import util.runtime.{Live, Response, Scope}
 import util.settings.Access
 import util.storage.{Files, Key, Location, Root}
 
+import com.augustnagro.magnum.sql
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString}
 import hearth.kindlings.optics.syntax.*
 import munit.FunSuite
@@ -31,7 +33,7 @@ import sttp.client4.{basicRequest, DefaultSyncBackend}
 import sttp.model.{Method, Uri}
 import sttp.tapir.server.netty.sync.NettySyncServer
 
-import java.time.Duration
+import java.time.{Duration, LocalDate}
 import java.util.{Base64, Random}
 import java.util.concurrent.atomic.AtomicReference
 
@@ -138,6 +140,52 @@ final class BundleImportReplaySuite extends FunSuite:
           )
           assertEquals(repeated.applied.shown, "true", writeToString(repeated))
           assertEquals(TestDatabase.contents(settings, Set.empty), imported)
+        }
+      }
+    }
+
+  test("a since bundle whose event candidates name an event the receiver already holds imports"):
+    given Granted.SettingsRead = Granted.SettingsRead(Principal.Local)
+    val archive = Base64.getEncoder.encodeToString(captured.toArray)
+    val whole = readFromString[Merge.Imported.Request](s"""{"archive":"$archive"}""")
+    val since = TestDatabase.scratch("m8_candidates_from") { settings =>
+      TestDatabase.opened(settings, Instance.Holder("candidates-from")) { database =>
+        fixture(database, accepted(database.migrate())) { wiring =>
+          assertEquals(accepted(this.imported(wiring, whole)).applied.shown, "true")
+          val _ = database.transactor.write(
+            Right(
+              sql"""INSERT INTO event_link_candidates (event_id, citekey, score, status, computed_at, creator)
+                    VALUES ('zz_event', 'zzalpha2001_storm', 0.9, 'confirmed', '2030-01-01T00:00:00Z',
+                            '{"kind":"manual","surface":"internal"}')""".update.written
+            )
+          )
+          val bytes = Vector.newBuilder[Byte]
+          val output = new Bundle.Output:
+            def write(part: Vector[Byte]): Either[Problems, Unit] =
+              bytes ++= part
+              Right(())
+          val manifest = accepted(
+            wiring.service.write(Bundle.Scope(Some(Bundle.Time.startOf(LocalDate.of(2029, 1, 1)))), output)
+          )
+          val lines = manifest.files.map(file => file.path -> file.lines.shown).toMap
+          assertEquals(lines.get(Entry.Name("entities/event-candidates.ndjson")), Some("1"))
+          assertEquals(lines.get(Entry.Name("entities/events.ndjson")), Some("0"))
+          bytes.result()
+        }
+      }
+    }
+    TestDatabase.scratch("m8_candidates_to") { settings =>
+      TestDatabase.opened(settings, Instance.Holder("candidates-to")) { database =>
+        fixture(database, accepted(database.migrate())) { wiring =>
+          assertEquals(accepted(this.imported(wiring, whole)).applied.shown, "true")
+          val encoded = Base64.getEncoder.encodeToString(since.toArray)
+          val result =
+            accepted(this.imported(wiring, readFromString[Merge.Imported.Request](s"""{"archive":"$encoded"}""")))
+          assertEquals(result.applied.shown, "true", writeToString(result))
+          val stored = database.transactor.read(
+            sql"SELECT status FROM event_link_candidates WHERE event_id = 'zz_event'".query[String].rows
+          )
+          assertEquals(stored, Right(Vector("confirmed")))
         }
       }
     }
