@@ -77,12 +77,13 @@ final class FirstPartyPluginsSuite extends FunSuite:
         Plugin.Info.Id("media-opencontext"),
         Plugin.Info.Id("ai-anthropic"),
         Plugin.Info.Id("ai-openai"),
-        Plugin.Info.Id("ai-local")
+        Plugin.Info.Id("ai-local"),
+        Plugin.Info.Id("ai-claude-code")
       )
     )
-    assertEquals(set.plugins.size, 28)
+    assertEquals(set.plugins.size, 29)
     assertEquals(set.status(Plugin.Info.Id("hello-ai")), Some(PluginSet.Status.Disabled))
-    assertEquals(set.ai.map(_.id).toSet, Set("anthropic", "openai", "local").map(Registry.Id.of))
+    assertEquals(set.ai.map(_.id).toSet, Set("anthropic", "openai", "local", "claude-code").map(Registry.Id.of))
     assertEquals(
       set.media.map(_.id).toSet,
       Set("wikidata", "depicts", "met", "cleveland", "aic", "loc", "pleiades", "opencontext").map(Registry.Id.of)
