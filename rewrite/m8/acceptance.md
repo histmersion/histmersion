@@ -32,7 +32,7 @@ the named proof on the landed head; local evidence retains revision/limitations.
 | **S10** mirror/seed | generic mirror placement/traversal, library/research render ports, `GET /api/mirror` + note, CLI `export <dir>` with alias pruning; `POST /api/seed` (corpus confinement, mtime skip, force, figures with their URLs and bytes, both twins) and CLI `seed <dir>` (host-side over the note imports, else the server); mirror→corpus→seed round trip on the crafted fixture gives byte-identical source notes (SHA-256 equal) and, after `edges resolve`, the same edges in both directions for every source and the same coverage for every article: a source note carries the outgoing edges no other field gives back in a `relations:` block, read back on import (migration §6, accepted, owner decision 2026-12-17; master's own seed dropped the `zqbeta2001_cove refutes zqalpha1990_tell` edge and the tell's three row-only edges); the two frozen exports of `zqalpha1990_tell` (REST and MCP) and `data/notes.txt:1` (`zzalpha2001_storm`) differ by that block only, intended and compared with it inserted; the other five steps of `data/notes.txt` replayed byte-identical (articles stored as master's fixture stored them, summary null); the three queue files are the registered `meta` mirror export (`meta/{ACQUIRE,TASKS,LOG}.md`) over automation's queue file render/parse, byte-identical to master's on master's ACQUIRE/LOG fixtures (TASKS with master's one added blank line), `GET /api/queue/{list}/export` and `POST /api/queue/{list}/import` (replace/merge) on both twins, CLI `export --meta-dir`/`--no-meta`, and `seed` with no folder as on master; no frozen answer covers the queue files; local checks only; `GOALS.md` (`/api/export/goals`), CLI `queue export/import <dir>` and `export --sources-dir`/`--articles-dir` not built | byte-identical notes and full tree/figure/meta output; real supported seed/import round trips, confinement/mtime/force/alias pruning and file equivalence |
 | **S11** lint/fixes | global service, public REST/MCP/CLI operations and all 34 rules with all 8 fixes served (§63, §64); library and research lint answers replayed through the public endpoints, eight `library/lint.txt` sections credited; Markdown checks, the CLI's bounded loop and `data/lint.txt` `every rule` open; CI not run | all 34 reports and eight safe-fix registrations through public runner, counters/final rows, WhenNamed/stale/idempotence/bounded-loop cases and combined dispatch |
 | **S12** diagnostics/counts/storage | existing credit/storage/file-report foundation only | actual owner counts/physical sizes, complete storage report/data-tree, cache expiry/restore invalidation, budgets and two-twin cases |
-| **S13** complete equivalence | started (§65–§69; 160/161 `job-kinds.txt` since §69): served-composition HTTP harness over the replayed work collection; registry/alias rows, `data/bundle.txt`, `data/lint.txt`, `alias-tables.txt` and 87/92 `data/import.txt`, 2/3 `data/backup.txt`, 151/161 `job-kinds.txt` credited, the rest explained or proposed §6 rows; `data/storage.txt` equal but for one proposed §6 row; `data-tree.txt`, the `@main` harness, MCP/CLI drives, backup/bundle cross-reading, read/write/file equivalence at restored density and performance not run | all oracle steps, read/write/file comparisons, both backup/bundle cross-read directions, cache-off proofs, live-density budgets, native/architecture/required CI |
+| **S13** complete equivalence | started (§65–§70; 160/161 `job-kinds.txt` since §69; §70: both backup directions, the rollback step and the master → next bundle at restored live density, next → master bundle refused on its schema stamp): served-composition HTTP harness over the replayed work collection; registry/alias rows, `data/bundle.txt`, `data/lint.txt`, `alias-tables.txt` and 87/92 `data/import.txt`, 2/3 `data/backup.txt`, 151/161 `job-kinds.txt` credited, the rest explained or proposed §6 rows; `data/storage.txt` equal but for one proposed §6 row; `data-tree.txt`, the `@main` harness, MCP/CLI drives, backup/bundle cross-reading, read/write/file equivalence at restored density and performance not run | all oracle steps, read/write/file comparisons, both backup/bundle cross-read directions, cache-off proofs, live-density budgets, native/architecture/required CI |
 
 No dedicated M8 roadmap acceptance is established by this planning commit. Dependencies remain named in plan §2
 and [M4](../m4/acceptance.md), [M5](../m5/acceptance.md), [M6](../m6/acceptance.md),
@@ -4358,3 +4358,78 @@ Not done, with the reason:
   anonymised backup at live density, which does not exist yet (no anonymised copy of the live data is on the machine;
   82 GiB of disk are free, so a restore fits once one is made). Making one is an owner decision: what is anonymised and
   how.
+
+## 70. S13 — cross-reading and restored live density (2026-12-19, partial)
+
+Branch `m8-s13f`, stacked on `m8-s13e` (46f9915f03). Still **not S13 acceptance**. Owner decisions of 2026-12-19: the
+CLI test edge (landed separately, #611), master built from source for the cross-reads, and density measured on a
+restored `_test` copy of the owner's own data (no anonymisation; nothing from it is committed — this section records
+counts, timings and shapes only).
+
+**Setup.** Master `da330851a5` built in its own worktree (`.claude/worktrees/master-build`) and run on the JVM; next is
+this branch, also on the JVM (`histmersionServer` from each build's runtime class path). Each server ran with every
+setting isolated: its own empty config file, `HOME`, `XDG_*`, data, backups, bundles, init and temp directories under
+the worktree's `target/`, `runtime.enabled = false`, `init.auto = false`, the re-check and agents off, its own port,
+and a `_test` database on 127.0.0.1:55473 (the cluster's PostgreSQL 18.6 and its `pg_dump`/`pg_restore`). Nothing
+contacted the live database or wrote to a live path; the live backup file was only read. Machine: macOS 26 (Darwin
+25.6), 48 GiB, GraalVM CE 25.5 (JDK 25.0.5).
+
+**The copy.** The live app's own backup of 2026-12-19 02:55:37 UTC (custom format, 8,651,816,481 bytes, SHA-256
+`42c54277477…`, schema V116, 96 table-data entries) restored with `pg_restore -j 4` into `m8s13_live_test` (18 GB):
+1,426 sources, 17,272 findings, 1,657 articles, 4,247 events, 1,818,744 places, 282 periods, 26,552 assets, 93 tables.
+
+**D5 data finding (owner decision D5).** The live data holds spans next refuses by D5: a zero year in 1 `articles`,
+19 `places`, 19 `place_footprints`, 3 `place_names` and 6 `place_relations` rows (era-boundary shorthand: a start at 0
+or an end at 0), and 2 `periods` starting at −14,000,001, below the owner's earliest year −10,000,000. On them next's
+article search with text, `/api/periods`, `/api/lint` and a since bundle export answered `Unreadable … needs a repair`
+(500). D5 says these are corrected in the live data before the cut-over. For the measurements below both scratch copies
+were corrected the same way (start 0 → 1, end 0 → −1, start below the bound → −10,000,000, triggers off); the
+correction of the live rows is the owner's (question below).
+
+**Cross-reading.**
+
+| direction | evidence | result |
+|---|---|---|
+| master's backup → next restore | next, empty `m8s13_next_test`, `POST /api/restore` of the live backup | **met**: 200 in 1,274 s, no warnings, 1,426 sources; 89 of 93 tables digest-equal (count and an order-free digest of every row) to the copy `pg_restore` made for master; the 4 others: `flyway_schema_history` (+V117, applied by next's restart), `log_events` (each app's own requests; backups leave them out), `map_changes` (6,225 `corpus` rows compacted into 1 by next's upkeep, every group's weight equal: proposed row), `upstream_quota` (one timestamp master's own start wrote) |
+| next's backup → master restore | next's `POST /api/backup` of its written copy (8,655,556,404 bytes, 7 min), `POST /api/restore` on master (`force`, 1,429 sources there) | **met**: 200 in 946 s, no warnings; 92 of 93 tables digest-equal to next's database, `log_events` left out by the backup as both apps do |
+| next-written database → master's reads and data check | master over the restore above, then master started directly on next's database after §5's rollback step (`DROP INDEX finding_places_place_finding; DROP INDEX findings_id_citekey; DELETE … version '117'` in one transaction) | **met**: Flyway validates 8 migrations at V116, master starts and reads; 346 of 351 reads byte-equal between the two (lint, the data check, among them); the 5 others are time and schema fields (health, About, backups, research state, scheduler). Next started on it again re-applies V117 in 3.6 s |
+| master's since bundle → next import | master's writes (put, patch, rename, article put/rename, a task, a put and delete), `GET /api/bundle?since=` (55,395 bytes, 1.7 s), next `POST /api/bundle/import` | **met after a fix**: refused `InvalidRecord(entities/event-candidates.ndjson)` before (127 decided candidates whose events were not in the bundle); applied after; the rows read the same through both apps (exports byte-equal; `createdAt` of the imported rows is the import time in both) |
+| next's since bundle → master import | next's writes (the same kinds plus a bookmark, a note, a read mark, refused rename and delete, instance label, lint fix), `POST /api/bundle?since=` | **not met**: master refuses `schemaVersion 117` ("newer than this Histmersion's V116 — upgrade"). A scratch copy restamped 116 imports into master with no problem and its rows read equal, so the stamp alone blocks it (owner question below) |
+| notes/mirror round trips | — | not run |
+
+**Fixes.** Each found here, each with a test that failed before it:
+
+- a since import resolves the events of its candidates and corrections (`CatalogueImports`; `BundleImportReplaySuite`);
+- the planner notes an import of this instance's own bundle, as master did (`MergePlanner`; `MergePlannerSuite`);
+- a geocode key lowers only A–Z, as `histmersion_place_key` does: next's lint listed 15 Cyrillic-named findings as
+  unresolved placeholders that master resolves (`Geocode.key`; new `PlaceKeyParitySuite`); `finding-placeholder` is now
+  equal;
+- About's re-check block is master's empty one while the re-check is off; it no longer plans the acquire list on every
+  About (`AcquisitionAbout`; `ListenerSuite`).
+
+**Reads at restored density.** 351 GET paths (68 read families of the REST reference that need no upstream; inputs
+sampled deterministically: 15 sources, 15 articles, 10 events, 10 places with findings, and the written rows), each
+cold once and warm five times, the two apps one after the other on equal data. 169 answers byte-equal, 68 equal up to
+field order, 114 differ: by existing rows (problem shapes, `uid`/`revision` lines, ordering rows), by the two proposed
+rows (article `createdAt` precision, `map_changes`), by build/health fields, and these not M8's and not fixed here —
+the agents' reads (M9, 404 on next), `/api/jobs` and `/api/media/providers` (awaiting production registration, 404),
+coverage `eventLeads` (empty on next, known since M5), `research/state` goals (404 against 0), `/api/places?q=` result
+sets, event `retrievedAt`. Lint: 32 of 34 rules equal, `non-canonical-tag` equal up to order, `note-markdown` counts 291
+against 275 although every source's own lint is equal (236 sources with issues in both): open.
+
+**Budgets (≤100 ms warm p50, restored density).** Met: About 71 ms after the fix (master 60; cold 150 against 158),
+every source, place, event and article read (article reads 65 ms against master's 175), backups, merges, instance,
+bookmarks, notes, reading. Missed in both apps: `/api/aggregate` (489 / 618 ms), `/api/sources?q=` (151 / 233 ms).
+Missed by next only: `/api/queue/log` (487 ms, master 156; automation's work list, not M8's). Not interactive and slower
+than master: lint 161–285 s (master 134 s), a since export 75 s (master 1.7 s) and a since import 154–276 s (master
+8–12 s), all synchronous requests: open. Cold reads are the first request after a start (no cache filled); a separate
+cache-off run of the storage report was not made.
+
+**Found, not fixed here:** `GET /api/instance` lacks master's `createdAt` (next answers the manifest's
+`{id, label}`); the server and CLI read their settings directory from `HISTMERSION_CONFIG_DIR` (default
+`~/.config/histmersion`) and ignore master's `HISTMERSION_CONFIG` file and `XDG_CONFIG_HOME`, which the configuration
+reference documents; master's planner notes for optional references left out and for rows deleted here are not
+produced.
+
+Scratch databases (`m8s13_live_test`, `m8s13_next_test`), the servers, the backups and bundles were removed after the
+run; the master worktree stays for the next cross-read.
