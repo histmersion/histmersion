@@ -37,11 +37,13 @@ object Geocode:
     Aside.replaceAllIn(text, " ").foreach { c =>
       if Apostrophes.contains(c) then ()
       else if Separators.contains(c) then b.append(' ')
-      else LatinFold.foldChar(c).foreach(f => b.append(f.toLowerCase(Locale.ROOT)))
+      else LatinFold.foldChar(c).foreach(f => f.foreach(folded => b.append(asciiLower(folded))))
       ()
     }
     val spaced = b.result().replaceAll(" {2,}", " ").dropWhile(_ == ' ').reverse.dropWhile(_ == ' ').reverse
     if spaced.startsWith("the ") then Key.lifted(spaced.drop(4)) else Key.lifted(spaced)
+
+  private def asciiLower(c: Char): Char = if c >= 'A' && c <= 'Z' then (c + 32).toChar else c
 
   enum KindHint derives CanEqual:
     case Unknown, Site, Region, Water
