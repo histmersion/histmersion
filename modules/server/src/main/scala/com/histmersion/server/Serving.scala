@@ -202,7 +202,7 @@ import util.log.{JournalFiles, LogInbox, LogService, LogWriter, PostgresLogRepos
 import util.ocr.ConverterSupervisor
 import util.plugins.Grants
 import util.plugins.ProviderCalled
-import util.plugins.guard.{Guarded, HostDownload}
+import util.plugins.guard.{GrantedAiRun, Guarded, HostDownload}
 import util.process.Processes
 import util.runtime.Response as StreamResponse
 import util.runtime.{Graph, Live, Scope, Serial}
@@ -371,6 +371,7 @@ object Serving:
         .map(_.toString)
       runtimeConfig <- OcrRuntimeConfig.settings(layers.resolved).left.map(_.toString)
       processes = Processes.launching(Map.empty)
+      serverHome <- ConfigReader[Root].from(ConfigValueFactory.fromAnyRef(userHome)).left.map(_.toString)
       fallbackHome = processes.executable.map(_.parent.parent).getOrElse(root)
       fallbackData <- ConfigReader[Root]
         .from(
@@ -1361,6 +1362,20 @@ object Serving:
                               liveEvents = Some(eventComponents),
                               modelListening = Serving.listening(
                                 layers.resolved.getStringList("histmersion.server.host").asScala.toVector
+                              ),
+                              modelRuntimes = pluginHost.runtimes.map(bounds =>
+                                PluginModelClients.Runtimes(
+                                  launcher = processes,
+                                  trees = agentRuntimes.orElse(dataHome / Key("agents")),
+                                  home = serverHome,
+                                  bounds = GrantedAiRun
+                                    .Bounds(
+                                      bounds.output,
+                                      bounds.diagnostics,
+                                      drain = bounds.drain,
+                                      grace = bounds.grace
+                                    )
+                                )
                               ),
                               noteLength = noteLength,
                               mcpLimits = mcpLimits,

@@ -14,6 +14,45 @@ final class ToolLoop[A](step: ToolLoop.Step[A], runner: ToolLoop.Runner, decider
   def run(client: ModelClient): Either[Problems, Result[A]] =
     iterate(client, Progress.start(step.prompt))
 
+  def run(client: ModelClient, whole: ModelStep): Either[Problems, Result[A]] = client match
+    case runtime: StepClient => stepped(runtime, whole)
+    case _                   => run(client)
+
+  private def stepped(runtime: StepClient, whole: ModelStep): Either[Problems, Result[A]] =
+    runtime
+      .step(
+        ModelStep.Request(
+          system = step.system,
+          prompt = step.prompt,
+          offered = step.tools.map(_.name),
+          answer = step.answer.shape,
+          maxTokens = step.maxTokens,
+          maxIterations = step.maxIterations,
+          step = whole
+        )
+      )
+      .map { ran =>
+        val finish = ran.finish match
+          case ModelStep.Finish.Answered       => Finish.Answered
+          case ModelStep.Finish.TurnLimit      => Finish.IterationLimit
+          case ModelStep.Finish.BudgetLimit    => Finish.Forced(Reason("budget limit"))
+          case ModelStep.Finish.Failed(reason) => Finish.Forced(reason)
+        val history = Message.User(step.prompt) +: ran.history
+        val raw = ran.answer
+          .orElse(ran.said)
+          .getOrElse(Progress(history, ran.turns, Vector.empty, ran.usage, ran.calls).lastWord)
+        Result(
+          decoded(raw, finish),
+          raw,
+          finish,
+          ran.turns,
+          ToolLoop.ranIn(ran.history),
+          ran.usage,
+          ran.calls,
+          history
+        )
+      }
+
   @tailrec private def iterate(client: ModelClient, progress: Progress): Either[Problems, Result[A]] =
     if progress.completed.count >= step.maxIterations.count then Right(finished(progress, Ending.Exhausted))
     else
@@ -85,6 +124,28 @@ final class ToolLoop[A](step: ToolLoop.Step[A], runner: ToolLoop.Runner, decider
 
 object ToolLoop:
   private def excerptChars: Int = 300
+
+  private def ranIn(history: Vector[Message]): Vector[Ran] =
+    @tailrec def next(
+        rest: List[Message],
+        iteration: Iteration,
+        calls: Map[Message.Call.Id, Message.Call],
+        done: Vector[Ran]
+    ): Vector[Ran] = rest match
+      case Nil                                   => done
+      case Message.Assistant(_, called) :: later =>
+        next(later, iteration.next, calls ++ called.map(call => call.id -> call), done)
+      case Message.ToolResult(id, _, output) :: later =>
+        next(
+          later,
+          iteration,
+          calls,
+          done ++ calls
+            .get(id)
+            .map(call => Ran(call, if iteration.count < 1 then iteration.next else iteration, output))
+        )
+      case Message.User(_) :: later => next(later, iteration, calls, done)
+    next(history.toList, Iteration.none, Map.empty, Vector.empty)
 
   type System = System.T
   object System extends Newtype[String, Pure]

@@ -167,7 +167,8 @@ final class AiTrafficSuite extends FunSuite:
       Live.fixed(generation),
       Guarded(Duration.ofSeconds(30L), TestComposition.clock, ProviderCalled.Journal.none),
       outbound,
-      PluginModelClients.Listening.Loopback
+      PluginModelClients.Listening.Loopback,
+      None
     )
 
   test("the providers are listed, a switched-off one among them, and doctor names why a model cannot run"):
