@@ -18,6 +18,7 @@ import util.runtime.{Live, Serial}
 import io.github.iltotore.iron.constraint.any.Pure
 
 import java.time.{Clock, Duration}
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicReference
 
 import scala.caps.SharedCapability
@@ -38,13 +39,63 @@ final class Rechecking(
   private val serial = Serial()
   private val pending = AtomicReference(Option.empty[Rechecking.Pending])
   private val lastPass = AtomicReference(Option.empty[Worklist.Time])
+  private val paused = AtomicReference(Option.empty[Rechecking.Pending])
+  private val requested = ConcurrentHashMap[Id[Job], Job.Stop]()
 
   def restored()(using quiet: Writes.Quiet): Either[Problems, Unit] = quiet {
     serial {
       pending.set(None)
+      paused.set(None)
+      requested.clear()
       lastPass.set(None)
     }
   }
+
+  def control: Job.Control = RecheckControl()
+
+  final private class RecheckControl extends Job.Control:
+    def definition: Job.Kinds.Entry = Rechecking.entry
+
+    def control(job: Job, action: Job.Control.Action): Either[Problems, Job] =
+      jobs.find(job.id).flatMap { fresh =>
+        def refused(reason: Job.Control.Refusal): Either[Problems, Job] =
+          Left(NonEmptyVector.one(Job.Control.Problem.Refused(fresh.id, action, reason)))
+        if fresh.kind != definition.kind then refused(Job.Control.Refusal.NotStoppable)
+        else if Stage.isTerminal(fresh.stage) then refused(Job.Control.Refusal.Ended)
+        else
+          (action, fresh.stage) match
+            case (Job.Control.Action.Pause, Stage.Running) =>
+              if Option(requested.get(fresh.id)).contains(Job.Stop.Cancel) then refused(Job.Control.Refusal.Stopping)
+              else
+                val _ = requested.put(fresh.id, Job.Stop.Pause)
+                Right(fresh)
+            case (Job.Control.Action.Pause, Stage.Paused)  => refused(Job.Control.Refusal.AlreadyPaused)
+            case (Job.Control.Action.Pause, _)             => refused(Job.Control.Refusal.NotStarted)
+            case (Job.Control.Action.Resume, Stage.Paused) =>
+              serial {
+                paused.get().filter(_.job.id == fresh.id) match
+                  case None                              => refused(Job.Control.Refusal.PausedBeforeRestart)
+                  case Some(_) if pending.get().nonEmpty => refused(Job.Control.Refusal.Busy)
+                  case Some(work)                        =>
+                    jobs.transition(job = fresh.id, expected = Stage.Paused, to = Stage.Running).map { running =>
+                      paused.set(None)
+                      pending.set(Some(work))
+                      running
+                    }
+              }
+            case (Job.Control.Action.Resume, _)             => refused(Job.Control.Refusal.NotPaused)
+            case (Job.Control.Action.Cancel, Stage.Running) =>
+              val _ = requested.put(fresh.id, Job.Stop.Cancel)
+              Right(fresh)
+            case (Job.Control.Action.Cancel, stage) =>
+              serial {
+                jobs.stop(job = fresh.id, expected = stage, stop = Job.Stop.Cancel).map { cancelled =>
+                  if pending.get().exists(_.job.id == fresh.id) then pending.set(None)
+                  if paused.get().exists(_.job.id == fresh.id) then paused.set(None)
+                  cancelled
+                }
+              }
+      }
 
   def inspect()(using Granted.LibraryRead): Either[Problems, Recheck.Inspection] =
     val now = Worklist.Time.of(clock)
@@ -217,15 +268,22 @@ final class Rechecking(
               jobs.transition(work.job.id, expected = Stage.Queued, to = Stage.Running).map(_ => ())
             else Right(())
           _ <- resumed(work).flatMap(resume =>
-            perform(work.asked, resume.plan, work.creator, Some(Rechecking.Note.job(work.job.id)))
+            perform(work.asked, resume.plan, work.creator, Some(Rechecking.Note.job(work.job.id)), Some(work.job.id))
               .map(report => Rechecking.Completed(report, resume.before))
           ) match
             case Right(completed) =>
+              val _ = requested.remove(work.job.id)
               jobs
                 .done(work.job.id, Rechecking.Progress.of(completed.report, completed.before))
                 .map(_ => pending.set(None))
             case Left(problems) if Rechecking.drained(problems) => Right(())
-            case Left(problems)                                 =>
+            case Left(Rechecking.Halted(stop))                  =>
+              val _ = requested.remove(work.job.id)
+              jobs.stop(job = work.job.id, expected = Stage.Running, stop = stop).map { _ =>
+                pending.set(None)
+                if stop == Job.Stop.Pause then paused.set(Some(work))
+              }
+            case Left(problems) =>
               jobs
                 .failed(
                   work.job.id,
@@ -286,7 +344,13 @@ final class Rechecking(
       if restored.isDefined then Job.Count(1) else Job.Count(0)
   }
 
-  private def perform(asked: Recheck.Asked, plan: Recheck.Plan, creator: Creator, job: Option[Worklist.Job])(using
+  private def perform(
+      asked: Recheck.Asked,
+      plan: Recheck.Plan,
+      creator: Creator,
+      job: Option[Worklist.Job],
+      steered: Option[Id[Job]] = None
+  )(using
       Granted.LibraryWrite
   ): Either[Problems, Recheck.Report] =
     val facts = plan.closing ++ plan.trying
@@ -294,6 +358,10 @@ final class Rechecking(
       .foldLeft[Either[Problems, Vector[(Recheck.Result, Recheck.Row)]]](Right(Vector.empty)) { (before, fact) =>
         for
           rows <- before
+          _ <- steered
+            .flatMap(id => Option(requested.get(id)))
+            .map(stop => NonEmptyVector.one(Rechecking.Problem.Stopped(stop)))
+            .toLeft(())
           automation <- subjects.allowance(Autopilot.Time.lift.carried(Worklist.Time.of(clock)))
           _ <- Either.cond(
             automation.switch.draining == Autopilot.Draining(literal = false),
@@ -421,6 +489,12 @@ object Rechecking:
   private def drained(problems: Problems): Boolean = problems.toVector match
     case Vector(Problem.Draining) => true
     case _                        => false
+  private object Halted:
+    def unapply(problems: Problems): Option[Job.Stop] = problems.toVector match
+      case Vector(Problem.Stopped(stop)) => Some(stop)
+      case _                             => None
+  def entry: Job.Kinds.Entry =
+    Job.Kinds.Entry(Job.Kind("acquire_recheck"), Job.Kinds.Name("Check what to acquire again"), Job.Kinds.Stoppable.Yes)
   private def creator: Creator = Creator.Automated(
     Creator.Part.Unrecorded,
     Creator.Part.Known(Creator.Workflow("acquire-recheck")),
@@ -432,9 +506,10 @@ object Rechecking:
     case Busy
     case Unreadable
     case Draining
+    case Stopped(stop: Job.Stop)
     def outcome: Outcome = this match
-      case Busy | Draining => Outcome.Conflict
-      case Unreadable      => Outcome.Unavailable
+      case Busy | Draining | Stopped(_) => Outcome.Conflict
+      case Unreadable                   => Outcome.Unavailable
 
   private def empty(
       asked: Recheck.Asked,

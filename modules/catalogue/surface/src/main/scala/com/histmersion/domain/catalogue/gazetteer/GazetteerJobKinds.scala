@@ -4,6 +4,9 @@ package domain.catalogue.gazetteer
 import util.jobs.Job
 
 object GazetteerJobKinds:
+  def Init: Job.Kinds.Entry =
+    Job.Kinds.Entry(Job.Kind("init"), Job.Kinds.Name("Import reference data"), Job.Kinds.Stoppable.Yes)
+
   def PlacesFetch: Job.Kinds.Unstoppable =
     Job.Kinds.Unstoppable(Job.Kind("places-fetch"), Job.Kinds.Name("Download a gazetteer"))
 

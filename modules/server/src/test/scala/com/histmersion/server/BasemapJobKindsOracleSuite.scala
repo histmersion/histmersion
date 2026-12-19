@@ -150,7 +150,7 @@ final class BasemapJobKindsOracleSuite extends FunSuite:
     )
     assertEquals(
       missed.map(_._1.heading.takeWhile(_ != '\t')),
-      Vector("init", "acquire_recheck", "events-candidates")
+      Vector("events-candidates")
     )
     missed.foreach((step, line) => assertNotEquals(line._2, lines(step.line - 1), step.id))
 
