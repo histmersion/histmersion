@@ -74,5 +74,6 @@ A command-line runtime (`AiRuntime`, M9 S5) is an AI provider whose `step` runs 
 own CLI; the host lends `AiRun` for that step only: a scratch folder of its own, host-rendered paths (`AiRun.Path`),
 and the one program its `commands` manifest grant's setting names, run with its owned process tree under the host's
 bounds. `Settings.entries` reads a block of named texts (a runtime's `env`). `AiFailure` gains the plan limit with its
-reset time and the command's own failures (ungranted, not started, overran). Generation 20's record remains
-unchanged.
+reset time and the command's own failures (ungranted, not started, overran). `Json.strictSchema` is the one copy of
+the strict JSON Schema form OpenAI's structured outputs demand, a pure value function every provider, first-party or
+not, uses for a step's answer or a tool's input. Generation 20's record remains unchanged.
