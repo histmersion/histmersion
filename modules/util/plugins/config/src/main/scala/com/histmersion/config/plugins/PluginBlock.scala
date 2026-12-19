@@ -63,7 +63,7 @@ final class PluginBlock private[plugins] (
 
   private def reference(path: String, text: String): Either[PluginSet.Problem, PluginSet.Reference] =
     val key = PluginBlock.read[Settings.Key](path)
-    if plugin == Plugin.Info.Id("oa-core") && path == "acquire.core.api-key" then
+    if FirstPartySettings.of(plugin).exists(_.literal(path)) then
       Right(PluginSet.Reference.Revealed(Secret(PluginBlock.read[SecretVault.Revealed](text))))
     else
       text.split(":", 2) match

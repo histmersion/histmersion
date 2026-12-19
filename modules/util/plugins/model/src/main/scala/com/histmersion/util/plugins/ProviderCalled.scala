@@ -28,6 +28,7 @@ object ProviderCalled:
     def catalogue(member: Catalogue): Operation = carry(s"catalogue.${member.toString.toLowerCase(Locale.ROOT)}")
     def gazetteer(member: Gazetteer): Operation = carry(s"gazetteer.${member.toString.toLowerCase(Locale.ROOT)}")
     def media(member: Media): Operation = carry(s"media.${member.toString.toLowerCase(Locale.ROOT)}")
+    def ai(member: Ai): Operation = carry(s"ai.${member.toString.toLowerCase(Locale.ROOT)}")
     def collection(member: Collection): Operation = carry(
       s"collection.${member.toString.toLowerCase(Locale.ROOT)}"
     )
@@ -40,6 +41,9 @@ object ProviderCalled:
 
   enum Media derives CanEqual:
     case Describe, Check, Search, SearchEvent, SearchTargets, Complete, CompleteAll, Download
+
+  enum Ai derives CanEqual:
+    case Describe, Check, Turn
 
   enum Collection derives CanEqual:
     case Options, Reach, Search, Item, Original, Cover, Add, Replace, Update, Preview, UpdateAll, Set

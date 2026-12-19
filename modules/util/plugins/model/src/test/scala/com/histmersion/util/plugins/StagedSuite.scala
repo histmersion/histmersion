@@ -32,3 +32,18 @@ final class StagedSuite extends FunSuite:
       staged.staged.map(contribution => (contribution.plugin, contribution.id)),
       Vector(Plugin.Info.Id("zq-second") -> Registry.Id("zq-new"))
     )
+
+  test("the first-party AI providers' and runtimes' names are the host's own: another plugin may not take them"):
+    val reserved = Vector("anthropic", "openai", "local", "claude-code", "codex", "opencode")
+    reserved.foreach { name =>
+      assertEquals(
+        Staged.Kind.Ai.parse(Registry.Id.of(name), Staged.Ownership.External),
+        Left(Plugin.Failure.Invalid(Plugin.Failure.Field("id"))),
+        name
+      )
+      assertEquals(Staged.Kind.Ai.parse(Registry.Id.of(name), Staged.Ownership.Host), Right(Registry.Id.of(name)))
+    }
+    assertEquals(
+      Staged.Kind.Ai.parse(Registry.Id("zq-model"), Staged.Ownership.External),
+      Right(Registry.Id("zq-model"))
+    )

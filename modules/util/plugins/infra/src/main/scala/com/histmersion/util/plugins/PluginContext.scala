@@ -2,6 +2,7 @@ package com.histmersion
 package util.plugins
 
 import plugin.api.{
+  AiProvider,
   EventCatalogue,
   Files,
   GazetteerSource,
@@ -32,6 +33,7 @@ final class PluginContext(
     gazetteerIds: Set[Registry.Id] = Set.empty,
     refinerIds: Set[Registry.Id] = Set.empty,
     mediaIds: Set[Registry.Id] = Set.empty,
+    aiIds: Set[Registry.Id] = Set.empty,
     ownership: Staged.Ownership = Staged.Ownership.External
 ) extends Plugin.Context:
   def licences: LicenceReader = new HostLicences
@@ -80,6 +82,16 @@ final class PluginContext(
       mediaIds,
       grants.admits(Grants.Extension.MediaCollections),
       Staged.Kind.Media,
+      ownership
+    ):
+      val scope: PluginContext.this.type = PluginContext.this
+
+  val aiProviders: (Staged[AiProvider] { val scope: PluginContext.this.type })^{this} =
+    new Staged[AiProvider](
+      plugin,
+      aiIds,
+      grants.admits(Grants.Extension.AiProviders),
+      Staged.Kind.Ai,
       ownership
     ):
       val scope: PluginContext.this.type = PluginContext.this
