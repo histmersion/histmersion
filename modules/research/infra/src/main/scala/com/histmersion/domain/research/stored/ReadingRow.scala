@@ -1,12 +1,13 @@
-package com.histmersion.domain.research.stored
+package com.histmersion
+package domain.research.stored
 
-import com.histmersion.domain.kernel.entity.Id
-import com.histmersion.domain.kernel.problem.{Problem, Problems}
-import com.histmersion.domain.kernel.time.Period
-import com.histmersion.domain.research.articles.{Article, Slug}
-import com.histmersion.util.database.Schema
-import com.histmersion.util.identity.Record
-import com.histmersion.util.nonempty.NonEmptyVector
+import domain.kernel.entity.Id
+import domain.kernel.problem.{Problem, Problems}
+import domain.kernel.time.Period
+import domain.research.articles.{Article, Slug}
+import util.database.Schema
+import util.identity.Record
+import util.nonempty.NonEmptyVector
 
 final private[research] case class ReadingRow(
     slug: Slug,

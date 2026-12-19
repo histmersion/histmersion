@@ -1,9 +1,11 @@
-package com.histmersion.server
+package com.histmersion
+package server
 
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.kernel.boundary.json.NewtypeJson.given
-import com.histmersion.util.settings.{Page, Setting, SettingsFile, Write}
-import com.histmersion.util.storage.{Content, Files, Key, Location, Root}
+import domain.kernel.problem.Problems
+import kernel.boundary.json.NewtypeJson.given
+import util.settings.{Page, Setting, SettingsFile, Write}
+import util.storage.{Content, Files, Key, Location, Root}
+
 import sttp.tapir.{Codec, CodecFormat, DecodeResult}
 
 final class StoredSettingsFile(root: Root, file: Key, backup: Key, backupName: Write.Backup) extends SettingsFile:

@@ -1,7 +1,9 @@
-package com.histmersion.kernel.boundary.db
+package com.histmersion
+package kernel.boundary.db
 
-import com.histmersion.domain.kernel.time.Year
-import com.histmersion.kernel.Refusal
+import domain.kernel.time.Year
+import kernel.Refusal
+
 import java.sql.ResultSet
 
 final class StoredRefusal private[db] (

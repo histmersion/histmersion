@@ -1,15 +1,17 @@
-package com.histmersion.domain.research.stored
+package com.histmersion
+package domain.research.stored
+
+import domain.kernel.entity.Id
+import domain.kernel.problem.{Problem, Problems}
+import domain.kernel.time.Period
+import domain.research.articles.{Article, Slug}
+import kernel.boundary.db.PeriodDb
+import util.database.{DatabaseProblem, Schema}
+import util.database.stored.StoredCreator
+import util.identity.{Origin, Record}
+import util.nonempty.NonEmptyVector
 
 import com.augustnagro.magnum.{sql, Frag}
-import com.histmersion.domain.kernel.entity.Id
-import com.histmersion.domain.kernel.time.Period
-import com.histmersion.domain.kernel.problem.{Problem, Problems}
-import com.histmersion.domain.research.articles.{Article, Slug}
-import com.histmersion.kernel.boundary.db.PeriodDb
-import com.histmersion.util.database.{DatabaseProblem, Schema}
-import com.histmersion.util.database.stored.StoredCreator
-import com.histmersion.util.identity.{Origin, Record}
-import com.histmersion.util.nonempty.NonEmptyVector
 
 final private[research] case class ArticleRow(
     slug: Slug,

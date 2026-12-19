@@ -1,10 +1,12 @@
-package com.histmersion.server
+package com.histmersion
+package server
 
-import com.histmersion.api.kernel.problem.Problem as WireProblem
-import com.histmersion.kernel.Newtype
-import com.histmersion.kernel.boundary.json.Undeclared
-import com.histmersion.operations.registry.Undecodable
-import com.histmersion.util.database.Schema
+import api.kernel.problem.Problem as WireProblem
+import kernel.Newtype
+import kernel.boundary.json.Undeclared
+import operations.registry.Undecodable
+import util.database.Schema
+
 import io.github.iltotore.iron.constraint.any.Pure
 
 type Sentence = Sentence.T
