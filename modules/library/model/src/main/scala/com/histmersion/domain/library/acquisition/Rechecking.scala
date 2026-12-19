@@ -53,6 +53,8 @@ final class Rechecking(
 
   def control: Job.Control = RecheckControl()
 
+  def running: Option[Job] = pending.get().map(_.job)
+
   final private class RecheckControl extends Job.Control:
     def definition: Job.Kinds.Entry = Rechecking.entry
 
