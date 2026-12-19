@@ -1,8 +1,10 @@
-package com.histmersion.kernel.boundary.db
+package com.histmersion
+package kernel.boundary.db
+
+import kernel.boundary.db.Columns.{Heading, Position}
+import kernel.boundary.db.NewtypeDb.given
 
 import com.augustnagro.magnum.DbCodec
-import com.histmersion.kernel.boundary.db.Columns.{Heading, Position}
-import com.histmersion.kernel.boundary.db.NewtypeDb.given
 import munit.FunSuite
 
 final class NewtypeDbSuite extends FunSuite:
