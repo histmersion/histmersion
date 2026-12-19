@@ -140,7 +140,7 @@ injection. Check identity and provenance separately where cross-run volatile fie
 |---|---|---|
 | master's backup → next restore | not run | all retained rows/schema/bytea readable, log-row exclusion explicit, restore reconciliation correct |
 | next's backup → master restore | not run | original app's reads/data check and table/bytea equality |
-| master's whole/since bundle → next import | not run | same owner records/blobs/aliases/tombstones and derived data |
+| master's whole/since bundle → next import | **met at fixture density** (§69): master's captured work bundles imported over HTTP into the production server give the same rows as next's own | same owner records/blobs/aliases/tombstones and derived data |
 | next's whole/since bundle → master import | not run | original app imports and reads results without data loss |
 | next-written database → master's reads/data check | not run | all written stored shapes and relationships readable during rollback window |
 | notes/mirror round trips | not run | single source/article renderers preserve exported text and supported imports; full tree/figure/meta comparison |
@@ -4319,3 +4319,23 @@ Tests: `GazetteerControllersSuite` 8 (new: an init job paused from inside its ga
 period presets, resumes from its first step, refuses a stop once ended, and a queued one cancels), `RecheckManagementSuite`
 3 (new: paused from inside the first item's fetch, resumed over the second, refused once done),
 `BasemapJobKindsOracleSuite` 4, `DataOracleSuite` 6. Ledger: 1011 → **1013** `same`.
+
+**Master's bundles read by next.** The oracle holds master's own work bundles as master's server answered them
+(`DataOracleSuite` requests 2 and 3: the whole bundle and the one since the shared history, manifests at schema 116).
+`DataMergePlanReplaySuite` now serves three more fresh worlds through `Serving.serve`, each on the replay clock from the
+moment the `copy` world started:
+
+- `master`: `POST /api/bundle/import` of master's whole bundle. Its answer equals the `copy` world's (next's own whole
+  bundle; frozen `# the result` modulo the proposed `ok` row), and every table equals `copy`'s, so all 88 credited
+  `data/import.txt` tables and the four explained differences hold for master's bytes as for next's.
+- `next_since` and `master_since`: each imports its app's whole bundle and then the bundle since the shared history; both
+  answers and every table are equal between the two.
+
+Names normalised: master's work instance id, each world's own instance and the bundles' digests (the bytes differ only by
+`schemaVersion`). `log_events` is left out of the table comparison, as the backups leave it out
+(`rowsLeftOut`): it records the requests themselves. Every import answers 200; next accepts the schema-116 bundles.
+
+The other cross-read directions need master's own server: next's bundle and backup read by master, and master's reads
+and data check over a next-written database. They need a built master worktree run against scratch `*_test` copies;
+master's backup restored by next needs a master-written dump, which the oracle masks (`data/backup.txt`) and does not
+keep. Not started here (see the end of this section).
