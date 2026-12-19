@@ -4,6 +4,7 @@ package server
 import api.catalogue.periods.PeriodsOperations
 import api.kernel.BuildId
 import api.settings.instance.{About, Info}
+import config.automation.GenerationConfig
 import config.basemap.BasemapConfig
 import config.catalogue.{EventsConfig, PeriodsConfig, PlacesConfig}
 import config.data.{BackupsConfig, DataConfig, LintConfig}
@@ -15,7 +16,7 @@ import config.ocr.OcrRuntimeConfig
 import config.plugins.{FetchChainConfig, PluginHostConfig}
 import config.research.ResearchConfig
 import config.settings.{AccessConfig, LayeredSettings, Layers, LogConfig, ReferenceConf, ReloadConfig, RolesConfig, Ui}
-import domain.automation.agents.{AgentStateService, PostgresAgentStateRepository}
+import domain.automation.agents.{AgentStateService, PostgresAgentStateRepository, RunTokens}
 import domain.automation.goals.{GoalRecordService, GoalService, PostgresGoalRepository}
 import domain.automation.subjects.{PostgresSubjectRepository, SubjectService}
 import domain.automation.worklists.{PostgresQueueRepository, QueueService}
@@ -180,7 +181,7 @@ import util.data.credits.Credits
 import util.data.exchange.Carried
 import util.data.maintenance.Relocation
 import util.data.storage.{FileStorageReports, StorageReports}
-import util.database.{Database, Instance}
+import util.database.{Database, Instance, SharedState}
 import util.http.Response
 import util.http.{Header, Http, Request, Url}
 import util.identity.{
@@ -396,6 +397,7 @@ object Serving:
         .from(layers.resolved.getValue("histmersion.agents.runtimes.dir"))
         .left
         .map(_.toString)
+      agentsAtStart <- GenerationConfig.atStart(layers.resolved).left.map(_.toString)
       codexHome <- ConfigReader[Root]
         .from(layers.resolved.getValue("histmersion.agents.providers.codex.home"))
         .left
@@ -1325,6 +1327,8 @@ object Serving:
                               agentStateLimits = agentStateLimits,
                               agentGeneration = agentGeneration,
                               agentHomes = agentRuntimes.orElse(dataHome / Key("agents")),
+                              agentsAtStart = agentsAtStart,
+                              runTokens = RunTokens(clock, SecureRandom(), SharedState(Vector.empty)),
                               toolResultCaps = toolResultCaps,
                               articleFollower = GoalLinkFollower(GoalService.References(PostgresGoalRepository())),
                               findings = FindingService(

@@ -57,7 +57,7 @@ final class AgentGatewayToolsSuite extends FunSuite:
     val replayed = SplittableRandom(seed)
     val gateway = AgentGateway(tokens, composition.agentRegistry.contributions)
     val reached = AgentDefinition.bundled.flatMap { definition =>
-      val _ = tokens.issued(definition.name, step, RunToken.Lifetime.of(Duration.ofMinutes(5)))
+      val _ = tokens.issued(definition.name, step, everything, RunToken.Lifetime.of(Duration.ofMinutes(5)))
       val drawn = "hmrt_" + Vector.fill(4)(HexFormat.of().toHexDigits(replayed.nextLong())).mkString
       val presented = RunToken.Offered.bearer(
         RunToken.Text.presented(Text.header(s"Bearer $drawn")).getOrElse(fail("the bearer header was refused"))
@@ -66,7 +66,6 @@ final class AgentGatewayToolsSuite extends FunSuite:
         val answer = gateway.called(
           presented,
           RunToken.Path.Agent(definition.name),
-          everything,
           name,
           Text.arguments(arguments.getOrElse(name.shown, "{}"))
         )

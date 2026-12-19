@@ -238,3 +238,47 @@ final class AccessSuite extends FunSuite:
       sessioned(Access.Written("100.101.102.103"), Access.Change.Reads, Access.Session.Stale),
       Left(Access.Problem.KeyRequired)
     )
+
+  test("a network is reached without a key: a listed network, a known host and a same-site change, nothing else"):
+    def reached(
+        remote: Access.Written,
+        host: Option[Access.Written],
+        origin: Option[Access.Written]
+    ): Either[Access.Problem, Unit] =
+      access.reached(
+        Access.Request(
+          address(remote),
+          forwarding = Forwarding.Absent,
+          host = host,
+          origin = origin,
+          bearer = Some(Access.Written("hmrt_not-the-key")),
+          change = Access.Change.Writes,
+          session = Access.Session.Absent
+        )
+      )
+    val local = Access.Written("127.0.0.1")
+    assertEquals(reached(local, host = None, origin = None), Right(()))
+    assertEquals(
+      reached(
+        Access.Written("100.101.102.103"),
+        host = Some(Access.Written("archive.example")),
+        origin = Some(Access.Written("https://archive.example"))
+      ),
+      Right(())
+    )
+    assertEquals(
+      reached(Access.Written("10.1.2.3"), host = None, origin = None),
+      Left(Access.Problem.RefusedNetwork)
+    )
+    assertEquals(
+      reached(Access.Written("127.0.0.66"), host = None, origin = None),
+      Left(Access.Problem.RefusedNetwork)
+    )
+    assertEquals(
+      reached(local, host = Some(Access.Written("elsewhere.example")), origin = None),
+      Left(Access.Problem.UnknownHost)
+    )
+    assertEquals(
+      reached(local, host = None, origin = Some(Access.Written("https://elsewhere.example"))),
+      Left(Access.Problem.ForeignOrigin)
+    )

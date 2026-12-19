@@ -46,8 +46,8 @@ final class AgentGatewaySuite extends FunSuite:
       )
     )
 
-    def bearer(definition: AgentDefinition.Name): RunToken.Offered =
-      val _ = tokens.issued(definition, step, RunToken.Lifetime.of(Duration.ofMinutes(5)))
+    def bearer(definition: AgentDefinition.Name, reads: Set[Contribution.Read]): RunToken.Offered =
+      val _ = tokens.issued(definition, step, reads, RunToken.Lifetime.of(Duration.ofMinutes(5)))
       val text = "hmrt_" + Vector.fill(4)(HexFormat.of().toHexDigits(replayed.nextLong())).mkString
       RunToken.Offered.bearer(
         RunToken.Text.presented(Text.header(s"Bearer $text")).getOrElse(fail("the bearer header was refused"))
@@ -69,14 +69,14 @@ final class AgentGatewaySuite extends FunSuite:
   test("every one of the ten tools answers through the gateway, for each definition that is lent it"):
     val fixture = Fixture()
     val called = AgentDefinition.bundled.flatMap { definition =>
-      val presented = fixture.bearer(definition.name)
+      val presented = fixture.bearer(definition.name, everything)
       assertEquals(
-        fixture.gateway.listed(presented, RunToken.Path.Agent(definition.name), everything).map(_.map(_.name)),
+        fixture.gateway.listed(presented, RunToken.Path.Agent(definition.name)).map(_.map(_.name)),
         Right(definition.tools)
       )
       definition.tools.map { name =>
         assertEquals(
-          fixture.gateway.called(presented, RunToken.Path.Shared, everything, name, arguments),
+          fixture.gateway.called(presented, RunToken.Path.Shared, name, arguments),
           answers.get(name).toRight(fail("no answer")),
           definition.name
         )
@@ -85,37 +85,56 @@ final class AgentGatewaySuite extends FunSuite:
     }
     assertEquals(called.toSet, answers.keySet)
 
-  test("a tool the definition is not lent, or whose reads the starter lacks, is refused"):
+  test("a tool the definition is not lent, or whose reads the token was not issued, is refused"):
     val fixture = Fixture()
-    val writer = fixture.bearer(AgentDefinition.CompileWriter.name)
+    val writer = fixture.bearer(AgentDefinition.CompileWriter.name, everything)
     val missing = AgentDefinition.Probe.tools.filterNot(AgentDefinition.CompileWriter.tools.contains)
     assert(missing.nonEmpty)
     missing.foreach(name =>
-      assert(fixture.gateway.called(writer, RunToken.Path.Shared, everything, name, arguments).isLeft, name.toString)
+      assertEquals(
+        fixture.gateway.called(writer, RunToken.Path.Shared, name, arguments).left.map(_.head),
+        Left(Toolbox.Refused.NotOffered(name, AgentDefinition.CompileWriter.tools)),
+        name.toString
+      )
     )
     val libraryOnly = Set(Contribution.Read.Library)
-    assertEquals(
-      fixture.gateway.listed(writer, RunToken.Path.Shared, libraryOnly).map(_.map(_.name)),
-      Right(
-        AgentDefinition.CompileWriter.tools.filter(name =>
-          AnsweringTool.contributed.exists(tool => tool.name == name && tool.reads.subsetOf(libraryOnly))
-        )
+    val narrowed = fixture.bearer(AgentDefinition.ArticleFixer.name, libraryOnly)
+    val (kept, withheld) = AgentDefinition.ArticleFixer.tools.partition(name =>
+      AnsweringTool.contributed.exists(tool => tool.name == name && tool.reads.subsetOf(libraryOnly))
+    )
+    assert(withheld.nonEmpty && kept.nonEmpty)
+    assertEquals(fixture.gateway.listed(narrowed, RunToken.Path.Shared).map(_.map(_.name)), Right(kept))
+    withheld.foreach(name =>
+      assertEquals(
+        fixture.gateway.called(narrowed, RunToken.Path.Shared, name, arguments).left.map(_.head),
+        Left(Toolbox.Refused.Withheld(name)),
+        name.toString
       )
+    )
+
+  test("a token is bound to its step: revoked, it lends nothing"):
+    val fixture = Fixture()
+    val reader = fixture.bearer(AgentDefinition.Probe.name, everything)
+    assert(fixture.gateway.listed(reader, RunToken.Path.Shared).isRight)
+    fixture.tokens.revoked(step)
+    assertEquals(
+      fixture.gateway.called(reader, RunToken.Path.Shared, ToolName("get_source"), arguments).left.map(_.head),
+      Left(RunToken.Refused.Unauthenticated)
     )
 
   test("another agent's path, an unknown token and an API key are refused before any tool is lent"):
     val fixture = Fixture()
-    val reader = fixture.bearer(AgentDefinition.Probe.name)
+    val reader = fixture.bearer(AgentDefinition.Probe.name, everything)
     assertEquals(
       fixture.gateway
-        .listed(reader, RunToken.Path.Agent(AgentDefinition.CompileWriter.name), everything)
+        .listed(reader, RunToken.Path.Agent(AgentDefinition.CompileWriter.name))
         .left
         .map(_.head),
       Left(RunToken.Refused.OtherAgent(holder = AgentDefinition.Probe.name, asked = AgentDefinition.CompileWriter.name))
     )
     val forged = RunToken.Text.presented(Text.header("Bearer hmrt_0000")).map(RunToken.Offered.bearer)
     assertEquals(
-      forged.map(fixture.gateway.listed(_, RunToken.Path.Shared, everything).left.map(_.head)),
+      forged.map(fixture.gateway.listed(_, RunToken.Path.Shared).left.map(_.head)),
       Some(Left(RunToken.Refused.Unauthenticated))
     )
     assertEquals(RunToken.Text.presented(Text.header("Bearer hm_key_from_the_api_keys")), None)

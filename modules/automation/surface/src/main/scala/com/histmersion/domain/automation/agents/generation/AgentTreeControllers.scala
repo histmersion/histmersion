@@ -18,6 +18,10 @@ final class AgentTreeControllers(generator: TreeGenerator^) extends SharedCapabi
       generated <- generator.generate(runtimes, asked.out.map(out => Root.lift.carried(out)))
     yield AgentTreeControllers.wire(generated)
 
+  def started(atStart: AgentGeneration.AtStart): Option[Either[Problems, AgentTrees]] = atStart match
+    case AgentGeneration.AtStart.Leave    => None
+    case AgentGeneration.AtStart.Generate => Some(generate(AgentTrees.Generate(runtimes = None, out = None)))
+
 object AgentTreeControllers:
   enum Problem extends KernelProblem derives CanEqual:
     case UnknownRuntime(runtime: AgentTrees.Runtime, known: Vector[AgentTrees.Runtime])

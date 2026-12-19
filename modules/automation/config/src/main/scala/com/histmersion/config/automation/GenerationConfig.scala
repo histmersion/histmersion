@@ -25,6 +25,19 @@ object GenerationConfig:
   final case class Agents(providers: Providers, runtimes: Runtimes) derives ConfigReader
   final case class Root(histmersion: GenerationConfig) derives ConfigReader
 
+  final case class Started(enabled: Boolean, runtimes: Started.Runtimes) derives ConfigReader
+  object Started:
+    final case class Runtimes(generate: Boolean) derives ConfigReader
+    final case class Agents(agents: Started) derives ConfigReader
+    final case class Root(histmersion: Agents) derives ConfigReader
+
+  def atStart(root: Config): Either[ConfigDecodingError, AgentGeneration.AtStart] =
+    ConfigReader[Started.Root].from(root.root).map { read =>
+      val agents = read.histmersion.agents
+      if agents.enabled && agents.runtimes.generate then AgentGeneration.AtStart.Generate
+      else AgentGeneration.AtStart.Leave
+    }
+
   def settings(root: Config): Either[ConfigDecodingError, AgentGeneration] =
     ConfigReader[Root].from(root.root).map { read =>
       val runtimes = read.histmersion.agents.runtimes

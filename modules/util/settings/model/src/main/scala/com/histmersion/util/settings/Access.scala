@@ -21,15 +21,10 @@ final case class Access(
       request.bearer
         .zip(key)
         .exists((offered, expected) => expected.verifies(offered)((own, other) => other.sameKey(own)))
-    standing(request) match
+    placed(request) match
       case Left(problem) => Left(problem)
       case Right(client) =>
-        if !request.host.forall(host => host.loopbackHost || hosts.exists(_.sameName(host))) then
-          Left(Access.Problem.UnknownHost)
-        else if request.change == Access.Change.Writes &&
-          !request.origin.forall(origin => origin.loopbackOrigin || origins.exists(_.sameName(origin)))
-        then Left(Access.Problem.ForeignOrigin)
-        else if request.change == Access.Change.Writes && request.session == Access.Session.Stale then
+        if request.change == Access.Change.Writes && request.session == Access.Session.Stale then
           Left(Access.Problem.StaleSession)
         else if request.change == Access.Change.Writes && request.session == Access.Session.Unproven then
           Left(Access.Problem.ForgedRequest)
@@ -39,6 +34,19 @@ final case class Access(
           Right(Access.Admission.Sessioned)
         else if client == Access.Standing.Trusted then Right(Access.Admission.Trusted)
         else Left(Access.Problem.KeyRequired)
+
+  def reached(request: Access.Request): Either[Access.Problem, Unit] =
+    placed(request).map(_ => ())
+
+  private def placed(request: Access.Request): Either[Access.Problem, Access.Standing] =
+    standing(request).flatMap { client =>
+      if !request.host.forall(host => host.loopbackHost || hosts.exists(_.sameName(host))) then
+        Left(Access.Problem.UnknownHost)
+      else if request.change == Access.Change.Writes &&
+        !request.origin.forall(origin => origin.loopbackOrigin || origins.exists(_.sameName(origin)))
+      then Left(Access.Problem.ForeignOrigin)
+      else Right(client)
+    }
 
   def proxied(address: Access.Address): Forwarding.Proxied =
     if proxies.exists(_.holds(address)) then Forwarding.Proxied.ByProxy else Forwarding.Proxied.Directly

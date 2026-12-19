@@ -15,12 +15,13 @@ final class RunTokens(clock: Clock, random: RandomGenerator, state: SharedState[
   def issued(
       definition: AgentDefinition.Name,
       step: AgentRun.Step,
+      reads: Set[AgentTool.Contribution.Read],
       lifetime: RunToken.Lifetime
   ): Secret[RunToken.Text] =
     val now = clock.instant()
     val drawn = Vector.fill(RunTokens.longs)(HexFormat.of().toHexDigits(random.nextLong())).mkString
     val text = Secret(RunToken.Text.drawn(RunTokens.prefix + drawn))
-    val token = RunToken(text, definition, step, RunToken.Expiry.of(now, lifetime))
+    val token = RunToken(text, definition, step, reads, RunToken.Expiry.of(now, lifetime))
     val _ = state.updateAndGet(tokens => tokens.filter(_.live(now)) :+ token)
     text
 
@@ -34,7 +35,8 @@ final class RunTokens(clock: Clock, random: RandomGenerator, state: SharedState[
         path match
           case RunToken.Path.Agent(asked) if asked != token.definition =>
             Left(NonEmptyVector.one(RunToken.Refused.OtherAgent(holder = token.definition, asked = asked)))
-          case RunToken.Path.Agent(_) | RunToken.Path.Shared => Right(RunToken.Admission(token.definition, token.step))
+          case RunToken.Path.Agent(_) | RunToken.Path.Shared =>
+            Right(RunToken.Admission(token.definition, token.step, token.reads))
       case _ => Left(NonEmptyVector.one(RunToken.Refused.Unauthenticated))
 
   def during(admission: RunToken.Admission, step: AgentRun.Step): Either[Problems, RunToken.Admission] =

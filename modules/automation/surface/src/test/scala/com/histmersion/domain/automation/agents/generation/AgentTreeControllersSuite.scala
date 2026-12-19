@@ -29,6 +29,14 @@ final class AgentTreeControllersSuite extends FunSuite:
         )
       )
 
+  test("at start the three runtimes are generated into the configured directory only when asked, as master"):
+    val generator = Recorded()
+    val controllers = AgentTreeControllers(generator)
+    assertEquals(controllers.started(AgentGeneration.AtStart.Leave), None)
+    assertEquals(generator.asked, Vector.empty)
+    assert(controllers.started(AgentGeneration.AtStart.Generate).exists(_.isRight))
+    assertEquals(generator.asked, Vector(AgentRuntime.generated -> None))
+
   test("no runtime asked generates all three into the configured directory"):
     val generator = Recorded()
     val answer = AgentTreeControllers(generator).generate(AgentTrees.Generate(runtimes = None, out = None))

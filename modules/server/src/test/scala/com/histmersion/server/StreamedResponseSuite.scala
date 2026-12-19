@@ -73,6 +73,7 @@ final class StreamedResponseSuite extends FunSuite:
     val registry = Registry(
       new Authentication:
         def principal(request: ServerRequest): Either[Problems, Principal] = Right(Principal.Local)
+        def reached(request: ServerRequest): Either[Problems, Unit] = Right(())
       ,
       Authorizer(new Authorizer.Policy:
         def permits(principal: Principal): Set[Grant.Name] = Set(Grant.SettingsRead.name)),

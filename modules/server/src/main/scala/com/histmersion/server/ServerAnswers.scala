@@ -2,7 +2,7 @@ package com.histmersion
 package server
 
 import api.kernel.problem.Problem as WireProblem
-import domain.automation.agents.{AgentStateControllers, AgentStateService}
+import domain.automation.agents.{AgentGateway, AgentStateControllers, AgentStateService, LentTools, RunToken, Toolbox}
 import domain.automation.goals.{GoalControllers, GoalRecordService, GoalService}
 import domain.automation.worklists.{QueueControllers, QueueItem}
 import domain.catalogue.events.Event
@@ -443,12 +443,26 @@ final class ServerAnswers extends Answers:
         WireProblem.Case("NotADirectory"),
         ServerAnswers.text(s"not a directory on the server: ${key.shown}")
       )
-    case tile: MapTileService.Problem => MapTilesAnswers.wire(tile)
-    case basemap: Basemap.Problem     => BasemapAnswers.wire(basemap)
-    case job: Job.Problem             => JobsAnswers.wire(job)
-    case control: Job.Control.Problem => JobsAnswers.wire(control)
-    case logged: LogProblem           => LogAnswers.wire(logged)
-    case _                            =>
+    case tile: MapTileService.Problem               => MapTilesAnswers.wire(tile)
+    case basemap: Basemap.Problem                   => BasemapAnswers.wire(basemap)
+    case job: Job.Problem                           => JobsAnswers.wire(job)
+    case control: Job.Control.Problem               => JobsAnswers.wire(control)
+    case logged: LogProblem                         => LogAnswers.wire(logged)
+    case token: RunToken.Refused                    => ServerAnswers.runToken(token)
+    case lent: Toolbox.Refused                      => ServerAnswers.toolbox(lent)
+    case AgentGateway.Refused.Undefined(definition) =>
+      ServerAnswers.entry(
+        WireProblem.Group("agent"),
+        WireProblem.Case("Undefined"),
+        ServerAnswers.text(s"the run token's agent '${definition.shown}' has no definition on this server")
+      )
+    case LentTools.Problem.Unrouted =>
+      ServerAnswers.entry(
+        WireProblem.Group("agent"),
+        WireProblem.Case("Unrouted"),
+        WireProblem.Text("the agent endpoint is /mcp/agent or /mcp/agent/<agent>")
+      )
+    case _ =>
       ServerAnswers.entry(
         WireProblem.Group("server"),
         WireProblem.Case("Unclassified"),
@@ -456,6 +470,40 @@ final class ServerAnswers extends Answers:
       )
 
 object ServerAnswers:
+  private def runToken(problem: RunToken.Refused): WireProblem =
+    val group = WireProblem.Group("agent")
+    problem match
+      case RunToken.Refused.Unauthenticated =>
+        entry(
+          group,
+          WireProblem.Case("Unauthenticated"),
+          WireProblem.Text("the agent endpoint needs a live run token: Authorization: Bearer hmrt_…")
+        )
+      case RunToken.Refused.OtherAgent(holder, asked) =>
+        entry(
+          group,
+          WireProblem.Case("OtherAgent"),
+          text(s"the run token is ${holder.shown}'s, not ${asked.shown}'s")
+        )
+      case RunToken.Refused.OtherStep(_, _) =>
+        entry(group, WireProblem.Case("OtherStep"), WireProblem.Text("the run token belongs to another step"))
+
+  private def toolbox(problem: Toolbox.Refused): WireProblem =
+    val group = WireProblem.Group("agent")
+    problem match
+      case Toolbox.Refused.NotOffered(name, offered) =>
+        entry(
+          group,
+          WireProblem.Case("NotOffered"),
+          text(s"the tool ${name.shown} is not this agent's; it has: ${offered.map(_.shown).mkString(", ")}")
+        )
+      case Toolbox.Refused.Withheld(name) =>
+        entry(
+          group,
+          WireProblem.Case("Withheld"),
+          text(s"the tool ${name.shown} reads what the run's starter may not read")
+        )
+
   private def maintenance(problem: Maintenance.Refused): WireProblem =
     val (name, message) = problem match
       case Maintenance.Refused.Guarded(_) =>

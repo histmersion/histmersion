@@ -52,6 +52,7 @@ final class RegistrySuite extends FunSuite, SharedCapability:
   private val registry = Registry(
     authentication = new Authentication:
       def principal(request: ServerRequest): Either[Problems, Principal] = Right(Principal.Anonymous)
+      def reached(request: ServerRequest): Either[Problems, Unit] = Right(())
     ,
     authorizer = Authorizer(new Authorizer.Policy:
       def permits(principal: Principal): Set[Grant.Name] = Set(Grant.InstanceRead.name)),

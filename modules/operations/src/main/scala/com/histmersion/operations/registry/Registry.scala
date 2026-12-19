@@ -74,6 +74,10 @@ final class Registry(
     Mcp(authentication, authorizer, answers, InProcess(rest, decodeFailures), decodeFailures, limits)
       .endpoint(tools, about)
 
+  def gatedMcp(gate: Mcp.Gate, about: Mcp.About, limits: () => Mcp.Limits): ServerEndpoint[Any, Identity] =
+    Mcp(authentication, authorizer, answers, InProcess(Vector.empty, decodeFailures), decodeFailures, limits)
+      .gated(gate, about)
+
   private def streamed[Op[_, _], I, O](
       catalogue: Catalogue[Op],
       handlers: Handlers[Op]^,

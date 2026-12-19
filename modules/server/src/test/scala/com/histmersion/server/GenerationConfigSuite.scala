@@ -42,3 +42,20 @@ final class GenerationConfigSuite extends FunSuite:
     assertEquals(read.map(_.agentMcp), Right(AgentGeneration.Url("http://127.0.0.1:9/mcp/agent")))
     assertEquals(read.map(_.codexBase), Right(AgentGeneration.CodexBase.Full))
     assertEquals(read.map(_.interactiveMod), Right(AgentGeneration.Mod.On))
+
+  test("the trees are generated at start only while agents are enabled and runtimes.generate holds, as master"):
+    def started(enabled: Boolean, generate: Boolean): AgentGeneration.AtStart =
+      GenerationConfig
+        .atStart(
+          ConfigFactory
+            .parseString(
+              s"histmersion.agents.enabled = ${enabled.toString}\nhistmersion.agents.runtimes.generate = ${generate.toString}"
+            )
+            .withFallback(defaults)
+            .resolve()
+        )
+        .fold(problem => fail(problem.toString), identity)
+    assertEquals(GenerationConfig.atStart(defaults), Right(AgentGeneration.AtStart.Leave))
+    assertEquals(started(enabled = true, generate = true), AgentGeneration.AtStart.Generate)
+    assertEquals(started(enabled = true, generate = false), AgentGeneration.AtStart.Leave)
+    assertEquals(started(enabled = false, generate = true), AgentGeneration.AtStart.Leave)

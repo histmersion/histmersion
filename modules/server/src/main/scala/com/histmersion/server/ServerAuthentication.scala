@@ -14,9 +14,7 @@ import sttp.tapir.model.ServerRequest
 
 final class ServerAuthentication(access: Access, sessions: SessionKey) extends Authentication:
   def principal(request: ServerRequest): Either[Problems, Principal] =
-    val change =
-      if request.method.is(Method.GET) || request.method.is(Method.HEAD) then Access.Change.Reads
-      else Access.Change.Writes
+    val change = ServerAuthentication.change(request)
     val cookie = ServerAuthentication.cookie(request)
     val held = cookie.flatMap(sessions.open)
     val session = (cookie, held) match
@@ -30,6 +28,16 @@ final class ServerAuthentication(access: Access, sessions: SessionKey) extends A
       case Access.Admission.Trusted   => Principal.Local
       case Access.Admission.Keyed     => Principal.Local
     }
+
+  def reached(request: ServerRequest): Either[Problems, Unit] =
+    ServerAuthentication
+      .remote(request)
+      .toRight(Access.Problem.RefusedNetwork)
+      .flatMap(address =>
+        access.reached(asked(request, address, ServerAuthentication.change(request), Access.Session.Absent))
+      )
+      .left
+      .map(NonEmptyVector.one)
 
   def opening(request: ServerRequest): ServerAuthentication.Opening =
     ServerAuthentication.cookie(request).flatMap(sessions.resumed) match
@@ -56,25 +64,26 @@ final class ServerAuthentication(access: Access, sessions: SessionKey) extends A
     ServerAuthentication
       .remote(request)
       .toRight(NonEmptyVector.one(Access.Problem.RefusedNetwork))
-      .flatMap { address =>
-        access
-          .admit(
-            Access.Request(
-              address,
-              forwarding = ServerAuthentication.forwarding(request),
-              host = request.header(HeaderNames.Host).flatMap(ServerAuthentication.written),
-              origin = request.header(HeaderNames.Origin).flatMap(ServerAuthentication.written),
-              bearer = request
-                .header(HeaderNames.Authorization)
-                .filter(_.startsWith("Bearer "))
-                .flatMap(header => ServerAuthentication.written(header.stripPrefix("Bearer ").trim)),
-              change = change,
-              session = session
-            )
-          )
-          .left
-          .map(NonEmptyVector.one)
-      }
+      .flatMap(address => access.admit(asked(request, address, change, session)).left.map(NonEmptyVector.one))
+
+  private def asked(
+      request: ServerRequest,
+      address: Access.Address,
+      change: Access.Change,
+      session: Access.Session
+  ): Access.Request =
+    Access.Request(
+      address,
+      forwarding = ServerAuthentication.forwarding(request),
+      host = request.header(HeaderNames.Host).flatMap(ServerAuthentication.written),
+      origin = request.header(HeaderNames.Origin).flatMap(ServerAuthentication.written),
+      bearer = request
+        .header(HeaderNames.Authorization)
+        .filter(_.startsWith("Bearer "))
+        .flatMap(header => ServerAuthentication.written(header.stripPrefix("Bearer ").trim)),
+      change = change,
+      session = session
+    )
 
   private def secure(request: ServerRequest): Boolean =
     request.uri.scheme.exists(_.equalsIgnoreCase("https")) ||
@@ -91,6 +100,10 @@ object ServerAuthentication:
     def setCookie: String =
       val attributes = Vector("Path=/", "HttpOnly", "SameSite=Strict") ++ Option.when(secure)("Secure")
       (s"${SessionKey.cookieName}=${SessionKey.Cookie.text(issued.cookie)}" +: attributes).mkString("; ")
+
+  private def change(request: ServerRequest): Access.Change =
+    if request.method.is(Method.GET) || request.method.is(Method.HEAD) then Access.Change.Reads
+    else Access.Change.Writes
 
   private def remote(request: ServerRequest): Option[Access.Address] =
     request.connectionInfo.remote

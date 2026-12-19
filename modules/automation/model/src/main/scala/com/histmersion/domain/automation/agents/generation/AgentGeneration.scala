@@ -70,6 +70,9 @@ object AgentGeneration:
   enum Mod derives CanEqual:
     case On, Off
 
+  enum AtStart derives CanEqual:
+    case Generate, Leave
+
   enum CodexBase derives CanEqual:
     case Lean, Full
 

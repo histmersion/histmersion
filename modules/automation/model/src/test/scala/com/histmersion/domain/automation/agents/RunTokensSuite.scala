@@ -25,7 +25,7 @@ final class RunTokensSuite extends FunSuite:
     private val drawn: SharedState[Vector[String]] = SharedState(Vector.empty)
 
     def issued(definition: AgentDefinition.Name, at: AgentRun.Step, lifetime: RunToken.Lifetime): RunToken.Offered =
-      val secret = tokens.issued(definition, at, lifetime)
+      val secret = tokens.issued(definition, at, reads, lifetime)
       val text = "hmrt_" + Vector.fill(4)(HexFormat.of().toHexDigits(replayed.nextLong())).mkString
       val _ = drawn.updateAndGet(_ :+ text)
       assert(secret.verifies(RunToken.Text.drawn(text))(_ == _), "the issued token is the seeded draw")
@@ -41,6 +41,7 @@ final class RunTokensSuite extends FunSuite:
   private val step = AgentRun.Step(AgentRun.Id("run-1"), AgentRun.Step.Name("review"))
   private val otherStep = AgentRun.Step(AgentRun.Id("run-2"), AgentRun.Step.Name("review"))
   private val minute = RunToken.Lifetime.of(Duration.ofMinutes(1))
+  private val reads = Set(AgentTool.Contribution.Read.Library)
   private val fixer = AgentDefinition.ArticleFixer.name
   private val skeptic = AgentDefinition.ArticleSkeptic.name
   private val unauthenticated = Left(NonEmptyVector.one(RunToken.Refused.Unauthenticated))
@@ -48,7 +49,7 @@ final class RunTokensSuite extends FunSuite:
   test("an issued token admits its own agent on the shared and the agent's own path"):
     val fixture = Fixture()
     val offered = fixture.issued(fixer, step, minute)
-    val admission = RunToken.Admission(fixer, step)
+    val admission = RunToken.Admission(fixer, step, reads)
     assertEquals(fixture.tokens.admitted(offered, RunToken.Path.Shared), Right(admission))
     assertEquals(fixture.tokens.admitted(offered, RunToken.Path.Agent(fixer)), Right(admission))
 
@@ -81,7 +82,10 @@ final class RunTokensSuite extends FunSuite:
     val kept = fixture.issued(skeptic, otherStep, minute)
     fixture.tokens.revoked(step)
     assertEquals(fixture.tokens.admitted(revoked, RunToken.Path.Shared), unauthenticated)
-    assertEquals(fixture.tokens.admitted(kept, RunToken.Path.Shared), Right(RunToken.Admission(skeptic, otherStep)))
+    assertEquals(
+      fixture.tokens.admitted(kept, RunToken.Path.Shared),
+      Right(RunToken.Admission(skeptic, otherStep, reads))
+    )
 
   test("an admission is good only for the step, and so the run, it was issued for"):
     val fixture = Fixture()

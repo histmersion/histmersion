@@ -12,7 +12,7 @@ import config.plugins.PluginHostConfig
 import config.research.ResearchConfig
 import config.settings.{LayeredSettings, Layers, ReferenceConf, Ui}
 import config.storage.StorageConfig
-import domain.automation.agents.{AgentStateService, Scratch, ToolResultCap}
+import domain.automation.agents.{AgentStateService, RunTokens, Scratch, ToolResultCap}
 import domain.automation.agents.generation.AgentGeneration
 import domain.automation.goals.{GoalRecordService, GoalService}
 import domain.automation.subjects.{SubjectService, SubjectState}
@@ -465,6 +465,9 @@ final case class TestComposition(
       agentStateLimits: Scratch.Limits = TestComposition.scratchLimits,
       agentGeneration: AgentGeneration = TestComposition.agentGeneration,
       agentHomes: Root = Root("target/agent-homes"),
+      agentsAtStart: AgentGeneration.AtStart = AgentGeneration.AtStart.Leave,
+      runTokens: RunTokens =
+        RunTokens(TestComposition.clock, Random(TestComposition.runTokenSeed), SharedState(Vector.empty)),
       toolResultCaps: ToolResultCap = TestComposition.toolResultCaps,
       articleFollower: Article.Rename.Follower = Article.Rename.Follower.none,
       originals: Originals = StoredOriginals(
@@ -795,6 +798,8 @@ final case class TestComposition(
       agentStateLimits = Live.fixed(agentStateLimits),
       agentGeneration = Live.fixed(agentGeneration),
       agentHomes = agentHomes,
+      agentsAtStart = agentsAtStart,
+      runTokens = runTokens,
       toolResultCaps = Live.fixed(toolResultCaps),
       articleFollower = articleFollower,
       findings = findings,
@@ -1402,6 +1407,8 @@ object TestComposition:
   )
 
   def clock: Clock = Clock.fixed(Instant.parse("2026-12-05T10:15:30Z"), ZoneOffset.UTC)
+
+  def runTokenSeed: Long = 31L
 
   def passages: Passages.Limits =
     Passages.Limits(

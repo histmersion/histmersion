@@ -14,6 +14,7 @@ final class RunToken private[agents] (
     private[agents] val text: Secret[RunToken.Text],
     val definition: AgentDefinition.Name,
     val step: AgentRun.Step,
+    val reads: Set[AgentTool.Contribution.Read],
     val expires: RunToken.Expiry
 ):
   private[agents] def live(now: Instant): Boolean = RunToken.Expiry.after(expires, now)
@@ -68,7 +69,11 @@ object RunToken:
     case Shared
     case Agent(name: AgentDefinition.Name)
 
-  final case class Admission(definition: AgentDefinition.Name, step: AgentRun.Step) derives CanEqual
+  final case class Admission(
+      definition: AgentDefinition.Name,
+      step: AgentRun.Step,
+      reads: Set[AgentTool.Contribution.Read]
+  ) derives CanEqual
 
   enum Refused extends Problem derives CanEqual:
     case Unauthenticated

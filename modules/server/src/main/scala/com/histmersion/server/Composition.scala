@@ -64,7 +64,16 @@ import config.research.ResearchConfig
 import config.settings.Ui
 import config.settings.{Layers, McpConfig}
 import config.storage.StorageConfig
-import domain.automation.agents.{AgentStateControllers, AgentStateHandlers, AgentStateService, Scratch, ToolResultCap}
+import domain.automation.agents.{
+  AgentGateway,
+  AgentStateControllers,
+  AgentStateHandlers,
+  AgentStateService,
+  LentTools,
+  RunTokens,
+  Scratch,
+  ToolResultCap
+}
 import domain.automation.agents.generation.{
   AgentGeneration,
   AgentHandlers,
@@ -413,6 +422,8 @@ final class Composition(
     val agentStateLimits: Live[Scratch.Limits],
     val agentGeneration: Live[AgentGeneration],
     val agentHomes: Root,
+    val agentsAtStart: AgentGeneration.AtStart,
+    val runTokens: RunTokens,
     val toolResultCaps: Live[ToolResultCap],
     val articleFollower: Article.Rename.Follower,
     val findings: FindingService,
@@ -521,6 +532,7 @@ final class Composition(
       _ <- recheckControllers.recover()
     yield
       Logger.root.info(s"OCR recovery: $count unfinished job(s) marked failed")
+      generateAgentTrees()
       log.writer.run()
       converterSupervisor.start()
       val _ = Scope.fork(backups.jobs.run())
@@ -531,6 +543,16 @@ final class Composition(
       OcrConfig.Parallelism.workers(ocrParallelism).foreach { _ =>
         val _ = Scope.fork(ingestQueue.run(pictures))
       }
+
+  private def generateAgentTrees(): Unit =
+    agentTreeControllers.started(agentsAtStart).foreach {
+      case Right(generated) =>
+        Logger.root.info(
+          s"agent runtimes generated in ${generated.dir.shown}: ${generated.files.shown} file(s), " +
+            s"${generated.written.shown} changed, ${generated.removed.shown} removed"
+        )
+      case Left(problems) => Logger.root.warn(s"agent runtimes not generated: ${problems.toString}")
+    }
 
   @tailrec private def recoverKinds(entries: List[Job.Kinds.Entry]): Either[Problems, Unit] = entries match
     case Nil           => Right(())
@@ -1133,6 +1155,8 @@ final class Composition(
     ResearchAgentTools(getControllers, draftControllers, coverageControllers, toolResultCaps)
   lazy val agentRegistry: AgentRegistry^ = AgentRegistry(libraryAgentTools, researchAgentTools)
   lazy val agentTrees: TreeGenerator = BundledTrees(agentGeneration, agentHomes, agentRegistry.offered, clock)
+  lazy val lentTools: Mcp.Gate =
+    LentTools(AgentGateway(runTokens, agentRegistry.contributions))
   lazy val agentTreeControllers: AgentTreeControllers = AgentTreeControllers(agentTrees)
   lazy val agentHandlers: AgentHandlers = AgentHandlers(agentTreeControllers, authorizer)
   lazy val acquiring: Acquiring = Acquiring(
@@ -1316,6 +1340,10 @@ final class Composition(
       tools,
       rest,
       Mcp.About(name = info.name.shown, version = info.version.shown, path = Vector("mcp")),
+      () => mcpLimits.current
+    ) :+ registry.gatedMcp(
+      lentTools,
+      Mcp.About(name = info.name.shown, version = info.version.shown, path = Vector("mcp", "agent")),
       () => mcpLimits.current
     )) ++ articleRoutes.endpoints :+ ApiFallback.route
 

@@ -14,20 +14,31 @@ import chimp.server.transport.SecuredServerHttpTransport
 import com.histmersion.api.kernel.operation.Operation
 import com.histmersion.api.kernel.problem.Error
 import com.histmersion.domain.kernel.principal.Principal
-import com.histmersion.domain.kernel.problem.{Outcome, Problem as KernelProblem}
+import com.histmersion.domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
 import com.histmersion.kernel.Newtype
 import com.histmersion.util.nonempty.NonEmptyVector
 import com.histmersion.kernel.boundary.text.Show.shown
 import com.histmersion.operations.grant.Authorizer
 import io.circe.{Decoder, DecodingFailure, Json}
+import io.circe.parser.parse
 import io.github.iltotore.iron.constraint.any.Pure
+import scala.caps.SharedCapability
 import scala.math.max
-import sttp.model.StatusCode
+import sttp.model.{HeaderNames, StatusCode}
 import sttp.shared.Identity
 import sttp.tapir.model.ServerRequest
 import sttp.tapir.server.ServerEndpoint
 import sttp.tapir.server.interceptor.decodefailure.DecodeFailureHandler
-import sttp.tapir.{emptyInput, extractFromRequest, statusCode, stringBody, stringJsonBody, stringToPath, EndpointInput}
+import sttp.tapir.{
+  emptyInput,
+  extractFromRequest,
+  paths,
+  statusCode,
+  stringBody,
+  stringJsonBody,
+  stringToPath,
+  EndpointInput
+}
 
 final class Mcp(
     authentication: Authentication,
@@ -56,6 +67,72 @@ final class Mcp(
             .map(text => (reply.status, text))
             .toRight(answers.error(NonEmptyVector.one(Mcp.Problem.Unanswered)))
       )
+
+  def gated(gate: Mcp.Gate, about: Mcp.About): ServerEndpoint[Any, Identity] =
+    Operation.answering.post
+      .in(about.path.foldLeft[EndpointInput[Unit]](emptyInput)((path, segment) => path / segment))
+      .in(paths)
+      .in(stringBody)
+      .securityIn(extractFromRequest(request => request))
+      .out(statusCode)
+      .out(stringJsonBody)
+      .handleSecurity(request => authentication.reached(request).map(_ => request).left.map(answers.error))
+      .handle((request: ServerRequest) =>
+        (sent: (List[String], String)) =>
+          val (below, message) = sent
+          val asked = Mcp.Gate.Asked(
+            authorization = request.header(HeaderNames.Authorization).map(Mcp.Gate.Authorization.of),
+            below = below.toVector.map(Mcp.Gate.Segment.of)
+          )
+          gate
+            .listed(asked)
+            .left
+            .map(answers.error)
+            .flatMap { tools =>
+              val reply = InProcess(Vector(admitted(gate, asked, tools, about, below)), decodeFailures)
+                .answer(request, Some(message))
+              reply.body
+                .map(text => (reply.status, text))
+                .toRight(answers.error(NonEmptyVector.one(Mcp.Problem.Unanswered)))
+            }
+      )
+
+  private def admitted(
+      gate: Mcp.Gate,
+      asked: Mcp.Gate.Asked,
+      tools: Vector[Mcp.Gate.Offered],
+      about: Mcp.About,
+      below: List[String]
+  ): ServerEndpoint[Any, Identity] =
+    val path = about.path.toList ++ below
+    val server = McpServer[Identity](name = about.name, version = about.version, originCheck = OriginCheck.disabled)
+      .serverSecurityLogicPure[ServerRequest, (StatusCode, Error), ServerRequest](
+        extractFromRequest(request => request),
+        statusCode.and(Operation.json[Error])
+      )(request => Right(request))
+      .addTools(tools.map(tool => lent(gate, asked, tool))*)
+    SecuredServerHttpTransport[Identity, ServerRequest, (StatusCode, Error), ServerRequest](path)
+      .serve(server)
+
+  private def lent(
+      gate: Mcp.Gate,
+      asked: Mcp.Gate.Asked,
+      tool: Mcp.Gate.Offered
+  ): ServerTool[Json, NoStructuredOutput, Identity, SecuredServerContext[Identity, ServerRequest]] =
+    Declared[Json, NoStructuredOutput](
+      name = tool.name.shown,
+      description = Some(tool.description.shown),
+      inputSchema = ToolSchema.Raw(parse(tool.input.shown).getOrElse(Json.obj())),
+      inputDecoder = Mcp.bounded(limits),
+      outputSchema = None,
+      annotations = None
+    ).handleSecured[ServerRequest] { (arguments, _) =>
+      val most = limits().result
+      gate.called(asked, tool.name, Mcp.Gate.Arguments.of(arguments.noSpaces)) match
+        case Right(reply)   => ToolResult.text(most.cut(reply.shown))
+        case Left(problems) =>
+          ToolResult.error(most.cut(answers.error(problems)._2.problems.toVector.map(_.text.shown).mkString("\n")))
+    }
 
   private def offered(tools: Vector[Tool], about: Mcp.About): ServerEndpoint[Any, Identity] =
     val server = McpServer[Identity](name = about.name, version = about.version, originCheck = OriginCheck.disabled)
@@ -126,6 +203,35 @@ object Mcp:
   }
 
   final private case class Caller(request: ServerRequest, principal: Principal)
+
+  trait Gate extends SharedCapability:
+    def listed(asked: Gate.Asked): Either[Problems, Vector[Gate.Offered]]
+    def called(asked: Gate.Asked, name: Gate.Name, arguments: Gate.Arguments): Either[Problems, Gate.Reply]
+
+  object Gate:
+    final case class Asked(authorization: Option[Authorization], below: Vector[Segment])
+    final case class Offered(name: Name, description: Description, input: ToolInput)
+
+    type Authorization = Authorization.T
+    object Authorization extends Newtype[String, Pure]:
+      private[registry] def of(header: String): Authorization = carry(header)
+
+    type Segment = Segment.T
+    object Segment extends Newtype[String, Pure]:
+      private[registry] def of(segment: String): Segment = carry(segment)
+
+    type Name = Name.T
+    object Name extends Newtype[String, Pure]
+
+    type Description = Description.T
+    object Description extends Newtype[String, Pure]
+
+    type Arguments = Arguments.T
+    object Arguments extends Newtype[String, Pure]:
+      private[registry] def of(json: String): Arguments = carry(json)
+
+    type Reply = Reply.T
+    object Reply extends Newtype[String, Pure]
 
   enum Problem extends KernelProblem derives CanEqual:
     case Unanswered
