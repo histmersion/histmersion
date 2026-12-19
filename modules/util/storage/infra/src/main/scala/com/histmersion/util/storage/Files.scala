@@ -37,6 +37,7 @@ sealed trait Files extends Io:
   def executable(key: Key): Boolean
   def plain(key: Key): Boolean
   def deleteEmpty(key: Key): Either[Problems, Unit]
+  def folder(key: Key): Either[Problems, Unit]
   def exists(key: Key): Boolean
   def list(prefix: Key): Either[Problems, Vector[Key]]
   def listed(prefix: Key, limit: Files.Count): Either[Problems, Files.Listing]
@@ -197,7 +198,7 @@ object Files:
 
   def temporary[A](location: Location)(work: Files^ ?=> A): Either[Problems, A] =
     try
-      val directory = Disk.createTempDirectory("histmersion-")
+      val directory = Disk.createTempDirectory("histmersion-").toRealPath()
       try Right(work(using Mounted(location, directory)))
       finally erase(directory)
     catch case Faults.Caught(fault) => refused(StorageProblem.Failed(location, Key.Root, fault))
@@ -382,6 +383,10 @@ object Files:
 
     def deleteEmpty(key: Key): Either[Problems, Unit] = guarded(key):
       val _ = Disk.deleteIfExists(at(key))
+      Right(())
+
+    def folder(key: Key): Either[Problems, Unit] = guarded(key):
+      val _ = Disk.createDirectories(at(key))
       Right(())
 
     def exists(key: Key): Boolean = !linked(key) && Disk.exists(at(key), LinkOption.NOFOLLOW_LINKS)
@@ -604,6 +609,9 @@ object Files:
     def deleteEmpty(key: Key): Either[Problems, Unit] =
       if isDirectory(key) then refused(StorageProblem.NotAFile(location, key)) else delete(key)
 
+    def folder(key: Key): Either[Problems, Unit] =
+      if plain(key) then refused(StorageProblem.NotADirectory(location, key)) else Right(())
+
     def exists(key: Key): Boolean = entries.get.contains(at(key)) || isDirectory(key)
 
     def list(prefix: Key): Either[Problems, Vector[Key]] =
@@ -767,6 +775,7 @@ object Files:
     def executable(key: Key): Boolean = false
     def plain(key: Key): Boolean = entries.contains(key)
     def deleteEmpty(key: Key): Either[Problems, Unit] = refused(StorageProblem.ReadOnly(location, key))
+    def folder(key: Key): Either[Problems, Unit] = refused(StorageProblem.ReadOnly(location, key))
     def exists(key: Key): Boolean = entries.contains(key) || isDirectory(key)
 
     def list(prefix: Key): Either[Problems, Vector[Key]] =
