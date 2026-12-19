@@ -20,7 +20,7 @@ object ChatRequest:
               Vector(
                 "name" -> Json.string("final_response"),
                 "strict" -> Json.boolean(value = true),
-                "schema" -> SchemaJson(schema).strict.json
+                "schema" -> schema.strictSchema
               ) ++ answer.description.map(description => "description" -> Json.string(description.plain))
             )
           )
@@ -30,7 +30,7 @@ object ChatRequest:
     val strict = tools == ProviderSettings.ToolSchemas.Strict
     val offered = Option.when(request.tools.nonEmpty)(Json.array(request.tools.map { tool =>
       val raw = Json.parse(tool.input.plain).getOrElse(Json.obj(Vector.empty))
-      val schema = if strict then SchemaJson(raw).strict.json else raw
+      val schema = if strict then raw.strictSchema else raw
       val parameters = Json.obj(schema.asObject.fold(Vector.empty[(String, Json)])(_.fields.toMap.toVector))
       Json.obj(
         Vector(

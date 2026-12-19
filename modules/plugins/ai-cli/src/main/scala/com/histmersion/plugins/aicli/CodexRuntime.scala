@@ -23,7 +23,7 @@ final class CodexRuntime(settings: CodexSettings) extends AiRuntime:
       _ <- Either.cond(run.exists(CodexRuntime.profile(settings.home, role)), (), CodexRuntime.unprofiled(role))
       _ <- run.write(
         CodexRuntime.schemaFile,
-        AiRun.Content.of(OutputSchema.of(request.answer.schema.plain).strict.render)
+        AiRun.Content.of(OutputSchema.of(request.answer.schema.plain).json.strictSchema.render)
       )
       ran <- run
         .launch(
