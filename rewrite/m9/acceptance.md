@@ -21,7 +21,7 @@ Required CI means the checks required on `next`, not a successful documentation 
 | **S0** | Capture and executable ledger | notYet; current-master reference selected | [Capture report](capture.md): owner-authorized replacement of all 191 original blocks and three additional tests; complete causal capture gates remain explicit |
 | **S1** | Attribution | partly met (§8, §8.1): request context, every owner's writes take the request's creator, stored creators without nulls, CLI/web, M5 replays whole | Q1; whole M5/M7 creator/Markdown/SQL comparisons and request/stored creator laws; the remaining owners and the restored M7 S8 rerun listed in §8 |
 | **S2** | Goals, worklists, scratch and activity | notYet | Populated twins; public CRUD/referrers/log/counters and M8 preservation; latency |
-| **S3** | Registry, generator and tool grants | notYet | Workflow/agent/tool/tree equality; compiler canaries and token/grant/refusal contracts |
+| **S3** | Registry, generator and tool grants | met on `m9-s3e` for S3's share (§10), pending landing and required CI; the token issue (S7), the workflows' roles (S9–S11) and the answer schemas (S4) are their slices' | Workflow/agent/tool/tree equality; compiler canaries and token/grant/refusal contracts |
 | **S4** | HTTP AI plugins and host | notYet | Guarded generation calls, HTTP/testkit/third-party provider traces and native registration |
 | **S5** | CLI runtime plugins | notYet | Three real plugins; fake executable streams/homes/tools/limits/cancel; native smoke |
 | **S6** | Models, allowances and plan pools | notYet | Q2; chain/price/window/floor/refresh contracts, atomic admission and cache-off proofs |
@@ -382,31 +382,31 @@ not a reason to widen the reference allowlist.
 | workflow infer-filter · v1 · article · roles=planner | S10 | notYet |
 | workflow hint-effect · v1 · manager · roles=planner | S11 | notYet |
 | workflow propose-articles · v1 · goal · roles=planner | S10 | notYet |
-| agent acquisition-ranker · tools= | S3 | notYet |
-| agent article-cold-reader · tools= | S3 | notYet |
-| agent article-fixer · tools=get_source,passages,neighbors,search,query,check_edits | S3 | notYet |
-| agent article-planner · tools=search,facets,get_article,article_coverage,get_source | S3 | notYet |
-| agent article-rules-reviewer · tools=get_source,passages,neighbors,search,query,article_coverage | S3 | notYet |
-| agent article-skeptic · tools=get_source,passages,neighbors,search,query,followups | S3 | notYet |
-| agent compile-extractor · tools= | S3 | notYet |
-| agent compile-writer · tools=check_edits | S3 | notYet |
-| agent enrich-classify · tools=facets,search | S3 | notYet |
-| agent enrich-findings · tools= | S3 | notYet |
-| agent enrich-notes · tools= | S3 | notYet |
-| agent filter-inferrer · tools=search,facets,get_article,get_source | S3 | notYet |
-| agent goal-planner · tools=search,facets,get_source | S3 | notYet |
-| agent hint-reader · tools= | S3 | notYet |
-| agent probe · tools=get_source | S3 | notYet |
-| tool get_source | S3 | notYet |
-| tool passages | S3 | notYet |
-| tool search | S3 | notYet |
-| tool facets | S3 | notYet |
-| tool neighbors | S3 | notYet |
-| tool query | S3 | notYet |
-| tool get_article | S3 | notYet |
-| tool followups | S3 | notYet |
-| tool check_edits | S3 | notYet |
-| tool article_coverage | S3 | notYet |
+| agent acquisition-ranker · tools= | S3 | same (§10) |
+| agent article-cold-reader · tools= | S3 | same (§10) |
+| agent article-fixer · tools=get_source,passages,neighbors,search,query,check_edits | S3 | same (§10) |
+| agent article-planner · tools=search,facets,get_article,article_coverage,get_source | S3 | same (§10) |
+| agent article-rules-reviewer · tools=get_source,passages,neighbors,search,query,article_coverage | S3 | same (§10) |
+| agent article-skeptic · tools=get_source,passages,neighbors,search,query,followups | S3 | same (§10) |
+| agent compile-extractor · tools= | S3 | same (§10) |
+| agent compile-writer · tools=check_edits | S3 | same (§10) |
+| agent enrich-classify · tools=facets,search | S3 | same (§10) |
+| agent enrich-findings · tools= | S3 | same (§10) |
+| agent enrich-notes · tools= | S3 | same (§10) |
+| agent filter-inferrer · tools=search,facets,get_article,get_source | S3 | same (§10) |
+| agent goal-planner · tools=search,facets,get_source | S3 | same (§10) |
+| agent hint-reader · tools= | S3 | same (§10) |
+| agent probe · tools=get_source | S3 | same (§10) |
+| tool get_source | S3 | same (§10) |
+| tool passages | S3 | same (§10) |
+| tool search | S3 | same (§10) |
+| tool facets | S3 | same (§10) |
+| tool neighbors | S3 | same (§10) |
+| tool query | S3 | same (§10) |
+| tool get_article | S3 | same (§10) |
+| tool followups | S3 | same (§10) |
+| tool check_edits | S3 | same (§10) |
+| tool article_coverage | S3 | same (§10) |
 
 ### 2.3 Engine registry sections
 
@@ -425,32 +425,32 @@ targets, ordering and per-role allowlists are compared as well as counts. Tabs a
 | workflow · infer-filter · v1 · article · planner:facets+get_article+get_source+search · outputs=false | S10 | notYet |
 | workflow · propose-articles · v1 · goal · planner:article_coverage+facets+get_article+get_source+search · outputs=false | S10 | notYet |
 | workflow · hint-effect · v1 · manager · planner: · outputs=false | S11 | notYet |
-| tool · get_source | S3 | notYet |
-| tool · passages | S3 | notYet |
-| tool · search | S3 | notYet |
-| tool · facets | S3 | notYet |
-| tool · neighbors | S3 | notYet |
-| tool · query | S3 | notYet |
-| tool · get_article | S3 | notYet |
-| tool · followups | S3 | notYet |
-| tool · check_edits | S3 | notYet |
-| tool · article_coverage | S3 | notYet |
+| tool · get_source | S3 | same (§10) |
+| tool · passages | S3 | same (§10) |
+| tool · search | S3 | same (§10) |
+| tool · facets | S3 | same (§10) |
+| tool · neighbors | S3 | same (§10) |
+| tool · query | S3 | same (§10) |
+| tool · get_article | S3 | same (§10) |
+| tool · followups | S3 | same (§10) |
+| tool · check_edits | S3 | same (§10) |
+| tool · article_coverage | S3 | same (§10) |
 | manager kind · review · items=article-review,infer-filter,article-extend · cron=- | S11 | notYet |
 | manager kind · enrich · items=source-enrich · cron=- | S11 | notYet |
 | manager kind · seed · items=propose-articles,article-compile,plan-goal · cron=- | S11 | notYet |
 | manager kind · watch · items=acquisition-sweep,currency-check,oa-ingest · cron=@weekly | S11 | notYet |
 | objectives · 1 | S10 | notYet |
 | approval subject kinds · ArticleFilter | S10 | notYet |
-| roster tools · get_source,passages,search,facets,neighbors,query,get_article,followups,check_edits,article_coverage | S3 | notYet |
-| roster roles · extractor,reviewer,cold-reader,skeptic,fixer,planner,writer,probe | S3 | notYet |
+| roster tools · get_source,passages,search,facets,neighbors,query,get_article,followups,check_edits,article_coverage | S3 | same (§10) |
+| roster roles · extractor,reviewer,cold-reader,skeptic,fixer,planner,writer,probe | S3 | same as `AgentRole`'s roles (§10); the production roster holds them once S9–S11 register their workflows |
 
 ### 2.4 Generated trees and toolbox sections
 
 | reference and owned section | responsible slice | state | proof |
 |---|---|---|---|
 | `oracle/automation/agent-trees.txt`, whole 367-line answer: definitions fingerprint, answer summary, known tools and every generated directory/file length/hash | S3 | intended (§10; 363 of 367 equal on master's `histmersion-dev` skill and 4 intended (the plugin author), 355 same and 12 intended on next's, migration §6) | Generate from canonical agents/skills/writing guide; byte equality of actual trees for every runtime, normalized generatedAt only; idempotence, path confinement and stale-file pruning |
-| `contract/toolbox.json`, whole 1,673-line contract | S3 | notYet | All ten tool schemas/descriptions and fifteen definitions' offered tools; role/step/permission intersection and refusal tests; record any owner-approved registry shape differences explicitly |
-| Roadmap `PluginTreeSuite` requirement | S0/S3/S5 | notYet | S0 locates current equivalent task: no path with that suite name was found in the inspected master tree; current generator/oracle suites do not justify assuming a missing check passed |
+| `contract/toolbox.json`, whole 1,673-line contract | S3 | `tools` six same and four intended, every role's `tools` same (§10); each role's `answer` schema waits for S4 and the workflows that own it (S9–S11) | All ten tool schemas/descriptions and fifteen definitions' offered tools; role/step/permission intersection and refusal tests; record any owner-approved registry shape differences explicitly |
+| Roadmap `PluginTreeSuite` requirement | S0/S3/S5 | S3's share met (§10): master's `PluginTreeSuite` sits in master's `AgentGeneratorSuite.scala`; its `plugin/` check is `AgentTreesSuite`'s plugin-tree check and its interactive-agents case is ported; its `.claude/skills` check does not apply to next's layout | S0 locates current equivalent task: no path with that suite name was found in the inspected master tree; current generator/oracle suites do not justify assuming a missing check passed |
 
 ### 2.5 Supporting and cross-area sections
 
@@ -751,7 +751,7 @@ Remaining for S2 after this branch, in the brief's order:
   consolidated. The queue list's goal lookup (`QueueControllers.goalsOf`: every item against every goal's links, after
   reading the whole goal state) is unmeasured: no restored copy exists on the test cluster.
 
-## 10. S3: registry, definitions, generator and tool grants (branches `m9-s3`, `m9-s3b`, `m9-s3c`, `m9-s3d`, 2026-12-18)
+## 10. S3: registry, definitions, generator and tool grants (branches `m9-s3`, `m9-s3b`, `m9-s3c`, `m9-s3d`, 2026-12-18; `m9-s3e`, 2026-12-19)
 
 | part | built | proof |
 |---|---|---|
@@ -764,19 +764,24 @@ Remaining for S2 after this branch, in the brief's order:
 | generate (`m9-s3d`) | wire `AgentOperations.Generate` with master's `GenerateRequest`/`GenerateResult` at `POST /api/agents/generate` and `histmersion agent generate [--runtime …]… [--out …]`, REST and CLI only as master served it (settings.write); model port `TreeGenerator`, infra `BundledTrees` (bundled definitions, live `GenerationConfig`, the registry's offered tools, `agents.runtimes.dir` else `<data>/agents`), surface `AgentTreeControllers`/`AgentHandlers`; server wiring | `AgentTreeControllersSuite` (3), `AgentGenerateSuite` (2: a real generation into a temporary store, idempotent; refusal without settings.write), `CliHelpSnapshotSuite` (master's usage line and the request posted); `AgentTreesSuite`'s plugin-tree check: `plugin/` and `.claude-plugin/marketplace.json` equal `RuntimeTrees.repository` and `plugin/` holds nothing else |
 | result caps (`m9-s3d`) | model `ToolResultCap` (master's cut at a line with its trailer, body slice, row cap, compact source record shortening notes then mentions, plain chip links), `ToolResultCapConfig` over `histmersion.agents.tools.*` (0 = off), live; the library's seven and research's three tools shape their answers with master's hints | `ToolResultCapSuite` (8, master's cases), `ToolResultCapConfigSuite` (2), `QueryRowsSuite` (3) |
 | agent gateway (`m9-s3d`) | `RunToken.Text.presented` (the boundary constructor from the `Authorization` header: `Bearer hmrt_…` only, so an API key is never taken for a run token); `RunToken.Grace` and `RunTokenConfig` over `histmersion.agents.run-tokens.grace-seconds` (60, 1–3600); `AgentGateway` (`admitted`, then `during` the admitted step until S7 supplies the current one, then `Toolbox.lent`; `listed` and `called`) | `AgentGatewaySuite` (3: each of the ten tools through every definition lent it, refusals by definition and by reads, other agent, forged token, API key and malformed headers), `RunTokenConfigSuite` (2), `AgentGatewayToolsSuite` (the ten registered tools reached through the gateway on `TestComposition`) |
+| agent MCP endpoint (`m9-s3e`) | a run token carries the reads its starter may lend, fixed at issue (`RunTokens.issued(definition, step, reads, lifetime)`, `RunToken.Admission.reads`), so `AgentGateway.listed`/`called` take no caller permissions and lend the definition's tools ∩ the token's reads ∩ its step; `LentTools.readable(authorizer, principal)`, the starter's `library.read`, `research.read`, `catalogue.read`, `media.read` → `Contribution.Read`, for S7 to call at issue; util-settings `Access.reached` (a listed network, a declared proxy, a known host, a same-site change; no key or session); operations `Authentication.reached` and `Mcp.gated`/`Registry.gatedMcp` (a Chimp server per request over a `Mcp.Gate`'s tools, the network admitted first); automation-surface `LentTools` (the gate over `AgentGateway`: `/mcp/agent` routes to the token's agent, `/mcp/agent/<agent>` refuses another agent's token, a deeper path is `Unrouted`); `ServerAnswers` words the refusals (`agent`/`Unauthenticated`, `OtherAgent`, `OtherStep`, `NotOffered`, `Withheld`, `Undefined`, `Unrouted`); `Composition.runTokens` (`SecureRandom`, the server's clock) and the endpoint served before the fallback | `AgentMcpSuite` (6, over HTTP on `TestComposition`: `tools/list` on both paths equals each of the fifteen definitions' tools in order; a held tool answers, one not held is unknown to its server; reads not issued are neither listed nor answered; no token, an API key, a forged token, another agent's path 403 and a deeper path 404; a revoked step's token 403; an unlisted network 403 with a live token), `AgentGatewaySuite` (4: the reads withheld and refused as `Withheld`, a tool not lent `NotOffered`, revocation), `RunTokensSuite` (8), `AccessSuite` (`reached`), `LentToolsSuite` (1), `AgentGatewayToolsSuite`, `McpSuite` |
+| start-time generation (`m9-s3e`) | automation-config `GenerationConfig.atStart` (`agents.enabled` and `agents.runtimes.generate`) → `AgentGeneration.AtStart`; `AgentTreeControllers.started`; the composition's `startWorkers` generates the three runtimes into the runtimes dir and logs the counts, or warns with the problems, as master's `AgentsControllers.start` | `GenerationConfigSuite` (the four combinations), `AgentTreeControllersSuite` (nothing generated unless asked; all three runtimes into the configured dir when asked) |
+| roster (`m9-s3e`) | `Definition.Flaw.RoleUnused` names the roles there are, as master's | `AgentRosterSuite` (3, master's: every bundled definition takes a roster role; the roles are master's eight in order; without `skeptic` exactly `agents/article-skeptic.md` is refused naming the seven), `DefinitionFormatSuite`; `AgentToolboxSuite`: the fifteen `agent` lines of `workflows.txt` and `roster roles` of `engine.txt` |
 
-Frozen answers credited: `agent-trees.txt` whole (intended: 355 same, 12 intended of 367; 363 same and 4 intended, the plugin author, on master's inputs). `contract/toolbox.json`'s `tools` (ten tools: six same, four intended by the §6 row of 2026-12-18) and every role's `tools` (fifteen same); each role's `answer` schema waits for the workflows that own the answers (S9–S11) and S4's schema rendering. The ten `tool` lines of `workflows.txt`, the ten `tool` rows and `roster tools` of `engine.txt`: same.
+MCP read latency (`m9-s3e`, local, the in-memory twin over the library oracle's bundle, loopback HTTP on the Netty
+server, 60 calls each after 60 warm-up rounds): `get_source` p50 2.2 ms, p95 2.9 ms; `search` p50 2.4 ms, p95 3.1 ms;
+`tools/list` p50 2.3 ms, p95 2.8 ms. No restored copy was measured (S15).
 
-Remaining for S3, in order:
+Frozen answers credited: `agent-trees.txt` whole (intended: 355 same, 12 intended of 367; 363 same and 4 intended, the plugin author, on master's inputs). `contract/toolbox.json`'s `tools` (ten tools: six same, four intended by the §6 row of 2026-12-18) and every role's `tools` (fifteen same); each role's `answer` schema waits for the workflows that own the answers (S9–S11) and S4's schema rendering. The ten `tool` lines of `workflows.txt`, the ten `tool` rows and `roster tools` of `engine.txt`: same. Since `m9-s3e`, the fifteen `agent` lines of `workflows.txt`: same; `roster roles` of `engine.txt`: same as `AgentRole`'s roles (the production roster holds only `probe` until S9–S11 register their workflows). S3's whole share: 37 of the 37 `workflows.txt`/`engine.txt` lines it owns equal (one on the role enumeration), `agent-trees.txt` 367 of 367 accounted for (355 same, 12 intended), `toolbox.json` `tools` and roles' `tools` (six schemas same, four intended), the roles' `answer` schemas not S3's.
 
-- `Workflows.of` over the real contributions succeeds only once S9–S11 register the workflows that use the fourteen
-  non-probe roles; until then the server keeps the contributions and the suite pins the refusals to exactly those roles;
-- the restricted agent MCP's HTTP endpoint at `/mcp/agent[/<definition>]` over `AgentGateway`: a Chimp server per
-  request whose `tools/list` is `AgentGateway.listed` and whose calls are `AgentGateway.called`, secured by
-  `RunToken.Text.presented` instead of `Authentication` (operations' `Mcp` serves only the principal's operations
-  today); the run tokens and the gateway built in `Composition`; the starter's permissions → `Contribution.Read`
-  mapping (`LibraryRead` → `Library`, `ResearchRead` → `Research`, `CatalogueRead` → `Catalogue`, `MediaRead` →
-  `Media`), which needs the run's starter S7 records; the MCP read latency, measured over HTTP once the endpoint exists;
-- the grace's use when S7 issues a step's token (`grace.after(step limit)`);
-- generating the trees at start while `agents.runtimes.generate` and `agents.enabled` hold, as master did;
-- ports of `AgentGeneratorSuite`, `PromptTrimSuite` and `AgentRosterSuite`.
+Suite ports (`m9-s3e`): `AgentGeneratorSuite` (14, automation-infra: master's cases on `CanonicalFiles`, `RuntimeTrees` and `BundledTrees`, `PluginTreeSuite`'s interactive-review-agents case among them), `PromptTrimSuite` (6), `AgentRosterSuite` (3). Master's cases next already proves are not duplicated: the refused header and the placeholders (`DefinitionFormatSuite`), the writer's idempotence, pruning, foreign files and manifest hash (`AgentTreesSuite`), `plugin/` up to date (`AgentTreesSuite`'s plugin-tree check). Not ported: `PluginTreeSuite`'s `.claude/skills` link check (on next `.claude/skills` links the `docs/contributing` skills, #470, and `.claude/` is outside a lane), and `PromptTrimSuite`'s per-role ceiling, whose total includes the answer schema that S4 and S9–S11 bring; it is ported with them rather than loosened.
+
+S3's own work is done (`m9-s3e`). What its sections still wait for belongs to other slices:
+
+- S7: issuing a step's token with `LentTools.readable` of the run's starter and the lifetime `grace.after(step
+  limit)`, and revoking it when the step ends;
+- S9–S11: the workflows that use the fourteen non-probe roles, after which `Workflows.of` over the real contributions
+  succeeds and the production roster holds all eight roles (`AgentToolboxSuite` pins today's refusals to exactly
+  those roles);
+- S4 with S9–S11: each role's `answer` schema in `toolbox.json`, and `PromptTrimSuite`'s per-role ceiling over it;
+- S15: the agent MCP's read latency on a restored copy.
