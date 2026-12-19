@@ -48,6 +48,14 @@ object Bundle:
     type Id = Id.T
     object Id extends Newtype[UUID, Pure]
 
+    @encodedName("InstanceInfo")
+    final case class Info(id: Id, label: Option[Label], createdAt: Info.CreatedAt)
+        derives KindlingsJsonValueCodec,
+          KindlingsSchema
+    object Info:
+      type CreatedAt = CreatedAt.T
+      object CreatedAt extends Newtype[String, Pure]
+
   @encodedName("BundleFile")
   final case class File(path: File.Path, lines: File.Lines, bytes: Bytes, sha256: Digest)
       derives KindlingsJsonValueCodec,
@@ -122,5 +130,8 @@ object Bundle:
       _.text.shown
     )
   )
-  def instance(result: Instance): Markdown =
-    Markdown.lines(Vector(s"Instance `${result.id.shown}`") ++ result.label.map(label => s"Label: ${label.shown}"))
+  def instance(result: Instance.Info): Markdown =
+    Markdown.lines(
+      Vector(s"Instance `${result.id.shown}`") ++ result.label.map(label => s"Label: ${label.shown}") :+
+        s"Created: ${result.createdAt.shown}"
+    )

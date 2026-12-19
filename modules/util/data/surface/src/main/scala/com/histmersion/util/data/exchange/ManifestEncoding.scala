@@ -4,12 +4,18 @@ package util.data.exchange
 import api.data.exchange.Bundle as WireBundle
 import domain.kernel.entity.Id
 import domain.kernel.problem.Problems
+import kernel.Newtype
 import util.database.Schema
-import util.identity.Origin
+import util.identity.{Origin, Record}
 import util.nonempty.NonEmptyVector
 
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString, JsonReaderException}
+import io.github.iltotore.iron.constraint.any.Pure
 import io.scalaland.chimney.dsl.*
+
+import java.time.{Instant, ZoneOffset}
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 final class ManifestEncoding extends Bundle.Manifests:
   def encoded(manifest: Bundle.Manifest): Bundle.Payload = Bundle.Payload.read(writeToString(wire(manifest)))
@@ -37,6 +43,12 @@ final class ManifestEncoding extends Bundle.Manifests:
   def instance(value: Bundle.Instance): WireBundle.Instance = value
     .into[WireBundle.Instance]
     .withFieldComputed(_.id, value => WireBundle.Instance.Id.lift.carried(value.id))
+    .transform
+
+  def info(value: Origin): WireBundle.Instance.Info = value
+    .into[WireBundle.Instance.Info]
+    .withFieldComputed(_.id, value => WireBundle.Instance.Id.lift.carried(value.id))
+    .withFieldComputed(_.createdAt, value => ManifestEncoding.Stamp.created(value.created))
     .transform
 
   private def model(value: WireBundle.Manifest): Either[Problems, Bundle.Manifest] =
@@ -77,3 +89,18 @@ final class ManifestEncoding extends Bundle.Manifests:
       .withFieldConst(_.files, files)
       .withFieldComputed(_.blobs, value => value.blobs.into[Bundle.Blobs].withFieldConst(_.bytes, bytes).transform)
       .transform
+
+object ManifestEncoding:
+  private object Moment extends Newtype[Instant, Pure]:
+    private[ManifestEncoding] def of(value: Record.Time): Instant = unwrap(lift.carried(value))
+
+  private[exchange] object Stamp extends Newtype[String, Pure]:
+    def created(value: Record.Time): WireBundle.Instance.Info.CreatedAt =
+      WireBundle.Instance.Info.CreatedAt.lift.carried(
+        carry(
+          DateTimeFormatter
+            .ofPattern("uuuu-MM-dd'T'HH:mm:ss.SSSSSS'Z'", Locale.ROOT)
+            .withZone(ZoneOffset.UTC)
+            .format(Moment.of(value))
+        )
+      )
