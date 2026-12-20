@@ -3,13 +3,12 @@ package util.http
 
 import domain.kernel.problem.Problem
 import kernel.Secret
+import util.http.fixtures.Loopback
 import util.nonempty.NonEmptyVector
 import util.storage.Content
 
-import com.sun.net.httpserver.HttpServer
 import munit.FunSuite
 
-import java.net.{InetAddress, InetSocketAddress}
 import java.util.concurrent.{CountDownLatch, TimeUnit}
 
 final class HttpSuite extends FunSuite:
@@ -20,40 +19,43 @@ final class HttpSuite extends FunSuite:
     Client.Streaming(Client.ChunkBytes(65536), Client.HeadBytes(65536L))
   )
 
-  private val server = FunFixture[Url](
+  private val server = FunFixture[Loopback](
     setup = _ =>
-      val started = HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress, 0), 0)
-      started.createContext(
-        "/",
-        exchange =>
-          val agent = Option(exchange.getRequestHeaders.getFirst("User-Agent")).getOrElse("none")
-          val sent = String(exchange.getRequestBody.readAllBytes(), "UTF-8")
-          val key = Option(exchange.getRequestHeaders.getFirst("X-Key")).getOrElse("unsigned")
-          val reply = s"${exchange.getRequestMethod} $agent $key $sent".getBytes("UTF-8")
-          exchange.getResponseHeaders.add("X-Seen", "yes")
-          exchange.sendResponseHeaders(if exchange.getRequestURI.getPath == "/missing" then 404 else 200, reply.length)
-          exchange.getResponseBody.write(reply)
-          exchange.close()
-      )
-      started.createContext(
-        "/upgrade",
-        exchange =>
-          val asked = Option(exchange.getRequestHeaders.getFirst("Upgrade")).getOrElse("none")
-          val reply = s"${exchange.getProtocol} $asked".getBytes("UTF-8")
-          exchange.sendResponseHeaders(200, reply.length.toLong)
-          exchange.getResponseBody.write(reply)
-          exchange.close()
-      )
-      started.start()
-      Url.of(s"http://127.0.0.1:${started.getAddress.getPort.toString}")
-    ,
-    teardown = _ => ()
+      Loopback.start(
+        Loopback.Route(
+          "/",
+          exchange =>
+            val agent = Option(exchange.getRequestHeaders.getFirst("User-Agent")).getOrElse("none")
+            val sent = String(exchange.getRequestBody.readAllBytes(), "UTF-8")
+            val key = Option(exchange.getRequestHeaders.getFirst("X-Key")).getOrElse("unsigned")
+            val reply = s"${exchange.getRequestMethod} $agent $key $sent".getBytes("UTF-8")
+            exchange.getResponseHeaders.add("X-Seen", "yes")
+            exchange.sendResponseHeaders(
+              if exchange.getRequestURI.getPath == "/missing" then 404 else 200,
+              reply.length
+            )
+            exchange.getResponseBody.write(reply)
+            exchange.close()
+        ),
+        Loopback.Route(
+          "/upgrade",
+          exchange =>
+            val asked = Option(exchange.getRequestHeaders.getFirst("Upgrade")).getOrElse("none")
+            val reply = s"${exchange.getProtocol} $asked".getBytes("UTF-8")
+            exchange.sendResponseHeaders(200, reply.length.toLong)
+            exchange.getResponseBody.write(reply)
+            exchange.close()
+        )
+      ),
+    teardown = _.stop()
   )
+
+  private def at(server: Loopback, path: String): Url = server.url(host = "127.0.0.1", path = path)
 
   server.test("a request reaches the server with the client's user agent, and the answer comes back whole"): base =>
     val answer = Http.open(client)(
       summon[Http].send(
-        Request(Method.Post, Url.of(s"$base/echo"), Vector.empty, Vector.empty, Some(Content.utf8("body")))
+        Request(Method.Post, at(base, "/echo"), Vector.empty, Vector.empty, Some(Content.utf8("body")))
       )
     )
     assertEquals(answer.map(_.status.family), Right(Status.Family.Success))
@@ -63,17 +65,17 @@ final class HttpSuite extends FunSuite:
   server.test("a hidden header leaves with the request, its secret revealed only on the wire"): base =>
     val key = Header.Hidden(Header.Name("X-Key"), Secret(Header.Value("zq-secret")))
     val answer = Http.open(client)(
-      summon[Http].send(Request(Method.Get, Url.of(s"$base/echo"), Vector.empty, Vector(key), None))
+      summon[Http].send(Request(Method.Get, at(base, "/echo"), Vector.empty, Vector(key), None))
     )
     assertEquals(answer.map(_.body.text), Right("GET histmersion-test zq-secret "))
     assert(!key.toString.contains("zq-secret"))
 
   server.test("requests speak HTTP/1.1 and never ask to upgrade to HTTP/2"): base =>
-    val answer = Http.open(client)(summon[Http].send(Request.get(Url.of(s"$base/upgrade"))))
+    val answer = Http.open(client)(summon[Http].send(Request.get(at(base, "/upgrade"))))
     assertEquals(answer.map(_.body.text), Right("HTTP/1.1 none"))
 
   server.test("an error status is an answer, not a problem"): base =>
-    val answer = Http.open(client)(summon[Http].send(Request.get(Url.of(s"$base/missing"))))
+    val answer = Http.open(client)(summon[Http].send(Request.get(at(base, "/missing"))))
     assertEquals(answer.map(_.status.family), Right(Status.Family.ClientError))
 
   test("a scripted download is held to its limit as a real one is, and sees the address it was pinned to"):
@@ -109,21 +111,19 @@ final class HttpSuite extends FunSuite:
 
   test("a request's shorter timeout is enforced and names its budget"):
     val release = CountDownLatch(1)
-    val started = HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress, 0), 0)
-    started.createContext(
+    val held = Loopback.Route(
       "/",
       exchange =>
         val _ = release.await(5L, TimeUnit.SECONDS)
         exchange.close()
     )
-    started.start()
-    val url = Url.of(s"http://127.0.0.1:${started.getAddress.getPort.toString}/")
-    try
-      val result =
-        Http.open(client)(
-          summon[Http].send(Request(Method.Get, url, Vector.empty, Vector.empty, None, Some(Client.Seconds(1L))))
-        )
-      assertEquals(result.left.toOption.map(_.head), Some(HttpProblem.TimedOut(url, Client.Seconds(1L))))
-    finally
-      release.countDown()
-      started.stop(0)
+    Loopback.served(held) { server =>
+      val url = at(server, "/")
+      try
+        val result =
+          Http.open(client)(
+            summon[Http].send(Request(Method.Get, url, Vector.empty, Vector.empty, None, Some(Client.Seconds(1L))))
+          )
+        assertEquals(result.left.toOption.map(_.head), Some(HttpProblem.TimedOut(url, Client.Seconds(1L))))
+      finally release.countDown()
+    }
