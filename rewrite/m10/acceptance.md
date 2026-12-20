@@ -18,7 +18,7 @@ and required CI; browser-only evidence waits for S2 (owner Q1).
 | **S6** | Library and My library | implemented on `m10-s6`; parity and budgets pending (§10) | every section and window; personal writes on a `*_test` copy; DOI through the existing M4 A2 operation |
 | **S7** | Settings and Setup | built on `m10-s7` (§11); plugin discovery, browser replay and budgets notYet | every setting's control, draft/save/restart; wizard jobs; scratch settings file only |
 | **S8** | research goals and lists | built on `m10-s8` for available operations (§12); browser replay notYet (S2); schedules wait for M9 S11 | goals tree and page, backlog/acquire lists; schedules after M9 S11 |
-| **S9** | activity and item pages | implementation prepared on `m10-s9`; compile blocked by missing optics (§13); notYet | polled lists, job page, place/event/job pages; runs/managers after M9 S7/S11; counters after M9 S2, seen after M2 |
+| **S9** | activity and item pages | built on `m10-s9` for the available operations (§13); browser replay and dependent operations notYet | polled structured log and worklog, job page, place/event/job pages; runs/managers after M9 S7/S11; jobs/counters after M9 S2, seen after M2 |
 | **S10** | research overview, state, decisions, models | notYet; waits on M9 S6–S12 | each view against its M9 operations |
 | **S11** | phone and tablet layouts | notYet | layouts and gestures at 390 and 820 px widths |
 | **S12** | closure and equivalence | notYet | every row of §3 met; every S0 scenario replayed; budgets at live density; docs screenshots |
@@ -80,12 +80,12 @@ test passed in that run.
 | `/explore` — the map × timeline | S3, S5 | map and timeline joined (§6, §9); browser replay pending |
 | `/library/{section}` (Sources, Articles, Upload, Doi, Merge) | S6 | implemented; replay pending (§10) |
 | `/research/{section}` (Overview, State, Decisions, Goals, Activity, Backlog, Acquire, Models) | S8, S9, S10 | Goals, Backlog and Acquire built (§12); rest and browser replay notYet |
-| `/research/activity/{tab}` (Everything … Worklog) | S8 (Worklog), S9 (rest) | Worklog built (§12); activity implemented (§13), compile blocked; merged feed and job/run lists notYet |
+| `/research/activity/{tab}` (Everything … Worklog) | S8 (Worklog), S9 (rest) | structured log, Problems and Worklog implemented (§12, §13); merged feed, job/run lists and browser replay notYet |
 | `/research/goals/{slug}` | S8 | built (§12); browser replay notYet |
 | `/settings/{section}` (General … About) | S7 | built (§11); browser replay notYet |
 | `/setup` | S7 | built (§11); browser replay notYet |
 | `/source/{citekey}` and `/article/{slug}` | S12 | partly (pages served: M3 S9, M5); page script for search-term marking notYet |
-| `/place/{id}`, `/event/{id}`, `/run/{id}`, `/manager/{id}`, `/job/{id}` | S9 | place/event/job shell routes and details implemented (§13), compile blocked; run/manager notYet (M9 S7/S11) |
+| `/place/{id}`, `/event/{id}`, `/run/{id}`, `/manager/{id}`, `/job/{id}` | S9 | place/event/job shell routes and details implemented (§13); run/manager notYet (M9 S7/S11) |
 | the hash carries open windows and filters (`UiState`) | S1 (windows), S5 (filters) | built (S1 windows, S5 filter and results tab); browser replay notYet |
 
 ### 3.2 Windows
@@ -121,7 +121,7 @@ test passed in that run.
 | Library › Sources table, Articles, Upload, DOI, Merge | S6 | implemented; replay and budgets pending (§10) |
 | My library: bookmarks, notes, read marks, saved views, item menus | S6 | implemented; replay and budgets pending (§10) |
 | Research › Overview, State, Decisions, Goals, Backlog, Acquire, Models | S8 (Goals, Backlog, Acquire), S10 (rest) | Goals, Backlog and Acquire built (§12); schedules, S10 and browser replay notYet |
-| Activity tabs; run page; job page | S9 (runs after M9 S7) | structured log, Problems, Worklog and job page implemented (§13), compile blocked; merged activity/jobs/runs notYet |
+| Activity tabs; run page; job page | S9 (runs after M9 S7) | structured log, Problems, Worklog and job page implemented (§13); merged activity/jobs/runs notYet |
 | counters and seen marks | S9 (counters after M9 S2, seen after M2) | notYet |
 
 ### 3.5 Settings and setup
@@ -689,17 +689,9 @@ implementation blocker remains for the available-operation scope.
 
 ## 13. S9: activity and item pages (branch `m10-s9`, based on S5)
 
-Implementation prepared; not a passing build or parity claim. `web/compile` stops at:
-
-```text
-import hearth.kindlings.optics.syntax.*
-value optics is not a member of hearth.kindlings
-```
-
-`E-COPY` requires field updates through lenses. `web`'s declared libraries contain Laminar and the wire libraries,
-but no Kindlings optics. The proposed prerequisite is a separate coordinator enforcement-only change adding
-`kindlings-optics` to `web`'s dependencies and allowed libraries. This lane cannot change that table or route around
-the rule with manual field reconstruction. The owner was asked directly; no enforcement file was changed.
+Built for the operations available on this branch. The owner-approved prerequisite, `Declare Kindlings optics for
+the web part` (`def775cde7`), remains a separate commit. State updates and law-test fixture updates use Kindlings
+lenses as `E-COPY` requires. Browser parity remains with S0/S2; the unavailable operations are listed below.
 
 - `Activity.Tab` carries master's nine tab addresses and labels. Everything currently shows the structured server
   log, with an explicit notice that the merged feed is not available. Problems asks for `ProblemRaised`; a problem
@@ -709,7 +701,8 @@ the rule with manual field reconstruction. The owner was asked directly; no enfo
   `countersPollSeconds`; page sizes use `pageSize`, both from `/api/config`.
 - Worklog reads `QueueOperations.ListQueue(log)`, groups days newest first (a topic's leading day, otherwise the
   newest entry's UTC day), and preserves file/id order within each day and between tied groups. It polls while
-  mounted. `research.write` grants the add form; a reader has no write control. The `log` window shows this view.
+  mounted. `research.write` grants the add form; a reader has no write control. Additions state `via: web` to keep
+  master's manual web provenance. The `log` window shows this view.
 - `/place/{id}`, `/event/{id}` and `/job/{id}` serve the web shell with CSP, session handling and `no-store`, as
   master's `WebPaths` and `HttpApi.index` serve them. Incomplete paths and paths with extra segments remain 404.
   The page's typed routes encode and decode Unicode and reserved characters in one id segment. Explore's place
@@ -745,23 +738,32 @@ defined the slice total yet.
 
 Verification on this lane:
 
-- `web-kernel/testOnly *`: 21 tests in 7 suites passed after installing the existing lockfile's jsdom dependency
-  with `npm ci` (the first attempt could not find jsdom).
-- `web/compile`, `web/testOnly *`, `server/testOnly *WebPageSuite`, `architecture/testOnly *` and root `Test/compile`
-  were attempted. Each stops at the missing optics import above, with cascading `UiState` type errors. No S9 test,
-  server route test or architecture test ran. There are 20 new web tests and one new HTTP route test awaiting that
-  prerequisite; no pass is claimed for them.
+- `web/compile`: passed. The resumed build exposed a route field colliding with `Route.tab`, tuple-lambda capture
+  errors and unused private aliases; all are fixed. Law fixtures use lenses, named arguments, a tail-recursive
+  paging loop and typed item identities. Recording transports are built in the test scope with Laminar state.
+- `web/testOnly *`: 83 tests in 13 suites passed, with no ignored tests or cached suites. S9 contributes 23 tests:
+  8 activity laws, 7 Activity DOM scenarios, 7 item-page scenarios and the additional route round-trip test.
+- `web-kernel/testOnly *`: 21 tests in 7 suites passed, with no ignored tests or cached suites. The existing
+  lockfile's jsdom dependency remains installed; no dependency or lockfile changed in this continuation.
+- `server/testOnly *WebPageSuite`: all 7 HTTP route tests passed, including place/event/job routes, incomplete and
+  extra paths, CSP, `no-store` and closed-session handling. The HTTP listeners used port 0; no database was used.
+- `architecture/testOnly *`: 25 tests in 13 suites passed, including `ConceptSuite`; no ignored or cached suites.
+- Root `Test/compile`: passed. No full server or root test suite and no local native-image build was run.
 - `scripts/enforcement/format-check.sh`: passed, including its negative canary. The standalone formatter needed
   the installed JDK 25; the default JDK 22 cannot load its launcher's class-file version 67.
 - `ImportConventions.scala --check`: 15 changed Scala files inspected, 0 require changes. `git diff --check`: clean.
+- `gitleaks git --log-opts="origin/next..HEAD"`: passed, no leaks in the code commits. No frozen answer was changed.
+- Commits use `git commit -S` and contain PGP signatures. Local `git verify-commit` could not read GPG's
+  `trustdb.gpg` (`Operation not permitted`); automatic approval rejected the verification retry with
+  `approval request failed`. Signature verification remains unproved here.
 
-The proposed interim differences from master are recorded in migration §6. They remain unaccepted for cut-over.
+The interim differences from master are recorded in migration §6 as
+`accepted (owner, 2026-12-20, bulk; veto later)`.
 
 ## 14. Owner questions
 
 Q1 (Playwright in next and a CI job), Q2 (the map facade in E-NULL's list), Q3 (the S0 restored copy's name): plan §6.
-S9 also needs Kindlings optics on `web`'s classpath and allowed-library list before its lens-based state updates can
-compile. This requires a separate enforcement-only change, not an edit authorized in this lane.
+S9's Kindlings optics prerequisite was approved by the owner on 2026-12-20 and is present on this branch.
 
 S6: clarify whether Library needs a seen board or seen marks belong only to the existing activity boards. No
 approval is inferred. The earlier DOM date dependency question is withdrawn: the implementation needs no new
