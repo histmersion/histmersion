@@ -153,7 +153,8 @@ template before compilation succeeds. No API generation or frozen master answer 
 | plugin API and testkit suites | 20 API tests in 7 suites and 24 testkit tests in 5 suites passed, 0 failed or ignored |
 | `architecture/testOnly *` and root `Test/compile` | passed: 26 tests in 13 architecture suites, 0 failed or ignored; root test compilation passed |
 | format, import conventions, ShellCheck and actionlint | passed on the final sources; 3 Scala files inspected, 0 import changes required |
-| gitleaks | run on the signed commits before handoff |
+| gitleaks | passed: 5 commits scanned, no leaks; repeated after the evidence commit |
+| commit signing | commits contain PGP signatures from `git commit -S`; verification is blocked by sandbox access to the existing GPG trust database |
 
 The offline checker calls the staged compiler and JUnit directly with a disposable home and empty caches; it
 invokes no dependency resolver and reaches no Maven repository on the caller's machine. It checks generated
@@ -165,6 +166,12 @@ The producer initially exposed two packaging cases: sbt 2 update reports include
 upstream snapshot jar/POM names include their resolved timestamp. Own projects now come only from the build's
 artifact tasks, and upstream POMs are paired with the exact resolved jar name. Neither case is hidden behind a
 fallback to the developer's Maven cache.
+
+Signature verification reported `gpg: Fatal: can't open` the existing `trustdb.gpg`: `Operation not permitted`.
+The escalation for `git verify-commit HEAD HEAD~1 HEAD~2` was rejected with `approval request failed`. No signing
+configuration, key, hook or trust database was changed. The coordinator must verify the signatures outside this
+sandbox. One concurrent thin client also disconnected while waiting for the architecture run; its CLI/repository
+checks were rerun successfully after the first client finished.
 
 ## 5. Differences and owner decisions
 
@@ -705,7 +712,7 @@ full #120 validation and S7's installed smoke remain pending. No new owner decis
 proposed by these mechanics.
 S4 proposes no migration §6 difference. Its producer/enforcement commit includes the platform contract and kind
 table needed by that build. The CLI/template/offline-check implementation follows it. A separate enforcement
-commit then wires the implementation into CI. The coordinator owns pushing and landing all three; this lane
+commit then wires the implementation into CI. The coordinator owns pushing and landing these changes; this lane
 does neither.
 
 S4's commit file groups, in landing order:
@@ -718,3 +725,4 @@ S4's commit file groups, in landing order:
    `scripts/bundle/plugin-template-check.sh`, `plugin_template_check.py`, `tests/test_plugin_templates.py`;
    this acceptance ledger and `rewrite/m11/plugin-repository.md`.
 3. **Check installed plugin templates in the required CI jobs**: `.github/workflows/next.yml` only.
+4. **Record the completed S4 checks and signing limitation**: this acceptance ledger only.
