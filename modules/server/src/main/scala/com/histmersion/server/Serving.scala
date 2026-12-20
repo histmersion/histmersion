@@ -18,7 +18,13 @@ import config.research.ResearchConfig
 import config.settings.{AccessConfig, LayeredSettings, Layers, LogConfig, ReferenceConf, ReloadConfig, RolesConfig, Ui}
 import domain.automation.agents.{AgentStateService, PostgresAgentStateRepository, RunTokens}
 import domain.automation.goals.{GoalRecordService, GoalService, PostgresGoalRepository}
-import domain.automation.models.{CodexHome, PluginModelClients}
+import domain.automation.models.{
+  CodexHome,
+  ModelSettingsService,
+  PluginModelClients,
+  PostgresModelSettingsRepository,
+  PostgresSpendHistory
+}
 import domain.automation.subjects.{PostgresSubjectRepository, SubjectService}
 import domain.automation.worklists.{PostgresQueueRepository, QueueService}
 import domain.catalogue.events.EventReadService
@@ -548,6 +554,17 @@ object Serving:
                     agentGeneration <- Composition.agentGeneration(graph)
                     toolResultCaps <- Composition.toolResultCaps(graph)
                     codexRetention <- Composition.codexRetention(graph)
+                    spendingSettings <- Composition.spendingSettings(graph)
+                    modelDefaults <- Composition.modelDefaults(graph)
+                    modelSpending = ModelSpending(
+                      spendingSettings,
+                      modelDefaults,
+                      ModelSettingsService(opened.transactor, PostgresModelSettingsRepository()),
+                      PostgresSpendHistory(),
+                      opened.transactor,
+                      clock
+                    )
+                    modelAdmissions <- modelSpending.admissions
                     storageLimits <- Composition.storageLimits(graph)
                     storageBudgets <- Composition.storageBudgets(graph)
                     plugins <- PluginBoot(loader, pluginHost, environment, clock, Ids(clock, SecureRandom()))
@@ -585,7 +602,14 @@ object Serving:
                   yield (
                     listLimit,
                     noteLength,
-                    (mcpLimits, agentStateLimits, agentGeneration, toolResultCaps, codexRetention),
+                    (
+                      mcpLimits,
+                      agentStateLimits,
+                      agentGeneration,
+                      toolResultCaps,
+                      codexRetention,
+                      (modelSpending, modelAdmissions)
+                    ),
                     (storageLimits, storageBudgets),
                     plugins,
                     coreLimits,
@@ -621,7 +645,14 @@ object Serving:
                         (
                           listLimit,
                           noteLength,
-                          (mcpLimits, agentStateLimits, agentGeneration, toolResultCaps, codexRetention),
+                          (
+                            mcpLimits,
+                            agentStateLimits,
+                            agentGeneration,
+                            toolResultCaps,
+                            codexRetention,
+                            (modelSpending, modelAdmissions)
+                          ),
                           (storageLimits, storageBudgets),
                           plugins,
                           coreLimits,
@@ -1365,6 +1396,8 @@ object Serving:
                               modelListening = Serving.listening(
                                 layers.resolved.getStringList("histmersion.server.host").asScala.toVector
                               ),
+                              modelSpending = Some(modelSpending),
+                              modelAdmissions = Some(modelAdmissions),
                               modelRuntimes = pluginHost.runtimes.map(bounds =>
                                 PluginModelClients.Runtimes(
                                   launcher = processes,

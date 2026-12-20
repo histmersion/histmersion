@@ -46,7 +46,14 @@ import api.research.articles.ArticleOperations
 import api.research.resolve.ResolveOperations
 import api.settings.SettingsOperations
 import api.settings.instance.{About, Info, InstanceOperations, UiConfig}
-import config.automation.{AgentStateConfig, CodexRetentionConfig, GenerationConfig, ToolResultCapConfig}
+import config.automation.{
+  AgentStateConfig,
+  CodexRetentionConfig,
+  GenerationConfig,
+  ModelSettingsConfig,
+  SpendingConfig,
+  ToolResultCapConfig
+}
 import config.catalogue.EventsConfig
 import config.data.StorageBudgetsConfig
 import config.library.OcrConfig
@@ -92,7 +99,7 @@ import domain.automation.agents.generation.{
 }
 import domain.automation.data.MetaMirror
 import domain.automation.goals.{GoalControllers, GoalHandlers, GoalRecordService, GoalService}
-import domain.automation.models.{CodexRetention, ModelClients, PluginModelClients}
+import domain.automation.models.{Admissions, CodexRetention, ModelSettings, PluginModelClients, ReservingClients}
 import domain.automation.subjects.{Approval, OpenWorkService, SubjectService}
 import domain.automation.worklists.{QueueControllers, QueueHandlers, QueueService}
 import domain.catalogue.checks.CatalogueChecks
@@ -494,7 +501,9 @@ final class Composition(
     private val collectionCallBudget: Duration = Duration.ofSeconds(60L),
     val liveEvents: Option[Live[EventComponents]] = None,
     val modelListening: PluginModelClients.Listening = PluginModelClients.Listening.Remote,
-    val modelRuntimes: Option[PluginModelClients.Runtimes^] = None
+    val modelRuntimes: Option[PluginModelClients.Runtimes^] = None,
+    val modelSpending: Option[ModelSpending] = None,
+    val modelAdmissions: Option[Admissions] = None
 ) extends SharedCapability:
   private lazy val remoteCovers: OpenLibrary.Fetch^ =
     val settings = openLibrarySettings
@@ -1097,7 +1106,12 @@ final class Composition(
   lazy val registeredGazetteers: RegisteredGazetteers =
     RegisteredGazetteers(plugins, pluginGuard, pluginHttp, gazetteer, gazetteerSettings.batch)
   lazy val eventCatalogues: CatalogueProviderHandlers = CatalogueProviderHandlers(plugins, pluginGuard, authorizer)
-  lazy val models: ModelClients = PluginModelClients(plugins, pluginGuard, pluginHttp, modelListening, modelRuntimes)
+  lazy val models: ReservingClients =
+    val clients = PluginModelClients(plugins, pluginGuard, pluginHttp, modelListening, modelRuntimes)
+    val admissions = modelAdmissions.getOrElse(Admissions.of(Vector.empty, Vector.empty))
+    modelSpending match
+      case Some(spending) => ReservingClients(clients, admissions, spending.settings, None, clock)
+      case None           => ReservingClients(clients, admissions, ReservingClients.Settings.unconfigured, None, clock)
   lazy val gazetteerControllers: GazetteerControllers =
     new GazetteerControllers(gazetteer, gazetteerFiles, jobs, runner, gazetteerLimits, registeredGazetteers)
   lazy val gazetteerHandlers: GazetteerHandlers =
@@ -1643,6 +1657,43 @@ object Composition:
           .settings(building.config.resolved)
           .left
           .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.agents.providers.codex"))))
+      )(using Hot.Release.nothing, outbound)
+      .map(hot => Live.of(graph, hot))
+
+  def spendingSettings(
+      graph: Graph[Layers, Http^{}]
+  )(using outbound: Http^): Either[Problems, Live[SpendingConfig.Read]] =
+    graph
+      .node[SpendingConfig.Read](
+        Plan.Name("agents.spending"),
+        Vector.empty,
+        Vector(Plan.Key("histmersion.agents.budgets"), Plan.Key("histmersion.agents.providers"))
+      )(building =>
+        SpendingConfig
+          .read(building.config.resolved)
+          .left
+          .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.agents.budgets"))))
+      )(using Hot.Release.nothing, outbound)
+      .map(hot => Live.of(graph, hot))
+
+  def modelDefaults(
+      graph: Graph[Layers, Http^{}]
+  )(using outbound: Http^): Either[Problems, Live[ModelSettings.Defaults]] =
+    graph
+      .node[ModelSettings.Defaults](
+        Plan.Name("agents.models"),
+        Vector.empty,
+        Vector(
+          Plan.Key("histmersion.agents.roles"),
+          Plan.Key("histmersion.agents.prices"),
+          Plan.Key("histmersion.agents.allowances"),
+          Plan.Key("histmersion.agents.quota")
+        )
+      )(building =>
+        ModelSettingsConfig
+          .settings(building.config.resolved)
+          .left
+          .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.agents.roles"))))
       )(using Hot.Release.nothing, outbound)
       .map(hot => Live.of(graph, hot))
 
