@@ -31,6 +31,7 @@ final class SettingsContractSuite extends FunSuite:
     "histmersion.limits.graph.max-depth",
     "histmersion.personal.list-limit",
     "histmersion.personal.note-length",
+    "histmersion.ui.tiles-muted",
     "histmersion.ui.doi-resolver",
     "histmersion.media.max-redirects",
     "histmersion.media.thumbnail-timeout-seconds",

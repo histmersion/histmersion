@@ -667,6 +667,7 @@ final class Composition(
     jobPollMs = UiConfig.Millis.lift.rewrapped(ui.jobPollMs),
     keyRequired = UiConfig.KeyRequired(literal = true),
     tilesTone = UiConfig.Tone.lift.rewrapped(ui.tilesTone),
+    tilesMuted = UiConfig.Tiles.lift.rewrapped(ui.tilesMuted),
     docsUrl = UiConfig.Docs.lift.rewrapped(ui.docsUrl),
     mapStart = UiConfig.MapStart(
       mode = UiConfig.MapStart.Mode.lift.rewrapped(ui.mapStart.mode),

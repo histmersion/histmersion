@@ -1,8 +1,10 @@
-package com.histmersion.config.settings
+package com.histmersion
+package config.settings
 
-import com.histmersion.kernel.Newtype
-import com.histmersion.kernel.boundary.config.NewtypeConfig.given
-import com.histmersion.util.settings.Setting
+import kernel.Newtype
+import kernel.boundary.config.NewtypeConfig.given
+import util.settings.Setting
+
 import hearth.kindlings.sconfigderivation.ConfigReader
 import io.github.iltotore.iron.constraint.any.Pure
 import org.ekrich.config.Config
@@ -27,6 +29,7 @@ final case class Ui(
     countersPollSeconds: Ui.Seconds,
     jobPollMs: Ui.Millis,
     tilesTone: Ui.Tone,
+    tilesMuted: Ui.Tiles,
     docsUrl: Ui.Docs,
     mapStart: Ui.MapStart
 ) derives ConfigReader
