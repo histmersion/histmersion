@@ -187,4 +187,8 @@ final class ResearchExchangeContractSuite extends FunSuite:
         Entry.Stage.Rows -> Entry.Rank(44)
       )
     )
-    assert(ResearchOracle.ledger.filter(_.owner == "M8").forall(_.status == "notYet"))
+    assert(
+      ResearchOracle.ledger
+        .filter(_.owner == "M8")
+        .forall(entry => entry.status == "notYet" || ResearchOracle.creditedByM8(entry))
+    )

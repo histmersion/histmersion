@@ -299,7 +299,7 @@ exchange	1371	## article_versions 2 rows	rows	M8	R17+M8-exchange+identity+M4	not
 exchange	1374	## article_links 7 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
 exchange	1382	## article_aliases 1 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
 exchange	1384	## article_critique_reasons 0 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
-exchange	1385	## review_ledgers 0 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
+exchange	1385	## review_ledgers 0 rows	rows	M8	R17+M8-exchange+identity+M4	same			row checkpoint
 exchange	1386	## alias_tombstones 0 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
 exchange	1387	## tombstones 0 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
 exchange	1388	## uid_aliases 0 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
@@ -311,42 +311,42 @@ exchange	1446	## article_versions 2 rows	rows	M8	R17+M8-exchange+identity+M4	not
 exchange	1449	## article_links 7 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
 exchange	1457	## article_aliases 0 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
 exchange	1458	## article_critique_reasons 0 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
-exchange	1459	## review_ledgers 0 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
+exchange	1459	## review_ledgers 0 rows	rows	M8	R17+M8-exchange+identity+M4	same			row checkpoint
 exchange	1460	## alias_tombstones 0 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
 exchange	1461	## tombstones 0 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
 exchange	1462	## uid_aliases 0 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
 exchange	1463	## sources 5 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
 exchange	1469	## source_aliases 0 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
-exchange	1470	# home merges lib: the first plan	section	M8	R17+M8-exchange+R14+M4	notYet			scenario prerequisite
-exchange	1594	# home merges lib: the plan, every issue answered	section	M8	R17+M8-exchange+R14+M4	notYet			scenario prerequisite
-exchange	1718	# home merges lib: applied	section	M8	R17+M8-exchange+R14+M4	notYet			scenario prerequisite
-exchange	1805	# home merges lib: merges	section	M8	R17+M8-exchange+R14+M4	notYet			scenario prerequisite
-exchange	1836	# home merges lib: the merge	section	M8	R17+M8-exchange+R14+M4	notYet			scenario prerequisite
-exchange	1951	# home merges lib: the ledger	section	M8	R17+M8-exchange+R14+M4	notYet			scenario prerequisite
-exchange	2080	# home's rows	section	M8	R17+M8-exchange+R14+M4	notYet			scenario prerequisite
-exchange	2081	## articles 5 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
-exchange	2087	## article_versions 5 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
-exchange	2093	## article_links 8 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
-exchange	2102	## article_aliases 0 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
-exchange	2103	## article_critique_reasons 0 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
-exchange	2104	## review_ledgers 0 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
-exchange	2105	## alias_tombstones 0 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
-exchange	2106	## tombstones 0 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
-exchange	2107	## uid_aliases 0 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
-exchange	2108	## sources 5 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
-exchange	2114	## source_aliases 0 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
-exchange	2115	# lib's rows	section	M8	R17+M8-exchange+R14+M4	notYet			scenario prerequisite
-exchange	2116	## articles 4 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
-exchange	2121	## article_versions 2 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
-exchange	2124	## article_links 7 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
-exchange	2132	## article_aliases 1 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
-exchange	2134	## article_critique_reasons 0 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
-exchange	2135	## review_ledgers 0 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
-exchange	2136	## alias_tombstones 0 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
-exchange	2137	## tombstones 0 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
-exchange	2138	## uid_aliases 0 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
-exchange	2139	## sources 5 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
-exchange	2145	## source_aliases 0 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
+exchange	1470	# home merges lib: the first plan	section	M8	R17+M8-exchange+R14+M4	same			scenario prerequisite
+exchange	1594	# home merges lib: the plan, every issue answered	section	M8	R17+M8-exchange+R14+M4	same			scenario prerequisite
+exchange	1718	# home merges lib: applied	section	M8	R17+M8-exchange+R14+M4	same			scenario prerequisite
+exchange	1805	# home merges lib: merges	section	M8	R17+M8-exchange+R14+M4	same			scenario prerequisite
+exchange	1836	# home merges lib: the merge	section	M8	R17+M8-exchange+R14+M4	same			scenario prerequisite
+exchange	1951	# home merges lib: the ledger	section	M8	R17+M8-exchange+R14+M4	same			scenario prerequisite
+exchange	2080	# home's rows	section	M8	R17+M8-exchange+R14+M4	same			scenario prerequisite
+exchange	2081	## articles 5 rows	rows	M8	R17+M8-exchange+identity+M4	same			row checkpoint
+exchange	2087	## article_versions 5 rows	rows	M8	R17+M8-exchange+identity+M4	same			row checkpoint
+exchange	2093	## article_links 8 rows	rows	M8	R17+M8-exchange+identity+M4	same			row checkpoint
+exchange	2102	## article_aliases 0 rows	rows	M8	R17+M8-exchange+identity+M4	same			row checkpoint
+exchange	2103	## article_critique_reasons 0 rows	rows	M8	R17+M8-exchange+identity+M4	same			row checkpoint
+exchange	2104	## review_ledgers 0 rows	rows	M8	R17+M8-exchange+identity+M4	same			row checkpoint
+exchange	2105	## alias_tombstones 0 rows	rows	M8	R17+M8-exchange+identity+M4	same			row checkpoint
+exchange	2106	## tombstones 0 rows	rows	M8	R17+M8-exchange+identity+M4	same			row checkpoint
+exchange	2107	## uid_aliases 0 rows	rows	M8	R17+M8-exchange+identity+M4	same			row checkpoint
+exchange	2108	## sources 5 rows	rows	M8	R17+M8-exchange+identity+M4	same			row checkpoint
+exchange	2114	## source_aliases 0 rows	rows	M8	R17+M8-exchange+identity+M4	same			row checkpoint
+exchange	2115	# lib's rows	section	M8	R17+M8-exchange+R14+M4	same			scenario prerequisite
+exchange	2116	## articles 4 rows	rows	M8	R17+M8-exchange+identity+M4	same			row checkpoint
+exchange	2121	## article_versions 2 rows	rows	M8	R17+M8-exchange+identity+M4	same			row checkpoint
+exchange	2124	## article_links 7 rows	rows	M8	R17+M8-exchange+identity+M4	same			row checkpoint
+exchange	2132	## article_aliases 1 rows	rows	M8	R17+M8-exchange+identity+M4	same			row checkpoint
+exchange	2134	## article_critique_reasons 0 rows	rows	M8	R17+M8-exchange+identity+M4	same			row checkpoint
+exchange	2135	## review_ledgers 0 rows	rows	M8	R17+M8-exchange+identity+M4	same			row checkpoint
+exchange	2136	## alias_tombstones 0 rows	rows	M8	R17+M8-exchange+identity+M4	same			row checkpoint
+exchange	2137	## tombstones 0 rows	rows	M8	R17+M8-exchange+identity+M4	same			row checkpoint
+exchange	2138	## uid_aliases 0 rows	rows	M8	R17+M8-exchange+identity+M4	same			row checkpoint
+exchange	2139	## sources 5 rows	rows	M8	R17+M8-exchange+identity+M4	same			row checkpoint
+exchange	2145	## source_aliases 0 rows	rows	M8	R17+M8-exchange+identity+M4	same			row checkpoint
 links	1	# lib, crafted	section	R6	R17-empty-section-marker; local-writes-have-separate-replay; M8-imports-still-notYet	same			scenario prerequisite
 links	2	== put alpha	step	M4-W1+M4-W2	library source/edge writes	same			scenario prerequisite
 links	51	== put beta (challenges alpha)	step	M4-W1+M4-W2	library source/edge writes	same			scenario prerequisite
