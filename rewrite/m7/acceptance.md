@@ -16,7 +16,7 @@ revision and limitations. CI means the required `next` workflow checks.
 | slice | state | evidence required before met |
 |---|---|---|
 | **S0** oracle fixture and harness | unchanged five answers and a passing pinned-master run recorded locally (§15); capture and replay unfinished | capture provenance, request/binary/HTTP records, generated SQL checkpoints/identities and complete executable dependency ledger |
-| **S1** records, pure rules and rights | config-independent model/host work committed (§9); 91 of `licences.txt`'s 103 answer lines replayed and the collection allowlists read (2026-12-20); the configured per-collection half waits for the Kindlings snapshot pin (§8) | complete `licences.txt`; pure reconciliation/matching/date/figure-choice cases and codec/row/parser laws; all existing stored shapes decoded |
+| **S1** records, pure rules and rights | config-independent model/host work committed (§9); all 103 of `licences.txt`'s answer lines replayed and every collection allowlist read, per-collection map included, on the Kindlings snapshot (2026-12-20) | complete `licences.txt`; pure reconciliation/matching/date/figure-choice cases and codec/row/parser laws; all existing stored shapes decoded |
 | **S2** assets and picture reads/writes | met locally (§40): both twins, storage, surfaces, original read/write checkpoints, restored owner effects, exact cross-reading and measured budgets; no CI claim or push | populated `AssetServiceContract` on both twins; named pictures upload/patch/list/facet/geo/file entries; refused-write rollback and total-order cases; read/write equivalence |
 | **S3** semantic links and identity | implemented and validated locally (§§41–45); migration §6 proposals remain unaccepted and loaded-host cold misses are retained | links' contract on both twins; five target kinds, repeated deletion and MCP reads/writes; conversion reconciliation; source/finding referrer tests, picture bookmark and library referrers oracle lines |
 | **S4** IIIF/image boundary | implementation, original fixture replay and native codec smoke pass locally (§§47–48); header-only info and region decode bring every rendition of 60 restored live figures within the first-request and warm p95 bounds (2026-12-20 follow-up); synthetic figures over about 4 MP still miss | optimize large-image latency and complete restored-copy/native application coverage; no ≤100 ms acceptance claim |
@@ -6080,6 +6080,18 @@ Still open:
 - **Wiring `RegisteredMedia`** into the server's production code, and registering the import operation with
   its contract snapshots. Both take the policy function. Without the per-collection map they would ignore a
   user's override, so they wait for the same pin.
+
+**Update, same day, stacked on `kindlings-snapshot`** (Kindlings `0.4.1-60-g5208a672-SNAPSHOT`):
+
+- `NewtypeConfig` gains the `ConfigKeyReader` the snapshot's map derivation asks for. A newtype key reads
+  through its base type's key reader and its constraint. `NewtypeConfigLawSuite` passes 7 cases, 3 of them new.
+- `LicenceConfig.Collections.perCollection` reads `Map[Asset.Provider, Licence.AllowList]`. A builtin
+  collection keeps its own allowlist. A plugin collection takes its own entry, else `collections.licences`.
+  `LicenceConfigSuite` passes 7 cases.
+- `MediaLicencesOracleSuite` now matches **all 103 lines** of `licences.txt`, including the configured half,
+  and `architecture/testOnly *` passes 13 cases.
+- Wiring `RegisteredMedia` into production and registering the import operation are still open; neither is
+  held by the pin any more.
 
 ### S6: the grammar crash, drafted for the owner
 
