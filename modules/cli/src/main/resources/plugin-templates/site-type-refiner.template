@@ -1,0 +1,5 @@
+final class @contributionClass@ extends SiteTypeRefiner:
+  def requestIntervalMs: EventCatalogue.RequestIntervalMs = EventCatalogue.RequestIntervalMs(1000)
+  def refine(sites: Vector[SiteTypeRefiner.Site], http: Http^): Either[Plugin.Failure, Vector[SiteTypeRefiner.Result]] =
+    val _ = (sites, http)
+    Right(Vector.empty)

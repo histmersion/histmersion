@@ -1,0 +1,28 @@
+final class @contributionClass@ extends SourceCollection:
+  def options: SourceCollection.Options =
+    SourceCollection.Options(SourceCollection.Title("@id@"), SourceCollection.Description("Example collection"), Set(SourceCollection.Capability.Read))
+  def reach: Either[Plugin.Failure, Unit] = Right(())
+  def search(query: SourceCollection.Query): Either[Plugin.Failure, Vector[SourceCollection.Item]] =
+    val _ = query
+    Right(Vector.empty)
+  def item(id: SourceCollection.Id): Either[Plugin.Failure, Option[SourceCollection.Item]] =
+    val _ = id
+    Right(None)
+  def original(id: SourceCollection.Id, format: Option[SourceFetcher.File.Extension]): Either[Plugin.Failure, SourceFetcher.File] =
+    val _ = (id, format)
+    Left(Plugin.Failure.NotFound)
+  def cover(id: SourceCollection.Id): Either[Plugin.Failure, Option[SourceFetcher.File]] =
+    val _ = id
+    Right(None)
+  def add(metadata: SourceCollection.Metadata, file: SourceFetcher.File): Either[Plugin.Failure, SourceCollection.Id] =
+    val _ = (metadata, file)
+    Left(Plugin.Failure.Refused(Plugin.Failure.Reason("read only")))
+  def replace(id: SourceCollection.Id, file: SourceFetcher.File): Either[Plugin.Failure, Unit] =
+    val _ = (id, file)
+    Left(Plugin.Failure.Refused(Plugin.Failure.Reason("read only")))
+  def update(id: SourceCollection.Id, metadata: SourceCollection.Metadata): Either[Plugin.Failure, Vector[SourceCollection.Change]] =
+    val _ = (id, metadata)
+    Left(Plugin.Failure.Refused(Plugin.Failure.Reason("read only")))
+  def set(id: SourceCollection.Id, fields: Vector[SourceCollection.Field]): Either[Plugin.Failure, Unit] =
+    val _ = (id, fields)
+    Left(Plugin.Failure.Refused(Plugin.Failure.Reason("read only")))

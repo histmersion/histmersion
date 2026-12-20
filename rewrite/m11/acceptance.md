@@ -16,6 +16,9 @@ not proof that an installed next bundle works.
 | S4 Maven repository/templates | notYet | next API/sources/platform/testkit artifacts; every kind built/tested/published by template check |
 | S5 installers/signing/provenance | mechanics met locally; verification recorded in §7 | coordinator runs Linux CI and the guarded local macOS LaunchAgent rehearsal; full bundle integration follows S3/S4/S6 |
 | S6 runtimes/complete assembly | mechanics implemented; release acceptance notYet (§8) | PostgreSQL cache access blocked locally; S2–S4 exact-head artifacts, CI relocation/offline proof and complete release archive/notices remain required |
+| S4 Maven repository/templates | current SPI mechanics met locally; §4 | all eight current registries built/tested/published offline; M9 S5 runtime registry and final release composition remain pending |
+| S5 installers/signing/provenance | notYet | isolated macOS/Linux install/config/env/uninstall cases and start-time signature verification |
+| S6 runtimes/complete assembly | notYet | complete validated bundle, PostgreSQL/PostGIS relocation, offline converter, generated notices |
 | S7 smoke beside the live install | notYet | isolated next bundle native/JVM smoke, preserved existing install/service/config, recorded cleanup |
 | S8 generated references | notYet | registry coverage/determinism/stale-page tests and current generated pages |
 | S9 docs site | site/audit built; release closure pending | strict rendered-target checker and full master accounting in §7; S8 generated references, final M9 examples, S3–S7 release commands and M10 screenshots remain |
@@ -53,6 +56,8 @@ of S1 alone. Slices can start as listed in plan §2; final M9-dependent evidence
 | `smoke.sh` end to end beside live install | S7 | notYet; native and JVM smoke from complete CI artifacts, scratch state/ports only, original install/service/config unchanged, cleanup verified |
 | `plugin-template-check.sh` for every `plugin new` kind | S4 | notYet; enumerate next's complete kind registry including M9, cold-cache test/publish without warnings/skips, jar/POM contents and no host paths/dependencies |
 | `.mcp.json` from configured public URL via `just mcp-json` | S10 | implemented; URL/path/trailing-slash, JSON round-trip, idempotence and symlink/refusal fixtures in `test_tooling.py`; scratch outputs only |
+| `plugin-template-check.sh` for every `plugin new` kind | S4 | partial: eight current SPI registries enumerated and checked against Context; isolated offline compilation, 16 testkit tests and jar/POM publication pass; separate cold-cache Scala CLI test/publish passes for secret-vault; M9 S5 registry remains pending |
+| `.mcp.json` from configured public URL via `just mcp-json` | S10 | notYet; URL/path/trailing-slash fixtures; generate in scratch, no live workspace edits |
 
 ### 2.3 Developer tooling
 
@@ -123,7 +128,45 @@ initial formatter through this lane's process IDs was blocked (`operation not pe
 the existing approved `scala-cli` capability completed successfully. These are execution-environment failures,
 not exemptions from a failing check.
 
-## 4. Differences and owner decisions
+## 4. S4 evidence
+
+Contract and commands: [plugin-repository.md](plugin-repository.md). `server/pluginRepo` builds the API, sources,
+platform POM and testkit with its full Histmersion dependency closure. The initial stage has 102 next-built
+jar/source/POM artifacts, plus the platform POM and original resolved upstream snapshot jars/POMs. SHA-256,
+SHA-1 and MD5 sidecars cover every artifact; `SHA256SUMS` covers the complete Maven and offline-toolchain stage.
+The platform contract compares every recorded version with the server's Runtime resolution and refuses drift.
+
+The CLI adds `plugin kinds`, `plugin repo [--m2]` and `plugin new`. The eight current kinds include source
+collections, gazetteers and site refiners, rather than inheriting master's five-kind check list. CLI resource
+generation compares the table with the SPI's registries. A future M9 S5 registry therefore requires its own
+template before compilation succeeds. No API generation or frozen master answer changed: match count **0/0**.
+
+| check | result |
+|---|---|
+| CLI generation, naming, install location, input refusal, determinism and source preservation | 7 tests passed, 0 failed or ignored |
+| offline verifier failure tests | 9 tests passed, including damaged/missing/unlisted files, path/symlink refusal and missing transitive Maven artifacts |
+| `server/pluginRepositoryTest` and `server/pluginPlatformCheck` | passed: malformed/duplicate/missing/drifting contracts refused; current versions match the server |
+| repeated repository staging | passed: two complete `SHA256SUMS` manifests are byte-identical |
+| eight-kind offline template matrix | passed: all main/test sources compiled, 16 testkit tests ran, ordinary consumers compiled without experimental flags, jars/POMs published in scratch repositories |
+| relocated stage in a path containing spaces | passed for all eight kinds, including scratch-path scans of the published classes and ordinary consumers of generated plugins |
+| Scala CLI resolver/publisher interoperability | 1.19.0: secret-vault test and publish passed, with an isolated home/Maven repository and cold Coursier cache; this separate check downloaded public dependencies |
+| plugin API and testkit suites | 20 API tests in 7 suites and 24 testkit tests in 5 suites passed, 0 failed or ignored |
+| `architecture/testOnly *` and root `Test/compile` | passed: 26 tests in 13 architecture suites, 0 failed or ignored; root test compilation passed |
+| format, import conventions, ShellCheck and actionlint | passed on the final sources; 3 Scala files inspected, 0 import changes required |
+| gitleaks | run on the signed commits before handoff |
+
+The offline checker calls the staged compiler and JUnit directly with a disposable home and empty caches; it
+invokes no dependency resolver and reaches no Maven repository on the caller's machine. It checks generated
+source and JVM packaging. The separate Scala CLI interoperability check above covers its resolver and publisher
+for a representative kind. M9's runtime kind and CI-proved native loading/relinking remain pending. No native image was built
+locally and no live install or database was touched.
+
+The producer initially exposed two packaging cases: sbt 2 update reports include internal project entries, and
+upstream snapshot jar/POM names include their resolved timestamp. Own projects now come only from the build's
+artifact tasks, and upstream POMs are paired with the exact resolved jar name. Neither case is hidden behind a
+fallback to the developer's Maven cache.
+
+## 5. Differences and owner decisions
 
 No migration §6 differences proposed by S0/S1. No owner decision blocks the built slice. The macOS artifact/CI
 policy decision and exact-head native artifact evidence are in plan §5; neither is silently treated as proved by
@@ -660,3 +703,18 @@ and both binary digests/output here. No local image build or branch push was per
 builder does not satisfy this native acceptance. Self-check tracing covers startup; M9's final application closure,
 full #120 validation and S7's installed smoke remain pending. No new owner decision or migration §6 difference is
 proposed by these mechanics.
+S4 proposes no migration §6 difference. Its producer/enforcement commit includes the platform contract and kind
+table needed by that build. The CLI/template/offline-check implementation follows it. A separate enforcement
+commit then wires the implementation into CI. The coordinator owns pushing and landing all three; this lane
+does neither.
+
+S4's commit file groups, in landing order:
+
+1. **Stage the plugin repository and enforce platform parity**: `project/enforcement/PartExtras.scala`,
+   `PluginRepository.scala`, `PluginRepositoryChecks.scala`; `modules/plugin-api/plugin-platform.txt`;
+   `modules/cli/src/main/resources/plugin-templates/kinds.tsv`.
+2. **Generate next plugin projects and verify them offline**: the remaining `plugin-templates/` resources;
+   CLI `PluginProjects.scala`, `histmersionCli.scala` and `PluginProjectsSuite.scala`;
+   `scripts/bundle/plugin-template-check.sh`, `plugin_template_check.py`, `tests/test_plugin_templates.py`;
+   this acceptance ledger and `rewrite/m11/plugin-repository.md`.
+3. **Check installed plugin templates in the required CI jobs**: `.github/workflows/next.yml` only.

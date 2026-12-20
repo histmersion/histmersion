@@ -1,0 +1,5 @@
+final class @contributionClass@ extends SourceFetcher:
+  def access: SourceFetcher.Access = SourceFetcher.Access.Open
+  def fetch(work: SourceFetcher.Work, context: SourceFetcher.Context^): SourceFetcher.Fetched^{this, context} =
+    val _ = (work, context)
+    SourceFetcher.Fetched.Miss(SourceFetcher.Absence.NotHeld, Plugin.Failure.NotFound)

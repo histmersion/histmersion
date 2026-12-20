@@ -1,0 +1,5 @@
+final class @contributionClass@ extends AiProvider:
+  def title: AiProvider.Title = AiProvider.Title("@id@")
+  def turn(request: AiTurn.Request, http: AiHttp^): Either[AiFailure, AiTurn] =
+    val _ = http
+    Right(AiTurn(Some(AiTurn.Text("Hello")), Vector.empty, AiStop.EndTurn, None, Some(AiTurn.ServedBy.of(request.model.plain))))

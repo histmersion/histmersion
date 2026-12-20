@@ -1,0 +1,12 @@
+package @package@
+
+import com.histmersion.plugin.api.*
+
+import scala.language.experimental.safe
+
+final class @pluginClass@ extends Plugin:
+  def info: Plugin.Info = Plugin.Info(Plugin.Info.Id("@id@"), Plugin.Info.Version("0.1.0"), Plugin.Spi.current)
+
+  def register(settings: Settings, context: Plugin.Context^): Either[Plugin.Failure, Unit] =
+    val _ = settings
+    context.@registry@.add(Registry.Id("@id@"), @contributionClass@())
