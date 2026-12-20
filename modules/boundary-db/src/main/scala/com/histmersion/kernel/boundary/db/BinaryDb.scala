@@ -14,7 +14,7 @@ object BinaryDb:
       readSingleOption(row, position).getOrElse(throw SQLException("NULL where binary bytes are required"))
 
     def readSingleOption(row: ResultSet, position: Int): Option[Binary] =
-      Option(row.getBytes(position)).map(bytes => Binary.from(bytes.iterator))
+      Option(row.getBytes(position)).map(Binary.read)
 
     def writeSingle(bytes: Binary, statement: PreparedStatement, position: Int): Unit =
       statement.setBytes(position, Binary.lift.raw(bytes).toArray)

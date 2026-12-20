@@ -6,27 +6,31 @@ import kernel.Newtype
 import io.github.iltotore.iron.constraint.any.Pure
 import io.github.iltotore.iron.constraint.numeric.Positive
 
-import java.awt.{Color, RenderingHints}
+import java.awt.{Color, Rectangle, RenderingHints}
 import java.awt.geom.AffineTransform
 import java.awt.image.BufferedImage
 import java.io.{ByteArrayInputStream, IOException}
 import java.nio.ByteBuffer
-import javax.imageio.ImageIO
+import javax.imageio.{ImageIO, ImageReader}
 import javax.imageio.stream.{ImageOutputStreamImpl, MemoryCacheImageInputStream}
 
 import scala.annotation.tailrec
+import scala.collection.immutable.ArraySeq
 import scala.util.control.NonFatal
 
 final class Image private (private val pixels: BufferedImage):
   def extent: Image.Extent =
     Image.Extent(width = Image.Dimension.of(pixels.getWidth), height = Image.Dimension.of(pixels.getHeight))
 
+  def whole: Image.Crop =
+    Image.Crop(Image.Coordinate(0), Image.Coordinate(0), width = extent.width, height = extent.height)
+
   def render(
       crop: Image.Crop,
       size: Image.Extent,
       format: Image.Format,
       budget: Image.Budget
-  ): Either[Image.Problem, Vector[Byte]] =
+  ): Either[Image.Problem, ArraySeq[Byte]] =
     val x = Image.Coordinate.int(crop.x)
     val y = Image.Coordinate.int(crop.y)
     val cw = Image.Dimension.int(crop.width)
@@ -155,15 +159,39 @@ object Image:
       outputBytes: ByteBudget
   )
 
-  def decode(bytes: Vector[Byte], budget: Budget): Either[Problem, Image] =
+  def decode(bytes: ArraySeq[Byte], budget: Budget): Either[Problem, Image] =
+    admitted(bytes, budget) { reader =>
+      Option(reader.read(0)).map(image => new Image(image)).toRight(Problem.Corrupt)
+    }
+
+  def decode(bytes: ArraySeq[Byte], budget: Budget, crop: Crop): Either[Problem, Image] =
+    admitted(bytes, budget) { reader =>
+      val x = Coordinate.int(crop.x)
+      val y = Coordinate.int(crop.y)
+      val width = Dimension.int(crop.width)
+      val height = Dimension.int(crop.height)
+      if x < 0 || y < 0 || x.toLong + width > reader.getWidth(0) || y.toLong + height > reader.getHeight(0) then
+        Left(Problem.Region)
+      else
+        val region = reader.getDefaultReadParam()
+        region.setSourceRegion(new Rectangle(x, y, width, height))
+        Option(reader.read(0, region)).map(image => new Image(image)).toRight(Problem.Corrupt)
+    }
+
+  def measure(bytes: ArraySeq[Byte], budget: Budget): Either[Problem, Extent] =
+    admitted(bytes, budget) { reader =>
+      Right(Extent(width = Dimension.of(reader.getWidth(0)), height = Dimension.of(reader.getHeight(0))))
+    }
+
+  private def admitted[A](bytes: ArraySeq[Byte], budget: Budget)(
+      read: ImageReader => Either[Problem, A]
+  ): Either[Problem, A] =
     if bytes.isEmpty then Left(Problem.Corrupt)
     else if bytes.size > ByteBudget.int(budget.inputBytes) then Left(Problem.Budget)
     else
-      val content = ByteBuffer.allocate(bytes.size)
-      bytes.foreach { byte =>
-        val _ = content.put(byte)
-      }
-      val input = new MemoryCacheImageInputStream(new ByteArrayInputStream(content.array()))
+      val content = ByteBuffer.allocate(bytes.size).array()
+      val _ = bytes.copyToArray(content)
+      val input = new MemoryCacheImageInputStream(new ByteArrayInputStream(content))
       try
         val readers = ImageIO.getImageReaders(input)
         if !readers.hasNext then Left(Problem.Unsupported)
@@ -173,12 +201,12 @@ object Image:
             reader.setInput(input, true, true)
             if !PixelBudget.admits(width = reader.getWidth(0), height = reader.getHeight(0), limit = budget.inputPixels)
             then Left(Problem.Budget)
-            else Option(reader.read(0)).map(image => new Image(image)).toRight(Problem.Corrupt)
+            else read(reader)
           finally reader.dispose()
       catch case NonFatal(_) => Left(Problem.Corrupt)
       finally input.close()
 
-  private def encode(image: BufferedImage, format: Format, limit: ByteBudget): Either[Problem, Vector[Byte]] =
+  private def encode(image: BufferedImage, format: Format, limit: ByteBudget): Either[Problem, ArraySeq[Byte]] =
     var bytes = ByteBuffer.allocate(0)
     var used = 0
     var exceeded = false
@@ -240,7 +268,9 @@ object Image:
         writer.setOutput(output)
         writer.write(image)
         output.flush()
-        Right(Vector.tabulate(used)(index => bytes.get(index)))
+        val result = ByteBuffer.allocate(used).array()
+        val _ = bytes.duplicate().position(0).get(result, 0, used)
+        Right(ArraySeq.unsafeWrapArray(result))
       catch case NonFatal(_) => Left(if exceeded then Problem.Budget else Problem.Encoding)
       finally
         writer.dispose()

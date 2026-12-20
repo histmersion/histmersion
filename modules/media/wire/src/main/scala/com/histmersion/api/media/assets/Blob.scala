@@ -13,11 +13,11 @@ object Blob:
   type Bytes = Bytes.T
   object Bytes extends Newtype[ArraySeq[Byte], Pure]:
     def received(buffer: ByteBuffer): Bytes =
-      carry(ArraySeq.tabulate(buffer.remaining())(index => buffer.get(buffer.position() + index)))
+      val content = ByteBuffer.allocate(buffer.remaining()).array()
+      val _ = buffer.duplicate().get(content)
+      carry(ArraySeq.unsafeWrapArray(content))
 
     def sent(bytes: Bytes): ByteBuffer =
       val buffer = ByteBuffer.allocate(unwrap(bytes).size)
-      unwrap(bytes).foreach { byte =>
-        val _ = buffer.put(byte)
-      }
-      buffer.flip()
+      val _ = unwrap(bytes).copyToArray(buffer.array())
+      buffer
