@@ -1,6 +1,11 @@
-package com.histmersion.kernel.boundary.dom
+package com.histmersion
+package kernel.boundary.dom
 
-import com.histmersion.kernel.Refusal
+import kernel.Refusal
+
+import java.util.UUID
+
+import scala.util.Try
 
 trait DomText[A]:
   def write(value: A): String
@@ -20,3 +25,4 @@ object DomText:
   given long: DomText[Long] = parsed(_.toLongOption, "a whole number")
   given double: DomText[Double] = parsed(_.toDoubleOption, "a number")
   given boolean: DomText[Boolean] = parsed(_.toBooleanOption, "true or false")
+  given uuid: DomText[UUID] = parsed(text => Try(UUID.fromString(text)).toOption, "a UUID")
