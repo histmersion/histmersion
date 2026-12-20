@@ -14,7 +14,9 @@ type Bytes = Bytes.T
 
 object Bytes extends Newtype[ArraySeq[Byte], Pure]:
   def from(bytes: Vector[Byte]): Bytes = carry(ArraySeq.from(bytes))
+  def of(content: ArraySeq[Byte]): Bytes = carry(content)
   def vector(bytes: Bytes): Vector[Byte] = unwrap(bytes).toVector
+  def content(bytes: Bytes): ArraySeq[Byte] = unwrap(bytes)
   def size(bytes: Bytes): Size = Size.of(unwrap(bytes).length.toLong)
   def sha256(bytes: Bytes): Digest =
     val digest = MessageDigest.getInstance("SHA-256")
