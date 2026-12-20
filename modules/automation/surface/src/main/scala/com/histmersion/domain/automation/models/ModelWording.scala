@@ -110,13 +110,28 @@ object ModelWording:
         Line.of(s"no plan pool '${pool.shown}' (one of: ${PlanPool.values.map(_.pool.shown).mkString(", ")})")
       )
 
+  def providers(problem: ProviderControllers.Problem): WireProblem = problem match
+    case ProviderControllers.Problem.Missing(field) =>
+      entry(WireProblem.Case("Missing"), Line.of(s"${ProviderControllers.Field.text(field)} is required"))
+    case ProviderControllers.Problem.ExactTitle =>
+      entry(
+        WireProblem.Case("ExactTitle"),
+        Line.of("title: it is empty — copy the source's exact title from get_source")
+      )
+    case ProviderControllers.Problem.NoModel(role) =>
+      entry(WireProblem.Case("NoModel"), Line.of(s"no model of the ${role.name.shown} role's chain can be used"))
+    case ProviderControllers.Problem.Undefined =>
+      entry(WireProblem.Case("Undefined"), Line.of("the probe's agent definition is not among the bundled ones"))
+
   def line(problem: KernelProblem): ModelsInfo.Why =
     val text = problem match
       case known: (Spending.Problem | Admissions.Problem | Misread | ModelPicker.Problem) => said(known)
       case model: ModelClients.Problem        => this.problem(model).text.shown
       case PlanRefresh.Problem.NoReader(pool) =>
-        s"no runtime reads the ${pool.title.shown}'s windows in this build; its readings come from the quota guard"
-      case other => s"refused (${other.outcome.toString})"
+        s"no runtime plugin reads the ${pool.title.shown}'s windows"
+      case undecoded: ToolLoop.Problem        => this.undecoded(undecoded).text.shown
+      case asked: ProviderControllers.Problem => providers(asked).text.shown
+      case other                              => s"refused (${other.outcome.toString})"
     ModelsInfo.Why.lift.carried(Line.of(text))
 
   def note(note: PlanStanding.Note): ModelsInfo.Why = note match

@@ -3,7 +3,7 @@ package server
 
 import api.automation.agents.{AgentOperations, AgentStateOperations}
 import api.automation.goals.GoalOperations
-import api.automation.models.ModelOperations
+import api.automation.models.{ModelOperations, ProbeInfo}
 import api.automation.worklists.QueueOperations
 import api.basemap.BasemapOperations
 import api.catalogue.events.EventCataloguesOperations
@@ -54,6 +54,7 @@ import config.automation.{
   ModelSettingsConfig,
   PlanConfig,
   SpendingConfig,
+  StepConfig,
   ToolResultCapConfig
 }
 import config.catalogue.EventsConfig
@@ -88,6 +89,7 @@ import domain.automation.agents.{
   AgentStateHandlers,
   AgentStateService,
   LentTools,
+  ProbeTools,
   RunTokens,
   Scratch,
   ToolResultCap
@@ -104,13 +106,16 @@ import domain.automation.goals.{GoalControllers, GoalHandlers, GoalRecordService
 import domain.automation.models.{
   Admissions,
   CodexRetention,
+  JsonAnswer,
   ModelControllers,
   ModelHandlers,
   ModelPicker,
   ModelSettings,
+  ModelStep,
   PlanRefresh,
   PluginModelClients,
   PluginPlanReader,
+  ProviderControllers,
   ReservingClients,
   Spending
 }
@@ -1138,6 +1143,18 @@ final class Composition(
       val picker = ModelPicker(models, spending.settings, admissions, plans, clock)
       ModelHandlers(
         ModelControllers(spending.saved, spending.defaults, picker, spending.pools, plans, spending.plans, clock),
+        ProviderControllers(
+          spending.saved,
+          spending.defaults,
+          picker,
+          models,
+          spending.settings,
+          ProbeSubjects(sources, agentRegistry.offered),
+          ProbeTools(agentRegistry.contributions),
+          JsonAnswer.of[ProbeInfo.Answer](ProviderControllers.shape),
+          spending.steps,
+          clock
+        ),
         authorizer
       )
     case None =>
@@ -1724,6 +1741,19 @@ object Composition:
           .settings(building.config.resolved)
           .left
           .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.agents.quota"))))
+      )(using Hot.Release.nothing, outbound)
+      .map(hot => Live.of(graph, hot))
+
+  def stepLimits(
+      graph: Graph[Layers, Http^{}]
+  )(using outbound: Http^): Either[Problems, Live[ModelStep.Limits]] =
+    graph
+      .node[ModelStep.Limits](Plan.Name("agents.step"), Vector.empty, Vector(Plan.Key("histmersion.agents.step")))(
+        building =>
+          StepConfig
+            .limits(building.config.resolved)
+            .left
+            .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.agents.step"))))
       )(using Hot.Release.nothing, outbound)
       .map(hot => Live.of(graph, hot))
 

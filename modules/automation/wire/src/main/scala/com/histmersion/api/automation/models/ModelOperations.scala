@@ -53,6 +53,10 @@ object ModelOperations extends Catalogue[ModelOperations], Rendered[ModelOperati
   case object Refresh
       extends ModelOperations[QuotaInfo.Refresh, Vector[QuotaInfo.Refreshed]]
       with Requires[Permission.SettingsWrite]
+  case object Doctor
+      extends ModelOperations[Option[DoctorInfo.Offline], DoctorInfo]
+      with Requires[Permission.SettingsRead]
+  case object Probe extends ModelOperations[ProbeInfo.Probe, ProbeInfo] with Requires[Permission.SettingsWrite]
 
   def operations: Vector[Catalogue.Declared[ModelOperations, ?, ?]] =
     val models: Catalogue.Declared[ModelOperations, ?, ?] = declare(Models)
@@ -64,7 +68,21 @@ object ModelOperations extends Catalogue[ModelOperations], Rendered[ModelOperati
     val setPool: Catalogue.Declared[ModelOperations, ?, ?] = declare(SetPool)
     val setFallthrough: Catalogue.Declared[ModelOperations, ?, ?] = declare(SetFallthrough)
     val refresh: Catalogue.Declared[ModelOperations, ?, ?] = declare(Refresh)
-    Vector(models, setChain, resetChain, setAllowance, removeAllowance, quota, setPool, setFallthrough, refresh)
+    val doctor: Catalogue.Declared[ModelOperations, ?, ?] = declare(Doctor)
+    val probe: Catalogue.Declared[ModelOperations, ?, ?] = declare(Probe)
+    Vector(
+      models,
+      setChain,
+      resetChain,
+      setAllowance,
+      removeAllowance,
+      quota,
+      setPool,
+      setFallthrough,
+      refresh,
+      doctor,
+      probe
+    )
 
   override def words[I, O](declared: ModelOperations[I, O]): Vector[Command.Word] = declared match
     case Models          => Vector(Command.Word("agent"), Command.Word("models"))
@@ -76,6 +94,8 @@ object ModelOperations extends Catalogue[ModelOperations], Rendered[ModelOperati
     case SetPool         => Vector(Command.Word("agent"), Command.Word("quota"), Command.Word("set"))
     case SetFallthrough  => Vector(Command.Word("agent"), Command.Word("quota"), Command.Word("fallthrough"))
     case Refresh         => Vector(Command.Word("agent"), Command.Word("quota"), Command.Word("refresh"))
+    case Doctor          => Vector(Command.Word("agent"), Command.Word("doctor"))
+    case Probe           => Vector(Command.Word("agent"), Command.Word("probe"))
 
   private type ProjectionText = ProjectionText.T
   private object ProjectionText extends Newtype[String, Pure]:
@@ -104,7 +124,18 @@ object ModelOperations extends Catalogue[ModelOperations], Rendered[ModelOperati
           job = None
         )
       )
-    case Models | ResetChain | RemoveAllowance | Quota | SetPool | SetFallthrough | Refresh => None
+    case Probe =>
+      Some(
+        Projection(
+          fields = Vector(
+            Projection.Field(name("citekey"), Vector(name("citekey")), Projection.Encoding.Text),
+            Projection.Field(name("model"), Vector(name("model")), Projection.Encoding.Text)
+          ),
+          confirmation = None,
+          job = None
+        )
+      )
+    case Models | ResetChain | RemoveAllowance | Quota | SetPool | SetFallthrough | Refresh | Doctor => None
 
   def markdown[I, O](declared: ModelOperations[I, O], asked: I, answer: O): Markdown = declared match
     case Models          => ModelsInfo.markdown(answer)
@@ -116,6 +147,8 @@ object ModelOperations extends Catalogue[ModelOperations], Rendered[ModelOperati
     case SetPool         => QuotaInfo.PoolStatus.markdown(answer)
     case SetFallthrough  => QuotaInfo.markdown(answer)
     case Refresh         => QuotaInfo.Refreshed.markdown(answer)
+    case Doctor          => DoctorInfo.markdown(answer)
+    case Probe           => ProbeInfo.markdown(answer)
 
   private def refreshed: KindlingsJsonValueCodec[Vector[QuotaInfo.Refreshed]] =
     summon[KindlingsJsonValueCodec[Vector[QuotaInfo.Refreshed]]]
@@ -234,5 +267,33 @@ object ModelOperations extends Catalogue[ModelOperations], Rendered[ModelOperati
         exchange = Exchange.post(
           Input.body(Operation.json[QuotaInfo.Refresh]).at("api", "agents", "quota", "refresh"),
           Output.body(Operation.json[Vector[QuotaInfo.Refreshed]](using refreshed, refreshedShape))
+        )
+      )
+    case Doctor =>
+      Operation(
+        id = Operation.Id("agent_doctor"),
+        summary = Operation.Summary(
+          "check every AI provider without spending anything: its own checks, each chained model's client, and " +
+            "(unless offline) its free model listing; then every role's chain and the allowances"
+        ),
+        surfaces = Surfaces.All,
+        exchange = Exchange.get(
+          Input
+            .query(query[Option[DoctorInfo.Offline]]("offline").description("skip the providers' model listings"))
+            .at("api", "agents", "doctor"),
+          Output.body(Operation.json[DoctorInfo])
+        )
+      )
+    case Probe =>
+      Operation(
+        id = Operation.Id("agent_probe"),
+        summary = Operation.Summary(
+          "one model call offered only get_source and asked for a source's citekey, exact title and year: proves " +
+            "the model is reachable, calls tools and answers in the schema, and checks the answer against the record"
+        ),
+        surfaces = Surfaces.All,
+        exchange = Exchange.post(
+          Input.body(Operation.json[ProbeInfo.Probe]).at("api", "agents", "probe"),
+          Output.body(Operation.json[ProbeInfo])
         )
       )

@@ -324,6 +324,10 @@ object McpContractSuite:
       "M9 S6 restores master's agent_models (GET /api/agents/models), absent from this frozen M2 excerpt",
     "set_agent_models: only next offers it" ->
       "M9 S6 restores master's set_agent_models (PUT /api/agents/models/{role}), absent from this frozen M2 excerpt",
+    "agent_doctor: only next offers it" ->
+      "M9 S6 serves master's doctor (agent_models doctor: true, GET /api/agents/doctor) as its own tool",
+    "agent_probe: only next offers it" ->
+      "M9 S6 serves master's probe (POST /api/agents/probe) on MCP too, by the owner's decision of 2026-12-20",
     "ping: only master offers it" -> "liveness is the tool health, the same operation as GET /api/health",
     "config: only master offers it" ->
       ("master's one tool with an action is four operations: settings (get), settings_write (set, unset), " +

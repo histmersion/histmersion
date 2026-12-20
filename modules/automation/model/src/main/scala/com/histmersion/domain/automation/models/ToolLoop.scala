@@ -8,7 +8,7 @@ import io.github.iltotore.iron.constraint.any.Pure
 
 import scala.annotation.tailrec
 
-final class ToolLoop[A](step: ToolLoop.Step[A], runner: ToolLoop.Runner, decider: ToolLoop.Decider):
+final class ToolLoop[A](step: ToolLoop.Step[A], runner: ToolLoop.Runner^, decider: ToolLoop.Decider):
   import ToolLoop.*
 
   def run(client: ModelClient): Either[Problems, Result[A]] =
@@ -158,6 +158,7 @@ object ToolLoop:
   type Iteration = Iteration.T
   object Iteration extends Newtype[Int, Pure]:
     def none: Iteration = Iteration(0)
+    private[models] def atMost(iteration: Iteration, most: Int): Iteration = carry(unwrap(iteration).min(most).max(0))
     extension (iteration: Iteration)
       private[models] def count: Int = unwrap(iteration)
       def next: Iteration = carry(unwrap(iteration) + 1)

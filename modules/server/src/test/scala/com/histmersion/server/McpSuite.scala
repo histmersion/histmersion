@@ -133,6 +133,8 @@ final class McpSuite extends FunSuite:
         "delete_agent_state",
         "agent_models",
         "set_agent_models",
+        "agent_doctor",
+        "agent_probe",
         "get_source",
         "passages",
         "export_source",
@@ -274,6 +276,7 @@ final class McpSuite extends FunSuite:
         "data_storage",
         "lint",
         "agent_models",
+        "agent_doctor",
         "log"
       )
     )
