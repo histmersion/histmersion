@@ -2,6 +2,7 @@ package com.histmersion
 package domain.automation.goals
 
 import domain.automation.subjects.{Goal, Subject}
+import domain.automation.worklists.QueueItem
 import domain.kernel.creator.Creator
 import domain.kernel.database.{ReadTx, Transactor, WriteTx}
 import domain.kernel.entity.Id
@@ -17,6 +18,8 @@ trait GoalService:
   def labels(uids: Set[Id[Record]]): Either[Problems, Map[Id[Record], Goal.Slug]]
   def snapshot: Either[Problems, GoalService.State]
   def canonical(slug: Goal.Slug): Either[Problems, Goal.Slug]
+  def queueLinks(slug: Goal.Slug): Either[Problems, Vector[QueueItem.Text]]
+  def worklist(items: Vector[QueueItem]): Either[Problems, GoalService.Worklist]
   def put(value: StoredGoal, expected: Option[Bundle.Time])(using Creator): Either[Problems, Unit]
   def imported(value: StoredGoal, expected: Option[Bundle.Time])(using Creator): Either[Problems, Unit]
   def rename(uid: Id[Record], slug: Goal.Slug, at: Bundle.Time)(using Creator): Either[Problems, Unit]
@@ -24,6 +27,31 @@ trait GoalService:
   def delete(uid: Id[Record], expected: Bundle.Time)(using Creator): Either[Problems, Unit]
 
 object GoalService:
+  final case class Label(slug: Goal.Slug, title: Goal.Title)
+  final case class ItemLink(ref: QueueItem.Text, goal: Label)
+  final case class Worklist(labels: Vector[Label], links: Vector[ItemLink])
+
+  object Worklist:
+    def of(state: State, refs: Vector[QueueItem.Text], slugs: Vector[Goal.Slug]): Worklist =
+      val labels = slugs.distinct
+        .sorted(using Goal.Slug.listed)
+        .flatMap(slug => State.located(state, slug).map(goal => Label(slug, goal.goal.title)))
+      val selected = refs.toSet
+      val links = State
+        .listed(state, None)
+        .flatMap(goal =>
+          goal.links.collect {
+            case link if link.kind == Goal.Link.Kind.QueueItem && selected(QueueItem.Text.lift.carried(link.ref)) =>
+              ItemLink(QueueItem.Text.lift.carried(link.ref), Label(goal.goal.slug, goal.goal.title))
+          }
+        )
+      Worklist(labels, ordered(links))
+
+    def ordered(links: Vector[ItemLink]): Vector[ItemLink] =
+      links.sortBy(link => (Goal.Slug.lift.carried(link.ref), Goal.Slug.lift.carried(link.goal.title), link.goal.slug))(
+        using Ordering.Tuple3(using Goal.Slug.listed, Goal.Slug.listed, Goal.Slug.listed)
+      )
+
   private enum Provenance:
     case Local, Carried
   final case class State(goals: Vector[StoredGoal], aliases: Vector[StoredGoal.Alias])
@@ -61,6 +89,8 @@ object GoalService:
 
   trait Repository:
     def labels(uids: Set[Id[Record]])(using ReadTx): Either[Problems, Map[Id[Record], Goal.Slug]]
+    def queueLinks(slug: Goal.Slug)(using ReadTx): Either[Problems, Vector[QueueItem.Text]]
+    def worklist(refs: Vector[QueueItem.Text], slugs: Vector[Goal.Slug])(using ReadTx): Either[Problems, Worklist]
     def snapshot(using ReadTx): Either[Problems, State]
     def put(value: StoredGoal, expected: Option[Bundle.Time])(using WriteTx): Either[Problems, Unit]
     def carried(value: StoredGoal, expected: Option[Bundle.Time])(using WriteTx): Either[Problems, Unit]
@@ -183,6 +213,10 @@ object GoalService:
       transactor.read(repository.labels(uids))
     def snapshot: Either[Problems, State] = transactor.read(repository.snapshot)
     def canonical(slug: Goal.Slug): Either[Problems, Goal.Slug] = snapshot.map(State.canonical(_, slug))
+    def queueLinks(slug: Goal.Slug): Either[Problems, Vector[QueueItem.Text]] =
+      transactor.read(repository.queueLinks(slug))
+    def worklist(items: Vector[QueueItem]): Either[Problems, Worklist] =
+      transactor.read(repository.worklist(items.map(item => QueueItem.Id.written(item.id)), items.flatMap(_.goal)))
     def put(value: StoredGoal, expected: Option[Bundle.Time])(using Creator): Either[Problems, Unit] =
       transactor.write(repository.put(value, expected))
     def imported(value: StoredGoal, expected: Option[Bundle.Time])(using Creator): Either[Problems, Unit] =
@@ -201,6 +235,17 @@ object GoalService:
       )
     def snapshot: Either[Problems, State] = Right(State.ordered(state.get()))
     def canonical(slug: Goal.Slug): Either[Problems, Goal.Slug] = Right(State.canonical(state.get(), slug))
+    def queueLinks(slug: Goal.Slug): Either[Problems, Vector[QueueItem.Text]] = Right(
+      State
+        .located(state.get(), slug)
+        .toVector
+        .flatMap(_.links.collect {
+          case link if link.kind == Goal.Link.Kind.QueueItem => QueueItem.Text.lift.carried(link.ref)
+        })
+        .sortBy(Goal.Slug.lift.carried(_))(using Goal.Slug.listed)
+    )
+    def worklist(items: Vector[QueueItem]): Either[Problems, Worklist] =
+      Right(Worklist.of(state.get(), items.map(item => QueueItem.Id.written(item.id)), items.flatMap(_.goal)))
     def put(value: StoredGoal, expected: Option[Bundle.Time])(using Creator): Either[Problems, Unit] =
       stored(value, expected, Provenance.Local)
     def imported(value: StoredGoal, expected: Option[Bundle.Time])(using Creator): Either[Problems, Unit] =

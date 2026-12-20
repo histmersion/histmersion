@@ -2,17 +2,21 @@ package com.histmersion
 package server
 
 import domain.automation.subjects.Goal
-import domain.automation.worklists.{QueueItem, QueueService}
+import domain.automation.worklists.{QueueFile, QueueItem, QueueService}
 import domain.kernel.creator.Creator
+import domain.kernel.grant.Granted
+import domain.kernel.principal.Principal
 import domain.kernel.problem.Problems
+import kernel.Newtype
 import util.data.exchange.Bundle
 import util.nonempty.NonEmptyVector
 
 import hearth.kindlings.optics.syntax.*
+import io.github.iltotore.iron.constraint.any.Pure
 import munit.FunSuite
 
-abstract class QueueOperationsContract extends FunSuite:
-  import QueueOperationsContract.*
+abstract class QueueServiceContract extends FunSuite:
+  import QueueServiceContract.*
 
   protected def withQueues[A](use: QueueService => A): A
 
@@ -112,7 +116,57 @@ abstract class QueueOperationsContract extends FunSuite:
       assertEquals(ids(QueueItem.Scope.ForJob(QueueItem.Job("run-2"))), Vector(second.id))
     }
 
-object QueueOperationsContract:
+  test("closing twice keeps the first completion, notes leave open work, and every patch advances the revision"):
+    withQueues { queues =>
+      val first = written(queues.addition(adding(QueueItem.List.Tasks, QueueItem.Text("One task")))(using rest))
+      val done = written(queues.patched(first.id, patching(status = Some(QueueItem.Status.Done)))(using rest))
+      val again = written(queues.patched(first.id, patching(status = Some(QueueItem.Status.Done)))(using rest))
+      assertEquals(again.doneAt, done.doneAt)
+      assert(summon[Ordering[Bundle.Time]].gt(done.mark.updated, first.mark.updated))
+      assert(summon[Ordering[Bundle.Time]].gt(again.mark.updated, done.mark.updated))
+      val note = written(queues.patched(first.id, patching(status = Some(QueueItem.Status.Note)))(using rest))
+      assertEquals(note.doneAt, None)
+      assertEquals(note.closedJob, None)
+      assertEquals(
+        written(queues.scoped(QueueItem.List.Tasks, QueueItem.Scope.Listed(QueueItem.Breadth.Open))),
+        Vector.empty
+      )
+      assertEquals(
+        written(queues.scoped(QueueItem.List.Tasks, QueueItem.Scope.ForJob(QueueItem.Job("none")))),
+        Vector.empty
+      )
+      assertEquals(written(queues.listed(QueueItem.List.Tasks)), Vector(note))
+    }
+
+  test("replace is a content fixpoint, merge appends prose and tasks, and another list is untouched"):
+    withQueues { queues =>
+      given Granted.ResearchWrite = Granted.ResearchWrite(Principal.Local)
+      given Creator = rest
+      val text = "# Tasks\n\nPreamble.\n\n---\n\n## Reading\n- [ ] read\n- [x] wrote\n\nProse.\n"
+      val parsed = QueueFile.parsed(QueueItem.List.Tasks, File.text(text))
+      val log = written(queues.addition(adding(QueueItem.List.Log, QueueItem.Text("Keep me"))))
+      val first = written(queues.replace(parsed, QueueFile.Mode.Replace))
+      val canonical = QueueFile.of(QueueItem.List.Tasks, written(queues.listed(QueueItem.List.Tasks))).text
+      val second = written(queues.replace(parsed, QueueFile.Mode.Replace))
+      assertEquals(second.items, first.items)
+      assertEquals(second.notes, first.notes)
+      assertEquals(QueueFile.of(QueueItem.List.Tasks, written(queues.listed(QueueItem.List.Tasks))).text, canonical)
+      val before = written(queues.listed(QueueItem.List.Tasks))
+      val merged = written(queues.replace(parsed, QueueFile.Mode.Merge))
+      assertEquals(merged.replaced, QueueFile.Count(0))
+      val after = written(queues.listed(QueueItem.List.Tasks))
+      assertEquals(after.take(before.size), before)
+      assertEquals(after.drop(before.size).map(_.status), before.map(_.status))
+      assertEquals(after.drop(before.size).map(_.text), before.map(_.text))
+      assertEquals(after.map(_.id).distinct.size, after.size)
+      assertEquals(after.map(_.id), after.map(_.id).sorted)
+      assertEquals(written(queues.listed(QueueItem.List.Log)), Vector(log))
+    }
+
+object QueueServiceContract:
+  private object File extends Newtype[String, Pure]:
+    def text(value: String): QueueFile.Text = QueueFile.Text.lift.carried(carry(value))
+
   def rest: Creator = Creator.Unattributed(Creator.Surface.Rest)
 
   def automated: Creator = Creator.Automated(

@@ -10,7 +10,7 @@ import java.util.Random
 
 import scala.concurrent.duration.Duration
 
-final class PostgresQueueOperationsSuite extends QueueOperationsContract:
+final class PostgresQueueOperationsSuite extends QueueServiceContract:
   override def munitTimeout: Duration = Duration(5, "min")
 
   protected def withQueues[A](use: QueueService => A): A =

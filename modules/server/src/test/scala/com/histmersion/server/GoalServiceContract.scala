@@ -1,19 +1,22 @@
 package com.histmersion
 package server
 
+import api.automation.worklists.{QueueImported, QueueItem as WireItem}
 import domain.automation.goals.{GoalRecordService, GoalService, StoredGoal}
 import domain.automation.subjects.{Goal, Subject}
+import domain.automation.worklists.{QueueControllers, QueueItem, QueueService}
 import domain.kernel.creator.Creator
 import domain.kernel.problem.Problems
 import domain.kernel.time.{Period, Year}
 import kernel.Newtype
 import util.data.exchange.Bundle
 
+import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
 import munit.FunSuite
 
-abstract class GoalRecordContract extends FunSuite:
-  import GoalRecordContract.*
+abstract class GoalServiceContract extends FunSuite:
+  import GoalServiceContract.*
 
   protected def withWorld[A](use: World => A): A
 
@@ -158,8 +161,151 @@ abstract class GoalRecordContract extends FunSuite:
       assertEquals(missing, Vector(GoalRecordService.Refused.Missing(capture).toString))
     }
 
-object GoalRecordContract:
-  final case class World(goals: GoalService, records: GoalRecordService)
+  test("every goal status can be written and patched idempotently without changing its identity"):
+    withWorld { world =>
+      val _ = written(world.records.put(capture, asked)(using rest))
+      val first = stored(world, capture)
+      Goal.Status.values.foreach { status =>
+        val _ = written(world.records.put(capture, putting(status = status))(using cli))
+        val patch = patching().modify(_.status).setTo(Some(status))
+        val _ = written(world.records.patch(capture, patch)(using cli))
+        val once = stored(world, capture)
+        val _ = written(world.records.patch(capture, patch)(using cli))
+        val twice = stored(world, capture)
+        assertEquals(twice, once)
+        assertEquals(twice.goal.status, status)
+        assertEquals(twice.mark.uid, first.mark.uid)
+        assertEquals(twice.mark.creator, first.mark.creator)
+        assertEquals(twice.createdAt, first.createdAt)
+      }
+    }
+
+  test("renaming through an alias composes, can return to an owned alias and never leaves a live slug as an alias"):
+    withWorld { world =>
+      val _ = written(world.records.put(capture, asked)(using rest))
+      val first = stored(world, capture)
+      val _ = written(world.records.rename(slug = capture, to = moved)(using rest))
+      val _ = written(world.records.rename(slug = capture, to = child)(using rest))
+      Vector(capture, moved, child).foreach(slug => assertEquals(written(world.goals.canonical(slug)), child))
+      val _ = written(world.records.rename(slug = moved, to = capture)(using rest))
+      val state = written(world.goals.snapshot)
+      assertEquals(state.goals.map(_.mark.uid), Vector(first.mark.uid))
+      assertEquals(state.aliases.map(_.alias).toSet, Set(moved, child))
+      assert(!state.aliases.exists(alias => state.goals.exists(_.goal.slug == alias.alias)))
+      Vector(capture, moved, child).foreach(slug => assertEquals(written(world.goals.canonical(slug)), capture))
+    }
+
+  test("parent cycles survive reads and renames without recursive alias or parent lookup"):
+    withWorld { world =>
+      val _ = written(world.records.put(capture, asked)(using rest))
+      val _ = written(world.records.put(child, putting(parent = Some(capture)))(using rest))
+      val cycle = patching().modify(_.parent).setTo(Some(child))
+      val _ = written(world.records.patch(capture, cycle)(using rest))
+      val _ = written(world.records.rename(slug = capture, to = moved)(using rest))
+      val state = written(world.goals.snapshot)
+      val parent = stored(world, moved)
+      val kid = stored(world, child)
+      assertEquals(GoalService.State.parent(state, parent), Some(child))
+      assertEquals(GoalService.State.parent(state, kid), Some(moved))
+      assertEquals(GoalService.State.children(state, parent).map(_.goal.slug), Vector(child))
+      assertEquals(GoalService.State.children(state, kid).map(_.goal.slug), Vector(moved))
+    }
+
+  test("a refused period patch preserves all fields and each retained bound is checked"):
+    withWorld { world =>
+      val _ =
+        written(world.records.put(capture, putting(start = Some(year(-1200)), end = Some(year(-1000))))(using rest))
+      val before = stored(world, capture)
+      val invalid = patching(end = Some(year(-1300))).modify(_.title).setTo(Some(Goal.Title("Refused")))
+      assert(world.records.patch(capture, invalid)(using rest).isLeft)
+      assertEquals(stored(world, capture), before)
+      val _ = written(world.records.patch(capture, patching(end = Some(year(-1200))))(using rest))
+      val equal = stored(world, capture)
+      assertEquals(equal.period.flatMap(_.start), Some(year(-1200)))
+      assertEquals(equal.period.flatMap(_.end), Some(year(-1200)))
+    }
+
+  test("worklist goal reads select exact item refs, resolve owned aliases and order tied titles by slug in byte order"):
+    withWorld { world =>
+      val specs = Vector(
+        Goal.Slug("zzm9_z") -> Goal.Title("\uD800\uDC00"),
+        Goal.Slug("zzm9_b") -> Goal.Title("\uE000"),
+        Goal.Slug("zzm9_a") -> Goal.Title("\uE000")
+      )
+      specs.foreach { (slug, title) =>
+        val _ = written(world.records.put(slug, putting(title = title))(using rest))
+        val _ = written(world.records.link(slug, Goal.Link.Kind.QueueItem, Subject("7"), None)(using rest))
+      }
+      val _ = written(world.records.put(capture, asked)(using rest))
+      val _ = written(world.records.link(capture, Goal.Link.Kind.QueueItem, Subject("07"), None)(using rest))
+      val _ = written(world.records.rename(slug = capture, to = moved)(using rest))
+      val state = written(world.goals.snapshot)
+      val expected = GoalService.Worklist.of(state, Vector(QueueItem.Text("7")), Vector(capture))
+      val mark = stored(world, moved).mark
+      val item = QueueItem
+        .added(
+          QueueItem.Id(7),
+          mark,
+          QueueServiceContract
+            .adding(QueueItem.List.Tasks, QueueItem.Text("fixture"))
+            .modify(_.goal)
+            .setTo(Some(capture)),
+          TestComposition.clock
+        )
+        .fold(problems => fail(problems.toString), identity)
+      val found = written(world.goals.worklist(Vector(item)))
+      assertEquals(found, expected)
+      assertEquals(found.links.map(_.goal.slug), Vector(Goal.Slug("zzm9_a"), Goal.Slug("zzm9_b"), Goal.Slug("zzm9_z")))
+      assertEquals(found.labels, Vector(GoalService.Label(capture, Goal.Title("Capture goal"))))
+      assertEquals(written(world.goals.queueLinks(capture)), Vector(QueueItem.Text("07")))
+      assertEquals(written(world.goals.worklist(Vector.empty)), GoalService.Worklist(Vector.empty, Vector.empty))
+    }
+
+  test("the queue listing keeps an item's own goal first and deduplicates linked goals in title order"):
+    withWorld { world =>
+      val _ = written(world.records.put(capture, putting(title = Goal.Title("Own")))(using rest))
+      val _ = written(world.records.put(child, putting(title = Goal.Title("Alpha")))(using rest))
+      val _ = written(world.records.put(moved, putting(title = Goal.Title("Beta")))(using rest))
+      val item = written(
+        world.queues.addition(
+          QueueServiceContract
+            .adding(QueueItem.List.Tasks, QueueItem.Text("fixture"))
+            .modify(_.goal)
+            .setTo(Some(capture))
+        )(using rest)
+      )
+      Vector(moved, capture, child).foreach(slug =>
+        val _ = written(
+          world.records.link(slug, Goal.Link.Kind.QueueItem, Subject.lift.carried(QueueItem.Id.written(item.id)), None)(
+            using rest
+          )
+        )
+      )
+      val controllers = QueueControllers(world.queues, world.goals, QueueControllers.Acquisitions.none)
+      val listing = written(controllers.list(QueueImported.List("tasks"), None, None, None))
+      assertEquals(
+        listing.goals,
+        Vector(
+          WireItem.ItemGoals(
+            WireItem.Id.lift.carried(item.id),
+            Vector(
+              WireItem.GoalRef(WireItem.Goal.lift.carried(capture), WireItem.Title("Own")),
+              WireItem.GoalRef(WireItem.Goal.lift.carried(child), WireItem.Title("Alpha")),
+              WireItem.GoalRef(WireItem.Goal.lift.carried(moved), WireItem.Title("Beta"))
+            )
+          )
+        )
+      )
+      assertEquals(
+        written(
+          controllers.list(QueueImported.List("tasks"), None, Some(WireItem.Goal.lift.carried(child)), None)
+        ).items.map(_.id),
+        Vector(WireItem.Id.lift.carried(item.id))
+      )
+    }
+
+object GoalServiceContract:
+  final case class World(goals: GoalService, records: GoalRecordService, queues: QueueService)
 
   private object Money extends Newtype[BigDecimal, Pure]:
     def budget(raw: BigDecimal): StoredGoal.Budget = StoredGoal.Budget.lift.carried(carry(raw))

@@ -406,7 +406,9 @@ On the `next` server, the work lists' operations read with research-read and wri
 research-write permission. `GET /api/queue/{list}?all&goal&job` (`queue_list`, tasks or log) answers
 `{list, items, checks, goals}`: the open items by id (`all=true` every item and prose block), with
 `goal` the items serving that goal (its own or linked from it, done ones with `all`), with `job` those
-a run or job wrote or ticked off, and for each item the goals it belongs to. `POST /api/queue/{list}`
+a run or job wrote or ticked off, and for each item the goals it belongs to: its own goal first, then
+the linked goals by title in byte order, with slug breaking ties. Goal labels and links are read only
+for the listed items; goal filtering follows a goal's old slug for its links. `POST /api/queue/{list}`
 (`queue_add`, `{text, topic?, status?, reason?, createdAt?, goal?, job?, createdBy?, via?}`) answers the
 item; an addition that names no creator is `manual` on its surface, and a log item given no topic
 joins today's entry (the UTC date). `PATCH /api/queue/items/{id}` (`queue_patch`, `{status?, text?,

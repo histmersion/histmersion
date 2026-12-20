@@ -3,6 +3,7 @@ package domain.automation.goals
 
 import domain.automation.stored.{GoalRecordRow, GoalWatch, WorkProposal}
 import domain.automation.subjects.{Goal, OpenWork, Subject}
+import domain.automation.worklists.QueueItem
 import domain.kernel.creator.Creator
 import domain.kernel.database.{ReadTx, WriteTx}
 import domain.kernel.entity.Id
@@ -22,6 +23,35 @@ import com.github.plokhotnyuk.jsoniter_scala.core.writeToString
 import io.scalaland.chimney.dsl.*
 
 final class PostgresGoalRepository extends GoalService.Repository:
+  def queueLinks(slug: Goal.Slug)(using ReadTx): Either[Problems, Vector[QueueItem.Text]] =
+    sql"""SELECT x.ref FROM goal_links x
+      WHERE x.kind = ${Goal.Link.Kind.QueueItem.wire} AND x.goal_slug = coalesce(
+        (SELECT goal_slug FROM goal_aliases WHERE alias = $slug), $slug)
+      ORDER BY x.ref COLLATE "C"
+      """.query[QueueItem.Text].rows
+
+  def worklist(refs: Vector[QueueItem.Text], slugs: Vector[Goal.Slug])(using
+      ReadTx
+  ): Either[Problems, GoalService.Worklist] =
+    for
+      labels <-
+        if slugs.isEmpty then Right(Vector.empty)
+        else sql"""SELECT asked.slug, g.title FROM unnest($slugs::text[]) AS asked(slug)
+            JOIN goals g ON g.slug = coalesce((SELECT goal_slug FROM goal_aliases WHERE alias = asked.slug), asked.slug)
+            GROUP BY asked.slug, g.title ORDER BY asked.slug COLLATE "C", g.title COLLATE "C"
+            """.query[(Goal.Slug, Goal.Title)].rows.map(_.map(GoalService.Label.apply))
+      links <-
+        if refs.isEmpty then Right(Vector.empty)
+        else
+          sql"""SELECT x.ref, g.slug, g.title FROM goal_links x JOIN goals g ON g.slug = x.goal_slug
+            WHERE x.kind = ${Goal.Link.Kind.QueueItem.wire} AND x.ref = ANY($refs::text[])
+            ORDER BY x.ref COLLATE "C", g.title COLLATE "C", g.slug COLLATE "C"
+            """
+            .query[(QueueItem.Text, Goal.Slug, Goal.Title)]
+            .rows
+            .map(_.map((ref, slug, title) => GoalService.ItemLink(ref, GoalService.Label(slug, title))))
+    yield GoalService.Worklist(labels, links)
+
   def labels(uids: Set[Id[Record]])(using ReadTx): Either[Problems, Map[Id[Record], Goal.Slug]] =
     val selected = uids.toVector.sortWith(_.precedes(_))
     sql"SELECT uid, slug FROM goals WHERE uid = ANY($selected::uuid[]) ORDER BY uid"
