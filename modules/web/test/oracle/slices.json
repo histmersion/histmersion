@@ -1,0 +1,9 @@
+{
+  "S4": {
+    "scenarios": ["windows/graph"],
+    "tests": ["modules/web/test/points.test.mjs"],
+    "budgetPaths": ["modules/web/test/points-budget.mjs"],
+    "budgets": { "hoverPanelMs": 100, "density": "restored live copy, all point layers enabled" },
+    "replay": "notYet: awaits the S2 runner"
+  }
+}

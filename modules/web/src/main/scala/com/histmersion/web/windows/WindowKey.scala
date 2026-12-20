@@ -3,8 +3,12 @@ package web.windows
 
 import api.automation.goals.Goal
 import api.library.Citekey
+import api.library.sources.Source.Title
 import api.research.articles.Slug
+import kernel.Newtype
 import kernel.boundary.dom.DomValue
+
+import io.github.iltotore.iron.constraint.any.Pure
 
 enum WindowKey derives CanEqual:
   case Source(citekey: Citekey)
@@ -67,6 +71,12 @@ enum WindowKey derives CanEqual:
     case Managers      => "Agent managers"
 
 object WindowKey:
+  type Caption = Caption.T
+  object Caption extends Newtype[String, Pure]:
+    def graph(title: Title): Caption =
+      val caption = lift.rewrapped(title)
+      carry(s"Citation graph · ${unwrap(caption)}")
+
   private def written[T](value: T)(using dom: DomValue[T]): String = dom.write(value)
 
   private def subject[T](text: String)(using dom: DomValue[T]): Option[T] =

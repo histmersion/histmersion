@@ -13,12 +13,17 @@ import web.kernel.map.{Camera, Latitude, Longitude, MapColour, MapSurface, Posit
 import web.kernel.markup.Classes
 import web.kernel.request.{Fetcher, Loaded, Request}
 import web.kernel.route.HashState
-import web.windows.UiState
+import web.windows.{UiState, WindowKey}
 
 import com.raquo.laminar.api.L.*
 import org.scalajs.dom.{window, HTMLElement}
 
-final class ExplorePage(hash: HashState[UiState], transport: Fetcher, system: Signal[SystemMotion]):
+final class ExplorePage(
+    hash: HashState[UiState],
+    transport: Fetcher,
+    system: Signal[SystemMotion],
+    open: WindowKey => Unit
+):
   def element(entitlements: Signal[Entitlements]): HtmlElement =
     sectionTag(
       Classes.of(Class.Explore),
@@ -26,12 +31,16 @@ final class ExplorePage(hash: HashState[UiState], transport: Fetcher, system: Si
         .map(held => (held.allowed[Permission.InstanceRead], held.allowed[Permission.CatalogueRead]))
         .distinctBy(pair => (pair._1.isDefined, pair._2.isDefined))
         .map {
-          case (Some(instance), Some(catalogue)) => asking(instance, catalogue)
+          case (Some(instance), Some(catalogue)) => asking(instance, catalogue, entitlements)
           case _ => p(Classes.of(Class.Status, Class.StatusFailed), "Reading the map is not permitted.")
         }
     )
 
-  private def asking(instance: Allowed[Permission.InstanceRead], catalogue: Allowed[Permission.CatalogueRead]) =
+  private def asking(
+      instance: Allowed[Permission.InstanceRead],
+      catalogue: Allowed[Permission.CatalogueRead],
+      entitlements: Signal[Entitlements]
+  ) =
     given Allowed[Permission.InstanceRead] = instance
     val config = Request.of(InstanceOperations, InstanceOperations.Config, transport)
     val status = Request.of(BasemapOperations, BasemapOperations.Status, transport)
@@ -42,8 +51,9 @@ final class ExplorePage(hash: HashState[UiState], transport: Fetcher, system: Si
         .map((ui, basemap) => ui.shown.zip(basemap.shown).toRight(ExplorePage.waiting(ui, basemap)))
         .distinctBy(_.isRight)
         .map {
-          case Right((ui, basemap)) => ExplorePage.Shown(hash, transport, system, ui, basemap)(using catalogue).element
-          case Left(line)           => p(Classes.of(Class.Status), line)
+          case Right((ui, basemap)) =>
+            ExplorePage.Shown(hash, transport, system, ui, basemap, entitlements, open)(using catalogue).element
+          case Left(line) => p(Classes.of(Class.Status), line)
         },
       onMountCallback(_ =>
         config.run(())
@@ -92,13 +102,16 @@ object ExplorePage:
       transport: Fetcher,
       system: Signal[SystemMotion],
       ui: UiConfig,
-      basemap: Basemap.Status
+      basemap: Basemap.Status,
+      entitlements: Signal[Entitlements],
+      open: WindowKey => Unit
   )(using Allowed[Permission.CatalogueRead]):
     private val surface: Var[Option[MapSurface]] = Var(None)
     private val hovered: Var[Option[HoverCard]] = Var(None)
     private val regionsData: Var[Option[String]] = Var(None)
     private val geo = Request.of(PlacesOperations, PlacesOperations.Geo, transport)
     private val regions = Regions(from = ui.time.defaultFrom, to = ui.time.defaultTo)
+    private val points = PointPanel(hash, transport, surface, ui, regions, entitlements, hovered, open)
     private val local = StylePlan.local(basemap)
     private val downloaded = StylePlan.downloaded(basemap)
     private val configured = MapTone.configured(written(ui.tilesTone))
@@ -111,6 +124,7 @@ object ExplorePage:
       div(
         Classes.of(Class.ExploreBody),
         tools,
+        points.tools,
         notice,
         div(
           Classes.of(Class.ExploreMap),
@@ -127,7 +141,8 @@ object ExplorePage:
                 mounted.foreach(_.remove())
             )
           ),
-          card
+          card,
+          points.element
         ),
         surface.signal.combineWith(choice) --> { (held, chosen) =>
           held.foreach(mounted => restyle(mounted, chosen))
