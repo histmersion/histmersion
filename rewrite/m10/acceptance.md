@@ -11,7 +11,7 @@ and required CI; browser-only evidence waits for S2 (owner Q1).
 |---|---|---|---|
 | **S0** | capture of master's page | met (§2, §4) | restored copy named and counted; master's suite pass list; every scenario's requests and accessibility snapshots frozen and hashed in §2; screenshots for the docs; master's budget figures (full speed, CPU ×3) |
 | **S1** | windows and the hash state | in progress (§5) | `Hashed` and window-model laws; jsdom suites of the view; the task bar outside the timeline; the hash reopens the windows; S0's window scenarios replayed (after S2) |
-| **S2** | browser harness and budgets | notYet; waits on Q1 | the replay runner and budgets on next; CI job beside the merge base |
+| **S2** | browser harness and budgets | in review (§7) | the replay runner and budgets on next; CI job beside the merge base |
 | **S3** | map and base maps | notYet | facade without casts; styles, tone, labels, regions, shapes, motion; scenarios and frame budgets |
 | **S4** | point layers and legend | notYet | canvas layers with DOM proxies, tiles, undated hidden in period views (law), legend, media, graph; hover budget |
 | **S5** | filters, timeline, results | notYet | `Filter` laws, paging laws, year bijection, timeline gestures; typing budget |
@@ -179,6 +179,26 @@ The ×3 run's first budget test stops at its first failure, so its later figures
 article) are not recorded. Next has to meet or beat the full-speed column. The ×3 column is the bar where it was
 measured.
 
+**Next's figures** (S2, 2026-12-20): `npm run budgets:local` with `HISTMERSION_PERF_REPORT=1` against next's server on the
+JVM from `m10-s2` (scratch paths), on `histmersion_m10_next_test`, a fresh restore of the same dump with the same counts
+(1 439 sources, 17 554 findings, 1 818 744 places, 4 247 events, 26 681 assets, 14 776 jobs, 1 681 articles), dropped
+afterwards. Parsed by the same `budget-figures.mjs` into `rewrite/m10/budgets-next.json`;
+`scripts/dev/m10/budgets-compare.mjs` puts them beside master's. Next's page is the shell today, so only the shell's figures
+are measured; every other figure is `notYet` until the slice that builds its surface adds its path (§7).
+
+| figure | master, full speed | next, full speed | master, CPU ×3 | next, CPU ×3 |
+|---|---|---|---|---|
+| outcome | 10 passed | 1 passed, 9 `notYet` | 8 passed, 2 failed | 1 passed, 9 `notYet` |
+| first render: FCP · shell (ms) | 512 · — | 224 · 212 | 976 · — | 172 · 180 |
+| first render: map · markers · list (ms) | 536 · 631 · 651 | `notYet` (S3 · S4 · S5) | 1 076 · 1 398 · 1 429 | `notYet` |
+| first render: long tasks · longest (ms) | 2 · 66 | 0 · 0 | 4 · 260 | 0 · 0 |
+| heap after load (MB) · listeners · DOM nodes | 42.4 · 693 · 5 673 | 6.8 · 20 · 53 | not measured | 6.8 · 20 · 53 |
+| hover, typing, article, pan, drag, layers, boundaries, playback, zooms, Library | as above | `notYet` (S3–S6) | as above | `notYet` |
+
+The ×3 run went second, against a warmed server, so its FCP is lower than the full-speed run's. A shell this small isn't
+a comparison with master's full page. The figures say the harness measures next's page the way master's suite measured
+master's.
+
 ## 5. S1: windows and the hash state (branch `m10-s1`)
 
 Recorded with the slice's commits.
@@ -186,3 +206,61 @@ Recorded with the slice's commits.
 ## 6. Owner questions
 
 Q1 (Playwright in next and a CI job), Q2 (the map facade in E-NULL's list), Q3 (the S0 restored copy's name): plan §6.
+
+## 7. S2: browser harness and budgets (branch `m10-s2`)
+
+**The replay** (`modules/web/test/replay.test.mjs`, in `npm run test:browser`, so in CI's `browser` job):
+
+- **Setup.** It makes a fresh `histmersion_browser_replay_test` on the cluster `HISTMERSION_TEST_DB_URL` names. It
+  refuses any name but `*_test`. It starts next's server on the JVM on port 0 (`oracle/server.mjs`: the class path
+  `scripts/dev/m10/classpath.mjs` resolves from sbt's `show server/Runtime/fullClasspath`, every path it writes in a
+  scratch directory, `HOME` included, runtime and agents off).
+- **Seed.** It seeds S0's fixture through next's operations by running S0's own `seed-fixture.mjs` unchanged. Next takes
+  all six of its writes and gives the same item ids.
+- **Walk.** It walks the frozen index in its order, so the seen marks fall as they did on master. A scenario whose slice
+  `modules/web/test/oracle/slices.json` doesn't list as built is `notYet`. So is a built slice's scenario listed there as
+  pending, with its reason.
+- **Compare.** Every other scenario is captured at the three viewports in S0's format (`oracle/capture.mjs`) and compared
+  with the frozen answer (`oracle/answer.mjs`) on three things: the address, the requests (as a set) and the
+  accessibility snapshot (line by line), after both sides are normalised as §2 says. The normalisation covers relative
+  times, byte and file counts, a transient "measuring…" and the database name. Screenshots are not a gate. A difference
+  fails the suite, naming the viewport, the step, the part, and the lines only on one side.
+- **Other modes.** `HISTMERSION_REPLAY_SERVER_URL` with `HISTMERSION_REPLAY_ANSWERS`/`HISTMERSION_REPLAY_ITEMS` replays
+  against a running server instead: the live set, locally (S12). `HISTMERSION_REPLAY_OUT` keeps next's answers.
+  `HISTMERSION_REPLAY_ALL=1` captures the `notYet` scenarios too, so a slice can see where it stands.
+- **When it runs.** With no cluster or class path it skips and says why.
+
+A slice marks itself built in `slices.json` in its own PR. From then its scenarios replay.
+
+**Counts on `m10-s2`** (local, 2026-12-20, against a fresh `*_test` database on 55473): 69 fixture scenarios, **0
+matched, 0 differ, 69 `notYet`**. No slice is built on next yet: S1 and S3 are in review, S5 is in progress. With
+`HISTMERSION_REPLAY_ALL=1` the same run captured all 69 scenarios against next's shell (207 steps, every one settled
+quiet, no page error, no request outside the origin) in 4 min 40 s.
+
+**Laws** (`oracle.test.mjs`, `budget-figures.test.mjs`; no browser, no database):
+
+- every frozen answer matches its SHA-256;
+- the index is exactly the reachable scenarios in `scenarios.json` order;
+- parse then render is the identity on all 69 answers (and on the 74 live ones, checked locally);
+- normalising is idempotent and erases only host- and clock-dependent figures;
+- an answer compared with itself matches, requests compare as a set, and a changed request, address or line is reported
+  where it changed;
+- the slice gating is total and in index order;
+- items fill steps URL-encoded;
+- redaction gives S0's tokens;
+- the harness writes only to `*_test`;
+- every server path is in the scratch directory;
+- the budget suites are master's ten tests by name and order, every master figure has its budget, and master's own
+  figures meet them;
+- every hover and keystroke budget is 100 ms.
+
+**The budgets** (`budgets.test.mjs`, `npm run budgets:local`: full speed, then CPU ×3):
+
+- **The figures.** These are master's ten budget tests with master's limits (`budgets/figures.mjs`). Each figure names
+  the slice that builds its surface: the shell's first paint, long tasks and memory now; map S3; markers, hover, events,
+  zooms S4; list, timeline, typing, playback S5; article and Library S6.
+- **When a slice lands.** A built slice's figure without a measuring path fails the suite, so the slice that lands a
+  surface adds its path.
+- **Where it runs.** Locally only, against `HISTMERSION_BUDGETS_SERVER_URL` (a server on a restored `*_test` copy at live
+  density). In CI it skips and says why.
+- **Results.** Next's figures are in §4.
