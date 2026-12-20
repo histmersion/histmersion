@@ -684,7 +684,7 @@ object Architecture {
         Client,
         Seq("com.histmersion.web"),
         Seq.empty,
-        Seq(L.laminar),
+        Seq(L.laminar, L.optics),
         wireAllowed ++ Seq(L.laminar, L.scalaJsDom)
       )
     ).copy(
