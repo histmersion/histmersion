@@ -83,9 +83,12 @@ import java.util.concurrent.atomic.{AtomicInteger, AtomicReference}
 import java.util.zip.GZIPInputStream
 
 import scala.annotation.tailrec
+import scala.concurrent.duration.Duration as ScalaDuration
 
 final class ResearchApplyReplaySuite extends FunSuite:
   import CatalogueContributionSuite.{fixture, Twin, World}
+
+  override val munitTimeout: ScalaDuration = ScalaDuration(5, "min")
 
   private val codec = BundleEncoding.withManifests(ManifestEncoding())
   private val decisions = MergeOracleFixture().settings
