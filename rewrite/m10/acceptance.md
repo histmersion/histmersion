@@ -299,6 +299,26 @@ when deep; Muted's credit; `MapPrefsLawSuite` with contours in the round-trip an
 with several tile templates; `SettingsContractSuite` with the added key. `PlaceShape` has no suite of its own yet:
 building a `Place.Detail` in a test needs every field (open).
 
+### 6.2 S3 in the browser (branch `m10-s3c`, stacked on `m10-s2`)
+
+- `slices.json` lists S3 as built. Its one frozen scenario, `routes/explore`, is pending with its reason: master's answer
+  also holds the sidebar, results and timeline (S5), the point layers (S4) and the reading marks (S6).
+- Master's Aegean base-map fixture (`modules/web/test/fixtures/basemap/`, master's files unchanged, with their
+  licences) is copied into the replay server's scratch `basemap.dir`, so the map scenarios draw what master's capture
+  drew.
+- The budget paths for S3's figures (`budgets/paths.mjs`): the first render's `mapMs` (the map's first `idle`),
+  `mapPan`, `rangeAreas` (load and a map drag; the timeline drag takes its place with S5), `readableMap`,
+  `physicalMap` (draw, pan, zoom, the names and language options) and their memory figures. The page reports the
+  map's `idle` count and the drawn regions on the map element (`data-map-idle`, `data-drawn-hm-regions-fill`).
+  `budget-paths.test.mjs` holds that every built slice's figure has a path.
+- Two faults the first browser run found and fixed: a style document fetched by MapLibre (`Accept: application/json`)
+  was refused 406 by the asset endpoint, which now offers JSON too; the page's requests now accept any type after JSON,
+  so text answers (the places' GeoJSON) are not refused 406. Toggle buttons show their state with `is-current`.
+- First figures (local, full speed, a fresh `*_test` database with the fixture and no catalogue, so no regions drawn;
+  not live density): first render map 601–619 ms (budget 1 500), map pan input p95 25–30 ms, 0 % dropped; Readable
+  drawn 318–1 224 ms, Physical 407–708 ms (budget 4 000); options input p95 13–19 ms; longest task 0–106 ms warm, 406
+  ms once on a cold tile cache (Readable, budget 200). The budgets at live density and CPU ×3 wait for a restored copy.
+
 ## 7. S2: browser harness and budgets (branch `m10-s2`)
 
 **The replay** (`modules/web/test/replay.test.mjs`, in `npm run test:browser`, so in CI's `browser` job):

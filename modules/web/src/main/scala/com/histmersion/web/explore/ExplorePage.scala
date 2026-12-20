@@ -129,6 +129,7 @@ object ExplorePage:
             onMountUnmountCallbackWithState(
               mount = context =>
                 val mounted = MapSurface.mount(context.thisNode.ref, start(hash.now().map, ui), deepest)
+                mounted.counting(Regions.fill)
                 surface.set(Some(mounted))
                 mounted
               ,
@@ -301,7 +302,7 @@ object ExplorePage:
           button(
             typ := "button",
             Classes.of(Class.Btn, Class.BtnToggle),
-            Classes.when(choice.map(_.names == MapPrefs.Shown.Visible), Class.IsOn),
+            Classes.when(choice.map(_.names == MapPrefs.Shown.Visible), Class.IsCurrent),
             "Place names",
             onClick --> (_ => change(prefs => prefs.showingNames(Shown.flipped(prefs.names))))
           ),
@@ -309,7 +310,7 @@ object ExplorePage:
             typ := "button",
             Classes.of(Class.Btn, Class.BtnToggle),
             Classes.when(online, Class.IsHidden),
-            Classes.when(choice.map(_.seaDepth == MapPrefs.Shown.Visible), Class.IsOn),
+            Classes.when(choice.map(_.seaDepth == MapPrefs.Shown.Visible), Class.IsCurrent),
             "Sea depth",
             onClick --> (_ =>
               change(prefs =>
@@ -325,7 +326,7 @@ object ExplorePage:
             typ := "button",
             Classes.of(Class.Btn, Class.BtnToggle),
             Classes.when(choice.map(_.base != BaseMap.Physical), Class.IsHidden),
-            Classes.when(choice.map(_.contours == MapPrefs.Shown.Visible), Class.IsOn),
+            Classes.when(choice.map(_.contours == MapPrefs.Shown.Visible), Class.IsCurrent),
             "Contours",
             onClick --> (_ => change(prefs => prefs.showingContours(Shown.flipped(prefs.contours))))
           )

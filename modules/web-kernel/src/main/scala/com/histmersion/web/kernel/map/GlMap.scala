@@ -3,7 +3,7 @@ package web.kernel.map
 
 import org.scalajs.dom.HTMLElement
 
-import scala.scalajs.js.{native, Any as JsAny, Function1 as JsFunction1, Object as JsObject, UndefOr}
+import scala.scalajs.js.{native, Any as JsAny, Array as JsArray, Function1 as JsFunction1, Object as JsObject, UndefOr}
 import scala.scalajs.js.annotation.{JSGlobal, JSName}
 
 @native
@@ -23,3 +23,4 @@ class GlMap(val options: GlOptions) extends JsObject:
   def addLayer(layer: JsAny): GlMap = native
   def getLayer(id: String): UndefOr[JsObject] = native
   def getContainer(): HTMLElement = native
+  def queryRenderedFeatures(options: JsAny): JsArray[JsAny] = native
