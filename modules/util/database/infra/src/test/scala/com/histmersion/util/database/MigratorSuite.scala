@@ -34,7 +34,7 @@ final class MigratorSuite extends FunSuite:
     )
 
   test("an empty database applies every indexed migration, and a second start applies nothing"):
-    TestDatabase.scratch("migrate") { settings =>
+    TestDatabase.scratch("migrate", start = TestDatabase.Start.Empty) { settings =>
       TestDatabase.opened(settings, application) { database =>
         assertEquals(database.migrate(), Right(latest))
         val first = applied(database)
@@ -46,7 +46,7 @@ final class MigratorSuite extends FunSuite:
     }
 
   test("the query role is ensured before the chain, as often as asked"):
-    TestDatabase.scratch("role") { settings =>
+    TestDatabase.scratch("role", start = TestDatabase.Start.Empty) { settings =>
       TestDatabase.opened(settings, application) { database =>
         Migrator.ensureQueryRole(database.dataSource)
         Migrator.ensureQueryRole(database.dataSource)
@@ -72,7 +72,7 @@ final class MigratorSuite extends FunSuite:
     }
 
   test("a database whose history stops below V116 is refused, not migrated"):
-    TestDatabase.scratch("behind") { settings =>
+    TestDatabase.scratch("behind", start = TestDatabase.Start.Empty) { settings =>
       TestDatabase.opened(settings, application) { database =>
         val _ = Flyway
           .configure()

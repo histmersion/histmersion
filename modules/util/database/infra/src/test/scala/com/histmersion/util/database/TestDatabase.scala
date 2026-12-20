@@ -9,9 +9,10 @@ import munit.Assertions.fail
 import java.net.URI
 import java.nio.charset.StandardCharsets.UTF_8
 import java.security.MessageDigest
-import java.sql.DriverManager
+import java.sql.{Connection, DriverManager}
 import java.util.{HexFormat, Locale}
 
+import scala.annotation.tailrec
 import scala.io.Source
 
 object TestDatabase:
@@ -160,7 +161,9 @@ object TestDatabase:
       )
     finally connection.close()
 
-  def scratchQuery[A](suite: String, collation: Collation = Collation.Cluster)(use: DatabaseSettings => A): A =
+  def scratchQuery[A](suite: String, collation: Collation = Collation.Cluster, start: Start = Start.Migrated)(
+      use: DatabaseSettings => A
+  ): A =
     val login = s"histmersion_query_${scratchName(suite).stripPrefix("util_database_").stripSuffix("_test")}"
     val connection = DriverManager.getConnection(adminUrl, setting("login"), "")
     try
@@ -177,31 +180,152 @@ object TestDatabase:
       password = queryRole.password,
       limits = queryRole.limits
     )
-    try scratch(suite, query, collation)(use)
+    try scratch(suite, query, collation, start)(use)
     finally execute(s"DROP ROLE IF EXISTS $login")
 
   enum Collation derives CanEqual:
     case Cluster, Linguistic
 
-  def scratch[A](suite: String, query: DatabaseSettings.Query = queryRole, collation: Collation = Collation.Cluster)(
-      use: DatabaseSettings => A
-  ): A =
-    val name = scratchName(suite)
-    execute(s"DROP DATABASE IF EXISTS $name WITH (FORCE)")
-    collation match
-      case Collation.Cluster    => execute(s"CREATE DATABASE $name")
-      case Collation.Linguistic =>
-        execute(s"CREATE DATABASE $name TEMPLATE template0 LOCALE_PROVIDER icu ICU_LOCALE 'en' LOCALE 'C'")
+  enum Start derives CanEqual:
+    case Migrated, Empty
+
+  private val templateLock = 4242117001L
+  private val keptStaleTemplates = 3
+  private val templateAge = "1 hour"
+
+  private def migrationDigest: String =
+    val digest = MessageDigest.getInstance("SHA-256")
+    Migrator.names.foreach { name =>
+      digest.update(name.getBytes(UTF_8))
+      val stream = Option(Migrator.getClass.getClassLoader.getResourceAsStream(s"db/migration/$name"))
+        .getOrElse(fail(s"the indexed migration is missing: $name"))
+      try digest.update(stream.readAllBytes())
+      finally stream.close()
+    }
+    HexFormat.of().formatHex(digest.digest(), 0, 8)
+
+  private[database] def templateName(collation: Collation): String =
+    s"util_database_template_${collation.toString.toLowerCase(Locale.ROOT)}_${migrationDigest}_test"
+
+  private def administered[A](work: Connection => A): A =
+    val connection = DriverManager.getConnection(adminUrl, setting("login"), "")
+    try work(connection)
+    finally connection.close()
+
+  private def run(connection: Connection, statement: String): Unit =
+    val prepared = connection.createStatement()
     try
-      use(
-        DatabaseSettings(
-          url = DatabaseSettings.Url.written(withDatabase(url = adminUrl, database = name)),
-          login = DatabaseSettings.Login.written(setting("login")),
-          password = Secret(DatabaseSettings.Password("")),
-          poolSize = DatabaseSettings.PoolSize(4),
-          instance = Instance.Key(Instance.Key.Space(4242), Instance.Key.Server(1)),
-          lockCheck = DatabaseSettings.LockCheck(30),
-          query = query
-        )
-      )
+      val _ = prepared.execute(statement)
+    finally prepared.close()
+
+  private def names(connection: Connection, query: String, parameter: String): Vector[String] =
+    val statement = connection.prepareStatement(query)
+    try
+      statement.setString(1, parameter)
+      val result = statement.executeQuery()
+      try
+        val found = Vector.newBuilder[String]
+        while result.next() do
+          val _ = found.addOne(result.getString(1))
+        found.result()
+      finally result.close()
+    finally statement.close()
+
+  private def ready(connection: Connection, template: String): Boolean =
+    names(
+      connection,
+      query = s"""SELECT datname FROM pg_database
+                  WHERE datistemplate AND datname = ?
+                    AND shobj_description(oid, 'pg_database')::timestamptz > now() - interval '$templateAge'""",
+      parameter = template
+    ).nonEmpty
+
+  private def created(connection: Connection, name: String, collation: Collation): Unit =
+    collation match
+      case Collation.Cluster    => run(connection, s"CREATE DATABASE $name")
+      case Collation.Linguistic =>
+        run(connection, s"CREATE DATABASE $name TEMPLATE template0 LOCALE_PROVIDER icu ICU_LOCALE 'en' LOCALE 'C'")
+
+  private def built(connection: Connection, template: String, collation: Collation): Unit =
+    names(
+      connection,
+      query = s"""SELECT datname FROM pg_database
+          WHERE datistemplate AND datname LIKE 'util\\_database\\_template\\_%\\_test'
+            AND datname NOT LIKE '%' || ?::text
+          ORDER BY oid DESC OFFSET $keptStaleTemplates""",
+      parameter = s"_${migrationDigest}_test"
+    ).foreach { stale =>
+      run(connection, s"ALTER DATABASE $stale WITH IS_TEMPLATE false")
+      run(connection, s"DROP DATABASE $stale WITH (FORCE)")
+    }
+    if names(
+        connection,
+        query = "SELECT datname FROM pg_database WHERE datistemplate AND datname = ?",
+        parameter = template
+      ).nonEmpty
+    then run(connection, s"ALTER DATABASE $template WITH IS_TEMPLATE false")
+    run(connection, s"DROP DATABASE IF EXISTS $template WITH (FORCE)")
+    created(connection, template, collation)
+    opened(settingsOf(template, queryRole), Instance.Holder("test-database-template"))(
+      _.migrate().fold(problems => fail(s"the template did not migrate: ${problems.toString}"), _ => ())
+    )
+    run(connection, s"ALTER DATABASE $template WITH ALLOW_CONNECTIONS false IS_TEMPLATE true")
+    run(
+      connection,
+      s"DO $$$$ BEGIN EXECUTE format('COMMENT ON DATABASE %I IS %L', '$template', now()::text); END $$$$"
+    )
+
+  private def cloned(connection: Connection, name: String, collation: Collation): Unit =
+    val template = templateName(collation)
+    @tailrec def attempt(left: Int): Unit =
+      run(connection, s"SELECT pg_advisory_lock_shared($templateLock)")
+      val done =
+        try
+          if ready(connection, template) then
+            run(connection, s"CREATE DATABASE $name TEMPLATE $template")
+            true
+          else false
+        finally run(connection, s"SELECT pg_advisory_unlock_shared($templateLock)")
+      if !done then
+        if left == 0 then fail(s"the template $template was dropped before every clone")
+        run(connection, s"SELECT pg_advisory_lock($templateLock)")
+        try if !ready(connection, template) then built(connection, template, collation)
+        finally run(connection, s"SELECT pg_advisory_unlock($templateLock)")
+        attempt(left - 1)
+    attempt(3)
+
+  private def settingsOf(name: String, query: DatabaseSettings.Query): DatabaseSettings =
+    DatabaseSettings(
+      url = DatabaseSettings.Url.written(withDatabase(url = adminUrl, database = name)),
+      login = DatabaseSettings.Login.written(setting("login")),
+      password = Secret(DatabaseSettings.Password("")),
+      poolSize = DatabaseSettings.PoolSize(4),
+      instance = Instance.Key(Instance.Key.Space(4242), Instance.Key.Server(1)),
+      lockCheck = DatabaseSettings.LockCheck(30),
+      query = query
+    )
+
+  def scratch[A](
+      suite: String,
+      query: DatabaseSettings.Query = queryRole,
+      collation: Collation = Collation.Cluster,
+      start: Start = Start.Migrated
+  )(use: DatabaseSettings => A): A =
+    val name = scratchName(suite)
+    administered { connection =>
+      run(connection, s"DROP DATABASE IF EXISTS $name WITH (FORCE)")
+      start match
+        case Start.Migrated => cloned(connection, name, collation)
+        case Start.Empty    => created(connection, name, collation)
+    }
+    try
+      if start == Start.Migrated then reidentified(name)
+      use(settingsOf(name, query))
     finally execute(s"DROP DATABASE IF EXISTS $name WITH (FORCE)")
+
+  private def reidentified(name: String): Unit =
+    val clone = DriverManager.getConnection(withDatabase(url = adminUrl, database = name), setting("login"), "")
+    try
+      run(clone, "SET session_replication_role = replica")
+      run(clone, "UPDATE public.instance SET id = uuidv7(), created_at = now()")
+    finally clone.close()

@@ -19,7 +19,7 @@ final class PostgresSessionSuite extends FunSuite:
   }
 
   test("an empty database opens and migration replaces bootstrap sessions with geometry-ready sessions"):
-    TestDatabase.scratch("session_bootstrap") { settings =>
+    TestDatabase.scratch("session_bootstrap", start = TestDatabase.Start.Empty) { settings =>
       TestDatabase.opened(settings, Instance.Holder("session-bootstrap")) { database =>
         val before = database.transactor
           .read(sql"SELECT pg_backend_pid()".query[Int].rows)
@@ -39,7 +39,7 @@ final class PostgresSessionSuite extends FunSuite:
     }
 
   test("every new physical pool session initializes its visible geometry library"):
-    TestDatabase.scratch("session_created") { settings =>
+    TestDatabase.scratch("session_created", start = TestDatabase.Start.Empty) { settings =>
       TestDatabase.scripted(
         suite = "session_created",
         script = """CREATE TABLE session_calls(pid int PRIMARY KEY);

@@ -9,7 +9,7 @@ import com.augustnagro.magnum.sql
 
 final class PostgresSharedTransactionSuite extends SharedTransactionContract:
   protected def fixture(use: SharedTransactionContract.Fixture => Unit): Unit =
-    TestDatabase.scratch("shared-transactions") { settings =>
+    TestDatabase.scratch("shared-transactions", start = TestDatabase.Start.Empty) { settings =>
       TestDatabase.opened(settings, Instance.Holder("shared-transactions")) { database =>
         val transactor = database.transactor
         assertEquals(
@@ -61,7 +61,7 @@ final class PostgresSharedTransactionSuite extends SharedTransactionContract:
     }
 
   test("a shared read-only scope uses one repeatable-read database snapshot"):
-    TestDatabase.scratch("shared-snapshot-isolation") { settings =>
+    TestDatabase.scratch("shared-snapshot-isolation", start = TestDatabase.Start.Empty) { settings =>
       TestDatabase.opened(settings, Instance.Holder("shared-snapshot-isolation")) { database =>
         val transactor = database.transactor
         val result = transactor.readOnly {

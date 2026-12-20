@@ -32,7 +32,7 @@ final class StoredCreatorColumnSuite extends FunSuite:
         surface = Creator.Part.Unrecorded
       )
     )
-    TestDatabase.scratch("stored_creator_column") { settings =>
+    TestDatabase.scratch("stored_creator_column", start = TestDatabase.Start.Empty) { settings =>
       TestDatabase.opened(settings, Instance.Holder("stored-creator-column")) { database =>
         creators.foreach { creator =>
           val documents = database.transactor
