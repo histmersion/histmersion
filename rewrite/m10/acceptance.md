@@ -16,7 +16,7 @@ and required CI; browser-only evidence waits for S2 (owner Q1).
 | **S4** | point layers and legend | built on `m10-s4` (§8); replay and budgets notYet | canvas layers with DOM proxies, tiles, undated hidden in period views (law), legend, media, graph; hover budget |
 | **S5** | filters, timeline, results | built on `m10-s5` (§9), joined to S3/S4 on `m10-line`; browser replay and typing budget notYet (S2) | `Filter` laws, paging laws, year bijection, timeline gestures; typing budget |
 | **S6** | Library and My library | implemented on `m10-s6`; parity and budgets pending (§10) | every section and window; personal writes on a `*_test` copy; DOI through the existing M4 A2 operation |
-| **S7** | Settings and Setup | notYet | every setting's control, draft/save/restart; wizard jobs; scratch settings file only |
+| **S7** | Settings and Setup | built on `m10-s7` (§11); plugin discovery, browser replay and budgets notYet | every setting's control, draft/save/restart; wizard jobs; scratch settings file only |
 | **S8** | research goals and lists | notYet | goals tree and page, backlog/acquire lists; schedules after M9 S11 |
 | **S9** | activity and item pages | notYet | polled lists, job page, place/event/job pages; runs/managers after M9 S7/S11; counters after M9 S2, seen after M2 |
 | **S10** | research overview, state, decisions, models | notYet; waits on M9 S6–S12 | each view against its M9 operations |
@@ -82,8 +82,8 @@ test passed in that run.
 | `/research/{section}` (Overview, State, Decisions, Goals, Activity, Backlog, Acquire, Models) | S8, S9, S10 | notYet (route exists) |
 | `/research/activity/{tab}` (Everything … Worklog) | S9 | notYet |
 | `/research/goals/{slug}` | S8 | notYet |
-| `/settings/{section}` (General … About) | S7 | notYet (route exists; About shows health and session) |
-| `/setup` | S7 | notYet (route exists) |
+| `/settings/{section}` (General … About) | S7 | built (§11); browser replay notYet |
+| `/setup` | S7 | built (§11); browser replay notYet |
 | `/source/{citekey}` and `/article/{slug}` | S12 | partly (pages served: M3 S9, M5); page script for search-term marking notYet |
 | `/place/{id}`, `/event/{id}`, `/run/{id}`, `/manager/{id}`, `/job/{id}` | S9 | notYet |
 | the hash carries open windows and filters (`UiState`) | S1 (windows), S5 (filters) | built (S1 windows, S5 filter and results tab); browser replay notYet |
@@ -128,8 +128,8 @@ test passed in that run.
 
 | row | slice | state |
 |---|---|---|
-| every setting editable with typed controls, draft, save, restart notice; plugins, keys, Calibre, backups, people, credits, About | S7 | notYet (About: health and session only) |
-| setup wizard with download jobs | S7 | notYet |
+| every setting editable with typed controls, draft, save, restart notice; plugins, keys, Calibre, backups, people, credits, About | S7 | built for server-described fields (§11); undisclosed plugin fields and browser replay notYet |
+| setup wizard with download jobs | S7 | built (§11); browser replay and provider parity notYet |
 
 ### 3.6 Cross-cutting
 
@@ -539,10 +539,75 @@ Commit groups:
 | Build Library and personal workflows (`318d7e5785`, signed) | `web/library` main sources and their eight test suites; `Shell.scala`, `Desk.scala`, `UiState.scala`, `DeskSuite.scala`; `web-kernel` `style.css`; `personal/wire` exposes its existing list codecs so scripted answers use the operation's wire encoding |
 | Register S6 scenarios and record its acceptance evidence | the S6 scenario/budget files and their guide; `oracle/slices.json`; this ledger and `migration.md` |
 
-## 11. Owner questions
+## 11. S7: Settings and Setup (branch `m10-s7`)
+
+Built through the existing wire operations; every field comes from `SettingsOperations.Read`, including unknown
+future settings (Advanced). The section mapping groups server descriptions, never maintains a list of settings.
+
+- `web.settings.Draft` keeps typed field keys and entered text, displays JSON-escaped defaults and values without
+  losing Unicode or escapes, tracks only actual edits and unsets, drops a change when its original value is restored,
+  and writes changes in the server's field order with the settings version. Undo restores all drafts. Locked and
+  environment-only credentials cannot enter its write. A reference is shown and edited as a reference; no secret is
+  disclosed and saves withhold literal-secret consent.
+- Settings uses the server's kinds for flags, numeric text, lists and text/other values. It shows documentation,
+  defaults, environment overrides, locks and restart requirements. Drafts survive section navigation. Save calls
+  `SettingsOperations.Save` with exactly the edited keys and reload enabled; failed saves retain the draft, successful
+  saves reread the description and retain warnings/restart notes. Reload and service restart use their operations.
+  Readers see values without write controls. The browser-key window opens the existing session gate.
+  Advanced searches all non-credential descriptions by key and documentation without replacing the input controls.
+- Plugins shows registration, contributions and problems; Calibre shows its described settings and collections;
+  Backups lists archives with operation-generated download links, starts a backup and follows a running backup with the configured job polling interval;
+  People describes one owner/key (#168); Credits shows dataset attribution and licence links; About adds the build,
+  corpus/job figures and storage report to the existing session/health view and window.
+- Data shows map layers, gazetteer sources, event catalogues, picture providers and storage. Existing operations
+  start map downloads, bundled initialisation, gazetteer fetches, period seeding/fetching, event imports and picture
+  import jobs. Map removal has an explicit confirmation. Jobs started in this page are followed with
+  `JobsOperations.Show`, with Pause/Resume/Cancel writes behind their permission. Polling comes from
+  `/api/config`'s `jobPollMs`; presentation sizes come from CSS tokens.
+- Setup has Welcome, Papers, Maps, Background, Agents, Calibre and Ready steps. Its forms reuse the server
+  descriptions and Draft. Finishing saves the choices and completion before starting selected downloads; skipping
+  saves choices and completion and starts none. A failed save starts no download. The summary and downloads show
+  individual results rather than treating an admitted job as completed.
+  Available map layers, background boundaries/presets and available GVP/NOAA event catalogues are recommended as on
+  master. Background initialisation fetches the server-configured sources. Pictures and additional places remain
+  opt-in; returning to a step preserves a deselected recommendation.
+- `oracle/slices.json` registers S7's eleven proposed scenarios and the budget entry points in
+  `modules/web/test/settings-setup.mjs`. No frozen answer was recorded or changed. Zero frozen answers matched;
+  S0's slice total is unavailable at this base. Live-density browser replays, screenshots and budgets await S0/S2.
+  Native validation is delegated to CI ("CI-proved" once the required job passes); no local native-image build was attempted.
+
+Validation for implementation commit `1c01d7d1ce`: uncached `web/testOnly *` passed 85 tests in 14 suites (the four
+new Settings/Setup suites contribute 25); `web-kernel/testOnly *` passed 21 tests in seven suites;
+`architecture/testOnly *` passed 25 tests in 13 suites, including E-CONCEPT. The new generated laws run 300 cases
+each. `web/compile`, root `Test/compile`, the format check (including its failing canary), the import audit of all
+16 changed Scala files, the budget module's Node syntax check and `gitleaks git --log-opts="origin/next..HEAD"`
+passed. The build logs `fatal: No names found, cannot describe anything.` during its version lookup without failing
+these tasks. All request tests use scripted transports and scratch settings descriptions; this lane does not write
+an installed settings file or use a database. The scratch-file end-to-end browser save still awaits S2.
+
+Remaining operation/description gaps and parity work:
+
+- **M4 plugin discovery:** Save accepts open `histmersion.plugins.<id>.enabled` keys and secret references
+  (`util.settings.Catalogue.opened`, `Write.Edit.judged`); there is no missing write operation. Read describes
+  open plugin fields only once they occur in the file (`config.settings.Layers.opened`). `PluginsReport` gives
+  ids/enabled state/contributions, but no complete setting/credential descriptions. This lane edits described
+  plugin/reference fields and does not invent the rest. M4 must expose the plugin defaults and credential
+  descriptions before a fresh install has every toggle/reference form.
+- **M9 S2 jobs list:** only jobs started in this page are known to the download panel. Recovering all downloads
+  after a reload needs the jobs list; `JobsOperations.Show` alone cannot enumerate them.
+- Master's dataset removal beyond basemaps has no matching operation here. Region-size presets and a place-search
+  map-start chooser remain presentation parity work; the underlying map-start
+  settings are editable from their descriptions. Browser theme/motion controls belong to S3/S12.
+- No intended difference is proposed in migration §6. Do not mark Setup parity met before S0/S2's replays and the
+  missing controls are closed.
+
+## 12. Owner questions
 
 Q1 (Playwright in next and a CI job), Q2 (the map facade in E-NULL's list), Q3 (the S0 restored copy's name): plan §6.
 
 S6: clarify whether Library needs a seen board or seen marks belong only to the existing activity boards. No
 approval is inferred. The earlier DOM date dependency question is withdrawn: the implementation needs no new
 dependency or enforcement change.
+
+S7 question for M4: expose plugin defaults and credential descriptions
+even when the settings file contains no overrides; Save already supports the writes.
