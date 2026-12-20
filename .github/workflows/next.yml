@@ -131,3 +131,33 @@ jobs:
         run: scripts/enforcement/build-canaries.sh
       - name: E-GRAPH admits only setup-scala's global mirror resolvers, nothing else written by hand
         run: scripts/enforcement/tests/egraph-mirror-test.sh
+
+  browser:
+    runs-on: ubuntu-24.04
+    env:
+      CI: "true"
+      BUILDBUDDY_API_KEY: ${{ vars.REMOTE_CACHE == 'on' && secrets.BUILDBUDDY_READ_API_KEY || '' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: kubuszok/github-actions/setup-scala@main
+        with:
+          jvm: temurin:25
+          apps: sbt
+      - name: Playwright at the version package-lock.json pins
+        run: npm ci --no-audit --no-fund --ignore-scripts
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}
+      - name: Chromium and the system libraries it needs
+        run: npx playwright install --with-deps chromium
+      - name: the page linked as the server serves it, and the directory it was written to
+        run: |
+          sbt --server -batch -Dsbt.log.noformat=true "web/fullLinkJS" "show web/Compile/fullLinkJS/scalaJSLinkerOutputDirectory" | tee "$RUNNER_TEMP/link.log"
+          linked=$(grep -o '/[^ ]*' "$RUNNER_TEMP/link.log" | grep -v '\.scala' | while read -r dir; do [ -f "$dir/main.js" ] && echo "$dir"; done | tail -1)
+          test -n "$linked"
+          echo "HISTMERSION_WEB_LINKED=$linked" >> "$GITHUB_ENV"
+      - name: the browser suites and budgets under modules/web/test (a smoke load of the page until M10 S2 adds them)
+        run: npm run test:browser
