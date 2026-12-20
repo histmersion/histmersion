@@ -3,6 +3,7 @@ package web.windows
 
 import api.library.Citekey
 import api.research.articles.Slug
+import web.explore.{MapPrefs, MapPrefsLawSuite}
 import web.kernel.route.Hashed
 
 import munit.FunSuite
@@ -24,7 +25,8 @@ final class UiStateLawSuite extends FunSuite:
     WindowKey.Graph(Citekey("x:y"))
   )
 
-  private val state: Gen[UiState] = Gen.listOf(key).map(keys => UiState(keys.toVector))
+  private val state: Gen[UiState] =
+    Gen.zip(Gen.listOf(key), MapPrefsLawSuite.prefs).map((keys, prefs) => UiState(keys.toVector, prefs))
 
   test("the open windows read back from the address, in order, each once"):
     holds(Prop.forAll(state) { state =>
@@ -35,5 +37,5 @@ final class UiStateLawSuite extends FunSuite:
   test("entries that name no window, and other keys, are dropped"):
     assertEquals(
       hashed.state(Hashed.entries("#open=about&open=nothing&tag=x&open=source%3Asmith2001&open=about")),
-      UiState(Vector(WindowKey.About, WindowKey.Source(Citekey("smith2001"))))
+      UiState(Vector(WindowKey.About, WindowKey.Source(Citekey("smith2001"))), MapPrefs.none)
     )
