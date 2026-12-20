@@ -1,10 +1,12 @@
-package com.histmersion.kernel.boundary.config
+package com.histmersion
+package kernel.boundary.config
 
-import com.histmersion.kernel.boundary.config.NewtypeConfig.given
-import com.histmersion.kernel.boundary.config.Settings.{Hostname, Workers}
-import hearth.kindlings.sconfigderivation.{ConfigDecodingError, ConfigReader}
+import kernel.boundary.config.NewtypeConfig.given
+import kernel.boundary.config.Settings.{Hostname, Workers}
+
+import hearth.kindlings.sconfigderivation.{ConfigDecodingError, ConfigKeyReader, ConfigReader}
 import munit.FunSuite
-import org.ekrich.config.{ConfigValue, ConfigValueFactory}
+import org.ekrich.config.{ConfigFactory, ConfigValue, ConfigValueFactory}
 import org.scalacheck.{Arbitrary, Gen, Prop, Test}
 
 final class NewtypeConfigLawSuite extends FunSuite:
@@ -43,3 +45,22 @@ final class NewtypeConfigLawSuite extends FunSuite:
     ConfigReader[Workers].from(setting("many")) match
       case Left(_: ConfigDecodingError.WrongType) => ()
       case other                                  => fail(other.toString)
+
+  test("a Pure newtype reads every map key its base reads, unchanged"):
+    holds(Prop.forAll(Arbitrary.arbitrary[String]) { raw =>
+      ConfigKeyReader[Hostname].fromKey(raw).toOption ==
+        ConfigKeyReader[String].fromKey(raw).toOption.map(Hostname.lift.carry)
+    })
+
+  test("a constrained newtype reads exactly the map keys its constraint admits"):
+    holds(Prop.forAll(anyLong) { raw =>
+      val read = ConfigKeyReader[Workers].fromKey(raw.toString)
+      Workers.parse(raw) match
+        case Right(workers) => read.toOption.contains(workers)
+        case Left(_)        => read.left.toOption.exists(_.getMessage.contains("Workers"))
+    })
+
+  test("a newtype-keyed map reads each key through the key's newtype"):
+    val read = ConfigReader[Map[Hostname, Workers]].from(ConfigFactory.parseString("alpha = 2, beta = 3").root)
+    assertEquals(read.map(_.size), Right(2))
+    assert(ConfigReader[Map[Workers, Hostname]].from(ConfigFactory.parseString("\"0\" = x").root).isLeft)
