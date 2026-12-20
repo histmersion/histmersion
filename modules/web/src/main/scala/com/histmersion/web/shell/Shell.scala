@@ -14,6 +14,7 @@ import web.kernel.markup.Classes
 import web.kernel.request.{Fetcher, Loaded, PageBuild, Request}
 import web.kernel.route.{HashState, Router}
 import web.library.LibraryPage
+import web.research.{ListState, Research}
 import web.settings.Preferences
 import web.windows.{Desk, UiState, WindowKey}
 
@@ -45,6 +46,8 @@ final class Shell(
     LibraryPage(hash, desk.open, () => router.go(Route.Explore), transport, desk.retitle)
 
   private val settings: Preferences = Preferences(transport, desk.open, router.go)
+
+  private val research: Research = Research(hash, router, desk.open, transport)
 
   private val entitlements: Signal[Entitlements] =
     sessionSeen.signal.map(_.shown.fold(Entitlements.none)(Shell.entitlements))
@@ -129,7 +132,10 @@ final class Shell(
     case Route.Library(section)  => div(child <-- entitlements.map(held => library.element(section, held)))
     case Route.Settings(section) => div(child <-- entitlements.map(settings.element(section, _)))
     case Route.Setup             => div(child <-- entitlements.map(settings.setup))
-    case Route.Research(_)       => placeholder(route)
+    case Route.Research(ResearchSection.Goals | ResearchSection.Backlog | ResearchSection.Acquire) | Route.GoalPage(_) |
+        Route.Worklog =>
+      div(child <-- entitlements.map(held => research.page(route, held)))
+    case Route.Research(_) => placeholder(route)
 
   private def placeholder(route: Route): HtmlElement =
     sectionTag(
@@ -168,8 +174,14 @@ final class Shell(
       })
     case WindowKey.Source(_) | WindowKey.Article(_) | WindowKey.EditSource(_) | WindowKey.Upload | WindowKey.Merge =>
       div(child <-- entitlements.map(held => library.window(key, held)))
-    case WindowKey.Jobs | WindowKey.Acquire | WindowKey.Tasks | WindowKey.Log | WindowKey.Runs | WindowKey.Models |
-        WindowKey.Approvals | WindowKey.Goals | WindowKey.GoalPage(_) | WindowKey.Managers =>
+    case WindowKey.Goals          => div(child <-- entitlements.map(research.goals))
+    case WindowKey.GoalPage(slug) => div(child <-- entitlements.map(held => research.goal(slug, held)))
+    case WindowKey.Tasks          =>
+      div(child <-- entitlements.map(held => research.lists(ListState.Kind.Tasks, held)))
+    case WindowKey.Acquire =>
+      div(child <-- entitlements.map(held => research.lists(ListState.Kind.Acquire, held)))
+    case WindowKey.Log => div(child <-- entitlements.map(held => research.lists(ListState.Kind.Log, held)))
+    case WindowKey.Jobs | WindowKey.Runs | WindowKey.Models | WindowKey.Approvals | WindowKey.Managers =>
       p(Classes.of(Class.Status), "This window is not built yet.")
 
 object Shell:

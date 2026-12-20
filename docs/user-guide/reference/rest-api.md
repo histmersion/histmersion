@@ -4,6 +4,9 @@
     M11 S8 will regenerate this inventory from next's operation registry. Inherited sections below
     may still describe master. Use the running server's OpenAPI description for its actual routes.
 
+On `next`, `GET /api/config` includes `doiResolver`, the existing `histmersion.ui.doi-resolver` setting. The page
+appends a DOI to this prefix when linking a research goal's planned work or an acquisition-list reference.
+
 S9 declares `POST /api/merge/apply` with `bundle`, `planHash` and the same resolution selections
 as planning, plus `GET /api/merge/apply/{job}`. The response carries `job`, `state`, `bundle`,
 `planHash`, `elapsedMs`, optional `result` and `problems`. Admission requires `settings.write`

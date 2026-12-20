@@ -17,7 +17,7 @@ and required CI; browser-only evidence waits for S2 (owner Q1).
 | **S5** | filters, timeline, results | built on `m10-s5` (§9), joined to S3/S4 on `m10-line`; browser replay and typing budget notYet (S2) | `Filter` laws, paging laws, year bijection, timeline gestures; typing budget |
 | **S6** | Library and My library | implemented on `m10-s6`; parity and budgets pending (§10) | every section and window; personal writes on a `*_test` copy; DOI through the existing M4 A2 operation |
 | **S7** | Settings and Setup | built on `m10-s7` (§11); plugin discovery, browser replay and budgets notYet | every setting's control, draft/save/restart; wizard jobs; scratch settings file only |
-| **S8** | research goals and lists | notYet | goals tree and page, backlog/acquire lists; schedules after M9 S11 |
+| **S8** | research goals and lists | notYet; implementation on `m10-s8` blocked by missing optics library (§12); schedules wait for M9 S11 | goals tree and page, backlog/acquire lists; schedules after M9 S11 |
 | **S9** | activity and item pages | notYet | polled lists, job page, place/event/job pages; runs/managers after M9 S7/S11; counters after M9 S2, seen after M2 |
 | **S10** | research overview, state, decisions, models | notYet; waits on M9 S6–S12 | each view against its M9 operations |
 | **S11** | phone and tablet layouts | notYet | layouts and gestures at 390 and 820 px widths |
@@ -81,7 +81,7 @@ test passed in that run.
 | `/library/{section}` (Sources, Articles, Upload, Doi, Merge) | S6 | implemented; replay pending (§10) |
 | `/research/{section}` (Overview, State, Decisions, Goals, Activity, Backlog, Acquire, Models) | S8, S9, S10 | notYet (route exists) |
 | `/research/activity/{tab}` (Everything … Worklog) | S9 | notYet |
-| `/research/goals/{slug}` | S8 | notYet |
+| `/research/goals/{slug}` | S8 | implementation blocked (§12); browser replay notYet |
 | `/settings/{section}` (General … About) | S7 | built (§11); browser replay notYet |
 | `/setup` | S7 | built (§11); browser replay notYet |
 | `/source/{citekey}` and `/article/{slug}` | S12 | partly (pages served: M3 S9, M5); page script for search-term marking notYet |
@@ -120,7 +120,7 @@ test passed in that run.
 |---|---|---|
 | Library › Sources table, Articles, Upload, DOI, Merge | S6 | implemented; replay and budgets pending (§10) |
 | My library: bookmarks, notes, read marks, saved views, item menus | S6 | implemented; replay and budgets pending (§10) |
-| Research › Overview, State, Decisions, Goals, Backlog, Acquire, Models | S8 (Goals, Backlog, Acquire), S10 (rest) | notYet |
+| Research › Overview, State, Decisions, Goals, Backlog, Acquire, Models | S8 (Goals, Backlog, Acquire), S10 (rest) | Goals, Backlog and Acquire implementation blocked (§12); schedules and S10 notYet |
 | Activity tabs; run page; job page | S9 (runs after M9 S7) | notYet |
 | counters and seen marks | S9 (counters after M9 S2, seen after M2) | notYet |
 
@@ -601,7 +601,82 @@ Remaining operation/description gaps and parity work:
 - No intended difference is proposed in migration §6. Do not mark Setup parity met before S0/S2's replays and the
   missing controls are closed.
 
-## 12. Owner questions
+## 12. S8: research goals and lists (branch `m10-s8`, based on S5)
+
+Implementation written, not compiled or proved:
+
+- Research Goals: the slug-ordered, depth-first tree, roots including missing parents, every goal once even with a
+  cycle; every server page is read with `/api/config`'s page size before forming the tree, then More reveals a
+  stable prefix. Goal status badges use the existing light and dark goal tokens. A permitted writer can create a
+  goal with notes and a parent; no plan, seeding or watcher is started implicitly.
+- `/research/goals/{slug}`: question, status, identifier, period, tags, regions, parent, budget and provenance;
+  sub-goals, approved plan and source, article, query and queue-item links. The permitted writer can edit title,
+  question and status, add a typed link and unlink it. Source and article links open their S1 windows; a query
+  updates Explore's filter. Backlog, Acquire and Worklog links carry the goal filter.
+- Backlog, Acquire and Worklog: topics grouped as master (items by id, checkbox groups by first id, worklog groups
+  newest day first); source references, DOI and HTTP links, bold and italic text; goal and job links, reasons,
+  stored acquisition checks, completion dates and recorded provenance. Refresh, Show done, goal and text filters;
+  More uses the configured page size and preserves existing row nodes. An item target includes done rows, reveals
+  enough pages to reach it, highlights it and focuses it. Readers see no write controls. Queue writers can add,
+  edit, complete, reopen and delete backlog items; worklog is append-only. Acquisition additions require the
+  library-write permission; item mutations use QueueOperations' research-write permission.
+- The `goals`, `goal:{slug}`, `tasks`, `acquire` and `log` windows show these same views. Worklog also has the route
+  `/research/activity/worklog`. List choices (`tasksDone`, `acquireDone`, `logDone`, `listGoal`, `listQ`, `item`)
+  share the hash with Explore and the open windows. No local storage, embedded polling interval or list limit.
+
+Build blocker: `web`'s declared libraries in `project/enforcement/Architecture.scala` are `Seq(L.laminar)`, while
+its allowed libraries include optics through `wireAllowed`. The compiled page cannot import Kindlings optics:
+`value optics is not a member of hearth.kindlings` at `Lists.scala:20`, `ListState.scala:10` and `UiState.scala:9`.
+The preceding compile rejects record copies with `[E-COPY] UiState.copy rebuilds a record: update the field through
+a lens` (and the same diagnostic for ListState and Row). The lane stopped rather than rebuilding records by hand
+or changing the build. Proposed prerequisite: an enforcement-only PR from `next` adding `L.optics` to `web`'s
+declared libraries; no allow-list expansion is needed. This brief authorises no such enforcement edit.
+
+Verification (all test runs use `testOnly`, not cached `test`):
+
+| check | result |
+|---|---|
+| `web/testOnly *` | failed before tests: cached `web/Compile/compileIncremental` failure from the missing optics library above; the 10 new law tests and 9 new DOM tests have not run |
+| `web-kernel/testOnly *` | 21 tests in 7 suites passed after installing the checkout's pinned jsdom with `npm ci`; the first attempt failed with `Cannot find module 'jsdom'` |
+| `architecture/testOnly *` | failed before tests: its compile prerequisites encounter the same cached web compilation failure |
+| root `Test/compile` | failed: same cached web compilation failure |
+| `boundary-dom/testOnly *` | 6 tests passed |
+| `util-settings-config/testOnly *UiSuite` | 3 tests passed, including the resolver's bundled value and override |
+| `util-settings-wire/testOnly *` | 3 tests passed |
+| `bash scripts/enforcement/format-check.sh` | passed, including the E-FORMAT canary |
+| import conventions, all changed Scala files | 15 inspected; 0 require changes; direct Scala CLI compiler mode avoids the unavailable Bloop cache directory |
+| `git diff --check` | passed |
+
+The signed checkpoint groups the configuration and DOM support (`DomText.scala`, config `Ui.scala`/`UiSuite.scala`,
+wire `UiConfig.scala`, server `Composition.scala`, REST reference), the research implementation (`GoalTree.scala`,
+`ListPage.scala`, `ListState.scala`, `Lists.scala`, `Research.scala`), shell wiring (`Route.scala`, `Shell.scala`,
+`UiState.scala`), CSS, `ResearchLawSuite.scala`, `ResearchViewSuite.scala` and this ledger/migration record. Its
+subject is `Prepare S8 research views and record the optics prerequisite`. It is a blocked checkpoint, not a
+merge-ready slice; further compiler diagnostics or test failures may remain after the prerequisite lands.
+
+Browser equivalence and budgets remain notYet. There is
+no `oracle/slices.json` or `modules/web/test/` harness in this checkout, so S8 cannot register with S2 here. The
+scenarios to register there (budget path `modules/web/test/`) are:
+
+| scenario | behavior |
+|---|---|
+| `s8-goals-tree` | paged goals, parent/child order, stage badges, goal links and reader permissions |
+| `s8-goal-page` | direct goal route, sub-goals, approved plan, source/article/query links, missing goal |
+| `s8-goal-links` | permitted add/unlink, goal's linked queue item leads to its highlighted row, row links back |
+| `s8-backlog` | topic order, More preserves rows, Show done and filters survive reload, permitted writes |
+| `s8-acquire` | acquisition operation, stored checks and goal links, read-only and writable sessions |
+| `s8-worklog` | newest day first, item links and append-only controls |
+| `s8-research-windows` | all five window keys reload their contents from the hash |
+| `s8-research-failures` | typed refusal, malformed answer and unreachable server in every view |
+
+Still notYet: goal schedules (M9 S11; this branch's `GoalOperations` has no schedule operation and `Goal.View` has
+no schedules); plan/run/approval/manager actions and goal history (M9's operations and S9/S10); acquisition recheck
+actions (no recheck operation in this branch's `AcquisitionOperations`); upload and source-fulfilment flows (S6's
+forms); virtualised long lists (#102); browser replays, screenshots and live-density budgets (S0/S2). Native
+evidence must be CI-proved; it was not run locally. No frozen answer was changed or matched: 0 replayed; S0 has not yet
+provided this slice's total. Proposed differences are in migration §6: hash list targets and cyclic goals.
+
+## 13. Owner questions
 
 Q1 (Playwright in next and a CI job), Q2 (the map facade in E-NULL's list), Q3 (the S0 restored copy's name): plan §6.
 

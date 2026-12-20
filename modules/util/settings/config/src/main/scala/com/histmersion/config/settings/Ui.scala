@@ -31,10 +31,14 @@ final case class Ui(
     tilesTone: Ui.Tone,
     tilesMuted: Ui.Tiles,
     docsUrl: Ui.Docs,
+    doiResolver: Ui.DoiResolver,
     mapStart: Ui.MapStart
 ) derives ConfigReader
 
 object Ui:
+  type DoiResolver = DoiResolver.T
+  object DoiResolver extends Newtype[String, Pure]
+
   final case class Debounce(suggestMs: Millis, searchMs: Millis, reloadMs: Millis, previewMs: Millis)
       derives ConfigReader
 
