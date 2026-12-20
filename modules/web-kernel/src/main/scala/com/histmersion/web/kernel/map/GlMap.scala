@@ -1,0 +1,25 @@
+package com.histmersion
+package web.kernel.map
+
+import org.scalajs.dom.HTMLElement
+
+import scala.scalajs.js.{native, Any as JsAny, Function1 as JsFunction1, Object as JsObject, UndefOr}
+import scala.scalajs.js.annotation.{JSGlobal, JSName}
+
+@native
+@JSGlobal("maplibregl.Map")
+class GlMap(val options: GlOptions) extends JsObject:
+  def on(kind: String, listener: JsFunction1[GlEvent, Unit]): GlMap = native
+  @JSName("on")
+  def onLayer(kind: String, layer: String, listener: JsFunction1[GlEvent, Unit]): GlMap = native
+  def getCenter(): GlLngLat = native
+  def getZoom(): Double = native
+  def easeTo(camera: GlCamera): GlMap = native
+  def resize(): GlMap = native
+  def remove(): Unit = native
+  def setStyle(style: JsAny, options: StyleOptions): GlMap = native
+  def addSource(id: String, source: JsAny): GlMap = native
+  def getSource(id: String): UndefOr[GlSource] = native
+  def addLayer(layer: JsAny): GlMap = native
+  def getLayer(id: String): UndefOr[JsObject] = native
+  def getContainer(): HTMLElement = native
