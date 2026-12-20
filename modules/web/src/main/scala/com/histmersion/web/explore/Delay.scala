@@ -22,8 +22,6 @@ object Delay extends Newtype[Int, Pure]:
 
   def ticking(delay: Delay): EventStream[Int] = EventStream.periodic(unwrap(delay))
 
-  private type WholeSeconds = WholeSeconds.T
-
   private object WholeSeconds extends Newtype[Int, Pure]:
     def millis(interval: UiConfig.Seconds): Int =
       max(1, unwrap(lift.carried[UiConfig.Seconds, Pure](interval))) * 1000

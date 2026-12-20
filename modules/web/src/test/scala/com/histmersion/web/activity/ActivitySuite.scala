@@ -3,6 +3,7 @@ package web.activity
 
 import api.automation.worklists.{QueueImported, QueueItem}
 import api.kernel.{ApiKey, BuildId}
+import api.kernel.creator.Creation
 import api.kernel.operation.Permission
 import api.kernel.time.Year
 import api.log.{LogEvent, LogPage}
@@ -15,8 +16,9 @@ import web.kernel.route.{HashState, Router}
 import web.shell.Route
 import web.windows.UiState
 
-import com.github.plokhotnyuk.jsoniter_scala.core.writeToString
+import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString}
 import com.raquo.laminar.api.L.*
+import hearth.kindlings.optics.syntax.*
 import munit.FunSuite
 import org.scalajs.dom.{document, window, Element, Event, HTMLElement, HTMLInputElement, HTMLTextAreaElement}
 
@@ -45,67 +47,97 @@ final class ActivitySuite extends FunSuite:
   private val reader = Entitlements.of(Vector(Permission.Name("settings.read"), Permission.Name("research.read")))
 
   test("the activity list pages with the configured size, pauses refresh on older pages and resumes after Clear"):
-    var calls = Vector.empty[Call]
+    val calls = Var(Vector.empty[Call])
     val tick = new EventBus[Unit]
-    val transport = Fetcher.scripted { call =>
-      calls = calls :+ call
-      val body = if call.segments == Vector("api", "config") then writeToString(ActivitySuite.config)
-      else if call.query.contains("before" -> "older") then
-        writeToString(LogPage(Vector(ActivitySuite.event("b")), None, LogPage.Origin.Database))
-      else
-        writeToString(LogPage(Vector(ActivitySuite.event("a")), Some(LogPage.Cursor("older")), LogPage.Origin.Database))
-      Fetcher.Answer.Answered(200, body)
-    }
+    val first =
+      writeToString(LogPage(Vector(ActivitySuite.event("a")), Some(LogPage.Cursor("older")), LogPage.Origin.Database))
+    val olderPage = writeToString(LogPage(Vector(ActivitySuite.event("b")), None, LogPage.Origin.Database))
+    val transport = new Fetcher:
+      def open(key: ApiKey): EventStream[Fetcher.Answer] = EventStream.empty
+      def send(call: Call): EventStream[Fetcher.Answer] =
+        calls.update(_ :+ call)
+        val body = if call.segments == Vector("api", "config") then writeToString(ActivitySuite.config)
+        else if call.query.contains("before" -> "older") then olderPage
+        else first
+        EventStream.fromValue(Fetcher.Answer.Answered(200, body))
     mounted(ActivityTab.Everything, transport, tick, reader) { container =>
       assert(container.textContent.contains("MCP tool a"), container.textContent)
-      assert(calls.exists(_.query.contains("limit" -> "7")))
-      val before = calls.size
+      assert(calls.now().exists(_.query.contains("limit" -> "7")))
+      val before = calls.now().size
       tick.emit(())
-      assertEquals(calls.size, before + 1)
+      assertEquals(calls.now().size, before + 1)
       click(container, "Show older")
       assert(container.textContent.contains("MCP tool b"), container.textContent)
       assertEquals(container.querySelectorAll(".activity-row").length, 2)
-      val older = calls.size
+      val older = calls.now().size
       tick.emit(())
-      assertEquals(calls.size, older)
+      assertEquals(calls.now().size, older)
       click(container, "Clear")
-      val cleared = calls.size
+      val cleared = calls.now().size
       tick.emit(())
-      assertEquals(calls.size, cleared + 1)
+      assertEquals(calls.now().size, cleared + 1)
       assertEquals(container.querySelectorAll(".activity-row").length, 1)
     }
-    val unmounted = calls.size
+    val unmounted = calls.now().size
     tick.emit(())
-    assertEquals(calls.size, unmounted)
+    assertEquals(calls.now().size, unmounted)
 
   test("Problems selects the structured problem kind and shows the file fallback"):
-    var calls = Vector.empty[Call]
-    val transport = Fetcher.scripted { call =>
-      calls = calls :+ call
-      Fetcher.Answer.Answered(
-        200,
-        if call.segments == Vector("api", "config") then writeToString(ActivitySuite.config)
-        else writeToString(LogPage(Vector.empty, None, LogPage.Origin.File))
-      )
-    }
+    val calls = Var(Vector.empty[Call])
+    val transport = new Fetcher:
+      def open(key: ApiKey): EventStream[Fetcher.Answer] = EventStream.empty
+      def send(call: Call): EventStream[Fetcher.Answer] =
+        calls.update(_ :+ call)
+        EventStream.fromValue(
+          Fetcher.Answer.Answered(
+            200,
+            if call.segments == Vector("api", "config") then writeToString(ActivitySuite.config)
+            else writeToString(LogPage(Vector.empty, None, LogPage.Origin.File))
+          )
+        )
     mounted(ActivityTab.Problems, transport, new EventBus[Unit], reader) { container =>
-      assert(calls.exists(_.query.contains("kind" -> "ProblemRaised")))
+      assert(calls.now().exists(_.query.contains("kind" -> "ProblemRaised")))
       assert(container.textContent.contains("Read from the log file"), container.textContent)
     }
 
-  test("a reader without log permission sends no log request, and the missing jobs tab does not invent an operation"):
-    var calls = Vector.empty[Call]
-    val transport = Fetcher.scripted { call =>
-      calls = calls :+ call
-      Fetcher.Answer.Answered(200, writeToString(ActivitySuite.config))
+  test("a problem opens its trace context through the shared hash and log request"):
+    val calls = Var(Vector.empty[Call])
+    val event = ActivitySuite
+      .event("problem")
+      .modify(_.what)
+      .setTo(LogEvent.What.ProblemRaised(Some(LogEvent.ProblemId("problem one")), LogEvent.ProblemCase("Unavailable")))
+    val transport = new Fetcher:
+      def open(key: ApiKey): EventStream[Fetcher.Answer] = EventStream.empty
+      def send(call: Call): EventStream[Fetcher.Answer] =
+        calls.update(_ :+ call)
+        EventStream.fromValue(
+          Fetcher.Answer.Answered(
+            200,
+            if call.segments == Vector("api", "config") then writeToString(ActivitySuite.config)
+            else writeToString(LogPage(Vector(event), None, LogPage.Origin.Database))
+          )
+        )
+    mounted(ActivityTab.Everything, transport, new EventBus[Unit], reader) { container =>
+      click(container, "Problem context")
+      assertEquals(calls.now().last.query.filter(_._1 == "problem"), Vector("problem" -> "problem one"))
+      assert(!calls.now().last.query.exists(_._1 == "kind"))
+      assert(window.location.hash.contains("logProblem=problem%20one"), window.location.hash)
     }
+
+  test("a reader without log permission sends no log request, and the missing jobs tab does not invent an operation"):
+    val calls = Var(Vector.empty[Call])
+    val transport = new Fetcher:
+      def open(key: ApiKey): EventStream[Fetcher.Answer] = EventStream.empty
+      def send(call: Call): EventStream[Fetcher.Answer] =
+        calls.update(_ :+ call)
+        EventStream.fromValue(Fetcher.Answer.Answered(200, writeToString(ActivitySuite.config)))
     mounted(ActivityTab.Everything, transport, new EventBus[Unit], Entitlements.none) { container =>
       assert(container.textContent.contains("not permitted"), container.textContent)
     }
     mounted(ActivityTab.JobList, transport, new EventBus[Unit], reader) { container =>
       assert(container.textContent.contains("not available yet"))
     }
-    assert(calls.forall(_.segments == Vector("api", "config")))
+    assert(calls.now().forall(_.segments == Vector("api", "config")))
 
   test("changing a filter supersedes a pending page; a delayed old answer cannot replace it"):
     val old = new EventBus[Fetcher.Answer]
@@ -137,35 +169,39 @@ final class ActivitySuite extends FunSuite:
     }
 
   test("the worklog is grouped by day, polls only while mounted and hides the add form from readers"):
-    var reads = 0
+    val reads = Var(0)
     val ticks = new EventBus[Unit]
-    val transport = Fetcher.scripted { call =>
-      if call.segments == Vector("api", "config") then Fetcher.Answer.Answered(200, writeToString(ActivitySuite.config))
-      else
-        reads += 1
-        Fetcher.Answer.Answered(200, writeToString(ActivitySuite.worklog))
-    }
+    val transport = new Fetcher:
+      def open(key: ApiKey): EventStream[Fetcher.Answer] = EventStream.empty
+      def send(call: Call): EventStream[Fetcher.Answer] =
+        val body = if call.segments == Vector("api", "config") then writeToString(ActivitySuite.config)
+        else
+          reads.update(_ + 1)
+          writeToString(ActivitySuite.worklog)
+        EventStream.fromValue(Fetcher.Answer.Answered(200, body))
     mounted(ActivityTab.Worklog, transport, ticks, reader) { container =>
       val headings = container.querySelectorAll("h2")
       assertEquals(Vector.tabulate(headings.length)(headings(_).textContent), Vector("2026-12-20", "2026-12-19"))
       assertEquals(container.querySelectorAll("textarea").length, 0)
-      val before = reads
+      val before = reads.now()
       ticks.emit(())
-      assertEquals(reads, before + 1)
+      assertEquals(reads.now(), before + 1)
     }
-    val stopped = reads
+    val stopped = reads.now()
     ticks.emit(())
-    assertEquals(reads, stopped)
+    assertEquals(reads.now(), stopped)
 
   test("only a writer can append to the worklog; a successful append reloads it and clears the entry"):
-    var writes = Vector.empty[Call]
-    val transport = Fetcher.scripted { call =>
-      if call.segments == Vector("api", "config") then Fetcher.Answer.Answered(200, writeToString(ActivitySuite.config))
-      else if call.body.nonEmpty then
-        writes = writes :+ call
-        Fetcher.Answer.Answered(200, writeToString(ActivitySuite.worklog.items.head))
-      else Fetcher.Answer.Answered(200, writeToString(ActivitySuite.worklog))
-    }
+    val writes = Var(Vector.empty[Call])
+    val transport = new Fetcher:
+      def open(key: ApiKey): EventStream[Fetcher.Answer] = EventStream.empty
+      def send(call: Call): EventStream[Fetcher.Answer] =
+        val body = if call.segments == Vector("api", "config") then writeToString(ActivitySuite.config)
+        else if call.body.nonEmpty then
+          writes.update(_ :+ call)
+          writeToString(ActivitySuite.worklog.items.head)
+        else writeToString(ActivitySuite.worklog)
+        EventStream.fromValue(Fetcher.Answer.Answered(200, body))
     val writer = Entitlements.of(Vector(Permission.Name("research.read"), Permission.Name("research.write")))
     mounted(ActivityTab.Worklog, transport, new EventBus[Unit], writer) { container =>
       container.querySelector("textarea") match
@@ -174,9 +210,10 @@ final class ActivitySuite extends FunSuite:
           val _ = area.dispatchEvent(new Event("input"))
         case _ => fail("no entry field")
       val _ = container.querySelector("form").dispatchEvent(new Event("submit"))
-      assertEquals(writes.size, 1)
-      assertEquals(writes.head.segments, Vector("api", "queue", "log"))
-      assert(writes.head.body.exists(_.contains("A new entry")))
+      assertEquals(writes.now().size, 1)
+      assertEquals(writes.now().head.segments, Vector("api", "queue", "log"))
+      assert(writes.now().head.body.exists(_.contains("A new entry")))
+      assertEquals(writes.now().head.body.map(readFromString[QueueItem.Add](_)).flatMap(_.via), Some(Creation.Via.Web))
       container.querySelector("textarea") match
         case area: HTMLTextAreaElement => assertEquals(area.value, "")
         case _                         => fail("no entry field after adding")

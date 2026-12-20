@@ -1,18 +1,21 @@
 package com.histmersion
 package web.items
 
+import api.catalogue.events.Event
+import api.catalogue.pictures.CardPicture
 import api.catalogue.places.Place
 import api.jobs.JobInfo
+import api.kernel.ApiKey
 import api.kernel.operation.Permission
 import api.kernel.time.Year
 import web.activity.ActivitySuite
 import web.kernel.entitlement.Entitlements
 import web.kernel.request.{Call, Fetcher}
 
-import com.github.plokhotnyuk.jsoniter_scala.core.writeToString
+import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString}
 import com.raquo.laminar.api.L.*
 import munit.FunSuite
-import org.scalajs.dom.{document, Element}
+import org.scalajs.dom.{document, Element, HTMLElement}
 
 final class ItemPageSuite extends FunSuite:
   private def mounted(element: HtmlElement)(run: Element => Unit): Unit =
@@ -41,29 +44,33 @@ final class ItemPageSuite extends FunSuite:
   test(
     "a job page reads its encoded id, displays progress and source, polls while mounted and hides write controls from readers"
   ):
-    var calls = Vector.empty[Call]
+    val calls = Var(Vector.empty[Call])
     val ticks = new EventBus[Unit]
-    val transport = Fetcher.scripted { call =>
-      calls = calls :+ call
-      Fetcher.Answer.Answered(
-        200,
-        if call.segments == Vector("api", "config") then writeToString(ActivitySuite.config)
-        else writeToString(job(JobInfo.Status.Running))
-      )
-    }
+    val running = writeToString(job(JobInfo.Status.Running))
+    val transport = new Fetcher:
+      def open(key: ApiKey): EventStream[Fetcher.Answer] = EventStream.empty
+      def send(call: Call): EventStream[Fetcher.Answer] =
+        calls.update(_ :+ call)
+        EventStream.fromValue(
+          Fetcher.Answer.Answered(
+            200,
+            if call.segments == Vector("api", "config") then writeToString(ActivitySuite.config)
+            else running
+          )
+        )
     val reader = Entitlements.of(Vector(Permission.Name("instance.read")))
     mounted(ItemPage(reader, transport, _ => ticks.events).job(JobInfo.Id("job one"))) { container =>
       assert(container.textContent.contains("Imported reference data"), container.textContent)
       assertEquals(container.querySelector("a[href^='/source/']").getAttribute("href"), "/source/source%26one")
-      assert(calls.exists(_.path == "/api/jobs/job%20one"))
+      assert(calls.now().exists(_.path == "/api/jobs/job%20one"))
       assertEquals(container.querySelectorAll("button").length, 0)
-      val before = calls.size
+      val before = calls.now().size
       ticks.emit(())
-      assertEquals(calls.size, before + 1)
+      assertEquals(calls.now().size, before + 1)
     }
-    val stopped = calls.size
+    val stopped = calls.now().size
     ticks.emit(())
-    assertEquals(calls.size, stopped)
+    assertEquals(calls.now().size, stopped)
 
   test("terminal and unknown states have no controls; running, paused and queued states offer only their actions"):
     assertEquals(ItemPage.actions(JobInfo.Status.Running), Vector(ItemPage.Action.Pause, ItemPage.Action.Cancel))
@@ -73,13 +80,131 @@ final class ItemPageSuite extends FunSuite:
       status => assertEquals(ItemPage.actions(status), Vector.empty)
     )
 
+  test("a writer can pause and resume a job; a refused control keeps its reason visible"):
+    val status = Var(JobInfo.Status.Running)
+    val controls = Var(Vector.empty[String])
+    val running = writeToString(job(JobInfo.Status.Running))
+    val paused = writeToString(job(JobInfo.Status.Paused))
+    val transport = new Fetcher:
+      def open(key: ApiKey): EventStream[Fetcher.Answer] = EventStream.empty
+      def send(call: Call): EventStream[Fetcher.Answer] = EventStream.fromValue {
+        if call.segments == Vector("api", "config") then
+          Fetcher.Answer.Answered(200, writeToString(ActivitySuite.config))
+        else if call.segments.lastOption.contains("cancel") then
+          controls.update(_ :+ "cancel")
+          Fetcher.Answer.Answered(
+            409,
+            """{"outcome":"Conflict","problems":[{"group":"jobs","case":"CannotStop","text":"This job cannot be stopped"}]}"""
+          )
+        else
+          call.segments.lastOption match
+            case Some("pause")  => status.set(JobInfo.Status.Paused); controls.update(_ :+ "pause")
+            case Some("resume") => status.set(JobInfo.Status.Running); controls.update(_ :+ "resume")
+            case _              => ()
+          Fetcher.Answer.Answered(200, if status.now() == JobInfo.Status.Paused then paused else running)
+      }
+    val writer = Entitlements.of(Vector(Permission.Name("instance.read"), Permission.Name("settings.write")))
+    mounted(ItemPage(writer, transport, _ => EventStream.empty).job(JobInfo.Id("job one"))) { container =>
+      def click(label: String): Unit =
+        val buttons = container.querySelectorAll("button")
+        Vector.tabulate(buttons.length)(buttons(_)).find(_.textContent == label) match
+          case Some(button: HTMLElement) => button.click()
+          case _                         => fail(s"no button: $label")
+      click("Pause")
+      assert(container.textContent.contains("Resume"), container.textContent)
+      click("Resume")
+      assert(container.textContent.contains("Pause"), container.textContent)
+      click("Cancel")
+      assert(container.textContent.contains("This job cannot be stopped"), container.textContent)
+      assertEquals(controls.now(), Vector("pause", "resume", "cancel"))
+    }
+
+  test("an event page loads its encoded id, links evidence and hierarchy, and credits its picture"):
+    val event = Event.Summary(
+      id = Event.Id("event one"),
+      label = Event.Label("<script>eruption</script>"),
+      kind = Event.Kind("eruption"),
+      timeSpan =
+        Event.TimeSpan(notBefore = Some(Year(79L)), beginBy = None, endFrom = None, notAfter = Some(Year(79L))),
+      historicity = Event.Historicity("historical"),
+      placeId = Some(Place.Id("place one")),
+      parentId = None,
+      description = Some(Event.Description("A recorded eruption")),
+      citekey = None,
+      scale = Event.Scale("local"),
+      scaleStated = Event.ScaleStated(literal = true),
+      tier = Event.Tier("attested"),
+      precision = Event.Precision("exact"),
+      central = None,
+      plusMinus = None,
+      datingMethod = None
+    )
+    val picture = readFromString[CardPicture](
+      """{"uid":"00000000-0000-0000-0000-000000000001","role":"image","url":"/media/one","credit":"Museum","license":"CC BY","licenseUrl":"https://example.test/license","sourceUrl":"https://example.test/picture"}"""
+    )
+    val detail = Event.Entry(
+      event = event,
+      geometry = None,
+      parent = Some(event),
+      children = Vector.empty,
+      datings = Vector.empty,
+      edges = Vector.empty,
+      participants = Vector.empty,
+      wikidata = None,
+      media = Vector(picture),
+      tier = Event.Tier("attested"),
+      names = Vector.empty,
+      catalogue = Vector.empty,
+      sources = Vector(
+        Event.SourceRef(
+          Event.Citekey("source&one"),
+          Some(Event.SourceRefTitle("A source")),
+          None,
+          Event.Via("attested"),
+          Some(Event.Quote("<b>quoted</b>"))
+        )
+      ),
+      findings = Vector.empty,
+      articles = Vector(
+        Event.Article(Event.ArticleSlug("article one"), Event.ArticleTitle("An article"), Event.Citekey("source&one"))
+      ),
+      candidates = Vector.empty,
+      leads = Vector.empty,
+      corrections = Vector.empty,
+      creator = None,
+      createdAt = None
+    )
+    val calls = Var(Vector.empty[Call])
+    val transport = new Fetcher:
+      def open(key: ApiKey): EventStream[Fetcher.Answer] = EventStream.empty
+      def send(call: Call): EventStream[Fetcher.Answer] =
+        calls.update(_ :+ call)
+        EventStream.fromValue(Fetcher.Answer.Answered(200, writeToString(detail)))
+    val reader = Entitlements.of(Vector(Permission.Name("catalogue.read")))
+    mounted(ItemPage(reader, transport).event(event.id)) { container =>
+      assertEquals(calls.now().map(_.path), Vector("/api/events/event%20one"))
+      assertEquals(container.querySelector("h1").textContent, "<script>eruption</script>")
+      assertEquals(container.querySelectorAll("script, b").length, 0)
+      Vector("/place/place%20one", "/event/event%20one", "/source/source%26one", "/article/article%20one").foreach(
+        path => assert(container.querySelector(s"a[href='$path']") != null, path)
+      )
+      assertEquals(container.querySelector("img").getAttribute("alt"), "Museum")
+      assert(container.textContent.contains("CC BY"), container.textContent)
+      assert(!container.textContent.contains("Sub-events"), container.textContent)
+      assert(!container.textContent.contains("Unconfirmed"), container.textContent)
+    }
+
   test("item details need their read permission before making any request"):
-    var calls = Vector.empty[Call]
-    val transport = Fetcher.scripted { call => calls = calls :+ call; Fetcher.Answer.Unreachable }
+    val calls = Var(Vector.empty[Call])
+    val transport = new Fetcher:
+      def open(key: ApiKey): EventStream[Fetcher.Answer] = EventStream.empty
+      def send(call: Call): EventStream[Fetcher.Answer] =
+        calls.update(_ :+ call)
+        EventStream.fromValue(Fetcher.Answer.Unreachable)
     val page = ItemPage(Entitlements.none, transport)
-    Vector(page.place(Place.Id("a")), page.event(api.catalogue.events.Event.Id("b")), page.job(JobInfo.Id("c")))
+    Vector(page.place(Place.Id("a")), page.event(Event.Id("b")), page.job(JobInfo.Id("c")))
       .foreach(element => mounted(element)(container => assert(container.textContent.contains("not permitted"))))
-    assertEquals(calls, Vector.empty)
+    assertEquals(calls.now(), Vector.empty)
 
   test("a missing item and an unreachable server remain readable failures"):
     val held = Entitlements.of(Vector(Permission.Name("catalogue.read")))
@@ -89,7 +214,7 @@ final class ItemPageSuite extends FunSuite:
         """{"outcome":"NotFound","problems":[{"group":"catalogue","case":"Missing","text":"No such event"}]}"""
       )
     )
-    mounted(ItemPage(held, missing).event(api.catalogue.events.Event.Id("missing"))) { container =>
+    mounted(ItemPage(held, missing).event(Event.Id("missing"))) { container =>
       assert(container.textContent.contains("No such event"), container.textContent)
     }
     mounted(ItemPage(held, Fetcher.scripted(_ => Fetcher.Answer.Unreachable)).place(Place.Id("offline"))) { container =>
@@ -98,16 +223,16 @@ final class ItemPageSuite extends FunSuite:
 
   test("place cards show provenance, counts, hierarchy and text without treating data as HTML"):
     val summary = Place.Summary(
-      Place.Id("place"),
-      Place.Label("<script>unsafe</script>"),
-      Place.Kind("settlement"),
-      Some(Year(-1200L)),
-      Some(Year(-1100L)),
-      Some(Place.Source("catalogue")),
-      Place.Names("Ancient name"),
-      Place.Contested(literal = true),
-      Place.Dating.Stated,
-      None
+      id = Place.Id("place"),
+      label = Place.Label("<script>unsafe</script>"),
+      kind = Place.Kind("settlement"),
+      periodStart = Some(Year(-1200L)),
+      periodEnd = Some(Year(-1100L)),
+      source = Some(Place.Source("catalogue")),
+      names = Place.Names("Ancient name"),
+      contested = Place.Contested(literal = true),
+      dating = Place.Dating.Stated,
+      importSource = None
     )
     val detail = Place.Detail(
       place = summary,
