@@ -19,6 +19,8 @@ not proof that an installed next bundle works.
 | S7 smoke beside the live install | notYet | isolated next bundle native/JVM smoke, preserved existing install/service/config, recorded cleanup |
 | S8 generated references | notYet | registry coverage/determinism/stale-page tests and current generated pages |
 | S9 docs site | site/audit built; release closure pending | strict rendered-target checker and full master accounting in §7; S8 generated references, final M9 examples, S3–S7 release commands and M10 screenshots remain |
+| S8 generated references | met locally against landed catalogues; §7 | regenerate against M9's completed registry, as plan §2 requires |
+| S9 docs site | notYet | strict link/anchor build, full page inventory, M10 screenshots and current examples |
 | S10 tooling/CI/handoff | tooling and handoff implemented; final release closure notYet | local evidence in §5; S8 generators, S6 complete bundle, exact-head CI/platform evidence and the M12 rehearsal record remain open |
 
 ## 2. Inventory ledger
@@ -75,7 +77,7 @@ of S1 alone. Slices can start as listed in plan §2; final M9-dependent evidence
 | articles: compile/review, writing by hand, goals, autopilot, approvals | S9/M5/M9 | notYet; actual goal/approval/provider semantics and screenshots |
 | how-to: access, AI providers, backups/bundles, base maps, Calibre, credentials, offline, open access and open data | S9 | notYet; examples agree with S4–S7 and M1–M9 accepted behavior |
 | plugins: installing/developing | S4/S9 | notYet; tested template/repo/relink instructions and current capture-checked SPI |
-| reference: generated CLI, REST index, MCP, config, lint, skills, troubleshooting | S8/S9 | notYet; registry/settings/role coverage and determinism/stale-output checks, prose links validated |
+| reference: generated CLI, REST index, MCP, config, lint, skills, troubleshooting | S8/S9 | generated CLI/REST/MCP/config and role/tool tables met locally in §7; S9's lint/skills/troubleshooting and prose audit notYet |
 | contributing: architecture/docs/native-image; ai-assistant, legal, responsible-use, llms.txt | S9 | notYet; full page inventory, license text, next commands and links |
 | screenshots; `just docs-build` checks every link | S9/M10 S12 | notYet; current phone/tablet/desktop screenshots; strict clean build rejects broken links/anchors |
 | writing-guide and visualization-guide | S9/M9 | notYet; preserved assets, role/workflow consumption and links checked |
@@ -399,3 +401,62 @@ open for S8 generated references and stale-output proof, S3–S7 tested installe
 examples, M9 final workflow/provider/approval behavior, M10 screenshots and M12's #87 refresh.
 Pending automation pages say that their retained workflows are specifications, not passing runtime
 evidence. No new owner decision or migration §6 difference is proposed by this slice.
+
+## 7. S8 evidence (2026-12-21)
+
+`bash tools/gen-reference-docs.sh` regenerates the CLI, REST, MCP and configuration reference blocks and
+`docs/user-guide/reference/openapi.json`; `--check` compares fresh output without writing. Generation runs on
+the JVM, with no server, database, native image or provider credentials. `ReferencePagesSuite` runs this check
+against the checked-in pages, so an operation, setting, schema or tool change requires regeneration in the same
+commit. Missing, reversed or repeated markers are refused before writes; prose outside the markers is preserved.
+
+`Composition.references` supplies both the production OpenAPI endpoint projection and the generator's
+operation metadata through `Registry.references`. CLI usage uses the production command listing and
+`Shell.usage`, including the server's file projections. MCP descriptions and argument names come from the
+production tools and their serialized input schemas; Circe remains inside the operations adapter. Configuration
+uses the production `ReferenceConf` catalogue and credential disclosure policy. Access roles are validated by
+`RolesConfig`, and embedded roles/tool grants come from `AgentRole` and `AgentDefinition.bundled`.
+
+The generated snapshot contains 224 CLI descriptors, 251 REST declarations, 149 MCP tools and 781 settings,
+plus open configuration prefixes, default access roles, eight embedded roles and 15 bundled agent definitions.
+The REST declarations occupy 250 method/path pairs on 215 paths: `event_catalogues` and `events_catalogues`
+both declare `GET /api/events/catalogues`. The index records both ids. CLI ordering uses the complete serialized
+descriptor to break equal command-word ties; every other generated inventory is ordered by its declared key.
+Descriptions and table cells escape Markdown and HTML. The OpenAPI artifact has sorted object keys and a fixed
+documentation version; its 1,161 internal references resolve.
+
+The coverage test compares declarations with production REST endpoints, CLI discovery, MCP tools and permission
+requirements, including every exclusion's declared rationale. It found missing lint CLI discovery and permission
+requirements; both are now registered. The generator needs no second command or endpoint inventory. Existing
+hand-written inventory tables were replaced by generated blocks; surrounding explanatory prose remains outside
+them. No master oracle was recorded or changed: the slice's frozen-answer count is **0/0**.
+
+| check | result |
+|---|---|
+| `operations/testOnly *` | 42 passed in 8 suites; 0 failed or ignored |
+| `server/testOnly *ReferencePagesSuite` | 9 passed; registry coverage, deterministic generation, JSON ordering, escaping, prose preservation, marker refusal, stale-page/schema refusal and repository discovery |
+| `server/testOnly *OpenApiContractSuite *StreamedResponseSuite` | 7 passed in 2 suites; 0 failed or ignored |
+| `cli/testOnly *CliHelpSnapshotSuite *CatalogueRenderingSuite` | 21 passed in 2 suites; 0 failed or ignored |
+| `architecture/testOnly *` | 26 passed in 13 suites; 0 failed or ignored; 213 s including dependency compilation |
+| root `Test/compile` | passed; 39 s |
+| generator `--check` | passed against all four generated blocks and the OpenAPI artifact |
+| strict documentation build | `just -f docs/Justfile build` passed: no issues found |
+| full format check | passed, including the invalid-source canary |
+| import conventions | 9 final Scala files inspected, 0 require changes |
+| Bash syntax / ShellCheck | passed for `tools/gen-reference-docs.sh` |
+| OpenAPI internal links | all 1,161 JSON references resolve |
+
+Early compile attempts rejected runtime strings passed to literal-only newtype constructors, direct record
+copies, positional string arguments, a second top-level entry point and Circe outside its adapter. The final
+implementation uses typed file keys, boundary parsing, lenses, named arguments, a separate entry-point file and
+Kindlings JSON. The determinism/projection tests also caught equal CLI command-word ties and the distinction
+between a catalogue's default descriptor and the server's file projection; the final tests cover both.
+
+An optional JVM thread inspection was denied (`Operation not permitted`; escalation: `approval request failed`).
+The slow build subsequently completed normally. Repeating the import audit through Scala CLI encountered a
+Bloop cache write denial (`Operation not permitted`; escalation: `approval request failed`). An earlier Scala CLI
+audit passed all nine files; the final sources also passed the same compiled `ImportConventions --check` tool
+directly, without starting Bloop. These execution failures change no enforcement rule or required check.
+
+No migration §6 difference or owner decision is proposed by S8. Final regeneration against M9's completed
+registry remains the dependency already recorded in plan §2; this evidence covers the catalogues landed here.

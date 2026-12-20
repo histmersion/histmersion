@@ -45,15 +45,18 @@ final class Registry(
         served(catalogue, handlers, declared, transport)
 
   def documented[Op[_, _]](catalogue: Catalogue[Op]): Vector[AnyEndpoint] =
-    catalogue.operations.collect:
-      case Catalogue.Declared(declared) if Registry.offers(catalogue, declared, Surface.Rest) =>
+    references(catalogue).flatMap(_.endpoint)
+
+  def references[Op[_, _]](catalogue: Catalogue[Op]): Vector[OperationReference] =
+    catalogue.operations.map:
+      case Catalogue.Declared(declared) =>
         val operation = catalogue.operation(declared)
-        if operation.exchange.input.transfer == Input.Transfer.Streamed then
-          operation.endpoint
-            .copy(input = operation.endpoint.input.map(value => Registry.Received(value))(_.value).and(inputStreamBody))
-        else if operation.exchange.output.download.nonEmpty then
-          operation.endpoint.copy(output = headers.and(inputStreamRangeBody))
-        else operation.endpoint
+        OperationReference(
+          operation.id,
+          catalogue.command(declared),
+          operation.surfaces,
+          Option.when(operation.surfaces.offered.contains(Surface.Rest))(Registry.documented(operation))
+        )
 
   def commands[Op[_, _]](catalogue: Catalogue[Op]): Vector[Command] =
     catalogue.operations.collect:
@@ -193,6 +196,14 @@ final class Registry(
 
 object Registry:
   final private case class Received[I](value: I)
+
+  private def documented[I, O](operation: Operation[I, O]): AnyEndpoint =
+    if operation.exchange.input.transfer == Input.Transfer.Streamed then
+      operation.endpoint
+        .copy(input = operation.endpoint.input.map(value => Registry.Received(value))(_.value).and(inputStreamBody))
+    else if operation.exchange.output.download.nonEmpty then
+      operation.endpoint.copy(output = headers.and(inputStreamRangeBody))
+    else operation.endpoint
 
   private def attempt[A](work: => Either[Problems, A]): Either[Problems, A] =
     try work

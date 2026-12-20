@@ -26,6 +26,8 @@ final class Tool private (
 
   def description: String = guidance.fold(summary.shown)(_.shown)
 
+  def inputSchema: String = input.noSpaces
+
   def answer(request: Tool.Request, reply: InProcess.Reply): Tool.Result =
     reply.body.fold(Tool.Result.Refused(s"the server answered ${reply.status.code.toString} with nothing"))(body =>
       answered(reply.status, body, request.asked)
