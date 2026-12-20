@@ -106,7 +106,7 @@ test passed in that run.
 | sidebar tabs Sources, Articles, Events, Places, Pictures | S5 | notYet |
 | filter bar: text, chips with autocomplete, period presets, bbox toggle, one `Filter` | S5 | notYet |
 | results list: paging, grouping, detail, resizable width | S5 | notYet |
-| map: MapLibre over vendored and online styles, tone, labels, regions, shapes, footprints, hover cards | S3 | part (§6): facade, readable/physical/standard/dark, tone, names and language, sea depth, regions with labels and hover cards; Muted, contours, a place's own shape and footprints notYet |
+| map: MapLibre over vendored and online styles, tone, labels, regions, shapes, footprints, hover cards | S3 | built (§6, §6.1); browser replay notYet (S2); the span from the timeline waits for S5 |
 | point layers on a canvas with DOM proxies, clusters, spiderfy, tiles, undated hidden in period views | S4 | notYet |
 | layer toggles and filters, legend, map preferences persisted | S4 (S3 for preferences) | preferences in the hash: S3 (§6); the rest notYet (S4) |
 | timeline: histogram, drag/wheel/± zoom, named period, play, fold, year conversion (bug #153) | S5 | notYet |
@@ -278,6 +278,26 @@ and one zoom level halves its span; camera text round-trips; JS values round-tri
 reads as absent wherever it stands; map preferences round-trip through the hash and defaults write nothing; every kept
 style layer names a kept source and no placeholder survives; a time view shows a region only through a period meeting
 the span (undated never).
+
+### 6.1 S3, second part (branch `m10-s3b`, stacked on `m10-s3`)
+
+- Muted: the setting `histmersion.ui.tiles-muted` (`HISTMERSION_TILES_MUTED`, master's literal as its default), answered
+  in `UiConfig.tilesMuted`, listed in the configuration reference and migration §6 (proposed); the page's content
+  policy admits its host beside `ui.tiles`'; its credit names the Humanitarian OSM Team as master's did.
+- Contours: the vendored maplibre-contour (master's file, unchanged) is loaded by `boot.js` before the page script and
+  reached through the facade (`DemSource`, `ElevationTiles`, `MapLibreModule`; no cast, no null); Physical draws them
+  when the terrain's relief is deep (a focus or on-demand terrain, as master's `deeperRelief`) and the `contours`
+  preference (hash `contours=hidden`) allows; master's thresholds.
+- Non-Latin labels on the online styles: the online raster style takes the vendored style's whole font faces (Latin,
+  Greek, Cyrillic, Hebrew, Arabic, Armenian, Georgian with their unicode ranges), so region labels draw every script.
+- The chosen place: a click on a region asks `PlacesOperations.Show` at the span's middle; its geometry is drawn as the
+  `hm-place` overlay (fill, outline, point) in the accent token, and a panel shows its kind and period and every
+  footprint (role, period, certainty, accuracy, citekey), with a close button.
+
+Tests: `web` 45 (9 suites; `StylePlanSuite` 8 with the contour laws: a contour source exactly when drawn, terrain only
+when deep; Muted's credit; `MapPrefsLawSuite` with contours in the round-trip and Muted's choice); `WebPageSuite` 7
+with several tile templates; `SettingsContractSuite` with the added key. `PlaceShape` has no suite of its own yet:
+building a `Place.Detail` in a test needs every field (open).
 
 ## 7. S2: browser harness and budgets (branch `m10-s2`)
 
