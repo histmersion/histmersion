@@ -9,6 +9,7 @@ package cli {
   import util.console.Console
   import util.identity.Ids
   import util.plugins.guard.PluginLog
+  import util.process.Processes
   import util.runtime.{Scope, Startup}
   import util.storage.{Files, Key, Location, Root}
 
@@ -67,6 +68,24 @@ package cli {
               val chosen = options.modify(_.rest).setTo(rest)
               if chosen.selfCheck == Shell.Asked.Yes then NativeCheck.run(reference)
               else if GapsReminder.selected(rest) then GapsReminder(transport, ready.reach).run(chosen)
+              else if PluginProjects.selected(rest) then
+                PluginProjects.run(
+                  rest,
+                  install = PluginProjects.installed(
+                    configured = ready.layers.resolved.getString("histmersion.cli.plugins.install-dir"),
+                    home = System.getProperty("user.home"),
+                    mac = System.getProperty("os.name").startsWith("Mac"),
+                    executable = Processes.launching(Map.empty).executable
+                  ),
+                  home = System.getProperty("user.home"),
+                  classOf[UserSettings].getClassLoader
+                ) match
+                  case Left(sentence) =>
+                    console.problem(sentence)
+                    Exit.Usage
+                  case Right(sentence) =>
+                    console.line(sentence)
+                    Exit.Done
               else if CollectionCommands.local(rest) then
                 val logs = new PluginLog.Sink:
                   def written(level: PluginLog.Level, text: PluginLog.Text): Unit = console.problem(text.toString)

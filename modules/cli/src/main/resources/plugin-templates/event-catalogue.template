@@ -1,0 +1,11 @@
+final class @contributionClass@ extends EventCatalogue:
+  def title: EventCatalogue.Title = EventCatalogue.Title("@id@")
+  def licence: Licence = Licence("CC0-1.0")
+  def citation: EventCatalogue.Citation = EventCatalogue.Citation("Example catalogue")
+  def home: EventCatalogue.Home = EventCatalogue.Home("https://example.org")
+  def parts(query: CatalogueQuery): Vector[EventCatalogue.ReadPart] =
+    val _ = query
+    Vector(EventCatalogue.ReadPart("all"))
+  def read(part: EventCatalogue.ReadPart, query: CatalogueQuery, http: Http^): Either[Plugin.Failure, CataloguePage] =
+    val _ = (part, query, http)
+    Right(CataloguePage(Vector.empty))

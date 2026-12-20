@@ -1,0 +1,13 @@
+build.txt
+kinds.tsv
+project.template
+plugin.template
+test.template
+source-fetcher.template
+source-collection.template
+event-catalogue.template
+gazetteer-source.template
+site-type-refiner.template
+media-collection.template
+ai-provider.template
+secret-vault.template

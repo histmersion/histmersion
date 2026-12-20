@@ -1,0 +1,6 @@
+final class @contributionClass@ extends GazetteerSource:
+  def title: GazetteerSource.Title = GazetteerSource.Title("@id@")
+  def rights: GazetteerRights = GazetteerRights(Licence("CC0-1.0"), GazetteerRights.Credit("Example gazetteer"))
+  def fetch(http: Http^): Either[Plugin.Failure, Vector[GazetteerPlace]] =
+    val _ = http
+    Right(Vector.empty)

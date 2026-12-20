@@ -1,0 +1,6 @@
+final class @contributionClass@ extends MediaCollection:
+  def title: MediaCollection.Title = MediaCollection.Title("@id@")
+  def role: MediaItem.Role = MediaItem.Role("illustration")
+  def search(place: MediaPlace, http: Http^): Either[Plugin.Failure, Vector[Either[Plugin.Failure, MediaItem]]] =
+    val _ = (place, http)
+    Right(Vector.empty)

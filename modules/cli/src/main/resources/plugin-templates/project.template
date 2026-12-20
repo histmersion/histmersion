@@ -1,0 +1,13 @@
+//> using scala @scala@
+//> using repository m2Local
+//> using compileOnly.dep com.histmersion::histmersion-plugin-api:@version@
+//> using compileOnly.dep com.histmersion::histmersion-plugin-platform:@version@
+//> using options -source:future -Yexplicit-nulls -language:experimental.captureChecking -language:experimental.separationChecking -Werror -deprecation -feature -unchecked
+//> using resourceDir resources
+//> using test.dep org.scalameta::munit:@munit@
+//> using test.dep com.histmersion::histmersion-plugin-testkit:@version@
+//> using test.dep com.histmersion::histmersion-plugin-platform:@version@
+//> using publish.organization @package@
+//> using publish.name @id@
+//> using publish.version 0.1.0
+//> using publish.doc false
