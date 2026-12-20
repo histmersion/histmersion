@@ -7,6 +7,7 @@ import api.kernel.style.Class
 import api.settings.instance.{Health, Info, InstanceOperations, Session}
 import kernel.boundary.dom.DomValue
 import web.explore.ExplorePage
+import web.graph.GraphPanel
 import web.kernel.entitlement.{Allowed, Entitlements}
 import web.kernel.map.SystemMotion
 import web.kernel.markup.Classes
@@ -35,7 +36,7 @@ final class Shell(
 
   private val desk: Desk = Desk(hash, windowContent)
 
-  private val explore: ExplorePage = ExplorePage(hash, transport, motion)
+  private val explore: ExplorePage = ExplorePage(hash, transport, motion, desk.open)
 
   private val entitlements: Signal[Entitlements] =
     sessionSeen.signal.map(_.shown.fold(Entitlements.none)(Shell.entitlements))
@@ -144,11 +145,21 @@ final class Shell(
     )
 
   private def windowContent(key: WindowKey): HtmlElement = key match
-    case WindowKey.About => aboutFacts
-    case WindowKey.Source(_) | WindowKey.Article(_) | WindowKey.Graph(_) | WindowKey.EditSource(_) | WindowKey.Jobs |
-        WindowKey.Upload | WindowKey.Acquire | WindowKey.Tasks | WindowKey.Log | WindowKey.ApiKey | WindowKey.Runs |
-        WindowKey.Models | WindowKey.Approvals | WindowKey.Goals | WindowKey.GoalPage(_) | WindowKey.Merge |
-        WindowKey.Managers =>
+    case WindowKey.About          => aboutFacts
+    case WindowKey.Graph(citekey) =>
+      div(child <-- entitlements.map(_.allowed[Permission.LibraryRead]).distinctBy(_.isDefined).map {
+        case Some(allowed) =>
+          GraphPanel.element(
+            citekey,
+            transport,
+            key => desk.open(WindowKey.Source(key)),
+            title => desk.retitle(WindowKey.Graph(citekey), WindowKey.Caption.graph(title))
+          )(using allowed)
+        case None => p(Classes.of(Class.Status, Class.StatusFailed), "Reading the graph is not permitted.")
+      })
+    case WindowKey.Source(_) | WindowKey.Article(_) | WindowKey.EditSource(_) | WindowKey.Jobs | WindowKey.Upload |
+        WindowKey.Acquire | WindowKey.Tasks | WindowKey.Log | WindowKey.ApiKey | WindowKey.Runs | WindowKey.Models |
+        WindowKey.Approvals | WindowKey.Goals | WindowKey.GoalPage(_) | WindowKey.Merge | WindowKey.Managers =>
       p(Classes.of(Class.Status), "This window is not built yet.")
 
 object Shell:
