@@ -1,0 +1,359 @@
+scenario library/articles
+slice S6
+
+== phone 390x844
+
+-- step 1 {"goto":"/library/articles"}
+address /library/articles
+settled quiet
+-- requests
+GET /api/aggregate?by=time&from=-12000&to=2026&sort=relevance&size=117 -> 200
+GET /api/aggregate?by=time&from=-3500&to=-500&sort=relevance&size=25 -> 200
+GET /api/articles?sort=relevance&limit=1 -> 200
+GET /api/articles?sort=relevance&limit=200 -> 200
+GET /api/articles?sort=relevance&limit=50 -> 200
+GET /api/basemap -> 200
+GET /api/basemap/labels/4/8/5?v=dcb11a28d74d3bc -> 200
+GET /api/basemap/labels/4/8/6?v=dcb11a28d74d3bc -> 200
+GET /api/basemap/labels/4/9/5?v=dcb11a28d74d3bc -> 204
+GET /api/basemap/labels/4/9/6?v=dcb11a28d74d3bc -> 200
+GET /api/basemap/terrain/4/8/5?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/8/6?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/9/5?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/9/6?v=1520981a28d74d3c6-4dfc5d83 -> 200
+GET /api/basemap/vector/4/9/6?v=55d03a1a28d74d3d3 -> 200
+GET /api/basemap/vector/4/9/6?v=55d03a1a28d74d3d3&layers=landcover:a -> 200
+GET /api/bookmarks?limit=1000 -> 200
+GET /api/config -> 200
+GET /api/events?sort=relevance&limit=200 -> 200
+GET /api/findings?sort=relevance -> 200
+GET /api/media-geo?limit=20 -> 200
+GET /api/notes?limit=1000 -> 200
+GET /api/reading/unread?kind=article&limit=1&offset=0 -> 200
+GET /api/reading/unread?kind=source&limit=1&offset=0 -> 200
+GET /api/reading?show=all&limit=1000 -> 200
+GET /api/sources?sort=relevance&limit=1 -> 200
+GET /api/sources?sort=relevance&limit=20 -> 200
+GET /api/sources?sort=relevance&limit=50 -> 200
+GET /api/ui/counters -> 200
+GET /library/articles -> 200
+-- aria
+- banner:
+  - link "Histmersion — explore":
+    - /url: /explore
+  - navigation "Main":
+    - link "Explore":
+      - /url: /explore
+    - link "Library":
+      - /url: /library
+    - link "Research":
+      - /url: /research
+    - link "Settings":
+      - /url: /settings/general
+- search "Filters":
+  - text: filters
+  - button "close filters": ✕
+  - navigation "My library":
+    - heading "My library" [level=2]
+    - link "Everything 4":
+      - /url: /library/articles
+    - link "Bookmarks 0":
+      - /url: /library/articles?shelf=bookmarks
+    - link "My notes 0":
+      - /url: /library/articles?shelf=notes
+    - link "Not read yet 4":
+      - /url: /library/articles?shelf=unread
+    - link "Recently opened 0":
+      - /url: /library/articles?shelf=recent
+  - text: Words
+  - searchbox "Words"
+  - text: Place
+  - combobox "place"
+  - text: Period
+  - textbox "Period from": 3500 BCE
+  - text: to
+  - textbox "Period to": 500 BCE
+  - text: Topic
+  - combobox "Topic"
+  - text: Authors
+  - combobox "Authors"
+  - text: Status
+  - combobox "Status"
+  - text: Tags
+  - combobox "Tags"
+  - text: Published between 1850 2026 No active filters
+  - button "Clear all" [disabled]
+  - list "Active filters"
+  - link "Show these on the map":
+    - /url: /explore
+- main:
+  - heading "Library" [level=1]
+  - navigation "What to list":
+    - link "Sources · 3":
+      - /url: /library
+    - link "Articles · 1":
+      - /url: /library/articles
+  - button "Filters"
+  - button "Add sources ▾"
+  - status: 1–1 of 1
+  - text: By kind, then title
+  - group "Pages":
+    - button "‹ Previous" [disabled]
+    - button "Next ›" [disabled]
+  - table "Articles":
+    - rowgroup:
+      - row "Not read yet Zz harbours and palaces Concept 1600 BCE–1100 BCE":
+        - cell "Not read yet Zz harbours and palaces":
+          - link "Not read yet Zz harbours and palaces":
+            - /url: /article/zz_m10_article
+            - text: Zz harbours and palaces
+        - cell "Concept"
+        - cell "1600 BCE–1100 BCE"
+- status
+
+== tablet 820x1180
+
+-- step 1 {"goto":"/library/articles"}
+address /library/articles
+settled quiet
+-- requests
+GET /api/aggregate?by=time&from=-12000&to=2026&sort=relevance&size=88 -> 200
+GET /api/aggregate?by=time&from=-3500&to=-500&sort=relevance&size=25 -> 200
+GET /api/articles?sort=relevance&limit=1 -> 200
+GET /api/articles?sort=relevance&limit=200 -> 200
+GET /api/articles?sort=relevance&limit=50 -> 200
+GET /api/basemap -> 200
+GET /api/basemap/labels/4/8/5?v=dcb11a28d74d3bc -> 200
+GET /api/basemap/labels/4/8/6?v=dcb11a28d74d3bc -> 200
+GET /api/basemap/labels/4/9/5?v=dcb11a28d74d3bc -> 204
+GET /api/basemap/labels/4/9/6?v=dcb11a28d74d3bc -> 200
+GET /api/basemap/terrain/4/10/5?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/10/6?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/10/7?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/8/5?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/8/6?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/8/7?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/9/5?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/9/6?v=1520981a28d74d3c6-4dfc5d83 -> 200
+GET /api/basemap/terrain/4/9/7?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/vector/4/9/6?v=55d03a1a28d74d3d3 -> 200
+GET /api/basemap/vector/4/9/6?v=55d03a1a28d74d3d3&layers=landcover:a -> 200
+GET /api/bookmarks?limit=1000 -> 200
+GET /api/config -> 200
+GET /api/events?sort=relevance&limit=200 -> 200
+GET /api/findings?sort=relevance -> 200
+GET /api/media-geo?limit=20 -> 200
+GET /api/notes?limit=1000 -> 200
+GET /api/reading/unread?kind=article&limit=1&offset=0 -> 200
+GET /api/reading/unread?kind=source&limit=1&offset=0 -> 200
+GET /api/reading?show=all&limit=1000 -> 200
+GET /api/sources?sort=relevance&limit=1 -> 200
+GET /api/sources?sort=relevance&limit=20 -> 200
+GET /api/sources?sort=relevance&limit=50 -> 200
+GET /api/ui/counters -> 200
+GET /library/articles -> 200
+-- aria
+- banner:
+  - link "Histmersion — explore":
+    - /url: /explore
+  - navigation "Main":
+    - link "Explore":
+      - /url: /explore
+    - link "Library":
+      - /url: /library
+    - link "Research":
+      - /url: /research
+    - link "Settings":
+      - /url: /settings/general
+  - search:
+    - text: Search everything
+    - searchbox "Search everything"
+  - 'button "Theme: follows the system. Click for light."'
+  - link "Help":
+    - /url: https://github.com/histmersion/histmersion/blob/master/docs/user-guide/
+- search "Filters":
+  - text: filters
+  - button "close filters": ✕
+  - navigation "My library":
+    - heading "My library" [level=2]
+    - link "Everything 4":
+      - /url: /library/articles
+    - link "Bookmarks 0":
+      - /url: /library/articles?shelf=bookmarks
+    - link "My notes 0":
+      - /url: /library/articles?shelf=notes
+    - link "Not read yet 4":
+      - /url: /library/articles?shelf=unread
+    - link "Recently opened 0":
+      - /url: /library/articles?shelf=recent
+  - text: Words
+  - searchbox "Words"
+  - text: Place
+  - combobox "place"
+  - text: Period
+  - textbox "Period from": 3500 BCE
+  - text: to
+  - textbox "Period to": 500 BCE
+  - text: Topic
+  - combobox "Topic"
+  - text: Authors
+  - combobox "Authors"
+  - text: Status
+  - combobox "Status"
+  - text: Tags
+  - combobox "Tags"
+  - text: Published between 1850 2026 No active filters
+  - button "Clear all" [disabled]
+  - list "Active filters"
+  - link "Show these on the map":
+    - /url: /explore
+- main:
+  - heading "Library" [level=1]
+  - navigation "What to list":
+    - link "Sources · 3":
+      - /url: /library
+    - link "Articles · 1":
+      - /url: /library/articles
+  - button "Filters"
+  - button "Add sources ▾"
+  - status: 1–1 of 1
+  - text: By kind, then title
+  - group "Pages":
+    - button "‹ Previous" [disabled]
+    - button "Next ›" [disabled]
+  - table "Articles":
+    - rowgroup:
+      - row "Title Kind Period":
+        - columnheader "Title"
+        - columnheader "Kind"
+        - columnheader "Period"
+    - rowgroup:
+      - row "Not read yet Zz harbours and palaces Concept 1600 BCE–1100 BCE":
+        - cell "Not read yet Zz harbours and palaces":
+          - link "Not read yet Zz harbours and palaces":
+            - /url: /article/zz_m10_article
+            - text: Zz harbours and palaces
+        - cell "Concept"
+        - cell "1600 BCE–1100 BCE"
+- status
+
+== desktop 1440x900
+
+-- step 1 {"goto":"/library/articles"}
+address /library/articles
+settled quiet
+-- requests
+GET /api/aggregate?by=time&from=-12000&to=2026&sort=relevance&size=76 -> 200
+GET /api/aggregate?by=time&from=-3500&to=-500&sort=relevance&size=17 -> 200
+GET /api/articles?sort=relevance&limit=1 -> 200
+GET /api/articles?sort=relevance&limit=200 -> 200
+GET /api/articles?sort=relevance&limit=50 -> 200
+GET /api/basemap -> 200
+GET /api/basemap/labels/4/8/5?v=dcb11a28d74d3bc -> 200
+GET /api/basemap/labels/4/8/6?v=dcb11a28d74d3bc -> 200
+GET /api/basemap/labels/4/9/5?v=dcb11a28d74d3bc -> 204
+GET /api/basemap/labels/4/9/6?v=dcb11a28d74d3bc -> 200
+GET /api/basemap/terrain/4/10/5?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/10/6?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/8/5?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/8/6?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/9/5?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/9/6?v=1520981a28d74d3c6-4dfc5d83 -> 200
+GET /api/basemap/vector/4/9/6?v=55d03a1a28d74d3d3 -> 200
+GET /api/basemap/vector/4/9/6?v=55d03a1a28d74d3d3&layers=landcover:a -> 200
+GET /api/bookmarks?limit=1000 -> 200
+GET /api/config -> 200
+GET /api/events?sort=relevance&limit=200 -> 200
+GET /api/findings?sort=relevance -> 200
+GET /api/media-geo?limit=20 -> 200
+GET /api/notes?limit=1000 -> 200
+GET /api/reading/unread?kind=article&limit=1&offset=0 -> 200
+GET /api/reading/unread?kind=source&limit=1&offset=0 -> 200
+GET /api/reading?show=all&limit=1000 -> 200
+GET /api/sources?sort=relevance&limit=1 -> 200
+GET /api/sources?sort=relevance&limit=20 -> 200
+GET /api/sources?sort=relevance&limit=50 -> 200
+GET /api/ui/counters -> 200
+GET /library/articles -> 200
+-- aria
+- banner:
+  - link "Histmersion — explore":
+    - /url: /explore
+    - text: Histmersion
+  - navigation "Main":
+    - link "Explore":
+      - /url: /explore
+    - link "Library":
+      - /url: /library
+    - link "Research":
+      - /url: /research
+    - link "Settings":
+      - /url: /settings/general
+  - search:
+    - text: Search everything
+    - searchbox "Search everything"
+  - 'button "Theme: follows the system. Click for light."'
+  - link "Help":
+    - /url: https://github.com/histmersion/histmersion/blob/master/docs/user-guide/
+- search "Filters":
+  - navigation "My library":
+    - heading "My library" [level=2]
+    - link "Everything 4":
+      - /url: /library/articles
+    - link "Bookmarks 0":
+      - /url: /library/articles?shelf=bookmarks
+    - link "My notes 0":
+      - /url: /library/articles?shelf=notes
+    - link "Not read yet 4":
+      - /url: /library/articles?shelf=unread
+    - link "Recently opened 0":
+      - /url: /library/articles?shelf=recent
+  - heading "Filters" [level=2]
+  - button "Fold the filters" [expanded]
+  - text: Words
+  - searchbox "Words"
+  - text: Place
+  - combobox "place"
+  - text: Period
+  - textbox "Period from": 3500 BCE
+  - text: to
+  - textbox "Period to": 500 BCE
+  - text: Topic
+  - combobox "Topic"
+  - button "More filters ▾"
+  - text: No active filters
+  - button "Clear all" [disabled]
+  - list "Active filters"
+  - link "Show these on the map":
+    - /url: /explore
+- main:
+  - heading "Library" [level=1]
+  - navigation "What to list":
+    - link "Sources · 3":
+      - /url: /library
+    - link "Articles · 1":
+      - /url: /library/articles
+  - button "Add sources ▾"
+  - status: 1–1 of 1
+  - text: By kind, then title
+  - group "Pages":
+    - button "‹ Previous" [disabled]
+    - button "Next ›" [disabled]
+  - table "Articles":
+    - rowgroup:
+      - row "Title Kind Period":
+        - columnheader "Title"
+        - columnheader "Kind"
+        - columnheader "Period"
+    - rowgroup:
+      - row "Not read yet Zz harbours and palaces Concept 1600 BCE–1100 BCE":
+        - cell "Not read yet Zz harbours and palaces":
+          - link "Not read yet Zz harbours and palaces":
+            - /url: /article/zz_m10_article
+            - text: Zz harbours and palaces
+        - cell "Concept"
+        - cell "1600 BCE–1100 BCE"
+  - complementary "Reading pane":
+    - paragraph: Choose an article to read it here.
+    - paragraph: ↑ and ↓ move through the list; Enter opens the whole page.
+- status

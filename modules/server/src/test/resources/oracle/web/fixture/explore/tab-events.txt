@@ -1,0 +1,471 @@
+scenario explore/tab-events
+slice S5
+
+== phone 390x844
+
+-- step 1 {"goto":"/explore#tab=events"}
+address /explore#tab=events
+settled quiet
+-- requests
+GET /api/aggregate?by=time&from=-12000&to=2026&sort=relevance&size=117 -> 200
+GET /api/aggregate?by=time&from=-3500&to=-500&sort=relevance&size=25 -> 200
+GET /api/articles?sort=relevance&limit=200 -> 200
+GET /api/basemap -> 200
+GET /api/basemap/labels/4/8/5?v=dcb11a28d74d3bc -> 200
+GET /api/basemap/labels/4/8/6?v=dcb11a28d74d3bc -> 200
+GET /api/basemap/labels/4/9/5?v=dcb11a28d74d3bc -> 204
+GET /api/basemap/labels/4/9/6?v=dcb11a28d74d3bc -> 200
+GET /api/basemap/terrain/4/8/5?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/8/6?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/9/5?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/9/6?v=1520981a28d74d3c6-4dfc5d83 -> 200
+GET /api/basemap/vector/4/9/6?v=55d03a1a28d74d3d3 -> 200
+GET /api/basemap/vector/4/9/6?v=55d03a1a28d74d3d3&layers=landcover:a -> 200
+GET /api/bookmarks?limit=1000 -> 200
+GET /api/config -> 200
+GET /api/events?sort=relevance&limit=200 -> 200
+GET /api/findings?sort=relevance -> 200
+GET /api/media-geo?limit=20 -> 200
+GET /api/notes?limit=1000 -> 200
+GET /api/reading?show=all&limit=1000 -> 200
+GET /api/sources?sort=relevance&limit=1 -> 200
+GET /api/sources?sort=relevance&limit=20 -> 200
+GET /api/ui/counters -> 200
+GET /explore -> 200
+-- aria
+- banner:
+  - link "Histmersion — explore":
+    - /url: /explore
+  - navigation "Main":
+    - link "Explore":
+      - /url: /explore
+    - link "Library":
+      - /url: /library
+    - link "Research":
+      - /url: /research
+    - link "Settings":
+      - /url: /settings/general
+- button "filters": ☰
+- searchbox "search"
+- button "timeline": ⏱ 3500 BCE–500 BCE
+- button "map layers and tools"
+- region "Map"
+- button "Zz a survey of island sites (3000 BCE–2000 BCE) — open this finding"
+- img "4 findings"
+- button "Zoom in"
+- button "Zoom out"
+- button "Map actions"
+- 'button "about this map: its terrain and credits" [expanded]'
+- text: ©
+- link "OpenStreetMap":
+  - /url: https://www.openstreetmap.org/copyright
+- text: (ODbL),
+- link "Natural Earth":
+  - /url: https://www.naturalearthdata.com
+- text: ","
+- link "Protomaps":
+  - /url: https://protomaps.com
+- text: "· land cover:"
+- link "© ESA WorldCover":
+  - /url: https://esa-worldcover.org/en/data-access
+- text: · terrain ©
+- link "Mapterhorn":
+  - /url: https://mapterhorn.com/attribution
+- text: "(Copernicus DEM © DLR e.V., Airbus DS, EU/ESA, and others) · names:"
+- link "Natural Earth":
+  - /url: https://www.naturalearthdata.com
+- text: (public domain) ·
+- link "Data sources":
+  - /url: /settings/credits
+- button "map legend": legend
+- button "resize the list"
+- group "Which results":
+  - button "On the map"
+  - button "Everywhere" [pressed]
+- searchbox "filter by title"
+- tablist:
+  - tab "Sources3"
+  - tab "Articles1"
+  - tab "Events1" [selected]
+  - tab "Places0"
+  - tab "Pictures0"
+- text: 1 event · ? → ?
+- list:
+  - listitem:
+    - button "Bookmark Zz the palace fire"
+    - link "Open Zz the palace fire in a new tab":
+      - /url: /event/zz_m10_fire
+    - link "Zz the palace fire":
+      - /url: /event/zz_m10_fire
+    - text: destruction 1200 BCE–1190 BCE attested
+    - link "zz_m10_palace":
+      - /url: /source/zz_m10_palace
+- dialog "Map layers":
+  - text: map & tools
+  - button "close map & tools": ✕
+  - group "findings":
+    - button "Sources" [pressed]
+  - group "Boundaries":
+    - button "Boundaries"
+  - group "Sites":
+    - button "Sites"
+  - group "Media":
+    - button "Media"
+  - group "Events":
+    - button "Events"
+  - group "My notes":
+    - button "My notes"
+  - heading "Background map" [level=3]
+  - group "base map":
+    - combobox "base map":
+      - option "Readable" [selected]
+      - option "Physical"
+    - button "map options"
+  - link "Map settings and downloads":
+    - /url: /settings/data
+- search "Filters":
+  - text: filters
+  - button "close filters": ✕
+  - text: Words
+  - searchbox "Words"
+  - text: Place
+  - combobox "place"
+  - text: Period
+  - textbox "Period from": 3500 BCE
+  - text: to
+  - textbox "Period to": 500 BCE
+  - text: Also set by dragging on the timeline Topic
+  - combobox "Topic"
+  - text: Authors
+  - combobox "Authors"
+  - text: Status
+  - combobox "Status"
+  - text: Tags
+  - combobox "Tags"
+  - text: Published between 1850 2026 No active filters
+  - button "Clear all" [disabled]
+  - list "Active filters"
+  - text: Saved views
+  - paragraph: Keep this set of filters and map position to come back to.
+  - button "Save this view…"
+  - list
+- status
+
+== tablet 820x1180
+
+-- step 1 {"goto":"/explore#tab=events"}
+address /explore#tab=events
+settled quiet
+-- requests
+GET /api/aggregate?by=time&from=-12000&to=2026&sort=relevance&size=88 -> 200
+GET /api/aggregate?by=time&from=-3500&to=-500&sort=relevance&size=25 -> 200
+GET /api/articles?sort=relevance&limit=200 -> 200
+GET /api/basemap -> 200
+GET /api/basemap/labels/4/8/5?v=dcb11a28d74d3bc -> 200
+GET /api/basemap/labels/4/8/6?v=dcb11a28d74d3bc -> 200
+GET /api/basemap/labels/4/9/5?v=dcb11a28d74d3bc -> 204
+GET /api/basemap/labels/4/9/6?v=dcb11a28d74d3bc -> 200
+GET /api/basemap/terrain/4/10/5?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/10/6?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/10/7?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/8/5?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/8/6?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/8/7?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/9/5?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/9/6?v=1520981a28d74d3c6-4dfc5d83 -> 200
+GET /api/basemap/terrain/4/9/7?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/vector/4/9/6?v=55d03a1a28d74d3d3 -> 200
+GET /api/basemap/vector/4/9/6?v=55d03a1a28d74d3d3&layers=landcover:a -> 200
+GET /api/bookmarks?limit=1000 -> 200
+GET /api/config -> 200
+GET /api/events?sort=relevance&limit=200 -> 200
+GET /api/findings?sort=relevance -> 200
+GET /api/media-geo?limit=20 -> 200
+GET /api/notes?limit=1000 -> 200
+GET /api/reading?show=all&limit=1000 -> 200
+GET /api/sources?sort=relevance&limit=1 -> 200
+GET /api/sources?sort=relevance&limit=20 -> 200
+GET /api/ui/counters -> 200
+GET /explore -> 200
+-- aria
+- banner:
+  - link "Histmersion — explore":
+    - /url: /explore
+  - navigation "Main":
+    - link "Explore":
+      - /url: /explore
+    - link "Library":
+      - /url: /library
+    - link "Research":
+      - /url: /research
+    - link "Settings":
+      - /url: /settings/general
+  - 'button "Theme: follows the system. Click for light."'
+  - link "Help":
+    - /url: https://github.com/histmersion/histmersion/blob/master/docs/user-guide/
+- button "filters": ☰
+- searchbox "search"
+- button "timeline" [expanded]: ⏱ 3500 BCE–500 BCE
+- button "map layers and tools"
+- region "Map"
+- button "Zz a survey of island sites (3000 BCE–2000 BCE) — open this finding"
+- img "4 findings"
+- button "Zoom in"
+- button "Zoom out"
+- button "Map actions"
+- 'button "about this map: its terrain and credits" [expanded]'
+- text: ©
+- link "OpenStreetMap":
+  - /url: https://www.openstreetmap.org/copyright
+- text: (ODbL),
+- link "Natural Earth":
+  - /url: https://www.naturalearthdata.com
+- text: ","
+- link "Protomaps":
+  - /url: https://protomaps.com
+- text: "· land cover:"
+- link "© ESA WorldCover":
+  - /url: https://esa-worldcover.org/en/data-access
+- text: · terrain ©
+- link "Mapterhorn":
+  - /url: https://mapterhorn.com/attribution
+- text: "(Copernicus DEM © DLR e.V., Airbus DS, EU/ESA, and others) · names:"
+- link "Natural Earth":
+  - /url: https://www.naturalearthdata.com
+- text: (public domain) ·
+- link "Data sources":
+  - /url: /settings/credits
+- button "map legend": legend
+- button "resize the list"
+- separator "Width of the results (← wider, → narrower)"
+- group "Which results":
+  - button "On the map"
+  - button "Everywhere" [pressed]
+- searchbox "filter by title"
+- tablist:
+  - tab "Sources3"
+  - tab "Articles1"
+  - tab "Events1" [selected]
+  - tab "Places0"
+  - tab "Pictures0"
+- text: 1 event · ? → ?
+- list:
+  - listitem:
+    - button "Bookmark Zz the palace fire"
+    - link "Open Zz the palace fire in a new tab":
+      - /url: /event/zz_m10_fire
+    - link "Zz the palace fire":
+      - /url: /event/zz_m10_fire
+    - text: destruction 1200 BCE–1190 BCE attested
+    - link "zz_m10_palace":
+      - /url: /source/zz_m10_palace
+- img: 3500 BCE 500 BCE
+- group "playback":
+  - button "play": ▶ Play
+  - combobox "playback speed":
+    - option "Very slow"
+    - option "Slow"
+    - option "Normal speed" [selected]
+    - option "Fast"
+    - option "Very fast"
+- text: 3500 BCE–500 BCE
+- group "time span":
+  - button "Zoom to period ▾"
+  - button "Timeline actions"
+  - button "Show all time"
+  - button "detail ▾"
+- dialog "Map layers":
+  - text: map & tools
+  - button "close map & tools": ✕
+  - group "findings":
+    - button "Sources" [pressed]
+  - group "Boundaries":
+    - button "Boundaries"
+  - group "Sites":
+    - button "Sites"
+  - group "Media":
+    - button "Media"
+  - group "Events":
+    - button "Events"
+  - group "My notes":
+    - button "My notes"
+  - heading "Background map" [level=3]
+  - group "base map":
+    - combobox "base map":
+      - option "Readable" [selected]
+      - option "Physical"
+    - button "map options"
+  - link "Map settings and downloads":
+    - /url: /settings/data
+- search "Filters":
+  - text: filters
+  - button "close filters": ✕
+  - text: Words
+  - searchbox "Words"
+  - text: Place
+  - combobox "place"
+  - text: Period
+  - textbox "Period from": 3500 BCE
+  - text: to
+  - textbox "Period to": 500 BCE
+  - text: Also set by dragging on the timeline Topic
+  - combobox "Topic"
+  - text: Authors
+  - combobox "Authors"
+  - text: Status
+  - combobox "Status"
+  - text: Tags
+  - combobox "Tags"
+  - text: Published between 1850 2026 No active filters
+  - button "Clear all" [disabled]
+  - list "Active filters"
+  - text: Saved views
+  - paragraph: Keep this set of filters and map position to come back to.
+  - button "Save this view…"
+  - list
+- status
+
+== desktop 1440x900
+
+-- step 1 {"goto":"/explore#tab=events"}
+address /explore#tab=events
+settled quiet
+-- requests
+GET /api/aggregate?by=time&from=-12000&to=2026&sort=relevance&size=76 -> 200
+GET /api/aggregate?by=time&from=-3500&to=-500&sort=relevance&size=17 -> 200
+GET /api/articles?sort=relevance&limit=200 -> 200
+GET /api/basemap -> 200
+GET /api/basemap/labels/4/8/5?v=dcb11a28d74d3bc -> 200
+GET /api/basemap/labels/4/8/6?v=dcb11a28d74d3bc -> 200
+GET /api/basemap/labels/4/9/5?v=dcb11a28d74d3bc -> 204
+GET /api/basemap/labels/4/9/6?v=dcb11a28d74d3bc -> 200
+GET /api/basemap/terrain/4/10/5?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/10/6?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/8/5?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/8/6?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/9/5?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/9/6?v=1520981a28d74d3c6-4dfc5d83 -> 200
+GET /api/basemap/vector/4/9/6?v=55d03a1a28d74d3d3 -> 200
+GET /api/basemap/vector/4/9/6?v=55d03a1a28d74d3d3&layers=landcover:a -> 200
+GET /api/bookmarks?limit=1000 -> 200
+GET /api/config -> 200
+GET /api/events?sort=relevance&limit=200 -> 200
+GET /api/findings?sort=relevance -> 200
+GET /api/media-geo?limit=20 -> 200
+GET /api/notes?limit=1000 -> 200
+GET /api/reading?show=all&limit=1000 -> 200
+GET /api/sources?sort=relevance&limit=1 -> 200
+GET /api/sources?sort=relevance&limit=20 -> 200
+GET /api/ui/counters -> 200
+GET /explore -> 200
+-- aria
+- banner:
+  - link "Histmersion — explore":
+    - /url: /explore
+    - text: Histmersion
+  - navigation "Main":
+    - link "Explore":
+      - /url: /explore
+    - link "Library":
+      - /url: /library
+    - link "Research":
+      - /url: /research
+    - link "Settings":
+      - /url: /settings/general
+  - search:
+    - text: Search everything
+    - searchbox "Search everything"
+  - 'button "Theme: follows the system. Click for light."'
+  - link "Help":
+    - /url: https://github.com/histmersion/histmersion/blob/master/docs/user-guide/
+- region "Map"
+- button "Zz a survey of island sites (3000 BCE–2000 BCE) — open this finding"
+- img "4 findings"
+- button "Zoom in"
+- button "Zoom out"
+- button "Map actions"
+- 'button "about this map: its terrain and credits" [expanded]'
+- text: ©
+- link "OpenStreetMap":
+  - /url: https://www.openstreetmap.org/copyright
+- text: (ODbL),
+- link "Natural Earth":
+  - /url: https://www.naturalearthdata.com
+- text: ","
+- link "Protomaps":
+  - /url: https://protomaps.com
+- text: "· land cover:"
+- link "© ESA WorldCover":
+  - /url: https://esa-worldcover.org/en/data-access
+- text: · terrain ©
+- link "Mapterhorn":
+  - /url: https://mapterhorn.com/attribution
+- text: "(Copernicus DEM © DLR e.V., Airbus DS, EU/ESA, and others) · names:"
+- link "Natural Earth":
+  - /url: https://www.naturalearthdata.com
+- text: (public domain) ·
+- link "Data sources":
+  - /url: /settings/credits
+- text: 3500 BCE older ← → newer 500 BCE certainty high → contested not stated
+- group: key
+- separator "Width of the results (← wider, → narrower)"
+- group "Which results":
+  - button "On the map"
+  - button "Everywhere" [pressed]
+- searchbox "filter by title"
+- tablist:
+  - tab "Sources3"
+  - tab "Articles1"
+  - tab "Events1" [selected]
+  - tab "Places0"
+  - tab "Pictures0"
+- text: 1 event · ? → ?
+- list:
+  - listitem:
+    - button "Bookmark Zz the palace fire"
+    - link "Open Zz the palace fire in a new tab":
+      - /url: /event/zz_m10_fire
+    - link "Zz the palace fire":
+      - /url: /event/zz_m10_fire
+    - text: destruction 1200 BCE–1190 BCE attested
+    - link "zz_m10_palace":
+      - /url: /source/zz_m10_palace
+- img: 3500 BCE 500 BCE
+- img: 3500 BCE 3000 BCE 2500 BCE 2000 BCE 1500 BCE 1000 BCE
+- group "playback":
+  - button "play": ▶ Play
+  - combobox "playback speed":
+    - option "Very slow"
+    - option "Slow"
+    - option "Normal speed" [selected]
+    - option "Fast"
+    - option "Very fast"
+- text: 3500 BCE–500 BCE
+- group "time span":
+  - button "Zoom to period ▾"
+  - button "Timeline actions"
+  - button "Show all time"
+  - button "Fold timeline ▾" [expanded]
+- button "Layers · 1 of 6 on"
+- search "Filters":
+  - heading "Filters" [level=2]
+  - button "Fold the filters" [expanded]
+  - text: Words
+  - searchbox "Words"
+  - text: Place
+  - combobox "place"
+  - text: Period
+  - textbox "Period from": 3500 BCE
+  - text: to
+  - textbox "Period to": 500 BCE
+  - text: Also set by dragging on the timeline Topic
+  - combobox "Topic"
+  - button "More filters ▾"
+  - text: No active filters
+  - button "Clear all" [disabled]
+  - list "Active filters"
+  - text: Saved views
+  - paragraph: Keep this set of filters and map position to come back to.
+  - button "Save this view…"
+  - list
+- status

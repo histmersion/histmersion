@@ -1,0 +1,181 @@
+scenario routes/setup
+slice S7
+
+== phone 390x844
+
+-- step 1 {"goto":"/setup"}
+address /setup
+settled quiet
+-- requests
+GET /api/about -> 200
+GET /api/aggregate?by=time&from=-12000&to=2026&sort=relevance&size=117 -> 200
+GET /api/aggregate?by=time&from=-3500&to=-500&sort=relevance&size=25 -> 200
+GET /api/articles?sort=relevance&limit=200 -> 200
+GET /api/basemap -> 200
+GET /api/basemap/labels/4/8/5?v=dcb11a28d74d3bc -> 200
+GET /api/basemap/labels/4/8/6?v=dcb11a28d74d3bc -> 200
+GET /api/basemap/labels/4/9/5?v=dcb11a28d74d3bc -> 204
+GET /api/basemap/labels/4/9/6?v=dcb11a28d74d3bc -> 200
+GET /api/basemap/terrain/4/8/5?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/8/6?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/9/5?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/9/6?v=1520981a28d74d3c6-4dfc5d83 -> 200
+GET /api/basemap/vector/4/9/6?v=55d03a1a28d74d3d3 -> 200
+GET /api/basemap/vector/4/9/6?v=55d03a1a28d74d3d3&layers=landcover:a -> 200
+GET /api/bookmarks?limit=1000 -> 200
+GET /api/config -> 200
+GET /api/events?sort=relevance&limit=200 -> 200
+GET /api/findings?sort=relevance -> 200
+GET /api/media-geo?limit=20 -> 200
+GET /api/notes?limit=1000 -> 200
+GET /api/reading?show=all&limit=1000 -> 200
+GET /api/settings -> 200
+GET /api/sources?sort=relevance&limit=1 -> 200
+GET /api/sources?sort=relevance&limit=20 -> 200
+GET /api/ui/counters -> 200
+GET /setup -> 200
+-- aria
+- complementary:
+  - text: Set up Histmersion
+  - list "Setup steps":
+    - listitem: Welcome
+    - listitem
+    - listitem
+    - listitem
+    - listitem
+    - listitem
+    - listitem
+  - paragraph:
+    - link "Leave the setup without saving":
+      - /url: /settings/general
+- main:
+  - text: Step 1 of 7
+  - heading "Welcome to Histmersion" [level=1]
+  - paragraph: "Histmersion keeps a library of papers and books on history and myth, and shows what they say on a map and a timeline. This takes a few minutes: how to find free copies of papers, which maps to keep on this computer, and — if you want them — research agents and your Calibre library."
+  - paragraph: The safe choice is already made at every step. You can stop at any time with “Skip the rest”.
+  - button "Back" [disabled]
+  - button "Skip the rest, use the defaults"
+  - button "Continue"
+- status
+
+== tablet 820x1180
+
+-- step 1 {"goto":"/setup"}
+address /setup
+settled quiet
+-- requests
+GET /api/about -> 200
+GET /api/aggregate?by=time&from=-12000&to=2026&sort=relevance&size=88 -> 200
+GET /api/aggregate?by=time&from=-3500&to=-500&sort=relevance&size=25 -> 200
+GET /api/articles?sort=relevance&limit=200 -> 200
+GET /api/basemap -> 200
+GET /api/basemap/labels/4/8/5?v=dcb11a28d74d3bc -> 200
+GET /api/basemap/labels/4/8/6?v=dcb11a28d74d3bc -> 200
+GET /api/basemap/labels/4/9/5?v=dcb11a28d74d3bc -> 204
+GET /api/basemap/labels/4/9/6?v=dcb11a28d74d3bc -> 200
+GET /api/basemap/terrain/4/10/5?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/10/6?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/10/7?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/8/5?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/8/6?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/8/7?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/9/5?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/9/6?v=1520981a28d74d3c6-4dfc5d83 -> 200
+GET /api/basemap/terrain/4/9/7?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/vector/4/9/6?v=55d03a1a28d74d3d3 -> 200
+GET /api/basemap/vector/4/9/6?v=55d03a1a28d74d3d3&layers=landcover:a -> 200
+GET /api/bookmarks?limit=1000 -> 200
+GET /api/config -> 200
+GET /api/events?sort=relevance&limit=200 -> 200
+GET /api/findings?sort=relevance -> 200
+GET /api/media-geo?limit=20 -> 200
+GET /api/notes?limit=1000 -> 200
+GET /api/reading?show=all&limit=1000 -> 200
+GET /api/settings -> 200
+GET /api/sources?sort=relevance&limit=1 -> 200
+GET /api/sources?sort=relevance&limit=20 -> 200
+GET /api/ui/counters -> 200
+GET /setup -> 200
+-- aria
+- complementary:
+  - text: Set up Histmersion
+  - list "Setup steps":
+    - listitem: Welcome
+    - listitem
+    - listitem
+    - listitem
+    - listitem
+    - listitem
+    - listitem
+  - paragraph:
+    - link "Leave the setup without saving":
+      - /url: /settings/general
+- main:
+  - text: Step 1 of 7
+  - heading "Welcome to Histmersion" [level=1]
+  - paragraph: "Histmersion keeps a library of papers and books on history and myth, and shows what they say on a map and a timeline. This takes a few minutes: how to find free copies of papers, which maps to keep on this computer, and — if you want them — research agents and your Calibre library."
+  - paragraph: The safe choice is already made at every step. You can stop at any time with “Skip the rest”.
+  - button "Back" [disabled]
+  - button "Skip the rest, use the defaults"
+  - button "Continue"
+- status
+
+== desktop 1440x900
+
+-- step 1 {"goto":"/setup"}
+address /setup
+settled quiet
+-- requests
+GET /api/about -> 200
+GET /api/aggregate?by=time&from=-12000&to=2026&sort=relevance&size=76 -> 200
+GET /api/aggregate?by=time&from=-3500&to=-500&sort=relevance&size=17 -> 200
+GET /api/articles?sort=relevance&limit=200 -> 200
+GET /api/basemap -> 200
+GET /api/basemap/labels/4/8/5?v=dcb11a28d74d3bc -> 200
+GET /api/basemap/labels/4/8/6?v=dcb11a28d74d3bc -> 200
+GET /api/basemap/labels/4/9/5?v=dcb11a28d74d3bc -> 204
+GET /api/basemap/labels/4/9/6?v=dcb11a28d74d3bc -> 200
+GET /api/basemap/terrain/4/10/5?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/10/6?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/8/5?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/8/6?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/9/5?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/9/6?v=1520981a28d74d3c6-4dfc5d83 -> 200
+GET /api/basemap/vector/4/9/6?v=55d03a1a28d74d3d3 -> 200
+GET /api/basemap/vector/4/9/6?v=55d03a1a28d74d3d3&layers=landcover:a -> 200
+GET /api/bookmarks?limit=1000 -> 200
+GET /api/config -> 200
+GET /api/events?sort=relevance&limit=200 -> 200
+GET /api/findings?sort=relevance -> 200
+GET /api/media-geo?limit=20 -> 200
+GET /api/notes?limit=1000 -> 200
+GET /api/reading?show=all&limit=1000 -> 200
+GET /api/settings -> 200
+GET /api/sources?sort=relevance&limit=1 -> 200
+GET /api/sources?sort=relevance&limit=20 -> 200
+GET /api/ui/counters -> 200
+GET /setup -> 200
+-- aria
+- complementary:
+  - text: Set up Histmersion
+  - list "Setup steps":
+    - listitem: Welcome
+    - listitem: Finding open papers
+    - listitem: Maps
+    - listitem: Background data
+    - listitem: Research agents optional
+    - listitem: Calibre library optional
+    - listitem: Ready
+  - paragraph: Everything you choose here can be changed later in Settings. Nothing is downloaded until you finish.
+  - paragraph:
+    - link "Leave the setup without saving":
+      - /url: /settings/general
+- main:
+  - text: Step 1 of 7
+  - heading "Welcome to Histmersion" [level=1]
+  - paragraph: "Histmersion keeps a library of papers and books on history and myth, and shows what they say on a map and a timeline. This takes a few minutes: how to find free copies of papers, which maps to keep on this computer, and — if you want them — research agents and your Calibre library."
+  - paragraph: The safe choice is already made at every step. You can stop at any time with “Skip the rest”.
+  - button "Back" [disabled]
+  - button "Skip the rest, use the defaults"
+  - button "Continue"
+- status

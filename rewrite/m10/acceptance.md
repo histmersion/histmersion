@@ -32,8 +32,9 @@ own Playwright 1.64.1 (HeadlessChrome 156, ANGLE Metal on an Apple M4 Pro, 14 co
 sections, 20 window keys and two windows together, 5 sidebar tabs and 3 filter states); each is captured at phone
 390×844, tablet 820×1180 and desktop 1440×900 by `scripts/dev/m10/capture.mjs`. Per step the answer holds the address the
 page settled on, every same-origin request it made but static assets (method, path, query, body, status; sorted,
-unique) and the `ariaSnapshot` of the body. An answer is `<area>/<scenario>.txt.gz`; its index line is the file, the
-SHA-256 of the uncompressed text and the slice that replays it. `node scripts/dev/m10/verify.mjs <answers> <items>`
+unique) and the `ariaSnapshot` of the body. An answer is `<area>/<scenario>.txt` in the committed fixture set (plain
+text since S2, so a diff stays reviewable) and `<area>/<scenario>.txt.gz` in the local live set; its index line is the
+file, the SHA-256 of the uncompressed text and the slice that replays it. `node scripts/dev/m10/verify.mjs <answers> <items>`
 checks a set against its index.
 
 **Two sets.** The owner's corpus is private and the repository public (coordinator, 2026-12-20), so:
@@ -41,7 +42,7 @@ checks a set against its index.
 | set | database | scenarios | answers | index |
 |---|---|---|---|---|
 | live | the newest backup, `histmersion-20261220T025542Z.dump`, restored as `histmersion_m10_master_test` (schema V116; 18 GB): 1 439 sources, 17 554 findings, 1 818 744 places, 4 247 events, 26 681 pictures (assets), 14 776 jobs, 1 681 articles, 127 attestations | all 74 | local only, git-excluded: `.claude/notes/m10-oracle-web/live/` (51 MB as text, 7.6 MB packed), ids in `live-items.json` beside them | `oracle/web/live/index.txt`, SHA-256 `ea75d9759b66b8e76c20026a826db5ebe66cbfddd6ab486063cfa53ba8def93d` |
-| fixture | a fresh `*_test` database master migrated and initialised itself (its bundled gazetteer: 45 965 places, 280 periods), then seeded through master's REST API by `scripts/dev/m10/seed-fixture.mjs` (three `zz_m10_*` sources with findings and citations, one article, one local place, one event, one goal, one backlog and one acquire item) | 69: every scenario but `routes/job`, `routes/run`, `routes/manager`, `windows/run`, `windows/manager` (a fresh database has no stable job, run or manager id); ids in `scripts/dev/m10/items.fixture.json` | committed: `oracle/web/fixture/` (284 kB), host paths written `{MASTER}`, `{SCRATCH}`, `{HOME}` | `oracle/web/fixture/index.txt`, SHA-256 `dcacd2316a88dfc31d431487851361a6480d6f44417882ded117e40d1444b101` |
+| fixture | a fresh `*_test` database master migrated and initialised itself (its bundled gazetteer: 45 965 places, 280 periods), then seeded through master's REST API by `scripts/dev/m10/seed-fixture.mjs` (three `zz_m10_*` sources with findings and citations, one article, one local place, one event, one goal, one backlog and one acquire item) | 69: every scenario but `routes/job`, `routes/run`, `routes/manager`, `windows/run`, `windows/manager` (a fresh database has no stable job, run or manager id); ids in `scripts/dev/m10/items.fixture.json` | committed: `oracle/web/fixture/` (1.0 MB as plain text since S2; 284 kB gzipped before), host paths written `{MASTER}`, `{SCRATCH}`, `{HOME}` | `oracle/web/fixture/index.txt`, SHA-256 `9a1fe6c8939d6a3338952985e4964f7cfa78811a29bf35d09a97e13950d2f5bd` (S0's `dcacd231…`: the same 69 answer hashes, the file names without `.gz`) |
 
 The live set is replayed only locally, against a fresh restore of the same dump (S2, S12: live density). The fixture set
 is the one CI's browser job replays, after the same seed through next's operations. Replaying either needs:

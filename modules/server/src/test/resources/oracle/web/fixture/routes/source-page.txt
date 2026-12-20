@@ -1,0 +1,245 @@
+scenario routes/source-page
+slice S12
+
+== phone 390x844
+
+-- step 1 {"goto":"/source/zz_m10_palace"}
+address /source/zz_m10_palace
+settled quiet
+-- requests
+GET /api/config -> 200
+GET /api/ui/counters -> 200
+GET /source/zz_m10_palace -> 200
+-- aria
+- banner:
+  - link "Histmersion — explore":
+    - /url: /explore
+    - text: Histmersion
+  - navigation "Main":
+    - link "Explore":
+      - /url: /explore
+    - link "Library":
+      - /url: /library
+    - link "Research":
+      - /url: /research
+    - link "Settings":
+      - /url: /settings/general
+  - search:
+    - text: Search everything
+    - searchbox "Search everything"
+  - 'button "Theme: follows the system. Click for light."'
+  - link "Help":
+    - /url: https://github.com/histmersion/histmersion/blob/master/docs/user-guide/
+- toolbar "Page":
+  - group "Text width":
+    - button "Reading width" [pressed]
+    - button "Page wide"
+  - 'button "Theme: follows the system. Click for light."'
+- main:
+  - heading "Zz a palace and its storerooms" [level=1]
+  - paragraph:
+    - link "Zz Author Two":
+      - /url: /#author=Zz%20Author%20Two
+    - link "Zz Author Three":
+      - /url: /#author=Zz%20Author%20Three
+    - text: · 2010 · Not assessed · 1400 BCE–1200 BCE
+  - paragraph:
+    - text: Citekey
+    - code: zz_m10_palace
+  - paragraph:
+    - text: Regions
+    - link "Argolid":
+      - /url: /#place=Argolid
+  - paragraph:
+    - text: Tags
+    - link "palace":
+      - /url: /#tag=palace
+  - heading "Findings (2)" [level=2]
+  - list:
+    - listitem: Storerooms held oil jars. high · Zz hill (37.73, 22.76) · 1400 BCE–1250 BCE
+    - listitem: The palace burned. contested · Zz hill (37.73, 22.76) · 1200 BCE–1190 BCE
+  - heading "Cites (1)" [level=2]
+  - list:
+    - listitem:
+      - text: cites
+      - link "One 2001":
+        - /url: /source/zz_m10_harbour
+      - text: Zz harbour works of a coastal town Not assessed
+      - code: zz_m10_harbour
+  - heading "Cited by (2)" [level=2]
+  - list:
+    - listitem:
+      - text: cites
+      - link "Four 2019":
+        - /url: /source/zz_m10_survey
+      - text: Zz a survey of island sites Not assessed
+      - code: zz_m10_survey
+    - listitem:
+      - text: article
+      - link "Zz harbours and palaces":
+        - /url: /article/zz_m10_article
+  - paragraph:
+    - link "▼ show full text (whole paper)":
+      - /url: /source/zz_m10_palace?full=true
+
+== tablet 820x1180
+
+-- step 1 {"goto":"/source/zz_m10_palace"}
+address /source/zz_m10_palace
+settled quiet
+-- requests
+GET /api/config -> 200
+GET /api/ui/counters -> 200
+GET /source/zz_m10_palace -> 200
+-- aria
+- banner:
+  - link "Histmersion — explore":
+    - /url: /explore
+    - text: Histmersion
+  - navigation "Main":
+    - link "Explore":
+      - /url: /explore
+    - link "Library":
+      - /url: /library
+    - link "Research":
+      - /url: /research
+    - link "Settings":
+      - /url: /settings/general
+  - search:
+    - text: Search everything
+    - searchbox "Search everything"
+  - 'button "Theme: follows the system. Click for light."'
+  - link "Help":
+    - /url: https://github.com/histmersion/histmersion/blob/master/docs/user-guide/
+- toolbar "Page":
+  - group "Text width":
+    - button "Reading width" [pressed]
+    - button "Page wide"
+  - 'button "Theme: follows the system. Click for light."'
+- main:
+  - heading "Zz a palace and its storerooms" [level=1]
+  - paragraph:
+    - link "Zz Author Two":
+      - /url: /#author=Zz%20Author%20Two
+    - link "Zz Author Three":
+      - /url: /#author=Zz%20Author%20Three
+    - text: · 2010 · Not assessed · 1400 BCE–1200 BCE
+  - paragraph:
+    - text: Citekey
+    - code: zz_m10_palace
+  - paragraph:
+    - text: Regions
+    - link "Argolid":
+      - /url: /#place=Argolid
+  - paragraph:
+    - text: Tags
+    - link "palace":
+      - /url: /#tag=palace
+  - heading "Findings (2)" [level=2]
+  - list:
+    - listitem: Storerooms held oil jars. high · Zz hill (37.73, 22.76) · 1400 BCE–1250 BCE
+    - listitem: The palace burned. contested · Zz hill (37.73, 22.76) · 1200 BCE–1190 BCE
+  - heading "Cites (1)" [level=2]
+  - list:
+    - listitem:
+      - text: cites
+      - link "One 2001":
+        - /url: /source/zz_m10_harbour
+      - text: Zz harbour works of a coastal town Not assessed
+      - code: zz_m10_harbour
+  - heading "Cited by (2)" [level=2]
+  - list:
+    - listitem:
+      - text: cites
+      - link "Four 2019":
+        - /url: /source/zz_m10_survey
+      - text: Zz a survey of island sites Not assessed
+      - code: zz_m10_survey
+    - listitem:
+      - text: article
+      - link "Zz harbours and palaces":
+        - /url: /article/zz_m10_article
+  - paragraph:
+    - link "▼ show full text (whole paper)":
+      - /url: /source/zz_m10_palace?full=true
+
+== desktop 1440x900
+
+-- step 1 {"goto":"/source/zz_m10_palace"}
+address /source/zz_m10_palace
+settled quiet
+-- requests
+GET /api/config -> 200
+GET /api/ui/counters -> 200
+GET /source/zz_m10_palace -> 200
+-- aria
+- banner:
+  - link "Histmersion — explore":
+    - /url: /explore
+    - text: Histmersion
+  - navigation "Main":
+    - link "Explore":
+      - /url: /explore
+    - link "Library":
+      - /url: /library
+    - link "Research":
+      - /url: /research
+    - link "Settings":
+      - /url: /settings/general
+  - search:
+    - text: Search everything
+    - searchbox "Search everything"
+  - 'button "Theme: follows the system. Click for light."'
+  - link "Help":
+    - /url: https://github.com/histmersion/histmersion/blob/master/docs/user-guide/
+- toolbar "Page":
+  - group "Text width":
+    - button "Reading width" [pressed]
+    - button "Page wide"
+  - 'button "Theme: follows the system. Click for light."'
+- main:
+  - heading "Zz a palace and its storerooms" [level=1]
+  - paragraph:
+    - link "Zz Author Two":
+      - /url: /#author=Zz%20Author%20Two
+    - link "Zz Author Three":
+      - /url: /#author=Zz%20Author%20Three
+    - text: · 2010 · Not assessed · 1400 BCE–1200 BCE
+  - paragraph:
+    - text: Citekey
+    - code: zz_m10_palace
+  - paragraph:
+    - text: Regions
+    - link "Argolid":
+      - /url: /#place=Argolid
+  - paragraph:
+    - text: Tags
+    - link "palace":
+      - /url: /#tag=palace
+  - heading "Findings (2)" [level=2]
+  - list:
+    - listitem: Storerooms held oil jars. high · Zz hill (37.73, 22.76) · 1400 BCE–1250 BCE
+    - listitem: The palace burned. contested · Zz hill (37.73, 22.76) · 1200 BCE–1190 BCE
+  - heading "Cites (1)" [level=2]
+  - list:
+    - listitem:
+      - text: cites
+      - link "One 2001":
+        - /url: /source/zz_m10_harbour
+      - text: Zz harbour works of a coastal town Not assessed
+      - code: zz_m10_harbour
+  - heading "Cited by (2)" [level=2]
+  - list:
+    - listitem:
+      - text: cites
+      - link "Four 2019":
+        - /url: /source/zz_m10_survey
+      - text: Zz a survey of island sites Not assessed
+      - code: zz_m10_survey
+    - listitem:
+      - text: article
+      - link "Zz harbours and palaces":
+        - /url: /article/zz_m10_article
+  - paragraph:
+    - link "▼ show full text (whole paper)":
+      - /url: /source/zz_m10_palace?full=true
