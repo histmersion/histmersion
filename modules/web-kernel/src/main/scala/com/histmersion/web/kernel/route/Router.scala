@@ -1,7 +1,9 @@
-package com.histmersion.web.kernel.route
+package com.histmersion
+package web.kernel.route
 
 import com.raquo.laminar.api.L.{Signal, Var}
 import org.scalajs.dom.{window, PopStateEvent}
+
 import scala.scalajs.js.undefined
 
 final class Router[R] private (addressed: Addressed[R], start: R):
@@ -10,7 +12,7 @@ final class Router[R] private (addressed: Addressed[R], start: R):
   val current: Signal[R] = shown.signal
 
   def go(route: R): Unit =
-    window.history.pushState(undefined, "", Addressed.pathname(addressed.path(route)))
+    window.history.pushState(undefined, "", Addressed.pathname(addressed.path(route)) + window.location.hash)
     shown.set(route)
 
   private def returned(): Unit = shown.set(Router.here(addressed))
