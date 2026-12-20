@@ -14,7 +14,7 @@ and required CI; browser-only evidence waits for S2 (owner Q1).
 | **S2** | browser harness and budgets | in review (§7) | the replay runner and budgets on next; CI job beside the merge base |
 | **S3** | map and base maps | part built on `m10-s3` (§6); browser replay notYet (S2) | facade without casts; styles, tone, labels, regions, shapes, motion; scenarios and frame budgets |
 | **S4** | point layers and legend | built on `m10-s4` (§8); replay and budgets notYet | canvas layers with DOM proxies, tiles, undated hidden in period views (law), legend, media, graph; hover budget |
-| **S5** | filters, timeline, results | notYet | `Filter` laws, paging laws, year bijection, timeline gestures; typing budget |
+| **S5** | filters, timeline, results | built on `m10-s5` (§9); browser replay and typing budget notYet (S2); map join notYet (S3) | `Filter` laws, paging laws, year bijection, timeline gestures; typing budget |
 | **S6** | Library and My library | notYet | every section and window; personal writes on a `*_test` copy; DOI after M4 A2 |
 | **S7** | Settings and Setup | notYet | every setting's control, draft/save/restart; wizard jobs; scratch settings file only |
 | **S8** | research goals and lists | notYet | goals tree and page, backlog/acquire lists; schedules after M9 S11 |
@@ -86,7 +86,7 @@ test passed in that run.
 | `/setup` | S7 | notYet (route exists) |
 | `/source/{citekey}` and `/article/{slug}` | S12 | partly (pages served: M3 S9, M5); page script for search-term marking notYet |
 | `/place/{id}`, `/event/{id}`, `/run/{id}`, `/manager/{id}`, `/job/{id}` | S9 | notYet |
-| the hash carries open windows and filters (`UiState`) | S1 (windows), S5 (filters) | S1 part in progress |
+| the hash carries open windows and filters (`UiState`) | S1 (windows), S5 (filters) | built (S1 windows, S5 filter and results tab); browser replay notYet |
 
 ### 3.2 Windows
 
@@ -103,13 +103,13 @@ test passed in that run.
 
 | row | slice | state |
 |---|---|---|
-| sidebar tabs Sources, Articles, Events, Places, Pictures | S5 | notYet |
-| filter bar: text, chips with autocomplete, period presets, bbox toggle, one `Filter` | S5 | notYet |
-| results list: paging, grouping, detail, resizable width | S5 | notYet |
+| sidebar tabs Sources, Articles, Events, Places, Pictures | S5 | built (§9); browser replay notYet |
+| filter bar: text, chips with autocomplete, period presets, bbox toggle, one `Filter` | S5 | built (§9); the box itself waits on S3 |
+| results list: paging, grouping, detail, resizable width | S5 | built (§9); virtualisation (#102) notYet |
 | map: MapLibre over vendored and online styles, tone, labels, regions, shapes, footprints, hover cards | S3 | built (§6, §6.1); browser replay notYet (S2); the span from the timeline waits for S5 |
 | point layers on a canvas with DOM proxies, clusters, spiderfy, tiles, undated hidden in period views | S4 | built (§8); browser and live-density budgets notYet |
 | layer toggles and filters, legend, map preferences persisted | S4 (S3 for preferences) | preferences in the hash: S3 (§6); layer state and legend built (§8) |
-| timeline: histogram, drag/wheel/± zoom, named period, play, fold, year conversion (bug #153) | S5 | notYet |
+| timeline: histogram, drag/wheel/± zoom, named period, play, fold, year conversion (bug #153) | S5 | built (§9); play on the map waits on S3 |
 | reduced motion, map motion settings | S3 | built (§6); browser replay notYet |
 | media popup, lightbox, IIIF figures | S4 | built (§8); browser replay notYet |
 | graph panel | S4 | built (§8); browser replay notYet |
@@ -430,6 +430,48 @@ measures focus-to-visible-panel latency for S2's live runner. Frame/memory/100 m
 `modules/web/test/oracle/slices.json` assigns S4 the frozen `windows/graph` scenario and its budget path: **0/1**
 scenarios replayed. No frozen answer was changed. No migration §6 row is proposed; parity remains unproven until S2.
 
-## 9. Owner questions
+## 9. S5: filters, timeline and results (branch `m10-s5`, stacked on `m10-s1`)
+
+Built (jsdom and law evidence; the browser replays of S0's Explore scenarios and the typing budget wait for S2):
+
+- `web.explore.Filter`: the page's one filter (free text, title, chips for tag, author, place, topic and status,
+  publication years, the deep-time period, sort, the box and whether it applies) with master's hash keys (`q`,
+  `title`, `tag`, `author`, `place`, `topic`, `status`, `yearFrom`, `yearTo`, `from`, `to`, `sort`, `bbox`,
+  `inView`); `normalised` orders reversed periods and keeps each chip once in its first place; `asked` is the one
+  `Search.Asked` the sources, articles, facets and histogram requests share (the events, places and pictures tabs
+  translate it to their inputs). `UiState` now carries the filter and the results tab beside the open windows, in
+  one hash.
+- `web.explore.QueryBar`: the free-text box (debounced by `ui.debounce.search-ms`), the chip input with
+  autocomplete from `SearchOperations.Labels` (debounced by `suggest-ms`, at most `facet-suggestions` rows, arrow
+  keys, Enter, Escape), removable chips, the period presets from `PeriodsOperations.Search` (those with a preset
+  region), the "In view" toggle (enabled once the map gives a box, S3) and Clear.
+- `web.explore.results`: `Sidebar` with the tabs Sources, Articles, Events, Places and Pictures (each shown only
+  with its read permission), `Pages` over `Paged` (the server's order, newest answer wins, "More" appends the next
+  page, a row already shown is kept once), sort, grouping by time, region or time × region over the histogram's
+  tree (a time group narrows the period, a region group adds its place), source details (why it matched, the
+  matched findings) and the source and article windows; the results width is dragged as `--sidebar-w`.
+- `web.explore.timeline`: `Astronomical` years (bug #153: the hash and the queries carry historical years, the
+  scale counts astronomical ones, so 1 BCE sits next to 1 CE and a span across year 0 counts only the years that
+  exist), `Interval` with zoom (wheel at the pointer, ±), pan, drag selection, centring from the overview and play
+  (one bucket per `ui.map-tiles.playback-bucket-seconds`, stopping at the end of time), the bucket width chosen
+  round (1, 2, 5 × 10ⁿ) from the strip's width and `--timeline-bucket-px` and never above `ui.max-buckets` as the
+  server counts them, `Bar` (the histogram's buckets as bars from edge to edge), the hover line and fold.
+- Not in S5: the map's viewport and play on the map (S3, joined at the end), virtualised long lists (#102: the
+  lists page with "More"), master's own saved periods in the preset menu (My library, S6), the goal filter (no
+  `goal` on next's `Search.Asked`), the snippet's search-term marks (S12).
+
+Tests: `web` 60 (10 suites; new `FilterLawSuite` 12, `TimelineLawSuite` 12, `PagedLawSuite` 5, `SidebarSuite` 5,
+`UiStateLawSuite` now 3; generated laws at 300 cases each). Laws: a filter reads back from the address normalised,
+writing is deterministic, normalising is idempotent, chips and period presets commute with the round trip, the
+query survives a reload, unreadable entries are dropped; the year conversion is a bijection without year 0 that
+keeps order (1 BCE next to 1 CE), a span written to the filter reads back as the same span, every gesture keeps the
+span inside the limits and at least a year long, panning keeps the length and zooming out then in restores it; the
+bucket width is round, monotone in the room and never above the server's bucket limit (counted as the server
+counts), the bars cover the span edge to edge without gaps or overlaps; pages appended in the server's order give
+the list with each row once in its first place, independent of the page size, a further page never moves a row
+already shown, and ranks are total. `web-kernel` 7 and `architecture/testOnly *` 13 passed; root `Test/compile`
+passed; format and import conventions clean. Typing and hover budgets: notYet (S2).
+
+## 10. Owner questions
 
 Q1 (Playwright in next and a CI job), Q2 (the map facade in E-NULL's list), Q3 (the S0 restored copy's name): plan §6.
