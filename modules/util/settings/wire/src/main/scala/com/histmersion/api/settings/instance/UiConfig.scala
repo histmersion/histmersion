@@ -32,6 +32,7 @@ final case class UiConfig(
     jobPollMs: UiConfig.Millis,
     keyRequired: UiConfig.KeyRequired,
     tilesTone: UiConfig.Tone,
+    tilesMuted: UiConfig.Tiles,
     docsUrl: UiConfig.Docs,
     mapStart: UiConfig.MapStart,
     setupDue: UiConfig.SetupDue,

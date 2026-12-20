@@ -248,6 +248,7 @@ The settings of backups and portable bundles are listed with them, in
 | `ui.map-start.mode` | `HISTMERSION_UI_MAP_START_MODE` | `last` | where the map opens (Settings › General, the setup): `last` = where this browser last left it (kept in its storage), at the place below the first time; `place` = always at the place below |
 | `ui.map-start.lat` · `.lon` · `.zoom` · `.label` | — | `37.0` · `30.0` · `5` · `Anatolia` | that place: its centre, the zoom (2 a continent, 5 a country, 9 a city) and its name as Settings shows it |
 | `ui.tiles-tone` | `HISTMERSION_TILES_TONE` | `light` | `dark` when `ui.tiles` is a dark map: the map's place names switch to light text on a dark halo |
+| `ui.tiles-muted` | `HISTMERSION_TILES_MUTED` | `https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png` | the online Muted base map's raster tiles; the page's content policy admits its host |
 | `ui.tree-depth` | `HISTMERSION_TREE_DEPTH` | `2` | default nesting of `/api/aggregate?by=…` and the web UI's "by time" / "by region" tabs (max 3) |
 | `ui.tree-samples` | `HISTMERSION_TREE_SAMPLES` | `3` | sample sources listed under a leaf of that tree (0–5) |
 | `ui.time.min` / `.max` | — | `-12000` / `2026` | timeline bounds, signed years |

@@ -505,8 +505,9 @@ object OpenApiContractSuite:
       """["queued","running","done","failed","paused","cancelled"]""",
     """schema MapStartConfig (next: MapStart): only next has required = ["mode","lat","lon","zoom","label"]""",
     """schema MapTilesUiConfig (next: MapTiles): only next has required = ["maxZoom","playbackBucketSeconds"]""",
+    """schema UiConfig.properties: only next has tilesMuted = {"type":"string"}""",
     "schema UiConfig.required: only next lists mapTiles, countersPollSeconds, jobPollMs, keyRequired, tilesTone, " +
-      "docsUrl, mapStart, setupDue, buildId"
+      "tilesMuted, docsUrl, mapStart, setupDue, buildId"
   )
 
   def enumerations: Vector[String] = Vector(
