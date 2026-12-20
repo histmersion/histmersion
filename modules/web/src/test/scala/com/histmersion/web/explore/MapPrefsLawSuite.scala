@@ -43,6 +43,11 @@ final class MapPrefsLawSuite extends FunSuite:
     assertEquals(BaseMap.chosen(Some(BaseMap.Physical), BaseMap.Downloaded.Present), BaseMap.Physical)
     assertEquals(BaseMap.chosen(None, BaseMap.Downloaded.Present), BaseMap.Readable)
     assertEquals(BaseMap.chosen(Some(BaseMap.Dark), BaseMap.Downloaded.Absent), BaseMap.Dark)
+    assertEquals(BaseMap.chosen(Some(BaseMap.Muted), BaseMap.Downloaded.Absent), BaseMap.Muted)
+    assertEquals(BaseMap.read("muted"), Some(BaseMap.Muted))
+    assertEquals(BaseMap.Muted.online, Some(BaseMap.OnlineTiles.Muted))
+    assertEquals(BaseMap.Standard.online, Some(BaseMap.OnlineTiles.Configured))
+    assertEquals(BaseMap.Readable.online, None)
 
   test("motion follows the system only when asked to"):
     assertEquals(MapMotion.System.moves(SystemMotion.Reduced), MapSurface.Motion.Still)
@@ -79,6 +84,7 @@ object MapPrefsLawSuite:
       names <- shown
       physical <- shown
       readable <- shown
+      contours <- shown
       language <- Gen.option(Gen.oneOf(MapPrefs.Language.offered.map(_._1)))
       motion <- Gen.oneOf(MapMotion.values.toSeq)
       at <- Gen.option(camera)
@@ -87,6 +93,7 @@ object MapPrefsLawSuite:
         .moving(motion)
         .speaking(language)
         .showingNames(names)
+        .showingContours(contours)
         .showingSeaDepth(BaseMap.VectorStyle.Physical, physical)
         .showingSeaDepth(BaseMap.VectorStyle.Readable, readable)
       val based = base.fold(chosen)(chosen.showingBase)

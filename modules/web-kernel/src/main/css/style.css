@@ -1034,7 +1034,29 @@ a.chip:hover {
   box-shadow: 0 4px 14px var(--shadow);
 }
 
+.map-place {
+  position: absolute;
+  top: var(--gap-group);
+  right: var(--gap-group);
+  z-index: 2;
+  width: min(22rem, 45%);
+  max-height: calc(100% - 2 * var(--gap-group));
+  overflow: auto;
+  padding: 0.5rem 0.7rem;
+  background: var(--surface-raised);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 4px 14px var(--shadow);
+}
+
+.map-footprints {
+  margin: 0.4rem 0 0;
+  padding-left: 1.1rem;
+  font-size: var(--fs-sm);
+}
+
 .map-card.is-hidden,
+.map-place.is-hidden,
 .explore .is-hidden {
   display: none;
 }

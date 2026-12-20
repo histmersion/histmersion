@@ -10,6 +10,7 @@ final class MapSurface private (private val gl: GlMap):
   private val overlays: Var[Vector[MapSurface.Overlay]] = Var(Vector.empty)
   private val styleReady: Var[Boolean] = Var(false)
   private val cameras: EventBus[Camera] = EventBus()
+  private val contourAddresses: Var[Map[String, String]] = Var(Map.empty)
 
   val moved: EventStream[Camera] = cameras.events
 
@@ -60,6 +61,30 @@ final class MapSurface private (private val gl: GlMap):
     val _ = gl.onLayer(kind = "mouseleave", layer = layer.name, listener = (_: GlEvent) => hovers.emit(None))
     hovers.events
 
+  def clicked(layer: MapSurface.LayerId): EventStream[Hovered] =
+    val clicks = EventBus[Hovered]()
+    val _ =
+      gl.onLayer(kind = "click", layer = layer.name, listener = (event: GlEvent) => clicks.emit(Hovered.of(event)))
+    clicks.events
+
+  def contours(terrain: String, deepest: Tile.Level): String =
+    val key = s"$terrain@${deepest.depth}"
+    contourAddresses
+      .now()
+      .getOrElse(
+        key, {
+          val dem = new DemSource(new ElevationTiles:
+            val url = terrain
+            val encoding = "terrarium"
+            val maxzoom = deepest.depth.toDouble
+            val worker = true)
+          dem.setupMaplibre(MapLibreModule)
+          val address = dem.contourProtocolUrl(MapSurface.contourLevels.toJs)
+          contourAddresses.update(_.updated(key, address))
+          address
+        }
+      )
+
   def resize(): Unit =
     val _ = gl.resize()
 
@@ -97,6 +122,21 @@ object MapSurface:
     case Given(document: JsValue)
 
   final private case class Overlay(id: SourceId, data: JsAny, layers: Vector[JsValue])
+
+  def contourLevels: JsValue =
+    def pair(minor: Double, major: Double) = JsValue.listed(JsValue.Number(minor), JsValue.Number(major))
+    JsValue.record(
+      "multiplier" -> JsValue.Number(1),
+      "thresholds" -> JsValue.record(
+        "10" -> pair(minor = 100, major = 500),
+        "11" -> pair(minor = 50, major = 250),
+        "12" -> pair(minor = 20, major = 100),
+        "13" -> pair(minor = 10, major = 50)
+      ),
+      "elevationKey" -> JsValue.Text("ele"),
+      "levelKey" -> JsValue.Text("level"),
+      "contourLayer" -> JsValue.Text("contours")
+    )
 
   def blank: JsValue =
     JsValue.record(

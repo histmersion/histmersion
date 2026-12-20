@@ -19,6 +19,8 @@ final case class Regions(from: Year, to: Year):
   ) =
     (Some(Place.Kind("polity")), None, None, Some(from), Some(to), Some(PlacesOperations.Pick("mid")))
 
+  def middle: Year = Regions.Signed.year((Regions.Signed.of(from) + Regions.Signed.of(to)) / 2)
+
   def dated(properties: JsValue): Boolean =
     (properties.field("periodStart").asNumber, properties.field("periodEnd").asNumber) match
       case (Some(start), Some(end)) => start <= Regions.Signed.of(to) && end >= Regions.Signed.of(from)
