@@ -1,0 +1,35 @@
+package com.histmersion
+package server
+
+import config.automation.SpendingConfig
+import domain.automation.models.{Admissions, ModelSettings, ModelSettingsService, ReservingClients, Spend, Spending}
+import domain.kernel.database.Transactor
+import domain.kernel.problem.Problems
+import util.runtime.Live
+
+import java.time.Clock
+
+final class ModelSpending(
+    budgets: Live[SpendingConfig.Read],
+    defaults: Live[ModelSettings.Defaults],
+    val saved: ModelSettingsService,
+    history: Spending.History,
+    transactor: Transactor,
+    clock: Clock
+):
+  def settings: ReservingClients.Settings = new ReservingClients.Settings:
+    def spending: Either[Problems, Spending] = ModelSpending.this.spending
+
+  def spending: Either[Problems, Spending] =
+    saved.saved.flatMap(settings =>
+      Spending.of(budgets.current.budgets, budgets.current.logins, settings, defaults.current)
+    )
+
+  def defaultsInEffect: ModelSettings.Defaults = defaults.current
+
+  def admissions: Either[Problems, Admissions] =
+    spending.flatMap(atStart =>
+      transactor
+        .read(history.since(atStart.since(Spend.At.now(clock))))
+        .map(steps => Admissions.of(atStart.caps, atStart.history(steps)))
+    )
