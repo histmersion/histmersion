@@ -12,7 +12,7 @@ and required CI; browser-only evidence waits for S2 (owner Q1).
 | **S0** | capture of master's page | met (§2, §4) | restored copy named and counted; master's suite pass list; every scenario's requests and accessibility snapshots frozen and hashed in §2; screenshots for the docs; master's budget figures (full speed, CPU ×3) |
 | **S1** | windows and the hash state | built on `m10-s1` (§5); browser replay notYet (S2) | `Hashed` and window-model laws; jsdom suites of the view; the task bar outside the timeline; the hash reopens the windows; S0's window scenarios replayed (after S2) |
 | **S2** | browser harness and budgets | notYet; waits on Q1 | the replay runner and budgets on next; CI job beside the merge base |
-| **S3** | map and base maps | notYet | facade without casts; styles, tone, labels, regions, shapes, motion; scenarios and frame budgets |
+| **S3** | map and base maps | part built on `m10-s3` (§6); browser replay notYet (S2) | facade without casts; styles, tone, labels, regions, shapes, motion; scenarios and frame budgets |
 | **S4** | point layers and legend | notYet | canvas layers with DOM proxies, tiles, undated hidden in period views (law), legend, media, graph; hover budget |
 | **S5** | filters, timeline, results | notYet | `Filter` laws, paging laws, year bijection, timeline gestures; typing budget |
 | **S6** | Library and My library | notYet | every section and window; personal writes on a `*_test` copy; DOI after M4 A2 |
@@ -76,7 +76,7 @@ test passed in that run.
 
 | row | slice | state |
 |---|---|---|
-| `/explore` — the map × timeline | S3, S5 | notYet (route exists, placeholder page) |
+| `/explore` — the map × timeline | S3, S5 | map part built (S3, §6); timeline notYet (S5) |
 | `/library/{section}` (Sources, Articles, Upload, Doi, Merge) | S6 | notYet (route exists) |
 | `/research/{section}` (Overview, State, Decisions, Goals, Activity, Backlog, Acquire, Models) | S8, S9, S10 | notYet (route exists) |
 | `/research/activity/{tab}` (Everything … Worklog) | S9 | notYet |
@@ -105,11 +105,11 @@ test passed in that run.
 | sidebar tabs Sources, Articles, Events, Places, Pictures | S5 | notYet |
 | filter bar: text, chips with autocomplete, period presets, bbox toggle, one `Filter` | S5 | notYet |
 | results list: paging, grouping, detail, resizable width | S5 | notYet |
-| map: MapLibre over vendored and online styles, tone, labels, regions, shapes, footprints, hover cards | S3 | notYet |
+| map: MapLibre over vendored and online styles, tone, labels, regions, shapes, footprints, hover cards | S3 | part (§6): facade, readable/physical/standard/dark, tone, names and language, sea depth, regions with labels and hover cards; Muted, contours, a place's own shape and footprints notYet |
 | point layers on a canvas with DOM proxies, clusters, spiderfy, tiles, undated hidden in period views | S4 | notYet |
-| layer toggles and filters, legend, map preferences persisted | S4 (S3 for preferences) | notYet |
+| layer toggles and filters, legend, map preferences persisted | S4 (S3 for preferences) | preferences in the hash: S3 (§6); the rest notYet (S4) |
 | timeline: histogram, drag/wheel/± zoom, named period, play, fold, year conversion (bug #153) | S5 | notYet |
-| reduced motion, map motion settings | S3 | notYet |
+| reduced motion, map motion settings | S3 | built (§6); browser replay notYet |
 | media popup, lightbox, IIIF figures | S4 | notYet |
 | graph panel | S4 | notYet |
 
@@ -214,6 +214,50 @@ address's windows, in its order from nothing, and is idempotent; gestures follow
 and stop at the minimum size. `architecture/testOnly *` 13 passed; root `Test/compile` passed; format and import
 conventions clean.
 
-## 6. Owner questions
+## 6. S3: map and base maps (branch `m10-s3`, stacked on `m10-s1`)
+
+Built (jsdom evidence; MapLibre itself needs WebGL, so the map's drawing, the budgets and S0's map scenarios wait for
+S2):
+
+- `web-kernel` `map`, the facade: `GlMap` (`@JSGlobal("maplibregl.Map")`, native), its options, camera, event, source
+  and style-options traits, written without a cast, without `js.Dynamic` and without a `null` literal. Everything
+  MapLibre hands back that may be `null` or `undefined` (an event's point and features, a feature's properties, a
+  style document) is read through `JsValue`, a total decoding of JavaScript data by checked patterns: `null` and
+  `undefined` become `Absent`, a record drops absent fields, features are read shallowly (`members`), so a hover never
+  walks a tile's geometry. Style documents and layers are `JsValue`s, so the style plan is a pure function.
+  `MapSurface` is the one typed handle: mount, camera, `moved`, `jump` (animated or still), `restyle` (fetched or given
+  style, transformed before MapLibre draws it), overlays that survive a restyle, `hovering` a layer. `SystemMotion`
+  watches `prefers-reduced-motion`. `MapColour` reads a token of style.css for paint (no colour literal in code).
+- Viewport and tile math: `Latitude`, `Longitude`, `Zoom`, `Position`, `Camera` (written `lat,lon,zoom` as master's
+  map view was), `Bounds` (across the antimeridian), `Tile` (containing, bounds, covering), `Viewport` (bounds and tiles
+  of a camera at a size).
+- `web.explore`: `BaseMap` (Readable, Physical, Standard, Dark; master's `terrain` reads as Readable), `MapTone`,
+  `MapMotion` (system, always, never), `MapPrefs` in the hash (`base`, `names`, `depthPhysical`, `depthReadable`,
+  `lang`, `motion`, `at`; defaults write nothing) beside S1's `open`; `StylePlan`, master's style resolution as a pure
+  `JsValue` transform (sources kept only for downloaded layers with their version, depth, credit and bounds, absolute
+  tiles, names dropped or translated, sea depth shown or hidden, font faces made absolute) and the online raster style;
+  `Regions`, the polity overlay of `PlacesOperations.Geo` at the span's middle with fill, outline and labels placed by
+  MapLibre (polygon labels at the pole of inaccessibility, collision-checked), coloured by period on the `--ramp-*`
+  tokens, filtered to dated regions meeting the span; `HoverCard` from the hovered feature's own properties (no request
+  on hover); `ExplorePage`, the page with its toolbar (base map, names, sea depth, language, motion, the system-held
+  notice) and the not-downloaded notice. The camera follows the hash both ways.
+- Server: `web/boot.js` loads the vendored MapLibre module before `main.js` (master's order); the page's policy admits
+  the configured tile servers for `img-src`/`connect-src` and `blob:` workers (master's `SecurityHeaders`), the other
+  pages keep the strict policy.
+- Not in this part: the Muted base map (master names its tile server in code; next needs a `ui.tiles-muted` key, a
+  wire field and a contract row), contours (the maplibre-contour plug-in through the facade), non-Latin glyphs on the
+  online styles' region labels, a selected place's own shape and its footprints (`PlacesOperations.Show`,
+  `Footprints`), the time span from the timeline (S5; the configured default span until then), point layers (S4).
+
+Tests: `web-kernel` 42 (10 suites; new `TileLawSuite` 7, `ViewportLawSuite` 6, `JsValueLawSuite` 8); `web` 44 (9
+suites; new `MapPrefsLawSuite` 8, `StylePlanSuite` 7, `RegionsSuite` 4; `UiStateLawSuite` now generates map
+preferences). Laws: the tile containing a position contains it; covering tiles hold every inside position's tile once;
+antimeridian bounds covered on both sides; wrapping and Mercator clamping idempotent; a viewport contains its centre
+and one zoom level halves its span; camera text round-trips; JS values round-trip through JavaScript and JSON; `null`
+reads as absent wherever it stands; map preferences round-trip through the hash and defaults write nothing; every kept
+style layer names a kept source and no placeholder survives; a time view shows a region only through a period meeting
+the span (undated never).
+
+## 7. Owner questions
 
 Q1 (Playwright in next and a CI job), Q2 (the map facade in E-NULL's list), Q3 (the S0 restored copy's name): plan §6.
