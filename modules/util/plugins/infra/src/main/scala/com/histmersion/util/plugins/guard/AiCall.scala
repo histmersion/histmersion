@@ -62,9 +62,34 @@ final class AiCall private[guard] (provider: Staged.Contribution[AiProvider], ca
         )
     )
 
+  def plan(request: AiRuntime.Plan.Request, run: AiRun^): Either[Problems, Either[AiFailure, AiRuntime.Plan]] =
+    provider.lend([C^] =>
+      (value: AiProvider^{C}) =>
+        call.guarded(ProviderCalled.Operation.ai(ProviderCalled.Ai.Plan))(
+          value match
+            case runtime: AiRuntime => AiCall.read(runtime.plan(request, run))
+            case _                  =>
+              Right(Left(AiFailure.Unsupported(AiFailure.Reason("this provider reads no plan"))))
+        )
+    )
+
 object AiCall:
   enum Kind derives CanEqual:
     case Turns, CommandLine
+
+  private[guard] def read(
+      answer: Either[AiFailure, AiRuntime.Plan]
+  ): Either[Plugin.Failure, Either[AiFailure, AiRuntime.Plan]] =
+    answer match
+      case Left(failure) => Right(Left(failure))
+      case Right(plan)   =>
+        val counted = plan.windows.forall(window =>
+          !window.used.plain.isNaN && !window.used.plain.isInfinite && window.used.plain >= 0.0
+        )
+        val named = plan.windows.forall(window => window.limit.plain.trim.nonEmpty && window.kind.plain.trim.nonEmpty)
+        if !counted then Left(Plugin.Failure.Invalid(Plugin.Failure.Field("windows.used")))
+        else if !named then Left(Plugin.Failure.Invalid(Plugin.Failure.Field("windows")))
+        else Right(Right(plan))
 
   private[guard] def ran(
       answer: Either[AiFailure, AiRuntime.Ran]

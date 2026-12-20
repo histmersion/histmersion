@@ -12,7 +12,8 @@ final case class ClaudeStream(
     usage: AiUsage,
     served: Vector[AiRuntime.Ran.Served],
     model: Option[AiTurn.ServedBy],
-    mcp: Option[String]
+    mcp: Option[String],
+    windows: Vector[AiRuntime.Plan.Window]
 )
 
 object ClaudeStream:
@@ -46,7 +47,8 @@ object ClaudeStream:
       read.usage.getOrElse(zero),
       read.served,
       read.served.headOption.map(_.model).orElse(read.model),
-      read.mcp
+      read.mcp,
+      events.flatMap(ClaudeRateLimit.of).flatMap(_.windows)
     )
 
   private[aicli] def field(json: Json, names: String*): Option[Json] =

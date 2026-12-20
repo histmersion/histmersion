@@ -77,3 +77,12 @@ bounds. `Settings.entries` reads a block of named texts (a runtime's `env`). `Ai
 reset time and the command's own failures (ungranted, not started, overran). `Json.strictSchema` is the one copy of
 the strict JSON Schema form OpenAI's structured outputs demand, a pure value function every provider, first-party or
 not, uses for a step's answer or a tool's input. Generation 20's record remains unchanged.
+
+Generation 22 adds `AiRuntime.plan`, the read of the person's plan behind a command-line runtime: its usage windows
+(`AiRuntime.Plan.Window`: the limit, the window, the model a bucket of its own covers, the percent used, the reset time
+and whether the provider refuses calls against it), the provider's refusal of ordinary use and the plan's kind. The host
+asks with `AiRuntime.Plan.Request` (the probe turn's model and output tokens, the read's time) and lends `AiRun` for
+that read only, so the program runs through the same `commands` grant and bounds as a step; the default answer is
+`Unsupported`. The host owns the clock, the single flight per plan, the throttle and the readings' store. The
+first-party Claude Code runtime reads its plan through one minimal `claude -p` turn's `rate_limit_event`, the Codex
+runtime through `codex app-server`'s `account/rateLimits/read`. Generation 21's record remains unchanged.
