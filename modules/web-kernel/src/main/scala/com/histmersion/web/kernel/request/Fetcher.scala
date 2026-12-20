@@ -3,12 +3,16 @@ package web.kernel.request
 
 import api.kernel.{ApiKey, BuildId, SessionToken}
 import api.kernel.creator.Creation
-import api.kernel.operation.Command
+import api.kernel.operation.{Command, Input}
 
 import com.raquo.laminar.api.L.EventStream
-import org.scalajs.dom.{fetch, Headers, HttpMethod, RequestCredentials, RequestInit, Response}
+import org.scalajs.dom.{fetch, Blob, BlobPart, FormData, Headers, HttpMethod, RequestCredentials, RequestInit, Response}
 
-import scala.scalajs.js.Promise
+import java.nio.ByteBuffer
+
+import scala.reflect.Typeable
+import scala.scalajs.js.{Array as JsArray, Promise}
+import scala.scalajs.js.typedarray.Uint8Array
 
 trait Fetcher:
   def send(call: Call): EventStream[Fetcher.Answer]
@@ -49,6 +53,31 @@ object Fetcher:
       call.body.foreach { text =>
         headers.append("Content-Type", "application/json")
         init.body = text
+      }
+      call.entity.foreach {
+        case Input.Entity.Binary(bytes) =>
+          val array = new Uint8Array(bytes.size)
+          bytes.zipWithIndex.foreach((byte, index) => array(index) = byte.toShort)
+          headers.append("Content-Type", "application/octet-stream")
+          init.body = new Blob(JsArray[BlobPart](array.buffer))
+        case Input.Entity.Multipart(parts) =>
+          val form = new FormData()
+          parts.foreach { part =>
+            summon[Typeable[ByteBuffer]].unapply(part.body).foreach { buffer =>
+              val array = new Uint8Array(buffer.remaining())
+              (0 until buffer.remaining())
+                .foreach(index => array(index) = buffer.get(buffer.position() + index).toShort)
+              val blob = new Blob(JsArray[BlobPart](array.buffer))
+              part.fileName match
+                case Some(name) => form.append(part.name, blob, name)
+                case None       => form.append(part.name, blob)
+            }
+          }
+          init.body = form
+      }
+      call.upload.foreach { file =>
+        headers.append("Content-Type", "application/octet-stream")
+        init.body = file
       }
       init.headers = headers
       val answered: Promise[Answer] =

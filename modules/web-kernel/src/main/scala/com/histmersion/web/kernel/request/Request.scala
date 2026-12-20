@@ -1,13 +1,18 @@
-package com.histmersion.web.kernel.request
+package com.histmersion
+package web.kernel.request
 
-import com.histmersion.api.kernel.operation.{Answer, Catalogue, Operation, Permission, Requires}
-import com.histmersion.web.kernel.entitlement.Allowed
+import api.kernel.operation.{Answer, Catalogue, Input, Operation, Permission, Requires}
+import web.kernel.entitlement.Allowed
+
 import com.raquo.laminar.api.L.{EventBus, EventStream, Signal}
+import org.scalajs.dom.Blob
 
 final class Request[I, O] private (operation: Operation[I, O], transport: Fetcher):
-  private val inputs: EventBus[I] = new EventBus[I]
+  private val inputs: EventBus[Request.Payload[I]] = new EventBus[Request.Payload[I]]
 
-  def run(input: I): Unit = inputs.emit(input)
+  def run(input: I): Unit = inputs.emit(Request.Payload(input, None))
+
+  def upload(input: I, file: Blob): Unit = inputs.emit(Request.Payload(input, Some(file)))
 
   val state: Signal[Loaded[O]] =
     inputs.events
@@ -15,6 +20,7 @@ final class Request[I, O] private (operation: Operation[I, O], transport: Fetche
       .scanLeft[Loaded[O]](Loaded.Idle)((previous, next) => next.after(previous))
 
 object Request:
+  final private case class Payload[I](input: I, file: Option[Blob])
   def of[Op[_, _], I, O, P <: Permission](
       catalogue: Catalogue[Op],
       declared: Op[I, O] & Requires[P],
@@ -29,8 +35,16 @@ object Request:
   ): Request[Unit, O] =
     new Request[Unit, O](catalogue.operation(declared), transport)
 
-  private def exchange[I, O](operation: Operation[I, O], transport: Fetcher, input: I): EventStream[Loaded[O]] =
-    Encoding.call(operation, input) match
+  private def exchange[I, O](
+      operation: Operation[I, O],
+      transport: Fetcher,
+      payload: Payload[I]
+  ): EventStream[Loaded[O]] =
+    val encoded = Encoding
+      .call(operation, payload.input)
+      .filter(_ => payload.file.isEmpty || operation.exchange.input.transfer == Input.Transfer.Streamed)
+      .map(call => payload.file.fold(call)(call.carrying))
+    encoded match
       case None       => EventStream.fromValue(Loaded.Garbled)
       case Some(call) =>
         EventStream.merge(
