@@ -1,0 +1,292 @@
+package com.histmersion
+package web.explore
+
+import api.basemap.{Basemap, BasemapOperations}
+import api.catalogue.places.PlacesOperations
+import api.kernel.operation.Permission
+import api.kernel.style.{Class, Token}
+import api.settings.instance.{InstanceOperations, UiConfig}
+import kernel.boundary.dom.DomValue
+import kernel.boundary.dom.DomValue.writeProperty
+import web.kernel.entitlement.{Allowed, Entitlements}
+import web.kernel.map.{Camera, Latitude, Longitude, MapColour, MapSurface, Position, SystemMotion, Tile, Zoom}
+import web.kernel.markup.Classes
+import web.kernel.request.{Fetcher, Loaded, Request}
+import web.kernel.route.HashState
+import web.windows.UiState
+
+import com.raquo.laminar.api.L.*
+import org.scalajs.dom.{window, HTMLElement}
+
+final class ExplorePage(hash: HashState[UiState], transport: Fetcher, system: Signal[SystemMotion]):
+  def element(entitlements: Signal[Entitlements]): HtmlElement =
+    sectionTag(
+      Classes.of(Class.Explore),
+      child <-- entitlements
+        .map(held => (held.allowed[Permission.InstanceRead], held.allowed[Permission.CatalogueRead]))
+        .distinctBy(pair => (pair._1.isDefined, pair._2.isDefined))
+        .map {
+          case (Some(instance), Some(catalogue)) => asking(instance, catalogue)
+          case _ => p(Classes.of(Class.Status, Class.StatusFailed), "Reading the map is not permitted.")
+        }
+    )
+
+  private def asking(instance: Allowed[Permission.InstanceRead], catalogue: Allowed[Permission.CatalogueRead]) =
+    given Allowed[Permission.InstanceRead] = instance
+    val config = Request.of(InstanceOperations, InstanceOperations.Config, transport)
+    val status = Request.of(BasemapOperations, BasemapOperations.Status, transport)
+    div(
+      Classes.of(Class.ExploreBody),
+      child <-- config.state
+        .combineWith(status.state)
+        .map((ui, basemap) => ui.shown.zip(basemap.shown).toRight(ExplorePage.waiting(ui, basemap)))
+        .distinctBy(_.isRight)
+        .map {
+          case Right((ui, basemap)) => ExplorePage.Shown(hash, transport, system, ui, basemap)(using catalogue).element
+          case Left(line)           => p(Classes.of(Class.Status), line)
+        },
+      onMountCallback(_ =>
+        config.run(())
+        status.run(())
+      )
+    )
+
+object ExplorePage:
+  private def written[T](value: T)(using dom: DomValue[T]): String = dom.write(value)
+
+  def waiting(ui: Loaded[UiConfig], basemap: Loaded[Basemap.Status]): String =
+    (ui, basemap) match
+      case (Loaded.Unreachable(_), _) | (_, Loaded.Unreachable(_)) => "The server does not answer."
+      case (Loaded.Failed(error), _)                               => written(error.problems.head.text)
+      case (_, Loaded.Failed(error))                               => written(error.problems.head.text)
+      case (Loaded.Garbled, _) | (_, Loaded.Garbled)               => "The server's answer could not be read."
+      case _                                                       => "Asking the server…"
+
+  final case class Choice(base: BaseMap, names: MapPrefs.Shown, seaDepth: MapPrefs.Shown, language: MapPrefs.Language)
+      derives CanEqual
+
+  object Choice:
+    def of(prefs: MapPrefs, local: BaseMap.Downloaded): Choice =
+      val base = BaseMap.chosen(prefs.base, local)
+      Choice(
+        base = base,
+        names = prefs.names,
+        seaDepth = base.vector.fold(MapPrefs.Shown.Hidden)(prefs.seaDepth),
+        language = prefs.language.getOrElse(MapPrefs.Language.local)
+      )
+
+  def start(prefs: MapPrefs, ui: UiConfig): Camera =
+    prefs.camera.getOrElse(
+      Camera(
+        Position(Latitude.lift.carried(ui.mapStart.lat), Longitude.lift.carried(ui.mapStart.lon)),
+        Zoom.lift.carried(ui.mapStart.zoom)
+      )
+    )
+
+  def place(card: HTMLElement, shown: HoverCard): Unit =
+    card.writeProperty(s"--${Token.CardX.name}", shown.x)
+    card.writeProperty(s"--${Token.CardY.name}", shown.y)
+
+  final class Shown(
+      hash: HashState[UiState],
+      transport: Fetcher,
+      system: Signal[SystemMotion],
+      ui: UiConfig,
+      basemap: Basemap.Status
+  )(using Allowed[Permission.CatalogueRead]):
+    private val surface: Var[Option[MapSurface]] = Var(None)
+    private val hovered: Var[Option[HoverCard]] = Var(None)
+    private val regionsData: Var[Option[String]] = Var(None)
+    private val geo = Request.of(PlacesOperations, PlacesOperations.Geo, transport)
+    private val regions = Regions(from = ui.time.defaultFrom, to = ui.time.defaultTo)
+    private val local = StylePlan.local(basemap)
+    private val downloaded = StylePlan.downloaded(basemap)
+    private val configured = MapTone.configured(written(ui.tilesTone))
+    private val origin = StylePlan.Origin(window.location.origin)
+    private val choice: Signal[Choice] = hash.current.map(state => Choice.of(state.map, local)).distinct
+    private val deepest: Zoom =
+      Zoom.of(Tile.Level.lift.carried(ui.tilesMaxZoom).deeper(Tile.Level.lift.carried(basemap.mapMaxZoom)))
+
+    def element: HtmlElement =
+      div(
+        Classes.of(Class.ExploreBody),
+        tools,
+        notice,
+        div(
+          Classes.of(Class.ExploreMap),
+          div(
+            Classes.of(Class.MapSurface),
+            onMountUnmountCallbackWithState(
+              mount = context =>
+                val mounted = MapSurface.mount(context.thisNode.ref, start(hash.now().map, ui), deepest)
+                surface.set(Some(mounted))
+                mounted
+              ,
+              unmount = (_, mounted) =>
+                surface.set(None)
+                mounted.foreach(_.remove())
+            )
+          ),
+          card
+        ),
+        surface.signal.combineWith(choice) --> { (held, chosen) =>
+          held.foreach(mounted => restyle(mounted, chosen))
+        },
+        surface.signal.combineWith(choice, regionsData.signal) --> { (held, chosen, data) =>
+          for
+            mounted <- held
+            json <- data
+          do overlay(mounted, chosen, json)
+        },
+        surface.signal.flatMapSwitch(_.fold(EventStream.empty)(_.moved)) --> { camera =>
+          hash.update(_.mapped(_.looking(camera)))
+        },
+        surface.signal.combineWith(hash.current.map(_.map.camera).distinct, system) --> { (held, asked, motion) =>
+          for
+            mounted <- held
+            camera <- asked
+            if camera.written != mounted.camera.written
+          do mounted.jump(camera, hash.now().map.motion.moves(motion))
+        },
+        surface.signal.flatMapSwitch(_.fold(EventStream.empty)(_.hovering(Regions.fill))) --> { hover =>
+          hovered.set(hover.flatMap(HoverCard.of(_, regions)))
+        },
+        geo.state.map(_.shown.map(json => written(json))) --> regionsData.writer,
+        onMountCallback(_ => geo.run(regions.asked))
+      )
+
+    private def restyle(mounted: MapSurface, chosen: Choice): Unit =
+      chosen.base.vector match
+        case Some(style) =>
+          val plan = StylePlan(
+            origin = origin,
+            downloaded = downloaded,
+            names = chosen.names,
+            seaDepth = chosen.seaDepth,
+            nameKey = chosen.language.nameKey
+          )
+          mounted.restyle(MapSurface.Look.Fetched(style.address), document => plan.resolved(document))
+        case None =>
+          val document = StylePlan.online(
+            template = written(ui.tiles),
+            deepest = Tile.Level.lift.carried(ui.tilesMaxZoom).depth,
+            darkened = chosen.base.darkened(configured),
+            background = MapColour.of(Token.Surface, mounted.container).paint,
+            origin = origin
+          )
+          mounted.restyle(MapSurface.Look.Given(document), document => document)
+
+    private def overlay(mounted: MapSurface, chosen: Choice, json: String): Unit =
+      val ramp = Vector(Token.Ramp0, Token.Ramp1, Token.Ramp2, Token.Ramp3, Token.Ramp4)
+        .map(token => MapColour.of(token, mounted.container))
+      val (ink, halo) = chosen.base.tone(configured) match
+        case MapTone.Light => (Token.MapLabelInkLight, Token.MapLabelHaloLight)
+        case MapTone.Dark  => (Token.MapLabelInkDark, Token.MapLabelHaloDark)
+      mounted.overlayJson(
+        Regions.source,
+        json,
+        regions.layers(
+          ramp,
+          ink = MapColour.of(ink, mounted.container),
+          halo = MapColour.of(halo, mounted.container)
+        )
+      )
+
+    private def card: HtmlElement =
+      div(
+        Classes.of(Class.MapCard),
+        Classes.when(hovered.signal.map(_.isEmpty), Class.IsHidden),
+        role := "status",
+        div(Classes.of(Class.MapCardTitle), child.text <-- hovered.signal.map(_.fold("")(_.title))),
+        div(Classes.of(Class.MapCardNote), child.text <-- hovered.signal.map(_.fold("")(_.note))),
+        inContext(element => hovered.signal --> (shown => shown.foreach(place(element.ref, _))))
+      )
+
+    private def notice: HtmlElement =
+      p(
+        Classes.of(Class.Status),
+        Classes.when(hash.current.map(state => !Shown.missing(state.map, local)), Class.IsHidden),
+        s"The offline base map is not downloaded; run `${written(basemap.fetchCommand)}` to download it. " +
+          "The online map is shown meanwhile."
+      )
+
+    private def tools: HtmlElement =
+      val online = choice.map(_.base.vector.isEmpty)
+      div(
+        Classes.of(Class.Toolbar),
+        div(
+          Classes.of(Class.BtnGroup),
+          select(
+            Classes.of(Class.Field),
+            aria.label := "Base map",
+            BaseMap.values.toVector.map(base =>
+              option(value := base.wire, base.label, selected <-- choice.map(_.base == base))
+            ),
+            onChange.mapToValue --> (wire => BaseMap.read(wire).foreach(base => change(_.showingBase(base))))
+          )
+        ),
+        div(
+          Classes.of(Class.BtnGroup),
+          button(
+            typ := "button",
+            Classes.of(Class.Btn, Class.BtnToggle),
+            Classes.when(choice.map(_.names == MapPrefs.Shown.Visible), Class.IsOn),
+            "Place names",
+            onClick --> (_ => change(prefs => prefs.showingNames(Shown.flipped(prefs.names))))
+          ),
+          button(
+            typ := "button",
+            Classes.of(Class.Btn, Class.BtnToggle),
+            Classes.when(online, Class.IsHidden),
+            Classes.when(choice.map(_.seaDepth == MapPrefs.Shown.Visible), Class.IsOn),
+            "Sea depth",
+            onClick --> (_ =>
+              change(prefs =>
+                Choice
+                  .of(prefs, local)
+                  .base
+                  .vector
+                  .fold(prefs)(style => prefs.showingSeaDepth(style, Shown.flipped(prefs.seaDepth(style))))
+              )
+            )
+          )
+        ),
+        div(
+          Classes.of(Class.BtnGroup),
+          select(
+            Classes.of(Class.Field),
+            Classes.when(online, Class.IsHidden),
+            aria.label := "Names in",
+            MapPrefs.Language.offered.map((language, label) =>
+              option(value := language.wire, label, selected <-- choice.map(_.language == language))
+            ),
+            onChange.mapToValue --> (wire => change(_.speaking(MapPrefs.Language.read(wire))))
+          ),
+          select(
+            Classes.of(Class.Field),
+            aria.label := "Map motion",
+            MapMotion.values.toVector.map(motion =>
+              option(value := motion.wire, motion.label, selected <-- hash.current.map(_.map.motion == motion))
+            ),
+            onChange.mapToValue --> (wire => MapMotion.read(wire).foreach(motion => change(_.moving(motion))))
+          ),
+          span(
+            Classes.of(Class.Status),
+            Classes.when(
+              hash.current.map(_.map.motion).combineWith(system).map((motion, held) => !motion.heldBySystem(held)),
+              Class.IsHidden
+            ),
+            "Held still: the system asks for reduced motion."
+          )
+        )
+      )
+
+    private def change(update: MapPrefs => MapPrefs): Unit = hash.update(_.mapped(update))
+
+  object Shown:
+    def flipped(shown: MapPrefs.Shown): MapPrefs.Shown = shown match
+      case MapPrefs.Shown.Visible => MapPrefs.Shown.Hidden
+      case MapPrefs.Shown.Hidden  => MapPrefs.Shown.Visible
+
+    def missing(prefs: MapPrefs, local: BaseMap.Downloaded): Boolean =
+      prefs.base.exists(_.vector.nonEmpty) && local == BaseMap.Downloaded.Absent
