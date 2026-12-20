@@ -1,4 +1,5 @@
 :root {
+  --sidebar-min-w: 240px;
   --font: system-ui, -apple-system, "Segoe UI", sans-serif;
   --surface: #f7f6f2;
   --surface-raised: #ffffff;
@@ -1247,7 +1248,7 @@ a.chip:hover {
   grid-column: 2;
   grid-row: 2;
   position: relative;
-  width: clamp(240px, calc(var(--sidebar-w) * 1px), 60vw);
+  width: clamp(var(--sidebar-min-w), calc(var(--sidebar-w) * 1px), 60vw);
   min-height: 0;
   overflow-y: auto;
   background: var(--surface);
