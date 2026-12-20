@@ -2,6 +2,7 @@ package com.histmersion
 package server
 
 import api.automation.agents.{AgentOperations, AgentStateOperations}
+import api.automation.models.ModelOperations
 import api.automation.goals.GoalOperations
 import api.automation.worklists.QueueOperations
 import api.basemap.BasemapOperations
@@ -51,6 +52,7 @@ import config.automation.{
   CodexRetentionConfig,
   GenerationConfig,
   ModelSettingsConfig,
+  PlanConfig,
   SpendingConfig,
   ToolResultCapConfig
 }
@@ -99,7 +101,19 @@ import domain.automation.agents.generation.{
 }
 import domain.automation.data.MetaMirror
 import domain.automation.goals.{GoalControllers, GoalHandlers, GoalRecordService, GoalService}
-import domain.automation.models.{Admissions, CodexRetention, ModelSettings, PluginModelClients, ReservingClients}
+import domain.automation.models.{
+  Admissions,
+  CodexRetention,
+  ModelControllers,
+  ModelHandlers,
+  ModelPicker,
+  ModelSettings,
+  PlanRefresh,
+  PluginModelClients,
+  ReservingClients,
+  Spending
+}
+import domain.kernel.principal.Principal
 import domain.automation.subjects.{Approval, OpenWorkService, SubjectService}
 import domain.automation.worklists.{QueueControllers, QueueHandlers, QueueService}
 import domain.catalogue.checks.CatalogueChecks
@@ -700,6 +714,7 @@ final class Composition(
       registry.commands[GoalOperations](GoalOperations) ++
       registry.commands[AgentStateOperations](AgentStateOperations) ++
       registry.commands[AgentOperations](AgentOperations) ++
+      registry.commands[ModelOperations](ModelOperations) ++
       registry.commands[LibraryOperations](
         SourceFiles(Projection.Note.Size.lift.carried(assetLimit))
       ) ++
@@ -744,6 +759,7 @@ final class Composition(
       GoalOperations.requirements ++
       AgentStateOperations.requirements ++
       AgentOperations.requirements ++
+      ModelOperations.requirements ++
       LibraryOperations.requirements ++ IngestOperations.requirements ++
       SearchOperations.requirements ++
       QueryOperations.requirements ++
@@ -1106,12 +1122,24 @@ final class Composition(
   lazy val registeredGazetteers: RegisteredGazetteers =
     RegisteredGazetteers(plugins, pluginGuard, pluginHttp, gazetteer, gazetteerSettings.batch)
   lazy val eventCatalogues: CatalogueProviderHandlers = CatalogueProviderHandlers(plugins, pluginGuard, authorizer)
+  lazy val admissions: Admissions = modelAdmissions.getOrElse(Admissions.of(Vector.empty, Vector.empty))
   lazy val models: ReservingClients =
     val clients = PluginModelClients(plugins, pluginGuard, pluginHttp, modelListening, modelRuntimes)
-    val admissions = modelAdmissions.getOrElse(Admissions.of(Vector.empty, Vector.empty))
     modelSpending match
       case Some(spending) => ReservingClients(clients, admissions, spending.settings, None, clock)
       case None           => ReservingClients(clients, admissions, ReservingClients.Settings.unconfigured, None, clock)
+  lazy val modelHandlers: Handlers[ModelOperations] = modelSpending match
+    case Some(spending) =>
+      val plans = PlanRefresh(spending.pools, PlanRefresh.Reader.none, spending.plans, clock)
+      val picker = ModelPicker(models, spending.settings, admissions, plans, clock)
+      ModelHandlers(
+        ModelControllers(spending.saved, spending.defaults, picker, spending.pools, plans, spending.plans, clock),
+        authorizer
+      )
+    case None =>
+      new Handlers[ModelOperations]:
+        def answer[I, O](operation: ModelOperations[I, O], input: I, principal: Principal): Either[Problems, O] =
+          Left(NonEmptyVector.one(Spending.Problem.Unconfigured))
   lazy val gazetteerControllers: GazetteerControllers =
     new GazetteerControllers(gazetteer, gazetteerFiles, jobs, runner, gazetteerLimits, registeredGazetteers)
   lazy val gazetteerHandlers: GazetteerHandlers =
@@ -1293,6 +1321,7 @@ final class Composition(
       registry.documented[GoalOperations](GoalOperations) ++
       registry.documented[AgentStateOperations](AgentStateOperations) ++
       registry.documented[AgentOperations](AgentOperations) ++
+      registry.documented[ModelOperations](ModelOperations) ++
       registry.documented[LibraryOperations](LibraryOperations) ++
       registry.documented[SearchOperations](SearchOperations) ++
       registry.documented[QueryOperations](QueryOperations) ++
@@ -1345,6 +1374,7 @@ final class Composition(
       admitted[GoalOperations](GoalOperations, goalHandlers) ++
       admitted[AgentStateOperations](AgentStateOperations, agentStateHandlers) ++
       admitted[AgentOperations](AgentOperations, agentHandlers) ++
+      admitted[ModelOperations](ModelOperations, modelHandlers) ++
       admitted[LibraryOperations](LibraryOperations, libraryHandlers) ++
       admitted[SearchOperations](SearchOperations, searchHandlers) ++
       admitted[QueryOperations](QueryOperations, queryHandlers) ++
@@ -1397,6 +1427,7 @@ final class Composition(
       registry.tools[GoalOperations](GoalOperations, Tool.Rendering.of(GoalOperations)) ++
       registry.tools[AgentStateOperations](AgentStateOperations, Tool.Rendering.of(AgentStateOperations)) ++
       registry.tools[AgentOperations](AgentOperations, Tool.Rendering.of(AgentOperations)) ++
+      registry.tools[ModelOperations](ModelOperations, Tool.Rendering.of(ModelOperations)) ++
       registry.tools[LibraryOperations](LibraryOperations, Tool.Rendering.of(LibraryOperations)) ++
       registry.tools[SearchOperations](SearchOperations, Tool.Rendering.of(SearchOperations)) ++
       registry.tools[QueryOperations](QueryOperations, Tool.Rendering.of(QueryOperations)) ++
@@ -1673,6 +1704,22 @@ object Composition:
           .read(building.config.resolved)
           .left
           .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.agents.budgets"))))
+      )(using Hot.Release.nothing, outbound)
+      .map(hot => Live.of(graph, hot))
+
+  def planSettings(
+      graph: Graph[Layers, Http^{}]
+  )(using outbound: Http^): Either[Problems, Live[PlanRefresh.Settings]] =
+    graph
+      .node[PlanRefresh.Settings](
+        Plan.Name("agents.plans"),
+        Vector.empty,
+        Vector(Plan.Key("histmersion.agents.quota"), Plan.Key("histmersion.agents.providers"))
+      )(building =>
+        PlanConfig
+          .settings(building.config.resolved)
+          .left
+          .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.agents.quota"))))
       )(using Hot.Release.nothing, outbound)
       .map(hot => Live.of(graph, hot))
 

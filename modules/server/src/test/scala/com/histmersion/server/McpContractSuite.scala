@@ -320,6 +320,10 @@ object McpContractSuite:
       "master's agent_state tool with key and value, now a tool of its own (PUT /api/agent-state/{key}) (M9 S2)",
     "delete_agent_state: only next offers it" ->
       "M9 S2 restores master's delete_agent_state, absent from this frozen M2 excerpt",
+    "agent_models: only next offers it" ->
+      "M9 S6 restores master's agent_models (GET /api/agents/models), absent from this frozen M2 excerpt",
+    "set_agent_models: only next offers it" ->
+      "M9 S6 restores master's set_agent_models (PUT /api/agents/models/{role}), absent from this frozen M2 excerpt",
     "ping: only master offers it" -> "liveness is the tool health, the same operation as GET /api/health",
     "config: only master offers it" ->
       ("master's one tool with an action is four operations: settings (get), settings_write (set, unset), " +

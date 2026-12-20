@@ -325,16 +325,15 @@ The table below describes the `master` CLI. It is **generated** from that CLI's
 | `histmersion agent-state list [--json]` | List all agent state keys |
 | `histmersion agent-state get [--json] <key>` | Get one agent state entry |
 | `histmersion agent-state set [--json] <key> <value>` | Set an agent state key (value as JSON) |
-| `histmersion agent models set [--json] <role> <provider:model>...` | Save a role's chain over the config: the models tried in order, first choice first |
-| `histmersion agent models reset [--json] <role>` | Drop a role's saved chain: the server's config (agents.roles.&lt;role&gt;) applies again |
-| `histmersion agent models [--json]` | Each step role's model chain, the model its next call would use, and every allowance's use per window |
-| `histmersion agent allowance [--limit <string>]... [--reserve <integer>] [--remove] [--json] <target>` | Save the allowance of a model (provider:model) or of a provider (provider:*): tokens and/or USD per rolling window and a reserve below which the chain's next model is used; --remove goes back to config |
-| `histmersion agent quota hold [--json] <pool>` | Hold a plan pool: no agent run draws on it until it is released (claude-plan, chatgpt-plan) |
-| `histmersion agent quota release [--json] <pool>` | Release a held plan pool |
-| `histmersion agent quota floors [--reset] [--json] <pool> [<floors>]` | Save a plan pool's floors — the share of each window that must stay left, e.g. 'five_hour=30, seven_day=25' (Codex windows by length: '300m=25, 10080m=20'); --reset goes back to config |
-| `histmersion agent quota fallthrough [--json] <role> <on|off>` | Whether a role's chain may fall from a plan below its floor to a PAID key (off: the run pauses until the reset) |
-| `histmersion agent quota refresh [--json] [<pool>]` | Take a fresh reading of a plan pool now, or of every pool (claude-plan, chatgpt-plan): the ChatGPT plan through codex app-server (spends nothing), the Claude plan through one minimal claude -p turn (spends a little of the plan) |
-| `histmersion agent quota [--json]` | Subscription pools (Claude plan, ChatGPT plan): each window's use, its floor, reset and reading age; the hold switch; metered allowances |
+| `histmersion agent models set <role> [--model <value>]... [--json]` | Save a role's chain over the config: the models tried in order, first choice first |
+| `histmersion agent models reset <role>` | Drop a role's saved chain: the server's config (agents.roles.&lt;role&gt;) applies again |
+| `histmersion agent models` | Each step role's model chain, every model's standing, the model its next call would use, and the allowances |
+| `histmersion agent allowance [--target <value>] [--limit <value>]... [--reserve <value>] [--json]` | Save the allowance of a model (provider:model) or of a provider (provider:*): tokens and/or USD per window ('500k tokens/5h', '5 usd/day') and a reserve kept back |
+| `histmersion agent allowance reset --target <value>` | Drop a target's saved allowance: config's applies again |
+| `histmersion agent quota set <pool> --body '{"hold": "Held"\|"Free", "floors": "five_hour=30, seven_day=25"}'` | Hold or release a plan pool (claude-plan, chatgpt-plan: a held pool is used by no run) and save its floors over config (`""` goes back to config) |
+| `histmersion agent quota fallthrough <role> --body '{"fallthrough": "Allowed"\|"Refused"}'` | Whether a role's chain may fall from a plan below its floor to a PAID key (Refused: the run pauses until the reset) |
+| `histmersion agent quota refresh [--body '{"pool": …}']` | Take a fresh reading of a plan pool now, or of every pool. No runtime reads a plan's windows in this build yet: the attempt is recorded as failed, and the readings come from the quota guard |
+| `histmersion agent quota` | Subscription pools (Claude plan, ChatGPT plan): each window's use, its floor, reset and reading age; the hold; today's refreshes; each role's fallthrough |
 | `histmersion agent generate [--runtime <string>]... [--out <string>] [--json]` | Write the per-runtime agent definitions (Claude Code plugins, Codex home, opencode config) from the server's bundled agents and skills — on the SERVER's disk |
 | `histmersion agent doctor [--offline] [--json]` | Check every provider without spending anything: keys, the free model listing, prices, the claude CLI and its login |
 | `histmersion agent probe [--model <string>] [--json] <citekey>` | One live model call with one read-only tool (get_source) and a typed answer, checked against the record |

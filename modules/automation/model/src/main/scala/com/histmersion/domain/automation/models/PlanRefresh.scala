@@ -1,9 +1,10 @@
 package com.histmersion
 package domain.automation.models
 
-import domain.kernel.problem.Problems
+import domain.kernel.problem.{Outcome as KernelOutcome, Problem as KernelProblem, Problems}
 import kernel.Newtype
-import util.runtime.SingleFlight
+import util.nonempty.NonEmptyVector
+import util.runtime.{Live, SingleFlight}
 
 import io.github.iltotore.iron.constraint.any.Pure
 
@@ -14,10 +15,12 @@ import scala.caps.SharedCapability
 final class PlanRefresh(
     pools: PlanPoolService,
     reader: PlanRefresh.Reader,
-    settings: PlanRefresh.Settings,
+    live: Live[PlanRefresh.Settings],
     clock: Clock
 ) extends SharedCapability:
   import PlanRefresh.*
+
+  private def settings: Settings = live.current
 
   private val flights = SingleFlight[PlanPool, Either[Problems, Outcome]]()
 
@@ -197,6 +200,16 @@ object PlanRefresh:
   trait Reader extends SharedCapability:
     def login(pool: PlanPool): Login
     def read(pool: PlanPool): Either[Problems, Taken]
+
+  object Reader:
+    def none: Reader = new Reader:
+      def login(pool: PlanPool): Login = Login.Unknown(PlanStanding.Reason("no runtime reads this plan's windows"))
+      def read(pool: PlanPool): Either[Problems, Taken] = Left(NonEmptyVector.one(Problem.NoReader(pool)))
+
+  enum Problem extends KernelProblem derives CanEqual:
+    case NoReader(pool: PlanPool)
+
+    def outcome: KernelOutcome = KernelOutcome.Unavailable
 
   final case class PoolSettings(floors: PlanFloors, mode: Mode) derives CanEqual
 

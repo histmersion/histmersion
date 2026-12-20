@@ -4,7 +4,7 @@ package domain.automation.models
 import domain.kernel.problem.Problems
 import util.database.SharedMemory
 import util.nonempty.NonEmptyVector
-import util.runtime.{Scope, SingleFlight}
+import util.runtime.{Live, Scope, SingleFlight}
 
 import munit.FunSuite
 import org.scalacheck.{Gen, Prop, Test}
@@ -49,7 +49,7 @@ final class PlanRefreshLawSuite extends FunSuite:
 
   private val floors = PlanFloors.Spec.floors(PlanFloors.Spec("five_hour=25")).getOrElse(fail("floors"))
 
-  private def settings(mode: PlanRefresh.Mode): PlanRefresh.Settings =
+  private def settings(mode: PlanRefresh.Mode): Live[PlanRefresh.Settings] = Live.fixed(
     PlanRefresh.Settings(
       claude = PlanRefresh.PoolSettings(floors, mode),
       chatgpt = PlanRefresh.PoolSettings(floors, mode),
@@ -59,6 +59,7 @@ final class PlanRefreshLawSuite extends FunSuite:
       poll = PlanRefresh.Seconds(60L),
       cooldown = PlanRefresh.Seconds(3_600L)
     )
+  )
 
   private def pools: PlanPoolService = PlanPoolService.InMemory(SharedMemory().cell(PlanPoolService.Pools.none))
 
