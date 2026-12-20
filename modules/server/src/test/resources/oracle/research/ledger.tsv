@@ -1,9 +1,9 @@
 file	line	heading	kind	owner	prerequisites	status	method	path	checkpoint
-articles	1	== put alpha	step	M4-W1+M4-W2	library source/edge writes	notYet			scenario prerequisite
-articles	50	== put beta (challenges alpha)	step	M4-W1+M4-W2	library source/edge writes	notYet			scenario prerequisite
-articles	98	== put gamma (superseded by alpha, refutes beta)	step	M4-W1+M4-W2	library source/edge writes	notYet			scenario prerequisite
-articles	145	== put delta (a filter returns it, nobody cites it)	step	M4-W1+M4-W2	library source/edge writes	notYet			scenario prerequisite
-articles	192	== put eps (to be deleted)	step	M4-W1+M4-W2	library source/edge writes	notYet			scenario prerequisite
+articles	1	== put alpha	step	M4-W1+M4-W2	library source/edge writes	same			scenario prerequisite
+articles	50	== put beta (challenges alpha)	step	M4-W1+M4-W2	library source/edge writes	same			scenario prerequisite
+articles	98	== put gamma (superseded by alpha, refutes beta)	step	M4-W1+M4-W2	library source/edge writes	same			scenario prerequisite
+articles	145	== put delta (a filter returns it, nobody cites it)	step	M4-W1+M4-W2	library source/edge writes	same			scenario prerequisite
+articles	192	== put eps (to be deleted)	step	M4-W1+M4-W2	library source/edge writes	same			scenario prerequisite
 articles	238	== put walls (a concept with a filter, extra queries, a reason)	step	R6	R6-whole-put-replay+identity-preservation+owner-2026-12-14-migration-6-R6	intended			scenario prerequisite
 articles	504	== put harbour (a myth linking walls)	step	R6	R6-whole-put-replay+identity-preservation+owner-2026-12-14-migration-6-R6	intended			scenario prerequisite
 articles	550	== put index (links both)	step	R6	R6-whole-put-replay+identity-preservation+owner-2026-12-14-migration-6-R6	intended			scenario prerequisite
@@ -178,11 +178,11 @@ articles	6673	## tombstones 2 rows	rows	R9a+R9b+R9c	R17-complete-article-scenari
 articles	6676	## uid_aliases 0 rows	rows	R9a+R9b+R9c	R17-complete-article-scenario+all-11-table-projections+stable-UID-and-tombstone-relations	same			row checkpoint
 articles	6677	## sources 4 rows	rows	R9a+R9b+R9c	R17-complete-article-scenario+all-11-table-projections+stable-UID-and-tombstone-relations	same			row checkpoint
 articles	6682	## source_aliases 1 rows	rows	R9a+R9b+R9c	R17-complete-article-scenario+all-11-table-projections+stable-UID-and-tombstone-relations	same			row checkpoint
-lint	1	== put alpha	step	M4-W1+M4-W2	library source/edge writes	notYet			scenario prerequisite
-lint	50	== put beta (challenges alpha)	step	M4-W1+M4-W2	library source/edge writes	notYet			scenario prerequisite
-lint	98	== put gamma (superseded by alpha, refutes beta)	step	M4-W1+M4-W2	library source/edge writes	notYet			scenario prerequisite
-lint	145	== put delta (a filter returns it, nobody cites it)	step	M4-W1+M4-W2	library source/edge writes	notYet			scenario prerequisite
-lint	192	== put eps (to be deleted)	step	M4-W1+M4-W2	library source/edge writes	notYet			scenario prerequisite
+lint	1	== put alpha	step	M4-W1+M4-W2	library source/edge writes	same			scenario prerequisite
+lint	50	== put beta (challenges alpha)	step	M4-W1+M4-W2	library source/edge writes	same			scenario prerequisite
+lint	98	== put gamma (superseded by alpha, refutes beta)	step	M4-W1+M4-W2	library source/edge writes	same			scenario prerequisite
+lint	145	== put delta (a filter returns it, nobody cites it)	step	M4-W1+M4-W2	library source/edge writes	same			scenario prerequisite
+lint	192	== put eps (to be deleted)	step	M4-W1+M4-W2	library source/edge writes	same			scenario prerequisite
 lint	238	== put filler	step	R6	R6-whole-put-replay+identity-preservation+owner-2026-12-14-migration-6-R6	intended			scenario prerequisite
 lint	283	== put escaped (escaped links, a dangling one)	step	R6	R6-whole-put-replay+identity-preservation+owner-2026-12-14-migration-6-R6	intended			scenario prerequisite
 lint	348	== put unpaired (cites alpha without its critic beta)	step	R6	R6-whole-put-replay+identity-preservation+owner-2026-12-14-migration-6-R6	intended			scenario prerequisite
@@ -221,11 +221,11 @@ lint	1484	## uid_aliases 0 rows	rows	R13	R6+R13+M8-lint	same			row checkpoint
 lint	1485	## sources 5 rows	rows	R13	R6+R13+M8-lint	same			row checkpoint
 lint	1491	## source_aliases 0 rows	rows	R13	R6+R13+M8-lint	same			row checkpoint
 exchange	1	# lib, crafted	section	R6	R17-empty-section-marker; local-writes-have-separate-replay; M8-imports-still-notYet	same			scenario prerequisite
-exchange	2	== put alpha	step	M4-W1+M4-W2	library source/edge writes	notYet			scenario prerequisite
-exchange	51	== put beta (challenges alpha)	step	M4-W1+M4-W2	library source/edge writes	notYet			scenario prerequisite
-exchange	99	== put gamma (superseded by alpha, refutes beta)	step	M4-W1+M4-W2	library source/edge writes	notYet			scenario prerequisite
-exchange	146	== put delta (a filter returns it, nobody cites it)	step	M4-W1+M4-W2	library source/edge writes	notYet			scenario prerequisite
-exchange	193	== put eps (to be deleted)	step	M4-W1+M4-W2	library source/edge writes	notYet			scenario prerequisite
+exchange	2	== put alpha	step	M4-W1+M4-W2	library source/edge writes	same			scenario prerequisite
+exchange	51	== put beta (challenges alpha)	step	M4-W1+M4-W2	library source/edge writes	same			scenario prerequisite
+exchange	99	== put gamma (superseded by alpha, refutes beta)	step	M4-W1+M4-W2	library source/edge writes	same			scenario prerequisite
+exchange	146	== put delta (a filter returns it, nobody cites it)	step	M4-W1+M4-W2	library source/edge writes	same			scenario prerequisite
+exchange	193	== put eps (to be deleted)	step	M4-W1+M4-W2	library source/edge writes	same			scenario prerequisite
 exchange	239	== put walls	step	R6	R6-whole-put-replay+identity-preservation+owner-2026-12-14-migration-6-R6	intended			scenario prerequisite
 exchange	485	== put harbour	step	R6	R6-whole-put-replay+identity-preservation+owner-2026-12-14-migration-6-R6	intended			scenario prerequisite
 exchange	529	== put kings	step	R6	R6-whole-put-replay+identity-preservation+owner-2026-12-14-migration-6-R6	intended			scenario prerequisite
@@ -348,20 +348,20 @@ exchange	2138	## uid_aliases 0 rows	rows	M8	R17+M8-exchange+identity+M4	notYet		
 exchange	2139	## sources 5 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
 exchange	2145	## source_aliases 0 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
 links	1	# lib, crafted	section	R6	R17-empty-section-marker; local-writes-have-separate-replay; M8-imports-still-notYet	same			scenario prerequisite
-links	2	== put alpha	step	M4-W1+M4-W2	library source/edge writes	notYet			scenario prerequisite
-links	51	== put beta (challenges alpha)	step	M4-W1+M4-W2	library source/edge writes	notYet			scenario prerequisite
-links	99	== put gamma (superseded by alpha, refutes beta)	step	M4-W1+M4-W2	library source/edge writes	notYet			scenario prerequisite
-links	146	== put delta (a filter returns it, nobody cites it)	step	M4-W1+M4-W2	library source/edge writes	notYet			scenario prerequisite
-links	193	== put eps (to be deleted)	step	M4-W1+M4-W2	library source/edge writes	notYet			scenario prerequisite
+links	2	== put alpha	step	M4-W1+M4-W2	library source/edge writes	same			scenario prerequisite
+links	51	== put beta (challenges alpha)	step	M4-W1+M4-W2	library source/edge writes	same			scenario prerequisite
+links	99	== put gamma (superseded by alpha, refutes beta)	step	M4-W1+M4-W2	library source/edge writes	same			scenario prerequisite
+links	146	== put delta (a filter returns it, nobody cites it)	step	M4-W1+M4-W2	library source/edge writes	same			scenario prerequisite
+links	193	== put eps (to be deleted)	step	M4-W1+M4-W2	library source/edge writes	same			scenario prerequisite
 links	239	== put walls	step	R6	R6-whole-put-replay+identity-preservation+owner-2026-12-14-migration-6-R6	intended			scenario prerequisite
 links	485	== put harbour	step	R6	R6-whole-put-replay+identity-preservation+owner-2026-12-14-migration-6-R6	intended			scenario prerequisite
 links	529	== put kings	step	R6	R6-whole-put-replay+identity-preservation+owner-2026-12-14-migration-6-R6	intended			scenario prerequisite
 links	573	# home imported lib	section	M8	R17+M8-exchange+R14+M4	notYet			scenario prerequisite
 links	618	# both went on	section	R6+R9c	R17-empty-section-marker; local-writes-have-separate-replay; M8-imports-still-notYet	same			scenario prerequisite
-links	619	== lib: rename delta (cited by walls' reasons)	step	M4-W3+R9c	R1+R7+R9c+M8-initial-import	notYet			scenario prerequisite
-links	676	== lib: put zeta	step	M4-W1	M8-initial-import+source writes	notYet			scenario prerequisite
+links	619	== lib: rename delta (cited by walls' reasons)	step	M4-W3+R9c	R1+R7+R9c+M8-initial-import	same			scenario prerequisite
+links	676	== lib: put zeta	step	M4-W1	M8-initial-import+source writes	same			scenario prerequisite
 links	722	== lib: an article citing zeta and the renamed delta	step	R6	R6-whole-put-replay+identity-preservation+owner-2026-12-14-migration-6-R6	intended			scenario prerequisite
-links	776	== home: put another zeta (another work, the same citekey)	step	M4-W1	M8-initial-import+source writes	notYet			scenario prerequisite
+links	776	== home: put another zeta (another work, the same citekey)	step	M4-W1	M8-initial-import+source writes	same			scenario prerequisite
 links	822	== home: an article citing its zeta and delta's old name	step	R6	R6-whole-put-replay+identity-preservation+owner-2026-12-14-migration-6-R6	intended			scenario prerequisite
 links	876	# lib, whole	section	M8	R17+M8-exchange+R14+M4	notYet			scenario prerequisite
 links	877	== entities/sources.ndjson	step	M8	R17+M8-exchange	notYet			scenario prerequisite

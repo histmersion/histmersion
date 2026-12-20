@@ -356,6 +356,9 @@ final class ResearchOracleReplaySuite extends FunSuite:
   private def scenarioRowsChecked(entry: ResearchOracle.Entry): Boolean =
     entry.block.file == "articles" && entry.owner == "R9a+R9b+R9c"
 
+  private def sourceSetupChecked(entry: ResearchOracle.Entry): Boolean =
+    entry.kind == "step" && entry.owner.startsWith("M4-") && entry.method.isEmpty
+
   private def branchMarkerChecked(entry: ResearchOracle.Entry): Boolean =
     entry.kind == "section" && entry.owner.startsWith("R") &&
       Set("exchange", "links").contains(entry.block.file) && entry.block.body.trim.isEmpty
@@ -376,7 +379,7 @@ final class ResearchOracleReplaySuite extends FunSuite:
           assert(
             entry.method.nonEmpty || corpusChecked(entry) || noteImportChecked(entry) || scenarioRowsChecked(
               entry
-            ) || branchMarkerChecked(entry),
+            ) || branchMarkerChecked(entry) || sourceSetupChecked(entry),
             "a fixture never proves its prerequisite write"
           )
         case "intended" =>
@@ -926,6 +929,80 @@ final class ResearchOracleReplaySuite extends FunSuite:
             restore(connection, state, selected)
             assertEquals(mine, writtenRows(connection, slug), heading)
           }
+      }
+    }
+
+  private def setupRows(connection: Connection): Vector[Vector[String]] =
+    Vector(
+      """SELECT (row_to_json(t)::jsonb - 'uid' - 'origin' - 'added_date' - 'updated_at')::text FROM public.sources t
+         ORDER BY citekey COLLATE "C"""",
+      """SELECT r FROM (SELECT (row_to_json(t)::jsonb - 'created_at')::text AS r FROM public.edges t) q ORDER BY r COLLATE "C"""",
+      """SELECT r FROM (SELECT (row_to_json(t)::jsonb - 'created_at')::text AS r FROM public.source_aliases t) q
+         ORDER BY r COLLATE "C"""",
+      """SELECT r FROM (SELECT (row_to_json(t)::jsonb - 'id')::text AS r FROM public.source_chunks t) q
+         ORDER BY r COLLATE "C"""",
+      """SELECT (row_to_json(t)::jsonb - 'updated_at')::text FROM public.articles t ORDER BY slug COLLATE "C"""",
+      """SELECT (row_to_json(t)::jsonb - 'id' - 'uid' - 'origin' - 'updated_at' - 'created_at')::text
+         FROM public.article_versions t ORDER BY slug COLLATE "C", id"""
+    ).map(lines(connection, _)) ++ researchRows(connection).drop(2)
+
+  test("M4 setup: every source write of the four scenarios answers master's and leaves master's rows"):
+    val captures = checkedCaptures
+    val selected = tables(captures)
+    val setups = ResearchOracle.ledger.filter(sourceSetupChecked)
+    assertEquals(setups.size, 23)
+    val replayed = Vector("articles", "lint", "exchange", "links").flatMap { file =>
+      val entries = setups.filter(_.block.file == file)
+      val indexed = captures.zipWithIndex.filter((capture, _) => family(file = file, database = capture.database))
+      val unnamed = indexed.filter((capture, _) => capture.step.isEmpty && capture.path.startsWith("/api/sources/"))
+      val (named, anonymous) =
+        entries.partition(entry =>
+          indexed.exists((capture, _) => capture.step == entry.block.heading.stripPrefix("== "))
+        )
+      assertEquals(anonymous.size, unnamed.size, file)
+      val found = named.map(entry =>
+        entry -> indexed
+          .find((capture, _) => capture.step == entry.block.heading.stripPrefix("== "))
+          .getOrElse(fail(entry.block.heading))
+      ) ++ anonymous.zip(unnamed)
+      found.map { case (entry, (capture, index)) =>
+        (entry, capture, captures.drop(index + 1).find(_.database == capture.database))
+      }
+    }
+    assertEquals(replayed.size, setups.size)
+    withServer("source_setup") { (connection, port, client) =>
+      replayed.foreach { (entry, capture, after) =>
+        val heading = entry.block.heading
+        val names = OracleAnswer(OracleAnswer.names(ResearchOracle.resource(s"names-${entry.block.file}.tsv")))
+        restore(connection, capture, selected)
+        val (status, body, _) = request(client, port, capture.method, capture.path, asked(capture))
+        val master = entry.block.body
+        val source = field(readFromString(body)(using JsonCodec.jsonValueCodec), "source")
+        val uid = field(source, "uid").asString.getOrElse(fail(s"$heading: no uid in $body"))
+        val citekey = field(source, "citekey").asString.getOrElse(fail(s"$heading: no citekey"))
+        assertEquals(
+          bound(connection, query = "SELECT uid::text FROM public.sources WHERE citekey = ?", slug = citekey),
+          Vector(uid),
+          heading
+        )
+        val origin = field(source, "origin").asString.getOrElse(fail(s"$heading: no origin"))
+        assertEquals(
+          bound(connection, query = "SELECT origin::text FROM public.sources WHERE citekey = ?", slug = citekey),
+          Vector(origin),
+          heading
+        )
+        val masterSource = field(answered(entry), "source")
+        val expectedUid = field(masterSource, "uid").asString.getOrElse(fail("master uid"))
+        val expectedOrigin = field(masterSource, "origin").asString.getOrElse(fail("master origin"))
+        val instances =
+          if names.names.contains(origin) then names.names else names.names.updated(origin, expectedOrigin)
+        val named = OracleAnswer(instances.updated(uid, expectedUid))
+        assertNoDiff(sortedAnswer(named.of(status, body)), sortedAnswer(master), heading)
+        after.foreach { state =>
+          val mine = setupRows(connection)
+          restore(connection, state, selected)
+          assertEquals(mine, setupRows(connection), heading)
+        }
       }
     }
 
