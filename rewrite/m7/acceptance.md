@@ -16,14 +16,14 @@ revision and limitations. CI means the required `next` workflow checks.
 | slice | state | evidence required before met |
 |---|---|---|
 | **S0** oracle fixture and harness | unchanged five answers and a passing pinned-master run recorded locally (§15); capture and replay unfinished | capture provenance, request/binary/HTTP records, generated SQL checkpoints/identities and complete executable dependency ledger |
-| **S1** records, pure rules and rights | config-independent model/host work committed (§9); settings and full licence oracle wait for a Kindlings release (§8) | complete `licences.txt`; pure reconciliation/matching/date/figure-choice cases and codec/row/parser laws; all existing stored shapes decoded |
+| **S1** records, pure rules and rights | config-independent model/host work committed (§9); 91 of `licences.txt`'s 103 answer lines replayed and the collection allowlists read (2026-12-20); the configured per-collection half waits for the Kindlings snapshot pin (§8) | complete `licences.txt`; pure reconciliation/matching/date/figure-choice cases and codec/row/parser laws; all existing stored shapes decoded |
 | **S2** assets and picture reads/writes | met locally (§40): both twins, storage, surfaces, original read/write checkpoints, restored owner effects, exact cross-reading and measured budgets; no CI claim or push | populated `AssetServiceContract` on both twins; named pictures upload/patch/list/facet/geo/file entries; refused-write rollback and total-order cases; read/write equivalence |
 | **S3** semantic links and identity | implemented and validated locally (§§41–45); migration §6 proposals remain unaccepted and loaded-host cold misses are retained | links' contract on both twins; five target kinds, repeated deletion and MCP reads/writes; conversion reconciliation; source/finding referrer tests, picture bookmark and library referrers oracle lines |
 | **S4** IIIF/image boundary | implementation, original fixture replay and native codec smoke pass locally (§§47–48); header-only info and region decode bring every rendition of 60 restored live figures within the first-request and warm p95 bounds (2026-12-20 follow-up); synthetic figures over about 4 MP still miss | optimize large-image latency and complete restored-copy/native application coverage; no ≤100 ms acceptance claim |
 | **S5** media SPI and host | implemented and validated locally (§49); no push or CI claim | generation 17 signatures, guarded calls, rollback/grants/credentials, retained and targeted generations, call budgets and API-only consumer all pass |
 | **S6** ten first-party plugins | all ten implementations and offline proofs committed (§53–54); the entrypoint naming conflict is resolved and the scoped regression passes; free-text dating waits for Kindlings | grammar-dependent oracle lines remain open |
 | **S7** imports and jobs | atomic core, catalogue snapshots, report rendering and standalone HTTP/MCP declarations validated locally (§§56–61); production worker, job-kind registration and populated lifecycle contracts on both twins supplied in §66; original unknown-provider refusal restored in §70; Own/searched replay passes in §§71–72 and eighteen builtin report/trace/store projections pass on both twins in §73; live pacing/timeouts/retries supplied in §74; provider policy, operation registration and complete original/restored import execution remain unfinished | complete imports reports/traces/final rows; populated import contract on both twins; Own/searched fixtures; progress, partial failure, checkpoint, cancellation/restart and maintenance tests; copy write comparison |
-| **S8** covers, figures and ingest hooks | licence filling and local uploads replayed (§§61–62); illustration choice, Calibre/Open Library acquisition, batched candidates and conversion publication supplied (§§63–65); note-file discovery/publication in §66; production batches/jobs in §69; named-source CLI and further original replay in §70; bounded oversized-cover classification in §71; local CLI note publication, absolute original-body image URLs and production post-ingest selection supplied in §74; complete replay fingerprints and restored-copy checks remain unfinished | complete covers/Open Library/illustration/fill entries; populated cover/figure contracts on both twins; Calibre/converter fixtures; real source ingest/re-OCR/note-assets integration and copy comparison |
+| **S8** covers, figures and ingest hooks | licence filling and local uploads replayed (§§61–62); illustration choice, Calibre/Open Library acquisition, batched candidates and conversion publication supplied (§§63–65); note-file discovery/publication in §66; production batches/jobs in §69; named-source CLI and further original replay in §70; bounded oversized-cover classification in §71; local CLI note publication, absolute original-body image URLs and production post-ingest selection supplied in §74; creator attribution of the local CLI note import equals master's `via: cli` on a fixture copy (2026-12-20); complete replay fingerprints and restored-copy checks remain unfinished | complete covers/Open Library/illustration/fill entries; populated cover/figure contracts on both twins; Calibre/converter fixtures; real source ingest/re-OCR/note-assets integration and copy comparison |
 | **S9** cards and pictures' map | not started; needs real M6 tiles and target services | full tile section, catalogue media lines and source/place/event cards; equivalent-place twin cases; raw restored-copy tiles, invalidation and ≤100 ms live-density report |
 | **S10** data contribution/M8 handoff | not started | media-licence contribution; carried entity/blob projections and merge decisions on both twins; registries/cache/job-kind proof; each remaining exchange section assigned to M8 |
 
@@ -6026,4 +6026,117 @@ The IIIF part of S4 is met at live density: every rendition's first-request and 
 real figures. Synthetic figures above about 4 megapixels remain over budget. Native application coverage
 remains CI-proved: no local native build was run, by the owner's 2026-12-20 rule. No original answer,
 capture, snapshot, dependency, enforcement file or rule changed.
+
+The `info.json` row in migration §6 is accepted (owner, 2026-12-20, bulk; veto later).
+
+## S7 licence allowlists and the S8 attribution rerun (2026-12-20)
+
+Branch `m7-rest2`, stacked on `m7-rest`. Owner decisions of 2026-12-20:
+
+- S7's per-collection policy uses a Kindlings snapshot with kindlings#416 (newtype map keys), pinned by the
+  `kindlings-snapshot` lane.
+- The S6 grammar crash goes to the owner as an issue draft.
+- S8's attribution rerun uses the master build at `da330851a5`, against `*_test` databases on port 55473 only.
+
+### S7: the host's licence allowlists
+
+Signed commit **Read the host's collection licence allowlists and replay the licence answers**.
+
+`config.media.LicenceConfig` reads:
+
+- each of the ten builtin collections' own `histmersion.media.<collection>.licences`;
+- `histmersion.media.collections.licences`, the shared allowlist of the plugin collections.
+
+Both keep master's defaults and environment keys. It resolves an `ImportProvider`, aliases included, to its
+allowlist and `LicencePolicy`.
+
+`LicenceConfigSuite` (6 cases) covers:
+
+- the twelve default allowlists;
+- aliases;
+- the plugin fallback;
+- every environment key;
+- opted-in NC and GFDL families, with unknown and all-rights-reserved always refused;
+- a mistyped value's path.
+
+`MediaLicencesOracleSuite` (7 cases) compares the unchanged `licences.txt` (SHA-256 still
+`9f3e596f…a0a7b`). These sections match the pinned answer line for line:
+
+- classification, with the host's read (40 lines);
+- URLs (13);
+- parse and first-known (10);
+- allowlists (6);
+- the **defaults** half of the collection policy (12);
+- stated attributions (7);
+- the host's own statements (3).
+
+Still open:
+
+- **The configured half** of the collection-policy section (12 lines). Its scenario sets
+  `collections.per-collection."zq-portal"`.
+- **The `perCollection` map** (`Map[Asset.Provider, Licence.AllowList]`). Kindlings 0.4.1 still refuses it
+  (§8). It goes into `LicenceConfig` once the snapshot pin is on `next`. The `kindlings-snapshot` branch had
+  no commit of its own when this record was written.
+- **Wiring `RegisteredMedia`** into the server's production code, and registering the import operation with
+  its contract snapshots. Both take the policy function. Without the per-collection map they would ignore a
+  user's override, so they wait for the same pin.
+
+### S6: the grammar crash, drafted for the owner
+
+The issue draft and a smaller reproduction are in `.claude/notes/kindlings-parser-grammar-crash.md`, which
+is git-excluded. The reproduction scratch is in `.claude/notes/kindlings-crash-repro/`.
+
+The reduction is one production over one terminal, with no packages and no `.map`. On Scala 3.10.2-RC2 with
+Kindlings 0.4.1 and Hearth 0.4.6, adding `-language:experimental.captureChecking` gives these results:
+
+| production | without the flag | with it |
+|---|---|---|
+| `.pure` lambda action | compiles | crashes at `GrammarExtractor.action` (`init of empty list`) |
+| `.apply` action | compiles | crashes the same way |
+| method-reference action | compiles | crashes the same way |
+| terminal `.map` with no production action | compiles | compiles |
+
+0.4.1 is still the latest release. A search of kubuszok/kindlings issues for the crash text and for capture
+checking finds nothing. The LoC and Smithsonian free-text dating lines stay open.
+
+### S8: creator attribution against a fixture copy
+
+The owner ruled out a full live restore this round. The run used a fresh fixture instead:
+
+- **Master side.** `histmersion_m7r2_master_test` was created empty. Master `da330851a5`
+  (`.claude/worktrees/master-build`) migrated it on first start, giving 93 tables. Master ran
+  `scripts/dev/media-restored-master.scala.fixture` from its test sources, with the fixed clock.
+- **Next side.** After master stopped, the database was cloned as a template to `histmersion_m7r2_next_test`.
+  Next served it through `mediaRestoredServer`.
+- **Isolation.** Both servers ran with isolated configs and scratch directories under `/tmp`.
+- **Stops.** Master's first stop request lost its connection, and its sbt process was ended after a
+  120-second wait (exit 143). The second master process and the next process both exited 0.
+
+`scripts/dev/media-restored-notes.py` then ran with `--cli-classpath-log`:
+
+- Next imported the note through the generated CLI, in both its file form and its directory form; each exited 0.
+- Master received the REST import with `via: cli`.
+
+Results:
+
+- `same: true`, with **no** import or selection differences.
+- Source, figure, display-link and chunk rows are equal apart from the generated fields (uid, origin and times).
+  The four `creator.kind`/`creator.surface` differences recorded in §75 are gone.
+- The original-body file round trip returns the figure bytes.
+- A refused import leaves the probe and the map effects unchanged.
+- Illustration selection runs on both sides.
+- Every pre-existing table hash is unchanged.
+
+Free space was 26.5 GB before and after, above the 10 GiB reserve. Both databases were dropped; no
+`histmersion_m7r2_*` database remains, and the master worktree has no changes left. Evidence, all
+git-excluded:
+
+- `.claude/notes/logs/m7-rest2-fixture-notes.json`;
+- `.claude/notes/logs/m7-rest2-fixture-{run,master,next}.log`;
+- the orchestration script, `.claude/notes/m7-rest2-notes-fixture/run.py`.
+
+This proves the four creator paths on master's schema with an empty corpus. It is not restored-density
+evidence. The rerun on a restored copy waits for disk, after the M10 restore.
+
+No original answer, capture, snapshot, dependency, enforcement file or rule changed. No native build ran.
 
