@@ -213,7 +213,7 @@ import util.plugins.ProviderCalled
 import util.plugins.guard.{GrantedAiRun, Guarded, HeldHomes, HostDownload}
 import util.process.Processes
 import util.runtime.Response as StreamResponse
-import util.runtime.{Graph, Live, Scope, Serial}
+import util.runtime.{Graph, Live, Periodic, Scope, Serial}
 import util.settings.{Page, Reload, Setting, Write}
 import util.storage.{Files, Key, Location, Root, Watcher}
 
@@ -1571,7 +1571,7 @@ object Serving:
                               ocrParallelism = ocr.converter.parallelism,
                               collectionCallBudget = pluginHost.callSeconds.period
                             )
-                            Scope.supervisedWith(composition) {
+                            Scope.supervisedWith(composition, log.periodic) {
                               composition
                                 .startWorkers()
                                 .fold(
@@ -1587,65 +1587,44 @@ object Serving:
                                       layers.resolved.getLong("histmersion.server.request-timeout-seconds"),
                                       TimeUnit.SECONDS
                                     )
-                                    Scope.every(Duration.ofSeconds(1))(
+                                    Scope.retrying(Duration.ofSeconds(1), Periodic.Name("storage"))(
                                       composition.authorizer
                                         .lend(Grant.SettingsRead, Principal.Local)(
                                           composition.storageControllers.refresh()
                                         )
-                                        .left
-                                        .foreach(problems =>
-                                          Logger.root.warn(s"the storage measurement failed: ${problems.toString}")
-                                        )
                                     )
-                                    Scope.every(database.lockCheck.every)(
-                                      held
-                                        .check()
-                                        .left
-                                        .foreach(problems =>
-                                          Logger.root.error(s"the database is no longer held: ${problems.toString}")
-                                        )
-                                    )
-                                    Scope.every(Duration.ofSeconds(1), opened.workers)(
+                                    Scope
+                                      .retrying(database.lockCheck.every, Periodic.Name("database-lock"))(held.check())
+                                    Scope.retrying(Duration.ofSeconds(1), opened.workers, Periodic.Name("map-tiles"))(
                                       composition.authorizer
                                         .lend(Grant.CatalogueWrite, Principal.Local)(
                                           composition.mapTiles.current.rebuild
                                         )
                                         .flatMap(identity)
-                                        .left
-                                        .foreach(problems =>
-                                          Logger.root.error(s"map tile upkeep failed: ${problems.toString}")
-                                        )
                                     )
-                                    Scope.every(Duration.ofSeconds(1), opened.workers)(
-                                      composition.authorizer
-                                        .lend(Grant.CatalogueWrite, Principal.Local) {
-                                          composition.runner.drain()
-                                          composition.refinement.drain()
-                                        }
-                                        .left
-                                        .foreach(problems =>
-                                          Logger.root.error(s"a background job failed: ${problems.toString}")
-                                        )
-                                    )
-                                    Scope.every(Duration.ofSeconds(1), opened.workers)(
+                                    Scope
+                                      .retrying(Duration.ofSeconds(1), opened.workers, Periodic.Name("catalogue-jobs"))(
+                                        composition.authorizer
+                                          .lend(Grant.CatalogueWrite, Principal.Local) {
+                                            composition.runner.drain()
+                                            composition.refinement.drain()
+                                          }
+                                      )
+                                    Scope.retrying(Duration.ofSeconds(1), opened.workers, Periodic.Name("retractions"))(
                                       composition.authorizer
                                         .lend(Grant.LibraryWrite, Principal.Local)(composition.retractions.drain())
                                         .flatMap(identity)
-                                        .left
-                                        .foreach(problems =>
-                                          Logger.root.warn(s"the Retraction Watch refresh failed: ${problems.toString}")
-                                        )
                                     )
-                                    Scope.every(Duration.ofSeconds(1), opened.workers)(
+                                    Scope.retrying(
+                                      Duration.ofSeconds(1),
+                                      opened.workers,
+                                      Periodic.Name("acquisition-recheck")
+                                    )(
                                       composition.authorizer
                                         .lend(Grant.LibraryWrite, Principal.Local)(composition.rechecking.tick())
                                         .flatMap(identity)
-                                        .left
-                                        .foreach(problems =>
-                                          Logger.root.warn(s"the acquisition recheck failed: ${problems.toString}")
-                                        )
                                     )
-                                    Scope.every(Duration.ofSeconds(1), opened.workers)(
+                                    Scope.retrying(Duration.ofSeconds(1), opened.workers, Periodic.Name("event-jobs"))(
                                       composition.authorizer
                                         .lend(Grant.CatalogueRead, Principal.Local)(
                                           composition.authorizer
@@ -1655,20 +1634,13 @@ object Serving:
                                             .flatMap(identity)
                                         )
                                         .flatMap(identity)
-                                        .left
-                                        .foreach(problems =>
-                                          Logger.root.error(s"an events job failed: ${problems.toString}")
-                                        )
                                     )
-                                    Scope.every(Duration.ofSeconds(1), opened.workers)(
-                                      composition.authorizer
-                                        .lend(Grant.SettingsWrite, Principal.Local)(composition.basemapRunner.drain())
-                                        .flatMap(identity)
-                                        .left
-                                        .foreach(problems =>
-                                          Logger.root.error(s"a basemap job failed: ${problems.toString}")
-                                        )
-                                    )
+                                    Scope
+                                      .retrying(Duration.ofSeconds(1), opened.workers, Periodic.Name("basemap-jobs"))(
+                                        composition.authorizer
+                                          .lend(Grant.SettingsWrite, Principal.Local)(composition.basemapRunner.drain())
+                                          .flatMap(identity)
+                                      )
                                     reload.watching match
                                       case Reload.Watching.Off          => ()
                                       case Reload.Watching.On(debounce) =>

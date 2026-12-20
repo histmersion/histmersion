@@ -2,22 +2,27 @@ package com.histmersion
 package util.runtime
 
 import domain.kernel.database.ReadTx
+import domain.kernel.problem.Problems
 import util.database.Writes
 
 import ox.{fork as forked, inScopeRunner, supervised as structured, InScopeRunner, Ox}
 
 import java.time.Duration
-import java.util.concurrent.TimeUnit
-import java.util.concurrent.locks.{Condition, ReentrantLock}
+import java.util.concurrent.locks.ReentrantLock
 
-import scala.annotation.tailrec
 import scala.caps.SharedCapability
 import scala.util.NotGiven
 
-final class Scope private[runtime] (ox: Ox) extends SharedCapability:
+final class Scope private[runtime] (ox: Ox, periodic: Periodic.Monitor) extends SharedCapability:
   private[runtime] def started[A](body: => A): Fork[A]^{this} = Fork(forked(body)(using ox))
 
   private[runtime] def dispatcher(): Scope.Dispatcher^ = Scope.Dispatcher(inScopeRunner()(using ox))
+
+  private[runtime] def scheduled(period: Duration, name: Periodic.Name, pause: Serial.Pause)(
+      tick: () => Periodic.Attempt
+  ): Unit =
+    val task = periodic.task(period, name, pause)
+    val _ = started(task.run(tick, periodic.report))
 
   def lending[A](library: Ox ?-> A): A = library(using ox)
 
@@ -38,32 +43,52 @@ object Scope:
       while left > 0L do left = elapsed.awaitNanos(left)
     finally waiting.unlock()
 
-  def supervised[A](body: Scope ?-> A): A = structured(body(using Scope(summon[Ox])))
+  def supervised[A](body: Scope ?-> A): A = structured(body(using Scope(summon[Ox], Periodic.Monitor())))
 
   def supervisedWith[A](resource: SharedCapability)(body: (Scope ?-> A)^{resource}): A =
-    structured(body(using Scope(summon[Ox])))
+    structured(body(using Scope(summon[Ox], Periodic.Monitor())))
+
+  def supervisedWith[A](resource: SharedCapability, periodic: Periodic.Monitor)(
+      body: (Scope ?-> A)^{resource}
+  ): A =
+    structured(body(using Scope(summon[Ox], periodic)))
 
   def fork[A](body: => A)(using scope: Scope, outsideTransaction: NotGiven[ReadTx]): Fork[A]^{scope} =
     scope.started(body)
 
-  def every(period: Duration)(tick: => Unit)(using scope: Scope, outsideTransaction: NotGiven[ReadTx]): Unit =
-    val waiting = ReentrantLock()
-    val _ = scope.started(ticking(period, waiting, waiting.newCondition())(() => tick))
+  def every(period: Duration, name: Periodic.Name = Periodic.Name("background"))(
+      tick: => Unit
+  )(using scope: Scope, outsideTransaction: NotGiven[ReadTx]): Unit =
+    scope.scheduled(period, name, Serial.Pause.waiting)(() =>
+      tick
+      Periodic.Attempt.Completed
+    )
+
+  def every(period: Duration, admission: Writes.Admission, name: Periodic.Name)(
+      tick: => Unit
+  )(using scope: Scope, outsideTransaction: NotGiven[ReadTx]): Unit =
+    scope.scheduled(period, name, Serial.Pause.waiting)(() =>
+      admission.lease() match
+        case Left(_)      => Periodic.Attempt.Skipped
+        case Right(lease) =>
+          Periodic.Attempt.of(lease(tick))
+    )
 
   def every(period: Duration, admission: Writes.Admission)(
       tick: => Unit
   )(using scope: Scope, outsideTransaction: NotGiven[ReadTx]): Unit =
-    every(period) {
-      admission.lease() match
-        case Left(_)      => ()
-        case Right(lease) =>
-          val _ = lease(tick)
-    }
+    every(period, admission, Periodic.Name("background"))(tick)
 
-  @tailrec private def ticking(period: Duration, waiting: ReentrantLock, never: Condition)(tick: () => Unit): Unit =
-    waiting.lock()
-    try
-      val _ = never.await(period.toNanos, TimeUnit.NANOSECONDS)
-    finally waiting.unlock()
-    tick()
-    ticking(period, waiting, never)(tick)
+  def retrying[A](period: Duration, name: Periodic.Name)(
+      tick: => Either[Problems, A]
+  )(using scope: Scope, outsideTransaction: NotGiven[ReadTx]): Unit =
+    scope.scheduled(period, name, Serial.Pause.waiting)(() => Periodic.Attempt.of(tick))
+
+  def retrying[A](period: Duration, admission: Writes.Admission, name: Periodic.Name)(
+      tick: => Either[Problems, A]
+  )(using scope: Scope, outsideTransaction: NotGiven[ReadTx]): Unit =
+    scope.scheduled(period, name, Serial.Pause.waiting)(() =>
+      admission.lease() match
+        case Left(_)      => Periodic.Attempt.Skipped
+        case Right(lease) => Periodic.Attempt.of(lease(tick).flatten)
+    )

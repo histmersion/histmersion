@@ -6,12 +6,16 @@ import api.settings.Field
 import api.settings.instance.{About, Health, Info, Session, UiConfig}
 import domain.kernel.grant.Granted
 import domain.kernel.principal.Principal
+import kernel.Newtype
+import kernel.boundary.text.Show.shown
 import operations.grant.Authorizer
 import util.database.Schema
 import util.jobs.{Job, JobService}
+import util.runtime.Periodic
 import util.settings.{Page, SettingsSource}
 
 import hearth.kindlings.optics.syntax.*
+import io.github.iltotore.iron.constraint.any.Pure
 import io.scalaland.chimney.dsl.*
 
 import scala.caps.SharedCapability
@@ -26,7 +30,8 @@ final class InstanceControllers(
     ui: UiConfig,
     listing: Command.Listing,
     requirements: Operation.Requirements,
-    inspections: InstanceInspections = InstanceInspections.none
+    inspections: InstanceInspections = InstanceInspections.none,
+    periodic: Periodic.Monitor
 ) extends SharedCapability:
   def version: Info = info
 
@@ -34,12 +39,15 @@ final class InstanceControllers(
     listing.permitted(authorizer.permissions(grant.principal))
 
   def health: Health =
+    val warnings = periodic.statuses
+      .filter(_.lastFailure.nonEmpty)
+      .map(status => Health.Warning.lift.carried(InstanceControllers.WarningText.of(status)))
     Health(
-      status = Health.Status.Ok,
+      status = if warnings.isEmpty then Health.Status.Ok else Health.Status.Degraded,
       db = Health.Database.Ok,
       schemaVersion = Some(schema.transformInto[Health.Version]),
       converter = None,
-      warnings = Vector.empty
+      warnings = warnings
     )
 
   def session(using grant: Granted.InstanceRead): Session =
@@ -72,6 +80,13 @@ final class InstanceControllers(
       .setTo(InstanceControllers.setupDue(settings.setup))
 
 object InstanceControllers:
+  private type WarningText = WarningText.T
+  private object WarningText extends Newtype[String, Pure]:
+    def of(status: Periodic.Status): WarningText =
+      carry(
+        s"background task ${status.name.shown}: ${status.failures.shown} failed tick(s); retry in ${status.retryIn.toString}"
+      )
+
   def keyRequired(principal: Principal): UiConfig.KeyRequired = principal match
     case Principal.Local                           => UiConfig.KeyRequired(literal = false)
     case Principal.Person(_) | Principal.Anonymous => UiConfig.KeyRequired(literal = true)

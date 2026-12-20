@@ -8,8 +8,10 @@ import kernel.boundary.text.Show.shown
 import operations.registry.Answers
 import util.log.{LogInbox, LogService, LogWriter, Recording, Trace, Tracing}
 import util.log.LogService.Event
+import util.runtime.Periodic
 
 import io.github.iltotore.iron.constraint.any.Pure
+import scribe.Logger
 import sttp.model.{Header, StatusCode}
 import sttp.monad.MonadError
 import sttp.shared.Identity
@@ -32,6 +34,18 @@ final class ServerLog(
     recording: Recording,
     clock: Clock
 ) extends SharedCapability:
+  val periodic: Periodic.Monitor = Periodic.Monitor(new Periodic.Report:
+    def failed(status: Periodic.Status): Unit =
+      val problem = Event.ProblemCase.lift.carried(ServerLog.Text.lifted(s"background.${status.name.shown}"))
+      val span = tracing.opened(None, Event.Actor.Worker)
+      span.record(inbox, Vector.empty, Event.What.ProblemRaised(id = None, problem = problem))
+      val message =
+        s"background task ${status.name.shown} failed ${status.failures.shown} time(s); retry in ${status.retryIn.toString}"
+      status.lastFailure.foreach {
+        case Periodic.Failure.Thrown(cause)     => Logger.root.error(message, cause)
+        case Periodic.Failure.Refused(problems) => Logger.root.error(s"$message: ${problems.toString}")
+      })
+
   private[server] def requests: RequestInterceptor[Identity] = ServerLog.Requests(inbox, tracing, recording, clock)
 
   def answers(underlying: Answers): Answers = ServerLog.Answered(underlying, inbox, tracing)

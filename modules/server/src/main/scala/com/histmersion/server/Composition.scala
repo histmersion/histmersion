@@ -808,7 +808,8 @@ final class Composition(
     page,
     listing,
     requirements,
-    inspections
+    inspections,
+    log.periodic
   )
   lazy val instanceHandlers: InstanceHandlers = DI.wire[InstanceHandlers]
   lazy val aboutControllers: AboutControllers^ = AboutControllers(instanceControllers, diagnostics, storageControllers)
