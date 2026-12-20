@@ -213,6 +213,13 @@ object PlanRefresh:
 
   final case class PoolSettings(floors: PlanFloors, mode: Mode) derives CanEqual
 
+  final case class Probe(
+      model: ModelRef.Model,
+      maxTokens: ToolLoop.MaxTokens,
+      probeTimeout: Seconds,
+      readTimeout: Seconds
+  ) derives CanEqual
+
   final case class Settings(
       claude: PoolSettings,
       chatgpt: PoolSettings,
