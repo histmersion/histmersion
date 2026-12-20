@@ -41,7 +41,7 @@ object Fetcher:
 
     private def exchange(call: Call, extra: Vector[(String, String)]): EventStream[Answer] =
       val headers = new Headers()
-      headers.append("Accept", "application/json")
+      headers.append("Accept", "application/json, */*;q=0.1")
       extra.foreach((name, value) => headers.append(name, value))
       val init = new RequestInit {}
       init.method = method(call.method)

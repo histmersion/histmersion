@@ -12,10 +12,16 @@ import sttp.tapir.{
   header,
   headers,
   htmlBodyUtf8,
+  oneOfBody,
   paths,
   statusCode,
   stringToPath,
-  PublicEndpoint
+  Codec,
+  CodecFormat,
+  EndpointIO,
+  PublicEndpoint,
+  RawBodyType,
+  Schema
 }
 import sttp.tapir.server.ServerEndpoint
 
@@ -46,7 +52,7 @@ final class WebPage(
         .in(paths)
         .errorOut(statusCode(StatusCode.NotFound))
         .out(header[String](HeaderNames.ContentType))
-        .out(byteArrayBody)
+        .out(oneOfBody(byteArrayBody, WebPage.jsonBytes))
         .serverLogic[Identity](segments => WebPage.resource(segments).flatMap(asset).toRight(()))
     )
 
@@ -97,6 +103,13 @@ object WebPage:
   def buildResource: String = "web/build-id.txt"
   def buildToken: String = "{{build}}"
   def sessionMark: String = "{{session}}"
+  def jsonBytes: EndpointIO.Body[Array[Byte], Array[Byte]] =
+    EndpointIO.Body(
+      RawBodyType.ByteArrayBody,
+      Codec.id(CodecFormat.Json(), Schema.schemaForByteArray),
+      EndpointIO.Info.empty
+    )
+
   def policyHeader: String = "Content-Security-Policy"
   def policy: String = "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
 
