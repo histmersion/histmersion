@@ -35,6 +35,8 @@ final class Admissions private (ledger: AtomicReference[Admissions.Ledger]):
 
   def standing(now: Spend.At): Vector[Standing] = ledger.get().standing(now)
 
+  def frees(cap: Cap.Key, now: Spend.At): Option[Spend.At] = ledger.get().frees(cap, now)
+
   @tailrec private def changed[A](change: Ledger => (Ledger, A)): A =
     val before = ledger.get()
     val (after, answer) = change(before)
@@ -127,6 +129,22 @@ object Admissions:
           reserved = Units.counted(counted.reserved),
           available = Units.counted(Tally.available(counted))
         )
+      }
+
+    def frees(key: Cap.Key, now: Spend.At): Option[Spend.At] =
+      caps.get(key).flatMap { cap =>
+        cap.window.flatMap { window =>
+          val counted = history.filter(cap.counts(_, now)).sortBy(_.at)
+          val held = Units.count(reserved.getOrElse(key, Units.none))
+          val total = counted.iterator.map(entry => Units.count(entry.units)).sum + held
+          val limit = Units.count(cap.limit)
+          val freed = counted
+            .scanLeft(total)((left, entry) => left - Units.count(entry.units))
+            .drop(1)
+            .zip(counted)
+            .collectFirst { case (left, entry) if left < limit => window.frees(entry.at) }
+          if total < limit then None else freed
+        }
       }
 
     def configured(latest: Vector[Cap]): Ledger =

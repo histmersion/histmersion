@@ -165,6 +165,47 @@ object ClaudeCodeRuntime:
         .flatten ++
       settings.extraArgs.map(text)
 
+  def probePrompt: AiRun.Launch.Input = AiRun.Launch.Input.of("quota")
+
+  def probeArgv(settings: ClaudeCodeSettings, model: AiTurn.Request.Model): Vector[AiRun.Argument] =
+    Vector(
+      "-p",
+      "--output-format",
+      "stream-json",
+      "--verbose",
+      "--model",
+      model.plain,
+      "--max-turns",
+      "1",
+      "--no-session-persistence",
+      "--setting-sources",
+      "",
+      "--system-prompt",
+      "Reply with one word.",
+      "--tools",
+      "",
+      "--strict-mcp-config",
+      "--disable-slash-commands",
+      "--permission-mode",
+      "dontAsk"
+    ).map(text) ++ settings.extraArgs.map(text)
+
+  def probeEnvironment(settings: ClaudeCodeSettings, maxTokens: AiTurn.Request.MaxTokens): Vector[AiRun.Change] =
+    settings.env ++
+      (if settings.useApiKey == ClaudeCodeSettings.ApiKey.Removed then
+         Vector(removed("ANTHROPIC_API_KEY"), removed("ANTHROPIC_AUTH_TOKEN"))
+       else Vector.empty) ++
+      settings.configDir.toVector.map(_ =>
+        put("CLAUDE_CONFIG_DIR", AiRun.Argument.At(AiRun.Path.Setting(ClaudeCodeSettings.configDirKey)))
+      ) ++
+      Vector(
+        put("CLAUDE_CODE_MAX_OUTPUT_TOKENS", text(maxTokens.plain.max(1).toString)),
+        put("DISABLE_AUTOUPDATER", text("1")),
+        put("ENABLE_CLAUDEAI_MCP_SERVERS", text("false")),
+        removed("HISTMERSION_QUOTA_URL"),
+        removed("HISTMERSION_RUN_TOKEN")
+      )
+
   private def put(name: String, value: AiRun.Argument): AiRun.Change =
     AiRun.Change.Put(AiRun.Change.Name.of(name), value)
 
