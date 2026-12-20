@@ -1,0 +1,21 @@
+{
+  "S7": {
+    "scope": "Settings and Setup",
+    "routes": [
+      "/settings/general", "/settings/data", "/settings/finders",
+      "/settings/agents", "/settings/keys", "/settings/calibre",
+      "/settings/backups", "/settings/plugins", "/settings/people",
+      "/settings/advanced", "/settings/credits", "/settings/about", "/setup"
+    ],
+    "scenarios": [
+      "settings-catalogue-controls", "settings-draft-undo", "settings-save-changed-keys",
+      "settings-restart-notice", "settings-reader", "settings-reference-downloads",
+      "settings-backups", "settings-credits-about", "setup-skip",
+      "setup-save-before-download", "setup-failed-save"
+    ],
+    "laws": "modules/web/src/test/scala/com/histmersion/web/settings",
+    "budgetPaths": ["modules/web/test/settings-setup.mjs"],
+    "frozenAnswers": [],
+    "replayState": "notYet: awaits S0 capture and S2 runner"
+  }
+}

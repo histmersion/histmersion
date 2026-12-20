@@ -14,6 +14,7 @@ import web.kernel.markup.Classes
 import web.kernel.request.{Fetcher, Loaded, PageBuild, Request}
 import web.kernel.route.{HashState, Router}
 import web.library.LibraryPage
+import web.settings.Preferences
 import web.windows.{Desk, UiState, WindowKey}
 
 import com.raquo.laminar.api.L.*
@@ -42,6 +43,8 @@ final class Shell(
 
   private val library: LibraryPage =
     LibraryPage(hash, desk.open, () => router.go(Route.Explore), transport, desk.retitle)
+
+  private val settings: Preferences = Preferences(transport, desk.open, router.go)
 
   private val entitlements: Signal[Entitlements] =
     sessionSeen.signal.map(_.shown.fold(Entitlements.none)(Shell.entitlements))
@@ -121,10 +124,12 @@ final class Shell(
     )
 
   private def page(route: Route): HtmlElement = route match
-    case Route.Settings(SettingsSection.About) => about
-    case Route.Explore          => div(Classes.of(Class.Explore), child <-- entitlements.map(explore.element))
-    case Route.Library(section) => div(child <-- entitlements.map(held => library.element(section, held)))
-    case Route.Research(_) | Route.Settings(_) | Route.Setup => placeholder(route)
+    case Route.Settings(SettingsSection.About) => div(aboutFacts, child <-- entitlements.map(settings.about))
+    case Route.Explore           => div(Classes.of(Class.Explore), child <-- entitlements.map(explore.element))
+    case Route.Library(section)  => div(child <-- entitlements.map(held => library.element(section, held)))
+    case Route.Settings(section) => div(child <-- entitlements.map(settings.element(section, _)))
+    case Route.Setup             => div(child <-- entitlements.map(settings.setup))
+    case Route.Research(_)       => placeholder(route)
 
   private def placeholder(route: Route): HtmlElement =
     sectionTag(
@@ -132,9 +137,6 @@ final class Shell(
       h2(Classes.of(Class.PanelTitle), route.label),
       p(Classes.of(Class.Status), "This page is not built yet.")
     )
-
-  private def about: HtmlElement =
-    sectionTag(Classes.of(Class.Panel), h2(Classes.of(Class.PanelTitle), "About"), aboutFacts)
 
   private def aboutFacts: HtmlElement =
     div(
@@ -151,7 +153,8 @@ final class Shell(
     )
 
   private def windowContent(key: WindowKey): HtmlElement = key match
-    case WindowKey.About          => aboutFacts
+    case WindowKey.About          => div(aboutFacts, child <-- entitlements.map(settings.about))
+    case WindowKey.ApiKey         => gate.element
     case WindowKey.Graph(citekey) =>
       div(child <-- entitlements.map(_.allowed[Permission.LibraryRead]).distinctBy(_.isDefined).map {
         case Some(allowed) =>
@@ -165,8 +168,8 @@ final class Shell(
       })
     case WindowKey.Source(_) | WindowKey.Article(_) | WindowKey.EditSource(_) | WindowKey.Upload | WindowKey.Merge =>
       div(child <-- entitlements.map(held => library.window(key, held)))
-    case WindowKey.Jobs | WindowKey.Acquire | WindowKey.Tasks | WindowKey.Log | WindowKey.ApiKey | WindowKey.Runs |
-        WindowKey.Models | WindowKey.Approvals | WindowKey.Goals | WindowKey.GoalPage(_) | WindowKey.Managers =>
+    case WindowKey.Jobs | WindowKey.Acquire | WindowKey.Tasks | WindowKey.Log | WindowKey.Runs | WindowKey.Models |
+        WindowKey.Approvals | WindowKey.Goals | WindowKey.GoalPage(_) | WindowKey.Managers =>
       p(Classes.of(Class.Status), "This window is not built yet.")
 
 object Shell:
