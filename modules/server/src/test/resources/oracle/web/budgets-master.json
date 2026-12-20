@@ -1,0 +1,1335 @@
+{
+ "fullSpeed": {
+  "figures": {
+   "browser": {
+    "version": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.8078.4 Safari/537.36",
+    "cores": 14,
+    "map": {
+     "webgl": true,
+     "software": false,
+     "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)",
+     "webgl2": true
+    }
+   },
+   "firstRender": {
+    "fcpMs": 512,
+    "mapMs": 536,
+    "markersMs": 631,
+    "listMs": 651,
+    "longTasks": 2,
+    "longTaskMs": 131,
+    "longTaskMax": 66
+   },
+   "memoryAfterLoad": {
+    "heapMB": 42.4,
+    "heapTotalMB": 43.5,
+    "nodes": 5673,
+    "documents": 3,
+    "listeners": 693,
+    "layoutObjects": 1068,
+    "mapMarkers": 206,
+    "clustered": 500,
+    "shapes": 0,
+    "markerIcons": 206,
+    "caches": {
+     "places.geo": {
+      "entries": 0,
+      "maxEntries": 48,
+      "weight": 0,
+      "maxWeight": 25165824
+     },
+     "ident": {
+      "entries": 0,
+      "maxEntries": 1000,
+      "weight": 0,
+      "maxWeight": -1
+     },
+     "places.labels": {
+      "entries": 0,
+      "maxEntries": 5000,
+      "weight": 0,
+      "maxWeight": -1
+     },
+     "cards.source": {
+      "entries": 0,
+      "maxEntries": 300,
+      "weight": 0,
+      "maxWeight": -1
+     },
+     "cards.article": {
+      "entries": 0,
+      "maxEntries": 300,
+      "weight": 0,
+      "maxWeight": -1
+     },
+     "cards.place": {
+      "entries": 0,
+      "maxEntries": 300,
+      "weight": 0,
+      "maxWeight": -1
+     },
+     "cards.event": {
+      "entries": 0,
+      "maxEntries": 300,
+      "weight": 0,
+      "maxWeight": -1
+     },
+     "labels.entries": {
+      "entries": 0,
+      "maxEntries": 0,
+      "weight": 0,
+      "maxWeight": 0
+     },
+     "labels.state": {
+      "entries": 0,
+      "maxEntries": 0,
+      "weight": 0,
+      "maxWeight": 0
+     },
+     "labels.shapes": {
+      "entries": 0,
+      "maxEntries": 2000,
+      "weight": 0,
+      "maxWeight": -1
+     },
+     "findings.kept": {
+      "entries": 500,
+      "maxEntries": 0,
+      "weight": 0,
+      "maxWeight": 0
+     }
+    }
+   },
+   "mapPan": {
+    "wallMs": 3165,
+    "inputs": 54,
+    "inputP50": 10.3,
+    "inputP95": 28.7,
+    "inputMax": 31.5,
+    "longTasks": 0,
+    "longTaskMs": 0,
+    "longTaskMax": 0,
+    "frames": 190,
+    "droppedPct": 0,
+    "frameP95": 16.7,
+    "frameMax": 16.8
+   },
+   "timelineDrag": {
+    "wallMs": 3099,
+    "inputs": 63,
+    "inputP50": 19.5,
+    "inputP95": 28,
+    "inputMax": 36.5,
+    "longTasks": 0,
+    "longTaskMs": 0,
+    "longTaskMax": 0,
+    "frames": 186,
+    "droppedPct": 0,
+    "frameP95": 16.7,
+    "frameMax": 16.8,
+    "releaseToListMs": 524.1
+   },
+   "hoverCards": {
+    "links": 6,
+    "shownMax": 18.2,
+    "filledMax": 18.4,
+    "warmMax": 17.7
+   },
+   "filterTyping": {
+    "keystrokes": 18,
+    "keyP95": 18.5,
+    "keyMax": 18.5,
+    "keyLongTasks": 0,
+    "lastKeyToListMs": 270.7,
+    "suggestMs": 158.6,
+    "previewToListMs": 96.3
+   },
+   "articleOpen": {
+    "windowMs": 7.5,
+    "contentMs": 31.7
+   },
+   "rangeAreas": {
+    "shapes": 1600,
+    "drawnMs": 1735,
+    "sinceMapMs": 902,
+    "load": {
+     "longTasks": 2,
+     "longTaskMs": 176,
+     "longTaskMax": 116
+    },
+    "drag": {
+     "wallMs": 2333,
+     "inputs": 63,
+     "inputP50": 11.4,
+     "inputP95": 36.6,
+     "inputMax": 60.1,
+     "longTasks": 0,
+     "longTaskMs": 0,
+     "longTaskMax": 0,
+     "frames": 139,
+     "droppedPct": 0,
+     "frameP95": 16.8,
+     "frameMax": 16.8,
+     "releaseToListMs": 526.8
+    }
+   },
+   "memoryRangeAreas": {
+    "heapMB": 62.1,
+    "heapTotalMB": 63,
+    "nodes": 10562,
+    "documents": 3,
+    "listeners": 708,
+    "layoutObjects": 5878,
+    "mapMarkers": 1809,
+    "clustered": 500,
+    "shapes": 1600,
+    "markerIcons": 1809,
+    "caches": {
+     "places.geo": {
+      "entries": 2,
+      "maxEntries": 48,
+      "weight": 15716526,
+      "maxWeight": 25165824
+     },
+     "ident": {
+      "entries": 0,
+      "maxEntries": 1000,
+      "weight": 0,
+      "maxWeight": -1
+     },
+     "places.labels": {
+      "entries": 0,
+      "maxEntries": 5000,
+      "weight": 0,
+      "maxWeight": -1
+     },
+     "cards.source": {
+      "entries": 0,
+      "maxEntries": 300,
+      "weight": 0,
+      "maxWeight": -1
+     },
+     "cards.article": {
+      "entries": 0,
+      "maxEntries": 300,
+      "weight": 0,
+      "maxWeight": -1
+     },
+     "cards.place": {
+      "entries": 0,
+      "maxEntries": 300,
+      "weight": 0,
+      "maxWeight": -1
+     },
+     "cards.event": {
+      "entries": 0,
+      "maxEntries": 300,
+      "weight": 0,
+      "maxWeight": -1
+     },
+     "labels.entries": {
+      "entries": 1600,
+      "maxEntries": 0,
+      "weight": 0,
+      "maxWeight": 0
+     },
+     "labels.state": {
+      "entries": 1600,
+      "maxEntries": 0,
+      "weight": 0,
+      "maxWeight": 0
+     },
+     "labels.shapes": {
+      "entries": 1600,
+      "maxEntries": 2000,
+      "weight": 0,
+      "maxWeight": -1
+     },
+     "findings.kept": {
+      "entries": 500,
+      "maxEntries": 0,
+      "weight": 0,
+      "maxWeight": 0
+     }
+    }
+   },
+   "eventLayer": {
+    "markers": 2615,
+    "drawnMs": 660,
+    "drawnRuns": [
+     660,
+     676,
+     656
+    ],
+    "longTaskMax": 0,
+    "pan": {
+     "wallMs": 2848,
+     "inputs": 53,
+     "inputP50": 11.5,
+     "inputP95": 28.1,
+     "inputMax": 31.7,
+     "longTasks": 0,
+     "longTaskMs": 0,
+     "longTaskMax": 0,
+     "frames": 170,
+     "droppedPct": 0,
+     "frameP95": 16.7,
+     "frameMax": 16.8
+    },
+    "zoom": {
+     "wallMs": 2636,
+     "inputs": 6,
+     "inputP50": 34.5,
+     "inputP95": 40.9,
+     "inputMax": 40.9,
+     "longTasks": 0,
+     "longTaskMs": 0,
+     "longTaskMax": 0,
+     "frames": 157,
+     "droppedPct": 0,
+     "frameP95": 16.7,
+     "frameMax": 16.8
+    }
+   },
+   "memoryEventLayer": {
+    "heapMB": 49.5,
+    "heapTotalMB": 50.8,
+    "nodes": 9410,
+    "documents": 3,
+    "listeners": 781,
+    "layoutObjects": 1511,
+    "mapMarkers": 408,
+    "clustered": 2900,
+    "shapes": 0,
+    "markerIcons": 408,
+    "caches": {
+     "places.geo": {
+      "entries": 0,
+      "maxEntries": 48,
+      "weight": 0,
+      "maxWeight": 25165824
+     },
+     "ident": {
+      "entries": 0,
+      "maxEntries": 1000,
+      "weight": 0,
+      "maxWeight": -1
+     },
+     "places.labels": {
+      "entries": 0,
+      "maxEntries": 5000,
+      "weight": 0,
+      "maxWeight": -1
+     },
+     "cards.source": {
+      "entries": 0,
+      "maxEntries": 300,
+      "weight": 0,
+      "maxWeight": -1
+     },
+     "cards.article": {
+      "entries": 0,
+      "maxEntries": 300,
+      "weight": 0,
+      "maxWeight": -1
+     },
+     "cards.place": {
+      "entries": 0,
+      "maxEntries": 300,
+      "weight": 0,
+      "maxWeight": -1
+     },
+     "cards.event": {
+      "entries": 0,
+      "maxEntries": 300,
+      "weight": 0,
+      "maxWeight": -1
+     },
+     "labels.entries": {
+      "entries": 0,
+      "maxEntries": 0,
+      "weight": 0,
+      "maxWeight": 0
+     },
+     "labels.state": {
+      "entries": 0,
+      "maxEntries": 0,
+      "weight": 0,
+      "maxWeight": 0
+     },
+     "labels.shapes": {
+      "entries": 0,
+      "maxEntries": 2000,
+      "weight": 0,
+      "maxWeight": -1
+     },
+     "findings.kept": {
+      "entries": 500,
+      "maxEntries": 0,
+      "weight": 0,
+      "maxWeight": 0
+     }
+    }
+   },
+   "readableMap": {
+    "drawnMs": 556,
+    "longTaskMax": 0,
+    "points": 506,
+    "shapes": 1600,
+    "pan": {
+     "wallMs": 2821,
+     "inputs": 54,
+     "inputP50": 12.7,
+     "inputP95": 37.7,
+     "inputMax": 52.1,
+     "longTasks": 0,
+     "longTaskMs": 0,
+     "longTaskMax": 0,
+     "frames": 169,
+     "droppedPct": 0,
+     "frameP95": 16.8,
+     "frameMax": 16.8
+    },
+    "zoom": {
+     "wallMs": 2813,
+     "inputs": 6,
+     "inputP50": 59.7,
+     "inputP95": 64.5,
+     "inputMax": 64.5,
+     "longTasks": 0,
+     "longTaskMs": 0,
+     "longTaskMax": 0,
+     "frames": 168,
+     "droppedPct": 0,
+     "frameP95": 16.8,
+     "frameMax": 16.8
+    },
+    "options": {
+     "wallMs": 2152,
+     "inputs": 13,
+     "inputP50": 16,
+     "inputP95": 17.3,
+     "inputMax": 17.3,
+     "longTasks": 0,
+     "longTaskMs": 0,
+     "longTaskMax": 0,
+     "frames": 129,
+     "droppedPct": 0,
+     "frameP95": 16.8,
+     "frameMax": 16.8
+    }
+   },
+   "memoryReadableMap": {
+    "heapMB": 77.9,
+    "heapTotalMB": 81,
+    "nodes": 11488,
+    "documents": 3,
+    "listeners": 782,
+    "layoutObjects": 5939,
+    "mapMarkers": 1835,
+    "clustered": 571,
+    "shapes": 1600,
+    "markerIcons": 1835,
+    "caches": {
+     "places.geo": {
+      "entries": 1,
+      "maxEntries": 48,
+      "weight": 7858263,
+      "maxWeight": 25165824
+     },
+     "ident": {
+      "entries": 0,
+      "maxEntries": 1000,
+      "weight": 0,
+      "maxWeight": -1
+     },
+     "places.labels": {
+      "entries": 0,
+      "maxEntries": 5000,
+      "weight": 0,
+      "maxWeight": -1
+     },
+     "cards.source": {
+      "entries": 0,
+      "maxEntries": 300,
+      "weight": 0,
+      "maxWeight": -1
+     },
+     "cards.article": {
+      "entries": 0,
+      "maxEntries": 300,
+      "weight": 0,
+      "maxWeight": -1
+     },
+     "cards.place": {
+      "entries": 0,
+      "maxEntries": 300,
+      "weight": 0,
+      "maxWeight": -1
+     },
+     "cards.event": {
+      "entries": 0,
+      "maxEntries": 300,
+      "weight": 0,
+      "maxWeight": -1
+     },
+     "labels.entries": {
+      "entries": 1600,
+      "maxEntries": 0,
+      "weight": 0,
+      "maxWeight": 0
+     },
+     "labels.state": {
+      "entries": 1600,
+      "maxEntries": 0,
+      "weight": 0,
+      "maxWeight": 0
+     },
+     "labels.shapes": {
+      "entries": 1600,
+      "maxEntries": 2000,
+      "weight": 0,
+      "maxWeight": -1
+     },
+     "findings.kept": {
+      "entries": 500,
+      "maxEntries": 0,
+      "weight": 0,
+      "maxWeight": 0
+     }
+    }
+   },
+   "physicalMap": {
+    "drawnMs": 523,
+    "longTaskMax": 0,
+    "points": 506,
+    "shapes": 1600,
+    "pan": {
+     "wallMs": 3147,
+     "inputs": 54,
+     "inputP50": 12.1,
+     "inputP95": 40.1,
+     "inputMax": 51.5,
+     "longTasks": 0,
+     "longTaskMs": 0,
+     "longTaskMax": 0,
+     "frames": 188,
+     "droppedPct": 0,
+     "frameP95": 16.7,
+     "frameMax": 16.8
+    },
+    "zoom": {
+     "wallMs": 2874,
+     "inputs": 6,
+     "inputP50": 58.7,
+     "inputP95": 65.4,
+     "inputMax": 65.4,
+     "longTasks": 0,
+     "longTaskMs": 0,
+     "longTaskMax": 0,
+     "frames": 171,
+     "droppedPct": 0,
+     "frameP95": 16.8,
+     "frameMax": 16.8
+    },
+    "options": {
+     "wallMs": 2170,
+     "inputs": 13,
+     "inputP50": 14.5,
+     "inputP95": 15.8,
+     "inputMax": 15.8,
+     "longTasks": 0,
+     "longTaskMs": 0,
+     "longTaskMax": 0,
+     "frames": 130,
+     "droppedPct": 0,
+     "frameP95": 16.8,
+     "frameMax": 16.8
+    }
+   },
+   "memoryPhysicalMap": {
+    "heapMB": 78.3,
+    "heapTotalMB": 79.5,
+    "nodes": 11495,
+    "documents": 3,
+    "listeners": 785,
+    "layoutObjects": 5939,
+    "mapMarkers": 1835,
+    "clustered": 571,
+    "shapes": 1600,
+    "markerIcons": 1835,
+    "caches": {
+     "places.geo": {
+      "entries": 1,
+      "maxEntries": 48,
+      "weight": 7858263,
+      "maxWeight": 25165824
+     },
+     "ident": {
+      "entries": 0,
+      "maxEntries": 1000,
+      "weight": 0,
+      "maxWeight": -1
+     },
+     "places.labels": {
+      "entries": 0,
+      "maxEntries": 5000,
+      "weight": 0,
+      "maxWeight": -1
+     },
+     "cards.source": {
+      "entries": 0,
+      "maxEntries": 300,
+      "weight": 0,
+      "maxWeight": -1
+     },
+     "cards.article": {
+      "entries": 0,
+      "maxEntries": 300,
+      "weight": 0,
+      "maxWeight": -1
+     },
+     "cards.place": {
+      "entries": 0,
+      "maxEntries": 300,
+      "weight": 0,
+      "maxWeight": -1
+     },
+     "cards.event": {
+      "entries": 0,
+      "maxEntries": 300,
+      "weight": 0,
+      "maxWeight": -1
+     },
+     "labels.entries": {
+      "entries": 1600,
+      "maxEntries": 0,
+      "weight": 0,
+      "maxWeight": 0
+     },
+     "labels.state": {
+      "entries": 1600,
+      "maxEntries": 0,
+      "weight": 0,
+      "maxWeight": 0
+     },
+     "labels.shapes": {
+      "entries": 1600,
+      "maxEntries": 2000,
+      "weight": 0,
+      "maxWeight": -1
+     },
+     "findings.kept": {
+      "entries": 500,
+      "maxEntries": 0,
+      "weight": 0,
+      "maxWeight": 0
+     }
+    }
+   },
+   "playback": {
+    "wallMs": 4059,
+    "inputs": 5,
+    "inputP50": 18.4,
+    "inputP95": 18.7,
+    "inputMax": 18.7,
+    "longTasks": 0,
+    "longTaskMs": 0,
+    "longTaskMax": 0,
+    "frames": 242,
+    "droppedPct": 0,
+    "frameP95": 16.8,
+    "frameMax": 16.8,
+    "states": 139,
+    "stillFramesPct": 15.8,
+    "findingsRequestsPerSecond": 0.5,
+    "placesRequestsPerSecond": 5,
+    "outlineUploadsPerSecond": 0.5
+   },
+   "clusterZoom": {
+    "wallMs": 4077,
+    "inputs": 0,
+    "inputP50": 0,
+    "inputP95": 0,
+    "inputMax": 0,
+    "longTasks": 0,
+    "longTaskMs": 0,
+    "longTaskMax": 0,
+    "frames": 244,
+    "droppedPct": 0,
+    "frameP95": 16.8,
+    "frameMax": 16.8,
+    "held": 1265,
+    "drawn": 373,
+    "zooms": 4,
+    "notAnimated": 0
+   },
+   "fullLoadZoom 1920x1080": {
+    "held": 2400,
+    "drawn": 202
+   },
+   "fullLoadZoom": {
+    "wallMs": 4542,
+    "inputs": 0,
+    "inputP50": 0,
+    "inputP95": 0,
+    "inputMax": 0,
+    "longTasks": 0,
+    "longTaskMs": 0,
+    "longTaskMax": 0,
+    "frames": 272,
+    "droppedPct": 0,
+    "frameP95": 16.7,
+    "frameMax": 16.8,
+    "zooms": 4,
+    "notAnimated": 0,
+    "motionFrames": 65,
+    "longestFrameMs": 27
+   },
+   "fullLoadZoom 390x844": {
+    "held": 1717,
+    "drawn": 106
+   },
+   "fullLoadZoom#2": {
+    "wallMs": 4541,
+    "inputs": 0,
+    "inputP50": 0,
+    "inputP95": 0,
+    "inputMax": 0,
+    "longTasks": 0,
+    "longTaskMs": 0,
+    "longTaskMax": 0,
+    "frames": 272,
+    "droppedPct": 0,
+    "frameP95": 16.8,
+    "frameMax": 16.8,
+    "zooms": 4,
+    "notAnimated": 0,
+    "motionFrames": 59,
+    "longestFrameMs": 22
+   },
+   "library": {
+    "clickMs": 45.3,
+    "keyMs": 19.9,
+    "pageMs": 35.2,
+    "rows": 50
+   }
+  },
+  "passed": [
+   "budgets: first render, map pan, timeline drag, hover cards, filter typing, article open",
+   "budgets: the boundaries over a whole range (1 600 shapes) load and drag without long stalls",
+   "budgets: the events layer draws 2 400 markers, pans and zooms smoothly",
+   "budgets: Readable with the full overlay load draws, pans and zooms within the pan's budget",
+   "budgets: Physical with the full overlay load draws, pans and zooms within the pan's budget",
+   "budgets: playback draws every frame from what it holds, the states restyled in place",
+   "budgets: in a 1920×1080 window a zoom animates the bubbles without a long frame",
+   "budgets: at 1920×1080 with every layer on, an animated zoom holds no long frame",
+   "budgets: at 390×844 with every layer on, an animated zoom holds no long frame",
+   "budgets: Library's table and reading pane answer within 100 ms, a page at a time"
+  ],
+  "failed": []
+ },
+ "throttled3x": {
+  "figures": {
+   "browser": {
+    "version": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.8078.4 Safari/537.36",
+    "cores": 14,
+    "map": {
+     "webgl": true,
+     "software": false,
+     "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)",
+     "webgl2": true
+    }
+   },
+   "firstRender": {
+    "fcpMs": 976,
+    "mapMs": 1076,
+    "markersMs": 1398,
+    "listMs": 1429,
+    "longTasks": 4,
+    "longTaskMs": 643,
+    "longTaskMax": 260
+   },
+   "rangeAreas": {
+    "shapes": 1600,
+    "drawnMs": 1898,
+    "sinceMapMs": 694,
+    "load": {
+     "longTasks": 10,
+     "longTaskMs": 996,
+     "longTaskMax": 158
+    },
+    "drag": {
+     "wallMs": 2559,
+     "inputs": 63,
+     "inputP50": 12.2,
+     "inputP95": 47,
+     "inputMax": 146.7,
+     "longTasks": 3,
+     "longTaskMs": 217,
+     "longTaskMax": 81,
+     "frames": 143,
+     "droppedPct": 1.4,
+     "frameP95": 16.7,
+     "frameMax": 133.3,
+     "releaseToListMs": 564.2
+    }
+   },
+   "memoryRangeAreas": {
+    "heapMB": 61.9,
+    "heapTotalMB": 63.5,
+    "nodes": 10562,
+    "documents": 3,
+    "listeners": 708,
+    "layoutObjects": 5878,
+    "mapMarkers": 1809,
+    "clustered": 500,
+    "shapes": 1600,
+    "markerIcons": 1809,
+    "caches": {
+     "places.geo": {
+      "entries": 2,
+      "maxEntries": 48,
+      "weight": 15716526,
+      "maxWeight": 25165824
+     },
+     "ident": {
+      "entries": 0,
+      "maxEntries": 1000,
+      "weight": 0,
+      "maxWeight": -1
+     },
+     "places.labels": {
+      "entries": 0,
+      "maxEntries": 5000,
+      "weight": 0,
+      "maxWeight": -1
+     },
+     "cards.source": {
+      "entries": 0,
+      "maxEntries": 300,
+      "weight": 0,
+      "maxWeight": -1
+     },
+     "cards.article": {
+      "entries": 0,
+      "maxEntries": 300,
+      "weight": 0,
+      "maxWeight": -1
+     },
+     "cards.place": {
+      "entries": 0,
+      "maxEntries": 300,
+      "weight": 0,
+      "maxWeight": -1
+     },
+     "cards.event": {
+      "entries": 0,
+      "maxEntries": 300,
+      "weight": 0,
+      "maxWeight": -1
+     },
+     "labels.entries": {
+      "entries": 1600,
+      "maxEntries": 0,
+      "weight": 0,
+      "maxWeight": 0
+     },
+     "labels.state": {
+      "entries": 1600,
+      "maxEntries": 0,
+      "weight": 0,
+      "maxWeight": 0
+     },
+     "labels.shapes": {
+      "entries": 1600,
+      "maxEntries": 2000,
+      "weight": 0,
+      "maxWeight": -1
+     },
+     "findings.kept": {
+      "entries": 500,
+      "maxEntries": 0,
+      "weight": 0,
+      "maxWeight": 0
+     }
+    }
+   },
+   "eventLayer": {
+    "markers": 2615,
+    "drawnMs": 780,
+    "drawnRuns": [
+     915,
+     767,
+     780
+    ],
+    "longTaskMax": 138,
+    "pan": {
+     "wallMs": 2968,
+     "inputs": 53,
+     "inputP50": 13.6,
+     "inputP95": 29.8,
+     "inputMax": 33.5,
+     "longTasks": 0,
+     "longTaskMs": 0,
+     "longTaskMax": 0,
+     "frames": 178,
+     "droppedPct": 0,
+     "frameP95": 16.7,
+     "frameMax": 16.8
+    },
+    "zoom": {
+     "wallMs": 2736,
+     "inputs": 6,
+     "inputP50": 58.7,
+     "inputP95": 124.4,
+     "inputMax": 124.4,
+     "longTasks": 0,
+     "longTaskMs": 0,
+     "longTaskMax": 0,
+     "frames": 155,
+     "droppedPct": 4.5,
+     "frameP95": 16.8,
+     "frameMax": 50
+    }
+   },
+   "memoryEventLayer": {
+    "heapMB": 49.2,
+    "heapTotalMB": 51.3,
+    "nodes": 9410,
+    "documents": 3,
+    "listeners": 781,
+    "layoutObjects": 1511,
+    "mapMarkers": 408,
+    "clustered": 2900,
+    "shapes": 0,
+    "markerIcons": 408,
+    "caches": {
+     "places.geo": {
+      "entries": 0,
+      "maxEntries": 48,
+      "weight": 0,
+      "maxWeight": 25165824
+     },
+     "ident": {
+      "entries": 0,
+      "maxEntries": 1000,
+      "weight": 0,
+      "maxWeight": -1
+     },
+     "places.labels": {
+      "entries": 0,
+      "maxEntries": 5000,
+      "weight": 0,
+      "maxWeight": -1
+     },
+     "cards.source": {
+      "entries": 0,
+      "maxEntries": 300,
+      "weight": 0,
+      "maxWeight": -1
+     },
+     "cards.article": {
+      "entries": 0,
+      "maxEntries": 300,
+      "weight": 0,
+      "maxWeight": -1
+     },
+     "cards.place": {
+      "entries": 0,
+      "maxEntries": 300,
+      "weight": 0,
+      "maxWeight": -1
+     },
+     "cards.event": {
+      "entries": 0,
+      "maxEntries": 300,
+      "weight": 0,
+      "maxWeight": -1
+     },
+     "labels.entries": {
+      "entries": 0,
+      "maxEntries": 0,
+      "weight": 0,
+      "maxWeight": 0
+     },
+     "labels.state": {
+      "entries": 0,
+      "maxEntries": 0,
+      "weight": 0,
+      "maxWeight": 0
+     },
+     "labels.shapes": {
+      "entries": 0,
+      "maxEntries": 2000,
+      "weight": 0,
+      "maxWeight": -1
+     },
+     "findings.kept": {
+      "entries": 500,
+      "maxEntries": 0,
+      "weight": 0,
+      "maxWeight": 0
+     }
+    }
+   },
+   "readableMap": {
+    "drawnMs": 647,
+    "longTaskMax": 66,
+    "points": 506,
+    "shapes": 1600,
+    "pan": {
+     "wallMs": 3620,
+     "inputs": 54,
+     "inputP50": 22.4,
+     "inputP95": 61.9,
+     "inputMax": 81.6,
+     "longTasks": 1,
+     "longTaskMs": 59,
+     "longTaskMax": 59,
+     "frames": 215,
+     "droppedPct": 0.5,
+     "frameP95": 16.8,
+     "frameMax": 50
+    },
+    "zoom": {
+     "wallMs": 2960,
+     "inputs": 6,
+     "inputP50": 84.7,
+     "inputP95": 131.1,
+     "inputMax": 131.1,
+     "longTasks": 0,
+     "longTaskMs": 0,
+     "longTaskMax": 0,
+     "frames": 165,
+     "droppedPct": 5.5,
+     "frameP95": 33.2,
+     "frameMax": 50
+    },
+    "options": {
+     "wallMs": 2361,
+     "inputs": 13,
+     "inputP50": 20.7,
+     "inputP95": 60.2,
+     "inputMax": 60.2,
+     "longTasks": 4,
+     "longTaskMs": 237,
+     "longTaskMax": 74,
+     "frames": 130,
+     "droppedPct": 5.4,
+     "frameP95": 33.3,
+     "frameMax": 66.8
+    }
+   },
+   "memoryReadableMap": {
+    "heapMB": 78.2,
+    "heapTotalMB": 80,
+    "nodes": 11488,
+    "documents": 3,
+    "listeners": 782,
+    "layoutObjects": 5939,
+    "mapMarkers": 1835,
+    "clustered": 571,
+    "shapes": 1600,
+    "markerIcons": 1835,
+    "caches": {
+     "places.geo": {
+      "entries": 1,
+      "maxEntries": 48,
+      "weight": 7858263,
+      "maxWeight": 25165824
+     },
+     "ident": {
+      "entries": 0,
+      "maxEntries": 1000,
+      "weight": 0,
+      "maxWeight": -1
+     },
+     "places.labels": {
+      "entries": 0,
+      "maxEntries": 5000,
+      "weight": 0,
+      "maxWeight": -1
+     },
+     "cards.source": {
+      "entries": 0,
+      "maxEntries": 300,
+      "weight": 0,
+      "maxWeight": -1
+     },
+     "cards.article": {
+      "entries": 0,
+      "maxEntries": 300,
+      "weight": 0,
+      "maxWeight": -1
+     },
+     "cards.place": {
+      "entries": 0,
+      "maxEntries": 300,
+      "weight": 0,
+      "maxWeight": -1
+     },
+     "cards.event": {
+      "entries": 0,
+      "maxEntries": 300,
+      "weight": 0,
+      "maxWeight": -1
+     },
+     "labels.entries": {
+      "entries": 1600,
+      "maxEntries": 0,
+      "weight": 0,
+      "maxWeight": 0
+     },
+     "labels.state": {
+      "entries": 1600,
+      "maxEntries": 0,
+      "weight": 0,
+      "maxWeight": 0
+     },
+     "labels.shapes": {
+      "entries": 1600,
+      "maxEntries": 2000,
+      "weight": 0,
+      "maxWeight": -1
+     },
+     "findings.kept": {
+      "entries": 500,
+      "maxEntries": 0,
+      "weight": 0,
+      "maxWeight": 0
+     }
+    }
+   },
+   "physicalMap": {
+    "drawnMs": 924,
+    "longTaskMax": 72,
+    "points": 506,
+    "shapes": 1600,
+    "pan": {
+     "wallMs": 4050,
+     "inputs": 54,
+     "inputP50": 31.2,
+     "inputP95": 65.2,
+     "inputMax": 82.3,
+     "longTasks": 1,
+     "longTaskMs": 53,
+     "longTaskMax": 53,
+     "frames": 240,
+     "droppedPct": 0.4,
+     "frameP95": 16.7,
+     "frameMax": 50
+    },
+    "zoom": {
+     "wallMs": 2776,
+     "inputs": 6,
+     "inputP50": 93.1,
+     "inputP95": 157.9,
+     "inputMax": 157.9,
+     "longTasks": 1,
+     "longTaskMs": 51,
+     "longTaskMax": 51,
+     "frames": 153,
+     "droppedPct": 6.5,
+     "frameP95": 33.4,
+     "frameMax": 50
+    },
+    "options": {
+     "wallMs": 2439,
+     "inputs": 13,
+     "inputP50": 21.9,
+     "inputP95": 65,
+     "inputMax": 65,
+     "longTasks": 1,
+     "longTaskMs": 50,
+     "longTaskMax": 50,
+     "frames": 139,
+     "droppedPct": 4.3,
+     "frameP95": 16.8,
+     "frameMax": 50
+    }
+   },
+   "memoryPhysicalMap": {
+    "heapMB": 78.4,
+    "heapTotalMB": 79.5,
+    "nodes": 11495,
+    "documents": 3,
+    "listeners": 785,
+    "layoutObjects": 5939,
+    "mapMarkers": 1835,
+    "clustered": 571,
+    "shapes": 1600,
+    "markerIcons": 1835,
+    "caches": {
+     "places.geo": {
+      "entries": 1,
+      "maxEntries": 48,
+      "weight": 7858263,
+      "maxWeight": 25165824
+     },
+     "ident": {
+      "entries": 0,
+      "maxEntries": 1000,
+      "weight": 0,
+      "maxWeight": -1
+     },
+     "places.labels": {
+      "entries": 0,
+      "maxEntries": 5000,
+      "weight": 0,
+      "maxWeight": -1
+     },
+     "cards.source": {
+      "entries": 0,
+      "maxEntries": 300,
+      "weight": 0,
+      "maxWeight": -1
+     },
+     "cards.article": {
+      "entries": 0,
+      "maxEntries": 300,
+      "weight": 0,
+      "maxWeight": -1
+     },
+     "cards.place": {
+      "entries": 0,
+      "maxEntries": 300,
+      "weight": 0,
+      "maxWeight": -1
+     },
+     "cards.event": {
+      "entries": 0,
+      "maxEntries": 300,
+      "weight": 0,
+      "maxWeight": -1
+     },
+     "labels.entries": {
+      "entries": 1600,
+      "maxEntries": 0,
+      "weight": 0,
+      "maxWeight": 0
+     },
+     "labels.state": {
+      "entries": 1600,
+      "maxEntries": 0,
+      "weight": 0,
+      "maxWeight": 0
+     },
+     "labels.shapes": {
+      "entries": 1600,
+      "maxEntries": 2000,
+      "weight": 0,
+      "maxWeight": -1
+     },
+     "findings.kept": {
+      "entries": 500,
+      "maxEntries": 0,
+      "weight": 0,
+      "maxWeight": 0
+     }
+    }
+   },
+   "playback": {
+    "wallMs": 4241,
+    "inputs": 5,
+    "inputP50": 46.2,
+    "inputP95": 46.3,
+    "inputMax": 46.3,
+    "longTasks": 26,
+    "longTaskMs": 2183,
+    "longTaskMax": 141,
+    "frames": 87,
+    "droppedPct": 40.2,
+    "frameP95": 116.7,
+    "frameMax": 150,
+    "states": 138,
+    "stillFramesPct": 34.9,
+    "findingsRequestsPerSecond": 0.5,
+    "placesRequestsPerSecond": 4,
+    "outlineUploadsPerSecond": 0.5
+   },
+   "clusterZoom": {
+    "wallMs": 4157,
+    "inputs": 0,
+    "inputP50": 0,
+    "inputP95": 0,
+    "inputMax": 0,
+    "longTasks": 0,
+    "longTaskMs": 0,
+    "longTaskMax": 0,
+    "frames": 237,
+    "droppedPct": 4.2,
+    "frameP95": 16.8,
+    "frameMax": 50,
+    "held": 1265,
+    "drawn": 137,
+    "zooms": 4,
+    "notAnimated": 0
+   },
+   "fullLoadZoom 1920x1080": {
+    "held": 2400,
+    "drawn": 202
+   },
+   "fullLoadZoom": {
+    "wallMs": 4598,
+    "inputs": 0,
+    "inputP50": 0,
+    "inputP95": 0,
+    "inputMax": 0,
+    "longTasks": 0,
+    "longTaskMs": 0,
+    "longTaskMax": 0,
+    "frames": 248,
+    "droppedPct": 8.5,
+    "frameP95": 33.3,
+    "frameMax": 50.1,
+    "zooms": 4,
+    "notAnimated": 0,
+    "motionFrames": 48,
+    "longestFrameMs": 63
+   },
+   "fullLoadZoom 390x844": {
+    "held": 1717,
+    "drawn": 106
+   },
+   "fullLoadZoom#2": {
+    "wallMs": 4564,
+    "inputs": 0,
+    "inputP50": 0,
+    "inputP95": 0,
+    "inputMax": 0,
+    "longTasks": 0,
+    "longTaskMs": 0,
+    "longTaskMax": 0,
+    "frames": 267,
+    "droppedPct": 1.9,
+    "frameP95": 16.8,
+    "frameMax": 50,
+    "zooms": 4,
+    "notAnimated": 0,
+    "motionFrames": 57,
+    "longestFrameMs": 41
+   },
+   "library": {
+    "clickMs": 43.1,
+    "keyMs": 25.7,
+    "pageMs": 59.5,
+    "rows": 50
+   }
+  },
+  "passed": [
+   "budgets: the boundaries over a whole range (1 600 shapes) load and drag without long stalls",
+   "budgets: the events layer draws 2 400 markers, pans and zooms smoothly",
+   "budgets: Readable with the full overlay load draws, pans and zooms within the pan's budget",
+   "budgets: Physical with the full overlay load draws, pans and zooms within the pan's budget",
+   "budgets: in a 1920×1080 window a zoom animates the bubbles without a long frame",
+   "budgets: at 1920×1080 with every layer on, an animated zoom holds no long frame",
+   "budgets: at 390×844 with every layer on, an animated zoom holds no long frame",
+   "budgets: Library's table and reading pane answer within 100 ms, a page at a time"
+  ],
+  "failed": [
+   "budgets: first render, map pan, timeline drag, hover cards, filter typing, article open",
+   "budgets: playback draws every frame from what it holds, the states restyled in place"
+  ]
+ }
+}

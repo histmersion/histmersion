@@ -9,7 +9,7 @@ and required CI; browser-only evidence waits for S2 (owner Q1).
 
 | slice | scope | state | evidence required before met |
 |---|---|---|---|
-| **S0** | capture of master's page | notYet | restored copy named and counted; master's suite pass list; every scenario's requests and accessibility snapshots frozen and hashed in §2; screenshots for the docs; master's budget figures (full speed, CPU ×3) |
+| **S0** | capture of master's page | met (§2, §4) | restored copy named and counted; master's suite pass list; every scenario's requests and accessibility snapshots frozen and hashed in §2; screenshots for the docs; master's budget figures (full speed, CPU ×3) |
 | **S1** | windows and the hash state | in progress (§5) | `Hashed` and window-model laws; jsdom suites of the view; the task bar outside the timeline; the hash reopens the windows; S0's window scenarios replayed (after S2) |
 | **S2** | browser harness and budgets | notYet; waits on Q1 | the replay runner and budgets on next; CI job beside the merge base |
 | **S3** | map and base maps | notYet | facade without casts; styles, tone, labels, regions, shapes, motion; scenarios and frame budgets |
@@ -25,8 +25,50 @@ and required CI; browser-only evidence waits for S2 (owner Q1).
 
 ## 2. Oracle (S0)
 
-Nothing captured yet. S0 fills this section with: the dump's name and restored counts; the suite's pass list per
-file; one line per scenario (`oracle/web/<area>/<scenario>.txt`, its SHA-256, its slice).
+Captured 2026-12-20 from master `da330851a5` (`.claude/worktrees/master-build`) on the JVM (`scripts/dev/m10/serve-master.sh`:
+no runtime children, agents off, scratch settings, data and spool paths, master's Aegean base-map extract), driven by master's
+own Playwright 1.64.1 (HeadlessChrome 156, ANGLE Metal on an Apple M4 Pro, 14 cores). The scenarios are
+`scripts/dev/m10/scenarios.json` (74: 12 routes, 5 Library sections, 7 Research sections, 9 Activity tabs, 12 Settings
+sections, 20 window keys and two windows together, 5 sidebar tabs and 3 filter states); each is captured at phone
+390×844, tablet 820×1180 and desktop 1440×900 by `scripts/dev/m10/capture.mjs`. Per step the answer holds the address the
+page settled on, every same-origin request it made but static assets (method, path, query, body, status; sorted,
+unique) and the `ariaSnapshot` of the body. An answer is `<area>/<scenario>.txt.gz`; its index line is the file, the
+SHA-256 of the uncompressed text and the slice that replays it. `node scripts/dev/m10/verify.mjs <answers> <items>`
+checks a set against its index.
+
+**Two sets.** The owner's corpus is private and the repository public (coordinator, 2026-12-20), so:
+
+| set | database | scenarios | answers | index |
+|---|---|---|---|---|
+| live | the newest backup, `histmersion-20261220T025542Z.dump`, restored as `histmersion_m10_master_test` (schema V116; 18 GB): 1 439 sources, 17 554 findings, 1 818 744 places, 4 247 events, 26 681 pictures (assets), 14 776 jobs, 1 681 articles, 127 attestations | all 74 | local only, git-excluded: `.claude/notes/m10-oracle-web/live/` (51 MB as text, 7.6 MB packed), ids in `live-items.json` beside them | `oracle/web/live/index.txt`, SHA-256 `ea75d9759b66b8e76c20026a826db5ebe66cbfddd6ab486063cfa53ba8def93d` |
+| fixture | a fresh `*_test` database master migrated and initialised itself (its bundled gazetteer: 45 965 places, 280 periods), then seeded through master's REST API by `scripts/dev/m10/seed-fixture.mjs` (three `zz_m10_*` sources with findings and citations, one article, one local place, one event, one goal, one backlog and one acquire item) | 69: every scenario but `routes/job`, `routes/run`, `routes/manager`, `windows/run`, `windows/manager` (a fresh database has no stable job, run or manager id); ids in `scripts/dev/m10/items.fixture.json` | committed: `oracle/web/fixture/` (284 kB), host paths written `{MASTER}`, `{SCRATCH}`, `{HOME}` | `oracle/web/fixture/index.txt`, SHA-256 `dcacd2316a88dfc31d431487851361a6480d6f44417882ded117e40d1444b101` |
+
+The live set is replayed only locally, against a fresh restore of the same dump (S2, S12: live density). The fixture set
+is the one CI's browser job replays, after the same seed through next's operations. Replaying either needs:
+
+- the scenarios run in index order on a fresh database, because opening a list marks it seen
+  (`POST /api/ui/seen/{acquire,approvals,goals,log,tasks}`), which changes the "something new" marks of later scenarios;
+- relative times ("4 days ago") and the About page's disk figures normalised, because they follow the clock and the
+  host;
+- the live set compared with the live index: it was captured before path redaction was added, so it holds host paths
+  as they were.
+
+Findings from the capture (master's behaviour, so the oracle's, not next's to copy blindly):
+
+- `#open=about` lands on `/settings/about`; `#open=acquire`, `tasks`, `log` and `jobs` land on `/research/acquire`,
+  `/research/backlog`, `/research/activity/worklog` and `/research/activity/all-jobs`.
+- The worklog renders every entry (20 386 list items at live density, a 21 MB accessibility tree), and the acquire list
+  is 2.4 MB: master does not virtualise them (#102 is next's to meet).
+- No step hit the 20 s settle cap; no page error; no request left the origin.
+
+Screenshots (review material, not a gate; JPEG, git-excluded): `.claude/notes/m10-s0-screens/` (live, 222) and
+`.claude/notes/m10-oracle-web/fixture-screens/` (fixture, 207).
+
+**Master's own suite** on the live copy (`npm run test:browser`: `browser.test.mjs`, `marks.test.mjs`,
+`perf.test.mjs`): 134 tests, 129 passed, 5 failed, 0 skipped, 15 min. The five failures are tests whose fixtures meet
+live data: `#1446` (a site's picture in its hover card), `#1449` (site circles and type icons), cards staying inside the
+viewport, pictures at one spot, and read marks (`Zz mark B` not shown on its shelf). Every `budgets:` test and the soak
+test passed in that run.
 
 ## 3. Inventory ledger (every line of `inventory/web.md`)
 
@@ -110,8 +152,31 @@ file; one line per scenario (`oracle/web/<area>/<scenario>.txt`, its SHA-256, it
 
 ## 4. Budgets
 
-None measured. S0 records master's figures; S2 and S12 compare next with them on the same machine, at live density,
-every layer on, on a restored `*_test` copy (plan §4).
+Master's figures: `HISTMERSION_PERF_REPORT=1 npm run budgets:local` against the live copy's server, parsed by
+`scripts/dev/m10/budget-figures.mjs` into `oracle/web/budgets-master.json` (SHA-256
+`fb15eab4788e119178e032a043c2dad10b2416ed50468edc1088a048af6a29db`: every figure, and each run's pass list). Master's
+budget tests feed most of their data from their own fixtures (`perf-fixtures.mjs`: 2 400 events, 1 600 boundaries), so the
+figures hold at those densities whatever the database; the live copy serves the rest. S2 and S12 compare next with them on
+this machine, every layer on (plan §4).
+
+| figure | full speed | CPU ×3 |
+|---|---|---|
+| outcome (10 budget tests) | 10 passed | 8 passed; failed: first render (`longTaskMax` 260 > 200), playback (`droppedPct` 40.2 > 15) |
+| first render: FCP · map · markers · list (ms) | 512 · 536 · 631 · 651 | 976 · 1 076 · 1 398 · 1 429 |
+| hover cards: shown · filled · warm max (ms) | 18.2 · 18.4 · 17.7 | not measured (first test stopped) |
+| filter typing: key p95 · suggest · preview → list (ms) | 18.5 · 158.6 · 96.3 | not measured |
+| article open: window · content (ms) | 7.5 · 31.7 | not measured |
+| map pan: input p95 (ms) · dropped | 28.7 · 0 % | not measured |
+| timeline drag: input p95 (ms) · dropped · release → list (ms) | 28 · 0 % · 524.1 | not measured |
+| events layer (2 615 markers) drawn (ms) | 660 | 780 |
+| boundaries over a range (1 600) drawn (ms) | 1 735 | 1 898 |
+| playback: dropped · longest task (ms) | 0 % · 0 | 40.2 % · 141 |
+| Library: click · key · page (ms) | 45.3 · 19.9 · 35.2 | 43.1 · 25.7 · 59.5 |
+| heap after load (MB) | 42.4 | not measured |
+
+The ×3 run's first budget test stops at its first failure, so its later figures (memory, pan, drag, hover, typing,
+article) are not recorded. Next has to meet or beat the full-speed column. The ×3 column is the bar where it was
+measured.
 
 ## 5. S1: windows and the hash state (branch `m10-s1`)
 
