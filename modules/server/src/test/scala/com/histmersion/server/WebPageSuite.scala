@@ -1,8 +1,10 @@
-package com.histmersion.server
+package com.histmersion
+package server
 
-import com.histmersion.api.kernel.BuildId
-import com.histmersion.util.runtime.Scope
-import com.histmersion.util.settings.Access
+import api.kernel.BuildId
+import util.runtime.Scope
+import util.settings.Access
+
 import munit.FunSuite
 import sttp.client4.{basicRequest, DefaultSyncBackend, UriContext}
 import sttp.model.HeaderNames
@@ -14,7 +16,8 @@ final class WebPageSuite extends FunSuite:
       """<html><script src="/web/main.js?v={{build}}"></script></html>""",
       classOf[WebPage].getClassLoader,
       TestComposition.build,
-      WebPageSuite.authentication
+      WebPageSuite.authentication,
+      WebPageSuite.tiles
     )
     Scope.supervised {
       val binding =
@@ -35,7 +38,7 @@ final class WebPageSuite extends FunSuite:
 
   test("every page's path answers the page with its policy; the assets answer with their types; nothing else does"):
     val html = Some("text/html; charset=UTF-8")
-    val policy = Some(WebPage.policy)
+    val policy = Some(WebPage.mapPolicy(WebPageSuite.tiles))
     assertEquals(
       served(Vector("/", "/explore", "/setup", "/library/doi", "/research/goals", "/settings/about")),
       Vector("/", "/explore", "/setup", "/library/doi", "/research/goals", "/settings/about").map(path =>
@@ -69,9 +72,24 @@ final class WebPageSuite extends FunSuite:
     assertEquals(WebPage.contentType("web/fonts/a.woff2"), "font/woff2")
     assertEquals(WebPage.contentType("web/LICENSE"), "application/octet-stream")
 
-  test("the page, its script and its stylesheet are on the server's class path"):
+  test("the page's policy admits the configured tile servers and nothing else remote"):
+    assertEquals(
+      WebPage.TileOrigins.of("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png").origins,
+      Vector("https://a.tile.openstreetmap.org", "https://b.tile.openstreetmap.org", "https://c.tile.openstreetmap.org")
+    )
+    assertEquals(
+      WebPage.TileOrigins.of("HTTP://Tiles.Example:8080/{z}/{x}/{y}").origins,
+      Vector("http://tiles.example:8080")
+    )
+    assertEquals(WebPage.TileOrigins.of("/api/basemap/vector/{z}/{x}/{y}").origins, Vector.empty)
+    assertEquals(WebPage.TileOrigins.of("https://evil.example; script-src *").origins, Vector.empty)
+    assertEquals(WebPage.TileOrigins.of("javascript:alert(1)").origins, Vector.empty)
+    assert(WebPage.mapPolicy(WebPageSuite.tiles).contains("connect-src 'self' https://a.tile.openstreetmap.org"))
+    assert(!WebPage.mapPolicy(WebPageSuite.tiles).contains("script-src"))
+
+  test("the page, its boot script, its script and its stylesheet are on the server's class path"):
     val loader = classOf[WebPage].getClassLoader
-    Vector(WebPage.indexResource, "web/main.js", "web/style.css", WebPage.buildResource).foreach(name =>
+    Vector(WebPage.indexResource, "web/boot.js", "web/main.js", "web/style.css", WebPage.buildResource).foreach(name =>
       assert(Option(loader.getResource(name)).isDefined, s"$name is missing")
     )
 
@@ -82,8 +100,13 @@ final class WebPageSuite extends FunSuite:
       try String(stream.readAllBytes(), "UTF-8").trim
       finally stream.close()
     assert(BuildId.read(written).isDefined, written)
-    val page =
-      WebPage("""<script src="/web/main.js?v={{build}}">""", loader, TestComposition.build, WebPageSuite.authentication)
+    val page = WebPage(
+      """<script src="/web/main.js?v={{build}}">""",
+      loader,
+      TestComposition.build,
+      WebPageSuite.authentication,
+      WebPageSuite.tiles
+    )
     val body = Scope.supervised {
       val binding =
         summon[Scope].lending(NettySyncServer().host("127.0.0.1").port(0).addEndpoints(page.endpoints).start())
@@ -98,7 +121,8 @@ final class WebPageSuite extends FunSuite:
       """<meta content="{{session}}">""",
       classOf[WebPage].getClassLoader,
       TestComposition.build,
-      WebPageSuite.authentication
+      WebPageSuite.authentication,
+      WebPageSuite.tiles
     )
     val answer = Scope.supervised {
       val binding =
@@ -112,6 +136,8 @@ final class WebPageSuite extends FunSuite:
     assertEquals(answer.header(HeaderNames.CacheControl), Some("no-store"))
 
 object WebPageSuite:
+  def tiles: WebPage.TileOrigins = WebPage.TileOrigins.of("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png")
+
   def authentication: ServerAuthentication =
     ServerAuthentication(
       Access(
