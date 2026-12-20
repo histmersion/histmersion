@@ -2,6 +2,7 @@ package com.histmersion
 package config.media
 
 import domain.kernel.rights.Licence
+import domain.media.assets.Asset
 import domain.media.imports.{ImportProvider, LicencePolicy}
 import kernel.boundary.config.NewtypeConfig.given
 
@@ -19,7 +20,7 @@ final case class LicenceConfig(
     openContext: LicenceConfig.Collection,
     smithsonian: LicenceConfig.Collection,
     europeana: LicenceConfig.Collection,
-    collections: LicenceConfig.Collection
+    collections: LicenceConfig.Collections
 ) derives ConfigReader:
   def licences(provider: ImportProvider): Licence.AllowList =
     Vector(
@@ -34,12 +35,14 @@ final case class LicenceConfig(
       ImportProvider.Name("smithsonian") -> smithsonian,
       ImportProvider.Name("europeana") -> europeana
     ).collectFirst { case (name, collection) if name == provider.name => collection.licences }
-      .getOrElse(collections.licences)
+      .getOrElse(collections.perCollection.getOrElse(provider.check, collections.licences))
 
   def policy(provider: ImportProvider): LicencePolicy = LicencePolicy.of(licences(provider))
 
 object LicenceConfig:
   final case class Collection(licences: Licence.AllowList) derives ConfigReader
+  final case class Collections(licences: Licence.AllowList, perCollection: Map[Asset.Provider, Licence.AllowList])
+      derives ConfigReader
   final case class Block(media: LicenceConfig) derives ConfigReader
   final case class Root(histmersion: Block) derives ConfigReader
 

@@ -57,6 +57,18 @@ final class LicenceConfigSuite extends FunSuite:
     assertEquals(settings.licences(portal), Licence.AllowList("cc0"))
     assertEquals(settings.licences(wikidata), reusable)
 
+  test("a per-collection allowlist replaces the collections' one for that plugin collection only"):
+    val settings = read(
+      ConfigFactory
+        .parseString(
+          """histmersion.media.collections { licences = "cc0", per-collection { "zq-portal" = "cc0,cc-by-nc", "met" = "cc-by" } }"""
+        )
+        .withFallback(defaults)
+    )
+    assertEquals(settings.licences(portal), Licence.AllowList("cc0,cc-by-nc"))
+    assertEquals(settings.licences(ImportProvider.of(ImportProvider.Name("zq-other"))), Licence.AllowList("cc0"))
+    assertEquals(settings.licences(ImportProvider.of(ImportProvider.Name("met"))), museum)
+
   test("the environment keys override the written allowlists"):
     val environment = ConfigFactory.parseString(
       Vector(
