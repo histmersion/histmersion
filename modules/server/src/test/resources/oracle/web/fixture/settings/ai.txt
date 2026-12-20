@@ -1,0 +1,419 @@
+scenario settings/ai
+slice S7
+
+== phone 390x844
+
+-- step 1 {"goto":"/settings/ai"}
+address /settings/ai
+settled quiet
+-- requests
+GET /api/aggregate?by=time&from=-12000&to=2026&sort=relevance&size=117 -> 200
+GET /api/aggregate?by=time&from=-3500&to=-500&sort=relevance&size=25 -> 200
+GET /api/articles?sort=relevance&limit=200 -> 200
+GET /api/basemap -> 200
+GET /api/basemap/labels/4/8/5?v=dcb11a28d74d3bc -> 200
+GET /api/basemap/labels/4/8/6?v=dcb11a28d74d3bc -> 200
+GET /api/basemap/labels/4/9/5?v=dcb11a28d74d3bc -> 204
+GET /api/basemap/labels/4/9/6?v=dcb11a28d74d3bc -> 200
+GET /api/basemap/terrain/4/8/5?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/8/6?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/9/5?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/9/6?v=1520981a28d74d3c6-4dfc5d83 -> 200
+GET /api/basemap/vector/4/9/6?v=55d03a1a28d74d3d3 -> 200
+GET /api/basemap/vector/4/9/6?v=55d03a1a28d74d3d3&layers=landcover:a -> 200
+GET /api/bookmarks?limit=1000 -> 200
+GET /api/config -> 200
+GET /api/events?sort=relevance&limit=200 -> 200
+GET /api/findings?sort=relevance -> 200
+GET /api/media-geo?limit=20 -> 200
+GET /api/notes?limit=1000 -> 200
+GET /api/reading?show=all&limit=1000 -> 200
+GET /api/settings -> 200
+GET /api/sources?sort=relevance&limit=1 -> 200
+GET /api/sources?sort=relevance&limit=20 -> 200
+GET /api/ui/counters -> 200
+GET /settings/ai -> 200
+-- aria
+- banner:
+  - link "Histmersion — explore":
+    - /url: /explore
+  - navigation "Main":
+    - link "Explore":
+      - /url: /explore
+    - link "Library":
+      - /url: /library
+    - link "Research":
+      - /url: /research
+    - link "Settings":
+      - /url: /settings/general
+- navigation "Settings sections":
+  - link "General":
+    - /url: /settings/general
+  - link "Data and downloads":
+    - /url: /settings/data
+  - link "Where to look for sources":
+    - /url: /settings/sources
+  - link "AI agents":
+    - /url: /settings/ai
+  - link "Keys and passwords":
+    - /url: /settings/keys
+  - link "Calibre and files":
+    - /url: /settings/calibre
+  - link "Backups":
+    - /url: /settings/backups
+  - link "Plugins":
+    - /url: /settings/plugins
+  - link "People and access":
+    - /url: /settings/people
+  - link "Advanced (all settings)":
+    - /url: /settings/advanced
+  - link "Credits and licences":
+    - /url: /settings/credits
+  - link "About Histmersion":
+    - /url: /settings/about
+  - link "Run the setup again":
+    - /url: /setup
+- main:
+  - heading "AI agents" [level=1]
+  - paragraph: Research agents that read, enrich and write for you — optional.
+  - paragraph:
+    - text: "Research agents are optional: Histmersion works without them. Which model does which task is chosen in"
+    - link "Research › AI models and limits":
+      - /url: /research/models
+    - text: ; the providers' keys are in
+    - link "Keys and passwords":
+      - /url: /settings/keys
+    - text: .
+  - heading "Research agents" [level=2]
+  - checkbox "Run research agents on this server"
+  - text: Run research agents on this server agents.enabled Set by the environment variable HISTMERSION_AGENTS_ENABLED, which wins over the settings file while it is set. Takes effect after a restart (the agent pool is started (or not) at startup). Agent runs at once agents.max-concurrent-runs
+  - paragraph: agent runs executing at once
+  - textbox "Agent runs at once": "4"
+  - text: "The default: 4. Takes effect after a restart (the size of the agent pool, started once). Tokens one run may use agents.budgets.run-tokens"
+  - paragraph: per run, budget tokens (below), unless the run asks for another
+  - textbox "Tokens one run may use": "400000"
+  - text: "The default: 400000. Money all runs together may spend a day (USD) agents.budgets.daily-usd"
+  - paragraph: all runs, per UTC day
+  - textbox "Money all runs together may spend a day (USD)": "10"
+  - text: "The default: 10."
+  - button "Save" [disabled]
+  - button "Undo" [disabled]
+  - heading "AI providers" [level=2]
+  - paragraph: Where each provider is reached, and how long one answer may take.
+  - text: "Anthropic: address agents.providers.anthropic.base-url"
+  - 'textbox "Anthropic: address"':
+    - /placeholder: ""
+    - text: https://api.anthropic.com
+  - text: "The default: https://api.anthropic.com. Anthropic: time limit (seconds) agents.providers.anthropic.timeout-seconds"
+  - 'textbox "Anthropic: time limit (seconds)"': "600"
+  - text: "The default: 600. Openai: address agents.providers.openai.base-url"
+  - 'textbox "Openai: address"':
+    - /placeholder: ""
+    - text: https://api.openai.com/v1
+  - text: "The default: https://api.openai.com/v1. Openai: time limit (seconds) agents.providers.openai.timeout-seconds"
+  - 'textbox "Openai: time limit (seconds)"': "600"
+  - text: "The default: 600. Local: address agents.providers.local.base-url"
+  - 'textbox "Local: address"':
+    - /placeholder: ""
+    - text: http://127.0.0.1:11434/v1
+  - text: "The default: http://127.0.0.1:11434/v1. Local: time limit (seconds) agents.providers.local.timeout-seconds"
+  - paragraph: a large local model on a laptop is slow
+  - 'textbox "Local: time limit (seconds)"': "1800"
+  - text: "The default: 1800. Claude Code: the claude command agents.providers.claude-code.command"
+  - paragraph: an absolute path when the server's PATH lacks it (LaunchAgents)
+  - 'textbox "Claude Code: the claude command"':
+    - /placeholder: ""
+    - text: claude
+  - text: "The default: claude. Codex: the codex command agents.providers.codex.command"
+  - 'textbox "Codex: the codex command"':
+    - /placeholder: ""
+    - text: codex
+  - text: "The default: codex."
+  - button "Save" [disabled]
+  - button "Undo" [disabled]
+- status
+
+== tablet 820x1180
+
+-- step 1 {"goto":"/settings/ai"}
+address /settings/ai
+settled quiet
+-- requests
+GET /api/aggregate?by=time&from=-12000&to=2026&sort=relevance&size=88 -> 200
+GET /api/aggregate?by=time&from=-3500&to=-500&sort=relevance&size=25 -> 200
+GET /api/articles?sort=relevance&limit=200 -> 200
+GET /api/basemap -> 200
+GET /api/basemap/labels/4/8/5?v=dcb11a28d74d3bc -> 200
+GET /api/basemap/labels/4/8/6?v=dcb11a28d74d3bc -> 200
+GET /api/basemap/labels/4/9/5?v=dcb11a28d74d3bc -> 204
+GET /api/basemap/labels/4/9/6?v=dcb11a28d74d3bc -> 200
+GET /api/basemap/terrain/4/10/5?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/10/6?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/10/7?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/8/5?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/8/6?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/8/7?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/9/5?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/9/6?v=1520981a28d74d3c6-4dfc5d83 -> 200
+GET /api/basemap/terrain/4/9/7?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/vector/4/9/6?v=55d03a1a28d74d3d3 -> 200
+GET /api/basemap/vector/4/9/6?v=55d03a1a28d74d3d3&layers=landcover:a -> 200
+GET /api/bookmarks?limit=1000 -> 200
+GET /api/config -> 200
+GET /api/events?sort=relevance&limit=200 -> 200
+GET /api/findings?sort=relevance -> 200
+GET /api/media-geo?limit=20 -> 200
+GET /api/notes?limit=1000 -> 200
+GET /api/reading?show=all&limit=1000 -> 200
+GET /api/settings -> 200
+GET /api/sources?sort=relevance&limit=1 -> 200
+GET /api/sources?sort=relevance&limit=20 -> 200
+GET /api/ui/counters -> 200
+GET /settings/ai -> 200
+-- aria
+- banner:
+  - link "Histmersion — explore":
+    - /url: /explore
+  - navigation "Main":
+    - link "Explore":
+      - /url: /explore
+    - link "Library":
+      - /url: /library
+    - link "Research":
+      - /url: /research
+    - link "Settings":
+      - /url: /settings/general
+  - search:
+    - text: Search everything
+    - searchbox "Search everything"
+  - 'button "Theme: follows the system. Click for light."'
+  - link "Help":
+    - /url: https://github.com/histmersion/histmersion/blob/master/docs/user-guide/
+- navigation "Settings sections":
+  - link "General":
+    - /url: /settings/general
+  - link "Data and downloads":
+    - /url: /settings/data
+  - link "Where to look for sources":
+    - /url: /settings/sources
+  - link "AI agents":
+    - /url: /settings/ai
+  - link "Keys and passwords":
+    - /url: /settings/keys
+  - link "Calibre and files":
+    - /url: /settings/calibre
+  - link "Backups":
+    - /url: /settings/backups
+  - link "Plugins":
+    - /url: /settings/plugins
+  - link "People and access":
+    - /url: /settings/people
+  - link "Advanced (all settings)":
+    - /url: /settings/advanced
+  - link "Credits and licences":
+    - /url: /settings/credits
+  - link "About Histmersion":
+    - /url: /settings/about
+  - link "Run the setup again":
+    - /url: /setup
+- main:
+  - heading "AI agents" [level=1]
+  - paragraph: Research agents that read, enrich and write for you — optional.
+  - paragraph:
+    - text: "Research agents are optional: Histmersion works without them. Which model does which task is chosen in"
+    - link "Research › AI models and limits":
+      - /url: /research/models
+    - text: ; the providers' keys are in
+    - link "Keys and passwords":
+      - /url: /settings/keys
+    - text: .
+  - heading "Research agents" [level=2]
+  - checkbox "Run research agents on this server"
+  - text: Run research agents on this server agents.enabled Set by the environment variable HISTMERSION_AGENTS_ENABLED, which wins over the settings file while it is set. Takes effect after a restart (the agent pool is started (or not) at startup). Agent runs at once agents.max-concurrent-runs
+  - paragraph: agent runs executing at once
+  - textbox "Agent runs at once": "4"
+  - text: "The default: 4. Takes effect after a restart (the size of the agent pool, started once). Tokens one run may use agents.budgets.run-tokens"
+  - paragraph: per run, budget tokens (below), unless the run asks for another
+  - textbox "Tokens one run may use": "400000"
+  - text: "The default: 400000. Money all runs together may spend a day (USD) agents.budgets.daily-usd"
+  - paragraph: all runs, per UTC day
+  - textbox "Money all runs together may spend a day (USD)": "10"
+  - text: "The default: 10."
+  - button "Save" [disabled]
+  - button "Undo" [disabled]
+  - heading "AI providers" [level=2]
+  - paragraph: Where each provider is reached, and how long one answer may take.
+  - text: "Anthropic: address agents.providers.anthropic.base-url"
+  - 'textbox "Anthropic: address"':
+    - /placeholder: ""
+    - text: https://api.anthropic.com
+  - text: "The default: https://api.anthropic.com. Anthropic: time limit (seconds) agents.providers.anthropic.timeout-seconds"
+  - 'textbox "Anthropic: time limit (seconds)"': "600"
+  - text: "The default: 600. Openai: address agents.providers.openai.base-url"
+  - 'textbox "Openai: address"':
+    - /placeholder: ""
+    - text: https://api.openai.com/v1
+  - text: "The default: https://api.openai.com/v1. Openai: time limit (seconds) agents.providers.openai.timeout-seconds"
+  - 'textbox "Openai: time limit (seconds)"': "600"
+  - text: "The default: 600. Local: address agents.providers.local.base-url"
+  - 'textbox "Local: address"':
+    - /placeholder: ""
+    - text: http://127.0.0.1:11434/v1
+  - text: "The default: http://127.0.0.1:11434/v1. Local: time limit (seconds) agents.providers.local.timeout-seconds"
+  - paragraph: a large local model on a laptop is slow
+  - 'textbox "Local: time limit (seconds)"': "1800"
+  - text: "The default: 1800. Claude Code: the claude command agents.providers.claude-code.command"
+  - paragraph: an absolute path when the server's PATH lacks it (LaunchAgents)
+  - 'textbox "Claude Code: the claude command"':
+    - /placeholder: ""
+    - text: claude
+  - text: "The default: claude. Codex: the codex command agents.providers.codex.command"
+  - 'textbox "Codex: the codex command"':
+    - /placeholder: ""
+    - text: codex
+  - text: "The default: codex."
+  - button "Save" [disabled]
+  - button "Undo" [disabled]
+- status
+
+== desktop 1440x900
+
+-- step 1 {"goto":"/settings/ai"}
+address /settings/ai
+settled quiet
+-- requests
+GET /api/aggregate?by=time&from=-12000&to=2026&sort=relevance&size=76 -> 200
+GET /api/aggregate?by=time&from=-3500&to=-500&sort=relevance&size=17 -> 200
+GET /api/articles?sort=relevance&limit=200 -> 200
+GET /api/basemap -> 200
+GET /api/basemap/labels/4/8/5?v=dcb11a28d74d3bc -> 200
+GET /api/basemap/labels/4/8/6?v=dcb11a28d74d3bc -> 200
+GET /api/basemap/labels/4/9/5?v=dcb11a28d74d3bc -> 204
+GET /api/basemap/labels/4/9/6?v=dcb11a28d74d3bc -> 200
+GET /api/basemap/terrain/4/10/5?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/10/6?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/8/5?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/8/6?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/9/5?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/9/6?v=1520981a28d74d3c6-4dfc5d83 -> 200
+GET /api/basemap/vector/4/9/6?v=55d03a1a28d74d3d3 -> 200
+GET /api/basemap/vector/4/9/6?v=55d03a1a28d74d3d3&layers=landcover:a -> 200
+GET /api/bookmarks?limit=1000 -> 200
+GET /api/config -> 200
+GET /api/events?sort=relevance&limit=200 -> 200
+GET /api/findings?sort=relevance -> 200
+GET /api/media-geo?limit=20 -> 200
+GET /api/notes?limit=1000 -> 200
+GET /api/reading?show=all&limit=1000 -> 200
+GET /api/settings -> 200
+GET /api/sources?sort=relevance&limit=1 -> 200
+GET /api/sources?sort=relevance&limit=20 -> 200
+GET /api/ui/counters -> 200
+GET /settings/ai -> 200
+-- aria
+- banner:
+  - link "Histmersion — explore":
+    - /url: /explore
+    - text: Histmersion
+  - navigation "Main":
+    - link "Explore":
+      - /url: /explore
+    - link "Library":
+      - /url: /library
+    - link "Research":
+      - /url: /research
+    - link "Settings":
+      - /url: /settings/general
+  - search:
+    - text: Search everything
+    - searchbox "Search everything"
+  - 'button "Theme: follows the system. Click for light."'
+  - link "Help":
+    - /url: https://github.com/histmersion/histmersion/blob/master/docs/user-guide/
+- navigation "Settings sections":
+  - link "General":
+    - /url: /settings/general
+  - link "Data and downloads":
+    - /url: /settings/data
+  - link "Where to look for sources":
+    - /url: /settings/sources
+  - link "AI agents":
+    - /url: /settings/ai
+  - link "Keys and passwords":
+    - /url: /settings/keys
+  - link "Calibre and files":
+    - /url: /settings/calibre
+  - link "Backups":
+    - /url: /settings/backups
+  - link "Plugins":
+    - /url: /settings/plugins
+  - text: Rarely needed
+  - link "People and access":
+    - /url: /settings/people
+  - link "Advanced (all settings)":
+    - /url: /settings/advanced
+  - link "Credits and licences":
+    - /url: /settings/credits
+  - link "About Histmersion":
+    - /url: /settings/about
+  - link "Run the setup again":
+    - /url: /setup
+- main:
+  - heading "AI agents" [level=1]
+  - paragraph: Research agents that read, enrich and write for you — optional.
+  - paragraph:
+    - text: "Research agents are optional: Histmersion works without them. Which model does which task is chosen in"
+    - link "Research › AI models and limits":
+      - /url: /research/models
+    - text: ; the providers' keys are in
+    - link "Keys and passwords":
+      - /url: /settings/keys
+    - text: .
+  - heading "Research agents" [level=2]
+  - checkbox "Run research agents on this server"
+  - text: Run research agents on this server agents.enabled Set by the environment variable HISTMERSION_AGENTS_ENABLED, which wins over the settings file while it is set. Takes effect after a restart (the agent pool is started (or not) at startup). Agent runs at once agents.max-concurrent-runs
+  - paragraph: agent runs executing at once
+  - textbox "Agent runs at once": "4"
+  - text: "The default: 4. Takes effect after a restart (the size of the agent pool, started once). Tokens one run may use agents.budgets.run-tokens"
+  - paragraph: per run, budget tokens (below), unless the run asks for another
+  - textbox "Tokens one run may use": "400000"
+  - text: "The default: 400000. Money all runs together may spend a day (USD) agents.budgets.daily-usd"
+  - paragraph: all runs, per UTC day
+  - textbox "Money all runs together may spend a day (USD)": "10"
+  - text: "The default: 10."
+  - button "Save" [disabled]
+  - button "Undo" [disabled]
+  - heading "AI providers" [level=2]
+  - paragraph: Where each provider is reached, and how long one answer may take.
+  - text: "Anthropic: address agents.providers.anthropic.base-url"
+  - 'textbox "Anthropic: address"':
+    - /placeholder: ""
+    - text: https://api.anthropic.com
+  - text: "The default: https://api.anthropic.com. Anthropic: time limit (seconds) agents.providers.anthropic.timeout-seconds"
+  - 'textbox "Anthropic: time limit (seconds)"': "600"
+  - text: "The default: 600. Openai: address agents.providers.openai.base-url"
+  - 'textbox "Openai: address"':
+    - /placeholder: ""
+    - text: https://api.openai.com/v1
+  - text: "The default: https://api.openai.com/v1. Openai: time limit (seconds) agents.providers.openai.timeout-seconds"
+  - 'textbox "Openai: time limit (seconds)"': "600"
+  - text: "The default: 600. Local: address agents.providers.local.base-url"
+  - 'textbox "Local: address"':
+    - /placeholder: ""
+    - text: http://127.0.0.1:11434/v1
+  - text: "The default: http://127.0.0.1:11434/v1. Local: time limit (seconds) agents.providers.local.timeout-seconds"
+  - paragraph: a large local model on a laptop is slow
+  - 'textbox "Local: time limit (seconds)"': "1800"
+  - text: "The default: 1800. Claude Code: the claude command agents.providers.claude-code.command"
+  - paragraph: an absolute path when the server's PATH lacks it (LaunchAgents)
+  - 'textbox "Claude Code: the claude command"':
+    - /placeholder: ""
+    - text: claude
+  - text: "The default: claude. Codex: the codex command agents.providers.codex.command"
+  - 'textbox "Codex: the codex command"':
+    - /placeholder: ""
+    - text: codex
+  - text: "The default: codex."
+  - button "Save" [disabled]
+  - button "Undo" [disabled]
+- status

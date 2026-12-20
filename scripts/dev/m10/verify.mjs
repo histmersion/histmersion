@@ -18,12 +18,14 @@ const entries = readFileSync(join(answersDir, 'index.txt'), 'utf8').trim().split
 const problems = [];
 const indexed = new Map(entries.map(([file, sha, slice]) => [file, { sha, slice }]));
 for (const scenario of scenarios) {
-  const file = `${scenario.area}/${scenario.name}.txt.gz`;
+  const file = [`${scenario.area}/${scenario.name}.txt`, `${scenario.area}/${scenario.name}.txt.gz`].find(name => indexed.has(name))
+    ?? `${scenario.area}/${scenario.name}.txt`;
   const entry = indexed.get(file);
   if (!entry) { problems.push(`${file}: not in the index`); continue; }
   if (entry.slice !== scenario.slice) problems.push(`${file}: slice ${entry.slice} in the index, ${scenario.slice} in the scenarios`);
   if (!existsSync(join(answersDir, file))) { problems.push(`${file}: indexed, but the answer is not here`); continue; }
-  const text = gunzipSync(readFileSync(join(answersDir, file))).toString('utf8');
+  const stored = readFileSync(join(answersDir, file));
+  const text = (file.endsWith('.gz') ? gunzipSync(stored) : stored).toString('utf8');
   const sha = createHash('sha256').update(text).digest('hex');
   if (sha !== entry.sha) problems.push(`${file}: SHA-256 ${sha}, frozen as ${entry.sha}`);
   if (!text.startsWith(`scenario ${scenario.area}/${scenario.name}\n`)) problems.push(`${file}: names another scenario`);

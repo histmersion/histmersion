@@ -1,0 +1,605 @@
+scenario settings/keys
+slice S7
+
+== phone 390x844
+
+-- step 1 {"goto":"/settings/keys"}
+address /settings/keys
+settled quiet
+-- requests
+GET /api/aggregate?by=time&from=-12000&to=2026&sort=relevance&size=117 -> 200
+GET /api/aggregate?by=time&from=-3500&to=-500&sort=relevance&size=25 -> 200
+GET /api/articles?sort=relevance&limit=200 -> 200
+GET /api/basemap -> 200
+GET /api/basemap/labels/4/8/5?v=dcb11a28d74d3bc -> 200
+GET /api/basemap/labels/4/8/6?v=dcb11a28d74d3bc -> 200
+GET /api/basemap/labels/4/9/5?v=dcb11a28d74d3bc -> 204
+GET /api/basemap/labels/4/9/6?v=dcb11a28d74d3bc -> 200
+GET /api/basemap/terrain/4/8/5?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/8/6?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/9/5?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/9/6?v=1520981a28d74d3c6-4dfc5d83 -> 200
+GET /api/basemap/vector/4/9/6?v=55d03a1a28d74d3d3 -> 200
+GET /api/basemap/vector/4/9/6?v=55d03a1a28d74d3d3&layers=landcover:a -> 200
+GET /api/bookmarks?limit=1000 -> 200
+GET /api/config -> 200
+GET /api/events?sort=relevance&limit=200 -> 200
+GET /api/findings?sort=relevance -> 200
+GET /api/media-geo?limit=20 -> 200
+GET /api/notes?limit=1000 -> 200
+GET /api/reading?show=all&limit=1000 -> 200
+GET /api/settings -> 200
+GET /api/sources?sort=relevance&limit=1 -> 200
+GET /api/sources?sort=relevance&limit=20 -> 200
+GET /api/ui/counters -> 200
+GET /settings/keys -> 200
+-- aria
+- banner:
+  - link "Histmersion — explore":
+    - /url: /explore
+  - navigation "Main":
+    - link "Explore":
+      - /url: /explore
+    - link "Library":
+      - /url: /library
+    - link "Research":
+      - /url: /research
+    - link "Settings":
+      - /url: /settings/general
+- navigation "Settings sections":
+  - link "General":
+    - /url: /settings/general
+  - link "Data and downloads":
+    - /url: /settings/data
+  - link "Where to look for sources":
+    - /url: /settings/sources
+  - link "AI agents":
+    - /url: /settings/ai
+  - link "Keys and passwords":
+    - /url: /settings/keys
+  - link "Calibre and files":
+    - /url: /settings/calibre
+  - link "Backups":
+    - /url: /settings/backups
+  - link "Plugins":
+    - /url: /settings/plugins
+  - link "People and access":
+    - /url: /settings/people
+  - link "Advanced (all settings)":
+    - /url: /settings/advanced
+  - link "Credits and licences":
+    - /url: /settings/credits
+  - link "About Histmersion":
+    - /url: /settings/about
+  - link "Run the setup again":
+    - /url: /setup
+- main:
+  - heading "Keys and passwords" [level=1]
+  - paragraph: "Keys and passwords: whether each is set, and where it is kept. Never the key itself."
+  - heading "This browser's key for making changes" [level=2]
+  - paragraph: When the server asks for a key before any change, this browser keeps it here.
+  - paragraph: "This server trusts your network: it needs no key from you."
+  - textbox "API key"
+  - button "use key" [disabled]
+  - heading "Keys the plugins use" [level=2]
+  - paragraph: Written in the settings file as a reference to where the key is kept — an environment variable of the server, or an entry of KeePassXC, 1Password or Bitwarden (turn that one on in Plugins). Histmersion never shows the key itself.
+  - text: "1Password: service account token plugins.1password.service-account-token"
+  - paragraph: Not set
+  - text: Where the key is kept
+  - combobox "Where the key is kept":
+    - option "Environment variable" [selected]
+    - option "KeePassXC entry"
+    - option "1Password item"
+    - option "Bitwarden item"
+    - option "The value itself, in the settings file"
+  - text: The reference
+  - textbox "The reference":
+    - /placeholder: its name, e.g. HISTMERSION_CORE_KEY
+  - button "Save"
+  - text: "Bitwarden: session plugins.bitwarden.session"
+  - paragraph: Not set
+  - text: Where the key is kept
+  - combobox "Where the key is kept":
+    - option "Environment variable" [selected]
+    - option "KeePassXC entry"
+    - option "1Password item"
+    - option "Bitwarden item"
+    - option "The value itself, in the settings file"
+  - text: The reference
+  - textbox "The reference":
+    - /placeholder: its name, e.g. HISTMERSION_CORE_KEY
+  - button "Save"
+  - text: "KeePassXC: password plugins.keepassxc.password"
+  - paragraph: Not set
+  - text: Where the key is kept
+  - combobox "Where the key is kept":
+    - option "Environment variable" [selected]
+    - option "KeePassXC entry"
+    - option "1Password item"
+    - option "Bitwarden item"
+    - option "The value itself, in the settings file"
+  - text: The reference
+  - textbox "The reference":
+    - /placeholder: its name, e.g. HISTMERSION_CORE_KEY
+  - button "Save"
+  - text: "Pictures: Europeana: API key plugins.media-europeana.api-key"
+  - paragraph: Not set
+  - text: Where the key is kept
+  - combobox "Where the key is kept":
+    - option "Environment variable" [selected]
+    - option "KeePassXC entry"
+    - option "1Password item"
+    - option "Bitwarden item"
+    - option "The value itself, in the settings file"
+  - text: The reference
+  - textbox "The reference":
+    - /placeholder: its name, e.g. HISTMERSION_CORE_KEY
+  - button "Save"
+  - text: "Pictures: Smithsonian: API key plugins.media-smithsonian.api-key"
+  - paragraph: Not set
+  - text: Where the key is kept
+  - combobox "Where the key is kept":
+    - option "Environment variable" [selected]
+    - option "KeePassXC entry"
+    - option "1Password item"
+    - option "Bitwarden item"
+    - option "The value itself, in the settings file"
+  - text: The reference
+  - textbox "The reference":
+    - /placeholder: its name, e.g. HISTMERSION_CORE_KEY
+  - button "Save"
+  - text: "Open access: CORE: API key plugins.oa-core.api-key"
+  - paragraph: Not set
+  - text: Where the key is kept
+  - combobox "Where the key is kept":
+    - option "Environment variable" [selected]
+    - option "KeePassXC entry"
+    - option "1Password item"
+    - option "Bitwarden item"
+    - option "The value itself, in the settings file"
+  - text: The reference
+  - textbox "The reference":
+    - /placeholder: its name, e.g. HISTMERSION_CORE_KEY
+  - button "Save"
+  - heading "Keys kept in the server's environment" [level=2]
+  - paragraph: "These are the key itself, so they are never written into the settings file: set the environment variable named for each where the server is started."
+  - text: The database's password db.password
+  - paragraph: Set
+  - paragraph: "Environment variable: HISTMERSION_DB_PASS"
+  - text: The read-only query login's password query.password
+  - paragraph: Set
+  - paragraph: "Environment variable: HISTMERSION_QUERY_PASS"
+  - text: CORE (the key itself) acquire.core.api-key
+  - paragraph: Not set
+  - paragraph: "Environment variable: HISTMERSION_ACQUIRE_CORE_API_KEY"
+  - text: Semantic Scholar acquire.semantic-scholar.api-key
+  - paragraph: Not set
+  - paragraph: "Environment variable: HISTMERSION_ACQUIRE_SEMANTIC_SCHOLAR_API_KEY"
+  - text: This server's own key for changes auth.api-key
+  - paragraph: Not set
+  - paragraph: "Environment variable: HISTMERSION_API_KEY"
+  - text: Anthropic agents.providers.anthropic.api-key
+  - paragraph: Not set
+  - paragraph: "Environment variable: ANTHROPIC_API_KEY"
+  - text: OpenAI agents.providers.openai.api-key
+  - paragraph: Not set
+  - paragraph: "Environment variable: OPENAI_API_KEY"
+  - text: A local AI server agents.providers.local.api-key
+  - paragraph: Not set
+  - paragraph: "Environment variable: HISTMERSION_AGENTS_LOCAL_API_KEY"
+  - text: Agents providers claude code use api key agents.providers.claude-code.use-api-key
+  - paragraph: Not set
+  - paragraph: "Environment variable: HISTMERSION_AGENTS_CLAUDE_USE_API_KEY"
+  - text: Agents providers codex use api key agents.providers.codex.use-api-key
+  - paragraph: Not set
+  - paragraph: "Environment variable: HISTMERSION_AGENTS_CODEX_USE_API_KEY"
+- status
+
+== tablet 820x1180
+
+-- step 1 {"goto":"/settings/keys"}
+address /settings/keys
+settled quiet
+-- requests
+GET /api/aggregate?by=time&from=-12000&to=2026&sort=relevance&size=88 -> 200
+GET /api/aggregate?by=time&from=-3500&to=-500&sort=relevance&size=25 -> 200
+GET /api/articles?sort=relevance&limit=200 -> 200
+GET /api/basemap -> 200
+GET /api/basemap/labels/4/8/5?v=dcb11a28d74d3bc -> 200
+GET /api/basemap/labels/4/8/6?v=dcb11a28d74d3bc -> 200
+GET /api/basemap/labels/4/9/5?v=dcb11a28d74d3bc -> 204
+GET /api/basemap/labels/4/9/6?v=dcb11a28d74d3bc -> 200
+GET /api/basemap/terrain/4/10/5?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/10/6?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/10/7?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/8/5?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/8/6?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/8/7?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/9/5?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/9/6?v=1520981a28d74d3c6-4dfc5d83 -> 200
+GET /api/basemap/terrain/4/9/7?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/vector/4/9/6?v=55d03a1a28d74d3d3 -> 200
+GET /api/basemap/vector/4/9/6?v=55d03a1a28d74d3d3&layers=landcover:a -> 200
+GET /api/bookmarks?limit=1000 -> 200
+GET /api/config -> 200
+GET /api/events?sort=relevance&limit=200 -> 200
+GET /api/findings?sort=relevance -> 200
+GET /api/media-geo?limit=20 -> 200
+GET /api/notes?limit=1000 -> 200
+GET /api/reading?show=all&limit=1000 -> 200
+GET /api/settings -> 200
+GET /api/sources?sort=relevance&limit=1 -> 200
+GET /api/sources?sort=relevance&limit=20 -> 200
+GET /api/ui/counters -> 200
+GET /settings/keys -> 200
+-- aria
+- banner:
+  - link "Histmersion — explore":
+    - /url: /explore
+  - navigation "Main":
+    - link "Explore":
+      - /url: /explore
+    - link "Library":
+      - /url: /library
+    - link "Research":
+      - /url: /research
+    - link "Settings":
+      - /url: /settings/general
+  - search:
+    - text: Search everything
+    - searchbox "Search everything"
+  - 'button "Theme: follows the system. Click for light."'
+  - link "Help":
+    - /url: https://github.com/histmersion/histmersion/blob/master/docs/user-guide/
+- navigation "Settings sections":
+  - link "General":
+    - /url: /settings/general
+  - link "Data and downloads":
+    - /url: /settings/data
+  - link "Where to look for sources":
+    - /url: /settings/sources
+  - link "AI agents":
+    - /url: /settings/ai
+  - link "Keys and passwords":
+    - /url: /settings/keys
+  - link "Calibre and files":
+    - /url: /settings/calibre
+  - link "Backups":
+    - /url: /settings/backups
+  - link "Plugins":
+    - /url: /settings/plugins
+  - link "People and access":
+    - /url: /settings/people
+  - link "Advanced (all settings)":
+    - /url: /settings/advanced
+  - link "Credits and licences":
+    - /url: /settings/credits
+  - link "About Histmersion":
+    - /url: /settings/about
+  - link "Run the setup again":
+    - /url: /setup
+- main:
+  - heading "Keys and passwords" [level=1]
+  - paragraph: "Keys and passwords: whether each is set, and where it is kept. Never the key itself."
+  - heading "This browser's key for making changes" [level=2]
+  - paragraph: When the server asks for a key before any change, this browser keeps it here.
+  - paragraph: "This server trusts your network: it needs no key from you."
+  - textbox "API key"
+  - button "use key" [disabled]
+  - heading "Keys the plugins use" [level=2]
+  - paragraph: Written in the settings file as a reference to where the key is kept — an environment variable of the server, or an entry of KeePassXC, 1Password or Bitwarden (turn that one on in Plugins). Histmersion never shows the key itself.
+  - text: "1Password: service account token plugins.1password.service-account-token"
+  - paragraph: Not set
+  - text: Where the key is kept
+  - combobox "Where the key is kept":
+    - option "Environment variable" [selected]
+    - option "KeePassXC entry"
+    - option "1Password item"
+    - option "Bitwarden item"
+    - option "The value itself, in the settings file"
+  - text: The reference
+  - textbox "The reference":
+    - /placeholder: its name, e.g. HISTMERSION_CORE_KEY
+  - button "Save"
+  - text: "Bitwarden: session plugins.bitwarden.session"
+  - paragraph: Not set
+  - text: Where the key is kept
+  - combobox "Where the key is kept":
+    - option "Environment variable" [selected]
+    - option "KeePassXC entry"
+    - option "1Password item"
+    - option "Bitwarden item"
+    - option "The value itself, in the settings file"
+  - text: The reference
+  - textbox "The reference":
+    - /placeholder: its name, e.g. HISTMERSION_CORE_KEY
+  - button "Save"
+  - text: "KeePassXC: password plugins.keepassxc.password"
+  - paragraph: Not set
+  - text: Where the key is kept
+  - combobox "Where the key is kept":
+    - option "Environment variable" [selected]
+    - option "KeePassXC entry"
+    - option "1Password item"
+    - option "Bitwarden item"
+    - option "The value itself, in the settings file"
+  - text: The reference
+  - textbox "The reference":
+    - /placeholder: its name, e.g. HISTMERSION_CORE_KEY
+  - button "Save"
+  - text: "Pictures: Europeana: API key plugins.media-europeana.api-key"
+  - paragraph: Not set
+  - text: Where the key is kept
+  - combobox "Where the key is kept":
+    - option "Environment variable" [selected]
+    - option "KeePassXC entry"
+    - option "1Password item"
+    - option "Bitwarden item"
+    - option "The value itself, in the settings file"
+  - text: The reference
+  - textbox "The reference":
+    - /placeholder: its name, e.g. HISTMERSION_CORE_KEY
+  - button "Save"
+  - text: "Pictures: Smithsonian: API key plugins.media-smithsonian.api-key"
+  - paragraph: Not set
+  - text: Where the key is kept
+  - combobox "Where the key is kept":
+    - option "Environment variable" [selected]
+    - option "KeePassXC entry"
+    - option "1Password item"
+    - option "Bitwarden item"
+    - option "The value itself, in the settings file"
+  - text: The reference
+  - textbox "The reference":
+    - /placeholder: its name, e.g. HISTMERSION_CORE_KEY
+  - button "Save"
+  - text: "Open access: CORE: API key plugins.oa-core.api-key"
+  - paragraph: Not set
+  - text: Where the key is kept
+  - combobox "Where the key is kept":
+    - option "Environment variable" [selected]
+    - option "KeePassXC entry"
+    - option "1Password item"
+    - option "Bitwarden item"
+    - option "The value itself, in the settings file"
+  - text: The reference
+  - textbox "The reference":
+    - /placeholder: its name, e.g. HISTMERSION_CORE_KEY
+  - button "Save"
+  - heading "Keys kept in the server's environment" [level=2]
+  - paragraph: "These are the key itself, so they are never written into the settings file: set the environment variable named for each where the server is started."
+  - text: The database's password db.password
+  - paragraph: Set
+  - paragraph: "Environment variable: HISTMERSION_DB_PASS"
+  - text: The read-only query login's password query.password
+  - paragraph: Set
+  - paragraph: "Environment variable: HISTMERSION_QUERY_PASS"
+  - text: CORE (the key itself) acquire.core.api-key
+  - paragraph: Not set
+  - paragraph: "Environment variable: HISTMERSION_ACQUIRE_CORE_API_KEY"
+  - text: Semantic Scholar acquire.semantic-scholar.api-key
+  - paragraph: Not set
+  - paragraph: "Environment variable: HISTMERSION_ACQUIRE_SEMANTIC_SCHOLAR_API_KEY"
+  - text: This server's own key for changes auth.api-key
+  - paragraph: Not set
+  - paragraph: "Environment variable: HISTMERSION_API_KEY"
+  - text: Anthropic agents.providers.anthropic.api-key
+  - paragraph: Not set
+  - paragraph: "Environment variable: ANTHROPIC_API_KEY"
+  - text: OpenAI agents.providers.openai.api-key
+  - paragraph: Not set
+  - paragraph: "Environment variable: OPENAI_API_KEY"
+  - text: A local AI server agents.providers.local.api-key
+  - paragraph: Not set
+  - paragraph: "Environment variable: HISTMERSION_AGENTS_LOCAL_API_KEY"
+  - text: Agents providers claude code use api key agents.providers.claude-code.use-api-key
+  - paragraph: Not set
+  - paragraph: "Environment variable: HISTMERSION_AGENTS_CLAUDE_USE_API_KEY"
+  - text: Agents providers codex use api key agents.providers.codex.use-api-key
+  - paragraph: Not set
+  - paragraph: "Environment variable: HISTMERSION_AGENTS_CODEX_USE_API_KEY"
+- status
+
+== desktop 1440x900
+
+-- step 1 {"goto":"/settings/keys"}
+address /settings/keys
+settled quiet
+-- requests
+GET /api/aggregate?by=time&from=-12000&to=2026&sort=relevance&size=76 -> 200
+GET /api/aggregate?by=time&from=-3500&to=-500&sort=relevance&size=17 -> 200
+GET /api/articles?sort=relevance&limit=200 -> 200
+GET /api/basemap -> 200
+GET /api/basemap/labels/4/8/5?v=dcb11a28d74d3bc -> 200
+GET /api/basemap/labels/4/8/6?v=dcb11a28d74d3bc -> 200
+GET /api/basemap/labels/4/9/5?v=dcb11a28d74d3bc -> 204
+GET /api/basemap/labels/4/9/6?v=dcb11a28d74d3bc -> 200
+GET /api/basemap/terrain/4/10/5?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/10/6?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/8/5?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/8/6?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/9/5?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/9/6?v=1520981a28d74d3c6-4dfc5d83 -> 200
+GET /api/basemap/vector/4/9/6?v=55d03a1a28d74d3d3 -> 200
+GET /api/basemap/vector/4/9/6?v=55d03a1a28d74d3d3&layers=landcover:a -> 200
+GET /api/bookmarks?limit=1000 -> 200
+GET /api/config -> 200
+GET /api/events?sort=relevance&limit=200 -> 200
+GET /api/findings?sort=relevance -> 200
+GET /api/media-geo?limit=20 -> 200
+GET /api/notes?limit=1000 -> 200
+GET /api/reading?show=all&limit=1000 -> 200
+GET /api/settings -> 200
+GET /api/sources?sort=relevance&limit=1 -> 200
+GET /api/sources?sort=relevance&limit=20 -> 200
+GET /api/ui/counters -> 200
+GET /settings/keys -> 200
+-- aria
+- banner:
+  - link "Histmersion — explore":
+    - /url: /explore
+    - text: Histmersion
+  - navigation "Main":
+    - link "Explore":
+      - /url: /explore
+    - link "Library":
+      - /url: /library
+    - link "Research":
+      - /url: /research
+    - link "Settings":
+      - /url: /settings/general
+  - search:
+    - text: Search everything
+    - searchbox "Search everything"
+  - 'button "Theme: follows the system. Click for light."'
+  - link "Help":
+    - /url: https://github.com/histmersion/histmersion/blob/master/docs/user-guide/
+- navigation "Settings sections":
+  - link "General":
+    - /url: /settings/general
+  - link "Data and downloads":
+    - /url: /settings/data
+  - link "Where to look for sources":
+    - /url: /settings/sources
+  - link "AI agents":
+    - /url: /settings/ai
+  - link "Keys and passwords":
+    - /url: /settings/keys
+  - link "Calibre and files":
+    - /url: /settings/calibre
+  - link "Backups":
+    - /url: /settings/backups
+  - link "Plugins":
+    - /url: /settings/plugins
+  - text: Rarely needed
+  - link "People and access":
+    - /url: /settings/people
+  - link "Advanced (all settings)":
+    - /url: /settings/advanced
+  - link "Credits and licences":
+    - /url: /settings/credits
+  - link "About Histmersion":
+    - /url: /settings/about
+  - link "Run the setup again":
+    - /url: /setup
+- main:
+  - heading "Keys and passwords" [level=1]
+  - paragraph: "Keys and passwords: whether each is set, and where it is kept. Never the key itself."
+  - heading "This browser's key for making changes" [level=2]
+  - paragraph: When the server asks for a key before any change, this browser keeps it here.
+  - paragraph: "This server trusts your network: it needs no key from you."
+  - textbox "API key"
+  - button "use key" [disabled]
+  - heading "Keys the plugins use" [level=2]
+  - paragraph: Written in the settings file as a reference to where the key is kept — an environment variable of the server, or an entry of KeePassXC, 1Password or Bitwarden (turn that one on in Plugins). Histmersion never shows the key itself.
+  - text: "1Password: service account token plugins.1password.service-account-token"
+  - paragraph: Not set
+  - text: Where the key is kept
+  - combobox "Where the key is kept":
+    - option "Environment variable" [selected]
+    - option "KeePassXC entry"
+    - option "1Password item"
+    - option "Bitwarden item"
+    - option "The value itself, in the settings file"
+  - text: The reference
+  - textbox "The reference":
+    - /placeholder: its name, e.g. HISTMERSION_CORE_KEY
+  - button "Save"
+  - text: "Bitwarden: session plugins.bitwarden.session"
+  - paragraph: Not set
+  - text: Where the key is kept
+  - combobox "Where the key is kept":
+    - option "Environment variable" [selected]
+    - option "KeePassXC entry"
+    - option "1Password item"
+    - option "Bitwarden item"
+    - option "The value itself, in the settings file"
+  - text: The reference
+  - textbox "The reference":
+    - /placeholder: its name, e.g. HISTMERSION_CORE_KEY
+  - button "Save"
+  - text: "KeePassXC: password plugins.keepassxc.password"
+  - paragraph: Not set
+  - text: Where the key is kept
+  - combobox "Where the key is kept":
+    - option "Environment variable" [selected]
+    - option "KeePassXC entry"
+    - option "1Password item"
+    - option "Bitwarden item"
+    - option "The value itself, in the settings file"
+  - text: The reference
+  - textbox "The reference":
+    - /placeholder: its name, e.g. HISTMERSION_CORE_KEY
+  - button "Save"
+  - text: "Pictures: Europeana: API key plugins.media-europeana.api-key"
+  - paragraph: Not set
+  - text: Where the key is kept
+  - combobox "Where the key is kept":
+    - option "Environment variable" [selected]
+    - option "KeePassXC entry"
+    - option "1Password item"
+    - option "Bitwarden item"
+    - option "The value itself, in the settings file"
+  - text: The reference
+  - textbox "The reference":
+    - /placeholder: its name, e.g. HISTMERSION_CORE_KEY
+  - button "Save"
+  - text: "Pictures: Smithsonian: API key plugins.media-smithsonian.api-key"
+  - paragraph: Not set
+  - text: Where the key is kept
+  - combobox "Where the key is kept":
+    - option "Environment variable" [selected]
+    - option "KeePassXC entry"
+    - option "1Password item"
+    - option "Bitwarden item"
+    - option "The value itself, in the settings file"
+  - text: The reference
+  - textbox "The reference":
+    - /placeholder: its name, e.g. HISTMERSION_CORE_KEY
+  - button "Save"
+  - text: "Open access: CORE: API key plugins.oa-core.api-key"
+  - paragraph: Not set
+  - text: Where the key is kept
+  - combobox "Where the key is kept":
+    - option "Environment variable" [selected]
+    - option "KeePassXC entry"
+    - option "1Password item"
+    - option "Bitwarden item"
+    - option "The value itself, in the settings file"
+  - text: The reference
+  - textbox "The reference":
+    - /placeholder: its name, e.g. HISTMERSION_CORE_KEY
+  - button "Save"
+  - heading "Keys kept in the server's environment" [level=2]
+  - paragraph: "These are the key itself, so they are never written into the settings file: set the environment variable named for each where the server is started."
+  - text: The database's password db.password
+  - paragraph: Set
+  - paragraph: "Environment variable: HISTMERSION_DB_PASS"
+  - text: The read-only query login's password query.password
+  - paragraph: Set
+  - paragraph: "Environment variable: HISTMERSION_QUERY_PASS"
+  - text: CORE (the key itself) acquire.core.api-key
+  - paragraph: Not set
+  - paragraph: "Environment variable: HISTMERSION_ACQUIRE_CORE_API_KEY"
+  - text: Semantic Scholar acquire.semantic-scholar.api-key
+  - paragraph: Not set
+  - paragraph: "Environment variable: HISTMERSION_ACQUIRE_SEMANTIC_SCHOLAR_API_KEY"
+  - text: This server's own key for changes auth.api-key
+  - paragraph: Not set
+  - paragraph: "Environment variable: HISTMERSION_API_KEY"
+  - text: Anthropic agents.providers.anthropic.api-key
+  - paragraph: Not set
+  - paragraph: "Environment variable: ANTHROPIC_API_KEY"
+  - text: OpenAI agents.providers.openai.api-key
+  - paragraph: Not set
+  - paragraph: "Environment variable: OPENAI_API_KEY"
+  - text: A local AI server agents.providers.local.api-key
+  - paragraph: Not set
+  - paragraph: "Environment variable: HISTMERSION_AGENTS_LOCAL_API_KEY"
+  - text: Agents providers claude code use api key agents.providers.claude-code.use-api-key
+  - paragraph: Not set
+  - paragraph: "Environment variable: HISTMERSION_AGENTS_CLAUDE_USE_API_KEY"
+  - text: Agents providers codex use api key agents.providers.codex.use-api-key
+  - paragraph: Not set
+  - paragraph: "Environment variable: HISTMERSION_AGENTS_CODEX_USE_API_KEY"
+- status

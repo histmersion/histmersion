@@ -1,0 +1,698 @@
+scenario windows/about
+slice S1
+
+== phone 390x844
+
+-- step 1 {"goto":"/explore#open=about"}
+address /settings/about
+settled quiet
+-- requests
+GET /api/about -> 200
+GET /api/aggregate?by=time&from=-12000&to=2026&sort=relevance&size=117 -> 200
+GET /api/aggregate?by=time&from=-3500&to=-500&sort=relevance&size=25 -> 200
+GET /api/articles?sort=relevance&limit=200 -> 200
+GET /api/basemap -> 200
+GET /api/basemap/labels/4/8/5?v=dcb11a28d74d3bc -> 200
+GET /api/basemap/labels/4/8/6?v=dcb11a28d74d3bc -> 200
+GET /api/basemap/labels/4/9/5?v=dcb11a28d74d3bc -> 204
+GET /api/basemap/labels/4/9/6?v=dcb11a28d74d3bc -> 200
+GET /api/basemap/terrain/4/8/5?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/8/6?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/9/5?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/9/6?v=1520981a28d74d3c6-4dfc5d83 -> 200
+GET /api/basemap/vector/4/9/6?v=55d03a1a28d74d3d3 -> 200
+GET /api/basemap/vector/4/9/6?v=55d03a1a28d74d3d3&layers=landcover:a -> 200
+GET /api/bookmarks?limit=1000 -> 200
+GET /api/config -> 200
+GET /api/events?sort=relevance&limit=200 -> 200
+GET /api/findings?sort=relevance -> 200
+GET /api/media-geo?limit=20 -> 200
+GET /api/notes?limit=1000 -> 200
+GET /api/reading?show=all&limit=1000 -> 200
+GET /api/settings -> 200
+GET /api/sources?sort=relevance&limit=1 -> 200
+GET /api/sources?sort=relevance&limit=20 -> 200
+GET /api/ui/counters -> 200
+GET /explore -> 200
+-- aria
+- banner:
+  - link "Histmersion — explore":
+    - /url: /explore
+  - navigation "Main":
+    - link "Explore":
+      - /url: /explore
+    - link "Library":
+      - /url: /library
+    - link "Research":
+      - /url: /research
+    - link "Settings":
+      - /url: /settings/general
+- navigation "Settings sections":
+  - link "General":
+    - /url: /settings/general
+  - link "Data and downloads":
+    - /url: /settings/data
+  - link "Where to look for sources":
+    - /url: /settings/sources
+  - link "AI agents":
+    - /url: /settings/ai
+  - link "Keys and passwords":
+    - /url: /settings/keys
+  - link "Calibre and files":
+    - /url: /settings/calibre
+  - link "Backups":
+    - /url: /settings/backups
+  - link "Plugins":
+    - /url: /settings/plugins
+  - link "People and access":
+    - /url: /settings/people
+  - link "Advanced (all settings)":
+    - /url: /settings/advanced
+  - link "Credits and licences":
+    - /url: /settings/credits
+  - link "About Histmersion":
+    - /url: /settings/about
+  - link "Run the setup again":
+    - /url: /setup
+- main:
+  - heading "About Histmersion" [level=1]
+  - button "refresh"
+  - heading "Server" [level=3]
+  - term: Version
+  - definition: histmersion 0.1.0-SNAPSHOT
+  - term: Commit
+  - definition: da330851a5d4
+  - term: Commit date
+  - definition: 2026-12-16T09:55:17+01:00
+  - term: Licence
+  - definition: AGPL-3.0-or-later
+  - term: Source
+  - definition:
+    - link "the code of this version":
+      - /url: https://github.com/histmersion/histmersion/tree/da330851a5d4
+    - text: https://github.com/histmersion/histmersion/tree/da330851a5d4
+  - term: Schema version
+  - definition: "116"
+  - term: Config file
+  - definition: read {SCRATCH}/histmersion.conf
+  - heading "Health" [level=3]
+  - term: Overall
+  - definition: ok
+  - term: Database
+  - definition: ok
+  - term: Converter
+  - definition: ok
+  - heading "Job queue" [level=3]
+  - term: Queued
+  - definition: "0"
+  - term: Running
+  - definition: "0"
+  - term: Done
+  - definition: "1"
+  - term: Failed
+  - definition: "0"
+  - term: Paused
+  - definition: "0"
+  - term: Cancelled
+  - definition: "0"
+  - heading "Backups" [level=3]
+  - term: Last backup
+  - definition: none yet
+  - heading "Store" [level=3]
+  - term: Sources
+  - definition: "3"
+  - term: Findings
+  - definition: "5"
+  - term: Articles
+  - definition: "1"
+  - term: Events
+  - definition: "1"
+  - term: Gazetteer places
+  - definition: "45966"
+  - term: Periods
+  - definition: "280"
+  - term: Period presets
+  - definition: "149"
+  - heading "Storage" [level=3]
+  - term: In all
+  - definition: 10.2 GB measured 1 min ago · measuring…
+  - term: Database (Postgres)
+  - definition: "607.1 MB largest tables: log_events 285.0 MB, place_names 114.1 MB, log_writes 80.9 MB, places 71.4 MB, place_footprints 21.4 MB · histmersion_m10_fixture_test"
+  - term: Stored originals (uploads)
+  - definition: 0 B 0 files · {SCRATCH}/spool
+  - term: Acquisition scratch
+  - definition: 0 B 0 files · {SCRATCH}/acquire-spool
+  - term: Gazetteer extracts (cache)
+  - definition: 0 B 0 files · {SCRATCH}/gazetteer
+  - term: Terrain base map (cache)
+  - definition: 11.0 MB 6 files · vector 5.6 MB · terrain 1.4 MB · labels 56.5 kB · bathymetry 1.7 MB · {MASTER}/modules/web/test/fixtures/basemap
+  - term: Logs
+  - definition: 118.1 MB 1 file · {SCRATCH}/data/logs
+  - term: "Cache: basemap"
+  - definition: 8.5 GB 900 files · {HOME}/.cache/histmersion/basemap
+  - term: "Cache: docling-models"
+  - definition: 765.2 MB 73 files · {HOME}/.cache/histmersion/docling-models
+  - term: "Cache: gazetteer"
+  - definition: 196.4 MB 4 files · {HOME}/.cache/histmersion/gazetteer
+  - heading "Disk space" [level=3]
+  - term: /System/Volumes/Data (/dev/disk3s5)
+  - definition: 26.8 GB free of 994.7 GB
+  - heading "Plugins" [level=3]
+  - term: 1Password
+  - definition: Disabled 1password · v0.1.0 · account = "", cli = op, service-account-token = null, timeout-seconds = 10
+  - term: "AI provider: Anthropic"
+  - definition: Registered ai-anthropic · v0.1.0 · ai-provider:anthropic
+  - term: "AI provider: Claude code"
+  - definition: Registered ai-claude-code · v0.1.0 · ai-provider:claude-code
+  - term: "AI provider: Codex"
+  - definition: Registered ai-codex · v0.1.0 · ai-provider:codex
+  - term: "AI provider: Local"
+  - definition: Registered ai-local · v0.1.0 · ai-provider:local
+  - term: "AI provider: Openai"
+  - definition: Registered ai-openai · v0.1.0 · ai-provider:openai
+  - term: "AI provider: Opencode"
+  - definition: Registered ai-opencode · v0.1.0 · ai-provider:opencode
+  - term: Internet Archive
+  - definition: Registered archive-org · v0.1.0 · source-fetcher:archive-org, source-collection:archive-org
+  - term: ArXiv
+  - definition: Registered arxiv · v0.1.0 · source-fetcher:arxiv
+  - term: Bitwarden
+  - definition: Disabled bitwarden · v0.1.0 · cli = bw, field = password, session = null, timeout-seconds = 10
+  - term: Calibre
+  - definition: Registered calibre · v0.1.0 · source-collection:calibre · calibredb = calibredb, gui-process = /Applications/calibre.app/Contents/MacOS/calibre, library-path = {SCRATCH}/calibre, sqlite = sqlite3, write-back = true
+  - term: "Events: Gvp"
+  - definition: Registered events-gvp · v0.1.0 · event-catalogue:gvp
+  - term: "Events: Noaa"
+  - definition: Registered events-noaa · v0.1.0 · event-catalogue:noaa
+  - term: "Events: Wikidata"
+  - definition: Registered events-wikidata · v0.1.0 · event-catalogue:wikidata
+  - term: Gazetteer awmc
+  - definition: Registered gazetteer-awmc · v0.1.0 · gazetteer-source:awmc
+  - term: Gazetteer chronontology
+  - definition: Registered gazetteer-chronontology · v0.1.0 · gazetteer-source:chronontology
+  - term: Gazetteer cliopatria
+  - definition: Registered gazetteer-cliopatria · v0.1.0 · gazetteer-source:cliopatria
+  - term: KeePassXC
+  - definition: Disabled keepassxc · v0.1.0 · attribute = password, cli = keepassxc-cli, database = "", key-file = "", password = null, timeout-seconds = 10, ykman = ykman, yubikey = null, yubikey-timeout-seconds = 30
+  - term: "Pictures: Aic"
+  - definition: Registered media-aic · v0.1.0 · media-collection:aic
+  - term: "Pictures: Cleveland"
+  - definition: Registered media-cleveland · v0.1.0 · media-collection:cleveland
+  - term: "Pictures: Depicts"
+  - definition: Registered media-depicts · v0.1.0 · media-collection:depicts
+  - term: "Pictures: Europeana"
+  - definition: Disabled media-europeana · v0.1.0 · api-key = null
+  - term: "Pictures: Loc"
+  - definition: Registered media-loc · v0.1.0 · media-collection:loc
+  - term: "Pictures: Met"
+  - definition: Registered media-met · v0.1.0 · media-collection:met
+  - term: "Pictures: Opencontext"
+  - definition: Registered media-opencontext · v0.1.0 · media-collection:opencontext
+  - term: "Pictures: Pleiades"
+  - definition: Registered media-pleiades · v0.1.0 · media-collection:pleiades
+  - term: "Pictures: Smithsonian"
+  - definition: Disabled media-smithsonian · v0.1.0 · api-key = null
+  - term: "Pictures: Wikidata"
+  - definition: Registered media-wikidata · v0.1.0 · media-collection:wikidata
+  - term: "Open access: CORE"
+  - definition: Registered oa-core · v0.1.0 · source-fetcher:core · api-key = null
+  - term: "Open access: publishers' own pages"
+  - definition: Registered oa-landing · v0.1.0 · source-fetcher:landing
+  - term: "Open access: OpenAlex"
+  - definition: Registered oa-openalex · v0.1.0 · source-fetcher:openalex
+  - term: "Open access: Unpaywall"
+  - definition: Registered oa-unpaywall · v0.1.0 · source-fetcher:unpaywall · contact-email = null
+  - term: PubMed Central
+  - definition: Registered pmc · v0.1.0 · source-fetcher:pmc, source-fetcher:pmc-text
+- status
+
+== tablet 820x1180
+
+-- step 1 {"goto":"/explore#open=about"}
+address /settings/about
+settled quiet
+-- requests
+GET /api/about -> 200
+GET /api/aggregate?by=time&from=-12000&to=2026&sort=relevance&size=88 -> 200
+GET /api/aggregate?by=time&from=-3500&to=-500&sort=relevance&size=25 -> 200
+GET /api/articles?sort=relevance&limit=200 -> 200
+GET /api/basemap -> 200
+GET /api/basemap/labels/4/8/5?v=dcb11a28d74d3bc -> 200
+GET /api/basemap/labels/4/8/6?v=dcb11a28d74d3bc -> 200
+GET /api/basemap/labels/4/9/5?v=dcb11a28d74d3bc -> 204
+GET /api/basemap/labels/4/9/6?v=dcb11a28d74d3bc -> 200
+GET /api/basemap/terrain/4/10/5?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/10/6?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/10/7?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/8/5?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/8/6?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/8/7?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/9/5?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/9/6?v=1520981a28d74d3c6-4dfc5d83 -> 200
+GET /api/basemap/terrain/4/9/7?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/vector/4/9/6?v=55d03a1a28d74d3d3 -> 200
+GET /api/basemap/vector/4/9/6?v=55d03a1a28d74d3d3&layers=landcover:a -> 200
+GET /api/bookmarks?limit=1000 -> 200
+GET /api/config -> 200
+GET /api/events?sort=relevance&limit=200 -> 200
+GET /api/findings?sort=relevance -> 200
+GET /api/media-geo?limit=20 -> 200
+GET /api/notes?limit=1000 -> 200
+GET /api/reading?show=all&limit=1000 -> 200
+GET /api/settings -> 200
+GET /api/sources?sort=relevance&limit=1 -> 200
+GET /api/sources?sort=relevance&limit=20 -> 200
+GET /api/ui/counters -> 200
+GET /explore -> 200
+-- aria
+- banner:
+  - link "Histmersion — explore":
+    - /url: /explore
+  - navigation "Main":
+    - link "Explore":
+      - /url: /explore
+    - link "Library":
+      - /url: /library
+    - link "Research":
+      - /url: /research
+    - link "Settings":
+      - /url: /settings/general
+  - search:
+    - text: Search everything
+    - searchbox "Search everything"
+  - 'button "Theme: follows the system. Click for light."'
+  - link "Help":
+    - /url: https://github.com/histmersion/histmersion/blob/master/docs/user-guide/
+- navigation "Settings sections":
+  - link "General":
+    - /url: /settings/general
+  - link "Data and downloads":
+    - /url: /settings/data
+  - link "Where to look for sources":
+    - /url: /settings/sources
+  - link "AI agents":
+    - /url: /settings/ai
+  - link "Keys and passwords":
+    - /url: /settings/keys
+  - link "Calibre and files":
+    - /url: /settings/calibre
+  - link "Backups":
+    - /url: /settings/backups
+  - link "Plugins":
+    - /url: /settings/plugins
+  - link "People and access":
+    - /url: /settings/people
+  - link "Advanced (all settings)":
+    - /url: /settings/advanced
+  - link "Credits and licences":
+    - /url: /settings/credits
+  - link "About Histmersion":
+    - /url: /settings/about
+  - link "Run the setup again":
+    - /url: /setup
+- main:
+  - heading "About Histmersion" [level=1]
+  - button "refresh"
+  - heading "Server" [level=3]
+  - term: Version
+  - definition: histmersion 0.1.0-SNAPSHOT
+  - term: Commit
+  - definition: da330851a5d4
+  - term: Commit date
+  - definition: 2026-12-16T09:55:17+01:00
+  - term: Licence
+  - definition: AGPL-3.0-or-later
+  - term: Source
+  - definition:
+    - link "the code of this version":
+      - /url: https://github.com/histmersion/histmersion/tree/da330851a5d4
+    - text: https://github.com/histmersion/histmersion/tree/da330851a5d4
+  - term: Schema version
+  - definition: "116"
+  - term: Config file
+  - definition: read {SCRATCH}/histmersion.conf
+  - heading "Health" [level=3]
+  - term: Overall
+  - definition: ok
+  - term: Database
+  - definition: ok
+  - term: Converter
+  - definition: ok
+  - heading "Job queue" [level=3]
+  - term: Queued
+  - definition: "0"
+  - term: Running
+  - definition: "0"
+  - term: Done
+  - definition: "1"
+  - term: Failed
+  - definition: "0"
+  - term: Paused
+  - definition: "0"
+  - term: Cancelled
+  - definition: "0"
+  - heading "Backups" [level=3]
+  - term: Last backup
+  - definition: none yet
+  - heading "Store" [level=3]
+  - term: Sources
+  - definition: "3"
+  - term: Findings
+  - definition: "5"
+  - term: Articles
+  - definition: "1"
+  - term: Events
+  - definition: "1"
+  - term: Gazetteer places
+  - definition: "45966"
+  - term: Periods
+  - definition: "280"
+  - term: Period presets
+  - definition: "149"
+  - heading "Storage" [level=3]
+  - term: In all
+  - definition: 10.1 GB measured 1 s ago
+  - term: Database (Postgres)
+  - definition: "536.7 MB largest tables: log_events 285.4 MB, place_names 114.1 MB, places 71.4 MB, place_footprints 21.4 MB, place_links 10.9 MB · histmersion_m10_fixture_test"
+  - term: Stored originals (uploads)
+  - definition: 0 B 0 files · {SCRATCH}/spool
+  - term: Acquisition scratch
+  - definition: 0 B 0 files · {SCRATCH}/acquire-spool
+  - term: Gazetteer extracts (cache)
+  - definition: 0 B 0 files · {SCRATCH}/gazetteer
+  - term: Terrain base map (cache)
+  - definition: 11.0 MB 6 files · vector 5.6 MB · terrain 1.4 MB · labels 56.5 kB · bathymetry 1.7 MB · {MASTER}/modules/web/test/fixtures/basemap
+  - term: Logs
+  - definition: 118.3 MB 1 file · {SCRATCH}/data/logs
+  - term: "Cache: basemap"
+  - definition: 8.5 GB 900 files · {HOME}/.cache/histmersion/basemap
+  - term: "Cache: docling-models"
+  - definition: 765.2 MB 73 files · {HOME}/.cache/histmersion/docling-models
+  - term: "Cache: gazetteer"
+  - definition: 196.4 MB 4 files · {HOME}/.cache/histmersion/gazetteer
+  - heading "Disk space" [level=3]
+  - term: /System/Volumes/Data (/dev/disk3s5)
+  - definition: 26.8 GB free of 994.7 GB
+  - heading "Plugins" [level=3]
+  - term: 1Password
+  - definition: Disabled 1password · v0.1.0 · account = "", cli = op, service-account-token = null, timeout-seconds = 10
+  - term: "AI provider: Anthropic"
+  - definition: Registered ai-anthropic · v0.1.0 · ai-provider:anthropic
+  - term: "AI provider: Claude code"
+  - definition: Registered ai-claude-code · v0.1.0 · ai-provider:claude-code
+  - term: "AI provider: Codex"
+  - definition: Registered ai-codex · v0.1.0 · ai-provider:codex
+  - term: "AI provider: Local"
+  - definition: Registered ai-local · v0.1.0 · ai-provider:local
+  - term: "AI provider: Openai"
+  - definition: Registered ai-openai · v0.1.0 · ai-provider:openai
+  - term: "AI provider: Opencode"
+  - definition: Registered ai-opencode · v0.1.0 · ai-provider:opencode
+  - term: Internet Archive
+  - definition: Registered archive-org · v0.1.0 · source-fetcher:archive-org, source-collection:archive-org
+  - term: ArXiv
+  - definition: Registered arxiv · v0.1.0 · source-fetcher:arxiv
+  - term: Bitwarden
+  - definition: Disabled bitwarden · v0.1.0 · cli = bw, field = password, session = null, timeout-seconds = 10
+  - term: Calibre
+  - definition: Registered calibre · v0.1.0 · source-collection:calibre · calibredb = calibredb, gui-process = /Applications/calibre.app/Contents/MacOS/calibre, library-path = {SCRATCH}/calibre, sqlite = sqlite3, write-back = true
+  - term: "Events: Gvp"
+  - definition: Registered events-gvp · v0.1.0 · event-catalogue:gvp
+  - term: "Events: Noaa"
+  - definition: Registered events-noaa · v0.1.0 · event-catalogue:noaa
+  - term: "Events: Wikidata"
+  - definition: Registered events-wikidata · v0.1.0 · event-catalogue:wikidata
+  - term: Gazetteer awmc
+  - definition: Registered gazetteer-awmc · v0.1.0 · gazetteer-source:awmc
+  - term: Gazetteer chronontology
+  - definition: Registered gazetteer-chronontology · v0.1.0 · gazetteer-source:chronontology
+  - term: Gazetteer cliopatria
+  - definition: Registered gazetteer-cliopatria · v0.1.0 · gazetteer-source:cliopatria
+  - term: KeePassXC
+  - definition: Disabled keepassxc · v0.1.0 · attribute = password, cli = keepassxc-cli, database = "", key-file = "", password = null, timeout-seconds = 10, ykman = ykman, yubikey = null, yubikey-timeout-seconds = 30
+  - term: "Pictures: Aic"
+  - definition: Registered media-aic · v0.1.0 · media-collection:aic
+  - term: "Pictures: Cleveland"
+  - definition: Registered media-cleveland · v0.1.0 · media-collection:cleveland
+  - term: "Pictures: Depicts"
+  - definition: Registered media-depicts · v0.1.0 · media-collection:depicts
+  - term: "Pictures: Europeana"
+  - definition: Disabled media-europeana · v0.1.0 · api-key = null
+  - term: "Pictures: Loc"
+  - definition: Registered media-loc · v0.1.0 · media-collection:loc
+  - term: "Pictures: Met"
+  - definition: Registered media-met · v0.1.0 · media-collection:met
+  - term: "Pictures: Opencontext"
+  - definition: Registered media-opencontext · v0.1.0 · media-collection:opencontext
+  - term: "Pictures: Pleiades"
+  - definition: Registered media-pleiades · v0.1.0 · media-collection:pleiades
+  - term: "Pictures: Smithsonian"
+  - definition: Disabled media-smithsonian · v0.1.0 · api-key = null
+  - term: "Pictures: Wikidata"
+  - definition: Registered media-wikidata · v0.1.0 · media-collection:wikidata
+  - term: "Open access: CORE"
+  - definition: Registered oa-core · v0.1.0 · source-fetcher:core · api-key = null
+  - term: "Open access: publishers' own pages"
+  - definition: Registered oa-landing · v0.1.0 · source-fetcher:landing
+  - term: "Open access: OpenAlex"
+  - definition: Registered oa-openalex · v0.1.0 · source-fetcher:openalex
+  - term: "Open access: Unpaywall"
+  - definition: Registered oa-unpaywall · v0.1.0 · source-fetcher:unpaywall · contact-email = null
+  - term: PubMed Central
+  - definition: Registered pmc · v0.1.0 · source-fetcher:pmc, source-fetcher:pmc-text
+- status
+
+== desktop 1440x900
+
+-- step 1 {"goto":"/explore#open=about"}
+address /settings/about
+settled quiet
+-- requests
+GET /api/about -> 200
+GET /api/aggregate?by=time&from=-12000&to=2026&sort=relevance&size=76 -> 200
+GET /api/aggregate?by=time&from=-3500&to=-500&sort=relevance&size=17 -> 200
+GET /api/articles?sort=relevance&limit=200 -> 200
+GET /api/basemap -> 200
+GET /api/basemap/labels/4/8/5?v=dcb11a28d74d3bc -> 200
+GET /api/basemap/labels/4/8/6?v=dcb11a28d74d3bc -> 200
+GET /api/basemap/labels/4/9/5?v=dcb11a28d74d3bc -> 204
+GET /api/basemap/labels/4/9/6?v=dcb11a28d74d3bc -> 200
+GET /api/basemap/terrain/4/10/5?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/10/6?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/8/5?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/8/6?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/9/5?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/9/6?v=1520981a28d74d3c6-4dfc5d83 -> 200
+GET /api/basemap/vector/4/9/6?v=55d03a1a28d74d3d3 -> 200
+GET /api/basemap/vector/4/9/6?v=55d03a1a28d74d3d3&layers=landcover:a -> 200
+GET /api/bookmarks?limit=1000 -> 200
+GET /api/config -> 200
+GET /api/events?sort=relevance&limit=200 -> 200
+GET /api/findings?sort=relevance -> 200
+GET /api/media-geo?limit=20 -> 200
+GET /api/notes?limit=1000 -> 200
+GET /api/reading?show=all&limit=1000 -> 200
+GET /api/settings -> 200
+GET /api/sources?sort=relevance&limit=1 -> 200
+GET /api/sources?sort=relevance&limit=20 -> 200
+GET /api/ui/counters -> 200
+GET /explore -> 200
+-- aria
+- banner:
+  - link "Histmersion — explore":
+    - /url: /explore
+    - text: Histmersion
+  - navigation "Main":
+    - link "Explore":
+      - /url: /explore
+    - link "Library":
+      - /url: /library
+    - link "Research":
+      - /url: /research
+    - link "Settings":
+      - /url: /settings/general
+  - search:
+    - text: Search everything
+    - searchbox "Search everything"
+  - 'button "Theme: follows the system. Click for light."'
+  - link "Help":
+    - /url: https://github.com/histmersion/histmersion/blob/master/docs/user-guide/
+- navigation "Settings sections":
+  - link "General":
+    - /url: /settings/general
+  - link "Data and downloads":
+    - /url: /settings/data
+  - link "Where to look for sources":
+    - /url: /settings/sources
+  - link "AI agents":
+    - /url: /settings/ai
+  - link "Keys and passwords":
+    - /url: /settings/keys
+  - link "Calibre and files":
+    - /url: /settings/calibre
+  - link "Backups":
+    - /url: /settings/backups
+  - link "Plugins":
+    - /url: /settings/plugins
+  - text: Rarely needed
+  - link "People and access":
+    - /url: /settings/people
+  - link "Advanced (all settings)":
+    - /url: /settings/advanced
+  - link "Credits and licences":
+    - /url: /settings/credits
+  - link "About Histmersion":
+    - /url: /settings/about
+  - link "Run the setup again":
+    - /url: /setup
+- main:
+  - heading "About Histmersion" [level=1]
+  - button "refresh"
+  - heading "Server" [level=3]
+  - term: Version
+  - definition: histmersion 0.1.0-SNAPSHOT
+  - term: Commit
+  - definition: da330851a5d4
+  - term: Commit date
+  - definition: 2026-12-16T09:55:17+01:00
+  - term: Licence
+  - definition: AGPL-3.0-or-later
+  - term: Source
+  - definition:
+    - link "the code of this version":
+      - /url: https://github.com/histmersion/histmersion/tree/da330851a5d4
+    - text: https://github.com/histmersion/histmersion/tree/da330851a5d4
+  - term: Schema version
+  - definition: "116"
+  - term: Config file
+  - definition: read {SCRATCH}/histmersion.conf
+  - heading "Health" [level=3]
+  - term: Overall
+  - definition: ok
+  - term: Database
+  - definition: ok
+  - term: Converter
+  - definition: ok
+  - heading "Job queue" [level=3]
+  - term: Queued
+  - definition: "0"
+  - term: Running
+  - definition: "0"
+  - term: Done
+  - definition: "1"
+  - term: Failed
+  - definition: "0"
+  - term: Paused
+  - definition: "0"
+  - term: Cancelled
+  - definition: "0"
+  - heading "Backups" [level=3]
+  - term: Last backup
+  - definition: none yet
+  - heading "Store" [level=3]
+  - term: Sources
+  - definition: "3"
+  - term: Findings
+  - definition: "5"
+  - term: Articles
+  - definition: "1"
+  - term: Events
+  - definition: "1"
+  - term: Gazetteer places
+  - definition: "45966"
+  - term: Periods
+  - definition: "280"
+  - term: Period presets
+  - definition: "149"
+  - heading "Storage" [level=3]
+  - term: In all
+  - definition: 10.1 GB measured 4 s ago
+  - term: Database (Postgres)
+  - definition: "536.7 MB largest tables: log_events 285.4 MB, place_names 114.1 MB, places 71.4 MB, place_footprints 21.4 MB, place_links 10.9 MB · histmersion_m10_fixture_test"
+  - term: Stored originals (uploads)
+  - definition: 0 B 0 files · {SCRATCH}/spool
+  - term: Acquisition scratch
+  - definition: 0 B 0 files · {SCRATCH}/acquire-spool
+  - term: Gazetteer extracts (cache)
+  - definition: 0 B 0 files · {SCRATCH}/gazetteer
+  - term: Terrain base map (cache)
+  - definition: 11.0 MB 6 files · vector 5.6 MB · terrain 1.4 MB · labels 56.5 kB · bathymetry 1.7 MB · {MASTER}/modules/web/test/fixtures/basemap
+  - term: Logs
+  - definition: 118.3 MB 1 file · {SCRATCH}/data/logs
+  - term: "Cache: basemap"
+  - definition: 8.5 GB 900 files · {HOME}/.cache/histmersion/basemap
+  - term: "Cache: docling-models"
+  - definition: 765.2 MB 73 files · {HOME}/.cache/histmersion/docling-models
+  - term: "Cache: gazetteer"
+  - definition: 196.4 MB 4 files · {HOME}/.cache/histmersion/gazetteer
+  - heading "Disk space" [level=3]
+  - term: /System/Volumes/Data (/dev/disk3s5)
+  - definition: 26.8 GB free of 994.7 GB
+  - heading "Plugins" [level=3]
+  - term: 1Password
+  - definition: Disabled 1password · v0.1.0 · account = "", cli = op, service-account-token = null, timeout-seconds = 10
+  - term: "AI provider: Anthropic"
+  - definition: Registered ai-anthropic · v0.1.0 · ai-provider:anthropic
+  - term: "AI provider: Claude code"
+  - definition: Registered ai-claude-code · v0.1.0 · ai-provider:claude-code
+  - term: "AI provider: Codex"
+  - definition: Registered ai-codex · v0.1.0 · ai-provider:codex
+  - term: "AI provider: Local"
+  - definition: Registered ai-local · v0.1.0 · ai-provider:local
+  - term: "AI provider: Openai"
+  - definition: Registered ai-openai · v0.1.0 · ai-provider:openai
+  - term: "AI provider: Opencode"
+  - definition: Registered ai-opencode · v0.1.0 · ai-provider:opencode
+  - term: Internet Archive
+  - definition: Registered archive-org · v0.1.0 · source-fetcher:archive-org, source-collection:archive-org
+  - term: ArXiv
+  - definition: Registered arxiv · v0.1.0 · source-fetcher:arxiv
+  - term: Bitwarden
+  - definition: Disabled bitwarden · v0.1.0 · cli = bw, field = password, session = null, timeout-seconds = 10
+  - term: Calibre
+  - definition: Registered calibre · v0.1.0 · source-collection:calibre · calibredb = calibredb, gui-process = /Applications/calibre.app/Contents/MacOS/calibre, library-path = {SCRATCH}/calibre, sqlite = sqlite3, write-back = true
+  - term: "Events: Gvp"
+  - definition: Registered events-gvp · v0.1.0 · event-catalogue:gvp
+  - term: "Events: Noaa"
+  - definition: Registered events-noaa · v0.1.0 · event-catalogue:noaa
+  - term: "Events: Wikidata"
+  - definition: Registered events-wikidata · v0.1.0 · event-catalogue:wikidata
+  - term: Gazetteer awmc
+  - definition: Registered gazetteer-awmc · v0.1.0 · gazetteer-source:awmc
+  - term: Gazetteer chronontology
+  - definition: Registered gazetteer-chronontology · v0.1.0 · gazetteer-source:chronontology
+  - term: Gazetteer cliopatria
+  - definition: Registered gazetteer-cliopatria · v0.1.0 · gazetteer-source:cliopatria
+  - term: KeePassXC
+  - definition: Disabled keepassxc · v0.1.0 · attribute = password, cli = keepassxc-cli, database = "", key-file = "", password = null, timeout-seconds = 10, ykman = ykman, yubikey = null, yubikey-timeout-seconds = 30
+  - term: "Pictures: Aic"
+  - definition: Registered media-aic · v0.1.0 · media-collection:aic
+  - term: "Pictures: Cleveland"
+  - definition: Registered media-cleveland · v0.1.0 · media-collection:cleveland
+  - term: "Pictures: Depicts"
+  - definition: Registered media-depicts · v0.1.0 · media-collection:depicts
+  - term: "Pictures: Europeana"
+  - definition: Disabled media-europeana · v0.1.0 · api-key = null
+  - term: "Pictures: Loc"
+  - definition: Registered media-loc · v0.1.0 · media-collection:loc
+  - term: "Pictures: Met"
+  - definition: Registered media-met · v0.1.0 · media-collection:met
+  - term: "Pictures: Opencontext"
+  - definition: Registered media-opencontext · v0.1.0 · media-collection:opencontext
+  - term: "Pictures: Pleiades"
+  - definition: Registered media-pleiades · v0.1.0 · media-collection:pleiades
+  - term: "Pictures: Smithsonian"
+  - definition: Disabled media-smithsonian · v0.1.0 · api-key = null
+  - term: "Pictures: Wikidata"
+  - definition: Registered media-wikidata · v0.1.0 · media-collection:wikidata
+  - term: "Open access: CORE"
+  - definition: Registered oa-core · v0.1.0 · source-fetcher:core · api-key = null
+  - term: "Open access: publishers' own pages"
+  - definition: Registered oa-landing · v0.1.0 · source-fetcher:landing
+  - term: "Open access: OpenAlex"
+  - definition: Registered oa-openalex · v0.1.0 · source-fetcher:openalex
+  - term: "Open access: Unpaywall"
+  - definition: Registered oa-unpaywall · v0.1.0 · source-fetcher:unpaywall · contact-email = null
+  - term: PubMed Central
+  - definition: Registered pmc · v0.1.0 · source-fetcher:pmc, source-fetcher:pmc-text
+- status

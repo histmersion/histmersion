@@ -1,0 +1,356 @@
+scenario settings/advanced
+slice S7
+
+== phone 390x844
+
+-- step 1 {"goto":"/settings/advanced"}
+address /settings/advanced
+settled quiet
+-- requests
+GET /api/aggregate?by=time&from=-12000&to=2026&sort=relevance&size=117 -> 200
+GET /api/aggregate?by=time&from=-3500&to=-500&sort=relevance&size=25 -> 200
+GET /api/articles?sort=relevance&limit=200 -> 200
+GET /api/basemap -> 200
+GET /api/basemap/labels/4/8/5?v=dcb11a28d74d3bc -> 200
+GET /api/basemap/labels/4/8/6?v=dcb11a28d74d3bc -> 200
+GET /api/basemap/labels/4/9/5?v=dcb11a28d74d3bc -> 204
+GET /api/basemap/labels/4/9/6?v=dcb11a28d74d3bc -> 200
+GET /api/basemap/terrain/4/8/5?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/8/6?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/9/5?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/9/6?v=1520981a28d74d3c6-4dfc5d83 -> 200
+GET /api/basemap/vector/4/9/6?v=55d03a1a28d74d3d3 -> 200
+GET /api/basemap/vector/4/9/6?v=55d03a1a28d74d3d3&layers=landcover:a -> 200
+GET /api/bookmarks?limit=1000 -> 200
+GET /api/config -> 200
+GET /api/events?sort=relevance&limit=200 -> 200
+GET /api/findings?sort=relevance -> 200
+GET /api/media-geo?limit=20 -> 200
+GET /api/notes?limit=1000 -> 200
+GET /api/reading?show=all&limit=1000 -> 200
+GET /api/settings -> 200
+GET /api/sources?sort=relevance&limit=1 -> 200
+GET /api/sources?sort=relevance&limit=20 -> 200
+GET /api/ui/counters -> 200
+GET /settings/advanced -> 200
+-- aria
+- banner:
+  - link "Histmersion — explore":
+    - /url: /explore
+  - navigation "Main":
+    - link "Explore":
+      - /url: /explore
+    - link "Library":
+      - /url: /library
+    - link "Research":
+      - /url: /research
+    - link "Settings":
+      - /url: /settings/general
+- navigation "Settings sections":
+  - link "General":
+    - /url: /settings/general
+  - link "Data and downloads":
+    - /url: /settings/data
+  - link "Where to look for sources":
+    - /url: /settings/sources
+  - link "AI agents":
+    - /url: /settings/ai
+  - link "Keys and passwords":
+    - /url: /settings/keys
+  - link "Calibre and files":
+    - /url: /settings/calibre
+  - link "Backups":
+    - /url: /settings/backups
+  - link "Plugins":
+    - /url: /settings/plugins
+  - link "People and access":
+    - /url: /settings/people
+  - link "Advanced (all settings)":
+    - /url: /settings/advanced
+  - link "Credits and licences":
+    - /url: /settings/credits
+  - link "About Histmersion":
+    - /url: /settings/about
+  - link "Run the setup again":
+    - /url: /setup
+- main:
+  - heading "Advanced (all settings)" [level=1]
+  - paragraph: Every setting there is, with its default. A setting a credential holds is in Keys and passwords. Changing these is rarely needed; the settings file can also be edited by hand.
+  - text: Find a setting
+  - searchbox "Find a setting"
+  - text: "Settings file: {SCRATCH}/histmersion.conf"
+  - button "Save" [disabled]
+  - button "Undo" [disabled]
+  - group: Server · 7
+  - group: Database · 5
+  - group: Converter · 11
+  - group: Corpus · 1
+  - group: Backups · 6
+  - group: "Maintenance · 1 — `histmersion maintenance vacuum` (#1445)"
+  - group: "Log · 10 — The structured log (`histmersion log`, GET /api/log, the MCP `log` tool): every answered request, provider call, problem and database write statement, each with the trace that links the steps of one request or job. Every event goes to the database's log_events table AND to a rolling JSON-lines file under `dir` (same id), so the file can still be searched while the database is down. Backups and bundles leave the log out."
+  - group: "Storage · 6 — the Storage part of `histmersion about` / the About window"
+  - group: Bundles · 2
+  - group: "Merge · 32 — `merge plan`'s source matcher (docs/research-merge-import.md §5.2): a score adds a weight per field comparison (title, authors, year, venue, OCR body, a shared old citekey); a strong key (the same DOI, original file or ISBN) decides without one."
+  - group: Limits · 17
+  - group: The web page · 40
+  - group: Mcp · 2 — The one size cap at the /mcp edge, for every tool at once. A tool's own paging (get_source's offset/chars, query's rows) stays; this holds where a tool has none.
+  - group: "Read-only queries · 5 — stream 2.8: lint · queue · read-only query"
+  - group: Lint · 2
+  - group: "Pictures · 116 — media from outside providers (#1446): pictures of places and events, legally reusable Documented APIs only, at their pace: one request at a time per provider, `request-interval-ms` apart; 429/503 and MediaWiki's `maxlag` answers wait for their Retry-After (at most `max-retry-after-seconds`) up to `max-retries` times. The User-Agent names the project and its repository and NOTHING else — no e-mail, no personal data."
+  - group: "Events · 46 — events from catalogues (#1449): `histmersion events import gvp|noaa|wikidata` A catalogue event is a research lead, drawn lighter than an event a source attests. What an import keeps by default: everything up to `max-year`, wherever it happened (`region` is the whole world). A narrower `region` keeps everything inside it and, outside it, only eruptions of VEI >= `gvp.outside-min-vei` and earthquakes of magnitude >= `noaa.outside-min-magnitude`. `--bbox`, `--from/--to`, `--min-vei`, `--min-magnitude` narrow a run further."
+  - group: "Finding sources · 71 — acquisition & assessment (plan §5.2 stream 2.6) Upstream APIs are keyless today; a key only raises the rate limit. The contact e-mail is the POLITE-POOL identifier Crossref/OpenAlex/Unpaywall ask for — sent ONLY as their mailto/email parameter, never in a header (core HttpPolicy drops an e-mail from every User-Agent) and is sent nowhere else. It is set per install (HISTMERSION_ACQUIRE_CONTACT_EMAIL, which the install scripts pass to the service), never here; blank = anonymous: no polite pool, no Unpaywall."
+  - group: "Auth · 8 — who is let in (the user guide's \"Who can reach your server\": its setups) Each listed network (CIDR) says what a request from it gets: trusted, authenticated or refused; the longest prefix holding the client's address decides (the peer's, or for a request a declared proxy forwarded, the address it reports: see proxy-networks), and a request from no listed network is refused too (403). The server does not start when an address of server.host can be reached from a network no list covers, or only from an authenticated one while api-key is empty; nor when server.host lists a wildcard beside another address, or one address twice; nor when public-url is https, loopback is trusted and no proxy network covers it. Every request must name the server by one of its own host names (421 otherwise), and a change sent by another site's page is refused (403)."
+  - group: The command line · 15
+  - group: Places · 24 — the gazetteer (plan §1.6a)
+  - group: "Periods · 3 — named periods: the timeline presets (#719)"
+  - group: First-run data · 3 — first-run data (#720)
+  - group: "AI agents · 206 — embedded research agents (docs/research-embedded-agents.md) OFF by default: the external Claude Code workflow is untouched until this is switched on. API keys are read from the environment ONLY and never stored, logged or returned. Model ids and prices are deliberately not filled in: a role is `provider:model` (provider = anthropic | openai | local) and a model with no price is REFUSED (sttp-ai would count it as free)."
+  - group: "The bundled database and converter · 10 — the native bundle: supervise bundled Postgres + converter"
+  - group: "Setup · 1 — The first-run setup (the web UI's /setup): offered while `completed` is false and this file sets no setting of its own. Finishing or skipping it writes `completed = true` here; Settings runs it again."
+  - group: Reloading the settings · 3 — reloading this config in place (docs/research-plugins.md §3.5)
+  - group: "Background map · 53 — The terrain base map (docs/research-terrain-basemap.md; `histmersion basemap fetch|status|rm`): MODERN terrain only — relief, coast, water, rivers, natural land cover; no roads, places, borders or buildings. Downloaded once, as two regional PMTiles extracts, into `dir`; the server serves them to the web page. Nothing is downloaded until someone runs `histmersion basemap fetch`."
+  - group: "Plugins · 59 — plugins (docs/research-plugins.md): an OPEN block — each"
+- status
+
+== tablet 820x1180
+
+-- step 1 {"goto":"/settings/advanced"}
+address /settings/advanced
+settled quiet
+-- requests
+GET /api/aggregate?by=time&from=-12000&to=2026&sort=relevance&size=88 -> 200
+GET /api/aggregate?by=time&from=-3500&to=-500&sort=relevance&size=25 -> 200
+GET /api/articles?sort=relevance&limit=200 -> 200
+GET /api/basemap -> 200
+GET /api/basemap/labels/4/8/5?v=dcb11a28d74d3bc -> 200
+GET /api/basemap/labels/4/8/6?v=dcb11a28d74d3bc -> 200
+GET /api/basemap/labels/4/9/5?v=dcb11a28d74d3bc -> 204
+GET /api/basemap/labels/4/9/6?v=dcb11a28d74d3bc -> 200
+GET /api/basemap/terrain/4/10/5?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/10/6?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/10/7?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/8/5?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/8/6?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/8/7?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/9/5?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/9/6?v=1520981a28d74d3c6-4dfc5d83 -> 200
+GET /api/basemap/terrain/4/9/7?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/vector/4/9/6?v=55d03a1a28d74d3d3 -> 200
+GET /api/basemap/vector/4/9/6?v=55d03a1a28d74d3d3&layers=landcover:a -> 200
+GET /api/bookmarks?limit=1000 -> 200
+GET /api/config -> 200
+GET /api/events?sort=relevance&limit=200 -> 200
+GET /api/findings?sort=relevance -> 200
+GET /api/media-geo?limit=20 -> 200
+GET /api/notes?limit=1000 -> 200
+GET /api/reading?show=all&limit=1000 -> 200
+GET /api/settings -> 200
+GET /api/sources?sort=relevance&limit=1 -> 200
+GET /api/sources?sort=relevance&limit=20 -> 200
+GET /api/ui/counters -> 200
+GET /settings/advanced -> 200
+-- aria
+- banner:
+  - link "Histmersion — explore":
+    - /url: /explore
+  - navigation "Main":
+    - link "Explore":
+      - /url: /explore
+    - link "Library":
+      - /url: /library
+    - link "Research":
+      - /url: /research
+    - link "Settings":
+      - /url: /settings/general
+  - search:
+    - text: Search everything
+    - searchbox "Search everything"
+  - 'button "Theme: follows the system. Click for light."'
+  - link "Help":
+    - /url: https://github.com/histmersion/histmersion/blob/master/docs/user-guide/
+- navigation "Settings sections":
+  - link "General":
+    - /url: /settings/general
+  - link "Data and downloads":
+    - /url: /settings/data
+  - link "Where to look for sources":
+    - /url: /settings/sources
+  - link "AI agents":
+    - /url: /settings/ai
+  - link "Keys and passwords":
+    - /url: /settings/keys
+  - link "Calibre and files":
+    - /url: /settings/calibre
+  - link "Backups":
+    - /url: /settings/backups
+  - link "Plugins":
+    - /url: /settings/plugins
+  - link "People and access":
+    - /url: /settings/people
+  - link "Advanced (all settings)":
+    - /url: /settings/advanced
+  - link "Credits and licences":
+    - /url: /settings/credits
+  - link "About Histmersion":
+    - /url: /settings/about
+  - link "Run the setup again":
+    - /url: /setup
+- main:
+  - heading "Advanced (all settings)" [level=1]
+  - paragraph: Every setting there is, with its default. A setting a credential holds is in Keys and passwords. Changing these is rarely needed; the settings file can also be edited by hand.
+  - text: Find a setting
+  - searchbox "Find a setting"
+  - text: "Settings file: {SCRATCH}/histmersion.conf"
+  - button "Save" [disabled]
+  - button "Undo" [disabled]
+  - group: Server · 7
+  - group: Database · 5
+  - group: Converter · 11
+  - group: Corpus · 1
+  - group: Backups · 6
+  - group: "Maintenance · 1 — `histmersion maintenance vacuum` (#1445)"
+  - group: "Log · 10 — The structured log (`histmersion log`, GET /api/log, the MCP `log` tool): every answered request, provider call, problem and database write statement, each with the trace that links the steps of one request or job. Every event goes to the database's log_events table AND to a rolling JSON-lines file under `dir` (same id), so the file can still be searched while the database is down. Backups and bundles leave the log out."
+  - group: "Storage · 6 — the Storage part of `histmersion about` / the About window"
+  - group: Bundles · 2
+  - group: "Merge · 32 — `merge plan`'s source matcher (docs/research-merge-import.md §5.2): a score adds a weight per field comparison (title, authors, year, venue, OCR body, a shared old citekey); a strong key (the same DOI, original file or ISBN) decides without one."
+  - group: Limits · 17
+  - group: The web page · 40
+  - group: Mcp · 2 — The one size cap at the /mcp edge, for every tool at once. A tool's own paging (get_source's offset/chars, query's rows) stays; this holds where a tool has none.
+  - group: "Read-only queries · 5 — stream 2.8: lint · queue · read-only query"
+  - group: Lint · 2
+  - group: "Pictures · 116 — media from outside providers (#1446): pictures of places and events, legally reusable Documented APIs only, at their pace: one request at a time per provider, `request-interval-ms` apart; 429/503 and MediaWiki's `maxlag` answers wait for their Retry-After (at most `max-retry-after-seconds`) up to `max-retries` times. The User-Agent names the project and its repository and NOTHING else — no e-mail, no personal data."
+  - group: "Events · 46 — events from catalogues (#1449): `histmersion events import gvp|noaa|wikidata` A catalogue event is a research lead, drawn lighter than an event a source attests. What an import keeps by default: everything up to `max-year`, wherever it happened (`region` is the whole world). A narrower `region` keeps everything inside it and, outside it, only eruptions of VEI >= `gvp.outside-min-vei` and earthquakes of magnitude >= `noaa.outside-min-magnitude`. `--bbox`, `--from/--to`, `--min-vei`, `--min-magnitude` narrow a run further."
+  - group: "Finding sources · 71 — acquisition & assessment (plan §5.2 stream 2.6) Upstream APIs are keyless today; a key only raises the rate limit. The contact e-mail is the POLITE-POOL identifier Crossref/OpenAlex/Unpaywall ask for — sent ONLY as their mailto/email parameter, never in a header (core HttpPolicy drops an e-mail from every User-Agent) and is sent nowhere else. It is set per install (HISTMERSION_ACQUIRE_CONTACT_EMAIL, which the install scripts pass to the service), never here; blank = anonymous: no polite pool, no Unpaywall."
+  - group: "Auth · 8 — who is let in (the user guide's \"Who can reach your server\": its setups) Each listed network (CIDR) says what a request from it gets: trusted, authenticated or refused; the longest prefix holding the client's address decides (the peer's, or for a request a declared proxy forwarded, the address it reports: see proxy-networks), and a request from no listed network is refused too (403). The server does not start when an address of server.host can be reached from a network no list covers, or only from an authenticated one while api-key is empty; nor when server.host lists a wildcard beside another address, or one address twice; nor when public-url is https, loopback is trusted and no proxy network covers it. Every request must name the server by one of its own host names (421 otherwise), and a change sent by another site's page is refused (403)."
+  - group: The command line · 15
+  - group: Places · 24 — the gazetteer (plan §1.6a)
+  - group: "Periods · 3 — named periods: the timeline presets (#719)"
+  - group: First-run data · 3 — first-run data (#720)
+  - group: "AI agents · 206 — embedded research agents (docs/research-embedded-agents.md) OFF by default: the external Claude Code workflow is untouched until this is switched on. API keys are read from the environment ONLY and never stored, logged or returned. Model ids and prices are deliberately not filled in: a role is `provider:model` (provider = anthropic | openai | local) and a model with no price is REFUSED (sttp-ai would count it as free)."
+  - group: "The bundled database and converter · 10 — the native bundle: supervise bundled Postgres + converter"
+  - group: "Setup · 1 — The first-run setup (the web UI's /setup): offered while `completed` is false and this file sets no setting of its own. Finishing or skipping it writes `completed = true` here; Settings runs it again."
+  - group: Reloading the settings · 3 — reloading this config in place (docs/research-plugins.md §3.5)
+  - group: "Background map · 53 — The terrain base map (docs/research-terrain-basemap.md; `histmersion basemap fetch|status|rm`): MODERN terrain only — relief, coast, water, rivers, natural land cover; no roads, places, borders or buildings. Downloaded once, as two regional PMTiles extracts, into `dir`; the server serves them to the web page. Nothing is downloaded until someone runs `histmersion basemap fetch`."
+  - group: "Plugins · 59 — plugins (docs/research-plugins.md): an OPEN block — each"
+- status
+
+== desktop 1440x900
+
+-- step 1 {"goto":"/settings/advanced"}
+address /settings/advanced
+settled quiet
+-- requests
+GET /api/aggregate?by=time&from=-12000&to=2026&sort=relevance&size=76 -> 200
+GET /api/aggregate?by=time&from=-3500&to=-500&sort=relevance&size=17 -> 200
+GET /api/articles?sort=relevance&limit=200 -> 200
+GET /api/basemap -> 200
+GET /api/basemap/labels/4/8/5?v=dcb11a28d74d3bc -> 200
+GET /api/basemap/labels/4/8/6?v=dcb11a28d74d3bc -> 200
+GET /api/basemap/labels/4/9/5?v=dcb11a28d74d3bc -> 204
+GET /api/basemap/labels/4/9/6?v=dcb11a28d74d3bc -> 200
+GET /api/basemap/terrain/4/10/5?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/10/6?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/8/5?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/8/6?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/9/5?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/9/6?v=1520981a28d74d3c6-4dfc5d83 -> 200
+GET /api/basemap/vector/4/9/6?v=55d03a1a28d74d3d3 -> 200
+GET /api/basemap/vector/4/9/6?v=55d03a1a28d74d3d3&layers=landcover:a -> 200
+GET /api/bookmarks?limit=1000 -> 200
+GET /api/config -> 200
+GET /api/events?sort=relevance&limit=200 -> 200
+GET /api/findings?sort=relevance -> 200
+GET /api/media-geo?limit=20 -> 200
+GET /api/notes?limit=1000 -> 200
+GET /api/reading?show=all&limit=1000 -> 200
+GET /api/settings -> 200
+GET /api/sources?sort=relevance&limit=1 -> 200
+GET /api/sources?sort=relevance&limit=20 -> 200
+GET /api/ui/counters -> 200
+GET /settings/advanced -> 200
+-- aria
+- banner:
+  - link "Histmersion — explore":
+    - /url: /explore
+    - text: Histmersion
+  - navigation "Main":
+    - link "Explore":
+      - /url: /explore
+    - link "Library":
+      - /url: /library
+    - link "Research":
+      - /url: /research
+    - link "Settings":
+      - /url: /settings/general
+  - search:
+    - text: Search everything
+    - searchbox "Search everything"
+  - 'button "Theme: follows the system. Click for light."'
+  - link "Help":
+    - /url: https://github.com/histmersion/histmersion/blob/master/docs/user-guide/
+- navigation "Settings sections":
+  - link "General":
+    - /url: /settings/general
+  - link "Data and downloads":
+    - /url: /settings/data
+  - link "Where to look for sources":
+    - /url: /settings/sources
+  - link "AI agents":
+    - /url: /settings/ai
+  - link "Keys and passwords":
+    - /url: /settings/keys
+  - link "Calibre and files":
+    - /url: /settings/calibre
+  - link "Backups":
+    - /url: /settings/backups
+  - link "Plugins":
+    - /url: /settings/plugins
+  - text: Rarely needed
+  - link "People and access":
+    - /url: /settings/people
+  - link "Advanced (all settings)":
+    - /url: /settings/advanced
+  - link "Credits and licences":
+    - /url: /settings/credits
+  - link "About Histmersion":
+    - /url: /settings/about
+  - link "Run the setup again":
+    - /url: /setup
+- main:
+  - heading "Advanced (all settings)" [level=1]
+  - paragraph: Every setting there is, with its default. A setting a credential holds is in Keys and passwords. Changing these is rarely needed; the settings file can also be edited by hand.
+  - text: Find a setting
+  - searchbox "Find a setting"
+  - text: "Settings file: {SCRATCH}/histmersion.conf"
+  - button "Save" [disabled]
+  - button "Undo" [disabled]
+  - group: Server · 7
+  - group: Database · 5
+  - group: Converter · 11
+  - group: Corpus · 1
+  - group: Backups · 6
+  - group: "Maintenance · 1 — `histmersion maintenance vacuum` (#1445)"
+  - group: "Log · 10 — The structured log (`histmersion log`, GET /api/log, the MCP `log` tool): every answered request, provider call, problem and database write statement, each with the trace that links the steps of one request or job. Every event goes to the database's log_events table AND to a rolling JSON-lines file under `dir` (same id), so the file can still be searched while the database is down. Backups and bundles leave the log out."
+  - group: "Storage · 6 — the Storage part of `histmersion about` / the About window"
+  - group: Bundles · 2
+  - group: "Merge · 32 — `merge plan`'s source matcher (docs/research-merge-import.md §5.2): a score adds a weight per field comparison (title, authors, year, venue, OCR body, a shared old citekey); a strong key (the same DOI, original file or ISBN) decides without one."
+  - group: Limits · 17
+  - group: The web page · 40
+  - group: Mcp · 2 — The one size cap at the /mcp edge, for every tool at once. A tool's own paging (get_source's offset/chars, query's rows) stays; this holds where a tool has none.
+  - group: "Read-only queries · 5 — stream 2.8: lint · queue · read-only query"
+  - group: Lint · 2
+  - group: "Pictures · 116 — media from outside providers (#1446): pictures of places and events, legally reusable Documented APIs only, at their pace: one request at a time per provider, `request-interval-ms` apart; 429/503 and MediaWiki's `maxlag` answers wait for their Retry-After (at most `max-retry-after-seconds`) up to `max-retries` times. The User-Agent names the project and its repository and NOTHING else — no e-mail, no personal data."
+  - group: "Events · 46 — events from catalogues (#1449): `histmersion events import gvp|noaa|wikidata` A catalogue event is a research lead, drawn lighter than an event a source attests. What an import keeps by default: everything up to `max-year`, wherever it happened (`region` is the whole world). A narrower `region` keeps everything inside it and, outside it, only eruptions of VEI >= `gvp.outside-min-vei` and earthquakes of magnitude >= `noaa.outside-min-magnitude`. `--bbox`, `--from/--to`, `--min-vei`, `--min-magnitude` narrow a run further."
+  - group: "Finding sources · 71 — acquisition & assessment (plan §5.2 stream 2.6) Upstream APIs are keyless today; a key only raises the rate limit. The contact e-mail is the POLITE-POOL identifier Crossref/OpenAlex/Unpaywall ask for — sent ONLY as their mailto/email parameter, never in a header (core HttpPolicy drops an e-mail from every User-Agent) and is sent nowhere else. It is set per install (HISTMERSION_ACQUIRE_CONTACT_EMAIL, which the install scripts pass to the service), never here; blank = anonymous: no polite pool, no Unpaywall."
+  - group: "Auth · 8 — who is let in (the user guide's \"Who can reach your server\": its setups) Each listed network (CIDR) says what a request from it gets: trusted, authenticated or refused; the longest prefix holding the client's address decides (the peer's, or for a request a declared proxy forwarded, the address it reports: see proxy-networks), and a request from no listed network is refused too (403). The server does not start when an address of server.host can be reached from a network no list covers, or only from an authenticated one while api-key is empty; nor when server.host lists a wildcard beside another address, or one address twice; nor when public-url is https, loopback is trusted and no proxy network covers it. Every request must name the server by one of its own host names (421 otherwise), and a change sent by another site's page is refused (403)."
+  - group: The command line · 15
+  - group: Places · 24 — the gazetteer (plan §1.6a)
+  - group: "Periods · 3 — named periods: the timeline presets (#719)"
+  - group: First-run data · 3 — first-run data (#720)
+  - group: "AI agents · 206 — embedded research agents (docs/research-embedded-agents.md) OFF by default: the external Claude Code workflow is untouched until this is switched on. API keys are read from the environment ONLY and never stored, logged or returned. Model ids and prices are deliberately not filled in: a role is `provider:model` (provider = anthropic | openai | local) and a model with no price is REFUSED (sttp-ai would count it as free)."
+  - group: "The bundled database and converter · 10 — the native bundle: supervise bundled Postgres + converter"
+  - group: "Setup · 1 — The first-run setup (the web UI's /setup): offered while `completed` is false and this file sets no setting of its own. Finishing or skipping it writes `completed = true` here; Settings runs it again."
+  - group: Reloading the settings · 3 — reloading this config in place (docs/research-plugins.md §3.5)
+  - group: "Background map · 53 — The terrain base map (docs/research-terrain-basemap.md; `histmersion basemap fetch|status|rm`): MODERN terrain only — relief, coast, water, rivers, natural land cover; no roads, places, borders or buildings. Downloaded once, as two regional PMTiles extracts, into `dir`; the server serves them to the web page. Nothing is downloaded until someone runs `histmersion basemap fetch`."
+  - group: "Plugins · 59 — plugins (docs/research-plugins.md): an OPEN block — each"
+- status

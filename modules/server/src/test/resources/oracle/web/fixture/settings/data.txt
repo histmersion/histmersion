@@ -1,0 +1,467 @@
+scenario settings/data
+slice S7
+
+== phone 390x844
+
+-- step 1 {"goto":"/settings/data"}
+address /settings/data
+settled quiet
+-- requests
+GET /api/about -> 200
+GET /api/aggregate?by=time&from=-12000&to=2026&sort=relevance&size=117 -> 200
+GET /api/aggregate?by=time&from=-3500&to=-500&sort=relevance&size=25 -> 200
+GET /api/articles?sort=relevance&limit=200 -> 200
+GET /api/basemap -> 200
+GET /api/basemap/labels/4/8/5?v=dcb11a28d74d3bc -> 200
+GET /api/basemap/labels/4/8/6?v=dcb11a28d74d3bc -> 200
+GET /api/basemap/labels/4/9/5?v=dcb11a28d74d3bc -> 204
+GET /api/basemap/labels/4/9/6?v=dcb11a28d74d3bc -> 200
+GET /api/basemap/terrain/4/8/5?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/8/6?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/9/5?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/9/6?v=1520981a28d74d3c6-4dfc5d83 -> 200
+GET /api/basemap/vector/4/9/6?v=55d03a1a28d74d3d3 -> 200
+GET /api/basemap/vector/4/9/6?v=55d03a1a28d74d3d3&layers=landcover:a -> 200
+GET /api/bookmarks?limit=1000 -> 200
+GET /api/config -> 200
+GET /api/events/catalogues -> 200
+GET /api/events?sort=relevance&limit=200 -> 200
+GET /api/findings?sort=relevance -> 200
+GET /api/jobs?status=running&status=queued&status=paused&kind=basemap-fetch&kind=init&kind=places-fetch&kind=events-import&kind=media-import&limit=20 -> 200
+GET /api/media-geo?limit=20 -> 200
+GET /api/media/providers -> 200
+GET /api/notes?limit=1000 -> 200
+GET /api/places/sources -> 200
+GET /api/reading?show=all&limit=1000 -> 200
+GET /api/settings -> 200
+GET /api/sources?sort=relevance&limit=1 -> 200
+GET /api/sources?sort=relevance&limit=20 -> 200
+GET /api/ui/counters -> 200
+GET /settings/data -> 200
+-- aria
+- banner:
+  - link "Histmersion — explore":
+    - /url: /explore
+  - navigation "Main":
+    - link "Explore":
+      - /url: /explore
+    - link "Library":
+      - /url: /library
+    - link "Research":
+      - /url: /research
+    - link "Settings":
+      - /url: /settings/general
+- navigation "Settings sections":
+  - link "General":
+    - /url: /settings/general
+  - link "Data and downloads":
+    - /url: /settings/data
+  - link "Where to look for sources":
+    - /url: /settings/sources
+  - link "AI agents":
+    - /url: /settings/ai
+  - link "Keys and passwords":
+    - /url: /settings/keys
+  - link "Calibre and files":
+    - /url: /settings/calibre
+  - link "Backups":
+    - /url: /settings/backups
+  - link "Plugins":
+    - /url: /settings/plugins
+  - link "People and access":
+    - /url: /settings/people
+  - link "Advanced (all settings)":
+    - /url: /settings/advanced
+  - link "Credits and licences":
+    - /url: /settings/credits
+  - link "About Histmersion":
+    - /url: /settings/about
+  - link "Run the setup again":
+    - /url: /setup
+- main:
+  - heading "Data and downloads" [level=1]
+  - paragraph: Reference data Histmersion keeps on this computer. Everything here can also be done from the command line.
+  - text: Disk used by Histmersion
+  - strong: 9.9 GB
+  - text: 36% of the free space on this disk · 27.5 GB free
+  - region "Downloading now":
+    - heading "Downloading now" [level=2]
+    - paragraph: Nothing is downloading now.
+  - region "Maps":
+    - heading "Maps" [level=2]
+    - strong: Background map — the whole world
+    - text: Terrain, coastlines, rivers and physical names, for use offline · 7.1 MB Installed · 2026-10-20
+    - button "Check for update"
+    - button "Update"
+    - button "Remove"
+    - strong: Sea depth
+    - text: The sea floor's depth, coloured on the Physical map · 1.7 MB Installed · 2026-10-19
+    - button "Update"
+    - group: Choose the area, the depth and detailed relief
+  - region "Places, periods and events":
+    - heading "Places, periods and events" [level=2]
+    - strong: Ancient places, regions and named periods
+    - text: Pleiades, the historical boundaries and the named periods (PeriodO) · 45966 places · 280 periods Installed
+    - button "Update now"
+    - strong: GeoNames (allCountries + alternateNamesV2, the whole world, every language)
+    - text: CC BY 4.0 Not loaded
+    - button "Load"
+    - strong: Getty TGN places (historical and archaeological places, historic and dated names; the whole world, every language)
+    - text: ODC-By 1.0 Not loaded
+    - button "Load"
+    - strong: Wikidata places (settlements, archaeological sites, historical countries and regions; the whole world, every language)
+    - text: CC0 Not loaded
+    - button "Load"
+    - strong: Smithsonian Global Volcanism Program
+    - text: Smithsonian Terms of Use (non-commercial use with attribution)
+    - button "Update now"
+    - strong: NOAA NCEI Natural Hazards
+    - text: public-domain
+    - button "Update now"
+    - strong: Wikidata
+    - text: CC0-1.0
+    - button "Update now"
+  - region "Pictures of places and objects":
+    - heading "Pictures of places and objects" [level=2]
+    - strong: Wikidata pictures
+    - text: Pictures of places and events from their Wikidata items (image, locator map, plan, aerial view, route map), licensed on Wikimedia Commons; a job asks about every place on the map not asked yet (one per Wikidata item, most-cited sites first), batch by batch, and resumes where it stopped
+    - button "Fetch new pictures"
+    - strong: Commons depictions
+    - text: "Pictures that depict events: Wikimedia Commons files whose structured data says P180 'depicts' the event's Wikidata item, and the images of the works its item lists as P1299 'depicted by'; licence read from Commons"
+    - button "Fetch new pictures"
+    - strong: Met objects
+    - text: The Metropolitan Museum of Art (CC0, isPublicDomain) — Open Access objects only (as the record itself says), tied to a place on the map when the object's most specific place field names it (and no other) and its dates overlap the place's; --dry-run lists the matches with their reasons
+    - button "Fetch new pictures"
+    - strong: Cleveland Museum of Art objects
+    - text: The Cleveland Museum of Art (CC0, share_license_status) — Open Access objects only (as the record itself says), tied to a place on the map when the object's most specific place field names it (and no other) and its dates overlap the place's; --dry-run lists the matches with their reasons
+    - button "Fetch new pictures"
+    - strong: Art Institute of Chicago objects
+    - text: The Art Institute of Chicago (CC0, is_public_domain; IIIF images) — Open Access objects only (as the record itself says), tied to a place on the map when the object's most specific place field names it (and no other) and its dates overlap the place's; --dry-run lists the matches with their reasons
+    - button "Fetch new pictures"
+    - strong: Library of Congress maps
+    - text: "Historical maps from the Library of Congress, Geography and Map Division: public domain only (rights 'No known restrictions' and dated by media.loc.max-year), linked as role map to the places their locations name"
+    - button "Fetch new pictures"
+    - strong: Pleiades-linked pictures
+    - text: Wikimedia Commons files that Pleiades place records link, for the places on the map that carry a Pleiades id (matched by that id, no name matching); licence read from Commons; links to Flickr (needs a key), Commons categories and other sites are counted, not taken
+    - button "Fetch new pictures"
+    - strong: Open Context media
+    - text: Open Context's excavation media (photographs, drawings), each record under its own Creative Commons licence (read from the search record and again from the media item); tied to a place on the map by a shared Pleiades/GeoNames/Wikidata id, else by its site's name in its context path, and its dates; records flagged as related to human remains are not shown
+    - button "Fetch new pictures"
+- status
+
+== tablet 820x1180
+
+-- step 1 {"goto":"/settings/data"}
+address /settings/data
+settled quiet
+-- requests
+GET /api/about -> 200
+GET /api/aggregate?by=time&from=-12000&to=2026&sort=relevance&size=88 -> 200
+GET /api/aggregate?by=time&from=-3500&to=-500&sort=relevance&size=25 -> 200
+GET /api/articles?sort=relevance&limit=200 -> 200
+GET /api/basemap -> 200
+GET /api/basemap/labels/4/8/5?v=dcb11a28d74d3bc -> 200
+GET /api/basemap/labels/4/8/6?v=dcb11a28d74d3bc -> 200
+GET /api/basemap/labels/4/9/5?v=dcb11a28d74d3bc -> 204
+GET /api/basemap/labels/4/9/6?v=dcb11a28d74d3bc -> 200
+GET /api/basemap/terrain/4/10/5?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/10/6?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/10/7?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/8/5?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/8/6?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/8/7?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/9/5?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/9/6?v=1520981a28d74d3c6-4dfc5d83 -> 200
+GET /api/basemap/terrain/4/9/7?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/vector/4/9/6?v=55d03a1a28d74d3d3 -> 200
+GET /api/basemap/vector/4/9/6?v=55d03a1a28d74d3d3&layers=landcover:a -> 200
+GET /api/bookmarks?limit=1000 -> 200
+GET /api/config -> 200
+GET /api/events/catalogues -> 200
+GET /api/events?sort=relevance&limit=200 -> 200
+GET /api/findings?sort=relevance -> 200
+GET /api/jobs?status=running&status=queued&status=paused&kind=basemap-fetch&kind=init&kind=places-fetch&kind=events-import&kind=media-import&limit=20 -> 200
+GET /api/media-geo?limit=20 -> 200
+GET /api/media/providers -> 200
+GET /api/notes?limit=1000 -> 200
+GET /api/places/sources -> 200
+GET /api/reading?show=all&limit=1000 -> 200
+GET /api/settings -> 200
+GET /api/sources?sort=relevance&limit=1 -> 200
+GET /api/sources?sort=relevance&limit=20 -> 200
+GET /api/ui/counters -> 200
+GET /settings/data -> 200
+-- aria
+- banner:
+  - link "Histmersion — explore":
+    - /url: /explore
+  - navigation "Main":
+    - link "Explore":
+      - /url: /explore
+    - link "Library":
+      - /url: /library
+    - link "Research":
+      - /url: /research
+    - link "Settings":
+      - /url: /settings/general
+  - search:
+    - text: Search everything
+    - searchbox "Search everything"
+  - 'button "Theme: follows the system. Click for light."'
+  - link "Help":
+    - /url: https://github.com/histmersion/histmersion/blob/master/docs/user-guide/
+- navigation "Settings sections":
+  - link "General":
+    - /url: /settings/general
+  - link "Data and downloads":
+    - /url: /settings/data
+  - link "Where to look for sources":
+    - /url: /settings/sources
+  - link "AI agents":
+    - /url: /settings/ai
+  - link "Keys and passwords":
+    - /url: /settings/keys
+  - link "Calibre and files":
+    - /url: /settings/calibre
+  - link "Backups":
+    - /url: /settings/backups
+  - link "Plugins":
+    - /url: /settings/plugins
+  - link "People and access":
+    - /url: /settings/people
+  - link "Advanced (all settings)":
+    - /url: /settings/advanced
+  - link "Credits and licences":
+    - /url: /settings/credits
+  - link "About Histmersion":
+    - /url: /settings/about
+  - link "Run the setup again":
+    - /url: /setup
+- main:
+  - heading "Data and downloads" [level=1]
+  - paragraph: Reference data Histmersion keeps on this computer. Everything here can also be done from the command line.
+  - text: Disk used by Histmersion
+  - strong: 10.2 GB
+  - text: 38% of the free space on this disk · 26.9 GB free
+  - region "Downloading now":
+    - heading "Downloading now" [level=2]
+    - paragraph: Nothing is downloading now.
+  - region "Maps":
+    - heading "Maps" [level=2]
+    - strong: Background map — the whole world
+    - text: Terrain, coastlines, rivers and physical names, for use offline · 7.1 MB Installed · 2026-10-20
+    - button "Check for update"
+    - button "Update"
+    - button "Remove"
+    - strong: Sea depth
+    - text: The sea floor's depth, coloured on the Physical map · 1.7 MB Installed · 2026-10-19
+    - button "Update"
+    - group: Choose the area, the depth and detailed relief
+  - region "Places, periods and events":
+    - heading "Places, periods and events" [level=2]
+    - strong: Ancient places, regions and named periods
+    - text: Pleiades, the historical boundaries and the named periods (PeriodO) · 45966 places · 280 periods Installed
+    - button "Update now"
+    - strong: GeoNames (allCountries + alternateNamesV2, the whole world, every language)
+    - text: CC BY 4.0 Not loaded
+    - button "Load"
+    - strong: Getty TGN places (historical and archaeological places, historic and dated names; the whole world, every language)
+    - text: ODC-By 1.0 Not loaded
+    - button "Load"
+    - strong: Wikidata places (settlements, archaeological sites, historical countries and regions; the whole world, every language)
+    - text: CC0 Not loaded
+    - button "Load"
+    - strong: Smithsonian Global Volcanism Program
+    - text: Smithsonian Terms of Use (non-commercial use with attribution)
+    - button "Update now"
+    - strong: NOAA NCEI Natural Hazards
+    - text: public-domain
+    - button "Update now"
+    - strong: Wikidata
+    - text: CC0-1.0
+    - button "Update now"
+  - region "Pictures of places and objects":
+    - heading "Pictures of places and objects" [level=2]
+    - strong: Wikidata pictures
+    - text: Pictures of places and events from their Wikidata items (image, locator map, plan, aerial view, route map), licensed on Wikimedia Commons; a job asks about every place on the map not asked yet (one per Wikidata item, most-cited sites first), batch by batch, and resumes where it stopped
+    - button "Fetch new pictures"
+    - strong: Commons depictions
+    - text: "Pictures that depict events: Wikimedia Commons files whose structured data says P180 'depicts' the event's Wikidata item, and the images of the works its item lists as P1299 'depicted by'; licence read from Commons"
+    - button "Fetch new pictures"
+    - strong: Met objects
+    - text: The Metropolitan Museum of Art (CC0, isPublicDomain) — Open Access objects only (as the record itself says), tied to a place on the map when the object's most specific place field names it (and no other) and its dates overlap the place's; --dry-run lists the matches with their reasons
+    - button "Fetch new pictures"
+    - strong: Cleveland Museum of Art objects
+    - text: The Cleveland Museum of Art (CC0, share_license_status) — Open Access objects only (as the record itself says), tied to a place on the map when the object's most specific place field names it (and no other) and its dates overlap the place's; --dry-run lists the matches with their reasons
+    - button "Fetch new pictures"
+    - strong: Art Institute of Chicago objects
+    - text: The Art Institute of Chicago (CC0, is_public_domain; IIIF images) — Open Access objects only (as the record itself says), tied to a place on the map when the object's most specific place field names it (and no other) and its dates overlap the place's; --dry-run lists the matches with their reasons
+    - button "Fetch new pictures"
+    - strong: Library of Congress maps
+    - text: "Historical maps from the Library of Congress, Geography and Map Division: public domain only (rights 'No known restrictions' and dated by media.loc.max-year), linked as role map to the places their locations name"
+    - button "Fetch new pictures"
+    - strong: Pleiades-linked pictures
+    - text: Wikimedia Commons files that Pleiades place records link, for the places on the map that carry a Pleiades id (matched by that id, no name matching); licence read from Commons; links to Flickr (needs a key), Commons categories and other sites are counted, not taken
+    - button "Fetch new pictures"
+    - strong: Open Context media
+    - text: Open Context's excavation media (photographs, drawings), each record under its own Creative Commons licence (read from the search record and again from the media item); tied to a place on the map by a shared Pleiades/GeoNames/Wikidata id, else by its site's name in its context path, and its dates; records flagged as related to human remains are not shown
+    - button "Fetch new pictures"
+- status
+
+== desktop 1440x900
+
+-- step 1 {"goto":"/settings/data"}
+address /settings/data
+settled quiet
+-- requests
+GET /api/about -> 200
+GET /api/aggregate?by=time&from=-12000&to=2026&sort=relevance&size=76 -> 200
+GET /api/aggregate?by=time&from=-3500&to=-500&sort=relevance&size=17 -> 200
+GET /api/articles?sort=relevance&limit=200 -> 200
+GET /api/basemap -> 200
+GET /api/basemap/labels/4/8/5?v=dcb11a28d74d3bc -> 200
+GET /api/basemap/labels/4/8/6?v=dcb11a28d74d3bc -> 200
+GET /api/basemap/labels/4/9/5?v=dcb11a28d74d3bc -> 204
+GET /api/basemap/labels/4/9/6?v=dcb11a28d74d3bc -> 200
+GET /api/basemap/terrain/4/10/5?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/10/6?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/8/5?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/8/6?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/9/5?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/9/6?v=1520981a28d74d3c6-4dfc5d83 -> 200
+GET /api/basemap/vector/4/9/6?v=55d03a1a28d74d3d3 -> 200
+GET /api/basemap/vector/4/9/6?v=55d03a1a28d74d3d3&layers=landcover:a -> 200
+GET /api/bookmarks?limit=1000 -> 200
+GET /api/config -> 200
+GET /api/events/catalogues -> 200
+GET /api/events?sort=relevance&limit=200 -> 200
+GET /api/findings?sort=relevance -> 200
+GET /api/jobs?status=running&status=queued&status=paused&kind=basemap-fetch&kind=init&kind=places-fetch&kind=events-import&kind=media-import&limit=20 -> 200
+GET /api/media-geo?limit=20 -> 200
+GET /api/media/providers -> 200
+GET /api/notes?limit=1000 -> 200
+GET /api/places/sources -> 200
+GET /api/reading?show=all&limit=1000 -> 200
+GET /api/settings -> 200
+GET /api/sources?sort=relevance&limit=1 -> 200
+GET /api/sources?sort=relevance&limit=20 -> 200
+GET /api/ui/counters -> 200
+GET /settings/data -> 200
+-- aria
+- banner:
+  - link "Histmersion — explore":
+    - /url: /explore
+    - text: Histmersion
+  - navigation "Main":
+    - link "Explore":
+      - /url: /explore
+    - link "Library":
+      - /url: /library
+    - link "Research":
+      - /url: /research
+    - link "Settings":
+      - /url: /settings/general
+  - search:
+    - text: Search everything
+    - searchbox "Search everything"
+  - 'button "Theme: follows the system. Click for light."'
+  - link "Help":
+    - /url: https://github.com/histmersion/histmersion/blob/master/docs/user-guide/
+- navigation "Settings sections":
+  - link "General":
+    - /url: /settings/general
+  - link "Data and downloads":
+    - /url: /settings/data
+  - link "Where to look for sources":
+    - /url: /settings/sources
+  - link "AI agents":
+    - /url: /settings/ai
+  - link "Keys and passwords":
+    - /url: /settings/keys
+  - link "Calibre and files":
+    - /url: /settings/calibre
+  - link "Backups":
+    - /url: /settings/backups
+  - link "Plugins":
+    - /url: /settings/plugins
+  - text: Rarely needed
+  - link "People and access":
+    - /url: /settings/people
+  - link "Advanced (all settings)":
+    - /url: /settings/advanced
+  - link "Credits and licences":
+    - /url: /settings/credits
+  - link "About Histmersion":
+    - /url: /settings/about
+  - link "Run the setup again":
+    - /url: /setup
+- main:
+  - heading "Data and downloads" [level=1]
+  - paragraph: Reference data Histmersion keeps on this computer. Everything here can also be done from the command line.
+  - text: Disk used by Histmersion
+  - strong: 10.2 GB
+  - text: 38% of the free space on this disk · 26.9 GB free
+  - region "Downloading now":
+    - heading "Downloading now" [level=2]
+    - paragraph: Nothing is downloading now.
+  - region "Maps":
+    - heading "Maps" [level=2]
+    - strong: Background map — the whole world
+    - text: Terrain, coastlines, rivers and physical names, for use offline · 7.1 MB Installed · 2026-10-20
+    - button "Check for update"
+    - button "Update"
+    - button "Remove"
+    - strong: Sea depth
+    - text: The sea floor's depth, coloured on the Physical map · 1.7 MB Installed · 2026-10-19
+    - button "Update"
+    - group: Choose the area, the depth and detailed relief
+  - region "Places, periods and events":
+    - heading "Places, periods and events" [level=2]
+    - strong: Ancient places, regions and named periods
+    - text: Pleiades, the historical boundaries and the named periods (PeriodO) · 45966 places · 280 periods Installed
+    - button "Update now"
+    - strong: GeoNames (allCountries + alternateNamesV2, the whole world, every language)
+    - text: CC BY 4.0 Not loaded
+    - button "Load"
+    - strong: Getty TGN places (historical and archaeological places, historic and dated names; the whole world, every language)
+    - text: ODC-By 1.0 Not loaded
+    - button "Load"
+    - strong: Wikidata places (settlements, archaeological sites, historical countries and regions; the whole world, every language)
+    - text: CC0 Not loaded
+    - button "Load"
+    - strong: Smithsonian Global Volcanism Program
+    - text: Smithsonian Terms of Use (non-commercial use with attribution)
+    - button "Update now"
+    - strong: NOAA NCEI Natural Hazards
+    - text: public-domain
+    - button "Update now"
+    - strong: Wikidata
+    - text: CC0-1.0
+    - button "Update now"
+  - region "Pictures of places and objects":
+    - heading "Pictures of places and objects" [level=2]
+    - strong: Wikidata pictures
+    - text: Pictures of places and events from their Wikidata items (image, locator map, plan, aerial view, route map), licensed on Wikimedia Commons; a job asks about every place on the map not asked yet (one per Wikidata item, most-cited sites first), batch by batch, and resumes where it stopped
+    - button "Fetch new pictures"
+    - strong: Commons depictions
+    - text: "Pictures that depict events: Wikimedia Commons files whose structured data says P180 'depicts' the event's Wikidata item, and the images of the works its item lists as P1299 'depicted by'; licence read from Commons"
+    - button "Fetch new pictures"
+    - strong: Met objects
+    - text: The Metropolitan Museum of Art (CC0, isPublicDomain) — Open Access objects only (as the record itself says), tied to a place on the map when the object's most specific place field names it (and no other) and its dates overlap the place's; --dry-run lists the matches with their reasons
+    - button "Fetch new pictures"
+    - strong: Cleveland Museum of Art objects
+    - text: The Cleveland Museum of Art (CC0, share_license_status) — Open Access objects only (as the record itself says), tied to a place on the map when the object's most specific place field names it (and no other) and its dates overlap the place's; --dry-run lists the matches with their reasons
+    - button "Fetch new pictures"
+    - strong: Art Institute of Chicago objects
+    - text: The Art Institute of Chicago (CC0, is_public_domain; IIIF images) — Open Access objects only (as the record itself says), tied to a place on the map when the object's most specific place field names it (and no other) and its dates overlap the place's; --dry-run lists the matches with their reasons
+    - button "Fetch new pictures"
+    - strong: Library of Congress maps
+    - text: "Historical maps from the Library of Congress, Geography and Map Division: public domain only (rights 'No known restrictions' and dated by media.loc.max-year), linked as role map to the places their locations name"
+    - button "Fetch new pictures"
+    - strong: Pleiades-linked pictures
+    - text: Wikimedia Commons files that Pleiades place records link, for the places on the map that carry a Pleiades id (matched by that id, no name matching); licence read from Commons; links to Flickr (needs a key), Commons categories and other sites are counted, not taken
+    - button "Fetch new pictures"
+    - strong: Open Context media
+    - text: Open Context's excavation media (photographs, drawings), each record under its own Creative Commons licence (read from the search record and again from the media item); tied to a place on the map by a shared Pleiades/GeoNames/Wikidata id, else by its site's name in its context path, and its dates; records flagged as related to human remains are not shown
+    - button "Fetch new pictures"
+- status

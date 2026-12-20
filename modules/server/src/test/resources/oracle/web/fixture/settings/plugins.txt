@@ -1,0 +1,671 @@
+scenario settings/plugins
+slice S7
+
+== phone 390x844
+
+-- step 1 {"goto":"/settings/plugins"}
+address /settings/plugins
+settled quiet
+-- requests
+GET /api/aggregate?by=time&from=-12000&to=2026&sort=relevance&size=117 -> 200
+GET /api/aggregate?by=time&from=-3500&to=-500&sort=relevance&size=25 -> 200
+GET /api/articles?sort=relevance&limit=200 -> 200
+GET /api/basemap -> 200
+GET /api/basemap/labels/4/8/5?v=dcb11a28d74d3bc -> 200
+GET /api/basemap/labels/4/8/6?v=dcb11a28d74d3bc -> 200
+GET /api/basemap/labels/4/9/5?v=dcb11a28d74d3bc -> 204
+GET /api/basemap/labels/4/9/6?v=dcb11a28d74d3bc -> 200
+GET /api/basemap/terrain/4/8/5?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/8/6?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/9/5?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/9/6?v=1520981a28d74d3c6-4dfc5d83 -> 200
+GET /api/basemap/vector/4/9/6?v=55d03a1a28d74d3d3 -> 200
+GET /api/basemap/vector/4/9/6?v=55d03a1a28d74d3d3&layers=landcover:a -> 200
+GET /api/bookmarks?limit=1000 -> 200
+GET /api/config -> 200
+GET /api/events?sort=relevance&limit=200 -> 200
+GET /api/findings?sort=relevance -> 200
+GET /api/media-geo?limit=20 -> 200
+GET /api/notes?limit=1000 -> 200
+GET /api/reading?show=all&limit=1000 -> 200
+GET /api/settings -> 200
+GET /api/sources?sort=relevance&limit=1 -> 200
+GET /api/sources?sort=relevance&limit=20 -> 200
+GET /api/ui/counters -> 200
+GET /settings/plugins -> 200
+-- aria
+- banner:
+  - link "Histmersion — explore":
+    - /url: /explore
+  - navigation "Main":
+    - link "Explore":
+      - /url: /explore
+    - link "Library":
+      - /url: /library
+    - link "Research":
+      - /url: /research
+    - link "Settings":
+      - /url: /settings/general
+- navigation "Settings sections":
+  - link "General":
+    - /url: /settings/general
+  - link "Data and downloads":
+    - /url: /settings/data
+  - link "Where to look for sources":
+    - /url: /settings/sources
+  - link "AI agents":
+    - /url: /settings/ai
+  - link "Keys and passwords":
+    - /url: /settings/keys
+  - link "Calibre and files":
+    - /url: /settings/calibre
+  - link "Backups":
+    - /url: /settings/backups
+  - link "Plugins":
+    - /url: /settings/plugins
+  - link "People and access":
+    - /url: /settings/people
+  - link "Advanced (all settings)":
+    - /url: /settings/advanced
+  - link "Credits and licences":
+    - /url: /settings/credits
+  - link "About Histmersion":
+    - /url: /settings/about
+  - link "Run the setup again":
+    - /url: /setup
+- main:
+  - heading "Plugins" [level=1]
+  - paragraph: What the plugins add, each on or off.
+  - heading "Built-in plugins" [level=2]
+  - paragraph: Turn a plugin on or off; the server applies it at once. A plugin that needs a key of your own (Europeana, Smithsonian) works once the key is in Keys and passwords.
+  - checkbox "1Password"
+  - text: 1Password plugins.1password.enabled
+  - paragraph: Turned off
+  - text: Off by default.
+  - 'checkbox "AI provider: Anthropic" [checked]'
+  - text: "AI provider: Anthropic plugins.ai-anthropic.enabled"
+  - paragraph: Working · An AI provider
+  - text: On by default.
+  - 'checkbox "AI provider: Claude code" [checked]'
+  - text: "AI provider: Claude code plugins.ai-claude-code.enabled"
+  - paragraph: Working · An AI provider
+  - text: On by default.
+  - 'checkbox "AI provider: Codex" [checked]'
+  - text: "AI provider: Codex plugins.ai-codex.enabled"
+  - paragraph: Working · An AI provider
+  - text: On by default.
+  - 'checkbox "AI provider: Local" [checked]'
+  - text: "AI provider: Local plugins.ai-local.enabled"
+  - paragraph: Working · An AI provider
+  - text: On by default.
+  - 'checkbox "AI provider: Openai" [checked]'
+  - text: "AI provider: Openai plugins.ai-openai.enabled"
+  - paragraph: Working · An AI provider
+  - text: On by default.
+  - 'checkbox "AI provider: Opencode" [checked]'
+  - text: "AI provider: Opencode plugins.ai-opencode.enabled"
+  - paragraph: Working · An AI provider
+  - text: On by default.
+  - checkbox "Internet Archive" [checked]
+  - text: Internet Archive plugins.archive-org.enabled
+  - paragraph: Working · Finds papers · Source collection
+  - text: On by default.
+  - checkbox "arXiv" [checked]
+  - text: arXiv plugins.arxiv.enabled
+  - paragraph: Working · Finds papers
+  - text: On by default.
+  - checkbox "Bitwarden"
+  - text: Bitwarden plugins.bitwarden.enabled
+  - paragraph: Turned off
+  - text: Off by default.
+  - checkbox "Calibre" [checked]
+  - text: Calibre plugins.calibre.enabled
+  - paragraph: Working · Source collection
+  - text: On by default.
+  - 'checkbox "Events: Gvp" [checked]'
+  - text: "Events: Gvp plugins.events-gvp.enabled"
+  - paragraph: Working · Events
+  - text: On by default.
+  - 'checkbox "Events: Noaa" [checked]'
+  - text: "Events: Noaa plugins.events-noaa.enabled"
+  - paragraph: Working · Events
+  - text: On by default.
+  - 'checkbox "Events: Wikidata" [checked]'
+  - text: "Events: Wikidata plugins.events-wikidata.enabled"
+  - paragraph: Working · Events
+  - text: On by default.
+  - checkbox "Gazetteer awmc" [checked]
+  - text: Gazetteer awmc plugins.gazetteer-awmc.enabled
+  - paragraph: Working · Gazetteer source
+  - text: On by default.
+  - checkbox "Gazetteer chronontology" [checked]
+  - text: Gazetteer chronontology plugins.gazetteer-chronontology.enabled
+  - paragraph: Working · Gazetteer source
+  - text: On by default.
+  - checkbox "Gazetteer cliopatria" [checked]
+  - text: Gazetteer cliopatria plugins.gazetteer-cliopatria.enabled
+  - paragraph: Working · Gazetteer source
+  - text: On by default.
+  - checkbox "KeePassXC"
+  - text: KeePassXC plugins.keepassxc.enabled
+  - paragraph: Turned off
+  - text: Off by default.
+  - 'checkbox "Pictures: Aic" [checked]'
+  - text: "Pictures: Aic plugins.media-aic.enabled"
+  - paragraph: Working · Pictures
+  - text: On by default.
+  - 'checkbox "Pictures: Cleveland" [checked]'
+  - text: "Pictures: Cleveland plugins.media-cleveland.enabled"
+  - paragraph: Working · Pictures
+  - text: On by default.
+  - 'checkbox "Pictures: Depicts" [checked]'
+  - text: "Pictures: Depicts plugins.media-depicts.enabled"
+  - paragraph: Working · Pictures
+  - text: On by default.
+  - 'checkbox "Pictures: Europeana"'
+  - text: "Pictures: Europeana plugins.media-europeana.enabled"
+  - paragraph: Turned off
+  - text: Off by default.
+  - 'checkbox "Pictures: Loc" [checked]'
+  - text: "Pictures: Loc plugins.media-loc.enabled"
+  - paragraph: Working · Pictures
+  - text: On by default.
+  - 'checkbox "Pictures: Met" [checked]'
+  - text: "Pictures: Met plugins.media-met.enabled"
+  - paragraph: Working · Pictures
+  - text: On by default.
+  - 'checkbox "Pictures: Opencontext" [checked]'
+  - text: "Pictures: Opencontext plugins.media-opencontext.enabled"
+  - paragraph: Working · Pictures
+  - text: On by default.
+  - 'checkbox "Pictures: Pleiades" [checked]'
+  - text: "Pictures: Pleiades plugins.media-pleiades.enabled"
+  - paragraph: Working · Pictures
+  - text: On by default.
+  - 'checkbox "Pictures: Smithsonian"'
+  - text: "Pictures: Smithsonian plugins.media-smithsonian.enabled"
+  - paragraph: Turned off
+  - text: Off by default.
+  - 'checkbox "Pictures: Wikidata" [checked]'
+  - text: "Pictures: Wikidata plugins.media-wikidata.enabled"
+  - paragraph: Working · Pictures
+  - text: On by default.
+  - 'checkbox "Open access: CORE" [checked]'
+  - text: "Open access: CORE plugins.oa-core.enabled"
+  - paragraph: Working · Finds papers
+  - text: On by default.
+  - 'checkbox "Open access: publishers'' own pages" [checked]'
+  - text: "Open access: publishers' own pages plugins.oa-landing.enabled"
+  - paragraph: Working · Finds papers
+  - text: On by default.
+  - 'checkbox "Open access: OpenAlex" [checked]'
+  - text: "Open access: OpenAlex plugins.oa-openalex.enabled"
+  - paragraph: Working · Finds papers
+  - text: On by default.
+  - 'checkbox "Open access: Unpaywall" [checked]'
+  - text: "Open access: Unpaywall plugins.oa-unpaywall.enabled"
+  - paragraph: Working · Finds papers
+  - text: On by default.
+  - checkbox "PubMed Central" [checked]
+  - text: PubMed Central plugins.pmc.enabled
+  - paragraph: Working · Finds papers
+  - text: On by default.
+  - button "Save" [disabled]
+  - button "Undo" [disabled]
+  - heading "Added to this install" [level=2]
+  - paragraph: Plugins of your own are added on the command line (histmersion plugin add), which links them into the server.
+  - paragraph: first-party plugins only (digest e3b0c44298fc…)
+- status
+
+== tablet 820x1180
+
+-- step 1 {"goto":"/settings/plugins"}
+address /settings/plugins
+settled quiet
+-- requests
+GET /api/aggregate?by=time&from=-12000&to=2026&sort=relevance&size=88 -> 200
+GET /api/aggregate?by=time&from=-3500&to=-500&sort=relevance&size=25 -> 200
+GET /api/articles?sort=relevance&limit=200 -> 200
+GET /api/basemap -> 200
+GET /api/basemap/labels/4/8/5?v=dcb11a28d74d3bc -> 200
+GET /api/basemap/labels/4/8/6?v=dcb11a28d74d3bc -> 200
+GET /api/basemap/labels/4/9/5?v=dcb11a28d74d3bc -> 204
+GET /api/basemap/labels/4/9/6?v=dcb11a28d74d3bc -> 200
+GET /api/basemap/terrain/4/10/5?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/10/6?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/10/7?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/8/5?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/8/6?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/8/7?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/9/5?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/9/6?v=1520981a28d74d3c6-4dfc5d83 -> 200
+GET /api/basemap/terrain/4/9/7?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/vector/4/9/6?v=55d03a1a28d74d3d3 -> 200
+GET /api/basemap/vector/4/9/6?v=55d03a1a28d74d3d3&layers=landcover:a -> 200
+GET /api/bookmarks?limit=1000 -> 200
+GET /api/config -> 200
+GET /api/events?sort=relevance&limit=200 -> 200
+GET /api/findings?sort=relevance -> 200
+GET /api/media-geo?limit=20 -> 200
+GET /api/notes?limit=1000 -> 200
+GET /api/reading?show=all&limit=1000 -> 200
+GET /api/settings -> 200
+GET /api/sources?sort=relevance&limit=1 -> 200
+GET /api/sources?sort=relevance&limit=20 -> 200
+GET /api/ui/counters -> 200
+GET /settings/plugins -> 200
+-- aria
+- banner:
+  - link "Histmersion — explore":
+    - /url: /explore
+  - navigation "Main":
+    - link "Explore":
+      - /url: /explore
+    - link "Library":
+      - /url: /library
+    - link "Research":
+      - /url: /research
+    - link "Settings":
+      - /url: /settings/general
+  - search:
+    - text: Search everything
+    - searchbox "Search everything"
+  - 'button "Theme: follows the system. Click for light."'
+  - link "Help":
+    - /url: https://github.com/histmersion/histmersion/blob/master/docs/user-guide/
+- navigation "Settings sections":
+  - link "General":
+    - /url: /settings/general
+  - link "Data and downloads":
+    - /url: /settings/data
+  - link "Where to look for sources":
+    - /url: /settings/sources
+  - link "AI agents":
+    - /url: /settings/ai
+  - link "Keys and passwords":
+    - /url: /settings/keys
+  - link "Calibre and files":
+    - /url: /settings/calibre
+  - link "Backups":
+    - /url: /settings/backups
+  - link "Plugins":
+    - /url: /settings/plugins
+  - link "People and access":
+    - /url: /settings/people
+  - link "Advanced (all settings)":
+    - /url: /settings/advanced
+  - link "Credits and licences":
+    - /url: /settings/credits
+  - link "About Histmersion":
+    - /url: /settings/about
+  - link "Run the setup again":
+    - /url: /setup
+- main:
+  - heading "Plugins" [level=1]
+  - paragraph: What the plugins add, each on or off.
+  - heading "Built-in plugins" [level=2]
+  - paragraph: Turn a plugin on or off; the server applies it at once. A plugin that needs a key of your own (Europeana, Smithsonian) works once the key is in Keys and passwords.
+  - checkbox "1Password"
+  - text: 1Password plugins.1password.enabled
+  - paragraph: Turned off
+  - text: Off by default.
+  - 'checkbox "AI provider: Anthropic" [checked]'
+  - text: "AI provider: Anthropic plugins.ai-anthropic.enabled"
+  - paragraph: Working · An AI provider
+  - text: On by default.
+  - 'checkbox "AI provider: Claude code" [checked]'
+  - text: "AI provider: Claude code plugins.ai-claude-code.enabled"
+  - paragraph: Working · An AI provider
+  - text: On by default.
+  - 'checkbox "AI provider: Codex" [checked]'
+  - text: "AI provider: Codex plugins.ai-codex.enabled"
+  - paragraph: Working · An AI provider
+  - text: On by default.
+  - 'checkbox "AI provider: Local" [checked]'
+  - text: "AI provider: Local plugins.ai-local.enabled"
+  - paragraph: Working · An AI provider
+  - text: On by default.
+  - 'checkbox "AI provider: Openai" [checked]'
+  - text: "AI provider: Openai plugins.ai-openai.enabled"
+  - paragraph: Working · An AI provider
+  - text: On by default.
+  - 'checkbox "AI provider: Opencode" [checked]'
+  - text: "AI provider: Opencode plugins.ai-opencode.enabled"
+  - paragraph: Working · An AI provider
+  - text: On by default.
+  - checkbox "Internet Archive" [checked]
+  - text: Internet Archive plugins.archive-org.enabled
+  - paragraph: Working · Finds papers · Source collection
+  - text: On by default.
+  - checkbox "arXiv" [checked]
+  - text: arXiv plugins.arxiv.enabled
+  - paragraph: Working · Finds papers
+  - text: On by default.
+  - checkbox "Bitwarden"
+  - text: Bitwarden plugins.bitwarden.enabled
+  - paragraph: Turned off
+  - text: Off by default.
+  - checkbox "Calibre" [checked]
+  - text: Calibre plugins.calibre.enabled
+  - paragraph: Working · Source collection
+  - text: On by default.
+  - 'checkbox "Events: Gvp" [checked]'
+  - text: "Events: Gvp plugins.events-gvp.enabled"
+  - paragraph: Working · Events
+  - text: On by default.
+  - 'checkbox "Events: Noaa" [checked]'
+  - text: "Events: Noaa plugins.events-noaa.enabled"
+  - paragraph: Working · Events
+  - text: On by default.
+  - 'checkbox "Events: Wikidata" [checked]'
+  - text: "Events: Wikidata plugins.events-wikidata.enabled"
+  - paragraph: Working · Events
+  - text: On by default.
+  - checkbox "Gazetteer awmc" [checked]
+  - text: Gazetteer awmc plugins.gazetteer-awmc.enabled
+  - paragraph: Working · Gazetteer source
+  - text: On by default.
+  - checkbox "Gazetteer chronontology" [checked]
+  - text: Gazetteer chronontology plugins.gazetteer-chronontology.enabled
+  - paragraph: Working · Gazetteer source
+  - text: On by default.
+  - checkbox "Gazetteer cliopatria" [checked]
+  - text: Gazetteer cliopatria plugins.gazetteer-cliopatria.enabled
+  - paragraph: Working · Gazetteer source
+  - text: On by default.
+  - checkbox "KeePassXC"
+  - text: KeePassXC plugins.keepassxc.enabled
+  - paragraph: Turned off
+  - text: Off by default.
+  - 'checkbox "Pictures: Aic" [checked]'
+  - text: "Pictures: Aic plugins.media-aic.enabled"
+  - paragraph: Working · Pictures
+  - text: On by default.
+  - 'checkbox "Pictures: Cleveland" [checked]'
+  - text: "Pictures: Cleveland plugins.media-cleveland.enabled"
+  - paragraph: Working · Pictures
+  - text: On by default.
+  - 'checkbox "Pictures: Depicts" [checked]'
+  - text: "Pictures: Depicts plugins.media-depicts.enabled"
+  - paragraph: Working · Pictures
+  - text: On by default.
+  - 'checkbox "Pictures: Europeana"'
+  - text: "Pictures: Europeana plugins.media-europeana.enabled"
+  - paragraph: Turned off
+  - text: Off by default.
+  - 'checkbox "Pictures: Loc" [checked]'
+  - text: "Pictures: Loc plugins.media-loc.enabled"
+  - paragraph: Working · Pictures
+  - text: On by default.
+  - 'checkbox "Pictures: Met" [checked]'
+  - text: "Pictures: Met plugins.media-met.enabled"
+  - paragraph: Working · Pictures
+  - text: On by default.
+  - 'checkbox "Pictures: Opencontext" [checked]'
+  - text: "Pictures: Opencontext plugins.media-opencontext.enabled"
+  - paragraph: Working · Pictures
+  - text: On by default.
+  - 'checkbox "Pictures: Pleiades" [checked]'
+  - text: "Pictures: Pleiades plugins.media-pleiades.enabled"
+  - paragraph: Working · Pictures
+  - text: On by default.
+  - 'checkbox "Pictures: Smithsonian"'
+  - text: "Pictures: Smithsonian plugins.media-smithsonian.enabled"
+  - paragraph: Turned off
+  - text: Off by default.
+  - 'checkbox "Pictures: Wikidata" [checked]'
+  - text: "Pictures: Wikidata plugins.media-wikidata.enabled"
+  - paragraph: Working · Pictures
+  - text: On by default.
+  - 'checkbox "Open access: CORE" [checked]'
+  - text: "Open access: CORE plugins.oa-core.enabled"
+  - paragraph: Working · Finds papers
+  - text: On by default.
+  - 'checkbox "Open access: publishers'' own pages" [checked]'
+  - text: "Open access: publishers' own pages plugins.oa-landing.enabled"
+  - paragraph: Working · Finds papers
+  - text: On by default.
+  - 'checkbox "Open access: OpenAlex" [checked]'
+  - text: "Open access: OpenAlex plugins.oa-openalex.enabled"
+  - paragraph: Working · Finds papers
+  - text: On by default.
+  - 'checkbox "Open access: Unpaywall" [checked]'
+  - text: "Open access: Unpaywall plugins.oa-unpaywall.enabled"
+  - paragraph: Working · Finds papers
+  - text: On by default.
+  - checkbox "PubMed Central" [checked]
+  - text: PubMed Central plugins.pmc.enabled
+  - paragraph: Working · Finds papers
+  - text: On by default.
+  - button "Save" [disabled]
+  - button "Undo" [disabled]
+  - heading "Added to this install" [level=2]
+  - paragraph: Plugins of your own are added on the command line (histmersion plugin add), which links them into the server.
+  - paragraph: first-party plugins only (digest e3b0c44298fc…)
+- status
+
+== desktop 1440x900
+
+-- step 1 {"goto":"/settings/plugins"}
+address /settings/plugins
+settled quiet
+-- requests
+GET /api/aggregate?by=time&from=-12000&to=2026&sort=relevance&size=76 -> 200
+GET /api/aggregate?by=time&from=-3500&to=-500&sort=relevance&size=17 -> 200
+GET /api/articles?sort=relevance&limit=200 -> 200
+GET /api/basemap -> 200
+GET /api/basemap/labels/4/8/5?v=dcb11a28d74d3bc -> 200
+GET /api/basemap/labels/4/8/6?v=dcb11a28d74d3bc -> 200
+GET /api/basemap/labels/4/9/5?v=dcb11a28d74d3bc -> 204
+GET /api/basemap/labels/4/9/6?v=dcb11a28d74d3bc -> 200
+GET /api/basemap/terrain/4/10/5?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/10/6?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/8/5?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/8/6?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/9/5?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/9/6?v=1520981a28d74d3c6-4dfc5d83 -> 200
+GET /api/basemap/vector/4/9/6?v=55d03a1a28d74d3d3 -> 200
+GET /api/basemap/vector/4/9/6?v=55d03a1a28d74d3d3&layers=landcover:a -> 200
+GET /api/bookmarks?limit=1000 -> 200
+GET /api/config -> 200
+GET /api/events?sort=relevance&limit=200 -> 200
+GET /api/findings?sort=relevance -> 200
+GET /api/media-geo?limit=20 -> 200
+GET /api/notes?limit=1000 -> 200
+GET /api/reading?show=all&limit=1000 -> 200
+GET /api/settings -> 200
+GET /api/sources?sort=relevance&limit=1 -> 200
+GET /api/sources?sort=relevance&limit=20 -> 200
+GET /api/ui/counters -> 200
+GET /settings/plugins -> 200
+-- aria
+- banner:
+  - link "Histmersion — explore":
+    - /url: /explore
+    - text: Histmersion
+  - navigation "Main":
+    - link "Explore":
+      - /url: /explore
+    - link "Library":
+      - /url: /library
+    - link "Research":
+      - /url: /research
+    - link "Settings":
+      - /url: /settings/general
+  - search:
+    - text: Search everything
+    - searchbox "Search everything"
+  - 'button "Theme: follows the system. Click for light."'
+  - link "Help":
+    - /url: https://github.com/histmersion/histmersion/blob/master/docs/user-guide/
+- navigation "Settings sections":
+  - link "General":
+    - /url: /settings/general
+  - link "Data and downloads":
+    - /url: /settings/data
+  - link "Where to look for sources":
+    - /url: /settings/sources
+  - link "AI agents":
+    - /url: /settings/ai
+  - link "Keys and passwords":
+    - /url: /settings/keys
+  - link "Calibre and files":
+    - /url: /settings/calibre
+  - link "Backups":
+    - /url: /settings/backups
+  - link "Plugins":
+    - /url: /settings/plugins
+  - text: Rarely needed
+  - link "People and access":
+    - /url: /settings/people
+  - link "Advanced (all settings)":
+    - /url: /settings/advanced
+  - link "Credits and licences":
+    - /url: /settings/credits
+  - link "About Histmersion":
+    - /url: /settings/about
+  - link "Run the setup again":
+    - /url: /setup
+- main:
+  - heading "Plugins" [level=1]
+  - paragraph: What the plugins add, each on or off.
+  - heading "Built-in plugins" [level=2]
+  - paragraph: Turn a plugin on or off; the server applies it at once. A plugin that needs a key of your own (Europeana, Smithsonian) works once the key is in Keys and passwords.
+  - checkbox "1Password"
+  - text: 1Password plugins.1password.enabled
+  - paragraph: Turned off
+  - text: Off by default.
+  - 'checkbox "AI provider: Anthropic" [checked]'
+  - text: "AI provider: Anthropic plugins.ai-anthropic.enabled"
+  - paragraph: Working · An AI provider
+  - text: On by default.
+  - 'checkbox "AI provider: Claude code" [checked]'
+  - text: "AI provider: Claude code plugins.ai-claude-code.enabled"
+  - paragraph: Working · An AI provider
+  - text: On by default.
+  - 'checkbox "AI provider: Codex" [checked]'
+  - text: "AI provider: Codex plugins.ai-codex.enabled"
+  - paragraph: Working · An AI provider
+  - text: On by default.
+  - 'checkbox "AI provider: Local" [checked]'
+  - text: "AI provider: Local plugins.ai-local.enabled"
+  - paragraph: Working · An AI provider
+  - text: On by default.
+  - 'checkbox "AI provider: Openai" [checked]'
+  - text: "AI provider: Openai plugins.ai-openai.enabled"
+  - paragraph: Working · An AI provider
+  - text: On by default.
+  - 'checkbox "AI provider: Opencode" [checked]'
+  - text: "AI provider: Opencode plugins.ai-opencode.enabled"
+  - paragraph: Working · An AI provider
+  - text: On by default.
+  - checkbox "Internet Archive" [checked]
+  - text: Internet Archive plugins.archive-org.enabled
+  - paragraph: Working · Finds papers · Source collection
+  - text: On by default.
+  - checkbox "arXiv" [checked]
+  - text: arXiv plugins.arxiv.enabled
+  - paragraph: Working · Finds papers
+  - text: On by default.
+  - checkbox "Bitwarden"
+  - text: Bitwarden plugins.bitwarden.enabled
+  - paragraph: Turned off
+  - text: Off by default.
+  - checkbox "Calibre" [checked]
+  - text: Calibre plugins.calibre.enabled
+  - paragraph: Working · Source collection
+  - text: On by default.
+  - 'checkbox "Events: Gvp" [checked]'
+  - text: "Events: Gvp plugins.events-gvp.enabled"
+  - paragraph: Working · Events
+  - text: On by default.
+  - 'checkbox "Events: Noaa" [checked]'
+  - text: "Events: Noaa plugins.events-noaa.enabled"
+  - paragraph: Working · Events
+  - text: On by default.
+  - 'checkbox "Events: Wikidata" [checked]'
+  - text: "Events: Wikidata plugins.events-wikidata.enabled"
+  - paragraph: Working · Events
+  - text: On by default.
+  - checkbox "Gazetteer awmc" [checked]
+  - text: Gazetteer awmc plugins.gazetteer-awmc.enabled
+  - paragraph: Working · Gazetteer source
+  - text: On by default.
+  - checkbox "Gazetteer chronontology" [checked]
+  - text: Gazetteer chronontology plugins.gazetteer-chronontology.enabled
+  - paragraph: Working · Gazetteer source
+  - text: On by default.
+  - checkbox "Gazetteer cliopatria" [checked]
+  - text: Gazetteer cliopatria plugins.gazetteer-cliopatria.enabled
+  - paragraph: Working · Gazetteer source
+  - text: On by default.
+  - checkbox "KeePassXC"
+  - text: KeePassXC plugins.keepassxc.enabled
+  - paragraph: Turned off
+  - text: Off by default.
+  - 'checkbox "Pictures: Aic" [checked]'
+  - text: "Pictures: Aic plugins.media-aic.enabled"
+  - paragraph: Working · Pictures
+  - text: On by default.
+  - 'checkbox "Pictures: Cleveland" [checked]'
+  - text: "Pictures: Cleveland plugins.media-cleveland.enabled"
+  - paragraph: Working · Pictures
+  - text: On by default.
+  - 'checkbox "Pictures: Depicts" [checked]'
+  - text: "Pictures: Depicts plugins.media-depicts.enabled"
+  - paragraph: Working · Pictures
+  - text: On by default.
+  - 'checkbox "Pictures: Europeana"'
+  - text: "Pictures: Europeana plugins.media-europeana.enabled"
+  - paragraph: Turned off
+  - text: Off by default.
+  - 'checkbox "Pictures: Loc" [checked]'
+  - text: "Pictures: Loc plugins.media-loc.enabled"
+  - paragraph: Working · Pictures
+  - text: On by default.
+  - 'checkbox "Pictures: Met" [checked]'
+  - text: "Pictures: Met plugins.media-met.enabled"
+  - paragraph: Working · Pictures
+  - text: On by default.
+  - 'checkbox "Pictures: Opencontext" [checked]'
+  - text: "Pictures: Opencontext plugins.media-opencontext.enabled"
+  - paragraph: Working · Pictures
+  - text: On by default.
+  - 'checkbox "Pictures: Pleiades" [checked]'
+  - text: "Pictures: Pleiades plugins.media-pleiades.enabled"
+  - paragraph: Working · Pictures
+  - text: On by default.
+  - 'checkbox "Pictures: Smithsonian"'
+  - text: "Pictures: Smithsonian plugins.media-smithsonian.enabled"
+  - paragraph: Turned off
+  - text: Off by default.
+  - 'checkbox "Pictures: Wikidata" [checked]'
+  - text: "Pictures: Wikidata plugins.media-wikidata.enabled"
+  - paragraph: Working · Pictures
+  - text: On by default.
+  - 'checkbox "Open access: CORE" [checked]'
+  - text: "Open access: CORE plugins.oa-core.enabled"
+  - paragraph: Working · Finds papers
+  - text: On by default.
+  - 'checkbox "Open access: publishers'' own pages" [checked]'
+  - text: "Open access: publishers' own pages plugins.oa-landing.enabled"
+  - paragraph: Working · Finds papers
+  - text: On by default.
+  - 'checkbox "Open access: OpenAlex" [checked]'
+  - text: "Open access: OpenAlex plugins.oa-openalex.enabled"
+  - paragraph: Working · Finds papers
+  - text: On by default.
+  - 'checkbox "Open access: Unpaywall" [checked]'
+  - text: "Open access: Unpaywall plugins.oa-unpaywall.enabled"
+  - paragraph: Working · Finds papers
+  - text: On by default.
+  - checkbox "PubMed Central" [checked]
+  - text: PubMed Central plugins.pmc.enabled
+  - paragraph: Working · Finds papers
+  - text: On by default.
+  - button "Save" [disabled]
+  - button "Undo" [disabled]
+  - heading "Added to this install" [level=2]
+  - paragraph: Plugins of your own are added on the command line (histmersion plugin add), which links them into the server.
+  - paragraph: first-party plugins only (digest e3b0c44298fc…)
+- status

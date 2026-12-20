@@ -1,0 +1,365 @@
+scenario settings/calibre
+slice S7
+
+== phone 390x844
+
+-- step 1 {"goto":"/settings/calibre"}
+address /settings/calibre
+settled quiet
+-- requests
+GET /api/aggregate?by=time&from=-12000&to=2026&sort=relevance&size=117 -> 200
+GET /api/aggregate?by=time&from=-3500&to=-500&sort=relevance&size=25 -> 200
+GET /api/articles?sort=relevance&limit=200 -> 200
+GET /api/basemap -> 200
+GET /api/basemap/labels/4/8/5?v=dcb11a28d74d3bc -> 200
+GET /api/basemap/labels/4/8/6?v=dcb11a28d74d3bc -> 200
+GET /api/basemap/labels/4/9/5?v=dcb11a28d74d3bc -> 204
+GET /api/basemap/labels/4/9/6?v=dcb11a28d74d3bc -> 200
+GET /api/basemap/terrain/4/8/5?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/8/6?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/9/5?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/9/6?v=1520981a28d74d3c6-4dfc5d83 -> 200
+GET /api/basemap/vector/4/9/6?v=55d03a1a28d74d3d3 -> 200
+GET /api/basemap/vector/4/9/6?v=55d03a1a28d74d3d3&layers=landcover:a -> 200
+GET /api/bookmarks?limit=1000 -> 200
+GET /api/config -> 200
+GET /api/events?sort=relevance&limit=200 -> 200
+GET /api/findings?sort=relevance -> 200
+GET /api/media-geo?limit=20 -> 200
+GET /api/notes?limit=1000 -> 200
+GET /api/reading?show=all&limit=1000 -> 200
+GET /api/settings -> 200
+GET /api/sources?sort=relevance&limit=1 -> 200
+GET /api/sources?sort=relevance&limit=20 -> 200
+GET /api/ui/counters -> 200
+GET /settings/calibre -> 200
+-- aria
+- banner:
+  - link "Histmersion — explore":
+    - /url: /explore
+  - navigation "Main":
+    - link "Explore":
+      - /url: /explore
+    - link "Library":
+      - /url: /library
+    - link "Research":
+      - /url: /research
+    - link "Settings":
+      - /url: /settings/general
+- navigation "Settings sections":
+  - link "General":
+    - /url: /settings/general
+  - link "Data and downloads":
+    - /url: /settings/data
+  - link "Where to look for sources":
+    - /url: /settings/sources
+  - link "AI agents":
+    - /url: /settings/ai
+  - link "Keys and passwords":
+    - /url: /settings/keys
+  - link "Calibre and files":
+    - /url: /settings/calibre
+  - link "Backups":
+    - /url: /settings/backups
+  - link "Plugins":
+    - /url: /settings/plugins
+  - link "People and access":
+    - /url: /settings/people
+  - link "Advanced (all settings)":
+    - /url: /settings/advanced
+  - link "Credits and licences":
+    - /url: /settings/credits
+  - link "About Histmersion":
+    - /url: /settings/about
+  - link "Run the setup again":
+    - /url: /setup
+- main:
+  - heading "Calibre and files" [level=1]
+  - paragraph: The Calibre library that keeps your originals, and the server's folders.
+  - heading "Calibre library" [level=2]
+  - paragraph: Calibre keeps the original of every book and paper. The command line (histmersion calibre …) reads and fills this library on this computer; close the Calibre app while it writes.
+  - text: Library folder cli.calibre.library-dir
+  - textbox "Library folder":
+    - /placeholder: ""
+    - text: {SCRATCH}/calibre
+  - text: Set by the environment variable HISTMERSION_CALIBRE_LIBRARY_DIR, which wins over the settings file while it is set. The calibredb command cli.calibre.calibredb
+  - paragraph: absolute path if it is not on PATH
+  - textbox "The calibredb command":
+    - /placeholder: ""
+    - text: calibredb
+  - text: "The default: calibredb. Folder of originals (optional) cli.calibre.originals-dir"
+  - paragraph: "optional: host dir of originals as <citekey>/paper.*; `calibre push`/`sync` else download the server's stored original"
+  - textbox "Folder of originals (optional)":
+    - /placeholder: ""
+  - text: The default.
+  - button "Save" [disabled]
+  - button "Undo" [disabled]
+  - heading "Files on the server" [level=2]
+  - text: Where an upload is kept for reading again converter.spool-dir
+  - paragraph: "server-side copy of an upload, so `reocr` needs no re-upload"
+  - textbox "Where an upload is kept for reading again":
+    - /placeholder: ""
+    - text: {SCRATCH}/spool
+  - text: Set by the environment variable HISTMERSION_SPOOL_DIR, which wins over the settings file while it is set. Backups folder backups.dir
+  - paragraph: "SERVER-side directory for pg_dump archives (the bundle: <data-dir>/backups)"
+  - textbox "Backups folder":
+    - /placeholder: ""
+    - text: backups
+  - text: "The default: backups. Exported collections folder bundles.dir"
+  - paragraph: "SERVER-side scratch for `bundle export` (built here, then downloaded) and for an uploaded bundle while `verify`/`import` read it"
+  - textbox "Exported collections folder":
+    - /placeholder: ""
+    - text: bundles
+  - text: "The default: bundles."
+  - button "Save" [disabled]
+  - button "Undo" [disabled]
+- status
+
+== tablet 820x1180
+
+-- step 1 {"goto":"/settings/calibre"}
+address /settings/calibre
+settled quiet
+-- requests
+GET /api/aggregate?by=time&from=-12000&to=2026&sort=relevance&size=88 -> 200
+GET /api/aggregate?by=time&from=-3500&to=-500&sort=relevance&size=25 -> 200
+GET /api/articles?sort=relevance&limit=200 -> 200
+GET /api/basemap -> 200
+GET /api/basemap/labels/4/8/5?v=dcb11a28d74d3bc -> 200
+GET /api/basemap/labels/4/8/6?v=dcb11a28d74d3bc -> 200
+GET /api/basemap/labels/4/9/5?v=dcb11a28d74d3bc -> 204
+GET /api/basemap/labels/4/9/6?v=dcb11a28d74d3bc -> 200
+GET /api/basemap/terrain/4/10/5?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/10/6?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/10/7?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/8/5?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/8/6?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/8/7?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/9/5?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/9/6?v=1520981a28d74d3c6-4dfc5d83 -> 200
+GET /api/basemap/terrain/4/9/7?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/vector/4/9/6?v=55d03a1a28d74d3d3 -> 200
+GET /api/basemap/vector/4/9/6?v=55d03a1a28d74d3d3&layers=landcover:a -> 200
+GET /api/bookmarks?limit=1000 -> 200
+GET /api/config -> 200
+GET /api/events?sort=relevance&limit=200 -> 200
+GET /api/findings?sort=relevance -> 200
+GET /api/media-geo?limit=20 -> 200
+GET /api/notes?limit=1000 -> 200
+GET /api/reading?show=all&limit=1000 -> 200
+GET /api/settings -> 200
+GET /api/sources?sort=relevance&limit=1 -> 200
+GET /api/sources?sort=relevance&limit=20 -> 200
+GET /api/ui/counters -> 200
+GET /settings/calibre -> 200
+-- aria
+- banner:
+  - link "Histmersion — explore":
+    - /url: /explore
+  - navigation "Main":
+    - link "Explore":
+      - /url: /explore
+    - link "Library":
+      - /url: /library
+    - link "Research":
+      - /url: /research
+    - link "Settings":
+      - /url: /settings/general
+  - search:
+    - text: Search everything
+    - searchbox "Search everything"
+  - 'button "Theme: follows the system. Click for light."'
+  - link "Help":
+    - /url: https://github.com/histmersion/histmersion/blob/master/docs/user-guide/
+- navigation "Settings sections":
+  - link "General":
+    - /url: /settings/general
+  - link "Data and downloads":
+    - /url: /settings/data
+  - link "Where to look for sources":
+    - /url: /settings/sources
+  - link "AI agents":
+    - /url: /settings/ai
+  - link "Keys and passwords":
+    - /url: /settings/keys
+  - link "Calibre and files":
+    - /url: /settings/calibre
+  - link "Backups":
+    - /url: /settings/backups
+  - link "Plugins":
+    - /url: /settings/plugins
+  - link "People and access":
+    - /url: /settings/people
+  - link "Advanced (all settings)":
+    - /url: /settings/advanced
+  - link "Credits and licences":
+    - /url: /settings/credits
+  - link "About Histmersion":
+    - /url: /settings/about
+  - link "Run the setup again":
+    - /url: /setup
+- main:
+  - heading "Calibre and files" [level=1]
+  - paragraph: The Calibre library that keeps your originals, and the server's folders.
+  - heading "Calibre library" [level=2]
+  - paragraph: Calibre keeps the original of every book and paper. The command line (histmersion calibre …) reads and fills this library on this computer; close the Calibre app while it writes.
+  - text: Library folder cli.calibre.library-dir
+  - textbox "Library folder":
+    - /placeholder: ""
+    - text: {SCRATCH}/calibre
+  - text: Set by the environment variable HISTMERSION_CALIBRE_LIBRARY_DIR, which wins over the settings file while it is set. The calibredb command cli.calibre.calibredb
+  - paragraph: absolute path if it is not on PATH
+  - textbox "The calibredb command":
+    - /placeholder: ""
+    - text: calibredb
+  - text: "The default: calibredb. Folder of originals (optional) cli.calibre.originals-dir"
+  - paragraph: "optional: host dir of originals as <citekey>/paper.*; `calibre push`/`sync` else download the server's stored original"
+  - textbox "Folder of originals (optional)":
+    - /placeholder: ""
+  - text: The default.
+  - button "Save" [disabled]
+  - button "Undo" [disabled]
+  - heading "Files on the server" [level=2]
+  - text: Where an upload is kept for reading again converter.spool-dir
+  - paragraph: "server-side copy of an upload, so `reocr` needs no re-upload"
+  - textbox "Where an upload is kept for reading again":
+    - /placeholder: ""
+    - text: {SCRATCH}/spool
+  - text: Set by the environment variable HISTMERSION_SPOOL_DIR, which wins over the settings file while it is set. Backups folder backups.dir
+  - paragraph: "SERVER-side directory for pg_dump archives (the bundle: <data-dir>/backups)"
+  - textbox "Backups folder":
+    - /placeholder: ""
+    - text: backups
+  - text: "The default: backups. Exported collections folder bundles.dir"
+  - paragraph: "SERVER-side scratch for `bundle export` (built here, then downloaded) and for an uploaded bundle while `verify`/`import` read it"
+  - textbox "Exported collections folder":
+    - /placeholder: ""
+    - text: bundles
+  - text: "The default: bundles."
+  - button "Save" [disabled]
+  - button "Undo" [disabled]
+- status
+
+== desktop 1440x900
+
+-- step 1 {"goto":"/settings/calibre"}
+address /settings/calibre
+settled quiet
+-- requests
+GET /api/aggregate?by=time&from=-12000&to=2026&sort=relevance&size=76 -> 200
+GET /api/aggregate?by=time&from=-3500&to=-500&sort=relevance&size=17 -> 200
+GET /api/articles?sort=relevance&limit=200 -> 200
+GET /api/basemap -> 200
+GET /api/basemap/labels/4/8/5?v=dcb11a28d74d3bc -> 200
+GET /api/basemap/labels/4/8/6?v=dcb11a28d74d3bc -> 200
+GET /api/basemap/labels/4/9/5?v=dcb11a28d74d3bc -> 204
+GET /api/basemap/labels/4/9/6?v=dcb11a28d74d3bc -> 200
+GET /api/basemap/terrain/4/10/5?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/10/6?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/8/5?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/8/6?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/9/5?v=1520981a28d74d3c6-4dfc5d83 -> 204
+GET /api/basemap/terrain/4/9/6?v=1520981a28d74d3c6-4dfc5d83 -> 200
+GET /api/basemap/vector/4/9/6?v=55d03a1a28d74d3d3 -> 200
+GET /api/basemap/vector/4/9/6?v=55d03a1a28d74d3d3&layers=landcover:a -> 200
+GET /api/bookmarks?limit=1000 -> 200
+GET /api/config -> 200
+GET /api/events?sort=relevance&limit=200 -> 200
+GET /api/findings?sort=relevance -> 200
+GET /api/media-geo?limit=20 -> 200
+GET /api/notes?limit=1000 -> 200
+GET /api/reading?show=all&limit=1000 -> 200
+GET /api/settings -> 200
+GET /api/sources?sort=relevance&limit=1 -> 200
+GET /api/sources?sort=relevance&limit=20 -> 200
+GET /api/ui/counters -> 200
+GET /settings/calibre -> 200
+-- aria
+- banner:
+  - link "Histmersion — explore":
+    - /url: /explore
+    - text: Histmersion
+  - navigation "Main":
+    - link "Explore":
+      - /url: /explore
+    - link "Library":
+      - /url: /library
+    - link "Research":
+      - /url: /research
+    - link "Settings":
+      - /url: /settings/general
+  - search:
+    - text: Search everything
+    - searchbox "Search everything"
+  - 'button "Theme: follows the system. Click for light."'
+  - link "Help":
+    - /url: https://github.com/histmersion/histmersion/blob/master/docs/user-guide/
+- navigation "Settings sections":
+  - link "General":
+    - /url: /settings/general
+  - link "Data and downloads":
+    - /url: /settings/data
+  - link "Where to look for sources":
+    - /url: /settings/sources
+  - link "AI agents":
+    - /url: /settings/ai
+  - link "Keys and passwords":
+    - /url: /settings/keys
+  - link "Calibre and files":
+    - /url: /settings/calibre
+  - link "Backups":
+    - /url: /settings/backups
+  - link "Plugins":
+    - /url: /settings/plugins
+  - text: Rarely needed
+  - link "People and access":
+    - /url: /settings/people
+  - link "Advanced (all settings)":
+    - /url: /settings/advanced
+  - link "Credits and licences":
+    - /url: /settings/credits
+  - link "About Histmersion":
+    - /url: /settings/about
+  - link "Run the setup again":
+    - /url: /setup
+- main:
+  - heading "Calibre and files" [level=1]
+  - paragraph: The Calibre library that keeps your originals, and the server's folders.
+  - heading "Calibre library" [level=2]
+  - paragraph: Calibre keeps the original of every book and paper. The command line (histmersion calibre …) reads and fills this library on this computer; close the Calibre app while it writes.
+  - text: Library folder cli.calibre.library-dir
+  - textbox "Library folder":
+    - /placeholder: ""
+    - text: {SCRATCH}/calibre
+  - text: Set by the environment variable HISTMERSION_CALIBRE_LIBRARY_DIR, which wins over the settings file while it is set. The calibredb command cli.calibre.calibredb
+  - paragraph: absolute path if it is not on PATH
+  - textbox "The calibredb command":
+    - /placeholder: ""
+    - text: calibredb
+  - text: "The default: calibredb. Folder of originals (optional) cli.calibre.originals-dir"
+  - paragraph: "optional: host dir of originals as <citekey>/paper.*; `calibre push`/`sync` else download the server's stored original"
+  - textbox "Folder of originals (optional)":
+    - /placeholder: ""
+  - text: The default.
+  - button "Save" [disabled]
+  - button "Undo" [disabled]
+  - heading "Files on the server" [level=2]
+  - text: Where an upload is kept for reading again converter.spool-dir
+  - paragraph: "server-side copy of an upload, so `reocr` needs no re-upload"
+  - textbox "Where an upload is kept for reading again":
+    - /placeholder: ""
+    - text: {SCRATCH}/spool
+  - text: Set by the environment variable HISTMERSION_SPOOL_DIR, which wins over the settings file while it is set. Backups folder backups.dir
+  - paragraph: "SERVER-side directory for pg_dump archives (the bundle: <data-dir>/backups)"
+  - textbox "Backups folder":
+    - /placeholder: ""
+    - text: backups
+  - text: "The default: backups. Exported collections folder bundles.dir"
+  - paragraph: "SERVER-side scratch for `bundle export` (built here, then downloaded) and for an uploaded bundle while `verify`/`import` read it"
+  - textbox "Exported collections folder":
+    - /placeholder: ""
+    - text: bundles
+  - text: "The default: bundles."
+  - button "Save" [disabled]
+  - button "Undo" [disabled]
+- status
