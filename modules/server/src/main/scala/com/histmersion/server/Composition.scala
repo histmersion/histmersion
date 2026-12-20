@@ -2,8 +2,8 @@ package com.histmersion
 package server
 
 import api.automation.agents.{AgentOperations, AgentStateOperations}
-import api.automation.models.ModelOperations
 import api.automation.goals.GoalOperations
+import api.automation.models.ModelOperations
 import api.automation.worklists.QueueOperations
 import api.basemap.BasemapOperations
 import api.catalogue.events.EventCataloguesOperations
@@ -113,7 +113,6 @@ import domain.automation.models.{
   ReservingClients,
   Spending
 }
-import domain.kernel.principal.Principal
 import domain.automation.subjects.{Approval, OpenWorkService, SubjectService}
 import domain.automation.worklists.{QueueControllers, QueueHandlers, QueueService}
 import domain.catalogue.checks.CatalogueChecks
@@ -146,6 +145,7 @@ import domain.kernel.database.{ReadTx, Transactor}
 import domain.kernel.entity.{Id, IdSource}
 import domain.kernel.grant.Granted
 import domain.kernel.paging.Paging
+import domain.kernel.principal.Principal
 import domain.kernel.problem.{Problem, Problems}
 import domain.library.{LibraryControllers, LibraryHandlers, WritingControllers}
 import domain.library.{QueryControllers, QueryHandlers}
