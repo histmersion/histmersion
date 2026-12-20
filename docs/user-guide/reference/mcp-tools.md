@@ -4,7 +4,7 @@ S9 declares `merge_apply` with its request under `body` and `merge_apply_status`
 Apply uses the expected `planHash`, kept `bundle` and planning resolution selections; it requires
 `settings.write` and `settings.read`. Status requires `settings.read`. The MCP addition is proposed
 in migration §6. This draft is blocked in server composition and is not runnable yet; see
-[the S9 evidence](../../../rewrite/m8/acceptance.md#60-s9-repair-orchestration-and-composition-stop-2026-12-16).
+[the S9 evidence](https://github.com/histmersion/histmersion/blob/next/rewrite/m8/acceptance.md#60-s9-repair-orchestration-and-composition-stop-2026-12-16).
 
 On `next`, `bundle_import` calls the coordinated bundle import operation. Pass `body` with exactly one
 of `bundle` (a kept SHA-256) or `archive` (base64 bytes). Optional `dryRun: true` previews without writing
