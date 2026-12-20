@@ -37,7 +37,11 @@ object PluginScan {
       "com.histmersion.plugins.aihttp.OpenAiPlugin",
       "com.histmersion.plugins.aihttp.LocalPlugin"
     ),
-    "plugins-ai-cli" -> Set("com.histmersion.plugins.aicli.ClaudeCodePlugin")
+    "plugins-ai-cli" -> Set(
+      "com.histmersion.plugins.aicli.ClaudeCodePlugin",
+      "com.histmersion.plugins.aicli.CodexPlugin",
+      "com.histmersion.plugins.aicli.OpencodePlugin"
+    )
   )
 
   def entrypointFindings(part: String, resources: File): Seq[String] =
