@@ -11,7 +11,7 @@ import munit.FunSuite
 
 final class BinaryDbRoundTripSuite extends FunSuite:
   test("immutable bytes round trip through a bound bytea, including empty and absent values"):
-    TestDatabase.scratch("binary_codec") { settings =>
+    TestDatabase.scratch("binary_codec", start = TestDatabase.Start.Empty) { settings =>
       TestDatabase.opened(settings, Instance.Holder("binary-codec-suite")) { database =>
         Vector(Vector.empty[Byte], (-128 to 127).map(_.toByte).toVector).foreach { expected =>
           val source = expected.toArray

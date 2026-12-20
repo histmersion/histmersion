@@ -16,7 +16,7 @@ final class SqlObserverSuite extends FunSuite:
         val _ = entered.incrementAndGet()
       def leave(): Unit =
         val _ = left.incrementAndGet()
-    TestDatabase.scratch("sql_observed") { settings =>
+    TestDatabase.scratch("sql_observed", start = TestDatabase.Start.Empty) { settings =>
       Database
         .open(settings, Instance.Holder("sql-observed"), observer) { database =>
           assertEquals(database.transactor.read(sql"SELECT 1".query[Int].rows), Right(Vector(1)))

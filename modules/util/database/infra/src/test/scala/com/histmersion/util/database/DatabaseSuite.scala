@@ -19,7 +19,7 @@ final class DatabaseSuite extends FunSuite:
     result.left.toOption.map(_.toVector).getOrElse(Vector.empty).collect { case problem: DatabaseProblem => problem }
 
   private def withDatabase[A](use: Database => A): A =
-    TestDatabase.scratch("transactions") { settings =>
+    TestDatabase.scratch("transactions", start = TestDatabase.Start.Empty) { settings =>
       TestDatabase.opened(settings, application) { database =>
         val _ = database.transactor.write(Right(sql"CREATE TABLE probe (n integer NOT NULL)".update.written))
         use(database)
@@ -129,7 +129,7 @@ final class DatabaseSuite extends FunSuite:
     }
 
   test("one server per database: a second holder is refused and named, and may hold once the first lets go"):
-    TestDatabase.scratch("instance") { settings =>
+    TestDatabase.scratch("instance", start = TestDatabase.Start.Empty) { settings =>
       TestDatabase.opened(settings, Instance.Holder("first-server")) { first =>
         TestDatabase.opened(settings, Instance.Holder("second-server")) { second =>
           val whileHeld = first.holding(second.holding(()))
@@ -154,7 +154,7 @@ final class DatabaseSuite extends FunSuite:
           .query[Int]
           .rows
       )
-    TestDatabase.scratch("relock") { settings =>
+    TestDatabase.scratch("relock", start = TestDatabase.Start.Empty) { settings =>
       TestDatabase.opened(settings, Instance.Holder("first-server")) { first =>
         TestDatabase.opened(settings, Instance.Holder("second-server")) { second =>
           val outcome = first.holding {

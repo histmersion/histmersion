@@ -12,7 +12,7 @@ import java.util.UUID
 
 final class IdOrderDbSuite extends FunSuite:
   test("the kernel UUID comparator agrees with PostgreSQL at both signed-long boundaries"):
-    TestDatabase.scratch("uuid_order") { settings =>
+    TestDatabase.scratch("uuid_order", start = TestDatabase.Start.Empty) { settings =>
       TestDatabase.opened(settings, Instance.Holder("uuid-order-suite")) { database =>
         val expected = Vector(
           "00000000-0000-0000-7fff-ffffffffffff",

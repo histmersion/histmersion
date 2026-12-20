@@ -28,7 +28,7 @@ final class ColumnSuite extends FunSuite:
     )
 
   private def withTable[A](use: Database => A): A =
-    TestDatabase.scratch("columns") { settings =>
+    TestDatabase.scratch("columns", start = TestDatabase.Start.Empty) { settings =>
       TestDatabase.opened(settings, application) { database =>
         val created = database.transactor.write(
           Right(
