@@ -19,7 +19,7 @@ revision and limitations. CI means the required `next` workflow checks.
 | **S1** records, pure rules and rights | config-independent model/host work committed (§9); settings and full licence oracle wait for a Kindlings release (§8) | complete `licences.txt`; pure reconciliation/matching/date/figure-choice cases and codec/row/parser laws; all existing stored shapes decoded |
 | **S2** assets and picture reads/writes | met locally (§40): both twins, storage, surfaces, original read/write checkpoints, restored owner effects, exact cross-reading and measured budgets; no CI claim or push | populated `AssetServiceContract` on both twins; named pictures upload/patch/list/facet/geo/file entries; refused-write rollback and total-order cases; read/write equivalence |
 | **S3** semantic links and identity | implemented and validated locally (§§41–45); migration §6 proposals remain unaccepted and loaded-host cold misses are retained | links' contract on both twins; five target kinds, repeated deletion and MCP reads/writes; conversion reconciliation; source/finding referrer tests, picture bookmark and library referrers oracle lines |
-| **S4** IIIF/image boundary | implementation, original fixture replay and native codec smoke pass locally (§§47–48); live-size timing misses the interactive target | optimize large-image latency and complete restored-copy/native application coverage; no ≤100 ms acceptance claim |
+| **S4** IIIF/image boundary | implementation, original fixture replay and native codec smoke pass locally (§§47–48); header-only info and region decode bring every rendition of 60 restored live figures within the first-request and warm p95 bounds (2026-12-20 follow-up); synthetic figures over about 4 MP still miss | optimize large-image latency and complete restored-copy/native application coverage; no ≤100 ms acceptance claim |
 | **S5** media SPI and host | implemented and validated locally (§49); no push or CI claim | generation 17 signatures, guarded calls, rollback/grants/credentials, retained and targeted generations, call budgets and API-only consumer all pass |
 | **S6** ten first-party plugins | all ten implementations and offline proofs committed (§53–54); the entrypoint naming conflict is resolved and the scoped regression passes; free-text dating waits for Kindlings | grammar-dependent oracle lines remain open |
 | **S7** imports and jobs | atomic core, catalogue snapshots, report rendering and standalone HTTP/MCP declarations validated locally (§§56–61); production worker, job-kind registration and populated lifecycle contracts on both twins supplied in §66; original unknown-provider refusal restored in §70; Own/searched replay passes in §§71–72 and eighteen builtin report/trace/store projections pass on both twins in §73; live pacing/timeouts/retries supplied in §74; provider policy, operation registration and complete original/restored import execution remain unfinished | complete imports reports/traces/final rows; populated import contract on both twins; Own/searched fixtures; progress, partial failure, checkpoint, cancellation/restart and maintenance tests; copy write comparison |
@@ -5928,4 +5928,102 @@ composition's generic capture types were made explicit. The staged format check 
 negative canary. The import-convention audit inspected both changed Scala files and found no changes
 needed; `git diff --check` passed. No oracle answer, Kindlings gap, M9 hold or enforcement file changed.
 Nothing was pushed.
+
+## S4 latency follow-up and restored IIIF figures (2026-12-20)
+
+Branch `m7-rest`, from `origin/next` at `ef8e38772c`. The code step is signed commit
+**Answer IIIF info from the header and decode only the asked region**:
+
+- `info.json` reads width and height from the image header (`Image.measure`), under the same input
+  byte and pixel budgets, and no longer decodes pixels. Proposed migration §6 row: a figure whose header
+  is readable but whose pixels are cut off now answers `info.json` with 200; its image requests still
+  answer 400.
+- Image requests resolve the region against the header extent and decode only that region
+  (`Image.decode(bytes, budget, crop)`).
+- Stored (`BinaryDb`), received and sent (`Blob.Bytes`) figure bytes and the renderer's input and output
+  cross as primitive arrays. Before this, every answer copied a 13 MB figure element by element through
+  a boxed `Vector`, which cost 55–78 ms in an isolated measurement.
+
+Laws in `ImageSuite`: the header extent equals the decoded extent for PNG and JPEG output; measuring
+refuses what decoding refuses before pixels (empty, unknown, byte and pixel budgets); a truncated PNG has
+a header extent but is not decodable. Rendering a decoded region gives **the same bytes** as cropping
+the whole decoded image. This is checked for PNG and JPEG sources × 20 crops touching every edge × 5
+sizes (1×1 up to 2× upscale) × both output formats. `BinaryDbSuite` still proves that a row's bytes are
+copied out. All **97** original media HTTP reads pass unchanged (`MediaOracleReadSuite`), including the
+IIIF info and binary answers. `IiifHttpSuite`, `PictureRoutesSuite`, `FigureRoutesSuite` and
+`CoversRoutesSuite` also pass (13 cases).
+
+### Synthetic large images (`scripts/dev/media-iiif-timing.py`)
+
+The run used the same textured PNGs as §48, one caller and 20 warm samples, on JVM GraalVM CE 25.5
+(Java 25.0.5.0.3). The machine was shared: the load average was **15–35 on 14 CPUs** during the run, against
+an unrecorded and lighter load in §48. The table is the run after both changes. Numbers are in ms, as
+first request / warm p95.
+
+| source | info | JPEG width 330 | JPEG width 1280 | PNG crop 800×600 to 640 |
+|---|---|---|---|---|
+| 1280 × 960 | 77.1 / 3.7 | 189.2 / 22.2 | 42.7 / 42.1 | 52.6 / 47.3 |
+| 2048 × 1536 | 10.0 / 6.0 | 60.4 / 55.4 | 68.4 / 70.6 | 59.1 / 73.4 |
+| 4096 × 3072 | 6.2 / 5.0 | 149.8 / 219.0 | 219.7 / 354.3 | 140.3 / 197.6 |
+
+Info drops from §48's 89–199 ms warm p95 to ≤ 6 ms at every size. The 2048 renditions are within 100 ms
+(they were 101–154 ms). The 1280 first requests include the process's first JPEG encoder load. The
+12-megapixel renditions still miss: ImageIO's PNG inflate of the whole image takes 180–230 ms even
+unloaded. Neither source subsampling (≤ 25 % faster) nor region decode of a PNG removes that cost, and
+subsampling would change every downscaled answer. **No live figure is that large** (below).
+
+### Restored figures and cards
+
+The copy is `histmersion_m7_rest_test` on 127.0.0.1:55473, restored read-only from
+`histmersion-20261220T025542Z.dump` (SHA-256
+`0120cd2d0e619911b4739ffe291a694f6a09843a34b76dfa9d3b6848c83bec58`):
+
+- The restore took 1,450 s and produced 19,270,637,247 bytes, with no diagnostics.
+- The 10 GiB reserve was retained; 64.96 GB was free before the restore and 40.30 GB after.
+- `ANALYZE` ran on the copy, and the production restore finalizer ran in `mediaRestoredServer`.
+- Density: 26,681 assets, 23,355 of them source figures with 4.82 GB of originals; 4,869 display links;
+  zero semantic links.
+
+The figures' population, read from the copy: p50 / p95 / max **79,725 / 816,976 / 5,255,970 bytes** and
+**191,384 / 935,238 / 3,660,000 pixels**.
+
+The new `scripts/dev/media-restored-iiif.py` (3 tests in `scripts/dev/tests/test_media_restored_iiif.py`)
+measures 60 real figures: the 20 largest and 40 at even ranks by size. Each figure gets three renditions:
+`info.json`, `full/330,/0/default.jpg` and `0,0,512,512/max/0/default.png`. Each case has a first request
+and 20 warm samples, and every repeat keeps the first answer's status, MIME and SHA-256. All 180 cases
+answer 200. The runs were made under load averages of 20–34.
+
+| rendition | first p50 / p95 / max ms | warm-p95 p50 / p95 / max ms |
+|---|---|---|
+| info.json | 11.6 / 30.3 / 246.3 | 2.7 / 8.9 / 24.1 |
+| JPEG width 330 | 7.2 / 29.5 / 167.4 | 9.1 / 31.5 / 92.4 |
+| 512 px PNG crop | 12.8 / 44.2 / 107.4 | 15.1 / 47.4 / 97.3 |
+
+**Both p95 bounds are met** for every rendition at live density. Four first requests exceed 100 ms:
+
+- the largest figure, `becks2005_nordliche/fig-0006-01.png` (5.26 MB, 3.4 MP), in all three renditions
+  at 198 / 167 / 107 ms;
+- one 2.5 MB figure's `info.json`, at 246 ms.
+
+For `info.json` that time is the cold bytea read: the info decodes no pixels. These first-request maxima
+are retained, not excluded.
+
+The same fresh process first reran the S9 card/tile benchmark (`media-restored-latency.py`, 20 targets
+per kind, 68 tile cases) on this newer backup, with load averages of 27–35:
+
+- Event cards, source cards and tiles pass both p95 bounds.
+- Every warm p95 passes.
+- Place cards miss the cold p95 at **231 ms** and place hovers at **431 ms**. S9's accepted run on
+  15 December measured 11.6 and 34.4 ms at load averages of 5–16.
+
+This loaded run neither confirms nor refutes S9's acceptance. **A quiet-machine rerun on this backup is
+required** before S9's latency claim is restated. The server exited 0. The copy was dropped afterwards, and
+a database-name query finds no `histmersion_m7_*` database.
+
+### S4 state
+
+The IIIF part of S4 is met at live density: every rendition's first-request and warm p95 is ≤ 100 ms over
+real figures. Synthetic figures above about 4 megapixels remain over budget. Native application coverage
+remains CI-proved: no local native build was run, by the owner's 2026-12-20 rule. No original answer,
+capture, snapshot, dependency, enforcement file or rule changed.
 
