@@ -1,9 +1,13 @@
-package com.histmersion.enforcement.canaries
+package com.histmersion
+package enforcement.canaries
 
-import com.histmersion.enforcement.rules.{Probe, Rule}
+import enforcement.rules.{Probe, Rule}
+
+import munit.FunSuite
+
 import java.io.File
 import java.nio.file.{Files, Path}
-import munit.FunSuite
+
 import scala.io.Source
 import scala.jdk.CollectionConverters.*
 
@@ -74,7 +78,8 @@ final class CanarySuite extends FunSuite:
       "TransactionInUtilDatabase",
       "GrantMintedByOperations",
       "PluginCalledInsideGuard",
-      "PluginApiTrust"
+      "PluginApiTrust",
+      "NullInMapFacade"
     )
 
   private val separationFlag = "-language:experimental.separationChecking"

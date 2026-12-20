@@ -27,7 +27,8 @@ reader does not compile. The server still refuses (the G70 matrix proves it).
 - The URL hash (open windows, filters) is read and written through typed keys (`WindowKey`, `Route`) and one path
   function per type; no string-keyed state.
 - The DOM is reached only through `boundary-dom` (newtype ↔ attribute, property, input) and the map facade;
-  `asInstanceOf` and `js.Dynamic` only in the facade (E-CAST).
+  the facade (package `com.histmersion.web.kernel.map` of `web-kernel`) is written with typed `js.native` traits and
+  no cast (E-CAST has no exception), and is the one web package where a `null` may be met (E-NULL, owner 2026-12-20).
 - Markup reaches the DOM only through `HtmlSink` from `Html` values (G96); rendered Markdown is sanitised by an
   allow-list; links have a checked scheme.
 

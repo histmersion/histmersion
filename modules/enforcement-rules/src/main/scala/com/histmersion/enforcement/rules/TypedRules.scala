@@ -186,7 +186,7 @@ final class TypedRules(placement: Placement, testSources: Boolean, entryPoint: B
         )
     else if Names.isPrefixOf("stainless", name) then
       error(Rule.Verified, s"$name names Stainless outside a verified part", position)
-    kernel.reference(name, position)
+    kernel.reference(name, enclosingPackage, position)
     Ban.all.find(_.matches(name)).foreach { ban =>
       if !ban.allowedIn(placement) && !(ban.entryPointsExempt && entryPoint) then
         error(ban.rule, s"$name ${ban.reason}", position)
@@ -217,7 +217,7 @@ final class TypedRules(placement: Placement, testSources: Boolean, entryPoint: B
 
   private def literal(constant: Constant, position: SrcPos)(using Context): Unit =
     val tag = constant.tag
-    if tag == Constants.NullTag then kernel.nullLiteral(position)
+    if tag == Constants.NullTag then kernel.nullLiteral(enclosingPackage, position)
     if tag == Constants.StringTag then
       val text = constant.stringValue
       if (text == "user.home" || text == "user.dir") && !entryPoint then

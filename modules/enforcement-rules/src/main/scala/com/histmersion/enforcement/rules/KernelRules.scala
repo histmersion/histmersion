@@ -1,11 +1,12 @@
-package com.histmersion.enforcement.rules
+package com.histmersion
+package enforcement.rules
 
+import dotty.tools.dotc.report
 import dotty.tools.dotc.ast.tpd.*
-import dotty.tools.dotc.core.Contexts.Context
 import dotty.tools.dotc.core.Flags
+import dotty.tools.dotc.core.Contexts.Context
 import dotty.tools.dotc.core.Symbols.{defn, ClassSymbol, Symbol}
 import dotty.tools.dotc.core.Types.Type
-import dotty.tools.dotc.report
 import dotty.tools.dotc.util.SrcPos
 
 final class KernelRules(placement: Placement, testSources: Boolean):
@@ -39,10 +40,13 @@ final class KernelRules(placement: Placement, testSources: Boolean):
   private def kernelOrBoundary: Boolean =
     placement.isPart("boundary") || placement.roots.exists(Names.isPrefixOf("com.histmersion.kernel", _))
 
-  private def nullsAllowed: Boolean =
-    placement.isPart("boundary", "tool") || (placement.area.startsWith("util.") && placement.isPart("infra"))
+  private val mapFacade = "com.histmersion.web.kernel.map"
 
-  def reference(name: String, position: SrcPos)(using Context): Unit =
+  private def nullsAllowed(enclosingPackage: String): Boolean =
+    placement.isPart("boundary", "tool") || (placement.area.startsWith("util.") && placement.isPart("infra")) ||
+      (placement.inArea("web-kernel") && enclosingPackage == mapFacade)
+
+  def reference(name: String, enclosingPackage: String, position: SrcPos)(using Context): Unit =
     if headNames.contains(name) && !testSources && !placement.inArea("nonempty") then
       error(
         Rule.NonEmpty,
@@ -51,14 +55,18 @@ final class KernelRules(placement: Placement, testSources: Boolean):
       )
     if messageNames.contains(name) && !testSources && !kernelOrBoundary then
       error(Rule.External, s"$name shows outside text: a Fault is built only by the kernel's Faults", position)
-    if nnNames.contains(name) && !nullsAllowed then
-      error(Rule.Null, "`.nn` handles a Java null: only a boundary or a util infra part meets one", position)
-
-  def nullLiteral(position: SrcPos)(using Context): Unit =
-    if !nullsAllowed && !testSources then
+    if nnNames.contains(name) && !nullsAllowed(enclosingPackage) then
       error(
         Rule.Null,
-        "a null literal: absence is an Option; only a boundary or a util infra part meets a null",
+        s"`.nn` handles a Java null: only a boundary, a util infra part or the map facade ($mapFacade) meets one",
+        position
+      )
+
+  def nullLiteral(enclosingPackage: String, position: SrcPos)(using Context): Unit =
+    if !nullsAllowed(enclosingPackage) && !testSources then
+      error(
+        Rule.Null,
+        s"a null literal: absence is an Option; only a boundary, a util infra part or the map facade ($mapFacade) meets a null",
         position
       )
 
