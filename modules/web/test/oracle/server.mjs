@@ -1,7 +1,10 @@
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+export const basemapFixture = fileURLToPath(new URL('../fixtures/basemap', import.meta.url));
 
 export function databaseOf(jdbcUrl) {
   const match = jdbcUrl.match(/^jdbc:postgresql:\/\/([^:/]+):(\d+)\/([^?]+)/);
@@ -62,6 +65,7 @@ export async function startNext({ classpath, database, startupMs = 300000, log =
   const scratch = mkdtempSync(join(tmpdir(), 'histmersion-browser-'));
   for (const directory of ['home', 'data', 'tmp', 'backups', 'bundles', 'runtime', 'converter', 'acquire', 'basemap'])
     mkdirSync(join(scratch, directory), { recursive: true });
+  cpSync(basemapFixture, join(scratch, 'basemap'), { recursive: true, filter: source => !source.endsWith('README.md') });
   const config = join(scratch, 'histmersion.conf');
   writeFileSync(config, scratchConfig(scratch));
   const environment = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('HISTMERSION_')));

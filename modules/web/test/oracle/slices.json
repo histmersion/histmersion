@@ -1,4 +1,6 @@
 {
-  "built": [],
-  "pending": {}
+  "built": ["S3"],
+  "pending": {
+    "routes/explore": "the Explore page's map is S3's, but its frozen requests and snapshot also hold the sidebar, results and timeline (S5), the point layers (S4) and the reading marks (S6); it replays once those land"
+  }
 }

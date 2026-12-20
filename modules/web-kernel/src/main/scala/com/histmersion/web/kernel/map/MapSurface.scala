@@ -11,6 +11,8 @@ final class MapSurface private (private val gl: GlMap):
   private val styleReady: Var[Boolean] = Var(false)
   private val cameras: EventBus[Camera] = EventBus()
   private val contourAddresses: Var[Map[String, String]] = Var(Map.empty)
+  private val idles: Var[Int] = Var(0)
+  private val counted: Var[Vector[MapSurface.LayerId]] = Var(Vector.empty)
 
   val moved: EventStream[Camera] = cameras.events
 
@@ -110,6 +112,19 @@ final class MapSurface private (private val gl: GlMap):
 
   private def settled(): Unit = cameras.emit(camera)
 
+  def counting(layer: MapSurface.LayerId): Unit = counted.update(held => (held :+ layer).distinct)
+
+  private def idled(): Unit =
+    idles.update(_ + 1)
+    val host = gl.getContainer()
+    host.setAttribute("data-map-idle", idles.now().toString)
+    counted.now().foreach { layer =>
+      val drawn =
+        if gl.getLayer(layer.name).isEmpty then 0
+        else gl.queryRenderedFeatures(JsValue.record("layers" -> JsValue.listed(JsValue.Text(layer.name))).toJs).length
+      host.setAttribute(s"data-drawn-${layer.name}", drawn.toString)
+    }
+
 object MapSurface:
   final case class SourceId(name: String) derives CanEqual
   final case class LayerId(name: String) derives CanEqual
@@ -158,4 +173,5 @@ object MapSurface:
     val surface = new MapSurface(new GlMap(options))
     val _ = surface.gl.on("style.load", (_: GlEvent) => surface.styled())
     val _ = surface.gl.on("moveend", (_: GlEvent) => surface.settled())
+    val _ = surface.gl.on("idle", (_: GlEvent) => surface.idled())
     surface
