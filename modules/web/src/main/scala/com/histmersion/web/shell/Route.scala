@@ -5,6 +5,9 @@ import api.automation.goals.Goal
 import kernel.boundary.dom.DomValue
 import web.kernel.route.Addressed
 
+import scala.scalajs.js.URIUtils.{decodeURIComponent, encodeURIComponent}
+import scala.util.Try
+
 enum Route derives CanEqual:
   case Explore
   case Library(section: LibrarySection)
@@ -51,7 +54,7 @@ object Route:
       case Explore           => Vector("explore")
       case Library(section)  => Vector("library", section.slug)
       case Research(section) => Vector("research", section.slug)
-      case GoalPage(slug)    => Vector("research", "goals", summon[DomValue[Goal.Slug]].write(slug))
+      case GoalPage(slug)    => Vector("research", "goals", encodeURIComponent(summon[DomValue[Goal.Slug]].write(slug)))
       case Worklog           => Vector("research", "activity", "worklog")
       case Settings(section) => Vector("settings", section.slug)
       case Setup             => Vector("setup")
@@ -66,7 +69,10 @@ object Route:
       case Vector("library", slug)           => LibrarySection.values.find(_.slug == slug).map(Library(_))
       case Vector("research", slug)          => ResearchSection.values.find(_.slug == slug).map(Research(_))
       case Vector("research", "goals", slug) =>
-        Option.when(slug.nonEmpty)(slug).flatMap(summon[DomValue[Goal.Slug]].read(_).toOption).map(GoalPage(_))
+        Try(decodeURIComponent(slug)).toOption
+          .filter(_.nonEmpty)
+          .flatMap(summon[DomValue[Goal.Slug]].read(_).toOption)
+          .map(GoalPage(_))
       case Vector("research", "activity", "worklog") => Some(Worklog)
       case Vector("settings", slug)                  => SettingsSection.values.find(_.slug == slug).map(Settings(_))
       case _                                         => None

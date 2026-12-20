@@ -25,12 +25,10 @@ import web.windows.{UiState, WindowKey}
 import com.raquo.laminar.api.L.{button as buttonTag, *}
 import org.scalajs.dom.{window, MouseEvent}
 
-import scala.scalajs.js.URIUtils.encodeURIComponent
-
 final class Research(
     hash: HashState[UiState],
     router: Router[Route],
-    open: WindowKey => Unit,
+    open: WindowKey -> Unit,
     transport: Fetcher
 ):
   import Research.given
@@ -69,10 +67,11 @@ final class Research(
         Research.status(request, (_: Goal.List) => ""),
         request.state --> {
           case Loaded.Ready(page) =>
-            found.update(_.appended(page.goals, page.next))
+            val appended = found.now().appended(page.goals, page.next)
+            found.set(appended)
             page.next match
               case Some(next) => request.run((None, Some(Goal.Count.lift.rewrapped(settings.pageSize)), Some(next)))
-              case None       => visible.set(Some(ListPage.first(GoalTree.ordered(found.now().rows), size)))
+              case None       => visible.set(Some(ListPage.first(GoalTree.ordered(appended.rows), size)))
           case Loaded.Idle | Loaded.Loading(_) | Loaded.Failed(_) | Loaded.Garbled | Loaded.Unreachable(_) => ()
         },
         child <-- visible.signal.map {
@@ -198,13 +197,16 @@ final class Research(
       case Goal.Link.Kind.Source  => source(Citekey.lift.rewrapped(link.ref), label)
       case Goal.Link.Kind.Article => windowLink(WindowKey.Article(Slug.lift.rewrapped(link.ref)), label)
       case Goal.Link.Kind.Query   =>
+        def searched(state: UiState): UiState =
+          state.filtered(_.searching(Some(Search.Words.lift.rewrapped(link.ref))))
+        val fragment = Hashed.fragment(summon[Hashed[UiState]].entries(searched(hash.now())))
         a(
-          href := s"/explore#q=${encodeURIComponent(ref)}",
+          href := s"${Addressed.pathname(summon[Addressed[Route]].path(Route.Explore))}#$fragment",
           label,
           onClick --> { event =>
             if Research.plain(event) then
               event.preventDefault()
-              hash.update(_.filtered(_.searching(Some(Search.Words.lift.rewrapped(link.ref)))))
+              hash.update(searched)
               router.go(Route.Explore)
           }
         )

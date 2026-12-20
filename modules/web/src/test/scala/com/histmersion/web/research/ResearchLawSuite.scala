@@ -68,7 +68,7 @@ final class ResearchLawSuite extends FunSuite:
             target = summon[DomValue[QueueItem.Id]].read(id.toString).toOption,
             query = ListState.Query.read("bronze & iron / 🏺")
           )
-            .including(kind, true)
+            .including(kind, show = true)
         )
       val hashed = summon[Hashed[UiState]]
       hashed.state(Hashed.entries(Hashed.fragment(hashed.entries(state)))) == state &&
@@ -87,18 +87,23 @@ final class ResearchLawSuite extends FunSuite:
       val configured = ListPage.Size.configured(count)
       val first = ListPage.first(rows, configured)
       val next = first.more(configured)
-      val last = values.foldLeft(first)((page, _) => page.more(configured))
+      @scala.annotation.tailrec
+      def finished(page: ListPage[String]): ListPage[String] =
+        if page.remaining.isEmpty then page else finished(page.more(configured))
+      val last = finished(first)
       next.shown.take(first.shown.size) == first.shown && last.shown == rows && last.remaining.isEmpty
     })
 
   test("goal and worklog routes round trip, including escaped goal slugs"):
     val addressed = summon[Addressed[Route]]
-    Vector(Route.Worklog, Route.GoalPage(Goal.Slug("bronze & iron/🏺"))).foreach { route =>
-      assertEquals(addressed.route(Addressed.segments(Addressed.pathname(addressed.path(route)))), Some(route))
-      assertEquals(route.tab, Some(Route.Tab.Research))
+    Vector(Route.Worklog, Route.GoalPage(Goal.Slug("bronze & iron/🏺")), Route.GoalPage(Goal.Slug("%?#"))).foreach {
+      route =>
+        assertEquals(addressed.route(Addressed.segments(Addressed.pathname(addressed.path(route)))), Some(route))
+        assertEquals(route.tab, Some(Route.Tab.Research))
     }
+    assertEquals(addressed.route(Vector("research", "goals", "%zz")), None)
 
-  private def listed(id: Int, topic: Option[String]): Lists.Row =
+  private def listed(id: Int, topic: Option[String], createdAt: Option[String] = None): Lists.Row =
     Lists.Row(
       QueueItem(
         id = summon[DomValue[QueueItem.Id]].read(id.toString).toOption.get,
@@ -107,7 +112,7 @@ final class ResearchLawSuite extends FunSuite:
         topic = topic.flatMap(summon[DomValue[QueueItem.Topic]].read(_).toOption),
         status = QueueItem.Status("open"),
         reason = None,
-        createdAt = None,
+        createdAt = createdAt.flatMap(summon[DomValue[QueueItem.At]].read(_).toOption),
         doneAt = None,
         goal = None,
         createdBy = None,
@@ -122,7 +127,7 @@ final class ResearchLawSuite extends FunSuite:
 
   test("list order is total and stable under input permutations, ties and repeated identifiers"):
     holds(Prop.forAll(Gen.listOf(Gen.option(Gen.oneOf("2026-12-19", "2026-12-20", "Bronze Age")))) { topics =>
-      val rows = topics.zipWithIndex.map((topic, id) => listed(id, topic)).toVector
+      val rows = topics.zipWithIndex.map((topic, id) => listed(id, topic = topic)).toVector
       ListState.Kind.values.forall { kind =>
         val ordered = Lists.ordered(kind, rows)
         val ids = ordered.map(_.item.id)
@@ -137,7 +142,7 @@ final class ResearchLawSuite extends FunSuite:
   test("list filtering keeps order and gives each remaining topic one heading"):
     val rows = Lists.ordered(
       ListState.Kind.Tasks,
-      Vector(listed(1, Some("Bronze")), listed(2, Some("Iron")), listed(3, Some("Bronze")))
+      Vector(listed(1, topic = Some("Bronze")), listed(2, topic = Some("Iron")), listed(3, topic = Some("Bronze")))
     )
     val filtered = Lists.filtered(rows, ListState.none.searching(ListState.Query.read("bronze")))
     assertEquals(filtered.map(_.item.id), Vector(QueueItem.Id(1), QueueItem.Id(3)))
@@ -148,14 +153,29 @@ final class ResearchLawSuite extends FunSuite:
     ListState.Kind.values.foreach(kind => assertEquals(ListState.Kind.read(kind.wire), Some(kind)))
     assertEquals(ListState.Kind.read("unknown"), None)
 
-  test("a requested item forces all rows while ordinary lists keep the done switch"):
-    assertEquals(Lists.all(ListState.Kind.Tasks, ListState.none), QueueItem.All(false))
-    assertEquals(
-      Lists.all(ListState.Kind.Tasks, ListState.none.including(ListState.Kind.Tasks, true)),
-      QueueItem.All(true)
+  test("worklog groups use the trimmed topic's first day, then their newest entry, with undated groups last"):
+    val rows = Vector(
+      listed(3, topic = None),
+      listed(2, topic = Some("Earlier"), createdAt = Some("2026-12-19T23:59:59Z")),
+      listed(4, topic = Some("2026-12-20")),
+      listed(1, topic = Some(" 2026-12-20/21 "))
     )
-    assertEquals(Lists.all(ListState.Kind.Acquire, ListState.none.pointing(QueueItem.Id(1))), QueueItem.All(true))
-    assertEquals(Lists.all(ListState.Kind.Log, ListState.none), QueueItem.All(true))
+    assertEquals(
+      Lists.ordered(ListState.Kind.Log, rows).map(_.item.id),
+      Vector(QueueItem.Id(1), QueueItem.Id(4), QueueItem.Id(2), QueueItem.Id(3))
+    )
+
+  test("a requested item forces all rows while ordinary lists keep the done switch"):
+    assertEquals(Lists.all(ListState.Kind.Tasks, ListState.none), QueueItem.All(literal = false))
+    assertEquals(
+      Lists.all(ListState.Kind.Tasks, ListState.none.including(ListState.Kind.Tasks, show = true)),
+      QueueItem.All(literal = true)
+    )
+    assertEquals(
+      Lists.all(ListState.Kind.Acquire, ListState.none.pointing(QueueItem.Id(1))),
+      QueueItem.All(literal = true)
+    )
+    assertEquals(Lists.all(ListState.Kind.Log, ListState.none), QueueItem.All(literal = true))
 
   test("DOM lifting round trips the goal's instants and decimal budget without losing precision"):
     val instant = summon[DomValue[Goal.At]]
