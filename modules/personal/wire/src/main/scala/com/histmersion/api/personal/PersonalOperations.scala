@@ -131,7 +131,7 @@ object PersonalOperations extends Catalogue[PersonalOperations], Rendered[Person
   private given kinds: Codec[String, Target.Kind, CodecFormat.TextPlain] =
     Operation.word(Target.Kind.values.toSeq)
 
-  private def listed: JsonValueCodec[Vector[Bookmark]] = summon[KindlingsJsonValueCodec[Vector[Bookmark]]]
+  def bookmarksJson: JsonValueCodec[Vector[Bookmark]] = summon[KindlingsJsonValueCodec[Vector[Bookmark]]]
 
   private def listedShape: KindlingsSchema[Vector[Bookmark]] = summon[KindlingsSchema[Vector[Bookmark]]]
 
@@ -146,7 +146,7 @@ object PersonalOperations extends Catalogue[PersonalOperations], Rendered[Person
   private given shows: Codec[String, ReadMark.Show, CodecFormat.TextPlain] =
     Operation.word(ReadMark.Show.values.toSeq)
 
-  private def marksListed: JsonValueCodec[Vector[ReadMark]] = summon[KindlingsJsonValueCodec[Vector[ReadMark]]]
+  def readingJson: JsonValueCodec[Vector[ReadMark]] = summon[KindlingsJsonValueCodec[Vector[ReadMark]]]
 
   private def marksShape: KindlingsSchema[Vector[ReadMark]] = summon[KindlingsSchema[Vector[ReadMark]]]
 
@@ -188,7 +188,7 @@ object PersonalOperations extends Catalogue[PersonalOperations], Rendered[Person
               Input.query(query[Option[Bookmark.Limit]]("limit").description(howMany))
             )
             .at("api", "bookmarks"),
-          Output.body(Operation.json[Vector[Bookmark]](using listed, listedShape))
+          Output.body(Operation.json[Vector[Bookmark]](using bookmarksJson, listedShape))
         )
       )
     case AddBookmark =>
@@ -288,7 +288,7 @@ object PersonalOperations extends Catalogue[PersonalOperations], Rendered[Person
               Input.query(query[Option[ReadMark.Limit]]("limit").description(howMany))
             )
             .at("api", "reading"),
-          Output.body(Operation.json[Vector[ReadMark]](using marksListed, marksShape))
+          Output.body(Operation.json[Vector[ReadMark]](using readingJson, marksShape))
         )
       )
     case MarkRead =>
