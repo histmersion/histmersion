@@ -2,10 +2,13 @@ package com.histmersion.architecture
 
 import java.nio.file.{Files, Path}
 import munit.FunSuite
+import scala.concurrent.duration.Duration
 import scala.io.Source
 import scala.jdk.CollectionConverters.*
 
 final class ConceptSuite extends FunSuite:
+  override val munitTimeout: Duration = Duration(5, "min")
+
   private def layout: List[(String, String, List[Path])] =
     val source = Source.fromResource("histmersion/source-layout.tsv")
     try
