@@ -18,6 +18,7 @@ object Spend:
     def now(clock: Clock): At = carry(clock.instant())
     private[models] def of(instant: Instant): At = carry(instant)
     private[models] def instant(at: At): Instant = unwrap(at)
+    private[models] given Ordering[At] = Ordering.fromLessThan((one, other) => unwrap(one).isBefore(unwrap(other)))
     private[models] def later(at: At, seconds: Long): At = carry(unwrap(at).plusSeconds(seconds))
     private[models] def before(earlier: At, later: At): Boolean = unwrap(earlier).isBefore(unwrap(later))
     private[models] def after(later: At, earlier: At): Boolean = unwrap(later).isAfter(unwrap(earlier))

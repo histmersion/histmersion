@@ -17,7 +17,7 @@ enum Misread extends KernelProblem derives CanEqual:
 
 object Misread:
   enum What derives CanEqual:
-    case Model, Limit, Amount, Measure, Window, Target, Reserve, Allowance, Price
+    case Model, Limit, Amount, Measure, Window, Target, Reserve, Allowance, Price, Floor, Pool
 
   type Text = Text.T
   object Text extends Newtype[String, Pure]:
