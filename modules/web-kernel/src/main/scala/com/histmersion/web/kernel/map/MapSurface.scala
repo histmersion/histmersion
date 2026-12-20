@@ -10,8 +10,45 @@ final class MapSurface private (private val gl: GlMap):
   private val overlays: Var[Vector[MapSurface.Overlay]] = Var(Vector.empty)
   private val styleReady: Var[Boolean] = Var(false)
   private val cameras: EventBus[Camera] = EventBus()
+  private val vectors: Var[Vector[MapSurface.VectorOverlay]] = Var(Vector.empty)
+  private val idleEvents: EventBus[Unit] = EventBus()
 
   val moved: EventStream[Camera] = cameras.events
+  val idle: EventStream[Unit] = idleEvents.events
+
+  def viewport: Viewport = Viewport(
+    camera,
+    width = Viewport.Pixels.of(container.clientWidth.toDouble),
+    height = Viewport.Pixels.of(container.clientHeight.toDouble)
+  )
+
+  def vectorOverlay(id: MapSurface.SourceId, source: JsValue, layers: Vector[JsValue]): Unit =
+    val next = MapSurface.VectorOverlay(id, source, layers)
+    if !vectors.now().contains(next) then
+      vectors.now().find(_.id == id).foreach(clearVector)
+      vectors.update(held => held.filterNot(_.id == id) :+ next)
+      if styleReady.now() then drawVector(next)
+
+  def clear(id: MapSurface.SourceId): Unit =
+    vectors.now().filter(_.id == id).foreach(clearVector)
+    vectors.update(_.filterNot(_.id == id))
+
+  def rendered(layers: Vector[MapSurface.LayerId]): Vector[JsValue] =
+    val present = layers.filter(layer => gl.getLayer(layer.name).isDefined)
+    if !styleReady.now() || present.isEmpty then Vector.empty
+    else
+      JsValue
+        .features(
+          gl.queryRenderedFeatures(
+            JsValue.record("layers" -> JsValue.Listed(present.map(layer => JsValue.Text(layer.name)))).toJs
+          )
+        )
+
+  def clicking(layer: MapSurface.LayerId): EventStream[Hovered] =
+    val clicks = EventBus[Hovered]()
+    val _ =
+      gl.onLayer(kind = "click", layer = layer.name, listener = (event: GlEvent) => clicks.emit(Hovered.of(event)))
+    clicks.events
 
   def camera: Camera =
     val centre = gl.getCenter()
@@ -82,6 +119,24 @@ final class MapSurface private (private val gl: GlMap):
   private def styled(): Unit =
     styleReady.set(true)
     overlays.now().foreach(draw)
+    vectors.now().foreach(drawVector)
+
+  private def clearVector(overlay: MapSurface.VectorOverlay): Unit =
+    if styleReady.now() then
+      overlay.layers.reverse.foreach(layer =>
+        layer.field("id").asText.foreach { id =>
+          if gl.getLayer(id).isDefined then
+            val _ = gl.removeLayer(id)
+        }
+      )
+      if gl.getSource(overlay.id.name).isDefined then
+        val _ = gl.removeSource(overlay.id.name)
+
+  private def drawVector(overlay: MapSurface.VectorOverlay): Unit =
+    val _ = gl.addSource(overlay.id.name, overlay.source.toJs)
+    overlay.layers.foreach(layer =>
+      val _ = gl.addLayer(layer.toJs)
+    )
 
   private def settled(): Unit = cameras.emit(camera)
 
@@ -97,6 +152,7 @@ object MapSurface:
     case Given(document: JsValue)
 
   final private case class Overlay(id: SourceId, data: JsAny, layers: Vector[JsValue])
+  final private case class VectorOverlay(id: SourceId, source: JsValue, layers: Vector[JsValue]) derives CanEqual
 
   def blank: JsValue =
     JsValue.record(
@@ -118,4 +174,5 @@ object MapSurface:
     val surface = new MapSurface(new GlMap(options))
     val _ = surface.gl.on("style.load", (_: GlEvent) => surface.styled())
     val _ = surface.gl.on("moveend", (_: GlEvent) => surface.settled())
+    val _ = surface.gl.on("idle", (_: GlEvent) => surface.idleEvents.emit(()))
     surface

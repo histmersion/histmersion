@@ -5,7 +5,7 @@ import kernel.Newtype
 
 import io.github.iltotore.iron.constraint.any.Pure
 
-import scala.math.{max, min, pow}
+import scala.math.{floor, max, min, pow}
 
 final case class Viewport(camera: Camera, width: Viewport.Pixels, height: Viewport.Pixels) derives CanEqual:
   private def worldPixels: Double = Viewport.tilePixels * pow(2.0, camera.zoom.inLevels)
@@ -25,6 +25,22 @@ final case class Viewport(camera: Camera, width: Viewport.Pixels, height: Viewpo
     )
 
   def tiles(deepest: Tile.Level): Vector[Tile] = Tile.covering(bounds, camera.zoom.tileLevel(deepest))
+
+  def project(position: Position): ScreenPoint =
+    val delta = Tile.eastward(position.longitude) - Tile.eastward(camera.centre.longitude)
+    val nearest = delta - floor(delta + 0.5)
+    ScreenPoint.at(
+      x = width.inPixels / 2 + nearest * worldPixels,
+      y =
+        height.inPixels / 2 + (Tile.southward(position.latitude) - Tile.southward(camera.centre.latitude)) * worldPixels
+    )
+
+  def unproject(point: ScreenPoint): Position = Position(
+    Tile.latitudeAt(Tile.southward(camera.centre.latitude) + (point.y.number - height.inPixels / 2) / worldPixels),
+    Tile
+      .longitudeAt(Tile.eastward(camera.centre.longitude) + (point.x.number - width.inPixels / 2) / worldPixels)
+      .wrapped
+  )
 
 object Viewport:
   private def tilePixels: Double = 512.0

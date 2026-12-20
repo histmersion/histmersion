@@ -23,3 +23,6 @@ class GlMap(val options: GlOptions) extends JsObject:
   def addLayer(layer: JsAny): GlMap = native
   def getLayer(id: String): UndefOr[JsObject] = native
   def getContainer(): HTMLElement = native
+  def removeLayer(id: String): GlMap = native
+  def removeSource(id: String): GlMap = native
+  def queryRenderedFeatures(options: JsAny): JsAny = native

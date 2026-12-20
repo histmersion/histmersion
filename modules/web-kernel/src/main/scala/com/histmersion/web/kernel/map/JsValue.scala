@@ -4,6 +4,7 @@ package web.kernel.map
 import scala.compiletime.asMatchable
 import scala.math.abs
 import scala.scalajs.js.{
+  native,
   typeOf,
   undefined,
   Any as JsAny,
@@ -13,6 +14,7 @@ import scala.scalajs.js.{
   JSON,
   Object as JsObject
 }
+import scala.scalajs.js.annotation.JSGlobal
 
 enum JsValue derives CanEqual:
   case Absent
@@ -57,6 +59,11 @@ enum JsValue derives CanEqual:
     case Record(fields) => JsDictionary(fields.toSeq.map((name, value) => name -> value.toJs)*)
 
 object JsValue:
+  @native
+  @JSGlobal("Reflect")
+  private object Properties extends JsObject:
+    def get(target: JsObject, key: String): JsAny = native
+
   private def numeral(number: Double): String =
     if number.isWhole && abs(number) < 1e15 then number.toLong.toString else number.toString
 
@@ -74,13 +81,22 @@ object JsValue:
     case _ => Absent
 
   def member(value: Any, name: String): JsValue = value.asMatchable match
-    case record: JsObject =>
-      JsObject.entries(record).toVector.find(entry => entry._1 == name).fold(Absent)(entry => of(entry._2))
-    case _ => Absent
+    case record: JsObject => of(Properties.get(record, name))
+    case _                => Absent
 
   def members(values: Any, name: String): Vector[JsValue] = values.asMatchable match
     case items: JsArray[?] => items.toVector.map(item => member(item, name))
     case _                 => Vector.empty
+
+  def features(values: Any): Vector[JsValue] = values.asMatchable match
+    case items: JsArray[?] =>
+      items.toVector.map(item =>
+        record(
+          "properties" -> member(item, "properties"),
+          "geometry" -> member(item, "geometry")
+        )
+      )
+    case _ => Vector.empty
 
   def parsed(text: String): JsValue =
     try of(JSON.parse(text))

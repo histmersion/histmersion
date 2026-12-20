@@ -4,7 +4,8 @@ package web.kernel.map
 import munit.FunSuite
 import org.scalacheck.{Gen, Prop, Test}
 
-import scala.scalajs.js.{JSON, Object as JsObject}
+import scala.compiletime.asMatchable
+import scala.scalajs.js.{Any as JsAny, Array as JsArray, Dictionary as JsDictionary, JSON, Object as JsObject}
 
 final class JsValueLawSuite extends FunSuite:
   private def holds(property: Prop): Unit =
@@ -72,3 +73,22 @@ final class JsValueLawSuite extends FunSuite:
     assertEquals(JsValue.Number(12).asText, Some("12"))
     assertEquals(JsValue.Text(" -27 ").asNumber, Some(-27.0))
     assertEquals(JsValue.of(new JsObject()), JsValue.Record(Map.empty))
+
+  test("rendered features read inherited geometry and ignore cyclic renderer internals"):
+    val properties = JsValue.record("id" -> JsValue.Text("site"))
+    val geometry = JsValue.record(
+      "type" -> JsValue.Text("Point"),
+      "coordinates" -> JsValue.listed(JsValue.Number(20), JsValue.Number(40))
+    )
+    val raw: Any = JsValue.record("properties" -> properties, "geometry" -> geometry).toJs
+    val prototype = raw.asMatchable match
+      case record: JsObject => record
+      case _                => fail("not a JavaScript object")
+    val feature = JsObject.create(prototype)
+    val cyclic = JsDictionary[JsAny]("properties" -> properties.toJs, "geometry" -> geometry.toJs)
+    cyclic("renderer") = cyclic
+    assertEquals(JsValue.member(feature, "properties"), properties)
+    assertEquals(
+      JsValue.features(JsArray(feature, cyclic)),
+      Vector.fill(2)(JsValue.record("properties" -> properties, "geometry" -> geometry))
+    )
