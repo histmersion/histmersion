@@ -25,7 +25,7 @@ Required CI means the checks required on `next`, not a successful documentation 
 | **S4** | HTTP AI plugins and host | met on `m9-s4c` for S4's share (§11, §11.1, §11.2), pending landing and required CI. Done: SPI generation 21, guarded host calls, the three HTTP plugins, the client port, the bounded loop and the guarded adapter. All 46 of 46 recorded requests are equal, and every outcome line but twelve worded failures (§6). Also done: the `hello-ai` third-party provider through the real factory, and the rollback, reload, credential and leak checks. Still with other slices: S6/S7 (chains and runs call the clients) and S9–S11 (answer schemas, `PluginAiRunSuite`) | Guarded generation calls, HTTP/testkit/third-party provider traces and native registration |
 | **S5** | CLI runtime plugins | S5's own share met on `m9-s5d` (§12, §12.1, §12.2): the three real plugins, the commands grant, the streamed process, the step adapter with its JVM smoke, the host's Codex home lock and retention, and the one strict-schema transform in plugin-api. Left to later slices: `ProbeRetrySuite`'s two claude-code blocks (S6 probe, S7 retries), the native smoke of a step (no surface runs a step before S7) | Three real plugins; fake executable streams/homes/tools/limits/cancel; native smoke |
 | **S6** | Models, allowances and plan pools | S6's own share met on `m9-s6e` (§13–§13.4): the verified admission, the concurrent gate, windows, limits, allowances, prices and the chain's choice with their laws; the model settings twins and readers; the gate around one turn with its bound; the caps each call claims (plan models exempt), every client wrapped and the spends read back at start; plan pools, readings, floors, holds, the refusal, single-flight refresh on fake clocks, the pick; the pools read through the runtime plugins (SPI generation 22); the surface, `agent doctor` and `agent probe` on REST, MCP and CLI. Left to later slices: the quota guard `POST /api/agents/quota/claude` (S7, with the run-token route; coordinator's decision 2026-12-20), the whole-run blocks of `ModelChainRunSuite`, `PlanQuotaRunSuite` and `PlanRefreshRunSuite` (S9, §2.1), the oracle credit of `ProbeRetrySuite`'s two S6 blocks (ported as tests; the ledger credits run blocks only through the run replay), native items CI-proved | Q2; chain/price/window/floor/refresh contracts, atomic admission and cache-off proofs |
-| **S7** | Runs, steps and leases | notYet | Q3/Q5; lifecycle proof, durable replay/dry-run/restore/watchdog/concurrent lease contracts; S5's native smoke: a native server runs one scripted command-line step through the run operation (§12.2); the Codex home's retention pass moves off the step's thread into a supervised background job, so a step's answer is not delayed by the vacuum |
+| **S7** | Runs, steps and leases | in progress: first part on `m9-s7` (§14): S6e's two plan-read fixes, the verified run and step tables, checkpoint replay and lease tenures, the lease service with its twins; the run service, engine, worker, tokens, quota guard, retention job and surfaces are the later parts' | Q3/Q5; lifecycle proof, durable replay/dry-run/restore/watchdog/concurrent lease contracts; S5's native smoke: a native server runs one scripted command-line step through the run operation (§12.2); the Codex home's retention pass moves off the step's thread into a supervised background job, so a step's answer is not delayed by the vacuum |
 | **S8** | Approvals | notYet | Q7; one claim/effect, blocking continuation, manual policy, crash/race/rollback and lifecycle proof |
 | **S9** | Library workflows and goal planning | notYet | Actual source/acquisition/goal writes, verified quotes, dry runs and plan effects |
 | **S10** | Research workflows | notYet | All review/compile/filter/proposal cases, M5 fixer validation and owner rows |
@@ -1318,3 +1318,54 @@ automation-surface `ProviderControllersSuite` 4 (`ProbeRetrySuite`'s two S6 bloc
 Frozen answers: none newly matched. `ProbeRetrySuite`'s two S6 blocks freeze only the fixture's source row; their
 behaviour is ported as `ProviderControllersSuite` cases, and the ledger credits a run block only through the run
 replay (`AutomationLedgerSuite` keeps every section `notYet`). The whole-run blocks stay S9's.
+
+## 14. S7, first part: plan reads as master's, lifecycle tables and lease tenures (branch `m9-s7`, 2026-12-20)
+
+Stacked on `m9-s6e` (`a5238333f6`). No real `claude` or `codex` ran, nothing paid was called, no user home was touched
+and nothing was recorded again. Owner decisions built in: Q3 (fence and stop) for the lease, Q1 unchanged.
+
+- **S6e's two differences from master, fixed** (SPI generation 23, generation 22's record unchanged):
+  `AiRun.converse` holds a program's input open until a line answers, it exits or its time runs out, then stops it
+  and closes the input (`Streamed.Closing.AtEnd` in the launcher); the Codex runtime's plan read uses it, as master's
+  `readCodex` did. `AiRuntime.login` runs master's `claude auth status` (its environment, its three answers and its
+  words) or looks `auth.json` up in a generated Codex home; `PluginPlanReader` asks it at most once per
+  `poll-seconds` before a read, so a pool's login is present or missing rather than unknown, and a missing one skips
+  the read (`PlanRefresh.Skip.NoLogin`). The testkit lends it as `PluginHarness.login`.
+- **automation-verified** (`domain.automation.verified.lifecycle`): `RunPhase` (master's `Run.State.next` table),
+  `StepPhase` (pending → done | failed, failed → pending; attempts count up; at most 1 + max-retries tries),
+  `Replay` (a checkpoint is reused only when it finished, has the asked name and reads back; a finished one of
+  another name or unreadable is refused), `Tenure` (a lease's holder, fence and expiry: renew keeps the fence, a
+  takeover or a new tenure after expiry raises it; at most one holder and fence acts at any time; a takeover and an
+  expiry fence the old tenure). Stainless: automation-verified 493 conditions valid (S6's 347 and these).
+- **automation-model** (`domain.automation.agents`): `RunState` and `StepState` (wire words, compare-and-set moves over
+  the verified tables), `Checkpoint` (sequence numbers reserved in program order, the replay verdict),
+  `Lease` and `LeaseService` (claim, takeover for a restore, holder, release, and `fenced`, which runs a publication
+  only while the publisher's tenure is live, in the same transaction) with `InMemory`; **automation-infra**
+  `PostgresLeaseRepository` over the adopted `agent_leases` table (the row locked for update to claim, for share to
+  publish; the fence carried in `owner`, §6).
+
+Evidence, local, uncached `testOnly`: automation-model `LifecycleLawSuite` 9 (the run table equals master's edge for
+edge; terminal states have no exit and every state is reachable from queued; compare-and-set only along an allowed
+edge from the expected state; wire round trips; steps finish once; attempts over 2,000 generated retry settings;
+replay over 5,000 generated checkpoints; a checkpointed step resumed after a crash at any of 500 generated points
+gives the same results with every step run exactly once; parallel numbering over 500 cases); server
+`InMemoryLeaseSuite` 7 and `PostgresLeaseSuite` 7, one `LeaseServiceContract` (first tenure, renewal, another owner
+waiting; Q3 expiry with takeover: the old holder's writes fenced and the loss seen; the same owner's new tenure;
+release; a restore's takeover; 2–16 owners claiming at once, exactly one takes; the law over 2,000 (in memory) and
+300 (Postgres) generated two-holder steps on a fake clock: at most one publishes, and only the newest tenure);
+util-process-infra `StreamedSuite` 11 (an input held to the end stays open until the answer, then the program is
+stopped; closed when the program overruns); plugins-ai-cli `PlanReadSuite` 12 (the Codex read through a scripted
+app-server that answers only while its input is open and records that it was, stopped within the bound; master's
+`claude auth status` answers through the fake CLI; the Codex login file), `ClaudeCodeSuite` 18, `ClaudeCodeKitSuite` 5,
+`CliClientsSuite` 7; util-plugins-infra `SpiSurfaceSuite` 4 (23 keeps every signature of 22 and adds the two calls),
+`AiPlanGuardSuite`, `GrantedAiRunSuite`; automation-infra `PluginPlanReaderSuite` 8 (the login cache on a moving
+clock; a missing login skips the read, an unreadable one reads). `architecture` 13 suites; root `Test/compile`; the
+format check and import conventions.
+
+Frozen answers: none newly matched; the run replays that credit S7's sections come with the run service (later
+parts). Still S7's: `RunService` and its contract, the checkpointed code/model/parallel steps with the trace,
+attempts, retries that feed back the validation's words and the dry-run gate, the engine, worker, generation and
+watchdog over the jobs owner port, the lease keeper that stops owned work within a grace and reconciles a new tenure
+before resuming (Q3's process half), the run token's issue (`LentTools.readable`, `grace.after(step limit)`) and
+revocation, the quota guard `POST /api/agents/quota/claude`, the Codex retention pass as a supervised background job,
+the run surfaces, and the native smoke (CI-proved).
