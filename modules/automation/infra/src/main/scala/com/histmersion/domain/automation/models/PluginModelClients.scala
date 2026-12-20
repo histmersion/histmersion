@@ -2,7 +2,7 @@ package com.histmersion
 package domain.automation.models
 
 import domain.kernel.problem.Problems
-import plugin.api.{AiCapabilities, AiCheck, AiFailure, AiHttp, AiProvider, AiRuntime, Plugin, Registry}
+import plugin.api.{AiCapabilities, AiCheck, AiFailure, AiHttp, AiProvider, AiRun, AiRuntime, Plugin, Registry}
 import util.http.Http
 import util.nonempty.NonEmptyVector
 import util.plugins.{Keyring, PluginSet, Staged}
@@ -25,6 +25,14 @@ final class PluginModelClients(
     registered(plugins.current, ModelRef(provider, ModelRef.Model(""))).isRight && runtimes.isDefined
 
   def plan(ref: ModelRef, request: AiRuntime.Plan.Request): Either[Problems, AiRuntime.Plan] =
+    runOf(ref)((call, run) => call.plan(request, run))
+
+  def login(ref: ModelRef, request: AiRuntime.Login.Request): Either[Problems, AiRuntime.Login] =
+    runOf(ref)((call, run) => call.login(request, run))
+
+  private def runOf[A](ref: ModelRef)(
+      use: (AiCall, AiRun^) => Either[Problems, Either[AiFailure, A]]
+  ): Either[Problems, A] =
     val generation = plugins.current
     val admitted =
       for
@@ -36,18 +44,17 @@ final class PluginModelClients(
         case None          => Left(NonEmptyVector.one(ModelClients.Problem.Failed(ref, PluginModelClients.unbounded)))
         case Some(bounded) =>
           Files.existing(Location.AgentHomes, bounded.trees) match
-            case Right(trees) => planned(contribution, granted, bounded, trees, request)
-            case Left(_)      => planned(contribution, granted, bounded, Files.inMemory(Location.AgentHomes), request)
+            case Right(trees) => ranOn(contribution, granted, bounded, trees)(use)
+            case Left(_)      => ranOn(contribution, granted, bounded, Files.inMemory(Location.AgentHomes))(use)
     )
     lent.flatMap(_.left.map(failure => NonEmptyVector.one(PluginModelClients.problem(ref, failure))))
 
-  private def planned(
+  private def ranOn[A](
       contribution: Staged.Contribution[AiProvider],
       granted: PluginSet.Access,
       bounded: PluginModelClients.Runtimes^,
-      trees: Files^,
-      request: AiRuntime.Plan.Request
-  ): Either[Problems, Either[AiFailure, AiRuntime.Plan]] =
+      trees: Files^
+  )(use: (AiCall, AiRun^) => Either[Problems, Either[AiFailure, A]]): Either[Problems, Either[AiFailure, A]] =
     GrantedAiRun
       .lent(
         granted.grants,
@@ -57,7 +64,7 @@ final class PluginModelClients(
         bounded.home,
         bounded.bounds,
         bounded.codex.held
-      )(run => guarded.ai(contribution).plan(request, run))
+      )(run => use(guarded.ai(contribution), run))
       .flatten
 
   def client(ref: ModelRef): Either[Problems, ModelClient] =

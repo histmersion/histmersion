@@ -56,7 +56,63 @@ final class PluginPlanReaderSuite extends FunSuite:
     assertEquals(refused(Some(later)).resetsAt, Some(at(later)))
     assertEquals(refused(None).rejected, PlanReading.Rejected.Rejected)
 
-  test("no runtime plugin to read the plan is a missing login; a registered one is checked at the read"):
+  test("the runtime's login is asked before a read, at most once per poll interval (master's login cache)"):
+    val now = AtomicReference(start)
+    val moving = new Clock:
+      def getZone: java.time.ZoneId = ZoneOffset.UTC
+      override def withZone(zone: java.time.ZoneId): Clock = this
+      override def instant: Instant = now.get()
+    val source = Scripted(Right(AiRuntime.Plan(Vector.empty, None, None)))
+    val reader = PluginPlanReader(source, probe, settings, moving)
+    assertEquals(reader.login(PlanPool.ClaudePlan), PlanRefresh.Login.Present)
+    assertEquals(reader.login(PlanPool.ClaudePlan), PlanRefresh.Login.Present)
+    assertEquals(source.logins, 1)
+    now.set(start.plusSeconds(61L))
+    assertEquals(reader.login(PlanPool.ClaudePlan), PlanRefresh.Login.Present)
+    assertEquals(source.logins, 2)
+    assertEquals(reader.login(PlanPool.ChatgptPlan), PlanRefresh.Login.Present)
+    assertEquals(source.logins, 3)
+
+  test("a missing login skips the read; an unreadable answer is an unknown login, which still reads"):
+    val missing = Scripted(
+      Right(AiRuntime.Plan(Vector.empty, None, None)),
+      signedIn = Right(AiRuntime.Login.Missing(AiFailure.Reason("not logged in")))
+    )
+    val pools = PlanPoolService.InMemory(SharedMemory().cell(PlanPoolService.Pools.none))
+    val refresh = PlanRefresh(pools, PluginPlanReader(missing, probe, settings, clock), settings, clock)
+    assertEquals(
+      refresh.refresh(PlanPool.ClaudePlan, PlanPoolService.Trigger.Command, PlanRefresh.Force.Forced),
+      Right(PlanRefresh.Outcome.Skipped(PlanRefresh.Skip.NoLogin))
+    )
+    assertEquals(missing.count, 0)
+    val unreadable = Scripted(
+      Right(AiRuntime.Plan(Vector.empty, None, None)),
+      signedIn = Left(
+        NonEmptyVector.one(
+          ModelClients.Problem.Failed(
+            ModelRef(ModelRef.Provider("claude-code"), ModelRef.Model("haiku")),
+            ModelClients.Failure.Unusable(
+              ModelClients.Setting("command"),
+              ModelClients.Reason("'claude auth status' did not answer JSON: Not logged in")
+            )
+          )
+        )
+      )
+    )
+    val unknown = PluginPlanReader(unreadable, probe, settings, clock)
+    assertEquals(
+      unknown.login(PlanPool.ClaudePlan),
+      PlanRefresh.Login.Unknown(PlanStanding.Reason("'claude auth status' did not answer JSON: Not logged in"))
+    )
+    val read = PlanRefresh(pools, unknown, settings, clock)
+      .refresh(PlanPool.ClaudePlan, PlanPoolService.Trigger.Command, PlanRefresh.Force.Forced)
+    assert(read.exists {
+      case PlanRefresh.Outcome.Read(_)                                    => true
+      case PlanRefresh.Outcome.Failed(_) | PlanRefresh.Outcome.Skipped(_) => false
+    })
+    assertEquals(unreadable.count, 1)
+
+  test("no runtime plugin to read the plan is a missing login; a registered one is asked"):
     val absent = PluginPlanReader(
       Scripted(Right(AiRuntime.Plan(Vector.empty, None, None)), registered = false),
       probe,
@@ -67,9 +123,7 @@ final class PluginPlanReaderSuite extends FunSuite:
       case PlanRefresh.Login.Missing(_)                             => true
       case PlanRefresh.Login.Present | PlanRefresh.Login.Unknown(_) => false)
     val present = PluginPlanReader(Scripted(Right(AiRuntime.Plan(Vector.empty, None, None))), probe, settings, clock)
-    assert(present.login(PlanPool.ClaudePlan) match
-      case PlanRefresh.Login.Unknown(_)                             => true
-      case PlanRefresh.Login.Present | PlanRefresh.Login.Missing(_) => false)
+    assertEquals(present.login(PlanPool.ClaudePlan), PlanRefresh.Login.Present)
 
   test("the probe asks claude-code on the probe model and its time; the ChatGPT read asks codex on the read's time"):
     val source = Scripted(Right(AiRuntime.Plan(Vector.empty, None, None)))
@@ -199,8 +253,16 @@ object PluginPlanReaderSuite:
   final class Scripted(
       answer: Either[Problems, AiRuntime.Plan],
       registered: Boolean = true,
-      gate: Option[AtomicBoolean] = None
+      gate: Option[AtomicBoolean] = None,
+      signedIn: Either[Problems, AiRuntime.Login] = Right(AiRuntime.Login.Present(AiFailure.Reason("logged in")))
   ) extends PluginPlanReader.Source:
+    private val checks: AtomicInteger = AtomicInteger(0)
+    def logins: Int = checks.get()
+
+    def login(ref: ModelRef, request: AiRuntime.Login.Request): Either[Problems, AiRuntime.Login] =
+      val _ = checks.incrementAndGet()
+      signedIn
+
     private val counted: AtomicInteger = AtomicInteger(0)
     private val seen: AtomicReference[Vector[(String, String, Int, Long)]] = AtomicReference(Vector.empty)
     def count: Int = counted.get()

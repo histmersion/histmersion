@@ -28,6 +28,14 @@ trait AiRun extends SharedCapability:
     */
   def launch(launch: AiRun.Launch): Either[AiFailure, AiRun.Ran]
 
+  /** Runs the program as [[launch]] does, for a program that serves requests on standard input while it stays open: the
+    * input is written and held open, and the first line of output `answered` accepts ends the conversation, as does the
+    * program's exit or the `timeout`. The program and every process it started are then stopped and its input closed.
+    * The answering line is the last of the lines; a program stopped this way exits as killed, which is an answer, not a
+    * failure. A program that never answers overruns: [[AiFailure.Overran]].
+    */
+  def converse(launch: AiRun.Launch, answered: AiRun.Ran.Line -> Boolean): Either[AiFailure, AiRun.Ran]
+
 object AiRun:
   /** A file name in the step's scratch folder, one segment: `mcp.json`. */
   type File = File.T

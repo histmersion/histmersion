@@ -30,7 +30,29 @@ trait AiRuntime extends AiProvider:
     val _ = (request, run)
     Left(AiFailure.Unsupported(AiFailure.Reason("this runtime reads no plan")))
 
+  /** Whether the person is signed in to the plan this runtime reads and spends, checked before a plan is read: the
+    * program its `commands` grant names, started through `run`, or a file of the runtime's home looked up with
+    * `run.exists`, never read. The host asks before each read of a plan, at most once per its poll interval, and reads
+    * no plan while the login is missing. A login on an API key where the plan is wanted is missing. An answer the
+    * runtime cannot read is a `Left`, which the host shows as an unknown login. A runtime that checks no login answers
+    * `Unsupported`, the default.
+    */
+  def login(request: AiRuntime.Login.Request, run: AiRun^): Either[AiFailure, AiRuntime.Login] =
+    val _ = (request, run)
+    Left(AiFailure.Unsupported(AiFailure.Reason("this runtime checks no login")))
+
 object AiRuntime:
+  /** A runtime's login to the person's plan: present, with what the runtime said of it (`logged in (claude.ai, plan
+    * max)`), or missing, with why and what the person does about it, each a complete sentence.
+    */
+  enum Login derives CanEqual:
+    case Present(detail: AiFailure.Reason)
+    case Missing(reason: AiFailure.Reason)
+
+  object Login:
+    /** The seconds the check may take before its program is killed. */
+    final case class Request(timeout: Plugin.Failure.Seconds) derives CanEqual
+
   /** A plan as its runtime read it: each usage window, a refusal of ordinary use when the provider stated one, and the
     * plan's kind when it named one (`plus`, `prolite`).
     */

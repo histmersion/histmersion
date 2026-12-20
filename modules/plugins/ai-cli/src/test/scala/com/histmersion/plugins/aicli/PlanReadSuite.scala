@@ -72,7 +72,11 @@ final class PlanReadSuite extends FunSuite:
   test("codex: initialize, initialized, the read and nothing else, on the runs' CODEX_HOME, with no API key"):
     val record = ClaudeCodeKitSuite.Record.named("plan-codex")
     val trees = CliClientsSuite.generated("plan-codex")
+    val started = System.nanoTime()
     val read = record.codex(Vector(Answered(Captured)), trees)
+    val millis = (System.nanoTime() - started) / 1000000L
+    assertEquals(record.read("input"), "open\n")
+    assert(millis < 8000L, s"the app-server was stopped only after $millis ms")
     assertEquals(
       read.map(_.map(_.windows.map(shown).toSet)),
       Right(
@@ -101,9 +105,10 @@ final class PlanReadSuite extends FunSuite:
     assertEquals(read.map(_.map(_.refusal)), Right(Right(None)))
 
   test("codex: an app-server that answers no read, or answers it with an error, is a failure"):
-    val silent = ClaudeCodeKitSuite.Record
-      .named("plan-silent")
-      .codex(Vector("""{"jsonrpc":"2.0","id":1,"result":{}}"""), CliClientsSuite.generated("plan-silent"))
+    val exiting = ClaudeCodeKitSuite.Record.named("plan-silent")
+    exiting.wrote(name = "exits", text = "")
+    val silent =
+      exiting.codex(Vector("""{"jsonrpc":"2.0","id":1,"result":{}}"""), CliClientsSuite.generated("plan-silent"))
     assert(silent.exists(_.left.exists(_.toString.contains("without answering account/rateLimits/read"))), silent)
     val refused = ClaudeCodeKitSuite.Record
       .named("plan-error")
@@ -112,6 +117,50 @@ final class PlanReadSuite extends FunSuite:
         CliClientsSuite.generated("plan-error")
       )
     assert(refused.exists(_.left.exists(_.toString.contains("not signed in"))), refused)
+
+  test("claude: the login is `claude auth status`, with no API key and nothing on its input (master's claudeLogin)"):
+    val record = ClaudeCodeKitSuite.Record.named("login-plan")
+    val login = record.claudeLogin("""{"loggedIn":true,"authMethod":"claude.ai","subscriptionType":"max"}""")
+    assertEquals(
+      login,
+      Right(Right(AiRuntime.Login.Present(AiFailure.Reason("logged in (claude.ai, plan max)"))))
+    )
+    assertEquals(record.lines("args"), Vector("auth", "status"))
+    assertEquals(record.read("stdin"), "")
+    assertEquals(record.environment.get("ANTHROPIC_API_KEY"), Some("<unset>"))
+    assertEquals(record.environment.get("ANTHROPIC_AUTH_TOKEN"), Some("<unset>"))
+
+  test("claude: logged out, or on an API key where the plan is wanted, is a missing login; no JSON is unknown"):
+    val record = ClaudeCodeKitSuite.Record.named("login-missing")
+    assertEquals(
+      record.claudeLogin("""{"loggedIn":false}"""),
+      Right(Right(AiRuntime.Login.Missing(ClaudeLogin.notLoggedIn)))
+    )
+    assertEquals(
+      record.claudeLogin("""{"loggedIn":true,"authMethod":"api_key"}"""),
+      Right(
+        Right(
+          AiRuntime.Login.Missing(
+            AiFailure.Reason(
+              "logged in with an API key (api_key), not a Claude plan — log in with your Claude account, or set use-api-key"
+            )
+          )
+        )
+      )
+    )
+    val unreadable = record.claudeLogin("Not logged in")
+    assert(unreadable.exists(_.left.exists(_.toString.contains("did not answer JSON: Not logged in"))), unreadable)
+
+  test("codex: the login is a login file in the runs' Codex home, looked up and never read"):
+    val record = ClaudeCodeKitSuite.Record.named("login-codex")
+    val trees = CliClientsSuite.generated("login-codex")
+    trees.removed("codex/home/auth.json")
+    assertEquals(record.codexLogin(trees), Right(Right(AiRuntime.Login.Missing(CodexRuntime.noLogin))))
+    trees.wrote(name = "codex/home/auth.json", text = "{}")
+    assertEquals(
+      record.codexLogin(trees),
+      Right(Right(AiRuntime.Login.Present(AiFailure.Reason("the runs' Codex home has a login"))))
+    )
 
   test("law: a rate_limit_event's windows read back exactly as they were written"):
     val random = Random(20261220L)
@@ -246,6 +295,24 @@ object PlanReadSuite:
       trees: Option[String],
       home: String
   ): Either[Problems, Either[AiFailure, AiRuntime.Plan]] =
+    harnessed(plugin = plugin, block = block, trees = trees, home = home)((harness, runtimes) =>
+      harness.plan(Registry.Id.of(provider), request, runtimes)
+    )
+
+  private def loggedIn(
+      plugin: String,
+      provider: String,
+      block: String,
+      trees: Option[String],
+      home: String
+  ): Either[Problems, Either[AiFailure, AiRuntime.Login]] =
+    harnessed(plugin = plugin, block = block, trees = trees, home = home)((harness, runtimes) =>
+      harness.login(Registry.Id.of(provider), AiRuntime.Login.Request(Plugin.Failure.Seconds(10L)), runtimes)
+    )
+
+  private def harnessed[A](plugin: String, block: String, trees: Option[String], home: String)(
+      use: (PluginHarness, PluginHarness.Runtimes) => Either[Problems, A]
+  ): Either[Problems, A] =
     PluginHarness
       .run(
         Plugin.Info.Id.of(plugin),
@@ -260,9 +327,8 @@ object PlanReadSuite:
           CopyLimit(1048576L)
         )
       )(harness =>
-        harness.plan(
-          Registry.Id.of(provider),
-          request,
+        use(
+          harness,
           PluginHarness.Runtimes(
             trees.map(Text.root),
             Text.root(home),
@@ -273,6 +339,38 @@ object PlanReadSuite:
       .flatten
 
   extension (record: ClaudeCodeKitSuite.Record)
+    def claudeLogin(answer: String): Either[Problems, Either[AiFailure, AiRuntime.Login]] =
+      record.wrote(name = "stream.jsonl", text = answer)
+      loggedIn(
+        plugin = "ai-claude-code",
+        provider = "claude-code",
+        block = s"""histmersion.agents.providers.claude-code {
+           |  command = "${CliClientsSuite.wrapper(record)}"
+           |  config-dir = ""
+           |  extra-args = ""
+           |  use-api-key = false
+           |  allow-non-loopback = false
+           |  timeout-seconds = 10
+           |  disable-slash-commands = true
+           |}""".stripMargin,
+        trees = None,
+        home = record.path
+      )
+
+    def codexLogin(trees: ClaudeCodeKitSuite.Record): Either[Problems, Either[AiFailure, AiRuntime.Login]] =
+      loggedIn(
+        plugin = "ai-codex",
+        provider = "codex",
+        block = s"""histmersion.agents.providers.codex {
+           |  command = "${CliClientsSuite.wrapper(record, ClaudeCodeKitSuite.appServer)}"
+           |  home = ""
+           |  use-api-key = false
+           |  timeout-seconds = 10
+           |}""".stripMargin,
+        trees = Some(trees.path),
+        home = record.path
+      )
+
     def claude(stream: Vector[String]): Either[Problems, Either[AiFailure, AiRuntime.Plan]] =
       record.wrote(name = "stream.jsonl", text = stream.mkString("\n"))
       run(
@@ -305,7 +403,7 @@ object PlanReadSuite:
         plugin = "ai-codex",
         provider = "codex",
         block = s"""histmersion.agents.providers.codex {
-           |  command = "${CliClientsSuite.wrapper(record)}"
+           |  command = "${CliClientsSuite.wrapper(record, ClaudeCodeKitSuite.appServer)}"
            |  home = ""
            |  use-api-key = false
            |  timeout-seconds = 10

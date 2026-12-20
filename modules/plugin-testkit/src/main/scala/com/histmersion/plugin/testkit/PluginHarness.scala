@@ -288,6 +288,33 @@ final class PluginHarness private (
           .flatten
       case None => Left(NonEmptyVector.one(TestkitProblem.NoAi(provider)))
 
+  /** The login check of the command-line runtime the plugin registered as `provider`, as the server asks it before a
+    * plan read: through the host's guard, in a scratch folder of its own deleted afterwards, running the program its
+    * `commands` setting names through the site's processes, or looking a file of its home up.
+    */
+  def login(
+      provider: Registry.Id,
+      request: AiRuntime.Login.Request,
+      runtimes: PluginHarness.Runtimes
+  ): Either[Problems, Either[AiFailure, AiRuntime.Login]] =
+    set.ai.find(_.id == provider) match
+      case Some(contribution) =>
+        val trees = runtimes.trees
+          .flatMap(root => Files.existing(Location.AgentHomes, root).toOption)
+          .getOrElse(Files.inMemory(Location.AgentHomes))
+        GrantedAiRun
+          .lent(
+            grants.getOrElse(contribution.plugin, Grants.none),
+            blocks.getOrElse(contribution.plugin, PluginHarness.unset),
+            site.processes,
+            trees,
+            runtimes.home,
+            runtimes.bounds,
+            HeldHomes.none
+          )(run => guarded.ai(contribution).login(request, run))
+          .flatten
+      case None => Left(NonEmptyVector.one(TestkitProblem.NoAi(provider)))
+
   private def client(owner: Plugin.Info.Id): ApiHttp =
     val keyring = Keyring(owner)
     keyring.settle(set)

@@ -57,8 +57,12 @@ object CodexRateLimits:
       )
 
   def answer(lines: Vector[String]): Option[Json] =
-    lines
-      .map(_.trim)
+    lines.flatMap(answering).headOption
+
+  def answers(line: String): Boolean = answering(line).isDefined
+
+  private def answering(line: String): Option[Json] =
+    Option(line.trim)
       .filter(_.startsWith("{"))
-      .flatMap(line => Json.parse(line).toOption)
-      .find(message => ClaudeStream.field(message, "id").flatMap(_.asInt).contains(2))
+      .flatMap(text => Json.parse(text).toOption)
+      .filter(message => ClaudeStream.field(message, "id").flatMap(_.asInt).contains(2))

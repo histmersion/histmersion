@@ -31,6 +31,17 @@ final class SpiSurfaceSuite extends FunSuite:
     )
     assert(added.exists(_.startsWith("class 49 com/histmersion/plugin/api/AiRuntime$Plan$Window ")), added.take(5))
 
+  test("generation 23 keeps every signature of generation 22 and adds the held conversation and the login check"):
+    val earlier = SpiSurfaceSuite.recorded(Plugin.Spi(22))
+    val current = SpiSurfaceSuite.recorded(Plugin.Spi(23))
+    assertEquals(earlier.filterNot(current.toSet), Vector.empty)
+    val added = current.filterNot(earlier.toSet)
+    assert(added.exists(_.startsWith("method 1025 converse (Lcom/histmersion/plugin/api/AiRun$Launch;")), added.take(8))
+    assert(
+      added.exists(_.startsWith("method 1 login (Lcom/histmersion/plugin/api/AiRuntime$Login$Request;")),
+      added.take(8)
+    )
+
   test("the surface reader rejects an invalid classfile"):
     intercept[IllegalArgumentException](SpiSurface.of(Vector[Byte](0, 0, 0, 0)))
 

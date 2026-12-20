@@ -103,13 +103,17 @@ object ClaudeCodeKitSuite:
       .mount(Location.Scratch, Root("target/aicli-kit"))
       .fold(problems => throw IllegalStateException(problems.head.toString), identity)
 
-  def script: String =
+  def script: String = installed("fake-cli")
+
+  def appServer: String = installed("fake-app-server")
+
+  private def installed(name: String): String =
     val files = base
-    val source = Source.fromResource("aicli/fake-cli", loader)
+    val source = Source.fromResource(s"aicli/$name", loader)
     val text = try source.mkString
     finally source.close()
-    val _ = files.write(Key("fake-cli"), Content.utf8(text))
-    val path = Text.shown(files.path(Key("fake-cli")))
+    val _ = files.write(Text.key(name), Content.utf8(text))
+    val path = Text.shown(files.path(Text.key(name)))
     val _ = Processes
       .launching(Map(Tool("chmod") -> Run.Limits(Run.Time(5000L), Run.Output(4096), Run.Grace(500L))))
       .session(Tool("chmod"))(summon[ProcessSession].run(Vector(Argument("+x"), Text.argument(path))))
@@ -135,6 +139,9 @@ object ClaudeCodeKitSuite:
 
     def wrote(name: String, text: String): Unit =
       val _ = files.write(Text.key(name), Content.utf8(text))
+
+    def removed(name: String): Unit =
+      val _ = files.delete(Text.key(name))
 
     def environment: Map[String, String] =
       lines("env").flatMap { line =>
