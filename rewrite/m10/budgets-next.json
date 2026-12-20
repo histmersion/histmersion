@@ -1,0 +1,54 @@
+{
+ "fullSpeed": {
+  "figures": {
+   "firstRender": {
+    "fcpMs": 224,
+    "shellMs": 212,
+    "mapMs": null,
+    "markersMs": null,
+    "listMs": null,
+    "longTasks": 0,
+    "longTaskMs": 0,
+    "longTaskMax": 0
+   },
+   "memoryAfterLoad": {
+    "heapMB": 6.8,
+    "heapTotalMB": 7.5,
+    "nodes": 53,
+    "documents": 1,
+    "listeners": 20,
+    "layoutObjects": 27
+   }
+  },
+  "passed": [
+   "budgets: first render, map pan, timeline drag, hover cards, filter typing, article open"
+  ],
+  "failed": []
+ },
+ "throttled3x": {
+  "figures": {
+   "firstRender": {
+    "fcpMs": 172,
+    "shellMs": 180,
+    "mapMs": null,
+    "markersMs": null,
+    "listMs": null,
+    "longTasks": 0,
+    "longTaskMs": 0,
+    "longTaskMax": 0
+   },
+   "memoryAfterLoad": {
+    "heapMB": 6.8,
+    "heapTotalMB": 7.8,
+    "nodes": 53,
+    "documents": 1,
+    "listeners": 20,
+    "layoutObjects": 27
+   }
+  },
+  "passed": [
+   "budgets: first render, map pan, timeline drag, hover cards, filter typing, article open"
+  ],
+  "failed": []
+ }
+}
