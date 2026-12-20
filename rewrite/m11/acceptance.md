@@ -13,6 +13,8 @@ not proof that an installed next bundle works.
 | S1 native payload stage | met locally; verification recorded in §3 | CI executes the suite after the coordinator lands the separate workflow commit |
 | S2 native images/metadata/Sloth | JVM mechanics implemented; evidence in §8; native acceptance pending | native evidence comes from next's exact-head CI `native` job after the coordinator pushes this branch; record its URL, image identities and both self-check outputs; final M9 reachability remains pending |
 | S3 kit/relink/JVM | notYet; native relink evidence **CI-proved** only | ordered portable kit, checksums/manifest, fake failure matrix, JVM startup, CI native swap/rollback |
+| S2 native images/metadata/Sloth | notYet; native evidence **CI-proved** only | exact-head native job URLs, image identities, generated metadata, Sloth verification and self-check output |
+| S3 kit/relink/JVM | partial; JVM preflight proved locally; resolver integration blocked (§5); native relink **CI-proved** only | real kit assembly and JVM health; resolver storage boundary; native swap/rollback CI evidence |
 | S4 Maven repository/templates | notYet | next API/sources/platform/testkit artifacts; every kind built/tested/published by template check |
 | S5 installers/signing/provenance | mechanics met locally; verification recorded in §7 | coordinator runs Linux CI and the guarded local macOS LaunchAgent rehearsal; full bundle integration follows S3/S4/S6 |
 | S6 runtimes/complete assembly | mechanics implemented; release acceptance notYet (§8) | PostgreSQL cache access blocked locally; S2–S4 exact-head artifacts, CI relocation/offline proof and complete release archive/notices remain required |
@@ -728,3 +730,55 @@ S4's commit file groups, in landing order:
    this acceptance ledger and `rewrite/m11/plugin-repository.md`.
 3. **Check installed plugin templates in the required CI jobs**: `.github/workflows/next.yml` only.
 4. **Record the completed S4 checks and signing limitation**: this acceptance ledger only.
+## 5. S3 partial implementation and resolver blocker
+
+Enforcement commits `b25c4b15ff` (Produce portable relink kits from Runtime jars) and `696c955119` (Refuse kits
+without the resolver entry point) add `project/enforcement/RelinkKit.scala`, connect it from `PartExtras.scala`,
+and extract `nativeImageOptions` in `NativeImage.scala`. The producer requires Sloth, verifies its output,
+preserves Runtime jar order, emits portable metadata and complete checksums, and refuses resolver jars without
+an entry point. Its build definition compiled, but the complete producer is **not accepted** until it assembles
+and passes the real-kit suite. S2 still owns using the patched classpath for native-image commands.
+
+Implementation commit `5ced3a76a1` (Validate relink kits before starting JVM mode) changes `kit-common.sh`,
+`server-jvm.sh`, the JVM portion of `kit-scripts-test.sh`, and adds `test_jvm_preflight.py`. Startup checks complete
+checksum coverage, safe paths, regular files, classpath closure and the required JDK major before launching Java.
+It preserves classpath order and lets next's existing host discover providers, rather than calling master's
+removed `pluginTool`. The Bash 3.2 empty-array failure found by the retained suite is covered explicitly.
+
+| local check | result |
+|---|---|
+| `server/compile` before resolver implementation | passed; 429 s |
+| `test_jvm_preflight.py` | 15 passed, 0 failed, 0 skipped |
+| `kit-scripts-test.sh --jvm-only` | 7 passed, 0 failed, 0 skipped on stock Bash 3.2 |
+| S1 staging regression | 10 passed, 0 failed, 0 skipped |
+| Bash syntax / ShellCheck | passed for the launcher and shared helper |
+| format check | passed, including the failing format canary |
+| import conventions on the three resolver drafts | 3 inspected, 0 require changes |
+| resolver tests and kit assembly | blocked at resolver compilation; 97 diagnostics including E-FS, E-EXTERNAL and named-argument diagnostics |
+| `architecture/testOnly *` | failed at resolver compilation; 0 architecture tests ran; 307 s |
+| root `Test/compile` | failed at the same resolver compilation boundary; 274 s; producer build definition compiled successfully |
+| real-kit suite | setup refused: `assemble the real kit first: sbt --client server/relinkKit (SLOTH_JAR required)`; 0 tests ran |
+| real JVM HTTP startup and repeated-kit determinism | not run: no complete kit |
+| native image/relink | **CI-proved**, evidence pending; no local native-image invocation |
+
+An unfiltered retained `kit-scripts-test.sh` attempt exited 2 during its isolated GPG fixture setup, whose command
+redirects diagnostics. Its signing/TCC/install sections are not claimed proved. The scoped JVM run above avoids
+those unrelated sections and has no skips. The initial retained-suite fixture used system temporary space and
+removed only its own fixture on exit; the suite was corrected to use `target/` before final scoped verification.
+The unused `histmersion_m11_s3_test` database on port 55473 was dropped.
+
+`gitleaks git --log-opts="origin/next..HEAD"` passed on the implementation/enforcement commits (5 commits
+scanned, no leaks). The handoff repeats the scan after committing this evidence.
+
+The exact blocking diagnostics are `[E-FS] java.nio.file.Files.readAllLines touches the file system: files are
+reached through util.storage (rewrite/enforcement.md §5.6)` and `[E-EXTERNAL] java.lang.Throwable.getMessage shows
+outside text: a Fault is built only by the kernel's Faults (rewrite/design/kernel.md §4)`. The declared
+`plugin-resolver` part depends only on `console`, so those existing boundaries are unavailable. The owner has
+been asked directly whether the common brief's “No new edges or allow-list entries” permits a
+`plugin-resolver` to `util-storage-infra` edge in a separate enforcement commit. No exemption or compiler-plugin
+change was made. Resolver implementation drafts and the real-kit suite remain uncommitted pending that decision.
+The ordinary named-argument and nonempty-collection diagnostics also need fixing when integration resumes.
+
+No frozen master answer was recorded or changed: **0/0**. No migration §6 difference is proposed. The broader
+plan's native swap/rollback and complete M9 plugin closure remain pending; this partial implementation does not
+claim those behaviors. No push, local native build or live-install change was performed.

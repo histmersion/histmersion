@@ -21,6 +21,23 @@ This is M11 S1's payload stage. It is not yet a complete installable bundle: kit
 converter and generated third-party notices are the later slices in [the M11 plan](../../rewrite/m11/plan.md).
 The copied helper scripts' next-specific execution remains part of those slices.
 
+The JVM launcher now verifies the kit's complete checksum inventory and classpath before selecting a JDK of the
+kit's required major version. Set `HISTMERSION_JAVA_HOME` to select that JDK. It preserves the kit's classpath order
+and appends user plugin jars and their resolved dependencies for next's plugin host to discover.
+
+Run the isolated JVM checks without building or starting a native image:
+
+```bash
+python3 -m unittest discover -s scripts/bundle/tests -p 'test_jvm_preflight.py' -v
+/bin/bash scripts/bundle/tests/kit-scripts-test.sh --jvm-only
+```
+
+The `server/relinkKit` producer writes `target/kit` and requires the `SLOTH_JAR` environment variable to identify
+the Sloth CLI assembly. Its native arguments come from the same `nativeImageOptions` list as the native image
+command. Resolver integration currently blocks a complete kit and its relocated JVM health test; see
+[S3 acceptance](../../rewrite/m11/acceptance.md#5-s3-partial-implementation-and-resolver-blocker). Do not treat the
+fixture checks as proof of a working release or native relink.
+
 Run the isolated tests on the stock Bash and Python:
 
 ```bash
