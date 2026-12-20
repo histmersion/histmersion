@@ -65,6 +65,33 @@ hk_sha256_check() {
   else (cd "$1" && sha256sum -c --quiet "$2"); fi
 }
 
+hk_check_kit() {
+  local kit="$1" name list actual
+  [ -d "$kit" ] && [ ! -L "$kit" ] || return 1
+  [ -z "$(find "$kit" -type l -print)" ] || return 1
+  for name in kit.json SHA256SUMS classpath native-image.args main-class graalvm-version modules excludes tools/sloth.jar tools/SlothVerify.java tools/resolver/classpath; do
+    [ -f "$kit/$name" ] || return 1
+  done
+  awk 'NF != 2 || length($1) != 64 || $1 ~ /[^0-9a-f]/ || $2 ~ /[^A-Za-z0-9_+.\/-]/ || $2 ~ /^\// || $2 ~ /(^|\/)\.\.?($|\/)/ {exit 1}' "$kit/SHA256SUMS" || return 1
+  list="$(awk '{print $2}' "$kit/SHA256SUMS" | LC_ALL=C sort)"
+  [ -n "$list" ] && [ "$list" = "$(printf '%s\n' "$list" | uniq)" ] || return 1
+  actual="$(cd "$kit" && find . -type f ! -path ./SHA256SUMS | cut -c3- | LC_ALL=C sort)"
+  [ "$list" = "$actual" ] || return 1
+  hk_sha256_check "$kit" SHA256SUMS >/dev/null 2>&1 || return 1
+  [ -s "$kit/classpath" ] && [ -s "$kit/tools/resolver/classpath" ] || return 1
+  for name in classpath tools/resolver/classpath; do
+    awk '!/^[A-Za-z0-9_+.-]+\.jar$/ || seen[$0]++ {exit 1}' "$kit/$name" || return 1
+  done
+  while IFS= read -r name; do [ -f "$kit/lib/$name" ] || return 1; done < "$kit/classpath"
+  while IFS= read -r name; do [ -f "$kit/tools/resolver/$name" ] || return 1; done < "$kit/tools/resolver/classpath"
+  [ "$(LC_ALL=C sort "$kit/classpath")" = "$(cd "$kit/lib" && find . -type f | cut -c3- | LC_ALL=C sort)" ] || return 1
+  LC_ALL=C grep -Eq '^[0-9]+(\.[0-9]+)+$' "$kit/graalvm-version" || return 1
+  [ "$(wc -l < "$kit/graalvm-version" | tr -d ' ')" = 1 ] || return 1
+  LC_ALL=C grep -Eq '^com\.histmersion\.[A-Za-z0-9_.$]+$' "$kit/main-class" || return 1
+  [ "$(wc -l < "$kit/main-class" | tr -d ' ')" = 1 ] || return 1
+  [ -s "$kit/native-image.args" ] && ! LC_ALL=C grep -q '[/\\]' "$kit/native-image.args" || return 1
+}
+
 hk_jdk_version() {
   sed -n 's/^JAVA_VERSION="\([^"]*\)".*/\1/p' "$1/release" 2>/dev/null | head -1
 }

@@ -10,6 +10,7 @@ kit="$install/kit"
 plugins="$(hk_plugins_dir)"
 signing="$here/histmersion-signing"; [ -x "$signing" ] || signing="$here/signing.sh"
 [ -f "$kit/classpath" ] || hk_die 3 "no kit at $kit — JVM mode needs the bundle's kit/"
+hk_check_kit "$kit" || hk_die 3 "the kit is inconsistent or does not match SHA256SUMS — reinstall the bundle"
 version="$(cat "$kit/graalvm-version")"
 jh="$(hk_find_java "$version")" \
   || hk_die 3 "no JDK ${version%%.*} for JVM mode — run histmersion-toolchain install (or set HISTMERSION_JAVA_HOME)"
@@ -28,16 +29,12 @@ if [ "${#jars[@]}" -gt 0 ]; then
     hk_resolve "$jh" "$install" "$plugins/lib" "${jars[@]}" >&2 \
       || hk_die 3 "the plugins' dependencies could not be resolved (above) — histmersion plugin rebuild --jvm says why"
   fi
-  mkdir -p "$plugins/.jvm"
-  "$jh/bin/java" -cp "$kit/lib/*" com.histmersion.server.plugins.pluginTool plugin-set --lib "$plugins/lib" \
-    "$plugins/.jvm/plugin-set.jar" "$plugins/.jvm/plugin-set.json" jvm "$kit" "${jars[@]}" >/dev/null \
-    || hk_die 3 "could not describe the plugins in $plugins"
-  cp="$cp:$plugins/.jvm/plugin-set.jar"
   for j in "${jars[@]}"; do cp="$cp:$j"; done
   while IFS= read -r d; do cp="$cp:$d"; done < <(hk_plugin_deps "$plugins")
 fi
 
 export HISTMERSION_HOME="$install"
 export HISTMERSION_RUNTIME="${HISTMERSION_RUNTIME:-true}"
-# shellcheck disable=SC2086
-exec -a "$0" "$jh/bin/java" ${HISTMERSION_JVM_OPTS:-} -cp "$cp" "$(cat "$kit/main-class")" "$@"
+opts=()
+if [ -n "${HISTMERSION_JVM_OPTS:-}" ]; then read -r -a opts <<< "$HISTMERSION_JVM_OPTS"; fi
+exec -a "$0" "$jh/bin/java" ${opts[@]+"${opts[@]}"} -cp "$cp" "$(cat "$kit/main-class")" "$@"

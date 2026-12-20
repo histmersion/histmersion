@@ -3,7 +3,9 @@ set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 src="$here/.."
 
-tmp="$(mktemp -d)"
+mkdir -p "$src/../../target"
+tmp="$(mktemp -d "$src/../../target/kit-scripts.XXXXXX")"
+tmp="$(cd "$tmp" && pwd)"
 cleanup() {
   [ -n "${GNUPGHOME:-}" ] && gpgconf --homedir "$GNUPGHOME" --kill all >/dev/null 2>&1 || true
   rm -rf "$tmp"
@@ -30,15 +32,21 @@ install -m 0644 "$src/kit-common.sh" "$install/libexec/kit-common.sh"
 echo 25.0.5.0.3 > "$install/kit/graalvm-version"
 printf 'b.jar\na.jar\n' > "$install/kit/classpath"
 echo com.histmersion.server.histmersionServer > "$install/kit/main-class"
+printf '%s\n' '-J-Xmx10g' > "$install/kit/native-image.args"
+printf '{}\n' > "$install/kit/kit.json"
+touch "$install/kit/modules" "$install/kit/excludes"
+touch "$install/kit/lib/a.jar" "$install/kit/lib/b.jar" "$install/kit/tools/sloth.jar" "$install/kit/tools/SlothVerify.java"
+touch "$install/kit/tools/resolver/resolver.jar"
+echo resolver.jar > "$install/kit/tools/resolver/classpath"
+(cd "$install/kit" && find . -type f | LC_ALL=C sort | while IFS= read -r f; do shasum -a 256 "${f#./}"; done) > "$tmp/sums"
+cp "$tmp/sums" "$install/kit/SHA256SUMS"
 
 echo "server-jvm"
 jdk="$tmp/jdk"; mkdir -p "$jdk/bin"; echo 'JAVA_VERSION="25.0.2"' > "$jdk/release"
 cat > "$jdk/bin/java" <<'SH'
 #!/bin/bash
 case " $* " in
-  *"pluginTool plugin-set "*) set -- "$@"; while [ "$1" != plugin-set ]; do shift; done
-                              [ "$2" = --lib ] && shift 2
-                              echo jar > "$2"; echo '{"digest":"dd","mode":"jvm"}' > "$3"; echo dd; exit 0 ;;
+  *"pluginTool "*) exit 99 ;;
   # the resolver: one dependency, x-dep-1.0.jar, for any plugin set
   *"pluginResolver resolve "*) set -- "$@"; while [ "$1" != --lib ]; do shift; done
                                mkdir -p "$2"; echo dep > "$2/x-dep-1.0.jar"; echo x-dep-1.0.jar > "$2/classpath"
@@ -55,16 +63,22 @@ check "the bundle's runtime is found from HISTMERSION_HOME (the process is java)
   'grep -qx "HOME_ENV=$install" "$OUT" && grep -qx "RUNTIME=true" "$OUT"'
 mkdir -p "$HISTMERSION_DATA_DIR/plugins"; echo p > "$HISTMERSION_DATA_DIR/plugins/hello-0.1.0.jar"
 HISTMERSION_JAVA_HOME="$jdk" HISTMERSION_JVM_OPTS="-Xmx1g" "$install/bin/histmersion-server-jvm"
-check "with plugins: the plugin-set jar, then each plugin jar, then their dependencies, after the kit; JVM options first" \
-  'grep -qx "arg=$install/kit/lib/b.jar:$install/kit/lib/a.jar:$HISTMERSION_DATA_DIR/plugins/.jvm/plugin-set.jar:$HISTMERSION_DATA_DIR/plugins/hello-0.1.0.jar:$HISTMERSION_DATA_DIR/plugins/lib/x-dep-1.0.jar" "$OUT" && grep -qx "arg=-Xmx1g" "$OUT"'
+check "with plugins: plugin jars and dependencies follow the ordered kit; JVM options first" \
+  'grep -qx "arg=$install/kit/lib/b.jar:$install/kit/lib/a.jar:$HISTMERSION_DATA_DIR/plugins/hello-0.1.0.jar:$HISTMERSION_DATA_DIR/plugins/lib/x-dep-1.0.jar" "$OUT" && grep -qx "arg=-Xmx1g" "$OUT"'
 check "with plugins and no record of what lib/ was resolved from: resolved before the start" '[ "$(grep -c resolved "$OUT.resolver")" = 1 ]'
-check "the plugin-set record of this start is written" 'grep -q "\"mode\":\"jvm\"" "$HISTMERSION_DATA_DIR/plugins/.jvm/plugin-set.json"'
+check "plugin discovery belongs to next's host, without master's removed pluginTool" '[ ! -e "$HISTMERSION_DATA_DIR/plugins/.jvm/plugin-set.jar" ]'
 rc=0; HISTMERSION_JAVA_HOME="$tmp/none" "$install/bin/histmersion-server-jvm" > "$tmp/e.out" 2>&1 || rc=$?
 check "no JDK of the pinned major: exit 3, toolchain install named" '[ "$rc" = 3 ] && grep -q "histmersion-toolchain install" "$tmp/e.out"'
 mkdir -p "$HISTMERSION_DATA_DIR/signing"; echo SOMEKEY > "$HISTMERSION_DATA_DIR/signing/gpg-key"
 rc=0; HISTMERSION_JAVA_HOME="$jdk" HISTMERSION_GPG=false "$install/bin/histmersion-server-jvm" > "$tmp/e.out" 2>&1 || rc=$?
 check "provenance on and the directory unverified: the server does not start (exit 3)" '[ "$rc" = 3 ] && grep -q "signed manifest" "$tmp/e.out"'
 rm -rf "$HISTMERSION_DATA_DIR/signing" "$HISTMERSION_DATA_DIR/plugins"
+
+if [ "${1:-}" = --jvm-only ]; then
+  echo "$passed passed, $failed failed, $skipped skipped"
+  [ "$failed" -eq 0 ]
+  exit
+fi
 
 echo "toolchain"
 fake="$tmp/fake-graal/graalvm-community-25.5.5.0.3+1.1"
