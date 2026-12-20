@@ -10,7 +10,7 @@ and required CI; browser-only evidence waits for S2 (owner Q1).
 | slice | scope | state | evidence required before met |
 |---|---|---|---|
 | **S0** | capture of master's page | met (§2, §4) | restored copy named and counted; master's suite pass list; every scenario's requests and accessibility snapshots frozen and hashed in §2; screenshots for the docs; master's budget figures (full speed, CPU ×3) |
-| **S1** | windows and the hash state | in progress (§5) | `Hashed` and window-model laws; jsdom suites of the view; the task bar outside the timeline; the hash reopens the windows; S0's window scenarios replayed (after S2) |
+| **S1** | windows and the hash state | built on `m10-s1` (§5); browser replay notYet (S2) | `Hashed` and window-model laws; jsdom suites of the view; the task bar outside the timeline; the hash reopens the windows; S0's window scenarios replayed (after S2) |
 | **S2** | browser harness and budgets | in review (§7) | the replay runner and budgets on next; CI job beside the merge base |
 | **S3** | map and base maps | notYet | facade without casts; styles, tone, labels, regions, shapes, motion; scenarios and frame budgets |
 | **S4** | point layers and legend | notYet | canvas layers with DOM proxies, tiles, undated hidden in period views (law), legend, media, graph; hover budget |
@@ -97,7 +97,7 @@ test passed in that run.
 | `key` · `about` · `runs` · `run:{id}` · `models` | S1 (keys, About), S10 | keys but `run:{id}`: S1 (no run id on the wire before M9 S7) |
 | `approvals` · `goals` · `goal:{slug}` · `merge` | S1 (keys), S6, S8, S10 | keys: S1 |
 | `managers` · `manager:{id}` | S1 (`managers`), S10 | `manager:{id}` waits on M9 S11's id |
-| move, resize, minimise to a task bar (bug #96), restored from the hash | S1 | S1 |
+| move, resize, minimise to a task bar (bug #96), restored from the hash | S1 | built (§5); browser replay notYet |
 
 ### 3.3 Explore
 
@@ -201,7 +201,39 @@ master's.
 
 ## 5. S1: windows and the hash state (branch `m10-s1`)
 
-Recorded with the slice's commits.
+Built (jsdom evidence; the browser replays of S0's window scenarios wait for S2):
+
+- `web-kernel` `route.Hashed[S]` (one hash function per type, beside `Addressed`: entries in, entries out, the
+  fragment written with `encodeURIComponent` and read back with `+` as a space, as master's links wrote it) and
+  `route.HashState[S]` (the state read from the address, a change written with `replaceState`, read back on
+  `hashchange` and `popstate`); `Router.go` keeps the fragment when it changes the page, so windows survive a move
+  between Explore, Library, Research and Settings.
+- `web.windows`: `WindowKey` with master's wire forms (`source:{ck}`, `article:{slug}`, `graph:{ck}`, `edit:{ck}`,
+  `goal:{slug}`, `jobs`, `upload`, `acquire`, `tasks`, `log`, `key`, `about`, `runs`, `models`, `approvals`, `goals`,
+  `merge`, `managers`; subjects read and written through `boundary-dom`'s `DomValue`); `UiState` with `open` and its
+  `Hashed`; `Windows`, the pure window model (open, focus, close, minimise, restore, move, resize, a new viewport,
+  reconcile with the address; a total order by rank; frames kept inside the work area at no less than 300 × 200);
+  `Desk`, its Laminar view (title bar drag, resize handle, minimise and close buttons, Escape closes the uppermost
+  window outside a text field, the place written as unitless custom properties `--win-left`, `--win-top`,
+  `--win-width`, `--win-height`, `--win-layer` the stylesheet turns into pixels) and the task bar of minimised
+  windows.
+- Bug #96 (the task bar covered the timeline): the task bar is the shell grid's own last row, hidden when empty,
+  never a fixed overlay, so the main area (and the timeline at its foot, S5) ends above it.
+- The shell: an About button opens the About window (the session, permissions and health the About page shows);
+  every other window opens with "This window is not built yet." until its slice. Windows are hidden behind the key
+  gate.
+- Not in S1: `run:{id}` and `manager:{id}` (no id on the wire before M9 S7 and S11; their slice adds the cases),
+  window contents (S6–S10), the phone and tablet window layouts (S11), the "open in a new tab" link (with the item
+  pages, S9), the window's own retitling once its item is loaded (with the contents).
+
+Tests: `web-kernel` 21 (7 suites; new `HashedLawSuite` 4 with 300 generated cases per law, `HashStateSuite` 3);
+`web` 25 (6 suites; new `WindowsLawSuite` 8, `WindowKeySuite` 4, `UiStateLawSuite` 2, `DeskSuite` 5). Laws: hash
+round-trip and idempotent rewrite over Unicode, reserved characters and astral-plane text; every window once, ranks
+total and below the top, frames inside the area after any sequence of operations; open idempotent and on top; close
+the inverse of a fresh open; minimise then restore the identity on keys and frames; reconcile opens exactly the
+address's windows, in its order from nothing, and is idempotent; gestures follow the pointer from the gesture's start
+and stop at the minimum size. `architecture/testOnly *` 13 passed; root `Test/compile` passed; format and import
+conventions clean.
 
 ## 6. Owner questions
 
