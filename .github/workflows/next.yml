@@ -34,6 +34,10 @@ jobs:
         run: scripts/enforcement/tests/integrity-test.sh
       - name: the agent hook refuses edits of the owner's files and allows a lane's enforcement changes
         run: scripts/enforcement/tests/hook-test.sh
+      - name: stage native artifacts without building or running them
+        run: |
+          /bin/bash -n scripts/bundle/stage-native.sh
+          python3 -m unittest discover -s scripts/bundle/tests -p 'test_stage_native.py' -v
 
   build-suites:
     name: build (${{ matrix.suites }} suites)
