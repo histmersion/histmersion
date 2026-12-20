@@ -110,6 +110,7 @@ import domain.automation.models.{
   ModelSettings,
   PlanRefresh,
   PluginModelClients,
+  PluginPlanReader,
   ReservingClients,
   Spending
 }
@@ -1123,14 +1124,17 @@ final class Composition(
     RegisteredGazetteers(plugins, pluginGuard, pluginHttp, gazetteer, gazetteerSettings.batch)
   lazy val eventCatalogues: CatalogueProviderHandlers = CatalogueProviderHandlers(plugins, pluginGuard, authorizer)
   lazy val admissions: Admissions = modelAdmissions.getOrElse(Admissions.of(Vector.empty, Vector.empty))
+  lazy val pluginModels: PluginModelClients =
+    PluginModelClients(plugins, pluginGuard, pluginHttp, modelListening, modelRuntimes)
   lazy val models: ReservingClients =
-    val clients = PluginModelClients(plugins, pluginGuard, pluginHttp, modelListening, modelRuntimes)
     modelSpending match
-      case Some(spending) => ReservingClients(clients, admissions, spending.settings, None, clock)
-      case None           => ReservingClients(clients, admissions, ReservingClients.Settings.unconfigured, None, clock)
+      case Some(spending) => ReservingClients(pluginModels, admissions, spending.settings, None, clock)
+      case None           =>
+        ReservingClients(pluginModels, admissions, ReservingClients.Settings.unconfigured, None, clock)
   lazy val modelHandlers: Handlers[ModelOperations] = modelSpending match
     case Some(spending) =>
-      val plans = PlanRefresh(spending.pools, PlanRefresh.Reader.none, spending.plans, clock)
+      val reader = PluginPlanReader(pluginModels, spending.probe, spending.plans, clock)
+      val plans = PlanRefresh(spending.pools, reader, spending.plans, clock)
       val picker = ModelPicker(models, spending.settings, admissions, plans, clock)
       ModelHandlers(
         ModelControllers(spending.saved, spending.defaults, picker, spending.pools, plans, spending.plans, clock),
@@ -1718,6 +1722,22 @@ object Composition:
       )(building =>
         PlanConfig
           .settings(building.config.resolved)
+          .left
+          .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.agents.quota"))))
+      )(using Hot.Release.nothing, outbound)
+      .map(hot => Live.of(graph, hot))
+
+  def planProbe(
+      graph: Graph[Layers, Http^{}]
+  )(using outbound: Http^): Either[Problems, Live[PlanRefresh.Probe]] =
+    graph
+      .node[PlanRefresh.Probe](
+        Plan.Name("agents.plans.probe"),
+        Vector.empty,
+        Vector(Plan.Key("histmersion.agents.quota"), Plan.Key("histmersion.agents.doctor-timeout-seconds"))
+      )(building =>
+        PlanConfig
+          .probe(building.config.resolved)
           .left
           .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.agents.quota"))))
       )(using Hot.Release.nothing, outbound)

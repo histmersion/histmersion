@@ -559,10 +559,12 @@ object Serving:
                     spendingSettings <- Composition.spendingSettings(graph)
                     modelDefaults <- Composition.modelDefaults(graph)
                     planSettings <- Composition.planSettings(graph)
+                    planProbe <- Composition.planProbe(graph)
                     modelSpending = ModelSpending(
                       spendingSettings,
                       modelDefaults,
                       planSettings,
+                      planProbe,
                       ModelSettingsService(opened.transactor, PostgresModelSettingsRepository()),
                       PlanPoolService(opened.transactor, PostgresPlanPoolRepository()),
                       PostgresSpendHistory(),

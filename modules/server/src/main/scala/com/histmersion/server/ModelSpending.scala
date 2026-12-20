@@ -22,6 +22,7 @@ final class ModelSpending(
     budgets: Live[SpendingConfig.Read],
     val defaults: Live[ModelSettings.Defaults],
     val plans: Live[PlanRefresh.Settings],
+    val probe: Live[PlanRefresh.Probe],
     val saved: ModelSettingsService,
     val pools: PlanPoolService,
     history: Spending.History,
