@@ -1,8 +1,12 @@
 package com.histmersion
 package web.windows
 
+import api.kernel.time.Year
 import api.library.Citekey
+import api.library.search.Search
 import api.research.articles.Slug
+import web.explore.Filter
+import web.explore.results.Sidebar
 import web.kernel.route.Hashed
 
 import munit.FunSuite
@@ -24,7 +28,29 @@ final class UiStateLawSuite extends FunSuite:
     WindowKey.Graph(Citekey("x:y"))
   )
 
-  private val state: Gen[UiState] = Gen.listOf(key).map(keys => UiState(keys.toVector))
+  private val chip: Gen[Filter.Chip] = Gen.oneOf(
+    Filter.Chip.Tag(Search.Tag("bronze")),
+    Filter.Chip.Author(Search.Author("Cline")),
+    Filter.Chip.Place(Search.Place("Ugarit & Emar"))
+  )
+
+  private val state: Gen[UiState] =
+    for
+      keys <- Gen.listOf(key)
+      first <- Gen.option(chip)
+      second <- Gen.option(chip)
+      tab <- Gen.oneOf(Sidebar.Tab.values.toVector)
+      from <- Gen.option(Gen.oneOf(Year(-1300L), Year(-1L), Year(1L)))
+    yield UiState.none
+      .showing(keys.toVector)
+      .choosing(tab)
+      .filtered(filter =>
+        Vector(first, second).flatten
+          .map(added => (shown: Filter) => shown.adding(added))
+          .reduceOption(_ andThen _)
+          .fold(filter)(_(filter))
+          .during(start = from, end = None)
+      )
 
   test("the open windows read back from the address, in order, each once"):
     holds(Prop.forAll(state) { state =>
@@ -32,8 +58,14 @@ final class UiStateLawSuite extends FunSuite:
       hashed.state(Hashed.entries(fragment)) == state.showing(state.open)
     })
 
+  test("the filter and the results tab share the address with the windows and read back unchanged"):
+    holds(Prop.forAll(state) { state =>
+      val read = hashed.state(Hashed.entries(Hashed.fragment(hashed.entries(state))))
+      read.filter == state.filter && read.tab == state.tab
+    })
+
   test("entries that name no window, and other keys, are dropped"):
     assertEquals(
-      hashed.state(Hashed.entries("#open=about&open=nothing&tag=x&open=source%3Asmith2001&open=about")),
-      UiState(Vector(WindowKey.About, WindowKey.Source(Citekey("smith2001"))))
+      hashed.state(Hashed.entries("#open=about&open=nothing&zzz=x&open=source%3Asmith2001&open=about&tab=maps")),
+      UiState.none.showing(Vector(WindowKey.About, WindowKey.Source(Citekey("smith2001"))))
     )

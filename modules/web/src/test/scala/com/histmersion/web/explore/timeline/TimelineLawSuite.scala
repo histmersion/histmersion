@@ -1,0 +1,163 @@
+package com.histmersion
+package web.explore.timeline
+
+import api.kernel.time.Year
+import api.library.search.Histogram
+import api.settings.instance.UiConfig
+import web.explore.Filter
+import web.windows.Px
+
+import munit.FunSuite
+import org.scalacheck.{Gen, Prop, Test}
+
+import scala.math.floorMod
+
+final class TimelineLawSuite extends FunSuite:
+  private def holds(property: Prop): Unit =
+    val result = Test.check(Test.Parameters.default.withMinSuccessfulTests(300), property)
+    assert(result.passed, result.status.toString)
+
+  private val time =
+    UiConfig.Time(min = Year(-12000L), max = Year(2026L), defaultFrom = Year(-3500L), defaultTo = Year(-500L))
+  private val limits = Interval.Limits.configured(time)
+
+  private def year(number: Long): Year = Filter.present[Year](number.toString).getOrElse(Year(1L))
+
+  private def count(number: Int): Histogram.Count =
+    Filter.present[Histogram.Count](number.toString).getOrElse(Histogram.Count(0))
+
+  private def slots(number: Int): Slots =
+    Slots.configured(Filter.present[UiConfig.Limit](number.toString).getOrElse(UiConfig.Limit(1)))
+
+  private val historical: Gen[Long] = Gen.choose(-12000L, 2026L).filter(_ != 0L)
+
+  private val interval: Gen[Interval] =
+    for
+      one <- historical
+      other <- historical
+    yield Interval.of(from = Some(year(one)), to = Some(year(other)), fallback = time, limits = limits)
+
+  private val fraction: Gen[Fraction] =
+    Gen.choose(0, 1000).map(part => Fraction.of(part = Px.of(part.toDouble), whole = Px.of(1000.0)))
+
+  private def inside(shown: Interval): Boolean =
+    !shown.start.before(limits.start) && !limits.end.before(shown.end) && shown.length.positive
+
+  test("astronomical and historical years are a bijection with no year 0 (bug #153)"):
+    holds(Prop.forAll(historical) { number =>
+      val shown = year(number)
+      Astronomical.of(shown).historical == shown && Astronomical.of(shown).historical != Year(0L)
+    })
+
+  test("the conversion keeps the order of years, and 1 BCE is next to 1 CE"):
+    holds(Prop.forAll(historical, historical) { (one, other) =>
+      Astronomical.of(year(one)).before(Astronomical.of(year(other))) == (one < other)
+    })
+    assertEquals(Astronomical.of(Year(-1L)).until(Astronomical.of(Year(1L))), Astronomical.Length.one)
+    assertEquals(Astronomical.of(Year(0L)), Astronomical.of(Year(1L)))
+
+  test("a span across year 0 counts the years that exist"):
+    val shown = Interval.of(from = Some(Year(-2L)), to = Some(Year(2L)), fallback = time, limits = limits)
+    assertEquals(shown.from, Year(-2L))
+    assertEquals(shown.to, Year(2L))
+    assertEquals(Timeline.label(shown), "2 BCE – 2 CE")
+    assertEquals(shown.start.until(shown.end), Astronomical.Length.one.scaled(4.0))
+
+  test("the bucket width is round and never asks for more buckets than allowed"):
+    holds(Prop.forAll(interval, Gen.choose(1, 3000), Gen.choose(2, 3000)) { (shown, room, most) =>
+      val width =
+        Astronomical.Length.bucket(first = shown.start, last = shown.last, slots = slots(room), most = slots(most))
+      Astronomical.Length.isRound(width) &&
+      Astronomical.bucketsHeld(first = shown.start, last = shown.last, width = width) <= most.toLong
+    })
+
+  test("more room never gives wider buckets"):
+    holds(Prop.forAll(interval, Gen.choose(1, 1500), Gen.choose(1, 1500), Gen.choose(2, 3000)) {
+      (shown, one, other, most) =>
+        val narrow = Astronomical.Length.bucket(
+          first = shown.start,
+          last = shown.last,
+          slots = slots(one.min(other)),
+          most = slots(most)
+        )
+        val wide = Astronomical.Length.bucket(
+          first = shown.start,
+          last = shown.last,
+          slots = slots(one.max(other)),
+          most = slots(most)
+        )
+        summon[Ordering[Astronomical.Length]].lteq(wide, narrow)
+    })
+
+  test("the page counts buckets as the server does"):
+    val shown = Interval.of(from = Some(Year(-3500L)), to = Some(Year(-500L)), fallback = time, limits = limits)
+    val hundred = Astronomical.Length.one.scaled(100.0)
+    assertEquals(Astronomical.bucketsHeld(first = shown.start, last = shown.last, width = hundred), 31L)
+    val across = Interval.of(from = Some(Year(-150L)), to = Some(Year(150L)), fallback = time, limits = limits)
+    assertEquals(Astronomical.bucketsHeld(first = across.start, last = across.last, width = hundred), 4L)
+
+  private def served(low: Long, high: Long, width: Long): Vector[Histogram.Bucket] =
+    val first = low - floorMod(low, width)
+    Vector
+      .iterate(first, ((high - first) / width + 1).toInt)(_ + width)
+      .zipWithIndex
+      .map((start, index) =>
+        Histogram.Bucket(start = year(start), end = year(start + width - 1), count = count(index % 7))
+      )
+
+  test("bars cover the span edge to edge, in order, without gaps or overlaps"):
+    holds(Prop.forAll(historical, historical, Gen.oneOf(1L, 2L, 5L, 10L, 100L, 1000L)) { (one, other, width) =>
+      val low = one.min(other)
+      val high = one.max(other)
+      val shown = Interval.of(from = Some(year(low)), to = Some(year(high)), fallback = time, limits = limits)
+      val bars = Bar.of(shown, served(low = low, high = high, width = width))
+      val touching = bars.zip(bars.drop(1)).forall((left, right) => left.right == right.left)
+      val ordered =
+        bars.forall(bar => Fraction.none <= bar.left && bar.left <= bar.right && bar.right <= Fraction.whole)
+      bars.headOption.forall(_.left == Fraction.none) && bars.lastOption.forall(_.right == Fraction.whole) &&
+      touching && ordered && bars.forall(bar => bar.height <= Fraction.whole)
+    })
+
+  test("the pointer finds the bar under it"):
+    val shown = Interval.of(from = Some(Year(-100L)), to = Some(Year(99L)), fallback = time, limits = limits)
+    val bars = Bar.of(shown, served(low = -100L, high = 99L, width = 100L))
+    assertEquals(bars.size, 2)
+    assertEquals(Bar.under(bars, Fraction.none).map(_.bucket.start), Some(Year(-100L)))
+    assertEquals(bars.lift(1).flatMap(second => Bar.under(bars, second.left)).map(_.bucket.start), Some(Year(0L)))
+    assertEquals(Bar.under(bars, Fraction.whole), None)
+
+  test("every gesture keeps the span inside the limits and at least a year long"):
+    def moved(shown: Interval, gesture: (Int, Fraction, Fraction)): Interval =
+      val (kind, one, other) = gesture
+      kind match
+        case 0 => shown.panned(by = one, limits = limits)
+        case 1 => shown.panned(by = Fraction.none - one, limits = limits)
+        case 2 => shown.zoomed(zoom = Interval.Zoom.In, anchor = one, limits = limits)
+        case 3 => shown.zoomed(zoom = Interval.Zoom.Out, anchor = one, limits = limits)
+        case 4 => shown.selected(one = one, other = other, limits = limits)
+        case 5 => shown.centred(on = limits.whole.at(one), limits = limits)
+        case _ => shown.stepped(shown.length, limits).getOrElse(shown)
+    val gesture = Gen.zip(Gen.choose(0, 6), fraction, fraction)
+    holds(Prop.forAll(interval, Gen.listOf(gesture)) { (start, gestures) =>
+      gestures.scanLeft(start)(moved).forall(inside)
+    })
+
+  test("panning keeps the length, and zooming out then in restores it"):
+    holds(Prop.forAll(interval, fraction, fraction) { (shown, by, at) =>
+      val roomy = summon[Ordering[Astronomical.Length]]
+        .lteq(shown.length.scaled(2.0), limits.start.until(limits.end))
+      shown.panned(by = by, limits = limits).length == shown.length &&
+      (!roomy || shown
+        .zoomed(zoom = Interval.Zoom.Out, anchor = at, limits = limits)
+        .zoomed(zoom = Interval.Zoom.In, anchor = at, limits = limits)
+        .length == shown.length)
+    })
+
+  test("a span written to the filter reads back as the same span"):
+    holds(Prop.forAll(interval) { shown =>
+      Interval.of(from = Some(shown.from), to = Some(shown.to), fallback = time, limits = limits) == shown
+    })
+
+  test("playing stops at the end of time"):
+    val last = Interval.of(from = Some(Year(2000L)), to = Some(Year(2026L)), fallback = time, limits = limits)
+    assertEquals(last.stepped(last.length, limits), None)

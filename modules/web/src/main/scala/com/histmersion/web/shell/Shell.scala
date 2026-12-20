@@ -6,6 +6,7 @@ import api.kernel.problem.Error
 import api.kernel.style.Class
 import api.settings.instance.{Health, Info, InstanceOperations, Session}
 import kernel.boundary.dom.DomValue
+import web.explore.Explore
 import web.kernel.entitlement.{Allowed, Entitlements}
 import web.kernel.markup.Classes
 import web.kernel.request.{Fetcher, Loaded, PageBuild, Request}
@@ -26,6 +27,8 @@ final class Shell(router: Router[Route], hash: HashState[UiState], transport: Fe
   private val gate: KeyGate = KeyGate(transport)
 
   private val desk: Desk = Desk(hash, windowContent)
+
+  private val explore: Explore = Explore(hash, desk.open, transport)
 
   private val entitlements: Signal[Entitlements] =
     sessionSeen.signal.map(_.shown.fold(Entitlements.none)(Shell.entitlements))
@@ -105,8 +108,9 @@ final class Shell(router: Router[Route], hash: HashState[UiState], transport: Fe
     )
 
   private def page(route: Route): HtmlElement = route match
-    case Route.Settings(SettingsSection.About)                                                  => about
-    case Route.Explore | Route.Library(_) | Route.Research(_) | Route.Settings(_) | Route.Setup => placeholder(route)
+    case Route.Settings(SettingsSection.About) => about
+    case Route.Explore                         => div(child <-- entitlements.map(explore.element))
+    case Route.Library(_) | Route.Research(_) | Route.Settings(_) | Route.Setup => placeholder(route)
 
   private def placeholder(route: Route): HtmlElement =
     sectionTag(
