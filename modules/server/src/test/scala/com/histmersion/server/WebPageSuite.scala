@@ -82,6 +82,10 @@ final class WebPageSuite extends FunSuite:
       Vector("http://tiles.example:8080")
     )
     assertEquals(WebPage.TileOrigins.of("/api/basemap/vector/{z}/{x}/{y}").origins, Vector.empty)
+    assertEquals(
+      WebPage.TileOrigins.of("https://tiles.example/{z}/{x}/{y}", "https://tiles.example/hot/{z}/{x}/{y}").origins,
+      Vector("https://tiles.example")
+    )
     assertEquals(WebPage.TileOrigins.of("https://evil.example; script-src *").origins, Vector.empty)
     assertEquals(WebPage.TileOrigins.of("javascript:alert(1)").origins, Vector.empty)
     assert(WebPage.mapPolicy(WebPageSuite.tiles).contains("connect-src 'self' https://a.tile.openstreetmap.org"))

@@ -1701,7 +1701,10 @@ object Serving:
                                           loader,
                                           build,
                                           composition.authentication,
-                                          WebPage.TileOrigins.of(composition.page.tiles.shown)
+                                          WebPage.TileOrigins.of(
+                                            composition.page.tiles.shown,
+                                            composition.page.tilesMuted.shown
+                                          )
                                         ).endpoints
                                     val binding = summon[Scope].lendingWith(composition)(
                                       NettySyncServer(

@@ -106,15 +106,17 @@ object WebPage:
     private val hostAndPort: Regex =
       "(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\\.)*[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?::[0-9]{1,5})?".r
 
-    def of(template: String): TileOrigins =
+    def of(templates: String*): TileOrigins = TileOrigins(templates.toVector.flatMap(origins).distinct)
+
+    private def origins(template: String): Vector[String] =
       val lowered = template.trim.toLowerCase(Locale.ROOT)
-      TileOrigins(Vector("https", "http").find(scheme => lowered.startsWith(s"$scheme://")).toVector.flatMap { scheme =>
+      Vector("https", "http").find(scheme => lowered.startsWith(s"$scheme://")).toVector.flatMap { scheme =>
         val authority = lowered.drop(scheme.length + 3).takeWhile(char => char != '/' && char != '?' && char != '#')
         val hosts =
           if authority.contains("{s}") then Vector("a", "b", "c").map(server => authority.replace("{s}", server))
           else Vector(authority)
         hosts.filter(hostAndPort.matches).map(host => s"$scheme://$host")
-      })
+      }
 
   def mapPolicy(tiles: TileOrigins): String =
     val remote = tiles.origins.map(origin => s" $origin").mkString
