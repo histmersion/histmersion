@@ -32,6 +32,26 @@ object ModelStep:
 
   final case class Grant(server: Server, url: Url, token: Token) derives CanEqual
 
+  type Retries = Retries.T
+  object Retries extends Newtype[Int, Pure]
+
+  type Chars = Chars.T
+  object Chars extends Newtype[Int, Pure]
+
+  final case class Limits(
+      maxIterations: ToolLoop.Iteration,
+      maxTokens: ToolLoop.MaxTokens,
+      retries: Retries,
+      answerChars: Chars
+  ) derives CanEqual:
+    def probe: Limits =
+      Limits(
+        ToolLoop.Iteration.atMost(maxIterations, 3),
+        ToolLoop.MaxTokens.of(ToolLoop.MaxTokens.tokens(maxTokens).min(512L).toInt),
+        retries,
+        answerChars
+      )
+
   final case class Request(
       system: ToolLoop.System,
       prompt: Message.Text,

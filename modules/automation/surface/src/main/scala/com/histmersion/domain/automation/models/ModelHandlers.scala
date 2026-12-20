@@ -7,7 +7,8 @@ import domain.kernel.problem.Problems
 import operations.grant.{Authorizer, Grant}
 import operations.registry.{Caller, Handlers}
 
-final class ModelHandlers(controllers: ModelControllers, authorizer: Authorizer) extends Handlers[ModelOperations]:
+final class ModelHandlers(controllers: ModelControllers, providers: ProviderControllers, authorizer: Authorizer)
+    extends Handlers[ModelOperations]:
   def answer[I, O](operation: ModelOperations[I, O], input: I, principal: Principal): Either[Problems, O] =
     answerFrom(operation, input, Caller.direct(principal))
 
@@ -32,3 +33,7 @@ final class ModelHandlers(controllers: ModelControllers, authorizer: Authorizer)
         authorizer.lend(Grant.SettingsWrite, principal)(controllers.setFallthrough(input._1, input._2)).flatten
       case ModelOperations.Refresh =>
         authorizer.lend(Grant.SettingsWrite, principal)(controllers.refreshed(input)).flatten
+      case ModelOperations.Doctor =>
+        authorizer.lend(Grant.SettingsRead, principal)(providers.doctor(input)).flatten
+      case ModelOperations.Probe =>
+        authorizer.lend(Grant.SettingsWrite, principal)(providers.probe(input)).flatten

@@ -12,6 +12,7 @@ import domain.automation.models.{
   ModelPicker,
   ModelWording,
   PlanRefresh,
+  ProviderControllers,
   Spending,
   ToolLoop
 }
@@ -141,6 +142,7 @@ final class ServerAnswers extends Answers:
     case picked: ModelPicker.Problem          => ModelWording.spending(picked)
     case refreshed: PlanRefresh.Problem       => ModelWording.refresh(refreshed)
     case asked: ModelControllers.Problem      => ModelWording.controllers(asked)
+    case probed: ProviderControllers.Problem  => ModelWording.providers(probed)
     case answer: ToolLoop.Problem             => ModelWording.undecoded(answer)
     case target: ImportTarget.Problem         => ImportWording.target(target)
     case job: MediaJobRunner.Problem          => ImportWording.job(job)
