@@ -33,7 +33,7 @@ final class ResearchViewSuite extends FunSuite:
     "narrowMaxWidthPx":600,"narrowMaxHeightPx":500,"tabletMaxWidthPx":900,
     "events":{"localFadeSeconds":10,"regionalFadeSeconds":20,"mapLimit":100,"outlineToleranceDeg":0.1},
     "mapTiles":{"maxZoom":14,"playbackBucketSeconds":1},"countersPollSeconds":30,"jobPollMs":1000,
-    "keyRequired":false,"tilesTone":"readable","docsUrl":"/docs","doiResolver":"https://doi.org/",
+    "keyRequired":false,"tilesTone":"readable","docsUrl":"/docs","doiResolver":"https://resolver.example/doi/",
     "mapStart":{"mode":"place","lat":0,"lon":0,"zoom":4,"label":"Start"},
     "setupDue":false,"buildId":"test"
   }""")
@@ -70,7 +70,7 @@ final class ResearchViewSuite extends FunSuite:
   private def mounted(
       fragment: String,
       build: (HashState[UiState], Research) => HtmlElement,
-      answer: Call => Fetcher.Answer
+      answer: Call -> Fetcher.Answer
   )(check: (Element, HashState[UiState]) => Unit): Unit =
     window.history.replaceState(undefined, "", s"/research/backlog#$fragment")
     val hash = HashState[UiState]
@@ -96,16 +96,23 @@ final class ResearchViewSuite extends FunSuite:
       case Some(button: HTMLElement) => button.click()
       case _                         => fail(s"no button $label in ${container.textContent}")
 
+  private def enter(container: Element, label: String, text: String): Unit =
+    container.querySelector(s"input[aria-label='$label']") match
+      case field: HTMLInputElement =>
+        field.value = text
+        val _ = field.dispatchEvent(new Event("input"))
+      case _ => fail(s"no field $label")
+
   private def queuePage(
       hash: HashState[UiState],
       links: Research,
       held: Entitlements,
-      answer: Call => Fetcher.Answer
+      answer: Call -> Fetcher.Answer
   ): HtmlElement =
     Lists(hash, links, Fetcher.scripted(call => answer(call)), settings, held).element(ListState.Kind.Tasks)
 
   test("More appends rows without replacing their DOM; readers get item links and no writes"):
-    val answer: Call => Fetcher.Answer =
+    val answer: Call -> Fetcher.Answer =
       _ => Fetcher.Answer.Answered(200, writeToString(listing((1 to 5).map(item(_)).toVector)))
     mounted("", (hash, links) => queuePage(hash, links, reader, answer), answer) { (container, _) =>
       val first = rows(container)
@@ -113,10 +120,13 @@ final class ResearchViewSuite extends FunSuite:
       click(container, "More")
       assertEquals(rows(container).size, 4)
       assert(rows(container).take(2).zip(first).forall((after, before) => after eq before))
-      assertEquals(container.querySelector("script"), null)
+      assert(container.querySelector("script") == null)
       assert(container.textContent.contains("<script>bad()</script>"))
       assertEquals(container.querySelector("b").textContent, "Bronze")
-      assert(container.querySelector("a[href^='https://doi.org/']") != null)
+      assertEquals(
+        container.querySelector("a[href^='https://resolver.example/doi/']").getAttribute("href"),
+        "https://resolver.example/doi/10.1234/bronze"
+      )
       assert(container.querySelector("a[href^='/research/goals/bronze']") != null)
       assert(!container.textContent.contains("Mark done"))
       assert(!container.textContent.contains("Add item"))
@@ -124,7 +134,7 @@ final class ResearchViewSuite extends FunSuite:
 
   test("an item link includes done rows, pages to its row, highlights it and focuses it"):
     val asked = ArrayBuffer.empty[Call]
-    val answer: Call => Fetcher.Answer = call =>
+    val answer: Call -> Fetcher.Answer = call =>
       asked += call
       Fetcher.Answer.Answered(200, writeToString(listing((1 to 5).map(id => item(id, "done")).toVector)))
     mounted("item=5", (hash, links) => queuePage(hash, links, reader, answer), answer) { (container, _) =>
@@ -137,14 +147,14 @@ final class ResearchViewSuite extends FunSuite:
 
   test("show done and list search live in the hash; typing a list filter does not refetch"):
     val asked = ArrayBuffer.empty[Call]
-    val answer: Call => Fetcher.Answer = call =>
+    val answer: Call -> Fetcher.Answer = call =>
       asked += call
       Fetcher.Answer.Answered(200, writeToString(listing(Vector(item(1)))))
     mounted("", (hash, links) => queuePage(hash, links, reader, answer), answer) { (container, hash) =>
       container.querySelector("input[type=checkbox]") match
         case box: HTMLInputElement =>
           box.checked = true
-          val _ = box.dispatchEvent(new Event("change"))
+          val _ = box.dispatchEvent(new Event("input"))
         case _ => fail("no show done box")
       assert(hash.now().lists.done.contains(ListState.Kind.Tasks))
       val before = asked.size
@@ -160,13 +170,12 @@ final class ResearchViewSuite extends FunSuite:
 
   test("a successful write refreshes an existing keyed row and sends the patch operation"):
     val asked = ArrayBuffer.empty[Call]
-    var changed = false
-    val answer: Call => Fetcher.Answer = call =>
+    val answer: Call -> Fetcher.Answer = call =>
       asked += call
-      if call.method == Command.Method.Patch then
-        changed = true
-        Fetcher.Answer.Answered(200, writeToString(item(1, "done")))
-      else Fetcher.Answer.Answered(200, writeToString(listing(Vector(item(1, if changed then "done" else "open")))))
+      if call.method == Command.Method.Patch then Fetcher.Answer.Answered(200, writeToString(item(1, "done")))
+      else
+        val status = if asked.exists(_.method == Command.Method.Patch) then "done" else "open"
+        Fetcher.Answer.Answered(200, writeToString(listing(Vector(item(1, status)))))
     mounted("tasksDone=1", (hash, links) => queuePage(hash, links, writer, answer), answer) { (container, _) =>
       click(container, "Mark done")
       assert(container.textContent.contains("Reopen"))
@@ -180,7 +189,7 @@ final class ResearchViewSuite extends FunSuite:
 
   test("a missing read permission makes no list request; an unreachable list names the failure"):
     val asked = ArrayBuffer.empty[Call]
-    val answer: Call => Fetcher.Answer = call => { asked += call; Fetcher.Answer.Unreachable }
+    val answer: Call -> Fetcher.Answer = call => { asked += call; Fetcher.Answer.Unreachable }
     mounted("", (hash, links) => queuePage(hash, links, Entitlements.none, answer), answer) { (container, _) =>
       assertEquals(asked.size, 0)
       assert(container.textContent.contains("not permitted"))
@@ -195,7 +204,7 @@ final class ResearchViewSuite extends FunSuite:
       "notes":null,"tags":[],"regions":[],"periodStart":null,"periodEnd":null,"parentSlug":null,
       "updatedAt":"2026-12-20T00:00:00Z","createdAt":"2026-12-20T00:00:00Z",
       "creator":{"kind":"manual","surface":"web","plugin":null,"workflow":null,"agent":null,"job":null}}""")
-    val answer: Call => Fetcher.Answer = call =>
+    val answer: Call -> Fetcher.Answer = call =>
       asked += call
       val body = if call.path == "/api/config" then writeToString(settings)
       else if call.path.contains("offset=2") then
@@ -203,7 +212,10 @@ final class ResearchViewSuite extends FunSuite:
       else writeToString(Goal.List(Goal.Count(1), Vector.empty, Goal.Count(0), Some(Goal.Count(2))))
       Fetcher.Answer.Answered(200, body)
     mounted("", (_, links) => links.goals(reader), answer) { (container, _) =>
-      assert(container.textContent.contains("Bronze Age"))
+      assert(
+        container.textContent.contains("Bronze Age"),
+        s"${container.textContent}; ${asked.map(_.path).mkString(", ")}"
+      )
       assert(asked.exists(_.path.contains("limit=2")))
       assert(asked.exists(_.path.contains("offset=2")))
       assert(!container.textContent.contains("Create goal"))
@@ -217,11 +229,11 @@ final class ResearchViewSuite extends FunSuite:
       None,
       Worklist.Status("open"),
       None,
+      createdAt = None,
+      doneAt = None,
       None,
-      None,
-      None,
-      None,
-      None,
+      createdBy = None,
+      closedBy = None,
       None,
       None
     )
@@ -232,7 +244,7 @@ final class ResearchViewSuite extends FunSuite:
       Worklist.Reason("No legal copy found"),
       Worklist.Tries(2)
     )
-    val answer: Call => Fetcher.Answer = call =>
+    val answer: Call -> Fetcher.Answer = call =>
       assert(call.path.startsWith("/api/queue/acquire"))
       Fetcher.Answer.Answered(
         200,
@@ -275,31 +287,111 @@ final class ResearchViewSuite extends FunSuite:
         {"kind":"queue-item","ref":"5","title":"An item","note":"Read it","createdAt":"2026-12-20T00:00:00Z","queue":"tasks"}
       ]
     }""")
-    val answer: Call => Fetcher.Answer = call =>
+    val answer: Call -> Fetcher.Answer = call =>
       assertEquals(call.path, "/api/goals/bronze/view")
       Fetcher.Answer.Answered(200, writeToString(view))
-    mounted("", (_, links) => links.goal(Goal.Slug("bronze"), reader), answer) { (container, hash) =>
-      assert(container.textContent.contains("A question"))
-      assert(container.textContent.contains("0.125 USD"))
-      assert(!container.textContent.contains("Add link"))
-      def follow(label: String): Unit =
-        val anchors = container.querySelectorAll("a")
-        Vector.tabulate(anchors.length)(anchors(_)).find(_.textContent == label) match
-          case Some(anchor: HTMLElement) => anchor.click()
-          case _                         => fail(s"no link $label")
-      follow("A source")
-      assert(hash.now().open.contains(WindowKey.Source(Citekey("smith2001"))))
-      follow("bronze & iron")
-      assertEquals(hash.now().filter.words, Some(Search.Words("bronze & iron")))
-      assertEquals(window.location.pathname, "/explore")
-      follow("#5 An item")
-      assertEquals(hash.now().lists.target, Some(QueueItem.Id(5)))
-      assertEquals(window.location.pathname, "/research/backlog")
-      assert(hash.now().open.contains(WindowKey.Source(Citekey("smith2001"))))
+    mounted("open=goals&tasksDone=1", (_, links) => links.goal(Goal.Slug("bronze"), reader), answer) {
+      (container, hash) =>
+        assert(container.textContent.contains("A question"))
+        assert(container.textContent.contains("0.125 USD"))
+        assert(!container.textContent.contains("Add link"))
+        val query = container.querySelector("a[href^='/explore#']").getAttribute("href")
+        assert(query.contains("q=bronze%20%26%20iron"))
+        assert(query.contains("open=goals"))
+        assert(query.contains("tasksDone=1"))
+        def follow(label: String): Unit =
+          val anchors = container.querySelectorAll("a")
+          Vector.tabulate(anchors.length)(anchors(_)).find(_.textContent == label) match
+            case Some(anchor: HTMLElement) => anchor.click()
+            case _                         => fail(s"no link $label")
+        follow("A source")
+        assert(hash.now().open.contains(WindowKey.Source(Citekey("smith2001"))))
+        follow("bronze & iron")
+        assertEquals(hash.now().filter.words, Some(Search.Words("bronze & iron")))
+        assertEquals(window.location.pathname, "/explore")
+        follow("#5 An item")
+        assertEquals(hash.now().lists.target, Some(QueueItem.Id(5)))
+        assertEquals(window.location.pathname, "/research/backlog")
+        assert(hash.now().open.contains(WindowKey.Source(Citekey("smith2001"))))
     }
 
   test("a malformed goal response is visible instead of rendering an empty page"):
-    val answer: Call => Fetcher.Answer = _ => Fetcher.Answer.Answered(200, "not-json")
+    val answer: Call -> Fetcher.Answer = _ => Fetcher.Answer.Answered(200, "not-json")
     mounted("", (_, links) => links.goal(Goal.Slug("missing"), reader), answer) { (container, _) =>
       assert(container.textContent.contains("The server's answer could not be read"))
+    }
+
+  test("worklog reads all entries and allows appending without edit or completion controls"):
+    val asked = ArrayBuffer.empty[Call]
+    val answer: Call -> Fetcher.Answer = call =>
+      asked += call
+      if call.method == Command.Method.Post then Fetcher.Answer.Answered(200, writeToString(item(2)))
+      else Fetcher.Answer.Answered(200, writeToString(listing(Vector(item(1)))))
+    mounted("", (_, links) => links.lists(ListState.Kind.Log, writer), answer) { (container, _) =>
+      assert(asked.exists(_.path == "/api/queue/log?all=true"))
+      assert(container.querySelector("input[type=checkbox]") == null)
+      assert(!container.textContent.contains("Mark done"))
+      assert(!container.textContent.contains("Edit item"))
+      enter(container, label = "New item text", text = "Read the source")
+      click(container, "Add item")
+      assert(
+        asked.exists(call =>
+          call.method == Command.Method.Post && call.path == "/api/queue/log" &&
+            call.body.exists(_.contains("\"text\":\"Read the source\""))
+        )
+      )
+      assertEquals(asked.count(_.method == Command.Method.Get), 2)
+    }
+
+  test("acquisition writers use the acquisition add operation without research write controls"):
+    val held = Entitlements.of(reader.names :+ Permission.Name("library.write"))
+    val acquired = readFromString[Worklist]("""{
+      "id":7,"list":"acquire","text":"A wanted source","topic":null,"status":"open",
+      "reason":null,"createdAt":null,"doneAt":null,"goal":null,"createdBy":null,"closedBy":null,
+      "creator":null,"actor":null
+    }""")
+    val asked = ArrayBuffer.empty[Call]
+    val answer: Call -> Fetcher.Answer = call =>
+      asked += call
+      if call.method == Command.Method.Post then Fetcher.Answer.Answered(200, writeToString(acquired))
+      else
+        Fetcher.Answer.Answered(
+          200,
+          writeToString(Worklist.Listed(Worklist.Name("acquire"), Vector(acquired), Vector.empty, Vector.empty))
+        )
+    mounted("", (_, links) => links.lists(ListState.Kind.Acquire, held), answer) { (container, _) =>
+      assert(!container.textContent.contains("Edit item"))
+      enter(container, label = "New item text", text = "A wanted source")
+      click(container, "Add item")
+      assert(
+        asked.exists(call =>
+          call.method == Command.Method.Post && call.path == "/api/queue/acquire" &&
+            call.body.exists(_.contains("\"text\":\"A wanted source\""))
+        )
+      )
+      assertEquals(asked.count(_.method == Command.Method.Get), 2)
+    }
+
+  test("typed refusals, malformed answers and unreachable servers are visible on every research surface"):
+    val failures = Vector(
+      Fetcher.Answer.Answered(
+        403,
+        """{"outcome":"Refused","problems":[{"group":"grant","case":"NotPermitted","text":"Research refused"}]}"""
+      ) -> "Research refused",
+      Fetcher.Answer.Answered(200, "not-json") -> "The server's answer could not be read",
+      Fetcher.Answer.Unreachable -> "The server does not answer"
+    )
+    val surfaces: Vector[Research -> HtmlElement] = Vector(
+      _.goals(reader),
+      _.goal(Goal.Slug("bronze"), reader),
+      _.lists(ListState.Kind.Tasks, reader),
+      _.lists(ListState.Kind.Acquire, reader),
+      _.lists(ListState.Kind.Log, reader)
+    )
+    failures.foreach { (failure, message) =>
+      surfaces.foreach { build =>
+        mounted("", (_, links) => build(links), _ => failure) { (container, _) =>
+          assert(container.textContent.contains(message), container.textContent)
+        }
+      }
     }

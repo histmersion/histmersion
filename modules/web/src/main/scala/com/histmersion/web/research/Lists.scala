@@ -21,6 +21,8 @@ import hearth.kindlings.optics.syntax.*
 
 import java.util.Locale
 
+import scala.util.matching.Regex
+
 final class Lists(
     hash: HashState[UiState],
     links: Research,
@@ -100,9 +102,8 @@ final class Lists(
     val size = ListPage.Size.configured(settings.pageSize)
     val allRows = Var(Vector.empty[Lists.Row])
     val visible = Var(ListPage.first(Vector.empty[Lists.Row], size))
-    def reset(): Unit =
-      val shown = hash.now().lists
-      val filtered = Lists.filtered(Lists.ordered(kind, allRows.now()), shown)
+    def reset(rows: Vector[Lists.Row], shown: ListState): Unit =
+      val filtered = Lists.filtered(Lists.ordered(kind, rows), shown)
       val page = ListPage.first(filtered, size)
       visible.set(shown.target.fold(page)(id => page.revealing(_.item.id == id, size)))
     def load(): Unit = request.run(input(hash.now().lists))
@@ -120,7 +121,7 @@ final class Lists(
               Classes.of(Class.Field),
               controlled(
                 checked <-- state.map(shown => shown.done.contains(kind)),
-                onChange.mapToChecked --> (show => hash.update(_.listing(_.including(kind, show))))
+                onInput.mapToChecked --> (show => hash.update(_.listing(_.including(kind, show))))
               )
             ),
             " Show done"
@@ -142,7 +143,7 @@ final class Lists(
           placeholder := "Goal slug",
           controlled(
             value <-- state.map(_.goal.fold("")(Research.written(_))),
-            onChange.mapToValue --> (text =>
+            onInput.mapToValue --> (text =>
               hash.update(
                 _.listing(_.serving(summon[DomValue[Goal.Slug]].read(text).toOption.flatMap(Research.present(_))))
               )
@@ -153,11 +154,12 @@ final class Lists(
       adding(() => load()),
       Research.status(request, (_: O) => ""),
       request.state --> {
-        case Loaded.Ready(answer) => allRows.set(rows(answer)); reset()
+        case Loaded.Ready(answer) => allRows.set(rows(answer))
         case Loaded.Idle | Loaded.Loading(_) | Loaded.Failed(_) | Loaded.Garbled | Loaded.Unreachable(_) => ()
       },
+      allRows.signal --> (rows => reset(rows, hash.now().lists)),
       state.map(shown => (shown.done, shown.goal, shown.target)).distinct --> (_ => load()),
-      state.map(_.query).distinct --> (_ => reset()),
+      state.map(_.query).distinct.changes --> (_ => reset(allRows.now(), hash.now().lists)),
       p(
         Classes.of(Class.Muted),
         child.text <-- visible.signal.map(page =>
@@ -373,15 +375,15 @@ object Lists:
       case ListState.Kind.Log                            =>
         groups.sortBy { (topic, rows) =>
           val date = topic
-            .map(Research.written(_))
+            .map(topic => Research.written(topic).trim)
             .filter(_.matches("\\d{4}-\\d{2}-\\d{2}.*"))
             .flatMap("\\d{4}-\\d{2}-\\d{2}".r.findFirstIn)
             .orElse(rows.flatMap(_.item.createdAt).maxOption.map(at => Research.written(at).takeWhile(_ != 'T')))
           (date, rows.headOption.map(_.item.id))
         }(using
           Ordering.Tuple2(using
-            Ordering.Option(Ordering.String).reverse,
-            Ordering.Option(summon[Ordering[QueueItem.Id]])
+            Ordering.Option(using Ordering.String).reverse,
+            Ordering.Option(using summon[Ordering[QueueItem.Id]])
           )
         )
     sorted.flatMap((_, rows) =>
@@ -406,11 +408,13 @@ object Lists:
             .contains(Research.written(query).toLowerCase(Locale.ROOT))
         ))
     }
-    kept.foldLeft(Vector.empty[Row]) { (shown, row) =>
-      shown :+ row
-        .modify(_.group)
-        .setTo(if shown.exists(_.item.topic == row.item.topic) then Group.Following else Group.First)
-    }
+    @scala.annotation.tailrec
+    def headed(pending: List[Row], seen: Set[Option[QueueItem.Topic]], shown: List[Row]): Vector[Row] = pending match
+      case row :: rest =>
+        val group = if seen.contains(row.item.topic) then Group.Following else Group.First
+        headed(pending = rest, seen + row.item.topic, shown = row.modify(_.group).setTo(group) :: shown)
+      case Nil => shown.reverse.toVector
+    headed(pending = kept.toList, Set.empty, shown = Nil)
 
   def queued(item: Worklist): QueueItem = QueueItem(
     QueueItem.Id.lift.rewrapped(item.id),
@@ -432,17 +436,23 @@ object Lists:
     val raw = Research.written(text)
     val tokens =
       "\\[\\[([^\\]]+)\\]\\]|(https?://[^\\s<>]+)|\\b(10\\.\\d{4,9}/[^\\s,;)]+)|\\*\\*(.+?)\\*\\*|\\*([^*]+)\\*".r
-    val (end, parts) =
-      tokens.findAllMatchIn(raw).foldLeft((0, Vector.empty[Modifier[HtmlElement]])) { case ((end, parts), found) =>
-        val prefix: Modifier[HtmlElement] = raw.substring(end, found.start)
-        val rendered: Modifier[HtmlElement] =
-          Option(found.group(1))
-            .map(key => links.source(summon[DomValue[Citekey]].read(key).toOption.get, key))
-            .orElse(Option(found.group(2)).map(url => a(href := url, rel := "noopener", url)))
-            .orElse(Option(found.group(3)).map(doi => a(href := s"${Research.written(resolver)}$doi", doi)))
-            .orElse(Option(found.group(4)).map(text => b(text)))
-            .orElse(Option(found.group(5)).map(text => em(text)))
-            .getOrElse(span(raw.substring(found.start, found.end)))
-        (found.end, parts ++ Vector(prefix, rendered))
-      }
-    parts :+ raw.substring(end)
+    @scala.annotation.tailrec
+    def split(
+        pending: List[Regex.Match],
+        end: Int,
+        parts: List[(String, Regex.Match)]
+    ): (Int, List[(String, Regex.Match)]) = pending match
+      case found :: rest => split(rest, found.end, (raw.substring(end, found.start), found) :: parts)
+      case Nil           => (end, parts.reverse)
+    val (end, parts) = split(tokens.findAllMatchIn(raw).toList, 0, Nil)
+    parts.flatMap { (prefix, found) =>
+      val rendered: Modifier[HtmlElement] =
+        Option(found.group(1))
+          .map(key => links.source(summon[DomValue[Citekey]].read(key).toOption.get, key))
+          .orElse(Option(found.group(2)).map(url => a(href := url, rel := "noopener", url)))
+          .orElse(Option(found.group(3)).map(doi => a(href := s"${Research.written(resolver)}$doi", doi)))
+          .orElse(Option(found.group(4)).map(text => b(text)))
+          .orElse(Option(found.group(5)).map(text => em(text)))
+          .getOrElse(span(raw.substring(found.start, found.end)))
+      Vector[Modifier[HtmlElement]](prefix, rendered)
+    }.toVector :+ raw.substring(end)
