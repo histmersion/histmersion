@@ -58,6 +58,7 @@ final class SettingsContractSuite extends FunSuite:
     "histmersion.agents.runtimes.plugin-homepage",
     "histmersion.agents.runtimes.plugin-author",
     "histmersion.agents.runtimes.opencode-schema",
+    "histmersion.agents.budgets.call-overhead-tokens",
     "histmersion.agents.state.number-digits",
     "histmersion.agents.state.max-bytes",
     "histmersion.agents.run-tokens.grace-seconds",

@@ -21,6 +21,11 @@ enum Window derives CanEqual:
     case Day             => Spend.At.of(Window.midnight(Window.date(at).plusDays(1)))
     case Month           => Spend.At.of(Window.midnight(Window.date(at).withDayOfMonth(1).plusMonths(1)))
 
+  private[models] def earliest(now: Spend.At): Spend.At = this match
+    case Rolling(length) => Spend.At.later(now, -Window.Seconds.count(length))
+    case Day             => Spend.At.of(Window.midnight(Window.date(now)))
+    case Month           => Spend.At.of(Window.midnight(Window.date(now).withDayOfMonth(1)))
+
   def text: Window.Text = this match
     case Rolling(length) => Window.Text.rolling(Window.Seconds.count(length))
     case Day             => Window.Text("calendar day (UTC)")

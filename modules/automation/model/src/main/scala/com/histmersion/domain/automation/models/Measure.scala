@@ -20,6 +20,12 @@ object Measure:
     case Tokens => ceiling(amount)
     case Usd    => ceiling(amount * nanosPerUsd)
 
+  private[models] def whole(measure: Measure, amount: BigDecimal): BigInt =
+    val scaled = measure match
+      case Tokens => amount
+      case Usd    => amount * nanosPerUsd
+    scaled.setScale(0, BigDecimal.RoundingMode.FLOOR).toBigInt.max(BigInt(0))
+
   private[models] def amount(measure: Measure, units: BigInt): BigDecimal = measure match
     case Tokens => BigDecimal(units)
     case Usd    => BigDecimal(units) / nanosPerUsd
