@@ -1,7 +1,8 @@
-package com.histmersion.web.kernel.request
+package com.histmersion
+package web.kernel.request
 
-import com.histmersion.api.kernel.ApiKey
-import com.histmersion.api.kernel.operation.{
+import api.kernel.ApiKey
+import api.kernel.operation.{
   Answer,
   Catalogue,
   Command,
@@ -13,14 +14,31 @@ import com.histmersion.api.kernel.operation.{
   Requires,
   Surfaces
 }
-import com.histmersion.api.kernel.problem.{Error, Outcome, Problem}
-import com.histmersion.util.nonempty.NonEmptyVector
-import com.histmersion.web.kernel.entitlement.{Allowed, Entitlements}
+import api.kernel.problem.{Error, Outcome, Problem}
+import util.nonempty.NonEmptyVector
+import web.kernel.entitlement.{Allowed, Entitlements}
+
 import com.raquo.laminar.api.L.{EventBus, Owner}
 import munit.FunSuite
+import org.scalajs.dom.{Blob, BlobPart}
+import sttp.model.{ContentTypeRange, Part}
+import sttp.tapir.{
+  byteBufferBody,
+  multipartBody,
+  path,
+  query,
+  stringBody,
+  Codec,
+  CodecFormat,
+  MultipartCodec,
+  RawBodyType,
+  RawPart,
+  Schema
+}
+
 import java.nio.ByteBuffer
-import sttp.model.ContentTypeRange
-import sttp.tapir.{byteBufferBody, path, query, stringBody}
+
+import scala.scalajs.js.Array as JsArray
 
 final class RequestSuite extends FunSuite:
   sealed trait Probes[I, O]
@@ -28,11 +46,13 @@ final class RequestSuite extends FunSuite:
   object Probes extends Catalogue[Probes]:
     case object Echo extends Probes[(String, Option[String], String), String] with Requires[Permission.PersonalWrite]
     case object Look extends Probes[Unit, String] with Requires[Permission.InstanceRead]
+    case object Receive extends Probes[Unit, String] with Requires[Permission.PersonalWrite]
 
     def operations: Vector[Catalogue.Declared[Probes, ?, ?]] =
       val echo: Catalogue.Declared[Probes, ?, ?] = declare(Echo)
       val look: Catalogue.Declared[Probes, ?, ?] = declare(Look)
-      Vector(echo, look)
+      val receive: Catalogue.Declared[Probes, ?, ?] = declare(Receive)
+      Vector(echo, look, receive)
 
     def operation[I, O](declared: Probes[I, O]): Operation[I, O] = declared match
       case Echo =>
@@ -56,6 +76,13 @@ final class RequestSuite extends FunSuite:
           surfaces = Surfaces.All,
           exchange = Exchange.get(Input.empty.at("api", "look"), Output.body(stringBody))
         )
+      case Receive =>
+        Operation(
+          id = Operation.Id("receive"),
+          summary = Operation.Summary("receives a streamed body"),
+          surfaces = Surfaces.All,
+          exchange = Exchange.post(Input.empty.uploaded.at("api", "receive"), Output.body(stringBody))
+        )
 
   private val refusal =
     """{"outcome":"Refused","problems":[{"group":"grant","case":"NotPermitted","text":"not yours"}]}"""
@@ -68,7 +95,7 @@ final class RequestSuite extends FunSuite:
     )
     assertEquals(Encoding.call(Probes.operation(Probes.Echo), ("n", None, "")).map(_.path), Some("/api/echo/n"))
 
-  test("the text fetcher refuses a binary payload instead of dropping it"):
+  test("the encoder preserves a binary payload, including zero and signed bytes"):
     val operation = Operation(
       id = Operation.Id("upload"),
       summary = Operation.Summary("binary upload"),
@@ -80,7 +107,67 @@ final class RequestSuite extends FunSuite:
     )
     val buffer = ByteBuffer.allocate(2)
     val _ = buffer.put(0.toByte).put((-1).toByte).flip()
-    assertEquals(Encoding.call(operation, buffer), None)
+    val encoded = Encoding.call(operation, buffer).flatMap(_.entity).collect { case Input.Entity.Binary(bytes) =>
+      bytes
+    }
+    assertEquals(encoded, Some(Vector(0.toByte, (-1).toByte)))
+
+  test("multipart encoding preserves filenames and refuses an unsupported part instead of losing it"):
+    val multipart = MultipartCodec(
+      RawBodyType.MultipartBody(Map.empty, Some(RawBodyType.ByteBufferBody)),
+      Codec.id[Seq[RawPart], CodecFormat.MultipartFormData](CodecFormat.MultipartFormData(), Schema.binary)
+    )
+    val operation = Operation(
+      id = Operation.Id("multipart"),
+      summary = Operation.Summary("multipart upload"),
+      surfaces = Surfaces.All,
+      exchange = Exchange.post(
+        Input.oneOfBody(ContentTypeRange.AnyRange -> Input.multipart(multipartBody(using multipart))),
+        Output.empty
+      )
+    )
+    val buffer = ByteBuffer.allocate(2)
+    val _ = buffer.put(0.toByte).put((-1).toByte).flip()
+    val valid: Seq[RawPart] = Seq(Part("file", buffer).fileName("book.pdf"))
+    val encoded = Encoding.call(operation, valid).flatMap(_.entity).collect { case Input.Entity.Multipart(parts) =>
+      parts.map(part => (part.name, part.fileName)).toVector
+    }
+    assertEquals(encoded, Some(Vector("file" -> Some("book.pdf"))))
+    assertEquals(Encoding.call(operation, Seq(Part("file", "unsupported"))), None)
+
+  test("a streamed file uses the operation path and requires the operation's permission"):
+    given Allowed[Permission.PersonalWrite] = Entitlements
+      .of(Vector(Permission.Name("personal.write")))
+      .allowed[Permission.PersonalWrite]
+      .get
+    val calls = Vector.newBuilder[Call]
+    val transport = Fetcher.scripted { call => calls += call; Fetcher.Answer.Answered(200, "received") }
+    val request = Request.of(Probes, Probes.Receive, transport)
+    val owner = new Owner {}
+    val seen = Vector.newBuilder[Loaded[String]]
+    val watching = request.state.foreach(seen += _)(using owner)
+    val blob = new Blob(JsArray[BlobPart]("file bytes"))
+    request.upload((), blob)
+    watching.kill()
+    assertEquals(calls.result().map(_.path), Vector("/api/receive"))
+    assert(calls.result().head.upload.exists(_ eq blob))
+    assertEquals(seen.result().last, Loaded.Ready("received"))
+
+  test("a buffered operation refuses an extra streamed file without sending anything"):
+    given Allowed[Permission.PersonalWrite] = Entitlements
+      .of(Vector(Permission.Name("personal.write")))
+      .allowed[Permission.PersonalWrite]
+      .get
+    val calls = Vector.newBuilder[Call]
+    val request =
+      Request.of(Probes, Probes.Echo, Fetcher.scripted { call => calls += call; Fetcher.Answer.Unreachable })
+    val owner = new Owner {}
+    val seen = Vector.newBuilder[Loaded[String]]
+    val watching = request.state.foreach(seen += _)(using owner)
+    request.upload(("key", None, "text"), new Blob(JsArray[BlobPart]("bytes")))
+    watching.kill()
+    assertEquals(calls.result(), Vector.empty)
+    assertEquals(seen.result().last, Loaded.Garbled)
 
   test("a success is decoded by the operation's output, a refusal by its error output, anything else is garbled"):
     val look = Probes.operation(Probes.Look)

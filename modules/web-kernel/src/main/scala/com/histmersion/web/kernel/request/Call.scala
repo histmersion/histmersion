@@ -1,6 +1,10 @@
-package com.histmersion.web.kernel.request
+package com.histmersion
+package web.kernel.request
 
-import com.histmersion.api.kernel.operation.Command
+import api.kernel.operation.{Command, Input}
+
+import org.scalajs.dom.Blob
+
 import java.nio.charset.StandardCharsets
 import java.util.Locale
 
@@ -8,12 +12,15 @@ final case class Call(
     method: Command.Method,
     segments: Vector[String],
     query: Vector[(String, String)],
-    body: Option[String]
+    body: Option[String],
+    entity: Option[Input.Entity] = None,
+    upload: Option[Blob] = None
 ):
-  def segment(text: String): Call = Call(method, segments :+ text, query, body)
+  def segment(text: String): Call = Call(method, segments :+ text, query, body, entity, upload)
   def parameters(name: String, values: Seq[String]): Call =
-    Call(method, segments, query ++ values.map(value => name -> value), body)
-  def carrying(text: String): Call = Call(method, segments, query, Some(text))
+    Call(method, segments, query ++ values.map(value => name -> value), body, entity, upload)
+  def carrying(text: String): Call = Call(method, segments, query, Some(text), entity, upload)
+  def carrying(file: Blob): Call = Call(method, segments, query, body, entity, Some(file))
 
   def path: String =
     val encoded = segments.map(Call.component).mkString("/", "/", "")
