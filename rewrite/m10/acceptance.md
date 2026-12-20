@@ -13,7 +13,7 @@ and required CI; browser-only evidence waits for S2 (owner Q1).
 | **S1** | windows and the hash state | built on `m10-s1` (§5); browser replay notYet (S2) | `Hashed` and window-model laws; jsdom suites of the view; the task bar outside the timeline; the hash reopens the windows; S0's window scenarios replayed (after S2) |
 | **S2** | browser harness and budgets | notYet; waits on Q1 | the replay runner and budgets on next; CI job beside the merge base |
 | **S3** | map and base maps | part built on `m10-s3` (§6); browser replay notYet (S2) | facade without casts; styles, tone, labels, regions, shapes, motion; scenarios and frame budgets |
-| **S4** | point layers and legend | notYet | canvas layers with DOM proxies, tiles, undated hidden in period views (law), legend, media, graph; hover budget |
+| **S4** | point layers and legend | built on `m10-s4` (§8); replay and budgets notYet | canvas layers with DOM proxies, tiles, undated hidden in period views (law), legend, media, graph; hover budget |
 | **S5** | filters, timeline, results | notYet | `Filter` laws, paging laws, year bijection, timeline gestures; typing budget |
 | **S6** | Library and My library | notYet | every section and window; personal writes on a `*_test` copy; DOI after M4 A2 |
 | **S7** | Settings and Setup | notYet | every setting's control, draft/save/restart; wizard jobs; scratch settings file only |
@@ -106,12 +106,12 @@ test passed in that run.
 | filter bar: text, chips with autocomplete, period presets, bbox toggle, one `Filter` | S5 | notYet |
 | results list: paging, grouping, detail, resizable width | S5 | notYet |
 | map: MapLibre over vendored and online styles, tone, labels, regions, shapes, footprints, hover cards | S3 | part (§6): facade, readable/physical/standard/dark, tone, names and language, sea depth, regions with labels and hover cards; Muted, contours, a place's own shape and footprints notYet |
-| point layers on a canvas with DOM proxies, clusters, spiderfy, tiles, undated hidden in period views | S4 | notYet |
-| layer toggles and filters, legend, map preferences persisted | S4 (S3 for preferences) | preferences in the hash: S3 (§6); the rest notYet (S4) |
+| point layers on a canvas with DOM proxies, clusters, spiderfy, tiles, undated hidden in period views | S4 | built (§8); browser and live-density budgets notYet |
+| layer toggles and filters, legend, map preferences persisted | S4 (S3 for preferences) | preferences in the hash: S3 (§6); layer state and legend built (§8) |
 | timeline: histogram, drag/wheel/± zoom, named period, play, fold, year conversion (bug #153) | S5 | notYet |
 | reduced motion, map motion settings | S3 | built (§6); browser replay notYet |
-| media popup, lightbox, IIIF figures | S4 | notYet |
-| graph panel | S4 | notYet |
+| media popup, lightbox, IIIF figures | S4 | built (§8); browser replay notYet |
+| graph panel | S4 | built (§8); browser replay notYet |
 
 ### 3.4 Library, research, activity
 
@@ -261,3 +261,56 @@ the span (undated never).
 ## 7. Owner questions
 
 Q1 (Playwright in next and a CI job), Q2 (the map facade in E-NULL's list), Q3 (the S0 restored copy's name): plan §6.
+
+## 8. S4: points, legend, media and graph (branch `m10-s4`)
+
+Implemented against master's point descriptors, tiled points, key, media popup, lightbox and graph panel:
+
+- `PointLayers` carries visibility and source kind, site type, event kind/tier, picture kind, provider and license
+  filters in the hash, independently of the windows and map preferences. Findings are initially visible. No
+  `localStorage` is used. Optics is absent from this checkout's declared `web` dependencies; whole-value replacement
+  preserves all other fields, as the S4 brief permits.
+- `MapPoints` checks feature properties and coordinates through `JsValue`. Period views reject undated, inverted,
+  non-finite and imprecise dates. Dense cells require dated bounds and no undated members. `Spots` pages through
+  the viewport's findings; page/row identities keep identical-looking findings distinct. Sites, events and media
+  follow vector tiles generated from `MapTilesOperations` and the configured maximum zoom. Switching a layer off
+  removes its tile source. Tile media replaces the untiled media feed, so aggregate counts are not counted twice.
+- `PointCloud` groups screen cells, draws diamonds/circles/squares/triangles through MapLibre's canvas, keeps
+  event-only bubbles square, shows bubble counts and spreads a cluster into individual markers with legs. Dense
+  server cells zoom in. Offscreen DOM proxies provide names, keyboard activation and focus cards. `MapKey` counts
+  the drawn members, including dense cells. Fill colours come from the stylesheet's date ramp. A hover uses only
+  the feature's own properties and makes no request.
+- The facade reads only a rendered feature's properties and geometry, including inherited getters; it does not
+  recursively walk renderer internals. Vector overlays survive a base-style change. No casts or null literals were
+  introduced. S3's contours, labels, selected-place shapes and footprints are untouched.
+- Media uses the Pictures operations' thumbnail/file paths, credits, author, license and source links. Source
+  figures use the IIIF image and information operations. The lightbox handles Escape, traps Tab and restores focus.
+  Image addresses must have the page's origin; source links must use HTTP or HTTPS.
+- Graph windows call `ShowGraph` under `LibraryRead`, show master's empty state for an edgeless graph and otherwise
+  draw directed, coloured edges and status-coloured nodes on a canvas. The immutable force layout has a fixed root,
+  deterministic initial order, bounded steps and no dangling, duplicate or self links. Nodes can be dragged, the
+  view zoomed, and a source opened from a node or its accessible button. The loaded root title updates the window
+  caption and task bar; closing clears it. Animation stops on unmount. Physics and colours live in CSS.
+
+Validation: `web/compile` and uncached `web/testOnly *` pass (86 cases, 16 suites); uncached
+`web-kernel/testOnly *` passes (47 cases, 11 suites); uncached `boundary-dom/testOnly *` passes (8 cases, 2 suites).
+Root `Test/compile`, the format check, the changed-source import audit (32 files, none requiring changes), and syntax
+checks of the three new browser scripts pass. Gitleaks finds no leaks in the slice's commit range.
+
+Uncached `architecture/testOnly *` passes (25 cases, 13 suites). A preceding run timed out in `ConceptSuite` with
+`java.util.concurrent.TimeoutException: test timed out after 30 seconds`. The unchanged suite passed on rerun;
+its source-scanning case took 19 seconds. No timeout or enforcement setting was changed.
+
+The laws cover period filtering, legend totals, hash round-trips, cluster membership and weight, spiderfy separation,
+projection round-trips, safe media targets, shallow feature reads and graph layout invariants. UUID media identities
+have a DOM text round-trip law. The graph's edgeless view and loaded window caption have mounted jsdom tests.
+
+Browser evidence is **notYet**. `modules/web/test/points.test.mjs` exercises the real MapLibre engine with fixture
+tiles, keyboard proxies, hover without a request, media activation and graph loading. The fixture HTTP server served
+a generated vector tile successfully. Chromium could not launch in the sandbox: `MachPortRendezvousServer … Permission
+denied (1100)`; escalation returned `Rejected("approval request failed")`. This fixture suite is not evidence for the
+live-density budget. `points-budget.mjs` requires all layers enabled and an explicit density prerequisite, and
+measures focus-to-visible-panel latency for S2's live runner. Frame/memory/100 ms budgets remain unmeasured.
+
+`modules/web/test/oracle/slices.json` assigns S4 the frozen `windows/graph` scenario and its budget path: **0/1**
+scenarios replayed. No frozen answer was changed. No migration §6 row is proposed; parity remains unproven until S2.
