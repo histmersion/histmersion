@@ -13,4 +13,6 @@ object MapColour extends Newtype[String, Pure]:
   def of(token: Token, at: Element): MapColour =
     carry(window.getComputedStyle(at).getPropertyValue(s"--${token.name}").trim)
 
-  extension (colour: MapColour) def paint: JsValue = JsValue.Text(unwrap(colour))
+  extension (colour: MapColour)
+    def paint: JsValue = JsValue.Text(unwrap(colour))
+    def css: String = unwrap(colour)
