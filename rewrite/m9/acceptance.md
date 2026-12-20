@@ -24,7 +24,7 @@ Required CI means the checks required on `next`, not a successful documentation 
 | **S3** | Registry, generator and tool grants | met on `m9-s3e` for S3's share (§10), pending landing and required CI; the token issue (S7), the workflows' roles (S9–S11) and the answer schemas (S4) are their slices' | Workflow/agent/tool/tree equality; compiler canaries and token/grant/refusal contracts |
 | **S4** | HTTP AI plugins and host | met on `m9-s4c` for S4's share (§11, §11.1, §11.2), pending landing and required CI. Done: SPI generation 21, guarded host calls, the three HTTP plugins, the client port, the bounded loop and the guarded adapter. All 46 of 46 recorded requests are equal, and every outcome line but twelve worded failures (§6). Also done: the `hello-ai` third-party provider through the real factory, and the rollback, reload, credential and leak checks. Still with other slices: S6/S7 (chains and runs call the clients) and S9–S11 (answer schemas, `PluginAiRunSuite`) | Guarded generation calls, HTTP/testkit/third-party provider traces and native registration |
 | **S5** | CLI runtime plugins | S5's own share met on `m9-s5d` (§12, §12.1, §12.2): the three real plugins, the commands grant, the streamed process, the step adapter with its JVM smoke, the host's Codex home lock and retention, and the one strict-schema transform in plugin-api. Left to later slices: `ProbeRetrySuite`'s two claude-code blocks (S6 probe, S7 retries), the native smoke of a step (no surface runs a step before S7) | Three real plugins; fake executable streams/homes/tools/limits/cancel; native smoke |
-| **S6** | Models, allowances and plan pools | partly met on `m9-s6`, `m9-s6b` and `m9-s6c` (§13, §13.1, §13.2): the verified admission, the concurrent gate, windows, limits, allowances, prices and the chain's choice with their laws; the model settings twins and readers; the gate around one turn with its bound; the caps each call claims (plan models exempt), every client wrapped and the spends read back at start; plan pools, readings, floors, holds, the refusal, single-flight refresh on fake clocks, the pick. Not yet: a pool's production reader (an SPI question), the wire and surface | Q2; chain/price/window/floor/refresh contracts, atomic admission and cache-off proofs |
+| **S6** | Models, allowances and plan pools | S6's own share met on `m9-s6e` (§13–§13.4): the verified admission, the concurrent gate, windows, limits, allowances, prices and the chain's choice with their laws; the model settings twins and readers; the gate around one turn with its bound; the caps each call claims (plan models exempt), every client wrapped and the spends read back at start; plan pools, readings, floors, holds, the refusal, single-flight refresh on fake clocks, the pick; the pools read through the runtime plugins (SPI generation 22); the surface, `agent doctor` and `agent probe` on REST, MCP and CLI. Left to later slices: the quota guard `POST /api/agents/quota/claude` (S7, with the run-token route; coordinator's decision 2026-12-20), the whole-run blocks of `ModelChainRunSuite`, `PlanQuotaRunSuite` and `PlanRefreshRunSuite` (S9, §2.1), the oracle credit of `ProbeRetrySuite`'s two S6 blocks (ported as tests; the ledger credits run blocks only through the run replay), native items CI-proved | Q2; chain/price/window/floor/refresh contracts, atomic admission and cache-off proofs |
 | **S7** | Runs, steps and leases | notYet | Q3/Q5; lifecycle proof, durable replay/dry-run/restore/watchdog/concurrent lease contracts; S5's native smoke: a native server runs one scripted command-line step through the run operation (§12.2); the Codex home's retention pass moves off the step's thread into a supervised background job, so a step's answer is not delayed by the vacuum |
 | **S8** | Approvals | notYet | Q7; one claim/effect, blocking continuation, manual policy, crash/race/rollback and lifecycle proof |
 | **S9** | Library workflows and goal planning | notYet | Actual source/acquisition/goal writes, verified quotes, dry runs and plan effects |
@@ -1204,3 +1204,56 @@ tools named) and `OpenApiContractSuite` 3, cli `CliHelpSnapshotSuite` 9 (the fam
 S6's acceptance row is not met yet: `agent doctor`, `agent probe` and the quota guard are not served (§6, open), a
 pool's production reader needs an SPI addition, and the whole-run blocks of `ModelChainRunSuite`, `PlanQuotaRunSuite`
 and `PlanRefreshRunSuite` are S9's.
+
+### 13.4 Fifth part: the plugins read the pools; doctor and probe (branch `m9-s6e`, 2026-12-20)
+
+Stacked on `m9-s6d` (`6b9754da00`). No real `claude` or `codex` ran, nothing paid was called, no user home was touched
+and nothing was recorded again. The owner's decisions of 2026-12-20 are built in: plan readings come from a new plugin
+call (SPI generation 22); doctor and probe finish here, and the quota guard moves to S7 with the run-token route (the
+coordinator's scope decision); S6's proposed §6 rows are accepted in bulk.
+
+- **plugin-api** (SPI generation 22): `AiRuntime.plan(request, run)` returns `AiRuntime.Plan` (the usage windows, the
+  provider's refusal of ordinary use, the plan's kind), asked with `AiRuntime.Plan.Request` (the probe turn's model and
+  output tokens, the read's time); the default answer is `Unsupported`. `spi/22/plugin-api-api.txt` is recorded beside
+  21's, which is unchanged; `spi/README.md` describes the generation. **util-plugins**: `AiCall.plan` lends the read
+  through the guard and refuses a window with no limit or kind or a percent that is negative or not a number;
+  `ProviderCalled.Ai.Plan`. **plugin-testkit**: `PluginHarness.plan`, its public API recorded again.
+- **plugins/ai-cli**: `ClaudeCodeRuntime.plan` runs master's `claude -p` probe (the argv and environment S6c put on
+  the runtime) through the `commands` grant and `GrantedAiRun`, and reads every `rate_limit_event` window
+  (`ClaudeRateLimit`, master's `claudeReadings`), or the plan's usage limit as the `usage_limit` window; a probe with
+  neither is a failure naming its exit and what it said. `CodexRuntime.plan` sends master's three app-server lines
+  (`initialize`, `initialized`, `account/rateLimits/read`) on the runs' `CODEX_HOME` with no API key, and reads the
+  answer (`CodexRateLimits`, master's `codexReadings`).
+- **automation-infra**: `PluginPlanReader`, the production `PlanRefresh.Reader` (claude-plan through `claude-code`,
+  chatgpt-plan through `codex`, over `PluginModelClients.plan`), replacing `Reader.none` in the composition.
+  **automation-config**: `PlanConfig.probe` (`agents.quota.claude-plan.probe-*`, `agents.doctor-timeout-seconds`, at
+  least five seconds each, as master's) and `StepConfig` (`agents.step.*`, with the new
+  `agents.step.probe-answer-chars`).
+- **automation-wire/surface**: `agent_doctor` (`GET /api/agents/doctor?offline=`) and `agent_probe`
+  (`POST /api/agents/probe`) in `ModelOperations`, on REST, MCP and CLI, both bound to `ProviderControllers`
+  (`DoctorInfo`, `ProbeInfo` with their Markdown; problems worded in `ModelWording`, answered by `ServerAnswers`). The
+  probe is master's: the probe role's chain or the asked model through `ModelPicker`, the bundled probe definition as
+  the system prompt (`ProbeSubjects`), only `get_source` (`ProbeTools`), master's answer schema through `ToolLoop`,
+  retried with master's wording up to `agents.step.max-retries` times while the title or year is empty, usage summed,
+  the answer checked against the record.
+
+Evidence, local, uncached `testOnly`: plugins-ai-cli `PlanReadSuite` 9 (master's recorded `rate_limit_event` and
+2026-10-05 app-server answer through the fake executable: argv, stdin, environment, readings, refusal, plan kind; the
+usage limit with and without its reset; a probe and an app-server with no reading; two round-trip laws over 500
+generated plans each: a `rate_limit_event`'s windows and an app-server read's buckets read back exactly as written) and
+the earlier `ClaudeCodeSuite` 18, `ClaudeCodeKitSuite` 5, `CliClientsSuite` 7; util-plugins-host `SpiSurfaceSuite` 3
+(generation 22 matches the compiled API and keeps every signature of 21), `AiPlanGuardSuite` 3 (a law over 1,000 sound
+reads; invalid percents and names refused), `GrantedAiRunSuite` 5, `GrantedAiHttpSuite` 5; automation-infra
+`PluginPlanReaderSuite` 6 (a law over 300 generated plans: stored and read back as the same readings, every field kept;
+the cool-down for a refused window; the login; what each pool asks; single flight with the plugin reader over 2–16
+concurrent picks in 60 trials, one plugin read; a failed read recorded with nothing stored); automation-config
+`PlanConfigSuite` 3, `StepConfigSuite` 1 and the module's other suites; util-settings-config `SettingsContractSuite` 9;
+automation-surface `ProviderControllersSuite` 4 (`ProbeRetrySuite`'s two S6 blocks; the law that the probe asks at most
+1 + max-retries times and stops at the first sound answer, over 200 generated cases; the doctor online and offline) and
+`ModelControllersSuite` 5; automation-model `ToolLoopSuite` 8, `ModelPickerSuite` 6, `PlanRefreshLawSuite` 7; server
+`McpContractSuite` 2, `OpenApiContractSuite` 3, `McpSuite` 9, `AgentMcpSuite` 6; cli `CliHelpSnapshotSuite` 9.
+`architecture` 13 suites; root `Test/compile`; the format check and import conventions. Native: CI-proved.
+
+Frozen answers: none newly matched. `ProbeRetrySuite`'s two S6 blocks freeze only the fixture's source row; their
+behaviour is ported as `ProviderControllersSuite` cases, and the ledger credits a run block only through the run
+replay (`AutomationLedgerSuite` keeps every section `notYet`). The whole-run blocks stay S9's.
