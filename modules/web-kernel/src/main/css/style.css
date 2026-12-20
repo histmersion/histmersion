@@ -981,3 +981,69 @@ a.chip:hover {
 .outcome-set-aside .review-outcome {
   color: var(--ink-muted);
 }
+
+:root {
+  --ramp-0: rgb(68, 1, 84);
+  --ramp-1: rgb(59, 82, 139);
+  --ramp-2: rgb(33, 145, 140);
+  --ramp-3: rgb(94, 201, 98);
+  --ramp-4: rgb(253, 231, 37);
+  --map-label-ink-light: #1b1f27;
+  --map-label-halo-light: #ffffff;
+  --map-label-ink-dark: #f4f6fa;
+  --map-label-halo-dark: #0b0d12;
+}
+
+.explore,
+.explore-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-group);
+  height: 100%;
+  min-height: 0;
+}
+
+.explore-map {
+  position: relative;
+  flex: 1;
+  min-height: 20rem;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.map-surface {
+  position: absolute;
+  inset: 0;
+}
+
+.map-card {
+  --card-x: 0;
+  --card-y: 0;
+  position: absolute;
+  left: calc(var(--card-x) * 1px + 14px);
+  top: calc(var(--card-y) * 1px + 14px);
+  z-index: 2;
+  max-width: 18rem;
+  padding: 0.4rem 0.6rem;
+  pointer-events: none;
+  background: var(--surface-raised);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  box-shadow: 0 4px 14px var(--shadow);
+}
+
+.map-card.is-hidden,
+.explore .is-hidden {
+  display: none;
+}
+
+.map-card-title {
+  font-weight: var(--fw-strong);
+}
+
+.map-card-note {
+  color: var(--ink-muted);
+  font-size: var(--fs-sm);
+}
