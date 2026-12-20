@@ -72,7 +72,8 @@ final class SessionSuite extends FunSuite:
       """<meta content="{{session}}">""",
       getClass.getClassLoader,
       TestComposition.build,
-      composition.authentication
+      composition.authentication,
+      WebPageSuite.tiles
     )
     val write =
       """{"changes":[{"key":"histmersion.server.port","value":"8001"}],"literalConsent":false,"reload":false}"""
@@ -148,7 +149,8 @@ final class SessionSuite extends FunSuite:
       """<meta content="{{session}}">""",
       getClass.getClassLoader,
       TestComposition.build,
-      composition.authentication
+      composition.authentication,
+      WebPageSuite.tiles
     )
     val write =
       """{"changes":[{"key":"histmersion.server.port","value":"8001"}],"literalConsent":false,"reload":false}"""
