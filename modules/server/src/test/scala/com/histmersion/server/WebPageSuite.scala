@@ -135,7 +135,7 @@ final class WebPageSuite extends FunSuite:
     }
     assertEquals(body, Right("""<script src="/web/main.js?v=0123456789abcdef0123456789abcdef">"""))
 
-  test("a page opened by a request the server does not admit sets no session and carries no token"):
+  test("the index and item pages set no session for an unadmitted request and forbid caching"):
     val page = WebPage(
       """<meta content="{{session}}">""",
       classOf[WebPage].getClassLoader,
@@ -143,16 +143,23 @@ final class WebPageSuite extends FunSuite:
       WebPageSuite.authentication,
       WebPageSuite.tiles
     )
-    val answer = Scope.supervised {
+    val answers = Scope.supervised {
       val binding =
         summon[Scope].lending(NettySyncServer().host("127.0.0.1").port(0).addEndpoints(page.endpoints).start())
       val backend = DefaultSyncBackend()
-      try basicRequest.get(uri"http://127.0.0.1:${binding.port}/").send(backend)
+      try
+        Vector("/", "/place/pleiades:658512", "/event/vesuvius-79", "/job/job-id").map(path =>
+          basicRequest.get(uri"http://127.0.0.1:${binding.port}".withWholePath(path)).send(backend)
+        )
       finally backend.close()
     }
-    assertEquals(answer.body, Right("""<meta content="">"""))
-    assertEquals(answer.header(HeaderNames.SetCookie), None)
-    assertEquals(answer.header(HeaderNames.CacheControl), Some("no-store"))
+    answers.foreach { answer =>
+      assertEquals(answer.code.code, 200)
+      assertEquals(answer.body, Right("""<meta content="">"""))
+      assertEquals(answer.header(HeaderNames.SetCookie), None)
+      assertEquals(answer.header(HeaderNames.CacheControl), Some("no-store"))
+      assertEquals(answer.header(WebPage.policyHeader), Some(WebPage.policy))
+    }
 
 object WebPageSuite:
   def tiles: WebPage.TileOrigins = WebPage.TileOrigins.of("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png")

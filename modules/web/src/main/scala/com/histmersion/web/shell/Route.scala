@@ -18,7 +18,7 @@ enum Route derives CanEqual:
   case Research(section: ResearchSection)
   case GoalPage(slug: Goal.Slug)
   case Worklog
-  case Activity(tab: ActivityTab)
+  case Activity(shown: ActivityTab)
   case PlacePage(id: Place.Id)
   case EventPage(id: Event.Id)
   case JobPage(id: JobInfo.Id)

@@ -15,8 +15,11 @@ import web.shell.Route
 import web.windows.{UiState, WindowKey}
 
 import com.github.plokhotnyuk.jsoniter_scala.core.readFromString
+import hearth.kindlings.optics.syntax.*
 import munit.FunSuite
 import org.scalacheck.{Gen, Prop, Test}
+
+import scala.annotation.tailrec
 
 final class ActivityLawSuite extends FunSuite:
   private def read[T](text: String)(using dom: DomValue[T]): T = dom.read(text).toOption.get
@@ -33,10 +36,10 @@ final class ActivityLawSuite extends FunSuite:
     source <- Gen.option(text)
     problem <- Gen.option(text)
   yield LogSelection(
-    trace.map(read[LogEvent.Trace]),
-    job.map(read[LogEvent.Key]),
-    source.map(read[LogEvent.Key]),
-    problem.map(read[LogEvent.ProblemId])
+    trace = trace.map(read[LogEvent.Trace]),
+    job = job.map(read[LogEvent.Key]),
+    source = source.map(read[LogEvent.Key]),
+    problem = problem.map(read[LogEvent.ProblemId])
   )
 
   test("log filters round-trip in the shared hash without changing the open windows or Explore"):
@@ -73,19 +76,19 @@ final class ActivityLawSuite extends FunSuite:
     assertEquals(addressed.route(Vector("job", "%broken")), None)
 
   private def item(id: Int, topic: Option[QueueItem.Topic]): QueueItem = QueueItem(
-    read[QueueItem.Id](id.toString),
-    QueueImported.List("log"),
-    QueueItem.Text("entry"),
-    topic,
-    QueueItem.Status("open"),
-    None,
-    None,
-    None,
-    None,
-    None,
-    None,
-    None,
-    None
+    id = read[QueueItem.Id](id.toString),
+    list = QueueImported.List("log"),
+    text = QueueItem.Text("entry"),
+    topic = topic,
+    status = QueueItem.Status("open"),
+    reason = None,
+    createdAt = None,
+    doneAt = None,
+    goal = None,
+    createdBy = None,
+    closedBy = None,
+    creator = None,
+    actor = None
   )
 
   test("worklog groups are independent of input order, totally ordered by day then id, and lose no entries"):
@@ -94,9 +97,12 @@ final class ActivityLawSuite extends FunSuite:
       val items = topics.zipWithIndex.map((topic, id) => item(id, topic)).toVector
       val groups = Worklog.groups(items)
       val rows = groups.flatMap(_._2)
-      groups == Worklog.groups(items.reverse) && rows.size == items.size &&
+      val memberships = groups.map(group => group._1 -> group._2.map(_.id))
+      val reversed = Worklog.groups(items.reverse).map(group => group._1 -> group._2.map(_.id))
+      memberships == reversed && rows.map(_.id).sorted == items.map(_.id).sorted &&
       rows.map(_.id).distinct.size == items.size &&
-      groups.map(_._1) == groups.map(_._1).sorted.reverse && groups.forall((_, rows) => rows == rows.sortBy(_.id))
+      groups.map(_._1) == groups.map(_._1).sorted.reverse &&
+      groups.forall(group => group._2.map(_.id) == group._2.map(_.id).sorted)
     })
 
   private given Paged.Keyed[LogEvent, LogEvent.Id] = _.id
@@ -115,9 +121,13 @@ final class ActivityLawSuite extends FunSuite:
         )
       )
       Vector(rows, rows.reverse).forall { ordered =>
-        val page = ordered.grouped(size).foldLeft(Paged.empty[LogEvent, LogPage.Cursor]) { (held, rows) =>
-          held.appended(rows ++ rows, None)
-        }
+        @tailrec def append(
+            remaining: List[Vector[LogEvent]],
+            held: Paged[LogEvent, LogPage.Cursor]
+        ): Paged[LogEvent, LogPage.Cursor] = remaining match
+          case found :: rest => append(rest, held.appended(found ++ found, None))
+          case Nil           => held
+        val page = append(ordered.grouped(size).toList, Paged.empty[LogEvent, LogPage.Cursor])
         val ranks = page.ranked.map(_._1)
         page.rows == ordered && ranks.distinct.size == count && ranks == ranks.sorted && page.next.isEmpty
       }
@@ -125,10 +135,10 @@ final class ActivityLawSuite extends FunSuite:
 
   test("log requests keep the filters, cursor and configured size together"):
     val selected = LogSelection(
-      Some(LogEvent.Trace("trace")),
-      Some(LogEvent.Key("job")),
-      Some(LogEvent.Key("source")),
-      Some(LogEvent.ProblemId("problem"))
+      trace = Some(LogEvent.Trace("trace")),
+      job = Some(LogEvent.Key("job")),
+      source = Some(LogEvent.Key("source")),
+      problem = Some(LogEvent.ProblemId("problem"))
     )
     val asked = selected.asked(ActivityTab.Problems, ActivitySuite.config, Some(LogPage.Cursor("older")))
     assertEquals(
@@ -142,13 +152,15 @@ final class ActivityLawSuite extends FunSuite:
 
   test("worklog dates use the leading day of a range, then the newest entry's UTC day; tied groups keep file order"):
     val old = item(1, Some(QueueItem.Topic("a")))
-      .copy(createdAt = Some(readFromString[QueueItem.At]("\"2026-12-19T23:59:00Z\"")))
+      .modify(_.createdAt)
+      .setTo(Some(readFromString[QueueItem.At]("\"2026-12-19T23:59:00Z\"")))
     val fresh = item(2, Some(QueueItem.Topic("a")))
-      .copy(createdAt = Some(readFromString[QueueItem.At]("\"2026-12-20T01:00:00Z\"")))
+      .modify(_.createdAt)
+      .setTo(Some(readFromString[QueueItem.At]("\"2026-12-20T01:00:00Z\"")))
     assertEquals(Worklog.Day.of(old.topic, Vector(old, fresh)), Worklog.Day("2026-12-20"))
     assertEquals(Worklog.Day.of(Some(QueueItem.Topic("2026-12-18/19")), Vector(fresh)), Worklog.Day("2026-12-18"))
     assertEquals(Worklog.Day.of(None, Vector.empty), Worklog.Day(""))
-    val tied = item(3, Some(QueueItem.Topic("b"))).copy(createdAt = fresh.createdAt)
+    val tied = item(3, Some(QueueItem.Topic("b"))).modify(_.createdAt).setTo(fresh.createdAt)
     assertEquals(Worklog.groups(Vector(tied, fresh, old)).map(_._1), Vector(old.topic, tied.topic))
 
   test("structured event descriptions retain the facts of each event kind"):

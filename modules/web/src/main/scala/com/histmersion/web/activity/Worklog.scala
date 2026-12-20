@@ -2,6 +2,7 @@ package com.histmersion
 package web.activity
 
 import api.automation.worklists.{QueueImported, QueueItem, QueueOperations}
+import api.kernel.creator.Creation
 import api.kernel.operation.Permission
 import api.kernel.style.Class
 import kernel.Newtype
@@ -43,12 +44,12 @@ final class Worklog(
         case None                                   => emptyNode
         case Some(listing) if listing.items.isEmpty => p(Classes.of(Class.Status), "Nothing in the worklog yet.")
         case Some(listing)                          =>
-          div(Worklog.groups(listing.items).map { (topic, items) =>
+          div(Worklog.groups(listing.items).map { group =>
             sectionTag(
-              h2(topic.fold("Undated")(Worklog.written(_))),
+              h2(group._1.fold("Undated")(Worklog.written(_))),
               ul(
                 Classes.of(Class.ActivityList),
-                items.map { item =>
+                group._2.map { item =>
                   li(
                     Classes.of(Class.ActivityRow),
                     span("#", Worklog.written(item.id)),
@@ -116,7 +117,7 @@ final class Worklog(
               goal = None,
               job = None,
               createdBy = None,
-              via = None
+              via = Some(Creation.Via.Web)
             )
           )
         )
@@ -137,7 +138,7 @@ object Worklog:
       .map(_.topic)
       .distinct
       .map(topic => topic -> ordered.filter(_.topic == topic))
-      .sortBy((topic, rows) => (Day.of(topic, rows), rows.headOption.map(_.id)))(using
+      .sortBy(group => (Day.of(group._1, group._2), group._2.headOption.map(_.id)))(using
         Ordering.Tuple2(using summon[Ordering[Day]].reverse, summon[Ordering[Option[QueueItem.Id]]])
       )
 
@@ -151,7 +152,6 @@ object Worklog:
 
     private[Worklog] def at(instant: Instant): Day = carry(instant.atZone(ZoneOffset.UTC).toLocalDate.toString)
 
-  private type Stamp = Stamp.T
   private object Stamp extends Newtype[Instant, Pure]:
     def day(at: QueueItem.At): Day =
       val instant = unwrap(lift.carried[QueueItem.At, Pure](at))
