@@ -4,7 +4,7 @@ package domain.automation.worklists
 import api.automation.worklists.{QueueImport, QueueImported, QueueItem as WireItem}
 import api.kernel.Markdown
 import api.kernel.creator.Creation
-import domain.automation.goals.{GoalService, StoredGoal}
+import domain.automation.goals.GoalService
 import domain.automation.subjects.Goal
 import domain.kernel.creator.Creator
 import domain.kernel.grant.Granted
@@ -46,19 +46,19 @@ final class QueueControllers(queues: QueueService, goals: GoalService, acquisiti
     val breadth = if all.contains(WireItem.All(literal = true)) then QueueItem.Breadth.All else QueueItem.Breadth.Open
     for
       known <- QueueControllers.kept(list)
-      state <- goals.snapshot
-      scope = job.flatMap(asked => QueueItem.Job.stated(QueueItem.Job.lift.carried(asked))) match
-        case Some(found) => QueueItem.Scope.ForJob(found)
+      scope <- job.flatMap(asked => QueueItem.Job.stated(QueueItem.Job.lift.carried(asked))) match
+        case Some(found) => Right(QueueItem.Scope.ForJob(found))
         case None        =>
           goal.flatMap(asked => Goal.Slug.stated(Goal.Slug.lift.carried(asked))) match
-            case Some(slug) => QueueItem.Scope.ForGoal(slug, QueueControllers.linked(state, slug), breadth)
-            case None       => QueueItem.Scope.Listed(breadth)
+            case Some(slug) => goals.queueLinks(slug).map(QueueItem.Scope.ForGoal(slug, _, breadth))
+            case None       => Right(QueueItem.Scope.Listed(breadth))
       items <- queues.scoped(known, scope)
+      related <- goals.worklist(items)
     yield WireItem.Listing(
       list = QueueImported.List.lift.carried(known.wire),
       items = items.map(QueueControllers.wire),
       checks = Vector.empty,
-      goals = QueueControllers.goalsOf(items, state)
+      goals = QueueControllers.goalsOf(items, related)
     )
 
   def add(list: QueueImported.List, asked: WireItem.Add, caller: Caller): Either[Problems, WireItem] =
@@ -151,31 +151,20 @@ object QueueControllers:
       actor = acting
     )
 
-  private def linked(state: GoalService.State, slug: Goal.Slug): Vector[QueueItem.Text] =
-    GoalService.State
-      .located(state, slug)
-      .toVector
-      .flatMap(_.links.filter(_.kind == Goal.Link.Kind.QueueItem).map(link => QueueItem.Text.lift.carried(link.ref)))
-
-  private def goalsOf(items: Vector[QueueItem], state: GoalService.State): Vector[WireItem.ItemGoals] =
+  private def goalsOf(items: Vector[QueueItem], related: GoalService.Worklist): Vector[WireItem.ItemGoals] =
+    val titles = related.labels.map(label => label.slug -> label.title).toMap
+    val byItem = related.links.groupBy(_.ref)
     items.flatMap { item =>
       val own = item.goal.toVector.map(slug =>
         WireItem.GoalRef(
           WireItem.Goal.lift.carried(slug),
-          GoalService.State
-            .located(state, slug)
-            .fold(WireItem.Title.lift.carried(slug))(found => WireItem.Title.lift.carried(found.goal.title))
+          titles.get(slug).fold(WireItem.Title.lift.carried(slug))(WireItem.Title.lift.carried(_))
         )
       )
       val reference = QueueItem.Id.written(item.id)
-      val linking = state.goals
-        .filter(
-          _.links.exists(link =>
-            link.kind == Goal.Link.Kind.QueueItem && QueueItem.Text.lift.carried(link.ref) == reference
-          )
-        )
-        .sortBy(_.goal.slug)(using Goal.Slug.listed)
-        .map((found: StoredGoal) =>
+      val linking = byItem
+        .getOrElse(reference, Vector.empty)
+        .map(found =>
           WireItem.GoalRef(WireItem.Goal.lift.carried(found.goal.slug), WireItem.Title.lift.carried(found.goal.title))
         )
       val refs = (own ++ linking).distinctBy(_.slug)

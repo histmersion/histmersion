@@ -8,7 +8,7 @@ import util.identity.Ids
 
 import java.util.Random
 
-final class InMemoryQueueOperationsSuite extends QueueOperationsContract:
+final class InMemoryQueueOperationsSuite extends QueueServiceContract:
   protected def withQueues[A](use: QueueService => A): A =
     use(
       QueueService.InMemory(

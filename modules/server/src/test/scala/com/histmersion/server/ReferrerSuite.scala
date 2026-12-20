@@ -305,7 +305,7 @@ final class ReferrerSuite extends FunSuite:
         )
         Vector(KeptGoal, MovedGoal, GoneGoal).foreach { sample =>
           given Creator = manual
-          goalRecords.put(sample.slug, GoalRecordContract.asked).fold(problems => fail(problems.toString), _ => ())
+          goalRecords.put(sample.slug, GoalServiceContract.asked).fold(problems => fail(problems.toString), _ => ())
           bookmarks
             .add(Personal.Owner.Local, BookmarkService.Added(target = sample.item, label = None, shown = None), manual)
             .fold(problems => fail(problems.toString), _ => ())

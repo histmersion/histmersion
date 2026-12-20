@@ -2,6 +2,7 @@ package com.histmersion
 package server
 
 import domain.automation.goals.{GoalRecordService, GoalService, PostgresGoalRepository}
+import domain.automation.worklists.{PostgresQueueRepository, QueueService}
 import util.data.exchange.Carried
 import util.database.{Instance, TestDatabase}
 import util.identity.{Ids, OriginService, PostgresOriginRepository}
@@ -10,8 +11,8 @@ import java.util.Random
 
 import scala.concurrent.duration.Duration
 
-final class PostgresGoalRecordSuite extends GoalRecordContract:
-  import GoalRecordContract.*
+final class PostgresGoalRecordSuite extends GoalServiceContract:
+  import GoalServiceContract.*
 
   override def munitTimeout: Duration = Duration(5, "min")
 
@@ -26,7 +27,8 @@ final class PostgresGoalRecordSuite extends GoalRecordContract:
         use(
           World(
             goals = GoalService(database.transactor, PostgresGoalRepository()),
-            records = GoalRecordService(database.transactor, PostgresGoalRepository(), site)
+            records = GoalRecordService(database.transactor, PostgresGoalRepository(), site),
+            queues = QueueService(database.transactor, PostgresQueueRepository(), site)
           )
         )
       }
