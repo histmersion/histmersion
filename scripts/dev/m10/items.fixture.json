@@ -1,0 +1,10 @@
+{
+  "database": "a fresh database seeded by seed-fixture.mjs",
+  "items": {
+    "CITEKEY": "zz_m10_palace",
+    "ARTICLE": "zz_m10_article",
+    "PLACE": "local_zz_harbour_town",
+    "EVENT": "zz_m10_fire",
+    "GOAL": "zz-m10-goal"
+  }
+}
