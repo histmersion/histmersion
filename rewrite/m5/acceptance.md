@@ -1192,3 +1192,15 @@ pinned JDK resolved it. A transient sbt setting reported `Not found: research` u
 as `LocalProject("research-infra")`. The final command executed all 18 requested compile/test selections and
 exited successfully. No enforcement change, remaining blocker or further owner decision is needed for these
 three decisions; the broader corpus/native M5 acceptance gaps above remain open.
+
+## The M4 source writes of the four scenarios (2026-12-20)
+
+R17 left 23 entries open on M4: the five source puts at the head of each of the four scenarios, `links.txt`'s
+`lib: put zeta` and `home: put another zeta`, and `lib: rename delta (cited by walls' reasons)`. M4 W1–W3 have
+landed, so `ResearchOracleReplaySuite`'s `M4 setup` test now sends each one through next on master's state before
+it, compares the whole answer with master's (the new source's UID and its origin, the serving instance, named
+as master's), checks the answer's UID and origin against the stored row, and compares the sources, edges, source
+aliases, chunks and research rows with master's state after it (row clocks, chunk ids and the written source's
+own identity left out). All 23 match; no production change was needed and no master answer or checkpoint was
+changed. Ledger: **186 `same`, 65 `intended`, 176 `notYet`**; every open entry is M8's, named in
+`r17-m8-handoff.tsv`. `ResearchOracleReplaySuite` 455 cases, `ResearchHandoffSuite` 3, all passing.

@@ -24,9 +24,13 @@ final class ResearchHandoffSuite extends FunSuite:
     }
     assert(expected.forall(_.status == "notYet"))
 
-  test("R17 accounts for every unresolved M5/M4 heading without inventing an owner decision"):
+  test("R17's open M4 source writes are all replayed now, and no M5/M4 heading is left open"):
     val audit = rows("r17-audit.tsv")
-    val expected = ResearchOracle.ledger.filter(entry => entry.owner != "M8" && entry.status == "notYet")
+    assertEquals(ResearchOracle.ledger.filter(entry => entry.owner != "M8" && entry.status == "notYet"), Vector.empty)
+    val expected = ResearchOracle.ledger.filter(entry =>
+      entry.owner.startsWith("M4-") && entry.kind == "step" && entry.method.isEmpty
+    )
+    assert(expected.forall(_.status == "same"))
     assertEquals(audit.size, 23)
     assertEquals(
       audit.map(_.take(5)),
@@ -42,7 +46,7 @@ final class ResearchHandoffSuite extends FunSuite:
     }
     assertEquals(
       ResearchOracle.ledger.groupMapReduce(_.status)(_ => 1)(_ + _),
-      Map("same" -> 163, "intended" -> 65, "notYet" -> 199)
+      Map("same" -> 186, "intended" -> 65, "notYet" -> 176)
     )
 
   test("the four research-owned branch section markers contain no answer or import assertion"):
