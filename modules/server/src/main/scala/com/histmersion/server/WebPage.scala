@@ -1,9 +1,10 @@
-package com.histmersion.server
+package com.histmersion
+package server
 
-import com.histmersion.api.kernel.{ApiKey, BuildId, SessionToken}
+import api.kernel.{ApiKey, BuildId, SessionToken}
+
 import sttp.model.{Header, HeaderNames, StatusCode}
 import sttp.shared.Identity
-import sttp.tapir.server.ServerEndpoint
 import sttp.tapir.{
   byteArrayBody,
   endpoint,
@@ -16,8 +17,19 @@ import sttp.tapir.{
   stringToPath,
   PublicEndpoint
 }
+import sttp.tapir.server.ServerEndpoint
 
-final class WebPage(index: String, loader: ClassLoader, build: BuildId, authentication: ServerAuthentication):
+import java.util.Locale
+
+import scala.util.matching.Regex
+
+final class WebPage(
+    index: String,
+    loader: ClassLoader,
+    build: BuildId,
+    authentication: ServerAuthentication,
+    tiles: WebPage.TileOrigins
+):
   private val filled: String = index.replace(WebPage.buildToken, BuildId.written(build))
 
   def endpoints: List[ServerEndpoint[Any, Identity]] =
@@ -41,7 +53,7 @@ final class WebPage(index: String, loader: ClassLoader, build: BuildId, authenti
   private def page[I](route: PublicEndpoint[I, Unit, Unit, Any]): ServerEndpoint[Any, Identity] =
     route
       .in(extractFromRequest(request => request))
-      .out(header(Header(WebPage.policyHeader, WebPage.policy)))
+      .out(header(Header(WebPage.policyHeader, WebPage.mapPolicy(tiles))))
       .out(header(Header(HeaderNames.CacheControl, "no-store")))
       .out(headers)
       .out(htmlBodyUtf8)
@@ -87,6 +99,27 @@ object WebPage:
   def sessionMark: String = "{{session}}"
   def policyHeader: String = "Content-Security-Policy"
   def policy: String = "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
+
+  final case class TileOrigins(origins: Vector[String]) derives CanEqual
+
+  object TileOrigins:
+    private val hostAndPort: Regex =
+      "(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\\.)*[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?::[0-9]{1,5})?".r
+
+    def of(template: String): TileOrigins =
+      val lowered = template.trim.toLowerCase(Locale.ROOT)
+      TileOrigins(Vector("https", "http").find(scheme => lowered.startsWith(s"$scheme://")).toVector.flatMap { scheme =>
+        val authority = lowered.drop(scheme.length + 3).takeWhile(char => char != '/' && char != '?' && char != '#')
+        val hosts =
+          if authority.contains("{s}") then Vector("a", "b", "c").map(server => authority.replace("{s}", server))
+          else Vector(authority)
+        hosts.filter(hostAndPort.matches).map(host => s"$scheme://$host")
+      })
+
+  def mapPolicy(tiles: TileOrigins): String =
+    val remote = tiles.origins.map(origin => s" $origin").mkString
+    s"default-src 'self'; img-src 'self' data: blob:$remote; connect-src 'self'$remote; worker-src 'self' blob:; " +
+      "object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
 
   def resource(segments: List[String]): Option[String] =
     Option.when(
