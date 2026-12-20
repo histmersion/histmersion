@@ -76,7 +76,8 @@ object PartExtras {
       .mkString("", "\n", "\n")
 
   def settings(part: Part): Seq[Setting[?]] = part.id match {
-    case "plugin-testkit" => TestkitApi.settings
+    case "plugin-api"     => Seq(moduleName := "histmersion-plugin-api")
+    case "plugin-testkit" => TestkitApi.settings ++ Seq(moduleName := "histmersion-plugin-testkit")
     case "architecture"   =>
       Seq(
         Test / parallelExecution := false,
@@ -128,12 +129,12 @@ object PartExtras {
     case "util-data-infra"     => TestDatabase.settings ++ TestDatabase.sharedWith("util-database-infra")
     case "server"              =>
       NativeImage.settings("histmersion-server", "com.histmersion.server.histmersionServer") ++
-        Libraries.apispecSchemes ++ WebAssets.server ++ TestDatabase.settings ++
+        PluginRepository.server ++ Libraries.apispecSchemes ++ WebAssets.server ++ TestDatabase.settings ++
         TestDatabase.sharedWith("util-database-infra") ++ TestDatabase.sharedWith("library-infra")
     case "wire-kernel" | "wire-kernel-js" => Stylesheet.generator(Stylesheet.wirePackage)
     case WebAssets.webProject             => WebAssets.page
-    case "cli"                            => NativeImage.settings("histmersion", "com.histmersion.cli.histmersionCli")
-    case Verification.libraryProjectId    => Verification.librarySettings
+    case "cli" => NativeImage.settings("histmersion", "com.histmersion.cli.histmersionCli") ++ PluginRepository.cli
+    case Verification.libraryProjectId       => Verification.librarySettings
     case _ if part.kind == PartKind.Verified => Verification.verifiedSettings(lowerVerifiedParts(part))
     case HistmersionBuild.rulesProject       =>
       Seq(

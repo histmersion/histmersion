@@ -1,0 +1,12 @@
+org.scala-lang:scala3-library_3:3.10.2-RC2
+org.ekrich:sconfig_3:2.2.0
+com.kubuszok:kindlings-sconfig-derivation_3:0.4.1-60-g5208a672-SNAPSHOT
+com.github.plokhotnyuk.jsoniter-scala:jsoniter-scala-core_3:2.43.0
+com.kubuszok:kindlings-jsoniter-derivation_3:0.4.1-60-g5208a672-SNAPSHOT
+com.kubuszok:kindlings-jsoniter-json_3:0.4.1-60-g5208a672-SNAPSHOT
+com.softwaremill.sttp.client4:core_3:4.1.6
+com.softwaremill.sttp.tapir:tapir-core_3:1.14.2
+com.softwaremill.sttp.tapir:tapir-jsoniter-scala_3:1.14.2
+com.kubuszok:kindlings-tapir-schema-derivation_3:0.4.1-60-g5208a672-SNAPSHOT
+com.softwaremill.ox:core_3:1.1.2
+io.github.iltotore:iron_3:3.4.1
