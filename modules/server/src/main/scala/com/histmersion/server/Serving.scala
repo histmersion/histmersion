@@ -1628,7 +1628,13 @@ object Serving:
                                       composition
                                         .served(using StreamResponse.Transport.within(summon[Scope]))
                                         .toList ++ composition.pages.endpoints ++
-                                        WebPage(index, loader, build, composition.authentication).endpoints
+                                        WebPage(
+                                          index,
+                                          loader,
+                                          build,
+                                          composition.authentication,
+                                          WebPage.TileOrigins.of(composition.page.tiles.shown)
+                                        ).endpoints
                                     val binding = summon[Scope].lendingWith(composition)(
                                       NettySyncServer(
                                         options,

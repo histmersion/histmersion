@@ -5,10 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="histmersion-csrf" content="{{session}}" />
   <title>Histmersion</title>
+  <link rel="stylesheet" href="/web/vendor/maplibre-gl/maplibre-gl.css" />
   <link rel="stylesheet" href="/web/style.css?v={{build}}" />
 </head>
 <body>
   <div id="app"></div>
-  <script src="/web/main.js?v={{build}}"></script>
+  <script type="module" src="/web/boot.js?v={{build}}"></script>
 </body>
 </html>
