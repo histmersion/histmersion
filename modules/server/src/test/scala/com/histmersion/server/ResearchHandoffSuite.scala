@@ -7,7 +7,7 @@ final class ResearchHandoffSuite extends FunSuite:
   private def rows(name: String): Vector[Vector[String]] =
     ResearchOracle.resource(name).linesIterator.drop(1).map(_.split("\t", -1).toVector).toVector
 
-  test("R17 names every pending M8 section and receiving slice without granting execution credit"):
+  test("R17 names every M8 section and receiving slice; only M8's own replay ledger credits one as same"):
     val handed = rows("r17-m8-handoff.tsv")
     val expected = ResearchOracle.ledger.filter(_.owner == "M8")
     assertEquals(handed.size, 176)
@@ -22,7 +22,10 @@ final class ResearchHandoffSuite extends FunSuite:
       assert(fields(4).split('+').forall(slices))
       assertEquals(fields(5), "notYet")
     }
-    assert(expected.forall(_.status == "notYet"))
+    assert(expected.forall(entry => entry.status == "notYet" || entry.status == "same"))
+    val credited = expected.filter(ResearchOracle.creditedByM8)
+    assertEquals(expected.filter(_.status == "same"), credited)
+    assertEquals(credited.size, 32)
 
   test("R17's open M4 source writes are all replayed now, and no M5/M4 heading is left open"):
     val audit = rows("r17-audit.tsv")
@@ -46,7 +49,7 @@ final class ResearchHandoffSuite extends FunSuite:
     }
     assertEquals(
       ResearchOracle.ledger.groupMapReduce(_.status)(_ => 1)(_ + _),
-      Map("same" -> 186, "intended" -> 65, "notYet" -> 176)
+      Map("same" -> 218, "intended" -> 65, "notYet" -> 144)
     )
 
   test("the four research-owned branch section markers contain no answer or import assertion"):

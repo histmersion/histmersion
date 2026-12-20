@@ -1204,3 +1204,14 @@ aliases, chunks and research rows with master's state after it (row clocks, chun
 own identity left out). All 23 match; no production change was needed and no master answer or checkpoint was
 changed. Ledger: **186 `same`, 65 `intended`, 176 `notYet`**; every open entry is M8's, named in
 `r17-m8-handoff.tsv`. `ResearchOracleReplaySuite` 455 cases, `ResearchHandoffSuite` 3, all passing.
+
+## M8's replays credited in the research ledger (2026-12-20)
+
+M8's S6 and S9 replay 32 of the 176 handed-off `exchange.txt` headings through next and record them `same` in
+`oracle/m8/ledger.jsonl` (the two plan rounds, applied, merges, the merge, the ledger, and the whole `home's rows`
+and `lib's rows` sections, with the two earlier `review_ledgers` sections); `ResearchApplyReplaySuite` and
+`DataMergePlanReplaySuite` execute them. The research ledger now marks exactly those 32 `same`: a research entry
+owned by M8 may be `same` only when M8's ledger holds the same answer, line and heading as `same`
+(`ResearchOracle.creditedByM8`), and `ResearchHandoffSuite` checks that the credited and the `same` sets are one.
+`r17-m8-handoff.tsv` stays R17's record of what it handed over. Ledger: **218 `same`, 65 `intended`, 144
+`notYet`**, all 144 M8's (S5c's imports, S7's links and mirror, S10/S11's lint and notes not yet credited there).

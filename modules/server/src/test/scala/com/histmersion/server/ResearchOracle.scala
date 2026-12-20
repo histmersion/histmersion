@@ -26,6 +26,12 @@ object ResearchOracle:
       checkpoint: String
   )
 
+  def creditedByM8(entry: Entry): Boolean =
+    entry.owner == "M8" && DataOracle.steps.exists(step =>
+      step.answer == s"research/${entry.block.file}.txt" && step.line == entry.block.line &&
+        step.heading == entry.block.heading && step.status == "same"
+    )
+
   final case class Capture(
       database: String,
       method: String,

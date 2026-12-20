@@ -379,7 +379,7 @@ final class ResearchOracleReplaySuite extends FunSuite:
           assert(
             entry.method.nonEmpty || corpusChecked(entry) || noteImportChecked(entry) || scenarioRowsChecked(
               entry
-            ) || branchMarkerChecked(entry) || sourceSetupChecked(entry),
+            ) || branchMarkerChecked(entry) || sourceSetupChecked(entry) || ResearchOracle.creditedByM8(entry),
             "a fixture never proves its prerequisite write"
           )
         case "intended" =>
