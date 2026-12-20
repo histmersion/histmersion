@@ -59,8 +59,10 @@ jobs:
         with:
           manifest-path: runtime/postgres/pixi.toml
           cache: true
-      - name: a throwaway PostgreSQL 18 with PostGIS (the bundled runtime) for the DB suites, which never skip
-        run: bash scripts/dev/test-db.sh up 55432 "$RUNNER_TEMP/test-db" | tee -a "$GITHUB_ENV"
+      - name: a throwaway PostgreSQL 18 with PostGIS (the bundled runtime) for the DB suites, which never skip, its data on the runner's RAM disk
+        run: |
+          df -h /dev/shm
+          bash scripts/dev/test-db.sh up 55432 /dev/shm/test-db | tee -a "$GITHUB_ENV"
       - name: 8 GB of swap on the runner's scratch disk, as a margin for sbt, three forked suites and the database together
         run: |
           sudo fallocate -l 8G /mnt/build-swap
@@ -75,6 +77,8 @@ jobs:
         if: always()
         run: |
           free -h
+          df -h /dev/shm
+          du -sh /dev/shm/test-db || true
           cat /proc/pressure/memory
 
   build:
