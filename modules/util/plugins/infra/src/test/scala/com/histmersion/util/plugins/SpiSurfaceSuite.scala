@@ -20,6 +20,17 @@ final class SpiSurfaceSuite extends FunSuite:
     assert(actual.nonEmpty)
     assertEquals(actual, expected)
 
+  test("generation 22 keeps every signature of generation 21 and adds the plan read to AiRuntime"):
+    val earlier = SpiSurfaceSuite.recorded(Plugin.Spi(21))
+    val current = SpiSurfaceSuite.recorded(Plugin.Spi(22))
+    assertEquals(earlier.filterNot(current.toSet), Vector.empty)
+    val added = current.filterNot(earlier.toSet)
+    assert(
+      added.exists(_.startsWith("method 1 plan (Lcom/histmersion/plugin/api/AiRuntime$Plan$Request;")),
+      added.take(5)
+    )
+    assert(added.exists(_.startsWith("class 49 com/histmersion/plugin/api/AiRuntime$Plan$Window ")), added.take(5))
+
   test("the surface reader rejects an invalid classfile"):
     intercept[IllegalArgumentException](SpiSurface.of(Vector[Byte](0, 0, 0, 0)))
 
@@ -30,6 +41,12 @@ object SpiSurfaceSuite:
     def compiled: Directory = carry(
       s"../../../../target/out/jvm/scala-${Properties.versionNumberString}/plugin-api/classes/com/histmersion/plugin/api"
     )
+
+  def recorded(spi: Plugin.Spi): Vector[String] =
+    Files
+      .existing(Location.Scratch, Root.lift.rewrapped(Directory.snapshot(spi)))
+      .flatMap(files => files.read(Key("plugin-api-api.txt")))
+      .fold(p => throw IllegalStateException(p.toString), _.text.linesIterator.toVector)
 
   def compiled: Vector[String] =
     val files = Files

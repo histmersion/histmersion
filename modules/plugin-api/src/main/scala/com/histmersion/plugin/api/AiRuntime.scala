@@ -19,7 +19,70 @@ trait AiRuntime extends AiProvider:
     val _ = (request, http)
     Left(AiFailure.Unsupported(AiFailure.Reason("a command-line runtime runs whole steps, not single model calls")))
 
+  /** Reads the person's plan behind this runtime: its usage windows and any refusal the provider states, through the
+    * program its `commands` grant names, started through `run`. The host calls it when a run waits on a stale or
+    * missing reading, on its schedule, or when a person asks, one read at a time per plan, and keeps what it answers as
+    * the plan's readings. A read may spend one minimal model turn (Claude Code has no read that generates nothing). The
+    * plan's own usage limit, reported in place of the windows, is a window whose kind is `usage_limit`. A runtime that
+    * reads no plan answers `Unsupported`, the default.
+    */
+  def plan(request: AiRuntime.Plan.Request, run: AiRun^): Either[AiFailure, AiRuntime.Plan] =
+    val _ = (request, run)
+    Left(AiFailure.Unsupported(AiFailure.Reason("this runtime reads no plan")))
+
 object AiRuntime:
+  /** A plan as its runtime read it: each usage window, a refusal of ordinary use when the provider stated one, and the
+    * plan's kind when it named one (`plus`, `prolite`).
+    */
+  final case class Plan(windows: Vector[Plan.Window], refusal: Option[Plan.Refusal], kind: Option[Plan.Kind])
+      derives CanEqual
+
+  object Plan:
+    /** What the host asks of one read: the model a probe turn runs on (a read that spends nothing ignores it), the
+      * output tokens that turn may write, and the seconds the read may take before its program is killed.
+      */
+    final case class Request(
+        model: AiTurn.Request.Model,
+        maxTokens: AiTurn.Request.MaxTokens,
+        timeout: Plugin.Failure.Seconds
+    ) derives CanEqual
+
+    /** One window of a limit. `limit` names the limit (`claude`, `codex`, or a bucket of its own such as
+      * `gpt-reserve`), `kind` the window (`five_hour`, `10080m`), `model` the model a bucket of its own covers, `used`
+      * the percent of the window spent (0 to 100, above 100 when overspent), `resetsAt` when it starts again in seconds
+      * since the epoch, absent when the provider did not say, and `state` whether the provider refuses calls against it
+      * now.
+      */
+    final case class Window(
+        limit: Window.Limit,
+        kind: Window.Kind,
+        model: Option[AiTurn.Request.Model],
+        used: Window.Used,
+        resetsAt: Option[AiFailure.EpochSeconds],
+        state: Window.State
+    ) derives CanEqual
+
+    object Window:
+      type Limit = Limit.T
+      object Limit extends Plugin.Value[String]
+
+      type Kind = Kind.T
+      object Kind extends Plugin.Value[String]
+
+      type Used = Used.T
+      object Used extends Plugin.Value[Double]
+
+      enum State derives CanEqual:
+        case Allowed, Refused
+
+    /** Ordinary use refused by the provider, in a complete sentence, and when the refusal ends, in seconds since the
+      * epoch, when the provider said.
+      */
+    final case class Refusal(reason: AiFailure.Reason, until: Option[AiFailure.EpochSeconds]) derives CanEqual
+
+    type Kind = Kind.T
+    object Kind extends Plugin.Value[String]
+
   /** One agent step. `model` is the id after the provider's prefix; `system` the role's prompt, for a runtime with no
     * generated tree for `role`; `prompt` the step's user message, which carries the untrusted data and goes on the
     * program's standard input. `answer` is the JSON Schema the final answer must match, as the host renders it (with

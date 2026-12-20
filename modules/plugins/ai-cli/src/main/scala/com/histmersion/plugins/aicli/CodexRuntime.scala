@@ -42,7 +42,51 @@ final class CodexRuntime(settings: CodexSettings) extends AiRuntime:
       answered <- CodexRuntime.answered(request, stream, last.orElse(stream.said), ran)
     yield answered
 
+  override def plan(request: AiRuntime.Plan.Request, run: AiRun^): Either[AiFailure, AiRuntime.Plan] =
+    run
+      .launch(
+        AiRun.Launch(
+          CodexSettings.command,
+          Vector(CodexRuntime.text("app-server")),
+          CodexRuntime.appServerEnvironment(settings),
+          AiRun.Launch.Input.of(CodexRateLimits.requests.map(_ + "\n").mkString),
+          request.timeout
+        )
+      )
+      .left
+      .map(CodexRuntime.unlaunched)
+      .flatMap(ran => CodexRuntime.read(ran))
+
 object CodexRuntime:
+  def appServerEnvironment(settings: CodexSettings): Vector[AiRun.Change] =
+    Vector("OPENAI_API_KEY", "CODEX_API_KEY").map(name => AiRun.Change.Remove(AiRun.Change.Name.of(name))) :+
+      put("CODEX_HOME", AiRun.Argument.At(settings.home))
+
+  def read(ran: AiRun.Ran): Either[AiFailure, AiRuntime.Plan] =
+    CodexRateLimits.answer(ran.lines.map(_.plain)) match
+      case None =>
+        Left(
+          AiFailure.Unusable(
+            CodexSettings.command,
+            AiFailure.Reason.of(
+              s"codex app-server exited ${ran.exit.plain} without answering account/rateLimits/read"
+            )
+          )
+        )
+      case Some(answer) =>
+        ClaudeStream.field(answer, "result").filterNot(_.isNull) match
+          case Some(result) => Right(CodexRateLimits(result).plan)
+          case None         =>
+            Left(
+              AiFailure.Unusable(
+                CodexSettings.command,
+                AiFailure.Reason.of(
+                  "account/rateLimits/read answered: " +
+                    ClaudeStream.text(answer, "error", "message").getOrElse(answer.render).take(600)
+                )
+              )
+            )
+
   def schemaFile: AiRun.File = AiRun.File("schema.json")
 
   def lastFile: AiRun.File = AiRun.File("last.txt")

@@ -39,6 +39,21 @@ final class ClaudeCodeRuntime(settings: ClaudeCodeSettings) extends AiRuntime:
       answered <- ClaudeCodeRuntime.answered(stream, ran)
     yield answered
 
+  override def plan(request: AiRuntime.Plan.Request, run: AiRun^): Either[AiFailure, AiRuntime.Plan] =
+    run
+      .launch(
+        AiRun.Launch(
+          ClaudeCodeSettings.command,
+          ClaudeCodeRuntime.probeArgv(settings, request.model),
+          ClaudeCodeRuntime.probeEnvironment(settings, request.maxTokens),
+          ClaudeCodeRuntime.probePrompt,
+          request.timeout
+        )
+      )
+      .left
+      .map(ClaudeCodeRuntime.unlaunched)
+      .flatMap(ran => ClaudeCodeRuntime.probed(ClaudeStream.parse(ran.lines.map(_.plain), ""), ran))
+
   private def launched(request: AiRuntime.Step, run: AiRun^): Either[AiFailure, ClaudeCodeRuntime.Launch] =
     val generated = request.role.flatMap { role =>
       val agent = ClaudeCodeRuntime.generated(s"claude-code/headless/agents/${role.plain}.md")
@@ -166,6 +181,27 @@ object ClaudeCodeRuntime:
       settings.extraArgs.map(text)
 
   def probePrompt: AiRun.Launch.Input = AiRun.Launch.Input.of("quota")
+
+  def probed(stream: ClaudeStream, ran: AiRun.Ran): Either[AiFailure, AiRuntime.Plan] =
+    if stream.windows.nonEmpty then Right(AiRuntime.Plan(stream.windows, None, None))
+    else
+      stream.result.flatMap(usageLimit).flatMap(ClaudeRateLimit.reached) match
+        case Some(spent) => Right(AiRuntime.Plan(Vector(spent), None, None))
+        case None        =>
+          val said = stream.result
+            .map(result => (result.said +: result.errors).filter(_.nonEmpty).mkString("; "))
+            .filter(_.nonEmpty)
+            .orElse(Option(ran.diagnostics.plain.trim).filter(_.nonEmpty))
+          Left(
+            AiFailure.Unusable(
+              ClaudeCodeSettings.command,
+              AiFailure.Reason.of(
+                s"the plan probe exited ${ran.exit.plain} without a reading" + said.fold("")(text =>
+                  s": ${text.take(600)}"
+                )
+              )
+            )
+          )
 
   def probeArgv(settings: ClaudeCodeSettings, model: AiTurn.Request.Model): Vector[AiRun.Argument] =
     Vector(
