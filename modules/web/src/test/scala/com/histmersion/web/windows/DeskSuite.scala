@@ -52,6 +52,22 @@ final class DeskSuite extends FunSuite:
       assert(has(one(container, Class.WmTaskbar), Class.IsHidden))
     }
 
+  test("a loaded item's title labels its window and its task-bar entry"):
+    address("")
+    mounted { (desk, container) =>
+      desk.open(WindowKey.About)
+      desk.retitle(WindowKey.About, WindowKey.Caption("The loaded item"))
+      assertEquals(one(container, Class.WmTitle).textContent, "The loaded item")
+      assertEquals(one(container, Class.WmWindow).getAttribute("aria-label"), "The loaded item")
+      all(container, Class.BtnIcon).head match
+        case minimise: HTMLElement => minimise.click()
+        case _                     => fail("No minimise button")
+      assertEquals(one(container, Class.WmTaskbarBtn).textContent, "The loaded item")
+      desk.close(WindowKey.About)
+      desk.open(WindowKey.About)
+      assertEquals(one(container, Class.WmTitle).textContent, "About Histmersion")
+    }
+
   test("a window's place crosses as custom properties, in numbers the stylesheet turns into pixels"):
     address("")
     mounted { (desk, container) =>

@@ -39,13 +39,16 @@ final class Desk(hash: HashState[UiState], contents: WindowKey => HtmlElement):
   private def change(step: Windows => Windows): Unit =
     val changed = step(windows.now())
     windows.set(changed)
+    retainCaptions()
     hash.update(_.showing(changed.keys))
+
+  private def retainCaptions(): Unit =
+    captions.update(_.filter((key, _) => windows.now().keys.contains(key)))
 
   def element: HtmlElement =
     div(
       Classes.of(Class.WmContainer),
-      hash.current.map(_.open) --> (open => windows.update(_.reconciled(open))),
-      windows.signal.map(_.keys) --> (keys => captions.update(_.filter((key, _) => keys.contains(key)))),
+      hash.current.map(_.open) --> { open => windows.update(_.reconciled(open)); retainCaptions() },
       windowEvents(_.onResize) --> (_ => windows.update(_.within(Desk.viewport()))),
       documentEvents(_.onKeyDown).filter(Desk.closes) --> (_ => windows.now().uppermost.foreach(close)),
       children <-- windows.signal.map(_.placed).split(_.key)((key, _, placed) => frame(key, placed))

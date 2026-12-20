@@ -13,6 +13,7 @@ import web.kernel.map.SystemMotion
 import web.kernel.markup.Classes
 import web.kernel.request.{Fetcher, Loaded, PageBuild, Request}
 import web.kernel.route.{HashState, Router}
+import web.library.LibraryPage
 import web.windows.{Desk, UiState, WindowKey}
 
 import com.raquo.laminar.api.L.*
@@ -38,6 +39,8 @@ final class Shell(
 
   private val exploreMap: ExplorePage = ExplorePage(hash, transport, motion, desk.open)
   private val explore: Explore = Explore(hash, desk.open, transport, exploreMap)
+
+  private val library: LibraryPage = LibraryPage(hash, desk.open, () => router.go(Route.Explore), transport, desk.retitle)
 
   private val entitlements: Signal[Entitlements] =
     sessionSeen.signal.map(_.shown.fold(Entitlements.none)(Shell.entitlements))
@@ -119,7 +122,8 @@ final class Shell(
   private def page(route: Route): HtmlElement = route match
     case Route.Settings(SettingsSection.About) => about
     case Route.Explore => div(Classes.of(Class.Explore), child <-- entitlements.map(explore.element))
-    case Route.Library(_) | Route.Research(_) | Route.Settings(_) | Route.Setup => placeholder(route)
+    case Route.Library(section) => div(child <-- entitlements.map(held => library.element(section, held)))
+    case Route.Research(_) | Route.Settings(_) | Route.Setup => placeholder(route)
 
   private def placeholder(route: Route): HtmlElement =
     sectionTag(
@@ -158,9 +162,11 @@ final class Shell(
           )(using allowed)
         case None => p(Classes.of(Class.Status, Class.StatusFailed), "Reading the graph is not permitted.")
       })
-    case WindowKey.Source(_) | WindowKey.Article(_) | WindowKey.EditSource(_) | WindowKey.Jobs | WindowKey.Upload |
-        WindowKey.Acquire | WindowKey.Tasks | WindowKey.Log | WindowKey.ApiKey | WindowKey.Runs | WindowKey.Models |
-        WindowKey.Approvals | WindowKey.Goals | WindowKey.GoalPage(_) | WindowKey.Merge | WindowKey.Managers =>
+    case WindowKey.Source(_) | WindowKey.Article(_) | WindowKey.EditSource(_) | WindowKey.Upload |
+        WindowKey.Merge =>
+      div(child <-- entitlements.map(held => library.window(key, held)))
+    case WindowKey.Jobs | WindowKey.Acquire | WindowKey.Tasks | WindowKey.Log | WindowKey.ApiKey | WindowKey.Runs |
+        WindowKey.Models | WindowKey.Approvals | WindowKey.Goals | WindowKey.GoalPage(_) | WindowKey.Managers =>
       p(Classes.of(Class.Status), "This window is not built yet.")
 
 object Shell:
