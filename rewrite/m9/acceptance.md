@@ -1183,3 +1183,24 @@ whole runs (S9). Not yet:
   windows. The probe's argv and environment are in the plugin; reading its `rate_limit_event` and the app-server's
   rate limits needs an SPI addition (a question to the owner).
 - S6d: the surface, with `PlanRefresh` and `ModelPicker` wired into the composition.
+
+### 13.3 Fourth part: the surface (branch `m9-s6d`, 2026-12-20)
+
+Stacked on `m9-s6c`. `ModelOperations` (automation-wire, `api.automation.models`, with `ModelsInfo` and `QuotaInfo`)
+declares nine operations over one `ModelControllers` (automation-surface), so the REST route, the MCP tool and the CLI
+command of each bind the same method: `agent_models` and `set_agent_models` on REST, MCP and CLI; `reset_agent_models`,
+`set_agent_allowance`, `reset_agent_allowance`, `agent_quota`, `set_agent_quota`, `set_agent_fallthrough` and
+`refresh_agent_quota` on REST and CLI. The views never take a reading (`ModelPicker.view`). The composition builds
+`PlanRefresh` over `PostgresPlanPoolRepository` with the live `agents.quota` settings (automation-config `PlanConfig`)
+and `PlanRefresh.Reader.none`. The problems have their words (`ModelWording`) and answers (`ServerAnswers`).
+
+Evidence, local, uncached `testOnly`: automation-surface `ModelControllersSuite` 5 (config's chain with each standing and
+the active model; a saved chain decides and reset goes back; bad models and roles refused; allowances saved, refused and
+dropped; hold, floors and fallthrough; refresh recorded and counted), automation-config `PlanConfigSuite` 2,
+automation-model `ModelPickerSuite` 6 and `PlanRefreshLawSuite` 7 again, server `McpContractSuite` 2 (the two restored
+tools named) and `OpenApiContractSuite` 3, cli `CliHelpSnapshotSuite` 9 (the family's nine commands and their usage;
+`agent models set` puts `{"models": [...]}`).
+
+S6's acceptance row is not met yet: `agent doctor`, `agent probe` and the quota guard are not served (§6, open), a
+pool's production reader needs an SPI addition, and the whole-run blocks of `ModelChainRunSuite`, `PlanQuotaRunSuite`
+and `PlanRefreshRunSuite` are S9's.
