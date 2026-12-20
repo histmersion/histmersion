@@ -9,12 +9,13 @@ import kernel.boundary.dom.DomValue
 import web.kernel.entitlement.{Allowed, Entitlements}
 import web.kernel.markup.Classes
 import web.kernel.request.{Fetcher, Loaded, PageBuild, Request}
-import web.kernel.route.Router
+import web.kernel.route.{HashState, Router}
+import web.windows.{Desk, UiState, WindowKey}
 
 import com.raquo.laminar.api.L.*
 import org.scalajs.dom.window
 
-final class Shell(router: Router[Route], transport: Fetcher, build: PageBuild):
+final class Shell(router: Router[Route], hash: HashState[UiState], transport: Fetcher, build: PageBuild):
   private val session: Request[Unit, Session] =
     Request.bootstrap(InstanceOperations, InstanceOperations.Session, transport)
   private val version: Request[Unit, Info] =
@@ -24,8 +25,12 @@ final class Shell(router: Router[Route], transport: Fetcher, build: PageBuild):
 
   private val gate: KeyGate = KeyGate(transport)
 
+  private val desk: Desk = Desk(hash, windowContent)
+
   private val entitlements: Signal[Entitlements] =
     sessionSeen.signal.map(_.shown.fold(Entitlements.none)(Shell.entitlements))
+
+  private val locked: Signal[Boolean] = sessionSeen.signal.map(Shell.locked).distinct
 
   def element: HtmlElement =
     div(
@@ -36,10 +41,12 @@ final class Shell(router: Router[Route], transport: Fetcher, build: PageBuild):
       navigation,
       mainTag(
         Classes.of(Class.ShellMain),
-        child <-- router.current.combineWith(sessionSeen.signal.map(Shell.locked).distinct).map { (route, locked) =>
+        child <-- router.current.combineWith(locked).map { (route, locked) =>
           if locked then gate.element else page(route)
         }
       ),
+      desk.taskBar,
+      child <-- locked.map(locked => if locked then emptyNode else desk.element),
       onMountCallback(_ =>
         session.run(())
         version.run(())
@@ -62,6 +69,15 @@ final class Shell(router: Router[Route], transport: Fetcher, build: PageBuild):
       div(
         Classes.of(Class.Toolbar),
         div(Classes.of(Class.BtnGroup), Route.Tab.values.toVector.map(tab => tabButton(tab))),
+        div(
+          Classes.of(Class.BtnGroup),
+          button(
+            typ := "button",
+            Classes.of(Class.Btn),
+            WindowKey.About.title,
+            onClick --> (_ => desk.open(WindowKey.About))
+          )
+        ),
         span(child.text <-- version.state.map(Shell.versionLine), Classes.bound(version.state.map(Shell.statusClasses)))
       )
     )
@@ -100,9 +116,10 @@ final class Shell(router: Router[Route], transport: Fetcher, build: PageBuild):
     )
 
   private def about: HtmlElement =
-    sectionTag(
-      Classes.of(Class.Panel),
-      h2(Classes.of(Class.PanelTitle), "About"),
+    sectionTag(Classes.of(Class.Panel), h2(Classes.of(Class.PanelTitle), "About"), aboutFacts)
+
+  private def aboutFacts: HtmlElement =
+    div(
       child <-- entitlements.map(held =>
         held.allowed[Permission.InstanceRead].fold(Shell.refused)(allowed => Shell.health(allowed, transport))
       ),
@@ -114,6 +131,14 @@ final class Shell(router: Router[Route], transport: Fetcher, build: PageBuild):
         dd(child.text <-- entitlements.map(Shell.permissions))
       )
     )
+
+  private def windowContent(key: WindowKey): HtmlElement = key match
+    case WindowKey.About => aboutFacts
+    case WindowKey.Source(_) | WindowKey.Article(_) | WindowKey.Graph(_) | WindowKey.EditSource(_) | WindowKey.Jobs |
+        WindowKey.Upload | WindowKey.Acquire | WindowKey.Tasks | WindowKey.Log | WindowKey.ApiKey | WindowKey.Runs |
+        WindowKey.Models | WindowKey.Approvals | WindowKey.Goals | WindowKey.GoalPage(_) | WindowKey.Merge |
+        WindowKey.Managers =>
+      p(Classes.of(Class.Status), "This window is not built yet.")
 
 object Shell:
   private def written[T](value: T)(using dom: DomValue[T]): String = dom.write(value)
