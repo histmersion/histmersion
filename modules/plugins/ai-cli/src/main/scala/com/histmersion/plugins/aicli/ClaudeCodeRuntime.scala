@@ -54,6 +54,21 @@ final class ClaudeCodeRuntime(settings: ClaudeCodeSettings) extends AiRuntime:
       .map(ClaudeCodeRuntime.unlaunched)
       .flatMap(ran => ClaudeCodeRuntime.probed(ClaudeStream.parse(ran.lines.map(_.plain), ""), ran))
 
+  override def login(request: AiRuntime.Login.Request, run: AiRun^): Either[AiFailure, AiRuntime.Login] =
+    run
+      .launch(
+        AiRun.Launch(
+          ClaudeCodeSettings.command,
+          ClaudeLogin.arguments,
+          ClaudeLogin.environment(settings),
+          AiRun.Launch.Input(""),
+          request.timeout
+        )
+      )
+      .left
+      .map(ClaudeCodeRuntime.unlaunched)
+      .flatMap(ran => ClaudeLogin.read(ran, settings.useApiKey))
+
   private def launched(request: AiRuntime.Step, run: AiRun^): Either[AiFailure, ClaudeCodeRuntime.Launch] =
     val generated = request.role.flatMap { role =>
       val agent = ClaudeCodeRuntime.generated(s"claude-code/headless/agents/${role.plain}.md")

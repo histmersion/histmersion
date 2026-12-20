@@ -43,7 +43,7 @@ object ProviderCalled:
     case Describe, Check, Search, SearchEvent, SearchTargets, Complete, CompleteAll, Download
 
   enum Ai derives CanEqual:
-    case Describe, Check, Turn, Models, Doctor, Plan
+    case Describe, Check, Turn, Models, Doctor, Plan, Login
 
   enum Collection derives CanEqual:
     case Options, Reach, Search, Item, Original, Cover, Add, Replace, Update, Preview, UpdateAll, Set

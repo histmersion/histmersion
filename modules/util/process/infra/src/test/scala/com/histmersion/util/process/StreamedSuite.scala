@@ -36,6 +36,7 @@ final class StreamedSuite extends FunSuite:
       Vector(Argument("-c"), Argument.lift.carried(Script(script))),
       Vector.empty,
       Streamed.Input(""),
+      Streamed.Closing.AfterInput,
       limits(time)
     )
 
@@ -45,6 +46,7 @@ final class StreamedSuite extends FunSuite:
       launched.arguments,
       launched.changes,
       Streamed.Input.lift.carried(Script(input)),
+      launched.closing,
       launched.limits
     )
 
@@ -112,7 +114,14 @@ final class StreamedSuite extends FunSuite:
       )
       val launched = launch("echo \"$STREAMED_PUT ${HOME-unset}\"", roomy)
       val answer = streamed(
-        Streamed.Launch(launched.tool, launched.arguments, changes, launched.input, launched.limits),
+        Streamed.Launch(
+          launched.tool,
+          launched.arguments,
+          changes,
+          launched.input,
+          launched.closing,
+          launched.limits
+        ),
         Streamed.Watch.none[String]
       )
       assertEquals(answer.map(_.lines), Right(Vector(Streamed.Line.of("put unset"))))
@@ -122,7 +131,14 @@ final class StreamedSuite extends FunSuite:
     inScratch {
       val launched = launch("", roomy)
       val answer = streamed(
-        Streamed.Launch(Tool("histmersion-no-such-cli"), Vector.empty, Vector.empty, launched.input, launched.limits),
+        Streamed.Launch(
+          Tool("histmersion-no-such-cli"),
+          Vector.empty,
+          Vector.empty,
+          launched.input,
+          launched.closing,
+          launched.limits
+        ),
         Streamed.Watch.none[String]
       )
       assert(
@@ -188,6 +204,45 @@ final class StreamedSuite extends FunSuite:
       assert(dead(pidIn(Key("pid-stopped"))), "the child is still alive")
     }
 
+  test("an input held to the end stays open until the answer, then the program is stopped and its input closed"):
+    inScratch {
+      val script =
+        "exec bash -c 'read first; waited=$SECONDS; if read -t 3 rest; then echo more; elif [ $((SECONDS - waited)) -ge 2 ]; then echo open; else echo eof; fi; echo answer; sleep 300'"
+      val plain = fed(launch(script, roomy), input = "request\n")
+      val held = Streamed.Launch(
+        plain.tool,
+        plain.arguments,
+        plain.changes,
+        plain.input,
+        Streamed.Closing.AtEnd,
+        plain.limits
+      )
+      val watch: Streamed.Watch[String] =
+        (line: Streamed.Line) => Option.when(line == Streamed.Line.of("answer"))("answered")
+      val (answer, millis) = timed(streamed(held, watch))
+      assertEquals(answer.map(_.lines), Right(Vector(Streamed.Line.of("open"), Streamed.Line.of("answer"))))
+      assertEquals(answer.map(_.stopped), Right(Some("answered")))
+      assert(millis < 12000L, s"took $millis ms")
+      val closed = streamed(plain, watch)
+      assertEquals(closed.map(_.lines.headOption), Right(Some(Streamed.Line.of("eof"))))
+    }
+
+  test("an input held to the end is closed when the program overruns its time"):
+    inScratch {
+      val plain = fed(launch("read first; sleep 300", short), input = "request\n")
+      val held = Streamed.Launch(
+        plain.tool,
+        plain.arguments,
+        plain.changes,
+        plain.input,
+        Streamed.Closing.AtEnd,
+        plain.limits
+      )
+      val (answer, millis) = timed(streamed(held, Streamed.Watch.none[String]))
+      assert(timedOut(answer), answer)
+      assert(millis < 12000L, s"took $millis ms")
+    }
+
   test("output past its bound stops the program"):
     inScratch {
       val small = launch("yes", roomy)
@@ -196,6 +251,7 @@ final class StreamedSuite extends FunSuite:
         small.arguments,
         small.changes,
         small.input,
+        small.closing,
         Streamed.Limits(roomy, Run.Output(100), Run.Output(100), Run.Grace(1000L), Run.Grace(1000L))
       )
       assertEquals(

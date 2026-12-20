@@ -217,8 +217,9 @@ object CliClientsSuite:
     trees.wrote(name = "opencode/config/agents/article-skeptic.md", text = "agent")
     trees
 
-  def wrapper(record: ClaudeCodeKitSuite.Record): String =
-    val fake = ClaudeCodeKitSuite.script
+  def wrapper(record: ClaudeCodeKitSuite.Record): String = wrapper(record, ClaudeCodeKitSuite.script)
+
+  def wrapper(record: ClaudeCodeKitSuite.Record, fake: String): String =
     record.wrote(
       name = "fake-wrapper",
       text = s"""#!/bin/bash

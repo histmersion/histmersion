@@ -44,20 +44,42 @@ final class CodexRuntime(settings: CodexSettings) extends AiRuntime:
 
   override def plan(request: AiRuntime.Plan.Request, run: AiRun^): Either[AiFailure, AiRuntime.Plan] =
     run
-      .launch(
+      .converse(
         AiRun.Launch(
           CodexSettings.command,
           Vector(CodexRuntime.text("app-server")),
           CodexRuntime.appServerEnvironment(settings),
           AiRun.Launch.Input.of(CodexRateLimits.requests.map(_ + "\n").mkString),
           request.timeout
-        )
+        ),
+        line => CodexRateLimits.answers(line.plain)
       )
       .left
       .map(CodexRuntime.unlaunched)
       .flatMap(ran => CodexRuntime.read(ran))
 
+  override def login(request: AiRuntime.Login.Request, run: AiRun^): Either[AiFailure, AiRuntime.Login] =
+    val _ = request
+    settings.home match
+      case AiRun.Path.Generated(below) =>
+        val auth = AiRun.Path.Generated(AiRun.Path.Below.of(s"${below.plain}/auth.json"))
+        Right(
+          if run.exists(auth) then AiRuntime.Login.Present(AiFailure.Reason("the runs' Codex home has a login"))
+          else AiRuntime.Login.Missing(CodexRuntime.noLogin)
+        )
+      case AiRun.Path.Scratch(_) | AiRun.Path.Work | AiRun.Path.Setting(_) =>
+        Left(
+          AiFailure.Unsupported(
+            AiFailure.Reason("the login of a Codex home a setting names is checked when the plan is read")
+          )
+        )
+
 object CodexRuntime:
+  def noLogin: AiFailure.Reason =
+    AiFailure.Reason(
+      "the runs' Codex home has no login — run `CODEX_HOME=<the runs' Codex home> codex login` once"
+    )
+
   def appServerEnvironment(settings: CodexSettings): Vector[AiRun.Change] =
     Vector("OPENAI_API_KEY", "CODEX_API_KEY").map(name => AiRun.Change.Remove(AiRun.Change.Name.of(name))) :+
       put("CODEX_HOME", AiRun.Argument.At(settings.home))

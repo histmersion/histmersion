@@ -16,6 +16,7 @@ import java.util.Set as JavaSet
 import java.util.concurrent.{ConcurrentHashMap, ConcurrentLinkedQueue, CountDownLatch, TimeUnit}
 import java.util.concurrent.atomic.{AtomicBoolean, AtomicLong, AtomicReference}
 
+import scala.annotation.tailrec
 import scala.caps.SharedCapability
 import scala.jdk.CollectionConverters.*
 
@@ -33,8 +34,12 @@ object Streamed:
       arguments: Vector[Argument],
       changes: Vector[Change],
       input: Input,
+      closing: Closing,
       limits: Limits
   )
+
+  enum Closing derives CanEqual:
+    case AfterInput, AtEnd
 
   enum Change derives CanEqual:
     case Put(name: Service.Name, value: Service.Value)
@@ -170,7 +175,10 @@ object Streamed:
       }
       val _ = Scope.fork {
         val writer = process.outputWriter(StandardCharsets.UTF_8)
-        try writer.write(launch.input.text)
+        try
+          writer.write(launch.input.text)
+          writer.flush()
+          if launch.closing == Closing.AtEnd then heldOpen(process, outputDone)
         catch case _: IOException => ()
         finally
           try writer.close()
@@ -199,6 +207,9 @@ object Streamed:
           tree.kill()
           throw interrupted
     }
+
+  @tailrec private def heldOpen(process: Process, outputDone: CountDownLatch): Unit =
+    if process.isAlive && !outputDone.await(pollMillis, TimeUnit.MILLISECONDS) then heldOpen(process, outputDone)
 
   private def awaited(process: Process, tree: Tree, time: Run.Time): Boolean =
     val deadline = System.nanoTime() + time.period.toNanos

@@ -73,6 +73,17 @@ final class AiCall private[guard] (provider: Staged.Contribution[AiProvider], ca
         )
     )
 
+  def login(request: AiRuntime.Login.Request, run: AiRun^): Either[Problems, Either[AiFailure, AiRuntime.Login]] =
+    provider.lend([C^] =>
+      (value: AiProvider^{C}) =>
+        call.guarded(ProviderCalled.Operation.ai(ProviderCalled.Ai.Login))(
+          value match
+            case runtime: AiRuntime => Right(runtime.login(request, run))
+            case _                  =>
+              Right(Left(AiFailure.Unsupported(AiFailure.Reason("this provider checks no login"))))
+        )
+    )
+
 object AiCall:
   enum Kind derives CanEqual:
     case Turns, CommandLine

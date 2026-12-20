@@ -86,3 +86,11 @@ that read only, so the program runs through the same `commands` grant and bounds
 `Unsupported`. The host owns the clock, the single flight per plan, the throttle and the readings' store. The
 first-party Claude Code runtime reads its plan through one minimal `claude -p` turn's `rate_limit_event`, the Codex
 runtime through `codex app-server`'s `account/rateLimits/read`. Generation 21's record remains unchanged.
+
+Generation 23 adds two calls a plan read needs. `AiRun.converse` runs a program that serves requests on standard
+input until it is closed: the input stays open until a line of output answers, the program exits or the timeout
+passes, and the program is then stopped. The Codex runtime reads its plan through it, as `codex app-server` needs its
+input open until it has answered. `AiRuntime.login` says whether the person is signed in to the plan the runtime reads
+and spends (`AiRuntime.Login`: present with what the runtime said, or missing with why), asked before a plan is read;
+the default answer is `Unsupported`. The Claude Code runtime asks `claude auth status`, the Codex runtime looks for a
+login in the runs' Codex home without reading it. Generation 22's record remains unchanged.

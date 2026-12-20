@@ -6,6 +6,7 @@ import plugin.api.{AiFailure, AiRuntime, AiTurn, Plugin}
 import util.runtime.Live
 
 import java.time.{Clock, Instant}
+import java.util.concurrent.atomic.AtomicReference
 
 import scala.caps.SharedCapability
 
@@ -17,9 +18,24 @@ final class PluginPlanReader(
 ) extends PlanRefresh.Reader:
   import PluginPlanReader.*
 
+  private val checked: AtomicReference[Map[PlanPool, Checked]] = AtomicReference(Map.empty)
+
   def login(pool: PlanPool): PlanRefresh.Login =
-    if source.reads(provider(pool)) then PlanRefresh.Login.Unknown(checkedAtTheRead)
-    else PlanRefresh.Login.Missing(unread(pool))
+    if !source.reads(provider(pool)) then PlanRefresh.Login.Missing(unread(pool))
+    else
+      val now = Spend.At.now(clock)
+      checked.get().get(pool).filter(_.fresh(now, cooldown.current.poll)) match
+        case Some(earlier) => earlier.login
+        case None          =>
+          val asked = probe.current
+          val login = loginOf(
+            source.login(
+              ModelRef(provider(pool), asked.model),
+              AiRuntime.Login.Request(Plugin.Failure.Seconds.lift.carried(asked.readTimeout))
+            )
+          )
+          val _ = checked.updateAndGet(_.updated(pool, Checked(now, login)))
+          login
 
   def read(pool: PlanPool): Either[Problems, PlanRefresh.Taken] =
     val asked = probe.current
@@ -38,6 +54,25 @@ object PluginPlanReader:
   trait Source extends SharedCapability:
     def reads(provider: ModelRef.Provider): Boolean
     def plan(ref: ModelRef, request: AiRuntime.Plan.Request): Either[Problems, AiRuntime.Plan]
+    def login(ref: ModelRef, request: AiRuntime.Login.Request): Either[Problems, AiRuntime.Login]
+
+  final case class Checked(at: Spend.At, login: PlanRefresh.Login):
+    def fresh(now: Spend.At, poll: PlanRefresh.Seconds): Boolean =
+      Spend.At.after(later = at, earlier = Spend.At.later(now, -PlanRefresh.Seconds.count(poll)))
+
+  def loginOf(answer: Either[Problems, AiRuntime.Login]): PlanRefresh.Login = answer match
+    case Right(AiRuntime.Login.Present(_))      => PlanRefresh.Login.Present
+    case Right(AiRuntime.Login.Missing(reason)) => PlanRefresh.Login.Missing(PlanStanding.Reason.lift.carried(reason))
+    case Left(problems)                         =>
+      problems.head match
+        case ModelClients.Problem.Failed(_, ModelClients.Failure.Unsupported(_)) =>
+          PlanRefresh.Login.Unknown(checkedAtTheRead)
+        case ModelClients.Problem.Failed(_, ModelClients.Failure.Unusable(_, reason)) =>
+          PlanRefresh.Login.Unknown(PlanStanding.Reason.lift.rewrapped(reason))
+        case _ => PlanRefresh.Login.Unknown(unanswered)
+
+  private def unanswered: PlanStanding.Reason =
+    PlanStanding.Reason("the runtime could not say whether it is logged in")
 
   def provider(pool: PlanPool): ModelRef.Provider = pool match
     case PlanPool.ClaudePlan  => ModelRef.Provider("claude-code")

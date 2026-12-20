@@ -1,0 +1,25 @@
+#!/bin/bash
+record="$FAKE_RECORD"
+for argument in "$@"; do printf '%s\n' "$argument"; done > "$record/args"
+for name in OPENAI_API_KEY CODEX_API_KEY CODEX_HOME; do
+  eval "value=\${$name-<unset>}"
+  printf '%s=%s\n' "$name" "$value"
+done > "$record/env"
+: > "$record/stdin"
+for request in 1 2 3; do
+  IFS= read -r line || break
+  printf '%s\n' "$line" >> "$record/stdin"
+done
+waited=$SECONDS
+if IFS= read -r -t 3 more; then
+  printf 'more\n' > "$record/input"
+elif [ $((SECONDS - waited)) -ge 2 ]; then
+  printf 'open\n' > "$record/input"
+else
+  printf 'closed\n' > "$record/input"
+  exit 0
+fi
+cat "$FAKE_STREAM"
+printf '\n'
+if [ -f "$record/exits" ]; then exit 0; fi
+sleep 300

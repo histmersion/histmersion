@@ -41,6 +41,21 @@ final class GrantedAiRun private (
       folder(key).exists(root => Files.existing(Location.AgentHomes, root).isRight)
 
   def launch(launch: AiRun.Launch): Either[AiFailure, AiRun.Ran] =
+    ran(launch, Streamed.Closing.AfterInput, Streamed.Watch.none[Unit])
+
+  def converse(launch: AiRun.Launch, answered: AiRun.Ran.Line -> Boolean): Either[AiFailure, AiRun.Ran] =
+    val watch: Streamed.Watch[Unit] =
+      (line: Streamed.Line) => Option.when(answered(AiRun.Ran.Line.lift.rewrapped(line)))(())
+    ran(launch, Streamed.Closing.AtEnd, watch).map { whole =>
+      val (before, from) = whole.lines.span(line => !answered(line))
+      AiRun.Ran(before ++ from.take(1), whole.exit, whole.diagnostics, whole.drained)
+    }
+
+  private def ran(
+      launch: AiRun.Launch,
+      closing: Streamed.Closing,
+      watch: Streamed.Watch[Unit]^
+  ): Either[AiFailure, AiRun.Ran] =
     val command = launch.command
     for
       _ <- grants.launches(command) match
@@ -58,6 +73,7 @@ final class GrantedAiRun private (
         arguments,
         changes,
         Streamed.Input.lift.rewrapped(launch.input),
+        closing,
         Streamed.Limits(
           time,
           output = bounds.output,
@@ -69,7 +85,7 @@ final class GrantedAiRun private (
       ran <- homes
         .during(places(launch))(
           scratch.directory(GrantedAiRun.work)(
-            launcher.streamed(streamed, summon[Directory], Streamed.Watch.none[Unit])
+            launcher.streamed(streamed, summon[Directory], watch)
           )
         )
         .flatten
