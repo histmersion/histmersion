@@ -25,7 +25,10 @@ final class WebPageSuite extends FunSuite:
       val backend = DefaultSyncBackend()
       try
         paths.map { path =>
-          val answer = basicRequest.get(uri"http://127.0.0.1:${binding.port}".withWholePath(path)).send(backend)
+          val answer = basicRequest
+            .get(uri"http://127.0.0.1:${binding.port}".withWholePath(path))
+            .header(HeaderNames.Accept, if path.endsWith(".json") then "application/json" else "*/*")
+            .send(backend)
           (
             path,
             answer.code.code,
@@ -46,10 +49,13 @@ final class WebPageSuite extends FunSuite:
       )
     )
     assertEquals(
-      served(Vector("/web/main.js", "/web/style.css")).map((path, code, kind, _) => (path, code, kind)),
+      served(Vector("/web/main.js", "/web/style.css", "/web/styles/readable.json")).map((path, code, kind, _) =>
+        (path, code, kind)
+      ),
       Vector(
         ("/web/main.js", 200, Some("text/javascript; charset=utf-8")),
-        ("/web/style.css", 200, Some("text/css; charset=utf-8"))
+        ("/web/style.css", 200, Some("text/css; charset=utf-8")),
+        ("/web/styles/readable.json", 200, Some("application/json"))
       )
     )
     assertEquals(
