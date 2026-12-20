@@ -2,14 +2,13 @@ package com.histmersion
 package util.http
 
 import domain.kernel.problem.Problems
+import util.http.fixtures.Loopback
 import util.storage.Files
 
-import com.sun.net.httpserver.HttpServer
 import hearth.kindlings.optics.syntax.*
 import munit.FunSuite
 
 import java.io.IOException
-import java.net.{InetAddress, InetSocketAddress}
 import java.util.concurrent.{CountDownLatch, TimeUnit}
 
 final class PinnedTimeoutSuite extends FunSuite:
@@ -25,9 +24,8 @@ final class PinnedTimeoutSuite extends FunSuite:
   private val loopback = Address.of(Vector[Byte](127, 0, 0, 1))
 
   private def served[A](delay: Delay)(run: Url => A): A =
-    val server = HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress, 0), 0)
     val released = CountDownLatch(1)
-    server.createContext(
+    val delayed = Loopback.Route(
       "/delayed",
       exchange =>
         try
@@ -41,11 +39,10 @@ final class PinnedTimeoutSuite extends FunSuite:
         catch case _: IOException => ()
         finally exchange.close()
     )
-    server.start()
-    try run(Url.of(s"http://pinned.zq.example:${server.getAddress.getPort.toString}/delayed"))
-    finally
-      released.countDown()
-      server.stop(0)
+    Loopback.served(delayed) { server =>
+      try run(server.url(host = "pinned.zq.example", path = "/delayed"))
+      finally released.countDown()
+    }
 
   test("a pinned download honors its request timeout while waiting for headers"):
     served(Delay.Headers) { url =>

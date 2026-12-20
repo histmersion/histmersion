@@ -2,9 +2,10 @@ package com.histmersion
 package util.http
 
 import domain.kernel.problem.Problems
+import util.http.fixtures.Loopback
 import util.storage.{Content, Files}
 
-import com.sun.net.httpserver.{HttpExchange, HttpsConfigurator, HttpServer, HttpsExchange, HttpsServer}
+import com.sun.net.httpserver.{HttpExchange, HttpsConfigurator, HttpsExchange, HttpsServer}
 import munit.FunSuite
 
 import java.io.{ByteArrayInputStream, ByteArrayOutputStream, EOFException, IOException}
@@ -54,34 +55,34 @@ final class PinnedSuite extends FunSuite:
 
   private val plain = FunFixture[Int](
     setup = _ =>
-      val started = HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress, 0), 0)
-      started.createContext(
-        "/host",
-        exchange =>
-          val headers = exchange.getRequestHeaders
-          reply(exchange, s"${headers.getFirst("Host")} ${headers.getFirst("User-Agent")}")
-      )
-      started.createContext(
-        "/chunked",
-        exchange =>
-          exchange.sendResponseHeaders(200, 0L)
-          exchange.getResponseBody.write("abc".getBytes(StandardCharsets.UTF_8))
-          exchange.getResponseBody.flush()
-          exchange.getResponseBody.write("def".getBytes(StandardCharsets.UTF_8))
-          exchange.close()
-      )
-      started.createContext("/sized", exchange => reply(exchange, "x" * 2000))
-      started.createContext(
-        "/endless",
-        exchange =>
-          val block = Array.fill[Byte](8192)(1)
-          exchange.sendResponseHeaders(200, 0L)
-          try Iterator.continually(exchange.getResponseBody.write(block)).foreach(identity)
-          catch case _: IOException => ()
-      )
-      started.start()
-      started.getAddress.getPort
-    ,
+      Loopback
+        .start(
+          Loopback.Route(
+            "/host",
+            exchange =>
+              val headers = exchange.getRequestHeaders
+              reply(exchange, s"${headers.getFirst("Host")} ${headers.getFirst("User-Agent")}")
+          ),
+          Loopback.Route(
+            "/chunked",
+            exchange =>
+              exchange.sendResponseHeaders(200, 0L)
+              exchange.getResponseBody.write("abc".getBytes(StandardCharsets.UTF_8))
+              exchange.getResponseBody.flush()
+              exchange.getResponseBody.write("def".getBytes(StandardCharsets.UTF_8))
+              exchange.close()
+          ),
+          Loopback.Route("/sized", exchange => reply(exchange, "x" * 2000)),
+          Loopback.Route(
+            "/endless",
+            exchange =>
+              val block = Array.fill[Byte](8192)(1)
+              exchange.sendResponseHeaders(200, 0L)
+              try Iterator.continually(exchange.getResponseBody.write(block)).foreach(identity)
+              catch case _: IOException => ()
+          )
+        )
+        .port,
     teardown = _ => ()
   )
 
