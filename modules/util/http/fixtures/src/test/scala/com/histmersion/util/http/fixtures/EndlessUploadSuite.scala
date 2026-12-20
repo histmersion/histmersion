@@ -7,16 +7,24 @@ import com.sun.net.httpserver.HttpExchange
 import munit.FunSuite
 
 import java.io.IOException
+import java.nio.charset.StandardCharsets.US_ASCII
 import java.util.concurrent.{CountDownLatch, TimeUnit}
-import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.{AtomicLong, AtomicReference}
 
 import scala.concurrent.duration.DurationInt
 
 final class EndlessUploadSuite extends FunSuite:
   private val chunkBytes = 8192
 
-  private def plan(ceiling: Long) =
-    EndlessUpload.Plan("/upload", Vector("X-Probe" -> "endless"), chunkBytes, ceiling, 2.seconds)
+  private def plan(ceiling: Long, prefix: String = "") =
+    EndlessUpload.Plan(
+      path = "/upload",
+      Vector("X-Probe" -> "endless"),
+      chunkBytes,
+      ceiling,
+      2.seconds,
+      prefix = prefix
+    )
 
   private def readUpTo(limit: Long, read: AtomicLong)(exchange: HttpExchange): Unit =
     val body = exchange.getRequestBody
@@ -76,3 +84,32 @@ final class EndlessUploadSuite extends FunSuite:
     val sent =
       ceilings.map(ceiling => Loopback.served(reading)(server => EndlessUpload.to(server.port, plan(ceiling)).sent))
     assertEquals(sent, List(chunkBytes.toLong, chunkBytes.toLong, 4L * chunkBytes))
+
+  test("a multipart prefix is sent once and counted separately from the endless file chunks"):
+    val prefix = "--fixture\r\nContent-Disposition: form-data; name=\"file\"; filename=\"paper.bin\"\r\n\r\n"
+    val received = AtomicReference("")
+    val ended = CountDownLatch(1)
+    val reading = Loopback.Route(
+      "/upload",
+      exchange =>
+        try
+          received.set(String(exchange.getRequestBody.readNBytes(prefix.length + 2 * chunkBytes), US_ASCII))
+          exchange.sendResponseHeaders(413, -1L)
+        finally
+          exchange.close()
+          ended.countDown()
+    )
+    val upload = Loopback.served(reading) { server =>
+      val result = EndlessUpload.to(server.port, plan(1L << 30, prefix = prefix))
+      assert(ended.await(5L, TimeUnit.SECONDS))
+      result
+    }
+    assertEquals(received.get().take(prefix.length), prefix)
+    assertEquals(received.get().drop(prefix.length).length, 2 * chunkBytes)
+    assert(received.get().drop(prefix.length).forall(_ == 'x'))
+    assert(
+      upload.ending == EndlessUpload.Ending.Answered(Status(413)) || upload.ending == EndlessUpload.Ending.PeerClosed,
+      upload.toString
+    )
+    assertEquals((upload.sent - prefix.length) % chunkBytes, 0L)
+    assert(upload.sent >= prefix.length.toLong + chunkBytes, upload.toString)

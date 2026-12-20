@@ -26,7 +26,8 @@ object EndlessUpload:
       headers: Vector[(String, String)],
       chunkBytes: Int,
       ceiling: Long,
-      stall: FiniteDuration
+      stall: FiniteDuration,
+      prefix: String = ""
   )
 
   def to(port: Int, plan: Plan): EndlessUpload =
@@ -36,8 +37,19 @@ object EndlessUpload:
       channel.configureBlocking(false)
       val _ = channel.register(selector, SelectionKey.OP_WRITE | SelectionKey.OP_READ)
       val head = ByteBuffer.wrap(requestHead(port, plan).getBytes(US_ASCII))
+      val prefix =
+        ByteBuffer.wrap((if plan.prefix.isEmpty then "" else framed(plan.prefix)).getBytes(US_ASCII))
       val chunk = ByteBuffer.wrap(framed(plan.chunkBytes).getBytes(US_ASCII))
-      sending(channel, selector, plan, head = head, chunk = chunk, answer = ByteBuffer.allocate(1024), sent = 0L)
+      sending(
+        channel,
+        selector,
+        plan,
+        head = head,
+        prefix = prefix,
+        chunk = chunk,
+        answer = ByteBuffer.allocate(1024),
+        sent = 0L
+      )
     finally
       selector.close()
       channel.close()
@@ -49,7 +61,10 @@ object EndlessUpload:
     s"POST ${plan.path} HTTP/1.1\r\n$fields\r\n"
 
   private def framed(chunkBytes: Int): String =
-    s"${Integer.toHexString(chunkBytes)}\r\n${"x" * chunkBytes}\r\n"
+    framed("x" * chunkBytes)
+
+  private def framed(bytes: String): String =
+    s"${Integer.toHexString(bytes.length)}\r\n$bytes\r\n"
 
   @tailrec
   private def sending(
@@ -57,6 +72,7 @@ object EndlessUpload:
       selector: Selector,
       plan: Plan,
       head: ByteBuffer,
+      prefix: ByteBuffer,
       chunk: ByteBuffer,
       answer: ByteBuffer,
       sent: Long
@@ -73,28 +89,45 @@ object EndlessUpload:
         case (false, status)           => EndlessUpload(sent, status.fold(Ending.PeerClosed)(Ending.Answered(_)))
         case (true, Some(status))      => EndlessUpload(sent, Ending.Answered(status))
         case (true, None) if !writable =>
-          sending(channel, selector, plan, head = head, chunk = chunk, answer = answer, sent = sent)
+          sending(channel, selector, plan, head = head, prefix = prefix, chunk = chunk, answer = answer, sent = sent)
         case (true, None) =>
-          written(channel, head = head, chunk = chunk) match
-            case None           => EndlessUpload(sent, Ending.PeerClosed)
-            case Some(finished) =>
+          written(channel, plan, head = head, prefix = prefix, chunk = chunk) match
+            case None                    => EndlessUpload(sent, Ending.PeerClosed)
+            case Some((finished, count)) =>
               if finished then
                 val _ = chunk.rewind()
-              val counted = sent + (if finished then plan.chunkBytes else 0)
-              sending(channel, selector, plan, head = head, chunk = chunk, answer = answer, sent = counted)
+              sending(
+                channel,
+                selector,
+                plan,
+                head = head,
+                prefix = prefix,
+                chunk = chunk,
+                answer = answer,
+                sent = sent + count
+              )
 
   private def received(channel: SocketChannel, answer: ByteBuffer): Boolean =
     try !answer.hasRemaining || channel.read(answer) >= 0
     catch case _: IOException => false
 
-  private def written(channel: SocketChannel, head: ByteBuffer, chunk: ByteBuffer): Option[Boolean] =
+  private def written(
+      channel: SocketChannel,
+      plan: Plan,
+      head: ByteBuffer,
+      prefix: ByteBuffer,
+      chunk: ByteBuffer
+  ): Option[(Boolean, Int)] =
     try
       if head.hasRemaining then
         val _ = channel.write(head)
-        Some(false)
+        Some((false, 0))
+      else if prefix.hasRemaining then
+        val _ = channel.write(prefix)
+        Some((false, if prefix.hasRemaining then 0 else plan.prefix.length))
       else
         val _ = channel.write(chunk)
-        Some(!chunk.hasRemaining)
+        Some((!chunk.hasRemaining, if chunk.hasRemaining then 0 else plan.chunkBytes))
     catch case _: IOException => None
 
   private def answered(answer: ByteBuffer): Option[Status] =
