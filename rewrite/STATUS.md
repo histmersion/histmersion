@@ -1,4 +1,4 @@
-# Status of the rewrite (M6 refreshed 2026-12-14; other rows 2026-12-12)
+# Status of the rewrite (2026-12-20, `origin/next` at 5bc03c3971)
 
 Where `next` stands against each milestone's acceptance column (`roadmap.md`). The evidence is in
 `m<N>/acceptance.md`; pull request numbers are those that landed on `next`. "Unverified" means the repository records
@@ -9,48 +9,58 @@ no evidence for it. The plan itself (`README.md`, `inventory/`, `design/`, `enfo
 
 | | state | done | left before acceptance |
 |---|---|---|---|
-| **M0** enforcement and kernel | nearly met | compile-time rules, canaries (capture canaries all on real types), verification skeleton with `kernel-verified` proved in CI, native hello images, every boundary, the kernel; the integrity job runs on every pull request into `next` and two of its jobs are required (since 2026-12-05) | a recorded pull request showing the integrity criterion's two cases (a loosening refused, an owner-signed addition passed); the owner's ruleset with the integrity app (`m0/acceptance.md` §4); M-ARCH beyond E-CONCEPT (unused members, permission matrix, contract suites, golden rows: not started, no lane); `wire-kernel`'s client copies of `Period`, `LatLon`, `Id`, `Revision` |
-| **M1** platform | nearly met | database, runtime, storage, process, HTTP, identity, jobs (lifecycle proved), log (writer, traces, readers, the data check of `log_*`), settings; operations runtime with authentication, `Granted`, `/api/session`; server, CLI and web shells; the server on a restored copy (Flyway applies nothing) | the CLI's job following; the log's `ToolCalled`/`ProviderCalled` events and resumed job traces (`migration.md` §6, open); 14 `notYet` OpenAPI differences, each waiting for the area that owns it |
-| **M2** personal | nearly met | bookmarks, notes, reading on REST, MCP, CLI; contracts on both twins; read equivalence side by side; sources' and articles' `Readable` | the `POST /api/ui/seen/{board}` operation; the articles' unread page compared on a copy; the web pages (M10) |
-| **M3** library reads | nearly met | every slice (#457, #318, #319, #322, #337, #347, #472); filter normalisation and histogram bins proved; library replay 139 same, 6 not yet; read equivalence on a copy for the source reads, citations and the `/source` page | `search-sql.txt` (not built; `SearchSqlSuite` runs `EXPLAIN` instead); read equivalence on a restored copy for search, findings, facets, histogram and aggregate (not recorded), and for query and schema (in #347's description only); re-classify the replay steps whose owners have landed |
-| **M4** library writes, acquisition | in progress | W1–W6 (#457, #418), with write equivalence on copies for W1–W5; P1, P2 (the SPI, host, testkit, seven fetchers); A3 in part (the collection kind, the Calibre plugin); A4 in part (ten operations, 10 of 38 `acquire.txt` steps) | A1 (discovery, refs, assessment, retractions) and A2 (ingest by identifier): not started; A3's collection endpoints and archive.org; A4's recheck, sweep, the research state in production (503) and its read equivalence; W2's `finding_places`; W6a's write-equivalence run and W5's note comparison after the body normalisation (unverified); W6a's early-refusal proof (blocked) |
-| **M5** research | in progress | R0, R1, R3, R4, R6, R7, R8, R12 (#447, #450, #474, #476, #478–#481, #484); ledger 34 same, 20 intended, 373 not yet | R9a/R9b in review (#485); R2, R5 (the pairing proof), R9c's referrer, R10a/b, R11, R13–R17 not started; read and write equivalence on copies; `CliHelpSnapshotSuite` (not on `next`); the coverage `searches` re-compared after the re-capture (#482) |
-| **M6** catalogue | local technical closure gates pass; landing pending | S1–S11 landed (#461, #460, #503, #504, #512). Local follow-ups restore master's 202 job starts and share site projections and period selection. Original S9 captures pass unchanged; the seven completed write checks remain recorded. The newest-backup full tile run compares 726 requests and proves all 341 ordering differences with no semantic/status/ETag/conditional differences and both invalidation probes passing. Sites/events first p95 is **57.46/61.55 ms**, meeting the owner's 100 ms gate; the runner exits 0 and copies are dropped. Root `Test/compile`, 200 uncached suite runs / 1,471 cases, the real converter, format and import checks pass with zero failed or ignored; [evidence and commit/file map](m6/acceptance.md#13-accepted-job-starts-and-cold-tile-closure-2026-12-14) | The close-m6 follow-ups remain local for PR #536. Existing §6 proposals still need owner decisions; the 200-versus-202 and override proposals are closed. First-read maxima remain 1,051.20 ms for sites and 1,835.18 ms for events; the places-invalidation read takes 1,780.38 ms. These are recorded separately from the specified p95 gate. Full lint/exchange is M8; media tiles M7. |
-| **M7**–**M13** | not started | only pieces earlier slices needed: `util.data`'s storage figures and credits (M8), the web shell (M10) | — |
+| **M0** enforcement and kernel | nearly met | compile-time rules, canaries (all capture canaries on real types), `kernel-verified` proved in CI with the cache off, native hello images, every boundary, the kernel; the integrity job on every pull request into `next`; arch4s with M-ARCH-CONVERSION (#539) | a recorded pull request showing the integrity criterion's two cases; the rest of M-ARCH (unused members, permission matrix, contract suites, golden rows; no lane) |
+| **M1** platform | nearly met | every criterion met (`m1/acceptance.md` §1): database, runtime, storage, process, HTTP, identity, jobs, log, settings, operations runtime, the three shells, the server on a restored copy; the CLI's job following (d1d03e2642) | the log's three open §6 rows (`ToolCalled`/`ProviderCalled`, resumed job traces, a problem id); 14 `notYet` OpenAPI differences, each with its owning area |
+| **M2** personal | nearly met | bookmarks, notes, reading, seen (`POST /api/ui/seen/{board}`) on REST, MCP, CLI; contracts on both twins; read equivalence on the newest backup, both `Readable`s registered | the web pages (M10); one year-0 article row (D5) |
+| **M3** library reads | nearly met | every slice (#457, #318, #319, #322, #337, #347, #472); filter and bins proved; replay 143 same, 1 not yet (the combined lint, M8); read equivalence on a copy for search, findings, facets, histogram, query and schema (§8) | `search-sql.txt`: build its generator or accept `SearchSqlSuite` |
+| **M4** library writes, acquisition | nearly met | W1–W6, P1–P2, A1–A4 (#457, #418, #508, #515, A1/A2 commits); A4's replayable acquire blocks all replayed | W2's `finding_places`; `licence.txt`'s fill-licences lines; W5's note comparison and W6a's copy run (unverified); W6a's early-refusal proof; the `/source` page's format notice; Kindlings #415 (`Problem.data`) |
+| **M5** research | nearly met | R0–R17 (#447–#518); ledger 218 same, 65 intended, 144 not yet (every R-owned entry same or intended; M4's source writes replayed and 32 of M8's replays credited, 2026-12-20) | the 144 entries waiting on M8 (S5c, S7, S10/S11); restored-copy, density, cross-read and native runs not measured |
+| **M6** catalogue | nearly met | S1–S11 and the closure landed (#461, #460, #503, #504, #512, #536); 202 job starts; full tile run on the newest backup, sites/events first p95 57.46/61.55 ms under the 100 ms gate ([§13](m6/acceptance.md#13-accepted-job-starts-and-cold-tile-closure-2026-12-14)) | the owner's acceptance; first-read maxima (1.05 s sites, 1.84 s events) recorded apart from the p95 gate; media tiles are M7's, full lint/exchange M8's |
+| **M7** media | in progress | S1–S3 (#521, #533), S4–S10 with #565 (cards, the map layer, media's exchange contribution); media apply replayed (M8 S9); IIIF info read from the header and measured on restored figures; the host's licence allowlists replayed (S7, #648 open) | S0's capture and replay; S1's full licence oracle (waits for a Kindlings release); the S6 grammar crash (drafted for the owner); S3's cold misses on a loaded host; restored-copy proofs |
+| **M8** data management | in progress | S0–S11 (#525, #529, #530, #572, #582, #588–#592), S12 in part (counts, storage report); S13 partial (#606, #608, #616, and on `next` the settings file, the instance read, span correction and faster exchanges) | S13 complete equivalence (#619 open: bundle stamp, span correction; S8's remaining sections, the lint count and cold-read gaps of §70); S12's cache expiry and budgets |
+| **M9** automation | in progress | S0–S3 (#593–#610), S4 parts 1–2 (AI SPI, guarded host, HTTP providers) | S4c (#617), S5 (#618, #621, #625), S6 (#628, #629) open; S7–S15 not started |
+| **M10** web | planned | `m10/plan.md` and the acceptance ledger (every slice notYet); S0 (#650), S1 (#635), S3 (#649) open | S0's oracle capture; S2's browser harness waits for the owner's Q1 |
+| **M11**–**M13** | not started | — | — |
 
 ## Open owner decisions
 
-- **69 `migration.md` §6 lines marked "proposed"** and 8 marked "needed": each a difference from master awaiting the
-  owner's accept or veto.
-- **The rulesets**: apply the committed `ruleset-next.json` (the integrity app's statuses and the merge queue), or
-  record that landing stays a signed fast-forward with checks required by name.
+Answered on 2026-12-20: every `migration.md` §6 row marked "proposed" on `next` is accepted in bulk (the owner may veto
+any later; a veto becomes a lane's task; rows on open pull requests are accepted when they land), and landing is the
+merge job's signed fast-forward with the checks required by name (the committed `ruleset-next.json` is not applied).
+Still open:
+
+- **§6 rows that are not accept/veto choices**: 8 "needed" (revisions, idempotency keys, typed MCP inputs,
+  authentication, no GET writes, generated CLI, new problem cases, wire records without defaults), 4 "open" (the
+  `body` argument of `put_source`/`patch_source`; the log's problem id, tool/provider events and job traces), the
+  Semantic Scholar key (proposed, incomplete: it waits for secret references) and R13's summary-chars description.
 - **Enforcement changes merged before the key existed** (#199–#209, `m0/acceptance.md` §4) and the coordinator's calls
   logged below, each "the owner may veto": no review is recorded.
 - **`search-sql.txt`** (M3): build its generator, or accept `SearchSqlSuite` in its place.
-- **A4's proposed wire differences** (`m4/a4-worklist.md`).
-- **M6's remaining wire and removal/merge proposals** in `migration.md` §6, including
-  `Gone.unlocated`. The job-start response proposals are closed by the owner's 202 decision,
-  and override/reset rematerialisation matches master
-  ([closure evidence](m6/acceptance.md#13-accepted-job-starts-and-cold-tile-closure-2026-12-14)).
+- **M6's acceptance** on the evidence of #536.
 - **Architecture changes asked for by M5**: a views wire part for `resolve` (declared in research-wire for now) and a
   part both research-surface and library-surface see for the creator's wire conversion (`m5/acceptance.md` R1, R6).
 
+## Open pull requests into `next`
+
+M9: #617 (S4c), #618, #621, #625 (S5), #628, #629, #631, #636, #647 (S6). M8: #619 (S13). M7: #648 (S7). M10: #650 (S0),
+#635 (S1), #649 (S3). Tooling: #644 (Kindlings snapshot), #645 (server HTTP fixtures), #646 (test database on a RAM
+disk), #634 (this change).
+
 ## Main risks
 
-- **Copy-based gates lag the code.** Read and write equivalence on restored copies is missing for M3's search reads,
-  M4's W6a and A4, and all of M5; #347's copy evidence exists only in a pull request description, lost when the work
-  was ported. M12 relies on these gates.
+- **Copy-based gates lag the code.** Restored-copy equivalence is missing for M4's W5 and W6a, all of M5 and most of
+  M7; A4's copy run fails strictly on Kindlings #415's `Problem.data` (454 reads, equal without it). M12 relies on
+  these gates.
 - **Stale replay classifications.** Steps stay `notYet` after their owner lands (the library's citing-articles and
   resolve steps, `map.txt`'s reads, the coverage `searches` after #482), so the counts understate what is done and may
   hide a difference.
 - **M9's attribution** (S1, 2026-12-17): source and article writes, the queue additions, discovery's puts, the
   identifier ingest's source and the imported note now compare their creators whole; the catalogue's and
   acquisition's write bodies still lack master's `createdBy`/`via` (`m9/acceptance.md` §8.1).
-- **M8 is the critical path**: 176 of research's ledger entries, every `exchange.txt` and the combined lint wait on it,
-  and it depends on M5, M6 and M7, none finished.
-- **Acquisition**: A1 and A2 have not started, and production's research state answers 503.
-- **Integrity**: the required checks are matched by name only, so until the integrity app's ruleset is applied a
-  workflow of a pull request could post a status of the same name (`m0/integrity.md`).
+- **M8 is the critical path**: 176 of research's ledger entries, every `exchange.txt` and the combined lint wait on its
+  S13.
+- **Integrity**: the required checks are matched by name only (the owner's choice, 2026-12-20), so a workflow of a
+  pull request could post a status of the same name (`m0/integrity.md`).
 - **Unowned scope**: M-ARCH's registries (M0) have no lane.
 
 ## Decision log
