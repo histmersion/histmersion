@@ -1,6 +1,9 @@
-package com.histmersion.web.shell
+package com.histmersion
+package web.shell
 
-import com.histmersion.web.kernel.route.Addressed
+import web.activity.Activity
+import web.kernel.route.Addressed
+
 import munit.FunSuite
 
 final class RouteSuite extends FunSuite:
@@ -24,3 +27,16 @@ final class RouteSuite extends FunSuite:
       tab.sections.foreach(section => assertEquals(section.tab, Some(tab)))
     }
     assertEquals(Route.Setup.tab, None)
+
+  test("every activity tab and item address reads back, including nonnumeric catalogue ids"):
+    val paths = Vector(
+      Vector("place", "pleiades:658512"),
+      Vector("event", "vesuvius-79"),
+      Vector("job", "background-job")
+    ) ++ Activity.Tab.values.toVector.map(tab => addressed.path(Route.Activity(tab)))
+    paths.foreach { path =>
+      val route = addressed.route(path).getOrElse(fail(path.toString))
+      assertEquals(addressed.route(addressed.path(route)), Some(route))
+    }
+    assertEquals(addressed.route(Vector("research", "activity", "unknown")), None)
+    assertEquals(addressed.route(Vector("job", "")), None)

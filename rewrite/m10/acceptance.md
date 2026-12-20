@@ -18,7 +18,7 @@ and required CI; browser-only evidence waits for S2 (owner Q1).
 | **S6** | Library and My library | implemented on `m10-s6`; parity and budgets pending (§10) | every section and window; personal writes on a `*_test` copy; DOI through the existing M4 A2 operation |
 | **S7** | Settings and Setup | built on `m10-s7` (§11); plugin discovery, browser replay and budgets notYet | every setting's control, draft/save/restart; wizard jobs; scratch settings file only |
 | **S8** | research goals and lists | built on `m10-s8` for available operations (§12); browser replay notYet (S2); schedules wait for M9 S11 | goals tree and page, backlog/acquire lists; schedules after M9 S11 |
-| **S9** | activity and item pages | notYet | polled lists, job page, place/event/job pages; runs/managers after M9 S7/S11; counters after M9 S2, seen after M2 |
+| **S9** | activity and item pages | implementation prepared on `m10-s9`; compile blocked by missing optics (§13); notYet | polled lists, job page, place/event/job pages; runs/managers after M9 S7/S11; counters after M9 S2, seen after M2 |
 | **S10** | research overview, state, decisions, models | notYet; waits on M9 S6–S12 | each view against its M9 operations |
 | **S11** | phone and tablet layouts | notYet | layouts and gestures at 390 and 820 px widths |
 | **S12** | closure and equivalence | notYet | every row of §3 met; every S0 scenario replayed; budgets at live density; docs screenshots |
@@ -80,12 +80,12 @@ test passed in that run.
 | `/explore` — the map × timeline | S3, S5 | map and timeline joined (§6, §9); browser replay pending |
 | `/library/{section}` (Sources, Articles, Upload, Doi, Merge) | S6 | implemented; replay pending (§10) |
 | `/research/{section}` (Overview, State, Decisions, Goals, Activity, Backlog, Acquire, Models) | S8, S9, S10 | Goals, Backlog and Acquire built (§12); rest and browser replay notYet |
-| `/research/activity/{tab}` (Everything … Worklog) | S8 (Worklog), S9 (rest) | Worklog built (§12); rest and browser replay notYet |
+| `/research/activity/{tab}` (Everything … Worklog) | S8 (Worklog), S9 (rest) | Worklog built (§12); activity implemented (§13), compile blocked; merged feed and job/run lists notYet |
 | `/research/goals/{slug}` | S8 | built (§12); browser replay notYet |
 | `/settings/{section}` (General … About) | S7 | built (§11); browser replay notYet |
 | `/setup` | S7 | built (§11); browser replay notYet |
 | `/source/{citekey}` and `/article/{slug}` | S12 | partly (pages served: M3 S9, M5); page script for search-term marking notYet |
-| `/place/{id}`, `/event/{id}`, `/run/{id}`, `/manager/{id}`, `/job/{id}` | S9 | notYet |
+| `/place/{id}`, `/event/{id}`, `/run/{id}`, `/manager/{id}`, `/job/{id}` | S9 | place/event/job shell routes and details implemented (§13), compile blocked; run/manager notYet (M9 S7/S11) |
 | the hash carries open windows and filters (`UiState`) | S1 (windows), S5 (filters) | built (S1 windows, S5 filter and results tab); browser replay notYet |
 
 ### 3.2 Windows
@@ -121,7 +121,7 @@ test passed in that run.
 | Library › Sources table, Articles, Upload, DOI, Merge | S6 | implemented; replay and budgets pending (§10) |
 | My library: bookmarks, notes, read marks, saved views, item menus | S6 | implemented; replay and budgets pending (§10) |
 | Research › Overview, State, Decisions, Goals, Backlog, Acquire, Models | S8 (Goals, Backlog, Acquire), S10 (rest) | Goals, Backlog and Acquire built (§12); schedules, S10 and browser replay notYet |
-| Activity tabs; run page; job page | S9 (runs after M9 S7) | notYet |
+| Activity tabs; run page; job page | S9 (runs after M9 S7) | structured log, Problems, Worklog and job page implemented (§13), compile blocked; merged activity/jobs/runs notYet |
 | counters and seen marks | S9 (counters after M9 S2, seen after M2) | notYet |
 
 ### 3.5 Settings and setup
@@ -687,9 +687,81 @@ evidence remains notYet until CI-proved; no local native build was run. No froze
 goals and the configured DOI resolver) as `accepted (owner, 2026-12-20, bulk; veto later)`. No new owner decision or
 implementation blocker remains for the available-operation scope.
 
-## 13. Owner questions
+## 13. S9: activity and item pages (branch `m10-s9`, based on S5)
+
+Implementation prepared; not a passing build or parity claim. `web/compile` stops at:
+
+```text
+import hearth.kindlings.optics.syntax.*
+value optics is not a member of hearth.kindlings
+```
+
+`E-COPY` requires field updates through lenses. `web`'s declared libraries contain Laminar and the wire libraries,
+but no Kindlings optics. The proposed prerequisite is a separate coordinator enforcement-only change adding
+`kindlings-optics` to `web`'s dependencies and allowed libraries. This lane cannot change that table or route around
+the rule with manual field reconstruction. The owner was asked directly; no enforcement file was changed.
+
+- `Activity.Tab` carries master's nine tab addresses and labels. Everything currently shows the structured server
+  log, with an explicit notice that the merged feed is not available. Problems asks for `ProblemRaised`; a problem
+  opens its trace context through the existing log operation. Trace, job, source and problem filters share the hash
+  with Explore and the open windows. Pages retain the server's total order, append each event id once, follow the
+  cursor, and stop refreshing after older pages are loaded. Clear returns to the first page. Polls use
+  `countersPollSeconds`; page sizes use `pageSize`, both from `/api/config`.
+- Worklog reads `QueueOperations.ListQueue(log)`, groups days newest first (a topic's leading day, otherwise the
+  newest entry's UTC day), and preserves file/id order within each day and between tied groups. It polls while
+  mounted. `research.write` grants the add form; a reader has no write control. The `log` window shows this view.
+- `/place/{id}`, `/event/{id}` and `/job/{id}` serve the web shell with CSP, session handling and `no-store`, as
+  master's `WebPaths` and `HttpApi.index` serve them. Incomplete paths and paths with extra segments remain 404.
+  The page's typed routes encode and decode Unicode and reserved characters in one id segment. Explore's place
+  and event results link to the new pages.
+- Place details include dates, names, descriptions, contested extent, counts, hierarchy, types, external
+  identifiers and the credited picture. Event details include dates, description, dating precision, hierarchy,
+  place, credited picture, attesting sources, articles, nearby findings, unconfirmed candidates, catalogue credits
+  and leads. Empty sections are absent. Text data reaches the DOM as text.
+- The job page shows kind, status, subject, progress, timestamps, source and problems, and polls with `jobPollMs`.
+  Pause/resume/cancel require `settings.write`, with actions selected from the current status. The server remains
+  authoritative about stoppability; the wire detail has no stoppable-kind catalogue yet (M9 S2). Read permission
+  is checked before any detail request; missing items, refusals and unreachable servers have visible states.
+
+NotYet, with the operation or lane that supplies it:
+
+- Jobs, JobList and counters: M9 S2's jobs listing and UI counters. The merged activity feed also needs its jobs,
+  runs and decisions operations; the structured log is explicitly a partial view, not an equivalence claim.
+- Seen marks: M2's `POST /api/ui/seen/{board}`.
+- Running, Agents, Yours, Runs, `/run/{id}` and job-to-run redirection: M9 S7.
+- Managers and `/manager/{id}`: M9 S11.
+- Map selection from the place page: S3's map/hash join. Short Markdown in worklog text, complete preview-card
+  wording and browser appearance still need the S0/S2 parity pass; the present view keeps text intact.
+- Native evidence must be CI-proved; CI is pending and no local native-image build ran. Browser budgets, accessibility snapshots and docs
+  screenshots: S0/S2/S12, not measured here.
+
+The harness paths `modules/web/test/` and `oracle/slices.json` do not exist on this branch. S2 should register these
+scenario names and measuring paths when it lands: `activity-log-paging-polling`, `activity-log-newest-wins`,
+`activity-problem-context`, `activity-worklog-day-order`, `activity-worklog-add-permission`, `item-place-details`,
+`item-event-details`, `item-job-progress-controls`, `item-permissions-failures`, `item-page-routes`. Related law and
+DOM scaffolding lives in `modules/web/src/test/scala/com/histmersion/web/activity/`, `modules/web/src/test/scala/com/histmersion/web/items/`
+and `WebPageSuite`; no frozen answer was captured or re-recorded. Frozen browser answers matched: 0; S0 has not
+defined the slice total yet.
+
+Verification on this lane:
+
+- `web-kernel/testOnly *`: 21 tests in 7 suites passed after installing the existing lockfile's jsdom dependency
+  with `npm ci` (the first attempt could not find jsdom).
+- `web/compile`, `web/testOnly *`, `server/testOnly *WebPageSuite`, `architecture/testOnly *` and root `Test/compile`
+  were attempted. Each stops at the missing optics import above, with cascading `UiState` type errors. No S9 test,
+  server route test or architecture test ran. There are 20 new web tests and one new HTTP route test awaiting that
+  prerequisite; no pass is claimed for them.
+- `scripts/enforcement/format-check.sh`: passed, including its negative canary. The standalone formatter needed
+  the installed JDK 25; the default JDK 22 cannot load its launcher's class-file version 67.
+- `ImportConventions.scala --check`: 15 changed Scala files inspected, 0 require changes. `git diff --check`: clean.
+
+The proposed interim differences from master are recorded in migration §6. They remain unaccepted for cut-over.
+
+## 14. Owner questions
 
 Q1 (Playwright in next and a CI job), Q2 (the map facade in E-NULL's list), Q3 (the S0 restored copy's name): plan §6.
+S9 also needs Kindlings optics on `web`'s classpath and allowed-library list before its lens-based state updates can
+compile. This requires a separate enforcement-only change, not an edit authorized in this lane.
 
 S6: clarify whether Library needs a seen board or seen marks belong only to the existing activity boards. No
 approval is inferred. The earlier DOM date dependency question is withdrawn: the implementation needs no new

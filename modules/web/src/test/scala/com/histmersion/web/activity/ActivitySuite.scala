@@ -1,0 +1,255 @@
+package com.histmersion
+package web.activity
+
+import api.automation.worklists.{QueueImported, QueueItem}
+import api.kernel.{ApiKey, BuildId}
+import api.kernel.operation.Permission
+import api.kernel.time.Year
+import api.log.{LogEvent, LogPage}
+import api.settings.instance.UiConfig
+import kernel.boundary.dom.DomValue
+import web.activity.Activity.Tab as ActivityTab
+import web.kernel.entitlement.Entitlements
+import web.kernel.request.{Call, Fetcher}
+import web.kernel.route.{HashState, Router}
+import web.shell.Route
+import web.windows.UiState
+
+import com.github.plokhotnyuk.jsoniter_scala.core.writeToString
+import com.raquo.laminar.api.L.*
+import munit.FunSuite
+import org.scalajs.dom.{document, window, Element, Event, HTMLElement, HTMLInputElement, HTMLTextAreaElement}
+
+import scala.scalajs.js.undefined
+
+final class ActivitySuite extends FunSuite:
+  private def mounted(tab: ActivityTab, transport: Fetcher, tick: EventBus[Unit], held: Entitlements)(
+      run: Element => Unit
+  ): Unit =
+    window.history.replaceState(undefined, "", "/research/activity")
+    val container = document.createElement("div")
+    val _ = document.body.appendChild(container)
+    val view = Activity(HashState[UiState], Router[Route], transport, _ => tick.events)
+    val root = render(container, view.element(tab, held))
+    try run(container)
+    finally
+      val _ = root.unmount()
+      val _ = document.body.removeChild(container)
+
+  private def click(container: Element, label: String): Unit =
+    val buttons = container.querySelectorAll("button")
+    Vector.tabulate(buttons.length)(buttons(_)).find(_.textContent == label) match
+      case Some(button: HTMLElement) => button.click()
+      case _                         => fail(s"no button: $label")
+
+  private val reader = Entitlements.of(Vector(Permission.Name("settings.read"), Permission.Name("research.read")))
+
+  test("the activity list pages with the configured size, pauses refresh on older pages and resumes after Clear"):
+    var calls = Vector.empty[Call]
+    val tick = new EventBus[Unit]
+    val transport = Fetcher.scripted { call =>
+      calls = calls :+ call
+      val body = if call.segments == Vector("api", "config") then writeToString(ActivitySuite.config)
+      else if call.query.contains("before" -> "older") then
+        writeToString(LogPage(Vector(ActivitySuite.event("b")), None, LogPage.Origin.Database))
+      else
+        writeToString(LogPage(Vector(ActivitySuite.event("a")), Some(LogPage.Cursor("older")), LogPage.Origin.Database))
+      Fetcher.Answer.Answered(200, body)
+    }
+    mounted(ActivityTab.Everything, transport, tick, reader) { container =>
+      assert(container.textContent.contains("MCP tool a"), container.textContent)
+      assert(calls.exists(_.query.contains("limit" -> "7")))
+      val before = calls.size
+      tick.emit(())
+      assertEquals(calls.size, before + 1)
+      click(container, "Show older")
+      assert(container.textContent.contains("MCP tool b"), container.textContent)
+      assertEquals(container.querySelectorAll(".activity-row").length, 2)
+      val older = calls.size
+      tick.emit(())
+      assertEquals(calls.size, older)
+      click(container, "Clear")
+      val cleared = calls.size
+      tick.emit(())
+      assertEquals(calls.size, cleared + 1)
+      assertEquals(container.querySelectorAll(".activity-row").length, 1)
+    }
+    val unmounted = calls.size
+    tick.emit(())
+    assertEquals(calls.size, unmounted)
+
+  test("Problems selects the structured problem kind and shows the file fallback"):
+    var calls = Vector.empty[Call]
+    val transport = Fetcher.scripted { call =>
+      calls = calls :+ call
+      Fetcher.Answer.Answered(
+        200,
+        if call.segments == Vector("api", "config") then writeToString(ActivitySuite.config)
+        else writeToString(LogPage(Vector.empty, None, LogPage.Origin.File))
+      )
+    }
+    mounted(ActivityTab.Problems, transport, new EventBus[Unit], reader) { container =>
+      assert(calls.exists(_.query.contains("kind" -> "ProblemRaised")))
+      assert(container.textContent.contains("Read from the log file"), container.textContent)
+    }
+
+  test("a reader without log permission sends no log request, and the missing jobs tab does not invent an operation"):
+    var calls = Vector.empty[Call]
+    val transport = Fetcher.scripted { call =>
+      calls = calls :+ call
+      Fetcher.Answer.Answered(200, writeToString(ActivitySuite.config))
+    }
+    mounted(ActivityTab.Everything, transport, new EventBus[Unit], Entitlements.none) { container =>
+      assert(container.textContent.contains("not permitted"), container.textContent)
+    }
+    mounted(ActivityTab.JobList, transport, new EventBus[Unit], reader) { container =>
+      assert(container.textContent.contains("not available yet"))
+    }
+    assert(calls.forall(_.segments == Vector("api", "config")))
+
+  test("changing a filter supersedes a pending page; a delayed old answer cannot replace it"):
+    val old = new EventBus[Fetcher.Answer]
+    val fresh = new EventBus[Fetcher.Answer]
+    val transport = new Fetcher:
+      def open(key: ApiKey): EventStream[Fetcher.Answer] = EventStream.empty
+      def send(call: Call): EventStream[Fetcher.Answer] =
+        if call.segments == Vector("api", "config") then
+          EventStream.fromValue(Fetcher.Answer.Answered(200, writeToString(ActivitySuite.config)))
+        else if call.query.contains("job" -> "new-job") then fresh.events.take(1)
+        else old.events.take(1)
+    mounted(ActivityTab.Everything, transport, new EventBus[Unit], reader) { container =>
+      container.querySelector("input[aria-label='Job']") match
+        case input: HTMLInputElement =>
+          input.value = "new-job"
+          val _ = input.dispatchEvent(new Event("change"))
+        case _ => fail("no job filter")
+      fresh.emit(
+        Fetcher.Answer
+          .Answered(200, writeToString(LogPage(Vector(ActivitySuite.event("new")), None, LogPage.Origin.Database)))
+      )
+      old.emit(
+        Fetcher.Answer
+          .Answered(200, writeToString(LogPage(Vector(ActivitySuite.event("stale")), None, LogPage.Origin.Database)))
+      )
+      assert(container.textContent.contains("MCP tool new"), container.textContent)
+      assert(!container.textContent.contains("MCP tool stale"), container.textContent)
+      assert(window.location.hash.contains("logJob=new-job"), window.location.hash)
+    }
+
+  test("the worklog is grouped by day, polls only while mounted and hides the add form from readers"):
+    var reads = 0
+    val ticks = new EventBus[Unit]
+    val transport = Fetcher.scripted { call =>
+      if call.segments == Vector("api", "config") then Fetcher.Answer.Answered(200, writeToString(ActivitySuite.config))
+      else
+        reads += 1
+        Fetcher.Answer.Answered(200, writeToString(ActivitySuite.worklog))
+    }
+    mounted(ActivityTab.Worklog, transport, ticks, reader) { container =>
+      val headings = container.querySelectorAll("h2")
+      assertEquals(Vector.tabulate(headings.length)(headings(_).textContent), Vector("2026-12-20", "2026-12-19"))
+      assertEquals(container.querySelectorAll("textarea").length, 0)
+      val before = reads
+      ticks.emit(())
+      assertEquals(reads, before + 1)
+    }
+    val stopped = reads
+    ticks.emit(())
+    assertEquals(reads, stopped)
+
+  test("only a writer can append to the worklog; a successful append reloads it and clears the entry"):
+    var writes = Vector.empty[Call]
+    val transport = Fetcher.scripted { call =>
+      if call.segments == Vector("api", "config") then Fetcher.Answer.Answered(200, writeToString(ActivitySuite.config))
+      else if call.body.nonEmpty then
+        writes = writes :+ call
+        Fetcher.Answer.Answered(200, writeToString(ActivitySuite.worklog.items.head))
+      else Fetcher.Answer.Answered(200, writeToString(ActivitySuite.worklog))
+    }
+    val writer = Entitlements.of(Vector(Permission.Name("research.read"), Permission.Name("research.write")))
+    mounted(ActivityTab.Worklog, transport, new EventBus[Unit], writer) { container =>
+      container.querySelector("textarea") match
+        case area: HTMLTextAreaElement =>
+          area.value = "A new entry"
+          val _ = area.dispatchEvent(new Event("input"))
+        case _ => fail("no entry field")
+      val _ = container.querySelector("form").dispatchEvent(new Event("submit"))
+      assertEquals(writes.size, 1)
+      assertEquals(writes.head.segments, Vector("api", "queue", "log"))
+      assert(writes.head.body.exists(_.contains("A new entry")))
+      container.querySelector("textarea") match
+        case area: HTMLTextAreaElement => assertEquals(area.value, "")
+        case _                         => fail("no entry field after adding")
+    }
+
+object ActivitySuite:
+  def worklog: QueueItem.Listing =
+    def item(id: QueueItem.Id, day: QueueItem.Topic): QueueItem = QueueItem(
+      id = id,
+      list = QueueImported.List("log"),
+      text = QueueItem.Text("A worklog entry"),
+      topic = Some(day),
+      status = QueueItem.Status("open"),
+      reason = None,
+      createdAt = None,
+      doneAt = None,
+      goal = None,
+      createdBy = Some(QueueItem.Job("job-one")),
+      closedBy = None,
+      creator = None,
+      actor = None
+    )
+    QueueItem.Listing(
+      QueueImported.List("log"),
+      Vector(
+        item(QueueItem.Id(1), QueueItem.Topic("2026-12-19")),
+        item(QueueItem.Id(2), QueueItem.Topic("2026-12-20"))
+      ),
+      Vector.empty,
+      Vector.empty
+    )
+
+  def event(id: String): LogEvent = LogEvent(
+    summon[DomValue[LogEvent.Id]].read(id).toOption.get,
+    LogEvent.At("2026-12-20T12:00:00Z"),
+    LogEvent.Trace("trace"),
+    None,
+    LogEvent.Actor.Server,
+    Vector.empty,
+    LogEvent.What.ToolCalled(summon[DomValue[LogEvent.Tool]].read(id).toOption.get)
+  )
+
+  def config: UiConfig = UiConfig(
+    tiles = UiConfig.Tiles("/tiles"),
+    tilesMaxZoom = UiConfig.Zoom(10),
+    markerRadius = UiConfig.Pixels(4),
+    viewportDebounceMs = UiConfig.Millis(100),
+    pageSize = UiConfig.Rows(7),
+    facetSuggestions = UiConfig.Rows(5),
+    treeDepth = UiConfig.Depth(4),
+    treeSamples = UiConfig.Rows(5),
+    maxBuckets = UiConfig.Limit(500),
+    debounce =
+      UiConfig.Debounce(UiConfig.Millis(100), UiConfig.Millis(100), UiConfig.Millis(100), UiConfig.Millis(100)),
+    time = UiConfig.Time(Year(-10000L), Year(2026L), Year(-1200L), Year(1L)),
+    narrowMaxWidthPx = UiConfig.Pixels(600),
+    narrowMaxHeightPx = UiConfig.Pixels(500),
+    tabletMaxWidthPx = UiConfig.Pixels(900),
+    events =
+      UiConfig.Events(UiConfig.Interval(1.0), UiConfig.Interval(1.0), UiConfig.Limit(500), UiConfig.Degrees(0.1)),
+    mapTiles = UiConfig.MapTiles(UiConfig.Zoom(10), UiConfig.Interval(1.0)),
+    countersPollSeconds = UiConfig.Seconds(15),
+    jobPollMs = UiConfig.Millis(3000),
+    keyRequired = UiConfig.KeyRequired(literal = false),
+    tilesTone = UiConfig.Tone("light"),
+    docsUrl = UiConfig.Docs("https://example.test/docs"),
+    mapStart = UiConfig.MapStart(
+      UiConfig.MapStart.Mode("default"),
+      UiConfig.Degrees(0.0),
+      UiConfig.Degrees(0.0),
+      UiConfig.MapStart.Level(3.0),
+      UiConfig.MapStart.Label("World")
+    ),
+    setupDue = UiConfig.SetupDue(literal = false),
+    buildId = BuildId.read("0123456789abcdef0123456789abcdef").get
+  )
