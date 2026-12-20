@@ -1,0 +1,8 @@
+{
+  "S6": {
+    "scenarios": "modules/web/test/s6-scenarios.json",
+    "budgets": "modules/web/test/s6-budgets.mjs",
+    "frozenAnswers": [],
+    "state": "notYet"
+  }
+}

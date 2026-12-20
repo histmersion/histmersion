@@ -15,7 +15,7 @@ and required CI; browser-only evidence waits for S2 (owner Q1).
 | **S3** | map and base maps | part built on `m10-s3` (§6); browser replay notYet (S2) | facade without casts; styles, tone, labels, regions, shapes, motion; scenarios and frame budgets |
 | **S4** | point layers and legend | built on `m10-s4` (§8); replay and budgets notYet | canvas layers with DOM proxies, tiles, undated hidden in period views (law), legend, media, graph; hover budget |
 | **S5** | filters, timeline, results | built on `m10-s5` (§9), joined to S3/S4 on `m10-line`; browser replay and typing budget notYet (S2) | `Filter` laws, paging laws, year bijection, timeline gestures; typing budget |
-| **S6** | Library and My library | notYet | every section and window; personal writes on a `*_test` copy; DOI after M4 A2 |
+| **S6** | Library and My library | implemented on `m10-s6`; parity and budgets pending (§10) | every section and window; personal writes on a `*_test` copy; DOI through the existing M4 A2 operation |
 | **S7** | Settings and Setup | notYet | every setting's control, draft/save/restart; wizard jobs; scratch settings file only |
 | **S8** | research goals and lists | notYet | goals tree and page, backlog/acquire lists; schedules after M9 S11 |
 | **S9** | activity and item pages | notYet | polled lists, job page, place/event/job pages; runs/managers after M9 S7/S11; counters after M9 S2, seen after M2 |
@@ -77,8 +77,8 @@ test passed in that run.
 
 | row | slice | state |
 |---|---|---|
-| `/explore` — the map × timeline | S3, S5 | map part built (S3, §6); timeline notYet (S5) |
-| `/library/{section}` (Sources, Articles, Upload, Doi, Merge) | S6 | notYet (route exists) |
+| `/explore` — the map × timeline | S3, S5 | map and timeline joined (§6, §9); browser replay pending |
+| `/library/{section}` (Sources, Articles, Upload, Doi, Merge) | S6 | implemented; replay pending (§10) |
 | `/research/{section}` (Overview, State, Decisions, Goals, Activity, Backlog, Acquire, Models) | S8, S9, S10 | notYet (route exists) |
 | `/research/activity/{tab}` (Everything … Worklog) | S9 | notYet |
 | `/research/goals/{slug}` | S8 | notYet |
@@ -92,7 +92,7 @@ test passed in that run.
 
 | row | slice | state |
 |---|---|---|
-| `source:{ck}` · `article:{slug}` · `graph:{ck}` · `edit:{ck}` | S1 (keys), S6 (content) | keys: S1 |
+| `source:{ck}` · `article:{slug}` · `graph:{ck}` · `edit:{ck}` | S1 (keys), S6 (content) | keys: S1; contents: S6; replay pending |
 | `jobs` · `upload` · `acquire` · `tasks` · `log` | S1 (keys), S6, S8, S9 | keys: S1 |
 | `key` · `about` · `runs` · `run:{id}` · `models` | S1 (keys, About), S10 | keys but `run:{id}`: S1 (no run id on the wire before M9 S7) |
 | `approvals` · `goals` · `goal:{slug}` · `merge` | S1 (keys), S6, S8, S10 | keys: S1 |
@@ -118,8 +118,8 @@ test passed in that run.
 
 | row | slice | state |
 |---|---|---|
-| Library › Sources table, Articles, Upload, DOI, Merge | S6 (DOI after M4 A2) | notYet |
-| My library: bookmarks, notes, read marks, saved views, item menus | S6 | notYet |
+| Library › Sources table, Articles, Upload, DOI, Merge | S6 | implemented; replay and budgets pending (§5b) |
+| My library: bookmarks, notes, read marks, saved views, item menus | S6 | implemented; replay and budgets pending (§5b) |
 | Research › Overview, State, Decisions, Goals, Backlog, Acquire, Models | S8 (Goals, Backlog, Acquire), S10 (rest) | notYet |
 | Activity tabs; run page; job page | S9 (runs after M9 S7) | notYet |
 | counters and seen marks | S9 (counters after M9 S2, seen after M2) | notYet |
@@ -481,6 +481,68 @@ events and the selected place follow the timeline's ordered, clamped period with
 laws cover the combined hash, period defaults and limits, and antimeridian viewport bounds. Browser replay and
 live-density budgets remain unmeasured; the standalone slice evidence above remains historical.
 
-## 10. Owner questions
+## 10. S6: Library and My library (branch `m10-s6`)
+
+This implementation has Scala.js laws and scripted jsdom checks, not equivalence evidence. No browser scenario has been replayed and no budget has
+been measured. Fifteen scenarios are registered in `modules/web/test/s6-scenarios.json` and
+`oracle/slices.json`; `modules/web/test/s6-budgets.mjs` measures typing, reading-pane changes and hover when S2
+supplies its page and action on the counted restored copy. Frozen answers matched: zero; no S0 web answer is in
+this branch.
+
+Implementation:
+
+- Library Sources and Articles use the existing typed search/list operations, the shared filter bar, source sort,
+  bounded pages with Previous/Next, arrow/Home/End selection, and a reading pane. Shelf, selected item and Library
+  sort join the page's hash state. Source and article contents, graph adjacency, source editing, Upload and Merge
+  fill their existing window keys; loaded source/article titles update the window chrome and task bar.
+- Source reading includes metadata, summary, findings, notes and citation counts; article reading includes its
+  opening and cited sources. Reading lengths come from CSS tokens. The source editor sends metadata, topics,
+  regions, tags, period, summary and notes through
+  `PatchSource`, guarded by `ifUpdatedAt`. Reading markup and note previews use sanitised `Html` through `HtmlSink`.
+- My library contains bookmarks (add/remove/rename), notes (add/edit/delete with the update guard), drafts kept
+  while the page remains open, read/unread and opened marks, unread paging, recent items, and saved hash views.
+  Item menus expose pinning, copying text/link/Markdown, page links, bookmarks, notes and read toggles, including
+  the keyboard context-menu key and Escape. Write controls require their operation's `Allowed`.
+- Upload encodes the existing Ingest multipart operation and reports its accepted job. DOI/arXiv uses
+  `AcquireOperations.Ingest` (M4 A2 is already present), always requesting the legal-only chain, and shows the
+  added/existing source and whether a legal copy was found. Merge uploads a streamed
+  bundle through the same `Request`, reads plans and saved sessions, selects resolutions or parses a resolution
+  file, saves with the session's expected timestamp, applies the plan and polls at `config.jobPollMs`.
+- The shared browser request preserves binary/multipart entities; its separate streamed-file input is accepted
+  only for operations declared streamed. Files retain the existing session and creation attribution path.
+
+UUIDs enter through the DOM boundary. Dates remain in the existing wire decoding and Markdown renderers, so no
+new DOM date implementation or enforcement dependency is required.
+
+Validation: `web/testOnly *` passes 102 tests in 18 suites, including the hash and saved-view round trips,
+total-order paging, keyboard selection, permission refusal, source editing and refresh, read/bookmark mutations,
+note draft/save/discard behavior, DOI's legal-only request, merge-session revision guards and apply controls,
+sanitised Markdown and window captions. `web-kernel/testOnly *` passes 24 tests; `boundary-dom/testOnly *` passes
+8; `personal-wire/testOnly *` and `personal-wire-js/testOnly *` pass 11 each. The format check and package/import
+audit pass (29 Scala files). `architecture/testOnly *` passes 25 tests in 13 suites. Root `Test/compile` passes.
+The final rerun includes the bundle-edit plan guard and the completed CSS tokens.
+
+Open scope:
+
+- Seen: M2's `PersonalOperations.MarkSeen` is present, but its supported boards are goals, tasks, approvals, acquire
+  and log; there is no Library board. Source/article opened and read marks are separate and implemented above.
+- S0/S2 browser parity, personal writes against the test copy and live-density ≤100 ms measurements remain
+  unproved. Sources and Articles render bounded pages. No native-image build was attempted; native evidence is
+  CI-proved only after the required CI job passes.
+
+Commit groups:
+
+| subject | files |
+|---|---|
+| Send typed uploads through the shared browser request (`5ddc417fff`, signed) | `web-kernel` request `Call.scala`, `Encoding.scala`, `Fetcher.scala`, `Request.scala`; `RequestSuite.scala`; 24 tests passed |
+| Lift identifiers at the DOM boundary (`77d09a6128`, signed) | `boundary-dom` `DomText.scala`, `DomTextLawSuite.scala` |
+| Build Library and personal workflows (`318d7e5785`, signed) | `web/library` main sources and their eight test suites; `Shell.scala`, `Desk.scala`, `UiState.scala`, `DeskSuite.scala`; `web-kernel` `style.css`; `personal/wire` exposes its existing list codecs so scripted answers use the operation's wire encoding |
+| Register S6 scenarios and record its acceptance evidence | the S6 scenario/budget files and their guide; `oracle/slices.json`; this ledger and `migration.md` |
+
+## 11. Owner questions
 
 Q1 (Playwright in next and a CI job), Q2 (the map facade in E-NULL's list), Q3 (the S0 restored copy's name): plan §6.
+
+S6: clarify whether Library needs a seen board or seen marks belong only to the existing activity boards. No
+approval is inferred. The earlier DOM date dependency question is withdrawn: the implementation needs no new
+dependency or enforcement change.
