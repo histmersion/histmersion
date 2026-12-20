@@ -462,7 +462,7 @@ recorded in another milestone's ledger. S0 identifies the exact captured section
 | `oracle/job-kinds.txt`: agent kind/detail; `oracle/data/storage.txt`: run/job counts; `oracle/data-tree.txt`: AgentHomes/CodexSessions and automation stores | S7/S15, composed with M1/M8 | notYet |
 | `oracle/registries/data.txt`: automation tables/stores/entries/worker contributions; `oracle/alias-tables.txt`: goals; automation goal/queue/alias rows of `data/{bundle,import,merge}.txt` | S2/S15 retain M8 S5e/S6; global replay stays M8 | notYet |
 | `research/articles.txt`: successful R6 puts including `tool put_article (a culture)`, R7 patches, R9 retext versions, R12 lint/fix versions and their `_Created by_`/SQL creators | S1 with M5 | notYet |
-| `research/articles.txt`: `delete eps` (captured line 6439), `rows after the renames and deletes` (6467); article-rename goal links; library referrers' automation columns/worklog | S2 with M5/library | notYet |
+| `research/articles.txt`: `delete eps` (captured line 6439), `rows after the renames and deletes` (6467); article-rename goal links; library referrers' automation columns/worklog | S2 with M5/library | same (§9.1; rerun §9.5) |
 | M7 S8 restored source-note import source/asset creator kind/surface, plus corresponding media/source read and stored-row sections | S1 with M7 | notYet |
 | `contract/openapi.json`, MCP/CLI/help/settings/plugin contracts: every M9 operation/config/provider/runtime and global provenance flags; agent MCP schema/token projection | Each owning slice; S15 audit | notYet |
 | About/config/counters/activity projections: agent counts/enabled state, five boards' counts/latest/fresh/seen, run/manager worklog and structured log | S2/S7/S13/S15 | notYet |
@@ -750,6 +750,67 @@ Remaining for S2 after this branch, in the brief's order:
   hold what plan §2 calls `GoalServiceContract` and `QueueServiceContract` and keep their names until they are
   consolidated. The queue list's goal lookup (`QueueControllers.goalsOf`: every item against every goal's links, after
   reading the whole goal state) is unmeasured: no restored copy exists on the test cluster.
+
+### 9.5 Targeted worklist reads and service laws (branch `m9-s2`, 2026-12-21)
+
+The branch starts at S6e and already contains S2 through 9.4. This step replaces the queue listing's whole-goal
+snapshot and per-item link scan with `GoalService.queueLinks` and `worklist`: PostgreSQL reads only the selected
+item references and goal labels, and `InMemory` projects the same shared goal state. The controller groups links
+once and keeps an item's own goal first, followed by linked goals in master's title-then-slug order. SQL uses
+`COLLATE "C"`, matching the twin on tied titles and supplementary Unicode characters. Exact item reference spelling
+is retained (`7` does not match `07`). No new schema, part, dependency, enforcement rule or operation is introduced.
+
+`GoalRecordContract` becomes `GoalServiceContract` and `QueueOperationsContract` becomes `QueueServiceContract`,
+the plan's names. Each still runs on both populated twins. The goal contract adds status put/patch idempotence,
+alias composition and returning to an owned alias, parent cycles across rename, atomic period refusals, targeted
+worklist projections and the public queue controller's own-first/deduplicated goal associations. The queue contract
+adds repeated completion, strictly advancing revisions, note exclusion and replace/merge content laws, including
+prose and preservation of another list. `QueueItemSuite` checks the UTC log day immediately before and at midnight
+for every whole-hour clock zone from UTC−18 to UTC+18, and all queue vocabularies' round trips.
+
+Focused validation (`m9-s2-worklist-tests.log`): automation model, infra and surface compile; goal contracts **12 on
+each twin**, queue contracts **5 on each twin**, UTC/vocabulary **2**; **36 passed, zero failed or ignored**. The
+format check passes, including its negative canary. The import audit's one ordering error was corrected and its
+recheck passes. No frozen answer or contract snapshot has been re-recorded.
+
+Regression validation (`m9-s2-regressions-gates.log`): **26 model**, **5 wire**, **3 scratch-config**, **520 server**
+and **9 CLI** tests pass, zero failed or ignored. This includes both scratch twins (6 each), both referrer twins
+(4 each), `AutomationContributionSuite` (22: M8 carried/merge/follow-up regressions), `QueueFilesSuite` (3),
+`GoalsExportSuite` (2), `ResearchOracleReplaySuite` (455), `LibraryReferrersReplaySuite` (2), `ReferrerSuite` (1),
+MCP contracts (2), MCP behavior (9), OpenAPI contracts (3) and CLI help/request snapshots (9). The existing snapshots
+remain byte-identical: inputs, outputs and catalogue entries have not changed.
+
+`AutomationOperationsReplaySuite` still matches the operations capture's **22 unchanged requests and 1 accepted
+refusal difference out of 23** (event 74, `agentState`/`NotJson`); it runs the original exchanges in order without
+updating their answers. R9's article-link rename, R9c's `delete eps` including its `logEntry`, and the library
+referrers' counts/mentions/worklog remain matched whole. `gitleaks git --log-opts="origin/next..HEAD"` passes
+(41 commits through implementation commit `0051db29e3`, no leaks).
+
+The same regression invocation finishes with **26 architecture tests passing** (`architecture/testOnly *`,
+including `ConceptSuite`), then successful root `Test/compile` for JVM and Scala.js. Its complete test count is
+**589 passed, zero failed or ignored**, in addition to the earlier focused run (the two `QueueItemSuite` tests run
+in both). Build loading emits `fatal: No names found, cannot describe anything.` because the clone has no
+describable tag; both validation invocations exit successfully. No local native-image build was run; native
+validation belongs to CI.
+
+Implementation commit `0051db29e3` was made with `git commit -S` and contains a PGP signature. Local trust
+verification could not open `trustdb.gpg` (`Operation not permitted`); the escalation request was rejected with
+`approval request failed`. No enforcement paths were changed and nothing was pushed.
+
+The holds in 9.4 remain open. `JobService` has no activity page or run-context projection for `pipeline`, `goal_slug`,
+`target_kind`/`target_id` and `acquire_item`; S7 and S8 have not supplied the run/approval reads required for complete
+activity and counters. No alternate jobs store, cross-owner SQL or empty activity response has been added. The
+owner's status-history choice (#124) is unresolved: the adopted schema has no history table and worklog entries
+are editable. There is no restored live-density test database; the preflight found about 10 GiB free, insufficient
+to restore a roughly 20 GiB copy and preserve the required 10 GiB margin. Targeted queries are not a latency proof.
+S2's row therefore remains `notYet`.
+
+Commit grouping:
+
+| subject | files |
+|---|---|
+| `Read worklist goal links without loading the complete goal state` | automation model `goals/GoalService.scala`, infra `goals/PostgresGoalRepository.scala`, surface `worklists/QueueControllers.scala`, model test `worklists/QueueItemSuite.scala`; server tests `GoalServiceContract.scala` (renamed), `QueueServiceContract.scala` (renamed), `InMemoryGoalRecordSuite.scala`, `PostgresGoalRecordSuite.scala`, `InMemoryQueueOperationsSuite.scala`, `PostgresQueueOperationsSuite.scala`, `ReferrerSuite.scala`; `docs/user-guide/reference/rest-api.md`; `rewrite/migration.md` (byte-collation row, accepted by the owner's bulk decision) |
+| `Record S2 law and worklist query evidence` | `rewrite/m9/acceptance.md` |
 
 ## 10. S3: registry, definitions, generator and tool grants (branches `m9-s3`, `m9-s3b`, `m9-s3c`, `m9-s3d`, 2026-12-18; `m9-s3e`, 2026-12-19)
 
