@@ -1,0 +1,496 @@
+package com.histmersion
+package web.explore.results
+
+import api.catalogue.events.{Event, EventsOperations}
+import api.catalogue.places.{Place, PlacesOperations}
+import api.kernel.operation.Permission
+import api.kernel.problem.Error
+import api.kernel.style.{Class, Token}
+import api.kernel.time.Year
+import api.library.Citekey
+import api.library.search.{Histogram, Search, SearchOperations}
+import api.media.assets.Asset
+import api.media.pictures.{Picture, PictureOperations}
+import api.research.articles.{ArticleOperations, Listing, Slug}
+import api.settings.instance.UiConfig
+import kernel.boundary.dom.DomValue
+import kernel.boundary.dom.DomValue.writeProperty
+import web.explore.Filter
+import web.kernel.entitlement.{Allowed, Entitlements}
+import web.kernel.markup.Classes
+import web.kernel.request.{Fetcher, Loaded, Request}
+import web.kernel.route.HashState
+import web.windows.{Px, UiState, WindowKey}
+
+import com.raquo.laminar.api.L.*
+import org.scalajs.dom.PointerEvent
+
+final class Sidebar(
+    hash: HashState[UiState],
+    open: WindowKey => Unit,
+    held: Entitlements,
+    transport: Fetcher,
+    config: UiConfig
+):
+  import Sidebar.given
+
+  private val filter: Signal[Filter] = hash.current.map(_.filter).distinct
+  private val tab: Signal[Sidebar.Tab] = hash.current.map(_.tab).distinct
+
+  private def choose(shown: Sidebar.Tab): Unit = hash.update(_.choosing(shown))
+
+  private def refine(change: Filter => Filter): Unit = hash.update(_.filtered(change))
+
+  private val width: Var[Option[Px]] = Var(None)
+  private val gesture: Var[Option[Sidebar.Drag]] = Var(None)
+  private val grouping: Var[Option[Grouping]] = Var(None)
+  private val chosen: Var[Option[Citekey]] = Var(None)
+
+  private def limit: Option[Search.Count] = Some(Search.Count.lift.rewrapped(config.pageSize))
+
+  def element: HtmlElement =
+    asideTag(
+      Classes.of(Class.ExploreSidebar),
+      inContext(element =>
+        width.signal --> (shown => shown.foreach(px => element.ref.writeProperty(s"--${Token.SidebarW.name}", px)))
+      ),
+      resizer,
+      div(
+        Classes.of(Class.Toolbar, Class.ResultsTabs),
+        role := "tablist",
+        div(Classes.of(Class.BtnGroup), Sidebar.Tab.values.toVector.map(tabButton))
+      ),
+      child <-- tab.map(content)
+    )
+
+  private def tabButton(each: Sidebar.Tab): HtmlElement =
+    button(
+      typ := "button",
+      role := "tab",
+      Classes.of(Class.Btn, Class.BtnToggle),
+      Classes.when(tab.map(_ == each), Class.IsCurrent),
+      aria.selected <-- tab.map(_ == each),
+      each.label,
+      onClick --> (_ => choose(each))
+    )
+
+  private def resizer: HtmlElement =
+    div(
+      Classes.of(Class.SidebarResize),
+      role := "separator",
+      aria.label := "Resize the results",
+      inContext { element =>
+        Seq(
+          onPointerDown --> { event =>
+            element.ref.setPointerCapture(event.pointerId)
+            val shown = element.ref.parentElement.getBoundingClientRect().width
+            gesture.set(Some(Sidebar.Drag(start = Sidebar.pointer(event), width = Px.of(shown))))
+          },
+          onPointerMove --> (event => gesture.now().foreach(drag => width.set(Some(drag.to(Sidebar.pointer(event)))))),
+          onPointerUp --> (_ => gesture.set(None))
+        )
+      }
+    )
+
+  private def content(shown: Sidebar.Tab): HtmlElement = shown match
+    case Sidebar.Tab.Sources  => held.allowed[Permission.LibraryRead].fold(Sidebar.refused)(sources)
+    case Sidebar.Tab.Articles => held.allowed[Permission.ResearchRead].fold(Sidebar.refused)(articles)
+    case Sidebar.Tab.Events   => held.allowed[Permission.CatalogueRead].fold(Sidebar.refused)(events)
+    case Sidebar.Tab.Places   => held.allowed[Permission.CatalogueRead].fold(Sidebar.refused)(places)
+    case Sidebar.Tab.Pictures => held.allowed[Permission.MediaRead].fold(Sidebar.refused)(pictures)
+
+  private def sources(allowed: Allowed[Permission.LibraryRead]): HtmlElement =
+    given Allowed[Permission.LibraryRead] = allowed
+    div(
+      div(
+        Classes.of(Class.Toolbar),
+        div(
+          Classes.of(Class.BtnGroup),
+          groupButton(None, "List"),
+          Grouping.values.toVector.map(by => groupButton(Some(by), by.label))
+        ),
+        sortChoice
+      ),
+      child <-- grouping.signal.map {
+        case Some(by) => tree(by)
+        case None     => sourceList
+      }
+    )
+
+  private def groupButton(by: Option[Grouping], label: String): HtmlElement =
+    button(
+      typ := "button",
+      Classes.of(Class.Btn, Class.BtnToggle),
+      Classes.when(grouping.signal.map(_ == by), Class.IsCurrent),
+      label,
+      onClick --> (_ => grouping.set(by))
+    )
+
+  private def sortChoice: HtmlElement =
+    select(
+      Classes.of(Class.Field),
+      aria.label := "Sort the sources",
+      option(value := "", "Default order"),
+      Filter.Order.values.toVector.map(order => option(value := order.word, order.label)),
+      controlled(
+        value <-- filter.map(_.order.fold("")(_.word)),
+        onChange.mapToValue --> (word => refine(_.sorted(Filter.Order.worded(word))))
+      )
+    )
+
+  private def sourceList(using Allowed[Permission.LibraryRead]): HtmlElement =
+    val size = limit
+    Sidebar.listing[(Search.Asked, Option[Search.Verbose]), Search.Found, Search.Hit, Search.Count, Citekey](
+      filter = filter,
+      request = Request.of(SearchOperations, SearchOperations.Sources, transport),
+      page = found => (found.hits, found.next),
+      first = shown => (shown.asked(limit = size, offset = None), None),
+      next = (shown, offset) => (shown.asked(limit = size, offset = Some(offset)), None),
+      count = found => s"${Sidebar.written(found.total)} sources",
+      row = sourceRow
+    )
+
+  private def sourceRow(hit: Search.Hit): HtmlElement =
+    val listed = hit.source
+    val citekey = listed.citekey
+    articleTag(
+      Classes.of(Class.Hit),
+      Classes.when(chosen.signal.map(_.contains(citekey)), Class.IsOn),
+      role := "listitem",
+      div(
+        Classes.of(Class.HitHead),
+        span(Classes.of(Class.Citekey), Sidebar.written(citekey)),
+        span(Classes.of(Class.Muted), listed.year.fold("")(_.reckoned))
+      ),
+      div(Classes.of(Class.HitTitle), Sidebar.written(listed.title)),
+      p(Classes.of(Class.HitMeta), Sidebar.byline(listed)),
+      listed.snippet.fold(emptyNode)(snippet => p(Classes.of(Class.HitSnippet), Sidebar.written(snippet))),
+      div(
+        Classes.of(Class.HitDetail),
+        ul(Classes.of(Class.HitWhy), hit.why.map(reason => li(Sidebar.written(reason)))),
+        ul(hit.matched.map(Sidebar.matched))
+      ),
+      div(
+        Classes.of(Class.BtnGroup),
+        button(
+          typ := "button",
+          Classes.of(Class.Btn),
+          aria.expanded <-- chosen.signal.map(_.contains(citekey)),
+          "Details",
+          onClick --> (_ => chosen.update(current => if current.contains(citekey) then None else Some(citekey)))
+        ),
+        button(typ := "button", Classes.of(Class.Btn), "Open", onClick --> (_ => open(WindowKey.Source(citekey))))
+      )
+    )
+
+  private def tree(by: Grouping)(using Allowed[Permission.LibraryRead]): HtmlElement =
+    val request = Request.of(SearchOperations, SearchOperations.Timeline, transport)
+    div(
+      Classes.of(Class.Results),
+      filter --> (shown => request.run(grouped(shown, by))),
+      p(Classes.bound(request.state.map(Sidebar.statusClasses)), child.text <-- request.state.map(Sidebar.treeLine)),
+      ul(
+        Classes.of(Class.Tree),
+        children <-- request.state.map(_.shown.fold(Vector.empty[Histogram.Node])(_.tree).map(node))
+      )
+    )
+
+  private def grouped(shown: Filter, by: Grouping): Histogram.Asked =
+    Histogram.Asked(
+      by = Some(by.axis),
+      unit = None,
+      filter = shown.asked(limit = None, offset = None),
+      depth = Some(Histogram.Depth.lift.rewrapped(config.treeDepth)),
+      asOf = None,
+      samples = Some(Histogram.Samples.lift.rewrapped(config.treeSamples)),
+      size = None
+    )
+
+  private def node(shown: Histogram.Node): HtmlElement =
+    li(
+      Classes.of(Class.TreeNode),
+      div(
+        Classes.of(Class.TreeHead),
+        button(
+          typ := "button",
+          Classes.of(Class.Btn),
+          Sidebar.written(shown.label),
+          onClick --> (_ => refine(Sidebar.drilled(shown)))
+        ),
+        span(Classes.of(Class.TreeCount), Sidebar.written(shown.count))
+      ),
+      if shown.children.isEmpty then emptyNode else ul(Classes.of(Class.Tree), shown.children.map(node)),
+      if shown.samples.isEmpty then emptyNode
+      else
+        ul(
+          Classes.of(Class.TreeSamples),
+          shown.samples.map(sample =>
+            li(
+              button(
+                typ := "button",
+                Classes.of(Class.Btn),
+                Sidebar.written(sample.title),
+                onClick --> (_ => open(WindowKey.Source(sample.citekey)))
+              )
+            )
+          )
+        )
+    )
+
+  private def articles(allowed: Allowed[Permission.ResearchRead]): HtmlElement =
+    given Allowed[Permission.ResearchRead] = allowed
+    val size = limit
+    Sidebar.listing[Listing.Asked, Listing, Listing.Row, Listing.Count, Slug](
+      filter = filter,
+      request = Request.of(ArticleOperations, ArticleOperations.ListArticles, transport),
+      page = listed => (listed.articles, listed.next),
+      first = shown =>
+        Listing.Asked(sources = shown.asked(limit = size, offset = None), kind = None, text = None, goal = None),
+      next = (shown, offset) =>
+        Listing.Asked(
+          sources = shown.asked(limit = size, offset = Some(Search.Count.lift.rewrapped(offset))),
+          kind = None,
+          text = None,
+          goal = None
+        ),
+      count = listed => s"${Sidebar.written(listed.total)} articles",
+      row = articleRow
+    )
+
+  private def articleRow(row: Listing.Row): HtmlElement =
+    articleTag(
+      Classes.of(Class.Hit),
+      role := "listitem",
+      div(
+        Classes.of(Class.HitHead),
+        span(Classes.of(Class.Muted), Sidebar.written(row.kind)),
+        span(Classes.of(Class.Muted), Year.span(start = row.periodStart, end = row.periodEnd))
+      ),
+      div(Classes.of(Class.HitTitle), Sidebar.written(row.title)),
+      row.summary.fold(emptyNode)(summary => p(Classes.of(Class.HitSnippet), Sidebar.written(summary))),
+      div(
+        Classes.of(Class.BtnGroup),
+        button(typ := "button", Classes.of(Class.Btn), "Open", onClick --> (_ => open(WindowKey.Article(row.slug))))
+      )
+    )
+
+  private def events(allowed: Allowed[Permission.CatalogueRead]): HtmlElement =
+    given Allowed[Permission.CatalogueRead] = allowed
+    val size = Some(EventsOperations.Limit.lift.rewrapped(config.pageSize))
+    Sidebar.listing[EventsOperations.ListInput, Event.Page, Event.Summary, Event.Page.Offset, Event.Id](
+      filter = filter,
+      request = Request.of(EventsOperations, EventsOperations.Events, transport),
+      page = page => (page.events, page.next),
+      first = shown => Sidebar.eventsAsked(shown, limit = size, offset = None),
+      next = (shown, offset) =>
+        Sidebar.eventsAsked(shown, limit = size, offset = Some(EventsOperations.Offset.lift.rewrapped(offset))),
+      count = page => s"${Sidebar.written(page.total)} events",
+      row = eventRow
+    )
+
+  private def eventRow(event: Event.Summary): HtmlElement =
+    articleTag(
+      Classes.of(Class.Hit),
+      role := "listitem",
+      div(
+        Classes.of(Class.HitHead),
+        span(Classes.of(Class.Muted), Sidebar.written(event.kind)),
+        span(Classes.of(Class.Muted), Year.span(start = event.timeSpan.notBefore, end = event.timeSpan.notAfter))
+      ),
+      div(Classes.of(Class.HitTitle), Sidebar.written(event.label)),
+      p(Classes.of(Class.HitMeta), Sidebar.written(event.historicity)),
+      event.description.fold(emptyNode)(text => p(Classes.of(Class.HitSnippet), Sidebar.written(text)))
+    )
+
+  private def places(allowed: Allowed[Permission.CatalogueRead]): HtmlElement =
+    given Allowed[Permission.CatalogueRead] = allowed
+    val size = Some(PlacesOperations.Limit.lift.rewrapped(config.pageSize))
+    Sidebar.listing[(Option[PlacesOperations.Query], Option[Year], Option[PlacesOperations.Limit]), Vector[
+      Place.Hit
+    ], Place.Hit, Place.Id, Place.Id](
+      filter = filter,
+      request = Request.of(PlacesOperations, PlacesOperations.Search, transport),
+      page = hits => (hits, None),
+      first = shown => (shown.words.map(words => PlacesOperations.Query.lift.rewrapped(words)), None, size),
+      next = (shown, _) => (shown.words.map(words => PlacesOperations.Query.lift.rewrapped(words)), None, None),
+      count = hits => s"${hits.size.toString} places",
+      row = placeRow
+    )
+
+  private def placeRow(place: Place.Hit): HtmlElement =
+    articleTag(
+      Classes.of(Class.Hit),
+      role := "listitem",
+      div(
+        Classes.of(Class.HitHead),
+        span(Classes.of(Class.Muted), Sidebar.written(place.kind)),
+        span(Classes.of(Class.Muted), Year.span(start = place.periodStart, end = place.periodEnd))
+      ),
+      div(Classes.of(Class.HitTitle), Sidebar.written(place.label))
+    )
+
+  private def pictures(allowed: Allowed[Permission.MediaRead]): HtmlElement =
+    given Allowed[Permission.MediaRead] = allowed
+    val size = Some(Picture.Limit.lift.rewrapped(config.pageSize))
+    Sidebar
+      .listing[(PictureOperations.Filters, PictureOperations.Page), Picture.Page, Picture, Picture.Offset, Asset.Uid](
+        filter = filter,
+        request = Request.of(PictureOperations, PictureOperations.List, transport),
+        page = page => (page.items, page.next),
+        first = shown => (Sidebar.picturesAsked(shown), (size, None)),
+        next = (shown, offset) => (Sidebar.picturesAsked(shown), (size, Some(offset))),
+        count = page => s"${Sidebar.written(page.total)} pictures",
+        row = pictureRow
+      )
+
+  private def pictureRow(picture: Picture): HtmlElement =
+    articleTag(
+      Classes.of(Class.Hit, Class.HitPicture),
+      role := "listitem",
+      img(
+        Classes.of(Class.HitThumb),
+        src := Sidebar.written(Picture.Url.thumbnail(picture.uid)),
+        alt := picture.caption.fold(Sidebar.written(picture.name))(caption => Sidebar.written(caption))
+      ),
+      div(
+        Classes.of(Class.HitTitle),
+        picture.caption.fold(Sidebar.written(picture.name))(caption => Sidebar.written(caption))
+      ),
+      picture.credit.fold(emptyNode)(credit => p(Classes.of(Class.HitMeta), Sidebar.written(credit)))
+    )
+
+object Sidebar:
+  enum Tab derives CanEqual:
+    case Sources
+    case Articles
+    case Events
+    case Places
+    case Pictures
+
+    def key: String = this match
+      case Sources  => "sources"
+      case Articles => "articles"
+      case Events   => "events"
+      case Places   => "places"
+      case Pictures => "pictures"
+
+    def label: String = this match
+      case Sources  => "Sources"
+      case Articles => "Articles"
+      case Events   => "Events"
+      case Places   => "Places"
+      case Pictures => "Pictures"
+
+  object Tab:
+    def keyed(key: String): Option[Tab] = values.find(_.key == key)
+
+  final case class Drag(start: Px, width: Px) derives CanEqual:
+    def to(pointer: Px): Px = (width + start - pointer).atLeast(Px.of(0))
+
+  def pointer(event: PointerEvent): Px = Px.of(event.clientX)
+
+  given Paged.Keyed[Search.Hit, Citekey] = _.source.citekey
+  given Paged.Keyed[Listing.Row, Slug] = _.slug
+  given Paged.Keyed[Event.Summary, Event.Id] = _.id
+  given Paged.Keyed[Place.Hit, Place.Id] = _.id
+  given Paged.Keyed[Picture, Asset.Uid] = _.uid
+
+  def listing[I, O, A, N, K](
+      filter: Signal[Filter],
+      request: Request[I, O],
+      page: O -> (Vector[A], Option[N]),
+      first: Filter -> I,
+      next: (Filter, N) -> I,
+      count: O -> String,
+      row: A => HtmlElement
+  )(using keyed: Paged.Keyed[A, K]): HtmlElement =
+    val pages = Pages(request, page)
+    div(
+      Classes.of(Class.Results),
+      pages.binders,
+      filter --> (shown => pages.ask(first(shown))),
+      p(Classes.bound(pages.state.map(statusClasses)), child.text <-- pages.state.map(line(count))),
+      div(
+        Classes.of(Class.ResultsList),
+        role := "list",
+        children <-- pages.rows.map(_.rows).split(keyed.key)((_, initial, _) => row(initial))
+      ),
+      button(
+        typ := "button",
+        Classes.of(Class.Btn, Class.BtnBlock),
+        Classes.when(pages.rows.map(_.next.isEmpty), Class.IsHidden),
+        disabled <-- pages.state.map(busy),
+        "More",
+        onClick(_.sample(filter)) --> (shown => pages.more(following => next(shown, following)))
+      )
+    )
+
+  def written[T](value: T)(using dom: DomValue[T]): String = dom.write(value)
+
+  def refused: HtmlElement = p(Classes.of(Class.Status, Class.StatusFailed), "Reading these results is not permitted.")
+
+  def byline(listed: Search.Listed): String =
+    val authors = listed.authors.map(author => written(author)).mkString(", ")
+    Vector(authors, Year.span(start = listed.periodStart, end = listed.periodEnd)).filter(_.nonEmpty).mkString(" · ")
+
+  def matched(found: Search.Match): HtmlElement =
+    val where = Vector(
+      found.periodName.fold("")(name => written(name)),
+      Year.span(start = found.periodStart, end = found.periodEnd),
+      found.regionName.fold("")(region => written(region))
+    ).filter(_.nonEmpty).mkString(" · ")
+    li(written(found.claim), if where.isEmpty then emptyNode else span(Classes.of(Class.Muted), s" — $where"))
+
+  def drilled(node: Histogram.Node): Filter => Filter =
+    (node.start, node.end, node.placeId) match
+      case (_, _, Some(place))            => _.adding(Filter.Chip.Place(Search.Place.lift.rewrapped(place)))
+      case (Some(start), Some(end), None) => _.during(start = Some(start), end = Some(end))
+      case _                              => identity
+
+  def eventsAsked(
+      shown: Filter,
+      limit: Option[EventsOperations.Limit],
+      offset: Option[EventsOperations.Offset]
+  ): EventsOperations.ListInput =
+    (
+      shown.words.map(words => EventsOperations.Q.lift.rewrapped(words)),
+      shown.chips.collect { case Filter.Chip.Tag(tag) => EventsOperations.Tags.lift.rewrapped(tag) },
+      shown.chips.collect { case Filter.Chip.Place(place) => EventsOperations.Places.lift.rewrapped(place) },
+      shown.from,
+      shown.to,
+      limit,
+      offset,
+      None,
+      None,
+      None,
+      None,
+      None,
+      None,
+      None,
+      shown.boxed.flatMap(box => box.area)
+    )
+
+  def picturesAsked(shown: Filter): PictureOperations.Filters =
+    (None, None, None, None, shown.words.map(words => Picture.Words.lift.rewrapped(words)))
+
+  def busy[O](loaded: Loaded[O]): Boolean = loaded match
+    case Loaded.Loading(_)                                                                         => true
+    case Loaded.Ready(_) | Loaded.Idle | Loaded.Failed(_) | Loaded.Garbled | Loaded.Unreachable(_) => false
+
+  def line[O](count: O => String)(loaded: Loaded[O]): String = loaded match
+    case Loaded.Ready(answer)  => count(answer)
+    case Loaded.Loading(_)     => "Searching…"
+    case Loaded.Idle           => ""
+    case Loaded.Unreachable(_) => "The server does not answer."
+    case Loaded.Garbled        => "The server's answer could not be read."
+    case Loaded.Failed(error)  => problem(error)
+
+  def treeLine(loaded: Loaded[Histogram]): String =
+    line[Histogram](histogram => s"${written(histogram.total)} ${written(histogram.unit)} grouped")(loaded)
+
+  def problem(error: Error): String = written(error.problems.head.text)
+
+  def statusClasses[O](loaded: Loaded[O]): Seq[Class] = loaded match
+    case Loaded.Ready(_) | Loaded.Idle                             => Seq(Class.Status)
+    case Loaded.Loading(_)                                         => Seq(Class.Status, Class.StatusWaiting)
+    case Loaded.Unreachable(_) | Loaded.Garbled | Loaded.Failed(_) => Seq(Class.Status, Class.StatusFailed)

@@ -6,7 +6,7 @@ import api.kernel.problem.Error
 import api.kernel.style.Class
 import api.settings.instance.{Health, Info, InstanceOperations, Session}
 import kernel.boundary.dom.DomValue
-import web.explore.ExplorePage
+import web.explore.{Explore, ExplorePage}
 import web.graph.GraphPanel
 import web.kernel.entitlement.{Allowed, Entitlements}
 import web.kernel.map.SystemMotion
@@ -36,7 +36,8 @@ final class Shell(
 
   private val desk: Desk = Desk(hash, windowContent)
 
-  private val explore: ExplorePage = ExplorePage(hash, transport, motion, desk.open)
+  private val exploreMap: ExplorePage = ExplorePage(hash, transport, motion, desk.open)
+  private val explore: Explore = Explore(hash, desk.open, transport)
 
   private val entitlements: Signal[Entitlements] =
     sessionSeen.signal.map(_.shown.fold(Entitlements.none)(Shell.entitlements))
@@ -116,8 +117,8 @@ final class Shell(
     )
 
   private def page(route: Route): HtmlElement = route match
-    case Route.Settings(SettingsSection.About)                                  => about
-    case Route.Explore                                                          => explore.element(entitlements)
+    case Route.Settings(SettingsSection.About) => about
+    case Route.Explore => div(exploreMap.element(entitlements), child <-- entitlements.map(explore.element))
     case Route.Library(_) | Route.Research(_) | Route.Settings(_) | Route.Setup => placeholder(route)
 
   private def placeholder(route: Route): HtmlElement =
