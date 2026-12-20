@@ -6,7 +6,9 @@ import org.scalacheck.{Gen, Prop, Test}
 
 final class BinsLawSuite extends FunSuite:
   private def years: Gen[BigInt] =
-    Gen.oneOf(Gen.choose(-10_000_000L, 1_000_000L), Gen.choose(-3_000L, 3_000L), Gen.oneOf(-1L, 0L, 1L)).map(BigInt(_))
+    Gen
+      .oneOf(Gen.choose(-10_000_000L, 1_000_000L), Gen.choose(-3_000L, 3_000L), Gen.oneOf(-1L, 1L))
+      .map(year => BigInt(if year == 0L then 1L else year))
   private def widths: Gen[BigInt] =
     Gen.oneOf(Gen.choose(1L, 7_000L), Gen.oneOf(1L, 10L, 100L, 1_000L, 5_000L)).map(BigInt(_))
   private def spans: Gen[BigInt] = Gen.choose(-20_000L, 20_000L).map(BigInt(_))
@@ -16,7 +18,7 @@ final class BinsLawSuite extends FunSuite:
       from <- years
       length <- spans
       width <- widths
-    yield Bins.of(from = from, to = from + length, width = width).get
+    yield Bins.of(from = from, to = if from + length == 0 then BigInt(1) else from + length, width = width).get
 
   private def holds(property: Prop): Unit =
     val result = Test.check(Test.Parameters.default.withMinSuccessfulTests(5_000), property)
@@ -35,13 +37,14 @@ final class BinsLawSuite extends FunSuite:
     holds(Prop.forAll(bins, Gen.choose(0L, 50L)) { (made, step) =>
       val index = BigInt(step)
       val last = Bins.count(made) - 1
-      Bins.end(made, index) + 1 == Bins.start(made, index + 1) &&
+      (if Bins.end(made, index) == -1 then BigInt(1) else Bins.end(made, index) + 1) == Bins.start(made, index + 1) &&
       Bins.start(made, last) <= made.highest && made.highest <= Bins.end(made, last)
     })
 
   test("every year of the range is in exactly one bin, and that bin is among the counted ones"):
     holds(Prop.forAll(bins, Gen.choose(0.0, 1.0), Gen.choose(-3L, 3L)) { (made, at, other) =>
-      val year = made.lowest + BigInt(((made.highest - made.lowest).toDouble * at).toLong)
+      val chosen = made.lowest + BigInt(((made.highest - made.lowest).toDouble * at).toLong)
+      val year = if chosen == 0 then BigInt(1) else chosen
       val index = Bins.index(made, year)
       0 <= index && index < Bins.count(made) && Bins.holds(made, index = index, year = year) &&
       (other == 0 || !Bins.holds(made, index = index + other, year = year))
@@ -71,8 +74,31 @@ final class BinsLawSuite extends FunSuite:
       List(
         (BigInt(-200), BigInt(-101)),
         (BigInt(-100), BigInt(-1)),
-        (BigInt(0), BigInt(99))
+        (BigInt(1), BigInt(99))
       )
     )
     assertEquals(Bins.count(turn), BigInt(3))
     assert(Bins.of(from = BigInt(0), to = BigInt(1), width = BigInt(0)).isEmpty)
+
+  test("every boundary is historical, for any span, width and bin index"):
+    holds(Prop.forAll(bins, Gen.choose(-30L, 30L)) { (made, step) =>
+      val index = BigInt(step)
+      Bins.start(made, index) != 0 && Bins.end(made, index) != 0 &&
+      Bins.start(made, index) <= Bins.end(made, index) && Bins.index(made, BigInt(0)) == -1 &&
+      !Bins.holds(made, index = index, year = BigInt(0))
+    })
+
+  test("one-year bins skip zero in their count, indices and boundaries"):
+    val bins = Bins.spanning(from = BigInt(-2), to = BigInt(2), width = BigInt(1))
+    assertEquals(Bins.count(bins), BigInt(4))
+    assertEquals((0 until 4).map(i => Bins.start(bins, BigInt(i))).toVector, Vector(-2, -1, 1, 2).map(BigInt(_)))
+    assertEquals(Bins.index(bins, BigInt(1)), BigInt(2))
+    assertEquals(Bins.index(bins, BigInt(0)), BigInt(-1))
+
+  test("zero endpoints are refused by of and spanning always produces historical endpoints"):
+    assert(Bins.of(from = BigInt(0), to = BigInt(1), width = BigInt(1)).isEmpty)
+    assert(Bins.of(from = BigInt(-1), to = BigInt(0), width = BigInt(1)).isEmpty)
+    holds(Prop.forAll(years, widths) { (year, width) =>
+      val bins = Bins.spanning(from = BigInt(0), to = year, width = width)
+      bins.lowest != 0 && bins.highest != 0 && Bins.count(bins) >= 1
+    })

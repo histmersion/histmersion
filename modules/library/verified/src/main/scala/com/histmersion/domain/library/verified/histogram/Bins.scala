@@ -5,15 +5,15 @@ import stainless.lang.{None, Option, Some}
 import stainless.lang.StaticChecks.*
 
 final case class Bins private (lowest: BigInt, highest: BigInt, width: BigInt):
-  require(lowest <= highest && width >= 1)
+  require(lowest <= highest && lowest != 0 && highest != 0 && width >= 1)
 
 object Bins:
   def of(from: BigInt, to: BigInt, width: BigInt): Option[Bins] = {
-    if width < 1 then None[Bins]()
+    if width < 1 || from == 0 || to == 0 then None[Bins]()
     else if from <= to then Some(new Bins(lowest = from, highest = to, width = width))
     else Some(new Bins(lowest = to, highest = from, width = width))
   }.ensuring(result =>
-    result.isDefined == (width >= 1) && (result.isEmpty || (
+    result.isDefined == (width >= 1 && from != 0 && to != 0) && (result.isEmpty || (
       result.get.width == width &&
         (result.get.lowest == from || result.get.lowest == to) &&
         (result.get.highest == from || result.get.highest == to)
@@ -22,12 +22,16 @@ object Bins:
 
   def spanning(from: BigInt, to: BigInt, width: BigInt): Bins = {
     val positive = if width < 1 then BigInt(1) else width
-    if from <= to then new Bins(lowest = from, highest = to, width = positive)
-    else new Bins(lowest = to, highest = from, width = positive)
+    val one = if from == 0 then BigInt(1) else from
+    val other = if to == 0 then BigInt(1) else to
+    if one <= other then new Bins(lowest = one, highest = other, width = positive)
+    else new Bins(lowest = other, highest = one, width = positive)
   }.ensuring(result =>
     result.width == (if width < 1 then BigInt(1) else width) &&
-      (result.lowest == from || result.lowest == to) &&
-      (result.highest == from || result.highest == to)
+      (result.lowest == (if from == 0 then BigInt(1) else from) ||
+        result.lowest == (if to == 0 then BigInt(1) else to)) &&
+      (result.highest == (if from == 0 then BigInt(1) else from) ||
+        result.highest == (if to == 0 then BigInt(1) else to))
   )
 
   def widthFor(span: BigInt): BigInt = {
@@ -49,25 +53,45 @@ object Bins:
   }.ensuring(result => result <= bins.lowest && bins.lowest < result + bins.width && result.mod(bins.width) == 0)
 
   def count(bins: Bins): BigInt = {
-    (bins.highest - first(bins)) / bins.width + 1
+    val missing = if bins.width == 1 && bins.lowest < 0 && bins.highest > 0 then BigInt(1) else BigInt(0)
+    (bins.highest - first(bins)) / bins.width + 1 - missing
   }.ensuring(result => result >= 1 && start(bins, result - 1) <= bins.highest && bins.highest <= end(bins, result - 1))
 
   def start(bins: Bins, index: BigInt): BigInt = {
-    first(bins) + index * bins.width
-  }.ensuring(result => result == first(bins) + index * bins.width)
+    val raw = coordinate(bins, index)
+    if raw == 0 then BigInt(1) else raw
+  }.ensuring(result => result != 0 && (result == coordinate(bins, index) || coordinate(bins, index) == 0))
 
   def end(bins: Bins, index: BigInt): BigInt = {
-    start(bins, index) + bins.width - 1
-  }.ensuring(result => start(bins, index) <= result && result + 1 == start(bins, index + 1))
+    val raw = coordinate(bins, index) + bins.width - 1
+    if raw == 0 then BigInt(-1) else raw
+  }.ensuring(result =>
+    result != 0 && start(bins, index) <= result &&
+      (if result == -1 then BigInt(1) else result + 1) == start(bins, index + 1)
+  )
+
+  private def coordinate(bins: Bins, index: BigInt): BigInt = {
+    val raw = first(bins) + index * bins.width
+    if bins.width != 1 then raw
+    else if bins.lowest < 0 && raw >= 0 then raw + 1
+    else if bins.lowest > 0 && raw <= 0 then raw - 1
+    else raw
+  }.ensuring(result => bins.width != 1 || result != 0)
 
   def index(bins: Bins, year: BigInt): BigInt = {
-    if year < bins.lowest || bins.highest < year then BigInt(-1) else (year - first(bins)) / bins.width
+    if year == 0 || year < bins.lowest || bins.highest < year then BigInt(-1)
+    else
+      val missing = if bins.width == 1 && bins.lowest < 0 && year > 0 then BigInt(1) else BigInt(0)
+      (year - first(bins)) / bins.width - missing
   }.ensuring(result =>
-    (result == -1) == (year < bins.lowest || bins.highest < year) && (result == -1 || (
+    (result == -1) == (year == 0 || year < bins.lowest || bins.highest < year) && (result == -1 || (
       0 <= result && result < count(bins) && start(bins, result) <= year && year <= end(bins, result)
     ))
   )
 
   def holds(bins: Bins, index: BigInt, year: BigInt): Boolean = {
-    start(bins, index) <= year && year <= end(bins, index)
-  }.ensuring(result => year < bins.lowest || bins.highest < year || result == (index == Bins.index(bins, year)))
+    year != 0 && start(bins, index) <= year && year <= end(bins, index)
+  }.ensuring(result =>
+    (year != 0 || !result) &&
+      (year == 0 || year < bins.lowest || bins.highest < year || result == (index == Bins.index(bins, year)))
+  )

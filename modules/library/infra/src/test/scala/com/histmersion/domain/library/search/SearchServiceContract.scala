@@ -611,6 +611,69 @@ abstract class SearchServiceContract extends FunSuite:
       assert(bars(search, Histogram.Unit.Sources, most = 3).isLeft)
     }
 
+  test("SQL and memory histogram twins skip year zero for sources, finding fallback, starts and time trees"):
+    val spanning = Period.from(start = Year(-2L), end = Year(2L)).toOption
+    val crossing = Period.from(start = Year(-1L), end = Year(1L)).toOption
+    val before = walls.modify(_.period).setTo(Period.from(start = Year(-2L), end = Year(-1L)).toOption)
+    val after = harbour.modify(_.period).setTo(Period.from(start = Year(1L), end = Year(2L)).toOption)
+    val seeded = library
+      .modify(_.sources)
+      .setTo(
+        Map(
+          tell -> Samples.tell.modify(_.period).setTo(spanning),
+          cove -> Samples.cove.modify(_.period).setTo(None),
+          bare -> Samples.bare.modify(_.period).setTo(crossing)
+        )
+      )
+      .modify(_.findings)
+      .setTo(Vector(before, after))
+    withService(seeded, Vector(Search.Placed(before, Vector.empty), Search.Placed(after, Vector.empty))) { search =>
+      val filter = Filter.everything.spanning(Filter.Bounds(lower = Some(Year(-2L)), upper = Some(Year(2L))))
+      val asked = Histogram.Asked(
+        unit = Histogram.Unit.Sources,
+        grouping = Histogram.Grouping.Time,
+        filter = filter,
+        width = Some(Histogram.Width(1L)),
+        depth = None,
+        samples = None,
+        asOf = None
+      )
+      val bounded = timeline(4)
+      val edges = Vector(Histogram.Edge(-2L), Histogram.Edge(-1L), Histogram.Edge(1L), Histogram.Edge(2L))
+      def counted(unit: Histogram.Unit, expected: Vector[Histogram.Count]): Unit =
+        val result = search.histogram(asked.modify(_.unit).setTo(unit), bounded)
+        assertEquals(result.map(_.bins.map(bin => (bin.start, bin.end))), Right(edges.map(edge => (edge, edge))))
+        assertEquals(result.map(_.bins.map(_.count)), Right(expected))
+      counted(
+        Histogram.Unit.Sources,
+        Vector(Histogram.Count(1), Histogram.Count(2), Histogram.Count(3), Histogram.Count(2))
+      )
+      counted(
+        Histogram.Unit.Findings,
+        Vector(Histogram.Count(1), Histogram.Count(1), Histogram.Count(1), Histogram.Count(1))
+      )
+      counted(
+        Histogram.Unit.Starts,
+        Vector(Histogram.Count(1), Histogram.Count(1), Histogram.Count(1), Histogram.Count(0))
+      )
+      def historical(buckets: Vector[Tree.Bucket]): Boolean = buckets.forall { bucket =>
+        val valid = bucket.heading match
+          case Tree.Heading.Years(start, end) => start != Histogram.Edge(0L) && end != Histogram.Edge(0L)
+          case Tree.Heading.Region(_) | Tree.Heading.Unlocated => true
+        valid && historical(bucket.children)
+      }
+      Histogram.Grouping.values.foreach { grouping =>
+        val result = search
+          .histogram(
+            asked.modify(_.grouping).setTo(grouping).modify(_.width).setTo(Some(Histogram.Width(10L))),
+            timeline(2000)
+          )
+          .getOrElse(fail("the historical histogram must fit"))
+        assert(result.bins.forall(bin => bin.start != Histogram.Edge(0L) && bin.end != Histogram.Edge(0L)))
+        assert(historical(result.tree.buckets))
+      }
+    }
+
 object SearchServiceContract:
   def zqland: Place.Id = Place.Id("zq_land")
   def zqtell: Place.Id = Place.Id("zq_tell")

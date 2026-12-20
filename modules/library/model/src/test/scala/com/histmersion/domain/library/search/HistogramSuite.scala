@@ -2,8 +2,11 @@ package com.histmersion
 package domain.library.search
 
 import domain.kernel.time.Year
+import kernel.Newtype
 
+import io.github.iltotore.iron.constraint.any.Pure
 import munit.FunSuite
+import org.scalacheck.{Gen, Prop, Test}
 
 final class HistogramSuite extends FunSuite:
   private val limits = Histogram.Limits(
@@ -44,7 +47,7 @@ final class HistogramSuite extends FunSuite:
         (Histogram.Edge(-30L), Histogram.Edge(-21L), Histogram.Count(1)),
         (Histogram.Edge(-20L), Histogram.Edge(-11L), Histogram.Count(1)),
         (Histogram.Edge(-10L), Histogram.Edge(-1L), Histogram.Count(1)),
-        (Histogram.Edge(0L), Histogram.Edge(9L), Histogram.Count(1))
+        (Histogram.Edge(1L), Histogram.Edge(9L), Histogram.Count(1))
       )
     )
     assertEquals(
@@ -63,6 +66,32 @@ final class HistogramSuite extends FunSuite:
       Histogram.bins(from = Year(-25L), to = Year(5L), width = Histogram.Width(10L), limits = few),
       Left(Histogram.Refusal.TooManyBins(needed = BigInt(4), width = Histogram.Width(10L), most = Histogram.Count(3)))
     )
+
+  test("no histogram of any historical span has a zero boundary or a zero-only bucket"):
+    val years = Gen.oneOf(Gen.choose(-10_000_000L, -1L), Gen.choose(1L, 1_000_000L))
+    val widths = Gen.oneOf(1L, 2L, 10L, 100L, 1000L, 5000L)
+    val property = Prop.forAll(years, years, widths) { (one, other, width) =>
+      val fitting = width.max((one - other).abs / 1000L + 1L)
+      val from = Year.fromLong(one).getOrElse(fail("the generated lower year is historical"))
+      val to = Year.fromLong(other).getOrElse(fail("the generated upper year is historical"))
+      val bins = Histogram.bins(
+        from = from,
+        to = to,
+        width = Histogram.Width.lift.carried(WidthInput.of(fitting)),
+        limits = limits
+      )
+      bins match
+        case Left(_)     => false
+        case Right(made) =>
+          val found = Histogram.counted(Vector.empty, made, Histogram.Unit.Sources)
+          found.nonEmpty && found.forall(bin => bin.start != Histogram.Edge(0L) && bin.end != Histogram.Edge(0L))
+    }
+    val checked = Test.check(Test.Parameters.default.withMinSuccessfulTests(5000), property)
+    assert(checked.passed, checked.status.toString)
+
+  private type WidthInput = WidthInput.T
+  private object WidthInput extends Newtype[Long, Pure]:
+    def of(width: Long): WidthInput = carry(width)
 
   test("a unit and an axis are named by their words; no word is the default; another word names none"):
     assertEquals(Histogram.UnitWord.unit(None), Some(Histogram.Unit.Sources))
