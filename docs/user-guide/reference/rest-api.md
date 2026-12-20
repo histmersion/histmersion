@@ -49,7 +49,10 @@ image as the local fallback. `media.max-bytes`, `media.thumb-px` and `media.thum
 The response is a `Picture`. The binary upload remains an HTTP operation; collection-based acquisition
 also runs through the source pictures operations described above.
 
-M7 defines import operations awaiting production server registration. `GET /api/media/providers` requires
+On `next`, the server serves the media import operations over the collections its plugins register. Each
+collection is judged by the host's licence allowlist (`histmersion.media.<collection>.licences`; for a plugin
+collection, `histmersion.media.collections.per-collection.<id>`, else `histmersion.media.collections.licences`),
+which reloads in place. `GET /api/media/providers` requires
 `media.read`; `POST /api/media/import` and `/api/media/import/job` require `media.write`. Their JSON input
 accepts `provider`, `dryRun`, `limit`, `place`, `event` and `refresh`, refusing unknown keys and simultaneous
 place/event targets. Missing provider means Wikidata, missing `dryRun` means preview and missing `refresh`

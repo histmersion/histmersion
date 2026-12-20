@@ -52,7 +52,7 @@ import java.time.{Clock, Duration}
 import java.util.concurrent.ConcurrentHashMap
 
 final class RegisteredMedia(
-    generation: PluginSet,
+    plugins: Live[PluginSet],
     configuration: PluginSet.Configuration,
     loader: ClassLoader,
     guarded: Guarded,
@@ -68,6 +68,8 @@ final class RegisteredMedia(
   import RegisteredMedia.*
 
   private val gates = ConcurrentHashMap[Registry.Id, Pace]()
+
+  private def generation: PluginSet = plugins.current
 
   private def pacing(provider: Registry.Id, declared: Duration): ImportTransport.Pacing =
     val shared = gates
@@ -152,12 +154,13 @@ final class RegisteredMedia(
       refresh: ImportTarget.Refresh,
       creator: Creator
   )(using Granted.MediaWrite): Either[Problems, CollectionImport.Report] =
+    val set = generation
     for
       described <- describe(ImportProvider.Name.lift.carried(provider))
-      contribution <- generation.media
+      contribution <- set.media
         .find(_.id == Registry.Id.lift.carried(described.provider.name))
         .toRight(NonEmptyVector.one(ImportProvider.Problem.Unavailable(described.provider.name)))
-      info <- generation.plugins
+      info <- set.plugins
         .find(_.info.id == contribution.plugin)
         .map(_.info)
         .toRight(NonEmptyVector.one(PluginSet.Problem.NotInstalled(contribution.plugin)))
@@ -168,7 +171,7 @@ final class RegisteredMedia(
         .fold[Either[Problems, Option[Year]]](Right(None))(year => domainYear(year, contribution.plugin).map(Some(_)))
       facts <- facts(targets, context, contribution.plugin)
       keyring = Keyring(contribution.plugin)
-      _ = keyring.settle(generation)
+      _ = keyring.settle(set)
       pace = pacing(contribution.id, Duration.ofMillis(described.metadata.requestIntervalMs.plain.toLong))
       transport = ImportTransport(requests, pace, clock, waiting)
       called = guarded.media(contribution)

@@ -22,7 +22,7 @@ revision and limitations. CI means the required `next` workflow checks.
 | **S4** IIIF/image boundary | implementation, original fixture replay and native codec smoke pass locally (§§47–48); header-only info and region decode bring every rendition of 60 restored live figures within the first-request and warm p95 bounds (2026-12-20 follow-up); synthetic figures over about 4 MP still miss | optimize large-image latency and complete restored-copy/native application coverage; no ≤100 ms acceptance claim |
 | **S5** media SPI and host | implemented and validated locally (§49); no push or CI claim | generation 17 signatures, guarded calls, rollback/grants/credentials, retained and targeted generations, call budgets and API-only consumer all pass |
 | **S6** ten first-party plugins | all ten implementations and offline proofs committed (§53–54); the entrypoint naming conflict is resolved and the scoped regression passes; free-text dating waits for Kindlings | grammar-dependent oracle lines remain open |
-| **S7** imports and jobs | atomic core, catalogue snapshots, report rendering and standalone HTTP/MCP declarations validated locally (§§56–61); production worker, job-kind registration and populated lifecycle contracts on both twins supplied in §66; original unknown-provider refusal restored in §70; Own/searched replay passes in §§71–72 and eighteen builtin report/trace/store projections pass on both twins in §73; live pacing/timeouts/retries supplied in §74; provider policy, operation registration and complete original/restored import execution remain unfinished | complete imports reports/traces/final rows; populated import contract on both twins; Own/searched fixtures; progress, partial failure, checkpoint, cancellation/restart and maintenance tests; copy write comparison |
+| **S7** imports and jobs | atomic core, catalogue snapshots, report rendering and standalone HTTP/MCP declarations validated locally (§§56–61); production worker, job-kind registration and populated lifecycle contracts on both twins supplied in §66; original unknown-provider refusal restored in §70; Own/searched replay passes in §§71–72 and eighteen builtin report/trace/store projections pass on both twins in §73; live pacing/timeouts/retries supplied in §74; provider policy and production operation registration on REST, MCP and the CLI supplied (2026-12-20, "S7 production import wiring"); complete original/restored import execution remains unfinished | complete imports reports/traces/final rows; populated import contract on both twins; Own/searched fixtures; progress, partial failure, checkpoint, cancellation/restart and maintenance tests; copy write comparison |
 | **S8** covers, figures and ingest hooks | licence filling and local uploads replayed (§§61–62); illustration choice, Calibre/Open Library acquisition, batched candidates and conversion publication supplied (§§63–65); note-file discovery/publication in §66; production batches/jobs in §69; named-source CLI and further original replay in §70; bounded oversized-cover classification in §71; local CLI note publication, absolute original-body image URLs and production post-ingest selection supplied in §74; creator attribution of the local CLI note import equals master's `via: cli` on a fixture copy (2026-12-20); complete replay fingerprints and restored-copy checks remain unfinished | complete covers/Open Library/illustration/fill entries; populated cover/figure contracts on both twins; Calibre/converter fixtures; real source ingest/re-OCR/note-assets integration and copy comparison |
 | **S9** cards and pictures' map | not started; needs real M6 tiles and target services | full tile section, catalogue media lines and source/place/event cards; equivalent-place twin cases; raw restored-copy tiles, invalidation and ≤100 ms live-density report |
 | **S10** data contribution/M8 handoff | not started | media-licence contribution; carried entity/blob projections and merge decisions on both twins; registries/cache/job-kind proof; each remaining exchange section assigned to M8 |
@@ -6092,6 +6092,45 @@ Still open:
   and `architecture/testOnly *` passes 13 cases.
 - Wiring `RegisteredMedia` into production and registering the import operation are still open; neither is
   held by the pin any more.
+
+### S7 production import wiring (branch `m7-rest4`, stacked on `m7-rest3`)
+
+The server now serves the media imports:
+
+- **Collections.** `RegisteredMedia` reads the plugin generation live (`Live[PluginSet]`), so a plugin
+  reload changes the listed collections without a restart. One import part uses one generation throughout.
+- **Policy and settings.** Its policy is the reloadable `LicenceConfig` (graph node `media.licences`). Its
+  request pacing, timeouts and retries are the reloadable `ImportConfig` (node `media.imports`).
+- **Bounds read at startup.** The rendition byte bound (`media.max-bytes`), the report sample count and the
+  limits/batch of `ImportsControllers` are read when the server starts.
+- **Other inputs.** Thumbnails use the server's converter adapter. Targets use the existing `ImportCatalogue`.
+  The store is a production `MediaStore` over the picture, display, import and category services.
+- **Registration.** `ImportOperations` is registered once in each of the five registries: CLI commands,
+  requirements, OpenAPI documents, REST routes and MCP tools.
+  - Its REST routes come **before** the picture routes. Otherwise `GET /api/media/providers` matches the
+    picture detail route `/api/media/{uid}` and answers 404.
+  - In MCP `tools/list`, the three tools follow `media_covers_job`.
+  - `McpContractSuite` records `media_providers`, `media_import` and `media_import_job` as next-only, with
+    their reasons. Master's frozen MCP excerpt has no media import tool; migration §6 already proposes the
+    two MCP projections.
+
+Tests:
+
+- `MediaRegistriesSuite` (6 cases) passes, two of them new:
+  - each import command, requirement and tool is published exactly once, and the import job kind is
+    registered once;
+  - the served routes list the collections (200) and refuse an unknown collection on the run and job
+    routes (400, naming it).
+- `MediaLicenceReloadingSuite` (1, new) passes: a per-collection override reloads in place, and a malformed
+  allowlist is refused while the prior policy is kept.
+- These suites pass unchanged after `RegisteredMedia` moved to `Live`: the registered-media, imports-surface
+  and builtin-import-oracle suites on both stores, `MediaOracleReadSuite` (97 cases), and the picture,
+  figure, IIIF and cover route suites.
+- `McpSuite` and `OpenApiContractSuite` also pass.
+
+The reference pages for REST, MCP and the CLI now describe these operations as served.
+
+Still open: S7's complete original and restored import execution, which needs a restored copy.
 
 ### S6: the grammar crash, drafted for the owner
 

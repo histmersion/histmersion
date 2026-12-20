@@ -56,12 +56,14 @@ import domain.catalogue.places.PictureSiteService
 import domain.catalogue.places.PostgresPictureSites
 import domain.catalogue.places.{
   PictureCatalogueService,
+  PictureCategoryService,
   Place,
   PlaceCheckService,
   PlacesControllers,
   PlaceScopeService,
   PlaceService,
   PostgresPictureCatalogue,
+  PostgresPictureCategories,
   PostgresPlaceCheckRepository,
   PostgresPlaceRepository,
   PostgresPlaceScopeRepository,
@@ -136,7 +138,7 @@ import domain.media.assets.{AssetService, CatalogueTargetFacts, FigureHeader, Id
 import domain.media.assets.{LicenceCheck, PostgresLicenceCheck}
 import domain.media.covers.{CoverCandidateStore, CoverFiles, CoverService, OpenLibraryService}
 import domain.media.figures.{FigureStore, IllustrationService}
-import domain.media.imports.ImportStore
+import domain.media.imports.{ImportStore, MediaStore}
 import domain.media.links.AssetLinkRepo
 import domain.media.links.AssetLinkService
 import domain.media.links.{CatalogueLinkAliases, PostgresMediaReferences}
@@ -573,6 +575,8 @@ object Serving:
                     openLibrarySettings <- Composition.openLibrarySettings(graph)
                     mergeSettings <- BundleWiring.mergeNodes(graph)
                     cardSettings <- Composition.cardSettings(graph)
+                    mediaImportSettings <- Composition.mediaImportSettings(graph)
+                    mediaLicences <- Composition.mediaLicenceSettings(graph)
                     historySettings <- MergeWiring.nodes(graph)
                     mergeWait <- MergeWiring.waitNodes(graph)
                   yield (
@@ -596,7 +600,14 @@ object Serving:
                     backupSettings,
                     maintenanceSettings,
                     bundleSettings,
-                    (coverSettings, illustrationRules, openLibrarySettings, cardSettings),
+                    (
+                      coverSettings,
+                      illustrationRules,
+                      openLibrarySettings,
+                      cardSettings,
+                      mediaImportSettings,
+                      mediaLicences
+                    ),
                     (mergeSettings, historySettings, mergeWait)
                   )
                 hot match
@@ -625,7 +636,14 @@ object Serving:
                           backupSettings,
                           maintenanceSettings,
                           bundleSettings,
-                          (coverSettings, illustrationRules, openLibrarySettings, cardSettings),
+                          (
+                            coverSettings,
+                            illustrationRules,
+                            openLibrarySettings,
+                            cardSettings,
+                            mediaImportSettings,
+                            mediaLicences
+                          ),
                           (mergeSettings, historySettings, mergeWait)
                         )
                       ) =>
@@ -1289,6 +1307,29 @@ object Serving:
                                 PictureCatalogueService(opened.transactor, PostgresPictureCatalogue()),
                                 FindingService(opened.transactor, PostgresFindingRepository(), sources)
                               ),
+                              mediaImports = ImportStore(opened.transactor, clock),
+                              mediaStore = MediaStore(
+                                opened.transactor,
+                                PictureService(
+                                  opened.transactor,
+                                  AssetRepo(),
+                                  PostgresSourceFacts(PostgresSourceRepository()),
+                                  CatalogueTargetFacts(PictureSiteService(transactor, PostgresPictureSites())),
+                                  mediaSite
+                                ),
+                                DisplayService(
+                                  opened.transactor,
+                                  AssetRepo(),
+                                  DisplayedRepo(),
+                                  PostgresSourceFacts(PostgresSourceRepository()),
+                                  CatalogueTargetFacts(PictureSiteService(transactor, PostgresPictureSites())),
+                                  mediaSite
+                                ),
+                                ImportStore(opened.transactor, clock),
+                                PictureCategoryService(opened.transactor, PostgresPictureCategories())
+                              ),
+                              mediaImportSettings = mediaImportSettings,
+                              mediaLicences = mediaLicences,
                               events = eventComponents.current.service,
                               mapTiles = mapTiles,
                               eventsLimits = eventComponents.current.limits,

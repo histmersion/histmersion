@@ -137,6 +137,9 @@ object McpContractSuite:
   def differs: Map[String, String] = Map(
     "media_covers: only next offers it" -> "D6 projects the source pictures run through its shared REST operation",
     "media_covers_job: only next offers it" -> "D6 projects the source pictures job through its shared REST operation",
+    "media_providers: only next offers it" -> "M7 S7 projects the collection listing through its shared REST operation",
+    "media_import: only next offers it" -> "M7 S7 projects the import preview and single-target apply through its shared REST operation",
+    "media_import_job: only next offers it" -> "M7 S7 projects the import job through its shared REST operation",
     "asset_links: only next offers it" -> "M7 restores semantic link reads absent from this frozen M2 excerpt",
     "create_asset_link: only next offers it" -> "D6 declares semantic link creation separately from its read operation",
     "delete_asset_link: only next offers it" -> "M7 restores semantic link deletion absent from this frozen M2 excerpt",

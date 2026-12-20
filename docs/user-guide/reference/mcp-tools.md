@@ -16,7 +16,7 @@ Both take their request in `body` and require `media.write`, including previews.
 `dryRun: true`; an apply names one `citekey`. The job requires `dryRun: false` and returns the queued job.
 Its work retains the caller's MCP provenance and uses the same worker and stop controls as HTTP.
 
-M7 defines `media_providers`, `media_import` and `media_import_job`, awaiting production server registration.
+On `next`, the server offers `media_providers`, `media_import` and `media_import_job`.
 They share the HTTP import operations and Markdown reports. `media_providers` requires `media.read`;
 both import tools require `media.write` and take the HTTP request fields inside `body`. A preview writes
 nothing, while a job call acknowledges its queued job. Bulk synchronous applies and dry-run jobs are refused.

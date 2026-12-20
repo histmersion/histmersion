@@ -16,6 +16,7 @@ import util.identity.Ids
 import util.plugins.{Grants, PluginHost, PluginSet, ProviderCalled}
 import util.plugins.guard.{Guarded, PluginLog}
 import util.process.Processes
+import util.runtime.Live
 import util.storage.Content
 
 import com.github.plokhotnyuk.jsoniter_scala.core.readFromString
@@ -98,7 +99,7 @@ final class BuiltinMediaFixture(world: MediaStoreContract.Fixture) extends Share
       )
     )
   val providers: RegisteredMedia^ = RegisteredMedia(
-    generation,
+    Live.fixed(generation),
     configuration,
     loader,
     guarded,

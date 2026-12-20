@@ -39,6 +39,7 @@ import util.http.{Header, Http, Response, Status}
 import util.nonempty.NonEmptyVector
 import util.plugins.{PluginSet, ProviderCalled, Staged}
 import util.plugins.guard.Guarded
+import util.runtime.Live
 import util.storage.Content
 
 import hearth.kindlings.optics.syntax.*
@@ -113,7 +114,7 @@ abstract class RegisteredMediaContract extends FunSuite:
     val thumbnails = new NewFigure.Thumbnails:
       def thumbnail(figure: NewFigure): Either[Problems, NewFigure] = Right(figure)
     RegisteredMedia(
-      generation,
+      Live.fixed(generation),
       PluginsConfig.of(ConfigFactory.empty, Map.empty),
       getClass.getClassLoader,
       Guarded(Duration.ofSeconds(5L), TestComposition.clock, ProviderCalled.Journal.none),

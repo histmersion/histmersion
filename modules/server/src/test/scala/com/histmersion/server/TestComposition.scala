@@ -7,7 +7,15 @@ import api.settings.instance.{About, Info}
 import config.catalogue.{EventsConfig, MapTilesConfig, PlacesConfig}
 import config.data.{BundlesConfig, DataConfig, HistoryConfig, LintConfig, MergeConfig, StorageBudgetsConfig}
 import config.library.{CandidateSweepConfig, DiscoveryConfig, IngestConfig, LibraryConfig}
-import config.media.{CardConfig, IiifConfig, IllustrationConfig, MediaConfig, OpenLibraryConfig}
+import config.media.{
+  CardConfig,
+  IiifConfig,
+  IllustrationConfig,
+  ImportConfig,
+  LicenceConfig,
+  MediaConfig,
+  OpenLibraryConfig
+}
 import config.plugins.PluginHostConfig
 import config.research.ResearchConfig
 import config.settings.{LayeredSettings, Layers, ReferenceConf, Ui}
@@ -37,6 +45,7 @@ import domain.catalogue.places.PlaceScopeService
 import domain.catalogue.places.{
   CatalogueState,
   PictureCatalogueService,
+  PictureCategoryService,
   Place,
   PlaceCheckService,
   PlacesControllers,
@@ -105,7 +114,7 @@ import domain.media.assets.{
 import domain.media.assets.{CardService, LicenceCheck, MediaMapLayer, PictureMapProjection}
 import domain.media.covers.{CoverCandidates, CoverFiles, CoverService, OpenLibraryService}
 import domain.media.figures.{FigureService, IllustrationService}
-import domain.media.imports.ImportService
+import domain.media.imports.{ImportService, MediaStore}
 import domain.media.links.{AssetLinkService, LinkAliases}
 import domain.personal.{
   Bookmark,
@@ -753,6 +762,20 @@ final case class TestComposition(
       placeScope = placeScope,
       mediaImportTargets =
         ImportCatalogue(transactions, PictureCatalogueService.InMemory(catalogue, GeometryCodec()), findings),
+      mediaImports = ImportService.InMemory(library, Source.Media(), TestComposition.clock),
+      mediaStore = MediaStore.InMemory(
+        library,
+        PictureService.InMemory(library, Source.Media(), TargetFacts.Known[LibraryState](Map.empty), mediaSite),
+        DisplayService.InMemory(library, Source.Media(), TargetFacts.Known[LibraryState](Map.empty)),
+        ImportService.InMemory(library, Source.Media(), TestComposition.clock),
+        PictureCategoryService.InMemory(catalogue)
+      ),
+      mediaImportSettings = Live.fixed(
+        ImportConfig.settings(bundledLayers).fold(problem => throw AssertionError(problem.toString), identity)
+      ),
+      mediaLicences = Live.fixed(
+        LicenceConfig.settings(bundledLayers).fold(problem => throw AssertionError(problem.toString), identity)
+      ),
       events = events,
       eventsLimits = eventsLimits,
       attestations = attestations,

@@ -21,8 +21,8 @@ and its additive figures atomically. Import requires `library.write`, plus `medi
 figures. Newer stored sources are skipped unless `--force` is given. `import --body '<request JSON>'`
 retains the direct HTTP form.
 
-M7 defines generated `media providers`, `media import <provider>` and
-`media import-job --body '<request JSON>'` commands, awaiting production server registration. The import action
+On `next`, the server publishes the generated `media providers`, `media import <provider>` and
+`media import-job --body '<request JSON>'` commands. The import action
 starts and follows a job by default; `--dry-run` previews synchronously and `--no-wait` returns its acknowledgement.
 They support `--json` and the same grants as their HTTP operations.
 

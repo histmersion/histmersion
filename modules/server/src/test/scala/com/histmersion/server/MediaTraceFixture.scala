@@ -15,6 +15,7 @@ import util.identity.Ids
 import util.plugins.{PluginHost, PluginSet, ProviderCalled}
 import util.plugins.guard.{Guarded, PluginLog}
 import util.process.Processes
+import util.runtime.Live
 import util.storage.Content
 
 import munit.Assertions.*
@@ -86,7 +87,7 @@ final class MediaTraceFixture(world: MediaStoreContract.Fixture, thumbnails: New
   )
   assertEquals(generation.status(Plugin.Info.Id("zq-own")), Some(PluginSet.Status.Registered))
   val providers: RegisteredMedia^ = RegisteredMedia(
-    generation,
+    Live.fixed(generation),
     configuration,
     getClass.getClassLoader,
     guarded,

@@ -37,6 +37,7 @@ import api.log.LogOperations
 import api.media.assets.{Asset as WireAsset, AssetOperations, FigureText, Iiif as WireIiif, IiifOperations}
 import api.media.covers.CoverOperations
 import api.media.figures.FigureOperations
+import api.media.imports.ImportOperations
 import api.media.links.AssetLinkOperations
 import api.media.pictures.PictureOperations
 import api.personal.PersonalOperations
@@ -57,9 +58,17 @@ import config.library.{
   OpenWorkConfig,
   RecheckConfig
 }
-import config.media.{CardConfig, CoverConfig, IiifConfig, IllustrationConfig, OpenLibraryConfig}
+import config.media.{
+  CardConfig,
+  CoverConfig,
+  IiifConfig,
+  IllustrationConfig,
+  ImportConfig,
+  LicenceConfig,
+  OpenLibraryConfig
+}
 import config.personal.PersonalConfig
-import config.plugins.FetchChainConfig
+import config.plugins.{FetchChainConfig, PluginsConfig}
 import config.research.ResearchConfig
 import config.settings.Ui
 import config.settings.{Layers, McpConfig}
@@ -201,7 +210,18 @@ import domain.media.covers.{
   SourcePictures
 }
 import domain.media.figures.{FigurePick, FigureService, IllustrationService, LicenceControllers, LicenceHandlers}
-import domain.media.imports.{ImportJobPresentation, MediaHttp, MediaJobRunner, MediaRequests}
+import domain.media.imports.{
+  ImportHandlers,
+  ImportJobPresentation,
+  ImportReports,
+  ImportsControllers,
+  ImportService,
+  MediaHttp,
+  MediaJobRunner,
+  MediaRequests,
+  MediaStore,
+  PluginRenditions
+}
 import domain.media.links.{AssetLinkControllers as LinkControllers, AssetLinkService}
 import domain.media.links.AssetLinkControllers.Handlers as LinkHandlers
 import domain.personal.{
@@ -319,6 +339,7 @@ import util.storage.inspection.Measurement
 
 import hearth.kindlings.di.DI
 import io.github.iltotore.iron.constraint.any.Pure
+import org.ekrich.config.ConfigFactory
 import scribe.Logger
 import sttp.model.Header
 import sttp.shared.Identity
@@ -362,6 +383,10 @@ final class Composition(
     val placesLimits: PlacesControllers.Limits,
     val placeScope: PlaceScopeService,
     val mediaImportTargets: ImportCatalogue,
+    val mediaImports: ImportService,
+    val mediaStore: MediaStore,
+    val mediaImportSettings: Live[ImportConfig],
+    val mediaLicences: Live[LicenceConfig],
     val events: EventService,
     val mapTiles: Live[MapTileService],
     val eventsLimits: EventsControllers.Limits,
@@ -674,6 +699,7 @@ final class Composition(
       registry.commands[AssetOperations](AssetOperations) ++
       registry.commands[FigureOperations](FigureOperations) ++
       registry.commands[CoverOperations](CoverOperations) ++
+      registry.commands[ImportOperations](ImportOperations) ++
       registry.commands[AssetLinkOperations](AssetLinkOperations) ++
       registry.commands[ArticleOperations](ArticleOperations) ++
       registry.commands[ResolveOperations](ResolveOperations) ++
@@ -715,6 +741,7 @@ final class Composition(
       AssetOperations.requirements ++
       FigureOperations.requirements ++
       CoverOperations.requirements ++
+      ImportOperations.requirements ++
       IiifOperations.requirements ++
       AssetLinkOperations.requirements ++
       ArticleOperations.requirements ++
@@ -839,6 +866,38 @@ final class Composition(
     EvidenceControllers(attestations, eventLinks, eventControllers, eventsLimits)
   lazy val evidenceHandlers: EvidenceHandlers = EvidenceHandlers(evidenceControllers, authorizer)
   lazy val mediaRunner: MediaJobRunner^ = MediaJobRunner(jobs, ImportJobPresentation(), answers)
+  lazy val registeredMedia: RegisteredMedia^ =
+    val settings = mediaImportSettings
+    val licences = mediaLicences
+    val requests = new Live[MediaRequests]:
+      def current: MediaRequests = settings.current.requests
+    RegisteredMedia(
+      plugins,
+      PluginsConfig.of(ConfigFactory.empty, Map.empty),
+      getClass.getClassLoader,
+      pluginGuard,
+      pluginHttp,
+      clock,
+      mediaStore,
+      provider => Right(licences.current.licences(provider)),
+      PluginRenditions.Limit.lift.carried(settings.current.maxBytes),
+      requests,
+      MediaHttp.waiting,
+      illustrationThumbnails
+    )
+  lazy val importsControllers: ImportsControllers^ =
+    val settings = mediaImportSettings.current
+    ImportsControllers(
+      registeredMedia,
+      mediaImports,
+      mediaImportTargets,
+      mediaRunner,
+      new ImportReports(answers, ImportReports.Samples.lift.carried(settings.samples)),
+      ImportsControllers
+        .Limits(defaultLimit = settings.defaultLimit, maxLimit = settings.maxLimit, batch = settings.importBatch),
+      JobsControllers.info
+    )
+  lazy val importHandlers: ImportHandlers^ = ImportHandlers(importsControllers, authorizer)
   lazy val jobKinds: Job.Kinds[?]^ =
     new Job.Kinds(
       Vector(
@@ -1226,6 +1285,7 @@ final class Composition(
       registry.documented[AssetOperations](AssetOperations) ++
       registry.documented[FigureOperations](FigureOperations) ++
       registry.documented[CoverOperations](CoverOperations) ++
+      registry.documented[ImportOperations](ImportOperations) ++
       registry.documented[IiifOperations](IiifOperations) ++
       registry.documented[AssetLinkOperations](AssetLinkOperations) ++
       registry.documented[IngestOperations](IngestOperations) ++
@@ -1273,6 +1333,7 @@ final class Composition(
       admitted[LibraryOperations](LibraryOperations, libraryHandlers) ++
       admitted[SearchOperations](SearchOperations, searchHandlers) ++
       admitted[QueryOperations](QueryOperations, queryHandlers) ++
+      admitted[ImportOperations](ImportOperations, importHandlers) ++
       admitted[PictureOperations](PictureOperations, pictureHandlers) ++
       admitted[AssetOperations](AssetOperations, figureHandlers) ++
       admitted[FigureOperations](FigureOperations, licenceHandlers) ++
@@ -1327,6 +1388,7 @@ final class Composition(
       registry.tools[PictureOperations](PictureOperations, Tool.Rendering.of(PictureOperations)) ++
       registry.tools[AssetOperations](AssetOperations, Tool.Rendering.of(AssetOperations)) ++
       registry.tools[CoverOperations](CoverOperations, Tool.Rendering.of(CoverOperations)) ++
+      registry.tools[ImportOperations](ImportOperations, Tool.Rendering.of(ImportOperations)) ++
       registry.tools[AssetLinkOperations](AssetLinkOperations, Tool.Rendering.of(AssetLinkOperations)) ++
       registry.tools[ArticleOperations](ArticleOperations, Tool.Rendering.of(ArticleOperations)) ++
       registry.tools[AcquisitionOperations](AcquisitionOperations, Tool.Rendering.of(AcquisitionOperations)) ++
@@ -1364,6 +1426,59 @@ object Composition:
           .settings(building.config.resolved)
           .left
           .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.media.card-pictures"))))
+      )(using Hot.Release.nothing, outbound)
+      .map(hot => Live.of(graph, hot))
+
+  def mediaImportSettings(graph: Graph[Layers, Http^{}])(using outbound: Http^): Either[Problems, Live[ImportConfig]] =
+    graph
+      .node[ImportConfig](
+        Plan.Name("media.imports"),
+        Vector.empty,
+        Vector(
+          Plan.Key("histmersion.media.request-interval-ms"),
+          Plan.Key("histmersion.media.timeout-seconds"),
+          Plan.Key("histmersion.media.max-retries"),
+          Plan.Key("histmersion.media.max-retry-after-seconds"),
+          Plan.Key("histmersion.media.max-redirects"),
+          Plan.Key("histmersion.media.default-limit"),
+          Plan.Key("histmersion.media.max-limit"),
+          Plan.Key("histmersion.media.import-batch"),
+          Plan.Key("histmersion.media.samples"),
+          Plan.Key("histmersion.media.max-bytes")
+        )
+      )(building =>
+        ImportConfig
+          .settings(building.config.resolved)
+          .left
+          .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.media"))))
+      )(using Hot.Release.nothing, outbound)
+      .map(hot => Live.of(graph, hot))
+
+  def mediaLicenceSettings(
+      graph: Graph[Layers, Http^{}]
+  )(using outbound: Http^): Either[Problems, Live[LicenceConfig]] =
+    graph
+      .node[LicenceConfig](
+        Plan.Name("media.licences"),
+        Vector.empty,
+        Vector(
+          Plan.Key("histmersion.media.commons"),
+          Plan.Key("histmersion.media.depicts"),
+          Plan.Key("histmersion.media.met"),
+          Plan.Key("histmersion.media.cleveland"),
+          Plan.Key("histmersion.media.aic"),
+          Plan.Key("histmersion.media.loc"),
+          Plan.Key("histmersion.media.pleiades"),
+          Plan.Key("histmersion.media.open-context"),
+          Plan.Key("histmersion.media.smithsonian"),
+          Plan.Key("histmersion.media.europeana"),
+          Plan.Key("histmersion.media.collections")
+        )
+      )(building =>
+        LicenceConfig
+          .settings(building.config.resolved)
+          .left
+          .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.media"))))
       )(using Hot.Release.nothing, outbound)
       .map(hot => Live.of(graph, hot))
 
