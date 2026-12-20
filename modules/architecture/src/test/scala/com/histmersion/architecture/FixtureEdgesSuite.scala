@@ -28,7 +28,9 @@ final class FixtureEdgesSuite extends FunSuite:
       )
     )
 
-  test("every test-only edge is one of the owner's: the three fixtures and the server's tests' console and CLI"):
+  test(
+    "every test-only edge is one of the owner's: the plugin fixtures, util.http's fixtures and the server's tests' console and CLI"
+  ):
     val source = Source.fromResource("histmersion/project-edges.tsv")
     val edges = try
       source
@@ -48,9 +50,25 @@ final class FixtureEdgesSuite extends FunSuite:
         "server" -> "plugin-fixtures-media-trace",
         "server" -> "plugin-fixtures-hello-ai",
         "server" -> "console",
-        "server" -> "cli"
+        "server" -> "cli",
+        "server" -> "util-http-fixtures",
+        "util-http-infra" -> "util-http-fixtures"
       )
     )
+
+  test("util.http's fixtures reach only the server's and util-http-infra's tests, never a main or runtime class path"):
+    val source = Source.fromResource("histmersion/project-edges.tsv")
+    val reaching = try
+      source
+        .getLines()
+        .toVector
+        .map(_.split("\t").toVector)
+        .collect {
+          case Vector(part, _, configuration, "util-http-fixtures") if configuration != "part" => part -> configuration
+        }
+        .toSet
+    finally source.close()
+    assertEquals(reaching, Set("server" -> "test", "util-http-infra" -> "test"))
 
   test("no main or runtime edge reaches a plugin fixture"):
     val source = Source.fromResource("histmersion/project-edges.tsv")

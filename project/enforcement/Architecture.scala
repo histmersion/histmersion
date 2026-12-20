@@ -352,7 +352,9 @@ object Architecture {
         )
         .map(_.id)
     else if part.id == "plugin-testkit" then Seq("plugin-fixtures-testkit-probe")
-    else if part.id == "server" then Seq("cli", "console", "plugin-fixtures-media-trace", "plugin-fixtures-hello-ai")
+    else if part.id == "server" then
+      Seq("cli", "console", "plugin-fixtures-media-trace", "plugin-fixtures-hello-ai", "util-http-fixtures")
+    else if part.id == "util-http-infra" then Seq("util-http-fixtures")
     else if part.kind == PartKind.Plugin then Seq("plugin-testkit")
     else Seq.empty
 
@@ -839,7 +841,19 @@ object Architecture {
     )
   )
 
-  val parts: Seq[Part] = kernel ++ areaPartList ++ clients ++ plugins ++ tools
+  val testFixtures: Seq[Part] = Seq(
+    single(
+      "util-http-fixtures",
+      Infra,
+      Seq("com.histmersion.util.http.fixtures"),
+      Seq("util-http-model"),
+      Seq.empty,
+      modelAllowed,
+      directory = Some("modules/util/http/fixtures")
+    ).copy(area = "util.http")
+  )
+
+  val parts: Seq[Part] = kernel ++ areaPartList ++ testFixtures ++ clients ++ plugins ++ tools
 
   def part(id: String): Part = parts.find(_.id == id).get
 }
