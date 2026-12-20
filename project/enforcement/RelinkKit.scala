@@ -5,7 +5,9 @@ import sbt.Keys.*
 
 import java.io.File
 import java.security.MessageDigest
+import java.util.jar.JarFile
 import scala.sys.process.{Process, ProcessLogger}
+import scala.util.Using
 
 object RelinkKit {
   val relinkKit = taskKey[File]("Assemble the portable server relink kit without linking an image")
@@ -92,6 +94,12 @@ object RelinkKit {
       val resolver = (LocalProject("plugin-resolver") / Runtime / fullClasspathAsJars).value
         .map(entry => converter.toPath(entry.data).toFile)
       val resolverNames = checkedNames(resolver)
+      if !resolver.exists(jar =>
+          Using.resource(JarFile(jar))(archive =>
+            Option(archive.getJarEntry("com/histmersion/pluginresolver/pluginResolver.class")).isDefined
+          )
+        )
+      then sys.error("relink kit: the resolver Runtime jars contain no pluginResolver entry point")
       val root = (ThisBuild / baseDirectory).value
       val options = NativeImage.nativeImageOptions.value
       if options.exists(option => option.exists(character => character == '/' || character == '\\' || character < ' '))
@@ -124,7 +132,8 @@ object RelinkKit {
       IO.writeLines(out / "modules", modules)
       IO.writeLines(out / "excludes", excluded)
       IO.writeLines(out / "tools" / "resolver" / "classpath", resolverNames)
-      val payload = (out ** "*").get()
+      val payload = (out ** "*")
+        .get()
         .filter(_.isFile)
         .map(path => IO.relativize(out, path).getOrElse(sys.error("relink kit: file outside kit")))
         .sorted
