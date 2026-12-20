@@ -1069,3 +1069,161 @@ a.chip:hover {
   color: var(--ink-muted);
   font-size: var(--fs-sm);
 }
+
+:root {
+  --graph-repulsion: 3000;
+  --graph-spring: 0.008;
+  --graph-rest-length: 120;
+  --graph-damping: 0.92;
+  --graph-centering: 0.01;
+  --graph-max-step: 12;
+  --graph-ticks: 300;
+  --graph-radius: 6;
+  --graph-root-radius: 8;
+  --graph-label-limit: 30;
+  --graph-label-offset: 14;
+  --graph-wheel-scale: 1000;
+  --graph-zoom-min: 0.2;
+  --graph-zoom-max: 5;
+  --point-opacity: 0.85;
+  --point-outline-width: 1.2;
+  --point-count-size: 12;
+  --edge-references: var(--accent);
+  --edge-challenges: var(--status-contested);
+  --edge-refutes: var(--status-debunked);
+  --edge-updates: var(--status-current);
+  --edge-superseded-by: var(--status-superseded);
+  --edge-supersedes: var(--status-superseded);
+  --edge-confirms: var(--status-current);
+  --edge-cites: var(--ink-muted);
+  --edge-foundational-for: var(--status-foundational);
+  --edge-compilation-of: var(--accent);
+  --edge-review-of: var(--ink-muted);
+  --edge-verifies: var(--review-passed);
+}
+
+.graph-panel,
+.graph-body {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+  gap: var(--gap-group);
+}
+
+.graph-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap-group);
+  font-size: var(--fs-xs);
+  color: var(--ink-muted);
+}
+
+.graph-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.graph-swatch {
+  --graph-color: var(--accent);
+  display: inline-block;
+  width: 0.65rem;
+  height: 0.65rem;
+  border-radius: 50%;
+  background: var(--graph-color);
+}
+
+.graph-canvas {
+  width: 100%;
+  flex: 1;
+  min-height: 16rem;
+  font: var(--fs-xs) var(--font);
+  touch-action: none;
+}
+
+.graph-info {
+  font-size: var(--fs-sm);
+  color: var(--ink-muted);
+}
+
+.map-key {
+  position: absolute;
+  left: 0.75rem;
+  bottom: 0.75rem;
+  z-index: 1;
+  padding: 0.4rem 0.6rem;
+  background: var(--surface-raised);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  max-width: 24rem;
+  max-height: 45%;
+  overflow: auto;
+  font-size: var(--fs-sm);
+}
+
+.map-key summary {
+  cursor: pointer;
+}
+
+.point-proxies {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.point-proxies:focus-within {
+  width: auto;
+  height: auto;
+  max-height: 45%;
+  overflow: auto;
+  clip-path: none;
+  inset: auto 0.75rem 0.75rem auto;
+  z-index: 3;
+  background: var(--surface-raised);
+}
+
+.point-popup {
+  position: absolute;
+  right: 0.75rem;
+  top: 0.75rem;
+  z-index: 3;
+  width: min(24rem, calc(100% - 1.5rem));
+  max-height: calc(100% - 1.5rem);
+  overflow: auto;
+  padding: 0.75rem;
+  background: var(--surface-raised);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 4px 14px var(--shadow);
+}
+
+.media-thumb {
+  max-width: 100%;
+  max-height: 16rem;
+  object-fit: contain;
+}
+
+.lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 1rem;
+  overflow: auto;
+}
+
+.lightbox img {
+  max-width: 100%;
+  max-height: 80vh;
+  object-fit: contain;
+}
+
+.lightbox figure {
+  margin: 0;
+}

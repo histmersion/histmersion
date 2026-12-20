@@ -2,6 +2,7 @@ package com.histmersion
 package web.windows
 
 import api.kernel.style.{Class, Token}
+import kernel.boundary.dom.DomValue
 import kernel.boundary.dom.DomValue.writeProperty
 import web.kernel.markup.Classes
 import web.kernel.route.HashState
@@ -21,12 +22,19 @@ import org.scalajs.dom.{
 final class Desk(hash: HashState[UiState], contents: WindowKey => HtmlElement):
   private val windows: Var[Windows] = Var(Windows.none(Desk.viewport()).reconciled(hash.now().open))
   private val gesture: Var[Option[Desk.Gesture]] = Var(None)
+  private val captions: Var[Map[WindowKey, WindowKey.Caption]] = Var(Map.empty)
 
   val current: Signal[Windows] = windows.signal
 
   def open(key: WindowKey): Unit = change(_.open(key))
 
   def close(key: WindowKey): Unit = change(_.close(key))
+
+  def retitle(key: WindowKey, title: WindowKey.Caption): Unit =
+    if windows.now().keys.contains(key) then captions.update(_.updated(key, title))
+
+  private def caption(key: WindowKey): Signal[String] =
+    captions.signal.map(_.get(key).fold(key.title)(summon[DomValue[WindowKey.Caption]].write))
 
   private def change(step: Windows => Windows): Unit =
     val changed = step(windows.now())
@@ -37,6 +45,7 @@ final class Desk(hash: HashState[UiState], contents: WindowKey => HtmlElement):
     div(
       Classes.of(Class.WmContainer),
       hash.current.map(_.open) --> (open => windows.update(_.reconciled(open))),
+      windows.signal.map(_.keys) --> (keys => captions.update(_.filter((key, _) => keys.contains(key)))),
       windowEvents(_.onResize) --> (_ => windows.update(_.within(Desk.viewport()))),
       documentEvents(_.onKeyDown).filter(Desk.closes) --> (_ => windows.now().uppermost.foreach(close)),
       children <-- windows.signal.map(_.placed).split(_.key)((key, _, placed) => frame(key, placed))
@@ -54,7 +63,7 @@ final class Desk(hash: HashState[UiState], contents: WindowKey => HtmlElement):
     button(
       typ := "button",
       Classes.of(Class.Btn, Class.WmTaskbarBtn),
-      key.title,
+      child.text <-- caption(key),
       title := key.wire,
       onClick --> (_ => change(_.restore(key)))
     )
@@ -64,7 +73,7 @@ final class Desk(hash: HashState[UiState], contents: WindowKey => HtmlElement):
       Classes.of(Class.WmWindow),
       Classes.when(placed.map(_.shown == Windows.Shown.Minimised), Class.IsMinimised),
       role := "dialog",
-      aria.label := key.title,
+      aria.label <-- caption(key),
       inContext(element => placed --> (shown => Desk.place(element.ref, shown))),
       onPointerDown --> (_ => change(_.focus(key))),
       titleBar(key, placed),
@@ -76,7 +85,7 @@ final class Desk(hash: HashState[UiState], contents: WindowKey => HtmlElement):
     div(
       Classes.of(Class.WmTitlebar),
       dragging(key, placed, Desk.Gesture.Kind.Move),
-      span(Classes.of(Class.WmTitle), title := key.wire, key.title),
+      span(Classes.of(Class.WmTitle), title := key.wire, child.text <-- caption(key)),
       div(
         Classes.of(Class.WmButtons),
         button(

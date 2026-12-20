@@ -1,0 +1,406 @@
+package com.histmersion
+package web.explore
+
+import api.catalogue.events.{Event, EventsOperations}
+import api.kernel.operation.Permission
+import api.kernel.problem.Problem
+import api.kernel.style.{Class, Token}
+import api.library.Citekey
+import api.library.findings.Finding
+import api.library.search.{Search, SearchOperations, Spot}
+import api.media.assets.Asset
+import api.media.pictures.{Picture, PictureOperations}
+import api.settings.instance.UiConfig
+import kernel.boundary.dom.DomValue
+import web.kernel.entitlement.{Allowed, Entitlements}
+import web.kernel.map.{Camera, JsValue, MapColour, MapSurface, Viewport, Zoom}
+import web.kernel.markup.Classes
+import web.kernel.request.{Fetcher, Loaded, Request}
+import web.kernel.route.HashState
+import web.windows.{UiState, WindowKey}
+
+import com.raquo.laminar.api.L.*
+
+import java.util.Locale
+
+final class PointPanel(
+    hash: HashState[UiState],
+    transport: Fetcher,
+    mountedSurface: Var[Option[MapSurface]],
+    ui: UiConfig,
+    span: Regions,
+    entitlements: Signal[Entitlements],
+    hovered: Var[Option[HoverCard]],
+    open: WindowKey => Unit
+)(using Allowed[Permission.CatalogueRead]):
+  private val findings: Var[List[MapPoints]] = Var(Nil)
+  private val pictures: Var[List[MapPoints]] = Var(Nil)
+  private val tiled: Var[List[MapPoints]] = Var(Nil)
+  private val drawn: Var[Vector[MapPoints]] = Var(Vector.empty)
+  private val available: Var[Vector[MapPoints]] = Var(Vector.empty)
+  private val mediaFacets: Var[Option[Picture.Facets]] = Var(None)
+  private val clouds: Var[Vector[PointCloud]] = Var(Vector.empty)
+  private val camera: Var[Option[Camera]] = Var(None)
+  private val expanded: Var[Set[MapPoints.Key]] = Var(Set.empty)
+  private val popup: Var[Option[MapPoints]] = Var(None)
+  private val enlarged: Var[Option[MapPoints]] = Var(None)
+  private val events: Request[EventsOperations.ListInput, Event.Geo.List] =
+    Request.of(EventsOperations, EventsOperations.Geo, transport)
+  private val layers = hash.current.map(_.layers).distinct
+  private val surface = mountedSurface.signal
+  private val radius = Viewport.Pixels.of(summon[DomValue[UiConfig.Pixels]].write(ui.markerRadius).toDouble)
+
+  def tools: HtmlElement =
+    div(
+      Classes.of(Class.Toolbar),
+      PointLayers.Kind.values.toVector.map { kind =>
+        div(
+          Classes.of(Class.BtnGroup),
+          button(
+            Classes.of(Class.Btn, Class.BtnToggle),
+            typ := "button",
+            s"${kind.shape} ${kind.label}",
+            Classes.when(layers.map(_.visible(kind)), Class.IsOn),
+            aria.pressed <-- layers.map(_.visible(kind).toString),
+            onClick --> (_ => hash.update(_.layered(_.toggle(kind))))
+          ),
+          PointLayers.Field.values.toVector.filter(_.kind == kind).map { field =>
+            select(
+              Classes.of(Class.Field),
+              aria.label := field.label,
+              option(value := "", "All"),
+              children <-- available.signal.combineWith(layers, mediaFacets.signal).map { (points, chosen, facets) =>
+                val seen = points
+                  .filter(_.kind == kind)
+                  .flatMap(_.properties.field(field.property).asText)
+                  .flatMap(PointLayers.Word.read)
+                val offered = field match
+                  case PointLayers.Field.Provider =>
+                    facets.toVector
+                      .flatMap(_.providers)
+                      .map(_.key)
+                      .map(summon[DomValue[Picture.Filter]].write)
+                      .flatMap(PointLayers.Word.read)
+                  case PointLayers.Field.License =>
+                    facets.toVector
+                      .flatMap(_.licences)
+                      .map(_.key)
+                      .map(summon[DomValue[Picture.Filter]].write)
+                      .flatMap(PointLayers.Word.read)
+                  case PointLayers.Field.SourceKind =>
+                    Spot.Kind.values.toVector
+                      .flatMap(kind => PointLayers.Word.read(kind.toString.toLowerCase(Locale.ROOT)))
+                  case PointLayers.Field.MediaKind =>
+                    Asset.Kind.values.toVector
+                      .flatMap(kind => PointLayers.Word.read(kind.toString.toLowerCase(Locale.ROOT)))
+                  case PointLayers.Field.EventKind => Vector(PointLayers.Word("natural"), PointLayers.Word("human"))
+                  case PointLayers.Field.EventTier =>
+                    Vector(PointLayers.Word("attested"), PointLayers.Word("catalogue"))
+                  case PointLayers.Field.SiteType => Vector.empty
+                (seen ++ offered ++ chosen.filters
+                  .get(field)).distinct.sortBy(_.text).map(word => option(value := word.text, word.text))
+              },
+              value <-- layers.map(_.filters.get(field).fold("")(_.text)),
+              onChange.mapToValue --> (text => hash.update(_.layered(_.selecting(field, PointLayers.Word.read(text)))))
+            )
+          }
+        )
+      }
+    )
+
+  def element: HtmlElement =
+    div(
+      MapKey.element(layers, drawn.signal),
+      proxies,
+      child <-- popup.signal.map(_.fold(emptyNode)(point => popupView(point))),
+      child <-- entitlements.map(_.allowed[Permission.LibraryRead]).distinctBy(_.isDefined).map {
+        case Some(allowed) => findingRequests(using allowed)
+        case None          => div(onMountCallback(_ => findings.set(Nil)))
+      },
+      child <-- entitlements.map(_.allowed[Permission.MediaRead]).distinctBy(_.isDefined).map {
+        case Some(allowed) => mediaRequests(using allowed)
+        case None          => div(onMountCallback(_ => pictures.set(Nil)))
+      },
+      surface.combineWith(layers, entitlements) --> { (held, chosen, heldPermissions) =>
+        tiled.set(Nil)
+        held.foreach { mounted =>
+          Vector(PointLayers.Kind.Sites, PointLayers.Kind.Events).foreach(kind =>
+            PointTiles.attach(mounted, kind, span, chosen, ui.mapTiles)
+          )
+          if heldPermissions.allowed[Permission.MediaRead].isDefined then
+            PointTiles.attach(mounted, PointLayers.Kind.Pictures, span, chosen, ui.mapTiles)
+          else mounted.clear(PointTiles.source(PointLayers.Kind.Pictures))
+        }
+        expanded.set(Set.empty)
+        popup.set(None)
+        hovered.set(None)
+      },
+      child <-- events.state.map {
+        case Loaded.Ready(value) =>
+          p(
+            Classes.of(Class.Status),
+            s"Events: ${summon[DomValue[Event.Geo.List.Unplaced]].write(value.unplaced)} unplaced · ${summon[DomValue[Event.Geo.List.Imprecise]].write(value.imprecise)} imprecise"
+          )
+        case Loaded.Failed(error) =>
+          p(
+            Classes.of(Class.Status, Class.StatusFailed),
+            summon[DomValue[Problem.Text]].write(error.problems.head.text)
+          )
+        case Loaded.Unreachable(_) => p(Classes.of(Class.Status), "The server does not answer.")
+        case Loaded.Garbled        => p(Classes.of(Class.Status, Class.StatusFailed), "The events could not be read.")
+        case Loaded.Idle | Loaded.Loading(_) => emptyNode
+      },
+      layers --> { chosen =>
+        if chosen.visible(PointLayers.Kind.Events) then
+          events.run(PointTiles.events(span, chosen, Some(EventsOperations.Limit.lift.carried(ui.events.mapLimit))))
+      },
+      surface.flatMapSwitch(
+        _.fold(EventStream.empty)(mounted => EventStream.merge(mounted.idle, mounted.moved.mapTo(())))
+      ) --> { _ =>
+        mountedSurface.now().foreach { mounted =>
+          val points =
+            Vector(PointLayers.Kind.Sites, PointLayers.Kind.Events, PointLayers.Kind.Pictures).flatMap { kind =>
+              mounted.rendered(Vector(PointTiles.layer(kind))).flatMap(feature => MapPoints.rendered(kind, feature))
+            }
+          if points.toList != tiled.now() then tiled.set(points.toList)
+          if !camera.now().contains(mounted.camera) then camera.set(Some(mounted.camera))
+        }
+      },
+      findings.signal.combineWith(pictures.signal, tiled.signal, layers, surface, expanded.signal, camera.signal) --> {
+        (found, media, tiles, chosen, held, spread, _) =>
+          held.foreach { mounted =>
+            val view = mounted.viewport
+            available.set((found ++ media ++ tiles).toVector)
+            val points =
+              MapPoints
+                .selected(MapPoints.merged(untiled = (found ++ media).toVector, tiled = tiles.toVector), chosen, span)
+                .filter(point => view.bounds.contains(point.at))
+            drawn.set(points)
+            val grouped = PointCloud.grouped(points, view, radius)
+            clouds.set(grouped)
+            val ink: MapColour = MapColour.of(Token.Ink, mounted.container)
+            PointCloud.Paint
+              .read(mounted.container)
+              .foreach(paint =>
+                mounted.overlay(
+                  PointCloud.source,
+                  PointCloud.collection(grouped, view, radius, spread).toJs,
+                  PointCloud.layers(
+                    colour = MapColour.of(Token.Accent, mounted.container),
+                    ink = ink,
+                    span,
+                    Vector(Token.Ramp0, Token.Ramp1, Token.Ramp2, Token.Ramp3, Token.Ramp4)
+                      .map(token => MapColour.of(token, mounted.container)),
+                    paint
+                  )
+                )
+              )
+          }
+      },
+      surface.flatMapSwitch(_.fold(EventStream.empty)(_.hovering(PointCloud.fill))) --> { event =>
+        hovered.set(event.flatMap { hit =>
+          hit.features.headOption.map { properties =>
+            HoverCard(
+              title = properties.field("label").asText.getOrElse("Nearby points"),
+              note = MapPoints.hover(properties),
+              x = hit.x,
+              y = hit.y
+            )
+          }
+        })
+      },
+      surface.flatMapSwitch(_.fold(EventStream.empty)(_.clicking(PointCloud.fill))) --> { hit =>
+        hit.features.headOption.foreach { properties =>
+          properties.field("clusterKey").asText match
+            case Some(key) => expanded.update(_ + MapPoints.Key.read(key))
+            case None      =>
+              properties.field("pointKey").asText.foreach(key => drawn.now().find(_.key.text == key).foreach(activate))
+        }
+      }
+    )
+
+  private def activate(point: MapPoints): Unit =
+    if point.weight > 1 then
+      mountedSurface.now().foreach { mounted =>
+        mounted.jump(Camera(point.at, Zoom.level(mounted.camera.zoom.inLevels + 1)), MapSurface.Motion.Still)
+      }
+    else popup.set(Some(point))
+
+  private def proxies: HtmlElement =
+    div(
+      Classes.of(Class.PointProxies),
+      role := "group",
+      aria.label := "Map points",
+      children <-- clouds.signal.map { shown =>
+        shown.map { cloud =>
+          button(
+            Classes.of(Class.Btn),
+            typ := "button",
+            cloud.title,
+            onFocus --> (_ =>
+              hovered.set(
+                Some(
+                  HoverCard(
+                    title = cloud.title,
+                    note = cloud.members.headOption.fold("Nearby points")(_.note),
+                    x = Viewport.Pixels.of(cloud.centre.x.number),
+                    y = Viewport.Pixels.of(cloud.centre.y.number)
+                  )
+                )
+              )
+            ),
+            onBlur --> (_ => hovered.set(None)),
+            onClick --> (_ =>
+              if cloud.members.size > 1 then expanded.update(_ + cloud.key)
+              else cloud.members.headOption.foreach(activate)
+            )
+          )
+        }
+      },
+      children <-- clouds.signal.combineWith(expanded.signal).map { (shown, spread) =>
+        shown
+          .filter(cloud => spread.contains(cloud.key))
+          .flatMap(_.members)
+          .map(point =>
+            button(
+              Classes.of(Class.Btn),
+              typ := "button",
+              point.title,
+              onFocus --> (_ =>
+                hovered
+                  .set(
+                    Some(
+                      HoverCard(
+                        title = point.title,
+                        note = point.note,
+                        x = Viewport.Pixels.of(0),
+                        y = Viewport.Pixels.of(0)
+                      )
+                    )
+                  )
+              ),
+              onBlur --> (_ => hovered.set(None)),
+              onClick --> (_ => activate(point))
+            )
+          )
+      }
+    )
+
+  private def popupView(point: MapPoints): HtmlElement =
+    div(
+      Classes.of(Class.PointPopup),
+      role := "dialog",
+      aria.label := point.title,
+      button(Classes.of(Class.Btn), typ := "button", "Close", onClick --> (_ => popup.set(None))),
+      onKeyDown.filter(_.key == "Escape").stopPropagation --> (_ => popup.set(None)),
+      if point.kind == PointLayers.Kind.Pictures then
+        MediaPopup.element(point, citekey => open(WindowKey.Source(citekey)), value => enlarged.set(Some(value)))
+      else
+        div(
+          h3(point.title),
+          p(point.note),
+          point.properties.field("citekey").asText.flatMap(summon[DomValue[Citekey]].read(_).toOption).fold(emptyNode) {
+            citekey =>
+              div(
+                Classes.of(Class.Toolbar),
+                div(
+                  Classes.of(Class.BtnGroup),
+                  button(
+                    Classes.of(Class.Btn),
+                    typ := "button",
+                    "Source",
+                    onClick --> (_ => open(WindowKey.Source(citekey)))
+                  ),
+                  button(
+                    Classes.of(Class.Btn),
+                    typ := "button",
+                    "Citation graph",
+                    onClick --> (_ => open(WindowKey.Graph(citekey)))
+                  )
+                )
+              )
+          }
+        )
+    )
+
+  private def findingRequests(using Allowed[Permission.LibraryRead]): HtmlElement =
+    val request = Request.of(SearchOperations, SearchOperations.Spots, transport)
+    val selected = surface.flatMapSwitch(
+      _.fold(EventStream.empty)(mounted => EventStream.merge(EventStream.fromValue(()), mounted.moved.mapTo(())))
+    )
+    def asked(offset: Option[Search.Count]): Spot.Asked =
+      val bounds = mountedSurface.now().map(_.viewport.bounds)
+      Spot.Asked(
+        Search.Asked(
+          q = None,
+          tag = Nil,
+          author = Nil,
+          place = Nil,
+          topic = Nil,
+          status = Nil,
+          yearFrom = None,
+          yearTo = None,
+          from = Some(span.from),
+          to = Some(span.to),
+          minLon = bounds.map(box => Finding.Degrees.lift.carried(box.west)),
+          minLat = bounds.map(box => Finding.Degrees.lift.carried(box.south)),
+          maxLon = bounds.map(box => Finding.Degrees.lift.carried(box.east)),
+          maxLat = bounds.map(box => Finding.Degrees.lift.carried(box.north)),
+          sort = None,
+          limit = Some(Search.Count.lift.carried(ui.pageSize)),
+          offset = offset,
+          title = None
+        ),
+        None
+      )
+    div(
+      request.state --> {
+        case Loaded.Ready(page) =>
+          val fresh = page.hits.zipWithIndex.flatMap { (spot, index) =>
+            MapPoints
+              .finding(spot)
+              .map(point =>
+                MapPoints(
+                  point.kind,
+                  point.at,
+                  point.properties.updated("id", JsValue.Text(MapPoints.Key.page(page.offset, index).text))
+                )
+              )
+          }
+          findings.update(previous => (previous ++ fresh.toList).distinctBy(_.key))
+          page.next.foreach(offset => request.run(asked(Some(offset))))
+        case Loaded.Failed(_) | Loaded.Garbled                       => findings.set(Nil)
+        case Loaded.Idle | Loaded.Loading(_) | Loaded.Unreachable(_) => ()
+      },
+      selected --> { _ => findings.set(Nil); request.run(asked(None)) }
+    )
+
+  private def mediaRequests(using Allowed[Permission.MediaRead]): HtmlElement =
+    val request = Request.of(PictureOperations, PictureOperations.Geo, transport)
+    val facets = Request.of(PictureOperations, PictureOperations.Facets, transport)
+    div(
+      request.state --> { loaded => pictures.set(loaded.shown.toList.flatten.map(MapPoints.picture)) },
+      facets.state.map(_.shown) --> mediaFacets.writer,
+      layers --> { chosen =>
+        if chosen.visible(PointLayers.Kind.Pictures) then
+          request.run(
+            (
+              (
+                chosen.filters
+                  .get(PointLayers.Field.MediaKind)
+                  .flatMap(word => Asset.Kind.values.find(_.toString.equalsIgnoreCase(word.text))),
+                chosen.filters.get(PointLayers.Field.Provider).map(word => Picture.Filter.lift.rewrapped(word)),
+                chosen.filters.get(PointLayers.Field.License).map(word => Picture.Filter.lift.rewrapped(word)),
+                Some(span.from),
+                Some(span.to)
+              ),
+              None
+            )
+          )
+        else pictures.set(Nil)
+      },
+      child <-- enlarged.signal.map(
+        _.fold(emptyNode)(point => MediaPopup.lightbox(point, transport, () => enlarged.set(None)))
+      ),
+      onMountCallback(_ => facets.run(()))
+    )

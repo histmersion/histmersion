@@ -2,6 +2,8 @@ package com.histmersion
 package web.windows
 
 import api.kernel.style.Class
+import api.library.Citekey
+import api.library.sources.Source
 import web.kernel.route.HashState
 
 import com.raquo.laminar.api.L.{div, p, render, textToTextNode, HtmlElement}
@@ -59,6 +61,23 @@ final class DeskSuite extends FunSuite:
         val written = shown.style.getPropertyValue(property)
         assert(written.toDoubleOption.isDefined, s"$property = '$written'")
       }
+    }
+
+  test("loaded graph captions follow the dialog and task bar and clear on close"):
+    address("")
+    mounted { (desk, container) =>
+      val key = WindowKey.Graph(Citekey("fixture-source"))
+      desk.open(key)
+      desk.retitle(key, WindowKey.Caption.graph(Source.Title("Fixture title")))
+      assertEquals(one(container, Class.WmTitle).textContent, "Citation graph · Fixture title")
+      assertEquals(one(container, Class.WmWindow).getAttribute("aria-label"), "Citation graph · Fixture title")
+      all(container, Class.BtnIcon).head match
+        case minimise: HTMLElement => minimise.click()
+        case _                     => fail("no minimise button")
+      assertEquals(one(container, Class.WmTaskbarBtn).textContent, "Citation graph · Fixture title")
+      desk.close(key)
+      desk.open(key)
+      assertEquals(one(container, Class.WmTitle).textContent, "Citation graph")
     }
 
   test("minimising moves the window to the task bar, and its button brings it back"):
