@@ -2,7 +2,16 @@ package com.histmersion
 package server
 
 import config.automation.SpendingConfig
-import domain.automation.models.{Admissions, ModelSettings, ModelSettingsService, ReservingClients, Spend, Spending}
+import domain.automation.models.{
+  Admissions,
+  ModelSettings,
+  ModelSettingsService,
+  PlanPoolService,
+  PlanRefresh,
+  ReservingClients,
+  Spend,
+  Spending
+}
 import domain.kernel.database.Transactor
 import domain.kernel.problem.Problems
 import util.runtime.Live
@@ -11,8 +20,10 @@ import java.time.Clock
 
 final class ModelSpending(
     budgets: Live[SpendingConfig.Read],
-    defaults: Live[ModelSettings.Defaults],
+    val defaults: Live[ModelSettings.Defaults],
+    val plans: Live[PlanRefresh.Settings],
     val saved: ModelSettingsService,
+    val pools: PlanPoolService,
     history: Spending.History,
     transactor: Transactor,
     clock: Clock
@@ -20,12 +31,12 @@ final class ModelSpending(
   def settings: ReservingClients.Settings = new ReservingClients.Settings:
     def spending: Either[Problems, Spending] = ModelSpending.this.spending
 
+  def planSettings: PlanRefresh.Settings = plans.current
+
   def spending: Either[Problems, Spending] =
     saved.saved.flatMap(settings =>
       Spending.of(budgets.current.budgets, budgets.current.logins, settings, defaults.current)
     )
-
-  def defaultsInEffect: ModelSettings.Defaults = defaults.current
 
   def admissions: Either[Problems, Admissions] =
     spending.flatMap(atStart =>

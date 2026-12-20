@@ -21,8 +21,10 @@ import domain.automation.goals.{GoalRecordService, GoalService, PostgresGoalRepo
 import domain.automation.models.{
   CodexHome,
   ModelSettingsService,
+  PlanPoolService,
   PluginModelClients,
   PostgresModelSettingsRepository,
+  PostgresPlanPoolRepository,
   PostgresSpendHistory
 }
 import domain.automation.subjects.{PostgresSubjectRepository, SubjectService}
@@ -556,10 +558,13 @@ object Serving:
                     codexRetention <- Composition.codexRetention(graph)
                     spendingSettings <- Composition.spendingSettings(graph)
                     modelDefaults <- Composition.modelDefaults(graph)
+                    planSettings <- Composition.planSettings(graph)
                     modelSpending = ModelSpending(
                       spendingSettings,
                       modelDefaults,
+                      planSettings,
                       ModelSettingsService(opened.transactor, PostgresModelSettingsRepository()),
+                      PlanPoolService(opened.transactor, PostgresPlanPoolRepository()),
                       PostgresSpendHistory(),
                       opened.transactor,
                       clock

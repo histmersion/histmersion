@@ -1,7 +1,10 @@
 package com.histmersion
 package domain.automation.models
 
+import api.automation.models.{ModelsInfo, QuotaInfo}
 import api.kernel.problem.Problem as WireProblem
+import domain.automation.agents.AgentRole
+import domain.kernel.problem.Problem as KernelProblem
 import kernel.Newtype
 import kernel.boundary.text.Show.shown
 
@@ -73,6 +76,152 @@ object ModelWording:
     case ToolLoop.Finish.Forced(reason) => WireProblem.Text.lift.carried(reason)
 
   def named(ref: ModelRef): WireProblem.Text = WireProblem.Text.lift.carried(Line.of(wire(ref)))
+
+  def spending(problem: Spending.Problem | Admissions.Problem | Misread | ModelPicker.Problem): WireProblem =
+    val kind = problem match
+      case Spending.Problem.Unpriced(_)             => "Unpriced"
+      case Spending.Problem.UnboundedStep(_)        => "UnboundedStep"
+      case Spending.Problem.Unreadable(_, _)        => "UnreadableAllowance"
+      case Spending.Problem.Unconfigured            => "Unconfigured"
+      case Admissions.Problem.Unbounded(_)          => "Unbounded"
+      case Admissions.Problem.Refused(_, _, _, _)   => "OverCap"
+      case Misread.Unreadable(_, _, _)              => "Unreadable"
+      case Misread.OutOfRange(_, _, _, _)           => "OutOfRange"
+      case Misread.Repeated(_, _)                   => "Repeated"
+      case Misread.Unknown(_, _, _)                 => "Unknown"
+      case ModelPicker.Problem.NoLogin(_, _, _)     => "NoLogin"
+      case ModelPicker.Problem.PlanBlocked(_, _, _) => "PlanBlocked"
+      case ModelPicker.Problem.Spent(_, _)          => "Spent"
+      case ModelPicker.Problem.Unpicked(_)          => "Unpicked"
+    entry(WireProblem.Case.lift.carried(Line.of(kind)), Line.of(said(problem)))
+
+  def refresh(problem: PlanRefresh.Problem): WireProblem =
+    entry(WireProblem.Case("NoReader"), Line.of(line(problem).shown))
+
+  def controllers(problem: ModelControllers.Problem): WireProblem = problem match
+    case ModelControllers.Problem.UnknownRole(role) =>
+      entry(
+        WireProblem.Case("UnknownRole"),
+        Line.of(s"no step role '${role.shown}' (one of: ${AgentRole.values.map(_.name.shown).mkString(", ")})")
+      )
+    case ModelControllers.Problem.UnknownPool(pool) =>
+      entry(
+        WireProblem.Case("UnknownPool"),
+        Line.of(s"no plan pool '${pool.shown}' (one of: ${PlanPool.values.map(_.pool.shown).mkString(", ")})")
+      )
+
+  def line(problem: KernelProblem): ModelsInfo.Why =
+    val text = problem match
+      case known: (Spending.Problem | Admissions.Problem | Misread | ModelPicker.Problem) => said(known)
+      case model: ModelClients.Problem        => this.problem(model).text.shown
+      case PlanRefresh.Problem.NoReader(pool) =>
+        s"no runtime reads the ${pool.title.shown}'s windows in this build; its readings come from the quota guard"
+      case other => s"refused (${other.outcome.toString})"
+    ModelsInfo.Why.lift.carried(Line.of(text))
+
+  def note(note: PlanStanding.Note): ModelsInfo.Why = note match
+    case PlanStanding.Note.NoReading => why("no reading yet: unknown until a run reads it")
+    case PlanStanding.Note.Stale     => why("the last reading is stale")
+
+  def blocked(blocked: PlanStanding.Why): ModelsInfo.Why = blocked match
+    case PlanStanding.Why.Held            => why("held: a person paused all agent use of this plan")
+    case PlanStanding.Why.Refused(reason) => why(reason.shown)
+    case PlanStanding.Why.Window(PlanStanding.Blocking.Rejected(kind)) =>
+      why(s"${kind.shown}: the provider refuses it")
+    case PlanStanding.Why.Window(PlanStanding.Blocking.Below(kind, left, floor)) =>
+      why(s"${kind.shown}: ${percent(left)}% left, floor ${PlanFloors.Floor.percent(floor).toString}%")
+    case PlanStanding.Why.Window(PlanStanding.Blocking.StaleBelow(kind, left, floor, margin)) =>
+      why(
+        s"${kind.shown}: ${percent(left)}% left when last read, floor ${PlanFloors.Floor.percent(floor).toString}% " +
+          s"(+${PlanFloors.Floor.percent(margin).toString} while the reading is stale)"
+      )
+
+  def attempt(attempt: PlanPoolService.Attempt): ModelsInfo.Why =
+    val mode = attempt.mode match
+      case PlanPoolService.Mode.Probe     => "probe"
+      case PlanPoolService.Mode.AppServer => "app-server"
+    val result = attempt.result match
+      case PlanPoolService.Result.Read   => "read"
+      case PlanPoolService.Result.Failed => "failed"
+    why(s"${Spend.At.instant(attempt.at).toString} $mode $result: ${attempt.detail.shown}")
+
+  def refreshed(outcome: PlanRefresh.Outcome): ModelsInfo.Why = outcome match
+    case PlanRefresh.Outcome.Read(readings)   => why(s"read ${readings.length.toString} window(s)")
+    case PlanRefresh.Outcome.Failed(problems) =>
+      why(s"failed: ${problems.toVector.map(problem => line(problem).shown).mkString("; ")}")
+    case PlanRefresh.Outcome.Skipped(PlanRefresh.Skip.Off)       => why("refresh is off for this pool")
+    case PlanRefresh.Outcome.Skipped(PlanRefresh.Skip.NoLogin)   => why("no login")
+    case PlanRefresh.Outcome.Skipped(PlanRefresh.Skip.Decides)   => why("the reading decides by itself")
+    case PlanRefresh.Outcome.Skipped(PlanRefresh.Skip.Throttled) =>
+      why("a fresh reading was taken (or tried) less than stale-minutes ago")
+
+  def source(source: PlanReading.Source): QuotaInfo.Source =
+    val word = source match
+      case PlanReading.Source.Run         => "run"
+      case PlanReading.Source.Mod         => "mod"
+      case PlanReading.Source.Interactive => "interactive"
+      case PlanReading.Source.AppServer   => "app-server"
+      case PlanReading.Source.Limit       => "limit"
+      case PlanReading.Source.Probe       => "probe"
+    QuotaInfo.Source.lift.carried(Line.of(word))
+
+  def limit(limit: Limit): ModelsInfo.Limit =
+    ModelsInfo.Limit.lift.carried(
+      Line.of(
+        s"${Limit.Amount.value(limit.amount).bigDecimal.stripTrailingZeros.toPlainString} " +
+          s"${Measure.word(limit.measure)}/${limit.window.text.shown}"
+      )
+    )
+
+  private def why(text: String): ModelsInfo.Why = ModelsInfo.Why.lift.carried(Line.of(text))
+
+  private def percent(value: BigDecimal): String =
+    value.setScale(1, BigDecimal.RoundingMode.HALF_UP).bigDecimal.stripTrailingZeros.toPlainString
+
+  private def said(problem: Spending.Problem | Admissions.Problem | Misread | ModelPicker.Problem): String =
+    problem match
+      case Spending.Problem.Unpriced(ref) =>
+        s"${wire(ref)} is metered and has no price (histmersion.agents.prices); an unpriced model is refused"
+      case Spending.Problem.UnboundedStep(ref) =>
+        s"${wire(ref)} is a command-line runtime on a metered key: it enforces no total, so no bound can be reserved"
+      case Spending.Problem.Unreadable(ref, target) =>
+        s"${wire(ref)} is covered by the saved allowance '${target.shown}', which no longer reads"
+      case Spending.Problem.Unconfigured     => "model spending is not configured on this server"
+      case Admissions.Problem.Unbounded(cap) => s"${cap.shown}: the call has no bound to reserve"
+      case Admissions.Problem.Refused(cap, measure, bound, available) =>
+        s"${cap.shown}: the call needs ${units(measure, bound)} and ${units(measure, available)} is left"
+      case Misread.Unreadable(what, text, examples) =>
+        s"${word(what)} '${text.shown}' does not read (like ${examples.map(_.shown).mkString(", ")})"
+      case Misread.OutOfRange(what, text, low, high) =>
+        s"${word(what)} '${text.shown}' is out of range" +
+          low.fold("")(bound => s", at least ${bound.shown}") + high.fold("")(bound => s", at most ${bound.shown}")
+      case Misread.Repeated(what, text)       => s"${word(what)} '${text.shown}' is given twice"
+      case Misread.Unknown(what, text, known) =>
+        s"no ${word(what)} '${text.shown}' (one of: ${known.map(_.shown).mkString(", ")})"
+      case ModelPicker.Problem.NoLogin(ref, pool, reason) =>
+        s"${wire(ref)}: the ${pool.title.shown} has no login: ${reason.shown}"
+      case ModelPicker.Problem.PlanBlocked(ref, pool, reasons) =>
+        s"${wire(ref)}: the ${pool.title.shown} is blocked: " +
+          reasons.map(reason => blocked(reason).shown).mkString("; ")
+      case ModelPicker.Problem.Spent(ref, cap) => s"${wire(ref)}: ${cap.shown} is spent"
+      case ModelPicker.Problem.Unpicked(ref)   => s"${wire(ref)} is not in the chain"
+
+  private def units(measure: Measure, units: Admissions.Units): String =
+    val amount = Measure.amount(measure, Admissions.Units.count(units)).bigDecimal.stripTrailingZeros.toPlainString
+    s"$amount ${Measure.word(measure)}"
+
+  private def word(what: Misread.What): String = what match
+    case Misread.What.Model     => "the model"
+    case Misread.What.Limit     => "the limit"
+    case Misread.What.Amount    => "the amount"
+    case Misread.What.Measure   => "the measure"
+    case Misread.What.Window    => "the window"
+    case Misread.What.Target    => "the target"
+    case Misread.What.Reserve   => "the reserve"
+    case Misread.What.Allowance => "the allowance"
+    case Misread.What.Price     => "the price"
+    case Misread.What.Floor     => "the floor"
+    case Misread.What.Pool      => "the pool"
 
   private def wire(ref: ModelRef): String = s"${ref.provider.shown}:${ref.model.shown}"
 

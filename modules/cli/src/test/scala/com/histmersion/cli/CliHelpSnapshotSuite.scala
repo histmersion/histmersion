@@ -6,6 +6,7 @@ package cli {
 
   import api.automation.agents.{AgentOperations, AgentStateOperations}
   import api.automation.goals.GoalOperations
+  import api.automation.models.ModelOperations
   import api.automation.worklists.QueueOperations
   import api.kernel.operation.{Command, Surface}
   import api.research.articles.ArticleOperations
@@ -246,6 +247,56 @@ package cli {
         console.lines.toVector,
         Vector(
           """Post http://127.0.0.1:1/api/agents/generate Some({"runtimes":["codex","opencode"],"out":"/srv/agents"})"""
+        )
+      )
+
+    test("the agent models, allowance and quota family: one operation per command, set posts the chain as models"):
+      val family =
+        Command.Listing(ModelOperations.operations.map(declared => ModelOperations.command(declared.declared)))
+      assertEquals(
+        family.commands.map(_.words.map(_.spelled).mkString(" ")),
+        Vector(
+          "agent models",
+          "agent models set",
+          "agent models reset",
+          "agent allowance",
+          "agent allowance reset",
+          "agent quota",
+          "agent quota set",
+          "agent quota fallthrough",
+          "agent quota refresh"
+        )
+      )
+      val console = Recorded()
+      val transport = Transport.scripted(request =>
+        Right(
+          if request.url.toString.endsWith("/commands") then Transport.Answer(200, writeToString(family))
+          else Transport.Answer(200, s"${request.method.toString} ${request.url.toString} ${request.body.toString}")
+        )
+      )
+      val shell = Shell(transport, Shell.Reach(server = Some("http://127.0.0.1:1"), key = None), Shell.Rendering.raw)
+      val exit = shell.run(
+        Vector("agent", "models", "set", "extractor", "--model", "claude-code:sonnet", "--model", "local:qwen")
+      )(using console)
+      assertEquals(exit, Exit.Done, console.problems.mkString("\n"))
+      assertEquals(
+        console.lines.toVector,
+        Vector(
+          """Put http://127.0.0.1:1/api/agents/models/extractor Some({"models":["claude-code:sonnet","local:qwen"]})"""
+        )
+      )
+      assertEquals(
+        family.commands.map(command => Shell.usage(command).linesIterator.next()),
+        Vector(
+          "agent models",
+          "agent models set <role> [--model <value>] [--json] [--body <json>]",
+          "agent models reset <role>",
+          "agent allowance [--target <value>] [--limit <value>] [--reserve <value>] [--json] [--body <json>]",
+          "agent allowance reset --target <value>",
+          "agent quota",
+          "agent quota set <pool> [--body <json>]",
+          "agent quota fallthrough <role> [--body <json>]",
+          "agent quota refresh [--body <json>]"
         )
       )
 
