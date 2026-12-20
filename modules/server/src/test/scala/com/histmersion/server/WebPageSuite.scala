@@ -72,6 +72,15 @@ final class WebPageSuite extends FunSuite:
     assertEquals(WebPage.resource(List("a\\b.js")), None)
     assertEquals(WebPage.resource(Nil), None)
 
+  test("item pages serve the web shell with the same policy; incomplete and extra paths do not"):
+    val items = Vector("/place/pleiades:658512", "/event/vesuvius-79", "/job/job-id", "/research/activity/problems")
+    assertEquals(
+      served(items),
+      items.map(path => (path, 200, Some("text/html; charset=UTF-8"), Some(WebPage.policy)))
+    )
+    val unknown = Vector("/place", "/event", "/job", "/place/a/b", "/event/a/b", "/job/a/b")
+    assertEquals(served(unknown).map((path, code, _, _) => (path, code)), unknown.map(_ -> 404))
+
   test("an asset is served with the type its extension names"):
     assertEquals(WebPage.contentType("web/main.js"), "text/javascript; charset=utf-8")
     assertEquals(WebPage.contentType("web/style.css"), "text/css; charset=utf-8")

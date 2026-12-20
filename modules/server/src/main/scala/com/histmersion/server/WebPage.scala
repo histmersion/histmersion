@@ -13,6 +13,7 @@ import sttp.tapir.{
   headers,
   htmlBodyUtf8,
   oneOfBody,
+  path,
   paths,
   statusCode,
   stringToPath,
@@ -46,6 +47,9 @@ final class WebPage(
       page(endpoint.get.in("library").in(paths)),
       page(endpoint.get.in("research").in(paths)),
       page(endpoint.get.in("settings").in(paths)),
+      page(endpoint.get.in("place").in(path[String]("id"))),
+      page(endpoint.get.in("event").in(path[String]("id"))),
+      page(endpoint.get.in("job").in(path[String]("id"))),
       keyed,
       endpoint.get
         .in(WebPage.served)
