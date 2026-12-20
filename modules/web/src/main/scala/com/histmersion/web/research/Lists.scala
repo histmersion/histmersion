@@ -1,0 +1,448 @@
+package com.histmersion
+package web.research
+
+import api.automation.goals.Goal
+import api.automation.worklists.{QueueImported, QueueItem, QueueOperations}
+import api.kernel.creator.Creation
+import api.kernel.operation.Permission
+import api.kernel.style.Class
+import api.library.Citekey
+import api.library.acquisition.{AcquisitionOperations, Worklist}
+import api.settings.instance.UiConfig
+import kernel.boundary.dom.DomValue
+import web.kernel.entitlement.{Allowed, Entitlements}
+import web.kernel.markup.Classes
+import web.kernel.request.{Fetcher, Loaded, Request}
+import web.kernel.route.HashState
+import web.windows.UiState
+
+import com.raquo.laminar.api.L.{input as inputTag, *}
+import hearth.kindlings.optics.syntax.*
+
+import java.util.Locale
+
+final class Lists(
+    hash: HashState[UiState],
+    links: Research,
+    transport: Fetcher,
+    settings: UiConfig,
+    held: Entitlements
+):
+  private val state: Signal[ListState] = hash.current.map(_.lists).distinct
+
+  def element(kind: ListState.Kind): HtmlElement = kind match
+    case ListState.Kind.Acquire => held.allowed[Permission.LibraryRead].fold(Research.refused)(acquire)
+    case ListState.Kind.Tasks | ListState.Kind.Log =>
+      held.allowed[Permission.ResearchRead].fold(Research.refused)(allowed => queue(kind, allowed))
+
+  private def queue(kind: ListState.Kind, allowed: Allowed[Permission.ResearchRead]): HtmlElement =
+    given Allowed[Permission.ResearchRead] = allowed
+    listing(
+      kind,
+      Request.of(QueueOperations, QueueOperations.ListQueue, transport),
+      shown =>
+        (
+          Lists.name(kind),
+          Some(QueueItem.All.lift.rewrapped(Lists.all(kind, shown))),
+          shown.goal.map(QueueItem.Goal.lift.rewrapped(_)),
+          None
+        ),
+      answer =>
+        answer.items.map(item =>
+          Lists.Row(
+            item,
+            answer.goals.find(_.item == item.id).fold(Vector.empty[QueueItem.GoalRef])(_.goals),
+            answer.checks.find(_.item == item.id),
+            Lists.Group.Following
+          )
+        ),
+      refresh => held.allowed[Permission.ResearchWrite].fold(emptyNode)(write => addQueue(kind, write, refresh))
+    )
+
+  private def acquire(allowed: Allowed[Permission.LibraryRead]): HtmlElement =
+    given Allowed[Permission.LibraryRead] = allowed
+    listing(
+      ListState.Kind.Acquire,
+      Request.of(AcquisitionOperations, AcquisitionOperations.List, transport),
+      shown => Some(Worklist.All.lift.rewrapped(Lists.all(ListState.Kind.Acquire, shown))),
+      answer =>
+        answer.items.map { item =>
+          val goals = answer.goals.find(_.item == item.id).fold(Vector.empty[Worklist.GoalName])(_.goals)
+          Lists.Row(
+            Lists.queued(item),
+            goals.map(goal =>
+              QueueItem.GoalRef(QueueItem.Goal.lift.rewrapped(goal.slug), QueueItem.Title.lift.rewrapped(goal.title))
+            ),
+            answer.checks
+              .find(_.item == item.id)
+              .map(check =>
+                QueueItem.Check(
+                  QueueItem.Id.lift.rewrapped(check.item),
+                  QueueItem.At.lift.rewrapped(check.checkedAt),
+                  QueueItem.Status.lift.rewrapped(check.outcome),
+                  QueueItem.Reason.lift.rewrapped(check.reason),
+                  QueueItem.Tries.lift.rewrapped(check.checks)
+                )
+              ),
+            Lists.Group.Following
+          )
+        },
+      refresh => held.allowed[Permission.LibraryWrite].fold(emptyNode)(write => addAcquire(write, refresh))
+    )
+
+  private def listing[I, O](
+      kind: ListState.Kind,
+      request: Request[I, O],
+      input: ListState => I,
+      rows: O => Vector[Lists.Row],
+      adding: (() => Unit) => Modifier[HtmlElement]
+  ): HtmlElement =
+    val size = ListPage.Size.configured(settings.pageSize)
+    val allRows = Var(Vector.empty[Lists.Row])
+    val visible = Var(ListPage.first(Vector.empty[Lists.Row], size))
+    def reset(): Unit =
+      val shown = hash.now().lists
+      val filtered = Lists.filtered(Lists.ordered(kind, allRows.now()), shown)
+      val page = ListPage.first(filtered, size)
+      visible.set(shown.target.fold(page)(id => page.revealing(_.item.id == id, size)))
+    def load(): Unit = request.run(input(hash.now().lists))
+    sectionTag(
+      Classes.of(Class.ResearchPane, Class.QueuePane),
+      h2(Classes.of(Class.PanelTitle), kind.label),
+      div(
+        Classes.of(Class.Toolbar),
+        Research.button("Refresh", () => load()),
+        if kind == ListState.Kind.Log then emptyNode
+        else
+          label(
+            inputTag(
+              typ := "checkbox",
+              Classes.of(Class.Field),
+              controlled(
+                checked <-- state.map(shown => shown.done.contains(kind)),
+                onChange.mapToChecked --> (show => hash.update(_.listing(_.including(kind, show))))
+              )
+            ),
+            " Show done"
+          )
+        ,
+        inputTag(
+          typ := "search",
+          Classes.of(Class.Field),
+          aria.label := "Filter list",
+          placeholder := "Filter list",
+          controlled(
+            value <-- state.map(_.query.fold("")(Research.written(_))),
+            onInput.mapToValue --> (text => hash.update(_.listing(_.searching(ListState.Query.read(text)))))
+          )
+        ),
+        inputTag(
+          Classes.of(Class.Field),
+          aria.label := "Filter by goal",
+          placeholder := "Goal slug",
+          controlled(
+            value <-- state.map(_.goal.fold("")(Research.written(_))),
+            onChange.mapToValue --> (text =>
+              hash.update(
+                _.listing(_.serving(summon[DomValue[Goal.Slug]].read(text).toOption.flatMap(Research.present(_))))
+              )
+            )
+          )
+        )
+      ),
+      adding(() => load()),
+      Research.status(request, (_: O) => ""),
+      request.state --> {
+        case Loaded.Ready(answer) => allRows.set(rows(answer)); reset()
+        case Loaded.Idle | Loaded.Loading(_) | Loaded.Failed(_) | Loaded.Garbled | Loaded.Unreachable(_) => ()
+      },
+      state.map(shown => (shown.done, shown.goal, shown.target)).distinct --> (_ => load()),
+      state.map(_.query).distinct --> (_ => reset()),
+      p(
+        Classes.of(Class.Muted),
+        child.text <-- visible.signal.map(page =>
+          if page.shown.isEmpty then "Nothing in this list."
+          else s"${page.shown.size} shown · ${page.remaining.size} more"
+        )
+      ),
+      div(
+        role := "list",
+        children <-- visible.signal.map(_.shown).split(_.item.id) { (_, _, updated) =>
+          div(child <-- updated.map(row => itemRow(kind, row, () => load())))
+        }
+      ),
+      child <-- visible.signal.map(page =>
+        if page.remaining.isEmpty then emptyNode else Research.button("More", () => visible.update(_.more(size)))
+      )
+    )
+
+  private def itemRow(kind: ListState.Kind, row: Lists.Row, refresh: () => Unit): HtmlElement =
+    val item = row.item
+    articleTag(
+      Classes.of(Class.QueueRow),
+      role := "listitem",
+      tabIndex := -1,
+      idAttr := s"queue-item-${Research.written(item.id)}",
+      Classes.when(state.map(_.target.contains(item.id)), Class.QueueTarget),
+      if Research.written(item.status) == "done" then Classes.of(Class.QueueDone) else emptyMod,
+      if row.group == Lists.Group.First then
+        h3(
+          Classes.of(Class.QueueGroup),
+          item.topic.fold(if kind == ListState.Kind.Log then "Undated" else "Uncategorised")(Research.written(_))
+        )
+      else emptyNode,
+      div(Classes.of(Class.QueueText), Lists.text(item.text, links, settings.doiResolver)),
+      item.reason.map(reason => p(Classes.of(Class.Muted), Research.written(reason))),
+      row.check.map(check =>
+        p(Classes.of(Class.Muted), Research.written(check.reason), " · ", Research.written(check.checks), " checks")
+      ),
+      div(
+        Classes.of(Class.ResearchLinks),
+        row.goals.map(goal => links.goalLink(Goal.Slug.lift.rewrapped(goal.slug), Research.written(goal.title)))
+      ),
+      item.createdBy.map(job => a(href := s"/job/${Research.written(job)}", "Written by job ", Research.written(job))),
+      item.closedBy.map(job => a(href := s"/job/${Research.written(job)}", "Completed by job ", Research.written(job))),
+      item.creator.map(creator => p(Classes.of(Class.Muted), creator.line(item.createdAt.map(Research.written(_))))),
+      item.doneAt.map(at => p(Classes.of(Class.Muted), "Done ", Research.written(at))),
+      links.listLink(kind, Some(item.id), s"#${Research.written(item.id)}"),
+      if kind == ListState.Kind.Log then emptyNode
+      else
+        held
+          .allowed[Permission.ResearchWrite]
+          .fold(emptyNode)(write => actions(item, write, refresh))
+      ,
+      onMountCallback(ctx => if hash.now().lists.target.contains(item.id) then ctx.thisNode.ref.focus())
+    )
+
+  private def actions(item: QueueItem, allowed: Allowed[Permission.ResearchWrite], refresh: () => Unit): HtmlElement =
+    given Allowed[Permission.ResearchWrite] = allowed
+    val patch = Request.of(QueueOperations, QueueOperations.PatchItem, transport)
+    val delete = Request.of(QueueOperations, QueueOperations.DeleteItem, transport)
+    val text = Var(item.text)
+    val topic = Var(item.topic.getOrElse(QueueItem.Topic("")))
+    val reason = Var(item.reason.getOrElse(QueueItem.Reason("")))
+    val goal = Var(item.goal.getOrElse(QueueItem.Goal("")))
+    val done = Research.written(item.status) == "done"
+    div(
+      div(
+        Classes.of(Class.Toolbar),
+        Research.button(
+          if done then "Reopen" else "Mark done",
+          () =>
+            patch.run(
+              (
+                item.id,
+                QueueItem.Patch(
+                  Some(if done then QueueItem.Status("open") else QueueItem.Status("done")),
+                  None,
+                  None,
+                  None,
+                  None,
+                  None,
+                  None
+                )
+              )
+            )
+        )
+      ),
+      detailsTag(
+        summaryTag("Edit item"),
+        Classes.of(Class.ResearchForm),
+        Research.field(text, "Item text"),
+        Research.field(topic, "Item topic"),
+        Research.field(reason, "Item reason"),
+        Research.field(goal, "Item goal"),
+        Research.button(
+          "Save item",
+          () =>
+            patch.run(
+              (
+                item.id,
+                QueueItem
+                  .Patch(None, Some(text.now()), Some(topic.now()), Some(reason.now()), Some(goal.now()), None, None)
+              )
+            )
+        ),
+        Research.button("Delete item", () => delete.run(item.id))
+      ),
+      Research.status(patch, (_: QueueItem) => "Item saved."),
+      Research.after(patch, (_: QueueItem) => refresh()),
+      Research.status(delete, (_: QueueItem) => "Item deleted."),
+      Research.after(delete, (_: QueueItem) => refresh())
+    )
+
+  private def addQueue(
+      kind: ListState.Kind,
+      allowed: Allowed[Permission.ResearchWrite],
+      refresh: () => Unit
+  ): HtmlElement =
+    given Allowed[Permission.ResearchWrite] = allowed
+    val request = Request.of(QueueOperations, QueueOperations.AddItem, transport)
+    addForm(
+      (text, topic, reason, goal) =>
+        request.run(
+          (
+            Lists.name(kind),
+            QueueItem.Add(
+              text,
+              topic,
+              None,
+              reason,
+              None,
+              goal,
+              None,
+              None,
+              Some(Creation.Via.Web)
+            )
+          )
+        ),
+      Research.status(request, (_: QueueItem) => "Item added."),
+      Research.after(request, (_: QueueItem) => refresh())
+    )
+
+  private def addAcquire(allowed: Allowed[Permission.LibraryWrite], refresh: () => Unit): HtmlElement =
+    given Allowed[Permission.LibraryWrite] = allowed
+    val request = Request.of(AcquisitionOperations, AcquisitionOperations.Add, transport)
+    addForm(
+      (text, topic, reason, goal) =>
+        request.run(
+          Worklist.New(
+            Worklist.Text.lift.rewrapped(text),
+            topic.map(Worklist.Topic.lift.rewrapped(_)),
+            None,
+            reason.map(Worklist.Reason.lift.rewrapped(_)),
+            None,
+            goal.map(Worklist.Goal.lift.rewrapped(_)),
+            None
+          )
+        ),
+      Research.status(request, (_: Worklist) => "Item added."),
+      Research.after(request, (_: Worklist) => refresh())
+    )
+
+  private def addForm(
+      save: (QueueItem.Text, Option[QueueItem.Topic], Option[QueueItem.Reason], Option[QueueItem.Goal]) => Unit,
+      status: HtmlElement,
+      after: Modifier[HtmlElement]
+  ): HtmlElement =
+    val text = Var(QueueItem.Text(""))
+    val topic = Var(QueueItem.Topic(""))
+    val reason = Var(QueueItem.Reason(""))
+    val goal = Var(hash.now().lists.goal.map(QueueItem.Goal.lift.rewrapped(_)).getOrElse(QueueItem.Goal("")))
+    detailsTag(
+      summaryTag("Add item"),
+      Classes.of(Class.ResearchForm),
+      Research.field(text, "New item text"),
+      Research.field(topic, "New item topic"),
+      Research.field(reason, "New item reason"),
+      Research.field(goal, "New item goal"),
+      Research.button(
+        "Add item",
+        () =>
+          save(text.now(), Research.present(topic.now()), Research.present(reason.now()), Research.present(goal.now()))
+      ),
+      status,
+      after
+    )
+
+object Lists:
+  enum Group derives CanEqual:
+    case First, Following
+
+  final case class Row(item: QueueItem, goals: Vector[QueueItem.GoalRef], check: Option[QueueItem.Check], group: Group)
+
+  def name(kind: ListState.Kind): QueueImported.List = kind match
+    case ListState.Kind.Tasks   => QueueImported.List("tasks")
+    case ListState.Kind.Acquire => QueueImported.List("acquire")
+    case ListState.Kind.Log     => QueueImported.List("log")
+
+  def all(kind: ListState.Kind, state: ListState): QueueItem.All =
+    if kind == ListState.Kind.Log || state.done.contains(kind) || state.target.nonEmpty then
+      QueueItem.All(literal = true)
+    else QueueItem.All(literal = false)
+
+  def ordered(kind: ListState.Kind, rows: Vector[Row]): Vector[Row] =
+    val groups = rows
+      .filterNot(row => Research.written(row.item.status) == "note")
+      .sortBy(_.item.id)
+      .distinctBy(_.item.id)
+      .groupBy(_.item.topic)
+      .toVector
+    val sorted = kind match
+      case ListState.Kind.Tasks | ListState.Kind.Acquire => groups.sortBy((_, rows) => rows.headOption.map(_.item.id))
+      case ListState.Kind.Log                            =>
+        groups.sortBy { (topic, rows) =>
+          val date = topic
+            .map(Research.written(_))
+            .filter(_.matches("\\d{4}-\\d{2}-\\d{2}.*"))
+            .flatMap("\\d{4}-\\d{2}-\\d{2}".r.findFirstIn)
+            .orElse(rows.flatMap(_.item.createdAt).maxOption.map(at => Research.written(at).takeWhile(_ != 'T')))
+          (date, rows.headOption.map(_.item.id))
+        }(using
+          Ordering.Tuple2(using
+            Ordering.Option(Ordering.String).reverse,
+            Ordering.Option(summon[Ordering[QueueItem.Id]])
+          )
+        )
+    sorted.flatMap((_, rows) =>
+      rows.zipWithIndex.map((row, index) =>
+        row.modify(_.group).setTo(if index == 0 then Group.First else Group.Following)
+      )
+    )
+
+  def filtered(rows: Vector[Row], state: ListState): Vector[Row] =
+    val kept = rows.filter { row =>
+      state.target.contains(row.item.id) || (state.goal.forall(goal =>
+        row.item.goal.exists(Research.written(_) == Research.written(goal)) ||
+          row.goals.exists(link => Research.written(link.slug) == Research.written(goal))
+      ) &&
+        state.query.forall(query =>
+          Vector(
+            Research.written(row.item.text),
+            row.item.topic.fold("")(Research.written(_)),
+            row.item.reason.fold("")(Research.written(_))
+          ).mkString(" ")
+            .toLowerCase(Locale.ROOT)
+            .contains(Research.written(query).toLowerCase(Locale.ROOT))
+        ))
+    }
+    kept.foldLeft(Vector.empty[Row]) { (shown, row) =>
+      shown :+ row
+        .modify(_.group)
+        .setTo(if shown.exists(_.item.topic == row.item.topic) then Group.Following else Group.First)
+    }
+
+  def queued(item: Worklist): QueueItem = QueueItem(
+    QueueItem.Id.lift.rewrapped(item.id),
+    QueueImported.List.lift.rewrapped(item.list),
+    QueueItem.Text.lift.rewrapped(item.text),
+    item.topic.map(QueueItem.Topic.lift.rewrapped(_)),
+    QueueItem.Status.lift.rewrapped(item.status),
+    item.reason.map(QueueItem.Reason.lift.rewrapped(_)),
+    createdAt = item.createdAt.map(QueueItem.At.lift.rewrapped(_)),
+    doneAt = item.doneAt.map(QueueItem.At.lift.rewrapped(_)),
+    item.goal.map(QueueItem.Goal.lift.rewrapped(_)),
+    createdBy = item.createdBy.map(QueueItem.Job.lift.rewrapped(_)),
+    closedBy = item.closedBy.map(QueueItem.Job.lift.rewrapped(_)),
+    None,
+    item.actor.map(QueueItem.Actor.lift.rewrapped(_))
+  )
+
+  def text(text: QueueItem.Text, links: Research, resolver: UiConfig.DoiResolver): Vector[Modifier[HtmlElement]] =
+    val raw = Research.written(text)
+    val tokens =
+      "\\[\\[([^\\]]+)\\]\\]|(https?://[^\\s<>]+)|\\b(10\\.\\d{4,9}/[^\\s,;)]+)|\\*\\*(.+?)\\*\\*|\\*([^*]+)\\*".r
+    val (end, parts) =
+      tokens.findAllMatchIn(raw).foldLeft((0, Vector.empty[Modifier[HtmlElement]])) { case ((end, parts), found) =>
+        val prefix: Modifier[HtmlElement] = raw.substring(end, found.start)
+        val rendered: Modifier[HtmlElement] =
+          Option(found.group(1))
+            .map(key => links.source(summon[DomValue[Citekey]].read(key).toOption.get, key))
+            .orElse(Option(found.group(2)).map(url => a(href := url, rel := "noopener", url)))
+            .orElse(Option(found.group(3)).map(doi => a(href := s"${Research.written(resolver)}$doi", doi)))
+            .orElse(Option(found.group(4)).map(text => b(text)))
+            .orElse(Option(found.group(5)).map(text => em(text)))
+            .getOrElse(span(raw.substring(found.start, found.end)))
+        (found.end, parts ++ Vector(prefix, rendered))
+      }
+    parts :+ raw.substring(end)

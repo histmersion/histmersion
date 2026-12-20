@@ -1,6 +1,8 @@
-package com.histmersion.config.settings
+package com.histmersion
+package config.settings
 
-import com.histmersion.util.settings.Setting
+import util.settings.Setting
+
 import munit.FunSuite
 
 final class UiSuite extends FunSuite:
@@ -17,6 +19,7 @@ final class UiSuite extends FunSuite:
     assertEquals(found.tilesMaxZoom, Ui.Zoom(12))
     assertEquals(found.pageSize, Ui.Rows(20))
     assertEquals(found.maxBuckets, Ui.Limit(2000))
+    assertEquals(found.doiResolver, Ui.DoiResolver("https://doi.org/"))
     assertEquals(
       found.debounce,
       Ui.Debounce(
@@ -45,6 +48,10 @@ final class UiSuite extends FunSuite:
 
   test("a user's value replaces the default"):
     assertEquals(ui(Some("histmersion.ui.page-size = 50")).map(_.pageSize), Right(Ui.Rows(50)))
+    assertEquals(
+      ui(Some("histmersion.ui.doi-resolver = \"https://example.test/doi/\"")).map(_.doiResolver),
+      Right(Ui.DoiResolver("https://example.test/doi/"))
+    )
 
   test("a value of the wrong kind is refused, naming the block"):
     assertEquals(

@@ -669,6 +669,7 @@ final class Composition(
     tilesTone = UiConfig.Tone.lift.rewrapped(ui.tilesTone),
     tilesMuted = UiConfig.Tiles.lift.rewrapped(ui.tilesMuted),
     docsUrl = UiConfig.Docs.lift.rewrapped(ui.docsUrl),
+    doiResolver = UiConfig.DoiResolver.lift.rewrapped(ui.doiResolver),
     mapStart = UiConfig.MapStart(
       mode = UiConfig.MapStart.Mode.lift.rewrapped(ui.mapStart.mode),
       lat = UiConfig.Degrees.lift.rewrapped(ui.mapStart.lat),

@@ -34,6 +34,7 @@ final case class UiConfig(
     tilesTone: UiConfig.Tone,
     tilesMuted: UiConfig.Tiles,
     docsUrl: UiConfig.Docs,
+    doiResolver: UiConfig.DoiResolver,
     mapStart: UiConfig.MapStart,
     setupDue: UiConfig.SetupDue,
     buildId: BuildId
@@ -41,6 +42,9 @@ final case class UiConfig(
       KindlingsSchema
 
 object UiConfig:
+  type DoiResolver = DoiResolver.T
+  object DoiResolver extends Newtype[String, Pure]
+
   final case class Debounce(suggestMs: Millis, searchMs: Millis, reloadMs: Millis, previewMs: Millis)
       derives KindlingsJsonValueCodec,
         KindlingsSchema
