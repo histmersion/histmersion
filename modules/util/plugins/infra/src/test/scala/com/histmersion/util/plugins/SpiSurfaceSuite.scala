@@ -35,15 +35,21 @@ object SpiSurfaceSuite:
     val files = Files
       .existing(Location.Scratch, Root.lift.rewrapped(Directory.compiled))
       .fold(p => throw IllegalStateException(p.toString), identity)
-    classKeys(files, Key.Root).sorted[Key].flatMap { key =>
-      val content = files.read(key).fold(p => throw IllegalStateException(p.toString), identity)
-      SpiSurface.of(content.toBytes.toVector)
-    }
+    classKeys(files, Key.Root).sorted[Key].flatMap(key => SpiSurface.of(loaded(key)))
 
   private def classKeys(files: Files^, prefix: Key): Vector[Key] =
     files.list(prefix).fold(p => throw IllegalStateException(p.toString), identity).flatMap { key =>
-      if keyName(key).endsWith(".class") then Vector(key) else classKeys(files, key)
+      if keyName(key).endsWith(".class") then Vector(key)
+      else if keyName(key.name).contains('.') then Vector.empty
+      else classKeys(files, key)
     }
+
+  private def loaded(key: Key): Vector[Byte] =
+    val resource = s"com/histmersion/plugin/api/${keyName(key)}"
+    val stream = Option(classOf[Plugin].getClassLoader.getResourceAsStream(resource))
+      .getOrElse(throw IllegalStateException(s"$resource is not on the test class path"))
+    try stream.readAllBytes().toVector
+    finally stream.close()
 
   private def keyName(key: Key): String = Name.lift.carried(key).text
 
