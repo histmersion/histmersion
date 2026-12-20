@@ -296,7 +296,7 @@ import kernel.Newtype
 import kernel.boundary.markdown.MarkdownHtml
 import kernel.boundary.text.Show.shown
 import operations.grant.Authorizer
-import operations.registry.{Admission, Handlers, Mcp, Registry, Tool}
+import operations.registry.{Admission, Handlers, Mcp, OperationReference, Registry, Tool}
 import plugin.api.UpstreamBudget
 import server.data.Contributions
 import server.views.{
@@ -715,6 +715,7 @@ final class Composition(
       registry.commands[MaintenanceOperations](MaintenanceOperations) ++
       registry.commands[StorageOperations](StorageOperations) ++
       registry.commands[MirrorOperations](MirrorOperations) ++
+      registry.commands[LintOperations](LintOperations) ++
       registry.commands[SeedOperations](SeedOperations) ++
       registry.commands[QueueOperations](QueueOperations) ++
       registry.commands[GoalOperations](GoalOperations) ++
@@ -760,6 +761,7 @@ final class Composition(
       MaintenanceOperations.requirements ++
       StorageOperations.requirements ++
       MirrorOperations.requirements ++
+      LintOperations.requirements ++
       SeedOperations.requirements ++
       QueueOperations.requirements ++
       GoalOperations.requirements ++
@@ -1318,54 +1320,57 @@ final class Composition(
       .options
 
   private[server] def documented: Vector[AnyEndpoint] =
-    registry.documented[InstanceOperations](InstanceOperations) ++
-      registry.documented[AboutOperations](AboutOperations) ++
-      registry.documented[PluginsOperations](PluginsOperations) ++
-      registry.documented[SettingsOperations](SettingsOperations) ++
-      registry.documented[PersonalOperations](PersonalOperations) ++
-      registry.documented[PeriodsOperations](PeriodsOperations) ++
-      registry.documented[PlacesOperations](PlacesOperations) ++
-      registry.documented[EventsOperations](EventsOperations) ++
-      registry.documented[EvidenceOperations](EvidenceOperations) ++
-      registry.documented[GazetteerOperations](GazetteerOperations) ++
-      registry.documented[EventCataloguesOperations](EventCataloguesOperations) ++
-      registry.documented[JobsOperations](JobsOperations) ++
-      registry.documented[CreditOperations](CreditOperations) ++
-      registry.documented[BackupOperations](BackupOperations) ++
-      registry.documented[BundleOperations](BundleOperations) ++
-      registry.documented[MergeOperations](MergeOperations) ++
-      registry.documented[MaintenanceOperations](MaintenanceOperations) ++
-      registry.documented[StorageOperations](StorageOperations) ++
-      registry.documented[MirrorOperations](MirrorOperations) ++
-      registry.documented[LintOperations](LintOperations) ++
-      registry.documented[SeedOperations](SeedOperations) ++
-      registry.documented[QueueOperations](QueueOperations) ++
-      registry.documented[GoalOperations](GoalOperations) ++
-      registry.documented[AgentStateOperations](AgentStateOperations) ++
-      registry.documented[AgentOperations](AgentOperations) ++
-      registry.documented[ModelOperations](ModelOperations) ++
-      registry.documented[LibraryOperations](LibraryOperations) ++
-      registry.documented[SearchOperations](SearchOperations) ++
-      registry.documented[QueryOperations](QueryOperations) ++
-      registry.documented[PictureOperations](PictureOperations) ++
-      registry.documented[AssetOperations](AssetOperations) ++
-      registry.documented[FigureOperations](FigureOperations) ++
-      registry.documented[CoverOperations](CoverOperations) ++
-      registry.documented[ImportOperations](ImportOperations) ++
-      registry.documented[IiifOperations](IiifOperations) ++
-      registry.documented[AssetLinkOperations](AssetLinkOperations) ++
-      registry.documented[IngestOperations](IngestOperations) ++
-      registry.documented[ArticleOperations](ArticleOperations) ++
-      registry.documented[ResolveOperations](ResolveOperations) ++
-      registry.documented[AcquisitionOperations](AcquisitionOperations) ++
-      registry.documented[RecheckOperations](RecheckOperations) ++
-      registry.documented[SweepOperations](SweepOperations) ++
-      registry.documented[DiscoveryOperations](DiscoveryOperations) ++
-      registry.documented[AcquireOperations](AcquireOperations) ++
-      registry.documented[CollectionsOperations](CollectionsOperations) ++
-      registry.documented[BasemapOperations](BasemapOperations) ++
-      registry.documented[MapTilesOperations](MapTilesOperations) ++
-      registry.documented[LogOperations](LogOperations)
+    references.flatMap(_.endpoint)
+
+  private[server] def references: Vector[OperationReference] =
+    registry.references(InstanceOperations) ++
+      registry.references(AboutOperations) ++
+      registry.references(PluginsOperations) ++
+      registry.references(SettingsOperations) ++
+      registry.references(PersonalOperations) ++
+      registry.references(PeriodsOperations) ++
+      registry.references(PlacesOperations) ++
+      registry.references(EventsOperations) ++
+      registry.references(EvidenceOperations) ++
+      registry.references(GazetteerOperations) ++
+      registry.references(EventCataloguesOperations) ++
+      registry.references(JobsOperations) ++
+      registry.references(CreditOperations) ++
+      registry.references(BackupOperations) ++
+      registry.references(BundleOperations) ++
+      registry.references(MergeOperations) ++
+      registry.references(MaintenanceOperations) ++
+      registry.references(StorageOperations) ++
+      registry.references(MirrorOperations) ++
+      registry.references(LintOperations) ++
+      registry.references(SeedOperations) ++
+      registry.references(QueueOperations) ++
+      registry.references(GoalOperations) ++
+      registry.references(AgentStateOperations) ++
+      registry.references(AgentOperations) ++
+      registry.references(ModelOperations) ++
+      registry.references(LibraryOperations) ++
+      registry.references(SearchOperations) ++
+      registry.references(QueryOperations) ++
+      registry.references(PictureOperations) ++
+      registry.references(AssetOperations) ++
+      registry.references(FigureOperations) ++
+      registry.references(CoverOperations) ++
+      registry.references(ImportOperations) ++
+      registry.references(IiifOperations) ++
+      registry.references(AssetLinkOperations) ++
+      registry.references(IngestOperations) ++
+      registry.references(ArticleOperations) ++
+      registry.references(ResolveOperations) ++
+      registry.references(AcquisitionOperations) ++
+      registry.references(RecheckOperations) ++
+      registry.references(SweepOperations) ++
+      registry.references(DiscoveryOperations) ++
+      registry.references(AcquireOperations) ++
+      registry.references(CollectionsOperations) ++
+      registry.references(BasemapOperations) ++
+      registry.references(MapTilesOperations) ++
+      registry.references(LogOperations)
 
   private[server] def endpoints(using
       transport: StreamResponse.Transport = StreamResponse.Transport.unavailable

@@ -20,6 +20,7 @@ import operations.grant.{Authorizer, Grant}
 import util.nonempty.NonEmptyVector
 
 import io.circe.Json
+import io.circe.parser.parse
 import munit.FunSuite
 import sttp.model.{Method, QueryParams, Uri}
 import sttp.tapir.{path, query, stringBody, AttributeKey}
@@ -68,6 +69,15 @@ final class ToolSuite extends FunSuite:
   )
 
   private def tool: Tool = registry.tools[Probe](catalogue, Tool.Rendering.json).head
+
+  test("the serialized input schema preserves required fields and their descriptions"):
+    val schema = parse(tool.inputSchema).fold(problem => fail(problem.message), identity)
+    assertEquals(schema.hcursor.downField("required").as[Vector[String]], Right(Vector("id", "limit")))
+    assertEquals(
+      schema.hcursor.downField("properties").downField("id").downField("description").as[String],
+      Right("the item")
+    )
+    assertEquals(schema.hcursor.downField("properties").downField("q").downField("type").as[String], Right("string"))
 
   private def original: ServerRequest = new ServerRequest:
     def protocol: String = "HTTP/1.1"

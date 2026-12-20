@@ -74,6 +74,19 @@ final class RegistrySuite extends FunSuite, SharedCapability:
     assertEquals(offered.map(_.method), Vector(Command.Method.Get))
     assertEquals(offered.map(_.permission), Vector(Permission.Name("instance.read")))
 
+  test("references retain every declaration and the reason for excluded surfaces"):
+    val references = registry.references(catalogue)
+    assertEquals(references.map(_.id), catalogue.operations.map(declared => catalogue.operation(declared.declared).id))
+    assertEquals(references.flatMap(_.endpoint).size, registry.documented(catalogue).size)
+    assertEquals(
+      references.map(_.command.words),
+      catalogue.operations.map(declared => catalogue.command(declared.declared).words)
+    )
+    assertEquals(references.map(_.surfaces.offered), Vector(Surface.values.toVector, Vector(Surface.Mcp)))
+    assert(
+      references.lastOption.exists(_.surfaces == Surfaces.Only(NonEmptyVector.one(Surface.Mcp), Rationale("a probe")))
+    )
+
   test("a caller is offered the tools whose permission it holds, and no other"):
     val tools = registry.tools[Probe](catalogue, Tool.Rendering.json)
     val reader = Authorizer(new Authorizer.Policy:

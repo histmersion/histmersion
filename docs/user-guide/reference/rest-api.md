@@ -447,160 +447,6 @@ not answer, 503 busy (a backup, a restore) or a setting missing. A `code` some a
 `precondition_failed`, `conflict`, `maintenance`, `settings_changed`, `settings_unavailable`, `basemap_busy`) answers
 with its own status until it is retired; a refused settings change (`settings_refused`) is a 400.
 
-| method | path | query / body | returns |
-|---|---|---|---|
-| `GET` | `/api/version` · `/api/health` · `/api/config` | — | build info · db + schema version · the `ui` config block the page reads, plus `keyRequired` (whether this page must send the API key: it was not let in as a trusted network's — never the key) and `baseMapSource` resolved (`local` or `online`, never `auto`: [Working offline](../how-to/offline.md)) |
-| `POST` | `/api/config/reload` | — | `ReloadReport{published, generation, applied[], restartOnly[], rebuilt[], plugins[], draining[], errors[], warnings[], file}` — the config file read again and applied in place (see [Reloading the config](configuration.md#reloading-the-config-no-restart)); a failed reload is a 200 whose `errors` say why nothing changed |
-| `GET` | `/api/settings?prefix=` | — | `ConfigEdit.Page{file, exists, version, sections[{id, doc, fields[{key, kind, doc, default, value, effective, source, envVar, restart, credential{rule, form, shown}, locked}]}], problems[], restartable, setupDue}` — every setting (or those under `prefix`) as the settings file and the environment have them now; a credential only as set or not and how it is referred to (see [Changing settings](configuration.md#changing-settings-from-settings-or-the-command-line)) |
-| `POST` | `/api/settings` | `{changes: [{key, value?}], version?, literalConsent?, reload?}` | `ConfigEdit.Written{file, changed[], unchanged[], backup, version, created, restart[{key, why}], warnings[], reload, restartable}` — the changes written into the settings file in place (a change without `value` takes the setting out), then reloaded; 400 refused (with why), 409 the file changed since `version`, 503 no settings file |
-| `POST` | `/api/server/restart` | — | `Restart{accepted, notice}` — the server exits with `server.restart-exit-code` for its LaunchAgent or systemd unit to start it again; 503 where nothing would |
-| `GET` | `/api/about` | — | `About{name, build{version, gitCommit, commitDate, dirty}, health, jobs{queued, running, done, failed}, counts{sources, findings, articles, events, places, periods, presets}, lastBackup, lastBackupAgeSeconds, problems[], configFile{path, loaded, unknownKeys}, plugins{spiVersion, plugins[], warnings[], set{digest, jars[], mode, kit, linkedAt}}, storage{measuring, measuredAt, tookMillis, ageSeconds, entries[{key, label, group, path, bytes, files, exists, partial, within, detail, shrink, volume, host}], tables[{name, bytes}], volumes[{id, totalBytes, freeBytes}], backups{count, bytes, newest, keep}, lowFreeBytes, hints[], problems[]}}` — the web UI's About panel and `histmersion about`; a part that cannot be read is a `problems` line, never an error. `storage` is the last background measurement (`storage.*` settings; `measuring` while one runs): an entry `within` another is counted there, not again |
-| `GET` | `/api/sources` | the **filter params** (below) | `SearchResult{total, hits[{source, matched[], why[]}], offset, next?}` — the source is the unit; `next` is the offset of the next page (absent on the last) |
-| `GET` | `/api/facets` | `field`, `prefix` + filter params | `[{value, count}]` (distinct sources, case-folded) |
-| `GET` | `/api/findings` | filter params (+ legacy `region`), `limit`, `offset` | `[GeoHit]` — the map layer; antimeridian bbox split server-side |
-| `GET` | `/api/findings/page` | as `/api/findings` | `GeoHitPage{total, hits[GeoHit], offset, next?}` — one page of the same findings with the paging fields: what MCP `geo_when` and `histmersion geo-when` print |
-| `GET` | `/api/aggregate` | `by=time\|region\|time,region\|region,time`, `unit=sources\|findings\|starts`, `depth`, `asOf`, `samples` + filter params | `TimeHistogram{from, to, bucket, buckets[], by, unit, total, depth, asOf, tree[]}` — `buckets` is the flat strip (`by=time`), `tree` the §1.6 nested `Bucket{label, key, kind, start, end, placeId, count, overlap, contested, children[], samples[]}` forest |
-| `GET` | `/api/sources/{citekey}` | `body` (default `true`; `false` omits `ocrMarkdown`) | `SourceWithFindings` (404 if unknown) |
-| `GET` | `/api/sources/{citekey}/articles` | — | `[Backlink{kind, id, title}]` — the compiled articles that CITE this source, by title (404 if the citekey is unknown, 400 if it is not citekey-shaped; a former citekey names its source); needs `research.read` |
-| `GET` | `/api/resolve/{id}` | — | `Resolution{id, source?, article?}` — a source (its citekey, or a former one) first, else an article (its slug, or a former one), else neither; needs `research.read` |
-| `PUT` | `/api/sources/{citekey}` | `SourcePut` body; `strict` | full create/replace; `SourceWithFindings{…, formatting[]}` |
-| `PATCH` | `/api/sources/{citekey}` | `SourcePatch` body (`ifUpdatedAt`); `strict` | selective merge; 404 / 412 / 400; the answer's `formatting[]` lists the summary's and notes' formatting problems, and `strict=true` refuses (400) a patch whose summary/notes have an error |
-| `GET` | `/api/sources/{citekey}/lint` | — | `FormatReport{subject, issues[FormatIssue{rule, severity, field, line, column, excerpt, message, fix}], fixed[]}` — the summary's and notes' formatting problems |
-| `POST` | `/api/sources/{citekey}/lint/fix` | — | apply the wording-safe repairs (one patch, guarded by the `updatedAt` just read) and report what is left |
-| `GET` | `/api/sources/{citekey}/export` | — | the note as text (frontmatter + notes); outgoing edges that `superseded_by`, a `refutes_`/`challenges_`/`updates_`/`supersedes_<citekey>` topic or a `[[citekey]]` link do not already give are listed under `relations:` (`- kind: refutes` / `to: <citekey>`), which an import reads back, so export then `seed --force` keeps every edge |
-| `POST` | `/api/sources/{citekey}/rename` | `{"newCitekey": …}` | `SourceRenamed{oldCitekey, newCitekey, source, counts{findings, articles[], sources[], links, columns[], edgesPromoted}, calibreId}` — one transaction; the old citekey becomes an alias (reads and writes naming it go to the new one); 409 when the new key is taken (or an old key of another source), 400 when it is not link-shaped, 404 when the old one is unknown |
-| `POST` | `/api/sources/{citekey}/delete` | `{"apply": false}` | `SourceDeletion{citekey, title, applied, blockers[{kind, id, title}], counts[{part, rows}], aliases[], edgesIn[], coverage[], files[], filesFailed[], mentions[], calibreId, logEntry}` — a **dry run** unless `apply`; applied, one transaction: other sources' edges to it are parked (not lost), its old citekeys go, a tombstone keeps a bundle merge from bringing it back, the log queue records it, and the stored original is removed after the commit. 400 while an article cites it (`[[ck]]`, an old citekey or a short form), an event is sourced to it or a job is still writing it — there is no override. Calibre is never touched; `calibreId` is the record's stored link — `histmersion delete` looks it up in the host's library (read-only) and says whether the entry is still there. Not an MCP tool (a person's decision, like deleting an article) |
-| `GET` | `/api/source-aliases` | — | `[{alias, citekey}]` — every old citekey and the source it names now |
-| `GET` · `PUT` | `/api/instance` | `PUT`: `{"label": …}` | `InstanceInfo{id, label, createdAt}` — this collection's identity (see [Portable bundles](../how-to/backup-and-bundles.md#portable-bundles)) |
-| `GET` | `/api/bundle` | `since` (an ISO-8601 moment) | the `.hmx` bundle, streamed (`Content-Disposition` names it) |
-| `POST` | `/api/bundle/verify` | the `.hmx` file as the body | `BundleVerifyResult{ok, manifest, blobsChecked, problems[]}` |
-| `POST` | `/api/bundle/import` | `dryRun`; the `.hmx` file as the body | `BundleImportResult{bundleId, from, dryRun, applied, counts[], blobs, problems[], conflicts[], notes[], mergeId, issues[], planHash}` — planned with no resolutions |
-| `POST` | `/api/bundle/upload` | the `.hmx` file as the body | `BundleUpload{sha256, bytes, manifest, problems[]}` — kept server-side under its sha256 |
-| `POST` | `/api/merge/plan` | `MergePlanRequest{bundle: <sha256>, resolutions{resolve[{issue, decision}], policy{editions}}}` | `MergePlan{matches, sources[], issues[], info[], problems[], resolutionErrors[], planHash}` — read-only; also MCP `merge_plan` |
-| `POST` | `/api/merge/import` | `MergeImportRequest{bundle, resolutions, dryRun}` | `BundleImportResult` — refused while an issue is open or a decision needs `merge apply` |
-| `POST` | `/api/merge/apply` | `MergeApplyRequest{bundle, planHash, resolutions}` (a `file:` decision carries its `text`) | `MergeApplyJob{job, state (running · done · failed), bundle, planHash, elapsedMs, result: MergeApplyResult{applied, mergeId, backup, counts[], tally, reviews[], logEntry, replanChanges, problems[], issues[]}, error}` — a background job (its backup first): the request waits `merge.apply-wait-seconds`; refused (nothing written, no backup) while an issue is open or when the plan is not `planHash`; not an MCP tool |
-| `GET` | `/api/merge/apply/{job}` | — | `MergeApplyJob` — where an apply is: `running`, `done` (its report), `failed`, or `interrupted` by a restart (a `jobs` row, so it answers across restarts; 404 for an unknown job) |
-| `GET` · `PUT` | `/api/merge/sessions/{bundle}` | `PUT`: `MergeResolutions` | `MergeSession{bundle, resolutions, updatedAt}` — the `/merge` screen's decisions so far for an uploaded bundle, kept server-side (dropped by a successful apply) |
-| `POST` | `/api/merge/resolutions` | a resolution file (YAML) as the body | `MergeResolutions` — the file read (every bad line reported at once); writes nothing |
-| `GET` | `/api/merges` | `limit` | `[MergeInfo{id, bundleId, bundleSha256, from, appliedAt, planHash, backup, ledgerRows, redirects}]` — newest first; also MCP `merges` |
-| `GET` | `/api/merges/ledger` | `uid` (a uid or a citekey), `merge`, `limit` | `MergeLedger{query, entries[LedgerRow{foreignUid, kind, mergeId, foreignRev, localUid, label, localRevAfter, decision, recordedAt}], redirects[]}` |
-| `GET` | `/api/merges/{id}` | an id or its first characters | `MergeDetail{merge, applied, imported, resolutions, remembered[]}` (404 if unknown) |
-| `POST` | `/api/articles/{slug}/rename` · `/api/events/{id}/rename` · `/api/goals/{slug}/rename` · `/api/places/{id}/rename` | `{"to": …}` | `LabelRenamed{entity, from, to, rewritten[]}` — the old label stays an alias: reads AND writes follow it (a put, patch, delete or rename naming it goes to the record under its new label, and the answer names that label; an attestation or asset link targeting it is stored against the new one), and a `place=<old id>` filter matches the place it names now |
-| `POST` | `/api/sources/import` | `{citekey?, text, mtime?, force?}` | seed ONE note from raw text (host-side `seed`) |
-| `GET` | `/api/citekeys` | — | every citekey, sorted |
-| `GET` | `/api/neighbors/{citekey}` | — | `[NeighborRow]` |
-| `POST` | `/api/seed` | `{dir, force}` | imports a **server-side** directory; rows newer than the file are skipped unless `force` |
-| `POST` | `/api/edges/resolve` | — | promote unresolved edges whose target now resolves (exactly or by unique short form) to a stored source |
-| `POST` | `/api/reindex` | `after`, `limit` | one resumable slice of the FTS chunk rebuild |
-| `POST` | `/api/ingest` | `citekey`, `filename?`, `quality?`, `force?`, `title?`, `author*`, `year?`, `doi?`, `acquireItem?` + the document as the **raw body** | **202** `IngestAccepted{jobId, citekey, status, sha256}`; **409** when the same bytes are already stored under another citekey (unless `force`); **409** when `acquireItem` is not an open acquisition item (**404** when there is no such item). With `acquireItem`, the OCR job ticks that item off (`ingested as [[citekey]]`) when it succeeds and leaves it open when it fails. Without it, the job (of every import: an upload, `ingest <doi>`, `archive import`, `calibre import`) closes the open acquisition items that name the source's DOI — any case, resolver prefix or trailing punctuation — the same way, and lists items whose text resembles the title and first author (`acquire.defaults.title-match-at`) in its `progress` as possible matches, never closing them; a re-OCR matches nothing |
-| `POST` | `/api/sources/{citekey}/reocr` | `quality` | 202 + a job; converts the spooled original again |
-| `GET` · `POST` | `/api/bookmarks` | `kind`, `q`, `limit` · `BookmarkNew{target, label?, title?}` | `[Bookmark]` · `Bookmark{id, target{kind, id?, lat?, lon?, zoom?, from?, to?, view?}, title, label?, createdAt, updatedAt}` — the person's bookmarks, newest first: an item (`kind` `source`\|`article`\|`event`\|`place`\|`picture`\|`goal` with its `id`), a place on the map (`point`: `lat`, `lon`, optionally `from`..`to`), a saved view of Explore (`view`: the address's state after `#`, with the map's `lat`, `lon`, `zoom`) or a `period` (`from`..`to`). `title` = what the item is called now (renames followed), else the name it had when it was bookmarked. An item is bookmarked once: posting it again answers its bookmark (renamed when `label` is given). `q` = words the label or title holds; `limit` 200 (at most 1000) |
-| `PATCH` · `DELETE` | `/api/bookmarks/{id}` | `BookmarkEdit{label?}` · — | `Bookmark` — renamed · removed (answered as it was; kept in the database as a tombstone); 404 for none |
-| `GET` · `POST` | `/api/notes` | `kind`, `id` (the item's key), `q`, `limit` · `NoteNew{target, text, title?}` | `[Note]` · `Note{id, target, text, title, createdAt, updatedAt}` — the person's notes (Markdown), last changed first, each with the item or the place on the map it was left on (a view or a period holds none) |
-| `GET` · `PATCH` · `DELETE` | `/api/notes/{id}` | — · `NoteEdit{text, ifUpdatedAt?}` · — | `Note` — one note · its text changed (412 when it changed since `ifUpdatedAt`, the `updatedAt` the writer saw) · removed (a tombstone); 404 for none |
-| `GET` · `PUT` | `/api/reading` | `kind`, `show` (`read` default \| `opened` \| `all`), `limit` · `ReadMarkSet{kind, id, read, title?}` | `[ReadMark]` · `ReadMark{kind, id, title, read, readAt?, openedAt?}` — sources and articles the person marked read (only by saying so: opening one marks nothing), or opened; `PUT` marks one read or not read yet |
-| `POST` | `/api/reading/opened` | `ReadOpened{kind, id, title?}` | `ReadMark` — the person opened a source or an article now (Library's "Recently opened") |
-| `GET` | `/api/reading/unread` | `kind` (`source` default \| `article`), `limit`, `offset` | `UnreadPage{rows[{kind, id, title, authors[], year?, status?, periodStart?, periodEnd?}], total, offset}` — what is not marked read, by title, a page at a time |
-| `POST` | `/api/ui/seen/{board}` | `{at?}` (an ISO instant; none = now) | `Counters{boards[{key, seen?}]}` — the web page marks a board's window (`goals`, `tasks`, `approvals`, `acquire`, `log`) read; a mark only moves forward, an earlier `at` changes nothing; an unknown board is a 400. Web only: no MCP tool, no command |
-| `GET` | `/api/jobs/{id}` · `/api/jobs` | `status`, `kind`, `since`, `until`, `subject`, `limit`, `before`, `upTo` | `JobInfo` / `[JobInfo]` — `queued\|running\|done\|failed` (an agent run's `paused\|waiting\|cancelled` too) — newest first (`created_at`, then id); **filtered on the server** ([list filters](#list-filters)): `status` and `kind` match any of their values (repeat the parameter or comma-separate: `kind=ingest,reocr`), `since` / `until` bound the start (`2026-10-01`, an ISO instant, or `7d` / `12h` / `30m` ago; `until` a date includes that day), `subject` = text in what the job is about (its citekey, an agent run's target or pipeline, its stored detail) or the start of its id; an unknown state, or a date that cannot be read, is a 400. **Paged by keyset**: `before=<id>` = the next older page after that row, `upTo=<id>` = every row down to and including it; the body stays an array and the headers carry `X-Total-Count` (rows matching the filters), `X-Next-Before` (the cursor of the next older page, absent on the last), `X-State-Counts` (`done=12,failed=3`: every state's count, over the other filters but not the state filter) and `X-Facet-Counts` (`kind=ingest=507,kind=reocr=8`: each kind's count, over the other filters but not the kind filter) |
-| `GET` | `/api/sources/{citekey}/assets` | — | `[AssetInfo{name, mime, bytes, sha256, width, height}]` |
-| `POST` | `/api/sources/{citekey}/assets` | `[AssetInput{name, mime, base64, …}]` | add figures to an existing source (host-side `seed`) |
-| `GET` | `/source/{citekey}/assets/{name}` | — | the figure's bytes, with its `Content-Type` and `Cache-Control: public, max-age=31536000, immutable` |
-| `GET` | `/api/media-geo` | `kind`, `from`, `to`, `limit`, `provider` (`source` = a source's figures, `wikimedia-commons`, `met-museum`, `cleveland-museum`, `art-institute-chicago`, `library-of-congress`), `license` (an SPDX id, `public-domain`, `none`) | `[MediaGeoHit{citekey?, assetName, kind, lat, lon, periodStart, periodEnd, caption, uid, provider?, license?, credit?, thumbUrl?}]` — the map's media layer |
-| `GET` | `/api/media` | `provider`, `license`, `place`, `event`, `q`, `limit`, `offset` | `MediaList{total, items[MediaItem], offset, next?}` — stored pictures, source figures and providers' alike, newest first, each with its licence, credit, author, page, original URL, retrieval time and the places/events it shows |
-| `GET` | `/api/media/facets` | — | `MediaFacets{providers[], licences[]}` — pictures per provider and per licence (`none` = no licence): the media layer's filter menus |
-| `GET` | `/api/media/providers` | — | `[MediaProviderInfo{name, title, over, description, plugin, builtin, licences}]` — what `media import` can run on this server: the media collections its plugins registered, the built-in ones first (a plugin's with the `media.collections` allowlist the server judges it by). REST only, like the import (no MCP tool: an import is an operator's decision) |
-| `GET` | `/api/media/{uid}` | — | `MediaItem` (404 if unknown) |
-| `POST` | `/api/media/import` | `MediaImportRequest{provider: "wikidata", dryRun = true, limit?, place?, event?, refresh}` — `provider` one of `wikidata`, `depicts` (Commons files depicting events: P180, P1299), `met`, `cleveland`, `aic` (museum objects, CC0 only, tied to a place by find-spot and dates), `loc` (public-domain historical maps), `pleiades`, `opencontext`, or a plugin's collection (`/api/media/providers`; an unknown name or one whose plugin is switched off is a `400` saying so); see [docs/media-providers.md](https://github.com/histmersion/histmersion/blob/master/docs/media-providers.md) | `MediaImportReport{targets, items, statements, files, byLicence[], byRole[], rejected[], stored, updated, linked, categories, revoked[], failed[], samples[{targetType, targetId, targetLabel, key, title, license, basis, url}]}` — `samples`: a collection's (or the depictions') matches with the reason each is tied to its place, for a person to judge. For `wikidata`: asks Wikidata about the places that hold findings (most first) and the events with a Wikidata item, not asked yet unless `refresh`, and reads each file's licence and author from Commons; a dry run (the default) stores nothing. A real run here is ONE `place` or `event` (over many: `400`, use the job below). One import at a time |
-| `POST` | `/api/media/import/job` | `MediaImportRequest{dryRun: false, limit?, place?, event?, refresh}` | `202 JobInfo` — the import as a job (`histmersion jobs`): the places on the map (those holding findings) ONE per Wikidata item, sites first, then by sources citing and findings, `media.import-batch` items at a time, each batch recorded before the next so a stopped job resumes; `limit` caps the whole job (none = every one not asked yet). Its progress is `n/total asked · batch k · stored · linked · failed`; a picture that cannot be fetched or stored is counted in the summary, not fatal; the summary ends with how many are still not asked |
-| `POST` | `/api/media/covers` | `MediaCoversRequest{dryRun = true, limit?, citekey?, refresh, covers = true, illustrations = true, isbn?}` | `MediaCoversReport{dryRun, sources, covers, illustrations, lines[{citekey, role, provider, detail}], skipped[], failed[]}` — a dry run (from the database alone), or one `citekey` done at once: an Open Library cover by the record's ISBN/OCLC (or `isbn`), and an illustration chosen among the source's own figures (the largest on its early pages; never a logo, a masthead strip, a running header or a page scan) |
-| `POST` | `/api/media/covers/job` | `MediaCoversRequest` | `202 JobInfo` — the same over every source, as a job |
-| `PUT` | `/api/media/sources/{citekey}/cover` | `provider=calibre`, `key` (the Calibre id), `mime`; the image as the body | `MediaItem` — a cover the CLI read from the local Calibre library, stored as the source's cover (provider `calibre`, no reuse licence: shown locally, never in a bundle) |
-| `POST` | `/api/media/fill-licences` | `apply` | `FigureLicenceFill{candidates, updated, applied, bySource[]}` — source figures with no licence take their source's (`sources.license`); without `apply` the count only |
-| `GET` | `/media/{uid}/thumb` · `/media/{uid}/file` | — | a picture's stored thumbnail / rendition from the database, with its `Content-Type` and `Cache-Control: public, max-age=86400` — the cards never reach the provider (a source's figure or cover without a thumbnail is served as itself) |
-| `GET` | `/api/articles` | filter params + `kind`, `text` | `ArticleList{total, articles[], kinds[{kind, count}], next, offset}` — the compiled wiki: the articles CITING at least one source the filter selects (every article when it selects nothing); `title` is the article's own title, `text` FTS over the article's title/summary/body; `limit`/`offset` page the articles; `kinds` counts every match by kind; each row carries its `review` badge (see `/api/articles/{slug}/review`) |
-| `GET` | `/api/events` | filter params + `text`, `kind` (a kind or `natural` · `human`), `historicity`, `placeId`, `tier` (`attested` · `catalogue`), `context` (also the catalogue events of the period, whatever the sources), `area` (`minLon,minLat,maxLon,maxLat`, the event's anchor) | `EventList{total, events[], offset, next?}` — the events whose source (its own, or one attesting it) the filter selects (its period aside), whose OWN span overlaps `from`/`to`; `title` is the label, `text` a label/description substring, `placeId` the event's own place; each `EventSummary` carries `scale` (`local` · `regional`) and `scaleStated` (false: derived from the kind, the event's own geometry, the place's kind, a parent), and `precision` (`precise` · `approximate` · `imprecise` · `undated`, `core.EventPrecision`) with the catalogue's stated `central` year, `plusMinus` and `datingMethod` — an imprecise event is listed here, never drawn on the map |
-| `GET` | `/api/events/geo` | the same params | `EventGeoList{events[{id, label, kind, scale, historicity, timeSpan, lat, lon, anchor, placeId, placeLabel, parentId, outline, tier, size, precision, dating}], unplaced, imprecise}` — the map's events layer (#1449: `tier` attested · catalogue, `size` the catalogue's VEI or magnitude) and playback feed (#1440): those events with a position — the event's own point or area, else its place's (an area by its point-on-surface; `anchor`: `event` · `place`) — a REGIONAL one with an area carrying its outline as GeoJSON simplified to `ui.events.outline-tolerance-deg`, at most `ui.events.map-limit`; `unplaced` counts the rest. Only DATED events precise enough to stand at a year: one dated ± more than 500 years (V088's `events.uncertainty`: the stated ±, or half the widest uncertain window) is left out and counted in `imprecise`; an `approximate` one (± 50–500) is drawn faded. A web feed like `/api/places/geo`: no MCP tool |
-| `POST` | `/api/events/import` | `EventImportRequest{provider: gvp·noaa·wikidata·a plugin's catalogue, dryRun = true, limit?, bbox?, from?, to?, minVei?, minMagnitude?, refresh}` | `202 JobInfo` — read a catalogue as a job (#1449): a dry run stores nothing and leaves `EventImportReport{records, kept, created, merged, matched, byKind[], skipped[], parts, pending, licence, citation}` on the job (`detail.eventImport`); a real run merges each part with the events there (one event per thing: same catalogue key, Wikidata item, or kind + overlapping time + `events.merge-km` — never two records of one catalogue; a compiled event is matched, never overwritten; an import's own event is refreshed from its own record, the corrections by hand kept — `corrections{kept, retired, conflicts}` in the report) and records the part, so a stopped import resumes. Each record keeps the catalogue's stated year, ± and dating method and its own record as read (`raw`); its span is held before the present and, for the GVP, after `events.gvp.floor-year` (a plugin's catalogue: after its own `floorYear`, and a record stating only a year ± is dated `year ± n`, as the GVP's are) |
-| `POST` | `/api/events/rederive` | `EventRederiveRequest{provider?, dryRun}` | `202 JobInfo` — compute the stored records' dating again from what `event_catalogue.record` keeps, with NO network (a record stored before V088 is read back from its span, its method from its description), and refresh the events the catalogues created, corrections kept (a plugin catalogue's records are dated exactly as its import dated them, so an import followed by a rederive changes nothing); leaves `EventRederiveReport{records, changed, fromRaw, updated, before[], after[], offMap, examples[], corrections}` on the job (`detail.eventRederive`). REST and CLI only: a bulk rewrite is an operator's step, as the import |
-| `GET` | `/api/events/corrections` | `status` (`active` · `agreed` · `conflict`; default all but `agreed`), `event`, `limit`, `offset` | `CorrectionList{total, corrections[{id, targetKind, targetId, field, value, upstreamValue, status, upstream, upstreamNow, label}]}` — the fields of catalogue events corrected by hand (V088), conflicts first; also MCP `event_corrections`, `histmersion events corrections` |
-| `GET` | `/api/events/catalogues` | — | `[CatalogueProvider{id, title, licence, citation, home}]` — the registered catalogues, including GVP, NOAA and Wikidata; requires `catalogue.read`. The same listing is available as `events catalogues` and the `event_catalogues` MCP tool. |
-| `GET` | `/api/events/leads` | as `/api/events` (`tier` defaults to `catalogue`, `context` to true) | `EventLeadList{total, leads[{eventId, label, kind, tier, years, text, actions[{kind, label, command, query?}], findingsNear, candidates}]}` — catalogue events no source discusses, largest first |
-| `POST` | `/api/events/candidates` | `EventCandidatesRequest{all, event?, limit?}` | `202 JobInfo` — compute the proposed links of the events not checked yet (or all) |
-| `GET` · `POST` | `/api/events/{id}/links` | POST: `EventLinksRequest{recompute, confirm[], reject[]}` | `EventLinkList{eventId, label, candidates[{citekey, score, status, findings[], passages[{start, end, quote, name}], reasons[]}]}` / `EventLinksResult{links, attested[], refused[], rejected[]}` — a confirmation writes an attestation only from a passage of the source's body that names the event |
-| `POST` | `/api/site-types/refine` | `RefineBody{dryRun?, refresh?, limit?}` | `{pending, job, applied}` — queue refinement of Wikidata sites with a finding or picture through the guarded Wikidata plugin. Omitted flags mean false. Dry runs count pending sites without HTTP or writes; refresh includes previously checked sites; a positive limit bounds applied records. Read completion through `/api/jobs/{id}`. |
-| `GET` | `/api/events/{id}` | — | `EventDetail{event, geometry, parent, children[], datings[], edges[], participants[], wikidata?, media[], tier, names[], catalogue[], sources[], findings[], articles[], candidates[], leads[], corrections[]}` — the card's context (#1449): the catalogues listing it with licence and citation, the sources attesting it, the findings near it, the articles citing its sources, the sources possibly discussing it (unconfirmed) and its leads; (404 if unknown; an old id answers as the event it was renamed to) — `media` is the event's pictures (`MediaThumb{uid, role, url, credit, license, licenseUrl, sourceUrl, width, height}`) |
-| `PUT` | `/api/events/{id}` | `EventPut` body (`scale`: `local` · `regional`, absent = derived; `geometry`: a GeoJSON geometry as text, e.g. `{"type":"Point","coordinates":[lon,lat]}`) | full create/replace; a `scale` that is none, or a `geometry` that is not a GeoJSON geometry PostGIS reads (WKT, a Feature, bad coordinates), is a 400 naming the problem |
-| `PATCH` | `/api/events/{id}` | `EventPatch` body (`scale`: `local` · `regional` · `auto` = clear; `wikidata`: `Q…`, `""` = clear; `geometry`: GeoJSON as for `PUT`, `""` = clear) | selective; also MCP `patch_event` and `histmersion events patch`. On an event a catalogue import created, each changed field (label, kind, timeSpan, historicity, description, geometry) is recorded as a correction (V088) and kept across re-imports: retired once the catalogue says the same, flagged `conflict` when it changes to something else. A `timeSpan` set by hand drops the catalogue's stated year and ± |
-| `GET` | `/api/articles/{slug}` | `brief`, `parts` | `ArticleView{article, backlinks[], sourcesCited[], formatting[], coverage?}` (404 if unknown) — `formatting` lists what in the body and summary will not display as written; `coverage` is present when the article records a filter; `brief=true` leaves both out (the link preview's read) |
-| `GET` | `/api/articles/{slug}/coverage` | — | `Coverage{slug, filter, filterLine, total, checked, cited[], notUsed[{source, reason?}], citedOutside[], statuses[], edges[], searches[], reasons[], drift[], eventLeads[], critiques[{src, kinds, dst, state, reason?, reasonBy?}]}` — the recorded filter against the live corpus (at most `limits.coverage-sources` of its sources read, in citekey order; the counts are exact), from which every surface renders the generated Not used list and `_Method_` note; `critiques` is the critique checklist; an old slug names the renamed article; 404 when the article is unknown or records no filter; needs `research.read` |
-| `GET` | `/api/articles/{slug}/review` | — | `ArticleReviewView{slug, badge, outcome?, updatedAt?, rounds[{run, runNumber, round, startedAt?, findings[{id, reviewer, severity, kind, where, problem, fix, quote, outcome, note, closedBy?, closedRound?, closedRunNumber?, reopened, deferred}]}], goals[{slug, title, status}], approvals[{id, kind}]}` — where the article stands with the review panel (`badge.state`: `unreviewed` · `queued` · `in-review` · `passed` · `majors-open` · `stopped`, with `label` and the `detail` its tooltip shows), every finding of its review ledger in run order, the goals linking it and the approvals about it waiting for a person; 404 if unknown. Each `GET /api/articles` row carries the same `review` badge |
-| `PUT` | `/api/articles/{slug}` | `ArticlePut` body; `strict` | full create/replace; answers the `ArticleView` (formatting included); `strict=true` refuses (400) a body/summary with a formatting error |
-| `PATCH` | `/api/articles/{slug}` | `ArticlePatch` body (`append`, `ifUpdatedAt`, `filter`, `reasons`); `strict` | selective merge; 404 / 412 / 400; `strict=true` judges the article as patched |
-| `GET` | `/api/articles/{slug}/lint` | — | `FormatReport` of the body and summary (see [Formatting lint](formatting-lint.md)) |
-| `POST` | `/api/articles/{slug}/lint/fix` | — | apply the wording-safe repairs as one guarded patch (the old body stays a version) and report what is left |
-| `DELETE` | `/api/articles/{slug}` | — | drops the article and its links |
-| `GET` | `/api/articles/{slug}/export` | — | the note as text (`wiki/<kind>/<slug>.md`): the filter and reasons in the frontmatter, the generated sections after the body between markers an import drops |
-| `POST` | `/api/articles/import` | `{text, slug?, kind?, mtime?, force?}` | import ONE article note from raw text (host-side `seed`) |
-| `POST` | `/api/articles/note-placement` | `{text, slug?, kind?, mtime?, force?, strict?}` | read a note's slug and kind without writing |
-| `GET` | `/api/article-slugs` | — | every slug, sorted |
-| `GET` | `/api/lint` | `rule`* (repeatable) | `LintReport{rules[{rule, description, count, items[{citekey, detail}]}]}`; unknown rule → 400 |
-| `POST` | `/api/lint/fix` | `rule`* (repeatable) | the safe repairs (resolve short edge targets, reindex stale chunks), bounded per call — loop while `remaining > 0`; a named gazetteer rule applies its repair too (`place-imported-point-area` bounded per call as well — loop while `pointAreasRemaining > 0`) |
-| `POST` | `/api/lint/markdown` | `FormatCheck{text, field = body\|summary\|notes, fix}` | `FormatReport` for Markdown not stored yet; with `fix`, `text` is the repaired text |
-| `GET` | `/api/queue/{list}` | `all` | `QueueListing{list, items, checks}` — open items of `acquire`\|`tasks`\|`log` (`all=true` adds done items and the file's prose blocks); on `acquire`, `checks[{item, checkedAt, outcome, reason, checks}]` = each item's last legal re-check (`closed`\|`fetched`\|`no-copy`\|`failed`) |
-| `POST` | `/api/queue/{list}` | `{text, topic?, status?, createdAt?, createdBy?{plugin, workflow, agentDefinition?, provider?, model?}, via?}` | append one item. Its `creator` is `createdBy` when given (plugin and workflow both; the agent's three names all or none — else a 400), otherwise the person through `via` (`cli` · `web` · `rest`, the default); its `actor` follows (`person` for a person's item, `agents` for a workflow's). Every item answers with `creator{kind, surface?, plugin?, workflow?, agent?, agentDefinition?, provider?, model?, job?, unreadable?}` and `actor` |
-| `PATCH` | `/api/queue/items/{id}` | `{status?, text?, topic?, reason?, actor?}` | selective edit; `status=done` stamps `done_at`; a blank `topic`/`reason` clears it, a blank `text` is a 400; `actor` (`person` · `agents`) hands a task to the agents or takes it back; 404 if unknown |
-| `DELETE` | `/api/queue/items/{id}` | — | remove one item, returning it |
-| `GET` | `/api/research/state` | `who` (`owner` · `agents`), `goal`, `kind` (`decision` · `acquisition` · `task` · `run`) | `State{totals{owner, agents}, items}`: every open decision, acquisition, task and paused run with who acts next. An acquisition carries its verdict (`Unchecked` · `Converting` · `Retrying` for the agents; `Stuck` · `ManualDownload` · `Borrow` · `NoFreeCopy` · `NoIdentifier` for the owner), last check and tries; a decision its approval and whether the autopilot decides it; a task its actor and creator; a paused run its cause and resume time. The totals count both sides of the kind asked for; an unknown `who` or `kind` is a 400 |
-| `GET` | `/api/research/state/acquisitions/{id}` | — | `History{item, text, verdict, attempts[{at, trigger, generation, outcome, answers[{fetcher, said, why}], oa?}]}`: one open acquisition item's kept attempts, newest first, with what each provider answered; 404 if it is not an open acquisition item |
-| `GET` | `/api/queue/{list}/export` | — | the list rendered as its `meta/<FILE>.md` |
-| `POST` | `/api/queue/{list}/import` | `{text, replace=true}` | parse a `meta/*.md` back into rows (idempotent) |
-| `POST` | `/api/queue/acquire/recheck` | `RecheckRequest{dryRun?, limit?, id?, by?, all?}` | `RecheckResult{dryRun, open, withDoi, due, allowance, closed, fetched, noCopy, failed, rows[{item, doi, action, detail, citekey}], note, job?}` — the acquisition list's legal re-check now: the open items the corpus holds with their text are closed; a few due ones (never checked, checked `acquire.recheck.every-days` ago, or under another fetcher generation) are tried through the legal chain only, into the metadata-only source when there is one; `limit` = at most this many tried (the day's cap and the shared allowance still hold), `id` = that item alone, due or not. `dryRun` lists what it would close and try and asks no fetcher. `all` = every open item that names a DOI, due or not, past `per-pass`, `per-day` and the shared allowance (not with `id` or `limit`). A pass of more than one item (not `id`, not a dry run) answers at once with `job` = a `JobInfo` of kind `acquire_recheck` (`detail.recheck{all, upTo, since, by, resumes?}`) and runs on: each check recorded as it goes, progress `120/453 items · 3 closed · 9 fetched · 98 no legal copy · 10 failed (…)` in `progress` (`GET /api/jobs/{id}`). One at a time: another while it runs → 409 naming it. A job stopped by a restart (`interrupted`) or the drain is resumed by the managers' tick (or by `all` again), skipping the items checked since it first started. Refused (a `note`) while the autopilot drains |
-| `GET` | `/api/export/goals` | — | every research goal as `meta/GOALS.md`: the tree (sub-goals nested), status, period/regions/tags, notes, links (articles and sources as `[[…]]`, searches, queue items with their done/open state), schedules and approved plan. Written by `queue export` / `export` beside the queue files; export only, `queue import` ignores it |
-| `GET` | `/acquire` · `/tasks` · `/log` | — | the web UI, which moves on to that list's page (`/research/acquire`, `/research/backlog`, `/research/activity/worklog`); the web UI's own pages (`/explore`, `/library…`, `/research…`, `/settings…`, `/place/<id>`, `/event/<id>`, `/run/<id>`, `/manager/<id>`, `/job/<id>`) are served the same page. Acquire and tasks items can be added, edited, deleted and ticked off there; an acquisition item can be fulfilled by **Upload…** (the upload form, filled in from the item; the upload form can also pick an item itself) or **Link existing source…**. Either ticks it off as `ingested as [[citekey]]`: a link at once, an upload when its OCR job succeeds. The worklog, newest date first, is added to only. Every change needs the API key when one is set |
-| `POST` | `/api/query` | `{sql}` | `QueryResult{columns, rows, rowCount, truncated, elapsedMs}`; a write is a 400 carrying Postgres's refusal, more than one statement a 403 |
-| `GET` | `/api/schema/tables` | — | the live `information_schema` shape (tables, views, columns) |
-| `GET` | `/api/agents/models` | — | `ModelsInfo` — each step role's chain, the model its next call would use, every allowance's use per window and when it frees (no call is made, no plan pool read: each pool as last recorded) |
-| `PUT` · `DELETE` | `/api/agents/models/{role}` | `{models: ["provider:model", …]}` (PUT) | `RoleChain` — the role's chain saved over `agents.roles.<role>` (works with agents off); DELETE goes back to config |
-| `PUT` | `/api/agents/allowances` | `{target, limits: ["500k tokens/5h", "5 usd/day", …], reservePct?}` | `AllowanceStatus{target, source, limits, reservePct, readable}` — one model's (`provider:model`) or provider's (`provider:*`) allowance, saved over `agents.allowances`; a limit that does not read is a 400 and nothing is saved |
-| `DELETE` | `/api/agents/allowances` | `target` | `{target, reset: Removed\|Unchanged}` — config's allowance (if any) applies again |
-| `POST` | `/api/agents/generate` | `{runtimes?: [claude-code\|codex\|opencode], out?}` | `GenerateResult{dir, runtimes, files, written, removed, definitions}` — writes the per-runtime agent trees ([design](https://github.com/histmersion/histmersion/blob/master/docs/research-agent-runtimes.md#22-the-generator)) on the SERVER's disk: under the runtimes directory, or `out`. Works with agents off |
-| `GET` | `/api/agents/quota` | — | `QuotaInfo{plans[], fallthrough[]}` — each subscription pool's windows (used, left, floor, reset, reading age and source), hold, verdict; the metered allowances; the roles whose chain may fall from a plan to a paid key. Every pool as last recorded: no reading is taken, the ChatGPT plan's app-server read included (a run, the scheduler's pass and schedule, and `POST /api/agents/quota/refresh` take them) |
-| `PUT` | `/api/agents/quota/{pool}` | `{hold?, floors?}` | `PoolStatus` — hold or release `claude-plan` / `chatgpt-plan`; save its floors (`""` = config's) |
-| `POST` | `/api/agents/quota/refresh` | `{pool?}` | `[{pool, outcome}]` — a fresh reading of one pool (or every pool) now, whatever its age, asked of the pool's runtime plugin (SPI generation 22's `AiRuntime.plan`): the ChatGPT plan through `codex app-server` (spends nothing), the Claude plan through one minimal `claude -p` turn on `probe-model` (spends a little of the plan; not with `refresh = off`); a pool whose runtime plugin is not registered is not read, nor one whose login is missing (asked first through SPI generation 23's `AiRuntime.login`: `claude auth status`, or a login in the runs' Codex home), and a failed read is recorded and counted in `refreshesToday` |
-| `PUT` | `/api/agents/quota/fallthrough/{role}` | `{fallthrough}` | `QuotaInfo` — may that role's chain fall from a plan below its floor to a paid key |
-| `POST` | `/api/agents/quota/claude` | `{source, rateLimits: [{kind, percentUsed, resetsAt}]}` | `GuardAnswer{allow, reason, resetsAt}` — not served yet in this build (M9 S7, with the run-token route) — the Claude quota-guard mod's report; a headless run's mod sends its RUN TOKEN, which this route (and only this route) accepts where writes otherwise need the API key |
-| `GET` | `/api/agents/doctor` | `offline` | `DoctorInfo{reach, providers[], checks[]}` — every AI provider plugin checked without spending anything: its own checks (`AiProvider.doctor`), each chained model's price and client, the free model listing and whether each chained model is in it (skipped with `offline=true`); a switched-off plugin is a warning, or a failure when a chain uses it; then each role with no model and the spending settings |
-| `POST` | `/api/agents/probe` | `{citekey, model?}` | `ProbeInfo{model, answer?, rawAnswer, matchesRecord, toolCalls, iterations, finish, usage, costUsd?, millis, problems, attempts}` — one live call on the probe role's chain (or `model`) offered one read tool (`get_source`) with a typed answer, asked again up to `agents.step.max-retries` times while the answer leaves its title or year empty, and checked against the record. Also the MCP tool `agent_probe` |
-| `POST` | `/api/agents/runs` | `{pipeline, target, model?, budgetUsd?, budgetTokens?, dryRun?, modelFor?[{role, model}]}` | `RunInfo` — the queued run; refused (400) when agents are off, a metered model is unpriced, a provider has no key, or a `modelFor` role is unknown, given twice or not used by the pipeline. `dryRun`: every read and model step runs, nothing is written to the corpus (`RunInfo.dryRun`; a resumed dry run stays one) |
-| `GET` | `/api/agents/runs` · `/api/agents/runs/{id}` | `status`, `pipeline`, `manager`, `goal`, `model`, `provider`, `origin`, `since`, `until`, `subject`, `limit`, `before`, `upTo` | `[RunInfo]` (filtered, paged and counted like `/api/jobs`): any of these states, pipelines, process managers (`review`, `seed:<goal>`), origins (`person\|scheduler\|run\|ingest\|manager`; a run that predates origins counts as `person`), models (`provider:model`, as a step reported it) or providers (`codex`, `claude-code`, …); one goal's; `subject` = text in its target. `X-Facet-Counts` carries the `pipeline`, `origin`, `manager`, `model` and `provider` counts (at most 40 values each, largest first) — a run counts once per model and provider it used · `RunDetail{run, steps, messages}` — steps are the checkpoints, with tokens and cost per attempt, the configured `model` and the `actualModel` the provider reported, and a dry run's skipped writes (`wouldWrite[{what, payload}]`) |
-| `GET` | `/api/agents/compare` | `id` (repeated, ≥ 2; one pipeline, one target) | `Comparison{pipeline, target, runs[], steps[{name, runs[{models, actual, billing, usage, costUsd, seconds, attempts, failures}]}], enrich[], review[], overlaps[], notes[]}` — enrich-source: findings, quote check, places, dated findings, period, summary/notes length, claims only one run made; review-article: verdict, rounds, round 1 per reviewer and kind, shared major findings |
-| `GET` | `/api/agents/approvals` | `state` (`open` by default, `approved\|rejected\|failed\|all`), `kind`, `subject`, `goal`, `decidedBy`, `limit`, `before`, `upTo` | `[ApprovalInfo]` (filtered, paged and counted like `/api/jobs`; cursors are approval ids): `kind` = any of `status-change\|edge\|goal-plan\|article-publish\|article-filter\|article-plan\|hint-effect`; `subject` = text in what it is about (a goal or article slug, a manager, either citekey of an edge, the goal or manager of the run that proposed it); `goal` = one goal's (its plan, or proposed by a run for it); `decidedBy` = `person\|autopilot\|auto` (`autopilot`: the checked auto approvals, whose note starts `autopilot:`; `auto`: applied when proposed by an `agents.approvals.*` mode of `auto`). `X-Facet-Counts` carries the `kind` and `decidedBy` counts |
-| `POST` | `/api/agents/runs/{id}/{pause\|resume\|cancel}` | `budgetUsd`, `budgetTokens` (resume) | `RunInfo`; 409 when the run is in the wrong state |
-| `GET` · `POST` | `/api/agents/managers` | — · `ManagerCreate{kind, goal?, config?, paused?, cron?}` | `[ManagerInfo{id, kind, goal, state, pauseRuns, config, effective, statusNote, cron, nextTickAt, counts, inFlight, lastEvent, spentTodayUsd, tokensToday, backlog, backlogDays}]` · the new manager: `review` (id `review`) and `enrich` (id `enrich`) library-wide, `seed` with its `goal` (id `seed:<goal>`, starting with a propose-articles item), `watch` with its `goal` (id `watch:<goal>`, cron `agents.managers.watch.cron` unless given, one item per sweep); created **paused**. `spentTodayUsd` = its runs' metered spend this UTC day (a plan-billed call costs 0 USD), `tokensToday` every call's tokens; a watcher's `backlog` = the legal open-access works waiting in its ingest backlog (`oa-ingest` items) and `backlogDays` the days they take to drain at the current allowance (0 = today, absent = they do not drain) |
-| `GET` · `PUT` · `DELETE` | `/api/agents/managers/{id}` | — · `ManagerUpdate{config?, cron?}` · — | `ManagerDetail{manager, current[ManagerItem], hints, events}` · `ManagerInfo` (the config is replaced as given; an absent key is the server's `agents.managers.<kind>.*`; `cron` five fields in UTC or `@daily`…, `""` clears it, never more often than `agents.scheduler.min-interval-minutes`; the enrich manager has none) · `Removed` (its runs in flight are cancelled) |
-| `POST` | `/api/agents/managers/{id}/{pause\|resume\|stop}` | `runs` (pause: its runs in flight too) | `ManagerInfo` — pause starts no new run; resume also resumes the runs it paused; stop cancels its runs in flight and its open items |
-| `GET` · `POST` | `/api/agents/managers/{id}/items` | `status`, `offset`, `limit` · `EnqueueRequest{kind, target, priority?}` | `ItemPage{items[ManagerItem], total, offset, limit}` (the most urgent first, each with its run) · `ManagerItem` (a settled one is re-opened) |
-| `PATCH` | `/api/agents/managers/{id}/items/{item}` | `ItemPatch{action: hold\|release\|priority\|skip\|reopen, priority?, until?, untilSource?, reason?}` (`item` = id or target) | `ManagerItem`; 409 in the wrong state |
-| `GET` · `POST` · `DELETE` | `/api/agents/managers/{id}/hints` · `…/hints/{hint}` | `all` · `HintAdd{text, item?, once?, effect?{action: prioritise\|hold\|skip\|config, targets, tag, topic, goal, until, untilSource, priority, config}, propose?, suggest?}` | `[ManagerHint{…, proposal, proposed}]` · `ManagerHint` (a person's effect applied at once; with `propose` — a model's — it becomes a `hint-effect` approval, applied only when a person approves it, and `config` is allowed only so; `suggest` starts a `hint-effect` run whose model proposes the action the same way; its text reaches the next runs' fixer and skeptic) · `Removed` (retired) |
-| `GET` | `/api/agents/managers/{id}/events` | `before`, `limit` | `EventPage{events[ManagerEvent], before}` — newest first |
-| `POST` | `/api/agents/enqueue` | `EnqueueRequest{kind: review\|extend\|enrich\|seed, target, priority?}` | `EnqueueResult{managerId, items[ManagerItem], skipped}` — a page button: `review`/`extend` an article (the review manager; extend = compile its filter's new sources, then review), `enrich` a source or the unenriched sources an article cites or a goal links (the enrich manager), `seed` a goal (its seeding manager proposes its next articles); a missing manager is created paused; priority 10 by default |
-| `GET` · `POST` | `/api/agents/autopilot` | — · `AutopilotSet{on, by?}` | `AutopilotStatus{on, since, by, agentsEnabled, managersEnabled, approvals[{kind, mode, cap}], ingestedToday, ingestCap, maxConcurrentRuns, lastBackup, lastLint, library[ManagerBrief], goals[GoalProgress{slug, title, status, parent, managers, sources, articles, openApprovals, lastActivity, doneLast7, open, etaDays}], changes, backlog, backlogDays, acquireRecheck}` — the autopilot (docs/research-process-managers.md "As built: the autopilot"): on, every unfinished goal gets an active seeding manager (a plan-goal item first when it has no plan) and a watcher with legal open-access auto-ingest, the goal statuses move from the facts, and a backup and the safe lint repairs run on their cadence; off pauses the seeding managers and watchers it runs (on again resumes exactly those). Idempotent; `changes` = what the switch just did; `backlog` / `backlogDays` = the watchers' ingest backlog and the days to drain it at the current allowance; `ingestedToday` counts the acquisition list's re-check's finds too, and `acquireRecheck{enabled, withDoi, due, triedToday, perDay, fetchedToday, closedWeek, fetchedWeek, everyDays, nextPass, note}` is the re-check's status line |
-| `GET` · `POST` | `/api/agents/autopilot/focus` | — · `FocusSet{action: pin\|unpin\|priority\|max, goal?, value?, by?}` | `FocusInfo{on, max, maxFrom: config\|person, active[FocusGoal{slug, title, status, stage, why, pinned, priority, since, doing, open, doneLast7, etaDays}], queue[FocusGoal], queued, waiting[{slug, code: children\|person\|held\|stuck\|idle\|plans, why, pinned}], held, note, changes}` — the autopilot's focus (docs/research-process-managers.md "As built: the focus"): at most `max` goals are active for model work, the others' model-using items held with the reason `focus`. GET answers what the next managers' tick decides (readable with the autopilot off: what it would focus on); POST pins or unpins a goal, sets its priority, or the cap (`max`; no `value`: back to `agents.autopilot.max-active-goals`); `stage` = reviewing · compiling · ready · gathering. `AutopilotStatus` carries the same as `focus` |
-| `GET` · `POST` | `/api/agents/scheduler` | `limit` · `SchedulerSet{strategy: type-balanced\|goal-first\|default, by?}` | `SchedulerStatus{strategy, strategyFrom: config\|person, strategies[{name, describe}], at, dry, maxRuns, occupied, pools[{pool, used, cap}], types[{jobType, label, weight, priority, recent, waiting}], started[{item, manager, kind, jobType, target, goal, why}], waiting[{item, manager, kind, jobType, target, goal, priority, waitedMinutes, code, why, behind[], position}], waitingTotal, forPerson, stop, settings[], changes}` — the central scheduler (docs/research-goal-advancement.md "As built"): the last pass (or a `dry` one: what a pass would start now, from the plan pools as last recorded — a dry pass reads none), the first `limit` waiting items (default 50) with why each waits (`code` capacity · pool · manager-cap · blocked · busy · drain) and what it waits behind; `forPerson` = items waiting for a person, which hold no place. POST switches the strategy live (kept in the database) |
-| `GET` | `/api/agents/scheduler/why/{item}` | — | `WhyInfo{item, manager, kind, target, status, code, why, behind[], position, run, approval}` — one manager item by id, or the newest open item on a target: waiting (behind what, its place), running, waiting for a person (`code` person, the approval), held, paused, not due, settled. 404 for none |
-| `GET` | `/api/agents/stalls` | `days` | `StallReport{days, at, goals, stalled[{slug, title, status, lastProgress, idleDays, code, why, action}], byReason[{code, count}]}` — every unfinished goal with no progress in `days` days (default `agents.autopilot.stall-days`), the one reason it stands still (drain · person · held · paused · budget · quota · queue · blocked · running · failed · no-candidates · idle) and the command that unblocks it |
-| `POST` | `/api/agents/autopilot/drain` | `DrainSet{on, by?}` | `AutopilotStatus` (with `drain{since, by, drained, drainedAt, inFlight}`) — drain: the scheduler admits nothing new, the tick decides no approval by code and drains no ingest backlog, while the runs in flight finish; `drained` once none is queued or running (safe to stop the server). `on: false` (or turning the autopilot on) lifts it |
-| `GET` | `/api/agents/approvals/digest` | — | `Digest{at, total, kinds[{kind, count, oldest, decidedBy: person\|checked, subjects[{subject, count}], ids[]}], heldForPerson, lastWritten}` — everything waiting for a person, by kind (also one worklog line a UTC day after `agents.autopilot.digest-hour`) |
-| `POST` | `/api/agents/approvals/decide` | `BulkDecide{decision: approve\|reject, kind?, subject?, ids?, note?, dryRun?, limit?, by?}` | `BulkResult{decision, dryRun, matched, decided[], failed[{id, error}], left}` — every OPEN approval that matches (they narrow together; one is required), oldest first, each through the single decision; a refused one does not stop the rest |
-| `POST` | `/api/agents/autopilot/repair-acquire` | `RepairRequest{dryRun?, by?}` | `RepairResult{dryRun, moved, removed, kept, untouched, rows[{item, doi, goals, watcher, action, detail, backlogItem}], backlog, backlogDays}` — the one-shot repair of the acquisition list: every OPEN acquisition item a watcher's sweep created (found by structure — the sweep run that ranked the DOI, the time its `queue` step ran, the goal link it made) for a work the ranking marked open access moves into that watcher's ingest backlog and leaves the list (`move`; its goal links go with it), one the corpus has meanwhile leaves it (`remove`), the others stay (`keep`, with why). A person's items, a plan's and a currency check's are never touched (`untouched`). `dryRun` changes nothing |
-| `GET` | `/api/places` | `q`, `asOf`, `limit` | `[PlaceHit]` — gazetteer search by name/label, valid at `asOf` (the **time rule**, below); each row says how much of its period the source states (`dating`: `stated`, `end-only` — start unknown, matched only in `places.sources.open-start-window-years` before the end — or `unknown`) and who brought it in (`importSource`) |
-| `GET` | `/api/places/{id}` | `asOf`, `counts` | `PlaceDetail` — geometry as **GeoJSON text**, parents/children as of `asOf` (404 if unknown; an old id of a renamed place answers with the place under its id now); `counts=true` adds `counts{sources, findings, articles, events}` — what `place=<id>` selects (the map's hover card) — and `media[MediaThumb]`, the place's pictures from outside providers, best first, with their credit and licence — its own and its equivalents' (the same Wikidata item, an old id merged into it, another gazetteer's point of the same name within `media.same-site-km`); `hasBoundary` (a polygon — a region or polity without one is drawn as a label, "point only — boundary not yet available"), `descriptions[{text, lang, source}]` (Wikidata's description, English first) |
-| `GET` | `/api/places/geo` | `kind`, `asOf`, `limit`, `from`, `to`, `pick` | a GeoJSON `FeatureCollection` for the map: places of `kind` with a shape, valid at `asOf` (the time rule) — or, with `from`/`to`, read as `pick` says: `mid` (default), `start`, `end` (a snapshot at that year) or `earliest`/`latest` (every state alive at any time in the range, one shape each: its earliest or latest version there; versions grouped by normalised label; docs/map-layers.md); an area's geometry is its stored web outline (simplified to a hundredth of its size, at most 0.02°, V090); `limit` is capped by `places.geo-max-limit`; each feature's `properties` carry `id, label, kind, periodStart, periodEnd, dating, hasBoundary` and `basis` — why a view at a time shows it (`dated`, `timeless`, `modern`, `findings`; `findings` is drawn dashed, "dated by its findings") |
-| `GET` | `/api/tiles/{layer}/{z}/{x}/{y}` | the shared filter (its `from`/`to` the span), `kind`, `tier`, `historicity`, `context`, `text`, `placeId` (events), `siteType` (sites), `kind`, `provider`, `license` (pictures); `If-None-Match` | a Mapbox vector tile (`application/vnd.mapbox-vector-tile`) of `sites`, `events` or `media` — one layer of that name, Web Mercator tiles of 512 px: EVERY item whose dates overlap the span (sites by the time rule, events as `/api/events/geo` selects them, pictures as `/api/media-geo`), never a limit. A tile shallower than `ui.map-tiles.max-zoom` holding more than `ui.map-tiles.max-points` items counts them by cells of `ui.map-tiles.cell-px`: a cell of several is one feature with `k` (its key), `n` (the count), `lo`/`hi` (the least and greatest middle of their dated spans) and `w`, `s`, `e`, `nn` (their box); every other feature is one item with `k` and its record's fields (`SiteTile`, `EventGeo` without `outline`, `MediaGeoHit`); every feature carries `z`, its tile's zoom. `ETag` is the version of what the layer reads (V105's `map_changes`): `Cache-Control: no-cache`, 304 while it is unchanged. 400 for an unknown layer or a tile outside the grid. A web map feed: no MCP tool, no CLI command |
-| `GET` | `/api/places/{id}/children` | `asOf` | `[PlaceSummary]` — with `asOf`, only the children the time rule shows |
-| `GET` | `/api/places/{id}/tree` | `asOf`, `depth` | `[PlaceTreeRow]` — the subtree, depth-tagged (the indented list MCP prints); with `asOf`, the time rule decides each node |
-
 Tile requests accept `undated=true` to include sites or events whose dates are unknown.
 The ETag identifies the canonical request and the versions of the layer's inputs; two
 requests can return the same bytes with different tags. `If-None-Match` accepts weak
@@ -616,32 +462,6 @@ curated region, an undated Pleiades site, a Natural Earth country — only when 
 dated within the window is attached to it (`findings`; its card says "dated by its findings"). Without
 `asOf` nothing is filtered. The map across all time draws no present-day place, and an undated
 GeoNames/Wikidata place is on no time-sliced map.
-| `GET` | `/api/places/names` | `place` | `[ManualPlaceName{placeId, label, name, lang}]` — the names added by hand (every place's, or one's) |
-| `POST` | `/api/places/{id}/names` | `{"name": …, "lang": …}` | `PlaceNameChanged` — a further name, stored as **manual**: an import replaces a place's other names but never these, so a re-seed keeps them |
-| `POST` | `/api/places/{id}/names/remove` | `{"name": …, "lang": …}` | `PlaceNameChanged` — only a name added by hand (a seed name is refused) |
-| `GET` | `/api/places/overrides` | `place` | `[PlaceOverride{placeId, label, kind, periodStart, periodEnd, periodSet, reason, sourceKind, sourcePeriodStart, sourcePeriodEnd, updatedAt}]` — the kinds and periods set by hand, with what each source says |
-| `POST` | `/api/places/{id}/override` | `PlaceOverrideSet{kind?, periodStart?, periodEnd?, reason?, reset}` | `PlaceOverrideChanged` — a kind and/or period set by hand over the source's (one side of the period alone changes that side); the database applies it over every later import (V080), and the place's findings are matched again at once; `reset` restores the source's |
-| `POST` | `/api/places/{id}/merge` | `{"into": …, "reason": …}` | `PlaceGone` — the place is `into`: findings, links, children, events, attestations and asset links move, it is deleted, its id resolves to `into`; no seed import re-creates it |
-| `POST` | `/api/places/{id}/remove` | `{"reason": …}` | `PlaceGone` — delete a place nothing refers to (refused while an event, attestation, asset link, child, hand-added name or a finding with no other place does); no seed import re-creates it |
-| `POST` | `/api/places` | `PlaceAdd{label, kind, lon, lat, source, id?, names[], lang?, periodStart?, periodEnd?}` | `PlaceSummary` — a point place of this collection's own (`dataset = local`, id `local_<label>` by default); `source` is required; refused when the id is taken |
-| `POST` | `/api/places/import` | `kind`, `dataset` (`local` — the default: this collection's own, carried in a bundle — or `seed`) + an **LPF or GeoJSON FeatureCollection** body | upsert; `{places, names, relations, failed}`; 400 when the body is not one |
-| `POST` | `/api/places/rebuild` | — | re-materialise `finding_places`; `{links, byGeometry, byName, located, unlocated, places}` |
-| `GET` | `/api/acquire/discover` | `q`, `since`, `sort`, `limit`, `notInDb` | `DiscoverResult` — OpenAlex search, hits marked `inDb` |
-| `GET` | `/api/acquire/meta` | `id` (DOI) | `WorkRef` — normalised metadata (OpenAlex, Crossref fallback) |
-| `GET` | `/api/acquire/wikirefs` | `url` | `WikirefsResult` — the DOIs a Wikipedia article cites |
-| `POST` | `/api/acquire/refs` | `{id, apply}` | `RefsResult`; `apply` writes `references` edges |
-| `POST` | `/api/acquire/assess` | `{id, apply, forceStatus}` | `Assessment`; `apply` patches `status` |
-| `GET` | `/api/acquire/retractions` | — | `RetractionsUpdate` — the Retraction Watch mirror's rows and refresh |
-| `POST` | `/api/acquire/retractions` | — | `RetractionsUpdate` — start refreshing the Retraction Watch mirror |
-| `POST` | `/api/acquire/followups` | `{id, since, limit, apply}` | `FollowupsResult` with a proposed edge kind per citing paper |
-| `POST` | `/api/acquire/ingest` | `{id, citekey?, arxiv?, refetch?, legalOnly?}` | `IngestReport` — metadata → OA PDF → job → edges → assessment; `legalOnly` (default `true`) asks the legal chain alone (never a fetcher the config marks unauthorised, whatever `acquire.allow-unauthorised` says); `false` is a person's explicit choice to ask them too, and is otherwise the same |
-| `GET` | `/api/acquire/archive/search` · `/info` | `q`/`id` | archive.org items and their downloadable files |
-| `POST` | `/api/acquire/archive/import` | `{id, citekey?, format?}` | `IngestReport`; lending-only items are refused |
-| `GET` | `/api/acquire/calibre/gaps` | `limit` | `CalibreGaps` — sources not in Calibre yet, each with `storedOriginal`; `histmersion calibre gaps` counts only those with an original to push |
-| `POST` | `/api/acquire/calibre/pushed` | `{citekey, calibreId}` | record a host-side Calibre push |
-| `GET` | `/source/{citekey}` | `full`, `fragment`, `q` | the article page (HTML); `q` highlights matches, figures render as lazy `<img>` with a click-to-zoom lightbox. An old (renamed) citekey answers **301** to the current one |
-| `GET` | `/article/{slug}` | `fragment`, `q` | the compiled article page (HTML): `[[citekey]]` → `/source/…`, `[[slug]]` → `/article/…`, plus backlinks and a "Sources cited" footer |
-| `POST` | `/mcp` | JSON-RPC | the MCP tool surface |
 
 **Who creates a record** (ADR 0029): every write body whose endpoint creates a record — a source's put and patch, an
 article's, an ingest, a goal, a place, an event, an attestation, an asset link, a run, a manager, an approval's
@@ -701,249 +521,280 @@ while `corpus.dir` is empty every seed is refused (503, "histmersion.corpus.dir 
 
 ## Every endpoint
 
-The index of [`Api.all`](https://github.com/histmersion/histmersion/blob/master/modules/api/src/main/scala/com/histmersion/api/Api.scala) — generated,
-so it lists every endpoint the server defines even where the table above has no row of its own yet.
+The index is generated from the same declared catalogues as the server's OpenAPI projection.
+Regenerate it with `bash tools/gen-reference-docs.sh`; `--check` rejects stale pages.
 
-<!-- BEGIN API INDEX (generated by `just api-docs` — do not edit by hand) -->
-283 endpoints on 237 paths:
+<!-- BEGIN API INDEX (generated by tools/gen-reference-docs.sh — do not edit by hand) -->
 
-| methods | path |
-|---|---|
-| `GET` | `/api/about` |
-| `POST` | `/api/acquire/archive/import` |
-| `GET` | `/api/acquire/archive/info` |
-| `GET` | `/api/acquire/archive/search` |
-| `POST` | `/api/acquire/assess` |
-| `GET` | `/api/acquire/calibre/gaps` |
-| `GET` | `/api/acquire/calibre/meta` |
-| `POST` | `/api/acquire/calibre/pushed` |
-| `GET` | `/api/acquire/candidates` |
-| `POST` | `/api/acquire/candidates/mark` |
-| `POST` | `/api/acquire/candidates/sweep` |
-| `GET` | `/api/acquire/discover` |
-| `POST` | `/api/acquire/followups` |
-| `POST` | `/api/acquire/ingest` |
-| `GET` | `/api/acquire/meta` |
-| `POST` | `/api/acquire/refs` |
-| `GET` · `POST` | `/api/acquire/retractions` |
-| `GET` | `/api/acquire/wikirefs` |
-| `GET` | `/api/activity` |
-| `GET` | `/api/agent-state` |
-| `GET` · `PUT` · `DELETE` | `/api/agent-state/{key}` |
-| `PUT` · `DELETE` | `/api/agents/allowances` |
-| `GET` | `/api/agents/approvals` |
-| `POST` | `/api/agents/approvals/decide` |
-| `GET` | `/api/agents/approvals/digest` |
-| `POST` | `/api/agents/approvals/{id}/{decision}` |
-| `GET` · `POST` | `/api/agents/autopilot` |
-| `POST` | `/api/agents/autopilot/drain` |
-| `GET` · `POST` | `/api/agents/autopilot/focus` |
-| `POST` | `/api/agents/autopilot/mode` |
-| `POST` | `/api/agents/autopilot/repair-acquire` |
-| `GET` | `/api/agents/compare` |
-| `GET` | `/api/agents/doctor` |
-| `POST` | `/api/agents/enqueue` |
-| `POST` | `/api/agents/generate` |
-| `GET` · `POST` | `/api/agents/managers` |
-| `GET` · `PUT` · `DELETE` | `/api/agents/managers/{id}` |
-| `GET` | `/api/agents/managers/{id}/events` |
-| `GET` · `POST` | `/api/agents/managers/{id}/hints` |
-| `DELETE` | `/api/agents/managers/{id}/hints/{hint}` |
-| `GET` · `POST` | `/api/agents/managers/{id}/items` |
-| `PATCH` | `/api/agents/managers/{id}/items/{item}` |
-| `POST` | `/api/agents/managers/{id}/{action}` |
-| `GET` | `/api/agents/models` |
-| `PUT` · `DELETE` | `/api/agents/models/{role}` |
-| `POST` | `/api/agents/probe` |
-| `GET` | `/api/agents/quota` |
-| `POST` | `/api/agents/quota/claude` |
-| `PUT` | `/api/agents/quota/fallthrough/{role}` |
-| `POST` | `/api/agents/quota/refresh` |
-| `PUT` | `/api/agents/quota/{pool}` |
-| `GET` · `POST` | `/api/agents/runs` |
-| `GET` | `/api/agents/runs/{id}` |
-| `POST` | `/api/agents/runs/{id}/{action}` |
-| `GET` · `POST` | `/api/agents/scheduler` |
-| `GET` | `/api/agents/scheduler/why/{item}` |
-| `GET` | `/api/agents/schedules` |
-| `GET` | `/api/agents/stalls` |
-| `GET` | `/api/aggregate` |
-| `GET` | `/api/article-slugs` |
-| `GET` | `/api/articles` |
-| `POST` | `/api/articles/import` |
-| `GET` · `PUT` · `PATCH` · `DELETE` | `/api/articles/{slug}` |
-| `POST` | `/api/articles/{slug}/check` |
-| `GET` | `/api/articles/{slug}/coverage` |
-| `GET` | `/api/articles/{slug}/export` |
-| `GET` | `/api/articles/{slug}/lint` |
-| `POST` | `/api/articles/{slug}/lint/fix` |
-| `POST` | `/api/articles/{slug}/rename` |
-| `GET` | `/api/articles/{slug}/review` |
-| `GET` | `/api/articles/{slug}/versions` |
-| `GET` | `/api/articles/{slug}/versions/{versionId}` |
-| `GET` · `POST` | `/api/asset-links` |
-| `DELETE` | `/api/asset-links/{id}` |
-| `GET` · `POST` | `/api/attestations` |
-| `GET` · `PATCH` · `DELETE` | `/api/attestations/{id}` |
-| `POST` | `/api/backup` |
-| `GET` | `/api/backup/status` |
-| `GET` | `/api/backups` |
-| `GET` | `/api/backups/{file}` |
-| `GET` · `DELETE` | `/api/basemap` |
-| `POST` | `/api/basemap/fetch` |
-| `GET` | `/api/basemap/{layer}/{z}/{x}/{y}` |
-| `GET` · `POST` | `/api/bookmarks` |
-| `PATCH` · `DELETE` | `/api/bookmarks/{id}` |
-| `GET` | `/api/bundle` |
-| `POST` | `/api/bundle/import` |
-| `POST` | `/api/bundle/upload` |
-| `POST` | `/api/bundle/verify` |
-| `GET` | `/api/citekeys` |
-| `GET` | `/api/collections` |
-| `GET` | `/api/collections/{name}` |
-| `GET` | `/api/collections/{name}/audit` |
-| `GET` | `/api/collections/{name}/gaps` |
-| `POST` | `/api/collections/{name}/import` |
-| `POST` | `/api/collections/{name}/link` |
-| `POST` | `/api/collections/{name}/push` |
-| `GET` | `/api/collections/{name}/search` |
-| `POST` | `/api/collections/{name}/set` |
-| `POST` | `/api/collections/{name}/sync` |
-| `POST` | `/api/collections/{name}/update` |
-| `POST` | `/api/collections/{name}/update-all` |
-| `GET` | `/api/config` |
-| `POST` | `/api/config/reload` |
-| `GET` | `/api/contradictions` |
-| `POST` | `/api/edges/resolve` |
-| `GET` | `/api/events` |
-| `POST` | `/api/events/candidates` |
-| `GET` | `/api/events/catalogues` |
-| `GET` | `/api/events/corrections` |
-| `GET` | `/api/events/geo` |
-| `POST` | `/api/events/import` |
-| `GET` | `/api/events/leads` |
-| `POST` | `/api/events/rederive` |
-| `GET` · `PUT` · `PATCH` · `DELETE` | `/api/events/{id}` |
-| `GET` · `POST` | `/api/events/{id}/links` |
-| `POST` | `/api/events/{id}/rename` |
-| `GET` | `/api/export/goals` |
-| `GET` | `/api/facets` |
-| `GET` | `/api/findings` |
-| `GET` | `/api/findings/page` |
-| `GET` | `/api/goals` |
-| `POST` | `/api/goals/areas` |
-| `GET` · `PUT` · `PATCH` · `DELETE` | `/api/goals/{slug}` |
-| `POST` · `DELETE` | `/api/goals/{slug}/links` |
-| `POST` | `/api/goals/{slug}/rename` |
-| `PUT` · `DELETE` | `/api/goals/{slug}/schedules/{kind}` |
-| `GET` | `/api/goals/{slug}/view` |
-| `GET` | `/api/graph/{citekey}` |
-| `GET` | `/api/health` |
-| `POST` | `/api/ingest` |
-| `POST` | `/api/init` |
-| `GET` · `PUT` | `/api/instance` |
-| `GET` | `/api/jobs` |
-| `GET` | `/api/jobs/{id}` |
-| `POST` | `/api/jobs/{id}/{action}` |
-| `GET` | `/api/lint` |
-| `POST` | `/api/lint/fix` |
-| `POST` | `/api/lint/markdown` |
-| `GET` | `/api/log` |
-| `POST` | `/api/maintenance/vacuum` |
-| `GET` | `/api/media` |
-| `GET` | `/api/media-geo` |
-| `POST` | `/api/media/covers` |
-| `POST` | `/api/media/covers/job` |
-| `GET` | `/api/media/facets` |
-| `POST` | `/api/media/fill-licences` |
-| `POST` | `/api/media/import` |
-| `POST` | `/api/media/import/job` |
-| `GET` | `/api/media/providers` |
-| `PUT` | `/api/media/sources/{citekey}/cover` |
-| `GET` | `/api/media/{uid}` |
-| `POST` | `/api/merge/apply` |
-| `GET` | `/api/merge/apply/{job}` |
-| `POST` | `/api/merge/import` |
-| `POST` | `/api/merge/plan` |
-| `POST` | `/api/merge/resolutions` |
-| `GET` · `PUT` | `/api/merge/sessions/{bundle}` |
-| `GET` | `/api/merges` |
-| `GET` | `/api/merges/ledger` |
-| `GET` | `/api/merges/{id}` |
-| `GET` | `/api/neighbors/{citekey}` |
-| `GET` · `POST` | `/api/notes` |
-| `GET` · `PATCH` · `DELETE` | `/api/notes/{id}` |
-| `GET` | `/api/periods` |
-| `POST` | `/api/periods/fetch` |
-| `POST` | `/api/periods/import` |
-| `POST` | `/api/periods/seed` |
-| `GET` | `/api/periods/{id}` |
-| `GET` · `POST` | `/api/places` |
-| `POST` | `/api/places/build-hierarchy` |
-| `POST` | `/api/places/fetch` |
-| `GET` | `/api/places/geo` |
-| `POST` | `/api/places/import` |
-| `POST` | `/api/places/load` |
-| `GET` | `/api/places/names` |
-| `GET` | `/api/places/overrides` |
-| `POST` | `/api/places/rebuild` |
-| `GET` | `/api/places/sources` |
-| `GET` | `/api/places/{id}` |
-| `GET` | `/api/places/{id}/children` |
-| `GET` | `/api/places/{id}/footprints` |
-| `GET` | `/api/places/{id}/links` |
-| `POST` | `/api/places/{id}/merge` |
-| `POST` | `/api/places/{id}/names` |
-| `POST` | `/api/places/{id}/names/remove` |
-| `POST` | `/api/places/{id}/override` |
-| `POST` | `/api/places/{id}/remove` |
-| `POST` | `/api/places/{id}/rename` |
-| `GET` | `/api/places/{id}/tree` |
-| `GET` | `/api/problems/{id}` |
-| `POST` | `/api/query` |
-| `POST` | `/api/queue/acquire/recheck` |
-| `PATCH` · `DELETE` | `/api/queue/items/{id}` |
-| `GET` · `POST` | `/api/queue/{list}` |
-| `GET` | `/api/queue/{list}/export` |
-| `POST` | `/api/queue/{list}/import` |
-| `GET` · `PUT` | `/api/reading` |
-| `POST` | `/api/reading/opened` |
-| `GET` | `/api/reading/unread` |
-| `POST` | `/api/reindex` |
-| `GET` | `/api/research/state` |
-| `GET` | `/api/research/state/acquisitions/{id}` |
-| `GET` | `/api/resolve/{id}` |
-| `POST` | `/api/restore` |
-| `GET` | `/api/schema/tables` |
-| `GET` | `/api/search` |
-| `POST` | `/api/seed` |
-| `POST` | `/api/server/restart` |
-| `GET` · `POST` | `/api/settings` |
-| `POST` | `/api/site-types/refine` |
-| `GET` | `/api/source-aliases` |
-| `GET` | `/api/sources` |
-| `POST` | `/api/sources/import` |
-| `GET` · `PUT` · `PATCH` | `/api/sources/{citekey}` |
-| `GET` | `/api/sources/{citekey}/articles` |
-| `GET` · `POST` | `/api/sources/{citekey}/assets` |
-| `PATCH` | `/api/sources/{citekey}/assets/{name}` |
-| `GET` | `/api/sources/{citekey}/assets/{name}/detail` |
-| `POST` | `/api/sources/{citekey}/delete` |
-| `GET` | `/api/sources/{citekey}/export` |
-| `GET` | `/api/sources/{citekey}/lint` |
-| `POST` | `/api/sources/{citekey}/lint/fix` |
-| `GET` | `/api/sources/{citekey}/original` |
-| `GET` | `/api/sources/{citekey}/passages` |
-| `POST` | `/api/sources/{citekey}/rename` |
-| `POST` | `/api/sources/{citekey}/reocr` |
-| `GET` | `/api/sources/{citekey}/view` |
-| `GET` | `/api/tiles/{layer}/{z}/{x}/{y}` |
-| `GET` | `/api/ui/counters` |
-| `POST` | `/api/ui/seen/{board}` |
-| `GET` | `/api/version` |
-| `GET` | `/iiif/{citekey}/{name}/info.json` |
-| `GET` | `/iiif/{citekey}/{name}/{region}/{size}/{rotation}/{filename}` |
-| `GET` | `/media/{uid}/file` |
-| `GET` | `/media/{uid}/thumb` |
-| `GET` | `/source/{citekey}/assets/{name}` |
+[Download the OpenAPI description](openapi.json). The index uses the same endpoints as the server.
+
+| operation | method | path | permission | description |
+| --- | --- | --- | --- | --- |
+| <code>about</code> | <code>GET</code> | <code>/api/about</code> | <code>instance.read</code> | the server's build, health, jobs, corpus counts, storage and configuration file, with what went wrong |
+| <code>archive&#95;import</code> | <code>POST</code> | <code>/api/acquire/archive/import</code> | <code>library.write</code> | import a public archive.org item; lending-only items are refused |
+| <code>archive&#95;info</code> | <code>GET</code> | <code>/api/acquire/archive/info</code> | <code>library.read</code> | archive.org metadata and downloadable formats |
+| <code>archive&#95;search</code> | <code>GET</code> | <code>/api/acquire/archive/search</code> | <code>library.read</code> | search archive.org's public texts and lending catalogue |
+| <code>assess</code> | <code>POST</code> | <code>/api/acquire/assess</code> | <code>library.write</code> | a paper's retraction, correction and impact verdict, recorded for a stored source |
+| <code>calibre&#95;audit&#95;local</code> | <code>POST</code> | <code>/api/acquire/calibre/audit</code> | <code>library.read</code> | audit corpus links against a CLI-side collection snapshot |
+| <code>calibre&#95;gaps</code> | <code>GET</code> | <code>/api/acquire/calibre/gaps</code> | <code>library.read</code> | unlinked records for a CLI-side collection provider |
+| <code>calibre&#95;meta</code> | <code>GET</code> | <code>/api/acquire/calibre/meta</code> | <code>library.read</code> | source metadata for a CLI-side collection provider |
+| <code>calibre&#95;pushed</code> | <code>POST</code> | <code>/api/acquire/calibre/pushed</code> | <code>library.write</code> | record the id a CLI-side provider added to Calibre |
+| <code>calibre&#95;receive</code> | <code>POST</code> | <code>/api/acquire/calibre/receive</code> | <code>library.write</code> | import metadata supplied by a CLI-side collection provider |
+| <code>candidates</code> | <code>GET</code> | <code>/api/acquire/candidates</code> | <code>library.read</code> | a goal's or every goal's candidates in one state |
+| <code>candidates&#95;mark</code> | <code>POST</code> | <code>/api/acquire/candidates/mark</code> | <code>library.write</code> | mark candidates new, seen, queued or dismissed |
+| <code>candidates&#95;sweep</code> | <code>POST</code> | <code>/api/acquire/candidates/sweep</code> | <code>library.write</code> | sweep a goal's saved queries, citations and authors for new source candidates |
+| <code>candidate&#95;watches</code> | <code>GET</code> | <code>/api/acquire/candidates/watches</code> | <code>library.read</code> | the saved watermarks and last results for a goal's watches |
+| <code>discover</code> | <code>GET</code> | <code>/api/acquire/discover</code> | <code>library.read</code> | search OpenAlex (Crossref if it fails) for literature to ingest |
+| <code>followups</code> | <code>POST</code> | <code>/api/acquire/followups</code> | <code>library.write</code> | the papers citing one, with intents and a proposed edge kind |
+| <code>acquire&#95;ingest</code> | <code>POST</code> | <code>/api/acquire/ingest</code> | <code>library.write</code> | ingest a work by DOI, arXiv id or citekey: its metadata, a legal copy queued for OCR, edges, assessment |
+| <code>ingest&#95;doi</code> | <code>POST</code> | <code>/api/acquire/ingest/agent</code> | <code>library.write</code> | ingest a work by DOI or arXiv id through the legal open-access chain, as an agent may |
+| <code>work&#95;meta</code> | <code>GET</code> | <code>/api/acquire/meta</code> | <code>library.read</code> | a work's normalised metadata by its DOI, arXiv id or citekey |
+| <code>refs</code> | <code>POST</code> | <code>/api/acquire/refs</code> | <code>library.write</code> | the reference list a paper deposited, resolved against the corpus |
+| <code>retractions</code> | <code>GET</code> | <code>/api/acquire/retractions</code> | <code>library.read</code> | the local Retraction Watch mirror: its rows and its refresh |
+| <code>update&#95;retractions</code> | <code>POST</code> | <code>/api/acquire/retractions</code> | <code>library.write</code> | start refreshing the local Retraction Watch mirror |
+| <code>wikirefs</code> | <code>GET</code> | <code>/api/acquire/wikirefs</code> | <code>library.read</code> | the DOIs and arXiv ids a Wikipedia article cites, and which the corpus holds |
+| <code>agent&#95;state&#95;list</code> | <code>GET</code> | <code>/api/agent-state</code> | <code>research.read</code> | the agents' state: a key-value store of JSON documents that survives across sessions, every key in byte order |
+| <code>delete&#95;agent&#95;state</code> | <code>DELETE</code> | <code>/api/agent-state/{key}</code> | <code>research.write</code> | delete one entry of the agents' state |
+| <code>agent&#95;state</code> | <code>GET</code> | <code>/api/agent-state/{key}</code> | <code>research.read</code> | one entry of the agents' state: its JSON document and when it was last set |
+| <code>put&#95;agent&#95;state</code> | <code>PUT</code> | <code>/api/agent-state/{key}</code> | <code>research.write</code> | set one entry of the agents' state (an upsert): value is a JSON document as text, stored as the database normalises it (keys sorted, one space after each colon and comma) |
+| <code>reset&#95;agent&#95;allowance</code> | <code>DELETE</code> | <code>/api/agents/allowances</code> | <code>settings.write</code> | drop a target's saved allowance, so config's applies again |
+| <code>set&#95;agent&#95;allowance</code> | <code>PUT</code> | <code>/api/agents/allowances</code> | <code>settings.write</code> | save a model's or a provider's (provider:&#42;) allowance over config: limits like 500k tokens/5h or 5 usd/day, and a reserve percent kept back |
+| <code>agent&#95;doctor</code> | <code>GET</code> | <code>/api/agents/doctor</code> | <code>settings.read</code> | check every AI provider without spending anything: its own checks, each chained model's client, and (unless offline) its free model listing; then every role's chain and the allowances |
+| <code>agents&#95;generate</code> | <code>POST</code> | <code>/api/agents/generate</code> | <code>settings.write</code> | write the per-runtime agent definitions (Claude Code plugins, Codex home, opencode config) from the server's bundled agents and skills, on the server's disk: runtimes claude-code, codex or opencode (default all three), out a directory on the server instead of its runtimes directory |
+| <code>agent&#95;models</code> | <code>GET</code> | <code>/api/agents/models</code> | <code>settings.read</code> | each step role's model chain in effect (saved over config) with every model's standing, the model a run would use now, its paid fallthrough, and the allowances |
+| <code>reset&#95;agent&#95;models</code> | <code>DELETE</code> | <code>/api/agents/models/{role}</code> | <code>settings.write</code> | drop a step role's saved model chain, so config's applies again |
+| <code>set&#95;agent&#95;models</code> | <code>PUT</code> | <code>/api/agents/models/{role}</code> | <code>settings.write</code> | save a step role's model chain over config: models in order, each provider:model; the first usable one is used |
+| <code>agent&#95;probe</code> | <code>POST</code> | <code>/api/agents/probe</code> | <code>settings.write</code> | one model call offered only get&#95;source and asked for a source's citekey, exact title and year: proves the model is reachable, calls tools and answers in the schema, and checks the answer against the record |
+| <code>agent&#95;quota</code> | <code>GET</code> | <code>/api/agents/quota</code> | <code>settings.read</code> | the plan pools (claude-plan, chatgpt-plan): each window's last reading against its floor, the hold, the provider's refusal, today's refreshes, and which roles may fall through to a paid key |
+| <code>set&#95;agent&#95;fallthrough</code> | <code>PUT</code> | <code>/api/agents/quota/fallthrough/{role}</code> | <code>settings.write</code> | let a role's chain fall from a plan below its floor to a paid key, or stop it there; saved over config |
+| <code>refresh&#95;agent&#95;quota</code> | <code>POST</code> | <code>/api/agents/quota/refresh</code> | <code>settings.write</code> | take a fresh reading of one plan pool, or of both |
+| <code>set&#95;agent&#95;quota</code> | <code>PUT</code> | <code>/api/agents/quota/{pool}</code> | <code>settings.write</code> | hold or release a plan pool (a held pool is used by no run), and save its floors over config (window=percent, …; empty drops the saved floors) |
+| <code>histogram</code> | <code>GET</code> | <code>/api/aggregate</code> | <code>library.read</code> | how many of the filter's sources or findings each time bucket of a window holds |
+| <code>article&#95;slugs</code> | <code>GET</code> | <code>/api/article-slugs</code> | <code>research.read</code> | every article slug in byte order |
+| <code>list&#95;articles</code> | <code>GET</code> | <code>/api/articles</code> | <code>research.read</code> | the compiled articles by kind, title and full text, or citing the sources a filter selects, with the total |
+| <code>import&#95;article</code> | <code>POST</code> | <code>/api/articles/import</code> | <code>research.write</code> | import one article note; skip a newer stored article unless force is true |
+| <code>article&#95;note&#95;placement</code> | <code>POST</code> | <code>/api/articles/note-placement</code> | <code>research.write</code> | read a note's slug and kind through the shared note reader without writing |
+| <code>delete&#95;article</code> | <code>DELETE</code> | <code>/api/articles/{slug}</code> | <code>research.write</code> | delete an article with its versions, links, old slugs and critique reasons |
+| <code>get&#95;article</code> | <code>GET</code> | <code>/api/articles/{slug}</code> | <code>research.read</code> | one article with its backlinks, the sources it cites, its formatting and coverage |
+| <code>patch&#95;article</code> | <code>PATCH</code> | <code>/api/articles/{slug}</code> | <code>research.write</code> | change only the named parts of an article |
+| <code>put&#95;article</code> | <code>PUT</code> | <code>/api/articles/{slug}</code> | <code>research.write</code> | create an article, or replace the whole of one, under a slug |
+| <code>check&#95;edits</code> | <code>POST</code> | <code>/api/articles/{slug}/check</code> | <code>research.read</code> | check edits to an article, or a whole draft, as the review checks a fixer's answer; nothing is written |
+| <code>article&#95;coverage</code> | <code>GET</code> | <code>/api/articles/{slug}/coverage</code> | <code>research.read</code> | the article's filter against the corpus: sources cited, not used (with reasons), statuses, edges, drift, the critique checklist (disagreements checked), and the generated sections |
+| <code>export&#95;article</code> | <code>GET</code> | <code>/api/articles/{slug}/export</code> | <code>research.read</code> | the article as its Markdown note, with frontmatter and generated coverage |
+| <code>article&#95;lint</code> | <code>GET</code> | <code>/api/articles/{slug}/lint</code> | <code>research.read</code> | formatting problems in an article's body and summary, its wikilinks resolved as its page resolves them |
+| <code>article&#95;lint&#95;fix</code> | <code>POST</code> | <code>/api/articles/{slug}/lint/fix</code> | <code>research.write</code> | apply wording-safe formatting repairs to an article's body and summary, written only if it is unchanged |
+| <code>rename&#95;article</code> | <code>POST</code> | <code>/api/articles/{slug}/rename</code> | <code>research.write</code> | give an article a new slug; the old one stays its alias |
+| <code>article&#95;review</code> | <code>GET</code> | <code>/api/articles/{slug}/review</code> | <code>research.read</code> | an article's review state, the review manager's last word, its goals, the approvals waiting for a person and its review history by run and round |
+| <code>article&#95;versions</code> | <code>GET</code> | <code>/api/articles/{slug}/versions</code> | <code>research.read</code> | the newest saved versions of an article, newest first |
+| <code>article&#95;version</code> | <code>GET</code> | <code>/api/articles/{slug}/versions/{versionId}</code> | <code>research.read</code> | one saved version of an article, its whole body |
+| <code>asset&#95;links</code> | <code>GET</code> | <code>/api/asset-links</code> | <code>media.read</code> | list semantic figure links by source, file name or target, ordered by id |
+| <code>create&#95;asset&#95;link</code> | <code>POST</code> | <code>/api/asset-links</code> | <code>media.write</code> | create a semantic figure link; an identical create retains its id and creator |
+| <code>delete&#95;asset&#95;link</code> | <code>DELETE</code> | <code>/api/asset-links/{id}</code> | <code>media.write</code> | delete a semantic figure link by numeric id; a missing id answers not found |
+| <code>attestations</code> | <code>GET</code> | <code>/api/attestations</code> | <code>catalogue.read</code> | list the attestations (granular source references linking findings, events, places and edges to passages), filtered by citekey, target type and target id |
+| <code>put&#95;attestation</code> | <code>POST</code> | <code>/api/attestations</code> | <code>catalogue.write</code> | attest: link a target to a passage of a source (quote, character offsets, chunk, page, canvas, CTS URN); a renamed place or event id resolves to its current record |
+| <code>delete&#95;attestation</code> | <code>DELETE</code> | <code>/api/attestations/{id}</code> | <code>catalogue.write</code> | remove one attestation, returning the removed record |
+| <code>attestation</code> | <code>GET</code> | <code>/api/attestations/{id}</code> | <code>catalogue.read</code> | one attestation with every selector it carries |
+| <code>patch&#95;attestation</code> | <code>PATCH</code> | <code>/api/attestations/{id}</code> | <code>catalogue.write</code> | patch the given fields of one attestation |
+| <code>backup</code> | <code>POST</code> | <code>/api/backup</code> | <code>settings.write</code> | create a custom-format database backup |
+| <code>backup&#95;status</code> | <code>GET</code> | <code>/api/backup/status</code> | <code>settings.read</code> | inspect the most recent backup |
+| <code>backups</code> | <code>GET</code> | <code>/api/backups</code> | <code>settings.read</code> | list backup archives, newest first |
+| <code>backup&#95;download</code> | <code>GET</code> | <code>/api/backups/{file}</code> | <code>settings.read</code> | download a backup archive |
+| <code>basemap&#95;remove</code> | <code>DELETE</code> | <code>/api/basemap</code> | <code>settings.write</code> | delete downloaded basemap layers from the cache |
+| <code>basemap</code> | <code>GET</code> | <code>/api/basemap</code> | <code>instance.read</code> | what of the background map is downloaded, where, and at which zooms |
+| <code>basemap&#95;fetch</code> | <code>POST</code> | <code>/api/basemap/fetch</code> | <code>settings.write</code> | download the background map's layers (job kind basemap-fetch, stoppable) |
+| <code>basemap&#95;tile</code> | <code>GET</code> | <code>/api/basemap/{layer}/{z}/{x}/{y}</code> | <code>instance.read</code> | one stored tile of a basemap layer |
+| <code>bookmarks</code> | <code>GET</code> | <code>/api/bookmarks</code> | <code>personal.read</code> | the person's bookmarks, newest first |
+| <code>bookmark&#95;add</code> | <code>POST</code> | <code>/api/bookmarks</code> | <code>personal.write</code> | bookmark an item, a place on the map, a map view or a period |
+| <code>bookmark&#95;remove</code> | <code>DELETE</code> | <code>/api/bookmarks/{id}</code> | <code>personal.write</code> | remove a bookmark; it is answered as it was |
+| <code>bookmark&#95;edit</code> | <code>PATCH</code> | <code>/api/bookmarks/{id}</code> | <code>personal.write</code> | change a bookmark's label |
+| <code>bundle&#95;export</code> | <code>POST</code> | <code>/api/bundle</code> | <code>settings.write</code> | stage a consistent streamed bundle export |
+| <code>bundle&#95;import&#95;file</code> | <code>POST</code> | <code>/api/bundle/import</code> | <code>settings.write</code> | import a streamed bundle, or preview it with dryRun |
+| <code>bundle&#95;upload</code> | <code>POST</code> | <code>/api/bundle/upload</code> | <code>settings.write</code> | verify and keep a content-addressed bundle |
+| <code>bundle&#95;verify</code> | <code>POST</code> | <code>/api/bundle/verify</code> | <code>settings.read</code> | verify a bundle without keeping it |
+| <code>bundle&#95;download</code> | <code>GET</code> | <code>/api/bundles/{sha256}</code> | <code>settings.read</code> | download a staged bundle |
+| <code>citekeys</code> | <code>GET</code> | <code>/api/citekeys</code> | <code>library.read</code> | every source's citekey, in byte order |
+| <code>collection&#95;list</code> | <code>GET</code> | <code>/api/collections</code> | <code>library.read</code> | the registered source collections and their reachability |
+| <code>collection&#95;info</code> | <code>GET</code> | <code>/api/collections/{name}</code> | <code>library.read</code> | one source collection and its capabilities |
+| <code>collection&#95;audit</code> | <code>GET</code> | <code>/api/collections/{name}/audit</code> | <code>library.read</code> | audit linked Calibre records against collection metadata |
+| <code>collection&#95;gaps</code> | <code>GET</code> | <code>/api/collections/{name}/gaps</code> | <code>library.read</code> | sources with originals that are not linked to Calibre |
+| <code>collection&#95;import</code> | <code>POST</code> | <code>/api/collections/{name}/import</code> | <code>library.write</code> | import collection metadata and optionally queue its original for OCR |
+| <code>collection&#95;link</code> | <code>POST</code> | <code>/api/collections/{name}/link</code> | <code>library.write</code> | link a source to an existing Calibre entry |
+| <code>collection&#95;push</code> | <code>POST</code> | <code>/api/collections/{name}/push</code> | <code>library.write</code> | push a source's stored original and metadata to Calibre |
+| <code>collection&#95;search</code> | <code>GET</code> | <code>/api/collections/{name}/search</code> | <code>library.read</code> | search a collection, optionally excluding linked entries |
+| <code>collection&#95;set</code> | <code>POST</code> | <code>/api/collections/{name}/set</code> | <code>library.write</code> | set explicit Calibre metadata fields |
+| <code>collection&#95;sync</code> | <code>POST</code> | <code>/api/collections/{name}/sync</code> | <code>library.write</code> | preview or push unlinked stored originals to Calibre |
+| <code>collection&#95;update</code> | <code>POST</code> | <code>/api/collections/{name}/update</code> | <code>library.write</code> | update one linked Calibre entry from the source record |
+| <code>collection&#95;update&#95;all</code> | <code>POST</code> | <code>/api/collections/{name}/update-all</code> | <code>library.write</code> | preview or apply metadata updates for linked Calibre entries |
+| <code>commands</code> | <code>GET</code> | <code>/api/commands</code> | <code>instance.read</code> | the commands the command line offers: their words, inputs and requests |
+| <code>config</code> | <code>GET</code> | <code>/api/config</code> | <code>instance.read</code> | what the web page is drawn with: tiles, limits, delays, the time range, the map |
+| <code>config&#95;reload</code> | <code>POST</code> | <code>/api/config/reload</code> | <code>settings.write</code> | read the settings file again and switch the running server to it in place; settings only a restart applies are listed and keep their running values |
+| <code>contradictions</code> | <code>GET</code> | <code>/api/contradictions</code> | <code>library.read</code> | the disagreeing edges, and the disputed sources no such edge touches |
+| <code>data&#95;credits</code> | <code>GET</code> | <code>/api/data/credits</code> | <code>instance.read</code> | dataset sources, uses, licences and attribution |
+| <code>data&#95;storage</code> | <code>GET</code> | <code>/api/data/storage</code> | <code>settings.read</code> | disk usage, volumes and cache details |
+| <code>resolve&#95;edges</code> | <code>POST</code> | <code>/api/edges/resolve</code> | <code>library.write</code> | promote the unresolved edges whose target now names one stored source, exactly, as a former citekey or as the one citekey it begins |
+| <code>events</code> | <code>GET</code> | <code>/api/events</code> | <code>catalogue.read</code> | list the events (CIDOC-CRM records with four-point time-spans), filtered by text, kind, place, period, source set, tier, area |
+| <code>events&#95;candidates</code> | <code>POST</code> | <code>/api/events/candidates</code> | <code>catalogue.write</code> | compute the candidate sources of events (job events-candidates): those never checked, or all, through the event source filter |
+| <code>event&#95;catalogues</code> | <code>GET</code> | <code>/api/events/catalogues</code> | <code>catalogue.read</code> | the registered event catalogues, their citations and licences |
+| <code>events&#95;catalogues</code> | <code>GET</code> | <code>/api/events/catalogues</code> | <code>catalogue.read</code> | the event catalogues the server is configured with, with licence and citation |
+| <code>event&#95;corrections</code> | <code>GET</code> | <code>/api/events/corrections</code> | <code>catalogue.read</code> | the corrections made by hand over catalogue-imported events (active by default; status: active&#124;agreed&#124;conflict) |
+| <code>events&#95;geo</code> | <code>GET</code> | <code>/api/events/geo</code> | <code>catalogue.read</code> | the events as map anchors (lat/lon, outline for regional ones), same filters as the list |
+| <code>events&#95;import</code> | <code>POST</code> | <code>/api/events/import</code> | <code>catalogue.write</code> | import one event catalogue (a stoppable job, kind events-import): read its parts, keep what passes the years and thresholds, create or match events, keep the corrections made by hand over its records |
+| <code>events&#95;leads</code> | <code>GET</code> | <code>/api/events/leads</code> | <code>catalogue.read</code> | the research leads: catalogue-tier events no source in the corpus attests, with suggested actions |
+| <code>event&#95;links</code> | <code>GET</code> | <code>/api/events/links</code> | <code>catalogue.read</code> | with &#96;id&#96;: the sources that may discuss the event (scored, proposed); without &#96;id&#96;: the research leads — catalogue events no source in the corpus discusses |
+| <code>events&#95;rederive</code> | <code>POST</code> | <code>/api/events/rederive</code> | <code>catalogue.write</code> | re-derive the stored catalogue events' dating from their stored records (job events-rederive; nothing is downloaded) |
+| <code>event&#95;delete</code> | <code>DELETE</code> | <code>/api/events/{id}</code> | <code>catalogue.write</code> | delete one event (404 when it is not there) |
+| <code>event</code> | <code>GET</code> | <code>/api/events/{id}</code> | <code>catalogue.read</code> | one event: its record, geometry, hierarchy, datings, edges, participants, catalogue refs, attesting sources, findings near it, leads and corrections |
+| <code>patch&#95;event</code> | <code>PATCH</code> | <code>/api/events/{id}</code> | <code>catalogue.write</code> | change the given fields of one event (404 when it is not there): its own geometry as GeoJSON or a point as lat/lon, scale local&#124;regional&#124;auto (auto forgets the stated scale), wikidata "" clears the item; an imported event's differing fields are kept as corrections |
+| <code>put&#95;event</code> | <code>PUT</code> | <code>/api/events/{id}</code> | <code>catalogue.write</code> | create or replace one event (label, kind, four-point time-span, and optionally place, parent, description, citekey, scale, geometry, datings, edges, participants); an imported event's differing fields are kept as corrections |
+| <code>event&#95;links&#95;of</code> | <code>GET</code> | <code>/api/events/{id}/links</code> | <code>catalogue.read</code> | the sources that may discuss this event: findings near it in time and space, passages of their text naming it — scored and proposed, unconfirmed |
+| <code>event&#95;links&#95;apply</code> | <code>POST</code> | <code>/api/events/{id}/links</code> | <code>catalogue.write</code> | apply the link decisions for one event: optionally recompute its candidates, confirm some (attesting their first passage) and reject others |
+| <code>event&#95;rename</code> | <code>POST</code> | <code>/api/events/{id}/rename</code> | <code>catalogue.write</code> | give an event a new id; the old one stays an alias and every reference is rewritten |
+| <code>goals&#95;export</code> | <code>GET</code> | <code>/api/export/goals</code> | <code>research.read</code> | every goal rendered as the meta file GOALS.md: the tree, the summary, the links with their titles and the approved plans; an export only, never read back |
+| <code>facets</code> | <code>GET</code> | <code>/api/facets</code> | <code>library.read</code> | the values of one field, with how many of the filter's sources each leaves |
+| <code>findings</code> | <code>GET</code> | <code>/api/findings</code> | <code>library.read</code> | the findings a filter selects, as map points, earliest first |
+| <code>geo&#95;when</code> | <code>GET</code> | <code>/api/findings/page</code> | <code>library.read</code> | a page of the findings a filter selects, earliest first, with the total |
+| <code>goals</code> | <code>GET</code> | <code>/api/goals</code> | <code>research.read</code> | the research goals, the project's research programs and topics, by slug: of one status (planned&#124;seeding&#124;compiled&#124;reviewed&#124;done) when given, a page at a time |
+| <code>goal&#95;delete</code> | <code>DELETE</code> | <code>/api/goals/{slug}</code> | <code>research.write</code> | delete a research goal; its links and old slugs go with it, its sub-goals stay |
+| <code>goal</code> | <code>GET</code> | <code>/api/goals/{slug}</code> | <code>research.read</code> | one research goal's record; an old slug answers as the goal it was renamed to |
+| <code>patch&#95;goal</code> | <code>PATCH</code> | <code>/api/goals/{slug}</code> | <code>research.write</code> | update specific fields of a goal without replacing the whole row; a period bound given alone replaces that bound, a run cap of 0 or less clears it |
+| <code>put&#95;goal</code> | <code>PUT</code> | <code>/api/goals/{slug}</code> | <code>research.write</code> | create or replace a research goal: slug (kebab-case id), title, status (planned&#124;seeding&#124;compiled&#124;reviewed&#124;done), notes (progress), tags, regions, period, parent |
+| <code>goal&#95;unlink</code> | <code>DELETE</code> | <code>/api/goals/{slug}/links</code> | <code>research.write</code> | remove one link of a research goal |
+| <code>goal&#95;links</code> | <code>POST</code> | <code>/api/goals/{slug}/links</code> | <code>research.write</code> | link a research goal to what it is about: a source (citekey), an article (slug), a literature search query (what the goal's acquisition sweep searches for) or a queue item (id); a link already there keeps its note unless a new one is given |
+| <code>goal&#95;rename</code> | <code>POST</code> | <code>/api/goals/{slug}/rename</code> | <code>research.write</code> | give a goal a new slug — sub-goals, links and schedules follow; the old slug stays an alias: every read and write that names it goes to the goal under its new slug |
+| <code>goal&#95;view</code> | <code>GET</code> | <code>/api/goals/{slug}/view</code> | <code>research.read</code> | one research goal with its sub-goals, its links (sources, articles, queries, queue items) with what each names, its run cap and its approved plan |
+| <code>graph</code> | <code>GET</code> | <code>/api/graph/{citekey}</code> | <code>library.read</code> | the sources around one, as nodes and links, to a depth |
+| <code>health</code> | <code>GET</code> | <code>/api/health</code> | <code>instance.read</code> | whether the server and its database answer, and the schema version |
+| <code>ingest&#95;upload</code> | <code>POST</code> | <code>/api/ingest</code> | <code>library.write</code> | store an original and queue its OCR |
+| <code>init</code> | <code>POST</code> | <code>/api/init</code> | <code>catalogue.write</code> | import the bundled gazetteer and period presets, optionally also fetching the network sources |
+| <code>bundle&#95;instance</code> | <code>GET</code> | <code>/api/instance</code> | <code>settings.read</code> | read the instance identity and label |
+| <code>bundle&#95;instance&#95;label</code> | <code>PUT</code> | <code>/api/instance</code> | <code>settings.write</code> | set or clear the instance label with a comparison |
+| <code>job</code> | <code>GET</code> | <code>/api/jobs/{id}</code> | <code>instance.read</code> | one background job: its kind, status, progress and problems |
+| <code>job&#95;cancel</code> | <code>POST</code> | <code>/api/jobs/{id}/cancel</code> | <code>settings.write</code> | cancel a stoppable background job |
+| <code>job&#95;pause</code> | <code>POST</code> | <code>/api/jobs/{id}/pause</code> | <code>settings.write</code> | request a cooperative pause of a stoppable background job |
+| <code>job&#95;resume</code> | <code>POST</code> | <code>/api/jobs/{id}/resume</code> | <code>settings.write</code> | resume a background job paused by this server |
+| <code>lint&#95;report</code> | <code>GET</code> | <code>/api/lint</code> | <code>settings.read</code> | health-check the corpus: every owner's lint rules, or the named ones, each with its true count and the first items |
+| <code>lint&#95;fix</code> | <code>POST</code> | <code>/api/lint/fix</code> | <code>settings.write</code> | apply the repairs that are safe without a person: the ones every call runs, and those of the named rules; remaining &gt; 0 means call again |
+| <code>lint</code> | <code>POST</code> | <code>/api/lint/tool</code> | <code>settings.read</code> | health-check the corpus by rule (rules; none runs every rule), or one article (a slug) or source (a citekey) for formatting problems; fix applies the safe repairs first |
+| <code>log</code> | <code>GET</code> | <code>/api/log</code> | <code>settings.read</code> | the structured log, newest first: requests, provider calls, problems and database writes |
+| <code>maintenance&#95;status</code> | <code>GET</code> | <code>/api/maintenance/status</code> | <code>settings.read</code> | inspect the current exclusive maintenance operation |
+| <code>vacuum</code> | <code>POST</code> | <code>/api/maintenance/vacuum</code> | <code>settings.write</code> | vacuum registered database tables in a background job |
+| <code>media</code> | <code>GET</code> | <code>/api/media</code> | <code>media.read</code> | list stored pictures in retrieval order |
+| <code>media&#95;geo</code> | <code>GET</code> | <code>/api/media-geo</code> | <code>media.read</code> | read located pictures in a signed-year window |
+| <code>media&#95;covers</code> | <code>POST</code> | <code>/api/media/covers</code> | <code>media.write</code> | preview source covers and illustrations or apply one source; bulk applies require a job |
+| <code>media&#95;covers&#95;job</code> | <code>POST</code> | <code>/api/media/covers/job</code> | <code>media.write</code> | start a source covers and illustrations job |
+| <code>media&#95;facets</code> | <code>GET</code> | <code>/api/media/facets</code> | <code>media.read</code> | count stored picture providers and licenses |
+| <code>media&#95;fill&#95;licences</code> | <code>POST</code> | <code>/api/media/fill-licences</code> | <code>media.write</code> | fill blank source figure licences from nonblank source rights; preview unless apply is true |
+| <code>media&#95;import</code> | <code>POST</code> | <code>/api/media/import</code> | <code>media.write</code> | preview an import or apply one place or event; bulk applies require a job |
+| <code>media&#95;import&#95;job</code> | <code>POST</code> | <code>/api/media/import/job</code> | <code>media.write</code> | start a media import job; dry runs answer synchronously through media&#95;import |
+| <code>media&#95;providers</code> | <code>GET</code> | <code>/api/media/providers</code> | <code>media.read</code> | list registered media collections and their host licence policies |
+| <code>media&#95;put&#95;cover</code> | <code>PUT</code> | <code>/api/media/sources/{citekey}/cover</code> | <code>media.write</code> | upload a local Calibre cover and select it for an existing source |
+| <code>get&#95;media</code> | <code>GET</code> | <code>/api/media/{uid}</code> | <code>media.read</code> | read one stored picture and its display targets |
+| <code>merge&#95;apply</code> | <code>POST</code> | <code>/api/merge/apply</code> | <code>settings.write</code> | apply the expected merge plan after a backup; refuse stale plans or unresolved questions; one apply runs at a time |
+| <code>merge&#95;apply&#95;status</code> | <code>GET</code> | <code>/api/merge/apply/{job}</code> | <code>settings.read</code> | follow a merge apply job, including interruption and failure |
+| <code>bundle&#95;import</code> | <code>POST</code> | <code>/api/merge/import</code> | <code>settings.write</code> | import a kept bundle or a base64 archive; dryRun leaves owner rows, originals and history unchanged |
+| <code>merge&#95;plan</code> | <code>POST</code> | <code>/api/merge/plan</code> | <code>settings.read</code> | plan a kept bundle without writing |
+| <code>merge&#95;resolutions</code> | <code>POST</code> | <code>/api/merge/resolutions</code> | <code>settings.read</code> | parse a YAML resolution file |
+| <code>merge&#95;session</code> | <code>GET</code> | <code>/api/merge/sessions/{bundle}</code> | <code>settings.read</code> | read a bundle's saved resolutions |
+| <code>merge&#95;session&#95;put</code> | <code>PUT</code> | <code>/api/merge/sessions/{bundle}</code> | <code>settings.write</code> | save resolutions if the session revision still matches |
+| <code>merge&#95;list</code> | <code>GET</code> | <code>/api/merges</code> | <code>settings.read</code> | list merge history, newest first |
+| <code>merge&#95;ledger</code> | <code>GET</code> | <code>/api/merges/ledger</code> | <code>settings.read</code> | read the merge ledger by UID, source key or merge |
+| <code>merges</code> | <code>GET</code> | <code>/api/merges/read</code> | <code>settings.read</code> | read merge histories by action: list, show or ledger |
+| <code>merge&#95;show</code> | <code>GET</code> | <code>/api/merges/{id}</code> | <code>settings.read</code> | show a merge by unique id prefix |
+| <code>mirror&#95;index</code> | <code>GET</code> | <code>/api/mirror</code> | <code>settings.read</code> | every note file of the Markdown mirror with its owner and record, and the files of known old names a full export removes; only restricts the files and prunes nothing |
+| <code>mirror&#95;note</code> | <code>GET</code> | <code>/api/mirror/{name}/{record}</code> | <code>settings.read</code> | one mirror file's Markdown note, rendered by the record's owner |
+| <code>neighbors</code> | <code>GET</code> | <code>/api/neighbors/{citekey}</code> | <code>library.read</code> | the sources, articles and names a source cites or is cited by |
+| <code>notes</code> | <code>GET</code> | <code>/api/notes</code> | <code>personal.read</code> | the person's notes, the latest edited first |
+| <code>note&#95;add</code> | <code>POST</code> | <code>/api/notes</code> | <code>personal.write</code> | write a note on an item or a place on the map |
+| <code>note&#95;remove</code> | <code>DELETE</code> | <code>/api/notes/{id}</code> | <code>personal.write</code> | remove a note; it is answered as it was |
+| <code>note</code> | <code>GET</code> | <code>/api/notes/{id}</code> | <code>personal.read</code> | one of the person's notes |
+| <code>note&#95;edit</code> | <code>PATCH</code> | <code>/api/notes/{id}</code> | <code>personal.write</code> | replace a note's text; refused if it changed since ifUpdatedAt |
+| <code>periods</code> | <code>GET</code> | <code>/api/periods</code> | <code>catalogue.read</code> | named periods (PeriodO definitions), searched by label, region or time span |
+| <code>periods&#95;fetch</code> | <code>POST</code> | <code>/api/periods/fetch</code> | <code>catalogue.write</code> | download PeriodO and import collections, each under one node; re-runnable and idempotent |
+| <code>periods&#95;import</code> | <code>POST</code> | <code>/api/periods/import</code> | <code>catalogue.write</code> | upsert a PeriodO dataset of your own (a dump or a subset); its periods are this collection's |
+| <code>periods&#95;seed</code> | <code>POST</code> | <code>/api/periods/seed</code> | <code>catalogue.write</code> | import the period presets bundled with the server (a curated PeriodO subset); idempotent |
+| <code>period</code> | <code>GET</code> | <code>/api/periods/{id}</code> | <code>catalogue.read</code> | one period: its span, authority, what it is part of and its divisions |
+| <code>places</code> | <code>GET</code> | <code>/api/places</code> | <code>catalogue.read</code> | search the gazetteer by label or name, optionally read at a year (asOf) |
+| <code>add&#95;place</code> | <code>POST</code> | <code>/api/places</code> | <code>catalogue.write</code> | add a point place of this collection's own (never touched by a re-seed); --source says where the point comes from |
+| <code>places&#95;build&#95;hierarchy</code> | <code>POST</code> | <code>/api/places/build-hierarchy</code> | <code>catalogue.write</code> | compute parent-child edges from spatial containment, as a job (kind places-hierarchy) |
+| <code>places&#95;fetch</code> | <code>POST</code> | <code>/api/places/fetch</code> | <code>catalogue.write</code> | download an external gazetteer source's extract and load it (job kind places-fetch) |
+| <code>places&#95;geo</code> | <code>GET</code> | <code>/api/places/geo</code> | <code>catalogue.read</code> | the gazetteer as GeoJSON features, optionally clipped to a time window |
+| <code>places&#95;import</code> | <code>POST</code> | <code>/api/places/import</code> | <code>catalogue.write</code> | upsert a Linked Places / GeoJSON document into the gazetteer |
+| <code>places&#95;load</code> | <code>POST</code> | <code>/api/places/load</code> | <code>catalogue.write</code> | load one external gazetteer source (geonames, wikidata, tgn, lpf) as a job; a dry run unless apply is set |
+| <code>place&#95;names</code> | <code>GET</code> | <code>/api/places/names</code> | <code>catalogue.read</code> | the names added by hand to the gazetteer, all of them or one place's |
+| <code>place&#95;overrides</code> | <code>GET</code> | <code>/api/places/overrides</code> | <code>catalogue.read</code> | the kind, period or point set by hand over the gazetteer, all of them or one place's |
+| <code>places&#95;rebuild</code> | <code>POST</code> | <code>/api/places/rebuild</code> | <code>catalogue.write</code> | re-materialise which findings fall in which places |
+| <code>places&#95;sources</code> | <code>GET</code> | <code>/api/places/sources</code> | <code>catalogue.read</code> | the external gazetteer sources: the pinned extracts, the drop folder, what was imported |
+| <code>place</code> | <code>GET</code> | <code>/api/places/{id}</code> | <code>catalogue.read</code> | one place: its record, hierarchy, footprints, links and what the corpus holds for it |
+| <code>place&#95;children</code> | <code>GET</code> | <code>/api/places/{id}/children</code> | <code>catalogue.read</code> | the places directly under one place in the hierarchy |
+| <code>place&#95;footprints</code> | <code>GET</code> | <code>/api/places/{id}/footprints</code> | <code>catalogue.read</code> | the dated footprints (Pleiades locations) of one place |
+| <code>place&#95;links</code> | <code>GET</code> | <code>/api/places/{id}/links</code> | <code>catalogue.read</code> | the external links (Wikidata, Pleiades, …) of one place |
+| <code>place&#95;merge</code> | <code>POST</code> | <code>/api/places/{id}/merge</code> | <code>catalogue.write</code> | merge a place into the one it is the same as — findings, links, children and references move; its id resolves there, and no re-seed brings it back |
+| <code>place&#95;name&#95;add</code> | <code>POST</code> | <code>/api/places/{id}/names</code> | <code>catalogue.write</code> | give a place a further name added by hand (kept by every re-seed); an imported name becomes hand-added, not removed |
+| <code>place&#95;name&#95;remove</code> | <code>POST</code> | <code>/api/places/{id}/names/remove</code> | <code>catalogue.write</code> | remove a name added by hand (a name the seed or an import gives is refused) |
+| <code>place&#95;override</code> | <code>POST</code> | <code>/api/places/{id}/override</code> | <code>catalogue.write</code> | set what a place IS over what its source says — kind, period and/or point; kept by every re-seed, its findings matched again |
+| <code>place&#95;remove</code> | <code>POST</code> | <code>/api/places/{id}/remove</code> | <code>catalogue.write</code> | remove a place nothing refers to (refused while an event, attestation, child, hand-added name or a finding with no other place does); no re-seed brings it back |
+| <code>place&#95;rename</code> | <code>POST</code> | <code>/api/places/{id}/rename</code> | <code>catalogue.write</code> | give a place a new id; the old one stays an alias and every reference is rewritten |
+| <code>place&#95;tree</code> | <code>GET</code> | <code>/api/places/{id}/tree</code> | <code>catalogue.read</code> | one place and its descendants as an indented tree, up to depth levels |
+| <code>plugins</code> | <code>GET</code> | <code>/api/plugins</code> | <code>instance.read</code> | the plugins and the kinds they registered in this generation |
+| <code>log&#95;problem</code> | <code>GET</code> | <code>/api/problems/{id}</code> | <code>settings.read</code> | every step of the trace a problem was raised in, oldest first |
+| <code>query</code> | <code>POST</code> | <code>/api/query</code> | <code>library.read</code> | the rows one read-only SQL statement answers |
+| <code>acquire&#95;list</code> | <code>GET</code> | <code>/api/queue/acquire</code> | <code>library.read</code> | the acquisition list, with its stored checks |
+| <code>acquire&#95;add</code> | <code>POST</code> | <code>/api/queue/acquire</code> | <code>library.write</code> | add an item to the acquisition list |
+| <code>acquire&#95;recheck</code> | <code>POST</code> | <code>/api/queue/acquire/recheck</code> | <code>library.write</code> | recheck acquisition items through the legal chain, or preview the pass without writing |
+| <code>queue&#95;delete</code> | <code>DELETE</code> | <code>/api/queue/items/{id}</code> | <code>research.write</code> | remove an item of any list; the answer is the item as it was |
+| <code>queue&#95;patch</code> | <code>PATCH</code> | <code>/api/queue/items/{id}</code> | <code>research.write</code> | change an item of any list: status (open&#124;done&#124;note; done keeps the first completion time), text, topic, reason, goal (an empty one clears it), closedBy (the run that closed it), actor (person&#124;agents) |
+| <code>queue&#95;list</code> | <code>GET</code> | <code>/api/queue/{list}</code> | <code>research.read</code> | a bookkeeping list (tasks or log; the acquisition list is acquire&#95;list): its open items, or every item with all=true; with goal, the items serving that research goal (its own or linked from it); with job, the items that agent run or background job wrote or ticked off; each item with its goals |
+| <code>queue&#95;add</code> | <code>POST</code> | <code>/api/queue/{list}</code> | <code>research.write</code> | add an item to the tasks or log list (the acquisition list is acquire&#95;add) under an optional topic; a log item given no topic joins today's entry (the UTC date); an item no caller names is the person's |
+| <code>queue&#95;export</code> | <code>GET</code> | <code>/api/queue/{list}/export</code> | <code>research.read</code> | the work list rendered as its meta file (ACQUIRE.md, TASKS.md or LOG.md), its notes as the file's prose |
+| <code>queue&#95;import</code> | <code>POST</code> | <code>/api/queue/{list}/import</code> | <code>research.write</code> | read a work list's meta file back: its items and prose blocks replace the list, or are added to it when replace is false |
+| <code>reading</code> | <code>GET</code> | <code>/api/reading</code> | <code>personal.read</code> | what the person has read or opened, the latest first |
+| <code>reading&#95;set</code> | <code>PUT</code> | <code>/api/reading</code> | <code>personal.write</code> | mark a source or an article read or unread |
+| <code>reading&#95;opened</code> | <code>POST</code> | <code>/api/reading/opened</code> | <code>personal.write</code> | record that a source or an article was opened |
+| <code>reading&#95;unread</code> | <code>GET</code> | <code>/api/reading/unread</code> | <code>personal.read</code> | the sources or articles the person has not read, by title |
+| <code>reindex</code> | <code>POST</code> | <code>/api/reindex</code> | <code>settings.write</code> | rebuild a bounded, resumable slice of source search chunks |
+| <code>research&#95;state</code> | <code>GET</code> | <code>/api/research/state</code> | <code>library.read</code> | The research state: every open acquisition and who acts next |
+| <code>acquire&#95;why</code> | <code>GET</code> | <code>/api/research/state/acquisitions/{id}</code> | <code>library.read</code> | Why one acquisition-list item is where it is: its verdict and its kept attempts |
+| <code>resolve</code> | <code>GET</code> | <code>/api/resolve/{id}</code> | <code>research.read</code> | what an identifier names: a source first, else an article, else nothing |
+| <code>restore</code> | <code>POST</code> | <code>/api/restore</code> | <code>settings.write</code> | restore a confined database backup after draining workers |
+| <code>schema</code> | <code>GET</code> | <code>/api/schema/tables</code> | <code>library.read</code> | the tables and views a query may read, with their columns |
+| <code>quick&#95;search</code> | <code>GET</code> | <code>/api/search</code> | <code>library.read</code> | the sources a text query finds, without the reasons, for the search box |
+| <code>seed&#95;notes</code> | <code>POST</code> | <code>/api/seed</code> | <code>library.write</code> | import every source note of a folder inside the server's corpus folder (the whole corpus when dir is absent), with the figures beside each note; a note older than its stored source is skipped unless force |
+| <code>server&#95;restart</code> | <code>POST</code> | <code>/api/server/restart</code> | <code>settings.write</code> | restart a server that runs under its service, for the settings only a restart applies |
+| <code>session</code> | <code>GET</code> | <code>/api/session</code> | <code>instance.read</code> | who the request acts as and which permissions it holds |
+| <code>settings</code> | <code>GET</code> | <code>/api/settings</code> | <code>settings.read</code> | every setting with its default, its value in the file and its effective value |
+| <code>settings&#95;write</code> | <code>POST</code> | <code>/api/settings</code> | <code>settings.write</code> | change settings in the settings file, keeping everything else written in it |
+| <code>site&#95;types&#95;refine</code> | <code>POST</code> | <code>/api/site-types/refine</code> | <code>catalogue.write</code> | refine the type (settlement, fortification, burial…) of the Wikidata sites on the map from their items |
+| <code>source&#95;aliases</code> | <code>GET</code> | <code>/api/source-aliases</code> | <code>library.read</code> | the former citekeys and the sources they name now |
+| <code>search</code> | <code>GET</code> | <code>/api/sources</code> | <code>library.read</code> | the sources a filter selects, with the findings that matched and why |
+| <code>import&#95;source</code> | <code>POST</code> | <code>/api/sources/import</code> | <code>library.write</code> | write a source from its Markdown note: the YAML front matter, the notes after it and the links in it; skipped when the stored source changed after mtime, unless force |
+| <code>source</code> | <code>GET</code> | <code>/api/sources/{citekey}</code> | <code>library.read</code> | one source with its findings, by citekey or a former citekey |
+| <code>patch&#95;source</code> | <code>PATCH</code> | <code>/api/sources/{citekey}</code> | <code>library.write</code> | change only the named parts of a source |
+| <code>put&#95;source</code> | <code>PUT</code> | <code>/api/sources/{citekey}</code> | <code>library.write</code> | create a source, or replace the whole of one, under a citekey |
+| <code>source&#95;articles</code> | <code>GET</code> | <code>/api/sources/{citekey}/articles</code> | <code>research.read</code> | the articles that cite a source, by title; an unknown citekey is not found |
+| <code>assets</code> | <code>GET</code> | <code>/api/sources/{citekey}/assets</code> | <code>media.read</code> | list a source's figure files; an unknown source has no figures |
+| <code>put&#95;assets</code> | <code>POST</code> | <code>/api/sources/{citekey}/assets</code> | <code>media.write</code> | add figures to an existing source as one batch |
+| <code>patch&#95;asset</code> | <code>PATCH</code> | <code>/api/sources/{citekey}/assets/{name}</code> | <code>media.write</code> | update figure metadata at its current revision |
+| <code>get&#95;asset</code> | <code>GET</code> | <code>/api/sources/{citekey}/assets/{name}/detail</code> | <code>media.read</code> | read a source figure's metadata and revision |
+| <code>delete&#95;source</code> | <code>POST</code> | <code>/api/sources/{citekey}/delete</code> | <code>library.write</code> | delete a source with its findings, edges and chunks: a dry run unless apply is true; refused while another area's rows refer to it |
+| <code>export&#95;source</code> | <code>GET</code> | <code>/api/sources/{citekey}/export</code> | <code>library.read</code> | one source as its Markdown note: YAML front matter and the notes |
+| <code>lint&#95;source</code> | <code>GET</code> | <code>/api/sources/{citekey}/lint</code> | <code>library.read</code> | formatting problems in a source's summary and notes |
+| <code>fix&#95;source&#95;format</code> | <code>POST</code> | <code>/api/sources/{citekey}/lint/fix</code> | <code>library.write</code> | apply wording-safe formatting repairs to a source's summary and notes |
+| <code>get&#95;original</code> | <code>GET</code> | <code>/api/sources/{citekey}/original</code> | <code>library.read</code> | download a source's stored original |
+| <code>passages</code> | <code>GET</code> | <code>/api/sources/{citekey}/passages</code> | <code>library.read</code> | find text inside one source's body: the passages around each match |
+| <code>rename&#95;source</code> | <code>POST</code> | <code>/api/sources/{citekey}/rename</code> | <code>library.write</code> | give a source a new citekey; the old one stays its alias |
+| <code>reocr&#95;source</code> | <code>POST</code> | <code>/api/sources/{citekey}/reocr</code> | <code>library.write</code> | queue OCR of a stored original |
+| <code>get&#95;source</code> | <code>GET</code> | <code>/api/sources/{citekey}/view</code> | <code>library.read</code> | one source as Markdown: its record, one section, or a slice of its body |
+| <code>map&#95;tile</code> | <code>GET</code> | <code>/api/tiles/{layer}/{z}/{x}/{y}</code> | <code>catalogue.read</code> | a vector tile of catalogue sites or events |
+| <code>mark&#95;seen</code> | <code>POST</code> | <code>/api/ui/seen/{board}</code> | <code>personal.write</code> | mark a board's window read at a time, now if none; a mark only moves forward |
+| <code>version</code> | <code>GET</code> | <code>/api/version</code> | <code>instance.read</code> | the server's name and version |
+| <code>iiif&#95;info</code> | <code>GET</code> | <code>/iiif/{citekey}/{name}/info.json</code> | <code>media.read</code> | read IIIF Image API 3 information for a source figure |
+| <code>iiif&#95;image</code> | <code>GET</code> | <code>/iiif/{citekey}/{name}/{region}/{size}/{rotation}/{filename}</code> | <code>media.read</code> | crop and resize a source figure through IIIF |
+| <code>media&#95;file</code> | <code>GET</code> | <code>/media/{uid}/file</code> | <code>media.read</code> | download original picture bytes |
+| <code>media&#95;thumbnail</code> | <code>GET</code> | <code>/media/{uid}/thumb</code> | <code>media.read</code> | download a stored thumbnail or its figure fallback |
+| <code>asset&#95;file</code> | <code>GET</code> | <code>/source/{citekey}/assets/{name}</code> | <code>media.read</code> | download original source figure bytes |
+
+### Surface exclusions
+
+Every declared operation is offered on this surface.
+
 <!-- END API INDEX -->
