@@ -339,18 +339,24 @@ import util.storage.inspection.Measurement
 
 import hearth.kindlings.di.DI
 import io.github.iltotore.iron.constraint.any.Pure
+import io.netty.handler.codec.http.HttpContent
 import org.ekrich.config.ConfigFactory
+import org.playframework.netty.http.{DefaultStreamedHttpRequest, StreamedHttpRequest}
+import org.reactivestreams.{Publisher, Subscriber, Subscription}
 import scribe.Logger
-import sttp.model.Header
+import sttp.capabilities.StreamMaxLengthExceededException
+import sttp.model.{Header, Method}
 import sttp.shared.Identity
 import sttp.tapir.AnyEndpoint
 import sttp.tapir.model.ServerRequest
 import sttp.tapir.server.ServerEndpoint
 import sttp.tapir.server.interceptor.{RequestInterceptor, RequestResult}
 import sttp.tapir.server.interceptor.RequestInterceptor.RequestResultTransform
+import sttp.tapir.server.netty.NettyServerRequest
 import sttp.tapir.server.netty.sync.NettySyncServerOptions
 
 import java.time.{Clock, Duration}
+import java.util.concurrent.atomic.{AtomicBoolean, AtomicInteger, AtomicLong, AtomicReference}
 
 import scala.annotation.tailrec
 import scala.caps.SharedCapability
@@ -1246,10 +1252,12 @@ final class Composition(
   lazy val collectionsHandlers: CollectionsRoutes = CollectionsRoutes(collectionsControllers, authorizer)
 
   private[server] def options: NettySyncServerOptions =
+    val limit: Composition.BodyLimit = Composition.BodyLimit.lift.carried(uploadLimit)
     NettySyncServerOptions.customiseInterceptors
       .decodeFailureHandler(registry.decodeFailures)
       .prependInterceptor(Composition.stamped(webBuild))
       .prependInterceptor(log.requests)
+      .prependInterceptor(Composition.BodyLimit.requests(limit))
       .options
 
   private[server] def documented: Vector[AnyEndpoint] =
@@ -1561,6 +1569,72 @@ object Composition:
     def bounded(limit: BodyLimit, endpoint: ServerEndpoint[Any, Identity]): ServerEndpoint[Any, Identity] =
       import sttp.tapir.server.model.EndpointExtensions.*
       endpoint.maxRequestBodyLength(unwrap(limit))
+
+    def requests(limit: BodyLimit): RequestInterceptor[Identity] =
+      RequestInterceptor.transformServerRequest[Identity] { request =>
+        request match
+          case netty: NettyServerRequest
+              if netty.method.method == Method.POST.method && netty.pathSegments == List("api", "ingest") =>
+            netty.req match
+              case body: StreamedHttpRequest =>
+                val bounded =
+                  DefaultStreamedHttpRequest(body.protocolVersion(), body.method(), body.uri(), stream(limit, body))
+                val _ = bounded.headers().set(body.headers())
+                request.withUnderlying(bounded)
+              case _ => request
+          case _ => request
+      }
+
+    def stream(limit: BodyLimit, source: Publisher[HttpContent]): Publisher[HttpContent] =
+      new Publisher[HttpContent]:
+        def subscribe(target: Subscriber[? >: HttpContent]): Unit =
+          val accepted = AtomicLong(0L)
+          val pending = AtomicLong(0L)
+          val ended = AtomicBoolean(false)
+          val inFlight = AtomicBoolean(false)
+          val draining = AtomicInteger(0)
+          val subscribed = AtomicReference[Option[Subscription]](None)
+          def drain(): Unit =
+            if draining.getAndIncrement() == 0 then
+              var missed = 1
+              while missed != 0 do
+                if !ended.get() && pending.get() > 0L && inFlight.compareAndSet(false, true) then
+                  val _ = pending.decrementAndGet()
+                  subscribed.get().foreach(_.request(1L))
+                missed = draining.addAndGet(-missed)
+          source.subscribe(new Subscriber[HttpContent]:
+            def onSubscribe(subscription: Subscription): Unit =
+              subscribed.set(Some(subscription))
+              target.onSubscribe(new Subscription:
+                def request(count: Long): Unit =
+                  if !ended.get() then
+                    if count <= 0L then subscription.request(count)
+                    else
+                      val _ = pending.updateAndGet(current =>
+                        if count > Long.MaxValue - current then Long.MaxValue else current + count
+                      )
+                      drain()
+                def cancel(): Unit =
+                  if ended.compareAndSet(false, true) then subscription.cancel())
+            def onNext(content: HttpContent): Unit =
+              try
+                if ended.get() then
+                  val _ = content.release()
+                else if content.content().readableBytes().toLong > unwrap(limit) - accepted.get() then
+                  val _ = content.release()
+                  if ended.compareAndSet(false, true) then
+                    subscribed.get().foreach(_.cancel())
+                    target.onError(StreamMaxLengthExceededException(unwrap(limit)))
+                else
+                  val _ = accepted.addAndGet(content.content().readableBytes().toLong)
+                  target.onNext(content)
+              finally
+                inFlight.set(false)
+                drain()
+            def onError(error: Throwable): Unit =
+              if ended.compareAndSet(false, true) then target.onError(error)
+            def onComplete(): Unit =
+              if ended.compareAndSet(false, true) then target.onComplete())
 
   def catalogueInfos(conf: EventsConfig): Vector[Event.CatalogueInfo] =
     conf.catalogues.map(c =>
