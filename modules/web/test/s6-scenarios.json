@@ -1,0 +1,23 @@
+{
+  "slice": "S6",
+  "state": "notYet",
+  "budgetPaths": "modules/web/test/s6-budgets.mjs",
+  "scenarios": [
+    { "id": "library-sources", "route": "/library/sources", "covers": ["filters", "sort", "total order", "selection hash"] },
+    { "id": "library-articles", "route": "/library/articles", "covers": ["article list", "source filters"] },
+    { "id": "library-keyboard", "route": "/library/sources", "covers": ["ArrowUp", "ArrowDown", "Home", "End"] },
+    { "id": "library-paging", "route": "/library/sources", "covers": ["config page size", "next", "previous", "filter resets paging", "newest wins"] },
+    { "id": "reading-source", "route": "/library/sources", "covers": ["summary", "findings", "citation counts", "source window", "graph window", "page link"] },
+    { "id": "reading-article", "route": "/library/articles", "covers": ["article body", "cited sources", "article window", "page link"] },
+    { "id": "source-edit", "route": "/library/sources", "covers": ["edit window", "metadata", "topics", "tags", "regions", "period", "summary", "notes", "conflict guard"] },
+    { "id": "library-permissions", "route": "/library/sources", "covers": ["no unauthorized reads", "no reader write controls", "typed failures", "unreachable server"] },
+    { "id": "upload", "route": "/library/upload", "covers": ["file", "citekey", "force", "typed multipart", "accepted job", "upload window"] },
+    { "id": "doi", "route": "/library/doi", "covers": ["DOI", "arXiv", "human ingest", "legal-only chain", "added or existing source", "record-only result"] },
+    { "id": "merge", "route": "/library/merge", "covers": ["streamed bundle", "plan", "issues", "resolutions", "session", "conflict guard", "apply", "polling", "history", "merge window"] },
+    { "id": "bookmarks", "route": "/library/sources", "covers": ["item menus", "add", "remove", "rename", "shelf", "open back"] },
+    { "id": "notes", "route": "/library/sources", "covers": ["add", "preview", "draft", "discard", "edit", "conflict guard", "delete", "shelf"] },
+    { "id": "reading-marks", "route": "/library/sources", "covers": ["opened", "read", "unread", "unread paging", "recent shelf"] },
+    { "id": "saved-views", "route": "/library/sources", "covers": ["save hash state", "name", "restore Explore", "remove"] }
+  ],
+  "open": ["Library seen board: the existing M2 operation accepts activity boards only", "S0 frozen answers and S2 browser replay", "live-density budgets"]
+}
