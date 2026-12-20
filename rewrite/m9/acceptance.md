@@ -24,7 +24,7 @@ Required CI means the checks required on `next`, not a successful documentation 
 | **S3** | Registry, generator and tool grants | met on `m9-s3e` for S3's share (§10), pending landing and required CI; the token issue (S7), the workflows' roles (S9–S11) and the answer schemas (S4) are their slices' | Workflow/agent/tool/tree equality; compiler canaries and token/grant/refusal contracts |
 | **S4** | HTTP AI plugins and host | met on `m9-s4c` for S4's share (§11, §11.1, §11.2), pending landing and required CI. Done: SPI generation 21, guarded host calls, the three HTTP plugins, the client port, the bounded loop and the guarded adapter. All 46 of 46 recorded requests are equal, and every outcome line but twelve worded failures (§6). Also done: the `hello-ai` third-party provider through the real factory, and the rollback, reload, credential and leak checks. Still with other slices: S6/S7 (chains and runs call the clients) and S9–S11 (answer schemas, `PluginAiRunSuite`) | Guarded generation calls, HTTP/testkit/third-party provider traces and native registration |
 | **S5** | CLI runtime plugins | S5's own share met on `m9-s5d` (§12, §12.1, §12.2): the three real plugins, the commands grant, the streamed process, the step adapter with its JVM smoke, the host's Codex home lock and retention, and the one strict-schema transform in plugin-api. Left to later slices: `ProbeRetrySuite`'s two claude-code blocks (S6 probe, S7 retries), the native smoke of a step (no surface runs a step before S7) | Three real plugins; fake executable streams/homes/tools/limits/cancel; native smoke |
-| **S6** | Models, allowances and plan pools | partly met on `m9-s6` and `m9-s6b` (§13, §13.1): the verified admission, the concurrent gate, windows, limits, allowances, prices and the chain's choice with their laws; the model settings twins and readers; the gate around one turn with its bound. Not yet: the caps a call claims and the composition's wiring, plan pools, readings and refresh, the probe, wire and surface | Q2; chain/price/window/floor/refresh contracts, atomic admission and cache-off proofs |
+| **S6** | Models, allowances and plan pools | partly met on `m9-s6`, `m9-s6b` and `m9-s6c` (§13, §13.1, §13.2): the verified admission, the concurrent gate, windows, limits, allowances, prices and the chain's choice with their laws; the model settings twins and readers; the gate around one turn with its bound; the caps each call claims (plan models exempt), every client wrapped and the spends read back at start; plan pools, readings, floors, holds, the refusal, single-flight refresh on fake clocks, the pick. Not yet: a pool's production reader (an SPI question), the wire and surface | Q2; chain/price/window/floor/refresh contracts, atomic admission and cache-off proofs |
 | **S7** | Runs, steps and leases | notYet | Q3/Q5; lifecycle proof, durable replay/dry-run/restore/watchdog/concurrent lease contracts; S5's native smoke: a native server runs one scripted command-line step through the run operation (§12.2); the Codex home's retention pass moves off the step's thread into a supervised background job, so a step's answer is not delayed by the vacuum |
 | **S8** | Approvals | notYet | Q7; one claim/effect, blocking continuation, manual policy, crash/race/rollback and lifecycle proof |
 | **S9** | Library workflows and goal planning | notYet | Actual source/acquisition/goal writes, verified quotes, dry runs and plan effects |
@@ -1136,3 +1136,50 @@ Not yet, with their part (S6c): which caps a call claims (the run's tokens and U
 `ReservingClient`; the overhead's setting; the spends read back from `agent_steps` at start; the pick over the chain
 with each model's standing; a command-line runtime's step, which has no provider-enforceable bound (§6, question to
 the owner); then plan pools, readings and refresh, and the surface (S6d).
+
+### 13.2 Third part: the caps a call claims, plan pools and refresh (branch `m9-s6c`, 2026-12-20)
+
+Stacked on `m9-s6b` (`7fdfe88612`). No provider was called, no runtime ran, no user home was touched and nothing was
+recorded again. The owner's decisions of 2026-12-20 are built in: a plan model claims no token or USD cap (§6,
+decided), and the per-call overhead is the setting `agents.budgets.call-overhead-tokens` (§6, decided).
+
+- **automation-model**: `Spending` (the caps in effect and which of them a call claims: `daily-usd`, `monthly-usd`,
+  each allowance limit covering the model less its reserve, the run's tokens and USD; a plan model none; a metered
+  command-line step refused; the spends read back mapped onto the caps), `Budgets`, `PlanPool` with the logins,
+  `ReservingClients` (every client the composition hands out reserves first), `Admissions.include`/`exclude` for a
+  run's caps and `frees`; `PlanReading`, `PlanFloors`, `PlanStanding` (window states, the verdict, the refresh need),
+  `PlanPoolService` with its `InMemory`; `PlanRefresh` (the decision, single flight with the leader's re-check, the
+  throttle, the cool-down a plan's limit sets, the ChatGPT read after a step); `ModelPicker` (each model's standing,
+  then the chain's choice); `FirstCallClient`. **util.runtime**: `SingleFlight`.
+- **automation-infra**: `PostgresSpendHistory` (the model steps since the earliest window, totally ordered),
+  `PostgresPlanPoolRepository` over `plan_pools`, `plan_quota_readings` (newest per window wins in SQL by the same
+  total order) and `plan_quota_refreshes`. **automation-config**: `SpendingConfig`. **server**: `ModelSpending`; the
+  composition wraps `PluginModelClients` in `ReservingClients`, and the server reads the spends back at start (a read
+  failure stops the start).
+- **plugins/ai-cli**: master's probe argv and environment on `ClaudeCodeRuntime`.
+
+Evidence, local, uncached `testOnly`: automation-model `SpendingLawSuite` 8 (plan models claim nothing, metered steps
+refused, every covering limit claimed once, caps never above the limit less its reserve, history mapping, a run's caps
+across reconfigures, the composition's gate refusing a call past the day's cap before the provider is asked),
+`PlanStandingLawSuite` 8 (newest per window in any order, an older observation never changes the verdict,
+order-insensitive verdict, holds and active refusals block whatever the readings, floors monotone, the refresh need,
+floors' text round trip, master's floor lookup), `PlanRefreshLawSuite` 7 (single flight over 2–16 concurrent picks in
+400 trials: one reading and every pick sees it; at most one run of a key in flight and every waiter takes a leader's
+answer; no reading read first; a failed read retried only after stale-minutes on a fake clock; a stale reading
+refreshed, a fresh one below its floor not; no login, a hold or refresh off read nothing; a plan's limit blocks until
+its reset and a reading since lifts it; the ChatGPT read after a step throttled by poll-seconds), `ModelPickerSuite` 6
+(an unpriced plan model is ready; a plan below its floor never falls through without consent; with fallthrough the paid
+key, a free local model regardless; a held pool named; an unpriced metered model passed unready; a spent day cap frees
+at the next UTC midnight; the consent law over generated chains), `FirstCallClientSuite` 1, and every earlier suite of
+the module; automation-config `SpendingConfigSuite` 1; util-settings-config `SettingsContractSuite` 9; server
+`InMemoryPlanPoolSuite` 4 and `PostgresPlanPoolSuite` 4 (one `PlanPoolServiceContract`), `PostgresSpendHistorySuite`
+1; plugins-ai-cli `ClaudeCodeSuite` 18.
+
+Frozen answers: master's pure cases above; `PlanQuotaRunSuite`, `PlanRefreshRunSuite` and `ModelChainRunSuite` run
+whole runs (S9). Not yet:
+
+- the production reader of a pool. Master ran `claude -p` (the probe) and `codex app-server` from the server; here
+  processes run only inside the runtime plugins (S5's commands grant), and the AI SPI has no call that returns a plan's
+  windows. The probe's argv and environment are in the plugin; reading its `rate_limit_event` and the app-server's
+  rate limits needs an SPI addition (a question to the owner).
+- S6d: the surface, with `PlanRefresh` and `ModelPicker` wired into the composition.
