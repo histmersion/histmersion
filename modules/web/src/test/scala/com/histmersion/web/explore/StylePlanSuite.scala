@@ -36,21 +36,30 @@ final class StylePlanSuite extends FunSuite:
       version <- Gen.alphaNumStr.suchThat(_.nonEmpty)
       deepest <- Gen.option(Gen.choose(0, 14))
       attribution <- Gen.oneOf("", "© OSM")
-    yield StylePlan.Ready(version = version, deepest = deepest, attribution = attribution, bounds = None)
+      relief <- Gen.oneOf(StylePlan.Ready.Relief.values.toSeq)
+    yield StylePlan.Ready(
+      version = version,
+      deepest = deepest,
+      attribution = attribution,
+      bounds = None,
+      relief = relief
+    )
 
   private val plan: Gen[StylePlan] =
     for
-      layers <- Gen.someOf("vector", "labels", "bathymetry", "contours")
+      layers <- Gen.someOf("vector", "labels", "bathymetry", "contours", "terrain")
       readies <- Gen.listOfN(layers.size, ready)
       names <- Gen.oneOf(MapPrefs.Shown.values.toSeq)
       depth <- Gen.oneOf(MapPrefs.Shown.values.toSeq)
       language <- Gen.oneOf(MapPrefs.Language.offered.map(_._1))
+      contours <- Gen.option(Gen.const("contours://level/{z}/{x}/{y}"))
     yield StylePlan(
       origin = StylePlan.Origin("http://127.0.0.1:8000"),
       downloaded = layers.toSeq.zip(readies).toMap,
       names = names,
       seaDepth = depth,
-      nameKey = language.nameKey
+      nameKey = language.nameKey,
+      contours = contours
     )
 
   private def layerIds(document: JsValue): Vector[String] =
@@ -70,12 +79,28 @@ final class StylePlanSuite extends FunSuite:
       !placeholders(resolved) && resolved.field("metadata") == JsValue.Absent
     })
 
-  test("a source is kept exactly when its layer is downloaded, and never the contours"):
+  test("a source is kept exactly when its layer is downloaded; the contours exactly when they are drawn"):
     holds(Prop.forAll(plan) { chosen =>
-      val kept = chosen.resolved(style).field("sources").entries.keySet
+      val sources = chosen.resolved(style).field("sources")
+      val kept = sources.entries.keySet
       kept.contains("osm") == chosen.downloaded.contains("vector") &&
       kept.contains("ne") == chosen.downloaded.contains("labels") &&
-      kept.contains("sea") == chosen.downloaded.contains("bathymetry") && !kept.contains("contours")
+      kept.contains("sea") == chosen.downloaded.contains("bathymetry") &&
+      kept.contains("contours") == chosen.contours.isDefined &&
+      chosen.contours.forall(address =>
+        sources.field("contours").field("tiles") == JsValue.listed(JsValue.Text(address))
+      )
+    })
+
+  test("contours are drawn from the terrain only when its relief is deep"):
+    holds(Prop.forAll(ready, Gen.alphaNumStr) { (terrain, host) =>
+      val origin = StylePlan.Origin(s"http://$host")
+      val found = StylePlan.terrain(Map("terrain" -> terrain), origin)
+      found.isDefined == (terrain.relief == StylePlan.Ready.Relief.Deep) &&
+      found.forall(chosen =>
+        chosen.address == s"http://$host/api/basemap/terrain/{z}/{x}/{y}?v=${terrain.version}" &&
+          chosen.deepest == terrain.deepest.getOrElse(8)
+      ) && StylePlan.terrain(Map.empty, origin).isEmpty
     })
 
   test("hidden names drop every symbol layer; shown names keep the downloaded ones"):
@@ -102,12 +127,14 @@ final class StylePlanSuite extends FunSuite:
           version = "v7",
           deepest = Some(12),
           attribution = "© OSM",
-          bounds = Some(Vector(-10.0, 30.0, 40.0, 60.0))
+          bounds = Some(Vector(-10.0, 30.0, 40.0, 60.0)),
+          relief = StylePlan.Ready.Relief.Shallow
         )
       ),
       names = MapPrefs.Shown.Visible,
       seaDepth = MapPrefs.Shown.Hidden,
-      nameKey = MapPrefs.Language.local.nameKey
+      nameKey = MapPrefs.Language.local.nameKey,
+      contours = None
     )
     val resolved = chosen.resolved(style)
     val osm = resolved.field("sources").field("osm")
@@ -127,13 +154,20 @@ final class StylePlanSuite extends FunSuite:
     )
 
   test("the language replaces the placeholder in every text field, deep in expressions too"):
+    val ready = StylePlan.Ready(
+      version = "1",
+      deepest = None,
+      attribution = "",
+      bounds = None,
+      relief = StylePlan.Ready.Relief.Shallow
+    )
     val chosen = StylePlan(
       origin = StylePlan.Origin(""),
-      downloaded = Map("vector" -> StylePlan.Ready(version = "1", deepest = None, attribution = "", bounds = None))
-        .updated("labels", StylePlan.Ready(version = "1", deepest = None, attribution = "", bounds = None)),
+      downloaded = Map("vector" -> ready, "labels" -> ready),
       names = MapPrefs.Shown.Visible,
       seaDepth = MapPrefs.Shown.Hidden,
-      nameKey = MapPrefs.Language.read("de").fold("")(_.nameKey)
+      nameKey = MapPrefs.Language.read("de").fold("")(_.nameKey),
+      contours = None
     )
     val layers = chosen.resolved(style).field("layers")
     val fields = layers.elements.map(_.field("layout").field("text-field")).filter(_ != JsValue.Absent)
@@ -155,7 +189,24 @@ final class StylePlanSuite extends FunSuite:
       deepest = 12,
       darkened = true,
       background = JsValue.Text("surface"),
+      fonts = style.field("font-faces"),
       origin = StylePlan.Origin("http://h")
+    )
+    assertEquals(
+      document.field("font-faces").field("Noto Sans Regular").elements.flatMap(_.field("url").asText),
+      Vector("http://h/web/vendor/noto-sans/a.woff2")
+    )
+    assert(document.field("sources").field("online").field("attribution").asText.exists(_.contains("OpenStreetMap")))
+    val muted = StylePlan.online(
+      template = "https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png",
+      deepest = 12,
+      darkened = false,
+      background = JsValue.Text("surface"),
+      fonts = JsValue.Absent,
+      origin = StylePlan.Origin("")
+    )
+    assert(
+      muted.field("sources").field("online").field("attribution").asText.exists(_.contains("Humanitarian OSM Team"))
     )
     assertEquals(
       document.field("sources").field("online").field("tiles").elements.flatMap(_.asText),
@@ -173,5 +224,12 @@ final class StylePlanSuite extends FunSuite:
     )
     assertEquals(document.field("layers").elements(1).field("paint").field("raster-hue-rotate").asNumber, Some(180.0))
     val light =
-      StylePlan.online("https://t/{z}/{x}/{y}.png", 12, darkened = false, JsValue.Text("x"), StylePlan.Origin(""))
+      StylePlan.online(
+        "https://t/{z}/{x}/{y}.png",
+        12,
+        darkened = false,
+        background = JsValue.Text("x"),
+        fonts = JsValue.Absent,
+        origin = StylePlan.Origin("")
+      )
     assertEquals(light.field("layers").elements(1).field("paint"), JsValue.Record(Map.empty))

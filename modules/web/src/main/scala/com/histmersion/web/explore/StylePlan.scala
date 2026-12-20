@@ -10,17 +10,19 @@ final case class StylePlan(
     downloaded: Map[String, StylePlan.Ready],
     names: MapPrefs.Shown,
     seaDepth: MapPrefs.Shown,
-    nameKey: String
+    nameKey: String,
+    contours: Option[String]
 ):
   def resolved(document: JsValue): JsValue =
     val roles = document.field("metadata").field("histmersion:sources").entries.flatMap { (id, role) =>
       role.asText.map(id -> _)
     }
     val kept = document.field("sources").entries.flatMap { (id, source) =>
-      roles
-        .get(id)
-        .flatMap(role => downloaded.get(role).filter(_ => role != StylePlan.contours))
-        .map(ready => id -> served(id, source, ready))
+      roles.get(id).flatMap { role =>
+        if role == StylePlan.contourRole then
+          contours.map(address => id -> source.updated("tiles", JsValue.listed(JsValue.Text(address))))
+        else downloaded.get(role).map(ready => id -> served(id, source, ready))
+      }
     }
     val bathymetry = roles.collect { case (id, role) if role == StylePlan.bathymetry => id }.toSet
     val drawn = document
@@ -34,7 +36,7 @@ final case class StylePlan(
       .updated("metadata", JsValue.Absent)
       .updated("sources", JsValue.Record(kept))
       .updated("layers", JsValue.Listed(drawn))
-      .updated("font-faces", fontFaces(document.field("font-faces")))
+      .updated("font-faces", StylePlan.faces(document.field("font-faces"), origin))
 
   private def served(id: String, source: JsValue, ready: StylePlan.Ready): JsValue =
     val tiles = source
@@ -72,8 +74,25 @@ final case class StylePlan(
     case JsValue.Listed(items) => JsValue.Listed(items.map(named))
     case JsValue.Absent | JsValue.Number(_) | JsValue.Flag(_) | JsValue.Record(_) => expression
 
-  private def fontFaces(faces: JsValue): JsValue =
-    JsValue.Record(faces.entries.view.mapValues { family =>
+object StylePlan:
+  final case class Origin(address: String)
+
+  final case class Ready(
+      version: String,
+      deepest: Option[Int],
+      attribution: String,
+      bounds: Option[Vector[Double]],
+      relief: Ready.Relief
+  )
+
+  object Ready:
+    enum Relief derives CanEqual:
+      case Deep, Shallow
+
+  final case class Terrain(address: String, deepest: Int) derives CanEqual
+
+  def faces(fonts: JsValue, origin: Origin): JsValue =
+    JsValue.Record(fonts.entries.view.mapValues { family =>
       JsValue.Listed(
         family.elements.map(face =>
           face.updated("url", face.field("url").asText.fold(JsValue.Absent)(url => JsValue.Text(origin.address + url)))
@@ -81,10 +100,20 @@ final case class StylePlan(
       )
     }.toMap)
 
-object StylePlan:
-  final case class Origin(address: String)
+  def terrain(downloaded: Map[String, Ready], origin: Origin): Option[Terrain] =
+    downloaded
+      .get(terrainRole)
+      .filter(_.relief == Ready.Relief.Deep)
+      .map(ready =>
+        Terrain(
+          address = s"${origin.address}/api/basemap/terrain/{z}/{x}/{y}?v=${ready.version}",
+          deepest = ready.deepest.getOrElse(8)
+        )
+      )
 
-  final case class Ready(version: String, deepest: Option[Int], attribution: String, bounds: Option[Vector[Double]])
+  def credit(template: String): String =
+    if template.contains("openstreetmap.fr/hot") then s"$onlineCredit · tiles © Humanitarian OSM Team, OSM France"
+    else onlineCredit
 
   private def written[T](value: T)(using dom: DomValue[T]): String = dom.write(value)
 
@@ -100,7 +129,11 @@ object StylePlan:
           version = info.version.fold("0")(written),
           deepest = info.maxZoom.flatMap(zoom => written(zoom).toIntOption),
           attribution = written(info.attribution),
-          bounds = edges
+          bounds = edges,
+          relief =
+            if info.focus.nonEmpty || info.onDemand.exists(_.enabled == Basemap.OnDemand.Enabled.Enabled) then
+              Ready.Relief.Deep
+            else Ready.Relief.Shallow
         )
       }
       .toMap
@@ -116,6 +149,7 @@ object StylePlan:
       deepest: Int,
       darkened: Boolean,
       background: JsValue,
+      fonts: JsValue,
       origin: Origin
   ): JsValue =
     val tiles =
@@ -139,7 +173,7 @@ object StylePlan:
           "tiles" -> JsValue.Listed(tiles),
           "tileSize" -> JsValue.Number(256),
           "maxzoom" -> JsValue.Number(deepest.toDouble),
-          "attribution" -> JsValue.Text(onlineCredit)
+          "attribution" -> JsValue.Text(credit(template))
         )
       ),
       "layers" -> JsValue.listed(
@@ -155,18 +189,13 @@ object StylePlan:
           "paint" -> paint
         )
       ),
-      "font-faces" -> JsValue.record(
-        labelFont -> JsValue.listed(
-          JsValue.record(
-            "url" -> JsValue.Text(s"${origin.address}/web/vendor/noto-sans/noto-sans-latin-400-normal.woff2")
-          )
-        )
-      )
+      "font-faces" -> faces(fonts, origin)
     )
 
   private val onlineCredit: String =
     "© <a href=\"https://www.openstreetmap.org/copyright\">OpenStreetMap</a> contributors (ODbL)"
-  private val contours: String = "contours"
+  private val contourRole: String = "contours"
+  private val terrainRole: String = "terrain"
   private val bathymetry: String = "bathymetry"
   private val landCover: String = "lc"
   private val languagePlaceholder: String = "name:{lang}"
