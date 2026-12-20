@@ -20,7 +20,8 @@ no evidence for it. The plan itself (`README.md`, `inventory/`, `design/`, `enfo
 | **M8** data management | in progress | S0–S11 (#525, #529, #530, #572, #582, #588–#592), S12 in part (counts, storage report); S13 partial (#606, #608, #616, and on `next` the settings file, the instance read, span correction and faster exchanges) | S13 complete equivalence (#619 open: bundle stamp, span correction; S8's remaining sections, the lint count and cold-read gaps of §70); S12's cache expiry and budgets |
 | **M9** automation | in progress | S0–S3 (#593–#610), S4 parts 1–2 (AI SPI, guarded host, HTTP providers) | S4c (#617), S5 (#618, #621, #625), S6 (#628, #629) open; S7–S15 not started |
 | **M10** web | planned | `m10/plan.md` and the acceptance ledger (every slice notYet); S0 (#650), S1 (#635), S3 (#649) open | S0's oracle capture; S2's browser harness waits for the owner's Q1 |
-| **M11**–**M13** | not started | — | — |
+| **M11** packaging | in progress | [plan and inventory ledger](m11/plan.md); S1 stages next's native payload without building or running images, with isolated layout/refusal tests | complete images/metadata/Sloth, kit/JVM, Maven/templates, installers/signing, runtimes/bundle, smoke and docs; final composition waits for M9; native evidence CI-proved only ([acceptance](m11/acceptance.md)) |
+| **M12**–**M13** | not started | — | — |
 
 ## Open owner decisions
 
