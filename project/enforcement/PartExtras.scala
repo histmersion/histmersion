@@ -129,7 +129,8 @@ object PartExtras {
     case "util-data-infra"     => TestDatabase.settings ++ TestDatabase.sharedWith("util-database-infra")
     case "server"              =>
       NativeImage.settings("histmersion-server", "com.histmersion.server.histmersionServer") ++
-        PluginRepository.server ++ Libraries.apispecSchemes ++ WebAssets.server ++ TestDatabase.settings ++
+        PluginRepository.server ++ RelinkKit.settings("com.histmersion.server.histmersionServer") ++
+        Libraries.apispecSchemes ++ WebAssets.server ++ TestDatabase.settings ++
         TestDatabase.sharedWith("util-database-infra") ++ TestDatabase.sharedWith("library-infra")
     case "wire-kernel" | "wire-kernel-js" => Stylesheet.generator(Stylesheet.wirePackage)
     case WebAssets.webProject             => WebAssets.page

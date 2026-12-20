@@ -14,12 +14,17 @@ object NativeImage {
     )
   private val nativeImageArguments =
     taskKey[Seq[String]]("M-NATIVE: the native-image command line for the part")
+  val nativeImageOptions = settingKey[Seq[String]]("Shared native-image flags for images and the portable kit")
 
   val helloWord: String = "hello from the capture-checked native"
 
   private def binary(base: File, name: String): File = base / "target" / "native" / name
 
   def settings(name: String, mainClassName: String): Seq[Setting[?]] = Seq(
+    nativeImageOptions := Seq(
+      "--no-fallback",
+      "-J-Xmx10g"
+    ),
     nativeImageArguments := Def.uncached {
       val converter = fileConverter.value
       val classpath = (Runtime / fullClasspathAsJars).value
@@ -31,10 +36,7 @@ object NativeImage {
         sys.error(s"[M-NATIVE] no native-image beside the active JDK ($home): activate the pinned GraalVM")
       val out = binary((ThisBuild / baseDirectory).value, name)
       IO.createDirectory(out.getParentFile)
-      Seq(
-        tool.getAbsolutePath,
-        "--no-fallback",
-        "-J-Xmx10g",
+      Seq(tool.getAbsolutePath) ++ nativeImageOptions.value ++ Seq(
         "-cp",
         classpath,
         "-o",

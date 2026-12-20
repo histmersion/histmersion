@@ -73,6 +73,14 @@ the unchanged canary must still reject the session escape with capture checking 
 | **M-LAW** | generated law suites (G98): codecs, rows, conversions, parsers, lifecycles, twins | `test` | values |
 | **M-VERIFY** | **Stainless** (`design/verification.md`): each verified part's generated check project compiles the same sources with Stainless's pinned compiler and plugin and the generated `stainless.conf`; the task reads the JSON report and fails unless every verification condition is valid and every function terminates (invalid, unknown and timed-out, cached or not, all fail); the product part's `compile` depends on it | `compile` of a verified part (so every `compile` and `test` above it) | the verified parts' sources, as Stainless extracts them |
 | **M-NATIVE** | `nativeImage` and `nativeHello` on the `server` and `cli` parts (`project/enforcement/NativeImage.scala`): `native-image` from the active JDK, which must be the pinned GraalVM CE (CI provisions it from `scripts/bundle/graalvm-pins.txt`, SHA-256 checked), over the part's runtime class path, capture-checked as every part is, with `kernel-verified` linked; the binary is run once with `--self-check` and must say hello (a server given no arguments serves); netty's JNI transports are excluded, so NIO is the only transport in the image | CI job `native` | the shipped binaries |
+
+`server/relinkKit` assembles `target/kit` without invoking native-image. Its ordered Runtime jars are patched with
+the required `SLOTH_JAR` assembly and verified by `SlothVerify.java`; the cache identifies the input jar, Sloth and
+verifier bytes, and verifies cached output digests. Native image commands and the kit read one
+`nativeImageOptions` list. The kit includes its exact GraalVM pin, main class, resolver Runtime jars, module and
+exclusion manifests, `kit.json` and a complete `SHA256SUMS`. Duplicate or unsafe jar names and checkout-dependent
+native arguments refuse production. M11 S2 owns connecting the native image classpath to the patched task; local
+native-image builds remain forbidden. M11 S3's acceptance ledger records the resolver integration separately.
 | **M-CANARY** | the `enforcement-canaries` project: one small source per rule that **must not compile**, each with the rule id it must fail with; the build compiles each in isolation and fails if any compiles or fails with another id | `test` | the enforcement itself |
 | **M-GUARD** | protection of the enforcement code itself (§8) | CI, GitHub, agent hooks | the repository |
 
