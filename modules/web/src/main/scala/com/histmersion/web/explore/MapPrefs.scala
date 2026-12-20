@@ -12,6 +12,7 @@ final case class MapPrefs(
     names: MapPrefs.Shown,
     depthPhysical: Option[MapPrefs.Shown],
     depthReadable: Option[MapPrefs.Shown],
+    contours: MapPrefs.Shown,
     language: Option[MapPrefs.Language],
     motion: MapMotion,
     camera: Option[Camera]
@@ -25,6 +26,7 @@ final case class MapPrefs(
       names: MapPrefs.Shown = names,
       depthPhysical: Option[MapPrefs.Shown] = depthPhysical,
       depthReadable: Option[MapPrefs.Shown] = depthReadable,
+      contours: MapPrefs.Shown = contours,
       language: Option[MapPrefs.Language] = language,
       motion: MapMotion = motion,
       camera: Option[Camera] = camera
@@ -34,6 +36,7 @@ final case class MapPrefs(
       names = names,
       depthPhysical = depthPhysical,
       depthReadable = depthReadable,
+      contours = contours,
       language = language,
       motion = motion,
       camera = camera
@@ -48,6 +51,8 @@ final case class MapPrefs(
     style match
       case BaseMap.VectorStyle.Physical => changed(depthPhysical = chosen)
       case BaseMap.VectorStyle.Readable => changed(depthReadable = chosen)
+
+  def showingContours(shown: MapPrefs.Shown): MapPrefs = changed(contours = shown)
 
   def speaking(chosen: Option[MapPrefs.Language]): MapPrefs = changed(language = chosen)
 
@@ -98,6 +103,7 @@ object MapPrefs:
     names = Shown.Visible,
     depthPhysical = None,
     depthReadable = None,
+    contours = Shown.Visible,
     language = None,
     motion = MapMotion.System,
     camera = None
@@ -109,6 +115,7 @@ object MapPrefs:
       Option.when(prefs.names == Shown.Hidden)(Hashed.Entry(key = "names", text = Shown.Hidden.wire)),
       prefs.depthPhysical.map(shown => Hashed.Entry(key = "depthPhysical", text = shown.wire)),
       prefs.depthReadable.map(shown => Hashed.Entry(key = "depthReadable", text = shown.wire)),
+      Option.when(prefs.contours == Shown.Hidden)(Hashed.Entry(key = "contours", text = Shown.Hidden.wire)),
       prefs.language.map(language => Hashed.Entry(key = "lang", text = language.wire)),
       Option.when(prefs.motion != MapMotion.System)(Hashed.Entry(key = "motion", text = prefs.motion.wire)),
       prefs.camera.map(camera => Hashed.Entry(key = "at", text = camera.written))
@@ -124,6 +131,7 @@ object MapPrefs:
       names = first("names", Shown.read).getOrElse(Shown.Visible),
       depthPhysical = defaulted("depthPhysical", BaseMap.VectorStyle.Physical),
       depthReadable = defaulted("depthReadable", BaseMap.VectorStyle.Readable),
+      contours = first("contours", Shown.read).getOrElse(Shown.Visible),
       language = first("lang", Language.read),
       motion = first("motion", MapMotion.read).getOrElse(MapMotion.System),
       camera = first("at", Camera.read)

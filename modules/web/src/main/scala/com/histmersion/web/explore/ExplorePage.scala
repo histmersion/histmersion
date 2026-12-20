@@ -2,7 +2,7 @@ package com.histmersion
 package web.explore
 
 import api.basemap.{Basemap, BasemapOperations}
-import api.catalogue.places.PlacesOperations
+import api.catalogue.places.{Place, PlacesOperations}
 import api.kernel.operation.Permission
 import api.kernel.style.{Class, Token}
 import api.settings.instance.{InstanceOperations, UiConfig}
@@ -17,6 +17,8 @@ import web.windows.UiState
 
 import com.raquo.laminar.api.L.*
 import org.scalajs.dom.{window, HTMLElement}
+
+import scala.scalajs.js.JavaScriptException
 
 final class ExplorePage(hash: HashState[UiState], transport: Fetcher, system: Signal[SystemMotion]):
   def element(entitlements: Signal[Entitlements]): HtmlElement =
@@ -62,8 +64,13 @@ object ExplorePage:
       case (Loaded.Garbled, _) | (_, Loaded.Garbled)               => "The server's answer could not be read."
       case _                                                       => "Asking the server…"
 
-  final case class Choice(base: BaseMap, names: MapPrefs.Shown, seaDepth: MapPrefs.Shown, language: MapPrefs.Language)
-      derives CanEqual
+  final case class Choice(
+      base: BaseMap,
+      names: MapPrefs.Shown,
+      seaDepth: MapPrefs.Shown,
+      contours: MapPrefs.Shown,
+      language: MapPrefs.Language
+  ) derives CanEqual
 
   object Choice:
     def of(prefs: MapPrefs, local: BaseMap.Downloaded): Choice =
@@ -72,6 +79,7 @@ object ExplorePage:
         base = base,
         names = prefs.names,
         seaDepth = base.vector.fold(MapPrefs.Shown.Hidden)(prefs.seaDepth),
+        contours = if base == BaseMap.Physical then prefs.contours else MapPrefs.Shown.Hidden,
         language = prefs.language.getOrElse(MapPrefs.Language.local)
       )
 
@@ -98,6 +106,8 @@ object ExplorePage:
     private val hovered: Var[Option[HoverCard]] = Var(None)
     private val regionsData: Var[Option[String]] = Var(None)
     private val geo = Request.of(PlacesOperations, PlacesOperations.Geo, transport)
+    private val shown = Request.of(PlacesOperations, PlacesOperations.Show, transport)
+    private val chosenShape: Var[Option[PlaceShape]] = Var(None)
     private val regions = Regions(from = ui.time.defaultFrom, to = ui.time.defaultTo)
     private val local = StylePlan.local(basemap)
     private val downloaded = StylePlan.downloaded(basemap)
@@ -127,8 +137,26 @@ object ExplorePage:
                 mounted.foreach(_.remove())
             )
           ),
-          card
+          card,
+          chosenPlace
         ),
+        surface.signal.flatMapSwitch(_.fold(EventStream.empty)(_.clicked(Regions.fill))) --> { click =>
+          click.features
+            .flatMap(_.field("id").asText)
+            .flatMap(text => summon[DomValue[Place.Id]].read(text).toOption)
+            .headOption
+            .foreach(id => shown.run((id, Some(regions.middle), None)))
+        },
+        shown.state.map(_.shown.map(PlaceShape(_))) --> chosenShape.writer,
+        surface.signal.combineWith(chosenShape.signal, choice) --> { (held, place, _) =>
+          held.foreach(mounted =>
+            mounted.overlay(
+              PlaceShape.source,
+              place.fold(PlaceShape.none)(_.shape).toJs,
+              PlaceShape.layers(MapColour.of(Token.Accent, mounted.container))
+            )
+          )
+        },
         surface.signal.combineWith(choice) --> { (held, chosen) =>
           held.foreach(mounted => restyle(mounted, chosen))
         },
@@ -163,18 +191,38 @@ object ExplorePage:
             downloaded = downloaded,
             names = chosen.names,
             seaDepth = chosen.seaDepth,
-            nameKey = chosen.language.nameKey
+            nameKey = chosen.language.nameKey,
+            contours = contours(mounted, chosen)
           )
           mounted.restyle(MapSurface.Look.Fetched(style.address), document => plan.resolved(document))
         case None =>
-          val document = StylePlan.online(
-            template = written(ui.tiles),
-            deepest = Tile.Level.lift.carried(ui.tilesMaxZoom).depth,
-            darkened = chosen.base.darkened(configured),
-            background = MapColour.of(Token.Surface, mounted.container).paint,
-            origin = origin
+          val template = chosen.base.online match
+            case Some(BaseMap.OnlineTiles.Muted)             => written(ui.tilesMuted)
+            case Some(BaseMap.OnlineTiles.Configured) | None => written(ui.tiles)
+          val deepestOnline = Tile.Level.lift.carried(ui.tilesMaxZoom).depth
+          val darkened = chosen.base.darkened(configured)
+          val background = MapColour.of(Token.Surface, mounted.container).paint
+          val here = origin
+          mounted.restyle(
+            MapSurface.Look.Fetched(BaseMap.VectorStyle.Readable.address),
+            document =>
+              StylePlan.online(
+                template = template,
+                deepest = deepestOnline,
+                darkened = darkened,
+                background = background,
+                fonts = document.field("font-faces"),
+                origin = here
+              )
           )
-          mounted.restyle(MapSurface.Look.Given(document), document => document)
+
+    private def contours(mounted: MapSurface, chosen: Choice): Option[String] =
+      if chosen.contours == MapPrefs.Shown.Hidden then None
+      else
+        StylePlan.terrain(downloaded, origin).flatMap { terrain =>
+          try Some(mounted.contours(terrain.address, Tile.Level.at(terrain.deepest)))
+          catch case _: JavaScriptException => None
+        }
 
     private def overlay(mounted: MapSurface, chosen: Choice, json: String): Unit =
       val ramp = Vector(Token.Ramp0, Token.Ramp1, Token.Ramp2, Token.Ramp3, Token.Ramp4)
@@ -189,6 +237,29 @@ object ExplorePage:
           ramp,
           ink = MapColour.of(ink, mounted.container),
           halo = MapColour.of(halo, mounted.container)
+        )
+      )
+
+    private def chosenPlace: HtmlElement =
+      div(
+        Classes.of(Class.MapPlace),
+        Classes.when(chosenShape.signal.map(_.isEmpty), Class.IsHidden),
+        role := "region",
+        aria.label := "Chosen place",
+        div(
+          Classes.of(Class.Toolbar),
+          div(Classes.of(Class.MapCardTitle), child.text <-- chosenShape.signal.map(_.fold("")(_.title))),
+          button(
+            typ := "button",
+            Classes.of(Class.Btn),
+            "Close",
+            onClick --> (_ => chosenShape.set(None))
+          )
+        ),
+        div(Classes.of(Class.MapCardNote), child.text <-- chosenShape.signal.map(_.fold("")(_.note))),
+        ul(
+          Classes.of(Class.MapFootprints),
+          children <-- chosenShape.signal.map(_.fold(Vector.empty[String])(_.footprints).map(line => li(line)))
         )
       )
 
@@ -249,6 +320,14 @@ object ExplorePage:
                   .fold(prefs)(style => prefs.showingSeaDepth(style, Shown.flipped(prefs.seaDepth(style))))
               )
             )
+          ),
+          button(
+            typ := "button",
+            Classes.of(Class.Btn, Class.BtnToggle),
+            Classes.when(choice.map(_.base != BaseMap.Physical), Class.IsHidden),
+            Classes.when(choice.map(_.contours == MapPrefs.Shown.Visible), Class.IsOn),
+            "Contours",
+            onClick --> (_ => change(prefs => prefs.showingContours(Shown.flipped(prefs.contours))))
           )
         ),
         div(
