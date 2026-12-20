@@ -1,0 +1,8 @@
+source-fetcher	sourceFetchers	source-fetchers
+source-collection	sourceCollections	source-collections
+event-catalogue	eventCatalogues	event-catalogues
+gazetteer-source	gazetteerSources	gazetteer-sources
+site-type-refiner	siteTypeRefiners	site-type-refiners
+media-collection	mediaCollections	media-collections
+ai-provider	aiProviders	ai-providers
+secret-vault	secretVaults	secret-vaults
