@@ -123,22 +123,31 @@ final class MediaLicencesOracleSuite extends FunSuite:
       section.mkString("", "\n", "\n")
     )
 
-  test("each collection is judged by the captured default allowlist"):
-    val settings = LicenceConfig
-      .settings(ConfigFactory.parseResources("reference.conf").resolve())
-      .fold(error => fail(error.toString), identity)
+  test("each collection is judged by the captured default and configured allowlists"):
+    val reference = ConfigFactory.parseResources("reference.conf")
+    val changes = ConfigFactory.parseString("""histmersion.media {
+      commons.licences = "cc0,cc-by"
+      met.licences = "public-domain"
+      open-context.licences = "cc0,public-domain,cc-by,cc-by-sa,cc-by-nc"
+      europeana.licences = "gfdl,all-rights-reserved"
+      collections { licences = "cc0", per-collection { "zq-portal" = "cc0,cc-by-nc" } }
+    }""")
+    val policies = Vector(reference, changes.withFallback(reference)).map(root =>
+      LicenceConfig.settings(root.resolve()).fold(error => fail(error.toString), identity)
+    )
     val families = Licence.Family.values.toVector
-    val defaults = sections(4).head +: sections(4).tail.filter(_.startsWith("defaults "))
-    assertEquals(defaults.size, 13)
+    assertEquals(sections(4).size, 25)
     assertNoDiff(
-      answered(defaults) { input =>
-        val asked = input.stripPrefix("defaults ").takeWhile(_ != ':')
+      answered(sections(4)) { input =>
+        val scenario = input.takeWhile(_ != ' ')
+        val settings = policies(Vector("defaults", "configured").indexOf(scenario))
+        val asked = input.drop(scenario.length + 1).takeWhile(_ != ':')
         val provider =
           ImportProvider.of(collections.find(_.shown == asked).getOrElse(fail(s"unknown collection $asked")))
         assertEquals(settings.licences(provider).shown, string(input.drop(input.indexOf(':') + 2)))
         families.filter(f => allowed(f, settings.policy(provider).allowed)).map(family).mkString(",")
       },
-      defaults.mkString("", "\n", "\n")
+      sections(4).mkString("", "\n", "\n")
     )
 
   test("stated and host attributions preserve precedence, trimming, credit refusal and document URLs"):
