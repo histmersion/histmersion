@@ -1,4 +1,5 @@
 :root {
+  --activity-line-w: 1px;
   --sidebar-min-w: 240px;
   --font: system-ui, -apple-system, "Segoe UI", sans-serif;
   --surface: #f7f6f2;
@@ -1758,4 +1759,40 @@ a.chip:hover {
   align-items: center;
   gap: var(--gap-inline);
   padding: var(--gap-inline) 0;
+}
+
+.activity-pane {
+  display: grid;
+  gap: var(--gap-group);
+}
+.activity-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.activity-row {
+  display: flex;
+  align-items: baseline;
+  gap: var(--gap-group);
+  padding: var(--gap-inline) 0;
+  border-bottom: var(--activity-line-w) solid var(--line);
+  overflow-wrap: anywhere;
+}
+.activity-row > time {
+  color: var(--ink-muted);
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
+}
+.item-page {
+  max-width: var(--read-measure);
+  padding: var(--gap-group);
+}
+.item-picture {
+  margin: var(--gap-group) 0;
+  color: var(--ink-muted);
+  font-size: var(--fs-sm);
+}
+.item-picture img {
+  max-width: 100%;
+  height: auto;
 }

@@ -6,8 +6,11 @@ import api.kernel.problem.Error
 import api.kernel.style.Class
 import api.settings.instance.{Health, Info, InstanceOperations, Session}
 import kernel.boundary.dom.DomValue
+import web.activity.Activity
+import web.activity.Activity.Tab as ActivityTab
 import web.explore.{Explore, ExplorePage}
 import web.graph.GraphPanel
+import web.items.ItemPage
 import web.kernel.entitlement.{Allowed, Entitlements}
 import web.kernel.map.SystemMotion
 import web.kernel.markup.Classes
@@ -48,6 +51,8 @@ final class Shell(
   private val settings: Preferences = Preferences(transport, desk.open, router.go)
 
   private val research: Research = Research(hash, router, desk.open, transport)
+
+  private val activity: Activity = Activity(hash, router, transport)
 
   private val entitlements: Signal[Entitlements] =
     sessionSeen.signal.map(_.shown.fold(Entitlements.none)(Shell.entitlements))
@@ -135,6 +140,12 @@ final class Shell(
     case Route.Research(ResearchSection.Goals | ResearchSection.Backlog | ResearchSection.Acquire) | Route.GoalPage(_) |
         Route.Worklog =>
       div(child <-- entitlements.map(held => research.page(route, held)))
+    case Route.Activity(tab)                      => div(child <-- entitlements.map(activity.element(tab, _)))
+    case Route.Research(ResearchSection.Activity) =>
+      div(child <-- entitlements.map(activity.element(ActivityTab.Everything, _)))
+    case Route.PlacePage(id) => div(child <-- entitlements.map(held => ItemPage(held, transport).place(id)))
+    case Route.EventPage(id) => div(child <-- entitlements.map(held => ItemPage(held, transport).event(id)))
+    case Route.JobPage(id)   => div(child <-- entitlements.map(held => ItemPage(held, transport).job(id)))
     case Route.Research(_) => placeholder(route)
 
   private def placeholder(route: Route): HtmlElement =
@@ -180,8 +191,9 @@ final class Shell(
       div(child <-- entitlements.map(held => research.lists(ListState.Kind.Tasks, held)))
     case WindowKey.Acquire =>
       div(child <-- entitlements.map(held => research.lists(ListState.Kind.Acquire, held)))
-    case WindowKey.Log => div(child <-- entitlements.map(held => research.lists(ListState.Kind.Log, held)))
-    case WindowKey.Jobs | WindowKey.Runs | WindowKey.Models | WindowKey.Approvals | WindowKey.Managers =>
+    case WindowKey.Log   => div(child <-- entitlements.map(activity.element(ActivityTab.Worklog, _)))
+    case WindowKey.Jobs  => div(child <-- entitlements.map(activity.element(ActivityTab.JobList, _)))
+    case WindowKey.Runs | WindowKey.Models | WindowKey.Approvals | WindowKey.Managers =>
       p(Classes.of(Class.Status), "This window is not built yet.")
 
 object Shell:

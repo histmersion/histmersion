@@ -16,9 +16,17 @@ object Delay extends Newtype[Int, Pure]:
 
   def seconds(interval: UiConfig.Interval): Delay = Delay.this.carry(Seconds.millis(Seconds.of(interval)))
 
+  def polling(interval: UiConfig.Seconds): Delay = carry(WholeSeconds.millis(interval))
+
   extension [A](stream: EventStream[A]) def settled(delay: Delay): EventStream[A] = stream.debounce(unwrap(delay))
 
   def ticking(delay: Delay): EventStream[Int] = EventStream.periodic(unwrap(delay))
+
+  private type WholeSeconds = WholeSeconds.T
+
+  private object WholeSeconds extends Newtype[Int, Pure]:
+    def millis(interval: UiConfig.Seconds): Int =
+      max(1, unwrap(lift.carried[UiConfig.Seconds, Pure](interval))) * 1000
 
   private type Seconds = Seconds.T
 

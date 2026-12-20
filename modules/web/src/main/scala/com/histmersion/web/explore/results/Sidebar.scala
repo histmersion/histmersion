@@ -25,6 +25,8 @@ import web.windows.{Px, UiState, WindowKey}
 import com.raquo.laminar.api.L.*
 import org.scalajs.dom.PointerEvent
 
+import scala.scalajs.js.URIUtils.encodeURIComponent
+
 final class Sidebar(
     hash: HashState[UiState],
     open: WindowKey => Unit,
@@ -297,7 +299,11 @@ final class Sidebar(
         span(Classes.of(Class.Muted), Sidebar.written(event.kind)),
         span(Classes.of(Class.Muted), Year.span(start = event.timeSpan.notBefore, end = event.timeSpan.notAfter))
       ),
-      div(Classes.of(Class.HitTitle), Sidebar.written(event.label)),
+      a(
+        Classes.of(Class.HitTitle),
+        href := s"/event/${encodeURIComponent(Sidebar.written(event.id))}",
+        Sidebar.written(event.label)
+      ),
       p(Classes.of(Class.HitMeta), Sidebar.written(event.historicity)),
       event.description.fold(emptyNode)(text => p(Classes.of(Class.HitSnippet), Sidebar.written(text)))
     )
@@ -326,7 +332,11 @@ final class Sidebar(
         span(Classes.of(Class.Muted), Sidebar.written(place.kind)),
         span(Classes.of(Class.Muted), Year.span(start = place.periodStart, end = place.periodEnd))
       ),
-      div(Classes.of(Class.HitTitle), Sidebar.written(place.label))
+      a(
+        Classes.of(Class.HitTitle),
+        href := s"/place/${encodeURIComponent(Sidebar.written(place.id))}",
+        Sidebar.written(place.label)
+      )
     )
 
   private def pictures(allowed: Allowed[Permission.MediaRead]): HtmlElement =

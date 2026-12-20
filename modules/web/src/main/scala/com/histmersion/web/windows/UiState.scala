@@ -1,6 +1,7 @@
 package com.histmersion
 package web.windows
 
+import web.activity.LogSelection
 import web.explore.{Filter, MapPrefs, PointLayers}
 import web.explore.results.Sidebar
 import web.kernel.route.Hashed
@@ -16,7 +17,8 @@ final case class UiState(
     library: LibraryPage.State = LibraryPage.State.empty,
     map: MapPrefs = MapPrefs.none,
     layers: PointLayers = PointLayers.defaults,
-    lists: ListState = ListState.none
+    lists: ListState = ListState.none,
+    log: LogSelection = LogSelection.none
 ) derives CanEqual:
   def showing(keys: Vector[WindowKey]): UiState = this.modify(_.open).setTo(keys.distinct)
 
@@ -32,6 +34,7 @@ final case class UiState(
     this.modify(_.library).using(change)
 
   def listing(change: ListState => ListState): UiState = this.modify(_.lists).using(change)
+  def logging(selection: LogSelection): UiState = this.modify(_.log).setTo(selection)
 
 object UiState:
   def none: UiState = UiState(Vector.empty, Filter.none, Sidebar.Tab.Sources)
@@ -41,6 +44,7 @@ object UiState:
       summon[Hashed[Filter]].entries(state.filter) ++
         summon[Hashed[LibraryPage.State]].entries(state.library) ++
         summon[Hashed[ListState]].entries(state.lists) ++
+        summon[Hashed[LogSelection]].entries(state.log) ++
         Option.when(state.tab != Sidebar.Tab.Sources)(Hashed.Entry(key = "tab", text = state.tab.key)).toVector ++
         state.open.distinct.map(key => Hashed.Entry(key = "open", text = key.wire)) ++
         MapPrefs.entries(state.map) ++ PointLayers.entries(state.layers)
@@ -57,5 +61,6 @@ object UiState:
         map = MapPrefs.read(entries),
         layers = PointLayers.read(entries),
         library = summon[Hashed[LibraryPage.State]].state(entries),
-        lists = summon[Hashed[ListState]].state(entries)
+        lists = summon[Hashed[ListState]].state(entries),
+        log = summon[Hashed[LogSelection]].state(entries)
       )
