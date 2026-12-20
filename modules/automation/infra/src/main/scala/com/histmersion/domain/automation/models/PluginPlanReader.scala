@@ -7,6 +7,8 @@ import util.runtime.Live
 
 import java.time.{Clock, Instant}
 
+import scala.caps.SharedCapability
+
 final class PluginPlanReader(
     source: PluginPlanReader.Source,
     probe: Live[PlanRefresh.Probe],
@@ -33,7 +35,7 @@ final class PluginPlanReader(
       .map(plan => taken(pool, plan, Spend.At.now(clock), cooldown.current.cooldown))
 
 object PluginPlanReader:
-  trait Source:
+  trait Source extends SharedCapability:
     def reads(provider: ModelRef.Provider): Boolean
     def plan(ref: ModelRef, request: AiRuntime.Plan.Request): Either[Problems, AiRuntime.Plan]
 

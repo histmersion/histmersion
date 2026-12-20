@@ -77,7 +77,7 @@ final class PluginPlanReaderSuite extends FunSuite:
     val _ = reader.read(PlanPool.ClaudePlan)
     val _ = reader.read(PlanPool.ChatgptPlan)
     assertEquals(
-      source.asked.get(),
+      source.asked,
       Vector(
         ("claude-code", "haiku", 16, 120L),
         ("codex", "haiku", 16, 10L)
@@ -115,7 +115,7 @@ final class PluginPlanReaderSuite extends FunSuite:
         gate.set(true)
         asked.map(_.join())
       }
-      assertEquals(source.count.get(), 1, s"$threads picks")
+      assertEquals(source.count, 1, s"$threads picks")
       assert(views.forall(_.exists(_.standing.windows.nonEmpty)), views.toString)
     }
 
@@ -201,14 +201,16 @@ object PluginPlanReaderSuite:
       registered: Boolean = true,
       gate: Option[AtomicBoolean] = None
   ) extends PluginPlanReader.Source:
-    val count: AtomicInteger = AtomicInteger(0)
-    val asked: AtomicReference[Vector[(String, String, Int, Long)]] = AtomicReference(Vector.empty)
+    private val counted: AtomicInteger = AtomicInteger(0)
+    private val seen: AtomicReference[Vector[(String, String, Int, Long)]] = AtomicReference(Vector.empty)
+    def count: Int = counted.get()
+    def asked: Vector[(String, String, Int, Long)] = seen.get()
 
     def reads(provider: ModelRef.Provider): Boolean = registered
 
     def plan(ref: ModelRef, request: AiRuntime.Plan.Request): Either[Problems, AiRuntime.Plan] =
-      val _ = count.incrementAndGet()
-      val _ = asked.updateAndGet(
+      val _ = counted.incrementAndGet()
+      val _ = seen.updateAndGet(
         _ :+ (
           ModelRef.Wire.text(ref.provider),
           request.model.plain,
