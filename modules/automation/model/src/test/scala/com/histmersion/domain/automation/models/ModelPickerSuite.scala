@@ -1,0 +1,194 @@
+package com.histmersion
+package domain.automation.models
+
+import domain.kernel.problem.Problems
+import util.database.SharedMemory
+import util.nonempty.NonEmptyVector
+
+import munit.FunSuite
+import org.scalacheck.{Gen, Prop, Test}
+
+import java.time.{Clock, Instant, ZoneOffset}
+
+final class ModelPickerSuite extends FunSuite:
+  private val clock = Clock.fixed(Instant.parse("2026-12-20T12:00:00Z"), ZoneOffset.UTC)
+  private val now = Spend.At.now(clock)
+
+  private def ref(wire: String): ModelRef =
+    ModelRef.Wire.parsed(ModelRef.Wire.lift.carried(Misread.Text.of(wire))).getOrElse(fail(wire))
+
+  private val plan = ref("claude-code:sonnet")
+  private val paidKey = ref("anthropic:sonnet")
+  private val local = ref("local:qwen")
+  private val unpriced = ref("openai:unpriced")
+
+  private def price(input: Int, output: Int): Price =
+    Price(
+      input = Price.Rate.of(BigDecimal(input)),
+      output = Price.Rate.of(BigDecimal(output)),
+      cacheRead = None,
+      cacheWrite = None
+    )
+
+  private def spending(dailyUsd: BigDecimal): Spending =
+    Spending(
+      Budgets(
+        dailyUsd = Budgets.Usd.of(dailyUsd),
+        monthlyUsd = Budgets.Usd.of(BigDecimal(150)),
+        run = Budgets.PerRun(Budgets.Usd.of(BigDecimal(2)), Usage.Tokens.of(400_000L)),
+        cacheRead = ReservingClient.Weight.of(BigDecimal("0.1")),
+        overhead = Usage.Tokens.of(1024L)
+      ),
+      Vector.empty,
+      Vector.empty,
+      Map(
+        ModelRef.Model("sonnet") -> price(input = 3, output = 15),
+        ModelRef.Model("qwen") -> price(input = 0, output = 0)
+      ),
+      PlanPool.Logins.plans
+    )
+
+  final private class Ready extends ModelClients:
+    def client(model: ModelRef): Either[Problems, ModelClient] = Right(new ModelClient:
+      def ref: ModelRef = model
+      def features: Set[ModelClient.Feature] = Set.empty
+      def turn(request: ModelTurn.Request): Either[Problems, ModelTurn] =
+        Left(NonEmptyVector.one(Spending.Problem.Unconfigured)))
+    def providers: Either[Problems, Vector[ModelClients.Provider]] = Right(Vector.empty)
+    def models(provider: ModelRef.Provider): Either[Problems, Vector[ModelRef]] = Right(Vector.empty)
+    def doctor(ref: ModelRef, reach: ModelClients.Reach): Either[Problems, ModelClients.Doctor] =
+      Right(ModelClients.Doctor(ref, Vector.empty, Vector.empty))
+
+  final private class Unread extends PlanRefresh.Reader:
+    def login(pool: PlanPool): PlanRefresh.Login = PlanRefresh.Login.Present
+    def read(pool: PlanPool): Either[Problems, PlanRefresh.Taken] = Left(
+      NonEmptyVector.one(Spending.Problem.Unconfigured)
+    )
+
+  private val floors = PlanFloors.Spec.floors(PlanFloors.Spec("five_hour=25")).getOrElse(fail("floors"))
+
+  private val refreshSettings = PlanRefresh.Settings(
+    claude = PlanRefresh.PoolSettings(floors, PlanRefresh.Mode.Auto),
+    chatgpt = PlanRefresh.PoolSettings(floors, PlanRefresh.Mode.Auto),
+    default = PlanFloors.Floor.of(10),
+    margin = PlanFloors.Floor.of(10),
+    gap = PlanRefresh.Seconds(600L),
+    poll = PlanRefresh.Seconds(60L),
+    cooldown = PlanRefresh.Seconds(3_600L)
+  )
+
+  private def used(percent: Int): PlanReading =
+    PlanReading(
+      window = PlanReading.Window(PlanReading.Limit("claude"), PlanReading.Kind("five_hour"), None),
+      used = PlanReading.Percent.of(BigDecimal(percent)),
+      resetsAt = Some(Spend.At.later(now, 3_600L)),
+      rejected = PlanReading.Rejected.Accepted,
+      observedAt = now,
+      source = PlanReading.Source.Mod
+    )
+
+  private def picker(spent: Spending, pools: PlanPoolService, admissions: Admissions): ModelPicker =
+    val settings = new ReservingClients.Settings:
+      def spending: Either[Problems, Spending] = Right(spent)
+    ModelPicker(Ready(), settings, admissions, PlanRefresh(pools, Unread(), refreshSettings, clock), clock)
+
+  private def chain(models: ModelRef*): Chain = Chain.of(models.toVector).getOrElse(fail("chain"))
+
+  private def fresh: PlanPoolService = PlanPoolService.InMemory(SharedMemory().cell(PlanPoolService.Pools.none))
+
+  private def below: PlanPoolService =
+    val pools = fresh
+    assertEquals(pools.record(PlanPool.ClaudePlan, Vector(used(90))), Right(()))
+    pools
+
+  private def chosen(picked: Either[Problems, ModelPicker.Picked]): Chain.Choice =
+    picked.fold(problems => fail(problems.toString), _.choice)
+
+  test("a plan with no reading and no price is ready and picked: it claims no budget"):
+    val choice = chosen(
+      picker(spending(BigDecimal(10)), fresh, Admissions.of(Vector.empty, Vector.empty))
+        .pick(chain(plan, paidKey), Chain.Fallthrough.Refused)
+    )
+    assertEquals(choice, Chain.Choice.Picked(plan, Vector.empty))
+
+  test("a plan below its floor never falls through to the paid key without the role's consent"):
+    val choice = chosen(
+      picker(spending(BigDecimal(10)), below, Admissions.of(Vector.empty, Vector.empty))
+        .pick(chain(plan, paidKey), Chain.Fallthrough.Refused)
+    )
+    choice match
+      case Chain.Choice.Exhausted(passed, frees, _, plan) =>
+        assertEquals(plan, Chain.PlanBlocked.Blocked)
+        assertEquals(passed.map(_.model), Vector(this.plan, paidKey))
+        assertEquals(passed.map(_.why).collect { case Chain.Why.PlanOnly => () }.length, 1)
+        assertEquals(frees.map(_.at), Some(Spend.At.later(now, 3_600L)))
+      case Chain.Choice.Picked(_, _) | Chain.Choice.Unusable(_) => fail(choice.toString)
+
+  test("with fallthrough on for the role the chain falls to the paid key; a free local model never needs it"):
+    val pick = picker(spending(BigDecimal(10)), below, Admissions.of(Vector.empty, Vector.empty))
+    assert(chosen(pick.pick(chain(plan, paidKey), Chain.Fallthrough.Allowed)) match
+      case Chain.Choice.Picked(model, _)                                 => model == paidKey
+      case Chain.Choice.Exhausted(_, _, _, _) | Chain.Choice.Unusable(_) => false)
+    assert(chosen(pick.pick(chain(plan, local), Chain.Fallthrough.Refused)) match
+      case Chain.Choice.Picked(model, _)                                 => model == local
+      case Chain.Choice.Exhausted(_, _, _, _) | Chain.Choice.Unusable(_) => false)
+
+  test("a held pool is named among the held; an unpriced metered model is passed as unready"):
+    val pools = fresh
+    assertEquals(pools.hold(PlanPool.ClaudePlan, PlanStanding.Held.Held), Right(PlanStanding.Held.Held))
+    val choice = chosen(
+      picker(spending(BigDecimal(10)), pools, Admissions.of(Vector.empty, Vector.empty))
+        .pick(chain(unpriced, plan), Chain.Fallthrough.Refused)
+    )
+    choice match
+      case Chain.Choice.Exhausted(passed, _, held, _) =>
+        assertEquals(held, Vector(PlanPool.ClaudePlan.pool))
+        assert(
+          passed.exists(each =>
+            each.model == unpriced && (each.why match
+              case Chain.Why.Unready(_)                                                   => true
+              case Chain.Why.Unavailable(_) | Chain.Why.Exhausted(_) | Chain.Why.PlanOnly => false)
+          )
+        )
+      case Chain.Choice.Picked(_, _) | Chain.Choice.Unusable(_) => fail(choice.toString)
+
+  test("a metered model whose day cap is spent is exhausted until the next UTC midnight"):
+    val spent = spending(BigDecimal("0.5"))
+    val admissions = Admissions.of(
+      spent.caps,
+      Vector(
+        Admissions.Entry(Spending.daily, Spend.At.later(now, -60L), Admissions.Units.usd(Price.Usd.of(BigDecimal(1))))
+      )
+    )
+    val choice = chosen(picker(spent, fresh, admissions).pick(chain(paidKey), Chain.Fallthrough.Refused))
+    choice match
+      case Chain.Choice.Exhausted(_, frees, _, plan) =>
+        assertEquals(plan, Chain.PlanBlocked.Clear)
+        assertEquals(
+          frees.map(_.at),
+          Some(Spend.At.now(Clock.fixed(Instant.parse("2026-12-21T00:00:00Z"), ZoneOffset.UTC)))
+        )
+      case Chain.Choice.Picked(_, _) | Chain.Choice.Unusable(_) => fail(choice.toString)
+
+  test("law: a paid model after a blocked plan is picked only with the role's fallthrough"):
+    val result = Test.check(
+      Test.Parameters.default.withMinSuccessfulTests(300),
+      Prop.forAll(
+        Gen.pick(3, Vector(plan, paidKey, local, unpriced)).map(_.toVector),
+        Gen.oneOf(true, false),
+        Gen.oneOf(Chain.Fallthrough.values.toVector)
+      ) { (models, blocked, fallthrough) =>
+        val pools = if blocked then below else fresh
+        val choice = chosen(
+          picker(spending(BigDecimal(10)), pools, Admissions.of(Vector.empty, Vector.empty))
+            .pick(Chain.of(models).getOrElse(fail("chain")), fallthrough)
+        )
+        val afterPlan = models.indexOf(plan) >= 0 && blocked
+        choice match
+          case Chain.Choice.Picked(model, _) =>
+            !(model == paidKey && afterPlan && models.indexOf(plan) < models.indexOf(paidKey)) ||
+            fallthrough == Chain.Fallthrough.Allowed
+          case Chain.Choice.Exhausted(_, _, _, _) | Chain.Choice.Unusable(_) => true
+      }
+    )
+    assert(result.passed, result.status.toString)

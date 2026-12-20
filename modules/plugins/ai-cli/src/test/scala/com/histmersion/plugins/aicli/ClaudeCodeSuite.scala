@@ -8,6 +8,42 @@ import munit.FunSuite
 final class ClaudeCodeSuite extends FunSuite:
   import ClaudeCodeSuite.*
 
+  test("the plan probe: master's one turn on the probe model, no tools, no MCP, no session, no run token"):
+    assertEquals(
+      rendered(ClaudeCodeRuntime.probeArgv(settings, AiTurn.Request.Model("haiku"))),
+      Vector(
+        "-p",
+        "--output-format",
+        "stream-json",
+        "--verbose",
+        "--model",
+        "haiku",
+        "--max-turns",
+        "1",
+        "--no-session-persistence",
+        "--setting-sources",
+        "",
+        "--system-prompt",
+        "Reply with one word.",
+        "--tools",
+        "",
+        "--strict-mcp-config",
+        "--disable-slash-commands",
+        "--permission-mode",
+        "dontAsk"
+      )
+    )
+    val env = applying(
+      ClaudeCodeRuntime.probeEnvironment(settings, AiTurn.Request.MaxTokens(16)),
+      Map("ANTHROPIC_API_KEY" -> "sk-x", "HISTMERSION_RUN_TOKEN" -> "t", "HISTMERSION_QUOTA_URL" -> "u")
+    )
+    assertEquals(env.get("CLAUDE_CODE_MAX_OUTPUT_TOKENS"), Some("16"))
+    assertEquals(
+      Vector("ANTHROPIC_API_KEY", "HISTMERSION_RUN_TOKEN", "HISTMERSION_QUOTA_URL").flatMap(env.get),
+      Vector.empty
+    )
+    assertEquals(ClaudeCodeRuntime.probePrompt, AiRun.Launch.Input("quota"))
+
   test("argv: the generated plugin's agent and role settings; no hooks switch, no slash-command switch, our MCP only"):
     val shown = rendered(
       ClaudeCodeRuntime.argv(settings, step(offered, Some("article-skeptic")), agent, Some(ClaudeCodeRuntime.mcpPath))

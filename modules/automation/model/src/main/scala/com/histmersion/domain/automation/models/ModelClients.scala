@@ -34,7 +34,8 @@ object ModelClients:
   object Status extends Newtype[Int, Pure]
 
   type Seconds = Seconds.T
-  object Seconds extends Newtype[Long, Pure]
+  object Seconds extends Newtype[Long, Pure]:
+    private[models] def count(seconds: Seconds): Long = unwrap(seconds)
 
   enum State derives CanEqual:
     case Registered, SwitchedOff
