@@ -6,7 +6,9 @@ import api.kernel.problem.Error
 import api.kernel.style.Class
 import api.settings.instance.{Health, Info, InstanceOperations, Session}
 import kernel.boundary.dom.DomValue
+import web.explore.ExplorePage
 import web.kernel.entitlement.{Allowed, Entitlements}
+import web.kernel.map.SystemMotion
 import web.kernel.markup.Classes
 import web.kernel.request.{Fetcher, Loaded, PageBuild, Request}
 import web.kernel.route.{HashState, Router}
@@ -15,7 +17,13 @@ import web.windows.{Desk, UiState, WindowKey}
 import com.raquo.laminar.api.L.*
 import org.scalajs.dom.window
 
-final class Shell(router: Router[Route], hash: HashState[UiState], transport: Fetcher, build: PageBuild):
+final class Shell(
+    router: Router[Route],
+    hash: HashState[UiState],
+    transport: Fetcher,
+    build: PageBuild,
+    motion: Signal[SystemMotion]
+):
   private val session: Request[Unit, Session] =
     Request.bootstrap(InstanceOperations, InstanceOperations.Session, transport)
   private val version: Request[Unit, Info] =
@@ -26,6 +34,8 @@ final class Shell(router: Router[Route], hash: HashState[UiState], transport: Fe
   private val gate: KeyGate = KeyGate(transport)
 
   private val desk: Desk = Desk(hash, windowContent)
+
+  private val explore: ExplorePage = ExplorePage(hash, transport, motion)
 
   private val entitlements: Signal[Entitlements] =
     sessionSeen.signal.map(_.shown.fold(Entitlements.none)(Shell.entitlements))
@@ -105,8 +115,9 @@ final class Shell(router: Router[Route], hash: HashState[UiState], transport: Fe
     )
 
   private def page(route: Route): HtmlElement = route match
-    case Route.Settings(SettingsSection.About)                                                  => about
-    case Route.Explore | Route.Library(_) | Route.Research(_) | Route.Settings(_) | Route.Setup => placeholder(route)
+    case Route.Settings(SettingsSection.About)                                  => about
+    case Route.Explore                                                          => explore.element(entitlements)
+    case Route.Library(_) | Route.Research(_) | Route.Settings(_) | Route.Setup => placeholder(route)
 
   private def placeholder(route: Route): HtmlElement =
     sectionTag(
