@@ -17,7 +17,7 @@ and required CI; browser-only evidence waits for S2 (owner Q1).
 | **S5** | filters, timeline, results | built on `m10-s5` (§9), joined to S3/S4 on `m10-line`; browser replay and typing budget notYet (S2) | `Filter` laws, paging laws, year bijection, timeline gestures; typing budget |
 | **S6** | Library and My library | implemented on `m10-s6`; parity and budgets pending (§10) | every section and window; personal writes on a `*_test` copy; DOI through the existing M4 A2 operation |
 | **S7** | Settings and Setup | built on `m10-s7` (§11); plugin discovery, browser replay and budgets notYet | every setting's control, draft/save/restart; wizard jobs; scratch settings file only |
-| **S8** | research goals and lists | notYet; implementation on `m10-s8` blocked by missing optics library (§12); schedules wait for M9 S11 | goals tree and page, backlog/acquire lists; schedules after M9 S11 |
+| **S8** | research goals and lists | built on `m10-s8` for available operations (§12); browser replay notYet (S2); schedules wait for M9 S11 | goals tree and page, backlog/acquire lists; schedules after M9 S11 |
 | **S9** | activity and item pages | notYet | polled lists, job page, place/event/job pages; runs/managers after M9 S7/S11; counters after M9 S2, seen after M2 |
 | **S10** | research overview, state, decisions, models | notYet; waits on M9 S6–S12 | each view against its M9 operations |
 | **S11** | phone and tablet layouts | notYet | layouts and gestures at 390 and 820 px widths |
@@ -79,9 +79,9 @@ test passed in that run.
 |---|---|---|
 | `/explore` — the map × timeline | S3, S5 | map and timeline joined (§6, §9); browser replay pending |
 | `/library/{section}` (Sources, Articles, Upload, Doi, Merge) | S6 | implemented; replay pending (§10) |
-| `/research/{section}` (Overview, State, Decisions, Goals, Activity, Backlog, Acquire, Models) | S8, S9, S10 | notYet (route exists) |
-| `/research/activity/{tab}` (Everything … Worklog) | S9 | notYet |
-| `/research/goals/{slug}` | S8 | implementation blocked (§12); browser replay notYet |
+| `/research/{section}` (Overview, State, Decisions, Goals, Activity, Backlog, Acquire, Models) | S8, S9, S10 | Goals, Backlog and Acquire built (§12); rest and browser replay notYet |
+| `/research/activity/{tab}` (Everything … Worklog) | S8 (Worklog), S9 (rest) | Worklog built (§12); rest and browser replay notYet |
+| `/research/goals/{slug}` | S8 | built (§12); browser replay notYet |
 | `/settings/{section}` (General … About) | S7 | built (§11); browser replay notYet |
 | `/setup` | S7 | built (§11); browser replay notYet |
 | `/source/{citekey}` and `/article/{slug}` | S12 | partly (pages served: M3 S9, M5); page script for search-term marking notYet |
@@ -93,9 +93,9 @@ test passed in that run.
 | row | slice | state |
 |---|---|---|
 | `source:{ck}` · `article:{slug}` · `graph:{ck}` · `edit:{ck}` | S1 (keys), S6 (content) | keys: S1; contents: S6; replay pending |
-| `jobs` · `upload` · `acquire` · `tasks` · `log` | S1 (keys), S6, S8, S9 | keys: S1 |
+| `jobs` · `upload` · `acquire` · `tasks` · `log` | S1 (keys), S6, S8, S9 | keys: S1; upload contents: S6 (§10); acquire/tasks/log contents: S8 (§12); jobs notYet |
 | `key` · `about` · `runs` · `run:{id}` · `models` | S1 (keys, About), S10 | keys but `run:{id}`: S1 (no run id on the wire before M9 S7) |
-| `approvals` · `goals` · `goal:{slug}` · `merge` | S1 (keys), S6, S8, S10 | keys: S1 |
+| `approvals` · `goals` · `goal:{slug}` · `merge` | S1 (keys), S6, S8, S10 | keys: S1; merge contents: S6 (§10); goals/goal contents: S8 (§12); approvals notYet |
 | `managers` · `manager:{id}` | S1 (`managers`), S10 | `manager:{id}` waits on M9 S11's id |
 | move, resize, minimise to a task bar (bug #96), restored from the hash | S1 | built (§5); browser replay notYet |
 
@@ -120,7 +120,7 @@ test passed in that run.
 |---|---|---|
 | Library › Sources table, Articles, Upload, DOI, Merge | S6 | implemented; replay and budgets pending (§10) |
 | My library: bookmarks, notes, read marks, saved views, item menus | S6 | implemented; replay and budgets pending (§10) |
-| Research › Overview, State, Decisions, Goals, Backlog, Acquire, Models | S8 (Goals, Backlog, Acquire), S10 (rest) | Goals, Backlog and Acquire implementation blocked (§12); schedules and S10 notYet |
+| Research › Overview, State, Decisions, Goals, Backlog, Acquire, Models | S8 (Goals, Backlog, Acquire), S10 (rest) | Goals, Backlog and Acquire built (§12); schedules, S10 and browser replay notYet |
 | Activity tabs; run page; job page | S9 (runs after M9 S7) | notYet |
 | counters and seen marks | S9 (counters after M9 S2, seen after M2) | notYet |
 
@@ -603,7 +603,7 @@ Remaining operation/description gaps and parity work:
 
 ## 12. S8: research goals and lists (branch `m10-s8`, based on S5)
 
-Implementation written, not compiled or proved:
+Built and verified for the operations available on this branch:
 
 - Research Goals: the slug-ordered, depth-first tree, roots including missing parents, every goal once even with a
   cycle; every server page is read with `/api/config`'s page size before forming the tree, then More reveals a
@@ -624,38 +624,47 @@ Implementation written, not compiled or proved:
   `/research/activity/worklog`. List choices (`tasksDone`, `acquireDone`, `logDone`, `listGoal`, `listQ`, `item`)
   share the hash with Explore and the open windows. No local storage, embedded polling interval or list limit.
 
-Build blocker: `web`'s declared libraries in `project/enforcement/Architecture.scala` are `Seq(L.laminar)`, while
-its allowed libraries include optics through `wireAllowed`. The compiled page cannot import Kindlings optics:
-`value optics is not a member of hearth.kindlings` at `Lists.scala:20`, `ListState.scala:10` and `UiState.scala:9`.
-The preceding compile rejects record copies with `[E-COPY] UiState.copy rebuilds a record: update the field through
-a lens` (and the same diagnostic for ListState and Row). The lane stopped rather than rebuilding records by hand
-or changing the build. Proposed prerequisite: an enforcement-only PR from `next` adding `L.optics` to `web`'s
-declared libraries; no allow-list expansion is needed. This brief authorises no such enforcement edit.
+The owner-approved prerequisite, `Declare Kindlings optics for the web part`, remains a separate commit for the
+coordinator to land first. `UiState`, `ListState` and row updates use Kindlings lenses. The completion fixes the
+controlled inputs' event bindings, renders lists from emitted Laminar values and the goal tree from the appended
+page, preserves the hash in query-link targets, and encodes goal slugs at the route boundary. Text tokenisation
+collects plain data before constructing DOM modifiers; the window-opening callback has a pure function contract.
 
-Verification (all test runs use `testOnly`, not cached `test`):
+Verification on JDK 25 (all test runs use uncached `testOnly`):
 
 | check | result |
 |---|---|
-| `web/testOnly *` | failed before tests: cached `web/Compile/compileIncremental` failure from the missing optics library above; the 10 new law tests and 9 new DOM tests have not run |
-| `web-kernel/testOnly *` | 21 tests in 7 suites passed after installing the checkout's pinned jsdom with `npm ci`; the first attempt failed with `Cannot find module 'jsdom'` |
-| `architecture/testOnly *` | failed before tests: its compile prerequisites encounter the same cached web compilation failure |
-| root `Test/compile` | failed: same cached web compilation failure |
+| `web/compile` | passed, including E-COPY, capture and separation checking |
+| `web/testOnly *` | 83 tests in 12 suites passed; S8 has 11 law tests and 12 DOM tests |
+| `web-kernel/testOnly *` | 21 tests in 7 suites passed |
+| `architecture/testOnly *` | 25 tests in 13 suites passed, including E-CONCEPT |
+| root `Test/compile` | passed |
 | `boundary-dom/testOnly *` | 6 tests passed |
 | `util-settings-config/testOnly *UiSuite` | 3 tests passed, including the resolver's bundled value and override |
 | `util-settings-wire/testOnly *` | 3 tests passed |
 | `bash scripts/enforcement/format-check.sh` | passed, including the E-FORMAT canary |
-| import conventions, all changed Scala files | 15 inspected; 0 require changes; direct Scala CLI compiler mode avoids the unavailable Bloop cache directory |
+| import conventions, all changed Scala files | 16 inspected, including the optics prerequisite; 0 require changes; Scala CLI with `--server=false` |
+| `gitleaks git --redact --log-opts="origin/next..HEAD"` | passed; no leaks |
 | `git diff --check` | passed |
 
-The signed checkpoint groups the configuration and DOM support (`DomText.scala`, config `Ui.scala`/`UiSuite.scala`,
-wire `UiConfig.scala`, server `Composition.scala`, REST reference), the research implementation (`GoalTree.scala`,
-`ListPage.scala`, `ListState.scala`, `Lists.scala`, `Research.scala`), shell wiring (`Route.scala`, `Shell.scala`,
-`UiState.scala`), CSS, `ResearchLawSuite.scala`, `ResearchViewSuite.scala` and this ledger/migration record. Its
-subject is `Prepare S8 research views and record the optics prerequisite`. It is a blocked checkpoint, not a
-merge-ready slice; further compiler diagnostics or test failures may remain after the prerequisite lands.
+The generated laws run 300 cases each: deterministic total goal-tree and list order, hash round-trips and paging
+composition. Examples also cover parent/child depths, malformed state, escaped and malformed goal routes, worklog
+date precedence, stable filtered headings, target inclusion, and precise instant/budget DOM round-trips. The DOM
+suite proves that More preserves existing rows, targets reveal and focus done items, filters update the hash,
+successful writes refresh rows, readers have no write controls, acquisition and worklog use their own operations,
+DOI links use an overridden resolver, query links retain the hash, and typed refusal, malformed JSON and an
+unreachable server are visible on all five research surfaces.
 
-Browser equivalence and budgets remain notYet. There is
-no `oracle/slices.json` or `modules/web/test/` harness in this checkout, so S8 cannot register with S2 here. The
+The completion commit, `Finish S8 research views and their Scala.js proofs`, contains `Lists.scala`, `Research.scala`,
+`Route.scala`, `ResearchLawSuite.scala` and `ResearchViewSuite.scala`. The ledger commit, `Record S8 validation and
+accepted migration differences`, contains this file and `rewrite/migration.md`. The earlier checkpoint retains the
+configuration, DOM, CSS and view scaffolding. Logs are `m10-s8-web13.log`, `m10-s8-gates.log` and the
+`m10-s8-final-{format,imports,gitleaks}.log` files in the lane's notes log directory. The standalone formatter runs
+on JDK 25 because its cached dependency cannot load on the default JDK 22; sbt runs with the same JDK through
+`--server -batch`, which preserves that environment.
+
+Browser equivalence and budgets remain notYet. There is no `oracle/slices.json` or `modules/web/test/` harness in
+this checkout, so S8 cannot register with S2 here. The
 scenarios to register there (budget path `modules/web/test/`) are:
 
 | scenario | behavior |
@@ -673,8 +682,10 @@ Still notYet: goal schedules (M9 S11; this branch's `GoalOperations` has no sche
 no schedules); plan/run/approval/manager actions and goal history (M9's operations and S9/S10); acquisition recheck
 actions (no recheck operation in this branch's `AcquisitionOperations`); upload and source-fulfilment flows (S6's
 forms); virtualised long lists (#102); browser replays, screenshots and live-density budgets (S0/S2). Native
-evidence must be CI-proved; it was not run locally. No frozen answer was changed or matched: 0 replayed; S0 has not yet
-provided this slice's total. Proposed differences are in migration §6: hash list targets and cyclic goals.
+evidence remains notYet until CI-proved; no local native build was run. No frozen answer was changed or matched:
+0 replayed; S0 has not yet provided this slice's total. Migration §6 records all three differences (hash list targets, cyclic
+goals and the configured DOI resolver) as `accepted (owner, 2026-12-20, bulk; veto later)`. No new owner decision or
+implementation blocker remains for the available-operation scope.
 
 ## 13. Owner questions
 
