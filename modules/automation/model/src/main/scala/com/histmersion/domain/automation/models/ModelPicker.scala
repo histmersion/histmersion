@@ -16,9 +16,19 @@ final class ModelPicker(
     clock: Clock
 ) extends SharedCapability:
   def pick(chain: Chain, fallthrough: Chain.Fallthrough): Either[Problems, ModelPicker.Picked] =
+    looked(chain, fallthrough, ModelPicker.Look.Pick)
+
+  def view(chain: Chain, fallthrough: Chain.Fallthrough): Either[Problems, ModelPicker.Picked] =
+    looked(chain, fallthrough, ModelPicker.Look.View)
+
+  private def looked(
+      chain: Chain,
+      fallthrough: Chain.Fallthrough,
+      look: ModelPicker.Look
+  ): Either[Problems, ModelPicker.Picked] =
     settings.spending.map { spending =>
       admissions.configure(spending.caps)
-      val standings = chain.models.map(ref => ref -> standing(spending, ref)).toMap
+      val standings = chain.models.map(ref => ref -> standing(spending, ref, look)).toMap
       val paid = chain.models
         .map(ref => ref -> spending.billing(ref).fold(_ => Chain.Paid.Paid, _.paid))
         .toMap
@@ -32,17 +42,20 @@ final class ModelPicker(
       )
     }
 
-  def standing(spending: Spending, ref: ModelRef): Chain.Standing =
+  private def standing(spending: Spending, ref: ModelRef, look: ModelPicker.Look): Chain.Standing =
     spending.billing(ref) match
       case Left(problems)            => Chain.Standing.Unready(problems)
-      case Right(Billing.Plan(pool)) => planned(ref, pool)
+      case Right(Billing.Plan(pool)) => planned(ref, pool, look)
       case Right(Billing.Metered(_)) => metered(spending, ref)
 
-  private def planned(ref: ModelRef, pool: Billing.Pool): Chain.Standing =
+  private def planned(ref: ModelRef, pool: Billing.Pool, look: ModelPicker.Look): Chain.Standing =
     PlanPool.named(pool) match
       case None       => Chain.Standing.Unavailable(ModelPicker.unknown(ref))
       case Some(plan) =>
-        plans.standing(plan, Some(ref.model), PlanPoolService.Trigger.Pick) match
+        val seen = look match
+          case ModelPicker.Look.Pick => plans.standing(plan, Some(ref.model), PlanPoolService.Trigger.Pick)
+          case ModelPicker.Look.View => plans.view(plan, Some(ref.model))
+        seen match
           case Left(problems) => Chain.Standing.Unavailable(problems)
           case Right(view)    =>
             view.login match
@@ -94,6 +107,9 @@ final class ModelPicker(
         else Chain.Standing.Unready(problems)
 
 object ModelPicker:
+  enum Look derives CanEqual:
+    case Pick, View
+
   final case class Picked(choice: Chain.Choice, standings: Vector[(ModelRef, Chain.Standing)])
 
   private def unknown(ref: ModelRef): Problems = NonEmptyVector.one(Problem.Unpicked(ref))

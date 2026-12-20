@@ -1,0 +1,158 @@
+package com.histmersion
+package domain.automation.models
+
+import api.automation.models.{ModelsInfo, QuotaInfo}
+import domain.automation.agents.AgentRole
+import domain.kernel.problem.Problems
+import util.database.SharedMemory
+import util.nonempty.NonEmptyVector
+import util.runtime.Live
+
+import munit.FunSuite
+
+import java.time.{Clock, Instant, ZoneOffset}
+
+final class ModelControllersSuite extends FunSuite:
+  private val clock = Clock.fixed(Instant.parse("2026-12-20T12:00:00Z"), ZoneOffset.UTC)
+
+  private def price(input: Int, output: Int): Price =
+    Price(
+      input = Price.Rate.of(BigDecimal(input)),
+      output = Price.Rate.of(BigDecimal(output)),
+      cacheRead = None,
+      cacheWrite = None
+    )
+
+  private val defaults = ModelSettings.Defaults(
+    chains = Map(AgentRole.Extractor -> Chain.Spec.chain(Chain.Spec("claude-code:sonnet > local:qwen"))),
+    fallthrough = Set.empty,
+    allowances = Right(Vector.empty),
+    prices = Right(Map(ModelRef.Model("qwen") -> price(input = 0, output = 0)))
+  )
+
+  private val budgets = Budgets(
+    dailyUsd = Budgets.Usd.of(BigDecimal(10)),
+    monthlyUsd = Budgets.Usd.of(BigDecimal(150)),
+    run = Budgets.PerRun(Budgets.Usd.of(BigDecimal(2)), Usage.Tokens.of(400_000L)),
+    cacheRead = ReservingClient.Weight.of(BigDecimal("0.1")),
+    overhead = Usage.Tokens.of(1024L)
+  )
+
+  private val floors = PlanFloors.Spec.floors(PlanFloors.Spec("five_hour=25")).getOrElse(fail("floors"))
+
+  private val plans = PlanRefresh.Settings(
+    claude = PlanRefresh.PoolSettings(floors, PlanRefresh.Mode.Auto),
+    chatgpt = PlanRefresh.PoolSettings(floors, PlanRefresh.Mode.Auto),
+    default = PlanFloors.Floor.of(10),
+    margin = PlanFloors.Floor.of(10),
+    gap = PlanRefresh.Seconds(600L),
+    poll = PlanRefresh.Seconds(60L),
+    cooldown = PlanRefresh.Seconds(3_600L)
+  )
+
+  final private class Ready extends ModelClients:
+    def client(model: ModelRef): Either[Problems, ModelClient] = Right(new ModelClient:
+      def ref: ModelRef = model
+      def features: Set[ModelClient.Feature] = Set.empty
+      def turn(request: ModelTurn.Request): Either[Problems, ModelTurn] =
+        Left(NonEmptyVector.one(Spending.Problem.Unconfigured)))
+    def providers: Either[Problems, Vector[ModelClients.Provider]] = Right(Vector.empty)
+    def models(provider: ModelRef.Provider): Either[Problems, Vector[ModelRef]] = Right(Vector.empty)
+    def doctor(ref: ModelRef, reach: ModelClients.Reach): Either[Problems, ModelClients.Doctor] =
+      Right(ModelClients.Doctor(ref, Vector.empty, Vector.empty))
+
+  private def controllers: ModelControllers =
+    val saved = ModelSettingsService.InMemory(SharedMemory().cell(ModelSettings.none))
+    val pools = PlanPoolService.InMemory(SharedMemory().cell(PlanPoolService.Pools.none))
+    val spending = new ReservingClients.Settings:
+      def spending: Either[Problems, Spending] =
+        saved.saved.flatMap(settings => Spending.of(budgets, PlanPool.Logins.plans, settings, defaults))
+    val refresh = PlanRefresh(pools, PlanRefresh.Reader.none, Live.fixed(plans), clock)
+    val picker = ModelPicker(Ready(), spending, Admissions.of(Vector.empty, Vector.empty), refresh, clock)
+    ModelControllers(saved, Live.fixed(defaults), picker, pools, refresh, Live.fixed(plans), clock)
+
+  private def role(info: ModelsInfo, name: ModelsInfo.Role): ModelsInfo.RoleChain =
+    info.roles.find(_.role == name).getOrElse(fail("role"))
+
+  test("models: config's chain with each model's standing and the model a run would use, no reading taken"):
+    val shown = controllers.models.fold(problems => fail(problems.toString), identity)
+    val extractor = role(shown, ModelsInfo.Role("extractor"))
+    assertEquals(extractor.source, ModelsInfo.Source.Config)
+    assertEquals(
+      extractor.models.map(_.model),
+      Vector(ModelsInfo.Model("claude-code:sonnet"), ModelsInfo.Model("local:qwen"))
+    )
+    assertEquals(extractor.active, Some(ModelsInfo.Model("claude-code:sonnet")))
+    assertEquals(extractor.fallthrough, ModelsInfo.Fallthrough.Refused)
+
+  test("a chain saved over config decides, reset goes back, and an unreadable model or role is refused"):
+    val models = controllers
+    val saved = models
+      .setChain(ModelsInfo.Role("extractor"), ModelsInfo.ChainSet(Vector(ModelsInfo.Model("local:qwen"))))
+      .fold(problems => fail(problems.toString), identity)
+    assertEquals((saved.source, saved.active), (ModelsInfo.Source.Saved, Some(ModelsInfo.Model("local:qwen"))))
+    val reset = models.resetChain(ModelsInfo.Role("extractor")).fold(problems => fail(problems.toString), identity)
+    assertEquals(reset.source, ModelsInfo.Source.Config)
+    assert(
+      models.setChain(ModelsInfo.Role("extractor"), ModelsInfo.ChainSet(Vector(ModelsInfo.Model("nocolon")))).isLeft
+    )
+    assert(models.setChain(ModelsInfo.Role("nobody"), ModelsInfo.ChainSet(Vector.empty)).isLeft)
+
+  test("an allowance is saved over config and dropped; bad limits are refused with nothing saved"):
+    val models = controllers
+    val saved = models
+      .setAllowance(
+        ModelsInfo.AllowanceSet(
+          ModelsInfo.Target("local:*"),
+          Vector(ModelsInfo.Limit("500k tokens/5h"), ModelsInfo.Limit("5 usd/day")),
+          Some(ModelsInfo.Reserve(20))
+        )
+      )
+      .fold(problems => fail(problems.toString), identity)
+    assertEquals(saved.limits.length, 2)
+    assertEquals(saved.reservePct, ModelsInfo.Reserve(20))
+    assert(
+      models
+        .setAllowance(ModelsInfo.AllowanceSet(ModelsInfo.Target("local:*"), Vector(ModelsInfo.Limit("lots")), None))
+        .isLeft
+    )
+    assertEquals(
+      models.removeAllowance(ModelsInfo.Target("local:*")).map(_.reset),
+      Right(ModelsInfo.Reset.Removed)
+    )
+    assertEquals(
+      models.removeAllowance(ModelsInfo.Target("local:*")).map(_.reset),
+      Right(ModelsInfo.Reset.Unchanged)
+    )
+
+  test("quota: the hold blocks a pool and is released; floors saved over config and dropped; fallthrough per role"):
+    val models = controllers
+    val held = models
+      .setPool(
+        QuotaInfo.Pool("claude-plan"),
+        QuotaInfo.PoolSet(Some(QuotaInfo.Held.Held), Some(QuotaInfo.Floors("five_hour=30")))
+      )
+      .fold(problems => fail(problems.toString), identity)
+    assertEquals((held.held, held.usable), (QuotaInfo.Held.Held, QuotaInfo.Usable.Blocked))
+    assertEquals((held.floors, held.floorsSource), (QuotaInfo.Floors("five_hour=30"), ModelsInfo.Source.Saved))
+    val released = models
+      .setPool(QuotaInfo.Pool("claude-plan"), QuotaInfo.PoolSet(Some(QuotaInfo.Held.Free), Some(QuotaInfo.Floors(""))))
+      .fold(problems => fail(problems.toString), identity)
+    assertEquals((released.held, released.floorsSource), (QuotaInfo.Held.Free, ModelsInfo.Source.Config))
+    assert(models.setPool(QuotaInfo.Pool("nope"), QuotaInfo.PoolSet(None, None)).isLeft)
+    val through = models
+      .setFallthrough(ModelsInfo.Role("reviewer"), QuotaInfo.FallthroughSet(ModelsInfo.Fallthrough.Allowed))
+      .fold(problems => fail(problems.toString), identity)
+    assert(
+      through.fallthrough.exists(each =>
+        each.role == ModelsInfo.Role("reviewer") && each.fallthrough == ModelsInfo.Fallthrough.Allowed &&
+          each.source == ModelsInfo.Source.Saved
+      )
+    )
+
+  test("refresh: with no runtime that reads a plan, each pool's attempt is recorded as failed and counted"):
+    val models = controllers
+    val refreshed = models.refreshed(QuotaInfo.Refresh(None)).fold(problems => fail(problems.toString), identity)
+    assertEquals(refreshed.map(_.pool), Vector(QuotaInfo.Pool("claude-plan"), QuotaInfo.Pool("chatgpt-plan")))
+    val quota = models.quota.fold(problems => fail(problems.toString), identity)
+    assertEquals(quota.plans.map(_.refreshesToday), Vector(QuotaInfo.Count(1), QuotaInfo.Count(1)))

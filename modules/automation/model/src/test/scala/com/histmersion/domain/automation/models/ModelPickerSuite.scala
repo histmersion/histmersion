@@ -4,6 +4,7 @@ package domain.automation.models
 import domain.kernel.problem.Problems
 import util.database.SharedMemory
 import util.nonempty.NonEmptyVector
+import util.runtime.Live
 
 import munit.FunSuite
 import org.scalacheck.{Gen, Prop, Test}
@@ -90,7 +91,7 @@ final class ModelPickerSuite extends FunSuite:
   private def picker(spent: Spending, pools: PlanPoolService, admissions: Admissions): ModelPicker =
     val settings = new ReservingClients.Settings:
       def spending: Either[Problems, Spending] = Right(spent)
-    ModelPicker(Ready(), settings, admissions, PlanRefresh(pools, Unread(), refreshSettings, clock), clock)
+    ModelPicker(Ready(), settings, admissions, PlanRefresh(pools, Unread(), Live.fixed(refreshSettings), clock), clock)
 
   private def chain(models: ModelRef*): Chain = Chain.of(models.toVector).getOrElse(fail("chain"))
 
