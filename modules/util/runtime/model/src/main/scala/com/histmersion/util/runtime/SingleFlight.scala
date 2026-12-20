@@ -1,4 +1,5 @@
-package com.histmersion.util.runtime
+package com.histmersion
+package util.runtime
 
 import java.util.concurrent.{CompletableFuture, ConcurrentHashMap}
 
