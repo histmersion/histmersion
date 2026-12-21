@@ -10,6 +10,7 @@ import util.database.stored.StoredCreator
 import util.jobs.RunJobs
 
 import com.augustnagro.magnum.DbCodec
+import hearth.kindlings.optics.syntax.*
 import io.scalaland.chimney.dsl.*
 
 final private[jobs] case class RunJobRow(
@@ -48,10 +49,8 @@ final private[jobs] case class RunJobRow(
       identity <- starter
         .fold[Option[Option[Principal]]](Some(None))(document => StoredStarter.Document.read(document).map(Some(_)))
         .toRight(Schema.Column("detail"))
-      _ <- Either.cond(
-        error.forall(document => StoredEntry.entries(RunJobs.Entries.text(document)).isDefined),
-        (),
-        Schema.Column("error")
+      entries <- error.fold[Either[Schema.Column, Option[RunJobs.Entries]]](Right(None))(document =>
+        StoredEntry.canonical(RunJobs.Entries.text(document)).map(Some(_)).toRight(Schema.Column("error"))
       )
     yield RunJobs.Row(
       id,
@@ -65,5 +64,5 @@ final private[jobs] case class RunJobRow(
       updated = updated,
       starter = identity,
       specification = this.transformInto[RunJobs.Specification],
-      observed = this.transformInto[RunJobs.Observed]
+      observed = this.transformInto[RunJobs.Observed].modify(_.error).setTo(entries)
     )

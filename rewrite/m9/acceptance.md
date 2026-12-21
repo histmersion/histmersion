@@ -1807,3 +1807,24 @@ decisions and durable heartbeat/stop outcomes are not established by this part.
 Files: automation-model `ModelClient`, `StepClient`, `ModelProgressSuite`, `Engine`, `RunSteps`;
 automation-surface `RunModels`; automation-infra `PluginStepClient`; plugin host `GrantedAiRun` and
 its suite; process launcher `Processes`/`Streamed` and `StreamedSuite`; ADR 0079 and its index.
+
+### 14.14 S7 structured error preservation (branch `m9-s7b`, 2026-12-21)
+
+The jobs store writes its existing `StoredEntry` shape through the derived codec. It canonicalizes
+nested data object order and equivalent decimal spellings while retaining every group, case, data
+value and text. `RunJobRow` reads that canonical entry document into the run observations, so a JSONB
+field reorder does not change the domain record. Null entries or discriminators and missing required
+fields are refused; they are not replaced with a message or an empty error. The two existing
+`StoredEntrySuite` cases remain alongside the three new cases.
+
+The shared run contract extracts every distinct non-null jobs error from the unchanged frozen
+`AgentEngineSuite.txt`, writes each complete entry through supervision storage and reads it back
+unchanged on both twins. This covers the former error documents in that fixture, including nested
+causes and failures. It does not claim that the engine now produces those errors, a run replay match,
+or canonical round trips of arbitrary parameters, checkpoint outputs and results.
+
+Local uncached `testOnly`: `StoredEntrySuite` 5, run twins 11 each, all 27 passed. PostgreSQL used the
+guarded test cluster on port 55473. No frozen answer was re-recorded or credited. No build dependency
+or enforcement rule changed: entry normalization stays with the jobs owner, which already depends
+on the JSON tree library. Files: jobs-model `RunJobs.Entries`; jobs-infra `StoredEntry`, `RunJobRow`,
+`StoredEntrySuite`; server `RunServiceContract`.
