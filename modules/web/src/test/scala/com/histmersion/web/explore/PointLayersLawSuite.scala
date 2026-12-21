@@ -53,7 +53,7 @@ final class PointLayersLawSuite extends FunSuite:
 
   test("window and map changes preserve layers, layer changes preserve windows and camera"):
     holds(Prop.forAll(state) { layers =>
-      val original = UiState(Vector(WindowKey.About), MapPrefs.none, layers)
+      val original = UiState.none.showing(Vector(WindowKey.About)).layered(_ => layers)
       val changed = original.mapped(_.moving(MapMotion.Never)).showing(Vector(WindowKey.Jobs))
       changed.layers == layers && original.layered(_.toggle(PointLayers.Kind.Sites)).map == original.map &&
       original.layered(_.toggle(PointLayers.Kind.Sites)).open == original.open &&

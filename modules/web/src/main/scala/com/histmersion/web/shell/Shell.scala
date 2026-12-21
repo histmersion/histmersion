@@ -37,7 +37,7 @@ final class Shell(
   private val desk: Desk = Desk(hash, windowContent)
 
   private val exploreMap: ExplorePage = ExplorePage(hash, transport, motion, desk.open)
-  private val explore: Explore = Explore(hash, desk.open, transport)
+  private val explore: Explore = Explore(hash, desk.open, transport, exploreMap)
 
   private val entitlements: Signal[Entitlements] =
     sessionSeen.signal.map(_.shown.fold(Entitlements.none)(Shell.entitlements))
@@ -118,7 +118,7 @@ final class Shell(
 
   private def page(route: Route): HtmlElement = route match
     case Route.Settings(SettingsSection.About) => about
-    case Route.Explore => div(exploreMap.element(entitlements), child <-- entitlements.map(explore.element))
+    case Route.Explore => div(Classes.of(Class.Explore), child <-- entitlements.map(explore.element))
     case Route.Library(_) | Route.Research(_) | Route.Settings(_) | Route.Setup => placeholder(route)
 
   private def placeholder(route: Route): HtmlElement =

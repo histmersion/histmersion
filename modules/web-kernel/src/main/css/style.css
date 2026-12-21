@@ -1237,6 +1237,13 @@ a.chip:hover {
   min-height: 0;
   gap: var(--gap-inline);
 }
+.explore-grid > .explore {
+  grid-column: 1;
+  grid-row: 2;
+}
+.explore-grid .explore-map {
+  min-height: 0;
+}
 .explore-filter {
   grid-column: 1 / -1;
   display: flex;

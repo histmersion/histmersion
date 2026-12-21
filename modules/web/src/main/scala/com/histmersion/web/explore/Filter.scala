@@ -5,7 +5,10 @@ import api.catalogue.events.EventsOperations
 import api.kernel.time.Year
 import api.library.findings.Finding
 import api.library.search.{Facet, Search}
+import api.settings.instance.UiConfig
 import kernel.boundary.dom.DomValue
+import web.explore.timeline.Interval
+import web.kernel.map.Bounds
 import web.kernel.route.Hashed
 
 final case class Filter(
@@ -49,6 +52,10 @@ final case class Filter(
   def scoped(reach: Filter.Scope): Filter = rebuilt(scope = reach)
 
   def framed(by: Option[Filter.Box]): Filter = rebuilt(box = by)
+
+  def span(time: UiConfig.Time): Regions =
+    val interval = Interval.of(from = from, to = to, fallback = time, limits = Interval.Limits.configured(time))
+    Regions(from = interval.from, to = interval.to)
 
   def cleared: Filter = Filter.none.during(start = from, end = to)
 
@@ -229,6 +236,14 @@ object Filter:
     def area: Option[EventsOperations.Area] = present[EventsOperations.Area](text)
 
   object Box:
+    def of(bounds: Bounds): Box =
+      Box(
+        west = Finding.Degrees.lift.carried(bounds.west),
+        south = Finding.Degrees.lift.carried(bounds.south),
+        east = Finding.Degrees.lift.carried(bounds.east),
+        north = Finding.Degrees.lift.carried(bounds.north)
+      )
+
     def read(text: String): Option[Box] =
       text.split(',').toVector.map(part => present[Finding.Degrees](part)) match
         case Vector(Some(west), Some(south), Some(east), Some(north)) =>
