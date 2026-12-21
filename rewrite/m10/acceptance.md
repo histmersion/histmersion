@@ -118,8 +118,8 @@ test passed in that run.
 
 | row | slice | state |
 |---|---|---|
-| Library › Sources table, Articles, Upload, DOI, Merge | S6 | implemented; replay and budgets pending (§5b) |
-| My library: bookmarks, notes, read marks, saved views, item menus | S6 | implemented; replay and budgets pending (§5b) |
+| Library › Sources table, Articles, Upload, DOI, Merge | S6 | implemented; replay and budgets pending (§10) |
+| My library: bookmarks, notes, read marks, saved views, item menus | S6 | implemented; replay and budgets pending (§10) |
 | Research › Overview, State, Decisions, Goals, Backlog, Acquire, Models | S8 (Goals, Backlog, Acquire), S10 (rest) | notYet |
 | Activity tabs; run page; job page | S9 (runs after M9 S7) | notYet |
 | counters and seen marks | S9 (counters after M9 S2, seen after M2) | notYet |

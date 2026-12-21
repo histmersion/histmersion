@@ -8,6 +8,7 @@ import api.research.articles.Slug
 import web.explore.{Filter, MapPrefsLawSuite, PointLayers}
 import web.explore.results.Sidebar
 import web.kernel.route.Hashed
+import web.library.LibraryPage
 
 import munit.FunSuite
 import org.scalacheck.{Gen, Prop, Test}
@@ -43,6 +44,8 @@ final class UiStateLawSuite extends FunSuite:
       from <- Gen.option(Gen.oneOf(Year(-1300L), Year(-1L), Year(1L)))
       prefs <- MapPrefsLawSuite.prefs
       hidden <- Gen.someOf(PointLayers.Kind.values.toVector)
+      shelf <- Gen.oneOf(LibraryPage.Shelf.values.toVector)
+      item <- Gen.option(key)
     yield UiState.none
       .showing(keys.toVector)
       .choosing(tab)
@@ -55,6 +58,15 @@ final class UiStateLawSuite extends FunSuite:
       )
       .mapped(_ => prefs)
       .layered(_ => PointLayers(hidden.toSet, Map.empty))
+      .catalogued(_.shelved(shelf).choosing(item))
+
+  test("Library and Explore edits preserve each other's state"):
+    holds(Prop.forAll(state) { original =>
+      val library = original.catalogued(_.shelved(LibraryPage.Shelf.Bookmarks))
+      val explore = original.filtered(_.cleared).choosing(Sidebar.Tab.Places)
+      library.filter == original.filter && library.map == original.map && library.layers == original.layers &&
+      library.open == original.open && explore.library == original.library
+    })
 
   test("the open windows read back from the address, in order, each once"):
     holds(Prop.forAll(state) { state =>

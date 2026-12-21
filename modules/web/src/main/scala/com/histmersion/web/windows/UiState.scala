@@ -24,7 +24,8 @@ final case class UiState(
 
   def layered(change: PointLayers => PointLayers): UiState = UiState(open, filter, tab, library, map, change(layers))
 
-  def catalogued(change: LibraryPage.State => LibraryPage.State): UiState = UiState(open, filter, tab, change(library), map, layers)
+  def catalogued(change: LibraryPage.State => LibraryPage.State): UiState =
+    UiState(open, filter, tab, change(library), map, layers)
 
 object UiState:
   def none: UiState = UiState(Vector.empty, Filter.none, Sidebar.Tab.Sources)
