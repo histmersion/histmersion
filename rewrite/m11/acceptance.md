@@ -19,7 +19,7 @@ not proof that an installed next bundle works.
 | S7 smoke beside the live install | notYet | isolated next bundle native/JVM smoke, preserved existing install/service/config, recorded cleanup |
 | S8 generated references | notYet | registry coverage/determinism/stale-page tests and current generated pages |
 | S9 docs site | notYet | strict link/anchor build, full page inventory, M10 screenshots and current examples |
-| S10 tooling/CI/handoff | notYet | recipes, required jobs, inventory closure and reproducible M12 rehearsal inputs |
+| S10 tooling/CI/handoff | tooling and handoff implemented; final release closure notYet | local evidence in §5; S8 generators, S6 complete bundle, exact-head CI/platform evidence and the M12 rehearsal record remain open |
 
 ## 2. Inventory ledger
 
@@ -48,15 +48,15 @@ of S1 alone. Slices can start as listed in plan §2; final M9-dependent evidence
 | optional macOS local signing identity, untrusted by default; GPG provenance checked every start | S5 | notYet; fake-keychain isolation, temporary keyring positive/changed/missing/wrong-key cases; verification on the installed service path |
 | `smoke.sh` end to end beside live install | S7 | notYet; native and JVM smoke from complete CI artifacts, scratch state/ports only, original install/service/config unchanged, cleanup verified |
 | `plugin-template-check.sh` for every `plugin new` kind | S4 | notYet; enumerate next's complete kind registry including M9, cold-cache test/publish without warnings/skips, jar/POM contents and no host paths/dependencies |
-| `.mcp.json` from configured public URL via `just mcp-json` | S10 | notYet; URL/path/trailing-slash fixtures; generate in scratch, no live workspace edits |
+| `.mcp.json` from configured public URL via `just mcp-json` | S10 | implemented; URL/path/trailing-slash, JSON round-trip, idempotence and symlink/refusal fixtures in `test_tooling.py`; scratch outputs only |
 
 ### 2.3 Developer tooling
 
 | inventory row | owner | state and acceptance proof |
 |---|---|---|
-| pinned sbt 2.1 and sbt-kubuszok, per-checkout cache, server recipes | S10 | notYet; generated build/settings and recipe checks; follow current pins rather than regress to inventory-era patch versions |
-| `just test-db`, `test-it`, affected `test-quick`, forked groups and TestDb refusal | S10/M1 | notYet; task checks and invalid DB/port refusal; this lane uses only 55473 and `*_test`, not inventory-era 55432 |
-| licences/AGPL compatibility/THIRD-PARTY, fmt/fmt-check, docs, cli-docs/api-docs | S6/S8–S10 | notYet; notices from actual shipped dependencies, license check and runnable recipes with stale-output refusal |
+| pinned sbt 2.1 and sbt-kubuszok, per-checkout cache, server recipes | S10 | implemented; sole pins are `project/build.properties` and `project/plugins.sbt`; duplicate SDKMAN sbt pin removed; wrapper passes checkout cache and environment; fixture checks in §5 |
+| `just test-db`, `test-it`, affected `test-quick`, forked groups and TestDb refusal | S10/M1 | recipes implemented; generated build graph, uncached test calls, 55473/`*_test` guards and owned-cluster cleanup tested; inherited JVM forks remain; per-group databases and skipped-suite negative release proof remain open |
+| licences/AGPL compatibility/THIRD-PARTY, fmt/fmt-check, docs, cli-docs/api-docs | S6/S8–S10 | thin recipes implemented; retained master metadata classifier adapted to next classpaths/root npm lock and missing/stale report refusal tested; actual shipped report is S6's proof, generated references are S8's proof and strict site is S9's proof |
 | performance drivers on corpus copies, web budgets | S10/M10/M12 | notYet; wire existing drivers and record M10 budget evidence on restored copies; no measurement against live data |
 
 ### 2.4 CI
@@ -125,3 +125,136 @@ No migration §6 differences proposed by S0/S1. No owner decision blocks the bui
 policy decision and exact-head native artifact evidence are in plan §5; neither is silently treated as proved by
 staging fixture binaries. The separate enforcement commit changes only `.github/workflows/next.yml` to run S1's
 syntax check and suite in the required `format` job; it must follow the staging implementation when landed.
+
+## 5. S10 tooling and CI audit
+
+The developer entry point is the root `justfile`; its scripts and usage are documented in
+[`scripts/dev/README.md`](../../scripts/dev/README.md). Master was read through `origin/master:justfile` and
+`origin/master:scripts/dev/`. No master Scala implementation or oracle was copied. Frozen-answer count is **0/0**:
+this slice changes developer tooling and the release handoff, not application answers. No migration §6 row is
+proposed by S10.
+
+The implementation commit contains `justfile`, `.sdkmanrc`, the developer dispatch/docs/sbt/MCP/licence/test
+scripts and their tests. A follow-up changes only the licence generator, its tests and developer README to cover
+the snapshot dependencies found in a real next classpath. The separate enforcement commit contains
+**only `.github/workflows/next.yml`**: it adds
+S10's isolated suite and ShellCheck to `format`, and changes CI's database setup to the guarded 55473 helper
+under `target/`. It does not change architecture, dependency pins, compiler rules or canaries. The handoff record
+is a separate documentation commit. The coordinator owns pushing, PR creation and landing.
+
+| check | evidence |
+|---|---|
+| `just test-scripts` | 50 tests passed, 0 failures, 0 skips; includes retained licence-classifier tests, snapshot POM/repository resolution, refusal of unknown external jars, graph closure/order/union laws, shared JVM/JS sources, Git space paths, test URL/path/ownership/refusal and failure cleanup, MCP JSON round-trip/idempotence, strict docs/port forwarding, formatter failure propagation, thin recipes and argument forwarding |
+| live build metadata query | passed on Java 25: 169 generated parts; a CLI source change selects `architecture`, `cli`, `server`; no duplicated module graph |
+| real CLI classpath / licence metadata | passed on Java 25: 81 classpath entries, 31 distinct external Maven dependencies including 13 snapshots, 0 unrecognized external jars; all 31 POM licences resolved offline from Coursier, 0 cache misses and 0 unknown licences |
+| ShellCheck, Bash syntax and actionlint | passed for all four S10 shell entry points and the changed workflow |
+| E-FORMAT | passed on Java 25, including invalid-source canary |
+| `architecture/testOnly *` | passed in the final serialized Java 25 run: 26 tests in 13 suites, 0 failed, 0 ignored; 680 s including dependency compilation |
+| root `Test/compile` | passed in the same Java 25 process; 73 s |
+| import conventions | passed: 0 files inspected, 0 require changes; no Scala source changed |
+| diff whitespace / relative links | `git diff --check` passed; all 5 relative links in this acceptance file resolve |
+| `gitleaks git --log-opts="origin/next..HEAD"` | passed on implementation/enforcement/follow-up commits, no leaks; the final documentation head is also scanned for lane handoff |
+| actual DB service, complete bundle, generated references, strict site and dependency-notice generation | not executed here; isolated developer tests use fakes; integration evidence remains with M1/S6/S8/S9 |
+| native images/relink and platform installs | **CI-proved** evidence pending; no local image build and no live install touched |
+
+Execution notes: the initial thin client used the machine's default Java 22 and passed the 26 architecture
+tests plus root `Test/compile`. An overlapping Java 25 attempt later failed with
+`java.nio.file.NoSuchFileException` while moving a `research-wire` class into `classes.bak`, and missing-symbol
+errors in `automation-wire` tests. The final serialized Java 25 run passed both required tasks, as recorded above.
+No Scala source, compiler option or enforcement rule was changed to address that output race. Startup also
+prints `fatal: No names found, cannot describe anything.` from Git describe in this clone; it did not fail the
+successful required tasks.
+
+Every lane commit is made with `git commit -S` and has a `gpgsig` header. Independent `git verify-commit` could
+not read the GPG trust database (`Operation not permitted`); escalation was rejected with
+`approval request failed`. The initial attempt to stop the Java 22 processes received the same approval error.
+Signature verification therefore remains a coordinator-side check; no signing or verification setting was
+changed to bypass the sandbox.
+
+CI coverage at this audit base is below. This is a closure queue, not a claim that inventory-era jobs already
+exist under their old names. Before release, the coordinator records the exact head, check URL and result for
+each row. A required check cannot become optional to close the ledger.
+
+| inventory coverage | current next mechanism | remaining release evidence / owner |
+|---|---|---|
+| format and script tooling | `format`, including S10's tests and ShellCheck | exact-head CI result; packaging suites remain with S1/S3/S5/S6 |
+| build/lint/test/shards | `build-suites` server/others matrix, `build` aggregate gate, `build-canaries`; compiler and architecture enforcement replace master's lint scripts | verify every suite belongs to a shard, no skipped database suite, fork/group isolation; M0/M1/S10 final closure |
+| converter | no dedicated converter job in this workflow at the audit base | S6/S7 add/run converter tests and offline runtime smoke; do not call Scala shards equivalent |
+| browser/browser-shards/budgets | `browser` installs Chromium and runs `npm run test:browser` | M10 must link Chromium **and Firefox**, shard coverage and budget evidence; Chromium alone is partial |
+| native | required Linux `native` job writes commands and runs `native-hello.sh` | S2/S3/S7 replace hello-stage evidence with both complete application images, metadata/Sloth/self-check and relink/rollback; exact-head artifacts and URLs required |
+| on-demand platform bundles | no complete platform bundle producer at the audit base | S6/S7 complete archive and smoke; Linux required CI plus owner-run macOS validation is the proposal from plan §5, still awaiting owner policy decision; no macOS workflow added |
+| pushed head / merge integrity | existing next workflow and integrity checks; lane cannot push | coordinator supplies signed landed head, required checks and unchanged enforcement guarantees |
+
+S8 must supply `scripts/docs/references.sh cli|api [--check]`; the restored recipes fail explicitly until it
+exists. `just bundle` deliberately uses S1's next payload-stage producer; S6 must connect complete assembly
+before it can be a release recipe. These are named integration dependencies, not passing stand-ins for missing
+producers. The final closure gate is: every §2 row has accepted evidence for the same release head, every
+`notYet`/partial row has been resolved, and the following packet is complete. A local S10 green does not close M11.
+
+## 6. M12 cut-over handoff checklist
+
+[Migration §5](../migration.md#5-cut-over-and-rollback) is authoritative for the owner-present cut-over and
+rollback. M12 consumes this checklist twice on restored copies before scheduling that session. All unchecked
+items are release blockers. M11 does not run these operations against live data.
+
+### 6.1 Freeze the handoff packet
+
+- [ ] Record signed old and new commit IDs, bundle versions, platform/architecture, archive locations and SHA-256
+  digests. Preserve the old independently installable bundle and its required runtime/toolchain.
+- [ ] Attach the exact new head's required CI check URLs and identities/digests for **both** native images,
+  metadata, verified Sloth outputs, kit, Maven repository, converter/PostgreSQL runtimes and seed pins. Native
+  execution/relink evidence is labelled **CI-proved**; fixtures and downloaded bytes are not build evidence.
+- [ ] Include ordered portable `kit.json`, `SHA256SUMS`, native arguments, main class, pinned GraalVM, resolver
+  tools, plugin API/sources/platform/testkit artifacts and generated third-party notices. Check no checkout path,
+  external data extract, builder, test corpus or credential enters the archive.
+- [ ] Close S0–S9 and M9 composition/M10 UI evidence in §2 against that head: complete layout, platform refusal,
+  startup/resources, install/config/environment/uninstall, JVM/prebuilt choice, signing/provenance, template kind
+  matrix, runtime relocation/offline conversion, generated references, strict docs and browser budgets.
+- [ ] Record Linux required CI and the owner's macOS artifact-validation decision, runner/OS/CPU, archive digest
+  and isolated installer/smoke result. A Linux green alone does not accept a macOS artifact.
+- [ ] Attach the rehearsal command sheet from S5/S7 with explicit install/config/corpus/service locations,
+  isolated HOME/keyring, non-live HTTP/converter ports and `*_test` databases on 55473. Include self-check,
+  JVM/prebuilt smoke, stop/uninstall and cleanup commands; do not use master's unadapted smoke defaults.
+
+### 6.2 Complete two independent rehearsals
+
+For **rehearsal A and rehearsal B**, record date, operator, old/new heads and artifact digests, restored-backup
+identity, database/corpus copy names, service/config paths, each command and exit status, timings, report links
+and cleanup confirmation. Repeat from fresh copies; reusing the first run's corrected database is not a second
+rehearsal. All service/keychain/process calls must stay isolated from the installed application.
+
+- [ ] Check free disk before restore and again before server startup; retain at least 10 GiB free. Restore a fresh
+  copy of a known old backup on 55473 with a name ending `_test`; inventory corpus and configuration copies.
+- [ ] Install old and new side by side in scratch homes without replacing the live bundle, service, config,
+  environment, plugins, backups or data. Record resolved database URLs and paths before starting either.
+- [ ] Run the read-only data check and record every refusal. With both scratch services stopped, run the one-time
+  `--correct-spans` command **before** starting the new service; retain changed-row counts, per-row log and
+  transaction/refusal evidence. Follow migration §5 for the exact accepted correction behavior.
+- [ ] Start next against the copy; prove normal startup applies **V117 only**, refuses any other migration and
+  never initializes or silently replaces a database. Keep schema-history and index evidence.
+- [ ] Run migration §4.4 read equivalence, §4.5 write equivalence and §4.6 cross-reading, using their frozen inputs
+  and current difference decisions. Old must read next's writes and next must read old's writes, including
+  backup/bundle formats. Retain all diffs; do not re-record oracle answers to make a run pass.
+- [ ] Run S7's full actual-artifact smoke: health, search, source, article, MCP `tools/list`, CLI `state`, scripted
+  agent probe, converter and relocated PostgreSQL/PostGIS checks. Record native **and JVM** paths and the tested
+  plugin manifests. Rebuild user plugins against next's SPI and compile/test/publish every registered kind.
+- [ ] Stop next; exercise migration §5's V117 rollback transaction on the copy, then start the preserved old app
+  on next-written data. Verify health/read/write smoke and corrected spans. Also rehearse the backup-restore
+  fallback into a **fresh** test database and the owner's structured `Written`-event recovery procedure.
+- [ ] Exercise scratch uninstall/reinstall, failed health/digest rollback and cleanup. Prove the existing live
+  installation/service/config remained unchanged; shut down and remove the restored copies promptly.
+
+### 6.3 Owner session and rollback window
+
+- [ ] M12 schedules the owner-present live session only after both rehearsal records and all owner decisions are
+  accepted. Record the owner, planned start, backup identity, rollback trigger, operator and preserved old bundle.
+- [ ] Follow migration §5's sequence: stop old, backup, read-only check, explicit correction while stopped, then
+  new service with V117-only startup and full smoke. Installer defaults must permit this ordering.
+- [ ] Prepare one reviewed research-workspace commit updating skills, hooks and `.mcp.json` for accepted §6
+  differences. Generate `.mcp.json` in scratch from the configured public URL, inspect both outputs, then let
+  M12 apply it to the real workspace during the owner session.
+- [ ] Record the two-week rollback-window start/end (or the owner's explicit closure), monitoring and old-bundle
+  location. Ship no migration during that window. Keep config/environment, backups/bundles, plugins and old
+  artifacts available, plus the tested stop/V117 rollback/start-old and backup-restore fallback command sheets.
+- [ ] After owner closure, M12 records removal of the old bundle and the owner's signed promotion into `master`.
+  Forward migrations V118+ begin only after the rollback window. No lane pushes to `next` or promotes `master`.
