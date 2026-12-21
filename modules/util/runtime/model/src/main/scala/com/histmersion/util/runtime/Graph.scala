@@ -70,7 +70,7 @@ final class Graph[C, L] private (initial: C, clock: Clock):
     slots.get().foreach(_.hot.settle())
     slots.get().flatMap(_.hot.draining)
 
-  def pinned[B](work: Hot.Pinned ?-> B): B =
+  def pinned[Captures^, B](work: (Hot.Pinned ?-> B)^{Captures}): B =
     val held = pin()
     try work(using Hot.Pinned(held))
     finally unpin(held)

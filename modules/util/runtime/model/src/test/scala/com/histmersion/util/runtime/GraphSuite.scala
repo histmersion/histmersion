@@ -283,6 +283,18 @@ final class GraphSuite extends FunSuite:
       Vector(None -> Set.empty[Key], Some(Pool(size = 4, serial = 1)) -> Set(Key("histmersion.db.max")))
     )
 
+  test("a retained live value stays in its caller's pin while new readers see a reload"):
+    val world = World()
+    val live = Live.of(world.graph, world.poolNode)
+    world.graph.pinned {
+      assertEquals(live.retained, Pool(size = 4, serial = 1))
+      assert(world.reload(Settings(pool = 8, label = "after"), Set(Key("histmersion.db"))).isRight)
+      assertEquals(live.retained, Pool(size = 4, serial = 1))
+      assertEquals(live.current, Pool(size = 8, serial = 2))
+      assertEquals(world.released.get(), Vector.empty)
+    }
+    assertEquals(world.released.get(), Vector("pool 1"))
+
   test("the capability a reload lends reaches the builds as a context parameter"):
     val dialled = AtomicReference(0)
     val graph: Graph[Settings, Dialler^{}] = Graph(
