@@ -36,6 +36,7 @@ object ResearchImports:
       commands: Map[ImportBindings.Dispatch, Vector[ArticleExchange.Import]],
       rebuild: Rebuild,
       preimages: Map[Id[Record], Preimage],
+      versions: Set[Id[Record]],
       snapshots: Map[Id[Record], Carried.Mark],
       tombstones: Vector[Tombstone],
       blobs: Set[Bundle.Digest]
@@ -234,6 +235,7 @@ object ResearchImports:
               )
             )
             .toMap,
+          current.versions.map(_.mark.uid).toSet,
           plan.merge.effects.snapshots.toVector
             .sortWith(_.precedes(_))
             .map(uid =>
@@ -320,9 +322,23 @@ object ResearchImports:
                           _ <- articles
                             .imported(ArticleExchange.Import.Stored(article, previous.map(_.updated)), creator)
                         yield ()
-                      case ArticleExchange.Import.Retained(_) | ArticleExchange.Import.Aliased(_) |
-                          ArticleExchange.Import.Linked(_, _) | ArticleExchange.Import.RemovedArticle(_) |
-                          ArticleExchange.Import.RemovedVersion(_) =>
+                      case ArticleExchange.Import.Retained(incoming) =>
+                        current.versions
+                          .filter(value =>
+                            !prepared.versions(value.mark.uid) && value.mark.uid != incoming.mark.uid &&
+                              value.articleUid == incoming.articleUid &&
+                              value.saved.version.body == incoming.saved.version.body &&
+                              value.saved.version.summary == incoming.saved.version.summary &&
+                              value.saved.version.updated == incoming.saved.version.updated
+                          )
+                          .foldLeft[Either[Problems, Unit]](Right(())) { (done, duplicate) =>
+                            done.flatMap(_ =>
+                              articles.imported(ArticleExchange.Import.RemovedVersion(duplicate.mark.uid), creator)
+                            )
+                          }
+                          .flatMap(_ => articles.imported(change, creator))
+                      case ArticleExchange.Import.Aliased(_) | ArticleExchange.Import.Linked(_, _) |
+                          ArticleExchange.Import.RemovedArticle(_) | ArticleExchange.Import.RemovedVersion(_) =>
                         articles.imported(change, creator)
                   }
                   .flatMap { _ =>

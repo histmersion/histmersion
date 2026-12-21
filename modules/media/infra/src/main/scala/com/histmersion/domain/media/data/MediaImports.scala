@@ -49,6 +49,7 @@ object MediaImports:
         .filter(row => row.decision == BundlePlan.Decision.Insert || row.decision == BundlePlan.Decision.FastForward)
         .map(_.line.uid)
         .toSet
+      val unchanged = plan.rows.filter(_.decision == BundlePlan.Decision.Unchanged).map(_.line.uid).toSet
       for
         local <- reader.snapshot(snapshot(exchange, page))
         incoming <- read[AssetLine](plan.preview, Kind.Asset.entry)
@@ -63,7 +64,11 @@ object MediaImports:
           yield found.updated(row.sourceUid, key)
         }
         assets <- incoming
-          .filter(row => written(row.uid))
+          .filter(row =>
+            written(row.uid) || (unchanged(row.uid) && local.figures.exists(value =>
+              value.mark.uid == row.uid && Bundle.Time.newer(row, row.updatedAt, Some(value.mark.updated)).nonEmpty
+            ))
+          )
           .foldLeft[Either[Problems, Vector[Asset]]](Right(Vector.empty)) { (done, row) =>
             for
               found <- done
@@ -115,7 +120,13 @@ object MediaImports:
               case Asset.Origin.Provider(_, _, _, _) => Vector.empty
           )
         prepared <- links
-          .filter(row => written(row.uid))
+          .filter(row =>
+            written(row.uid) || (unchanged(row.uid) && local.links.exists(value =>
+              Id.lift[Record].carried(value.prepared.uid) == row.uid && Bundle.Time
+                .newer(row, row.updatedAt, Some(Bundle.Time.lift.carried(value.prepared.provenance.updated)))
+                .nonEmpty
+            ))
+          )
           .foldLeft[Either[Problems, Vector[AssetLink.Prepared]]](Right(Vector.empty)) { (done, row) =>
             for
               found <- done
