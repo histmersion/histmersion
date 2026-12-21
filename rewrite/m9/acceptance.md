@@ -26,7 +26,7 @@ Required CI means the checks required on `next`, not a successful documentation 
 | **S5** | CLI runtime plugins | S5's own share met on `m9-s5d` (§12, §12.1, §12.2): the three real plugins, the commands grant, the streamed process, the step adapter with its JVM smoke, the host's Codex home lock and retention, and the one strict-schema transform in plugin-api. Left to later slices: `ProbeRetrySuite`'s two claude-code blocks (S6 probe, S7 retries), the native smoke of a step (no surface runs a step before S7) | Three real plugins; fake executable streams/homes/tools/limits/cancel; native smoke |
 | **S6** | Models, allowances and plan pools | S6's own share met on `m9-s6e` (§13–§13.4): the verified admission, the concurrent gate, windows, limits, allowances, prices and the chain's choice with their laws; the model settings twins and readers; the gate around one turn with its bound; the caps each call claims (plan models exempt), every client wrapped and the spends read back at start; plan pools, readings, floors, holds, the refusal, single-flight refresh on fake clocks, the pick; the pools read through the runtime plugins (SPI generation 22); the surface, `agent doctor` and `agent probe` on REST, MCP and CLI. Left to later slices: the quota guard `POST /api/agents/quota/claude` (S7, with the run-token route; coordinator's decision 2026-12-20), the whole-run blocks of `ModelChainRunSuite`, `PlanQuotaRunSuite` and `PlanRefreshRunSuite` (S9, §2.1), the oracle credit of `ProbeRetrySuite`'s two S6 blocks (ported as tests; the ledger credits run blocks only through the run replay), native items CI-proved | Q2; chain/price/window/floor/refresh contracts, atomic admission and cache-off proofs |
 | **S7** | Runs, steps and leases | local implementation and direct contracts on `m9-s7`/`m9-s7b` (§14–§14.43); separation checking stays enabled, all 632 final regression cases and the fresh lifecycle proof pass. Durable production brackets, process-stop, supervision/generation/reload/restore, run surfaces, quota route, canonical retries and five causal engine projections are exercised. Acceptance still needs restored-density admission/progress measurements and native/required CI on this head; existing S9-owned whole-pipeline replay credit remains unchanged | Q3/Q5; lifecycle proof, durable replay/dry-run/restore/watchdog/concurrent lease contracts; S5's native smoke: a native server runs one scripted command-line step through the run operation (§12.2); the Codex home's retention pass moves off the step's thread into a supervised background job, so a step's answer is not delayed by the vacuum |
-| **S8** | Approvals | notYet | Q7; one claim/effect, blocking continuation, manual policy, crash/race/rollback and lifecycle proof |
+| **S8** | Approvals | partly met (§15): atomic service/twins, owner effects, policy and shared REST/MCP/CLI controller; run and unattended integration await S7 | Q7; one claim/effect, blocking decision persistence, crash/race/rollback and lifecycle proof; whole-run parity and restored-density budgets remain unproved |
 | **S9** | Library workflows and goal planning | notYet | Actual source/acquisition/goal writes, verified quotes, dry runs and plan effects |
 | **S10** | Research workflows | notYet | All review/compile/filter/proposal cases, M5 fixer validation and owner rows |
 | **S11** | Managers, hints, holds, retries and cron | notYet | Four contributed kinds; once-only dispatch/evaluation, holds/backoff/cron and proofs |
@@ -2779,3 +2779,101 @@ Commit index after the reduced blocker; each part above gives its file map:
 Files for this final tuple-binding and verification commit: automation-infra PostgresStepRepository, ADR 0075,
 this ledger and .git-blame-ignore-revs. Its subject is `Bind durable attempts through precompiled tuple codecs`;
 no unfinished implementation or proposed code commit is hidden in the working tree.
+
+## 15. S8: atomic approval decisions and owner effects (branch `m9-s8`, 2026-12-21)
+
+Based on S7's first part, `695f970807`. Q7 publishes the final decision together with transactional owner writes;
+there is no intermediate approved claim. No schema or enforcement changes, paid calls, frozen-answer re-records,
+pushes or pre-push queue submissions were made.
+
+### Implementation and recovery
+
+- `ApprovalService` and its PostgreSQL/in-memory twins open immutable proposals, deduplicate run/step proposals,
+  retain evidence and creator, find a decision by step and close open waiting approvals on cancellation. A row lock
+  claims an open approval; a final compare-and-set settles it exactly once. Repeating or losing the claim cannot run
+  the owner effect. Equal creation instants are ordered by descending id, with stored instants at microsecond precision.
+- `Savepoints` extends the existing shared transaction mechanism without a new table or approval state. A declared
+  effect failure rolls back owner writes to the savepoint while keeping the approval lock, then publishes `failed`
+  with every rendered problem. An exception/crash rolls back the claim and owner writes, leaving the approval open
+  for recovery. A later outer refusal rolls back the final decision too. Memory checkpoints and PostgreSQL
+  savepoints obey the same contract; tracing preserves that capability.
+- Source status/edge effects call the owning source service with the decider's library-write authority and the
+  stored proposer's creator. They validate the immutable payload and any recorded current status. An edge proposal
+  changes only the edge; a status proposal changes only the status. The article-filter effect calls the owning
+  writing service with research-write authority. Article-plan approval validates and records the decision for S11's
+  manager. Goal-plan/article-publication approvals are blocking decisions for the run's later continuation.
+- `ApprovalPhase` proves terminality, exactly-once settlement and the manual gate; production state/policy code uses
+  those decisions. `DecisionPolicy` partitions automatic/person buckets by mode, hold and authority, and derives
+  deadlines from proposal creation plus live `auto-wait`. Runtime automatic authority is empty: no unattended
+  decision borrows a person's grant or impersonates a system principal.
+- List, decide, digest and bounded decide-all share `ApprovalControllers` across REST, MCP and CLI. Lists have stable
+  cursors and facets that omit only their own filter; run facts come from a port rather than a second run store.
+  Bulk preview writes nothing; applying uses one short transaction per approval. Digest currently groups open rows
+  by kind/actor, with ids, oldest instants and subject counts. The new `contract/approvals.tsv` pins paths, commands
+  and permissions. Existing frozen MCP/settings fixtures stay unchanged; comparison code names the additions.
+
+[ADR 0099](../../docs/adr/0099-atomic-approval-decisions.md) defines recovery before activation. No nontransactional
+effect is registered. Enabling one requires an idempotency/reconciliation protocol covering every crash window;
+any required schema change must go to the owner first. Blocking-run recovery must reread the durable decision by
+run/step, including a decision made before waiting; an optional wake-up cannot be its only delivery mechanism.
+
+### Mechanical evidence
+
+The focused checks use uncached `testOnly`, a fixed clock, and scratch databases ending `_test` on port 55473.
+They exercise the production services and owner repositories, including concurrent claims and owner-state rollback.
+
+| Check | Result |
+|---|---|
+| `ApprovalServiceContract` on `InMemoryApprovalSuite` and `PostgresApprovalSuite` | 15 per twin: one effect/final decision, failed owner rollback, rejection, crash/recovery, outer rollback, eight competing deciders, immutable run/step deduplication, decide-before-wait, cancellation, ordering, invalid/missing rows, cursors/facets, run-facts adapter, Unicode facet order, bounded bulk preview/apply |
+| `ApprovalEffectsContract` on both twins | 7 per twin: real source writes, owner-permission refusal, stale subject, corrupt payload, edge/status isolation; real article-filter publication and article/version/final-decision rollback |
+| `ApprovalSurfaceSuite`, `ApprovalCommandsSuite` | 3 and 2: operation snapshot/composition, actual REST/MCP decisions and rendered source key, CLI projection |
+| `DecisionPolicySuite`, `ApprovalConfigSuite`, `SettingsContractSuite` | 4, 2 and 9: terminal laws, manual/hold/authority partition, deadline/live-policy/timezone cases, microsecond instants and settings bounds/catalogue |
+| `SavepointsSuite`, `PostgresSavepointsSuite` | 5 and 1: recovery, nested/swallowed failure, new cells and retained outer transaction |
+| `InMemorySharedTransactionSuite`, `PostgresSharedTransactionSuite`, `LogTablesDbSuite` | 18, 19 and 2: existing shared owner transactions and adopted approval/creator columns |
+| `AgentToolboxSuite`, `AgentMcpSuite`, `OpenApiContractSuite`, `McpContractSuite` | 7, 6, 3 and 2: shared registry regressions and exactly the declared MCP additions |
+| automation-verified | 522 verification conditions valid, including the approval lifecycle/manual gate |
+| Architecture and compilation | `architecture/testOnly *`: 26 checks in 13 suites; root `Test/compile` |
+
+All 127 focused tests and all 26 architecture checks passed; root `Test/compile`, the format check (including its
+failure canary), import conventions on all 41 changed Scala files, and gitleaks passed. The fixtures were not
+re-recorded. The additional real article-owner rollback tests initially exposed a Scala rechecker crash for an
+explicit `Left[Problems, Unit]`; the fixture now uses the existing transaction-refusal pattern and both twins pass.
+
+### Acceptance boundaries and owner decisions
+
+Frozen whole-run answers newly matched: **0/3** of the plan's approval/automatic/decide-before-wait engine blocks.
+They remain `notYet` in the ledger above: their execution owner is S9 after S7's engine, with goal/article
+continuations in S9/S10. These direct contracts and proofs establish the S8 building blocks without awarding oracle
+credit to synthetic final states. No original answer was changed.
+
+- S7 still supplies `ApprovalService.Runs.facts` from its run service, cancellation calls to `closeForRun`, waiting-run
+  reconciliation through `forStep`, and actual checkpointed continuations. The runtime adapter currently answers
+  `ApprovalService.Refused.RunsUnavailable` for any nonempty run-id set (503, `approval run facts are unavailable`);
+  a run-backed list fails explicitly rather
+  than dropping goal/manager matches. Runless reads and direct decisions are available. S8 does not build a worker,
+  retry service, run token or quota guard.
+- Q5's system-principal/least-privilege role integration is absent on this base (`Principal` has Person, Local and
+  Anonymous). Unattended activation remains disabled. #148/#72's pure partition/deadline projections are covered;
+  their live automatic decisions and timed passes remain S13's integration, so neither issue is marked finished.
+- S11 supplies manager hint effects and article-plan consumption; S13 supplies digest ticks/worklog, manager-held
+  counts, last-written and goal-plan-wait projections. The current digest does not relabel an approval hold as a
+  manager hold or fabricate those facts.
+- The restored-density interactive read/decision target of ≤100 ms is **unproved**. The list currently materializes
+  the ordered snapshot and awaits the production run-facts adapter; small scratch contracts are not performance
+  evidence. Native items are **CI-proved** by the required native job, not by a local run; that CI result is not
+  claimed here.
+
+The three new M9 S8 rows in migration §6 name transport shapes/commands, positive limits and `auto-wait`, and
+stale/corrupt/failure recovery differences. Each is marked **accepted (owner, 2026-12-20, bulk; veto later)**. Q7's
+existing owner decision is retained. There is no new schema or enforcement decision for the owner.
+
+### Commit boundaries
+
+1. **Add recoverable savepoints to shared transactions**: eight files under util/database model/infra and
+   util/log infra, including the two new savepoint suites. Shared support required to preserve a failed final
+   decision without publishing partial owner writes.
+2. **Publish atomic approval decisions on every surface**: automation config/model/infra/verified/wire/surface,
+   source and research owner effects, server composition/answers/registry, CLI and server contracts, the new approval
+   snapshot, settings defaults and named settings/MCP comparison additions. No frozen fixture is rewritten.
+3. **Record S8 approval evidence and integration gaps**: this acceptance section, the three migration rows,
+   ADR 0099/index and the REST/MCP/CLI/configuration reference additions.

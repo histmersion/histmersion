@@ -63,6 +63,27 @@ Stored JSON parameters, checkpoint outputs, skipped writes, results and error en
 document strings. `dryRun` is immutable through resume. The tables later on this page retain the historical
 `master` contract; pipeline-specific comparison renderers belong to the workflow implementation.
 
+Approvals use `GET /api/agents/approvals` (research-read): `state` defaults to `open`, or accepts `all`,
+`approved`, `rejected` and `failed`; `kind` and `decidedBy` accept comma-separated values. `subject` searches the
+subject and source references; `goal`, `before`, `upTo` and `limit` narrow the page. The response has `approvals`,
+`next`, and the `states`, `kinds` and `decidedBy` facets. Each facet omits its own filter. Equal creation times
+are ordered by descending id. A cursor must name an existing approval.
+
+`POST /api/agents/approvals/{id}/{decision}` takes `approve` or `reject` and `{note?}` (research-write).
+The final decision and transactional owner changes publish together. An effect failure records `failed` and rolls
+back its owner writes; a second decision returns 409 and a missing id 404. The proposal's creator supplies
+attribution, while the decider supplies the owner's write permission. Blocking approvals record the decision for
+the run's continuation. See [the decision protocol](../../adr/0099-atomic-approval-decisions.md).
+
+`GET /api/agents/approvals/digest` groups open approvals by kind and deciding actor. Each group carries its oldest
+creation instant, ids and subject counts. `POST /api/agents/approvals/decide` takes
+`{decision, kind?, subject?, ids?, note?, dryRun?, limit?}` and requires at least one selection. It processes
+matching open approvals oldest first, with one transaction per decision; a refusal does not stop the rest.
+Its result carries `matched`, `decided`, `failed` (ids and problems), and `left`. A preview writes nothing.
+
+Run-backed list filters await S7's run-facts adapter and currently return `RunsUnavailable` for such rows.
+Unattended activation and blocking-run wake-up remain S7's integration work.
+
 S9 declares `POST /api/merge/apply` with `bundle`, `planHash` and the same resolution selections
 as planning, plus `GET /api/merge/apply/{job}`. The response carries `job`, `state`, `bundle`,
 `planHash`, `elapsedMs`, optional `result` and `problems`. Admission requires `settings.write`

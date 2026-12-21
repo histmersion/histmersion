@@ -34,6 +34,12 @@ Lists are bounded by the shared search/page settings, include counts under the o
 older cursor. `--json` returns `{runs,page}` with that metadata in the body.
 Model/provider filters use configured run and step references; a step's reported `actualModel` is shown separately.
 
+`agent approvals [--state open|all|approved|rejected|failed] [--kind <kinds>] [--subject <text>] [--goal <goal>]`
+accepts `--decidedBy`, `--limit`, `--before` and `--upTo` too. `agent digest` reads the open-decision digest.
+`agent decide <id> approve|reject [--note <text>]` makes one final decision. `agent decide-all --decision approve|reject`
+requires a `--kind`, `--subject` or `--ids '[1,2]'` selection and accepts `--note`, `--limit` and
+`--dry-run true`. These commands use the same permission checks and atomic decisions as REST and MCP.
+
 S9 declares `merge apply <bundle> --plan <hash>`, with planning's `--resolutions`, repeated
 `--resolve` and `--editions` selections, confirmation, `--json` and bounded job following.
 `--no-wait` returns the acknowledgement; `merge apply-status <job>` reads its status.

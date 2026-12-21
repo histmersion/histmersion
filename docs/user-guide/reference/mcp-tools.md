@@ -26,6 +26,12 @@ Pause, resume and cancel are available through the REST and CLI run controls, as
 The MCP catalogue lists `start_run`, then `run_status`, after the agent-state tools and before `agent_models`.
 Both remain listed when execution is disabled; `start_run` then explains that the server does not hold the agents lease.
 
+Approvals expose `list_approvals` with `state`, `kind`, `subject`, `goal`, `decidedBy`, `limit`, `before` and `upTo`;
+`approval_digest` has no arguments. Both require research-read. `decide_approval` takes `id`, `decision`
+(`approve` or `reject`) and `body: {note?}`; `decide_approvals` takes the bulk request under `body`.
+Both require research-write and also check the owner's permission before applying an effect. They share the
+[REST approval controller and decision semantics](rest-api.md). Agent run tokens cannot authorize these writes.
+
 S9 declares `merge_apply` with its request under `body` and `merge_apply_status` with `job`.
 Apply uses the expected `planHash`, kept `bundle` and planning resolution selections; it requires
 `settings.write` and `settings.read`. Status requires `settings.read`. The MCP addition is proposed

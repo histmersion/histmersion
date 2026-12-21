@@ -10,6 +10,15 @@ messages at reconciliation and after runs. A nonpositive value keeps all message
 `histmersion.agents.trace.prune-every-minutes` (60, with a minimum effective interval of one minute).
 Both settings apply after reload. Attempts, checkpoint outputs, errors and spending remain stored.
 
+Approval controls under `histmersion.agents.approvals` are live: `list-limit` (50), `list-most` (500) and
+`note-limit` (2000 characters) are positive integers. Their overrides are
+`HISTMERSION_AGENTS_APPROVALS_LIST_LIMIT`, `HISTMERSION_AGENTS_APPROVALS_LIST_MOST` and
+`HISTMERSION_AGENTS_APPROVALS_NOTE_LIMIT`. `auto-wait` is a nonnegative number of seconds
+(`HISTMERSION_AGENTS_APPROVALS_AUTO_WAIT`); zero, the default, supplies no deadline. A configured automatic kind derives its
+decide-by instant from proposal creation plus that duration. Manual kinds have no deadline. Changing the setting
+recalculates the projection without deciding anything. Automatic execution remains disabled until configured
+system-role authority is supplied by the run owner.
+
 On `next`, `histmersion.acquire.candidates.stored-authors` (8) and
 `histmersion.acquire.candidates.abstract-chars` (2000) bound the authors and abstract characters
 retained for each newly discovered candidate. Override them with
