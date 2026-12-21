@@ -135,14 +135,16 @@ class DatabaseTest(unittest.TestCase):
         self.assertEqual(test_db.location(55473, self.directory), self.directory)
         for port, directory in [(5432, self.directory), (55573, self.directory), (55432, self.directory),
                                 (55473, ROOT), (55473, ROOT / "target"), (55473, self.root / "../../../outside")]:
-            with self.assertRaises(ValueError):
+            with self.assertRaises(ValueError), patch.dict(os.environ, {"GITHUB_ACTIONS": ""}):
                 test_db.location(port, directory)
 
-    def test_ci_port_is_accepted_only_on_the_ram_disk(self):
-        self.assertEqual(test_db.location(55432, "/dev/shm/test-db"), Path("/dev/shm/test-db").resolve())
-        for directory in [self.directory, "/tmp/test-db", "/dev/shm"]:
+    def test_ci_port_is_accepted_only_on_github_actions(self):
+        with patch.dict(os.environ, {"GITHUB_ACTIONS": "true"}):
+            for directory in [self.root / "runner-temp/test-db", self.directory]:
+                self.assertEqual(test_db.location(55432, directory), Path(directory).resolve())
+        with patch.dict(os.environ, {"GITHUB_ACTIONS": ""}):
             with self.assertRaises(ValueError):
-                test_db.location(55432, directory)
+                test_db.location(55432, self.directory)
 
     def test_symlinked_paths_are_refused(self):
         (self.root / "link").symlink_to(self.root, target_is_directory=True)

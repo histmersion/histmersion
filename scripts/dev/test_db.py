@@ -11,7 +11,6 @@ ROOT = Path(__file__).resolve().parents[2]
 MARKER = ".histmersion-test-db"
 
 
-RAM_DISK = Path("/dev/shm")
 CI_PORT = 55432
 
 
@@ -21,8 +20,8 @@ def location(port, directory):
         raise ValueError("refusing a symlinked test database path")
     resolved = raw.resolve()
     if port == CI_PORT:
-        if RAM_DISK not in resolved.parents:
-            raise ValueError(f"port {CI_PORT} is CI's throwaway cluster, allowed only below {RAM_DISK}")
+        if os.environ.get("GITHUB_ACTIONS") != "true":
+            raise ValueError(f"port {CI_PORT} is CI's throwaway cluster, allowed only on GitHub Actions")
         return resolved
     if port != 55473:
         raise ValueError(f"test PostgreSQL is allowed only on port 55473 (or {CI_PORT} on CI's RAM disk)")
