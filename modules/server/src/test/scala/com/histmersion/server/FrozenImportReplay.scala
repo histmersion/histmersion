@@ -13,23 +13,28 @@ import java.util.concurrent.atomic.AtomicReference
 
 object FrozenImportReplay:
   def accepted(step: DataOracle.Step): Boolean = Set(
+    "data/import.txt:1",
+    "data/import.txt:204",
+    "data/import.txt:220",
+    "data/import.txt:263",
+    "data/import.txt:293",
     "library/exchange.txt:273",
     "library/exchange.txt:1434",
     "library/exchange.txt:1522",
     "research/exchange.txt:573",
     "research/exchange.txt:1310",
     "research/exchange.txt:1396",
-    "catalogue/exchange.txt:4363",
     "catalogue/data.txt:353",
+    "catalogue/exchange.txt:4363",
     "media/exchange.txt:43",
     "media/exchange.txt:780"
   )(step.id)
 
   def credited(step: DataOracle.Step): Boolean = step.owner == "S8" && !accepted(step) && Set(
-    "catalogue/data.txt",
-    "catalogue/exchange.txt",
     "library/exchange.txt",
     "research/exchange.txt",
+    "catalogue/data.txt",
+    "catalogue/exchange.txt",
     "media/exchange.txt"
   )(step.answer)
 

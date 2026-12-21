@@ -1019,6 +1019,23 @@ final class DataMergePlanReplaySuite extends FunSuite:
           val (mergeActual, mergeExpected) = differs("data/import.txt:263")
           assert(!mergeActual.contains("\"mergeId\""), mergeActual)
           assert(mergeExpected.contains("\"mergeId\" : null"), mergeExpected)
+          val actualMerge = DataOracle.json(mergeActual.linesIterator.drop(1).next())
+          val expectedMerge = DataOracle.json(mergeExpected.linesIterator.drop(1).next())
+          val importedMerge = Json.Obj(JsonObject(actualMerge.asObject.getOrElse(fail("merge row")).fields.map {
+            case ("report", Json.Obj(fields)) =>
+              "report" -> Json.Obj(JsonObject(fields.fields :+ ("mergeId" -> Json.Null)))
+            case field => field
+          }))
+          assertEquals(OracleAnswer.sorted(importedMerge), OracleAnswer.sorted(expectedMerge))
+          def weights(block: String): Map[String, Int] = block.linesIterator
+            .drop(1)
+            .map(DataOracle.json)
+            .toVector
+            .groupMapReduce(row => DataOracle.text(row, "grp"))(row =>
+              DataOracle.field(row, "weight").asNumber.flatMap(_.toInt).getOrElse(fail("map weight"))
+            )(_ + _)
+          val (mapActual, mapExpected) = differs("data/import.txt:220")
+          assertEquals(weights(mapActual), weights(mapExpected).map((group, weight) => group -> (weight - 1)))
           val (masterWhole, (masterAnswers, masterHere, masterRows), nextSince, masterSince) = crossRead
           val (nextSinceAnswers, nextSinceHere, nextSinceRows) = nextSince
           val (masterSinceAnswers, masterSinceHere, masterSinceRows) = masterSince
