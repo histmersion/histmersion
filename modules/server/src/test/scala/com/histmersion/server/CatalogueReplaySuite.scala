@@ -717,6 +717,15 @@ final class CatalogueReplaySuite extends FunSuite:
                 }
               }
               val result: Either[Problems, Any] = index match
+                case 548 if world.database.nonEmpty =>
+                  FrozenImportReplay.correctedHere(
+                    world.database.getOrElse(fail("database replay")),
+                    request,
+                    heading = "== cat: imported event corrected",
+                    names = named(world, Map.empty).toMap ++ Map(from.id.shown -> "instance:xcat"),
+                    clock = clock
+                  )
+                  Right(())
                 case 536 | 537 | 547 | 548 => event.patch(eventId -> readFromString[WireEvent.Patch](body))
                 case 538 | 549             =>
                   evidence.applyLinks(
