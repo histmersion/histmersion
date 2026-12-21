@@ -50,6 +50,7 @@ final class Engine(
     val id = record.row.id
     runs.transition(lease, id, expected = RunState.Queued, to = RunState.Running).flatMap { running =>
       val steps = RunSteps(running, lease, runs, journal, leases, clock, memory.cell(Checkpoint.Seq.first), control)
+      control.entered(Checkpoint.Seq.first, RunJobs.Stamp.now(clock))
       val outcome =
         try control.halt.fold(workflows.run(running, steps))(Left(_))
         catch
@@ -77,12 +78,26 @@ object Engine:
       Math.max(0, unwrap(width) - occupied.size)
 
   final class Control:
-    private val requested = SharedState(Option.empty[RunSteps.Halt])
+    private val requested = SharedState(Option.empty[Control.Stopping])
+    private val alive = SharedState(Option.empty[Control.Beat])
 
-    def halt: Option[RunSteps.Halt] = requested.get()
+    def halt: Option[RunSteps.Halt] = requested.get().map(_.halt)
+    def stopping: Option[Control.Stopping] = requested.get()
+    def lastBeat: Option[Control.Beat] = alive.get()
+
+    def entered(seq: Checkpoint.Seq, now: RunJobs.Stamp): Unit = alive.set(Some(Control.Beat(seq, now)))
+
+    def beat(now: RunJobs.Stamp): Unit =
+      val _ = alive.updateAndGet(_.map(before => Control.Beat(before.seq, now)))
+
+    def request(halt: RunSteps.Halt, resumeAt: Option[RunJobs.Stamp]): Unit =
+      val next = Control.Stopping(halt, resumeAt)
+      val _ = requested.updateAndGet { current =>
+        if halt == RunSteps.Halt.Cancel then Some(next) else current.orElse(Some(next))
+      }
 
     def stop(): Unit =
-      val _ = requested.updateAndGet(_.orElse(Some(RunSteps.Halt.Pause(NonEmptyVector.one(Refused.Interrupted)))))
+      request(RunSteps.Halt.Pause(NonEmptyVector.one(Refused.Interrupted)), None)
 
     private[agents] def admitted: Either[Problems, Unit] =
       halt match
@@ -90,6 +105,10 @@ object Engine:
         case Some(RunSteps.Halt.Pause(problems)) => Left(problems)
         case Some(RunSteps.Halt.Fail(problems))  => Left(problems)
         case Some(RunSteps.Halt.Cancel)          => Left(NonEmptyVector.one(Refused.Interrupted))
+
+  object Control:
+    final case class Beat(seq: Checkpoint.Seq, at: RunJobs.Stamp) derives CanEqual
+    final case class Stopping(halt: RunSteps.Halt, resumeAt: Option[RunJobs.Stamp]) derives CanEqual
 
   trait Workflows extends SharedCapability:
     def pipelines: Set[RunJobs.Pipeline]

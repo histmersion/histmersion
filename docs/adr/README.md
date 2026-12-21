@@ -103,3 +103,4 @@ has nothing left to govern. Year arithmetic in 0010 is sharpened by D5: historic
 | [0076](0076-retain-named-captures-through-model-execution.md) | Retain named captures through model execution |
 | [0077](0077-fence-run-model-tokens-at-admission.md) | Fence run model tokens at admission |
 | [0078](0078-own-run-supervision-inside-the-server-scope.md) | Own run supervision inside the server scope |
+| [0079](0079-observe-model-progress-at-host-boundaries.md) | Observe model progress at host boundaries |

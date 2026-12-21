@@ -9,7 +9,7 @@ import util.storage.{Content, Files, Location, Root}
 
 import munit.FunSuite
 
-import java.util.concurrent.atomic.AtomicReference
+import java.util.concurrent.atomic.{AtomicInteger, AtomicReference}
 
 final class GrantedAiRunSuite extends FunSuite:
   private val command = Settings.Key("agents.providers.zq.command")
@@ -113,3 +113,21 @@ final class GrantedAiRunSuite extends FunSuite:
     val seen = AtomicReference(Vector.empty[(Tool, Vector[Argument])])
     assert(lent(granted, "zq", seen)(_.write(AiRun.File("../escape"), AiRun.Content("x"))).exists(_.isLeft))
     assert(lent(granted, "zq", seen)(_.write(AiRun.File("a/b"), AiRun.Content("x"))).exists(_.isLeft))
+
+  test("the host reports model progress without changing the plugin run interface"):
+    val beats = AtomicInteger()
+    val processes = Processes.scripted((_, _) => Right(Ran(ExitCode.Success, Content.utf8("first\nsecond\n"))))
+    val ran = GrantedAiRun.lent(
+      granted,
+      settings("zq"),
+      processes,
+      Files.inMemory(Location.AgentHomes),
+      Root("/home/zq"),
+      bounds,
+      HeldHomes.of(Vector.empty),
+      new GrantedAiRun.Progress:
+        def beat(): Unit =
+          val _ = beats.incrementAndGet()
+    )(_.launch(launch(Vector.empty)))
+    assert(ran.exists(_.isRight), ran)
+    assertEquals(beats.get(), 2)

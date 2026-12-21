@@ -83,7 +83,7 @@ final class RunModels[C^](
               )
             ToolLoop(asked, runner, ToolLoop.Decider.never)
               .run(
-                client,
+                client.observing(steps.progress),
                 whole.request(
                   definition.name,
                   known = contributed.tools.map(_.name),
