@@ -9,8 +9,12 @@ import domain.kernel.problem.Problems
 import kernel.boundary.config.NewtypeConfig.given
 import kernel.boundary.text.Show.shown
 import util.jobs.RunJobs
+import util.jobs.stored.StoredEntry
 import util.runtime.Scope
 
+import com.github.plokhotnyuk.jsoniter_scala.core.writeToString
+import hearth.kindlings.jsoniterjson.Json
+import hearth.kindlings.jsoniterjson.codec.JsonCodec.jsonValueCodec
 import hearth.kindlings.optics.syntax.*
 import hearth.kindlings.sconfigderivation.ConfigReader
 import munit.FunSuite
@@ -142,6 +146,28 @@ abstract class RunServiceContract extends FunSuite:
         value(runs.found(run.row.id)).row.observed.warnings.toSet,
         Set(RunJobs.Warning("one"), RunJobs.Warning("two"))
       )
+    }
+
+  test("every former run problem in the frozen engine fixture retains its complete structured entry"):
+    val former = DataOracle
+      .resource("m9/frozen/automation/runs/AgentEngineSuite.txt")
+      .linesIterator
+      .filter(_.startsWith("jobs "))
+      .flatMap(line => DataOracle.field(DataOracle.json(line.stripPrefix("jobs ")), "error").asArray.filter(_.nonEmpty))
+      .map(entries => writeToString(Json.fromValues(entries)))
+      .toVector
+      .distinct
+    assert(former.nonEmpty, "the frozen engine fixture contained no former run problem")
+    withRuns { (runs, leases, _) =>
+      val lease = held(leases)
+      former.foreach { document =>
+        val error = StoredEntry.canonical(document).getOrElse(fail(s"the former run problem was refused: $document"))
+        val run = value(runs.start(lease, request))
+        val _ = value(runs.transition(lease, run.row.id, expected = RunState.Queued, to = RunState.Paused))
+        val noted = value(runs.observed(lease, run.row.id)(_.modify(_.error).setTo(Some(error))))
+        assertEquals(noted.row.observed.error, Some(error))
+        assertEquals(value(runs.found(run.row.id)).row.observed.error, Some(error))
+      }
     }
 
   test("the authenticated starter survives reconciliation independently of the run's creator"):
