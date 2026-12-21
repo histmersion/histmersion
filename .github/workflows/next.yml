@@ -45,6 +45,14 @@ jobs:
           target/docs-check/bin/python -m pip install -r docs/requirements.txt
           target/docs-check/bin/python scripts/docs/check.py
           target/docs-check/bin/python -m unittest discover -s scripts/docs/tests -v
+      - name: install, preserve settings, verify provenance and uninstall without a real service
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y shellcheck gnupg
+          shellcheck -x -s bash -P scripts/bundle scripts/bundle/install-linux.sh scripts/bundle/install-macos.sh scripts/bundle/uninstall-linux.sh scripts/bundle/uninstall-macos.sh scripts/bundle/signing.sh scripts/bundle/server-verified.sh
+          python3 -B -m unittest discover -s scripts/bundle/tests -p test_installers.py -v
+          bash scripts/bundle/tests/provenance-test.sh
+          bash scripts/bundle/tests/user-config-test.sh
 
   build-suites:
     name: build (${{ matrix.suites }} suites)
