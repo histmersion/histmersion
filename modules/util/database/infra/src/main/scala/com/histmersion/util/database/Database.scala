@@ -31,7 +31,8 @@ final class Database private (
 ):
   private val key: Instance.Key = settings.instance
 
-  val transactor: Transactor & SharedTransactor = PostgresTransactor(pool, Some(gate), observer, transactions)
+  val transactor: Transactor & SharedTransactor & Savepoints =
+    PostgresTransactor(pool, Some(gate), observer, transactions)
   val maintenance: Database.Maintenance = Database.Maintenance(pool, gate)
 
   def quiesce[A](patience: Duration)(work: Transactor => A): Either[Problems, A] =

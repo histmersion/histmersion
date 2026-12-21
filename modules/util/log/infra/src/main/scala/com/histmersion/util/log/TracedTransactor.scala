@@ -4,16 +4,20 @@ package util.log
 import domain.kernel.database.{ReadTx, Transactor, WriteTx}
 import domain.kernel.problem.Problems
 import kernel.boundary.db.NewtypeDb.given
-import util.database.SharedTransactor
+import util.database.{Savepoints, SharedTransactor}
 import util.database.Sql.rows
 
 import com.augustnagro.magnum.sql
 
 import scala.util.NotGiven
 
-final class TracedTransactor(underlying: Transactor & SharedTransactor, tracing: Tracing)
+final class TracedTransactor(underlying: Transactor & SharedTransactor & Savepoints, tracing: Tracing)
     extends Transactor,
-      SharedTransactor:
+      SharedTransactor,
+      Savepoints:
+  def attempt[A](work: => Either[Problems, A])(using NotGiven[ReadTx]): Either[Problems, Either[Problems, A]] =
+    underlying.attempt(work)
+
   def atomically[A](work: => Either[Problems, A])(using NotGiven[ReadTx]): Either[Problems, A] =
     underlying.atomically(work)
 
