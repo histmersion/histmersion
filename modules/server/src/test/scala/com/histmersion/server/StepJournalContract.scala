@@ -110,7 +110,7 @@ abstract class StepJournalContract extends FunSuite:
         cacheWrite = Usage.Tokens(31L),
         reasoning = Usage.Tokens.none
       )
-      val price = value(Price.Spec("fixture=2/3/5/7").prices).values.head
+      val price = value(Price.Spec.prices(Price.Spec("fixture=2/3/5/7"))).values.head
       val record = base
         .modify(_.kind)
         .setTo(StepAttempt.Kind.Model)
