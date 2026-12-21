@@ -1,0 +1,108 @@
+package com.histmersion
+package util.jobs
+
+import domain.kernel.creator.Creator
+import domain.kernel.database.{ReadTx, Transactor, WriteTx}
+import domain.kernel.entity.Id
+import domain.kernel.problem.{Outcome, Problem, Problems}
+import kernel.Newtype
+import util.database.SharedState
+import util.nonempty.NonEmptyVector
+
+import hearth.kindlings.optics.syntax.*
+import io.github.iltotore.iron.constraint.any.Pure
+
+import java.time.{Clock, Instant}
+import java.time.temporal.ChronoUnit
+
+trait RunJobs:
+  def insert(row: RunJobs.Row)(using Creator): Either[Problems, RunJobs.Row]
+  def found(id: Id[RunJobs.Row]): Either[Problems, RunJobs.Row]
+  def locked(id: Id[RunJobs.Row])(using Creator): Either[Problems, RunJobs.Row]
+  def listed: Either[Problems, Vector[RunJobs.Row]]
+  def transition(row: RunJobs.Row, expected: RunJobs.Status)(using Creator): Either[Problems, RunJobs.Row]
+
+object RunJobs:
+  final case class Row(
+      id: Id[Row],
+      status: Status,
+      pipeline: Pipeline,
+      target: Target,
+      params: Document,
+      dry: Dry,
+      creator: Creator,
+      created: Stamp,
+      updated: Stamp
+  ) derives CanEqual
+
+  type Status = Status.T
+  object Status extends Newtype[String, Pure]
+
+  type Pipeline = Pipeline.T
+  object Pipeline extends Newtype[String, Pure]
+
+  type Target = Target.T
+  object Target extends Newtype[String, Pure]
+
+  type Document = Document.T
+  object Document extends Newtype[String, Pure]
+
+  type Stamp = Stamp.T
+  object Stamp extends Newtype[Instant, Pure]:
+    def now(clock: Clock): Stamp = carry(clock.instant().truncatedTo(ChronoUnit.MICROS))
+    given Ordering[Stamp] = Ordering.by(unwrap)
+
+  enum Dry derives CanEqual:
+    case Yes, No
+
+  enum Refused extends Problem derives CanEqual:
+    case Missing(id: Id[Row])
+    case Concurrent(id: Id[Row])
+    def outcome: Outcome = this match
+      case Missing(_)    => Outcome.NotFound
+      case Concurrent(_) => Outcome.Conflict
+
+  trait Repository:
+    def insert(row: Row)(using WriteTx): Either[Problems, Row]
+    def found(id: Id[Row])(using ReadTx): Either[Problems, Option[Row]]
+    def locked(id: Id[Row])(using WriteTx): Either[Problems, Option[Row]]
+    def listed(using ReadTx): Either[Problems, Vector[Row]]
+    def transition(row: Row, expected: Status)(using WriteTx): Either[Problems, Row]
+
+  def apply(transactor: Transactor, repository: Repository): RunJobs = Implementation(transactor, repository)
+
+  final private class Implementation(transactor: Transactor, repository: Repository) extends RunJobs:
+    def insert(row: Row)(using Creator): Either[Problems, Row] = transactor.write(repository.insert(row))
+    def found(id: Id[Row]): Either[Problems, Row] =
+      transactor.read(repository.found(id)).flatMap(_.toRight(NonEmptyVector.one(Refused.Missing(id))))
+    def listed: Either[Problems, Vector[Row]] = transactor.read(repository.listed)
+    def locked(id: Id[Row])(using Creator): Either[Problems, Row] =
+      transactor.write(repository.locked(id)).flatMap(_.toRight(NonEmptyVector.one(Refused.Missing(id))))
+    def transition(row: Row, expected: Status)(using Creator): Either[Problems, Row] =
+      transactor.write(repository.transition(row, expected))
+
+  def ordered(rows: Vector[Row]): Vector[Row] = rows.sortWith { (a, b) =>
+    val time = Ordering[Stamp].compare(a.created, b.created)
+    if time == 0 then b.id.precedes(a.id) else time > 0
+  }
+
+  final class InMemory(state: SharedState[Map[Id[Row], Row]]) extends RunJobs:
+    def locked(id: Id[Row])(using Creator): Either[Problems, Row] = state.atomically(found(id))
+    def insert(row: Row)(using Creator): Either[Problems, Row] = state.atomically {
+      if state.get().contains(row.id) then Left(NonEmptyVector.one(Refused.Concurrent(row.id)))
+      else
+        val _ = state.updateAndGet(_.updated(row.id, row))
+        Right(row)
+    }
+    def found(id: Id[Row]): Either[Problems, Row] =
+      state.get().get(id).toRight(NonEmptyVector.one(Refused.Missing(id)))
+    def listed: Either[Problems, Vector[Row]] = Right(ordered(state.get().values.toVector))
+    def transition(row: Row, expected: Status)(using Creator): Either[Problems, Row] = state.atomically {
+      state.get().get(row.id) match
+        case None                                        => Left(NonEmptyVector.one(Refused.Missing(row.id)))
+        case Some(current) if current.status != expected => Left(NonEmptyVector.one(Refused.Concurrent(row.id)))
+        case Some(current)                               =>
+          val kept = current.modify(_.status).setTo(row.status).modify(_.updated).setTo(row.updated)
+          val _ = state.updateAndGet(_.updated(row.id, kept))
+          Right(kept)
+    }
