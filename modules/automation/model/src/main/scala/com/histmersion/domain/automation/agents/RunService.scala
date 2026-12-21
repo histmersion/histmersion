@@ -16,6 +16,9 @@ trait RunService:
   def start(lease: Lease, request: RunService.Request)(using Creator): Either[Problems, RunService.Record]
   def found(id: Id[RunJobs.Row]): Either[Problems, RunService.Record]
   def listed: Either[Problems, Vector[RunService.Record]]
+  def observed(lease: Lease, id: Id[RunJobs.Row])(change: RunJobs.Observed -> RunJobs.Observed)(using
+      Creator
+  ): Either[Problems, RunService.Record]
   def queued(limit: RunJobs.Limit): Either[Problems, Vector[RunService.Record]]
   def queued(pipelines: Set[RunJobs.Pipeline], limit: RunJobs.Limit): Either[Problems, Vector[RunService.Record]]
   def transition(lease: Lease, id: Id[RunJobs.Row], expected: RunState, to: RunState)(using
@@ -32,7 +35,8 @@ object RunService:
       target: RunJobs.Target,
       params: RunJobs.Document,
       dry: RunJobs.Dry,
-      starter: Option[Principal] = None
+      starter: Option[Principal] = None,
+      specification: RunJobs.Specification = RunJobs.Specification.empty
   ) derives CanEqual
 
   final case class Record(row: RunJobs.Row, state: RunState) derives CanEqual
@@ -68,13 +72,26 @@ object RunService:
             creator,
             created = at,
             updated = at,
-            starter = request.starter
+            starter = request.starter,
+            specification = request.specification
           )
         )
         .flatMap(decoded)
     }
 
     def found(id: Id[RunJobs.Row]): Either[Problems, Record] = jobs.found(id).flatMap(decoded)
+
+    def observed(lease: Lease, id: Id[RunJobs.Row])(
+        change: RunJobs.Observed -> RunJobs.Observed
+    )(using Creator): Either[Problems, Record] =
+      publishing(lease, id) { current =>
+        jobs
+          .transition(
+            current.row.modify(_.observed).using(change).modify(_.updated).setTo(RunJobs.Stamp.now(clock)),
+            current.row.status
+          )
+          .flatMap(decoded)
+      }
 
     def listed: Either[Problems, Vector[Record]] = jobs.listed.flatMap { rows =>
       rows.foldLeft[Either[Problems, Vector[Record]]](Right(Vector.empty)) { (prior, row) =>
@@ -142,6 +159,10 @@ object RunService:
     private val service = Implementation(jobs, leases, clock, ids)
     def start(lease: Lease, request: Request)(using Creator): Either[Problems, Record] = service.start(lease, request)
     def found(id: Id[RunJobs.Row]): Either[Problems, Record] = service.found(id)
+    def observed(lease: Lease, id: Id[RunJobs.Row])(change: RunJobs.Observed -> RunJobs.Observed)(using
+        Creator
+    ): Either[Problems, Record] =
+      service.observed(lease, id)(change)
     def listed: Either[Problems, Vector[Record]] = service.listed
     def queued(limit: RunJobs.Limit): Either[Problems, Vector[Record]] = service.queued(limit)
     def queued(pipelines: Set[RunJobs.Pipeline], limit: RunJobs.Limit): Either[Problems, Vector[Record]] =
