@@ -53,5 +53,8 @@ final class ExploreJoinSuite extends FunSuite:
     val moved = filtered.mapped(_.moving(MapMotion.Never)).showing(Vector(WindowKey.Jobs))
     assertEquals((moved.filter, moved.tab, moved.layers), (filtered.filter, filtered.tab, filtered.layers))
     val toggled = moved.layered(_.toggle(PointLayers.Kind.Sites))
-    assertEquals((toggled.open, toggled.map, toggled.filter, toggled.tab), (moved.open, moved.map, moved.filter, moved.tab))
+    assertEquals(
+      (toggled.open, toggled.map, toggled.filter, toggled.tab),
+      (moved.open, moved.map, moved.filter, moved.tab)
+    )
     assertEquals(hashed.state(Hashed.entries(Hashed.fragment(hashed.entries(toggled)))), toggled)

@@ -40,7 +40,8 @@ final class Shell(
   private val exploreMap: ExplorePage = ExplorePage(hash, transport, motion, desk.open)
   private val explore: Explore = Explore(hash, desk.open, transport, exploreMap)
 
-  private val library: LibraryPage = LibraryPage(hash, desk.open, () => router.go(Route.Explore), transport, desk.retitle)
+  private val library: LibraryPage =
+    LibraryPage(hash, desk.open, () => router.go(Route.Explore), transport, desk.retitle)
 
   private val entitlements: Signal[Entitlements] =
     sessionSeen.signal.map(_.shown.fold(Entitlements.none)(Shell.entitlements))
@@ -121,7 +122,7 @@ final class Shell(
 
   private def page(route: Route): HtmlElement = route match
     case Route.Settings(SettingsSection.About) => about
-    case Route.Explore => div(Classes.of(Class.Explore), child <-- entitlements.map(explore.element))
+    case Route.Explore          => div(Classes.of(Class.Explore), child <-- entitlements.map(explore.element))
     case Route.Library(section) => div(child <-- entitlements.map(held => library.element(section, held)))
     case Route.Research(_) | Route.Settings(_) | Route.Setup => placeholder(route)
 
@@ -162,8 +163,7 @@ final class Shell(
           )(using allowed)
         case None => p(Classes.of(Class.Status, Class.StatusFailed), "Reading the graph is not permitted.")
       })
-    case WindowKey.Source(_) | WindowKey.Article(_) | WindowKey.EditSource(_) | WindowKey.Upload |
-        WindowKey.Merge =>
+    case WindowKey.Source(_) | WindowKey.Article(_) | WindowKey.EditSource(_) | WindowKey.Upload | WindowKey.Merge =>
       div(child <-- entitlements.map(held => library.window(key, held)))
     case WindowKey.Jobs | WindowKey.Acquire | WindowKey.Tasks | WindowKey.Log | WindowKey.ApiKey | WindowKey.Runs |
         WindowKey.Models | WindowKey.Approvals | WindowKey.Goals | WindowKey.GoalPage(_) | WindowKey.Managers =>
