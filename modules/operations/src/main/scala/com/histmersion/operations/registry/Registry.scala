@@ -9,8 +9,8 @@ import operations.grant.Authorizer
 import util.nonempty.NonEmptyVector
 import util.runtime.{Request, Response}
 
-import sttp.model.Header
 import sttp.model.StatusCode
+import sttp.model.{Header, HeaderNames}
 import sttp.shared.Identity
 import sttp.tapir.{
   extractFromRequest,
@@ -21,6 +21,7 @@ import sttp.tapir.{
   AnyEndpoint,
   InputStreamRange
 }
+import sttp.tapir.model.ServerRequest
 import sttp.tapir.server.ServerEndpoint
 import sttp.tapir.server.interceptor.decodefailure.{DecodeFailureHandler, DefaultDecodeFailureHandler}
 import sttp.tapir.server.model.ValuedEndpointOutput
@@ -80,6 +81,30 @@ final class Registry(
   def gatedMcp(gate: Mcp.Gate, about: Mcp.About, limits: () => Mcp.Limits): ServerEndpoint[Any, Identity] =
     Mcp(authentication, authorizer, answers, InProcess(Vector.empty, decodeFailures), decodeFailures, limits)
       .gated(gate, about)
+
+  def gatedRest[Op[_, _], I, O](
+      catalogue: Catalogue[Op],
+      declared: Op[I, O],
+      gate: Gated[I, O]^
+  ): ServerEndpoint[Any, Identity] =
+    catalogue
+      .operation(declared)
+      .endpoint
+      .securityIn(extractFromRequest(request => request))
+      .handleSecurity(request => authentication.reached(request).map(_ => request).left.map(answers.error))
+      .handle((request: ServerRequest) =>
+        (input: I) =>
+          Registry
+            .attempt(
+              gate.answer(
+                input,
+                request.header(HeaderNames.Authorization).map(Gated.Authorization.of),
+                authentication.principal(request)
+              )
+            )
+            .left
+            .map(answers.error)
+      )
 
   private def streamed[Op[_, _], I, O](
       catalogue: Catalogue[Op],
