@@ -2,15 +2,92 @@ package com.histmersion
 package domain.automation.agents
 
 import domain.automation.verified.lifecycle.Tenure
+import domain.kernel.problem.Problems
 import kernel.Newtype
+import util.database.SharedState
+import util.runtime.Serial
 
 import io.github.iltotore.iron.constraint.any.Pure
 
 import java.time.{Duration, Instant}
 
+import scala.caps.SharedCapability
+
 final case class Lease(name: Lease.Name, owner: Lease.Owner, fence: Lease.Fence, until: Lease.Until) derives CanEqual
 
 object Lease:
+  final class Keeper(
+      leases: LeaseService,
+      owner: Owner,
+      ttl: Ttl,
+      grace: Keeper.Grace,
+      owned: Keeper.Owned,
+      current: SharedState[Option[Lease]]
+  ):
+    private val serial = Serial()
+    private val stopping = SharedState(initial = false)
+
+    def poll(): Either[Problems, Change] = serial {
+      val stopped = if stopping.get() then stop() else Right(())
+      stopped.flatMap { _ =>
+        leases.claim(Name.agents, owner, ttl) match
+          case Left(problems)               => stop().flatMap(_ => Left(problems))
+          case Right(Standing.Elsewhere(_)) =>
+            val change = if current.get().isDefined then Change.Lost else Change.Waiting
+            stop().map(_ => change)
+          case Right(Standing.Taken(lease))   => adopt(lease).map(_ => Change.Gained)
+          case Right(Standing.Renewed(lease)) =>
+            if current.get().exists(previous => previous.owner == lease.owner && previous.fence == lease.fence) then
+              current.set(Some(lease))
+              Right(Change.Kept)
+            else adopt(lease).map(_ => Change.Gained)
+      }
+    }
+
+    def restored(): Either[Problems, Lease] = serial {
+      for
+        _ <- stop()
+        lease <- leases.takeOver(Name.agents, owner, ttl)
+        _ <- adopt(lease)
+      yield lease
+    }
+
+    def close(): Either[Problems, Unit] = serial {
+      val before = current.get()
+      stop().flatMap(_ => before.fold[Either[Problems, Unit]](Right(()))(lease => leases.release(lease).map(_ => ())))
+    }
+
+    private def stop(): Either[Problems, Unit] =
+      if current.get().isDefined then
+        stopping.set(value = true)
+        owned.stop(grace).map { _ =>
+          current.set(None)
+          stopping.set(value = false)
+        }
+      else Right(())
+
+    private def adopt(lease: Lease): Either[Problems, Unit] =
+      for
+        _ <- stop()
+        _ <- owned.reconcile(lease)
+        _ <- leases.fenced(lease)(Right(()))
+        _ = current.set(Some(lease))
+        _ <- owned.resume(lease) match
+          case Right(())      => Right(())
+          case Left(problems) => stop().flatMap(_ => Left(problems))
+      yield ()
+
+  object Keeper:
+    type Grace = Grace.T
+    object Grace extends Newtype[Duration, Pure]:
+      def of(duration: Duration): Grace = carry(duration)
+      private[agents] def duration(grace: Grace): Duration = unwrap(grace)
+
+    trait Owned extends SharedCapability:
+      def stop(grace: Grace): Either[Problems, Unit]
+      def reconcile(lease: Lease): Either[Problems, Unit]
+      def resume(lease: Lease): Either[Problems, Unit]
+
   type Name = Name.T
   object Name extends Newtype[String, Pure]:
     def agents: Name = Name("agents")
