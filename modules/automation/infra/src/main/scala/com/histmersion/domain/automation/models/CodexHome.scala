@@ -3,10 +3,10 @@ package domain.automation.models
 
 import util.plugins.guard.HeldHomes
 import util.process.{Argument, ExitCode, Processes, ProcessSession, Run, Tool}
-import util.runtime.Live
+import util.runtime.{Live, Scope}
 import util.storage.{Files, Key}
 
-import java.time.Clock
+import java.time.{Clock, Duration}
 import java.util.concurrent.atomic.AtomicReference
 
 final class CodexHome(
@@ -20,7 +20,9 @@ final class CodexHome(
 
   def held: HeldHomes = HeldHomes.of(Vector(store))
 
-  def afterStep(): Unit =
+  def start()(using Scope): Unit = Scope.every(Duration.ofSeconds(1))(tick())
+
+  def tick(): Unit =
     val now = CodexRetention.Moment.now(clock)
     val before = last.get()
     if settings.current.due(before, now) && last.compareAndSet(before, Some(now)) then
