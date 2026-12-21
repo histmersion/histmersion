@@ -1751,3 +1751,33 @@ with contracts and reference pages, the quota route and fenced publication, cano
 problem reads, failed-code/retry continuation coverage, frozen run replays and latency evidence.
 The native scripted-step smoke is still unimplemented; no local native build was attempted. No owner
 decision or proposed enforcement change is needed for the completed parts.
+
+### 14.12 S7 adopted columns and atomic notes (branch `m9-s7b`, 2026-12-21)
+
+`RunJobs.Row` now retains the existing job's complete run specification: pipeline version, target
+kind, citekey, configured model, USD/token caps, acquisition item, goal, parent, origin and manager
+identity/item. Its observations retain progress, structured error entries, warnings, result, resume
+time and heartbeat. The repository has one expanded projection; Chimney derives its specification
+and observation conversions. It validates the existing error-entry shape rather than replacing an
+unreadable non-null error. The original columns, including nullable legacy values, remain in place;
+no schema or enforcement change is introduced.
+
+`RunService.observed` transforms the current observations inside the lease fence and row lock. Notes
+therefore preserve each other's fields and cannot publish after expiry. Lifecycle changes retain the
+specification and observations. `RunBudgetClients` selects the stored run caps; a missing legacy cap
+does not silently inherit the server's new defaults. Restoring settled run spending into its admission
+ledger and supervision outcome publication still need their own integration evidence.
+
+Local uncached `testOnly`: run twins 10 each and step twins 14 each passed (48 cases). The two new run
+contracts retain distinct values in every adopted column across pause/resume, reject an expired note,
+and retain both concurrently appended warnings. The PostgreSQL twin used only the guarded scratch
+test cluster on port 55473. These cases do not establish canonical arbitrary JSON round trips or the
+former-problem golden reads required by the remaining S7 work.
+
+Commit `a919e06aeb` formats five supervision sources that scalafmt discovery excluded while they were
+untracked; its hash is recorded in `.git-blame-ignore-revs`. The earlier format result in §14.11 was
+for the then-tracked sources and must not be read as checking the newly committed files. This is
+corrected by formatting the tracked sources and rerunning their compile gates. No formatter rule was
+changed or suppressed. The functional files in this part are jobs-model `RunJobs`, jobs-infra
+`PostgresRunJobRepository`/`RunJobRow`, automation-model `RunService`, and server
+`RunBudgetClients`/`RunServiceContract`.

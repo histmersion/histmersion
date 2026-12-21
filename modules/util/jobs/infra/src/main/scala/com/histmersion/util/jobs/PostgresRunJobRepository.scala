@@ -17,18 +17,28 @@ import com.augustnagro.magnum.{sql, Frag}
 final class PostgresRunJobRepository extends RunJobs.Repository:
   private def kind: Job.Kind = Job.Kind("agent")
   private def selected: Frag =
-    sql"""SELECT id::uuid, status, pipeline, target_id, params::text, dry_run, creator::text, created_at, updated_at, detail::text
+    sql"""SELECT id::uuid, status, pipeline, target_id, params::text, dry_run, creator::text, created_at, updated_at, detail::text,
+                 pipeline_version, target_kind, citekey, model, budget_usd, budget_tokens, acquire_item, goal_slug,
+                 parent_job::uuid, origin, manager_id, manager_item, progress, error::text, warnings, result::text, resume_at, heartbeat_at
           FROM jobs WHERE kind = $kind"""
 
   def insert(row: RunJobs.Row)(using WriteTx): Either[Problems, RunJobs.Row] =
     val starter = row.starter.map(StoredStarter.Document.of)
+    val spec = row.specification
+    val observed = row.observed
     counted(
       row,
-      sql"""INSERT INTO jobs (id, kind, status, pipeline, target_id, params, dry_run, creator, created_at, updated_at, detail)
+      sql"""INSERT INTO jobs (id, kind, status, pipeline, target_id, params, dry_run, creator, created_at, updated_at, detail,
+                            pipeline_version, target_kind, citekey, model, budget_usd, budget_tokens, acquire_item, goal_slug,
+                            parent_job, origin, manager_id, manager_item, progress, error, warnings, result, resume_at, heartbeat_at)
             VALUES (${row.id}::text, $kind, ${row.status}, ${row.pipeline}, ${row.target}, ${row.params}::jsonb,
                     ${row.dry == RunJobs.Dry.Yes}, ${StoredCreator.column(
           row.creator
-        )}, ${row.created}, ${row.updated}, $starter::jsonb)
+        )}, ${row.created}, ${row.updated}, $starter::jsonb,
+                    ${spec.version}, ${spec.targetKind}, ${spec.citekey}, ${spec.model}, ${spec.budgetUsd}, ${spec.budgetTokens},
+                    ${spec.acquireItem}, ${spec.goal}, ${spec.parent}::text, ${spec.origin}, ${spec.manager}, ${spec.managerItem},
+                    ${observed.progress}, ${observed.error}::jsonb, ${observed.warnings}::text[], ${observed.result}::jsonb,
+                    ${observed.resumeAt}, ${observed.heartbeat})
             ON CONFLICT (id) DO NOTHING""".update.written
     )
 
@@ -51,9 +61,18 @@ final class PostgresRunJobRepository extends RunJobs.Repository:
     sql"$selected AND id = $id::text FOR UPDATE".query[RunJobRow].rows.flatMap(decoded).map(_.headOption)
 
   def transition(row: RunJobs.Row, expected: RunJobs.Status)(using WriteTx): Either[Problems, RunJobs.Row] =
+    val spec = row.specification
+    val observed = row.observed
+    val starter = row.starter.map(StoredStarter.Document.of)
     counted(
       row,
-      sql"""UPDATE jobs SET status = ${row.status}, updated_at = ${row.updated}
+      sql"""UPDATE jobs SET status = ${row.status}, updated_at = ${row.updated}, detail = $starter::jsonb,
+                           pipeline_version = ${spec.version}, target_kind = ${spec.targetKind}, citekey = ${spec.citekey},
+                           model = ${spec.model}, budget_usd = ${spec.budgetUsd}, budget_tokens = ${spec.budgetTokens},
+                           acquire_item = ${spec.acquireItem}, goal_slug = ${spec.goal}, parent_job = ${spec.parent}::text,
+                           origin = ${spec.origin}, manager_id = ${spec.manager}, manager_item = ${spec.managerItem},
+                           progress = ${observed.progress}, error = ${observed.error}::jsonb, warnings = ${observed.warnings}::text[],
+                           result = ${observed.result}::jsonb, resume_at = ${observed.resumeAt}, heartbeat_at = ${observed.heartbeat}
             WHERE kind = $kind AND id = ${row.id}::text AND status = $expected""".update.written
     ).flatMap(kept => found(kept.id).flatMap(_.toRight(NonEmptyVector.one(RunJobs.Refused.Missing(kept.id)))))
 
