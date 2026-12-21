@@ -22,7 +22,7 @@ final class RunTokensClockSuite extends FunSuite:
     val random = SplittableRandom(7L)
     val replay = SplittableRandom(7L)
     val offered = RunToken.Offered.bearer(
-      RunToken.Text("hmrt_" + Vector.fill(4)(HexFormat.of().toHexDigits(replay.nextLong())).mkString)
+      RunToken.Text.drawn("hmrt_" + Vector.fill(4)(HexFormat.of().toHexDigits(replay.nextLong())).mkString)
     )
     val tokens = RunTokens(clock, random, SharedState(Vector.empty))
     val authorizer = Authorizer(new Authorizer.Policy:
@@ -46,7 +46,7 @@ final class RunTokensClockSuite extends FunSuite:
     val tokens = RunTokens(clock, SplittableRandom(1L), SharedState(Vector.empty))
     val replay = SplittableRandom(1L)
     val offered = RunToken.Offered.bearer(
-      RunToken.Text("hmrt_" + Vector.fill(4)(HexFormat.of().toHexDigits(replay.nextLong())).mkString)
+      RunToken.Text.drawn("hmrt_" + Vector.fill(4)(HexFormat.of().toHexDigits(replay.nextLong())).mkString)
     )
     val authorizer = Authorizer(new Authorizer.Policy:
       def permits(principal: Principal): Set[Grant.Name] = Set(Grant.LibraryRead.name))
