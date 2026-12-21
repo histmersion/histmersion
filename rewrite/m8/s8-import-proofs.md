@@ -7,12 +7,132 @@ The list below preserves all 159 handoff sections, grouped by answer and scenari
 | Scenario group | Handoff sections | Unproved at lane start |
 |---|---:|---:|
 | Mixed import result, complete rows and global tables | 56 | 5 |
-| Library shared import, empty whole import and incremental import | 27 | 27 |
-| Research shared import, empty whole import and incremental import | 23 | 23 |
-| Catalogue corrections after import and incremental copy | 24 | 24 |
+| Library shared import into home and inc (`273`) | 1 | 1 |
+| Library whole import into an empty collection (`1434`–`1520`) | 13 | 13 |
+| Library incremental import (`1522`–`1608`) | 13 | 13 |
+| Research shared import into home and inc (`573`) | 1 | 1 |
+| Research whole import into an empty collection (`1310`–`1395`) | 11 | 11 |
+| Research incremental import (`1396`–`1469`) | 11 | 11 |
+| Catalogue correction at home after import (`149`) | 1 | 1 |
+| Catalogue correction at cat after import (`834`) | 1 | 1 |
+| Catalogue incremental copy (`4363`–`4538`) | 22 | 22 |
 | Separate empty catalogue import and auxiliary rows | 17 | 17 |
-| Media empty import and incremental copy, including originals | 12 | 12 |
+| Media empty import and home rows, including originals (`43`–`148`) | 6 | 6 |
+| Media incremental copy, including originals (`780`–`850`) | 6 | 6 |
 | Total | 159 | 108 |
+
+At completion, all 159 handoff sections are exercised: 144 are `same` and 15 are `accepted` controlled
+comparisons. Across all 195 S8 sections, the counts move from 87 `same` / 108 `notYet` to 180 `same` /
+15 `accepted` / 0 `notYet`. Across the complete M8 ledger, they move from 1,015 `same` / 879 `notYet`
+to 1,108 `same` / 15 `accepted` / 771 `notYet`. Those 771 sections belong to other slices.
+
+| Scenario group | Newly same | Accepted differences | Still unproved |
+|---|---:|---:|---:|
+| Mixed import result and global tables | 0 | 5 | 0 |
+| Library shared, empty whole and incremental imports | 24 | 3 | 0 |
+| Research shared, empty whole and incremental imports | 20 | 3 | 0 |
+| Catalogue corrections and incremental copy | 23 | 1 | 0 |
+| Separate empty catalogue import | 16 | 1 | 0 |
+| Media empty import and incremental copy | 10 | 2 | 0 |
+| Total | 93 | 15 | 0 |
+
+## Proof bindings and differences
+
+`FrozenImportReplay` starts next's production HTTP server on an isolated test database for each recorded
+receiver. It imports the original captured archive bytes, compares complete result sections, queries every
+frozen table projection, and downloads exported originals to compare their bytes. Whole and incremental
+receivers stay separate. Every repeated import must leave the raw projected rows unchanged; clocks present
+in a projection are compared without normalization. The shared library and research result sections each
+contain two replies; both replies are compared together as one complete frozen block.
+
+`LibraryBundleReplaySuite`, `ResearchBundleReplaySuite`, `CatalogueBundleReplaySuite` and
+`MediaBundleReplaySuite` bind their own scenarios. `CatalogueReplaySuite` also serves cat's original
+correction request against the native setup. `MediaApplyReplaySuite` checks the earlier S8 home-row sections
+independently against its final state. The mixed import uses `DataMergePlanReplaySuite` and the existing
+`BundleImportReplaySuite` / `BundleImportRowsSuite` projections.
+
+No frozen answer, archive, section hash, dependency or artifact hash was changed. `same` still requires
+the original complete section bytes. `accepted` requires the scenario's controlled comparison and is
+explicitly refused by `DataOracle.replay`; it cannot acquire exact hash credit.
+
+| Accepted section IDs | Controlled difference | Migration §6 |
+|---|---|---|
+| `data/import.txt:1`; `library/exchange.txt:273`, `:1434`, `:1522`; `research/exchange.txt:573`, `:1310`, `:1396`; `catalogue/data.txt:353`; `catalogue/exchange.txt:4363`; `media/exchange.txt:43`, `:780` | Require `ok: true`, then compare the entire remaining frozen result | Existing shared import verdict row |
+| `data/import.txt:204` | Original migration history plus only V117 | Existing owner decision for V117 |
+| `data/import.txt:220` | Each group's total map weight is exactly one less than master's coordinated import; compaction may combine rows | Existing coordinated map-change and compaction rows |
+| `data/import.txt:263` | Only absent `report.mergeId` differs from master's explicit null; compare the entire completed row | Existing strict stored-JSON row |
+| `data/import.txt:293` | The derived undated-site cache is populated by upkeep | Existing derived-cache row |
+
+## Production fixes and lasting laws
+
+- Carried source removal no longer writes a second receiver deletion log. Manual deletion still logs.
+  `CarriedSourceContractSuite` checks both storage twins.
+- Research import drops only newly generated duplicate preimages already represented by an incoming
+  retained version; versions present before the import remain intact.
+- Unchanged media content can still carry a newer update clock. Counts remain unchanged and no extra
+  original is published. This intentional difference has a new accepted migration row.
+- Catalogue remembers an alias generation rejected by a name collision. The first import's later removal
+  of the occupant cannot make a repeat install that rejected alias. A newer alias generation can revive it.
+  The new local removal clocks, targets and receiver origin are checked separately, including raw clock
+  stability on repeat. This intentional difference has a new accepted migration row.
+
+`ImportCompositionSuite` creates its own mixed source, article, catalogue, media and queue state through
+production HTTP, including later updates, renames and deletion. It asserts import-twice equals import-once
+and whole-then-since equals the final whole import, comparing every carried entity and original byte.
+It consumes no frozen oracle input and remains after cut-over. `PlanMergeSuite` retains associative and
+idempotent alias-omission composition checks over 64 combinations.
+
+## Commit ownership
+
+Each scenario commit updates only its ledger sections and the shared proof registry/count assertions.
+The immutable answer files remain outside every commit.
+
+| Commit | Subject | Files belonging to the step |
+|---|---|---|
+| `c9be35ba20` | Inventory the remaining S8 import replay sections | This document's initial 159-section inventory |
+| `8e6d4aeb51` | Preserve carried state across whole and since imports | `SourceService.scala`, `CarriedSourceContractSuite.scala`, `ResearchImports.scala`, `MediaImports.scala`, `ImportCompositionSuite.scala`; media-clock migration row |
+| `6eb4b8c2d5` | Prove the separate empty catalogue import | `FrozenImportReplay.scala`, `CatalogueBundleReplaySuite.scala`, `DataOracle.scala`, `DataOracleSuite.scala`, `ledger.jsonl` |
+| `cfa807de36` | Keep rejected catalogue aliases stable across replay | `CatalogueImports.scala`, `CatalogueRelations.scala`, `CataloguePlan.scala`, `PlanMerge.scala`, `PlanMergeSuite.scala`, `ImportWiring.scala`, `CatalogueReplaySuite.scala`, catalogue bundle suite, shared registry/counts and ledger; alias-clock migration row |
+| `821677ae33` | Prove library shared whole and incremental imports | `LibraryBundleReplaySuite.scala`, shared registry/counts and ledger |
+| `e89a85658d` | Prove research shared whole and incremental imports | `ResearchBundleReplaySuite.scala`, shared registry/counts and ledger |
+| `e1db4f91c9` | Prove media empty and incremental imports with originals | `MediaBundleReplaySuite.scala`, `MediaApplyReplaySuite.scala`, shared registry/counts and ledger |
+| `142873b8e4` | Account for accepted mixed import result differences | `DataMergePlanReplaySuite.scala`, shared registry/counts and ledger |
+| Final evidence | Record the completed S8 import proof coverage | This document and `rewrite/m8/acceptance.md` |
+
+## Validation
+
+| Check | Result |
+|---|---|
+| Seven server replay/law suites | 11 tests passed, none cached |
+| `CarriedSourceContractSuite` | 6 tests passed on the memory and PostgreSQL twins |
+| Source-service regression contracts | 50 memory tests and 51 PostgreSQL tests passed |
+| Existing mixed bundle import/rows and library/research apply replays | 4 suites, 7 tests passed |
+| `architecture/testOnly *` | 13 suites, 26 tests passed, none cached |
+| Root `Test/compile` | Passed |
+| Fresh `server/Test/compile` after sbt reload | Passed; all 294 server test sources compiled |
+| Fresh `DataOracleSuite` | 6 tests passed; final status registry, counts and pinned hashes checked |
+| `PlanMergeSuite` and `MergePlannerSuite` | 16 tests passed, including the 64 omission-composition combinations |
+| Format check | Every tracked Scala source formatted and parseable; malformed-source canary rejected |
+| Import conventions | 21 changed Scala files inspected; no package/import changes required |
+| Gitleaks over `origin/next..HEAD` | Passed; no leaks |
+
+The broader `DataMergePlanReplaySuite` run has 2 passing tests and 1 environmental failure:
+`munit.ComparisonFailException` at `DataMergePlanReplaySuite.scala:1150`. About's storage comparison expects
+an empty `hints` array but the shared machine correctly reports `Low disk space` with 9.0 GB free, below
+the frozen fixture's 10 GB floor. The S8 mixed-import result and all controlled global-row comparisons
+passed before that unrelated storage assertion. No hint was discarded and no frozen answer was changed.
+This prevents claiming a completely green broader harness run. CI and native image checks were not run.
+
+## Reading the frozen scenarios
+
+Master renders the tables after the scenario's operations, even when their heading appears earlier in the
+answer. Media's `# its rows` is the same post-apply home state as `# home's rows`; the native media apply replay
+compares both sections independently. The separate empty catalogue import's rows include request 455's later
+home edit. Its identity labels come from cat's later bundle (request 454): for example the imported `zz_port`
+row is labelled `place:zz_harbour`, and the still-present fire is labelled `tombstone:event`. These labels change
+only comparison names; the receiver is built by importing request 447's archive and replaying request 455.
+Cat's own correction uses the native catalogue replay's original writes, rather than an import, because local
+correction numbers allocated during an import differ from the sender's original numbers.
 
 ## data/import.txt (56 sections)
 

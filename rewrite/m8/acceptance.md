@@ -27,7 +27,7 @@ the named proof on the landed head; local evidence retains revision/limitations.
 | **S5e** goals/worklists/identity | registered owner services, carried projections, folds and merge follow-ups; shared contracts and unchanged data-answer comparisons; §35 | S6/S8/S9 retain global planning/import/apply/job orchestration; M9's engine is no prerequisite for these owner data paths |
 | **S6** planner/proofs | implemented and locally verified; §37, media's native rounds in §39 and [cache-off report](s6-verification.md); CI not run | all 24,602 planner lines and all nine domain rounds pass locally |
 | **S7** sessions/resolutions/history | implemented and rebased; local gates pass in §59; CI not run | session/plan/template/readback/list/show/ledger REST/MCP/CLI, stale/ambiguous/refused cases, deterministic queries and two-twin contracts |
-| **S8** import/dry run | catalogue dispatch, production assembly and public operations implemented; 36 mixed-archive carried sections proved in §59; CI not run | 159 S8 sections remain unproved, including separate empty/incremental scenarios and complete file/global-row acceptance; coordinator twins retain rollback and refusal contracts |
+| **S8** import/dry run | all 195 S8 sections exercised locally: 180 exact matches and 15 controlled accepted differences; empty, shared and incremental imports, final rows and original bytes; lasting idempotence/composition laws; §73 | no S8 `notYet` sections; accepted differences remain subject to owner veto; CI not run; coordinator twins retain rollback and refusal contracts |
 | **S9** apply/jobs/lifecycle | not started | all apply/ledger/home rows and follow-ups, backup-first/hash check/replan zero, concurrency/restart tests, valid lifecycle proof, write equivalence |
 | **S10** mirror/seed | generic mirror placement/traversal, library/research render ports, `GET /api/mirror` + note, CLI `export <dir>` with alias pruning; `POST /api/seed` (corpus confinement, mtime skip, force, figures with their URLs and bytes, both twins) and CLI `seed <dir>` (host-side over the note imports, else the server); mirror→corpus→seed round trip on the crafted fixture gives byte-identical source notes (SHA-256 equal) and, after `edges resolve`, the same edges in both directions for every source and the same coverage for every article: a source note carries the outgoing edges no other field gives back in a `relations:` block, read back on import (migration §6, accepted, owner decision 2026-12-17; master's own seed dropped the `zqbeta2001_cove refutes zqalpha1990_tell` edge and the tell's three row-only edges); the two frozen exports of `zqalpha1990_tell` (REST and MCP) and `data/notes.txt:1` (`zzalpha2001_storm`) differ by that block only, intended and compared with it inserted; the other five steps of `data/notes.txt` replayed byte-identical (articles stored as master's fixture stored them, summary null); the three queue files are the registered `meta` mirror export (`meta/{ACQUIRE,TASKS,LOG}.md`) over automation's queue file render/parse, byte-identical to master's on master's ACQUIRE/LOG fixtures (TASKS with master's one added blank line), `GET /api/queue/{list}/export` and `POST /api/queue/{list}/import` (replace/merge) on both twins, CLI `export --meta-dir`/`--no-meta`, and `seed` with no folder as on master; no frozen answer covers the queue files; local checks only; `GOALS.md` (`/api/export/goals`), CLI `queue export/import <dir>` and `export --sources-dir`/`--articles-dir` not built | byte-identical notes and full tree/figure/meta output; real supported seed/import round trips, confinement/mtime/force/alias pruning and file equivalence |
 | **S11** lint/fixes | global service, public REST/MCP/CLI operations and all 34 rules with all 8 fixes served (§63, §64); library and research lint answers replayed through the public endpoints, eight `library/lint.txt` sections credited; Markdown checks, the CLI's bounded loop and `data/lint.txt` `every rule` open; CI not run | all 34 reports and eight safe-fix registrations through public runner, counters/final rows, WhenNamed/stale/idempotence/bounded-loop cases and combined dispatch |
@@ -4522,3 +4522,39 @@ Tests run: catalogue-infra, util-data-infra, util-data-model, library-infra, lib
 research-infra whole (1,498 tests), then library-model again, 15 server suites (the bundle, merge-plan, replay, oracle,
 contribution and store suites, `MigrationStampSuite`) and architecture (285 tests); all green. Format check clean;
 `ImportConventions --check` over the 24 changed Scala files: none to change.
+
+## 73. S8 — complete remaining import replay sections (2026-12-21)
+
+Branch `m8-s8-proofs`. The handoff's 159 remaining sections included 51 already credited by S13 at lane
+start. This lane exercises the other 108: 93 acquire exact `same` credit and 15 acquire `accepted` controlled
+comparison credit. All 195 S8 sections are now exercised: **180 same, 15 accepted, 0 notYet**. The complete
+M8 ledger is **1,108 same, 15 accepted, 771 notYet**. The original hashes and answer bytes are unchanged.
+
+The [scenario inventory and evidence](s8-import-proofs.md) lists all 159 handoff sections, groups the separate
+shared/empty/whole/since worlds, identifies every accepted section and its migration row, and maps the signed
+commits to their files. Replays use production HTTP on isolated `_test` databases at 127.0.0.1:55473; no live
+data was restored. Original media bytes are downloaded and compared. Complete frozen result blocks and row
+projections are compared, including master's end-of-scenario row timing. Accepted differences cannot pass
+the exact-hash replay function.
+
+Fixes: carried source removal avoids duplicate receiver deletion logs; imported retained article versions
+replace duplicate preimages generated during that import; unchanged media content carries newer clocks;
+catalogue remembers an alias generation rejected by a name collision so a repeat cannot install it later.
+The latter two intentional changes have new §6 rows marked
+`accepted (owner, 2026-12-20, bulk; veto later)`. Existing §6 rows cover the import verdict, V117, coordinated
+map changes, absent optional merge fields and derived cache.
+
+The lasting mixed production-server law checks import-twice equals import-once and whole-then-since equals
+one final whole import, comparing all carried entity and original bytes. Source deletion contracts run on
+both twins. Alias omissions compose associatively and idempotently over 64 combinations. CI and native
+image validation were not run in this lane.
+
+Local checks: seven server replay/law suites (11 tests), the carried-source twin contract (6 tests), four
+existing bundle-import/rows and library/research apply suites (7 tests), architecture (13 suites / 26 tests),
+root `Test/compile`, a fresh `server/Test/compile`, format and import conventions passed. The broader mixed
+harness has one environmental storage failure at `DataMergePlanReplaySuite.scala:1150`: a real low-disk
+warning (9.0 GB free against the fixture's 10 GB floor) changes About's `hints` array. Its S8 comparisons
+passed before that check. The warning remains visible; the broader run is not claimed green.
+The fresh ledger suite also passed all 6 tests after recompiling the previously stale test class.
+Source-service regression contracts passed 50 memory tests and 51 PostgreSQL tests.
+The omission and planner suites passed all 16 tests. Gitleaks over `origin/next..HEAD` found no leaks.
