@@ -82,6 +82,38 @@ abstract class RunServiceContract extends FunSuite:
       }
     }
 
+  test("a lifecycle CAS publishes budgets and observations together and a refused move changes neither"):
+    withRuns { (runs, leases, _) =>
+      val lease = held(leases)
+      val queued = value(runs.start(lease, request.modify(_.starter).setTo(Some(Principal.Local))))
+      val specification = queued.row.specification.modify(_.budgetTokens).setTo(Some(RunJobs.BudgetTokens(7000L)))
+      val observed = queued.row.observed
+        .modify(_.progress)
+        .setTo(Some(RunJobs.Progress("held")))
+        .modify(_.warnings)
+        .setTo(Vector(RunJobs.Warning("kept")))
+      val change = RunService.Change(specification = Some(specification), observed = Some(observed))
+      val paused = value(
+        runs.moved(lease, queued.row.id, expected = RunState.Queued, to = RunState.Paused, change)
+      )
+      assertEquals(paused.row.specification, specification)
+      assertEquals(paused.row.observed, observed)
+      assertEquals(paused.row.dry, RunJobs.Dry.Yes)
+      assertEquals(paused.row.starter, Some(Principal.Local))
+      assertEquals(paused.row.creator, queued.row.creator)
+      val stale = RunService.Change(
+        specification = Some(specification.modify(_.budgetTokens).setTo(Some(RunJobs.BudgetTokens(9000L)))),
+        observed = Some(observed.modify(_.warnings).setTo(Vector.empty))
+      )
+      assert(runs.moved(lease, queued.row.id, expected = RunState.Queued, to = RunState.Running, stale).isLeft)
+      assertEquals(runs.found(queued.row.id), Right(paused))
+      val resumed = value(
+        runs.moved(lease, queued.row.id, expected = RunState.Paused, to = RunState.Queued, stale)
+      )
+      assertEquals(resumed.row.specification, stale.specification.getOrElse(fail("no budget change")))
+      assertEquals(resumed.row.observed, stale.observed.getOrElse(fail("no note change")))
+    }
+
   test("the adopted specification and supervision columns survive lifecycle changes independently"):
     withRuns { (runs, leases, clock) =>
       val lease = held(leases)

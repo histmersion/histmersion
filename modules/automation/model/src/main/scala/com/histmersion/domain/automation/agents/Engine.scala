@@ -69,10 +69,17 @@ final class Engine(
   ): Either[Problems, RunService.Record] =
     val id = record.row.id
     runs
-      .publishing(lease, id) { _ =>
-        runs.transition(lease, id, expected = RunState.Queued, to = RunState.Running).flatMap { _ =>
-          runs.observed(lease, id)(_.modify(_.error).setTo(None).modify(_.resumeAt).setTo(None))
-        }
+      .publishing(lease, id) { current =>
+        runs.moved(
+          lease,
+          id,
+          expected = RunState.Queued,
+          to = RunState.Running,
+          RunService.Change(
+            specification = None,
+            observed = Some(current.row.observed.modify(_.error).setTo(None).modify(_.resumeAt).setTo(None))
+          )
+        )
       }
       .flatMap(active => executeActive(lease, active, control))
 
@@ -94,7 +101,7 @@ final class Engine(
         case _: InterruptedException =>
           control.stop()
           Left(RunSteps.Halt.Pause(NonEmptyVector.one(Engine.Refused.Interrupted)))
-    runs.publishing(lease, id) { _ =>
+    runs.publishing(lease, id) { current =>
       val settled = control.halt.fold(outcome)(Left(_))
       val state = settled match
         case Right(())                    => RunState.Done
@@ -113,18 +120,26 @@ final class Engine(
         .orElse(
           Option.when(automatic && interrupted)(RunJobs.Stamp.after(now, supervision.current.interruptedResume))
         )
-      runs.transition(lease, id, expected = RunState.Running, to = state).flatMap { _ =>
-        runs.observed(lease, id)(
-          _.modify(_.error)
-            .setTo(error)
-            .modify(_.progress)
-            .setTo(None)
-            .modify(_.resumeAt)
-            .setTo(resumeAt)
-            .modify(_.heartbeat)
-            .using(previous => control.lastBeat.map(_.at).orElse(previous))
+      runs.moved(
+        lease,
+        id,
+        expected = RunState.Running,
+        to = state,
+        RunService.Change(
+          specification = None,
+          observed = Some(
+            current.row.observed
+              .modify(_.error)
+              .setTo(error)
+              .modify(_.progress)
+              .using(previous => Option.when(state == RunState.Done)(previous).flatten)
+              .modify(_.resumeAt)
+              .setTo(resumeAt)
+              .modify(_.heartbeat)
+              .using(previous => control.lastBeat.map(_.at).orElse(previous))
+          )
         )
-      }
+      )
     }
 
   def reconcile(lease: Lease)(using Creator): Either[Problems, Unit] =
@@ -163,12 +178,17 @@ final class Engine(
         .foldLeft[Either[Problems, Unit]](Right(())) { (before, record) =>
           before.flatMap { _ =>
             enqueue(lease) {
-              runs.publishing(lease, record.row.id) { _ =>
-                runs
-                  .transition(lease, record.row.id, expected = RunState.Paused, to = RunState.Queued)
-                  .flatMap(_ =>
-                    runs.observed(lease, record.row.id)(_.modify(_.resumeAt).setTo(None).modify(_.error).setTo(None))
+              runs.publishing(lease, record.row.id) { current =>
+                runs.moved(
+                  lease,
+                  record.row.id,
+                  expected = RunState.Paused,
+                  to = RunState.Queued,
+                  RunService.Change(
+                    specification = None,
+                    observed = Some(current.row.observed.modify(_.resumeAt).setTo(None).modify(_.error).setTo(None))
                   )
+                )
               }
             }
               .map(_ => ())
