@@ -9,6 +9,7 @@ import web.explore.{Filter, MapPrefsLawSuite, PointLayers}
 import web.explore.results.Sidebar
 import web.kernel.route.Hashed
 import web.library.LibraryPage
+import web.research.ListState
 
 import munit.FunSuite
 import org.scalacheck.{Gen, Prop, Test}
@@ -46,6 +47,8 @@ final class UiStateLawSuite extends FunSuite:
       hidden <- Gen.someOf(PointLayers.Kind.values.toVector)
       shelf <- Gen.oneOf(LibraryPage.Shelf.values.toVector)
       item <- Gen.option(key)
+      done <- Gen.someOf(ListState.Kind.values.toVector)
+      query <- Gen.alphaNumStr
     yield UiState.none
       .showing(keys.toVector)
       .choosing(tab)
@@ -59,6 +62,23 @@ final class UiStateLawSuite extends FunSuite:
       .mapped(_ => prefs)
       .layered(_ => PointLayers(hidden.toSet, Map.empty))
       .catalogued(_.shelved(shelf).choosing(item))
+      .listing(_ => ListState(done.toSet, None, None, ListState.Query.read(query)))
+
+  test("research list edits preserve Library, Explore and window state"):
+    holds(Prop.forAll(state) { original =>
+      val lists = original.listing(_.searching(ListState.Query.read("bronze & iron")))
+      val edits = Vector(
+        original.showing(Vector(WindowKey.Goals)),
+        original.filtered(_.cleared),
+        original.choosing(Sidebar.Tab.Places),
+        original.mapped(identity),
+        original.layered(identity),
+        original.catalogued(_.shelved(LibraryPage.Shelf.Bookmarks))
+      )
+      lists.library == original.library && lists.map == original.map && lists.layers == original.layers &&
+      lists.filter == original.filter && lists.tab == original.tab && lists.open == original.open &&
+      edits.forall(_.lists == original.lists)
+    })
 
   test("Library and Explore edits preserve each other's state"):
     holds(Prop.forAll(state) { original =>

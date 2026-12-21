@@ -84,7 +84,7 @@ final class WizardSuite extends FunSuite:
     "narrowMaxWidthPx":600,"narrowMaxHeightPx":500,"tabletMaxWidthPx":900,
     "events":{"localFadeSeconds":1,"regionalFadeSeconds":1,"mapLimit":100,"outlineToleranceDeg":1},
     "mapTiles":{"maxZoom":14,"playbackBucketSeconds":1},"countersPollSeconds":30,"jobPollMs":60000,
-    "keyRequired":false,"tilesTone":"readable","tilesMuted":"/tiles-muted","docsUrl":"/docs",
+    "keyRequired":false,"tilesTone":"readable","tilesMuted":"/tiles-muted","docsUrl":"/docs","doiResolver":"https://doi.org/",
     "mapStart":{"mode":"world","lat":0,"lon":0,"zoom":2,"label":"World"},
     "setupDue":true,"buildId":"test"
   }""")
