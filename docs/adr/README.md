@@ -104,3 +104,4 @@ has nothing left to govern. Year arithmetic in 0010 is sharpened by D5: historic
 | [0077](0077-fence-run-model-tokens-at-admission.md) | Fence run model tokens at admission |
 | [0078](0078-own-run-supervision-inside-the-server-scope.md) | Own run supervision inside the server scope |
 | [0079](0079-observe-model-progress-at-host-boundaries.md) | Observe model progress at host boundaries |
+| [0080](0080-stop-stalled-runs-through-the-owned-worker.md) | Stop stalled runs through the owned worker |

@@ -16,6 +16,7 @@ import io.github.iltotore.iron.constraint.numeric.Greater
 
 import java.time.{Clock, Duration, Instant}
 import java.time.temporal.ChronoUnit
+import java.util.Locale
 
 trait RunJobs:
   def insert(row: RunJobs.Row)(using Creator): Either[Problems, RunJobs.Row]
@@ -106,7 +107,13 @@ object RunJobs:
   object Goal extends Newtype[String, Pure]
 
   type Origin = Origin.T
-  object Origin extends Newtype[String, Pure]
+  object Origin extends Newtype[String, Pure]:
+    enum Mode derives CanEqual:
+      case Automatic, Manual, Unknown
+    def mode(origin: Option[Origin]): Mode = origin.map(value => unwrap(value).trim.toLowerCase(Locale.ROOT)) match
+      case Some("person")                                   => Mode.Manual
+      case Some("scheduler" | "run" | "ingest" | "manager") => Mode.Automatic
+      case Some(_) | None                                   => Mode.Unknown
 
   type Manager = Manager.T
   object Manager extends Newtype[String, Pure]
@@ -123,7 +130,9 @@ object RunJobs:
     private[jobs] def of(document: String): Entries = carry(document)
 
   type Warning = Warning.T
-  object Warning extends Newtype[String, Pure]
+  object Warning extends Newtype[String, Pure]:
+    def matching(warnings: Vector[Warning], prefix: Warning): Vector[Warning] =
+      warnings.filter(warning => unwrap(warning).startsWith(unwrap(prefix)))
 
   type Status = Status.T
   object Status extends Newtype[String, Pure]

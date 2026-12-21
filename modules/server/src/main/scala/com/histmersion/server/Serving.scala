@@ -563,6 +563,7 @@ object Serving:
                     stepLimits <- Composition.stepLimits(graph)
                     tokenGrace <- Composition.runTokenGrace(graph)
                     runSupervision <- Composition.runSupervision(graph)
+                    runWatchdog <- Composition.runWatchdog(graph)
                     modelSpending = ModelSpending(
                       spendingSettings,
                       modelDefaults,
@@ -620,7 +621,7 @@ object Serving:
                       agentGeneration,
                       toolResultCaps,
                       codexRetention,
-                      (modelSpending, modelAdmissions, runSupervision)
+                      (modelSpending, modelAdmissions, runSupervision, runWatchdog)
                     ),
                     (storageLimits, storageBudgets),
                     plugins,
@@ -663,7 +664,7 @@ object Serving:
                             agentGeneration,
                             toolResultCaps,
                             codexRetention,
-                            (modelSpending, modelAdmissions, runSupervision)
+                            (modelSpending, modelAdmissions, runSupervision, runWatchdog)
                           ),
                           (storageLimits, storageBudgets),
                           plugins,
@@ -1424,6 +1425,7 @@ object Serving:
                                 Some(RunStorage.postgres(opened.transactor, clock, Ids(clock, SecureRandom()))),
                               runSupervision = Some(runSupervision),
                               runGraph = Some(graph),
+                              runWatchdog = Some(runWatchdog),
                               modelRuntimes = pluginHost.runtimes.map(bounds =>
                                 PluginModelClients.Runtimes(
                                   launcher = processes,

@@ -28,6 +28,7 @@ import kernel.boundary.text.Show.shown
 import operations.grant.{Authorizer, Grant}
 import util.database.SharedMemory
 import util.jobs.RunJobs
+import util.runtime.Live
 
 import munit.FunSuite
 
@@ -214,7 +215,22 @@ final class RunModelsSuite extends FunSuite:
       spending,
       whole
     )
-    val engine = Engine(runs, journal, leases, programs, clock, memory)
+    val errors = new RunErrors:
+      def interrupted: RunJobs.Entries =
+        RunJobs.Entries("""[{"group":"Run","case":"Interrupted","data":{},"text":"interrupted by a restart"}]""")
+      def halted(halt: RunSteps.Halt): RunJobs.Entries =
+        val _ = halt
+        fail("the scripted model produced an unexpected halt")
+    val supervision = Live.fixed(
+      RunWatchdog.Settings(
+        stall = Duration.ofDays(1),
+        resume = Duration.ofMinutes(1),
+        maximum = RunWatchdog.Maximum(3),
+        heartbeat = Duration.ofSeconds(30),
+        interruptedResume = Duration.ofMinutes(1)
+      )
+    )
+    val engine = Engine(runs, journal, leases, programs, clock, memory, errors, supervision)
     val _ = value(runs.transition(lease, running.row.id, expected = RunState.Running, to = RunState.Paused))
     val _ = value(runs.transition(lease, running.row.id, expected = RunState.Paused, to = RunState.Queued))
     assertEquals(value(engine.execute(lease, running.row.id)).state, RunState.Done)

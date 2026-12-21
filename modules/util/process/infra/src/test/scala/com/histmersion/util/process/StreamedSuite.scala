@@ -180,6 +180,14 @@ final class StreamedSuite extends FunSuite:
       )
     }
 
+  test("stderr activity reaches the observer while the process remains blocked"):
+    val running = StreamedSuite.Running(launch("printf active >&2; sleep 300", roomy))
+    val active = Scope.supervisedWith(running) {
+      val _ = Scope.fork(running.run())
+      running.activity()
+    }
+    assert(active, "stderr progress was buffered until process exit")
+
   test("a program that never reads a 200 KB input is killed at its time"):
     inScratch {
       val (answer, millis) =
@@ -305,6 +313,11 @@ final class StreamedSuite extends FunSuite:
 object StreamedSuite:
   final class Running(launched: Streamed.Launch) extends Streamed.Watch[String]:
     private val started = CountDownLatch(1)
+    private val progressed = CountDownLatch(1)
+
+    override def progress(): Unit = progressed.countDown()
+
+    def activity(): Boolean = progressed.await(10L, TimeUnit.SECONDS)
 
     def seen(line: Streamed.Line): Option[String] =
       if line == Streamed.Line.of("started") then started.countDown()
