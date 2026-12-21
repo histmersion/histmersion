@@ -138,6 +138,12 @@ class DatabaseTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 test_db.location(port, directory)
 
+    def test_ci_port_is_accepted_only_on_the_ram_disk(self):
+        self.assertEqual(test_db.location(55432, "/dev/shm/test-db"), Path("/dev/shm/test-db").resolve())
+        for directory in [self.directory, "/tmp/test-db", "/dev/shm"]:
+            with self.assertRaises(ValueError):
+                test_db.location(55432, directory)
+
     def test_symlinked_paths_are_refused(self):
         (self.root / "link").symlink_to(self.root, target_is_directory=True)
         with self.assertRaises(ValueError):
