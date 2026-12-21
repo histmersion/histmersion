@@ -1,7 +1,8 @@
 package com.histmersion
 package domain.automation.stored
 
-import domain.automation.subjects.{OpenWork, Subject}
+import domain.automation.approvals.ApprovalService
+import domain.automation.subjects.{Approval, OpenWork, Subject}
 import kernel.boundary.json.NewtypeJson.given
 
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, JsonReaderException}
@@ -13,6 +14,31 @@ final case class WorkProposal(evidence: Option[OpenWork.Text], quote: Option[Ope
     derives KindlingsJsonValueCodec
 
 object WorkProposal:
+  final case class Source(
+      kind: Approval.Kind,
+      citekey: Subject,
+      status: Option[OpenWork.Text],
+      edgeKind: Option[OpenWork.Text],
+      target: Option[Subject],
+      evidence: Option[OpenWork.Text],
+      quote: Option[OpenWork.Text]
+  ) derives KindlingsJsonValueCodec
+
+  def proposal(document: String): Option[ApprovalService.SourceProposal] =
+    try
+      val value = readFromString[Source](document)
+      Some(
+        ApprovalService.SourceProposal(
+          value.kind,
+          value.citekey,
+          status = value.status,
+          edgeKind = value.edgeKind,
+          target = value.target,
+          evidence = value.evidence,
+          quote = value.quote
+        )
+      )
+    catch case _: JsonReaderException => None
   final case class Manager(autoApprove: Option[OpenWork.Flag]) derives KindlingsJsonValueCodec
   def checked(document: String): Option[Option[OpenWork.Flag]] =
     try Some(readFromString[Manager](document).autoApprove)

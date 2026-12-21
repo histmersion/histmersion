@@ -1,0 +1,4 @@
+list_approvals	GET	/api/agents/approvals	agent approvals	research.read
+decide_approval	POST	/api/agents/approvals/{id}/{decision}	agent decide	research.write
+approval_digest	GET	/api/agents/approvals/digest	agent digest	research.read
+decide_approvals	POST	/api/agents/approvals/decide	agent decide-all	research.write

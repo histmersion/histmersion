@@ -21,6 +21,7 @@ import domain.automation.agents.{
   StepJournal,
   Toolbox
 }
+import domain.automation.approvals.{ApprovalControllers, ApprovalService}
 import domain.automation.goals.{GoalControllers, GoalRecordService, GoalService}
 import domain.automation.models.{
   Admissions,
@@ -44,6 +45,7 @@ import domain.catalogue.places.Place
 import domain.kernel.problem.Problem
 import domain.kernel.time.Period
 import domain.library.LibraryControllers
+import domain.library.SourceProposalEffect
 import domain.library.acquisition.{
   AcquireWording,
   Acquiring,
@@ -112,6 +114,27 @@ import sttp.tapir.{Codec, CodecFormat, DecodeResult}
 
 final class ServerAnswers extends Answers:
   def wire(problem: Problem): WireProblem = problem match
+    case problem: ApprovalControllers.Problem => ApprovalControllers.wire(problem)
+    case problem: ApprovalService.Refused     =>
+      val (kind, message) = problem match
+        case ApprovalService.Refused.Missing(id) => (WireProblem.Case("Missing"), s"no approval ${id.shown}")
+        case ApprovalService.Refused.Decided(id) =>
+          (WireProblem.Case("Decided"), s"approval ${id.shown} is already decided")
+        case ApprovalService.Refused.Unreadable(id) =>
+          (WireProblem.Case("Unreadable"), s"approval ${id.shown} has an unreadable stored proposal")
+        case ApprovalService.Refused.Unsupported(kind) =>
+          (WireProblem.Case("Unsupported"), s"no transactional effect for approval kind ${kind.shown}")
+        case ApprovalService.Refused.MissingRun =>
+          (WireProblem.Case("MissingRun"), "a blocking approval needs its run and step")
+        case ApprovalService.Refused.RunsUnavailable =>
+          (WireProblem.Case("RunsUnavailable"), "approval run facts are unavailable")
+      ServerAnswers.entry(WireProblem.Group("approval"), kind, ServerAnswers.text(message))
+    case SourceProposalEffect.Problem.Stale(citekey) =>
+      ServerAnswers.entry(
+        WireProblem.Group("approval"),
+        WireProblem.Case("Stale"),
+        ServerAnswers.text(s"source '${citekey.shown}' changed after the proposal")
+      )
     case PluginCall.Problem.Failed(_, Plugin.Failure.Unreadable(reason)) =>
       ServerAnswers.entry(WireProblem.Group("plugin"), WireProblem.Case("Unreadable"), ServerAnswers.text(reason.plain))
     case PluginCall.Problem.Failed(_, Plugin.Failure.Refused(reason)) =>

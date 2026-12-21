@@ -2,13 +2,14 @@ package com.histmersion
 package server
 
 import domain.automation.agents.{AgentDefinition, RunProgram, ToolName}
-import domain.automation.workflows.Contributions
+import domain.automation.workflows.{ApprovalEffect, Contributions}
 import domain.library.agents.LibraryAgentTools
 import domain.research.agents.ResearchAgentTools
 
 import scala.caps.{CapSet, SharedCapability}
 
-final class AgentRegistry(library: LibraryAgentTools^, research: ResearchAgentTools) extends SharedCapability:
+final class AgentRegistry(library: LibraryAgentTools^, research: ResearchAgentTools, effects: Vector[ApprovalEffect])
+    extends SharedCapability:
   def programs: Vector[RunProgram] = Vector.empty
 
   def contributions: Contributions[CapSet^{library}] =
@@ -29,7 +30,7 @@ final class AgentRegistry(library: LibraryAgentTools^, research: ResearchAgentTo
       definitions = AgentDefinition.bundled,
       managerKinds = Vector.empty,
       objectives = Vector.empty,
-      effects = Vector.empty
+      effects = effects
     )
 
   def offered: Vector[ToolName] = contributions.tools.map(_.name)
