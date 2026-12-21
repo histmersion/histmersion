@@ -14,7 +14,7 @@ not proof that an installed next bundle works.
 | S2 native images/metadata/Sloth | JVM mechanics implemented; evidence in §8; native acceptance pending | native evidence comes from next's exact-head CI `native` job after the coordinator pushes this branch; record its URL, image identities and both self-check outputs; final M9 reachability remains pending |
 | S3 kit/relink/JVM | notYet; native relink evidence **CI-proved** only | ordered portable kit, checksums/manifest, fake failure matrix, JVM startup, CI native swap/rollback |
 | S2 native images/metadata/Sloth | notYet; native evidence **CI-proved** only | exact-head native job URLs, image identities, generated metadata, Sloth verification and self-check output |
-| S3 kit/relink/JVM | partial; JVM preflight proved locally; resolver integration blocked (§5); native relink **CI-proved** only | real kit assembly and JVM health; resolver storage boundary; native swap/rollback CI evidence |
+| S3 kit/relink/JVM | local kit/resolver/JVM proof met (§5); native relink **CI-proved** only | native swap/rollback CI evidence and complete M9 plugin closure |
 | S4 Maven repository/templates | notYet | next API/sources/platform/testkit artifacts; every kind built/tested/published by template check |
 | S5 installers/signing/provenance | mechanics met locally; verification recorded in §7 | coordinator runs Linux CI and the guarded local macOS LaunchAgent rehearsal; full bundle integration follows S3/S4/S6 |
 | S6 runtimes/complete assembly | mechanics implemented; release acceptance notYet (§8) | PostgreSQL cache access blocked locally; S2–S4 exact-head artifacts, CI relocation/offline proof and complete release archive/notices remain required |
@@ -45,6 +45,9 @@ of S1 alone. Slices can start as listed in plan §2; final M9-dependent evidence
 | Sloth pre-3.8 lazy vals, verified by `SlothVerify.java` | S2/S3 | JVM cache, patch/verification failure and source/order laws in §8; image/relink execution **CI-proved** only |
 | `--self-check`, JDK tzdb and resources | S2/S7 | JVM startup checks include winter/summer and Kathmandu offsets, linked assets and every indexed migration; native checks remain **CI-proved** only (§8) |
 | Netty unpooled/pure-Java NIO, main-thread eager config | S2 | JVM guards and actual allocator/channel assertions in §8; image startup remains **CI-proved** only |
+| Sloth pre-3.8 lazy vals, verified by `SlothVerify.java` | S2/S3 | partial: S3 assembled the real patched/verified kit and proved repeated byte identity; native image/relink execution remains **CI-proved** only, with exact-head evidence pending |
+| `--self-check`, JDK tzdb and resources | S2/S7 | notYet; **CI-proved** native checks including non-hour-offset zone and missing-resource refusal |
+| Netty unpooled/pure-Java NIO, main-thread eager config | S2 | notYet; startup/config thread and transport assertions, **CI-proved** image startup |
 
 ### 2.2 Bundle
 
@@ -53,6 +56,9 @@ of S1 alone. Slices can start as listed in plan §2; final M9-dependent evidence
 | `bin/`, `libexec/`, ordered Sloth `kit/`, args/manifest/checksums, `maven/`, runtimes, seeds, licence and third-party notices | S1/S3/S4/S6 | S6 assembler/validator/notices implemented (§8); incomplete inputs, source/target mismatch and changed layouts refuse publication; exact-head complete archive waits for S2–S4 producers and M9 composition |
 | pixi conda-forge PostgreSQL/PostGIS, first-start relocation | S6/S7 | builder and disposable 55473/`*_test` query/shutdown proof implemented; real local execution blocked by pixi's cache permission (§8); CI runtime proof and S7 actual first start remain pending |
 | standalone Python converter, docling/pymupdf4llm, `/convert`, `/thumbnail`, `/inspect`, `/health` | S6/S7 | relocated standalone runtime and real HTTP endpoint proof passed locally (§8), with Python socket/DNS refusal; CI kernel-level offline proof and S7 integration remain pending |
+| `bin/`, `libexec/`, ordered Sloth `kit/`, args/manifest/checksums, `maven/`, runtimes, seeds, licence and third-party notices | S1/S3/S4/S6 | partial: S1 stages next-named binaries, helpers, tracked seeds, LICENSE/NOTICE; S3 proves real kit assembly and JVM health; Maven repository, runtimes and generated THIRD-PARTY remain notYet; S6 rejects an incomplete release |
+| pixi conda-forge PostgreSQL/PostGIS, first-start relocation | S6/S7 | notYet; relocate a disposable runtime, init/query PostGIS on 55473 in `*_test`, clean shutdown; no live cluster |
+| standalone Python converter, docling/pymupdf4llm, `/convert`, `/thumbnail`, `/inspect`, `/health` | S6/S7 | notYet; relocated offline runtime/model tests and actual endpoint fixture smoke |
 | macOS LaunchAgent/environment, Linux user unit, uninstallers, user config/template; fill absent `db.url`, keep existing URL | S5 | mechanics met locally (§5): first-install/reinstall/URL/environment/backup/uninstall tests and `--no-start`; Linux CI and real macOS rehearsal pending coordinator |
 | Bash 3.2 scripts and machine-isolated tests | every script slice | partial: S1 uses `/bin/bash` in disposable checkout fixtures; existing five shell suites must be adapted/run for S3/S5, with real service/keychain commands blocked |
 | optional macOS local signing identity, untrusted by default; GPG provenance checked every start | S5 | mechanics met locally (§5): fake-keychain identity test, temporary-keyring positive/changed/missing/wrong-key cases, installed verified start; real macOS agent/artifact evidence pending |
@@ -731,54 +737,50 @@ S4's commit file groups, in landing order:
 3. **Check installed plugin templates in the required CI jobs**: `.github/workflows/next.yml` only.
 4. **Record the completed S4 checks and signing limitation**: this acceptance ledger only.
 ## 5. S3 partial implementation and resolver blocker
+## 5. S3 kit, resolver and JVM evidence
 
-Enforcement commits `b25c4b15ff` (Produce portable relink kits from Runtime jars) and `696c955119` (Refuse kits
-without the resolver entry point) add `project/enforcement/RelinkKit.scala`, connect it from `PartExtras.scala`,
-and extract `nativeImageOptions` in `NativeImage.scala`. The producer requires Sloth, verifies its output,
-preserves Runtime jar order, emits portable metadata and complete checksums, and refuses resolver jars without
-an entry point. Its build definition compiled, but the complete producer is **not accepted** until it assembles
-and passes the real-kit suite. S2 still owns using the patched classpath for native-image commands.
+Enforcement commits `b25c4b15ff` and `696c955119` add the kit producer and require the resolver entry point.
+Owner-approved edge commit `72774e50cc` (2026-12-21) adds only `plugin-resolver` → `util-storage-infra`, its
+architecture assertion and the modules table line. The coordinator lands that edge separately first.
+Storage commit `54686cfd42` keeps foreign file references, repository URIs and file names inside `util.storage`.
+Resolver commit `27269c338d` reads, stages, copies, hashes and records files through storage. XML and ZIP parsing
+consume bytes already read through storage, with external XML access disabled. Expected refusals are typed problems;
+unexpected exceptions become faults only through `Faults.Caught`. CLI output never renders exception messages.
 
-Implementation commit `5ced3a76a1` (Validate relink kits before starting JVM mode) changes `kit-common.sh`,
-`server-jvm.sh`, the JVM portion of `kit-scripts-test.sh`, and adds `test_jvm_preflight.py`. Startup checks complete
-checksum coverage, safe paths, regular files, classpath closure and the required JDK major before launching Java.
-It preserves classpath order and lets next's existing host discover providers, rather than calling master's
-removed `pluginTool`. The Bash 3.2 empty-array failure found by the retained suite is covered explicitly.
+The real producer assembled **249 ordered Runtime jars**, patched by Sloth and verified before inclusion.
+It emits portable metadata, complete checksums, the exact GraalVM pin, main class, native options and resolver
+Runtime jars. S2 still owns using the patched classpath for native-image commands.
+
+Launcher commit `5ced3a76a1` validates complete checksum coverage, safe paths, regular files, classpath closure
+and the required JDK major before launching Java. It preserves classpath order and uses next's existing host
+for provider discovery. The real-kit suite additionally checks every checksum, inventory/classpath closure,
+every uncompressed JAR entry for checkout paths, repeated assembly byte/mode identity, and the shipped resolver
+on its declared classpath alone. Its HTTP test relocates the kit under a path with spaces, uses scratch home,
+config, logs and data, disables bundled runtimes and seed import, binds to port 0 and requests `/api/health`
+against a disposable `*_test` database on port 55473. The converter URL cannot reach an existing converter.
 
 | local check | result |
 |---|---|
-| `server/compile` before resolver implementation | passed; 429 s |
-| `test_jvm_preflight.py` | 15 passed, 0 failed, 0 skipped |
-| `kit-scripts-test.sh --jvm-only` | 7 passed, 0 failed, 0 skipped on stock Bash 3.2 |
-| S1 staging regression | 10 passed, 0 failed, 0 skipped |
-| Bash syntax / ShellCheck | passed for the launcher and shared helper |
+| resolver compile and tests | passed; 9 tests, 0 failed, 0 ignored |
+| storage model tests | passed; 10 tests in 3 suites, 0 failed, 0 ignored |
+| real kit assembly | passed; 249 ordered jars; first full assembly 757 s |
+| complete kit checkout-path scan | passed, including uncompressed JAR entries |
+| `test_jvm_preflight.py` | passed; 15 tests, 0 failed, 0 skipped |
+| `kit-scripts-test.sh --jvm-only` | passed; 7 checks, 0 failed, 0 skipped on stock Bash 3.2 |
+| Bash syntax / ShellCheck | passed for the launcher and shared helper (`shellcheck -s bash -x -P scripts/bundle`) |
 | format check | passed, including the failing format canary |
-| import conventions on the three resolver drafts | 3 inspected, 0 require changes |
-| resolver tests and kit assembly | blocked at resolver compilation; 97 diagnostics including E-FS, E-EXTERNAL and named-argument diagnostics |
-| `architecture/testOnly *` | failed at resolver compilation; 0 architecture tests ran; 307 s |
-| root `Test/compile` | failed at the same resolver compilation boundary; 274 s; producer build definition compiled successfully |
-| real-kit suite | setup refused: `assemble the real kit first: sbt --client server/relinkKit (SLOTH_JAR required)`; 0 tests ran |
-| real JVM HTTP startup and repeated-kit determinism | not run: no complete kit |
-| native image/relink | **CI-proved**, evidence pending; no local native-image invocation |
+| import conventions | passed; 6 changed Scala files inspected, 0 require changes |
+| final real-kit suite and repeated assembly | passed; 6 tests, 0 failed, 0 skipped; 281.517 s; every file's bytes and mode identical across builds |
+| `architecture/testOnly *` | passed; 27 tests in 13 suites, 0 failed, 0 ignored; 608 s including dependency compilation |
+| root `Test/compile` | passed; 145 s |
+| gitleaks | passed; no leaks in `origin/next..HEAD`; repeated after the evidence commit |
+| native image/relink | **CI-proved** only; evidence pending; no local native-image invocation |
 
-An unfiltered retained `kit-scripts-test.sh` attempt exited 2 during its isolated GPG fixture setup, whose command
-redirects diagnostics. Its signing/TCC/install sections are not claimed proved. The scoped JVM run above avoids
-those unrelated sections and has no skips. The initial retained-suite fixture used system temporary space and
-removed only its own fixture on exit; the suite was corrected to use `target/` before final scoped verification.
-The unused `histmersion_m11_s3_test` database on port 55473 was dropped.
-
-`gitleaks git --log-opts="origin/next..HEAD"` passed on the implementation/enforcement commits (5 commits
-scanned, no leaks). The handoff repeats the scan after committing this evidence.
-
-The exact blocking diagnostics are `[E-FS] java.nio.file.Files.readAllLines touches the file system: files are
-reached through util.storage (rewrite/enforcement.md §5.6)` and `[E-EXTERNAL] java.lang.Throwable.getMessage shows
-outside text: a Fault is built only by the kernel's Faults (rewrite/design/kernel.md §4)`. The declared
-`plugin-resolver` part depends only on `console`, so those existing boundaries are unavailable. The owner has
-been asked directly whether the common brief's “No new edges or allow-list entries” permits a
-`plugin-resolver` to `util-storage-infra` edge in a separate enforcement commit. No exemption or compiler-plugin
-change was made. Resolver implementation drafts and the real-kit suite remain uncommitted pending that decision.
-The ordinary named-argument and nonempty-collection diagnostics also need fixing when integration resumes.
+The health check also passed separately with the explicit lane URL for `histmersion_m11_s3_test` on port 55473
+(14.295 s). The test terminated its own JVM and removed its relocated install. The lane database was dropped,
+and the test-cluster catalogue confirmed it absent. The lane's sbt server was shut down.
 
 No frozen master answer was recorded or changed: **0/0**. No migration §6 difference is proposed. The broader
-plan's native swap/rollback and complete M9 plugin closure remain pending; this partial implementation does not
-claim those behaviors. No push, local native build or live-install change was performed.
+plan's native swap/rollback and complete M9 plugin closure remain pending. The signing/TCC/install sections of
+the retained shell suite belong to S5 and are not claimed proved by its scoped JVM run. No push, local native
+build or live-install change was performed.

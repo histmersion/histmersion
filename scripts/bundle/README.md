@@ -34,9 +34,28 @@ python3 -m unittest discover -s scripts/bundle/tests -p 'test_jvm_preflight.py' 
 
 The `server/relinkKit` producer writes `target/kit` and requires the `SLOTH_JAR` environment variable to identify
 the Sloth CLI assembly. Its native arguments come from the same `nativeImageOptions` list as the native image
-command. Resolver integration currently blocks a complete kit and its relocated JVM health test; see
-[S3 acceptance](../../rewrite/m11/acceptance.md#5-s3-partial-implementation-and-resolver-blocker). Do not treat the
-fixture checks as proof of a working release or native relink.
+command. The resolver reaches files through `util.storage` and reports typed failures without printing exception
+messages.
+
+With `JAVA_HOME` selecting JDK 25 and `SLOTH_JAR` exported before the sbt server starts, assemble and test the kit:
+
+```bash
+sbt --client "server/relinkKit"
+HISTMERSION_TEST_DB_URL=jdbc:postgresql://127.0.0.1:55473/histmersion_m11_s3_test \
+python3 -m unittest discover -s scripts/bundle/tests -p 'test_relink_kit.py' -v
+```
+
+The real-kit suite verifies complete checksums and ordered classpaths, scans every JAR entry for checkout paths,
+assembles the kit again and compares every file's bytes and mode, then starts the JVM launcher from an isolated
+relocated install and requests `/api/health`. Create a disposable `histmersion_m11_s3_test` database on port 55473
+before running it, or set `HISTMERSION_TEST_DB_URL` to another database ending in `_test` on that same port.
+The server binds to port 0 and uses scratch home, configuration, logs and data directories. Bundled runtime
+management and seed import are disabled; the converter URL points to an unavailable isolated endpoint. The test
+stops its own JVM and removes the relocated files; drop the disposable database afterwards.
+
+Set `HISTMERSION_KIT_BUILD_LOG` to the lane's sbt log location for the second assembly. Native relink remains
+**CI-proved** only; [S3 acceptance](../../rewrite/m11/acceptance.md#5-s3-kit-resolver-and-jvm-evidence) records the
+local checks and remaining CI evidence.
 
 Run the isolated tests on the stock Bash and Python:
 
