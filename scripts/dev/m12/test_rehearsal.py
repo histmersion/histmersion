@@ -1,0 +1,198 @@
+import importlib.util
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
+import uuid
+
+
+HERE = Path(__file__).resolve().parent
+spec = importlib.util.spec_from_file_location('rehearsal', HERE / 'rehearsal.py')
+runner = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(runner)
+
+
+class Guards(unittest.TestCase):
+    def test_database_names(self):
+        for value in ('live', 'x_test;drop database x', 'x_test?host=live',
+                      'postgres', 'X_test', 'x' * 64 + '_test', 'x_test/../live'):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                runner.database_name(value)
+        self.assertEqual(runner.database_name('m12_fixture_test'), 'm12_fixture_test')
+
+    def test_paths_and_symlinks(self):
+        (runner.ROOT / 'target').mkdir(exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=runner.ROOT / 'target') as temporary:
+            root = Path(temporary)
+            link = root / 'link'
+            link.symlink_to(root.parent, target_is_directory=True)
+            for path in (root, root / '../live', link / 'live'):
+                with self.subTest(path=path), self.assertRaises(ValueError):
+                    runner.confined(path, root)
+
+    def test_disk_reserve_refuses_before_restore(self):
+        rehearsal = runner.Rehearsal(SimpleNamespace(scratch=runner.ROOT))
+        with patch.object(runner.shutil, 'disk_usage', return_value=SimpleNamespace(free=10 * 1024 ** 3 - 1)):
+            with self.assertRaisesRegex(ValueError, '10 GiB'):
+                rehearsal.space()
+        with patch.object(runner.shutil, 'disk_usage', return_value=SimpleNamespace(free=10 * 1024 ** 3)):
+            rehearsal.space()
+
+
+class FixtureDatabase(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.pg = Path(os.environ['M12_TEST_PG_BIN']).resolve()
+        cls.pg_env = {'PATH': str(cls.pg) + ':/usr/bin:/bin',
+                      'PGPASSFILE': str(runner.ROOT / 'target/no-m12-password-file'),
+                      'PGCONNECT_TIMEOUT': '5'}
+        cls.sql('postgres', 'SELECT 1')
+
+    @classmethod
+    def sql(cls, database, statement):
+        return subprocess.check_output(
+            [str(cls.pg / 'psql'), '-X', '-w', '-h', '127.0.0.1', '-p', '55473',
+             '-U', 'histmersion', '-d', database, '-At', '-v', 'ON_ERROR_STOP=1',
+             '-c', statement], env=cls.pg_env, text=True).strip()
+
+    def setUp(self):
+        (runner.ROOT / 'target').mkdir(exist_ok=True)
+        self.temporary = tempfile.TemporaryDirectory(dir=runner.ROOT / 'target')
+        self.addCleanup(self.temporary.cleanup)
+        self.root = Path(self.temporary.name)
+        self.inputs = self.root / 'inputs'
+        self.inputs.mkdir()
+        self.database = 'm12_' + uuid.uuid4().hex + '_test'
+        self.source = 'm12_' + uuid.uuid4().hex + '_test'
+        self.fallback = 'm12_' + uuid.uuid4().hex + '_test'
+        self.sql('postgres', 'CREATE DATABASE ' + self.source + ' TEMPLATE template0')
+        self.addCleanup(self.sql, 'postgres', 'DROP DATABASE ' + self.source)
+        self.sql(self.source, "CREATE TABLE flyway_schema_history (installed_rank int PRIMARY KEY, "
+                 "version text, success boolean); CREATE TABLE spans (id int PRIMARY KEY, period int8range); "
+                 "INSERT INTO spans VALUES (1, '[0,5)'), (2, '[-30,1)'), (3, '[-14000001,-200)'); "
+                 "CREATE TABLE findings (id int PRIMARY KEY, citekey text); "
+                 "CREATE TABLE finding_places (place_id text, finding_id int); "
+                 "CREATE TABLE owner_edits (value text PRIMARY KEY);")
+        for rank, version in enumerate(runner.HISTORY, 1):
+            self.sql(self.source, "INSERT INTO flyway_schema_history VALUES (" + str(rank) +
+                     ", '" + version + "', true)")
+        subprocess.run([str(self.pg / 'pg_dump'), '-w', '-h', '127.0.0.1', '-p', '55473',
+                        '-U', 'histmersion', '-d', self.source, '-Fc', '-f',
+                        str(self.inputs / 'fixture.dump')], env=self.pg_env, check=True)
+        for server in ('next-server', 'old-server'):
+            shutil.copyfile(HERE / 'fixtures/server.py', self.inputs / server)
+            (self.inputs / server).chmod(0o700)
+        shutil.copyfile(runner.ROOT / 'modules/library/infra/src/main/resources/db/migration/'
+                        'V117__library_placed_finding_indexes.sql', self.inputs / 'v117.sql')
+        for check in set(runner.VERIFICATION + runner.ROLLBACK):
+            shutil.copyfile(HERE / 'fixtures/check.py', self.inputs / check)
+            (self.inputs / check).chmod(0o700)
+
+    def arguments(self, mode='rehearse'):
+        names = runner.VERIFICATION if mode == 'rehearse' else runner.ROLLBACK
+        (self.inputs / 'checks.json').write_text(json.dumps({key: key for key in names}))
+        args = ['--inputs', str(self.inputs), '--scratch', str(self.root / 'run'),
+                '--database', self.database, '--backup', 'fixture.dump',
+                '--next-server', 'next-server', '--checks', 'checks.json',
+                '--pg-bin', str(self.pg), '--timeout', '15']
+        if mode == 'rollback':
+            args += ['--old-server', 'old-server', '--fallback-database', self.fallback]
+        return args
+
+    def invoke(self, mode='rehearse', args=None):
+        wrapper = 'rehearse.sh' if mode == 'rehearse' else 'rollback-rehearse.sh'
+        env = dict(os.environ, HISTMERSION_TOKEN='fixture-poison', PGSERVICE='live',
+                   HISTMERSION_HOME='/live', HISTMERSION_DB_URL='jdbc:postgresql://live/live',
+                   HISTMERSION_DATA_DIR='/live')
+        return subprocess.run(['bash', str(HERE / wrapper), *(args or self.arguments(mode))],
+                              env=env, text=True, capture_output=True, timeout=60)
+
+    def assert_clean(self):
+        for database in (self.database, self.fallback):
+            self.assertEqual(self.sql('postgres', "SELECT count(*) FROM pg_database WHERE datname = '" +
+                                      database + "'"), '0')
+
+    def test_rehearsal_restores_corrects_migrates_and_checks(self):
+        result = self.invoke()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        steps = json.loads((self.root / 'run/steps.json').read_text())
+        self.assertEqual(steps, ['restore:' + self.database, 'data-check', 'correct-spans',
+                                'data-check-after-correction', 'next-start',
+                                *runner.VERIFICATION[1:], 'passed'])
+        self.assert_clean()
+
+    def test_rollback_keeps_writes_and_spans_then_recovers_fresh(self):
+        result = self.invoke('rollback')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        steps = json.loads((self.root / 'run/steps.json').read_text())
+        self.assertIn('undo-v117', steps)
+        self.assertIn('fallback-start', steps)
+        self.assertEqual(steps[-1], 'passed')
+        self.assert_clean()
+
+    def test_check_failure_cleans_database_and_never_reports_pass(self):
+        (self.inputs / 'fail-writes').touch()
+        result = self.invoke()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertNotIn('passed', json.loads((self.root / 'run/steps.json').read_text()))
+        self.assert_clean()
+
+    def test_existing_database_is_untouched(self):
+        args = self.arguments()
+        args[args.index('--database') + 1] = self.source
+        result = self.invoke(args=args)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('already exists', result.stderr)
+        self.assertEqual(self.sql(self.source, 'SELECT count(*) FROM spans'), '3')
+
+    def test_missing_check_fails_before_creating_scratch(self):
+        args = self.arguments()
+        (self.inputs / 'checks.json').write_text('{}')
+        result = self.invoke(args=args)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse((self.root / 'run').exists())
+        self.assert_clean()
+
+    def test_v117_rollback_is_atomic_when_an_index_is_missing(self):
+        self.sql(self.source, "CREATE INDEX finding_places_place_finding ON finding_places (place_id); "
+                 "INSERT INTO flyway_schema_history VALUES (8, '117', true)")
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.sql(self.source, runner.UNDO)
+        self.assertEqual(self.sql(self.source, "SELECT count(*) FROM pg_indexes WHERE "
+                                  "indexname = 'finding_places_place_finding'"), '1')
+        self.assertEqual(self.sql(self.source, "SELECT count(*) FROM flyway_schema_history "
+                                  "WHERE version = '117'"), '1')
+
+    def test_symlinked_inputs_and_bad_fallback_are_refused(self):
+        args = self.arguments('rollback')
+        args[args.index('--fallback-database') + 1] = 'histmersion'
+        result = self.invoke('rollback', args)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse((self.root / 'run').exists())
+        args = self.arguments()
+        (self.inputs / 'live-link').symlink_to(self.root.parent)
+        result = self.invoke(args=args)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('symlinks', result.stderr)
+        self.assertFalse((self.root / 'run').exists())
+        self.assert_clean()
+
+    def test_bad_paths_and_database_fail_before_connecting(self):
+        for flag, value in (('--database', 'histmersion'), ('--backup', '/live/backup.dump'),
+                            ('--next-server', '/live/bin/histmersion-server'),
+                            ('--scratch', '/live/data'), ('--database', 'x_test?port=5432')):
+            args = self.arguments()
+            args[args.index(flag) + 1] = value
+            result = self.invoke(args=args)
+            self.assertNotEqual(result.returncode, 0, flag)
+            self.assertFalse((self.root / 'run').exists())
+        self.assert_clean()
+
+
+if __name__ == '__main__':
+    unittest.main()
