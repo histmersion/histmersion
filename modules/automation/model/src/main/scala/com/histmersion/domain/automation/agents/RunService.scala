@@ -1,0 +1,137 @@
+package com.histmersion
+package domain.automation.agents
+
+import domain.kernel.creator.Creator
+import domain.kernel.entity.{Id, IdSource}
+import domain.kernel.problem.{Outcome, Problem, Problems}
+import util.jobs.RunJobs
+import util.nonempty.NonEmptyVector
+
+import hearth.kindlings.optics.syntax.*
+
+import java.time.Clock
+
+trait RunService:
+  def start(lease: Lease, request: RunService.Request)(using Creator): Either[Problems, RunService.Record]
+  def found(id: Id[RunJobs.Row]): Either[Problems, RunService.Record]
+  def listed: Either[Problems, Vector[RunService.Record]]
+  def transition(lease: Lease, id: Id[RunJobs.Row], expected: RunState, to: RunState)(using
+      Creator
+  ): Either[Problems, RunService.Record]
+  def reconcile(lease: Lease)(using Creator): Either[Problems, Vector[RunService.Record]]
+  def publishing[A](lease: Lease, id: Id[RunJobs.Row])(work: RunService.Record -> Either[Problems, A])(using
+      Creator
+  ): Either[Problems, A]
+
+object RunService:
+  final case class Request(
+      pipeline: RunJobs.Pipeline,
+      target: RunJobs.Target,
+      params: RunJobs.Document,
+      dry: RunJobs.Dry
+  ) derives CanEqual
+
+  final case class Record(row: RunJobs.Row, state: RunState) derives CanEqual
+
+  enum Refused extends Problem derives CanEqual:
+    case Illegal(id: Id[RunJobs.Row], from: RunState, to: RunState)
+    case Unreadable(id: Id[RunJobs.Row], status: RunJobs.Status)
+
+    def outcome: Outcome = this match
+      case Illegal(_, _, _) => Outcome.Conflict
+      case Unreadable(_, _) => Outcome.Fault
+
+  def apply(jobs: RunJobs, leases: LeaseService, clock: Clock, ids: IdSource): RunService =
+    Implementation(jobs, leases, clock, ids)
+
+  final private class Implementation(jobs: RunJobs, leases: LeaseService, clock: Clock, ids: IdSource)
+      extends RunService:
+    def publishing[A](lease: Lease, id: Id[RunJobs.Row])(work: Record -> Either[Problems, A])(using
+        Creator
+    ): Either[Problems, A] =
+      leases.fenced(lease)(jobs.locked(id).flatMap(decoded).flatMap(work))
+    def start(lease: Lease, request: Request)(using creator: Creator): Either[Problems, Record] = leases.fenced(lease) {
+      val at = RunJobs.Stamp.now(clock)
+      jobs
+        .insert(
+          RunJobs.Row(
+            ids.next[RunJobs.Row](),
+            RunJobs.Status.lift.carried(RunState.Queued.wire),
+            request.pipeline,
+            request.target,
+            request.params,
+            request.dry,
+            creator,
+            created = at,
+            updated = at
+          )
+        )
+        .flatMap(decoded)
+    }
+
+    def found(id: Id[RunJobs.Row]): Either[Problems, Record] = jobs.found(id).flatMap(decoded)
+
+    def listed: Either[Problems, Vector[Record]] = jobs.listed.flatMap { rows =>
+      rows.foldLeft[Either[Problems, Vector[Record]]](Right(Vector.empty)) { (prior, row) =>
+        for
+          records <- prior
+          record <- decoded(row)
+        yield records :+ record
+      }
+    }
+
+    def transition(lease: Lease, id: Id[RunJobs.Row], expected: RunState, to: RunState)(using
+        Creator
+    ): Either[Problems, Record] = leases.fenced(lease) {
+      for
+        current <- found(id)
+        next <- RunState
+          .moved(current = current.state, expected = expected, to = to)
+          .toRight(
+            NonEmptyVector.one(Refused.Illegal(id, from = current.state, to = to))
+          )
+        moved <- jobs.transition(
+          current.row
+            .modify(_.status)
+            .setTo(RunJobs.Status.lift.carried(next.wire))
+            .modify(_.updated)
+            .setTo(RunJobs.Stamp.now(clock)),
+          RunJobs.Status.lift.carried(expected.wire)
+        )
+        record <- decoded(moved)
+      yield record
+    }
+
+    def reconcile(lease: Lease)(using Creator): Either[Problems, Vector[Record]] = leases.fenced(lease) {
+      listed.flatMap { records =>
+        records.filter(_.state == RunState.Running).foldLeft[Either[Problems, Vector[Record]]](Right(Vector.empty)) {
+          (prior, record) =>
+            for
+              kept <- prior
+              paused <- transition(lease, record.row.id, expected = RunState.Running, to = RunState.Paused)
+            yield kept :+ paused
+        }
+      }
+    }
+
+  final class InMemory(jobs: RunJobs, leases: LeaseService, clock: Clock, ids: IdSource) extends RunService:
+    private val service = Implementation(jobs, leases, clock, ids)
+    def start(lease: Lease, request: Request)(using Creator): Either[Problems, Record] = service.start(lease, request)
+    def found(id: Id[RunJobs.Row]): Either[Problems, Record] = service.found(id)
+    def listed: Either[Problems, Vector[Record]] = service.listed
+    def transition(lease: Lease, id: Id[RunJobs.Row], expected: RunState, to: RunState)(using
+        Creator
+    ): Either[Problems, Record] = service.transition(lease, id, expected = expected, to = to)
+    def reconcile(lease: Lease)(using Creator): Either[Problems, Vector[Record]] = service.reconcile(lease)
+    def publishing[A](lease: Lease, id: Id[RunJobs.Row])(work: Record -> Either[Problems, A])(using
+        Creator
+    ): Either[Problems, A] =
+      service.publishing(lease, id)(work)
+
+  private def decoded(row: RunJobs.Row): Either[Problems, Record] =
+    RunState
+      .parsed(RunState.Wire.lift.carried(row.status))
+      .map(Record(row, _))
+      .toRight(
+        NonEmptyVector.one(Refused.Unreadable(row.id, row.status))
+      )
