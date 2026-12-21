@@ -17,7 +17,6 @@ enum Route derives CanEqual:
   case Library(section: LibrarySection)
   case Research(section: ResearchSection)
   case GoalPage(slug: Goal.Slug)
-  case Worklog
   case Activity(shown: ActivityTab)
   case PlacePage(id: Place.Id)
   case EventPage(id: Event.Id)
@@ -26,7 +25,7 @@ enum Route derives CanEqual:
   case Setup
 
   def tab: Option[Route.Tab] = this match
-    case GoalPage(_) | Worklog => Some(Route.Tab.Research)
+    case GoalPage(_)                 => Some(Route.Tab.Research)
     case Explore                     => Some(Route.Tab.Explore)
     case Library(_)                  => Some(Route.Tab.Library)
     case Research(_)                 => Some(Route.Tab.Research)
@@ -40,7 +39,6 @@ enum Route derives CanEqual:
     case Library(section)  => section.label
     case Research(section) => section.label
     case GoalPage(_)       => "Goal"
-    case Worklog           => "Worklog"
     case Activity(_)       => "Activity"
     case PlacePage(_)      => "Place"
     case EventPage(_)      => "Event"
@@ -73,8 +71,7 @@ object Route:
     def home: Route = Route.Explore
 
     def path(route: Route): Vector[String] = route match
-      case GoalPage(slug)    => Vector("research", "goals", encodeURIComponent(written(slug)))
-      case Worklog           => Vector("research", "activity", "worklog")
+      case GoalPage(slug)                   => Vector("research", "goals", encodeURIComponent(written(slug)))
       case Explore                          => Vector("explore")
       case Library(section)                 => Vector("library", section.slug)
       case Research(section)                => Vector("research", section.slug)
@@ -94,8 +91,7 @@ object Route:
       case Vector("research")                   => Some(Research(ResearchSection.Overview))
       case Vector("settings")                   => Some(Settings(SettingsSection.General))
       case Vector("library", slug)              => LibrarySection.values.find(_.slug == slug).map(Library(_))
-      case Vector("research", "goals", slug) => decoded[Goal.Slug](slug).map(GoalPage(_))
-      case Vector("research", "activity", "worklog") => Some(Worklog)
+      case Vector("research", "goals", slug)    => decoded[Goal.Slug](slug).map(GoalPage(_))
       case Vector("research", "activity")       => Some(Activity(ActivityTab.Everything))
       case Vector("research", "activity", slug) => ActivityTab.named(slug).map(Activity(_))
       case Vector("place", id)                  => decoded[Place.Id](id).map(PlacePage(_))

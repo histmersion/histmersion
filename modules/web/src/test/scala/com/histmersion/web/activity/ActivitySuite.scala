@@ -279,7 +279,9 @@ object ActivitySuite:
     jobPollMs = UiConfig.Millis(3000),
     keyRequired = UiConfig.KeyRequired(literal = false),
     tilesTone = UiConfig.Tone("light"),
+    tilesMuted = UiConfig.Tiles("/tiles-muted"),
     docsUrl = UiConfig.Docs("https://example.test/docs"),
+    doiResolver = UiConfig.DoiResolver("https://doi.org/"),
     mapStart = UiConfig.MapStart(
       UiConfig.MapStart.Mode("default"),
       UiConfig.Degrees(0.0),

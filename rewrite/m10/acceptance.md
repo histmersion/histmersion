@@ -760,6 +760,22 @@ Verification on this lane:
 The interim differences from master are recorded in migration §6 as
 `accepted (owner, 2026-12-20, bulk; veto later)`.
 
+### 13.1 Joining S8 and S9 on `m10-line`
+
+One typed activity route owns `/research/activity/worklog`, including links from goals and list items. The page
+and Log window retain S8's goal and text filters, item targeting, bounded paging, rich text, source/DOI/goal links
+and permission-checked append controls, with S9's configured polling while mounted. Activity's other tabs and
+place/event/job pages coexist with the map, graph, Library, Settings and Setup routes.
+
+Research list choices and activity filters share the hash with Library state, map preferences, point layers,
+Explore filters, tabs and windows. The combined hash laws include both a typed Library item and a numeric queue
+target. Activity and research edits preserve the other slices' state. Scripted configuration includes both
+`tilesMuted` and `doiResolver`.
+
+The standalone validation and harness-availability reports above describe the source branches. This combined
+branch has next's S0/S2 harness and retains the S4, S6 and S7 registrations at their original paths. No frozen
+answer was changed, and no new browser-equivalence or live-density budget result is claimed here.
+
 ## 14. Owner questions
 
 Q1 (Playwright in next and a CI job), Q2 (the map facade in E-NULL's list), Q3 (the S0 restored copy's name): plan §6.

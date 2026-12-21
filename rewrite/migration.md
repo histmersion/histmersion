@@ -524,3 +524,8 @@ shape. Its differences, each proposed:
 | M10 S3: the web page keeps its map preferences and camera (`base`, `names`, `depthPhysical`, `depthReadable`, `contours`, `lang`, `motion`, `at`) in the address's hash beside the open windows; master kept them in `localStorage` | web page | G106 (no `localStorage`), typed hash state | accepted (owner, 2026-12-20, bulk; veto later) |
 | M10 S3: the map's area labels are a MapLibre symbol layer (placed at each polygon's pole of inaccessibility, collision-checked by MapLibre) instead of master's DOM labels positioned by `LabelPlacement` | web page | canvas drawing, the 100 ms budget | accepted (owner, 2026-12-20, bulk; veto later) |
 | M10 S3, a setting the new app adds: `histmersion.ui.tiles-muted` (`HISTMERSION_TILES_MUTED`, master's literal `https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png`), the Muted base map's tiles, answered in `UiConfig.tilesMuted` and admitted by the page's content policy | settings page, config reference, `/api/config` | no constants in code | proposed; the owner may veto |
+
+M10's combined `m10-line` replay joins S8's rich Worklog renderer and linked-item controls to S9's activity route
+and configured polling. The S9 interim row above records its standalone implementation; Worklog text on the
+combined page now uses S8's short Markdown and source/DOI/goal links. The remaining activity/card parity work and
+every slice's migration row retain their recorded decisions. See `m10/acceptance.md` §13.1.

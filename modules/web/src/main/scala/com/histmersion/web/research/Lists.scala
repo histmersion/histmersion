@@ -28,7 +28,8 @@ final class Lists(
     links: Research,
     transport: Fetcher,
     settings: UiConfig,
-    held: Entitlements
+    held: Entitlements,
+    ticks: EventStream[Unit] = EventStream.empty
 ):
   private val state: Signal[ListState] = hash.current.map(_.lists).distinct
 
@@ -160,6 +161,7 @@ final class Lists(
       allRows.signal --> (rows => reset(rows, hash.now().lists)),
       state.map(shown => (shown.done, shown.goal, shown.target)).distinct --> (_ => load()),
       state.map(_.query).distinct.changes --> (_ => reset(allRows.now(), hash.now().lists)),
+      ticks --> (_ => load()),
       p(
         Classes.of(Class.Muted),
         child.text <-- visible.signal.map(page =>
