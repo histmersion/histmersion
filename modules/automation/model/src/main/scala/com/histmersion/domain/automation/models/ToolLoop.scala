@@ -8,7 +8,7 @@ import io.github.iltotore.iron.constraint.any.Pure
 
 import scala.annotation.tailrec
 
-final class ToolLoop[A](step: ToolLoop.Step[A], runner: ToolLoop.Runner^, decider: ToolLoop.Decider):
+final class ToolLoop[C^, A](step: ToolLoop.Step[A], runner: ToolLoop.Runner^{C}, decider: ToolLoop.Decider):
   import ToolLoop.*
 
   def run(client: ModelClient): Either[Problems, Result[A]] =
