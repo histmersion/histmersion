@@ -22,6 +22,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 0
       - name: the scalafmt version .scalafmt.conf pins
         id: scalafmt
         run: echo "version=$(sed -n 's/^version *= *//p' .scalafmt.conf)" >> "$GITHUB_OUTPUT"
@@ -38,6 +39,12 @@ jobs:
         run: |
           /bin/bash -n scripts/bundle/stage-native.sh
           python3 -m unittest discover -s scripts/bundle/tests -p 'test_stage_native.py' -v
+      - name: strict docs build, rendered links and anchors, and broken-target fixtures
+        run: |
+          python3 -m venv target/docs-check
+          target/docs-check/bin/python -m pip install -r docs/requirements.txt
+          target/docs-check/bin/python scripts/docs/check.py
+          target/docs-check/bin/python -m unittest discover -s scripts/docs/tests -v
 
   build-suites:
     name: build (${{ matrix.suites }} suites)
