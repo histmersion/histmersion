@@ -24,6 +24,9 @@ trait RunService:
   def transition(lease: Lease, id: Id[RunJobs.Row], expected: RunState, to: RunState)(using
       Creator
   ): Either[Problems, RunService.Record]
+  def moved(lease: Lease, id: Id[RunJobs.Row], expected: RunState, to: RunState, change: RunService.Change)(using
+      Creator
+  ): Either[Problems, RunService.Record]
   def reconcile(lease: Lease)(using Creator): Either[Problems, Vector[RunService.Record]]
   def reconcile(lease: Lease, mark: RunService.Record -> RunJobs.Observed)(using
       Creator
@@ -43,6 +46,12 @@ object RunService:
   ) derives CanEqual
 
   final case class Record(row: RunJobs.Row, state: RunState) derives CanEqual
+
+  final case class Change(specification: Option[RunJobs.Specification], observed: Option[RunJobs.Observed])
+      derives CanEqual
+
+  object Change:
+    def unchanged: Change = Change(specification = None, observed = None)
 
   enum Refused extends Problem derives CanEqual:
     case Illegal(id: Id[RunJobs.Row], from: RunState, to: RunState)
@@ -126,9 +135,12 @@ object RunService:
 
     def transition(lease: Lease, id: Id[RunJobs.Row], expected: RunState, to: RunState)(using
         Creator
-    ): Either[Problems, Record] = leases.fenced(lease) {
+    ): Either[Problems, Record] = moved(lease, id, expected = expected, to = to, Change.unchanged)
+
+    def moved(lease: Lease, id: Id[RunJobs.Row], expected: RunState, to: RunState, change: Change)(using
+        Creator
+    ): Either[Problems, Record] = publishing(lease, id) { current =>
       for
-        current <- found(id)
         next <- RunState
           .moved(current = current.state, expected = expected, to = to)
           .toRight(
@@ -138,6 +150,10 @@ object RunService:
           current.row
             .modify(_.status)
             .setTo(RunJobs.Status.lift.carried(next.wire))
+            .modify(_.specification)
+            .using(previous => change.specification.getOrElse(previous))
+            .modify(_.observed)
+            .using(previous => change.observed.getOrElse(previous))
             .modify(_.updated)
             .setTo(RunJobs.Stamp.now(clock)),
           RunJobs.Status.lift.carried(expected.wire)
@@ -155,8 +171,13 @@ object RunService:
             (prior, record) =>
               for
                 kept <- prior
-                _ <- observed(lease, record.row.id)(_ => mark(record))
-                paused <- transition(lease, record.row.id, expected = RunState.Running, to = RunState.Paused)
+                paused <- moved(
+                  lease,
+                  record.row.id,
+                  expected = RunState.Running,
+                  to = RunState.Paused,
+                  Change(specification = None, observed = Some(mark(record)))
+                )
               yield kept :+ paused
           }
         }
@@ -177,6 +198,9 @@ object RunService:
     def transition(lease: Lease, id: Id[RunJobs.Row], expected: RunState, to: RunState)(using
         Creator
     ): Either[Problems, Record] = service.transition(lease, id, expected = expected, to = to)
+    def moved(lease: Lease, id: Id[RunJobs.Row], expected: RunState, to: RunState, change: Change)(using
+        Creator
+    ): Either[Problems, Record] = service.moved(lease, id, expected = expected, to = to, change)
     def reconcile(lease: Lease)(using Creator): Either[Problems, Vector[Record]] = service.reconcile(lease)
     def reconcile(lease: Lease, mark: Record -> RunJobs.Observed)(using Creator): Either[Problems, Vector[Record]] =
       service.reconcile(lease, mark)

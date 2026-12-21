@@ -1982,3 +1982,19 @@ separation checking enabled. The preceding queued-generation follow-up also pass
 tests, after its real restore and engine checks. Files for this coherent commit: automation-infra
 `DurableWorker`/`DurableSupervisor`, server `DurableWorkerContract`, and this ledger. Formatting and
 the import audit of all three changed Scala files passed.
+
+### 14.18 S7 atomic lifecycle observations (branch `m9-s7b`, 2026-12-22)
+
+`RunService.moved` takes the row lock and publishes a lifecycle CAS together with optional specification
+and observation replacements in one jobs update. Ordinary transitions keep both records. A stale or
+illegal CAS changes neither record. Admission, settlement, restart reconciliation and scheduled
+resumption use this operation, avoiding a separate jobs update just to clear or attach observations.
+Successful settlement retains the workflow's progress summary; paused, cancelled and failed settlement
+clears transient progress.
+
+The shared run contract checks an atomic budget/note movement, refusal of a stale movement without
+changing either, and a resumed movement, retaining dry mode, creator and authenticated starter. Local
+uncached `testOnly`: run twins passed 12 each and step twins 19 each (62 cases); `EngineSuite` passed
+2, including the successful summary. Automation-model and server compiled. The import audit of the
+four changed Scala files and the format check passed. Files for this coherent commit: automation-model `RunService`,
+`Engine`, `EngineSuite`; server `RunServiceContract`; this ledger.
