@@ -2,6 +2,7 @@ package com.histmersion
 package server
 
 import api.automation.agents.{AgentOperations, AgentStateOperations, RunOperations}
+import api.automation.approvals.ApprovalOperations
 import api.automation.goals.GoalOperations
 import api.automation.models.{ModelOperations, ProbeInfo, QuotaGuardInfo, QuotaGuardOperations}
 import api.automation.worklists.QueueOperations
@@ -49,6 +50,7 @@ import api.settings.SettingsOperations
 import api.settings.instance.{About, Info, InstanceOperations, UiConfig}
 import config.automation.{
   AgentStateConfig,
+  ApprovalConfig,
   CodexRetentionConfig,
   GenerationConfig,
   ModelSettingsConfig,
@@ -122,6 +124,7 @@ import domain.automation.agents.generation.{
   BundledTrees,
   TreeGenerator
 }
+import domain.automation.approvals.{ApprovalControllers, ApprovalHandlers, ApprovalService, DecisionPolicy}
 import domain.automation.data.MetaMirror
 import domain.automation.goals.{GoalControllers, GoalHandlers, GoalRecordService, GoalService}
 import domain.automation.models.{
@@ -144,6 +147,7 @@ import domain.automation.models.{
   Spending
 }
 import domain.automation.subjects.{Approval, OpenWorkService, SubjectService}
+import domain.automation.workflows.ApprovalEffect
 import domain.automation.worklists.{QueueControllers, QueueHandlers, QueueService}
 import domain.catalogue.checks.CatalogueChecks
 import domain.catalogue.data.CatalogueFigures
@@ -177,6 +181,7 @@ import domain.kernel.grant.Granted
 import domain.kernel.paging.Paging
 import domain.kernel.principal.Principal
 import domain.kernel.problem.{Problem, Problems}
+import domain.library.SourceProposalEffect
 import domain.library.{LibraryControllers, LibraryHandlers, WritingControllers}
 import domain.library.{QueryControllers, QueryHandlers}
 import domain.library.{SearchControllers, SearchHandlers}
@@ -313,6 +318,7 @@ import domain.research.articles.{
   VersionsControllers,
   WritingService
 }
+import domain.research.articles.{FilterEffect, PlanEffect}
 import domain.research.articles.review.{LedgerService, ReviewService}
 import domain.research.articles.stored.Yaml
 import domain.research.data.ResearchFigures
@@ -500,6 +506,9 @@ final class Composition(
     val goals: GoalService,
     val goalRecords: GoalRecordService,
     val agentStates: AgentStateService,
+    val approvals: ApprovalService,
+    val approvalProposals: ApprovalService.Proposals,
+    val approvalSettings: Live[ApprovalService.Settings],
     val agentStateLimits: Live[Scratch.Limits],
     val agentGeneration: Live[AgentGeneration],
     val agentHomes: Root,
@@ -766,6 +775,7 @@ final class Composition(
       registry.commands[GoalOperations](GoalOperations) ++
       registry.commands[AgentStateOperations](AgentStateOperations) ++
       registry.commands[RunOperations](RunOperations) ++
+      registry.commands[ApprovalOperations](ApprovalOperations) ++
       registry.commands[AgentOperations](AgentOperations) ++
       registry.commands[ModelOperations](ModelOperations) ++
       registry.commands[LibraryOperations](
@@ -814,6 +824,7 @@ final class Composition(
       GoalOperations.requirements ++
       AgentStateOperations.requirements ++
       RunOperations.requirements ++
+      ApprovalOperations.requirements ++
       AgentOperations.requirements ++
       ModelOperations.requirements ++
       QuotaGuardOperations.requirements ++
@@ -1183,6 +1194,43 @@ final class Composition(
         )
       case _ => None
   lazy val runHandlers: Handlers[RunOperations] = RunHandlers(runControllers, authorizer)
+  lazy val approvalEffects: Vector[ApprovalEffect.Transactional] =
+    Vector(
+      SourceProposalEffect(
+        ApprovalEffect.Subject("status-change"),
+        approvalProposals,
+        sources,
+        authorizer
+      ),
+      SourceProposalEffect(
+        ApprovalEffect.Subject("edge"),
+        approvalProposals,
+        sources,
+        authorizer
+      ),
+      FilterEffect(approvalProposals, articleWriting, authorizer),
+      PlanEffect(approvalProposals)
+    )
+  lazy val approvalControllers: ApprovalControllers = ApprovalControllers(
+    approvals,
+    approvalProposals,
+    ApprovalService.Runs.unavailable,
+    approvalEffects,
+    new Live[DecisionPolicy]:
+      def current: DecisionPolicy = DecisionPolicy(
+        automatic = decisionModes.current,
+        held = Set.empty,
+        authority = Set.empty,
+        autoWait = approvalSettings.current.autoWait
+      )
+    ,
+    new Live[ApprovalService.Limits]:
+      def current: ApprovalService.Limits = approvalSettings.current.limits
+    ,
+    log.answers(answers),
+    clock
+  )
+  lazy val approvalHandlers: ApprovalHandlers = ApprovalHandlers(approvalControllers, authorizer)
   lazy val queueControllers: QueueControllers =
     QueueControllers(
       queues,
@@ -1476,7 +1524,7 @@ final class Composition(
     LibraryAgentTools(libraryControllers, searchControllers, queryControllers, discoveryControllers, toolResultCaps)
   lazy val researchAgentTools: ResearchAgentTools =
     ResearchAgentTools(getControllers, draftControllers, coverageControllers, toolResultCaps)
-  lazy val agentRegistry: AgentRegistry^ = AgentRegistry(libraryAgentTools, researchAgentTools)
+  lazy val agentRegistry: AgentRegistry^ = AgentRegistry(libraryAgentTools, researchAgentTools, approvalEffects)
   lazy val agentTrees: TreeGenerator = BundledTrees(agentGeneration, agentHomes, agentRegistry.offered, clock)
   lazy val lentTools: Mcp.Gate =
     LentTools(AgentGateway(runTokens, agentRegistry.contributions))
@@ -1545,6 +1593,7 @@ final class Composition(
       registry.references(GoalOperations) ++
       registry.references(AgentStateOperations) ++
       registry.references(RunOperations) ++
+      registry.references(ApprovalOperations) ++
       registry.references(AgentOperations) ++
       registry.references(ModelOperations) ++
       registry.references(QuotaGuardOperations) ++
@@ -1600,6 +1649,7 @@ final class Composition(
       admitted[GoalOperations](GoalOperations, goalHandlers) ++
       admitted[AgentStateOperations](AgentStateOperations, agentStateHandlers) ++
       admitted[RunOperations](RunOperations, runHandlers) ++
+      admitted[ApprovalOperations](ApprovalOperations, approvalHandlers) ++
       admitted[AgentOperations](AgentOperations, agentHandlers) ++
       admitted[ModelOperations](ModelOperations, modelHandlers) ++
       Vector(registry.gatedRest(QuotaGuardOperations, QuotaGuardOperations.Claude, quotaGuard)) ++
@@ -1655,6 +1705,7 @@ final class Composition(
       registry.tools[GoalOperations](GoalOperations, Tool.Rendering.of(GoalOperations)) ++
       registry.tools[AgentStateOperations](AgentStateOperations, Tool.Rendering.of(AgentStateOperations)) ++
       registry.tools[RunOperations](RunOperations, Tool.Rendering.of(RunOperations)) ++
+      registry.tools[ApprovalOperations](ApprovalOperations, Tool.Rendering.of(ApprovalOperations)) ++
       registry.tools[AgentOperations](AgentOperations, Tool.Rendering.of(AgentOperations)) ++
       registry.tools[ModelOperations](ModelOperations, Tool.Rendering.of(ModelOperations)) ++
       registry.tools[LibraryOperations](LibraryOperations, Tool.Rendering.of(LibraryOperations)) ++
@@ -2225,6 +2276,23 @@ object Composition:
           .map(_.settings)
           .left
           .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.acquire.recheck"))))
+      )(using Hot.Release.nothing, outbound)
+      .map(hot => Live.of(graph, hot))
+
+  def approvalSettings(
+      graph: Graph[Layers, Http^{}]
+  )(using outbound: Http^): Either[Problems, Live[ApprovalService.Settings]] =
+    graph
+      .node[ApprovalService.Settings](
+        Plan.Name("agents.approvals"),
+        Vector.empty,
+        Vector(Plan.Key("histmersion.agents.approvals"))
+      )(building =>
+        ApprovalConfig
+          .read(building.config.resolved)
+          .map(_.settings)
+          .left
+          .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.agents.approvals"))))
       )(using Hot.Release.nothing, outbound)
       .map(hot => Live.of(graph, hot))
 

@@ -47,6 +47,7 @@ import domain.automation.agents.{
   StepTokens,
   ToolName
 }
+import domain.automation.approvals.{ApprovalService, PostgresApprovalRepository, StoredProposals}
 import domain.automation.goals.{GoalRecordService, GoalService, PostgresGoalRepository}
 import domain.automation.models.{
   Answer,
@@ -892,6 +893,7 @@ object Serving:
                     noteLength <- Composition.noteLength(graph)
                     mcpLimits <- Composition.mcpLimits(graph)
                     agentStateLimits <- Composition.agentStateLimits(graph)
+                    approvalSettings <- Composition.approvalSettings(graph)
                     agentGeneration <- Composition.agentGeneration(graph)
                     toolResultCaps <- Composition.toolResultCaps(graph)
                     codexRetention <- Composition.codexRetention(graph)
@@ -959,6 +961,7 @@ object Serving:
                     (
                       mcpLimits,
                       agentStateLimits,
+                      approvalSettings,
                       agentGeneration,
                       toolResultCaps,
                       codexRetention,
@@ -1002,6 +1005,7 @@ object Serving:
                           (
                             mcpLimits,
                             agentStateLimits,
+                            approvalSettings,
                             agentGeneration,
                             toolResultCaps,
                             codexRetention,
@@ -1817,6 +1821,9 @@ object Serving:
                                 Carried.Site(clock, Ids(clock, SecureRandom()), origin.id)
                               ),
                               agentStates = AgentStateService(transactor, PostgresAgentStateRepository(), clock),
+                              approvals = ApprovalService(transactor, transactor, PostgresApprovalRepository(), clock),
+                              approvalProposals = StoredProposals(),
+                              approvalSettings = approvalSettings,
                               agentStateLimits = agentStateLimits,
                               agentGeneration = agentGeneration,
                               agentHomes = agentRuntimes.orElse(dataHome / Key("agents")),

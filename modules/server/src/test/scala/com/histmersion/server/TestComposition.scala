@@ -4,6 +4,7 @@ package server
 import api.catalogue.periods.PeriodsOperations
 import api.kernel.BuildId
 import api.settings.instance.{About, Info}
+import config.automation.ApprovalConfig
 import config.catalogue.{EventsConfig, MapTilesConfig, PlacesConfig}
 import config.data.{BundlesConfig, DataConfig, HistoryConfig, LintConfig, MergeConfig, StorageBudgetsConfig}
 import config.library.{CandidateSweepConfig, DiscoveryConfig, IngestConfig, LibraryConfig}
@@ -22,6 +23,7 @@ import config.settings.{LayeredSettings, Layers, ReferenceConf, Ui}
 import config.storage.StorageConfig
 import domain.automation.agents.{AgentStateService, RunSupervisor, RunTokens, Scratch, ToolResultCap}
 import domain.automation.agents.generation.AgentGeneration
+import domain.automation.approvals.{ApprovalService, StoredProposals}
 import domain.automation.goals.{GoalRecordService, GoalService}
 import domain.automation.subjects.{SubjectService, SubjectState}
 import domain.automation.worklists.QueueService
@@ -825,6 +827,13 @@ final case class TestComposition(
       goals = goals,
       goalRecords = goalRecords,
       agentStates = agentStates,
+      approvals = ApprovalService.InMemory(transactions, transactions.cell(Vector.empty), TestComposition.clock),
+      approvalProposals = StoredProposals(),
+      approvalSettings = Live.fixed(
+        ApprovalConfig
+          .read(layers.resolved.withFallback(ConfigFactory.parseString(LibraryOracleServer.bundled)).resolve())
+          .fold(problem => throw AssertionError(problem.toString), _.settings)
+      ),
       agentStateLimits = Live.fixed(agentStateLimits),
       agentGeneration = Live.fixed(agentGeneration),
       agentHomes = agentHomes,
