@@ -1,0 +1,80 @@
+package com.histmersion
+package domain.automation.agents
+
+import domain.kernel.creator.Creator
+import domain.kernel.database.{ReadTx, Transactor, WriteTx}
+import domain.kernel.entity.Id
+import domain.kernel.problem.{Outcome, Problem, Problems}
+import util.database.SharedState
+import util.jobs.RunJobs
+import util.nonempty.NonEmptyVector
+
+trait StepJournal:
+  def attempts(run: Id[RunJobs.Row]): Either[Problems, Vector[StepAttempt]]
+  def record(lease: Lease, attempt: StepAttempt)(using Creator): Either[Problems, StepAttempt]
+
+object StepJournal:
+  trait Repository:
+    def attempts(run: Id[RunJobs.Row])(using ReadTx): Either[Problems, Vector[StepAttempt]]
+    def record(attempt: StepAttempt)(using WriteTx): Either[Problems, StepAttempt]
+
+  enum Refused extends Problem derives CanEqual:
+    case NotRunning(run: Id[RunJobs.Row])
+    case Concurrent(run: Id[RunJobs.Row], seq: Checkpoint.Seq)
+    case Unfinished(run: Id[RunJobs.Row], seq: Checkpoint.Seq)
+    case RepeatedMessage(run: Id[RunJobs.Row], seq: Checkpoint.Seq)
+
+    def outcome: Outcome = Outcome.Conflict
+
+  def apply(transactor: Transactor, repository: Repository, runs: RunService): StepJournal =
+    Implementation(transactor, repository, runs)
+
+  final private class Implementation(
+      transactor: Transactor,
+      repository: Repository,
+      runs: RunService
+  ) extends StepJournal:
+    def attempts(run: Id[RunJobs.Row]): Either[Problems, Vector[StepAttempt]] =
+      transactor.read(repository.attempts(run))
+
+    def record(lease: Lease, attempt: StepAttempt)(using Creator): Either[Problems, StepAttempt] =
+      runs.publishing(lease, attempt.run) { run =>
+        for
+          before <- attempts(attempt.run)
+          _ <- checked(run, before, attempt)
+          written <- transactor.write(repository.record(StepAttempt.orderedTrace(attempt)))
+        yield written
+      }
+
+  final class InMemory(state: SharedState[Vector[StepAttempt]], runs: RunService) extends StepJournal:
+    def attempts(run: Id[RunJobs.Row]): Either[Problems, Vector[StepAttempt]] =
+      Right(StepAttempt.ordered(state.get().filter(_.run == run)))
+
+    def record(lease: Lease, attempt: StepAttempt)(using Creator): Either[Problems, StepAttempt] =
+      runs.publishing(lease, attempt.run) { run =>
+        for
+          before <- attempts(attempt.run)
+          _ <- checked(run, before, attempt)
+        yield
+          val ordered = StepAttempt.orderedTrace(attempt)
+          val _ = state.updateAndGet(_ :+ ordered)
+          ordered
+      }
+
+  private def checked(
+      run: RunService.Record,
+      before: Vector[StepAttempt],
+      attempt: StepAttempt
+  ): Either[Problems, Unit] =
+    val same = before.filter(_.checkpoint.seq == attempt.checkpoint.seq)
+    val next = StepState.Attempt.next(same.map(_.attempt).maxOption.getOrElse(StepState.Attempt.none))
+    val refusal =
+      if run.state != RunState.Running then Some(Refused.NotRunning(attempt.run))
+      else if attempt.checkpoint.state == StepState.Pending then
+        Some(Refused.Unfinished(attempt.run, attempt.checkpoint.seq))
+      else if attempt.trace.map(_.n).distinct.size != attempt.trace.size then
+        Some(Refused.RepeatedMessage(attempt.run, attempt.checkpoint.seq))
+      else if attempt.attempt != next || same.exists(_.checkpoint.state == StepState.Done) then
+        Some(Refused.Concurrent(attempt.run, attempt.checkpoint.seq))
+      else None
+    refusal.toLeft(()).left.map(NonEmptyVector.one(_))
