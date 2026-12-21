@@ -6,12 +6,17 @@ import domain.kernel.creator.Creator
 import domain.kernel.entity.IdSource
 import domain.kernel.principal.{Principal, User}
 import domain.kernel.problem.Problems
+import kernel.boundary.config.NewtypeConfig.given
 import kernel.boundary.text.Show.shown
 import util.jobs.RunJobs
 import util.runtime.Scope
 
 import hearth.kindlings.optics.syntax.*
+import hearth.kindlings.sconfigderivation.ConfigReader
 import munit.FunSuite
+import org.ekrich.config.ConfigFactory
+
+import java.time.Duration
 
 import scala.annotation.tailrec
 
@@ -71,6 +76,72 @@ abstract class RunServiceContract extends FunSuite:
           if result.isLeft then assertEquals(runs.found(current.row.id), Right(current))
         }
       }
+    }
+
+  test("the adopted specification and supervision columns survive lifecycle changes independently"):
+    withRuns { (runs, leases, clock) =>
+      val lease = held(leases)
+      val parent = value(runs.start(lease, request))
+      val specification = RunJobs.Specification(
+        version = Some(RunJobs.Version(17)),
+        targetKind = Some(RunJobs.TargetKind("article")),
+        citekey = Some(RunJobs.Citekey("Zé😀")),
+        model = Some(RunJobs.Model("provider:configured")),
+        budgetUsd = Some(
+          ConfigReader[RunJobs.BudgetUsd]
+            .from(ConfigFactory.parseString("amount = 12.345678").getValue("amount"))
+            .fold(reason => fail(reason.toString), identity)
+        ),
+        budgetTokens = Some(RunJobs.BudgetTokens(7654321L)),
+        acquireItem = Some(RunJobs.AcquireItem(43)),
+        goal = Some(RunJobs.Goal("topic")),
+        parent = Some(parent.row.id),
+        origin = Some(RunJobs.Origin("run")),
+        manager = Some(RunJobs.Manager("fixture-manager")),
+        managerItem = Some(RunJobs.ManagerItem(79L))
+      )
+      val queued = value(runs.start(lease, request.modify(_.specification).setTo(specification)))
+      val _ = value(runs.transition(lease, queued.row.id, expected = RunState.Queued, to = RunState.Running))
+      clock.advance(1L)
+      val stamp = RunJobs.Stamp.now(clock)
+      val observation = RunJobs.Observed(
+        progress = Some(RunJobs.Progress("model step 4")),
+        error = None,
+        warnings = Vector(RunJobs.Warning("first: Zé😀"), RunJobs.Warning("second")),
+        result = Some(RunJobs.Document("{\"result\": true}")),
+        resumeAt = Some(RunJobs.Stamp.after(stamp, Duration.ofMinutes(5))),
+        heartbeat = Some(stamp)
+      )
+      val noted = value(runs.observed(lease, queued.row.id)(_ => observation))
+      assertEquals(noted.row.specification, specification)
+      assertEquals(noted.row.observed, observation)
+      val paused = value(runs.transition(lease, queued.row.id, expected = RunState.Running, to = RunState.Paused))
+      val resumed = value(runs.transition(lease, queued.row.id, expected = RunState.Paused, to = RunState.Queued))
+      assertEquals(paused.row.specification, specification)
+      assertEquals(paused.row.observed, observation)
+      assertEquals(resumed.row.specification, specification)
+      assertEquals(resumed.row.observed, observation)
+      assertEquals(runs.found(queued.row.id), Right(resumed))
+      clock.advance(31L)
+      assert(runs.observed(lease, queued.row.id)(_.modify(_.progress).setTo(None)).isLeft)
+      assertEquals(runs.found(queued.row.id), Right(resumed))
+    }
+
+  test("concurrent supervision notes retain both warnings under the lease fence"):
+    withRuns { (runs, leases, _) =>
+      val lease = held(leases)
+      val run = value(runs.start(lease, request))
+      val _ = Scope.supervised {
+        Vector(RunJobs.Warning("one"), RunJobs.Warning("two"))
+          .map { warning =>
+            Scope.fork(runs.observed(lease, run.row.id)(_.modify(_.warnings).using(_ :+ warning)))
+          }
+          .map(fork => value(fork.join()))
+      }
+      assertEquals(
+        value(runs.found(run.row.id)).row.observed.warnings.toSet,
+        Set(RunJobs.Warning("one"), RunJobs.Warning("two"))
+      )
     }
 
   test("the authenticated starter survives reconciliation independently of the run's creator"):

@@ -4,11 +4,13 @@ package util.jobs.stored
 import domain.kernel.entity.Id
 import domain.kernel.principal.Principal
 import kernel.boundary.db.NewtypeDb.given
+import kernel.boundary.db.TextArrayDb.given
 import util.database.Schema
 import util.database.stored.StoredCreator
 import util.jobs.RunJobs
 
 import com.augustnagro.magnum.DbCodec
+import io.scalaland.chimney.dsl.*
 
 final private[jobs] case class RunJobRow(
     id: Id[RunJobs.Row],
@@ -20,7 +22,25 @@ final private[jobs] case class RunJobRow(
     creator: String,
     created: RunJobs.Stamp,
     updated: RunJobs.Stamp,
-    starter: Option[StoredStarter.Document]
+    starter: Option[StoredStarter.Document],
+    version: Option[RunJobs.Version],
+    targetKind: Option[RunJobs.TargetKind],
+    citekey: Option[RunJobs.Citekey],
+    model: Option[RunJobs.Model],
+    budgetUsd: Option[RunJobs.BudgetUsd],
+    budgetTokens: Option[RunJobs.BudgetTokens],
+    acquireItem: Option[RunJobs.AcquireItem],
+    goal: Option[RunJobs.Goal],
+    parent: Option[Id[RunJobs.Row]],
+    origin: Option[RunJobs.Origin],
+    manager: Option[RunJobs.Manager],
+    managerItem: Option[RunJobs.ManagerItem],
+    progress: Option[RunJobs.Progress],
+    error: Option[RunJobs.Entries],
+    warnings: Vector[RunJobs.Warning],
+    result: Option[RunJobs.Document],
+    resumeAt: Option[RunJobs.Stamp],
+    heartbeat: Option[RunJobs.Stamp]
 ) derives DbCodec:
   def decoded: Either[Schema.Column, RunJobs.Row] =
     for
@@ -28,6 +48,11 @@ final private[jobs] case class RunJobRow(
       identity <- starter
         .fold[Option[Option[Principal]]](Some(None))(document => StoredStarter.Document.read(document).map(Some(_)))
         .toRight(Schema.Column("detail"))
+      _ <- Either.cond(
+        error.forall(document => StoredEntry.entries(RunJobs.Entries.text(document)).isDefined),
+        (),
+        Schema.Column("error")
+      )
     yield RunJobs.Row(
       id,
       status,
@@ -38,5 +63,7 @@ final private[jobs] case class RunJobRow(
       by,
       created = created,
       updated = updated,
-      starter = identity
+      starter = identity,
+      specification = this.transformInto[RunJobs.Specification],
+      observed = this.transformInto[RunJobs.Observed]
     )

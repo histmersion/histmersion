@@ -14,7 +14,7 @@ import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
 import io.github.iltotore.iron.constraint.numeric.Greater
 
-import java.time.{Clock, Instant}
+import java.time.{Clock, Duration, Instant}
 import java.time.temporal.ChronoUnit
 
 trait RunJobs:
@@ -45,8 +45,84 @@ object RunJobs:
       creator: Creator,
       created: Stamp,
       updated: Stamp,
-      starter: Option[Principal] = None
+      starter: Option[Principal] = None,
+      specification: Specification = Specification.empty,
+      observed: Observed = Observed.empty
   ) derives CanEqual
+
+  final case class Specification(
+      version: Option[Version],
+      targetKind: Option[TargetKind],
+      citekey: Option[Citekey],
+      model: Option[Model],
+      budgetUsd: Option[BudgetUsd],
+      budgetTokens: Option[BudgetTokens],
+      acquireItem: Option[AcquireItem],
+      goal: Option[Goal],
+      parent: Option[Id[Row]],
+      origin: Option[Origin],
+      manager: Option[Manager],
+      managerItem: Option[ManagerItem]
+  ) derives CanEqual
+
+  object Specification:
+    def empty: Specification = Specification(None, None, None, None, None, None, None, None, None, None, None, None)
+
+  final case class Observed(
+      progress: Option[Progress],
+      error: Option[Entries],
+      warnings: Vector[Warning],
+      result: Option[Document],
+      resumeAt: Option[Stamp],
+      heartbeat: Option[Stamp]
+  ) derives CanEqual
+
+  object Observed:
+    def empty: Observed =
+      Observed(progress = None, error = None, Vector.empty, result = None, resumeAt = None, heartbeat = None)
+
+  type Version = Version.T
+  object Version extends Newtype[Int, Pure]
+
+  type TargetKind = TargetKind.T
+  object TargetKind extends Newtype[String, Pure]
+
+  type Citekey = Citekey.T
+  object Citekey extends Newtype[String, Pure]
+
+  type Model = Model.T
+  object Model extends Newtype[String, Pure]
+
+  type BudgetUsd = BudgetUsd.T
+  object BudgetUsd extends Newtype[BigDecimal, Pure]
+
+  type BudgetTokens = BudgetTokens.T
+  object BudgetTokens extends Newtype[Long, Pure]
+
+  type AcquireItem = AcquireItem.T
+  object AcquireItem extends Newtype[Int, Pure]
+
+  type Goal = Goal.T
+  object Goal extends Newtype[String, Pure]
+
+  type Origin = Origin.T
+  object Origin extends Newtype[String, Pure]
+
+  type Manager = Manager.T
+  object Manager extends Newtype[String, Pure]
+
+  type ManagerItem = ManagerItem.T
+  object ManagerItem extends Newtype[Long, Pure]
+
+  type Progress = Progress.T
+  object Progress extends Newtype[String, Pure]
+
+  type Entries = Entries.T
+  object Entries extends Newtype[String, Pure]:
+    private[jobs] def text(entries: Entries): String = unwrap(entries)
+
+  type Warning = Warning.T
+  object Warning extends Newtype[String, Pure]
 
   type Status = Status.T
   object Status extends Newtype[String, Pure]
@@ -63,6 +139,8 @@ object RunJobs:
   type Stamp = Stamp.T
   object Stamp extends Newtype[Instant, Pure]:
     def now(clock: Clock): Stamp = carry(clock.instant().truncatedTo(ChronoUnit.MICROS))
+    def after(stamp: Stamp, period: Duration): Stamp = carry(unwrap(stamp).plus(period))
+    def elapsed(since: Stamp, now: Stamp): Duration = Duration.between(unwrap(since), unwrap(now))
     given Ordering[Stamp] = Ordering.by(unwrap)
 
   enum Dry derives CanEqual:
@@ -127,7 +205,17 @@ object RunJobs:
         case None                                        => Left(NonEmptyVector.one(Refused.Missing(row.id)))
         case Some(current) if current.status != expected => Left(NonEmptyVector.one(Refused.Concurrent(row.id)))
         case Some(current)                               =>
-          val kept = current.modify(_.status).setTo(row.status).modify(_.updated).setTo(row.updated)
+          val kept = current
+            .modify(_.status)
+            .setTo(row.status)
+            .modify(_.updated)
+            .setTo(row.updated)
+            .modify(_.starter)
+            .setTo(row.starter)
+            .modify(_.specification)
+            .setTo(row.specification)
+            .modify(_.observed)
+            .setTo(row.observed)
           val _ = state.updateAndGet(_.updated(row.id, kept))
           Right(kept)
     }
