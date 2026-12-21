@@ -73,7 +73,9 @@ final class DurableSupervisor(
       def current: Lease.Ttl = settings.current.ttl
     val grace = new Live[Lease.Keeper.Grace]:
       def current: Lease.Keeper.Grace = settings.current.grace
-    val worker = DurableWorker(engine, summon[Scope], held, tokens, reporter, grace, settings.current.width)
+    val width = new Live[Engine.Width]:
+      def current: Engine.Width = settings.current.width
+    val worker = DurableWorker(engine, summon[Scope], held, tokens, reporter, grace, width)
     val keeper = Lease.Keeper(leases, owners.fresh, ttl, grace, worker, SharedState(None))
     phase.set(Phase.Running)
     try

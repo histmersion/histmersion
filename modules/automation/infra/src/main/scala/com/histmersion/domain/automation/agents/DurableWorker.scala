@@ -19,7 +19,7 @@ final class DurableWorker(
     tokens: RunToken.Revocation,
     reporter: DurableWorker.Reporter,
     stoppingGrace: Live[Lease.Keeper.Grace],
-    width: Engine.Width = Engine.Width.one
+    width: Live[Engine.Width] = Live.fixed(Engine.Width.one)
 )(using Creator)
     extends Lease.Keeper.Owned:
   private val serial = Serial()
@@ -69,10 +69,11 @@ final class DurableWorker(
           false
     }
     active.set(remaining)
-    val available = Engine.Width.available(width, remaining)
+    val capacity = width.current
+    val available = Engine.Width.available(capacity, remaining)
     if available > 0 then
       held.get().foreach { lease =>
-        engine.pending(RunJobs.Limit.lift.rewrapped(width)) match
+        engine.pending(RunJobs.Limit.lift.rewrapped(capacity)) match
           case Left(problems) => reporter.report(problems)
           case Right(pending) =>
             pending
