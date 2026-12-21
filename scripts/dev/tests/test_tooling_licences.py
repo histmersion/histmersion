@@ -52,6 +52,24 @@ class ClassifyTest(unittest.TestCase):
 
 
 class SbtTest(unittest.TestCase):
+    def test_timestamped_snapshot_uses_resolved_pom_and_declared_version(self):
+        entry = ("${CSR_CACHE}/https/central.sonatype.com/repository/maven-snapshots/org/x/a/"
+                 "1-SNAPSHOT/a-1-20261219.161940-2.jar>sha256-abcd/123")
+        self.assertEqual(T.maven_artifact(entry), (("org.x", "a", "1-SNAPSHOT"),
+                         "https/central.sonatype.com/repository/maven-snapshots", "a-1-20261219.161940-2.pom"))
+        with tempfile.TemporaryDirectory() as directory:
+            pom = Path(directory) / "https/central.sonatype.com/repository/maven-snapshots/org/x/a/1-SNAPSHOT/a-1-20261219.161940-2.pom"
+            pom.parent.mkdir(parents=True)
+            pom.write_text("<project><licenses><license><name>MIT</name></license></licenses></project>")
+            with patch.object(T, "coursier_cache", return_value=directory), patch.object(T.urllib.request, "urlopen") as network:
+                self.assertEqual(T.jvm_rows([entry, entry]), [("org.x:a", "1-SNAPSHOT", "MIT", "compatible")])
+                network.assert_not_called()
+
+    def test_unrecognized_external_jar_refuses_instead_of_omitting_a_dependency(self):
+        with tempfile.TemporaryDirectory() as directory, patch.object(T, "coursier_cache", return_value=directory):
+            with self.assertRaises(ValueError):
+                T.jvm_rows(["${CSR_CACHE}/new-repository/org/x/1/x-1.jar"])
+
     def test_sbt_two_digest_suffix_is_not_part_of_the_maven_coordinate(self):
         self.assertEqual(T.maven_coords("${CSR_CACHE}/maven2/org/x/a/1/a-1.jar>sha256-abcd/123"),
                          ("org.x", "a", "1"))
