@@ -58,7 +58,7 @@ final class StreamedSuite extends FunSuite:
       summon[Files].directory(Key.Root)(work)
     } match
       case Right(Right(answer)) => answer
-      case _                    => fail("no scratch directory")
+      case other                => fail("no scratch directory", clues(other))
 
   private def streamed[S](launched: Streamed.Launch, watch: Streamed.Watch[S]^)(using
       Directory^
