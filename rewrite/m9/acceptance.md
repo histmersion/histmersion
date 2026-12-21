@@ -25,7 +25,7 @@ Required CI means the checks required on `next`, not a successful documentation 
 | **S4** | HTTP AI plugins and host | met on `m9-s4c` for S4's share (§11, §11.1, §11.2), pending landing and required CI. Done: SPI generation 21, guarded host calls, the three HTTP plugins, the client port, the bounded loop and the guarded adapter. All 46 of 46 recorded requests are equal, and every outcome line but twelve worded failures (§6). Also done: the `hello-ai` third-party provider through the real factory, and the rollback, reload, credential and leak checks. Still with other slices: S6/S7 (chains and runs call the clients) and S9–S11 (answer schemas, `PluginAiRunSuite`) | Guarded generation calls, HTTP/testkit/third-party provider traces and native registration |
 | **S5** | CLI runtime plugins | S5's own share met on `m9-s5d` (§12, §12.1, §12.2): the three real plugins, the commands grant, the streamed process, the step adapter with its JVM smoke, the host's Codex home lock and retention, and the one strict-schema transform in plugin-api. Left to later slices: `ProbeRetrySuite`'s two claude-code blocks (S6 probe, S7 retries), the native smoke of a step (no surface runs a step before S7) | Three real plugins; fake executable streams/homes/tools/limits/cancel; native smoke |
 | **S6** | Models, allowances and plan pools | S6's own share met on `m9-s6e` (§13–§13.4): the verified admission, the concurrent gate, windows, limits, allowances, prices and the chain's choice with their laws; the model settings twins and readers; the gate around one turn with its bound; the caps each call claims (plan models exempt), every client wrapped and the spends read back at start; plan pools, readings, floors, holds, the refusal, single-flight refresh on fake clocks, the pick; the pools read through the runtime plugins (SPI generation 22); the surface, `agent doctor` and `agent probe` on REST, MCP and CLI. Left to later slices: the quota guard `POST /api/agents/quota/claude` (S7, with the run-token route; coordinator's decision 2026-12-20), the whole-run blocks of `ModelChainRunSuite`, `PlanQuotaRunSuite` and `PlanRefreshRunSuite` (S9, §2.1), the oracle credit of `ProbeRetrySuite`'s two S6 blocks (ported as tests; the ledger credits run blocks only through the run replay), native items CI-proved | Q2; chain/price/window/floor/refresh contracts, atomic admission and cache-off proofs |
-| **S7** | Runs, steps and leases | in progress: first part on `m9-s7` (§14); continuation on `m9-s7b` is blocked (§14.1): run/step/keeper foundations and scoped cancellation, with model laws, are present; durable row derivation fails in upstream Magnum under separation checking, so no additional slice acceptance is claimed | Q3/Q5; lifecycle proof, durable replay/dry-run/restore/watchdog/concurrent lease contracts; S5's native smoke: a native server runs one scripted command-line step through the run operation (§12.2); the Codex home's retention pass moves off the step's thread into a supervised background job, so a step's answer is not delayed by the vacuum |
+| **S7** | Runs, steps and leases | in progress: first part on `m9-s7` (§14); continuation on `m9-s7b` (§14.1–§14.3): durable tuple projections now compile with separation checking enabled; production execution and its remaining acceptance evidence are unfinished, so no additional slice acceptance is claimed | Q3/Q5; lifecycle proof, durable replay/dry-run/restore/watchdog/concurrent lease contracts; S5's native smoke: a native server runs one scripted command-line step through the run operation (§12.2); the Codex home's retention pass moves off the step's thread into a supervised background job, so a step's answer is not delayed by the vacuum |
 | **S8** | Approvals | notYet | Q7; one claim/effect, blocking continuation, manual policy, crash/race/rollback and lifecycle proof |
 | **S9** | Library workflows and goal planning | notYet | Actual source/acquisition/goal writes, verified quotes, dry runs and plan effects |
 | **S10** | Research workflows | notYet | All review/compile/filter/proposal cases, M5 fixer validation and owner rows |
@@ -1495,3 +1495,30 @@ Verification for this investigation, without oracle or contract updates:
 | `architecture/testOnly *` | exited 1 on the cached automation-infra compilation failure, replaying both E007 diagnostics for each row; no architecture suite executed |
 | existing verified dependencies during that rebuild | automation 493, util-jobs 213, util-data 329, kernel 150 conditions valid; no runtime suite executed |
 | format check under JDK 24 | passed, including the deliberate parse-error canary; the first attempt under JDK 22 was interrupted after a formatter dependency raised `UnsupportedClassVersionError` (class version 67 versus supported 66) |
+
+### 14.3 S7 tuple projections (branch `m9-s7b`, 2026-12-21)
+
+The owner's continuation instruction adopts library-infra's tuple precedent and supersedes §14.2's
+upstream-only disposition for these two rows. Neither row derives `DbCodec`; every tuple group has at
+most four elements. Each SELECT projection has one column fragment, preserving the database's column
+order and the twin's `(seq, attempt, message number)` ordering. Writes bind typed fields, as the library
+repository does. No enforcement code, checker setting, schema, native build or recorded answer changed.
+
+Chimney 2.1.2 cannot derive the nested-tuple-to-flat-product transformation. The standalone nine-field
+probe reports `source ... is of arity 3, while target type Row is of arity 9`. Both conversions therefore
+follow library-infra's explicit `fromTuple` assignments, as authorized. The decision is recorded in
+[ADR 0075](../../docs/adr/0075-decode-agent-attempts-through-magnum-tuples.md).
+
+The adopted `agent_steps.error` projection reads the array of problem entries from V110, rather than a
+plain string. Its derived shape lives in `domain.automation.stored`, the area's existing permitted
+derivation scope. New validation words are encoded as `Stored.Unrecognised`; former entries retain all
+their text in order. Malformed entries, an empty array and plain text are refused without fallback.
+
+| part | evidence on this working tree |
+|---|---|
+| tuple decoding and canonical error storage | `automation-infra/compile` passed with separation checking enabled; `FailureSuite` 3 passed; twin verification follows |
+
+The first build exposed a public primitive parameter in the unfinished message-number helper; it is now
+package-private. A subsequent build caught the error codec's incorrect derivation package and a 5-second
+Kindlings timeout in the unchanged `GoalLine`; after correcting the package, infrastructure compilation
+passed without changing the timeout. No S7 acceptance or frozen run section is credited by this part.

@@ -9,9 +9,10 @@ import domain.automation.agents.{
   RunState,
   StepAttempt,
   StepJournal,
-  StepState
+  StepState,
+  ToolName
 }
-import domain.automation.models.{Price, Usage}
+import domain.automation.models.{ModelRef, Price, Usage}
 import domain.kernel.creator.Creator
 import domain.kernel.problem.Problems
 import util.jobs.RunJobs
@@ -95,6 +96,73 @@ abstract class StepJournalContract extends FunSuite:
       assertEquals(journal.record(lease, retried), Right(retried))
       assert(journal.record(lease, done.modify(_.attempt).setTo(StepState.Attempt(3))).isLeft)
       assertEquals(journal.attempts(run.row.id), Right(Vector(failed, retried)))
+    }
+
+  test("every attempt column and nullable trace column retains its position"):
+    withJournal { (runs, leases, journal, clock) =>
+      val (lease, run) = started(runs, leases)
+      val base = attempt(run, clock)
+      clock.advance(1L)
+      val usage = Usage(
+        input = Usage.Tokens(101L),
+        output = Usage.Tokens(17L),
+        cacheRead = Usage.Tokens(23L),
+        cacheWrite = Usage.Tokens(31L),
+        reasoning = Usage.Tokens.none
+      )
+      val price = value(Price.Spec("fixture=2/3/5/7").prices).values.head
+      val record = base
+        .modify(_.kind)
+        .setTo(StepAttempt.Kind.Model)
+        .modify(_.checkpoint.state)
+        .setTo(StepState.Failed)
+        .modify(_.model)
+        .setTo(Some(ModelRef.Wire("configured")))
+        .modify(_.actualModel)
+        .setTo(Some(ModelRef.Wire("served")))
+        .modify(_.usage)
+        .setTo(usage)
+        .modify(_.cost)
+        .setTo(price.cost(usage))
+        .modify(_.error)
+        .setTo(Some(StepAttempt.Error("decode: $.answer")))
+        .modify(_.finished)
+        .setTo(RunJobs.Stamp.now(clock))
+        .modify(_.wouldWrite)
+        .setTo(Some(Checkpoint.Output("{\"change\": true}")))
+        .modify(_.firstCallTokens)
+        .setTo(Some(Usage.Tokens(43L)))
+        .modify(_.turns)
+        .setTo(Some(StepAttempt.Turns(3)))
+        .modify(_.trace)
+        .setTo(
+          Vector(
+            StepAttempt.Message(
+              StepAttempt.Message.Number(2),
+              StepAttempt.Message.Role("tool"),
+              content = None,
+              tool = Some(ToolName("library_get")),
+              input = Some(StepAttempt.Message.Text("{\"id\":\"Aé😀\"}")),
+              result = Some(StepAttempt.Message.Text("found")),
+              latency = Some(StepAttempt.Message.Latency(47))
+            ),
+            base.trace.head
+          )
+        )
+      val ordered = StepAttempt.orderedTrace(record)
+      assertEquals(journal.record(lease, record), Right(ordered))
+      assertEquals(journal.attempts(run.row.id), Right(Vector(ordered)))
+    }
+
+  test("attempts and trace messages use the same total order on both twins"):
+    withJournal { (runs, leases, journal, clock) =>
+      val (lease, run) = started(runs, leases)
+      val base = attempt(run, clock)
+      val inserted = Vector(Checkpoint.Seq(3), Checkpoint.Seq.first, Checkpoint.Seq(2)).map { seq =>
+        val record = base.modify(_.checkpoint.seq).setTo(seq)
+        value(journal.record(lease, record))
+      }
+      assertEquals(journal.attempts(run.row.id), Right(StepAttempt.ordered(inserted)))
     }
 
   test("law: two concurrent publications of an attempt leave one complete trace"):
