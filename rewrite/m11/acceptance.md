@@ -11,7 +11,7 @@ not proof that an installed next bundle works.
 |---|---|---|
 | S0 plan and audit | met | source audit and complete inventory mapping below; no runtime parity claimed |
 | S1 native payload stage | met locally; verification recorded in §3 | CI executes the suite after the coordinator lands the separate workflow commit |
-| S2 native images/metadata/Sloth | notYet; native evidence **CI-proved** only | exact-head native job URLs, image identities, generated metadata, Sloth verification and self-check output |
+| S2 native images/metadata/Sloth | JVM mechanics implemented; evidence in §8; native acceptance pending | native evidence comes from next's exact-head CI `native` job after the coordinator pushes this branch; record its URL, image identities and both self-check outputs; final M9 reachability remains pending |
 | S3 kit/relink/JVM | notYet; native relink evidence **CI-proved** only | ordered portable kit, checksums/manifest, fake failure matrix, JVM startup, CI native swap/rollback |
 | S4 Maven repository/templates | notYet | next API/sources/platform/testkit artifacts; every kind built/tested/published by template check |
 | S5 installers/signing/provenance | mechanics met locally; verification recorded in §7 | coordinator runs Linux CI and the guarded local macOS LaunchAgent rehearsal; full bundle integration follows S3/S4/S6 |
@@ -34,11 +34,11 @@ of S1 alone. Slices can start as listed in plan §2; final M9-dependent evidence
 
 | inventory row | owner | state and acceptance proof |
 |---|---|---|
-| both binaries from Runtime classpath; generated per-module reachability metadata; no legacy split files | S2 | notYet; **CI-proved**: both application images, exact-head artifacts, tracing-agent/generated-metadata validation and legacy-file refusal |
+| both binaries from Runtime classpath; generated per-module reachability metadata; no legacy split files | S2 | JVM mechanics: retain Runtime jar exports, validate the four consolidated module files and their packaged bytes, refuse legacy files recursively; image and pinned-agent evidence recorded separately in §8 |
 | GraalVM CE 25.6, coordinated `.sdkmanrc`/URL/SHA-256 pins, full #120 validation | S2 | notYet; verify actual pinned JDK/release before CI build; #120 not closed by this plan |
-| Sloth pre-3.8 lazy vals, verified by `SlothVerify.java` | S2/S3 | notYet; patch/verification fixture failures, input+Sloth cache invalidation; image/relink execution **CI-proved** |
-| `--self-check`, JDK tzdb and resources | S2/S7 | notYet; **CI-proved** native checks including non-hour-offset zone and missing-resource refusal |
-| Netty unpooled/pure-Java NIO, main-thread eager config | S2 | notYet; startup/config thread and transport assertions, **CI-proved** image startup |
+| Sloth pre-3.8 lazy vals, verified by `SlothVerify.java` | S2/S3 | JVM cache, patch/verification failure and source/order laws in §8; image/relink execution **CI-proved** only |
+| `--self-check`, JDK tzdb and resources | S2/S7 | JVM startup checks include winter/summer and Kathmandu offsets, linked assets and every indexed migration; native checks remain **CI-proved** only (§8) |
+| Netty unpooled/pure-Java NIO, main-thread eager config | S2 | JVM guards and actual allocator/channel assertions in §8; image startup remains **CI-proved** only |
 
 ### 2.2 Bundle
 
@@ -598,3 +598,65 @@ The final enforcement-only commit **Assemble validated Linux bundles from CI art
 `.github/workflows/{next,bundle}.yml` and must land as the coordinator's separate PR. No `project/enforcement`,
 compiler plugin, canary, architecture suite or owner file changed. No additional enforcement edit or migration §6
 decision is required by S6. All lane commits are signed; the coordinator owns pushes and exact-head CI evidence.
+
+## 8. S2 evidence
+
+S2 retains the build's two Runtime jar command exports and implements preparation in `scripts/bundle/native.py`.
+It refuses legacy metadata recursively, duplicate module files, malformed documents and stale metadata bytes in
+Runtime jars. Sloth is mandatory; original jars and classpath order are preserved. The cache key includes input,
+Sloth, verifier and the ordered hierarchy digests. Cache hits are checked against output digests and verified again.
+Only verified outputs receive receipts and a prepared command. The builder checks those receipts before invoking
+native-image, including the digest of each image's consolidated tracing output passed to the builder.
+`SlothVerify.java` restores invalid rewrites, rechecks them, and fails on unresolved changed classes or
+a changed class inventory. ADR [0075](../../docs/adr/0075-prepare-verified-runtime-jars-for-ci-native-images.md)
+records the route and boundaries.
+
+Both application entry points guard configuration loading on the main platform thread. The server sets Netty's
+unpooled allocator before initialization and uses NIO; its self-check examines the actual allocator/channel classes,
+requires the web assets/build id and reads every indexed migration. Both self-checks resolve the JDK's winter and
+summer rules for Warsaw and New York and Kathmandu's +05:45 offset. CLI checks its reference configuration and wire
+records. The resource reader is storage's existing typed API, now public; it closes its stream and reports absence.
+The existing module edges suffice. No `project/enforcement/` file, architecture suite, compiler plugin or canary
+changed.
+
+| local JVM check | result |
+|---|---|
+| pinned GraalVM toolchain provision | downloaded macOS aarch64 JDK 25.0.5.1 (GraalVM 25.6.5.1); SHA-256 matched the existing pin; no pin change |
+| `native.py check` | passed: CLI, server, plugins-media and plugins-ai-http each own one consolidated file |
+| native mechanics suite (Python with pinned JVM fixtures) | 16 passed, 0 failed, 0 skipped; 164.167 s; includes the tracing-to-builder handoff and changed-metadata refusal; fake builders are orchestration evidence only |
+| runtime model suites including startup thread/tzdb | 49 passed in 9 suites, 0 failed, 0 ignored; sbt client initially started on Java 22 |
+| startup thread/tzdb suite on the pinned JVM | 2 passed, 0 failed, 0 ignored; JUnit records JDK 25.0.5.1 |
+| `bash scripts/enforcement/format-check.sh` | passed with Java 25; invalid-source canary failed as required; all 3,244 sources formatted/parseable |
+| workflow lint / diff whitespace / mechanics secret scan | `actionlint`, `git diff --check` and gitleaks passed |
+| import-conventions audit | passed: 10 changed Scala files inspected, 0 require package/import changes; the original sandboxed invocation passed on retry after an initial BSP startup timeout |
+| documentation targets | passed: all 6 relative links and repository-file macro targets resolve |
+| CLI compile and self-check suite on the pinned JVM | passed: 2 tests, 0 failed, 0 ignored |
+| server compile and self-check suite on the pinned JVM | passed: 5 tests, 0 failed, 0 ignored |
+| storage resource suite on the pinned JVM | passed: 2 tests, 0 failed, 0 ignored |
+| `architecture/testOnly *` on the pinned JVM | passed: 26 tests in 13 suites, 0 failed, 0 ignored; 104 s including dependency test compilation |
+| pinned Sloth assembly and real Runtime jar preparation | built Sloth `ed68a4abad1f5c098a7ff48a30c273b8791e5a69` on JDK 25.0.5.1; verified all 81 CLI and 249 server jars; 0 restored classes |
+| real Sloth cache reuse | both classpaths reused cached output and verified it again; neither cache run invoked the patcher |
+| tracing-agent runs over original and Sloth-patched Runtime jars | both JVM entry points passed `--self-check` on both classpaths; one consolidated output per run; no database or server required |
+| per-module metadata regeneration | committed the pinned-agent merged output from the patched JVM checks: CLI 728 reflection records/8 resource records; server 356/49; no local paths in either document |
+| regenerated metadata diff and Runtime packaging | all prior registrations retained, with additions and agent ordering; adds JDK timezone-provider discovery and V117's indexed migration resource; refreshed Runtime jars match the source metadata bytes for both applications |
+| native images and binary self-checks | not built locally; evidence must come from CI as specified below |
+
+The initial server test compile reported `E007: Found: Null; Required: java.io.InputStream` in a classloader
+fixture. The fixture now declares the JDK's nullable return type, `InputStream | Null`; all targeted application,
+resource and architecture checks above reran successfully on the pinned JVM. No suppression or rule edit was used.
+
+The separate final workflow commit changes only the `native` job in `.github/workflows/next.yml`. After the
+coordinator pushes this branch and opens its PR, that job must select the exact branch head, provision 8 GB of swap
+before JVM compilation, build the pinned Sloth assembly, run the mechanics suite, prepare and verify both Runtime
+jar classpaths, then trace both JVM self-checks on those patched classpaths. A second preparation uses and verifies
+the cache and attaches the tracing output: the patched server trace registered `moduload.Priority$`, which the
+unpatched trace had not registered. The job then builds `histmersion` and `histmersion-server` sequentially and runs
+each binary's `--self-check`. The uploaded
+`native-linux-x64-<head>` artifact contains the two executable images in a tar archive, consolidated tracing output
+and per-image evidence JSON with head, binary SHA-256, ordered Sloth input/output identities and self-check output.
+
+Native evidence is **pending** until the coordinator records the exact head, `native` job URL, artifact identity
+and both binary digests/output here. No local image build or branch push was performed. A green JVM run or a fake
+builder does not satisfy this native acceptance. Self-check tracing covers startup; M9's final application closure,
+full #120 validation and S7's installed smoke remain pending. No new owner decision or migration §6 difference is
+proposed by these mechanics.
