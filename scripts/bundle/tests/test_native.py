@@ -174,6 +174,24 @@ public class Sloth {
         self.assertEqual([NATIVE.digest(p) for p in copies], [NATIVE.digest(second), NATIVE.digest(self.original)])
         self.assertNotEqual(copies[0], copies[1])
 
+    def test_preparation_feeds_tracing_output_to_the_builder_and_checks_its_digest(self):
+        self.setup_prepare()
+        traced = self.root / "trace"
+        traced.mkdir()
+        metadata = traced / "reachability-metadata.json"
+        metadata.write_text('{"resources": [{"glob": "bundled"}]}')
+        with patch.dict(os.environ, {"SLOTH_CALLS": str(self.calls)}), contextlib.redirect_stdout(io.StringIO()):
+            prepared = NATIVE.prepare(self.root, self.exported, self.sloth, traced)
+        self.assertIn(f"-H:ConfigurationFileDirectories={traced}", prepared.read_text().splitlines())
+        metadata.write_text('{"resources": []}')
+        with patch.dict(os.environ, {"GITHUB_ACTIONS": "true"}), patch.object(NATIVE.subprocess, "run") as run:
+            with self.assertRaisesRegex(ValueError, "metadata no longer matches"):
+                NATIVE.build(prepared)
+            run.assert_not_called()
+        (traced / "reflect-config.json").write_text("[]")
+        with self.assertRaisesRegex(ValueError, "only reachability-metadata.json"):
+            NATIVE.prepare(self.root, self.exported, self.sloth, traced)
+
     def test_patch_failure_publishes_neither_command_nor_cache_receipt(self):
         self.setup_prepare()
         self.exported.with_suffix(".prepared.command").write_text("stale")

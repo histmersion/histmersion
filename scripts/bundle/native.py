@@ -101,12 +101,19 @@ def verify(java, verifier, copies, originals):
                     *[str(p) for pair in zip(originals, copies) for p in pair]], check=True)
 
 
-def prepare(root, exported, sloth):
+def prepare(root, exported, sloth, traced=None):
     prepared = exported.with_suffix(".prepared.command")
     prepared.unlink(missing_ok=True)
     metadata(root)
     arguments, index, originals = command(exported)
     packaged_metadata(root, originals)
+    if traced is not None:
+        files = sorted(traced.rglob("*.json"))
+        if [p.relative_to(traced).as_posix() for p in files] != ["reachability-metadata.json"]:
+            raise ValueError("traced metadata must contain only reachability-metadata.json")
+        document = json.loads(files[0].read_text())
+        if not isinstance(document, dict) or not document:
+            raise ValueError("empty or invalid traced metadata")
     home = java_home(arguments)
     pinned(root, home)
     if not sloth.is_file():
@@ -145,8 +152,11 @@ def prepare(root, exported, sloth):
             published.append(destination)
             print(f"Sloth verified {source.name}: input={digest(source)} output={checksum} key={key}")
         arguments[index] = os.pathsep.join(map(str, published))
+        if traced is not None:
+            arguments.insert(1, f"-H:ConfigurationFileDirectories={traced.resolve()}")
         prepared.with_suffix(".json").write_text(json.dumps({
             "sloth": digest(sloth), "verifier": digest(verifier),
+            "metadata": None if traced is None else digest(traced / "reachability-metadata.json"),
             "jars": [{"name": source.name, "input": digest(source), "output": digest(output), "key": key}
                      for source, output, key in zip(originals, published, keys)],
         }, indent=2) + "\n")
@@ -180,6 +190,12 @@ def build(exported):
         raise ValueError("native builds run only in the CI native job")
     arguments, _, entries = command(exported)
     receipt = json.loads(exported.with_suffix(".json").read_text())
+    configurations = [a.split("=", 1)[1] for a in arguments if a.startswith("-H:ConfigurationFileDirectories=")]
+    if receipt["metadata"] is not None and (
+        len(configurations) != 1 or
+        digest(Path(configurations[0]) / "reachability-metadata.json") != receipt["metadata"]
+    ):
+        raise ValueError("traced metadata no longer matches the prepared receipt")
     if len(receipt["jars"]) != len(entries) or any(
         record["name"] != entry.name or record["output"] != digest(entry)
         for record, entry in zip(receipt["jars"], entries)
@@ -207,13 +223,14 @@ def main():
     parser.add_argument("--sloth", type=Path)
     parser.add_argument("--output", type=Path)
     parser.add_argument("--merge-from", type=Path)
+    parser.add_argument("--metadata", type=Path)
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[2]
     if args.action == "check":
         for path in metadata(root):
             print(path.relative_to(root))
     elif args.action == "prepare" and args.command and args.sloth:
-        print(prepare(root, args.command, args.sloth))
+        print(prepare(root, args.command, args.sloth, args.metadata))
     elif args.action == "trace" and args.command and args.output:
         trace(root, args.command, args.output, args.merge_from)
     elif args.action == "build" and args.command:
