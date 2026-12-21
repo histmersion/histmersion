@@ -527,7 +527,8 @@ final class Composition(
     val modelListening: PluginModelClients.Listening = PluginModelClients.Listening.Remote,
     val modelRuntimes: Option[PluginModelClients.Runtimes^] = None,
     val modelSpending: Option[ModelSpending] = None,
-    val modelAdmissions: Option[Admissions] = None
+    val modelAdmissions: Option[Admissions] = None,
+    val runStorage: Option[RunStorage] = None
 ) extends SharedCapability:
   private lazy val remoteCovers: OpenLibrary.Fetch^ =
     val settings = openLibrarySettings
@@ -594,7 +595,6 @@ final class Composition(
     yield
       Logger.root.info(s"OCR recovery: $count unfinished job(s) marked failed")
       generateAgentTrees()
-      val _ = modelRuntimes.map(_.codex.start())
       log.writer.run()
       converterSupervisor.start()
       val _ = Scope.fork(backups.jobs.run())
