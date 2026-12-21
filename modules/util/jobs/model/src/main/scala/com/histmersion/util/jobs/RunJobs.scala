@@ -12,6 +12,7 @@ import util.nonempty.NonEmptyVector
 
 import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
+import io.github.iltotore.iron.constraint.numeric.Greater
 
 import java.time.{Clock, Instant}
 import java.time.temporal.ChronoUnit
@@ -21,9 +22,19 @@ trait RunJobs:
   def found(id: Id[RunJobs.Row]): Either[Problems, RunJobs.Row]
   def locked(id: Id[RunJobs.Row])(using Creator): Either[Problems, RunJobs.Row]
   def listed: Either[Problems, Vector[RunJobs.Row]]
+  def matching(
+      status: RunJobs.Status,
+      limit: RunJobs.Limit,
+      pipelines: Option[Set[RunJobs.Pipeline]] = None
+  ): Either[Problems, Vector[RunJobs.Row]]
   def transition(row: RunJobs.Row, expected: RunJobs.Status)(using Creator): Either[Problems, RunJobs.Row]
 
 object RunJobs:
+  type Limit = Limit.T
+  object Limit extends Newtype[Int, Greater[0]]:
+    def one: Limit = Limit(1)
+    private[jobs] def applied[A](limit: Limit, rows: Vector[A]): Vector[A] = rows.take(unwrap(limit))
+
   final case class Row(
       id: Id[Row],
       status: Status,
@@ -69,6 +80,9 @@ object RunJobs:
     def found(id: Id[Row])(using ReadTx): Either[Problems, Option[Row]]
     def locked(id: Id[Row])(using WriteTx): Either[Problems, Option[Row]]
     def listed(using ReadTx): Either[Problems, Vector[Row]]
+    def matching(status: Status, limit: Limit, pipelines: Option[Set[Pipeline]])(using
+        ReadTx
+    ): Either[Problems, Vector[Row]]
     def transition(row: Row, expected: Status)(using WriteTx): Either[Problems, Row]
 
   def apply(transactor: Transactor, repository: Repository): RunJobs = Implementation(transactor, repository)
@@ -78,6 +92,8 @@ object RunJobs:
     def found(id: Id[Row]): Either[Problems, Row] =
       transactor.read(repository.found(id)).flatMap(_.toRight(NonEmptyVector.one(Refused.Missing(id))))
     def listed: Either[Problems, Vector[Row]] = transactor.read(repository.listed)
+    def matching(status: Status, limit: Limit, pipelines: Option[Set[Pipeline]]): Either[Problems, Vector[Row]] =
+      transactor.read(repository.matching(status, limit, pipelines))
     def locked(id: Id[Row])(using Creator): Either[Problems, Row] =
       transactor.write(repository.locked(id)).flatMap(_.toRight(NonEmptyVector.one(Refused.Missing(id))))
     def transition(row: Row, expected: Status)(using Creator): Either[Problems, Row] =
@@ -99,6 +115,13 @@ object RunJobs:
     def found(id: Id[Row]): Either[Problems, Row] =
       state.get().get(id).toRight(NonEmptyVector.one(Refused.Missing(id)))
     def listed: Either[Problems, Vector[Row]] = Right(ordered(state.get().values.toVector))
+    def matching(status: Status, limit: Limit, pipelines: Option[Set[Pipeline]]): Either[Problems, Vector[Row]] =
+      val rows = state
+        .get()
+        .valuesIterator
+        .filter(row => row.status == status && pipelines.forall(_.contains(row.pipeline)))
+        .toVector
+      Right(Limit.applied(limit, ordered(rows).reverse))
     def transition(row: Row, expected: Status)(using Creator): Either[Problems, Row] = state.atomically {
       state.get().get(row.id) match
         case None                                        => Left(NonEmptyVector.one(Refused.Missing(row.id)))

@@ -5,6 +5,7 @@ import domain.kernel.database.{ReadTx, WriteTx}
 import domain.kernel.entity.Id
 import domain.kernel.problem.Problems
 import kernel.boundary.db.NewtypeDb.given
+import kernel.boundary.db.TextArrayDb.given
 import util.database.{DatabaseProblem, Schema}
 import util.database.Sql.{rows, written}
 import util.database.stored.StoredCreator
@@ -36,6 +37,15 @@ final class PostgresRunJobRepository extends RunJobs.Repository:
 
   def listed(using ReadTx): Either[Problems, Vector[RunJobs.Row]] =
     sql"$selected ORDER BY created_at DESC, id COLLATE \"C\" DESC".query[RunJobRow].rows.flatMap(decoded)
+
+  def matching(status: RunJobs.Status, limit: RunJobs.Limit, pipelines: Option[Set[RunJobs.Pipeline]])(using
+      ReadTx
+  ): Either[Problems, Vector[RunJobs.Row]] =
+    val eligible = pipelines.fold(sql"")(known => sql" AND pipeline = ANY(${known.toVector.sorted}::text[])")
+    sql"$selected AND status = $status $eligible ORDER BY created_at, id COLLATE \"C\" LIMIT $limit"
+      .query[RunJobRow]
+      .rows
+      .flatMap(decoded)
 
   def locked(id: Id[RunJobs.Row])(using WriteTx): Either[Problems, Option[RunJobs.Row]] =
     sql"$selected AND id = $id::text FOR UPDATE".query[RunJobRow].rows.flatMap(decoded).map(_.headOption)
