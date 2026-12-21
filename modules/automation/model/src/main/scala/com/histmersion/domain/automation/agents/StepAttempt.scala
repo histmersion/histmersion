@@ -1,0 +1,74 @@
+package com.histmersion
+package domain.automation.agents
+
+import domain.automation.models.{ModelRef, Price, Usage}
+import domain.kernel.entity.Id
+import kernel.Newtype
+import util.jobs.RunJobs
+
+import hearth.kindlings.optics.syntax.*
+import io.github.iltotore.iron.constraint.any.Pure
+
+final case class StepAttempt(
+    run: Id[RunJobs.Row],
+    checkpoint: Checkpoint,
+    attempt: StepState.Attempt,
+    kind: StepAttempt.Kind,
+    model: Option[ModelRef.Wire],
+    actualModel: Option[ModelRef.Wire],
+    usage: Usage,
+    cost: Price.Usd,
+    error: Option[StepAttempt.Error],
+    started: RunJobs.Stamp,
+    finished: RunJobs.Stamp,
+    wouldWrite: Option[Checkpoint.Output],
+    firstCallTokens: Option[Usage.Tokens],
+    turns: Option[StepAttempt.Turns],
+    trace: Vector[StepAttempt.Message]
+) derives CanEqual
+
+object StepAttempt:
+  enum Kind(val wire: Kind.Wire) derives CanEqual:
+    case Code extends Kind(Kind.Wire("code"))
+    case Model extends Kind(Kind.Wire("llm"))
+
+  object Kind:
+    type Wire = Wire.T
+    object Wire extends Newtype[String, Pure]
+    def parsed(wire: Wire): Option[Kind] = Kind.values.find(_.wire == wire)
+
+  type Error = Error.T
+  object Error extends Newtype[String, Pure]
+
+  type Turns = Turns.T
+  object Turns extends Newtype[Int, Pure]
+
+  final case class Message(
+      n: Message.Number,
+      role: Message.Role,
+      content: Option[Message.Text],
+      tool: Option[ToolName],
+      input: Option[Message.Text],
+      result: Option[Message.Text],
+      latency: Option[Message.Latency]
+  ) derives CanEqual
+
+  object Message:
+    type Number = Number.T
+    object Number extends Newtype[Int, Pure]:
+      given Ordering[Number] = Ordering.by(unwrap)
+
+    type Role = Role.T
+    object Role extends Newtype[String, Pure]
+
+    type Text = Text.T
+    object Text extends Newtype[String, Pure]
+
+    type Latency = Latency.T
+    object Latency extends Newtype[Int, Pure]
+
+  def ordered(attempts: Vector[StepAttempt]): Vector[StepAttempt] =
+    attempts.map(orderedTrace).sortBy(attempt => (attempt.checkpoint.seq, attempt.attempt))
+
+  def orderedTrace(attempt: StepAttempt): StepAttempt =
+    attempt.modify(_.trace).using(_.sortBy(_.n)).modify(_.usage.reasoning).setTo(Usage.Tokens.none)

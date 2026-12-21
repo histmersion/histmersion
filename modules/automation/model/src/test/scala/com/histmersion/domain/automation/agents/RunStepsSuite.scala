@@ -1,0 +1,148 @@
+package com.histmersion
+package domain.automation.agents
+
+import domain.automation.models.{Price, Usage}
+import domain.kernel.creator.Creator
+import domain.kernel.entity.IdSource
+import domain.kernel.problem.Problems
+import kernel.Newtype
+import util.database.SharedMemory
+import util.jobs.RunJobs
+
+import io.github.iltotore.iron.constraint.any.Pure
+import munit.FunSuite
+
+import java.time.{Clock, Instant, ZoneOffset}
+import java.util.concurrent.atomic.AtomicInteger
+
+final class RunStepsSuite extends FunSuite:
+  private given Creator = Creator.unrecorded
+  private def clock: Clock = Clock.fixed(Instant.parse("2026-12-20T12:00:00Z"), ZoneOffset.UTC)
+  private def value[A](result: Either[Problems, A]): A = result.fold(p => fail(p.toString), identity)
+
+  private object Text extends Newtype[String, Pure]:
+    def output(number: Int): Checkpoint.Output = Checkpoint.Output.lift.carried(carry(number.toString))
+    def integer(output: Checkpoint.Output): Either[RunSteps.Feedback, Int] =
+      unwrap(lift.carried(output)).toIntOption.toRight(RunSteps.Feedback("expected an integer at $.value"))
+
+  private def codec: RunSteps.Codec[Int] = new RunSteps.Codec[Int]:
+    def read(output: Checkpoint.Output): Either[RunSteps.Feedback, Int] = Text.integer(output)
+    def write(value: Int): Checkpoint.Output = Text.output(value)
+
+  final private class Fixture(dry: RunJobs.Dry):
+    val memory = SharedMemory()
+    val leases = LeaseService.InMemory(memory.cell(Map.empty), clock)
+    val lease = value(leases.takeOver(Lease.Name.agents, Lease.Owner("holder:1"), Lease.Ttl(300L)))
+    val runs =
+      RunService.InMemory(RunJobs.InMemory(memory.cell(Map.empty)), leases, clock, IdSource.counting(clock.instant()))
+    private val queued = value(
+      runs.start(
+        lease,
+        RunService.Request(RunJobs.Pipeline("scripted"), RunJobs.Target("fixture"), RunJobs.Document("{}"), dry)
+      )
+    )
+    val run = value(runs.transition(lease, queued.row.id, expected = RunState.Queued, to = RunState.Running))
+    val journal = StepJournal.InMemory(memory.cell(Vector.empty), runs)
+    def steps: RunSteps = RunSteps(run, lease, runs, journal, leases, clock, memory.cell(Checkpoint.Seq.first))
+    def attempts: Vector[StepAttempt] = value(journal.attempts(run.row.id))
+
+  private def details: RunSteps.Details = RunSteps.Details(
+    model = None,
+    actualModel = None,
+    usage = Usage.none,
+    cost = Price.Usd.none,
+    firstCallTokens = None,
+    turns = None,
+    trace = Vector.empty
+  )
+
+  test("law: a crash and resume reuse every completed step without repeating its body"):
+    (1 to 40).foreach { size =>
+      val fixture = Fixture(RunJobs.Dry.No)
+      val calls = AtomicInteger(0)
+      val first = fixture.steps
+      val cut = size / 2
+      (1 to cut).foreach { n =>
+        assertEquals(first.code(Checkpoint.Name("code"), codec)(_ => Right(calls.incrementAndGet())), Right(n))
+      }
+      val resumed = fixture.steps
+      (1 to size).foreach { n =>
+        assertEquals(resumed.code(Checkpoint.Name("code"), codec)(_ => Right(calls.incrementAndGet())), Right(n))
+      }
+      assertEquals(calls.get(), size)
+      assertEquals(fixture.attempts.size, size)
+    }
+
+  test("a validation failure records an attempt and the retry gets the validation's exact words"):
+    val fixture = Fixture(RunJobs.Dry.No)
+    val calls = AtomicInteger(0)
+    val why = RunSteps.Feedback("expected an integer at $.value")
+    val result = fixture.steps.model(Checkpoint.Name("model"), codec, StepState.MaxRetries(2)) { feedback =>
+      if calls.incrementAndGet() == 1 then
+        assertEquals(feedback, RunSteps.Feedback.empty)
+        Right(RunSteps.Answered(Left(why), details))
+      else
+        assertEquals(feedback, why)
+        Right(RunSteps.Answered(Right(7), details))
+    }
+    assertEquals(result, Right(7))
+    assertEquals(fixture.attempts.map(_.checkpoint.state), Vector(StepState.Failed, StepState.Done))
+    assertEquals(
+      fixture.steps.model(Checkpoint.Name("model"), codec, StepState.MaxRetries(2)) { _ =>
+        val _ = calls.incrementAndGet()
+        Right(RunSteps.Answered(Right(9), details))
+      },
+      Right(7)
+    )
+    assertEquals(calls.get(), 2)
+
+  test("a dry run records skipped writes, stays dry across resume, and replay does not run them"):
+    val fixture = Fixture(RunJobs.Dry.Yes)
+    val written = AtomicInteger(0)
+    val name = Checkpoint.Name("write")
+    val result = fixture.steps.code(name, codec) { writes =>
+      writes.write(Checkpoint.Output("{\"what\":\"patch\"}"))(Right(written.incrementAndGet()))(7)
+    }
+    assertEquals(result, Right(7))
+    assertEquals(written.get(), 0)
+    assertEquals(fixture.attempts.flatMap(_.wouldWrite), Vector(Checkpoint.Output("[{\"what\":\"patch\"}]")))
+    assertEquals(fixture.steps.code(name, codec)(_ => Right(written.incrementAndGet())), Right(7))
+    assertEquals(written.get(), 0)
+
+  test("a code step's owner write rolls back if it crashes before its checkpoint"):
+    val fixture = Fixture(RunJobs.Dry.No)
+    val owned = fixture.memory.cell(0)
+    val _ = intercept[IllegalStateException] {
+      fixture.steps.code(Checkpoint.Name("code"), codec) { _ =>
+        owned.set(1)
+        throw IllegalStateException("before the checkpoint")
+      }
+    }
+    assertEquals(owned.get(), 0)
+    assertEquals(fixture.attempts, Vector.empty)
+
+  test("parallel numbering follows declaration order and every finished branch replays"):
+    val fixture = Fixture(RunJobs.Dry.No)
+    val calls = AtomicInteger(0)
+    def parallel(steps: RunSteps): Either[RunSteps.Halt, Vector[Int]] = steps.parallel(
+      Vector(1, 2, 3).map(n =>
+        steps.codeBranch(Checkpoint.Name("parallel"), codec) { _ =>
+          val _ = calls.incrementAndGet()
+          Right(n)
+        }
+      )
+    )
+    assertEquals(parallel(fixture.steps), Right(Vector(1, 2, 3)))
+    assertEquals(parallel(fixture.steps), Right(Vector(1, 2, 3)))
+    assertEquals(calls.get(), 3)
+    assertEquals(
+      fixture.attempts.map(_.checkpoint.seq),
+      Vector(Checkpoint.Seq(1), Checkpoint.Seq(2), Checkpoint.Seq(3))
+    )
+
+  test("a reordered checkpoint is refused before running a different step"):
+    val fixture = Fixture(RunJobs.Dry.No)
+    assertEquals(fixture.steps.code(Checkpoint.Name("first"), codec)(_ => Right(1)), Right(1))
+    val calls = AtomicInteger(0)
+    assert(fixture.steps.code(Checkpoint.Name("changed"), codec)(_ => Right(calls.incrementAndGet())).isLeft)
+    assertEquals(calls.get(), 0)

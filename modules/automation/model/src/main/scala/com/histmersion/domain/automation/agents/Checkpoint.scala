@@ -24,6 +24,8 @@ object Checkpoint:
   type Output = Output.T
   object Output extends Newtype[String, Pure]:
     private[agents] def text(output: Output): String = unwrap(output)
+    private[agents] def collected(outputs: Vector[Output]): Option[Output] =
+      Option.when(outputs.nonEmpty)(carry(outputs.map(unwrap).mkString("[", ",", "]")))
 
   enum Verdict[+A] derives CanEqual:
     case Fresh
