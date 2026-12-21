@@ -73,6 +73,7 @@ abstract class RunGenerationContract extends RunSupervisorContract:
       )
       val lease = value(leases.takeOver(Lease.Name.agents, Lease.Owner("generation:1"), Lease.Ttl(30L)))
       val first = value(engine.start(lease, RunSupervisorFixture.request(RunJobs.Target("first"))))
+      val queued = value(engine.start(lease, RunSupervisorFixture.request(RunJobs.Target("queued"))))
       Scope.supervised {
         val running = Scope.fork(engine.execute(lease, first.row.id))
         assert(began.await(Duration.ofSeconds(15)).isDefined)
@@ -86,10 +87,54 @@ abstract class RunGenerationContract extends RunSupervisorContract:
         continue.complete(())
         val _ = value(running.join())
         assertEquals(seen.get(), Vector(before, before))
+        assertEquals(released.get(), Vector.empty)
+        val _ = value(engine.execute(lease, queued.row.id))
+        assertEquals(seen.get(), Vector(before, before, before, before))
         assertEquals(released.get(), Vector(before))
         val second = value(engine.start(lease, RunSupervisorFixture.request(RunJobs.Target("second"))))
         val _ = value(engine.execute(lease, second.row.id))
-        assertEquals(seen.get(), Vector(before, before, next, next))
+        assertEquals(seen.get(), Vector(before, before, before, before, next, next))
+        val restored = value(engine.start(lease, RunSupervisorFixture.request(RunJobs.Target("restored"))))
+        val latest = after
+          .withUserText("histmersion.server.public-url = \"https://restored.invalid\"")
+          .fold(problem => fail(problem.toString), identity)
+        val _ = value(graph.reload(latest, Set(Plan.Key("histmersion.server.public-url")), Duration.ZERO))
+        assertEquals(released.get(), Vector(before))
+        value(engine.reconcile(lease))
+        assertEquals(released.get(), Vector(before, next))
+        val current = generation.current.agentMcp
+        val _ = value(engine.execute(lease, restored.row.id))
+        assertEquals(seen.get().takeRight(2), Vector(current, current))
       }
       graph.close()
+    }
+
+  test("a refused queued-generation admission rolls back the run and releases its retention"):
+    withJournal { (runs, leases, journal, clock) =>
+      val memory = SharedMemory()
+      val dropped = memory.cell(Vector.empty[RunJobs.Target])
+      val programs = new Engine.Workflows:
+        def pipelines: Set[RunJobs.Pipeline] = Set(RunJobs.Pipeline("scripted"))
+        override def queued(record: RunService.Record): Either[Problems, Unit] =
+          val _ = record
+          Left(NonEmptyVector.one(Engine.Refused.Interrupted))
+        override def released(record: RunService.Record): Unit =
+          val _ = dropped.updateAndGet(_ :+ record.row.target)
+        def run(record: RunService.Record, steps: RunSteps): Either[RunSteps.Halt, Unit] =
+          val _ = (record, steps)
+          fail("a refused admission reached the workflow")
+      val engine = Engine(
+        runs,
+        journal,
+        leases,
+        programs,
+        clock,
+        memory,
+        RunErrors(ServerAnswers()),
+        RunSupervisorFixture.watchdog
+      )
+      val lease = value(leases.takeOver(Lease.Name.agents, Lease.Owner("generation:1"), Lease.Ttl(30L)))
+      assert(engine.start(lease, RunSupervisorFixture.request(RunJobs.Target("refused"))).isLeft)
+      assertEquals(runs.listed, Right(Vector.empty))
+      assertEquals(dropped.get(), Vector(RunJobs.Target("refused")))
     }

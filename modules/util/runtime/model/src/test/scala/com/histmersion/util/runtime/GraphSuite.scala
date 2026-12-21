@@ -1,6 +1,7 @@
 package com.histmersion
 package util.runtime
 
+import domain.kernel.entity.Id
 import domain.kernel.problem.Problems
 import util.nonempty.NonEmptyVector
 import util.runtime.Plan.{Key, Name}
@@ -8,6 +9,7 @@ import util.runtime.Plan.{Key, Name}
 import munit.FunSuite
 
 import java.time.{Clock, Duration, Instant, ZoneId, ZoneOffset}
+import java.util.UUID
 import java.util.concurrent.atomic.AtomicReference
 
 import scala.caps.SharedCapability
@@ -70,6 +72,55 @@ final class GraphSuite extends FunSuite:
       assertEquals(service.value, Client(Pool(size = 4, serial = 1), "first"))
       assertEquals(world.graph.config, Settings(pool = 4, label = "first"))
     }
+
+  private def ticket: Graph.Ticket =
+    Graph.Ticket.lift.carried(Id.of[GraphSuite](UUID.fromString("00000000-0000-0000-0000-000000000001")))
+
+  test("queued work retains its generation until its execution bracket ends, even on failure"):
+    val world = World()
+    val pool = world.poolNode
+    val service = world.serviceNode(pool)
+    assert(world.graph.retain(ticket).isRight)
+    assert(world.reload(Settings(pool = 4, label = "second"), Set(Key("histmersion.service.label"))).isRight)
+    assertEquals(world.released.get(), Vector.empty)
+    val _ = intercept[IllegalStateException] {
+      world.graph.retained(ticket) {
+        assertEquals(service.value.label, "first")
+        assertEquals(world.graph.config.label, "first")
+        throw IllegalStateException("scripted execution failure")
+      }
+    }
+    assertEquals(world.released.get(), Vector("service first"))
+    world.graph.retained(ticket)(assertEquals(service.value.label, "second"))
+    world.graph.close()
+
+  test("forgetting queued work releases it once and a restored ticket captures the current generation"):
+    val world = World()
+    val pool = world.poolNode
+    val service = world.serviceNode(pool)
+    assert(world.graph.retain(ticket).isRight)
+    assert(world.reload(Settings(pool = 4, label = "second"), Set(Key("histmersion.service.label"))).isRight)
+    world.graph.forgetQueued()
+    world.graph.forgetQueued()
+    world.graph.forget(ticket)
+    assertEquals(world.released.get(), Vector("service first"))
+    assert(world.graph.retain(ticket).isRight)
+    world.graph.retained(ticket)(assertEquals(service.value.label, "second"))
+    world.graph.close()
+
+  test("replacing and closing queued work balances every retention and refuses a closed graph"):
+    val world = World()
+    val pool = world.poolNode
+    val service = world.serviceNode(pool)
+    assert(world.graph.retain(ticket).isRight)
+    assert(world.graph.retain(ticket).isRight)
+    assert(world.reload(Settings(pool = 4, label = "second"), Set(Key("histmersion.service.label"))).isRight)
+    assertEquals(world.released.get(), Vector.empty)
+    world.graph.close()
+    assertEquals(world.released.get().count(_ == "service first"), 1)
+    assertEquals(world.released.get().count(_ == "service second"), 1)
+    assert(world.graph.retain(ticket).isLeft)
+    val _ = service
 
   test("a reload rebuilds the changed node and its dependents, carries the rest, releases the old"):
     val world = World()
