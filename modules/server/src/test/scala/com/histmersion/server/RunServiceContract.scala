@@ -4,11 +4,13 @@ package server
 import domain.automation.agents.{Lease, LeaseService, RunService, RunState}
 import domain.kernel.creator.Creator
 import domain.kernel.entity.IdSource
+import domain.kernel.principal.{Principal, User}
 import domain.kernel.problem.Problems
 import kernel.boundary.text.Show.shown
 import util.jobs.RunJobs
 import util.runtime.Scope
 
+import hearth.kindlings.optics.syntax.*
 import munit.FunSuite
 
 import scala.annotation.tailrec
@@ -69,6 +71,21 @@ abstract class RunServiceContract extends FunSuite:
           if result.isLeft then assertEquals(runs.found(current.row.id), Right(current))
         }
       }
+    }
+
+  test("the authenticated starter survives reconciliation independently of the run's creator"):
+    withRuns { (runs, leases, clock) =>
+      val lease = held(leases)
+      val person = Principal.Person(IdSource.counting(clock.instant()).next[User]())
+      Vector(Principal.Local, person, Principal.Anonymous).foreach { principal =>
+        val queued = value(runs.start(lease, request.modify(_.starter).setTo(Some(principal))))
+        assertEquals(value(runs.found(queued.row.id)).row.starter, Some(principal))
+        assertEquals(queued.row.creator, Creator.unrecorded)
+        val _ = value(runs.transition(lease, queued.row.id, expected = RunState.Queued, to = RunState.Running))
+        val _ = value(runs.reconcile(lease))
+        assertEquals(value(runs.found(queued.row.id)).row.starter, Some(principal))
+      }
+      assertEquals(value(runs.start(lease, request)).row.starter, None)
     }
 
   test("compare-and-set admits one of two concurrent workers"):

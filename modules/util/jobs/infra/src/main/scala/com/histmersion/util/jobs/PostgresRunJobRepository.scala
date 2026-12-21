@@ -8,7 +8,7 @@ import kernel.boundary.db.NewtypeDb.given
 import util.database.{DatabaseProblem, Schema}
 import util.database.Sql.{rows, written}
 import util.database.stored.StoredCreator
-import util.jobs.stored.RunJobRow
+import util.jobs.stored.{RunJobRow, StoredStarter}
 import util.nonempty.NonEmptyVector
 
 import com.augustnagro.magnum.{sql, Frag}
@@ -16,15 +16,18 @@ import com.augustnagro.magnum.{sql, Frag}
 final class PostgresRunJobRepository extends RunJobs.Repository:
   private def kind: Job.Kind = Job.Kind("agent")
   private def selected: Frag =
-    sql"""SELECT id::uuid, status, pipeline, target_id, params::text, dry_run, creator::text, created_at, updated_at
+    sql"""SELECT id::uuid, status, pipeline, target_id, params::text, dry_run, creator::text, created_at, updated_at, detail::text
           FROM jobs WHERE kind = $kind"""
 
   def insert(row: RunJobs.Row)(using WriteTx): Either[Problems, RunJobs.Row] =
+    val starter = row.starter.map(StoredStarter.Document.of)
     counted(
       row,
-      sql"""INSERT INTO jobs (id, kind, status, pipeline, target_id, params, dry_run, creator, created_at, updated_at)
+      sql"""INSERT INTO jobs (id, kind, status, pipeline, target_id, params, dry_run, creator, created_at, updated_at, detail)
             VALUES (${row.id}::text, $kind, ${row.status}, ${row.pipeline}, ${row.target}, ${row.params}::jsonb,
-                    ${row.dry == RunJobs.Dry.Yes}, ${StoredCreator.column(row.creator)}, ${row.created}, ${row.updated})
+                    ${row.dry == RunJobs.Dry.Yes}, ${StoredCreator.column(
+          row.creator
+        )}, ${row.created}, ${row.updated}, $starter::jsonb)
             ON CONFLICT (id) DO NOTHING""".update.written
     )
 
@@ -51,8 +54,8 @@ final class PostgresRunJobRepository extends RunJobs.Repository:
     found.foldLeft[Either[Problems, Vector[RunJobs.Row]]](Right(Vector.empty)) { (prior, row) =>
       for
         kept <- prior
-        decoded <- row.decoded.toRight(
-          NonEmptyVector.one(DatabaseProblem.Unreadable(Schema.Table("jobs"), Schema.Column("creator")))
+        decoded <- row.decoded.left.map(column =>
+          NonEmptyVector.one(DatabaseProblem.Unreadable(Schema.Table("jobs"), column))
         )
       yield kept :+ decoded
     }

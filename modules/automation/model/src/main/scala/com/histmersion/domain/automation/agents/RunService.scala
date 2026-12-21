@@ -3,6 +3,7 @@ package domain.automation.agents
 
 import domain.kernel.creator.Creator
 import domain.kernel.entity.{Id, IdSource}
+import domain.kernel.principal.Principal
 import domain.kernel.problem.{Outcome, Problem, Problems}
 import util.jobs.RunJobs
 import util.nonempty.NonEmptyVector
@@ -28,7 +29,8 @@ object RunService:
       pipeline: RunJobs.Pipeline,
       target: RunJobs.Target,
       params: RunJobs.Document,
-      dry: RunJobs.Dry
+      dry: RunJobs.Dry,
+      starter: Option[Principal] = None
   ) derives CanEqual
 
   final case class Record(row: RunJobs.Row, state: RunState) derives CanEqual
@@ -63,7 +65,8 @@ object RunService:
             request.dry,
             creator,
             created = at,
-            updated = at
+            updated = at,
+            starter = request.starter
           )
         )
         .flatMap(decoded)

@@ -4,6 +4,7 @@ package util.jobs
 import domain.kernel.creator.Creator
 import domain.kernel.database.{ReadTx, Transactor, WriteTx}
 import domain.kernel.entity.Id
+import domain.kernel.principal.Principal
 import domain.kernel.problem.{Outcome, Problem, Problems}
 import kernel.Newtype
 import util.database.SharedState
@@ -32,7 +33,8 @@ object RunJobs:
       dry: Dry,
       creator: Creator,
       created: Stamp,
-      updated: Stamp
+      updated: Stamp,
+      starter: Option[Principal] = None
   ) derives CanEqual
 
   type Status = Status.T
