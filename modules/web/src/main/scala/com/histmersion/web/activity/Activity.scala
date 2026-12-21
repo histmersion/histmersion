@@ -24,7 +24,8 @@ final class Activity(
     hash: HashState[UiState],
     router: Router[Route],
     transport: Fetcher,
-    ticks: UiConfig => EventStream[Unit] = Activity.ticks
+    ticks: UiConfig => EventStream[Unit] = Activity.ticks,
+    worklog: Option[(Entitlements, EventStream[Unit]) -> HtmlElement] = None
 ):
   private val config: Request[Unit, UiConfig] =
     Request.bootstrap(InstanceOperations, InstanceOperations.Config, transport)
@@ -56,11 +57,14 @@ final class Activity(
             case Activity.Tab.Everything | Activity.Tab.Problems =>
               held.allowed[Permission.SettingsRead].fold(Sidebar.refused)(allowed => journal(tab, settings, allowed))
             case Activity.Tab.Worklog =>
-              held
-                .allowed[Permission.ResearchRead]
-                .fold(Sidebar.refused)(allowed =>
-                  Worklog(transport, allowed, held.allowed[Permission.ResearchWrite], ticks(settings)).element
-                )
+              worklog match
+                case Some(view) => view(held, ticks(settings))
+                case None       =>
+                  held
+                    .allowed[Permission.ResearchRead]
+                    .fold(Sidebar.refused)(allowed =>
+                      Worklog(transport, allowed, held.allowed[Permission.ResearchWrite], ticks(settings)).element
+                    )
             case Activity.Tab.Jobs | Activity.Tab.JobList =>
               p(Classes.of(Class.Status), "The background jobs list is not available yet.")
             case Activity.Tab.Running | Activity.Tab.Agents | Activity.Tab.Yours | Activity.Tab.Runs =>

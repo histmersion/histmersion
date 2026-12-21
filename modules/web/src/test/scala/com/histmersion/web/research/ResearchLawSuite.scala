@@ -6,6 +6,7 @@ import api.automation.worklists.{QueueImported, QueueItem}
 import api.kernel.creator.Creation
 import api.settings.instance.UiConfig
 import kernel.boundary.dom.DomValue
+import web.activity.Activity
 import web.kernel.route.{Addressed, Hashed}
 import web.shell.Route
 import web.windows.{UiState, WindowKey}
@@ -96,10 +97,13 @@ final class ResearchLawSuite extends FunSuite:
 
   test("goal and worklog routes round trip, including escaped goal slugs"):
     val addressed = summon[Addressed[Route]]
-    Vector(Route.Worklog, Route.GoalPage(Goal.Slug("bronze & iron/🏺")), Route.GoalPage(Goal.Slug("%?#"))).foreach {
-      route =>
-        assertEquals(addressed.route(Addressed.segments(Addressed.pathname(addressed.path(route)))), Some(route))
-        assertEquals(route.tab, Some(Route.Tab.Research))
+    Vector(
+      Route.Activity(Activity.Tab.Worklog),
+      Route.GoalPage(Goal.Slug("bronze & iron/🏺")),
+      Route.GoalPage(Goal.Slug("%?#"))
+    ).foreach { route =>
+      assertEquals(addressed.route(Addressed.segments(Addressed.pathname(addressed.path(route)))), Some(route))
+      assertEquals(route.tab, Some(Route.Tab.Research))
     }
     assertEquals(addressed.route(Vector("research", "goals", "%zz")), None)
 

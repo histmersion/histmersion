@@ -1,10 +1,13 @@
 package com.histmersion
 package web.windows
 
+import api.automation.worklists.QueueItem
 import api.kernel.time.Year
 import api.library.Citekey
 import api.library.search.Search
+import api.log.LogEvent
 import api.research.articles.Slug
+import web.activity.LogSelection
 import web.explore.{Filter, MapPrefsLawSuite, PointLayers}
 import web.explore.results.Sidebar
 import web.kernel.route.Hashed
@@ -49,6 +52,7 @@ final class UiStateLawSuite extends FunSuite:
       item <- Gen.option(key)
       done <- Gen.someOf(ListState.Kind.values.toVector)
       query <- Gen.alphaNumStr
+      trace <- Gen.option(Gen.oneOf("a trace", "trace&source"))
     yield UiState.none
       .showing(keys.toVector)
       .choosing(tab)
@@ -62,9 +66,17 @@ final class UiStateLawSuite extends FunSuite:
       .mapped(_ => prefs)
       .layered(_ => PointLayers(hidden.toSet, Map.empty))
       .catalogued(_.shelved(shelf).choosing(item))
-      .listing(_ => ListState(done.toSet, None, None, ListState.Query.read(query)))
+      .listing(_ => ListState(done.toSet, None, Some(QueueItem.Id(42)), ListState.Query.read(query)))
+      .logging(
+        LogSelection(
+          trace = trace.flatMap(LogSelection.entry[LogEvent.Trace]),
+          job = None,
+          source = None,
+          problem = None
+        )
+      )
 
-  test("research list edits preserve Library, Explore and window state"):
+  test("research and activity edits preserve Library, Explore and window state"):
     holds(Prop.forAll(state) { original =>
       val lists = original.listing(_.searching(ListState.Query.read("bronze & iron")))
       val edits = Vector(
@@ -77,7 +89,9 @@ final class UiStateLawSuite extends FunSuite:
       )
       lists.library == original.library && lists.map == original.map && lists.layers == original.layers &&
       lists.filter == original.filter && lists.tab == original.tab && lists.open == original.open &&
-      edits.forall(_.lists == original.lists)
+      lists.log == original.log &&
+      edits.forall(shown => shown.lists == original.lists && shown.log == original.log) &&
+      original.logging(LogSelection.none).logging(original.log) == original
     })
 
   test("Library and Explore edits preserve each other's state"):

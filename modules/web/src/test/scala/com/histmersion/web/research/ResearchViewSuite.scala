@@ -10,6 +10,7 @@ import api.library.acquisition.Worklist
 import api.library.search.Search
 import api.settings.instance.UiConfig
 import kernel.boundary.dom.DomValue
+import web.activity.Activity
 import web.kernel.entitlement.Entitlements
 import web.kernel.request.{Call, Fetcher}
 import web.kernel.route.{HashState, Router}
@@ -371,6 +372,41 @@ final class ResearchViewSuite extends FunSuite:
       )
       assertEquals(asked.count(_.method == Command.Method.Get), 2)
     }
+
+  test("activity Worklog keeps linked items and rich text while polling only when mounted"):
+    val calls = ArrayBuffer.empty[Call]
+    val ticks = new EventBus[Unit]
+    val answer: Call -> Fetcher.Answer = call =>
+      calls += call
+      Fetcher.Answer.Answered(200, writeToString(listing((1 to 5).map(item(_)).toVector)))
+    val transport = Fetcher.scripted(call =>
+      if call.path == "/api/config" then Fetcher.Answer.Answered(200, writeToString(settings)) else answer(call)
+    )
+    mounted(
+      "item=5&listGoal=bronze",
+      (hash, links) =>
+        Activity(
+          hash,
+          Router[Route],
+          transport,
+          _ => ticks.events,
+          Some((held, events) => links.lists(ListState.Kind.Log, held, events))
+        ).element(Activity.Tab.Worklog, reader),
+      answer
+    ) { (container, _) =>
+      assertEquals(rows(container).size, 5)
+      assertEquals(container.querySelector(s".${Class.QueueTarget.name}").id, "queue-item-5")
+      assertEquals(container.querySelector("b").textContent, "Bronze")
+      assert(container.querySelector("a[href^='/research/goals/bronze']") != null)
+      assert(calls.exists(_.query.contains("goal" -> "bronze")))
+      assert(!container.textContent.contains("Add item"))
+      val before = calls.size
+      ticks.emit(())
+      assertEquals(calls.size, before + 1)
+    }
+    val stopped = calls.size
+    ticks.emit(())
+    assertEquals(calls.size, stopped)
 
   test("typed refusals, malformed answers and unreachable servers are visible on every research surface"):
     val failures = Vector(

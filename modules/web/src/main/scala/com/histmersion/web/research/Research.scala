@@ -13,6 +13,7 @@ import api.research.articles.Slug
 import api.settings.instance.{InstanceOperations, UiConfig}
 import kernel.boundary.dom.DomValue
 import kernel.boundary.dom.DomValue.writeProperty
+import web.activity.Activity
 import web.explore.Explore
 import web.explore.results.{Paged, Sidebar}
 import web.kernel.entitlement.{Allowed, Entitlements}
@@ -37,8 +38,9 @@ final class Research(
     case Route.GoalPage(slug)                    => goal(slug, held)
     case Route.Research(ResearchSection.Backlog) => lists(ListState.Kind.Tasks, held)
     case Route.Research(ResearchSection.Acquire) => lists(ListState.Kind.Acquire, held)
-    case Route.Worklog                           => lists(ListState.Kind.Log, held)
-    case Route.Explore | Route.Library(_) | Route.Settings(_) | Route.Setup | Route.Research(
+    case Route.Activity(Activity.Tab.Worklog)    => lists(ListState.Kind.Log, held)
+    case Route.Explore | Route.Library(_) | Route.Settings(_) | Route.Setup | Route.Activity(_) | Route.PlacePage(_) |
+        Route.EventPage(_) | Route.JobPage(_) | Route.Research(
           ResearchSection.Overview | ResearchSection.State | ResearchSection.Decisions | ResearchSection.Activity |
           ResearchSection.Models
         ) =>
@@ -112,8 +114,12 @@ final class Research(
     }
   }
 
-  def lists(kind: ListState.Kind, held: Entitlements): HtmlElement = configured { settings =>
-    Lists(hash, this, transport, settings, held).element(kind)
+  def lists(
+      kind: ListState.Kind,
+      held: Entitlements,
+      ticks: EventStream[Unit] = EventStream.empty
+  ): HtmlElement = configured { settings =>
+    Lists(hash, this, transport, settings, held, ticks).element(kind)
   }
 
   private def configured(build: UiConfig => HtmlElement): HtmlElement =
@@ -160,7 +166,7 @@ final class Research(
     val route = kind match
       case ListState.Kind.Tasks   => Route.Research(ResearchSection.Backlog)
       case ListState.Kind.Acquire => Route.Research(ResearchSection.Acquire)
-      case ListState.Kind.Log     => Route.Worklog
+      case ListState.Kind.Log     => Route.Activity(Activity.Tab.Worklog)
     def pointed(state: UiState): UiState =
       state.listing(_.linked(goal, item))
     val fragment = Hashed.fragment(summon[Hashed[UiState]].entries(pointed(hash.now())))
