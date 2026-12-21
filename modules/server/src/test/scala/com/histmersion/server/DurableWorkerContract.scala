@@ -49,6 +49,12 @@ abstract class DurableWorkerContract extends StepJournalContract:
     def write(value: Unit): Checkpoint.Output = Checkpoint.Output("null")
 
   test("Q3: expiry fences a delayed result and token, stops the process tree, and reconciles before resume"):
+    stopped(DurableWorkerContract.Loss.Expired)
+
+  test("Q3: closing a live tenure pauses after cleanup and refuses its successful late result"):
+    stopped(DurableWorkerContract.Loss.Closed)
+
+  private def stopped(loss: DurableWorkerContract.Loss): Unit =
     withJournal { (runs, leases, journal, clock) =>
       val memory = SharedMemory()
       val tokens = RunTokens(clock, SplittableRandom(7L), memory.cell(Vector.empty))
@@ -138,15 +144,21 @@ abstract class DurableWorkerContract extends StepJournalContract:
         assert(work.began(), "the child process did not start")
         val bearer = offered.get().getOrElse(fail("the model did not issue a token"))
         assert(tokens.admitted(bearer, RunToken.Path.Shared).isRight)
-        clock.advance(31L)
-        assert(tokens.admitted(bearer, RunToken.Path.Shared).isLeft)
-        assertEquals(second.poll(), Right(Lease.Change.Gained))
-        assertEquals(value(runs.found(queued.row.id)).state, RunState.Paused)
+        loss match
+          case DurableWorkerContract.Loss.Expired =>
+            clock.advance(31L)
+            assert(tokens.admitted(bearer, RunToken.Path.Shared).isLeft)
+            assertEquals(second.poll(), Right(Lease.Change.Gained))
+            assertEquals(value(runs.found(queued.row.id)).state, RunState.Paused)
+          case DurableWorkerContract.Loss.Closed => ()
+        val stoppedAt = System.nanoTime()
+        loss match
+          case DurableWorkerContract.Loss.Expired => assertEquals(first.poll(), Right(Lease.Change.Lost))
+          case DurableWorkerContract.Loss.Closed  => assertEquals(first.close(), Right(()))
+        assert(Duration.ofNanos(System.nanoTime() - stoppedAt).compareTo(Duration.ofSeconds(15)) < 0)
+        if loss == DurableWorkerContract.Loss.Closed then assertEquals(second.poll(), Right(Lease.Change.Gained))
         assert(heldB.get().isDefined)
         assert(leases.fenced(lease)(Right(())).isLeft)
-        val stoppedAt = System.nanoTime()
-        assertEquals(first.poll(), Right(Lease.Change.Lost))
-        assert(Duration.ofNanos(System.nanoTime() - stoppedAt).compareTo(Duration.ofSeconds(15)) < 0)
         assert(work.dead(), "the child process survived lease loss")
         assert(heldA.get().isEmpty)
         assert(tokens.admitted(bearer, RunToken.Path.Shared).isLeft)
@@ -160,6 +172,9 @@ abstract class DurableWorkerContract extends StepJournalContract:
     }
 
 object DurableWorkerContract:
+  enum Loss derives CanEqual:
+    case Expired, Closed
+
   private object Text extends Newtype[String, Pure]:
     private[DurableWorkerContract] def of(text: String): T = carry(text)
 

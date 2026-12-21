@@ -23,7 +23,8 @@ final class RunSteps(
     journal: StepJournal,
     leases: LeaseService,
     clock: Clock,
-    sequence: SharedState[Checkpoint.Seq]
+    sequence: SharedState[Checkpoint.Seq],
+    control: Engine.Control = Engine.Control()
 )(using Creator):
   import RunSteps.*
 
@@ -61,7 +62,7 @@ final class RunSteps(
     Checkpoint.Seq.reserved(before, count)
 
   private def replayed[A](seq: Checkpoint.Seq, name: Checkpoint.Name, codec: Codec[A]): Either[Halt, Option[A]] =
-    journal.attempts(run.row.id).left.map(Halt.Fail(_)).flatMap { attempts =>
+    admitted.flatMap(_ => journal.attempts(run.row.id)).left.map(Halt.Fail(_)).flatMap { attempts =>
       val found = attempts
         .filter(attempt => attempt.checkpoint.seq == seq && attempt.checkpoint.state == StepState.Done)
         .lastOption
@@ -76,7 +77,7 @@ final class RunSteps(
     }
 
   private def admitted: Either[Problems, Unit] =
-    runs.found(run.row.id).flatMap { current =>
+    control.admitted.flatMap(_ => runs.found(run.row.id)).flatMap { current =>
       Either.cond(current.state == RunState.Running, (), NonEmptyVector.one(StepJournal.Refused.NotRunning(run.row.id)))
     }
 
@@ -100,6 +101,7 @@ final class RunSteps(
             _ <- admitted
             attempt <- next(seq)
             value <- body(writes)
+            _ <- admitted
             _ <- journal.record(
               lease,
               record(
@@ -154,25 +156,27 @@ final class RunSteps(
       call(feedback).flatMap { observed =>
         val failure = observed.validation.left.toOption
         val output = observed.validation.fold(_ => Checkpoint.Output("null"), codec.write)
-        journal
-          .record(
-            lease,
-            record(
-              seq,
-              name,
-              attempt,
-              StepAttempt.Kind.Model,
-              output,
-              state = if failure.isDefined then StepState.Failed else StepState.Done,
-              started = started,
-              error = failure.map(StepAttempt.Error.lift.carried(_)),
-              writes = None,
-              observed = Some(observed.details)
+        admitted.left.map(Halt.Fail(_)).flatMap { _ =>
+          journal
+            .record(
+              lease,
+              record(
+                seq,
+                name,
+                attempt,
+                StepAttempt.Kind.Model,
+                output,
+                state = if failure.isDefined then StepState.Failed else StepState.Done,
+                started = started,
+                error = failure.map(StepAttempt.Error.lift.carried(_)),
+                writes = None,
+                observed = Some(observed.details)
+              )
             )
-          )
-          .left
-          .map(Halt.Fail(_))
-          .map(_ => (attempt, observed))
+            .left
+            .map(Halt.Fail(_))
+            .map(_ => (attempt, observed))
+        }
       }
     }
     result match
