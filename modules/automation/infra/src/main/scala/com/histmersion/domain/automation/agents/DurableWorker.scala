@@ -91,6 +91,7 @@ final class DurableWorker(
 
   def stop(grace: Lease.Keeper.Grace): Either[Problems, Unit] = serial {
     held.set(None)
+    engine.relinquished()
     val stopping = active.get()
     stopping.foreach { (run, control, _) =>
       control.stop()
