@@ -14,7 +14,7 @@ not proof that an installed next bundle works.
 | S2 native images/metadata/Sloth | notYet; native evidence **CI-proved** only | exact-head native job URLs, image identities, generated metadata, Sloth verification and self-check output |
 | S3 kit/relink/JVM | notYet; native relink evidence **CI-proved** only | ordered portable kit, checksums/manifest, fake failure matrix, JVM startup, CI native swap/rollback |
 | S4 Maven repository/templates | notYet | next API/sources/platform/testkit artifacts; every kind built/tested/published by template check |
-| S5 installers/signing/provenance | notYet | isolated macOS/Linux install/config/env/uninstall cases and start-time signature verification |
+| S5 installers/signing/provenance | mechanics met locally; verification recorded in §5 | coordinator runs Linux CI and the guarded local macOS LaunchAgent rehearsal; full bundle integration follows S3/S4/S6 |
 | S6 runtimes/complete assembly | notYet | complete validated bundle, PostgreSQL/PostGIS relocation, offline converter, generated notices |
 | S7 smoke beside the live install | notYet | isolated next bundle native/JVM smoke, preserved existing install/service/config, recorded cleanup |
 | S8 generated references | notYet | registry coverage/determinism/stale-page tests and current generated pages |
@@ -43,9 +43,9 @@ of S1 alone. Slices can start as listed in plan §2; final M9-dependent evidence
 | `bin/`, `libexec/`, ordered Sloth `kit/`, args/manifest/checksums, `maven/`, runtimes, seeds, licence and third-party notices | S1/S3/S4/S6 | partial: S1 stages next-named binaries, helpers, tracked seeds, LICENSE/NOTICE; kit, Maven repository, runtimes and generated THIRD-PARTY remain notYet; S6 rejects an incomplete release |
 | pixi conda-forge PostgreSQL/PostGIS, first-start relocation | S6/S7 | notYet; relocate a disposable runtime, init/query PostGIS on 55473 in `*_test`, clean shutdown; no live cluster |
 | standalone Python converter, docling/pymupdf4llm, `/convert`, `/thumbnail`, `/inspect`, `/health` | S6/S7 | notYet; relocated offline runtime/model tests and actual endpoint fixture smoke |
-| macOS LaunchAgent/environment, Linux user unit, uninstallers, user config/template; fill absent `db.url`, keep existing URL | S5 | notYet; isolated first-install/reinstall/explicit-and-absent URL/environment/backup/uninstall tests; preserve effective settings and permit pre-start span correction |
+| macOS LaunchAgent/environment, Linux user unit, uninstallers, user config/template; fill absent `db.url`, keep existing URL | S5 | mechanics met locally (§5): first-install/reinstall/URL/environment/backup/uninstall tests and `--no-start`; Linux CI and real macOS rehearsal pending coordinator |
 | Bash 3.2 scripts and machine-isolated tests | every script slice | partial: S1 uses `/bin/bash` in disposable checkout fixtures; existing five shell suites must be adapted/run for S3/S5, with real service/keychain commands blocked |
-| optional macOS local signing identity, untrusted by default; GPG provenance checked every start | S5 | notYet; fake-keychain isolation, temporary keyring positive/changed/missing/wrong-key cases; verification on the installed service path |
+| optional macOS local signing identity, untrusted by default; GPG provenance checked every start | S5 | mechanics met locally (§5): fake-keychain identity test, temporary-keyring positive/changed/missing/wrong-key cases, installed verified start; real macOS agent/artifact evidence pending |
 | `smoke.sh` end to end beside live install | S7 | notYet; native and JVM smoke from complete CI artifacts, scratch state/ports only, original install/service/config unchanged, cleanup verified |
 | `plugin-template-check.sh` for every `plugin new` kind | S4 | notYet; enumerate next's complete kind registry including M9, cold-cache test/publish without warnings/skips, jar/POM contents and no host paths/dependencies |
 | `.mcp.json` from configured public URL via `just mcp-json` | S10 | implemented; URL/path/trailing-slash, JSON round-trip, idempotence and symlink/refusal fixtures in `test_tooling.py`; scratch outputs only |
@@ -258,3 +258,58 @@ rehearsal. All service/keychain/process calls must stay isolated from the instal
   artifacts available, plus the tested stop/V117 rollback/start-old and backup-restore fallback command sheets.
 - [ ] After owner closure, M12 records removal of the old bundle and the owner's signed promotion into `master`.
   Forward migrations V118+ begin only after the rollback window. No lane pushes to `next` or promotes `master`.
+## 5. S5 evidence (2026-12-21)
+
+The common installers use `installer_state.py` for config preservation and service serialization. Production shell
+entry points remain Bash 3.2 compatible. Both the direct binary and verified service paths are covered. Config and
+service paths are recorded in the service, and `--no-start` permits the pre-start span correction. Earlier bundles,
+config backups, plugins and data survive reinstall/uninstall. A signing/setup failure before service replacement
+restores the previous bundle. The tests use fakes for services, linking and keychains; GPG tests use real disposable
+keys. They do not prove a complete next bundle or native execution. Frozen answers matched: **0/0**; no oracle or
+snapshot was re-recorded.
+
+| check | result |
+|---|---|
+| portable installer/config/environment/refusal suite | 27 passed, 0 failed, 0 skipped; 15.345 s on final run |
+| real-GPG provenance suite, including installed startup | 39 passed, 0 failed, 0 skipped |
+| retained relink suite with fake builders | 57 passed, 0 failed; includes refusal of an unsigned changed plugin set at service startup |
+| retained kit/JVM/install suite | 65 passed, 0 failed; 1 optional real-keychain check unrun; the new identity test uses a fake keychain |
+| retained LaunchAgent environment suite | 25 passed, 0 failed; real service/keychain commands are fakes |
+| retained user-config template suite | 10 passed, 0 failed |
+| `architecture/testOnly *` | 26 tests in 13 suites, 0 failed/ignored; sbt reports 13 suite tasks, none cached; 1143 s including fresh compilation |
+| root `Test/compile` | passed; 61 s |
+| format check with installed Java 25 | passed, including the failing invalid-source canary |
+| import conventions | passed; 0 changed Scala files inspected, 0 changes needed |
+| ShellCheck, production installers and signing launchers with sourced helpers | passed, no suppressions |
+| actionlint, changed workflow; `git diff --check` | passed |
+| gitleaks | passed on implementation/workflow commits: 4 commits scanned, no leaks; repeated for the final handoff |
+| local native builds, real native relinking | not run; **CI-proved** evidence remains pending exact-head artifacts |
+| real macOS LaunchAgent rehearsal | not run by this lane, as instructed; coordinator owns execution before each cut-over rehearsal |
+
+The new Linux CI step runs the portable installer/refusal suite plus temporary-keyring provenance and config tests;
+its workflow change is an enforcement-only commit. It uses no real user service, keychain or database. There is no
+macOS CI job. The owner's 2026-12-21 decision selects the local
+[`macos-rehearsal.py`](../../scripts/bundle/macos-rehearsal.py) script instead. Its usage, safety boundary and cleanup
+are in the [bundle guide](../../scripts/bundle/README.md#installers-and-the-macos-rehearsal-m11-s5).
+
+One migration §6 proposal awaits owner review: an enabled provenance policy refuses an unverified service when
+installer signing fails, and verifies the plugin manifest at each start. The direct path remains available when
+provenance is off. This also means `relink --unsigned` cannot bypass the verified service's plugin check; explicitly
+signing the inspected plugin set makes it start again. Older provenance installations without an empty-set manifest
+need to run `histmersion-signing use-gpg <key>` again after inspecting the set. No other §6 difference is proposed.
+
+Initial checks exposed the empty-directory Bash `errexit` behavior, source-script recursive execution without an
+executable bit, and old help/unsigned-start expectations. They were fixed and the suites rerun. An intermediate
+installer run hit a 30-second timeout while macOS Python wrote fresh stdlib caches into the isolated home; helpers
+now run with `-B`, and the final suite passes. Broad linting of inherited shell test assertions reports their existing
+`eval`-string SC2016/SC2034 diagnostics; the production ShellCheck invocation above is clean. No rule was suppressed.
+The build printed `fatal: No names found, cannot describe anything.` while deriving a version in this untagged clone;
+both requested sbt tasks completed successfully.
+
+Commit split: `28aa7a8936` contains the installer/signing implementation, its tests, bundle guide and proposed migration
+row; `dbf4445755` (**Check Linux installers and provenance in required CI**) changes only
+`.github/workflows/next.yml`; the final evidence commit changes this acceptance ledger. All were created with
+`git commit -S`. The implementation/workflow commits contain GPG signature headers, but local signature verification
+cannot read the user's `trustdb.gpg`: `Operation not permitted`.
+The requested escalation was rejected with `approval request failed`. The coordinator must verify the signatures
+outside this sandbox; no signing-key or trust settings were changed.
