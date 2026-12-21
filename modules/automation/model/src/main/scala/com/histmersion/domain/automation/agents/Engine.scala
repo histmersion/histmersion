@@ -4,9 +4,12 @@ package domain.automation.agents
 import domain.kernel.creator.Creator
 import domain.kernel.entity.Id
 import domain.kernel.problem.{Outcome, Problem, Problems}
+import kernel.Newtype
 import util.database.{SharedMemory, SharedState}
 import util.jobs.RunJobs
 import util.nonempty.NonEmptyVector
+
+import io.github.iltotore.iron.constraint.numeric.Greater
 
 import java.time.Clock
 
@@ -25,14 +28,21 @@ final class Engine(
     else Left(NonEmptyVector.one(Engine.Refused.UnknownPipeline(request.pipeline)))
 
   def pending: Either[Problems, Vector[RunService.Record]] =
-    runs.listed.map(_.filter(_.state == RunState.Queued).reverse)
+    pending(RunJobs.Limit.one)
+
+  def pending(limit: RunJobs.Limit): Either[Problems, Vector[RunService.Record]] =
+    runs.queued(workflows.pipelines, limit)
 
   def execute(
       lease: Lease,
       id: Id[RunJobs.Row],
       control: Engine.Control = Engine.Control()
   ): Either[Problems, RunService.Record] =
-    runs.found(id).flatMap(record => executeQueued(lease, record, control)(using record.row.creator))
+    runs.found(id).flatMap { record =>
+      if workflows.pipelines.contains(record.row.pipeline) then
+        executeQueued(lease, record, control)(using record.row.creator)
+      else Left(NonEmptyVector.one(Engine.Refused.UnknownPipeline(record.row.pipeline)))
+    }
 
   private def executeQueued(lease: Lease, record: RunService.Record, control: Engine.Control)(using
       Creator
@@ -40,7 +50,12 @@ final class Engine(
     val id = record.row.id
     runs.transition(lease, id, expected = RunState.Queued, to = RunState.Running).flatMap { running =>
       val steps = RunSteps(running, lease, runs, journal, leases, clock, memory.cell(Checkpoint.Seq.first), control)
-      val outcome = control.halt.fold(workflows.run(running, steps))(Left(_))
+      val outcome =
+        try control.halt.fold(workflows.run(running, steps))(Left(_))
+        catch
+          case _: InterruptedException =>
+            control.stop()
+            Left(RunSteps.Halt.Pause(NonEmptyVector.one(Engine.Refused.Interrupted)))
       val state = control.halt.fold(outcome)(Left(_)) match
         case Right(())                    => RunState.Done
         case Left(RunSteps.Halt.Cancel)   => RunState.Cancelled
@@ -55,6 +70,12 @@ final class Engine(
     runs.transition(lease, id, expected = RunState.Running, to = RunState.Paused)
 
 object Engine:
+  type Width = Width.T
+  object Width extends Newtype[Int, Greater[0]]:
+    def one: Width = Width(1)
+    private[agents] def available[A](width: Width, occupied: Vector[A]): Int =
+      Math.max(0, unwrap(width) - occupied.size)
+
   final class Control:
     private val requested = SharedState(Option.empty[RunSteps.Halt])
 

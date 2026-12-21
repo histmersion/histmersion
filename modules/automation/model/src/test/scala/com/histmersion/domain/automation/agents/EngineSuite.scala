@@ -45,3 +45,35 @@ final class EngineSuite extends FunSuite:
     assert(engine.execute(lease, queued.row.id).isLeft)
     assertEquals(calls.get(), 1)
     assert(engine.start(lease, request.modify(_.pipeline).setTo(RunJobs.Pipeline("unknown"))).isLeft)
+    val unimplemented = value(runs.start(lease, request.modify(_.pipeline).setTo(RunJobs.Pipeline("unknown"))))
+    assertEquals(engine.pending, Right(Vector.empty))
+    assert(engine.execute(lease, unimplemented.row.id).isLeft)
+    assertEquals(value(runs.found(unimplemented.row.id)).state, RunState.Queued)
+
+  test("a propagated provider interruption pauses the durable run before owned work exits"):
+    val clock = Clock.fixed(Instant.parse("2026-12-20T12:00:00Z"), ZoneOffset.UTC)
+    val memory = SharedMemory()
+    val leases = LeaseService.InMemory(memory.cell(Map.empty), clock)
+    val lease = value(leases.takeOver(Lease.Name.agents, Lease.Owner("holder:1"), Lease.Ttl(300L)))
+    val runs =
+      RunService.InMemory(RunJobs.InMemory(memory.cell(Map.empty)), leases, clock, IdSource.counting(clock.instant()))
+    val journal = StepJournal.InMemory(memory.cell(Vector.empty), runs)
+    val workflows = new Engine.Workflows:
+      def pipelines: Set[RunJobs.Pipeline] = Set(RunJobs.Pipeline("scripted"))
+      def run(record: RunService.Record, steps: RunSteps): Either[RunSteps.Halt, Unit] =
+        throw InterruptedException("scripted provider interruption")
+    val engine = Engine(runs, journal, leases, workflows, clock, memory)
+    val queued = value(
+      engine.start(
+        lease,
+        RunService.Request(
+          RunJobs.Pipeline("scripted"),
+          RunJobs.Target("fixture"),
+          RunJobs.Document("{}"),
+          RunJobs.Dry.Yes
+        )
+      )
+    )
+    assertEquals(value(engine.execute(lease, queued.row.id)).state, RunState.Paused)
+    assertEquals(value(runs.found(queued.row.id)).state, RunState.Paused)
+    assertEquals(journal.attempts(queued.row.id), Right(Vector.empty))

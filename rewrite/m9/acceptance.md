@@ -1646,3 +1646,21 @@ with the real shell/child pair and a deliberately successful late callback. Loca
 `InMemoryStepSuite` and `PostgresStepSuite` 9 each passed; automation-model `RunStepsSuite` 8,
 `EngineSuite` 1 and `LifecycleLawSuite` 9 passed. Thus 36 cases passed, with PostgreSQL only on port
 55473 and scratch names ending `_test`; no skipped database suite, native build or recorded answer.
+
+### 14.9 S7 bounded dispatch (branch `m9-s7b`, 2026-12-21)
+
+The jobs owner now selects a bounded oldest-first queue, filtering registered pipelines before the
+limit. Its database query and in-memory order agree on creation time then UUID, and reuse the run
+projection. An empty program registry selects nothing; executing an unknown program refuses it while
+leaving its row queued. This protects legacy queues before their later workflow slices are installed.
+
+`DurableWorker` fills a configured-width pool rather than dispatching one item per tick. Stopping sets
+every active control and revokes every token before waiting for the owned work in parallel, so grace
+does not multiply by pool width. Propagated interruption, as well as a swallowed interruption's late
+answer, settles a live run as paused. Queued work outside the pool stays queued.
+
+Evidence, local uncached `testOnly`: `EngineSuite` 2 passed; the run twins 8 each passed (including
+bounded order and filtering before the cap); the step twins passed the 10 inherited journal/worker
+contracts each, including two concurrent runs stopped while a third remains queued. PostgreSQL used
+port 55473 and scratch names ending `_test`. No schema, enforcement, native build or recorded answer
+changed. Production supervision and the remaining acceptance obligations are still open.

@@ -18,6 +18,7 @@ import domain.automation.agents.{
 import domain.automation.models.{Price, Usage}
 import domain.automation.subjects.AgentRun
 import domain.kernel.creator.Creator
+import domain.kernel.entity.Id
 import domain.kernel.principal.Principal
 import domain.kernel.problem.{Problem, Problems}
 import kernel.Newtype
@@ -35,7 +36,7 @@ import io.github.iltotore.iron.constraint.any.Pure
 import java.time.Duration
 import java.util.{HexFormat, SplittableRandom}
 import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicReference
+import java.util.concurrent.atomic.{AtomicInteger, AtomicReference}
 
 import scala.util.Try
 
@@ -53,6 +54,65 @@ abstract class DurableWorkerContract extends StepJournalContract:
 
   test("Q3: closing a live tenure pauses after cleanup and refuses its successful late result"):
     stopped(DurableWorkerContract.Loss.Closed)
+
+  test("the worker admits only its width, starts the oldest queued rows, and stops every owned run together"):
+    withJournal { (runs, leases, journal, clock) =>
+      val memory = SharedMemory()
+      val lease = value(leases.takeOver(Lease.Name.agents, LeaseServiceContract.A, LeaseServiceContract.Ttl))
+      val entered = AtomicInteger()
+      val began = Signal[Unit]()
+      val blocked = Signal[Unit]()
+      val workflows = new Engine.Workflows:
+        def pipelines: Set[RunJobs.Pipeline] = Set(RunJobs.Pipeline("scripted"))
+        def run(record: RunService.Record, steps: RunSteps): Either[RunSteps.Halt, Unit] =
+          if entered.incrementAndGet() == 2 then began.complete(())
+          try
+            val _ = blocked.await(Duration.ofSeconds(30))
+          catch case _: InterruptedException => ()
+          Right(())
+      val engine = Engine(runs, journal, leases, workflows, clock, memory)
+      val queued = Vector.fill(3)(
+        value(
+          engine.start(
+            lease,
+            RunService.Request(
+              RunJobs.Pipeline("scripted"),
+              RunJobs.Target("fixture"),
+              RunJobs.Document("{}"),
+              RunJobs.Dry.Yes
+            )
+          )
+        )
+      )
+      val revokedRuns = memory.cell(Vector.empty[Id[RunJobs.Row]])
+      val revocation = new RunToken.Revocation:
+        def revoked(run: Id[RunJobs.Row]): Unit =
+          val _ = revokedRuns.updateAndGet(_ :+ run)
+      val reported = memory.cell(Vector.empty[Problems])
+      val reporter = new DurableWorker.Reporter:
+        def report(problems: Problems): Unit =
+          val _ = reported.updateAndGet(_ :+ problems)
+      Scope.supervised {
+        val worker =
+          DurableWorker(engine, summon[Scope], memory.cell(Some(lease)), revocation, reporter, Engine.Width(2))
+        worker.tick()
+        assert(began.await(Duration.ofSeconds(15)).isDefined)
+        worker.tick()
+        assertEquals(
+          queued.map(run => value(runs.found(run.row.id)).state),
+          Vector(RunState.Running, RunState.Running, RunState.Queued)
+        )
+        assertEquals(worker.stop(Lease.Keeper.Grace.of(Duration.ofSeconds(2))), Right(()))
+        assertEquals(
+          queued.map(run => value(runs.found(run.row.id)).state),
+          Vector(RunState.Paused, RunState.Paused, RunState.Queued)
+        )
+        worker.tick()
+        assertEquals(entered.get(), 2)
+        assertEquals(revokedRuns.get().toSet, queued.take(2).map(_.row.id).toSet)
+        assertEquals(reported.get(), Vector.empty)
+      }
+    }
 
   private def stopped(loss: DurableWorkerContract.Loss): Unit =
     withJournal { (runs, leases, journal, clock) =>
