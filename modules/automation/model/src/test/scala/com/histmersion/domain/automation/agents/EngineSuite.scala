@@ -47,7 +47,11 @@ final class EngineSuite extends FunSuite:
       def pipelines: Set[RunJobs.Pipeline] = Set(RunJobs.Pipeline("scripted"))
       def run(record: RunService.Record, steps: RunSteps): Either[RunSteps.Halt, Unit] =
         val _ = calls.updateAndGet(_ + 1)
-        Right(())
+        runs
+          .observed(lease, record.row.id)(_.modify(_.progress).setTo(Some(RunJobs.Progress("completed"))))
+          .left
+          .map(RunSteps.Halt.Fail(_))
+          .map(_ => ())
     val engine = Engine(runs, journal, leases, workflows, clock, memory, errors, supervision)
     val request = RunService.Request(
       RunJobs.Pipeline("scripted"),
@@ -59,6 +63,7 @@ final class EngineSuite extends FunSuite:
     assertEquals(engine.pending, Right(Vector(queued)))
     val done = value(engine.execute(lease, queued.row.id))
     assertEquals(done.state, RunState.Done)
+    assertEquals(done.row.observed.progress, Some(RunJobs.Progress("completed")))
     assertEquals(engine.pending, Right(Vector.empty))
     assert(engine.execute(lease, queued.row.id).isLeft)
     assertEquals(calls.get(), 1)
