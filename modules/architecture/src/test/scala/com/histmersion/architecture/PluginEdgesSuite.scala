@@ -16,6 +16,10 @@ final class PluginEdgesSuite extends FunSuite:
       }
     finally source.close()
 
+  test("the resolver reaches files through storage and keeps its compile edges explicit"):
+    val compile = table.collect { case ("plugin-resolver", _, "compile", target) => target }.toSet
+    assertEquals(compile, Set("console", "util-storage-infra"))
+
   test("the server loads every first-party plugin and the CLI loads only Calibre through runtime edges"):
     val rows = table
     val plugins = rows.collect { case (id, "plugin", "part", _) => id }.toSet

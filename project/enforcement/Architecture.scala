@@ -785,7 +785,7 @@ object Architecture {
         "plugin-resolver",
         PluginResolver,
         Seq("com.histmersion.pluginresolver"),
-        Seq("console"),
+        Seq("console", "util-storage-infra"),
         Seq(L.coursierInterface),
         Seq(L.scala, L.coursierInterface),
         captureChecked = false
