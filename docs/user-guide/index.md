@@ -1,5 +1,10 @@
 # Histmersion
 
+!!! note "Next preview"
+    This is the rewrite's guide. Installation is still being packaged. Pictures show the previous
+    interface and will be replaced when the new pages are ready. See [Installing](getting-started/install.md)
+    for what is available now.
+
 **Histmersion is a research library for the past that you run on your own computer.** You put
 books and papers into it. It reads them once, keeps their full text, and places what they say on a
 **map** and a **timeline**. You can then ask: *what do my sources say about this place, at this
@@ -175,4 +180,5 @@ outlines and names stay the same; only the background changes.
 All three talk to one program, the Histmersion **server**, which keeps everything in one database.
 They cannot disagree: each command, web request and MCP tool runs the same code.
 
-This documentation describes Histmersion {{ histmersion_version() }}.
+This documentation describes the **next rewrite preview**. An assistant-readable starting point
+is [llms.txt](llms.txt).

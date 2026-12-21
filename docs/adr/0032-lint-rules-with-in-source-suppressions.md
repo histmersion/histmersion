@@ -1,6 +1,6 @@
 # 0032. The checks are stateless lint rules; a finding is fixed or tolerated in the source, with a reason
 
-- Status: accepted (owner decision of 2026-11-24, queue row 42)
+- Status: superseded on next by [rewrite enforcement](https://github.com/histmersion/histmersion/blob/next/rewrite/enforcement.md); original master decision retained below
 - Date: 2026-11-24
 - Supersedes: [0023](0023-guideline-metric-redefinitions.md) (its proof of a redefinition's count, the merge-base tree
   inventories and the ratchet files); [0017](0017-ratchet-checker-scope.md) and

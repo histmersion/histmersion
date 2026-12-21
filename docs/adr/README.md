@@ -1,7 +1,7 @@
 # Architecture decision records
 
-Code in this repository carries no comments (AGENTS.md, *Coding practices* 6; `CommentGrowthSuite` holds every file
-to its comments at the merge base with the pilot). What a comment used to say goes to one of three places:
+Code in this repository carries no comments; next enforces that rule without a count or baseline.
+What a comment used to say goes to one of three places:
 
 - what the code does: its names, types and structure (rename, extract, introduce a type);
 - a shortcut, workaround or "for now": an issue that describes the proper fix;
@@ -28,10 +28,17 @@ What follows from it, good and bad, and what would change it.
 The files (and functions) that implement it, so a reader of the code can find the reason and the reverse.
 ```
 
-Records are numbered in order and never renumbered. A record that no longer holds is marked superseded by the one
-that replaces it rather than edited into a different decision. Group related decisions into one record; one record per
-comment is too fine. The `delete-comment` skill (`.claude/skills/delete-comment/SKILL.md`) describes how comments are
-audited and moved here.
+Records are never renumbered. A record that no longer holds is marked superseded rather than edited into a
+different decision. Group related decisions into one record; one record per comment is too fine.
+
+## Rewrite status
+
+[The target design](https://github.com/histmersion/histmersion/blob/next/rewrite/design/README.md#adrs-the-design-inherits-unchanged) states which decisions
+next inherits. Old Code sections remain historical pointers, not claims about next's module paths. The complete
+[M11 audit](https://github.com/histmersion/histmersion/blob/next/rewrite/m11/docs-audit.md#inherited-adrs) accounts for every master record, including the two
+records numbered 0018. Packaging records remain binding requirements pending their M11 implementation evidence.
+0017, 0020, 0023 and 0032 are superseded by next's enforcement without suppressions; 0041's old refactor machinery
+has nothing left to govern. Year arithmetic in 0010 is sharpened by D5: historical years have no year zero.
 
 | Record | Title |
 |---|---|

@@ -9,6 +9,7 @@ build:
     python: "3.12"
   commands:
     - python -m pip install --no-cache-dir -r docs/requirements.txt
-    # not --strict yet: the pages are being rewritten, and a broken link must not take the site down
-    - cd docs && python -m zensical build --clean
+    - git fetch --depth=1 origin master:refs/remotes/origin/master
+    - python scripts/docs/check.py
+    - python -m unittest discover -s scripts/docs/tests -v
     - mkdir -p "$READTHEDOCS_OUTPUT/html" && cp -R docs/site/. "$READTHEDOCS_OUTPUT/html/"

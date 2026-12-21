@@ -13,7 +13,10 @@ venv:
 
 # Build the site into docs/site, failing on any broken link or other warning
 build: (_ensure)
-    cd "{{justfile_directory()}}" && "{{venv}}/bin/zensical" build --strict --clean
+    "{{venv}}/bin/python" "{{justfile_directory()}}/../scripts/docs/check.py"
+
+check: build
+    "{{venv}}/bin/python" -m unittest discover -s "{{justfile_directory()}}/../scripts/docs/tests" -v
 
 # Serve the site with live reload on http://localhost:{{port}} (not 8000: that is Histmersion's own port)
 serve: (_ensure)

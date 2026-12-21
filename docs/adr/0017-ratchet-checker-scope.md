@@ -1,6 +1,6 @@
 # 0017. What two ratchet checkers count: newtype companions and test suites
 
-- Status: accepted
+- Status: superseded on next by [rewrite enforcement](https://github.com/histmersion/histmersion/blob/next/rewrite/enforcement.md)
 - Date: 2026-11-21
 
 ## Context

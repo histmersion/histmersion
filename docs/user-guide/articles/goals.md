@@ -1,5 +1,8 @@
 # Research goals
 
+Next supports stored goals and their links. Planning and schedules below await the complete
+automation runtime; they are not available merely because a goal can be saved.
+
 A **research goal** (a *research area* on the web page) is a subject you want your collection to
 cover, such as "the Late Bronze Age collapse". A goal keeps together:
 

@@ -1,5 +1,8 @@
 # Do I need AI?
 
+The next preview is still integrating its built-in agents. The workflows below describe their
+intended behavior; a listed pipeline is not a promise that this preview can run it.
+
 **No.** Histmersion is a complete research library without any AI language model (an *LLM*, the
 kind of model behind chat assistants). The built-in AI agents are **switched off by default**
 (`agents.enabled = false`), and with them off no model is ever called.

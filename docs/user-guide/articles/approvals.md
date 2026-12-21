@@ -1,5 +1,9 @@
 # Approvals
 
+The approval workflow below is retained for next. Its complete agent integration and the
+automatic decision modes still await automation acceptance. Keep decisions manual until your
+release documents those modes as available.
+
 The built-in agents **propose**; a person **decides**. By default every change that matters waits
 for you as an **approval**, with the evidence the agent gave and the quotes that code checked.
 

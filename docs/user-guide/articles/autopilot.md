@@ -1,5 +1,10 @@
 # Process managers and the autopilot
 
+!!! note "Awaiting next's automation integration"
+    Managers, schedules and the autopilot below describe the retained workflow. Their complete
+    next runtime is still being integrated. Do not use these commands to control an existing
+    installation from this checkout.
+
 Running one pipeline at a time by hand works for a few articles. For a whole subject, Histmersion has
 **process managers**: long-running helpers inside the server, each keeping one kind of work going,
 one item after another, within its caps. They run only while the agents are on.

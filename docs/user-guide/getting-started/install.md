@@ -1,130 +1,60 @@
 # Installing
 
-Histmersion installs as one folder — the **bundle** — that holds everything it needs: the server,
-the `histmersion` command, its own database (PostgreSQL 18 with PostGIS 3.6, for maps) and its own
-text-recognition program. Nothing is installed system-wide, nothing runs in a virtual machine, and
-you need no administrator rights.
+This guide describes **next**, the Histmersion rewrite. It is still being assembled. There is no
+complete next release bundle at this revision. Keep using your existing installation until a
+release has passed its installation checks. Do not run the old source installer against next.
 
-It runs on **macOS 13.3 (Ventura) or later on Apple Silicon** and **Linux (x64 or arm64)**: the bundled PostgreSQL 18.6 is built for macOS 13.3.
+A **bundle** is the folder containing the program and the other programs it needs: PostgreSQL
+with PostGIS for the collection, and a converter for reading PDFs and scans. Next keeps the same
+separation between the program, your settings and your collection.
 
 ## What goes where
 
-| | macOS | Linux |
+| item | macOS | Linux |
 |---|---|---|
-| the program (the bundle) | `~/Applications/Histmersion/` | `~/.local/opt/histmersion/` |
-| your data: database, logs, backups, uploads, plugins | `~/Library/Application Support/Histmersion/` | `~/.local/share/histmersion/` |
-| starts it when you log in, restarts it if it stops | `~/Library/LaunchAgents/com.histmersion.server.plist` | `~/.config/systemd/user/histmersion.service` |
-| the `histmersion` command | `~/bin/histmersion` | `~/.local/bin/histmersion` |
-| your settings | `~/.config/histmersion/histmersion.conf` | `~/.config/histmersion/histmersion.conf` |
+| program | `~/Applications/Histmersion/` | `~/.local/opt/histmersion/` |
+| collection, logs, backups and plugins | `~/Library/Application Support/Histmersion/` | `~/.local/share/histmersion/` |
+| settings | `~/.config/histmersion/histmersion.conf` | `~/.config/histmersion/histmersion.conf` |
 
-The installer writes a settings file with comments and no settings the first time, and never
-overwrites it afterwards. [Configuration](../reference/configuration.md) explains it.
+These are the intended installed locations. The release installer must preserve an existing
+settings file and collection. Moving an existing collection to next is a separate, supervised
+migration; installing the program is not permission to migrate your data.
 
-## Option A: install a release archive
+## Before the first start
 
-If you have an unpacked release archive of the bundle, run its installer with the folder it was
-unpacked to:
+Next requires an explicit database address, `histmersion.db.url`. It has no default. An installer
+may fill it in for its bundled database only when you have not supplied one. An existing address
+must stay unchanged. See [Configuration](../reference/configuration.md).
 
-```bash
-scripts/bundle/install-macos.sh <bundle-dir>      # macOS
-scripts/bundle/install-linux.sh <bundle-dir>      # Linux
-```
+The server's default address is <http://localhost:8000>. It listens on your computer only. To let
+other devices reach it, read [Who can reach your server](../how-to/access.md) first.
 
-`--help` prints every option.
+## Release status
 
-## Option B: build it from the source code
+The release work includes three ways to run the server: a ready-made native program, a native
+program linked with your plugins, and Java (JVM) mode. Their installers, downloads and fallback
+behavior are awaiting packaging acceptance. Follow the instructions supplied with the eventual
+next release; the old `just install` recipe is not available in this checkout.
 
-You need [sdkman](https://sdkman.io) (it installs the Java toolchain and sbt), [uv](https://docs.astral.sh/uv/) and
-[pixi](https://pixi.sh), and [just](https://just.systems) to run the recipes. Then, in a checkout of
-the repository:
+Contributors can build and run the Java version now; see [Contributing](../contributing/index.md).
+The [packaging acceptance ledger](https://github.com/histmersion/histmersion/blob/next/rewrite/m11/acceptance.md)
+records which parts of a release have actually been tested.
 
-```bash
-sdk env install        # the pinned Java toolchain (GraalVM CE 25.6, ~310 MB once) and sbt (.sdkmanrc)
-sdk env                # use them in this shell
-just install           # builds dist/histmersion (~3.3 GB, of which the OCR models are ~1.3 GB),
-                       # installs it, starts it
-```
+## Check a running server
 
-Then open <http://localhost:8000>.
-
-## How the server program is made on your machine
-
-The server is a *native* program: compiled ahead of time for your processor, so it starts fast.
-By default the installer **links** (assembles) that program **on your machine**,
-from parts that ship in the bundle (the *relink kit*), together with any [plugins](../plugins/installing.md)
-you added. That is why a plugin can become part of it.
-
-To do that the installer:
-
-1. checks for a C toolchain (macOS: `xcode-select --install`; Linux: `build-essential zlib1g-dev`),
-   enough memory (`HISTMERSION_RELINK_MIN_MEMORY_GB`: the Mac's total RAM, default 16 GB) and disk;
-2. downloads GraalVM CE 25.6 **once** from its official release (~310 MB on macOS, ~350 MB on
-   Linux), checks it against a pinned SHA-256 checksum, and unpacks it into the data folder's
-   `toolchain/` (~640 MB) — the same copy a build from source uses. GraalVM CE 25.6 has no build
-   for Intel Macs: there the installer falls back to the bundle's ready-made server;
-3. links the server — about 2 minutes and 9–10 GB of memory on a recent laptop.
-
-You do not have to let it:
-
-| you want | run | what happens |
-|---|---|---|
-| the default | `just install` | the server is linked on this machine (or the existing one is reused when nothing changed) |
-| no toolchain, no download | `just install --prebuilt` (or `HISTMERSION_BUILD=prebuilt`) | the bundle's ready-made server is used as it is; it cannot hold your own plugins |
-| no native program at all | `just install --jvm` | the same parts run on a Java runtime: more memory, a slower start, but plugins load at each start |
-
-The same flags work on the release installers (`install-macos.sh <dir> --prebuilt`).
-
-**It never fails because of the link.** If this machine cannot link the server — too little memory,
-no C toolchain, a failed download or checksum, a failed self-check — the installer says why and goes
-on with the bundle's ready-made server. `histmersion plugin rebuild` tries again later.
-
-**Nothing is linked twice.** When linking would give the same program as before (same kit, same
-plugins, same machine), the existing one is kept.
-
-## Starting, stopping, logs
+When you have a running next server and its command line program:
 
 ```bash
-just restart        # macOS: launchctl kickstart -k gui/$(id -u)/com.histmersion.server
-                    # Linux: systemctl --user restart histmersion
-just stop           # until the next login, or `just start`
-just logs           # follow the server log (also: just logs postgres, just logs converter)
-histmersion health  # is it up? database and schema version
+histmersion health
+histmersion about
+histmersion --help
 ```
 
-The logs are `<data>/logs/server.log`, `postgres.log` and `converter.log`, where `<data>` is the data
-folder from the table above.
+`health` checks the database connection and schema. `about` describes the running server. Open
+its address in your browser and follow [First steps](first-steps.md).
 
-On Linux the service runs while you are logged in; `loginctl enable-linger "$USER"` keeps it running
-after you log out.
+## Stopping and removing it
 
-## What runs, and where it listens
-
-The server starts and stops everything else itself. On its first start it creates the database,
-then runs it (on `127.0.0.1:5433`) and the text-recognition program (on `127.0.0.1:8100`) as its own
-child processes. The server itself listens on `127.0.0.1:8000` — only your own computer can reach it.
-
-To reach it from your other devices — over Tailscale, or from your local network with a key — see
-[Who can reach your server](../how-to/access.md): the settings list the networks it accepts, and the
-server refuses to start when it would listen where nobody vouched for the network.
-
-## First-run data
-
-On its first start the server imports, as a background job, the **gazetteer** that ships with it
-(Natural Earth, Pleiades, and traced Bronze- and Iron-Age states) and the timeline's **period
-presets** (a selection from PeriodO). The web page works meanwhile; the map fills in when the job
-is done — a minute or two. `histmersion jobs` shows it; `HISTMERSION_INIT_AUTO=false` turns the
-automatic import off, and `histmersion init` runs it on demand. These places cover the whole world
-(about 46 000; under a minute, ~0.2 GB). The large gazetteers — GeoNames, Wikidata and Getty TGN, 1.8 M
-places in every language — are a separate, optional step: about 40 minutes of import and ~10 GB of
-database once their extracts are on disk, and an afternoon to build those extracts yourself (see
-[how long it takes](../how-to/open-data.md#how-long-it-takes-and-how-much-room)). See
-[Open data](../how-to/open-data.md) for what else you can import.
-
-## Removing it
-
-```bash
-just uninstall           # removes the program, keeps your data
-just uninstall --purge   # removes your data too
-```
-
-Next: [First steps](first-steps.md).
+Use the stop and uninstall instructions shipped with your release. Keep a backup before removing
+any data. A program uninstall and deleting your collection are separate choices; see
+[Backups, exports and moving a collection](../how-to/backup-and-bundles.md).

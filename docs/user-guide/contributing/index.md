@@ -1,96 +1,82 @@
 # Contributing
 
-This section is for people who change Histmersion itself. The rules every change follows — module
-boundaries, code style and coding practices, the configuration and native-image rules, commit conventions — are in
-{{ repo_file("AGENTS.md") }}; the mechanical build, test and native workflow is the
-`histmersion-dev` skill ({{ repo_file("skills/histmersion-dev/SKILL.md") }}).
+This checkout builds **next**, the rewrite. Start with {{ repo_file("AGENTS.md") }},
+{{ repo_file("rewrite/README.md") }} and the current milestone plan in {{ repo_file("rewrite") }}.
+Master specifies behavior; read its sources through Git rather than copying its Scala code.
 
 ## Toolchain
 
-| tool | for |
-|---|---|
-| [sdkman](https://sdkman.io) | the pinned JDK, **GraalVM CE 25.6** (JDK 25.0.5.1), and sbt 2.1.2: `.sdkmanrc`; run `sdk env install && sdk env` in the checkout |
-| [just](https://just.systems) | the recipes below (`just` lists them) |
-| [uv](https://docs.astral.sh/uv/) | the OCR converter's Python environment |
-| [pixi](https://pixi.sh) | the bundled PostgreSQL 18 + PostGIS (`runtime/postgres`), also for test databases |
-| Node.js | only for the web page's browser tests |
+Use the versions in {{ repo_file(".sdkmanrc") }} and {{ repo_file("project/build.properties") }}:
 
-The code is Scala 3.10 in direct style: Tapir on netty for HTTP, Chimp for MCP, Magnum for SQL,
-Flyway for the schema, Laminar (Scala.js) for the web page, GraalVM native-image for both binaries.
+```bash
+sdk env install
+sdk env
+```
+
+The documentation uses Python 3.12 and the pinned Zensical in `docs/requirements.txt`.
+Node and Playwright support browser checks. The pixi environment in `runtime/postgres` supplies
+PostgreSQL/PostGIS for isolated database tests. Root `just` recipes from master have not landed
+on this branch; use the commands below.
 
 ## Build and run
 
-```bash
-just bundle                     # the native bundle in dist/histmersion: server + CLI, PostgreSQL + PostGIS, OCR converter
-just install                    # bundle + install + start (see Installing)
-just native                     # only the two native images, into target/native
-sbt server/run                  # the server on the JVM (forked under the native-image tracing agent)
-sbt "cli/run search collapse"   # the CLI on the JVM
-```
-
-`sbt server/run` with `HISTMERSION_RUNTIME=true HISTMERSION_HOME=<installed bundle>` uses the installed
-bundle's Postgres and converter. **Never point a development server or a test at the live database.**
-
-## Tests
-
-| recipe | runs | needs |
-|---|---|---|
-| `just test` | the pure suites (`sbt test`) | nothing |
-| `just test-it` | **every** suite; the database-backed ones on a throwaway Postgres (`just test-db`) that is removed afterwards — the gate before a merge | the pixi Postgres |
-| `just test-quick [module…]` | while iterating: the modules changed since `master` (or the ones named) and every module that depends on them; the DB suites on a throwaway Postgres when db or server is among them | the pixi Postgres, when db or server is tested |
-| `just cache-seed [--from <checkout>] [<worktree>]` | a NEW worktree's first build replays another checkout's compile instead of compiling cold: copies (clones, on APFS) that checkout's `target/sbt-cache` — never its `target/out`; `--verify` checks after the build that every output links inside the worktree | the source checkout built once |
-| `just cache-check` | that two checkouts never replay each other's sbt cache entries (two temporary worktrees) | ~2 GB, ~5 minutes |
-| `just test-scripts` | the scripts' own tests: the LaunchAgent environment merge, the user config, the relink and kit scripts, provenance, the cache seeding, the gazetteer and places builders, the licence report | Python 3, bash |
-| `just licences` | regenerates `THIRD-PARTY.md`: every library the server, the CLI, the web page, the converter and the bundled PostgreSQL ship, with the licence its own metadata states, each classed against the AGPL. Run it in the commit that adds or upgrades a dependency | network (PyPI, Maven Central for parent POMs) |
-| `scripts/bundle/smoke.sh dist/histmersion` | a built bundle end to end, in isolation: first start, health, the CLI, a real offline OCR, a clean stop, and a real relink with the test plugin | a built bundle; ~16 GB of memory for the relink |
-| `npm --prefix modules/web run test:browser` | the web page in Chromium: interactions, speed and memory budgets, a soak test | Node, Playwright, a test server — see `modules/web/test/README.md` |
-
-Rules:
-
-- **The database suites run only against a database named `*_test`.** They write fixtures; the
-  helper refuses any other name. `just test-db` starts one on port 55432; pick another with
-  `just test_db_port=55561 test-it` when that port is taken.
-- **sbt 2 caches test results.** Use `sbt "testOnly *"` (what `test-it` and `test-quick` run) to be
-  sure tests ran; for one module, `sbt --server -batch "cli/testOnly *"`. A result cached without the
-  test database is never replayed as a result with it (the cache key carries whether
-  `HISTMERSION_TEST_DB_URL` was set).
-- **Each checkout has its own sbt cache**, in `target/sbt-cache` (build.sbt; the machine-wide
-  `~/Library/Caches/sbt/v2` is not used). Worktrees are safe side by side; there is no need to turn the
-  cache off (`cacheStores := Seq.empty` only forces full recompiles). `rm -rf target` empties it.
-- **The DB-backed suites run in parallel forked groups** — db in 2, server in 5 JVMs, each on a database
-  of its own (`histmersion_server_2_test`, created beside `histmersion_test`), at most
-  `HISTMERSION_TEST_FORKS` (default 6) at once. Fewer for a machine short of memory:
-  `HISTMERSION_TEST_FORKS=2 just test-it`; `HISTMERSION_TEST_GROUPS_SERVER=…` / `…_DB` change the split.
-- **The sbt thin client drops your environment.** Use `sbt --server -batch …` (the recipes do).
-- Every pure function gets a unit test; DB and HTTP suites skip with a visible reason when
-  `HISTMERSION_TEST_DB_URL` is unset.
-
-## Generated files
-
-| file | regenerate with | checked by |
-|---|---|---|
-| the CLI table in [Command line](../reference/cli.md) | `just cli-docs` (`tools/gen-cli-docs.sh`) | `tools/gen-cli-docs.sh --check` |
-| the endpoint index in [REST API](../reference/rest-api.md) | `just api-docs` | `ApiSurfaceSuite` |
-| the tool list in [MCP tools](../reference/mcp-tools.md) and `plugin/README.md` | by hand, from the server's `tools/list` | `OpsHttpSuite` (every tool documented, the count right) |
-| `plugin/` (the Claude Code rendering of `agents/` and `skills/`) | `just plugin` | `PluginTreeSuite` |
-| `.mcp.json` | `just mcp-json` | — (not committed) |
-| native-image metadata | run the app once under the tracing agent | `NativeMetadataSuite` |
-
-`tools/check_skills.sh` checks that every `histmersion …` command and every MCP tool named in the
-skills exists.
-
-## Before you call it done
+Drive sbt through its server:
 
 ```bash
-just test-it                                       # every suite, not the cached result
-sbt cli/nativeImage server/nativeImage             # both binaries still build
-just bundle && scripts/bundle/smoke.sh dist/histmersion
-just docs-build                                    # the documentation still builds, links checked
-git status                                         # no agent-pid*/ folders, no stray files
+sbt --client "server/compile; cli/compile"
+sbt --client "cli/run --help"
 ```
 
-When you change a CLI flag, an MCP tool, an endpoint or a configuration key, update the matching
-reference page in the same commit.
+The CLI is an HTTP client. For a development server, create a scratch database ending in `_test`
+on port **55473**, and supply its URL explicitly. Never use your installed collection. Use
+`sbt --server -batch "server/run"` when the process needs environment variables: the thin client
+drops the caller's environment. `HISTMERSION_DB_URL` has no default. Choose unused HTTP and
+converter ports if another server is running; do not start a development server beside a live
+one with its settings or data directory.
 
-More: [Architecture](architecture.md) · [Native image](native-image.md) ·
+## Checks
+
+Run the suites for the parts you changed. `testOnly` bypasses sbt 2's result cache:
+
+```bash
+sbt --client "architecture/testOnly *; Test/compile"
+bash scripts/enforcement/format-check.sh
+scala-cli run tools/refactor/ImportConventions.scala -- --check
+just -f docs/Justfile check
+gitleaks git --log-opts="origin/next..HEAD"
+```
+
+The import audit can take explicit changed Scala files after `--check`. On a shared machine,
+check `memory_pressure` before heavy jobs and run only affected suites. A skipped database suite
+is not a successful check. Database fixtures use only port 55473 and names ending `_test`.
+
+All design violations fail compile or tests. There are no suppressions, baselines, ratchets or
+extensible exceptions. Stop and take a proposed rule change to the owner when a rule blocks the
+design. Enforcement changes have their own PR; application code follows after they land.
+
+## Generated files and packaging
+
+CLI, REST, MCP, configuration and role/tool references are being moved to registry generation
+in M11 S8. Do not edit generated marker contents. The docs check validates the site; it does not
+claim that pending generated references are current. S8 owns the generator's stale-output check.
+
+Native images run in CI, not on this shared machine. Next outputs are
+`target/native/histmersion` and `target/native/histmersion-server`. The staging script copies
+existing outputs without building or running them:
+
+```bash
+bash scripts/bundle/stage-native.sh review-stage
+```
+
+It requires both executable inputs and a fresh destination under `target/bundle/`. It does not
+create a complete release. The retained `scripts/bundle/server.sh` and old screenshot harness
+still target master; do not use them to assemble or demonstrate next.
+
+## Landing a change
+
+Use one branch and worktree per lane. Keep commits signed, with an imperative subject and a body
+explaining why. The coordinator handles pushes and landing; lanes never push to `next`. The
+current milestone's brief sets the permitted scope and checks.
+
+More: [Architecture](architecture.md), [Native image](native-image.md), and
 [Working on these docs](docs.md).

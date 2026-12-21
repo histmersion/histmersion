@@ -93,15 +93,20 @@ includes is shown but not changed: Settings says so, and you change it in the fi
 The same settings, without the web page:
 
 ```bash
-histmersion config get backups.keep          # one setting: its value, where it comes from, its default
-histmersion config get --prefix acquire      # the settings of one part
-histmersion config set backups.keep 10       # change it in the file, then the server applies it
-histmersion config unset backups.keep        # back to the default
-histmersion config restart                   # restart the server, for the settings that need it
+histmersion config get --prefix backups
+histmersion config reload
+histmersion config restart
 ```
 
-When the server does not answer, `get`, `set` and `unset` read and change the settings file on this
-computer directly (or always, with `--local`).
+Next's command line reads and changes settings through the server. It does not have master's
+`config unset` or `--local` fallback. When the server does not answer, open the settings file in
+a text editor. The settings file is selected by `HISTMERSION_CONFIG`, otherwise by
+`XDG_CONFIG_HOME/histmersion/histmersion.conf` (normally `~/.config/histmersion/histmersion.conf`).
+The database address, `histmersion.db.url`, must be set explicitly before the server starts.
+
+For programmatic changes, `config set` takes the declared settings-write JSON body, including
+the version you read; it is not master's two-word `key value` syntax. See
+[Configuration](../reference/configuration.md) and the command's current `--help`.
 
 ## A source's or an article's own page
 

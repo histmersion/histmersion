@@ -26,7 +26,7 @@ def _version() -> str:
 def define_env(env):
     version = _version()
     extra = env.conf.get("extra", {}) if hasattr(env, "conf") else {}
-    blob = extra.get("repo_blob", "https://github.com/histmersion/histmersion/blob/master/")
+    blob = extra.get("repo_blob", "https://github.com/histmersion/histmersion/blob/next/")
 
     @env.macro
     def histmersion_version() -> str:

@@ -1,5 +1,9 @@
 # First steps
 
+These steps assume a running next server. See [Installing](install.md) for release availability.
+The pictures show the previous interface while the new pages are being finished.
+Fetch only sources you may use; read [Responsible use](../responsible-use.md).
+
 ## 1. Check that it runs
 
 ```bash
@@ -96,7 +100,7 @@ histmersion facets tags                    # which tags exist, with counts
 ## 7. Settings
 
 ```bash
-histmersion config path       # where your settings file is
+histmersion config get       # settings and where their values come from
 histmersion config reload     # apply an edited settings file without a restart
 ```
 
