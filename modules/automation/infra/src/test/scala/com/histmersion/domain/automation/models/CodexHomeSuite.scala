@@ -80,7 +80,7 @@ final class CodexHomeSuite extends FunSuite:
     ).retain(moment)
     assert(Text.words(absent.summary).contains("no Codex home"), absent.summary)
 
-  test("after a step a pass runs once it is due, and a skipped pass is tried again after the next step"):
+  test("a background tick runs a due pass once and retries a busy home on the next tick"):
     val home = Home.named(Key("due"))
     val reported = AtomicReference(Vector.empty[CodexRetention.Pass])
     val codex = CodexHome(
@@ -90,9 +90,9 @@ final class CodexHomeSuite extends FunSuite:
       Clock.fixed(now, ZoneOffset.UTC),
       pass => { val _ = reported.updateAndGet(_ :+ pass) }
     )
-    codex.store.shared(codex.afterStep())
-    codex.afterStep()
-    codex.afterStep()
+    codex.store.shared(codex.tick())
+    codex.tick()
+    codex.tick()
     assertEquals(
       reported.get().map {
         case CodexRetention.Pass.Skipped(why)        => why.words
