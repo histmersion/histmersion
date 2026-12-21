@@ -1575,9 +1575,34 @@ their text in order. Malformed entries, an empty array and plain text are refuse
 
 | part | evidence on this working tree |
 |---|---|
-| tuple decoding and canonical error storage | `automation-infra/compile` passed with separation checking enabled; `FailureSuite` 3 passed; twin verification follows |
+| tuple decoding and canonical error storage | `automation-infra/compile` passed with separation checking enabled; `FailureSuite` 3 passed; `InMemoryStepSuite` and `PostgresStepSuite` 7 each passed, including every projected column and total trace order |
 
 The first build exposed a public primitive parameter in the unfinished message-number helper; it is now
 package-private. A subsequent build caught the error codec's incorrect derivation package and a 5-second
 Kindlings timeout in the unchanged `GoalLine`; after correcting the package, infrastructure compilation
 passed without changing the timeout. No S7 acceptance or frozen run section is credited by this part.
+
+### 14.4 S7 execution assembly, local working tree
+
+The following parts are assembled after the tuple prerequisite. This is not acceptance of the complete
+production engine. No native build, paid provider call, contract re-record or frozen-answer match is claimed.
+
+| part | files relative to their Scala package roots | evidence and limits |
+|---|---|---|
+| production durable storage | server `RunStorage`, `Serving`, `Composition`; `InMemoryStepSuite`, `PostgresStepSuite`; repaired fixture/parser and traversal in `StepJournalContract`, `RunServiceContract` | production constructs the jobs-owner, lease, run and step services together; both journal fixtures use the same factories; `server/compile` passed; run 5, step 7 and lease 7 tests passed per twin, 38 cases total on the guarded test cluster |
+| captured model and parallel callbacks | util-runtime-model `Scope`; automation-model `agents/RunSteps`, `models/ToolLoop`, `agents/RunStepsSuite` | named capture parameters retain the model client and borrowed toolbox through retry and joined parallel work; no impure public model callback or hidden root capture is used; runtime, model and surface compilation passed; `RunStepsSuite` 8, `ToolLoopSuite` 8 and `OwnedWorkSuite` 2 passed; all 198 unchanged enforcement-canary cases passed |
+| typed checkpoint boundary | automation-model `agents/Checkpoint`; automation-infra `agents/JsonCheckpoint`, test `stored/JsonCheckpointSuite` | 2 tests passed: nested values, escaping and non-BMP text round trip; an incompatible schema is refused; this is not canonical JSON coverage on both storage twins |
+| checkpointed model and token adapter | automation-surface `agents/RunModels`, `RunModelsSuite` | the adapter lends the starter's reads, invokes the client inside the token bracket, records trace/usage/configured and served models, and feeds validation words to retries; the output-limit halt is recorded before pausing without another retry; surface compilation and the 1 adapter test passed; `RunTokensClockSuite` 2 and `QuotaGuardControllersSuite` 4 passed; the production engine does not yet invoke it |
+| supervised Codex retention wiring | server `Serving`, `Composition`; automation-infra `models/CodexHome` | one home is constructed at the composition root and shared with runtime clients; its timer starts inside the server scope, avoiding an existential capability extracted from the composition; `server/compile` and the earlier 4 `CodexHomeSuite` cases passed |
+
+The remaining production engine, process-stop, watchdog/generation/reload/restore, surface, quota,
+canonical-storage/retry and replay obligations of §14.1 remain open. No additional S7 section is marked met.
+
+Final verification for this assembly, using uncached `testOnly` executions: server run/step/lease twins
+38 cases (19 per twin); automation-model `RunStepsSuite` 8 and `ToolLoopSuite` 8; automation-surface
+`RunModelsSuite` 1, `RunTokensClockSuite` 2 and `QuotaGuardControllersSuite` 4; util-runtime-model
+`OwnedWorkSuite` 2; automation-infra `FailureSuite` 3, `JsonCheckpointSuite` 2 and `CodexHomeSuite` 4.
+Thus 72 focused cases passed. All 198 unchanged enforcement-canary cases and all 13 architecture suites
+(26 cases) passed. The format check passed, including its deliberate parse-error canary. Import conventions
+passed over all 22 changed Scala files (21 in the full audit, plus the repaired run contract in the final
+four-file audit). Test databases used port 55473 and names ending `_test`; no suite skipped.
