@@ -12,13 +12,15 @@ final class RunSupervisorConfigSuite extends FunSuite:
   private def configured(text: String): Config = ConfigFactory.parseString(text)
 
   test("the run width and lease timings read from their own configured bounds"):
-    val settings = RunSupervisorConfig.settings(configured("""
+    val settings = RunSupervisorConfig
+      .settings(configured("""
       histmersion.agents {
         enabled = true
         max-concurrent-runs = 4
         lease { ttl-seconds = 30, renew-every-seconds = 5, stop-grace-seconds = 15 }
       }
-    """)).fold(error => fail(error.getMessage), identity)
+    """))
+      .fold(error => fail(error.getMessage), identity)
     assertEquals(settings.enabled, RunSupervisor.Enabled.On)
     assertEquals(settings.width, Engine.Width(4))
     assertEquals(settings.ttl, Lease.Ttl(30L))

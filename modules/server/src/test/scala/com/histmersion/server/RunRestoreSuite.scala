@@ -36,23 +36,30 @@ final class RunRestoreSuite extends FunSuite:
             val _ = value(target.migrate())
             val clock = LeaseServiceContract.moving
             val sourceStorage = RunStorage.postgres(source.transactor, clock, RunServiceContract.ids(clock))
-            val oldHolder = value(sourceStorage.leases.takeOver(
-              Lease.Name.agents,
-              Lease.Owner("backup:1"),
-              Lease.Ttl(30L)
-            ))
-            val restored = value(sourceStorage.runs.start(
-              oldHolder,
-              RunSupervisorFixture.request(RunJobs.Target("replacement"))
-            ))
+            val oldHolder = value(
+              sourceStorage.leases.takeOver(
+                Lease.Name.agents,
+                Lease.Owner("backup:1"),
+                Lease.Ttl(30L)
+              )
+            )
+            val restored = value(
+              sourceStorage.runs.start(
+                oldHolder,
+                RunSupervisorFixture.request(RunJobs.Target("replacement"))
+              )
+            )
             value(Files.temporary(Location.Backups) {
               val files = summon[Files]
               given Http = TestComposition.offline
-              val layers = Layers.of(LibraryOracleServer.bundled, Layers.UserFile.none, Map.empty).flatMap(
-                _.withUserText(
-                  s"histmersion.backups.dir = ${writeToString(files.path(Key.Root).shown)}\nhistmersion.backups.pg-bin-dir = \"\""
+              val layers = Layers
+                .of(LibraryOracleServer.bundled, Layers.UserFile.none, Map.empty)
+                .flatMap(
+                  _.withUserText(
+                    s"histmersion.backups.dir = ${writeToString(files.path(Key.Root).shown)}\nhistmersion.backups.pg-bin-dir = \"\""
+                  )
                 )
-              ).fold(problems => fail(problems.toString), identity)
+                .fold(problems => fail(problems.toString), identity)
               val graph = Graph[Layers, Http^{}](layers, clock)
               val backupSettings = value(BackupWiring.nodes(graph))
               val maintenanceSettings = value(MaintenanceWiring.nodes(graph))
@@ -74,14 +81,20 @@ final class RunRestoreSuite extends FunSuite:
                     clock
                   )
                   val owners = new Maintenance.Owners:
-                    def guarded(using ReadTx): Either[Problems, Maintenance.Rows] = Right(Maintenance.Rows.counted(Vector.empty))
+                    def guarded(using ReadTx): Either[Problems, Maintenance.Rows] =
+                      Right(Maintenance.Rows.counted(Vector.empty))
                     def reindex(slice: Maintenance.Slice, creator: Creator)(using
                         Granted.SettingsWrite
                     ): Either[Problems, Maintenance.Reindexed] =
                       val _ = (slice, creator)
-                      Right(Maintenance.Reindexed(
-                        Maintenance.Reindexed.Sources(0), Maintenance.Reindexed.Chunks(0), None, Maintenance.Reindexed.Sources(0)
-                      ))
+                      Right(
+                        Maintenance.Reindexed(
+                          Maintenance.Reindexed.Sources(0),
+                          Maintenance.Reindexed.Chunks(0),
+                          None,
+                          Maintenance.Reindexed.Sources(0)
+                        )
+                      )
                   val recovery = new Maintenance.Recovery:
                     def invalidate()(using Writes.Quiet): Vector[Problems] = Vector.empty
                     def reconcile(transactor: Transactor, creator: Creator)(using
@@ -98,12 +111,14 @@ final class RunRestoreSuite extends FunSuite:
                     assertEquals(active.row.id, restored.row.id)
                     assert(context.process.began(), "the owned process did not start")
                     val stale = value(context.start(RunJobs.Target("stale")))
-                    val report = value(service.restore(
-                      archive.file,
-                      Maintenance.Force.Confirmed,
-                      Duration.ofSeconds(15),
-                      Creator.unrecorded
-                    ))
+                    val report = value(
+                      service.restore(
+                        archive.file,
+                        Maintenance.Force.Confirmed,
+                        Duration.ofSeconds(15),
+                        Creator.unrecorded
+                      )
+                    )
                     assertEquals(report.warnings, Vector.empty)
                     assert(context.process.dead())
                     assert(context.replacement.await(Duration.ofSeconds(15)).isDefined)
