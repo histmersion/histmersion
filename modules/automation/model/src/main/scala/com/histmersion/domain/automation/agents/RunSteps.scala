@@ -1,7 +1,7 @@
 package com.histmersion
 package domain.automation.agents
 
-import domain.automation.models.{ModelRef, Price, Usage}
+import domain.automation.models.{ModelClient, ModelRef, Price, Usage}
 import domain.kernel.creator.Creator
 import domain.kernel.problem.{Outcome, Problem, Problems}
 import kernel.Newtype
@@ -27,6 +27,10 @@ final class RunSteps(
     control: Engine.Control = Engine.Control()
 )(using Creator):
   import RunSteps.*
+
+  def progress: ModelClient.Progress = new ModelClient.Progress:
+    def beat(): Unit =
+      if control.halt.isEmpty then control.beat(RunJobs.Stamp.now(clock))
 
   def authority: RunToken.Authority = new RunToken.Authority:
     def admitted(reads: Set[AgentTool.Contribution.Read]): Either[Problems, Set[AgentTool.Contribution.Read]] =
@@ -90,38 +94,40 @@ final class RunSteps(
 
   private def codeAt[A](seq: Checkpoint.Seq, name: Checkpoint.Name, codec: Codec[A])(
       body: Writes -> Either[Problems, A]
-  ): Either[Halt, A] = replayed(seq, name, codec).flatMap {
-    case Some(value) => Right(value)
-    case None        =>
-      val started = RunJobs.Stamp.now(clock)
-      val writes = Writes(run.row.dry, lease, leases, SharedState(Vector.empty))
-      leases
-        .fenced(lease) {
-          for
-            _ <- admitted
-            attempt <- next(seq)
-            value <- body(writes)
-            _ <- admitted
-            _ <- journal.record(
-              lease,
-              record(
-                seq,
-                name,
-                attempt,
-                StepAttempt.Kind.Code,
-                codec.write(value),
-                state = StepState.Done,
-                started = started,
-                error = None,
-                writes = writes.recorded,
-                observed = None
+  ): Either[Halt, A] =
+    control.entered(seq, RunJobs.Stamp.now(clock))
+    replayed(seq, name, codec).flatMap {
+      case Some(value) => Right(value)
+      case None        =>
+        val started = RunJobs.Stamp.now(clock)
+        val writes = Writes(run.row.dry, lease, leases, SharedState(Vector.empty))
+        leases
+          .fenced(lease) {
+            for
+              _ <- admitted
+              attempt <- next(seq)
+              value <- body(writes)
+              _ <- admitted
+              _ <- journal.record(
+                lease,
+                record(
+                  seq,
+                  name,
+                  attempt,
+                  StepAttempt.Kind.Code,
+                  codec.write(value),
+                  state = StepState.Done,
+                  started = started,
+                  error = None,
+                  writes = writes.recorded,
+                  observed = None
+                )
               )
-            )
-          yield value
-        }
-        .left
-        .map(Halt.Fail(_))
-  }
+            yield value
+          }
+          .left
+          .map(Halt.Fail(_))
+    }
 
   private def modelAt[C^, A](
       seq: Checkpoint.Seq,
@@ -130,18 +136,20 @@ final class RunSteps(
       retries: StepState.MaxRetries
   )(
       call: (Feedback -> Either[Halt, Answered[A]])^{C}
-  ): Either[Halt, A] = replayed(seq, name, codec).flatMap {
-    case Some(value) => Right(value)
-    case None        =>
-      journal.attempts(run.row.id).left.map(Halt.Fail(_)).flatMap { attempts =>
-        val previous = attempts.filter(_.checkpoint.seq == seq).lastOption
-        val feedback = previous.flatMap(_.error).fold(Feedback.empty)(Feedback.lift.carried(_))
-        previous match
-          case Some(last) if !StepState.Attempt.retries(last.attempt, retries) =>
-            Left(Halt.Fail(NonEmptyVector.one(Refused.Invalid(name, feedback))))
-          case Some(_) | None => iterate(seq, name, codec, retries, feedback)(call)
-      }
-  }
+  ): Either[Halt, A] =
+    control.entered(seq, RunJobs.Stamp.now(clock))
+    replayed(seq, name, codec).flatMap {
+      case Some(value) => Right(value)
+      case None        =>
+        journal.attempts(run.row.id).left.map(Halt.Fail(_)).flatMap { attempts =>
+          val previous = attempts.filter(_.checkpoint.seq == seq).lastOption
+          val feedback = previous.flatMap(_.error).fold(Feedback.empty)(Feedback.lift.carried(_))
+          previous match
+            case Some(last) if !StepState.Attempt.retries(last.attempt, retries) =>
+              Left(Halt.Fail(NonEmptyVector.one(Refused.Invalid(name, feedback))))
+            case Some(_) | None => iterate(seq, name, codec, retries, feedback)(call)
+        }
+    }
 
   @tailrec private def iterate[C^, A](
       seq: Checkpoint.Seq,

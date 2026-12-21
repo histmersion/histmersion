@@ -127,6 +127,37 @@ final class StreamedSuite extends FunSuite:
       assertEquals(answer.map(_.lines), Right(Vector(Streamed.Line.of("put unset"))))
     }
 
+  test("stdout and bounded stderr report progress as they arrive, including split Unicode diagnostics"):
+    inScratch {
+      val progressed = AtomicInteger()
+      val watch = new Streamed.Watch[Unit]:
+        def seen(line: Streamed.Line): Option[Unit] =
+          val _ = line
+          None
+        override def progress(): Unit =
+          val _ = progressed.incrementAndGet()
+      val original =
+        launch("echo out; i=0; while [ $i -lt 5000 ]; do printf 'é' >&2; i=$((i + 1)); done; printf END >&2", roomy)
+      val bounded = Streamed.Launch(
+        original.tool,
+        original.arguments,
+        original.changes,
+        original.input,
+        original.closing,
+        Streamed.Limits(
+          roomy,
+          output = Run.Output(1048576),
+          diagnostics = Run.Output(17),
+          drain = Run.Grace(2000L),
+          grace = Run.Grace(2000L)
+        )
+      )
+      val answer = streamed(bounded, watch)
+      assertEquals(answer.map(_.lines), Right(Vector(Streamed.Line.of("out"))))
+      assertEquals(answer.map(_.diagnostics), Right(Streamed.Diagnostics.of("é" * 14 + "END")))
+      assert(progressed.get() > 2)
+    }
+
   test("a missing program fails at start"):
     inScratch {
       val launched = launch("", roomy)

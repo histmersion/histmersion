@@ -81,7 +81,10 @@ object Processes:
     ): Either[Problems, Streamed[S]] =
       answer(launch.tool, launch.arguments).map { ran =>
         val lines = ran.output.text.split('\n').toVector.filter(_.nonEmpty).map(Streamed.Line.of)
-        val stop = lines.foldLeft(Option.empty[S])((before, line) => before.orElse(watch.seen(line)))
+        val stop = lines.foldLeft(Option.empty[S]) { (before, line) =>
+          watch.progress()
+          before.orElse(watch.seen(line))
+        }
         Streamed(lines, ran.exit, Streamed.Diagnostics.of(""), Streamed.Drained.Completely, stop)
       }
 

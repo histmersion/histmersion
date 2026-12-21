@@ -18,8 +18,13 @@ final class PluginStepClient(
     val ref: ModelRef,
     call: AiCall,
     access: PluginSet.Access,
-    runtimes: PluginModelClients.Runtimes
+    runtimes: PluginModelClients.Runtimes,
+    progress: ModelClient.Progress
 ) extends StepClient:
+  def this(ref: ModelRef, call: AiCall, access: PluginSet.Access, runtimes: PluginModelClients.Runtimes) =
+    this(ref, call, access, runtimes, ModelClient.Progress.silent)
+
+  override def observing(next: ModelClient.Progress): StepClient = PluginStepClient(ref, call, access, runtimes, next)
   def features: Set[ModelClient.Feature] = Set.empty
 
   def turn(request: ModelTurn.Request): Either[Problems, ModelTurn] =
@@ -27,6 +32,7 @@ final class PluginStepClient(
     Left(NonEmptyVector.one(ModelClients.Problem.Failed(ref, PluginStepClient.wholeSteps)))
 
   def step(request: ModelStep.Request): Either[Problems, ModelStep.Ran] =
+    progress.beat()
     Files.existing(Location.AgentHomes, runtimes.trees) match
       case Right(trees) => stepIn(trees, request)
       case Left(_)      => stepIn(Files.inMemory(Location.AgentHomes), request)
@@ -40,7 +46,9 @@ final class PluginStepClient(
         trees,
         runtimes.home,
         runtimes.bounds,
-        runtimes.codex.held
+        runtimes.codex.held,
+        new GrantedAiRun.Progress:
+          def beat(): Unit = progress.beat()
       )(run => call.step(PluginStepClient.request(ref, request), run))
       .flatten
       .flatMap(_.left.map(failure => NonEmptyVector.one(PluginModelClients.problem(ref, failure))))
