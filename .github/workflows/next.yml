@@ -104,6 +104,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: kubuszok/github-actions/setup-scala@main
         with:
           apps: sbt
@@ -111,17 +112,60 @@ jobs:
         run: |
           bash scripts/bundle/toolchain.sh install
           echo "JAVA_HOME=$(bash scripts/bundle/toolchain.sh path)" >> "$GITHUB_ENV"
-      - name: compile the CLI and the server and write their native-image commands; sbt exits before the builder starts
-        run: sbt --server -batch "cli/nativeImageCommand; server/nativeImageCommand"
-      - name: 4 GB of swap on the runner's scratch disk, as a margin for the builder's memory beyond its heap
+      - name: the exact branch head whose images are proved
+        run: echo "HISTMERSION_NATIVE_HEAD=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+      - name: 8 GB of swap on the runner's scratch disk for JVM compilation and the sequential image builders
         run: |
-          sudo fallocate -l 4G /mnt/native-swap
+          sudo fallocate -l 8G /mnt/native-swap
           sudo chmod 600 /mnt/native-swap
           sudo mkswap /mnt/native-swap
           sudo swapon /mnt/native-swap
           free -h
-      - name: the hello CLI and server build as native images, capture-checked and with kernel-verified linked, and run
-        run: scripts/enforcement/native-hello.sh histmersion histmersion-server
+      - name: metadata refusal, Sloth cache and JVM verification failure tests
+        run: |
+          python3 scripts/bundle/native.py check
+          python3 -m unittest discover -s scripts/bundle/tests -p test_native.py -v
+      - uses: actions/checkout@v4
+        with:
+          repository: VirtusLab/sloth
+          ref: ed68a4abad1f5c098a7ff48a30c273b8791e5a69
+          path: target/sloth-tool
+          persist-credentials: false
+      - name: build the pinned Sloth assembly on the JVM
+        working-directory: target/sloth-tool
+        run: sbt --server -batch -J-Xmx2g cli/assembly
+      - name: compile the CLI and the server and write their native-image commands; sbt exits before the builder starts
+        run: sbt --server -batch "cli/nativeImageCommand; server/nativeImageCommand"
+      - name: patch Runtime jars with Sloth and verify every output before the builder starts
+        run: |
+          sloth=$(find target/sloth-tool/cli/target -name sloth.jar -type f)
+          test -f "$sloth"
+          python3 scripts/bundle/native.py prepare --command target/native/histmersion.command --sloth "$sloth"
+          python3 scripts/bundle/native.py prepare --command target/native/histmersion-server.command --sloth "$sloth"
+      - name: regenerate self-check metadata on the pinned JVM over the verified Sloth classpaths
+        run: |
+          python3 scripts/bundle/native.py trace --command target/native/histmersion.prepared.command --output target/native/traces/cli
+          python3 scripts/bundle/native.py trace --command target/native/histmersion-server.prepared.command --output target/native/traces/server
+      - name: attach the traced metadata and reverify the cached Runtime jars
+        run: |
+          sloth=$(find target/sloth-tool/cli/target -name sloth.jar -type f)
+          test -f "$sloth"
+          python3 scripts/bundle/native.py prepare --command target/native/histmersion.command --sloth "$sloth" --metadata target/native/traces/cli
+          python3 scripts/bundle/native.py prepare --command target/native/histmersion-server.command --sloth "$sloth" --metadata target/native/traces/server
+      - name: build both application images and run each binary's --self-check
+        run: |
+          python3 scripts/bundle/native.py build --command target/native/histmersion.prepared.command
+          python3 scripts/bundle/native.py build --command target/native/histmersion-server.prepared.command
+          tar -czf target/native/images.tar.gz -C target/native histmersion histmersion-server
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-linux-x64-${{ github.event.pull_request.head.sha || github.sha }}
+          path: |
+            target/native/images.tar.gz
+            target/native/*.evidence.json
+            target/native/traces
+          if-no-files-found: error
+          retention-days: 7
 
   build-canaries:
     runs-on: ubuntu-24.04
