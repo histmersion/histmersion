@@ -119,9 +119,11 @@ object ExplorePage:
     private val regionsData: Var[Option[String]] = Var(None)
     private val geo = Request.of(PlacesOperations, PlacesOperations.Geo, transport)
     private val shown = Request.of(PlacesOperations, PlacesOperations.Show, transport)
+    private val selectedPlace: Var[Option[Place.Id]] = Var(None)
     private val chosenShape: Var[Option[PlaceShape]] = Var(None)
-    private val regions = Regions(from = ui.time.defaultFrom, to = ui.time.defaultTo)
-    private val points = PointPanel(hash, transport, surface, ui, regions, entitlements, hovered, open)
+    private def regions: Regions = hash.now().filter.span(ui.time)
+    private val period = hash.current.map(_.filter.span(ui.time)).distinctBy(span => (span.from, span.to))
+    private val points = PointPanel(hash, transport, surface, ui, entitlements, hovered, open)
     private val local = StylePlan.local(basemap)
     private val downloaded = StylePlan.downloaded(basemap)
     private val configured = MapTone.configured(written(ui.tilesTone))
@@ -144,6 +146,7 @@ object ExplorePage:
               mount = context =>
                 val mounted = MapSurface.mount(context.thisNode.ref, start(hash.now().map, ui), deepest)
                 mounted.counting(Regions.fill)
+                hash.update(_.filtered(_.framed(Some(Filter.Box.of(mounted.viewport.bounds)))))
                 surface.set(Some(mounted))
                 mounted
               ,
@@ -161,9 +164,14 @@ object ExplorePage:
             .flatMap(_.field("id").asText)
             .flatMap(text => summon[DomValue[Place.Id]].read(text).toOption)
             .headOption
-            .foreach(id => shown.run((id, Some(regions.middle), None)))
+            .foreach(id => selectedPlace.set(Some(id)))
         },
-        shown.state.map(_.shown.map(PlaceShape(_))) --> chosenShape.writer,
+        selectedPlace.signal.combineWith(period) --> { (selected, span) =>
+          selected.foreach(id => shown.run((id, Some(span.middle), None)))
+        },
+        shown.state
+          .combineWith(selectedPlace.signal)
+          .map((loaded, selected) => selected.flatMap(_ => loaded.shown.map(PlaceShape(_)))) --> chosenShape.writer,
         surface.signal.combineWith(chosenShape.signal, choice) --> { (held, place, _) =>
           held.foreach(mounted =>
             mounted.overlay(
@@ -176,14 +184,19 @@ object ExplorePage:
         surface.signal.combineWith(choice) --> { (held, chosen) =>
           held.foreach(mounted => restyle(mounted, chosen))
         },
-        surface.signal.combineWith(choice, regionsData.signal) --> { (held, chosen, data) =>
+        surface.signal.combineWith(choice, regionsData.signal, period) --> { (held, chosen, data, _) =>
           for
             mounted <- held
             json <- data
           do overlay(mounted, chosen, json)
         },
         surface.signal.flatMapSwitch(_.fold(EventStream.empty)(_.moved)) --> { camera =>
-          hash.update(_.mapped(_.looking(camera)))
+          hash.update { state =>
+            val framed = surface
+              .now()
+              .fold(state)(mounted => state.filtered(_.framed(Some(Filter.Box.of(mounted.viewport.bounds)))))
+            framed.mapped(_.looking(camera))
+          }
         },
         surface.signal.combineWith(hash.current.map(_.map.camera).distinct, system) --> { (held, asked, motion) =>
           for
@@ -196,7 +209,7 @@ object ExplorePage:
           hovered.set(hover.flatMap(HoverCard.of(_, regions)))
         },
         geo.state.map(_.shown.map(json => written(json))) --> regionsData.writer,
-        onMountCallback(_ => geo.run(regions.asked))
+        period --> (span => geo.run(span.asked))
       )
 
     private def restyle(mounted: MapSurface, chosen: Choice): Unit =
@@ -269,7 +282,7 @@ object ExplorePage:
             typ := "button",
             Classes.of(Class.Btn),
             "Close",
-            onClick --> (_ => chosenShape.set(None))
+            onClick --> (_ => selectedPlace.set(None))
           )
         ),
         div(Classes.of(Class.MapCardNote), child.text <-- chosenShape.signal.map(_.fold("")(_.note))),

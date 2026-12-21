@@ -6,7 +6,6 @@ import api.kernel.operation.Permission
 import api.kernel.problem.Problem
 import api.kernel.style.{Class, Token}
 import api.library.Citekey
-import api.library.findings.Finding
 import api.library.search.{Search, SearchOperations, Spot}
 import api.media.assets.Asset
 import api.media.pictures.{Picture, PictureOperations}
@@ -28,7 +27,6 @@ final class PointPanel(
     transport: Fetcher,
     mountedSurface: Var[Option[MapSurface]],
     ui: UiConfig,
-    span: Regions,
     entitlements: Signal[Entitlements],
     hovered: Var[Option[HoverCard]],
     open: WindowKey => Unit
@@ -47,8 +45,12 @@ final class PointPanel(
   private val events: Request[EventsOperations.ListInput, Event.Geo.List] =
     Request.of(EventsOperations, EventsOperations.Geo, transport)
   private val layers = hash.current.map(_.layers).distinct
+  private val filter = hash.current.map(_.filter).distinct
+  private val period = filter.map(_.span(ui.time)).distinct
   private val surface = mountedSurface.signal
   private val radius = Viewport.Pixels.of(summon[DomValue[UiConfig.Pixels]].write(ui.markerRadius).toDouble)
+
+  private def span: Regions = hash.now().filter.span(ui.time)
 
   def tools: HtmlElement =
     div(
@@ -121,7 +123,7 @@ final class PointPanel(
         case Some(allowed) => mediaRequests(using allowed)
         case None          => div(onMountCallback(_ => pictures.set(Nil)))
       },
-      surface.combineWith(layers, entitlements) --> { (held, chosen, heldPermissions) =>
+      surface.combineWith(layers, entitlements, period) --> { (held, chosen, heldPermissions, _) =>
         tiled.set(Nil)
         held.foreach { mounted =>
           Vector(PointLayers.Kind.Sites, PointLayers.Kind.Events).foreach(kind =>
@@ -150,7 +152,7 @@ final class PointPanel(
         case Loaded.Garbled        => p(Classes.of(Class.Status, Class.StatusFailed), "The events could not be read.")
         case Loaded.Idle | Loaded.Loading(_) => emptyNode
       },
-      layers --> { chosen =>
+      layers.combineWith(period) --> { (chosen, _) =>
         if chosen.visible(PointLayers.Kind.Events) then
           events.run(PointTiles.events(span, chosen, Some(EventsOperations.Limit.lift.carried(ui.events.mapLimit))))
       },
@@ -166,36 +168,43 @@ final class PointPanel(
           if !camera.now().contains(mounted.camera) then camera.set(Some(mounted.camera))
         }
       },
-      findings.signal.combineWith(pictures.signal, tiled.signal, layers, surface, expanded.signal, camera.signal) --> {
-        (found, media, tiles, chosen, held, spread, _) =>
-          held.foreach { mounted =>
-            val view = mounted.viewport
-            available.set((found ++ media ++ tiles).toVector)
-            val points =
-              MapPoints
-                .selected(MapPoints.merged(untiled = (found ++ media).toVector, tiled = tiles.toVector), chosen, span)
-                .filter(point => view.bounds.contains(point.at))
-            drawn.set(points)
-            val grouped = PointCloud.grouped(points, view, radius)
-            clouds.set(grouped)
-            val ink: MapColour = MapColour.of(Token.Ink, mounted.container)
-            PointCloud.Paint
-              .read(mounted.container)
-              .foreach(paint =>
-                mounted.overlay(
-                  PointCloud.source,
-                  PointCloud.collection(grouped, view, radius, spread).toJs,
-                  PointCloud.layers(
-                    colour = MapColour.of(Token.Accent, mounted.container),
-                    ink = ink,
-                    span,
-                    Vector(Token.Ramp0, Token.Ramp1, Token.Ramp2, Token.Ramp3, Token.Ramp4)
-                      .map(token => MapColour.of(token, mounted.container)),
-                    paint
-                  )
+      findings.signal.combineWith(
+        pictures.signal,
+        tiled.signal,
+        layers,
+        surface,
+        expanded.signal,
+        camera.signal,
+        period
+      ) --> { (found, media, tiles, chosen, held, spread, _, _) =>
+        held.foreach { mounted =>
+          val view = mounted.viewport
+          available.set((found ++ media ++ tiles).toVector)
+          val points =
+            MapPoints
+              .selected(MapPoints.merged(untiled = (found ++ media).toVector, tiled = tiles.toVector), chosen, span)
+              .filter(point => view.bounds.contains(point.at))
+          drawn.set(points)
+          val grouped = PointCloud.grouped(points, view, radius)
+          clouds.set(grouped)
+          val ink: MapColour = MapColour.of(Token.Ink, mounted.container)
+          PointCloud.Paint
+            .read(mounted.container)
+            .foreach(paint =>
+              mounted.overlay(
+                PointCloud.source,
+                PointCloud.collection(grouped, view, radius, spread).toJs,
+                PointCloud.layers(
+                  colour = MapColour.of(Token.Accent, mounted.container),
+                  ink = ink,
+                  span,
+                  Vector(Token.Ramp0, Token.Ramp1, Token.Ramp2, Token.Ramp3, Token.Ramp4)
+                    .map(token => MapColour.of(token, mounted.container)),
+                  paint
                 )
               )
-          }
+            )
+        }
       },
       surface.flatMapSwitch(_.fold(EventStream.empty)(_.hovering(PointCloud.fill))) --> { event =>
         hovered.set(event.flatMap { hit =>
@@ -325,32 +334,22 @@ final class PointPanel(
 
   private def findingRequests(using Allowed[Permission.LibraryRead]): HtmlElement =
     val request = Request.of(SearchOperations, SearchOperations.Spots, transport)
-    val selected = surface.flatMapSwitch(
-      _.fold(EventStream.empty)(mounted => EventStream.merge(EventStream.fromValue(()), mounted.moved.mapTo(())))
+    val selected = EventStream.merge(
+      surface.flatMapSwitch(
+        _.fold(EventStream.empty)(mounted => EventStream.merge(EventStream.fromValue(()), mounted.moved.mapTo(())))
+      ),
+      filter.changes.mapTo(())
     )
     def asked(offset: Option[Search.Count]): Spot.Asked =
       val bounds = mountedSurface.now().map(_.viewport.bounds)
       Spot.Asked(
-        Search.Asked(
-          q = None,
-          tag = Nil,
-          author = Nil,
-          place = Nil,
-          topic = Nil,
-          status = Nil,
-          yearFrom = None,
-          yearTo = None,
-          from = Some(span.from),
-          to = Some(span.to),
-          minLon = bounds.map(box => Finding.Degrees.lift.carried(box.west)),
-          minLat = bounds.map(box => Finding.Degrees.lift.carried(box.south)),
-          maxLon = bounds.map(box => Finding.Degrees.lift.carried(box.east)),
-          maxLat = bounds.map(box => Finding.Degrees.lift.carried(box.north)),
-          sort = None,
-          limit = Some(Search.Count.lift.carried(ui.pageSize)),
-          offset = offset,
-          title = None
-        ),
+        hash
+          .now()
+          .filter
+          .during(start = Some(span.from), end = Some(span.to))
+          .framed(bounds.map(Filter.Box.of))
+          .scoped(Filter.Scope.InView)
+          .asked(limit = Some(Search.Count.lift.carried(ui.pageSize)), offset = offset),
         None
       )
     div(
@@ -381,7 +380,7 @@ final class PointPanel(
     div(
       request.state --> { loaded => pictures.set(loaded.shown.toList.flatten.map(MapPoints.picture)) },
       facets.state.map(_.shown) --> mediaFacets.writer,
-      layers --> { chosen =>
+      layers.combineWith(period) --> { (chosen, _) =>
         if chosen.visible(PointLayers.Kind.Pictures) then
           request.run(
             (

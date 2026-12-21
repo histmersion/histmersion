@@ -14,7 +14,7 @@ import web.windows.{UiState, WindowKey}
 
 import com.raquo.laminar.api.L.*
 
-final class Explore(hash: HashState[UiState], open: WindowKey => Unit, transport: Fetcher):
+final class Explore(hash: HashState[UiState], open: WindowKey => Unit, transport: Fetcher, map: ExplorePage):
   private val config: Request[Unit, UiConfig] =
     Request.bootstrap(InstanceOperations, InstanceOperations.Config, transport)
 
@@ -42,7 +42,7 @@ final class Explore(hash: HashState[UiState], open: WindowKey => Unit, transport
     div(
       Classes.of(Class.ExploreGrid),
       QueryBar(filter, refine, held, transport, settings).element,
-      div(Classes.of(Class.ExploreMap), aria.label := "Map"),
+      map.element(Val(held)),
       Sidebar(hash, open, held, transport, settings).element,
       held.allowed[Permission.LibraryRead].fold(emptyNode) { allowed =>
         given Allowed[Permission.LibraryRead] = allowed

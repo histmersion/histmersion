@@ -5,7 +5,7 @@ import api.kernel.time.Year
 import api.library.Citekey
 import api.library.search.Search
 import api.research.articles.Slug
-import web.explore.{Filter, MapPrefsLawSuite}
+import web.explore.{Filter, MapPrefsLawSuite, PointLayers}
 import web.explore.results.Sidebar
 import web.kernel.route.Hashed
 
@@ -42,6 +42,7 @@ final class UiStateLawSuite extends FunSuite:
       tab <- Gen.oneOf(Sidebar.Tab.values.toVector)
       from <- Gen.option(Gen.oneOf(Year(-1300L), Year(-1L), Year(1L)))
       prefs <- MapPrefsLawSuite.prefs
+      hidden <- Gen.someOf(PointLayers.Kind.values.toVector)
     yield UiState.none
       .showing(keys.toVector)
       .choosing(tab)
@@ -51,8 +52,9 @@ final class UiStateLawSuite extends FunSuite:
           .reduceOption(_ andThen _)
           .fold(filter)(_(filter))
           .during(start = from, end = None)
-       )
-       .mapped(_ => prefs)
+      )
+      .mapped(_ => prefs)
+      .layered(_ => PointLayers(hidden.toSet, Map.empty))
 
   test("the open windows read back from the address, in order, each once"):
     holds(Prop.forAll(state) { state =>

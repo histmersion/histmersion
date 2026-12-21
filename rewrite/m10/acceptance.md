@@ -14,7 +14,7 @@ and required CI; browser-only evidence waits for S2 (owner Q1).
 | **S2** | browser harness and budgets | in review (§7) | the replay runner and budgets on next; CI job beside the merge base |
 | **S3** | map and base maps | part built on `m10-s3` (§6); browser replay notYet (S2) | facade without casts; styles, tone, labels, regions, shapes, motion; scenarios and frame budgets |
 | **S4** | point layers and legend | built on `m10-s4` (§8); replay and budgets notYet | canvas layers with DOM proxies, tiles, undated hidden in period views (law), legend, media, graph; hover budget |
-| **S5** | filters, timeline, results | built on `m10-s5` (§9); browser replay and typing budget notYet (S2); map join notYet (S3) | `Filter` laws, paging laws, year bijection, timeline gestures; typing budget |
+| **S5** | filters, timeline, results | built on `m10-s5` (§9), joined to S3/S4 on `m10-line`; browser replay and typing budget notYet (S2) | `Filter` laws, paging laws, year bijection, timeline gestures; typing budget |
 | **S6** | Library and My library | notYet | every section and window; personal writes on a `*_test` copy; DOI after M4 A2 |
 | **S7** | Settings and Setup | notYet | every setting's control, draft/save/restart; wizard jobs; scratch settings file only |
 | **S8** | research goals and lists | notYet | goals tree and page, backlog/acquire lists; schedules after M9 S11 |
@@ -104,12 +104,12 @@ test passed in that run.
 | row | slice | state |
 |---|---|---|
 | sidebar tabs Sources, Articles, Events, Places, Pictures | S5 | built (§9); browser replay notYet |
-| filter bar: text, chips with autocomplete, period presets, bbox toggle, one `Filter` | S5 | built (§9); the box itself waits on S3 |
+| filter bar: text, chips with autocomplete, period presets, bbox toggle, one `Filter` | S5 | built (§9); the map supplies the viewport box |
 | results list: paging, grouping, detail, resizable width | S5 | built (§9); virtualisation (#102) notYet |
-| map: MapLibre over vendored and online styles, tone, labels, regions, shapes, footprints, hover cards | S3 | built (§6, §6.1); browser replay notYet (S2); the span from the timeline waits for S5 |
+| map: MapLibre over vendored and online styles, tone, labels, regions, shapes, footprints, hover cards | S3 | built (§6, §6.1); joined to S5's span on `m10-line`; browser replay notYet (S2) |
 | point layers on a canvas with DOM proxies, clusters, spiderfy, tiles, undated hidden in period views | S4 | built (§8); browser and live-density budgets notYet |
 | layer toggles and filters, legend, map preferences persisted | S4 (S3 for preferences) | preferences in the hash: S3 (§6); layer state and legend built (§8) |
-| timeline: histogram, drag/wheel/± zoom, named period, play, fold, year conversion (bug #153) | S5 | built (§9); play on the map waits on S3 |
+| timeline: histogram, drag/wheel/± zoom, named period, play, fold, year conversion (bug #153) | S5 | built (§9); the map follows the period; browser replay notYet |
 | reduced motion, map motion settings | S3 | built (§6); browser replay notYet |
 | media popup, lightbox, IIIF figures | S4 | built (§8); browser replay notYet |
 | graph panel | S4 | built (§8); browser replay notYet |
@@ -471,6 +471,15 @@ counts), the bars cover the span edge to edge without gaps or overlaps; pages ap
 the list with each row once in its first place, independent of the page size, a further page never moves a row
 already shown, and ranks are total. `web-kernel` 7 and `architecture/testOnly *` 13 passed; root `Test/compile`
 passed; format and import conventions clean. Typing and hover budgets: notYet (S2).
+
+### 9.1 Joining S3, S4 and S5 on `m10-line`
+
+One Explore grid hosts the existing map and point layers beside the query bar, sidebar and timeline. Map and
+layer preferences, filters, tabs and windows share the hash without overwriting each other. The mounted map supplies
+the viewport box; map findings carry the same search terms and chips as the sidebar. Regions, point tiles, media,
+events and the selected place follow the timeline's ordered, clamped period without remounting MapLibre. Regression
+laws cover the combined hash, period defaults and limits, and antimeridian viewport bounds. Browser replay and
+live-density budgets remain unmeasured; the standalone slice evidence above remains historical.
 
 ## 10. Owner questions
 

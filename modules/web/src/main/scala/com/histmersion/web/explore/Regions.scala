@@ -8,7 +8,7 @@ import web.kernel.map.{JsValue, MapColour, MapSurface}
 
 import io.github.iltotore.iron.constraint.any.Pure
 
-final case class Regions(from: Year, to: Year):
+final case class Regions(from: Year, to: Year) derives CanEqual:
   def asked: (
       Option[Place.Kind],
       Option[Year],
