@@ -1496,3 +1496,61 @@ with two holders; run-token integration and revocation on ownership loss; regist
 the run REST/MCP/CLI controllers, contracts and reference pages; recorded run replay, latency evidence and the native
 scripted-step smoke. The existing accepted Q3 difference remains the migration row in §6; this blocked foundation
 establishes no additional parity difference or acceptance claim.
+
+### 14.2 S7 codec blocker reduced (branch `m9-s7b`, 2026-12-21)
+
+Investigation starting at `1a7ede7b30`, following the owner's instruction to compare working rows, reduce
+the trigger and use the upstream-only fallback if row restructuring cannot retain clean derivation.
+No production code, library, schema, enforcement or checker setting changed. No S7 acceptance or new
+frozen-answer match is claimed. The issue draft and self-contained reproduction are in the shared lane
+notes as `magnum-cc-codec.md`; the owner files the issue.
+
+The smallest failing product is `final case class Empty() derives DbCodec`, with only Magnum's
+`DbCodec` imported. A public one-field `Int` row also fails. Both use Scala `3.10.2-RC2`, Magnum
+`2.0.0` and the capture- and separation-checking flags, independently of Histmersion's compiler plugin.
+Thus a newtype, an optional newtype, private visibility, field count, an explicit companion or a
+file-local language import is not needed to trigger the error. Independently compiled probes confirm
+that a package-private `Option[Int]` row with a companion given, and a row containing a precompiled
+`(Int, Int)` tuple, fail identically. Splitting the record into derived products retains the failing
+expansion in the inner and outer products.
+
+The apparently working deriving rows use different checker settings: all application-source
+`derives DbCodec` rows outside automation-infra found in this investigation belong to personal-infra,
+util-identity-infra or util-jobs-infra. Each part already has a `SeparationChecking.deferred` entry for
+this Magnum failure. In particular, jobs' package-private nine-field `RunJobRow` and public
+fourteen-field `JobRow` (optional newtype and companion) are not counterexamples under the same flags.
+Library-infra's `stored/AttemptRow` has no derived row codec on this head: its repository queries a
+nested tuple of precompiled arity-four codecs and maps it with `fromTuple`. That would avoid derivation,
+rather than make either automation row derive cleanly as required.
+
+Magnum's product macro always terminates `buildColsExpr` by concatenating a `Seq[IArray[Int]]` and
+assigns that result to the generated capture-free `cols: IArray[Int]`. Every reduced product reports:
+
+```text
+Found:    (iArrays : Seq[IArray[Int]])
+Required: Seq[Array[? <: Int]^{any.rd}]
+Inline stack trace: DbCodec.scala:729
+
+Found:    IArray[Int]^{any}
+Required: IArray[Int]
+Note that capability `any` cannot flow into capture set {}.
+Inline stack trace: DbCodec.scala:633
+```
+
+The final upstream repair may belong in Magnum, Scala, or both; this investigation supplies the
+reproduction rather than a library patch. No additional separation deferral, handwritten row codec or
+replacement tuple mapping is proposed. Per the brief's explicit fallback, the lane remains blocked at
+this prerequisite; §14.1's remaining implementation and acceptance work is unchanged.
+
+Verification for this investigation, without oracle or contract updates:
+
+| check | result |
+|---|---|
+| standalone empty product, primitive product, nested tuple-field product, private optional product with companion | each failed with both E007 errors above; Scala CLI `1.19.0`, Scala `3.10.2-RC2`, Magnum `2.0.0`, both checkers enabled |
+| standalone primitive product with capture checking alone | passed; diagnostic control only, no repository checker setting changed |
+| standalone summon of `DbCodec[((Int, Int), (Int, Int))]` with both checkers | passed; uses precompiled tuple instances without product derivation |
+| `sbt --client "automation-infra/compile; library-infra/compile"` | failed at both automation row derivations with the `Seq[IArray[Int]]` E007 at `DbCodec.scala:729`; library compilation did not execute after the failed command |
+| separately requested `library-infra/compile` | passed, including library's tuple-decoded `AttemptRow`; library-verified 718 conditions valid |
+| `architecture/testOnly *` | exited 1 on the cached automation-infra compilation failure, replaying both E007 diagnostics for each row; no architecture suite executed |
+| existing verified dependencies during that rebuild | automation 493, util-jobs 213, util-data 329, kernel 150 conditions valid; no runtime suite executed |
+| format check under JDK 24 | passed, including the deliberate parse-error canary; the first attempt under JDK 22 was interrupted after a formatter dependency raised `UnsupportedClassVersionError` (class version 67 versus supported 66) |
