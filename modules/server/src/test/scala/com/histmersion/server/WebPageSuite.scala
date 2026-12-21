@@ -76,7 +76,7 @@ final class WebPageSuite extends FunSuite:
     val items = Vector("/place/pleiades:658512", "/event/vesuvius-79", "/job/job-id", "/research/activity/problems")
     assertEquals(
       served(items),
-      items.map(path => (path, 200, Some("text/html; charset=UTF-8"), Some(WebPage.policy)))
+      items.map(path => (path, 200, Some("text/html; charset=UTF-8"), Some(WebPage.mapPolicy(WebPageSuite.tiles))))
     )
     val unknown = Vector("/place", "/event", "/job", "/place/a/b", "/event/a/b", "/job/a/b")
     assertEquals(served(unknown).map((path, code, _, _) => (path, code)), unknown.map(_ -> 404))
@@ -158,7 +158,7 @@ final class WebPageSuite extends FunSuite:
       assertEquals(answer.body, Right("""<meta content="">"""))
       assertEquals(answer.header(HeaderNames.SetCookie), None)
       assertEquals(answer.header(HeaderNames.CacheControl), Some("no-store"))
-      assertEquals(answer.header(WebPage.policyHeader), Some(WebPage.policy))
+      assertEquals(answer.header(WebPage.policyHeader), Some(WebPage.mapPolicy(WebPageSuite.tiles)))
     }
 
 object WebPageSuite:
