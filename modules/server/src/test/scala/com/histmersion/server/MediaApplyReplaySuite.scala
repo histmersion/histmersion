@@ -610,6 +610,8 @@ final class MediaApplyReplaySuite extends FunSuite:
           )
           val start = steps.indexWhere(_.heading == "# home's rows")
           val headingStep = DataOracle.replay(steps(start))("# home's rows\n").left.toOption.toVector
+          val initial = steps.indexWhere(_.heading == "# its rows")
+          assertEquals(DataOracle.digest("# its rows\n"), steps(initial).sha256)
           val tables = MediaApplyReplaySuite.tables.zipWithIndex.flatMap { (table, index) =>
             val step = steps(start + 1 + index)
             val expected = DataOracle.block(step, steps.lift(start + 2 + index))
@@ -619,6 +621,8 @@ final class MediaApplyReplaySuite extends FunSuite:
               .sorted
             val actual =
               s"## ${table._1} ${found.size} rows\n" + found.mkString("", "\n", if found.isEmpty then "" else "\n")
+            val repeated = steps(initial + 1 + index)
+            assertEquals(DataOracle.digest(actual), repeated.sha256, repeated.id)
             Option
               .when(actual != expected)(s"${table._1}\nexpected: $expected\nactual: $actual")
               .orElse(DataOracle.replay(step)(actual).left.toOption)

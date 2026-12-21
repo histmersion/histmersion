@@ -20,14 +20,17 @@ object FrozenImportReplay:
     "research/exchange.txt:1310",
     "research/exchange.txt:1396",
     "catalogue/exchange.txt:4363",
-    "catalogue/data.txt:353"
+    "catalogue/data.txt:353",
+    "media/exchange.txt:43",
+    "media/exchange.txt:780"
   )(step.id)
 
   def credited(step: DataOracle.Step): Boolean = step.owner == "S8" && !accepted(step) && Set(
     "catalogue/data.txt",
     "catalogue/exchange.txt",
     "library/exchange.txt",
-    "research/exchange.txt"
+    "research/exchange.txt",
+    "media/exchange.txt"
   )(step.answer)
 
   def corrected(request: Int, heading: String): Unit =
