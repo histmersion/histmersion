@@ -22,6 +22,8 @@ not proof that an installed next bundle works.
 | S8 generated references | met locally against landed catalogues; §7 | regenerate against M9's completed registry, as plan §2 requires |
 | S9 docs site | notYet | strict link/anchor build, full page inventory, M10 screenshots and current examples |
 | S10 tooling/CI/handoff | tooling and handoff implemented; final release closure notYet | local evidence in §5; S8 generators, S6 complete bundle, exact-head CI/platform evidence and the M12 rehearsal record remain open |
+| S9 docs site | site/audit built; release closure pending | strict rendered-target checker and full master accounting in §5; S8 generated references, final M9 examples, S3–S7 release commands and M10 screenshots remain |
+| S10 tooling/CI/handoff | notYet | recipes, required jobs, inventory closure and reproducible M12 rehearsal inputs |
 
 ## 2. Inventory ledger
 
@@ -317,6 +319,7 @@ The requested escalation was rejected with `approval request failed`. The coordi
 outside this sandbox; no signing-key or trust settings were changed.
 ## 5. S9 docs evidence and screenshot handoff
 ## 7. S9 docs evidence and screenshot handoff
+## 5. S9 docs evidence and screenshot handoff
 
 [docs-audit.md](docs-audit.md) accounts for all **48** master user-guide text files, both writing/
 visualization specifications and all **43** inherited ADR files. No user-guide page was removed.
