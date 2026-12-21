@@ -127,5 +127,25 @@ abstract class RunServiceContract extends FunSuite:
       assertEquals(runs.listed, Right(created.reverse))
     }
 
+  test("the worker's bounded queue is oldest first and skips rows that have moved on"):
+    withRuns { (runs, leases, _) =>
+      val lease = held(leases)
+      val created = Vector.fill(12)(value(runs.start(lease, request)))
+      assertEquals(runs.queued(RunJobs.Limit(3)), Right(created.take(3)))
+      created.headOption.foreach { first =>
+        val _ = value(runs.transition(lease, first.row.id, expected = RunState.Queued, to = RunState.Paused))
+      }
+      assertEquals(runs.queued(RunJobs.Limit(3)), Right(created.drop(1).take(3)))
+    }
+
+  test("a bounded worker queue selects only registered pipelines before applying its limit"):
+    withRuns { (runs, leases, _) =>
+      val lease = held(leases)
+      val _ = value(runs.start(lease, request.modify(_.pipeline).setTo(RunJobs.Pipeline("unimplemented"))))
+      val created = Vector.fill(4)(value(runs.start(lease, request)))
+      assertEquals(runs.queued(Set(RunJobs.Pipeline("scripted")), RunJobs.Limit(3)), Right(created.take(3)))
+      assertEquals(runs.queued(Set.empty, RunJobs.Limit(3)), Right(Vector.empty))
+    }
+
 object RunServiceContract:
   def ids(clock: LeaseServiceContract.Moving): IdSource = IdSource.counting(clock.instant())

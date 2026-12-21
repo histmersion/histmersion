@@ -16,6 +16,8 @@ trait RunService:
   def start(lease: Lease, request: RunService.Request)(using Creator): Either[Problems, RunService.Record]
   def found(id: Id[RunJobs.Row]): Either[Problems, RunService.Record]
   def listed: Either[Problems, Vector[RunService.Record]]
+  def queued(limit: RunJobs.Limit): Either[Problems, Vector[RunService.Record]]
+  def queued(pipelines: Set[RunJobs.Pipeline], limit: RunJobs.Limit): Either[Problems, Vector[RunService.Record]]
   def transition(lease: Lease, id: Id[RunJobs.Row], expected: RunState, to: RunState)(using
       Creator
   ): Either[Problems, RunService.Record]
@@ -83,6 +85,25 @@ object RunService:
       }
     }
 
+    def queued(limit: RunJobs.Limit): Either[Problems, Vector[Record]] =
+      queuedIn(None, limit)
+
+    def queued(pipelines: Set[RunJobs.Pipeline], limit: RunJobs.Limit): Either[Problems, Vector[Record]] =
+      queuedIn(Some(pipelines), limit)
+
+    private def queuedIn(
+        pipelines: Option[Set[RunJobs.Pipeline]],
+        limit: RunJobs.Limit
+    ): Either[Problems, Vector[Record]] =
+      jobs.matching(RunJobs.Status.lift.carried(RunState.Queued.wire), limit, pipelines).flatMap { rows =>
+        rows.foldLeft[Either[Problems, Vector[Record]]](Right(Vector.empty)) { (before, row) =>
+          for
+            records <- before
+            record <- decoded(row)
+          yield records :+ record
+        }
+      }
+
     def transition(lease: Lease, id: Id[RunJobs.Row], expected: RunState, to: RunState)(using
         Creator
     ): Either[Problems, Record] = leases.fenced(lease) {
@@ -122,6 +143,9 @@ object RunService:
     def start(lease: Lease, request: Request)(using Creator): Either[Problems, Record] = service.start(lease, request)
     def found(id: Id[RunJobs.Row]): Either[Problems, Record] = service.found(id)
     def listed: Either[Problems, Vector[Record]] = service.listed
+    def queued(limit: RunJobs.Limit): Either[Problems, Vector[Record]] = service.queued(limit)
+    def queued(pipelines: Set[RunJobs.Pipeline], limit: RunJobs.Limit): Either[Problems, Vector[Record]] =
+      service.queued(pipelines, limit)
     def transition(lease: Lease, id: Id[RunJobs.Row], expected: RunState, to: RunState)(using
         Creator
     ): Either[Problems, Record] = service.transition(lease, id, expected = expected, to = to)

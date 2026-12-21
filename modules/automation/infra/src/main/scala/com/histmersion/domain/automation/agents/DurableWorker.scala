@@ -4,6 +4,7 @@ package domain.automation.agents
 import domain.kernel.creator.Creator
 import domain.kernel.problem.{Outcome, Problem, Problems}
 import util.database.SharedState
+import util.jobs.RunJobs
 import util.nonempty.NonEmptyVector
 import util.runtime.{OwnedWork, Scope, Serial}
 
@@ -16,39 +17,43 @@ final class DurableWorker(
     scope: Scope,
     held: SharedState[Option[Lease]],
     tokens: RunToken.Revocation,
-    reporter: DurableWorker.Reporter
+    reporter: DurableWorker.Reporter,
+    width: Engine.Width = Engine.Width.one
 )(using Creator)
     extends Lease.Keeper.Owned:
   private val serial = Serial()
   private val active: SharedState[
-    Option[(RunService.Record, Engine.Control, OwnedWork[Either[Problems, RunService.Record]]^{scope})]
-  ] =
-    SharedState(None)
+    Vector[(RunService.Record, Engine.Control, OwnedWork[Either[Problems, RunService.Record]]^{scope})]
+  ] = SharedState(Vector.empty)
 
   def tick(): Unit = serial {
-    val finished = active.get().fold(false) { (_, _, running) =>
+    val remaining = active.get().filter { (_, _, running) =>
       running.answer match
-        case None                                     => false
+        case None                                     => true
         case Some(OwnedWork.Answer.Completed(result)) =>
           result.left.foreach(reporter.report)
-          true
-        case Some(OwnedWork.Answer.Interrupted) => true
+          false
+        case Some(OwnedWork.Answer.Interrupted) => false
         case Some(OwnedWork.Answer.Failed(_))   =>
           reporter.report(NonEmptyVector.one(DurableWorker.Refused.Unexpected))
-          true
+          false
     }
-    if finished then active.set(None)
-    if active.get().isEmpty then
+    active.set(remaining)
+    val available = Engine.Width.available(width, remaining)
+    if available > 0 then
       held.get().foreach { lease =>
-        engine.pending match
+        engine.pending(RunJobs.Limit.lift.rewrapped(width)) match
           case Left(problems) => reporter.report(problems)
           case Right(pending) =>
-            pending.headOption.foreach { run =>
-              val control = Engine.Control()
-              val work: OwnedWork[Either[Problems, RunService.Record]]^{scope} =
-                OwnedWork.start(engine.execute(lease, run.row.id, control))(using scope)
-              active.set(Some((run, control, work)))
-            }
+            pending
+              .filterNot(run => remaining.exists((before, _, _) => before.row.id == run.row.id))
+              .take(available)
+              .foreach { run =>
+                val control = Engine.Control()
+                val work: OwnedWork[Either[Problems, RunService.Record]]^{scope} =
+                  OwnedWork.start(engine.execute(lease, run.row.id, control))(using scope)
+                active.set(active.get() :+ (run, control, work))
+              }
       }
   }
 
@@ -56,13 +61,20 @@ final class DurableWorker(
 
   def stop(grace: Lease.Keeper.Grace): Either[Problems, Unit] = serial {
     held.set(None)
-    val stopped = active.get().map { (run, control, work) =>
+    val stopping = active.get()
+    stopping.foreach { (run, control, _) =>
       control.stop()
       tokens.revoked(run.row.id)
-      work.stop(Lease.Keeper.Grace.duration(grace))
+    }
+    val stopped = Scope.supervised {
+      stopping
+        .map { (_, _, work) =>
+          Scope.fork(work.stop(Lease.Keeper.Grace.duration(grace)))
+        }
+        .map(_.join())
     }
     if stopped.forall(_ == OwnedWork.Stopped.WithinGrace) then
-      active.set(None)
+      active.set(Vector.empty)
       Right(())
     else Left(NonEmptyVector.one(DurableWorker.Refused.StopOverran))
   }
