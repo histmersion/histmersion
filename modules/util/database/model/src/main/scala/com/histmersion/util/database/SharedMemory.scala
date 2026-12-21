@@ -10,7 +10,7 @@ import java.util.concurrent.locks.ReentrantLock
 import scala.util.NotGiven
 import scala.util.control.NonFatal
 
-final class SharedMemory extends SharedTransactor:
+final class SharedMemory extends SharedTransactor, Savepoints:
   private val current = Ambient[SharedMemory.Scope]()
   private val lock = ReentrantLock()
 
@@ -21,6 +21,38 @@ final class SharedMemory extends SharedTransactor:
 
   def readOnly[A](work: => Either[Problems, A])(using NotGiven[ReadTx]): Either[Problems, A] =
     shared(SharedMemory.Mode.ReadOnly)(work)
+
+  def attempt[A](work: => Either[Problems, A])(using NotGiven[ReadTx]): Either[Problems, Either[Problems, A]] =
+    current.bound match
+      case None         => atomically(attempt(work))
+      case Some(parent) =>
+        check()
+        if parent.mode == SharedMemory.Mode.ReadOnly then
+          throw IllegalStateException("a shared read-only transaction cannot be upgraded")
+        val child = SharedMemory.Scope(SharedMemory.Mode.Write)
+        val cells = parent.cells.get()
+        cells.foreach(_.checkpoint())
+        child.cells.set(cells)
+        def rollback(): Unit =
+          child.cells.get().filterNot(cell => cells.exists(_ eq cell)).foreach(_.discard())
+          cells.foreach(_.restoreCheckpoint())
+        try
+          val result = current.binding(child)(child.joined(work))
+          child.exception.get().foreach(error => throw error)
+          val answer = child.failure.get().fold(result)(Left(_))
+          answer match
+            case Left(_)  => rollback()
+            case Right(_) =>
+              cells.foreach(_.releaseCheckpoint())
+              parent.cells.set(child.cells.get())
+          Right(answer)
+        catch
+          case error: InterruptedException =>
+            rollback()
+            throw error
+          case NonFatal(error) =>
+            rollback()
+            throw error
 
   private[database] def joined[A](work: => Either[Problems, A]): Either[Problems, A] =
     check()

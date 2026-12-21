@@ -21,7 +21,8 @@ final class PostgresTransactor private[database] (
     context: PostgresTransactor.Context = PostgresTransactor.Context(),
     quiet: Option[QuietGate] = None
 ) extends Transactor,
-      SharedTransactor:
+      SharedTransactor,
+      Savepoints:
   private val reads = Magnum(pool, (connection: Connection) => connection.setReadOnly(true))
   private val writes = Magnum(pool)
   private val current = context.current
@@ -53,6 +54,34 @@ final class PostgresTransactor private[database] (
 
   def readOnly[A](work: => Either[Problems, A])(using NotGiven[ReadTx]): Either[Problems, A] =
     shared(PostgresTransactor.Mode.ReadOnly)(work)
+
+  def attempt[A](work: => Either[Problems, A])(using NotGiven[ReadTx]): Either[Problems, Either[Problems, A]] =
+    current.bound match
+      case None         => atomically(attempt(work))
+      case Some(parent) =>
+        parent.check(pool)
+        if parent.mode == PostgresTransactor.Mode.ReadOnly then
+          throw IllegalStateException("a shared read-only transaction cannot be upgraded")
+        val connection = parent.connection.connection
+        val savepoint = connection.setSavepoint()
+        val child = PostgresTransactor.Scope(parent.connection, PostgresTransactor.Mode.Write, pool)
+        child.owner.lock()
+        try
+          val result = current.binding(child)(child.joined(work))
+          child.exception.get().foreach(error => throw error)
+          val answer = child.failure.get().fold(result)(Left(_))
+          if answer.isLeft then connection.rollback(savepoint)
+          Right(answer)
+        catch
+          case error: InterruptedException =>
+            connection.rollback(savepoint)
+            throw error
+          case NonFatal(error) =>
+            connection.rollback(savepoint)
+            throw error
+        finally
+          child.owner.unlock()
+          connection.releaseSavepoint(savepoint)
 
   private def admitted[A](work: => Either[Problems, A]): Either[Problems, A] = quiet match
     case Some(guard) => guard(work).flatten
