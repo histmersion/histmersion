@@ -7,6 +7,7 @@ import java.util.zip.*;
 
 public class SlothVerify {
   public static void main(String[] args) throws Exception {
+    if (args.length < 3 || args.length % 2 != 1) throw new IllegalArgumentException("classpath and original/patched pairs required");
     URL[] urls = Arrays.stream(args[0].split(File.pathSeparator)).filter(s -> !s.isEmpty())
         .map(SlothVerify::url).toArray(URL[]::new);
     boolean failed = false;
@@ -36,12 +37,17 @@ public class SlothVerify {
         if (e.getName().endsWith(".class")) before.put(e.getName(), z.getInputStream(e).readAllBytes());
     }
     Map<String, byte[]> changed = new TreeMap<>();
+    Set<String> present = new HashSet<>();
     try (ZipFile z = new ZipFile(patched.toFile())) {
       for (ZipEntry e : Collections.list(z.entries())) {
         byte[] was = before.get(e.getName());
-        if (was != null && !Arrays.equals(was, z.getInputStream(e).readAllBytes())) changed.put(e.getName(), was);
+        if (e.getName().endsWith(".class")) {
+          present.add(e.getName());
+          if (was == null || !Arrays.equals(was, z.getInputStream(e).readAllBytes())) changed.put(e.getName(), was);
+        }
       }
     }
+    if (!present.equals(before.keySet())) throw new IOException("Sloth changed the class inventory of " + patched.getFileName());
     return changed;
   }
 
@@ -54,8 +60,10 @@ public class SlothVerify {
         try {
           Class.forName(internal.replace('/', '.'), false, loader).getDeclaredConstructors();
         } catch (VerifyError e) {
-          if (String.valueOf(e.getMessage()).contains(internal)) broken.add(entry);
+          broken.add(entry);
         } catch (LinkageError | ClassNotFoundException e) {
+          System.out.println("unverifiable " + entry + ": " + e);
+          broken.add(entry);
         }
       }
     }
