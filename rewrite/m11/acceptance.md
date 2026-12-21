@@ -20,6 +20,8 @@ not proof that an installed next bundle works.
 | S8 generated references | notYet | registry coverage/determinism/stale-page tests and current generated pages |
 | S9 docs site | notYet | strict link/anchor build, full page inventory, M10 screenshots and current examples |
 | S10 tooling/CI/handoff | tooling and handoff implemented; final release closure notYet | local evidence in §5; S8 generators, S6 complete bundle, exact-head CI/platform evidence and the M12 rehearsal record remain open |
+| S9 docs site | site/audit built; release closure pending | strict rendered-target checker and full master accounting in §5; S8 generated references, final M9 examples, S3–S7 release commands and M10 screenshots remain |
+| S10 tooling/CI/handoff | notYet | recipes, required jobs, inventory closure and reproducible M12 rehearsal inputs |
 
 ## 2. Inventory ledger
 
@@ -313,3 +315,88 @@ row; `dbf4445755` (**Check Linux installers and provenance in required CI**) cha
 cannot read the user's `trustdb.gpg`: `Operation not permitted`.
 The requested escalation was rejected with `approval request failed`. The coordinator must verify the signatures
 outside this sandbox; no signing-key or trust settings were changed.
+## 5. S9 docs evidence and screenshot handoff
+
+[docs-audit.md](docs-audit.md) accounts for all **48** master user-guide text files, both writing/
+visualization specifications and all **43** inherited ADR files. No user-guide page was removed.
+It records retained sections, retired master-only instructions, current next sources and release
+dependencies. The site now links repository files to next by default and names AGPL-3.0-or-later.
+Obsolete plugin SPI examples, source-install recipes, offline settings commands and native build
+claims are replaced with next's actual interface and present packaging status. Generated blocks
+are unchanged. Broken M8 acceptance anchors outside those blocks are repaired.
+
+`scripts/docs/check.py` runs `zensical build --strict --clean` with the pinned requirements, then
+checks built HTML links, images and anchors, GitHub next/master file targets and Markdown heading
+anchors, and links in `llms.txt`. Relative paths cannot escape the site. `just -f docs/Justfile check`
+also runs negative fixtures, including real strict builds that must reject a missing page and a
+missing anchor. Checks do not rewrite tracked files. Historical master links need `origin/master`;
+CI fetches history and Read the Docs explicitly fetches that ref. No external service is probed.
+
+The separate enforcement commit **Run strict documentation checks in the format gate** changes
+only `.github/workflows/next.yml`: its required format job installs the docs requirements and runs
+the checker and fixtures. `.readthedocs.yaml` belongs to the site implementation commit and uses
+the same checker and fixtures. Neither path publishes from this lane. S8 must connect its own
+registry stale-generation check when its generator lands; this link check cannot prove registry
+freshness before that work exists.
+
+### Local verification
+
+Frozen-answer count is **0/0**: S9 changes documentation and its checker, not application behavior.
+No oracle was recorded or changed. Native images/relink remain **CI-proved** only, pending their
+own slices; no native image, installer, live service, database or provider was run by this lane.
+
+| check | result |
+|---|---|
+| strict site and rendered-target check | passed: Zensical 0.1.6, no warnings; clean build 5.18 s; rendered links/anchors, images, GitHub files/headings and `llms.txt` passed |
+| docs negative fixtures and inventory accounting | 16 passed, 0 failed, 0 skipped; 2.447 s; real strict builds reject missing page and missing anchor; audit covers all 48 guide text files |
+| `architecture/testOnly *` | passed: 26 tests in 13 suites, 0 failed, 0 ignored; 798 s including cold compilation |
+| root `Test/compile` | passed: 98 s after architecture; no database suite or server started |
+| `bash scripts/enforcement/format-check.sh` | passed: invalid-source canary rejected; all tracked sources formatted/parseable, Java 25 |
+| import conventions | passed: 0 files inspected, 0 require changes; no Scala files changed |
+| actionlint / diff whitespace | passed for `.github/workflows/next.yml`; `git diff --check` passed |
+| generated blocks / writing and visualization guides | CLI/REST marker bytes unchanged; both guides unchanged from master |
+| gitleaks | passed after site/workflow commits: 4 commits scanned, no leaks; final evidence head rechecked at handoff |
+
+Implementation commit: `c125ff03a6` (**Build strict next docs and account for inherited guidance**),
+covering `docs/`, `.readthedocs.yaml`, `scripts/docs/check.py`, its tests and `docs-audit.md`.
+Enforcement-only workflow commit: `bb452d6d6d` (**Run strict documentation checks in the format gate**),
+covering only `.github/workflows/next.yml`. This acceptance/screenshot record has its own evidence
+commit. All are signed; the coordinator owns pushes and separate enforcement PR ordering.
+
+### Screenshots waiting for M10
+
+All existing PNGs are master's historical illustrations, not evidence for next. S9 does not run
+the old screenshot script: it uses the wrong DB port and an absent browser script. M10 S12 owns
+the replacement capture harness and ready pages. Use a scratch `*_test` database on port 55473,
+scratch home/settings/data, unused HTTP port, fixed demo/clock, fake providers and retained map
+attribution. No installed collection or live account. Capture the release head after S8/M9 examples
+and M10 layouts are ready; record the commit, harness command and reviewed image set here.
+
+Paths in the table are relative to `docs/user-guide/`; image names are the existing replacement
+slots under `assets/screenshots/`. Every page that currently embeds a screenshot is listed.
+
+| pages | required captures / replacement slots |
+|---|---|
+| `index.md` | home light/dark/muted; one-source map; source details/findings/standalone page; article coverage/standalone page/citation; period map: `home-{light,dark,muted}.png`, `tour-source-map.png`, `source.png`, `source-findings.png`, `source-page.png`, `article-coverage.png`, `article-page.png`, `tour-article-cite.png`, `timeline-period.png` |
+| `getting-started/what-is-histmersion.md`, `getting-started/first-steps.md` | fresh/loaded home and source findings: `home-light.png`, `source-findings.png`; add next first-run setup once its steps are final |
+| `exploring/web-ui.md` | desktop home, source window, about, map options, readable/physical detail, presets, phone: `home-light.png`, `source.png`, `about.png`, `map-options.png`, `basemap-readable.png`, `physical-mycenae.png`, `timeline-presets.png`, `phone.png`; add tablet and narrow list/detail views |
+| `exploring/searching.md` | text search, active filters and matching findings: `search.png` |
+| `exploring/reading-sources.md` | summary, findings, matched passages: `source.png`, `source-findings.png`, `passages.png`; add original/figure controls once final |
+| `exploring/places-and-periods.md` | place card and selected period preset: `place.png`, `timeline-period.png` |
+| `exploring/events.md` | event card distinguishes catalogue lead and attested evidence: `event.png` |
+| `exploring/media.md` | picture provenance/licence, thumbnails and links: `media.png` |
+| `exploring/citations-and-statuses.md` | source edges/statuses and citation graph: `source-citations.png`, `graph.png` |
+| `articles/index.md` | article window and cited/not-used coverage: `article.png`, `article-coverage.png` |
+| `articles/goals.md` | goal scope/links/progress: `goal.png`; planning/schedule state awaits M9 |
+| `articles/approvals.md` | open/decided proposal with evidence and human decision: `approvals.png`; waits for M9 effects |
+| `articles/autopilot.md` | manager state, pause/drain and pending decisions: `managers.png`; waits for M9 runtime |
+| `how-to/base-maps.md`, `how-to/offline.md` | readable/physical overview and detail, controls: `basemap-readable.png`, `basemap-physical.png`, `readable-mycenae.png`, `physical-mycenae.png`, `map-options.png` |
+| `exploring/settings.md`, `plugins/installing.md` (new images) | next setup/settings/secret-reference/reload views and actual registered plugin kinds; reuse or retire currently unreferenced `about-plugins.png` after M10 review |
+
+### Remaining release gates
+
+S9's independent site/checker/audit work is deliverable now. Final S9 release acceptance remains
+open for S8 generated references and stale-output proof, S3–S7 tested installer/plugin/native
+examples, M9 final workflow/provider/approval behavior, M10 screenshots and M12's #87 refresh.
+Pending automation pages say that their retained workflows are specifications, not passing runtime
+evidence. No new owner decision or migration §6 difference is proposed by this slice.
