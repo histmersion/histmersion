@@ -32,7 +32,8 @@ automatic fallback connects to an occupied port. Database helper tests use fakes
 `just licences [--platform <pixi-platform>] [--out <file>] [--check]` reads next's server, CLI, plugin API/testkit
 and web classpaths, the converter and PostgreSQL lockfiles, and root `package-lock.json`. The platform defaults
 to the host when supported. It retains master's licence metadata/classification generator, adapts the classpath
-digest format and npm location, and rejects an empty Maven classpath. `--check` refuses a missing or stale report
+digest format and npm location, resolves timestamped snapshot POMs from their actual repository, and rejects
+empty classpaths or unrecognized external jars. `--check` refuses a missing or stale report
 without overwriting it. Network access may be needed for parent POMs and PyPI metadata. Unknown licences stay
 flagged for review; this report is an input to S6's release notices, not evidence that a complete bundle shipped.
 

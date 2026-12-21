@@ -9,7 +9,7 @@ import urllib.request
 import xml.etree.ElementTree as ET
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-MAVEN_CENTRAL = "https://repo1.maven.org/maven2"
+MAVEN_CENTRAL = "https/repo1.maven.org/maven2"
 
 SPDX_PATTERNS = [
     (r"affero|agpl", "AGPL-3.0"),
@@ -109,12 +109,22 @@ def parse_sbt_export(text: str) -> list:
     return out
 
 
-def maven_coords(entry: str):
+def maven_artifact(entry: str):
     entry = entry.split(">sha256-", 1)[0]
-    m = re.search(r"/maven2/(.+)/([^/]+)/([^/]+)/\2-\3(?:-[^/]*)?\.jar$", entry)
-    if not m:
+    root = re.search(r"/(?:maven2|repository/maven-(?:snapshots|releases))/", entry)
+    if not root:
         return None
-    return m.group(1).replace("/", "."), m.group(2), m.group(3)
+    parts = entry[root.end():].split("/")
+    if len(parts) < 4 or not parts[-1].endswith(".jar") or not parts[-1].startswith(parts[-3] + "-"):
+        return None
+    coords = (".".join(parts[:-3]), parts[-3], parts[-2])
+    repository = re.search(r"(?:^|/)(https?/.+)", entry[:root.end() - 1])
+    return coords, repository.group(1) if repository else MAVEN_CENTRAL, parts[-1][:-4] + ".pom"
+
+
+def maven_coords(entry: str):
+    artifact = maven_artifact(entry)
+    return artifact[0] if artifact else None
 
 
 def _strip_ns(root):
@@ -264,26 +274,42 @@ def coursier_cache() -> str:
     sys.exit("no Coursier cache found (set COURSIER_CACHE)")
 
 
-def read_pom(cache: str, coords) -> str:
-    local = os.path.join(cache, "https", "repo1.maven.org", "maven2", pom_path(*coords))
-    if os.path.isfile(local):
-        with open(local, encoding="utf-8", errors="replace") as f:
-            return f.read()
-    with urllib.request.urlopen(f"{MAVEN_CENTRAL}/{pom_path(*coords)}", timeout=30) as r:
-        return r.read().decode("utf-8", errors="replace")
+def read_pom(cache: str, coords, repository=MAVEN_CENTRAL, filename=None) -> str:
+    path = pom_path(*coords)
+    if filename:
+        path = path.rsplit("/", 1)[0] + "/" + filename
+    repositories = list(dict.fromkeys([repository, MAVEN_CENTRAL]))
+    for source in repositories:
+        local = os.path.join(cache, source, path)
+        if os.path.isfile(local):
+            with open(local, encoding="utf-8", errors="replace") as f:
+                return f.read()
+    failure = None
+    for source in repositories:
+        url = source.replace("/", "://", 1)
+        try:
+            with urllib.request.urlopen(f"{url}/{path}", timeout=30) as r:
+                return r.read().decode("utf-8", errors="replace")
+        except OSError as error:
+            failure = error
+    raise failure
 
 
 def jvm_rows(entries: list) -> list:
     cache = coursier_cache()
     rows = []
     for entry in entries:
-        coords = maven_coords(entry)
-        if coords is None:
+        artifact = maven_artifact(entry)
+        if artifact is None:
+            clean = entry.split(">sha256-", 1)[0]
+            if clean.endswith(".jar") and not (clean.startswith("${OUT}/") or "/target/" in clean):
+                raise ValueError(f"unrecognized external jar in licence classpath: {entry}")
             continue
+        coords, repository, filename = artifact
         licences, current, depth = [], coords, 0
         while current and not licences and depth < 6:
             try:
-                pom = read_pom(cache, current)
+                pom = read_pom(cache, current, repository, filename if depth == 0 else None)
             except (OSError, ValueError) as e:
                 licences = [f"(POM unreadable: {type(e).__name__})"]
                 break
