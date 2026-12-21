@@ -71,6 +71,9 @@ trait SourceService:
   ): Either[Problems, Deletion]
 
 object SourceService:
+  private enum Logging derives CanEqual:
+    case Record, Carried
+
   final case class Site(
       clock: Clock,
       passages: Passages.Limits,
@@ -403,10 +406,16 @@ object SourceService:
     def delete(citekey: Citekey, mode: Deletion.Mode, creator: Creator, expected: Option[Deletion.Expected])(using
         Granted.LibraryWrite
     ): Either[Problems, Deletion] =
-      transactor.write(deleteIn(citekey, mode, creator, expected))
+      transactor.write(deleteIn(citekey, mode, creator, expected, Logging.Record))
 
-    private def deleteIn(citekey: Citekey, mode: Deletion.Mode, creator: Creator, expected: Option[Deletion.Expected])(
-        using WriteTx
+    private def deleteIn(
+        citekey: Citekey,
+        mode: Deletion.Mode,
+        creator: Creator,
+        expected: Option[Deletion.Expected],
+        logging: Logging
+    )(using
+        WriteTx
     ): Either[Problems, Deletion] =
       val at = Source.Time.of(currentSite.clock)
       for
@@ -436,7 +445,7 @@ object SourceService:
               _ <- deletion.refusal.toLeft(())
               _ <- referrers.deleting(current, keys)
               _ <- repository.remove(current.citekey, citing, creator, at)
-              entry <- referrers.recorded(deletion)
+              entry <- if logging == Logging.Record then referrers.recorded(deletion) else Right(None)
             yield deletion.modify(_.logEntry).setTo(entry)
       yield done
 
@@ -485,8 +494,9 @@ object SourceService:
                   .of(from = alias.value.former, to = target.citekey)
                   .flatMap(rename => repository.alias(rename, alias.created))
           yield ()
-        case SourceExchange.Import.Found(finding)      => repository.carriedFinding(finding)
-        case SourceExchange.Import.RemovedSource(key)  => deleteIn(key, Deletion.Mode.Apply, creator, None).map(_ => ())
+        case SourceExchange.Import.Found(finding)     => repository.carriedFinding(finding)
+        case SourceExchange.Import.RemovedSource(key) =>
+          deleteIn(key, Deletion.Mode.Apply, creator, None, Logging.Carried).map(_ => ())
         case SourceExchange.Import.RemovedFinding(uid) => repository.removeFinding(uid)
 
     private def shortsOf(citekey: Citekey)(using ReadTx): Either[Problems, Set[Citekey]] =
@@ -896,13 +906,14 @@ object SourceService:
     def delete(citekey: Citekey, mode: Deletion.Mode, creator: Creator, expected: Option[Deletion.Expected])(using
         Granted.LibraryWrite
     ): Either[Problems, Deletion] =
-      deleteIn(citekey, mode, creator, expected)
+      deleteIn(citekey, mode, creator, expected, Logging.Record)
 
     private def deleteIn(
         citekey: Citekey,
         mode: Deletion.Mode,
         creator: Creator,
-        expected: Option[Deletion.Expected]
+        expected: Option[Deletion.Expected],
+        logging: Logging
     ): Either[Problems, Deletion] =
       state.joined {
         val library = state.get()
@@ -947,7 +958,7 @@ object SourceService:
                   _ <- planned.refusal.toLeft(())
                   _ <- referrers.deleting(current, keys)
                   done = removed(planned, citing, creator, at)
-                  entry <- referrers.recorded(done)
+                  entry <- if logging == Logging.Record then referrers.recorded(done) else Right(None)
                 yield done.modify(_.logEntry).setTo(entry)
           }
         }
@@ -1038,7 +1049,8 @@ object SourceService:
               .fold(finding)(old => finding.modify(_.creator).setTo(old.creator).modify(_.created).setTo(old.created))
             state.set(kept.modify(_.findings).using(_.filterNot(_.uid == finding.uid) :+ preserved))
             Right(())
-        case SourceExchange.Import.RemovedSource(key)  => deleteIn(key, Deletion.Mode.Apply, creator, None).map(_ => ())
+        case SourceExchange.Import.RemovedSource(key) =>
+          deleteIn(key, Deletion.Mode.Apply, creator, None, Logging.Carried).map(_ => ())
         case SourceExchange.Import.RemovedFinding(uid) =>
           state.set(kept.modify(_.findings).using(_.filterNot(_.uid == uid)))
           Right(())
