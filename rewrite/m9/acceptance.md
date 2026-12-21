@@ -1840,3 +1840,29 @@ corrected by formatting the tracked sources and rerunning their compile gates. N
 changed or suppressed. The functional files in this part are jobs-model `RunJobs`, jobs-infra
 `PostgresRunJobRepository`/`RunJobRow`, automation-model `RunService`, and server
 `RunBudgetClients`/`RunServiceContract`.
+
+### 14.13 S7 observed model progress (branch `m9-s7b`, 2026-12-21)
+
+`Engine.Control` retains the active step, latest sign of life and requested stop, with cancellation
+taking precedence over a later stop request. Checkpoint boundaries and model-client adapters report
+progress. Observing a whole-step client retains that capability; the plugin step forwards output
+progress through `GrantedAiRun` without changing the plugin SPI. A stop request prevents subsequent
+model progress from reviving the control. This records observed activity, not a timer's claim that
+a blocked provider is alive.
+
+`Streamed` now reports stdout lines and stderr chunks as they arrive. Stderr retains only its configured
+tail through a character buffer instead of collecting an unbounded byte array at exit. UTF-8 decoding
+retains characters split across reads. The scripted launcher reports output through the same observer
+port. See [ADR 0079](../../docs/adr/0079-observe-model-progress-at-host-boundaries.md).
+
+Local uncached `testOnly`: `ModelProgressSuite` 2, `EngineSuite` 2, `RunStepsSuite` 8,
+`GrantedAiRunSuite` 6 and physical `StreamedSuite` 12 passed (30 cases). The integration follow-up
+passed `RunModelsSuite` 1, scripted process twin 2, launching twin 11, and step twins 14 each
+(42 cases). All 72 cases passed. The new physical case reads 5,000 Unicode diagnostic characters,
+checks the exact bounded tail and observes progress before process exit. The step twins retain their
+physical stop/restore evidence on the guarded database cluster. This is the progress path; watchdog
+decisions and durable heartbeat/stop outcomes are not established by this part.
+
+Files: automation-model `ModelClient`, `StepClient`, `ModelProgressSuite`, `Engine`, `RunSteps`;
+automation-surface `RunModels`; automation-infra `PluginStepClient`; plugin host `GrantedAiRun` and
+its suite; process launcher `Processes`/`Streamed` and `StreamedSuite`; ADR 0079 and its index.

@@ -20,7 +20,8 @@ final class GrantedAiRun private (
     trees: Files^,
     home: Root,
     bounds: GrantedAiRun.Bounds,
-    homes: HeldHomes
+    homes: HeldHomes,
+    progress: GrantedAiRun.Progress
 ) extends AiRun:
   def write(file: AiRun.File, content: AiRun.Content): Either[AiFailure, Unit] =
     GrantedAiRun
@@ -85,7 +86,13 @@ final class GrantedAiRun private (
       ran <- homes
         .during(places(launch))(
           scratch.directory(GrantedAiRun.work)(
-            launcher.streamed(streamed, summon[Directory], watch)
+            launcher.streamed(
+              streamed,
+              summon[Directory],
+              new Streamed.Watch[Unit]:
+                override def progress(): Unit = GrantedAiRun.this.progress.beat()
+                def seen(line: Streamed.Line): Option[Unit] = watch.seen(line)
+            )
           )
         )
         .flatten
@@ -148,6 +155,13 @@ final class GrantedAiRun private (
     )
 
 object GrantedAiRun:
+  trait Progress:
+    def beat(): Unit
+
+  object Progress:
+    def silent: Progress = new Progress:
+      def beat(): Unit = ()
+
   final case class Bounds(output: Run.Output, diagnostics: Run.Output, drain: Run.Grace, grace: Run.Grace)
 
   def lent[A](
@@ -157,7 +171,8 @@ object GrantedAiRun:
       trees: Files^,
       home: Root,
       bounds: Bounds,
-      homes: HeldHomes
+      homes: HeldHomes,
+      progress: Progress = Progress.silent
   )(use: AiRun^ => A): Either[Problems, A] =
     Files
       .temporary(Location.Scratch) {
@@ -165,7 +180,9 @@ object GrantedAiRun:
         scratch
           .folder(work)
           .map(_ =>
-            use(GrantedAiRun(grants, settings, launcher, scratch = scratch, trees = trees, home, bounds, homes))
+            use(
+              GrantedAiRun(grants, settings, launcher, scratch = scratch, trees = trees, home, bounds, homes, progress)
+            )
           )
       }
       .flatten

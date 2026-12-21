@@ -11,6 +11,7 @@ import util.storage.{Directory, Files, Key, Location, Root}
 import io.github.iltotore.iron.constraint.any.Pure
 
 import java.io.{BufferedReader, IOException, UncheckedIOException}
+import java.nio.CharBuffer
 import java.nio.charset.StandardCharsets
 import java.util.Set as JavaSet
 import java.util.concurrent.{ConcurrentHashMap, ConcurrentLinkedQueue, CountDownLatch, TimeUnit}
@@ -74,6 +75,7 @@ object Streamed:
 
   trait Watch[S] extends SharedCapability:
     def seen(line: Line): Option[S]
+    def progress(): Unit = ()
 
   object Watch:
     def none[S]: Watch[S] = (_: Line) => None
@@ -148,6 +150,7 @@ object Streamed:
           val reader = BufferedReader(process.inputReader(StandardCharsets.UTF_8))
           var line = reader.readLine()
           while line != null do
+            watch.progress()
             val text: String = line
             if !overflowed.get() then
               if read.addAndGet(text.length + 1L) > limits.output.bytes.toLong then
@@ -168,8 +171,17 @@ object Streamed:
       }
       val _ = Scope.fork {
         try
-          val bytes = process.getErrorStream.readAllBytes()
-          diagnostics.set(String(bytes, StandardCharsets.UTF_8).takeRight(limits.diagnostics.bytes))
+          val reader = process.errorReader(StandardCharsets.UTF_8)
+          val buffer = CharBuffer.allocate(limits.diagnostics.bytes.max(1))
+          var count = reader.read(buffer)
+          while count >= 0 do
+            if count > 0 then
+              val _ = buffer.flip()
+              val chunk = buffer.toString
+              val _ = buffer.clear()
+              val _ = diagnostics.updateAndGet(before => (before + chunk).takeRight(limits.diagnostics.bytes))
+              watch.progress()
+            count = reader.read(buffer)
         catch case _: IOException => ()
         finally diagnosticsDone.countDown()
       }
