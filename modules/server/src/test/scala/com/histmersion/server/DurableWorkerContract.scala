@@ -1,0 +1,214 @@
+package com.histmersion
+package server
+
+import domain.automation.agents.{
+  AgentDefinition,
+  Checkpoint,
+  DurableWorker,
+  Engine,
+  Lease,
+  RunService,
+  RunState,
+  RunSteps,
+  RunToken,
+  RunTokens,
+  StepState,
+  StepTokens
+}
+import domain.automation.models.{Price, Usage}
+import domain.automation.subjects.AgentRun
+import domain.kernel.creator.Creator
+import domain.kernel.principal.Principal
+import domain.kernel.problem.{Problem, Problems}
+import kernel.Newtype
+import kernel.boundary.text.Show.shown
+import operations.grant.{Authorizer, Grant}
+import util.database.SharedMemory
+import util.http.Header
+import util.jobs.RunJobs
+import util.process.{Argument, Processes, Run, Streamed, Tool}
+import util.runtime.{Scope, Signal}
+import util.storage.{Directory, Files, Key, Location, Root}
+
+import io.github.iltotore.iron.constraint.any.Pure
+
+import java.time.Duration
+import java.util.{HexFormat, SplittableRandom}
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
+
+import scala.util.Try
+
+abstract class DurableWorkerContract extends StepJournalContract:
+  private given Creator = Creator.unrecorded
+  private def value[A](result: Either[Problems, A]): A = result.fold(problems => fail(problems.toString), identity)
+
+  private def codec: RunSteps.Codec[Unit] = new RunSteps.Codec[Unit]:
+    def read(output: Checkpoint.Output): Either[RunSteps.Feedback, Unit] =
+      Either.cond(output == Checkpoint.Output("null"), (), RunSteps.Feedback("expected null"))
+    def write(value: Unit): Checkpoint.Output = Checkpoint.Output("null")
+
+  test("Q3: expiry fences a delayed result and token, stops the process tree, and reconciles before resume"):
+    withJournal { (runs, leases, journal, clock) =>
+      val memory = SharedMemory()
+      val tokens = RunTokens(clock, SplittableRandom(7L), memory.cell(Vector.empty))
+      val authorizer = Authorizer(new Authorizer.Policy:
+        def permits(principal: Principal): Set[Grant.Name] = Set(Grant.LibraryRead.name))
+      val work = DurableWorkerContract.Process()
+      val offered = memory.cell(Option.empty[RunToken.Offered])
+      val programs = new Engine.Workflows:
+        def pipelines: Set[RunJobs.Pipeline] = Set(RunJobs.Pipeline("scripted"))
+        def run(record: RunService.Record, steps: RunSteps): Either[RunSteps.Halt, Unit] =
+          steps.model(Checkpoint.Name("blocked"), codec, StepState.MaxRetries(0)) { _ =>
+            val replay = SplittableRandom(7L)
+            val text = "Bearer hmrt_" + Vector.fill(4)(HexFormat.of().toHexDigits(replay.nextLong())).mkString
+            val bearer = RunToken.Text
+              .presented(Header.Value.lift.carried(DurableWorkerContract.Text.of(text)))
+              .map(RunToken.Offered.bearer)
+              .getOrElse(fail("the deterministic token is malformed"))
+            val _ = offered.updateAndGet(_ => Some(bearer))
+            StepTokens(tokens, authorizer, RunToken.Grace.of(Duration.ofSeconds(60)))
+              .scoped(
+                Principal.Local,
+                AgentDefinition.EnrichFindings.name,
+                AgentRun.Step(StepTokens.run(record.row.id), AgentRun.Step.Name("blocked")),
+                Duration.ofMinutes(5),
+                steps.authority
+              ) { _ =>
+                try work.run()
+                catch case _: InterruptedException => ()
+                Right(
+                  RunSteps.Answered(
+                    Right(()),
+                    RunSteps.Details(
+                      model = None,
+                      actualModel = None,
+                      Usage.none,
+                      Price.Usd.none,
+                      None,
+                      None,
+                      Vector.empty
+                    )
+                  )
+                )
+              }
+          }
+      val engine = Engine(runs, journal, leases, programs, clock, memory)
+      val reported = memory.cell(Vector.empty[Problems])
+      val reporter = new DurableWorker.Reporter:
+        def report(problems: Problems): Unit =
+          val _ = reported.updateAndGet(_ :+ problems)
+      Scope.supervised {
+        val heldA = memory.cell(Option.empty[Lease])
+        val heldB = memory.cell(Option.empty[Lease])
+        val revocation = StepTokens(tokens, authorizer, RunToken.Grace.of(Duration.ofSeconds(60)))
+        val workerA = DurableWorker(engine, summon[Scope], heldA, revocation, reporter)
+        val workerB = DurableWorker(engine, summon[Scope], heldB, revocation, reporter)
+        val grace = Lease.Keeper.Grace.of(Duration.ofSeconds(15))
+        val first = Lease.Keeper(
+          leases,
+          LeaseServiceContract.A,
+          LeaseServiceContract.Ttl,
+          grace,
+          workerA,
+          memory.cell(None)
+        )
+        val second = Lease.Keeper(
+          leases,
+          LeaseServiceContract.B,
+          LeaseServiceContract.Ttl,
+          grace,
+          workerB,
+          memory.cell(None)
+        )
+        assertEquals(first.poll(), Right(Lease.Change.Gained))
+        val lease = heldA.get().getOrElse(fail("the first worker was not resumed"))
+        val queued = value(
+          engine.start(
+            lease,
+            RunService.Request(
+              RunJobs.Pipeline("scripted"),
+              RunJobs.Target("fixture"),
+              RunJobs.Document("{}"),
+              RunJobs.Dry.Yes
+            )
+          )
+        )
+        workerA.tick()
+        assert(work.began(), "the child process did not start")
+        val bearer = offered.get().getOrElse(fail("the model did not issue a token"))
+        assert(tokens.admitted(bearer, RunToken.Path.Shared).isRight)
+        clock.advance(31L)
+        assert(tokens.admitted(bearer, RunToken.Path.Shared).isLeft)
+        assertEquals(second.poll(), Right(Lease.Change.Gained))
+        assertEquals(value(runs.found(queued.row.id)).state, RunState.Paused)
+        assert(heldB.get().isDefined)
+        assert(leases.fenced(lease)(Right(())).isLeft)
+        val stoppedAt = System.nanoTime()
+        assertEquals(first.poll(), Right(Lease.Change.Lost))
+        assert(Duration.ofNanos(System.nanoTime() - stoppedAt).compareTo(Duration.ofSeconds(15)) < 0)
+        assert(work.dead(), "the child process survived lease loss")
+        assert(heldA.get().isEmpty)
+        assert(tokens.admitted(bearer, RunToken.Path.Shared).isLeft)
+        assertEquals(journal.attempts(queued.row.id), Right(Vector.empty))
+        assertEquals(value(runs.found(queued.row.id)).state, RunState.Paused)
+        workerA.tick()
+        assertEquals(journal.attempts(queued.row.id), Right(Vector.empty))
+        assertEquals(reported.get(), Vector.empty)
+        assertEquals(second.close(), Right(()))
+      }
+    }
+
+object DurableWorkerContract:
+  private object Text extends Newtype[String, Pure]:
+    private[DurableWorkerContract] def of(text: String): T = carry(text)
+
+  final class Process extends Streamed.Watch[Unit]:
+    private val pids = AtomicReference(Vector.empty[Long])
+    private val started = Signal[Unit]()
+
+    def seen(line: Streamed.Line): Option[Unit] =
+      line.shown.toLongOption.foreach { pid =>
+        val seen = pids.updateAndGet(_ :+ pid)
+        if seen.size == 2 then started.complete(())
+      }
+      None
+
+    def began(): Boolean = started.await(Duration.ofSeconds(15)).isDefined
+
+    def dead(): Boolean = pids.get().size == 2 && pids.get().forall { pid =>
+      ProcessHandle
+        .of(pid)
+        .map(handle => Try(handle.onExit().get(5L, TimeUnit.SECONDS)).isSuccess || !handle.isAlive)
+        .orElse(true)
+    }
+
+    def run(): Unit =
+      val files = Files
+        .mount(Location.Scratch, Root("target/lease-process"))
+        .fold(problems => throw Problem.Raised(problems), identity)
+      val answer = files.temporary {
+        summon[Files].directory(Key.Root) {
+          Processes
+            .launching(Map.empty)
+            .streamed(
+              Streamed.Launch(
+                Tool("/bin/sh"),
+                Vector(Argument("-c"), Argument("sleep 300 & echo $$; echo $!; wait")),
+                Vector.empty,
+                Streamed.Input(""),
+                Streamed.Closing.AfterInput,
+                Streamed.Limits(
+                  time = Run.Time(300000L),
+                  output = Run.Output(1024),
+                  diagnostics = Run.Output(1024),
+                  drain = Run.Grace(1000L),
+                  grace = Run.Grace(1000L)
+                )
+              ),
+              summon[Directory],
+              this
+            )
+        }
+      }
+      val _ = answer.fold(problems => throw Problem.Raised(problems), identity)

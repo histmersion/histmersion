@@ -1664,3 +1664,28 @@ added; final-head checks are recorded with the continuation's final verification
 No contract or oracle was re-recorded and no frozen run section is newly credited. Dispatch startup,
 generation retention, watchdog/reload/restore wiring, run surfaces, the quota route, canonical storage
 and retry coverage, replays and the native scripted-step test remain open.
+
+### 14.7 S7 two-holder process-stop contract (branch `m9-s7b`, 2026-12-21)
+
+`DurableWorker` retains the active run identity with its owned work and revokes that run's tokens
+before waiting for cleanup. Its engine reference is a tracked shared capability. A stop that overruns
+still returns `StopOverran` and retains the work; it does not resume new admissions as though cleanup
+had finished. The design is [ADR 0077](../../docs/adr/0077-fence-run-model-tokens-at-admission.md).
+
+`DurableWorkerContract`, shared by the existing journal twins, executes a real shell and child process
+inside a model-token bracket. The lease clock advances past expiry without sleeping. The token is
+refused before the old worker polls; a second keeper takes the lease and reconciles the running row
+to paused before its worker is resumed. The old keeper detects loss, revokes and stops within its
+15-second test grace, and both PIDs are dead when stop returns. The interrupted callback deliberately
+returns a successful late answer: neither its checkpoint nor its trace publishes, and the reconciled
+row stays paused. A further old-worker tick starts nothing.
+
+Evidence, local uncached `testOnly`: `InMemoryStepSuite` and `PostgresStepSuite` 8 each passed, including
+the physical two-holder expiry case and the prior seven journal contracts. The starter projection's
+follow-up run also passed both run twins (6 each), both step twins (8 each), and `RunWholeSuite` 2:
+30 server cases; util-jobs-infra `StoredStarterSuite` 2 passed separately. PostgreSQL used port 55473
+and scratch names ending `_test`; no suite skipped. No native build or provider call was used.
+
+This establishes the process half for an expiring tenure in the shared adapter. It does not yet
+establish production keeper startup or the reload/restore process cases. Watchdog, retained generation,
+reload/restore, surfaces, quota publication, canonical storage/retries and replay evidence remain open.
