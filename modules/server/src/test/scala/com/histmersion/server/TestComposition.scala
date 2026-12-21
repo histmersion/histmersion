@@ -184,6 +184,7 @@ import util.plugins.guard.Guarded
 import util.runtime.{Graph, Live, Response as StreamResponse}
 import util.settings.{Access, Reload, Restarter, Roles, SettingsFile}
 import util.storage.{Content, Files, Key, Location, Root}
+import util.storage.inspection.{Inspector, Measurement}
 
 import org.ekrich.config.{Config, ConfigFactory}
 
@@ -794,7 +795,8 @@ final case class TestComposition(
         dataRoots,
         discovery,
         Live.fixed(storageConfig.limits),
-        TestComposition.clock
+        TestComposition.clock,
+        TestComposition.volumes
       ),
       storageBudgets = Live.fixed(storageBudgets),
       physicalStats = physicalStats,
@@ -1430,6 +1432,14 @@ object TestComposition:
   )
 
   def clock: Clock = Clock.fixed(Instant.parse("2026-12-05T10:15:30Z"), ZoneOffset.UTC)
+
+  def volumes: Inspector.Volumes = Inspector.Volumes.fixed(
+    Measurement.Volume(
+      Measurement.Volume.Id("fixture-disk"),
+      Measurement.Bytes(1000000000000L),
+      Measurement.Bytes(100000000000L)
+    )
+  )
 
   def runTokenSeed: Long = 31L
 

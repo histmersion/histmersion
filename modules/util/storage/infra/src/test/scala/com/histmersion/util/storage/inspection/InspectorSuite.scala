@@ -68,6 +68,26 @@ final class InspectorSuite extends FunSuite:
       assertEquals(inspector.measure(Key("vector-cache")).map(_.bytes), Right(Measurement.Bytes(3000L)))
     finally removed(root)
 
+  test("a shared inspector reads the injected volume for present and missing roots"):
+    val root = Disk.createTempDirectory("inspect-volume")
+    try
+      val expected = Measurement.Volume(
+        Measurement.Volume.Id("fixture-disk"),
+        Measurement.Bytes(1000000000000L),
+        Measurement.Bytes(100000000000L)
+      )
+      val budget = Inspector.Budget.started(generous, Clock.fixed(Instant.EPOCH, ZoneOffset.UTC))
+      Vector(root, root.resolve("absent")).foreach { path =>
+        val inspector: Inspector =
+          Inspector.sharing(Location.Basemap, Root.of(path.toString), budget, Inspector.Volumes.fixed(expected)) match
+            case Right(opened) => opened
+            case Left(_)       => fail("no inspector")
+        assertEquals(inspector.volume, Right(Some(expected)))
+        assertEquals(inspector.volume, Right(Some(expected)))
+      }
+      assert(!Disk.exists(root.resolve("absent")))
+    finally removed(root)
+
   test("the entry budget is shared across measurements and partial sizes are lower bounds"):
     val root = Disk.createTempDirectory("inspect-budget")
     try

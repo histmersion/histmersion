@@ -6,7 +6,7 @@ import domain.kernel.principal.Principal
 import util.data.registry.{Contribution, Registry}
 import util.runtime.Live
 import util.storage.{Content, Files, Key, Location, Root}
-import util.storage.inspection.Measurement
+import util.storage.inspection.{Inspector, Measurement}
 
 import munit.FunSuite
 
@@ -62,7 +62,14 @@ final class FileStorageReportsSuite extends FunSuite:
       targets,
       discovery,
       Live.fixed(Measurement.Limits(entries, Measurement.Millis(60000L))),
-      clock
+      clock,
+      Inspector.Volumes.fixed(
+        Measurement.Volume(
+          Measurement.Volume.Id("fixture-disk"),
+          Measurement.Bytes(1000000000000L),
+          Measurement.Bytes(100000000000L)
+        )
+      )
     ).read()(using Granted.SettingsRead(Principal.Local))
 
   test("each uncovered child of the cache directory is its own entry, the rest of the data directory one"):
@@ -98,6 +105,17 @@ final class FileStorageReportsSuite extends FunSuite:
       )
       assertEquals((other.measurement.bytes, other.measurement.files), (Measurement.Bytes(30L), Measurement.Files(2L)))
       assertEquals(other.within, None)
+      assertEquals(
+        report.volumes,
+        Vector(
+          Measurement.Volume(
+            Measurement.Volume.Id("fixture-disk"),
+            Measurement.Bytes(1000000000000L),
+            Measurement.Bytes(100000000000L)
+          )
+        )
+      )
+      assertEquals(report.entries.map(_.volume), Vector.fill(5)(report.volumes.headOption))
       assertEquals(report.problems, Vector.empty)
     }
 

@@ -17,7 +17,7 @@ import util.http.Http
 import util.runtime.{Graph, Live, Plan, Scope}
 import util.settings.{Access, Roles}
 import util.storage.{Content, Files, Key, Location, Root}
-import util.storage.inspection.Measurement
+import util.storage.inspection.{Inspector, Measurement}
 
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString}
 import hearth.kindlings.jsoniterjson.Json
@@ -38,13 +38,18 @@ final class BasemapStorageOracleSuite extends FunSuite:
 
   private def field(json: Json, name: String): Option[Json] = json.asObject.flatMap(_(name))
 
-  private def readAt(root: Root, registry: Registry = Composition.dataRegistry): WireReport =
+  private def readAt(
+      root: Root,
+      registry: Registry = Composition.dataRegistry,
+      volumes: Inspector.Volumes = TestComposition.volumes
+  ): WireReport =
     val reports = FileStorageReports(
       registry,
       Vector(StorageReports.Target(Location.Basemap, root)),
       StorageReports.Discovery.none,
       Live.fixed(Measurement.Limits(Measurement.Entries(1000L), Measurement.Millis(60000L))),
-      TestComposition.clock
+      TestComposition.clock,
+      volumes
     )
     controlled(reports).read()(using Granted.SettingsRead(Principal.Local))
 
@@ -77,6 +82,29 @@ final class BasemapStorageOracleSuite extends FunSuite:
     val result = files.write(key, content)
     assertEquals(result, Right(()))
 
+  test("the real storage report hints only below the configured free-disk threshold"):
+    val result = Files.temporary(Location.Scratch) {
+      val root = summon[Files].path(Key.Root)
+      def report(free: Measurement.Bytes): WireReport = readAt(
+        root,
+        volumes = Inspector.Volumes.fixed(
+          Measurement.Volume(Measurement.Volume.Id("fixture-disk"), Measurement.Bytes(1000000000000L), free)
+        )
+      )
+      val low = report(Measurement.Bytes(9000000000L))
+      assertEquals(low.volumes.map(_.freeBytes), Vector(WireReport.Entry.Bytes(9000000000L)))
+      assertEquals(low.hints.size, 1)
+      assert(low.hints.forall(_.shown.startsWith("Low disk space on fixture-disk: 9.0 GB free of 1.0 TB")))
+      assert(WireReport.markdown(low).shown.contains("hint: Low disk space on fixture-disk"))
+      val threshold = report(Measurement.Bytes(10000000000L))
+      assertEquals(threshold.hints, Vector.empty)
+      val high = report(Measurement.Bytes(100000000000L))
+      assertEquals(high.volumes.map(_.freeBytes), Vector(WireReport.Entry.Bytes(100000000000L)))
+      assertEquals(high.hints, Vector.empty)
+      assert(!WireReport.markdown(high).shown.contains("Low disk space"))
+    }
+    result.fold(problems => fail(problems.toString), identity)
+
   test("the actual catalogue store and basemap cache declarations match the unchanged original projection"):
     val registry = Composition.dataRegistry
     val before = resource("master-data-registry.txt").linesIterator.toVector
@@ -106,7 +134,8 @@ final class BasemapStorageOracleSuite extends FunSuite:
         Vector(StorageReports.Target(Location.Basemap, root)),
         StorageReports.Discovery.none,
         Live.fixed(Measurement.Limits(Measurement.Entries(1000L), Measurement.Millis(60000L))),
-        TestComposition.clock
+        TestComposition.clock,
+        TestComposition.volumes
       )
       val controllers = controlled(reports)
       val report = controllers.read()(using Granted.SettingsRead(Principal.Local))
@@ -160,7 +189,8 @@ final class BasemapStorageOracleSuite extends FunSuite:
         Vector(StorageReports.Target(Location.Basemap, files.path(Key.Root))),
         StorageReports.Discovery.none,
         limits,
-        TestComposition.clock
+        TestComposition.clock,
+        TestComposition.volumes
       )
       val controllers = controlled(reports)
       given Granted.SettingsRead = Granted.SettingsRead(Principal.Local)

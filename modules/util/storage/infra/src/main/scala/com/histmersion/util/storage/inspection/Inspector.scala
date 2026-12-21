@@ -18,7 +18,8 @@ import scala.annotation.tailrec
 final class Inspector private (
     location: Location,
     root: Path,
-    budget: Inspector.Budget
+    budget: Inspector.Budget,
+    volumes: Inspector.Volumes
 ) extends Io:
   private def take(): Boolean = budget.take()
 
@@ -33,14 +34,7 @@ final class Inspector private (
     else Right(candidate)
 
   def volume: Either[Problems, Option[Measurement.Volume]] = guarded(Key.Root):
-    Right(Inspector.nearest(root).map { existing =>
-      val store = Disk.getFileStore(existing)
-      Measurement.Volume(
-        id = Measurement.Volume.Id.of(store.toString),
-        total = Measurement.Bytes.of(store.getTotalSpace),
-        usable = Measurement.Bytes.of(store.getUsableSpace)
-      )
-    })
+    Right(volumes.read(Root.of(root.toString)))
 
   def measure(key: Key): Either[Problems, Measurement] = guarded(key):
     path(key).map { candidate =>
@@ -92,6 +86,29 @@ final class Inspector private (
     }
 
 object Inspector:
+  trait Volumes extends Io:
+    def read(root: Root): Option[Measurement.Volume]
+
+  object Volumes:
+    def disk: Volumes = new OnDisk
+
+    def fixed(volume: Measurement.Volume): Volumes = new Fixed(volume)
+
+    final private class OnDisk extends Volumes:
+      def read(root: Root): Option[Measurement.Volume] = nearest(Path.of(root.text)).map { existing =>
+        val store = Disk.getFileStore(existing)
+        Measurement.Volume(
+          id = Measurement.Volume.Id.of(store.toString),
+          total = Measurement.Bytes.of(store.getTotalSpace),
+          usable = Measurement.Bytes.of(store.getUsableSpace)
+        )
+      }
+
+    final private class Fixed(volume: Measurement.Volume) extends Volumes:
+      def read(root: Root): Option[Measurement.Volume] =
+        val _ = root
+        Some(volume)
+
   final class Budget private (limits: Measurement.Limits, clock: Clock, started: Instant):
     private val spent = AtomicLong(0L)
 
@@ -103,13 +120,13 @@ object Inspector:
     def started(limits: Measurement.Limits, clock: Clock): Budget = new Budget(limits, clock, clock.instant())
 
   def at(location: Location, root: Root, limits: Measurement.Limits, clock: Clock): Either[Problems, Inspector] =
-    sharing(location, root, Budget.started(limits, clock))
+    sharing(location, root, Budget.started(limits, clock), Volumes.disk)
 
-  def sharing(location: Location, root: Root, budget: Budget): Either[Problems, Inspector] =
+  def sharing(location: Location, root: Root, budget: Budget, volumes: Volumes): Either[Problems, Inspector] =
     try
       val path = Path.of(root.text).toAbsolutePath.normalize
       val canonical = if Disk.exists(path) then path.toRealPath() else path
-      Right(new Inspector(location, canonical, budget))
+      Right(new Inspector(location, canonical, budget, volumes))
     catch case Faults.Caught(fault) => Left(NonEmptyVector.one(StorageProblem.Unmounted(location, root, fault)))
 
   @tailrec private def nearest(path: Path): Option[Path] =

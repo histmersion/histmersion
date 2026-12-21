@@ -270,14 +270,14 @@ object Serving:
         Logger.root.error("reference.conf must declare histmersion.db.url by its variable alone, with no default")
         ServerExit.Failed
 
-  def serve(context: SystemContext, bundled: Bundled, listening: Listening): ServerExit =
+  def serve(context: SystemContext^, bundled: Bundled, listening: Listening): ServerExit =
     run(context, bundled, listening, SpanCorrecting.Start.Serve)
 
-  def correctSpans(context: SystemContext, bundled: Bundled): ServerExit =
+  def correctSpans(context: SystemContext^, bundled: Bundled): ServerExit =
     run(context, bundled, Listening.untilStopped, SpanCorrecting.Start.CorrectSpans)
 
   private def run(
-      context: SystemContext,
+      context: SystemContext^,
       bundled: Bundled,
       listening: Listening,
       start: SpanCorrecting.Start
@@ -1167,7 +1167,8 @@ object Serving:
                                 ),
                                 StorageReports.Discovery(caches = Some(cacheRoot), data = Some(dataHome)),
                                 storageLimits,
-                                clock
+                                clock,
+                                context.volumes
                               ),
                               storageBudgets = storageBudgets,
                               physicalStats = opened.maintenance,
