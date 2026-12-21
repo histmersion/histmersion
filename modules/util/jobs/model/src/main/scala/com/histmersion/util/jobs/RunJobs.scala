@@ -120,6 +120,7 @@ object RunJobs:
   type Entries = Entries.T
   object Entries extends Newtype[String, Pure]:
     private[jobs] def text(entries: Entries): String = unwrap(entries)
+    private[jobs] def of(document: String): Entries = carry(document)
 
   type Warning = Warning.T
   object Warning extends Newtype[String, Pure]
