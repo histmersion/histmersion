@@ -136,3 +136,4 @@ has nothing left to govern. Year arithmetic in 0010 is sharpened by D5: historic
 | [0096](0096-prune-run-traces-through-the-current-lease.md) | Prune run traces through the current lease |
 | [0097](0097-run-scripted-checkpoints-in-the-native-self-check.md) | Run scripted checkpoints in the native self-check |
 | [0098](0098-retain-reported-model-names-and-filter-configured-models.md) | Retain reported model names and filter configured models |
+| [0099](0099-atomic-approval-decisions.md) | Publish final approval decisions atomically with owner effects |
