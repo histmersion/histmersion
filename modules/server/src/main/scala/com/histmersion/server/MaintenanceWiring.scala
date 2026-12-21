@@ -4,6 +4,7 @@ package server
 import config.data.{BackupsConfig, MaintenanceConfig}
 import config.library.LibraryConfig
 import config.settings.Layers
+import domain.automation.agents.RunSupervisor
 import domain.kernel.problem.Problems
 import domain.library.checks.Check
 import util.data.backup.LiveRestore
@@ -28,7 +29,13 @@ final class MaintenanceWiring(
     factory: MaintenanceWiring.Factory
 ) extends SharedCapability:
   def service(owners: Maintenance.Owners, recovery: Maintenance.Recovery): MaintenanceService =
-    factory(owners, recovery)
+    factory(owners, recovery, None)
+
+  def service(
+      owners: Maintenance.Owners,
+      recovery: Maintenance.Recovery,
+      supervisor: Option[RunSupervisor]
+  ): MaintenanceService = factory(owners, recovery, supervisor)
 
 object MaintenanceWiring:
   def relocate(
@@ -58,7 +65,11 @@ object MaintenanceWiring:
     }
 
   trait Factory extends SharedCapability:
-    def apply(owners: Maintenance.Owners, recovery: Maintenance.Recovery): MaintenanceService
+    def apply(
+        owners: Maintenance.Owners,
+        recovery: Maintenance.Recovery,
+        supervisor: Option[RunSupervisor]
+    ): MaintenanceService
 
   final case class Settings(maintenance: Live[Maintenance.Settings], budget: Live[Check.Budget])
 
@@ -112,9 +123,17 @@ object MaintenanceWiring:
       configured.budget,
       database.workers,
       new Factory:
-        def apply(owners: Maintenance.Owners, recovery: Maintenance.Recovery): MaintenanceService =
+        def apply(
+            owners: Maintenance.Owners,
+            recovery: Maintenance.Recovery,
+            supervisor: Option[RunSupervisor]
+        ): MaintenanceService =
+          val stored = StoredMaintenance(database, access, archives, owners, recovery, registered, held, clock)
+          val site = supervisor match
+            case Some(active) => RunMaintenance(stored, active)
+            case None         => stored
           MaintenanceService(
-            StoredMaintenance(database, access, archives, owners, recovery, registered, held, clock),
+            site,
             backups.permit,
             registered
           )

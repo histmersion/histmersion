@@ -562,6 +562,7 @@ object Serving:
                     planProbe <- Composition.planProbe(graph)
                     stepLimits <- Composition.stepLimits(graph)
                     tokenGrace <- Composition.runTokenGrace(graph)
+                    runSupervision <- Composition.runSupervision(graph)
                     modelSpending = ModelSpending(
                       spendingSettings,
                       modelDefaults,
@@ -619,7 +620,7 @@ object Serving:
                       agentGeneration,
                       toolResultCaps,
                       codexRetention,
-                      (modelSpending, modelAdmissions)
+                      (modelSpending, modelAdmissions, runSupervision)
                     ),
                     (storageLimits, storageBudgets),
                     plugins,
@@ -662,7 +663,7 @@ object Serving:
                             agentGeneration,
                             toolResultCaps,
                             codexRetention,
-                            (modelSpending, modelAdmissions)
+                            (modelSpending, modelAdmissions, runSupervision)
                           ),
                           (storageLimits, storageBudgets),
                           plugins,
@@ -1421,6 +1422,8 @@ object Serving:
                               modelAdmissions = Some(modelAdmissions),
                               runStorage =
                                 Some(RunStorage.postgres(opened.transactor, clock, Ids(clock, SecureRandom()))),
+                              runSupervision = Some(runSupervision),
+                              runGraph = Some(graph),
                               modelRuntimes = pluginHost.runtimes.map(bounds =>
                                 PluginModelClients.Runtimes(
                                   launcher = processes,
@@ -1576,143 +1579,156 @@ object Serving:
                             )
                             Scope.supervisedWith(composition, log.periodic) {
                               if pluginHost.runtimes.isDefined then retainedHome.start()
-                              composition
-                                .startWorkers()
-                                .fold(
-                                  problems => {
-                                    Logger.root
-                                      .error(s"the background jobs could not be recovered: ${problems.toString}")
-                                    ServerExit.Failed
-                                  },
-                                  _ => {
-                                    val hosts = layers.resolved.getStringList("histmersion.server.host").asScala.toList
-                                    val port = layers.resolved.getInt("histmersion.server.port")
-                                    val requestTimeout = ScalaDuration(
-                                      layers.resolved.getLong("histmersion.server.request-timeout-seconds"),
-                                      TimeUnit.SECONDS
-                                    )
-                                    Scope.retrying(Duration.ofSeconds(1), Periodic.Name("storage"))(
-                                      composition.authorizer
-                                        .lend(Grant.SettingsRead, Principal.Local)(
-                                          composition.storageControllers.refresh()
-                                        )
-                                    )
-                                    Scope
-                                      .retrying(database.lockCheck.every, Periodic.Name("database-lock"))(held.check())
-                                    Scope.retrying(Duration.ofSeconds(1), opened.workers, Periodic.Name("map-tiles"))(
-                                      composition.authorizer
-                                        .lend(Grant.CatalogueWrite, Principal.Local)(
-                                          composition.mapTiles.current.rebuild
-                                        )
-                                        .flatMap(identity)
-                                    )
-                                    Scope
-                                      .retrying(Duration.ofSeconds(1), opened.workers, Periodic.Name("catalogue-jobs"))(
-                                        composition.authorizer
-                                          .lend(Grant.CatalogueWrite, Principal.Local) {
-                                            composition.runner.drain()
-                                            composition.refinement.drain()
-                                          }
+                              try {
+                                composition
+                                  .startWorkers()
+                                  .fold(
+                                    problems => {
+                                      Logger.root
+                                        .error(s"the background jobs could not be recovered: ${problems.toString}")
+                                      ServerExit.Failed
+                                    },
+                                    _ => {
+                                      val hosts =
+                                        layers.resolved.getStringList("histmersion.server.host").asScala.toList
+                                      val port = layers.resolved.getInt("histmersion.server.port")
+                                      val requestTimeout = ScalaDuration(
+                                        layers.resolved.getLong("histmersion.server.request-timeout-seconds"),
+                                        TimeUnit.SECONDS
                                       )
-                                    Scope.retrying(Duration.ofSeconds(1), opened.workers, Periodic.Name("retractions"))(
-                                      composition.authorizer
-                                        .lend(Grant.LibraryWrite, Principal.Local)(composition.retractions.drain())
-                                        .flatMap(identity)
-                                    )
-                                    Scope.retrying(
-                                      Duration.ofSeconds(1),
-                                      opened.workers,
-                                      Periodic.Name("acquisition-recheck")
-                                    )(
-                                      composition.authorizer
-                                        .lend(Grant.LibraryWrite, Principal.Local)(composition.rechecking.tick())
-                                        .flatMap(identity)
-                                    )
-                                    Scope.retrying(Duration.ofSeconds(1), opened.workers, Periodic.Name("event-jobs"))(
-                                      composition.authorizer
-                                        .lend(Grant.CatalogueRead, Principal.Local)(
+                                      Scope.retrying(Duration.ofSeconds(1), Periodic.Name("storage"))(
+                                        composition.authorizer
+                                          .lend(Grant.SettingsRead, Principal.Local)(
+                                            composition.storageControllers.refresh()
+                                          )
+                                      )
+                                      Scope
+                                        .retrying(database.lockCheck.every, Periodic.Name("database-lock"))(
+                                          held.check()
+                                        )
+                                      Scope.retrying(Duration.ofSeconds(1), opened.workers, Periodic.Name("map-tiles"))(
+                                        composition.authorizer
+                                          .lend(Grant.CatalogueWrite, Principal.Local)(
+                                            composition.mapTiles.current.rebuild
+                                          )
+                                          .flatMap(identity)
+                                      )
+                                      Scope
+                                        .retrying(
+                                          Duration.ofSeconds(1),
+                                          opened.workers,
+                                          Periodic.Name("catalogue-jobs")
+                                        )(
                                           composition.authorizer
-                                            .lend(Grant.CatalogueWrite, Principal.Local)(
-                                              composition.eventsRunner.drain()
+                                            .lend(Grant.CatalogueWrite, Principal.Local) {
+                                              composition.runner.drain()
+                                              composition.refinement.drain()
+                                            }
+                                        )
+                                      Scope
+                                        .retrying(Duration.ofSeconds(1), opened.workers, Periodic.Name("retractions"))(
+                                          composition.authorizer
+                                            .lend(Grant.LibraryWrite, Principal.Local)(composition.retractions.drain())
+                                            .flatMap(identity)
+                                        )
+                                      Scope.retrying(
+                                        Duration.ofSeconds(1),
+                                        opened.workers,
+                                        Periodic.Name("acquisition-recheck")
+                                      )(
+                                        composition.authorizer
+                                          .lend(Grant.LibraryWrite, Principal.Local)(composition.rechecking.tick())
+                                          .flatMap(identity)
+                                      )
+                                      Scope
+                                        .retrying(Duration.ofSeconds(1), opened.workers, Periodic.Name("event-jobs"))(
+                                          composition.authorizer
+                                            .lend(Grant.CatalogueRead, Principal.Local)(
+                                              composition.authorizer
+                                                .lend(Grant.CatalogueWrite, Principal.Local)(
+                                                  composition.eventsRunner.drain()
+                                                )
+                                                .flatMap(identity)
                                             )
                                             .flatMap(identity)
                                         )
-                                        .flatMap(identity)
-                                    )
-                                    Scope
-                                      .retrying(Duration.ofSeconds(1), opened.workers, Periodic.Name("basemap-jobs"))(
-                                        composition.authorizer
-                                          .lend(Grant.SettingsWrite, Principal.Local)(composition.basemapRunner.drain())
-                                          .flatMap(identity)
+                                      Scope
+                                        .retrying(Duration.ofSeconds(1), opened.workers, Periodic.Name("basemap-jobs"))(
+                                          composition.authorizer
+                                            .lend(Grant.SettingsWrite, Principal.Local)(
+                                              composition.basemapRunner.drain()
+                                            )
+                                            .flatMap(identity)
+                                        )
+                                      reload.watching match
+                                        case Reload.Watching.Off          => ()
+                                        case Reload.Watching.On(debounce) =>
+                                          Files.mount(Location.UserConfig, root) match
+                                            case Left(problems) =>
+                                              Logger.root
+                                                .error(s"the settings file cannot be watched: ${problems.toString}")
+                                            case Right(watched) =>
+                                              Watcher(watched, settingsKey).watch(debounce.period) { () =>
+                                                val reloaded = composition.reloading.reload()
+                                                reloaded.result match
+                                                  case Reload.Result.Refused(problems) =>
+                                                    Logger.root.error(
+                                                      s"the changed settings were not applied: ${problems.toString}"
+                                                    )
+                                                  case Reload.Result.Unchanged =>
+                                                    Logger.root.info(
+                                                      s"the settings file changed; nothing applies in place, " +
+                                                        s"restart for ${reloaded.changes.restartOnly.mkString(", ")}"
+                                                    )
+                                                  case Reload.Result.Published(rebuilt, _, _) =>
+                                                    Logger.root.info(
+                                                      s"the settings were reloaded: generation ${reloaded.generation.toString}, " +
+                                                        s"rebuilt ${rebuilt.mkString(", ")}"
+                                                    )
+                                              }
+                                      val options = composition.options
+                                      val endpoints =
+                                        composition
+                                          .served(using StreamResponse.Transport.within(summon[Scope]))
+                                          .toList ++ composition.pages.endpoints ++
+                                          WebPage(index, loader, build, composition.authentication).endpoints
+                                      val binding = summon[Scope].lendingWith(composition)(
+                                        NettySyncServer(
+                                          options,
+                                          NettyConfig.default
+                                            .eventLoopConfig(NettyConfig.EventLoopConfig.nio)
+                                            .requestTimeout(requestTimeout)
+                                            .idleTimeout(requestTimeout)
+                                        )
+                                          .host(hosts.headOption.getOrElse("127.0.0.1"))
+                                          .port(port)
+                                          .addEndpoints(endpoints)
+                                          .start()
                                       )
-                                    reload.watching match
-                                      case Reload.Watching.Off          => ()
-                                      case Reload.Watching.On(debounce) =>
-                                        Files.mount(Location.UserConfig, root) match
-                                          case Left(problems) =>
-                                            Logger.root
-                                              .error(s"the settings file cannot be watched: ${problems.toString}")
-                                          case Right(watched) =>
-                                            Watcher(watched, settingsKey).watch(debounce.period) { () =>
-                                              val reloaded = composition.reloading.reload()
-                                              reloaded.result match
-                                                case Reload.Result.Refused(problems) =>
-                                                  Logger.root.error(
-                                                    s"the changed settings were not applied: ${problems.toString}"
-                                                  )
-                                                case Reload.Result.Unchanged =>
-                                                  Logger.root.info(
-                                                    s"the settings file changed; nothing applies in place, " +
-                                                      s"restart for ${reloaded.changes.restartOnly.mkString(", ")}"
-                                                  )
-                                                case Reload.Result.Published(rebuilt, _, _) =>
-                                                  Logger.root.info(
-                                                    s"the settings were reloaded: generation ${reloaded.generation.toString}, " +
-                                                      s"rebuilt ${rebuilt.mkString(", ")}"
-                                                  )
-                                            }
-                                    val options = composition.options
-                                    val endpoints =
-                                      composition
-                                        .served(using StreamResponse.Transport.within(summon[Scope]))
-                                        .toList ++ composition.pages.endpoints ++
-                                        WebPage(index, loader, build, composition.authentication).endpoints
-                                    val binding = summon[Scope].lendingWith(composition)(
-                                      NettySyncServer(
-                                        options,
-                                        NettyConfig.default
-                                          .eventLoopConfig(NettyConfig.EventLoopConfig.nio)
-                                          .requestTimeout(requestTimeout)
-                                          .idleTimeout(requestTimeout)
-                                      )
-                                        .host(hosts.headOption.getOrElse("127.0.0.1"))
-                                        .port(port)
-                                        .addEndpoints(endpoints)
-                                        .start()
-                                    )
-                                    HttpReadiness
-                                      .checked(hosts.headOption.getOrElse("127.0.0.1"), binding.port)(using
-                                        composition.pluginHttp
-                                      )
-                                      .fold(
-                                        problems =>
-                                          Logger.root.error(s"the HTTP listener is not ready: ${problems.toString}")
-                                          binding.stop()
-                                          composition.log.writer.round()
-                                          ServerExit.Failed
-                                        ,
-                                        _ =>
-                                          Logger.root.info(
-                                            s"Histmersion listening on ${hosts.mkString(", ")}, port ${binding.port.toString}"
-                                          )
-                                          val asked =
-                                            try listening.listening(composition, binding.port, stop)
-                                            finally binding.stop()
-                                          composition.log.writer.round()
-                                          asked
-                                      )
-                                  }
-                                )
+                                      HttpReadiness
+                                        .checked(hosts.headOption.getOrElse("127.0.0.1"), binding.port)(using
+                                          composition.pluginHttp
+                                        )
+                                        .fold(
+                                          problems =>
+                                            Logger.root.error(s"the HTTP listener is not ready: ${problems.toString}")
+                                            binding.stop()
+                                            composition.log.writer.round()
+                                            ServerExit.Failed
+                                          ,
+                                          _ =>
+                                            Logger.root.info(
+                                              s"Histmersion listening on ${hosts.mkString(", ")}, port ${binding.port.toString}"
+                                            )
+                                            val asked =
+                                              try listening.listening(composition, binding.port, stop)
+                                              finally binding.stop()
+                                            composition.log.writer.round()
+                                            asked
+                                        )
+                                    }
+                                  )
+                              } finally composition.stopRuns()
                             }
                           }
                       }

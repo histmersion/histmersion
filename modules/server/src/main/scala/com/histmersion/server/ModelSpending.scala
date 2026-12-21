@@ -16,7 +16,7 @@ import domain.automation.models.{
 }
 import domain.kernel.database.Transactor
 import domain.kernel.problem.Problems
-import util.runtime.Live
+import util.runtime.{Hot, Live}
 
 import java.time.Clock
 
@@ -42,6 +42,11 @@ final class ModelSpending(
     saved.saved.flatMap(settings =>
       Spending.of(budgets.current.budgets, budgets.current.logins, settings, defaults.current)
     )
+
+  def retained(using Hot.Pinned): Either[Problems, Spending] =
+    val configured = budgets.retained
+    val fallback = defaults.retained
+    saved.saved.flatMap(settings => Spending.of(configured.budgets, configured.logins, settings, fallback))
 
   def admissions: Either[Problems, Admissions] =
     spending.flatMap(atStart =>
