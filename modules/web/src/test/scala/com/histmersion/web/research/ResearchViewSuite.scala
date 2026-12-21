@@ -33,7 +33,7 @@ final class ResearchViewSuite extends FunSuite:
     "narrowMaxWidthPx":600,"narrowMaxHeightPx":500,"tabletMaxWidthPx":900,
     "events":{"localFadeSeconds":10,"regionalFadeSeconds":20,"mapLimit":100,"outlineToleranceDeg":0.1},
     "mapTiles":{"maxZoom":14,"playbackBucketSeconds":1},"countersPollSeconds":30,"jobPollMs":1000,
-    "keyRequired":false,"tilesTone":"readable","docsUrl":"/docs","doiResolver":"https://resolver.example/doi/",
+    "keyRequired":false,"tilesTone":"readable","tilesMuted":"/tiles-muted","docsUrl":"/docs","doiResolver":"https://resolver.example/doi/",
     "mapStart":{"mode":"place","lat":0,"lon":0,"zoom":4,"label":"Start"},
     "setupDue":false,"buildId":"test"
   }""")
