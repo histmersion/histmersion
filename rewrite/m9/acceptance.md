@@ -1606,3 +1606,24 @@ Thus 72 focused cases passed. All 198 unchanged enforcement-canary cases and all
 (26 cases) passed. The format check passed, including its deliberate parse-error canary. Import conventions
 passed over all 22 changed Scala files (21 in the full audit, plus the repaired run contract in the final
 four-file audit). Test databases used port 55473 and names ending `_test`; no suite skipped.
+
+### 14.5 S7 durable starter identity (branch `m9-s7b`, 2026-12-21)
+
+The authenticated starter is separate from the run's attribution. `RunService.Request` and the jobs
+owner's `RunJobs.Row` carry an optional `Principal`; `PostgresRunJobRepository` writes its derived
+`StoredStarter` shape into the existing agent job's `detail` JSONB column. A legacy null remains an
+absent identity. An incompatible non-null value is refused at `jobs.detail`, without an administrator
+or local-person fallback. No schema, enforcement setting, migration pin or recorded answer changes.
+
+The starter is retained across lifecycle transitions and reconciliation on both twins, independently
+of `Creator`. Master's `AgentRepo.runFrom` does not select `detail`, and its `RunRow`/`JobRuns.create`
+path supplies no starter identity. This is source-level compatibility evidence, not a restored-copy
+or master-runtime cross-read claim. Production execution must resolve the stored identity rather
+than infer authorization from a manual or automated attribution.
+
+Evidence, local uncached `testOnly`: util-jobs-infra `StoredStarterSuite` 2 passed (all three principal
+forms round trip; missing and incompatible shapes are refused); server `InMemoryRunSuite` and
+`PostgresRunSuite` 6 each passed, including the independent starter through reconciliation. PostgreSQL
+used the guarded test cluster on port 55473 with scratch names ending `_test`; no suite skipped.
+The remaining production dispatch, generation, watchdog, restore, surface, quota, storage/retry and
+replay obligations are still open; this part does not establish S7 acceptance.
