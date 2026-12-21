@@ -13,6 +13,7 @@ object Checkpoint:
   type Seq = Seq.T
   object Seq extends Newtype[Int, Pure]:
     def first: Seq = Seq(1)
+    private[agents] def number(seq: Seq): Int = unwrap(seq)
     private[agents] def reserved(next: Seq, count: Int): Vector[Seq] =
       Vector.tabulate(Math.max(0, count))(offset => carry(unwrap(next) + offset))
     def after(seq: Seq): Seq = carry(unwrap(seq) + 1)

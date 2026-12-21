@@ -13,6 +13,7 @@ import domain.automation.agents.{
   RunSupervisor,
   RunToken,
   RunTokens,
+  RunWatchdog,
   StepJournal,
   StepState,
   StepTokens
@@ -74,7 +75,8 @@ final class RunSupervisorFixture(runs: RunService, leases: LeaseService, journal
             )
           )
         }
-  private val engine: Engine = Engine(runs, journal, leases, workflows, clock, memory)
+  private val engine: Engine =
+    Engine(runs, journal, leases, workflows, clock, memory, RunErrors(ServerAnswers()), RunSupervisorFixture.watchdog)
   private val ownerNumber = AtomicInteger()
   private val owners = new RunSupervisor.Owners:
     def fresh: Lease.Owner = RunSupervisorFixture.Owner.of(ownerNumber.incrementAndGet())
@@ -103,6 +105,15 @@ final class RunSupervisorFixture(runs: RunService, leases: LeaseService, journal
     result
 
 object RunSupervisorFixture:
+  def watchdog: Live[RunWatchdog.Settings] = Live.fixed(
+    RunWatchdog.Settings(
+      stall = Duration.ofDays(1),
+      resume = Duration.ofMinutes(1),
+      maximum = RunWatchdog.Maximum(3),
+      heartbeat = Duration.ofSeconds(30),
+      interruptedResume = Duration.ofMinutes(1)
+    )
+  )
   private object Owner extends Newtype[String, Pure]:
     private[RunSupervisorFixture] def of(number: Int): Lease.Owner =
       Lease.Owner.lift.carried(carry(s"instance:$number"))

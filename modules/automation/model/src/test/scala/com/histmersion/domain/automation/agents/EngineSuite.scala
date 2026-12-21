@@ -6,15 +6,33 @@ import domain.kernel.entity.IdSource
 import domain.kernel.problem.Problems
 import util.database.SharedMemory
 import util.jobs.RunJobs
+import util.runtime.Live
 
 import hearth.kindlings.optics.syntax.*
 import munit.FunSuite
 
-import java.time.{Clock, Instant, ZoneOffset}
+import java.time.{Clock, Duration, Instant, ZoneOffset}
 
 final class EngineSuite extends FunSuite:
   private given Creator = Creator.unrecorded
   private def value[A](result: Either[Problems, A]): A = result.fold(p => fail(p.toString), identity)
+  private def supervision: Live[RunWatchdog.Settings] = Live.fixed(
+    RunWatchdog.Settings(
+      stall = Duration.ofDays(1),
+      resume = Duration.ofMinutes(1),
+      maximum = RunWatchdog.Maximum(3),
+      heartbeat = Duration.ofSeconds(30),
+      interruptedResume = Duration.ofMinutes(1)
+    )
+  )
+  private def errors: RunErrors = new RunErrors:
+    def interrupted: RunJobs.Entries =
+      RunJobs.Entries("""[{"group":"Run","case":"Interrupted","data":{},"text":"interrupted by a restart"}]""")
+    def halted(halt: RunSteps.Halt): RunJobs.Entries = halt match
+      case RunSteps.Halt.Pause(problems) if problems.toVector.contains(Engine.Refused.Interrupted) =>
+        interrupted
+      case RunSteps.Halt.Cancel | RunSteps.Halt.Fail(_) | RunSteps.Halt.Pause(_) =>
+        fail("the scripted engine produced an unexpected halt")
 
   test("the worker owns queued -> running -> done, and a completed run cannot execute again"):
     val clock = Clock.fixed(Instant.parse("2026-12-20T12:00:00Z"), ZoneOffset.UTC)
@@ -30,7 +48,7 @@ final class EngineSuite extends FunSuite:
       def run(record: RunService.Record, steps: RunSteps): Either[RunSteps.Halt, Unit] =
         val _ = calls.updateAndGet(_ + 1)
         Right(())
-    val engine = Engine(runs, journal, leases, workflows, clock, memory)
+    val engine = Engine(runs, journal, leases, workflows, clock, memory, errors, supervision)
     val request = RunService.Request(
       RunJobs.Pipeline("scripted"),
       RunJobs.Target("fixture"),
@@ -62,7 +80,7 @@ final class EngineSuite extends FunSuite:
       def pipelines: Set[RunJobs.Pipeline] = Set(RunJobs.Pipeline("scripted"))
       def run(record: RunService.Record, steps: RunSteps): Either[RunSteps.Halt, Unit] =
         throw InterruptedException("scripted provider interruption")
-    val engine = Engine(runs, journal, leases, workflows, clock, memory)
+    val engine = Engine(runs, journal, leases, workflows, clock, memory, errors, supervision)
     val queued = value(
       engine.start(
         lease,

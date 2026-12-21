@@ -25,6 +25,9 @@ trait RunService:
       Creator
   ): Either[Problems, RunService.Record]
   def reconcile(lease: Lease)(using Creator): Either[Problems, Vector[RunService.Record]]
+  def reconcile(lease: Lease, mark: RunService.Record -> RunJobs.Observed)(using
+      Creator
+  ): Either[Problems, Vector[RunService.Record]]
   def publishing[A](lease: Lease, id: Id[RunJobs.Row])(work: RunService.Record -> Either[Problems, A])(using
       Creator
   ): Either[Problems, A]
@@ -143,17 +146,21 @@ object RunService:
       yield record
     }
 
-    def reconcile(lease: Lease)(using Creator): Either[Problems, Vector[Record]] = leases.fenced(lease) {
-      listed.flatMap { records =>
-        records.filter(_.state == RunState.Running).foldLeft[Either[Problems, Vector[Record]]](Right(Vector.empty)) {
-          (prior, record) =>
-            for
-              kept <- prior
-              paused <- transition(lease, record.row.id, expected = RunState.Running, to = RunState.Paused)
-            yield kept :+ paused
+    def reconcile(lease: Lease)(using Creator): Either[Problems, Vector[Record]] = reconcile(lease, _.row.observed)
+
+    def reconcile(lease: Lease, mark: Record -> RunJobs.Observed)(using Creator): Either[Problems, Vector[Record]] =
+      leases.fenced(lease) {
+        listed.flatMap { records =>
+          records.filter(_.state == RunState.Running).foldLeft[Either[Problems, Vector[Record]]](Right(Vector.empty)) {
+            (prior, record) =>
+              for
+                kept <- prior
+                _ <- observed(lease, record.row.id)(_ => mark(record))
+                paused <- transition(lease, record.row.id, expected = RunState.Running, to = RunState.Paused)
+              yield kept :+ paused
+          }
         }
       }
-    }
 
   final class InMemory(jobs: RunJobs, leases: LeaseService, clock: Clock, ids: IdSource) extends RunService:
     private val service = Implementation(jobs, leases, clock, ids)
@@ -171,6 +178,8 @@ object RunService:
         Creator
     ): Either[Problems, Record] = service.transition(lease, id, expected = expected, to = to)
     def reconcile(lease: Lease)(using Creator): Either[Problems, Vector[Record]] = service.reconcile(lease)
+    def reconcile(lease: Lease, mark: Record -> RunJobs.Observed)(using Creator): Either[Problems, Vector[Record]] =
+      service.reconcile(lease, mark)
     def publishing[A](lease: Lease, id: Id[RunJobs.Row])(work: Record -> Either[Problems, A])(using
         Creator
     ): Either[Problems, A] =
