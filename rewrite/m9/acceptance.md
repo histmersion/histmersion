@@ -25,7 +25,7 @@ Required CI means the checks required on `next`, not a successful documentation 
 | **S4** | HTTP AI plugins and host | met on `m9-s4c` for S4's share (§11, §11.1, §11.2), pending landing and required CI. Done: SPI generation 21, guarded host calls, the three HTTP plugins, the client port, the bounded loop and the guarded adapter. All 46 of 46 recorded requests are equal, and every outcome line but twelve worded failures (§6). Also done: the `hello-ai` third-party provider through the real factory, and the rollback, reload, credential and leak checks. Still with other slices: S6/S7 (chains and runs call the clients) and S9–S11 (answer schemas, `PluginAiRunSuite`) | Guarded generation calls, HTTP/testkit/third-party provider traces and native registration |
 | **S5** | CLI runtime plugins | S5's own share met on `m9-s5d` (§12, §12.1, §12.2): the three real plugins, the commands grant, the streamed process, the step adapter with its JVM smoke, the host's Codex home lock and retention, and the one strict-schema transform in plugin-api. Left to later slices: `ProbeRetrySuite`'s two claude-code blocks (S6 probe, S7 retries), the native smoke of a step (no surface runs a step before S7) | Three real plugins; fake executable streams/homes/tools/limits/cancel; native smoke |
 | **S6** | Models, allowances and plan pools | S6's own share met on `m9-s6e` (§13–§13.4): the verified admission, the concurrent gate, windows, limits, allowances, prices and the chain's choice with their laws; the model settings twins and readers; the gate around one turn with its bound; the caps each call claims (plan models exempt), every client wrapped and the spends read back at start; plan pools, readings, floors, holds, the refusal, single-flight refresh on fake clocks, the pick; the pools read through the runtime plugins (SPI generation 22); the surface, `agent doctor` and `agent probe` on REST, MCP and CLI. Left to later slices: the quota guard `POST /api/agents/quota/claude` (S7, with the run-token route; coordinator's decision 2026-12-20), the whole-run blocks of `ModelChainRunSuite`, `PlanQuotaRunSuite` and `PlanRefreshRunSuite` (S9, §2.1), the oracle credit of `ProbeRetrySuite`'s two S6 blocks (ported as tests; the ledger credits run blocks only through the run replay), native items CI-proved | Q2; chain/price/window/floor/refresh contracts, atomic admission and cache-off proofs |
-| **S7** | Runs, steps and leases | in progress: first part on `m9-s7` (§14): S6e's two plan-read fixes, the verified run and step tables, checkpoint replay and lease tenures, the lease service with its twins; the run service, engine, worker, tokens, quota guard, retention job and surfaces are the later parts' | Q3/Q5; lifecycle proof, durable replay/dry-run/restore/watchdog/concurrent lease contracts; S5's native smoke: a native server runs one scripted command-line step through the run operation (§12.2); the Codex home's retention pass moves off the step's thread into a supervised background job, so a step's answer is not delayed by the vacuum |
+| **S7** | Runs, steps and leases | in progress: first part on `m9-s7` (§14); continuation on `m9-s7b` is blocked (§14.1): run/step/keeper foundations and scoped cancellation, with model laws, are present; durable row derivation fails in upstream Magnum under separation checking, so no additional slice acceptance is claimed | Q3/Q5; lifecycle proof, durable replay/dry-run/restore/watchdog/concurrent lease contracts; S5's native smoke: a native server runs one scripted command-line step through the run operation (§12.2); the Codex home's retention pass moves off the step's thread into a supervised background job, so a step's answer is not delayed by the vacuum |
 | **S8** | Approvals | notYet | Q7; one claim/effect, blocking continuation, manual policy, crash/race/rollback and lifecycle proof |
 | **S9** | Library workflows and goal planning | notYet | Actual source/acquisition/goal writes, verified quotes, dry runs and plan effects |
 | **S10** | Research workflows | notYet | All review/compile/filter/proposal cases, M5 fixer validation and owner rows |
@@ -1369,3 +1369,71 @@ watchdog over the jobs owner port, the lease keeper that stops owned work within
 before resuming (Q3's process half), the run token's issue (`LentTools.readable`, `grace.after(step limit)`) and
 revocation, the quota guard `POST /api/agents/quota/claude`, the Codex retention pass as a supervised background job,
 the run surfaces, and the native smoke (CI-proved).
+
+### 14.1 S7 continuation, blocked (branch `m9-s7b`, 2026-12-21)
+
+This continuation is **not S7 acceptance**. It starts at `695f970807`. No paid call, real AI command-line runtime,
+user home, native-image build, schema change, enforcement change or oracle re-record was used. No new frozen answer
+is credited; the ledger remains unchanged.
+
+The following implementation is present, in separate logical parts:
+
+Signed implementation commits, in order (no push): `303aba1720` scoped cancellation; `0790d1db69` jobs owner/run
+lifecycle; `8e184db174` checkpoint execution; `e9c303a96d` engine/keeper models; `45252b8f39` durable rows, shared
+contracts and the `DurableWorker` adapter; `7a0aaa61bc` token bracket; `d182eab04e` retention and its migration §6
+row; `50bb0678e4` quota-report preparation. The acceptance ledger is a separate documentation commit.
+`b15ec15395` fixes the new token/quota tests' newtype construction and captured field declaration.
+
+| part | files relative to their Scala package roots | evidence and limits |
+|---|---|---|
+| scoped cancellation | util-runtime-model `OwnedWork`, `OwnedWorkSuite` | 2 tests passed: an interrupt waits for cleanup within the grace; an already completed work item retains its result |
+| run lifecycle foundation | util-jobs-model `RunJobs`; util-jobs-infra `PostgresRunJobRepository`, `stored/RunJobRow`; automation-model `agents/RunService`; server tests `RunServiceContract`, `InMemoryRunSuite`, `PostgresRunSuite` | separate run rows over the jobs owner port, fenced admission/CAS/reconciliation, immutable dry mode, total creation-time/id order; the shared contract is present but its server compilation is blocked below |
+| checkpoint execution foundation | automation-model `agents/Checkpoint`, `RunSteps`, `StepAttempt`, `StepJournal`, `RunStepsSuite` | 6 tests passed: replay across 40 crash cut points, validation words fed to a retry, dry writes recorded and replayed, rollback before a checkpoint, deterministic parallel numbering, refusal of a renamed checkpoint |
+| engine and lease keeper foundation | automation-model `agents/Engine`, `EngineSuite`, `Lease`, `LeaseKeeperSuite` | 2 model tests passed: queued/running/done execution once, and two fake holders with reconciliation before resume and a stop receiving the configured grace; this is not the required two-holder process proof; production generation/watchdog wiring is unfinished |
+| durable attempts, trace and worker adapter | automation-infra `agents/DurableWorker`, `PostgresStepRepository`, `agents/stored/AttemptRow`, `TraceRow`; server tests `StepJournalContract`, `InMemoryStepSuite`, `PostgresStepSuite` | append an attempt and its ordered trace together, reject replacement of a completed checkpoint and late fenced results; the worker adapter is not wired; infrastructure compilation is blocked, so no database/twin or process claim is made |
+| token issue bracket | automation-model `agents/RunToken`; automation-surface `agents/StepTokens`, `RunTokensClockSuite` | 2 tests passed: issue through `LentTools.readable`, grace after the step limit, revoke on normal and exceptional exit; the bracket is not wired into production run execution |
+| background retention | automation-infra `models/CodexHome`, `PluginStepClient`, `CodexHomeSuite`; server `Composition` | move the pass from the step callback into the server's supervised scope, retaining the home lock and retry of a busy home; the touched suite is blocked before execution |
+| quota report preparation | automation-wire `models/QuotaGuardInfo`, `QuotaGuardOperations`; automation-surface `models/QuotaGuardControllers`, `QuotaGuardControllersSuite`; operations `registry/Gated`, `Registry` | 4 controller tests passed: a token reports without human credentials, a floor or hold stops the session, a revoked token and a read-only person write nothing; not registered as a live route, no HTTP/generation contract or reference-page credit |
+
+The blocking dependency is Magnum 2.0.0's `DbCodec` derivation under separation checking. Both new stored records
+fail at `derives DbCodec`, in upstream `DbCodec.scala:729`:
+
+```text
+Found:    (iArrays : Seq[IArray[Int]])
+Required: Seq[Array[? <: Int]^{any.rd}]
+```
+
+The same expansion also fails at `DbCodec.scala:633` with `Found: IArray[Int]^{any}`, `Required: IArray[Int]`
+(`capability any cannot flow into capture set {}`). Both stored rows report both diagnostics.
+
+The build already records that upstream defect for other parts in `SeparationChecking.deferred`; this lane adds
+no exemption, changes no checker flag, and substitutes no handwritten codec. Continuing requires the upstream
+derivation fix and its reproducible dependency update, with any build pin change in an enforcement-only commit.
+That is not a request to loosen the rule.
+
+Final verification of this continuation:
+
+| check | result |
+|---|---|
+| `util-runtime-model/testOnly *OwnedWorkSuite` | 2 passed |
+| `automation-model/testOnly *RunStepsSuite *LeaseKeeperSuite *EngineSuite *LifecycleLawSuite *RunTokensSuite` | 25 passed in 5 suites |
+| `util-jobs-infra/testOnly *InMemoryJobServiceSuite *PostgresJobServiceSuite` | 36 passed, 18 per twin; PostgreSQL on the test cluster at port 55473 |
+| `automation-surface/testOnly *RunTokensClockSuite *QuotaGuardControllersSuite` | 6 passed |
+| `automation-infra/testOnly *CodexHomeSuite` | failed infrastructure compilation at the four Magnum diagnostics above; no tests executed |
+| `server/testOnly *InMemoryRunSuite *PostgresRunSuite *InMemoryStepSuite *PostgresStepSuite` | failed infrastructure compilation at those diagnostics; no tests executed |
+| `architecture/testOnly *` | failed infrastructure compilation at those diagnostics; no architecture suite executed |
+| root `Test/compile` | failed infrastructure compilation at those diagnostics |
+| format check and import conventions | passed; 38 changed Scala files inspected by the import audit |
+| `gitleaks git --log-opts="origin/next..HEAD"` | no leaks found |
+
+Thus 69 tests passed; the missing store/process/surface evidence is not replaced by those regression counts. The
+native scripted-step smoke is still unimplemented, not CI-proved. No contract snapshot or frozen answer was
+re-recorded, and no new frozen run section is matched.
+
+Still unfinished even after that prerequisite: full adopted run metadata and former-problem golden reads; canonical
+JSON round trips on both twins; recording failed code attempts; the real model-client/trace adapter and retry
+continuation laws; production worker/generation/watchdog/reload/restore wiring and bounded process cancellation
+with two holders; run-token integration and revocation on ownership loss; registering and testing the quota route;
+the run REST/MCP/CLI controllers, contracts and reference pages; recorded run replay, latency evidence and the native
+scripted-step smoke. The existing accepted Q3 difference remains the migration row in §6; this blocked foundation
+establishes no additional parity difference or acceptance claim.
