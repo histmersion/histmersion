@@ -58,6 +58,7 @@ object RunToken:
 
   type Grace = Grace.T
   object Grace extends Newtype[Duration, Pure]:
+    def of(duration: Duration): Grace = carry(duration)
     extension (grace: Grace) def after(limit: Duration): Lifetime = Lifetime.of(limit.plus(unwrap(grace)))
 
   type Expiry = Expiry.T
