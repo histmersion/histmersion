@@ -1,6 +1,8 @@
 package com.histmersion
 package server
 
+import util.storage.inspection.Inspector
+
 import scribe.Logger
 
 import java.time.Clock
@@ -16,7 +18,8 @@ import scala.jdk.CollectionConverters.*
     platform =
       if System.getProperty("os.name").contains("Mac") then SystemContext.Platform.MacOs
       else SystemContext.Platform.Other,
-    clock = Clock.systemUTC()
+    clock = Clock.systemUTC(),
+    volumes = Inspector.Volumes.disk
   )
   val exit = arguments match
     case Seq("--self-check")    => Serving.selfCheck(bundled)

@@ -1,6 +1,8 @@
 package com.histmersion
 package server
 
+import util.storage.inspection.Inspector
+
 import java.time.Clock
 
 final case class SystemContext(
@@ -8,7 +10,8 @@ final case class SystemContext(
     userHome: String,
     temporary: String,
     platform: SystemContext.Platform,
-    clock: Clock
+    clock: Clock,
+    volumes: Inspector.Volumes
 )
 
 object SystemContext:

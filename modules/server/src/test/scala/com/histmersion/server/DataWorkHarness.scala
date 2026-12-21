@@ -164,7 +164,7 @@ object DataWorkHarness:
   trait Conversation:
     def apply(send: Call => Exchange): Unit
 
-  final case class Installed(context: SystemContext, root: String)
+  final case class Installed(context: SystemContext^, root: String)
 
   final case class Served(at: Key, layout: Layout, system: Layout)
 
@@ -174,7 +174,7 @@ object DataWorkHarness:
       database: DatabaseSettings,
       settings: Vector[String],
       clock: Clock
-  ): SystemContext =
+  ): SystemContext^ =
     val layout = served.layout
     val lines = Vector(
       s"""db.url = "${database.url.shown}"""",
@@ -203,10 +203,11 @@ object DataWorkHarness:
       userHome = served.system.home.shown,
       temporary = (served.system.root / Key("tmp")).shown,
       platform = SystemContext.Platform.Other,
-      clock = clock
+      clock = clock,
+      volumes = TestComposition.volumes
     )
 
-  def installed(scratch: Files^, database: DatabaseSettings, settings: Vector[String], clock: Clock): Installed =
+  def installed(scratch: Files^, database: DatabaseSettings, settings: Vector[String], clock: Clock): Installed^ =
     def written(key: Key, text: String): Unit =
       val _ = scratch.write(key, Content.utf8(text)).fold(problems => fail(problems.toString), identity)
     written(Key("home/.keep"), "")
@@ -240,12 +241,13 @@ object DataWorkHarness:
         userHome = scratch.path(Key("home")).shown,
         temporary = scratch.path(Key("tmp")).shown,
         platform = SystemContext.Platform.Other,
-        clock = clock
+        clock = clock,
+        volumes = TestComposition.volumes
       ),
       root
     )
 
-  def production(context: SystemContext, conversation: Conversation): ServerExit =
+  def production(context: SystemContext^, conversation: Conversation): ServerExit =
     Serving.serve(
       context,
       Serving.Bundled.read(classOf[Composition].getClassLoader),

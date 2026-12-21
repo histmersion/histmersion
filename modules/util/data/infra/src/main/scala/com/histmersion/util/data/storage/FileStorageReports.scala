@@ -17,7 +17,8 @@ final class FileStorageReports(
     targets: Vector[StorageReports.Target],
     discovery: StorageReports.Discovery,
     limits: Live[Measurement.Limits],
-    clock: Clock
+    clock: Clock,
+    volumes: Inspector.Volumes
 ) extends StorageReports:
   import FileStorageReports.Found
 
@@ -67,7 +68,7 @@ final class FileStorageReports(
         }
 
   private def cachesAt(root: Root, covering: Vector[Root], budget: Inspector.Budget, limit: Files.Count): Found =
-    Inspector.sharing(Location.CacheDirectory, root, budget) match
+    Inspector.sharing(Location.CacheDirectory, root, budget, volumes) match
       case Left(causes)     => Found.unlisted(root, causes)
       case Right(inspector) =>
         listed(Location.CacheDirectory, root, covering, limit).flatMap(found =>
@@ -87,7 +88,7 @@ final class FileStorageReports(
 
   private def othersAt(root: Root, covering: Vector[Root], budget: Inspector.Budget, limit: Files.Count): Found =
     val store = StorageReport.otherData
-    Inspector.sharing(Location.DataDirectory, root, budget) match
+    Inspector.sharing(Location.DataDirectory, root, budget, volumes) match
       case Left(causes)     => Found.unlisted(root, causes)
       case Right(inspector) =>
         listed(Location.DataDirectory, root, covering, limit).flatMap(found =>
@@ -119,7 +120,7 @@ final class FileStorageReports(
       budget: Inspector.Budget
   ): Either[Problems, StorageReport.Entry] =
     for
-      inspector <- Inspector.sharing(target.location, target.root, budget)
+      inspector <- Inspector.sharing(target.location, target.root, budget, volumes)
       measurement <- inspector.measure(Key.Root)
       volume <- inspector.volume
       details <- described(inspector, store)
