@@ -95,8 +95,10 @@ object DataOracle:
     case "same" if step.artifacts.nonEmpty =>
       val result = actual
       if digest(result) == step.sha256 then Right(result) else Left(s"${step.id}: the replay differs from master")
-    case "notYet" => Left(s"${step.id}: ${step.owner} requires ${step.dependencies.mkString(",")}")
-    case other    => Left(s"${step.id}: unsupported or unproved M8 status $other")
+    case "notYet"   => Left(s"${step.id}: ${step.owner} requires ${step.dependencies.mkString(",")}")
+    case "accepted" =>
+      Left(s"${step.id}: accepted migration differences require their scenario's controlled comparison")
+    case other => Left(s"${step.id}: unsupported or unproved M8 status $other")
 
   def replaySection(answer: String, heading: String, actual: String): Either[String, String] =
     val entries = steps.filter(_.answer == answer)

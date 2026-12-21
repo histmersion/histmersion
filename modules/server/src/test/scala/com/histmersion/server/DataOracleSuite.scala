@@ -77,13 +77,22 @@ final class DataOracleSuite extends FunSuite:
         (step.answer == "data-tree.txt" && DataTreeReplaySuite.served(step.heading) &&
           DataTreeReplaySuite.differing(step.heading) == step.heading) ||
         Set("data/lint.txt:1", "catalogue/data.txt:1")(step.id) ||
-        ServedToolReplaySuite.credited(step.id)
-      assertEquals(step.status, if executed then "same" else "notYet", step.id)
+        ServedToolReplaySuite.credited(step.id) || FrozenImportReplay.credited(step)
+      assertEquals(
+        step.status,
+        if executed then "same" else if FrozenImportReplay.accepted(step) then "accepted" else "notYet",
+        step.id
+      )
       assert(step.artifacts.nonEmpty, step.id)
       assert(step.artifacts.forall(_.matches("[0-9a-f]{64}")), step.id)
       if !executed then assert(DataOracle.replay(step)(fail("an unimplemented step executed")).isLeft, step.id)
     }
-    assertEquals(DataOracle.steps.count(_.status == "same"), 1015)
+    assertEquals(DataOracle.steps.count(_.status == "same"), 1031)
+    assertEquals(DataOracle.steps.count(_.status == "accepted"), 1)
+    assertEquals(
+      DataOracle.steps.filter(_.owner == "S8").groupMapReduce(_.status)(_ => 1)(_ + _),
+      Map("same" -> 103, "accepted" -> 1, "notYet" -> 91)
+    )
 
   test("catalogue's three and media's two plan rounds remain individually accountable"):
     def rounds(file: String): Vector[String] =
@@ -113,3 +122,5 @@ final class DataOracleSuite extends FunSuite:
     val expected = DataOracle.block(first, steps.drop(1).headOption)
     assertEquals(DataOracle.replay(first)(expected), Right(expected))
     assert(DataOracle.replay(first)(expected + "changed").isLeft)
+    val accepted = first.modify(_.status).setTo("accepted")
+    assert(DataOracle.replay(accepted)(fail("an accepted difference cannot acquire exact byte credit")).isLeft)
