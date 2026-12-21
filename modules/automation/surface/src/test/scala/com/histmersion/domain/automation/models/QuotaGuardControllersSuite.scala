@@ -45,7 +45,8 @@ final class QuotaGuardControllersSuite extends FunSuite:
     val tokens = RunTokens(clock, SplittableRandom(7L), memory.cell(Vector.empty))
     val authorizer = Authorizer(new Authorizer.Policy:
       def permits(principal: Principal): Set[Grant.Name] = grants)
-    val controller = QuotaGuardControllers(tokens, pools, Live.fixed(settings), memory, authorizer, clock)
+    val controller: QuotaGuardControllers^ =
+      QuotaGuardControllers(tokens, pools, Live.fixed(settings), memory, authorizer, clock)
     def issued(): Unit =
       val _ =
         tokens.issued(AgentDefinition.ArticleFixer.name, step, Set.empty, RunToken.Lifetime.of(Duration.ofSeconds(60)))
