@@ -38,7 +38,8 @@ object StepAttempt:
     def parsed(wire: Wire): Option[Kind] = Kind.values.find(_.wire == wire)
 
   type Error = Error.T
-  object Error extends Newtype[String, Pure]
+  object Error extends Newtype[String, Pure]:
+    def combined(errors: Vector[Error]): Error = carry(errors.map(unwrap).mkString("\n"))
 
   type Turns = Turns.T
   object Turns extends Newtype[Int, Pure]
@@ -56,6 +57,7 @@ object StepAttempt:
   object Message:
     type Number = Number.T
     object Number extends Newtype[Int, Pure]:
+      private[agents] def numbered(number: Int): Number = carry(number)
       given Ordering[Number] = Ordering.by(unwrap)
 
     type Role = Role.T
