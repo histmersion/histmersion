@@ -55,17 +55,20 @@ abstract class DurableWorkerContract extends StepJournalContract:
   test("Q3: closing a live tenure pauses after cleanup and refuses its successful late result"):
     stopped(DurableWorkerContract.Loss.Closed)
 
-  test("the worker admits only its width, starts the oldest queued rows, and stops every owned run together"):
+  test("the worker follows live width, keeps existing work on contraction and stops every owned run together"):
     withJournal { (runs, leases, journal, clock) =>
       val memory = SharedMemory()
       val lease = value(leases.takeOver(Lease.Name.agents, LeaseServiceContract.A, LeaseServiceContract.Ttl))
       val entered = AtomicInteger()
+      val first = Signal[Unit]()
       val began = Signal[Unit]()
       val blocked = Signal[Unit]()
       val workflows = new Engine.Workflows:
         def pipelines: Set[RunJobs.Pipeline] = Set(RunJobs.Pipeline("scripted"))
         def run(record: RunService.Record, steps: RunSteps): Either[RunSteps.Halt, Unit] =
-          if entered.incrementAndGet() == 2 then began.complete(())
+          val number = entered.incrementAndGet()
+          if number == 1 then first.complete(())
+          if number == 2 then began.complete(())
           try
             val _ = blocked.await(Duration.ofSeconds(30))
           catch case _: InterruptedException => ()
@@ -98,6 +101,9 @@ abstract class DurableWorkerContract extends StepJournalContract:
         def revoked(run: Id[RunJobs.Row]): Unit =
           val _ = revokedRuns.updateAndGet(_ :+ run)
       val reported = memory.cell(Vector.empty[Problems])
+      val capacity = memory.cell(Engine.Width(1))
+      val width = new Live[Engine.Width]:
+        def current: Engine.Width = capacity.get()
       val reporter = new DurableWorker.Reporter:
         def report(problems: Problems): Unit =
           val _ = reported.updateAndGet(_ :+ problems)
@@ -110,10 +116,18 @@ abstract class DurableWorkerContract extends StepJournalContract:
             revocation,
             reporter,
             Live.fixed(Lease.Keeper.Grace.of(Duration.ofSeconds(2))),
-            Engine.Width(2)
+            width
           )
         worker.tick()
+        assert(first.await(Duration.ofSeconds(15)).isDefined)
+        assertEquals(
+          queued.map(run => value(runs.found(run.row.id)).state),
+          Vector(RunState.Running, RunState.Queued, RunState.Queued)
+        )
+        capacity.set(Engine.Width(2))
+        worker.tick()
         assert(began.await(Duration.ofSeconds(15)).isDefined)
+        capacity.set(Engine.Width(1))
         worker.tick()
         assertEquals(
           queued.map(run => value(runs.found(run.row.id)).state),
