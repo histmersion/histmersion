@@ -2,6 +2,7 @@ package com.histmersion
 package server
 
 import config.automation.SpendingConfig
+import domain.automation.agents.RunToken
 import domain.automation.models.{
   Admissions,
   ModelSettings,
@@ -29,7 +30,8 @@ final class ModelSpending(
     val pools: PlanPoolService,
     history: Spending.History,
     transactor: Transactor,
-    clock: Clock
+    clock: Clock,
+    val tokenGrace: Live[RunToken.Grace]
 ):
   def settings: ReservingClients.Settings = new ReservingClients.Settings:
     def spending: Either[Problems, Spending] = ModelSpending.this.spending

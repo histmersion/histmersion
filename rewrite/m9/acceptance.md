@@ -1568,3 +1568,40 @@ forms round trip; missing and incompatible shapes are refused); server `InMemory
 used the guarded test cluster on port 55473 with scratch names ending `_test`; no suite skipped.
 The remaining production dispatch, generation, watchdog, restore, surface, quota, storage/retry and
 replay obligations are still open; this part does not establish S7 acceptance.
+
+### 14.6 S7 program and model assembly (branch `m9-s7b`, 2026-12-21)
+
+Production `Composition.runEngine` now assembles the durable run and journal services with the
+contributed program port (`RunProgram`, `RunPrograms`), the checkpointed `RunModels` adapter, per-run
+`RunBudgetClients`, `StepTokens` and `RunWhole`. The registry currently contributes no executable
+workflow programs; the library/research program bodies remain their later slices'. Worker startup
+is not established by this assembly. `Engine` retains its workflow capability and uses the durable
+record's creator when executing a queued run; a program receives the scoped model port and that
+creator. `RunStarters` resolves the independently stored principal, refusing a missing or anonymous
+identity without consulting attribution.
+
+The model token checks the run's running state and lease fence on every admission. Its original
+reads are intersected with the starter's current permissions, so a permission reload can remove a
+read and cannot add one to that token. Token grace is a live graph setting. The whole-step request
+keeps its bearer in `Secret` until the existing HTTP signing boundary prepares the MCP authorization
+header for the plugin transport. Its role, MCP URL and quota URL come from the production generation
+settings; no built-in runtime tool is lent.
+
+The per-run model factory exposed and fixed an integration gap in `ReservingClients`: run claims
+were counted but their caps were not included in the shared admission ledger. Including a run's caps
+retains other runs' caps and settled usage when global settings refresh. This is not yet a claim about
+restoring per-run spending or the adopted run's full budget metadata.
+
+Evidence, local uncached `testOnly`: automation-model `ReservingClientSuite` 6 (including independent
+run caps across repeated factory/settings calls), `EngineSuite` 1, `RunStepsSuite` 8,
+`LifecycleLawSuite` 9 and `LeaseKeeperSuite` 1; automation-surface `RunModelsSuite` 1 (also replayed
+through the new program/engine boundary without another model call) and `RunTokensClockSuite` 2
+(including permission removal without enlargement); server `RunWholeSuite` 2 (production transport,
+reloaded endpoints, secret representation and independent starter). All 30 cases passed. Production,
+surface and infrastructure compilation passed. The 13 architecture suites (26 cases), the format
+check and the then-current 26-file import audit passed before the subsequent starter projection was
+added; final-head checks are recorded with the continuation's final verification.
+
+No contract or oracle was re-recorded and no frozen run section is newly credited. Dispatch startup,
+generation retention, watchdog/reload/restore wiring, run surfaces, the quota route, canonical storage
+and retry coverage, replays and the native scripted-step test remain open.

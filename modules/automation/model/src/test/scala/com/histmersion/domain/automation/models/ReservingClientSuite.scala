@@ -108,6 +108,38 @@ final class ReservingClientSuite extends FunSuite:
     }))
     assertEquals(client.asked.length, 0)
 
+  test("run client factories retain independent run caps across concurrent settings refreshes"):
+    val admissions = Admissions.of(Vector.empty, Vector.empty)
+    val seen = AtomicReference(admissions)
+    val scripted = Scripted(_ => answered(Some(usage(input = 30L, output = 20L, cacheRead = 0L))), seen)
+    val clients = new ModelClients:
+      def client(ref: ModelRef): Either[Problems, ModelClient] = Right(scripted)
+      def providers: Either[Problems, Vector[ModelClients.Provider]] = Right(Vector.empty)
+      def models(provider: ModelRef.Provider): Either[Problems, Vector[ModelRef]] = Right(Vector.empty)
+      def doctor(ref: ModelRef, reach: ModelClients.Reach): Either[Problems, ModelClients.Doctor] =
+        Right(ModelClients.Doctor(ref, Vector.empty, Vector.empty))
+    val budgets = Budgets(
+      dailyUsd = Budgets.Usd.of(BigDecimal(10)),
+      monthlyUsd = Budgets.Usd.of(BigDecimal(10)),
+      Budgets.PerRun(Budgets.Usd.of(BigDecimal(1)), Usage.Tokens.of(100L)),
+      ReservingClient.Weight.of(BigDecimal(1)),
+      Usage.Tokens.of(64L)
+    )
+    val settings = new ReservingClients.Settings:
+      def spending: Either[Problems, Spending] =
+        Right(Spending(budgets, Vector.empty, Vector.empty, Map(scripted.ref.model -> price), PlanPool.Logins.plans))
+    val first =
+      ReservingClients(clients, admissions, settings, Some(Budgets.Run(Budgets.RunId("a"), budgets.run)), clock)
+    val second =
+      ReservingClients(clients, admissions, settings, Some(Budgets.Run(Budgets.RunId("b"), budgets.run)), clock)
+    val sent = request("hello", maxTokens = 10)
+    assert(first.client(scripted.ref).flatMap(_.turn(sent)).isRight)
+    assert(first.client(scripted.ref).flatMap(_.turn(sent)).isLeft)
+    assert(second.client(scripted.ref).flatMap(_.turn(sent)).isRight)
+    assert(first.client(scripted.ref).flatMap(_.turn(sent)).isLeft)
+    assert(second.client(scripted.ref).flatMap(_.turn(sent)).isLeft)
+    assertEquals(scripted.asked.length, 2)
+
   test("a failed call without usage settles its whole bound; a thrown one too, and nothing stays held"):
     val admissions = gate(100_000L)
     val seen = AtomicReference(admissions)
