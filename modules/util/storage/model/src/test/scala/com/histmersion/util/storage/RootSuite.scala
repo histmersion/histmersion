@@ -29,6 +29,15 @@ final class RootSuite extends FunSuite:
       Vector(Root("first"), Root("second"))
     )
 
+  test("foreign files retain their URI and safe name through storage paths"):
+    val file = File("repository with spaces", "plugin.jar")
+    val root = Root.fromFile(file)
+    assertEquals(root.uri, file.toURI)
+    assertEquals(root.fileName, Some(Key("plugin.jar")))
+    assertEquals((root.parent / Key("plugin.jar")).uri, root.uri)
+    assertEquals(Root("/").fileName, None)
+    assertEquals(Root("bad\\name.jar").fileName, None)
+
   test("a requested folder is confined to the root: relative or absolute inside it, never outside"):
     val root = Root("/corpus/wiki")
     assertEquals(root.confined(Root("")), Some(Key.Root))

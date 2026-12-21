@@ -6,6 +6,7 @@ import kernel.Newtype
 import io.github.iltotore.iron.constraint.any.Pure
 
 import java.io.File
+import java.net.URI
 import java.nio.file.Path
 
 type Root = Root.T
@@ -16,6 +17,8 @@ object Root extends Newtype[String, Pure]:
 
   def searchPath(text: Option[String]): Vector[Root] =
     text.toVector.flatMap(_.split(File.pathSeparator).toVector).filter(_.nonEmpty).map(carry)
+
+  def fromFile(file: File): Root = carry(file.getPath)
 
   extension (root: Root)
     private[storage] def text: String = unwrap(root)
@@ -32,6 +35,9 @@ object Root extends Newtype[String, Pure]:
       then Placement.Inside
       else Placement.Apart
     def parent: Root = Option(Path.of(unwrap(root)).toAbsolutePath.getParent).fold(root)(path => carry(path.toString))
+    def uri: URI = Path.of(unwrap(root)).toUri
+    def fileName: Option[Key] =
+      Option(Path.of(unwrap(root)).getFileName).flatMap(name => Key.parsed(name.toString).toOption)
     def confined(asked: Root): Option[Key] =
       Option
         .when(!unwrap(asked).contains('\u0000') && !unwrap(root).contains('\u0000')) {
