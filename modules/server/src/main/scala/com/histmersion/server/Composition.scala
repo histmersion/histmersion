@@ -53,6 +53,7 @@ import config.automation.{
   GenerationConfig,
   ModelSettingsConfig,
   PlanConfig,
+  RunTokenConfig,
   SpendingConfig,
   StepConfig,
   ToolResultCapConfig
@@ -88,10 +89,14 @@ import domain.automation.agents.{
   AgentStateControllers,
   AgentStateHandlers,
   AgentStateService,
+  Engine,
   LentTools,
   ProbeTools,
+  RunPrograms,
+  RunToken,
   RunTokens,
   Scratch,
+  StepTokens,
   ToolResultCap
 }
 import domain.automation.agents.generation.{
@@ -348,7 +353,7 @@ import util.data.storage.{
 }
 import util.data.storage.handlers.StorageHandlers
 import util.database.PhysicalStats
-import util.database.{Schema, SharedTransactor, Writes}
+import util.database.{Schema, SharedMemory, SharedTransactor, Writes}
 import util.http.Http
 import util.identity.{Origin, OriginService, PostgresOriginRepository}
 import util.jobs.{Job, JobsControllers, JobService, JobsHandlers, PostgresJobRepository}
@@ -1160,6 +1165,22 @@ final class Composition(
     RegisteredGazetteers(plugins, pluginGuard, pluginHttp, gazetteer, gazetteerSettings.batch)
   lazy val eventCatalogues: CatalogueProviderHandlers = CatalogueProviderHandlers(plugins, pluginGuard, authorizer)
   lazy val admissions: Admissions = modelAdmissions.getOrElse(Admissions.of(Vector.empty, Vector.empty))
+  lazy val runEngine: Option[Engine^] =
+    (runStorage, modelSpending) match
+      case (Some(storage), Some(spending)) =>
+        val programs = RunPrograms(
+          agentRegistry.programs,
+          RunStarters(),
+          agentRegistry.contributions,
+          authorizer,
+          StepTokens(runTokens, authorizer, spending.tokenGrace),
+          RunBudgetClients(pluginModels, admissions, spending.settings, clock),
+          spending.settings,
+          RunWhole(agentGeneration)
+        )
+        Some(Engine(storage.runs, storage.journal, storage.leases, programs, clock, SharedMemory()))
+      case (None, _) | (_, None) => None
+
   lazy val pluginModels: PluginModelClients =
     PluginModelClients(plugins, pluginGuard, pluginHttp, modelListening, modelRuntimes)
   lazy val models: ReservingClients =
@@ -1742,6 +1763,20 @@ object Composition:
           .settings(building.config.resolved)
           .left
           .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.agents.runtimes"))))
+      )(using Hot.Release.nothing, outbound)
+      .map(hot => Live.of(graph, hot))
+
+  def runTokenGrace(graph: Graph[Layers, Http^{}])(using outbound: Http^): Either[Problems, Live[RunToken.Grace]] =
+    graph
+      .node[RunToken.Grace](
+        Plan.Name("agents.run-tokens"),
+        Vector.empty,
+        Vector(Plan.Key("histmersion.agents.run-tokens"))
+      )(building =>
+        RunTokenConfig
+          .settings(building.config.resolved)
+          .left
+          .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.agents.run-tokens"))))
       )(using Hot.Release.nothing, outbound)
       .map(hot => Live.of(graph, hot))
 

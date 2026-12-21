@@ -19,7 +19,7 @@ final class Engine(
     workflows: Engine.Workflows,
     clock: Clock,
     memory: SharedMemory
-):
+) extends SharedCapability:
   def start(lease: Lease, request: RunService.Request)(using Creator): Either[Problems, RunService.Record] =
     if workflows.pipelines.contains(request.pipeline) then runs.start(lease, request)
     else Left(NonEmptyVector.one(Engine.Refused.UnknownPipeline(request.pipeline)))
@@ -27,7 +27,13 @@ final class Engine(
   def pending: Either[Problems, Vector[RunService.Record]] =
     runs.listed.map(_.filter(_.state == RunState.Queued).reverse)
 
-  def execute(lease: Lease, id: Id[RunJobs.Row])(using Creator): Either[Problems, RunService.Record] =
+  def execute(lease: Lease, id: Id[RunJobs.Row]): Either[Problems, RunService.Record] =
+    runs.found(id).flatMap(record => executeQueued(lease, record)(using record.row.creator))
+
+  private def executeQueued(lease: Lease, record: RunService.Record)(using
+      Creator
+  ): Either[Problems, RunService.Record] =
+    val id = record.row.id
     runs.transition(lease, id, expected = RunState.Queued, to = RunState.Running).flatMap { running =>
       val steps = RunSteps(running, lease, runs, journal, leases, clock, memory.cell(Checkpoint.Seq.first))
       val state = workflows.run(running, steps) match

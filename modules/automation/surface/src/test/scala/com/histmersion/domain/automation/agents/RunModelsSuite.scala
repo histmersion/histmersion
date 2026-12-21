@@ -183,3 +183,40 @@ final class RunModelsSuite extends FunSuite:
     val retry = asked.get()(1).messages.collect { case Message.User(text) => text }
     assert(retry.exists(_.shown.contains("rejected by validation")))
     issued.get().foreach(bearer => assert(tokens.admitted(bearer, RunToken.Path.Shared).isLeft))
+    val program = new RunProgram:
+      def pipeline: RunJobs.Pipeline = RunJobs.Pipeline("scripted")
+      def run(record: RunService.Record, steps: RunSteps, models: RunProgram.Models^)(using
+          Creator
+      ): Either[RunSteps.Halt, Unit] =
+        models
+          .model(
+            AgentDefinition.EnrichFindings,
+            Checkpoint.Name("model"),
+            ref,
+            question,
+            codec,
+            StepState.MaxRetries(2),
+            Duration.ofSeconds(30),
+            Vector.empty
+          )(Right(_))
+          .map(result => assertEquals(result, 7))
+    val principals = new RunPrograms.Principals:
+      def starter(record: RunService.Record): Either[Problems, Principal] = Right(Principal.Local)
+    val selected = new RunPrograms.Clients:
+      def forRun(record: RunService.Record): Either[Problems, ModelClients] = Right(clients)
+    val programs = RunPrograms(
+      Vector(program),
+      principals,
+      contributed,
+      authorizer,
+      StepTokens(tokens, authorizer, RunToken.Grace.of(Duration.ofSeconds(60))),
+      selected,
+      spending,
+      whole
+    )
+    val engine = Engine(runs, journal, leases, programs, clock, memory)
+    val _ = value(runs.transition(lease, running.row.id, expected = RunState.Running, to = RunState.Paused))
+    val _ = value(runs.transition(lease, running.row.id, expected = RunState.Paused, to = RunState.Queued))
+    assertEquals(value(engine.execute(lease, running.row.id)).state, RunState.Done)
+    assertEquals(asked.get().size, 2)
+    assertEquals(value(journal.attempts(running.row.id)), attempts)

@@ -25,8 +25,9 @@ final class RunTokensClockSuite extends FunSuite:
       RunToken.Text.drawn("hmrt_" + Vector.fill(4)(HexFormat.of().toHexDigits(replay.nextLong())).mkString)
     )
     val tokens = RunTokens(clock, random, SharedState(Vector.empty))
+    val permissions = AtomicReference(Set(Grant.LibraryRead.name, Grant.MediaRead.name))
     val authorizer = Authorizer(new Authorizer.Policy:
-      def permits(principal: Principal): Set[Grant.Name] = Set(Grant.LibraryRead.name, Grant.MediaRead.name))
+      def permits(principal: Principal): Set[Grant.Name] = permissions.get())
     val step = AgentRun.Step(AgentRun.Id("run"), AgentRun.Step.Name("classify"))
     val issuer = StepTokens(tokens, authorizer, RunToken.Grace.of(Duration.ofSeconds(60)))
     issuer.lending(Principal.Local, AgentDefinition.ArticleFixer.name, step, Duration.ofSeconds(30)) { _ =>
@@ -36,6 +37,11 @@ final class RunTokensClockSuite extends FunSuite:
       )
       val _ = at.updateAndGet(_.plusSeconds(30))
       assert(tokens.admitted(offered, RunToken.Path.Shared).isRight)
+      permissions.set(Set(Grant.MediaRead.name, Grant.CatalogueRead.name))
+      assertEquals(
+        tokens.admitted(offered, RunToken.Path.Shared).map(_.reads),
+        Right(Set(AgentTool.Contribution.Read.Media))
+      )
       val _ = at.updateAndGet(_.plusSeconds(59))
       assert(tokens.admitted(offered, RunToken.Path.Shared).isRight)
     }

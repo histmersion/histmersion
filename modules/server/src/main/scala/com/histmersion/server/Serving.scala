@@ -661,6 +661,7 @@ object Serving:
                     planSettings <- Composition.planSettings(graph)
                     planProbe <- Composition.planProbe(graph)
                     stepLimits <- Composition.stepLimits(graph)
+                    tokenGrace <- Composition.runTokenGrace(graph)
                     modelSpending = ModelSpending(
                       spendingSettings,
                       modelDefaults,
@@ -671,7 +672,8 @@ object Serving:
                       PlanPoolService(opened.transactor, PostgresPlanPoolRepository()),
                       PostgresSpendHistory(),
                       opened.transactor,
-                      clock
+                      clock,
+                      tokenGrace
                     )
                     modelAdmissions <- modelSpending.admissions
                     storageLimits <- Composition.storageLimits(graph)

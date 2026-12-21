@@ -1,0 +1,29 @@
+package com.histmersion
+package domain.automation.agents
+
+import domain.automation.models.{ModelRef, ToolLoop}
+import domain.kernel.creator.Creator
+import util.jobs.RunJobs
+
+import java.time.Duration
+
+import scala.caps.SharedCapability
+
+trait RunProgram extends SharedCapability:
+  def pipeline: RunJobs.Pipeline
+  def run(record: RunService.Record, steps: RunSteps, models: RunProgram.Models^)(using
+      Creator
+  ): Either[RunSteps.Halt, Unit]
+
+object RunProgram:
+  trait Models:
+    def model[Ts <: Tuple, A](
+        definition: AgentDefinition[Ts],
+        name: Checkpoint.Name,
+        ref: ModelRef,
+        question: ToolLoop.Step[A],
+        codec: RunSteps.Codec[A],
+        retries: StepState.MaxRetries,
+        limit: Duration,
+        allowed: Vector[ToolName]
+    )(validate: A -> Either[RunSteps.Feedback, A]): Either[RunSteps.Halt, A]

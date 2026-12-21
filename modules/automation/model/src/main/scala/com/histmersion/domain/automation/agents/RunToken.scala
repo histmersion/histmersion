@@ -2,9 +2,11 @@ package com.histmersion
 package domain.automation.agents
 
 import domain.automation.subjects.AgentRun
-import domain.kernel.problem.{Outcome, Problem}
+import domain.kernel.entity.Id
+import domain.kernel.problem.{Outcome, Problem, Problems}
 import kernel.{Newtype, Secret}
 import util.http.Header
+import util.jobs.RunJobs
 
 import io.github.iltotore.iron.constraint.any.Pure
 
@@ -15,9 +17,12 @@ final class RunToken private[agents] (
     val definition: AgentDefinition.Name,
     val step: AgentRun.Step,
     val reads: Set[AgentTool.Contribution.Read],
-    val expires: RunToken.Expiry
+    val expires: RunToken.Expiry,
+    authority: RunToken.Authority
 ):
   private[agents] def live(now: Instant): Boolean = RunToken.Expiry.after(expires, now)
+
+  private[agents] def authorized: Either[Problems, Set[AgentTool.Contribution.Read]] = authority.admitted(reads)
 
   private[agents] def proves(offered: RunToken.Offered): Boolean =
     text.verifies(offered.text)(RunToken.Text.same)
@@ -25,6 +30,17 @@ final class RunToken private[agents] (
   override def toString: String = s"RunToken($definition, ${step.run})"
 
 object RunToken:
+  trait Authority:
+    def admitted(reads: Set[AgentTool.Contribution.Read]): Either[Problems, Set[AgentTool.Contribution.Read]]
+
+  object Authority:
+    def unrestricted: Authority = new Authority:
+      def admitted(reads: Set[AgentTool.Contribution.Read]): Either[Problems, Set[AgentTool.Contribution.Read]] =
+        Right(reads)
+
+  trait Revocation:
+    def revoked(run: Id[RunJobs.Row]): Unit
+
   type Text = Text.T
   object Text extends Newtype[String, Pure]:
     private[agents] def drawn(written: String): Text = carry(written)
