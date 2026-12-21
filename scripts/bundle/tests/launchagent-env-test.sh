@@ -44,7 +44,7 @@ p1="$tmp/first.plist"
   install "$p1" "$tmp/1.log" )
 check "first install: the caller's agent setting is written" '[ "$(val "$p1" HISTMERSION_AGENTS_ENABLED)" = true ]'
 check "first install: the corpus dir is written" '[ "$(val "$p1" HISTMERSION_CORPUS_DIR)" = "$tmp/corpus" ]'
-check "first install: a variable the installer does not pass stays out" '[ -z "$(val "$p1" HISTMERSION_PORT)" ]'
+check "first install: the health-check port is passed to the service" '[ "$(val "$p1" HISTMERSION_PORT)" = 9999 ]'
 check "first install: says what it set" 'grep -q "set      HISTMERSION_AGENTS_ENABLED=true" "$tmp/1.log"'
 check "first install: the plist is valid" 'plutil -lint -s "$p1"'
 

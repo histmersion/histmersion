@@ -269,6 +269,9 @@ rc="$(relink)"
 check "a jar dropped in after signing: refused (exit 2)" '[ "$rc" = 2 ] && grep -q "does not match its signed manifest" "$tmp/out"'
 rc="$(relink --unsigned)"
 check "--unsigned goes on with a warning" '[ "$rc" = 0 ] && grep -q "going on (--unsigned)" "$tmp/out"'
+lrc=0; "$INSTALL/libexec/histmersion-server-verified" --self-check > "$tmp/l.out" 2>&1 || lrc=$?
+check "--unsigned does not bypass the service's start-time plugin verification" '[ "$lrc" = 78 ] && grep -q "differs from its signed manifest" "$tmp/l.out"'
+"$INSTALL/bin/histmersion-signing" sign-plugins > /dev/null
 lrc=0; "$INSTALL/libexec/histmersion-server-verified" > "$tmp/l.out" 2>&1 || lrc=$?
 check "the service's launcher verifies the relinked binary and starts it" '[ "$lrc" = 0 ] && grep -q "verified histmersion-server .* signed by FAKEKEY" "$tmp/l.out"'
 rc="$(relink --rollback --no-restart)"

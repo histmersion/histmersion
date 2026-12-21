@@ -17,7 +17,7 @@ hk_plugins_dir() { printf '%s\n' "$(hk_data_dir)/plugins"; }
 hk_plugin_jars() {
   local d="$1" f
   [ -d "$d" ] || return 0
-  for f in "$d"/*.jar; do [ -f "$f" ] && printf '%s\n' "$f"; done | LC_ALL=C sort
+  for f in "$d"/*.jar; do if [ -f "$f" ]; then printf '%s\n' "$f"; fi; done | LC_ALL=C sort
   return 0
 }
 
@@ -292,7 +292,14 @@ hk_service_current_program() {
   [ -n "$f" ] && [ -f "$f" ] || return 0
   case "$(hk_service_kind)" in
     launchd) plutil -extract ProgramArguments.0 raw -o - "$f" 2>/dev/null || true ;;
-    systemd) sed -n 's/^ExecStart=//p' "$f" | head -1 ;;
+    systemd)
+      python3 -B -c 'import json, sys
+for line in open(sys.argv[1]):
+    if line.startswith("ExecStart="):
+        value = line.removeprefix("ExecStart=").strip()
+        print((json.loads(value) if value.startswith(chr(34)) else value).replace("%%", "%").replace("$$", "$"))
+        break' "$f"
+      ;;
   esac
   return 0
 }
@@ -326,7 +333,15 @@ hk_service_repoint() {
       elif [ -z "$restart" ]; then echo "  (not reloaded: applies at the next login or launchctl bootout/bootstrap)"; fi
       ;;
     systemd)
-      sed "s|^ExecStart=.*|ExecStart=$prog|" "$f" > "$f.tmp" && mv -f "$f.tmp" "$f"
+      local line quoted
+      quoted="$(python3 -B -c 'import json, re, sys
+p = sys.argv[1]
+print(p if re.fullmatch(r"[/A-Za-z0-9._-]+", p) else json.dumps(p.replace("%", "%%").replace("$", "$$")))' "$prog")"
+      while IFS= read -r line; do
+        case "$line" in ExecStart=*) printf 'ExecStart=%s\n' "$quoted" ;; *) printf '%s\n' "$line" ;; esac
+      done < "$f" > "$f.tmp"
+      chmod 600 "$f.tmp"
+      mv -f "$f.tmp" "$f"
       echo "  service: $(basename "$f") now starts $prog"
       systemctl --user daemon-reload
       if [ -n "$restart" ] && systemctl --user is-active --quiet "${HISTMERSION_SERVICE_UNIT:-histmersion.service}"; then

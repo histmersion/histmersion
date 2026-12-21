@@ -4,11 +4,17 @@ here="$(cd "$(dirname "$0")" && pwd)"
 src="$here/.."
 
 tmp="$(mktemp -d)"
-gnupg_homes=()
 cleanup() {
+  local rc=$?
   local h
-  for h in ${gnupg_homes[@]+"${gnupg_homes[@]}"}; do gpgconf --homedir "$h" --kill all >/dev/null 2>&1 || true; done
+  if [ "$rc" != 0 ]; then
+    for h in "$tmp/u.out" "$tmp/l.out" "$tmp/install.out"; do [ ! -f "$h" ] || cat "$h" >&2; done
+  fi
+  for h in "$tmp"/gnupg*; do
+    [ ! -d "$h" ] || gpgconf --homedir "$h" --kill all >/dev/null 2>&1 || true
+  done
   rm -rf "$tmp"
+  return "$rc"
 }
 trap cleanup EXIT
 export HOME="$tmp/home"
@@ -54,8 +60,8 @@ if ! command -v gpg >/dev/null 2>&1; then
 fi
 
 new_gnupg() {
-  mkdir -m 700 "$1"; gnupg_homes+=("$1")
-  GNUPGHOME="$1" gpg --batch --pinentry-mode loopback --passphrase '' --quick-generate-key "$2 <test@localhost>" ed25519 sign 1d >/dev/null 2>&1
+  mkdir -m 700 "$1"
+  GNUPGHOME="$1" gpg --batch --pinentry-mode loopback --passphrase '' --quick-generate-key "$2 <test@localhost>" ed25519 sign 1d
   GNUPGHOME="$1" gpg --batch --with-colons --list-secret-keys 2>/dev/null | awk -F: '/^fpr:/ {print $10; exit}'
 }
 gh="$tmp/gnupg"; fpr="$(new_gnupg "$gh" "Histmersion Test")"
@@ -114,7 +120,7 @@ rc=0; as_service "$launcher" > "$tmp/l.out" 2>&1 || rc=$?
 check "a checksum record changed after signing: refused (exit 78)" '[ "$rc" = 78 ] && grep -q "not a valid signature" "$tmp/l.out"'
 "$signing" sign-binary > /dev/null
 
-empty="$tmp/gnupg-empty"; mkdir -m 700 "$empty"; gnupg_homes+=("$empty")
+empty="$tmp/gnupg-empty"; mkdir -m 700 "$empty"
 rc=0; as_service env GNUPGHOME="$empty" "$launcher" > "$tmp/l.out" 2>&1 || rc=$?
 check "the signer's key is not in the keyring the service sees: refused (exit 78), the key named" \
   '[ "$rc" = 78 ] && grep -q "public key .* is not in the keyring" "$tmp/l.out"'
@@ -127,7 +133,7 @@ check "sign-binary signs .prev too, under the names its records rotate to" \
   '[ -f "$install/bin/histmersion-server.sha256.prev" ] && [ -f "$install/bin/histmersion-server.sha256.asc.prev" ] && hk_verify_binary "$install/bin/histmersion-server.prev" "$install/bin/histmersion-server.sha256.prev" "$install/bin/histmersion-server.sha256.asc.prev" "$fpr" >/dev/null'
 check "verify-binary: both verified (exit 0)" '"$signing" verify-binary > "$tmp/v.out" && [ "$(grep -c "^verified" "$tmp/v.out")" = 2 ]'
 
-gh3="$tmp/gnupg-subkey"; mkdir -m 700 "$gh3"; gnupg_homes+=("$gh3")
+gh3="$tmp/gnupg-subkey"; mkdir -m 700 "$gh3"
 GNUPGHOME="$gh3" gpg --batch --pinentry-mode loopback --passphrase '' --quick-generate-key "Subkey Signer <test@localhost>" ed25519 cert 1d >/dev/null 2>&1
 fpr3="$(GNUPGHOME="$gh3" gpg --batch --with-colons --list-secret-keys 2>/dev/null | awk -F: '/^fpr:/ {print $10; exit}')"
 GNUPGHOME="$gh3" gpg --batch --pinentry-mode loopback --passphrase '' --quick-add-key "$fpr3" ed25519 sign 1d >/dev/null 2>&1
@@ -137,9 +143,21 @@ GNUPGHOME="$gh3" "$signing" use-gpg "$fpr3" > "$tmp/u.out" 2>&1
 rc=0; as_service "$launcher" > "$tmp/l.out" 2>&1 || rc=$?
 check "a key that signs with a subkey: the launcher accepts its primary's fingerprint" '[ "$rc" = 0 ] && grep -q "signed by $fpr3" "$tmp/l.out"'
 check "  …and so does verify-plugins" '"$signing" verify-plugins > /dev/null'
+printf 'changed plugin\n' > "$HISTMERSION_DATA_DIR/plugins/a-1.0.jar"
+rm -f "$tmp/server.ran"
+rc=0; as_service "$launcher" > "$tmp/l.out" 2>&1 || rc=$?
+check "changed plugin bytes: refused at every start before the binary runs" \
+  '[ "$rc" = 78 ] && [ ! -e "$tmp/server.ran" ] && grep -q "differs from its signed manifest" "$tmp/l.out"'
+"$signing" sign-plugins > /dev/null
+printf 'tampered manifest\n' >> "$HISTMERSION_DATA_DIR/plugins/plugins.manifest"
+rc=0; as_service "$launcher" > "$tmp/l.out" 2>&1 || rc=$?
+check "changed plugin manifest: refused at start" '[ "$rc" = 78 ] && [ ! -e "$tmp/server.ran" ]'
+"$signing" sign-plugins > /dev/null
 check "  …while verify-file still names the signing subkey (what a plugin's pinned signer holds)" \
   '[ -n "$("$signing" verify-file "$install/bin/histmersion-server.sha256" "$install/bin/histmersion-server.sha256.asc")" ] && [ "$("$signing" verify-file "$install/bin/histmersion-server.sha256" "$install/bin/histmersion-server.sha256.asc")" != "$fpr3" ]'
 rm -rf "$HISTMERSION_DATA_DIR/plugins"
+rc=0; as_service "$launcher" > "$tmp/l.out" 2>&1 || rc=$?
+check "removed plugin directory: refused at start" '[ "$rc" = 78 ] && [ ! -e "$tmp/server.ran" ]'
 GNUPGHOME="$gh" "$signing" use-gpg "$fpr" > /dev/null 2>&1
 
 echo "service definition"
@@ -240,8 +258,8 @@ rc=0; env -i HOME="$ihome" PATH=/usr/bin:/bin HISTMERSION_DATA_DIR="$idata" "$id
 check "  …and that launcher starts the installed binary" '[ "$rc" = 0 ] && grep -q "verified histmersion-server" "$tmp/l.out"'
 printf '%s\n' "$tmp/no-such-gpg" > "$idata/signing/gpg-program"; mv "$idata/signing/gnupg-home" "$tmp/gh-record"
 run_installer
-check "provenance on but the binary cannot be signed: the service starts the binary, with a WARNING and the fix" \
-  '[ "$irc" = 0 ] && [ "$(service_program)" = "$idest/bin/histmersion-server" ] && grep -q "WARNING: the server binary.s checksum could not be signed" "$tmp/install.out" && grep -q "histmersion-signing use-gpg $fpr" "$tmp/install.out" || { sed "s/^/    /" "$tmp/install.out"; false; }'
+check "provenance on but the binary cannot be signed: installation refuses an unverified service" \
+  '[ "$irc" != 0 ] && [ "$(service_program)" = "$idest/libexec/histmersion-server-verified" ] && grep -q "REFUSING an unverified service" "$tmp/install.out" || { sed "s/^/    /" "$tmp/install.out"; false; }'
 
 echo "$passed passed, $failed failed, $skipped skipped"
 [ "$failed" -eq 0 ]

@@ -1,7 +1,7 @@
 la_env_from_caller() {
   local dir="$1" v val
   mkdir -p "$dir"
-  for v in HISTMERSION_CORPUS_DIR HISTMERSION_ACQUIRE_CONTACT_EMAIL $(compgen -e | grep '^HISTMERSION_AGENTS_' || true); do
+  for v in HISTMERSION_CORPUS_DIR HISTMERSION_ACQUIRE_CONTACT_EMAIL HISTMERSION_CONFIG HISTMERSION_DATA_DIR HISTMERSION_DB_URL HISTMERSION_DB_USER HISTMERSION_DB_PASS HISTMERSION_PG_PORT HISTMERSION_PORT HISTMERSION_PUBLIC_URL $(compgen -e | grep '^HISTMERSION_AGENTS_' || true); do
     val="$(printenv "$v" || true)"
     [ -n "$val" ] && printf '%s' "$val" > "$dir/$v"
   done

@@ -109,9 +109,9 @@ case "$cmd" in
     case "$gpath" in /*) printf '%s\n' "$gpath" > "$sigdir/gpg-program" ;; *) rm -f "$sigdir/gpg-program" ;; esac
     if [ -n "${GNUPGHOME:-}" ]; then printf '%s\n' "$GNUPGHOME" > "$sigdir/gnupg-home"; else rm -f "$sigdir/gnupg-home"; fi
     echo "GPG provenance on: key $fpr (passphrases stay with gpg-agent; nothing secret is stored)"
-    if [ -n "$(hk_plugin_jars "$plugins")" ]; then "$0" sign-plugins; fi
+    "$BASH" "$0" sign-plugins
     if [ -x "$server" ]; then
-      "$0" sign-binary
+      "$BASH" "$0" sign-binary
       hk_service_repoint "$install" "$(hk_service_program "$install")" "$restart"
     fi
     ;;
@@ -124,7 +124,7 @@ case "$cmd" in
     done
     "$gpg_bin" --quick-generate-key "$name <$email>" ed25519 sign 10y
     fpr="$("$gpg_bin" --batch --with-colons --list-secret-keys "$name <$email>" | awk -F: '/^fpr:/ {print $10; exit}')"
-    "$0" use-gpg "$fpr"
+    "$BASH" "$0" use-gpg "$fpr"
     ;;
 
   off-gpg)
@@ -204,7 +204,7 @@ case "$cmd" in
     key="$(need_gpg_key)"
     m="$plugins/plugins.manifest"
     [ -f "$m" ] && [ -f "$m.asc" ] || hk_die 2 "no signed manifest in $plugins (histmersion-signing sign-plugins)"
-    "$0" verify-file "$m" "$m.asc" >/dev/null || exit 2
+    "$BASH" "$0" verify-file "$m" "$m.asc" >/dev/null || exit 2
     signers="$(hk_gpg_verify "$m" "$m.asc" 2>/dev/null)" || exit 2
     case " $signers " in *" $key "*) signer="$key" ;; *) hk_die 2 "plugins.manifest is signed by ${signers##* }, not by the configured key $key" ;; esac
     [ "$(plugins_manifest)" = "$(cat "$m")" ] \

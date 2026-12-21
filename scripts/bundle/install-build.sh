@@ -96,15 +96,16 @@ ib_build() {
 
 ib_service_program() {
   local dest="$1"
-  if [ -n "$(hk_gpg_key)" ] && [ -x "$dest/libexec/histmersion-server-verified" ]; then
+  if [ -n "$(hk_gpg_key)" ]; then
+    [ -x "$dest/libexec/histmersion-server-verified" ] || { echo "GPG provenance requires the verified launcher" >&2; return 1; }
     echo "→ GPG provenance is on: the service verifies the server binary's signed SHA-256 at each start" >&2
     if HISTMERSION_HOME="$dest" "$dest/bin/histmersion-signing" sign-binary 2>&1 | sed 's/^/  /' >&2 \
         && HISTMERSION_HOME="$dest" "$dest/bin/histmersion-signing" verify-binary >/dev/null 2>&1; then
       printf '%s\n' "$dest/libexec/histmersion-server-verified"
       return 0
     fi
-    echo "  WARNING: the server binary's checksum could not be signed with GPG key $(hk_gpg_key) (above)." >&2
-    echo "  The service starts it WITHOUT verification; fix gpg, then: histmersion-signing use-gpg $(hk_gpg_key)" >&2
+    echo "  REFUSING an unverified service: the server binary's checksum could not be signed with GPG key $(hk_gpg_key)." >&2
+    return 1
   fi
   printf '%s\n' "$dest/bin/histmersion-server"
 }

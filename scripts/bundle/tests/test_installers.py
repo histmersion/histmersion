@@ -1,0 +1,335 @@
+import importlib.util
+import os
+from pathlib import Path
+import plistlib
+import subprocess
+import sys
+import tempfile
+import unittest
+
+
+SOURCE = Path(__file__).resolve().parents[1]
+sys.dont_write_bytecode = True
+SCRATCH = SOURCE.parents[1] / "target/bundle/tests"
+SCRATCH.mkdir(parents=True, exist_ok=True)
+
+
+def load(name, file):
+    spec = importlib.util.spec_from_file_location(name, SOURCE / file)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+state = load("installer_state", "installer_state.py")
+rehearsal = load("macos_rehearsal", "macos-rehearsal.py")
+
+
+class Fixture(unittest.TestCase):
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory(prefix="installer space ", dir=SCRATCH)
+        self.addCleanup(self.temporary.cleanup)
+        self.root = Path(self.temporary.name).resolve()
+
+    def executable(self, path, text="exit 0\n"):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("#!/bin/bash\nset -eu\n" + text)
+        path.chmod(0o755)
+
+
+class ConfigTests(Fixture):
+    def setUp(self):
+        super().setUp()
+        self.env = self.root / "env"
+        self.env.mkdir()
+        self.config = self.root / "config/histmersion.conf"
+
+    def configure(self):
+        state.configure(SOURCE / "histmersion.conf.template", self.config, self.env)
+
+    def test_first_install_and_idempotence(self):
+        self.configure()
+        first = self.config.read_bytes()
+        self.assertIn(b'jdbc:postgresql://127.0.0.1:5433/histmersion', first)
+        self.configure()
+        self.assertEqual(self.config.read_bytes(), first)
+        self.assertFalse(self.config.with_suffix(".conf.bak").exists())
+        self.assertEqual(self.config.stat().st_mode & 0o777, 0o600)
+
+    def test_explicit_dotted_nested_and_quoted_urls_are_kept(self):
+        for text in ['histmersion.db.url = "jdbc:explicit"',
+                     'histmersion { db { url: "jdbc:explicit" } }',
+                     '"histmersion"."db"."url" = ${DATABASE}',
+                     'histmersion.db { "url" = "" }',
+                     'histmersion { db.url = "jdbc:explicit" }']:
+            with self.subTest(text=text):
+                self.config.parent.mkdir(exist_ok=True)
+                self.config.write_text(text)
+                self.configure()
+                self.assertEqual(self.config.read_text(), text)
+
+    def test_missing_url_backup_and_existing_backup_preserved(self):
+        self.config.parent.mkdir()
+        before = '# histmersion.db.url = "comment"\nhistmersion.server.port = 8888\n'
+        self.config.write_text(before)
+        backup = self.config.with_suffix(".conf.bak")
+        backup.write_text("earlier backup")
+        self.configure()
+        self.assertEqual(backup.read_text(), "earlier backup")
+        self.assertEqual(self.config.with_suffix(".conf.bak.1").read_text(), before)
+        self.assertTrue(self.config.read_text().startswith(before))
+
+    def test_environment_url_is_preserved_without_inserting_default(self):
+        (self.env / "HISTMERSION_DB_URL").write_text("jdbc:postgresql://127.0.0.1:55473/installer_test")
+        self.configure()
+        self.assertFalse(state.has_db_url(self.config.read_text()))
+
+    def test_bundled_port_override(self):
+        (self.env / "HISTMERSION_PG_PORT").write_text("55473")
+        self.configure()
+        self.assertIn(":55473/histmersion", self.config.read_text())
+
+    def test_ambiguous_include_or_object_substitution_refuses_without_writing(self):
+        for text in ['include "other.conf"', 'histmersion.db = ${database}']:
+            with self.subTest(text=text):
+                self.config.parent.mkdir(exist_ok=True)
+                self.config.write_text(text)
+                with self.assertRaises(ValueError):
+                    self.configure()
+                self.assertEqual(self.config.read_text(), text)
+
+    def test_symlink_refusal(self):
+        self.config.parent.mkdir()
+        target = self.root / "elsewhere"
+        self.config.symlink_to(target)
+        with self.assertRaises(ValueError):
+            self.configure()
+        self.assertFalse(target.exists())
+
+
+class RehearsalRefusalTests(Fixture):
+    def setUp(self):
+        super().setUp()
+        self.home = self.root / "real-home"
+        self.home.mkdir()
+        self.scratch = self.home / "Histmersion-rehearsal-s5"
+        self.bundle = self.root / "bundle"
+        for name in ("bin/histmersion", "bin/histmersion-server", "pg/bin/pg_ctl"):
+            self.executable(self.bundle / name)
+
+    def validate(self, **changes):
+        args = dict(bundle=self.bundle, scratch=self.scratch, label="com.histmersion.test.s5",
+                    database="installer_test", live_home=self.home)
+        args.update(changes)
+        return rehearsal.validate(**args)
+
+    def test_fresh_home_and_test_label_are_accepted_without_creating_anything(self):
+        self.assertEqual(self.validate(), self.bundle)
+        self.assertFalse(self.scratch.exists())
+
+    def test_live_and_external_paths_refused(self):
+        for path in [self.home, self.home / "Applications/Histmersion", self.home / "Library/LaunchAgents",
+                     self.root / "Histmersion-rehearsal-elsewhere", Path("Histmersion-rehearsal-relative"),
+                     self.home / "x/../Histmersion-rehearsal-s5"]:
+            with self.subTest(path=path), self.assertRaises(ValueError):
+                self.validate(scratch=path)
+
+    def test_existing_or_symlink_scratch_refused(self):
+        self.scratch.mkdir()
+        with self.assertRaises(ValueError):
+            self.validate()
+        self.scratch.rmdir()
+        self.scratch.symlink_to(self.home)
+        with self.assertRaises(ValueError):
+            self.validate()
+
+    def test_live_or_malformed_labels_refused(self):
+        for label in ["com.histmersion.server", "com.histmersion.test", "com.histmersion.test.s5/x", "", "x\n"]:
+            with self.subTest(label=label), self.assertRaises(ValueError):
+                self.validate(label=label)
+
+    def test_live_and_injected_database_names_refused(self):
+        for database in ["histmersion", "x_test?host=live", "x_test/other", "x_test\n", ""]:
+            with self.subTest(database=database), self.assertRaises(ValueError):
+                self.validate(database=database)
+
+    def test_bundle_in_live_install_or_parent_refused(self):
+        for bundle in [self.home, self.home / "Applications/Histmersion", self.home / "Library/LaunchAgents/x"]:
+            with self.subTest(bundle=bundle), self.assertRaises(ValueError):
+                self.validate(bundle=bundle)
+
+    def test_incomplete_bundle_refused(self):
+        (self.bundle / "pg/bin/pg_ctl").unlink()
+        with self.assertRaises(ValueError):
+            self.validate()
+
+    def test_bundle_symlink_to_live_files_refused(self):
+        server = self.bundle / "bin/histmersion-server"
+        live = self.home / "Applications/Histmersion/bin/histmersion-server"
+        self.executable(live)
+        server.unlink()
+        server.symlink_to(live)
+        with self.assertRaises(ValueError):
+            self.validate()
+
+
+class InstallerTests(Fixture):
+    def setUp(self):
+        super().setUp()
+        self.home = self.root / "home"
+        self.home.mkdir()
+        self.bundle = self.root / "bundle"
+        self.dest = self.home / "app space"
+        self.data = self.home / "data"
+        self.unit = self.home / ".config/systemd/user/histmersion.service"
+        self.fakes = self.root / "fakes"
+        self.calls = self.root / "calls"
+        self.config = self.home / "custom settings.conf"
+        for name in ("bin/histmersion-server", "bin/histmersion", "pg/bin/pg_ctl"):
+            self.executable(self.bundle / name)
+        self.executable(self.bundle / "bin/histmersion-toolchain",
+                        'echo "toolchain $*" >> "$CALLS"\nexit "${TOOLCHAIN_RC:-0}"\n')
+        self.executable(self.bundle / "bin/histmersion-relink",
+                        'echo "relink $*" >> "$CALLS"\nexit "${RELINK_RC:-0}"\n')
+        self.executable(self.fakes / "systemctl", 'echo "systemctl $*" >> "$CALLS"\n'
+                        'case "$*" in *is-active*) exit 3;; esac\nexit "${SYSTEMCTL_RC:-0}"\n')
+        self.executable(self.fakes / "curl", 'echo "curl $*" >> "$CALLS"\nexit 0\n')
+        for name in ("security", "codesign", "launchctl", "native-image"):
+            self.executable(self.fakes / name, 'echo "FORBIDDEN $0" >> "$CALLS"\nexit 99\n')
+        self.env = {"HOME": str(self.home), "PATH": str(self.fakes) + ":" + os.environ["PATH"], "PYTHONDONTWRITEBYTECODE": "1",
+                    "TMPDIR": str(self.root), "CALLS": str(self.calls), "HISTMERSION_INSTALL_DIR": str(self.dest),
+                    "HISTMERSION_DATA_DIR": str(self.data), "HISTMERSION_CONFIG": str(self.config),
+                    "HISTMERSION_PG_PORT": "55473", "HISTMERSION_PORT": "18765",
+                    "HISTMERSION_DB_URL": "jdbc:postgresql://127.0.0.1:55473/installer_test"}
+
+    def install(self, *args, success=True):
+        result = subprocess.run(["/bin/bash", str(SOURCE / "install-linux.sh"), str(self.bundle), *args],
+                                env=self.env, text=True, capture_output=True, timeout=30)
+        self.assertEqual(result.returncode == 0, success, result.stdout + result.stderr)
+        return result
+
+    def test_first_install_reinstall_environment_paths_and_uninstall(self):
+        value = 'a=1/2; b&c "q" $HOME %literal \\tail'
+        self.env["HISTMERSION_AGENTS_PRICES"] = value
+        self.install("--prebuilt")
+        first = self.config.read_bytes()
+        unit_before = self.unit.read_bytes()
+        envdir = self.root / "read-env"
+        state.linux_environment(self.unit, envdir)
+        self.assertEqual((envdir / "HISTMERSION_AGENTS_PRICES").read_text(), value)
+        self.assertIn('ExecStart="' + str(self.dest), self.unit.read_text())
+        self.assertIn('HOME=' + str(self.home), self.unit.read_text())
+        self.assertIn("http://127.0.0.1:18765/api/health", self.calls.read_text())
+        self.env.pop("HISTMERSION_AGENTS_PRICES")
+        self.install("--prebuilt")
+        self.assertEqual(self.config.read_bytes(), first)
+        self.assertEqual(self.unit.read_bytes(), unit_before)
+        self.assertTrue(self.dest.with_name(self.dest.name + ".old").exists())
+        self.assertIn("HISTMERSION_AGENTS_PRICES=", self.unit.read_text())
+        self.assertNotIn("FORBIDDEN", self.calls.read_text())
+        result = subprocess.run(["/bin/bash", str(SOURCE / "uninstall-linux.sh")], env=self.env,
+                                text=True, capture_output=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse(self.dest.exists())
+        self.assertFalse(self.unit.exists())
+        self.assertTrue(self.config.exists())
+        self.assertTrue(self.data.exists())
+        self.assertFalse((self.home / ".local/bin/histmersion").exists())
+
+    def test_no_start_allows_span_correction(self):
+        self.install("--prebuilt", "--no-start")
+        self.assertNotIn("enable --now", self.calls.read_text())
+        self.assertNotIn("curl", self.calls.read_text())
+
+    def test_local_and_jvm_modes_use_only_fake_toolchain(self):
+        for mode, call in [("--local-build", "relink --no-restart"), ("--jvm", "relink --jvm --no-restart")]:
+            with self.subTest(mode=mode):
+                self.install(mode, "--no-start")
+                self.assertIn(call, self.calls.read_text())
+
+    def test_failed_local_build_falls_back_to_prebuilt(self):
+        self.env["TOOLCHAIN_RC"] = "4"
+        result = self.install("--local-build", "--no-start")
+        self.assertIn("FALLING BACK", result.stdout)
+        self.assertNotIn("relink", self.calls.read_text())
+
+    def test_invalid_mode_and_missing_input_leave_install_untouched(self):
+        self.install("--prebuilt", "--no-start")
+        original = self.unit.read_bytes()
+        self.env["HISTMERSION_BUILD"] = "invalid"
+        self.install(success=False)
+        self.assertEqual(self.unit.read_bytes(), original)
+        self.env.pop("HISTMERSION_BUILD")
+        (self.bundle / "pg/bin/pg_ctl").unlink()
+        self.install("--prebuilt", success=False)
+        self.assertEqual(self.unit.read_bytes(), original)
+
+    def test_failed_signing_restores_previous_bundle_and_never_enables(self):
+        self.install("--prebuilt", "--no-start")
+        (self.dest / "old-marker").write_text("previous")
+        (self.data / "signing").mkdir()
+        (self.data / "signing/gpg-key").write_text("configured-test-key")
+        before = self.unit.read_bytes()
+        self.calls.write_text("")
+        self.install("--prebuilt", success=False)
+        self.assertEqual(self.unit.read_bytes(), before)
+        self.assertTrue((self.dest / "old-marker").exists())
+        self.assertNotIn("enable --now", self.calls.read_text())
+
+    def test_systemd_environment_preservation_is_not_shell_execution(self):
+        self.unit.parent.mkdir(parents=True)
+        self.unit.write_text('[Service]\nEnvironment="HISTMERSION_CORPUS_DIR=$(touch marker); $HOME"\n')
+        self.install("--prebuilt", "--no-start")
+        self.assertIn("$(touch marker)", self.unit.read_text())
+        self.assertFalse((self.root / "marker").exists())
+
+    def test_move_installs_without_copying_source(self):
+        self.install("--move", "--prebuilt", "--no-start")
+        self.assertFalse(self.bundle.exists())
+        self.assertTrue((self.dest / "bin/histmersion-server").exists())
+
+    def test_uninstall_refuses_home_before_service_commands(self):
+        self.env["HISTMERSION_INSTALL_DIR"] = str(self.home)
+        result = subprocess.run(["/bin/bash", str(SOURCE / "uninstall-linux.sh")], env=self.env, capture_output=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse(self.calls.exists())
+
+    def test_plist_paths_and_environment_are_xml_safe(self):
+        envdir = self.root / "env"
+        envdir.mkdir()
+        (envdir / "HISTMERSION_CORPUS_DIR").write_text('a&b<q>"')
+        path = self.root / "test.plist"
+        state.service("macos", path, str(self.dest / "a&b"), self.dest, self.data, envdir, "com.histmersion.test.s5")
+        result = plistlib.loads(path.read_bytes())
+        self.assertEqual(result["EnvironmentVariables"]["HISTMERSION_CORPUS_DIR"], 'a&b<q>"')
+        self.assertEqual(result["ProgramArguments"], [str(self.dest / "a&b")])
+
+    def test_systemd_program_can_be_repointed_with_spaces_and_metacharacters(self):
+        self.dest = self.home / 'app & $cash %test "quoted"'
+        self.env["HISTMERSION_INSTALL_DIR"] = str(self.dest)
+        self.install("--prebuilt", "--no-start")
+        program = str(self.dest / "libexec/histmersion-server-verified")
+        result = subprocess.run(["/bin/bash", "-c", '. "$1"; hk_service_repoint "$2" "$3" ""; hk_service_current_program',
+                                 "test", str(SOURCE / "kit-common.sh"), str(self.dest), program],
+                                env=dict(self.env, HISTMERSION_SERVICE="systemd", HISTMERSION_SERVICE_FILE=str(self.unit)),
+                                text=True, capture_output=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.splitlines()[-1], program)
+
+    def test_local_identity_is_untrusted_by_default_and_idempotent(self):
+        imported = self.root / "imported"
+        self.env["IMPORTED"] = str(imported)
+        self.env["HISTMERSION_KEYCHAIN"] = str(self.root / "test.keychain")
+        self.executable(self.fakes / "security", 'echo "security $1" >> "$CALLS"\n'
+                        'case "$1" in\nfind-identity) [ -e "$IMPORTED" ] && echo \'  1) ABC "Histmersion Test"\' || true;;\n'
+                        'import) touch "$IMPORTED";;\nadd-trusted-cert) exit 98;;\nesac\n')
+        for _ in range(2):
+            result = subprocess.run(["/bin/bash", str(SOURCE / "codesign-identity-macos.sh"), "Histmersion Test"],
+                                    env=self.env, text=True, capture_output=True, timeout=30)
+            self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.calls.read_text().count("security import"), 1)
+        self.assertNotIn("add-trusted-cert", self.calls.read_text())
+
+
+if __name__ == "__main__":
+    unittest.main()

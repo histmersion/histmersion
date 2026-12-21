@@ -16,6 +16,7 @@ if [ -z "$key" ]; then
 fi
 if why="$(hk_verify_binary "$server" "$server.sha256" "$server.sha256.asc" "$key")"; then
   echo "$(stamp) $me: $why" >&2
+  "$install/bin/histmersion-signing" verify-plugins >&2 || exit 78
   exec "$server" "$@"
 fi
 echo "$(stamp) $me: REFUSING to start the server: $why" >&2

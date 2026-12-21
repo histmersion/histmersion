@@ -1,4 +1,5 @@
-# Histmersion settings — this file is yours: the installer writes it once and never overwrites it.
+# Histmersion settings — this file is yours. The installer supplies db.url only when absent,
+# and keeps a .bak before changing an existing file. An explicit URL is kept.
 #
 # Precedence, highest first:
 #   1. the environment — HISTMERSION_* variables (on macOS: the LaunchAgent's EnvironmentVariables in
@@ -9,7 +10,7 @@
 # variable to manage the setting here.
 #
 # The keys are reference.conf's, under histmersion { … }; set only what you change. A key that is not a
-# setting is logged as a warning and ignored; a value of the wrong type stops the server, naming the key.
+# setting stops the server; a value of the wrong type stops it too, naming the key.
 # After editing, restart the server (macOS: launchctl kickstart -k gui/$(id -u)/com.histmersion.server;
 # Linux: systemctl --user restart histmersion). `histmersion about` shows which file the server read.
 #
