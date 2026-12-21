@@ -20,11 +20,13 @@ final class DurableWorker(
 )(using Creator)
     extends Lease.Keeper.Owned:
   private val serial = Serial()
-  private val active: SharedState[Option[(RunService.Record, OwnedWork[Either[Problems, RunService.Record]]^{scope})]] =
+  private val active: SharedState[
+    Option[(RunService.Record, Engine.Control, OwnedWork[Either[Problems, RunService.Record]]^{scope})]
+  ] =
     SharedState(None)
 
   def tick(): Unit = serial {
-    val finished = active.get().fold(false) { (_, running) =>
+    val finished = active.get().fold(false) { (_, _, running) =>
       running.answer match
         case None                                     => false
         case Some(OwnedWork.Answer.Completed(result)) =>
@@ -42,9 +44,10 @@ final class DurableWorker(
           case Left(problems) => reporter.report(problems)
           case Right(pending) =>
             pending.headOption.foreach { run =>
+              val control = Engine.Control()
               val work: OwnedWork[Either[Problems, RunService.Record]]^{scope} =
-                OwnedWork.start(engine.execute(lease, run.row.id))(using scope)
-              active.set(Some((run, work)))
+                OwnedWork.start(engine.execute(lease, run.row.id, control))(using scope)
+              active.set(Some((run, control, work)))
             }
       }
   }
@@ -53,7 +56,8 @@ final class DurableWorker(
 
   def stop(grace: Lease.Keeper.Grace): Either[Problems, Unit] = serial {
     held.set(None)
-    val stopped = active.get().map { (run, work) =>
+    val stopped = active.get().map { (run, control, work) =>
+      control.stop()
       tokens.revoked(run.row.id)
       work.stop(Lease.Keeper.Grace.duration(grace))
     }

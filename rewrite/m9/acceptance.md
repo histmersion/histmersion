@@ -1630,3 +1630,19 @@ and scratch names ending `_test`; no suite skipped. No native build or provider 
 This establishes the process half for an expiring tenure in the shared adapter. It does not yet
 establish production keeper startup or the reload/restore process cases. Watchdog, retained generation,
 reload/restore, surfaces, quota publication, canonical storage/retries and replay evidence remain open.
+
+### 14.8 S7 cooperative shutdown outcome (branch `m9-s7b`, 2026-12-21)
+
+Stopping a still-live tenure now sets `Engine.Control` before token revocation and interruption.
+That control refuses further checkpoint admission, replay and token use; code steps check it again
+inside their transaction before publishing, and model steps check it after a provider returns and
+before journaling. The requested pause wins over a callback's successful late answer when the engine
+settles. This prevents a clean shutdown or maintenance stop from accidentally completing a run merely
+because its callback swallowed interruption. The persisted state is paused; the full supervision
+metadata and maintenance wiring are not established by this change.
+
+The physical shared contract now checks both expiry/takeover and closing an unexpired tenure, each
+with the real shell/child pair and a deliberately successful late callback. Local uncached `testOnly`:
+`InMemoryStepSuite` and `PostgresStepSuite` 9 each passed; automation-model `RunStepsSuite` 8,
+`EngineSuite` 1 and `LifecycleLawSuite` 9 passed. Thus 36 cases passed, with PostgreSQL only on port
+55473 and scratch names ending `_test`; no skipped database suite, native build or recorded answer.
