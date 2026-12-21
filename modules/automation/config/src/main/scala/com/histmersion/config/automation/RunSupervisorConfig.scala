@@ -11,8 +11,11 @@ import org.ekrich.config.Config
 
 import java.time.Duration
 
-final case class RunSupervisorConfig(enabled: Boolean, maxConcurrentRuns: Engine.Width, lease: RunSupervisorConfig.Lease)
-    derives ConfigReader
+final case class RunSupervisorConfig(
+    enabled: Boolean,
+    maxConcurrentRuns: Engine.Width,
+    lease: RunSupervisorConfig.Lease
+) derives ConfigReader
 
 object RunSupervisorConfig:
   type Seconds = Seconds.T
@@ -20,7 +23,8 @@ object RunSupervisorConfig:
     private[RunSupervisorConfig] def duration(seconds: Seconds): Duration = Duration.ofSeconds(unwrap(seconds))
     private[RunSupervisorConfig] def before(one: Seconds, other: Seconds): Boolean = unwrap(one) < unwrap(other)
 
-  final case class Lease(ttlSeconds: Seconds, renewEverySeconds: Seconds, stopGraceSeconds: Seconds) derives ConfigReader
+  final case class Lease(ttlSeconds: Seconds, renewEverySeconds: Seconds, stopGraceSeconds: Seconds)
+      derives ConfigReader
   final case class Agents(agents: RunSupervisorConfig) derives ConfigReader
   final case class Root(histmersion: Agents) derives ConfigReader
 

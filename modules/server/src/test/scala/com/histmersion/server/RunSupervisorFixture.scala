@@ -36,20 +36,23 @@ import java.util.concurrent.atomic.AtomicInteger
 
 import scala.caps.SharedCapability
 
-final class RunSupervisorFixture(runs: RunService, leases: LeaseService, journal: StepJournal, clock: Clock)(using Creator)
-    extends SharedCapability:
+final class RunSupervisorFixture(runs: RunService, leases: LeaseService, journal: StepJournal, clock: Clock)(using
+    Creator
+) extends SharedCapability:
   private val memory = SharedMemory()
   val calls: SharedState[Vector[RunJobs.Target]] = memory.cell(Vector.empty)
   val reported: SharedState[Vector[Problems]] = memory.cell(Vector.empty)
   val replacement = Signal[Unit]()
   val process: DurableWorkerContract.Process = DurableWorkerContract.Process()
-  val policy: SharedState[RunSupervisor.Settings] = memory.cell(RunSupervisor.Settings(
-    RunSupervisor.Enabled.On,
-    Lease.Ttl(30L),
-    Lease.Keeper.Grace.of(Duration.ofSeconds(5)),
-    Duration.ofSeconds(1),
-    Engine.Width(1)
-  ))
+  val policy: SharedState[RunSupervisor.Settings] = memory.cell(
+    RunSupervisor.Settings(
+      RunSupervisor.Enabled.On,
+      Lease.Ttl(30L),
+      Lease.Keeper.Grace.of(Duration.ofSeconds(5)),
+      Duration.ofSeconds(1),
+      Engine.Width(1)
+    )
+  )
   private val codec = new RunSteps.Codec[Unit]:
     def read(output: Checkpoint.Output): Either[RunSteps.Feedback, Unit] =
       Either.cond(output == Checkpoint.Output("null"), (), RunSteps.Feedback("expected null"))
@@ -64,10 +67,12 @@ final class RunSupervisorFixture(runs: RunService, leases: LeaseService, journal
       else
         steps.model(Checkpoint.Name("blocked"), codec, StepState.MaxRetries(0)) { _ =>
           process.run()
-          Right(RunSteps.Answered(
-            Right(()),
-            RunSteps.Details(model = None, actualModel = None, Usage.none, Price.Usd.none, None, None, Vector.empty)
-          ))
+          Right(
+            RunSteps.Answered(
+              Right(()),
+              RunSteps.Details(model = None, actualModel = None, Usage.none, Price.Usd.none, None, None, Vector.empty)
+            )
+          )
         }
   private val engine: Engine = Engine(runs, journal, leases, workflows, clock, memory)
   private val ownerNumber = AtomicInteger()
@@ -91,14 +96,22 @@ final class RunSupervisorFixture(runs: RunService, leases: LeaseService, journal
   )
 
   def start(target: RunJobs.Target): Either[Problems, RunService.Record] =
-    val result = supervisor.lease.toRight(NonEmptyVector.one(RunSupervisor.Refused.Stopped))
+    val result = supervisor.lease
+      .toRight(NonEmptyVector.one(RunSupervisor.Refused.Stopped))
       .flatMap(lease => engine.start(lease, RunSupervisorFixture.request(target)))
     supervisor.awaken()
     result
 
 object RunSupervisorFixture:
   private object Owner extends Newtype[String, Pure]:
-    private[RunSupervisorFixture] def of(number: Int): Lease.Owner = Lease.Owner.lift.carried(carry(s"instance:$number"))
+    private[RunSupervisorFixture] def of(number: Int): Lease.Owner =
+      Lease.Owner.lift.carried(carry(s"instance:$number"))
 
   def request(target: RunJobs.Target): RunService.Request =
-    RunService.Request(RunJobs.Pipeline("scripted"), target, RunJobs.Document("{}"), RunJobs.Dry.Yes, Some(Principal.Local))
+    RunService.Request(
+      RunJobs.Pipeline("scripted"),
+      target,
+      RunJobs.Document("{}"),
+      RunJobs.Dry.Yes,
+      Some(Principal.Local)
+    )
