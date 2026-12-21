@@ -92,3 +92,4 @@ audited and moved here.
 | [0072](0072-resolve-created-bookmark-views-before-writing.md) | Resolve created bookmark views before writing |
 | [0068](0068-share-site-tile-projections-and-period-selection.md) | Share site tile projections and period selection |
 | [0074](0074-publish-converted-source-figures.md) | Publish converted source bodies and figures together |
+| [0075](0075-prepare-verified-runtime-jars-for-ci-native-images.md) | Prepare verified Runtime jars before CI builds native images |

@@ -213,11 +213,12 @@ import util.plugins.ProviderCalled
 import util.plugins.guard.{GrantedAiRun, Guarded, HeldHomes, HostDownload}
 import util.process.Processes
 import util.runtime.Response as StreamResponse
-import util.runtime.{Graph, Live, Periodic, Scope, Serial}
+import util.runtime.{Graph, Live, Periodic, Scope, Serial, Startup}
 import util.settings.{Page, Reload, Setting, Write}
 import util.storage.{Files, Key, Location, Root, Watcher}
 
 import hearth.kindlings.sconfigderivation.ConfigReader
+import io.netty.buffer.{ByteBufAllocator, UnpooledByteBufAllocator}
 import io.scalaland.chimney.dsl.*
 import org.ekrich.config.ConfigValueFactory
 import scribe.Logger
@@ -241,15 +242,19 @@ object Serving:
   final case class Bundled(reference: String, index: String, built: Option[BuildId], loader: ClassLoader)
 
   object Bundled:
+    def text(loader: ClassLoader, key: Key): Either[String, String] =
+      Files
+        .resource(Location.Install, loader, key)
+        .left
+        .map(_.toString)
+        .map(_.text)
+        .filterOrElse(_.nonEmpty, s"empty bundled resource: ${key.shown}")
+
     def read(loader: ClassLoader): Bundled =
-      val stream = loader.getResourceAsStream("reference.conf")
       val reference =
-        try String(stream.readAllBytes(), "UTF-8")
-        finally stream.close()
-      val indexStream = loader.getResourceAsStream(WebPage.indexResource)
+        text(loader, Key("reference.conf")).fold(reason => throw IllegalStateException(reason), identity)
       val index =
-        try String(indexStream.readAllBytes(), "UTF-8")
-        finally indexStream.close()
+        text(loader, Key("web/index.html")).fold(reason => throw IllegalStateException(reason), identity)
       val built = Option(loader.getResourceAsStream(WebPage.buildResource)).flatMap { buildStream =>
         try BuildId.read(String(buildStream.readAllBytes(), "UTF-8").trim)
         finally buildStream.close()
@@ -265,18 +270,37 @@ object Serving:
       Logger.root.info(s"restarting: exit ${asked.code.toString}, for the service to start the server again")
       asked
 
-  def selfCheck(bundled: Bundled): ServerExit =
+  def netty: NettyConfig = NettyConfig.default.eventLoopConfig(NettyConfig.EventLoopConfig.nio)
+
+  def selfCheck(bundled: Bundled, allocator: ByteBufAllocator): ServerExit =
+    val resources = for
+      _ <- Bundled.text(bundled.loader, Key("reference.conf"))
+      _ <- Bundled.text(bundled.loader, Key("web/index.html"))
+      _ <- Bundled.text(bundled.loader, Key("web/main.js"))
+      _ <- Bundled.text(bundled.loader, Key("web/style.css"))
+      _ <- Bundled.text(bundled.loader, Key("web/build-id.txt"))
+      _ <- Bundled.text(bundled.loader, Key("db/migration/index.txt"))
+      _ <- Files.bundled(Location.Install, bundled.loader, Key("db/migration")).left.map(_.toString)
+      _ <- Layers.of(bundled.reference, Layers.UserFile.none, Map.empty).left.map(_.toString)
+    yield ()
     val catalogue = ReferenceConf.of(bundled.reference).catalogue
-    catalogue.setting(Setting.Key("histmersion.db.url")) match
-      case Some(url) if url.default.isEmpty && url.variable.isDefined =>
-        Logger.root.info(
-          s"hello from the capture-checked native server: reference.conf read, " +
-            s"${catalogue.settings.size.toString} settings, no default database"
-        )
-        ServerExit.Stopped
-      case _ =>
-        Logger.root.error("reference.conf must declare histmersion.db.url by its variable alone, with no default")
-        ServerExit.Failed
+    val ready = resources.isRight && bundled.built.isDefined && Startup.timeZones.isRight &&
+      allocator.getClass.getName == classOf[UnpooledByteBufAllocator].getName &&
+      netty.eventLoopConfig.serverChannel.getName == "io.netty.channel.socket.nio.NioServerSocketChannel"
+    if !ready then
+      Logger.root.error(s"native self-check failed: tzdb, unpooled NIO or bundled resources: ${resources.toString}")
+      ServerExit.Failed
+    else
+      catalogue.setting(Setting.Key("histmersion.db.url")) match
+        case Some(url) if url.default.isEmpty && url.variable.isDefined =>
+          Logger.root.info(
+            s"hello from the capture-checked native server: reference.conf read, " +
+              s"${catalogue.settings.size.toString} settings, no default database; JDK tzdb, resources, main-thread config, unpooled NIO"
+          )
+          ServerExit.Stopped
+        case _ =>
+          Logger.root.error("reference.conf must declare histmersion.db.url by its variable alone, with no default")
+          ServerExit.Failed
 
   def serve(context: SystemContext^, bundled: Bundled, listening: Listening): ServerExit =
     run(context, bundled, listening, SpanCorrecting.Start.Serve)
@@ -1676,8 +1700,7 @@ object Serving:
                                     val binding = summon[Scope].lendingWith(composition)(
                                       NettySyncServer(
                                         options,
-                                        NettyConfig.default
-                                          .eventLoopConfig(NettyConfig.EventLoopConfig.nio)
+                                        netty
                                           .requestTimeout(requestTimeout)
                                           .idleTimeout(requestTimeout)
                                       )

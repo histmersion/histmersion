@@ -2380,29 +2380,19 @@
       ]
     },
     {
-      "type": "com.histmersion.kernel.boundary.json.WireConfig$",
-      "fields": [
-        {
-          "name": "json$lzy1"
-        }
-      ]
-    },
-    {
-      "type": "com.histmersion.kernel.boundary.json.WireConfig$Strict$",
-      "fields": [
-        {
-          "name": "json$lzy2"
-        }
-      ]
-    },
-    {
       "type": "com.histmersion.api.kernel.creator.Creation$",
       "fields": [
         {
           "name": "derived$KindlingsJsonValueCodec$lzy5"
         },
         {
+          "name": "derived$KindlingsJsonValueCodec$lzy8"
+        },
+        {
           "name": "derived$KindlingsSchema$lzy5"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy8"
         }
       ]
     },
@@ -2501,6 +2491,28 @@
       ]
     },
     {
+      "type": "com.histmersion.api.kernel.creator.Creation$Request$By$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy1"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.kernel.creator.Creation$Request$Requested$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy2"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy2"
+        }
+      ]
+    },
+    {
       "type": "com.histmersion.api.kernel.creator.Creation$Surface$",
       "fields": [
         {
@@ -2511,6 +2523,20 @@
         },
         {
           "name": "derived$KindlingsSchema$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.kernel.creator.Creation$Via$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy1"
+        },
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy3"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy3"
         }
       ]
     },
@@ -7045,6 +7071,14 @@
       ]
     },
     {
+      "type": "com.histmersion.cli.kernel.Shell$Agent$Part$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy2"
+        }
+      ]
+    },
+    {
       "type": "com.histmersion.cli.kernel.Shell$Asked$",
       "fields": [
         {
@@ -7093,6 +7127,14 @@
       ]
     },
     {
+      "type": "com.histmersion.config.settings.Layers$UserFile$Located$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy1"
+        }
+      ]
+    },
+    {
       "type": "com.histmersion.config.settings.ReferenceConf$Shape$",
       "fields": [
         {
@@ -7130,6 +7172,22 @@
       ]
     },
     {
+      "type": "com.histmersion.kernel.boundary.json.WireConfig$",
+      "fields": [
+        {
+          "name": "json$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.kernel.boundary.json.WireConfig$Strict$",
+      "fields": [
+        {
+          "name": "json$lzy2"
+        }
+      ]
+    },
+    {
       "type": "com.histmersion.util.settings.Catalogue$",
       "fields": [
         {
@@ -7138,7 +7196,40 @@
       ]
     },
     {
-      "type": "com.histmersion.util.settings.Cli$ServerUrl$",
+      "type": "com.histmersion.util.settings.Cli$Following$Backoff$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy3"
+        },
+        {
+          "name": "lift$lzy3"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.util.settings.Cli$Following$FailedPolls$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy4"
+        },
+        {
+          "name": "lift$lzy4"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.util.settings.Cli$Following$Poll$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy2"
+        },
+        {
+          "name": "lift$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.util.settings.Cli$Following$Timeout$",
       "fields": [
         {
           "name": "given_CanEqual_T_T$lzy1"
@@ -7149,13 +7240,36 @@
       ]
     },
     {
+      "type": "com.histmersion.util.settings.Cli$ServerUrl$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy1"
+        },
+        {
+          "name": "given_CanEqual_T_T$lzy6"
+        },
+        {
+          "name": "lift$lzy1"
+        },
+        {
+          "name": "lift$lzy6"
+        }
+      ]
+    },
+    {
       "type": "com.histmersion.util.settings.Cli$TokenFile$",
       "fields": [
         {
           "name": "given_CanEqual_T_T$lzy2"
         },
         {
+          "name": "given_CanEqual_T_T$lzy7"
+        },
+        {
           "name": "lift$lzy2"
+        },
+        {
+          "name": "lift$lzy7"
         }
       ]
     },
@@ -7582,10 +7696,10 @@
       "type": "sttp.client4.httpclient.HttpClientSyncBackend$$anon$3",
       "fields": [
         {
-          "name": "sttp$client4$internal$httpclient$InputStreamBodyFromHttpClient$$inputStreamBodyFromResponseAs$lzy1"
+          "name": "bodyFromResponseAs$lzy1"
         },
         {
-          "name": "bodyFromResponseAs$lzy1"
+          "name": "sttp$client4$internal$httpclient$InputStreamBodyFromHttpClient$$inputStreamBodyFromResponseAs$lzy1"
         }
       ]
     },
@@ -8051,10 +8165,16 @@
   ],
   "resources": [
     {
+      "glob": "META-INF/services/java.net.spi.InetAddressResolverProvider"
+    },
+    {
       "glob": "META-INF/services/java.net.spi.URLStreamHandlerProvider"
     },
     {
       "glob": "META-INF/services/java.nio.channels.spi.SelectorProvider"
+    },
+    {
+      "glob": "META-INF/services/java.time.zone.ZoneRulesProvider"
     },
     {
       "glob": "reference.conf"
@@ -8062,9 +8182,6 @@
     {
       "module": "java.base",
       "glob": "jdk/internal/icu/impl/data/icudt76b/nfc.nrm"
-    },
-    {
-      "glob": "META-INF/services/java.net.spi.InetAddressResolverProvider"
     },
     {
       "module": "java.base",

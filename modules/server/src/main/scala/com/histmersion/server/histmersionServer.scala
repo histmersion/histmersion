@@ -1,15 +1,18 @@
 package com.histmersion
 package server
 
+import util.runtime.Startup
 import util.storage.inspection.Inspector
 
+import io.netty.buffer.ByteBufAllocator
 import scribe.Logger
 
 import java.time.Clock
 
 import scala.jdk.CollectionConverters.*
 
-@main def histmersionServer(arguments: String*): Unit =
+@main def histmersionServer(arguments: String*): Unit = Startup.onMain {
+  val _ = System.setProperty("io.netty.allocator.type", "unpooled")
   val bundled = Serving.Bundled.read(classOf[Composition].getClassLoader)
   val context = SystemContext(
     environment = System.getenv().asScala.toMap,
@@ -22,10 +25,11 @@ import scala.jdk.CollectionConverters.*
     volumes = Inspector.Volumes.disk
   )
   val exit = arguments match
-    case Seq("--self-check")    => Serving.selfCheck(bundled)
+    case Seq("--self-check")    => Serving.selfCheck(bundled, ByteBufAllocator.DEFAULT)
     case Seq("--correct-spans") => Serving.correctSpans(context, bundled)
     case Seq()                  => Serving.serve(context, bundled, Serving.Listening.untilStopped)
     case _                      =>
       Logger.root.error(s"unknown arguments: ${arguments.mkString(" ")}; only --self-check or --correct-spans")
       ServerExit.Usage
   if exit != ServerExit.Stopped then System.exit(exit.code)
+}

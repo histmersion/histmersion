@@ -9,8 +9,8 @@ package cli {
   import util.console.Console
   import util.identity.Ids
   import util.plugins.guard.PluginLog
-  import util.runtime.Scope
-  import util.storage.{Files, Key, Root}
+  import util.runtime.{Scope, Startup}
+  import util.storage.{Files, Key, Location, Root}
 
   import hearth.kindlings.optics.syntax.*
   import hearth.kindlings.sconfigderivation.ConfigReader
@@ -21,14 +21,14 @@ package cli {
 
   import scala.jdk.CollectionConverters.*
 
-  @main def histmersionCli(arguments: String*): Unit =
+  @main def histmersionCli(arguments: String*): Unit = Startup.onMain {
     given console: Console = Console.standard
     val environment = System.getenv().asScala.toMap
     val settingsFile = Layers.UserFile.located(environment, System.getProperty("user.home"))
-    val stream = classOf[UserSettings].getClassLoader.getResourceAsStream("reference.conf")
-    val reference =
-      try String(stream.readAllBytes(), "UTF-8")
-      finally stream.close()
+    val reference = Files
+      .resource(Location.Install, classOf[UserSettings].getClassLoader, Key("reference.conf"))
+      .map(_.text)
+      .fold(problems => throw IllegalStateException(problems.toString), identity)
     val located = for
       root <- ConfigReader[Root].from(ConfigValueFactory.fromAnyRef(settingsFile.directory))
       file <- ConfigReader[Key].from(ConfigValueFactory.fromAnyRef(settingsFile.name))
@@ -65,7 +65,7 @@ package cli {
               options.agent.orElse(configured).requested
             )(transport =>
               val chosen = options.modify(_.rest).setTo(rest)
-              if chosen.selfCheck == Shell.Asked.Yes then Shell.selfCheck
+              if chosen.selfCheck == Shell.Asked.Yes then NativeCheck.run(reference)
               else if CollectionCommands.local(rest) then
                 val logs = new PluginLog.Sink:
                   def written(level: PluginLog.Level, text: PluginLog.Text): Unit = console.problem(text.toString)
@@ -109,4 +109,5 @@ package cli {
                 ).run(chosen)
             )
     if exit != Exit.Done then System.exit(exit.code)
+  }
 }
