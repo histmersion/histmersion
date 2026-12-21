@@ -4,7 +4,7 @@ package domain.automation.agents
 import domain.kernel.creator.Creator
 import domain.kernel.entity.Id
 import domain.kernel.problem.{Outcome, Problem, Problems}
-import util.database.SharedMemory
+import util.database.{SharedMemory, SharedState}
 import util.jobs.RunJobs
 import util.nonempty.NonEmptyVector
 
@@ -27,16 +27,21 @@ final class Engine(
   def pending: Either[Problems, Vector[RunService.Record]] =
     runs.listed.map(_.filter(_.state == RunState.Queued).reverse)
 
-  def execute(lease: Lease, id: Id[RunJobs.Row]): Either[Problems, RunService.Record] =
-    runs.found(id).flatMap(record => executeQueued(lease, record)(using record.row.creator))
+  def execute(
+      lease: Lease,
+      id: Id[RunJobs.Row],
+      control: Engine.Control = Engine.Control()
+  ): Either[Problems, RunService.Record] =
+    runs.found(id).flatMap(record => executeQueued(lease, record, control)(using record.row.creator))
 
-  private def executeQueued(lease: Lease, record: RunService.Record)(using
+  private def executeQueued(lease: Lease, record: RunService.Record, control: Engine.Control)(using
       Creator
   ): Either[Problems, RunService.Record] =
     val id = record.row.id
     runs.transition(lease, id, expected = RunState.Queued, to = RunState.Running).flatMap { running =>
-      val steps = RunSteps(running, lease, runs, journal, leases, clock, memory.cell(Checkpoint.Seq.first))
-      val state = workflows.run(running, steps) match
+      val steps = RunSteps(running, lease, runs, journal, leases, clock, memory.cell(Checkpoint.Seq.first), control)
+      val outcome = control.halt.fold(workflows.run(running, steps))(Left(_))
+      val state = control.halt.fold(outcome)(Left(_)) match
         case Right(())                    => RunState.Done
         case Left(RunSteps.Halt.Cancel)   => RunState.Cancelled
         case Left(RunSteps.Halt.Fail(_))  => RunState.Failed
@@ -50,10 +55,28 @@ final class Engine(
     runs.transition(lease, id, expected = RunState.Running, to = RunState.Paused)
 
 object Engine:
+  final class Control:
+    private val requested = SharedState(Option.empty[RunSteps.Halt])
+
+    def halt: Option[RunSteps.Halt] = requested.get()
+
+    def stop(): Unit =
+      val _ = requested.updateAndGet(_.orElse(Some(RunSteps.Halt.Pause(NonEmptyVector.one(Refused.Interrupted)))))
+
+    private[agents] def admitted: Either[Problems, Unit] =
+      halt match
+        case None                                => Right(())
+        case Some(RunSteps.Halt.Pause(problems)) => Left(problems)
+        case Some(RunSteps.Halt.Fail(problems))  => Left(problems)
+        case Some(RunSteps.Halt.Cancel)          => Left(NonEmptyVector.one(Refused.Interrupted))
+
   trait Workflows extends SharedCapability:
     def pipelines: Set[RunJobs.Pipeline]
     def run(record: RunService.Record, steps: RunSteps): Either[RunSteps.Halt, Unit]
 
   enum Refused extends Problem derives CanEqual:
     case UnknownPipeline(pipeline: RunJobs.Pipeline)
-    def outcome: Outcome = Outcome.Usage
+    case Interrupted
+    def outcome: Outcome = this match
+      case UnknownPipeline(_) => Outcome.Usage
+      case Interrupted        => Outcome.Unavailable
