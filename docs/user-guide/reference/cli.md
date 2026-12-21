@@ -1,10 +1,14 @@
 # Command line (CLI)
 
+!!! note "Reference generation pending"
+    M11 S8 will regenerate this inventory from next's operation registry. Inherited examples and
+    generated blocks below may still describe master. Use your running next server's `--help`.
+
 S9 declares `merge apply <bundle> --plan <hash>`, with planning's `--resolutions`, repeated
 `--resolve` and `--editions` selections, confirmation, `--json` and bounded job following.
 `--no-wait` returns the acknowledgement; `merge apply-status <job>` reads its status.
 This draft is blocked in server composition and is not runnable yet; see
-[the S9 evidence](https://github.com/histmersion/histmersion/blob/next/rewrite/m8/acceptance.md#60-s9-repair-orchestration-and-composition-stop-2026-12-16).
+[the S9 evidence](https://github.com/histmersion/histmersion/blob/next/rewrite/m8/acceptance.md#60-s9-empty-capture-repair-and-apply-validation-2026-12-16).
 
 On `next`, `histmersion bundle import collection.hmx --dryRun` streams a local bundle and previews it.
 Omit `--dryRun` to import. `histmersion merge import <sha256> --dryRun` previews a previously uploaded

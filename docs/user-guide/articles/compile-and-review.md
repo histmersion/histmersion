@@ -1,5 +1,10 @@
 # Compiling and reviewing with agents
 
+!!! note "Automation in next"
+    The workflow below records the behavior being carried over. The complete next agent runtime
+    is still awaiting integration. Check your server's offered commands before starting a run;
+    this page is not evidence that every pipeline is available in this preview.
+
 With the built-in agents switched on (`agents.enabled = true`, see
 [AI providers](../how-to/ai-providers.md)), the server can draft articles and check them. Every
 agent run is **checkpointed** (it can be paused and resumed), **budgeted** (it stops at its cost

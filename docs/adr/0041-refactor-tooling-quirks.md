@@ -1,6 +1,6 @@
 # 0041. The refactor tools read the project's own SemanticDB and back off where Scala 3 refuses an edit
 
-- Status: accepted
+- Status: historical on next; the old tooling has nothing left to govern ([target design](https://github.com/histmersion/histmersion/blob/next/rewrite/design/README.md#adrs-the-design-inherits-unchanged))
 - Date: 2026-11-29
 
 ## Context

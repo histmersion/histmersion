@@ -17,14 +17,15 @@ looks it up when it needs it. It never stores, logs or shows the value.
 
 Reports (`histmersion about`, the About window) always show the reference, never the value.
 
-Check your references without starting anything:
+Inspect registration on your running next server:
 
 ```bash
-~/Applications/Histmersion/bin/histmersion-server --self-check     # macOS; on Linux: ~/.local/opt/histmersion/bin/…
+histmersion plugins
 ```
 
-It loads the settings and the plugins, looks up every secret, prints a report and exits: 0 when all
-is well, 2 when a plugin failed, 3 when the settings are broken. It opens no database and no port.
+Check whether the plugin registered after reading its settings and secret references. Next's
+current server `--self-check` checks the bundled settings contract only; it is not master's
+secret-resolution diagnostic. The full packaged self-check is still being built.
 
 ## Setting an environment variable for the server
 
@@ -37,16 +38,18 @@ The installed server reads only its own environment:
     ```bash
     plutil -insert EnvironmentVariables.HISTMERSION_CORE_KEY -string '<the key>' \
       ~/Library/LaunchAgents/com.histmersion.server.plist
-    just stop && just start
+    launchctl bootout gui/$(id -u) ~/Library/LaunchAgents/com.histmersion.server.plist
+    launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.histmersion.server.plist
     ```
 
-    A re-install **keeps** every `HISTMERSION_*` entry and `ANTHROPIC_API_KEY` / `OPENAI_API_KEY`,
-    and **drops** any other name. So name your own variables `HISTMERSION_…`.
+    This applies to an installed LaunchAgent. Next's installer preservation checks are still
+    pending; keep a copy of your service settings before installing a future next release.
 
 - **Linux:** an `Environment=` line in the service (`systemctl --user edit histmersion` opens a
-  drop-in), then `systemctl --user daemon-reload` and `just restart`.
+  drop-in), then `systemctl --user daemon-reload` and `systemctl --user restart histmersion`.
 
-A `.env` file in the repository is read by `just` only, not by the installed server.
+A `.env` file is not loaded by next's server. A development server reads its launching process's
+environment; an installed server reads its service's environment.
 
 ## Password managers (vaults)
 
@@ -180,7 +183,7 @@ histmersion {
 ```
 
 Then `histmersion config reload` (no restart needed). A plugin whose reference cannot be resolved is
-reported as failed, naming the reference, by `histmersion-server --self-check` (above), and its
+reported as failed in the running server's plugin report, and its
 collection is not offered; `histmersion media providers` lists the two collections, and says
 "NO KEY SET" for one that has no key. Each key is sent only as its API's `X-Api-Key` header, never in a URL. Start with a dry
 run on one place: `histmersion media import europeana --dry-run --limit 5`.

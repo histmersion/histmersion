@@ -1,29 +1,40 @@
-# Histmersion
+# Histmersion next
 
-> Histmersion is a local, geo-temporal research corpus: books and papers are OCR'd once and stored in PostgreSQL/PostGIS as full text plus findings (claims with a place and a signed-year date range), typed citation edges and statuses, and shown on a map crossed with a timeline. Articles compiled across sources live in the same database and cite sources as [[citekey]].
+> A local research library for books and papers about the past, with source-linked findings on a map and timeline.
 
-An AI assistant reaches Histmersion through MCP at `<public-url>/mcp` (default `http://localhost:8000/mcp`, 73 tools, every one answering in Markdown) or through the `histmersion` CLI, a pure HTTP client of the same server (most commands take `--json`). The database is the single source of truth: read sources with `get_source`/`passages`, never answer from memory, never infer a date from prose, write with `patch_source`/`patch_article` (`put_*` replaces a whole record), run `facets` before guessing a tag, and treat an empty `neighbors` result as "nothing recorded", not as agreement. Years are signed integers, BCE negative (1200 BCE is -1200). Summaries, findings and articles written by models can be wrong; every claim must be checked against its cited source.
+This is the rewrite preview. Packaging, reference generation, final automation integration and new screenshots are pending. Do not infer availability from master's command or tool lists. The running server's MCP tools/list, CLI --help and OpenAPI description determine its offered operations and permissions.
 
-## Documentation
+Connect an MCP client to the configured public URL plus /mcp (default http://localhost:8000/mcp). The CLI is an HTTP client of the same server. Use the server's access policy; a remote client may need a bearer token. Read sources and passages before making claims. Years are historical signed integers: 1200 BCE is -1200, and there is no year zero. Missing records are not evidence of absence or agreement. Patch only intended fields, preserve revision guards, cite sources as [[citekey]], and take a backup before bulk changes. Fetch only legal copies and honor licences. Models can be wrong: check every claim against the source.
 
-- [What Histmersion is](getting-started/what-is-histmersion/): the problem, the main ideas (source, finding, status, edge, place, period, event, article), who it is for
-- [Responsible use](responsible-use/): legal acquisition only, LLM errors, articles as entry points, absence is not evidence, citing what you read
-- [Installing](getting-started/install/): the native bundle, local link vs `--prebuilt` vs `--jvm`, paths, first-run data
-- [Do I need AI?](getting-started/ai-optional/): what works without a model, what the built-in agents add, providers and cost controls
-- [Using your AI assistant](ai-assistant/): connecting MCP clients, what the tools cover, good practice, the Claude Code plugin and skills, the CLI
-- [Searching and filtering](exploring/searching/): websearch syntax, filters, facets, histograms, read-only SQL
-- [Who created a record](exploring/who-created-what/): the creator every record names (a person, a workflow, an agent and its model, an import's plugin), how to read it, and how an automated caller names itself with `createdBy`
-- [Articles](articles/): reading coverage (Not used, the Method note), writing by hand, compiling and reviewing with agents
-- [How-to guides](how-to/credentials/): secrets and vaults, open-access papers, Calibre, open data, AI providers, backups and bundles
+## Start here
 
-## Reference
+- [What Histmersion is](getting-started/what-is-histmersion/)
+- [Responsible use](responsible-use/)
+- [Installing and release status](getting-started/install/)
+- [First steps](getting-started/first-steps/)
+- [Optional AI](getting-started/ai-optional/)
+- [Connecting your assistant](ai-assistant/)
 
-- [Command line](reference/cli/): every `histmersion` command with its flags (generated from `--help`)
-- [MCP tools](reference/mcp-tools/): every tool and when to use it
-- [REST API](reference/rest-api/): the endpoints and the generated index of every path
-- [Configuration](reference/configuration/): every setting, its environment variable and default
+## Research
 
-## Optional
+- [Search, filters and passages](exploring/searching/)
+- [Reading sources](exploring/reading-sources/)
+- [Creators and provenance](exploring/who-created-what/)
+- [Articles and coverage](articles/)
+- [Writing by hand](articles/writing-by-hand/)
+- [Credentials](how-to/credentials/)
+- [Backups and portable bundles](how-to/backup-and-bundles/)
+- [Writing guide](https://github.com/histmersion/histmersion/blob/next/docs/writing-guide.md)
+- [Visualization guide](https://github.com/histmersion/histmersion/blob/next/docs/visualization-guide.md)
 
-- [Plugins](plugins/installing/): installing and developing plugins (SPI, native-image metadata, packaging)
-- [Contributing](contributing/): build, tests, architecture and the design notes
+## References
+
+These retained references await registry generation; read their status notices.
+
+- [CLI](reference/cli/)
+- [MCP tools](reference/mcp-tools/)
+- [REST API](reference/rest-api/)
+- [Configuration](reference/configuration/)
+- [Plugins](plugins/installing/)
+- [Contributing](contributing/)
+- [Docs audit and release dependencies](https://github.com/histmersion/histmersion/blob/next/rewrite/m11/docs-audit.md)

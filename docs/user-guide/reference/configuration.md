@@ -1,5 +1,10 @@
 # Configuration
 
+!!! note "Reference generation pending"
+    M11 S8 will generate the current settings inventory. Inherited tables below may still describe
+    master. Next requires an explicit `histmersion.db.url`; it has no default. Read the running
+    server's `config get` for effective values and the settings file for explicit choices.
+
 On `next`, `histmersion.acquire.candidates.stored-authors` (8) and
 `histmersion.acquire.candidates.abstract-chars` (2000) bound the authors and abstract characters
 retained for each newly discovered candidate. Override them with

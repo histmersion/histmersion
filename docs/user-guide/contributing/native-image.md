@@ -1,42 +1,53 @@
 # Native image
 
-Both binaries are GraalVM `native-image` builds (~50 s for the CLI, ~95 s for the server, peaking
-near 12 GB; the CLI binary is 69 MB, the server binary 168 MB — measured in
-{{ repo_file("docs/research-build-speed.md") }}). The lessons that keep them working — the full list is in
-[`AGENTS.md`](https://github.com/histmersion/histmersion/blob/master/AGENTS.md):
+Next's native tasks live in {{ repo_file("project/enforcement/NativeImage.scala") }} and
+{{ repo_file("project/enforcement/PartExtras.scala") }}. They use **Runtime** jars, including
+runtime-scoped resources. Their outputs are `target/native/histmersion` and
+`target/native/histmersion-server`.
 
-- **The JDK is pinned to GraalVM CE 25.6** (JDK 25.0.5.1), in `scripts/bundle/graalvm-pins.txt`: the
-  official download and its SHA-256 per platform. In a checkout `.sdkmanrc` names it, so
-  `sdk env install && sdk env` activates it; the build and `scripts/bundle/server.sh` refuse any other
-  active JDK. CI and the relink kit provision it from the pins file. It is an *innovation*
-  release, which gets no fixes once the next one is out, so the pin moves with each new one. Its
-  builder refuses a `java.*` class on the class path, so build.sbt excludes `scala-java-time-tzdb_3`
-  (a Scala.js time-zone database that scribe pulls onto the JVM); the binaries use the JDK's own
-  time zones, which `histmersion-server --self-check` checks.
-  It was 22.0.2 until tapir 1.13.31: the older `tapir-netty-server-sync` pulled ox 0.5.x, whose
-  `DoNothingScope extends StructuredTaskScope`, and JEP 505 made that an interface in JDK 25. ox 1.0.x
-  uses its own `ThreadHerd` over virtual threads instead, so the preview API is gone from the stack.
-- **Run the app once after adding a dependency.** `sbt server/run` / `sbt cli/run` fork under the
-  native-image tracing agent and merge reachability metadata into
-  `modules/<m>/src/main/resources/META-INF/native-image/reachability-metadata.json` (one file per
-  module — the JDK-25 format; the legacy split `*-config.json` files are gone and must not come back).
-  Commit the changed JSON. Skip this and you get a binary that builds cleanly and fails at runtime.
-  Regenerate only with the pinned JDK, and exercise every `web/` asset plus an empty database, because
-  resources are recorded one by one as they are requested.
-- **Config is loaded eagerly, on the main thread** (GraalVM `StackValue`), and never through
-  `ConfigFactory.load()` — that folds system properties into HOCON and dotted keys like
-  `io.netty.allocator.type` collide.
-- **netty**: unpooled allocator (the pooled one mishandles `ByteBuf` refCnt natively) and the pure-Java
-  NIO transport (kqueue/epoll JNI transports excluded in `build.sbt`).
-- **Logging is scribe**; `scribe-slf4j` bridges Flyway. No reflective logging backend.
-- **Flyway** reads migrations through a generated `db/migration/index.txt`, because classpath scanning
-  does not work in a native image. Adding a `V###__*.sql` file is enough.
-- **sbt 2** puts module output at `target/out/jvm/<scalaVersion>/<name>/`, *not* `modules/<m>/target/`.
+## Build contract
 
-## The relink kit
+The JDK pin comes from {{ repo_file(".sdkmanrc") }}. Release downloads and checksums are recorded
+in {{ repo_file("scripts/bundle/graalvm-pins.txt") }}; changes must keep these coordinated. Do not
+substitute master's remembered version or binary sizes for current evidence.
 
-A bundle carries `kit/`: the server's Sloth-patched jars in class-path order, the native-image flags
-(the server's `nativeImageOptions` in `build.sbt` is the one list) and their checksums. `bin/histmersion-relink`
-links a server from it plus the plugin jars, with no sbt and no compile — that is what the installers
-and `histmersion plugin rebuild` run. See [Installing plugins](../plugins/installing.md#relinking) and
-{{ repo_file("docs/research-plugins.md") }} §18–§21.
+The application task names are `cli/nativeImage` and `server/nativeImage`. **Native images are
+built and self-checked in CI. Do not run them locally on the shared machine.** A passing JVM
+compile or a staged executable is not proof of native behavior. Record the exact commit, job
+URL and artifact identity in {{ repo_file("rewrite/m11/acceptance.md") }}.
+
+To inspect the build command without linking an image:
+
+```bash
+sbt --client "cli/nativeImageCommand; server/nativeImageCommand"
+```
+
+This writes argument files beside the intended outputs. It does not run native-image.
+
+## Metadata and runtime constraints
+
+M11 S2 owns tracing-agent regeneration on the pinned JDK, Sloth rewriting and verification, and
+their required CI checks. The contract is one `reachability-metadata.json` per module; legacy
+split metadata files are refused. Do not hand-maintain an alternative reflection list.
+
+Runtime constraints remain: load configuration eagerly on the main thread, use Netty's unpooled
+allocator and pure-Java NIO, keep the JDK time-zone database and required resources reachable,
+and exercise `--self-check` on both images. Consult
+{{ repo_file("rewrite/design/runtime.md") }} and the inherited
+{{ repo_file("docs/adr/0035-native-image-build-and-jdk-constraints.md") }}. Master's automatic
+tracing-on-`sbt run`, output sizes and optional Sloth fallback are not next's acceptance evidence.
+
+At this revision the server's self-check validates its bundled reference settings and the absence
+of a default database URL. Full plugin, resource and time-zone diagnostics are S2 acceptance work;
+do not treat that current startup check as proof of them.
+
+## Relink kit and JVM mode
+
+M11 S3 produces the portable kit: ordered patched jars, native arguments, checksums, manifest,
+exact GraalVM version and resolver tools. S4 adds the installed Maven repository and plugin
+templates. JVM mode uses that same kit; native mode includes plugins when linked. The retained
+master scripts are not proof that next's SPI works with them.
+
+For the currently available stage-only command and its limits, see
+[Contributing](index.md#generated-files-and-packaging). For the plugin interface, see
+[Developing plugins](../plugins/developing.md).

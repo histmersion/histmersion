@@ -1,5 +1,10 @@
 # AI providers, budgets and quotas
 
+!!! note "Next preview"
+    Provider and budget integration is still in progress. This page retains the workflow to be
+    checked with the finished agent runtime. Do not treat its provider matrix or quota defaults
+    as a tested release configuration yet. No model account is needed to build these docs.
+
 This page is for the **built-in agents** only. Nothing here is needed to use Histmersion
 ([Do I need AI?](../getting-started/ai-optional.md)), nor to connect your own assistant
 ([Using your AI assistant](../ai-assistant.md)).
