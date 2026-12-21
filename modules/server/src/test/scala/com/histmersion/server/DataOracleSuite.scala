@@ -87,11 +87,11 @@ final class DataOracleSuite extends FunSuite:
       assert(step.artifacts.forall(_.matches("[0-9a-f]{64}")), step.id)
       if !executed then assert(DataOracle.replay(step)(fail("an unimplemented step executed")).isLeft, step.id)
     }
-    assertEquals(DataOracle.steps.count(_.status == "same"), 1054)
-    assertEquals(DataOracle.steps.count(_.status == "accepted"), 2)
+    assertEquals(DataOracle.steps.count(_.status == "same"), 1078)
+    assertEquals(DataOracle.steps.count(_.status == "accepted"), 5)
     assertEquals(
       DataOracle.steps.filter(_.owner == "S8").groupMapReduce(_.status)(_ => 1)(_ + _),
-      Map("same" -> 126, "accepted" -> 2, "notYet" -> 67)
+      Map("same" -> 150, "accepted" -> 5, "notYet" -> 40)
     )
 
   test("catalogue's three and media's two plan rounds remain individually accountable"):
