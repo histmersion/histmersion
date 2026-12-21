@@ -28,8 +28,24 @@ final class Engine(
     supervision: Live[RunWatchdog.Settings]
 ) extends SharedCapability:
   def start(lease: Lease, request: RunService.Request)(using Creator): Either[Problems, RunService.Record] =
-    if workflows.pipelines.contains(request.pipeline) then runs.start(lease, request)
+    if workflows.pipelines.contains(request.pipeline) then enqueue(lease)(runs.start(lease, request))
     else Left(NonEmptyVector.one(Engine.Refused.UnknownPipeline(request.pipeline)))
+
+  private def enqueue(lease: Lease)(
+      create: => Either[Problems, RunService.Record]
+  ): Either[Problems, RunService.Record] =
+    var retained = Option.empty[RunService.Record]
+    var accepted = false
+    try
+      val result = leases.fenced(lease) {
+        create.flatMap { record =>
+          retained = Some(record)
+          workflows.queued(record).map(_ => record)
+        }
+      }
+      accepted = result.isRight
+      result
+    finally if !accepted then retained.foreach(workflows.released)
 
   def pending: Either[Problems, Vector[RunService.Record]] =
     pending(RunJobs.Limit.one)
@@ -61,6 +77,12 @@ final class Engine(
       .flatMap(active => executeActive(lease, active, control))
 
   private def executeActive(lease: Lease, running: RunService.Record, control: Engine.Control)(using
+      Creator
+  ): Either[Problems, RunService.Record] =
+    try executeRetained(lease, running, control)
+    finally workflows.released(running)
+
+  private def executeRetained(lease: Lease, running: RunService.Record, control: Engine.Control)(using
       Creator
   ): Either[Problems, RunService.Record] =
     val id = running.row.id
@@ -106,6 +128,7 @@ final class Engine(
     }
 
   def reconcile(lease: Lease)(using Creator): Either[Problems, Unit] =
+    workflows.recovered()
     val now = RunJobs.Stamp.now(clock)
     val after = RunJobs.Stamp.after(now, supervision.current.interruptedResume)
     val error = errors.interrupted
@@ -127,6 +150,8 @@ final class Engine(
       )
       .map(_ => ())
 
+  def relinquished(): Unit = workflows.recovered()
+
   def resumeDue(lease: Lease)(using Creator): Either[Problems, Unit] =
     val now = RunJobs.Stamp.now(clock)
     runs.listed.flatMap { records =>
@@ -137,14 +162,16 @@ final class Engine(
         )
         .foldLeft[Either[Problems, Unit]](Right(())) { (before, record) =>
           before.flatMap { _ =>
-            runs.publishing(lease, record.row.id) { _ =>
-              runs
-                .transition(lease, record.row.id, expected = RunState.Paused, to = RunState.Queued)
-                .flatMap(_ =>
-                  runs.observed(lease, record.row.id)(_.modify(_.resumeAt).setTo(None).modify(_.error).setTo(None))
-                )
-                .map(_ => ())
+            enqueue(lease) {
+              runs.publishing(lease, record.row.id) { _ =>
+                runs
+                  .transition(lease, record.row.id, expected = RunState.Paused, to = RunState.Queued)
+                  .flatMap(_ =>
+                    runs.observed(lease, record.row.id)(_.modify(_.resumeAt).setTo(None).modify(_.error).setTo(None))
+                  )
+              }
             }
+              .map(_ => ())
           }
         }
     }
@@ -227,6 +254,12 @@ object Engine:
 
   trait Workflows extends SharedCapability:
     def pipelines: Set[RunJobs.Pipeline]
+    def queued(record: RunService.Record): Either[Problems, Unit] =
+      val _ = record
+      Right(())
+    def released(record: RunService.Record): Unit =
+      val _ = record
+    def recovered(): Unit = ()
     def run(record: RunService.Record, steps: RunSteps): Either[RunSteps.Halt, Unit]
 
   enum Refused extends Problem derives CanEqual:

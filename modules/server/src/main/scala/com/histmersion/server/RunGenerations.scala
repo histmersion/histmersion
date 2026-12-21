@@ -3,6 +3,7 @@ package server
 
 import config.settings.Layers
 import domain.automation.agents.{Engine, RunService, RunSteps}
+import domain.kernel.problem.Problems
 import util.http.Http
 import util.jobs.RunJobs
 import util.runtime.{Graph, Hot}
@@ -11,8 +12,12 @@ import scala.caps.SharedCapability
 
 final class RunGenerations(graph: Graph[Layers, Http^{}], programs: RunGenerations.Programs) extends Engine.Workflows:
   def pipelines: Set[RunJobs.Pipeline] = programs.pipelines
+  override def queued(record: RunService.Record): Either[Problems, Unit] =
+    graph.retain(Graph.Ticket.lift.carried(record.row.id))
+  override def released(record: RunService.Record): Unit = graph.forget(Graph.Ticket.lift.carried(record.row.id))
+  override def recovered(): Unit = graph.forgetQueued()
   def run(record: RunService.Record, steps: RunSteps): Either[RunSteps.Halt, Unit] =
-    graph.pinned(programs.run(record, steps))
+    graph.retained(Graph.Ticket.lift.carried(record.row.id))(programs.run(record, steps))
 
 object RunGenerations:
   trait Programs extends SharedCapability:

@@ -1877,3 +1877,35 @@ coverage and replays still follow. The generic new-problem fallback retains ever
 does not yet reproduce master's typed provider/budget errors. Queue-time generation retention,
 pipeline-version refusal and resumed run-budget history also remain unproved; the retained executing
 generation and restore contract do not establish those properties.
+
+### 14.16 S7 queued generation ownership (branch `m9-s7b`, 2026-12-22)
+
+The graph owns queued generation pins under UUID tickets. Retention returns no resource handle and
+creates no waiting thread. Execution consumes a ticket and lends its pinned context in a bracket;
+normal or exceptional exit releases it. A run loaded without a ticket takes the current generation.
+Replacement, explicit discard and graph close balance queued pins. Ownership loss and reconciliation
+discard queued retentions, so a restored run cannot reuse an old generation through an identical ID.
+
+The engine retains before fenced admission commits and releases a retention when admission or its
+transaction fails. Scheduled resumption uses that same path. The shared generation contract now holds
+both an executing run and a queued run across reload: both finish on the earlier generation, its
+resources are released only after the queued run finishes, and a later run uses the new generation.
+Another reload followed by reconciliation discards queued state before execution. A refused retention
+rolls the run row back on both twins and releases its generation.
+
+Local uncached `testOnly`: `GraphSuite` 20 passed, including three new cases for exceptional execution,
+replacement, repeated cleanup, close and ticket reuse. Step twins passed 19 each, including the new
+admission rollback case and the strengthened generation case. Production automation-model and server
+compiled with their checkers enabled. See
+[ADR 0081](../../docs/adr/0081-retain-queued-run-generations-inside-the-graph.md).
+
+The fresh environment-sensitive follow-up passed `RunRestoreSuite` 1 (real dump/restore, colliding IDs,
+process cleanup and a new lease owner) and `EngineSuite` 2. Formatting and the import audit of all six
+changed Scala files passed. The first restore attempt overlapped source edits and failed on stale graph
+class files; the successful rerun held sources steady and replaces that attempt as evidence.
+
+Files for this coherent commit: runtime `Graph`/`GraphSuite`; automation-model `Engine` workflow
+admission/release hooks; automation-infra `DurableWorker` ownership-loss release; server
+`RunGenerations` and `RunGenerationContract`; ADR 0081/index and this ledger. This closes §14.15's
+queue-time generation gap; it does not change the remaining surface, budget, canonical retry or replay
+requirements.

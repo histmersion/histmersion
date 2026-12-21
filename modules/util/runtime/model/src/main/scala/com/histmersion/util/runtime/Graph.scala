@@ -2,9 +2,13 @@ package com.histmersion
 package util.runtime
 
 import domain.kernel.problem.{Outcome as KernelOutcome, Problem as KernelProblem, Problems}
+import kernel.Newtype
 import util.nonempty.NonEmptyVector
 
+import io.github.iltotore.iron.constraint.any.Pure
+
 import java.time.{Clock, Duration, Instant}
+import java.util.UUID
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.locks.ReentrantLock
@@ -19,6 +23,7 @@ final class Graph[C, L] private (initial: C, clock: Clock):
   private val slots: AtomicReference[Vector[Slot[C, L, ?]]] = AtomicReference(Vector.empty)
   private val changing = ReentrantLock()
   private val configs = AtomicReference(Map(Generation.Number.first -> initial))
+  private val queued = AtomicReference(Map.empty[Ticket, Generation.Number])
   private val settling = ReentrantLock()
   private val unpinned = settling.newCondition()
 
@@ -75,10 +80,42 @@ final class Graph[C, L] private (initial: C, clock: Clock):
     try work(using Hot.Pinned(held))
     finally unpin(held)
 
+  def retain(ticket: Ticket): Either[Problems, Unit] =
+    changing.lock()
+    try
+      opened.map { _ =>
+        val held = pin()
+        val before = queued.getAndUpdate(_.updated(ticket, held))
+        before.get(ticket).foreach(unpin)
+      }
+    finally changing.unlock()
+
+  def retained[Captures^, B](ticket: Ticket)(work: (Hot.Pinned ?-> B)^{Captures}): B =
+    changing.lock()
+    val held =
+      try queued.getAndUpdate(_.removed(ticket)).get(ticket)
+      finally changing.unlock()
+    held match
+      case None             => pinned(work)
+      case Some(generation) =>
+        try work(using Hot.Pinned(generation))
+        finally unpin(generation)
+
+  def forget(ticket: Ticket): Unit =
+    changing.lock()
+    try queued.getAndUpdate(_.removed(ticket)).get(ticket).foreach(unpin)
+    finally changing.unlock()
+
+  def forgetQueued(): Unit =
+    changing.lock()
+    try queued.getAndSet(Map.empty).values.foreach(unpin)
+    finally changing.unlock()
+
   def close(): Unit =
     changing.lock()
     try
       val _ = state.updateAndGet(current => State(current.current, current.config, current.pins, Phase.Closed))
+      forgetQueued()
       slots.get().foreach(_.hot.closeAll())
     finally changing.unlock()
 
@@ -147,6 +184,9 @@ final class Graph[C, L] private (initial: C, clock: Clock):
     val _ = configs.updateAndGet(_.filter((generation, _) => live.contains(generation)))
 
 object Graph:
+  type Ticket = Ticket.T
+  object Ticket extends Newtype[UUID, Pure]
+
   def apply[C, L](initial: C, clock: Clock): Graph[C, L] = new Graph(initial, clock)
 
   final class Unlent private ()
