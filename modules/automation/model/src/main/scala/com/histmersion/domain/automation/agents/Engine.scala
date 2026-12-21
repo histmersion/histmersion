@@ -1,0 +1,53 @@
+package com.histmersion
+package domain.automation.agents
+
+import domain.kernel.creator.Creator
+import domain.kernel.entity.Id
+import domain.kernel.problem.{Outcome, Problem, Problems}
+import util.database.SharedMemory
+import util.jobs.RunJobs
+import util.nonempty.NonEmptyVector
+
+import java.time.Clock
+
+import scala.caps.SharedCapability
+
+final class Engine(
+    runs: RunService,
+    journal: StepJournal,
+    leases: LeaseService,
+    workflows: Engine.Workflows,
+    clock: Clock,
+    memory: SharedMemory
+):
+  def start(lease: Lease, request: RunService.Request)(using Creator): Either[Problems, RunService.Record] =
+    if workflows.pipelines.contains(request.pipeline) then runs.start(lease, request)
+    else Left(NonEmptyVector.one(Engine.Refused.UnknownPipeline(request.pipeline)))
+
+  def pending: Either[Problems, Vector[RunService.Record]] =
+    runs.listed.map(_.filter(_.state == RunState.Queued).reverse)
+
+  def execute(lease: Lease, id: Id[RunJobs.Row])(using Creator): Either[Problems, RunService.Record] =
+    runs.transition(lease, id, expected = RunState.Queued, to = RunState.Running).flatMap { running =>
+      val steps = RunSteps(running, lease, runs, journal, leases, clock, memory.cell(Checkpoint.Seq.first))
+      val state = workflows.run(running, steps) match
+        case Right(())                    => RunState.Done
+        case Left(RunSteps.Halt.Cancel)   => RunState.Cancelled
+        case Left(RunSteps.Halt.Fail(_))  => RunState.Failed
+        case Left(RunSteps.Halt.Pause(_)) => RunState.Paused
+      runs.transition(lease, id, expected = RunState.Running, to = state)
+    }
+
+  def reconcile(lease: Lease)(using Creator): Either[Problems, Unit] = runs.reconcile(lease).map(_ => ())
+
+  def interrupted(lease: Lease, id: Id[RunJobs.Row])(using Creator): Either[Problems, RunService.Record] =
+    runs.transition(lease, id, expected = RunState.Running, to = RunState.Paused)
+
+object Engine:
+  trait Workflows extends SharedCapability:
+    def pipelines: Set[RunJobs.Pipeline]
+    def run(record: RunService.Record, steps: RunSteps): Either[RunSteps.Halt, Unit]
+
+  enum Refused extends Problem derives CanEqual:
+    case UnknownPipeline(pipeline: RunJobs.Pipeline)
+    def outcome: Outcome = Outcome.Usage
