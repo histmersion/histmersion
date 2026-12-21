@@ -12,14 +12,6 @@
       ]
     },
     {
-      "type": "com.histmersion.kernel.boundary.json.WireConfig$",
-      "fields": [
-        {
-          "name": "json$lzy1"
-        }
-      ]
-    },
-    {
       "type": "com.histmersion.api.kernel.operation.Operation$Id$",
       "fields": [
         {
@@ -637,6 +629,14 @@
       ]
     },
     {
+      "type": "com.histmersion.kernel.boundary.json.WireConfig$",
+      "fields": [
+        {
+          "name": "json$lzy1"
+        }
+      ]
+    },
+    {
       "type": "com.histmersion.kernel.boundary.raster.Image$ByteBudget$",
       "fields": [
         {
@@ -765,6 +765,14 @@
     },
     {
       "type": "com.histmersion.server.ServerExit$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.server.SystemContext$Platform$",
       "fields": [
         {
           "name": "derived$CanEqual$lzy1"
@@ -926,6 +934,33 @@
       "fields": [
         {
           "name": "derived$CanEqual$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.util.settings.Page$File$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy5"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.util.settings.Page$File$Presence$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy4"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.util.settings.Page$File$Version$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy2"
+        },
+        {
+          "name": "lift$lzy2"
         }
       ]
     },
@@ -2223,6 +2258,38 @@
     },
     {
       "type": "javax.imageio.spi.ImageWriterSpi"
+    },
+    {
+      "type": "moduload.Priority$",
+      "fields": [
+        {
+          "name": "Critical$lzy1"
+        },
+        {
+          "name": "Fallthrough$lzy1"
+        },
+        {
+          "name": "High$lzy1"
+        },
+        {
+          "name": "Highest$lzy1"
+        },
+        {
+          "name": "Important$lzy1"
+        },
+        {
+          "name": "Low$lzy1"
+        },
+        {
+          "name": "Lower$lzy1"
+        },
+        {
+          "name": "Lowest$lzy1"
+        },
+        {
+          "name": "Normal$lzy1"
+        }
+      ]
     },
     {
       "type": "org.ekrich.config.impl.AbstractConfigObject[]"
@@ -3950,6 +4017,9 @@
     },
     {
       "glob": "db/migration/V116__record_creators_required.sql"
+    },
+    {
+      "glob": "db/migration/V117__library_placed_finding_indexes.sql"
     },
     {
       "glob": "db/migration/index.txt"

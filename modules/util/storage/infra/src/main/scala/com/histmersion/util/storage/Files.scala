@@ -187,7 +187,7 @@ object Files:
           case Some(problems) => Left(problems)
           case None => Right(Bundled(location, directory, entries.collect { case Right(entry) => entry }.toMap))
 
-  private def resource(location: Location, loader: ClassLoader, key: Key): Either[Problems, Content] =
+  def resource(location: Location, loader: ClassLoader, key: Key): Either[Problems, Content] =
     try
       Option(loader.getResourceAsStream(key.text)) match
         case None         => refused(StorageProblem.Missing(location, key))
