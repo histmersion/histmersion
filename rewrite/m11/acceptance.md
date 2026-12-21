@@ -18,6 +18,7 @@ not proof that an installed next bundle works.
 | S6 runtimes/complete assembly | mechanics implemented; release acceptance notYet (§8) | PostgreSQL cache access blocked locally; S2–S4 exact-head artifacts, CI relocation/offline proof and complete release archive/notices remain required |
 | S4 Maven repository/templates | current SPI mechanics met locally; §4 | all eight current registries built/tested/published offline; M9 S5 runtime registry and final release composition remain pending |
 | S5 installers/signing/provenance | notYet | isolated macOS/Linux install/config/env/uninstall cases and start-time signature verification |
+| S5 installers/signing/provenance | mechanics met locally; verification recorded in §5 | coordinator runs Linux CI and the guarded local macOS LaunchAgent rehearsal; full bundle integration follows S3/S4/S6 |
 | S6 runtimes/complete assembly | notYet | complete validated bundle, PostgreSQL/PostGIS relocation, offline converter, generated notices |
 | S7 smoke beside the live install | notYet | isolated next bundle native/JVM smoke, preserved existing install/service/config, recorded cleanup |
 | S8 generated references | notYet | registry coverage/determinism/stale-page tests and current generated pages |
@@ -313,6 +314,7 @@ rehearsal. All service/keychain/process calls must stay isolated from the instal
 - [ ] After owner closure, M12 records removal of the old bundle and the owner's signed promotion into `master`.
   Forward migrations V118+ begin only after the rollback window. No lane pushes to `next` or promotes `master`.
 ## 7. S5 evidence (2026-12-21)
+## 5. S5 evidence (2026-12-21)
 
 The common installers use `installer_state.py` for config preservation and service serialization. Production shell
 entry points remain Bash 3.2 compatible. Both the direct binary and verified service paths are covered. Config and
