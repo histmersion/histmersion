@@ -8,12 +8,15 @@ import domain.kernel.problem.Problems
 import kernel.Newtype
 import util.database.SharedMemory
 import util.jobs.RunJobs
+import util.nonempty.NonEmptyVector
 
 import io.github.iltotore.iron.constraint.any.Pure
 import munit.FunSuite
 
 import java.time.{Clock, Instant, ZoneOffset}
 import java.util.concurrent.atomic.AtomicInteger
+
+import scala.caps.SharedCapability
 
 final class RunStepsSuite extends FunSuite:
   private given Creator = Creator.unrecorded
@@ -109,6 +112,20 @@ final class RunStepsSuite extends FunSuite:
     assertEquals(fixture.steps.code(name, codec)(_ => Right(written.incrementAndGet())), Right(7))
     assertEquals(written.get(), 0)
 
+  test("an output-limit halt records its failed attempt and pauses without spending a retry"):
+    val fixture = Fixture(RunJobs.Dry.No)
+    val calls = AtomicInteger(0)
+    val problem = RunSteps.Refused.Invalid(Checkpoint.Name("model"), RunSteps.Feedback("output limit"))
+    val halt = RunSteps.Halt.Pause(NonEmptyVector.one(problem))
+    val result = fixture.steps.model(Checkpoint.Name("model"), codec, StepState.MaxRetries(3)) { _ =>
+      val _ = calls.incrementAndGet()
+      Right(RunSteps.Answered(Left(RunSteps.Feedback("output limit")), details, Some(halt)))
+    }
+    assertEquals(result, Left(halt))
+    assertEquals(calls.get(), 1)
+    assertEquals(fixture.attempts.map(_.checkpoint.state), Vector(StepState.Failed))
+    assertEquals(fixture.attempts.flatMap(_.error), Vector(StepAttempt.Error("output limit")))
+
   test("a code step's owner write rolls back if it crashes before its checkpoint"):
     val fixture = Fixture(RunJobs.Dry.No)
     val owned = fixture.memory.cell(0)
@@ -146,3 +163,28 @@ final class RunStepsSuite extends FunSuite:
     val calls = AtomicInteger(0)
     assert(fixture.steps.code(Checkpoint.Name("changed"), codec)(_ => Right(calls.incrementAndGet())).isLeft)
     assertEquals(calls.get(), 0)
+
+  test("parallel model branches retain their client capture until every branch joins and then replay"):
+    val fixture = Fixture(RunJobs.Dry.No)
+    val calls = AtomicInteger(0)
+    val client = new RunStepsSuite.Client:
+      def answer: RunSteps.Answered[Int] =
+        val _ = calls.incrementAndGet()
+        RunSteps.Answered(Right(7), details)
+    def execute: Either[RunSteps.Halt, Vector[Int]] =
+      val steps = fixture.steps
+      val branches = Vector.fill(3)(
+        steps.modelBranch(Checkpoint.Name("parallel-model"), codec, StepState.MaxRetries(0))(_ => Right(client.answer))
+      )
+      steps.parallel(branches)
+    assertEquals(execute, Right(Vector(7, 7, 7)))
+    assertEquals(execute, Right(Vector(7, 7, 7)))
+    assertEquals(calls.get(), 3)
+    assertEquals(
+      fixture.attempts.map(_.checkpoint.seq),
+      Vector(Checkpoint.Seq(1), Checkpoint.Seq(2), Checkpoint.Seq(3))
+    )
+
+object RunStepsSuite:
+  private trait Client extends SharedCapability:
+    def answer: RunSteps.Answered[Int]

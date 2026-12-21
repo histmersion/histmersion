@@ -30,20 +30,20 @@ final class RunSteps(
   def code[A](name: Checkpoint.Name, codec: Codec[A])(body: Writes -> Either[Problems, A]): Either[Halt, A] =
     codeAt(sequence.getAndUpdate(Checkpoint.Seq.after), name, codec)(body)
 
-  def model[A](name: Checkpoint.Name, codec: Codec[A], retries: StepState.MaxRetries)(
-      call: Feedback -> Either[Halt, Answered[A]]
+  def model[C^, A](name: Checkpoint.Name, codec: Codec[A], retries: StepState.MaxRetries)(
+      call: (Feedback -> Either[Halt, Answered[A]])^{C}
   ): Either[Halt, A] = modelAt(sequence.getAndUpdate(Checkpoint.Seq.after), name, codec, retries)(call)
 
   def codeBranch[A](name: Checkpoint.Name, codec: Codec[A])(body: Writes -> Either[Problems, A]): Branch[A] =
     new Branch[A]:
       def at(seq: Checkpoint.Seq): Either[Halt, A] = codeAt(seq, name, codec)(body)
 
-  def modelBranch[A](name: Checkpoint.Name, codec: Codec[A], retries: StepState.MaxRetries)(
-      call: Feedback -> Either[Halt, Answered[A]]
-  ): Branch[A] = new Branch[A]:
+  def modelBranch[C^, A](name: Checkpoint.Name, codec: Codec[A], retries: StepState.MaxRetries)(
+      call: (Feedback -> Either[Halt, Answered[A]])^{C}
+  ): Branch[A]^{C} = new Branch[A]:
     def at(seq: Checkpoint.Seq): Either[Halt, A] = modelAt(seq, name, codec, retries)(call)
 
-  def parallel[A](steps: Vector[Branch[A]]): Either[Halt, Vector[A]] =
+  def parallel[C^, A](steps: Vector[Branch[A]^{C}]): Either[Halt, Vector[A]] =
     val numbered = reserved(steps.size)
     val results = Scope.supervised {
       steps.zip(numbered).map((branch, seq) => Scope.fork(branch.at(seq))).map(_.join())
@@ -117,8 +117,13 @@ final class RunSteps(
         .map(Halt.Fail(_))
   }
 
-  private def modelAt[A](seq: Checkpoint.Seq, name: Checkpoint.Name, codec: Codec[A], retries: StepState.MaxRetries)(
-      call: Feedback -> Either[Halt, Answered[A]]
+  private def modelAt[C^, A](
+      seq: Checkpoint.Seq,
+      name: Checkpoint.Name,
+      codec: Codec[A],
+      retries: StepState.MaxRetries
+  )(
+      call: (Feedback -> Either[Halt, Answered[A]])^{C}
   ): Either[Halt, A] = replayed(seq, name, codec).flatMap {
     case Some(value) => Right(value)
     case None        =>
@@ -132,13 +137,13 @@ final class RunSteps(
       }
   }
 
-  @tailrec private def iterate[A](
+  @tailrec private def iterate[C^, A](
       seq: Checkpoint.Seq,
       name: Checkpoint.Name,
       codec: Codec[A],
       retries: StepState.MaxRetries,
       feedback: Feedback
-  )(call: Feedback -> Either[Halt, Answered[A]]): Either[Halt, A] =
+  )(call: (Feedback -> Either[Halt, Answered[A]])^{C}): Either[Halt, A] =
     val started = RunJobs.Stamp.now(clock)
     val checked = leases.fenced(lease)(admitted.flatMap(_ => next(seq))).left.map(Halt.Fail(_))
     val result = checked.flatMap { attempt =>
@@ -163,15 +168,16 @@ final class RunSteps(
           )
           .left
           .map(Halt.Fail(_))
-          .map(_ => (attempt, observed.validation))
+          .map(_ => (attempt, observed))
       }
     }
     result match
-      case Left(halt)                                                                 => Left(halt)
-      case Right((_, Right(value)))                                                   => Right(value)
-      case Right((attempt, Left(why))) if StepState.Attempt.retries(attempt, retries) =>
+      case Left(halt)                                                                                    => Left(halt)
+      case Right((_, Answered(_, _, Some(halt))))                                                        => Left(halt)
+      case Right((_, Answered(Right(value), _, None)))                                                   => Right(value)
+      case Right((attempt, Answered(Left(why), _, None))) if StepState.Attempt.retries(attempt, retries) =>
         iterate(seq, name, codec, retries, why)(call)
-      case Right((_, Left(why))) => Left(Halt.Fail(NonEmptyVector.one(Refused.Invalid(name, why))))
+      case Right((_, Answered(Left(why), _, None))) => Left(Halt.Fail(NonEmptyVector.one(Refused.Invalid(name, why))))
 
   private def record(
       seq: Checkpoint.Seq,
@@ -230,7 +236,7 @@ object RunSteps:
       trace: Vector[StepAttempt.Message]
   ) derives CanEqual
 
-  final case class Answered[A](validation: Either[Feedback, A], details: Details)
+  final case class Answered[A](validation: Either[Feedback, A], details: Details, halt: Option[Halt] = None)
 
   final class Writes private[agents] (
       dry: RunJobs.Dry,

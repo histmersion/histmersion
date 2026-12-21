@@ -45,7 +45,7 @@ object Scope:
       while left > 0L do left = elapsed.awaitNanos(left)
     finally waiting.unlock()
 
-  def supervised[A](body: Scope ?-> A): A = structured(body(using Scope(summon[Ox], Periodic.Monitor())))
+  def supervised[C^, A](body: (Scope ?-> A)^{C}): A = structured(body(using Scope(summon[Ox], Periodic.Monitor())))
 
   def supervisedWith[A](resource: SharedCapability)(body: (Scope ?-> A)^{resource}): A =
     structured(body(using Scope(summon[Ox], Periodic.Monitor())))
