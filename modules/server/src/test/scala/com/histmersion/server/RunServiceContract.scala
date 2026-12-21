@@ -5,10 +5,13 @@ import domain.automation.agents.{Lease, LeaseService, RunService, RunState}
 import domain.kernel.creator.Creator
 import domain.kernel.entity.IdSource
 import domain.kernel.problem.Problems
+import kernel.boundary.text.Show.shown
 import util.jobs.RunJobs
 import util.runtime.Scope
 
 import munit.FunSuite
+
+import scala.annotation.tailrec
 
 abstract class RunServiceContract extends FunSuite:
   protected def withRuns[A](use: (RunService, LeaseService, LeaseServiceContract.Moving) => A): A
@@ -52,14 +55,16 @@ abstract class RunServiceContract extends FunSuite:
             case RunState.Running                                   => Vector(RunState.Running)
             case RunState.Paused | RunState.Cancelled               => Vector(from)
             case RunState.Waiting | RunState.Done | RunState.Failed => Vector(RunState.Running, from)
-          val current = path.foldLeft(initial) { (record, next) =>
-            value(runs.transition(lease, record.row.id, expected = record.state, to = next))
-          }
+          @tailrec def followed(record: RunService.Record, pending: List[RunState]): RunService.Record = pending match
+            case Nil          => record
+            case next :: rest =>
+              followed(value(runs.transition(lease, record.row.id, expected = record.state, to = next)), rest)
+          val current = followed(initial, path.toList)
           val result = runs.transition(lease, current.row.id, expected = from, to = to)
           assertEquals(
             result.isRight,
             RunState.moved(current = from, expected = from, to = to).isDefined,
-            s"$from -> $to"
+            s"${from.wire.shown} -> ${to.wire.shown}"
           )
           if result.isLeft then assertEquals(runs.found(current.row.id), Right(current))
         }

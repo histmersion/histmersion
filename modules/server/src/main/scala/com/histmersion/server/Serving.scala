@@ -1051,6 +1051,16 @@ object Serving:
                               filter = PostgresEventSourceFilter()
                             )
                             val backups = BackupWiring.live(backupSettings, database, environment.get("PATH"), clock)
+                            val retainedHome = CodexHome(
+                              HeldHomes.Home(
+                                Location.CodexSessions,
+                                codexHome.orElse(agentRuntimes.orElse(dataHome / Key("agents")) / Key("codex/home"))
+                              ),
+                              codexRetention,
+                              CodexHome.Launcher.host,
+                              clock,
+                              pass => Logger.root.info(s"codex home retention: ${pass.summary.shown}")
+                            )
                             val composition = Composition(
                               mediaTransactions = opened.transactor,
                               cardPictures = CardService(
@@ -1510,6 +1520,8 @@ object Serving:
                               ),
                               modelSpending = Some(modelSpending),
                               modelAdmissions = Some(modelAdmissions),
+                              runStorage =
+                                Some(RunStorage.postgres(opened.transactor, clock, Ids(clock, SecureRandom()))),
                               modelRuntimes = pluginHost.runtimes.map(bounds =>
                                 PluginModelClients.Runtimes(
                                   launcher = processes,
@@ -1522,18 +1534,7 @@ object Serving:
                                       drain = bounds.drain,
                                       grace = bounds.grace
                                     ),
-                                  codex = CodexHome(
-                                    HeldHomes.Home(
-                                      Location.CodexSessions,
-                                      codexHome.orElse(
-                                        agentRuntimes.orElse(dataHome / Key("agents")) / Key("codex/home")
-                                      )
-                                    ),
-                                    codexRetention,
-                                    CodexHome.Launcher.host,
-                                    clock,
-                                    pass => Logger.root.info(s"codex home retention: ${pass.summary.shown}")
-                                  )
+                                  codex = retainedHome
                                 )
                               ),
                               noteLength = noteLength,
@@ -1675,6 +1676,7 @@ object Serving:
                               collectionCallBudget = pluginHost.callSeconds.period
                             )
                             Scope.supervisedWith(composition, log.periodic) {
+                              if pluginHost.runtimes.isDefined then retainedHome.start()
                               composition
                                 .startWorkers()
                                 .fold(
