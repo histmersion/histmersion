@@ -20,6 +20,7 @@ final class ReservingClients(
       case Left(problems)  => Left(problems)
       case Right(spending) =>
         admissions.configure(spending.caps)
+        run.foreach(open => admissions.include(spending.runCaps(open)))
         clients.client(ref) match
           case Left(problems)            => Left(problems)
           case Right(step: StepClient)   => spending.counted(ref, Spending.Kind.Step, run).map(_ => step)

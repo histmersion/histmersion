@@ -3,11 +3,16 @@ package domain.automation.models
 
 import domain.automation.agents.ToolName
 import domain.kernel.problem.Problems
+import kernel.Newtype
+import kernel.boundary.http.SecretHeader
 import plugin.api.{AiMessage, AiRuntime, AiTool, AiTurn, Http}
+import util.http.Header
 import util.nonempty.NonEmptyVector
 import util.plugins.PluginSet
 import util.plugins.guard.{AiCall, GrantedAiRun}
 import util.storage.{Files, Location}
+
+import io.github.iltotore.iron.constraint.any.Pure
 
 final class PluginStepClient(
     val ref: ModelRef,
@@ -42,6 +47,9 @@ final class PluginStepClient(
       .map(PluginStepClient.ran(ref, _))
 
 object PluginStepClient:
+  private object Transport extends Newtype[String, Pure]:
+    private[PluginStepClient] def of(text: String): T = carry(text)
+
   def wholeSteps: ModelClients.Failure =
     ModelClients.Failure.Unsupported(
       ModelClients.Reason("a command-line runtime runs whole steps, not single model calls")
@@ -63,10 +71,14 @@ object PluginStepClient:
       known = request.step.known.map(AiTool.Name.lift.carried(_)),
       builtins = request.step.builtins.map(AiRuntime.Step.Builtin.lift.carried(_)),
       mcp = request.step.grant.map(grant =>
+        val authorization = SecretHeader.revealed(
+          Header.Name("Authorization"),
+          grant.token.map(token => Header.Value.bearer(Header.Value.lift.carried(token)))
+        )
         AiRuntime.Step.Mcp(
           AiRuntime.Step.Mcp.Server.lift.carried(grant.server),
           Http.Url.lift.carried(grant.url),
-          AiRuntime.Step.Mcp.Token.lift.carried(grant.token)
+          AiRuntime.Step.Mcp.Token.lift.carried(Transport.of(authorization.value.stripPrefix("Bearer ")))
         )
       ),
       quota = request.step.quota.map(Http.Url.lift.carried(_))

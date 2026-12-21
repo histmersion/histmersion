@@ -27,6 +27,10 @@ final class RunSteps(
 )(using Creator):
   import RunSteps.*
 
+  def authority: RunToken.Authority = new RunToken.Authority:
+    def admitted(reads: Set[AgentTool.Contribution.Read]): Either[Problems, Set[AgentTool.Contribution.Read]] =
+      leases.fenced(lease)(RunSteps.this.admitted).map(_ => reads)
+
   def code[A](name: Checkpoint.Name, codec: Codec[A])(body: Writes -> Either[Problems, A]): Either[Halt, A] =
     codeAt(sequence.getAndUpdate(Checkpoint.Seq.after), name, codec)(body)
 

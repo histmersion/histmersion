@@ -2,7 +2,7 @@ package com.histmersion
 package domain.automation.models
 
 import domain.automation.agents.ToolName
-import kernel.Newtype
+import kernel.{Newtype, Secret}
 
 import io.github.iltotore.iron.constraint.any.Pure
 
@@ -30,7 +30,7 @@ object ModelStep:
   type Token = Token.T
   object Token extends Newtype[String, Pure]
 
-  final case class Grant(server: Server, url: Url, token: Token) derives CanEqual
+  final case class Grant(server: Server, url: Url, token: Secret[Token]) derives CanEqual
 
   type Retries = Retries.T
   object Retries extends Newtype[Int, Pure]

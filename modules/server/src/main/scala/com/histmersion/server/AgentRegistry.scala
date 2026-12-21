@@ -1,7 +1,7 @@
 package com.histmersion
 package server
 
-import domain.automation.agents.{AgentDefinition, ToolName}
+import domain.automation.agents.{AgentDefinition, RunProgram, ToolName}
 import domain.automation.workflows.Contributions
 import domain.library.agents.LibraryAgentTools
 import domain.research.agents.ResearchAgentTools
@@ -9,6 +9,8 @@ import domain.research.agents.ResearchAgentTools
 import scala.caps.{CapSet, SharedCapability}
 
 final class AgentRegistry(library: LibraryAgentTools^, research: ResearchAgentTools) extends SharedCapability:
+  def programs: Vector[RunProgram] = Vector.empty
+
   def contributions: Contributions[CapSet^{library}] =
     Contributions(
       workflows = Vector.empty,

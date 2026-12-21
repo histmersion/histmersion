@@ -39,7 +39,7 @@ final class RunModels[C^](
     clients: ModelClients,
     spending: ReservingClients.Settings,
     whole: RunModels.Whole
-):
+) extends RunProgram.Models:
   def model[Ts <: Tuple, A](
       definition: AgentDefinition[Ts],
       name: Checkpoint.Name,
@@ -51,7 +51,7 @@ final class RunModels[C^](
       allowed: Vector[ToolName]
   )(validate: A -> Either[RunSteps.Feedback, A]): Either[RunSteps.Halt, A] =
     val identity = AgentRun.Step(
-      AgentRun.Id.lift.carried(RunModels.Words.of(record.row.id.shown)),
+      StepTokens.run(record.row.id),
       AgentRun.Step.Name.lift.carried(name)
     )
     steps.model(name, codec, retries) { feedback =>
@@ -59,7 +59,7 @@ final class RunModels[C^](
         settings <- spending.spending.left.map(RunSteps.Halt.Pause(_))
         billing <- settings.billing(ref).left.map(RunSteps.Halt.Pause(_))
         client <- clients.client(ref).left.map(RunSteps.Halt.Pause(_))
-        answered <- tokens.lending(starter, definition.name, identity, limit) { token =>
+        answered <- tokens.scoped(starter, definition.name, identity, limit, steps.authority) { token =>
           Toolbox.lent(
             definition,
             contributed.tools.filter(tool => allowed.contains(tool.name)),
