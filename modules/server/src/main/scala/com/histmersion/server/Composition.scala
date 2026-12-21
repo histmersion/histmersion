@@ -55,6 +55,7 @@ import config.automation.{
   PlanConfig,
   RunSupervisorConfig,
   RunTokenConfig,
+  RunWatchdogConfig,
   SpendingConfig,
   StepConfig,
   ToolResultCapConfig
@@ -101,6 +102,7 @@ import domain.automation.agents.{
   RunSupervisor,
   RunToken,
   RunTokens,
+  RunWatchdog,
   Scratch,
   StepTokens,
   ToolResultCap
@@ -542,7 +544,8 @@ final class Composition(
     val modelAdmissions: Option[Admissions] = None,
     val runStorage: Option[RunStorage] = None,
     val runSupervision: Option[Live[RunSupervisor.Settings]] = None,
-    val runGraph: Option[Graph[Layers, Http^{}]] = None
+    val runGraph: Option[Graph[Layers, Http^{}]] = None,
+    val runWatchdog: Option[Live[RunWatchdog.Settings]] = None
 ) extends SharedCapability:
   private lazy val remoteCovers: OpenLibrary.Fetch^ =
     val settings = openLibrarySettings
@@ -1202,8 +1205,8 @@ final class Composition(
       case _ => None
 
   lazy val runEngine: Option[Engine] =
-    (runStorage, modelSpending) match
-      case (Some(storage), Some(spending)) =>
+    (runStorage, modelSpending, runWatchdog) match
+      case (Some(storage), Some(spending), Some(watchdog)) =>
         val programs: Engine.Workflows = runGraph match
           case Some(graph) =>
             RunGenerations(
@@ -1227,9 +1230,18 @@ final class Composition(
                         .run(record, steps)
             )
           case None => assembledPrograms(pluginModels, spending.settings, agentGeneration, spending.tokenGrace)
-        val engine: Engine = Engine(storage.runs, storage.journal, storage.leases, programs, clock, SharedMemory())
+        val engine: Engine = Engine(
+          storage.runs,
+          storage.journal,
+          storage.leases,
+          programs,
+          clock,
+          SharedMemory(),
+          RunErrors(answers),
+          watchdog
+        )
         Some(engine)
-      case (None, _) | (_, None) => None
+      case _ => None
 
   private def assembledPrograms(
       clients: ModelClients,
@@ -1849,6 +1861,20 @@ object Composition:
           .settings(building.config.resolved)
           .left
           .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.agents.lease"))))
+      )(using Hot.Release.nothing, outbound)
+      .map(hot => Live.of(graph, hot))
+
+  def runWatchdog(graph: Graph[Layers, Http^{}])(using outbound: Http^): Either[Problems, Live[RunWatchdog.Settings]] =
+    graph
+      .node[RunWatchdog.Settings](
+        Plan.Name("agents.watchdog"),
+        Vector.empty,
+        Vector(Plan.Key("histmersion.agents.watchdog"), Plan.Key("histmersion.agents.providers"))
+      )(building =>
+        RunWatchdogConfig
+          .settings(building.config.resolved)
+          .left
+          .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.agents.watchdog"))))
       )(using Hot.Release.nothing, outbound)
       .map(hot => Live.of(graph, hot))
 

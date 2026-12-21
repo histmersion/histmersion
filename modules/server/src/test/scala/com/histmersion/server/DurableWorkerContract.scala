@@ -28,7 +28,7 @@ import util.database.SharedMemory
 import util.http.Header
 import util.jobs.RunJobs
 import util.process.{Argument, Processes, Run, Streamed, Tool}
-import util.runtime.{Scope, Signal}
+import util.runtime.{Live, Scope, Signal}
 import util.storage.{Directory, Files, Key, Location, Root}
 
 import io.github.iltotore.iron.constraint.any.Pure
@@ -70,7 +70,16 @@ abstract class DurableWorkerContract extends StepJournalContract:
             val _ = blocked.await(Duration.ofSeconds(30))
           catch case _: InterruptedException => ()
           Right(())
-      val engine = Engine(runs, journal, leases, workflows, clock, memory)
+      val engine = Engine(
+        runs,
+        journal,
+        leases,
+        workflows,
+        clock,
+        memory,
+        RunErrors(ServerAnswers()),
+        RunSupervisorFixture.watchdog
+      )
       val queued = Vector.fill(3)(
         value(
           engine.start(
@@ -94,7 +103,15 @@ abstract class DurableWorkerContract extends StepJournalContract:
           val _ = reported.updateAndGet(_ :+ problems)
       Scope.supervised {
         val worker =
-          DurableWorker(engine, summon[Scope], memory.cell(Some(lease)), revocation, reporter, Engine.Width(2))
+          DurableWorker(
+            engine,
+            summon[Scope],
+            memory.cell(Some(lease)),
+            revocation,
+            reporter,
+            Live.fixed(Lease.Keeper.Grace.of(Duration.ofSeconds(2))),
+            Engine.Width(2)
+          )
         worker.tick()
         assert(began.await(Duration.ofSeconds(15)).isDefined)
         worker.tick()
@@ -159,7 +176,16 @@ abstract class DurableWorkerContract extends StepJournalContract:
                 )
               }
           }
-      val engine = Engine(runs, journal, leases, programs, clock, memory)
+      val engine = Engine(
+        runs,
+        journal,
+        leases,
+        programs,
+        clock,
+        memory,
+        RunErrors(ServerAnswers()),
+        RunSupervisorFixture.watchdog
+      )
       val reported = memory.cell(Vector.empty[Problems])
       val reporter = new DurableWorker.Reporter:
         def report(problems: Problems): Unit =
@@ -168,9 +194,9 @@ abstract class DurableWorkerContract extends StepJournalContract:
         val heldA = memory.cell(Option.empty[Lease])
         val heldB = memory.cell(Option.empty[Lease])
         val revocation = StepTokens(tokens, authorizer, RunToken.Grace.of(Duration.ofSeconds(60)))
-        val workerA = DurableWorker(engine, summon[Scope], heldA, revocation, reporter)
-        val workerB = DurableWorker(engine, summon[Scope], heldB, revocation, reporter)
         val grace = Lease.Keeper.Grace.of(Duration.ofSeconds(15))
+        val workerA = DurableWorker(engine, summon[Scope], heldA, revocation, reporter, Live.fixed(grace))
+        val workerB = DurableWorker(engine, summon[Scope], heldB, revocation, reporter, Live.fixed(grace))
         val first = Lease.Keeper(
           leases,
           LeaseServiceContract.A,

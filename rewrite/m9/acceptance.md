@@ -1859,7 +1859,7 @@ Local uncached `testOnly`: `ModelProgressSuite` 2, `EngineSuite` 2, `RunStepsSui
 `GrantedAiRunSuite` 6 and physical `StreamedSuite` 12 passed (30 cases). The integration follow-up
 passed `RunModelsSuite` 1, scripted process twin 2, launching twin 11, and step twins 14 each
 (42 cases). All 72 cases passed. The new physical case reads 5,000 Unicode diagnostic characters,
-checks the exact bounded tail and observes progress before process exit. The step twins retain their
+checks the exact bounded tail and observes progress callbacks. The step twins retain their
 physical stop/restore evidence on the guarded database cluster. This is the progress path; watchdog
 decisions and durable heartbeat/stop outcomes are not established by this part.
 
@@ -1887,3 +1887,52 @@ guarded test cluster on port 55473. No frozen answer was re-recorded or credited
 or enforcement rule changed: entry normalization stays with the jobs owner, which already depends
 on the JSON tree library. Files: jobs-model `RunJobs.Entries`; jobs-infra `StoredEntry`, `RunJobRow`,
 `StoredEntrySuite`; server `RunServiceContract`.
+
+### 14.15 S7 live watchdog and durable stop outcomes (branch `m9-s7b`, 2026-12-22)
+
+The engine now persists interruption, cancellation and watchdog outcomes as complete stored entries.
+It clears transient progress at settlement, keeps the actual last heartbeat, and publishes state and
+observations under the same lease and row lock. Queued admission clears a previous error and deadline
+atomically. Restart reconciliation writes `Run.Interrupted` and schedules only known unattended origins;
+a person, an absent origin and an unknown origin stay paused. A due pause returns to the durable queue
+once, with its checkpoint history kept.
+
+`RunWatchdog` checks strict elapsed silence against a live policy, counts existing warnings for the
+exact checkpoint, and requests a scheduled pause or terminal failure at the configured maximum. The
+worker revokes the run's tokens before stopping its owned process tree. Concurrent stalls share the
+same grace interval through parallel cleanup. The halt is checked again inside final publication, so
+a provider's late successful answer cannot replace it. A timer persists observed activity at the
+configured heartbeat interval; it does not manufacture activity.
+
+`RunWatchdogConfig` reads the existing watchdog settings and six provider timeouts. Its automatic
+threshold rounds the longest timeout up to minutes and adds `stall-grace-minutes`, default five;
+positive explicit stall minutes override it. The margin is documented in the configuration reference
+and migration §6. The graph rebuilds this policy on relevant reloads, independently of an executing
+workflow's retained generation. See [ADR 0080](../../docs/adr/0080-stop-stalled-runs-through-the-owned-worker.md).
+
+Proof already completed for this part: the step twins passed 18 cases each, including four new fake-clock
+contracts with real held process trees (two stalls through pause/resume/failure, revocation and rejected
+late checkpoints; heartbeat throttling and no revival; a live threshold change; restart origins).
+The run twins passed 11 each. `RunErrorsSuite` matches complete newly produced interruption,
+cancellation and stall errors against the frozen engine fixture, applying its existing elapsed-minute
+text normalization while retaining numeric data. `EngineSuite` 2, `RunWatchdogSuite` 3,
+`RunWatchdogConfigSuite` 2, `RunModelsSuite` 1, `SettingsContractSuite` 9 and `StreamedSuite` 13 passed.
+The new process case holds the process open and requires stderr progress before exit; this strengthens
+§14.13's completed-output callback check. Architecture passed all 26 tests in 13 suites. The import
+audit inspected 75 changed Scala sources; the sole import-group mismatch was fixed and rechecked.
+`RunSupervisionReloadSuite` 1 and `MaintenanceWiringSuite` 3 passed. The format check passed,
+including its deliberate parse-error canary. No database suite was skipped,
+no native build ran and no enforcement setting or frozen answer changed.
+
+Files for this coherent commit: automation-model `RunErrors`, `RunWatchdog`, `Engine`, `RunService`,
+`Checkpoint` and model suites; automation-infra `DurableWorker`/`DurableSupervisor`; automation-config
+watchdog reader and suite; automation-surface `RunModelsSuite`; jobs-model origin/warning helpers;
+server composition/serving, error encoder and suite, watchdog fixture/shared contract and their twin
+registrations, existing constructor fixtures; process `StreamedSuite`; settings defaults/contract;
+configuration and migration references, ADR 0080/index and this ledger.
+
+This is not whole S7 acceptance. The run surfaces, live quota route, general canonical JSON/retry
+coverage and replays still follow. The generic new-problem fallback retains every rendered message but
+does not yet reproduce master's typed provider/budget errors. Queue-time generation retention,
+pipeline-version refusal and resumed run-budget history also remain unproved; the retained executing
+generation and restore contract do not establish those properties.

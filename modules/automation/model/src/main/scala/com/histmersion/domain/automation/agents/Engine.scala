@@ -8,7 +8,9 @@ import kernel.Newtype
 import util.database.{SharedMemory, SharedState}
 import util.jobs.RunJobs
 import util.nonempty.NonEmptyVector
+import util.runtime.Live
 
+import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.numeric.Greater
 
 import java.time.Clock
@@ -21,7 +23,9 @@ final class Engine(
     leases: LeaseService,
     workflows: Engine.Workflows,
     clock: Clock,
-    memory: SharedMemory
+    memory: SharedMemory,
+    errors: RunErrors,
+    supervision: Live[RunWatchdog.Settings]
 ) extends SharedCapability:
   def start(lease: Lease, request: RunService.Request)(using Creator): Either[Problems, RunService.Record] =
     if workflows.pipelines.contains(request.pipeline) then runs.start(lease, request)
@@ -48,24 +52,135 @@ final class Engine(
       Creator
   ): Either[Problems, RunService.Record] =
     val id = record.row.id
-    runs.transition(lease, id, expected = RunState.Queued, to = RunState.Running).flatMap { running =>
-      val steps = RunSteps(running, lease, runs, journal, leases, clock, memory.cell(Checkpoint.Seq.first), control)
-      control.entered(Checkpoint.Seq.first, RunJobs.Stamp.now(clock))
-      val outcome =
-        try control.halt.fold(workflows.run(running, steps))(Left(_))
-        catch
-          case _: InterruptedException =>
-            control.stop()
-            Left(RunSteps.Halt.Pause(NonEmptyVector.one(Engine.Refused.Interrupted)))
-      val state = control.halt.fold(outcome)(Left(_)) match
+    runs
+      .publishing(lease, id) { _ =>
+        runs.transition(lease, id, expected = RunState.Queued, to = RunState.Running).flatMap { _ =>
+          runs.observed(lease, id)(_.modify(_.error).setTo(None).modify(_.resumeAt).setTo(None))
+        }
+      }
+      .flatMap(active => executeActive(lease, active, control))
+
+  private def executeActive(lease: Lease, running: RunService.Record, control: Engine.Control)(using
+      Creator
+  ): Either[Problems, RunService.Record] =
+    val id = running.row.id
+    val steps = RunSteps(running, lease, runs, journal, leases, clock, memory.cell(Checkpoint.Seq.first), control)
+    control.entered(Checkpoint.Seq.first, RunJobs.Stamp.now(clock))
+    val outcome =
+      try control.halt.fold(workflows.run(running, steps))(Left(_))
+      catch
+        case _: InterruptedException =>
+          control.stop()
+          Left(RunSteps.Halt.Pause(NonEmptyVector.one(Engine.Refused.Interrupted)))
+    runs.publishing(lease, id) { _ =>
+      val settled = control.halt.fold(outcome)(Left(_))
+      val state = settled match
         case Right(())                    => RunState.Done
         case Left(RunSteps.Halt.Cancel)   => RunState.Cancelled
         case Left(RunSteps.Halt.Fail(_))  => RunState.Failed
         case Left(RunSteps.Halt.Pause(_)) => RunState.Paused
-      runs.transition(lease, id, expected = RunState.Running, to = state)
+      val error = settled.left.toOption.map(errors.halted)
+      val now = RunJobs.Stamp.now(clock)
+      val automatic = RunJobs.Origin.mode(running.row.specification.origin) == RunJobs.Origin.Mode.Automatic
+      val interrupted = settled.left.toOption.exists {
+        case RunSteps.Halt.Pause(problems)                => problems.toVector.contains(Engine.Refused.Interrupted)
+        case RunSteps.Halt.Cancel | RunSteps.Halt.Fail(_) => false
+      }
+      val resumeAt = control.stopping
+        .flatMap(_.resumeAt)
+        .orElse(
+          Option.when(automatic && interrupted)(RunJobs.Stamp.after(now, supervision.current.interruptedResume))
+        )
+      runs.transition(lease, id, expected = RunState.Running, to = state).flatMap { _ =>
+        runs.observed(lease, id)(
+          _.modify(_.error)
+            .setTo(error)
+            .modify(_.progress)
+            .setTo(None)
+            .modify(_.resumeAt)
+            .setTo(resumeAt)
+            .modify(_.heartbeat)
+            .using(previous => control.lastBeat.map(_.at).orElse(previous))
+        )
+      }
     }
 
-  def reconcile(lease: Lease)(using Creator): Either[Problems, Unit] = runs.reconcile(lease).map(_ => ())
+  def reconcile(lease: Lease)(using Creator): Either[Problems, Unit] =
+    val now = RunJobs.Stamp.now(clock)
+    val after = RunJobs.Stamp.after(now, supervision.current.interruptedResume)
+    val error = errors.interrupted
+    runs
+      .reconcile(
+        lease,
+        record =>
+          record.row.observed
+            .modify(_.progress)
+            .setTo(None)
+            .modify(_.error)
+            .setTo(Some(error))
+            .modify(_.resumeAt)
+            .setTo(
+              Option.when(
+                RunJobs.Origin.mode(record.row.specification.origin) == RunJobs.Origin.Mode.Automatic
+              )(after)
+            )
+      )
+      .map(_ => ())
+
+  def resumeDue(lease: Lease)(using Creator): Either[Problems, Unit] =
+    val now = RunJobs.Stamp.now(clock)
+    runs.listed.flatMap { records =>
+      records
+        .filter(record =>
+          record.state == RunState.Paused && workflows.pipelines.contains(record.row.pipeline) &&
+            record.row.observed.resumeAt.exists(at => summon[Ordering[RunJobs.Stamp]].lteq(at, now))
+        )
+        .foldLeft[Either[Problems, Unit]](Right(())) { (before, record) =>
+          before.flatMap { _ =>
+            runs.publishing(lease, record.row.id) { _ =>
+              runs
+                .transition(lease, record.row.id, expected = RunState.Paused, to = RunState.Queued)
+                .flatMap(_ =>
+                  runs.observed(lease, record.row.id)(_.modify(_.resumeAt).setTo(None).modify(_.error).setTo(None))
+                )
+                .map(_ => ())
+            }
+          }
+        }
+    }
+
+  def watch(lease: Lease, id: Id[RunJobs.Row], control: Engine.Control)(using
+      Creator
+  ): Either[Problems, Option[RunWatchdog.Decision]] =
+    runs.publishing(lease, id) { record =>
+      if record.state != RunState.Running || control.halt.isDefined then Right(None)
+      else
+        control.lastBeat match
+          case None       => Right(None)
+          case Some(beat) =>
+            RunWatchdog.check(record, beat, RunJobs.Stamp.now(clock), supervision.current) match
+              case Some(decision) =>
+                control.request(decision.halt, decision.resumeAt)
+                val error = errors.halted(decision.halt)
+                runs
+                  .observed(lease, id)(
+                    _.modify(_.warnings)
+                      .using(_ :+ decision.warning)
+                      .modify(_.error)
+                      .setTo(Some(error))
+                      .modify(_.resumeAt)
+                      .setTo(decision.resumeAt)
+                      .modify(_.heartbeat)
+                      .setTo(Some(beat.at))
+                  )
+                  .map(_ => Some(decision))
+              case None =>
+                val persist = record.row.observed.heartbeat.forall(previous =>
+                  RunJobs.Stamp.elapsed(since = previous, now = beat.at).compareTo(supervision.current.heartbeat) >= 0
+                )
+                if persist then runs.observed(lease, id)(_.modify(_.heartbeat).setTo(Some(beat.at))).map(_ => None)
+                else Right(None)
+    }
 
   def interrupted(lease: Lease, id: Id[RunJobs.Row])(using Creator): Either[Problems, RunService.Record] =
     runs.transition(lease, id, expected = RunState.Running, to = RunState.Paused)

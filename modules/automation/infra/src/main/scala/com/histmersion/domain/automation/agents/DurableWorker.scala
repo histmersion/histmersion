@@ -6,7 +6,7 @@ import domain.kernel.problem.{Outcome, Problem, Problems}
 import util.database.SharedState
 import util.jobs.RunJobs
 import util.nonempty.NonEmptyVector
-import util.runtime.{OwnedWork, Scope, Serial}
+import util.runtime.{Live, OwnedWork, Scope, Serial}
 
 import java.time.Duration
 
@@ -18,6 +18,7 @@ final class DurableWorker(
     held: SharedState[Option[Lease]],
     tokens: RunToken.Revocation,
     reporter: DurableWorker.Reporter,
+    stoppingGrace: Live[Lease.Keeper.Grace],
     width: Engine.Width = Engine.Width.one
 )(using Creator)
     extends Lease.Keeper.Owned:
@@ -27,6 +28,35 @@ final class DurableWorker(
   ] = SharedState(Vector.empty)
 
   def tick(): Unit = serial {
+    held.get().foreach { lease =>
+      val refused = SharedState(initial = false)
+      val stalled = active.get().filter { (record, control, _) =>
+        engine.watch(lease, record.row.id, control) match
+          case Left(problems) =>
+            reporter.report(problems)
+            refused.set(value = true)
+            false
+          case Right(None)    => false
+          case Right(Some(_)) =>
+            tokens.revoked(record.row.id)
+            true
+      }
+      if refused.get() then stop(stoppingGrace.current).left.foreach(reporter.report)
+      else
+        val stopped = Scope.supervised {
+          stalled
+            .map((_, _, work) => Scope.fork(work.stop(Lease.Keeper.Grace.duration(stoppingGrace.current))))
+            .map(_.join())
+        }
+        if stopped.contains(OwnedWork.Stopped.Overran) then
+          held.set(None)
+          reporter.report(NonEmptyVector.one(DurableWorker.Refused.StopOverran))
+      if held.get().isDefined then
+        engine.resumeDue(lease).left.foreach { problems =>
+          reporter.report(problems)
+          held.set(None)
+        }
+    }
     val remaining = active.get().filter { (_, _, running) =>
       running.answer match
         case None                                     => true

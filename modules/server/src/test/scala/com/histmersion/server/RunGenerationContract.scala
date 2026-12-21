@@ -61,7 +61,16 @@ abstract class RunGenerationContract extends RunSupervisorContract:
           val _ = seen.updateAndGet(_ :+ generation.retained.agentMcp)
           Right(())
       val workflows: Engine.Workflows = RunGenerations(graph, programs)
-      val engine: Engine = Engine(runs, journal, leases, workflows, clock, memory)
+      val engine: Engine = Engine(
+        runs,
+        journal,
+        leases,
+        workflows,
+        clock,
+        memory,
+        RunErrors(ServerAnswers()),
+        RunSupervisorFixture.watchdog
+      )
       val lease = value(leases.takeOver(Lease.Name.agents, Lease.Owner("generation:1"), Lease.Ttl(30L)))
       val first = value(engine.start(lease, RunSupervisorFixture.request(RunJobs.Target("first"))))
       Scope.supervised {

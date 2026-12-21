@@ -69,11 +69,11 @@ final class DurableSupervisor(
     queued.flatMap(reply => reply.await(settings.current.patience).getOrElse(refused(RunSupervisor.Refused.TimedOut)))
 
   private def background(): Unit = Scope.supervisedWith(this) {
-    val worker = DurableWorker(engine, summon[Scope], held, tokens, reporter, settings.current.width)
     val ttl = new Live[Lease.Ttl]:
       def current: Lease.Ttl = settings.current.ttl
     val grace = new Live[Lease.Keeper.Grace]:
       def current: Lease.Keeper.Grace = settings.current.grace
+    val worker = DurableWorker(engine, summon[Scope], held, tokens, reporter, grace, settings.current.width)
     val keeper = Lease.Keeper(leases, owners.fresh, ttl, grace, worker, SharedState(None))
     phase.set(Phase.Running)
     try
