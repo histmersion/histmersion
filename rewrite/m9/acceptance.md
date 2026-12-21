@@ -1664,3 +1664,12 @@ bounded order and filtering before the cap); the step twins passed the 10 inheri
 contracts each, including two concurrent runs stopped while a third remains queued. PostgreSQL used
 port 55473 and scratch names ending `_test`. No schema, enforcement, native build or recorded answer
 changed. Production supervision and the remaining acceptance obligations are still open.
+
+### 14.10 S7 retained live reads (branch `m9-s7b`, 2026-12-21)
+
+`Graph.pinned` carries the callback's named captures. `Live.retained` reads through the caller's
+existing pin; `Live.current` still opens a current-generation read. This lets a run hold its original
+execution settings and resources while ordinary readers see a reload, without storing a scope or a
+borrowed model capability. Local uncached `testOnly`: util-runtime-model `GraphSuite` 17 passed,
+including the new retained/current/release case and the existing concurrent-reader, refusal, rollback
+and release contracts. Production run assembly and its evidence follow in the next part.
