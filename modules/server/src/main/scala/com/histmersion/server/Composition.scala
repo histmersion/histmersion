@@ -53,6 +53,7 @@ import config.automation.{
   GenerationConfig,
   ModelSettingsConfig,
   PlanConfig,
+  RunSupervisorConfig,
   RunTokenConfig,
   SpendingConfig,
   StepConfig,
@@ -89,10 +90,15 @@ import domain.automation.agents.{
   AgentStateControllers,
   AgentStateHandlers,
   AgentStateService,
+  DurableSupervisor,
+  DurableWorker,
   Engine,
   LentTools,
   ProbeTools,
   RunPrograms,
+  RunService,
+  RunSteps,
+  RunSupervisor,
   RunToken,
   RunTokens,
   Scratch,
@@ -112,6 +118,7 @@ import domain.automation.models.{
   Admissions,
   CodexRetention,
   JsonAnswer,
+  ModelClients,
   ModelControllers,
   ModelHandlers,
   ModelPicker,
@@ -356,7 +363,7 @@ import util.database.PhysicalStats
 import util.database.{Schema, SharedMemory, SharedTransactor, Writes}
 import util.http.Http
 import util.identity.{Origin, OriginService, PostgresOriginRepository}
-import util.jobs.{Job, JobsControllers, JobService, JobsHandlers, PostgresJobRepository}
+import util.jobs.{Job, JobsControllers, JobService, JobsHandlers, PostgresJobRepository, RunJobs}
 import util.jobs.stored.JobTable
 import util.log.{LogControllers, LogHandlers}
 import util.nonempty.NonEmptyVector
@@ -533,7 +540,9 @@ final class Composition(
     val modelRuntimes: Option[PluginModelClients.Runtimes^] = None,
     val modelSpending: Option[ModelSpending] = None,
     val modelAdmissions: Option[Admissions] = None,
-    val runStorage: Option[RunStorage] = None
+    val runStorage: Option[RunStorage] = None,
+    val runSupervision: Option[Live[RunSupervisor.Settings]] = None,
+    val runGraph: Option[Graph[Layers, Http^{}]] = None
 ) extends SharedCapability:
   private lazy val remoteCovers: OpenLibrary.Fetch^ =
     val settings = openLibrarySettings
@@ -597,6 +606,7 @@ final class Composition(
       _ <- recoverKinds(recoveredKinds.toList)
       count <- ingestQueue.recover()
       _ <- recheckControllers.recover()
+      _ <- startRuns()
     yield
       Logger.root.info(s"OCR recovery: $count unfinished job(s) marked failed")
       generateAgentTrees()
@@ -610,6 +620,14 @@ final class Composition(
       OcrConfig.Parallelism.workers(ocrParallelism).foreach { _ =>
         val _ = Scope.fork(ingestQueue.run(pictures))
       }
+
+  private def startRuns()(using Scope): Either[Problems, Unit] = runSupervisor match
+    case Some(supervisor) => supervisor.start()
+    case None             => Right(())
+
+  def stopRuns(): Unit = runSupervisor.foreach(
+    _.close().left.foreach(problems => Logger.root.error(s"run supervision could not stop: ${problems.toString}"))
+  )
 
   private def generateAgentTrees(): Unit =
     agentTreeControllers.started(agentsAtStart).foreach {
@@ -1026,7 +1044,8 @@ final class Composition(
       ): Either[Problems, Maintenance.Reindexed] =
         sources.reindexed(slice, maintenance.budget.current, creator)
     ,
-    maintenanceRecovery
+    maintenanceRecovery,
+    runSupervisor
   )
   lazy val maintenanceRecovery: Maintenance.Recovery =
     new Maintenance.Recovery:
@@ -1165,21 +1184,68 @@ final class Composition(
     RegisteredGazetteers(plugins, pluginGuard, pluginHttp, gazetteer, gazetteerSettings.batch)
   lazy val eventCatalogues: CatalogueProviderHandlers = CatalogueProviderHandlers(plugins, pluginGuard, authorizer)
   lazy val admissions: Admissions = modelAdmissions.getOrElse(Admissions.of(Vector.empty, Vector.empty))
-  lazy val runEngine: Option[Engine^] =
+  val runSupervisor: Option[RunSupervisor] =
+    (runEngine, runStorage, modelSpending, runSupervision) match
+      case (Some(engine), Some(storage), Some(spending), Some(policy)) =>
+        given Creator = Creator.unrecorded
+        val supervisor: RunSupervisor = DurableSupervisor(
+          engine,
+          storage.leases,
+          RunOwners(ids),
+          policy,
+          StepTokens(runTokens, authorizer, spending.tokenGrace),
+          new DurableWorker.Reporter:
+            def report(problems: Problems): Unit =
+              Logger.root.error(s"run supervision failed: ${problems.toString}")
+        )
+        Some(supervisor)
+      case _ => None
+
+  lazy val runEngine: Option[Engine] =
     (runStorage, modelSpending) match
       case (Some(storage), Some(spending)) =>
-        val programs = RunPrograms(
-          agentRegistry.programs,
-          RunStarters(),
-          agentRegistry.contributions,
-          authorizer,
-          StepTokens(runTokens, authorizer, spending.tokenGrace),
-          RunBudgetClients(pluginModels, admissions, spending.settings, clock),
-          spending.settings,
-          RunWhole(agentGeneration)
-        )
-        Some(Engine(storage.runs, storage.journal, storage.leases, programs, clock, SharedMemory()))
+        val programs: Engine.Workflows = runGraph match
+          case Some(graph) =>
+            RunGenerations(
+              graph,
+              new RunGenerations.Programs:
+                def pipelines: Set[RunJobs.Pipeline] = agentRegistry.programs.map(_.pipeline).toSet
+                def run(record: RunService.Record, steps: RunSteps)(using Hot.Pinned): Either[RunSteps.Halt, Unit] =
+                  spending.retained match
+                    case Left(problems) => Left(RunSteps.Halt.Pause(problems))
+                    case Right(priced)  =>
+                      val fixed = new ReservingClients.Settings:
+                        def spending: Either[Problems, Spending] = Right(priced)
+                      val clients: PluginModelClients = PluginModelClients(
+                        Live.fixed(plugins.retained),
+                        pluginGuard,
+                        pluginHttp,
+                        modelListening,
+                        modelRuntimes
+                      )
+                      assembledPrograms(clients, fixed, Live.fixed(agentGeneration.retained), spending.tokenGrace)
+                        .run(record, steps)
+            )
+          case None => assembledPrograms(pluginModels, spending.settings, agentGeneration, spending.tokenGrace)
+        val engine: Engine = Engine(storage.runs, storage.journal, storage.leases, programs, clock, SharedMemory())
+        Some(engine)
       case (None, _) | (_, None) => None
+
+  private def assembledPrograms(
+      clients: ModelClients,
+      spending: ReservingClients.Settings,
+      generation: Live[AgentGeneration],
+      grace: Live[RunToken.Grace]
+  ): Engine.Workflows = RunPrograms(
+    agentRegistry.programs,
+    RunStarters(),
+    agentRegistry.contributions,
+    authorizer,
+    StepTokens(runTokens, authorizer, grace),
+    RunBudgetClients(clients, admissions, spending, clock),
+    spending,
+    RunWhole(generation)
+  )
 
   lazy val pluginModels: PluginModelClients =
     PluginModelClients(plugins, pluginGuard, pluginHttp, modelListening, modelRuntimes)
@@ -1763,6 +1829,26 @@ object Composition:
           .settings(building.config.resolved)
           .left
           .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.agents.runtimes"))))
+      )(using Hot.Release.nothing, outbound)
+      .map(hot => Live.of(graph, hot))
+
+  def runSupervision(
+      graph: Graph[Layers, Http^{}]
+  )(using outbound: Http^): Either[Problems, Live[RunSupervisor.Settings]] =
+    graph
+      .node[RunSupervisor.Settings](
+        Plan.Name("agents.supervision"),
+        Vector.empty,
+        Vector(
+          Plan.Key("histmersion.agents.enabled"),
+          Plan.Key("histmersion.agents.max-concurrent-runs"),
+          Plan.Key("histmersion.agents.lease")
+        )
+      )(building =>
+        RunSupervisorConfig
+          .settings(building.config.resolved)
+          .left
+          .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.agents.lease"))))
       )(using Hot.Release.nothing, outbound)
       .map(hot => Live.of(graph, hot))
 

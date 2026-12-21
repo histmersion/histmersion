@@ -5,7 +5,7 @@ import domain.automation.verified.lifecycle.Tenure
 import domain.kernel.problem.Problems
 import kernel.Newtype
 import util.database.SharedState
-import util.runtime.Serial
+import util.runtime.{Live, Serial}
 
 import io.github.iltotore.iron.constraint.any.Pure
 
@@ -19,18 +19,29 @@ object Lease:
   final class Keeper(
       leases: LeaseService,
       owner: Owner,
-      ttl: Ttl,
-      grace: Keeper.Grace,
+      ttl: Live[Ttl],
+      grace: Live[Keeper.Grace],
       owned: Keeper.Owned,
       current: SharedState[Option[Lease]]
   ):
+    def this(
+        leases: LeaseService,
+        owner: Owner,
+        ttl: Ttl,
+        grace: Keeper.Grace,
+        owned: Keeper.Owned,
+        current: SharedState[Option[Lease]]
+    ) =
+      this(leases, owner, Live.fixed(ttl), Live.fixed(grace), owned, current)
+
     private val serial = Serial()
     private val stopping = SharedState(initial = false)
+    private val currentOwner = SharedState(owner)
 
     def poll(): Either[Problems, Change] = serial {
       val stopped = if stopping.get() then stop() else Right(())
       stopped.flatMap { _ =>
-        leases.claim(Name.agents, owner, ttl) match
+        leases.claim(Name.agents, currentOwner.get(), ttl.current) match
           case Left(problems)               => stop().flatMap(_ => Left(problems))
           case Right(Standing.Elsewhere(_)) =>
             val change = if current.get().isDefined then Change.Lost else Change.Waiting
@@ -44,10 +55,13 @@ object Lease:
       }
     }
 
-    def restored(): Either[Problems, Lease] = serial {
+    def restored(): Either[Problems, Lease] = restored(currentOwner.get())
+
+    def restored(replacement: Owner): Either[Problems, Lease] = serial {
       for
         _ <- stop()
-        lease <- leases.takeOver(Name.agents, owner, ttl)
+        lease <- leases.takeOver(Name.agents, replacement, ttl.current)
+        _ = currentOwner.set(replacement)
         _ <- adopt(lease)
       yield lease
     }
@@ -60,7 +74,7 @@ object Lease:
     private def stop(): Either[Problems, Unit] =
       if current.get().isDefined then
         stopping.set(value = true)
-        owned.stop(grace).map { _ =>
+        owned.stop(grace.current).map { _ =>
           current.set(None)
           stopping.set(value = false)
         }
@@ -113,6 +127,7 @@ object Lease:
 
   type Ttl = Ttl.T
   object Ttl extends Newtype[Long, Pure]:
+    def of(duration: Duration): Ttl = carry(duration.toSeconds)
     def seconds(ttl: Ttl): Duration = Duration.ofSeconds(Math.max(0L, unwrap(ttl)))
     private[agents] def millis(ttl: Ttl): BigInt = BigInt(Math.max(0L, unwrap(ttl))) * 1000
 

@@ -20,7 +20,7 @@ import config.plugins.PluginHostConfig
 import config.research.ResearchConfig
 import config.settings.{LayeredSettings, Layers, ReferenceConf, Ui}
 import config.storage.StorageConfig
-import domain.automation.agents.{AgentStateService, RunTokens, Scratch, ToolResultCap}
+import domain.automation.agents.{AgentStateService, RunSupervisor, RunTokens, Scratch, ToolResultCap}
 import domain.automation.agents.generation.AgentGeneration
 import domain.automation.goals.{GoalRecordService, GoalService}
 import domain.automation.subjects.{SubjectService, SubjectState}
@@ -1136,9 +1136,14 @@ object TestComposition:
       Live.fixed(budget),
       Writes.open,
       new MaintenanceWiring.Factory:
-        def apply(owners: Maintenance.Owners, recovery: Maintenance.Recovery): MaintenanceService =
+        def apply(
+            owners: Maintenance.Owners,
+            recovery: Maintenance.Recovery,
+            supervisor: Option[RunSupervisor]
+        ): MaintenanceService =
           val _ = owners
           val _ = recovery
+          val _ = supervisor
           MaintenanceService.InMemory(site, backups.permit, registered)
     )
   def query: QueryService = QueryService.InMemory(Vector.empty, Map.empty, clock)

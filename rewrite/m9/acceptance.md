@@ -25,7 +25,7 @@ Required CI means the checks required on `next`, not a successful documentation 
 | **S4** | HTTP AI plugins and host | met on `m9-s4c` for S4's share (§11, §11.1, §11.2), pending landing and required CI. Done: SPI generation 21, guarded host calls, the three HTTP plugins, the client port, the bounded loop and the guarded adapter. All 46 of 46 recorded requests are equal, and every outcome line but twelve worded failures (§6). Also done: the `hello-ai` third-party provider through the real factory, and the rollback, reload, credential and leak checks. Still with other slices: S6/S7 (chains and runs call the clients) and S9–S11 (answer schemas, `PluginAiRunSuite`) | Guarded generation calls, HTTP/testkit/third-party provider traces and native registration |
 | **S5** | CLI runtime plugins | S5's own share met on `m9-s5d` (§12, §12.1, §12.2): the three real plugins, the commands grant, the streamed process, the step adapter with its JVM smoke, the host's Codex home lock and retention, and the one strict-schema transform in plugin-api. Left to later slices: `ProbeRetrySuite`'s two claude-code blocks (S6 probe, S7 retries), the native smoke of a step (no surface runs a step before S7) | Three real plugins; fake executable streams/homes/tools/limits/cancel; native smoke |
 | **S6** | Models, allowances and plan pools | S6's own share met on `m9-s6e` (§13–§13.4): the verified admission, the concurrent gate, windows, limits, allowances, prices and the chain's choice with their laws; the model settings twins and readers; the gate around one turn with its bound; the caps each call claims (plan models exempt), every client wrapped and the spends read back at start; plan pools, readings, floors, holds, the refusal, single-flight refresh on fake clocks, the pick; the pools read through the runtime plugins (SPI generation 22); the surface, `agent doctor` and `agent probe` on REST, MCP and CLI. Left to later slices: the quota guard `POST /api/agents/quota/claude` (S7, with the run-token route; coordinator's decision 2026-12-20), the whole-run blocks of `ModelChainRunSuite`, `PlanQuotaRunSuite` and `PlanRefreshRunSuite` (S9, §2.1), the oracle credit of `ProbeRetrySuite`'s two S6 blocks (ported as tests; the ledger credits run blocks only through the run replay), native items CI-proved | Q2; chain/price/window/floor/refresh contracts, atomic admission and cache-off proofs |
-| **S7** | Runs, steps and leases | in progress: first part on `m9-s7` (§14); continuation on `m9-s7b` (§14.1–§14.3): durable tuple projections now compile with separation checking enabled; production execution and its remaining acceptance evidence are unfinished, so no additional slice acceptance is claimed | Q3/Q5; lifecycle proof, durable replay/dry-run/restore/watchdog/concurrent lease contracts; S5's native smoke: a native server runs one scripted command-line step through the run operation (§12.2); the Codex home's retention pass moves off the step's thread into a supervised background job, so a step's answer is not delayed by the vacuum |
+| **S7** | Runs, steps and leases | in progress: first part on `m9-s7` (§14); continuation on `m9-s7b` (§14.1–§14.11): tuple projections and supervised durable execution keep separation checking enabled; two-holder process-stop, live shutdown, executing-generation reload and real restore checks pass; the remaining acceptance work is unfinished, so no additional slice acceptance is claimed | Q3/Q5; lifecycle proof, durable replay/dry-run/restore/watchdog/concurrent lease contracts; S5's native smoke: a native server runs one scripted command-line step through the run operation (§12.2); the Codex home's retention pass moves off the step's thread into a supervised background job, so a step's answer is not delayed by the vacuum |
 | **S8** | Approvals | notYet | Q7; one claim/effect, blocking continuation, manual policy, crash/race/rollback and lifecycle proof |
 | **S9** | Library workflows and goal planning | notYet | Actual source/acquisition/goal writes, verified quotes, dry runs and plan effects |
 | **S10** | Research workflows | notYet | All review/compile/filter/proposal cases, M5 fixer validation and owner rows |
@@ -1732,3 +1732,81 @@ execution settings and resources while ordinary readers see a reload, without st
 borrowed model capability. Local uncached `testOnly`: util-runtime-model `GraphSuite` 17 passed,
 including the new retained/current/release case and the existing concurrent-reader, refusal, rollback
 and release contracts. Production run assembly and its evidence follow in the next part.
+
+### 14.11 S7 production supervision and restore (branch `m9-s7b`, 2026-12-21)
+
+Production starts `DurableSupervisor` in the server's supervised scope and waits for the first lease
+poll before serving. Disabled agents take no lease. The supervisor owns its keeper, worker pool and
+work handles inside that scope; the composition and maintenance service retain a mailbox control
+port. Shutdown closes that port before the server scope exits, including startup and listener
+failures. The wakeup retains a request arriving before its wait. The design is
+[ADR 0078](../../docs/adr/0078-own-run-supervision-inside-the-server-scope.md).
+
+The keeper reads TTL and stop grace live; the renewal loop reads its period live. The three positive
+`agents.lease` settings, their environment overrides, documentation and migration §6 row are added;
+renewal must precede expiry. The existing enabled/width settings remain set-once. A rejected reload
+publishes neither a partial policy nor a new generation.
+
+`RunMaintenance` quiesces before the database's exclusive restore bracket and resumes after its gate
+reopens. Cleanup joins the owned work before restore proceeds. Resume rotates the owner identity,
+takes over and reconciles before dispatching from the restored database. The supervisor has no cached
+queue to replay into a replacement database. A failing maintenance body also resumes before its
+exception propagates. An overrun remains a refusal rather than pretending cleanup succeeded.
+
+`RunGenerations` retains the executing program's graph generation. Production snapshots its plugin
+clients, spending terms and transport endpoints through that pin and releases it on exit. Admission
+continues checking live authorization and lease/run validity. This establishes executing-generation
+retention; it does not establish retention from the time a run was queued.
+
+Evidence, local uncached `testOnly`: both step twins 14 each passed, comprising the ten journal/pool
+contracts, three supervisor contracts and the executing-generation contract. `RunRestoreSuite` 1
+passed through the real backup and maintenance wiring: a running target and its shell/child are
+stopped, the backup replaces that run's identifier with a queued replacement, the old owner is fenced,
+the stale queued target disappears, and only the replacement executes with no stale checkpoint.
+The source and target were scratch databases on port 55473, ending `_test`; no suite skipped.
+`GraphSuite` 17, `WakeupSuite` 2, `RunSupervisorConfigSuite` 2, `SettingsContractSuite` 9,
+`RunSupervisionReloadSuite` 1 and `MaintenanceWiringSuite` 3 passed in the corresponding checks.
+
+The first real-restore attempt failed with `NonEmptyVector(ToolMissing)` because the thin client's
+server PATH lacked PostgreSQL tools. The successful run used the documented environment-sensitive
+`sbt --server -batch` form with the test PostgreSQL tools in PATH. No native build, paid provider,
+schema/enforcement edit, oracle re-record or newly credited frozen run answer was used.
+
+Final verification of this part, with uncached `testOnly`:
+
+| part | result |
+|---|---|
+| automation-model: run steps, run tokens, engine, lease keeper, lifecycle laws, reserving clients | 34 passed |
+| automation-config: supervisor settings | 2 passed |
+| automation-surface: run models and token clock/permission brackets | 3 passed |
+| util-settings-config: settings contract | 9 passed |
+| server: run twins, step twins, real restore, whole-step transport, supervisor reload and maintenance | 51 passed |
+| util-runtime-model: graph and wakeup | 19 passed |
+| architecture: all 13 suites | 26 passed |
+| format check, including its unparseable-source canary | passed |
+| import-convention audit of the continuation's 55 Scala files | passed, no changes required |
+
+Thus 144 cases passed in this final verification set, with no ignored case or skipped database suite.
+All seven continuation commits carry signatures. Local `git verify-commit` could not read the GPG
+trust database (`Operation not permitted`); its escalation request failed (`approval request failed`).
+This is a local signature-verification limitation, not an implementation blocker. Nothing was pushed.
+
+The continuation's commit/file map below uses Scala basenames under the named parts; every commit also
+updates this ledger. No WIP commit was present to replace.
+
+| subject | implementation and evidence files |
+|---|---|
+| `d4db8700a3` Persist run starters independently of attribution | automation-model `RunService`; jobs-model `RunJobs`; jobs-infra `PostgresRunJobRepository`, `RunJobRow`, `StoredStarter`, `StoredStarterSuite`; server `RunServiceContract` |
+| `54017003ce` Wire run programs through fenced model execution | automation-model `Engine`, `RunProgram`, `RunSteps`, `RunToken`, `RunTokens`, `ModelStep`, `ReservingClients`, `ReservingClientSuite`; automation-surface `RunPrograms`, `RunModels`, `StepTokens`, `RunModelsSuite`, `RunTokensClockSuite`; automation-infra `PluginStepClient`; server `AgentRegistry`, `Composition`, `Serving`, `ModelSpending`, `RunBudgetClients`, `RunStarters`, `RunWhole`, `RunWholeSuite` |
+| `af7c46c625` Prove lease loss stops owned process trees | automation-infra `DurableWorker`; server `DurableWorkerContract`, `InMemoryStepSuite`, `PostgresStepSuite`; ADR 0077 and its index |
+| `78d2fa258f` Pause stopped runs before accepting late results | automation-model `Engine`, `RunSteps`; automation-infra `DurableWorker`; server `DurableWorkerContract` |
+| `58469f561b` Bound durable dispatch by registered programs and pool width | jobs-model `RunJobs`; jobs-infra `PostgresRunJobRepository`; automation-model `RunService`, `Engine`, `EngineSuite`; automation-infra `DurableWorker`; server `RunServiceContract`, `DurableWorkerContract` |
+| `de57abc685` Read live settings through a retained caller generation | util-runtime-model `Graph`, `Live`, `GraphSuite` |
+| Supervise durable runs across restore and settings reload | automation-model `Lease`, `RunSupervisor`; automation-infra `DurableSupervisor`; automation-config `RunSupervisorConfig`, `RunSupervisorConfigSuite`; util-runtime-model `Wakeup`, `WakeupSuite`; server `Composition`, `Serving`, `ModelSpending`, `MaintenanceWiring`, `RunOwners`, `RunMaintenance`, `RunGenerations`, `TestComposition`, both step suites, `RunSupervisorContract`, `RunSupervisorFixture`, `RunSupervisionReloadSuite`, `RunGenerationContract`, `RunRestoreSuite`; settings `reference.conf`, `SettingsContractSuite`; configuration reference, migration §6, ADR 0078 and its index |
+
+S7 is still unfinished. Its remaining implementation and acceptance work is the watchdog and full
+adopted supervision metadata/budgets, queued-generation retention, the REST/MCP/CLI run operations
+with contracts and reference pages, the quota route and fenced publication, canonical JSON and former
+problem reads, failed-code/retry continuation coverage, frozen run replays and latency evidence.
+The native scripted-step smoke is still unimplemented; no local native build was attempted. No owner
+decision or proposed enforcement change is needed for the completed parts.
