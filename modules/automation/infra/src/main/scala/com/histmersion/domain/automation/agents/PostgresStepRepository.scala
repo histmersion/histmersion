@@ -2,6 +2,7 @@ package com.histmersion
 package domain.automation.agents
 
 import domain.automation.agents.stored.{AttemptRow, TraceRow}
+import domain.automation.stored.Failure
 import domain.kernel.database.{ReadTx, WriteTx}
 import domain.kernel.entity.Id
 import domain.kernel.problem.Problems
@@ -16,12 +17,16 @@ import com.augustnagro.magnum.sql
 final class PostgresStepRepository extends StepJournal.Repository:
   def attempts(run: Id[RunJobs.Row])(using ReadTx): Either[Problems, Vector[StepAttempt]] =
     for
-      steps <- sql"""SELECT job_id::uuid, seq, attempt, name, kind, status, output::text, model,
-                     tokens_in, tokens_out, tokens_cache_read, tokens_cache_write, cost_usd, error,
-                     started_at, finished_at, actual_model, would_write::text, first_call_tokens, turns
-                     FROM agent_steps WHERE job_id = $run::text ORDER BY seq, attempt""".query[AttemptRow].rows
-      traces <- sql"""SELECT seq, attempt, n, role, content, tool_name, tool_input, tool_result, latency_ms
-                      FROM agent_messages WHERE job_id = $run::text ORDER BY seq, attempt, n""".query[TraceRow].rows
+      steps <- sql"""SELECT ${AttemptRow.columns}
+                     FROM agent_steps WHERE job_id = $run::text ORDER BY seq, attempt"""
+        .query[AttemptRow.Tuple]
+        .rows
+        .map(_.map(AttemptRow.fromTuple))
+      traces <- sql"""SELECT ${TraceRow.columns}
+                      FROM agent_messages WHERE job_id = $run::text ORDER BY seq, attempt, n"""
+        .query[TraceRow.Tuple]
+        .rows
+        .map(_.map(TraceRow.fromTuple))
       decoded <- steps.foldLeft[Either[Problems, Vector[StepAttempt]]](Right(Vector.empty)) { (prior, row) =>
         for
           before <- prior
@@ -39,6 +44,7 @@ final class PostgresStepRepository extends StepJournal.Repository:
   def record(attempt: StepAttempt)(using WriteTx): Either[Problems, StepAttempt] =
     val checkpoint = attempt.checkpoint
     val status = StepState.wire(checkpoint.state)
+    val failure = attempt.error.map(Failure.Document.of)
     for
       state <- status.toRight(NonEmptyVector.one(StepJournal.Refused.Unfinished(attempt.run, checkpoint.seq)))
       count = sql"""INSERT INTO agent_steps
@@ -48,7 +54,7 @@ final class PostgresStepRepository extends StepJournal.Repository:
                     VALUES (${attempt.run}::text, ${checkpoint.seq}, ${attempt.attempt}, ${checkpoint.name},
                             ${attempt.kind.wire}, $state, ${checkpoint.output}::jsonb, ${attempt.model},
                             ${attempt.usage.input}, ${attempt.usage.output}, ${attempt.usage.cacheRead},
-                            ${attempt.usage.cacheWrite}, ${attempt.cost}, ${attempt.error},
+                            ${attempt.usage.cacheWrite}, ${attempt.cost}, $failure::jsonb,
                             ${attempt.started}, ${attempt.finished}, ${attempt.actualModel},
                             ${attempt.wouldWrite}::jsonb, ${attempt.firstCallTokens}, ${attempt.turns})
                     ON CONFLICT (job_id, seq, attempt) DO NOTHING""".update.written
