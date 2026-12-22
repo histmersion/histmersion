@@ -2,7 +2,8 @@ package com.histmersion
 package domain.automation.agents
 
 import domain.automation.agents.stored.{AttemptRow, SummaryRow, TraceRow}
-import domain.automation.stored.Failure
+import domain.automation.models.Spending
+import domain.automation.stored.{Failure, SpendRow}
 import domain.kernel.database.{ReadTx, WriteTx}
 import domain.kernel.entity.Id
 import domain.kernel.problem.Problems
@@ -17,6 +18,17 @@ import util.nonempty.NonEmptyVector
 import com.augustnagro.magnum.sql
 
 final class PostgresStepRepository extends StepJournal.Repository:
+  def spending(run: Id[RunJobs.Row])(using ReadTx): Either[Problems, Vector[Spending.Step]] =
+    sql"""SELECT ${SpendRow.columns} FROM agent_steps WHERE job_id = $run::text AND kind = 'llm'
+      ORDER BY seq, attempt"""
+      .query[SpendRow.Tuple]
+      .rows
+      .flatMap { read =>
+        val steps = read.map(row => SpendRow.of(row).step)
+        if steps.exists(_.isEmpty) then Left(NonEmptyVector.one(StepJournal.Refused.ModelMissing(run)))
+        else Right(steps.flatten)
+      }
+
   def summaries(runs: Vector[Id[RunJobs.Row]])(using ReadTx): Either[Problems, Map[Id[RunJobs.Row], StepSummary]] =
     if runs.isEmpty then Right(Map.empty)
     else

@@ -1,6 +1,7 @@
 package com.histmersion
 package domain.automation.agents
 
+import domain.automation.models.{Spend, Spending}
 import domain.kernel.creator.Creator
 import domain.kernel.database.{ReadTx, Transactor, WriteTx}
 import domain.kernel.entity.Id
@@ -13,6 +14,7 @@ import hearth.kindlings.optics.syntax.*
 
 trait StepJournal:
   def attempts(run: Id[RunJobs.Row]): Either[Problems, Vector[StepAttempt]]
+  def spending(run: Id[RunJobs.Row]): Either[Problems, Vector[Spending.Step]]
   def summaries(runs: Vector[Id[RunJobs.Row]]): Either[Problems, Map[Id[RunJobs.Row], StepSummary]]
   def record(lease: Lease, attempt: StepAttempt)(using Creator): Either[Problems, StepAttempt]
 
@@ -23,6 +25,7 @@ object StepJournal:
 
   trait Repository:
     def attempts(run: Id[RunJobs.Row])(using ReadTx): Either[Problems, Vector[StepAttempt]]
+    def spending(run: Id[RunJobs.Row])(using ReadTx): Either[Problems, Vector[Spending.Step]]
     def summaries(runs: Vector[Id[RunJobs.Row]])(using ReadTx): Either[Problems, Map[Id[RunJobs.Row], StepSummary]]
     def record(attempt: StepAttempt)(using WriteTx): Either[Problems, StepAttempt]
 
@@ -32,9 +35,11 @@ object StepJournal:
     case Unfinished(run: Id[RunJobs.Row], seq: Checkpoint.Seq)
     case RepeatedMessage(run: Id[RunJobs.Row], seq: Checkpoint.Seq)
     case MalformedError(run: Id[RunJobs.Row], seq: Checkpoint.Seq)
+    case ModelMissing(run: Id[RunJobs.Row])
 
     def outcome: Outcome = this match
       case MalformedError(_, _)                                                        => Outcome.Refused
+      case ModelMissing(_)                                                             => Outcome.Fault
       case NotRunning(_) | Concurrent(_, _) | Unfinished(_, _) | RepeatedMessage(_, _) => Outcome.Conflict
 
   def apply(transactor: Transactor, repository: Repository, runs: RunService, failures: Failures): StepJournal =
@@ -48,6 +53,9 @@ object StepJournal:
   ) extends StepJournal:
     def attempts(run: Id[RunJobs.Row]): Either[Problems, Vector[StepAttempt]] =
       transactor.read(repository.attempts(run))
+
+    def spending(run: Id[RunJobs.Row]): Either[Problems, Vector[Spending.Step]] =
+      transactor.read(repository.spending(run))
 
     def summaries(runs: Vector[Id[RunJobs.Row]]): Either[Problems, Map[Id[RunJobs.Row], StepSummary]] =
       transactor.read(repository.summaries(runs))
@@ -66,6 +74,20 @@ object StepJournal:
       extends StepJournal:
     def attempts(run: Id[RunJobs.Row]): Either[Problems, Vector[StepAttempt]] =
       Right(StepAttempt.ordered(state.get().filter(_.run == run)))
+
+    def spending(run: Id[RunJobs.Row]): Either[Problems, Vector[Spending.Step]] =
+      attempts(run).flatMap { attempts =>
+        val selected = attempts.filter(_.kind == StepAttempt.Kind.Model)
+        if selected.exists(_.model.isEmpty) then Left(NonEmptyVector.one(Refused.ModelMissing(run)))
+        else
+          Right(
+            selected.flatMap(attempt =>
+              attempt.model.map(model =>
+                Spending.Step(model, Spend.At.lift.carried(attempt.finished), attempt.usage, attempt.cost)
+              )
+            )
+          )
+      }
 
     def summaries(runs: Vector[Id[RunJobs.Row]]): Either[Problems, Map[Id[RunJobs.Row], StepSummary]] =
       val selected = runs.toSet
