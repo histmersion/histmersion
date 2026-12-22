@@ -65,6 +65,10 @@ lookup, a virtual thread can read the binding another virtual thread made on the
 and the opening thread can lose its own (C2, the interpreter, Temurin and native images are
 unaffected). The JVM-mode server and the test suites run that JIT, so the full server suite saw
 `a shared transaction belongs to its opening thread` once the lookup was hot.
+A fork inherits nothing, so a fork started inside the block would run its own transaction outside
+the scope's rollback and wait on the row locks the opener holds: `Ambient.binding` marks the thread
+(`domain.kernel.database.SharedScope`) and `util.runtime.Scope` refuses to fork or schedule while
+the mark is set.
 It carries private transaction machinery, never a public connection or a returned
 transaction capability. Each joined `read` or `write` lends its capture-checked
 `ReadTx` or `WriteTx` only to its existing callback. The atomic block receives no

@@ -1,6 +1,8 @@
 package com.histmersion
 package util.database
 
+import domain.kernel.database.SharedScope
+
 import munit.FunSuite
 
 final class AmbientSuite extends FunSuite:
@@ -25,6 +27,11 @@ final class AmbientSuite extends FunSuite:
       ambient.binding("failing")(throw IllegalArgumentException("scope exit"))
     }
     assertEquals(ambient.bound, None)
+
+  test("a binding marks its thread as inside a shared scope until its work ends"):
+    val ambient = Ambient[String]()
+    assertEquals(ambient.binding("outer")(SharedScope.isEntered), true)
+    assertEquals(SharedScope.isEntered, false)
 
   test("two ambients keep their own bindings"):
     val first = Ambient[String]()

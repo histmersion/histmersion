@@ -4,7 +4,7 @@ package server
 import domain.kernel.database.Transactor
 import domain.kernel.problem.Problems
 import util.database.{DatabaseProblem, Instance, SharedMemory, SharedState, SharedTransactor, TestDatabase}
-import util.database.Sql.rows
+import util.database.Sql.{rows, written}
 import util.nonempty.NonEmptyVector
 import util.runtime.Scope
 
@@ -19,6 +19,8 @@ final class SharedTransactionScopeSuite extends FunSuite:
   private trait Probe extends SharedCapability:
     def transactions: SharedTransactor
     def ordinary: Either[Problems, Int]
+    def record: Either[Problems, Int] = ordinary
+    def recorded: Either[Problems, Int]
     def unlocked: Either[Problems, Int] = ordinary
     def cycle(index: Int): Either[Problems, Int] =
       for
@@ -33,12 +35,22 @@ final class SharedTransactionScopeSuite extends FunSuite:
     def ordinary: Either[Problems, Int] = transactor.write {
       sql"SELECT 1".query[Int].rows.map(_.sum)
     }
+    def prepared: Either[Problems, Int] = transactor.write {
+      Right(sql"CREATE TABLE fork_probe (n int NOT NULL)".update.written)
+    }
+    override def record: Either[Problems, Int] = transactor.write {
+      Right(sql"INSERT INTO fork_probe (n) VALUES (1)".update.written)
+    }
+    def recorded: Either[Problems, Int] = transactor.read {
+      sql"SELECT count(*)::int FROM fork_probe".query[Int].rows.map(_.sum)
+    }
 
   final private class MemoryProbe(val transactions: SharedMemory, state: SharedState[Int]) extends Probe:
     def ordinary: Either[Problems, Int] = state.joined {
       Right(state.updateAndGet(_ + 1))
     }
     override def unlocked: Either[Problems, Int] = state.joined(Right(0))
+    def recorded: Either[Problems, Int] = Right(state.get())
 
   private def exercise(probe: Probe): Unit =
     val contexts = Vector.fill(64)(SharedMemory())
@@ -85,6 +97,36 @@ final class SharedTransactionScopeSuite extends FunSuite:
         }
       }
       (openers ++ outsiders).foreach(_.join())
+    }
+
+  private def forkInside(probe: Probe): Unit =
+    Scope.supervisedWith(probe) {
+      val refused = intercept[IllegalStateException] {
+        probe.transactions.atomically {
+          val _ = probe.record
+          Scope.fork(probe.record).join()
+        }
+      }
+      assertEquals(refused.getMessage, "a fork cannot run inside a shared transaction")
+      assertEquals(probe.recorded, Right(0))
+      val _ = intercept[IllegalStateException] {
+        probe.transactions.readOnly(Scope.fork(probe.recorded).join())
+      }
+      assertEquals(Scope.fork(probe.record).join(), Right(1))
+      assertEquals(probe.recorded, Right(1))
+    }
+
+  test("a fork inside a memory shared transaction is refused and rolls the scope back; one outside writes"):
+    val memory = SharedMemory()
+    forkInside(MemoryProbe(memory, memory.cell(0)))
+
+  test("a fork inside a database shared transaction is refused and rolls the scope back; one outside writes"):
+    TestDatabase.scratch("shared-scope-fork") { settings =>
+      TestDatabase.opened(settings, Instance.Holder("shared-scope-fork")) { database =>
+        val probe = DatabaseProbe(database.transactor)
+        assertEquals(probe.prepared, Right(0))
+        forkInside(probe)
+      }
     }
 
   test("a memory binding stays on its opening thread while bound threads park on shared carriers"):

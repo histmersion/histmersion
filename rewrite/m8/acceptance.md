@@ -3975,7 +3975,12 @@ The ledger holds 515 `same` steps in all.
 - Master cross-reading next's writes is still argued, not executed.
 - One full server run failed the catalogue apply case once with `Fault(IllegalStateException, a shared transaction
   belongs to its opening thread)` from `applyJobs.start` inside `Scope.supervisedWith`; it passed in every isolated
-  run and in the final full run. The cause (a shared scope seen from the supervised thread) is not established.
+  run and in the final full run. Explained and fixed by `2b53fa1744` (recorded 2026-12-22): the carrier was a
+  `ScopedValue`, whose lookup the GraalVM JIT miscompiles once hot, so `start`'s virtual thread read the binding of
+  the fork running `MergeApply.applyFile` on the same carrier; both carriers are now `util.database.Ambient`'s
+  `ThreadLocal`. The same cause failed §55's `RealConverterDbSuite`. A fork started inside a shared scope is now
+  refused at run time (`SharedTransactionScopeSuite`, ADR 0073); see
+  `rewrite/investigations/2026-12-22-open-findings.md` §2.
 
 ### Validation
 

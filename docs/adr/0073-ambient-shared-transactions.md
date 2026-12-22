@@ -13,8 +13,9 @@ atomicity through the owning services instead.
 ## Decision
 
 Add a shared-scope port in `util.database`'s model part. An orchestrator opens
-`atomically`; existing service calls join through a JDK 25 `ScopedValue` binding.
-The transaction exists only for that block. Nested scopes join, reads can join
+`atomically`; existing service calls join through a per-thread binding
+(`util.database.Ambient`, a plain `ThreadLocal` set around the outermost block and
+removed in `finally`). The transaction exists only for that block. Nested scopes join, reads can join
 writes, and writes cannot upgrade a read-only scope. A database mismatch or use
 from another thread is refused. The existing capture-checked callbacks remain the
 only way to obtain transaction capabilities; the atomic block receives none.
@@ -41,9 +42,22 @@ canaries for forbidden uses.
 
 An orchestrator can compose services without changing their public transaction
 API. It must keep external I/O outside the atomic block. JDBC transaction access
-remains confined to the opening thread even when structured children inherit the
-scoped binding. In-memory scopes serialize state publication and updates, favoring
+remains confined to the opening thread: a fork inherits nothing, and a fork started
+inside an atomic block is refused at run time (`Ambient.binding` marks the thread
+through `domain.kernel.database.SharedScope`, and `util.runtime.Scope` throws
+`IllegalStateException("a fork cannot run inside a shared transaction")` when the
+mark is set), because such a fork would run its own transaction outside the scope's
+rollback and wait on the row locks its opener holds. In-memory scopes serialize state publication and updates, favoring
 the same observable atomicity over parallel throughput in the test twin.
+
+The carrier was first a JDK 25 `ScopedValue`. Once the GraalVM JIT (CE 25.5/25.6)
+compiles its lookup, a virtual thread can read the binding another virtual thread
+made on the same carrier, and the opener can lose its own; that failed the full
+server runs of M8 §55 and §62 with "a shared transaction belongs to its opening
+thread". Commit `2b53fa1744` moved both carriers to the `ThreadLocal`, which is per
+virtual thread and never inherited; `SharedTransactionScopeSuite` is the
+reproduction on the JIT the tests run on. `ScopedValue` is not used in main code
+(rewrite/investigations/2026-12-22-open-findings.md §2 proposes the rule that bans it).
 
 The detailed semantics and enforcement are in
 [`rewrite/design/persistence.md`](../../rewrite/design/persistence.md#21-ambient-shared-transactions-owner-decision-2026-12-14).

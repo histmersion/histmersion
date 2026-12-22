@@ -1,6 +1,8 @@
 package com.histmersion
 package util.runtime
 
+import domain.kernel.database.SharedScope
+
 import munit.FunSuite
 
 import java.time.Duration
@@ -28,6 +30,14 @@ final class RuntimeSuite extends FunSuite:
     Scope.supervised {
       Scope.every(Duration.ofMillis(1L))(ticked.countDown())
       assert(ticked.await(10, TimeUnit.SECONDS), "the tick did not repeat")
+    }
+
+  test("a fork and a tick are refused inside a shared transaction scope"):
+    Scope.supervised {
+      val forked = intercept[IllegalStateException](SharedScope.entered(Scope.fork(1).join()))
+      assertEquals(forked.getMessage, "a fork cannot run inside a shared transaction")
+      val _ = intercept[IllegalStateException](SharedScope.entered(Scope.every(Duration.ofMillis(1L))(())))
+      assertEquals(Scope.fork(1).join(), 1)
     }
 
   test("a fork outside a scope does not compile"):

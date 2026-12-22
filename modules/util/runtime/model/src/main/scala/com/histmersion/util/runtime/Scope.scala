@@ -1,7 +1,7 @@
 package com.histmersion
 package util.runtime
 
-import domain.kernel.database.ReadTx
+import domain.kernel.database.{ReadTx, SharedScope}
 import domain.kernel.problem.Problems
 import util.database.Writes
 
@@ -14,7 +14,9 @@ import scala.caps.SharedCapability
 import scala.util.NotGiven
 
 final class Scope private[runtime] (ox: Ox, periodic: Periodic.Monitor) extends SharedCapability:
-  private[runtime] def started[A](body: => A): Fork[A]^{this} = Fork(forked(body)(using ox))
+  private[runtime] def started[A](body: => A): Fork[A]^{this} =
+    SharedScope.refuseFork()
+    Fork(forked(body)(using ox))
 
   private[runtime] def dispatcher(): Scope.Dispatcher^ = Scope.Dispatcher(inScopeRunner()(using ox))
 

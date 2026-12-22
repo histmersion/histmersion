@@ -1,6 +1,8 @@
 package com.histmersion
 package util.database
 
+import domain.kernel.database.SharedScope
+
 final private[database] class Ambient[A]:
   private val slot = ThreadLocal.withInitial[Option[A]](() => None)
 
@@ -9,7 +11,7 @@ final private[database] class Ambient[A]:
   def binding[B](value: A)(work: => B): B =
     val outer = slot.get()
     slot.set(Some(value))
-    try work
+    try SharedScope.entered(work)
     finally
       outer match
         case Some(_) => slot.set(outer)
