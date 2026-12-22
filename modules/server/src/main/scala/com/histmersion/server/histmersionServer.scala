@@ -22,7 +22,7 @@ import scala.jdk.CollectionConverters.*
     volumes = Inspector.Volumes.disk
   )
   val exit = arguments match
-    case Seq("--self-check")    => Serving.selfCheck(bundled)
+    case Seq("--self-check")    => Serving.selfCheck(bundled, context.clock)
     case Seq("--correct-spans") => Serving.correctSpans(context, bundled)
     case Seq()                  => Serving.serve(context, bundled, Serving.Listening.untilStopped)
     case _                      =>

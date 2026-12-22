@@ -121,3 +121,4 @@ has nothing left to govern. Year arithmetic in 0010 is sharpened by D5: historic
 | [0094](0094-rebuild-model-admission-after-database-restore.md) | Rebuild model admission after database restore |
 | [0095](0095-bind-runs-to-their-registered-program-version.md) | Bind runs to their registered program version |
 | [0096](0096-prune-run-traces-through-the-current-lease.md) | Prune run traces through the current lease |
+| [0097](0097-run-scripted-checkpoints-in-the-native-self-check.md) | Run scripted checkpoints in the native self-check |
