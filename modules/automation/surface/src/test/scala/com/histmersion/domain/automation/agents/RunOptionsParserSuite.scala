@@ -1,7 +1,7 @@
 package com.histmersion
 package domain.automation.agents
 
-import domain.automation.models.ModelRef
+import domain.automation.models.{Chain, ModelRef}
 import util.jobs.RunJobs
 
 import munit.FunSuite
@@ -26,7 +26,10 @@ final class RunOptionsParserSuite extends FunSuite:
       "minSources":3,"maxArticles":4,"autoIngest":1,"hint":7,"subGoals":0,"oaBacklog":false
     }"""))
       .fold(problems => fail(problems.toString), identity)
-    assertEquals(options.model(AgentRole.Planner), Some(ModelRef(ModelRef.Provider("local"), ModelRef.Model("first"))))
+    assertEquals(
+      options.model(AgentRole.Planner).map(_.models),
+      Some(Vector(ModelRef(ModelRef.Provider("local"), ModelRef.Model("first"))))
+    )
     assertEquals(options.model(AgentRole.Extractor), None)
     assertEquals(options.notes, Vector(RunOptions.Text("Check the dating"), RunOptions.Text("Use the record")))
     assertEquals(options.fix, Some(RunOptions.Switch.Off))
@@ -45,5 +48,20 @@ final class RunOptionsParserSuite extends FunSuite:
       RunJobs.Document("""{"autoIngest":true}"""),
       RunJobs.Document("""{"unknown":true}"""),
       RunJobs.Document("""{"modelFor":[{"role":"owner","model":"local:first"}]}"""),
-      RunJobs.Document("""{"modelFor":[{"role":"planner","model":"incomplete"}]}""")
+      RunJobs.Document("""{"modelFor":[{"role":"planner","model":"incomplete"}]}"""),
+      RunJobs.Document("""{"modelFor":[{"role":"planner","model":" "}]}"""),
+      RunJobs.Document("""{"modelFor":[{"role":"planner","model":"local:first > local:first"}]}""")
     ).foreach(document => assert(RunOptionsParser.read(document).isLeft, document.toString))
+
+  test("a role override retains the entire ordered chain rather than treating it as one model name"):
+    val options = RunOptionsParser
+      .read(
+        RunJobs.Document(
+          """{"modelFor":[{"role":"extractor","model":"claude-code:sonnet > local:qwen > anthropic:sonnet"}]}"""
+        )
+      )
+      .fold(problems => fail(problems.toString), identity)
+    val expected = Chain.Spec
+      .chain(Chain.Spec("claude-code:sonnet > local:qwen > anthropic:sonnet"))
+      .fold(problems => fail(problems.toString), identity)
+    assertEquals(options.model(AgentRole.Extractor), Some(expected))

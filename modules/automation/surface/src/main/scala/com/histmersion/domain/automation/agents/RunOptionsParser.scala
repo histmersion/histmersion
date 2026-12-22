@@ -2,7 +2,7 @@ package com.histmersion
 package domain.automation.agents
 
 import api.automation.agents.{RunInfo, RunOptions as WireOptions}
-import domain.automation.models.ModelRef
+import domain.automation.models.Chain
 import domain.kernel.problem.Problems
 import kernel.Newtype
 import util.jobs.RunJobs
@@ -29,7 +29,8 @@ object RunOptionsParser extends RunOptions.Reader:
               .toRight(
                 NonEmptyVector.one(RunOptions.Refused.UnknownRole(RunOptions.Text.lift.carried(overrideModel.role)))
               )
-            model <- ModelRef.Wire.parsed(ModelRef.Wire.lift.carried(overrideModel.model)).left.map(NonEmptyVector.one)
+            model <- Chain.Spec.chain(Chain.Spec.lift.carried(overrideModel.model))
+            _ <- Either.cond(model.models.nonEmpty, (), NonEmptyVector.one(RunOptions.Refused.Unreadable))
           yield found :+ RunOptions.Model(role, model)
         }
         .map(models =>
