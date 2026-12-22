@@ -1,0 +1,23 @@
+package com.histmersion {
+  package domain.automation.goals {
+    final class GoalPlanner(canonical: Canonical.Source, other: Canonical)
+    final class Unrelated(canonical: Canonical)
+  }
+  package domain.library.workflows.enrich {
+    final class Planner(canonical: Canonical.Source)
+    object Planner { val canonical: Canonical = value }
+  }
+  package domain.library.workflows.acquire {
+    final class AcquisitionPlanner(canonical: Canonical.Source)
+  }
+  package server {
+    final class GoalPlanningWiring(canonical: Canonical.Source)
+    object EnrichmentWiring { final case class Inputs(canonical: Canonical.Source) }
+    final class AcquisitionWiring(canonical: Other.Canonical)
+    object GoalWorkflowReplay { val value = CanonicalFiles.bundledSource(tools, roles) }
+    object EnrichWorkflowReplay { val value = CanonicalFiles.bundledSource(tools, roles) }
+    object AcquisitionWorkflowReplay { val value = CanonicalFiles.bundledSource(tools, roles) }
+    object OtherReplay { val value = CanonicalFiles.bundled(tools, roles) }
+  }
+  package foreign { final class GoalPlanner(canonical: Canonical) }
+}
