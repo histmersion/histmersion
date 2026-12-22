@@ -1,0 +1,24 @@
+# Share durable run operations across surfaces
+
+Status: accepted for M9 S7 under D6's shared-operation and unreleased-shape decisions.
+
+The run catalogue declares REST, MCP and CLI operations once. The existing MCP names `start_run` and
+`run_status` retain their meaning. The latter remains a combined detail/comparison/list read, while the CLI
+keeps its dedicated run, runs, show, compare, pause, resume and cancel commands. A compact status read lets the
+ordinary CLI job projection follow the same run id and state under its existing deadline and retry policy.
+No-wait returns the queue acknowledgement; a waiting or paused run does not keep the client polling.
+
+Wire records are distinct from domain and storage records. Chimney derives context, observation, step and trace
+projections, with explicit lifted transformers where role names differ. JSON documents travel as document strings,
+as agent-state values already do. This retains complete stored error data and opaque workflow parameters without
+giving the wire layer a second JSON tree representation. Admission uses the existing bounded JSON document parser.
+
+The controller requires the supervisor's current lease for start and control. The engine rechecks that lease in
+the publication transaction. The caller's principal is stored separately from optional creation attribution.
+The controller adopts configured budgets at admission, rejects negative overrides and preserves immutable request
+context through resume. Authorization is shared by all transports. Handler captures are named, so a scoped
+controller cannot be silently stored in a capture-free handler.
+
+The infrastructure catalogue does not invent registered programs. Workflow-specific preflight and comparison
+interpretations remain with the program owners assigned by the milestone plan. These surface contracts establish
+infrastructure behavior, not whole workflow replay or native-image evidence.

@@ -1,0 +1,56 @@
+package com.histmersion
+package domain.automation.agents
+
+import api.kernel.problem.Problem
+import kernel.Newtype
+import kernel.boundary.text.Show.shown
+import util.jobs.RunJobs
+
+import io.github.iltotore.iron.constraint.any.Pure
+
+import java.util.Locale
+
+object RunWording:
+  private object Line extends Newtype[String, Pure]:
+    private[RunWording] def of(text: String): T = carry(text)
+  private def entry(name: Problem.Case, text: String): Problem =
+    Problem(Problem.Group("run"), name, Problem.Text.lift.carried(Line.of(text)))
+
+  def request(problem: RunControllers.Refused): Problem = problem match
+    case RunControllers.Refused.Unavailable =>
+      entry(
+        Problem.Case("Unavailable"),
+        "the server is not holding the agents lease; try again when agents are enabled and this instance owns execution"
+      )
+    case RunControllers.Refused.Budget     => entry(Problem.Case("Budget"), "run budgets must be non-negative")
+    case RunControllers.Refused.Comparison =>
+      entry(Problem.Case("Comparison"), "compare at least two distinct runs of the same pipeline on the same target")
+
+  def engine(problem: Engine.Refused): Problem = problem match
+    case Engine.Refused.UnknownPipeline(pipeline) =>
+      entry(Problem.Case("UnknownPipeline"), s"no registered run program for '${pipeline.shown}'")
+    case Engine.Refused.Interrupted => entry(Problem.Case("Interrupted"), "the run was interrupted before it completed")
+    case Engine.Refused.Requested   => entry(Problem.Case("Requested"), "the run was paused on request")
+    case Engine.Refused.Unstarted   => entry(Problem.Case("Unstarted"), "the run was paused before it started")
+    case Engine.Refused.NotOwned(id) =>
+      entry(Problem.Case("NotOwned"), s"run ${id.shown} is not executing under this holder")
+    case Engine.Refused.NotNow(id, state, action) =>
+      entry(
+        Problem.Case("NotNow"),
+        s"cannot ${action.toString.toLowerCase(Locale.ROOT)} run ${id.shown} while it is ${state.wire.shown}"
+      )
+
+  def lease(problem: LeaseService.Refused): Problem = problem match
+    case LeaseService.Refused.Fenced(_) =>
+      entry(Problem.Case("Fenced"), "the agents lease expired or changed holder; the operation was refused")
+
+  def stored(problem: RunJobs.Refused): Problem = problem match
+    case RunJobs.Refused.Missing(id)    => entry(Problem.Case("Missing"), s"run ${id.shown} was not found")
+    case RunJobs.Refused.Concurrent(id) =>
+      entry(Problem.Case("Concurrent"), s"run ${id.shown} changed concurrently; read it again")
+
+  def state(problem: RunService.Refused): Problem = problem match
+    case RunService.Refused.Illegal(id, from, to) =>
+      entry(Problem.Case("Illegal"), s"run ${id.shown} cannot move from ${from.wire.shown} to ${to.wire.shown}")
+    case RunService.Refused.Unreadable(id, status) =>
+      entry(Problem.Case("Unreadable"), s"run ${id.shown} has an unreadable stored status '${status.shown}'")
