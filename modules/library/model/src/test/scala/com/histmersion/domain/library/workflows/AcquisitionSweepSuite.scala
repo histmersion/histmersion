@@ -50,7 +50,16 @@ final class AcquisitionSweepSuite extends FunSuite:
     assertEquals(result.offered.map(_.query), Vector(query, query))
     assertEquals(result.offered.map(_.authors), Vector.fill(2)(Vector(Work.Author("Synthetic One"))))
     assertEquals(result.offered.map(_.summary), Vector.fill(2)(Some(AcquisitionSweep.Text("A boun"))))
-    assertEquals(result.skipped.map(_.reason).toSet, AcquisitionSweep.LeftOut.values.toSet)
+    assertEquals(
+      result.skipped.map(_.reason).toSet,
+      Set(
+        AcquisitionSweep.LeftOut.NoDoi,
+        AcquisitionSweep.LeftOut.Retracted,
+        AcquisitionSweep.LeftOut.InCorpus,
+        AcquisitionSweep.LeftOut.AlreadyQueued,
+        AcquisitionSweep.LeftOut.OverLimit
+      )
+    )
     assert(result.skipped.forall(_.count == AcquisitionSweep.Count(1)))
 
   test("unknown ranking DOIs retry, then salvage listed picks in model order without duplicates"):
