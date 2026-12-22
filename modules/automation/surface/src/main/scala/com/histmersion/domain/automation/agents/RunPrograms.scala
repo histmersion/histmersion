@@ -20,9 +20,12 @@ final class RunPrograms[C^, P^](
     tokens: StepTokens,
     clients: RunPrograms.Clients,
     spending: ReservingClients.Settings,
-    whole: RunModels.Whole
+    whole: RunModels.Whole,
+    options: Option[RunOptions.Reader] = None
 ) extends Engine.Workflows:
   def pipelines: Set[RunJobs.Pipeline] = programs.map(_.pipeline).toSet
+  override def validate(request: RunService.Request): Either[Problems, Unit] =
+    options.fold[Either[Problems, Unit]](Right(()))(_.read(request.params).map(_ => ()))
   override def version(pipeline: RunJobs.Pipeline): Option[RunJobs.Version] =
     programs.find(_.pipeline == pipeline).map(_.version)
 

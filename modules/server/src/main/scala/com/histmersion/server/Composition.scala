@@ -104,6 +104,7 @@ import domain.automation.agents.{
   RunControllers,
   RunDocuments,
   RunHandlers,
+  RunOptionsParser,
   RunPrograms,
   RunRead,
   RunRetention,
@@ -1377,7 +1378,8 @@ final class Composition(
     StepTokens(runTokens, authorizer, grace),
     RunBudgetClients(clients, admissions, spending, clock, journal),
     spending,
-    RunWhole(generation)
+    RunWhole(generation),
+    options = Some(RunOptionsParser)
   )
 
   lazy val pluginModels: PluginModelClients =
