@@ -159,29 +159,28 @@ final class CompiledArticles(
               )(unwritten(Dry))
           }
         case CompileDraft.Mode.Extend =>
-          writes.write(Words.payload(drafted))(
-            site.authorizer
-              .lend(Grant.ResearchWrite, principal(record)) {
-                site.writing
-                  .patch(snapshot.slug, Words.patch(snapshot, drafted), WritingService.Gate.Lenient, creator)
-                  .flatMap(_ => site.articles.versions(snapshot.slug, Article.Version.Most(1)))
-                  .map(saved =>
-                    CompileArticle.Written(
-                      CompileArticle.Wrote.Written,
-                      Words.why("appended"),
-                      saved.headOption.map(_.id)
-                    )
-                  )
-              }
-              .flatten
-          )(unwritten(Dry)) match
-            case Left(problems) if problems.exists {
-                  case Article.Problem.Stale(_, _) => true
-                  case _                           => false
-                } =>
+          reading(record, Grant.ResearchRead)(site.articles.load(snapshot.slug)).flatMap { stored =>
+            if stored.map(_.updated) != snapshot.updatedAt then
               task(record, snapshot.slug, Words.changed, writes, observations)
                 .map(_ => unwritten("the article changed meanwhile"))
-            case other => other
+            else
+              writes.write(Words.payload(drafted))(
+                site.authorizer
+                  .lend(Grant.ResearchWrite, principal(record)) {
+                    site.writing
+                      .patch(snapshot.slug, Words.patch(snapshot, drafted), WritingService.Gate.Lenient, creator)
+                      .flatMap(_ => site.articles.versions(snapshot.slug, Article.Version.Most(1)))
+                      .map(saved =>
+                        CompileArticle.Written(
+                          CompileArticle.Wrote.Written,
+                          Words.why("appended"),
+                          saved.headOption.map(_.id)
+                        )
+                      )
+                  }
+                  .flatten
+              )(unwritten(Dry))
+          }
 
   def review(
       record: RunService.Record,

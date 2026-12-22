@@ -2,6 +2,7 @@ package com.histmersion
 package server
 
 import domain.automation.approvals.{ApprovalService, PostgresApprovalRepository}
+import domain.automation.goals.{GoalRecordService, GoalService, PostgresGoalRepository}
 import domain.automation.worklists.{PostgresQueueRepository, QueueService}
 import domain.catalogue.places.{PlaceScopeService, PostgresPlaceScopeRepository}
 import domain.library.citations.{CitationService, PostgresEdgeRepository}
@@ -17,7 +18,10 @@ import java.util.Random
 
 import scala.concurrent.duration.Duration
 
-final class PostgresResearchWorkflowSuite extends ResearchWorkflowContract, ReviewWorkflowContract:
+final class PostgresResearchWorkflowSuite
+    extends ResearchWorkflowContract,
+      ReviewWorkflowContract,
+      CompileWorkflowContract:
   override def munitTimeout: Duration = Duration(5, "min")
 
   protected def withWorld[A](use: ResearchWorkflowContract.World => A): A =
@@ -53,7 +57,9 @@ final class PostgresResearchWorkflowSuite extends ResearchWorkflowContract, Revi
             transaction = database.transactor,
             clock = clock,
             citations = citations,
-            ledgers = LedgerService(database.transactor, PostgresLedgerRepository())
+            ledgers = LedgerService(database.transactor, PostgresLedgerRepository()),
+            goals = GoalService(database.transactor, PostgresGoalRepository()),
+            goalRecords = GoalRecordService(database.transactor, PostgresGoalRepository(), site)
           )
         )
       }

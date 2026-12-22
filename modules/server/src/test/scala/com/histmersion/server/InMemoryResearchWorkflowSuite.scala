@@ -2,6 +2,7 @@ package com.histmersion
 package server
 
 import domain.automation.approvals.ApprovalService
+import domain.automation.goals.{GoalRecordService, GoalService}
 import domain.automation.worklists.QueueService
 import domain.catalogue.places.CatalogueState
 import domain.library.LibraryState
@@ -12,11 +13,14 @@ import domain.research.articles.review.LedgerService
 import domain.research.articles.{ArticleService, ResearchState, WritingService}
 import util.data.exchange.Carried
 import util.database.SharedMemory
-import util.identity.{Ids, Record, RecordService}
+import util.identity.{IdentityExchange, Ids, Record, RecordService}
 
 import java.util.Random
 
-final class InMemoryResearchWorkflowSuite extends ResearchWorkflowContract, ReviewWorkflowContract:
+final class InMemoryResearchWorkflowSuite
+    extends ResearchWorkflowContract,
+      ReviewWorkflowContract,
+      CompileWorkflowContract:
   protected def withWorld[A](use: ResearchWorkflowContract.World => A): A =
     val memory = SharedMemory()
     val clock = LeaseServiceContract.moving
@@ -30,6 +34,8 @@ final class InMemoryResearchWorkflowSuite extends ResearchWorkflowContract, Revi
       RecordService.InMemory(memory.cell(Record.Fates.none))
     )
     val site = Carried.Site(clock, Ids(clock, Random(67)), TestComposition.origin)
+    val goalState = memory.cell(GoalService.State.empty)
+    val identity = IdentityExchange.InMemory(memory.cell(IdentityExchange.State.empty))
     use(
       ResearchWorkflowContract.World(
         storage = RunStorage.inMemory(memory, clock, RunServiceContract.ids(clock), RunServiceContract.documents),
@@ -49,6 +55,8 @@ final class InMemoryResearchWorkflowSuite extends ResearchWorkflowContract, Revi
         transaction = memory,
         clock = clock,
         citations = citations,
-        ledgers = LedgerService.InMemory(research)
+        ledgers = LedgerService.InMemory(research),
+        goals = GoalService.InMemory(goalState, identity, site),
+        goalRecords = GoalRecordService.InMemory(goalState, identity, site)
       )
     )

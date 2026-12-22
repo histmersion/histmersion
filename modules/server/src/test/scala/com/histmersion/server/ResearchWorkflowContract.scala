@@ -44,6 +44,7 @@ import domain.automation.models.{
   ToolLoop,
   Usage
 }
+import domain.automation.goals.{GoalRecordService, GoalService}
 import domain.automation.subjects.{Approval, Proposal}
 import domain.automation.worklists.{QueueItem, QueueService}
 import domain.kernel.creator.Creator
@@ -220,7 +221,9 @@ object ResearchWorkflowContract extends Assertions:
       transaction: SharedTransactor,
       clock: LeaseServiceContract.Moving,
       citations: CitationService,
-      ledgers: LedgerService
+      ledgers: LedgerService,
+      goals: GoalService,
+      goalRecords: GoalRecordService
   )
 
   private object Text extends Newtype[String, Pure]:
