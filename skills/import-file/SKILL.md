@@ -8,11 +8,11 @@ allowed-tools: Bash(histmersion:*), {{tool:*}}
 
 For sources the automated pipeline cannot fetch but the user obtained by hand — bought, borrowed
 through a library or interlibrary loan, sent by the author, scanned — usually the gated monographs in
-`histmersion queue acquire`. This brings the file in.
+`histmersion acquire list`. This brings the file in.
 
 ## 1. Upload + OCR
 
-Find the file's item in the acquisition queue first (`histmersion queue acquire`) and pass its id:
+Find the file's item in the acquisition queue first (`histmersion acquire list`) and pass its id:
 the OCR job then ticks the item off when it succeeds, and leaves it open when it fails.
 
 ```bash
@@ -49,7 +49,7 @@ Follow a run with
 in parallel. With no such line (agents off), or `enrichment not queued: <why>` (no model can run, the
 source already had findings or notes), enrich by hand as below.
 
-Exactly as in the **ingest-paper** skill: `histmersion get <citekey> --full` to read the OCR'd text, then
+Exactly as in the **ingest-paper** skill: `histmersion get <citekey> --fullText true` to read the OCR'd text, then
 `{{tool:patch_source}}` for `summary / topics / regions / period / tags / findings / notes /
 metadata.status`. Books are long — capture the **thesis and load-bearing claims**, not an exhaustive
 pass. Signed years, BCE negative; findings carry lat/lon.
@@ -57,22 +57,22 @@ pass. Signed years, BCE negative; findings carry lat/lon.
 ## 3. Check the acquisition item is closed
 
 With `--acquire-item` (or `acquireItem`) the job already ticked it off as `ingested as [[citekey]]`
-— `histmersion jobs <job id>` says so on its progress line. Without it, the job ticked off any open
+— `histmersion jobs show <job id>` says so on its progress line. Without it, the job ticked off any open
 item that names the source's DOI (pass `--doi` when the source is new, so it can), and listed items
 with a similar title as `possible acquisition item #N …` — those stay open. Close the right one by
 hand:
 
 ```bash
-histmersion queue acquire            # find the item's id
-histmersion queue done <id>
+histmersion acquire list                    # find the item's id
+histmersion queue done <id> --status done
 ```
 
-(`{{tool:queue}}` with `action: "done"`, `id`.)
+(`{{tool:queue_patch}}` with `id` and `body: {status: "done"}`.)
 
 ## 4. Push the original into Calibre
 
 ```bash
-histmersion calibre push <citekey>   # Calibre GUI must be closed
+histmersion library push calibre --body '{"citekey":"<citekey>"}'   # Calibre GUI must be closed
 ```
 
 Or leave it for the **sync-calibre** skill / the `histmersion calibre gaps --quiet` hook.
@@ -80,7 +80,7 @@ Or leave it for the **sync-calibre** skill / the `histmersion calibre gaps --qui
 ## Done means
 
 `histmersion get <citekey>` shows the OCR'd body and real enrichment, the acquire item is closed, and
-`histmersion calibre gaps` no longer lists the citekey.
+`histmersion library gaps calibre` no longer lists the citekey.
 
 ## Note on provenance
 

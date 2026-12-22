@@ -14,7 +14,7 @@ Reading the corpus: **`histmersion-query`**. Writing the answer up: **`histmersi
 ## Prerequisite: the retraction mirror is empty until you fill it
 
 ```
-assess {updateRetractions: true}          # CLI: histmersion assess update-retractions
+update_retractions {}                      # CLI: histmersion assess update-retractions
 ```
 
 `retraction_watch` currently holds **0 rows** on this server, so `assess` cannot detect a retraction
@@ -25,14 +25,14 @@ until this runs (~60,000 rows). Do it **first**, and re-run it at the start of a
 ### 1. Scope it, and take a status baseline
 
 ```
-search {topics:["<topic>"]}                    → N
-facets {field:"status", topics:["<topic>"]}
+search {topic:["<topic>"]}                     → N
+facets {field:"status", topic:["<topic>"]}
 ```
 
 Example, live:
 
 ```
-facets {field:"status", topics:["steppe_hypothesis"]}
+facets {field:"status", topic:["steppe_hypothesis"]}
 ### status (3)
 - foundational (6)
 - contested (5)
@@ -54,12 +54,12 @@ nothing challenged the paper — it usually means nobody has recorded it yet. Th
 
 Everything else — 1,039 of 1,048 `references` edges, and several `challenges`/`refutes` — points at
 a **concept slug** (`gimbutas`, `big_gods_hypothesis`, `demic_diffusion`) rather than a citekey.
-Those flag a *hypothesis*, not a source. `lint --rule dangling-edges` lists them all.
+Those flag a *hypothesis*, not a source. `histmersion lint --rule dangling-edges` lists them all.
 
 ### 3. `followups` on the foundational sources
 
 ```
-followups {id:"gray2003_language", since:2015, limit:10}
+followups {body:{id:"gray2003_language", since:2015, limit:10}}
 ```
 
 ```
@@ -70,21 +70,21 @@ followups {id:"gray2003_language", since:2015, limit:10}
 ```
 
 A live Semantic Scholar call — seconds per source. Run it on
-`search {topics:[…], status:["foundational"]}`, not on all N.
+`search {topic:[…], status:["foundational"]}`, not on all N.
 
 - **Translate the proposed edge kinds before recording.** `followups` proposes
   `confirms|challenges|refutes|supersedes|cites`; the corpus stores
   `references|challenges|refutes|updates|superseded_by`. `cites`/`confirms` → `references`;
   `supersedes` → a `superseded_by` edge on the **older** source.
-- `followups {id, apply:true}` records edges automatically, but only for papers already in the
+- `followups {body:{id, apply:true}}` records edges automatically, but only for papers already in the
   corpus. Check what it wrote with `neighbors`.
 - Rows with `in corpus: —` are acquisition candidates, not evidence.
 
 ### 4. `assess` anything you are about to rely on
 
 ```
-assess {id:"<citekey|doi>"}                # verdict: retracted|corrected|current|low-impact
-assess {id:"<citekey>", apply:true}        # write the verdict into status — only over `unassessed`
+assess {body:{id:"<citekey|doi>"}}                # verdict: retracted|corrected|current|low-impact
+assess {body:{id:"<citekey>", apply:true}}        # write the verdict into status — only over `unassessed`
                                            # (a retraction always); a status set by hand is kept and
                                            # reported unless forceStatus:true
 ```
@@ -100,16 +100,17 @@ assessment today, so most of the corpus is unverified in this sense even though 
 | a published critique, nothing replacing it | `contested` | add the `challenges`/`refutes` edge |
 | a later work that replaces it | `superseded` | set `superseded_by` (that is the edge kind) |
 | the central claim is refuted | `debunked` | add the `refutes` edge, name the refuter and year |
-| withdrawn by journal or authors | `retracted` | `assess --apply` writes this; cite it only to say so |
+| withdrawn by journal or authors | `retracted` | `assess` with `apply: true` writes this; cite it only to say so |
 | checked, nothing found | leave it | record what you checked in the log (step 7) |
 
 ```
-patch_source {citekey:"<ck>", patch:{metadata:{status:"contested"}, ifUpdatedAt:"<what you read>"}}
-patch_source {citekey:"<critic>", patch:{edges:{add:[{dst:"<ck>", kind:"challenges"}]}}}
+patch_source {citekey:"<ck>", body:{metadata:{status:"contested"}, ifUpdatedAt:"<what you read>"}}
+patch_source {citekey:"<critic>", body:{edges:{add:[{dst:"<ck>", kind:"challenges"}]}}}
 ```
 
 The edge is stored on its source — the critic — so it is a patch of `<critic>`, not of `<ck>`.
-CLI: `histmersion patch <ck> --status contested` then `histmersion patch <critic> --add-edge challenges:<ck>`.
+CLI: `histmersion patch <ck> --body '{"metadata":{"status":"contested"}}'` then
+`histmersion patch <critic> --body '{"edges":{"add":[{"dst":"<ck>","kind":"challenges"}]}}'`.
 
 **`contested` is the workhorse.** It means *published critiques exist; not yet superseded* — the
 honest state of most live debates. Do not skip it for `debunked`.
@@ -121,24 +122,24 @@ OpenAlex, Crossref, Europe PMC and arXiv, the works citing its sources and its s
 works, each read from the day it was last read. Start with what they found and nobody has decided yet:
 
 ```
-candidates {goal:"<goal>"}                       # the unseen; histmersion candidates --goal <goal>
-candidates {mark:[12, 15], as:"dismissed"}        # record each decision, so no sweep offers it again
+candidates {goal:"<goal>"}                                   # the unseen; histmersion candidates list --goal <goal>
+candidates_mark {body:{ids:[12, 15], state:"dismissed"}}      # record each decision, so no sweep offers it again
 ```
 
 Otherwise, or for more:
 
 ```
-discover {query:"<topic>", since:2023, notInDb:true, limit:20}
+discover {q:"<topic>", since:2023, notInDb:true, limit:20}
 ```
 
 Everything the corpus does not have yet, from OpenAlex. Ingest the ones that matter
 (`ingest_doi`, see **`histmersion-ingest`**); queue the rest:
 
 ```
-queue {action:"add", list:"acquire", text:"<title> — critique of <ck>", topic:"<topic>", createdBy:{…}}
+acquire_add {body:{text:"<title> — critique of <ck>", topic:"<topic>"}}
 ```
 
-(`createdBy` is who adds the item — see the **bookkeeping** skill.)
+(The **bookkeeping** skill says which list an item belongs to.)
 
 ### 7. Update the articles, and log the pass
 
@@ -147,7 +148,7 @@ source (`get_article` lists **Sources cited**, and each source's status beside i
 *Disagreements* section per `docs/writing-guide.md` rule 6 and the **`histmersion-compile`** skill.
 
 ```
-queue {action:"add", list:"log", text:"currency pass on <topic>: N sources, M statuses changed, K queued", createdBy:{…}}
+queue_add {list:"log", body:{text:"currency pass on <topic>: N sources, M statuses changed, K queued", createdBy:{…}}}
 ```
 
 ## Recording review checkpoints
@@ -155,7 +156,7 @@ queue {action:"add", list:"log", text:"currency pass on <topic>: N sources, M st
 The corpus already uses a `review_checkpoint` topic for the synthesis/review papers that mark where
 a field stood at a date — 18 sources carry it (`adna2018_firstdecade`, `cline2010_aegeanhandbook`, …).
 When you ingest a new review or handbook, tag it `review_checkpoint`: it is the cheapest way to ask
-"what did the field think in year X" (`search {topics:["review_checkpoint"], sort:"year"}`).
+"what did the field think in year X" (`search {topic:["review_checkpoint"], sort:"year"}`).
 
 ## Rules
 
@@ -166,4 +167,4 @@ When you ingest a new review or handbook, tag it `review_checkpoint`: it is the 
   never `followups`'s proposal vocabulary.
 - **`followups` and `discover` are network calls** — slow, rate-limitable, and they can return
   nothing when the API is down. Say so rather than reporting "no critiques found".
-- **Queue, don't file.** Missing papers go to `queue acquire`, not to a new markdown file.
+- **Queue, don't file.** Missing papers go to the acquisition list (`acquire_add`), not to a new markdown file.

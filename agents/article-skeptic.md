@@ -38,7 +38,8 @@ Given the `slug`, the exported markdown path, and the guide path:
 <!-- /only:interactive -->
 1. **Refute the load-bearing claims.** List the 6–10 claims the article rests on. For each, run
    `histmersion get <citekey>` on what it cites, then `histmersion neighbors <citekey>`, then
-   `histmersion search "<claim keywords>" --limit 30` and `histmersion followups <citekey>` for the
+   `histmersion search --q "<claim keywords>" --limit 30` and
+   `histmersion followups --body '{"id":"<citekey>"}'` for the
    foundational ones. Report: (a) **contradictory** — the record says the opposite;
    (b) **extrapolatory** — the claim goes beyond the source, stated without hedge;
    (c) **contested position presented as settled** — a `challenges`/`refutes` edge or `contested`
@@ -58,7 +59,7 @@ Given the `slug`, the exported markdown path, and the guide path:
    When the article records a filter
    (`histmersion article coverage <slug>`), its Not used list is generated from it with a stored reason
    per source: a source dismissed there ("nothing on X") whose record discusses X is a finding too —
-   check with `histmersion passages <ck> '<term>'`.
+   check with `histmersion passages <ck> --q '<term>'`.
 6. **Years and numbers.** Every date/quantity: does a finding or metadata year support it? Flag
    inferred dates, BP/BCE confusion, ranges no source gives, and confident specificity (invented
    precise numbers — a documented LLM failure mode).

@@ -9,10 +9,10 @@ allowed-tools: Bash(histmersion:*), {{tool:*}}
 ## 1. Pull the citing papers
 
 ```bash
-histmersion followups <citekey|doi> [--since 2015] [--limit 50]
+histmersion followups --body '{"id":"<citekey|doi>","since":2015,"limit":50}'
 ```
 
-`{{tool:followups}}` with `id` (+ `since`, `limit`).
+`{{tool:followups}}` with `body: {id}` (+ `since`, `limit`).
 
 Each result carries Semantic Scholar's citation **intents** (background/methodology/result), the
 influential-citation flag, the actual citing **contexts**, and a **proposed edge kind**:
@@ -32,7 +32,7 @@ Read the contexts. The proposed kind is read from language, so it is a hypothesi
 ## 3. Record what you concluded
 
 ```bash
-histmersion followups <citekey> --apply     # record the proposed edges for citing papers already in the corpus
+histmersion followups --body '{"id":"<citekey>","apply":true}'     # record the proposed edges for citing papers already in the corpus
 ```
 
 For anything you decided differently, patch the edge yourself — edges are directed
@@ -42,18 +42,18 @@ omitted; a `src` other than the patched citekey is refused):
 ```
 {{tool:patch_source}} {
   citekey: "kassian2024_rebuttal",
-  patch: { edges: { add: [ { dst: "heggarty2023_language", kind: "refutes" } ] } }
+  body: { edges: { add: [ { dst: "heggarty2023_language", kind: "refutes" } ] } }
 }
 ```
 
-CLI equivalent: `histmersion patch kassian2024_rebuttal --add-edge refutes:heggarty2023_language`
-(repeatable; `--remove-edge <kind>:<citekey>` drops a wrong one). Never `put_source` — it erases
-everything else.
+CLI equivalent: `histmersion patch kassian2024_rebuttal --body
+'{"edges":{"add":[{"dst":"heggarty2023_language","kind":"refutes"}]}}'` (`edges.remove` drops a wrong
+one). Never `put_source` — it erases everything else.
 
 Then set the older source's status:
 
 ```bash
-histmersion patch <old-citekey> --status superseded      # or debunked / contested
+histmersion patch <old-citekey> --body '{"metadata":{"status":"superseded"}}'      # or debunked / contested
 ```
 
 There is no `superseded_by` field any more: the `supersedes` edge from the newer source **is** the
@@ -71,7 +71,7 @@ A status change that no reader sees is worthless. Add the verdict where the clai
 Queue the citing papers worth having:
 
 ```bash
-histmersion queue tasks add "10.x/y — <paper>, refutes <citekey>; ingest" --topic "Followups: <topic>"
+histmersion queue add tasks --text "10.x/y — <paper>, refutes <citekey>; ingest" --topic "Followups: <topic>"
 ```
 
 ## 5. Report the verdict per claim

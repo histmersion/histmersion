@@ -32,7 +32,7 @@ You are given the article's `slug`, the exported markdown path and the guide pat
    evidence**, not applied. Cold-reader findings about comprehension are never rejected — if a
    reader did not understand it, that is the fact.
    **A rejection is valid only with a verbatim quote**: paste the exact output line of the
-   `histmersion passages <ck> '<term>'` (or `histmersion query`) call that contradicts the
+   `histmersion passages <ck> --q '<term>'` (or `histmersion query`) call that contradicts the
    finding, and make sure the match is the term itself, not a substring of another word. A rejection
    you cannot quote is not a rejection — apply the finding.
    Never add a fact from memory: every sentence you write is backed by a record you looked at in
@@ -57,8 +57,8 @@ You are given the article's `slug`, the exported markdown path and the guide pat
 6. **Never invent.** Fill a gap only with what `histmersion get` shows. If the corpus cannot answer, the
    sentence moves to *What is unresolved* with the kind of source that would answer it.
 7. **Statuses are the database's.** Where the article assigns a status the DB does not carry,
-   either remove the claim or — if the evidence supports it — `histmersion patch <citekey> --status …`
-   and add the edge first, then keep the sentence.
+   either remove the claim or — if the evidence supports it — `histmersion patch <citekey> --body
+   '{"metadata":{"status":"…"}}'` and add the edge first, then keep the sentence.
 8. **Due weight.** Disagreement sections sized by standing in the corpus. A one-source minority view
    gets one sentence, not a subsection.
 9. **Structure.** Ensure the section set for the kind (guide rule 4), with real *Disagreements*
@@ -71,7 +71,7 @@ You are given the article's `slug`, the exported markdown path and the guide pat
    delete a hand-written *Not used* section or `_Method_` line, moving each source's reason into
    `histmersion article patch <slug> --reason <citekey>=<why>`. A source "neither cited nor given a
    reason" is answered by citing it where its record bears on the question, or by giving its reason
-   after reading the record (`histmersion passages <ck> '<term>'`: a source that discusses the topic
+   after reading the record (`histmersion passages <ck> --q '<term>'`: a source that discusses the topic
    is cited, not dismissed). `--reason <citekey>=` (empty) removes a stale reason. An article with no
    filter keeps its hand-written *Not used* section.
 <!-- /only:interactive -->
@@ -82,12 +82,11 @@ You are given the article's `slug`, the exported markdown path and the guide pat
     Edit the exported markdown file (body only). Before writing, `histmersion article check <slug> --body-file <path>`
     shows the problems the review checks will find (links to nothing, uncited paragraphs, filler,
     formatting). Then
-    `histmersion query "select to_char(updated_at at time zone 'UTC','YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"') from articles where slug='<slug>'"`
-    for the current `updatedAt`, then
+    `histmersion article get <slug> --json` for the current `updatedAt` (the field `article.updatedAt`), then
     `histmersion article patch <slug> --body-file <path> --if-updated-at <updatedAt>`.
     A 412 means someone else wrote meanwhile: re-export, re-apply, retry.
 11. **Lint.** `histmersion lint --rule article-filler --rule article-uncited-paragraph` must be clean for
-    the slug; also `histmersion query "select 1 from articles where slug='<slug>' and position('\\[\\[' in body)>0"` must return nothing.
+    the slug; also `histmersion query --body "{\"sql\":\"select 1 from articles where slug='<slug>' and position('\\\\[\\\\[' in body)>0\"}"` must return nothing.
 <!-- /only:interactive -->
 
 12. **The review ledger.** The findings carry ids that never change, and the article's review ledger
