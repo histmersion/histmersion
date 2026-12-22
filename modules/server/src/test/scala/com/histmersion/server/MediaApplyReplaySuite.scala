@@ -140,9 +140,9 @@ final class MediaApplyReplaySuite extends FunSuite:
     def response(index: Int): Json = DataOracle.json(String(DataReplay.expected(requests(index)).body.toArray, UTF_8))
     def input(index: Int): String = String(requests(index).input.toArray, UTF_8)
     def shared(entry: String): Vector[Json] =
-      ResearchApplyReplaySuite.entries(DataReplay.expected(requests(34)).body, entry)
+      DataReplay.entries(DataReplay.expected(requests(34)).body, entry)
     def later(entry: String): Vector[Json] =
-      ResearchApplyReplaySuite.entries(DataReplay.expected(requests(45)).body, entry)
+      DataReplay.entries(DataReplay.expected(requests(45)).body, entry)
     val moment = AtomicReference(Instant.parse("2026-01-02T03:04:05Z"))
     val clock = new Clock:
       def instant(): Instant = moment.get()
