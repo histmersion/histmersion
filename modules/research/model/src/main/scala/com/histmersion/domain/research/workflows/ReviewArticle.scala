@@ -1,10 +1,13 @@
 package com.histmersion
 package domain.research.workflows
 
-import domain.automation.agents.{Checkpoint, RunProgram, RunService, RunSteps}
+import domain.automation.agents.{AgentDefinition, AgentRole, Checkpoint, RunProgram, RunService, RunSteps}
 import domain.automation.approvals.ApprovalService
 import domain.automation.models.{ModelStep, ToolLoop}
 import domain.automation.subjects.AgentRun
+import domain.automation.workflows.WorkflowDefinition
+import domain.kernel.creator.Creator
+import domain.kernel.problem.Problems
 import domain.kernel.time.Year
 import domain.library.Citekey
 import domain.library.citations.Cited
@@ -12,6 +15,7 @@ import domain.library.sources.Source
 import domain.research.articles.review.Ledger
 import domain.research.articles.{Article, Coverage, Critique, Draft, Slug}
 import kernel.Newtype
+import util.jobs.RunJobs
 
 import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
@@ -20,9 +24,262 @@ import java.time.Duration
 
 import scala.annotation.tailrec
 import scala.caps.SharedCapability
-import scala.math.max
+import scala.math.{max, min}
+
+final class ReviewArticle(
+    owner: ReviewArticle.Owner,
+    panel: ReviewArticle.Panel,
+    fixer: ReviewArticle.Fixer,
+    codecs: ReviewArticle.Codecs
+) extends RunProgram:
+  import ReviewArticle.*
+
+  def pipeline: RunJobs.Pipeline = RunJobs.Pipeline.lift.carried(definition.id)
+  def version: RunJobs.Version = RunJobs.Version.lift.carried(definition.version)
+
+  def run(record: RunService.Record, steps: RunSteps, models: RunProgram.Models^)(using
+      Creator
+  ): Either[RunSteps.Halt, Unit] =
+    val settings = owner.settings
+    for
+      options <- owner.options(record).left.map(RunSteps.Halt.Fail(_))
+      rounds = ReviewArticle.rounds(options, settings)
+      ledger <- steps.code(Step.ledger, codecs.ledger)(_ => owner.ledger(record))
+      first <- full(
+        record,
+        steps,
+        models,
+        Ledger.Round.zero.next,
+        Carry(
+          ledger,
+          Totals(applied = Counted.none, rejected = Counted.none, fixed = Fixing.Reviews),
+          Vector.empty
+        ),
+        None,
+        Confirming.Reviewing,
+        None
+      )
+      end <- loop(
+        record,
+        steps,
+        models,
+        round = Ledger.Round.zero.next,
+        rounds = rounds,
+        fixing = options.fixing,
+        state = first,
+        start = first.snapshot
+      )
+      _ <- steps.code(Step.record, codecs.record)(writes => owner.record(record, end, writes, steps.observations))
+    yield ()
+
+  private def loop(
+      record: RunService.Record,
+      steps: RunSteps,
+      models: RunProgram.Models^,
+      round: Ledger.Round,
+      rounds: Ledger.Round,
+      fixing: Fixing,
+      state: State,
+      start: Snapshot
+  )(using Creator): Either[RunSteps.Halt, End] =
+    if done(state.merged, round = round, rounds = rounds, fixing = fixing) then
+      finish(record, steps, models, round, state, start)
+    else if state.snapshot.truncated == Snapshot.Truncated.Truncated then
+      owner
+        .warn(steps.observations, truncated)
+        .left
+        .map(RunSteps.Halt.Fail(_))
+        .flatMap(_ => finish(record, steps, models, round, state, start))
+    else
+      val carry = state.carry
+      val run = owner.run(record)
+      for
+        fixed <- fixer.fix(record, round, state.snapshot, state.merged, carry.ledger, models)
+        after = carry.ledger.fixed(fixed.answer, run, round)
+        patched <- steps.code(Step.patch(round), codecs.patched) { writes =>
+          owner.patch(record, state.snapshot, fixed, writes, steps.observations).flatMap { patched =>
+            patched.conflict match
+              case Patched.Conflict.Conflict => Right(patched)
+              case Patched.Conflict.Clean    => owner.persist(record, after, writes).map(_ => patched)
+          }
+        }
+        conflicted = patched.conflict == Patched.Conflict.Conflict
+        moved = Carry(
+          if conflicted then carry.ledger else after,
+          Totals(
+            applied = Counted.plus(carry.totals.applied, fixed.applied.size),
+            rejected = Counted.plus(carry.totals.rejected, fixed.rejected.size),
+            fixed = Fixing.Fixes
+          ),
+          if conflicted then carry.reasons else carry.reasons ++ Counted.asides(fixed)
+        )
+        unwritten = Option.when(!conflicted && record.row.dry == RunJobs.Dry.Yes)(fixed.body)
+        next <-
+          if conflicted then full(record, steps, models, round.next, moved, None, Confirming.Reviewing, None)
+          else targeted(record, steps, models, round.next, state.snapshot, moved, unwritten)
+        end <- loop(
+          record,
+          steps,
+          models,
+          round = round.next,
+          rounds = rounds,
+          fixing = fixing,
+          state = next,
+          start = if conflicted then next.snapshot else start
+        )
+      yield end
+
+  private def finish(
+      record: RunService.Record,
+      steps: RunSteps,
+      models: RunProgram.Models^,
+      round: Ledger.Round,
+      state: State,
+      start: Snapshot
+  )(using Creator): Either[RunSteps.Halt, End] =
+    if !confirms(state.pass, state.merged, owner.settings) then Right(ended(state, round, Confirming.Reviewing))
+    else
+      full(record, steps, models, round.next, state.carry, state.unwritten, Confirming.Confirming, Some(start))
+        .map(confirmed => ended(confirmed, round.next, Confirming.Confirming))
+
+  private def ended(state: State, round: Ledger.Round, confirming: Confirming): End =
+    End(
+      merged = state.merged,
+      snapshot = state.snapshot,
+      ledger = state.carry.ledger,
+      totals = state.carry.totals,
+      unwritten = state.unwritten,
+      reasons = state.carry.reasons,
+      round = round,
+      confirming = confirming
+    )
+
+  private def full(
+      record: RunService.Record,
+      steps: RunSteps,
+      models: RunProgram.Models^,
+      round: Ledger.Round,
+      carry: Carry,
+      unwritten: Option[Article.Body],
+      confirming: Confirming,
+      start: Option[Snapshot]
+  )(using Creator): Either[RunSteps.Halt, State] =
+    val run = owner.run(record)
+    for
+      snapshot <- steps.code(Step.snapshot(round), codecs.snapshot)(_ =>
+        owner.snapshot(record, unwritten, Counted.counted(record, carry.reasons))
+      )
+      mechanical <- steps.code(Step.mechanical(round), codecs.mechanical)(_ =>
+        owner.mechanical(record, snapshot, None, steps.observations)
+      )
+      reports <- panel.full(record, round, snapshot, carry.ledger, confirming, steps, models)
+      asides = reports
+        .filter(_.reviewer == Ledger.Reviewer.Skeptic)
+        .flatMap(_.notMaterial)
+        .map(_.modify(_.by).setTo(Some(skeptic(run))))
+      ledger <- steps.code(Step.ledger(round), codecs.ledger) { writes =>
+        for
+          _ <- owner.reasons(record, snapshot.slug, asides, writes, steps.observations)
+          absorbed = carry.ledger.fullPass(
+            ReviewPanel.pass(mechanical, reports, carry.ledger, snapshot.critiques),
+            run,
+            round
+          )
+          settled = start.fold(absorbed) { first =>
+            val edited = Edited.of(before = first.body, after = snapshot.body, margin = Edited.Margin(1)).text
+            val minRatio = owner.settings.minRatio
+            carry.ledger
+              .deferredFinal(
+                absorbed,
+                run,
+                finding =>
+                  ReviewPanel.regression(
+                    finding,
+                    start = first.critiques,
+                    now = snapshot.critiques,
+                    edited = edited,
+                    minRatio = minRatio
+                  )
+              )
+              .ledger
+          }
+          written <- owner.persist(record, settled, writes)
+        yield written
+      }
+      cold = reports.find(_.reviewer == Ledger.Reviewer.ColdReader)
+      merged <- steps.code(Step.merge(round), codecs.merged)(_ =>
+        Right(
+          Merged.of(
+            ledger,
+            round,
+            Merged.Panel(
+              explainBack = cold.flatMap(_.explainBack),
+              emptySlots = cold.toVector.flatMap(_.emptySlots),
+              proposals = reports.flatMap(_.proposals).distinct
+            ),
+            Some(run)
+          )
+        )
+      )
+      _ <- steps
+        .code(Step.proposals(round), codecs.proposals)(writes =>
+          owner.propose(record, merged, writes, steps.observations)
+        )
+        .map(_ => ())
+    yield State(
+      merged,
+      snapshot,
+      carry.modify(_.ledger).setTo(ledger).modify(_.reasons).using(_ ++ asides),
+      unwritten,
+      Pass.Full
+    )
+
+  private def targeted(
+      record: RunService.Record,
+      steps: RunSteps,
+      models: RunProgram.Models^,
+      round: Ledger.Round,
+      previous: Snapshot,
+      carry: Carry,
+      unwritten: Option[Article.Body]
+  )(using Creator): Either[RunSteps.Halt, State] =
+    val run = owner.run(record)
+    for
+      snapshot <- steps.code(Step.snapshot(round), codecs.snapshot)(_ =>
+        owner.snapshot(record, unwritten, Counted.counted(record, carry.reasons))
+      )
+      mechanical <- steps.code(Step.mechanical(round), codecs.mechanical)(_ =>
+        owner.mechanical(record, snapshot, Some(previous.body), steps.observations)
+      )
+      edited = Edited.of(before = previous.body, after = snapshot.body, margin = Edited.Margin(1))
+      rechecks <- panel.recheck(record, round, snapshot, carry.ledger, edited, steps, models)
+      ledger <- steps.code(Step.ledger(round), codecs.ledger)(writes =>
+        owner.persist(
+          record,
+          carry.ledger.targetedPass(
+            mechanical,
+            ReviewPanel.targeted(rechecks, carry.ledger, snapshot.critiques),
+            run,
+            round
+          ),
+          writes
+        )
+      )
+      merged <- steps.code(Step.merge(round), codecs.merged)(_ =>
+        Right(Merged.of(ledger, round, Merged.Panel.none, Some(run)))
+      )
+    yield State(merged, snapshot, carry.modify(_.ledger).setTo(ledger), unwritten, Pass.Targeted)
 
 object ReviewArticle:
+  private object Counted extends Newtype[Int, Pure]:
+    private[ReviewArticle] def none: ReviewPanel.Count = ReviewPanel.Count.lift.carried(carry(0))
+    private[ReviewArticle] def plus(count: ReviewPanel.Count, more: Int): ReviewPanel.Count =
+      ReviewPanel.Count.lift.carried(carry(ReviewPanel.Count.number(count) + more))
+    private[ReviewArticle] def counted(record: RunService.Record, reasons: Vector[Aside]): Vector[Aside] =
+      if record.row.dry == RunJobs.Dry.Yes then reasons else Vector.empty
+    private[ReviewArticle] def asides(fix: Fix): Vector[Aside] =
+      fix.setAside.map(aside => Aside(aside.pair, Article.Rationale.lift.carried(aside.reason), None)) ++ fix.pairsAside
+
   type Step = Step.T
   object Step extends Newtype[String, Pure]:
     def ledger: Checkpoint.Name = Checkpoint.Name("ledger")
@@ -411,6 +668,166 @@ object ReviewArticle:
         steps: RunSteps,
         models: RunProgram.Models^
     ): Either[RunSteps.Halt, Vector[Ledger.Recheck]]
+
+  enum Fixing derives CanEqual:
+    case Fixes, Reviews
+
+  enum Pass derives CanEqual:
+    case Full, Targeted
+
+  final case class Options(fixing: Fixing, rounds: Option[ReviewPanel.Count])
+
+  final case class Totals(applied: ReviewPanel.Count, rejected: ReviewPanel.Count, fixed: Fixing)
+
+  final case class End(
+      merged: Merged,
+      snapshot: Snapshot,
+      ledger: Ledger,
+      totals: Totals,
+      unwritten: Option[Article.Body],
+      reasons: Vector[Aside],
+      round: Ledger.Round,
+      confirming: Confirming
+  )
+
+  trait Owner:
+    def settings: Settings
+    def run(record: RunService.Record): AgentRun.Id
+    def options(record: RunService.Record): Either[Problems, Options]
+    def ledger(record: RunService.Record): Either[Problems, Ledger]
+    def snapshot(
+        record: RunService.Record,
+        unwritten: Option[Article.Body],
+        reasons: Vector[Aside]
+    ): Either[Problems, Snapshot]
+    def mechanical(
+        record: RunService.Record,
+        snapshot: Snapshot,
+        before: Option[Article.Body],
+        observations: RunSteps.Observations
+    ): Either[Problems, Vector[Ledger.Finding]]
+    def persist(record: RunService.Record, ledger: Ledger, writes: RunSteps.Writes)(using
+        Creator
+    ): Either[Problems, Ledger]
+    def reasons(
+        record: RunService.Record,
+        slug: Slug,
+        asides: Vector[Aside],
+        writes: RunSteps.Writes,
+        observations: RunSteps.Observations
+    )(using Creator): Either[Problems, Unit]
+    def propose(
+        record: RunService.Record,
+        merged: Merged,
+        writes: RunSteps.Writes,
+        observations: RunSteps.Observations
+    )(using Creator): Either[Problems, Vector[Line]]
+    def patch(
+        record: RunService.Record,
+        snapshot: Snapshot,
+        fix: Fix,
+        writes: RunSteps.Writes,
+        observations: RunSteps.Observations
+    )(using Creator): Either[Problems, Patched]
+    def warn(observations: RunSteps.Observations, line: Line): Either[Problems, Unit]
+    def record(
+        record: RunService.Record,
+        end: End,
+        writes: RunSteps.Writes,
+        observations: RunSteps.Observations
+    )(using Creator): Either[Problems, Line]
+
+  def rounds(options: Options, settings: Settings): Ledger.Round =
+    val floor = options.fixing match
+      case Fixing.Fixes   => 2
+      case Fixing.Reviews => 1
+    val cap = max(floor, ReviewPanel.Count.number(settings.roundsCap))
+    val asked = ReviewPanel.Count.number(options.rounds.getOrElse(settings.maxRounds))
+    Ledger.Round.lift.carried(Numbers.of(max(floor, min(cap, asked))))
+
+  private[workflows] def done(merged: Merged, round: Ledger.Round, rounds: Ledger.Round, fixing: Fixing): Boolean =
+    merged.majors.isEmpty || fixing == Fixing.Reviews ||
+      Ledger.Round.number(round) >= Ledger.Round.number(rounds)
+
+  private[workflows] def confirms(pass: Pass, merged: Merged, settings: Settings): Boolean =
+    pass == Pass.Targeted && (settings.finalPanel match
+      case FinalPanel.Always => true
+      case FinalPanel.Clear  => merged.majors.isEmpty
+      case FinalPanel.Never  => false)
+
+  def line(end: End, run: AgentRun.Id): Line =
+    val counts =
+      Vector(Ledger.Reviewer.Rules, Ledger.Reviewer.ColdReader, Ledger.Reviewer.Skeptic, Ledger.Reviewer.Mechanical)
+        .map(reviewer => s"${Lines.prefix(reviewer)}:${end.merged.findings.count(_.reviewer == reviewer)}")
+        .mkString(" ")
+    val fixer = end.totals.fixed match
+      case Fixing.Fixes =>
+        s", fixer applied ${ReviewPanel.Count.number(end.totals.applied)} / rejected ${ReviewPanel.Count.number(end.totals.rejected)}"
+      case Fixing.Reviews => ""
+    val verdict = end.merged.verdict match
+      case Verdict.Pass  => "PASS"
+      case Verdict.Minor => "MINOR"
+      case Verdict.Major => "MAJOR"
+    val confirmed = end.confirming match
+      case Confirming.Confirming => ", confirmed by a full panel"
+      case Confirming.Reviewing  => ""
+    val deferred = end.merged.deferred.size match
+      case 0     => ""
+      case 1     => "; 1 new MAJOR of the final pass deferred to the next run"
+      case count => s"; $count new MAJORs of the final pass deferred to the next run"
+    val fixed = end.ledger.entries.count(_.status == Ledger.Status.Fixed)
+    Lines.of(
+      s"review-article [[${Lines.raw(end.snapshot.slug)}]]: round ${Ledger.Round.number(end.round)} → $verdict ($counts)$fixer " +
+        s"(agent run ${Lines.raw(run).take(8)})$confirmed$deferred; ledger $fixed fixed, ${end.ledger.open.size} open"
+    )
+
+  private object Numbers extends Newtype[Int, Pure]:
+    private[ReviewArticle] def of(number: Int): T = carry(number)
+
+  private object Lines extends Newtype[String, Pure]:
+    private[ReviewArticle] def raw[A, C](value: A)(using Newtype.Lift[A, String, C]): String = unwrap(
+      lift.carried(value)
+    )
+    private[ReviewArticle] def of(text: String): Line = Line.lift.carried(carry(text))
+    private[ReviewArticle] def prefix(reviewer: Ledger.Reviewer): String = reviewer match
+      case Ledger.Reviewer.Mechanical => "M"
+      case Ledger.Reviewer.Rules      => "R"
+      case Ledger.Reviewer.ColdReader => "C"
+      case Ledger.Reviewer.Skeptic    => "S"
+    private[ReviewArticle] def skeptic(run: AgentRun.Id): Critique.Setter =
+      Critique.Setter.lift.carried(carry(s"skeptic (agent run ${raw(run).take(8)})"))
+    private[ReviewArticle] def truncated: Line =
+      of("the article is longer than agents.review.article-chars; it was reviewed cut and is not revised")
+
+  def definition: WorkflowDefinition = Definition()
+
+  final private class Definition extends WorkflowDefinition:
+    def id: WorkflowDefinition.Id = WorkflowDefinition.Id("review-article")
+    def version: WorkflowDefinition.Version = WorkflowDefinition.Version(6)
+    def target: WorkflowDefinition.Target = WorkflowDefinition.Target.Article
+    def roles: Vector[AgentRole] = Vector(AgentRole.Reviewer, AgentRole.ColdReader, AgentRole.Skeptic, AgentRole.Fixer)
+    def definitions: Vector[AgentDefinition[?]] = Vector(
+      AgentDefinition.ArticleRulesReviewer,
+      AgentDefinition.ArticleColdReader,
+      AgentDefinition.ArticleSkeptic,
+      AgentDefinition.ArticleFixer
+    )
+    def description: WorkflowDefinition.Description = WorkflowDefinition.Description(
+      "the adversarial review panel (rules reviewer, cold reader, skeptic) around the article's review ledger; with fix, the fixer revises it between passes and a verification pass re-checks the edited passages"
+    )
+
+  final private[workflows] case class Carry(ledger: Ledger, totals: Totals, reasons: Vector[Aside])
+
+  final private[workflows] case class State(
+      merged: Merged,
+      snapshot: Snapshot,
+      carry: Carry,
+      unwritten: Option[Article.Body],
+      pass: Pass
+  )
+
+  private[workflows] def skeptic(run: AgentRun.Id): Critique.Setter = Lines.skeptic(run)
+  private[workflows] def truncated: Line = Lines.truncated
 
   trait Fixer extends SharedCapability:
     def fix(

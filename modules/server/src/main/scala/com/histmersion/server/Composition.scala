@@ -92,7 +92,7 @@ import config.media.{
 }
 import config.personal.PersonalConfig
 import config.plugins.{FetchChainConfig, PluginsConfig}
-import config.research.{InferFilterConfig, ResearchConfig}
+import config.research.{InferFilterConfig, ResearchConfig, ReviewArticleConfig}
 import config.settings.Ui
 import config.settings.{Layers, McpConfig}
 import config.storage.StorageConfig
@@ -346,6 +346,7 @@ import domain.research.articles.{
   Coverage,
   CoverageControllers,
   CoverageService,
+  CritiqueService,
   DeleteControllers,
   DraftControllers,
   DraftService,
@@ -369,7 +370,7 @@ import domain.research.articles.review.{LedgerService, ReviewService}
 import domain.research.articles.stored.Yaml
 import domain.research.data.ResearchFigures
 import domain.research.data.{NoteMirror, ResearchData}
-import domain.research.workflows.InferFilter
+import domain.research.workflows.{InferFilter, ReviewArticle}
 import kernel.Newtype
 import kernel.boundary.markdown.MarkdownHtml
 import kernel.boundary.text.Show.shown
@@ -1770,6 +1771,34 @@ final class Composition(
         ).inferFilter
       )
     case _ => None
+  lazy val reviewArticleWorkflow: Option[ReviewArticle] = (researchWorkflows, modelChoice) match
+    case (Some(inputs), Some(choice)) =>
+      Some(
+        ResearchWorkflowsWiring(
+          articles,
+          sources,
+          search,
+          approvals,
+          approvalProposals,
+          ApprovalSettlement(approvalProposals, approvalEffects, log.answers(answers)),
+          approvalPolicy,
+          queues,
+          authorizer,
+          inputs,
+          choice.selection,
+          clock
+        ).reviewArticle(
+          ResearchWorkflowsWiring.Reviewing(
+            articleWriting,
+            ledgers,
+            coverage,
+            CritiqueService(CritiqueService.Site(articles, sources, citations)),
+            drafts,
+            articleFormatting
+          )
+        )
+      )
+    case _ => None
 
   lazy val agentRegistry: AgentRegistry^ = AgentRegistry(
     libraryAgentTools,
@@ -1779,9 +1808,10 @@ final class Composition(
       goalWorkflow.toVector.map(_ => GoalPlanning.definition) ++ enrichWorkflow.toVector.map(_ =>
         EnrichSource.definition
       ) ++ acquisitionWorkflow.toVector.map(_ => AcquisitionSweep.definition) ++
-      inferFilterWorkflow.toVector.map(_ => InferFilter.definition),
+      inferFilterWorkflow.toVector.map(_ => InferFilter.definition) ++
+      reviewArticleWorkflow.toVector.map(_ => ReviewArticle.definition),
     programs = currencyWorkflow.toVector ++ goalWorkflow.toVector ++ enrichWorkflow.toVector ++
-      acquisitionWorkflow.toVector ++ inferFilterWorkflow.toVector
+      acquisitionWorkflow.toVector ++ inferFilterWorkflow.toVector ++ reviewArticleWorkflow.toVector
   )
   lazy val agentTrees: TreeGenerator =
     BundledTrees(agentGeneration, agentHomes, agentRegistry.offered, clock, promptSource)
@@ -2689,8 +2719,28 @@ object Composition:
         yield read.settings(steps, limit)).left
           .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.agents.infer-filter"))))
       )(using Hot.Release.nothing, outbound)
+      review <- graph.node[ReviewArticle.Settings](
+        Plan.Name("agents.review-article"),
+        Vector.empty,
+        Vector(
+          Plan.Key("histmersion.agents.review"),
+          Plan.Key("histmersion.agents.verify"),
+          Plan.Key("histmersion.limits"),
+          Plan.Key("histmersion.agents.step"),
+          Plan.Key("histmersion.agents.providers"),
+          Plan.Key("histmersion.agents.watchdog")
+        )
+      )(building =>
+        val root = building.config.resolved
+        (for
+          steps <- StepConfig.limits(root)
+          limit <- RunWatchdogConfig.providerLimit(root)
+          read <- ReviewArticleConfig.read(root, steps, limit)
+        yield read).left
+          .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.agents.review"))))
+      )(using Hot.Release.nothing, outbound)
       canonical <- CanonicalFiles.bundled(AgentDefinition.bundled.flatMap(_.tools).distinct, AgentRole.values.toVector)
-    yield ResearchWorkflowsWiring.Inputs(Live.of(graph, hot), canonical)
+    yield ResearchWorkflowsWiring.Inputs(Live.of(graph, hot), Live.of(graph, review), canonical)
 
   def currencySettings(
       graph: Graph[Layers, Http^{}]

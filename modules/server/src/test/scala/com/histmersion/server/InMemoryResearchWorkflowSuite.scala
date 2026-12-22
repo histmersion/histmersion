@@ -8,6 +8,7 @@ import domain.library.LibraryState
 import domain.library.citations.CitationService
 import domain.library.search.SearchService
 import domain.library.sources.{Samples, SourceService}
+import domain.research.articles.review.LedgerService
 import domain.research.articles.{ArticleService, ResearchState, WritingService}
 import util.data.exchange.Carried
 import util.database.SharedMemory
@@ -15,19 +16,17 @@ import util.identity.{Ids, Record, RecordService}
 
 import java.util.Random
 
-final class InMemoryResearchWorkflowSuite extends ResearchWorkflowContract:
+final class InMemoryResearchWorkflowSuite extends ResearchWorkflowContract, ReviewWorkflowContract:
   protected def withWorld[A](use: ResearchWorkflowContract.World => A): A =
     val memory = SharedMemory()
     val clock = LeaseServiceContract.moving
     val library = memory.cell(LibraryState.empty)
+    val research = memory.cell(ResearchState.empty)
     val sources = SourceService.InMemory(library, Samples.site)
-    val articles = ArticleService.InMemory(memory.cell(ResearchState.empty))
+    val articles = ArticleService.InMemory(research)
+    val citations = CitationService.InMemory(library, ApprovalEffectsContract.citationSite(sources))
     val writing = WritingService.InMemory(
-      ApprovalEffectsContract.writingSite(
-        articles,
-        sources,
-        CitationService.InMemory(library, ApprovalEffectsContract.citationSite(sources))
-      ),
+      ApprovalEffectsContract.writingSite(articles, sources, citations),
       RecordService.InMemory(memory.cell(Record.Fates.none))
     )
     val site = Carried.Site(clock, Ids(clock, Random(67)), TestComposition.origin)
@@ -48,6 +47,8 @@ final class InMemoryResearchWorkflowSuite extends ResearchWorkflowContract:
         approvals = ApprovalService.InMemory(memory, memory.cell(Vector.empty), clock),
         queues = QueueService.InMemory(memory.cell(Vector.empty), site),
         transaction = memory,
-        clock = clock
+        clock = clock,
+        citations = citations,
+        ledgers = LedgerService.InMemory(research)
       )
     )
