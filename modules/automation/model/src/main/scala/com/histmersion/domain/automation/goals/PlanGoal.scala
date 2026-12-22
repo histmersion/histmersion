@@ -17,7 +17,7 @@ object PlanGoal:
       subGoals: Vector[OpenWork.SubGoal],
       queries: Vector[OpenWork.Text],
       works: Vector[Work]
-  )
+  ) derives CanEqual
   final case class Work(doi: Subject, why: OpenWork.Text) derives CanEqual
   final case class Proposed(
       rationale: OpenWork.Text,
@@ -33,6 +33,8 @@ object PlanGoal:
   final case class Caps(subGoals: Limit, queries: Limit, works: Limit, queryChars: Limit)
   type Limit = Limit.T
   object Limit extends Newtype[Int, Pure]:
+    def capped(asked: Option[Limit], configured: Limit): Limit =
+      carry(asked.fold(unwrap(configured))(unwrap).max(0).min(unwrap(configured).max(0)))
     private[PlanGoal] def first[A](limit: Limit, values: Vector[A]): Vector[A] = values.take(unwrap(limit).max(0))
     private[PlanGoal] def exceeded[A](limit: Limit, values: Vector[A]): Boolean = values.size > unwrap(limit).max(0)
     private[PlanGoal] def permits(limit: Limit, query: OpenWork.Text): Boolean =

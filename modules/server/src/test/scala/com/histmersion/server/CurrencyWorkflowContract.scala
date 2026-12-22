@@ -189,6 +189,12 @@ abstract class CurrencyWorkflowContract extends FunSuite:
       world.clock
     )
 
+  test("goal planning validates, waits for approval and resumes its real owner effects without a model lookup"):
+    withWorld(world => GoalWorkflowReplay.verify(world, RunJobs.Dry.No))
+
+  test("dry goal planning retains checkpoints while leaving approvals and goal owners untouched"):
+    withWorld(world => GoalWorkflowReplay.verify(world, RunJobs.Dry.Yes))
+
   private def plan: OpenWork.Plan = OpenWork.Plan(
     goal = Subject.lift.carried(goal),
     rationale = OpenWork.Text("Check the claim"),
@@ -315,6 +321,7 @@ abstract class CurrencyWorkflowContract extends FunSuite:
     }
 
 object CurrencyWorkflowContract:
+  def planningUpstream: Scholarly = Scripted(retracted = false)
   private object Text extends Newtype[String, Pure]:
     def run(record: RunService.Record): AgentRun.Id = AgentRun.Id.lift.carried(carry(record.row.id.shown))
   def old: Citekey = Citekey("zqold2000_claim")
@@ -411,13 +418,14 @@ object CurrencyWorkflowContract:
     )(validate: (A, RunSteps.Round) -> Either[RunSteps.Feedback, B]): Either[RunSteps.Halt, B] =
       throw AssertionError("currency-check cannot call a model")
 
-  final private class Scripted extends Scholarly:
+  final private class Scripted(retracted: Boolean = true) extends Scholarly:
     val calls: SharedState[Vector[String]] = SharedState(Vector.empty)
     private def called(name: String): Unit =
       val _ = calls.updateAndGet(_ :+ name)
     def work(doi: Work.Doi): Either[Problems, Work] =
       called("work")
-      Right(Work.empty(doi).modify(_.year).setTo(Some(Year(2000L))).modify(_.standing).setTo(Work.Standing.Retracted))
+      val work = Work.empty(doi).modify(_.year).setTo(Some(Year(2000L)))
+      Right(if retracted then work.modify(_.standing).setTo(Work.Standing.Retracted) else work)
     def updates(doi: Work.Doi): Either[Problems, Vector[Assessment.Update]] =
       called("updates")
       Right(Vector.empty)

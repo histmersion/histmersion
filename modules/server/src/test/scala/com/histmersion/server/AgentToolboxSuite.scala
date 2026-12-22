@@ -2,6 +2,7 @@ package com.histmersion
 package server
 
 import domain.automation.agents.{AgentDefinition, AgentRole}
+import domain.automation.goals.GoalPlanner
 import domain.automation.workflows.Workflows
 import domain.kernel.problem.Problem
 import kernel.boundary.text.Show.shown
@@ -34,12 +35,31 @@ final class AgentToolboxSuite extends FunSuite:
 
   private def names: Vector[String] = registered.tools.map(_.name)
 
+  private def withoutRequired(json: Json): Json = json match
+    case Json.Obj(fields) =>
+      Json.obj(
+        fields.fields.filterNot(_._1 == "required").sortBy(_._1).map((key, value) => key -> withoutRequired(value))*
+      )
+    case Json.Arr(values) => Json.Arr(values.map(withoutRequired))
+    case other            => other
+
   private val nullable: Map[String, Vector[String]] = Map(
     "passages" -> Vector("regex"),
     "search" -> Vector("topics", "tags", "authors", "status"),
     "neighbors" -> Vector("kinds"),
     "check_edits" -> Vector("edits")
   )
+
+  test("the derived goal-planner answer matches master apart from required collection fields"):
+    val actual = DataOracle.json(GoalPlanner.shape.schema.shown)
+    val expected = DataOracle.field(DataOracle.field(DataOracle.field(toolbox, "roles"), "goal-planner"), "answer")
+    assertEquals(withoutRequired(actual), withoutRequired(expected))
+    assertEquals(
+      DataOracle.array(actual, "required").flatMap(_.asString).toSet,
+      Set("rationale", "subGoals", "queries", "works")
+    )
+    val child = DataOracle.field(DataOracle.field(actual, "$defs"), "SubGoalAnswer")
+    assertEquals(DataOracle.array(child, "required").flatMap(_.asString).toSet, Set("slug", "title", "tags"))
 
   private def nullified(schema: String, field: String): String =
     val at = schema.indexOf(s"\"$field\":{")

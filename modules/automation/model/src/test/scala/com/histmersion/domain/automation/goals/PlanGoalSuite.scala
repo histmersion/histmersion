@@ -34,6 +34,12 @@ final class PlanGoalSuite extends FunSuite:
   private def check(value: PlanGoal.Answer, round: RunSteps.Round): Either[RunSteps.Feedback, PlanGoal.Proposed] =
     PlanGoal.check(value, goal, Set.empty, Set.empty, caps, identifiers, round)
 
+  test("a run may reduce the sub-goal limit but never exceed the configured cap"):
+    assertEquals(PlanGoal.Limit.capped(None, PlanGoal.Limit(3)), PlanGoal.Limit(3))
+    assertEquals(PlanGoal.Limit.capped(Some(PlanGoal.Limit(0)), PlanGoal.Limit(3)), PlanGoal.Limit(0))
+    assertEquals(PlanGoal.Limit.capped(Some(PlanGoal.Limit(-2)), PlanGoal.Limit(3)), PlanGoal.Limit(0))
+    assertEquals(PlanGoal.Limit.capped(Some(PlanGoal.Limit(5)), PlanGoal.Limit(3)), PlanGoal.Limit(3))
+
   test("valid plans trim text and deduplicate tags and identifiers"):
     val proposed = check(answer.modify(_.works).using(works => works ++ works), RunSteps.Round.More)
       .fold(why => fail(why.toString), identity)

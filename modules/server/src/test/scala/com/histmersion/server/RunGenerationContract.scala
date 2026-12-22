@@ -3,6 +3,7 @@ package server
 
 import config.automation.GenerationConfig
 import config.settings.Layers
+import domain.automation.agents.RunOptionsParser
 import domain.automation.agents.{Engine, Lease, RunService, RunState, RunSteps}
 import domain.automation.agents.generation.AgentGeneration
 import domain.kernel.creator.Creator
@@ -20,6 +21,44 @@ import java.util.concurrent.atomic.AtomicInteger
 abstract class RunGenerationContract extends RunSupervisorContract:
   private given Creator = Creator.unrecorded
   private def value[A](result: Either[Problems, A]): A = result.fold(problems => fail(problems.toString), identity)
+
+  test("generation workflows preserve option validation before creating a queued run"):
+    withJournal { (runs, leases, journal, clock) =>
+      val layers = Layers
+        .of(LibraryOracleServer.bundled, Layers.UserFile.none, Map.empty)
+        .fold(problem => fail(problem.toString), identity)
+      val graph = Graph[Layers, Http^{}](layers, clock)
+      try
+        val programs = new RunGenerations.Programs:
+          def pipelines: Set[RunJobs.Pipeline] = Set(RunJobs.Pipeline("scripted"))
+          override def validate(request: RunService.Request): Either[Problems, Unit] =
+            RunOptionsParser.read(request.params).map(_ => ())
+          def run(record: RunService.Record, steps: RunSteps)(using Hot.Pinned): Either[RunSteps.Halt, Unit] =
+            throw AssertionError("a refused request cannot execute")
+        val engine = Engine(
+          runs,
+          journal,
+          leases,
+          RunGenerations(graph, programs),
+          clock,
+          SharedMemory(),
+          RunErrors(ServerAnswers(), RunServiceContract.ids(clock)),
+          RunSupervisorFixture.watchdog
+        )
+        val lease = value(leases.takeOver(Lease.Name.agents, Lease.Owner("validation:1"), Lease.Ttl(300L)))
+        val refused = engine.start(
+          lease,
+          RunService.Request(
+            RunJobs.Pipeline("scripted"),
+            RunJobs.Target("refused"),
+            RunJobs.Document("{\"unknown\":true}"),
+            RunJobs.Dry.No
+          )
+        )
+        assert(refused.isLeft)
+        assertEquals(value(runs.listed), Vector.empty)
+      finally graph.close()
+    }
 
   test("an executing run retains its generation until exit while later runs read the reloaded generation"):
     withJournal { (runs, leases, journal, clock) =>

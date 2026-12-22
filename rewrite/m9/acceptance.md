@@ -3265,3 +3265,50 @@ rechecks and alias preservation; rejection and nested rollback; parent inheritan
 AgentToolboxSuite passes **7 cases**, retaining the existing future-workflow registration checks. The complete
 selection passes **17 cases**, zero failures or skips. This establishes shared owner contracts, not comparison
 of the original SchedulerRunSuite or GoalAgentsRunSuite transcript blocks.
+
+### 16.10 Goal-planning execution, manual decisions and run options
+
+Commits `db28863a0a` and `716369ed17` add an explicit manual approval mode and strict parsing of the
+sixteen retained run parameters. The engine refuses malformed options before creating a run or admission.
+Model overrides use the first matching role override, then the run's global model, then saved/default chains;
+the picker retains the existing paid-fallthrough consent rule. The JSON parameter surface is covered here;
+individual CLI convenience flags and dynamic model-limit fallthrough are not established by this evidence.
+
+GoalPlanning contributes plan-goal v1. Its owner reads the real goal and vocabulary, validates the model's
+answer before upstream DOI verification, opens a manual goal-plan approval, and applies the accepted plan
+through GoalPlanService. Successful proposal checkpoints restore before model selection and validation.
+The selected model creator survives the approval pause and is used by subsequent owner writes. This fixes
+master's lost model attribution on continuation; the original transcript difference still needs comparison.
+Dry runs retain approval/application would-write payloads and leave goals, acquisition rows and approvals
+unchanged. Checkpoint rows live privately in automation's admitted domain.automation.stored package.
+
+Production Serving loads the existing plan/step/provider settings and canonical goal-planner definition;
+Composition registers the workflow and goal-plan effect. Interactive model operations and workflows share
+one picker and PlanRefresh instance. No enforcement, migration, frozen oracle or native-build changes were
+made for this integration.
+
+The uncached twin workflow selection passes 7 cases per twin, including two new real-engine goal-planning
+cases: raw model answer refusal/retry, manual approval and restart without another model selection or call,
+actual goal/acquisition/log owners and persistent creator, and dry owner-state equality. AgentToolboxSuite
+passes 8; GoalCheckpointsSuite passes 3; PlanGoalSuite passes 5; RunStepsSuite passes 16;
+GoalPlanningConfigSuite and RunWatchdogConfigSuite pass 2 each. Server compilation passes after cleaning
+generated server outputs following the compiler's EndpointSecurityInputsOps CyclicReference crash.
+These are shared workflow contracts, not whole-block GoalAgentsRunSuite replay credit. S9 stays notYet:
+enrich-source and acquisition-sweep execution, the ingest hook, full option use and original replays remain.
+
+The goal-planner answer schema derives from its wire record and compares against master's frozen answer:
+names, titles, descriptions, properties and nested definitions match. Collections without defaults are
+required (the root's subGoals/queries/works and SubGoalAnswer.tags), the same wire-record constraint already
+documented for tool inputs. ToolInput.named preserves schema titles for structured answers while leaving
+the existing tool renderer unchanged. No frozen contract was re-recorded.
+
+The generation admission wrapper delegates option validation before taking a queued generation receipt;
+its shared contract refuses an unknown option and proves no run was created. RunRetryContract now requires
+the retained rejection feedback on replacement-holder retry instead of expecting its loss. This is the
+intended checked-step correction described in 16.8, with the dry-run and exact attempt history assertions
+retained. The complete architecture selection passes 26 cases in 13 suites; the format and syntax canary
+checks pass. ImportConventions reports no outstanding changes.
+
+After the feedback correction, InMemoryStepSuite and PostgresStepSuite each pass all 58 cases, uncached,
+including the new generation admission refusal. The combined durable-step regression is 116 passed,
+zero failures or skips. The focused workflow/schema selection passes 22 cases separately.

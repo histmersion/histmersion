@@ -34,6 +34,7 @@ final class RunWatchdogConfigSuite extends FunSuite:
     .resolve()
 
   test("the automatic stall threshold rounds the longest timeout up and adds the configured margin"):
+    assertEquals(RunWatchdogConfig.providerLimit(configured("")), Right(Duration.ofSeconds(305)))
     val settings = RunWatchdogConfig.settings(configured("")).fold(problem => fail(problem.toString), identity)
     assertEquals(
       settings,
