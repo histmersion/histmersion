@@ -577,11 +577,11 @@ contract snapshots and reference pages in the same commit as its surface.
     native server smoke of one tick. Record the evidence in `acceptance.md` against the S11–S13 rows and the Q6 rows;
     hand §4.3 to the M12 runbook.
 
-## 9. Questions for the owner
+## 9. Owner's decisions (2026-12-22)
 
-1. **Q5 defaults (§4.1).** Accept the five system roles and their permissions, or name others. Until then no
-   unattended pass is enabled.
-2. **The cut-over under a drain (§4.3).** Should the M12 runbook drain master before the backup, so next starts
-   drained and the owner lifts it after the side-by-side check?
-3. **Optional CHECK migration (§1.4).** Ship a rehearsed V11x with CHECKs on the manager vocabularies at the cut-over,
-   or leave it for later?
+1. **Q5 defaults (§4.1): accepted.** The five system roles (`managers`, `library-housework`, `research-kinds`,
+   `autopilot`, `housekeeping`) with the permission sets of §4.1; the acquisition re-check moves off `Principal.Local`.
+2. **The cut-over under a drain (§4.3): yes.** The M12 runbook drains master before the backup; next starts drained
+   and admits no new automatic work until the owner lifts the drain after the side-by-side check.
+3. **CHECK migration (§1.4): ships with the cut-over.** A rehearsed V11x adds the CHECKs on the manager vocabularies,
+   behind a data check that refuses if a live row violates one.
