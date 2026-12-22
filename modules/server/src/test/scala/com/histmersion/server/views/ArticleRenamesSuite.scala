@@ -130,13 +130,14 @@ final class ArticleRenamesSuite extends FunSuite:
     assertEquals(state.get().articles.keySet, Set(Slug("zr_index"), Slug("zr_harbour")))
     assertEquals(state.get().aliases, Map.empty[Slug, Slug])
 
-  test("rename and delete are REST and CLI only, and need research.write"):
+  test("rename is on MCP too, delete is REST and CLI only, and both need research.write"):
     val state = SharedState(ResearchState.empty)
     written(state)
     served(TestComposition.owner, state) { send =>
       val tools = send(Method.POST, "/mcp", """{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}""")
       assert(tools.contains("\"patch_article\""), tools)
-      assert(!tools.contains("rename_article") && !tools.contains("delete_article"), tools)
+      assert(tools.contains("\"rename_article\""), tools)
+      assert(!tools.contains("delete_article"), tools)
     }
     Vector(TestComposition.reader, TestComposition.researcher).foreach { role =>
       served(role, state) { send =>
