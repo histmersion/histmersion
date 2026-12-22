@@ -2,7 +2,7 @@ package com.histmersion
 package server
 
 import domain.automation.agents.{Lease, LeaseService, RunService, RunState}
-import domain.automation.managers.{Admission, Cron, Manager, ManagerService, Supervisor}
+import domain.automation.managers.{Admission, Cron, Manager, ManagerService, ScheduleService, Supervisor}
 import domain.automation.subjects.{Approval, Goal}
 import domain.automation.workflows.{ManagerKindDefinition, WorkflowDefinition}
 import domain.kernel.creator.Creator
@@ -36,6 +36,7 @@ abstract class SupervisorContract extends FunSuite:
       engine.managers,
       engine.runs,
       engine.leases,
+      engine.schedules,
       Vector(kind),
       id => Right(decided.getOrElse(id, ManagerKindDefinition.Decided.Open)),
       Admission.roundRobin,
@@ -281,7 +282,13 @@ abstract class SupervisorContract extends FunSuite:
     }
 
 object SupervisorContract:
-  final case class Engine(managers: ManagerService, runs: RunService, leases: LeaseService, lease: Lease)
+  final case class Engine(
+      managers: ManagerService,
+      runs: RunService,
+      leases: LeaseService,
+      lease: Lease,
+      schedules: ScheduleService
+  )
 
   final class Scripted(val kind: ManagerKindDefinition.Kind = ManagerKindDefinition.Kind("scripted"))
       extends ManagerKindDefinition:

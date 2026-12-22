@@ -18,6 +18,7 @@ final class Supervisor(
     managers: ManagerService,
     runs: RunService,
     leases: LeaseService,
+    schedules: ScheduleService,
     kinds: Vector[ManagerKindDefinition],
     approvals: Supervisor.Approvals,
     admission: Admission,
@@ -37,13 +38,19 @@ final class Supervisor(
     def now: Manager.Time = Supervisor.this.now
 
   def tick(lease: Lease)(using Creator): Either[Problems, Supervisor.Report] =
+    val converted = Supervisor.Report.of(
+      None,
+      leases
+        .fenced(lease)(schedules.converted)
+        .map(found => Supervisor.Report.empty.modify(_.converted).setTo(found.map(_.watcher)))
+    )
     managers.listed.map { listed =>
       val known = listed.flatMap(manager => kinds.find(_.kind == manager.kind).map(manager -> _))
-      val reports = known.map((manager, kind) => Supervisor.Report.of(manager.id, upkeep(lease, manager, kind)))
+      val reports = known.map((manager, kind) => Supervisor.Report.of(Some(manager.id), upkeep(lease, manager, kind)))
       val dispatched = dispatch(lease, known)
       val pruned = managers.pruned(Manager.Time.before(now, settings.keepEvents)).map(_.size)
       Supervisor.Report
-        .joined(reports :+ dispatched)
+        .joined(converted +: reports :+ dispatched)
         .modify(_.failures)
         .using(_ ++ pruned.left.toOption.map(Supervisor.Failure(None, _)).toVector)
     }
@@ -62,6 +69,7 @@ final class Supervisor(
       released = released,
       fired = fired.toVector,
       added = refilled,
+      converted = Vector.empty,
       failures = Vector.empty
     )
 
@@ -437,6 +445,7 @@ object Supervisor:
       released: Vector[Manager.Item.Id],
       fired: Vector[Manager.Id],
       added: Vector[Manager.Item.Id],
+      converted: Vector[Manager.Id],
       failures: Vector[Failure]
   )
 
@@ -447,11 +456,12 @@ object Supervisor:
       released = Vector.empty,
       fired = Vector.empty,
       added = Vector.empty,
+      converted = Vector.empty,
       failures = Vector.empty
     )
 
-    def of(manager: Manager.Id, found: Either[Problems, Report]): Report =
-      found.fold(problems => empty.modify(_.failures).setTo(Vector(Failure(Some(manager), problems))), identity)
+    def of(manager: Option[Manager.Id], found: Either[Problems, Report]): Report =
+      found.fold(problems => empty.modify(_.failures).setTo(Vector(Failure(manager, problems))), identity)
 
     def joined(reports: Vector[Report]): Report = Report(
       started = reports.flatMap(_.started),
@@ -459,6 +469,7 @@ object Supervisor:
       released = reports.flatMap(_.released),
       fired = reports.flatMap(_.fired),
       added = reports.flatMap(_.added),
+      converted = reports.flatMap(_.converted),
       failures = reports.flatMap(_.failures)
     )
 

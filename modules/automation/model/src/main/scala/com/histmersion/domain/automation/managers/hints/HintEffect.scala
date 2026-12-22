@@ -14,8 +14,11 @@ object HintEffect:
   enum By derives CanEqual:
     case Person, Model
 
-  final case class Facet(tags: Vector[Manager.Hint.Effect.Tag], topics: Vector[Manager.Hint.Effect.Topic], goals: Vector[Goal.Slug])
-      derives CanEqual
+  final case class Facet(
+      tags: Vector[Manager.Hint.Effect.Tag],
+      topics: Vector[Manager.Hint.Effect.Topic],
+      goals: Vector[Goal.Slug]
+  ) derives CanEqual
 
   trait Facets:
     def of(targets: Vector[Manager.Item.Target]): Either[Problems, Map[Manager.Item.Target, Facet]]
@@ -95,7 +98,7 @@ object HintEffect:
           ),
           effect.until.filterNot(Manager.Item.Hold.Until.readable).map(Refused.Unreadable(_)),
           effect.priority
-            .filterNot(priority => 
+            .filterNot(priority =>
               Manager.Item.Priority.within(priority = priority, most = Manager.Item.Priority.mostHinted)
             )
             .map(Refused.PriorityOutside(_))

@@ -23,7 +23,11 @@ final class ConfigSpecLawSuite extends FunSuite:
   test("law: the keys a settings record names are exactly the keys its written form names"):
     holds(Prop.forAll(configs) { config =>
       Manager.Config.keys(config).toSet ==
-        Manager.Config.specs(config).flatMap(spec => Manager.Config.parsed(Vector(spec)).toOption).flatMap(Manager.Config.keys).toSet
+        Manager.Config
+          .specs(config)
+          .flatMap(spec => Manager.Config.parsed(Vector(spec)).toOption)
+          .flatMap(Manager.Config.keys)
+          .toSet
     })
 
   test("law: merging over the empty settings is the identity, and the later settings win"):
@@ -51,7 +55,12 @@ final class ConfigSpecLawSuite extends FunSuite:
     )
     assertEquals(
       Manager.Config.parsed(Vector(Manager.Config.Spec("max-runs=-1"))).left.map(_.toVector),
-      Left(Vector(Manager.Config.Refused.Invalid(ManagerKindDefinition.SettingKey("maxRuns"), Manager.Config.Spec("max-runs=-1"))))
+      Left(
+        Vector(
+          Manager.Config.Refused
+            .Invalid(ManagerKindDefinition.SettingKey("maxRuns"), Manager.Config.Spec("max-runs=-1"))
+        )
+      )
     )
     assertEquals(
       Manager.Config.parsed(Vector(Manager.Config.Spec("sweeps=acquisition,nonsense"))).isLeft,

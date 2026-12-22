@@ -26,7 +26,9 @@ final class HintBook(
     transaction.atomically {
       for
         manager <- managers.found(asked.manager)
-        item <- asked.item.fold[Either[Problems, Option[Manager.Item]]](Right(None))(id => owned(manager, id).map(Some(_)))
+        item <- asked.item.fold[Either[Problems, Option[Manager.Item]]](Right(None))(id =>
+          owned(manager, id).map(Some(_))
+        )
         effect <- asked.effect.fold[Either[Problems, Option[(ManagerKindDefinition, Manager.Hint.Effect)]]](
           Right(None)
         )(found =>
@@ -45,9 +47,12 @@ final class HintBook(
           )
         )
         outcome <- effect match
-          case None                                               => Right(HintBook.Effected.Noted)
+          case None                                                => Right(HintBook.Effected.Noted)
           case Some((_, found)) if asked.by == HintEffect.By.Model =>
-            proposed(HintBook.Proposal(manager.id, hint.id, hint.text, found, asked.author, HintProposals.Why.none), None)
+            proposed(
+              HintBook.Proposal(manager.id, hint.id, hint.text, found, asked.author, HintProposals.Why.none),
+              None
+            )
               .map(record => HintBook.Effected.Proposed(record.id))
           case Some((kind, found)) => applied(manager, kind, hint, found).map(HintBook.Effected.Applied(_))
         _ <- managers.appended(
@@ -84,7 +89,8 @@ final class HintBook(
       count <- applied(manager, kind, hint, effect)
       _ <- managers.effected(hint.id, effect)
       _ <- managers.appended(
-        Manager.Event.Written(manager.id, hint.item, None, Manager.Event.Kind.Hinted, Words.approved(hint, effect, count))
+        Manager.Event
+          .Written(manager.id, hint.item, None, Manager.Event.Kind.Hinted, Words.approved(hint, effect, count))
       )
     yield HintBook.Applied(hint.id, effect, count)
 
@@ -104,10 +110,12 @@ final class HintBook(
     kinds.find(_.kind == manager.kind).toRight(NonEmptyVector.one(HintBook.Refused.Unknown(manager.id, manager.kind)))
 
   private def owned(manager: Manager, id: Manager.Item.Id): Either[Problems, Manager.Item] =
-    managers.item(id).flatMap(item =>
-      if item.manager == manager.id then Right(item)
-      else Left(NonEmptyVector.one(ManagerService.Refused.MissingItem(id)))
-    )
+    managers
+      .item(id)
+      .flatMap(item =>
+        if item.manager == manager.id then Right(item)
+        else Left(NonEmptyVector.one(ManagerService.Refused.MissingItem(id)))
+      )
 
   private def applied(
       manager: Manager,
@@ -176,14 +184,19 @@ final class HintBook(
             .flatMap { item =>
               hold match
                 case Some(found) if item.status == Manager.Item.Status.Pending => held(item, found).map(_ => 1)
-                case Some(_)                                                  => Right(0)
-                case None                                                     => Right(1)
+                case Some(_)                                                   => Right(0)
+                case None                                                      => Right(1)
             }
         }
       }
     case HintEffect.Step.Configure(config) =>
       managers
-        .configured(manager.id, Manager.Config.merged(base = manager.config, over = config), manager.cron, manager.nextTick)
+        .configured(
+          manager.id,
+          Manager.Config.merged(base = manager.config, over = config),
+          manager.cron,
+          manager.nextTick
+        )
         .map(_ => 1)
 
   private def held(item: Manager.Item, hold: Manager.Item.Hold): Either[Problems, Manager.Item] =

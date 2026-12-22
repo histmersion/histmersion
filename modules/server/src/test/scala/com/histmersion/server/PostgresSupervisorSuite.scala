@@ -2,7 +2,12 @@ package com.histmersion
 package server
 
 import domain.automation.agents.{Lease, LeaseService, PostgresLeaseRepository, RunService}
-import domain.automation.managers.{ManagerService, PostgresManagerRepository}
+import domain.automation.managers.{
+  ManagerService,
+  PostgresManagerRepository,
+  PostgresScheduleRepository,
+  ScheduleService
+}
 import domain.kernel.entity.IdSource
 import util.database.{Instance, TestDatabase}
 import util.jobs.{PostgresRunJobRepository, RunJobs}
@@ -28,12 +33,14 @@ final class PostgresSupervisorSuite extends SupervisorContract:
           IdSource.counting(clock.instant()),
           RunServiceContract.documents
         )
+        val managers = ManagerService(database.transactor, PostgresManagerRepository(), clock)
         use(
           SupervisorContract.Engine(
-            ManagerService(database.transactor, PostgresManagerRepository(), clock),
+            managers,
             runs,
             leases,
-            lease
+            lease,
+            ScheduleService(database.transactor, database.transactor, PostgresScheduleRepository(), managers, clock)
           )
         )
       }
