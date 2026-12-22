@@ -30,7 +30,7 @@ Mean and worst wall time per suite over the last 150 pre-push logs (`.claude/not
 | ResearchApplyReplaySuite | 7.3 | 49.8 | 1 | **retired** (§2.16) |
 | AiTrafficSuite | 6.6 | 23.6 | 4 | **converted** (§2.14) |
 | RestoreReplaySuite | 6.4 | 45.1 | 1 | **converted** to `RestoreRoundTripSuite` (§2.17) |
-| every other replay (38 suites) | < 6.2 each, 62.4 together | | | MediaLicenceReplaySuite (4.2 s) **retired** (§2.4); LibraryOracleReplaySuite, LibraryWrittenReplaySuite **retired** (§2.19, §2.20); LibraryFormatReplaySuite **converted** (§2.21); LibraryReferrersReplaySuite, LibraryLintReplaySuite **retired** (§2.22, §2.23); OcrReplaySuite **converted** (§2.24) |
+| every other replay (38 suites) | < 6.2 each, 62.4 together | | | MediaLicenceReplaySuite (4.2 s) **retired** (§2.4); LibraryOracleReplaySuite, LibraryWrittenReplaySuite **retired** (§2.19, §2.20); LibraryFormatReplaySuite **converted** (§2.21); LibraryReferrersReplaySuite, LibraryLintReplaySuite **retired** (§2.22, §2.23); OcrReplaySuite **converted** (§2.24); IngestReplaySuite, IdentifierIngestReplaySuite **converted** (§2.25); AcquireOracleReplaySuite **retired** (§2.26); MediaApplyReplaySuite **converted** (§2.27) |
 
 All replays together: about 562 s of mean suite time per full run. Not replays, but as heavy: the Postgres contract
 suites `PostgresAssetServiceSuite` and `PostgresAsciiAssetServiceSuite` (about 125 s each, 89 cases, one scratch
@@ -545,7 +545,7 @@ an item and refuse a sweep without a goal.
 | 46 | the sweep keeps candidates already held or queued (`Sweeping.Found.fresh`) | `AcquireWorkflowSuite` |
 | 47 | a re-check that finds the item in the corpus leaves it open (`Rechecking`) | `AcquireWorkflowSuite` |
 
-`oracle/acquisition/acquire.txt` stays for `AcquireOracleReplaySuite`.
+`oracle/acquisition/acquire.txt` stayed for `AcquireOracleReplaySuite` and went with it (§2.26).
 
 Time: unchanged (one case, about 5 s on Postgres; mean 9.3 s, worst 36.2 s, before).
 
@@ -755,6 +755,105 @@ an original or none at all.
 |---|---|---|
 | 81 | the re-OCR's `quality` flag never reaches the converter | `ReocrSuite` |
 
+### 2.25 Uploads and identifier ingests — `IngestReplaySuite`, `IdentifierIngestReplaySuite` (converted)
+
+What they did: `IngestReplaySuite` uploaded master's fixture PDFs over HTTP (a first upload, a duplicate refused and
+forced, an empty and a malformed citekey refused, an upload fulfilling an acquire item, a done and a missing item
+refused), compared the 202 answers and the job lines with master's `ingest.txt`, read the original back (bytes,
+headers, a renamed source's former citekey, the original gone with its deleted source), plus three cases that never
+read master (multipart, the upload cap, the stored kind's headers). `IdentifierIngestReplaySuite` ingested by DOI,
+arXiv id and citekey on Postgres with first-party fetchers over scripted upstreams (an open copy, again, refetched; a
+plugin's licensed copy, refetched; an arXiv preprint; no copy; a refusing host with its browser item; legal-only with a
+citekey; an unknown DOI with and without a citekey; a source's DOI by citekey; a malformed citekey), processed each
+queued OCR job, and compared the answers, the written source and the MCP `ingest_doi` Markdown with master's copy of
+`ingest.txt` (projected around next's chain wording and the licence step).
+
+Now `UploadIngestSuite` and `IdentifierIngestSuite`, the same scenarios with the outcomes asserted:
+
+| law | where |
+|---|---|
+| an accepted upload names the asked citekey, `queued`, the SHA-256 of the bytes; its job is an `ingest` whose context (citekey, digest, item) and pending original match, and `/api/jobs/{id}` reads it back | UploadIngestSuite, first case |
+| every refusal (duplicate 409, empty 400, malformed citekey 400, done item 409, missing item 404) queues nothing; a forced duplicate keeps the digest | UploadIngestSuite, first case |
+| the original reads back byte for byte, `application/pdf`, `nosniff`, `attachment; filename="<citekey>.pdf"`; follows a rename; a source without an original is 404; deleting the source deletes the original | UploadIngestSuite, first case |
+| each identifier ingest answers its citekey, whether it created the source, the copy's fetcher (or none), the edges added, the steps in order, a drop-in exactly when the chain found nothing, the fetch step's success; a queued OCR job exactly when a copy came, which completes with its pages, stores the original the source names and a chunked body | IdentifierIngestSuite |
+| the written source carries the upstream metadata (title, DOI, venue, summary, year, authors, provenance, status) and the converted body; a second ingest keeps the original; a plugin's licence is recorded once and kept by a refetch | IdentifierIngestSuite |
+| an unknown DOI without a citekey and a malformed citekey are 400; CORE's budget is spent once; no unauthorised fetcher is asked on the legal path; the MCP `ingest_doi` ingests and updates, and an agent asking for more is refused; the browser item and its no-copy attempt are recorded | IdentifierIngestSuite |
+| new: a person's explicit `legalOnly: false` asks the unauthorised fetcher; an `arxiv` id given beside a DOI fetches the preprint | IdentifierIngestSuite |
+
+Controller pass-through sweep (each parameter dropped on its way from the wire to the queue or the acquisition; each
+mutation run against both replays and both new suites):
+
+| # | mutation | before: caught by | now caught by |
+|---|---|---|---|
+| 82 | the upload's `filename` | IngestReplaySuite (stored kind case, not a master comparison) | UploadIngestSuite |
+| 83 | the upload's `force` query | IngestReplaySuite | UploadIngestSuite |
+| 84 | the upload's `acquireItem` query | IngestReplaySuite | UploadIngestSuite |
+| 85 | the multipart `acquireItem` part | IngestReplaySuite (multipart case) | UploadIngestSuite |
+| 86 | the upload's `citekey` query | IngestReplaySuite | UploadIngestSuite |
+| 87 | the identifier ingest's `citekey` | IdentifierIngestReplaySuite | IdentifierIngestSuite |
+| 88 | the identifier ingest's `arxiv` | nothing | IdentifierIngestSuite (new step) |
+| 89 | the identifier ingest's `refetch` | IdentifierIngestReplaySuite | IdentifierIngestSuite |
+| 90 | the identifier ingest's `legalOnly` | IdentifierIngestReplaySuite | IdentifierIngestSuite |
+| 91 | `AgentIngest` routed as a person | IdentifierIngestReplaySuite | IdentifierIngestSuite |
+
+Both copies of master's `ingest.txt` (server and library infra test resources) had no other reader and went. The new
+identifier suite uses its own scratch database name (`a2identifier`): sharing the replay's `a2ingest` let one suite drop
+the other's database mid-run when both ran.
+
+Time: unchanged (about 6 s and 3–10 s).
+
+### 2.26 The acquire list's writes — `AcquireOracleReplaySuite` (retired)
+
+What it did: added six acquire items and a blank one, closed one with a reason, removed one twice over REST, and
+compared each answer with master's `acquire.txt`. `AcquireWorkflowSuite` (§2.13) already sends the same ten writes; it
+now also asserts the fields only the replay held: each added item is on the `acquire` list, acted by a person, created
+manually over REST, with no reason or done time; the closed item carries its reason, text and done time; the removed
+item answers its id and text.
+
+| # | mutation | before: caught by | now caught by |
+|---|---|---|---|
+| 92 | the item patch drops the reason (`AcquisitionQueueItems.edit`) | the replay only | AcquireWorkflowSuite |
+| 93 | an acquire item's answer drops its done time | the replay only | AcquireWorkflowSuite |
+| 94 | an added item's answer drops its actor | the replay only | AcquireWorkflowSuite |
+
+`acquire.txt` had no other reader and went. Time: replay about 5 s → none.
+
+### 2.27 The media merge apply — `MediaApplyReplaySuite` (converted, now `MediaMergeApplySuite`)
+
+What it did: built master's media scenario on two Postgres worlds from `MediaOracleSuite`'s recorded inputs (places, two
+sources, an event, figure uploads and patches, five links and a deleted one, the licence fill), imported src into home,
+diverged both (captions on each side, a home upload under a name src also uploads with other bytes, a src upload, a link
+on each side, a link deleted at src), planned with every question answered for the bundle's side, applied through the
+persistent job, and compared the apply answer, the ledger and home's `assets`, `asset_links`, `media_links` and
+`media_checks` rows with master's `media/exchange.txt` (S9).
+
+The scenario stays; the comparison is now the merge's laws: the job is done and applied, its replan has no changes and
+its asset `inserted` count is the number of figures new to home; home holds exactly both sides' figures, src's with its
+bytes and caption, home's own unchanged; the src figure whose name collides with a home figure of other bytes lands
+under a new name of the same stem and extension, and every name is unique; home holds exactly both sides' links less
+those src deleted, each pointing at its figure's name at home (the renamed figure's link follows it); `media_links` and
+`media_checks` stay empty.
+
+Ledger: its 7 `media/exchange.txt` S9 steps are marked `retired` (ids in
+`.claude/notes/oracle-retire-media-apply-ids.txt`); `DataOracleSuite` no longer credits media S9 steps and counts 665
+`same` and 350 `retired`. `media/exchange.txt` stays for the plan rounds (`MediaDomainPlanSuite`).
+
+| # | mutation | caught by |
+|---|---|---|
+| 95 | the planner's figure rename is dropped from the planned rows (`MediaPlan`, planning stage) | MediaMergeApplySuite (the apply fails on the name conflict); not DataMergeLawSuite, MediaCarriedContractSuite |
+| 96 | the Postgres exchange's carried link removal touches the row instead of deleting it | MediaMergeApplySuite only (not DataMergeLawSuite, MediaCarriedContractSuite, MediaExchangeContractSuite) |
+| — | the same rename dropped at `MediaPlan`'s apply-stage rewrite | nothing: an equivalent mutant there, the planning stage's rows already carry the new name |
+
+Time: unchanged (about 4–11 s).
+
+### 2.28 Research ledger rows of retired M8 steps (fix)
+
+The full check of ee7c12f000 failed `ResearchHandoffSuite` and `ResearchExchangeContractSuite`: §2.16 retired the 30
+S9 `research/exchange.txt` steps in the M8 ledger, but the research ledger still held the same 30 rows as M8-credited
+`same`. `RetireResearchLedger.py` now also retires an M8-owned research row whose M8 step is retired; the research
+ledger counts 2 `same` (the S6 plan rounds), 281 `retired` and 144 `notYet`, and both suites accept `retired` beside
+`notYet` and M8's credit.
+
 ## 3. Inventory
 
 `rewrite/m12/oracle-inventory.tsv` is regenerated with `python3 tools/refactor/OracleRetirement.py --write` in each
@@ -817,6 +916,10 @@ contract tests; this table is the list M12 reads.
 | LibraryLintReplaySuite | the library's lint rules, safe and named fixes | CheckServiceContract; FindingCheckServiceContract; LintServiceSuite; LintControllersSuite (§2.23) |
 | OcrReplaySuite (answer comparison) | re-OCR an upload keeping its enrichment | ReocrSuite (§2.24) |
 | RestoreReplaySuite (answer comparison) | restore a backup into another database without losing a row; usable afterwards | RestoreRoundTripSuite (§2.17); StoredRestoreSuite; MaintenanceContractSuite |
+| IngestReplaySuite (answer comparison) | upload a document (raw or multipart), refuse duplicates unless forced, fulfil an acquire item, serve and keep the original | UploadIngestSuite (§2.25); IngestSuite; OriginalsSuite |
+| IdentifierIngestReplaySuite (answer comparison) | ingest by DOI, arXiv id or citekey through the legal fetch chain, with licences, edges, drop-ins, browser items, OCR and MCP `ingest_doi` | IdentifierIngestSuite (§2.25); AcquiringSuite; ChainFetchingSuite |
+| AcquireOracleReplaySuite | add, close and remove acquire items | AcquireWorkflowSuite (§2.26); WorklistServiceContract |
+| MediaApplyReplaySuite (row comparison) | merge diverged media (figures, renamed collisions, links, deletions) through the apply job | MediaMergeApplySuite (§2.27); MediaCarriedContractSuite; AssetPlanSuite; DataMergeLawSuite |
 
 ## 6. CI wiring
 
