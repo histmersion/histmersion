@@ -49,6 +49,7 @@ final class RunSteps(
             .map(_ => ())
         )
       }
+
     def finished(progress: RunJobs.Progress, result: Option[RunJobs.Document]): Either[Problems, Unit] =
       runs.publishing(lease, run.row.id) { _ =>
         admitted.flatMap(_ =>
@@ -59,6 +60,30 @@ final class RunSteps(
             .map(_ => ())
         )
       }
+
+  def answered(
+      name: Checkpoint.Name,
+      definition: AgentDefinition.Name,
+      plugin: Creator.Plugin,
+      workflow: Creator.Workflow
+  ): Either[Problems, Creator] =
+    journal.attempts(run.row.id).map { attempts =>
+      val answer = StepAttempt
+        .ordered(attempts)
+        .reverseIterator
+        .find(attempt =>
+          attempt.checkpoint.name == name && attempt.checkpoint.state == StepState.Done &&
+            attempt.kind == StepAttempt.Kind.Model
+        )
+      answer.fold[Creator](
+        Creator.Automated(
+          plugin = Creator.Part.Known(plugin),
+          workflow = Creator.Part.Known(workflow),
+          agent = Creator.Part.Known(Creator.Agent.RunModels(Creator.Definition.lift.parsed(definition).toOption)),
+          surface = Creator.Part.Known(Creator.Surface.Internal)
+        )
+      )(_.creator(plugin, workflow, definition))
+    }
 
   def authority: RunToken.Authority = new RunToken.Authority:
     def admitted(reads: Set[AgentTool.Contribution.Read]): Either[Problems, Set[AgentTool.Contribution.Read]] =
