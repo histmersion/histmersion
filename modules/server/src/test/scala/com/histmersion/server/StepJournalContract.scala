@@ -12,7 +12,7 @@ import domain.automation.agents.{
   StepState,
   ToolName
 }
-import domain.automation.models.{ModelRef, Price, Usage}
+import domain.automation.models.{ModelRef, Price, Spend, Spending, Usage}
 import domain.kernel.creator.Creator
 import domain.kernel.problem.Problems
 import util.jobs.RunJobs
@@ -79,6 +79,83 @@ abstract class StepJournalContract extends FunSuite:
       assertEquals(journal.record(lease, record), Right(record))
       assertEquals(journal.attempts(run.row.id), Right(Vector(record)))
       assert(journal.record(lease, record).isLeft)
+      assertEquals(journal.attempts(run.row.id), Right(Vector(record)))
+    }
+
+  test("run spending reads every model attempt in checkpoint order with its configured model and excludes code"):
+    withJournal { (runs, leases, journal, clock) =>
+      val (lease, run) = started(runs, leases)
+      assertEquals(journal.spending(run.row.id), Right(Vector.empty))
+      val used = Usage(
+        input = Usage.Tokens(101L),
+        output = Usage.Tokens(17L),
+        cacheRead = Usage.Tokens(23L),
+        cacheWrite = Usage.Tokens(31L),
+        reasoning = Usage.Tokens.none
+      )
+      val price = value(Price.Spec.prices(Price.Spec("fixture=2/3/5/7"))).values.head
+      val failed = attempt(run, clock)
+        .modify(_.kind)
+        .setTo(StepAttempt.Kind.Model)
+        .modify(_.checkpoint.state)
+        .setTo(StepState.Failed)
+        .modify(_.model)
+        .setTo(Some(ModelRef.Wire("local:fixture")))
+        .modify(_.actualModel)
+        .setTo(Some(ModelRef.Wire("served")))
+        .modify(_.usage)
+        .setTo(used)
+        .modify(_.cost)
+        .setTo(price.cost(used))
+      val _ = value(journal.record(lease, failed))
+      clock.advance(1L)
+      val done = failed
+        .modify(_.attempt)
+        .setTo(StepState.Attempt(2))
+        .modify(_.checkpoint.state)
+        .setTo(StepState.Done)
+        .modify(_.finished)
+        .setTo(RunJobs.Stamp.now(clock))
+      val _ = value(journal.record(lease, done))
+      val code = attempt(run, clock)
+        .modify(_.checkpoint.seq)
+        .setTo(Checkpoint.Seq(2))
+        .modify(_.usage)
+        .setTo(used)
+        .modify(_.cost)
+        .setTo(price.cost(used))
+      val _ = value(journal.record(lease, code))
+      assertEquals(
+        journal.spending(run.row.id),
+        Right(
+          Vector(failed, done).map(attempt =>
+            Spending.Step(
+              ModelRef.Wire("local:fixture"),
+              Spend.At.lift.carried(attempt.finished),
+              used,
+              price.cost(used)
+            )
+          )
+        )
+      )
+    }
+
+  test("model spending without a configured model is refused without guessing from the served model"):
+    withJournal { (runs, leases, journal, clock) =>
+      val (lease, run) = started(runs, leases)
+      val record = attempt(run, clock)
+        .modify(_.kind)
+        .setTo(StepAttempt.Kind.Model)
+        .modify(_.actualModel)
+        .setTo(Some(ModelRef.Wire("served")))
+      val _ = value(journal.record(lease, record))
+      assert(
+        journal
+          .spending(run.row.id)
+          .left
+          .toOption
+          .exists(_.toVector.contains(StepJournal.Refused.ModelMissing(run.row.id)))
+      )
       assertEquals(journal.attempts(run.row.id), Right(Vector(record)))
     }
 

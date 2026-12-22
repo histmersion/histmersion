@@ -12,6 +12,8 @@ import java.util.Locale
 
 object RunWording:
   def attempt(problem: StepJournal.Refused): Problem = problem match
+    case StepJournal.Refused.ModelMissing(run) =>
+      entry(Problem.Case("ModelMissing"), s"model usage for run ${run.shown} has no configured model")
     case StepJournal.Refused.NotRunning(run) =>
       entry(Problem.Case("NotRunning"), s"run ${run.shown} is not running")
     case StepJournal.Refused.Concurrent(run, seq) =>

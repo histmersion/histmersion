@@ -3,8 +3,10 @@ package domain.automation.stored
 
 import domain.automation.models.{ModelRef, Price, Spend, Spending, Usage}
 
+import com.augustnagro.magnum.{sql, Frag}
+
 final case class SpendRow(
-    model: ModelRef.Wire,
+    model: Option[ModelRef.Wire],
     finished: Spend.At,
     input: Usage.Tokens,
     output: Usage.Tokens,
@@ -12,7 +14,7 @@ final case class SpendRow(
     cacheWrite: Usage.Tokens,
     usd: Price.Usd
 ):
-  def step: Spending.Step =
+  def step: Option[Spending.Step] = model.map(model =>
     Spending.Step(
       model,
       finished,
@@ -25,9 +27,12 @@ final case class SpendRow(
       ),
       usd
     )
+  )
 
 object SpendRow:
-  type Tuple = ((ModelRef.Wire, Spend.At, Price.Usd), (Usage.Tokens, Usage.Tokens, Usage.Tokens, Usage.Tokens))
+  type Tuple = ((Option[ModelRef.Wire], Spend.At, Price.Usd), (Usage.Tokens, Usage.Tokens, Usage.Tokens, Usage.Tokens))
+
+  def columns: Frag = sql"model, finished_at, cost_usd, tokens_in, tokens_out, tokens_cache_read, tokens_cache_write"
 
   def of(read: Tuple): SpendRow =
     SpendRow(
