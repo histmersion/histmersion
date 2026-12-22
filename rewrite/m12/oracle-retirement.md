@@ -12,7 +12,7 @@ Mean and worst wall time per suite over the last 150 pre-push logs (`.claude/not
 | suite | mean s | worst s | cases | state |
 |---|---:|---:|---:|---|
 | MediaOracleReadSuite | 171.3 | 456.9 | 97 | **retired** (§2.1) |
-| DataMergePlanReplaySuite | 45.8 | 147.2 | 3 | after the media family (§5) |
+| DataMergePlanReplaySuite | 45.8 | 147.2 | 3 | after the media family (§4) |
 | ResearchOracleReplaySuite | 42.2 | 171.9 | 454 | |
 | CatalogueReplaySuite | 40.5 | 112.6 | 3 | |
 | BundleImportReplaySuite | 18.5 | 112.3 | 2 | |
@@ -129,7 +129,7 @@ Time: replay mean 16.8 s (worst 80.9 s) → one Postgres case (about 1 s) and on
 retiring commit; the first regeneration also picked up drift on `next` since the inventory was written (the web
 fixtures now stored uncompressed, the ai-cli suites). `oracle-coverage.json` is empty (`{}`): no entries to remove.
 
-## 5. Order
+## 4. Order
 
 The media replays come first as a family although `DataMergePlanReplaySuite` (45.8 s) outweighs the rest of them:
 they share one seeded composition (`MediaReadRoutesSuite`'s scenario) and one 15 MB oracle directory
@@ -138,7 +138,7 @@ they share one seeded composition (`MediaReadRoutesSuite`'s scenario) and one 15
 `ServedToolReplaySuite`, and the two setup requests of `IiifHttpSuite` and the lint capture of
 `MediaContributionSuite`. Then `DataMergePlanReplaySuite`, `ResearchOracleReplaySuite`, `CatalogueReplaySuite`.
 
-## 4. CI wiring
+## 5. CI wiring
 
 None needed so far: the retired suites run inside `server/test`, and nothing names them in `.github/` or
 `project/enforcement`.
