@@ -4197,3 +4197,30 @@ rounds, role overrides, compare), compile-article v2, propose-articles v1, `Arti
 registry row, and the owner's required resume of a master-shaped in-progress review from its checkpoints. Master-shaped
 review ledgers already load (M5 `LedgerStoredSuite`, four cases including master's populated ledger); in-progress
 review checkpoints cannot resume until review-article's checkpoint codecs exist. No manager registration (S11).
+
+### 17.4 review-article v6, parts 1 and 2: checkpoint rows and ledger rules (branch `m9-s10`, 2026-12-22)
+
+Parts 1 and 2 of the three-part split 17.3 proposed; part 3 (the panels, the fixer, the re-checks, the program and its
+wiring) is not started.
+
+| part | built | proof |
+|---|---|---|
+| model values | research-model `workflows.ReviewArticle`: `Step` (master's checkpoint names and numbering: `ledger`, `snapshot-r`, `mechanical-r`, `rules-r`/`cold-reader-r`/`skeptic-r`, `ledger-r`, `merge-r`, `proposals-r`, `fixer-r`, `patch-r`, `<reviewer>-check-r`, `record`), `Verdict`, `Snapshot` (with the recorded filter's coverage as `Snapshot.Filtered`, cited sources, the critique checklist as `Critique`), `Report`, `SpotCheck`, `Aside`, `Merged` (and `Merged.of`, master's merge of the open findings: code's first, then each reviewer's by number; a MAJOR the run's final pass deferred counts minor), `Fix` (and its `Ledger.Answer`), `Patched`, `Line`, `Edited` (master's edited passages: a paragraph LCS, widened by the margin, under their heading, plus the removed paragraphs) and the `Codecs` port | `ReviewArticleSuite` (4: the fifteen step names, merge order and deferral, the unchanged-body law, passages with neighbours, headings and removals) |
+| ledger rules | research-model `articles.review.Ledger`: `absorbed` (master's `absorb`: a finding the ledger holds keeps its id; fixed → reopened and counted, rejected → reopened and escalated, a declined or set-aside one reopens only as MAJOR; new ones numbered per reviewer), `checked`, `mechanicalRechecked`, `termCountRechecked`, `learnt` (trimmed, held once, the newest 15), `rechecked`, `fullPass` and `targetedPass` (the ledger half of master's `absorbFull`/`absorbTargeted`; the panel's merge, one-per-pair and held pair checks stay part 3's), `fixed` (master's `applyFix`), `deferredFinal` (the final pass verifies), `notes`, `stubborn`, `backlog` (the one backlog item's text, its cut, `Backlog.collapsed`/`legacy`); `Ledger.Check`, `Recheck`, `Rejection`, `Declined`, `SetAside`, `Answer` | `LedgerRulesSuite` (18, including the laws: absorbing the same findings twice changes no id and adds no entry; a final pass over an unchanged ledger defers nothing) |
+| stored rows | research-infra `stored.ReviewCheckpoints` (`ResearchStorage.reviewArticle`): one row per master checkpoint shape — snapshot (coverage with filter, cited, not used, statuses, edges, searches, reasons, drift, event leads, critiques; cited sources; checklist), mechanical findings, panel report (checks, spot-checks, proposals, not-material rulings), merged, proposals, fix (edits with their skip, rejections, set-asides, repairs, not fixed, pairs aside, reasons), patch, re-check, record; the ledger through the M5 `LedgerStored` (whose finding writer is now shared). Fields later master versions added are optional, so earlier checkpoints read; vocabularies keep master's wire spellings | `ReviewCheckpointsSuite` (6: every step's master document read and written back equal — with, without and before the coverage fields; a run paused at `skeptic-check-2` read step by step through the codec its name names; null, cut, unknown reviewer or severity refused) |
+
+The documents are master's shapes with synthetic text: the recorded `ReviewArticleRunSuite` answers and the two paused
+live runs (`skeptic-1`, `skeptic-check-2`), whose keys, nested keys and vocabularies (verdicts, severities, reviewers,
+source statuses, edge kinds, edit ops, pair keys, lead sizes) were read with read-only `query` statements; no personal
+text was copied. A master edit's skip reason (`problem`, a structured problem, null in every live fixer checkpoint
+since 2026-09-23) is kept as its compact JSON text.
+
+Uncached on this head: research-model `testOnly *` (19 suites), research-infra `testOnly *` (on `histmersion_test`,
+55473), `architecture/testOnly *`, `format-check.sh`. Pinned JDK 25.6.5.1, no native build, no operation added.
+
+What part 3 builds on: the step names and codecs above (`steps.code`/`steps.restored` with `ReviewArticle.Step.*` and
+`ResearchStorage.reviewArticle`), `Ledger.fullPass`/`targetedPass`/`fixed`/`deferredFinal`, `Merged.of`, `Edited.of`
+and `Ledger.backlog`. Still to build there: the mechanical checks, the reviewers' answers and their validation (spot
+rule, critique rule, held pair checks, one finding per pair), the fixer through `DraftService.checked` with the guards
+(regression guard, pairing repair), the patch and ledger writes, the critique reasons, proposals through
+`ApprovalService`, rounds, the confirming panel, role overrides, compare, the record line and the backlog item's write.
