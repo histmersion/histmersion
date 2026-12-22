@@ -4,6 +4,28 @@
     M11 S8 will regenerate this inventory from next's operation registry. Inherited examples and
     generated blocks below may still describe master. Use your running next server's `--help`.
 
+On `next`, durable runs use the shared REST catalogue:
+
+```sh
+histmersion agent run scripted --target book --params '{"rounds":2}' --dry-run --no-wait
+histmersion agent runs --status paused --pipeline scripted --goal history
+histmersion agent show <id>
+histmersion agent status <id>
+histmersion agent compare --id <first-id> --id <second-id>
+histmersion agent pause <id>
+histmersion agent resume <id> --budget-tokens 8000 --budget-usd 2.5
+histmersion agent cancel <id>
+```
+
+The pipeline must be registered by the server; `scripted` above is a test fixture, not a bundled pipeline.
+`agent run` follows queued and running states within the configured CLI deadline; `--no-wait` returns the queued
+acknowledgement. A paused, waiting, failed or cancelled run ends following with a refusal. `show` includes every
+attempt and ordered trace; `status` omits traces. All commands support `--json`; otherwise they print Markdown.
+`--params` is a JSON document passed as text. Admission captures the caller independently of creation attribution,
+and the configured default budgets become part of the durable run. Resume may replace those budgets and retains
+the original parameters, caller and dry-run mode. Reads require `research.read`; start and controls require
+`research.write`. The historical generated `master` table below describes the earlier syntax.
+
 S9 declares `merge apply <bundle> --plan <hash>`, with planning's `--resolutions`, repeated
 `--resolve` and `--editions` selections, confirmation, `--json` and bounded job following.
 `--no-wait` returns the acknowledgement; `merge apply-status <job>` reads its status.

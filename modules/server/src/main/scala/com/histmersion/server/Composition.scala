@@ -1,7 +1,7 @@
 package com.histmersion
 package server
 
-import api.automation.agents.{AgentOperations, AgentStateOperations}
+import api.automation.agents.{AgentOperations, AgentStateOperations, RunOperations}
 import api.automation.goals.GoalOperations
 import api.automation.models.{ModelOperations, ProbeInfo}
 import api.automation.worklists.QueueOperations
@@ -96,6 +96,8 @@ import domain.automation.agents.{
   Engine,
   LentTools,
   ProbeTools,
+  RunControllers,
+  RunHandlers,
   RunPrograms,
   RunService,
   RunSteps,
@@ -118,6 +120,7 @@ import domain.automation.data.MetaMirror
 import domain.automation.goals.{GoalControllers, GoalHandlers, GoalRecordService, GoalService}
 import domain.automation.models.{
   Admissions,
+  Budgets,
   CodexRetention,
   JsonAnswer,
   ModelClients,
@@ -754,6 +757,7 @@ final class Composition(
       registry.commands[QueueOperations](QueueOperations) ++
       registry.commands[GoalOperations](GoalOperations) ++
       registry.commands[AgentStateOperations](AgentStateOperations) ++
+      registry.commands[RunOperations](RunOperations) ++
       registry.commands[AgentOperations](AgentOperations) ++
       registry.commands[ModelOperations](ModelOperations) ++
       registry.commands[LibraryOperations](
@@ -801,6 +805,7 @@ final class Composition(
       QueueOperations.requirements ++
       GoalOperations.requirements ++
       AgentStateOperations.requirements ++
+      RunOperations.requirements ++
       AgentOperations.requirements ++
       ModelOperations.requirements ++
       LibraryOperations.requirements ++ IngestOperations.requirements ++
@@ -1147,6 +1152,23 @@ final class Composition(
   lazy val goalHandlers: GoalHandlers = GoalHandlers(goalControllers, authorizer)
   lazy val agentStateControllers: AgentStateControllers = AgentStateControllers(agentStates, agentStateLimits)
   lazy val agentStateHandlers: AgentStateHandlers = AgentStateHandlers(agentStateControllers, authorizer)
+  lazy val runControllers: Option[RunControllers] = (runStorage, runEngine, runSupervisor, modelSpending) match
+    case (Some(storage), Some(engine), Some(supervisor), Some(spending)) =>
+      Some(
+        RunControllers(
+          storage.runs,
+          storage.journal,
+          engine,
+          supervisor,
+          new RunControllers.Defaults:
+            def defaults(pipeline: RunJobs.Pipeline): Either[Problems, Budgets.PerRun] =
+              spending.spending.map(_.budgets.run)
+          ,
+          agentStateLimits
+        )
+      )
+    case _ => None
+  lazy val runHandlers: Handlers[RunOperations] = RunHandlers(runControllers, authorizer)
   lazy val queueControllers: QueueControllers =
     QueueControllers(
       queues,
@@ -1480,6 +1502,7 @@ final class Composition(
       registry.references(QueueOperations) ++
       registry.references(GoalOperations) ++
       registry.references(AgentStateOperations) ++
+      registry.references(RunOperations) ++
       registry.references(AgentOperations) ++
       registry.references(ModelOperations) ++
       registry.references(LibraryOperations) ++
@@ -1533,6 +1556,7 @@ final class Composition(
       admitted[QueueOperations](QueueOperations, queueHandlers) ++
       admitted[GoalOperations](GoalOperations, goalHandlers) ++
       admitted[AgentStateOperations](AgentStateOperations, agentStateHandlers) ++
+      admitted[RunOperations](RunOperations, runHandlers) ++
       admitted[AgentOperations](AgentOperations, agentHandlers) ++
       admitted[ModelOperations](ModelOperations, modelHandlers) ++
       admitted[LibraryOperations](LibraryOperations, libraryHandlers) ++
@@ -1586,6 +1610,7 @@ final class Composition(
       registry.tools[QueueOperations](QueueOperations, Tool.Rendering.of(QueueOperations)) ++
       registry.tools[GoalOperations](GoalOperations, Tool.Rendering.of(GoalOperations)) ++
       registry.tools[AgentStateOperations](AgentStateOperations, Tool.Rendering.of(AgentStateOperations)) ++
+      registry.tools[RunOperations](RunOperations, Tool.Rendering.of(RunOperations)) ++
       registry.tools[AgentOperations](AgentOperations, Tool.Rendering.of(AgentOperations)) ++
       registry.tools[ModelOperations](ModelOperations, Tool.Rendering.of(ModelOperations)) ++
       registry.tools[LibraryOperations](LibraryOperations, Tool.Rendering.of(LibraryOperations)) ++

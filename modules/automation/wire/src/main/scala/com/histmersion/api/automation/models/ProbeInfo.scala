@@ -54,6 +54,7 @@ object ProbeInfo:
   type Usd = Usd.T
   object Usd extends Newtype[BigDecimal, Pure]:
     private[models] def text(usd: Usd): String = unwrap(usd).underlying.stripTrailingZeros.toPlainString
+    def markdown(usd: Usd): Markdown = Markdown.lines(Vector(s"${text(usd)} USD"))
 
   type Millis = Millis.T
   object Millis extends Newtype[Long, Pure]

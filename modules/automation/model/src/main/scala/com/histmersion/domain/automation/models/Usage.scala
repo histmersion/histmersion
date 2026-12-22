@@ -5,6 +5,8 @@ import kernel.Newtype
 
 import io.github.iltotore.iron.constraint.any.Pure
 
+import scala.annotation.tailrec
+
 final case class Usage(
     input: Usage.Tokens,
     output: Usage.Tokens,
@@ -22,6 +24,13 @@ final case class Usage(
     )
 
 object Usage:
+  def total(usages: Vector[Usage]): Usage =
+    @tailrec
+    def added(left: List[Usage], sum: Usage): Usage = left match
+      case head :: tail => added(tail, sum + head)
+      case Nil          => sum
+    added(usages.toList, none)
+
   type Tokens = Tokens.T
   object Tokens extends Newtype[Long, Pure]:
     def none: Tokens = Tokens(0L)

@@ -7,6 +7,30 @@
 On `next`, `GET /api/config` includes `doiResolver`, the existing `histmersion.ui.doi-resolver` setting. The page
 appends a DOI to this prefix when linking a research goal's planned work or an acquisition-list reference.
 
+On `next`, the durable run operations share one controller with MCP and the CLI:
+
+| method | path | request / response |
+|---|---|---|
+| POST | `/api/agents/runs` | `{pipeline,target,params?,dryRun?,model?,budgetUsd?,budgetTokens?,acquireItem?,goal?,parent?,createdBy?,via?}` → queued `RunInfo` |
+| GET | `/api/agents/runs` | optional `status`, `pipeline`, `goal` → newest-first `RunInfo[]` |
+| GET | `/api/agents/runs/{id}` | `RunDetail{run,steps}`; every attempt contains its ordered `trace` |
+| GET | `/api/agents/runs/{id}/status` | `RunInfo` without checkpoint traces |
+| GET | `/api/agents/compare` | repeated `id`, at least two distinct runs of one pipeline and target → `{runs: RunDetail[]}` |
+| POST | `/api/agents/runs/{id}/pause` | pause a queued run, or request a running run to finish its current step and pause |
+| POST | `/api/agents/runs/{id}/resume` | `{budgetUsd?,budgetTokens?}` → queue a paused run, keeping completed checkpoints |
+| POST | `/api/agents/runs/{id}/cancel` | cancel a queued or paused run, or stop a running run's authority and owned work |
+| POST | `/api/agents/run-status` | `{id?,compare:[],status?,pipeline?,goal?}` → `{runs: RunDetail[]}`; the combined MCP read |
+
+Reads require `research.read`; writes require `research.write`. The server must own the live agents lease to
+start or control a run. Unknown programs are refused; the infrastructure does not substitute a no-op workflow.
+Wrong-state controls answer 409, unknown ids 404, negative budgets or unknown JSON fields 400, and an unavailable
+local holder 503. Parameters are a JSON document encoded as text, checked against the configured document size
+and number limits before admission. `RunInfo.context` carries the adopted model, budget and parent/goal/origin
+fields; `observed` carries progress, warnings, resume/heartbeat times, result and complete stored error entries.
+Stored JSON parameters, checkpoint outputs, skipped writes, results and error entries are represented as JSON
+document strings. `dryRun` is immutable through resume. The tables later on this page retain the historical
+`master` contract; pipeline-specific comparison renderers belong to the workflow implementation.
+
 S9 declares `POST /api/merge/apply` with `bundle`, `planHash` and the same resolution selections
 as planning, plus `GET /api/merge/apply/{job}`. The response carries `job`, `state`, `bundle`,
 `planHash`, `elapsedMs`, optional `result` and `problems`. Admission requires `settings.write`
