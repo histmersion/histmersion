@@ -21,15 +21,15 @@ Mean and worst wall time per suite over the last 150 pre-push logs (`.claude/not
 | CatalogueOracleSuite | 14.7 | 82.9 | 5 | |
 | MediaCardReplaySuite | 11.9 | 56.4 | 6 | **retired** (§2.3) |
 | LibraryOracleSuite | 10.0 | 43.0 | 7 | |
-| MediaCoverReplaySuite | 9.7 | 48.4 | 2 | |
+| MediaCoverReplaySuite | 9.7 | 48.4 | 2 | **retired** (§2.4) |
 | ResearchBundleReplaySuite | 9.7 | 16.7 | 1 | |
 | AcquireWorkflowReplaySuite | 9.3 | 36.2 | 1 | |
-| MediaOracleWriteSuite | 7.4 | 47.2 | 1 | |
+| MediaOracleWriteSuite | 7.4 | 47.2 | 1 | **retired** (§2.4) |
 | DataReplaySuite | 7.4 | 32.0 | 4 | |
 | ResearchApplyReplaySuite | 7.3 | 49.8 | 1 | |
 | AiTrafficSuite | 6.6 | 23.6 | 4 | |
 | RestoreReplaySuite | 6.4 | 45.1 | 1 | |
-| every other replay (38 suites) | < 6.2 each, 62.4 together | | | |
+| every other replay (38 suites) | < 6.2 each, 62.4 together | | | MediaLicenceReplaySuite (4.2 s) **retired** (§2.4) |
 
 All replays together: about 562 s of mean suite time per full run. Not replays, but as heavy: the Postgres contract
 suites `PostgresAssetServiceSuite` and `PostgresAsciiAssetServiceSuite` (about 125 s each, 89 cases, one scratch
@@ -87,8 +87,8 @@ Mutations (each applied alone, then reverted):
 
 Time: replay mean 171.3 s (worst 456.9 s) → `MediaReadRoutesSuite` 12.6 s, no database.
 
-Oracle files: `oracle/media/http/` stays while other suites read it (§4). `MediaReadRoutesSuite` borrows `CapturedTileOrder.decoded` (a protobuf reader)
-and `LibraryOracleServer.bundled` (the bundled `reference.conf`); both move to lasting helpers when their files retire.
+Oracle files: `oracle/media/http/` stays while other suites read it (§4). The helpers this suite first borrowed from
+replay support now live in lasting ones (§2.4, *Lasting helpers*).
 
 ### 2.2 Media link writes — `MediaLinkOracleSuite` (retired)
 
@@ -148,6 +148,56 @@ Mutation:
 
 Time: replay mean 11.9 s (worst 56.4 s) → one in-memory case (about 0.5 s).
 
+### 2.4 Media writes — `MediaOracleWriteSuite`, `MediaCoverReplaySuite`, `MediaLicenceReplaySuite` (retired)
+
+What they did, on Postgres with a master checkpoint restored before each request:
+
+- `MediaOracleWriteSuite`: nine figure writes (uploads with a duplicate by hash, a second upload under a stored name,
+  unreadable and empty base64, patches incl. one-sided bounds, an inverted period and a missing figure); answers and
+  problem texts, the stored rows after each write against master's, refusals leave every table as it was, figure
+  identity and bytes never change, the source is touched exactly when master touched it.
+- `MediaCoverReplaySuite`: the Calibre cover upload and four refusals (Open Library provider, not an image, unknown
+  source, empty), the cover-run preview, a single-source illustration apply and the refused bulk run; rows after each,
+  one thumbnail call, 403 for a reader.
+- `MediaLicenceReplaySuite`: licence-fill preview and apply answers and rows; `apply=invalid` 400; 403 for a reader.
+
+Replacement: `MediaWriteRoutesSuite` (6 in-memory cases on the seeded scenario) beside `AssetServiceContract` (both
+twins: additive figures deduplicate names and hashes, keep existing bytes and touch the source; one-sided patches keep
+bounds, reject inversions atomically and stale revisions; patches keep bytes, thumbnails, identity and provenance;
+cover uploads keep rights and identity and refuse invalid uploads without a picture or selection; cover runs, previews
+and checkpoints; licence fill previews, copies trimmed source rights only to blank figures, applies idempotently,
+rolls back, and orders its tallies).
+
+| law | case |
+|---|---|
+| an upload with unreadable or empty base64 is refused by figure name and stores nothing | an upload refuses unreadable and empty figures … |
+| an additive upload under a stored name keeps the stored bytes; repeating it changes nothing | an additive upload under a stored name … |
+| a patch keeps uid, name, type, size, digest and period and moves the revision; an inverted period, a stale revision and a missing figure change nothing | a patch keeps a figure's identity and bytes … |
+| an uploaded cover is a Calibre picture (`cover-calibre-<key>`, `calibre:book/<key>`, photo, its credit) targeting its source as `cover`; the four refusals name their problem and change nothing | an uploaded cover is a Calibre picture … |
+| a cover-run preview writes nothing; a bulk run outside a job is refused; a reader gets 403 on both writes | a cover run previews without writing … |
+| a licence-fill preview writes nothing, an unreadable mode is 400, a reader gets 403 | licence fill previews without writing … |
+
+Mutations:
+
+| # | mutation | caught by |
+|---|---|---|
+| 11 | the inverted-period check removed from `Asset.Period.from` and `AssetService.patched` (either alone is an equivalent mutant: the other still refuses) | MediaWriteRoutesSuite: patch |
+| 12 | `CoverService` accepts any provider for an upload | MediaWriteRoutesSuite: uploaded cover |
+| 13 | `CoversControllers` admits a bulk run outside a job | MediaWriteRoutesSuite: cover run |
+| — | licence fill minting its own write grant instead of the authorizer's | refused at compile time by the build's grant rule; the reader-403 case holds the wiring |
+
+Not carried over: master's stored rows per checkpoint (identities, timestamps) and the exact single thumbnail call;
+the contract asserts the stored effects instead.
+
+Time: replay means 7.4 s + 9.7 s + 4.2 s (worst 47.2 s + 48.4 s + 20.6 s) → 6 in-memory cases, about 6 s.
+
+### Lasting helpers
+
+`TestComposition.bundled` now holds the bundled `reference.conf`; `LibraryOracleServer.bundled` delegates to it until
+its remaining 66 callers move. `VectorTileFeature` reads tile features and their text properties
+(`VectorTileFeatureSuite` holds it to `MvtWriter`). `IiifHttpSuite` seeds the media scenario instead of two recorded
+master requests.
+
 ## 3. Inventory
 
 `rewrite/m12/oracle-inventory.tsv` is regenerated with `python3 tools/refactor/OracleRetirement.py --write` in each
@@ -158,10 +208,17 @@ fixtures now stored uncompressed, the ai-cli suites). `oracle-coverage.json` is 
 
 The media replays come first as a family although `DataMergePlanReplaySuite` (45.8 s) outweighs the rest of them:
 they share one seeded composition (`MediaReadRoutesSuite`'s scenario) and one 15 MB oracle directory
-(`oracle/media/http/`), which can only be deleted when its last reader goes. Remaining media readers:
-`MediaCoverReplaySuite`, `MediaOracleWriteSuite`, `MediaLicenceReplaySuite`,
-`ServedToolReplaySuite`, and the two setup requests of `IiifHttpSuite` and the lint capture of
-`MediaContributionSuite`. Then `DataMergePlanReplaySuite`, `ResearchOracleReplaySuite`, `CatalogueReplaySuite`.
+(`oracle/media/http/`), which can only be deleted when its last reader goes. Remaining readers of it:
+
+- `ServedToolReplaySuite`'s picture-tool case. It credits seven `media/pictures.txt` steps in the master ledger that
+  `DataOracleSuite` holds to `same`; retiring it means taking those steps out of the ledger, so it goes with the
+  ledger's own retirement (or with the research half of the suite, which credits `research/articles.txt`).
+- `MediaContributionSuite`'s lint projection (the recorded `/api/lint?rule=media-licence` answer and MCP lint text);
+  the rest of that suite reads `DataReplay` bundle archives (`MediaOracleSuite` requests), a separate component.
+- `MediaOracle`, `MediaOracleServer` and `mediaRestoredServer` (support; `RealConverterDbSuite` uses
+  `MediaOracleServer.served` as a plain Postgres server).
+
+Then `DataMergePlanReplaySuite`, `ResearchOracleReplaySuite`, `CatalogueReplaySuite`.
 
 ## 5. CI wiring
 
