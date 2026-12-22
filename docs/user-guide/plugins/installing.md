@@ -23,12 +23,40 @@ histmersion config reload
 
 Read the reload report: changes that require a restart do not take effect immediately.
 
-## Third-party plugins in next
+## Installing a plugin of your own
 
-Next has a new plugin interface. Plugins compiled for master need rebuilding. The next release's
-plugin repository, templates and install/relink commands are still being assembled. This checkout
-does not provide master's `histmersion plugin add`, `plugin new` or `plugin rebuild` commands.
-Do not install an old jar into a next server as a substitute.
+Next has a new plugin interface. Plugins compiled for master need rebuilding against it; the
+server refuses a plugin built for another interface generation. These commands manage the
+plugins of the install on this machine. They change files and the server binary, never the
+database:
+
+```bash
+histmersion plugin add ./my-plugin-0.1.0.jar        # a jar, with the .pom beside it
+histmersion plugin add com.example::my-plugin:0.1.0  # or from a Maven repository
+histmersion plugin list
+histmersion plugin status
+histmersion plugin rebuild
+```
+
+`plugin add` copies the jar (and its POM) into the plugins folder of your data directory, resolves
+the libraries its POM lists (except those Histmersion already ships; a newer version of one of
+those is refused), and loads it once on the JVM with your settings. It shows the plugin's id,
+version, interface generation, what it registers and the hosts, folders and programs it asks
+for, then asks before installing (`--yes` answers for you). A jar that provides the same plugin
+replaces the older one. `--repo` names another Maven repository; the default list is
+`histmersion.cli.plugins.maven-repos`. `plugin rm <id or file>` removes one.
+
+The server only uses plugins that are linked into it. `plugin rebuild` links the server again
+with the plugins folder: it checks that every plugin registers on the JVM first, builds the new
+binary, checks that it registers the same plugins, swaps it in, restarts the service and waits
+for it to answer; if anything fails the previous binary stays or comes back. A native link needs
+GraalVM (`histmersion-toolchain install`) and about 16 GB of memory. `plugin rebuild --jvm`
+switches to JVM mode instead: no build, and plugins are found at each start. `plugin rebuild
+--check` runs the checks alone, and `plugin rollback` puts the previous binary back.
+`plugin status` says whether the binary was linked with the plugins folder as it is now.
+
+With GPG provenance set up, `plugin add` and `plugin rm` sign the plugins folder again, and the
+service refuses a plugin dropped in by hand until `plugin add` approves it.
 
 For authors, [Developing plugins](developing.md) describes the current interface and tests. The
 [release ledger](https://github.com/histmersion/histmersion/blob/next/rewrite/m11/acceptance.md)

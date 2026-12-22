@@ -68,6 +68,63 @@ package cli {
               val chosen = options.modify(_.rest).setTo(rest)
               if chosen.selfCheck == Shell.Asked.Yes then NativeCheck.run(reference)
               else if GapsReminder.selected(rest) then GapsReminder(transport, ready.reach).run(chosen)
+              else if PluginInstall.selected(rest) then
+                val resolved = ready.layers.resolved
+                val home = System.getProperty("user.home")
+                val mac = System.getProperty("os.name").startsWith("Mac")
+                val install = PluginProjects.installed(
+                  configured = resolved.getString("histmersion.cli.plugins.install-dir"),
+                  home = home,
+                  mac = mac,
+                  executable = Processes.launching(Map.empty).executable
+                )
+                val data = PluginInstall.dataDirectory(
+                  configured = resolved.getString("histmersion.runtime.data-dir"),
+                  home = home,
+                  mac = mac,
+                  xdg = environment.get("XDG_DATA_HOME")
+                )
+                val prepared = for
+                  command <- PluginInstall.Command.of(rest).left.map(PluginInstall.Failure(1, _))
+                  located =
+                    for
+                      limits <- PluginInstall.Live.limits(
+                        minutes = resolved.getLong("histmersion.cli.plugins.command-minutes"),
+                        output = resolved.getInt("histmersion.cli.plugins.command-output-bytes"),
+                        grace = resolved.getLong("histmersion.cli.plugins.command-grace-millis")
+                      )
+                      installRoot <- ConfigReader[Root]
+                        .from(ConfigValueFactory.fromAnyRef(install))
+                        .left
+                        .map(_.getMessage)
+                      dataRoot <- ConfigReader[Root].from(ConfigValueFactory.fromAnyRef(data)).left.map(_.getMessage)
+                    yield (limits, installRoot, dataRoot)
+                  (limits, installRoot, dataRoot) <- located.left.map(PluginInstall.Failure(2, _))
+                yield (command, limits, installRoot, dataRoot)
+                prepared.flatMap { (command, limits, installRoot, dataRoot) =>
+                  val tools = PluginInstall.Live(
+                    installRoot,
+                    PluginInstall.Live.changes(data),
+                    resolved.getString("histmersion.cli.plugins.curl"),
+                    resolved
+                      .getString("histmersion.cli.plugins.maven-repos")
+                      .split(',')
+                      .toVector
+                      .map(_.trim)
+                      .filter(_.nonEmpty),
+                    Files.existing(Location.DataDirectory, dataRoot / Key("signing")).exists(_.plain(Key("gpg-key"))),
+                    limits
+                  )
+                  Files.mount(Location.Plugins, dataRoot / Key("plugins")) match
+                    case Left(problems) => Left(PluginInstall.Failure(2, problems.toVector.mkString("; ")))
+                    case Right(plugins) => PluginInstall(plugins, tools).run(command)
+                } match
+                  case Left(failure) =>
+                    if failure.sentence.nonEmpty then console.problem(failure.sentence)
+                    Exit.values.find(_.code == failure.exit).getOrElse(Exit.Fault)
+                  case Right(sentence) =>
+                    if sentence.nonEmpty then console.line(sentence.stripSuffix("\n"))
+                    Exit.Done
               else if PluginProjects.selected(rest) then
                 PluginProjects.run(
                   rest,
