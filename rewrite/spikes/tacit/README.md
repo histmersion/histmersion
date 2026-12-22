@@ -32,6 +32,43 @@ database, token or HTTP callback. Actual owner services and revocation must be p
 through the future run-token adapter before adoption. The original upstream trust
 annotations remain upstream; this experiment changes none of Histmersion's enforcement.
 
+Run the supervised stdio experiment on macOS or Linux:
+
+```sh
+python3 measure.py
+```
+
+The Python 3 standard-library harness bounds the JVM heap (`-Xms64m -Xmx768m`),
+owns its child, enforces an outer deadline, terminates it with a 500 ms grace then
+SIGKILL, reaps it with `wait4`, joins the reader and removes its temporary directory.
+It tests a stopped JVM to force escalation. It records kernel peak RSS in KiB
+(including the VM, native allocations and compiler), not only the Java heap.
+Fresh processes holding zero through three sessions estimate the incremental peak
+cost; session deletion is checked logically, not claimed to force GC or reduce RSS.
+Process startup is cold with respect to the JVM, without dropping OS file caches.
+The eight warm requests per trial reuse one compiler and compile each snippet again.
+All agent input, role data and returned source text are synthetic.
+
+`--only refusals|lifecycle|benchmark|memory` selects a group. JSON evidence goes
+under ignored `target/`; the report preserves the measured tables and diagnostics.
+The nightly refusal group asserts two positive projections before and after the
+negative cases, and checks compiler diagnostics independently of TACIT's text validator.
+Runtime refusal responses currently omit MCP `isError`; the report records this
+upstream defect. Timeout recovery is measured and may be false: a prompt timeout
+response does not prove that the abandoned evaluation stopped.
+
+To reproduce the stable-compiler comparison, build both jars with the same version:
+
+```sh
+sbt --client 'set ThisBuild / scalaVersion := "3.10.1"; library/compile; sidecar/compile; sidecar/test; bundle'
+python3 measure.py --compiler 3.10.1 --only refusals
+```
+
+The jars are kept separately in `target/bundle-3.10.1`. This probe currently fails
+during session initialization with `NoClassDefFoundError: dotty/tools/repl/StopRepl`;
+its nonzero exit is evidence, not a passing stable-runtime test. `reload` restores
+the default nightly pin. No flag disables safe mode, capture checking or the validator.
+
 See [the report](../../m9/s14-tacit-report.md) for measurements, refusals, compiler
 feasibility and the open native-server round trip. Adoption remains the owner's
 decision after cut-over.
