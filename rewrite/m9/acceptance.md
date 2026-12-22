@@ -2382,3 +2382,26 @@ Files for this coherent commit: automation-model ToolLoop/RunSteps and their sui
 and its suite; server RunRetryContract; ADR 0092/index and this ledger. Resumed budget history, pipeline version
 checks, engine-owned replays and restored-density/native evidence remain open. No native build or enforcement
 change occurred.
+
+### 14.33 S7 stopped runtime settlement (branch `m9-s7b`, 2026-12-22)
+
+A command-line runtime's Failed or BudgetLimit finish now refuses decoding even when it left a schema-shaped
+answer. The durable adapter records that failed attempt, including its reported usage and trace, and pauses
+without another validation call. This implements the already recorded S5 finish behavior in migration §6;
+it closes an implementation gap rather than introducing a new parity decision. A natural or turn-limited answer
+still follows the ordinary decoder and validator.
+
+The production failure contract now exercises HTTP failure, runtime failure and runtime budget stop with the same
+usage and tool history. Both stopped runtimes deliberately supply a valid answer, and the assertions require a
+failed checkpoint with null output, the original forced-finish reason, one call and token revocation.
+ToolLoop's runtime test likewise supplies a valid leftover answer and requires a decoding refusal.
+
+Local uncached checks: ToolLoopSuite 9, RunStepsSuite 8, production RunModelsSuite 2 (all three failure variants),
+step twins 43 each and architecture 26 across 13 suites: all 131 cases passed, with no database skips. The full
+format check, rejecting format canary and import audit of four Scala files passed. The first format invocation
+caught a malformed test indentation; the corrected source passes scalafmtAll before compilation. No schema,
+snapshot, frozen answer, enforcement rule or native build changed.
+
+Files for this coherent commit: automation-model ToolLoop and ToolLoopSuite; automation-surface RunModels and
+RunModelsSuite; this ledger. Resumed budget history, pipeline version checks, engine-owned replays and
+restored-density/native evidence remain open.

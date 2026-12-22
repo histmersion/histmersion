@@ -15,6 +15,7 @@ import domain.automation.models.{
   ReservingClient,
   ReservingClients,
   Spending,
+  StepClient,
   ToolLoop,
   Usage
 }
@@ -282,131 +283,180 @@ final class RunModelsSuite extends FunSuite:
     assertEquals(asked.get().size, 3)
     assertEquals(value(journal.attempts(running.row.id)), attempts)
 
-  test("a provider failure after a tool call records partial usage and trace, pauses, and revokes the token"):
-    val memory = SharedMemory()
-    val leases = LeaseService.InMemory(memory.cell(Map.empty), clock)
-    val lease = value(leases.takeOver(Lease.Name.agents, Lease.Owner("provider:1"), Lease.Ttl(300L)))
-    val runs = RunService.InMemory(
-      RunJobs.InMemory(memory.cell(Map.empty)),
-      leases,
-      clock,
-      IdSource.counting(clock.instant()),
-      RunDocuments(
-        Live.fixed(
-          RunService.DocumentLimits(
-            RunService.IntegerDigits(1000),
-            RunService.FractionalDigits(100),
-            RunService.DocumentBytes(10000)
-          )
-        )
-      )
-    )
-    val queued = value(
-      runs.start(
-        lease,
-        RunService.Request(
-          RunJobs.Pipeline("scripted"),
-          RunJobs.Target("provider"),
-          RunJobs.Document("{}"),
-          RunJobs.Dry.No
-        )
-      )
-    )
-    val running = value(runs.transition(lease, queued.row.id, expected = RunState.Queued, to = RunState.Running))
-    val journal = StepJournal.InMemory(memory.cell(Vector.empty), runs, failures = failureDocuments)
-    val steps = RunSteps(running, lease, runs, journal, leases, clock, memory.cell(Checkpoint.Seq.first), stepErrors)
-    val asked = memory.cell(0)
-    val original = NonEmptyVector.one(ModelClients.Problem.Limited(ref, None))
-    val used = Usage(
-      input = Usage.Tokens(20L),
-      output = Usage.Tokens(5L),
-      cacheRead = Usage.Tokens.none,
-      cacheWrite = Usage.Tokens.none,
-      reasoning = Usage.Tokens.none
-    )
-    val clients = new ModelClients:
-      def client(model: ModelRef): Either[Problems, ModelClient] = Right(new ModelClient:
-        def ref: ModelRef = model
-        def features: Set[ModelClient.Feature] = Set(ModelClient.Feature.Tools)
-        def turn(request: ModelTurn.Request): Either[Problems, ModelTurn] =
-          if asked.updateAndGet(_ + 1) == 1 then
-            Right(
-              ModelTurn(
-                Some(Message.Text("looking")),
-                Vector(Message.Call(Message.Call.Id("one"), ToolName("missing"), Message.Call.Input("{}"))),
-                ModelTurn.Stop.ToolUse,
-                Some(used),
-                ModelTurn.ServedBy("served")
+  test("provider failures and runtime stops record usage and trace, pause, and revoke the token"):
+    Vector(None, Some(ModelStep.Finish.Failed(ToolLoop.Reason("runtime failed"))), Some(ModelStep.Finish.BudgetLimit))
+      .foreach { finish =>
+        val memory = SharedMemory()
+        val leases = LeaseService.InMemory(memory.cell(Map.empty), clock)
+        val lease = value(leases.takeOver(Lease.Name.agents, Lease.Owner("provider:1"), Lease.Ttl(300L)))
+        val runs = RunService.InMemory(
+          RunJobs.InMemory(memory.cell(Map.empty)),
+          leases,
+          clock,
+          IdSource.counting(clock.instant()),
+          RunDocuments(
+            Live.fixed(
+              RunService.DocumentLimits(
+                RunService.IntegerDigits(1000),
+                RunService.FractionalDigits(100),
+                RunService.DocumentBytes(10000)
               )
             )
-          else Left(original))
-      def providers: Either[Problems, Vector[ModelClients.Provider]] = Right(Vector.empty)
-      def models(provider: ModelRef.Provider): Either[Problems, Vector[ModelRef]] = Right(Vector.empty)
-      def doctor(model: ModelRef, reach: ModelClients.Reach): Either[Problems, ModelClients.Doctor] =
-        Right(ModelClients.Doctor(model, Vector.empty, Vector.empty))
-    val tokens = RunTokens(clock, SplittableRandom(7L), memory.cell(Vector.empty))
-    val authorizer = Authorizer(new Authorizer.Policy:
-      def permits(principal: Principal): Set[Grant.Name] = Set(Grant.LibraryRead.name))
-    val whole = new RunModels.Whole:
-      def request(
-          definition: AgentDefinition.Name,
-          known: Vector[ToolName],
-          offered: Vector[ToolName],
-          token: Secret[RunToken.Text]
-      ): ModelStep = ModelStep(None, known, Vector.empty, None, None)
-    val contributed =
-      Contributions[CapSet^{}](Vector.empty, Vector.empty, Vector.empty, Vector.empty, Vector.empty, Vector.empty)
-    val models = RunModels(
-      running,
-      steps,
-      Principal.Local,
-      contributed,
-      authorizer,
-      StepTokens(tokens, authorizer, RunToken.Grace.of(Duration.ofSeconds(60))),
-      clients,
-      budgetSettings,
-      whole
-    )
-    val question = ToolLoop.Step(
-      ToolLoop.System("SYSTEM"),
-      Message.Text("answer seven"),
-      Vector.empty,
-      answer,
-      ToolLoop.Iteration(3),
-      ToolLoop.MaxTokens(512)
-    )
-    val result = models.model(
-      AgentDefinition.EnrichFindings,
-      Checkpoint.Name("model"),
-      ref,
-      question,
-      codec,
-      StepState.MaxRetries(2),
-      Duration.ofSeconds(30),
-      Vector.empty
-    )(Right(_))
-    assertEquals(result, Left(RunSteps.Halt.Pause(original)))
-    assertEquals(asked.get(), 2)
-    val attempts = value(journal.attempts(running.row.id))
-    assertEquals(attempts.size, 1)
-    assertEquals(attempts.head.checkpoint.state, StepState.Failed)
-    assertEquals(attempts.head.usage, used)
-    assertEquals(attempts.head.actualModel, Some(ModelRef.Wire("local:served")))
-    assertEquals(attempts.head.turns, Some(StepAttempt.Turns(1)))
-    assertEquals(
-      attempts.head.trace.map(_.role),
-      Vector(
-        StepAttempt.Message.Role("user"),
-        StepAttempt.Message.Role("assistant"),
-        StepAttempt.Message.Role("tool-call"),
-        StepAttempt.Message.Role("tool")
-      )
-    )
-    assertEquals(attempts.head.checkpoint.output, Checkpoint.Output("null"))
-    assert(attempts.head.errorEntries.isDefined)
-    val replay = SplittableRandom(7L)
-    val text = RunToken.Text.drawn("hmrt_" + Vector.fill(4)(HexFormat.of().toHexDigits(replay.nextLong())).mkString)
-    assert(tokens.admitted(RunToken.Offered.bearer(text), RunToken.Path.Shared).isLeft)
+          )
+        )
+        val queued = value(
+          runs.start(
+            lease,
+            RunService.Request(
+              RunJobs.Pipeline("scripted"),
+              RunJobs.Target("provider"),
+              RunJobs.Document("{}"),
+              RunJobs.Dry.No
+            )
+          )
+        )
+        val running = value(runs.transition(lease, queued.row.id, expected = RunState.Queued, to = RunState.Running))
+        val journal = StepJournal.InMemory(memory.cell(Vector.empty), runs, failures = failureDocuments)
+        val steps =
+          RunSteps(running, lease, runs, journal, leases, clock, memory.cell(Checkpoint.Seq.first), stepErrors)
+        val asked = memory.cell(0)
+        val original = NonEmptyVector.one(ModelClients.Problem.Limited(ref, None))
+        val used = Usage(
+          input = Usage.Tokens(20L),
+          output = Usage.Tokens(5L),
+          cacheRead = Usage.Tokens.none,
+          cacheWrite = Usage.Tokens.none,
+          reasoning = Usage.Tokens.none
+        )
+        val clients = new ModelClients:
+          def client(model: ModelRef): Either[Problems, ModelClient] = finish match
+            case Some(stopped) =>
+              Right(new StepClient:
+                def ref: ModelRef = model
+                def features: Set[ModelClient.Feature] = Set.empty
+                def turn(request: ModelTurn.Request): Either[Problems, ModelTurn] = Left(original)
+                def step(request: ModelStep.Request): Either[Problems, ModelStep.Ran] =
+                  val _ = asked.updateAndGet(_ + 1)
+                  val call = Message.Call(Message.Call.Id("one"), ToolName("missing"), Message.Call.Input("{}"))
+                  Right(
+                    ModelStep.Ran(
+                      Vector(
+                        Message.Assistant(Message.Text("looking"), Vector(call)),
+                        Message.ToolResult(call.id, call.tool, Message.Text("Tool not found: missing"))
+                      ),
+                      answer = Some(Message.Text("7")),
+                      said = None,
+                      finish = stopped,
+                      turns = ToolLoop.Iteration(1),
+                      calls = Vector(ToolLoop.Call(ModelTurn.ServedBy("served"), used)),
+                      usage = used
+                    )
+                  ))
+            case None =>
+              Right(new ModelClient {
+                def ref: ModelRef = model
+                def features: Set[ModelClient.Feature] = Set(ModelClient.Feature.Tools)
+                def turn(request: ModelTurn.Request): Either[Problems, ModelTurn] =
+                  if asked.updateAndGet(_ + 1) == 1 then
+                    Right(
+                      ModelTurn(
+                        Some(Message.Text("looking")),
+                        Vector(Message.Call(Message.Call.Id("one"), ToolName("missing"), Message.Call.Input("{}"))),
+                        ModelTurn.Stop.ToolUse,
+                        Some(used),
+                        ModelTurn.ServedBy("served")
+                      )
+                    )
+                  else Left(original)
+              })
+          def providers: Either[Problems, Vector[ModelClients.Provider]] = Right(Vector.empty)
+          def models(provider: ModelRef.Provider): Either[Problems, Vector[ModelRef]] = Right(Vector.empty)
+          def doctor(model: ModelRef, reach: ModelClients.Reach): Either[Problems, ModelClients.Doctor] =
+            Right(ModelClients.Doctor(model, Vector.empty, Vector.empty))
+        val tokens = RunTokens(clock, SplittableRandom(7L), memory.cell(Vector.empty))
+        val authorizer = Authorizer(new Authorizer.Policy:
+          def permits(principal: Principal): Set[Grant.Name] = Set(Grant.LibraryRead.name))
+        val whole = new RunModels.Whole:
+          def request(
+              definition: AgentDefinition.Name,
+              known: Vector[ToolName],
+              offered: Vector[ToolName],
+              token: Secret[RunToken.Text]
+          ): ModelStep = ModelStep(None, known, Vector.empty, None, None)
+        val contributed =
+          Contributions[CapSet^{}](Vector.empty, Vector.empty, Vector.empty, Vector.empty, Vector.empty, Vector.empty)
+        val models = RunModels(
+          running,
+          steps,
+          Principal.Local,
+          contributed,
+          authorizer,
+          StepTokens(tokens, authorizer, RunToken.Grace.of(Duration.ofSeconds(60))),
+          clients,
+          budgetSettings,
+          whole
+        )
+        val question = ToolLoop.Step(
+          ToolLoop.System("SYSTEM"),
+          Message.Text("answer seven"),
+          Vector.empty,
+          answer,
+          ToolLoop.Iteration(3),
+          ToolLoop.MaxTokens(512)
+        )
+        val result = models.model(
+          AgentDefinition.EnrichFindings,
+          Checkpoint.Name("model"),
+          ref,
+          question,
+          codec,
+          StepState.MaxRetries(2),
+          Duration.ofSeconds(30),
+          Vector.empty
+        )(Right(_))
+        finish match
+          case None          => assertEquals(result, Left(RunSteps.Halt.Pause(original)))
+          case Some(stopped) =>
+            val reason = stopped match
+              case ModelStep.Finish.Failed(reason)                        => reason
+              case ModelStep.Finish.BudgetLimit                           => ToolLoop.Reason("budget limit")
+              case ModelStep.Finish.Answered | ModelStep.Finish.TurnLimit => fail("expected a runtime stop")
+            assertEquals(
+              result,
+              Left(
+                RunSteps.Halt.Pause(
+                  NonEmptyVector.one(
+                    ToolLoop.Problem.Undecoded(
+                      Answer.Decoding.NotSchema,
+                      Some(ToolLoop.Finish.Forced(reason)),
+                      Some(Message.Text("7"))
+                    )
+                  )
+                )
+              )
+            )
+        assertEquals(asked.get(), if finish.isDefined then 1 else 2)
+        val attempts = value(journal.attempts(running.row.id))
+        assertEquals(attempts.size, 1)
+        assertEquals(attempts.head.checkpoint.state, StepState.Failed)
+        assertEquals(attempts.head.usage, used)
+        assertEquals(attempts.head.actualModel, Some(ModelRef.Wire("local:served")))
+        assertEquals(attempts.head.turns, Some(StepAttempt.Turns(1)))
+        assertEquals(
+          attempts.head.trace.map(_.role),
+          Vector(
+            StepAttempt.Message.Role("user"),
+            StepAttempt.Message.Role("assistant"),
+            StepAttempt.Message.Role("tool-call"),
+            StepAttempt.Message.Role("tool")
+          )
+        )
+        assertEquals(attempts.head.checkpoint.output, Checkpoint.Output("null"))
+        assert(attempts.head.errorEntries.isDefined)
+        val replay = SplittableRandom(7L)
+        val text = RunToken.Text.drawn("hmrt_" + Vector.fill(4)(HexFormat.of().toHexDigits(replay.nextLong())).mkString)
+        assert(tokens.admitted(RunToken.Offered.bearer(text), RunToken.Path.Shared).isLeft)
+      }
 
 object RunModelsSuite:
   private object Encoded extends Newtype[String, Pure]:
