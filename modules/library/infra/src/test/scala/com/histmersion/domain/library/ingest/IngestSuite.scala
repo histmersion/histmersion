@@ -4,7 +4,7 @@ package domain.library.ingest
 import domain.kernel.creator.Creator
 import domain.kernel.entity.Id
 import domain.kernel.grant.Granted
-import domain.kernel.principal.Principal
+import domain.kernel.principal.{Principal, User}
 import domain.kernel.problem.{Problem, Problems}
 import domain.library.{Citekey, LibraryState}
 import domain.library.ingest.PostgresQueueItemRepository
@@ -113,6 +113,53 @@ final class IngestSuite extends FunSuite:
     result.left.toOption.toVector.flatMap(_.toVector)
 
   Vector(false, true).foreach { postgres =>
+    Vector(false, true).foreach { refusedEnrichment =>
+      test(
+        s"post-store enrichment preserves the caller and creator and cannot fail the ingest; postgres=$postgres refused=$refusedEnrichment"
+      ):
+        withServices(postgres, Vector.empty) { (sources, jobs, items, originals, _, _) =>
+          val principal = Principal.Person(Samples.site.ids.next[User]())
+          val grant = Granted.LibraryWrite(principal)
+          val seen = SharedState(Vector.empty[(Citekey, Principal, Creator)])
+          val converter = new Converter:
+            def convert(
+                original: Originals.Download,
+                quality: Converter.Quality
+            ): Either[Problems, Converter.Document] =
+              Right(Converter.Document(Body.Text("Converted evidence."), Converter.Pages(1), Converter.Images(0)))
+          val hook = new Ingest.Enrichment:
+            def stored(citekey: Citekey, by: Creator)(using
+                called: Granted.LibraryWrite
+            ): Either[Problems, Option[Ingest.Note]] =
+              val _ = seen.updateAndGet(_ :+ (citekey, called.principal, by))
+              sources.scan(citekey).flatMap { body =>
+                assertEquals(body, Some(Body.Text("Converted evidence.")))
+                if refusedEnrichment then Left(NonEmptyVector.one(Converter.Problem.Refused))
+                else Right(Some(Ingest.Note("enrichment queued: run fixture")))
+              }
+          val worker = Worker(
+            Ingest.Queue(sources, originals, jobs, items, Upload.Size(100L), details = StoredIngest),
+            sources,
+            originals,
+            jobs,
+            converter
+          )
+          val queued = worker
+            .enqueue(Ingest(key, Ingest.Force.Safe, None), upload, creator)(using grant)
+            .getOrElse(fail("no upload"))
+          val done = worker.process(queued.id, enrichment = hook)(using grant).getOrElse(fail("no completed job"))
+          assert(Stage.same(one = done.stage, other = Stage.Done))
+          assertEquals(seen.get(), Vector((key, principal, creator)))
+          assert(
+            done.progress.exists(progress =>
+              if refusedEnrichment then progress.toString.contains("enrichment not queued")
+              else progress == Job.Progress("1 page(s) · enrichment queued: run fixture")
+            )
+          )
+          assertEquals(sources.get(key).map(_.creator), Right(creator))
+        }
+    }
+
     test(s"an upload stores bytes before returning a queued job and pending work; postgres=$postgres"):
       withServices(postgres, Vector.empty) { (sources, jobs, items, originals, files, _) =>
         val queue = Ingest.Queue(sources, originals, jobs, items, Upload.Size(100L), details = StoredIngest)

@@ -69,11 +69,14 @@ final class Worker(
     val _ = waiting.add(Work(job.id, grant, lease))
     job
 
-  def run(pictures: Ingest.Pictures^ = Ingest.Pictures.none): Unit =
+  def run(
+      pictures: Ingest.Pictures^ = Ingest.Pictures.none,
+      enrichment: Ingest.Enrichment^ = Ingest.Enrichment.none
+  ): Unit =
     try
       while true do
         val work = waiting.take()
-        val result = work.lease(processing(work.job, pictures)(using work.grant)).flatten
+        val result = work.lease(processing(work.job, pictures, enrichment)(using work.grant)).flatten
         if result.isLeft then
           val _ = queue.take(work.job)
     finally
@@ -93,23 +96,27 @@ final class Worker(
       reocrs <- jobs.interrupted(Job.Kind("reocr"))
     yield Job.Count.total(Vector(ingests, reocrs))
 
-  def process(job: Id[Job], pictures: Ingest.Pictures^ = Ingest.Pictures.none)(using
+  def process(
+      job: Id[Job],
+      pictures: Ingest.Pictures^ = Ingest.Pictures.none,
+      enrichment: Ingest.Enrichment^ = Ingest.Enrichment.none
+  )(using
       Granted.LibraryWrite
   ): Either[Problems, Job] =
     if stopped.get() then Left(NonEmptyVector.one(Worker.Refused.Stopped))
     else
       admission.lease() match
         case Left(problems) => Left(problems)
-        case Right(lease)   => lease(processing(job, pictures)).flatten
+        case Right(lease)   => lease(processing(job, pictures, enrichment)).flatten
 
-  private def processing(job: Id[Job], pictures: Ingest.Pictures^)(using
+  private def processing(job: Id[Job], pictures: Ingest.Pictures^, enrichment: Ingest.Enrichment^)(using
       Granted.LibraryWrite
   ): Either[Problems, Job] =
     for
       _ <- jobs.transition(job, expected = Stage.Queued, to = Stage.Running)
       _ <- jobs.progress(job, Job.Progress("converting"))
       result <-
-        val convertedResult = try converted(job, pictures)
+        val convertedResult = try converted(job, pictures, enrichment)
         catch case Faults.Caught(fault) => Left(NonEmptyVector.one(fault))
         convertedResult match
           case Right(published) => jobs.done(job, Job.Progress.lift.carried(Report.done(published)))
@@ -117,7 +124,7 @@ final class Worker(
             jobs.failed(job, Job.Progress.lift.carried(Report.failed(problems)), WorkerErrors.of(problems))
     yield result
 
-  private def converted(job: Id[Job], pictures: Ingest.Pictures^)(using
+  private def converted(job: Id[Job], pictures: Ingest.Pictures^, enrichment: Ingest.Enrichment^)(using
       Granted.LibraryWrite
   ): Either[Problems, Published] =
     for
@@ -138,7 +145,10 @@ final class Worker(
       notes =
         try pictures.stored(work.asked.citekey, work.creator)
         catch case Faults.Caught(fault) => Left(NonEmptyVector.one(fault))
-    yield Published(document, notes)
+      enriched =
+        try enrichment.stored(work.asked.citekey, work.creator)
+        catch case Faults.Caught(fault) => Left(NonEmptyVector.one(fault))
+    yield Published(document, pictures = notes, enrichment = enriched)
 
 object Worker:
   enum Refused extends Problem derives CanEqual:
@@ -147,7 +157,11 @@ object Worker:
 
   final private class Work(val job: Id[Job], val grant: Granted.LibraryWrite, val lease: Writes.Lease)
       extends SharedCapability
-  final private case class Published(document: Converter.Document, pictures: Either[Problems, Option[Ingest.Note]])
+  final private case class Published(
+      document: Converter.Document,
+      pictures: Either[Problems, Option[Ingest.Note]],
+      enrichment: Either[Problems, Option[Ingest.Note]]
+  )
 
   private type Report = Report.T
   private object Report extends Newtype[String, Pure]:
@@ -157,7 +171,11 @@ object Worker:
         case Right(None)       => ""
         case Right(Some(note)) => s" · ${unwrap(lift.carried(note))}"
         case Left(problems)    => s" · pictures unavailable: ${problems.toString}"
-      carry(s"${pages.text} page(s)$extra")
+      val enriched = published.enrichment match
+        case Right(None)       => ""
+        case Right(Some(note)) => s" · ${unwrap(lift.carried(note))}"
+        case Left(problems)    => s" · enrichment not queued: ${problems.toString}"
+      carry(s"${pages.text} page(s)$extra$enriched")
     def failed(problems: Problems): Report = carry(s"conversion failed: ${problems.toString}")
 
   private type Number = Number.T

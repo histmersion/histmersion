@@ -195,6 +195,9 @@ abstract class CurrencyWorkflowContract extends FunSuite:
   test("dry goal planning retains checkpoints while leaving approvals and goal owners untouched"):
     withWorld(world => GoalWorkflowReplay.verify(world, RunJobs.Dry.Yes))
 
+  test("auto enrichment serializes competing imports, preserves authority and reports a refused preflight"):
+    withWorld(AutoEnrichmentReplay.verify)
+
   private def plan: OpenWork.Plan = OpenWork.Plan(
     goal = Subject.lift.carried(goal),
     rationale = OpenWork.Text("Check the claim"),

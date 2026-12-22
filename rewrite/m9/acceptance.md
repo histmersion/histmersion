@@ -3312,3 +3312,29 @@ checks pass. ImportConventions reports no outstanding changes.
 After the feedback correction, InMemoryStepSuite and PostgresStepSuite each pass all 58 cases, uncached,
 including the new generation admission refusal. The combined durable-step regression is 116 passed,
 zero failures or skips. The focused workflow/schema selection passes 22 cases separately.
+
+### 16.11 Post-store enrichment boundary
+
+Ingest.Enrichment is a separate post-store capability, called after conversion publication and pictures.
+Worker preserves the original caller grant and creator, reports the hook's note in the successful job, and
+keeps a hook refusal from changing a successful conversion into a failed ingest. The existing no-hook
+behavior remains the default until production supplies the enrichment workflow dispatcher.
+
+AutoEnrichment checks the live switches and actual source/findings/run owners, then serializes preflight
+and dispatch for competing imports. Existing notes/findings or a non-dry run that is not failed/cancelled
+suppress another enqueue; a refused preflight yields a progress note and creates no run. The dispatch port
+preserves the ingest principal and creator. Its current run read uses RunService.listed; a targeted query
+and the production dispatcher remain integration work, not density or original-transcript evidence.
+
+IngestSuite passes all 22 cases, including four added cases across its twins for a completed stored body,
+caller/creator preservation and a refused hook leaving the job done. The AutoEnrichmentReplay case also
+passes on both currency/goal workflow twins: two concurrent imports create one run with the actual person
+principal and REST creator, off is silent, existing notes prevent a run, and failed preflight writes no run.
+This establishes the boundary and policy adapter; the production ingest hook and manager dispatch are not
+credited until registered and replayed.
+
+Final verification repeats the 8-case memory workflow suite successfully. The first PostgreSQL attempt
+fails while opening its first scratch database with PoolInitializationException / an I/O error sending to
+the backend; its other 7 cases pass. The test cluster subsequently accepts connections on port 55473,
+and the unchanged PostgreSQL suite passes all 8 on retry. IngestSuite also repeats all 22 cases successfully.
+ImportConventions inspects the 7 Scala files in this step with no outstanding changes.
