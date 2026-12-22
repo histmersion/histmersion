@@ -2267,3 +2267,31 @@ Files for this coherent commit: automation-model `RunSteps`; automation-surface 
 `ServerAnswers`, the new shared `RunRetryContract`, `RunFailureContract` and both step registrations; ADR
 0087/index and this ledger. Complete attempt metadata and typed step-error preservation, provider-failure usage,
 resumed budget history, pipeline version checks and engine-owned replays still follow.
+
+### 14.28 S7 adopted prompt hashes (branch `m9-s7b`, 2026-12-22)
+
+The attempt owner now retains the adopted prompt_hash column through both stores, its domain record and the
+public step record. The production model adapter records SHA-256 over the exact system prompt's UTF-8 bytes,
+matching master's Prompt.hash; validation feedback changes the user prompt and leaves this identifier unchanged.
+Legacy absence remains absent, and existing stored values are read without recomputation. Shared detail
+Markdown shows a recorded hash for comparing the instructions used by attempts and runs.
+
+AttemptRow's one SELECT projection and nested tuple now contain 21 fields in the same order. The additional
+optional scalar uses only Magnum's precompiled tuple codecs; the library-infra fromTuple precedent and enabled
+separation checking are preserved. Chimney carries the typed field into the wire record. No schema migration,
+dependency pin, enforcement edit or new deferral is needed. ADR 0088 records the boundary.
+
+Uncached local evidence: step twins 38 each; production `RunModelsSuite` 1 (both validation attempts retain the
+known system hash despite changed feedback); `ToolLoopSystemSuite` 1 (three functional SHA-256/UTF-8 vectors);
+`RunCatalogueSuite` 6; CLI `RunCommandSuite` 5; architecture 26 across 13 suites. All 115 cases passed with no
+database skips. The full format check, rejecting format canary and import audit of 14 Scala files passed.
+The new generated `contract/run-step-schema.json` is 1,497 bytes and covers the complete step response;
+regenerating through `recordRunContracts` leaves the existing run-list and quota snapshots byte-for-byte unchanged.
+No frozen run answer or native build is used for this evidence.
+
+Files for this coherent commit: automation-model `ToolLoop.System`, `StepAttempt`, `RunSteps` and the new
+`ToolLoopSystemSuite`; automation-infra `PostgresStepRepository` and stored `AttemptRow`; automation-wire
+`RunInfo`; automation-surface `RunModels`/suite and `RunControllers`; server `StepJournalContract`,
+`RunSurfaceContract`, catalogue/schema contract and capture entry point, plus the new schema resource;
+REST reference, ADR 0088/index and this ledger. Typed step-error preservation, provider-failure usage,
+resumed budget history, pipeline version checks, engine-owned replays and density/native evidence remain open.

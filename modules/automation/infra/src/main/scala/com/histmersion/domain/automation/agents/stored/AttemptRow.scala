@@ -29,7 +29,8 @@ final private[agents] case class AttemptRow(
     actualModel: Option[ModelRef.Wire],
     wouldWrite: Option[Checkpoint.Output],
     firstCallTokens: Option[Usage.Tokens],
-    turns: Option[StepAttempt.Turns]
+    turns: Option[StepAttempt.Turns],
+    promptHash: Option[StepAttempt.PromptHash]
 ):
   def decoded(trace: Vector[StepAttempt.Message]): Option[StepAttempt] =
     for
@@ -59,7 +60,8 @@ final private[agents] case class AttemptRow(
       wouldWrite,
       firstCallTokens,
       turns,
-      trace
+      trace,
+      promptHash
     )
 
 private[agents] object AttemptRow:
@@ -69,7 +71,8 @@ private[agents] object AttemptRow:
       (Usage.Tokens, Usage.Tokens, Usage.Tokens, Usage.Tokens),
       (
           (Price.Usd, Option[Failure.Document], RunJobs.Stamp, RunJobs.Stamp),
-          (Option[ModelRef.Wire], Option[Checkpoint.Output], Option[Usage.Tokens], Option[StepAttempt.Turns])
+          (Option[ModelRef.Wire], Option[Checkpoint.Output], Option[Usage.Tokens], Option[StepAttempt.Turns]),
+          Option[StepAttempt.PromptHash]
       )
   )
 
@@ -94,9 +97,10 @@ private[agents] object AttemptRow:
       actualModel = tuple._4._2._1,
       wouldWrite = tuple._4._2._2,
       firstCallTokens = tuple._4._2._3,
-      turns = tuple._4._2._4
+      turns = tuple._4._2._4,
+      promptHash = tuple._4._3
     )
 
   def columns: Frag = sql"""job_id::uuid, seq, attempt, name, kind, status, output::text, model,
     tokens_in, tokens_out, tokens_cache_read, tokens_cache_write, cost_usd, error::text,
-    started_at, finished_at, actual_model, would_write::text, first_call_tokens, turns"""
+    started_at, finished_at, actual_model, would_write::text, first_call_tokens, turns, prompt_hash"""

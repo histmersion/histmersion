@@ -13,6 +13,13 @@ import munit.FunSuite
 import java.nio.charset.StandardCharsets.UTF_8
 
 final class RunCatalogueSuite extends FunSuite:
+  test("the complete step schema retains the adopted prompt hash"):
+    val actual = ToolInput.of(summon[KindlingsSchema[RunInfo.Step]].schema).shown
+    val stream = getClass.getResourceAsStream("/contract/run-step-schema.json")
+    val expected = try String(stream.readAllBytes(), UTF_8)
+    finally stream.close()
+    assertNoDiff(actual + "\n", expected)
+
   test("the typed list query schema matches its generated contract snapshot"):
     val actual = ToolInput.of(summon[KindlingsSchema[RunInfo.ListQuery]].schema).shown
     val stream = getClass.getResourceAsStream("/contract/run-list-schema.json")

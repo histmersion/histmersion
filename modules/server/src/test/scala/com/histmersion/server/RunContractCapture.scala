@@ -27,4 +27,10 @@ import io.github.iltotore.iron.constraint.any.Pure
         Content.utf8(ToolInput.of(summon[KindlingsSchema[QuotaGuardInfo]].schema).shown + "\n")
       )
     )
+    .flatMap(_ =>
+      files.write(
+        Key("run-step-schema.json"),
+        Content.utf8(ToolInput.of(summon[KindlingsSchema[RunInfo.Step]].schema).shown + "\n")
+      )
+    )
     .fold(problems => throw Problem.Raised(problems), identity)

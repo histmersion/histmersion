@@ -6,6 +6,10 @@ import kernel.Newtype
 
 import io.github.iltotore.iron.constraint.any.Pure
 
+import java.nio.charset.StandardCharsets.UTF_8
+import java.security.MessageDigest
+import java.util.HexFormat
+
 import scala.annotation.tailrec
 
 final class ToolLoop[C^, A](step: ToolLoop.Step[A], runner: ToolLoop.Runner^{C}, decider: ToolLoop.Decider):
@@ -148,7 +152,15 @@ object ToolLoop:
     next(history.toList, Iteration.none, Map.empty, Vector.empty)
 
   type System = System.T
-  object System extends Newtype[String, Pure]
+  object System extends Newtype[String, Pure]:
+    def hash(system: System): Hash =
+      Hash.encoded(
+        HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(unwrap(system).getBytes(UTF_8)))
+      )
+
+    type Hash = Hash.T
+    object Hash extends Newtype[String, Pure]:
+      private[System] def encoded(text: String): Hash = carry(text)
 
   type MaxTokens = MaxTokens.T
   object MaxTokens extends Newtype[Int, Pure]:

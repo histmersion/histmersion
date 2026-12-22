@@ -99,7 +99,7 @@ final class RunModels[C^](
                   .flatMap(validate)
                 RunSteps.Answered(
                   checked,
-                  RunModels.details(ref, billing, result),
+                  RunModels.details(ref, billing, result, question.system),
                   halt = Option.when(result.finish == ToolLoop.Finish.TokenLimit)(
                     RunSteps.Halt.Pause(
                       NonEmptyVector.one(
@@ -144,7 +144,12 @@ object RunModels:
       Words.of(problems.toVector.map(problem => ModelWording.line(problem).shown).mkString("; "))
     )
 
-  private def details[A](ref: ModelRef, billing: Billing, result: ToolLoop.Result[A]): RunSteps.Details =
+  private def details[A](
+      ref: ModelRef,
+      billing: Billing,
+      result: ToolLoop.Result[A],
+      system: ToolLoop.System
+  ): RunSteps.Details =
     val trace = result.history
       .flatMap {
         case Message.User(text) =>
@@ -173,7 +178,8 @@ object RunModels:
       cost = billing.cost(result.usage),
       firstCallTokens = result.calls.headOption.map(_.usage.input),
       turns = Some(StepAttempt.Turns.lift.carried(result.iterations)),
-      trace = trace
+      trace = trace,
+      promptHash = Some(StepAttempt.PromptHash.lift.carried(ToolLoop.System.hash(system)))
     )
 
   private def message(
