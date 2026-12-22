@@ -5,6 +5,7 @@ import api.kernel.SessionToken
 import web.kernel.map.SystemMotion
 import web.kernel.request.{Fetcher, PageBuild}
 import web.kernel.route.{HashState, Router}
+import web.pages.ReadingPage
 import web.shell.{Route, Shell}
 import web.windows.UiState
 
@@ -18,8 +19,11 @@ import org.scalajs.dom.{document, DocumentReadyState}
   val session = Option(document.querySelector(s"meta[name='${SessionToken.meta}']"))
     .flatMap(meta => Option(meta.getAttribute("content")))
     .flatMap(SessionToken.read)
-  val shell = Shell(Router[Route], HashState[UiState], Fetcher.browser(build, session), build, SystemMotion.watched)
-  if document.readyState == DocumentReadyState.loading then
-    renderOnDomContentLoaded(document.querySelector("#app"), shell.element)
-  else
-    val _ = render(document.querySelector("#app"), shell.element)
+  val transport = Fetcher.browser(build, session)
+  Option(document.querySelector("#app")) match
+    case None      => ReadingPage.install(transport, mark => mark.scrollIntoView())
+    case Some(app) =>
+      val shell = Shell(Router[Route], HashState[UiState], transport, build, SystemMotion.watched)
+      if document.readyState == DocumentReadyState.loading then renderOnDomContentLoaded(app, shell.element)
+      else
+        val _ = render(app, shell.element)

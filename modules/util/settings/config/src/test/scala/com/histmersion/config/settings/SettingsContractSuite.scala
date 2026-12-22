@@ -33,6 +33,7 @@ final class SettingsContractSuite extends FunSuite:
     "histmersion.personal.note-length",
     "histmersion.ui.tiles-muted",
     "histmersion.ui.doi-resolver",
+    "histmersion.ui.page-width",
     "histmersion.media.max-redirects",
     "histmersion.media.thumbnail-timeout-seconds",
     "histmersion.media.image.input-bytes",

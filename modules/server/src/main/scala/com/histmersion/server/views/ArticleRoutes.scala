@@ -14,7 +14,7 @@ import server.{ServerAnswers, ServerAuthentication, ServerPages, WebPage}
 
 import sttp.model.{Header, HeaderNames, StatusCode}
 import sttp.shared.Identity
-import sttp.tapir.{endpoint, extractFromRequest, header, htmlBodyUtf8, path, query, statusCode, stringToPath}
+import sttp.tapir.{endpoint, extractFromRequest, header, headers, htmlBodyUtf8, path, query, statusCode, stringToPath}
 import sttp.tapir.server.ServerEndpoint
 
 final class ArticleRoutes(
@@ -34,9 +34,13 @@ final class ArticleRoutes(
       .in(extractFromRequest(request => request))
       .out(statusCode)
       .out(header(Header(WebPage.policyHeader, WebPage.policy)))
+      .out(header(Header(HeaderNames.CacheControl, "no-store")))
+      .out(headers)
       .out(htmlBodyUtf8)
       .serverLogicSuccess[Identity] { (slug, fragment, query, request) =>
         val shell = if fragment then SourcePage.Shell.Fragment else SourcePage.Shell.Page
+        val opened = ServerPages.Opened.of(authentication, request, shell)
+        val frame = ServerPages.Frame(build, opened.session)
         val answer = authentication
           .principal(request)
           .flatMap(principal => authorizer.lend(Grant.ResearchRead, principal)(pages.page(slug, query)).flatten)
@@ -44,7 +48,8 @@ final class ArticleRoutes(
           case Right(shown) =>
             (
               StatusCode.Ok,
-              ServerPages.framed(shown.title.shown, shown.body, shell, build, ServerPages.Kind.Article).markup
+              opened.cookies,
+              ServerPages.framed(shown.title.shown, shown.body, shell, frame, ServerPages.Kind.Article).markup
             )
           case Left(problems) =>
             val (status, title, body) = Answers.outcome(problems) match
@@ -54,7 +59,7 @@ final class ArticleRoutes(
                   Outcome.Unknown =>
                 val (status, error) = answers.error(problems)
                 (status, "Not shown", html"<p>${error.problems.head.text.shown}</p>")
-            (status, ServerPages.framed(title, body, shell, build, ServerPages.Kind.Article).markup)
+            (status, opened.cookies, ServerPages.framed(title, body, shell, frame, ServerPages.Kind.Article).markup)
       }
 
   private def redirect: ServerEndpoint[Any, Identity] =

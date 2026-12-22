@@ -1,6 +1,7 @@
 package com.histmersion
 package server
 
+import api.kernel.SessionToken
 import api.kernel.Html.html
 import domain.kernel.creator.Creator
 import domain.kernel.entity.Id
@@ -9,6 +10,7 @@ import domain.library.{Citekey, LibraryState}
 import domain.library.page.SourcePage
 import domain.library.sources.Source
 import kernel.Newtype
+import server.views.PageCapture
 import util.identity.Record
 import util.runtime.Scope
 import util.settings.{Access, Roles}
@@ -57,7 +59,9 @@ final class ServerPagesSuite extends FunSuite:
             answer.code.code,
             location = answer.header(HeaderNames.Location),
             policy = answer.header(WebPage.policyHeader),
-            answer.body.fold(identity, identity)
+            answer.body.fold(identity, identity),
+            cookie = answer.header(HeaderNames.SetCookie),
+            cache = answer.header(HeaderNames.CacheControl)
           )
         }
       finally backend.close()
@@ -77,20 +81,30 @@ final class ServerPagesSuite extends FunSuite:
     val found =
       asked(Vector("/source/zqalpha1990_tell", "/source/zqalpha1990_tell?fragment=true"), TestComposition.owner)
     val (page, fragment) = (found(0), found(1))
-    assertEquals((page.status, page.policy), (200, Some(WebPage.policy)))
+    assertEquals((page.status, page.policy, page.cache), (200, Some(WebPage.policy), Some("no-store")))
+    assert(page.cookie.exists(_.contains("HttpOnly")), page.toString)
+    assert(page.body.contains(s"<meta name=\"${SessionToken.meta}\" content=\""), page.body)
     assert(
-      page.body.startsWith(
-        "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">\n<meta name=\"viewport\" " +
-          "content=\"width=device-width,initial-scale=1\"><title>The walls of Zqtell · Histmersion</title>\n" +
-          "<link rel=\"stylesheet\" href=\"/web/style.css?v=0123456789abcdef0123456789abcdef\"></head>" +
-          "<body class=\"article-page\" data-page=\"source\">\n<div class=\"nav\"><a href=\"/\">← Histmersion</a></div>\n" +
-          "<main id=\"page-content\"><h1>The walls of Zqtell</h1>"
+      PageCapture
+        .served(page.body)
+        .startsWith(
+          "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">\n<meta name=\"viewport\" " +
+            "content=\"width=device-width,initial-scale=1\"><title>The walls of Zqtell · Histmersion</title>\n" +
+            "<link rel=\"stylesheet\" href=\"/web/style.css?v=0123456789abcdef0123456789abcdef\"></head>" +
+            "<body class=\"article-page\" data-page=\"source\">\n<div class=\"nav\"><a href=\"/\">← Histmersion</a></div>\n" +
+            "<main id=\"page-content\"><h1>The walls of Zqtell</h1>"
+        ),
+      page.body
+    )
+    assert(
+      page.body.endsWith(
+        "</main>\n<script src=\"/web/main.js?v=0123456789abcdef0123456789abcdef\"></script>\n</body></html>"
       ),
       page.body
     )
-    assert(page.body.endsWith("</main>\n</body></html>"), page.body)
-    assertEquals(fragment.status, 200)
+    assertEquals((fragment.status, fragment.cookie), (200, None))
     assert(fragment.body.startsWith("<h1>The walls of Zqtell</h1>"), fragment.body)
+    assert(!fragment.body.contains(SessionToken.meta), fragment.body)
 
   test("a former citekey moves, its address keeping what was asked; an unknown or malformed one is not found"):
     val found = asked(
@@ -123,18 +137,45 @@ final class ServerPagesSuite extends FunSuite:
     assert(refused.body.contains("<title>Not shown · Histmersion</title>"), refused.body)
     assert(!refused.body.contains("Zqtell"), refused.body)
 
-  test("the shell is master's page shell less its theme script, favicon and web bundle, the stylesheet versioned"):
+  test("the shell is master's page shell less its theme script and favicon, stylesheet and page script versioned"):
+    val token = SessionToken.read("t0k3n").getOrElse(fail("no token"))
+    val shell = (session: Option[SessionToken]) =>
+      ServerPages
+        .framed("A & <b>", html"<p>x</p>", SourcePage.Shell.Page, ServerPages.Frame(TestComposition.build, session))
+        .markup
     assertEquals(
-      ServerPages.framed("A & <b>", html"<p>x</p>", SourcePage.Shell.Page, TestComposition.build).markup,
+      shell(None),
       "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">\n<meta name=\"viewport\" " +
         "content=\"width=device-width,initial-scale=1\"><title>A &amp; &lt;b&gt; · Histmersion</title>\n" +
         "<link rel=\"stylesheet\" href=\"/web/style.css?v=0123456789abcdef0123456789abcdef\"></head>" +
         "<body class=\"article-page\" data-page=\"source\">\n<div class=\"nav\"><a href=\"/\">← Histmersion</a></div>\n" +
-        "<main id=\"page-content\"><p>x</p></main>\n</body></html>"
+        "<main id=\"page-content\"><p>x</p></main>\n" +
+        "<script src=\"/web/main.js?v=0123456789abcdef0123456789abcdef\"></script>\n</body></html>"
+    )
+    assertEquals(
+      shell(Some(token)),
+      shell(None).replace(
+        "<link rel=\"stylesheet\"",
+        s"<meta name=\"${SessionToken.meta}\" content=\"t0k3n\"><link rel=\"stylesheet\""
+      )
+    )
+    assertEquals(PageCapture.served(shell(Some(token))), shell(None))
+    assertEquals(
+      ServerPages
+        .framed("x", html"<p>x</p>", SourcePage.Shell.Fragment, ServerPages.Frame(TestComposition.build, Some(token)))
+        .markup,
+      "<p>x</p>"
     )
 
 object ServerPagesSuite:
-  final case class Answered(status: Int, location: Option[String], policy: Option[String], body: String)
+  final case class Answered(
+      status: Int,
+      location: Option[String],
+      policy: Option[String],
+      body: String,
+      cookie: Option[String] = None,
+      cache: Option[String] = None
+  )
 
   object Moment extends Newtype[Instant, Pure]:
     def at(text: String): T = carry(Instant.parse(text))

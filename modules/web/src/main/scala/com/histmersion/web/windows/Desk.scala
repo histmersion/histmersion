@@ -163,7 +163,7 @@ object Desk:
     event.key == "Escape" && !event.defaultPrevented && !(event.metaKey || event.ctrlKey || event.altKey) &&
       !typing(event.target)
 
-  private def typing(target: EventTarget): Boolean = target match
+  def typing(target: EventTarget): Boolean = target match
     case _: HTMLInputElement | _: HTMLTextAreaElement | _: HTMLSelectElement => true
     case element: HTMLElement                                                => element.isContentEditable
     case _                                                                   => false

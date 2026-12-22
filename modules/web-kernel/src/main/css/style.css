@@ -571,6 +571,41 @@ body {
   display: flex;
 }
 
+.server-unreachable {
+  display: none;
+  align-items: center;
+  gap: var(--gap-inline);
+  padding: var(--gap-inline) var(--bar-px);
+  background: var(--surface-raised);
+  border-bottom: 2px solid var(--status-failed);
+  color: var(--status-failed);
+}
+
+.server-unreachable.is-on {
+  display: flex;
+}
+
+.page-tools {
+  justify-content: flex-end;
+  margin-bottom: var(--gap-group);
+}
+
+.article-page.is-wide > *:not(.nav),
+.article-page.is-wide .reading {
+  max-width: none;
+}
+
+.article-page mark {
+  background: var(--mark-bg);
+  color: var(--mark-ink);
+  padding: 0 1px;
+  border-radius: var(--radius-sm);
+}
+
+.article-page mark.is-current {
+  outline: 2px solid var(--accent);
+}
+
 .article-page {
   max-width: none;
   margin: 0 auto;
@@ -1806,6 +1841,8 @@ a.chip:hover {
   --sheet-full-gap: 112;
   --sheet-drag-least: 12;
   --scrim: rgba(20, 24, 33, 0.35);
+  --mark-bg: #fcefc2;
+  --mark-ink: var(--ink);
   --layer-sheet: 4;
   --layer-edge: 3;
   --layer-scrim: 6;
@@ -1815,6 +1852,7 @@ a.chip:hover {
 @media (prefers-color-scheme: dark) {
   :root {
     --scrim: rgba(0, 0, 0, 0.55);
+    --mark-bg: #5a4a12;
   }
 }
 

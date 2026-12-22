@@ -14,7 +14,7 @@ import web.items.ItemPage
 import web.kernel.entitlement.{Allowed, Entitlements}
 import web.kernel.map.SystemMotion
 import web.kernel.markup.Classes
-import web.kernel.request.{Fetcher, Loaded, PageBuild, Request}
+import web.kernel.request.{Fetcher, Loaded, PageBuild, Reachability, Request}
 import web.kernel.route.{HashState, Router}
 import web.layout.{MobileChrome, PageWidth}
 import web.library.LibraryPage
@@ -28,10 +28,14 @@ import org.scalajs.dom.window
 final class Shell(
     router: Router[Route],
     hash: HashState[UiState],
-    transport: Fetcher,
+    direct: Fetcher,
     build: PageBuild,
     motion: Signal[SystemMotion]
 ):
+  private val reach: Reachability.Watched = Reachability.watched(direct)
+
+  private val transport: Fetcher = reach.fetcher
+
   private val session: Request[Unit, Session] =
     Request.bootstrap(InstanceOperations, InstanceOperations.Session, transport)
   private val version: Request[Unit, Info] =
@@ -86,6 +90,7 @@ final class Shell(
       windowEvents(_.onResize) --> (_ => screen.set(PageWidth.Screen.measured())),
       session.state --> sessionSeen.writer,
       updated,
+      unreachable,
       bar,
       navigation,
       mainTag(
@@ -110,6 +115,15 @@ final class Shell(
       role := "alert",
       span("Histmersion was updated — reload to use the new version."),
       button(Classes.of(Class.Btn), "Reload", onClick --> (_ => window.location.reload()))
+    )
+
+  private def unreachable: HtmlElement =
+    div(
+      Classes.of(Class.ServerUnreachable),
+      Classes.when(reach.state.map(_ == Reachability.Unreachable), Class.IsOn),
+      role := "alert",
+      span(Shell.unreachableNotice),
+      button(Classes.of(Class.Btn), typ := "button", "Try again", onClick --> (_ => version.run(())))
     )
 
   private def bar: HtmlElement =
@@ -220,6 +234,10 @@ final class Shell(
       p(Classes.of(Class.Status), "This window is not built yet.")
 
 object Shell:
+  def unreachableNotice: String =
+    "The server does not answer. What the page shows was loaded before; it is brought up to date when the server " +
+      "answers again."
+
   private def written[T](value: T)(using dom: DomValue[T]): String = dom.write(value)
 
   def entitlements(session: Session): Entitlements =
