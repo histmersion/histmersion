@@ -11,8 +11,12 @@ optional `params` (a JSON document as text), `dryRun`, `model`, `budgetUsd`, `bu
 programs are admitted, under the server's current agents lease. The caller's authorization principal is stored
 independently of attribution. Unknown keys and negative budgets are refused without admitting a run.
 
-`run_status` requires `research.read`. Its body has `id?`, `compare: []`, `status?`, `pipeline?` and `goal?`.
+`run_status` requires `research.read`. Its body has `id?`, `compare: []`, `status?`, `pipeline?`, `goal?` and `filter?`.
 The list's `status` accepts comma-separated alternatives and refuses an unknown state.
+`filter` accepts the REST list's fields, with arrays for status, pipeline, manager, model, provider and origin;
+for example `{"body":{"compare":[],"filter":{"status":["paused"],"since":"7d","limit":20}}}`.
+The short status, pipeline and goal fields override their counterparts in `filter` when present. Lists include
+total/state/facet counts and an older cursor, with the same bounds and UTC time parsing as REST.
 With `id` it shows one run and all attempts and ordered traces; with two or more distinct `compare` ids it compares
 runs of one pipeline on one target; otherwise it lists newest runs. It prints Markdown, including usage, costs,
 warnings and stored error entries. Refusals set MCP's error flag, and the ordinary MCP result limit applies.

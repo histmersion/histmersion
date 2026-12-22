@@ -1918,6 +1918,10 @@ tick. Contracting it preserves existing work and admits nothing until capacity i
 shared worker contract now starts one run, expands to two, contracts to one with both runs active,
 keeps the third queued, then stops the two owned runs together.
 
+Clarification from §14.22: this proves changes to the worker's supplied live policy. The public restart catalogue
+still pins `agents.max-concurrent-runs` until restart, preserving master's configuration behavior. A file/API
+reload does not currently change that value. The later §14.20 wording implied more than this contract proves.
+
 Local uncached `testOnly`: step twins passed 19 each, no skips. Automation-infra compiled with
 separation checking enabled. The preceding queued-generation follow-up also passed all 26 architecture
 tests, after its real restore and engine checks. Files for this coherent commit: automation-infra
@@ -1992,7 +1996,8 @@ The new nine-line `contract/run-operations.txt` snapshot records paths, methods,
 `McpContractSuite` gains only the two restored tool names absent from the frozen M2 excerpt; no frozen contract
 or oracle file is replaced. The three reference pages and migration §6 document the unreleased shapes, including
 document strings, grouped context/observations and MCP's typed `body`. ADR 0083 records the shared adapter design.
-The lease configuration migration row is corrected to describe the already-tested live width behavior (§14.17).
+The lease configuration migration row described the worker's live-policy behavior (§14.17); §14.22 corrects its
+overbroad implication about public configuration reload, which retains the existing restart pin.
 
 Local uncached checks: step twins 26 each, including real Netty REST and MCP adapters; CLI `RunCommandSuite` 4;
 `RunCatalogueSuite` 2; `McpContractSuite` 2; `OpenApiContractSuite` 3; architecture 26 in 13 suites. All 89 cases
@@ -2037,3 +2042,43 @@ Files for this coherent commit: automation-model `StepSummary`, `StepJournal`; a
 automation-wire `RunInfo`; server `RunSurfaceContract`; ADR 0083, the three reference pages and this ledger.
 The broader list contract, quota publication, canonical/retry/fault coverage, replays and latency/native evidence
 remain open as recorded in §14.20.
+
+### 14.22 S7 bounded run pages and facets (branch `m9-s7b`, 2026-12-22)
+
+`RunRead` supplies the shared list query: repeated/CSV status, pipeline, manager, model, provider and origin;
+goal and target text; inclusive since/exclusive until bounds; before/upTo keyset windows. Date bounds use UTC,
+relative durations read one injected-clock instant, invalid ranges/vocabularies are refused and unknown cursors
+answer not found. The owner supplies the total creation-time/id order. Pages use the existing search/default
+maximum, including upTo refreshes; continuation can point beyond the refresh window, as on master. State counts
+ignore the status filter and every facet ignores only itself. Configured run models join step-reported models;
+absent legacy origins count as person for reads without inventing an execution principal.
+
+REST/CLI return `{runs,page}` with total, older cursor, state counts and facets in the typed body rather than
+master's headers. MCP's `run_status` accepts the same query under `body.filter`; its short status/pipeline/goal
+inputs remain shortcuts. The new positive `agents.run-facet-values` setting exposes master's 40-value default,
+with `HISTMERSION_AGENTS_RUN_FACET_VALUES`. The production graph reloads it and the shared page bounds atomically;
+invalid decoding retains the installed generation. The four reference pages, migration §6 and ADR 0083 describe
+these shapes and behaviors. The generated `contract/run-list-schema.json` is new; its 13 optional query fields
+are checked against Kindlings' schema through the ordinary MCP schema adapter. `recordRunListContract` regenerates
+it through util.storage. No existing frozen contract or run answer is replaced.
+
+The public enabled/worker-width settings still have their existing restart pins in `Catalogue`. The worker's
+live-policy law in §14.17 is valid, but §14.20's implication that a public reload changes width was too broad.
+That documentation is corrected here; this part preserves master's restart behavior and changes no pin.
+
+Local uncached checks: step twins 29 each, including real REST/MCP repeated filters, date bounds, strict nested
+input refusal and complete attempt reads; `RunReadConfigSuite` 2; CLI `RunCommandSuite` 5; real graph
+`RunSupervisionReloadSuite` 2; `RunCatalogueSuite` 3; `McpContractSuite` 2; `OpenApiContractSuite` 3;
+`SettingsContractSuite` 9; architecture 26 in 13 suites. All 110 cases passed with no database skips. The facet
+contract covers distinct runs, configured models, self-exclusion, legacy origin, keyset concatenation/caps and
+case/accent/punctuation/non-BMP value order. The format check and import audit of all 22 changed Scala files pass.
+No native build, enforcement edit, new deferral or replay credit is used. Reads avoid message traces, but their
+restored-density cost is not established by these fixtures; the actual populated source has been requested.
+
+Files for this coherent commit: automation-model `RunRead`, `Engine.pipelines`, `ModelRef.Wire.provider`;
+automation-config `RunReadConfig`/suite; automation-wire `RunInfo`/`RunOperations`; automation-surface
+`RunControllers`/`RunHandlers`/`RunWording`; server `Composition`/`Serving`/`ServerAnswers`, shared `RunReadContract`,
+its two twin registrations, `RunSurfaceContract`, graph reload contract, catalogue/schema contract and capture
+entry point/new schema resource; CLI `RunCommandSuite`; settings reference/catalogue contract; ADR 0083, four
+reference pages, migration §6 and this ledger. Live quota publication, general canonical/retry/fault coverage,
+the engine-owned replays, restored-density measurements and native-step evidence still follow.

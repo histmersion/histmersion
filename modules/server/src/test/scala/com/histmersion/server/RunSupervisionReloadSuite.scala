@@ -2,7 +2,8 @@ package com.histmersion
 package server
 
 import config.settings.Layers
-import domain.automation.agents.{Engine, Lease, RunSupervisor}
+import domain.automation.agents.{Engine, Lease, RunRead, RunSupervisor}
+import domain.kernel.paging.Paging
 import util.http.Http
 import util.runtime.{Graph, Plan}
 
@@ -46,6 +47,34 @@ final class RunSupervisionReloadSuite extends FunSuite:
       stop-grace-seconds = 9
     }""")
       .fold(problems => fail(problems.toString), identity)
+    assert(graph.reload(invalid, keys, Duration.ZERO).isLeft)
+    assertEquals(graph.generation, generation)
+    assertEquals(policy.current, installed)
+    graph.close()
+
+  test("run listing limits reload atomically and invalid bounds retain the installed generation"):
+    given Http = TestComposition.offline
+    val before = Layers
+      .of(LibraryOracleServer.bundled, Layers.UserFile.none, Map.empty)
+      .fold(problems => fail(problems.toString), identity)
+    val graph = Graph[Layers, Http^{}](before, TestComposition.clock)
+    val policy = Composition.runReading(graph).fold(problems => fail(problems.toString), identity)
+    val after = before
+      .withUserText("""histmersion {
+      limits { search = 2, max-page = 3 }
+      agents.run-facet-values = 4
+    }""")
+      .fold(problems => fail(problems.toString), identity)
+    val keys = Set(Plan.Key("histmersion.limits"), Plan.Key("histmersion.agents.run-facet-values"))
+    assert(graph.reload(after, keys, Duration.ZERO).isRight)
+    assertEquals(
+      policy.current,
+      RunRead.Settings(page = Paging.Size(2), most = Paging.Size(3), facets = Paging.Size(4))
+    )
+    val installed = policy.current
+    val generation = graph.generation
+    val invalid =
+      after.withUserText("histmersion.agents.run-facet-values = 0").fold(problems => fail(problems.toString), identity)
     assert(graph.reload(invalid, keys, Duration.ZERO).isLeft)
     assertEquals(graph.generation, generation)
     assertEquals(policy.current, installed)

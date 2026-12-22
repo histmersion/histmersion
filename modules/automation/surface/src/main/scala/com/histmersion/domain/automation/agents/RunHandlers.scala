@@ -30,7 +30,7 @@ final class RunHandlers[C^](controllers: Option[RunControllers^{C}], authorizer:
           .flatten
       case RunOperations.ListRuns =>
         authorizer
-          .lend(Grant.ResearchRead, caller.principal)(available.flatMap(_.list(input._1, input._2, input._3)))
+          .lend(Grant.ResearchRead, caller.principal)(available.flatMap(_.listed(input)))
           .flatten
       case RunOperations.Show =>
         authorizer.lend(Grant.ResearchRead, caller.principal)(available.flatMap(_.show(input))).flatten

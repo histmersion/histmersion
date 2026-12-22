@@ -5,15 +5,6 @@
     master. Next requires an explicit `histmersion.db.url`; it has no default. Read the running
     server's `config get` for effective values and the settings file for explicit choices.
 
-The run watchdog uses the existing `histmersion.agents.watchdog` settings after reload. A zero
-`stall-minutes` selects the longest configured provider timeout, rounded up to minutes, plus
-`stall-grace-minutes` (5, overridden by `HISTMERSION_AGENTS_STALL_GRACE_MINUTES`). A positive
-`stall-minutes` selects that explicit threshold. `resume-minutes` schedules a stalled run's retry;
-`max-stalls` fails repeated stalls of the same step. `heartbeat-seconds` controls persistence of
-observed activity. `interrupted-resume-minutes` schedules interrupted unattended runs after recovery;
-a person's run waits for them. Heartbeat periods and the stall limit are positive; retry delays and
-the automatic margin may be zero.
-
 On `next`, `histmersion.acquire.candidates.stored-authors` (8) and
 `histmersion.acquire.candidates.abstract-chars` (2000) bound the authors and abstract characters
 retained for each newly discovered candidate. Override them with

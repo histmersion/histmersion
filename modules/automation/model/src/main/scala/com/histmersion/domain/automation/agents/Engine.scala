@@ -31,6 +31,8 @@ final class Engine(
   private val active = memory.cell(Map.empty[Id[RunJobs.Row], Engine.Control])
   private val admissions = memory.cell(Map.empty[Id[RunJobs.Row], Engine.Admission])
 
+  def pipelines: Set[RunJobs.Pipeline] = workflows.pipelines
+
   def start(lease: Lease, request: RunService.Request)(using Creator): Either[Problems, RunService.Record] =
     if workflows.pipelines.contains(request.pipeline) then enqueue(lease)(runs.start(lease, request))
     else Left(NonEmptyVector.one(Engine.Refused.UnknownPipeline(request.pipeline)))

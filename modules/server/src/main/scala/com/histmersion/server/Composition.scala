@@ -53,6 +53,7 @@ import config.automation.{
   GenerationConfig,
   ModelSettingsConfig,
   PlanConfig,
+  RunReadConfig,
   RunSupervisorConfig,
   RunTokenConfig,
   RunWatchdogConfig,
@@ -99,6 +100,7 @@ import domain.automation.agents.{
   RunControllers,
   RunHandlers,
   RunPrograms,
+  RunRead,
   RunService,
   RunSteps,
   RunSupervisor,
@@ -544,7 +546,8 @@ final class Composition(
     val runStorage: Option[RunStorage] = None,
     val runSupervision: Option[Live[RunSupervisor.Settings]] = None,
     val runGraph: Option[Graph[Layers, Http^{}]] = None,
-    val runWatchdog: Option[Live[RunWatchdog.Settings]] = None
+    val runWatchdog: Option[Live[RunWatchdog.Settings]] = None,
+    val runReading: Option[Live[RunRead.Settings]] = None
 ) extends SharedCapability:
   private lazy val remoteCovers: OpenLibrary.Fetch^ =
     val settings = openLibrarySettings
@@ -1131,22 +1134,25 @@ final class Composition(
   lazy val goalHandlers: GoalHandlers = GoalHandlers(goalControllers, authorizer)
   lazy val agentStateControllers: AgentStateControllers = AgentStateControllers(agentStates, agentStateLimits)
   lazy val agentStateHandlers: AgentStateHandlers = AgentStateHandlers(agentStateControllers, authorizer)
-  lazy val runControllers: Option[RunControllers] = (runStorage, runEngine, runSupervisor, modelSpending) match
-    case (Some(storage), Some(engine), Some(supervisor), Some(spending)) =>
-      Some(
-        RunControllers(
-          storage.runs,
-          storage.journal,
-          engine,
-          supervisor,
-          new RunControllers.Defaults:
-            def defaults(pipeline: RunJobs.Pipeline): Either[Problems, Budgets.PerRun] =
-              spending.spending.map(_.budgets.run)
-          ,
-          agentStateLimits
+  lazy val runControllers: Option[RunControllers] =
+    (runStorage, runEngine, runSupervisor, modelSpending, runReading) match
+      case (Some(storage), Some(engine), Some(supervisor), Some(spending), Some(reading)) =>
+        Some(
+          RunControllers(
+            storage.runs,
+            storage.journal,
+            engine,
+            supervisor,
+            new RunControllers.Defaults:
+              def defaults(pipeline: RunJobs.Pipeline): Either[Problems, Budgets.PerRun] =
+                spending.spending.map(_.budgets.run)
+            ,
+            agentStateLimits,
+            reading,
+            clock
+          )
         )
-      )
-    case _ => None
+      case _ => None
   lazy val runHandlers: Handlers[RunOperations] = RunHandlers(runControllers, authorizer)
   lazy val queueControllers: QueueControllers =
     QueueControllers(queues, goals, AcquisitionQueueItems(worklist, authorizer))
@@ -1827,6 +1833,20 @@ object Composition:
           .settings(building.config.resolved)
           .left
           .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.agents.runtimes"))))
+      )(using Hot.Release.nothing, outbound)
+      .map(hot => Live.of(graph, hot))
+
+  def runReading(graph: Graph[Layers, Http^{}])(using outbound: Http^): Either[Problems, Live[RunRead.Settings]] =
+    graph
+      .node[RunRead.Settings](
+        Plan.Name("agents.run-reading"),
+        Vector.empty,
+        Vector(Plan.Key("histmersion.limits"), Plan.Key("histmersion.agents.run-facet-values"))
+      )(building =>
+        RunReadConfig
+          .settings(building.config.resolved)
+          .left
+          .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.agents.run-facet-values"))))
       )(using Hot.Release.nothing, outbound)
       .map(hot => Live.of(graph, hot))
 

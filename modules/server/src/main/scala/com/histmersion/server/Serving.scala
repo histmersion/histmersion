@@ -564,6 +564,7 @@ object Serving:
                     tokenGrace <- Composition.runTokenGrace(graph)
                     runSupervision <- Composition.runSupervision(graph)
                     runWatchdog <- Composition.runWatchdog(graph)
+                    runReading <- Composition.runReading(graph)
                     modelSpending = ModelSpending(
                       spendingSettings,
                       modelDefaults,
@@ -621,7 +622,7 @@ object Serving:
                       agentGeneration,
                       toolResultCaps,
                       codexRetention,
-                      (modelSpending, modelAdmissions, runSupervision, runWatchdog)
+                      (modelSpending, modelAdmissions, runSupervision, runWatchdog, runReading)
                     ),
                     (storageLimits, storageBudgets),
                     plugins,
@@ -664,7 +665,7 @@ object Serving:
                             agentGeneration,
                             toolResultCaps,
                             codexRetention,
-                            (modelSpending, modelAdmissions, runSupervision, runWatchdog)
+                            (modelSpending, modelAdmissions, runSupervision, runWatchdog, runReading)
                           ),
                           (storageLimits, storageBudgets),
                           plugins,
@@ -1426,6 +1427,7 @@ object Serving:
                               runSupervision = Some(runSupervision),
                               runGraph = Some(graph),
                               runWatchdog = Some(runWatchdog),
+                              runReading = Some(runReading),
                               modelRuntimes = pluginHost.runtimes.map(bounds =>
                                 PluginModelClients.Runtimes(
                                   launcher = processes,

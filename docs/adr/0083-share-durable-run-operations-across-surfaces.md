@@ -14,6 +14,13 @@ precompiled tuple codecs; Chimney maps the four token columns into usage with th
 field. Both twins sum failed as well as successful attempts and select each attempt's reported model, falling back
 to its configured model. Detail and comparison retain every attempt and ordered message separately.
 
+Run lists use one domain query for repeated filters, UTC time bounds, keyset cursors and counts. Each facet ignores
+only its own dimension; state counts ignore the status filter. Configured run models participate alongside the
+step summaries. Legacy absent origins read as person without supplying any missing execution principal. Pages
+retain the shared search/default maximum and remain bounded for refreshes through an upTo cursor. JSON groups
+the rows and page metadata in the body so REST, MCP and CLI can render the same counts and continuation.
+The facet bound preserves master's 40-value default and is a positive, reloadable setting.
+
 Wire records are distinct from domain and storage records. Chimney derives context, observation, step and trace
 projections, with explicit lifted transformers where role names differ. JSON documents travel as document strings,
 as agent-state values already do. This retains complete stored error data and opaque workflow parameters without

@@ -9,17 +9,26 @@ On `next`, the durable run operations share one controller with MCP and the CLI:
 | method | path | request / response |
 |---|---|---|
 | POST | `/api/agents/runs` | `{pipeline,target,params?,dryRun?,model?,budgetUsd?,budgetTokens?,acquireItem?,goal?,parent?,createdBy?,via?}` → queued `RunInfo` |
-| GET | `/api/agents/runs` | optional `status`, `pipeline`, `goal` → newest-first `RunInfo[]` |
+| GET | `/api/agents/runs` | optional `status`, `pipeline`, `manager`, `goal`, `model`, `provider`, `origin`, `since`, `until`, `subject`, `limit`, `before`, `upTo` → `{runs: RunInfo[],page:{total,next,states,facets}}` |
 | GET | `/api/agents/runs/{id}` | `RunDetail{run,steps}`; every attempt contains its ordered `trace` |
 | GET | `/api/agents/runs/{id}/status` | `RunInfo` without checkpoint traces |
 | GET | `/api/agents/compare` | repeated `id`, at least two distinct runs of one pipeline and target → `{runs: RunDetail[]}` |
 | POST | `/api/agents/runs/{id}/pause` | pause a queued run, or request a running run to finish its current step and pause |
 | POST | `/api/agents/runs/{id}/resume` | `{budgetUsd?,budgetTokens?}` → queue a paused run, keeping completed checkpoints |
 | POST | `/api/agents/runs/{id}/cancel` | cancel a queued or paused run, or stop a running run's authority and owned work |
-| POST | `/api/agents/run-status` | `{id?,compare:[],status?,pipeline?,goal?}` → `{runs: RunDetail[]}`; the combined MCP read |
+| POST | `/api/agents/run-status` | `{id?,compare:[],status?,pipeline?,goal?,filter?}` → `{runs: RunDetail[],page?}`; the combined MCP read |
 
 Reads require `research.read`; writes require `research.write`. The server must own the live agents lease to
 start or control a run. A list's `status` may contain comma-separated alternatives; unknown states answer 400.
+Status, pipeline, manager, model, provider and origin also accept repeated parameters. Models include the run's
+configured model and the models its attempts reported; a missing legacy origin counts as `person` for reads.
+`since` is inclusive and `until` exclusive; an ISO date in `until` includes that whole UTC day. Both accept
+ISO instants or relative `7d`, `12h`, `30m` forms read against one server-clock instant. Malformed bounds,
+inverted ranges, unknown origins and unknown pipelines answer 400. A cursor that is not a run answers 404.
+The page uses `limits.search` by default and is capped by `limits.max-page`, including `upTo` refreshes.
+State counts ignore the status filter; each facet ignores only its own dimension. Facets are ordered by count
+then value and capped by `agents.run-facet-values` (40). `next` is the cursor for older continuation and may
+point beyond an `upTo` refresh window. Counts travel in the JSON body on `next`, rather than master's headers.
 List and compact status aggregate usage and costs without reading message traces. Unknown programs are refused;
 the infrastructure does not substitute a no-op workflow.
 Wrong-state controls answer 409, unknown ids 404, negative budgets or unknown JSON fields 400, and an unavailable

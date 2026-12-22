@@ -17,6 +17,7 @@ object ModelRef:
 
   type Wire = Wire.T
   object Wire extends Newtype[String, Pure]:
+    def provider(wire: Wire): Provider = Provider.lift.carried(carry(unwrap(wire).takeWhile(_ != ':')))
     private[models] def of(ref: ModelRef): Wire = carry(s"${text(ref.provider)}:${text(ref.model)}")
 
     private[models] def text[F, D](value: F)(using source: Newtype.Lift[F, String, D]): String =
