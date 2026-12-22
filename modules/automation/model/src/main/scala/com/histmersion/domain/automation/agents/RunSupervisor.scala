@@ -24,7 +24,8 @@ object RunSupervisor:
       ttl: Lease.Ttl,
       grace: Lease.Keeper.Grace,
       every: Duration,
-      width: Engine.Width
+      width: Engine.Width,
+      retention: Option[RunRetention] = None
   ):
     private[agents] def patience: Duration = Lease.Keeper.Grace.duration(grace).plus(every).plus(every)
 

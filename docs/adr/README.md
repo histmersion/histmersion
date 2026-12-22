@@ -133,3 +133,4 @@ has nothing left to govern. Year arithmetic in 0010 is sharpened by D5: historic
 | [0093](0093-recover-run-budgets-from-durable-attempts.md) | Recover run budgets from durable attempts |
 | [0094](0094-rebuild-model-admission-after-database-restore.md) | Rebuild model admission after database restore |
 | [0095](0095-bind-runs-to-their-registered-program-version.md) | Bind runs to their registered program version |
+| [0096](0096-prune-run-traces-through-the-current-lease.md) | Prune run traces through the current lease |

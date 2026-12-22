@@ -1,7 +1,7 @@
 package com.histmersion
 package config.automation
 
-import domain.automation.agents.{Engine, Lease, RunSupervisor}
+import domain.automation.agents.{Engine, Lease, RunRetention, RunSupervisor}
 
 import munit.FunSuite
 import org.ekrich.config.{Config, ConfigFactory}
@@ -18,6 +18,7 @@ final class RunSupervisorConfigSuite extends FunSuite:
         enabled = true
         max-concurrent-runs = 4
         lease { ttl-seconds = 30, renew-every-seconds = 5, stop-grace-seconds = 15 }
+        trace { keep-messages-days = 30, prune-every-minutes = 60 }
       }
     """))
       .fold(error => fail(error.getMessage), identity)
@@ -26,6 +27,7 @@ final class RunSupervisorConfigSuite extends FunSuite:
     assertEquals(settings.ttl, Lease.Ttl(30L))
     assertEquals(settings.every, Duration.ofSeconds(5))
     assertEquals(settings.grace, Lease.Keeper.Grace.of(Duration.ofSeconds(15)))
+    assertEquals(settings.retention, Some(RunRetention(keep = Duration.ofDays(30), every = Duration.ofMinutes(60))))
 
   test("zero width, nonpositive timings and renewal at or after expiry are refused"):
     val base = configured("""
@@ -33,6 +35,7 @@ final class RunSupervisorConfigSuite extends FunSuite:
         enabled = false
         max-concurrent-runs = 4
         lease { ttl-seconds = 30, renew-every-seconds = 5, stop-grace-seconds = 15 }
+        trace { keep-messages-days = 30, prune-every-minutes = 60 }
       }
     """)
     Vector(
@@ -46,3 +49,19 @@ final class RunSupervisorConfigSuite extends FunSuite:
       val changed = configured("histmersion.agents { " + invalid + " }").withFallback(base)
       assert(RunSupervisorConfig.settings(changed).isLeft, invalid)
     }
+
+  test("trace retention can keep all messages and bounds a nonpositive pruning interval to one minute"):
+    val base = configured("""histmersion.agents {
+      enabled = false
+      max-concurrent-runs = 1
+      lease { ttl-seconds = 30, renew-every-seconds = 5, stop-grace-seconds = 15 }
+      trace { keep-messages-days = 1, prune-every-minutes = 0 }
+    }""")
+    val enabled = RunSupervisorConfig.settings(base).fold(error => fail(error.getMessage), identity)
+    assertEquals(enabled.retention, Some(RunRetention(keep = Duration.ofDays(1), every = Duration.ofMinutes(1))))
+    Vector("0", "-1").foreach { days =>
+      val changed = configured("histmersion.agents.trace.keep-messages-days = " + days).withFallback(base)
+      assertEquals(RunSupervisorConfig.settings(changed).map(_.retention), Right(None))
+    }
+    val malformed = configured("histmersion.agents.trace.keep-messages-days = invalid").withFallback(base)
+    assert(RunSupervisorConfig.settings(malformed).isLeft)

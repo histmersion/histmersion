@@ -27,10 +27,24 @@ final class Engine(
     clock: Clock,
     memory: SharedMemory,
     errors: RunErrors,
-    supervision: Live[RunWatchdog.Settings]
+    supervision: Live[RunWatchdog.Settings],
+    retention: Live[Option[RunRetention]] = Live.fixed(None)
 ) extends SharedCapability:
   private val active = memory.cell(Map.empty[Id[RunJobs.Row], Engine.Control])
   private val admissions = memory.cell(Map.empty[Id[RunJobs.Row], Engine.Admission])
+  private val prunedAt = memory.cell(Option.empty[RunJobs.Stamp])
+
+  def prune(lease: Lease)(using Creator): Either[Problems, Unit] = retention.current match
+    case None         => Right(())
+    case Some(policy) =>
+      leases.fenced(lease) {
+        val now = RunJobs.Stamp.now(clock)
+        val previous = prunedAt.get()
+        val due = previous.forall(at => RunJobs.Stamp.elapsed(since = at, now = now).compareTo(policy.every) >= 0)
+        if due && prunedAt.compareAndSet(before = previous, after = Some(now)) then
+          journal.prune(lease, policy.before(now)).map(_ => ())
+        else Right(())
+      }
 
   def pipelines: Set[RunJobs.Pipeline] = workflows.pipelines
 
@@ -201,7 +215,7 @@ final class Engine(
   )(using
       Creator
   ): Either[Problems, RunService.Record] =
-    try executeRetained(lease, running, control)
+    try executeRetained(lease, running, control).flatMap(record => prune(lease).map(_ => record))
     finally release(running, receipt)
 
   private def executeRetained(lease: Lease, running: RunService.Record, control: Engine.Control)(using
@@ -280,10 +294,11 @@ final class Engine(
               )(after)
             )
       )
-      .map(_ => ())
+      .flatMap(_ => prune(lease))
 
   def relinquished(): Unit =
     admissions.set(Map.empty)
+    prunedAt.set(None)
     workflows.recovered()
 
   def resumeDue(lease: Lease)(using Creator): Either[Problems, Unit] =

@@ -2502,3 +2502,31 @@ Files for this coherent commit: automation-model RunProgram and Engine; automati
 RunWording and RunModelsSuite; server RunGenerations, Composition, ServerAnswers and RunRetryContract;
 REST reference, ADR 0095/index and this ledger. Engine-owned replays, trace retention and
 restored-density/native evidence remain open.
+
+### 14.38 S7 fenced trace retention (branch `m9-s7b`, 2026-12-22)
+
+Both journals now prune only messages strictly older than the cutoff under the current lease, preserving attempts,
+checkpoints, errors, spending and run metadata. PostgreSQL uses the existing created_at column already written
+from the attempt's finish stamp; the memory twin uses the same stamp. No projection, tuple codec or schema changes.
+The engine prunes on reconciliation and after runs with an injected clock and an atomic interval claim inside
+the lease fence. Reconciliation resets that interval after takeover or restore. Failures reach the existing
+worker reporter. ADR 0096 records the behavior.
+
+Production reads the existing agents.trace settings through live supervision policy. Nonpositive retention keeps
+all messages, and a nonpositive interval becomes one minute, matching master. Trace settings reload atomically;
+an invalid reload retains the installed generation. Shared cases check the exclusive cutoff, repeated pruning,
+unchanged checkpoints and spending, stale-holder refusal, startup pruning and interval throttling after runs
+with a changed policy. Configuration and graph cases cover keep-all, interval bounds and reload.
+
+Local uncached checks: step twins 50 each, RunStepsSuite 8, EngineSuite 3, production RunModelsSuite 2,
+RunSupervisorConfigSuite 3, RunSupervisionReloadSuite 4, real RunRestoreSuite 2, quota-publication twins 3 each,
+and architecture 26 across 13 suites: all 154 cases passed with no database skips. The full format check,
+rejecting format canary and import audit of 14 Scala files passed. Initial compiles caught a raw SQL row count
+being treated as an Either and unnamed CAS arguments; both were corrected without changing any rule.
+
+Files for this coherent commit: automation-model StepJournal, Engine, RunSupervisor, the new RunRetention and
+the two model fixtures; automation-infra PostgresStepRepository; automation-config RunSupervisorConfig/suite;
+automation-surface RunModelsSuite; server RunStorage, Composition, StepJournalContract and RunSupervisionReloadSuite;
+REST/configuration references, ADR 0096/index and this ledger. Constructor argument insertions used §14.24's
+checked tool. No snapshot, enforcement change, new deferral or native build occurred. Engine-owned replays and
+restored-density/native evidence remain open.
