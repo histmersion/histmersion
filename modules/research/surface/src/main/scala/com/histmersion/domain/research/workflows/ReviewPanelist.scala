@@ -9,10 +9,12 @@ import domain.research.articles.Critique
 import domain.research.articles.review.Ledger
 import kernel.Newtype
 import kernel.boundary.text.Show.shown
+import operations.registry.ToolInput
 import util.nonempty.NonEmptyVector
 import util.runtime.Live
 
 import hearth.kindlings.optics.syntax.*
+import hearth.kindlings.tapirschemaderivation.KindlingsSchema
 import io.github.iltotore.iron.constraint.any.Pure
 import io.scalaland.chimney.Transformer
 import io.scalaland.chimney.dsl.*
@@ -206,6 +208,9 @@ final class ReviewPanelist(
     yield Asking(model, ToolLoop.System.lift.carried(system), ToolLoop.Iteration.lift.carried(found.maxTurns))
 
 object ReviewPanelist:
+  def shape[A](using schema: KindlingsSchema[A]): Answer.Shape =
+    Answer.Shape(Answer.Schema.lift.carried(ToolInput.named(schema.schema)), None)
+
   final case class Answers(
       rules: Answer[ReviewAnswer.Rules],
       rulesRaw: RunSteps.Codec[ReviewAnswer.Rules],

@@ -2,7 +2,10 @@ package com.histmersion
 package domain.research.articles.review
 
 import domain.automation.subjects.{AgentRun, Approval, Goal, Item, Subject, SubjectService, SubjectState}
+import domain.kernel.creator.Creator
 import domain.kernel.entity.Id
+import domain.kernel.grant.Granted
+import domain.kernel.principal.Principal
 import domain.kernel.problem.Problems
 import domain.research.articles.{Article, ArticleService, CoverageWorld, ResearchState, Slug}
 import util.database.SharedState
@@ -41,6 +44,18 @@ abstract class ReviewServiceContract extends FunSuite:
         Right(Map(running -> populated, Slug("zz-art") -> history))
       )
       assertEquals(ledgers.ledgers(Set.empty), Right(Map.empty))
+    }
+
+  test("a ledger put reads back whole, and a second put of the article replaces the first"):
+    reviews(stored, subjects) { (_, ledgers) =>
+      given Granted.ResearchWrite = Granted.ResearchWrite(Principal.Local)
+      val replaced = history.modify(_.slug).setTo(fresh)
+      assertEquals(ledgers.put(replaced, Creator.unrecorded), Right(replaced))
+      assertEquals(ledgers.ledger(fresh), Right(Some(replaced)))
+      val again = replaced.modify(_.task).setTo(Some(Ledger.Task(7)))
+      assertEquals(ledgers.put(again, Creator.unrecorded), Right(again))
+      assertEquals(ledgers.ledger(fresh), Right(Some(again)))
+      assertEquals(ledgers.ledger(running), Right(Some(populated)))
     }
 
   test("the populated review: round 2 in progress, one open major, its history, goal and waiting approval"):

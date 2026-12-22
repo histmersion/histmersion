@@ -7,6 +7,7 @@ import domain.catalogue.places.{PlaceScopeService, PostgresPlaceScopeRepository}
 import domain.library.citations.{CitationService, PostgresEdgeRepository}
 import domain.library.search.{PostgresSearchRepository, SearchService}
 import domain.library.sources.Samples
+import domain.research.articles.review.{LedgerService, PostgresLedgerRepository}
 import domain.research.articles.{ArticleService, PostgresArticleRepository, WritingService}
 import util.data.exchange.Carried
 import util.database.{Instance, TestDatabase}
@@ -16,7 +17,7 @@ import java.util.Random
 
 import scala.concurrent.duration.Duration
 
-final class PostgresResearchWorkflowSuite extends ResearchWorkflowContract:
+final class PostgresResearchWorkflowSuite extends ResearchWorkflowContract, ReviewWorkflowContract:
   override def munitTimeout: Duration = Duration(5, "min")
 
   protected def withWorld[A](use: ResearchWorkflowContract.World => A): A =
@@ -30,23 +31,15 @@ final class PostgresResearchWorkflowSuite extends ResearchWorkflowContract:
         val site = Carried.Site(clock, Ids(clock, Random(67)), here)
         val sources = Samples.stored(database.transactor)
         val articles = ArticleService(database.transactor, PostgresArticleRepository())
+        val citations =
+          CitationService(database.transactor, PostgresEdgeRepository(), ApprovalEffectsContract.citationSite(sources))
         use(
           ResearchWorkflowContract.World(
             storage = RunStorage
               .postgres(database.transactor, clock, RunServiceContract.ids(clock), RunServiceContract.documents),
             sources = sources,
             articles = articles,
-            writing = WritingService(
-              ApprovalEffectsContract.writingSite(
-                articles,
-                sources,
-                CitationService(
-                  database.transactor,
-                  PostgresEdgeRepository(),
-                  ApprovalEffectsContract.citationSite(sources)
-                )
-              )
-            ),
+            writing = WritingService(ApprovalEffectsContract.writingSite(articles, sources, citations)),
             search = SearchService(
               transactor = database.transactor,
               repository = PostgresSearchRepository(),
@@ -58,7 +51,9 @@ final class PostgresResearchWorkflowSuite extends ResearchWorkflowContract:
             approvals = ApprovalService(database.transactor, database.transactor, PostgresApprovalRepository(), clock),
             queues = QueueService(database.transactor, PostgresQueueRepository(), site),
             transaction = database.transactor,
-            clock = clock
+            clock = clock,
+            citations = citations,
+            ledgers = LedgerService(database.transactor, PostgresLedgerRepository())
           )
         )
       }

@@ -51,8 +51,10 @@ import domain.kernel.grant.Granted
 import domain.kernel.principal.Principal
 import domain.kernel.problem.Problems
 import domain.library.Citekey
+import domain.library.citations.CitationService
 import domain.library.search.SearchService
 import domain.library.sources.SourceService
+import domain.research.articles.review.LedgerService
 import domain.research.articles.{Article, ArticleService, FilterEffect, Slug, WritingService}
 import domain.research.workflows.{FilterInference, FilterInferrer, InferFilter, ResearchStorage, UnfilteredArticles}
 import kernel.{Newtype, Secret}
@@ -216,7 +218,9 @@ object ResearchWorkflowContract extends Assertions:
       approvals: ApprovalService,
       queues: QueueService,
       transaction: SharedTransactor,
-      clock: LeaseServiceContract.Moving
+      clock: LeaseServiceContract.Moving,
+      citations: CitationService,
+      ledgers: LedgerService
   )
 
   private object Text extends Newtype[String, Pure]:

@@ -80,6 +80,7 @@ final class SettingsContractSuite extends FunSuite:
     "histmersion.agents.state.number-digits",
     "histmersion.agents.state.max-bytes",
     "histmersion.agents.run-tokens.grace-seconds",
+    "histmersion.agents.review.backlog-chars",
     "histmersion.agents.approvals.list-limit",
     "histmersion.agents.approvals.list-most",
     "histmersion.agents.approvals.note-limit",
