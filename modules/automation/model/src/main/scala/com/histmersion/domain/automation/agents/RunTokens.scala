@@ -56,6 +56,23 @@ final class RunTokens(clock: Clock, random: RandomGenerator, state: SharedState[
     if admission.step == step then Right(admission)
     else Left(NonEmptyVector.one(RunToken.Refused.OtherStep(holder = admission.step, asked = step)))
 
+  def publishing[A](offered: RunToken.Offered, path: RunToken.Path)(
+      work: => Either[Problems, A]
+  ): Either[Problems, A] = state.atomically {
+    state.get().filter(token => token.proves(offered) && token.live(clock.instant())) match
+      case Vector(token) =>
+        path match
+          case RunToken.Path.Agent(asked) if asked != token.definition =>
+            Left(NonEmptyVector.one(RunToken.Refused.OtherAgent(holder = token.definition, asked = asked)))
+          case RunToken.Path.Agent(_) | RunToken.Path.Shared =>
+            token.publishing {
+              work.flatMap(answer =>
+                Either.cond(token.live(clock.instant()), answer, NonEmptyVector.one(RunToken.Refused.Unauthenticated))
+              )
+            }
+      case _ => Left(NonEmptyVector.one(RunToken.Refused.Unauthenticated))
+  }
+
 object RunTokens:
   private[agents] def prefix: String = "hmrt_"
   private def longs: Int = 4

@@ -2,6 +2,7 @@ package com.histmersion
 package server
 
 import api.automation.agents.{RunInfo, RunOperations}
+import api.automation.models.{QuotaGuardInfo, QuotaGuardOperations}
 import api.kernel.operation.{Command, Surface}
 import kernel.boundary.text.Show.shown
 import operations.registry.ToolInput
@@ -53,3 +54,18 @@ final class RunCatalogueSuite extends FunSuite:
     val tools = composition.tools.map(_.name).toSet
     assert(tools.contains(RunOperations.operation(RunOperations.Start).id))
     assert(tools.contains(RunOperations.operation(RunOperations.Status).id))
+
+  test("the production quota guard is documented and served only over REST"):
+    val composition = TestComposition("histmersion.server.port = 8000", Vector.empty, TestComposition.owner).composition
+    val operation = QuotaGuardOperations.operation(QuotaGuardOperations.Claude)
+    assertEquals(operation.surfaces.offered.toSet, Set(Surface.Rest))
+    assert(composition.documented.exists(_.showShort == operation.endpoint.showShort))
+    assert(composition.endpoints.exists(_.endpoint.showShort == operation.endpoint.showShort))
+    assert(!composition.tools.exists(_.name == operation.id))
+
+  test("the quota guard's strict request schema matches its generated contract snapshot"):
+    val actual = ToolInput.of(summon[KindlingsSchema[QuotaGuardInfo]].schema).shown
+    val stream = getClass.getResourceAsStream("/contract/quota-guard-schema.json")
+    val expected = try String(stream.readAllBytes(), UTF_8)
+    finally stream.close()
+    assertNoDiff(actual + "\n", expected)

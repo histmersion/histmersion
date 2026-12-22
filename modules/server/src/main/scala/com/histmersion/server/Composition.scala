@@ -3,7 +3,7 @@ package server
 
 import api.automation.agents.{AgentOperations, AgentStateOperations, RunOperations}
 import api.automation.goals.GoalOperations
-import api.automation.models.{ModelOperations, ProbeInfo}
+import api.automation.models.{ModelOperations, ProbeInfo, QuotaGuardInfo, QuotaGuardOperations}
 import api.automation.worklists.QueueOperations
 import api.basemap.BasemapOperations
 import api.catalogue.events.EventCataloguesOperations
@@ -135,6 +135,7 @@ import domain.automation.models.{
   PluginModelClients,
   PluginPlanReader,
   ProviderControllers,
+  QuotaGuardControllers,
   ReservingClients,
   Spending
 }
@@ -315,7 +316,7 @@ import kernel.Newtype
 import kernel.boundary.markdown.MarkdownHtml
 import kernel.boundary.text.Show.shown
 import operations.grant.Authorizer
-import operations.registry.{Admission, Handlers, Mcp, OperationReference, Registry, Tool}
+import operations.registry.{Admission, Gated, Handlers, Mcp, OperationReference, Registry, Tool}
 import plugin.api.UpstreamBudget
 import server.data.Contributions
 import server.views.{
@@ -803,6 +804,7 @@ final class Composition(
       RunOperations.requirements ++
       AgentOperations.requirements ++
       ModelOperations.requirements ++
+      QuotaGuardOperations.requirements ++
       LibraryOperations.requirements ++ IngestOperations.requirements ++
       SearchOperations.requirements ++
       QueryOperations.requirements ++
@@ -1268,6 +1270,21 @@ final class Composition(
       case Some(spending) => ReservingClients(pluginModels, admissions, spending.settings, None, clock)
       case None           =>
         ReservingClients(pluginModels, admissions, ReservingClients.Settings.unconfigured, None, clock)
+  lazy val quotaGuard: Gated[QuotaGuardInfo, QuotaGuardInfo.Reply]^ =
+    val controller = modelSpending match
+      case Some(spending) =>
+        QuotaGuardControllers(runTokens, spending.pools, spending.plans, mediaTransactions, authorizer, clock)
+      case None => QuotaGuardControllers.unavailable(runTokens, authorizer)
+    new Gated[QuotaGuardInfo, QuotaGuardInfo.Reply]:
+      def answer(
+          input: QuotaGuardInfo,
+          authorization: Option[Gated.Authorization],
+          human: => Either[Problems, Principal]
+      ): Either[Problems, QuotaGuardInfo.Reply] =
+        requestAdmission(QuotaGuardOperations.operation(QuotaGuardOperations.Claude).id)(
+          controller.answer(input, authorization, human)
+        )
+
   lazy val modelHandlers: Handlers[ModelOperations] = modelSpending match
     case Some(spending) =>
       val reader = PluginPlanReader(pluginModels, spending.probe, spending.plans, clock)
@@ -1479,6 +1496,7 @@ final class Composition(
       registry.references(RunOperations) ++
       registry.references(AgentOperations) ++
       registry.references(ModelOperations) ++
+      registry.references(QuotaGuardOperations) ++
       registry.references(LibraryOperations) ++
       registry.references(SearchOperations) ++
       registry.references(QueryOperations) ++
@@ -1533,6 +1551,7 @@ final class Composition(
       admitted[RunOperations](RunOperations, runHandlers) ++
       admitted[AgentOperations](AgentOperations, agentHandlers) ++
       admitted[ModelOperations](ModelOperations, modelHandlers) ++
+      Vector(registry.gatedRest(QuotaGuardOperations, QuotaGuardOperations.Claude, quotaGuard)) ++
       admitted[LibraryOperations](LibraryOperations, libraryHandlers) ++
       admitted[SearchOperations](SearchOperations, searchHandlers) ++
       admitted[QueryOperations](QueryOperations, queryHandlers) ++
