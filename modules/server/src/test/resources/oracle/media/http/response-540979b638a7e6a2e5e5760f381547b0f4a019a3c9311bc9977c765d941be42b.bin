@@ -1,1 +1,0 @@
-{"problems":[{"group":"Invalid","case":"Unreadable","data":{"typeName":"Iiif.Region","raw":"nonsense","examples":["full","10,20,300,400"],"at":[]},"text":"'nonsense' is not an IIIF region (e.g. full, 10,20,300,400)"}],"code":null}

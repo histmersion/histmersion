@@ -1,1 +1,0 @@
-{"sql":"SELECT s.citekey, s.calibre_id FROM sources s\n        WHERE s.calibre_id ~ '^[0-9]+$'\n          \n          AND NOT EXISTS (SELECT 1 FROM media_links m WHERE m.target_type = 'source' AND m.target_id = s.citekey AND m.role = 'cover')\n        ORDER BY s.citekey"}

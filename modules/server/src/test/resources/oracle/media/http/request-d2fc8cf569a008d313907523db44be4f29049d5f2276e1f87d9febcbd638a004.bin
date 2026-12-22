@@ -1,1 +1,0 @@
-{"sql":"SELECT s.citekey, s.calibre_id FROM sources s\n        WHERE s.calibre_id ~ '^[0-9]+$'\n          AND s.citekey = 'zqcal2019_tin'\n          \n        ORDER BY s.citekey"}

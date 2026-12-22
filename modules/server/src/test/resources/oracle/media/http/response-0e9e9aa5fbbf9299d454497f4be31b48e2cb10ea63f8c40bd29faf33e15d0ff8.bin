@@ -1,1 +1,0 @@
-{"problems":[{"group":"NotFound","case":"Entity","data":{"typeName":"HttpApi.Endpoint","key":"/api/media/not-a-uid/file"},"text":"no HTTP api endpoint '/api/media/not-a-uid/file'"}],"code":null}

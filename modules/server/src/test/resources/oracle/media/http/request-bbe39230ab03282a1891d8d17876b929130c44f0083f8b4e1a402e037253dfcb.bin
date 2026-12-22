@@ -1,1 +1,0 @@
-{"jsonrpc":2,"id":1,"method":"tools/call","params":{"name":"asset_links","arguments":{"targetType":"place"}}}

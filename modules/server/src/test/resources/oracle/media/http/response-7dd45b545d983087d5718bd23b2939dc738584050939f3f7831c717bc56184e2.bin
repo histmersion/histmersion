@@ -1,1 +1,0 @@
-{"@context":"http://iiif.io/api/image/3/context.json","id":"http://localhost:8000/iiif/zqfig2001_tell/fig-a.png","type":"ImageService3","protocol":"http://iiif.io/api/image","width":64,"height":48,"profile":"level1","extraFormats":["png"],"extraQualities":[],"extraFeatures":["regionByPx","sizeByW","sizeByH","sizeByWh","sizeByForcedWh"]}

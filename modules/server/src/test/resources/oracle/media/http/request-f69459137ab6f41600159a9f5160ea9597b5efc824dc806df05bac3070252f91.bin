@@ -1,7 +1,0 @@
-{"type":"FeatureCollection","features":[
-{"@id":"zq_tell","type":"Feature","properties":{"title":"Zqtell"},
- "when":{"timespans":[{"start":{"in":"-1650"},"end":{"in":"-1180"}}]},
- "geometry":{"type":"Point","coordinates":[34.6,40.0]}},
-{"@id":"zq_cove","type":"Feature","properties":{"title":"Zqcove"},
- "geometry":{"type":"Point","coordinates":[35.5,39.2]}}
-]}
