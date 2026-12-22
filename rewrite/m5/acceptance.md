@@ -1215,3 +1215,16 @@ owned by M8 may be `same` only when M8's ledger holds the same answer, line and 
 (`ResearchOracle.creditedByM8`), and `ResearchHandoffSuite` checks that the credited and the `same` sets are one.
 `r17-m8-handoff.tsv` stays R17's record of what it handed over. Ledger: **218 `same`, 65 `intended`, 144
 `notYet`**, all 144 M8's (S5c's imports, S7's links and mirror, S10/S11's lint and notes not yet credited there).
+
+## M8 S8's import row replays credited in the research ledger (2026-12-22)
+
+[M8 acceptance §73](../m8/acceptance.md#73-s8--complete-remaining-import-replay-sections-2026-12-21)
+and `ResearchBundleReplaySuite` add exact credit for 20 row sections: ten each under the empty whole import
+(`exchange.txt:1366`–`:1395`) and the incremental import (`:1441`–`:1469`). M8's replay ledger already records
+these as `same`; the research ledger now follows it. The two empty `review_ledgers` sections at `:1385` and
+`:1459` retain their earlier S9 credit. The three import result sections are only `accepted` in M8's ledger,
+so they retain `notYet` here: `ResearchOracle.creditedByM8` still requires exact `same` credit by answer,
+line and heading. R17's original handoff and every frozen answer remain unchanged.
+
+`ResearchHandoffSuite` retains its exact set equality and now pins 52 M8 credits. The complete research
+ledger is **238 `same`, 65 `intended`, 124 `notYet`**; all 124 open entries remain M8's.

@@ -294,29 +294,29 @@ exchange	1307	== entities/corrections.ndjson	step	M8	R17+M8-exchange	notYet			sc
 exchange	1308	== entities/site-types.ndjson	step	M8	R17+M8-exchange	notYet			scenario prerequisite
 exchange	1309	== entities/tombstones.ndjson	step	M8	R17+M8-exchange	notYet			scenario prerequisite
 exchange	1310	# the whole bundle imported into an empty collection	section	M8	R17+M8-exchange+R14+M4	notYet			scenario prerequisite
-exchange	1366	## articles 4 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
-exchange	1371	## article_versions 2 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
-exchange	1374	## article_links 7 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
-exchange	1382	## article_aliases 1 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
-exchange	1384	## article_critique_reasons 0 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
+exchange	1366	## articles 4 rows	rows	M8	R17+M8-exchange+identity+M4	same			row checkpoint
+exchange	1371	## article_versions 2 rows	rows	M8	R17+M8-exchange+identity+M4	same			row checkpoint
+exchange	1374	## article_links 7 rows	rows	M8	R17+M8-exchange+identity+M4	same			row checkpoint
+exchange	1382	## article_aliases 1 rows	rows	M8	R17+M8-exchange+identity+M4	same			row checkpoint
+exchange	1384	## article_critique_reasons 0 rows	rows	M8	R17+M8-exchange+identity+M4	same			row checkpoint
 exchange	1385	## review_ledgers 0 rows	rows	M8	R17+M8-exchange+identity+M4	same			row checkpoint
-exchange	1386	## alias_tombstones 0 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
-exchange	1387	## tombstones 0 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
-exchange	1388	## uid_aliases 0 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
-exchange	1389	## sources 5 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
-exchange	1395	## source_aliases 0 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
+exchange	1386	## alias_tombstones 0 rows	rows	M8	R17+M8-exchange+identity+M4	same			row checkpoint
+exchange	1387	## tombstones 0 rows	rows	M8	R17+M8-exchange+identity+M4	same			row checkpoint
+exchange	1388	## uid_aliases 0 rows	rows	M8	R17+M8-exchange+identity+M4	same			row checkpoint
+exchange	1389	## sources 5 rows	rows	M8	R17+M8-exchange+identity+M4	same			row checkpoint
+exchange	1395	## source_aliases 0 rows	rows	M8	R17+M8-exchange+identity+M4	same			row checkpoint
 exchange	1396	# the part since imported into inc	section	M8	R17+M8-exchange+R14+M4	notYet			scenario prerequisite
-exchange	1441	## articles 4 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
-exchange	1446	## article_versions 2 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
-exchange	1449	## article_links 7 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
-exchange	1457	## article_aliases 0 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
-exchange	1458	## article_critique_reasons 0 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
+exchange	1441	## articles 4 rows	rows	M8	R17+M8-exchange+identity+M4	same			row checkpoint
+exchange	1446	## article_versions 2 rows	rows	M8	R17+M8-exchange+identity+M4	same			row checkpoint
+exchange	1449	## article_links 7 rows	rows	M8	R17+M8-exchange+identity+M4	same			row checkpoint
+exchange	1457	## article_aliases 0 rows	rows	M8	R17+M8-exchange+identity+M4	same			row checkpoint
+exchange	1458	## article_critique_reasons 0 rows	rows	M8	R17+M8-exchange+identity+M4	same			row checkpoint
 exchange	1459	## review_ledgers 0 rows	rows	M8	R17+M8-exchange+identity+M4	same			row checkpoint
-exchange	1460	## alias_tombstones 0 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
-exchange	1461	## tombstones 0 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
-exchange	1462	## uid_aliases 0 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
-exchange	1463	## sources 5 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
-exchange	1469	## source_aliases 0 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
+exchange	1460	## alias_tombstones 0 rows	rows	M8	R17+M8-exchange+identity+M4	same			row checkpoint
+exchange	1461	## tombstones 0 rows	rows	M8	R17+M8-exchange+identity+M4	same			row checkpoint
+exchange	1462	## uid_aliases 0 rows	rows	M8	R17+M8-exchange+identity+M4	same			row checkpoint
+exchange	1463	## sources 5 rows	rows	M8	R17+M8-exchange+identity+M4	same			row checkpoint
+exchange	1469	## source_aliases 0 rows	rows	M8	R17+M8-exchange+identity+M4	same			row checkpoint
 exchange	1470	# home merges lib: the first plan	section	M8	R17+M8-exchange+R14+M4	same			scenario prerequisite
 exchange	1594	# home merges lib: the plan, every issue answered	section	M8	R17+M8-exchange+R14+M4	same			scenario prerequisite
 exchange	1718	# home merges lib: applied	section	M8	R17+M8-exchange+R14+M4	same			scenario prerequisite

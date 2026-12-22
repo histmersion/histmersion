@@ -4558,3 +4558,34 @@ passed before that check. The warning remains visible; the broader run is not cl
 The fresh ledger suite also passed all 6 tests after recompiling the previously stale test class.
 Source-service regression contracts passed 50 memory tests and 51 PostgreSQL tests.
 The omission and planner suites passed all 16 tests. Gitleaks over `origin/next..HEAD` found no leaks.
+
+## 74. S8 — align M5 replay credit on current next (2026-12-22)
+
+Branch `m8-s8-proofs`, rebased onto `next-base` at `c62a6604db`, with all nine replayed commits signed.
+The migration-table conflict retained both next's histogram decision and S8's media-clock decision.
+
+S8's §73 proofs already give exact `same` credit to 20 research row sections, ten each under the empty whole
+and incremental imports. M5's research ledger had not picked up those credits, so `ResearchHandoffSuite`'s
+exact set equality failed first at `research/exchange.txt:1366` (`## articles 4 rows`). The adjacent
+`:1385` (`## review_ledgers 0 rows`) already had valid S9 credit and retains it, as does `:1459`.
+The research ledger now records all 20 exact S8 credits. The credit rule and set equality are unchanged;
+the count assertions pin 52 M8 credits and the research totals of 238 `same`, 65 `intended`, 124 `notYet`.
+The three accepted import-result sections retain `notYet` in M5 because accepted comparison is not exact
+`same` credit. M5's acceptance records this increment separately from R17's original handoff.
+
+No frozen answer or hash, R17 handoff row, M8 replay status or production code changed in this correction.
+The research exchange answer remains byte-identical to `origin/master` (SHA-256 in §2). No local native
+build or CI run was performed.
+
+Local validation used the pinned GraalVM 25.6.5.1+2.1, the `_test` cluster at 127.0.0.1:55473,
+PostgreSQL tools on the test process's `PATH`, and `JAVA_TOOL_OPTIONS=-Djava.awt.headless=true` as required
+by the media fixture tools. `sbt --client "server/compile; server/testOnly *Handoff* *Replay* *Oracle*"`
+passed: **54 suites / 693 tests, no failures or skips**, including all three handoff tests, the research
+import replay, all 455 research oracle cases and all 97 media read cases. `DataMergePlanReplaySuite` passed
+all three tests without the earlier low-disk warning. `sbt --client "architecture/testOnly *"` passed
+**13 suites / 26 tests**. `bash scripts/enforcement/format-check.sh`, import conventions over the changed
+Scala file (one inspected, none to change), and `git diff --check` passed.
+
+The earlier server attempt without the media fixture's headless environment stopped with
+`Forked test process exited with code 134` after 596 completed tests with no failures or skips; that attempt
+is not claimed green. The fresh headless run above completed the full requested selection.

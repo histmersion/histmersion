@@ -25,7 +25,7 @@ final class ResearchHandoffSuite extends FunSuite:
     assert(expected.forall(entry => entry.status == "notYet" || entry.status == "same"))
     val credited = expected.filter(ResearchOracle.creditedByM8)
     assertEquals(expected.filter(_.status == "same"), credited)
-    assertEquals(credited.size, 32)
+    assertEquals(credited.size, 52)
 
   test("R17's open M4 source writes are all replayed now, and no M5/M4 heading is left open"):
     val audit = rows("r17-audit.tsv")
@@ -49,7 +49,7 @@ final class ResearchHandoffSuite extends FunSuite:
     }
     assertEquals(
       ResearchOracle.ledger.groupMapReduce(_.status)(_ => 1)(_ + _),
-      Map("same" -> 218, "intended" -> 65, "notYet" -> 144)
+      Map("same" -> 238, "intended" -> 65, "notYet" -> 124)
     )
 
   test("the four research-owned branch section markers contain no answer or import assertion"):
