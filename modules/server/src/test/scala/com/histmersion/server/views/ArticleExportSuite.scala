@@ -3,7 +3,7 @@ package server.views
 
 import api.kernel.operation.Command
 import api.research.articles.ArticleOperations
-import domain.research.articles.{ArticleService, ResearchState}
+import domain.research.articles.{Article, ArticleService, ResearchState, Slug}
 import kernel.boundary.json.NewtypeJson.given
 import server.TestComposition
 import util.database.SharedState
@@ -204,6 +204,16 @@ final class ArticleExportSuite extends FunSuite:
       assertEquals(unknown._1, 400, unknown._2)
       assert(unknown._2.contains("surprise"), unknown._2)
       assertEquals(state.get(), renamed)
+      val fresh = imported(
+        "---\nslug: zr_imported\ntype: concept\ntitle: Imported\n---\n\n## Overview\n\nImported words.\n",
+        force = false,
+        strict = true
+      )
+      assertEquals(fresh._1, 200, fresh._2)
+      assert(fresh._2.contains("\"imported\":1"), fresh._2)
+      val created = state.get().articles.values.find(_.title == Article.Title("Imported")).getOrElse(fail(fresh._2))
+      assertEquals(created.slug, Slug("zr_imported"))
+      assertEquals(state.get().articles.size, renamed.articles.size + 1)
     }
     served(TestComposition.researcher, state) { send =>
       assertEquals(send(Method.POST, "/api/articles/import", """{"text":"---\nslug: refused\n---\n"}""")._1, 403)
