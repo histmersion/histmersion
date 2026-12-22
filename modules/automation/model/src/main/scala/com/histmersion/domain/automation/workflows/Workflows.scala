@@ -2,6 +2,7 @@ package com.histmersion
 package domain.automation.workflows
 
 import domain.automation.agents.{AgentDefinition, AgentRole, AgentRoster, AgentTool, ToolName}
+import domain.automation.managers.Manager
 import domain.kernel.problem.{Outcome, Problem, Problems}
 import util.nonempty.NonEmptyVector
 
@@ -28,6 +29,10 @@ object Workflows:
     case RoleUnused(definition: AgentDefinition.Name, role: AgentRole, roles: Vector[AgentRole])
     case KindsTwice(kinds: Vector[ManagerKindDefinition.Kind])
     case ItemsTwice(items: Vector[ManagerKindDefinition.Item])
+    case JobTypesTwice(jobs: Vector[ManagerKindDefinition.JobType.Wire])
+    case StateKeysTwice(keys: Vector[Manager.Item.StateKey])
+    case SettingKeysTwice(kind: ManagerKindDefinition.Kind, keys: Vector[ManagerKindDefinition.SettingKey])
+    case PipelineUnregistered(item: ManagerKindDefinition.Item, workflow: WorkflowDefinition.Id)
     case ObjectivesTwice(objectives: Vector[ObjectiveProgress.Objective])
     case EffectsTwice(subjects: Vector[ApprovalEffect.Subject])
 
@@ -59,10 +64,19 @@ object Workflows:
       twice(toolNames).map(Refused.ToolsTwice(_)),
       twice(definitions.map(_.name)).map(Refused.DefinitionsTwice(_)),
       twice(kinds.map(_.kind)).map(Refused.KindsTwice(_)),
-      twice(kinds.flatMap(_.items)).map(Refused.ItemsTwice(_)),
+      twice(kinds.flatMap(_.items.map(_.name))).map(Refused.ItemsTwice(_)),
+      twice(kinds.flatMap(_.items.map(_.job.wire))).map(Refused.JobTypesTwice(_)),
+      twice(kinds.flatMap(_.items.flatMap(_.state).distinct)).map(Refused.StateKeysTwice(_)),
       twice(objectives.map(_.objective)).map(Refused.ObjectivesTwice(_)),
       twice(effects.map(_.subject)).map(Refused.EffectsTwice(_))
     ).flatten ++
+      kinds.flatMap(kind => twice(kind.settingsKeys).map(Refused.SettingKeysTwice(kind.kind, _)).toVector) ++
+      kinds.flatMap(_.items).flatMap { item =>
+        item.work match
+          case ManagerKindDefinition.Work.Pipeline(workflow) if !workflows.exists(_.id == workflow) =>
+            Vector(Refused.PipelineUnregistered(item.name, workflow))
+          case ManagerKindDefinition.Work.Pipeline(_) | ManagerKindDefinition.Work.Runless => Vector.empty
+      } ++
       definitions.flatMap { definition =>
         val missing = definition.tools.filterNot(contributed)
         Option.when(missing.nonEmpty)(Refused.ToolsMissing(definition.name, missing)).toVector ++
