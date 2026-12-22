@@ -42,6 +42,32 @@ final class RunErrors(answers: Answers) extends Encoding:
               )
             )
           )
+        case Vector(Engine.Refused.Requested) =>
+          StoredEntry.written(
+            Vector(
+              RunErrors.paused(
+                RunErrors.Cause("Requested"),
+                RunErrors.entry(
+                  StoredEntry.Case("Paused"),
+                  Json.obj("reason" -> Json.fromString("Requested"), "until" -> Json.Null),
+                  RunErrors.Words.of("paused on request")
+                )
+              )
+            )
+          )
+        case Vector(Engine.Refused.Unstarted) =>
+          StoredEntry.written(
+            Vector(
+              RunErrors.paused(
+                RunErrors.Cause("Requested"),
+                RunErrors.entry(
+                  StoredEntry.Case("Unstarted"),
+                  Json.obj(),
+                  RunErrors.Words.of("paused before it started")
+                )
+              )
+            )
+          )
         case Vector(stalled: RunWatchdog.Stalled) =>
           StoredEntry.written(
             Vector(

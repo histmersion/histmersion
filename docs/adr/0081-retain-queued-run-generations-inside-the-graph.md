@@ -6,8 +6,9 @@ A run accepted before a settings reload must execute with the generation under w
 when a worker starts the run silently replaces that generation. Retaining a settings record alone is insufficient:
 its plugin and other resource owners must remain alive too.
 
-The graph owns queued pins indexed by a data-only UUID ticket. Admission retains the current generation, replacing
-and releasing any previous retention for that ticket. Execution consumes the queued pin and lends its context in a
+The graph owns queued pins indexed by a data-only UUID ticket. Admission retains the current generation and returns
+a data-only receipt. Replacing a retention updates its bookkeeping; resource cleanup runs outside admission.
+Only a matching receipt can release that queued pin. Execution consumes the pin and lends its context in a
 bracket, releasing it on success or exception. A run loaded after restart has no retained ticket and uses the
 current generation. No resource handle, connection, scope or fork is returned to the run; no waiting thread is
 created for a queued pin.

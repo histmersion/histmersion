@@ -1939,3 +1939,39 @@ uncached `testOnly`: run twins passed 12 each and step twins 19 each (62 cases);
 2, including the successful summary. Automation-model and server compiled. The import audit of the
 four changed Scala files and the format check passed. Files for this coherent commit: automation-model `RunService`,
 `Engine`, `EngineSuite`; server `RunServiceContract`; this ledger.
+
+### 14.19 S7 fenced run controls and admission ownership (branch `m9-s7b`, 2026-12-22)
+
+`Engine.control` implements queued pause, cooperative running pause, resume with optional budget
+changes, and cancellation. A running pause returns the running record while the admitted model call
+finishes and checkpoints; no next step or retry starts. Resume reuses that completed call and retains
+dry mode, creator, authenticated starter and warnings. Terminal controls and unsupported resumed
+pipelines are refused. Every control holds the current lease fence and row lock.
+
+Cancellation immediately invalidates the active step's token authority. The worker revokes its stored
+tokens before interrupting the process tree, and a successful late answer cannot checkpoint. Model
+publication checks the control again inside the row lock; code execution and its checkpoint hold that
+same lock. A stall or interruption can replace a pending cooperative pause, and cancellation wins.
+Heartbeat activity cannot revive an interrupted step or advance to an unadmitted next step.
+
+The control tests exposed an ownership race in queued generation cleanup: an earlier execution can
+finish cleanup after its paused row has already been resumed. Admissions now carry data-only receipts,
+and cleanup releases only its own receipt. A deterministic shared contract pauses old cleanup,
+resumes under a second generation, completes the old cleanup, reloads again, then proves execution
+still uses the second generation. Graph retention performs only atomic bookkeeping and does not wait
+on a component rebuild or invoke release hooks inside the admission transaction; the graph contract
+checks both properties and stale receipt refusal. See
+[ADR 0082](../../docs/adr/0082-pause-between-checkpoints-and-fence-cancellation.md).
+
+Local uncached `testOnly`: step twins 24 each; `GraphSuite` 22; `EngineSuite` 3; `RunStepsSuite` 8;
+`RunErrorsSuite` 1; real `RunRestoreSuite` 1; architecture 26 in 13 suites. The earlier adapter follow-up
+in this part passed `RunModelsSuite` 1 and `RunTokensClockSuite` 2. All 112 cases passed, with no
+database skips. Formatting and the import audit of all 13 changed Scala files passed. The PostgreSQL
+tests used the guarded cluster at port 55473. No native build, enforcement change, contract re-record
+or new frozen-answer credit was used.
+
+Files for this coherent commit: runtime `Graph`/`GraphSuite`; automation-model `Engine`, `RunSteps`,
+`EngineSuite`; automation-infra `DurableWorker`; server `RunErrors`, `RunGenerations`,
+`RunControlContract`, `RunGenerationContract`, `RunSupervisorFixture` and the two step-suite
+registrations; ADR 0081's receipt clarification, ADR 0082/index and this ledger. The public run
+operations, quota route, general canonical storage/retry checks and run projections still follow.

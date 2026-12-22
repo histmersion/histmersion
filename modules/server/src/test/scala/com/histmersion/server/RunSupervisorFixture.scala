@@ -75,7 +75,7 @@ final class RunSupervisorFixture(runs: RunService, leases: LeaseService, journal
             )
           )
         }
-  private val engine: Engine =
+  val engine: Engine =
     Engine(runs, journal, leases, workflows, clock, memory, RunErrors(ServerAnswers()), RunSupervisorFixture.watchdog)
   private val ownerNumber = AtomicInteger()
   private val owners = new RunSupervisor.Owners:
