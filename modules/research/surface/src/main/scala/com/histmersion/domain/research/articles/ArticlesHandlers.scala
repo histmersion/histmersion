@@ -63,5 +63,7 @@ final class ArticlesHandlers(
         authorizer.lend(Grant.ResearchWrite, principal)(deletes.delete(input)).flatten
       case ArticleOperations.ArticleReview =>
         authorizer.lend(Grant.ResearchRead, principal)(reviews.review(input)).flatten
+      case ArticleOperations.LintText =>
+        authorizer.lend(Grant.ResearchRead, principal)(formatting.text(input)).flatten
       case ArticleOperations.CheckDraft =>
         authorizer.lend(Grant.ResearchRead, principal)(drafts.check(input._1, input._2)).flatten

@@ -85,6 +85,16 @@ package cli {
                     CollectionServer.live(transport, reached)(server =>
                       CollectionCommands(providers, server).run(chosen)
                     )
+              else if LintRepair.selected(chosen.rest) then
+                LintRepair(
+                  transport,
+                  ready.reach,
+                  ProjectionFiles(
+                    ConfigReader[Files.Count]
+                      .from(ready.layers.resolved.getValue("histmersion.http.stream-chunk-bytes"))
+                      .toOption
+                  )
+                ).run(chosen)
               else if MergeCommands.selected(chosen.rest) then
                 MergeCommands(
                   transport,

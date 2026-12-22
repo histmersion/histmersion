@@ -184,6 +184,49 @@ abstract class FormattingServiceContract extends FunSuite:
       assertEquals(WritingServiceContract.history(articles, messy.slug), Right(Vector.empty))
     }
 
+  test("unsaved text is checked as the field it is about to be, resolving links as a stored one; nothing is written"):
+    withServices(research(walls, messy)) { (articles, formatting) =>
+      val body = Format.Text.lift.carried(messy.body)
+      val reported = formatting.unsaved(body, Format.Field.Body, FormattingService.Repair.Report)
+      assertEquals(reported.map(_.text), Right(body))
+      assertEquals(reported.map(_.done), Right(Vector.empty))
+      assertEquals(
+        rules(reported.map(_.issues)),
+        rules(formatting.issues(messy.body, None))
+      )
+      val summary = Format.Text("About [[zr_walls]] and [[zr_nowhere]].")
+      Vector(Format.Field.Summary, Format.Field.Notes).foreach { field =>
+        assertEquals(
+          rules(formatting.unsaved(summary, field, FormattingService.Repair.Report).map(_.issues)),
+          Right(Vector((field, Format.Detail.Unresolved(Format.Text("zr_nowhere")))))
+        )
+      }
+      assertEquals(articles.load(messy.slug).map(_.map(_.body)), Right(Some(messy.body)))
+    }
+
+  test("fixing unsaved text answers the repaired text and what was done, and is idempotent"):
+    withServices(research(walls, messy)) { (articles, formatting) =>
+      val fixed = formatting.unsaved(
+        Format.Text.lift.carried(messy.body),
+        Format.Field.Body,
+        FormattingService.Repair.Fix
+      )
+      assertEquals(fixed.map(_.text), Right(Format.Text.lift.carried(unescaped)))
+      assertEquals(
+        fixed.map(_.done.map(done => (done.field, done.applied.rule, done.applied.repair))),
+        Right(Vector((Format.Field.Body, Format.Rule.Wikilink, Format.Repair.Unescape)))
+      )
+      assertEquals(
+        rules(fixed.map(_.issues)),
+        Right(Vector((Format.Field.Body, Format.Detail.Unresolved(Format.Text("zr_gone")))))
+      )
+      val again =
+        fixed.flatMap(found => formatting.unsaved(found.text, Format.Field.Body, FormattingService.Repair.Fix))
+      assertEquals(again.map(_.text), fixed.map(_.text))
+      assertEquals(again.map(_.done), Right(Vector.empty))
+      assertEquals(articles.load(messy.slug).map(_.map(_.body)), Right(Some(messy.body)))
+    }
+
 object FormattingServiceContract:
   def plain: Format.Parser = new Format.Parser:
     def nodes(text: Format.Text): Vector[Format.Node] = Vector.empty
