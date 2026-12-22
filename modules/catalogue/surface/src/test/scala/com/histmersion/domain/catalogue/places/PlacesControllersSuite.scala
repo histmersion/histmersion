@@ -53,7 +53,9 @@ final class PlacesControllersSuite extends FunSuite:
       importSource = None
     )
 
-  private def service: PlaceService =
+  private def service: PlaceService = serviceWith(Place.Period(start = None, end = None))
+
+  private def serviceWith(partOf: Place.Period): PlaceService =
     val state = SharedState(
       CatalogueState(
         places = Map(
@@ -88,7 +90,7 @@ final class PlacesControllersSuite extends FunSuite:
             childId = hillId,
             parentId = landId,
             kind = Place.Relation.Kind.lifted("part_of"),
-            period = Place.Period(start = None, end = None)
+            period = partOf
           )
         ),
         footprints = Vector.empty,
@@ -108,9 +110,11 @@ final class PlacesControllersSuite extends FunSuite:
       GazetteerService.ToleranceKm(10.0)
     )
 
-  private def controllers: PlacesControllers =
+  private def controllers: PlacesControllers = controllersOver(service)
+
+  private def controllersOver(places: PlaceService): PlacesControllers =
     PlacesControllers(
-      places = service,
+      places = places,
       limits = PlacesControllers.Limits(
         search = PlacesControllers.Limits.Search(20),
         children = PlacesControllers.Limits.Children(200),
@@ -168,6 +172,24 @@ final class PlacesControllersSuite extends FunSuite:
     assertEquals(detail.place.id.shown, "zz_hill")
     assertEquals(detail.parents.map(_.id.shown), Vector("zz_land"))
     assertEquals(detail.counts.map(_.findings.shown), Some("1"))
+
+  test("children, tree and show read the hierarchy as of the asked year"):
+    given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
+    val dated = controllersOver(serviceWith(Place.Period(start = Some(Year(-1600L)), end = Some(Year(-1300L)))))
+    val inside = Some(WireYear(-1400L))
+    val after = Some(WireYear(-1200L))
+    def children(year: Option[WireYear]) =
+      dated.children(WirePlace.Id("zz_land"), year).map(_.map(_.id.shown))
+    def tree(year: Option[WireYear]) =
+      dated.tree(WirePlace.Id("zz_land"), year, None).map(_.map(_.id.shown))
+    def parents(year: Option[WireYear]) =
+      dated.show(WirePlace.Id("zz_hill"), year, None).map(_.parents.map(_.id.shown))
+    assertEquals(children(inside), Right(Vector("zz_hill")))
+    assertEquals(children(after), Right(Vector.empty))
+    assert(tree(inside).exists(_.contains("zz_hill")), tree(inside).toString)
+    assert(tree(after).exists(!_.contains("zz_hill")), tree(after).toString)
+    assertEquals(parents(inside), Right(Vector("zz_land")))
+    assertEquals(parents(after), Right(Vector.empty))
 
   test("names answers the manual names of one place, in wire shape"):
     val answered = handlers.answer(PlacesOperations.Names, Some(WirePlace.Id("zz_hill")), person)
