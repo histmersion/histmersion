@@ -18,7 +18,8 @@ final case class PlanMerge(
     information: Vector[PlanQuestions.Text],
     notes: Vector[PlanQuestions.Text],
     requirements: Vector[PlanMerge.Requirement] = Vector.empty,
-    notices: Vector[PlanQuestions.Text] = Vector.empty
+    notices: Vector[PlanQuestions.Text] = Vector.empty,
+    omittedAliases: Vector[PlanMerge.OmittedAlias] = Vector.empty
 ):
   def followedBy(other: PlanMerge): PlanMerge = PlanMerge(
     folds = folds ++ other.folds,
@@ -31,7 +32,8 @@ final case class PlanMerge(
     information = information ++ other.information,
     notes = notes ++ other.notes,
     requirements = requirements ++ other.requirements,
-    notices = notices ++ other.notices
+    notices = notices ++ other.notices,
+    omittedAliases = (omittedAliases ++ other.omittedAliases).distinct
   )
 
 object PlanMerge:
@@ -48,6 +50,12 @@ object PlanMerge:
       side: Side = Side.Local
   ) derives CanEqual
   final case class Entry(name: CarriedEntry.Name, payload: Bundle.Payload) derives CanEqual
+  final case class OmittedAlias(
+      entry: CarriedEntry.Name,
+      name: PlanRelabels.Label,
+      record: Id[Record],
+      created: Bundle.Time
+  ) derives CanEqual
 
   enum Count derives CanEqual:
     case SourcesMerged, SourcesByScore, SourcesRenamed, Aliases, FindingsMerged, AssetsMerged,

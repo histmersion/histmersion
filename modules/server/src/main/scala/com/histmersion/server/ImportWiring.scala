@@ -193,7 +193,15 @@ object ImportWiring:
       Vector(
         AutomationImports.Preparation(goals, queue, site),
         CatalogueImports
-          .Preparation(CatalogueExchange.Database(transactor, shared), places, periods, events, references, site),
+          .Preparation(
+            CatalogueExchange.Database(transactor, shared),
+            places,
+            periods,
+            events,
+            references,
+            site,
+            identity
+          ),
         LibraryImports.Preparation(sources, originals, bodyLength, site),
         ResearchImports.Preparation(articles, sources, site),
         MediaImports.Preparation(
@@ -288,7 +296,15 @@ object ImportWiring:
       Vector(
         AutomationImports.Preparation(goals, queue, site),
         CatalogueImports
-          .Preparation(CatalogueExchange.Database(transactor, shared), places, periods, events, references, site),
+          .Preparation(
+            CatalogueExchange.Database(transactor, shared),
+            places,
+            periods,
+            events,
+            references,
+            site,
+            identity
+          ),
         LibraryImports.Preparation(sources, originals, bodyLength, site),
         ResearchImports.Preparation(articles, sources, site),
         MediaImports.Preparation(
