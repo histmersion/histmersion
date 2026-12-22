@@ -12,6 +12,7 @@ import scala.caps.SharedCapability
 
 final class RunGenerations(graph: Graph[Layers, Http^{}], programs: RunGenerations.Programs) extends Engine.Workflows:
   def pipelines: Set[RunJobs.Pipeline] = programs.pipelines
+  override def version(pipeline: RunJobs.Pipeline): Option[RunJobs.Version] = programs.version(pipeline)
   override def queued(record: RunService.Record): Either[Problems, Option[Engine.Admission]] =
     graph.retain(Graph.Ticket.lift.carried(record.row.id)).map(receipt => Some(Engine.Admission.lift.carried(receipt)))
   override def released(record: RunService.Record, receipt: Option[Engine.Admission]): Unit =
@@ -23,4 +24,7 @@ final class RunGenerations(graph: Graph[Layers, Http^{}], programs: RunGeneratio
 object RunGenerations:
   trait Programs extends SharedCapability:
     def pipelines: Set[RunJobs.Pipeline]
+    def version(pipeline: RunJobs.Pipeline): Option[RunJobs.Version] =
+      val _ = pipeline
+      None
     def run(record: RunService.Record, steps: RunSteps)(using Hot.Pinned): Either[RunSteps.Halt, Unit]

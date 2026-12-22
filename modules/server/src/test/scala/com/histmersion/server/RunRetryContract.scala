@@ -10,6 +10,8 @@ import util.database.SharedMemory
 import util.jobs.RunJobs
 import util.nonempty.NonEmptyVector
 
+import hearth.kindlings.optics.syntax.*
+
 import java.util.concurrent.atomic.AtomicInteger
 
 abstract class RunRetryContract extends RunFailureContract:
@@ -38,6 +40,30 @@ abstract class RunRetryContract extends RunFailureContract:
     turns = None,
     trace = Vector.empty
   )
+
+  test("admission stores the registered pipeline version instead of a caller-supplied version"):
+    withJournal { (runs, leases, journal, clock) =>
+      val workflows = new Engine.Workflows:
+        def pipelines: Set[RunJobs.Pipeline] = Set(RunJobs.Pipeline("scripted"))
+        override def version(pipeline: RunJobs.Pipeline): Option[RunJobs.Version] = Some(RunJobs.Version(3))
+        def run(record: RunService.Record, steps: RunSteps): Either[RunSteps.Halt, Unit] =
+          fail("admission must not execute a program")
+      val engine = Engine(
+        runs,
+        journal,
+        leases,
+        workflows,
+        clock,
+        SharedMemory(),
+        RunErrors(ServerAnswers(), RunServiceContract.ids(clock)),
+        RunSupervisorFixture.watchdog
+      )
+      val lease = value(leases.takeOver(Lease.Name.agents, Lease.Owner("version:1"), Lease.Ttl(300L)))
+      val supplied = request.modify(_.specification.version).setTo(Some(RunJobs.Version(99)))
+      val queued = value(engine.start(lease, supplied))
+      assertEquals(queued.row.specification.version, Some(RunJobs.Version(3)))
+      assertEquals(value(runs.found(queued.row.id)).row.specification.version, Some(RunJobs.Version(3)))
+    }
 
   test("a replacement holder continues attempts and replays the completed model call while staying dry"):
     withJournal { (runs, leases, journal, clock) =>
