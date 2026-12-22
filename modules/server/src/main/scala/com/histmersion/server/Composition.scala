@@ -92,7 +92,7 @@ import config.media.{
 }
 import config.personal.PersonalConfig
 import config.plugins.{FetchChainConfig, PluginsConfig}
-import config.research.{InferFilterConfig, ResearchConfig, ReviewArticleConfig}
+import config.research.{CompileArticleConfig, InferFilterConfig, ResearchConfig, ReviewArticleConfig}
 import config.settings.Ui
 import config.settings.{Layers, McpConfig}
 import config.storage.StorageConfig
@@ -106,6 +106,7 @@ import domain.automation.agents.{
   DurableSupervisor,
   DurableWorker,
   Engine,
+  Lease,
   LentTools,
   ProbeTools,
   RunControllers,
@@ -370,7 +371,7 @@ import domain.research.articles.review.{LedgerService, ReviewService}
 import domain.research.articles.stored.Yaml
 import domain.research.data.ResearchFigures
 import domain.research.data.{NoteMirror, ResearchData}
-import domain.research.workflows.{ArticleObjectives, InferFilter, ReviewArticle}
+import domain.research.workflows.{ArticleObjectives, CompileArticle, InferFilter, ReviewArticle}
 import kernel.Newtype
 import kernel.boundary.markdown.MarkdownHtml
 import kernel.boundary.text.Show.shown
@@ -446,6 +447,7 @@ import util.storage.inspection.Measurement
 
 import com.github.plokhotnyuk.jsoniter_scala.core.writeToArray
 import hearth.kindlings.di.DI
+import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
 import org.ekrich.config.ConfigFactory
 import scribe.Logger
@@ -1801,6 +1803,49 @@ final class Composition(
       )
     case _ => None
 
+  private lazy val runChildren: CompileArticle.Children = new CompileArticle.Children:
+    def started(parent: RunService.Record, child: RunService.Request)(using
+        Creator
+    ): Either[Problems, RunService.Record] =
+      (runEngine, runStorage, modelSpending) match
+        case (Some(engine), Some(storage), Some(spending)) =>
+          for
+            held <- storage.leases.holder(Lease.Name.agents)
+            lease <- held.toRight(NonEmptyVector.one(RunControllers.Refused.Unavailable))
+            caps <- spending.spending.map(_.budgets.run)
+            record <- engine.start(
+              lease,
+              child
+                .modify(_.specification.budgetUsd)
+                .setTo(Some(RunJobs.BudgetUsd.lift.carried(caps.usd)))
+                .modify(_.specification.budgetTokens)
+                .setTo(Some(RunJobs.BudgetTokens.lift.carried(caps.tokens)))
+            )
+          yield record
+        case _ => Left(NonEmptyVector.one(RunControllers.Refused.Unavailable))
+
+  lazy val compileArticleWorkflow: Option[CompileArticle] = (researchWorkflows, modelChoice) match
+    case (Some(inputs), Some(choice)) =>
+      Some(
+        ResearchWorkflowsWiring(
+          articles,
+          sources,
+          search,
+          approvals,
+          approvalProposals,
+          ApprovalSettlement(approvalProposals, approvalEffects, log.answers(answers)),
+          approvalPolicy,
+          queues,
+          authorizer,
+          inputs,
+          choice.selection,
+          clock
+        ).compileArticle(
+          ResearchWorkflowsWiring.Compiling(articleWriting, drafts, citations, goalRecords, runChildren)
+        )
+      )
+    case _ => None
+
   lazy val agentRegistry: AgentRegistry^ = AgentRegistry(
     libraryAgentTools,
     researchAgentTools,
@@ -1810,9 +1855,11 @@ final class Composition(
         EnrichSource.definition
       ) ++ acquisitionWorkflow.toVector.map(_ => AcquisitionSweep.definition) ++
       inferFilterWorkflow.toVector.map(_ => InferFilter.definition) ++
-      reviewArticleWorkflow.toVector.map(_ => ReviewArticle.definition),
+      reviewArticleWorkflow.toVector.map(_ => ReviewArticle.definition) ++
+      compileArticleWorkflow.toVector.map(_ => CompileArticle.definition),
     programs = currencyWorkflow.toVector ++ goalWorkflow.toVector ++ enrichWorkflow.toVector ++
-      acquisitionWorkflow.toVector ++ inferFilterWorkflow.toVector ++ reviewArticleWorkflow.toVector,
+      acquisitionWorkflow.toVector ++ inferFilterWorkflow.toVector ++ reviewArticleWorkflow.toVector ++
+      compileArticleWorkflow.toVector,
     objectives = Vector(ArticleObjectives(goals, ledgers, subjects))
   )
   lazy val agentTrees: TreeGenerator =
@@ -2741,8 +2788,33 @@ object Composition:
         yield read).left
           .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.agents.review"))))
       )(using Hot.Release.nothing, outbound)
+      compile <- graph.node[CompileArticle.Settings](
+        Plan.Name("agents.compile-article"),
+        Vector.empty,
+        Vector(
+          Plan.Key("histmersion.agents.compile"),
+          Plan.Key("histmersion.agents.verify"),
+          Plan.Key("histmersion.limits"),
+          Plan.Key("histmersion.agents.step"),
+          Plan.Key("histmersion.agents.providers"),
+          Plan.Key("histmersion.agents.watchdog")
+        )
+      )(building =>
+        val root = building.config.resolved
+        (for
+          steps <- StepConfig.limits(root)
+          limit <- RunWatchdogConfig.providerLimit(root)
+          read <- CompileArticleConfig.read(root, steps, limit)
+        yield read).left
+          .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.agents.compile"))))
+      )(using Hot.Release.nothing, outbound)
       canonical <- CanonicalFiles.bundled(AgentDefinition.bundled.flatMap(_.tools).distinct, AgentRole.values.toVector)
-    yield ResearchWorkflowsWiring.Inputs(Live.of(graph, hot), Live.of(graph, review), canonical)
+    yield ResearchWorkflowsWiring.Inputs(
+      Live.of(graph, hot),
+      Live.of(graph, review),
+      Live.of(graph, compile),
+      canonical
+    )
 
   def currencySettings(
       graph: Graph[Layers, Http^{}]

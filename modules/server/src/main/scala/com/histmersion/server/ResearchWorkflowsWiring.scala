@@ -1,12 +1,14 @@
 package com.histmersion
 package server
 
-import api.research.workflows.{FilterAnswer, ReviewAnswer}
-import domain.automation.agents.{JsonCheckpoint, OutputComparison, RunOptionsParser, RunSelection}
+import api.research.workflows.{CompileAnswer, FilterAnswer, ReviewAnswer}
+import domain.automation.agents.{ApprovalCheckpoint, JsonCheckpoint, OutputComparison, RunOptionsParser, RunSelection}
 import domain.automation.agents.generation.Canonical
 import domain.automation.approvals.{ApprovalService, DecisionPolicy}
+import domain.automation.goals.GoalRecordService
 import domain.automation.models.JsonAnswer
 import domain.automation.worklists.QueueService
+import domain.library.citations.CitationService
 import domain.library.search.SearchService
 import domain.library.sources.SourceService
 import domain.research.articles.review.LedgerService
@@ -19,6 +21,9 @@ import domain.research.articles.{
   WritingService
 }
 import domain.research.workflows.{
+  ArticleCompiler,
+  CompileArticle,
+  CompiledArticles,
   FilterInferrer,
   InferFilter,
   ResearchStorage,
@@ -143,12 +148,57 @@ final class ResearchWorkflowsWiring(
       codecs
     )
 
+  def compileArticle(compiling: ResearchWorkflowsWiring.Compiling): CompileArticle =
+    val codecs = ResearchStorage.compileArticle(ApprovalCheckpoint.codec)
+    CompileArticle(
+      CompiledArticles(
+        inputs.compileArticle,
+        RunOptionsParser,
+        CompiledArticles.Site(
+          articles,
+          compiling.writing,
+          search,
+          compiling.citations,
+          proposals,
+          queues,
+          compiling.goals,
+          authorizer
+        ),
+        compiling.children,
+        clock
+      ),
+      ArticleCompiler(
+        inputs.canonical,
+        ArticleCompiler.Answers(
+          extract = JsonAnswer.of[CompileAnswer.Extract](ReviewPanelist.shape[CompileAnswer.Extract]),
+          extractRaw = JsonCheckpoint.of[CompileAnswer.Extract],
+          draft = JsonAnswer.of[CompileAnswer.Draft](ReviewPanelist.shape[CompileAnswer.Draft]),
+          draftRaw = JsonCheckpoint.of[CompileAnswer.Draft]
+        ),
+        codecs,
+        inputs.compileArticle,
+        FilterInferrer.Selection(selection),
+        RunOptionsParser,
+        ArticleCompiler.Site(sources, compiling.drafts, authorizer)
+      ),
+      codecs
+    )
+
 object ResearchWorkflowsWiring:
   def comparisons: Vector[OutputComparison] = Vector(ReviewComparison(ResearchStorage.reviewArticle))
   final case class Inputs(
       inferFilter: Live[InferFilter.Settings],
       reviewArticle: Live[ReviewArticle.Settings],
+      compileArticle: Live[CompileArticle.Settings],
       canonical: Canonical
+  )
+
+  final case class Compiling(
+      writing: WritingService,
+      drafts: DraftService,
+      citations: CitationService,
+      goals: GoalRecordService,
+      children: CompileArticle.Children
   )
 
   final case class Reviewing(
