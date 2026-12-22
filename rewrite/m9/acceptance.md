@@ -2361,3 +2361,24 @@ before the successful checks. No schema, snapshot, enforcement rule, frozen answ
 Files for this coherent commit: automation-model RunSteps; automation-surface RunModels and its suite; server
 RunRetryContract; ADR 0091/index and this ledger. Provider-failure metadata, resumed budget history, pipeline
 version checks, engine-owned replays and restored-density/native evidence remain open.
+
+### 14.32 S7 provider failures with observed progress (branch `m9-s7b`, 2026-12-22)
+
+ToolLoop's new observed boundary retains completed calls, usage, tool results and the failed request's history
+alongside the original provider problems. Its existing run API returns the same Left as before. The durable
+adapter records the failed attempt through the publication fence before pausing with those original problems;
+it makes no further validation retry in that execution. Initial or whole-runtime refusals invent no usage.
+The structured error boundary supplies the attempt's error entries, and the token bracket revokes on exit.
+ADR 0092 relates observed accounting to Q2 and distinguishes it from unknowable remote charges.
+
+Local uncached checks: ToolLoopSuite 9, RunStepsSuite 8, production RunModelsSuite 2, step twins 43 each and
+architecture 26 across 13 suites: all 131 cases passed, with no database skips. New cases cover a successful turn
+and tool result followed by a provider failure, initial and whole-runtime refusals, token revocation, and a
+replacement holder retrying a retained provider failure. The full format check, rejecting format canary and
+import audit of seven Scala files passed. An initial compile rejected an illegal alternative pattern binding;
+the corrected exhaustive cases and a corrected error-port test double pass. No snapshot or frozen answer changed.
+
+Files for this coherent commit: automation-model ToolLoop/RunSteps and their suites; automation-surface RunModels
+and its suite; server RunRetryContract; ADR 0092/index and this ledger. Resumed budget history, pipeline version
+checks, engine-owned replays and restored-density/native evidence remain open. No native build or enforcement
+change occurred.
