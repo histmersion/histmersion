@@ -7,6 +7,7 @@ import api.kernel.style.Class
 import api.kernel.time.Year
 import api.library.Citekey as WireCitekey
 import api.library.findings.Finding as WireFinding
+import api.library.formatting.FormatIssue
 import api.library.sources.Source as WireSource
 import domain.library.sources.Source
 import kernel.Newtype
@@ -30,7 +31,8 @@ final case class SourcePage(
     cites: Vector[Citation],
     citedBy: Vector[Citation],
     text: SourcePage.Text,
-    query: Option[SourcePage.Query]
+    query: Option[SourcePage.Query],
+    formatting: Vector[FormatIssue] = Vector.empty
 )
 
 object SourcePage:
@@ -161,6 +163,7 @@ object SourcePage:
         html"""<p${Html.classes(Class.SrcIdent)}><span${Html.classes(Class.Lbl)}>$named</span> """ ++
           html"""${identifier(found, rendering.resolver)}</p>""",
         Html.joined(facets, Html.empty),
+        SourceNotice(page.formatting, found.citekey).drawn,
         written(found.summary.map(_.shown))
           .fold(Html.empty)(summary => html"""<div${Html.classes(Class.Reading)}>$summary</div>"""),
         written(found.notes.map(_.shown))

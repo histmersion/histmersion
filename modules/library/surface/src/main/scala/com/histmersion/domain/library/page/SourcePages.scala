@@ -10,6 +10,7 @@ import domain.kernel.problem.{Outcome, Problem, Problems}
 import domain.library.{Citekey, LibraryControllers}
 import domain.library.citations.{CitationService, Edge, Neighbor}
 import domain.library.findings.FindingService
+import domain.library.formatting.{FormatControllers, MarkdownParser}
 import domain.library.sources.{ArticleMentions, Source, SourceService}
 import kernel.boundary.markdown.MarkdownHtml
 import kernel.boundary.text.Show.shown
@@ -52,6 +53,7 @@ final class SourcePages(
       scan <- full match
         case SourcePage.Full.Full        => sources.scan(found.citekey)
         case SourcePage.Full.SummaryOnly => Right(None)
+      formatting <- FormatControllers(sources, names => citations.articles(names), MarkdownParser.tables).shown(found)
       written = scan.filter(_.shown.trim.nonEmpty)
       lookup <- links(Vector(found.summary.map(_.shown), found.notes.map(_.shown), written.map(_.shown)).flatten)
     yield
@@ -73,7 +75,8 @@ final class SourcePages(
         cites = cited.collect { case (Neighbor.Direction.Out, entry) => entry },
         citedBy = cited.collect { case (Neighbor.Direction.In, entry) => entry } ++ mentions.map(mentioned),
         text = text,
-        query = query
+        query = query,
+        formatting = formatting
       )
       Answer.Shown(
         title = WireSource.Title.lift.carried(found.title),
