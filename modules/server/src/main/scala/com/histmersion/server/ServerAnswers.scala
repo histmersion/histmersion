@@ -879,6 +879,12 @@ object ServerAnswers:
         WireProblem.Case("Anonymous"),
         WireProblem.Text("bookmarks, notes and read marks are a person's: an anonymous request has none")
       )
+    case Personal.Problem.Automated =>
+      entry(
+        WireProblem.Group("personal"),
+        WireProblem.Case("Automated"),
+        WireProblem.Text("bookmarks, notes and read marks are a person's: the server's own work has none")
+      )
 
   private def target(problem: Target.Problem): WireProblem =
     val group = WireProblem.Group("target")

@@ -2,15 +2,19 @@ package com.histmersion
 package util.jobs.stored
 
 import domain.kernel.entity.Id
-import domain.kernel.principal.{Principal, User}
+import domain.kernel.principal.{Principal, SystemRole, User}
+import kernel.Newtype
 import util.jobs.RunJobs
 
 import hearth.kindlings.optics.syntax.*
+import io.github.iltotore.iron.constraint.any.Pure
 import munit.FunSuite
 
 import java.util.UUID
 
 final class StoredStarterSuite extends FunSuite:
+  import StoredStarterSuite.Written
+
   private def continuation: RunJobs.Continuation = RunJobs.Continuation(
     RunJobs.Continuation.Seq(3),
     RunJobs.Continuation.Name("ingest"),
@@ -20,9 +24,18 @@ final class StoredStarterSuite extends FunSuite:
 
   test("the stored starter round trips every principal without involving attribution"):
     val person = Principal.Person(Id.of[User](UUID.fromString("00000000-0000-7000-8000-000000000001")))
-    Vector(Principal.Local, Principal.Anonymous, person).foreach { principal =>
-      assertEquals(StoredStarter.Document.read(StoredStarter.Document.of(principal)), Some(principal))
+    (Vector(Principal.Local, Principal.Anonymous, person) ++ SystemRole.values.map(Principal.System(_))).foreach {
+      principal =>
+        assertEquals(StoredStarter.Document.read(StoredStarter.Document.of(principal)), Some(principal))
     }
+
+  test("a system starter whose role is no longer known is refused, never read as another principal"):
+    val written = StoredStarter.Document.of(Principal.System(SystemRole.Autopilot))
+    val renamed = StoredStarter.Document.lift.carried(
+      Written.of(Written.text(written).replace("\"autopilot\"", "\"retired-role\""))
+    )
+    assertNotEquals(renamed, written)
+    assertEquals(StoredStarter.Document.read(renamed), None)
 
   test("a missing or incompatible stored identity is refused without a principal fallback"):
     Vector(
@@ -85,3 +98,8 @@ final class StoredStarterSuite extends FunSuite:
       Some(Vector("b"))
     )
     assertEquals(RunJobs.Continuation.Offset.remaining(RunJobs.Continuation.Offset(3), Vector("a", "b")), None)
+
+object StoredStarterSuite:
+  private[stored] object Written extends Newtype[String, Pure]:
+    def text(document: StoredStarter.Document): String = unwrap(lift.carried(document))
+    def of(raw: String): T = carry(raw)

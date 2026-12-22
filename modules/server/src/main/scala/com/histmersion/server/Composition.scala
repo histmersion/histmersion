@@ -446,7 +446,16 @@ import util.plugins.guard.{Guarded, HostDownload, PluginLog}
 import util.runtime.Response as StreamResponse
 import util.runtime.{Graph, Hot, Live, Plan, Scope, Serial}
 import util.settings.Setting
-import util.settings.{Access, Restarter, Roles, SettingsControllers, SettingsHandlers, SettingsService, SettingsSource}
+import util.settings.{
+  Access,
+  Restarter,
+  Roles,
+  SettingsControllers,
+  SettingsHandlers,
+  SettingsService,
+  SettingsSource,
+  SystemRoles
+}
 import util.settings.instance.{InstanceControllers, InstanceHandlers, InstanceInspections}
 import util.storage.{Files, Root}
 import util.storage.inspection.Measurement
@@ -476,6 +485,7 @@ final class Composition(
     val settings: SettingsSource,
     val access: Access,
     val roles: Roles,
+    val systemRoles: SystemRoles,
     val info: Info,
     val build: About.Build,
     val schema: Schema.Version,
@@ -1391,10 +1401,12 @@ final class Composition(
           def current: Option[RunRetention] = policy.current.retention
         val programs: Engine.Workflows = runGraph match
           case Some(graph) =>
+            val versions: Vector[(RunJobs.Pipeline, RunJobs.Version)] =
+              agentRegistry.programs.map(program => program.pipeline -> program.version)
             RunGenerations(
               graph,
               new RunGenerations.Programs:
-                def pipelines: Set[RunJobs.Pipeline] = agentRegistry.programs.map(_.pipeline).toSet
+                def pipelines: Set[RunJobs.Pipeline] = versions.map((pipeline, _) => pipeline).toSet
                 override def validate(request: RunService.Request): Either[Problems, Unit] =
                   RunOptionsParser.read(request.params) match
                     case Left(problems) => Left(problems)
@@ -1403,7 +1415,7 @@ final class Composition(
                         case Some(program) => program.admitted(request)
                         case None          => Right(())
                 override def version(pipeline: RunJobs.Pipeline): Option[RunJobs.Version] =
-                  agentRegistry.programs.find(_.pipeline == pipeline).map(_.version)
+                  versions.collectFirst { case (registered, version) if registered == pipeline => version }
                 def run(record: RunService.Record, steps: RunSteps)(using Hot.Pinned): Either[RunSteps.Halt, Unit] =
                   spending.retained match
                     case Left(problems) => Left(RunSteps.Halt.Pause(problems))

@@ -25,7 +25,17 @@ import config.media.MediaConfig
 import config.ocr.OcrRuntimeConfig
 import config.plugins.{FetchChainConfig, PluginHostConfig, PluginsConfig}
 import config.research.ResearchConfig
-import config.settings.{AccessConfig, LayeredSettings, Layers, LogConfig, ReferenceConf, ReloadConfig, RolesConfig, Ui}
+import config.settings.{
+  AccessConfig,
+  LayeredSettings,
+  Layers,
+  LogConfig,
+  ReferenceConf,
+  ReloadConfig,
+  RolesConfig,
+  SystemRolesConfig,
+  Ui
+}
 import domain.automation.agents.{
   AgentDefinition,
   AgentStateService,
@@ -125,7 +135,7 @@ import domain.catalogue.places.{PictureEquivalentsService, PostgresPictureEquiva
 import domain.catalogue.places.refinement.{PostgresRepository as RefinementRepository, Service as RefinementService}
 import domain.kernel.creator.Creator
 import domain.kernel.entity.{Id, IdSource}
-import domain.kernel.principal.Principal
+import domain.kernel.principal.{Principal, SystemRole}
 import domain.kernel.problem.Problems
 import domain.library.acquisition.{
   AssessmentService,
@@ -679,6 +689,7 @@ object Serving:
       access <- AccessConfig.access(layers.resolved).left.map(_.toString)
       catalogue = ReferenceConf.of(reference).catalogue
       roles <- RolesConfig.roles(layers, catalogue, ServerPolicy.known).left.map(_.toString)
+      systemRoles <- SystemRolesConfig.roles(layers.resolved, ServerPolicy.known).left.map(_.toString)
       ui <- Ui.of(layers.resolved).left.map(_.toString)
       source <- ConfigReader[About.Build.Source]
         .from(layers.resolved.getValue("histmersion.server.source-url"))
@@ -882,7 +893,7 @@ object Serving:
                   GeometryCodec(),
                   clock
                 ),
-                EventReading(Authorizer(ServerPolicy(roles))),
+                EventReading(Authorizer(ServerPolicy(roles, systemRoles))),
                 GoalService(transactor, PostgresGoalRepository()),
                 IdentityService(transactor, IdentityStore(), RecordService(transactor, PostgresRecordRepository())),
                 RecordService(transactor, PostgresRecordRepository())
@@ -1529,6 +1540,7 @@ object Serving:
                               settings = settings,
                               access = access,
                               roles = roles,
+                              systemRoles = systemRoles,
                               info = Info(Info.Name("Histmersion"), Info.Version("next")),
                               build = About.Build(
                                 version = Info.Version("next"),
@@ -2051,7 +2063,9 @@ object Serving:
                                         Periodic.Name("acquisition-recheck")
                                       )(
                                         composition.authorizer
-                                          .lend(Grant.LibraryWrite, Principal.Local)(composition.rechecking.tick())
+                                          .lend(Grant.LibraryWrite, Principal.System(SystemRole.LibraryHousework))(
+                                            composition.rechecking.tick()
+                                          )
                                           .flatMap(identity)
                                       )
                                       Scope

@@ -88,17 +88,17 @@ object InstanceControllers:
       )
 
   def keyRequired(principal: Principal): UiConfig.KeyRequired = principal match
-    case Principal.Local                           => UiConfig.KeyRequired(literal = false)
-    case Principal.Person(_) | Principal.Anonymous => UiConfig.KeyRequired(literal = true)
+    case Principal.Local                                                 => UiConfig.KeyRequired(literal = false)
+    case Principal.Person(_) | Principal.Anonymous | Principal.System(_) => UiConfig.KeyRequired(literal = true)
 
   def setupDue(setup: Page.Setup): UiConfig.SetupDue = setup match
     case Page.Setup.Due  => UiConfig.SetupDue(literal = true)
     case Page.Setup.Done => UiConfig.SetupDue(literal = false)
 
   def principal(principal: Principal): Session.Principal = principal match
-    case Principal.Person(_) => Session.Principal.Person
-    case Principal.Local     => Session.Principal.Local
-    case Principal.Anonymous => Session.Principal.Anonymous
+    case Principal.Person(_)                       => Session.Principal.Person
+    case Principal.Local                           => Session.Principal.Local
+    case Principal.Anonymous | Principal.System(_) => Session.Principal.Anonymous
 
   def jobs(counts: Job.Counts): About.Jobs =
     About.Jobs(

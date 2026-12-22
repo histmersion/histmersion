@@ -85,7 +85,8 @@ private[jobs] object StoredStarter:
           continuation <- stored.continuation.fold[Option[Option[RunJobs.Continuation]]](Some(None))(
             _.decoded.map(Some(_))
           )
-        yield Decoded(stored.principal.map(_.principal), continuation)
+          principal <- stored.principal.fold[Option[Option[Principal]]](Some(None))(_.principal.map(Some(_)))
+        yield Decoded(principal, continuation)
       catch case _: JsonReaderException => None
 
   private object Text extends Newtype[String, Pure]:

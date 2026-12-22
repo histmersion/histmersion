@@ -1,12 +1,14 @@
 package com.histmersion
 package server
 
-import config.settings.{Layers, ReferenceConf, RolesConfig}
+import config.settings.{Layers, ReferenceConf, RolesConfig, SystemRolesConfig}
 import domain.kernel.grant.Granted
-import domain.kernel.principal.Principal
+import domain.kernel.principal.{Principal, SystemRole}
 import operations.grant.{Authorizer, Grant}
+import util.settings.{Roles, SystemRoles}
 
 import munit.FunSuite
+import org.ekrich.config.ConfigFactory
 
 final class ServerPolicySuite extends FunSuite:
   private def authorizer: Authorizer =
@@ -20,7 +22,10 @@ final class ServerPolicySuite extends FunSuite:
     val roles = RolesConfig
       .roles(layers, ReferenceConf.of(reference).catalogue, ServerPolicy.known)
       .fold(problems => fail(problems.toString), identity)
-    Authorizer(ServerPolicy(roles))
+    val system = SystemRolesConfig
+      .roles(layers.resolved, ServerPolicy.known)
+      .fold(problems => fail(problems.toString), identity)
+    Authorizer(ServerPolicy(roles, system))
 
   private def read(using grant: Granted.ResearchRead): Principal = grant.principal
 
@@ -33,4 +38,40 @@ final class ServerPolicySuite extends FunSuite:
     assertEquals(
       policy.lend(Grant.ResearchWrite, Principal.Anonymous)(write).left.map(_.toVector),
       Left(Vector(Grant.Problem.NotPermitted(Principal.Anonymous, Grant.ResearchWrite.name)))
+    )
+
+  test("each system role is lent exactly its configured permissions and never the trusted role's"):
+    val policy = authorizer
+    def lent(role: SystemRole): Vector[Grant[?]] = policy.permitted(Principal.System(role))
+    assertEquals(lent(SystemRole.Managers), Vector(Grant.ResearchWrite, Grant.LibraryRead))
+    assertEquals(lent(SystemRole.LibraryHousework), Vector(Grant.ResearchRead, Grant.LibraryRead, Grant.LibraryWrite))
+    assertEquals(lent(SystemRole.ResearchKinds), Vector(Grant.ResearchWrite, Grant.LibraryRead))
+    assertEquals(lent(SystemRole.Autopilot), Vector(Grant.ResearchWrite))
+    assertEquals(lent(SystemRole.Housekeeping), Vector(Grant.InstanceRead, Grant.ResearchWrite, Grant.LibraryWrite))
+    val autopilot = Principal.System(SystemRole.Autopilot)
+    assertEquals(policy.lend(Grant.ResearchWrite, autopilot)(write), Right(autopilot))
+    assertEquals(
+      policy.lend(Grant.ResearchRead, autopilot)(read).left.map(_.toVector),
+      Left(Vector(Grant.Problem.NotPermitted(autopilot, Grant.ResearchRead.name)))
+    )
+
+  test("a system role with no permissions refuses its work, and every permission is never lent to one"):
+    val configured = (written: String) =>
+      SystemRolesConfig.roles(
+        ConfigFactory
+          .parseString(written)
+          .withFallback(ConfigFactory.parseResources("reference.conf"))
+          .resolve(),
+        ServerPolicy.known
+      )
+    val emptied = configured("histmersion.agents.system-roles.library-housework.permissions = []")
+      .fold(problems => fail(problems.toString), identity)
+    assertEquals(emptied.of(SystemRole.LibraryHousework), Roles.Holds.Listed(Set.empty))
+    assertEquals(
+      configured("""histmersion.agents.system-roles.autopilot.permissions = ["*"]""").left.map(_.toVector),
+      Left(Vector(SystemRoles.Problem.Every(SystemRole.Autopilot)))
+    )
+    assertEquals(
+      configured("""histmersion.agents.system-roles.managers.permissions = ["research.delete"]""").left.map(_.toVector),
+      Left(Vector(SystemRoles.Problem.Unknown(SystemRole.Managers, Roles.Permission("research.delete"))))
     )

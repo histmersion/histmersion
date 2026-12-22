@@ -1,8 +1,10 @@
-package com.histmersion.domain.kernel.principal
+package com.histmersion
+package domain.kernel.principal
 
-import com.histmersion.domain.kernel.entity.Id
+import domain.kernel.entity.Id
 
 enum Principal derives CanEqual:
   case Person(user: Id[User])
   case Local
   case Anonymous
+  case System(role: SystemRole)

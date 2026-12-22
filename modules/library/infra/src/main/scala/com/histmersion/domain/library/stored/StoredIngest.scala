@@ -43,15 +43,14 @@ object StoredIngest extends Ingest.Details:
 
   def read(detail: Job.Detail): Option[Ingest.Context] =
     try
-      Option(readFromString[StoredIngest](Document.rawOf(Document.lift.carried(detail)))).map(document =>
-        Ingest.Context(
-          document.citekey,
-          document.sha256,
-          document.acquireItem,
-          document.resume.map(value =>
-            Ingest.Resume(value.original, value.force, value.quality, value.principal.principal, value.metadata)
+      Option(readFromString[StoredIngest](Document.rawOf(Document.lift.carried(detail)))).flatMap(document =>
+        document.resume
+          .fold[Option[Option[Ingest.Resume]]](Some(None))(value =>
+            value.principal.principal.map(principal =>
+              Some(Ingest.Resume(value.original, value.force, value.quality, principal, value.metadata))
+            )
           )
-        )
+          .map(resume => Ingest.Context(document.citekey, document.sha256, document.acquireItem, resume))
       )
     catch case _: JsonReaderException => None
 
