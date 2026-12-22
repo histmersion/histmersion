@@ -2009,3 +2009,31 @@ the three reference pages, migration §6 and this ledger. Remaining S7 work incl
 live quota publication, general canonical JSON/retry and fault coverage, run replay projections, restored-density
 admission/progress measurements and the scripted native-step smoke. No native build or enforcement edit was used.
 The full format check, including its rejecting canary, and the import audit of all 16 changed Scala files passed.
+
+### 14.21 S7 summary reads and complete attempt projections (branch `m9-s7b`, 2026-12-22)
+
+List, admission/control acknowledgements and compact status now read summaries through `StepJournal.summaries`.
+PostgreSQL aggregates the requested runs in one query over `agent_steps`; it does not fetch output documents or
+read `agent_messages`. The parameter is a typed UUID array converted to text on the parameter side, preserving
+the indexed text-key comparison. The projection is declared once, uses nested precompiled tuple codecs and is
+ordered by the unique grouped text key with C collation. Chimney derives four token columns into `Usage` with
+the adopted schema's zero reasoning field. No product `DbCodec` derivation, compiler setting or deferral changes.
+
+Both twins sum every attempt, including failed validation, and select each attempt's reported model or its
+configured fallback. Detail/comparison still return all attempts and ordered messages. The new shared case
+checks a failed attempt followed by success: model identities, feedback, output, first-call tokens, turns,
+tool input, skipped writes, cumulative tokens and nonzero cost survive projection; compact status agrees with
+detail, and comparison preserves requested order and refuses duplicate ids or different targets. List status
+accepts comma-separated alternatives, deduplicates them and refuses an unknown state rather than returning an
+apparently valid empty list. The reference pages and ADR 0083 describe these reads.
+
+Uncached checks: step twins 27 each; `EngineSuite` 3; `RunStepsSuite` 8. All 65 cases passed without database skips,
+using only the guarded test cluster. Architecture adds 26 passing cases in 13 suites, for 91 cases in this part.
+The full format check and import audit of all eight changed Scala files pass.
+These are functional and query-shape checks, not restored-density latency measurements or frozen replay credit.
+
+Files for this coherent commit: automation-model `StepSummary`, `StepJournal`; automation-infra
+`PostgresStepRepository`, `stored/SummaryRow`; automation-surface `RunControllers`, `RunWording`;
+automation-wire `RunInfo`; server `RunSurfaceContract`; ADR 0083, the three reference pages and this ledger.
+The broader list contract, quota publication, canonical/retry/fault coverage, replays and latency/native evidence
+remain open as recorded in §14.20.
