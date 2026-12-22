@@ -8,6 +8,7 @@ import domain.kernel.creator.Creator
 import domain.kernel.grant.Granted
 import domain.kernel.principal.Principal
 import domain.kernel.time.Year
+import kernel.boundary.text.Show.shown
 import util.database.SharedState
 import util.identity.Ids
 
@@ -146,6 +147,38 @@ final class EventsControllersSuite extends FunSuite:
       listed(input(limit = Some(EventsOperations.Limit(1)), offset = Some(EventsOperations.Offset(1)))),
       Right(Vector(WireEvent.Id("b")))
     )
+
+  test("corrections default to the unagreed and narrow to the asked status"):
+    def correction(id: Event.Correction.Id, status: Event.Correction.Status): Event.Correction =
+      Event.Correction(
+        id = id,
+        targetKind = Event.Correction.TargetKind("event"),
+        targetId = Event.Correction.TargetId("a"),
+        value = Event.Correction.Value.Label(Event.Label("ours")),
+        upstream = Some(Event.Catalogue("gvp")),
+        upstreamValue = Event.Correction.Value.Label(Event.Label("theirs")),
+        upstreamNow = None,
+        status = status,
+        label = None,
+        createdAt = Event.Correction.CreatedAt("2026-12-05T10:15:30Z"),
+        checkedAt = None
+      )
+    val state = SharedState(
+      CatalogueState(
+        events = Map(Event.Id("a") -> event(Event.Id("a"))),
+        corrections = Vector(
+          correction(Event.Correction.Id(1L), Event.Correction.Status.Active),
+          correction(Event.Correction.Id(2L), Event.Correction.Status.Agreed),
+          correction(Event.Correction.Id(3L), Event.Correction.Status.Conflict)
+        )
+      )
+    )
+    given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
+    def statuses(asked: Option[EventsOperations.Status]) =
+      controllers(state).corrections(None, asked, None, None).map(_.corrections.map(_.status.shown).sorted)
+    assertEquals(statuses(None), Right(Vector("active", "conflict")))
+    assertEquals(statuses(Some(EventsOperations.Status("agreed"))), Right(Vector("agreed")))
+    assertEquals(statuses(Some(EventsOperations.Status("conflict"))), Right(Vector("conflict")))
 
   test("leads preserve the requested page size and offset"):
     val records = Vector(event(Event.Id("a")), event(Event.Id("b")), event(Event.Id("c")))
