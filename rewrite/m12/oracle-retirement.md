@@ -12,12 +12,12 @@ Mean and worst wall time per suite over the last 150 pre-push logs (`.claude/not
 | suite | mean s | worst s | cases | state |
 |---|---:|---:|---:|---|
 | MediaOracleReadSuite | 171.3 | 456.9 | 97 | **retired** (§2.1) |
-| DataMergePlanReplaySuite | 45.8 | 147.2 | 3 | next |
+| DataMergePlanReplaySuite | 45.8 | 147.2 | 3 | after the media family (§5) |
 | ResearchOracleReplaySuite | 42.2 | 171.9 | 454 | |
 | CatalogueReplaySuite | 40.5 | 112.6 | 3 | |
 | BundleImportReplaySuite | 18.5 | 112.3 | 2 | |
 | CatalogueBundleReplaySuite | 18.5 | 32.1 | 3 | |
-| MediaLinkOracleSuite | 16.8 | 80.9 | 3 | |
+| MediaLinkOracleSuite | 16.8 | 80.9 | 3 | **retired** (§2.2) |
 | CatalogueOracleSuite | 14.7 | 82.9 | 5 | |
 | MediaCardReplaySuite | 11.9 | 56.4 | 6 | |
 | LibraryOracleSuite | 10.0 | 43.0 | 7 | |
@@ -87,16 +87,56 @@ Mutations (each applied alone, then reverted):
 
 Time: replay mean 171.3 s (worst 456.9 s) → `MediaReadRoutesSuite` 12.6 s, no database.
 
-Oracle files: `oracle/media/http/` stays; `MediaOracleWriteSuite`, `MediaCardReplaySuite`, `MediaLinkOracleSuite`,
+Oracle files: `oracle/media/http/` stays; `MediaOracleWriteSuite`, `MediaCardReplaySuite`,
 `MediaCoverReplaySuite`, `MediaLicenceReplaySuite`, `ServedToolReplaySuite`, `IiifHttpSuite` (two setup requests) and
 `MediaContributionSuite` still read it. `MediaReadRoutesSuite` borrows `CapturedTileOrder.decoded` (a protobuf reader)
 and `LibraryOracleServer.bundled` (the bundled `reference.conf`); both move to lasting helpers when their files retire.
+
+### 2.2 Media link writes — `MediaLinkOracleSuite` (retired)
+
+What it did: on Postgres, restored the master checkpoint before each of ten recorded `/api/asset-links` writes and
+five MCP link tool calls, compared answers (sorted JSON, problem texts, tool Markdown) and the whole stored state after
+each write with master's next checkpoint, required the owners it must not touch (`assets`, `media_links`,
+`media_checks`, `sources`, `map_changes`) to stay as they were, kept every earlier tombstone and expected the deleted
+link's tombstone; and replayed the picture bookmark POST (rows, title, target identity).
+
+Replacement, beside the existing `AssetLinkServiceContract` (both twins: figure required, five target kinds, numeric
+order, idempotent create with provenance, delete once with a tombstone and no reused number, aliases, referrers,
+races, picture bookmarks) and `AssetLinkRoutesSuite` (HTTP CRUD, refusals, MCP wording and attribution, permissions,
+bookmark across source deletion):
+
+| law | case |
+|---|---|
+| frame: a create changes only `asset_links`, its sequence and the write log; a repeated create, a refused create and a repeated delete change nothing; a delete changes only `asset_links`, `tombstones` and the write log | PostgresAssetLinkServiceSuite: link writes change only the links … |
+| the MCP `assets` and `asset_links` tools answer the counts and names REST reads; a missing figure or link is a tool error with its text and changes no link | MediaReadRoutesSuite: MCP media tools read … |
+
+Not carried over: master's exact rows and numbering per checkpoint (identities and timestamps differ by design) and
+master's 500 on an unknown relation (next refuses it with 400 before SQL, `AssetLinkRoutesSuite`). Known accepted
+difference kept as a law: the `assets` tool lists `0 asset(s)` for an unknown source, as REST answers `[]`.
+
+Mutations:
+
+| # | mutation | caught by |
+|---|---|---|
+| 8 | `AssetLinkService.create` also touches the source | PostgresAssetLinkServiceSuite: frame law (no other test failed) |
+| 9 | the `assets` tool table counts one figure fewer | MediaReadRoutesSuite: MCP media tools |
+
+Time: replay mean 16.8 s (worst 80.9 s) → one Postgres case (about 1 s) and one in-memory case (about 1 s).
 
 ## 3. Inventory
 
 `rewrite/m12/oracle-inventory.tsv` is regenerated with `python3 tools/refactor/OracleRetirement.py --write` in each
 retiring commit; the first regeneration also picked up drift on `next` since the inventory was written (the web
 fixtures now stored uncompressed, the ai-cli suites). `oracle-coverage.json` is empty (`{}`): no entries to remove.
+
+## 5. Order
+
+The media replays come first as a family although `DataMergePlanReplaySuite` (45.8 s) outweighs the rest of them:
+they share one seeded composition (`MediaReadRoutesSuite`'s scenario) and one 15 MB oracle directory
+(`oracle/media/http/`), which can only be deleted when its last reader goes. Remaining media readers:
+`MediaCardReplaySuite`, `MediaCoverReplaySuite`, `MediaOracleWriteSuite`, `MediaLicenceReplaySuite`,
+`ServedToolReplaySuite`, and the two setup requests of `IiifHttpSuite` and the lint capture of
+`MediaContributionSuite`. Then `DataMergePlanReplaySuite`, `ResearchOracleReplaySuite`, `CatalogueReplaySuite`.
 
 ## 4. CI wiring
 
