@@ -104,6 +104,7 @@ modules/cli/src/test/resources/notes/concept/zr_walls.md	resource-review	needs a
 modules/cli/src/test/resources/notes/myth/zr_harbour.md	resource-review	needs a law	not certified; audit the cases before removal
 modules/cli/src/test/resources/notes/timeline/zr_kings.md	resource-review	needs a law	not certified; audit the cases before removal
 modules/cli/src/test/scala/com/histmersion/cli/CliHelpSnapshotSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
+modules/cli/src/test/scala/com/histmersion/cli/NativeCheckSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
 modules/cli/src/test/scala/com/histmersion/cli/rendering/ArticleExportSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
 modules/library/infra/src/test/resources/oracle/library/citations.txt	oracle-file	needs a law	not certified; audit the cases before removal
 modules/library/infra/src/test/resources/oracle/library/fixture-crafted.sql	oracle-file	needs a law	not certified; audit the cases before removal
@@ -1967,6 +1968,7 @@ modules/server/src/test/scala/com/histmersion/server/MergePlanSurfaceSuite.scala
 modules/server/src/test/scala/com/histmersion/server/MergeProjectionSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
 modules/server/src/test/scala/com/histmersion/server/MergeResolutionReplaySuite.scala	replay-suite	needs a law	not certified; audit the cases before removal
 modules/server/src/test/scala/com/histmersion/server/MergeSessionContractSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
+modules/server/src/test/scala/com/histmersion/server/NativeCheckSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
 modules/server/src/test/scala/com/histmersion/server/NoteRoundTripSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
 modules/server/src/test/scala/com/histmersion/server/OcrReplaySuite.scala	replay-suite	needs a law	not certified; audit the cases before removal
 modules/server/src/test/scala/com/histmersion/server/OpenApiContractSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
@@ -2221,6 +2223,7 @@ modules/util/settings/config/src/test/scala/com/histmersion/config/settings/Role
 modules/util/settings/config/src/test/scala/com/histmersion/config/settings/SettingsContractSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
 modules/util/settings/config/src/test/scala/com/histmersion/config/settings/UiSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
 modules/util/settings/wire/src/test/scala/com/histmersion/api/settings/FieldWireSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
+modules/util/storage/infra/src/test/scala/com/histmersion/util/storage/ResourceFilesSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
 modules/web/test/oracle.test.mjs	capture-tool	needs a law	not certified; audit the cases before removal
 modules/web/test/oracle/answer.mjs	capture-tool	needs a law	not certified; audit the cases before removal
 modules/web/test/oracle/capture.mjs	capture-tool	needs a law	not certified; audit the cases before removal
