@@ -16,6 +16,7 @@ physical: wherever a rule can be a module boundary, a visibility modifier or a t
 | [web.md](web.md) | the Scala.js client: one request type, typed state, the DOM boundary, CSS tokens, entitlements in types |
 | [capabilities.md](capabilities.md) | capture checking (owner, 2026-12-04): what the sources say, compiler and flags, the capabilities (scopes and forks, resources, transactions, I/O, grants, secrets), what they replace, the M0 spike, which projects, risks |
 | [agents.md](agents.md) | the AI agents under TACIT's model: tool grants as capabilities per role, agents read and people write, TACIT itself as a later runtime, the rewrite's own coding agents |
+| [mcp-redesign.md](mcp-redesign.md) | proposal (2026-12-22, after M9): the MCP surface regrouped by what agents do, as a projection of the operations; toolsets, batched reads, budgets, structured errors, the roles' grants and a migration path |
 | [verification.md](verification.md) | Stainless (owner, 2026-12-04): what the sources say, why the verified code is compiled twice, what is verified and what is not, the verified parts, the boundary with unverified code, running it, the M0 spike, risks |
 | [dependencies.md](dependencies.md) | Kindlings first (owner, 2026-12-04): the rule, every concern's choice, what stays outside the family and why, how it is checked |
 
