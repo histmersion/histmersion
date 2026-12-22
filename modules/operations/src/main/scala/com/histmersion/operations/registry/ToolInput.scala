@@ -16,6 +16,13 @@ import sttp.tapir.docs.apispec.schema.TapirSchemaToJsonSchema
 
 type ToolInput = ToolInput.T
 object ToolInput extends Newtype[String, Pure]:
+  def named[A](using derived: KindlingsSchema[A]): ToolInput =
+    carry(
+      TapirSchemaToJsonSchema(derived.schema, markOptionsAsNullable = true).asJson
+        .mapObject(_.remove("$schema"))
+        .noSpaces
+    )
+
   def of[A](using derived: KindlingsSchema[A]): ToolInput =
     val top = untitled(TapirSchemaToJsonSchema(derived.schema, markOptionsAsNullable = true).asJson)
       .mapObject(_.remove("$schema"))

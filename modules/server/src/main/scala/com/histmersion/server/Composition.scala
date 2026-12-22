@@ -53,6 +53,7 @@ import config.automation.{
   ApprovalConfig,
   CodexRetentionConfig,
   GenerationConfig,
+  GoalPlanningConfig,
   ModelSettingsConfig,
   PlanConfig,
   RunDocumentConfig,
@@ -92,7 +93,9 @@ import config.settings.Ui
 import config.settings.{Layers, McpConfig}
 import config.storage.StorageConfig
 import domain.automation.agents.{
+  AgentDefinition,
   AgentGateway,
+  AgentRole,
   AgentStateControllers,
   AgentStateHandlers,
   AgentStateService,
@@ -108,6 +111,7 @@ import domain.automation.agents.{
   RunPrograms,
   RunRead,
   RunRetention,
+  RunSelection,
   RunService,
   RunSteps,
   RunSupervisor,
@@ -124,6 +128,7 @@ import domain.automation.agents.generation.{
   AgentHandlers,
   AgentTreeControllers,
   BundledTrees,
+  CanonicalFiles,
   TreeGenerator
 }
 import domain.automation.approvals.{
@@ -137,7 +142,14 @@ import domain.automation.approvals.{
   RunApprovalStore
 }
 import domain.automation.data.MetaMirror
-import domain.automation.goals.{GoalControllers, GoalHandlers, GoalRecordService, GoalService}
+import domain.automation.goals.{
+  GoalControllers,
+  GoalHandlers,
+  GoalPlanEffect,
+  GoalPlanning,
+  GoalRecordService,
+  GoalService
+}
 import domain.automation.models.{
   Admissions,
   Budgets,
@@ -578,7 +590,8 @@ final class Composition(
     val runGraph: Option[Graph[Layers, Http^{}]] = None,
     val runWatchdog: Option[Live[RunWatchdog.Settings]] = None,
     val runReading: Option[Live[RunRead.Settings]] = None,
-    val currencySettings: Option[Live[CurrencyCheck.Settings]] = None
+    val currencySettings: Option[Live[CurrencyCheck.Settings]] = None,
+    val goalPlanning: Option[GoalPlanningWiring.Inputs] = None
 ) extends SharedCapability:
   private lazy val remoteCovers: OpenLibrary.Fetch^ =
     val settings = openLibrarySettings
@@ -1222,7 +1235,8 @@ final class Composition(
         authorizer
       ),
       FilterEffect(approvalProposals, articleWriting, authorizer),
-      PlanEffect(approvalProposals)
+      PlanEffect(approvalProposals),
+      GoalPlanEffect(approvalProposals)
     )
   lazy val approvalPolicy: Live[DecisionPolicy] = new Live[DecisionPolicy]:
     def current: DecisionPolicy = DecisionPolicy(
@@ -1323,6 +1337,8 @@ final class Composition(
               graph,
               new RunGenerations.Programs:
                 def pipelines: Set[RunJobs.Pipeline] = agentRegistry.programs.map(_.pipeline).toSet
+                override def validate(request: RunService.Request): Either[Problems, Unit] =
+                  RunOptionsParser.read(request.params).map(_ => ())
                 override def version(pipeline: RunJobs.Pipeline): Option[RunJobs.Version] =
                   agentRegistry.programs.find(_.pipeline == pipeline).map(_.version)
                 def run(record: RunService.Record, steps: RunSteps)(using Hot.Pinned): Either[RunSteps.Halt, Unit] =
@@ -1404,17 +1420,30 @@ final class Composition(
           controller.answer(input, authorization, human)
         )
 
-  lazy val modelHandlers: Handlers[ModelOperations] = modelSpending match
+  private lazy val modelChoice: Option[ModelChoiceWiring] = modelSpending match
     case Some(spending) =>
       val reader = PluginPlanReader(pluginModels, spending.probe, spending.plans, clock)
       val plans = PlanRefresh(spending.pools, reader, spending.plans, clock)
       val picker = ModelPicker(models, spending.settings, admissions, plans, clock)
+      Some(ModelChoiceWiring(plans, picker, RunSelection(spending.saved, spending.defaults, picker, RunOptionsParser)))
+    case None => None
+
+  lazy val modelHandlers: Handlers[ModelOperations] = (modelSpending, modelChoice) match
+    case (Some(spending), Some(choice)) =>
       ModelHandlers(
-        ModelControllers(spending.saved, spending.defaults, picker, spending.pools, plans, spending.plans, clock),
+        ModelControllers(
+          spending.saved,
+          spending.defaults,
+          choice.picker,
+          spending.pools,
+          choice.plans,
+          spending.plans,
+          clock
+        ),
         ProviderControllers(
           spending.saved,
           spending.defaults,
-          picker,
+          choice.picker,
           models,
           spending.settings,
           ProbeSubjects(sources, agentRegistry.offered),
@@ -1425,7 +1454,7 @@ final class Composition(
         ),
         authorizer
       )
-    case None =>
+    case _ =>
       new Handlers[ModelOperations]:
         def answer[I, O](operation: ModelOperations[I, O], input: I, principal: Principal): Either[Problems, O] =
           Left(NonEmptyVector.one(Spending.Problem.Unconfigured))
@@ -1584,12 +1613,38 @@ final class Composition(
           WorkflowStorage.currency
         )
       )
+  lazy val goalWorkflow: Option[GoalPlanning] = (goalPlanning, modelChoice) match
+    case (Some(inputs), Some(choice)) =>
+      Some(
+        GoalPlanningWiring(
+          goals,
+          goalRecords,
+          sources,
+          worklist,
+          queues,
+          search,
+          GoalLinkTitles(sources, articles),
+          approvalProposals,
+          mediaTransactions,
+          discovery,
+          authorizer,
+          answers,
+          inputs.settings,
+          choice.selection,
+          inputs.canonical,
+          clock
+        ).program
+      )
+    case _ => None
+
   lazy val agentRegistry: AgentRegistry^ = AgentRegistry(
     libraryAgentTools,
     researchAgentTools,
     approvalEffects,
-    workflowDefinitions = currencyWorkflow.toVector.map(_ => CurrencyCheck.definition),
-    programs = currencyWorkflow.toVector
+    workflowDefinitions = currencyWorkflow.toVector.map(_ => CurrencyCheck.definition) ++ goalWorkflow.toVector.map(_ =>
+      GoalPlanning.definition
+    ),
+    programs = currencyWorkflow.toVector ++ goalWorkflow.toVector
   )
   lazy val agentTrees: TreeGenerator = BundledTrees(agentGeneration, agentHomes, agentRegistry.offered, clock)
   lazy val lentTools: Mcp.Gate =
@@ -2361,6 +2416,28 @@ object Composition:
           .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.agents.approvals"))))
       )(using Hot.Release.nothing, outbound)
       .map(hot => Live.of(graph, hot))
+
+  def goalPlanningInputs(
+      graph: Graph[Layers, Http^{}]
+  )(using outbound: Http^): Either[Problems, GoalPlanningWiring.Inputs] =
+    for
+      hot <- graph.node[GoalPlanning.Settings](
+        Plan.Name("agents.goal-planning"),
+        Vector.empty,
+        Vector(
+          Plan.Key("histmersion.agents.plan"),
+          Plan.Key("histmersion.agents.step"),
+          Plan.Key("histmersion.agents.providers"),
+          Plan.Key("histmersion.agents.watchdog")
+        )
+      )(building =>
+        GoalPlanningConfig
+          .settings(building.config.resolved)
+          .left
+          .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.agents.plan"))))
+      )(using Hot.Release.nothing, outbound)
+      canonical <- CanonicalFiles.bundled(AgentDefinition.bundled.flatMap(_.tools).distinct, AgentRole.values.toVector)
+    yield GoalPlanningWiring.Inputs(Live.of(graph, hot), canonical)
 
   def currencySettings(
       graph: Graph[Layers, Http^{}]

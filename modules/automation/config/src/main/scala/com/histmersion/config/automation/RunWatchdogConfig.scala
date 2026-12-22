@@ -53,6 +53,9 @@ object RunWatchdogConfig:
   final case class RootAgents(agents: Agents) derives ConfigReader
   final case class Root(histmersion: RootAgents) derives ConfigReader
 
+  def providerLimit(root: Config): Either[ConfigDecodingError, Duration] =
+    ConfigReader[Root].from(root.root).map(_.histmersion.agents.providers.longest)
+
   def settings(root: Config): Either[ConfigDecodingError, RunWatchdog.Settings] =
     ConfigReader[Root].from(root.root).map { read =>
       val agents = read.histmersion.agents

@@ -103,6 +103,16 @@ final class RunSteps(
   def code[A](name: Checkpoint.Name, codec: Codec[A])(body: Writes -> Either[Problems, A]): Either[Halt, A] =
     codeAt(sequence.getAndUpdate(Checkpoint.Seq.after), name, codec)(body)
 
+  def restored[A](name: Checkpoint.Name, codec: Codec[A])(fresh: => Either[Halt, A]): Either[Halt, A] =
+    leases.fenced(lease)(admitted).left.map(Halt.Fail(_)).flatMap { _ =>
+      replayed(sequence.get(), name, codec).flatMap {
+        case Some(value) =>
+          val _ = sequence.getAndUpdate(Checkpoint.Seq.after)
+          Right(value)
+        case None => fresh
+      }
+    }
+
   def fetched[C^, A, B](name: Checkpoint.Name, codec: Codec[B])(
       fetch: (Unit -> Either[Problems, A])^{C}
   )(publish: (A, Writes) -> Either[Problems, B]): Either[Halt, B] =

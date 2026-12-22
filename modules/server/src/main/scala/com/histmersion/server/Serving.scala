@@ -907,6 +907,7 @@ object Serving:
                     runWatchdog <- Composition.runWatchdog(graph)
                     runReading <- Composition.runReading(graph)
                     currencySettings <- Composition.currencySettings(graph)
+                    goalPlanning <- Composition.goalPlanningInputs(graph)
                     runDocuments <- Composition.runDocuments(graph)
                     modelSpending = ModelSpending(
                       spendingSettings,
@@ -973,6 +974,7 @@ object Serving:
                         runWatchdog,
                         runReading,
                         currencySettings,
+                        goalPlanning,
                         runDocuments
                       )
                     ),
@@ -1025,6 +1027,7 @@ object Serving:
                               runWatchdog,
                               runReading,
                               currencySettings,
+                              goalPlanning,
                               runDocuments
                             )
                           ),
@@ -1794,6 +1797,7 @@ object Serving:
                               runWatchdog = Some(runWatchdog),
                               runReading = Some(runReading),
                               currencySettings = Some(currencySettings),
+                              goalPlanning = Some(goalPlanning),
                               modelRuntimes = pluginHost.runtimes.map(bounds =>
                                 PluginModelClients.Runtimes(
                                   launcher = processes,
