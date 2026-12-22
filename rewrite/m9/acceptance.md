@@ -26,7 +26,7 @@ Required CI means the checks required on `next`, not a successful documentation 
 | **S5** | CLI runtime plugins | S5's own share met on `m9-s5d` (§12, §12.1, §12.2): the three real plugins, the commands grant, the streamed process, the step adapter with its JVM smoke, the host's Codex home lock and retention, and the one strict-schema transform in plugin-api. Left to later slices: `ProbeRetrySuite`'s two claude-code blocks (S6 probe, S7 retries), the native smoke of a step (no surface runs a step before S7) | Three real plugins; fake executable streams/homes/tools/limits/cancel; native smoke |
 | **S6** | Models, allowances and plan pools | S6's own share met on `m9-s6e` (§13–§13.4): the verified admission, the concurrent gate, windows, limits, allowances, prices and the chain's choice with their laws; the model settings twins and readers; the gate around one turn with its bound; the caps each call claims (plan models exempt), every client wrapped and the spends read back at start; plan pools, readings, floors, holds, the refusal, single-flight refresh on fake clocks, the pick; the pools read through the runtime plugins (SPI generation 22); the surface, `agent doctor` and `agent probe` on REST, MCP and CLI. Left to later slices: the quota guard `POST /api/agents/quota/claude` (S7, with the run-token route; coordinator's decision 2026-12-20), the whole-run blocks of `ModelChainRunSuite`, `PlanQuotaRunSuite` and `PlanRefreshRunSuite` (S9, §2.1), the oracle credit of `ProbeRetrySuite`'s two S6 blocks (ported as tests; the ledger credits run blocks only through the run replay), native items CI-proved | Q2; chain/price/window/floor/refresh contracts, atomic admission and cache-off proofs |
 | **S7** | Runs, steps and leases | local implementation and direct contracts on `m9-s7`/`m9-s7b` (§14–§14.43); separation checking stays enabled, all 632 final regression cases and the fresh lifecycle proof pass. Durable production brackets, process-stop, supervision/generation/reload/restore, run surfaces, quota route, canonical retries and five causal engine projections are exercised. Acceptance still needs restored-density admission/progress measurements and native/required CI on this head; existing S9-owned whole-pipeline replay credit remains unchanged | Q3/Q5; lifecycle proof, durable replay/dry-run/restore/watchdog/concurrent lease contracts; S5's native smoke: a native server runs one scripted command-line step through the run operation (§12.2); the Codex home's retention pass moves off the step's thread into a supervised background job, so a step's answer is not delayed by the vacuum |
-| **S8** | Approvals | partly met (§15): atomic service/twins, owner effects, policy and shared REST/MCP/CLI controller; run and unattended integration await S7 | Q7; one claim/effect, blocking decision persistence, crash/race/rollback and lifecycle proof; whole-run parity and restored-density budgets remain unproved |
+| **S8** | Approvals | partly met (§15.1): atomic service/twins, owner effects, shared REST/MCP/CLI controller, durable run recovery/cancellation and person-run automatic policy; unattended activation remains disabled | Q7; one claim/effect, blocking decision persistence, crash/race/rollback and lifecycle proof; whole-run parity and restored-density budgets remain unproved |
 | **S9** | Library workflows and goal planning | notYet | Actual source/acquisition/goal writes, verified quotes, dry runs and plan effects |
 | **S10** | Research workflows | notYet | All review/compile/filter/proposal cases, M5 fixer validation and owner rows |
 | **S11** | Managers, hints, holds, retries and cron | notYet | Four contributed kinds; once-only dispatch/evaluation, holds/backoff/cron and proofs |
@@ -2877,3 +2877,132 @@ existing owner decision is retained. There is no new schema or enforcement decis
    snapshot, settings defaults and named settings/MCP comparison additions. No frozen fixture is rewritten.
 3. **Record S8 approval evidence and integration gaps**: this acceptance section, the three migration rows,
    ADR 0099/index and the REST/MCP/CLI/configuration reference additions.
+
+### 15.1 S8 durable run integration (branch `m9-s8`, 2026-12-22)
+
+The earlier S8 work was brought onto S7b's durable engine with signed cherry-picks: `edfc5bdc33`
+(`67d5f9484a`), `71214471b0` (`1dc0493cd7`) and `67c932b5de` (`2aed3ced72`). Conflict resolution retains both
+the run and approval registrations, settings and reference pages. The approval decision ADR is numbered 0099;
+S7b's existing ADR 0075 remains intact. The implementation starts from S7b head `f2c539d6e5`.
+
+The continuation connects the existing services rather than adding a worker or a second run store:
+
+- `RunSteps.approval` opens an immutable step proposal under its explicit proposer creator, returns `waiting`
+  without holding a worker, and checkpoints a terminal decision before its continuation. Dry steps open nothing
+  and record their skipped proposal and owner write. The stored decision has its own derived codec and Chimney
+  conversion; no JSON codec is derived on the domain record.
+- The existing worker rereads waiting approvals on its normal tick. A new holder recovers a decision without an
+  in-memory wake-up, including a decision made before the move to waiting. Cancellation closes open step approvals
+  in the run's shared transaction. A cancellation between the readiness read and publication prevents requeueing
+  without treating the lost race as a worker failure or retaining an admission for a terminal run.
+- `ApprovalRunFacts` supplies the durable goal and manager facts. Run-specific approval reads use creation time
+  then id, oldest first, in SQL and memory. Bulk decisions now use that same chronological ordering even if the
+  injected clock moves backwards. The repository shares one row projection and binds the open-state vocabulary.
+- `ApprovalService.propose` opens, applies and records configured automatic proposals in one shared transaction.
+  An admitted person's run uses only its recorded starter's current research and owner permissions; manager or
+  unknown origins and missing authority do not borrow that person's automatic authority. Manual and held policy
+  leave the proposal open. Automatic failures retain their failed state and automatic decision facet. Bulk output
+  puts failed effects in `failed`, not in the successful decision ids.
+- REST, MCP and CLI keep one controller and settlement implementation. Input schemas expose decision/state
+  vocabularies and positive limits; Markdown includes the decision actor and any decide-by instant. The three new
+  schema snapshots are generated deliberately by `recordApprovalContracts`. Existing snapshots remain unchanged.
+
+Current master is `f232071fa7072d3f20034f6d10282f415a25abc8`. Its recorded AgentEngineSuite has SHA-256
+`27d8c2a8d5c94cc23357435a9495dbb65b0b7a2f21075e1a71f3eb3347fc80d5`; its approval rows omit creator.
+The four verbatim approval rows from the three S8 sections are retained in `m9/reference/approval-records.txt`
+(SHA-256 `4d7766ba50868f1191639ca5ad380f8b6f7ea5f023830e19e40b60cf31b71373`). An exact extraction comparison
+passes. Tests also retain the stronger original S0 comparisons, including every creator field. No frozen answer is
+rewritten and no response array is sorted in a normalizer. JSON objects compare members by name. The creator
+projection omits absent outer fields, matching `StoredCreator.column` and master; nested agent nulls remain
+significant. These representation rules apply to both twins and preserve every non-null creator field.
+
+The two source-effect replays call the actual owner service and compare complete approval-row projections.
+The scripted decide-before-wait replay exercises durable recovery and compares the decision output and approval
+row. Its `{"zz":1}` payload is not a valid production publication proposal: a separate test uses production
+StoredProposals/ApprovalSettlement and checks the accepted Q7 difference, `failed` with the immutable payload
+retained and no continuation applied. These are projection checks, not whole workflow/source/log-trigger credit;
+the corresponding whole-block ledger entries remain unchanged.
+
+Files for the implementation commit: automation model Engine, RunSteps, RunApprovals and ApprovalService;
+infrastructure ApprovalDecision/ApprovalCheckpoint and their suite, PostgresApprovalRepository; the existing
+automation-model EngineSuite halt fixture; surface
+ApprovalControllers, ApprovalOpening, ApprovalRunFacts, ApprovalSettlement, RunApprovalStore and RunWording;
+wire Approval/ApprovalOperations; server Composition/RunErrors, approval contracts/replays/capture/surface suites,
+the two run-approval twins and RunReadContract; SettingsContractSuite's merged additions ordering; the current-master
+reference extraction and new schema snapshots;
+ADR 0099 and the REST/MCP/CLI/configuration references. This ledger continuation belongs to its evidence commit.
+
+The new snapshots are `approval-query-schema.json`, `approval-bulk-schema.json` and
+`approval-page-schema.json`. Query and bulk snapshots expose the existing state/decision vocabulary and
+`minimum: 1` for limits; page includes creator variants and approval actor/deadline. They add three files;
+existing contract snapshots and frozen captures are unchanged.
+
+The §15 historical gaps concerning missing S7 integration are resolved by this continuation. The remaining
+boundaries are explicit:
+
+- No restored populated backup or eligible restored test database was supplied. The ≤100 ms live-density
+  read/decision target remains unproved. Listing materializes the ordered approval snapshot, and run facts read
+  the run-service listing; small scratch contracts establish correctness, not density or latency.
+- `Principal` still has Person, Local and Anonymous. Person-started automatic decisions use that starter's
+  current permissions. Unattended activation remains disabled pending the already planned Q5 system role.
+- S9/S10 own real workflow/goal/article continuations, S11 owns hint effects and article-plan consumers, and
+  S13 owns digest ticks/worklog, manager holds and unattended passes. This continuation does not move those
+  pre-existing assignments or award whole-block oracle credit.
+- No architecture edge, rule change or schema migration was needed. No new owner design decision is requested.
+  No push or local native build was performed; required CI and native evidence are not claimed for this head.
+
+During validation, the first focused run reported `values are not the same` for creator/proposal JSON:
+object-member order and absent outer creator fields differed from the in-memory encoding. The named projection
+above fixes that comparison without changing stored data or recorded answers. The six PostgreSQL authority/origin
+cases initially shared one test and reported `java.util.concurrent.TimeoutException: test timed out after 30 seconds`;
+each combination is now a separate test, with the original timeout retained. The comparison helper also briefly
+failed compilation with `[E007] Found: Vector[(String, Json)]; Required: (String, Json)`; its two `Json.obj` calls
+now expand the varargs correctly. `[E209] interpolation uses toString` in the parameterized test name was fixed
+by rendering the optional origin explicitly. The resulting long test name first produced
+`[E-FORMAT] server (test): a source is not formatted`; standalone scalafmt wrapped it and the full format check,
+including its failure canary, passed before the final test run. No enforcement suppression or test skip was introduced.
+
+The wider automation-model test compile found `[E029] Pattern Match Exhaustivity Warning` for `Halt.Wait` in
+EngineSuite's old scripted error renderer. Its explicit unexpected-halt branch now includes waiting; production
+and server renderers already handle waiting. The completed focused server and infrastructure checks remain valid;
+the remaining regression tasks were resumed after formatting that test-only correction.
+
+SettingsContractSuite then reported an additions-order mismatch: the conflict resolution put
+`histmersion.agents.watchdog.stall-grace-minutes` before the four approval settings, while the actual bundled
+catalogue declares approvals first. The expected additions list now preserves that actual order and both sets of
+keys. The original settings snapshot and product catalogue are unchanged.
+
+Final uncached `testOnly` evidence uses the configured test cluster on port 55473 and scratch databases ending
+`_test`. The latest successful result for every selected suite is **606 cases in 98 suites, zero failed and zero
+ignored**:
+
+| Check | Result |
+|---|---|
+| ApprovalServiceContract, both twins | 21 per twin, 42 total |
+| ApprovalEffectsContract with recorded-answer projections, both twins | 9 per twin, 18 total |
+| RunApprovalContract, both twins | 13 per twin, 26 total; restart/rejection, strict corrupt-payload failure, decide-before-wait, proposer attribution, cancellation/rollback/read race, dry writes, six authority/origin combinations and chronological bulk preview |
+| ApprovalSurfaceSuite | 4; actual REST/MCP, input refusals, registration and three new schema snapshots |
+| automation-infra/testOnly * | 60 in 10 suites, including the two ApprovalDecision codec cases |
+| automation-model/testOnly * | 180 in 31 suites |
+| automation-surface/testOnly * | 22 in 7 suites |
+| automation-config/testOnly * | 27 in 13 suites |
+| InMemoryStepSuite, PostgresStepSuite and related server regressions | 57 per step twin; AgentToolbox 7, AgentMcp 6, OpenApiContract 3, McpContract 2, RunErrors 1, RunCatalogue 6, JVM NativeRunCheck 1 and LogTablesDb 2; 142 total |
+| ApprovalCommandsSuite, RunCommandSuite | 2 and 5, 7 total |
+| SettingsContractSuite | 9 |
+| SavepointsSuite, PostgresSavepointsSuite, InMemorySharedTransactionSuite, PostgresSharedTransactionSuite | 5, 1, 18 and 19; 43 total |
+| architecture/testOnly * | 26 in 13 suites; its complete test classpath compiles |
+
+All selected production and test compilation passes, including architecture's test classpath. Compilation proof
+gates report kernel 150, jobs 213, data 329, automation 522, library 754 and research 1265 valid conditions.
+The final import audit inspects all 60 changed Scala files with zero package/import changes required. Scala CLI's
+direct compiler mode completes the audit without Bloop's unavailable outside-workspace cache. The full format
+check passes, including its negative syntax canary. No original snapshot or frozen answer is re-recorded.
+
+`sbt --server -batch -Dhistmersion.verify.fresh=true 'automation-verified/verify'` succeeds with all **522**
+conditions proved. The fresh Stainless report contains 484 `Valid` and 38 `Trivial`, with **zero cached** conditions;
+sbt's separate task-artifact cache percentage is not proof-cache evidence. No proof setting was changed.
+
+Implementation commit **`7dbb5570ca` — Connect atomic approvals to durable run recovery** contains the 39 files
+mapped above. Its complete staged diff from S7b passes gitleaks (283,221 bytes, no leaks), whitespace checks and
+the protected-path diff check. The evidence commit contains only this acceptance ledger, including the updated
+S8 summary row. Both commits are signed; the three earlier cherry-picks are signed as recorded above.
