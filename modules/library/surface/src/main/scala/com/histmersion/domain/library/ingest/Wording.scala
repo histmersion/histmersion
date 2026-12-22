@@ -1,8 +1,10 @@
-package com.histmersion.domain.library.ingest
+package com.histmersion
+package domain.library.ingest
 
-import com.histmersion.api.kernel.problem.Problem as WireProblem
-import com.histmersion.kernel.Newtype
-import com.histmersion.kernel.boundary.text.Show.shown
+import api.kernel.problem.Problem as WireProblem
+import kernel.Newtype
+import kernel.boundary.text.Show.shown
+
 import io.github.iltotore.iron.constraint.any.Pure
 
 object Wording:
@@ -38,6 +40,10 @@ object Wording:
       )
     case Ingest.Problem.OutsideCorpus =>
       entry(WireProblem.Case("OutsideCorpus"), Line.of("the path is not a file inside the server's corpus folder"))
+    case Ingest.Problem.Unrecoverable(job) =>
+      entry(WireProblem.Case("Unrecoverable"), Line.of(s"ingest job '${job.shown}' has no complete recovery context"))
+    case Ingest.Problem.WrongPrincipal =>
+      entry(WireProblem.Case("WrongPrincipal"), Line.of("the ingest was prepared by a different principal"))
 
   def original(problem: Originals.Problem): WireProblem = problem match
     case Originals.Problem.Missing(citekey) =>

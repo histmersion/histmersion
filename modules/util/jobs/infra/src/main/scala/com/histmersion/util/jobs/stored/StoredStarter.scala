@@ -1,10 +1,10 @@
 package com.histmersion
 package util.jobs.stored
 
-import domain.kernel.entity.Id
-import domain.kernel.principal.{Principal, User}
+import domain.kernel.principal.Principal
 import kernel.Newtype
 import kernel.boundary.json.NewtypeJson.given
+import util.database.stored.StoredPrincipal
 import util.jobs.RunJobs
 
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString, JsonReaderException}
@@ -15,7 +15,7 @@ import io.github.iltotore.iron.constraint.any.Pure
 import io.scalaland.chimney.dsl.*
 
 final private[jobs] case class StoredStarter(
-    principal: Option[StoredStarter.Identity],
+    principal: Option[StoredPrincipal],
     continuation: Option[StoredStarter.Continuation]
 ) derives KindlingsJsonValueCodec
 
@@ -48,31 +48,18 @@ private[jobs] object StoredStarter:
         .withFieldConst(_.offset, position)
         .transform
 
-  enum Identity derives KindlingsJsonValueCodec:
-    case Local, Anonymous
-    case Person(user: Id[User])
-
-    def principal: Principal = this match
-      case Local        => Principal.Local
-      case Anonymous    => Principal.Anonymous
-      case Person(user) => Principal.Person(user)
-
-  object Identity:
-    def of(principal: Principal): Identity = principal match
-      case Principal.Local        => Identity.Local
-      case Principal.Anonymous    => Identity.Anonymous
-      case Principal.Person(user) => Identity.Person(user)
-
   type Document = Document.T
   object Document extends Newtype[String, Pure]:
-    def of(principal: Principal): Document = carry(writeToString(StoredStarter(Some(Identity.of(principal)), None)))
+    def of(principal: Principal): Document = carry(
+      writeToString(StoredStarter(Some(StoredPrincipal.of(principal)), None))
+    )
 
     def detail(principal: Option[Principal], continuation: Option[RunJobs.Continuation]): Option[Document] =
       Option.when(principal.nonEmpty || continuation.nonEmpty)(
         carry(
           writeToString(
             StoredStarter(
-              principal.map(Identity.of),
+              principal.map(StoredPrincipal.of),
               continuation.map(frame =>
                 frame
                   .into[Continuation]

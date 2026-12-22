@@ -150,6 +150,38 @@ object RunFoldReplay extends Assertions:
       if dry == RunJobs.Dry.Yes then Vector(DataOracle.json("[1,2,3]")) else Vector.empty
     )
 
+  def delivery(runs: RunService, leases: LeaseService, journal: StepJournal, clock: LeaseServiceContract.Moving): Unit =
+    val (lease, run) = started(runs, leases, RunJobs.Dry.No)
+    val reads = AtomicInteger(0)
+    val delivered = AtomicInteger(0)
+    val after = (total: Int) =>
+      val saved = value(runs.found(run.row.id))
+      assertEquals(saved.row.observed.progress, Some(Text.progress(total)))
+      assertEquals(
+        saved.row.observed.continuation.map(_.output),
+        Some(RunJobs.Document.lift.carried(Text.output(total)))
+      )
+      if delivered.incrementAndGet() == 1 then Left(RunSteps.Halt.Pause(NonEmptyVector.one(Engine.Refused.Requested)))
+      else Right(())
+    def execute: Either[RunSteps.Halt, Int] = steps(run, lease, Engine.Control(), runs, leases, journal, clock)
+      .folded(Checkpoint.Name("ingest"), fold, Some(after))(input =>
+        val _ = reads.incrementAndGet()
+        Right(input)
+      ) { (before, _, read, _) =>
+        runs
+          .observed(lease, run.row.id)(_.modify(_.progress).setTo(Some(Text.progress(before + read))))
+          .map(_ => before + read)
+      }
+    assert(execute.isLeft)
+    assertEquals(reads.get(), 1)
+    assertEquals(value(journal.attempts(run.row.id)), Vector.empty)
+    assertEquals(execute, Right(6))
+    assertEquals(reads.get(), 3)
+    assertEquals(delivered.get(), 4)
+    assertEquals(execute, Right(6))
+    assertEquals(delivered.get(), 4)
+    assertEquals(value(journal.attempts(run.row.id)).map(_.checkpoint.name), Vector(Checkpoint.Name("ingest")))
+
   def rollback(runs: RunService, leases: LeaseService, journal: StepJournal, clock: LeaseServiceContract.Moving): Unit =
     val (lease, run) = started(runs, leases, RunJobs.Dry.No)
     val failure: Problems = NonEmptyVector.one(Engine.Refused.Interrupted)

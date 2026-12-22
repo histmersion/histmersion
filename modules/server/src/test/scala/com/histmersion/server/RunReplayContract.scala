@@ -41,6 +41,9 @@ abstract class RunReplayContract extends RunStepErrorsContract:
   test("a refused final checkpoint retains completed fold progress without repeating its reads"):
     withJournal(RunFoldReplay.checkpoint)
 
+  test("post-publication delivery resumes before another fold read and precedes its final checkpoint"):
+    withJournal(RunFoldReplay.delivery)
+
   private given Creator = Creator.unrecorded
   private def value[A](result: Either[Problems, A]): A = result.fold(problems => fail(problems.toString), identity)
   private def keys = Vector(

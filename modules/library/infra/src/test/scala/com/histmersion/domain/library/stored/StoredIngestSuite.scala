@@ -1,0 +1,51 @@
+package com.histmersion
+package domain.library.stored
+
+import domain.kernel.entity.Id
+import domain.kernel.principal.{Principal, User}
+import domain.library.Citekey
+import domain.library.ingest.{Converter, Ingest}
+import domain.library.sources.Source
+import util.jobs.Job
+import util.storage.Key
+
+import munit.FunSuite
+
+import java.util.UUID
+
+final class StoredIngestSuite extends FunSuite:
+  private def key: Citekey = Citekey("zqs_resume")
+  private def sha: Source.Sha256 = Source.Sha256("synthetic-digest")
+
+  test("legacy ingest details stay readable without inventing a recovery identity"):
+    val context = Ingest.Context(key, sha, None)
+    assertEquals(StoredIngest.read(StoredIngest.write(context)), Some(context))
+    assertEquals(
+      StoredIngest.read(Job.Detail("""{"citekey":"zqs_resume","sha256":"synthetic-digest"}""")),
+      Some(context)
+    )
+
+  test("recovery details round trip every identity, original, force and OCR quality"):
+    val person = Principal.Person(Id.of[User](UUID.fromString("00000000-0000-7000-8000-000000000001")))
+    for
+      principal <- Vector(Principal.Local, Principal.Anonymous, person)
+      force <- Ingest.Force.values.toVector
+      quality <- Converter.Quality.values.toVector
+    do
+      val context = Ingest.Context(
+        key,
+        sha,
+        Some(Ingest.Item(17)),
+        Some(Ingest.Resume(Key("synthetic.pdf"), force, quality, principal))
+      )
+      assertEquals(StoredIngest.read(StoredIngest.write(context)), Some(context))
+
+  test("partial recovery details refuse the whole record instead of falling back to legacy work"):
+    Vector(
+      Job.Detail("null"),
+      Job.Detail("""{"citekey":"zqs_resume","sha256":"synthetic-digest","resume":{}}"""),
+      Job.Detail(
+        """{"citekey":"zqs_resume","sha256":"synthetic-digest","resume":{"original":"synthetic.pdf","force":"Safe","quality":"Fast","principal":{"type":"Unknown"}}}"""
+      ),
+      Job.Detail("not JSON")
+    ).foreach(detail => assertEquals(StoredIngest.read(detail), None))

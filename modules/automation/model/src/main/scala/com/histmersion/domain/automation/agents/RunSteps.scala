@@ -129,7 +129,11 @@ final class RunSteps(
       }
     }
 
-  def folded[C^, S, K, R, A](name: Checkpoint.Name, fold: Fold[S, K, A])(
+  def folded[C^, S, K, R, A](
+      name: Checkpoint.Name,
+      fold: Fold[S, K, A],
+      after: Option[(S -> Either[Halt, Unit])^{C}] = None
+  )(
       fetch: (K -> Either[Problems, R])^{C}
   )(publish: (S, K, R, Writes) -> Either[Problems, S]): Either[Halt, A] =
     val seq = sequence.getAndUpdate(Checkpoint.Seq.after)
@@ -189,7 +193,10 @@ final class RunSteps(
         RunJobs.Continuation.Offset
           .remaining(progress.offset, fold.inputs)
           .toRight(Halt.Fail(NonEmptyVector.one(Refused.ContinuationInvalid(seq, name))))
-          .flatMap(inputs => foldRead(seq, name, fold, progress, inputs.toList, started)(fetch)(publish))
+          .flatMap(inputs =>
+            foldDelivered(progress, after)
+              .flatMap(_ => foldRead(seq, name, fold, progress, inputs.toList, started, after)(fetch)(publish))
+          )
     }
 
   def approval(
@@ -308,13 +315,28 @@ final class RunSteps(
       )
     }
 
+  private def foldDelivered[C^, S](
+      progress: Fold.Progress[S],
+      after: Option[(S -> Either[Halt, Unit])^{C}]
+  ): Either[Halt, Unit] =
+    if progress.expected.isEmpty then Right(())
+    else
+      try
+        leases
+          .fenced(lease)(continuing)
+          .left
+          .map(Halt.Fail(_))
+          .flatMap(_ => after.fold[Either[Halt, Unit]](Right(()))(_(progress.value)))
+      catch case NonFatal(failure) => Left(Halt.Fail(errors.unexpected(failure)))
+
   @tailrec private def foldRead[C^, S, K, R, A](
       seq: Checkpoint.Seq,
       name: Checkpoint.Name,
       fold: Fold[S, K, A],
       progress: Fold.Progress[S],
       pending: List[K],
-      started: RunJobs.Stamp
+      started: RunJobs.Stamp,
+      after: Option[(S -> Either[Halt, Unit])^{C}]
   )(fetch: (K -> Either[Problems, R])^{C})(
       publish: (S, K, R, Writes) -> Either[Problems, S]
   ): Either[Halt, A] =
@@ -375,7 +397,9 @@ final class RunSteps(
               case Right(Fold.Published.Completed(value)) => Right(value)
               case Right(Fold.Published.More(next))       =>
                 control.beat(RunJobs.Stamp.now(clock))
-                foldRead(seq, name, fold, next, tail, started)(fetch)(publish)
+                foldDelivered(next, after) match
+                  case Left(halt) => Left(halt)
+                  case Right(_)   => foldRead(seq, name, fold, next, tail, started, after)(fetch)(publish)
 
   private def foldFinished[S, K, A](
       seq: Checkpoint.Seq,
