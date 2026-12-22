@@ -106,6 +106,14 @@ object Ban:
       entryPointsExempt = false
     ),
     Ban(
+      Rule.Carrier,
+      List("java.lang.ScopedValue", "java.lang.InheritableThreadLocal"),
+      List("java.lang.ScopedValue.", "java.lang.InheritableThreadLocal."),
+      "carries a binding into other threads: a shared transaction is carried by util.database.Ambient's ThreadLocal, which no fork inherits (ADR 0073)",
+      nowhere,
+      entryPointsExempt = false
+    ),
+    Ban(
       Rule.FileSystem,
       List(
         "java.io.File",

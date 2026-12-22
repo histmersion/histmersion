@@ -53,6 +53,7 @@ final class ExpansionSuite extends munit.FunSuite:
     Example("out", "println(\"value\")", Set(Rule.Out)),
     Example("sleep", "Thread.sleep(1)", Set(Rule.Sleep, Rule.Thread)),
     Example("thread", "new Thread()", Set(Rule.Thread)),
+    Example("carrier", "ScopedValue.newInstance[String]()", Set(Rule.Carrier)),
     Example("file", "{ import java.nio.file.Paths; Paths.get(\"value\") }", Set(Rule.FileSystem)),
     Example("process", "new ProcessBuilder(\"value\")", Set(Rule.Process)),
     Example("network", "{ import java.net.Socket; new Socket() }", Set(Rule.Network)),

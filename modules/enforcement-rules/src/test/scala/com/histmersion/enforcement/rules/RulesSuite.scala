@@ -356,6 +356,29 @@ final class RulesSuite extends munit.FunSuite:
       file("package com.histmersion.util.runtime.x\n\nobject A:\n  def t(): Unit = new Thread().start()\n")
     )
 
+  test("E-CARRIER: a binding that crosses threads, everywhere"):
+    refuses(
+      Rule.Carrier,
+      infra,
+      file(header + "object A:\n  def t(): Boolean = ScopedValue.newInstance[String]().isBound\n")
+    )
+    refuses(
+      Rule.Carrier,
+      runtime,
+      file(
+        "package com.histmersion.util.runtime.x\n\nobject A:\n  def t(): Unit = new InheritableThreadLocal[String]()\n"
+      )
+    )
+    refuses(
+      Rule.Carrier,
+      infra,
+      Map("src/test/scala/A.scala" -> (header + "object A:\n  def t(): Unit = new InheritableThreadLocal[String]()\n"))
+    )
+    admits(
+      runtime,
+      file("package com.histmersion.util.runtime.x\n\nobject A:\n  def t(): Unit = new ThreadLocal[String]()\n")
+    )
+
   test("E-SLEEP: sleeping"):
     refuses(
       Rule.Sleep,
