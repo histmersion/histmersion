@@ -1,15 +1,24 @@
 package com.histmersion
 package server
 
-import api.automation.agents.RunOperations
+import api.automation.agents.{RunInfo, RunOperations}
 import api.kernel.operation.{Command, Surface}
 import kernel.boundary.text.Show.shown
+import operations.registry.ToolInput
 
+import hearth.kindlings.tapirschemaderivation.KindlingsSchema
 import munit.FunSuite
 
 import java.nio.charset.StandardCharsets.UTF_8
 
 final class RunCatalogueSuite extends FunSuite:
+  test("the typed list query schema matches its generated contract snapshot"):
+    val actual = ToolInput.of(summon[KindlingsSchema[RunInfo.ListQuery]].schema).shown
+    val stream = getClass.getResourceAsStream("/contract/run-list-schema.json")
+    val expected = try String(stream.readAllBytes(), UTF_8)
+    finally stream.close()
+    assertNoDiff(actual + "\n", expected)
+
   test("the run operation paths, permissions and offered surfaces match the contract snapshot"):
     val lines = RunOperations.operations.map { entry =>
       val operation = RunOperations.operation(entry.declared)

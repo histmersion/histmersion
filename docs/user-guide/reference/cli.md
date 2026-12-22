@@ -26,6 +26,11 @@ and the configured default budgets become part of the durable run. Resume may re
 the original parameters, caller and dry-run mode. Reads require `research.read`; start and controls require
 `research.write`. The historical generated `master` table below describes the earlier syntax.
 The list's `--status` accepts comma-separated alternatives and refuses an unknown state.
+`agent runs` also accepts repeated `--status`, `--pipeline`, `--manager`, `--model`, `--provider` and `--origin`,
+plus `--goal`, `--since`, `--until`, `--subject`, `--limit`, `--before` and `--upTo`.
+Dates use UTC; `--until 2026-12-20` includes that day, and relative bounds such as `--since 7d` use the server clock.
+Lists are bounded by the shared search/page settings, include counts under the other filters, and print the next
+older cursor. `--json` returns `{runs,page}` with that metadata in the body.
 
 S9 declares `merge apply <bundle> --plan <hash>`, with planning's `--resolutions`, repeated
 `--resolve` and `--editions` selections, confirmation, `--json` and bounded job following.

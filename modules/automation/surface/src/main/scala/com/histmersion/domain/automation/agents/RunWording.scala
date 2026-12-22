@@ -17,6 +17,14 @@ object RunWording:
     Problem(Problem.Group("run"), name, Problem.Text.lift.carried(Line.of(text)))
 
   def request(problem: RunControllers.Refused): Problem = problem match
+    case RunControllers.Refused.UnknownOrigin(origin) =>
+      entry(Problem.Case("UnknownOrigin"), s"unknown run origin '${origin.shown}'")
+    case RunControllers.Refused.UnreadableTime(value) =>
+      entry(
+        Problem.Case("UnreadableTime"),
+        s"unreadable time '${value.shown}'; use an ISO date, instant, or a duration such as 7d, 12h or 30m"
+      )
+    case RunControllers.Refused.InvertedTime => entry(Problem.Case("InvertedTime"), "since must be earlier than until")
     case RunControllers.Refused.UnknownStatus(status) =>
       entry(Problem.Case("UnknownStatus"), s"unknown run status '${status.shown}'")
     case RunControllers.Refused.Unavailable =>
@@ -27,6 +35,12 @@ object RunWording:
     case RunControllers.Refused.Budget     => entry(Problem.Case("Budget"), "run budgets must be non-negative")
     case RunControllers.Refused.Comparison =>
       entry(Problem.Case("Comparison"), "compare at least two distinct runs of the same pipeline on the same target")
+
+  def read(problem: RunRead.Refused): Problem = problem match
+    case RunRead.Refused.MissingCursor(id) =>
+      entry(Problem.Case("MissingCursor"), s"run cursor ${id.shown} was not found")
+    case RunRead.Refused.UnknownPipeline(pipeline) =>
+      entry(Problem.Case("UnknownPipeline"), s"unknown run pipeline '${pipeline.shown}'")
 
   def engine(problem: Engine.Refused): Problem = problem match
     case Engine.Refused.UnknownPipeline(pipeline) =>

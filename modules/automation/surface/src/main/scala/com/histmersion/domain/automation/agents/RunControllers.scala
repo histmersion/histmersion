@@ -6,16 +6,26 @@ import api.automation.models.ProbeInfo
 import domain.automation.models.{Budgets, ModelRef}
 import domain.kernel.creator.Creator
 import domain.kernel.entity.Id
+import domain.kernel.paging.Paging
 import domain.kernel.principal.Principal
 import domain.kernel.problem.{Outcome, Problem, Problems}
+import kernel.Newtype
+import kernel.boundary.text.Show.shown
 import operations.registry.RequestedCreator
 import util.jobs.RunJobs
 import util.nonempty.NonEmptyVector
 import util.runtime.Live
 
 import hearth.kindlings.optics.syntax.*
+import io.github.iltotore.iron.constraint.any.Pure
 import io.scalaland.chimney.Transformer
 import io.scalaland.chimney.dsl.*
+
+import java.time.{Clock, Instant, LocalDate, ZoneOffset}
+import java.time.temporal.ChronoUnit
+import java.util.Locale
+
+import scala.util.Try
 
 final class RunControllers(
     runs: RunService,
@@ -23,7 +33,9 @@ final class RunControllers(
     engine: Engine,
     supervisor: RunSupervisor,
     budgets: RunControllers.Defaults,
-    limits: Live[Scratch.Limits]
+    limits: Live[Scratch.Limits],
+    reading: Live[RunRead.Settings],
+    clock: Clock
 ):
   def start(asked: RunInfo.Start, starter: Principal)(using Creator): Either[Problems, RunInfo] =
     for
@@ -81,23 +93,22 @@ final class RunControllers(
       pipeline: Option[RunInfo.Pipeline],
       goal: Option[RunInfo.Goal]
   ): Either[Problems, Vector[RunInfo]] =
-    val states = status.toVector.flatMap(RunInfo.Status.alternatives)
-    val unknown = states.find(value => RunState.parsed(RunState.Wire.lift.carried(value)).isEmpty)
-    unknown match
-      case Some(value) => Left(NonEmptyVector.one(RunControllers.Refused.UnknownStatus(value)))
-      case None        =>
-        runs.listed.flatMap { records =>
-          val matching = records.filter(record =>
-            (states.isEmpty || states.exists(value => RunJobs.Status.lift.carried(value) == record.row.status)) &&
-              pipeline.forall(value => RunJobs.Pipeline.lift.carried(value) == record.row.pipeline) &&
-              goal.forall(value => record.row.specification.goal.contains(RunJobs.Goal.lift.carried(value)))
-          )
-          journal
-            .summaries(matching.map(_.row.id))
-            .map(summaries =>
-              matching.map(record => RunControllers.wire(record, summaries.getOrElse(record.row.id, StepSummary.empty)))
-            )
-        }
+    listed(
+      RunInfo.ListQuery.empty
+        .modify(_.status)
+        .setTo(status.map(Vector(_)))
+        .modify(_.pipeline)
+        .setTo(pipeline.map(Vector(_)))
+        .modify(_.goal)
+        .setTo(goal)
+    ).map(_.runs)
+
+  def listed(asked: RunInfo.ListQuery): Either[Problems, RunInfo.Listed] =
+    RunControllers
+      .query(asked, clock.instant())
+      .flatMap(query =>
+        RunRead(runs, journal).listed(query, reading.current, engine.pipelines).map(RunControllers.page)
+      )
 
   def show(id: RunInfo.Id): Either[Problems, RunInfo.Detail] =
     for
@@ -122,16 +133,25 @@ final class RunControllers(
         (),
         NonEmptyVector.one(RunControllers.Refused.Comparison)
       )
-    yield RunInfo.StatusReply(details)
+    yield RunInfo.StatusReply(details, None)
 
   def status(asked: RunInfo.StatusQuery): Either[Problems, RunInfo.StatusReply] =
     if asked.compare.nonEmpty then compare(asked.compare)
     else
       asked.id match
-        case Some(id) => show(id).map(value => RunInfo.StatusReply(Vector(value)))
+        case Some(id) => show(id).map(value => RunInfo.StatusReply(Vector(value), None))
         case None     =>
-          list(asked.status, asked.pipeline, asked.goal).map(values =>
-            RunInfo.StatusReply(values.map(value => RunInfo.Detail(value, Vector.empty)))
+          listed(
+            asked.filter
+              .getOrElse(RunInfo.ListQuery.empty)
+              .modify(_.status)
+              .using(current => asked.status.map(Vector(_)).orElse(current))
+              .modify(_.pipeline)
+              .using(current => asked.pipeline.map(Vector(_)).orElse(current))
+              .modify(_.goal)
+              .using(current => asked.goal.orElse(current))
+          ).map(values =>
+            RunInfo.StatusReply(values.runs.map(value => RunInfo.Detail(value, Vector.empty)), Some(values.page))
           )
 
   def control(id: RunInfo.Id, action: Engine.Action, asked: RunInfo.Resume)(using Creator): Either[Problems, RunInfo] =
@@ -161,6 +181,108 @@ final class RunControllers(
       .map(summaries => RunControllers.wire(record, summaries.getOrElse(record.row.id, StepSummary.empty)))
 
 object RunControllers:
+  private enum Matching derives CanEqual:
+    case Folded, Exact
+  private enum Side derives CanEqual:
+    case Start, End
+  private object Moment extends Newtype[Instant, Pure]:
+    private[RunControllers] def of(instant: Instant): T = carry(instant)
+  private object Words extends Newtype[String, Pure]:
+    private[RunControllers] def parts[A](values: Option[Vector[A]], matching: Matching)(using
+        target: Newtype.Lift[A, String, Pure]
+    ): Vector[A] =
+      values.toVector.flatten
+        .flatMap(value =>
+          unwrap(lift.carried(value))
+            .split(',')
+            .toVector
+            .map(_.trim)
+            .filter(_.nonEmpty)
+            .map(part =>
+              target.carried(carry(if matching == Matching.Folded then part.toLowerCase(Locale.ROOT) else part))
+            )
+        )
+        .distinct
+    private[RunControllers] def trimmed[A](value: Option[A])(using target: Newtype.Lift[A, String, Pure]): Option[A] =
+      value.flatMap(value =>
+        Option.when(unwrap(lift.carried(value)).trim.nonEmpty)(target.carried(carry(unwrap(lift.carried(value)).trim)))
+      )
+
+  private def bound(
+      value: Option[RunInfo.TimeBound],
+      side: Side,
+      now: Instant
+  ): Either[Problems, Option[RunJobs.Stamp]] =
+    Words.trimmed(value) match
+      case None        => Right(None)
+      case Some(value) =>
+        val raw = value.shown.trim
+        val relative = "([0-9]+)([dhm])".r
+        val parsed = raw.toLowerCase(Locale.ROOT) match
+          case relative(number: String, unit: String) =>
+            Try(
+              now.minus(
+                number.toLong,
+                unit match
+                  case "d" => ChronoUnit.DAYS
+                  case "h" => ChronoUnit.HOURS
+                  case _   => ChronoUnit.MINUTES
+              )
+            ).toOption
+          case _ =>
+            Try(Instant.parse(raw)).toOption.orElse(Try {
+              val date = LocalDate.parse(raw)
+              (if side == Side.End then date.plusDays(1) else date).atStartOfDay(ZoneOffset.UTC).toInstant
+            }.toOption)
+        parsed
+          .map(at => Some(RunJobs.Stamp.lift.carried(Moment.of(at))))
+          .toRight(NonEmptyVector.one(Refused.UnreadableTime(value)))
+
+  private def query(asked: RunInfo.ListQuery, now: Instant): Either[Problems, RunRead.Query] =
+    val states = Words.parts(asked.status, Matching.Folded)
+    val origins = Words.parts(asked.origin, Matching.Folded)
+    for
+      _ <- states
+        .find(value => RunState.parsed(RunState.Wire.lift.carried(value)).isEmpty)
+        .fold[Either[Problems, Unit]](Right(()))(value => Left(NonEmptyVector.one(Refused.UnknownStatus(value))))
+      _ <- origins
+        .find(value => RunJobs.Origin.mode(Some(RunJobs.Origin.lift.carried(value))) == RunJobs.Origin.Mode.Unknown)
+        .fold[Either[Problems, Unit]](Right(()))(value => Left(NonEmptyVector.one(Refused.UnknownOrigin(value))))
+      since <- bound(asked.since, Side.Start, now)
+      until <- bound(asked.until, Side.End, now)
+      _ <- Either.cond(
+        since.zip(until).forall((start, end) => Ordering[RunJobs.Stamp].lt(start, end)),
+        (),
+        NonEmptyVector.one(Refused.InvertedTime)
+      )
+    yield RunRead.Query(
+      states.flatMap(value => RunState.parsed(RunState.Wire.lift.carried(value))).toSet,
+      Words.parts(asked.pipeline, Matching.Folded).map(RunJobs.Pipeline.lift.carried(_)).toSet,
+      Words.parts(asked.manager, Matching.Exact).map(RunJobs.Manager.lift.carried(_)).toSet,
+      Words.trimmed(asked.goal).map(RunJobs.Goal.lift.carried(_)),
+      Words.parts(asked.model, Matching.Exact).map(ModelRef.Wire.lift.carried(_)).toSet,
+      Words.parts(asked.provider, Matching.Folded).map(ModelRef.Provider.lift.carried(_)).toSet,
+      origins.map(RunJobs.Origin.lift.carried(_)).toSet,
+      since = since,
+      until = until,
+      Words.trimmed(asked.subject).map(RunRead.Subject.lift.carried(_)),
+      asked.limit.map(Paging.Asked.lift.carried(_)),
+      before = asked.before.map(Id.lift[RunJobs.Row].carried(_)),
+      upTo = asked.upTo.map(Id.lift[RunJobs.Row].carried(_))
+    )
+
+  private given Transformer[RunRead.StateCount, RunInfo.StateCount] = value =>
+    value
+      .into[RunInfo.StateCount]
+      .withFieldComputed(_.status, value => RunInfo.Status.lift.carried(value.state.wire))
+      .transform
+
+  private def page(value: RunRead.Page): RunInfo.Listed = value
+    .into[RunInfo.Listed]
+    .withFieldComputed(_.runs, _.entries.map(entry => wire(entry.record, entry.summary)))
+    .withFieldComputed(_.page, _.transformInto[RunInfo.Paging])
+    .transform
+
   private given Transformer[Id[RunJobs.Row], RunInfo.Id] = value => RunInfo.Id.lift.carried(value)
   private given Transformer[RunJobs.Stamp, RunInfo.At] = value => RunInfo.At.lift.carried(value)
   private given Transformer[RunJobs.Entries, RunInfo.Document] = value => RunInfo.Document.lift.carried(value)
@@ -173,9 +295,12 @@ object RunControllers:
   enum Refused extends Problem derives CanEqual:
     case Unavailable, Budget, Comparison
     case UnknownStatus(status: RunInfo.Status)
+    case UnknownOrigin(origin: RunInfo.Origin)
+    case UnreadableTime(value: RunInfo.TimeBound)
+    case InvertedTime
     def outcome: Outcome = this match
-      case Unavailable                            => Outcome.Unavailable
-      case Budget | Comparison | UnknownStatus(_) => Outcome.Usage
+      case Unavailable => Outcome.Unavailable
+      case Budget | Comparison | UnknownStatus(_) | UnknownOrigin(_) | UnreadableTime(_) | InvertedTime => Outcome.Usage
 
   private def budget(usd: Option[RunInfo.BudgetUsd], tokens: Option[RunInfo.BudgetTokens]): Either[Problems, Unit] =
     Either.cond(

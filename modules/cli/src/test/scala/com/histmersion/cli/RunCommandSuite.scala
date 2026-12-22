@@ -45,6 +45,8 @@ final class RunCommandSuite extends FunSuite:
           Transport.Answer(
             200,
             if path == "api/commands" then listing
+            else if path == "api/agents/runs" && request.method == Command.Method.Get then
+              s"""{"runs":[${run("queued")}],"page":{"total":1,"next":null,"states":[],"facets":[]}}"""
             else if path.endsWith("/status") then run(finished)
             else if path.endsWith("/resume") then run("queued")
             else if path.endsWith("/pause") then run("paused")
@@ -109,3 +111,31 @@ final class RunCommandSuite extends FunSuite:
     val asked = readFromString[RunInfo.Resume](rig.requests.last.body.getOrElse(fail("no body")))
     assertEquals(asked.budgetTokens, Some(RunInfo.BudgetTokens(8000L)))
     assertEquals(rig.requests.last.url.path.mkString("/"), s"api/agents/runs/$id/resume")
+
+  test("runs accepts repeated filters and renders the shared bounded page with counts"):
+    val rig = Rig("done")
+    assertEquals(
+      rig.invoke(
+        "agent",
+        "runs",
+        "--status",
+        "queued",
+        "--status",
+        "done",
+        "--pipeline",
+        "scripted",
+        "--since",
+        "7d",
+        "--limit",
+        "3"
+      ),
+      Exit.Done,
+      rig.problems.toString
+    )
+    val url = rig.requests.last.url.toString
+    assert(url.contains("status=queued"), url)
+    assert(url.contains("status=done"), url)
+    assert(url.contains("since=7d"), url)
+    assert(rig.lines.exists(_.contains("1 of 1 run(s)")), rig.lines.toString)
+    val bare = Rig("done")
+    assertEquals(bare.invoke("agent", "runs"), Exit.Done, bare.problems.toString)

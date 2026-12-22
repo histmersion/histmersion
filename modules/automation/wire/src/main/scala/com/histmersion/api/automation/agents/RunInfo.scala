@@ -10,12 +10,13 @@ import kernel.boundary.json.WireConfig.given
 import kernel.boundary.text.Show.shown
 
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
+import hearth.kindlings.jsoniterderivation.annotations.named
 import hearth.kindlings.tapirschemaderivation.KindlingsSchema
 import io.github.iltotore.iron.constraint.any.Pure
 import sttp.tapir.Schema.annotations.encodedName
 
 import java.time.Instant
-import java.util.UUID
+import java.util.{Locale, UUID}
 
 final case class RunInfo(
     id: RunInfo.Id,
@@ -102,6 +103,43 @@ object RunInfo:
   type Latency = Latency.T
   object Latency extends Newtype[Int, Pure]
 
+  type Provider = Provider.T
+  object Provider extends Newtype[String, Pure]
+  type TimeBound = TimeBound.T
+  object TimeBound extends Newtype[String, Pure]
+  type Subject = Subject.T
+  object Subject extends Newtype[String, Pure]
+  type Count = Count.T
+  object Count extends Newtype[Int, Pure]
+  type Value = Value.T
+  object Value extends Newtype[String, Pure]
+
+  enum Dimension derives CanEqual, KindlingsJsonValueCodec, KindlingsSchema:
+    @named("pipeline") case Pipeline
+    @named("origin") case Origin
+    @named("manager") case Manager
+    @named("model") case Model
+    @named("provider") case Provider
+
+  @encodedName("RunStateCount")
+  final case class StateCount(status: Status, count: Count) derives KindlingsJsonValueCodec, KindlingsSchema
+
+  @encodedName("RunFacetValue")
+  final case class ValueCount(value: Value, count: Count) derives KindlingsJsonValueCodec, KindlingsSchema
+
+  @encodedName("RunFacet")
+  final case class Facet(dimension: Dimension, values: Vector[ValueCount])
+      derives KindlingsJsonValueCodec,
+        KindlingsSchema
+
+  @encodedName("RunPaging")
+  final case class Paging(total: Count, next: Option[Id], states: Vector[StateCount], facets: Vector[Facet])
+      derives KindlingsJsonValueCodec,
+        KindlingsSchema
+
+  @encodedName("RunListing")
+  final case class Listed(runs: Vector[RunInfo], page: Paging) derives KindlingsJsonValueCodec, KindlingsSchema
+
   @encodedName("RunContext")
   final case class Context(
       version: Option[Version],
@@ -168,10 +206,47 @@ object RunInfo:
   final case class Detail(run: RunInfo, steps: Vector[Step]) derives KindlingsJsonValueCodec, KindlingsSchema
 
   @encodedName("RunStatusReply")
-  final case class StatusReply(runs: Vector[Detail]) derives KindlingsJsonValueCodec, KindlingsSchema
+  final case class StatusReply(runs: Vector[Detail], page: Option[Paging])
+      derives KindlingsJsonValueCodec,
+        KindlingsSchema
 
   object Asked:
     import kernel.boundary.json.WireConfig.Strict.given
+
+    @encodedName("RunListQuery")
+    final case class ListQuery(
+        status: Option[Vector[Status]],
+        pipeline: Option[Vector[Pipeline]],
+        manager: Option[Vector[Manager]],
+        goal: Option[Goal],
+        model: Option[Vector[Model]],
+        provider: Option[Vector[Provider]],
+        origin: Option[Vector[Origin]],
+        since: Option[TimeBound],
+        until: Option[TimeBound],
+        subject: Option[Subject],
+        limit: Option[Count],
+        before: Option[Id],
+        upTo: Option[Id]
+    ) derives KindlingsJsonValueCodec,
+          KindlingsSchema
+
+    object ListQuery:
+      def empty: ListQuery = ListQuery(
+        status = None,
+        pipeline = None,
+        manager = None,
+        goal = None,
+        model = None,
+        provider = None,
+        origin = None,
+        since = None,
+        until = None,
+        subject = None,
+        limit = None,
+        before = None,
+        upTo = None
+      )
 
     @encodedName("RunStart")
     final case class Start(
@@ -201,11 +276,12 @@ object RunInfo:
         compare: Vector[Id],
         status: Option[Status],
         pipeline: Option[Pipeline],
-        goal: Option[Goal]
+        goal: Option[Goal],
+        filter: Option[ListQuery]
     ) derives KindlingsJsonValueCodec,
           KindlingsSchema
 
-  export Asked.{Resume, Start, StatusQuery}
+  export Asked.{ListQuery, Resume, Start, StatusQuery}
 
   def markdown(run: RunInfo): Markdown = Markdown.lines(
     Vector(
@@ -223,6 +299,16 @@ object RunInfo:
         runs.map(run => s"- `${run.id.shown}` ${run.pipeline.shown} ${run.target.shown}: ${run.status.shown}")
       )
 
+  def listed(answer: Listed): Markdown = Markdown.lines(
+    Vector(s"### ${answer.runs.size.toString} of ${answer.page.total.shown} run(s)", listed(answer.runs).shown) ++
+      answer.page.states.map(value => s"- ${value.status.shown}: ${value.count.shown}") ++
+      answer.page.facets.flatMap(facet =>
+        Vector(s"### By ${facet.dimension.toString.toLowerCase(Locale.ROOT)}") ++
+          facet.values.map(value => s"- ${value.value.shown}: ${value.count.shown}")
+      ) ++
+      answer.page.next.map(value => s"_More: before=${value.shown}_")
+  )
+
   def detail(detail: Detail): Markdown = Markdown.lines(
     Vector(markdown(detail.run).shown) ++ detail.steps.flatMap(step =>
       Vector(
@@ -237,5 +323,8 @@ object RunInfo:
   )
 
   def status(reply: StatusReply): Markdown =
-    if reply.runs.isEmpty then listed(Vector.empty)
-    else Markdown.lines(reply.runs.map(value => detail(value).shown))
+    reply.page match
+      case Some(page) => listed(Listed(reply.runs.map(_.run), page))
+      case None       =>
+        if reply.runs.isEmpty then listed(Vector.empty)
+        else Markdown.lines(reply.runs.map(value => detail(value).shown))
