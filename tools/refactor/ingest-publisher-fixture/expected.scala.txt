@@ -1,0 +1,17 @@
+package com.histmersion
+package domain.library.ingest
+
+trait Queue:
+  def publisher: Queue.Publication
+
+class Worker(publication: Option[ConversionService]):
+  def publisher: Queue.Publication = queue.publisher
+  def publish(value: Prepared): Job = publisher.publish(value)
+  def converted: Option[ConversionService] = publication
+  def check: Job = first.publisher.publish(value)
+  def candidates: Report = sweep.publication.publish(value)
+  def label: String = "publication"
+
+package unrelated:
+  trait Queue:
+    def publication: Queue.Publication
