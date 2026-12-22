@@ -127,3 +127,4 @@ has nothing left to govern. Year arithmetic in 0010 is sharpened by D5: historic
 | [0087](0087-retain-validation-retries-across-run-resume.md) | Retain validation retries across run resume |
 | [0088](0088-retain-system-prompt-hashes-on-durable-attempts.md) | Retain system prompt hashes on durable attempts |
 | [0089](0089-align-run-pause-and-retry-continuation-with-master.md) | Align run pause and retry continuation with master |
+| [0090](0090-retain-complete-structured-step-errors.md) | Retain complete structured step errors |

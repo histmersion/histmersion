@@ -23,7 +23,8 @@ import domain.kernel.creator.Creator
 import domain.kernel.entity.IdSource
 import domain.kernel.principal.Principal
 import domain.kernel.problem.Problems
-import kernel.Secret
+import kernel.{Newtype, Secret}
+import kernel.boundary.json.NewtypeJson.given
 import kernel.boundary.text.Show.shown
 import operations.grant.{Authorizer, Grant}
 import util.database.SharedMemory
@@ -31,6 +32,8 @@ import util.jobs.RunJobs
 import util.nonempty.NonEmptyVector
 import util.runtime.Live
 
+import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString, JsonReaderException}
+import io.github.iltotore.iron.constraint.any.Pure
 import munit.FunSuite
 
 import java.time.{Clock, Duration, Instant, ZoneOffset}
@@ -41,7 +44,14 @@ import scala.caps.CapSet
 final class RunModelsSuite extends FunSuite:
   private def stepErrors: RunSteps.Errors = new RunSteps.Errors:
     def failed(problems: Problems): StepAttempt.Error = StepAttempt.Error("the code step failed")
+    def entries(problems: Problems): RunJobs.Entries =
+      RunJobs.Entries("\"the code step failed\"")
     def unexpected(failure: Throwable): Problems = NonEmptyVector.one(Engine.Refused.Interrupted)
+  private def failureDocuments: StepJournal.Failures = new StepJournal.Failures:
+    def written(error: StepAttempt.Error): RunJobs.Entries = RunModelsSuite.Encoded.entries(writeToString(error))
+    def read(document: RunJobs.Entries): Option[StepAttempt.Error] =
+      try Some(readFromString[StepAttempt.Error](document.shown))
+      catch case _: JsonReaderException => None
   private given Creator = Creator.unrecorded
   private val clock = Clock.fixed(Instant.parse("2026-12-20T12:00:00Z"), ZoneOffset.UTC)
   private def value[A](result: Either[Problems, A]): A = result.fold(problems => fail(problems.toString), identity)
@@ -107,7 +117,7 @@ final class RunModelsSuite extends FunSuite:
       )
     )
     val running = value(runs.transition(lease, queued.row.id, expected = RunState.Queued, to = RunState.Running))
-    val journal = StepJournal.InMemory(memory.cell(Vector.empty), runs)
+    val journal = StepJournal.InMemory(memory.cell(Vector.empty), runs, failures = failureDocuments)
     val asked = memory.cell(Vector.empty[ModelTurn.Request])
     val clients = new ModelClients:
       def client(model: ModelRef): Either[Problems, ModelClient] = Right(new ModelClient:
@@ -235,6 +245,8 @@ final class RunModelsSuite extends FunSuite:
     )
     val errors = new RunErrors:
       def failed(problems: Problems): StepAttempt.Error = StepAttempt.Error("the code step failed")
+      def entries(problems: Problems): RunJobs.Entries =
+        RunJobs.Entries("\"the code step failed\"")
       def unexpected(failure: Throwable): Problems = throw failure
       def interrupted: RunJobs.Entries =
         RunJobs.Entries("""[{"group":"Run","case":"Interrupted","data":{},"text":"interrupted by a restart"}]""")
@@ -256,3 +268,7 @@ final class RunModelsSuite extends FunSuite:
     assertEquals(value(engine.execute(lease, running.row.id)).state, RunState.Done)
     assertEquals(asked.get().size, 2)
     assertEquals(value(journal.attempts(running.row.id)), attempts)
+
+object RunModelsSuite:
+  private object Encoded extends Newtype[String, Pure]:
+    def entries(text: String): RunJobs.Entries = RunJobs.Entries.lift.carried(carry(text))

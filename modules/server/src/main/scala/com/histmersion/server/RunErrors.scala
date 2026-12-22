@@ -21,6 +21,8 @@ import scribe.Logger
 import java.util.Locale
 
 final class RunErrors(answers: Answers, ids: IdSource) extends Encoding:
+  def entries(problems: Problems): RunJobs.Entries = halted(RunSteps.Halt.Fail(problems))
+
   def failed(problems: Problems): StepAttempt.Error =
     StepAttempt.Error.lift.carried(
       RunErrors.Words.of(problems.toVector.map(problem => answers.wire(problem).text.shown).mkString("; "))

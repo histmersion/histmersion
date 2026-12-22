@@ -11,6 +11,24 @@ import io.github.iltotore.iron.constraint.any.Pure
 import java.util.Locale
 
 object RunWording:
+  def attempt(problem: StepJournal.Refused): Problem = problem match
+    case StepJournal.Refused.NotRunning(run) =>
+      entry(Problem.Case("NotRunning"), s"run ${run.shown} is not running")
+    case StepJournal.Refused.Concurrent(run, seq) =>
+      entry(Problem.Case("Concurrent"), s"checkpoint ${seq.shown} of run ${run.shown} has already advanced")
+    case StepJournal.Refused.Unfinished(run, seq) =>
+      entry(Problem.Case("Unfinished"), s"checkpoint ${seq.shown} of run ${run.shown} must finish before publication")
+    case StepJournal.Refused.RepeatedMessage(run, seq) =>
+      entry(
+        Problem.Case("RepeatedMessage"),
+        s"checkpoint ${seq.shown} of run ${run.shown} repeats a trace message number"
+      )
+    case StepJournal.Refused.MalformedError(run, seq) =>
+      entry(
+        Problem.Case("MalformedError"),
+        s"the error for checkpoint ${seq.shown} of run ${run.shown} is not an entry document"
+      )
+
   def checkpoint(problem: RunSteps.Refused): Problem = problem match
     case RunSteps.Refused.Reordered(seq, recorded, asked) =>
       entry(Problem.Case("Reordered"), s"checkpoint ${seq.shown} is '${recorded.shown}', not '${asked.shown}'")

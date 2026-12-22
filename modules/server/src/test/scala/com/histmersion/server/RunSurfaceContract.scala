@@ -268,6 +268,16 @@ abstract class RunSurfaceContract extends RunControlContract:
       assertEquals(detail.steps.map(_.attempt), Vector(RunInfo.Attempt(1), RunInfo.Attempt(2)))
       assertEquals(detail.steps.map(_.status), Vector(RunInfo.Status("failed"), RunInfo.Status("done")))
       assertEquals(detail.steps.head.error, Some(RunInfo.Error("required title")))
+      assertEquals(
+        detail.steps.head.errorEntries,
+        Some(
+          RunInfo.Document(
+            """[{"case": "Unrecognised", "data": {"text": "required title"}, "text": "required title", "group": "Stored"}]"""
+          )
+        )
+      )
+      assertEquals(detail.steps.last.errorEntries, None)
+      assert(RunInfo.detail(detail).shown.contains("\"case\": \"Unrecognised\""))
       assertEquals(detail.steps.head.actualModel, Some(RunInfo.Model("fixture:reported")))
       assertEquals(detail.steps.head.trace.map(_.n), Vector(RunInfo.Number(1), RunInfo.Number(2)))
       assertEquals(detail.steps.head.trace.last.tool, Some(RunInfo.Tool("library_get")))

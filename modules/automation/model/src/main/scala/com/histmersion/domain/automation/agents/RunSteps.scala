@@ -168,7 +168,8 @@ final class RunSteps(
                       started = started,
                       error = Some(errors.failed(problems)),
                       writes = writes.recorded,
-                      observed = None
+                      observed = None,
+                      errorEntries = Some(errors.entries(problems))
                     )
                   )
                 )
@@ -258,7 +259,8 @@ final class RunSteps(
       started: RunJobs.Stamp,
       error: Option[StepAttempt.Error],
       writes: Option[Checkpoint.Output],
-      observed: Option[Details]
+      observed: Option[Details],
+      errorEntries: Option[RunJobs.Entries] = None
   ): StepAttempt =
     StepAttempt(
       run = run.row.id,
@@ -276,12 +278,14 @@ final class RunSteps(
       firstCallTokens = observed.flatMap(_.firstCallTokens),
       turns = observed.flatMap(_.turns),
       trace = observed.fold(Vector.empty[StepAttempt.Message])(_.trace),
-      promptHash = observed.flatMap(_.promptHash)
+      promptHash = observed.flatMap(_.promptHash),
+      errorEntries = errorEntries
     )
 
 object RunSteps:
   trait Errors:
     def failed(problems: Problems): StepAttempt.Error
+    def entries(problems: Problems): RunJobs.Entries
     def unexpected(failure: Throwable): Problems
 
   trait Codec[A]:
