@@ -122,6 +122,56 @@ final class GraphSuite extends FunSuite:
     assert(world.graph.retain(ticket).isLeft)
     val _ = service
 
+  test("a stale receipt cannot release a replacement and retaining does not run resource cleanup"):
+    val world = World()
+    val pool = world.poolNode
+    val service = world.serviceNode(pool)
+    val first = world.graph.retain(ticket).getOrElse(fail("the first retention was refused"))
+    assert(world.reload(Settings(pool = 4, label = "second"), Set(Key("histmersion.service.label"))).isRight)
+    val next = world.graph.retain(ticket).getOrElse(fail("the next retention was refused"))
+    assert(first != next)
+    assertEquals(world.released.get(), Vector.empty)
+    world.graph.forget(ticket, first)
+    assertEquals(world.released.get(), Vector("service first"))
+    assert(world.reload(Settings(pool = 4, label = "third"), Set(Key("histmersion.service.label"))).isRight)
+    world.graph.forget(ticket, first)
+    assertEquals(world.released.get(), Vector("service first"))
+    world.graph.retained(ticket)(assertEquals(service.value.label, "second"))
+    assertEquals(world.released.get(), Vector("service first", "service second"))
+    world.graph.close()
+
+  test("queued admission does not wait for a reload's blocked component build"):
+    val clock = Clock.fixed(Instant.parse("2026-12-04T10:00:00Z"), ZoneOffset.UTC)
+    val graph = Graph[Settings, Graph.Unlent](Settings(pool = 4, label = "first"), clock)
+    val building = Signal[Unit]()
+    val proceed = Signal[Unit]()
+    val admitted = Signal[Graph.Receipt]()
+    val hot = graph
+      .node[Settings](Name("held"), Vector.empty, Vector(Key("histmersion.service"))) { current =>
+        if current.config.label == "second" then
+          building.complete(())
+          if proceed.await(Duration.ofSeconds(30)).isEmpty then fail("the reload was not released")
+        Right(current.config)
+      }(using Hot.Release.nothing[Settings], summon[Graph.Unlent])
+      .getOrElse(fail("the node was refused"))
+    Scope.supervised {
+      val reload =
+        Scope.fork(graph.reload(Settings(pool = 4, label = "second"), Set(Key("histmersion.service")), Duration.ZERO))
+      assert(building.await(Duration.ofSeconds(15)).isDefined)
+      val queued = Scope.fork {
+        val receipt = graph.retain(ticket).getOrElse(fail("the admission was refused"))
+        admitted.complete(receipt)
+        receipt
+      }
+      val arrived = admitted.await(Duration.ofSeconds(15))
+      proceed.complete(())
+      assert(arrived.isDefined, "admission waited on component I/O while holding its caller's transaction")
+      val _ = queued.join()
+      assert(reload.join().isRight)
+      graph.retained(ticket)(assertEquals(hot.value.label, "first"))
+    }
+    graph.close()
+
   test("a reload rebuilds the changed node and its dependents, carries the rest, releases the old"):
     val world = World()
     val pool = world.poolNode

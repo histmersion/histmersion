@@ -6,6 +6,7 @@ import domain.kernel.entity.IdSource
 import domain.kernel.problem.Problems
 import util.database.SharedMemory
 import util.jobs.RunJobs
+import util.nonempty.NonEmptyVector
 import util.runtime.Live
 
 import hearth.kindlings.optics.syntax.*
@@ -33,6 +34,28 @@ final class EngineSuite extends FunSuite:
         interrupted
       case RunSteps.Halt.Cancel | RunSteps.Halt.Fail(_) | RunSteps.Halt.Pause(_) =>
         fail("the scripted engine produced an unexpected halt")
+
+  test("cooperative pause preserves current activity; a hard stop rejects late activity and cancel wins"):
+    val clock = Clock.fixed(Instant.parse("2026-12-20T12:00:00Z"), ZoneOffset.UTC)
+    val control = Engine.Control()
+    val first = RunJobs.Stamp.now(clock)
+    val next = RunJobs.Stamp.after(first, Duration.ofSeconds(1))
+    val late = RunJobs.Stamp.after(next, Duration.ofSeconds(1))
+    control.entered(Checkpoint.Seq.first, first)
+    control.request(RunSteps.Halt.Pause(NonEmptyVector.one(Engine.Refused.Requested)), None)
+    assert(control.admitted.isLeft)
+    assert(control.continuing.isRight)
+    control.beat(next)
+    control.entered(Checkpoint.Seq(2), late)
+    assertEquals(control.lastBeat, Some(Engine.Control.Beat(Checkpoint.Seq.first, next)))
+    control.stop()
+    assert(control.continuing.isLeft)
+    control.beat(late)
+    control.entered(Checkpoint.Seq(2), late)
+    assertEquals(control.lastBeat, Some(Engine.Control.Beat(Checkpoint.Seq.first, next)))
+    control.request(RunSteps.Halt.Cancel, None)
+    control.stop()
+    assertEquals(control.halt, Some(RunSteps.Halt.Cancel))
 
   test("the worker owns queued -> running -> done, and a completed run cannot execute again"):
     val clock = Clock.fixed(Instant.parse("2026-12-20T12:00:00Z"), ZoneOffset.UTC)

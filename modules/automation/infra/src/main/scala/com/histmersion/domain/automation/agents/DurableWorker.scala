@@ -31,15 +31,19 @@ final class DurableWorker(
     held.get().foreach { lease =>
       val refused = SharedState(initial = false)
       val stalled = active.get().filter { (record, control, _) =>
-        engine.watch(lease, record.row.id, control) match
-          case Left(problems) =>
-            reporter.report(problems)
-            refused.set(value = true)
-            false
-          case Right(None)    => false
-          case Right(Some(_)) =>
-            tokens.revoked(record.row.id)
-            true
+        if control.interrupting then
+          tokens.revoked(record.row.id)
+          true
+        else
+          engine.watch(lease, record.row.id, control) match
+            case Left(problems) =>
+              reporter.report(problems)
+              refused.set(value = true)
+              false
+            case Right(None)    => false
+            case Right(Some(_)) =>
+              tokens.revoked(record.row.id)
+              true
       }
       if refused.get() then stop(stoppingGrace.current).left.foreach(reporter.report)
       else
