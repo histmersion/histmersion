@@ -60,7 +60,8 @@ final class LabelRenameMcpSuite extends FunSuite:
         )._1,
         200
       )
-      val article = send(Method.POST, "/mcp", call("rename_article")("""{"slug":"zr_walls","body":{"to":"zr_city_walls"}}"""))
+      val article =
+        send(Method.POST, "/mcp", call("rename_article")("""{"slug":"zr_walls","body":{"to":"zr_city_walls"}}"""))
       assert(article._2.contains("zr_city_walls") && !article._2.contains("\"isError\":true"), article._2)
       assert(state.get().articles.contains(Slug("zr_city_walls")))
       assertEquals(send(Method.GET, "/api/articles/zr_walls", "")._1, 200)
@@ -101,7 +102,9 @@ final class LabelRenameMcpSuite extends FunSuite:
       val inline = send(
         Method.POST,
         "/mcp",
-        call("ingest")("""{"body":{"citekey":"zz_inline2026","base64":"JVBERi0xLjQgZml4dHVyZQ==","filename":"inline.pdf"}}""")
+        call("ingest")(
+          """{"body":{"citekey":"zz_inline2026","base64":"JVBERi0xLjQgZml4dHVyZQ==","filename":"inline.pdf"}}"""
+        )
       )
       assert(inline._2.contains("zz_inline2026") && inline._2.contains("job_status"), inline._2)
       assert(!inline._2.contains("\"isError\":true"), inline._2)

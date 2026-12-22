@@ -14,6 +14,10 @@ final class CorpusDocuments(corpus: Option[Root], limit: Upload.Size) extends In
       stat <- files.stat(key)
       found <- stat.toRight(NonEmptyVector.one(StorageProblem.Missing(Location.CorpusFolder, key)))
       size = Upload.Size.lift.carried(found.size)
-      _ <- Either.cond(!size.exceeds(limit), (), NonEmptyVector.one(Ingest.Problem.TooLarge(size = size, limit = limit)))
+      _ <- Either.cond(
+        !size.exceeds(limit),
+        (),
+        NonEmptyVector.one(Ingest.Problem.TooLarge(size = size, limit = limit))
+      )
       content <- files.read(key)
     yield Upload(Upload.Name.lift.carried(key.name), Upload.Bytes.copied(content.toBytes))
