@@ -280,6 +280,16 @@ final class RunSteps(
     def at(seq: Checkpoint.Seq): Either[Halt, A] =
       modelAt(seq, name, codec, retries)((feedback, _) => call(feedback).map(ModelAnswer.Judged(_)))
 
+  def modelBranchWithRound[C^, A](name: Checkpoint.Name, codec: Codec[A], retries: StepState.MaxRetries)(
+      call: ((Feedback, Round) -> Either[Halt, Answered[A]])^{C}
+  ): Branch[A]^{C} =
+    modelBranchWithFallback(name, codec, retries)((feedback, round) => call(feedback, round).map(ModelAnswer.Judged(_)))
+
+  def modelBranchWithFallback[C^, A](name: Checkpoint.Name, codec: Codec[A], retries: StepState.MaxRetries)(
+      call: ((Feedback, Round) -> Either[Halt, ModelAnswer[A]])^{C}
+  ): Branch[A]^{C} = new Branch[A]:
+    def at(seq: Checkpoint.Seq): Either[Halt, A] = modelAt(seq, name, codec, retries)(call)
+
   def parallel[C^, A](steps: Vector[Branch[A]^{C}]): Either[Halt, Vector[A]] =
     val numbered = reserved(steps.size)
     val results = Scope.supervised {

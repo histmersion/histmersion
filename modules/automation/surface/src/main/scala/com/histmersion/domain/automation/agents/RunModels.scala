@@ -104,13 +104,46 @@ final class RunModels[C^](
       limit: Duration,
       allowed: Vector[ToolName]
   )(validate: (A, RunSteps.Round) -> Either[RunSteps.Rejection, B]): Either[RunSteps.Halt, B] =
+    steps.modelWithFallback(name, codec, retries)(
+      answering(definition, role, name, ref, question, raw, limit, allowed)(validate)
+    )
+
+  def branch[Ts <: Tuple, A, B](
+      definition: AgentDefinition[Ts],
+      name: Checkpoint.Name,
+      ref: ModelRef,
+      question: ToolLoop.Step[A],
+      raw: RunSteps.Codec[A],
+      codec: RunSteps.Codec[B],
+      retries: StepState.MaxRetries,
+      limit: Duration,
+      allowed: Vector[ToolName]
+  )(validate: (A, RunSteps.Round) -> Either[RunSteps.Feedback, B]): RunSteps.Branch[B]^ =
+    steps.modelBranchWithFallback(name, codec, retries)(
+      answering(definition, definition.role, name, ref, question, raw, limit, allowed)((answer, round) =>
+        validate(answer, round).left.map(RunSteps.Rejection.plain)
+      )
+    )
+
+  private def answering[Ts <: Tuple, A, B](
+      definition: AgentDefinition[Ts],
+      role: AgentRole,
+      name: Checkpoint.Name,
+      ref: ModelRef,
+      question: ToolLoop.Step[A],
+      raw: RunSteps.Codec[A],
+      limit: Duration,
+      allowed: Vector[ToolName]
+  )(
+      validate: (A, RunSteps.Round) -> Either[RunSteps.Rejection, B]
+  ): (RunSteps.Feedback, RunSteps.Round) => Either[RunSteps.Halt, RunSteps.ModelAnswer[B]] =
     val identity = AgentRun.Step(
       StepTokens.run(record.row.id),
       AgentRun.Step.Name.lift.carried(name)
     )
     var blocked = Map.empty[ModelRef, Chain.Standing.Exhausted]
     var previous = Option.empty[Message.Text]
-    steps.modelWithFallback(name, codec, retries) { (feedback, round) =>
+    (feedback, round) =>
       for
         picked <- selection.next(record, role, original = ref, blocked)
         _ <- warnings(role, picked).left.map(RunSteps.Halt.Pause(_))
@@ -195,7 +228,6 @@ final class RunModels[C^](
           }
         }
       yield answered
-    }
 
 object RunModels:
   private[agents] def offered[C^](
