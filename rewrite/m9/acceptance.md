@@ -3371,3 +3371,23 @@ The first validator test compile failed because two assertions compared Either v
 error types. The assertions now compare successful periods. A later compile failed while emitting class
 files with `java.nio.file.FileSystemException: No space left on device`. Free space subsequently recovered;
 the unchanged selection compiled and ran successfully. No other lane's files or caches were removed.
+
+### 16.14 Enrichment workflow checkpoints and settings
+
+EnrichSource defines the v2 contribution's load, metadata, classification, per-window findings, geocode,
+notes, patch, references, assessment, status and close sequence. Successful model outputs restore before
+model selection and validation. Upstream reads use the fetched bracket outside owner transactions.
+Owner writes retain master's generic library/enrich-source RunModels creator; model step records retain
+the selected model separately. Concrete owner services and registration are not established by this step.
+
+Private rows in domain.library.stored implement the checkpoint codecs. The loaded booleans, flat accepted
+classification, signed finding start/end values, coordinates and upstream booleans read the retained JSON
+shapes. An optional warnings field retains final-round validation warnings over a restart. Unknown enums,
+reversed periods, partial coordinates and root null refuse replay. EnrichmentCheckpointsSuite passes all
+3 cases, uncached. The first compile's four E-ARG failures were corrected with named count arguments;
+derivation itself is admitted in this package, and no enforcement change was made.
+
+EnrichmentConfig reads the existing enrich and verify keys and receives the step limits and provider
+duration from composition. EnrichmentConfigSuite passes both cases, covering all policy fields and
+malformed ratio/gap refusals. The new sequence compiles; original AgentEngineSuite and other run-block
+credit still requires actual registered owner execution.
