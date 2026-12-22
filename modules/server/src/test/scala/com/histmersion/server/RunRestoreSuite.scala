@@ -5,9 +5,13 @@ import config.settings.Layers
 import domain.automation.agents.{Lease, StepTokens}
 import domain.automation.models.{
   Admissions,
+  Allowance,
   Budgets,
   ModelRef,
   PlanPool,
+  PlanPoolService,
+  PostgresModelSettingsRepository,
+  PostgresPlanPoolRepository,
   PostgresSpendHistory,
   Price,
   ReservingClient,
@@ -19,12 +23,12 @@ import domain.kernel.creator.Creator
 import domain.kernel.database.{ReadTx, Transactor}
 import domain.kernel.grant.Granted
 import domain.kernel.principal.Principal
-import domain.kernel.problem.Problems
+import domain.kernel.problem.{Problem, Problems}
 import kernel.boundary.json.NewtypeJson.given
 import kernel.boundary.text.Show.shown
 import util.data.backup.Backup
 import util.data.maintenance.Maintenance
-import util.database.{Database, Instance, TestDatabase, Writes}
+import util.database.{Database, DatabaseProblem, Instance, TestDatabase, Writes}
 import util.http.Http
 import util.jobs.RunJobs
 import util.nonempty.NonEmptyVector
@@ -252,5 +256,46 @@ final class RunRestoreSuite extends FunSuite:
           Right(())
         )
         assertEquals(admissions.ready, Right(()))
+      }
+    }
+
+  test("production spending recovery reads restored settings through the quiet transactor"):
+    TestDatabase.scratch("run_spending_quiet") { settings =>
+      TestDatabase.opened(settings, Instance.Holder("run-spending-quiet")) { database =>
+        given Http = TestComposition.offline
+        val clock = LeaseServiceContract.moving
+        val layers = value(
+          Layers.of(LibraryOracleServer.bundled, Layers.UserFile.none, Map.empty).left.map(NonEmptyVector.one)
+        )
+        val graph = Graph[Layers, Http^{}](layers, clock)
+        try
+          val spending = ModelSpending(
+            value(Composition.spendingSettings(graph)),
+            value(Composition.modelDefaults(graph)),
+            value(Composition.planSettings(graph)),
+            value(Composition.planProbe(graph)),
+            value(Composition.stepLimits(graph)),
+            PostgresModelSettingsRepository(),
+            PlanPoolService(database.transactor, PostgresPlanPoolRepository()),
+            PostgresSpendHistory(),
+            database.transactor,
+            clock,
+            value(Composition.runTokenGrace(graph))
+          )
+          val admissions = value(spending.admissions)
+          val before = value(spending.spending)
+          val allowance = value(Allowance.Spec.allowances(Allowance.Spec("local:* = 5 usd/day"))).head
+          assertEquals(value(spending.saved.allowanceSet(allowance)), allowance)
+          val expected = value(spending.spending)
+          assert(expected.caps != before.caps)
+          val recovered = database.exclusively(Duration.ofSeconds(15)) {
+            val blocked = intercept[Problem.Raised](spending.spending)
+            assertEquals(blocked.problems.toVector, Vector(DatabaseProblem.Quiescing))
+            spending.restored(admissions, summon[Database.Quiet].transactor)
+          }
+          assertEquals(recovered, Right(Right(())))
+          assertEquals(admissions.ready, Right(()))
+          assertEquals(admissions.standing(Spend.At.now(clock)).map(_.cap), expected.caps.sortBy(_.key))
+        finally graph.close()
       }
     }
