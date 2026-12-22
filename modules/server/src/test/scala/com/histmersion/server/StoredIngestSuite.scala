@@ -80,7 +80,7 @@ final class StoredIngestSuite extends FunSuite:
         assertEquals(jobs.counts, Right(Job.Counts.none))
         val discarded = AtomicReference(Option.empty[Job])
         val refused = database.transactor.atomically {
-          first.publish(prepared)(using grant).flatMap { job =>
+          first.publisher.publish(prepared)(using grant).flatMap { job =>
             discarded.set(Some(job))
             Left(NonEmptyVector.one(Converter.Problem.Refused))
           }
@@ -89,7 +89,9 @@ final class StoredIngestSuite extends FunSuite:
         assert(discarded.get().exists(job => jobs.find(job.id).isLeft))
         assertEquals(jobs.counts, Right(Job.Counts.none))
         val committed =
-          database.transactor.atomically(first.publish(prepared)(using grant)).getOrElse(fail("no committed job"))
+          database.transactor
+            .atomically(first.publisher.publish(prepared)(using grant))
+            .getOrElse(fail("no committed job"))
         assertEquals(first.pending(committed.id), None)
         assert(originals.read(prepared.pending.original.sha256).exists(_.nonEmpty))
         val converted = CountDownLatch(1)

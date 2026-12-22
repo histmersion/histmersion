@@ -70,7 +70,7 @@ final class SweepingSuite extends FunSuite:
     val read = value(world.sweep.prepared(world.goal, Recheck.Mode.Apply, Creator.unrecorded))
     assertEquals(world.state.get(), CandidateService.State.empty)
     assertEquals(read.candidates.size, 1)
-    val report = value(world.sweep.publish(read))
+    val report = value(world.sweep.publication.publish(read))
     assertEquals(report.unseen, Candidate.Count(1))
     assertEquals(world.state.get().candidates.size, 1)
     assertEquals(world.state.get().watches.flatMap(_.watermark), Vector(world.today))

@@ -40,6 +40,8 @@ final class Worker(
   private val registering = Serial()
   private val scheduled = AtomicReference(Set.empty[Id[Job]])
 
+  def publisher: Ingest.Queue.Publication = queue.publisher
+
   def prepare(asked: Ingest, upload: Upload, creator: Creator)(using
       Granted.LibraryWrite
   ): Either[Problems, Ingest.Queue.Prepared] =
