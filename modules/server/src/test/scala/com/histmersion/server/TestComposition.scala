@@ -1308,7 +1308,8 @@ object TestComposition:
       mapLimit = EventsControllers.Limits.MapLimit.lift.carried(ui.events.mapLimit),
       outlineTolerance = EventsControllers.Limits.OutlineTolerance.lift.carried(ui.events.outlineToleranceDeg),
       leadsKm = EventsControllers.Limits.LeadsKm.lift.carried(conf.leads.km),
-      leadsYears = EventsControllers.Limits.LeadsYears.lift.carried(conf.leads.years)
+      leadsYears = EventsControllers.Limits.LeadsYears.lift.carried(conf.leads.years),
+      nearby = EventComponents.nearby(conf)
     )
 
   def periodsBounds: PeriodoDataset.Bounds =

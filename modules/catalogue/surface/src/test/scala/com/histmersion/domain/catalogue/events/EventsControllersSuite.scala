@@ -78,7 +78,13 @@ final class EventsControllersSuite extends FunSuite:
         mapLimit = EventsControllers.Limits.MapLimit(50),
         outlineTolerance = EventsControllers.Limits.OutlineTolerance(0.01),
         leadsKm = EventsControllers.Limits.LeadsKm(300.0),
-        leadsYears = EventsControllers.Limits.LeadsYears(100L)
+        leadsYears = EventsControllers.Limits.LeadsYears(100L),
+        nearby = Event.Lead.Nearby.Settings(
+          km = EventService.Tolerance.Km(300.0),
+          largeVei = Event.CatalogueRef.Vei(5),
+          largeMagnitude = Event.CatalogueRef.Magnitude(7.0),
+          limit = EventService.Limit(15)
+        )
       ),
       geometry = pointCodec
     )

@@ -3,15 +3,18 @@ package domain.research.articles
 
 import api.kernel.time.Year as WireYear
 import api.library.Citekey as WireCitekey
+import api.library.citations.Edge as WireEdge
 import api.library.sources.Source as WireSource
 import api.research.articles.{Coverage as Wire, Slug as WireSlug}
+import domain.catalogue.events.Event
 import domain.kernel.problem.Problems
-import api.library.citations.Edge as WireEdge
 import domain.library.citations.Edge
 import domain.library.sources.Source
 import util.nonempty.NonEmptyVector
 
-final class CoverageControllers(articles: ArticleService, coverage: CoverageService):
+import hearth.kindlings.optics.syntax.*
+
+final class CoverageControllers(articles: ArticleService, coverage: CoverageService, nearby: Coverage.Nearby):
   import CoverageControllers.*
 
   def coverage(asked: WireSlug): Either[Problems, Wire] =
@@ -25,9 +28,21 @@ final class CoverageControllers(articles: ArticleService, coverage: CoverageServ
       found <- stored.toRight[Problems](NonEmptyVector.one(Article.Problem.Missing(slug)))
       covered <- coverage.of(found)
       shown <- covered.toRight[Problems](NonEmptyVector.one(Coverage.Problem.Unrecorded(found.slug)))
-    yield wire(shown)
+      leads <- nearby.events(Coverage.Nearby.asked(shown, found.body))
+    yield wire(shown).modify(_.eventLeads).setTo(leads.map(lead))
 
 object CoverageControllers:
+  private def lead(found: Event.Lead.Nearby): Wire.Lead =
+    Wire.Lead(
+      eventId = Wire.Lead.Event.lift.carried(found.eventId),
+      label = Wire.Lead.Label.lift.carried(found.label),
+      kind = Wire.Lead.Kind.lift.carried(found.kind),
+      years = Wire.Lead.Years.lift.carried(found.years),
+      size = found.size.map(Wire.Lead.Size.lift.carried(_)),
+      findingsNear = Wire.Count.lift.carried(found.findingsNear),
+      provider = Wire.Lead.Provider.lift.carried(found.provider)
+    )
+
   def wire(coverage: Coverage): Wire =
     val filter = wire(coverage.filter)
     Wire(

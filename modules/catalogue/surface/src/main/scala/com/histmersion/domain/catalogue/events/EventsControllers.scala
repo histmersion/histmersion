@@ -43,6 +43,9 @@ final class EventsControllers(
 ):
   import EventsControllers.*
 
+  def nearby(asked: Event.Lead.Nearby.Asked): Either[Problems, Vector[Event.Lead.Nearby]] =
+    events.nearby(asked, limits.nearby)
+
   def markdown[I, O](operation: EventsOperations[I, O], input: I, answer: O): Markdown = operation match
     case EventsOperations.Events =>
       answer.markdownList(Some(WireEvent.Page.FullSetMax.lift.carried(limits.fullSetMax)))
@@ -665,7 +668,8 @@ object EventsControllers:
       mapLimit: Limits.MapLimit,
       outlineTolerance: Limits.OutlineTolerance,
       leadsKm: Limits.LeadsKm,
-      leadsYears: Limits.LeadsYears
+      leadsYears: Limits.LeadsYears,
+      nearby: Event.Lead.Nearby.Settings
   )
 
   object Limits:

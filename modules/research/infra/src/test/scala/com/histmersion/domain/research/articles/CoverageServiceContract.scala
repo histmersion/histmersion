@@ -1,6 +1,7 @@
 package com.histmersion
 package domain.research.articles
 
+import domain.catalogue.events.Event
 import domain.library.citations.Edge
 import domain.library.search.Search
 import domain.library.sources.Source
@@ -89,6 +90,28 @@ abstract class CoverageServiceContract extends FunSuite:
           )
         )
       )
+    }
+
+  test("event leads are asked for every source the coverage names, over the filter's period, against the body"):
+    withService(research, Search.Selection.Most(1000)) { coverage =>
+      val covered = coverage.of(walls).toOption.flatten.getOrElse(fail("no coverage"))
+      val asked = Coverage.Nearby.asked(covered, walls.body)
+      assertEquals(
+        asked.citekeys.toSet,
+        Set(alpha, beta, gamma, delta, eps).map(source => Event.Citekey.lift.carried(source.citekey))
+      )
+      assertEquals(asked.citekeys.distinct, asked.citekeys)
+      assertEquals(
+        asked.period,
+        for
+          from <- walls.filter.flatMap(_.from)
+          to <- walls.filter.flatMap(_.to)
+        yield Event.Lead.Nearby.Period(start = from, end = to)
+      )
+      assertEquals(asked.text, Event.Lead.Nearby.Text.lift.carried(walls.body))
+      val open = covered.modify(_.filter.to).setTo(None)
+      assertEquals(Coverage.Nearby.asked(open, walls.body).period, None)
+      assertEquals(Coverage.Nearby.none.events(asked), Right(Vector.empty))
     }
 
   test("an article that records no filter has no coverage"):

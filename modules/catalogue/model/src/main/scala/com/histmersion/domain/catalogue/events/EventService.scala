@@ -47,6 +47,10 @@ trait EventService:
       limit: EventService.Limit,
       offset: EventService.Offset
   )(using Granted.CatalogueRead): Either[Problems, Event.Lead.Page]
+  def nearby(
+      asked: Event.Lead.Nearby.Asked,
+      settings: Event.Lead.Nearby.Settings
+  ): Either[Problems, Vector[Event.Lead.Nearby]]
   def put(id: Event.Id, in: Event.Put)(using Creator)(using Granted.CatalogueWrite): Either[Problems, Event.Entry]
   def patch(id: Event.Id, p: Event.Patch)(using Creator)(using Granted.CatalogueWrite): Either[Problems, Event.Entry]
   def rename(from: Event.Id, to: Event.Id)(using Creator)(using Granted.CatalogueWrite): Either[Problems, Event.Renamed]
@@ -116,6 +120,9 @@ object EventService:
         limit: Limit,
         offset: Offset
     )(using ReadTx): Either[Problems, Event.Lead.Page]
+    def nearby(asked: Event.Lead.Nearby.Asked, settings: Event.Lead.Nearby.Settings)(using
+        ReadTx
+    ): Either[Problems, Vector[Event.Lead.Nearby]]
     def renamedTo(id: Event.Id)(using ReadTx): Either[Problems, Option[Event.Id]]
     def exists(id: Event.Id)(using ReadTx): Either[Problems, Boolean]
     def missing(references: Vector[Event.Link])(using ReadTx): Either[Problems, Vector[Event.Link]]
@@ -444,6 +451,16 @@ object EventService:
         offset: Offset
     )(using grant: Granted.CatalogueRead): Either[Problems, Event.Lead.Page] =
       transactor.read(repository.leads(query.normalized, sources, km, years, limit, offset))
+
+    def nearby(
+        asked: Event.Lead.Nearby.Asked,
+        settings: Event.Lead.Nearby.Settings
+    ): Either[Problems, Vector[Event.Lead.Nearby]] =
+      if asked.citekeys.isEmpty then Right(Vector.empty)
+      else
+        transactor
+          .read(repository.nearby(asked, settings))
+          .map(Event.Lead.Nearby.chosen(_, asked.text, settings))
 
     private def current(id: Event.Id)(using ReadTx): Either[Problems, Event.Id] =
       repository.renamedTo(id).map(_.getOrElse(id))
@@ -907,6 +924,60 @@ object EventService:
         val page = sorted.drop(from).take(Limit.rawOf(limit).max(1)).flatMap(EventLeads.of)
         Event.Lead.Page(Event.Lead.Page.Total.counted(total), page)
       }
+
+    def nearby(
+        asked: Event.Lead.Nearby.Asked,
+        settings: Event.Lead.Nearby.Settings
+    ): Either[Problems, Vector[Event.Lead.Nearby]] =
+      val keys = asked.citekeys.toSet
+      val radius = Tolerance.Km.rawOf(settings.km)
+      val points = catalogue.eventFindings.flatMap(finding =>
+        for
+          point <- finding.point
+          first <- finding.period.start
+          last <- finding.period.end
+          if keys.contains(finding.citekey) && Event.Lead.Nearby.Period
+            .overlaps(period = asked.period, first = first, last = last)
+        yield point
+      )
+      val found = Vector.newBuilder[Event.Lead.Nearby]
+      val rows = events.iterator
+      var problems: Option[Problems] = None
+      while points.nonEmpty && rows.hasNext && problems.isEmpty do
+        val event = rows.next()
+        val refs = catalogue.catalogueRefs.getOrElse(event.id, Vector.empty)
+        val vei = refs.flatMap(_.vei).maxOption
+        val magnitude = refs.flatMap(_.magnitude).maxOption
+        val dated =
+          event.timeSpan.outer.exists((start, end) =>
+            Event.Lead.Nearby.Period.overlaps(period = asked.period, first = start, last = end)
+          )
+        event.catalogue.filter(_ => dated && Event.Lead.Nearby.large(event.kind, vei, magnitude, settings)).foreach {
+          provider =>
+            shapeOf(event) match
+              case Left(failed) => problems = Some(failed)
+              case Right(shape) =>
+                shape.flatMap(_.anchor).foreach { anchor =>
+                  val near = points
+                    .count(point => Event.FindingRef.Km.rawOf(Geodesy.distance(from = anchor, to = point)) <= radius)
+                  if near > 0 then
+                    found += Event.Lead.Nearby.of(
+                      Event.Lead.Nearby.Found(
+                        id = event.id,
+                        label = event.label,
+                        kind = event.kind,
+                        names = event.names,
+                        timeSpan = event.timeSpan,
+                        vei = vei,
+                        magnitude = magnitude,
+                        near = Event.Lead.FindingsNear.counted(near),
+                        provider = provider
+                      ),
+                      catalogues
+                    )
+                }
+        }
+      problems.toLeft(Event.Lead.Nearby.chosen(found.result(), asked.text, settings))
 
     private def current(s: CatalogueState, id: Event.Id): Event.Id =
       s.eventAliases.get(Event.Id.rawOf(id)).getOrElse(id)
