@@ -942,6 +942,27 @@ final class ResearchContributionSuite extends FunSuite:
         assertEquals(rows(world, Kind.ArticleVersion.entry).size, 1)
       }
 
+    test(s"${twin.label}: a carried article whose expected update is stale is refused and changes nothing"):
+      given Granted.ResearchWrite = Granted.ResearchWrite(Principal.Local)
+      withWorld(twin) { world =>
+        val first = article
+        accepted(world.exchange.stored(first, None))
+        val later = Article.Time.of(Clock.fixed(Instant.parse("2027-01-02T03:04:05Z"), ZoneOffset.UTC))
+        val second = first.modify(_.body).setTo(Article.Body("Second")).modify(_.updated).setTo(later)
+        accepted(world.exchange.stored(second, Some(first.updated)))
+        val held = accepted(world.exchange.snapshot)
+        val third = first.modify(_.body).setTo(Article.Body("Third"))
+        assertEquals(
+          world.exchange.stored(third, Some(first.updated)).left.map(_.toVector),
+          Left(Vector(Bundle.Refused.ConcurrentSnapshot))
+        )
+        assertEquals(
+          world.exchange.stored(third, None).left.map(_.toVector),
+          Left(Vector(Bundle.Refused.ConcurrentSnapshot))
+        )
+        assertEquals(accepted(world.exchange.snapshot), held)
+      }
+
     test(s"${twin.label}: carried rows, retained history, redirects and aliases roll back in the ambient transaction"):
       given Granted.ResearchWrite = Granted.ResearchWrite(Principal.Local)
       given Creator = creator
