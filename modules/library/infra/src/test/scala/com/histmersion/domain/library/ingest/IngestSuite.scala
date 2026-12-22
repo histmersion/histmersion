@@ -113,6 +113,39 @@ final class IngestSuite extends FunSuite:
     result.left.toOption.toVector.flatMap(_.toVector)
 
   Vector(false, true).foreach { postgres =>
+    test(
+      s"prepared originals create no job until publication and a fresh queue restores the caller; postgres=$postgres"
+    ):
+      withServices(postgres, Vector.empty) { (sources, jobs, items, originals, files, _) =>
+        def queue: Ingest.Queue =
+          Ingest.Queue(sources, originals, jobs, items, Upload.Size(100L), details = StoredIngest)
+        val first = queue
+        val principal = Principal.Person(Samples.site.ids.next[User]())
+        val grant = Granted.LibraryWrite(principal)
+        val prepared = first
+          .prepare(Ingest(key, Ingest.Force.Safe, None), upload, creator)(using grant)
+          .getOrElse(fail("no prepared original"))
+        assertEquals(jobs.counts, Right(Job.Counts.none))
+        assertEquals(files.list(Key.Root).map(_.size), Right(1))
+        assert(first.publish(prepared)(using writer).isLeft)
+        val job = first.publish(prepared)(using grant).getOrElse(fail("no published job"))
+        assertEquals(first.pending(job.id), None)
+        val restored = queue
+        assert(restored.activate(job.id)(using writer).isLeft)
+        assertEquals(restored.pending(job.id), None)
+        assertEquals(restored.activate(job.id)(using grant), Right(()))
+        assertEquals(restored.activate(job.id)(using grant), Right(()))
+        assertEquals(restored.pending(job.id), Some(prepared.pending))
+        assertEquals(restored.context(job).flatMap(_.resume).map(_.principal), Some(principal))
+        val converter = new Converter:
+          def convert(original: Originals.Download, quality: Converter.Quality): Either[Problems, Converter.Document] =
+            Right(Converter.Document(Body.Text("Recovered bytes."), Converter.Pages(1), Converter.Images(0)))
+        val worker = Worker(restored, sources, originals, jobs, converter)
+        assert(worker.process(job.id)(using grant).exists(job => Stage.same(one = job.stage, other = Stage.Done)))
+        assertEquals(sources.scan(key), Right(Some(Body.Text("Recovered bytes."))))
+        assertEquals(sources.get(key).map(_.creator), Right(creator))
+      }
+
     Vector(false, true).foreach { refusedEnrichment =>
       test(
         s"post-store enrichment preserves the caller and creator and cannot fail the ingest; postgres=$postgres refused=$refusedEnrichment"
@@ -168,7 +201,21 @@ final class IngestSuite extends FunSuite:
         assert(Stage.same(one = job.stage, other = Stage.Queued))
         assertEquals(
           queue.context(job),
-          Some(Ingest.Context(Citekey("zqa_upload"), sha, Some(Ingest.Item(2))))
+          Some(
+            Ingest.Context(
+              Citekey("zqa_upload"),
+              sha,
+              Some(Ingest.Item(2)),
+              Some(
+                Ingest.Resume(
+                  Key("57627bf933ef3685822344008f05e3969969a0822398bc5952f54780eda8d972.pdf"),
+                  Ingest.Force.Safe,
+                  Converter.Quality.Fast,
+                  Principal.Local
+                )
+              )
+            )
+          )
         )
         assertEquals(jobs.find(job.id), Right(job))
         assertEquals(queue.pending(job.id).map(_.asked), Some(asked))

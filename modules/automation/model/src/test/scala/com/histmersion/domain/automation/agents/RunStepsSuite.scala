@@ -164,6 +164,43 @@ final class RunStepsSuite extends FunSuite:
       )
   }
 
+  test("a fetched fold resumes delivery after commit before reading again or recording its final checkpoint"):
+    val fixture = Fixture(RunJobs.Dry.No)
+    val owned = fixture.memory.cell(Vector.empty[Int])
+    val reads = fixture.memory.cell(Vector.empty[Int])
+    val deliveries = fixture.memory.cell(Vector.empty[Int])
+    val pending = fixture.memory.cell(initial = true)
+    val after = (total: Int) =>
+      assert(value(fixture.runs.found(fixture.run.row.id)).row.observed.continuation.nonEmpty)
+      assertEquals(owned.get().sum, total)
+      deliveries.set(deliveries.get() :+ total)
+      if pending.get() then
+        pending.set(value = false)
+        Left(RunSteps.Halt.Pause(NonEmptyVector.one(Engine.Refused.Requested)))
+      else Right(())
+    def execute: Either[RunSteps.Halt, Int] = fixture.steps.folded(
+      Checkpoint.Name("ingest"),
+      sumFold(_ => RunSteps.Fold.Decision.More),
+      Some(after)
+    )(input =>
+      reads.set(reads.get() :+ input)
+      Right(input)
+    ) { (before, _, read, _) =>
+      owned.set(owned.get() :+ read)
+      Right(before + read)
+    }
+    assert(execute.isLeft)
+    assertEquals(reads.get(), Vector(1))
+    assertEquals(owned.get(), Vector(1))
+    assertEquals(fixture.attempts, Vector.empty)
+    assertEquals(execute, Right(6))
+    assertEquals(deliveries.get(), Vector(1, 1, 3, 6))
+    assertEquals(reads.get(), Vector(1, 2, 3))
+    assertEquals(owned.get(), Vector(1, 2, 3))
+    assertEquals(execute, Right(6))
+    assertEquals(deliveries.get(), Vector(1, 1, 3, 6))
+    assertEquals(fixture.attempts.size, 1)
+
   test("a fetched fold stops before another read once its accepted successes fill the allowance"):
     val fixture = Fixture(RunJobs.Dry.No)
     val reads = fixture.memory.cell(Vector.empty[Int])

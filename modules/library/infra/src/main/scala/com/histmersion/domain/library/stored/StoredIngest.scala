@@ -1,27 +1,53 @@
-package com.histmersion.domain.library.stored
+package com.histmersion
+package domain.library.stored
+
+import domain.library.Citekey
+import domain.library.ingest.{Converter, Ingest}
+import domain.library.sources.Source
+import kernel.Newtype
+import kernel.boundary.json.NewtypeJson.given
+import util.database.stored.StoredPrincipal
+import util.jobs.Job
+import util.storage.Key
 
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString, JsonReaderException}
-import com.histmersion.domain.library.Citekey
-import com.histmersion.domain.library.ingest.Ingest
-import com.histmersion.domain.library.sources.Source
-import com.histmersion.kernel.Newtype
-import com.histmersion.kernel.boundary.json.NewtypeJson.given
-import com.histmersion.util.jobs.Job
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
 import io.github.iltotore.iron.constraint.any.Pure
 
-final case class StoredIngest(citekey: Citekey, sha256: Source.Sha256, acquireItem: Option[Ingest.Item])
-    derives KindlingsJsonValueCodec
+final case class StoredIngest(
+    citekey: Citekey,
+    sha256: Source.Sha256,
+    acquireItem: Option[Ingest.Item],
+    resume: Option[StoredIngest.Resume]
+) derives KindlingsJsonValueCodec
 
 object StoredIngest extends Ingest.Details:
+  final case class Resume(original: Key, force: Ingest.Force, quality: Converter.Quality, principal: StoredPrincipal)
+      derives KindlingsJsonValueCodec
+
   def write(context: Ingest.Context): Job.Detail =
-    val document = StoredIngest(context.citekey, context.sha256, context.acquireItem)
+    val document = StoredIngest(
+      context.citekey,
+      context.sha256,
+      context.acquireItem,
+      context.resume.map(value =>
+        Resume(value.original, value.force, value.quality, StoredPrincipal.of(value.principal))
+      )
+    )
     Job.Detail.lift.carried(Document.of(writeToString(document)))
 
   def read(detail: Job.Detail): Option[Ingest.Context] =
     try
-      val document = readFromString[StoredIngest](Document.rawOf(Document.lift.carried(detail)))
-      Some(Ingest.Context(document.citekey, document.sha256, document.acquireItem))
+      Option(readFromString[StoredIngest](Document.rawOf(Document.lift.carried(detail)))).map(document =>
+        Ingest.Context(
+          document.citekey,
+          document.sha256,
+          document.acquireItem,
+          document.resume.map(value =>
+            Ingest.Resume(value.original, value.force, value.quality, value.principal.principal)
+          )
+        )
+      )
     catch case _: JsonReaderException => None
 
   private type Document = Document.T

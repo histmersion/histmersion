@@ -666,7 +666,7 @@ final class Composition(
   def startWorkers()(using Scope): Either[Problems, Unit] =
     for
       _ <- recoverKinds(recoveredKinds.toList)
-      count <- ingestQueue.recover()
+      count <- ingestQueue.recover(IngestAuthority(authorizer))
       _ <- recheckControllers.recover()
       _ <- startRuns()
     yield
@@ -681,7 +681,7 @@ final class Composition(
       val pictures = ingestPictures()
       val enrichment = ingestEnrichment
       OcrConfig.Parallelism.workers(ocrParallelism).foreach { _ =>
-        val _ = Scope.fork(ingestQueue.run(pictures, enrichment))
+        val _ = Scope.fork(ingestQueue.run(pictures, enrichment, IngestAuthority(authorizer)))
       }
 
   private def startRuns()(using Scope): Either[Problems, Unit] = runSupervisor match

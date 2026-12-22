@@ -3535,3 +3535,36 @@ now keeps only its bound check. No capture checking or enforcement was weakened.
 
 This establishes the loop needed by acquisition-sweep, not legal-ingest owner execution or original
 acquisition workflow replay credit.
+
+### 16.23 Publish recoverable ingest jobs before conversion
+
+Ingest.Queue separates original preparation, job publication and activation. Preparation stores bytes
+without creating a job; publication creates the job without registering runnable work. Its existing
+detail JSON retains the original key, force, OCR quality and explicit caller identity. Activation restores
+pending work and the worker deduplicates submission. A fresh worker recovers queued resumable ingests,
+then borrows the current library-write permission for the saved principal. Legacy and interrupted
+running jobs retain their failed-on-restart behavior. StoredPrincipal is shared by the private run-starter
+and ingest detail adapters; no migration or creator-to-principal fallback was added.
+
+RunSteps.folded accepts an optional delivery callback outside publication. It runs after a committed
+cursor and again on cursor restore, before another fetch or the final checkpoint. Delivery must be
+idempotent. A paused delivery retains committed owner effects and its cursor without recording a final
+checkpoint, so resumption retries delivery without repeating those effects. A completed checkpoint
+replays without another callback.
+
+The commit groups the Ingest model/queue, Worker, StoredIngest and ingest wording; the shared stored
+principal and StoredStarter adapter; RunSteps and its direct/twin delivery replays; and server
+IngestAuthority, worker wiring and the PostgreSQL ingest replay. No workflow registration is added here.
+
+RunStepsSuite passes 26 cases, IngestSuite 24, library StoredIngestSuite 3 and StoredStarterSuite 7,
+all uncached. InMemoryStepSuite and PostgresStepSuite each pass 63 cases. Server StoredIngestSuite
+passes both cases, including actual job rollback and fresh-worker conversion with a person identity
+distinct from creator metadata. The first rollback test used the SQL bracket around service calls;
+the corrected test uses the shared transaction bracket that workflow publication actually uses.
+The fresh server compile and all 26 architecture cases in 13 suites pass. The full format check and
+its failure canary pass; all 15 changed Scala files pass ImportConventions.
+
+Compiler checks required pure captured callback types, explicit stored fields and separate public
+worker overloads for recovery authority; no checking was disabled. Acquisition execution, legal-copy
+publication and its original workflow replays remain the next integration work. No enforcement,
+migration, frozen answer or native-build change was made.
