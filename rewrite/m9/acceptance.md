@@ -3391,3 +3391,10 @@ EnrichmentConfig reads the existing enrich and verify keys and receives the step
 duration from composition. EnrichmentConfigSuite passes both cases, covering all policy fields and
 malformed ratio/gap refusals. The new sequence compiles; original AgentEngineSuite and other run-block
 credit still requires actual registered owner execution.
+
+Enrichment.Patch builds the single owner patch: it fills missing summary, notes and period, merges topics
+and regions, adds new tags and verified findings, and carries the loaded updatedAt precondition. Only an
+unassessed source can be filled directly as current/foundational; other substantive status changes remain
+proposals. EnrichmentPatchSuite passes both pure cases. The initial result record name failed E-PREFIX;
+the record and factory now live in Enrichment's companion. The combined focused model selection passes
+13 cases. Stale-write retry and actual patch/close execution remain owner integration evidence.

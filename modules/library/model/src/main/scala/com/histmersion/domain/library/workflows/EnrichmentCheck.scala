@@ -204,7 +204,7 @@ object EnrichmentCheck:
 
   type Count = Count.T
   object Count extends Newtype[Int, Greater[-1]]:
-    private[EnrichmentCheck] def of[A](values: Vector[A]): Count =
+    private[workflows] def of[A](values: Vector[A]): Count =
       refine(values.size).fold(refusal => throw IllegalStateException(refusal.toString), identity)
 
   type Share = Share.T
