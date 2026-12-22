@@ -23,6 +23,7 @@ enum Rule(val id: String, val section: String):
   case Assume extends Rule("E-ASSUME", "rewrite/enforcement.md §5.4")
   case Const extends Rule("E-CONST", "rewrite/enforcement.md §5.6")
   case Thread extends Rule("E-THREAD", "rewrite/design/runtime.md §2")
+  case Carrier extends Rule("E-CARRIER", "rewrite/design/persistence.md §2.1")
   case Closeable extends Rule("E-CLOSEABLE", "rewrite/enforcement.md §5.6")
   case Mutable extends Rule("E-MUTABLE", "rewrite/enforcement.md §5.6")
   case FileSystem extends Rule("E-FS", "rewrite/enforcement.md §5.6")

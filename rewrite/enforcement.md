@@ -117,7 +117,7 @@ configuration for the plugin-API trust boundary. It changes no current rule or a
   macro-generated one (admitted).
   The boundary covers E-SUPPRESS (annotations and unsafe references), E-PKG, E-ONETYPE, E-HELPER, E-MAIN,
   E-PRIMITIVE, E-CLIENT, E-DERIVE, E-COPY, E-FOLD, E-CANEQUAL, E-EMPTY, E-DEFAULT, E-GLOBAL, E-WILDCARD,
-  E-SERVICE, E-ASSUME, E-CONST, E-THREAD, E-CLOSEABLE, E-MUTABLE, E-FS, E-PROC, E-NET, E-REFLECT, E-OUT,
+  E-SERVICE, E-ASSUME, E-CONST, E-THREAD, E-CARRIER, E-CLOSEABLE, E-MUTABLE, E-FS, E-PROC, E-NET, E-REFLECT, E-OUT,
   E-SLEEP, E-CIRCE, E-VERIFIED, E-INIT, E-ARG, E-PREFIX, E-FQN, E-ALIAS, E-CAPABILITY-MEMBER, E-IO, E-PURE,
   E-SMART, E-PROBLEM, E-NONEMPTY, E-VOCAB, E-TEXTBRANCH, E-EXTERNAL, E-SCHEMA, E-NULL, E-TX, E-CATCH,
   E-RAWREQ, E-STYLE, E-HTML and E-CAST. E-COMMENT, E-DOC and E-SUPPRESS's formatter/linter switches already scan only
@@ -341,6 +341,7 @@ capture checking, separation checking and every rule other than E-CONST remain e
 | No side effects in object initialisers | AGENTS.md | M-RULES E-INIT (a `val` in a top-level object whose right side is not a literal, a pure constructor call or a function) + `-Wsafe-init` | compile | — |
 | No constants in code: ports, URLs, limits | AGENTS.md | M-RULES E-CONST (a written integer literal > 1024 or URL literal outside the config parts, the verified parts — whose bounds are proved constants — the binary file-format parts of kind `format`, and tests; the kind is declared in `Architecture.scala`, never inferred from a path or annotation: `compile/E-CONST` still refuses 8080 in an ordinary part and `admitted/FormatConstant` admits the same literal in `boundary-raster`; every macro or inline expansion is excluded by §1, regardless of its producer: canaries `admitted/LibraryExpansion` and `admitted/MacroExpansion`) | compile | the reference.conf grep test |
 | Threads only in `util.runtime`; resources lent in brackets; mutable state confined | G80–G82 | M-RULES E-THREAD (also: `ox.` named outside `util.runtime`), E-CLOSEABLE (a public method returning `AutoCloseable` outside `util.runtime`), E-MUTABLE (`var` outside a method body, `@volatile`, `synchronized`) + M-CAPTURE (§5.8) | compile | — |
+| A shared transaction's binding never crosses threads | ADR 0073 | M-RULES E-CARRIER (java.lang.ScopedValue, java.lang.InheritableThreadLocal, main and test) | compile | — |
 | No I/O in domain code | AGENTS.md "core: no side effects", owner 2026-12-04 | M-GRAPH (model parts do not see infra) + M-RULES E-IO (a parameter, field or `using` clause of an `Io` capability type in a model or surface part) + E-PURE (a function-typed parameter of a model part's public method written with the impure `=>` instead of `->` or `->{…}`) + M-CAPTURE | compile | — |
 | Files only through `util.storage`; processes only through `util.process`; HTTP only through `util.http` | G23, G39, rule 10 | M-RULES E-FS, E-PROC, E-NET by reference to the JDK types, per area/part (the tool projects, which run the canaries and the architecture tests, may read files and start processes) | compile | FileSystem, Process |
 | No reflection in our code | AGENTS.md native image | M-RULES E-REFLECT | compile | — |
