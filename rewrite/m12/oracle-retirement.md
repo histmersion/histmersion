@@ -30,7 +30,7 @@ Mean and worst wall time per suite over the last 150 pre-push logs (`.claude/not
 | ResearchApplyReplaySuite | 7.3 | 49.8 | 1 | **retired** (§2.16) |
 | AiTrafficSuite | 6.6 | 23.6 | 4 | **converted** (§2.14) |
 | RestoreReplaySuite | 6.4 | 45.1 | 1 | **converted** to `RestoreRoundTripSuite` (§2.17) |
-| every other replay (38 suites) | < 6.2 each, 62.4 together | | | MediaLicenceReplaySuite (4.2 s) **retired** (§2.4); LibraryOracleReplaySuite, LibraryWrittenReplaySuite **retired** (§2.19, §2.20); LibraryFormatReplaySuite **converted** (§2.21) |
+| every other replay (38 suites) | < 6.2 each, 62.4 together | | | MediaLicenceReplaySuite (4.2 s) **retired** (§2.4); LibraryOracleReplaySuite, LibraryWrittenReplaySuite **retired** (§2.19, §2.20); LibraryFormatReplaySuite **converted** (§2.21); LibraryReferrersReplaySuite, LibraryLintReplaySuite **retired** (§2.22, §2.23); OcrReplaySuite **converted** (§2.24) |
 
 All replays together: about 562 s of mean suite time per full run. Not replays, but as heavy: the Postgres contract
 suites `PostgresAssetServiceSuite` and `PostgresAsciiAssetServiceSuite` (about 125 s each, 89 cases, one scratch
@@ -711,6 +711,50 @@ nothing, a lenient one reports a formatting issue, lint/fix repairs only the not
 |---|---|---|
 | 77 | a patch's strict flag never reaches the formatting gate | `SourceFormattingSuite` (not the handler suite) |
 
+### 2.22 Source renames and deletes over HTTP — `LibraryReferrersReplaySuite` (retired)
+
+What it did: on master's referrers dump, renamed and deleted sources over REST and MCP (refusals, former-citekey reads,
+a rename back, dry runs) and compared the answers and every referring table with master's `referrers.txt`.
+
+Each referrer has its own suite on both twins: `SourceReferralContract` (articles' links, text, reasons and versions;
+a failing referrer rolls the source back), the asset link suites (media's figures and links), the event, attestation
+and automation referrer suites, `ResearchReferrerSuite`; the refusals are `RenameSuite`'s and the source contract's,
+the former-citekey reads and the dry run `LibraryHandlersSuite`'s. `referrers.txt`, `fixture-referrers.sql` and
+`names.tsv` (read by nothing else) went with it, and `OracleAnswer.names`.
+
+| # | mutation | caught by |
+|---|---|---|
+| 78 | the media referrer renames to the old citekey | the replay; `PostgresAssetLinkServiceSuite` (referrers rename owned figures and links) |
+| 79 | the media referrer's delete asks for no keys | the replay; `PostgresAssetLinkServiceSuite` (source deletion reports owned and incoming links) |
+
+### 2.23 Library lint — `LibraryLintReplaySuite` (retired)
+
+What it did: put nineteen crafted sources, imported places, and compared every rule's report, the safe fixes, the
+three named finding fixes and the rows after with master's `library/lint.txt`.
+
+The rules are held by `CheckServiceContract` (each rule, the order asked, the safe fixes, the re-cut budget) and the
+catalogue's `FindingCheckServiceContract` (finding-geocode, finding-unplaced, finding-placeholder and their fixes),
+both twins; the composition by `LintServiceSuite` and a new `LintControllersSuite` (the controller had no test).
+Ledger: its 8 `library/lint.txt` steps are marked `retired` (ids in `.claude/notes/oracle-retire-library-lint-ids.txt`);
+`DataOracleSuite` counts 672 `same` and 343 `retired`; `lint.txt` stays for the M8 digests. `LibraryLintSteps` and
+`LibraryWrittenSteps` had no other user and went.
+
+| # | mutation | caught by |
+|---|---|---|
+| 80 | the lint report drops the rules asked; the fix drops the named ones | the replay; now `LintControllersSuite` (new) |
+| — | the report ignores the configured limit | refused by the compiler (an unused parameter) |
+
+### 2.24 Re-OCR — `OcrReplaySuite` (converted, now `ReocrSuite`)
+
+It already uploaded, enriched and re-OCRed a source through a stub converter; the master-specific parts were the
+acceptance and job texts and a refusal's wording. It now asserts the accepted job's citekey and digest, the done job's
+kind, context and progress, the fast-then-high converter passes, the enrichment kept, and 400/404 for a source without
+an original or none at all.
+
+| # | mutation | caught by |
+|---|---|---|
+| 81 | the re-OCR's `quality` flag never reaches the converter | `ReocrSuite` |
+
 ## 3. Inventory
 
 `rewrite/m12/oracle-inventory.tsv` is regenerated with `python3 tools/refactor/OracleRetirement.py --write` in each
@@ -769,6 +813,9 @@ contract tests; this table is the list M12 reads.
 | LibraryOracleReplaySuite | every library read over REST and MCP | SourceServiceContract; CitationServiceContract; the search contract; LibraryHandlersSuite; SearchControllersSuite (§2.19) |
 | LibraryWrittenReplaySuite | source puts, their edges and refusals | SourceServiceContract; LibraryHandlersSuite; McpSuite (§2.20) |
 | LibraryFormatReplaySuite (answer comparison) | the strict gate, formatting issues, lint and lint/fix | SourceFormattingSuite (§2.21) |
+| LibraryReferrersReplaySuite | rename and delete a source with every referrer following | the referrer suites; RenameSuite; LibraryHandlersSuite (§2.22) |
+| LibraryLintReplaySuite | the library's lint rules, safe and named fixes | CheckServiceContract; FindingCheckServiceContract; LintServiceSuite; LintControllersSuite (§2.23) |
+| OcrReplaySuite (answer comparison) | re-OCR an upload keeping its enrichment | ReocrSuite (§2.24) |
 | RestoreReplaySuite (answer comparison) | restore a backup into another database without losing a row; usable afterwards | RestoreRoundTripSuite (§2.17); StoredRestoreSuite; MaintenanceContractSuite |
 
 ## 6. CI wiring
