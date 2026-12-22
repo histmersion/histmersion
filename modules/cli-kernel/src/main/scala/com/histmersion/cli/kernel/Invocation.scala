@@ -84,6 +84,7 @@ object Invocation:
       )
     val optionNames = command.parameters.map(_.name.spelled).toSet ++ switches ++
       command.projection.toVector.flatMap(_.fields).map(_.option.spelled) ++ baseline ++
+      command.projection.toVector.flatMap(_.assignments).map(_.option.spelled) ++
       command.projection.flatMap(_.transfer).map(_.output.spelled) ++
       command.projection.flatMap(_.transfer).flatMap(_.directory).map(_.spelled) ++
       sections.map(_.directory.spelled) + "body"

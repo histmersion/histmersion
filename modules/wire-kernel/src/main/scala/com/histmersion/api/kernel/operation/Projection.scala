@@ -23,11 +23,20 @@ final case class Projection(
     verdict: Option[Vector[Command.Parameter.Name]] = None,
     confirmation: Option[Projection.Prompt],
     job: Option[Projection.Job],
-    action: Option[Projection.Action] = None
+    action: Option[Projection.Action] = None,
+    assignments: Vector[Projection.Assignment] = Vector.empty
 ) derives KindlingsJsonValueCodec,
       KindlingsSchema
 
 object Projection:
+  final case class Assignment(
+      option: Command.Parameter.Name,
+      path: Vector[Command.Parameter.Name],
+      key: Command.Parameter.Name,
+      value: Command.Parameter.Name
+  ) derives KindlingsJsonValueCodec,
+        KindlingsSchema
+
   final case class Action(
       apply: Command.Parameter.Name,
       preview: Command.Parameter.Name,

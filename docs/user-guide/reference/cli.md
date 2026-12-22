@@ -34,6 +34,11 @@ Lists are bounded by the shared search/page settings, include counts under the o
 older cursor. `--json` returns `{runs,page}` with that metadata in the body.
 Model/provider filters use configured run and step references; a step's reported `actualModel` is shown separately.
 
+Command help declares repeatable assignment options as `--option <key>=<value>`. Each occurrence becomes
+one entry in the request list, in argument order. The first `=` separates the key from the value;
+outer whitespace is trimmed and further `=` characters belong to the value. Empty keys or values are refused.
+An explicit assignment list replaces that list in a `--body` baseline and retains unrelated fields.
+
 `agent approvals [--state open|all|approved|rejected|failed] [--kind <kinds>] [--subject <text>] [--goal <goal>]`
 accepts `--decidedBy`, `--limit`, `--before` and `--upTo` too. `agent digest` reads the open-decision digest.
 `agent decide <id> approve|reject [--note <text>]` makes one final decision. `agent decide-all --decision approve|reject`

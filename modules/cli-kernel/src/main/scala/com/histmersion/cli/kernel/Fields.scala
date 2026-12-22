@@ -62,6 +62,7 @@ object Fields:
           changed <- applied(projection, invocation.query, switched, files)
         yield
           val local = projection.fields.map(_.option.spelled).toSet ++
+            projection.assignments.map(_.option.spelled) ++
             projection.switches
               .map(_.spelled)
               .filterNot(name => invocation.command.parameters.exists(_.name.spelled == name)) ++ projection.baseline
@@ -84,7 +85,8 @@ object Fields:
   ): Either[String, Json] =
     var result: Either[String, Json] = Right(base)
     projection.groups.foreach { group =>
-      val members = projection.fields.filter(_.path.headOption.contains(group.path)).map(_.option.spelled).toSet
+      val members = (projection.fields.filter(_.path.headOption.contains(group.path)).map(_.option.spelled) ++
+        projection.assignments.filter(_.path.headOption.contains(group.path)).map(_.option.spelled)).toSet
       val supplied = options.exists(pair => members.contains(pair._1))
       val cleared = group.clear.exists(name => options.exists(pair => pair._1 == name.spelled && pair._2 == "true"))
       if supplied && cleared then
@@ -125,7 +127,37 @@ object Fields:
             .map(problem => s"--${field.option.spelled}: $problem")
         }
     }
+    projection.assignments.foreach { assignment =>
+      val values = options.collect { case (name, value) if name == assignment.option.spelled => value }
+      if values.nonEmpty then
+        result = result.flatMap { current =>
+          values
+            .foldLeft[Either[String, Vector[Json]]](Right(Vector.empty)) { (before, text) =>
+              for held <- before; value <- assigned(text, assignment) yield held :+ value
+            }
+            .map(values =>
+              set(value = current, path = assignment.path.map(_.spelled), replacement = Json.fromValues(values))
+            )
+            .left
+            .map(problem => s"--${assignment.option.spelled}: $problem")
+        }
+    }
     result
+
+  private def assigned(text: String, assignment: Projection.Assignment): Either[String, Json] =
+    val index = text.indexOf('=')
+    val key = text.take(index.max(0)).trim
+    val value = if index < 0 then "" else text.drop(index + 1).trim
+    if key.isEmpty || value.isEmpty then Left(s"not <${assignment.key.spelled}>=<${assignment.value.spelled}>")
+    else
+      Right(
+        objectOf(
+          Vector(
+            assignment.key.spelled -> Json.fromString(key),
+            assignment.value.spelled -> Json.fromString(value)
+          )
+        )
+      )
 
   private def encoded(encoding: Projection.Encoding, values: Vector[String], files: FileAccess): Either[String, Json] =
     values.lastOption.toRight("missing value").flatMap { text =>
