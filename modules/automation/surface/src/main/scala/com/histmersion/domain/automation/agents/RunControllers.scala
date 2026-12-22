@@ -289,6 +289,8 @@ object RunControllers:
   private given Transformer[Checkpoint.Output, RunInfo.Document] = value => RunInfo.Document.lift.carried(value)
   private given Transformer[ModelRef.Wire, RunInfo.Model] = value => RunInfo.Model.lift.carried(value)
   private given Transformer[ToolName, RunInfo.Tool] = value => RunInfo.Tool.lift.carried(value)
+  private given Transformer[StepAttempt.PromptHash, RunInfo.PromptHash] = value =>
+    RunInfo.PromptHash.lift.carried(value)
   trait Defaults:
     def defaults(pipeline: RunJobs.Pipeline): Either[Problems, Budgets.PerRun]
 

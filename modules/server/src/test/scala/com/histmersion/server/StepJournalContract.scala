@@ -134,6 +134,8 @@ abstract class StepJournalContract extends FunSuite:
         .setTo(Some(Usage.Tokens(43L)))
         .modify(_.turns)
         .setTo(Some(StepAttempt.Turns(3)))
+        .modify(_.promptHash)
+        .setTo(Some(StepAttempt.PromptHash("d621c1a7169f2ca51bc8674da52e9572178a66a1dde88da24da78fe4951703f9")))
         .modify(_.trace)
         .setTo(
           Vector(

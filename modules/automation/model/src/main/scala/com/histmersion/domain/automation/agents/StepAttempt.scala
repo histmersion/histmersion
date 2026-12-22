@@ -24,10 +24,14 @@ final case class StepAttempt(
     wouldWrite: Option[Checkpoint.Output],
     firstCallTokens: Option[Usage.Tokens],
     turns: Option[StepAttempt.Turns],
-    trace: Vector[StepAttempt.Message]
+    trace: Vector[StepAttempt.Message],
+    promptHash: Option[StepAttempt.PromptHash] = None
 ) derives CanEqual
 
 object StepAttempt:
+  type PromptHash = PromptHash.T
+  object PromptHash extends Newtype[String, Pure]
+
   enum Kind(val wire: Kind.Wire) derives CanEqual:
     case Code extends Kind(Kind.Wire("code"))
     case Model extends Kind(Kind.Wire("llm"))

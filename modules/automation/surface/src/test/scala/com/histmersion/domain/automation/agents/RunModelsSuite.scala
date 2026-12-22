@@ -194,6 +194,10 @@ final class RunModelsSuite extends FunSuite:
     assertEquals(attempts.map(_.checkpoint.state), Vector(StepState.Failed, StepState.Done))
     assertEquals(attempts.map(_.actualModel), Vector.fill(2)(Some(ModelRef.Wire("local:served"))))
     assertEquals(attempts.map(_.firstCallTokens), Vector.fill(2)(Some(Usage.Tokens(101L))))
+    assertEquals(
+      attempts.map(_.promptHash),
+      Vector.fill(2)(Some(StepAttempt.PromptHash("d621c1a7169f2ca51bc8674da52e9572178a66a1dde88da24da78fe4951703f9")))
+    )
     assert(attempts.forall(_.trace.size == 2))
     val retry = asked.get()(1).messages.collect { case Message.User(text) => text }
     assert(retry.exists(_.shown.contains("rejected by validation")))
