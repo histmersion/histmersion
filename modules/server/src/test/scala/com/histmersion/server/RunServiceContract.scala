@@ -53,6 +53,50 @@ abstract class RunServiceContract extends FunSuite:
     .modify(_.writes)
     .setTo(Vector(RunJobs.Document("{\"doi\": \"10.5555/zq.first\"}")))
 
+  test("a previous applied run ignores newer dry, failed, cancelled and unrelated runs while retaining done"):
+    withRuns { (runs, leases, clock) =>
+      val lease = held(leases)
+      val applied = request.modify(_.dry).setTo(RunJobs.Dry.No)
+      assertEquals(runs.previous(applied.pipeline, applied.target), Right(None))
+      val queued = value(runs.start(lease, applied))
+      val _ = value(runs.transition(lease, queued.row.id, expected = RunState.Queued, to = RunState.Running))
+      val done = value(runs.transition(lease, queued.row.id, expected = RunState.Running, to = RunState.Done))
+      Vector(RunState.Failed, RunState.Cancelled).foreach { state =>
+        clock.advance(1L)
+        val next = value(runs.start(lease, applied))
+        val _ = value(runs.transition(lease, next.row.id, expected = RunState.Queued, to = RunState.Running))
+        val _ = value(runs.transition(lease, next.row.id, expected = RunState.Running, to = state))
+      }
+      clock.advance(1L)
+      val _ = value(runs.start(lease, applied.modify(_.dry).setTo(RunJobs.Dry.Yes)))
+      val _ = value(runs.start(lease, applied.modify(_.pipeline).setTo(RunJobs.Pipeline("other"))))
+      val _ = value(runs.start(lease, applied.modify(_.target).setTo(RunJobs.Target("fixture😀"))))
+      assertEquals(runs.previous(applied.pipeline, applied.target), Right(Some(done)))
+    }
+
+  test("previous runs include every live state and use descending id to break tied creation clocks"):
+    withRuns { (runs, leases, clock) =>
+      val lease = held(leases)
+      val applied = request.modify(_.dry).setTo(RunJobs.Dry.No)
+      Vector(RunState.Queued, RunState.Running, RunState.Paused, RunState.Waiting, RunState.Done).foreach { state =>
+        clock.advance(1L)
+        val queued = value(runs.start(lease, applied))
+        val current = if state == RunState.Queued then queued
+        else
+          val running = value(
+            runs.transition(lease, queued.row.id, expected = RunState.Queued, to = RunState.Running)
+          )
+          if state == RunState.Running then running
+          else value(runs.transition(lease, queued.row.id, expected = RunState.Running, to = state))
+        assertEquals(runs.previous(applied.pipeline, applied.target), Right(Some(current)))
+      }
+      clock.advance(1L)
+      val first = value(runs.start(lease, applied))
+      val second = value(runs.start(lease, applied))
+      val winner = if first.row.id.precedes(second.row.id) then second else first
+      assertEquals(runs.previous(applied.pipeline, applied.target), Right(Some(winner)))
+    }
+
   test("a private continuation round trips without replacing a run's starter, result or observations"):
     withRuns { (runs, leases, _) =>
       val lease = held(leases)
