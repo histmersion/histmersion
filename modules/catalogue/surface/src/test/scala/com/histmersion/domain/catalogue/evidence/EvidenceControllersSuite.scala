@@ -9,6 +9,7 @@ import domain.catalogue.places.{CatalogueState, Place, PlaceScopeService}
 import domain.kernel.creator.Creator
 import domain.kernel.grant.Granted
 import domain.kernel.principal.Principal
+import kernel.boundary.text.Show.shown
 import util.database.SharedState
 import util.identity.Ids
 import util.nonempty.NonEmptyVector
@@ -40,8 +41,9 @@ final class EvidenceControllersSuite extends FunSuite:
     leadsYears = EventsControllers.Limits.LeadsYears(100L)
   )
 
-  private def controllers: EvidenceControllers =
-    val state = SharedState(CatalogueState.empty)
+  private def controllers: EvidenceControllers = controllersOver(SharedState(CatalogueState.empty))
+
+  private def controllersOver(state: SharedState[CatalogueState]): EvidenceControllers =
     val geometry = new Event.Geometry.Codec:
       def parse(document: Event.Geometry) = fail("no geometry in this suite")
       def outline(document: Event.Geometry, tolerance: EventService.GeoTolerance) =
@@ -114,6 +116,73 @@ final class EvidenceControllersSuite extends FunSuite:
       note = None
     )
     assertEquals(controllers.put(add), Left(NonEmptyVector.one(unknownTarget("planet"))))
+
+  test("list narrows by citekey, target type and target id, and pages"):
+    given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
+    def attestation(
+        id: Attestation.Id,
+        citekey: Event.Citekey,
+        targetType: Attestation.TargetType,
+        targetId: Attestation.TargetId
+    ): Attestation =
+      Attestation(
+        id = id,
+        citekey = citekey,
+        targetType = targetType,
+        targetId = targetId,
+        quote = None,
+        prefix = None,
+        suffix = None,
+        charStart = None,
+        charEnd = None,
+        chunkOrd = None,
+        page = None,
+        canvas = None,
+        xywh = None,
+        ctsUrn = None,
+        note = None
+      )
+    val seeded = Vector(
+      attestation(
+        Attestation.Id(1L),
+        Event.Citekey("zzhill1990_battle"),
+        Attestation.TargetType.Place,
+        Attestation.TargetId("zz_hill")
+      ),
+      attestation(
+        Attestation.Id(2L),
+        Event.Citekey("zzhill1990_battle"),
+        Attestation.TargetType.Place,
+        Attestation.TargetId("zz_camp")
+      ),
+      attestation(
+        Attestation.Id(3L),
+        Event.Citekey("zzvolc2004_ash"),
+        Attestation.TargetType.Event,
+        Attestation.TargetId("zz_battle")
+      )
+    )
+    val tested = controllersOver(SharedState(CatalogueState(attestations = seeded)))
+    def listed(input: EvidenceOperations.ListInput) =
+      tested.list(input).map(_.attestations.map(found => (found.citekey.shown, found.targetId.shown)).sorted)
+    assertEquals(
+      listed((Some(EvidenceOperations.Citekey("zzvolc2004_ash")), None, None, None, None)),
+      Right(Vector("zzvolc2004_ash" -> "zz_battle"))
+    )
+    assertEquals(
+      listed(
+        (None, Some(EvidenceOperations.TargetType("place")), Some(EvidenceOperations.TargetId("zz_camp")), None, None)
+      ),
+      Right(Vector("zzhill1990_battle" -> "zz_camp"))
+    )
+    assertEquals(
+      listed((None, Some(EvidenceOperations.TargetType("place")), None, None, None)).map(_.size),
+      Right(2)
+    )
+    assertEquals(
+      listed((None, None, None, Some(EvidenceOperations.Limit(1)), Some(EvidenceOperations.Offset(2)))).map(_.size),
+      Right(1)
+    )
 
   test("a known target type passes the boundary and lists"):
     given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
