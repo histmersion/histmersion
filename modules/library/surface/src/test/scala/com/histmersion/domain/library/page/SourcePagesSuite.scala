@@ -84,7 +84,9 @@ final class SourcePagesSuite extends FunSuite:
     val cleanBody = shown(pagesFor(clean).page(WireCitekey("zqalpha1990_tell"), SourcePage.Full.Full, None))
     assert(!cleanBody.contains("format-notice"), cleanBody)
     val untidy =
-      clean.modify(_.notes).setTo(Some(Source.Notes("An escaped \\[\\[zq_article\\]\\] and <script>bad</script>.")))
+      clean
+        .modify(_.notes)
+        .setTo(Some(Source.Notes("An escaped \\[\\[zq_article\\]\\] and <script>bad</script>.\n\nA ** bad** phrase.")))
     val body = shown(pagesFor(untidy).page(WireCitekey("zqalpha1990_tell"), SourcePage.Full.SummaryOnly, None))
     assert(body.contains("These notes may not display correctly:"), body)
     assert(body.contains("notes, line 1"), body)
