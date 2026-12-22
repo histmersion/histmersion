@@ -81,8 +81,8 @@ final class RunModels[C^](
               .setTo(
                 RunModels.prompt(question.prompt, feedback)
               )
-            ToolLoop(asked, runner, ToolLoop.Decider.never)
-              .run(
+            val observed = ToolLoop(asked, runner, ToolLoop.Decider.never)
+              .observed(
                 client.observing(steps.progress),
                 whole.request(
                   definition.name,
@@ -91,29 +91,32 @@ final class RunModels[C^](
                   token = token
                 )
               )
-              .left
-              .map(RunSteps.Halt.Pause(_))
-              .map { result =>
-                val checked = result.answer.left
-                  .map(problem => RunSteps.Feedback.lift.carried(ModelWording.line(problem)))
-                  .flatMap(validate)
-                RunSteps.Answered(
-                  checked,
-                  RunModels.details(ref, billing, result, question.system),
-                  halt = Option.when(result.finish == ToolLoop.Finish.TokenLimit)(
-                    RunSteps.Halt.Pause(
-                      NonEmptyVector.one(
-                        ToolLoop.Problem.Undecoded(
-                          Answer.Decoding.NotSchema,
-                          Some(ToolLoop.Finish.TokenLimit),
-                          None
+            val result = observed.result
+            val checked = result.answer.left
+              .map(problem => RunSteps.Feedback.lift.carried(ModelWording.line(problem)))
+              .flatMap(validate)
+            Right(
+              RunSteps.Answered(
+                checked,
+                RunModels.details(ref, billing, result, question.system),
+                halt = observed.failure
+                  .map(RunSteps.Halt.Pause(_))
+                  .orElse(
+                    Option.when(result.finish == ToolLoop.Finish.TokenLimit)(
+                      RunSteps.Halt.Pause(
+                        NonEmptyVector.one(
+                          ToolLoop.Problem.Undecoded(
+                            Answer.Decoding.NotSchema,
+                            Some(ToolLoop.Finish.TokenLimit),
+                            None
+                          )
                         )
                       )
                     )
                   ),
-                  rejectedOutput = Option.when(checked.isLeft)(result.answer.toOption.map(codec.write)).flatten
-                )
-              }
+                rejectedOutput = Option.when(checked.isLeft)(result.answer.toOption.map(codec.write)).flatten
+              )
+            )
           }
         }
       yield answered

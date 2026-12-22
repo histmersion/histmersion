@@ -232,7 +232,12 @@ final class RunSteps(
                   started = started,
                   error = failure.map(StepAttempt.Error.lift.carried(_)),
                   writes = None,
-                  observed = Some(observed.details)
+                  observed = Some(observed.details),
+                  errorEntries = observed.halt.flatMap {
+                    case Halt.Pause(problems) => Some(errors.entries(problems))
+                    case Halt.Fail(problems)  => Some(errors.entries(problems))
+                    case Halt.Cancel          => None
+                  }
                 )
               )
             }
