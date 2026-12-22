@@ -54,6 +54,22 @@ final class RunSteps(
   def code[A](name: Checkpoint.Name, codec: Codec[A])(body: Writes -> Either[Problems, A]): Either[Halt, A] =
     codeAt(sequence.getAndUpdate(Checkpoint.Seq.after), name, codec)(body)
 
+  def fetched[C^, A, B](name: Checkpoint.Name, codec: Codec[B])(
+      fetch: (Unit -> Either[Problems, A])^{C}
+  )(publish: (A, Writes) -> Either[Problems, B]): Either[Halt, B] =
+    val seq = sequence.getAndUpdate(Checkpoint.Seq.after)
+    val started = RunJobs.Stamp.now(clock)
+    control.entered(seq, started)
+    leases.fenced(lease)(admitted).left.map(Halt.Fail(_)).flatMap { _ =>
+      replayed(seq, name, codec).flatMap {
+        case Some(value) => Right(value)
+        case None        =>
+          val fetched = try fetch(())
+          catch case NonFatal(failure) => Left(errors.unexpected(failure))
+          codeAt(seq, name, codec, Some(started))(writes => fetched.flatMap(value => publish(value, writes)))
+      }
+    }
+
   def approval(
       name: Checkpoint.Name,
       codec: Codec[RunApprovals.Decided],
@@ -160,14 +176,19 @@ final class RunSteps(
       )
     }
 
-  private def codeAt[A](seq: Checkpoint.Seq, name: Checkpoint.Name, codec: Codec[A])(
+  private def codeAt[A](
+      seq: Checkpoint.Seq,
+      name: Checkpoint.Name,
+      codec: Codec[A],
+      startedAt: Option[RunJobs.Stamp] = None
+  )(
       body: Writes -> Either[Problems, A]
   ): Either[Halt, A] =
     control.entered(seq, RunJobs.Stamp.now(clock))
     replayed(seq, name, codec).flatMap {
       case Some(value) => Right(value)
       case None        =>
-        val started = RunJobs.Stamp.now(clock)
+        val started = startedAt.getOrElse(RunJobs.Stamp.now(clock))
         val writes = Writes(run.row.dry, lease, leases, SharedState(Vector.empty))
         var attempted = Option.empty[StepState.Attempt]
         val result = try
