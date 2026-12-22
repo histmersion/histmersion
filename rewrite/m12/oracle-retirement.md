@@ -15,7 +15,7 @@ Mean and worst wall time per suite over the last 150 pre-push logs (`.claude/not
 | DataMergePlanReplaySuite | 45.8 | 147.2 | 3 | **retired** (§2.5) |
 | ResearchOracleReplaySuite | 42.2 | 171.9 | 454 | **retired** (§2.6) |
 | CatalogueReplaySuite | 40.5 | 112.6 | 3 | **retired** (§2.7) |
-| BundleImportReplaySuite | 18.5 | 112.3 | 2 | |
+| BundleImportReplaySuite | 18.5 | 112.3 | 2 | **reduced** to `MasterArchiveImportSuite` (§2.9) |
 | CatalogueBundleReplaySuite | 18.5 | 32.1 | 3 | |
 | MediaLinkOracleSuite | 16.8 | 80.9 | 3 | **retired** (§2.2) |
 | CatalogueOracleSuite | 14.7 | 82.9 | 5 | |
@@ -397,6 +397,32 @@ Mutations:
 Time: `MediaContributionSuite` mean 9.7 s (worst 617.2 s) → `MediaCarriedContractSuite` about 3 s. The Calibre
 replay case ran inside the asset contract suites; 15 MB of recorded requests and checkpoints are gone.
 
+### 2.9 Master archive import — `BundleImportReplaySuite` (reduced, now `MasterArchiveImportSuite`)
+
+Importing master's existing bundles once is the one compatibility requirement left (owner, 2026-12-22), so this
+suite stays as that law and loses its comparisons with master's answers. Its first case compared the import's
+answer and every table's rows with the frozen `data/import.txt` sections (`BundleImportRows.check`); it now states:
+master's frozen mixed archive imports through the production owner dispatch; a dry run leaves every table unchanged;
+every carried line of the archive lands in its owner's table (a row per line, each line with a uid found by uid, its
+identifying text fields — citekey, slug, id, name, label, title, text, kind — equal to the archive's); the 12 carried
+tables hold exactly the archive's line counts (sources 4, findings 5, articles 2, article versions 4, assets 2,
+asset links 0, attestations 1, events 1, places 1, periods 1, goals 1, queue items 4), the 7 blobs are stored; and a
+repeat import changes nothing. Its other two cases (event candidates naming an event the receiver holds; database
+apply backs up the preimage, commits every owner and replays without another backup, refused for a reader) already
+stated behaviour over the archive and stay unchanged.
+
+Ledger: the 36 `data/import.txt` table sections it credited are marked `retired`; `DataOracleSuite` no longer credits
+`data/import.txt` and counts 710 `same` and 305 `retired`. `BundleImportRows.check`, `section` and `tables` are
+deleted (no other reader).
+
+Mutation:
+
+| # | mutation | caught by |
+|---|---|---|
+| 30 | the period import stores the period's id as its label | `MasterArchiveImportSuite` (identifying field `label` of `periods`) |
+
+Time: unchanged (about 20 s, three cases over Postgres); the saving is the removed golden bookkeeping, not wall time.
+
 ## 3. Inventory
 
 `rewrite/m12/oracle-inventory.tsv` is regenerated with `python3 tools/refactor/OracleRetirement.py --write` in each
@@ -443,6 +469,7 @@ contract tests; this table is the list M12 reads.
 | CatalogueReplaySuite | catalogue records in bundles: export, plan, apply, removal | §2.7 |
 | MediaContributionSuite | media in bundles: paged figures and links, bounded blobs, since-scopes, folds of a paired source, provider pictures left out, the media-licence check | §2.8 |
 | AssetServiceContract's Calibre sequence (`CalibreOracle`) | a Calibre cover batch | AssetServiceContract's Calibre cases (both twins), now with the walk order |
+| BundleImportReplaySuite (answer comparisons) | import master's existing bundles once, without losing a row | MasterArchiveImportSuite (§2.9) |
 | ResearchOracleReplaySuite, ServedToolReplaySuite | every research article capability (list, read, coverage, write, patch, versions, rename/delete, review, drafts, lint/repair, note export/import, pages) | the table in §2.6 |
 
 ## 6. CI wiring

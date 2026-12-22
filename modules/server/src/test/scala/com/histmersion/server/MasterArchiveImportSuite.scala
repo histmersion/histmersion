@@ -33,11 +33,16 @@ import sttp.client4.{basicRequest, DefaultSyncBackend}
 import sttp.model.{Method, Uri}
 import sttp.tapir.server.netty.sync.NettySyncServer
 
+import java.io.ByteArrayInputStream
+import java.nio.charset.StandardCharsets.UTF_8
 import java.time.{Duration, LocalDate}
 import java.util.{Base64, Random}
 import java.util.concurrent.atomic.AtomicReference
+import java.util.zip.GZIPInputStream
 
-final class BundleImportReplaySuite extends FunSuite:
+import scala.annotation.tailrec
+
+final class MasterArchiveImportSuite extends FunSuite:
   private def accepted[A](value: Either[Problems, A]): A = value.fold(problems => fail(problems.toString), identity)
 
   private def fixture[A](database: Database, schema: Schema.Version)(use: BundleWiring^ => A): A =
@@ -102,7 +107,7 @@ final class BundleImportReplaySuite extends FunSuite:
     assertEquals(DataOracle.digest(bytes), hash)
     bytes.toVector
 
-  test("the frozen mixed archive imports through production owner dispatch and dry run leaves every table unchanged"):
+  test("master's frozen mixed archive imports every row it carries; a dry run and a repeat change nothing"):
     val archive = Base64.getEncoder.encodeToString(captured.toArray)
     TestDatabase.scratch("m8_import_replay") { settings =>
       TestDatabase.opened(settings, Instance.Holder("bundle-import-replay")) { database =>
@@ -119,22 +124,44 @@ final class BundleImportReplaySuite extends FunSuite:
           )
           assertEquals(result.applied.shown, "true", writeToString(result))
           assertEquals(result.blobs.shown, "7")
-          val golden =
-            DataOracle.resource("data/import.txt").linesIterator.drop(1).takeWhile(!_.startsWith("# ")).mkString("\n")
-          assertEquals(
-            OracleAnswer.sorted(DataOracle.field(DataOracle.json(writeToString(result)), "counts")),
-            OracleAnswer.sorted(DataOracle.field(DataOracle.json(golden), "counts"))
-          )
-          val normalized = OracleAnswer(Map(result.from.id.shown -> "instance:work")).of(
-            200,
-            writeToString(result).replace(result.planHash.getOrElse(fail("missing plan hash")).shown, "DIGEST")
-          )
-          assertEquals(
-            OracleAnswer.sorted(DataOracle.json(OracleAnswer.without(normalized, Set("ok")).drop(4))),
-            OracleAnswer.sorted(DataOracle.json(golden))
-          )
           val imported = TestDatabase.contents(settings, Set.empty)
-          BundleImportRows.check(settings, result, imported)
+          val files = MasterArchiveImportSuite.entries(captured)
+          val kept = Composition.dataRegistry.carried.map(_._2).flatMap { entry =>
+            entry.table.map(_.shown).zip(files.get(entry.name.toString)).map { (table, text) =>
+              val lines = text.linesIterator.filter(_.nonEmpty).map(DataOracle.json).toVector
+              val rows = imported.getOrElse(table, fail(s"no table $table")).map(DataOracle.json)
+              assert(rows.size >= lines.size, s"$table holds ${rows.size.toString} of ${lines.size.toString} lines")
+              lines.filter(_.asObject.exists(_("uid").nonEmpty)).foreach { line =>
+                val uid = DataOracle.text(line, "uid")
+                val row = rows
+                  .find(_.asObject.flatMap(_("uid")).flatMap(_.asString).contains(uid))
+                  .getOrElse(fail(s"$table lost $uid"))
+                MasterArchiveImportSuite.identifying.foreach { name =>
+                  val carried = line.asObject.flatMap(_(name)).flatMap(_.asString)
+                  val stored = row.asObject.flatMap(_(name)).flatMap(_.asString)
+                  if carried.nonEmpty && stored.nonEmpty then assertEquals(stored, carried, s"$table $uid $name")
+                }
+              }
+              table -> lines.size
+            }
+          }
+          assertEquals(
+            kept.toMap,
+            Map(
+              "goals" -> 1,
+              "queue_items" -> 4,
+              "places" -> 1,
+              "periods" -> 1,
+              "events" -> 1,
+              "attestations" -> 1,
+              "assets" -> 2,
+              "asset_links" -> 0,
+              "sources" -> 4,
+              "findings" -> 5,
+              "articles" -> 2,
+              "article_versions" -> 4
+            )
+          )
           val repeated = accepted(
             this.imported(wiring, readFromString[Merge.Imported.Request](s"""{"archive":"$archive"}"""))
           )
@@ -322,3 +349,20 @@ final class BundleImportReplaySuite extends FunSuite:
     def next(): Either[Problems, Option[Vector[Byte]]] =
       val before = pending.getAndSet(Vector.empty)
       Right(Option.when(before.nonEmpty)(before))
+
+object MasterArchiveImportSuite:
+  def identifying: Vector[String] = Vector("citekey", "slug", "id", "name", "label", "title", "text", "kind")
+
+  def entries(archive: Vector[Byte]): Map[String, String] =
+    val input = GZIPInputStream(ByteArrayInputStream(archive.toArray))
+    @tailrec def read(found: Map[String, String]): Map[String, String] =
+      val header = input.readNBytes(512)
+      if header.length < 512 || header.forall(_ == 0.toByte) then found
+      else
+        val name = String(header.take(100).takeWhile(_ != 0.toByte), UTF_8)
+        val size = Integer.parseInt(String(header.slice(124, 136).takeWhile(_ != 0.toByte), UTF_8).trim, 8)
+        val bytes = input.readNBytes(size)
+        val _ = input.readNBytes((512 - size % 512) % 512)
+        read(found.updated(name, String(bytes, UTF_8)))
+    try read(Map.empty)
+    finally input.close()
