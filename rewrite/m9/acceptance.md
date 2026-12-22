@@ -4312,3 +4312,23 @@ Uncached on this head: research-model `testOnly *` (24 suites), research-surface
 `McpSuite` 9, `McpContractSuite` 2, `AgentMcpSuite` 6, `OpenApiContractSuite` 3, `AgentToolboxSuite` 8,
 `AutomationRegistrySuite` 3, `ResearchContributionSuite` 23, `SettingsContractSuite` 9, `architecture/testOnly *`
 (13 suites), `format-check.sh` with its canary. Pinned JDK 25.6.5.1, no native build.
+
+### 17.8 propose-articles v1, start refusals, the stale-patch trap, offered tools (branch `m9-s10`, 2026-12-23)
+
+| item | built | proof |
+|---|---|---|
+| refusal at start (shared interface, own commit) | automation `RunProgram.admitted` (default: admit), asked by `RunPrograms.validate` and the server's generation programs after the run options parse; compile-article refuses a new article without a title (`Untitled`) or a filter (`Unfiltered`) before a run row exists, as master's `start_run` did | `CompileWorkflowContract` case on both twins (no row created; an existing article needs neither) |
+| stale patch inside a step | a `Stale` from `WritingService.patch` inside the step's publication aborts the step even when matched: review-article failed when a person edited the article while the fixer worked. `ReviewWrites` now compares the stored update time with the snapshot's first and takes the conflict path (warning, full re-review), as `CompiledArticles` does | `ReviewWorkflowContract` case on both twins (edits during the fixer's turn; failed on the in-memory twin before the fix) |
+| `check_edits` | `RunModels` replaces a step's tool list with the contributions its definition allows, so compile-writer and article-fixer were already offered `check_edits` (the extractor nothing); no code change | assertions in the compile and review contracts on both twins |
+| propose-articles v1 | research-model `ProposeArticles` (pipeline `propose-articles`, version 1; master's steps `load`, `propose`, `record`, `close`) and `ArticlePlanning` (the pure checks: a valid free slug, a title, a known kind, a filter; the least sources; less than the most overlap with the area's articles and the ones proposed before it in the plan; too many articles; a plan nothing survives goes back with its reasons until the last round); research-surface `AreaPlanner` (the checked model step, the corpus reach and slug checks) and `PlannedAreas` (the goal, its parents and sub-goals, their linked articles with filters and citations, queries, vocabulary; the `article-plan` approval opened through `ApprovalService.Proposals.subject`, not waited for; the UTC log line); research-wire `ArticlesAnswer`; research-config `ProposeArticlesConfig`; research-infra `stored.ProposeCheckpoints` (master's documents, dropped reasons as objects or plain text, the `plan-quota` actor kept); registered in `AgentRegistry` with the settings node `agents.propose-articles` | `ArticlePlanningSuite` (5, with the law that an article overlapping one proposed earlier in the plan is dropped), `ProposeCheckpointsSuite` (3), `ProposeArticlesConfigSuite` (2), `SettingsContractSuite` 9; `ProposeWorkflowContract` on both twins (4): the new article kept and the taken, thin and overlapping ones dropped with an open plan approval and the log line; a plan nothing survives goes back, and on the last round no approval is opened; a dry run keeps what it would write; **resume**: a master run journalled through `propose` opens its plan with no model call |
+
+master's `VocabularySize` (40) and `OverlapCap` (1000) constants are now `agents.seed.vocabulary` and
+`agents.seed.overlap-sources`, listed as proposed in `rewrite/migration.md` §6. The articles a seeding manager has
+planned enter the area through `ProposeArticles.Planned`, which S11 implements (none until then); the autopilot's
+checked decision of `article-plan` is S11's too.
+
+Uncached on this head: `InMemoryResearchWorkflowSuite` 26 and `PostgresResearchWorkflowSuite` 26 (55473,
+`histmersion_test`), research-model `testOnly *` (25 suites), research-surface and research-config `testOnly *`,
+`ProposeCheckpointsSuite` 3, `AutomationRegistrySuite` 3, `McpSuite` 9, `AgentMcpSuite` 6, `AgentToolboxSuite` 8,
+`ResearchContributionSuite` 23, `WorkflowsSuite` 11, `SettingsContractSuite` 9, `architecture/testOnly *` (13 suites;
+the first run caught `PlanAnswer` named twice among wire parts, now `ArticlesAnswer`), `format-check.sh` with its canary.
