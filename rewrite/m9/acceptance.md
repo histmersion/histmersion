@@ -32,7 +32,7 @@ Required CI means the checks required on `next`, not a successful documentation 
 | **S11** | Managers, hints, holds, retries and cron | notYet | Four contributed kinds; once-only dispatch/evaluation, holds/backoff/cron and proofs |
 | **S12** | Scheduler and focus | notYet | Non-blocking tick, pure dry pass, all capacity/ordering/why/focus/stall cases and budgets |
 | **S13** | Autopilot, drain and housework | notYet | Manual defaults, caps/digest/depth/ingest/recheck/restart, worker quiescence and proofs |
-| **S14** | TACIT sidecar spike | notYet | Measured startup/memory/stable compiler/scope refusal report; no adoption decision |
+| **S14** | TACIT sidecar spike | local spike reported (§15); native round trip open, CI only; no adoption decision | [Measured report](s14-tacit-report.md): startup, peak/per-session memory, cancellation/timeout/cleanup, stable runtime failure and 18 capability refusals; production adapters and native proof remain open |
 | **S15** | Complete equivalence | notYet | Every section; restored-copy read/write/file/master cross-read, native, proofs and required CI |
 
 No M9 roadmap acceptance is established. Inherited obligations are in plan §5 and §5 below; their original
@@ -512,7 +512,7 @@ review ledgers and generated trees. State each normalization and assert raw byte
 | master/next M8 backup and Goal/Queue bundle cross-reads | notYet | Existing automation table/creator/alias/queue preservation with M8's complete global proof; engine activity not newly shared |
 | source/article/figure attribution held by M5/M7 | notYet | Identical attribution inputs at both surfaces; full original row/Markdown assertions and accepted Q1 behavior, no filtered creator fields |
 | active work during reload/restore/drain/lease takeover | notYet | Old generations cannot publish stale results; no duplicate committed dispatch/effect/checkpoint; bounded stop/reconcile/resume |
-| TACIT supervised sidecar experiment | notYet | Stable-compiler feasibility, per-session/peak memory, startup/cancel/cleanup and permitted/refused capability evidence; no product adoption inferred |
+| TACIT supervised sidecar experiment | local measurements recorded (§15); native/production integration open | [S14 report](s14-tacit-report.md): stable compilation passes but session initialization fails; nightly positive reads and 18 refusals, memory/startup and bounded parent cleanup measured; no product adoption inferred |
 
 Measure cold/warm p50/p95/max with sample/query counts, concurrency, returned sizes and contention at actual
 restored densities, including messages/steps/approvals/managers/goals/queues. Interactive target: **≤100 ms**
@@ -552,8 +552,9 @@ Plan §5 assigns every literal M9 hold found in M5/M7/M8 acceptance and migratio
 
 M7's separate Kindlings/provider-policy/grammar holds remain M7's; M5's old R3 capture gap was later closed.
 M8's global sessions/import/apply/ledger/jobs/final rows remain M8's. None becomes an accepted exemption.
-The automation data check, complete #67 capture, live measurements and TACIT spike feasibility remain
-explicit evidence work. The seven owner answers are decided in plan §6; implementation is unproved.
+The automation data check, complete #67 capture and live measurements remain explicit evidence work.
+TACIT's local feasibility experiment is recorded in §15; native and production integration remain open.
+The seven owner answers are decided in plan §6; implementation is unproved.
 
 ## 6. Planning change verification
 
@@ -1369,3 +1370,60 @@ watchdog over the jobs owner port, the lease keeper that stops owned work within
 before resuming (Q3's process half), the run token's issue (`LentTools.readable`, `grace.after(step limit)`) and
 revocation, the quota guard `POST /api/agents/quota/claude`, the Codex retention pass as a supervised background job,
 the run surfaces, and the native smoke (CI-proved).
+
+## 15. S14: the isolated TACIT sidecar experiment (branch `m9-s14`, 2026-12-22)
+
+The [S14 report](s14-tacit-report.md) records local evidence from standalone
+[`rewrite/spikes/tacit/`](../spikes/tacit/README.md), starting at `next-base`,
+`7f25bc37b0`. Code commits: `e5c9e38321` (pinned build, safe read interface, generated
+role/starter policy and its tests), `b3a2535dda` (stdio supervisor, refusal/lifecycle
+probes and measurements). No production part, edge, dependency, enforcement change,
+stored schema or runtime registration was added. No oracle answer was re-recorded
+or newly credited.
+
+Unmodified TACIT 0.2.3 (`9b036bcd25915ac26b684413b2a61b3c133963f6`), with its pinned
+Scala nightly, executes a synthetic Histmersion `LibraryRead` interface compiled in
+safe mode without a new trust annotation. Policy generation intersects the fixture
+role's tools with the starter's declared permissions; three tests cover all 32
+subsets and malformed declarations. Both allowed source projections succeed before
+and after 18 refusal probes: filesystem/exec/network scopes, direct and aliased JDK
+effects, forged constructors/subclasses, widened role/scope, escaped grants/closures,
+hidden policy access and reconfiguration. The policy's filesystem, command and
+network outer bounds are empty.
+
+Local measurements on shared arm64 macOS, with a 768 MiB maximum JVM heap:
+
+- Three fresh timing trials: median JVM-to-first-read 4,445.863 ms, maximum
+  6,897.608 ms; six additional warm-session creations median 303.525 ms; 24 warm
+  reads median 54.219 ms, p95 142.017 ms. These tiny synthetic reads prove no
+  restored-density interactive budget.
+- Twelve independent processes with zero through three sessions: first session's
+  marginal peak about 221–250 MiB; further sessions about 29–52 MiB each. Timing
+  trials peak at 518,256 KiB (506.109 MiB) RSS. These are kernel lifetime peaks,
+  not retained heap or proof that session deletion reclaims memory promptly.
+- The 1,500 ms internal timeout answers in 1,506.366 ms, but the next expression
+  also times out: that session is unusable in the observed probe. In-band MCP
+  cancellation gives no reply during one second; the parent stops the child in
+  21.254 ms, and a parent deadline stops it in 24.525 ms. A SIGSTOPped JVM forces
+  SIGKILL after the 500 ms grace (517.344 ms total). Every child is reaped, reader
+  joined and temporary directory removed; normal session deletion and EOF also pass.
+
+Stable Scala 3.10.1 compiles and assembles both jars, but `create_repl_session`
+exits 1 with `NoClassDefFoundError: dotty/tools/repl/StopRepl`. Stable runtime
+compatibility is unproved. Upstream also omits MCP `isError` on runtime policy
+exceptions; the refusal evidence records the original denial text rather than
+claiming successful outcome signaling. Neither defect was worked around.
+
+Validation: standalone compile/test/bundle on nightly and stable (three actual
+policy tests); the complete nightly measurement/probe run; root
+`architecture/testOnly *`, 13 suites with none cached; the format check and its
+canary; import conventions (one added Scala source, no changes needed). The stable
+runtime probe fails as above. No native image was built locally.
+
+**Open:** the report's CI-only native-server → JVM-sidecar proof recipe, actual
+owner-service/run-token callbacks, production registry equality and permission
+revocation/generation fencing. The fixture uses synthetic immutable projections
+and builds policy into its library jar, not a production policy distributor.
+Recommendation: retain the spike until stable-runtime, failure-signaling,
+termination, memory-admission and integration evidence is adequate. D18's adoption
+decision remains with the owner after cut-over; this ledger records no adoption.
