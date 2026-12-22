@@ -81,7 +81,8 @@ final class PluginHarness private (
     budgets: UpstreamBudget.Lender,
     grants: Map[Plugin.Info.Id, Grants],
     blocks: Map[Plugin.Info.Id, Settings],
-    site: PluginHarness.Site
+    site: PluginHarness.Site,
+    paced: PluginHarness.Paced
 ):
   /** Whether the plugin registered, was disabled by its settings, or failed with the host's problems. */
   def status: PluginSet.Status = set.status(plugin).getOrElse(PluginSet.Status.Disabled)
@@ -354,10 +355,10 @@ final class PluginHarness private (
       unauthorised
     )
 
-  /** Every wait the host's pacing made for the plugins so far, in order. The testkit's pacing is virtual: it never
-    * sleeps, it only moves its own clock on by each wait.
+  /** Every wait the host's pacing made for the plugins so far, in order. With the default virtual pacing nothing
+    * sleeps: the pacing's own clock moves on by each wait.
     */
-  def waits: Vector[Duration] = site.pacing.waits
+  def waits: Vector[Duration] = paced.waits
 
 object PluginHarness:
   /** Loads `plugin` with `settings`, lends the harness to `use` and answers what it returned. `Left` when the plugin is
@@ -407,7 +408,9 @@ object PluginHarness:
     * server's own settings, and the largest copy, in bytes, the host downloads for a fetcher that answers `Elsewhere`
     * (the server's `histmersion.acquire.download.max-bytes`), and the upstream budgets it lends fetchers. Tests may
     * supply controlled budgets; an absent upstream refuses every reservation, as on the host. `pacing` is the clock
-    * behind the plugins' `Plugin.Context.pacing`: virtual, starting at zero, so a paced plugin's test never sleeps.
+    * behind the plugins' `Plugin.Context.pacing`: virtual by default, starting at zero, so a paced plugin's test never
+    * sleeps; a test that records from a live upstream passes `HostPacing.Clock.live` to keep the upstream's crawl
+    * delay.
     */
   final case class Site(
       environment: Map[String, String],
@@ -418,8 +421,16 @@ object PluginHarness:
       largest: CopyLimit,
       budgets: UpstreamBudget.Lender = UpstreamBudget.Lender.withheld,
       processes: Processes = Processes.launching(Map.empty),
-      pacing: HostPacing.Virtual = HostPacing.Virtual(0L)
+      pacing: HostPacing.Clock = HostPacing.Virtual(0L)
   )
+
+  final private class Paced(clock: HostPacing.Clock) extends HostPacing.Clock:
+    private val waited: AtomicReference[Vector[Duration]] = AtomicReference(Vector.empty)
+    def now: Long = clock.now
+    def waitFor(milliseconds: Long): Unit =
+      val _ = waited.updateAndGet(_ :+ Duration.ofMillis(milliseconds))
+      clock.waitFor(milliseconds)
+    def waits: Vector[Duration] = waited.get()
 
   /** Where a command-line AI runtime's step runs: the generated runtime trees, if any, the server user's home a `~`
     * setting means, and the host's bounds on what its program writes (`histmersion.plugin-host.runtimes`).
@@ -433,6 +444,7 @@ object PluginHarness:
       use: PluginHarness => A
   ): Either[Problems, A] =
     val lines = AtomicReference(Vector.empty[LogLine])
+    val paced = Paced(site.pacing)
     val guarded = Guarded(site.budget, site.clock, ProviderCalled.Journal.none)
     val discovered = guarded.discover(site.loader)
     for
@@ -454,7 +466,7 @@ object PluginHarness:
         wire.outbound,
         site.processes,
         IdSource.counting(site.clock.instant()),
-        Some(site.pacing)
+        Some(paced)
       )
       set = host.generation(discovered, configuration, PluginSet.empty, PluginSet.Rebuild.Everything)
       answer = use(
@@ -468,7 +480,8 @@ object PluginHarness:
           site.budgets,
           grants,
           blocks,
-          site
+          site,
+          paced
         )
       )
       _ <- wire.problems.toLeft(())
