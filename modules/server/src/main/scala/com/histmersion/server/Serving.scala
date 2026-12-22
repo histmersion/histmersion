@@ -1,10 +1,11 @@
 package com.histmersion
 package server
 
+import api.automation.agents.RunInfo as WireRunInfo
 import api.catalogue.periods.PeriodsOperations
 import api.kernel.BuildId
 import api.settings.instance.{About, Info}
-import config.automation.GenerationConfig
+import config.automation.{GenerationConfig, RunDocumentConfig, RunSupervisorConfig, RunWatchdogConfig, StepConfig}
 import config.basemap.BasemapConfig
 import config.catalogue.{EventsConfig, PeriodsConfig, PlacesConfig}
 import config.data.{BackupsConfig, DataConfig, LintConfig}
@@ -16,16 +17,33 @@ import config.ocr.OcrRuntimeConfig
 import config.plugins.{FetchChainConfig, PluginHostConfig, PluginsConfig}
 import config.research.ResearchConfig
 import config.settings.{AccessConfig, LayeredSettings, Layers, LogConfig, ReferenceConf, ReloadConfig, RolesConfig, Ui}
-import domain.automation.agents.{AgentStateService, PostgresAgentStateRepository, RunTokens}
+import domain.automation.agents.{
+  AgentStateService,
+  Checkpoint,
+  Engine,
+  JsonCheckpoint,
+  Lease,
+  PostgresAgentStateRepository,
+  RunDocuments,
+  RunService,
+  RunState,
+  RunSteps,
+  RunTokens,
+  StepAttempt,
+  StepState
+}
 import domain.automation.goals.{GoalRecordService, GoalService, PostgresGoalRepository}
 import domain.automation.models.{
   CodexHome,
+  ModelRef,
   ModelSettingsService,
   PlanPoolService,
   PluginModelClients,
   PostgresModelSettingsRepository,
   PostgresPlanPoolRepository,
-  PostgresSpendHistory
+  PostgresSpendHistory,
+  Price,
+  Usage
 }
 import domain.automation.subjects.{PostgresSubjectRepository, SubjectService}
 import domain.automation.worklists.{PostgresQueueRepository, QueueService}
@@ -80,7 +98,8 @@ import domain.catalogue.places.{
 }
 import domain.catalogue.places.{PictureEquivalentsService, PostgresPictureEquivalents}
 import domain.catalogue.places.refinement.{PostgresRepository as RefinementRepository, Service as RefinementService}
-import domain.kernel.entity.Id
+import domain.kernel.creator.Creator
+import domain.kernel.entity.{Id, IdSource}
 import domain.kernel.principal.Principal
 import domain.kernel.problem.Problems
 import domain.library.acquisition.{
@@ -192,7 +211,7 @@ import util.data.credits.Credits
 import util.data.exchange.Carried
 import util.data.maintenance.Relocation
 import util.data.storage.{FileStorageReports, StorageReports}
-import util.database.{Database, Instance, Migrator, SharedState}
+import util.database.{Database, Instance, Migrator, SharedMemory, SharedState}
 import util.http.Response
 import util.http.{Header, Http, Request, Url}
 import util.identity.{
@@ -205,8 +224,9 @@ import util.identity.{
   PostgresRecordRepository,
   RecordService
 }
-import util.jobs.{JobService, PostgresJobRepository}
+import util.jobs.{JobService, PostgresJobRepository, RunJobs}
 import util.log.{JournalFiles, LogInbox, LogService, LogWriter, PostgresLogRepository, Trace, TracedTransactor, Tracing}
+import util.nonempty.NonEmptyVector
 import util.ocr.ConverterSupervisor
 import util.plugins.Grants
 import util.plugins.PluginSet
@@ -228,7 +248,7 @@ import sttp.tapir.server.netty.NettyConfig
 import sttp.tapir.server.netty.sync.NettySyncServer
 
 import java.security.SecureRandom
-import java.time.Duration
+import java.time.{Clock, Duration}
 import java.util.concurrent.TimeUnit
 
 import scala.concurrent.duration.Duration as ScalaDuration
@@ -273,7 +293,7 @@ object Serving:
 
   def netty: NettyConfig = NettyConfig.default.eventLoopConfig(NettyConfig.EventLoopConfig.nio)
 
-  def selfCheck(bundled: Bundled, allocator: ByteBufAllocator): ServerExit =
+  def selfCheck(bundled: Bundled, allocator: ByteBufAllocator, clock: Clock): ServerExit =
     val resources = for
       _ <- Bundled.text(bundled.loader, Key("reference.conf"))
       _ <- Bundled.text(bundled.loader, Key("web/index.html"))
@@ -294,14 +314,122 @@ object Serving:
     else
       catalogue.setting(Setting.Key("histmersion.db.url")) match
         case Some(url) if url.default.isEmpty && url.variable.isDefined =>
-          Logger.root.info(
-            s"hello from the capture-checked native server: reference.conf read, " +
-              s"${catalogue.settings.size.toString} settings, no default database; JDK tzdb, resources, main-thread config, unpooled NIO"
+          checkedRun(bundled, clock).fold(
+            problems =>
+              Logger.root.error(s"scripted run self-check failed: ${problems.toString}")
+              ServerExit.Failed
+            ,
+            exit =>
+              if exit == ServerExit.Stopped then
+                Logger.root.info(
+                  s"hello from the capture-checked native server: reference.conf read, " +
+                    s"${catalogue.settings.size.toString} settings, no default database; " +
+                    "JDK tzdb, resources, main-thread config, unpooled NIO; " +
+                    "scripted model checkpoint replayed after resume; dry writes skipped"
+                )
+              else Logger.root.error("scripted run self-check failed its checkpoint, replay or dry-write assertions")
+              exit
           )
-          ServerExit.Stopped
         case _ =>
           Logger.root.error("reference.conf must declare histmersion.db.url by its variable alone, with no default")
           ServerExit.Failed
+
+  private def checkedRun(bundled: Bundled, clock: Clock): Either[Problems, ServerExit] =
+    given Creator = Creator.unrecorded
+    val configured = for
+      layers <- Layers.of(bundled.reference, Layers.UserFile.none, Map.empty).left.map(NonEmptyVector.one(_))
+      documents <- RunDocumentConfig
+        .settings(layers.resolved)
+        .left
+        .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.agents.run-documents"))))
+      policy <- RunSupervisorConfig
+        .settings(layers.resolved)
+        .left
+        .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.agents"))))
+      watchdog <- RunWatchdogConfig
+        .settings(layers.resolved)
+        .left
+        .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.agents.watchdog"))))
+      limits <- StepConfig
+        .limits(layers.resolved)
+        .left
+        .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.agents.step"))))
+    yield (documents, policy, watchdog, limits)
+    configured.flatMap { (documents, policy, watchdog, limits) =>
+      val ids = IdSource.counting(clock.instant())
+      val memory = SharedMemory()
+      val storage = RunStorage.inMemory(memory, clock, ids, RunDocuments(Live.fixed(documents)))
+      val calls = memory.cell(0)
+      val phase = memory.cell(0)
+      val writes = memory.cell(0)
+      val codec = JsonCheckpoint.of[WireRunInfo.Resume]
+      val payload = WireRunInfo.Resume(budgetUsd = None, budgetTokens = None)
+      val details = RunSteps.Details(
+        model = Some(ModelRef.Wire("local:self-check")),
+        actualModel = Some(ModelRef.Wire("local:self-check")),
+        usage = Usage.none,
+        cost = Price.Usd.none,
+        firstCallTokens = None,
+        turns = Some(StepAttempt.Turns(1)),
+        trace = Vector.empty
+      )
+      val workflows = new Engine.Workflows:
+        def pipelines: Set[RunJobs.Pipeline] = Set(RunJobs.Pipeline("self-check"))
+        override def version(pipeline: RunJobs.Pipeline): Option[RunJobs.Version] = Some(RunJobs.Version(1))
+        def run(record: RunService.Record, steps: RunSteps): Either[RunSteps.Halt, Unit] =
+          steps
+            .model(Checkpoint.Name("scripted-model"), codec, StepState.MaxRetries.lift.carried(limits.retries)) { _ =>
+              val _ = calls.updateAndGet(_ + 1)
+              Right(RunSteps.Answered(Right(payload), details))
+            }
+            .flatMap { answer =>
+              if phase.get() == 0 then
+                phase.set(1)
+                Left(RunSteps.Halt.Pause(NonEmptyVector.one(Engine.Refused.Requested)))
+              else
+                steps
+                  .code(Checkpoint.Name("dry-write"), codec) { writing =>
+                    writing.write(Checkpoint.Output("{\"selfCheck\":true}")) {
+                      val _ = writes.updateAndGet(_ + 1)
+                      Right(answer)
+                    }(answer)
+                  }
+                  .map(_ => ())
+            }
+      val engine = Engine(
+        storage.runs,
+        storage.journal,
+        storage.leases,
+        workflows,
+        clock,
+        memory,
+        RunErrors(ServerAnswers(), ids),
+        Live.fixed(watchdog),
+        Live.fixed(policy.retention)
+      )
+      for
+        lease <- storage.leases.takeOver(Lease.Name.agents, Lease.Owner("self-check"), policy.ttl)
+        _ <- engine.reconcile(lease)
+        queued <- engine.start(
+          lease,
+          RunService.Request(
+            RunJobs.Pipeline("self-check"),
+            RunJobs.Target("fixture"),
+            RunJobs.Document("{}"),
+            RunJobs.Dry.Yes
+          )
+        )
+        paused <- engine.execute(lease, queued.row.id)
+        _ <- engine.control(lease, queued.row.id, Engine.Action.Resume, Engine.Budget.unchanged)
+        done <- engine.execute(lease, queued.row.id)
+        attempts <- storage.journal.attempts(queued.row.id)
+      yield
+        if paused.state == RunState.Paused && done.state == RunState.Done && done.row.dry == RunJobs.Dry.Yes &&
+          calls.get() == 1 && writes.get() == 0 && attempts.size == 2 &&
+          attempts.forall(_.checkpoint.state == StepState.Done) && attempts.lastOption.exists(_.wouldWrite.isDefined)
+        then ServerExit.Stopped
+        else ServerExit.Failed
+    }
 
   def serve(context: SystemContext^, bundled: Bundled, listening: Listening): ServerExit =
     run(context, bundled, listening, SpanCorrecting.Start.Serve)
