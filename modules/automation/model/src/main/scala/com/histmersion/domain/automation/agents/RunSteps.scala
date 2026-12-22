@@ -129,6 +129,69 @@ final class RunSteps(
       }
     }
 
+  def folded[C^, S, K, R, A](name: Checkpoint.Name, fold: Fold[S, K, A])(
+      fetch: (K -> Either[Problems, R])^{C}
+  )(publish: (S, K, R, Writes) -> Either[Problems, S]): Either[Halt, A] =
+    val seq = sequence.getAndUpdate(Checkpoint.Seq.after)
+    val started = RunJobs.Stamp.now(clock)
+    control.entered(seq, started)
+    val loaded: Either[Problems, Fold.Published[S, A]] = runs.publishing(lease, run.row.id) { current =>
+      stored(seq, name, fold.result).flatMap {
+        case Some(value) =>
+          if current.row.observed.continuation.exists(_.seq == RunJobs.Continuation.Seq.lift.carried(seq)) then
+            Left(NonEmptyVector.one(Refused.ContinuationInvalid(seq, name)))
+          else Right(Fold.Published.Completed[S, A](value))
+        case None =>
+          current.row.observed.continuation match
+            case None =>
+              Right(
+                Fold.Published.More[S, A](
+                  Fold.Progress(
+                    fold.initial,
+                    expected = None,
+                    RunJobs.Continuation.Offset.start,
+                    Vector.empty
+                  )
+                )
+              )
+            case Some(frame) =>
+              for
+                _ <- Either.cond(
+                  frame.seq == RunJobs.Continuation.Seq.lift.carried(seq) &&
+                    frame.name == RunJobs.Continuation.Name.lift.carried(name),
+                  (),
+                  NonEmptyVector.one(Refused.ContinuationInvalid(seq, name))
+                )
+                value <- fold.state
+                  .read(Checkpoint.Output.lift.carried(frame.output))
+                  .left
+                  .map(why =>
+                    NonEmptyVector.one(Refused.CheckpointUnread(seq, name, Checkpoint.Output.lift.carried(why)))
+                  )
+                _ <- Either.cond(
+                  RunJobs.Continuation.Offset.remaining(frame.offset, fold.inputs).isDefined,
+                  (),
+                  NonEmptyVector.one(Refused.ContinuationInvalid(seq, name))
+                )
+              yield Fold.Published.More[S, A](
+                Fold.Progress(
+                  value,
+                  Some(frame),
+                  frame.offset,
+                  frame.writes.map(Checkpoint.Output.lift.carried(_))
+                )
+              )
+      }
+    }
+    loaded.left.map(Halt.Fail(_)).flatMap {
+      case Fold.Published.Completed(value) => Right(value)
+      case Fold.Published.More(progress)   =>
+        RunJobs.Continuation.Offset
+          .remaining(progress.offset, fold.inputs)
+          .toRight(Halt.Fail(NonEmptyVector.one(Refused.ContinuationInvalid(seq, name))))
+          .flatMap(inputs => foldRead(seq, name, fold, progress, inputs.toList, started)(fetch)(publish))
+    }
+
   def approval(
       name: Checkpoint.Name,
       codec: Codec[RunApprovals.Decided],
@@ -210,7 +273,10 @@ final class RunSteps(
     Checkpoint.Seq.reserved(before, count)
 
   private def replayed[A](seq: Checkpoint.Seq, name: Checkpoint.Name, codec: Codec[A]): Either[Halt, Option[A]] =
-    admitted.flatMap(_ => journal.attempts(run.row.id)).left.map(Halt.Fail(_)).flatMap { attempts =>
+    stored(seq, name, codec).left.map(Halt.Fail(_))
+
+  private def stored[A](seq: Checkpoint.Seq, name: Checkpoint.Name, codec: Codec[A]): Either[Problems, Option[A]] =
+    admitted.flatMap(_ => journal.attempts(run.row.id)).flatMap { attempts =>
       val found = attempts
         .filter(attempt => attempt.checkpoint.seq == seq && attempt.checkpoint.state == StepState.Done)
         .lastOption
@@ -219,9 +285,9 @@ final class RunSteps(
         case Checkpoint.Verdict.Fresh                      => Right(None)
         case Checkpoint.Verdict.Reuse(value)               => Right(Some(value))
         case Checkpoint.Verdict.Reordered(recorded, asked) =>
-          Left(Halt.Fail(NonEmptyVector.one(Refused.Reordered(seq, recorded = recorded, asked = asked))))
+          Left(NonEmptyVector.one(Refused.Reordered(seq, recorded = recorded, asked = asked)))
         case Checkpoint.Verdict.Unreadable(name, why) =>
-          Left(Halt.Fail(NonEmptyVector.one(Refused.CheckpointUnread(seq, name, why))))
+          Left(NonEmptyVector.one(Refused.CheckpointUnread(seq, name, why)))
     }
 
   private def admitted: Either[Problems, Unit] =
@@ -242,11 +308,99 @@ final class RunSteps(
       )
     }
 
+  @tailrec private def foldRead[C^, S, K, R, A](
+      seq: Checkpoint.Seq,
+      name: Checkpoint.Name,
+      fold: Fold[S, K, A],
+      progress: Fold.Progress[S],
+      pending: List[K],
+      started: RunJobs.Stamp
+  )(fetch: (K -> Either[Problems, R])^{C})(
+      publish: (S, K, R, Writes) -> Either[Problems, S]
+  ): Either[Halt, A] =
+    fold.decision(progress.value) match
+      case Fold.Decision.Done => foldFinished(seq, name, fold, progress, started)
+      case Fold.Decision.More =>
+        pending match
+          case Nil           => foldFinished(seq, name, fold, progress, started)
+          case input :: tail =>
+            val fetched = try leases.fenced(lease)(admitted).flatMap(_ => fetch(input))
+            catch case NonFatal(failure) => Left(errors.unexpected(failure))
+            val result: Either[Problems, Fold.Published[S, A]] = try
+              fetched.flatMap { read =>
+                val writes = Writes(run.row.dry, lease, leases, SharedState(progress.writes))
+                runs.publishing(lease, run.row.id) { current =>
+                  for
+                    _ <- continuing
+                    completed <- stored(seq, name, fold.result)
+                    next <- completed match
+                      case Some(value) => Right(Fold.Published.Completed[S, A](value))
+                      case None        =>
+                        for
+                          _ <- Either.cond(
+                            current.row.observed.continuation == progress.expected,
+                            (),
+                            NonEmptyVector.one(StepJournal.Refused.Concurrent(run.row.id, seq))
+                          )
+                          value <- publish(progress.value, input, read, writes)
+                          _ <- continuing
+                          offset <- RunJobs.Continuation.Offset
+                            .next(progress.offset)
+                            .toRight(NonEmptyVector.one(Refused.ContinuationInvalid(seq, name)))
+                          frame = RunJobs.Continuation(
+                            RunJobs.Continuation.Seq.lift.carried(seq),
+                            RunJobs.Continuation.Name.lift.carried(name),
+                            RunJobs.Document.lift.carried(fold.state.write(value)),
+                            writes.outputs.map(RunJobs.Document.lift.carried(_)),
+                            offset
+                          )
+                          saved <- runs.observed(lease, run.row.id)(_.modify(_.continuation).setTo(Some(frame)))
+                          retained <- saved.row.observed.continuation
+                            .toRight(NonEmptyVector.one(Refused.ContinuationInvalid(seq, name)))
+                        yield Fold.Published.More[S, A](
+                          Fold.Progress(
+                            value,
+                            Some(retained),
+                            retained.offset,
+                            retained.writes.map(Checkpoint.Output.lift.carried(_))
+                          )
+                        )
+                  yield next
+                }
+              }
+            catch case NonFatal(failure) => Left(errors.unexpected(failure))
+            result match
+              case Left(problems) =>
+                codeAt(seq, name, fold.result, Some(started), progress.writes)(_ => Left(problems))
+              case Right(Fold.Published.Completed(value)) => Right(value)
+              case Right(Fold.Published.More(next))       =>
+                control.beat(RunJobs.Stamp.now(clock))
+                foldRead(seq, name, fold, next, tail, started)(fetch)(publish)
+
+  private def foldFinished[S, K, A](
+      seq: Checkpoint.Seq,
+      name: Checkpoint.Name,
+      fold: Fold[S, K, A],
+      progress: Fold.Progress[S],
+      started: RunJobs.Stamp
+  ): Either[Halt, A] = codeAt(seq, name, fold.result, Some(started), progress.writes) { _ =>
+    for
+      current <- runs.found(run.row.id)
+      _ <- Either.cond(
+        current.row.observed.continuation == progress.expected,
+        (),
+        NonEmptyVector.one(StepJournal.Refused.Concurrent(run.row.id, seq))
+      )
+      _ <- runs.observed(lease, run.row.id)(_.modify(_.continuation).setTo(None))
+    yield fold.finish(progress.value)
+  }
+
   private def codeAt[A](
       seq: Checkpoint.Seq,
       name: Checkpoint.Name,
       codec: Codec[A],
-      startedAt: Option[RunJobs.Stamp] = None
+      startedAt: Option[RunJobs.Stamp] = None,
+      seedWrites: Vector[Checkpoint.Output] = Vector.empty
   )(
       body: Writes -> Either[Problems, A]
   ): Either[Halt, A] =
@@ -255,7 +409,7 @@ final class RunSteps(
       case Some(value) => Right(value)
       case None        =>
         val started = startedAt.getOrElse(RunJobs.Stamp.now(clock))
-        val writes = Writes(run.row.dry, lease, leases, SharedState(Vector.empty))
+        val writes = Writes(run.row.dry, lease, leases, SharedState(seedWrites))
         var attempted = Option.empty[StepState.Attempt]
         val result = try
           runs
@@ -458,6 +612,27 @@ object RunSteps:
       val _ = value
       Vector.empty
 
+  trait Fold[S, K, A]:
+    def inputs: Vector[K]
+    def initial: S
+    def state: Codec[S]
+    def result: Codec[A]
+    def decision(value: S): Fold.Decision
+    def finish(value: S): A
+
+  object Fold:
+    enum Decision derives CanEqual:
+      case More, Done
+    final private[agents] case class Progress[S](
+        value: S,
+        expected: Option[RunJobs.Continuation],
+        offset: RunJobs.Continuation.Offset,
+        writes: Vector[Checkpoint.Output]
+    )
+    private[agents] enum Published[S, A]:
+      case More(progress: Progress[S])
+      case Completed(value: A)
+
   trait Branch[A]:
     def at(seq: Checkpoint.Seq): Either[Halt, A]
 
@@ -502,11 +677,13 @@ object RunSteps:
         Right(simulated)
 
     private[agents] def recorded: Option[Checkpoint.Output] = Checkpoint.Output.collected(skipped.get())
+    private[agents] def outputs: Vector[Checkpoint.Output] = skipped.get()
 
   enum Refused extends Problem derives CanEqual:
     case ApprovalsUnavailable
     case Reordered(seq: Checkpoint.Seq, recorded: Checkpoint.Name, asked: Checkpoint.Name)
     case CheckpointUnread(seq: Checkpoint.Seq, name: Checkpoint.Name, why: Checkpoint.Output)
+    case ContinuationInvalid(seq: Checkpoint.Seq, name: Checkpoint.Name)
     case Invalid(name: Checkpoint.Name, why: Feedback)
 
     def outcome: Outcome = Outcome.Fault

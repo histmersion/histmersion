@@ -29,6 +29,18 @@ import hearth.kindlings.optics.syntax.*
 import java.time.Duration
 
 abstract class RunReplayContract extends RunStepErrorsContract:
+  test("an applied fetched fold resumes its cursor and commits one final checkpoint"):
+    withJournal((runs, leases, journal, clock) => RunFoldReplay.replay(runs, leases, journal, clock, RunJobs.Dry.No))
+
+  test("a dry fetched fold retains projections over replacement-holder resume without publishing owner writes"):
+    withJournal((runs, leases, journal, clock) => RunFoldReplay.replay(runs, leases, journal, clock, RunJobs.Dry.Yes))
+
+  test("a fetched fold rolls back a failed owner publication together with its cursor"):
+    withJournal(RunFoldReplay.rollback)
+
+  test("a refused final checkpoint retains completed fold progress without repeating its reads"):
+    withJournal(RunFoldReplay.checkpoint)
+
   private given Creator = Creator.unrecorded
   private def value[A](result: Either[Problems, A]): A = result.fold(problems => fail(problems.toString), identity)
   private def keys = Vector(
