@@ -105,7 +105,11 @@ object CataloguePlan:
             (notices ++ next.notes).distinct,
             Auxiliary.References.Complete
           ),
-          PlanMerge.empty.modify(_.notes).setTo((notices ++ next.notes).distinct)
+          PlanMerge.empty
+            .modify(_.notes)
+            .setTo((notices ++ next.notes).distinct)
+            .modify(_.omittedAliases)
+            .setTo(next.omittedAliases)
         )
       )
     def relinked(citekeys: Map[PlanRelabels.Label, PlanRelabels.Label]): Either[Problems, PlanRun] = Right(this)

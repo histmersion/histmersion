@@ -7,7 +7,7 @@ import domain.catalogue.stored.exchange.{CatalogueLine, EventLine, PlaceLine}
 import domain.kernel.entity.Id
 import domain.kernel.problem.Problems
 import kernel.Newtype
-import util.data.exchange.{Bundle, Entry, PlanMerge, PlanQuestions}
+import util.data.exchange.{Bundle, Entry, PlanMerge, PlanQuestions, PlanRelabels}
 import util.identity.Record
 import util.nonempty.NonEmptyVector
 
@@ -41,7 +41,13 @@ final private[exchange] case class CatalogueRelations(
         found <- done
         row <- localized(entry, mapped, references)
       yield found.followedBy(
-        PlanMerge.empty.modify(_.entries).setTo(row.entry.toVector).modify(_.notes).setTo(row.notes)
+        PlanMerge.empty
+          .modify(_.entries)
+          .setTo(row.entry.toVector)
+          .modify(_.notes)
+          .setTo(row.notes)
+          .modify(_.omittedAliases)
+          .setTo(row.omitted)
       )
     }
 
@@ -67,7 +73,18 @@ final private[exchange] case class CatalogueRelations(
         if references == CataloguePlan.Auxiliary.References.Complete && places.exists(row =>
             row.id == Place.Id.lift.carried(value.alias) && row.uid != target
           )
-        then Right(Row(None, Set(value.placeUid), Vector(Text.placeAlias(value))))
+        then
+          Right(
+            Row(
+              None,
+              Set(value.placeUid),
+              Vector(Text.placeAlias(value)),
+              Vector(
+                PlanMerge
+                  .OmittedAlias(entry.name, PlanRelabels.Label.lift.carried(value.alias), target, value.createdAt)
+              )
+            )
+          )
         else carried(value.modify(_.placeUid).setTo(target), Set(value.placeUid))
       else if entry.name == Entry.Name("entities/event-aliases.ndjson") then
         val value = read[CatalogueLine.EventAlias]
@@ -75,7 +92,18 @@ final private[exchange] case class CatalogueRelations(
         if references == CataloguePlan.Auxiliary.References.Complete && events.exists(row =>
             row.id == value.alias && row.uid != target
           )
-        then Right(Row(None, Set(value.eventUid), Vector(Text.eventAlias(value))))
+        then
+          Right(
+            Row(
+              None,
+              Set(value.eventUid),
+              Vector(Text.eventAlias(value)),
+              Vector(
+                PlanMerge
+                  .OmittedAlias(entry.name, PlanRelabels.Label.lift.carried(value.alias), target, value.createdAt)
+              )
+            )
+          )
         else carried(value.modify(_.eventUid).setTo(target), Set(value.eventUid))
       else if entry.name == Entry.Name("entities/site-types.ndjson") then
         val value = read[CatalogueLine.SiteType]
@@ -111,7 +139,8 @@ object CatalogueRelations:
   final private case class Row(
       entry: Option[PlanMerge.Entry],
       identities: Set[Id[Record]],
-      notes: Vector[PlanQuestions.Text]
+      notes: Vector[PlanQuestions.Text],
+      omitted: Vector[PlanMerge.OmittedAlias] = Vector.empty
   )
   private object Text extends Newtype[String, Pure]:
     def raw(value: Bundle.Payload): String = unwrap(lift.carried(value))

@@ -27,7 +27,7 @@ import util.data.exchange.{
   PlanRelabels
 }
 import util.data.registry.Contribution
-import util.identity.{IdentityExchange, Record, Tombstone}
+import util.identity.{Alias, IdentityExchange, Record, Tombstone}
 import util.nonempty.NonEmptyVector
 
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString, JsonReaderException, JsonValueCodec}
@@ -52,6 +52,7 @@ object CatalogueImports:
       removedPlaces: Vector[Tombstone],
       attestations: Vector[AttestationExchange.Recorded],
       auxiliary: Map[Entry.Name, CatalogueAuxiliary.Import],
+      omitted: Vector[(Entry.Name, Alias.Removed)],
       at: Bundle.Time
   ) extends ImportBindings.Batch:
     def owner: Contribution.Owner = CatalogueProtocol.contribution.owner
@@ -65,7 +66,8 @@ object CatalogueImports:
       periods: PeriodExchange,
       events: EventExchange,
       references: References,
-      site: Carried.Site
+      site: Carried.Site,
+      identity: IdentityExchange
   ) extends ImportBindings.Preparation:
     def prepare(
         plan: MergePlanner.Result,
@@ -82,6 +84,13 @@ object CatalogueImports:
         .map(_.line.uid)
         .toSet
       for
+        removedAliases <- identity
+          .snapshot(None)
+          .map(
+            _.removed
+              .map(value => PlanRelabels.Label.lift.carried(value.name) -> Bundle.Time.lift.carried(value.deleted))
+              .toMap
+          )
         removedEvents <- plan.rows
           .filter(row => row.line.kind == Kind.Event && row.decision == BundlePlan.Decision.Delete)
           .foldLeft[Either[Problems, Vector[Tombstone]]](Right(Vector.empty)) { (done, row) =>
@@ -288,6 +297,11 @@ object CatalogueImports:
           Entry.Name("entities/place-aliases.ndjson") -> CatalogueAuxiliary.Import(placeAliases =
             placeAliases
               .filterNot(value => plan.skippedAliases(PlanRelabels.Label.lift.carried(value.alias)))
+              .filter(value =>
+                removedAliases
+                  .get(PlanRelabels.Label.lift.carried(value.alias))
+                  .forall(deleted => Bundle.Time.newer(value, value.createdAt, Some(deleted)).nonEmpty)
+              )
               .flatMap(value =>
                 placeIds
                   .get(value.placeUid)
@@ -299,6 +313,11 @@ object CatalogueImports:
           Entry.Name("entities/event-aliases.ndjson") -> CatalogueAuxiliary.Import(eventAliases =
             eventAliases
               .filterNot(value => plan.skippedAliases(PlanRelabels.Label.lift.carried(value.alias)))
+              .filter(value =>
+                removedAliases
+                  .get(PlanRelabels.Label.lift.carried(value.alias))
+                  .forall(deleted => Bundle.Time.newer(value, value.createdAt, Some(deleted)).nonEmpty)
+              )
               .map(value => CatalogueAuxiliary.EventAlias(value.alias, value.eventUid, value.createdAt))
           ),
           Entry.Name("entities/site-types.ndjson") -> CatalogueAuxiliary.Import(siteTypes =
@@ -312,6 +331,15 @@ object CatalogueImports:
           Entry.Name("entities/event-candidates.ndjson") -> CatalogueAuxiliary.Import(candidates = proposed),
           Entry.Name("entities/event-checks.ndjson") -> CatalogueAuxiliary.Import(checks =
             checks.map(value => CatalogueAuxiliary.Check(value.eventUid, value.checkedAt))
+          )
+        ),
+        plan.merge.omittedAliases.map(value =>
+          value.entry -> Alias.Removed(
+            Alias.Name.lift.carried(value.name),
+            value.record,
+            site.origin,
+            Record.Time.lift
+              .carried(Bundle.Time.advanced(now = Bundle.Time.now(site.clock), previous = Some(value.created)))
           )
         ),
         Bundle.Time.now(site.clock)
@@ -358,6 +386,15 @@ object CatalogueImports:
             else if dispatch.entry == Kind.Attestation.entry && dispatch.step.rank == Entry.Rank(103) then
               attestations.imported(value.attestations)
             else value.auxiliary.get(dispatch.entry).fold[Either[Problems, Unit]](Right(()))(auxiliary.imported)
+          val omitted = value.omitted.filter(_._1 == dispatch.entry)
+          val aliased = value.auxiliary
+            .get(dispatch.entry)
+            .toVector
+            .flatMap(imported =>
+              imported.placeAliases.map(value => Alias.Name.lift.carried(value.value.alias)) ++
+                imported.eventAliases.map(value => Alias.Name.lift.carried(value.alias))
+            )
+            .distinct
           written.flatMap { _ =>
             val revived =
               if dispatch.entry == Kind.Place.entry then value.places.map(_.mark.uid)
@@ -365,7 +402,18 @@ object CatalogueImports:
               else if dispatch.entry == Kind.Event.entry then value.events.map(_.mark.uid)
               else if dispatch.entry == Kind.Attestation.entry then value.attestations.map(_.mark.uid)
               else Vector.empty
-            revived.foldLeft[Either[Problems, Unit]](Right(()))((done, uid) => done.flatMap(_ => identity.revive(uid)))
+            revived
+              .foldLeft[Either[Problems, Unit]](Right(()))((done, uid) => done.flatMap(_ => identity.revive(uid)))
+              .flatMap(_ =>
+                aliased.foldLeft[Either[Problems, Unit]](Right(()))((done, name) =>
+                  done.flatMap(_ => identity.reviveAlias(name))
+                )
+              )
+              .flatMap(_ =>
+                omitted.foldLeft[Either[Problems, Unit]](Right(()))((done, row) =>
+                  done.flatMap(_ => identity.removeAlias(row._2))
+                )
+              )
           }
         case _ => Left(invalid(dispatch.entry))
 
