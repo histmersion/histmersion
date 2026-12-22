@@ -150,7 +150,7 @@ abstract class RunRetryContract extends RunFailureContract:
       val summary = value(journal.summaries(Vector(queued.row.id)))(queued.row.id)
       assertEquals(summary.usage.input, Usage.Tokens(2L))
       assertEquals(summary.usage.output, Usage.Tokens(4L))
-      assertEquals(summary.models, Set(ModelRef.Wire("http:served")))
+      assertEquals(summary.models, Set(ModelRef.Wire("http:asked")))
     }
 
   test("a requested pause does not replace the completed or failed result of the final code step"):

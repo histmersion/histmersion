@@ -2076,6 +2076,9 @@ The full format check, including its rejecting canary, and the import audit of a
 
 ### 14.21 S7 summary reads and complete attempt projections (branch `m9-s7b`, 2026-12-22)
 
+Correction: §14.41 replaces this part's reported-model preference with master's configured-model filtering.
+The counts below describe this part's historical head.
+
 List, admission/control acknowledgements and compact status now read summaries through `StepJournal.summaries`.
 PostgreSQL aggregates the requested runs in one query over `agent_steps`; it does not fetch output documents or
 read `agent_messages`. The parameter is a typed UUID array converted to text on the parameter side, preserving
@@ -2581,3 +2584,28 @@ its value on both twins without rewriting the capture.
 Files for this coherent commit: the new server RunReplayContract, both step registrations and RunWatchdogFixture;
 this ledger. Whole S9-owned pipeline blocks remain uncredited, and the reported-model/list parity correction
 identified while reading master follows. Restored-density and native execution evidence remain open.
+
+### 14.41 S7 master-aligned model identities (branch `m9-s7b`, 2026-12-22)
+
+Reading master's AgentRepo.usedModel and runFacets exposed another parity mistake: run filters use jobs.model
+and each step's configured model, not actual_model. The summary previously preferred the served name, which lost
+configured step references and could invent a provider from an unqualified legacy name. Both summary twins now
+collect configured step references. The production adapter retains the reported name verbatim in actualModel
+rather than adding the configured provider. Existing stored values remain unchanged. ADR 0098 corrects ADR 0083
+and §14.21; the REST, MCP and CLI references state the distinction.
+
+The new shared case uses configured run and step models, an unqualified legacy served name and a qualified
+reported name. It checks exact model/provider facets, configured-step filtering and refusal of a served-only
+match, while detail retains both reported spellings. Adapter tests check raw names through validation retries,
+provider failures and failed/budget-stopped command-line attempts.
+
+Local uncached checks: step twins 56 each, production RunModelsSuite 2, RunCatalogueSuite 6, NativeRunCheckSuite 1,
+CLI RunCommandSuite 5 and architecture 26 across 13 suites: all 152 cases passed with no database skips. The full
+format check, rejecting format canary and import audit of seven Scala files passed. Public schemas, snapshots,
+frozen captures, row codecs and projections' column order are unchanged. No native build or enforcement change.
+
+Files for this corrective commit: automation-model StepSummary; automation-infra stored SummaryRow;
+automation-surface RunModels and its suite; server RunReadContract, RunRetryContract and RunSurfaceContract;
+the three run reference pages, ADRs 0083/0098 and index, and this ledger. Remaining acceptance evidence is the
+cache-off lifecycle proof/final regression, restored-density admission/progress measurements and native execution
+on this head. Whole S9-owned pipeline captures remain outside these projection claims.

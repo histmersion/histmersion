@@ -11,8 +11,9 @@ No-wait returns the queue acknowledgement; a waiting or paused run does not keep
 List and compact status read bulk step summaries through the journal owner, without loading checkpoints' output
 documents or message traces. The PostgreSQL projection groups all requested runs in one query and uses only
 precompiled tuple codecs; Chimney maps the four token columns into usage with the adopted schema's zero reasoning
-field. Both twins sum failed as well as successful attempts and select each attempt's reported model, falling back
-to its configured model. Detail and comparison retain every attempt and ordered message separately.
+field. Both twins sum failed as well as successful attempts. After the master comparison in ADR 0098, run model
+filters and facets use each step's configured reference; its provider-reported name remains separate in detail.
+Detail and comparison retain every attempt and ordered message separately.
 
 Run lists use one domain query for repeated filters, UTC time bounds, keyset cursors and counts. Each facet ignores
 only its own dimension; state counts ignore the status filter. Configured run models participate alongside the

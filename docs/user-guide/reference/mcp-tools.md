@@ -17,6 +17,8 @@ The list's `status` accepts comma-separated alternatives and refuses an unknown 
 for example `{"body":{"compare":[],"filter":{"status":["paused"],"since":"7d","limit":20}}}`.
 The short status, pipeline and goal fields override their counterparts in `filter` when present. Lists include
 total/state/facet counts and an older cursor, with the same bounds and UTC time parsing as REST.
+Model and provider filters use configured run and step references. A step's `actualModel` keeps the name reported
+by its provider and remains separate from those filters and facets.
 With `id` it shows one run and all attempts and ordered traces; with two or more distinct `compare` ids it compares
 runs of one pipeline on one target; otherwise it lists newest runs. It prints Markdown, including usage, costs,
 warnings and stored error entries. Refusals set MCP's error flag, and the ordinary MCP result limit applies.

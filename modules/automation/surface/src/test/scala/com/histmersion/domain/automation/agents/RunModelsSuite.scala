@@ -213,7 +213,7 @@ final class RunModelsSuite extends FunSuite:
       attempts.map(_.checkpoint.output),
       Vector(Checkpoint.Output("null"), Checkpoint.Output("7"), Checkpoint.Output("7"))
     )
-    assertEquals(attempts.map(_.actualModel), Vector.fill(3)(Some(ModelRef.Wire("local:served"))))
+    assertEquals(attempts.map(_.actualModel), Vector.fill(3)(Some(ModelRef.Wire("served"))))
     assertEquals(attempts.map(_.firstCallTokens), Vector.fill(3)(Some(Usage.Tokens(101L))))
     assertEquals(
       attempts.map(_.promptHash),
@@ -470,7 +470,7 @@ final class RunModelsSuite extends FunSuite:
         assertEquals(attempts.size, 1)
         assertEquals(attempts.head.checkpoint.state, StepState.Failed)
         assertEquals(attempts.head.usage, used)
-        assertEquals(attempts.head.actualModel, Some(ModelRef.Wire("local:served")))
+        assertEquals(attempts.head.actualModel, Some(ModelRef.Wire("served")))
         assertEquals(attempts.head.turns, Some(StepAttempt.Turns(1)))
         assertEquals(
           attempts.head.trace.map(_.role),

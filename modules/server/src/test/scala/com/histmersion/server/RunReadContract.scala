@@ -1,12 +1,14 @@
 package com.histmersion
 package server
 
-import domain.automation.agents.{Lease, RunRead, RunService, RunState}
-import domain.automation.models.ModelRef
+import api.automation.agents.RunInfo
+import domain.automation.agents.{Checkpoint, JsonCheckpoint, Lease, RunRead, RunService, RunState, RunSteps, StepState}
+import domain.automation.models.{ModelRef, Price, Usage}
 import domain.kernel.creator.Creator
 import domain.kernel.entity.Id
 import domain.kernel.paging.Paging
 import domain.kernel.problem.Problems
+import util.database.SharedMemory
 import util.jobs.RunJobs
 
 import hearth.kindlings.optics.syntax.*
@@ -34,6 +36,100 @@ abstract class RunReadContract extends RunSurfaceContract:
   )
   private def settings: RunRead.Settings =
     RunRead.Settings(page = Paging.Size(2), most = Paging.Size(3), facets = Paging.Size(5))
+
+  test("run models and providers use configured references while served names remain verbatim in detail"):
+    withJournal { (runs, leases, journal, clock) =>
+      val lease = value(leases.takeOver(Lease.Name.agents, Lease.Owner("reading-models:1"), Lease.Ttl(300L)))
+      val queued = value(
+        runs.start(
+          lease,
+          RunService.Request(
+            RunJobs.Pipeline("scripted"),
+            RunJobs.Target("model-identities"),
+            RunJobs.Document("{}"),
+            RunJobs.Dry.No,
+            specification = RunJobs.Specification.empty.modify(_.model).setTo(Some(RunJobs.Model("fixture:manual")))
+          )
+        )
+      )
+      val running = value(runs.transition(lease, queued.row.id, expected = RunState.Queued, to = RunState.Running))
+      val steps = RunSteps(
+        running,
+        lease,
+        runs,
+        journal,
+        leases,
+        clock,
+        SharedMemory().cell(Checkpoint.Seq.first),
+        RunErrors(ServerAnswers(), RunServiceContract.ids(clock))
+      )
+      val codec = JsonCheckpoint.of[RunInfo.Resume]
+      val payload = RunInfo.Resume(budgetUsd = None, budgetTokens = None)
+      val first = RunSteps.Details(
+        model = Some(ModelRef.Wire("local:scripted")),
+        actualModel = Some(ModelRef.Wire("scripted")),
+        usage = Usage.none,
+        cost = Price.Usd.none,
+        firstCallTokens = None,
+        turns = None,
+        trace = Vector.empty
+      )
+      val second = first
+        .modify(_.model)
+        .setTo(Some(ModelRef.Wire("http:alternate")))
+        .modify(_.actualModel)
+        .setTo(Some(ModelRef.Wire("local:reported")))
+      assert(
+        steps
+          .model(Checkpoint.Name("first"), codec, StepState.MaxRetries(0))(_ =>
+            Right(RunSteps.Answered(Right(payload), first))
+          )
+          .isRight
+      )
+      assert(
+        steps
+          .model(Checkpoint.Name("second"), codec, StepState.MaxRetries(0))(_ =>
+            Right(RunSteps.Answered(Right(payload), second))
+          )
+          .isRight
+      )
+      val reader = RunRead(runs, journal)
+      val page = value(reader.listed(query, settings, Set.empty))
+      assertEquals(
+        page.entries.head.models,
+        Set(ModelRef.Wire("fixture:manual"), ModelRef.Wire("local:scripted"), ModelRef.Wire("http:alternate"))
+      )
+      assertEquals(
+        page.facets.find(_.dimension == RunRead.Dimension.Model).map(_.values.map(_.value)),
+        Some(Vector(RunRead.Value("fixture:manual"), RunRead.Value("http:alternate"), RunRead.Value("local:scripted")))
+      )
+      assertEquals(
+        page.facets.find(_.dimension == RunRead.Dimension.Provider).map(_.values.map(_.value)),
+        Some(Vector(RunRead.Value("fixture"), RunRead.Value("http"), RunRead.Value("local")))
+      )
+      assertEquals(
+        value(
+          reader.listed(query.modify(_.models).setTo(Set(ModelRef.Wire("local:scripted"))), settings, Set.empty)
+        ).total,
+        RunRead.Count(1)
+      )
+      assertEquals(
+        value(
+          reader.listed(query.modify(_.models).setTo(Set(ModelRef.Wire("local:reported"))), settings, Set.empty)
+        ).total,
+        RunRead.Count(0)
+      )
+      assertEquals(
+        value(
+          reader.listed(query.modify(_.providers).setTo(Set(ModelRef.Provider("scripted"))), settings, Set.empty)
+        ).total,
+        RunRead.Count(0)
+      )
+      assertEquals(
+        value(journal.attempts(running.row.id)).map(_.actualModel),
+        Vector(Some(ModelRef.Wire("scripted")), Some(ModelRef.Wire("local:reported")))
+      )
+    }
 
   test("run listing uses total owner order, bounded keyset pages and cursor-aware upTo continuation"):
     withJournal { (runs, leases, journal, _) =>
