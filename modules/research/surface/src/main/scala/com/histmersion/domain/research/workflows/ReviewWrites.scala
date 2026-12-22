@@ -108,52 +108,61 @@ final class ReviewWrites(
     val asides = Text.fixerAsides(fix)
     if !changed && fix.reasons.isEmpty && asides.isEmpty then Right(unwritten)
     else
-      val asked = Article.Patch.Asked(
-        title = None,
-        summary = None,
-        body = Option.when(changed)(fix.body),
-        append = None,
-        section = None,
-        tags = None,
-        regions = None,
-        period = None,
-        kind = None,
-        expected = snapshot.updatedAt,
-        filter = None,
-        reasons = fix.reasons.map(reason => Article.Put.Reason(Text.name(reason), reason.text)),
-        critiques = Text.critiques(asides).critiques
+      authorizer
+        .lend(Grant.ResearchRead, starter(record))(articles.load(snapshot.slug))
+        .flatten
+        .flatMap { stored =>
+          if stored.map(_.updated) != snapshot.updatedAt then conflicted(observations)
+          else written(record, snapshot, fix, asides, changed, writes)
+        }
+
+  private def conflicted(observations: RunSteps.Observations): Either[Problems, ReviewArticle.Patched] =
+    observations
+      .warning(Text.conflict)
+      .map(_ =>
+        ReviewArticle.Patched(ReviewArticle.Patched.Written.Unwritten, None, ReviewArticle.Patched.Conflict.Conflict)
       )
-      writes.write(Text.patchPayload(snapshot, fix))(
-        authorizer
-          .lend(Grant.ResearchWrite, starter(record)) {
-            writing.patch(snapshot.slug, asked, WritingService.Gate.Lenient, creator).flatMap { _ =>
-              articles
-                .versions(snapshot.slug, Article.Version.Most(1))
-                .map(saved =>
-                  ReviewArticle.Patched(
-                    ReviewArticle.Patched.Written.Written,
-                    saved.headOption.map(_.id),
-                    ReviewArticle.Patched.Conflict.Clean
-                  )
+
+  private def written(
+      record: RunService.Record,
+      snapshot: ReviewArticle.Snapshot,
+      fix: ReviewArticle.Fix,
+      asides: Vector[ReviewArticle.Aside],
+      changed: Boolean,
+      writes: RunSteps.Writes
+  )(using creator: Creator): Either[Problems, ReviewArticle.Patched] =
+    val asked = Article.Patch.Asked(
+      title = None,
+      summary = None,
+      body = Option.when(changed)(fix.body),
+      append = None,
+      section = None,
+      tags = None,
+      regions = None,
+      period = None,
+      kind = None,
+      expected = snapshot.updatedAt,
+      filter = None,
+      reasons = fix.reasons.map(reason => Article.Put.Reason(Text.name(reason), reason.text)),
+      critiques = Text.critiques(asides).critiques
+    )
+    writes.write(Text.patchPayload(snapshot, fix))(
+      authorizer
+        .lend(Grant.ResearchWrite, starter(record)) {
+          writing.patch(snapshot.slug, asked, WritingService.Gate.Lenient, creator).flatMap { _ =>
+            articles
+              .versions(snapshot.slug, Article.Version.Most(1))
+              .map(saved =>
+                ReviewArticle.Patched(
+                  ReviewArticle.Patched.Written.Written,
+                  saved.headOption.map(_.id),
+                  ReviewArticle.Patched.Conflict.Clean
                 )
-            }
-          }
-          .flatten
-      )(unwritten) match
-        case Left(problems) if problems.exists {
-              case Article.Problem.Stale(_, _) => true
-              case _                           => false
-            } =>
-          observations
-            .warning(Text.conflict)
-            .map(_ =>
-              ReviewArticle.Patched(
-                ReviewArticle.Patched.Written.Unwritten,
-                None,
-                ReviewArticle.Patched.Conflict.Conflict
               )
-            )
-        case other => other
+          }
+        }
+        .flatten
+    )(unwritten)
 
   private def starter(record: RunService.Record): Principal = record.row.starter.getOrElse(Principal.Anonymous)
 

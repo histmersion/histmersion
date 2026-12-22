@@ -165,6 +165,40 @@ trait ReviewWorkflowContract extends FunSuite:
       assertEquals(rig.asked.get().count(_._1 == "recheck"), 1)
     }
 
+  test("a person's edit while the fixer works keeps their text, warns, and the next pass reviews it whole"):
+    withWorld { world =>
+      seed(world)
+      val rig = Rig(
+        world,
+        Scripted(
+          rules = Vector(major),
+          cold = Vector(read),
+          skeptic = Vector(skepticPass),
+          fixer = Vector(fixing),
+          recheck = Vector(fixedRules)
+        ),
+        Final.Never,
+        during = new During:
+          def turn(kind: String): Unit =
+            if kind == "fixer" then
+              val _ = value(
+                world.writing.patch(slug, personsPatch, WritingService.Gate.Lenient, summon[Creator])(using
+                  Granted.ResearchWrite(Principal.Local)
+                )
+              )
+      )
+      val (run, result) = rig.started(Fixing.On)
+      assertEquals(result.state, RunState.Done, result.row.observed.toString)
+      val body = value(world.articles.load(slug)).map(_.body.shown).getOrElse(fail("article"))
+      assert(body.contains("The mines, a person wrote, are open"), body)
+      assert(!body.contains("the scarce half of bronze"), body)
+      assert(
+        result.row.observed.warnings.exists(_.shown.contains("the article changed while the fixer worked")),
+        result.row.observed.warnings.toString
+      )
+      assert(rig.names(run).contains("rules-2"), rig.names(run).mkString(", "))
+    }
+
   test("a dry fix run writes nothing, yet re-checks the unwritten revision"):
     withWorld { world =>
       seed(world)
@@ -393,6 +427,22 @@ object ReviewWorkflowContract:
     critiques = Vector.empty
   )
 
+  trait During extends SharedCapability:
+    def turn(kind: String): Unit
+
+  object During:
+    def none: During = new During:
+      def turn(kind: String): Unit = ()
+
+  def personsPatch: Article.Patch.Asked =
+    revisedPatch
+      .modify(_.body)
+      .setTo(
+        Some(
+          Article.Body.lift.carried(Typed.of(text.replace("The mines are open", "The mines, a person wrote, are open")))
+        )
+      )
+
   private object Typed extends Newtype[String, Pure]:
     def of(text: String): T = carry(text)
 
@@ -532,7 +582,8 @@ object ReviewWorkflowContract:
       scripted: Scripted,
       last: Final,
       spotChecks: ReviewPanel.Count = ReviewPanel.Count(0),
-      selecting: Selecting = Selecting.Fixed
+      selecting: Selecting = Selecting.Fixed,
+      during: During = During.none
   ) extends SharedCapability:
     val asked: SharedState[Vector[(String, ModelTurn.Request)]] = SharedState(Vector.empty)
     private val authorizer = Authorizer(new Authorizer.Policy:
@@ -591,6 +642,7 @@ object ReviewWorkflowContract:
         def features: Set[ModelClient.Feature] = Set(ModelClient.Feature.Tools)
         def turn(request: ModelTurn.Request): Either[Problems, ModelTurn] =
           val kind = shapes.find(_._2 == request.answer).fold("unknown")(_._1)
+          during.turn(kind)
           val seen = asked.updateAndGet(_ :+ (kind -> request)).count(_._1 == kind)
           val answers = script(kind)
           Right(
