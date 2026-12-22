@@ -36,7 +36,7 @@ final case class ReferencePages(
     val endpoints = references.sortBy(_.id.shown).flatMap(_.endpoint).toList
     val document = OpenAPIDocsInterpreter().toOpenAPI(endpoints, "Histmersion", "registry")
     val json = writeToString(document)(using OpenApiJsoniter.openapi_3_1.openAPICodec)
-    writeToString(sorted(readFromString[Json](json)), WriterConfig.withIndentionStep(2)) + "\n"
+    pretty(sorted(readFromString[Json](json)))
 
   def cli: String =
     table(
@@ -173,6 +173,9 @@ final case class ReferencePages(
          ))
 
 object ReferencePages:
+  def pretty(json: Json): String =
+    writeToString(json, WriterConfig.withIndentionStep(2)).linesIterator.map(_.stripTrailing()).mkString("", "\n", "\n")
+
   def at(json: Json, keys: String*): Option[Json] =
     keys.foldLeft(Option(json))((found, key) => found.flatMap(_.asObject).flatMap(_(key)))
 
