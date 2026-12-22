@@ -2112,3 +2112,12 @@ Files for this coherent commit: automation-model `RunToken`, `RunTokens`, `RunSt
 leaves the existing run-list snapshot byte-for-byte unchanged. No frozen run answer, enforcement rule or
 separation deferral changes. Canonical/retry/fault coverage, engine-owned replays and density/native evidence
 still follow; no local native build was run.
+
+### 14.24 S7 checked document-boundary refactoring (branch `m9-s7b`, 2026-12-22)
+
+`da6cb5fafa` adds `tools/refactor/AppendCallArgument.scala` and its input/expected fixtures before applying the
+mechanical storage-fixture change. It matches an exact callee and arity, inserts only the additional argument,
+and leaves nested surrounding calls, unrelated calls and complete calls intact. Its self-test passes, including
+exact idempotence; the expected parsed tree checks named arguments independently of formatting. The follow-up
+formats the fixtures under the repository formatter. These tool-only commits precede the document-boundary
+implementation and claim no new run replay or application acceptance.
