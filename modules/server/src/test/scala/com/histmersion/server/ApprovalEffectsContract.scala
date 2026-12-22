@@ -310,7 +310,7 @@ object ApprovalEffectsContract:
     val authorizer = Authorizer(new Authorizer.Policy:
       def permits(principal: Principal): Set[Grant.Name] = Set(Grant.ResearchWrite.name))
     val proposals = StoredProposals()
-    val effect = FilterEffect(proposals, world.writing, authorizer)
+    val effect = FilterEffect(proposals, world.articles, world.writing, authorizer)
     new ApprovalService.Effects:
       def validate(record: ApprovalService.Record): Either[Problems, Unit] = proposals.read(record).map(_ => ())
       def apply(

@@ -924,6 +924,7 @@ object Serving:
                     autoEnrichSettings <- Composition.autoEnrichSettings(graph)
                     enrichment <- Composition.enrichmentInputs(graph)
                     acquisitionPlan <- Composition.acquisitionInputs(graph)
+                    researchWorkflows <- Composition.researchWorkflowInputs(graph)
                     runDocuments <- Composition.runDocuments(graph)
                     modelSpending = ModelSpending(
                       spendingSettings,
@@ -994,6 +995,7 @@ object Serving:
                         autoEnrichSettings,
                         enrichment,
                         acquisitionPlan,
+                        researchWorkflows,
                         promptDirectories,
                         runDocuments
                       )
@@ -1051,6 +1053,7 @@ object Serving:
                               autoEnrichSettings,
                               enrichment,
                               acquisitionPlan,
+                              researchWorkflows,
                               promptDirectories,
                               runDocuments
                             )
@@ -1830,6 +1833,7 @@ object Serving:
                               autoEnrichSettings = Some(autoEnrichSettings),
                               enrichment = Some(enrichment),
                               acquisitionPlan = Some(acquisitionPlan),
+                              researchWorkflows = Some(researchWorkflows),
                               promptDirectories = promptDirectories,
                               modelRuntimes = pluginHost.runtimes.map(bounds =>
                                 PluginModelClients.Runtimes(
