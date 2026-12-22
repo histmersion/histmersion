@@ -1,8 +1,11 @@
 package com.histmersion
 package domain.research.workflows
 
-import domain.research.stored.{ReviewCheckpoints, WorkflowCheckpoints}
+import domain.automation.agents.{RunApprovals, RunSteps}
+import domain.research.stored.{CompileCheckpoints, ReviewCheckpoints, WorkflowCheckpoints}
 
 object ResearchStorage:
   def inferFilter: InferFilter.Codecs = WorkflowCheckpoints.inferFilter
   def reviewArticle: ReviewArticle.Codecs = ReviewCheckpoints.codecs
+  def compileArticle(decided: RunSteps.Codec[RunApprovals.Decided]): CompileArticle.Codecs =
+    CompileCheckpoints.codecs(decided)
