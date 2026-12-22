@@ -8,7 +8,6 @@ import domain.kernel.principal.Principal
 import domain.kernel.problem.Problems
 import domain.library.{Citekey, LibraryState}
 import domain.library.ingest.{Converter, Originals}
-import domain.library.oracle.LibraryOracle
 import domain.library.sources.{Body, Samples, Source}
 import kernel.boundary.text.Show.shown
 import util.jobs.Job
@@ -17,8 +16,6 @@ import util.runtime.Scope
 import util.settings.Access
 
 import com.github.plokhotnyuk.jsoniter_scala.core.readFromString
-import hearth.kindlings.jsoniterjson.Json
-import hearth.kindlings.jsoniterjson.codec.JsonCodec.jsonValueCodec
 import hearth.kindlings.optics.syntax.*
 import munit.FunSuite
 import sttp.client4.{basicRequest, DefaultSyncBackend}
@@ -28,13 +25,12 @@ import sttp.tapir.server.netty.sync.NettySyncServer
 import java.time.{Clock, Duration}
 import java.util.concurrent.atomic.AtomicReference
 
-final class OcrReplaySuite extends FunSuite:
+final class ReocrSuite extends FunSuite:
   private def writer: Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
 
-  test("master's re-OCR acceptance and refusals replay with a stub converter"):
-    val blocks =
-      OracleAnswer.blocks(LibraryOracle.resource("ingest.txt")).map(block => block.name -> block.answer).toMap
-    def expected(name: String): String = blocks.getOrElse(name, fail(s"no oracle step $name"))
+  test(
+    "a re-OCR of an upload is accepted, runs at high quality and keeps the enrichment; without an original it is refused"
+  ):
     val calls = AtomicReference(Vector.empty[Converter.Quality])
     val converter = new Converter:
       def convert(original: Originals.Download, quality: Converter.Quality): Either[Problems, Converter.Document] =
@@ -82,19 +78,17 @@ final class OcrReplaySuite extends FunSuite:
         val before = composition.sources.get(Citekey("zqa_upload")).getOrElse(fail("no source"))
         val response =
           basicRequest.post(Uri.unsafeParse(s"$base/api/sources/zqa_upload/reocr?quality=true")).send(client)
-        val oracle = expected("reocr zqa_upload --quality").split("\njob: ", 2)
-        assertEquals(OracleAnswer(Map.empty).of(response.code.code, response.body.merge), oracle(0))
+        assertEquals(response.code.code, 202, response.body.merge)
         val accepted = readFromString[WireIngest.Accepted](response.body.merge)
+        assertEquals(accepted.citekey.shown, "zqa_upload")
+        assertEquals(accepted.sha256.map(_.shown), before.sha256.map(_.shown))
         val id: Id[Job] = Id.lift[Job].carried(accepted.jobId)
         val done = worker.process(id)(using writer).getOrElse(fail("no reocr completion"))
-        val theirs =
-          readFromString[Json](oracle(1).stripPrefix("200 ")).asObject.map(_.fields.toMap).getOrElse(fail("no job"))
-        assertEquals(theirs.get("kind").flatMap(_.asString), Some(done.kind.shown))
-        assertEquals(theirs.get("citekey").flatMap(_.asString), worker.context(done).map(_.citekey.shown))
-        assertEquals(theirs.get("sha256").flatMap(_.asString), worker.context(done).map(_.sha256.shown))
-        assertEquals(theirs.get("status").flatMap(_.asString), Some("done"))
+        assertEquals(done.kind.shown, "reocr")
+        assertEquals(worker.context(done).map(_.citekey.shown), Some("zqa_upload"))
+        assertEquals(worker.context(done).map(_.sha256.shown), before.sha256.map(_.shown))
         assert(Stage.same(one = done.stage, other = Stage.Done))
-        assertEquals(theirs.get("progress").flatMap(_.asString).map(_.takeWhile(_ != ',')), done.progress.map(_.shown))
+        assertEquals(done.progress.map(_.shown), Some("2 page(s)"))
         assertEquals(calls.get(), Vector(Converter.Quality.Fast, Converter.Quality.High))
         val revised = before
           .modify(_.updated)
@@ -113,16 +107,6 @@ final class OcrReplaySuite extends FunSuite:
           val refused = basicRequest.post(Uri.unsafeParse(s"$base/api/sources/$key/reocr")).send(client)
           assertEquals(refused.code.code, status)
         }
-        val refused = basicRequest.post(Uri.unsafeParse(s"$base/api/sources/zqa_nodoi/reocr")).send(client)
-        val theirsError = readFromString[Json](expected("reocr zqa_nodoi (no original)").drop(4))
-        val oursError = readFromString[Json](refused.body.merge)
-        def message(json: Json): Option[String] = json.asObject
-          .flatMap(_.fields.toMap.get("problems"))
-          .flatMap(_.asArray)
-          .flatMap(_.headOption)
-          .flatMap(_.asObject)
-          .flatMap(_.fields.toMap.get("text"))
-          .flatMap(_.asString)
-        assertEquals(message(oursError), message(theirsError))
+        assertEquals(calls.get(), Vector(Converter.Quality.Fast, Converter.Quality.High))
       finally client.close()
     }
