@@ -54,3 +54,20 @@ final class ModelSpending(
         .read(history.since(atStart.since(Spend.At.now(clock))))
         .map(steps => Admissions.of(atStart.caps, atStart.history(steps)))
     )
+
+  def restored(admissions: Admissions, transactor: Transactor): Either[Problems, Unit] =
+    ModelSpending.restored(admissions, spending, history, transactor, clock)
+
+object ModelSpending:
+  def restored(
+      admissions: Admissions,
+      configured: Either[Problems, Spending],
+      history: Spending.History,
+      transactor: Transactor,
+      clock: Clock
+  ): Either[Problems, Unit] =
+    admissions.invalidate()
+    for
+      spending <- configured
+      steps <- transactor.read(history.since(spending.since(Spend.At.now(clock))))
+    yield admissions.replace(spending.caps, spending.history(steps))

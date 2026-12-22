@@ -16,6 +16,11 @@ final class ReservingClients(
     clock: Clock
 ) extends ModelClients:
   def client(ref: ModelRef): Either[Problems, ModelClient] =
+    admissions.ready match
+      case Left(problems) => Left(problems)
+      case Right(_)       => selected(ref)
+
+  private def selected(ref: ModelRef): Either[Problems, ModelClient] =
     settings.spending match
       case Left(problems)  => Left(problems)
       case Right(spending) =>
@@ -38,9 +43,9 @@ final class ReservingClients(
     clients.doctor(ref, reach)
 
   def standing: Either[Problems, Vector[Admissions.Standing]] =
-    settings.spending.map { spending =>
+    settings.spending.flatMap { spending =>
       admissions.configure(spending.caps)
-      admissions.standing(Spend.At.now(clock))
+      admissions.ready.map(_ => admissions.standing(Spend.At.now(clock)))
     }
 
 object ReservingClients:
