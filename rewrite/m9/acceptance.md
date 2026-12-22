@@ -3492,3 +3492,24 @@ Codecs without warnings retain their existing behavior.
 RunStepsSuite passes all 18 cases, uncached. The two new cases prove unchanged checkpoint JSON and
 warning deduplication/replay, and prove that a refused journal write rolls back its accepted warnings.
 The first compile's unused default parameter was made an explicit discard; no compiler flag changed.
+
+### 16.21 Private continuation storage for fetched workflows
+
+RunJobs.Observed can retain a typed continuation frame for a partial fetched workflow: checkpoint
+sequence/name, state JSON, projected write documents and a nonnegative input offset. The PostgreSQL
+adapter stores it in the existing agent-job detail JSON beside the optional starter identity. No column,
+table or public RunInfo field was added. Clearing the frame preserves the starter; a run without a
+starter remains explicitly without one. A malformed frame refuses the entire detail instead of falling
+back to an identity. State and projected writes are normalized and checked together against run document
+limits. Offset advancement refuses overflow and an offset beyond its inputs refuses traversal.
+
+StoredStarterSuite passes all 7 cases, uncached. InMemoryRunSuite and PostgresRunSuite each pass all 15
+cases, including frame round trips with and without a starter, lease replacement/reconciliation and
+malformed-document refusal without changing the saved run. The first twin run's two failures per twin
+were test expectations comparing input JSON with normalized JSON; the corrected tests assert canonical
+state and preserve the saved frame over reconciliation. Iron's GreaterEqual alias produced an inferred
+union warning; the equivalent integer constraint Greater[-1] retains the nonnegative bound and compiles
+with the unchanged warning policy. The affected model/infra projects and the fresh server compile pass.
+
+This establishes storage for the bounded fetched fold. The fold and acquisition ingestion are still
+unimplemented, so it adds no acquisition workflow replay credit.

@@ -40,6 +40,71 @@ abstract class RunServiceContract extends FunSuite:
 
   private def value[A](result: Either[Problems, A]): A = result.fold(p => fail(p.toString), identity)
 
+  private def continuation: RunJobs.Continuation = RunJobs.Continuation(
+    RunJobs.Continuation.Seq(3),
+    RunJobs.Continuation.Name("ingest"),
+    RunJobs.Document("{\"completed\":1}"),
+    Vector(RunJobs.Document("{\"doi\":\"10.5555/zq.first\"}"))
+  )
+
+  private def normalizedContinuation: RunJobs.Continuation = continuation
+    .modify(_.output)
+    .setTo(RunJobs.Document("{\"completed\": 1}"))
+    .modify(_.writes)
+    .setTo(Vector(RunJobs.Document("{\"doi\": \"10.5555/zq.first\"}")))
+
+  test("a private continuation round trips without replacing a run's starter, result or observations"):
+    withRuns { (runs, leases, _) =>
+      val lease = held(leases)
+      Vector[Option[Principal]](None, Some(Principal.Local)).foreach { starter =>
+        val queued = value(runs.start(lease, request.modify(_.starter).setTo(starter)))
+        val running = value(runs.transition(lease, queued.row.id, expected = RunState.Queued, to = RunState.Running))
+        val saved = value(runs.observed(lease, running.row.id)(_.modify(_.continuation).setTo(Some(continuation))))
+        assertEquals(saved.row.starter, starter)
+        assertEquals(saved.row.creator, running.row.creator)
+        assertEquals(saved.row.observed.result, running.row.observed.result)
+        assertEquals(saved.row.observed.warnings, running.row.observed.warnings)
+        assertEquals(saved.row.observed.continuation, Some(normalizedContinuation))
+        assertEquals(runs.found(saved.row.id), Right(saved))
+        val cleared = value(runs.observed(lease, saved.row.id)(_.modify(_.continuation).setTo(None)))
+        assertEquals(cleared.row.starter, starter)
+        assertEquals(cleared.row.observed, running.row.observed)
+        assertEquals(runs.found(cleared.row.id), Right(cleared))
+      }
+    }
+
+  test("an expired holder cannot replace a continuation and reconciliation preserves it for its successor"):
+    withRuns { (runs, leases, clock) =>
+      val lease = held(leases)
+      val queued = value(runs.start(lease, request.modify(_.starter).setTo(Some(Principal.Local))))
+      val _ = value(runs.transition(lease, queued.row.id, expected = RunState.Queued, to = RunState.Running))
+      val saved = value(runs.observed(lease, queued.row.id)(_.modify(_.continuation).setTo(Some(continuation))))
+      clock.advance(31L)
+      val next = value(leases.takeOver(Lease.Name.agents, LeaseServiceContract.B, LeaseServiceContract.Ttl))
+      assert(runs.observed(lease, queued.row.id)(_.modify(_.continuation).setTo(None)).isLeft)
+      assertEquals(runs.found(queued.row.id), Right(saved))
+      val paused = value(runs.reconcile(next))
+      assertEquals(paused.map(_.row.observed.continuation), Vector(saved.row.observed.continuation))
+      val resumed = value(runs.transition(next, queued.row.id, expected = RunState.Paused, to = RunState.Queued))
+      assertEquals(resumed.row.observed.continuation, saved.row.observed.continuation)
+      assertEquals(resumed.row.starter, Some(Principal.Local))
+    }
+
+  test("invalid continuation state or write JSON changes neither the cursor nor the rest of the run"):
+    withRuns { (runs, leases, _) =>
+      val lease = held(leases)
+      val queued = value(runs.start(lease, request))
+      val _ = value(runs.transition(lease, queued.row.id, expected = RunState.Queued, to = RunState.Running))
+      val saved = value(runs.observed(lease, queued.row.id)(_.modify(_.continuation).setTo(Some(continuation))))
+      Vector(
+        continuation.modify(_.output).setTo(RunJobs.Document("not JSON")),
+        continuation.modify(_.writes).setTo(Vector(RunJobs.Document("not JSON")))
+      ).foreach(frame =>
+        assert(runs.observed(lease, queued.row.id)(_.modify(_.continuation).setTo(Some(frame))).isLeft)
+        assertEquals(runs.found(queued.row.id), Right(saved))
+      )
+    }
+
   test("a run starts queued and keeps its dry gate and creator through pause and resume"):
     withRuns { (runs, leases, _) =>
       val lease = held(leases)

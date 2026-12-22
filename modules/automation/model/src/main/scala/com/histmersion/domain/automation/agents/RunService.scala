@@ -218,9 +218,28 @@ object RunService:
     }
 
     private def canonicalObserved(observed: RunJobs.Observed): Either[Problems, RunJobs.Observed] =
-      observed.result.fold[Either[Problems, RunJobs.Observed]](Right(observed))(document =>
-        canonical(document).map(value => observed.modify(_.result).setTo(Some(value)))
-      )
+      observed.result
+        .fold[Either[Problems, RunJobs.Observed]](Right(observed))(document =>
+          canonical(document).map(value => observed.modify(_.result).setTo(Some(value)))
+        )
+        .flatMap(normalized =>
+          normalized.continuation.fold[Either[Problems, RunJobs.Observed]](Right(normalized))(frame =>
+            canonicalContinuation(frame).map(value => normalized.modify(_.continuation).setTo(Some(value)))
+          )
+        )
+
+    private def canonicalContinuation(frame: RunJobs.Continuation): Either[Problems, RunJobs.Continuation] =
+      for
+        output <- canonical(frame.output)
+        writes <- frame.writes.foldLeft[Either[Problems, Vector[RunJobs.Document]]](Right(Vector.empty))(
+          (before, document) => for kept <- before; normalized <- canonical(document) yield kept :+ normalized
+        )
+        _ <- Checkpoint.Output
+          .collected((output +: writes).map(Checkpoint.Output.lift.carried(_)))
+          .fold[Either[Problems, Unit]](Right(()))(combined =>
+            canonical(RunJobs.Document.lift.carried(combined)).map(_ => ())
+          )
+      yield frame.modify(_.output).setTo(output).modify(_.writes).setTo(writes)
 
     def reconcile(lease: Lease)(using Creator): Either[Problems, Vector[Record]] = reconcile(lease, _.row.observed)
 

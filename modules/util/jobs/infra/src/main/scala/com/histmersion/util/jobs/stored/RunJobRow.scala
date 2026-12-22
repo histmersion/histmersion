@@ -2,7 +2,6 @@ package com.histmersion
 package util.jobs.stored
 
 import domain.kernel.entity.Id
-import domain.kernel.principal.Principal
 import kernel.boundary.db.NewtypeDb.given
 import kernel.boundary.db.TextArrayDb.given
 import util.database.Schema
@@ -23,7 +22,7 @@ final private[jobs] case class RunJobRow(
     creator: String,
     created: RunJobs.Stamp,
     updated: RunJobs.Stamp,
-    starter: Option[StoredStarter.Document],
+    detail: Option[StoredStarter.Document],
     version: Option[RunJobs.Version],
     targetKind: Option[RunJobs.TargetKind],
     citekey: Option[RunJobs.Citekey],
@@ -46,8 +45,10 @@ final private[jobs] case class RunJobRow(
   def decoded: Either[Schema.Column, RunJobs.Row] =
     for
       by <- StoredCreator.read(creator).toRight(Schema.Column("creator"))
-      identity <- starter
-        .fold[Option[Option[Principal]]](Some(None))(document => StoredStarter.Document.read(document).map(Some(_)))
+      context <- detail
+        .fold[Option[StoredStarter.Decoded]](Some(StoredStarter.Decoded(principal = None, continuation = None)))(
+          StoredStarter.Document.decoded
+        )
         .toRight(Schema.Column("detail"))
       entries <- error.fold[Either[Schema.Column, Option[RunJobs.Entries]]](Right(None))(document =>
         StoredEntry.canonical(RunJobs.Entries.text(document)).map(Some(_)).toRight(Schema.Column("error"))
@@ -62,7 +63,12 @@ final private[jobs] case class RunJobRow(
       by,
       created = created,
       updated = updated,
-      starter = identity,
+      starter = context.principal,
       specification = this.transformInto[RunJobs.Specification],
-      observed = this.transformInto[RunJobs.Observed].modify(_.error).setTo(entries)
+      observed = this
+        .into[RunJobs.Observed]
+        .withFieldConst(_.continuation, context.continuation)
+        .transform
+        .modify(_.error)
+        .setTo(entries)
     )
