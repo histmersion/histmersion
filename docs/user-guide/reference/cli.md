@@ -103,10 +103,15 @@ prints every step of the trace a problem was raised in, oldest first, as
 
 On `next`, `histmersion lint [--rule <name>]...` prints the corpus report of
 `GET /api/lint`, and `histmersion lint fix [--rule <name>]...` applies the safe repairs of
-`POST /api/lint/fix` and prints what it did. `lint fix` makes one bounded pass; run it
-again while it reports sources still stale. The `--fix`, `--article`, `--source` and
-`--file` flags of the combined command are not offered yet; one article or source is
-checked by `article lint` and `lint source`.
+`POST /api/lint/fix` and prints what it did. `lint fix` makes one bounded pass.
+`histmersion lint repair [--rule <name>]...` repeats that pass while it still reindexes
+stale sources (or removes point-only areas) and prints the sum of every pass; it stops at
+a pass that makes no progress. `lint repair --article <slug>` and `--source <citekey>`
+apply one record's wording-safe formatting repairs, and `--file <path>` sends a local
+Markdown file's body (its frontmatter kept aside) to `POST /api/lint/text` with `fix` and
+writes the repaired text back when it changed. All take `--json`. One article or source
+is checked without repairs by `article lint` and `lint source`, unsaved text by
+`lint text --body '{"text":"…","field":"body"}'` (`field`: body, summary or notes).
 
 On `next`, `histmersion lint source --citekey <key>` reports formatting issues in
 a source's summary and notes. `histmersion fix source format --citekey <key>`
@@ -371,6 +376,7 @@ The generator runs on the JVM and needs no running server or native binary.
 | <code>histmersion lint &#91;--rule &lt;value&gt;&#93;</code> | <code>settings.read</code> | health-check the corpus: every owner's lint rules, or the named ones, each with its true count and the first items |
 | <code>histmersion lint fix &#91;--rule &lt;value&gt;&#93;</code> | <code>settings.write</code> | apply the repairs that are safe without a person: the ones every call runs, and those of the named rules; remaining &gt; 0 means call again |
 | <code>histmersion lint source &lt;citekey&gt;</code> | <code>library.read</code> | formatting problems in a source's summary and notes |
+| <code>histmersion lint text &#91;--body &lt;json&gt;&#93;</code> | <code>research.read</code> | check unsaved Markdown as an article's body, a summary or a source's notes; fix returns the repaired text |
 | <code>histmersion log &#91;--trace &lt;value&gt;&#93; &#91;--label &lt;value&gt;&#93; &#91;--job &lt;value&gt;&#93; &#91;--run &lt;value&gt;&#93; &#91;--source &lt;value&gt;&#93; &#91;--problem &lt;value&gt;&#93; &#91;--kind &lt;value&gt;&#93; &#91;--since &lt;value&gt;&#93; &#91;--until &lt;value&gt;&#93; &#91;--limit &lt;value&gt;&#93; &#91;--before &lt;value&gt;&#93; &#91;--from &lt;value&gt;&#93;</code> | <code>settings.read</code> | the structured log, newest first: requests, provider calls, problems and database writes |
 | <code>histmersion log problem &lt;id&gt;</code> | <code>settings.read</code> | every step of the trace a problem was raised in, oldest first |
 | <code>histmersion maintenance status</code> | <code>settings.read</code> | inspect the current exclusive maintenance operation |

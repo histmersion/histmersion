@@ -27,6 +27,7 @@ object Lint:
     extension (count: Count)
       private[checks] def size: Int = unwrap(count)
       private[checks] def isClean: Boolean = unwrap(count) == 0
+      private[checks] def plus(other: Count): Count = carry(unwrap(count) + unwrap(other))
 
   type Target = Target.T
   object Target extends Newtype[String, Pure]
@@ -84,6 +85,30 @@ object Lint:
         KindlingsSchema
 
   object Fixed:
+    extension (done: Fixed)
+      def followedBy(pass: Fixed): Fixed = Fixed(
+        applied = done.applied ++ pass.applied,
+        edgesResolved = done.edgesResolved.plus(pass.edgesResolved),
+        sourcesReindexed = done.sourcesReindexed.plus(pass.sourcesReindexed),
+        chunksWritten = done.chunksWritten.plus(pass.chunksWritten),
+        remaining = pass.remaining,
+        findingsRegeocoded = done.findingsRegeocoded.plus(pass.findingsRegeocoded),
+        findingsPlaced = done.findingsPlaced.plus(pass.findingsPlaced),
+        placesReclassified = done.placesReclassified.plus(pass.placesReclassified),
+        placesMerged = done.placesMerged.plus(pass.placesMerged),
+        placesRelocated = done.placesRelocated.plus(pass.placesRelocated),
+        pointAreasRemoved = done.pointAreasRemoved.plus(pass.pointAreasRemoved),
+        pointAreasRemaining = pass.pointAreasRemaining
+      )
+
+    def again(pass: Fixed): Repeat =
+      val stale = !pass.remaining.isClean && !pass.sourcesReindexed.isClean
+      val areas = !pass.pointAreasRemaining.isClean && !pass.pointAreasRemoved.isClean
+      if stale || areas then Repeat.Again else Repeat.Done
+
+    enum Repeat derives CanEqual:
+      case Again, Done
+
     def markdown(fixed: Fixed): Markdown =
       val counts = Vector(
         "edges resolved" -> fixed.edgesResolved,

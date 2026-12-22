@@ -2,7 +2,7 @@ package com.histmersion
 package domain.research.articles
 
 import api.library.formatting.{FormatIssue, FormatReport}
-import api.research.articles.Slug as WireSlug
+import api.research.articles.{Draft, Slug as WireSlug}
 import domain.kernel.grant.Granted
 import domain.kernel.problem.Problems
 import domain.library.formatting.Format
@@ -33,6 +33,25 @@ final class FormattingControllers(
       repaired.issues.map(wording.issue),
       repaired.done.map(done => wording.fixed(done.field, done.applied))
     )
+
+  def text(asked: Draft.Asked.Text): Either[Problems, FormatReport] =
+    val field = asked.field match
+      case None | Some(Draft.Asked.Text.Field.Body) => Format.Field.Body
+      case Some(Draft.Asked.Text.Field.Summary)     => Format.Field.Summary
+      case Some(Draft.Asked.Text.Field.Notes)       => Format.Field.Notes
+    val repair =
+      if asked.fix.contains(Draft.Asked.Text.Fix(literal = true)) then FormattingService.Repair.Fix
+      else FormattingService.Repair.Report
+    formatting
+      .unsaved(Format.Text.lift.carried(asked.text), field, repair)
+      .map(unsaved =>
+        FormatReport(
+          subject = FormatReport.Subject("text"),
+          issues = unsaved.issues.map(wording.issue),
+          fixed = unsaved.done.map(done => wording.fixed(done.field, done.applied)),
+          text = Option.when(repair == FormattingService.Repair.Fix)(FormatReport.Text.lift.carried(unsaved.text))
+        )
+      )
 
   private def stored(asked: WireSlug): Either[Problems, Article] =
     for

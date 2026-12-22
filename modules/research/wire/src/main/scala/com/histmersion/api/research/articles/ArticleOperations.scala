@@ -159,7 +159,7 @@ object ArticleOperations extends Catalogue[ArticleOperations], Rendered[ArticleO
         )
       )
     case Slugs | SourceArticles | ListArticles | GetArticle | CoverageOf | LintArticle | FixArticleFormat |
-        ArticleVersions | ArticleVersion | RenameArticle | DeleteArticle | ArticleReview | NotePlacement =>
+        ArticleVersions | ArticleVersion | RenameArticle | DeleteArticle | ArticleReview | NotePlacement | LintText =>
       None
 
   private type ProjectionText = ProjectionText.T
@@ -198,9 +198,11 @@ object ArticleOperations extends Catalogue[ArticleOperations], Rendered[ArticleO
   case object CheckDraft
       extends ArticleOperations[(Slug, Draft.Asked.Check), Draft.Checked]
       with Requires[Permission.ResearchRead]
+  case object LintText extends ArticleOperations[Draft.Asked.Text, FormatReport] with Requires[Permission.ResearchRead]
 
   override def words[I, O](declared: ArticleOperations[I, O]): Vector[Command.Word] = declared match
     case CheckDraft             => Vector(Command.Word("article"), Command.Word("check"))
+    case LintText               => Vector(Command.Word("lint"), Command.Word("text"))
     case ListArticles           => Vector(Command.Word("article"), Command.Word("list"))
     case GetArticle             => Vector(Command.Word("article"), Command.Word("get"))
     case ExportArticle          => Vector(Command.Word("article"), Command.Word("export"))
@@ -238,6 +240,7 @@ object ArticleOperations extends Catalogue[ArticleOperations], Rendered[ArticleO
     case DeleteArticle    => Article.Deleted.markdown(answer)
     case ArticleReview    => Review.markdown(answer)
     case CheckDraft       => Draft.Checked.markdown(answer)
+    case LintText         => FormatMarkdown.report(answer)
 
   private def citing(citekey: Citekey, found: Vector[Backlink]): Markdown =
     if found.isEmpty then Markdown.lines(Vector(s"_No article cites ${citekey.shown}._"))
@@ -259,6 +262,7 @@ object ArticleOperations extends Catalogue[ArticleOperations], Rendered[ArticleO
     val delete: Catalogue.Declared[ArticleOperations, ?, ?] = declare(DeleteArticle)
     val review: Catalogue.Declared[ArticleOperations, ?, ?] = declare(ArticleReview)
     val check: Catalogue.Declared[ArticleOperations, ?, ?] = declare(CheckDraft)
+    val text: Catalogue.Declared[ArticleOperations, ?, ?] = declare(LintText)
     val exported: Catalogue.Declared[ArticleOperations, ?, ?] = declare(ExportArticle)
     val imported: Catalogue.Declared[ArticleOperations, ?, ?] = declare(ImportArticle)
     val placement: Catalogue.Declared[ArticleOperations, ?, ?] = declare(NotePlacement)
@@ -280,7 +284,8 @@ object ArticleOperations extends Catalogue[ArticleOperations], Rendered[ArticleO
       versions,
       version,
       lint,
-      fixed
+      fixed,
+      text
     )
 
   override def guidance[I, O](declared: ArticleOperations[I, O]): Option[Operation.Guidance] = declared match
@@ -420,6 +425,14 @@ object ArticleOperations extends Catalogue[ArticleOperations], Rendered[ArticleO
             "or why not), then the problems of the result — links to nothing, uncited paragraphs, a Sources cited " +
             "heading, banned filler, formatting errors it introduces — and whether one is fatal. These are exactly the " +
             "checks code runs on a review fixer's answer."
+        )
+      )
+    case LintText =>
+      Some(
+        Operation.Guidance(
+          "Check Markdown that is not stored yet as the field it is about to be: `field` body (an article's body, " +
+            "the default), summary or notes, its [[links]] resolved as a stored record's are. With `fix: true` the " +
+            "wording-safe repairs are applied first and the repaired text comes back in `text`. Nothing is written."
         )
       )
     case Slugs | SourceArticles | LintArticle | FixArticleFormat | ImportArticle | NotePlacement => None
@@ -759,6 +772,18 @@ object ArticleOperations extends Catalogue[ArticleOperations], Rendered[ArticleO
             Input.body(Operation.json[Draft.Asked.Check])
           ),
           Output.body(Operation.json[Draft.Checked])
+        )
+      )
+    case LintText =>
+      Operation(
+        id = Operation.Id("lint_text"),
+        summary = Operation.Summary(
+          "check unsaved Markdown as an article's body, a summary or a source's notes; fix returns the repaired text"
+        ),
+        surfaces = Surfaces.All,
+        exchange = Exchange.post(
+          Input.body(Operation.json[Draft.Asked.Text]).at("api", "lint", "text"),
+          Output.body(Operation.json[FormatReport])
         )
       )
     case FixArticleFormat =>

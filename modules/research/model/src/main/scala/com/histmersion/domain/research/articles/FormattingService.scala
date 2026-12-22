@@ -17,6 +17,11 @@ trait FormattingService:
   def repaired(article: Article, creator: Creator)(using
       Granted.ResearchWrite
   ): Either[Problems, FormattingService.Repaired]
+  def unsaved(
+      text: Format.Text,
+      field: Format.Field,
+      repair: FormattingService.Repair
+  ): Either[Problems, FormattingService.Unsaved]
 
 object FormattingService:
   final case class Site(articles: ArticleService, sources: SourceService, parser: Format.Parser, clock: Clock)
@@ -24,6 +29,11 @@ object FormattingService:
   final case class Done(field: Format.Field, applied: Format.Applied) derives CanEqual
 
   final case class Repaired(article: Article, done: Vector[Done], issues: Vector[Format.Issue])
+
+  enum Repair derives CanEqual:
+    case Report, Fix
+
+  final case class Unsaved(text: Format.Text, done: Vector[Done], issues: Vector[Format.Issue])
 
   def apply(site: Site): FormattingService = Implementation(site)
 
@@ -34,6 +44,8 @@ object FormattingService:
       refused(site, body, summary)
     def repaired(article: Article, creator: Creator)(using Granted.ResearchWrite): Either[Problems, Repaired] =
       repairing(site, article, creator)
+    def unsaved(text: Format.Text, field: Format.Field, repair: Repair): Either[Problems, Unsaved] =
+      unsavedIn(site, text, field, repair)
 
   final class InMemory(site: Site) extends FormattingService:
     def issues(body: Article.Body, summary: Option[Article.Summary]): Either[Problems, Vector[Format.Issue]] =
@@ -42,6 +54,29 @@ object FormattingService:
       refused(site, body, summary)
     def repaired(article: Article, creator: Creator)(using Granted.ResearchWrite): Either[Problems, Repaired] =
       repairing(site, article, creator)
+    def unsaved(text: Format.Text, field: Format.Field, repair: Repair): Either[Problems, Unsaved] =
+      unsavedIn(site, text, field, repair)
+
+  private def unsavedIn(site: Site, text: Format.Text, field: Format.Field, repair: Repair): Either[Problems, Unsaved] =
+    val purpose = field match
+      case Format.Field.Body                         => Format.Purpose.Article
+      case Format.Field.Summary | Format.Field.Notes => Format.Purpose.Source
+    val repaired = repair match
+      case Repair.Fix =>
+        Format.Text.fixed(text, field, site.parser, Format.Context(purpose = purpose, resolved = None, citekeys = None))
+      case Repair.Report => Format.Fixed(text, Vector.empty)
+    resolved(site, Vector(repaired.text)).map { found =>
+      Unsaved(
+        text = repaired.text,
+        done = repaired.applied.map(Done(field, _)),
+        issues = Format.Text.checked(
+          repaired.text,
+          field,
+          site.parser,
+          Format.Context(purpose = purpose, resolved = Some(found.names), citekeys = Some(found.citekeys))
+        )
+      )
+    }
 
   final private case class Resolved(names: Set[Format.Text], citekeys: Set[Format.Text])
 

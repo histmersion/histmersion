@@ -181,3 +181,19 @@ object Draft:
     final case class Check(edits: Option[Vector[Edit]], body: Option[Article.Body], kind: Option[Article.Kind])
         derives KindlingsJsonValueCodec,
           KindlingsSchema
+
+    final case class Text(text: Text.Content, field: Option[Text.Field], fix: Option[Text.Fix])
+        derives KindlingsJsonValueCodec,
+          KindlingsSchema
+
+    object Text:
+      type Content = Content.T
+      object Content extends Newtype[String, Pure]
+
+      enum Field derives CanEqual, KindlingsJsonValueCodec, KindlingsSchema:
+        @named("body") case Body
+        @named("summary") case Summary
+        @named("notes") case Notes
+
+      type Fix = Fix.T
+      object Fix extends Newtype[Boolean, Pure]

@@ -5019,6 +5019,15 @@
       },
       "Field2": {
         "enum": [
+          "body",
+          "summary",
+          "notes"
+        ],
+        "title": "Field",
+        "type": "string"
+      },
+      "Field3": {
+        "enum": [
           "year",
           "venue",
           "doi",
@@ -5028,7 +5037,7 @@
         "title": "Field",
         "type": "string"
       },
-      "Field3": {
+      "Field4": {
         "properties": {
           "dataType": {
             "type": "string"
@@ -5048,7 +5057,7 @@
         "title": "Field",
         "type": "object"
       },
-      "Field4": {
+      "Field5": {
         "properties": {
           "credential": {
             "$ref": "#/components/schemas/Credential"
@@ -10855,7 +10864,7 @@
           },
           "clear": {
             "items": {
-              "$ref": "#/components/schemas/Field2"
+              "$ref": "#/components/schemas/Field3"
             },
             "type": "array"
           },
@@ -15899,7 +15908,7 @@
           },
           "fields": {
             "items": {
-              "$ref": "#/components/schemas/Field4"
+              "$ref": "#/components/schemas/Field5"
             },
             "type": "array"
           },
@@ -17314,7 +17323,7 @@
         "properties": {
           "columns": {
             "items": {
-              "$ref": "#/components/schemas/Field3"
+              "$ref": "#/components/schemas/Field4"
             },
             "type": "array"
           },
@@ -17637,6 +17646,24 @@
           "actor"
         ],
         "title": "Task",
+        "type": "object"
+      },
+      "Text": {
+        "properties": {
+          "field": {
+            "$ref": "#/components/schemas/Field2"
+          },
+          "fix": {
+            "type": "boolean"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "Text",
         "type": "object"
       },
       "TextNotSent": {
@@ -27237,6 +27264,53 @@
               }
             },
             "description": ""
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
+    "/api/lint/text": {
+      "post": {
+        "operationId": "postApiLintText",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Text"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FormatReport"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Invalid value for: body"
           },
           "default": {
             "content": {
