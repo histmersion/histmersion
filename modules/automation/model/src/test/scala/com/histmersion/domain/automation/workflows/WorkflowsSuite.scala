@@ -2,6 +2,8 @@ package com.histmersion
 package domain.automation.workflows
 
 import domain.automation.agents.{AgentDefinition, AgentRole, AgentRoster, AgentTool, AnsweringTool, ToolName}
+import domain.automation.subjects.{Goal, Subject}
+import domain.kernel.problem.Problems
 
 import munit.FunSuite
 
@@ -19,7 +21,9 @@ final class WorkflowsSuite extends FunSuite:
       extends ManagerKindDefinition:
     def cron: Option[ManagerKindDefinition.Cron] = None
 
-  final private class Objective(val objective: ObjectiveProgress.Objective) extends ObjectiveProgress
+  final private class Objective(val objective: ObjectiveProgress.Objective) extends ObjectiveProgress:
+    def linked: Either[Problems, Map[Goal.Slug, Vector[Subject]]] = Right(Map.empty)
+    def finished(subjects: Set[Subject]): Either[Problems, Set[Subject]] = Right(Set.empty)
   final private class Effect(val subject: ApprovalEffect.Subject) extends ApprovalEffect
 
   private val review = Declared(
