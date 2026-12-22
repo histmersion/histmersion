@@ -105,6 +105,7 @@ abstract class AssetServiceContract extends FunSuite:
     admitted() { world =>
       given Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
       OpenLibraryOracle.replay(world, illustrationRules)
+      world.stored(ImportRows.Oracle.Imports, Set("open-library"))
     }
 
   test("the original Calibre sequence retains its reports and stored covers through the guarded collection"):
@@ -112,6 +113,7 @@ abstract class AssetServiceContract extends FunSuite:
       given Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
       val feed = CalibreOracle.collection
       CalibreOracle.replay(world, illustrationRules, calibre(world, feed))
+      world.stored(ImportRows.Oracle.Covers, Set("calibre"))
     }
 
   private def coverRequest(mode: OpenLibraryService.Mode) = CoverRun.Request(
@@ -2933,7 +2935,8 @@ object AssetServiceContract:
       openLibrary: OpenLibraryService,
       sourcePictures: SourcePictures,
       cover: CoverService,
-      coverCandidates: CoverCandidates
+      coverCandidates: CoverCandidates,
+      stored: (ImportRows.Oracle, Set[String]) -> Unit = (_, _) => ()
   ):
     def upload(source: Asset.Source, provider: Asset.Provider, key: Asset.Key, bytes: Bytes, creator: Creator)(using
         Granted.MediaWrite
