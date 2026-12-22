@@ -12,7 +12,7 @@ Mean and worst wall time per suite over the last 150 pre-push logs (`.claude/not
 | suite | mean s | worst s | cases | state |
 |---|---:|---:|---:|---|
 | MediaOracleReadSuite | 171.3 | 456.9 | 97 | **retired** (§2.1) |
-| DataMergePlanReplaySuite | 45.8 | 147.2 | 3 | after the media family (§4) |
+| DataMergePlanReplaySuite | 45.8 | 147.2 | 3 | **retired** (§2.5) |
 | ResearchOracleReplaySuite | 42.2 | 171.9 | 454 | |
 | CatalogueReplaySuite | 40.5 | 112.6 | 3 | |
 | BundleImportReplaySuite | 18.5 | 112.3 | 2 | |
@@ -197,6 +197,59 @@ Time: replay means 7.4 s + 9.7 s + 4.2 s (worst 47.2 s + 48.4 s + 20.6 s) → 6 
 its remaining 66 callers move. `VectorTileFeature` reads tile features and their text properties
 (`VectorTileFeatureSuite` holds it to `MvtWriter`). `IiifHttpSuite` seeds the media scenario instead of two recorded
 master requests.
+
+### 2.5 Mixed-data merge — `DataMergePlanReplaySuite` (retired)
+
+What it did, on two Postgres worlds (work and home): crafted the same mixed corpus master's capture had (sources with
+findings and edges, a rename, articles and their versions, goals, a place, a period, events, figures, an attestation,
+queue items), with identities and article-version ids taken from master's bundles; imported work into home, diverged
+both, and then
+
+- compared work's source and article notes with master's `data/notes.txt`;
+- served work through the production server (bundle export whole and since, lint, note exports, About, three
+  backups, the backup list, the bundle reads) and compared each answer, the restored database, an import into a fresh
+  copy (answer and every table) and the safe fixes on a copy with master's `data/{bundle,backup,import,lint,storage}`,
+  and cross-read master's own bundles into fresh copies;
+- planned work's bundle into home, answered every open question, compared the plan with master's `# the plan`, applied
+  it through the persistent apply job and compared the result, the history (`# merges`, `# the merge`, `# the ledger`)
+  and every home table with master's `data/merge.txt`, plus the schema history, jobs, merges and map changes;
+- with an unexpected article edit injected into the rename referrer, expected `ConcurrentSnapshot` and no write, then
+  the same apply.
+
+Replacement: `DataMergeLawSuite` keeps the generated two-world fixture (deterministic name-derived identities instead
+of master's) and checks laws instead of master's bytes; the per-kind merge rules stay with the planning contracts
+(`LibraryPlanningContractSuite`, `CataloguePlanningContractSuite`, `MediaDomainPlanSuite`, …) and
+`MergeApplyContractSuite` (apply backs up, commits history, replans to zero; failures leave nothing).
+
+| law | where |
+|---|---|
+| a rename is followed in exported notes: alpha's relations name `zzbeta2005_hittites`, never the old citekey; every source exports | both cases |
+| all 16 production calls answer 200; a backup taken through the server restores into a fresh database with every row of the source database | first case |
+| importing the whole bundle into a fresh copy, and that bundle followed by its since-bundle into another, give identical entity tables (only bookkeeping — merges, logs, jobs, schema history, the instance row, the undated-site build — may differ); the safe fixes run on an imported copy | first case |
+| planning is pure and deterministic: two plans of the same bundle and resolutions have one hash, neither store changes; resolving every open question resolves exactly those and leaves none undecided; the plan has changes; the controller's hash is the planner's | both cases |
+| an unexpected concurrent edit refuses the apply with `ConcurrentSnapshot` and leaves both stores as they were | second case |
+| the apply job ends `Done`, its status reads back equal, it applies the planned hash, reports zero replan changes, and source and article kinds change | both cases |
+| after the apply, replanning the same bundle has zero changes and the work store is untouched | both cases |
+| the history lists both merges; the merge's detail carries the apply's counts and hash; the ledger names the merge | both cases |
+| only migration 117 lies above 116; the merges table holds exactly the two bundles; map changes are bumped once per group, for every changed kind's group and no other | both cases |
+
+Mutations:
+
+| # | mutation | caught by |
+|---|---|---|
+| 16 | `MergeApply` reports the plan's change count as the replan's | both cases (replan law) |
+| 17 | `MergeApply` drops the last kind's writer | both cases (replan / counts) |
+| 18 | `MergeEncoding.resolution` drops the last answer | both cases (resolved count) |
+| — | the concurrent-snapshot guard: `MergeApply.unchanged`, `ImportedBundles`' and `ContributedBundles`' snapshot checks and the article exchange's compare-and-set each alone, and all four together, are equivalent mutants — the owners' other compare-and-set writes (library, media, catalogue, identity exchanges) still refuse the injected edit; the law holds by design and is pinned by the second case | — |
+
+Ledger: the 214 `data/*` steps only this replay executed (`data/merge.txt` plan, applied, history and tables; all of
+`data/notes.txt` and `data/bundle.txt`; the harness's `data/backup.txt`, `data/import.txt` and `data/lint.txt` steps) are
+marked `retired` in `oracle/m8/ledger.jsonl` by `tools/refactor/RetireM8Ledger.py` (ids from the credit rule
+`DataOracleSuite` used, with and without this replay's terms). `DataOracleSuite` now requires an executed step to be
+`same` and accepts `notYet` or `retired` for the rest; it counts 801 `same` and 214 `retired` (1015 before).
+`DataOracle.replay` answers a retired step with a refusal, like a `notYet` one.
+
+Time: replay mean 45.8 s (worst 147.2 s) → `DataMergeLawSuite` about 15–19 s.
 
 ## 3. Inventory
 
