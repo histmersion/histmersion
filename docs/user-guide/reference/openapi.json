@@ -9219,6 +9219,9 @@
           },
           "path": {
             "type": "string"
+          },
+          "quality": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -26813,6 +26816,14 @@
           },
           {
             "in": "query",
+            "name": "quality",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
             "name": "force",
             "required": false,
             "schema": {
@@ -26844,7 +26855,7 @@
               }
             }
           },
-          "description": "Form parts: file (the bytes and filename), citekey, force and acquireItem.",
+          "description": "Form parts: file (the bytes and filename), citekey, quality, force and acquireItem.",
           "required": true
         },
         "responses": {
@@ -26866,7 +26877,7 @@
                 }
               }
             },
-            "description": "Invalid value for: query parameter force, Invalid value for: query parameter acquireItem, Invalid value"
+            "description": "Invalid value for: query parameter quality, Invalid value for: query parameter force, Invalid value for: query parameter acquireItem, Invalid value"
           },
           "default": {
             "content": {

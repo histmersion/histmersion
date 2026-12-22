@@ -113,6 +113,7 @@ object Ingest:
       path: Option[Local.Path],
       base64: Option[Local.Base64],
       filename: Option[Name],
+      quality: Option[Quality],
       force: Option[Force],
       acquireItem: Option[Item]
   ) derives KindlingsJsonValueCodec,

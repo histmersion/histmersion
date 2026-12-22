@@ -157,6 +157,12 @@ final class IngestSuite extends FunSuite:
         assertEquals(second.kind, Job.Kind("reocr"))
         assertEquals(qualities.get(), Vector(Converter.Quality.Fast, Converter.Quality.High))
         assert(worker.process(second.id)(using writer).isLeft)
+        val third = worker
+          .enqueue(Ingest(key, Ingest.Force.Safe, None, Converter.Quality.High), upload, creator)(using writer)
+          .getOrElse(fail("no slow upload"))
+        assertEquals(worker.pending(third.id).map(_.asked.quality), Some(Converter.Quality.High))
+        val _ = worker.process(third.id)(using writer).getOrElse(fail("no completed slow upload"))
+        assertEquals(qualities.get(), Vector(Converter.Quality.Fast, Converter.Quality.High, Converter.Quality.High))
       }
 
     test(s"a failed converter leaves the source untouched and records a failed job; postgres=$postgres"):

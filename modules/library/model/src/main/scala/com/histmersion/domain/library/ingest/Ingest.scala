@@ -20,7 +20,12 @@ import java.util.concurrent.atomic.AtomicReference
 
 import scala.caps.SharedCapability
 
-final case class Ingest(citekey: Citekey, force: Ingest.Force, acquireItem: Option[Ingest.Item])
+final case class Ingest(
+    citekey: Citekey,
+    force: Ingest.Force,
+    acquireItem: Option[Ingest.Item],
+    quality: Converter.Quality = Converter.Quality.Fast
+)
 
 object Ingest:
   trait Pictures extends SharedCapability:
@@ -94,12 +99,7 @@ object Ingest:
     def take(job: Id[Job]): Option[Queue.Pending]
 
   object Queue:
-    final case class Pending(
-        asked: Ingest,
-        original: Originals.Stored,
-        creator: Creator,
-        quality: Converter.Quality = Converter.Quality.Fast
-    )
+    final case class Pending(asked: Ingest, original: Originals.Stored, creator: Creator)
 
     trait Items:
       def check(item: Ingest.Item): Either[Problems, Unit]
@@ -167,7 +167,7 @@ object Ingest:
           )
         yield
           val work =
-            Pending(Ingest(source.citekey, Ingest.Force.Replace, None), Originals.Stored(key, sha), creator, quality)
+            Pending(Ingest(source.citekey, Ingest.Force.Replace, None, quality), Originals.Stored(key, sha), creator)
           val _ = queued.updateAndGet(_.updated(job.id, work))
           job
 
