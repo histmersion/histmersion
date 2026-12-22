@@ -1713,9 +1713,11 @@ object Serving:
                                     val binding = summon[Scope].lendingWith(composition)(
                                       NettySyncServer(
                                         options,
-                                        netty
-                                          .requestTimeout(requestTimeout)
-                                          .idleTimeout(requestTimeout)
+                                        composition.transport(
+                                          netty
+                                            .requestTimeout(requestTimeout)
+                                            .idleTimeout(requestTimeout)
+                                        )
                                       )
                                         .host(hosts.headOption.getOrElse("127.0.0.1"))
                                         .port(port)

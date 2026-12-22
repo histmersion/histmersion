@@ -8,6 +8,8 @@ import domain.library.{Citekey, LibraryState}
 import domain.library.ingest.Ingest
 import domain.library.sources.{Samples, Source}
 import kernel.boundary.text.Show.shown
+import util.http.Status
+import util.http.fixtures.EndlessUpload
 import util.jobs.Job
 import util.nonempty.NonEmptyVector
 import util.runtime.Scope
@@ -27,6 +29,8 @@ import java.nio.charset.StandardCharsets.US_ASCII
 import java.security.MessageDigest
 import java.util.HexFormat
 import java.util.concurrent.atomic.AtomicBoolean
+
+import scala.concurrent.duration.*
 
 final class UploadIngestSuite extends FunSuite:
   private def fixture(name: String): Array[Byte] =
@@ -62,7 +66,7 @@ final class UploadIngestSuite extends FunSuite:
     val composition = test.composition
     Scope.supervisedWith(composition) {
       val binding = summon[Scope].lendingWith(composition)(
-        NettySyncServer(composition.options)
+        NettySyncServer(composition.options, composition.transport(Serving.netty))
           .host("127.0.0.1")
           .port(0)
           .addEndpoints(composition.served.toList)
@@ -90,6 +94,36 @@ final class UploadIngestSuite extends FunSuite:
       .setTo(accepted.sha256.map(Source.Sha256.lift.carried(_)))
     val _ =
       test.library.updateAndGet((library: LibraryState) => library.modify(_.sources).using(_.updated(key, source)))
+
+  test("raw and multipart bodies without an ending are refused while the sender is still uploading"):
+    served(
+      use = { (_, port, _, _, _) =>
+        Vector(
+          "application/octet-stream",
+          "multipart/form-data; boundary=zz-never-ends"
+        ).foreach { contentType =>
+          val result = EndlessUpload.to(
+            port,
+            EndlessUpload.Plan(
+              path = "/api/ingest?citekey=zz_endless&filename=never.pdf",
+              headers = Vector("Content-Type" -> contentType),
+              chunkBytes = 4096,
+              ceiling = 67108864L,
+              stall = 5.seconds
+            )
+          )
+          assert(result.sent < 1048576L, s"$contentType: the server read ${result.sent.toString} bytes before refusing")
+          result.ending match
+            case EndlessUpload.Ending.Answered(status) => assertEquals(status, Status(413))
+            case EndlessUpload.Ending.PeerClosed       => ()
+            case EndlessUpload.Ending.Stalled          =>
+              fail(s"the server stopped reading without refusing, after ${result.sent.toString} bytes")
+            case EndlessUpload.Ending.Unstopped =>
+              fail(s"the server read ${result.sent.toString} bytes without refusing")
+        }
+      },
+      limit = 8192L
+    )
 
   test("an upload queues its job with the asked citekey, item and digest; refusals queue nothing; originals follow"):
     served { (client, port, composition, test, closed) =>

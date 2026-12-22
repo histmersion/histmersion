@@ -515,6 +515,10 @@ reads itself) or `base64` (the document's bytes), and optional `filename`, `forc
 It answers 202 with the queued job, as an upload does. An empty `corpus.dir` refuses a `path` (503), a
 path outside it is 400, a missing file 404, a file over `limits.upload-bytes` 400.
 
+A request to either route whose body passes `limits.upload-bytes` — declared in `Content-Length`, or
+counted as a chunked body arrives — is refused by the transport at that point: 413 with the usual
+error body (`body`, more than the limit) and `Connection: close`, without reading the rest of the body.
+
 `from`/`to` are signed years. `POST /api/seed` resolves `dir` **on the server**; an empty `dir` means
 `corpus.dir`, which `just install` sets from `HISTMERSION_CORPUS_DIR`. A `dir` must lie inside `corpus.dir`, and
 while `corpus.dir` is empty every seed is refused (503, "histmersion.corpus.dir is empty").
