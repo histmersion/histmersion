@@ -34,6 +34,11 @@ final class Sweeping(
   def sweep(goal: Worklist.Goal, mode: Recheck.Mode, creator: Creator)(using
       Granted.LibraryWrite
   ): Either[Problems, Report] =
+    prepared(goal, mode, creator).flatMap(publish)
+
+  def prepared(goal: Worklist.Goal, mode: Recheck.Mode, creator: Creator)(using
+      Granted.LibraryWrite
+  ): Either[Problems, Prepared] =
     val config = settings.current
     val today = LocalDate.now(clock)
     for
@@ -98,14 +103,6 @@ final class Sweeping(
       )
       deduped = Found.fresh(found, known)
       earlier <- candidates.dois(goal)
-      _ <-
-        if mode == Recheck.Mode.DryRun then Right(())
-        else
-          deduped.works.foldLeft[Either[Problems, Unit]](Right(()))((before, next) =>
-            before.flatMap(_ =>
-              candidates.upsert(Found.candidate(next, goal, creator, Worklist.Time.of(clock), config)).map(_ => ())
-            )
-          )
       changed = read.map { (watch, answer) =>
         watch
           .modify(_.watermark)
@@ -116,31 +113,54 @@ final class Sweeping(
           .modify(_.lastFound)
           .setTo(Candidate.Count.ofSize(answer.getOrElse(Vector.empty)))
       }
-      _ <-
-        if mode == Recheck.Mode.DryRun then Right(())
-        else
-          changed.foldLeft[Either[Problems, Unit]](Right(()))((before, watch) =>
-            before.flatMap(_ => candidates.record(watch).map(_ => ()))
-          )
       current <- candidates.list(
         CandidateService.Asked(Some(goal), Candidate.State.New, Paging.Size(1), Candidate.Offset.start)
       )
-    yield Report(
-      goal,
-      changed,
-      found = Candidate.Count.ofSize(found),
-      added = Candidate.Count.ofSize(
-        deduped.works.filterNot(row => earlier.contains(Candidate.Doi.lift.carried(row.doi)))
+    yield Prepared(
+      Report(
+        goal,
+        changed,
+        found = Candidate.Count.ofSize(found),
+        added = Candidate.Count.ofSize(
+          deduped.works.filterNot(row => earlier.contains(Candidate.Doi.lift.carried(row.doi)))
+        ),
+        again = Candidate.Count.ofSize(
+          deduped.works.filter(row => earlier.contains(Candidate.Doi.lift.carried(row.doi)))
+        ),
+        deduped.skipped,
+        unseen = current.counts.find(_.state == Candidate.State.New).fold(Candidate.Count(0))(_.count),
+        mode
       ),
-      again = Candidate.Count.ofSize(
-        deduped.works.filter(row => earlier.contains(Candidate.Doi.lift.carried(row.doi)))
-      ),
-      deduped.skipped,
-      unseen = current.counts.find(_.state == Candidate.State.New).fold(Candidate.Count(0))(_.count),
-      mode
+      deduped.works.map(Found.candidate(_, goal, creator, Worklist.Time.of(clock), config))
     )
 
+  def publish(prepared: Prepared)(using Granted.LibraryWrite): Either[Problems, Report] =
+    if prepared.report.mode == Recheck.Mode.DryRun then Right(prepared.report)
+    else
+      for
+        _ <- prepared.candidates.foldLeft[Either[Problems, Unit]](Right(()))((before, next) =>
+          before.flatMap(_ => candidates.upsert(next).map(_ => ()))
+        )
+        _ <- prepared.report.watches.foldLeft[Either[Problems, Unit]](Right(()))((before, watch) =>
+          before.flatMap(_ => candidates.record(watch).map(_ => ()))
+        )
+        current <- candidates.list(
+          CandidateService.Asked(
+            Some(prepared.report.goal),
+            Candidate.State.New,
+            Paging.Size(1),
+            Candidate.Offset.start
+          )
+        )
+      yield prepared.report
+        .modify(_.unseen)
+        .setTo(
+          current.counts.find(_.state == Candidate.State.New).fold(Candidate.Count(0))(_.count)
+        )
+
 object Sweeping:
+  final case class Prepared(report: Report, candidates: Vector[Candidate])
+
   trait Articles:
     def cited(article: Subject): Either[Problems, Vector[Citekey]]
 

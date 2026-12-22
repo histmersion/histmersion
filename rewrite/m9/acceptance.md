@@ -3415,3 +3415,14 @@ Its ranking check refuses unlisted DOIs, ignores repeated picks and salvages lis
 round. Acquisition text retains the resolver URL, goal, bibliographic heading and trimmed rationale.
 AcquisitionSweepSuite passes all 3 cases, uncached. This is pure-rule evidence; registration, candidate
 publication, legal ingestion and original workflow replay credit remain outstanding.
+
+### 16.17 Checkpoint boundary for deterministic candidate discovery
+
+Sweeping.prepared performs the existing goal/watch reads and network search without changing candidate
+rows or watermarks. Sweeping.publish performs the existing candidate and watch writes and refreshes the
+unseen count. The interactive sweep delegates to both operations, retaining dry-run and rediscovery
+behavior. This gives acquisition-sweep a publication boundary for its discover checkpoint.
+
+SweepingSuite passes all 3 cases, uncached: preparation versus publication, a dry pass with no owner
+writes, and candidate/watch rollback with the caller transaction. The first test compile required an
+explicit Sweeping field type for its shared search capability; the corrected test compiles and passes.
