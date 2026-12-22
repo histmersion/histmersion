@@ -71,9 +71,11 @@ import config.library.OcrConfig
 import config.library.{
   AcquirePolicyConfig,
   AcquisitionConfig,
+  AutoEnrichConfig,
   CandidateLimitsConfig,
   CandidateSweepConfig,
   CurrencyConfig,
+  EnrichmentConfig,
   OpenWorkConfig,
   RecheckConfig
 }
@@ -190,7 +192,8 @@ import domain.catalogue.gazetteer.{
   Gazetteer,
   GazetteerControllers,
   GazetteerJobKinds,
-  GazetteerService
+  GazetteerService,
+  Geocode
 }
 import domain.catalogue.gazetteer.handlers.GazetteerHandlers
 import domain.catalogue.maptiles.{MapTilesControllers, MapTileService, MapTilesHandlers}
@@ -253,7 +256,15 @@ import domain.library.page.SourcePages
 import domain.library.query.QueryService
 import domain.library.search.{Histogram, Search, SearchService}
 import domain.library.sources.{Source, SourceService}
-import domain.library.workflows.{CurrencyCheck, CurrencyServices, CurrencyUpstream, WorkflowStorage}
+import domain.library.workflows.{
+  AutoEnrich,
+  AutoEnrichment,
+  CurrencyCheck,
+  CurrencyServices,
+  CurrencyUpstream,
+  EnrichSource,
+  WorkflowStorage
+}
 import domain.media.assets.{
   Asset,
   AssetService,
@@ -413,7 +424,7 @@ import util.ocr.ConverterSupervisor
 import util.plugins.{FetchChain, PluginsControllers, PluginSet, PluginsHandlers, ProviderCalled}
 import util.plugins.guard.{Guarded, HostDownload, PluginLog}
 import util.runtime.Response as StreamResponse
-import util.runtime.{Graph, Hot, Live, Plan, Scope}
+import util.runtime.{Graph, Hot, Live, Plan, Scope, Serial}
 import util.settings.Setting
 import util.settings.{Access, Restarter, Roles, SettingsControllers, SettingsHandlers, SettingsService, SettingsSource}
 import util.settings.instance.{InstanceControllers, InstanceHandlers, InstanceInspections}
@@ -591,7 +602,9 @@ final class Composition(
     val runWatchdog: Option[Live[RunWatchdog.Settings]] = None,
     val runReading: Option[Live[RunRead.Settings]] = None,
     val currencySettings: Option[Live[CurrencyCheck.Settings]] = None,
-    val goalPlanning: Option[GoalPlanningWiring.Inputs] = None
+    val goalPlanning: Option[GoalPlanningWiring.Inputs] = None,
+    val autoEnrichSettings: Option[Live[AutoEnrich.Settings]] = None,
+    val enrichment: Option[EnrichmentWiring.Inputs] = None
 ) extends SharedCapability:
   private lazy val remoteCovers: OpenLibrary.Fetch^ =
     val settings = openLibrarySettings
@@ -666,13 +679,27 @@ final class Composition(
       val _ = Scope.fork(mergeApplyJobs.run())
       val _ = Scope.fork(mediaRunner.run(problems => Logger.root.error(s"a media job failed: ${problems.toString}")))
       val pictures = ingestPictures()
+      val enrichment = ingestEnrichment
       OcrConfig.Parallelism.workers(ocrParallelism).foreach { _ =>
-        val _ = Scope.fork(ingestQueue.run(pictures))
+        val _ = Scope.fork(ingestQueue.run(pictures, enrichment))
       }
 
   private def startRuns()(using Scope): Either[Problems, Unit] = runSupervisor match
     case Some(supervisor) => supervisor.start()
     case None             => Right(())
+
+  private lazy val ingestEnrichment: Ingest.Enrichment =
+    (autoEnrichSettings, runStorage, runEngine, runSupervisor, modelChoice, modelSpending) match
+      case (Some(settings), Some(storage), Some(engine), Some(supervisor), Some(choice), Some(spending)) =>
+        AutoEnrichment(
+          sources,
+          storage.runs,
+          RunEnrichmentDispatch(engine, supervisor, choice.selection, spending.settings),
+          settings,
+          answers,
+          Serial()
+        )
+      case _ => Ingest.Enrichment.none
 
   def stopRuns(): Unit = runSupervisor.foreach(
     _.close().left.foreach(problems => Logger.root.error(s"run supervision could not stop: ${problems.toString}"))
@@ -1637,14 +1664,42 @@ final class Composition(
       )
     case _ => None
 
+  lazy val enrichWorkflow: Option[EnrichSource] = (enrichment, modelChoice) match
+    case (Some(inputs), Some(choice)) =>
+      Some(
+        EnrichmentWiring(
+          sources,
+          articles,
+          gazetteer,
+          places,
+          discovery,
+          worklist,
+          queues,
+          approvals,
+          approvalProposals,
+          ApprovalSettlement(approvalProposals, approvalEffects, log.answers(answers)),
+          approvalPolicy,
+          mediaTransactions,
+          authorizer,
+          answers,
+          inputs.settings,
+          inputs.placeholder,
+          choice.selection,
+          inputs.canonical,
+          clock
+        ).program
+      )
+    case _ => None
+
   lazy val agentRegistry: AgentRegistry^ = AgentRegistry(
     libraryAgentTools,
     researchAgentTools,
     approvalEffects,
-    workflowDefinitions = currencyWorkflow.toVector.map(_ => CurrencyCheck.definition) ++ goalWorkflow.toVector.map(_ =>
-      GoalPlanning.definition
-    ),
-    programs = currencyWorkflow.toVector ++ goalWorkflow.toVector
+    workflowDefinitions = currencyWorkflow.toVector.map(_ => CurrencyCheck.definition) ++
+      goalWorkflow.toVector.map(_ => GoalPlanning.definition) ++ enrichWorkflow.toVector.map(_ =>
+        EnrichSource.definition
+      ),
+    programs = currencyWorkflow.toVector ++ goalWorkflow.toVector ++ enrichWorkflow.toVector
   )
   lazy val agentTrees: TreeGenerator = BundledTrees(agentGeneration, agentHomes, agentRegistry.offered, clock)
   lazy val lentTools: Mcp.Gate =
@@ -2417,6 +2472,22 @@ object Composition:
       )(using Hot.Release.nothing, outbound)
       .map(hot => Live.of(graph, hot))
 
+  def autoEnrichSettings(
+      graph: Graph[Layers, Http^{}]
+  )(using outbound: Http^): Either[Problems, Live[AutoEnrich.Settings]] =
+    graph
+      .node[AutoEnrich.Settings](
+        Plan.Name("agents.auto-enrich"),
+        Vector.empty,
+        Vector(Plan.Key("histmersion.agents.enabled"), Plan.Key("histmersion.agents.auto-enrich"))
+      )(building =>
+        AutoEnrichConfig
+          .settings(building.config.resolved)
+          .left
+          .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.agents.auto-enrich"))))
+      )(using Hot.Release.nothing, outbound)
+      .map(hot => Live.of(graph, hot))
+
   def goalPlanningInputs(
       graph: Graph[Layers, Http^{}]
   )(using outbound: Http^): Either[Problems, GoalPlanningWiring.Inputs] =
@@ -2438,6 +2509,44 @@ object Composition:
       )(using Hot.Release.nothing, outbound)
       canonical <- CanonicalFiles.bundled(AgentDefinition.bundled.flatMap(_.tools).distinct, AgentRole.values.toVector)
     yield GoalPlanningWiring.Inputs(Live.of(graph, hot), canonical)
+
+  def enrichmentInputs(
+      graph: Graph[Layers, Http^{}]
+  )(using outbound: Http^): Either[Problems, EnrichmentWiring.Inputs] =
+    for
+      hot <- graph.node[EnrichSource.Settings](
+        Plan.Name("agents.enrichment"),
+        Vector.empty,
+        Vector(
+          Plan.Key("histmersion.agents.enrich"),
+          Plan.Key("histmersion.agents.verify"),
+          Plan.Key("histmersion.agents.step"),
+          Plan.Key("histmersion.agents.providers"),
+          Plan.Key("histmersion.agents.watchdog")
+        )
+      )(building =>
+        (for
+          steps <- StepConfig.limits(building.config.resolved)
+          limit <- RunWatchdogConfig.providerLimit(building.config.resolved)
+          settings <- EnrichmentConfig.settings(building.config.resolved, steps, limit)
+        yield settings).left.map(_ =>
+          NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.agents.enrich")))
+        )
+      )(using Hot.Release.nothing, outbound)
+      placeholder <- graph.node[Geocode.PlaceholderMin](
+        Plan.Name("agents.enrich-places"),
+        Vector.empty,
+        Vector(Plan.Key("histmersion.places.geocode-placeholder-min"))
+      )(building =>
+        EnrichmentConfig
+          .placeholder(building.config.resolved)
+          .left
+          .map(_ =>
+            NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.places.geocode-placeholder-min")))
+          )
+      )(using Hot.Release.nothing, outbound)
+      canonical <- CanonicalFiles.bundled(AgentDefinition.bundled.flatMap(_.tools).distinct, AgentRole.values.toVector)
+    yield EnrichmentWiring.Inputs(Live.of(graph, hot), Live.of(graph, placeholder), canonical)
 
   def currencySettings(
       graph: Graph[Layers, Http^{}]

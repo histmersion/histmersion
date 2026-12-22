@@ -3438,3 +3438,45 @@ uses explicit transformers for generic text fields whose destination newtype nam
 AgentToolboxSuite passes all 9 cases, uncached. Classification, findings and notes schemas compare with
 the frozen master shapes apart from required collection fields, as for the existing goal-planning wire
 boundary. No frozen answer or contract was re-recorded. Concrete owner execution is recorded separately.
+
+### 16.19 Registered enrichment and production ingest dispatch
+
+Serving registers enrich-source v2 with the actual source, finding, citation, gazetteer, assessment,
+approval, acquisition and log owners. Metadata comparisons warn without replacing source metadata.
+Geocoding retains the selected gazetteer identity and uses a point only for a site; unresolved names
+remain named and warn after retry. The single enrichment patch carries updatedAt, rereads on a stale
+write, preserves another writer's prose and excludes findings that writer already added. References and
+assessments fetch outside the publication transaction. Upstream retraction outranks a model proposal.
+Substantive status proposals use actual approval policy and origin authority. Close preserves the
+acquisition reason while recording the fulfilling run and appends the UTC log. Owner writes retain the
+generic enrichment creator; model attempts retain the selected model separately.
+
+The post-store hook now uses the production dispatcher, the current extractor preflight and configured
+run budgets. A queued run retains the ingest principal, creator and origin. A second import covered by
+that run, or by existing enrichment, creates no run. The two existing auto-enrich switches and gazetteer
+placeholder setting are read through live settings; no new setting key was added.
+
+The uncached server selection passes 47 cases: AgentToolboxSuite 9, InMemoryCurrencyWorkflowSuite 19 and
+PostgresCurrencyWorkflowSuite 19. Each workflow twin includes 11 new actual-engine enrichment cases:
+accepted-answer restart without another model selection/call, dry owner-state equality, stale patch,
+retraction, manual/automatic/origin-limited status decisions, unknown places, no stored text, upstream
+failure and production dispatch. Both twins execute real owner services and inspect their resulting
+rows; no final state is injected. The model fixture uses the real budget wrapper and bounded tool loop,
+including a classification tool turn, invalid-quote retry, usage and turn counts. The existing ingest
+boundary's 22 conversion tests remain the separate post-store call-order evidence from 16.11.
+
+AutoEnrichConfigSuite passes 2 cases and EnrichmentConfigSuite 3. The server compiles after cleaning its
+outputs following the compiler's EndpointSecurityInputsOps CyclicReference crash. Fixture compilation
+also required typed literal branches, named arguments, non-eager helper values and accurate capture
+types; the corrected selection passes. The full format check and its syntax canary pass, and the 20
+integration Scala files pass ImportConventions.
+
+The uncached architecture selection also passes all 26 cases in 13 suites.
+
+This establishes shared enrichment workflow execution, not whole-block credit for the original engine,
+auto-enrich, scheduler, chain, quota, refresh or plugin transcript families. S9 remains notYet pending
+acquisition-sweep execution, complete option/chain behavior and those original replays. Manager-dependent
+dispatch still belongs to the later registration named in the plan. AutoEnrichment's run read remains
+unbounded RunService.listed, and workflow prompts currently use bundled CanonicalFiles; targeted reads
+and the configured prompt overrides remain integration gaps. No enforcement, migration, frozen oracle
+or local native-build change was made.

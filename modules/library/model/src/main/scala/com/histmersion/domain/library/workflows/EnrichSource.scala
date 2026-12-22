@@ -6,7 +6,7 @@ import domain.automation.models.ModelStep
 import domain.automation.workflows.WorkflowDefinition
 import domain.catalogue.places.Place
 import domain.kernel.creator.Creator
-import domain.kernel.problem.Problems
+import domain.kernel.problem.{Outcome, Problem, Problems}
 import domain.kernel.time.{Period, Year}
 import domain.library.Citekey
 import domain.library.acquisition.{Assessment, Deposited, Work}
@@ -97,6 +97,10 @@ object EnrichSource:
 
   enum Network derives CanEqual:
     case Enabled, Disabled
+
+  enum Refused extends Problem derives CanEqual:
+    case NoText(citekey: Citekey)
+    def outcome: Outcome = Outcome.Usage
 
   def creator: Creator = Creator.Automated(
     plugin = Creator.Part.Known(Creator.Plugin("library")),

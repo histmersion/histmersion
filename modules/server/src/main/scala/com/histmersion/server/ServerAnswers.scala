@@ -64,6 +64,7 @@ import domain.library.ingest.{Controllers as IngestControllers, Ingest, Original
 import domain.library.notes.{NotePublication, SourceNote}
 import domain.library.search.Histogram
 import domain.library.sources.{Deletion, Passages, Patch, Rename, Source}
+import domain.library.workflows.EnrichSource
 import domain.media.assets.{
   Asset,
   FigureControllers,
@@ -570,16 +571,22 @@ final class ServerAnswers extends Answers:
         WireProblem.Case("NotADirectory"),
         ServerAnswers.text(s"not a directory on the server: ${key.shown}")
       )
-    case tile: MapTileService.Problem               => MapTilesAnswers.wire(tile)
-    case basemap: Basemap.Problem                   => BasemapAnswers.wire(basemap)
-    case job: Job.Problem                           => JobsAnswers.wire(job)
-    case control: Job.Control.Problem               => JobsAnswers.wire(control)
-    case logged: LogProblem                         => LogAnswers.wire(logged)
-    case token: RunToken.Refused                    => ServerAnswers.runToken(token)
-    case run: RunDocuments.Refused                  => RunWording.document(run)
-    case run: RunFault                              => RunWording.fault(run)
-    case run: RunControllers.Refused                => RunWording.request(run)
-    case run: RunOptions.Refused                    => RunWording.options(run)
+    case tile: MapTileService.Problem         => MapTilesAnswers.wire(tile)
+    case basemap: Basemap.Problem             => BasemapAnswers.wire(basemap)
+    case job: Job.Problem                     => JobsAnswers.wire(job)
+    case control: Job.Control.Problem         => JobsAnswers.wire(control)
+    case logged: LogProblem                   => LogAnswers.wire(logged)
+    case token: RunToken.Refused              => ServerAnswers.runToken(token)
+    case run: RunDocuments.Refused            => RunWording.document(run)
+    case run: RunFault                        => RunWording.fault(run)
+    case run: RunControllers.Refused          => RunWording.request(run)
+    case run: RunOptions.Refused              => RunWording.options(run)
+    case EnrichSource.Refused.NoText(citekey) =>
+      ServerAnswers.entry(
+        WireProblem.Group("library"),
+        WireProblem.Case("NoText"),
+        ServerAnswers.text(s"[[${citekey.shown}]] has no stored text to enrich; ingest its text first")
+      )
     case run: RunPrograms.Refused                   => RunWording.program(run)
     case run: RunRead.Refused                       => RunWording.read(run)
     case run: Engine.Refused                        => RunWording.engine(run)

@@ -73,6 +73,13 @@ final class Discovery(
       holding <- holders(Wikirefs.cited(article, page, url, Set.empty).dois)
     yield Wikirefs.cited(article, page, url, holding.keySet)
 
+  def deposited(written: Work.Written): Either[Problems, Deposited.Listed] =
+    for
+      aimed <- target(written)
+      doi <- aimed.doi.toRight(NonEmptyVector.one(Identifier.Problem.NoDoi(written, Identifier.Purpose.References)))
+      listed <- scholarly.references(doi)
+    yield listed
+
   def references(written: Work.Written, mode: Mode, creator: Creator)(using
       Granted.LibraryWrite
   ): Either[Problems, Referenced] =
