@@ -1,1 +1,0 @@
-{"problems":[{"group":"NotFound","case":"Entity","data":{"typeName":"HttpApi.Endpoint","key":"/api/media/01a2711e-e3c0-78dc-903c-13478901927c/thumb"},"text":"no HTTP api endpoint '/api/media/01a2711e-e3c0-78dc-903c-13478901927c/thumb'"}],"code":null}

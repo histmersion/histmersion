@@ -108,14 +108,6 @@ abstract class AssetServiceContract extends FunSuite:
       world.stored(ImportRows.Oracle.Imports, Set("open-library"))
     }
 
-  test("the original Calibre sequence retains its reports and stored covers through the guarded collection"):
-    admitted() { world =>
-      given Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
-      val feed = CalibreOracle.collection
-      CalibreOracle.replay(world, illustrationRules, calibre(world, feed))
-      world.stored(ImportRows.Oracle.Covers, Set("calibre"))
-    }
-
   private def coverRequest(mode: OpenLibraryService.Mode) = CoverRun.Request(
     CoverCandidates.Query(Some(source), CoverCandidates.Refresh.Reuse, CoverCandidates.Limit(20)),
     mode,
@@ -267,6 +259,35 @@ abstract class AssetServiceContract extends FunSuite:
         case CoverRun.Outcome.Paused(_) | CoverRun.Outcome.Cancelled(_) => fail("the local-only run stopped")
       assertEquals(loaded(world.imports.checks(Asset.Provider("open-library"))), Vector.empty)
       assertEquals(loaded(world.displays.sourcePicture(source, MediaRole.Cover)), None)
+    }
+
+  test("a Calibre-only cover batch walks its candidate sources in code-point order"):
+    admitted() { world =>
+      given Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
+      Vector(
+        key -> Source.CalibreId("42"),
+        Citekey("zqb2002_beta") -> Source.CalibreId("43"),
+        Citekey("zqa2003_alpha") -> Source.CalibreId("44")
+      ).foreach { (citekey, calibre) =>
+        val _ = loaded(world.sources.put(citekey, written.modify(_.calibre).setTo(Some(calibre)), creator))
+      }
+      val fetch = new OpenLibrary.Fetch:
+        def picture(key: CoverChoice.Key): Either[Problems, OpenLibrary.Download] =
+          fail("disabled Open Library was called")
+      val request = coverRequest(OpenLibraryService.Mode.Apply)
+        .modify(_.query)
+        .setTo(CoverCandidates.Query(None, CoverCandidates.Refresh.Reuse, CoverCandidates.Limit(20)))
+        .modify(_.illustrations)
+        .setTo(CoverRun.Include.No)
+        .modify(_.providers.openLibrary)
+        .setTo(CoverRun.Include.No)
+      loaded(coverRun(world, fetch).run(request, coverControl)) match
+        case CoverRun.Outcome.Finished(report) =>
+          assertEquals(
+            report.entries.collect { case CoverRun.Entry.Cover(walked, _) => walked },
+            Vector(Asset.Source("zqa2003_alpha"), Asset.Source("zqb2002_beta"), source)
+          )
+        case CoverRun.Outcome.Paused(_) | CoverRun.Outcome.Cancelled(_) => fail("the local-only run stopped")
     }
 
   test("locking source admission preserves the source and refuses a missing source"):

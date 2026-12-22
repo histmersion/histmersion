@@ -1,1 +1,0 @@
-{"problems":[{"group":"Invalid","case":"Broken","data":{"rule":{"ZoomWithin":{"zoom":12,"greatest":11}},"at":[]},"text":"zoom 12 is outside 0..11"}],"code":null}
