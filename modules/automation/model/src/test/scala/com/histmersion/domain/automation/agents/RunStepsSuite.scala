@@ -1,7 +1,7 @@
 package com.histmersion
 package domain.automation.agents
 
-import domain.automation.models.{Price, Usage}
+import domain.automation.models.{ModelRef, Price, Usage}
 import domain.kernel.creator.Creator
 import domain.kernel.entity.IdSource
 import domain.kernel.problem.Problems
@@ -10,6 +10,7 @@ import util.database.SharedMemory
 import util.jobs.RunJobs
 import util.nonempty.NonEmptyVector
 
+import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
 import munit.FunSuite
 
@@ -78,6 +79,55 @@ final class RunStepsSuite extends FunSuite:
     turns = None,
     trace = Vector.empty
   )
+
+  test("answer attribution survives replay and names the accepted attempt's selected model"):
+    val fixture = Fixture(RunJobs.Dry.No)
+    val name = Checkpoint.Name("propose")
+    val definition = AgentDefinition.GoalPlanner.name
+    val workflow = Creator.Workflow("plan-goal")
+    val plugin = Creator.Plugin("engine")
+    val first = fixture.steps
+    val calls = AtomicInteger(0)
+    assertEquals(
+      first.model(name, codec, StepState.MaxRetries(1)) { _ =>
+        val attempted = calls.incrementAndGet()
+        Right(
+          RunSteps.Answered(
+            if attempted == 1 then Left(RunSteps.Feedback("retry")) else Right(7),
+            details
+              .modify(_.model)
+              .setTo(Some(if attempted == 1 then ModelRef.Wire("mock:first") else ModelRef.Wire("mock:accepted")))
+              .modify(_.actualModel)
+              .setTo(Some(ModelRef.Wire("mock:served")))
+          )
+        )
+      },
+      Right(7)
+    )
+    val expected = Creator.Automated(
+      plugin = Creator.Part.Known(Creator.Plugin("engine")),
+      workflow = Creator.Part.Known(workflow),
+      agent = Creator.Part.Known(
+        Creator.Agent
+          .Model(Creator.Definition("goal-planner"), Creator.Provider("mock"), Creator.LanguageModel("accepted"))
+      ),
+      surface = Creator.Part.Known(Creator.Surface.Internal)
+    )
+    assertEquals(first.answered(name, definition, plugin, workflow), Right(expected))
+    val resumed = fixture.steps
+    assertEquals(resumed.model(name, codec, StepState.MaxRetries(1))(_ => fail("replayed model")), Right(7))
+    assertEquals(resumed.answered(name, definition, plugin, workflow), Right(expected))
+    assertEquals(calls.get(), 2)
+    val fallback = Creator.Automated(
+      plugin = Creator.Part.Known(plugin),
+      workflow = Creator.Part.Known(workflow),
+      agent = Creator.Part.Known(Creator.Agent.RunModels(Some(Creator.Definition("goal-planner")))),
+      surface = Creator.Part.Known(Creator.Surface.Internal)
+    )
+    assertEquals(
+      resumed.answered(Checkpoint.Name("missing"), definition, plugin, workflow),
+      Right(fallback)
+    )
 
   test("law: a crash and resume reuse every completed step without repeating its body"):
     (1 to 40).foreach { size =>

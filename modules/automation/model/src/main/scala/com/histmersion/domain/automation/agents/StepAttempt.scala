@@ -2,6 +2,7 @@ package com.histmersion
 package domain.automation.agents
 
 import domain.automation.models.{ModelRef, Price, Usage}
+import domain.kernel.creator.Creator
 import domain.kernel.entity.Id
 import kernel.Newtype
 import util.jobs.RunJobs
@@ -27,7 +28,23 @@ final case class StepAttempt(
     trace: Vector[StepAttempt.Message],
     promptHash: Option[StepAttempt.PromptHash] = None,
     errorEntries: Option[RunJobs.Entries] = None
-) derives CanEqual
+) derives CanEqual:
+
+  def creator(plugin: Creator.Plugin, workflow: Creator.Workflow, definition: AgentDefinition.Name): Creator =
+    val named = Creator.Definition.lift.parsed(definition).toOption
+    val selected = model.flatMap(ModelRef.Wire.parsed(_).toOption)
+    val supplied = for
+      agent <- named
+      ref <- selected
+      provider <- Creator.Provider.lift.parsed(ref.provider).toOption
+      language <- Creator.LanguageModel.lift.parsed(ref.model).toOption
+    yield Creator.Agent.Model(agent, provider, language)
+    Creator.Automated(
+      plugin = Creator.Part.Known(plugin),
+      workflow = Creator.Part.Known(workflow),
+      agent = Creator.Part.Known(supplied.getOrElse(Creator.Agent.RunModels(named))),
+      surface = Creator.Part.Known(Creator.Surface.Internal)
+    )
 
 object StepAttempt:
   type PromptHash = PromptHash.T
