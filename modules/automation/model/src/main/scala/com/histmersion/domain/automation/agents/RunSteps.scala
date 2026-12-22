@@ -198,7 +198,7 @@ final class RunSteps(
           previous match
             case Some(last) if !StepState.Attempt.retries(last.attempt, retries) =>
               Left(Halt.Fail(NonEmptyVector.one(Refused.Invalid(name, feedback))))
-            case Some(_) | None => iterate(seq, name, codec, retries, feedback)(call)
+            case Some(_) | None => iterate(seq, name, codec, retries, Feedback.empty)(call)
         }
     }
 

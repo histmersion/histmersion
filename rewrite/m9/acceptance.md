@@ -2244,6 +2244,9 @@ engine-owned replays and restored-density/native evidence remain open.
 
 ### 14.27 S7 retry continuation across tenures (branch `m9-s7b`, 2026-12-22)
 
+Correction: §14.29 supersedes this part's cross-execution prompt-feedback and final-pause assertions after direct
+comparison with master. The historical test count below describes this part's head, not the corrected behavior.
+
 The shared retry contract now replaces the holder and engine between pauses. A failed validation retains its
 exact feedback and attempt number; the replacement retries it, checkpoints the successful model call and pauses
 before the write. A third holder replays that completed call and finishes the still-dry run. The two model calls'
@@ -2295,3 +2298,20 @@ Files for this coherent commit: automation-model `ToolLoop.System`, `StepAttempt
 `RunSurfaceContract`, catalogue/schema contract and capture entry point, plus the new schema resource;
 REST reference, ADR 0088/index and this ledger. Typed step-error preservation, provider-failure usage,
 resumed budget history, pipeline version checks, engine-owned replays and density/native evidence remain open.
+
+### 14.29 S7 master-aligned pause and retry boundaries (branch `m9-s7b`, 2026-12-22)
+
+Direct comparison with master exposed two mistakes in §14.27's new assertions. `RunCtx.attempts` starts a fresh
+execution with its saved attempt count but local rejection feedback empty; words are appended by retries within
+that execution. `Engine.execute` lets cancel/stall decide settlement, while a cooperative pause stops the next
+step rather than replacing a final successful or failed outcome. The implementation and shared tests now follow
+those behaviors. Stored attempt errors remain intact, completed model calls replay, and the final failed
+validation outranks a simultaneous pause request and cannot be resumed. ADR 0089 partially supersedes ADR 0087.
+
+Local uncached checks: step twins 39 each; `RunStepsSuite` 8; `EngineSuite` 3; `RunModelsSuite` 1; architecture 26
+across 13 suites: all 116 cases passed, with no database skips. The additional shared case checks both final code
+outcomes against a pause request. The format check, rejecting format canary and import audit of three Scala files
+passed. No frozen fixture, lifecycle proof, enforcement rule or native build changes.
+
+Files for this corrective commit: automation-model `Engine.Control.settled` and `RunSteps.modelAt`; server
+`RunRetryContract`; ADRs 0087/0089 and index, REST reference and this ledger. Remaining work from §14.28 is unchanged.
