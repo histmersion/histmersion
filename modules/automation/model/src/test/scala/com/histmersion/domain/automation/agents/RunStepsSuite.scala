@@ -1,9 +1,9 @@
 package com.histmersion
 package domain.automation.agents
 
-import domain.automation.models.{ModelRef, Price, Usage}
+import domain.automation.models.{ModelRef, Price, Spending, Usage}
 import domain.kernel.creator.Creator
-import domain.kernel.entity.IdSource
+import domain.kernel.entity.{Id, IdSource}
 import domain.kernel.problem.Problems
 import kernel.Newtype
 import util.database.SharedMemory
@@ -67,7 +67,9 @@ final class RunStepsSuite extends FunSuite:
     val run = value(runs.transition(lease, queued.row.id, expected = RunState.Queued, to = RunState.Running))
     val journal = StepJournal.InMemory(memory.cell(Vector.empty), runs, failures = failureDocuments, leases = leases)
     def steps: RunSteps =
-      RunSteps(run, lease, runs, journal, leases, clock, memory.cell(Checkpoint.Seq.first), errors = errors)
+      stepsUsing(journal)
+    def stepsUsing(history: StepJournal): RunSteps =
+      RunSteps(run, lease, runs, history, leases, clock, memory.cell(Checkpoint.Seq.first), errors = errors)
     def attempts: Vector[StepAttempt] = value(journal.attempts(run.row.id))
 
   private def details: RunSteps.Details = RunSteps.Details(
@@ -79,6 +81,55 @@ final class RunStepsSuite extends FunSuite:
     turns = None,
     trace = Vector.empty
   )
+
+  test("accepted warnings commit with the model checkpoint and survive replay without changing its shape"):
+    val fixture = Fixture(RunJobs.Dry.No)
+    val checks = AtomicInteger(0)
+    val notice = RunJobs.Warning("rank: dropped an unlisted DOI")
+    val accepted = new RunSteps.Codec[Int]:
+      def read(output: Checkpoint.Output): Either[RunSteps.Feedback, Int] = codec.read(output)
+      def write(value: Int): Checkpoint.Output = codec.write(value)
+      override def warnings(value: Int): Vector[RunJobs.Warning] =
+        val _ = checks.incrementAndGet()
+        Vector(notice, notice)
+    assertEquals(
+      fixture.steps.model(Checkpoint.Name("rank"), accepted, StepState.MaxRetries(0)) { _ =>
+        Right(RunSteps.Answered(Right(7), details))
+      },
+      Right(7)
+    )
+    assertEquals(fixture.attempts.map(_.checkpoint.output), Vector(Checkpoint.Output("7")))
+    assertEquals(value(fixture.runs.found(fixture.run.row.id)).row.observed.warnings, Vector(notice))
+    assertEquals(
+      fixture.steps.model(Checkpoint.Name("rank"), accepted, StepState.MaxRetries(0)) { _ =>
+        throw AssertionError("the accepted model checkpoint must replay")
+      },
+      Right(7)
+    )
+    assertEquals(checks.get(), 1)
+    assertEquals(value(fixture.runs.found(fixture.run.row.id)).row.observed.warnings, Vector(notice))
+
+  test("a rejected model checkpoint rolls back its accepted warnings"):
+    val fixture = Fixture(RunJobs.Dry.No)
+    val rejected = new StepJournal:
+      def attempts(run: Id[RunJobs.Row]): Either[Problems, Vector[StepAttempt]] = fixture.journal.attempts(run)
+      def spending(run: Id[RunJobs.Row]): Either[Problems, Vector[Spending.Step]] = fixture.journal.spending(run)
+      def prune(lease: Lease, before: RunJobs.Stamp)(using Creator): Either[Problems, StepJournal.Pruned] =
+        fixture.journal.prune(lease, before)
+      def summaries(runs: Vector[Id[RunJobs.Row]]): Either[Problems, Map[Id[RunJobs.Row], StepSummary]] =
+        fixture.journal.summaries(runs)
+      def record(lease: Lease, attempt: StepAttempt)(using Creator): Either[Problems, StepAttempt] =
+        Left(NonEmptyVector.one(StepJournal.Refused.Concurrent(attempt.run, attempt.checkpoint.seq)))
+    val accepted = new RunSteps.Codec[Int]:
+      def read(output: Checkpoint.Output): Either[RunSteps.Feedback, Int] = codec.read(output)
+      def write(value: Int): Checkpoint.Output = codec.write(value)
+      override def warnings(value: Int): Vector[RunJobs.Warning] = Vector(RunJobs.Warning("a pending accepted warning"))
+    val result = fixture.stepsUsing(rejected).model(Checkpoint.Name("rank"), accepted, StepState.MaxRetries(0)) { _ =>
+      Right(RunSteps.Answered(Right(7), details))
+    }
+    assert(result.isLeft)
+    assertEquals(fixture.attempts, Vector.empty)
+    assertEquals(value(fixture.runs.found(fixture.run.row.id)).row.observed.warnings, Vector.empty)
 
   test("answer attribution survives replay and names the accepted attempt's selected model"):
     val fixture = Fixture(RunJobs.Dry.No)

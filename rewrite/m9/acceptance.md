@@ -3480,3 +3480,15 @@ dispatch still belongs to the later registration named in the plan. AutoEnrichme
 unbounded RunService.listed, and workflow prompts currently use bundled CanonicalFiles; targeted reads
 and the configured prompt overrides remain integration gaps. No enforcement, migration, frozen oracle
 or local native-build change was made.
+
+### 16.20 Accepted warnings share the model checkpoint transaction
+
+RunSteps.Codec may supply accepted-answer warnings separately from its JSON representation. The model
+publication commits those warnings and its successful checkpoint together. This preserves retained
+checkpoint shapes such as acquisition ranking's array, including an empty accepted pick list, while
+keeping dropped-answer warnings durable. Replay neither calls the model nor recomputes these warnings.
+Codecs without warnings retain their existing behavior.
+
+RunStepsSuite passes all 18 cases, uncached. The two new cases prove unchanged checkpoint JSON and
+warning deduplication/replay, and prove that a refused journal write rolls back its accepted warnings.
+The first compile's unused default parameter was made an explicit discard; no compiler flag changed.
