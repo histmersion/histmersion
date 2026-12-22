@@ -30,6 +30,14 @@ final case class Ingest(
 )
 
 object Ingest:
+  trait Enrichment extends SharedCapability:
+    def stored(citekey: Citekey, creator: Creator)(using Granted.LibraryWrite): Either[Problems, Option[Note]]
+
+  object Enrichment:
+    def none: Enrichment = new Enrichment:
+      def stored(citekey: Citekey, creator: Creator)(using Granted.LibraryWrite): Either[Problems, Option[Note]] =
+        Right(None)
+
   trait Pictures extends SharedCapability:
     def stored(citekey: Citekey, creator: Creator)(using Granted.LibraryWrite): Either[Problems, Option[Note]]
 

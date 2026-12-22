@@ -253,6 +253,8 @@ object Finding:
 
   type Count = Count.T
   object Count extends Newtype[Int, Greater[-1]]:
+    def of(findings: Vector[Finding]): Count =
+      refine(findings.size).fold(refusal => throw IllegalStateException(refusal.toString), identity)
     private[findings] def number(count: Count): Int = unwrap(count)
 
   type Prefix = Prefix.T
