@@ -16,8 +16,44 @@ import io.github.iltotore.iron.constraint.any.Pure
 
 import scala.caps.SharedCapability
 
-final class Controllers(sources: SourceService, originals: Originals, queue: Ingest.Queue) extends SharedCapability:
+final class Controllers(sources: SourceService, originals: Originals, queue: Ingest.Queue, corpus: Ingest.Corpus)
+    extends SharedCapability:
   import Controllers.*
+
+  def local(asked: WireIngest.Local, creator: Creator)(using
+      Granted.LibraryWrite
+  ): Either[Problems, WireIngest.Accepted] =
+    for
+      key <- Citekey.lift
+        .parsed(asked.citekey)
+        .left
+        .map(refusal => NonEmptyVector.one(LibraryControllers.Problem.Malformed(refusal.newtype)))
+      document <- (asked.path, asked.base64) match
+        case (Some(path), None)    => corpus.read(Ingest.Corpus.Path.lift.carried(path))
+        case (None, Some(encoded)) =>
+          WireIngest.Local.Base64
+            .decoded(encoded)
+            .toRight(NonEmptyVector.one(Problem.Malformed(Problem.Field.Base64)))
+            .map(bytes => Upload(Upload.Name("upload.pdf"), Upload.Bytes.lift.carried(bytes)))
+        case (None, None)       => Left(NonEmptyVector.one(Problem.Missing(Problem.Field.File)))
+        case (Some(_), Some(_)) => Left(NonEmptyVector.one(Problem.Ambiguous))
+      named = asked.filename.fold(document)(name => Upload(Upload.Name.lift.carried(name), document.bytes))
+      job <- queue.enqueue(
+        asked = Ingest(
+          citekey = key,
+          force =
+            if asked.force.contains(WireIngest.Force(literal = true)) then Ingest.Force.Replace else Ingest.Force.Safe,
+          acquireItem = asked.acquireItem.map(Ingest.Item.lift.carried(_))
+        ),
+        upload = named,
+        creator = creator
+      )
+    yield WireIngest.Accepted(
+      jobId = WireIngest.JobId.lift.carried(job.id),
+      citekey = WireCitekey.lift.carried(key),
+      status = WireIngest.Status("queued"),
+      sha256 = queue.context(job).map(_.sha256).map(WireIngest.Sha256.lift.carried(_))
+    )
 
   def upload(
       citekey: Option[WireCitekey],
@@ -113,11 +149,12 @@ object Controllers:
     case Missing(field: Problem.Field)
     case Malformed(field: Problem.Field)
     case Repeated
+    case Ambiguous
     def outcome: Outcome = Outcome.Usage
 
   object Problem:
     enum Field derives CanEqual:
-      case Citekey, File, Force, AcquireItem
+      case Citekey, File, Force, AcquireItem, Base64
 
   private def repeated(parts: Vector[WireIngest.Part]): Either[Problems, Unit] =
     if parts.map(_.name).distinct.size < parts.size then Left(NonEmptyVector.one(Problem.Repeated))

@@ -5,12 +5,24 @@ import munit.FunSuite
 import sttp.model.Part
 import sttp.tapir.DecodeResult
 
+import scala.util.Try
+
 final class IngestWireSuite extends FunSuite:
   test("an accepted upload retains its job, citekey, queued state and hash through JSON"):
     val json =
       """{"jobId":"019b7ca9-8c88-7c4d-9a63-379bbebeca03","citekey":"zqa_upload","status":"queued","sha256":"ba3491d4b4046fe30b2af74c6b29e8ba62e88d22f6a8304104ec4c0ab53ffd87"}"""
     val accepted = readFromString[Ingest.Accepted](json)
     assertEquals(readFromString[Ingest.Accepted](writeToString(accepted)), accepted)
+
+  test("a local ingest decodes base64 with line breaks, refuses text that is not base64, and needs a citekey"):
+    assertEquals(
+      Ingest.Local.Base64.decoded(Ingest.Local.Base64("JVBE\nRi0x\r\nLjQ=")).map(Ingest.Bytes.array(_).toVector),
+      Some("%PDF-1.4".getBytes("US-ASCII").toVector)
+    )
+    assertEquals(Ingest.Local.Base64.decoded(Ingest.Local.Base64("%%%")), None)
+    val asked = readFromString[Ingest.Local]("""{"citekey":"zz_paper2026","path":"papers/zz.pdf","force":true}""")
+    assertEquals(readFromString[Ingest.Local](writeToString(asked)), asked)
+    assert(Try(readFromString[Ingest.Local]("""{"path":"papers/zz.pdf"}""")).isFailure)
 
   test("multipart conversion retains names and filenames and owns its immutable bytes"):
     val buffer = Ingest.Bytes.sent(Ingest.Bytes.of(Array[Byte](1, 2, 3)))

@@ -1,10 +1,12 @@
 package com.histmersion
 package api.library.ingest
 
+import api.kernel.Markdown
 import api.library.Citekey
 import kernel.Newtype
 import kernel.boundary.json.NewtypeJson.given
 import kernel.boundary.json.WireConfig.given
+import kernel.boundary.text.Show.shown
 
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
 import hearth.kindlings.tapirschemaderivation.KindlingsSchema
@@ -14,7 +16,7 @@ import sttp.tapir.{DecodeResult, RawPart}
 
 import java.nio.ByteBuffer
 import java.nio.charset.StandardCharsets.UTF_8
-import java.util.UUID
+import java.util.{Base64 as JavaBase64, UUID}
 
 import scala.collection.immutable.ArraySeq
 import scala.reflect.Typeable
@@ -95,3 +97,33 @@ object Ingest:
   final case class Accepted(jobId: JobId, citekey: Citekey, status: Status, sha256: Option[Sha256])
       derives KindlingsJsonValueCodec,
         KindlingsSchema
+
+  object Accepted:
+    def markdown(accepted: Accepted): Markdown =
+      Markdown.lines(
+        Vector(
+          s"Queued the OCR of `${accepted.citekey.shown}` as job `${accepted.jobId.shown}`" +
+            accepted.sha256.fold("")(digest => s" (sha256 ${digest.shown.take(12)}…)") +
+            ". Follow it with `job_status` until it is done or failed."
+        )
+      )
+
+  final case class Local(
+      citekey: Citekey,
+      path: Option[Local.Path],
+      base64: Option[Local.Base64],
+      filename: Option[Name],
+      force: Option[Force],
+      acquireItem: Option[Item]
+  ) derives KindlingsJsonValueCodec,
+        KindlingsSchema
+
+  object Local:
+    type Path = Path.T
+    object Path extends Newtype[String, Pure]
+
+    type Base64 = Base64.T
+    object Base64 extends Newtype[String, Pure]:
+      def decoded(value: Base64): Option[Bytes] =
+        try Some(Bytes.of(JavaBase64.getDecoder.decode(unwrap(value).filterNot(_.isWhitespace))))
+        catch case _: IllegalArgumentException => None

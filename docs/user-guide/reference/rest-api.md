@@ -320,7 +320,7 @@ comma-separated) selects the sections of the Markdown answer, in the article's o
 not know is left out.
 
 On `next`, `POST /api/articles/{slug}/rename` with `{"to": "<new slug>"}` (CLI `article rename
-<slug> --body '{"to":"…"}'`, no MCP tool) requires `research.write` and gives an article a new
+<slug> --body '{"to":"…"}'`, MCP `rename_article`) requires `research.write` and gives an article a new
 slug: its versions, links, critique reasons, review ledger and old slugs move with it, every
 `[[old]]` in an article's body or summary (and a reason keyed by it) is rewritten, each rewritten
 article keeping its replaced text as a version, and the old slug stays an alias. The answer is
@@ -406,8 +406,8 @@ rewritten}`. `POST /api/goals/{slug}/links` (`goal_links`, `{kind, ref, note?, c
 answers the link; `DELETE /api/goals/{slug}/links?kind&ref` (`goal_unlink`) answers `{removed}`. An
 old slug answers and is written as the goal it was renamed to. Refusals: 404 `goal`/`Missing`, 400
 `goal`/`Unnamed` (a new slug outside lower-case letters, digits, `_`, `.`, `-`), `goal`/`Orphaned` (an
-unknown parent), `period`/`EndsBeforeStart`, 409 `goal`/`Taken`. `goal_delete` and `goal_rename` are
-REST and CLI only.
+unknown parent), `period`/`EndsBeforeStart`, 409 `goal`/`Taken`. `goal_delete` is
+REST and CLI only; `goal_rename` is also an MCP tool.
 
 On the `next` server, the work lists' operations read with research-read and write with
 research-write permission. `GET /api/queue/{list}?all&goal&job` (`queue_list`, tasks or log) answers
@@ -500,7 +500,11 @@ disputed. See [`db/places/README.md`](https://github.com/histmersion/histmersion
 `POST /api/ingest` takes the document as the **raw request body** rather than a multipart part:
 tapir's netty backend does not implement multipart request bodies (`RawBodyType.MultipartBody` throws),
 so the file is the body and everything else is a query parameter. The CLI derives its uploader from
-that same endpoint definition.
+that same endpoint definition. `POST /api/ingest/local` (`ingest`, also the MCP tool) queues the same
+OCR from a JSON body: `citekey`, exactly one of `path` (a file inside `corpus.dir`, which the server
+reads itself) or `base64` (the document's bytes), and optional `filename`, `force` and `acquireItem`.
+It answers 202 with the queued job, as an upload does. An empty `corpus.dir` refuses a `path` (503), a
+path outside it is 400, a missing file 404, a file over `limits.upload-bytes` 400.
 
 `from`/`to` are signed years. `POST /api/seed` resolves `dir` **on the server**; an empty `dir` means
 `corpus.dir`, which `just install` sets from `HISTMERSION_CORPUS_DIR`. A `dir` must lie inside `corpus.dir`, and
@@ -672,6 +676,7 @@ Regenerate it with `bash tools/gen-reference-docs.sh`; `--check` rejects stale p
 | <code>graph</code> | <code>GET</code> | <code>/api/graph/{citekey}</code> | <code>library.read</code> | the sources around one, as nodes and links, to a depth |
 | <code>health</code> | <code>GET</code> | <code>/api/health</code> | <code>instance.read</code> | whether the server and its database answer, and the schema version |
 | <code>ingest&#95;upload</code> | <code>POST</code> | <code>/api/ingest</code> | <code>library.write</code> | store an original and queue its OCR |
+| <code>ingest</code> | <code>POST</code> | <code>/api/ingest/local</code> | <code>library.write</code> | queue the OCR of a document the server reads from its corpus folder, or of one sent in the call as base64 |
 | <code>init</code> | <code>POST</code> | <code>/api/init</code> | <code>catalogue.write</code> | import the bundled gazetteer and period presets, optionally also fetching the network sources |
 | <code>bundle&#95;instance</code> | <code>GET</code> | <code>/api/instance</code> | <code>settings.read</code> | read the instance identity and label |
 | <code>bundle&#95;instance&#95;label</code> | <code>PUT</code> | <code>/api/instance</code> | <code>settings.write</code> | set or clear the instance label with a comparison |

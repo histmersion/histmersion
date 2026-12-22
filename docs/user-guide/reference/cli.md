@@ -791,6 +791,7 @@ Global options: `--server <url>`, `--json`, `--help`; automated caller options: 
 | <code>goals&#95;export</code> | the CLI writes GOALS.md through export's meta folder, as master's queue export did; master exposes no MCP tool |
 | <code>iiif&#95;image</code> | IIIF renditions travel as HTTP binary responses |
 | <code>iiif&#95;info</code> | IIIF is an HTTP image protocol |
+| <code>ingest</code> | the CLI uploads the file itself through ingest&#95;upload; an agent names a file or sends it inline |
 | <code>ingest&#95;doi</code> | an agent's ingest, held to the legal chain; a person's is acquire&#95;ingest |
 | <code>ingest&#95;upload</code> | the document travels as a binary upload or download over HTTP |
 | <code>lint</code> | master's lint tool dispatches corpus, article and source subjects in one tool; MCP answers through its REST route |

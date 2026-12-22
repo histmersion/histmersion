@@ -14,6 +14,10 @@ final class Handlers(controllers: Controllers, authorizer: Authorizer) extends O
   override def answerFrom[I, O](operation: IngestOperations[I, O], input: I, caller: Caller): Either[Problems, O] =
     val principal = caller.principal
     operation match
+      case IngestOperations.Local =>
+        RequestedCreator
+          .of(caller)
+          .flatMap(creator => authorizer.lend(Grant.LibraryWrite, principal)(controllers.local(input, creator)).flatten)
       case IngestOperations.Upload =>
         RequestedCreator
           .of(caller)
