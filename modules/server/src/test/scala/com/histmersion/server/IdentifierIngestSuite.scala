@@ -133,7 +133,7 @@ final class IdentifierIngestSuite extends FunSuite:
       finally client.close()
     }
 
-  private final case class Expected(
+  final private case class Expected(
       citekey: String,
       created: Boolean,
       fetched: Option[String],
@@ -143,7 +143,7 @@ final class IdentifierIngestSuite extends FunSuite:
 
   private val found = Vector("metadata", "fetch", "references", "store", "assess")
   private val licensed = Vector("metadata", "fetch", "references", "store", "licence", "assess")
-  private val missed =Vector("metadata", "fetch", "chain", "references", "store", "assess")
+  private val missed = Vector("metadata", "fetch", "chain", "references", "store", "assess")
 
   test("ingesting by DOI, arXiv id or citekey writes sources, originals, edges, licences and queued OCR on Postgres"):
     TestDatabase.scratch("a2identifier", collation = TestDatabase.Collation.Linguistic) { settings =>
@@ -223,7 +223,8 @@ final class IdentifierIngestSuite extends FunSuite:
           val opened = Expected("zqauthor2019_roads", created = true, Some("unpaywall"), 1, licensed)
           val _ = ingest("""{"id":"10.5555/zq.open"}""", opened)
           val firstCopy = stored(Citekey("zqauthor2019_roads"))
-          val (readStatus, writtenSource) = sent(client, port, method = "GET", path = "/api/sources/zqauthor2019_roads", body = "")
+          val (readStatus, writtenSource) =
+            sent(client, port, method = "GET", path = "/api/sources/zqauthor2019_roads", body = "")
           assertEquals(readStatus, 200)
           val written = field(readFromString[Json](writtenSource), "source").getOrElse(fail("no source"))
           def text(name: String): Option[String] = field(written, name).flatMap(_.asString)
