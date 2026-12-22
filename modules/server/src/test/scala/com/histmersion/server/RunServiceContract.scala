@@ -1,7 +1,8 @@
 package com.histmersion
 package server
 
-import domain.automation.agents.{Lease, LeaseService, RunService, RunState}
+import config.automation.RunDocumentConfig
+import domain.automation.agents.{Lease, LeaseService, RunDocuments, RunService, RunState}
 import domain.kernel.creator.Creator
 import domain.kernel.entity.IdSource
 import domain.kernel.principal.{Principal, User}
@@ -10,7 +11,7 @@ import kernel.boundary.config.NewtypeConfig.given
 import kernel.boundary.text.Show.shown
 import util.jobs.RunJobs
 import util.jobs.stored.StoredEntry
-import util.runtime.Scope
+import util.runtime.{Live, Scope}
 
 import com.github.plokhotnyuk.jsoniter_scala.core.writeToString
 import hearth.kindlings.jsoniterjson.Json
@@ -277,4 +278,11 @@ abstract class RunServiceContract extends FunSuite:
     }
 
 object RunServiceContract:
+  def documents: RunService.Documents = RunDocuments(
+    Live.fixed(
+      RunDocumentConfig
+        .settings(ConfigFactory.parseString(LibraryOracleServer.bundled).resolve())
+        .fold(error => throw AssertionError(error.toString), identity)
+    )
+  )
   def ids(clock: LeaseServiceContract.Moving): IdSource = IdSource.counting(clock.instant())

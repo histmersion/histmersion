@@ -17,6 +17,8 @@ import java.time.{Clock, Duration, Instant, ZoneOffset}
 final class EngineSuite extends FunSuite:
   private given Creator = Creator.unrecorded
   private def value[A](result: Either[Problems, A]): A = result.fold(p => fail(p.toString), identity)
+  private def documents: RunService.Documents = new RunService.Documents:
+    def canonical(document: RunJobs.Document): Either[Problems, RunJobs.Document] = Right(document)
   private def supervision: Live[RunWatchdog.Settings] = Live.fixed(
     RunWatchdog.Settings(
       stall = Duration.ofDays(1),
@@ -63,7 +65,13 @@ final class EngineSuite extends FunSuite:
     val leases = LeaseService.InMemory(memory.cell(Map.empty), clock)
     val lease = value(leases.takeOver(Lease.Name.agents, Lease.Owner("holder:1"), Lease.Ttl(300L)))
     val runs =
-      RunService.InMemory(RunJobs.InMemory(memory.cell(Map.empty)), leases, clock, IdSource.counting(clock.instant()))
+      RunService.InMemory(
+        RunJobs.InMemory(memory.cell(Map.empty)),
+        leases,
+        clock,
+        IdSource.counting(clock.instant()),
+        documents
+      )
     val journal = StepJournal.InMemory(memory.cell(Vector.empty), runs)
     val calls = memory.cell(0)
     val workflows = new Engine.Workflows:
@@ -102,7 +110,13 @@ final class EngineSuite extends FunSuite:
     val leases = LeaseService.InMemory(memory.cell(Map.empty), clock)
     val lease = value(leases.takeOver(Lease.Name.agents, Lease.Owner("holder:1"), Lease.Ttl(300L)))
     val runs =
-      RunService.InMemory(RunJobs.InMemory(memory.cell(Map.empty)), leases, clock, IdSource.counting(clock.instant()))
+      RunService.InMemory(
+        RunJobs.InMemory(memory.cell(Map.empty)),
+        leases,
+        clock,
+        IdSource.counting(clock.instant()),
+        documents
+      )
     val journal = StepJournal.InMemory(memory.cell(Vector.empty), runs)
     val workflows = new Engine.Workflows:
       def pipelines: Set[RunJobs.Pipeline] = Set(RunJobs.Pipeline("scripted"))

@@ -35,7 +35,12 @@ final class RunRestoreSuite extends FunSuite:
             val _ = value(source.migrate())
             val _ = value(target.migrate())
             val clock = LeaseServiceContract.moving
-            val sourceStorage = RunStorage.postgres(source.transactor, clock, RunServiceContract.ids(clock))
+            val sourceStorage = RunStorage.postgres(
+              source.transactor,
+              clock,
+              RunServiceContract.ids(clock),
+              documents = RunServiceContract.documents
+            )
             val oldHolder = value(
               sourceStorage.leases.takeOver(
                 Lease.Name.agents,
@@ -68,7 +73,12 @@ final class RunRestoreSuite extends FunSuite:
               val archive = value(backups.service.create(Backup.Time.now(clock), Backup.Keep(2)))
               target.queryAccess { reader =>
                 value(target.holding {
-                  val storage = RunStorage.postgres(target.transactor, clock, RunServiceContract.ids(clock))
+                  val storage = RunStorage.postgres(
+                    target.transactor,
+                    clock,
+                    RunServiceContract.ids(clock),
+                    documents = RunServiceContract.documents
+                  )
                   val context = RunSupervisorFixture(storage.runs, storage.leases, storage.journal, clock)
                   val maintenance = MaintenanceWiring.live(
                     maintenanceSettings,

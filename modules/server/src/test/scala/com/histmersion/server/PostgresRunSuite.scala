@@ -17,6 +17,6 @@ final class PostgresRunSuite extends RunServiceContract:
         val clock = LeaseServiceContract.moving
         val leases = LeaseService(database.transactor, database.transactor, PostgresLeaseRepository(), clock)
         val jobs = RunJobs(database.transactor, PostgresRunJobRepository())
-        use(RunService(jobs, leases, clock, RunServiceContract.ids(clock)), leases, clock)
+        use(RunService(jobs, leases, clock, RunServiceContract.ids(clock), RunServiceContract.documents), leases, clock)
       }
     }

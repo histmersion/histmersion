@@ -9,6 +9,8 @@ import util.database.SharedState
 import util.jobs.RunJobs
 import util.nonempty.NonEmptyVector
 
+import hearth.kindlings.optics.syntax.*
+
 trait StepJournal:
   def attempts(run: Id[RunJobs.Row]): Either[Problems, Vector[StepAttempt]]
   def summaries(runs: Vector[Id[RunJobs.Row]]): Either[Problems, Map[Id[RunJobs.Row], StepSummary]]
@@ -47,7 +49,8 @@ object StepJournal:
         for
           before <- attempts(attempt.run)
           _ <- checked(run, before, attempt)
-          written <- transactor.write(repository.record(StepAttempt.orderedTrace(attempt)))
+          normalized <- canonical(attempt, runs)
+          written <- transactor.write(repository.record(StepAttempt.orderedTrace(normalized)))
         yield written
       }
 
@@ -72,11 +75,26 @@ object StepJournal:
         for
           before <- attempts(attempt.run)
           _ <- checked(run, before, attempt)
+          normalized <- canonical(attempt, runs)
         yield
-          val ordered = StepAttempt.orderedTrace(attempt)
+          val ordered = StepAttempt.orderedTrace(normalized)
           val _ = state.updateAndGet(_ :+ ordered)
           ordered
       }
+
+  private def canonical(attempt: StepAttempt, runs: RunService): Either[Problems, StepAttempt] =
+    for
+      output <- runs.canonical(RunJobs.Document.lift.carried(attempt.checkpoint.output))
+      writes <- attempt.wouldWrite.fold[Either[Problems, Option[Checkpoint.Output]]](Right(None))(document =>
+        runs
+          .canonical(RunJobs.Document.lift.carried(document))
+          .map(value => Some(Checkpoint.Output.lift.carried(value)))
+      )
+    yield attempt
+      .modify(_.checkpoint.output)
+      .setTo(Checkpoint.Output.lift.carried(output))
+      .modify(_.wouldWrite)
+      .setTo(writes)
 
   private def checked(
       run: RunService.Record,

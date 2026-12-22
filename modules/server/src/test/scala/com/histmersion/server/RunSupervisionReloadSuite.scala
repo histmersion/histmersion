@@ -5,6 +5,7 @@ import config.settings.Layers
 import domain.automation.agents.{Engine, Lease, RunRead, RunSupervisor}
 import domain.kernel.paging.Paging
 import util.http.Http
+import util.jobs.RunJobs
 import util.runtime.{Graph, Plan}
 
 import munit.FunSuite
@@ -50,6 +51,35 @@ final class RunSupervisionReloadSuite extends FunSuite:
     assert(graph.reload(invalid, keys, Duration.ZERO).isLeft)
     assertEquals(graph.generation, generation)
     assertEquals(policy.current, installed)
+    graph.close()
+
+  test("run document bounds reload atomically without replacing the storage adapter"):
+    given Http = TestComposition.offline
+    val before = Layers
+      .of(LibraryOracleServer.bundled, Layers.UserFile.none, Map.empty)
+      .fold(problems => fail(problems.toString), identity)
+    val graph = Graph[Layers, Http^{}](before, TestComposition.clock)
+    val documents = Composition.runDocuments(graph).fold(problems => fail(problems.toString), identity)
+    val number = RunJobs.Document("12345.678")
+    assert(documents.canonical(number).isRight)
+    val after = before
+      .withUserText("""histmersion.agents.run-documents {
+      integer-digits = 4
+      fractional-digits = 2
+      max-bytes = 20
+    }""")
+      .fold(problems => fail(problems.toString), identity)
+    val keys = Set(Plan.Key("histmersion.agents.run-documents"))
+    assert(graph.reload(after, keys, Duration.ZERO).isRight)
+    assert(documents.canonical(number).isLeft)
+    assert(documents.canonical(RunJobs.Document("1234.56")).isRight)
+    val generation = graph.generation
+    val invalid = after
+      .withUserText("histmersion.agents.run-documents.max-bytes = 0")
+      .fold(problems => fail(problems.toString), identity)
+    assert(graph.reload(invalid, keys, Duration.ZERO).isLeft)
+    assertEquals(graph.generation, generation)
+    assert(documents.canonical(number).isLeft)
     graph.close()
 
   test("run listing limits reload atomically and invalid bounds retain the installed generation"):

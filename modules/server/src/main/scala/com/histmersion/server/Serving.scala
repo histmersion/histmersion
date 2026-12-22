@@ -665,6 +665,7 @@ object Serving:
                     runSupervision <- Composition.runSupervision(graph)
                     runWatchdog <- Composition.runWatchdog(graph)
                     runReading <- Composition.runReading(graph)
+                    runDocuments <- Composition.runDocuments(graph)
                     modelSpending = ModelSpending(
                       spendingSettings,
                       modelDefaults,
@@ -722,7 +723,7 @@ object Serving:
                       agentGeneration,
                       toolResultCaps,
                       codexRetention,
-                      (modelSpending, modelAdmissions, runSupervision, runWatchdog, runReading)
+                      (modelSpending, modelAdmissions, runSupervision, runWatchdog, runReading, runDocuments)
                     ),
                     (storageLimits, storageBudgets),
                     plugins,
@@ -765,7 +766,7 @@ object Serving:
                             agentGeneration,
                             toolResultCaps,
                             codexRetention,
-                            (modelSpending, modelAdmissions, runSupervision, runWatchdog, runReading)
+                            (modelSpending, modelAdmissions, runSupervision, runWatchdog, runReading, runDocuments)
                           ),
                           (storageLimits, storageBudgets),
                           plugins,
@@ -1525,8 +1526,9 @@ object Serving:
                               ),
                               modelSpending = Some(modelSpending),
                               modelAdmissions = Some(modelAdmissions),
-                              runStorage =
-                                Some(RunStorage.postgres(opened.transactor, clock, Ids(clock, SecureRandom()))),
+                              runStorage = Some(
+                                RunStorage.postgres(opened.transactor, clock, Ids(clock, SecureRandom()), runDocuments)
+                              ),
                               runSupervision = Some(runSupervision),
                               runGraph = Some(graph),
                               runWatchdog = Some(runWatchdog),
