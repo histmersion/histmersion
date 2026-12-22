@@ -14,28 +14,6 @@ object LibraryWrittenReplay:
     case SameStatus(reason: String)
     case NotYet(reason: String)
 
-  def expected(step: String): Expected = step match
-    case put if put.startsWith("put ") && !put.startsWith("put refused") =>
-      Expected.Without(
-        Set("uid"),
-        "master named a uid by its record's last name, after the renames and deletes later in its run (W3)"
-      )
-    case "put refused: a bad citekey" | "put refused: an unknown key" | "put refused: an edge from another source" =>
-      Expected.SameStatus("a refusal's body is next's problem: outcome, group, case, text (migration.md §6)")
-    case "put refused: strict, a formatting error" =>
-      Expected.SameStatus("the strict gate refuses with next's formatting/Strict problem (migration.md §6)")
-    case places if places.startsWith("places ")          => Expected.NotYet("the places imports: catalogue, M6")
-    case "article citing alpha, its short form, epsilon" => Expected.NotYet("articles: research, M5")
-    case media if media.startsWith("figures ") || media.startsWith("asset link") =>
-      Expected.NotYet("figures and asset links: media, M7")
-    case catalogue
-        if catalogue.startsWith("attestation") || catalogue.startsWith("event") ||
-          catalogue.startsWith("a place") =>
-      Expected.NotYet("attestations, events and places: catalogue, M6")
-    case _ => Expected.NotYet("goals and tasks: automation, M9")
-
-  def counted: Map[String, Int] = Map("without" -> 5, "status" -> 4, "not yet" -> 18)
-
   def trimmed(answer: String, keys: Set[String]): String =
     val (status, body) = answer.splitAt(4)
     Try(readFromString(body)(using JsonCodec.jsonValueCodec)).toOption
