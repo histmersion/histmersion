@@ -1060,7 +1060,10 @@ final class DataMergeLawSuite extends FunSuite:
           )
           .map(DataMergeLawSuite.text(_, "kind"))
           .toSet
-        assert(Set("source", "article").subsetOf(changedKinds), changedKinds.mkString(","))
+        assert(Set("source", "article", "event").subsetOf(changedKinds), changedKinds.mkString(","))
+        given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
+        assertEquals(accepted(home.events.get(CatalogueEvent.Id("zz_event_gone"))), None)
+        assert(accepted(home.events.get(CatalogueEvent.Id("zz_event"))).nonEmpty)
         val replanned = planned(None)
         assertEquals(replanned.changes.shown, "0", writeToString(replanned))
         assertEquals(exported(workBundles), before._1)
