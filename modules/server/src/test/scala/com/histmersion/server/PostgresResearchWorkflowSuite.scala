@@ -21,7 +21,8 @@ import scala.concurrent.duration.Duration
 final class PostgresResearchWorkflowSuite
     extends ResearchWorkflowContract,
       ReviewWorkflowContract,
-      CompileWorkflowContract:
+      CompileWorkflowContract,
+      ProposeWorkflowContract:
   override def munitTimeout: Duration = Duration(5, "min")
 
   protected def withWorld[A](use: ResearchWorkflowContract.World => A): A =

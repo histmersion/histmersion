@@ -1,11 +1,11 @@
 package com.histmersion
 package server
 
-import api.research.workflows.{CompileAnswer, FilterAnswer, ReviewAnswer}
+import api.research.workflows.{CompileAnswer, FilterAnswer, PlanAnswer, ReviewAnswer}
 import domain.automation.agents.{ApprovalCheckpoint, JsonCheckpoint, OutputComparison, RunOptionsParser, RunSelection}
 import domain.automation.agents.generation.Canonical
 import domain.automation.approvals.{ApprovalService, DecisionPolicy}
-import domain.automation.goals.GoalRecordService
+import domain.automation.goals.{GoalRecordService, GoalService}
 import domain.automation.models.JsonAnswer
 import domain.automation.worklists.QueueService
 import domain.library.citations.CitationService
@@ -21,11 +21,14 @@ import domain.research.articles.{
   WritingService
 }
 import domain.research.workflows.{
+  AreaPlanner,
   ArticleCompiler,
   CompileArticle,
   CompiledArticles,
   FilterInferrer,
   InferFilter,
+  PlannedAreas,
+  ProposeArticles,
   ResearchStorage,
   ReviewArticle,
   ReviewComparison,
@@ -184,12 +187,35 @@ final class ResearchWorkflowsWiring(
       codecs
     )
 
+  def proposeArticles(goals: GoalService, planned: ProposeArticles.Planned): ProposeArticles =
+    val codecs = ResearchStorage.proposeArticles
+    ProposeArticles(
+      PlannedAreas(
+        inputs.proposeArticles,
+        PlannedAreas.Site(goals, articles, sources, search, approvals, proposals, queues, authorizer),
+        planned,
+        clock
+      ),
+      AreaPlanner(
+        inputs.canonical,
+        JsonAnswer.of[PlanAnswer.Articles](ReviewPanelist.shape[PlanAnswer.Articles]),
+        JsonCheckpoint.of[PlanAnswer.Articles],
+        codecs,
+        inputs.proposeArticles,
+        FilterInferrer.Selection(selection),
+        RunOptionsParser,
+        AreaPlanner.Site(articles, search, authorizer)
+      ),
+      codecs
+    )
+
 object ResearchWorkflowsWiring:
   def comparisons: Vector[OutputComparison] = Vector(ReviewComparison(ResearchStorage.reviewArticle))
   final case class Inputs(
       inferFilter: Live[InferFilter.Settings],
       reviewArticle: Live[ReviewArticle.Settings],
       compileArticle: Live[CompileArticle.Settings],
+      proposeArticles: Live[ProposeArticles.Settings],
       canonical: Canonical
   )
 
