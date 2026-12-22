@@ -1,9 +1,11 @@
 package com.histmersion
 package domain.library.workflows
 
-import domain.library.sources.Body
+import domain.library.findings.Finding
+import domain.library.sources.{Body, Patch as SourcePatch, Source}
 import kernel.Newtype
 
+import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
 import io.github.iltotore.iron.constraint.numeric.Interval
 
@@ -14,6 +16,62 @@ import scala.annotation.tailrec
 import scala.math.{abs, ceil, max, round}
 
 object Enrichment:
+  final case class Patch(patch: SourcePatch, checkpoint: EnrichSource.Patched)
+
+  object Patch:
+    def of(
+        loaded: EnrichSource.Loaded,
+        classified: EnrichmentCheck.Classified,
+        findings: Vector[Finding.Input],
+        notes: Source.Notes
+    ): Patch =
+      val status = Option.when(
+        loaded.status == Source.Status.Unassessed &&
+          (classified.status == Source.Status.Current || classified.status == Source.Status.Foundational)
+      )(classified.status)
+      val tags = classified.tags.filterNot(loaded.tags.contains).distinct
+      val patch = SourcePatch(
+        metadata = SourcePatch.Metadata.unchanged.modify(_.status).setTo(status),
+        summary = Option.when(loaded.hasSummary == EnrichSource.Filled.No)(classified.summary),
+        body = None,
+        notes = Option.when(loaded.hasNotes == EnrichSource.Filled.No)(notes),
+        topics = merged(have = loaded.topics, added = classified.topics),
+        regions = merged(have = loaded.regions, added = classified.regions),
+        period = classified.period.filter(_ => loaded.hasPeriod == EnrichSource.Filled.No),
+        tags = Option.when(tags.nonEmpty)(SourcePatch.Tags(add = tags, remove = Vector.empty, replace = None)),
+        findings = Option.when(findings.nonEmpty)(SourcePatch.Findings(findings, Vector.empty, None)),
+        edges = None,
+        expected = Some(loaded.updatedAt)
+      )
+      val proposal = Option.when(
+        status.isEmpty && classified.status != Source.Status.Unassessed &&
+          classified.status != loaded.status
+      )(Text.proposal(classified))
+      val fields = Vector(
+        status.map(_ => EnrichmentCheck.Text("status")),
+        patch.summary.map(_ => EnrichmentCheck.Text("summary")),
+        patch.notes.map(_ => EnrichmentCheck.Text("notes")),
+        patch.topics.map(_ => EnrichmentCheck.Text("topics")),
+        patch.regions.map(_ => EnrichmentCheck.Text("regions")),
+        patch.period.map(_ => EnrichmentCheck.Text("period")),
+        patch.tags.map(_ => EnrichmentCheck.Text("tags")),
+        patch.findings.map(_ => Text.findings(findings))
+      ).flatten
+      Patch(patch, EnrichSource.Patched(EnrichmentCheck.Count.of(findings), fields, proposal))
+
+    private def merged[A](have: Vector[A], added: Vector[A]): Option[Vector[A]] =
+      Option.when(added.exists(value => !have.contains(value)))((have ++ added).distinct)
+
+    private object Text extends Newtype[String, Pure]:
+      def findings(values: Vector[Finding.Input]): EnrichmentCheck.Text =
+        EnrichmentCheck.Text.lift.carried(carry(s"${values.size.toString} finding(s)"))
+      def proposal(classified: EnrichmentCheck.Classified): EnrichmentCheck.Text =
+        EnrichmentCheck.Text.lift.carried(
+          carry(
+            s"${classified.status.toString.toLowerCase(Locale.ROOT)}: ${unwrap(lift.carried(classified.statusEvidence))}"
+          )
+        )
+
   final case class Window(index: Window.Index, heading: Option[Window.Heading], text: Body.Text) derives CanEqual
 
   object Window:
