@@ -1,7 +1,7 @@
 package com.histmersion
 package domain.research.workflows
 
-import api.research.workflows.PlanAnswer
+import api.research.workflows.ArticlesAnswer
 import domain.automation.agents.{AgentDefinition, AgentRole, RunOptions, RunProgram, RunService, RunSteps, StepState}
 import domain.automation.agents.generation.{Canonical, Definition, ToolStyle}
 import domain.automation.models.{Answer, Message, ToolLoop}
@@ -23,8 +23,8 @@ import io.scalaland.chimney.dsl.*
 
 final class AreaPlanner(
     canonical: Canonical,
-    answer: Answer[PlanAnswer.Articles],
-    raw: RunSteps.Codec[PlanAnswer.Articles],
+    answer: Answer[ArticlesAnswer.Plan],
+    raw: RunSteps.Codec[ArticlesAnswer.Plan],
     codecs: ProposeArticles.Codecs,
     settings: Live[ProposeArticles.Settings],
     selection: FilterInferrer.Selection,
@@ -120,7 +120,7 @@ object AreaPlanner:
         .getOrElse(settings.maxArticles)
     )
 
-  given Transformer[PlanAnswer.Text, ArticlePlanning.Text] = ArticlePlanning.Text.lift.carried(_)
+  given Transformer[ArticlesAnswer.Text, ArticlePlanning.Text] = ArticlePlanning.Text.lift.carried(_)
 
   private object Words extends Newtype[String, Pure]:
     private[AreaPlanner] def message(text: String): Message.Text = Message.Text.lift.carried(carry(text))
