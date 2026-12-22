@@ -742,6 +742,27 @@ final class LibraryHandlersSuite extends FunSuite:
       )
     )
 
+  test("a passage's asked context reaches the search"):
+    def asked(limit: Option[WirePassages.Count], context: Option[WirePassages.Units]) = handlers(readers)
+      .answer(
+        LibraryOperations.ShowPassages,
+        (
+          WireCitekey("zqalpha1990_tell"),
+          WirePassages.Query("walls"),
+          WirePassages.Regex(literal = false),
+          limit,
+          context
+        ),
+        Principal.Local
+      )
+      .map(_.passages.map(_.text.toString.length))
+    val wide = asked(limit = None, context = None)
+    val narrow = asked(limit = None, context = Some(WirePassages.Units(1)))
+    assert(wide.exists(_.nonEmpty), wide.toString)
+    assert(
+      narrow.exists(lengths => lengths.nonEmpty && lengths.sum < wide.toOption.get.sum),
+      narrow.toString + " is not narrower than " + wide.toString
+    )
   test("the citekeys are listed in byte order and the aliases name their current citekey"):
     val answering = handlers(readers)
     assertEquals(
