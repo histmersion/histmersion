@@ -36,7 +36,8 @@ final class HintEffectLawSuite extends FunSuite:
     assert(HintEffect.checked(asked, HintEffect.By.Model, kind, None).isRight)
 
   test("a settings change names only keys the manager's kind accepts, and at least one"):
-    val foreign = effect("config").modify(_.config).setTo(Some(Manager.Config.empty.modify(_.sweeps).setTo(Some(Vector.empty))))
+    val foreign =
+      effect("config").modify(_.config).setTo(Some(Manager.Config.empty.modify(_.sweeps).setTo(Some(Vector.empty))))
     assertEquals(
       refusal(HintEffect.checked(foreign, HintEffect.By.Model, kind, None)),
       Vector(HintEffect.Refused.Settings(kind.kind, Vector(ManagerKindDefinition.SettingKey("sweeps"))))
@@ -53,7 +54,10 @@ final class HintEffectLawSuite extends FunSuite:
       Vector(HintEffect.Refused.NoTargets)
     )
     val hold = effect("hold", "a")
-    assertEquals(refusal(HintEffect.checked(hold, HintEffect.By.Person, kind, None)), Vector(HintEffect.Refused.NoUntil))
+    assertEquals(
+      refusal(HintEffect.checked(hold, HintEffect.By.Person, kind, None)),
+      Vector(HintEffect.Refused.NoUntil)
+    )
     val unreadable = hold.modify(_.until).setTo(Some(Manager.Item.Hold.Until("next week")))
     assertEquals(
       refusal(HintEffect.checked(unreadable, HintEffect.By.Person, kind, None)),
@@ -158,9 +162,9 @@ object HintEffectLawSuite:
     Vector(ManagerKindDefinition.SettingKey("maxRuns"), ManagerKindDefinition.SettingKey("rounds"))
   )
 
-  def at: Manager.Time =Manager.Time.stamped(Instant.parse("2026-12-22T10:00:00Z"))
+  def at: Manager.Time = Manager.Time.stamped(Instant.parse("2026-12-22T10:00:00Z"))
 
-  def hint: Manager.Hint =Manager.Hint(
+  def hint: Manager.Hint = Manager.Hint(
     id = Manager.Hint.Id(7L),
     manager = Manager.Id("m"),
     item = None,

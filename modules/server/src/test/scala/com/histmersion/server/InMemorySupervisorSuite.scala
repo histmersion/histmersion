@@ -2,7 +2,7 @@ package com.histmersion
 package server
 
 import domain.automation.agents.{Lease, LeaseService, RunService}
-import domain.automation.managers.{ManagerService, ManagerState}
+import domain.automation.managers.{ManagerService, ManagerState, ScheduleService}
 import domain.kernel.entity.IdSource
 import util.database.SharedMemory
 import util.jobs.RunJobs
@@ -22,4 +22,13 @@ final class InMemorySupervisorSuite extends SupervisorContract:
       IdSource.counting(clock.instant()),
       RunServiceContract.documents
     )
-    use(SupervisorContract.Engine(ManagerService.InMemory(memory.cell(ManagerState.empty), clock), runs, leases, lease))
+    val managers = ManagerService.InMemory(memory.cell(ManagerState.empty), clock)
+    use(
+      SupervisorContract.Engine(
+        managers,
+        runs,
+        leases,
+        lease,
+        ScheduleService.InMemory(memory.cell(Vector.empty), memory, managers, clock)
+      )
+    )

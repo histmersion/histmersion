@@ -165,7 +165,7 @@ import domain.automation.goals.{
   GoalRecordService,
   GoalService
 }
-import domain.automation.managers.{Admission as ManagerAdmission, ManagerService, Supervisor}
+import domain.automation.managers.{Admission as ManagerAdmission, ManagerService, ScheduleService, Supervisor}
 import domain.automation.managers.hints.{
   HintApproval,
   HintBook,
@@ -643,6 +643,7 @@ final class Composition(
     val modelAdmissions: Option[Admissions] = None,
     val runStorage: Option[RunStorage] = None,
     val managerStore: Option[ManagerService] = None,
+    val scheduleStore: Option[ScheduleService] = None,
     val runSupervision: Option[Live[RunSupervisor.Settings]] = None,
     val runGraph: Option[Graph[Layers, Http^{}]] = None,
     val runWatchdog: Option[Live[RunWatchdog.Settings]] = None,
@@ -1403,8 +1404,8 @@ final class Composition(
       Creator.Part.Known(Creator.Agent.Code),
       Creator.Part.Known(Creator.Surface.Internal)
     )
-    (managerStore, runStorage, runSupervisor.flatMap(_.lease), settings.running) match
-      case (Some(store), Some(storage), Some(lease), ManagersConfig.Running.On) =>
+    (managerStore, scheduleStore, runStorage, runSupervisor.flatMap(_.lease), settings.running) match
+      case (Some(store), Some(schedules), Some(storage), Some(lease), ManagersConfig.Running.On) =>
         val decisions = new Supervisor.Approvals:
           def decided(id: Approval.Id): Either[Problems, ManagerKindDefinition.Decided] =
             approvals
@@ -1423,6 +1424,7 @@ final class Composition(
             store,
             storage.runs,
             storage.leases,
+            schedules,
             kinds,
             decisions,
             ManagerAdmission.roundRobin,
@@ -1432,7 +1434,7 @@ final class Composition(
         yield report.failures.foreach(failure =>
           Logger.root.warn(s"manager tick: ${failure.manager.toString}: ${failure.problems.toString}")
         )
-      case (_, _, _, ManagersConfig.Running.On | ManagersConfig.Running.Off) => Right(())
+      case (_, _, _, _, ManagersConfig.Running.On | ManagersConfig.Running.Off) => Right(())
 
   val runSupervisor: Option[RunSupervisor] =
     (runEngine, runStorage, modelSpending, runSupervision) match

@@ -54,7 +54,7 @@ object HintProposals:
         if answer.settings.isEmpty then Right(None)
         else Manager.Config.parsed(answer.settings).map(Some(_))
       config match
-        case Left(problems) => failed(shown(problems))
+        case Left(problems)  => failed(shown(problems))
         case Right(settings) =>
           val effect = Manager.Hint.Effect(
             action = answer.action,

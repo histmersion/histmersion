@@ -61,7 +61,12 @@ import domain.automation.agents.{
 }
 import domain.automation.approvals.{ApprovalService, PostgresApprovalRepository, StoredProposals}
 import domain.automation.goals.{GoalRecordService, GoalService, PostgresGoalRepository}
-import domain.automation.managers.{ManagerService, PostgresManagerRepository}
+import domain.automation.managers.{
+  ManagerService,
+  PostgresManagerRepository,
+  PostgresScheduleRepository,
+  ScheduleService
+}
 import domain.automation.models.{
   Answer,
   Budgets,
@@ -1840,6 +1845,15 @@ object Serving:
                               ),
                               managerStore = Some(
                                 ManagerService(opened.transactor, PostgresManagerRepository(), clock)
+                              ),
+                              scheduleStore = Some(
+                                ScheduleService(
+                                  opened.transactor,
+                                  opened.transactor,
+                                  PostgresScheduleRepository(),
+                                  ManagerService(opened.transactor, PostgresManagerRepository(), clock),
+                                  clock
+                                )
                               ),
                               runSupervision = Some(runSupervision),
                               runGraph = Some(graph),
