@@ -20,6 +20,29 @@ operation, its §8), the behaviour differences that are not about tool shape (§
 check (§4) still hold, and the check proposed in §4.4 is the same check as its §6.3. If it is not accepted, this
 document is the whole plan.
 
+## Owner decisions (2026-12-23)
+
+1. **The skills move to next's current per-operation tools at the cut-over.** The MCP redesign comes after the
+   cut-over and rewrites them again; this branch's drafts are the basis. So §2's targets stand.
+2. **G-N1–G-N5 are capability gaps under the functional bar, fixed before the cut-over**: G-N1 and G-N2 by M4 W6a,
+   G-N3 by M8, G-N4 by M3, G-N5 by M6. Added to `../milestone-status.md`'s gap list (items 21–25). When each lands,
+   the §6 lines it covers are rewritten.
+3. **The user-level `hist-db` MCP server is removed at the cut-over**: a step in `runbook.md`. No lane touches the
+   user's configuration.
+4. **Agents may call `merge_apply` and the Calibre `collection_*` writes over MCP.** The drafts drop master's
+   "never call `merge_apply`" and "no MCP tool for Calibre" rules and name the tools (`histmersion-ingest`,
+   `import-calibre`). B16 is settled.
+5. **The sentences about the unwired hooks go** (`article-gate` in `review-article`; the `calibre gaps --quiet`
+   reminder in `sync-calibre`, `ingest-paper`, `import-archive`, `import-file`). Dropped from the drafts. The
+   `--quiet` option itself stays a G-N2 item: `sync-calibre`'s "Done means" uses it.
+
+`just plugin` must call next's generator. It does not today: the recipe (`justfile`, `plugin:`) runs master's
+`server/Test/runMain com.histmersion.server.agents.generatePlugin`, which next does not have. Next has the pieces
+(`RuntimeTrees.repository` and `TreeWriter.write` in `modules/automation/infra/.../agents/generation/`) and the
+check (`AgentTreesSuite`'s plugin-tree case), ported by M9 S3 (`../m9/acceptance.md` line 825, `m9-s3d`), but no
+entry point writes the repository tree. The writer and the recipe belong to M9 S3 as a follow-up (§4.2), and they
+are step 2 of §4.3.
+
 ## 1. Inventory
 
 ### 1.1 The canonical texts
@@ -295,10 +318,16 @@ approvals, managers, schedules, autopilot), 19 (relink kit and plugin commands).
 | **G-N4** | `histmersion query` takes its SQL inside a JSON body, so a statement with quotes or backslashes needs JSON escaping inside shell quoting (the fixer's escaped-link check, B3) | `article-fixer` (interactive), `review-article` §1, `assess-paper`, `update-topic`, `report` | a CLI rendering `query <sql>` (positional, as master), or `--sql` |
 | **G-N5** | MCP cannot merge or remove a place (master's `place_override {mergeInto \| remove}`); CLI can | `lint-wiki` (gazetteer decisions through `{{tool:place_override}}`) | include `place_merge`, `place_remove` on MCP (catalogue.write, as `place_override`), or record the decision that only a person does it |
 
-Reconciliation note: the MCP reference's exclusion table says `rename_article` and `goal_rename` are not MCP tools
-because "master offered agents no tool for it" / "only through its generic rename_label tool"
-(`docs/user-guide/reference/mcp-tools.md`, "Surface exclusions"). Master's `rename_label` did rename articles,
-events, goals and places over MCP; the rationale text is wrong, and milestone-status item 2 is the gap.
+Reconciliation note: the MCP reference's exclusion table gives wrong reasons for two renames. `rename_article`:
+"renaming compiled knowledge is the person's decision; master offered agents no tool for it"
+(`modules/research/wire/.../articles/ArticleOperations.scala:707`), and `event_rename`: "master had no MCP tool
+for them" (`modules/catalogue/wire/.../events/EventsOperations.scala:461`, the shared rationale of the event writes).
+Master's `rename_label {kind: article|event|goal|place}` renamed all four over MCP. The goal's reason
+(`GoalOperations.scala:232`, "only through its generic rename_label tool") is correct. The corrected sentence for
+both: "master renamed it over MCP through `rename_label`; next owes that tool (milestone-status item 2)". The
+reference page is generated from these `Rationale` strings (`tools/gen-reference-docs.sh`, checked by
+`ReferencePagesSuite`), so the fix is in the two Scala strings plus a regeneration, which needs a build; it goes
+with item 2, which removes the exclusions altogether once the rename tools exist.
 
 ## 3. Behaviour differences a skill relies on
 
@@ -378,8 +407,7 @@ Each with the edit it needs. B1–B8 are drafted (§6); B9–B16 are notes for t
   does: check the round trip once on next, and if the CLI or Tapir splits the key, encode it or change the scheme.
 - **B16. Next offers more writes over MCP than master did.** `merge_apply` (master: "deliberately not an MCP
   tool") and the Calibre collection tools `collection_*` (master: "no MCP tool for Calibre — host-local by
-  design"). The drafts keep master's rule in prose ("never call `merge_apply`"; Calibre through the CLI). Whether
-  agents may use them is the owner's call (`../design/mcp-redesign.md` Q3 is the general form).
+  design"). Owner decision 4: agents may call them; the drafts name the tools and drop master's prose rules.
 
 ## 4. The rewrite plan
 
@@ -480,8 +508,7 @@ retired). Read, not changed:
   the user's `~/.claude/settings.json` hooks (backup, herdr state, the text-polling guard). None names a
   Histmersion tool or command. Two skills mention hooks that are not wired anywhere today: the `article-gate`
   reminder after `article put/patch` (`review-article` line 14) and the `calibre gaps --quiet` reminder
-  (`sync-calibre` line 14). Either wire them in the cut-over commit (the second needs G-N2's `--quiet`) or drop the
-  sentences; the drafts keep them, unchanged.
+  (`sync-calibre` line 14). Owner decision 5: the sentences are dropped from the drafts.
 - **The plugin marketplace** `histmersion` (`~/.claude/settings.json` `extraKnownMarketplaces`, a directory source:
   the checkout) serves `plugin/` and `.claude-plugin/marketplace.json`; after the cut-over it serves next's
   regenerated tree (§4.2).
@@ -509,7 +536,7 @@ changes. Left as master wrote them, because next has no equivalent yet:
 | `skills/review-article/SKILL.md` | 26–33 (§0, the server panel) | B12 (M9 S10) |
 | `skills/update-topic/SKILL.md` | 97–102 (the watcher manager) | item 15 (M9 S11) |
 | `skills/bookkeeping/SKILL.md` | the `queue import` sentence; `GOALS.md` in the export | G-N3 |
-| `skills/sync-calibre/SKILL.md` | the `--quiet` hook sentence; `push --file` | G-N2 |
+| `skills/sync-calibre/SKILL.md` | `push --file`; `--quiet` in "Done means" | G-N2 |
 | `skills/import-calibre/SKILL.md` | `--acquire-item`, `--no-wait` on the Calibre import | G-N2 |
 | `skills/lint-wiki/SKILL.md` | MCP merge/remove of a place through `{{tool:place_override}}` | G-N5 |
 | `skills/histmersion-dev/SKILL.md` | all | M11 S3/S4; developer skill |
@@ -519,13 +546,4 @@ fails here by design until step 2 of §4.3.
 
 ## Open questions for the owner
 
-1. Do the skills move to next's per-operation tools at the cut-over (this document), or wait for the MCP redesign
-   (`../design/mcp-redesign.md` Q1) and move once?
-2. The five new gaps G-N1–G-N5: G-N1 (CLI file upload and re-OCR) blocks `import-file` outright; the others are
-   small. Assign them to M4 W6a (G-N1, G-N2), M8 (G-N3), M3 (G-N4) and M6 (G-N5), or accept G-N2, G-N3 and G-N5 as
-   §6 differences?
-3. The user-scope `hist-db` MCP server: remove it at the cut-over?
-4. The two unwired hooks the skills mention (`article-gate`, the Calibre gaps reminder): wire them, or drop the
-   sentences?
-5. B16: may agents use next's `merge_apply` and `collection_*` MCP tools, or does master's rule (people apply merges;
-   Calibre through the CLI) stand?
+None left: the five questions of the first draft are answered under "Owner decisions (2026-12-23)" at the top.

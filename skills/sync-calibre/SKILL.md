@@ -1,6 +1,6 @@
 ---
 name: sync-calibre
-description: Add every fetched source (OA papers, archive.org books, uploaded files) into Calibre — the canonical store for originals — with proper metadata, so nothing goes missing from the library. Use after any acquisition (ingest-paper / import-archive / import-file), when the Calibre-gap hook reminds you, or when the user asks to make sure downloads are in Calibre.
+description: Add every fetched source (OA papers, archive.org books, uploaded files) into Calibre — the canonical store for originals — with proper metadata, so nothing goes missing from the library. Use after any acquisition (ingest-paper / import-archive / import-file), when `histmersion library gaps calibre` lists sources, or when the user asks to make sure downloads are in Calibre.
 allowed-tools: Bash(histmersion:*), {{tool:*}}
 ---
 
@@ -10,9 +10,6 @@ Calibre is the **canonical** store for originals (`CLAUDE.md` → "Calibre is ca
 Histmersion fetched that is not already `provenance: calibre` must be added there with metadata, or the
 user's library silently loses it. `histmersion library … calibre` is the only way to touch Calibre — never
 `calibredb` directly.
-
-The hook wired in `.claude/settings.json` runs `histmersion calibre gaps --quiet` after Bash calls and at
-end of turn; it prints one line and exits 1 when gaps exist. This skill is the procedure it points at.
 
 ## 1. See the gap (safe, read-only)
 

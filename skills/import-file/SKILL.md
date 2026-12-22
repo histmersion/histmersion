@@ -75,7 +75,7 @@ histmersion queue done <id> --status done
 histmersion library push calibre --body '{"citekey":"<citekey>"}'   # Calibre GUI must be closed
 ```
 
-Or leave it for the **sync-calibre** skill / the `histmersion calibre gaps --quiet` hook.
+Or leave it for the **sync-calibre** skill.
 
 ## Done means
 
