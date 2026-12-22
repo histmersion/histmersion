@@ -3662,3 +3662,18 @@ their unreadable-status case: 36 passed, uncached. Both workflow suites also pas
 concurrent auto-enrich dispatch. The first combined run hit a formatting race; the currency fixture then
 needed named arguments, and the predecessor fixture needed a Clock-compatible IdSource. All were corrected
 without changing checks. No restored-density latency, new transcript credit or native-build result is claimed.
+
+The final format check and its failure canary pass. All eight Scala files in the staged lookup change pass
+ImportConventions.
+
+### 16.28 Refuse failed currency target reads
+
+CurrencyServices no longer converts every source read failure into an absent source. Its private target
+loader skips only Source.Problem.Missing, preserves every other problem and stops before another read.
+A missing-source problem combined with a backend failure is refused too. This prevents a currency run
+from reporting an incomplete successful scan after an owner failure.
+
+This step groups CurrencyServices, CurrencyServicesSuite and this ledger. The focused surface suite passes
+all 3 cases, and the 26 workflow cases per store pass with the corrected loader. The full format check and
+its failure canary pass; both Scala files pass ImportConventions. No oracle, enforcement, migration or
+native-build change was made.
