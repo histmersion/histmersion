@@ -11,6 +11,17 @@ import io.github.iltotore.iron.constraint.any.Pure
 import java.util.Locale
 
 object RunWording:
+  def options(problem: RunOptions.Refused): Problem = problem match
+    case RunOptions.Refused.Unreadable =>
+      entry(
+        Problem.Case("Parameters"),
+        "the run parameters must be an object with known option names and correctly typed values"
+      )
+    case RunOptions.Refused.UnknownRole(role) =>
+      entry(Problem.Case("UnknownRole"), s"unknown model override role '${role.shown}'")
+    case RunOptions.Refused.NoModel(role) =>
+      entry(Problem.Case("NoModel"), s"no usable model is configured for role '${role.name.shown}'")
+
   def program(problem: RunPrograms.Refused): Problem = problem match
     case RunPrograms.Refused.StarterMissing(run) =>
       entry(Problem.Case("StarterMissing"), s"run ${run.shown} has no usable starter identity")

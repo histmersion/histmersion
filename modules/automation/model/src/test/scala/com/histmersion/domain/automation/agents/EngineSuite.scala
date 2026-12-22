@@ -44,6 +44,38 @@ final class EngineSuite extends FunSuite:
       case RunSteps.Halt.Cancel | RunSteps.Halt.Fail(_) | RunSteps.Halt.Pause(_) | RunSteps.Halt.Wait(_) =>
         fail("the scripted engine produced an unexpected halt")
 
+  test("a workflow refuses invalid parameters before a run or admission is created"):
+    val clock = Clock.fixed(Instant.parse("2026-12-20T12:00:00Z"), ZoneOffset.UTC)
+    val memory = SharedMemory()
+    val leases = LeaseService.InMemory(memory.cell(Map.empty), clock)
+    val lease = value(leases.takeOver(Lease.Name.agents, Lease.Owner("holder:1"), Lease.Ttl(300L)))
+    val runs = RunService.InMemory(
+      RunJobs.InMemory(memory.cell(Map.empty)),
+      leases,
+      clock,
+      IdSource.counting(clock.instant()),
+      documents
+    )
+    val journal = StepJournal.InMemory(memory.cell(Vector.empty), runs, failures = failureDocuments, leases = leases)
+    val refused = NonEmptyVector.one(RunOptions.Refused.Unreadable)
+    val workflows = new Engine.Workflows:
+      def pipelines: Set[RunJobs.Pipeline] = Set(RunJobs.Pipeline("scripted"))
+      override def validate(request: RunService.Request): Either[Problems, Unit] = Left(refused)
+      override def queued(record: RunService.Record): Either[Problems, Option[Engine.Admission]] =
+        fail("invalid parameters reached admission")
+      def run(record: RunService.Record, steps: RunSteps): Either[RunSteps.Halt, Unit] =
+        fail("invalid parameters reached execution")
+    val engine = Engine(runs, journal, leases, workflows, clock, memory, errors, supervision)
+    assertEquals(
+      engine.start(
+        lease,
+        RunService
+          .Request(RunJobs.Pipeline("scripted"), RunJobs.Target("fixture"), RunJobs.Document("null"), RunJobs.Dry.No)
+      ),
+      Left(refused)
+    )
+    assertEquals(value(runs.listed), Vector.empty)
+
   test("cooperative pause preserves current activity; a hard stop rejects late activity and cancel wins"):
     val clock = Clock.fixed(Instant.parse("2026-12-20T12:00:00Z"), ZoneOffset.UTC)
     val control = Engine.Control()
