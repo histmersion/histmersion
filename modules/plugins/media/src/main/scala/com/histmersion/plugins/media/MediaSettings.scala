@@ -37,7 +37,8 @@ object MediaSettings:
       api <- text("api-url")
       images <- text("image-url")
       page <- text("page-url")
-      licenceUrl <- settings.text(Settings.Key("cc0-url"))
+      statedUrl <- settings.text(Settings.Key("licence-url"))
+      cc0Url <- settings.text(Settings.Key("cc0-url"))
       candidates <- number("candidates")
       perPlace <- number("per-place")
       interval <- number("request-interval-ms")
@@ -64,7 +65,7 @@ object MediaSettings:
       api = api,
       images = images,
       page = page,
-      licenceUrl = licenceUrl.getOrElse(Settings.Text("")),
+      licenceUrl = statedUrl.orElse(cc0Url).getOrElse(Settings.Text("")),
       candidates = candidates,
       perPlace = perPlace,
       interval = interval,

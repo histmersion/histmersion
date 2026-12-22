@@ -27,8 +27,10 @@ object ImportRows:
         "met-museum",
         "cleveland-museum",
         "art-institute-chicago",
+        "library-of-congress",
         "pleiades",
         "open-context",
+        "smithsonian",
         "europeana"
       ),
       checks = Set(
@@ -37,8 +39,10 @@ object ImportRows:
         "met-museum",
         "cleveland-museum",
         "art-institute-chicago",
+        "library-of-congress",
         "pleiades",
         "open-context",
+        "smithsonian",
         "europeana"
       )
     )

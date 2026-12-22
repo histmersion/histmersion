@@ -1,7 +1,7 @@
 package com.histmersion
 package plugins.media
 
-import plugin.api.{Json, Plugin}
+import plugin.api.{Json, MediaRights, Plugin}
 
 import munit.FunSuite
 
@@ -70,11 +70,28 @@ final class CollectionParsersSuite extends FunSuite:
     assert(records.head.thumbUrl.exists(_.plain.contains("/full/330,/0/default.jpg")))
     assertEquals(records.head.period.map(p => p.start.plain -> p.end.plain), Some(-65 -> -64))
 
-  test("LoC selects JPEG renditions but leaves text dating empty and refuses undated rights"):
+  test("LoC selects JPEG renditions, dates maps by their years and refuses undated or recent rights"):
     val item = LocCollection.record(kit.json("loc-item"), kit.conf("loc")).toOption.get
     assertEquals(item.key.plain, "2007627513")
-    assertEquals(item.period, None)
-    assert(item.rights.isLeft)
+    assertEquals(item.period.map(p => p.start.plain -> p.end.plain), Some(1880 -> 1880))
+    assertEquals(item.rights.map(_.licence.plain), Right("public-domain"))
+    assertEquals(
+      item.rights.map(_.url.map(_.plain)),
+      Right(Some("https://www.loc.gov/legal/understanding-copyright/"))
+    )
+    assertEquals(
+      item.rights.map(_.credit.plain),
+      Right("Plan of Mycenae, Steffen, Bernhard, Library of Congress, Geography and Map Division")
+    )
+    def rightsOf(date: String): Either[Plugin.Failure, MediaRights] =
+      LocCollection
+        .record(Json.parse(kit.text("loc-item.json").replace("\"1880\"", date)).toOption.get, kit.conf("loc"))
+        .toOption
+        .get
+        .rights
+    assertEquals(rightsOf("\"undated\""), Left(MediaRecord.refused("no date")))
+    assertEquals(rightsOf("\"1880-1931\""), Left(MediaRecord.refused("made after 1928 (may be in copyright)")))
+    assert(rightsOf("\"1902 [1928]\"").isRight)
     assert(item.imageUrl.exists(_.plain.endsWith("/1024.jpg")))
     assert(item.thumbUrl.exists(_.plain.endsWith("/1024.jpg")))
     assert(item.originalUrl.exists(_.plain.endsWith("/4000.jpg")))

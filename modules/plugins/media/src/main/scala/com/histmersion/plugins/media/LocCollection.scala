@@ -1,7 +1,20 @@
 package com.histmersion
 package plugins.media
 
-import plugin.api.{Http, Json, MediaCollection, MediaItem, MediaMatchRule, MediaPlace, Plugin, Text, Year}
+import plugin.api.{
+  Http,
+  Json,
+  Licence,
+  MediaCollection,
+  MediaItem,
+  MediaMatchRule,
+  MediaPlace,
+  MediaRights,
+  Plugin,
+  Text,
+  Year
+}
+import upstreams.media.MapDates
 
 import scala.language.experimental.captureChecking
 
@@ -86,23 +99,42 @@ object LocCollection:
           }
         val display =
           files.filter(_._2 <= conf.display.plain).sortBy(-_._2).headOption.orElse(files.sortBy(_._2).headOption)
+        val author = row.texts("contributor_names").headOption.orElse(row.texts("creator").headOption)
+        val period = row
+          .text("date")
+          .orElse(row.texts("dates").headOption)
+          .flatMap(date => MapDates.Phrase.period(MapDates.Phrase.of(date)))
+        val rights =
+          if !Text
+              .lower((row.texts("rights_advisory") ++ row.texts("rights")).mkString(" "))
+              .contains("no known restrictions")
+          then Left(MediaRecord.refused("rights_advisory is not No known restrictions"))
+          else
+            period match
+              case None                                                => Left(MediaRecord.refused("no date"))
+              case Some(dated) if dated.end.plain > conf.maxYear.plain =>
+                Left(MediaRecord.refused(s"made after ${conf.maxYear.plain} (may be in copyright)"))
+              case Some(_) =>
+                Right(
+                  MediaRights(
+                    Licence("public-domain"),
+                    Some(MediaRights.Url.of(conf.licenceUrl.plain)),
+                    author.map(MediaRights.Author.of),
+                    MediaRights.Credit.of(
+                      (Vector(title) ++ author :+ "Library of Congress, Geography and Map Division").mkString(", ")
+                    )
+                  )
+                )
         MediaItem(
           MediaItem.Key.of(key),
           MediaItem.Title.of(title),
           MediaItem.PageUrl.of(s"${conf.api.plain.stripSuffix("/")}/item/$key/"),
           display.map(f => MediaItem.ImageUrl.of(f._1)),
-          Left(
-            MediaRecord.refused(
-              if !Text
-                  .lower((row.texts("rights_advisory") ++ row.texts("rights")).mkString(" "))
-                  .contains("no known restrictions")
-              then "rights_advisory is not No known restrictions"
-              else "no date"
-            )
-          ),
+          rights,
           thumbUrl =
             files.filter(_._2 >= conf.thumb.plain).sortBy(_._2).headOption.map(f => MediaItem.ThumbUrl.of(f._1)),
           originalUrl = files.sortBy(-_._2).headOption.map(f => MediaItem.OriginalUrl.of(f._1)),
-          geography = MediaRecord.geography(row.texts("location").map("location" -> _))
+          geography = MediaRecord.geography(row.texts("location").map("location" -> _)),
+          period = period
         )
       }

@@ -8,7 +8,7 @@ import munit.FunSuite
 final class KeyedParsersSuite extends FunSuite:
   private val kit = MediaKit(getClass.getClassLoader)
 
-  test("Smithsonian uses each image's own CC0, preserves order and leaves free-text dates unparsed"):
+  test("Smithsonian uses each image's own CC0, preserves order and reads its labelled free-text dates"):
     val items = MediaRecord(kit.json("si-search"))
       .at("response")
       .array("rows")
@@ -19,7 +19,19 @@ final class KeyedParsersSuite extends FunSuite:
     assert(items.head.imageUrl.exists(_.plain.endsWith("_screen")))
     assert(items.head.thumbUrl.exists(_.plain.endsWith("_thumb")))
     assert(items.head.originalUrl.exists(_.plain.endsWith(".jpg")))
-    assert(items.forall(_.period.isEmpty))
+    assertEquals(
+      items.map(_.period.map(period => period.start.plain -> period.end.plain)),
+      Vector(Some(-1550 -> -1196), Some(1101 -> 1300), Some(-3300 -> -2250))
+    )
+    val unlabelled = kit.text("si-search.json").replace("\"label\": \"Date\"", "\"label\": \"Period\"")
+    assert(
+      MediaRecord(Json.parse(unlabelled).toOption.get)
+        .at("response")
+        .array("rows")
+        .get
+        .map(row => SmithsonianCollection.record(row, kit.conf("smithsonian")).toOption.get)
+        .forall(_.period.isEmpty)
+    )
     val revoked = kit.text("si-search.json").replace("\"access\": \"CC0\"", "\"access\": \"Copyright\"")
     val row = MediaRecord(Json.parse(revoked).toOption.get).at("response").array("rows").get.head
     assert(SmithsonianCollection.record(row, kit.conf("smithsonian")).toOption.get.rights.isLeft)

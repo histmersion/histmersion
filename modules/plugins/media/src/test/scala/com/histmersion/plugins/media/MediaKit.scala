@@ -63,7 +63,7 @@ final class MediaKit(loader: ClassLoader):
       api = Settings.Text.of(c.getString("api-url")),
       images = Settings.Text.of(c.getString("image-url")),
       page = Settings.Text.of(c.getString("page-url")),
-      licenceUrl = Settings.Text.of(root.getString("cc0-url")),
+      licenceUrl = Settings.Text.of(root.getString(if root.hasPath("licence-url") then "licence-url" else "cc0-url")),
       candidates = number("candidates"),
       perPlace = number("per-place"),
       interval = number("request-interval-ms"),
