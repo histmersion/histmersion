@@ -3,18 +3,21 @@ package domain.library
 
 import api.kernel.time.Year as WireYear
 import api.library.findings.Finding as WireFinding
-import api.library.search.Search as Wire
-import api.library.search.Histogram as WireHistogram
+import api.library.search.{Facet as WireFacet, Histogram as WireHistogram, Search as Wire, Spot as WireSpot}
 import domain.catalogue.places.{CatalogueState, PlaceScopeService}
 import domain.kernel.geo.{Latitude, Longitude}
 import domain.kernel.paging.Paging
 import domain.kernel.time.Year
-import domain.library.search.{Filter, Histogram, Search, SearchService}
+import domain.kernel.problem.Problems
+import domain.library.search.{Facet, Filter, Histogram, Search, SearchService, Spot}
 import domain.library.sources.Source
 import util.database.SharedState
+import util.nonempty.NonEmptyVector
 
 import hearth.kindlings.optics.syntax.*
 import munit.FunSuite
+
+import java.util.concurrent.atomic.AtomicReference
 
 final class SearchControllersSuite extends FunSuite:
   private def controllers: SearchControllers.type = SearchControllers
@@ -35,14 +38,15 @@ final class SearchControllersSuite extends FunSuite:
         snippet = Search.SnippetChars(200),
         points = Search.Points(500)
       ),
-      Histogram.Limits(
-        window =
-          Histogram.Window(earliest = Year(-12000L), latest = Year(2026L), from = Year(-3500L), to = Year(-500L)),
-        most = Histogram.Count(200),
-        depth = Histogram.Depth(2),
-        samples = Histogram.Samples(3)
-      )
+      timeline
     )
+
+  private def timeline: Histogram.Limits = Histogram.Limits(
+    window = Histogram.Window(earliest = Year(-12000L), latest = Year(2026L), from = Year(-3500L), to = Year(-500L)),
+    most = Histogram.Count(200),
+    depth = Histogram.Depth(2),
+    samples = Histogram.Samples(3)
+  )
 
   private def asked: Wire.Asked = Wire.Asked(
     q = Some(Wire.Words("storm")),
@@ -123,6 +127,104 @@ final class SearchControllersSuite extends FunSuite:
     assertEquals(drawn.map(_.bucket), Right(WireHistogram.Width(50L)))
     assertEquals(drawn.map(_.buckets.size), Right(9))
     assertEquals(drawn.map(_.from), Right(WireYear(-1400L)))
+
+  private def recorded(ask: SearchControllers => Matchable): Vector[Matchable] =
+    val seen = AtomicReference(Vector.empty[Matchable])
+    val limits = Search.Limits(
+      page = Paging.Size(20),
+      most = Paging.Size(100),
+      snippet = Search.SnippetChars(200),
+      points = Search.Points(500)
+    )
+    val asked = new SearchService:
+      def sources(filter: Filter, page: Paging): Either[Problems, Search.Found] =
+        val _ = seen.updateAndGet(_ :+ page)
+        Right(Search.Found(hits = Vector.empty, total = Paging.Total(0), from = page.from))
+      def selection(filter: Filter, most: Search.Selection.Most): Either[Problems, Search.Selection] =
+        fail("no selection is asked")
+      def membership(filter: Filter, citekeys: Set[Citekey]): Either[Problems, Search.Membership] =
+        fail("no membership is asked")
+      def spots(filter: Filter, page: Paging): Either[Problems, Paging.Paged[Spot]] =
+        val _ = seen.updateAndGet(_ :+ page)
+        Right(Paging.Paged(Vector.empty, Paging.Total(0)))
+      def facets(asked: Facet.Asked): Either[Problems, Vector[Facet]] =
+        val _ = seen.updateAndGet(_ :+ asked)
+        Right(Vector.empty)
+      def histogram(asked: Histogram.Asked, limits: Histogram.Limits): Either[Problems, Histogram] =
+        val _ = seen.updateAndGet(_ :+ asked)
+        Left(NonEmptyVector.one(LibraryControllers.Problem.Malformed(Histogram.UnitWord.typeName)))
+    val _ = ask(SearchControllers(asked, limits, timeline))
+    seen.get()
+
+  private def open: Wire.Asked = Wire.Asked(
+    q = None,
+    tag = Nil,
+    author = Nil,
+    place = Nil,
+    topic = Nil,
+    status = Nil,
+    yearFrom = None,
+    yearTo = None,
+    from = None,
+    to = None,
+    minLon = None,
+    minLat = None,
+    maxLon = None,
+    maxLat = None,
+    sort = None,
+    limit = None,
+    offset = None,
+    title = None
+  )
+
+  test("a search's, a findings page's and a quick search's asked page reach the service"):
+    val paged = open.modify(_.limit).setTo(Some(Wire.Count(2))).modify(_.offset).setTo(Some(Wire.Count(3)))
+    assertEquals(
+      Vector(
+        "search" -> recorded(_.sources(paged)),
+        "findings" -> recorded(_.spots(WireSpot.Asked(paged, None))),
+        "quick" -> recorded(_.quick(Some(Wire.Words("walls")), Some(Wire.Count(1))))
+      ),
+      Vector(
+        "search" -> Vector(Paging(Paging.Size(2), Paging.Offset(3))),
+        "findings" -> Vector(Paging(Paging.Size(2), Paging.Offset(3))),
+        "quick" -> Vector(Paging(Paging.Size(1), Paging.Offset(0)))
+      )
+    )
+
+  test("a facet's asked prefix and size reach the service"):
+    val asked = recorded(controllers =>
+      controllers.facets(
+        WireFacet.Asked(
+          field = WireFacet.Field("tags"),
+          prefix = Some(WireFacet.Prefix("zq-t")),
+          filter = open.modify(_.limit).setTo(Some(Wire.Count(1)))
+        )
+      )
+    )
+    assertEquals(
+      asked.collect { case facet: Facet.Asked => (facet.prefix, facet.size) },
+      Vector((Some(Facet.Prefix("zq-t")), Paging.Size(1)))
+    )
+
+  test("a histogram's asked depth, samples and edge reach the service"):
+    val asked = recorded(controllers =>
+      controllers.histogram(
+        WireHistogram.Asked(
+          by = Some(WireHistogram.Axis("region")),
+          unit = None,
+          filter = open,
+          depth = Some(WireHistogram.Depth(2)),
+          asOf = Some(WireYear(-1300L)),
+          samples = Some(WireHistogram.Samples(1)),
+          size = None
+        )
+      )
+    )
+    assertEquals(
+      asked.collect { case histogram: Histogram.Asked => (histogram.depth, histogram.samples, histogram.asOf) },
+      Vector((Some(Histogram.Depth(2)), Some(Histogram.Samples(1)), Some(Histogram.Edge(-1300L))))
+    )
 
   test("an unknown status or sort is refused, and a box needs all four sides"):
     assert(controllers.parsed(asked.modify(_.status).setTo(List(Wire.Status("nonsense")))).isLeft)
