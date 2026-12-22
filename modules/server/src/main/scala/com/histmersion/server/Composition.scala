@@ -4,6 +4,7 @@ package server
 import api.automation.agents.{AgentOperations, AgentStateOperations, RunOperations}
 import api.automation.approvals.ApprovalOperations
 import api.automation.goals.GoalOperations
+import api.automation.managers.HintAnswer
 import api.automation.models.{ModelOperations, ProbeInfo, QuotaGuardInfo, QuotaGuardOperations}
 import api.automation.worklists.QueueOperations
 import api.basemap.BasemapOperations
@@ -165,6 +166,15 @@ import domain.automation.goals.{
   GoalService
 }
 import domain.automation.managers.{Admission as ManagerAdmission, ManagerService, Supervisor}
+import domain.automation.managers.hints.{
+  HintApproval,
+  HintBook,
+  HintEffect,
+  HintPlanner,
+  HintReading,
+  HintRecorder,
+  HintStorage
+}
 import domain.automation.models.{
   Admissions,
   Budgets,
@@ -1309,7 +1319,10 @@ final class Composition(
       FilterEffect(approvalProposals, articles, articleWriting, authorizer),
       PlanEffect(approvalProposals),
       GoalPlanEffect(approvalProposals)
-    )
+    ) ++ hintBook.map(HintApproval(_)).toVector
+  lazy val hintBook: Option[HintBook] = managerStore.map(store =>
+    HintBook(store, approvals, managerKinds, HintEffect.Facets.none, HintStorage.approvals, mediaTransactions)
+  )
   lazy val approvalPolicy: Live[DecisionPolicy] = new Live[DecisionPolicy]:
     def current: DecisionPolicy = DecisionPolicy(
       automatic = decisionModes.current,
@@ -1822,6 +1835,27 @@ final class Composition(
         ).program
       )
     case _ => None
+  lazy val hintWorkflow: Option[HintReading] = (goalPlanning, modelChoice, hintBook, managerStore) match
+    case (Some(inputs), Some(choice), Some(book), Some(store)) =>
+      val settings = new Live[HintPlanner.Settings]:
+        def current: HintPlanner.Settings =
+          HintPlanner.Settings(inputs.settings.current.steps, inputs.settings.current.limit)
+      Some(
+        HintReading(
+          HintRecorder(store, book, RunOptionsParser, HintStorage.approvals),
+          HintPlanner(
+            managerKinds,
+            inputs.canonical,
+            HintPlanner.answer(JsonAnswer.of[HintAnswer](HintPlanner.shape)),
+            HintStorage.checkpoints,
+            settings,
+            choice.selection,
+            answers
+          ),
+          HintStorage.checkpoints
+        )
+      )
+    case _ => None
   lazy val inferFilterWorkflow: Option[InferFilter] = (researchWorkflows, modelChoice) match
     case (Some(inputs), Some(choice)) =>
       Some(
@@ -1948,10 +1982,11 @@ final class Composition(
       inferFilterWorkflow.toVector.map(_ => InferFilter.definition) ++
       reviewArticleWorkflow.toVector.map(_ => ReviewArticle.definition) ++
       compileArticleWorkflow.toVector.map(_ => CompileArticle.definition) ++
-      proposeArticlesWorkflow.toVector.map(_ => ProposeArticles.definition),
+      proposeArticlesWorkflow.toVector.map(_ => ProposeArticles.definition) ++
+      hintWorkflow.toVector.map(_ => HintReading.definition),
     programs = currencyWorkflow.toVector ++ goalWorkflow.toVector ++ enrichWorkflow.toVector ++
       acquisitionWorkflow.toVector ++ inferFilterWorkflow.toVector ++ reviewArticleWorkflow.toVector ++
-      compileArticleWorkflow.toVector ++ proposeArticlesWorkflow.toVector,
+      compileArticleWorkflow.toVector ++ proposeArticlesWorkflow.toVector ++ hintWorkflow.toVector,
     objectives = Vector(ArticleObjectives(goals, ledgers, subjects))
   )
   lazy val agentTrees: TreeGenerator =

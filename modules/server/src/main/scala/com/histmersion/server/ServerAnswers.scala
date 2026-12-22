@@ -24,6 +24,8 @@ import domain.automation.agents.{
 }
 import domain.automation.approvals.{ApprovalControllers, ApprovalService}
 import domain.automation.goals.{GoalControllers, GoalRecordService, GoalService}
+import domain.automation.managers.{Cron, Manager, ManagerAnswers, ManagerService}
+import domain.automation.managers.hints.{HintBook, HintEffect, HintRecorder}
 import domain.automation.models.{
   Admissions,
   Misread,
@@ -240,8 +242,14 @@ final class ServerAnswers extends Answers:
         WireProblem.Case("Disconnected"),
         WireProblem.Text("the incoming request disconnected")
       )
-    case refused: Maintenance.Refused => ServerAnswers.maintenance(refused)
-    case Permit.Refused.Busy          =>
+    case refused: Maintenance.Refused    => ServerAnswers.maintenance(refused)
+    case refused: ManagerService.Refused => ManagerAnswers.manager(refused)
+    case refused: Manager.Config.Refused => ManagerAnswers.settings(refused)
+    case refused: Cron.Refused           => ManagerAnswers.cron(refused)
+    case refused: HintEffect.Refused     => ManagerAnswers.hint(refused)
+    case refused: HintBook.Refused       => ManagerAnswers.book(refused)
+    case refused: HintRecorder.Refused   => ManagerAnswers.recorder(refused)
+    case Permit.Refused.Busy             =>
       ServerAnswers.entry(
         WireProblem.Group("maintenance"),
         WireProblem.Case("Busy"),

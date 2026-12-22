@@ -57,6 +57,9 @@ trait ManagerService:
 
   def hinted(hint: Manager.Hint.Written)(using Creator): Either[Problems, Manager.Hint]
   def retired(id: Manager.Hint.Id): Either[Problems, Manager.Hint]
+  def hint(id: Manager.Hint.Id): Either[Problems, Manager.Hint]
+  def hints(manager: Manager.Id, listed: Manager.Hint.Listed): Either[Problems, Vector[Manager.Hint]]
+  def effected(id: Manager.Hint.Id, effect: Manager.Hint.Effect): Either[Problems, Manager.Hint]
   def live(manager: Manager.Id, item: Option[Manager.Item.Id]): Either[Problems, Vector[Manager.Hint]]
   def consumed(hints: Vector[Manager.Hint.Id], run: EntityId[RunJobs.Row]): Either[Problems, Vector[Manager.Hint.Id]]
 
@@ -109,6 +112,10 @@ object ManagerService:
         WriteTx
     ): Either[Problems, Manager.Hint]
     def hint(id: Manager.Hint.Id)(using ReadTx): Either[Problems, Option[Manager.Hint]]
+    def hints(manager: Manager.Id, listed: Manager.Hint.Listed)(using ReadTx): Either[Problems, Vector[Manager.Hint]]
+    def effected(id: Manager.Hint.Id, effect: Manager.Hint.Effect)(using
+        WriteTx
+    ): Either[Problems, Option[Manager.Hint]]
     def retired(id: Manager.Hint.Id, at: Manager.Time)(using WriteTx): Either[Problems, Option[Manager.Hint]]
     def live(manager: Manager.Id, item: Option[Manager.Item.Id])(using ReadTx): Either[Problems, Vector[Manager.Hint]]
     def used(hints: Vector[Manager.Hint.Id], run: EntityId[RunJobs.Row])(using
@@ -296,6 +303,17 @@ object ManagerService:
     def retired(id: Manager.Hint.Id): Either[Problems, Manager.Hint] = transactor.write {
       repository.retired(id, now).flatMap(_.fold(refused(Refused.MissingHint(id)))(Right(_)))
     }
+
+    def hint(id: Manager.Hint.Id): Either[Problems, Manager.Hint] =
+      transactor.read(repository.hint(id)).flatMap(_.fold(refused(Refused.MissingHint(id)))(Right(_)))
+
+    def hints(manager: Manager.Id, listed: Manager.Hint.Listed): Either[Problems, Vector[Manager.Hint]] =
+      transactor.read(present(manager).flatMap(_ => repository.hints(manager, listed)))
+
+    def effected(id: Manager.Hint.Id, effect: Manager.Hint.Effect): Either[Problems, Manager.Hint] =
+      transactor.write {
+        repository.effected(id, effect).flatMap(_.fold(refused(Refused.MissingHint(id)))(Right(_)))
+      }
 
     def live(manager: Manager.Id, item: Option[Manager.Item.Id]): Either[Problems, Vector[Manager.Hint]] =
       transactor.read(repository.live(manager, item))
@@ -538,6 +556,28 @@ object ManagerService:
         val gone = hint.modify(_.retired).using(_.orElse(Some(now)))
         val _ = state.updateAndGet(_.modify(_.hints).using(_.updated(id, gone)))
         Right(gone)
+      }
+    }
+
+    def hint(id: Manager.Hint.Id): Either[Problems, Manager.Hint] =
+      state.get().hints.get(id).fold(refused(Refused.MissingHint(id)))(Right(_))
+
+    def hints(manager: Manager.Id, listed: Manager.Hint.Listed): Either[Problems, Vector[Manager.Hint]] =
+      present(manager).map(_ =>
+        state
+          .get()
+          .hints
+          .values
+          .filter(hint => hint.manager == manager && (listed == Manager.Hint.Listed.Every || hint.retired.isEmpty))
+          .toVector
+          .sortBy(_.id)
+      )
+
+    def effected(id: Manager.Hint.Id, effect: Manager.Hint.Effect): Either[Problems, Manager.Hint] = state.atomically {
+      state.get().hints.get(id).fold(refused(Refused.MissingHint(id))) { hint =>
+        val written = hint.modify(_.effect).setTo(Some(effect))
+        val _ = state.updateAndGet(_.modify(_.hints).using(_.updated(id, written)))
+        Right(written)
       }
     }
 
