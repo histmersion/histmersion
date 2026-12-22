@@ -955,7 +955,7 @@
             "type": "string"
           },
           "targetType": {
-            "$ref": "#/components/schemas/Kind2"
+            "$ref": "#/components/schemas/Kind3"
           },
           "xywh": {
             "type": "string"
@@ -1257,7 +1257,7 @@
             "type": "string"
           },
           "kind": {
-            "$ref": "#/components/schemas/Kind4"
+            "$ref": "#/components/schemas/Kind5"
           },
           "title": {
             "type": "string"
@@ -2299,7 +2299,7 @@
             "type": "string"
           },
           "kind": {
-            "$ref": "#/components/schemas/Kind"
+            "$ref": "#/components/schemas/Kind1"
           },
           "src": {
             "type": "string"
@@ -3102,7 +3102,7 @@
             "type": "string"
           },
           "targetType": {
-            "$ref": "#/components/schemas/Kind2"
+            "$ref": "#/components/schemas/Kind3"
           },
           "via": {
             "$ref": "#/components/schemas/Via"
@@ -3157,7 +3157,7 @@
             "type": "string"
           },
           "kind": {
-            "$ref": "#/components/schemas/Kind5"
+            "$ref": "#/components/schemas/Kind"
           },
           "plugin": {
             "type": "string"
@@ -3866,6 +3866,17 @@
         "title": "Detail",
         "type": "object"
       },
+      "Dimension": {
+        "enum": [
+          "pipeline",
+          "origin",
+          "manager",
+          "model",
+          "provider"
+        ],
+        "title": "Dimension",
+        "type": "string"
+      },
       "Direction": {
         "enum": [
           "in",
@@ -4064,7 +4075,7 @@
             "type": "array"
           },
           "kind": {
-            "$ref": "#/components/schemas/Kind1"
+            "$ref": "#/components/schemas/Kind2"
           }
         },
         "required": [
@@ -4080,7 +4091,7 @@
             "type": "string"
           },
           "kind": {
-            "$ref": "#/components/schemas/Kind"
+            "$ref": "#/components/schemas/Kind1"
           },
           "to": {
             "type": "string"
@@ -8498,6 +8509,16 @@
       },
       "Kind": {
         "enum": [
+          "manual",
+          "automated",
+          "unattributed",
+          "unknown"
+        ],
+        "title": "Kind",
+        "type": "string"
+      },
+      "Kind1": {
+        "enum": [
           "references",
           "challenges",
           "refutes",
@@ -8514,7 +8535,7 @@
         "title": "Kind",
         "type": "string"
       },
-      "Kind1": {
+      "Kind2": {
         "enum": [
           "unplaced",
           "reason-for-cited",
@@ -8523,7 +8544,7 @@
         "title": "Kind",
         "type": "string"
       },
-      "Kind2": {
+      "Kind3": {
         "enum": [
           "place",
           "event",
@@ -8534,7 +8555,7 @@
         "title": "Kind",
         "type": "string"
       },
-      "Kind3": {
+      "Kind4": {
         "enum": [
           "source",
           "article",
@@ -8549,23 +8570,13 @@
         "title": "Kind",
         "type": "string"
       },
-      "Kind4": {
+      "Kind5": {
         "enum": [
           "article",
           "event",
           "event-edge",
           "event-participant",
           "job"
-        ],
-        "title": "Kind",
-        "type": "string"
-      },
-      "Kind5": {
-        "enum": [
-          "manual",
-          "automated",
-          "unattributed",
-          "unknown"
         ],
         "title": "Kind",
         "type": "string"
@@ -8832,7 +8843,7 @@
       "Link1": {
         "properties": {
           "kind": {
-            "$ref": "#/components/schemas/Kind"
+            "$ref": "#/components/schemas/Kind1"
           },
           "source": {
             "type": "string"
@@ -11280,7 +11291,7 @@
             "$ref": "#/components/schemas/Direction"
           },
           "kind": {
-            "$ref": "#/components/schemas/Kind"
+            "$ref": "#/components/schemas/Kind1"
           },
           "status": {
             "$ref": "#/components/schemas/Status1"
@@ -11722,7 +11733,7 @@
             "type": "string"
           },
           "kind": {
-            "$ref": "#/components/schemas/Kind"
+            "$ref": "#/components/schemas/Kind1"
           },
           "src": {
             "type": "string"
@@ -12132,7 +12143,7 @@
           },
           "kinds": {
             "items": {
-              "$ref": "#/components/schemas/Kind"
+              "$ref": "#/components/schemas/Kind1"
             },
             "type": "array"
           },
@@ -13992,6 +14003,25 @@
         "title": "QueuePatch",
         "type": "object"
       },
+      "QuotaGuardInfo": {
+        "properties": {
+          "rateLimits": {
+            "items": {
+              "$ref": "#/components/schemas/Window"
+            },
+            "type": "array"
+          },
+          "source": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "rateLimits"
+        ],
+        "title": "QuotaGuardInfo",
+        "type": "object"
+      },
       "QuotaInfo": {
         "properties": {
           "fallthrough": {
@@ -14028,7 +14058,7 @@
             "type": "string"
           },
           "kind": {
-            "$ref": "#/components/schemas/Kind3"
+            "$ref": "#/components/schemas/Kind4"
           },
           "openedAt": {
             "format": "date-time",
@@ -14060,7 +14090,7 @@
             "type": "string"
           },
           "kind": {
-            "$ref": "#/components/schemas/Kind3"
+            "$ref": "#/components/schemas/Kind4"
           },
           "title": {
             "type": "string"
@@ -14855,6 +14885,25 @@
         "title": "Replace",
         "type": "string"
       },
+      "Reply": {
+        "properties": {
+          "allow": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "resetsAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "allow"
+        ],
+        "title": "Reply",
+        "type": "object"
+      },
       "Report": {
         "properties": {
           "covers": {
@@ -15519,7 +15568,7 @@
             "$ref": "#/components/schemas/Direction"
           },
           "kind": {
-            "$ref": "#/components/schemas/Kind"
+            "$ref": "#/components/schemas/Kind1"
           },
           "otherCitekey": {
             "type": "string"
@@ -15686,7 +15735,7 @@
             "type": "string"
           },
           "kind": {
-            "$ref": "#/components/schemas/Kind3"
+            "$ref": "#/components/schemas/Kind4"
           },
           "periodEnd": {
             "format": "int64",
@@ -15751,6 +15800,566 @@
         ],
         "title": "Rule",
         "type": "string"
+      },
+      "RunContext": {
+        "properties": {
+          "acquireItem": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "budgetTokens": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "budgetUsd": {
+            "type": "number"
+          },
+          "citekey": {
+            "type": "string"
+          },
+          "goal": {
+            "type": "string"
+          },
+          "manager": {
+            "type": "string"
+          },
+          "managerItem": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "model": {
+            "type": "string"
+          },
+          "origin": {
+            "type": "string"
+          },
+          "parent": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "targetKind": {
+            "type": "string"
+          },
+          "version": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "title": "RunContext",
+        "type": "object"
+      },
+      "RunDetail": {
+        "properties": {
+          "run": {
+            "$ref": "#/components/schemas/RunInfo"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/RunStep"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "run",
+          "steps"
+        ],
+        "title": "RunDetail",
+        "type": "object"
+      },
+      "RunFacet": {
+        "properties": {
+          "dimension": {
+            "$ref": "#/components/schemas/Dimension"
+          },
+          "values": {
+            "items": {
+              "$ref": "#/components/schemas/RunFacetValue"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "dimension",
+          "values"
+        ],
+        "title": "RunFacet",
+        "type": "object"
+      },
+      "RunFacetValue": {
+        "properties": {
+          "count": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "count"
+        ],
+        "title": "RunFacetValue",
+        "type": "object"
+      },
+      "RunInfo": {
+        "properties": {
+          "context": {
+            "$ref": "#/components/schemas/RunContext"
+          },
+          "costUsd": {
+            "type": "number"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "creator": {
+            "$ref": "#/components/schemas/Creation1"
+          },
+          "dryRun": {
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "observed": {
+            "$ref": "#/components/schemas/RunObserved"
+          },
+          "params": {
+            "type": "string"
+          },
+          "pipeline": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "target": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "usage": {
+            "$ref": "#/components/schemas/ProbeUsage"
+          }
+        },
+        "required": [
+          "id",
+          "pipeline",
+          "target",
+          "status",
+          "params",
+          "dryRun",
+          "context",
+          "observed",
+          "usage",
+          "costUsd",
+          "creator",
+          "createdAt",
+          "updatedAt"
+        ],
+        "title": "RunInfo",
+        "type": "object"
+      },
+      "RunListQuery": {
+        "properties": {
+          "before": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "goal": {
+            "type": "string"
+          },
+          "limit": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "manager": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "model": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "origin": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "pipeline": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "provider": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "since": {
+            "type": "string"
+          },
+          "status": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "until": {
+            "type": "string"
+          },
+          "upTo": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "title": "RunListQuery",
+        "type": "object"
+      },
+      "RunListing": {
+        "properties": {
+          "page": {
+            "$ref": "#/components/schemas/RunPaging"
+          },
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/RunInfo"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "runs",
+          "page"
+        ],
+        "title": "RunListing",
+        "type": "object"
+      },
+      "RunMessage": {
+        "properties": {
+          "content": {
+            "type": "string"
+          },
+          "input": {
+            "type": "string"
+          },
+          "latency": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "n": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "result": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "tool": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "n",
+          "role"
+        ],
+        "title": "RunMessage",
+        "type": "object"
+      },
+      "RunObserved": {
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "heartbeat": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "progress": {
+            "type": "string"
+          },
+          "result": {
+            "type": "string"
+          },
+          "resumeAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "warnings"
+        ],
+        "title": "RunObserved",
+        "type": "object"
+      },
+      "RunPaging": {
+        "properties": {
+          "facets": {
+            "items": {
+              "$ref": "#/components/schemas/RunFacet"
+            },
+            "type": "array"
+          },
+          "next": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "states": {
+            "items": {
+              "$ref": "#/components/schemas/RunStateCount"
+            },
+            "type": "array"
+          },
+          "total": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "states",
+          "facets"
+        ],
+        "title": "RunPaging",
+        "type": "object"
+      },
+      "RunResume": {
+        "properties": {
+          "budgetTokens": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "budgetUsd": {
+            "type": "number"
+          }
+        },
+        "title": "RunResume",
+        "type": "object"
+      },
+      "RunStart": {
+        "properties": {
+          "acquireItem": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "budgetTokens": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "budgetUsd": {
+            "type": "number"
+          },
+          "createdBy": {
+            "$ref": "#/components/schemas/By"
+          },
+          "dryRun": {
+            "type": "boolean"
+          },
+          "goal": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "params": {
+            "type": "string"
+          },
+          "parent": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "pipeline": {
+            "type": "string"
+          },
+          "target": {
+            "type": "string"
+          },
+          "via": {
+            "$ref": "#/components/schemas/Via"
+          }
+        },
+        "required": [
+          "pipeline",
+          "target"
+        ],
+        "title": "RunStart",
+        "type": "object"
+      },
+      "RunStateCount": {
+        "properties": {
+          "count": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "count"
+        ],
+        "title": "RunStateCount",
+        "type": "object"
+      },
+      "RunStatusQuery": {
+        "properties": {
+          "compare": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "filter": {
+            "$ref": "#/components/schemas/RunListQuery"
+          },
+          "goal": {
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "pipeline": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "compare"
+        ],
+        "title": "RunStatusQuery",
+        "type": "object"
+      },
+      "RunStatusReply": {
+        "properties": {
+          "page": {
+            "$ref": "#/components/schemas/RunPaging"
+          },
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/RunDetail"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "runs"
+        ],
+        "title": "RunStatusReply",
+        "type": "object"
+      },
+      "RunStep": {
+        "properties": {
+          "actualModel": {
+            "type": "string"
+          },
+          "attempt": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "costUsd": {
+            "type": "number"
+          },
+          "error": {
+            "type": "string"
+          },
+          "errorEntries": {
+            "type": "string"
+          },
+          "finished": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "firstCallTokens": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "output": {
+            "type": "string"
+          },
+          "promptHash": {
+            "type": "string"
+          },
+          "seq": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "started": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "trace": {
+            "items": {
+              "$ref": "#/components/schemas/RunMessage"
+            },
+            "type": "array"
+          },
+          "turns": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "usage": {
+            "$ref": "#/components/schemas/ProbeUsage"
+          },
+          "wouldWrite": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "seq",
+          "name",
+          "status",
+          "output",
+          "attempt",
+          "kind",
+          "usage",
+          "costUsd",
+          "started",
+          "finished",
+          "trace"
+        ],
+        "title": "RunStep",
+        "type": "object"
       },
       "Runner": {
         "enum": [
@@ -16112,7 +16721,7 @@
             "type": "string"
           },
           "kind": {
-            "$ref": "#/components/schemas/Kind3"
+            "$ref": "#/components/schemas/Kind4"
           },
           "read": {
             "type": "boolean"
@@ -17580,7 +18189,7 @@
             "type": "string"
           },
           "kind": {
-            "$ref": "#/components/schemas/Kind3"
+            "$ref": "#/components/schemas/Kind4"
           },
           "lat": {
             "format": "double",
@@ -18703,6 +19312,26 @@
           "url"
         ],
         "title": "Wikirefs",
+        "type": "object"
+      },
+      "Window": {
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "percentUsed": {
+            "type": "number"
+          },
+          "resetsAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "percentUsed"
+        ],
+        "title": "Window",
         "type": "object"
       },
       "Work": {
@@ -20367,6 +20996,47 @@
         }
       }
     },
+    "/api/agents/compare": {
+      "get": {
+        "operationId": "getApiAgentsCompare",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "id",
+            "required": false,
+            "schema": {
+              "items": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunStatusReply"
+                }
+              }
+            },
+            "description": ""
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
     "/api/agents/doctor": {
       "get": {
         "operationId": "getApiAgentsDoctor",
@@ -20657,6 +21327,53 @@
         }
       }
     },
+    "/api/agents/quota/claude": {
+      "post": {
+        "operationId": "postApiAgentsQuotaClaude",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuotaGuardInfo"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reply"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Invalid value for: body"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
     "/api/agents/quota/fallthrough/{role}": {
       "put": {
         "operationId": "putApiAgentsQuotaFallthroughRole",
@@ -20809,6 +21526,512 @@
               }
             },
             "description": "Invalid value for: body"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
+    "/api/agents/run-status": {
+      "post": {
+        "operationId": "postApiAgentsRun-status",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RunStatusQuery"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunStatusReply"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Invalid value for: body"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
+    "/api/agents/runs": {
+      "get": {
+        "operationId": "getApiAgentsRuns",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pipeline",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "manager",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "goal",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "model",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "provider",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "origin",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "since",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "until",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "subject",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "upTo",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunListing"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Invalid value for: query parameter limit, Invalid value for: query parameter before, Invalid value for: query parameter upTo"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      },
+      "post": {
+        "operationId": "postApiAgentsRuns",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RunStart"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunInfo"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Invalid value for: body"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
+    "/api/agents/runs/{id}": {
+      "get": {
+        "operationId": "getApiAgentsRunsId",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunDetail"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Invalid value for: path parameter id"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
+    "/api/agents/runs/{id}/cancel": {
+      "post": {
+        "operationId": "postApiAgentsRunsIdCancel",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunInfo"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Invalid value for: path parameter id"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
+    "/api/agents/runs/{id}/pause": {
+      "post": {
+        "operationId": "postApiAgentsRunsIdPause",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunInfo"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Invalid value for: path parameter id"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
+    "/api/agents/runs/{id}/resume": {
+      "post": {
+        "operationId": "postApiAgentsRunsIdResume",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RunResume"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunInfo"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Invalid value for: path parameter id, Invalid value for: body"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
+    "/api/agents/runs/{id}/status": {
+      "get": {
+        "operationId": "getApiAgentsRunsIdStatus",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunInfo"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Invalid value for: path parameter id"
           },
           "default": {
             "content": {
@@ -22981,7 +24204,7 @@
             "name": "kind",
             "required": false,
             "schema": {
-              "$ref": "#/components/schemas/Kind3"
+              "$ref": "#/components/schemas/Kind4"
             }
           },
           {
@@ -28944,7 +30167,7 @@
             "required": false,
             "schema": {
               "items": {
-                "$ref": "#/components/schemas/Kind"
+                "$ref": "#/components/schemas/Kind1"
               },
               "type": "array"
             }
@@ -28997,7 +30220,7 @@
             "name": "kind",
             "required": false,
             "schema": {
-              "$ref": "#/components/schemas/Kind3"
+              "$ref": "#/components/schemas/Kind4"
             }
           },
           {
@@ -31368,7 +32591,7 @@
             "name": "kind",
             "required": false,
             "schema": {
-              "$ref": "#/components/schemas/Kind3"
+              "$ref": "#/components/schemas/Kind4"
             }
           },
           {
@@ -31530,7 +32753,7 @@
             "name": "kind",
             "required": false,
             "schema": {
-              "$ref": "#/components/schemas/Kind3"
+              "$ref": "#/components/schemas/Kind4"
             }
           },
           {
