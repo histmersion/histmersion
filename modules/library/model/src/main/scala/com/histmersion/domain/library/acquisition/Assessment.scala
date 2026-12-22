@@ -1,11 +1,16 @@
 package com.histmersion
 package domain.library.acquisition
 
+import domain.kernel.creator.Creator
+import domain.kernel.grant.Granted
+import domain.kernel.problem.Problems
 import domain.kernel.time.Year
 import domain.library.Citekey
-import domain.library.sources.Source
+import domain.library.sources.{Source, SourceService}
 import kernel.Newtype
+import util.nonempty.NonEmptyVector
 
+import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
 
 import java.time.{Clock, Instant, LocalDate}
@@ -174,3 +179,66 @@ object Assessment:
       then Right(target)
       else Left(current)
     )
+
+  trait Publication:
+    def settle(report: Assessment, mode: Discovery.Mode, force: Force, creator: Creator)(using
+        Granted.LibraryWrite
+    ): Either[Problems, Assessment]
+
+  object Publication:
+    def apply(sources: SourceService, assessments: AssessmentService): Publication =
+      Implementation(sources, assessments)
+
+    final private class Implementation(sources: SourceService, assessments: AssessmentService) extends Publication:
+      def settle(report: Assessment, mode: Discovery.Mode, force: Force, creator: Creator)(using
+          Granted.LibraryWrite
+      ): Either[Problems, Assessment] =
+        for
+          current <- report.citekey.fold[Either[Problems, Option[Source]]](Right(None))(key =>
+            sources.get(key).map(Some(_))
+          )
+          _ <- current match
+            case Some(source)
+                if !source.doi
+                  .flatMap(_.present)
+                  .flatMap(doi => Work.Doi.parsed(Work.Written.lift.carried(doi)))
+                  .contains(report.doi) =>
+              Left(NonEmptyVector.one(Discovery.Problem.Changed(source.citekey)))
+            case Some(_) | None => Right(())
+          checked <- current.fold[Either[Problems, Option[Checked]]](Right(None))(source =>
+            assessments
+              .record(
+                Record(
+                  source.citekey,
+                  report.verdict,
+                  report.notices,
+                  report.updates,
+                  report.citedBy,
+                  report.influential
+                ),
+                creator
+              )
+              .map(Some(_))
+          )
+          decided = current
+            .filter(_ => mode == Discovery.Mode.Apply)
+            .flatMap(source => decision(report.verdict, source.status, force).map(source -> _))
+          applied <- decided match
+            case Some((source, Right(status))) =>
+              sources
+                .patch(
+                  source.citekey,
+                  Discovery.statusPatch(status).modify(_.expected).setTo(Some(source.updated)),
+                  creator
+                )
+                .map(_ => Some(status))
+            case Some((_, Left(_))) | None => Right(None)
+        yield report
+          .modify(_.citekey)
+          .setTo(current.map(_.citekey))
+          .modify(_.checked)
+          .setTo(checked)
+          .modify(_.applied)
+          .setTo(applied)
+          .modify(_.kept)
+          .setTo(decided.flatMap((_, result) => result.left.toOption))

@@ -1,10 +1,12 @@
-package com.histmersion.domain.library.acquisition
+package com.histmersion
+package domain.library.acquisition
 
-import com.histmersion.api.kernel.problem.Problem as WireProblem
-import com.histmersion.api.library.acquisition.Discovered
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.kernel.Newtype
-import com.histmersion.kernel.boundary.text.Show.shown
+import api.kernel.problem.Problem as WireProblem
+import api.library.acquisition.Discovered
+import domain.kernel.problem.Problems
+import kernel.Newtype
+import kernel.boundary.text.Show.shown
+
 import io.github.iltotore.iron.constraint.any.Pure
 
 object DiscoveryWording:
@@ -34,6 +36,11 @@ object DiscoveryWording:
       entry(WireProblem.Case("QueryGiven"), Line.of("the query is empty — give the words to find"))
     case Discovery.Problem.NoArticle(url) =>
       entry(WireProblem.Case("NoArticle"), Line.of(s"'${text(url)}' names no Wikipedia article"))
+    case Discovery.Problem.Changed(citekey) =>
+      entry(
+        WireProblem.Case("Changed"),
+        Line.of(s"source '${citekey.shown}' changed while its upstream assessment was read")
+      )
 
   def scholarly(problem: Scholarly.Problem): WireProblem = problem match
     case Scholarly.Problem.Answered(_, _, _, _) => entry(WireProblem.Case("Http"), said(problem))

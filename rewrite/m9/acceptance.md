@@ -3081,3 +3081,18 @@ waiting and completed non-dry runs prevent another automatic enrichment. Summary
 blank notes, every run state and dry mode. Its first test compilation correctly required the two same-typed
 switch arguments to be named (`E-ARG`); the fixtures now name them. This is pure policy evidence only: the
 ingest hook, run/manager dispatch and all AutoEnrichRunSuite replays remain to be implemented and registered.
+
+### 16.3 Read-only assessments and owner publication
+
+Discovery.checked reads the mirror and scholarly facts without recording an assessment or patching a source.
+Assessment.Publication settles those facts through the existing assessment and source owner services, without
+retaining the scholarly capability. It rereads the source before choosing a status, refuses a changed DOI before
+recording, and uses the current source revision for the patch. Discovery.assess continues to compose both phases
+for the human operation. The new conflict is rendered by DiscoveryWording.
+
+AssessmentServiceContract now receives both real owner services and their shared transactor. All **12 cases on
+the two twins** passed, including six new cases: no writes during the read and no second upstream call during
+publication; current-status/retraction/changed-DOI precedence; and rollback of assessment and status with the
+outer publication. The existing **2 DiscoveryReplaySuite cases** also passed, comparing discovery.txt and its
+upstream-request trace without updating the answer. These are owner-port prerequisites, not currency-check
+workflow replay credit. No schema, architecture edge or enforcement rule changed.
