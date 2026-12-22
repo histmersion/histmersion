@@ -133,6 +133,13 @@ final class PlacesControllersSuite extends FunSuite:
     assertEquals(found.map(_.map(hit => hit.id.shown)), Right(Vector("zz_hill", "zz_land")))
     assertEquals(found.map(_.head.findings.shown), Right("1"))
 
+  test("search narrows by the asked text and the asked year"):
+    given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
+    def found(query: Option[PlacesOperations.Query], asOf: Option[WireYear]) =
+      controllers.search(query, asOf, None).map(_.map(hit => hit.id.shown))
+    assertEquals(found(query = Some(PlacesOperations.Query("Zzhill")), asOf = None), Right(Vector("zz_hill")))
+    assertEquals(found(query = None, asOf = Some(WireYear(-1100L))), Right(Vector("zz_land")))
+
   test("geo refuses an unknown pick with UnknownPick, listing the known ones"):
     given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
     val refused = controllers.geo(
