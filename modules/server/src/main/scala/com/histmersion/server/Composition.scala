@@ -370,7 +370,7 @@ import domain.research.articles.review.{LedgerService, ReviewService}
 import domain.research.articles.stored.Yaml
 import domain.research.data.ResearchFigures
 import domain.research.data.{NoteMirror, ResearchData}
-import domain.research.workflows.{InferFilter, ReviewArticle}
+import domain.research.workflows.{ArticleObjectives, InferFilter, ReviewArticle}
 import kernel.Newtype
 import kernel.boundary.markdown.MarkdownHtml
 import kernel.boundary.text.Show.shown
@@ -1812,7 +1812,8 @@ final class Composition(
       inferFilterWorkflow.toVector.map(_ => InferFilter.definition) ++
       reviewArticleWorkflow.toVector.map(_ => ReviewArticle.definition),
     programs = currencyWorkflow.toVector ++ goalWorkflow.toVector ++ enrichWorkflow.toVector ++
-      acquisitionWorkflow.toVector ++ inferFilterWorkflow.toVector ++ reviewArticleWorkflow.toVector
+      acquisitionWorkflow.toVector ++ inferFilterWorkflow.toVector ++ reviewArticleWorkflow.toVector,
+    objectives = Vector(ArticleObjectives(goals, ledgers, subjects))
   )
   lazy val agentTrees: TreeGenerator =
     BundledTrees(agentGeneration, agentHomes, agentRegistry.offered, clock, promptSource)

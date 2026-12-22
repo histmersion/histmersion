@@ -24,7 +24,7 @@ import hearth.kindlings.optics.syntax.*
 
 import java.util.Random
 
-final class InMemoryCurrencyWorkflowSuite extends CurrencyWorkflowContract:
+final class InMemoryCurrencyWorkflowSuite extends CurrencyWorkflowContract, ArticleObjectivesContract:
   protected def withWorld[A](use: CurrencyWorkflowContract.World => A): A =
     val memory = SharedMemory()
     val clock = LeaseServiceContract.moving
