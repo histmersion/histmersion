@@ -9,6 +9,7 @@ import domain.automation.agents.{
   Engine,
   JsonCheckpoint,
   Lease,
+  OutputComparison,
   RunModels,
   RunOptionsParser,
   RunPrograms,
@@ -64,6 +65,7 @@ import domain.research.workflows.{
   FilterInferrer,
   ResearchStorage,
   ReviewArticle,
+  ReviewComparison,
   ReviewedArticles,
   ReviewFixer,
   ReviewPanel,
@@ -178,6 +180,52 @@ trait ReviewWorkflowContract extends FunSuite:
       assert(rig.names(run).contains("rules-check-2"))
       val written = value(world.storage.journal.attempts(run.row.id)).filter(_.checkpoint.name.shown == "patch-1")
       assert(written.exists(_.wouldWrite.nonEmpty))
+    }
+
+  test("compare: two review runs side by side — verdicts, findings per reviewer and kind, the majors they share"):
+    withWorld { world =>
+      seed(world)
+      val rig = Rig(
+        world,
+        Scripted(
+          rules = Vector(major, major.replace("not defined", "not defined at all")),
+          cold = Vector(read),
+          skeptic = Vector(minor, skepticPass)
+        ),
+        Final.Never
+      )
+      val (first, done) = rig.started(Fixing.Off, RunJobs.Dry.Yes)
+      val (second, again) = rig.started(Fixing.Off, RunJobs.Dry.Yes)
+      assertEquals((done.state, again.state), (RunState.Done, RunState.Done))
+      val compared = ReviewComparison(ResearchStorage.reviewArticle).compare(
+        Vector(
+          OutputComparison
+            .Run(first.row.id, OutputComparison.Label("first"), value(world.storage.journal.attempts(first.row.id))),
+          OutputComparison
+            .Run(second.row.id, OutputComparison.Label("second"), value(world.storage.journal.attempts(second.row.id)))
+        )
+      )
+      assertEquals(
+        compared.rows.map(row => row.label.shown -> row.cells.map(_.shown)),
+        Vector(
+          "verdict (last round)" -> Vector("MAJOR", "MAJOR"),
+          "rounds" -> Vector("1", "1"),
+          "rules (round 1)" -> Vector("MAJOR · 1 major, 0 minor", "MAJOR · 1 major, 0 minor"),
+          "cold-reader (round 1)" -> Vector("PASS · 0 major, 0 minor", "PASS · 0 major, 0 minor"),
+          "skeptic (round 1)" -> Vector("MINOR · 0 major, 1 minor", "PASS · 0 major, 0 minor"),
+          "mechanical (round 1)" -> Vector("0 major, 0 minor", "0 major, 0 minor"),
+          "kind: date (round 1)" -> Vector("1", "0"),
+          "kind: term (round 1)" -> Vector("1", "1")
+        )
+      )
+      assertEquals(
+        compared.sections.map(section => section.lines.map(_.shown)),
+        Vector(
+          Vector("first × second: 1 shared of 1 and 1 (R1 ↔ R1)"),
+          Vector("R1 major (Intro): tin is not defined"),
+          Vector("R1 major (Intro): tin is not defined at all")
+        )
+      )
     }
 
   test("a master review run stopped after merge-1 continues from proposals-1 with no model call"):

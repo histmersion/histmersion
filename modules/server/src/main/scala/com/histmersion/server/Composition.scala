@@ -1264,7 +1264,8 @@ final class Composition(
             ,
             agentStateLimits,
             reading,
-            clock
+            clock,
+            ResearchWorkflowsWiring.comparisons
           )
         )
       case _ => None
