@@ -247,7 +247,6 @@ modules/server/src/test/resources/gazetteer/tgn-fixture.ndjson.gz	resource-revie
 modules/server/src/test/resources/ingest/converter.pdf	resource-review	needs a law	not certified; audit the cases before removal
 modules/server/src/test/resources/ingest/ledger.pdf	resource-review	needs a law	not certified; audit the cases before removal
 modules/server/src/test/resources/ingest/zq-upload.pdf	resource-review	needs a law	not certified; audit the cases before removal
-modules/server/src/test/resources/oracle/acquisition/acquire.txt	oracle-file	needs a law	not certified; audit the cases before removal
 modules/server/src/test/resources/oracle/acquisition/collections.txt	oracle-file	needs a law	not certified; audit the cases before removal
 modules/server/src/test/resources/oracle/acquisition/discovery.txt	oracle-file	needs a law	not certified; audit the cases before removal
 modules/server/src/test/resources/oracle/alias-tables.txt	oracle-file	needs a law	not certified; audit the cases before removal
@@ -1443,7 +1442,6 @@ modules/server/src/test/resources/periods/periodo-seed.json	resource-review	need
 modules/server/src/test/resources/periods/periodo_dump.json	resource-review	needs a law	not certified; audit the cases before removal
 modules/server/src/test/resources/postgres-fixture.conf	resource-review	needs a law	not certified; audit the cases before removal
 modules/server/src/test/resources/traffic/ai.txt	oracle-file	needs a law	not certified; audit the cases before removal
-modules/server/src/test/scala/com/histmersion/server/AcquireOracleReplaySuite.scala	replay-suite	needs a law	not certified; audit the cases before removal
 modules/server/src/test/scala/com/histmersion/server/AcquireReplayFixture.scala	replay-support	needs a law	not certified; audit the cases before removal
 modules/server/src/test/scala/com/histmersion/server/AcquireWorkflowSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
 modules/server/src/test/scala/com/histmersion/server/AgentGatewayToolsSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
