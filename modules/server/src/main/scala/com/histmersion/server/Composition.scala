@@ -268,6 +268,7 @@ import domain.research.articles.{
   ArticlesHandlers,
   AuditControllers,
   AuditService,
+  Coverage,
   CoverageControllers,
   CoverageService,
   DeleteControllers,
@@ -821,7 +822,12 @@ final class Composition(
   lazy val articlesControllers: ArticlesControllers = ArticlesControllers(articles, sources)
   lazy val coverage: CoverageService =
     CoverageService(CoverageService.Site(articles, sources, search, citations, research.coverageSources))
-  lazy val coverageControllers: CoverageControllers = CoverageControllers(articles, coverage)
+  lazy val coverageControllers: CoverageControllers = CoverageControllers(articles, coverage, coverageNearby)
+  private lazy val coverageNearby: Coverage.Nearby =
+    val controllers = eventControllers
+    new Coverage.Nearby:
+      def events(asked: Event.Lead.Nearby.Asked): Either[Problems, Vector[Event.Lead.Nearby]] =
+        controllers.current.nearby(asked)
   lazy val articleFormatting: FormattingService =
     FormattingService(FormattingService.Site(articles, sources, MarkdownParser.tables, clock))
   lazy val articleFormattingControllers: FormattingControllers =

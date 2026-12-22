@@ -963,6 +963,67 @@ abstract class EventServiceContract extends FunSuite:
       assertEquals(inherited.findings.map(value => Event.FindingRef.Id.rawOf(value.id)), Vector("inherited"))
     }
 
+  private def nearbySettings(km: Double, vei: Int): Event.Lead.Nearby.Settings = Event.Lead.Nearby.Settings(
+    km = EventService.Tolerance.Km.lifted(km),
+    largeVei = Event.CatalogueRef.Vei.lifted(vei),
+    largeMagnitude = Event.CatalogueRef.Magnitude(7.0),
+    limit = EventService.Limit(15)
+  )
+
+  private def nearbyAsked(
+      period: Option[Event.Lead.Nearby.Period],
+      text: Event.Lead.Nearby.Text
+  ): Event.Lead.Nearby.Asked =
+    Event.Lead.Nearby.Asked(citekeys = Vector(Event.Citekey("zzvolc2004_ash")), period = period, text = text)
+
+  private def counted(found: Either[Problems, Vector[Event.Lead.Nearby]]): Either[Problems, Vector[(String, Int)]] =
+    found.map(_.map(lead => (Event.Id.rawOf(lead.eventId), Event.Lead.FindingsNear.rawOf(lead.findingsNear))))
+
+  test("an article's leads are large catalogue events near its sources' bounded findings, counted within the radius"):
+    withFindings { events =>
+      val unnamed = Event.Lead.Nearby.Text("A body about something else entirely.")
+      val leads = events.nearby(nearbyAsked(None, unnamed), nearbySettings(km = 300.0, vei = 5))
+      assertEquals(counted(leads), Right(Vector("gvp_13879" -> 6)))
+      val lead = leads.toOption.flatMap(_.headOption).getOrElse(fail("no lead"))
+      assertEquals(lead.size.map(Event.Geo.Size.rawOf), Some("VEI 7"))
+      assertEquals(Event.CatalogueInfo.Title.rawOf(lead.provider), "Smithsonian Global Volcanism Program")
+      assertEquals(Event.Lead.Years.rawOf(lead.years), "1624 BCE–1596 BCE")
+      assertEquals(
+        counted(events.nearby(nearbyAsked(None, unnamed), nearbySettings(km = 150.0, vei = 5))),
+        Right(Vector("gvp_13879" -> 5))
+      )
+      val window = Event.Lead.Nearby.Period(start = Year(-1650L), end = Year(-1590L))
+      assertEquals(
+        counted(events.nearby(nearbyAsked(Some(window), unnamed), nearbySettings(km = 300.0, vei = 5))),
+        Right(Vector("gvp_13879" -> 4))
+      )
+    }
+
+  test("an article's leads leave out small events, other periods, other sources and the events its text names"):
+    withFindings { events =>
+      val unnamed = Event.Lead.Nearby.Text("A body about something else entirely.")
+      assertEquals(
+        counted(events.nearby(nearbyAsked(None, unnamed), nearbySettings(km = 300.0, vei = 8))),
+        Right(Vector.empty)
+      )
+      val later = Event.Lead.Nearby.Period(start = Year(-1000L), end = Year(-900L))
+      assertEquals(
+        counted(events.nearby(nearbyAsked(Some(later), unnamed), nearbySettings(km = 300.0, vei = 5))),
+        Right(Vector.empty)
+      )
+      val elsewhere = nearbyAsked(None, unnamed).modify(_.citekeys).setTo(Vector(Event.Citekey("zznone1900_x")))
+      assertEquals(counted(events.nearby(elsewhere, nearbySettings(km = 300.0, vei = 5))), Right(Vector.empty))
+      assertEquals(
+        counted(events.nearby(elsewhere.modify(_.citekeys).setTo(Vector.empty), nearbySettings(km = 300.0, vei = 5))),
+        Right(Vector.empty)
+      )
+      val named = Event.Lead.Nearby.Text("The ERUPTION OF SANTORINI buried the town.")
+      assertEquals(
+        counted(events.nearby(nearbyAsked(None, named), nearbySettings(km = 300.0, vei = 5))),
+        Right(Vector.empty)
+      )
+    }
+
   test("corrections default to the unagreed and can be picked by status"):
     withSeeded { events =>
       given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)

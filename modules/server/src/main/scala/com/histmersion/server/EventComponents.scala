@@ -46,10 +46,19 @@ final case class EventComponents(
       mapLimit = EventsControllers.Limits.MapLimit.lift.carried(map.mapLimit),
       outlineTolerance = EventsControllers.Limits.OutlineTolerance.lift.carried(map.outlineToleranceDeg),
       leadsKm = EventsControllers.Limits.LeadsKm.lift.carried(settings.leads.km),
-      leadsYears = EventsControllers.Limits.LeadsYears.lift.carried(settings.leads.years)
+      leadsYears = EventsControllers.Limits.LeadsYears.lift.carried(settings.leads.years),
+      nearby = EventComponents.nearby(settings)
     )
 
 object EventComponents:
+  def nearby(settings: EventsConfig): Event.Lead.Nearby.Settings =
+    Event.Lead.Nearby.Settings(
+      km = EventService.Tolerance.Km.lift.carried(settings.leads.articleKm),
+      largeVei = Event.CatalogueRef.Vei.lift.carried(settings.leads.largeVei),
+      largeMagnitude = Event.CatalogueRef.Magnitude.lift.carried(settings.leads.largeMagnitude),
+      limit = EventService.Limit.lift.carried(settings.leads.articleLimit)
+    )
+
   def live(
       graph: Graph[Layers, Http^{}]
   )(service: EventsConfig -> EventService)(using outbound: Http^): Either[Problems, Live[EventComponents]] =

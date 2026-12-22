@@ -1121,6 +1121,91 @@ object Event:
         private[catalogue] def lifted(raw: String): Query = carry(raw)
         private[catalogue] def rawOf(value: Query): String = unwrap(value)
 
+    final case class Nearby(
+        eventId: Event.Id,
+        label: Event.Label,
+        kind: Event.Kind,
+        names: Vector[Event.Names],
+        years: Years,
+        size: Option[Event.Geo.Size],
+        findingsNear: FindingsNear,
+        provider: CatalogueInfo.Title
+    )
+
+    object Nearby:
+      final case class Asked(citekeys: Vector[Event.Citekey], period: Option[Period], text: Text)
+
+      final case class Period(start: Year, end: Year)
+
+      object Period:
+        private[events] def overlaps(period: Option[Period], first: Year, last: Year): Boolean =
+          period.forall(asked => first.rawValue <= asked.end.rawValue && last.rawValue >= asked.start.rawValue)
+
+      type Text = Text.T
+      object Text extends Newtype[String, Pure]:
+        private[events] def rawOf(value: Text): String = unwrap(value)
+
+      final case class Settings(
+          km: EventService.Tolerance.Km,
+          largeVei: CatalogueRef.Vei,
+          largeMagnitude: CatalogueRef.Magnitude,
+          limit: EventService.Limit
+      )
+
+      private[events] def large(
+          kind: Event.Kind,
+          vei: Option[CatalogueRef.Vei],
+          magnitude: Option[CatalogueRef.Magnitude],
+          settings: Settings
+      ): Boolean =
+        Event.Kind.rawOf(kind) == "war" ||
+          vei.exists(value => CatalogueRef.Vei.rawOf(value) >= CatalogueRef.Vei.rawOf(settings.largeVei)) ||
+          magnitude.exists(value =>
+            CatalogueRef.Magnitude.rawOf(value) >= CatalogueRef.Magnitude.rawOf(settings.largeMagnitude)
+          )
+
+      private[events] def candidates(settings: Settings): Int = EventService.Limit.rawOf(settings.limit).max(0) * 3
+
+      final private[events] case class Found(
+          id: Event.Id,
+          label: Event.Label,
+          kind: Event.Kind,
+          names: Vector[Event.Names],
+          timeSpan: Event.TimeSpan,
+          vei: Option[CatalogueRef.Vei],
+          magnitude: Option[CatalogueRef.Magnitude],
+          near: FindingsNear,
+          provider: Event.Catalogue
+      )
+
+      private[events] def of(found: Found, catalogues: Vector[CatalogueInfo]): Nearby =
+        Nearby(
+          eventId = found.id,
+          label = found.label,
+          kind = EventTaxonomy.canonical(found.kind),
+          names = found.names,
+          years = EventLeads.years(found.timeSpan),
+          size =
+            EventLeads.size(found.vei.map(CatalogueRef.Vei.rawOf), found.magnitude.map(CatalogueRef.Magnitude.rawOf)),
+          findingsNear = found.near,
+          provider = catalogues
+            .find(info => CatalogueInfo.Id.rawOf(info.id) == Event.Catalogue.rawOf(found.provider))
+            .fold(CatalogueInfo.Title.lifted(Event.Catalogue.rawOf(found.provider)))(_.title)
+        )
+
+      def chosen(found: Vector[Nearby], text: Text, settings: Settings): Vector[Nearby] =
+        val written = Text.rawOf(text).toLowerCase(Locale.ROOT)
+        def named(lead: Nearby): Boolean =
+          (Event.Label.rawOf(lead.label) +: lead.names.map(Event.Names.rawOf))
+            .map(_.trim.toLowerCase(Locale.ROOT))
+            .filter(_.length >= 4)
+            .exists(written.contains)
+        found
+          .sortBy(lead => (-FindingsNear.rawOf(lead.findingsNear), Event.Id.rawOf(lead.eventId)))
+          .take(candidates(settings))
+          .filterNot(named)
+          .take(EventService.Limit.rawOf(settings.limit).max(0))
+
     final case class Page(total: Page.Total, leads: Vector[Lead])
 
     object Page:

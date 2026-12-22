@@ -7,6 +7,7 @@ import domain.catalogue.events.stored.{
   EventDatingRow,
   EventGeoRow,
   EventLeadRow,
+  EventNearbyRow,
   EventRow
 }
 import domain.catalogue.evidence.Attestation
@@ -661,6 +662,66 @@ final class PostgresEventRepository(
     yield
       val facts = rows.map(leadFacts(_, km, years))
       Event.Lead.Page(Event.Lead.Page.Total.counted(total), facts.flatMap(EventLeads.of))
+
+  def nearby(asked: Event.Lead.Nearby.Asked, settings: Event.Lead.Nearby.Settings)(using
+      ReadTx
+  ): Either[Problems, Vector[Event.Lead.Nearby]] =
+    val meters = EventService.Tolerance.Km.rawOf(settings.km) * 1000.0
+    val vei = Event.CatalogueRef.Vei.rawOf(settings.largeVei)
+    val magnitude = Event.CatalogueRef.Magnitude.rawOf(settings.largeMagnitude)
+    val candidates = Event.Lead.Nearby.candidates(settings)
+    val window = asked.period.fold(sql"'(,)'::int8range")(period =>
+      sql"int8range(${period.start.rawValue}, ${period.end.rawValue}, '[]')"
+    )
+    for
+      rows <- nearbyRows(
+        asked = asked,
+        window = window,
+        meters = meters,
+        vei = vei,
+        magnitude = magnitude,
+        candidates = candidates
+      )
+      names <-
+        if rows.isEmpty then Right(Vector.empty)
+        else
+          sql"""SELECT e.id, n.word FROM events e, unnest(e.names) WITH ORDINALITY AS n(word, ord)
+                WHERE e.id = ANY(${rows.map(_.id)}::text[]) ORDER BY e.id, n.ord"""
+            .query[(Event.Id, Event.Names)]
+            .rows
+    yield rows.map(row =>
+      Event.Lead.Nearby.of(row.found(names.collect { case (id, name) if id == row.id => name }), catalogues)
+    )
+
+  private def nearbyRows(
+      asked: Event.Lead.Nearby.Asked,
+      window: Frag,
+      meters: Double,
+      vei: Int,
+      magnitude: Double,
+      candidates: Int
+  )(using ReadTx): Either[Problems, Vector[EventNearbyRow]] =
+    sql"""WITH fs AS (
+            SELECT f.geom FROM findings f
+            WHERE f.citekey = ANY(${asked.citekeys}::text[]) AND f.geom IS NOT NULL
+              AND NOT lower_inf(f.period) AND NOT upper_inf(f.period)
+              AND f.period && $window)
+          SELECT e.id, e.label, e.kind, e.not_before, e.begin_by, e.end_from, e.not_after,
+                 (SELECT max(c.vei) FROM event_catalogue c WHERE c.event_id = e.id),
+                 (SELECT max(c.magnitude) FROM event_catalogue c WHERE c.event_id = e.id),
+                 (SELECT count(*)::int FROM fs WHERE ST_DWithin(fs.geom::geography, a.pt::geography, $meters)),
+                 e.catalogue
+          FROM events e LEFT JOIN places ep ON ep.id = e.place_id
+          CROSS JOIN LATERAL (SELECT $anchorSql AS pt) a
+          WHERE e.catalogue IS NOT NULL AND a.pt IS NOT NULL AND e.outer_span IS NOT NULL
+            AND e.outer_span && $window
+            AND (e.kind = 'war' OR EXISTS (SELECT 1 FROM event_catalogue c WHERE c.event_id = e.id
+                   AND (c.vei >= $vei OR c.magnitude >= $magnitude)))
+            AND EXISTS (SELECT 1 FROM fs WHERE ST_DWithin(fs.geom::geography, a.pt::geography, $meters))
+          ORDER BY 10 DESC, e.id LIMIT ${candidates.max(1)}"""
+      .query[EventNearbyRow.Tuple]
+      .rows
+      .map(_.map(EventNearbyRow.fromTuple))
 
   private def leadOf(id: Event.Id)(using ReadTx): Either[Problems, Option[Event.Lead]] =
     leadRows(

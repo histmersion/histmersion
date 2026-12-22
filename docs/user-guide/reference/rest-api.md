@@ -319,6 +319,15 @@ is 404 (`article`, `Missing`). `parts` (`body`, `summary`, `coverage`, `cited`, 
 comma-separated) selects the sections of the Markdown answer, in the article's order; a part it does
 not know is left out.
 
+`GET /api/articles/{slug}/coverage` (`article_coverage`) answers `eventLeads`: catalogue events the
+article's period and region hold that its body never names. A lead is a catalogue event (with an own
+or a place's point) overlapping the filter's period, large enough (`events.leads.large-vei`,
+`large-magnitude`, or a war), within `events.leads.article-km` of a bounded, dated finding of a
+source the coverage names (cited, not used or cited outside the filter); the count of such findings
+ranks them. The first three times `events.leads.article-limit` are considered, those whose label or
+another name of four letters or more the body contains are dropped, and at most `article-limit` are
+answered — a lead, not evidence.
+
 On `next`, `POST /api/articles/{slug}/rename` with `{"to": "<new slug>"}` (CLI `article rename
 <slug> --body '{"to":"…"}'`, MCP `rename_article`) requires `research.write` and gives an article a new
 slug: its versions, links, critique reasons, review ledger and old slugs move with it, every

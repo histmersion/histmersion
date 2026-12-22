@@ -5,6 +5,7 @@ import config.library.LibraryConfig
 import config.settings.Layers
 import domain.automation.goals.{GoalService, PostgresGoalRepository}
 import domain.automation.worklists.{PostgresQueueRepository, QueueService}
+import domain.catalogue.events.EventService
 import domain.catalogue.gazetteer.{
   FindingCheckService,
   Gazetteer,
@@ -77,7 +78,12 @@ object LibraryOracleServer:
   enum Places derives CanEqual:
     case InMemory, Stored
 
-  def served[A](database: Database, places: Places, corpus: Option[Root] = None)(use: (SyncBackend, Int) -> A): A =
+  def served[A](
+      database: Database,
+      places: Places,
+      corpus: Option[Root] = None,
+      events: Option[EventService] = None
+  )(use: (SyncBackend, Int) -> A): A =
     val library = settings
     val sources = stored(database)
     val citations = CitationService(
@@ -97,13 +103,15 @@ object LibraryOracleServer:
     )
     val loopback = Access.Written("127.0.0.0/8").network.getOrElse(Assertions.fail("no network"))
     database.queryAccess { reader =>
-      val composition = TestComposition(
+      val wired = TestComposition(
         bundled,
         Vector(loopback),
         TestComposition.owner,
         articles = ArticleService(database.transactor, PostgresArticleRepository())
       )
+      val composition = wired
         .serving(
+          events = events.getOrElse(TestComposition.events(wired.catalogue)),
           sources = sources,
           findings = findings,
           citations = citations,

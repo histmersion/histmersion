@@ -1,6 +1,7 @@
 package com.histmersion
 package domain.research.articles
 
+import domain.catalogue.events.Event
 import domain.kernel.paging.Paging
 import domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
 import domain.library.Citekey
@@ -49,6 +50,25 @@ object Coverage:
   object Drift:
     enum Kind derives CanEqual:
       case Unplaced, ReasonForCited, ReasonOutside
+
+  trait Nearby:
+    def events(asked: Event.Lead.Nearby.Asked): Either[Problems, Vector[Event.Lead.Nearby]]
+
+  object Nearby:
+    def none: Nearby = new Nearby:
+      def events(asked: Event.Lead.Nearby.Asked): Either[Problems, Vector[Event.Lead.Nearby]] = Right(Vector.empty)
+
+    def asked(coverage: Coverage, body: Article.Body): Event.Lead.Nearby.Asked =
+      Event.Lead.Nearby.Asked(
+        citekeys =
+          (coverage.cited.map(_.citekey) ++ coverage.notUsed.map(_.source.citekey) ++ coverage.citedOutside).distinct
+            .map(Event.Citekey.lift.carried(_)),
+        period = for
+          from <- coverage.filter.from
+          to <- coverage.filter.to
+        yield Event.Lead.Nearby.Period(start = from, end = to),
+        text = Event.Lead.Nearby.Text.lift.carried(body)
+      )
 
   final case class Read(
       selection: Selecting.Selection,
