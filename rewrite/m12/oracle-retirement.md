@@ -476,6 +476,11 @@ Deleted with it: `CatalogueOracleJobSuite` (it tested the replay's job-shape nor
 `rewind-writes.sql`). `fixture.sql` and `data.txt` stay for `CatalogueLintSuite`, `periods.txt` for
 `PeriodsOracleSuite`, `exchange.txt` for the M8 ledger.
 
+`DataCaptureOracleSuite` still compared the M8 capture's `projections.jsonl` digests with every answer file it names,
+the seven deleted ones among them. Its case now compares the kept answers as before and holds the seven retired ones
+to being absent from the class path, by name: a kept answer that goes missing still fails, and so does a retired one
+that comes back. The capture itself is unchanged (its artifact digests stay valid).
+
 Mutations:
 
 | # | mutation | caught by |
