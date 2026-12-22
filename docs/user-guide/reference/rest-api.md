@@ -22,6 +22,10 @@ A step's `promptHash` identifies the exact system instructions it used, as SHA-2
 It lets you compare instructions across attempts and runs; validation feedback in the user prompt does not
 change this hash. Older attempts may have no hash. Detail Markdown shows a recorded hash as “System prompt”.
 
+A failed step also exposes optional `errorEntries`, the complete stored array of problem entries with their
+`group`, `case`, `data` and `text`. The plain `error` joins their rendered text in order. Detail Markdown includes
+the structured entries so identifiers and diagnostic data remain available across all run surfaces.
+
 Reads require `research.read`; writes require `research.write`. The server must own the live agents lease to
 start or control a run. A list's `status` may contain comma-separated alternatives; unknown states answer 400.
 Status, pipeline, manager, model, provider and origin also accept repeated parameters. Models include the run's

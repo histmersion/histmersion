@@ -19,6 +19,9 @@ final class EngineSuite extends FunSuite:
   private def value[A](result: Either[Problems, A]): A = result.fold(p => fail(p.toString), identity)
   private def documents: RunService.Documents = new RunService.Documents:
     def canonical(document: RunJobs.Document): Either[Problems, RunJobs.Document] = Right(document)
+  private def failureDocuments: StepJournal.Failures = new StepJournal.Failures:
+    def written(error: StepAttempt.Error): RunJobs.Entries = RunJobs.Entries.lift.carried(error)
+    def read(document: RunJobs.Entries): Option[StepAttempt.Error] = Some(StepAttempt.Error.lift.carried(document))
   private def supervision: Live[RunWatchdog.Settings] = Live.fixed(
     RunWatchdog.Settings(
       stall = Duration.ofDays(1),
@@ -30,6 +33,8 @@ final class EngineSuite extends FunSuite:
   )
   private def errors: RunErrors = new RunErrors:
     def failed(problems: Problems): StepAttempt.Error = StepAttempt.Error("the code step failed")
+    def entries(problems: Problems): RunJobs.Entries =
+      RunJobs.Entries.lift.carried(StepAttempt.Error("the code step failed"))
     def unexpected(failure: Throwable): Problems = throw failure
     def interrupted: RunJobs.Entries =
       RunJobs.Entries("""[{"group":"Run","case":"Interrupted","data":{},"text":"interrupted by a restart"}]""")
@@ -74,7 +79,7 @@ final class EngineSuite extends FunSuite:
         IdSource.counting(clock.instant()),
         documents
       )
-    val journal = StepJournal.InMemory(memory.cell(Vector.empty), runs)
+    val journal = StepJournal.InMemory(memory.cell(Vector.empty), runs, failures = failureDocuments)
     val calls = memory.cell(0)
     val workflows = new Engine.Workflows:
       def pipelines: Set[RunJobs.Pipeline] = Set(RunJobs.Pipeline("scripted"))
@@ -119,7 +124,7 @@ final class EngineSuite extends FunSuite:
         IdSource.counting(clock.instant()),
         documents
       )
-    val journal = StepJournal.InMemory(memory.cell(Vector.empty), runs)
+    val journal = StepJournal.InMemory(memory.cell(Vector.empty), runs, failures = failureDocuments)
     val workflows = new Engine.Workflows:
       def pipelines: Set[RunJobs.Pipeline] = Set(RunJobs.Pipeline("scripted"))
       def run(record: RunService.Record, steps: RunSteps): Either[RunSteps.Halt, Unit] =

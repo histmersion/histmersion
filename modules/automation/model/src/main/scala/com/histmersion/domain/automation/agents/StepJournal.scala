@@ -17,6 +17,10 @@ trait StepJournal:
   def record(lease: Lease, attempt: StepAttempt)(using Creator): Either[Problems, StepAttempt]
 
 object StepJournal:
+  trait Failures:
+    def written(error: StepAttempt.Error): RunJobs.Entries
+    def read(document: RunJobs.Entries): Option[StepAttempt.Error]
+
   trait Repository:
     def attempts(run: Id[RunJobs.Row])(using ReadTx): Either[Problems, Vector[StepAttempt]]
     def summaries(runs: Vector[Id[RunJobs.Row]])(using ReadTx): Either[Problems, Map[Id[RunJobs.Row], StepSummary]]
@@ -27,16 +31,20 @@ object StepJournal:
     case Concurrent(run: Id[RunJobs.Row], seq: Checkpoint.Seq)
     case Unfinished(run: Id[RunJobs.Row], seq: Checkpoint.Seq)
     case RepeatedMessage(run: Id[RunJobs.Row], seq: Checkpoint.Seq)
+    case MalformedError(run: Id[RunJobs.Row], seq: Checkpoint.Seq)
 
-    def outcome: Outcome = Outcome.Conflict
+    def outcome: Outcome = this match
+      case MalformedError(_, _)                                                        => Outcome.Refused
+      case NotRunning(_) | Concurrent(_, _) | Unfinished(_, _) | RepeatedMessage(_, _) => Outcome.Conflict
 
-  def apply(transactor: Transactor, repository: Repository, runs: RunService): StepJournal =
-    Implementation(transactor, repository, runs)
+  def apply(transactor: Transactor, repository: Repository, runs: RunService, failures: Failures): StepJournal =
+    Implementation(transactor, repository, runs, failures)
 
   final private class Implementation(
       transactor: Transactor,
       repository: Repository,
-      runs: RunService
+      runs: RunService,
+      failures: Failures
   ) extends StepJournal:
     def attempts(run: Id[RunJobs.Row]): Either[Problems, Vector[StepAttempt]] =
       transactor.read(repository.attempts(run))
@@ -49,12 +57,13 @@ object StepJournal:
         for
           before <- attempts(attempt.run)
           _ <- checked(run, before, attempt)
-          normalized <- canonical(attempt, runs)
+          normalized <- canonical(attempt, runs, failures)
           written <- transactor.write(repository.record(StepAttempt.orderedTrace(normalized)))
         yield written
       }
 
-  final class InMemory(state: SharedState[Vector[StepAttempt]], runs: RunService) extends StepJournal:
+  final class InMemory(state: SharedState[Vector[StepAttempt]], runs: RunService, failures: Failures)
+      extends StepJournal:
     def attempts(run: Id[RunJobs.Row]): Either[Problems, Vector[StepAttempt]] =
       Right(StepAttempt.ordered(state.get().filter(_.run == run)))
 
@@ -75,14 +84,14 @@ object StepJournal:
         for
           before <- attempts(attempt.run)
           _ <- checked(run, before, attempt)
-          normalized <- canonical(attempt, runs)
+          normalized <- canonical(attempt, runs, failures)
         yield
           val ordered = StepAttempt.orderedTrace(normalized)
           val _ = state.updateAndGet(_ :+ ordered)
           ordered
       }
 
-  private def canonical(attempt: StepAttempt, runs: RunService): Either[Problems, StepAttempt] =
+  private def canonical(attempt: StepAttempt, runs: RunService, failures: Failures): Either[Problems, StepAttempt] =
     for
       output <- runs.canonical(RunJobs.Document.lift.carried(attempt.checkpoint.output))
       writes <- attempt.wouldWrite.fold[Either[Problems, Option[Checkpoint.Output]]](Right(None))(document =>
@@ -90,11 +99,26 @@ object StepJournal:
           .canonical(RunJobs.Document.lift.carried(document))
           .map(value => Some(Checkpoint.Output.lift.carried(value)))
       )
+      failure <- attempt.errorEntries
+        .orElse(attempt.error.map(failures.written))
+        .fold[Either[Problems, Option[(RunJobs.Entries, StepAttempt.Error)]]](Right(None))(document =>
+          runs.canonical(RunJobs.Document.lift.carried(document)).flatMap { normalized =>
+            val entries = RunJobs.Entries.lift.carried(normalized)
+            failures
+              .read(entries)
+              .toRight(NonEmptyVector.one(Refused.MalformedError(attempt.run, attempt.checkpoint.seq)))
+              .map(error => Some((entries, error)))
+          }
+        )
     yield attempt
       .modify(_.checkpoint.output)
       .setTo(Checkpoint.Output.lift.carried(output))
       .modify(_.wouldWrite)
       .setTo(writes)
+      .modify(_.error)
+      .setTo(failure.map(_._2))
+      .modify(_.errorEntries)
+      .setTo(failure.map(_._1))
 
   private def checked(
       run: RunService.Record,

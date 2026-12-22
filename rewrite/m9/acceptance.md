@@ -2256,3 +2256,29 @@ passed. No frozen fixture, lifecycle proof, enforcement rule or native build cha
 
 Files for this corrective commit: automation-model `Engine.Control.settled` and `RunSteps.modelAt`; server
 `RunRetryContract`; ADRs 0087/0089 and index, REST reference and this ledger. Remaining work from §14.28 is unchanged.
+
+### 14.30 S7 complete structured step errors (branch `m9-s7b`, 2026-12-22)
+
+Attempts now retain the complete adopted error-entry document alongside rendered words. Both journals use the
+existing Kindlings-derived Failure codec through a pure port, canonicalize the document before publication and
+reject malformed entries without changing attempts or observations. Structured entries take precedence over a
+plain fallback. Unknown groups, cases and nested data survive, including exact JSONB numeric scale. PostgreSQL
+identifies an unreadable error column accurately. Code-fault entries retain their public fault id separately.
+
+The public step record adds optional errorEntries, and shared detail Markdown includes the document. The generated
+run-step schema was deliberately re-recorded: structural comparison with the previous snapshot confirms that
+the optional nullable string is the only addition. No frozen engine answer was changed. ADR 0090 records the
+boundary; these are complete stored-entry comparisons, not engine execution replay credit.
+
+Local uncached checks: step twins 42 each, production RunModelsSuite 1, RunStepsSuite 8, EngineSuite 3,
+RunCatalogueSuite 6, RunErrorsSuite 1, quota-publication twins 3 each, real RunRestoreSuite 1, CLI RunCommandSuite 5,
+and architecture 26 across 13 suites: all 141 cases passed with no database skips. The full format check,
+rejecting format canary and import audit of 20 Scala files passed. No native build or enforcement change occurred.
+
+Files for this coherent commit: automation-model StepAttempt, StepJournal, RunSteps and its two model fixtures;
+automation-infra StoredStepFailures, PostgresStepRepository and stored AttemptRow; automation-wire RunInfo;
+automation-surface RunWording and RunModelsSuite; server RunErrors, RunStorage, ServerAnswers, StepJournalContract,
+RunSurfaceContract, RunFailureContract, the new RunStepErrorsContract and both step registrations; the generated
+run-step schema, REST reference, ADR 0090/index and this ledger. Provider-failure metadata, rejected answers,
+resumed budget history, pipeline version checks, engine-owned replays and restored-density/native evidence remain
+open.

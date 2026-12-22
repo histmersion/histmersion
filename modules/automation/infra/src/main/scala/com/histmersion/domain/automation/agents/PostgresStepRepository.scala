@@ -45,9 +45,8 @@ final class PostgresStepRepository extends StepJournal.Repository:
             .decoded(
               traces.filter(trace => trace.seq == row.seq && trace.attempt == row.attempt).map(_.decoded)
             )
-            .toRight(
-              NonEmptyVector.one(DatabaseProblem.Unreadable(Schema.Table("agent_steps"), Schema.Column("status")))
-            )
+            .left
+            .map(column => NonEmptyVector.one(DatabaseProblem.Unreadable(Schema.Table("agent_steps"), column)))
         yield before :+ attempt
       }
     yield decoded
@@ -55,7 +54,8 @@ final class PostgresStepRepository extends StepJournal.Repository:
   def record(attempt: StepAttempt)(using WriteTx): Either[Problems, StepAttempt] =
     val checkpoint = attempt.checkpoint
     val status = StepState.wire(checkpoint.state)
-    val failure = attempt.error.map(Failure.Document.of)
+    val failure =
+      attempt.errorEntries.map(Failure.Document.lift.carried(_)).orElse(attempt.error.map(Failure.Document.of))
     for
       state <- status.toRight(NonEmptyVector.one(StepJournal.Refused.Unfinished(attempt.run, checkpoint.seq)))
       count = sql"""INSERT INTO agent_steps

@@ -5,6 +5,7 @@ import domain.automation.agents.{Checkpoint, StepAttempt, StepState}
 import domain.automation.models.{ModelRef, Price, Usage}
 import domain.automation.stored.Failure
 import domain.kernel.entity.Id
+import util.database.Schema
 import util.jobs.RunJobs
 
 import com.augustnagro.magnum.{sql, Frag}
@@ -32,12 +33,12 @@ final private[agents] case class AttemptRow(
     turns: Option[StepAttempt.Turns],
     promptHash: Option[StepAttempt.PromptHash]
 ):
-  def decoded(trace: Vector[StepAttempt.Message]): Option[StepAttempt] =
+  def decoded(trace: Vector[StepAttempt.Message]): Either[Schema.Column, StepAttempt] =
     for
-      state <- StepState.parsed(status)
-      typed <- StepAttempt.Kind.parsed(kind)
-      error <- error.fold[Option[Option[StepAttempt.Error]]](Some(None))(document =>
-        Failure.Document.read(document).map(Some(_))
+      state <- StepState.parsed(status).toRight(Schema.Column("status"))
+      typed <- StepAttempt.Kind.parsed(kind).toRight(Schema.Column("kind"))
+      error <- error.fold[Either[Schema.Column, Option[StepAttempt.Error]]](Right(None))(document =>
+        Failure.Document.read(document).map(Some(_)).toRight(Schema.Column("error"))
       )
     yield StepAttempt(
       run,
@@ -61,7 +62,8 @@ final private[agents] case class AttemptRow(
       firstCallTokens,
       turns,
       trace,
-      promptHash
+      promptHash,
+      errorEntries = this.error.map(RunJobs.Entries.lift.carried(_))
     )
 
 private[agents] object AttemptRow:

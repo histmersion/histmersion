@@ -91,6 +91,14 @@ abstract class StepJournalContract extends FunSuite:
         .setTo(StepState.Failed)
         .modify(_.error)
         .setTo(Some(StepAttempt.Error("validation's words")))
+        .modify(_.errorEntries)
+        .setTo(
+          Some(
+            RunJobs.Entries(
+              """[{"case": "Unrecognised", "data": {"text": "validation's words"}, "text": "validation's words", "group": "Stored"}]"""
+            )
+          )
+        )
       assertEquals(journal.record(lease, failed), Right(failed))
       val retried = done.modify(_.attempt).setTo(StepState.Attempt(2))
       assertEquals(journal.record(lease, retried), Right(retried))
@@ -126,6 +134,14 @@ abstract class StepJournalContract extends FunSuite:
         .setTo(price.cost(usage))
         .modify(_.error)
         .setTo(Some(StepAttempt.Error("decode: $.answer")))
+        .modify(_.errorEntries)
+        .setTo(
+          Some(
+            RunJobs.Entries(
+              """[{"case": "Unrecognised", "data": {"text": "decode: $.answer"}, "text": "decode: $.answer", "group": "Stored"}]"""
+            )
+          )
+        )
         .modify(_.finished)
         .setTo(RunJobs.Stamp.now(clock))
         .modify(_.wouldWrite)
