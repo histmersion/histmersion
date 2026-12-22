@@ -76,6 +76,17 @@ final class PeriodsHandlersSuite extends FunSuite:
     assertEquals(detail.period.period.start.shown, "-2701")
     assertEquals(detail.period.period.end.shown, "-2201")
 
+  test("search keeps only the periods that overlap the asked years"):
+    val tested = handlers(everyone)
+    assert(tested.answer(PeriodsOperations.Seed, None, person).isRight)
+    def found(from: Option[WireYear], to: Option[WireYear]) =
+      tested
+        .answer(PeriodsOperations.Search, (None, Some(PeriodsOperations.Region("egypt")), from, to), person)
+        .map(_.map(_.id.shown).filter(_ == "p0test1"))
+    assertEquals(found(from = Some(WireYear(-2500L)), to = Some(WireYear(-2300L))), Right(Vector("p0test1")))
+    assertEquals(found(from = None, to = Some(WireYear(-2800L))), Right(Vector.empty))
+    assertEquals(found(from = Some(WireYear(-2100L)), to = None), Right(Vector.empty))
+
   test("show of an unknown id is a Missing problem"):
     val shown = handlers(everyone).answer(PeriodsOperations.Show, WirePeriod.Id("nope"), person)
     assert(shown.isLeft)
