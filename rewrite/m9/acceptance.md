@@ -3720,3 +3720,16 @@ beyond the selected model; the explicit consent case skips an unknown paid stand
 refuses any later client, plan login or refresh and passes. Automation-model compiles. This establishes
 selection order, not a whole-run model-limit continuation or frozen transcript comparison.
 The full format check and its failure canary pass; all four Scala files pass ImportConventions.
+
+### 16.31 Preserve ordered model override chains
+
+RunOptions retains a Chain for each role override. The strict wire reader parses every ordered model,
+refusing an empty or repeated chain; RunSelection likewise parses a run-wide model specification as a
+chain. Role overrides still precede the run-wide override, then the live saved/default role chain. Retained
+parameter arrays keep their existing first-role precedence; public start validation is a separate boundary.
+
+This step groups RunOptions, RunSelection, RunOptionsParser and its suite, plus ModelPickerSuite.
+Automation model/surface compile. ModelPickerSuite passes 9 cases and RunOptionsParserSuite 4, uncached,
+including a blocked plan followed by a free model, role-over-global precedence and full-chain preservation.
+No stored JSON shape, migration, oracle or enforcement change was made. Mid-call model-limit continuation
+and original whole-run transcript comparisons remain separate integration work.

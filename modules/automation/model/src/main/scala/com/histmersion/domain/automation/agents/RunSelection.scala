@@ -34,14 +34,14 @@ final class RunSelection(
         case None      =>
           record.row.specification.model match
             case Some(ref) =>
-              ModelRef.Wire
-                .parsed(ModelRef.Wire.lift.carried(ref))
+              Chain.Spec
+                .chain(Chain.Spec.lift.carried(ref))
                 .left
-                .map(problem => RunSteps.Halt.Fail(NonEmptyVector.one(problem)))
+                .map(RunSteps.Halt.Fail(_))
                 .map(Some(_))
             case None => Right(None)
       chain <- overrideModel
-        .fold(settings.chain(role, defaults.current).value)(ref => Chain.of(Vector(ref)))
+        .fold(settings.chain(role, defaults.current).value)(Right(_))
         .left
         .map(RunSteps.Halt.Fail(_))
       picked <- picker

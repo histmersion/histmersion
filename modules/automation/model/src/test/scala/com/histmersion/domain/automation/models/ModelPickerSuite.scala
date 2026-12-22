@@ -1,13 +1,16 @@
 package com.histmersion
 package domain.automation.models
 
-import domain.automation.agents.{AgentRole, RunOptions, RunSelection}
+import domain.automation.agents.{AgentRole, RunOptions, RunSelection, RunService, RunState}
+import domain.kernel.creator.Creator
+import domain.kernel.entity.IdSource
 import domain.kernel.problem.Problems
 import util.database.SharedMemory
 import util.jobs.RunJobs
 import util.nonempty.NonEmptyVector
 import util.runtime.Live
 
+import hearth.kindlings.optics.syntax.*
 import munit.FunSuite
 import org.scalacheck.{Gen, Prop, Test}
 
@@ -206,6 +209,69 @@ final class ModelPickerSuite extends FunSuite:
     assertEquals(saved.fallthroughSet(AgentRole.Extractor, Chain.Fallthrough.Allowed), Right(Chain.Fallthrough.Allowed))
     assertEquals(selection.forRole(AgentRole.Extractor), Right(paidKey))
     assert(selection.forRole(AgentRole.Reviewer).isLeft)
+
+  test("run-wide and role overrides retain chains and precede the live saved or default role chain"):
+    val memory = SharedMemory()
+    val saved = ModelSettingsService.InMemory(memory.cell(ModelSettings.none))
+    val defaults = ModelSettings.Defaults(
+      Map(AgentRole.Extractor -> Right(chain(paidKey))),
+      Set.empty,
+      Right(Vector.empty),
+      Right(Map.empty)
+    )
+    def selection(overrides: Vector[RunOptions.Model]): RunSelection =
+      val options = new RunOptions.Reader:
+        def read(document: RunJobs.Document): Either[Problems, RunOptions] = Right(
+          RunOptions(
+            fix = None,
+            rounds = None,
+            title = None,
+            kind = None,
+            query = None,
+            topics = None,
+            tags = None,
+            modelFor = overrides,
+            notes = Vector.empty,
+            chainReview = None,
+            minSources = None,
+            maxArticles = None,
+            autoIngest = None,
+            hint = None,
+            subGoals = None,
+            oaBacklog = None
+          )
+        )
+      RunSelection(
+        saved,
+        Live.fixed(defaults),
+        picker(spending(BigDecimal(10)), below, Admissions.of(Vector.empty, Vector.empty)),
+        options
+      )
+    val at = RunJobs.Stamp.now(clock)
+    val record = RunService.Record(
+      RunJobs.Row(
+        IdSource.counting(clock.instant()).next[RunJobs.Row](),
+        RunJobs.Status.lift.carried(RunState.Queued.wire),
+        RunJobs.Pipeline("enrich-source"),
+        RunJobs.Target("zqsource2000_evidence"),
+        RunJobs.Document("{}"),
+        RunJobs.Dry.No,
+        Creator.unrecorded,
+        created = at,
+        updated = at
+      ),
+      RunState.Queued
+    )
+    val global = record.modify(_.row.specification.model).setTo(Some(RunJobs.Model("claude-code:sonnet > local:qwen")))
+    assertEquals(selection(Vector.empty).forRun(global, AgentRole.Extractor).map(_.model), Right(local))
+    val overridden = record.modify(_.row.specification.model).setTo(Some(RunJobs.Model("anthropic:sonnet")))
+    assertEquals(
+      selection(Vector(RunOptions.Model(AgentRole.Extractor, chain(plan, local))))
+        .forRun(overridden, AgentRole.Extractor)
+        .map(_.model),
+      Right(local)
+    )
+    assertEquals(selection(Vector.empty).forRun(record, AgentRole.Extractor).map(_.model), Right(paidKey))
 
   test("a metered model whose day cap is spent is exhausted until the next UTC midnight"):
     val spent = spending(BigDecimal("0.5"))

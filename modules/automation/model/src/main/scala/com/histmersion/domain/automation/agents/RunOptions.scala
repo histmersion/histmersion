@@ -1,7 +1,7 @@
 package com.histmersion
 package domain.automation.agents
 
-import domain.automation.models.ModelRef
+import domain.automation.models.Chain
 import domain.kernel.problem.{Outcome, Problem, Problems}
 import kernel.Newtype
 import util.jobs.RunJobs
@@ -26,13 +26,13 @@ final case class RunOptions(
     subGoals: Option[RunOptions.Count],
     oaBacklog: Option[RunOptions.Switch]
 ) derives CanEqual:
-  def model(role: AgentRole): Option[ModelRef] = modelFor.find(_.role == role).map(_.model)
+  def model(role: AgentRole): Option[Chain] = modelFor.find(_.role == role).map(_.model)
 
 object RunOptions:
   trait Reader:
     def read(document: RunJobs.Document): Either[Problems, RunOptions]
 
-  final case class Model(role: AgentRole, model: ModelRef) derives CanEqual
+  final case class Model(role: AgentRole, model: Chain) derives CanEqual
 
   enum Switch derives CanEqual:
     case On, Off
