@@ -1,0 +1,164 @@
+package com.histmersion
+package server
+
+import domain.automation.agents.{Checkpoint, Engine, Lease, RunService, RunState, RunSteps, StepState}
+import domain.automation.models.{ModelRef, Price, Usage}
+import domain.kernel.creator.Creator
+import domain.kernel.problem.Problems
+import kernel.boundary.text.Show.shown
+import util.database.SharedMemory
+import util.jobs.RunJobs
+import util.nonempty.NonEmptyVector
+
+import java.util.concurrent.atomic.AtomicInteger
+
+abstract class RunRetryContract extends RunFailureContract:
+  private given Creator = Creator.unrecorded
+  private def value[A](result: Either[Problems, A]): A = result.fold(problems => fail(problems.toString), identity)
+  private def request: RunService.Request =
+    RunService.Request(RunJobs.Pipeline("scripted"), RunJobs.Target("retry"), RunJobs.Document("{}"), RunJobs.Dry.Yes)
+
+  private def codec: RunSteps.Codec[Unit] = new RunSteps.Codec[Unit]:
+    def read(output: Checkpoint.Output): Either[RunSteps.Feedback, Unit] =
+      Either.cond(output == Checkpoint.Output("null"), (), RunSteps.Feedback("expected null"))
+    def write(value: Unit): Checkpoint.Output = Checkpoint.Output("null")
+
+  private def details: RunSteps.Details = RunSteps.Details(
+    model = Some(ModelRef.Wire("http:asked")),
+    actualModel = Some(ModelRef.Wire("http:served")),
+    usage = Usage(
+      input = Usage.Tokens(1L),
+      output = Usage.Tokens(2L),
+      cacheRead = Usage.Tokens.none,
+      cacheWrite = Usage.Tokens.none,
+      reasoning = Usage.Tokens.none
+    ),
+    cost = Price.Usd.none,
+    firstCallTokens = Some(Usage.Tokens(1L)),
+    turns = None,
+    trace = Vector.empty
+  )
+
+  test("a replacement holder resumes validation feedback and replays the completed model call while staying dry"):
+    withJournal { (runs, leases, journal, clock) =>
+      val memory = SharedMemory()
+      val control = memory.cell(Engine.Control())
+      val calls = AtomicInteger(0)
+      val codeCalls = AtomicInteger(0)
+      val writes = AtomicInteger(0)
+      val feedback = memory.cell(Vector.empty[RunSteps.Feedback])
+      val checkpoint = codec
+      val observed = details
+      val workflows = new Engine.Workflows:
+        def pipelines: Set[RunJobs.Pipeline] = Set(RunJobs.Pipeline("scripted"))
+        def run(record: RunService.Record, steps: RunSteps): Either[RunSteps.Halt, Unit] =
+          steps
+            .model(Checkpoint.Name("model"), checkpoint, StepState.MaxRetries(2)) { previous =>
+              val _ = feedback.updateAndGet(_ :+ previous)
+              val call = calls.incrementAndGet()
+              control.get().request(RunSteps.Halt.Pause(NonEmptyVector.one(Engine.Refused.Requested)), None)
+              Right(
+                RunSteps
+                  .Answered(if call == 1 then Left(RunSteps.Feedback("reject at $.value")) else Right(()), observed)
+              )
+            }
+            .flatMap(_ =>
+              steps.code(Checkpoint.Name("write"), checkpoint) { writing =>
+                val _ = codeCalls.incrementAndGet()
+                writing.write(Checkpoint.Output("{\"change\": true}")) {
+                  val _ = writes.incrementAndGet()
+                  Right(())
+                }(())
+              }
+            )
+      def engine: Engine = Engine(
+        runs,
+        journal,
+        leases,
+        workflows,
+        clock,
+        SharedMemory(),
+        RunErrors(ServerAnswers(), RunServiceContract.ids(clock)),
+        RunSupervisorFixture.watchdog
+      )
+      val first = engine
+      val a = value(leases.takeOver(Lease.Name.agents, Lease.Owner("retry:1"), Lease.Ttl(300L)))
+      val queued = value(first.start(a, request))
+      assertEquals(value(first.execute(a, queued.row.id, control.get())).state, RunState.Paused)
+      assertEquals(calls.get(), 1)
+      assertEquals(value(journal.attempts(queued.row.id)).map(_.checkpoint.state), Vector(StepState.Failed))
+      val second = engine
+      val b = value(leases.takeOver(Lease.Name.agents, Lease.Owner("retry:2"), Lease.Ttl(300L)))
+      control.set(Engine.Control())
+      val _ = value(second.control(b, queued.row.id, Engine.Action.Resume, Engine.Budget.unchanged))
+      assertEquals(value(second.execute(b, queued.row.id, control.get())).state, RunState.Paused)
+      assertEquals(calls.get(), 2)
+      assertEquals(codeCalls.get(), 0)
+      val third = engine
+      val c = value(leases.takeOver(Lease.Name.agents, Lease.Owner("retry:3"), Lease.Ttl(300L)))
+      control.set(Engine.Control())
+      val _ = value(third.control(c, queued.row.id, Engine.Action.Resume, Engine.Budget.unchanged))
+      val done = value(third.execute(c, queued.row.id, control.get()))
+      assertEquals(done.state, RunState.Done)
+      assertEquals(done.row.dry, RunJobs.Dry.Yes)
+      assertEquals(calls.get(), 2)
+      assertEquals(codeCalls.get(), 1)
+      assertEquals(writes.get(), 0)
+      assertEquals(feedback.get(), Vector(RunSteps.Feedback.empty, RunSteps.Feedback("reject at $.value")))
+      val attempts = value(journal.attempts(queued.row.id))
+      assertEquals(attempts.map(_.checkpoint.seq), Vector(Checkpoint.Seq(1), Checkpoint.Seq(1), Checkpoint.Seq(2)))
+      assertEquals(attempts.map(_.attempt), Vector(StepState.Attempt(1), StepState.Attempt(2), StepState.Attempt(1)))
+      assertEquals(attempts.last.wouldWrite, Some(Checkpoint.Output("[{\"change\": true}]")))
+      val summary = value(journal.summaries(Vector(queued.row.id)))(queued.row.id)
+      assertEquals(summary.usage.input, Usage.Tokens(2L))
+      assertEquals(summary.usage.output, Usage.Tokens(4L))
+      assertEquals(summary.models, Set(ModelRef.Wire("http:served")))
+    }
+
+  test("repeated resume and replacement holders cannot reset the validation retry limit"):
+    withJournal { (runs, leases, journal, clock) =>
+      val memory = SharedMemory()
+      val control = memory.cell(Engine.Control())
+      val calls = AtomicInteger(0)
+      val checkpoint = codec
+      val observed = details
+      val workflows = new Engine.Workflows:
+        def pipelines: Set[RunJobs.Pipeline] = Set(RunJobs.Pipeline("scripted"))
+        def run(record: RunService.Record, steps: RunSteps): Either[RunSteps.Halt, Unit] =
+          steps.model(Checkpoint.Name("model"), checkpoint, StepState.MaxRetries(1)) { _ =>
+            val _ = calls.incrementAndGet()
+            control.get().request(RunSteps.Halt.Pause(NonEmptyVector.one(Engine.Refused.Requested)), None)
+            Right(RunSteps.Answered(Left(RunSteps.Feedback("reject at $.value")), observed))
+          }
+      def engine: Engine = Engine(
+        runs,
+        journal,
+        leases,
+        workflows,
+        clock,
+        SharedMemory(),
+        RunErrors(ServerAnswers(), RunServiceContract.ids(clock)),
+        RunSupervisorFixture.watchdog
+      )
+      val first = engine
+      val a = value(leases.takeOver(Lease.Name.agents, Lease.Owner("retry:1"), Lease.Ttl(300L)))
+      val queued = value(first.start(a, request))
+      assertEquals(value(first.execute(a, queued.row.id, control.get())).state, RunState.Paused)
+      val second = engine
+      val b = value(leases.takeOver(Lease.Name.agents, Lease.Owner("retry:2"), Lease.Ttl(300L)))
+      control.set(Engine.Control())
+      val _ = value(second.control(b, queued.row.id, Engine.Action.Resume, Engine.Budget.unchanged))
+      assertEquals(value(second.execute(b, queued.row.id, control.get())).state, RunState.Paused)
+      val third = engine
+      val c = value(leases.takeOver(Lease.Name.agents, Lease.Owner("retry:3"), Lease.Ttl(300L)))
+      control.set(Engine.Control())
+      val _ = value(third.control(c, queued.row.id, Engine.Action.Resume, Engine.Budget.unchanged))
+      val failed = value(third.execute(c, queued.row.id, control.get()))
+      assertEquals(failed.state, RunState.Failed)
+      assert(failed.row.observed.error.exists(_.shown.contains("exhausted its validation retries: reject at $.value")))
+      assertEquals(calls.get(), 2)
+      assertEquals(
+        value(journal.attempts(queued.row.id)).map(_.attempt),
+        Vector(StepState.Attempt(1), StepState.Attempt(2))
+      )
+    }

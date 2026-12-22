@@ -109,6 +109,38 @@ abstract class RunFailureContract extends RunStorageJsonContract:
       assert(!failed.head.error.exists(_.shown.contains("private failure detail")))
     }
 
+  test("an unstorable checkpoint rolls owner writes back and retains a failed attempt"):
+    withJournal { (runs, leases, journal, clock) =>
+      val lease = value(leases.takeOver(Lease.Name.agents, Lease.Owner("failure:1"), Lease.Ttl(300L)))
+      val queued = value(runs.start(lease, request))
+      val running = value(runs.transition(lease, queued.row.id, expected = RunState.Queued, to = RunState.Running))
+      val invalid = new RunSteps.Codec[Unit]:
+        def read(output: Checkpoint.Output): Either[RunSteps.Feedback, Unit] = Right(())
+        def write(value: Unit): Checkpoint.Output = Checkpoint.Output("\"\\u0000\"")
+      val steps = RunSteps(
+        running,
+        lease,
+        runs,
+        journal,
+        leases,
+        clock,
+        SharedMemory().cell(Checkpoint.Seq.first),
+        RunErrors(ServerAnswers(), RunServiceContract.ids(clock))
+      )
+      val result = steps.code(Checkpoint.Name("code"), invalid) { _ =>
+        runs
+          .observed(lease, running.row.id)(_.modify(_.progress).setTo(Some(RunJobs.Progress("uncommitted"))))(using
+            Creator.unrecorded
+          )
+          .map(_ => ())
+      }
+      assert(result.isLeft)
+      assertEquals(runs.found(running.row.id), Right(running))
+      val failed = value(journal.attempts(running.row.id))
+      assertEquals(failed.map(_.checkpoint.state), Vector(StepState.Failed))
+      assertEquals(failed.flatMap(_.error), Vector(StepAttempt.Error("the run document is not valid durable JSON")))
+    }
+
   test("an unexpected workflow exception finishes the run with a durable fault id"):
     withJournal { (runs, leases, journal, clock) =>
       val lease = value(leases.takeOver(Lease.Name.agents, Lease.Owner("failure:1"), Lease.Ttl(300L)))

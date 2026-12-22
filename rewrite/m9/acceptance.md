@@ -2241,3 +2241,29 @@ fixtures; automation-surface `RunWording` and `RunModelsSuite`; server `RunError
 the new shared `RunFailureContract`, both step registrations, quota/control/generation/worker fixtures and the
 existing error contract; ADR 0086/index and this ledger. Broader model retry/metadata/budget coverage,
 engine-owned replays and restored-density/native evidence remain open.
+
+### 14.27 S7 retry continuation across tenures (branch `m9-s7b`, 2026-12-22)
+
+The shared retry contract now replaces the holder and engine between pauses. A failed validation retains its
+exact feedback and attempt number; the replacement retries it, checkpoints the successful model call and pauses
+before the write. A third holder replays that completed call and finishes the still-dry run. The two model calls'
+usage includes the failed attempt, the write body runs once, and its dry write is recorded without being performed.
+A second case pauses after every failed validation, including the final permitted attempt: the next resume
+fails with the saved validation words and makes no further call. Resume cannot reset the validation retry limit.
+
+This also closes an audit gap exposed while checking retry boundaries: a code body that succeeds but produces
+an unstorable checkpoint now rolls back and retains a failed attempt through the fresh fence. Public wording
+now identifies exhausted validation retries, unreadable checkpoints and reordered checkpoints rather than falling
+through to an unclassified problem. ADR 0087 records these boundaries.
+
+Uncached local evidence: step twins 38 each; `RunStepsSuite` 8; `EngineSuite` 3; architecture 26 across 13 suites:
+all 113 cases passed, with no database skips. The new checkpoint-refusal case checks the owner write rolled back
+and the failed attempt retained its reason. The format check, rejecting format canary and import audit of seven
+Scala files passed. These scripted execution contracts do not credit a whole frozen
+pipeline block or substitute for production client/provider failure coverage, restored-density measurements or
+native evidence.
+
+Files for this coherent commit: automation-model `RunSteps`; automation-surface `RunWording`; server
+`ServerAnswers`, the new shared `RunRetryContract`, `RunFailureContract` and both step registrations; ADR
+0087/index and this ledger. Complete attempt metadata and typed step-error preservation, provider-failure usage,
+resumed budget history, pipeline version checks and engine-owned replays still follow.

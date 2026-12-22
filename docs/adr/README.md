@@ -124,3 +124,4 @@ has nothing left to govern. Year arithmetic in 0010 is sharpened by D5: historic
 | [0084](0084-fence-quota-reports-through-publication.md) | Fence quota reports through publication |
 | [0085](0085-canonicalize-durable-run-documents-before-publication.md) | Canonicalize durable run documents before publication |
 | [0086](0086-record-code-failures-after-rolling-back-owner-writes.md) | Record code failures after rolling back owner writes |
+| [0087](0087-retain-validation-retries-across-run-resume.md) | Retain validation retries across run resume |
