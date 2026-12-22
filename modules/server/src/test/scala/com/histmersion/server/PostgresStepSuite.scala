@@ -6,7 +6,7 @@ import util.database.{Instance, TestDatabase}
 
 import scala.concurrent.duration.Duration
 
-final class PostgresStepSuite extends RunReadContract:
+final class PostgresStepSuite extends RunStorageJsonContract:
   override def munitTimeout: Duration = Duration(5, "min")
 
   protected def withJournal[A](use: (RunService, LeaseService, StepJournal, LeaseServiceContract.Moving) => A): A =
@@ -14,7 +14,12 @@ final class PostgresStepSuite extends RunReadContract:
       TestDatabase.opened(settings, Instance.Holder("agent-steps")) { database =>
         val _ = database.migrate().getOrElse(fail("the migration chain did not apply"))
         val clock = LeaseServiceContract.moving
-        val storage = RunStorage.postgres(database.transactor, clock, RunServiceContract.ids(clock))
+        val storage = RunStorage.postgres(
+          database.transactor,
+          clock,
+          RunServiceContract.ids(clock),
+          documents = RunServiceContract.documents
+        )
         use(storage.runs, storage.leases, storage.journal, clock)
       }
     }

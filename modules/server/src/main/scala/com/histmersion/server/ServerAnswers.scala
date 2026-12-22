@@ -10,6 +10,7 @@ import domain.automation.agents.{
   LeaseService,
   LentTools,
   RunControllers,
+  RunDocuments,
   RunRead,
   RunService,
   RunToken,
@@ -489,6 +490,7 @@ final class ServerAnswers extends Answers:
     case control: Job.Control.Problem               => JobsAnswers.wire(control)
     case logged: LogProblem                         => LogAnswers.wire(logged)
     case token: RunToken.Refused                    => ServerAnswers.runToken(token)
+    case run: RunDocuments.Refused                  => RunWording.document(run)
     case run: RunControllers.Refused                => RunWording.request(run)
     case run: RunRead.Refused                       => RunWording.read(run)
     case run: Engine.Refused                        => RunWording.engine(run)

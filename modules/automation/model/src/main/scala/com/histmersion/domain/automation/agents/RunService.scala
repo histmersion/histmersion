@@ -5,14 +5,19 @@ import domain.kernel.creator.Creator
 import domain.kernel.entity.{Id, IdSource}
 import domain.kernel.principal.Principal
 import domain.kernel.problem.{Outcome, Problem, Problems}
+import kernel.Newtype
 import util.jobs.RunJobs
 import util.nonempty.NonEmptyVector
 
 import hearth.kindlings.optics.syntax.*
+import io.github.iltotore.iron.constraint.any.Pure
+import io.github.iltotore.iron.constraint.numeric.Greater
 
+import java.math.BigDecimal as Decimal
 import java.time.Clock
 
 trait RunService:
+  def canonical(document: RunJobs.Document): Either[Problems, RunJobs.Document]
   def start(lease: Lease, request: RunService.Request)(using Creator): Either[Problems, RunService.Record]
   def found(id: Id[RunJobs.Row]): Either[Problems, RunService.Record]
   def listed: Either[Problems, Vector[RunService.Record]]
@@ -36,6 +41,44 @@ trait RunService:
   ): Either[Problems, A]
 
 object RunService:
+  trait Documents:
+    def canonical(document: RunJobs.Document): Either[Problems, RunJobs.Document]
+
+  final case class DocumentLimits(
+      integerDigits: IntegerDigits,
+      fractionalDigits: FractionalDigits,
+      maxBytes: DocumentBytes
+  ):
+    def scratch: Scratch.Limits = Scratch.Limits(
+      Scratch.Digits.lift.carried(DocumentLimits.Count.combined(integerDigits, fractionalDigits)),
+      Scratch.Bytes.lift.carried(DocumentLimits.Count.of(DocumentBytes.value(maxBytes)))
+    )
+    private[agents] def fits(number: Decimal): Boolean =
+      number.scale <= FractionalDigits.value(fractionalDigits) &&
+        number.precision.toLong - number.scale.toLong <= IntegerDigits.value(integerDigits).toLong
+
+  object DocumentLimits:
+    private object Count extends Newtype[Int, Pure]:
+      private[DocumentLimits] def of(value: Int): T = carry(value)
+      private[DocumentLimits] def combined(integer: IntegerDigits, fractional: FractionalDigits): T =
+        carry(
+          Math
+            .min(Int.MaxValue.toLong, IntegerDigits.value(integer).toLong + FractionalDigits.value(fractional).toLong)
+            .toInt
+        )
+
+  type IntegerDigits = IntegerDigits.T
+  object IntegerDigits extends Newtype[Int, Greater[0]]:
+    private[RunService] def value(digits: IntegerDigits): Int = unwrap(digits)
+
+  type FractionalDigits = FractionalDigits.T
+  object FractionalDigits extends Newtype[Int, Greater[-1]]:
+    private[RunService] def value(digits: FractionalDigits): Int = unwrap(digits)
+
+  type DocumentBytes = DocumentBytes.T
+  object DocumentBytes extends Newtype[Int, Greater[0]]:
+    private[RunService] def value(bytes: DocumentBytes): Int = unwrap(bytes)
+
   final case class Request(
       pipeline: RunJobs.Pipeline,
       target: RunJobs.Target,
@@ -61,34 +104,43 @@ object RunService:
       case Illegal(_, _, _) => Outcome.Conflict
       case Unreadable(_, _) => Outcome.Fault
 
-  def apply(jobs: RunJobs, leases: LeaseService, clock: Clock, ids: IdSource): RunService =
-    Implementation(jobs, leases, clock, ids)
+  def apply(jobs: RunJobs, leases: LeaseService, clock: Clock, ids: IdSource, documents: Documents): RunService =
+    Implementation(jobs, leases, clock, ids, documents)
 
-  final private class Implementation(jobs: RunJobs, leases: LeaseService, clock: Clock, ids: IdSource)
-      extends RunService:
+  final private class Implementation(
+      jobs: RunJobs,
+      leases: LeaseService,
+      clock: Clock,
+      ids: IdSource,
+      documents: Documents
+  ) extends RunService:
+    def canonical(document: RunJobs.Document): Either[Problems, RunJobs.Document] = documents.canonical(document)
+
     def publishing[C^, A](lease: Lease, id: Id[RunJobs.Row])(work: (Record -> Either[Problems, A])^{C})(using
         Creator
     ): Either[Problems, A] =
       leases.fenced(lease)(jobs.locked(id).flatMap(decoded).flatMap(work))
     def start(lease: Lease, request: Request)(using creator: Creator): Either[Problems, Record] = leases.fenced(lease) {
       val at = RunJobs.Stamp.now(clock)
-      jobs
-        .insert(
-          RunJobs.Row(
-            ids.next[RunJobs.Row](),
-            RunJobs.Status.lift.carried(RunState.Queued.wire),
-            request.pipeline,
-            request.target,
-            request.params,
-            request.dry,
-            creator,
-            created = at,
-            updated = at,
-            starter = request.starter,
-            specification = request.specification
+      canonical(request.params).flatMap { params =>
+        jobs
+          .insert(
+            RunJobs.Row(
+              ids.next[RunJobs.Row](),
+              RunJobs.Status.lift.carried(RunState.Queued.wire),
+              request.pipeline,
+              request.target,
+              params,
+              request.dry,
+              creator,
+              created = at,
+              updated = at,
+              starter = request.starter,
+              specification = request.specification
+            )
           )
-        )
-        .flatMap(decoded)
+          .flatMap(decoded)
+      }
     }
 
     def found(id: Id[RunJobs.Row]): Either[Problems, Record] = jobs.found(id).flatMap(decoded)
@@ -97,12 +149,14 @@ object RunService:
         change: RunJobs.Observed -> RunJobs.Observed
     )(using Creator): Either[Problems, Record] =
       publishing(lease, id) { current =>
-        jobs
-          .transition(
-            current.row.modify(_.observed).using(change).modify(_.updated).setTo(RunJobs.Stamp.now(clock)),
-            current.row.status
-          )
-          .flatMap(decoded)
+        canonicalObserved(change(current.row.observed)).flatMap { observed =>
+          jobs
+            .transition(
+              current.row.modify(_.observed).setTo(observed).modify(_.updated).setTo(RunJobs.Stamp.now(clock)),
+              current.row.status
+            )
+            .flatMap(decoded)
+        }
       }
 
     def listed: Either[Problems, Vector[Record]] = jobs.listed.flatMap { rows =>
@@ -146,6 +200,7 @@ object RunService:
           .toRight(
             NonEmptyVector.one(Refused.Illegal(id, from = current.state, to = to))
           )
+        observed <- canonicalObserved(change.observed.getOrElse(current.row.observed))
         moved <- jobs.transition(
           current.row
             .modify(_.status)
@@ -153,7 +208,7 @@ object RunService:
             .modify(_.specification)
             .using(previous => change.specification.getOrElse(previous))
             .modify(_.observed)
-            .using(previous => change.observed.getOrElse(previous))
+            .setTo(observed)
             .modify(_.updated)
             .setTo(RunJobs.Stamp.now(clock)),
           RunJobs.Status.lift.carried(expected.wire)
@@ -161,6 +216,11 @@ object RunService:
         record <- decoded(moved)
       yield record
     }
+
+    private def canonicalObserved(observed: RunJobs.Observed): Either[Problems, RunJobs.Observed] =
+      observed.result.fold[Either[Problems, RunJobs.Observed]](Right(observed))(document =>
+        canonical(document).map(value => observed.modify(_.result).setTo(Some(value)))
+      )
 
     def reconcile(lease: Lease)(using Creator): Either[Problems, Vector[Record]] = reconcile(lease, _.row.observed)
 
@@ -183,8 +243,10 @@ object RunService:
         }
       }
 
-  final class InMemory(jobs: RunJobs, leases: LeaseService, clock: Clock, ids: IdSource) extends RunService:
-    private val service = Implementation(jobs, leases, clock, ids)
+  final class InMemory(jobs: RunJobs, leases: LeaseService, clock: Clock, ids: IdSource, documents: Documents)
+      extends RunService:
+    private val service = Implementation(jobs, leases, clock, ids, documents)
+    def canonical(document: RunJobs.Document): Either[Problems, RunJobs.Document] = service.canonical(document)
     def start(lease: Lease, request: Request)(using Creator): Either[Problems, Record] = service.start(lease, request)
     def found(id: Id[RunJobs.Row]): Either[Problems, Record] = service.found(id)
     def observed(lease: Lease, id: Id[RunJobs.Row])(change: RunJobs.Observed -> RunJobs.Observed)(using

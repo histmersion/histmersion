@@ -2121,3 +2121,36 @@ and leaves nested surrounding calls, unrelated calls and complete calls intact. 
 exact idempotence; the expected parsed tree checks named arguments independently of formatting. The follow-up
 formats the fixtures under the repository formatter. These tool-only commits precede the document-boundary
 implementation and claim no new run replay or application acceptance.
+
+### 14.25 S7 canonical durable JSON (branch `m9-s7b`, 2026-12-22)
+
+The run owner now receives a document boundary. Parameters, checkpoint output, dry-write plans and result
+documents are normalized before either twin writes them; the journal returns the normalized attempt it stored.
+The boundary reuses the established scratch parser/normalizer, including duplicate-member resolution, JSONB
+member order, exact decimal scale and escaping. Invalid JSON, NUL text and configured numeric/byte overflow
+are refused before publication. Failed normalization leaves admission, observations and attempts unchanged.
+Kindlings' existing typed codecs still encode and decode checkpoints; no JSON codec or database codec is added.
+
+The production composition supplies the boundary with a live graph node. New reference settings under
+`agents.run-documents` hold integer/fractional digit and byte limits, defaulting to PostgreSQL's native bounds.
+They may be lowered for subsequent writes; a reload does not rewrite existing rows. A larger configured limit
+does not enlarge the database format. The build's constant rule rejected hardcoded bounds, so all runtime
+limits are configuration rather than a checker exemption. Invalid settings leave the installed generation intact.
+
+Uncached local evidence: run twins 12 each, step twins 32 each, `RunSupervisionReloadSuite` 3,
+`RunDocumentConfigSuite` 2, `EngineSuite` 3, `RunStepsSuite` 8, quota publication twins 3 each,
+real `RunRestoreSuite` 1, `CodexHomeSuite` 4, `JsonCheckpointSuite` 2, `RunModelsSuite` 1,
+`SettingsContractSuite` 9 and architecture 26 across 13 suites: all 153 cases passed with no database skips.
+The new shared JSON cases check every document role, malformed/unstorable rollback, JSONB member/number/string
+forms and 40 generated nested typed checkpoint values on each twin. The previously blocked supervised retention
+suite now executes and passes. The full format check, rejecting format canary and import audit of 25 Scala files
+pass. No native build or frozen-answer replacement was performed.
+
+Files for this coherent commit: automation-model `RunService` and `StepJournal`, and the two model fixtures;
+automation-surface `RunDocuments`, the shared `AgentStateControllers` parser, `RunWording` and `RunModelsSuite`;
+automation-config `RunDocumentConfig`/suite; server `Composition`, `Serving`, `RunStorage`, `ServerAnswers`,
+the new `RunStorageJsonContract`, both run/step/quota fixture registrations, `RunServiceContract`,
+`RunRestoreSuite` and `RunSupervisionReloadSuite`; settings reference and catalogue contract, ADR 0085/index,
+configuration reference and this ledger. The mechanical argument insertions use §14.24's checked tool.
+Failed-code attempt recording, broader retry/fault coverage, engine-owned replays and restored-density/native
+evidence still follow; this part does not declare S7 accepted.

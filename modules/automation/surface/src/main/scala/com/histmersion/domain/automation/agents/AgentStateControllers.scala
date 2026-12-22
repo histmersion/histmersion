@@ -55,7 +55,11 @@ object AgentStateControllers:
       updatedAt = WireAgentState.At.lift.carried(state.updated)
     )
 
-  def document(asked: WireAgentState.Value, limits: Scratch.Limits): Either[Problems, Scratch.Value] =
+  def document(
+      asked: WireAgentState.Value,
+      limits: Scratch.Limits,
+      storage: Option[RunService.DocumentLimits] = None
+  ): Either[Problems, Scratch.Value] =
     val text = Text.written(Text.lift.carried(asked))
     for
       _ <- Either.cond(
@@ -66,7 +70,7 @@ object AgentStateControllers:
       json <-
         try Right(readFromString[Json](text))
         catch case _: JsonReaderException => Left(NonEmptyVector.one(Problem.NotJson(asked)))
-      _ <- Either.cond(storable(json), (), NonEmptyVector.one(Problem.NotJson(asked)))
+      _ <- Either.cond(storable(json, storage), (), NonEmptyVector.one(Problem.NotJson(asked)))
       _ <- Either.cond(
         numbers(json).forall(number => limits.digits.admitsDigits(digits(number))),
         (),
@@ -93,11 +97,12 @@ object AgentStateControllers:
     case Json.Obj(fields)                       => fields.fields.toVector.flatMap((_, value) => numbers(value))
     case Json.Null | Json.Bool(_) | Json.Str(_) => Vector.empty
 
-  private def storable(json: Json): Boolean = json match
-    case Json.Str(value)          => !value.contains('\u0000')
-    case Json.Num(value)          => value.toBigDecimal.isDefined
-    case Json.Arr(values)         => values.forall(storable)
-    case Json.Obj(fields)         => fields.fields.forall((name, value) => !name.contains('\u0000') && storable(value))
+  private def storable(json: Json, storage: Option[RunService.DocumentLimits]): Boolean = json match
+    case Json.Str(value) => !value.contains('\u0000')
+    case Json.Num(value) =>
+      exact(value).exists(number => storage.forall(_.fits(number)))
+    case Json.Arr(values) => values.forall(storable(_, storage))
+    case Json.Obj(fields) => fields.fields.forall((name, value) => !name.contains('\u0000') && storable(value, storage))
     case Json.Null | Json.Bool(_) => true
 
   private def kept(fields: Vector[(String, Json)]): Vector[(String, Json)] =

@@ -11,7 +11,7 @@ final class InMemoryQuotaPublicationSuite extends QuotaPublicationContract:
     val memory = SharedMemory()
     val clock = LeaseServiceContract.moving
     use(
-      RunStorage.inMemory(memory, clock, RunServiceContract.ids(clock)),
+      RunStorage.inMemory(memory, clock, RunServiceContract.ids(clock), documents = RunServiceContract.documents),
       PlanPoolService.InMemory(memory.cell(PlanPoolService.Pools.none)),
       memory,
       clock
