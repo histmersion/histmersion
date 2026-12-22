@@ -62,7 +62,11 @@ final class StorageControllersSuite extends FunSuite:
       reports,
       cache,
       Live.fixed(
-        StorageBudgets(cache = cacheSettings, tables = DiagnosticsService.Limit(5), lowFree = StorageBudgets.LowFree(0L))
+        StorageBudgets(
+          cache = cacheSettings,
+          tables = DiagnosticsService.Limit(5),
+          lowFree = StorageBudgets.LowFree(0L)
+        )
       ),
       Live.fixed(
         Backup.Settings(
