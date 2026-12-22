@@ -16,9 +16,9 @@ Read `docs/writing-guide.md` before writing. It is the contract, not a suggestio
 Guessing a tag returns nothing. Start from the facets:
 
 ```bash
-histmersion facets tags --prefix sea
-histmersion facets places --prefix anat
-histmersion facets topics
+histmersion facets --field tags --prefix sea
+histmersion facets --field places --prefix anat
+histmersion facets --field topics
 ```
 
 (`{{tool:facets}}` with `field: "tags"|"authors"|"places"|"topics"|"status"`.)
@@ -27,24 +27,24 @@ Then run the filter and **page through the whole result set** — an answer buil
 when the filter returned forty is wrong even if every sentence is true:
 
 ```bash
-histmersion search "sea peoples -egypt" --tag lba_collapse --from -1300 --to -1100 --limit 50
+histmersion search --q "sea peoples -egypt" --tag lba_collapse --from -1300 --to -1100 --limit 50
 histmersion search --tag lba_collapse --from -1300 --to -1100 --limit 50 --offset 50
 ```
 
 ## 2. See where and when the evidence sits, before reading anything
 
 ```bash
-histmersion search --tag lba_collapse --group time,region --depth 2 --samples 3
-histmersion search --tag lba_collapse --group region,time --depth 2 --as-of -1200
+histmersion histogram --tag lba_collapse --by time,region --depth 2 --samples 3
+histmersion histogram --tag lba_collapse --by region,time --depth 2 --asOf -1200
 histmersion histogram --tag lba_collapse --from -1400 --to -1000
-histmersion geo-when --place "Anatolia" --from -1300 --to -1100
+histmersion geo when --place "Anatolia" --from -1300 --to -1100
 ```
 
-(`{{tool:search}}` with `groupBy`/`depth`/`asOf`, `{{tool:histogram}}`,
+(`{{tool:histogram}}` with `by`/`depth`/`asOf` for the tree, without them for the bars;
 `{{tool:geo_when}}`.) Counts in a tree are **non-additive** — a source is counted in every
 bucket its period overlaps — so read the double-counting line the tree prints.
 
-`histmersion query "<one read-only SELECT>"` (`{{tool:query}}`) covers cross-tabulations the filters
+`histmersion query --body '{"sql":"<one read-only SELECT>"}'` (`{{tool:query}}`) covers cross-tabulations the filters
 cannot express; `histmersion schema` lists what it can read. Deep time is an `int8range` of signed years:
 the inclusive upper bound is `upper(period) - 1`.
 
@@ -52,8 +52,8 @@ the inclusive upper bound is `upper(period) - 1`.
 
 ```bash
 histmersion get <citekey>            # frontmatter + findings
-histmersion get <citekey> --full     # the OCR'd text
-histmersion passages <citekey> "<words>"  # where in that text it says so (offsets for get --offset)
+histmersion get <citekey> --fullText true   # the OCR'd text
+histmersion passages <citekey> --q "<words>"  # where in that text it says so (offsets for get --offset)
 histmersion neighbors <citekey>      # typed edges: cites / challenges / refutes / supersedes / updates
 ```
 
@@ -69,9 +69,9 @@ Only search the open web to fill a gap the corpus cannot answer — and if you d
 Write the draft to a local file (this is the one place this skill writes to disk), then upload it:
 
 ```bash
-histmersion article list --kind report "<topic>"    # does it already exist?
+histmersion article list --kind report --q "<topic>"    # does it already exist?
 histmersion article get <slug>                       # read before you touch it
-histmersion article put --kind report /tmp/<slug>.md
+histmersion article put /tmp/<slug>.md --kind report
 histmersion article patch <slug> --append-file /tmp/<slug>-addendum.md
 ```
 
@@ -106,7 +106,7 @@ figure. Keys mirror the filter one-to-one and repeat for arrays:
 
 Paste the deep link next to the claim it supports. `histmersion histogram` already returns a Markdown
 table plus a bar chart if the report needs the numbers inline. Use the server URL from
-`histmersion health` / `/api/config` if it is not the default.
+`histmersion ui config` / `/api/config` if it is not the default.
 
 ## Done means
 
@@ -115,4 +115,4 @@ none "neither cited nor given a reason"); every paragraph
 cites a `[[citekey]]`; disagreements and unresolved questions each have a section; the article is
 filed and linked from its concept article; **`/review-article <slug> --fix` has run and returned no
 MAJOR finding** (the panel, not the writer, decides that the rules were followed); and
-`histmersion queue log add "report: <slug> — <one line>"` records it.
+`histmersion queue add log --text "report: <slug> — <one line>"` records it.

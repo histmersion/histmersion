@@ -7,7 +7,7 @@ Everything above applies, with these differences:
   and `</article>`; the writing guide follows these notes.
 - Where your instructions say to run a `histmersion` command, call the tool of the same purpose:
   `get` → `{{tool:get_source}}` (`section: "findings"`, `"summary"`, or none for the whole record;
-  `"body"` with `offset` for `--full`), `get --full | grep` →
+  `"body"` with `offset` for `--fullText true`), `passages <ck> --q …` →
   `{{tool:passages}}` (each match with the `offset` `{{tool:get_source}}` reads on from — never page
   through a body to find a term), `neighbors` → `{{tool:neighbors}}`, `search` → `{{tool:search}}`,
   `article coverage` → `{{tool:article_coverage}}`, `query` → `{{tool:query}}`, `followups` →

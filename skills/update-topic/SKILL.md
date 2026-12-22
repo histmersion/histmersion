@@ -11,70 +11,69 @@ allowed-tools: Bash(histmersion:*), {{tool:*}}, Agent
 How current is the topic already?
 
 ```bash
-histmersion query "select max(year) as newest, count(*) as n from sources where '<topic_slug>' = any(topics)"
+histmersion query --body "{\"sql\":\"select max(year) as newest, count(*) as n from sources where '<topic_slug>' = any(topics)\"}"
 histmersion search --topic <topic_slug> --sort year --limit 10
 ```
 
-(`{{tool:query}}`, `{{tool:search}}`.) `histmersion facets topics --prefix <stem>` lists the
+(`{{tool:query}}` with `body: {sql}`, `{{tool:search}}`.) `histmersion facets --field topics --prefix <stem>` lists the
 topic vocabulary if you are unsure of the slug — a filter with an unknown topic returns nothing.
 
 ## 2. Pull only what is new
 
 ```bash
 # new literature since the watermark, already deduped against the corpus
-histmersion discover search "<topic query>" --since <watermark> --not-in-db --limit 25
-histmersion discover search "<topic query>" --since <watermark> --not-in-db --sort cited --limit 25
+histmersion discover search --q "<topic query>" --since <watermark> --notInDb true --limit 25
+histmersion discover search --q "<topic query>" --since <watermark> --notInDb true --sort cited --limit 25
 
 # integrity delta
-histmersion assess update-retractions        # background; re-run or check retractionsStatus for completion
+histmersion assess update-retractions        # background; `histmersion assess retractions` shows when it finished
 ```
 
-(`{{tool:discover}}` with `since` + `notInDb: true`; `{{tool:assess}}` with
-`updateRetractions: true`.)
+(`{{tool:discover}}` with `since` + `notInDb: true`; `{{tool:update_retractions}}`.)
 
-Then the **forward** delta: run the **find-followups** skill with `--since <watermark>` on the
+Then the **forward** delta: run the **find-followups** skill with `since: <watermark>` on the
 topic's foundational sources —
 
 ```bash
 histmersion search --topic <topic_slug> --status foundational --limit 20
-histmersion followups <citekey> --since <watermark>
+histmersion followups --body '{"id":"<citekey>","since":<watermark>}'
 ```
 
 and re-assess the topic's existing sources for newly-flagged retractions/corrections
-(`histmersion assess <citekey> --apply`).
+(`histmersion assess --body '{"id":"<citekey>","apply":true}'`).
 
-`--not-in-db` and `--since` are the whole point: do not re-read the topic, only the delta.
+`--notInDb true` and `--since` are the whole point: do not re-read the topic, only the delta.
 
 ## 3. Incorporate
 
 - Queue the genuinely new and relevant DOIs:
-  `histmersion queue tasks add "10.x/y — <paper>, new since <year>" --topic "Update: <topic_slug>"`.
-- Ingest and enrich each (**ingest-paper** skill): `histmersion ingest <doi>` → `patch_source` →
-  `refs --apply` → `assess --apply`.
-- Downgrade anything now superseded or debunked: `histmersion patch <citekey> --status superseded` plus a
-  `supersedes` edge from the newer source (see **find-followups**).
+  `histmersion queue add tasks --text "10.x/y — <paper>, new since <year>" --topic "Update: <topic_slug>"`.
+- Ingest and enrich each (**ingest-paper** skill): `histmersion ingest --body '{"id":"<doi>","legalOnly":true}'`
+  → `patch_source` → `refs` with `apply: true` → `assess` with `apply: true`.
+- Downgrade anything now superseded or debunked: `histmersion patch <citekey> --body
+  '{"metadata":{"status":"superseded"}}'` plus a `supersedes` edge from the newer source (see **find-followups**).
 
 ## 4. See what moved, then update the article
 
 Before rewriting anything, look at the shape of the evidence:
 
 ```bash
-histmersion search --topic <topic_slug> --group time,region --depth 2 --samples 3
+histmersion histogram --topic <topic_slug> --by time,region --depth 2 --samples 3
 histmersion histogram --topic <topic_slug>
-histmersion facets tags --topic <topic_slug>
+histmersion facets --field tags --topic <topic_slug>
 ```
 
-(`{{tool:search}}` with `groupBy: "time,region"`, `{{tool:histogram}}`,
+(`{{tool:histogram}}` with `by: "time,region"` for the tree, without it for the bars,
 `{{tool:facets}}`.)
 
 Then extend the topic's article — read it first, and **append**, never re-upload:
 
 ```bash
-histmersion article list --kind concept "<topic>"
+histmersion article list --kind concept --q "<topic>"
 histmersion article get <slug>
 ```
 
-`{{tool:patch_article}} { slug, patch: { append: "## What changed since <year>\n\n…" } }`.
+`{{tool:patch_article}} { slug, body: { append: "## What changed since <year>\n\n…" } }`.
 Every paragraph cites a `[[citekey]]`; name the years; state the disagreement rather than smoothing
 it. Follow `docs/writing-guide.md`.
 
@@ -84,7 +83,7 @@ Tell the user what is genuinely new, what shifted the consensus, and what got
 retracted/superseded — **not** a re-summary of the whole topic. Then log it:
 
 ```bash
-histmersion queue log add "update-topic <topic_slug>: N new sources, M superseded, retraction sweep clean"
+histmersion queue add log --text "update-topic <topic_slug>: N new sources, M superseded, retraction sweep clean"
 ```
 
 ## Autonomy

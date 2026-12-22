@@ -31,7 +31,7 @@ Run the filter, page through the whole result set, and for each source extract *
 claim | citekey | date | place | confidence | source-location (summary/finding/body)
 ```
 
-Source: `get_source` (summary, findings) or `get_source --full` (body text). **Never memory.**
+Source: `get_source` (summary, findings) or `get_source` with `fullText: true` (body text). **Never memory.**
 State the filter and its total in the form `search {…} → N`. If N > 40, narrow with `facets` and
 state both filters. Every one of those N citekeys will end in *Sources cited* or *Not used*.
 <!-- /only:writer -->

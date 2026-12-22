@@ -302,7 +302,7 @@ events, goals and places over MCP; the rationale text is wrong, and milestone-st
 
 ## 3. Behaviour differences a skill relies on
 
-Each with the edit it needs. B1–B8 are drafted (§6); B9–B14 are notes for the reviewer of the drafts.
+Each with the edit it needs. B1–B8 are drafted (§6); B9–B16 are notes for the reviewer of the drafts.
 
 - **B1. MCP request bodies move under `body`.** Next projects each REST operation onto one tool: path captures and
   query parameters are top-level arguments, a JSON request body is one argument `body`
@@ -371,6 +371,15 @@ Each with the edit it needs. B1–B8 are drafted (§6); B9–B14 are notes for t
   (`FilterLawSuite`); the M8 §70 triage of `/api/places?q=` result sets may change which id a name resolves to.
 - **B14. Status vocabulary, edge kinds, signed years, citekey shape:** unchanged (next's `Source.Status`,
   `Edge.Kind` and the int8range encoding are master's, `migration.md` §2).
+- **B15. Agent-state keys travel in a path segment.** `review-article` stores its rounds under
+  `review/<slug>/round<N>`; next's `agent-state get|set <key>` puts the key in the URL path
+  (`/api/agent-state/{key}`). No test covers a key holding `/` (none found under `modules/**/src/test`). The live
+  `agent_state` table is empty (read-only `query`, 2026-12-23), so nothing in flight depends on it, but the skill
+  does: check the round trip once on next, and if the CLI or Tapir splits the key, encode it or change the scheme.
+- **B16. Next offers more writes over MCP than master did.** `merge_apply` (master: "deliberately not an MCP
+  tool") and the Calibre collection tools `collection_*` (master: "no MCP tool for Calibre — host-local by
+  design"). The drafts keep master's rule in prose ("never call `merge_apply`"; Calibre through the CLI). Whether
+  agents may use them is the owner's call (`../design/mcp-redesign.md` Q3 is the general form).
 
 ## 4. The rewrite plan
 
@@ -481,14 +490,20 @@ retired). Read, not changed:
 ## 6. The drafts (second commit)
 
 Rewritten on this branch, behaviour-preserving, for every reference whose next equivalent exists: the 19 skills
-except `histmersion-dev`, the four review-panel definitions and `review-common`, and `docs/writing-guide.md`.
+except `histmersion-dev`, the three review-panel definitions with CLI lines (`article-fixer`,
+`article-rules-reviewer`, `article-skeptic`) and `review-common`, and `docs/writing-guide.md`. The other twelve
+definitions and the fragments `review-fixer`, `review-rules`, `review-skeptic` name only agent-toolbox tools, which
+next keeps, and are unchanged.
 Each draft changes names, argument shapes and command spellings only; no rule, step or sentence of judgement
 changes. Left as master wrote them, because next has no equivalent yet:
 
 | file | lines (master numbering) | reason |
 |---|---|---|
 | `skills/import-file/SKILL.md` | 13–37 (upload and OCR), 39–50 (job progress and the enrich manager) | G-N1; items 11, 15 |
-| `skills/histmersion-ingest/SKILL.md` | table rows for a file the server or the user can read; "OCR is asynchronous" paragraph's `reocr`; 100–108 (auto-enrich and the enrich manager) | G-N1; item 15 |
+| `skills/histmersion-ingest/SKILL.md` | 17–18 (the table rows for a file the server or the user can read), 23–25 (the note on two ingest tools), 45–46 (`--quality`, `reocr`), 100–108 (auto-enrich and the enrich manager), 157 (`rename_label`; the CLI forms beside it are drafted) | G-N1; items 2, 15 |
+| `skills/ingest-paper/SKILL.md` | 30 (the file fallback `histmersion ingest <path>`) | G-N1 |
+| `skills/bookkeeping/SKILL.md` | 43–44 (`--acquire-item` on a file ingest and a Calibre import, `acquireItem` on `{{tool:ingest}}`) | G-N1, G-N2 |
+| `skills/histmersion-compile/SKILL.md` | 98 (`histmersion lint --file`) | item 7 |
 | `skills/ingest-paper/SKILL.md`, `import-archive`, `import-calibre` | the "First check whether the server already queued it" paragraph (`manager`, `agent manager enrich`) | item 15 (M9 S11) |
 | `skills/histmersion-compile/SKILL.md` | 13–24 ("hand the five phases to the server") | B12 (M9 S10) |
 | `skills/review-article/SKILL.md` | 26–33 (§0, the server panel) | B12 (M9 S10) |
@@ -512,3 +527,5 @@ fails here by design until step 2 of §4.3.
 3. The user-scope `hist-db` MCP server: remove it at the cut-over?
 4. The two unwired hooks the skills mention (`article-gate`, the Calibre gaps reminder): wire them, or drop the
    sentences?
+5. B16: may agents use next's `merge_apply` and `collection_*` MCP tools, or does master's rule (people apply merges;
+   Calibre through the CLI) stand?

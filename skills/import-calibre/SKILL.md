@@ -6,25 +6,26 @@ allowed-tools: Bash(histmersion:*), {{tool:*}}
 
 # Import from the Calibre library
 
-Calibre holds the **originals** and is canonical. `histmersion calibre …` is the only way this workspace
-touches it — never run `calibredb` (or any other Calibre command) directly, and never a Calibre
+Calibre holds the **originals** and is canonical. `histmersion library … calibre` is the only way this
+workspace touches it — never run `calibredb` (or any other Calibre command) directly, and never a Calibre
 *write* command against the library.
 
-`histmersion calibre` runs on the **host**, because Calibre lives here; it reads the library and uploads
-the file to the server through the normal ingest path.
+`histmersion library <verb> calibre` asks the server's Calibre collection, which reads the library on
+the machine Calibre lives on and stores the file through the normal ingest path
+(`histmersion library calibre <verb>` runs the same collection on the CLI's own host instead).
 
 ## 1. Find the book (read-only)
 
 ```bash
-histmersion calibre search "<title / author / topic>" --limit 20
+histmersion library search calibre --q "<title / author / topic>" --limit 20
 ```
 
-Returns matching `id`, title, authors, year and available formats (no match prints "_No matching
-books in the Calibre library._"). To find the books the user added to Calibre that are not in the
-corpus yet, list the entries no source links, newest first, with their file paths:
+Returns matching `id`, title, authors, year and available formats. To find the books the user added
+to Calibre that are not in the corpus yet, list the entries no source links, newest first, with their
+file paths:
 
 ```bash
-histmersion calibre search --unlinked [--limit 20] ["<narrowing query>"]
+histmersion library search calibre --unlinked true [--limit 20] [--q "<narrowing query>"]
 ```
 
 PDF and EPUB import directly;
@@ -34,13 +35,12 @@ PDF and EPUB import directly;
 ## 2. Import
 
 ```bash
-histmersion calibre import <calibre-id> [--citekey <key>] [--format pdf|epub] [--no-wait] [--no-convert] [--acquire-item <id>]
+histmersion library import calibre --body '{"id":"<calibre-id>","citekey":"<key>","format":"pdf|epub","convert":true}'   # citekey, format optional; "convert":false skips the OCR
 ```
 
 The file is copied out, OCR'd (figures kept) and stored as a source with `provenance: calibre` and
-its `calibreId`, so the original can always be identified. The library itself is untouched. The
-command follows the OCR job to the end; with `--no-wait` it returns at once — follow
-the OCR job with `histmersion jobs <id>` (`{{tool:job_status}}`).
+its `calibreId`, so the original can always be identified. The library itself is untouched. Follow
+the OCR job with `histmersion jobs show <id>` (`{{tool:job}}`).
 
 There is no MCP tool for Calibre — it is host-local by design. Use the CLI.
 
@@ -57,7 +57,7 @@ Follow a run with
 in parallel. With no such line (agents off), or `enrichment not queued: <why>` (no model can run, the
 source already had findings or notes), enrich by hand as below.
 
-As in **ingest-paper**: `histmersion get <citekey> --full` to read, then `{{tool:patch_source}}` for
+As in **ingest-paper**: `histmersion get <citekey> --fullText true` to read, then `{{tool:patch_source}}` for
 `summary / topics / regions / period / tags / findings / notes / metadata.status`. Signed years, BCE
 negative; findings carry lat/lon. For a 500-page book, focus on the thesis and the load-bearing
 claims — an exhaustive pass is not the goal.
@@ -75,16 +75,16 @@ Importing from Calibre satisfies an acquire-queue entry, and the conversion job 
   later book, look alike. Check each one, then close it by hand if it is this work:
 
 ```bash
-histmersion queue acquire
-histmersion queue done <id>
+histmersion acquire list
+histmersion queue done <id> --status done
 ```
 
 ## Do NOT push it back
 
-A `provenance: calibre` source is already in the canonical store. `histmersion calibre gaps` skips it.
-Running `histmersion calibre push` on it would duplicate the book.
+A `provenance: calibre` source is already in the canonical store. `histmersion library gaps calibre` skips it.
+Running `histmersion library push calibre` on it would duplicate the book.
 
 ## Done means
 
 `histmersion get <citekey>` shows the OCR'd body plus real enrichment, the acquire item is closed, and
-`histmersion calibre gaps` does not list the citekey.
+`histmersion library gaps calibre` does not list the citekey.

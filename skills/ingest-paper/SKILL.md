@@ -12,12 +12,12 @@ The Histmersion database is the source of truth. Nothing here touches files: no 
 ## 1. Mechanical ingest (no LLM tokens)
 
 ```bash
-histmersion ingest 10.1038/nature14317                 # DOI
-histmersion ingest arxiv:2301.00001                    # arXiv id
-histmersion ingest 10.1038/nature14317 --citekey haak2015_massive --arxiv 1502.02783
+histmersion ingest --body '{"id":"10.1038/nature14317","legalOnly":true}'          # DOI
+histmersion ingest --body '{"id":"arxiv:2301.00001","legalOnly":true}'             # arXiv id
+histmersion ingest --body '{"id":"10.1038/nature14317","citekey":"<citekey>","arxiv":"1502.02783","legalOnly":true}'
 ```
 
-`{{tool:ingest_doi}}` with `id` (+ `citekey`, `arxiv`).
+`{{tool:ingest_doi}}` with `body: {id}` (+ `citekey`, `arxiv`).
 
 One command does: OpenAlex metadata → legal OA PDF (Unpaywall → CORE → OpenAlex OA → Europe
 PMC/PMC → arXiv → a repository landing page resolved one step (Zenodo, `citation_pdf_url`); PMC's JATS full text when no PDF is published —
@@ -25,10 +25,10 @@ the acquisition chain, `acquire.chain`) → OCR job keeping figures → `referen
 assessment. It is **idempotent**: re-ingesting an existing citekey refreshes
 metadata and never wipes enrichment.
 
-- Only a title? Resolve it first: `histmersion discover search "<title>" --limit 5` and pick the match.
+- Only a title? Resolve it first: `histmersion discover search --q "<title>" --limit 5` and pick the match.
 - No OA copy anywhere? The source is still created from metadata and the report says so. Ask the
   user for the file, then use the **import-file** skill (`histmersion ingest <path> --citekey <k>`).
-- OCR runs as a job. Follow it with `histmersion jobs` / `histmersion jobs <id>` (`{{tool:job_status}}`);
+- OCR runs as a job. Follow it with `histmersion jobs show <id>` (`{{tool:job}}`);
   a job that says `interrupted` just needs the same ingest re-run.
 
 ## 2. Enrich — the compile step, and the point of the corpus
@@ -47,7 +47,7 @@ source already had findings or notes), enrich by hand as below.
 Read the OCR'd text from the database, never a PDF and never a file on disk:
 
 ```bash
-histmersion get <citekey> --full          # {{tool:get_source}} { citekey, fullText: true }
+histmersion get <citekey> --fullText true   # {{tool:get_source}} { citekey, fullText: true }
 ```
 
 Then write the enrichment back with **`patch_source` only** — `put_source` replaces the whole source
@@ -56,7 +56,7 @@ and renumbers every finding, so it is for creation and deliberate re-import, not
 ```
 {{tool:patch_source}} {
   citekey: "haak2015_massive",
-  patch: {
+  body: {
     summary: "2-4 sentences in your own words, replacing the raw abstract.",
     topics:  ["proto_indo_european", "steppe_migration"],
     regions: ["Pontic-Caspian steppe", "Central Europe"],
@@ -88,16 +88,17 @@ Rules that matter:
 The CLI can do the same for small edits:
 
 ```bash
-histmersion patch <citekey> --topics a,b --regions "Anatolia" --period -1300,-1100 --status current \
-  --summary "..." --add-finding '{"claim":"...","region":"Ugarit","lon":35.8,"lat":35.6,"periodStart":-1200,"periodEnd":-1180,"confidence":"high"}'
+histmersion patch <citekey> --body '{"topics":["a","b"],"regions":["Anatolia"],"period":{"start":-1300,"end":-1100},
+  "metadata":{"status":"current"},"summary":"...","findings":{"add":[{"claim":"...","region":"Ugarit","lon":35.8,"lat":35.6,
+  "periodStart":-1200,"periodEnd":-1180,"confidence":"high"}]}}'
 ```
 
 ## 3. Connect it
 
 ```bash
-histmersion refs <citekey> --apply          # Crossref reference list → `references` edges
-histmersion assess <citekey> --apply        # retraction/correction/impact verdict → status
-histmersion neighbors <citekey>             # what the corpus already links to it
+histmersion refs --body '{"id":"<citekey>","apply":true}'      # Crossref reference list → `references` edges
+histmersion assess --body '{"id":"<citekey>","apply":true}'    # retraction/correction/impact verdict → status
+histmersion neighbors <citekey>                                # what the corpus already links to it
 ```
 
 (`{{tool:refs}}`, `{{tool:assess}}`, `{{tool:neighbors}}`.)
@@ -114,11 +115,13 @@ If the paper introduces a concept the corpus has no article for, create or exten
 Read the source's summary and findings. For each historical event mentioned (battles, migrations,
 destructions, polity formations, natural disasters, treaties, etc.):
 
-1. **Check for existing events:** `{{tool:events}} {query: "<name>"}` (CLI: `histmersion events search "<name>"`)
-2. **If the event exists:** add this source as an additional dating via `PATCH $HISTMERSION_PUBLIC_URL/api/events/{id}`
-   with `datings: [{eventId, citekey, timeSpan, method, note}]`. If the source's dates differ,
+1. **Check for existing events:** `{{tool:events}} {q: "<name>"}` (CLI: `histmersion events --q "<name>"`)
+2. **If the event exists:** add this source as an additional dating with `{{tool:patch_event}}`
+   (`id`, `body: {datings: [{eventId, citekey, timeSpan, method, note}]}`; CLI `histmersion events patch <id>
+   --body '…'`; REST `PATCH $HISTMERSION_PUBLIC_URL/api/events/{id}`). If the source's dates differ,
    the stored timeSpan should be the **intersection** (narrowest agreed range).
-3. **If the event is new:** create it via `PUT $HISTMERSION_PUBLIC_URL/api/events/{id}` with:
+3. **If the event is new:** create it with `histmersion events put <id> --body '…'` (REST
+   `PUT $HISTMERSION_PUBLIC_URL/api/events/{id}`) with:
    - `id`: descriptive slug (`battle_of_kadesh`, not `event_1`)
    - `label`: human-readable name
    - `kind`: `battle | migration | destruction | polity_formation | natural_disaster | diplomatic_era |
@@ -126,7 +129,7 @@ destructions, polity formations, natural disasters, treaties, etc.):
    - `timeSpan`: 4-point `{notBefore, beginBy, endFrom, notAfter}` — use `beginBy`/`endFrom` for
      the core range and `notBefore`/`notAfter` for the outer bounds when uncertain
    - `historicity`: `attested | legendary | mythological | disputed`
-   - `placeId`: gazetteer id if available (`{{tool:places}} {name: "<place>"}`)
+   - `placeId`: gazetteer id if available (`{{tool:places}} {q: "<place>"}`)
    - `citekey`: the source that attests this event
    - `parentId`: parent event if hierarchical (e.g., `destruction_of_pylos` → `mycenaean_palace_destructions`)
    - `description`: one sentence from the source's own words
@@ -135,7 +138,7 @@ destructions, polity formations, natural disasters, treaties, etc.):
 - Same event with different names → one entry with the most common name, alternative names in the
   description. Example: "Battle of Djahy" = "Battle of the Delta" → use the commoner name.
 - Same place with different names → one gazetteer entry, record alternatives via
-  `{{tool:place_names}}` (`histmersion places name add <id> "<name>" --lang <tag>`).
+  `{{tool:place_name_add}}` (`histmersion places name add <id> --body '{"name":"<name>","lang":"<tag>"}'`).
 - Multiple sources with different dates → `timeSpan` stores the intersection; individual source
   dates go in `datings[]`.
 
@@ -144,7 +147,7 @@ destructions, polity formations, natural disasters, treaties, etc.):
 Calibre is the canonical store for originals. After a fetch:
 
 ```bash
-histmersion calibre push <citekey>          # Calibre GUI must be closed
+histmersion library push calibre --body '{"citekey":"<citekey>"}'   # Calibre GUI must be closed
 ```
 
 or run the **sync-calibre** skill in bulk. The `histmersion calibre gaps --quiet` hook reminds you.
@@ -153,7 +156,7 @@ or run the **sync-calibre** skill in bulk. The `histmersion calibre gaps --quiet
 
 `histmersion get <citekey>` shows a real summary, ≥1 topic, ≥1 region, a period, ≥1 located finding and a
 non-`unassessed` status; `histmersion lint --rule no-findings --rule no-period --rule unassessed-status`
-does not list it; `histmersion calibre gaps` does not list it; and any historical events mentioned in
+does not list it; `histmersion library gaps calibre` does not list it; and any historical events mentioned in
 the source have been created or updated in the events database with this source as a dating.
 
 ## Writing rules

@@ -8,7 +8,7 @@ allowed-tools: Bash(histmersion:*), {{tool:*}}
 
 Calibre is the **canonical** store for originals (`CLAUDE.md` → "Calibre is canonical"). Anything
 Histmersion fetched that is not already `provenance: calibre` must be added there with metadata, or the
-user's library silently loses it. `histmersion calibre …` is the only way to touch Calibre — never
+user's library silently loses it. `histmersion library … calibre` is the only way to touch Calibre — never
 `calibredb` directly.
 
 The hook wired in `.claude/settings.json` runs `histmersion calibre gaps --quiet` after Bash calls and at
@@ -17,9 +17,9 @@ end of turn; it prints one line and exits 1 when gaps exist. This skill is the p
 ## 1. See the gap (safe, read-only)
 
 ```bash
-histmersion calibre gaps                 # the full list: citekey, title, year, authors, provenance, original
-histmersion calibre gaps --limit 20
-histmersion calibre sync                 # dry run: exactly what --apply would push
+histmersion library gaps calibre                 # the full list: citekey, title, year, authors, provenance, original
+histmersion library gaps calibre --limit 20
+histmersion library sync calibre --body '{}'      # dry run: exactly what "apply":true would push
 ```
 
 A source is a gap when it has an original to push — stored on the server (`original: stored`) or
@@ -32,9 +32,9 @@ Getting its file is an acquisition, not a Calibre sync.
 ## 2. Push them (Calibre GUI MUST be closed)
 
 ```bash
-histmersion calibre sync --apply                     # everything
-histmersion calibre sync --apply --limit 10          # a batch at a time
-histmersion calibre push <citekey>                   # just one
+histmersion library sync calibre --body '{"apply":true}'               # everything
+histmersion library sync calibre --body '{"apply":true,"limit":10}'    # a batch at a time
+histmersion library push calibre --body '{"citekey":"<citekey>"}'      # just one
 ```
 
 Each push adds the file to Calibre with title/authors/DOI/tags from the database and records the
@@ -48,15 +48,15 @@ When a record that is already in Calibre changes its title or authors (a chapter
 volume, a corrected author list), bring the entry in line instead of pushing a duplicate:
 
 ```bash
-histmersion calibre update <citekey>                 # one entry
-histmersion calibre update --all                     # every linked entry: a dry run listing the changes
-histmersion calibre update --all --apply             # …written (Calibre GUI closed)
+histmersion library update calibre --body '{"citekey":"<citekey>"}'   # one entry
+histmersion library update-all calibre --body '{}'                     # every linked entry: a dry run listing the changes
+histmersion library update-all calibre --body '{"apply":true}'         # …written (Calibre GUI closed)
 ```
 
 It rewrites the entry named by the source's `calibreId`: title, authors ("First Last", no role or
 life dates), the record's year, identifiers (the DOI merged in; Calibre's ISBN, google, asin… kept)
 and tags (= the record's topics); publisher and description only where Calibre has none. The file
-stays as it is; `--all` leaves an entry linked from several records alone.
+stays as it is; `update-all` leaves an entry linked from several records alone.
 
 ## 3. Check for duplicates afterwards
 
@@ -68,16 +68,16 @@ histmersion lint --rule duplicate-sha256 --rule duplicate-doi
 
 (`{{tool:lint}}` with `rules: ["duplicate-sha256","duplicate-doi"]`.) Report a real duplicate to
 the user with both citekeys rather than deleting anything. If the user decides one record should go,
-`histmersion delete <citekey>` shows what would be removed (a dry run) and `--apply` removes it; it
+`histmersion delete <citekey>` shows what would be removed (a dry run) and `--body '{"apply":true}'` removes it; it
 never touches Calibre, so remove that entry in Calibre yourself only if the user asks.
 
 ## The other direction: books in Calibre that are not in the corpus
 
 ```bash
-histmersion calibre search --unlinked            # entries no source links, newest first, with file paths
+histmersion library search calibre --unlinked true   # entries no source links, newest first, with file paths
 ```
 
-Import the ones the user wants with `histmersion calibre import <id>` (see **import-calibre**); the
+Import the ones the user wants with `histmersion library import calibre --body '{"id":"<id>"}'` (see **import-calibre**); the
 import closes the acquisition item that names the book's DOI, and lists similar ones for you to check.
 
 ## Notes
