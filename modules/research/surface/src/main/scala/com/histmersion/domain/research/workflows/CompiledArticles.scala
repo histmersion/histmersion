@@ -63,9 +63,7 @@ final class CompiledArticles(
               )
             }
           case None =>
-            for
-              title <- read.title.map(Words.title).toRight(NonEmptyVector.one(CompileArticle.Refused.Untitled(slug)))
-              filter <- stated.toRight(NonEmptyVector.one(CompileArticle.Refused.Unfiltered(slug)))
+            for (title, filter) <- created(slug, read, stated)
             yield CompileArticle.Snapshot(
               slug = slug,
               mode = CompileDraft.Mode.Create,
@@ -79,6 +77,30 @@ final class CompiledArticles(
             )
       yield snapshot
     }
+
+  def admitted(request: RunService.Request): Either[Problems, Unit] =
+    site.authorizer
+      .lend(Grant.ResearchRead, request.starter.getOrElse(Principal.Anonymous)) {
+        for
+          asked <- Slug.parsed(Slug.Asked.lift.carried(request.target)).left.map(PutControllers.refused)
+          slug <- site.articles.canonical(asked)
+          stored <- site.articles.load(slug)
+          read <- options.read(request.params)
+          stated <- Article.Filter.normalised(Words.stated(read))
+          _ <- stored.fold(created(slug, read, stated).map(_ => ()))(_ => Right(()))
+        yield ()
+      }
+      .flatten
+
+  private def created(
+      slug: Slug,
+      read: RunOptions,
+      stated: Option[Article.Filter]
+  ): Either[Problems, (Article.Title, Article.Filter)] =
+    for
+      title <- read.title.map(Words.title).toRight(NonEmptyVector.one(CompileArticle.Refused.Untitled(slug)))
+      filter <- stated.toRight(NonEmptyVector.one(CompileArticle.Refused.Unfiltered(slug)))
+    yield (title, filter)
 
   def found(
       record: RunService.Record,

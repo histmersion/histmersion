@@ -29,6 +29,7 @@ final class CompileArticle(
 
   def pipeline: RunJobs.Pipeline = RunJobs.Pipeline.lift.carried(definition.id)
   def version: RunJobs.Version = RunJobs.Version.lift.carried(definition.version)
+  override def admitted(request: RunService.Request): Either[Problems, Unit] = owner.admitted(request)
 
   def run(record: RunService.Record, steps: RunSteps, models: RunProgram.Models^)(using
       Creator
@@ -213,6 +214,7 @@ object CompileArticle:
     ): Either[RunSteps.Halt, CompileDraft.Drafted]
 
   trait Owner:
+    def admitted(request: RunService.Request): Either[Problems, Unit]
     def snapshot(record: RunService.Record): Either[Problems, Snapshot]
     def found(
         record: RunService.Record,
