@@ -21,7 +21,7 @@ and required CI; browser-only evidence waits for S2 (owner Q1).
 | **S9** | activity and item pages | built on `m10-s9` for the available operations (§13); browser replay and dependent operations notYet | polled structured log and worklog, job page, place/event/job pages; runs/managers after M9 S7/S11; jobs/counters after M9 S2, seen after M2 |
 | **S10** | research overview, state, decisions, models | notYet; waits on M9 S6–S12 | each view against its M9 operations |
 | **S11** | phone and tablet layouts | built on `m10-s11` (§14); its own browser suite passes on the fixture; replays at 390 and 820 px and the live-density gesture budget notYet (S12) | layouts and gestures at 390 and 820 px widths |
-| **S12** | closure and equivalence | blocked on `m10-s12` (§16): personal preference storage needs a migration; Chromium execution denied | every row of §3 met; every S0 scenario replayed; budgets at live density; docs screenshots |
+| **S12** | closure and equivalence | part built on `m10-s12` (§16): unreachable state, page script with the text width setting and the marks, themes from tokens, every browser suite green; replay equivalence (0 of 69 fixture scenarios match), live-density budgets and docs screenshots notYet | every row of §3 met; every S0 scenario replayed; budgets at live density; docs screenshots |
 
 ## 2. Oracle (S0)
 
@@ -137,18 +137,18 @@ test passed in that run.
 |---|---|---|
 | page and server agree on the build id; a mismatch reloads | M1 | met in M1 (design/web.md §6); re-checked in S12 |
 | key-required mode (G106) | M1 | met in M1 (`KeyGate`); re-checked in S12 |
-| server unreachable, newest wins, typed failures | M1 (`Request`), S12 (every view) | partly |
-| theme light/dark from tokens; one control look | S12 (every slice keeps it) | partly (one look enforced by E-STYLESHEET) |
-| phone and tablet layouts | S11 | built (§14): Explore, Library, Research and the windows at phone and tablet widths; replays and live-density budget notYet (S12); the `/source` and `/article` text width control waits for their page script (S12) |
-| 100 ms rule for hover and typing | S2, S4, S5, S12 | notYet |
-| sanitised Markdown and CSP on every page | M1/M3 (`Html.sanitised`, CSP `'self'`), S12 | partly |
+| server unreachable, newest wins, typed failures | M1 (`Request`), S12 (every view) | built (§16): one alert over every view from the one transport (`Reachability`, laws; `reading.test.mjs` in Chromium); typed `Loaded` states per view as before; browser replay notYet |
+| theme light/dark from tokens; one control look | S12 (every slice keeps it) | met for the tokens (§16, `ThemeTokensSuite`); one look enforced by E-STYLESHEET; master's theme toggle not carried (migration §6, proposed) |
+| phone and tablet layouts | S11 | built (§14): Explore, Library, Research and the windows at phone and tablet widths; replays and live-density budget notYet; the `/source` and `/article` text width control built in S12 (§16) |
+| 100 ms rule for hover and typing | S2, S4, S5, S12 | notYet: no live-density run (§16) |
+| sanitised Markdown and CSP on every page | M1/M3 (`Html.sanitised`, CSP `'self'`), S12 | met on next's suites (§16): every Markdown path through `MarkdownHtml`/`Html.sanitised` (`SanitisedPropertySuite`, hostile article in `ArticlePagesSuite`); the policy header on every app route (`WebPageSuite`), source and article page, refused and missing ones included (`ServerPagesSuite`, `ArticlePagesSuite`); browser replay notYet |
 
 ### 3.7 Server-rendered pages
 
 | row | slice | state |
 |---|---|---|
-| `/source/{citekey}` | M3 S9; S12 for the marking script | partly |
-| `/article/{slug}` and `/article/index` | M5; S12 | partly |
+| `/source/{citekey}` | M3 S9; S12 for the marking script | built (§16): server marks, page script steps through them, text width control |
+| `/article/{slug}` and `/article/index` | M5; S12 | built (§16): `/article/index` is the `index` article (master's address, `/articles` redirects there; `ArticlePagesSuite`); the page script as on `/source` |
 | `/web/*` static assets | S3 (styles, fonts), S12 | partly (`index.html`, `main.js`, `style.css`, MapLibre served) |
 
 ## 4. Budgets
@@ -852,49 +852,78 @@ dependency or enforcement change.
 S7 question for M4: expose plugin defaults and credential descriptions
 even when the settings file contains no overrides; Save already supports the writes.
 
-## 16. S12: stopped at the schema boundary (2026-12-22)
+## 16. S12: closure (branch `m10-s12`, 2026-12-22)
 
-The lane starts at `0414204996`, the owner's decision to retain Reading/Page-wide as personal state on the server.
-No WIP commit or unfinished file changes were present. S12 remains `notYet`; this entry records a blocked attempt,
-not closure or equivalence.
+**First attempt (`f4374736d6`), superseded.** It stopped because a personal text width needed a schema change, and
+because Chromium could not launch in its sandbox. The owner then decided (2026-12-22) that the width is a saved
+setting through the existing settings service, with no migration (migration §6, row M10 S11, accepted).
 
-The existing personal tables in `V109__schema.sql` store bookmarks, notes, read marks and shared UI seen times.
-Bookmarks and notes have constrained item target kinds; read marks have source/article targets and timestamps;
-`ui_seen` has only `board` and `seen_at`, without a person key. `PersonalTables` and the stored row types expose no
-preference storage. `PersonalConfig` contains instance-wide list and note limits. None represents a person's text
-width. The existing V117 migration adds two finding indexes only.
+**Built** (commits `8481d158d1`, `0153a14b68`, `f3a273411e`):
 
-Persisting the requested setting therefore needs a schema change. Proposed shape for the owner's decision:
-personal preferences keyed by the existing personal owner identity, with a constrained Reading/Page-wide value
-and Reading as the absent preference. The personal service would enforce ownership; one operation registry entry
-would supply REST, MCP and CLI, with contract snapshots and reference pages, before the two pages use it. The brief
-allows only V117 and explicitly requires stopping when a migration is needed. No migration or enforcement change
-was made. The owner must decide how preference storage enters the permitted cut-over schema before implementation
-can continue.
+- **S4's browser test.** `points.test.mjs` failed for a real fault: MapLibre gives a vector tile feature's properties
+  as an object without a prototype, and the facade's `instanceof Object` test read every tiled site, event and
+  picture as absent, so period filtering dropped them all and no cluster formed. `JsValue` now reads any non-null
+  object by `typeof` and `Object.keys` (law over generated prototype-less records and features). The test's own two
+  races (counting requests before the debounced reloads settled; expanding the cluster from before the pictures
+  arrived) wait for the right state; no assertion was dropped. `smoke.test.mjs` had failed since S3 added
+  `boot.js`: its fixture now serves the boot script and the vendored files.
+- **Server unreachable, every view.** `web.kernel.request.Reachability` taps the one transport the shell hands every
+  view: a request the server does not answer raises one alert at the top of the shell; the next answer lowers it;
+  "Try again" asks the version. Each view keeps its typed `Loaded` state and what it loaded before.
+- **Themes from tokens only.** `ThemeTokensSuite` (server): every colour literal in `style.css` is a token on
+  `:root`, and the `prefers-color-scheme: dark` block holds only `:root` tokens the light theme defines. The mark
+  colours are tokens (`--mark-bg`, `--mark-ink`) in both.
+- **The pages' script.** `/source` and `/article` load `main.js`, which installs `web.pages.ReadingPage` when the
+  page has no `#app`; the pages carry the session's CSRF meta (issued or resumed as the app's page does, `no-store`;
+  fragments carry neither). `n` (outside a field) and "next ▼" step through the server's `mark#hl…` in order and
+  round again (`MatchNav` laws), scrolling the current one into view and outlining it.
+- **Text width.** `histmersion.ui.page-width` (`HISTMERSION_UI_PAGE_WIDTH`, `reading` default, `wide`) in
+  `reference.conf`, the settings contract and the configuration reference. The page reads it with
+  `SettingsOperations.Read` (prefix the key) and writes it with `Save`, which already serves REST
+  (`POST /api/settings`), MCP (`settings_write`) and the CLI (`config set`), so no operation, contract snapshot or
+  CLI help changes. Reading unsets the key; a failed save says so and the page returns to the saved width. The
+  control needs `settings.write`; a `settings.read` holder sees the saved width without it; anyone else reads at
+  the reading width. The state is the class `is-wide` on the page; `style.css` lifts the measure.
+- **`/article/index`** is the `index` article at master's address (`/articles` redirects there), already covered by
+  `ArticlePagesSuite`; it now has the page script like every article.
+- **Sanitised Markdown and CSP**: every Markdown path goes through `MarkdownHtml`/`Html.sanitised`
+  (`SanitisedPropertySuite`, the hostile article of `ArticlePagesSuite`); the policy header is checked on every app
+  route (`WebPageSuite`) and on source and article pages, found, missing and refused (`ServerPagesSuite`,
+  `ArticlePagesSuite`). The pages' script is same-origin, so the strict policy admits it unchanged.
 
-S4's points browser failure remains unresolved. Dependencies installed from the pinned lockfile, but the Chromium
-launch prerequisite failed inside the sandbox with:
+Differences proposed in migration §6 (rows M10 S12): no theme toggle (system theme only, G106), one unreachable
+alert, the pages' script without master's top bar and previews.
 
-```text
-FATAL:base/apple/mach_port_rendezvous_mac.cc:159
-Check failed: kr == KERN_SUCCESS.
-bootstrap_check_in org.chromium.Chromium.MachPortRendezvousServer.<pid>: Permission denied (1100)
-```
+**Checks** (pinned JDK 25.6.5.1, uncached `testOnly`):
 
-Automatic approval review rejected the unsandboxed retry with `approval request failed`. No browser was available
-to reproduce the reported cluster-proxy failure, and no speculative fixture change, skipped assertion or loosened
-test was committed. The initial default npm-cache write also failed with `EPERM`; installation subsequently passed
-using the writable cache, without a lockfile change.
+| check | result |
+|---|---|
+| `web-kernel/testOnly *` | 12 suites passed (new `ReachabilityLawSuite` 4; `JsValueLawSuite` 10) |
+| `web/testOnly *` | 45 suites passed (new `TextWidthSuite` 3, `MatchNavLawSuite` 3, `ReadingPageSuite` 4) |
+| `server/testOnly *ServerPagesSuite *WebPageSuite *ThemeTokensSuite *ArticlePagesSuite *ArticleRenderSuite *OpenApiContractSuite *McpContractSuite` | 7 suites passed |
+| `util-settings-config/testOnly *` (`SettingsContractSuite` with the key) · `cli/testOnly *CliHelpSnapshotSuite` | 11 · 1 suites passed |
+| `architecture/testOnly *` | 13 suites passed |
+| `scripts/enforcement/format-check.sh`; `ImportConventions.scala --check` on the 20 changed Scala files | passed; 0 need changes |
+| `npm run test:browser` (`web/fastLinkJS`, Chromium 1248) | 34 passed, 0 failed, 11 skipped (10 budgets: no live server; replay: no cluster named), three runs in a row; `points.test.mjs`, `smoke.test.mjs`, `reading.test.mjs` among the passes |
 
-Verification completed before stopping:
+`ResearchOracleReplaySuite` (DB-gated) changed only to strip the per-request session meta before comparing pages
+with master's captures (`PageCapture.served`); it was not run here.
 
-- `node --test modules/web/test/{oracle,budget-paths,budget-figures}.test.mjs`: 25 passed, 0 failed, 0 skipped.
-- `bash scripts/enforcement/format-check.sh`: passed, including the negative canary, using the JDK in `.sdkmanrc`
-  (`25.6.5.1-graalce`, reported by sbt as GraalVM Community Java 25.0.5.1).
-- `web/fastLinkJS`: started on the pinned JDK; no successful link is claimed. `sbt --client shutdown` was queued
-  behind it. The sandbox refused the cleanup signal to this lane's server with `operation not permitted`, and
-  automatic approval review rejected that retry with `approval request failed`.
+**Replay, fixture set.** `replay.test.mjs` on a fresh `histmersion_browser_replay_test` (cluster 55473, next's server
+on the JVM, S0's seed through next's operations, all six writes taken) with `HISTMERSION_REPLAY_ALL=1`: all 69
+scenarios captured at 390×844, 820×1180 and 1440×900 without a page error. Compared with the frozen answers by
+`oracle/answer.mjs`: **0 of 69 match at any width**; differences in the settled address at 93 steps and in the
+requests and the accessibility snapshot at all 207. `slices.json` therefore still lists only S3 as built: marking a
+slice built makes its scenarios a gate, and none would pass. Closing the replays is per-view work against the
+frozen answers (request shapes, addresses master settled on, the accessibility tree), slice by slice.
 
-The full browser suites, S0 replays at all three widths, live-density budgets, screenshots, `web/test`, server web
-and personal suites, contract snapshots and architecture tests have not run in this attempt. No frozen answer or
-snapshot was re-recorded; no test database was touched; no native build ran.
+**Not done, with the reason:**
+
+- **Live-density budgets and the live replay set**: both need the newest dump (8.7 GB) restored as a `*_test` copy
+  (18 GB). The disk had 13 GB free at the start of this lane and 5.9 GB at its end, so no restore was attempted.
+  `HISTMERSION_BUDGETS_SERVER_URL` was never set; the budget suites skipped.
+- **Docs screenshots**: not regenerated; they follow the replays.
+- **Every S0 scenario replayed as equal**: 0 of 69 (above).
+
+No frozen answer or snapshot was re-recorded; the only database touched was the replay's own scratch
+`histmersion_browser_replay_test`, which the suite drops; no native build ran.
