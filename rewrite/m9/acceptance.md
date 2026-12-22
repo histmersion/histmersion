@@ -2141,3 +2141,33 @@ its two twin registrations, `RunSurfaceContract`, graph reload contract, catalog
 entry point/new schema resource; CLI `RunCommandSuite`; settings reference/catalogue contract; ADR 0083, four
 reference pages, migration §6 and this ledger. Live quota publication, general canonical/retry/fault coverage,
 the engine-owned replays, restored-density measurements and native-step evidence still follow.
+
+### 14.23 S7 live quota publication (branch `m9-s7b`, 2026-12-22)
+
+The production composition now registers `POST /api/agents/quota/claude` through the existing typed REST-only
+catalogue and gated transport. It uses the live plan settings, production pool service and shared transaction,
+under maintenance admission. A person requires settings.write; a step token authorizes only this quota report
+and never falls back to human credentials. The strict request codec rejects unknown keys in either level.
+
+Run-token authority now brackets publication as well as read admission. The token registry serializes a report
+with revocation and checks expiry again after its work. A durable step holds the lease fence and run row lock
+through the pool update, checks continuation and lease expiry before returning, and rolls every reported window
+back on refusal. The step-token adapter retains the current permission intersection. No external model or tool
+call is moved into a database transaction. ADR 0084 records the boundary and its reason.
+
+Local uncached checks: `InMemoryQuotaPublicationSuite` and `PostgresQuotaPublicationSuite` 3 each (real HTTP
+publication, replaced tenure, strict input; token and lease expiry after multi-window writes on fake clocks);
+`RunCatalogueSuite` 5; `OpenApiContractSuite` 3; `QuotaGuardControllersSuite` 4; `RunTokensClockSuite` 2;
+step twins 29 each; architecture 26 across 13 suites. All 104 cases passed, with no database skips. The first
+HTTP fixture reused a changed body with its old content length and was corrected; the subsequent strict-input
+check exposed the old permissive codec, which is now fixed. The import audit inspected 13 Scala files and passed;
+the full format check and rejecting format canary passed.
+
+Files for this coherent commit: automation-model `RunToken`, `RunTokens`, `RunSteps`, and the capture-aware
+`RunService.publishing` callback; automation-surface `StepTokens` and `QuotaGuardControllers`; automation-wire
+`QuotaGuardInfo`; server `Composition`, the new shared `QuotaPublicationContract` and its two store suites,
+`RunCatalogueSuite`, and `RunContractCapture`; the additive generated `contract/quota-guard-schema.json`, ADR
+0084/index, REST reference and this ledger. The capture entry point is now `recordRunContracts`; regeneration
+leaves the existing run-list snapshot byte-for-byte unchanged. No frozen run answer, enforcement rule or
+separation deferral changes. Canonical/retry/fault coverage, engine-owned replays and density/native evidence
+still follow; no local native build was run.

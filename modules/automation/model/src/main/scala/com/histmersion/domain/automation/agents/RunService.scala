@@ -31,7 +31,7 @@ trait RunService:
   def reconcile(lease: Lease, mark: RunService.Record -> RunJobs.Observed)(using
       Creator
   ): Either[Problems, Vector[RunService.Record]]
-  def publishing[A](lease: Lease, id: Id[RunJobs.Row])(work: RunService.Record -> Either[Problems, A])(using
+  def publishing[C^, A](lease: Lease, id: Id[RunJobs.Row])(work: (RunService.Record -> Either[Problems, A])^{C})(using
       Creator
   ): Either[Problems, A]
 
@@ -66,7 +66,7 @@ object RunService:
 
   final private class Implementation(jobs: RunJobs, leases: LeaseService, clock: Clock, ids: IdSource)
       extends RunService:
-    def publishing[A](lease: Lease, id: Id[RunJobs.Row])(work: Record -> Either[Problems, A])(using
+    def publishing[C^, A](lease: Lease, id: Id[RunJobs.Row])(work: (Record -> Either[Problems, A])^{C})(using
         Creator
     ): Either[Problems, A] =
       leases.fenced(lease)(jobs.locked(id).flatMap(decoded).flatMap(work))
@@ -204,7 +204,7 @@ object RunService:
     def reconcile(lease: Lease)(using Creator): Either[Problems, Vector[Record]] = service.reconcile(lease)
     def reconcile(lease: Lease, mark: Record -> RunJobs.Observed)(using Creator): Either[Problems, Vector[Record]] =
       service.reconcile(lease, mark)
-    def publishing[A](lease: Lease, id: Id[RunJobs.Row])(work: Record -> Either[Problems, A])(using
+    def publishing[C^, A](lease: Lease, id: Id[RunJobs.Row])(work: (Record -> Either[Problems, A])^{C})(using
         Creator
     ): Either[Problems, A] =
       service.publishing(lease, id)(work)
