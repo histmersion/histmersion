@@ -1,7 +1,8 @@
 package com.histmersion.domain.research.articles.review
 
 import com.histmersion.domain.automation.subjects.AgentRun
-import com.histmersion.domain.kernel.database.ReadTx
+import com.histmersion.domain.kernel.creator.Creator
+import com.histmersion.domain.kernel.database.{ReadTx, WriteTx}
 import com.histmersion.domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
 import com.histmersion.domain.library.Citekey
 import com.histmersion.domain.research.articles.Slug
@@ -751,3 +752,4 @@ object Ledger:
 
   private[review] trait Repository:
     def ledgers(slugs: Set[Slug])(using ReadTx): Either[Problems, Map[Slug, Ledger]]
+    def put(ledger: Ledger, creator: Creator)(using WriteTx): Either[Problems, Unit]
