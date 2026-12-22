@@ -1,0 +1,11 @@
+object RunSteps:
+  def check(halt: Halt): Unit = halt match
+    case Halt.Pause(problem, _) => ()
+    case Halt.Pause(_, until) => ()
+object Consumer:
+  val created = RunSteps.Halt.Pause(problem)
+  def check(halt: Any): Unit = halt match
+    case RunSteps.Halt.Pause(problem, _) => ()
+    case RunSteps.Halt.Pause(_, _) => ()
+    case Foreign.Halt.Pause(problem) => ()
+    case Halt.Pause(problem) => ()
