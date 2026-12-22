@@ -240,7 +240,24 @@ Mutations:
 | 16 | `MergeApply` reports the plan's change count as the replan's | both cases (replan law) |
 | 17 | `MergeApply` drops the last kind's writer | both cases (replan / counts) |
 | 18 | `MergeEncoding.resolution` drops the last answer | both cases (resolved count) |
-| — | the concurrent-snapshot guard: `MergeApply.unchanged`, `ImportedBundles`' and `ContributedBundles`' snapshot checks and the article exchange's compare-and-set each alone, and all four together, are equivalent mutants — the owners' other compare-and-set writes (library, media, catalogue, identity exchanges) still refuse the injected edit; the law holds by design and is pinned by the second case | — |
+| — | the concurrent-snapshot guard, through the merge: `MergeApply.unchanged`, `ImportedBundles`' and `ContributedBundles`' snapshot checks and the article exchange's compare-and-set each alone, and all four together, are equivalent mutants there — the other owners' compare-and-set writes still refuse the injected edit. Each guard is therefore pinned at its building block (below) | — |
+
+Each compare-and-set the merge relies on has a direct contract that a write whose snapshot is stale is refused with
+`ConcurrentSnapshot` and changes nothing; each was shown by disabling its guard (all reverted):
+
+| guard | contract | caught |
+|---|---|---|
+| `SourceService` carried source (`Import.Stored`, expected update) | `CarriedSourceContractSuite` (existing) | Database twin |
+| `MediaExchange.InMemory.store` / `AssetRepo.carried` (expected revision); carried links and removals (expected update) | `MediaExchangeContractSuite` (new, both twins) | Memory and Postgres twins |
+| `ArticleExchange` / `PostgresArticleExchange` store (expected update) | `ResearchContributionSuite`: a carried article whose expected update is stale … (new, both twins) | both twins (and the existing roll-back case on memory) |
+| `MergeApply.unchanged` (detached snapshot before commit) | `MergeApplyContractSuite`: ConcurrentBackup / ConcurrentStage (existing) | both twins |
+| `ImportedBundles` (snapshot before writer dispatch) | `ImportedBundlesContractSuite`: stale snapshot refuses before writer dispatch (existing) | both twins |
+| `ContributedBundles.consistent` (export metadata) | `LibraryContributionSuite`: a stale expected metadata is refused (new assertion; before it, the per-file check made this guard unobservable) | both twins |
+
+Finding: the new media contract showed the Postgres link store inserting a carried link whose snapshot expected it
+absent although one existed, failing on the uid constraint as an exception where the in-memory twin refuses it; the
+store now refuses it with `ConcurrentSnapshot` (commit "Refuse a carried link whose stale snapshot expects it
+absent"). The catalogue's carried writes have no compare-and-set of their own; they rely on `MergeApply.unchanged`.
 
 Ledger: the 214 `data/*` steps only this replay executed (`data/merge.txt` plan, applied, history and tables; all of
 `data/notes.txt` and `data/bundle.txt`; the harness's `data/backup.txt`, `data/import.txt` and `data/lint.txt` steps) are
@@ -273,7 +290,35 @@ they share one seeded composition (`MediaReadRoutesSuite`'s scenario) and one 15
 
 Then `DataMergePlanReplaySuite`, `ResearchOracleReplaySuite`, `CatalogueReplaySuite`.
 
-## 5. CI wiring
+## 5. Capabilities covered
+
+The cut-over bar (owner, 2026-12-22) is functional parity: every master capability exists or has its agreed
+replacement, no data is lost, and research in flight continues. Exact answers, tool names, CLI commands and REST
+formats are not part of it. A replay is retired once the capabilities it exercised are covered by functional, law or
+contract tests; this table is the list M12 reads.
+
+| retired replay | capability | covered by |
+|---|---|---|
+| MediaOracleReadSuite | list, page, filter and facet stored pictures | MediaReadRoutesSuite; AssetServiceContract (both twins) |
+| MediaOracleReadSuite | read one picture, its file and thumbnail; refuse unknown ones | MediaReadRoutesSuite |
+| MediaOracleReadSuite | locate pictures in space and time; picture map tiles | MediaReadRoutesSuite; CapturedTileOrderSuite; MapTileServiceContract |
+| MediaOracleReadSuite | a source's figures, their details and original bytes | MediaReadRoutesSuite; AssetServiceContract |
+| MediaOracleReadSuite | IIIF image service (info, region, size, format) | MediaReadRoutesSuite; IiifHttpSuite |
+| MediaOracleReadSuite | picture bookmarks | MediaReadRoutesSuite; AssetLinkRoutesSuite; AssetLinkServiceContract |
+| MediaLinkOracleSuite | create, list and delete semantic picture links (REST and MCP), with refusals | AssetLinkRoutesSuite; AssetLinkServiceContract; PostgresAssetLinkServiceSuite (frame law); MediaReadRoutesSuite (MCP) |
+| MediaCardReplaySuite | a source card's illustration (cover or figure) | MediaReadRoutesSuite; CardServiceContract |
+| MediaCardReplaySuite | place and event cards' pictures | CardServiceContract; link frame law (semantic links never reach cards) |
+| MediaOracleWriteSuite | upload and patch source figures, with refusals and no data loss | MediaWriteRoutesSuite; AssetServiceContract |
+| MediaCoverReplaySuite | upload a Calibre cover; run cover and illustration selection | MediaWriteRoutesSuite; AssetServiceContract (cover runs, previews, checkpoints) |
+| MediaLicenceReplaySuite | fill blank figure licences from the source | MediaWriteRoutesSuite; AssetServiceContract |
+| DataMergePlanReplaySuite | export a whole and a since bundle; import it into another instance | DataMergeLawSuite; BundleContractSuite; ImportedBundlesContractSuite |
+| DataMergePlanReplaySuite | back up and restore without losing a row | DataMergeLawSuite |
+| DataMergePlanReplaySuite | plan a merge, answer its questions, apply it as a job, read its history and ledger | DataMergeLawSuite; MergeApplyContractSuite; MergePlannerContractSuite; per-kind planning contracts |
+| DataMergePlanReplaySuite | refuse a merge over a concurrent edit without writing | DataMergeLawSuite; per-owner compare-and-set contracts (§2.5) |
+| DataMergePlanReplaySuite | export source and article notes after renames | DataMergeLawSuite; NoteRoundTripSuite |
+| DataMergePlanReplaySuite | lint and safe fixes on imported data | DataMergeLawSuite (runs); the lint rules' own suites |
+
+## 6. CI wiring
 
 None needed so far: the retired suites run inside `server/test`, and nothing names them in `.github/` or
 `project/enforcement`.
