@@ -2,6 +2,7 @@ package com.histmersion
 package server
 
 import api.media.assets.Asset as WireAsset
+import api.media.links.AssetLink
 import api.media.pictures.Picture
 import kernel.boundary.text.Show.shown
 import util.runtime.Scope
@@ -278,6 +279,38 @@ final class MediaReadRoutesSuite extends FunSuite:
       assertEquals((decoded.getWidth, decoded.getHeight), (60, 45))
     }
 
+  test("MCP media tools read the figures and links REST reads and answer a missing target as a tool error"):
+    scenario { server =>
+      val figures = json[Vector[WireAsset.Info]](server.get("/api/sources/zqfig2001_tell/assets"))
+      val listed = server.tool(name = "assets", arguments = """{"citekey":"zqfig2001_tell"}""")
+      assert(listed.text.contains(s"### ${figures.size} asset(s)"), listed.text)
+      figures.foreach(figure => assert(listed.text.contains(s"| ${figure.name.shown} |"), listed.text))
+      val none = server.tool(name = "assets", arguments = """{"citekey":"zqnone1900_x"}""")
+      assert(none.text.contains("### 0 asset(s) · zqnone1900_x"), none.text)
+      val links = server.get("/api/asset-links").text
+      val places = server.get("/api/asset-links?target_type=place").text
+      Vector(("{}", links), ("""{"targetType":"place"}""", places)).foreach { (arguments, rest) =>
+        val total = readFromString[AssetLink.Page](rest).total.shown
+        val answer = server.tool(name = "asset_links", arguments = arguments)
+        assert(answer.text.contains(s"### $total link(s)"), answer.text)
+        assert(answer.text.contains(""""isError":false"""), answer.text)
+      }
+      Vector(
+        (
+          "patch_asset",
+          """{"citekey":"zqfig2001_tell","name":"nope.png","body":{"revision":1}}""",
+          "No asset 'zqfig2001_tell/nope.png'"
+        ),
+        ("delete_asset_link", """{"id":999}""", "No asset link #999")
+      ).foreach { (name, arguments, text) =>
+        val refused = server.tool(name = name, arguments = arguments)
+        assertEquals(refused.status, 200)
+        assert(refused.text.contains(""""isError":true"""), refused.text)
+        assert(refused.text.contains(text), refused.text)
+      }
+      assertEquals(server.get("/api/asset-links").text, links)
+    }
+
   test("a picture bookmark reads back with the picture's caption as its title"):
     scenario { server =>
       val bookmarks = server.get("/api/bookmarks")
@@ -300,6 +333,20 @@ object MediaReadRoutesSuite:
         .method(Method.unsafeApply(method), Uri.unsafeParse(s"http://127.0.0.1:$port$path"))
         .contentType(contentType)
         .body(body)
+        .response(asByteArrayAlways)
+        .send(client)
+      Answer(
+        response.code.code,
+        response.headers.map(header => header.name -> header.value).toVector,
+        response.body.toVector
+      )
+    def tool(name: String, arguments: String): Answer =
+      val call = s"""{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"$name","arguments":$arguments}}"""
+      val response = basicRequest
+        .post(Uri.unsafeParse(s"http://127.0.0.1:$port/mcp"))
+        .contentType("application/json")
+        .header("Accept", "application/json, text/event-stream")
+        .body(call)
         .response(asByteArrayAlways)
         .send(client)
       Answer(
