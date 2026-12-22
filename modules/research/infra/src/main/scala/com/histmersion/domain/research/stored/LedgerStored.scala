@@ -140,24 +140,26 @@ private[research] object LedgerStored:
       )
     )
 
-  private def stored(entry: Ledger.Entry): Entry =
-    val finding = entry.finding
-    Entry(
-      finding = Finding(
-        id = finding.id,
-        reviewer = finding.reviewer.wire,
-        severity = finding.severity.wire,
-        kind = finding.kind,
-        where = finding.where,
-        quote = finding.quote,
-        problem = finding.issue,
-        fix = finding.fix,
-        evidence = Some(
-          finding.evidence.map(found => Evidence(found.citekey, found.offset, found.quote, found.ratio))
-        ),
-        escalated = Some(finding.escalated == Ledger.Escalated.Escalated),
-        pair = finding.pair.map(found => Pair(src = found.src, dst = found.dst))
+  def finding(finding: Ledger.Finding): Finding =
+    Finding(
+      id = finding.id,
+      reviewer = finding.reviewer.wire,
+      severity = finding.severity.wire,
+      kind = finding.kind,
+      where = finding.where,
+      quote = finding.quote,
+      problem = finding.issue,
+      fix = finding.fix,
+      evidence = Some(
+        finding.evidence.map(found => Evidence(found.citekey, found.offset, found.quote, found.ratio))
       ),
+      escalated = Some(finding.escalated == Ledger.Escalated.Escalated),
+      pair = finding.pair.map(found => Pair(src = found.src, dst = found.dst))
+    )
+
+  private def stored(entry: Ledger.Entry): Entry =
+    Entry(
+      finding = finding(entry.finding),
       run = entry.run,
       round = entry.round,
       status = Some(entry.status.wire),
