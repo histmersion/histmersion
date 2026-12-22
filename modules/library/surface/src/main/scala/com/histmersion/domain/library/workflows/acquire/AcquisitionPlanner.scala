@@ -2,16 +2,7 @@ package com.histmersion
 package domain.library.workflows.acquire
 
 import api.library.agents.AcquisitionAnswer
-import domain.automation.agents.{
-  AgentDefinition,
-  AgentRole,
-  Checkpoint,
-  RunProgram,
-  RunSelection,
-  RunService,
-  RunSteps,
-  StepState
-}
+import domain.automation.agents.{AgentDefinition, Checkpoint, RunProgram, RunSelection, RunService, RunSteps, StepState}
 import domain.automation.agents.generation.{Canonical, Definition, ToolStyle}
 import domain.automation.models.{Answer, Message, ToolLoop}
 import domain.library.workflows.AcquisitionSweep
@@ -27,7 +18,7 @@ import io.scalaland.chimney.Transformer
 import io.scalaland.chimney.dsl.*
 
 final class AcquisitionPlanner(
-    canonical: Canonical,
+    canonical: Canonical.Source,
     answer: Answer[AcquisitionSweep.Ranking],
     codecs: AcquisitionSweep.Codecs,
     settings: Live[AcquisitionSweep.Settings],
@@ -39,8 +30,8 @@ final class AcquisitionPlanner(
       models: RunProgram.Models^
   ): Either[RunSteps.Halt, AcquisitionSweep.Checked] =
     for
-      selected <- selection.forRun(record, AgentRole.Planner)
-      definition <- canonical.definitions
+      current <- canonical.read.left.map(RunSteps.Halt.Fail(_))
+      definition <- current.definitions
         .find(_.name == AgentDefinition.AcquisitionRanker.name)
         .toRight(
           RunSteps.Halt.Fail(
@@ -52,7 +43,8 @@ final class AcquisitionPlanner(
             )
           )
         )
-      system <- canonical.system(definition, ToolStyle.Bare).left.map(RunSteps.Halt.Fail(_))
+      selected <- selection.forRun(record, definition.role)
+      system <- current.system(definition, ToolStyle.Bare).left.map(RunSteps.Halt.Fail(_))
       config = settings.current
       ranked <- models.checked(
         AgentDefinition.AcquisitionRanker,
@@ -70,7 +62,7 @@ final class AcquisitionPlanner(
         codecs.ranked,
         StepState.MaxRetries.lift.carried(config.steps.retries),
         config.limit,
-        AgentDefinition.AcquisitionRanker.tools
+        definition.tools.filter(AgentDefinition.AcquisitionRanker.tools.contains)
       )((answer, round) => AcquisitionSweep.check(answer, discovered.offered, round))
     yield ranked
 

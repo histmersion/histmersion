@@ -3,7 +3,7 @@ package domain.automation.agents.generation
 
 import domain.automation.agents.{AgentDefinition, AgentRole, ToolName}
 import util.runtime.Live
-import util.storage.{Files, Key, Location, Root}
+import util.storage.{Content, Files, Key, Location, Root}
 
 import hearth.kindlings.optics.syntax.*
 import munit.FunSuite
@@ -308,7 +308,13 @@ final class AgentGeneratorSuite extends FunSuite:
     val written = Files
       .temporary(Location.AgentHomes) { out ?=>
         val homes: Root = out.path(Key.Root)
-        val generated = BundledTrees(Live.fixed(settings), homes, offered, clock).generate(AgentRuntime.generated, None)
+        val generated = BundledTrees(
+          Live.fixed(settings),
+          homes,
+          offered,
+          clock,
+          CanonicalFiles.bundledReader(offered, AgentRole.values.toVector)
+        ).generate(AgentRuntime.generated, None)
         (
           generated.map(_.written.runtimes),
           out.plain(Key("codex/home/article-skeptic.config.toml")),
@@ -325,6 +331,45 @@ final class AgentGeneratorSuite extends FunSuite:
       }),
       unknown.toString
     )
+
+  test("runtime generation reads current prompt overrides and leaves its prior tree intact on a malformed edit"):
+    val clock = Clock.fixed(Instant.parse("2026-12-18T00:00:00Z"), ZoneOffset.UTC)
+    val checked = Files.temporary(Location.AgentHomes) { out ?=>
+      val _ = out.folder(Key("definitions")).fold(problems => fail(problems.toString), identity)
+      val local = Files
+        .existing(Location.AgentHomes, out.path(Key("definitions")))
+        .fold(problems => fail(problems.toString), identity)
+      val bundled = Files
+        .bundled(Location.Install, getClass.getClassLoader, CanonicalFiles.bundle)
+        .fold(problems => fail(problems.toString), identity)
+      val probe = Key("probe.md")
+      val original = bundled.read(probe).fold(problems => fail(problems.toString), identity).text
+      val _ = local
+        .write(probe, Content.utf8(original + "\nGenerated local instructions.\n"))
+        .fold(problems => fail(problems.toString), identity)
+      val source = CanonicalFiles
+        .source(
+          Live.fixed(Canonical.Directory.lift.carried(local.path(Key.Root))),
+          offered,
+          AgentRole.values.toVector
+        )
+        .fold(problems => fail(problems.toString), identity)
+      val homes = out.path(Key("generated"))
+      val generator = BundledTrees(Live.fixed(settings), homes, offered, clock, source)
+      val _ = generator
+        .generate(Vector(AgentRuntime.Opencode), None)
+        .fold(problems => fail(problems.toString), identity)
+      val rendered = Files.existing(Location.AgentHomes, homes).fold(problems => fail(problems.toString), identity)
+      val key = Key("opencode/config/agents/probe.md")
+      val written = rendered.read(key).fold(problems => fail(problems.toString), identity).text
+      assert(written.contains("Generated local instructions."))
+      val _ = local
+        .write(probe, Content.utf8("No definition header.\n"))
+        .fold(problems => fail(problems.toString), identity)
+      assert(generator.generate(Vector(AgentRuntime.Opencode), None).isLeft)
+      assertEquals(rendered.read(key).map(_.text), Right(written))
+    }
+    assertEquals(checked, Right(()))
 
   test("the interactive review agents are the hand-written definitions, byte for byte"):
     val skeptic = interactive("article-skeptic")

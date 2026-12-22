@@ -34,7 +34,7 @@ import scala.caps.SharedCapability
 final class GoalPlanner(
     goals: GoalService,
     identifiers: PlanGoal.Identifiers,
-    canonical: Canonical,
+    canonical: Canonical.Source,
     answer: Answer[PlanGoal.Answer],
     codecs: GoalPlanning.Codecs,
     settings: Live[GoalPlanning.Settings],
@@ -52,8 +52,8 @@ final class GoalPlanner(
         .flatten
         .left
         .map(RunSteps.Halt.Fail(_))
-      selected <- selection.forRun(record, AgentRole.Planner)
-      definition <- canonical.definitions
+      current <- canonical.read.left.map(RunSteps.Halt.Fail(_))
+      definition <- current.definitions
         .find(_.name == AgentDefinition.GoalPlanner.name)
         .toRight(
           RunSteps.Halt.Fail(
@@ -61,7 +61,8 @@ final class GoalPlanner(
               .one(Definition.Refused(Definition.File("agents/goal-planner.md"), Definition.Flaw.Unreadable))
           )
         )
-      system <- canonical.system(definition, ToolStyle.Bare).left.map(RunSteps.Halt.Fail(_))
+      selected <- selection.forRun(record, definition.role)
+      system <- current.system(definition, ToolStyle.Bare).left.map(RunSteps.Halt.Fail(_))
       config = settings.current
       caps = config.caps.modify(_.subGoals).setTo(PlanGoal.Limit.capped(selected.subGoals, config.caps.subGoals))
       proposed <- models.checked(
@@ -80,7 +81,7 @@ final class GoalPlanner(
         codec = codecs.proposed,
         retries = StepState.MaxRetries.lift.carried(config.steps.retries),
         limit = config.limit,
-        allowed = AgentDefinition.GoalPlanner.tools
+        allowed = definition.tools.filter(AgentDefinition.GoalPlanner.tools.contains)
       )((answer, round) =>
         PlanGoal.check(
           answer,

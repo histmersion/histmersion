@@ -13,7 +13,7 @@ import domain.automation.agents.{
   StepState,
   ToolName
 }
-import domain.automation.agents.generation.CanonicalFiles
+import domain.automation.agents.generation.{Canonical, CanonicalFiles, Definition}
 import domain.automation.approvals.{ApprovalSettlement, DecisionPolicy, DecisionState, StoredProposals}
 import domain.automation.models.{Message, ModelClient, ModelClients, ModelRef, ModelStep, ModelTurn, ToolLoop, Usage}
 import domain.automation.subjects.Approval
@@ -200,6 +200,27 @@ object EnrichWorkflowReplay extends Assertions:
         autoWait = None
       )
     )
+    val baseline = value(
+      CanonicalFiles.bundled(AgentDefinition.bundled.flatMap(_.tools).distinct, AgentRole.values.toVector)
+    )
+    val sourceReads = SharedState(0)
+    val prompts = new Canonical.Source:
+      def read: Either[Problems, Canonical] =
+        val read = sourceReads.updateAndGet(_ + 1)
+        Right(
+          baseline
+            .modify(_.definitions)
+            .using(_.map { definition =>
+              val changed = definition
+                .modify(_.body)
+                .setTo(Text.promptBody(definition.body, read))
+                .modify(_.maxTurns)
+                .setTo(Definition.MaxTurns(2))
+              if definition.name == AgentDefinition.EnrichClassify.name then
+                changed.modify(_.tools).setTo(Vector(ToolName("facets")))
+              else changed
+            })
+        )
     def program: EnrichSource = EnrichmentWiring(
       world.sources,
       composition.articles,
@@ -218,7 +239,7 @@ object EnrichWorkflowReplay extends Assertions:
       settings,
       Live.fixed(Geocode.PlaceholderMin(4)),
       models.selection,
-      value(CanonicalFiles.bundled(AgentDefinition.bundled.flatMap(_.tools).distinct, AgentRole.values.toVector)),
+      prompts,
       world.clock
     ).program
     val control = Engine.Control()
@@ -288,6 +309,7 @@ object EnrichWorkflowReplay extends Assertions:
     if scenario == Scenario.NoText then
       assertEquals(paused.state, RunState.Failed)
       assertEquals(model.requests.get(), Vector.empty)
+      assertEquals(sourceReads.get(), 0)
       assertEquals(upstream.calls.get(), Vector.empty)
       assertEquals(value(world.sources.get(key)), before)
       assertEquals(value(world.worklist.find(item.id)), item)
@@ -295,6 +317,14 @@ object EnrichWorkflowReplay extends Assertions:
     else
       assertEquals(paused.state, RunState.Paused)
       assertEquals(model.requests.get().size, 5)
+      assertEquals(sourceReads.get(), 3)
+      assertEquals(model.requests.get().map(_.maxIterations).distinct, Vector(ToolLoop.Iteration(2)))
+      assertEquals(
+        model.requests
+          .get()
+          .map(request => Vector(1, 2, 3).filter(index => request.system.shown.contains(s"Live prompt read $index"))),
+        Vector(Vector(1), Vector(1), Vector(2), Vector(2), Vector(3))
+      )
       assertEquals(value(world.sources.get(key)), before)
       assertEquals(value(world.sources.findings(key)), Vector.empty)
       assertEquals(value(world.queues.listed(QueueItem.List.Log)), Vector.empty)
@@ -331,6 +361,7 @@ object EnrichWorkflowReplay extends Assertions:
       assertEquals(finished.state, RunState.Done)
       assertEquals(model.requests.get().size, 5)
       assertEquals(model.lookups.get(), looked)
+      assertEquals(sourceReads.get(), 3)
       assertEquals(upstream.calls.get().count(_ == "references"), 1)
       assertEquals(upstream.calls.get().count(_ == "work"), 2)
       assertEquals(upstream.calls.get().count(_ == "updates"), 1)
@@ -456,7 +487,7 @@ object EnrichWorkflowReplay extends Assertions:
               case Message.User(_) | Message.Assistant(_, _) => false
             }
             if !consulted then
-              assertEquals(request.tools.map(_.name).toSet, Set(ToolName("facets"), ToolName("search")))
+              assertEquals(request.tools.map(_.name).toSet, Set(ToolName("facets")))
               Right(
                 ModelTurn(
                   None,
@@ -555,6 +586,8 @@ object EnrichWorkflowReplay extends Assertions:
     def retractions(): Either[Problems, Retraction.Csv] = throw AssertionError("unexpected mirror")
 
   private object Text extends Newtype[String, Pure]:
+    private[EnrichWorkflowReplay] def promptBody(body: Definition.Body, read: Int): Definition.Body =
+      Definition.Body.lift.carried(carry(s"${unwrap(lift.carried(body))}\n\nLive prompt read $read\n"))
     def message(value: String): Message.Text = Message.Text.lift.carried(carry(value))
 
   private object Decimal extends Newtype[BigDecimal, Pure]:

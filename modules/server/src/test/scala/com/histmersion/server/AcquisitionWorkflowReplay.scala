@@ -71,6 +71,15 @@ object AcquisitionWorkflowReplay extends Assertions:
   private def value[A](answer: Either[Problems, A]): A = answer.fold(problems => fail(problems.toString), identity)
 
   def verify(world: CurrencyWorkflowContract.World, scenario: Scenario): Unit =
+    value(Files.temporary(Location.IngestOriginals) {
+      execute(world, scenario, summon[Files])
+    })
+
+  private def execute(
+      world: CurrencyWorkflowContract.World,
+      scenario: Scenario,
+      originalsFiles: Files^
+  ): Unit =
     val _ = value(
       world.records.put(
         goal,
@@ -150,8 +159,11 @@ object AcquisitionWorkflowReplay extends Assertions:
       works.foreach { row =>
         val _ = value(world.candidates.upsert(candidate(row, world)))
       }
-    val originalsFiles = Files.inMemory(Location.IngestOriginals)
-    val originals = StoredOriginals(originals = originalsFiles, acquired = Files.inMemory(Location.Spool))
+    val spool = Files.inMemory(Location.Spool)
+    def originals: StoredOriginals = StoredOriginals(
+      originals = value(Files.existing(Location.IngestOriginals, originalsFiles.path(Key.Root))),
+      acquired = spool
+    )
     val fetcher = Copies()
     val settings = Live.fixed(
       AcquisitionSweep.Settings(
@@ -204,7 +216,7 @@ object AcquisitionWorkflowReplay extends Assertions:
       ServerAnswers(),
       settings,
       models.selection,
-      value(CanonicalFiles.bundled(AgentDefinition.bundled.flatMap(_.tools).distinct, AgentRole.values.toVector)),
+      value(CanonicalFiles.bundledSource(AgentDefinition.bundled.flatMap(_.tools).distinct, AgentRole.values.toVector)),
       world.clock
     ).program
     val initial = models.engine(program(initialQueue), composition, authorizer)

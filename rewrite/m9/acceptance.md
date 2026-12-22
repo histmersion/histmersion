@@ -3677,3 +3677,32 @@ This step groups CurrencyServices, CurrencyServicesSuite and this ledger. The fo
 all 3 cases, and the 26 workflow cases per store pass with the corrected loader. The full format check and
 its failure canary pass; both Scala files pass ImportConventions. No oracle, enforcement, migration or
 native-build change was made.
+
+### 16.29 Read current configured prompts through the runtime owner
+
+Canonical.Source is the shared read port; Canonical.Directory and PromptConfig read the existing
+agents.prompts-dir setting. CanonicalFiles overlays bundled definitions, fragments and skills file by
+file. Absent local files use the bundle, while malformed present files refuse. Reads observe replacement
+bytes and current directory settings. Runtime generation uses the same source and retains its previous
+tree when a malformed edit refuses generation.
+
+The registered goal, enrichment and acquisition planners read the source for each fresh step, select
+the header's model role, honor its turn bound and intersect its tools with the compiled agent footprint.
+Composition owns the reader. Startup carries live directory data, and workflow Inputs carry settings;
+prompt capabilities are absent from those records and startup tuples. Probe prompts and generated
+runtime trees use that reader too. The UseCanonicalSource refactor and its separate input-field removal
+fixtures implement the mechanical constructor/fixture changes; planner reads and composition are design edits.
+
+PromptConfigSuite passes 2 cases. CanonicalSourceSuite passes 4, AgentGeneratorSuite 15, PromptTrimSuite
+6 and AgentRosterSuite 3: 30 uncached cases. The new physical-storage tests check partial overrides,
+replacement bytes, missing-directory fallback, live directory changes, malformed refusal and retention
+of an existing generated tree. The first compile required a ConfigFactory fixture correction and explicit
+ownership of fresh/optional capabilities; no capture checking was weakened. A fresh server compile passes.
+
+The enrichment engine fixture now changes prompt bodies per read, narrows classify to facets and sets
+a two-turn header. Its replay assertions check per-step reads, unchanged headers across validation retries,
+and no source reads on accepted resume. Acquisition fixtures use temporary physical original storage and
+reopen it when constructing replacement workers. Both actual-store workflow suites pass 26 cases each,
+AgentToolboxSuite passes 10, and architecture passes all 26 cases in 13 suites. The full format check and
+its failure canary pass; all 19 Scala files pass ImportConventions. No whole frozen transcript credit,
+enforcement, migration, oracle re-record or native-build result is claimed here.

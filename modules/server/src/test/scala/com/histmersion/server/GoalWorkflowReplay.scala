@@ -176,7 +176,9 @@ object GoalWorkflowReplay extends Assertions:
       GoalPlanner(
         world.goals,
         GoalPlanningLookup.identifiers,
-        value(CanonicalFiles.bundled(AgentDefinition.bundled.flatMap(_.tools).distinct, AgentRole.values.toVector)),
+        value(
+          CanonicalFiles.bundledSource(AgentDefinition.bundled.flatMap(_.tools).distinct, AgentRole.values.toVector)
+        ),
         GoalPlanner.answer(JsonAnswer.of[PlanAnswer](GoalPlanner.shape)),
         codecs,
         settings,
