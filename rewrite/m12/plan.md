@@ -172,21 +172,28 @@ is not "refreshed".
 
 The list, with each tool's owning slice, is the [runbook's §9](runbook.md#9-tooling-still-to-build).
 
-## 9. Open questions for the owner
+## 9. Decisions and defaults (2026-12-22)
 
-1. **Disk.** The data volume had 7.8 GiB free on 2026-12-22; a restored copy needs about 18–24 GB plus a 10 GiB
-   reserve (runbook §2 asks for 40 GiB free). S1, S2, S2b and S3's verification restore all need it. What may be
-   freed, or should the copies go to an external disk?
-2. **Where the pre-cut-over backup goes off the machine** (external disk, another machine), and how long it is kept.
-3. **After the promotion, does `next` stay the integration branch** (integrity.md's model: lanes into `next`, owner
-   batches into `master`, the security key only at promotion), or do lanes merge into `master` directly? The runbook
-   assumes the former.
-4. **The macOS candidate bundle.** CI is Linux-only for pull requests (ADR 0031). The proposal: next's bundle job runs
-   on demand and on `v*` tags with a macos-arm64 runner, as master's `bundle.yml` does today, so the S1–S3 candidate
-   is a CI artifact rather than a local build on the shared machine.
-5. **Budgets.** S1 measures the candidate against the absolute interactive budgets, not against master's figures.
-   Confirm that this is the bar (a miss then needs the owner's acceptance, not a comparison).
-6. **The owner's plugins and the install mode.** The live install links two user plugins (`oabooks` 0.2.2, `scadu`
-   0.2.1) into a relinked binary. They must be rebuilt against next's `plugin-api` (in their own repositories) before
-   S1. At the cut-over the installer then relinks locally (a native-image build on the owner's machine, memory-heavy)
-   or runs the JVM kit (`--jvm`). Which one, and who rebuilds the two plugins?
+Owner's decisions:
+
+- **In-flight runs:** the cut-over waits until every run in flight in the live data has its workflow and version
+  registered on next, so all of them resume (S1 checks it; no run is failed for a changed workflow).
+- **The owner's plugins** (`oabooks` 0.2.2, `scadu` 0.2.1): a lane ports both to next's `plugin-api` in their own
+  repositories, the owner reviews and publishes them, and the candidate is **relinked natively** with them.
+- **The off-machine backup:** the verified pre-cut-over `pg_dump` and the file stores' manifest go to the owner's
+  Nextcloud folder, kept three months after the cut-over.
+- **The MCP redesign** (`../design/mcp-redesign.md`) comes after the cut-over; the cut-over uses next's generated
+  tools and rewrites the workspace's skills for them.
+
+Coordinator's defaults, unless the owner says otherwise:
+
+- **Disk:** restored copies need about 40 GiB free; the lanes free their own scratch first, and a restore waits
+  until the space is there (the long-lived caches — Coursier, JetBrains, the app's basemap — are the owner's to clear).
+- **After the promotion `next` stays the integration branch** (lanes into `next`, the owner batches into `master`).
+- **The macOS candidate** is a CI artifact: next's bundle job runs on demand and on `v*` tags with a macos-arm64
+  runner.
+- **Budgets** are absolute (the interactive budgets), not comparisons with master; a miss needs the owner's acceptance.
+- **Paused one-piece jobs** (an OCR or import paused at shutdown) are resumed by next at start rather than failed as
+  master did — research in flight continues.
+- **Every table is fully decoded by next before the cut-over** (S11–S13 landed), so no unreadable value surfaces
+  after it.
