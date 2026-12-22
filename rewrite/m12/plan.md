@@ -23,138 +23,170 @@
   remote cache stay; everything that only exists to compare with master (replays, recorded answers, cross-read and
   capture scripts) is removed (issue #626).
 
-## 1. Scope and entry gate
+## 1. Scope, what §0 replaces, entry gate
 
-M12 proves [migration §4 and §5](../migration.md) on a fresh restore, rehearses twice on the owner's machine,
-and conducts one owner-attended cut-over followed by its rollback window. Parity scaffolding is retired under
-[#626](https://github.com/histmersion/histmersion/issues/626); the final task is the docs refresh
-[#87](https://github.com/histmersion/histmersion/issues/87). This plan does not authorize a live cut-over from a lane.
-The coordinator pushes and lands the slices. Each slice is one PR into `next`; no lane pushes or queues itself.
+M12 takes the candidate built from `next` to the owner's machine: it proves on a restored copy of the live data that
+every capability works, no data is lost and research in flight continues (S1); it rehearses the cut-over procedure
+once or twice (S2); it lets the owner compare both apps side by side (S2b); it switches the live install over in one
+owner-attended session (S3); it supports the first days with fix-forward (S4); it retires the master oracles and
+promotes `next` to `master` (S5); it refreshes the docs last (S6). The step-by-step procedure with commands is the
+[runbook](runbook.md); this plan holds the slices, their dependencies and their done criteria.
 
-Audit base: `a3860feb59` on `m12-plan`. [STATUS](../STATUS.md) still records unfinished M9 and M10; no
-`rewrite/m11/plan.md` exists at this base. The layout follows [M10](../m10/plan.md). The M11 deliverables below
-are concrete packaging gates from the roadmap and [packaging inventory](../inventory/packaging.md), to reconcile
-with M11's plan when it lands. Their absence is a dependency, not evidence that packaging passed.
+This plan was rewritten on 2026-12-22 for §0. It **drops** what §0 supersedes in the previous version (audit base
+`a3860feb59`):
 
-No frozen answer is re-recorded. Every unexplained difference blocks release. Every difference accepted for release
-must name the precise [§6](../migration.md#6-intended-differences-filled-during-the-rewrite-decided-by-the-owner)
-row and owner decision. The bulk acceptance of 2026-12-20 does not decide `needed`, `open`, incomplete changes or
-later proposals. Reconcile stale acceptance classifications with the code and current decisions before counting.
-
-## 2. Slices and exact dependencies
-
-| slice | builds and mechanical exit gate | needs from M9 | needs from M10 | needs from M11 | can start |
-|---|---|---|---|---|---|
-| **S0 — Independent tooling and retirement inventory** | guarded rehearsal and rollback runners; tiny-database integration tests; per-file retirement inventory, reproducible drift check | none: staged process doubles test orchestration | none | none: staged process doubles exercise the future bundle interface | now; this lane |
-| **S1 — Full §4 on a fresh restore** | every gate in §3 below, with complete operation/scenario coverage and zero unexplained differences; immutable evidence tied to dump and release commits | S4/S5 provider/runtime fixtures, S6 bounds/settlement, S7 run/lease recovery, S8 approvals, S9–S11 step/manager/scheduler scenarios, S12 state/explanations, S13 autopilot, S14 settings/reload integration, S15 complete contracts, replays, restored-density/cross-read closure and selected-addition audit; S1 attribution and S2 goals/queues/state already carried must remain covered | S0 frozen browser traffic and same-machine baseline, S2 runnable browser/budget harness, S1/S3–S11 complete routes and layouts, S12 closure including unreachable state, CSP and source/article scripts | reproducible candidate server/CLI plus first-party plugins, generated registries/reference artifacts and native metadata; both native images **CI-proved**; JVM launch command; staging-only smoke entry point and old V116 bundle | after those deliverables and M0–M8 acceptance gaps in STATUS close |
-| **S2 — Two rehearsals** | two separately recorded fresh restores on the owner's machine, each full §4.4–4.6 plus §3/data check, correction, V117, smoke, normal rollback and fallback recovery; staging install/start/stop/uninstall proved twice | S15's frozen scripted AI/run/approval/manager probes and safe stopped-run recovery; S6/S7 prove budget/lease safety under restart; no real provider or owner's login used by the rehearsal | S12 browser/surface smoke and density budgets on the exact candidate; S2 harness records desktop/tablet/phone results | candidate bundle installed beside the live bundle in scratch, installer preserves settings/environment in a fixture, uninstall removes only that staging install, isolated smoke and old-bundle launch, signatures/provenance and relink/plugin-template checks | after S1; repeat after any candidate change affecting a release gate |
-| **S3 — Cut-over session** | §4 below, owner present, signed off-machine backup and live read-only check, correction log, V117-only startup, smoke and workspace commit; abort/rollback triggers recorded | S15 accepted §6 automation/CLI/MCP differences and one scripted agent probe; S7 drain/stop/fencing procedure; S6 spending state retained; S8 pending decisions readable across restart | S12 accepted web differences and smoke of search, source/article pages and research controls, final release assets | verified candidate installer preserving the real config and LaunchAgent environment (ADR 0006), old V116 bundle retained, signed provenance verified, documented service stop/start and staged rehearsal evidence | after S2 twice and owner accepts the evidence |
-| **S4 — Rollback window and closure** | two weeks or until the owner explicitly closes it; no migration release, cross-read monitoring, exercised §5 fallback; closure signed by owner before removing old bundle or enabling V118+ | S7 recovery/run fencing, S8 approvals and S15 compatibility checks remain green for writes made during the window; Q6 #124 history stays absent until V118 after closure | S12 smoke and error reporting continue on release fixes; any changed write surface reruns cross-read | old bundle remains runnable; backup/restore and service switch instructions; retention of cut-over backup and structured Written events; owner performs final snapshot promotion per D1/integrity flow | after S3; closes only on owner's decision |
-| **S5 — Retire master oracles (#626)** | add every missing law first, preserve generated current-contract checks, remove all master-answer readers/resources/captures and ledger bookkeeping; uncached tests and clean-reader audit (§5) | S15 and individual owners supply lasting composition/two-twin laws for provider chains, quotas, lease loss, runs, approvals, managers, scheduler, autopilot; migrate useful fixtures out of oracle paths | S12 supplies hash/window/filter/paging/year/date-selection laws and lasting browser behavior tests independent of master's frozen traffic | release contract/reference checks compare the current registry/artifacts, plugin loading and native smoke survive without frozen answers or capture patches | inventory now; deletion when next becomes master, after S4 closure, coordinated with snapshot promotion |
-| **S6 — Refresh docs last (#87)** | every guide and tour rechecked; screenshots retaken from final candidate; generated CLI/REST/config references equal release artifacts; strict docs build passes | S15 final automation/provider/goal/scheduler/approval guidance and accepted §6 command/tool changes | S12 screenshot scenarios and final desktop/phone/tablet page state: Sea depth, styles, credits, filters, About Storage included | docs site/reference generation and release build stamp; exact candidate CLI help, OpenAPI and reference.conf; working docs screenshot/build entry points | last, after all code tasks including S5; regenerate if release behavior changes |
-
-## 3. S1: full verification protocol
-
-Record the old commit (the pinned `4bbd94b98` or explicitly reviewed final pre-cut-over master), next commit,
-bundle hashes, dump SHA-256, machine/tool versions and evidence directory. Keep personal data and restore outputs
-outside tracked files. Check disk before restoring and before starting either server; retain at least 10 GiB free,
-and drop each owned copy immediately after its measurements. This lane tests only the small fixture.
-
-Restore the same V116 backup into two fresh, distinct `*_test` databases on **127.0.0.1:55473**. Never reuse the shared
-`histmersion_test`. Stage copies of both bundles and needed data trees under `target/`; every store, config, log,
-agent home, spool, plugin and cache uses scratch. Record row counts and store digests before comparison. The old
-copy remains at V116; the next copy is span-corrected and receives V117 only. Account for the exact correction rows
-as the approved §2 difference; verify every other user row survives. Do not copy Scala from master.
-
-| migration gate | required measurement / pass condition | owning executable adapter in the runner |
+| dropped | why | what replaces it |
 |---|---|---|
-| **§3 and schema** | SELECT-only role reads every row through every owner's row/stored types; strict JSON, problems/translations, years, vocabulary, host-body links, dangling polymorphic links; compare schema with fresh V109–V116, then account for V117's two indexes only. Before correction only decided span cases may remain; afterward none. Include all automation rows rather than treating agent jobs as one-piece jobs | `data-check` before and after correction; S1 binds the complete checker (the server does not yet expose the planned `--data-check` command) |
-| **§4.1 contracts** | generate all eight snapshots: OpenAPI, MCP, CLI help, settings, plugins, toolbox, wire, search SQL; compare every difference with approved §6. Resolve M3's search-SQL generator decision; excerpts with `notYet` are not completion | `contracts` |
-| **§4.2 oracles** | all scenario blocks executed, no `notYet`, counts reconciled, #67's current reviewed engine transcripts used; exact text except narrowly decided §6 changes | `oracles` |
-| **§4.3 contracts and laws** | both in-memory and PostgreSQL twins for every service, ported behavior contracts, G98 generated codec/conversion laws; no skipped DB suite; property/composition proofs independent of recorded answers | `laws` |
-| **§4.4 read equivalence** | inventory manifest covers every REST and MCP read; arguments drawn from this dump and recorded structured-log parameters where present: citekeys, slugs, place/event ids, every facet/filter, dense boxes/periods. Save coverage counts and normalizations for field order, request-generated ids and timings; no broad deletion of Problem.data | `reads` |
-| **§4.5 write equivalence** | every write operation with generated inputs, each oracle's writes, fixture PDF via stub converter, fixture-bundle merge, scripted hello-ai-style run. Compare every table via sorted COPY with explicitly enumerated volatile fields (uids, timestamps, log rows); compare directories file by file. Unclassified field differences fail | `writes` |
-| **§4.6 cross-reading** | old read suite AND old data check accept next-written database after V117 removal; old→new and new→old backups restore, and both directions of bundle export/import pass. Bundle schemaVersion stays 116 while health says 117; test spans remain corrected | `cross-read` |
-| **§4.7 load/budgets** | same machine, same live-volume dump and all map layers, compare old/new interactive latencies, web event-to-visible-change ≤100 ms, full speed/CPU ×3, memory/frame/soak figures and cold/warm distributions. Tiny fixture results do not satisfy this gate | `budgets` |
+| the eight-adapter §4 protocol (`contracts`, `oracles`, `reads`, `writes`, `cross-read` comparing next with master on two copies) | parity is functional, not equal answers | S1's agent-run functional, data and continuation checks ([continuation plan](continuation-plan.md)) |
+| two rehearsals, each with a normal rollback and a fallback-recovery run | no rollback; fix forward | S2: one rehearsal of the forward procedure, a second only if the first changed the candidate or the procedure |
+| the two-week rollback window, "no migration release", "V117 only", bundle `schemaVersion` pinned at 116 | §0, migration §2 (2026-12-22) | S3 may carry V118+; S4 keeps backups and the tag and fixes forward |
+| `scripts/dev/m12/rollback-rehearse.sh` and the `rollback` mode of `rehearsal.py` | no rollback rehearsal | retired in S5 with the other comparison scaffolding |
+| old ↔ new cross-reading of databases, backups and bundles | master's formats are imported once; next writes its own | S1 checks the one-way import (master's backup and bundles into next) |
+| owner sign-off "closing the rollback window" before promotion | no window | promotion is S5's last step, after the oracles are gone |
 
-S1 implements the operation coverage manifest and release-specific adapters over the existing area tools
-(`scripts/dev/*read-equivalence*`, `write-equivalence/`, M10 harness). An adapter exits nonzero for missing operations,
-unclassified differences, missing density or failed assertions; emits counts and evidence tied to the candidate.
-The independent runner requires all adapters and checks their exit codes. It does not invent substitutes for
-unfinished M9/M10 verification or claim that a successful health request proves parity.
+What **stays**: migration §2's adopted schema (V109–V116 byte-identical) and the one-time `--correct-spans` before
+the first start; migration §3's read-only data check (now run on a restore, S1 and S3); the interactive budgets at
+restored density, measured on the candidate against their absolute limits (owner rule: ≤100 ms for hover/typing;
+master's figures are no longer the yardstick); S0's guarded restore and isolation mechanics, which the new tools
+reuse.
 
-## 4. S2–S4: rehearsal, cut-over and recovery
+**Entry gate.** M12 S1 starts when the re-audit's capability and continuation gaps
+(`milestone-status.md`, "Remaining gaps, by milestone", on branch `milestone-reaudit`) are closed or the owner has
+moved each remaining one past the cut-over in writing; and when a candidate bundle for the owner's platform
+(macOS arm64) exists from next's bundle job (runbook §9, tool T1). The plan does not authorise a lane to touch the
+live install, the live database or the live service; S3 and the promotion are run by the owner (or the coordinator in
+the owner's presence).
 
-For **each** rehearsal, record a new backup identity, fresh database names, exact candidate hashes and start/end
-times; install beside the live app in staging, run the data check, correction and V117 startup, §4.4–4.6 and smoke,
-then run rollback and uninstall staging. Rehearsal two repeats independently, using experience from rehearsal one;
-a changed candidate invalidates affected proof and requires reruns. M11 owns installation/removal; the runners
-only operate staged executables and their own processes/databases, never system services or the live install.
+## 2. Slices
 
-Cut-over checklist, in order (owner/coordinator run the live commands, never these test-only scripts):
+| slice | what it does | depends on | done when |
+|---|---|---|---|
+| **S0 — Guarded tooling and retirement inventory** (delivered, base `a3860feb59`) | `scripts/dev/m12/rehearsal.py` (restore into a fresh `*_test` database on 55473 with disk checks, isolated environment, foreground server); `tools/refactor/OracleRetirement.py` and `oracle-inventory.tsv` | — | done ([acceptance §2](acceptance.md#2-tooling-evidence)); its `rehearse` mode is adapted in S1 (T4), its `rollback` mode retired in S5 |
+| **S1 — Functional, data and continuation checks on a restored copy** | agents run the checks of the [continuation plan](continuation-plan.md) against the exact candidate on a fresh restore of a recent live backup: every capability exists, every kind of stored data loads and reads back, in-flight work resumes; plus the migration §3 data check before and after `--correct-spans`, the import-once paths (master's backup through next's restore, master's bundles through next's import), the owner's own plugins (`oabooks`, `scadu`) rebuilt against next's SPI and loaded, and the interactive budgets at restored density | the entry gate; continuation plan's check list; T1 candidate bundle (or the JVM launcher, T2); T3 restored-copy launcher; T4; T5 data check; T13 the owner's plugins | every check of the continuation plan passes on one candidate commit and one backup, recorded in `acceptance.md` with the backup's SHA-256, the candidate's commit and bundle digest, counts per table before/after, and the failures fixed (each with its test on `next`); no unexplained refusal in the data check; budgets met or each miss accepted by the owner |
+| **S2 — Rehearsal of the forward procedure** | the cut-over procedure (runbook §5) end to end on a restored copy, through the real installer into a scratch home under a test LaunchAgent label: install with `--no-start`, `--correct-spans`, first start (V117 and any V118+), smoke and continuation quick checks, stop, uninstall; timings of every step at live volume. **One run; a second only if the first changed the candidate or the runbook.** No rollback run | S1 green on the same candidate; T1; T6 (installer rehearsal that stays up for checks); T7 (one-shot command under the service's environment); T8 (the pre-first-start abort command) | a rehearsal record (date, backup SHA-256, candidate digest, each command with exit status and duration, the migrations applied, rows corrected, smoke results, cleanup confirmed, live install untouched) with no open defect; the runbook updated from what the run taught |
+| **S2b — Side-by-side session** | the owner compares the current app (as installed, live data) with the candidate on a restored copy (own ports, own `*_test` database) in two browser tabs, and gives feedback | S1 green (so the owner does not spend time on known breakage); T3 started in its "session" profile; may run in parallel with S2 | the owner's feedback recorded as issues, each marked "before cut-over" or "after"; every "before" issue fixed on `next` and shown to the owner (a repeat session or a narrower look); the owner's explicit go for S3 recorded in `acceptance.md` |
+| **S3 — Cut-over** | one owner-attended session (runbook §5): drain automation, backup, verify the backup by restoring it and running the data check, stop the old service, install the candidate keeping settings and environment, `--correct-spans`, start (V117, V118+), checks, undrain, update the research workspace, tag `master` at the commit the old app was built from | S2 record; S2b go; T7; the candidate identical (digest) to the one rehearsed, or a re-run of the affected S1/S2 checks | the new app serves the live database; the checks of runbook §5.6 pass; the pre-cut-over backup is verified and kept in two places; the tag is pushed; the session log is in `acceptance.md` |
+| **S4 — Fix-forward support** | the first days of use (runbook §6): daily health and log review, backups kept, the owner's reports triaged, fixes on `next` shipped as new candidate bundles, each with any new migration rehearsed on a restored copy; the last-resort restore documented and never needed by default | S3 | two weeks after S3, or earlier on the owner's word: no open issue labelled `cut-over` of severity "data" or "blocks research"; the pre-cut-over backup and the tag retained (the backup's retention is the owner's call); the regular backup has run on the new app and its restore checked once |
+| **S5 — Retire the master oracles (#626) and promote `next`** | case by case, replace each replay with lasting law, property or two-twin contract tests, then delete every master-answer reader, recorded answer, capture script, cross-read script, the rollback runner and the ledgers' bookkeeping; then the promotion (runbook §7): `next.yml` → `ci.yml`, next's bundle job replaces master's `bundle.yml`, integrity and remote cache kept, `master` set to `next`'s tree in one owner-signed snapshot commit, the `master` ruleset applied | inventory from S0; the running record `oracle-retirement.md` (branch `oracle-retire`); T1 for the bundle job; can start now; the promotion needs S3 | `python3 tools/refactor/OracleRetirement.py` lists no master-answer reader; no test reads a recorded master answer; uncached tests green; `master`'s head is the promotion commit, its required checks come from `ci.yml` and the integrity app, and the `master: enforcement` ruleset is active |
+| **S6 — Refresh the docs (#87)** | every guide and tour reviewed against the released app; screenshots retaken from it; generated CLI/REST/config references regenerated; strict docs build | all code tasks, S5 included; M11 S8/S9 generators | every page checked against the released candidate; generated references equal what the released build generates; `just docs-build` strict passes; #87 closed |
 
-1. Deploy current master with V115/V116 under its own backup; wait **one day of normal use**. Confirm live history
-   is V116; stop if V118+ is packaged, history differs or an unresolved §6 choice remains.
-2. Take `histmersion backup`, copy off machine, verify its SHA-256 and restore evidence. Preserve it for recovery.
-3. Run the complete live **read-only** data check. Stop on any refusal not explicitly decided, including unexpected
-   span corrections or schema drift.
-4. Stop old service and drain/fence automation. Install next preserving settings/environment, retain old bundle.
-   Before starting the service run `histmersion-server --correct-spans`: one transaction with triggers on,
-   Written events recording table/key/before→after. An inverted correction aborts everything; do not disable triggers.
-5. Start next. Verify V117 alone was added: `finding_places_place_finding`, `findings_id_citekey`, no changed tables.
-   Retain correction logs and rerun data check. Do not change bundle schemaVersion from 116.
-6. Smoke health, search, source page, article page, MCP `tools/list`, `histmersion state`, one scripted agent probe;
-   failure stops the session and invokes the rehearsed rollback. Record owner acceptance before normal use.
-7. Commit the research workspace's skills, hooks and `.mcp.json` changes for every accepted §6 CLI/MCP difference.
-   This is a separate owner workspace, not a lane edit to this repository's protected hooks.
+Slice order: S0 → S1 → (S2 ∥ S2b) → S3 → S4. S5's retirement runs alongside from now; its promotion step waits for
+S3. S6 is last.
 
-During the window, ship **no migration**, including V118 goal history. Keep old bundle, backup and Written events.
-For normal rollback: stop next; in **one transaction** drop `finding_places_place_finding` and
-`findings_id_citekey`, delete history version `117`; start old. Do not restore or undo corrected spans. Verify the
-old read suite, data check, backups and bundles on next-written data.
+## 3. S1 — what the agents check and on what
 
-If old cannot read a next write: stop, preserve failing database/logs, restore the cut-over backup into a **fresh**
-database name, point old there, and manually replay only the owner's changes since cut-over from Written events.
-Never silently restore over the failed database or automatically replay arbitrary logged operations. The rollback
-runner rehearses this with fixture edits; real manual recovery is owner-reviewed. Close the window only on the
-owner's explicit decision; then remove old bundle, promote next's tree as the owner's signed snapshot into master
-per [integrity](../m0/integrity.md), retire oracles with that transition, and permit V118+ in a later release.
+The checks themselves are the [continuation plan](continuation-plan.md)'s (another lane writes it); this plan does not
+restate them. S1 provides their ground and their record:
 
-## 5. S5 and S6: lasting proofs and docs
+- **The copy.** A fresh restore of the newest live backup (the server's nightly `histmersion-*.dump` in
+  `~/Library/Application Support/Histmersion/backups`, read in place, never moved) into a new `*_test` database on
+  127.0.0.1:55473, with the disk checks of runbook §2. Each S1 run uses its own database name and drops it when its
+  measurements are recorded. Restore time at live volume is about 10 minutes with `pg_restore -j 4` (m8 acceptance
+  §71: 9 min 49 s, 18 GB database).
+- **The candidate.** The exact bundle S2 and S3 will use (digest recorded), started by T3 against the copy in its
+  "checks" profile: every store in scratch (APFS clones of the live stores, so they cost no space until written), its
+  own HTTP port, the bundled runtime off, no paid provider and none of the owner's credentials, agent runs only
+  through a scripted provider (the `hello-ai` fixture's kind), Calibre write-back pointed at a scratch clone.
+- **The order.** Data check (T5) on the restored copy → `histmersion-server --correct-spans` → data check again (no
+  span refusal left) → first start (V117 and any V118+ applied; record which and how long) → the continuation plan's
+  checks → the import-once checks (next's `histmersion restore` of master's backup into a second empty `*_test`
+  database; next's `bundle import` of the owner's existing `.hmx` bundles) → the budgets at restored density with
+  all map layers on (owner rule "test at real volumes").
+- **The record.** `acceptance.md` gets one S1 section per run: candidate commit and bundle digest, backup SHA-256 and
+  date, row counts per table before and after (the only changed rows are the corrected spans and what migrations
+  V117+ add), the checks' pass/fail list as the continuation plan names them, the data-check report's summary, the
+  budget figures, and the defects found with their fixing commits. No restored data, personal text or private path
+  goes into git.
 
-[oracle-inventory.tsv](oracle-inventory.tsv) lists each frozen file (including binary captures, checkpoints,
-traffic and contract excerpts), replay/support source and capture tool individually. Regenerate and check it with
-`python3 tools/refactor/OracleRetirement.py --write` / without `--write`. The inventory follows source references
-transitively, including ordinary suite names; it also conservatively includes handcrafted suites whose names look
-like replays. Review those before deletion. Never delete a useful algebra test merely because its name says Oracle.
-It also lists every other test resource as `resource-review`: master bytes live in innocently named `seafloor/`,
-`naturalearth/`, `range-extract/` and `combined-tree/` folders too. Synthetic inputs in that conservative set are
-retained or relocated after review; membership is not an instruction to delete every fixture.
+A failed check is fixed on `next` with a test that fails before the fix; the affected checks re-run on the next
+candidate. A candidate change after S1 passed re-runs the checks the change can affect (the coordinator decides
+which and records it).
 
-`needs a law` means removal is blocked until an owner audits all cases and names adequate lasting tests. It does
-not assert the feature has no tests today. Coverage certification in [oracle-coverage.json](oracle-coverage.json)
-must name an existing non-replay test file and exact case; the drift check validates both. No whole replay has
-yet been certified at this audit base. S5 splits mixed suites, moves reusable synthetic inputs out of `oracle/`,
-and retains useful law/contract cases while removing only master-answer assertions. Examples to audit first:
+## 4. S2 and S2b — rehearsal and the side-by-side session
 
-| replay area | existing lasting proof to build on | remaining audit / law |
-|---|---|---|
-| search/library | `SearchServiceContract`: capped selection follows twin citekey order; `FilterLawSuite`, `BinsLawSuite` | all query projections, formatting, referrers and request/CLI composition |
-| notes/data | `NoteRoundTripSuite`: mirror→seed preserves notes, edges and coverage; `MergeApplyContractSuite`: apply→replan is zero changes; `MigrationStampSuite` | detach note tests from `LibraryOracle`/`OracleAnswer` fixtures; complete backup/bundle/merge transport composition and cross-reading |
-| catalogue/map | `MapTileServiceContract`: crowded cells conserve counts, deepest zoom returns every item, rebuild preserves content/generations | every catalogue write/read, imports, renames/deletes and semantic tile equivalence |
-| spans | `SpanCorrectionSuite`: correction is idempotent and reports every change | preserve production Written-event and transactional-refusal coverage |
-| media/plugins | two-twin `AssetServiceContract`, `AssetLinkServiceContract`, `CardServiceContract`; image header/decoded extent in `ImageSuite` | import/link/cover/IIIF composition, bounds, licensing and plugin traffic semantics |
-| automation | goals/queue/agent-state two-twin contracts on next; M9 S6–S15 laws | quotas, lease fencing, approvals, engine/manager/scheduler/autopilot compositions and generated tree schemas |
-| web/contracts | kernel HTML sanitisation and year laws; M10 §5 laws; current-registry schema/reference checks | browser interactions, accessibility and budgets; replace frozen input/output transcripts with invariant assertions |
+**S2** rehearses the forward procedure only. It runs the real installer, not a process double, but into a scratch home
+under a `com.histmersion.test.*` label (the guards of `scripts/bundle/macos-rehearsal.py`), with the database a fresh
+`*_test` restore on 55473. It measures what the owner will wait for in S3: the backup, its verification restore, the
+correction, the first start's migrations at live volume, the checks. It also proves the steps that only the installed
+layout can: `--no-start` leaves the service unloaded, `--correct-spans` runs with the service's own settings and
+environment (T7), the first start applies the migrations and refuses nothing, the old bundle stays at
+`~/Applications/Histmersion.old` in the real layout (here: inside the scratch home). Uninstall and the removal of the
+scratch home end it; the live install, LaunchAgent, config and data are checked unchanged (file listing and the
+service's `launchctl print` before and after).
 
-Before removing each inventory row, connect every replay case to those tests or add the missing property. Remove
-oracle-only scripts/capture patches and bookkeeping portions of every `rewrite/*/acceptance.md`, preserving useful
-release evidence. Audit remaining test resource reads and transitive helpers for master answers, not just filenames.
-Completion requires **no test reads a recorded master answer**, with a case-level removal report and green uncached
-lasting tests. Keep current-release contract snapshots generated from the current registry as functional checks.
+**S2b** is the owner's session (runbook §4). The current app runs as installed, unchanged (`http://127.0.0.1:8000`);
+the candidate runs on a restored copy on its own ports (`http://localhost:18800`, T3's "session" profile: automation
+paused, as in the S1 profile otherwise). The copy shows the data as of the backup's time, not the live moment. The
+owner works through both in two tabs and says what is missing, wrong or worse. The coordinator writes each remark as
+an issue (label `cut-over`, "before" or "after"). A remark about looks or layout is weighed against roadmap "What
+parity means" (UX work carried over, not pixels). A repeat session after fixes uses a fresh restore only if the data
+changed meaningfully; otherwise the same copy is restarted with the new candidate.
 
-Only after all code tasks, S6 retakes **every** screenshot from the release candidate (`just docs-screenshots`, or
-M11's implemented equivalent), reviews every guide, welcome tour and plain-language feature page, regenerates CLI,
-REST and config references (`just api-docs`, `gen-cli-docs` equivalents), and runs strict `just docs-build`. Compare
-against that candidate's own help/OpenAPI/reference.conf. Verify links, screenshot coverage and §6 workspace/docs
-updates. Never label the docs refreshed based only on a successful site build.
+## 5. S3 and S4 — cut-over and fix-forward
+
+The commands are the runbook's (§5, §6). The plan's rules:
+
+- The session starts only with S2's record and S2b's go, on the candidate digest they used. Automation is drained on
+  the old app first, so no run is mid-step when it stops; the new app resumes from that state (the continuation
+  check's subject).
+- The pre-cut-over backup is the safety net. It is taken after the drain, its SHA-256 recorded, copied off the
+  machine, and verified by restoring it into a `*_test` database and running the data check there (this replaces the
+  previous plan's read-only check on the live database: the same data, no new binary touching live).
+- Before the new app's first start, switching back is reinstalling the old bundle (the corrected spans are years the
+  old app reads; nothing else changed). After the first start (V117+ applied), there is no switching back: problems
+  are fixed forward. The last resort, a restore of the pre-cut-over backup into the old app in a **fresh** database,
+  loses everything written since and is the owner's decision alone (runbook §6.4).
+- `master` is tagged (signed, annotated) at the commit the old installed app was built from, at the session, so "how
+  did the current app do it" stays one `git show <tag>:<path>` away after the promotion.
+- S4 has no window to close and no monitoring of the old app; it is the routine of runbook §6 until its done
+  criterion. Migrations V118+ may ship in a fix; each is rehearsed on a restored copy with the data check first.
+
+## 6. S5 — oracle retirement and the promotion
+
+The retirement follows #626 and the S0 inventory: [oracle-inventory.tsv](oracle-inventory.tsv), regenerated and
+checked by `python3 tools/refactor/OracleRetirement.py --write` / without `--write`;
+[oracle-coverage.json](oracle-coverage.json) for case-level certifications. Each replay is retired once named law,
+property or contract tests catch what it caught, shown by a mutation of the guarded code that a new test fails on;
+the lane's running record is `oracle-retirement.md` (branch `oracle-retire`, not yet on `next`). Useful synthetic
+inputs move out of `oracle/` paths; frozen master answers, capture tools and patches (`scripts/dev/*-oracle-*`,
+`*read-equivalence*`, `write-equivalence/`, `media-restored-*`, `catalogue-copy-equivalence.py`, the M10 frozen
+traffic, the M12 rollback runner) and the ledgers' replay bookkeeping go. Contract snapshots generated from the
+current registry stay as functional checks of the current release. Done: the inventory lists no master-answer
+reader, no test reads a recorded master answer, uncached tests pass.
+
+The **promotion** (runbook §7) is S5's last step: the CI rename and workflow changes land on `next` first, as an
+enforcement change in its own pull request; then the owner promotes `next`'s tree to `master` in one signed snapshot
+commit (the flow of [integrity](../m0/integrity.md), "The owner's flow for a batch into `master`"), and applies the
+`master` ruleset. `next` stays the integration branch afterwards (integrity.md's model: lanes merge into `next`,
+the owner promotes batches); see open question 3.
+
+## 7. S6 — docs
+
+Only after all code work, S5 included. Every user-guide page, welcome tour and plain-language feature page is read
+against the released app; screenshots are retaken from it (M11 S9's entry point); the CLI, REST and configuration
+references are regenerated with M11 S8's generators (`just cli-docs`, `just api-docs`) and checked against the
+released build's own help, OpenAPI and `reference.conf`; `just docs-build` passes strict. A successful site build alone
+is not "refreshed".
+
+## 8. Tooling still to build
+
+The list, with each tool's owning slice, is the [runbook's §9](runbook.md#9-tooling-still-to-build).
+
+## 9. Open questions for the owner
+
+1. **Disk.** The data volume had 7.8 GiB free on 2026-12-22; a restored copy needs about 18–24 GB plus a 10 GiB
+   reserve (runbook §2 asks for 40 GiB free). S1, S2, S2b and S3's verification restore all need it. What may be
+   freed, or should the copies go to an external disk?
+2. **Where the pre-cut-over backup goes off the machine** (external disk, another machine), and how long it is kept.
+3. **After the promotion, does `next` stay the integration branch** (integrity.md's model: lanes into `next`, owner
+   batches into `master`, the security key only at promotion), or do lanes merge into `master` directly? The runbook
+   assumes the former.
+4. **The macOS candidate bundle.** CI is Linux-only for pull requests (ADR 0031). The proposal: next's bundle job runs
+   on demand and on `v*` tags with a macos-arm64 runner, as master's `bundle.yml` does today, so the S1–S3 candidate
+   is a CI artifact rather than a local build on the shared machine.
+5. **Budgets.** S1 measures the candidate against the absolute interactive budgets, not against master's figures.
+   Confirm that this is the bar (a miss then needs the owner's acceptance, not a comparison).
+6. **The owner's plugins and the install mode.** The live install links two user plugins (`oabooks` 0.2.2, `scadu`
+   0.2.1) into a relinked binary. They must be rebuilt against next's `plugin-api` (in their own repositories) before
+   S1. At the cut-over the installer then relinks locally (a native-image build on the owner's machine, memory-heavy)
+   or runs the JVM kit (`--jvm`). Which one, and who rebuilds the two plugins?
