@@ -23,7 +23,8 @@ final class StoredProposals extends ApprovalService.Proposals:
     val parsed =
       if kind == Approval.Kind("status-change") || kind == Approval.Kind("edge") then
         WorkProposal.proposal(document).filter(_.kind == kind).map(ApprovalService.Content.Source(_))
-      else if kind == Approval.Kind("goal-plan") then WorkProposal.plan(document).map(ApprovalService.Content.Plan(_))
+      else if kind == Approval.Kind("goal-plan") then
+        WorkProposal.plan(document).filter(_.goal == record.proposed.subject).map(ApprovalService.Content.Plan(_))
       else AdditionalProposal.read(kind, document).map(ApprovalService.Content.Subject(_))
     parsed.toRight(NonEmptyVector.one(ApprovalService.Refused.Unreadable(record.id)))
 

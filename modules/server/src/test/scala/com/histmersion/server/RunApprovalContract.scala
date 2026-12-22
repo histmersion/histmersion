@@ -73,7 +73,12 @@ abstract class RunApprovalContract extends FunSuite:
       throw AssertionError("a blocking decision must leave the effect to its run")
     def failed(problems: Problems): ApprovalService.Result = ApprovalService.Result("unreadable proposal")
 
-  private def engine(world: World, store: RunApprovals, proposer: Creator = ApprovalServiceContract.creator): Engine =
+  private def engine(
+      world: World,
+      store: RunApprovals,
+      proposer: Creator = ApprovalServiceContract.creator,
+      mode: RunApprovals.Mode = RunApprovals.Mode.Configured
+  ): Engine =
     val programs = new Engine.Workflows:
       def pipelines: Set[RunJobs.Pipeline] = Set(RunJobs.Pipeline("approval"))
       override def queued(record: RunService.Record): Either[Problems, Option[Engine.Admission]] =
@@ -81,7 +86,7 @@ abstract class RunApprovalContract extends FunSuite:
         Right(None)
       def run(record: RunService.Record, steps: RunSteps): Either[RunSteps.Halt, Unit] =
         steps
-          .approval(Checkpoint.Name("publish"), ApprovalCheckpoint.codec, proposal)(using proposer)
+          .approval(Checkpoint.Name("publish"), ApprovalCheckpoint.codec, proposal, mode = mode)(using proposer)
           .flatMap { decision =>
             if decision.approved == RunApprovals.Approved.no then Right(())
             else
@@ -176,6 +181,9 @@ abstract class RunApprovalContract extends FunSuite:
       val base = RunApprovalStore(world.approvals)
       val settlement = effects()
       val early = new RunApprovals:
+        def manual(run: RunService.Record, seq: Checkpoint.Seq, proposed: ApprovalService.Proposed)(using
+            Creator
+        ): Either[Problems, ApprovalService.Record] = base.manual(run, seq, proposed)
         def open(run: RunService.Record, seq: Checkpoint.Seq, proposed: ApprovalService.Proposed)(using
             creator: Creator
         ): Either[Problems, ApprovalService.Record] =
@@ -293,6 +301,9 @@ abstract class RunApprovalContract extends FunSuite:
       assertEquals(value(initial.execute(lease, queued.row.id)).state, RunState.Waiting)
       val _ = value(world.approvals.decide(row(world).id, ApprovalService.Decision.Approve, None)(effects()))
       val raced = new RunApprovals:
+        def manual(run: RunService.Record, seq: Checkpoint.Seq, proposed: ApprovalService.Proposed)(using
+            Creator
+        ): Either[Problems, ApprovalService.Record] = base.manual(run, seq, proposed)
         def open(run: RunService.Record, seq: Checkpoint.Seq, proposed: ApprovalService.Proposed)(using
             Creator
         ): Either[Problems, ApprovalService.Record] = base.open(run, seq, proposed)
@@ -345,6 +356,44 @@ abstract class RunApprovalContract extends FunSuite:
         }
     }
   }
+
+  test("an explicitly manual checkpoint waits despite automatic policy, and dry mode opens no approval"):
+    Vector(RunJobs.Dry.No, RunJobs.Dry.Yes).foreach { dry =>
+      withWorld { world =>
+        val authorizer = Authorizer(new Authorizer.Policy:
+          def permits(principal: Principal): Set[Grant.Name] = Set(Grant.ResearchWrite.name))
+        val policy = Live.fixed(
+          DecisionPolicy(automatic = Set(proposal.kind), held = Set.empty, authority = Set.empty, autoWait = None)
+        )
+        val store =
+          RunApprovalStore(world.approvals, Some(ApprovalOpening(world.approvals, effects(), authorizer, policy)))
+        val running = engine(world, store, mode = RunApprovals.Mode.Manual)
+        val lease = held(world)
+        val queued = value(
+          running.start(
+            lease,
+            request(dry)
+              .modify(_.starter)
+              .setTo(Some(Principal.Local))
+              .modify(_.specification.origin)
+              .setTo(Some(RunJobs.Origin("person")))
+          )
+        )
+        val settled = value(running.execute(lease, queued.row.id))
+        assert(world.scratch.found(Scratch.Key("continued")).isLeft)
+        if dry == RunJobs.Dry.Yes then
+          assertEquals(settled.state, RunState.Done)
+          assertEquals(value(world.approvals.snapshot), Vector.empty)
+          assertEquals(value(world.storage.journal.attempts(queued.row.id)).count(_.wouldWrite.nonEmpty), 2)
+        else
+          assertEquals(settled.state, RunState.Waiting)
+          assertEquals(row(world).state, DecisionState.Open)
+          val _ = value(world.approvals.decide(row(world).id, ApprovalService.Decision.Approve, None)(effects()))
+          value(running.resumeDue(lease))
+          assertEquals(value(running.execute(lease, queued.row.id)).state, RunState.Done)
+          assert(world.scratch.found(Scratch.Key("continued")).isRight)
+      }
+    }
 
   test("bulk decisions use creation time before identity when the injected clock moves backwards"):
     withWorld { world =>

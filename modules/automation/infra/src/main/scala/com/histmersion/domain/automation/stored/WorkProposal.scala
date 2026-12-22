@@ -103,7 +103,7 @@ object WorkProposal:
     try Some(readFromString[WorkProposal](document))
     catch case _: JsonReaderException => None
   def plan(document: String): Option[OpenWork.Plan] =
-    try Some(readFromString[Plan](document).domain)
+    try Option(readFromString[Plan](document)).map(_.domain)
     catch case _: JsonReaderException => None
   def issues(document: String): Option[Vector[OpenWork.Issue]] =
     try

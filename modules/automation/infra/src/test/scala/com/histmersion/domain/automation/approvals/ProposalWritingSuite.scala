@@ -81,6 +81,19 @@ final class ProposalWritingSuite extends FunSuite:
       case Right(ApprovalService.Content.Plan(decoded)) => assertEquals(decoded, value)
       case _                                            => fail("the retained plan reader must accept the new writer")
 
+  test("a null goal plan or one naming another approval subject is refused"):
+    val proposals = StoredProposals()
+    val plan = OpenWork.Plan(
+      Subject("zq-goal"),
+      OpenWork.Text("why"),
+      Vector.empty,
+      queries = Vector.empty,
+      Vector.empty,
+      dropped = Vector.empty
+    )
+    assert(proposals.read(record(Approval.Kind("goal-plan"), Subject("zq-other"), proposals.plan(plan))).isLeft)
+    assert(proposals.read(record(Approval.Kind("goal-plan"), plan.goal, ApprovalService.Payload("null"))).isLeft)
+
   test("the retained source payload shape is still readable and its rewrite preserves every proposal field"):
     val proposals = StoredProposals()
     val stored = ApprovalService.Payload(

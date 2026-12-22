@@ -13,10 +13,16 @@ trait RunApprovals:
   def open(run: RunService.Record, seq: Checkpoint.Seq, proposed: ApprovalService.Proposed)(using
       Creator
   ): Either[Problems, ApprovalService.Record]
+  def manual(run: RunService.Record, seq: Checkpoint.Seq, proposed: ApprovalService.Proposed)(using
+      Creator
+  ): Either[Problems, ApprovalService.Record]
   def ready(run: RunService.Record): Either[Problems, Boolean]
   def close(run: RunService.Record)(using Creator): Either[Problems, Unit]
 
 object RunApprovals:
+  enum Mode derives CanEqual:
+    case Configured, Manual
+
   type Approved = Approved.T
   object Approved extends Newtype[Boolean, Pure]:
     def yes: Approved = Approved(literal = true)
