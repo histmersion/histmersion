@@ -61,13 +61,13 @@ final class PostgresStepRepository extends StepJournal.Repository:
       count = sql"""INSERT INTO agent_steps
                     (job_id, seq, attempt, name, kind, status, output, model,
                      tokens_in, tokens_out, tokens_cache_read, tokens_cache_write, cost_usd, error,
-                     started_at, finished_at, actual_model, would_write, first_call_tokens, turns)
+                     started_at, finished_at, actual_model, would_write, first_call_tokens, turns, prompt_hash)
                     VALUES (${attempt.run}::text, ${checkpoint.seq}, ${attempt.attempt}, ${checkpoint.name},
                             ${attempt.kind.wire}, $state, ${checkpoint.output}::jsonb, ${attempt.model},
                             ${attempt.usage.input}, ${attempt.usage.output}, ${attempt.usage.cacheRead},
                             ${attempt.usage.cacheWrite}, ${attempt.cost}, $failure::jsonb,
                             ${attempt.started}, ${attempt.finished}, ${attempt.actualModel},
-                            ${attempt.wouldWrite}::jsonb, ${attempt.firstCallTokens}, ${attempt.turns})
+                            ${attempt.wouldWrite}::jsonb, ${attempt.firstCallTokens}, ${attempt.turns}, ${attempt.promptHash})
                     ON CONFLICT (job_id, seq, attempt) DO NOTHING""".update.written
       _ <- Either.cond(count == 1, (), NonEmptyVector.one(StepJournal.Refused.Concurrent(attempt.run, checkpoint.seq)))
       _ <- attempt.trace.foldLeft[Either[Problems, Unit]](Right(())) { (prior, message) =>

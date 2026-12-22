@@ -275,7 +275,8 @@ final class RunSteps(
       wouldWrite = writes,
       firstCallTokens = observed.flatMap(_.firstCallTokens),
       turns = observed.flatMap(_.turns),
-      trace = observed.fold(Vector.empty[StepAttempt.Message])(_.trace)
+      trace = observed.fold(Vector.empty[StepAttempt.Message])(_.trace),
+      promptHash = observed.flatMap(_.promptHash)
     )
 
 object RunSteps:
@@ -306,7 +307,8 @@ object RunSteps:
       cost: Price.Usd,
       firstCallTokens: Option[Usage.Tokens],
       turns: Option[StepAttempt.Turns],
-      trace: Vector[StepAttempt.Message]
+      trace: Vector[StepAttempt.Message],
+      promptHash: Option[StepAttempt.PromptHash] = None
   ) derives CanEqual
 
   final case class Answered[A](validation: Either[Feedback, A], details: Details, halt: Option[Halt] = None)

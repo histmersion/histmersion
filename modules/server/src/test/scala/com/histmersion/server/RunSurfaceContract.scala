@@ -260,6 +260,8 @@ abstract class RunSurfaceContract extends RunControlContract:
         .setTo(StepState.Attempt(2))
         .modify(_.error)
         .setTo(None)
+        .modify(_.promptHash)
+        .setTo(Some(StepAttempt.PromptHash("d621c1a7169f2ca51bc8674da52e9572178a66a1dde88da24da78fe4951703f9")))
       val _ = value(journal.record(lease, completed))
       val firstId = RunInfo.Id.lift.carried(first.row.id)
       val detail = value(controller.show(firstId))
@@ -272,6 +274,17 @@ abstract class RunSurfaceContract extends RunControlContract:
       assertEquals(detail.steps.head.trace.last.input, Some(RunInfo.Text("{\"id\":\"Aé😀\"}")))
       assertEquals(detail.steps.head.firstCallTokens, Some(ProbeInfo.Tokens(10L)))
       assertEquals(detail.steps.head.turns, Some(RunInfo.Turns(2)))
+      assertEquals(detail.steps.head.promptHash, None)
+      assertEquals(
+        detail.steps.last.promptHash,
+        Some(RunInfo.PromptHash("d621c1a7169f2ca51bc8674da52e9572178a66a1dde88da24da78fe4951703f9"))
+      )
+      assert(
+        RunInfo
+          .detail(detail)
+          .shown
+          .contains("System prompt: `d621c1a7169f2ca51bc8674da52e9572178a66a1dde88da24da78fe4951703f9`")
+      )
       assertEquals(detail.run.usage.input, ProbeInfo.Tokens(20L))
       assertEquals(detail.run.usage.cacheRead, ProbeInfo.Tokens(6L))
       assertEquals(detail.run.costUsd, ProbeInfo.Usd.lift.carried(cost + cost))

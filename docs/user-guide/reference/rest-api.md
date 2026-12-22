@@ -13,13 +13,17 @@ On `next`, the durable run operations share one controller with MCP and the CLI:
 |---|---|---|
 | POST | `/api/agents/runs` | `{pipeline,target,params?,dryRun?,model?,budgetUsd?,budgetTokens?,acquireItem?,goal?,parent?,createdBy?,via?}` → queued `RunInfo` |
 | GET | `/api/agents/runs` | optional `status`, `pipeline`, `manager`, `goal`, `model`, `provider`, `origin`, `since`, `until`, `subject`, `limit`, `before`, `upTo` → `{runs: RunInfo[],page:{total,next,states,facets}}` |
-| GET | `/api/agents/runs/{id}` | `RunDetail{run,steps}`; every attempt contains its ordered `trace` |
+| GET | `/api/agents/runs/{id}` | `RunDetail{run,steps}`; every attempt contains its ordered `trace` and optional `promptHash` |
 | GET | `/api/agents/runs/{id}/status` | `RunInfo` without checkpoint traces |
 | GET | `/api/agents/compare` | repeated `id`, at least two distinct runs of one pipeline and target → `{runs: RunDetail[]}` |
 | POST | `/api/agents/runs/{id}/pause` | pause a queued run, or request a running run to finish its current step and pause |
 | POST | `/api/agents/runs/{id}/resume` | `{budgetUsd?,budgetTokens?}` → queue a paused run, keeping completed checkpoints |
 | POST | `/api/agents/runs/{id}/cancel` | cancel a queued or paused run, or stop a running run's authority and owned work |
 | POST | `/api/agents/run-status` | `{id?,compare:[],status?,pipeline?,goal?,filter?}` → `{runs: RunDetail[],page?}`; the combined MCP read |
+
+A step's `promptHash` identifies the exact system instructions it used, as SHA-256 over their UTF-8 bytes.
+It lets you compare instructions across attempts and runs; validation feedback in the user prompt does not
+change this hash. Older attempts may have no hash. Detail Markdown shows a recorded hash as “System prompt”.
 
 Reads require `research.read`; writes require `research.write`. The server must own the live agents lease to
 start or control a run. A list's `status` may contain comma-separated alternatives; unknown states answer 400.
