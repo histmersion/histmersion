@@ -14,7 +14,7 @@ object Admission:
   object Places extends Newtype[Int, Pure]:
     def none: Places = Places(0)
     def counted(places: Places): BigInt = BigInt(unwrap(places))
-    private[Admission] def of(count: BigInt): Places = carry(count.max(BigInt(0)).min(BigInt(Int.MaxValue)).toInt)
+    private[managers] def of(count: BigInt): Places = carry(count.max(BigInt(0)).min(BigInt(Int.MaxValue)).toInt)
 
   final case class Queue(manager: Manager.Id, waiting: Places, quota: Places) derives CanEqual
 

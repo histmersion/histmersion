@@ -13,7 +13,8 @@ import util.jobs.RunJobs
 
 import io.github.iltotore.iron.constraint.any.Pure
 
-import java.time.{Clock, Duration, Instant}
+import java.time.{Clock, Duration, Instant, LocalDate, ZoneOffset}
+import java.time.format.DateTimeParseException
 import java.time.temporal.ChronoUnit
 
 final case class Manager(
@@ -44,6 +45,8 @@ object Manager:
   type Time = Time.T
   object Time extends Newtype[Instant, Pure]:
     def at(clock: Clock): Time = carry(clock.instant())
+    private[automation] def stamped(instant: Instant): Time = carry(instant)
+    private[automation] def before(time: Time, period: Duration): Time = carry(unwrap(time).minus(period))
     def firing(time: Time): Cron.Time = Cron.Time.lift.rewrapped(time)
     def of(firing: Cron.Time): Time = lift.rewrapped(firing)
     def dayStart(time: Time): Time = carry(unwrap(time).truncatedTo(ChronoUnit.DAYS))
@@ -371,7 +374,16 @@ object Manager:
 
     object Hold:
       type Until = Until.T
-      object Until extends Newtype[String, Pure]
+      object Until extends Newtype[String, Pure]:
+        private[automation] def passed(until: Until, now: Time): Boolean =
+          val written = unwrap(until).trim
+          val instant =
+            try Some(Instant.parse(written))
+            catch
+              case _: DateTimeParseException =>
+                try Some(LocalDate.parse(written).atStartOfDay(ZoneOffset.UTC).toInstant)
+                catch case _: DateTimeParseException => None
+          instant.exists(at => Time.due(time = Time.stamped(at), now = now))
       type Source = Source.T
       object Source extends Newtype[String, Pure]
       type Reason = Reason.T
