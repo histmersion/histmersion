@@ -23,6 +23,7 @@ Mean and worst wall time per suite over the last 150 pre-push logs (`.claude/not
 | LibraryOracleSuite | 10.0 | 43.0 | 7 | |
 | MediaCoverReplaySuite | 9.7 | 48.4 | 2 | **retired** (§2.4) |
 | ResearchBundleReplaySuite | 9.7 | 16.7 | 1 | |
+| MediaContributionSuite | 9.7 | 617.2 | 4 | **retired** (§2.8) |
 | AcquireWorkflowReplaySuite | 9.3 | 36.2 | 1 | |
 | MediaOracleWriteSuite | 7.4 | 47.2 | 1 | **retired** (§2.4) |
 | DataReplaySuite | 7.4 | 32.0 | 4 | |
@@ -345,6 +346,57 @@ Mutation:
 
 Time: replay mean 40.5 s (worst 112.6 s) → no new suite.
 
+### 2.8 Media bundle contribution and the media HTTP oracle — `MediaContributionSuite` (retired), `oracle/media/http/` (deleted)
+
+What it did: for master's two recorded media archives (`DataReplay` requests 34 and 45 of `MediaOracleSuite`) it
+rebuilt master's sources, figures and links through the services on both twins, paged the carried media kinds and
+compared each line with master's archive byte for byte (less `updatedAt`/`rev`), streamed every blob, checked
+since-scopes, the equal-hash fold of a paired source, the provider pictures kept out of the bundle, and the
+media-licence check (with master's recorded `/api/lint` answer as a projection, read from `oracle/media/http/`).
+
+Next writes its own bundle formats and imports master's once (owner, 2026-12-22), so line-for-line equality with
+master's archives is no longer required; the import of master's archives stays covered by `BundleImportReplaySuite`
+until its own retirement. Every other behaviour now has a generated-fixture contract on both twins:
+
+| capability | covered by |
+|---|---|
+| carried figures and links page in code-point cursor order; a broken cursor is refused | `MediaCarriedContractSuite` |
+| a carried figure names its blob; the blob streams in chunks of at most the bundle chunk and rebuilds the stored bytes; a blob whose size changed is refused as stale; an unknown blob is absent | `MediaCarriedContractSuite`; `MediaExchangeContractSuite` (one-byte chunks straight on `MediaExchange.bytes`) |
+| a since-scope after the latest change is empty; editing a figure's caption returns only that figure and keeps its blob | `MediaCarriedContractSuite` |
+| a paired source's equal-hash figure folds onto the local figure, keeps the local metadata, a name collision is renamed with its body reference, and the duplicate link folds | `MediaCarriedContractSuite`; `AssetPlanSuite`; `AssetLinkPlanSuite` |
+| provider pictures (Calibre, Open Library, Wikidata) are not carried | `MediaCarriedContractSuite` |
+| the media-licence check: unlicensed source figures by code point, providers' missing credit lines, book covers exempt from a licence | `MediaExchangeContractSuite`; `MediaCarriedContractSuite` |
+
+The other readers of `oracle/media/http/` went with it:
+
+- `AssetServiceContract`'s "original Calibre sequence" case (`CalibreOracle`) replayed master's four recorded Calibre
+  cover batches. The Calibre cover laws were already contract cases (local acquisition, previews, fallbacks, skips,
+  refusals, stale-link refusal, uploads); the one thing only a replay pinned was the batch's walk order, now the case
+  "a Calibre-only cover batch walks its candidate sources in code-point order".
+- `CheckpointRestoreLockSuite` restored one of master's recorded checkpoints beside the tile reads. It now restores a
+  generated checkpoint of the four tile tables through the same `TestDatabase.emptying`; the law stays while
+  `ResearchOracle` restores checkpoints that way.
+- `MediaOracle` (the capture reader) is deleted. `MediaOracleServer` stays: it reads no oracle files and
+  `RealConverterDbSuite` uses it as a plain Postgres server.
+
+No ledger step credits these suites (`DataOracleSuite` unchanged).
+
+Mutations:
+
+| # | mutation | caught by |
+|---|---|---|
+| 22 | `PostgresMediaExchange.bytes` never refuses a changed size | `MediaExchangeContractSuite` (Postgres) |
+| 23 | `PostgresMediaExchange.bytes` reads one byte more than the chunk | `MediaExchangeContractSuite` (Postgres) |
+| 24 | `PostgresLicenceCheck` drops the item from its order | `MediaExchangeContractSuite` (Postgres) |
+| 25 | `LicenceCheck.InMemory` counts any non-empty statement as no licence | `MediaExchangeContractSuite` (memory) |
+| 26 | `MediaPlan.first` never folds an equal-hash figure | `MediaCarriedContractSuite` (both twins); `DataMergeLawSuite` does not catch it (its worlds share identities, so nothing folds) |
+| 27 | `CoverRun.run` walks its candidates in reverse | the new code-point case (both twins); before it only the Open Library replay caught it |
+| 28 | `CoverRun.acquire` reports a missing local cover as `Missing` instead of `NoKey` | "disabling Open Library retains Calibre candidates…" (memory) |
+| 29 | the checkpoint restore takes an access-exclusive lock per table before emptying it | `CheckpointRestoreLockSuite` (deadlock detected) |
+
+Time: `MediaContributionSuite` mean 9.7 s (worst 617.2 s) → `MediaCarriedContractSuite` about 3 s. The Calibre
+replay case ran inside the asset contract suites; 15 MB of recorded requests and checkpoints are gone.
+
 ## 3. Inventory
 
 `rewrite/m12/oracle-inventory.tsv` is regenerated with `python3 tools/refactor/OracleRetirement.py --write` in each
@@ -355,15 +407,11 @@ fixtures now stored uncompressed, the ai-cli suites). `oracle-coverage.json` is 
 
 The media replays come first as a family although `DataMergePlanReplaySuite` (45.8 s) outweighs the rest of them:
 they share one seeded composition (`MediaReadRoutesSuite`'s scenario) and one 15 MB oracle directory
-(`oracle/media/http/`), which can only be deleted when its last reader goes. Remaining readers of it:
+(`oracle/media/http/`), deleted with its last reader (§2.8).
 
-- `MediaContributionSuite`'s lint projection (the recorded `/api/lint?rule=media-licence` answer and MCP lint text);
-  the rest of that suite reads `DataReplay` bundle archives (`MediaOracleSuite` requests), a separate component.
-- `MediaOracle`, `MediaOracleServer` and `mediaRestoredServer` (support; `RealConverterDbSuite` uses
-  `MediaOracleServer.served` as a plain Postgres server).
-
-`DataMergePlanReplaySuite` (§2.5), `ResearchOracleReplaySuite` and `ServedToolReplaySuite` (§2.6) followed; next is
-`CatalogueReplaySuite` with `CatalogueBundleReplaySuite`.
+`DataMergePlanReplaySuite` (§2.5), `ResearchOracleReplaySuite` and `ServedToolReplaySuite` (§2.6),
+`CatalogueReplaySuite` (§2.7) and `MediaContributionSuite` (§2.8) followed. Next: `BundleImportReplaySuite`,
+`CatalogueOracleSuite`, `LibraryOracleSuite`, `AcquireWorkflowReplaySuite`, `AiTrafficSuite`.
 
 ## 5. Capabilities covered
 
@@ -393,6 +441,8 @@ contract tests; this table is the list M12 reads.
 | DataMergePlanReplaySuite | export source and article notes after renames | DataMergeLawSuite; NoteRoundTripSuite |
 | DataMergePlanReplaySuite | lint and safe fixes on imported data | DataMergeLawSuite (runs); the lint rules' own suites |
 | CatalogueReplaySuite | catalogue records in bundles: export, plan, apply, removal | §2.7 |
+| MediaContributionSuite | media in bundles: paged figures and links, bounded blobs, since-scopes, folds of a paired source, provider pictures left out, the media-licence check | §2.8 |
+| AssetServiceContract's Calibre sequence (`CalibreOracle`) | a Calibre cover batch | AssetServiceContract's Calibre cases (both twins), now with the walk order |
 | ResearchOracleReplaySuite, ServedToolReplaySuite | every research article capability (list, read, coverage, write, patch, versions, rename/delete, review, drafts, lint/repair, note export/import, pages) | the table in §2.6 |
 
 ## 6. CI wiring
