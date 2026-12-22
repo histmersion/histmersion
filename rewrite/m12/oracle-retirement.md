@@ -423,6 +423,28 @@ Mutation:
 
 Time: unchanged (about 20 s, three cases over Postgres); the saving is the removed golden bookkeeping, not wall time.
 
+### 2.10 PR #682 (M8 S8 import proofs) folded in
+
+PR #682 proved the S8 imports by replaying master's captured archives through the production server
+(`FrozenImportReplay`, `CatalogueBundleReplaySuite` and additions to the library, research and media bundle replays)
+and crediting 103 S8 ledger sections `same` by exact equality with master's recorded rows (plus one `accepted`
+status for the mixed import's envelope, and 20 research-ledger rows). Under the functional bar the requirement is
+that master's archives import without loss, so the fold keeps its fixes and capabilities and drops the
+exact-equality credits:
+
+| from #682 | here |
+|---|---|
+| 154521ff72 carried state preserved across whole and since imports (`SourceService`, `MediaImports`, `ResearchImports`, with `CarriedSourceContractSuite` and `ImportCompositionSuite`) | taken whole (a405f32eb7) |
+| 79785b23e8 rejected catalogue aliases remember their removal clock (`CatalogueImports`, `CatalogueRelations`, `CataloguePlan`, `ImportWiring`, `PlanMerge` with `PlanMergeSuite`'s composition laws) | taken without its replay and ledger parts (df620b71a0) |
+| the catalogue (requests 448; 535 and 573), library (6, 21, 7, 22), research (9, 21, 10, 22) and media (36, 53) import replays | `MasterArchiveImportSuite`, one case per owner: each archive imports through the production owner dispatch, every carried line with a uid lands in its owner's table unless the same archive buries it, identifying fields match on a first import, and a repeated import leaves every entity table unchanged |
+| ledger credits (`same` for S8 sections, `accepted`, the M5 research rows) and `s8-import-proofs.md` | not taken: the S8 sections stay `notYet`, no step gains exact-equality credit, `DataOracleSuite` keeps 710 `same` and 305 `retired` |
+
+Mutation:
+
+| # | mutation | caught by |
+|---|---|---|
+| 31 | revert the rejected-alias fix (df620b71a0) | `MasterArchiveImportSuite` catalogue case: the repeated since import changes rows |
+
 ## 3. Inventory
 
 `rewrite/m12/oracle-inventory.tsv` is regenerated with `python3 tools/refactor/OracleRetirement.py --write` in each
@@ -470,6 +492,7 @@ contract tests; this table is the list M12 reads.
 | MediaContributionSuite | media in bundles: paged figures and links, bounded blobs, since-scopes, folds of a paired source, provider pictures left out, the media-licence check | §2.8 |
 | AssetServiceContract's Calibre sequence (`CalibreOracle`) | a Calibre cover batch | AssetServiceContract's Calibre cases (both twins), now with the walk order |
 | BundleImportReplaySuite (answer comparisons) | import master's existing bundles once, without losing a row | MasterArchiveImportSuite (§2.9) |
+| PR #682's S8 import replays (not merged) | import each owner's master archives whole and since, repeat-safe | MasterArchiveImportSuite (§2.10); CarriedSourceContractSuite; ImportCompositionSuite; PlanMergeSuite |
 | ResearchOracleReplaySuite, ServedToolReplaySuite | every research article capability (list, read, coverage, write, patch, versions, rename/delete, review, drafts, lint/repair, note export/import, pages) | the table in §2.6 |
 
 ## 6. CI wiring
