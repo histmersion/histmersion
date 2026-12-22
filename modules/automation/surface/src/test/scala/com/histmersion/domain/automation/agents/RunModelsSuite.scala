@@ -119,7 +119,7 @@ final class RunModelsSuite extends FunSuite:
       )
     )
     val running = value(runs.transition(lease, queued.row.id, expected = RunState.Queued, to = RunState.Running))
-    val journal = StepJournal.InMemory(memory.cell(Vector.empty), runs, failures = failureDocuments)
+    val journal = StepJournal.InMemory(memory.cell(Vector.empty), runs, failures = failureDocuments, leases = leases)
     val asked = memory.cell(Vector.empty[ModelTurn.Request])
     val validations = memory.cell(0)
     val clients = new ModelClients:
@@ -345,7 +345,8 @@ final class RunModelsSuite extends FunSuite:
           )
         )
         val running = value(runs.transition(lease, queued.row.id, expected = RunState.Queued, to = RunState.Running))
-        val journal = StepJournal.InMemory(memory.cell(Vector.empty), runs, failures = failureDocuments)
+        val journal =
+          StepJournal.InMemory(memory.cell(Vector.empty), runs, failures = failureDocuments, leases = leases)
         val steps =
           RunSteps(running, lease, runs, journal, leases, clock, memory.cell(Checkpoint.Seq.first), stepErrors)
         val asked = memory.cell(0)

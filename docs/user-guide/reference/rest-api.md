@@ -28,6 +28,9 @@ change this hash. Older attempts may have no hash. Detail Markdown shows a recor
 A failed step also exposes optional `errorEntries`, the complete stored array of problem entries with their
 `group`, `case`, `data` and `text`. The plain `error` joins their rendered text in order. Detail Markdown includes
 the structured entries so identifiers and diagnostic data remain available across all run surfaces.
+Trace messages older than `agents.trace.keep-messages-days` are pruned at startup and after runs, at most once
+per `agents.trace.prune-every-minutes`. Nonpositive retention keeps all messages. Pruning keeps attempts,
+checkpoint outputs, errors and spending totals; an older attempt may therefore have an empty `trace`.
 
 Reads require `research.read`; writes require `research.write`. The server must own the live agents lease to
 start or control a run. A list's `status` may contain comma-separated alternatives; unknown states answer 400.

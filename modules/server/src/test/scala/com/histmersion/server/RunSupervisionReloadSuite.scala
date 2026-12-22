@@ -2,7 +2,7 @@ package com.histmersion
 package server
 
 import config.settings.Layers
-import domain.automation.agents.{Engine, Lease, RunRead, RunSupervisor}
+import domain.automation.agents.{Engine, Lease, RunRead, RunRetention, RunSupervisor}
 import domain.kernel.paging.Paging
 import util.http.Http
 import util.jobs.RunJobs
@@ -36,7 +36,8 @@ final class RunSupervisionReloadSuite extends FunSuite:
         Lease.Ttl(20L),
         Lease.Keeper.Grace.of(Duration.ofSeconds(3)),
         Duration.ofSeconds(2),
-        Engine.Width(4)
+        Engine.Width(4),
+        Some(RunRetention(keep = Duration.ofDays(30), every = Duration.ofMinutes(60)))
       )
     )
     val installed = policy.current
@@ -51,6 +52,33 @@ final class RunSupervisionReloadSuite extends FunSuite:
     assert(graph.reload(invalid, keys, Duration.ZERO).isLeft)
     assertEquals(graph.generation, generation)
     assertEquals(policy.current, installed)
+    graph.close()
+
+  test("trace retention reloads and a malformed policy retains the installed generation"):
+    given Http = TestComposition.offline
+    val before = Layers
+      .of(LibraryOracleServer.bundled, Layers.UserFile.none, Map.empty)
+      .fold(problems => fail(problems.toString), identity)
+    val graph = Graph[Layers, Http^{}](before, TestComposition.clock)
+    val policy = Composition.runSupervision(graph).fold(problems => fail(problems.toString), identity)
+    val after = before
+      .withUserText("histmersion.agents.trace { keep-messages-days = 2, prune-every-minutes = 3 }")
+      .fold(problems => fail(problems.toString), identity)
+    val keys = Set(Plan.Key("histmersion.agents.trace"))
+    assert(graph.reload(after, keys, Duration.ZERO).isRight)
+    assertEquals(policy.current.retention, Some(RunRetention(keep = Duration.ofDays(2), every = Duration.ofMinutes(3))))
+    val generation = graph.generation
+    val invalid = after
+      .withUserText("histmersion.agents.trace.keep-messages-days = invalid")
+      .fold(problems => fail(problems.toString), identity)
+    assert(graph.reload(invalid, keys, Duration.ZERO).isLeft)
+    assertEquals(graph.generation, generation)
+    assertEquals(policy.current.retention, Some(RunRetention(keep = Duration.ofDays(2), every = Duration.ofMinutes(3))))
+    val disabled = after
+      .withUserText("histmersion.agents.trace.keep-messages-days = 0")
+      .fold(problems => fail(problems.toString), identity)
+    assert(graph.reload(disabled, keys, Duration.ZERO).isRight)
+    assertEquals(policy.current.retention, None)
     graph.close()
 
   test("run document bounds reload atomically without replacing the storage adapter"):

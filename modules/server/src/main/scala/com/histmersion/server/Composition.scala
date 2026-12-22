@@ -103,6 +103,7 @@ import domain.automation.agents.{
   RunHandlers,
   RunPrograms,
   RunRead,
+  RunRetention,
   RunService,
   RunSteps,
   RunSupervisor,
@@ -1240,8 +1241,10 @@ final class Composition(
       case _ => None
 
   lazy val runEngine: Option[Engine] =
-    (runStorage, modelSpending, runWatchdog) match
-      case (Some(storage), Some(spending), Some(watchdog)) =>
+    (runStorage, modelSpending, runWatchdog, runSupervision) match
+      case (Some(storage), Some(spending), Some(watchdog), Some(policy)) =>
+        val retention = new Live[Option[RunRetention]]:
+          def current: Option[RunRetention] = policy.current.retention
         val programs: Engine.Workflows = runGraph match
           case Some(graph) =>
             RunGenerations(
@@ -1282,7 +1285,8 @@ final class Composition(
           clock,
           SharedMemory(),
           RunErrors(answers, ids),
-          watchdog
+          watchdog,
+          retention
         )
         Some(engine)
       case _ => None
@@ -1933,13 +1937,14 @@ object Composition:
         Vector(
           Plan.Key("histmersion.agents.enabled"),
           Plan.Key("histmersion.agents.max-concurrent-runs"),
-          Plan.Key("histmersion.agents.lease")
+          Plan.Key("histmersion.agents.lease"),
+          Plan.Key("histmersion.agents.trace")
         )
       )(building =>
         RunSupervisorConfig
           .settings(building.config.resolved)
           .left
-          .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.agents.lease"))))
+          .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.agents"))))
       )(using Hot.Release.nothing, outbound)
       .map(hot => Live.of(graph, hot))
 
