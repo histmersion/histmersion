@@ -57,5 +57,3 @@ object LibraryOracle:
             (step, if writes(step) then Planned.Written else Planned.AfterWrites)
           else (step, Planned.Replayed(Snapshot.Resolved))
         }
-
-  def notYet: Set[String] = files.toSet

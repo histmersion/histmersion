@@ -129,7 +129,7 @@ modules/library/infra/src/test/scala/com/histmersion/domain/library/findings/Fin
 modules/library/infra/src/test/scala/com/histmersion/domain/library/findings/PostgresFindingServiceSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
 modules/library/infra/src/test/scala/com/histmersion/domain/library/ingest/IngestSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
 modules/library/infra/src/test/scala/com/histmersion/domain/library/oracle/LibraryOracle.scala	replay-support	needs a law	not certified; audit the cases before removal
-modules/library/infra/src/test/scala/com/histmersion/domain/library/oracle/LibraryOracleSuite.scala	replay-suite	needs a law	not certified; audit the cases before removal
+modules/library/infra/src/test/scala/com/histmersion/domain/library/oracle/MasterLibraryLoadSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
 modules/library/infra/src/test/scala/com/histmersion/domain/library/search/PostgresEventSourceFilterSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
 modules/library/infra/src/test/scala/com/histmersion/domain/library/search/PostgresSearchServiceSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
 modules/library/infra/src/test/scala/com/histmersion/domain/library/search/SearchSqlSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
