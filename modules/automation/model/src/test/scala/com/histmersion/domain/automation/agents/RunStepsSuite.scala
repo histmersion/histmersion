@@ -119,6 +119,54 @@ final class RunStepsSuite extends FunSuite:
     )
     assertEquals(calls.get(), 2)
 
+  test("validation sees the final persisted attempt and replay never validates again"):
+    val fixture = Fixture(RunJobs.Dry.No)
+    val rounds = fixture.memory.cell(Vector.empty[RunSteps.Round])
+    def execute: Either[RunSteps.Halt, Int] =
+      fixture.steps.modelWithRound(Checkpoint.Name("checked"), codec, StepState.MaxRetries(2)) { (_, round) =>
+        val _ = rounds.updateAndGet(_ :+ round)
+        Right(
+          RunSteps.Answered(
+            if round == RunSteps.Round.Last then Right(7) else Left(RunSteps.Feedback("ask again")),
+            details
+          )
+        )
+      }
+    assertEquals(execute, Right(7))
+    assertEquals(rounds.get(), Vector(RunSteps.Round.More, RunSteps.Round.More, RunSteps.Round.Last))
+    assertEquals(execute, Right(7))
+    assertEquals(rounds.get().size, 3)
+    val once = Fixture(RunJobs.Dry.No)
+    assertEquals(
+      once.steps.modelWithRound(Checkpoint.Name("once"), codec, StepState.MaxRetries(0)) { (_, round) =>
+        assertEquals(round, RunSteps.Round.Last)
+        Right(RunSteps.Answered(Right(9), details))
+      },
+      Right(9)
+    )
+
+  test("resuming a paused model preserves its feedback and the remaining validation attempts"):
+    val fixture = Fixture(RunJobs.Dry.No)
+    val why = RunSteps.Feedback("copy the quote exactly")
+    val halt = RunSteps.Halt.Pause(NonEmptyVector.one(RunSteps.Refused.Invalid(Checkpoint.Name("checked"), why)))
+    assertEquals(
+      fixture.steps.modelWithRound(Checkpoint.Name("checked"), codec, StepState.MaxRetries(2)) { (_, round) =>
+        assertEquals(round, RunSteps.Round.More)
+        Right(RunSteps.Answered(Left(why), details, Some(halt)))
+      },
+      Left(halt)
+    )
+    val rounds = fixture.memory.cell(Vector.empty[RunSteps.Round])
+    assertEquals(
+      fixture.steps.modelWithRound(Checkpoint.Name("checked"), codec, StepState.MaxRetries(2)) { (feedback, round) =>
+        assertEquals(feedback, why)
+        val _ = rounds.updateAndGet(_ :+ round)
+        Right(RunSteps.Answered(if round == RunSteps.Round.Last then Right(7) else Left(why), details))
+      },
+      Right(7)
+    )
+    assertEquals(rounds.get(), Vector(RunSteps.Round.More, RunSteps.Round.Last))
+
   test("a dry run records skipped writes, stays dry across resume, and replay does not run them"):
     val fixture = Fixture(RunJobs.Dry.Yes)
     val written = AtomicInteger(0)

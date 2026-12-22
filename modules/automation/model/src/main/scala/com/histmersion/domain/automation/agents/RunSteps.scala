@@ -143,6 +143,10 @@ final class RunSteps(
 
   def model[C^, A](name: Checkpoint.Name, codec: Codec[A], retries: StepState.MaxRetries)(
       call: (Feedback -> Either[Halt, Answered[A]])^{C}
+  ): Either[Halt, A] = modelWithRound(name, codec, retries)((feedback, _) => call(feedback))
+
+  def modelWithRound[C^, A](name: Checkpoint.Name, codec: Codec[A], retries: StepState.MaxRetries)(
+      call: ((Feedback, Round) -> Either[Halt, Answered[A]])^{C}
   ): Either[Halt, A] = modelAt(sequence.getAndUpdate(Checkpoint.Seq.after), name, codec, retries)(call)
 
   def codeBranch[A](name: Checkpoint.Name, codec: Codec[A])(body: Writes -> Either[Problems, A]): Branch[A] =
@@ -152,7 +156,7 @@ final class RunSteps(
   def modelBranch[C^, A](name: Checkpoint.Name, codec: Codec[A], retries: StepState.MaxRetries)(
       call: (Feedback -> Either[Halt, Answered[A]])^{C}
   ): Branch[A]^{C} = new Branch[A]:
-    def at(seq: Checkpoint.Seq): Either[Halt, A] = modelAt(seq, name, codec, retries)(call)
+    def at(seq: Checkpoint.Seq): Either[Halt, A] = modelAt(seq, name, codec, retries)((feedback, _) => call(feedback))
 
   def parallel[C^, A](steps: Vector[Branch[A]^{C}]): Either[Halt, Vector[A]] =
     val numbered = reserved(steps.size)
@@ -282,7 +286,7 @@ final class RunSteps(
       codec: Codec[A],
       retries: StepState.MaxRetries
   )(
-      call: (Feedback -> Either[Halt, Answered[A]])^{C}
+      call: ((Feedback, Round) -> Either[Halt, Answered[A]])^{C}
   ): Either[Halt, A] =
     control.entered(seq, RunJobs.Stamp.now(clock))
     replayed(seq, name, codec).flatMap {
@@ -294,7 +298,7 @@ final class RunSteps(
           previous match
             case Some(last) if !StepState.Attempt.retries(last.attempt, retries) =>
               Left(Halt.Fail(NonEmptyVector.one(Refused.Invalid(name, feedback))))
-            case Some(_) | None => iterate(seq, name, codec, retries, Feedback.empty)(call)
+            case Some(_) | None => iterate(seq, name, codec, retries, feedback)(call)
         }
     }
 
@@ -304,11 +308,11 @@ final class RunSteps(
       codec: Codec[A],
       retries: StepState.MaxRetries,
       feedback: Feedback
-  )(call: (Feedback -> Either[Halt, Answered[A]])^{C}): Either[Halt, A] =
+  )(call: ((Feedback, Round) -> Either[Halt, Answered[A]])^{C}): Either[Halt, A] =
     val started = RunJobs.Stamp.now(clock)
     val checked = leases.fenced(lease)(admitted.flatMap(_ => next(seq))).left.map(Halt.Fail(_))
     val result = checked.flatMap { attempt =>
-      call(feedback).flatMap { observed =>
+      call(feedback, Round.of(attempt, retries)).flatMap { observed =>
         val failure = observed.validation.left.toOption
         val output =
           observed.validation.fold(_ => observed.rejectedOutput.getOrElse(Checkpoint.Output("null")), codec.write)
@@ -386,6 +390,13 @@ final class RunSteps(
     )
 
 object RunSteps:
+  enum Round derives CanEqual:
+    case More, Last
+
+  object Round:
+    private[agents] def of(attempt: StepState.Attempt, retries: StepState.MaxRetries): Round =
+      if StepState.Attempt.retries(attempt, retries) then Round.More else Round.Last
+
   trait Observations:
     def warning(warning: RunJobs.Warning): Either[Problems, Unit]
     def finished(progress: RunJobs.Progress, result: Option[RunJobs.Document]): Either[Problems, Unit]

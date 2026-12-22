@@ -27,4 +27,19 @@ object RunProgram:
         retries: StepState.MaxRetries,
         limit: Duration,
         allowed: Vector[ToolName]
-    )(validate: A -> Either[RunSteps.Feedback, A]): Either[RunSteps.Halt, A]
+    )(validate: A -> Either[RunSteps.Feedback, A]): Either[RunSteps.Halt, A] =
+      checked(definition, name, ref, question, raw = codec, codec = codec, retries, limit, allowed)((answer, _) =>
+        validate(answer)
+      )
+
+    def checked[Ts <: Tuple, A, B](
+        definition: AgentDefinition[Ts],
+        name: Checkpoint.Name,
+        ref: ModelRef,
+        question: ToolLoop.Step[A],
+        raw: RunSteps.Codec[A],
+        codec: RunSteps.Codec[B],
+        retries: StepState.MaxRetries,
+        limit: Duration,
+        allowed: Vector[ToolName]
+    )(validate: (A, RunSteps.Round) -> Either[RunSteps.Feedback, B]): Either[RunSteps.Halt, B]
