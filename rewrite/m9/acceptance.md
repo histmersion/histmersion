@@ -3644,3 +3644,21 @@ belonged to enrichment. The separate NameAcquisitionSurfaces AST refactor and fi
 its own names while preserving AgentRole.Planner, AcquisitionSweep's ports and enrichment types.
 The rerun passes all 26 architecture cases in 13 suites. The full format check and its failure canary
 pass, and all 21 Scala files in this step pass ImportConventions.
+
+### 16.27 Bound automatic enrichment's prior-run lookup
+
+RunService.previous asks the jobs owner for one newest applied run of the pipeline and target, excluding
+only failed and cancelled states. An unreadable retained status is refused rather than silently omitted.
+PostgreSQL filters and limits before decoding; InMemory
+retains one candidate while traversing its owner state. Both use creation time descending and id descending
+for ties. AutoEnrichment consumes that optional fact instead of materializing the entire run history.
+Completed enrichment continues to suppress another automatic run; dry, failed, cancelled and unrelated
+runs do not hide an eligible predecessor. This is bounded-result evidence, not a restored-density latency claim.
+
+This step groups RunJobs, PostgresRunJobRepository, RunService, AutoEnrichment and two new cases in
+RunServiceContract, plus RunPredecessorContract and its InMemory/Postgres suites. The affected model, infra
+and surface projects compile. Both run-service suites pass 17 cases each; both predecessor suites pass
+their unreadable-status case: 36 passed, uncached. Both workflow suites also pass 26 cases each, including
+concurrent auto-enrich dispatch. The first combined run hit a formatting race; the currency fixture then
+needed named arguments, and the predecessor fixture needed a Clock-compatible IdSource. All were corrected
+without changing checks. No restored-density latency, new transcript credit or native-build result is claimed.

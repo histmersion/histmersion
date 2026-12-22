@@ -36,15 +36,11 @@ final class AutoEnrichment(
         val result = for
           source <- sources.get(citekey)
           findings <- sources.findings(source.citekey)
-          previous <- runs.listed
+          previous <- runs.previous(RunJobs.Pipeline("enrich-source"), RunJobs.Target.lift.carried(source.citekey))
           facts = AutoEnrich.Facts(
             Finding.Count.of(findings),
             source.notes,
-            previous
-              .filter(run =>
-                run.row.pipeline == RunJobs.Pipeline("enrich-source") && run.row.target == RunJobs.Target.lift
-                  .carried(source.citekey)
-              )
+            previous.toVector
               .map(run => AutoEnrich.PriorRun(run.row.id, run.state, run.row.dry))
           )
           note <- AutoEnrich.decide(policy, facts) match

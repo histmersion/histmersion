@@ -21,6 +21,7 @@ trait RunService:
   def start(lease: Lease, request: RunService.Request)(using Creator): Either[Problems, RunService.Record]
   def found(id: Id[RunJobs.Row]): Either[Problems, RunService.Record]
   def listed: Either[Problems, Vector[RunService.Record]]
+  def previous(pipeline: RunJobs.Pipeline, target: RunJobs.Target): Either[Problems, Option[RunService.Record]]
   def observed(lease: Lease, id: Id[RunJobs.Row])(change: RunJobs.Observed -> RunJobs.Observed)(using
       Creator
   ): Either[Problems, RunService.Record]
@@ -168,6 +169,17 @@ object RunService:
       }
     }
 
+    def previous(pipeline: RunJobs.Pipeline, target: RunJobs.Target): Either[Problems, Option[Record]] =
+      jobs
+        .latest(
+          pipeline,
+          target,
+          Set(RunState.Failed, RunState.Cancelled)
+            .map(state => RunJobs.Status.lift.carried(state.wire)),
+          RunJobs.Dry.No
+        )
+        .flatMap(_.fold[Either[Problems, Option[Record]]](Right(None))(row => decoded(row).map(Some(_))))
+
     def queued(limit: RunJobs.Limit): Either[Problems, Vector[Record]] =
       queuedIn(None, limit)
 
@@ -273,6 +285,8 @@ object RunService:
     ): Either[Problems, Record] =
       service.observed(lease, id)(change)
     def listed: Either[Problems, Vector[Record]] = service.listed
+    def previous(pipeline: RunJobs.Pipeline, target: RunJobs.Target): Either[Problems, Option[Record]] =
+      service.previous(pipeline, target)
     def queued(limit: RunJobs.Limit): Either[Problems, Vector[Record]] = service.queued(limit)
     def queued(pipelines: Set[RunJobs.Pipeline], limit: RunJobs.Limit): Either[Problems, Vector[Record]] =
       service.queued(pipelines, limit)

@@ -57,6 +57,20 @@ final class PostgresRunJobRepository extends RunJobs.Repository:
       .rows
       .flatMap(decoded)
 
+  def latest(
+      pipeline: RunJobs.Pipeline,
+      target: RunJobs.Target,
+      excluded: Set[RunJobs.Status],
+      dry: RunJobs.Dry
+  )(using ReadTx): Either[Problems, Option[RunJobs.Row]] =
+    sql"""$selected AND pipeline = $pipeline AND target_id = $target AND dry_run = ${dry == RunJobs.Dry.Yes}
+          AND NOT (status = ANY(${excluded.toVector.sorted}::text[]))
+          ORDER BY created_at DESC, id COLLATE "C" DESC LIMIT 1"""
+      .query[RunJobRow]
+      .rows
+      .flatMap(decoded)
+      .map(_.headOption)
+
   def locked(id: Id[RunJobs.Row])(using WriteTx): Either[Problems, Option[RunJobs.Row]] =
     sql"$selected AND id = $id::text FOR UPDATE".query[RunJobRow].rows.flatMap(decoded).map(_.headOption)
 
