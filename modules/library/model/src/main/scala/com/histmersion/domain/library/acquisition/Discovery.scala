@@ -2,7 +2,7 @@ package com.histmersion
 package domain.library.acquisition
 
 import domain.kernel.creator.Creator
-import domain.kernel.grant.Granted
+import domain.kernel.grant.{Granted, Permission}
 import domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
 import domain.kernel.time.Year
 import domain.library.Citekey
@@ -132,6 +132,11 @@ final class Discovery(
   def assess(written: Work.Written, mode: Mode, force: Assessment.Force, creator: Creator)(using
       Granted.LibraryWrite
   ): Either[Problems, Assessment] =
+    checked(written).flatMap(settled(_, mode, force, creator))
+
+  def checked(written: Work.Written)(using
+      Granted[Permission.LibraryRead | Permission.LibraryWrite]
+  ): Either[Problems, Assessment] =
     for
       aimed <- target(written)
       doi <- aimed.doi.toRight(NonEmptyVector.one(Identifier.Problem.NoDoi(written, Identifier.Purpose.Assessment)))
@@ -149,18 +154,6 @@ final class Discovery(
         settings = settings.assessment
       )
       influential = aimed.source.flatMap(_.influential)
-      checked <- aimed.citekey.fold[Either[Problems, Option[Assessment.Checked]]](Right(None))(citekey =>
-        assessments
-          .record(Assessment.Record(citekey, verdict, notices, updates, citedBy, influential), creator)
-          .map(Some(_))
-      )
-      decision = aimed.source
-        .filter(_ => mode == Mode.Apply)
-        .flatMap(source => Assessment.decision(verdict, source.status, force).map(source -> _))
-      applied <- decision match
-        case Some((source, Right(status))) =>
-          sources.patch(source.citekey, statusPatch(status), creator).map(_ => Some(status))
-        case Some((_, Left(_))) | None => Right(None)
     yield Assessment(
       asked = written,
       doi = doi,
@@ -171,10 +164,15 @@ final class Discovery(
       verdict = verdict,
       notices = notices,
       updates = updates,
-      checked = checked,
-      applied = applied,
-      kept = decision.flatMap((_, decided) => decided.left.toOption)
+      checked = None,
+      applied = None,
+      kept = None
     )
+
+  def settled(report: Assessment, mode: Mode, force: Assessment.Force, creator: Creator)(using
+      Granted.LibraryWrite
+  ): Either[Problems, Assessment] =
+    Assessment.Publication(sources, assessments).settle(report, mode, force, creator)
 
   private def target(written: Work.Written): Either[Problems, Target] =
     Identifier.parse(written).flatMap {
@@ -298,8 +296,11 @@ object Discovery:
   enum Problem extends KernelProblem derives CanEqual:
     case QueryBlank
     case NoArticle(url: Work.Written)
+    case Changed(citekey: Citekey)
 
-    def outcome: Outcome = Outcome.Usage
+    def outcome: Outcome = this match
+      case Changed(_)                => Outcome.Conflict
+      case QueryBlank | NoArticle(_) => Outcome.Usage
 
   private def held(source: Source): Option[Work.Doi] =
     source.doi.flatMap(_.present).flatMap(doi => Work.Doi.parsed(Work.Written.lift.carried(doi)))
