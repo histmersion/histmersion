@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Histmersion · workflow floor (mock)</title>
+<style>
+:root {
+  --floor-ground: #f4f6fb;
+  --floor-grid: #dde3ee;
+  --floor-plot: #e8edf6;
+  --floor-ink: #1d2433;
+  --floor-ink-soft: #5b6578;
+  --floor-lit: #ffe58a;
+  --floor-unlit: #c9d1df;
+  --floor-agent: #7b61ff;
+  --floor-machine: #14a7d9;
+  --floor-person: #e0559c;
+  --floor-manager: #5d6b86;
+  --floor-control: #139c8c;
+  --floor-buffer: #9aa6bb;
+  --floor-working: #0fa968;
+  --floor-scheduled: #d98a00;
+  --floor-issue: #e0304e;
+  --floor-idle: #b8c1d1;
+  --floor-card: #ffffff;
+  --floor-card-edge: #c9d1df;
+  --floor-panel: #ffffff;
+  --floor-shade: #000000;
+  --floor-light: #ffffff;
+  --floor-glow-alpha: 0.18;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --floor-ground: #0f1420;
+    --floor-grid: #1e2638;
+    --floor-plot: #172034;
+    --floor-ink: #e8ecf5;
+    --floor-ink-soft: #97a2b8;
+    --floor-lit: #ffd84d;
+    --floor-unlit: #2a3347;
+    --floor-agent: #9a85ff;
+    --floor-machine: #32c3f0;
+    --floor-person: #ff74b6;
+    --floor-manager: #8492ae;
+    --floor-control: #2cc9b5;
+    --floor-buffer: #6c7891;
+    --floor-working: #2ee59a;
+    --floor-scheduled: #ffb52e;
+    --floor-issue: #ff5470;
+    --floor-idle: #36405a;
+    --floor-card: #1b2335;
+    --floor-card-edge: #34405a;
+    --floor-panel: #161d2c;
+    --floor-glow-alpha: 0.35;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --floor-ground: #0f1420;
+  --floor-grid: #1e2638;
+  --floor-plot: #172034;
+  --floor-ink: #e8ecf5;
+  --floor-ink-soft: #97a2b8;
+  --floor-lit: #ffd84d;
+  --floor-unlit: #2a3347;
+  --floor-agent: #9a85ff;
+  --floor-machine: #32c3f0;
+  --floor-person: #ff74b6;
+  --floor-manager: #8492ae;
+  --floor-control: #2cc9b5;
+  --floor-buffer: #6c7891;
+  --floor-working: #2ee59a;
+  --floor-scheduled: #ffb52e;
+  --floor-issue: #ff5470;
+  --floor-idle: #36405a;
+  --floor-card: #1b2335;
+  --floor-card-edge: #34405a;
+  --floor-panel: #161d2c;
+  --floor-glow-alpha: 0.35;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background: var(--floor-ground);
+  color: var(--floor-ink);
+}
+header, main, footer { max-width: 1100px; margin: 0 auto; padding: 12px 16px; }
+h1 { font-size: 18px; margin: 4px 0; }
+h2 { font-size: 15px; margin: 18px 0 6px; }
+p { margin: 4px 0 8px; color: var(--floor-ink-soft); }
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+.btn-group { display: inline-flex; border: 1px solid var(--floor-card-edge); border-radius: 8px; overflow: hidden; }
+.btn {
+  font: inherit; font-size: 13px; padding: 4px 10px; border: 0; background: var(--floor-panel); color: var(--floor-ink);
+  cursor: pointer;
+}
+.btn + .btn { border-left: 1px solid var(--floor-card-edge); }
+.btn[aria-pressed="true"] { background: var(--floor-agent); color: var(--floor-light); }
+.btn:focus-visible { outline: 2px solid var(--floor-agent); outline-offset: 2px; }
+.scope { font-size: 13px; color: var(--floor-ink-soft); }
+.stage { position: relative; background: var(--floor-ground); border: 1px solid var(--floor-grid); border-radius: 12px; }
+svg.floor { display: block; width: 100%; height: auto; }
+.grid-line { stroke: var(--floor-grid); stroke-width: 1; }
+.plot { fill: var(--floor-plot); stroke: var(--floor-grid); }
+.face-top { fill: color-mix(in oklab, var(--fam) 55%, var(--floor-light)); }
+.face-left { fill: color-mix(in oklab, var(--fam) 85%, var(--floor-light)); }
+.face-right { fill: color-mix(in oklab, var(--fam) 75%, var(--floor-shade)); }
+.b-agent { --fam: var(--floor-agent); }
+.b-machine { --fam: var(--floor-machine); }
+.b-person { --fam: var(--floor-person); }
+.b-manager { --fam: var(--floor-manager); }
+.b-control { --fam: var(--floor-control); }
+.b-buffer { --fam: var(--floor-buffer); }
+.window { fill: var(--floor-unlit); }
+.is-active .window { fill: var(--floor-lit); }
+.door { fill: color-mix(in oklab, var(--fam) 50%, var(--floor-shade)); }
+.door-line { stroke: color-mix(in oklab, var(--fam) 35%, var(--floor-shade)); stroke-width: 1; }
+.opening { fill: color-mix(in oklab, var(--fam) 40%, var(--floor-shade)); }
+.tray-inner { fill: color-mix(in oklab, var(--fam) 35%, var(--floor-ground)); }
+.sign { fill: var(--floor-light); }
+.sign-line { stroke: var(--floor-light); stroke-width: 1.6; stroke-linecap: round; }
+.dial { fill: var(--floor-light); stroke: var(--fam); stroke-width: 1.5; }
+.roof-light { fill: var(--floor-unlit); }
+.is-active .roof-light { fill: var(--floor-working); animation: blink 2.4s ease-in-out infinite; }
+.flag line { stroke: var(--floor-ink-soft); stroke-width: 1.4; }
+.flag-issue path { fill: var(--floor-issue); }
+.flag-scheduled circle { fill: var(--floor-scheduled); }
+.card rect { fill: var(--floor-card); stroke: var(--floor-card-edge); }
+.card text { font-size: 9.5px; fill: var(--floor-ink); text-anchor: middle; }
+.card.rank-1 { opacity: 0.72; }
+.card.rank-2 { opacity: 0.5; }
+.card.rank-3 { opacity: 0.3; }
+.more { font-size: 10px; font-weight: 600; fill: var(--floor-ink-soft); text-anchor: middle; }
+.label { font-size: 11px; font-weight: 600; fill: var(--floor-ink); text-anchor: middle; }
+.status-sign { font-size: 9.5px; fill: var(--floor-ink-soft); text-anchor: middle; }
+.node { cursor: pointer; outline: none; }
+.node:focus-visible .plot, .node.is-current .plot { stroke: var(--floor-agent); stroke-width: 2.5; }
+.pipe { cursor: pointer; outline: none; }
+.pipe-glow { stroke-width: 18; stroke-linecap: round; stroke-opacity: var(--floor-glow-alpha); }
+.pipe-body { stroke-width: 11; stroke-linecap: round; }
+.pipe-core { stroke-width: 3.5; stroke-linecap: round; stroke: var(--floor-light); stroke-opacity: 0.85; }
+.pipe-working { --st: var(--floor-working); }
+.pipe-scheduled { --st: var(--floor-scheduled); }
+.pipe-issue { --st: var(--floor-issue); }
+.pipe-idle { --st: var(--floor-idle); }
+.pipe-body { stroke: color-mix(in oklab, var(--st) 70%, var(--floor-ground)); }
+.pipe-idle .pipe-body { stroke: var(--floor-idle); }
+.pipe-glow { stroke: var(--st); }
+.pipe-idle .pipe-glow { stroke: none; }
+.pipe:focus-visible .pipe-body, .pipe.is-current .pipe-body { stroke: var(--st); }
+.chevron { fill: none; stroke: var(--st); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.chevrons { animation: flow 0.9s linear infinite; }
+.collar { stroke: var(--floor-issue); stroke-width: 3; stroke-linecap: round; }
+.pipe-issue .pipe-body { animation: pulse 2s ease-in-out infinite; }
+.tag rect { fill: var(--floor-panel); stroke: var(--st); stroke-width: 1.4; }
+.tag text { font-size: 10px; font-weight: 600; fill: var(--st); }
+.rate { font-size: 9.5px; fill: var(--floor-ink-soft); }
+@keyframes flow { from { transform: translate(0, 0); } to { transform: translate(var(--dx), var(--dy)); } }
+@keyframes pulse { 50% { stroke-opacity: 0.55; } }
+@keyframes blink { 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion="on"]) .chevrons,
+  :root:not([data-motion="on"]) .pipe-issue .pipe-body,
+  :root:not([data-motion="on"]) .is-active .roof-light { animation: none; }
+}
+:root[data-motion="off"] .chevrons,
+:root[data-motion="off"] .pipe-issue .pipe-body,
+:root[data-motion="off"] .is-active .roof-light { animation: none; }
+.tip {
+  position: absolute; z-index: 2; max-width: 320px; padding: 10px 12px; border-radius: 10px;
+  background: var(--floor-panel); color: var(--floor-ink); border: 1px solid var(--floor-card-edge);
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.18); font-size: 13px; pointer-events: auto;
+}
+.tip[hidden] { display: none; }
+.tip h3 { margin: 0 0 4px; font-size: 14px; }
+.tip .kind { font-size: 12px; color: var(--floor-ink-soft); margin-bottom: 6px; }
+.tip ol { margin: 4px 0 6px; padding-left: 18px; }
+.tip li { margin: 1px 0; }
+.tip .why { font-weight: 600; }
+.tip .st-working { color: var(--floor-working); }
+.tip .st-scheduled { color: var(--floor-scheduled); }
+.tip .st-issue { color: var(--floor-issue); }
+.tip .st-idle { color: var(--floor-ink-soft); }
+.tip a { color: var(--floor-agent); }
+.legend { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 6px 18px; margin: 10px 0; }
+.legend div { display: flex; gap: 8px; align-items: center; font-size: 13px; }
+.legend svg { flex: none; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; margin: 6px 0 12px; }
+th, td { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--floor-grid); vertical-align: top; }
+th { color: var(--floor-ink-soft); font-weight: 600; }
+.table-wrap { overflow-x: auto; }
+.table-wrap[hidden] { display: none; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (max-width: 640px) {
+  header, main, footer { padding: 8px 10px; }
+  .tip { position: fixed; left: 8px !important; right: 8px; bottom: 8px; top: auto !important; max-width: none; }
+  .stage { overflow-x: auto; }
+  svg.floor { min-width: 720px; }
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>Workflow floor · mock</h1>
+  <p>Original art for issue #149. A clean isometric grid. Each small building is a kind of work. Pipes show whether
+    work flows between them, and each building's queue is stacked over its roof. The data is a sample shaped like the
+    live pipelines on 2026-12-23.</p>
+  <div class="toolbar" role="toolbar" aria-label="Floor view">
+    <span class="scope">Scope: <strong>instance</strong></span>
+    <div class="btn-group" role="group" aria-label="Theme">
+      <button class="btn" data-theme-set="auto" aria-pressed="true">Auto</button>
+      <button class="btn" data-theme-set="light" aria-pressed="false">Light</button>
+      <button class="btn" data-theme-set="dark" aria-pressed="false">Dark</button>
+    </div>
+    <div class="btn-group" role="group" aria-label="Motion">
+      <button class="btn" data-motion-set="auto" aria-pressed="true">Motion: system</button>
+      <button class="btn" data-motion-set="on" aria-pressed="false">On</button>
+      <button class="btn" data-motion-set="off" aria-pressed="false">Off</button>
+    </div>
+    <div class="btn-group" role="group" aria-label="Table">
+      <button class="btn" id="table-toggle" aria-pressed="false" aria-controls="table-wrap">Show as table</button>
+    </div>
+  </div>
+</header>
+<main>
+  <div class="stage" id="stage">
+    <svg class="floor" id="floor" viewBox="-460 -220 1040 910" role="group" aria-label="Workflow floor. Tab to a building or a pipe; arrow keys follow the pipes."></svg>
+    <div class="tip" id="tip" role="tooltip" hidden></div>
+  </div>
+  <p class="sr-only" id="keys">Arrow right follows a pipe downstream, arrow left upstream, up and down step through the buildings, Escape closes the details.</p>
+  <h2>Legend</h2>
+  <div class="legend" id="legend"></div>
+  <div class="table-wrap" id="table-wrap" hidden>
+    <h2>Pipes</h2>
+    <table id="pipe-table"><thead><tr><th>From</th><th>To</th><th>Status</th><th>Reason</th><th>Who handles it</th><th>Waiting</th></tr></thead><tbody></tbody></table>
+    <h2>Buildings</h2>
+    <table id="node-table"><thead><tr><th>Building</th><th>Does</th><th>Queue (next first)</th><th>In progress</th></tr></thead><tbody></tbody></table>
+  </div>
+</main>
+<footer><p>Mock only: no data is fetched. Links in the details point nowhere.</p></footer>
+<script>
+"use strict";
+const NS = "http://www.w3.org/2000/svg";
+const CELL_X = 56, CELL_Y = 28;
+const KINDS = {
+  agent: "Agent station: model-backed work",
+  machine: "Workshop: deterministic job",
+  person: "Pavilion: a decision for a person",
+  manager: "Office: managers that feed work",
+  control: "Control tower: the scheduler",
+  buffer: "Tray: a buffer that waits by design"
+};
+const nodes = [
+  { id: "tower", at: [-4, 0], kind: "control", label: "scheduler", sign: "last pass 12 s ago", active: true, queue: [], count: 0,
+    more: "Passes every 30 s. Places: 4 of 6 in use. Strategy: goal-first.", link: "Open the scheduler" },
+  { id: "office", at: [-3, 4], kind: "manager", label: "seed managers", sign: "209 managers · 3 active", active: true,
+    queue: [], count: 0, more: "One seed manager per goal. They add plan-goal and propose-articles items.", link: "Open the managers" },
+  { id: "plan", at: [0, 4], kind: "agent", label: "plan-goal", sign: "59 runs wait on their plan", active: false,
+    queue: [["baltic-regional-gods", "26 d", "waits for its plan's approval"], ["anatolian-religion", "26 d", "waits for its plan's approval"], ["uralic-siberian", "26 d", "waits for its plan's approval"], ["ie-dispersal-tests", "26 d", "waits for its plan's approval"]],
+    count: 59, link: "Open the plan-goal runs" },
+  { id: "gp", at: [3, 4], kind: "person", label: "goal-plan approval", sign: "autopilot 58 · you 0", active: false, scheduled: true,
+    queue: [["baltic-regional-gods", "26 d", "autopilot: cap 5 a day used; next 00:00 UTC"], ["anatolian-religion", "26 d", "autopilot: in tomorrow's five"], ["uralic-siberian", "26 d", "autopilot: in tomorrow's five"], ["ie-dispersal-tests", "26 d", "autopilot: day 2 of 12"]],
+    count: 58, link: "Open the approvals (goal plans)" },
+  { id: "propose", at: [6, 4], kind: "agent", label: "propose-articles", sign: "stopped", active: false, issue: true,
+    queue: [["mycenaean-cult-documents", "4 d", "planner chain below its plan floor"], ["heracles-perseus-cults", "4 d", "planner chain below its plan floor"], ["theseus-athenian-cult", "3 d", "planner chain below its plan floor"], ["dumuzi-death", "3 d", "planner chain below its plan floor"]],
+    count: 138, link: "Open the models and plan floors", bottleneck: true },
+  { id: "ap", at: [6, 7], kind: "person", label: "article-plan approval", sign: "nothing waiting", active: false,
+    queue: [], count: 0, link: "Open the approvals (article plans)" },
+  { id: "compile", at: [6, 10], kind: "agent", label: "compile-article", sign: "1 running · station 6 of 9", active: true,
+    queue: [["minoan-peak-sanctuaries", "2 h", "next in line"]], count: 1, link: "Open the run" },
+  { id: "review", at: [9, 10], kind: "agent", label: "review-article", sign: "2 running · panel 2 of 3", active: true,
+    queue: [["fertile-crescent-cults", "5 h", "next in line"], ["hittite-storm-god", "1 d", "after one ahead"]], count: 2, link: "Open the runs" },
+  { id: "publish", at: [12, 10], kind: "person", label: "article-publish approval", sign: "autopilot · ≥ 5 sources", active: false,
+    queue: [["sumerian-temple-economy", "3 h", "autopilot decides within today's cap"]], count: 1, link: "Open the approvals (publishing)" },
+  { id: "sweep", at: [0, 0], kind: "agent", label: "acquisition-sweep", sign: "1 running · station 4 of 7", active: true,
+    queue: [["goal: dumuzi-death", "1 h", "next in line"], ["goal: theseus-cult", "1 h", "after one ahead"], ["goal: yoruba-fon-ewe", "2 h", "after two ahead"], ["goal: catalhoyuk", "2 h", "after three ahead"]],
+    count: 85, link: "Open the sweeps" },
+  { id: "backlog", at: [3, 0], kind: "buffer", label: "oa-ingest backlog", sign: "drains within the day's cap", active: false,
+    queue: [["10.1017/S0003598X…", "6 h", "legal copy found; waits for the day's cap"], ["10.2307/1234567", "9 h", "legal copy found; waits for the day's cap"]], count: 2, link: "Open the backlog" },
+  { id: "ocr", at: [6, 0], kind: "machine", label: "ingest · OCR", sign: "1 job · page 41 of 212", active: true,
+    queue: [["smith2019-ugarit", "20 min", "next in line"]], count: 1, link: "Open the jobs" },
+  { id: "enrich", at: [9, 0], kind: "agent", label: "enrich-source", sign: "1 running · station 2 of 11", active: true,
+    queue: [["kramer1963-sumerians", "25 min", "next in line"]], count: 1, link: "Open the enrich manager" }
+];
+const pipes = [
+  { from: "sweep", to: "backlog", status: "working", rate: "40 a day", who: "automatic" },
+  { from: "backlog", to: "ocr", status: "working", rate: "6 a day", who: "automatic" },
+  { from: "ocr", to: "enrich", status: "working", rate: "6 a day", who: "automatic" },
+  { from: "office", to: "plan", status: "working", rate: "", who: "automatic" },
+  { from: "plan", to: "gp", status: "scheduled", tag: "autopilot · 00:00 UTC", reason: "the autopilot decides 5 goal plans a day; today's 5 are used", who: "autopilot (setting: goal-plans-per-day)" },
+  { from: "gp", to: "propose", status: "issue", tag: "planner below its floor", reason: "the planner chain is below its plan floor; frees about 06:00", who: "you: raise the floor's pool or switch a provider on" },
+  { from: "propose", to: "ap", status: "idle", reason: "no proposal upstream", who: "—" },
+  { from: "ap", to: "compile", status: "idle", reason: "no approved plan upstream", who: "—" },
+  { from: "compile", to: "review", status: "working", rate: "3 a day", who: "automatic" },
+  { from: "review", to: "publish", status: "working", rate: "2 a day", who: "autopilot" }
+];
+const STATUS = { working: "flowing", scheduled: "scheduled", issue: "stopped", idle: "idle" };
+const byId = Object.fromEntries(nodes.map(n => [n.id, n]));
+const svg = document.getElementById("floor");
+const tip = document.getElementById("tip");
+const stage = document.getElementById("stage");
+const point = ([i, j]) => [(i - j) * CELL_X, (i + j) * CELL_Y];
+const fmt = v => Math.round(v * 10) / 10;
+const pts = list => list.map(([x, y]) => fmt(x) + "," + fmt(y)).join(" ");
+function el(name, attrs, parent) {
+  const e = document.createElementNS(NS, name);
+  for (const [k, v] of Object.entries(attrs || {})) e.setAttribute(k, v);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+function text(parent, cls, x, y, value) {
+  const t = el("text", { class: cls, x: fmt(x), y: fmt(y) }, parent);
+  t.textContent = value;
+  return t;
+}
+function ground() {
+  const g = el("g", { "aria-hidden": "true" }, svg);
+  const lo = [-6, -2], hi = [13, 11];
+  const corner = (i, j) => point([i - 0.5, j - 0.5]);
+  el("polygon", { points: pts([corner(lo[0], lo[1]), corner(hi[0] + 1, lo[1]), corner(hi[0] + 1, hi[1] + 1), corner(lo[0], hi[1] + 1)]), fill: "var(--floor-ground)" }, g);
+  for (let i = lo[0]; i <= hi[0] + 1; i++) {
+    const [x1, y1] = corner(i, lo[1]), [x2, y2] = corner(i, hi[1] + 1);
+    el("line", { class: "grid-line", x1: fmt(x1), y1: fmt(y1), x2: fmt(x2), y2: fmt(y2) }, g);
+  }
+  for (let j = lo[1]; j <= hi[1] + 1; j++) {
+    const [x1, y1] = corner(lo[0], j), [x2, y2] = corner(hi[0] + 1, j);
+    el("line", { class: "grid-line", x1: fmt(x1), y1: fmt(y1), x2: fmt(x2), y2: fmt(y2) }, g);
+  }
+}
+function faces(g, x, y, w, h, H) {
+  el("polygon", { class: "face-left", points: pts([[x - w, y - H], [x, y + h - H], [x, y + h], [x - w, y]]) }, g);
+  el("polygon", { class: "face-right", points: pts([[x + w, y - H], [x, y + h - H], [x, y + h], [x + w, y]]) }, g);
+  el("polygon", { class: "face-top", points: pts([[x, y - h - H], [x + w, y - H], [x, y + h - H], [x - w, y - H]]) }, g);
+}
+function band(x, y, w, h, y0, y1, side) {
+  if (side === "l") return [[x - w * 0.85, y - y1 - h * 0.15], [x - w * 0.15, y - y1 + h * 0.85], [x - w * 0.15, y - y0 + h * 0.85], [x - w * 0.85, y - y0 - h * 0.15]];
+  return [[x + w * 0.15, y - y1 + h * 0.85], [x + w * 0.85, y - y1 - h * 0.15], [x + w * 0.85, y - y0 - h * 0.15], [x + w * 0.15, y - y0 + h * 0.85]];
+}
+function building(g, n, x, y) {
+  let top;
+  if (n.kind === "agent") {
+    const [w, h, H] = [34, 17, 22];
+    faces(g, x, y, w, h, H);
+    el("polygon", { class: "window", points: pts(band(x, y, w, h, 6, 16, "l")) }, g);
+    el("polygon", { class: "window", points: pts(band(x, y, w, h, 6, 16, "r")) }, g);
+    const ry = y - H;
+    el("path", { class: "sign", d: `M${x} ${ry - 8} L${x + 2.5} ${ry - 2} L${x + 9} ${ry} L${x + 2.5} ${ry + 2} L${x} ${ry + 8} L${x - 2.5} ${ry + 2} L${x - 9} ${ry} L${x - 2.5} ${ry - 2} Z` }, g);
+    top = ry - h;
+  } else if (n.kind === "machine") {
+    const [w, h, H] = [28, 14, 28];
+    faces(g, x, y, w, h, H);
+    el("polygon", { class: "door", points: pts(band(x, y, w, h, 2, 20, "r")) }, g);
+    for (const k of [6, 10, 14, 18]) el("line", { class: "door-line", x1: fmt(x + w * 0.15), y1: fmt(y - k + h * 0.85), x2: fmt(x + w * 0.85), y2: fmt(y - k - h * 0.15) }, g);
+    el("polygon", { class: "window", points: pts(band(x, y, w, h, 12, 20, "l")) }, g);
+    const ry = y - H;
+    el("rect", { class: "sign", x: x - 8, y: ry - 6, width: 8, height: 8, rx: 1 }, g);
+    el("rect", { class: "sign", x: x, y: ry - 2, width: 8, height: 8, rx: 1 }, g);
+    top = ry - h;
+  } else if (n.kind === "person") {
+    const [w, h, H] = [32, 16, 18];
+    faces(g, x, y, w, h, H);
+    el("polygon", { class: "opening", points: pts(band(x, y, w, h, 0, 13, "l")) }, g);
+    el("polygon", { class: "window", points: pts(band(x, y, w, h, 7, 13, "r")) }, g);
+    const ry = y - H;
+    el("circle", { class: "sign", cx: x, cy: ry - 5, r: 3.5 }, g);
+    el("path", { class: "sign", d: `M${x - 7} ${ry + 4} Q${x} ${ry - 4} ${x + 7} ${ry + 4} Z` }, g);
+    top = ry - h;
+  } else if (n.kind === "manager") {
+    const [w, h, H] = [22, 11, 52];
+    faces(g, x, y, w, h, H);
+    for (const k of [12, 22, 32, 42]) {
+      el("polygon", { class: "window", points: pts(band(x, y, w, h, k, k + 5, "l")) }, g);
+      el("polygon", { class: "window", points: pts(band(x, y, w, h, k, k + 5, "r")) }, g);
+    }
+    const ry = y - H;
+    for (const d of [-4, 0, 4]) el("line", { class: "sign-line", x1: x - 6, y1: ry + d, x2: x + 6, y2: ry + d }, g);
+    top = ry - h;
+  } else if (n.kind === "control") {
+    const [w, h, H] = [14, 7, 58];
+    faces(g, x, y, w, h, H);
+    for (const k of [14, 26, 38]) el("polygon", { class: "window", points: pts(band(x, y, w, h, k, k + 6, "l")) }, g);
+    el("ellipse", { class: "dial", cx: x, cy: y - H - 2, rx: 13, ry: 6.5 }, g);
+    el("line", { class: "sign-line", x1: x, y1: y - H - 2, x2: x + 8, y2: y - H - 5, style: "stroke: var(--fam)" }, g);
+    top = y - H - 8;
+  } else {
+    const [w, h, H] = [36, 18, 6];
+    faces(g, x, y, w, h, H);
+    el("polygon", { class: "tray-inner", points: pts([[x, y - h - H + 4], [x + w - 7, y - H], [x, y + h - H - 4], [x - w + 7, y - H]]) }, g);
+    top = y - h - H;
+  }
+  if (n.kind !== "buffer") el("circle", { class: "roof-light", cx: x, cy: top - 1, r: 2.6 }, g);
+  return top;
+}
+function flag(g, x, top, kind) {
+  const f = el("g", { class: "flag flag-" + kind, transform: `translate(${x + 36} ${fmt(top + 14)})` }, g);
+  el("line", { x1: 0, y1: 0, x2: 0, y2: -16 }, f);
+  if (kind === "issue") el("path", { d: "M0 -16 L11 -12 L0 -8 Z" }, f);
+  else el("circle", { cx: 6, cy: -12, r: 5 }, f);
+}
+function bottleneck(g, x, y) {
+  el("polygon", { points: pts([[x, y - 30], [x + 60, y], [x, y + 30], [x - 60, y]]), fill: "none", stroke: "var(--floor-issue)", "stroke-width": 1.5, "stroke-dasharray": "5 4" }, g);
+}
+function drawPipe(p) {
+  const a = point(byId[p.from].at), b = point(byId[p.to].at);
+  const dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy);
+  const ux = dx / len, uy = dy / len, nx = -uy, ny = ux;
+  const s = [a[0] + ux * 30, a[1] + uy * 30], e = [b[0] - ux * 30, b[1] - uy * 30];
+  const L = Math.hypot(e[0] - s[0], e[1] - s[1]);
+  const label = `${byId[p.from].label} to ${byId[p.to].label}: ${STATUS[p.status]}${p.reason ? ", " + p.reason : ""}`;
+  const g = el("g", { class: "pipe pipe-" + p.status, tabindex: "0", role: "button", "aria-label": label, "data-pipe": p.from + ">" + p.to }, svg);
+  const line = cls => el("line", { class: cls, x1: fmt(s[0]), y1: fmt(s[1]), x2: fmt(e[0]), y2: fmt(e[1]) }, g);
+  line("pipe-glow");
+  line("pipe-body");
+  if (p.status !== "idle") line("pipe-core");
+  const angle = Math.atan2(uy, ux) * 180 / Math.PI;
+  if (p.status === "working") {
+    const id = "clip-" + p.from + "-" + p.to;
+    const clip = el("clipPath", { id }, g);
+    el("polygon", { points: pts([[s[0] + nx * 6, s[1] + ny * 6], [e[0] + nx * 6, e[1] + ny * 6], [e[0] - nx * 6, e[1] - ny * 6], [s[0] - nx * 6, s[1] - ny * 6]]) }, clip);
+    const holder = el("g", { "clip-path": `url(#${id})` }, g);
+    const moving = el("g", { class: "chevrons", style: `--dx:${fmt(ux * 14)}px; --dy:${fmt(uy * 14)}px` }, holder);
+    for (let k = -1; k * 14 < L + 14; k++) {
+      el("path", { class: "chevron", transform: `translate(${fmt(s[0] + ux * k * 14)} ${fmt(s[1] + uy * k * 14)}) rotate(${fmt(angle)})`, d: "M-3 -4 L2 0 L-3 4" }, moving);
+    }
+  } else if (p.status !== "idle") {
+    for (let k = 0; k * 10 < L - 6; k++) {
+      const cx = s[0] + ux * (k * 10 + 5), cy = s[1] + uy * (k * 10 + 5);
+      el("line", { class: "chevron", x1: fmt(cx + nx * 3.5), y1: fmt(cy + ny * 3.5), x2: fmt(cx - nx * 3.5), y2: fmt(cy - ny * 3.5) }, g);
+    }
+  }
+  if (p.status === "issue") {
+    for (const d of [0, 5]) {
+      const cx = e[0] - ux * (6 + d), cy = e[1] - uy * (6 + d);
+      el("line", { class: "collar", x1: fmt(cx + nx * 9), y1: fmt(cy + ny * 9), x2: fmt(cx - nx * 9), y2: fmt(cy - ny * 9) }, g);
+    }
+  }
+  const mx = (s[0] + e[0]) / 2, my = (s[1] + e[1]) / 2;
+  const side = ny > 0 ? 1 : -1;
+  later.push(() => {
+    const o = el("g", { class: "pipe pipe-" + p.status, "data-pipe": p.from + ">" + p.to, "aria-hidden": "true" }, svg);
+    if (p.tag) {
+      const mark = p.status === "issue" ? "!" : "◷";
+      const w = p.tag.length * 5.7 + 24;
+      const tg = el("g", { class: "tag", transform: `translate(${fmt(mx + nx * 20 * side - w / 2)} ${fmt(my + ny * 20 * side)})` }, o);
+      el("rect", { rx: 8, width: fmt(w), height: 16 }, tg);
+      text(tg, "", 7, 12, mark + " " + p.tag);
+    }
+    if (p.rate) text(o, "rate", mx + nx * 16 * side - 14, my + ny * 16 * side + 10, p.rate);
+  });
+}
+const later = [];
+function drawNode(n) {
+  const [x, y] = point(n.at);
+  const g = el("g", { class: `node b-${n.kind}${n.active ? " is-active" : ""}`, tabindex: "0", role: "button", "data-node": n.id,
+    "aria-label": `${n.label}. ${KINDS[n.kind]}. ${n.count} waiting. ${n.sign}.` }, svg);
+  el("polygon", { class: "plot", points: pts([[x, y - 26], [x + 52, y], [x, y + 26], [x - 52, y]]) }, g);
+  if (n.bottleneck) bottleneck(g, x, y);
+  const top = building(g, n, x, y);
+  if (n.issue) flag(g, x, top, "issue");
+  if (n.scheduled) flag(g, x, top, "scheduled");
+  const shown = n.queue.slice(0, 3);
+  shown.forEach((q, k) => {
+    const cy = top - 18 - k * 17;
+    const c = el("g", { class: "card rank-" + k }, g);
+    el("rect", { x: x - 52, y: fmt(cy - 7), width: 104, height: 14, rx: 4 }, c);
+    text(c, "", x, cy + 3.5, q[0].length > 22 ? q[0].slice(0, 21) + "…" : q[0]);
+  });
+  if (n.count > shown.length && shown.length) text(g, "more", x, top - 18 - shown.length * 17 + 3, "+" + (n.count - shown.length));
+  text(g, "label", x, y + 40, n.label);
+  text(g, "status-sign", x, y + 52, n.sign);
+}
+function render() {
+  ground();
+  pipes.forEach(drawPipe);
+  [...nodes].sort((a, b) => (a.at[0] + a.at[1]) - (b.at[0] + b.at[1])).forEach(drawNode);
+  later.forEach(draw => draw());
+}
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" })[c]); }
+function nodeTip(n) {
+  const list = n.queue.map(q => `<li>${esc(q[0])} · ${esc(q[1])} · <span class="why">${esc(q[2])}</span></li>`).join("");
+  const rest = n.count > n.queue.length ? `<div>and ${n.count - n.queue.length} more</div>` : "";
+  const ins = pipes.filter(p => p.to === n.id && p.status !== "working" && p.status !== "idle")
+    .map(p => `<div class="st-${p.status}">${esc(STATUS[p.status])}: ${esc(p.reason)} (${esc(p.who)})</div>`).join("");
+  return `<h3>${esc(n.label)}${n.bottleneck ? " · bottleneck" : ""}</h3><div class="kind">${esc(KINDS[n.kind])}</div>` +
+    `<div><strong>${n.count}</strong> waiting · ${esc(n.sign)}</div>${ins}` +
+    (list ? `<ol>${list}</ol>${rest}` : "") + (n.more ? `<div>${esc(n.more)}</div>` : "") +
+    (n.bottleneck ? `<div class="st-issue">Queue +40 a day, out 0 a day; the line below is idle.</div>` : "") +
+    `<div><a href="#" onclick="return false">${esc(n.link)}</a></div>`;
+}
+function pipeTip(p) {
+  const to = byId[p.to];
+  return `<h3>${esc(byId[p.from].label)} → ${esc(to.label)}</h3>` +
+    `<div class="st-${p.status}"><strong>${esc(STATUS[p.status])}</strong>${p.reason ? ": " + esc(p.reason) : ""}</div>` +
+    `<div>Who handles it: ${esc(p.who)}</div><div>${to.count} waiting at ${esc(to.label)}${p.rate ? " · " + esc(p.rate) : ""}</div>`;
+}
+let current = null;
+function show(target) {
+  document.querySelectorAll(".is-current").forEach(e => e.classList.remove("is-current"));
+  current = target;
+  target.classList.add("is-current");
+  const n = target.dataset.node, p = target.dataset.pipe;
+  tip.innerHTML = n ? nodeTip(byId[n]) : pipeTip(pipes.find(x => x.from + ">" + x.to === p));
+  tip.hidden = false;
+  const box = target.getBoundingClientRect(), host = stage.getBoundingClientRect();
+  const left = Math.min(box.right - host.left + 8, host.width - 330);
+  tip.style.left = Math.max(8, left) + "px";
+  tip.style.top = Math.max(8, box.top - host.top) + "px";
+}
+function hide() {
+  tip.hidden = true;
+  document.querySelectorAll(".is-current").forEach(e => e.classList.remove("is-current"));
+}
+function focusables() { return [...svg.querySelectorAll("[data-node]")]; }
+svg.addEventListener("pointerover", ev => { const t = ev.target.closest("[data-node],[data-pipe]"); if (t) show(t); });
+svg.addEventListener("pointerleave", () => { if (!svg.contains(document.activeElement)) hide(); });
+svg.addEventListener("focusin", ev => { const t = ev.target.closest("[data-node],[data-pipe]"); if (t) show(t); });
+svg.addEventListener("click", ev => { const t = ev.target.closest("[data-node],[data-pipe]"); if (t) { t.focus(); show(t); } });
+document.addEventListener("keydown", ev => {
+  if (ev.key === "Escape") { hide(); return; }
+  const t = document.activeElement && document.activeElement.closest && document.activeElement.closest("[data-node]");
+  if (!t) return;
+  const id = t.dataset.node, order = focusables();
+  let next = null;
+  if (ev.key === "ArrowRight") { const p = pipes.find(x => x.from === id); if (p) next = svg.querySelector(`[data-node="${p.to}"]`); }
+  if (ev.key === "ArrowLeft") { const p = pipes.find(x => x.to === id); if (p) next = svg.querySelector(`[data-node="${p.from}"]`); }
+  if (ev.key === "ArrowDown") next = order[Math.min(order.indexOf(t) + 1, order.length - 1)];
+  if (ev.key === "ArrowUp") next = order[Math.max(order.indexOf(t) - 1, 0)];
+  if (next) { ev.preventDefault(); next.focus(); }
+});
+function pressed(group, value) {
+  document.querySelectorAll(`[${group}]`).forEach(b => b.setAttribute("aria-pressed", String(b.getAttribute(group) === value)));
+}
+document.querySelectorAll("[data-theme-set]").forEach(b => b.addEventListener("click", () => {
+  const v = b.dataset.themeSet;
+  if (v === "auto") document.documentElement.removeAttribute("data-theme"); else document.documentElement.dataset.theme = v;
+  pressed("data-theme-set", v);
+}));
+document.querySelectorAll("[data-motion-set]").forEach(b => b.addEventListener("click", () => {
+  const v = b.dataset.motionSet;
+  if (v === "auto") document.documentElement.removeAttribute("data-motion"); else document.documentElement.dataset.motion = v;
+  pressed("data-motion-set", v);
+}));
+const toggle = document.getElementById("table-toggle"), wrap = document.getElementById("table-wrap");
+toggle.addEventListener("click", () => {
+  wrap.hidden = !wrap.hidden;
+  toggle.setAttribute("aria-pressed", String(!wrap.hidden));
+  toggle.textContent = wrap.hidden ? "Show as table" : "Hide the table";
+});
+function tables() {
+  const pb = document.querySelector("#pipe-table tbody"), nb = document.querySelector("#node-table tbody");
+  pb.innerHTML = pipes.map(p => `<tr><td>${esc(byId[p.from].label)}</td><td>${esc(byId[p.to].label)}</td><td>${esc(STATUS[p.status])}</td><td>${esc(p.reason || p.rate || "")}</td><td>${esc(p.who)}</td><td>${byId[p.to].count}</td></tr>`).join("");
+  nb.innerHTML = nodes.map(n => `<tr><td>${esc(n.label)}</td><td>${esc(KINDS[n.kind])}</td><td>${n.queue.map(q => esc(q[0])).join(", ") || "—"}${n.count > n.queue.length ? " (+" + (n.count - n.queue.length) + ")" : ""}</td><td>${esc(n.sign)}</td></tr>`).join("");
+}
+function legend() {
+  const host = document.getElementById("legend");
+  const item = (draw, words) => {
+    const d = document.createElement("div");
+    const s = document.createElementNS(NS, "svg");
+    s.setAttribute("width", "64"); s.setAttribute("height", "30"); s.setAttribute("viewBox", "-32 -22 64 30"); s.setAttribute("aria-hidden", "true");
+    draw(s);
+    d.appendChild(s);
+    d.appendChild(document.createTextNode(words));
+    host.appendChild(d);
+  };
+  for (const [kind, words] of Object.entries(KINDS)) item(s => {
+    const g = el("g", { class: "b-" + kind + " is-active", transform: "scale(0.55) translate(0 8)" }, s);
+    building(g, { kind }, 0, 0);
+  }, words);
+  const pipeItem = (status, words) => item(s => {
+    const g = el("g", { class: "pipe pipe-" + status }, s);
+    el("line", { class: "pipe-body", x1: -26, y1: -4, x2: 26, y2: -4 }, g);
+    if (status !== "idle") el("line", { class: "pipe-core", x1: -26, y1: -4, x2: 26, y2: -4 }, g);
+    for (let k = -2; k <= 2; k++) {
+      if (status === "working") el("path", { class: "chevron", transform: `translate(${k * 10} -4)`, d: "M-3 -4 L2 0 L-3 4" }, g);
+      else if (status !== "idle") el("line", { class: "chevron", x1: k * 10, y1: -8, x2: k * 10, y2: 0 }, g);
+    }
+  }, words);
+  pipeItem("working", "Flowing: chevrons move downstream");
+  pipeItem("scheduled", "Scheduled: waits by design, with a time");
+  pipeItem("issue", "Stopped: waits for a change, with its reason");
+  pipeItem("idle", "Idle: nothing upstream");
+  item(s => {
+    [0, 1, 2].forEach(k => {
+      const c = el("g", { class: "card rank-" + k }, s);
+      el("rect", { x: -26, y: fmt(0 - 7 - k * 8), width: 52, height: 7, rx: 2 }, c);
+    });
+  }, "Queue over a building: next item lowest, fading upward, +N when more wait");
+  item(s => { el("circle", { cx: -10, cy: -6, r: 4, fill: "var(--floor-lit)" }, s); el("circle", { cx: 6, cy: -6, r: 4, fill: "var(--floor-unlit)" }, s); }, "Lit windows: working now; dark: not running");
+}
+render();
+tables();
+legend();
+</script>
+</body>
+</html>
