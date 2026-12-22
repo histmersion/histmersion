@@ -2,19 +2,23 @@ package com.histmersion
 package server
 
 import domain.automation.agents.{AgentDefinition, RunProgram, ToolName}
-import domain.automation.workflows.{ApprovalEffect, Contributions}
+import domain.automation.workflows.{ApprovalEffect, Contributions, WorkflowDefinition}
 import domain.library.agents.LibraryAgentTools
 import domain.research.agents.ResearchAgentTools
 
 import scala.caps.{CapSet, SharedCapability}
 
-final class AgentRegistry(library: LibraryAgentTools^, research: ResearchAgentTools, effects: Vector[ApprovalEffect])
-    extends SharedCapability:
-  def programs: Vector[RunProgram] = Vector.empty
+final class AgentRegistry(
+    library: LibraryAgentTools^,
+    research: ResearchAgentTools,
+    effects: Vector[ApprovalEffect],
+    workflowDefinitions: Vector[WorkflowDefinition] = Vector.empty,
+    val programs: Vector[RunProgram] = Vector.empty
+) extends SharedCapability:
 
   def contributions: Contributions[CapSet^{library}] =
     Contributions(
-      workflows = Vector.empty,
+      workflows = workflowDefinitions,
       tools = Vector(
         library.getSource,
         library.passages,

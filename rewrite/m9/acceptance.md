@@ -27,7 +27,7 @@ Required CI means the checks required on `next`, not a successful documentation 
 | **S6** | Models, allowances and plan pools | S6's own share met on `m9-s6e` (§13–§13.4): the verified admission, the concurrent gate, windows, limits, allowances, prices and the chain's choice with their laws; the model settings twins and readers; the gate around one turn with its bound; the caps each call claims (plan models exempt), every client wrapped and the spends read back at start; plan pools, readings, floors, holds, the refusal, single-flight refresh on fake clocks, the pick; the pools read through the runtime plugins (SPI generation 22); the surface, `agent doctor` and `agent probe` on REST, MCP and CLI. Left to later slices: the quota guard `POST /api/agents/quota/claude` (S7, with the run-token route; coordinator's decision 2026-12-20), the whole-run blocks of `ModelChainRunSuite`, `PlanQuotaRunSuite` and `PlanRefreshRunSuite` (S9, §2.1), the oracle credit of `ProbeRetrySuite`'s two S6 blocks (ported as tests; the ledger credits run blocks only through the run replay), native items CI-proved | Q2; chain/price/window/floor/refresh contracts, atomic admission and cache-off proofs |
 | **S7** | Runs, steps and leases | local implementation and direct contracts on `m9-s7`/`m9-s7b` (§14–§14.43); separation checking stays enabled, all 632 final regression cases and the fresh lifecycle proof pass. Durable production brackets, process-stop, supervision/generation/reload/restore, run surfaces, quota route, canonical retries and five causal engine projections are exercised. Acceptance still needs restored-density admission/progress measurements and native/required CI on this head; existing S9-owned whole-pipeline replay credit remains unchanged | Q3/Q5; lifecycle proof, durable replay/dry-run/restore/watchdog/concurrent lease contracts; S5's native smoke: a native server runs one scripted command-line step through the run operation (§12.2); the Codex home's retention pass moves off the step's thread into a supervised background job, so a step's answer is not delayed by the vacuum |
 | **S8** | Approvals | partly met (§15.1): atomic service/twins, owner effects, shared REST/MCP/CLI controller, durable run recovery/cancellation and person-run automatic policy; unattended activation remains disabled | Q7; one claim/effect, blocking decision persistence, crash/race/rollback and lifecycle proof; whole-run parity and restored-density budgets remain unproved |
-| **S9** | Library workflows and goal planning | notYet; tested prerequisites in §16; stopped at the feature-owned stored-derivation policy conflict (§16.6) | Actual source/acquisition/goal writes, verified quotes, dry runs and plan effects |
+| **S9** | Library workflows and goal planning | notYet; tested prerequisites in §16; stored derivation uses the existing area scope (§16.8) | Actual source/acquisition/goal writes, verified quotes, dry runs and plan effects |
 | **S10** | Research workflows | notYet | All review/compile/filter/proposal cases, M5 fixer validation and owner rows |
 | **S11** | Managers, hints, holds, retries and cron | notYet | Four contributed kinds; once-only dispatch/evaluation, holds/backoff/cron and proofs |
 | **S12** | Scheduler and focus | notYet | Non-blocking tick, pure dry pass, all capacity/ordering/why/focus/stall cases and budgets |
@@ -3050,7 +3050,8 @@ twins, bringing S8/rebase evidence to **439 cases in 75 suites**. No database su
 
 ## 16. S9: library workflows and goal planning (branch `m9-s9`, 2026-12-22)
 
-Implementation stopped at the policy prerequisite in §16.6. This section establishes no workflow or whole-block oracle equivalence.
+The earlier derivation stop in §16.6 is superseded by the owner's instruction to use the admitted area stored package.
+This section establishes no whole-block oracle equivalence until the required workflow replays execute.
 Current master remains `f232071fa7072d3f20034f6d10282f415a25abc8`; its Scala is read as behavior, not copied.
 Frozen answers remain unchanged.
 
@@ -3119,7 +3120,7 @@ plans with work metadata, dropped reasons and the proposed done-definition text;
 retained source-payload shape. No frozen payload or answer was replaced. This establishes codec interoperability,
 not approval execution, goal-plan application or workflow transcript equivalence.
 
-### 16.6 Stop: feature-owned stored JSON derivation needs a policy prerequisite
+### 16.6 Historical stop: checkpoint derivation in the feature package
 
 The requested currency-check checkpoint adapter encountered a design/policy conflict. Stored JSON types belong
 in `domain.<area>.<feature>.stored` ([persistence §4](../design/persistence.md#4-stored-shapes-g91-g68-a3)); features
@@ -3138,17 +3139,10 @@ Currently you are in the following scope: com.histmersion.domain.library.workflo
 (library-infra / Compile / compileIncremental) Compilation failed
 ```
 
-The same refusal names `Currency.Assessed` and `Currency.Followed`. Moving these new feature shapes to the
-area-wide layer bucket, using a handwritten codec, enabling import opt-in or weakening the flags was not used.
-The owner's brief says to stop when S9 needs a rule change. The changing-rules skill also requires an
-enforcement-only prerequisite landed before dependent code. No enforcement, architecture edge, schema, canary
-or frozen answer changed. No issue, PR or message was published and nothing was pushed.
-
-Recommended prerequisite subject: **Admit JSON derivation in feature-owned stored packages**. The rule should
-admit infra derivation inside the declared area's feature-owned stored package, while continuing to refuse
-derivation on model companions, outside stored packages and in another area's packages. The precise policy API
-and integrity/canary evidence belong to that separate prerequisite; no proposed implementation was slipped into
-this lane. The owner must decide that policy before this lane resumes.
+The same refusal names `Currency.Assessed` and `Currency.Followed`. The previous report treated this as a
+policy prerequisite. The owner corrected that conclusion: these rows belong in the already admitted
+`domain.library.stored` package, beside the area's other stored rows. Section 16.8 records the continuation.
+No additional derivation scope or enforcement change is required or authorized.
 
 Already completed, signed steps after the five rebased S8 commits:
 
@@ -3209,3 +3203,65 @@ contain PGP signatures; the local trust-database verification limitation remains
 The pinned JDK was used, PostgreSQL suites used the guarded test cluster, and no local native build ran; the
 native self-check suite above ran on the JVM. The frozen-answer tree, SQL migrations and protected enforcement
 paths are unchanged from `m9-s7b-new`. This ledger is the sole tracked change in the final evidence commit.
+
+### 16.8 Continue in the admitted area stored package
+
+The owner's continuation places workflow checkpoint rows in `domain.library.stored`, private to the library.
+`WorkflowStorage` exposes their typed codecs to composition. Kindlings derives the retained target, assessed
+and followup shapes there, with no change to `project/enforcement`, compiler flags, scopes or canaries. Root
+`null` and corrupt checkpoint documents are refused rather than silently becoming an empty target list.
+
+| commit | subject | files owned by the step | focused evidence |
+|---|---|---|---|
+| `c8c92afe89` | Claim workflow acquisition items by DOI | library-model `Worklist`, `WorklistService`; library-infra PostgreSQL repository, shared contract and twin suites | 8 cases on each twin, 16 passed |
+| `2ad1fb1613` | Preserve checked model results across validation retries | automation-model `RunProgram`, `RunSteps` and suite; automation-surface `RunModels` | RunStepsSuite 15 passed; automation-surface compile passed |
+| `5f78daff6a` | Verify enrichment quotes against sampled source windows | library-model `workflows/Enrichment` and suite | 3 passed |
+| `2efb77faef` | Check goal plans before upstream verification and approval | automation-model `goals/PlanGoal` and suite | 4 passed |
+| `81d2bb6300` | Add the checkpointed currency-check workflow contribution | library-model contribution and suite; library-infra stored rows, factory and suite; library-config limits and suite | CurrencyCheckSuite 5, WorkflowCheckpointsSuite 2 and CurrencyConfigSuite 2 passed |
+| `1373c75484` | Recover workflow answer creators from accepted checkpoints | automation-model `RunSteps`, `StepAttempt` and suite | RunStepsSuite 16 and PlanGoalSuite 4 passed |
+
+The DOI claim joins an outer transaction, reuses the lowest matching open or completed acquisition item, and
+excludes notes. Its input must actually name the claimed DOI. PostgreSQL serializes independent services'
+claims with a DOI advisory lock; the memory twin uses the shared transaction lock consistently for reads and
+writes. The contract proves competing claims, mismatched input and outer rollback on both twins.
+
+Checked model steps distinguish raw and accepted checkpoint types. Validation receives the persisted retry
+round, including the final round after resume, and reuses the previous feedback. Replaying a successful
+checkpoint performs neither a model call nor validation. The quotation rules normalize typography and OCR
+noise, require short quotations verbatim and bound fuzzy matches to an anchored passage. Goal-plan checks
+drop taken aliases and linked queries, retry fixable invalid entries and salvage valid capped entries on the
+last round. These mechanisms alone do not establish enrich-source or plan-goal workflow replay credit.
+
+The complete format check and its negative syntax canary passed during this continuation. ImportConventions
+inspected the 17 then-uncommitted Scala files and found no changes needed. Further integration validation and
+original replay credit are recorded only after execution; S9 remains `notYet` while that work continues.
+
+### 16.9 Currency owner integration and approved goal-plan writes
+
+CurrencyServices implements source selection, approval proposals, DOI-claimed queue entries, goal links and
+the UTC worklog through their actual owners. CurrencyUpstream holds the scholarly capability separately;
+its reads finish before transactional publication. Source and proposal failures become persisted warnings
+under savepoints, manual proposals remain open, and every corpus write goes through the dry gate. The
+creator is `library` / `currency-check` / code / internal, as in the frozen transcript.
+
+Serving loads the existing currency limits as live settings and registers the definition and program in
+AgentRegistry. The currency target is the run's target goal, independent of its contextual goal. The
+discovery surface exposes its existing report conversion within the library, and Discovery lends its
+writer-only publication port without retaining the scholarly client in the owner adapter. The exhaustive
+worklist problem renderer includes the new DOI/text refusal.
+
+GoalPlanService applies an approved plan in the shared transaction. It preserves existing goals and aliases,
+inherits the parent's period and regions for new children, adds distinct query links, rereads current corpus
+DOI holdings before linking a source, and claims acquisition entries through WorklistService otherwise.
+It rereads the parent before saving the approved plan, preserving links just written. A rejection writes
+nothing, and any refused work or later outer failure rolls the entire application back. GoalPlanWorks is the
+library implementation of that automation-owned port. The proposing workflow is a separate integration
+step; this service does not itself open an approval or call a model.
+
+`server/compile` passes. The uncached InMemoryCurrencyWorkflowSuite and PostgresCurrencyWorkflowSuite pass
+**5 cases each**: actual retraction/proposal/acquisition/goal/log rows and four-checkpoint replay with no
+repeated upstream or model call; dry owner-state equality and recorded skipped writes; approved plan DOI
+rechecks and alias preservation; rejection and nested rollback; parent inheritance and repeated application.
+AgentToolboxSuite passes **7 cases**, retaining the existing future-workflow registration checks. The complete
+selection passes **17 cases**, zero failures or skips. This establishes shared owner contracts, not comparison
+of the original SchedulerRunSuite or GoalAgentsRunSuite transcript blocks.

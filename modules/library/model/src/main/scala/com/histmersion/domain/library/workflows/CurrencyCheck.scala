@@ -66,7 +66,7 @@ object CurrencyCheck:
     def definitions: Vector[AgentDefinition[?]] = Vector.empty
 
   def creator: Creator = Creator.Automated(
-    plugin = Creator.Part.Known(Creator.Plugin("engine")),
+    plugin = Creator.Part.Known(Creator.Plugin("library")),
     workflow = Creator.Part.Known(Creator.Workflow("currency-check")),
     agent = Creator.Part.Known(Creator.Agent.Code),
     surface = Creator.Part.Known(Creator.Surface.Internal)

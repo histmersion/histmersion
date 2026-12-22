@@ -56,7 +56,7 @@ import kernel.Like
 import kernel.boundary.text.Show.shown
 import operations.grant.{Authorizer, Grant}
 import plugin.api.{Plugin, Registry, SourceCollection, SourceFetcher}
-import util.database.{DatabaseSettings, SharedState, SharedTransactor}
+import util.database.{DatabaseSettings, Savepoints, SharedState, SharedTransactor}
 import util.http.{Client, Http, Response, Status}
 import util.identity.Ids
 import util.jobs.{Job, JobService}
@@ -2951,7 +2951,7 @@ object AssetServiceContract:
       reads: ReadService,
       figures: FigureService,
       illustrations: IllustrationService,
-      transactions: SharedTransactor,
+      transactions: SharedTransactor & Savepoints,
       imports: ImportService,
       openLibrary: OpenLibraryService,
       sourcePictures: SourcePictures,

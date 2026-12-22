@@ -172,7 +172,7 @@ import util.data.exchange.{
 }
 import util.data.maintenance.{Maintenance, MaintenanceService, Permit}
 import util.data.storage.{FileStorageReports, StorageReports}
-import util.database.{PhysicalStats, Schema, SharedMemory, SharedState, SharedTransactor, Writes}
+import util.database.{PhysicalStats, Savepoints, Schema, SharedMemory, SharedState, SharedTransactor, Writes}
 import util.http.Response
 import util.http.{Http, HttpProblem, Url}
 import util.identity.{Alias, IdentityExchange, Ids, Origin, OriginService, Record, RecordService, Referables, Reference}
@@ -447,7 +447,7 @@ final case class TestComposition(
       storedIllustrations: Option[IllustrationService] = None,
       storedCovers: Option[CoverService] = None,
       storedConversion: Option[ConversionService] = None,
-      storedMediaTransactions: Option[SharedTransactor] = None,
+      storedMediaTransactions: Option[SharedTransactor & Savepoints] = None,
       storedCards: Option[CardService] = None,
       storedCoverCandidates: Option[CoverCandidates] = None,
       storedCoverThumbnails: Option[NewFigure.Thumbnails^] = None,

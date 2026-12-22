@@ -1649,7 +1649,9 @@ object ServerAnswers:
 
   private def worklist(problem: Worklist.Problem): WireProblem =
     val (kind, text) = problem match
-      case Worklist.Problem.BlankText  => (WireProblem.Case("BlankText"), WireProblem.Text("queue item text is empty"))
+      case Worklist.Problem.BlankText => (WireProblem.Case("BlankText"), WireProblem.Text("queue item text is empty"))
+      case Worklist.Problem.MissingDoi(_) =>
+        (WireProblem.Case("MissingDoi"), WireProblem.Text("the acquisition item text must name its claimed DOI"))
       case Worklist.Problem.Missing(_) =>
         (WireProblem.Case("Missing"), WireProblem.Text("no acquisition item has this id"))
       case Worklist.Problem.NotOpen(_) =>

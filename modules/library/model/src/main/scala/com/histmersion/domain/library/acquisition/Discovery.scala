@@ -25,6 +25,8 @@ final class Discovery(
 ) extends SharedCapability:
   import Discovery.*
 
+  def publication: Assessment.Publication = Assessment.Publication(sources, assessments)
+
   def search(asked: Asked): Either[Problems, Searched] =
     asked.query.present.toRight(NonEmptyVector.one(Problem.QueryBlank)).flatMap { query =>
       for
@@ -172,7 +174,7 @@ final class Discovery(
   def settled(report: Assessment, mode: Mode, force: Assessment.Force, creator: Creator)(using
       Granted.LibraryWrite
   ): Either[Problems, Assessment] =
-    Assessment.Publication(sources, assessments).settle(report, mode, force, creator)
+    publication.settle(report, mode, force, creator)
 
   private def target(written: Work.Written): Either[Problems, Target] =
     Identifier.parse(written).flatMap {
