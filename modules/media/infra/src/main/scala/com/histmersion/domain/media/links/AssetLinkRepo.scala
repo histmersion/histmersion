@@ -20,7 +20,12 @@ import com.augustnagro.magnum.sql
 final private[histmersion] class AssetLinkRepo extends AssetLink.Repository:
   def store(value: AssetLink.Prepared, expected: Option[Bundle.Time])(using WriteTx): Either[Problems, Unit] =
     expected match
-      case None     => insert(value).map(_ => ())
+      case None =>
+        for
+          held <- sql"SELECT uid FROM asset_links WHERE uid = ${value.uid} FOR UPDATE".query[Id[AssetLink]].rows
+          _ <- Either.cond(held.isEmpty, (), NonEmptyVector.one(Bundle.Refused.ConcurrentSnapshot))
+          _ <- insert(value)
+        yield ()
       case Some(at) =>
         val input = value.input
         val count = sql"""UPDATE asset_links SET citekey = ${input.source}, asset_name = ${input.name},
