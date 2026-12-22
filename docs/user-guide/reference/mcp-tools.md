@@ -11,6 +11,13 @@ optional `params` (a JSON document as text), `dryRun`, `model`, `budgetUsd`, `bu
 programs are admitted, under the server's current agents lease. The caller's authorization principal is stored
 independently of attribution. Unknown keys and negative budgets are refused without admitting a run.
 
+`start_run` also takes optional `fix`, `rounds`, `title`, `kind`, `query`, `topics`, `tags` and
+`modelFor: [{role,model}]` inside `body`. These replace their counterparts in `params`, retaining other
+fields. Text is trimmed, kind and role names are lowercased, and topic/tag arrays drop blanks and duplicates.
+Each model may contain an ordered `>` chain. Duplicate normalized roles refuse before admission; role
+overrides precede the run-wide model and the live saved/default chain. Both parameter documents must fit
+the configured limits, as on REST and the CLI.
+
 `run_status` requires `research.read`. Its body has `id?`, `compare: []`, `status?`, `pipeline?`, `goal?` and `filter?`.
 The list's `status` accepts comma-separated alternatives and refuses an unknown state.
 `filter` accepts the REST list's fields, with arrays for status, pipeline, manager, model, provider and origin;

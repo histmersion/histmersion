@@ -1,8 +1,10 @@
 package com.histmersion
 package server
 
-import api.automation.agents.{RunInfo, RunOperations}
+import api.automation.agents.{RunInfo, RunOperations, RunOptions as WireOptions}
 import api.automation.models.ProbeInfo
+import api.kernel.operation.Command
+import cli.kernel.{Fields, FileAccess, Invocation}
 import domain.automation.agents.{
   Checkpoint,
   Lease,
@@ -52,7 +54,15 @@ abstract class RunSurfaceContract extends RunControlContract:
     Some(RunInfo.Goal("history")),
     None,
     None,
-    None
+    None,
+    fix = None,
+    rounds = None,
+    title = None,
+    kind = None,
+    query = None,
+    topics = None,
+    tags = None,
+    modelFor = None
   )
 
   final private class Held(held: Lease) extends RunSupervisor:
@@ -184,6 +194,97 @@ abstract class RunSurfaceContract extends RunControlContract:
           assertEquals(value(runs.listed).size, 1)
         finally backend.close()
       }
+    }
+
+  test("CLI workflow options persist through admission and refuse duplicate roles and oversized merged documents"):
+    withJournal { (runs, leases, journal, clock) =>
+      val lease = value(leases.takeOver(Lease.Name.agents, Lease.Owner("surface-options:1"), Lease.Ttl(300L)))
+      val fixture = RunSupervisorFixture(runs, leases, journal, clock)
+      val controller = RunControllers(
+        runs,
+        journal,
+        fixture.engine,
+        Held(lease),
+        defaults,
+        Live.fixed(Scratch.Limits(Scratch.Digits(1000), Scratch.Bytes(1500))),
+        reading,
+        clock
+      )
+      val invocation = Invocation
+        .of(
+          Command.Listing(Vector(RunOperations.command(RunOperations.Start))),
+          Vector(
+            "agent",
+            "run",
+            "scripted",
+            "--target",
+            "replacement",
+            "--params",
+            """{"hint":7,"notes":["retained"],"rounds":1}""",
+            "--fix",
+            "--rounds",
+            "3",
+            "--title",
+            " New title ",
+            "--kind",
+            " OVERVIEW ",
+            "--query",
+            " tin ",
+            "--topics",
+            "history, history, ",
+            "--tags",
+            "tin, tin",
+            "--model-for",
+            " EXTRACTOR = local:first > local:second ",
+            "--model-for",
+            "planner=local:third",
+            "--dry-run"
+          )
+        )
+        .fold(problems => fail(problems.toString), identity)
+      val projected = Fields.projected(invocation, FileAccess.unavailable).fold(fail(_), identity)
+      assertEquals(projected.query, Vector.empty)
+      val input = readFromString[RunInfo.Start](projected.body.getOrElse(fail("no body")))
+      val queued = value(controller.start(input, Principal.Local))
+      val saved = value(runs.found(Id.lift[RunJobs.Row].carried(queued.id)))
+      val params = readFromString[WireOptions](saved.row.params.shown)
+      assertEquals(params.fix, Some(WireOptions.Switch(literal = true)))
+      assertEquals(params.rounds, Some(RunInfo.Count(3)))
+      assertEquals(params.title, Some(RunInfo.Text("New title")))
+      assertEquals(params.kind, Some(RunInfo.Text("overview")))
+      assertEquals(params.query, Some(RunInfo.Text("tin")))
+      assertEquals(params.topics, Some(Vector(RunInfo.Text("history"))))
+      assertEquals(params.tags, Some(Vector(RunInfo.Text("tin"))))
+      assertEquals(params.hint, Some(WireOptions.Hint(7L)))
+      assertEquals(params.notes, Some(Vector(RunInfo.Text("retained"))))
+      assertEquals(
+        params.modelFor,
+        Some(
+          Vector(
+            WireOptions.Model(RunInfo.Role("extractor"), RunInfo.Model("local:first > local:second")),
+            WireOptions.Model(RunInfo.Role("planner"), RunInfo.Model("local:third"))
+          )
+        )
+      )
+      assertEquals(saved.row.dry, RunJobs.Dry.Yes)
+      assertEquals(saved.row.starter, Some(Principal.Local))
+      val repeated = input
+        .modify(_.modelFor)
+        .setTo(
+          Some(
+            Vector(
+              WireOptions.Model(RunInfo.Role("EXTRACTOR"), RunInfo.Model("local:first")),
+              WireOptions.Model(RunInfo.Role(" extractor "), RunInfo.Model("local:second"))
+            )
+          )
+        )
+      assert(controller.start(repeated, Principal.Local).isLeft)
+      val tooLarge = readFromString[RunInfo.Start](
+        s"""{"pipeline":"scripted","target":"replacement","title":"${"x" * 2000}"}"""
+      )
+      assert(controller.start(tooLarge, Principal.Local).isLeft)
+      assertEquals(value(runs.listed).map(_.row.id), Vector(saved.row.id))
+      assertEquals(fixture.calls.get(), Vector.empty)
     }
 
   test("run detail and comparison retain every failed and successful attempt, model, usage and ordered tool trace"):

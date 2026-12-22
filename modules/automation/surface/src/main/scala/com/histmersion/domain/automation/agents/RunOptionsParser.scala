@@ -8,18 +8,15 @@ import kernel.Newtype
 import util.jobs.RunJobs
 import util.nonempty.NonEmptyVector
 
-import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, JsonReaderException}
+import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString, JsonReaderException}
+import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
 
 import java.util.Locale
 
 object RunOptionsParser extends RunOptions.Reader:
   def read(document: RunJobs.Document): Either[Problems, RunOptions] =
-    val decoded = try
-      Option(readFromString[WireOptions](Text.raw(document)))
-        .toRight(NonEmptyVector.one(RunOptions.Refused.Unreadable))
-    catch case _: JsonReaderException => Left(NonEmptyVector.one(RunOptions.Refused.Unreadable))
-    decoded.flatMap { value =>
+    decoded(document).flatMap { value =>
       value.modelFor.toVector.flatten
         .foldLeft[Either[Problems, Vector[RunOptions.Model]]](Right(Vector.empty)) { (before, overrideModel) =>
           for
@@ -55,10 +52,77 @@ object RunOptionsParser extends RunOptions.Reader:
         )
     }
 
+  def started(asked: RunInfo.Start, document: RunJobs.Document): Either[Problems, RunJobs.Document] =
+    if asked.fix.isEmpty && asked.rounds.isEmpty && asked.title.isEmpty && asked.kind.isEmpty &&
+      asked.query.isEmpty && asked.topics.isEmpty && asked.tags.isEmpty && asked.modelFor.isEmpty
+    then Right(document)
+    else merged(asked, document)
+
+  private def merged(asked: RunInfo.Start, document: RunJobs.Document): Either[Problems, RunJobs.Document] =
+    for
+      value <- decoded(document)
+      models <- asked.modelFor.fold[Either[Problems, Option[Vector[WireOptions.Model]]]](Right(value.modelFor)) {
+        overrides =>
+          overrides
+            .foldLeft[Either[Problems, Vector[WireOptions.Model]]](Right(Vector.empty)) { (before, next) =>
+              for
+                found <- before
+                role <- AgentRole
+                  .named(Text.role(next.role))
+                  .toRight(
+                    NonEmptyVector.one(RunOptions.Refused.UnknownRole(RunOptions.Text.lift.carried(next.role)))
+                  )
+                _ <- Either.cond(
+                  !found.exists(previous => Text.role(previous.role) == role.name),
+                  (),
+                  NonEmptyVector.one(RunOptions.Refused.DuplicateRole(role))
+                )
+                chain <- Chain.Spec.chain(Chain.Spec.lift.carried(next.model))
+                _ <- Either.cond(chain.models.nonEmpty, (), NonEmptyVector.one(RunOptions.Refused.Unreadable))
+              yield found :+ WireOptions.Model(RunInfo.Role.lift.carried(role.name), next.model)
+            }
+            .map(Some(_))
+      }
+      merged = value
+        .modify(_.fix)
+        .setTo(asked.fix.orElse(value.fix))
+        .modify(_.rounds)
+        .setTo(asked.rounds.orElse(value.rounds))
+        .modify(_.title)
+        .setTo(asked.title.fold(value.title)(Text.clean))
+        .modify(_.kind)
+        .setTo(asked.kind.fold(value.kind)(Text.kind))
+        .modify(_.query)
+        .setTo(asked.query.fold(value.query)(Text.clean))
+        .modify(_.topics)
+        .setTo(asked.topics.fold(value.topics)(Text.list))
+        .modify(_.tags)
+        .setTo(asked.tags.fold(value.tags)(Text.list))
+        .modify(_.modelFor)
+        .setTo(models)
+      written = RunJobs.Document.lift.carried(Text.of(writeToString(merged)))
+      _ <- read(written)
+    yield written
+
+  private def decoded(document: RunJobs.Document): Either[Problems, WireOptions] =
+    try
+      Option(readFromString[WireOptions](Text.raw(document)))
+        .toRight(NonEmptyVector.one(RunOptions.Refused.Unreadable))
+    catch case _: JsonReaderException => Left(NonEmptyVector.one(RunOptions.Refused.Unreadable))
+
   private def switch(value: WireOptions.Switch): RunOptions.Switch =
     if value == WireOptions.Switch(literal = true) then RunOptions.Switch.On else RunOptions.Switch.Off
 
   private object Text extends Newtype[String, Pure]:
+    private[RunOptionsParser] def of(text: String): T = carry(text)
     private[RunOptionsParser] def raw(document: RunJobs.Document): String = unwrap(lift.carried(document))
+    private[RunOptionsParser] def clean(value: RunInfo.Text): Option[RunInfo.Text] =
+      val text = unwrap(lift.carried(value)).trim
+      Option.when(text.nonEmpty)(RunInfo.Text.lift.carried(carry(text)))
+    private[RunOptionsParser] def kind(value: RunInfo.Text): Option[RunInfo.Text] =
+      clean(RunInfo.Text.lift.carried(carry(unwrap(lift.carried(value)).toLowerCase(Locale.ROOT))))
+    private[RunOptionsParser] def list(values: Vector[RunInfo.Text]): Option[Vector[RunInfo.Text]] =
+      val cleaned = values.flatMap(clean).distinct
+      Option.when(cleaned.nonEmpty)(cleaned)
     def role(value: RunInfo.Role): AgentRole.Name =
       AgentRole.Name.lift.carried(carry(unwrap(lift.carried(value)).trim.toLowerCase(Locale.ROOT)))

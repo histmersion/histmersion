@@ -266,7 +266,15 @@ object RunInfo:
         goal: Option[Goal],
         parent: Option[Id],
         createdBy: Option[Creation.By],
-        via: Option[Creation.Via]
+        via: Option[Creation.Via],
+        fix: Option[RunOptions.Switch],
+        rounds: Option[Count],
+        title: Option[Text],
+        kind: Option[Text],
+        query: Option[Text],
+        topics: Option[Vector[Text]],
+        tags: Option[Vector[Text]],
+        modelFor: Option[Vector[RunOptions.Model]]
     ) derives KindlingsJsonValueCodec,
           KindlingsSchema
 

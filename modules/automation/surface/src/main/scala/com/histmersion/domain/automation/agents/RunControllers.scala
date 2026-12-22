@@ -40,10 +40,12 @@ final class RunControllers(
   def start(asked: RunInfo.Start, starter: Principal)(using Creator): Either[Problems, RunInfo] =
     for
       _ <- RunControllers.budget(asked.budgetUsd, asked.budgetTokens)
-      params <- AgentStateControllers.document(
+      base <- AgentStateControllers.document(
         AgentState.Value.lift.carried(asked.params.getOrElse(RunInfo.Document("{}"))),
         limits.current
       )
+      options <- RunOptionsParser.started(asked, RunJobs.Document.lift.carried(base))
+      params <- AgentStateControllers.document(AgentState.Value.lift.carried(options), limits.current)
       caps <- budgets.defaults(RunJobs.Pipeline.lift.carried(asked.pipeline))
       lease <- held
       record <- engine.start(

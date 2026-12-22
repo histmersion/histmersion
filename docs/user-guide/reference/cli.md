@@ -34,6 +34,13 @@ Lists are bounded by the shared search/page settings, include counts under the o
 older cursor. `--json` returns `{runs,page}` with that metadata in the body.
 Model/provider filters use configured run and step references; a step's reported `actualModel` is shown separately.
 
+`agent run` also accepts `--fix` (or `--no-fix`), `--rounds`, `--title`, `--kind`, `--query`,
+comma-separated `--topics` and `--tags`, and repeated `--model-for 'role=provider:model > provider:next'`.
+Explicit options replace their fields in `--params`; unspecified fields are retained. Text is trimmed,
+kind and role names are folded to lowercase, and topic/tag lists drop blanks and duplicates. Repeating
+a normalized role is refused. A role chain precedes `--model`, then the role's live saved/default chain.
+Both the original and merged parameter documents must fit the configured limits.
+
 Command help declares repeatable assignment options as `--option <key>=<value>`. Each occurrence becomes
 one entry in the request list, in argument order. The first `=` separates the key from the value;
 outer whitespace is trimmed and further `=` characters belong to the value. Empty keys or values are refused.
