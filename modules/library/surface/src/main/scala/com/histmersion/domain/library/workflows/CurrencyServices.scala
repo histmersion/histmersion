@@ -9,7 +9,7 @@ import domain.automation.worklists.{QueueItem, QueueService}
 import domain.kernel.creator.Creator
 import domain.kernel.grant.Granted
 import domain.kernel.principal.Principal
-import domain.kernel.problem.Problems
+import domain.kernel.problem.{Problem, Problems}
 import domain.library.Citekey
 import domain.library.acquisition.{
   Assessment,
@@ -21,7 +21,7 @@ import domain.library.acquisition.{
   WorklistService
 }
 import domain.library.citations.Edge
-import domain.library.sources.SourceService
+import domain.library.sources.{Source, SourceService}
 import kernel.Newtype
 import kernel.boundary.json.NewtypeJson.given
 import kernel.boundary.text.Show.shown
@@ -74,12 +74,8 @@ final class CurrencyServices(
         .filter(_.kind == Goal.Link.Kind.Source)
         .flatMap(link => Citekey.lift.parsed(link.ref).toOption)
       selected = settings.current.sources.first((direct ++ cited).distinct)
-    yield selected
-      .flatMap(key => sources.get(key).toOption)
-      .map(source =>
-        CurrencyCheck.Target(source.citekey, source.doi.flatMap(doi => Work.Doi.parsed(Work.Written.lift.carried(doi))))
-      )
-      .distinct
+      targets <- CurrencyServices.loaded(selected, sources.get)
+    yield targets
   }
 
   def assessed(run: RunService.Record, report: Assessment)(using creator: Creator): Either[Problems, Assessment] =
@@ -236,6 +232,31 @@ final class CurrencyServices(
     Goal.Slug.lift.carried(run.row.target)
 
 object CurrencyServices:
+  private[workflows] def loaded(
+      keys: Vector[Citekey],
+      read: Citekey -> Either[Problems, Source]
+  ): Either[Problems, Vector[CurrencyCheck.Target]] =
+    keys
+      .foldLeft[Either[Problems, Vector[CurrencyCheck.Target]]](Right(Vector.empty)) { (before, key) =>
+        before.flatMap { held =>
+          read(key) match
+            case Right(source) =>
+              Right(
+                held :+ CurrencyCheck.Target(
+                  source.citekey,
+                  source.doi.flatMap(doi => Work.Doi.parsed(Work.Written.lift.carried(doi)))
+                )
+              )
+            case Left(problems) if problems.toVector.forall(missing) => Right(held)
+            case Left(problems)                                      => Left(problems)
+        }
+      }
+      .map(_.distinct)
+
+  private def missing(problem: Problem): Boolean = problem match
+    case Source.Problem.Missing(_) => true
+    case _                         => false
+
   private object Text extends Newtype[String, Pure]:
     def waiting(record: ApprovalService.Record, proposal: ApprovalService.SourceProposal): RunJobs.Warning =
       val description = if proposal.kind == Approval.Kind("status-change") then
