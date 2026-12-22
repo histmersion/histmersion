@@ -3744,3 +3744,22 @@ The CLI reference records this descriptor behavior.
 This step groups Projection, Invocation, Fields, Shell, AssignmentProjectionSuite and the CLI reference.
 Wire-kernel and cli-kernel compile; AssignmentProjectionSuite passes all three cases uncached, including
 baseline replacement and retained equals signs. No workflow replay credit or enforcement change is claimed.
+
+### 16.33 Admit public workflow options through the shared run start
+
+RunStart declares fix, rounds, title, kind, query, topics, tags and ordered role-model chains. The shared
+controller overlays supplied options on a strict typed parameter record, retaining internal parameters,
+normalizing public text and lists, and refusing duplicate normalized roles or malformed chains. Original
+and merged documents both pass the configured number and byte limits before admission. Starts without
+public options preserve opaque parameter documents for other registered programs. CLI projections declare
+the corresponding flags, including repeated model-for assignments; REST and MCP use the same request type.
+
+The scoped ExplicitRunStartOptions tool and fixtures are committed separately from their two caller edits
+in Serving and RunSurfaceContract. This step groups those callers with RunInfo, RunOperations, RunControllers,
+RunOptionsParser and its seven-case suite, the duplicate-role refusal/wording, the CLI admission contract,
+and the three surface reference pages. The strict documentation build passes after correcting an existing
+ADR link that pointed outside the published guide. Automation wire/surface and the fresh server compile
+pass; RunOptionsParserSuite passes all seven cases uncached. InMemoryStepSuite and PostgresStepSuite pass
+64 cases each and RunCatalogueSuite passes six, all uncached. Architecture passes 26 cases in 13 suites.
+The full format check and its failure canary pass; all nine changed Scala files pass ImportConventions.
+No original transcript credit, enforcement change or native build is claimed.

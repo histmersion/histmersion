@@ -49,7 +49,8 @@ object RunOptions:
   enum Refused extends Problem derives CanEqual:
     case Unreadable
     case UnknownRole(role: Text)
+    case DuplicateRole(role: AgentRole)
     case NoModel(role: AgentRole)
     def outcome: Outcome = this match
-      case Unreadable | UnknownRole(_) => Outcome.Usage
-      case NoModel(_)                  => Outcome.Unavailable
+      case Unreadable | UnknownRole(_) | DuplicateRole(_) => Outcome.Usage
+      case NoModel(_)                                     => Outcome.Unavailable

@@ -11,7 +11,7 @@ On `next`, the durable run operations share one controller with MCP and the CLI:
 
 | method | path | request / response |
 |---|---|---|
-| POST | `/api/agents/runs` | `{pipeline,target,params?,dryRun?,model?,budgetUsd?,budgetTokens?,acquireItem?,goal?,parent?,createdBy?,via?}` → queued `RunInfo` |
+| POST | `/api/agents/runs` | `{pipeline,target,params?,dryRun?,model?,budgetUsd?,budgetTokens?,acquireItem?,goal?,parent?,createdBy?,via?,fix?,rounds?,title?,kind?,query?,topics?,tags?,modelFor?}` → queued `RunInfo` |
 | GET | `/api/agents/runs` | optional `status`, `pipeline`, `manager`, `goal`, `model`, `provider`, `origin`, `since`, `until`, `subject`, `limit`, `before`, `upTo` → `{runs: RunInfo[],page:{total,next,states,facets}}` |
 | GET | `/api/agents/runs/{id}` | `RunDetail{run,steps}`; every attempt contains its ordered `trace` and optional `promptHash` |
 | GET | `/api/agents/runs/{id}/status` | `RunInfo` without checkpoint traces |
@@ -24,6 +24,13 @@ On `next`, the durable run operations share one controller with MCP and the CLI:
 A step's `promptHash` identifies the exact system instructions it used, as SHA-256 over their UTF-8 bytes.
 It lets you compare instructions across attempts and runs; validation feedback in the user prompt does not
 change this hash. Older attempts may have no hash. Detail Markdown shows a recorded hash as “System prompt”.
+
+Start accepts workflow options directly: boolean `fix`, integer `rounds`, text `title`, `kind` and `query`,
+text arrays `topics` and `tags`, and `modelFor: [{role,model}]`. A model can be an ordered `>` chain.
+Explicit options replace their counterparts in the text-encoded `params` object; other parameters survive.
+Public text is trimmed, kind and role names are lowercased, and topic/tag arrays drop blanks and duplicates.
+Duplicate normalized roles and malformed chains refuse before admission. Role overrides precede the run-wide
+model, then live saved/default role chains. Both parameter documents are checked against the configured limits.
 
 A failed step also exposes optional `errorEntries`, the complete stored array of problem entries with their
 `group`, `case`, `data` and `text`. The plain `error` joins their rendered text in order. Detail Markdown includes
@@ -73,7 +80,7 @@ are ordered by descending id. A cursor must name an existing approval.
 The final decision and transactional owner changes publish together. An effect failure records `failed` and rolls
 back its owner writes; a second decision returns 409 and a missing id 404. The proposal's creator supplies
 attribution, while the decider supplies the owner's write permission. Blocking approvals record the decision for
-the run's continuation. See [the decision protocol](../../adr/0099-atomic-approval-decisions.md).
+the run's continuation. See [the decision protocol](https://github.com/histmersion/histmersion/blob/next/docs/adr/0099-atomic-approval-decisions.md).
 
 `GET /api/agents/approvals/digest` groups open approvals by kind and deciding actor. Each group carries its oldest
 creation instant, ids and subject counts. `POST /api/agents/approvals/decide` takes

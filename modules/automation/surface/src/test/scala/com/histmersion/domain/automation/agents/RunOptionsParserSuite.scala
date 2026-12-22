@@ -1,9 +1,11 @@
 package com.histmersion
 package domain.automation.agents
 
+import api.automation.agents.RunInfo
 import domain.automation.models.{Chain, ModelRef}
 import util.jobs.RunJobs
 
+import com.github.plokhotnyuk.jsoniter_scala.core.readFromString
 import munit.FunSuite
 
 final class RunOptionsParserSuite extends FunSuite:
@@ -65,3 +67,49 @@ final class RunOptionsParserSuite extends FunSuite:
       .chain(Chain.Spec("claude-code:sonnet > local:qwen > anthropic:sonnet"))
       .fold(problems => fail(problems.toString), identity)
     assertEquals(options.model(AgentRole.Extractor), Some(expected))
+
+  test("public options replace their baseline fields, normalize text and retain internal parameters"):
+    val asked = readFromString[RunInfo.Start]("""{
+      "pipeline":"enrich-source","target":"fixture","fix":false,"rounds":3,
+      "title":"  New title  ","kind":" OVERVIEW ","query":"  new query  ",
+      "topics":[" history ","","history"],"tags":[" tin ","tin"],
+      "modelFor":[{"role":" EXTRACTOR ","model":"local:first > local:second"}]
+    }""")
+    val written = RunOptionsParser
+      .started(
+        asked,
+        RunJobs.Document("""{"title":"Old title","rounds":1,"hint":7,"notes":["retained"]}""")
+      )
+      .fold(problems => fail(problems.toString), identity)
+    val parsed = RunOptionsParser.read(written).fold(problems => fail(problems.toString), identity)
+    assertEquals(parsed.fix, Some(RunOptions.Switch.Off))
+    assertEquals(parsed.rounds, Some(RunOptions.Count(3)))
+    assertEquals(parsed.title, Some(RunOptions.Text("New title")))
+    assertEquals(parsed.kind, Some(RunOptions.Text("overview")))
+    assertEquals(parsed.query, Some(RunOptions.Text("new query")))
+    assertEquals(parsed.topics, Some(Vector(RunOptions.Text("history"))))
+    assertEquals(parsed.tags, Some(Vector(RunOptions.Text("tin"))))
+    assertEquals(parsed.hint, Some(RunOptions.Hint(7L)))
+    assertEquals(parsed.notes, Vector(RunOptions.Text("retained")))
+    assertEquals(parsed.model(AgentRole.Extractor).map(_.models.size), Some(2))
+
+  test("public model overrides reject repeated normalized roles and malformed chains"):
+    val repeated = readFromString[RunInfo.Start]("""{
+      "pipeline":"enrich-source","target":"fixture","modelFor":[
+        {"role":" EXTRACTOR ","model":"local:first"},{"role":"extractor","model":"local:second"}]
+    }""")
+    assertEquals(
+      RunOptionsParser.started(repeated, RunJobs.Document("{}")).left.map(_.toVector),
+      Left(Vector(RunOptions.Refused.DuplicateRole(AgentRole.Extractor)))
+    )
+    Vector("local:first > local:first", "incomplete", " ").foreach { model =>
+      val asked = readFromString[RunInfo.Start](
+        s"""{"pipeline":"enrich-source","target":"fixture","modelFor":[{"role":"extractor","model":"$model"}]}"""
+      )
+      assert(RunOptionsParser.started(asked, RunJobs.Document("{}")).isLeft)
+    }
+
+  test("starts without public options preserve opaque parameters for other registered workflows"):
+    val asked = readFromString[RunInfo.Start]("""{"pipeline":"scripted","target":"fixture"}""")
+    val opaque = RunJobs.Document("""{"a":1,"z":2}""")
+    assertEquals(RunOptionsParser.started(asked, opaque), Right(opaque))

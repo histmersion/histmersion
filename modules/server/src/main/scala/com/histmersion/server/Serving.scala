@@ -512,7 +512,15 @@ object Serving:
             goal = None,
             parent = None,
             createdBy = None,
-            via = None
+            via = None,
+            fix = None,
+            rounds = None,
+            title = None,
+            kind = None,
+            query = None,
+            topics = None,
+            tags = None,
+            modelFor = None
           ),
           Principal.Local
         )

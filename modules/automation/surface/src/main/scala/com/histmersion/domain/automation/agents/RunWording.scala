@@ -19,6 +19,8 @@ object RunWording:
       )
     case RunOptions.Refused.UnknownRole(role) =>
       entry(Problem.Case("UnknownRole"), s"unknown model override role '${role.shown}'")
+    case RunOptions.Refused.DuplicateRole(role) =>
+      entry(Problem.Case("DuplicateRole"), s"repeated model override role '${role.name.shown}'")
     case RunOptions.Refused.NoModel(role) =>
       entry(Problem.Case("NoModel"), s"no usable model is configured for role '${role.name.shown}'")
 

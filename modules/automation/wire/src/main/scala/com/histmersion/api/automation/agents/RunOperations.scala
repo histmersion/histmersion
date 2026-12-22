@@ -89,9 +89,24 @@ object RunOperations extends Catalogue[RunOperations], Rendered[RunOperations]:
             field("goal", "goal"),
             field("parent", "parent"),
             number("acquire-item", "acquireItem"),
+            number("fix", "fix"),
+            number("rounds", "rounds"),
+            field("title", "title"),
+            field("kind", "kind"),
+            field("query", "query"),
+            Projection.Field(name("topics"), Vector(name("topics")), Projection.Encoding.Csv),
+            Projection.Field(name("tags"), Vector(name("tags")), Projection.Encoding.Csv),
             number("dry-run", "dryRun")
           ),
-          switches = Vector(name("dry-run")),
+          switches = Vector(name("dry-run"), name("fix")),
+          assignments = Vector(
+            Projection.Assignment(
+              option = name("model-for"),
+              path = Vector(name("modelFor")),
+              key = name("role"),
+              value = name("model")
+            )
+          ),
           confirmation = None,
           job = Some(
             Projection.Job(
