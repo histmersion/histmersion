@@ -12,6 +12,7 @@ import util.jobs.RunJobs
 import util.nonempty.NonEmptyVector
 import util.runtime.Scope
 
+import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
 
 import java.time.Clock
@@ -35,6 +36,29 @@ final class RunSteps(
 
   def progress: ModelClient.Progress = new ModelClient.Progress:
     def beat(): Unit = control.beat(RunJobs.Stamp.now(clock))
+
+  def observations: Observations = new Observations:
+    def warning(warning: RunJobs.Warning): Either[Problems, Unit] =
+      runs.publishing(lease, run.row.id) { _ =>
+        admitted.flatMap(_ =>
+          runs
+            .observed(lease, run.row.id)(
+              _.modify(_.warnings)
+                .using(warnings => if warnings.contains(warning) then warnings else warnings :+ warning)
+            )
+            .map(_ => ())
+        )
+      }
+    def finished(progress: RunJobs.Progress, result: Option[RunJobs.Document]): Either[Problems, Unit] =
+      runs.publishing(lease, run.row.id) { _ =>
+        admitted.flatMap(_ =>
+          runs
+            .observed(lease, run.row.id)(
+              _.modify(_.progress).setTo(Some(progress)).modify(_.result).setTo(result)
+            )
+            .map(_ => ())
+        )
+      }
 
   def authority: RunToken.Authority = new RunToken.Authority:
     def admitted(reads: Set[AgentTool.Contribution.Read]): Either[Problems, Set[AgentTool.Contribution.Read]] =
@@ -362,6 +386,10 @@ final class RunSteps(
     )
 
 object RunSteps:
+  trait Observations:
+    def warning(warning: RunJobs.Warning): Either[Problems, Unit]
+    def finished(progress: RunJobs.Progress, result: Option[RunJobs.Document]): Either[Problems, Unit]
+
   trait Errors:
     def failed(problems: Problems): StepAttempt.Error
     def entries(problems: Problems): RunJobs.Entries
