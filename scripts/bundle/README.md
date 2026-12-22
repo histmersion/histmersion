@@ -57,6 +57,16 @@ Set `HISTMERSION_KIT_BUILD_LOG` to the lane's sbt log location for the second as
 **CI-proved** only; [S3 acceptance](../../rewrite/m11/acceptance.md#5-s3-kit-resolver-and-jvm-evidence) records the
 local checks and remaining CI evidence.
 
+`bin/histmersion-relink` links the server again with the user's plugins. It no longer calls master's removed
+`pluginTool`: the server itself describes the plugins on its class path with `histmersion-server --plugins
+<report.tsv>` (one `plugin`, `grant` and `provides` row per user plugin, then `bundled` and `spi`). The pre-flight
+resolves the plugins' dependencies, writes that inventory on the JVM and refuses a plugin that fails or is refused;
+after native-image the new binary writes its own inventory, and a plugin that registers on the JVM but not in the
+binary (missing reachability metadata) keeps the current binary. `--describe <jar>` resolves one jar's dependencies
+apart and prints its inventory; `--status` compares the plugins folder with the binary's build record. The CLI's
+`histmersion plugin add|rm|list|status|rebuild|rollback` drive it. Run its fault-injected suite (fake JDK, GraalVM,
+service and GPG; no native-image) with `/bin/bash scripts/bundle/tests/relink-test.sh`.
+
 Run the isolated tests on the stock Bash and Python:
 
 ```bash

@@ -2,10 +2,11 @@
 # bin/histmersion-relink — link the server again with the user's plugins (docs/user-guide/plugins/installing.md).
 #
 #   histmersion-relink [--no-restart] [--unsigned] [--ignore-memory]   relink, swap, restart, check health
-#   histmersion-relink --check                                         the pre-flight alone (seconds)
+#   histmersion-relink --check                                         the pre-flight alone
 #   histmersion-relink --jvm [--no-restart]                            switch to JVM mode instead (no build)
 #   histmersion-relink --rollback [--no-restart]                       back to the previous binary
-#   histmersion-relink --describe [--lib <dir>] <jar>…                 what a jar provides, as JSON
+#   histmersion-relink --status                                        the plugins against the installed binary
+#   histmersion-relink --describe [--lib <dir>] [--repo <url|dir>]… <jar>   what a jar provides and asks for
 #   histmersion-relink --resolve [--lib <dir>] [--repo <url|dir>]… [--check] [<jar>…]
 #                                                                      the plugins' dependencies into lib/
 set -euo pipefail
@@ -31,9 +32,10 @@ while [ $# -gt 0 ]; do
     --check) mode=check ;;
     --jvm) mode=jvm ;;
     --rollback) mode=rollback ;;
+    --status) mode=status ;;
     --describe) mode=describe; shift; describe=("$@"); break ;;
     --resolve) mode=resolve; shift; resolve=("$@"); break ;;
-    -h|--help) sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "histmersion-relink: unknown argument '$1' (--help)" >&2; exit 1 ;;
   esac
   shift
@@ -53,18 +55,27 @@ need_java() {
   jh="$(hk_find_java "$graalvm_version")" \
     || hk_die 2 "no JDK ${graalvm_version%%.*} found — run histmersion-toolchain install (or set HISTMERSION_JAVA_HOME)"
 }
-tool() {
-  "$jh/bin/java" -cp "$kit/lib/*" com.histmersion.server.plugins.pluginTool "$@"
+need_kit() {
+  hk_check_kit "$kit" \
+    || hk_die 2 "the kit at $kit is inconsistent or does not match its SHA256SUMS (a file changed or is missing) — reinstall the bundle"
+}
+inventory() {
+  local out="$1" log="$2" cp="$3" rc=0
+  shift 3
+  "$jh/bin/java" -cp "$cp" "$main_class" --plugins "$out" > "$log" 2>&1 || rc=$?
+  [ "$rc" = 0 ] && [ -f "$out" ] || { tail -20 "$log" >&2; return 1; }
+}
+inventory_problems() {
+  awk -F '\t' '$1 == "plugin" && ($5 == "failed" || $5 == "refused") {print "  " $2 " " $3 " — " $5 ": " $6}' "$1"
+}
+inventory_summary() {
+  awk -F '\t' '$1 == "plugin" {print "  " $2 " " $3 " (SPI " $4 ") — " $5 ($6 == "" ? "" : ": " $6)}' "$1"
+}
+inventory_ids() {
+  awk -F '\t' '$1 == "plugin" && $5 == "registered" {print $2}' "$1" | LC_ALL=C sort
 }
 jars=()
 while IFS= read -r j; do jars+=("$j"); done < <(hk_plugin_jars "$plugins")
-
-if [ "$mode" = describe ]; then
-  [ "${#describe[@]}" -gt 0 ] || hk_die 1 "--describe needs a jar"
-  need_java
-  tool describe "${describe[@]}"
-  exit $?
-fi
 
 if [ "$mode" = resolve ]; then
   need_java
@@ -79,8 +90,62 @@ if [ "$mode" = resolve ]; then
     esac
   done
   [ "${#named[@]}" -gt 0 ] || named=(${jars[@]+"${jars[@]}"})
+  if [ "${#named[@]}" -eq 0 ]; then rm -rf "$lib"; echo "no plugin jars: nothing to resolve"; exit 0; fi
   rc=0; hk_resolve "$jh" "$install" "$lib" ${opts[@]+"${opts[@]}"} ${named[@]+"${named[@]}"} || rc=$?
   exit "$rc"
+fi
+
+if [ "$mode" = describe ]; then
+  lib="" opts=() named=()
+  while [ "${#describe[@]}" -gt 0 ]; do
+    case "${describe[0]}" in
+      --lib) lib="${describe[1]:?--lib needs a directory}"; describe=("${describe[@]:2}") ;;
+      --repo) opts+=(--repo "${describe[1]:?--repo needs a repository}"); describe=("${describe[@]:2}") ;;
+      -*) hk_die 1 "--describe: unknown option ${describe[0]}" ;;
+      *) named+=("${describe[0]}"); describe=("${describe[@]:1}") ;;
+    esac
+  done
+  [ "${#named[@]}" = 1 ] || hk_die 1 "--describe needs one jar"
+  jar="${named[0]}"
+  [ -f "$jar" ] || hk_die 4 "no such jar: $jar"
+  need_java
+  need_kit
+  scratch="$(mktemp -d "${TMPDIR:-/tmp}/histmersion-describe.XXXXXX")"
+  trap 'rm -rf "$scratch"' EXIT
+  [ -n "$lib" ] || lib="$scratch/lib"
+  rc=0; hk_resolve "$jh" "$install" "$lib" ${opts[@]+"${opts[@]}"} "$jar" >&2 || rc=$?
+  [ "$rc" = 0 ] || hk_die "$rc" "the jar's dependencies could not be resolved (above)"
+  cp="$(kit_cp):$jar"
+  if [ -f "$lib/classpath" ]; then
+    while IFS= read -r n; do
+      if [ -n "$n" ]; then cp="$cp:$lib/$n"; printf 'dependency\t%s\n' "$n"; fi
+    done < "$lib/classpath"
+  fi
+  inventory "$scratch/report.tsv" "$scratch/report.log" "$cp" || hk_die 3 "the server could not describe $(basename "$jar") on the JVM (above)"
+  cat "$scratch/report.tsv"
+  exit 0
+fi
+
+if [ "$mode" = status ]; then
+  echo "plugins directory: $plugins (${#jars[@]} jar(s))"
+  for j in ${jars[@]+"${jars[@]}"}; do echo "  $(basename "$j")"; done
+  rec="$server.build"
+  if [ ! -f "$rec" ]; then
+    echo "binary: no build record (the bundle's own, or linked before records)"
+    [ "${#jars[@]}" = 0 ] && echo "state: current" || echo "state: rebuild needed (histmersion plugin rebuild)"
+    exit 0
+  fi
+  echo "binary: $(hk_record_value "$rec" mode), $(hk_record_value "$rec" origin), built $(hk_record_value "$rec" built)"
+  if [ "$(hk_record_value "$rec" mode)" = jvm ]; then
+    if [ "$(hk_record_value "$rec" plugins)" = "$(hk_plugins_fingerprint "$plugins")" ]; then echo "state: current (JVM mode)"
+    else echo "state: restart needed (JVM mode finds the plugins at each start)"; fi
+  elif why="$(hk_build_current "$server" "$kit" "$plugins")"; then echo "state: current"
+  else echo "state: rebuild needed ($why; histmersion plugin rebuild)"; fi
+  if [ -n "$(hk_gpg_key)" ]; then
+    if "$signing" verify-plugins >/dev/null 2>&1; then echo "signing: GPG $(hk_gpg_key), plugins directory verified"
+    else echo "signing: GPG $(hk_gpg_key), the plugins directory does NOT match its signed manifest"; fi
+  else echo "signing: off"; fi
+  exit 0
 fi
 
 mkdir -p "$plugins" "$data/logs"
@@ -93,7 +158,6 @@ rm -rf "$work" && mkdir -p "$work/plugins"
 log="$data/logs/relink.log"
 step() { echo "→ $*"; echo "$(date '+%F %T') $*" >> "$log"; }
 
-expected_digest=""
 records="histmersion-server histmersion-server.plugin-set.json histmersion-server.sha256 histmersion-server.sha256.asc histmersion-server.build"
 put_back() {
   local f
@@ -121,11 +185,7 @@ restart_and_check() {
   step "restart the service and wait for /api/health (up to ${HISTMERSION_RELINK_HEALTH_SECONDS:-120} s)"
   hk_service_restart || return 1
   hk_wait_healthy "${HISTMERSION_RELINK_HEALTH_SECONDS:-120}" || { echo "  /api/health did not answer" >&2; return 1; }
-  if [ -n "$expected_digest" ]; then
-    local got; got="$(hk_running_digest || true)"
-    [ "$got" = "$expected_digest" ] || { echo "  the running server reports plugin set ${got:-none}, expected $expected_digest" >&2; return 1; }
-  fi
-  echo "  healthy${expected_digest:+, plugin set ${expected_digest:0:12}…}"
+  echo "  healthy"
 }
 
 sign_checksum() {
@@ -136,6 +196,17 @@ sign_checksum() {
     echo "  warning: could not sign the binary's checksum — going on (--unsigned); with provenance on the service will not start it"
     rm -f "$work/histmersion-server.sha256"
   else hk_die 3 "could not sign the binary's checksum with GPG key $(hk_gpg_key) — pass --unsigned to relink without"; fi
+}
+
+plugin_set_record() {
+  local out="$1" set_mode="$2" spi="$3" j first=1
+  { printf '{"digest":"%s","spiVersion":%s,"mode":"%s","jars":[' "$(hk_plugins_fingerprint "$plugins")" "$spi" "$set_mode"
+    for j in ${jars[@]+"${jars[@]}"}; do
+      [ -n "$first" ] || printf ','
+      first=""
+      printf '{"file":"%s","sha256":"%s"}' "$(basename "$j" | sed 's/[\\"]/_/g')" "$(hk_sha256 "$j")"
+    done
+    printf ']}\n'; } > "$out"
 }
 
 if [ "$mode" = rollback ]; then
@@ -153,9 +224,6 @@ if [ "$mode" = rollback ]; then
       mv -f "$bin/$f" "$bin/$f.prev"
     fi
   done
-  if [ -f "$bin/histmersion-server.plugin-set.json" ]; then
-    expected_digest="$(tr -d ' \n' < "$bin/histmersion-server.plugin-set.json" | sed -n 's/.*"digest":"\([0-9a-f]*\)".*/\1/p')"
-  fi
   restart_and_check || hk_die 4 "the rolled-back binary did not come up — see $data/logs/server.log"
   echo "rolled back (the replaced binary is now $server.prev)"
   exit 0
@@ -164,11 +232,7 @@ fi
 need_java
 
 step "kit: $(sed -n 's/.*"version" *: *"\([^"]*\)".*/\1/p' "$kit/kit.json" | head -1), GraalVM $graalvm_version"
-hk_sha256_check "$kit" SHA256SUMS >/dev/null 2>&1 \
-  || hk_die 2 "the kit at $kit does not match its SHA256SUMS (a file changed or is missing) — reinstall the bundle"
-for f in "$kit"/lib/*.jar; do
-  grep -qF "  lib/$(basename "$f")" "$kit/SHA256SUMS" || hk_die 2 "the kit holds a jar its manifest does not list: $f"
-done
+need_kit
 
 need_native=""; [ "$mode" = relink ] && need_native=1
 if [ -n "$need_native" ]; then
@@ -202,30 +266,18 @@ elif [ -d "$plugins/lib" ]; then
 fi
 deps=()
 while IFS= read -r d; do deps+=("$d"); done < <(hk_plugin_deps "$plugins")
-if [ "${#jars[@]}" -gt 0 ]; then
-  out="$(tool check --lib "$plugins/lib" "$kit" "${jars[@]}" 2>&1)" && rc=0 || rc=$?
-  printf '%s\n' "$out" | sed 's/^/  /'
-  [ "$rc" = 0 ] || hk_die 2 "pre-flight refused the plugin set (above); nothing was built"
-fi
-new_ids="$(printf '%s\n' "${out:-}" | sed -n 's/^plugin: \([^ ]*\) .*/\1/p')"
-set_mode=native; [ "$mode" = jvm ] && set_mode=jvm
-expected_digest="$(tool plugin-set --lib "$plugins/lib" "$work/plugin-set.jar" "$work/plugin-set.json" "$set_mode" "$kit" ${jars[@]+"${jars[@]}"})"
-cp_plugins="$work/plugin-set.jar"
+cp_plugins=""
 for j in ${jars[@]+"${jars[@]}"} ${deps[@]+"${deps[@]}"}; do cp_plugins="$cp_plugins:$j"; done
-check_report() {
-  [ "$2" = 3 ] && { echo "  the config does not load (above)" >&2; return 1; }
-  local id bad=""
-  for id in $new_ids; do
-    if grep -qE "^- $id [^ ]+ — (FAILED|REFUSED)" "$1"; then bad="$bad $id"; fi
-  done
-  [ -z "$bad" ] || { echo "  failed:$bad" >&2; return 1; }
-  grep -q "^- plugin-set digest: $expected_digest" "$1" || { echo "  the plugin-set digest is not $expected_digest" >&2; return 1; }
-}
-rc=0
-"$jh/bin/java" -cp "$(kit_cp):$cp_plugins" "$main_class" --self-check > "$work/jvm-self-check.out" 2>&1 || rc=$?
-sed -n '/^- [a-z0-9-]* [^ ]* — /p; /^- plugin set:/p; /^self-check/p' "$work/jvm-self-check.out" | sed 's/^/  jvm: /'
-check_report "$work/jvm-self-check.out" "$rc" || hk_die 2 "pre-flight: the server's self-check on the JVM failed — $work kept nothing; see above"
-[ "$mode" = check ] && { echo "pre-flight passed: plugin set ${expected_digest:0:12}…"; exit 0; }
+inventory "$work/jvm-plugins.tsv" "$work/jvm-plugins.log" "$(kit_cp)$cp_plugins" \
+  || hk_die 2 "pre-flight: the server could not load the plugins on the JVM (above); nothing was built"
+inventory_summary "$work/jvm-plugins.tsv"
+problems="$(inventory_problems "$work/jvm-plugins.tsv")"
+[ -z "$problems" ] || { printf '%s\n' "$problems" >&2; hk_die 2 "pre-flight: a plugin does not register on the JVM (above); nothing was built"; }
+spi="$(awk -F '\t' '$1 == "spi" {print $2; exit}' "$work/jvm-plugins.tsv")"
+[ -n "$spi" ] || hk_die 2 "pre-flight: the server's inventory names no SPI generation"
+set_mode=native; [ "$mode" = jvm ] && set_mode=jvm
+plugin_set_record "$work/plugin-set.json" "$set_mode" "$spi"
+[ "$mode" = check ] && { echo "pre-flight passed: ${#jars[@]} plugin jar(s), ${#deps[@]} dependency jar(s)"; exit 0; }
 
 if [ "$mode" = jvm ]; then
   step "switch to JVM mode"
@@ -239,24 +291,20 @@ if [ "$mode" = jvm ]; then
   exit 0
 fi
 
-patched="$work/plugin-set.jar"
+patched=""
 linked=(${jars[@]+"${jars[@]}"} ${deps[@]+"${deps[@]}"})
 if [ "${#linked[@]}" -gt 0 ]; then
   step "Sloth: ${#jars[@]} plugin jar(s), ${#deps[@]} dependency jar(s)"
   hierarchy="$(kit_cp)"
   for j in "${linked[@]}"; do cp "$j" "$work/plugins/"; hierarchy="$hierarchy:$work/plugins/$(basename "$j")"; done
-  if [ -f "$kit/tools/sloth.jar" ]; then
-    for j in "${linked[@]}"; do
-      "$jh/bin/java" -jar "$kit/tools/sloth.jar" "$work/plugins/$(basename "$j")" --hierarchy-classpath "$hierarchy" >> "$log" 2>&1 \
-        || hk_die 3 "Sloth failed on $(basename "$j") — see $log"
-    done
-    pairs=()
-    for j in "${linked[@]}"; do pairs+=("$j" "$work/plugins/$(basename "$j")"); done
-    "$jh/bin/java" "$kit/tools/SlothVerify.java" "$hierarchy" "${pairs[@]}" >> "$log" 2>&1 \
-      || hk_die 3 "Sloth verify: a plugin class stays unverifiable — see $log"
-  else
-    echo "  warning: the kit has no Sloth (kit/tools/sloth.jar): plugin jars are linked as they are"
-  fi
+  for j in "${linked[@]}"; do
+    "$jh/bin/java" -jar "$kit/tools/sloth.jar" "$work/plugins/$(basename "$j")" --hierarchy-classpath "$hierarchy" >> "$log" 2>&1 \
+      || hk_die 3 "Sloth failed on $(basename "$j") — see $log"
+  done
+  pairs=()
+  for j in "${linked[@]}"; do pairs+=("$j" "$work/plugins/$(basename "$j")"); done
+  "$jh/bin/java" "$kit/tools/SlothVerify.java" "$hierarchy" "${pairs[@]}" >> "$log" 2>&1 \
+    || hk_die 3 "Sloth verify: a plugin class stays unverifiable — see $log"
   for j in "${linked[@]}"; do patched="$patched:$work/plugins/$(basename "$j")"; done
 fi
 
@@ -264,8 +312,8 @@ xmx=(); [ -n "${HISTMERSION_NATIVE_XMX:-}" ] && xmx=("-J-Xmx$HISTMERSION_NATIVE_
 step "native-image (about 2 minutes and 9–10 GB of memory; log: $log)"
 start=$(date +%s)
 rc=0
-(cd "$work" && "$gv/bin/native-image" ${xmx[@]+"${xmx[@]}"} "@$kit/native-image.args" -cp "$(kit_cp):$patched" "$main_class" \
-  "$work/histmersion-server.new") >> "$log" 2>&1 || rc=$?
+(cd "$work" && "$gv/bin/native-image" ${xmx[@]+"${xmx[@]}"} "@$kit/native-image.args" -cp "$(kit_cp)$patched" \
+  -o "$work/histmersion-server.new" "$main_class") >> "$log" 2>&1 || rc=$?
 [ "$rc" = 0 ] && [ -x "$work/histmersion-server.new" ] || { tail -20 "$log" >&2; hk_die 3 "native-image failed (exit $rc) — the current binary is unchanged; JVM mode works with the same plugins: histmersion-relink --jvm"; }
 peak="$(grep -o 'Peak RSS: [0-9.,]*[A-Z]*' "$log" | tail -1 || true)"
 echo "  built in $(( $(date +%s) - start )) s${peak:+ · $peak}"
@@ -273,8 +321,18 @@ echo "  built in $(( $(date +%s) - start )) s${peak:+ · $peak}"
 step "self-check of the new binary"
 rc=0
 "$work/histmersion-server.new" --self-check > "$work/self-check.out" 2>&1 || rc=$?
-sed -n '/^- [a-z0-9-]* [^ ]* — /p; /^- plugin set:/p; /^self-check/p' "$work/self-check.out" | sed 's/^/  /'
-check_report "$work/self-check.out" "$rc" || { cat "$work/self-check.out" >> "$log"; hk_die 3 "the new binary's self-check failed — the current binary is unchanged (a plugin without its own reachability metadata fails here)"; }
+[ "$rc" = 0 ] || { cat "$work/self-check.out" >> "$log"; tail -5 "$work/self-check.out" >&2; hk_die 3 "the new binary's self-check failed — the current binary is unchanged"; }
+rc=0
+"$work/histmersion-server.new" --plugins "$work/native-plugins.tsv" > "$work/native-plugins.log" 2>&1 || rc=$?
+if [ "$rc" != 0 ] || [ ! -f "$work/native-plugins.tsv" ]; then
+  cat "$work/native-plugins.log" >> "$log"
+  hk_die 3 "the new binary could not list its plugins — the current binary is unchanged"
+fi
+inventory_summary "$work/native-plugins.tsv"
+if [ "$(inventory_ids "$work/native-plugins.tsv")" != "$(inventory_ids "$work/jvm-plugins.tsv")" ]; then
+  inventory_problems "$work/native-plugins.tsv" >&2
+  hk_die 3 "the new binary does not register the plugins the JVM did (a plugin without its own reachability metadata fails here) — the current binary is unchanged"
+fi
 
 "$signing" codesign "$work/histmersion-server.new" com.histmersion.server | sed 's/^/  /'
 sign_checksum "$work/histmersion-server.new"
@@ -290,4 +348,4 @@ if ! restart_and_check; then
   hk_wait_healthy "${HISTMERSION_RELINK_HEALTH_SECONDS:-120}" || true
   hk_die 4 "rolled back to the previous binary; the failed one's log: $data/logs/server.log"
 fi
-echo "relinked: plugin set ${expected_digest:0:12}… (${#jars[@]} jar(s)); histmersion plugin rollback undoes it"
+echo "relinked: ${#jars[@]} plugin jar(s), ${#deps[@]} dependency jar(s); histmersion plugin rollback undoes it"
