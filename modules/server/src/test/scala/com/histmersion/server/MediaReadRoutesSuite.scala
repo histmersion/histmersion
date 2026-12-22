@@ -6,7 +6,7 @@ import api.media.links.AssetLink
 import api.media.pictures.Picture
 import kernel.boundary.text.Show.shown
 import util.runtime.Scope
-import util.settings.Access
+import util.settings.{Access, Roles}
 
 import com.github.plokhotnyuk.jsoniter_scala.core.readFromString
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
@@ -405,16 +405,7 @@ object MediaReadRoutesSuite:
     HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes.toArray))
 
   def tileUids(bytes: Vector[Byte]): Vector[String] =
-    if bytes.isEmpty then Vector.empty
-    else
-      CapturedTileOrder
-        .decoded(bytes)
-        .layers
-        .flatMap(_.features)
-        .flatMap(_.properties.collectFirst {
-          case (key, Vector(CapturedTileOrder.Field(1, 2, value))) if String(key.toArray, UTF_8) == "uid" =>
-            String(value.toArray, UTF_8)
-        })
+    VectorTileFeature.decoded(bytes).flatMap(_.text.get("uid"))
 
   private def picture(width: Int, height: Int, format: String, colour: Color): Array[Byte] =
     val image = BufferedImage(width, height, BufferedImage.TYPE_INT_RGB)
@@ -517,9 +508,14 @@ object MediaReadRoutesSuite:
       body = s"""{"target":{"kind":"picture","id":"$uid"}}"""
     )
 
-  def scenario[A](use: Server -> A): A =
+  def scenario[A](use: Server -> A): A = empty(TestComposition.owner) { server =>
+    seeded(server)
+    use(server)
+  }
+
+  def empty[A](role: Roles.Name)(use: Server -> A): A =
     val loopback = Access.Written("127.0.0.0/8").network.getOrElse(throw AssertionError("no network"))
-    val composition = TestComposition(LibraryOracleServer.bundled, Vector(loopback), TestComposition.owner).composition
+    val composition = TestComposition(TestComposition.bundled, Vector(loopback), role).composition
     Scope.supervisedWith(composition) {
       val binding = summon[Scope].lendingWith(composition)(
         NettySyncServer(composition.options, NettyConfig.default.eventLoopConfig(NettyConfig.EventLoopConfig.nio))
@@ -530,8 +526,6 @@ object MediaReadRoutesSuite:
       )
       val client = DefaultSyncBackend()
       try
-        val server = Server(client, binding.port)
-        seeded(server)
-        use(server)
+        use(Server(client, binding.port))
       finally client.close()
     }

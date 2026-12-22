@@ -49,15 +49,11 @@ import munit.Assertions
 import sttp.client4.{DefaultSyncBackend, SyncBackend}
 import sttp.tapir.server.netty.sync.NettySyncServer
 
-import java.nio.charset.StandardCharsets.UTF_8
 import java.time.Clock
 import java.util.Random
 
 object LibraryOracleServer:
-  def bundled: String =
-    val stream = getClass.getClassLoader.getResourceAsStream("reference.conf")
-    try String(stream.readAllBytes(), UTF_8)
-    finally stream.close()
+  def bundled: String = TestComposition.bundled
 
   def settings: LibraryConfig =
     Layers

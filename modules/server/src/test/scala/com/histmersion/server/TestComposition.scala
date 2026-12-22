@@ -188,6 +188,7 @@ import util.storage.inspection.{Inspector, Measurement}
 
 import org.ekrich.config.{Config, ConfigFactory}
 
+import java.nio.charset.StandardCharsets.UTF_8
 import java.time.{Clock, Duration, Instant, ZoneOffset}
 import java.util.Random
 
@@ -514,19 +515,19 @@ final case class TestComposition(
       .fold(problem => throw AssertionError(problem.toString), identity)
     val ingest =
       IngestConfig
-        .settings(layers.resolved.withFallback(ConfigFactory.parseString(LibraryOracleServer.bundled)).resolve())
+        .settings(layers.resolved.withFallback(ConfigFactory.parseString(TestComposition.bundled)).resolve())
         .fold(problem => throw AssertionError(problem.toString), identity)
     val file = SettingsFile.InMemory(transactions.cell(None))
     val creditConfig = DataConfig
       .settings(
-        layers.resolved.withFallback(ConfigFactory.parseString(LibraryOracleServer.bundled)).resolve()
+        layers.resolved.withFallback(ConfigFactory.parseString(TestComposition.bundled)).resolve()
       )
       .fold(problem => throw AssertionError(problem.toString), identity)
     val storageConfig = StorageConfig
-      .settings(layers.resolved.withFallback(ConfigFactory.parseString(LibraryOracleServer.bundled)).resolve())
+      .settings(layers.resolved.withFallback(ConfigFactory.parseString(TestComposition.bundled)).resolve())
       .fold(problem => throw AssertionError(problem.toString), identity)
     val storageBudgets = StorageBudgetsConfig
-      .read(layers.resolved.withFallback(ConfigFactory.parseString(LibraryOracleServer.bundled)).resolve())
+      .read(layers.resolved.withFallback(ConfigFactory.parseString(TestComposition.bundled)).resolve())
       .fold(problem => throw AssertionError(problem.toString), identity)
     val settings = runtimeSettings.getOrElse(LayeredSettings(layers, ReferenceConf.of(reference).catalogue, file))
     val jobs = jobService.getOrElse(
@@ -553,7 +554,7 @@ final case class TestComposition(
     )
     val queue =
       Worker(queued, sources, originals, jobs, converter, Fulfilment(sources, worklist), publication = storedConversion)
-    val bundledLayers = layers.resolved.withFallback(ConfigFactory.parseString(LibraryOracleServer.bundled)).resolve()
+    val bundledLayers = layers.resolved.withFallback(ConfigFactory.parseString(TestComposition.bundled)).resolve()
     val media = MediaConfig.settings(bundledLayers).fold(problem => throw AssertionError(problem.toString), identity)
     val mediaMaximum =
       LibraryConfig.settings(bundledLayers).fold(problem => throw AssertionError(problem.toString), _.maxPage)
@@ -810,7 +811,7 @@ final case class TestComposition(
       search = search,
       searchLimits = TestComposition.searching,
       timeline = LibraryConfig
-        .timeline(layers.resolved.withFallback(ConfigFactory.parseString(LibraryOracleServer.bundled)).resolve())
+        .timeline(layers.resolved.withFallback(ConfigFactory.parseString(TestComposition.bundled)).resolve())
         .fold(problem => throw AssertionError(problem.toString), identity),
       query = query,
       ingestQueue = queue,
@@ -945,6 +946,11 @@ final case class TestComposition(
       .fold(problem => throw AssertionError(problem.toString), identity)
 
 object TestComposition:
+  def bundled: String =
+    val stream = getClass.getClassLoader.getResourceAsStream("reference.conf")
+    try String(stream.readAllBytes(), UTF_8)
+    finally stream.close()
+
   def scratchLimits: Scratch.Limits = Scratch.Limits(Scratch.Digits(1000), Scratch.Bytes(1048576))
 
   def toolResultCaps: ToolResultCap =
@@ -995,7 +1001,7 @@ object TestComposition:
     )
 
   def tileSettings: MapTileService.Settings =
-    val config = ConfigFactory.parseString(LibraryOracleServer.bundled).resolve()
+    val config = ConfigFactory.parseString(TestComposition.bundled).resolve()
     val tiles = MapTilesConfig.settings(config).fold(p => throw AssertionError(p.toString), identity)
     val places = PlacesConfig.settings(config).fold(p => throw AssertionError(p.toString), identity)
     MapTilesComponents.settings(tiles, places).fold(p => throw AssertionError(p.toString), identity)
@@ -1164,7 +1170,7 @@ object TestComposition:
 
   def bundledPlugins: Live[PluginSet] =
     val layers = Layers
-      .of(LibraryOracleServer.bundled, Layers.UserFile.none, Map.empty)
+      .of(TestComposition.bundled, Layers.UserFile.none, Map.empty)
       .fold(problem => throw AssertionError(problem.toString), identity)
     val settings = PluginHostConfig
       .settings(layers.resolved)
