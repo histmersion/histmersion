@@ -173,6 +173,12 @@ final class Registry(
           }
       )
 
+  def oversized(greatest: Long): (StatusCode, Error) =
+    val above =
+      Undecodable.Failure.Above(sent = Undecodable.Sent("more"), greatest = Undecodable.Sent.said(greatest.toString))
+    val (_, error) = answers.error(NonEmptyVector.one(Undecodable(input = Undecodable.Input("body"), failure = above)))
+    (StatusCode.PayloadTooLarge, error)
+
   def decodeFailures: DecodeFailureHandler[Identity] = DecodeFailureHandler.pure[Identity] { context =>
     DefaultDecodeFailureHandler.respond(context).map { (refused, refusedHeaders) =>
       val (status, error) = answers.error(Undecodable.of(context))
