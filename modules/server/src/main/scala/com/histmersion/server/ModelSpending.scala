@@ -26,13 +26,15 @@ final class ModelSpending(
     val plans: Live[PlanRefresh.Settings],
     val probe: Live[PlanRefresh.Probe],
     val steps: Live[ModelStep.Limits],
-    val saved: ModelSettingsService,
+    repository: ModelSettingsService.Repository,
     val pools: PlanPoolService,
     history: Spending.History,
     transactor: Transactor,
     clock: Clock,
     val tokenGrace: Live[RunToken.Grace]
 ):
+  val saved: ModelSettingsService = ModelSettingsService(transactor, repository)
+
   def settings: ReservingClients.Settings = new ReservingClients.Settings:
     def spending: Either[Problems, Spending] = ModelSpending.this.spending
 
@@ -56,7 +58,10 @@ final class ModelSpending(
     )
 
   def restored(admissions: Admissions, transactor: Transactor): Either[Problems, Unit] =
-    ModelSpending.restored(admissions, spending, history, transactor, clock)
+    val configured = transactor
+      .read(repository.saved)
+      .flatMap(settings => Spending.of(budgets.current.budgets, budgets.current.logins, settings, defaults.current))
+    ModelSpending.restored(admissions, configured, history, transactor, clock)
 
 object ModelSpending:
   def restored(
