@@ -42,13 +42,14 @@ final class RunWatchdogFixture(
     leases: LeaseService,
     journal: StepJournal,
     clock: LeaseServiceContract.Moving,
-    lease: Lease
+    lease: Lease,
+    pipeline: RunJobs.Pipeline = RunJobs.Pipeline("scripted")
 ) extends SharedCapability:
   private val memory = SharedMemory()
   private val counter = AtomicInteger()
-  def calls: Int = counter.get()
   val processes: Vector[DurableWorkerContract.Process] =
-    Vector(DurableWorkerContract.Process(), DurableWorkerContract.Process())
+    Vector(DurableWorkerContract.Process(), DurableWorkerContract.Process(), DurableWorkerContract.Process())
+  def calls: Int = counter.get()
   val held: SharedState[Option[Lease]] = memory.cell(Some(lease))
   val offered: SharedState[Vector[RunToken.Offered]] = memory.cell(Vector.empty)
   val revoked: SharedState[Vector[Id[RunJobs.Row]]] = memory.cell(Vector.empty)
@@ -81,7 +82,7 @@ final class RunWatchdogFixture(
       Either.cond(output == Checkpoint.Output("null"), (), RunSteps.Feedback("expected null"))
     def write(value: Unit): Checkpoint.Output = Checkpoint.Output("null")
   private val workflows: Engine.Workflows = new Engine.Workflows:
-    def pipelines: Set[RunJobs.Pipeline] = Set(RunJobs.Pipeline("scripted"))
+    def pipelines: Set[RunJobs.Pipeline] = Set(pipeline)
     def run(record: RunService.Record, steps: RunSteps): Either[RunSteps.Halt, Unit] =
       steps.model(Checkpoint.Name("blocked"), codec, StepState.MaxRetries(0)) { _ =>
         val index = counter.getAndIncrement()

@@ -2492,3 +2492,33 @@ weakening their boundaries.
 Files for this coherent commit: server Serving, histmersionServer and the new NativeRunCheckSuite; ADR 0097/index
 and this ledger. No local native-image build ran, and this head was not pushed, so the native execution itself is
 still unverified CI evidence. Engine-owned frozen projections and restored-density measurements also remain open.
+
+### 14.40 S7 causal frozen engine projections (branch `m9-s7b`, 2026-12-22)
+
+The new RunReplayContract executes engine operations on both storage twins and compares 23 engine-owned job
+fields against five unchanged AgentEngineSuite blocks: queued cancellation, person-run interruption after
+takeover, unattended recovery followed by cancellation, the second resumable stall and the third terminal stall.
+It compares pipeline/version, target/kind/citekey, configured model, budgets, parameters, dry mode, origin,
+goal/parent/acquisition/manager context, status, complete errors, progress, warnings, result and presence of
+resume/heartbeat stamps. Frozen timestamp masking and minute wording are retained. The typed USD column compares
+by decimal value; arbitrary JSON documents retain their separate exact canonical-storage checks.
+
+Requests use master's fixture inputs, and final rows are produced by actual admission, control, reconciliation
+and watchdog paths. Expected final rows are never seeded. Watchdog replays run and stop real process trees for
+two and three attempts on fake clocks, preserve the complete error data and warnings, and assert no stalled step
+was checkpointed. The fixture owns its process watchers within its capture scope.
+
+These are field projections, not whole-block credits: sources, logs and library effects are not exercised here.
+The existing manifest assigns all 31 AgentEngineSuite blocks to S9; their notYet states and frozen bytes are
+unchanged. No owner or prerequisite was reassigned. AutomationLedgerSuite continues to verify that manifest.
+
+Local uncached checks: step twins 55 each, AutomationLedgerSuite 4, real RunRestoreSuite 2 and architecture 26
+across 13 suites: all 142 cases passed, with no database skips. The full format check, rejecting format canary and
+import audit of four Scala files passed. Initial fixture compilation corrected typed-entry rendering, preserved
+optional sort keys, moved process construction into its owner and avoided a field-initialization hazard. Initial
+memory comparisons exposed only the fixed-scale money representation; the explicit numeric comparison now checks
+its value on both twins without rewriting the capture.
+
+Files for this coherent commit: the new server RunReplayContract, both step registrations and RunWatchdogFixture;
+this ledger. Whole S9-owned pipeline blocks remain uncredited, and the reported-model/list parity correction
+identified while reading master follows. Restored-density and native execution evidence remain open.
