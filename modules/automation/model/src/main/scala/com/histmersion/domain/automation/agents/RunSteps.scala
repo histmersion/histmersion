@@ -120,7 +120,6 @@ final class RunSteps(
         val started = RunJobs.Stamp.now(clock)
         val writes = Writes(run.row.dry, lease, leases, SharedState(Vector.empty))
         var attempted = Option.empty[StepState.Attempt]
-        var failed = Option.empty[Problems]
         val result = try
           runs
             .publishing(lease, run.row.id) { _ =>
@@ -129,10 +128,7 @@ final class RunSteps(
                 attempt <- next(seq)
                 value <-
                   attempted = Some(attempt)
-                  body(writes).left.map { problems =>
-                    failed = Some(problems)
-                    problems
-                  }
+                  body(writes)
                 _ <- continuing
                 _ <- journal.record(
                   lease,
@@ -154,10 +150,9 @@ final class RunSteps(
         catch
           case NonFatal(failure) =>
             val problems = errors.unexpected(failure)
-            failed = Some(problems)
             Left(problems)
-        (result, failed, attempted) match
-          case (Left(problems), Some(_), Some(attempt)) =>
+        (result, attempted) match
+          case (Left(problems), Some(attempt)) =>
             runs
               .publishing(lease, run.row.id) { _ =>
                 continuing.flatMap(_ =>
@@ -181,8 +176,8 @@ final class RunSteps(
               .left
               .map(Halt.Fail(_))
               .flatMap(_ => Left(Halt.Fail(problems)))
-          case (Left(problems), _, _) => Left(Halt.Fail(problems))
-          case (Right(value), _, _)   => Right(value)
+          case (Left(problems), _) => Left(Halt.Fail(problems))
+          case (Right(value), _)   => Right(value)
     }
 
   private def modelAt[C^, A](

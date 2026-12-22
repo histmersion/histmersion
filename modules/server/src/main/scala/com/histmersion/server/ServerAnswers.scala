@@ -14,6 +14,7 @@ import domain.automation.agents.{
   RunFault,
   RunRead,
   RunService,
+  RunSteps,
   RunToken,
   RunWording,
   Toolbox
@@ -497,6 +498,7 @@ final class ServerAnswers extends Answers:
     case run: RunRead.Refused                       => RunWording.read(run)
     case run: Engine.Refused                        => RunWording.engine(run)
     case run: RunService.Refused                    => RunWording.state(run)
+    case run: RunSteps.Refused                      => RunWording.checkpoint(run)
     case run: LeaseService.Refused                  => RunWording.lease(run)
     case run: RunJobs.Refused                       => RunWording.stored(run)
     case lent: Toolbox.Refused                      => ServerAnswers.toolbox(lent)

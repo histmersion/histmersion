@@ -11,6 +11,14 @@ import io.github.iltotore.iron.constraint.any.Pure
 import java.util.Locale
 
 object RunWording:
+  def checkpoint(problem: RunSteps.Refused): Problem = problem match
+    case RunSteps.Refused.Reordered(seq, recorded, asked) =>
+      entry(Problem.Case("Reordered"), s"checkpoint ${seq.shown} is '${recorded.shown}', not '${asked.shown}'")
+    case RunSteps.Refused.CheckpointUnread(seq, name, why) =>
+      entry(Problem.Case("CheckpointUnread"), s"checkpoint ${seq.shown} '${name.shown}' cannot be read: ${why.shown}")
+    case RunSteps.Refused.Invalid(name, why) =>
+      entry(Problem.Case("Invalid"), s"step '${name.shown}' exhausted its validation retries: ${why.shown}")
+
   def fault(problem: RunFault): Problem =
     entry(Problem.Case("Unexpected"), s"an unexpected run failure was logged as ${problem.id.shown}")
 
