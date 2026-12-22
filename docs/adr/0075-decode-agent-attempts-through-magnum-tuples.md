@@ -13,8 +13,11 @@ repository already reads its attempt projection through precompiled tuple codecs
 
 Agent attempts and trace messages use the same design: a single SELECT projection per stored row,
 nested tuples whose groups have at most four elements, and a named positional conversion into the
-stored product. Writes bind the individual typed fields, as the library repository does. Neither
-stored product derives a row codec.
+stored product. Writes bind identity, usage, observed metadata and optional metadata in precompiled
+tuple groups of at most four fields. Trace writes bind the three groups of TraceRow.Tuple and
+reuse its column fragment. PostgreSQL row expansion selects the bound groups into the INSERT's
+scalar columns. JSONB documents retain their explicit per-column casts. Neither stored
+product derives a row codec.
 
 Chimney 2.1.2 does not flatten the nested tuple into the product. A standalone nine-field probe using
 `((Int, Int, Int), (Int, Int, Int), (Int, Int, Int)).transformInto[Row]` reports that the source has

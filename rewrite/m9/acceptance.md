@@ -25,7 +25,7 @@ Required CI means the checks required on `next`, not a successful documentation 
 | **S4** | HTTP AI plugins and host | met on `m9-s4c` for S4's share (§11, §11.1, §11.2), pending landing and required CI. Done: SPI generation 21, guarded host calls, the three HTTP plugins, the client port, the bounded loop and the guarded adapter. All 46 of 46 recorded requests are equal, and every outcome line but twelve worded failures (§6). Also done: the `hello-ai` third-party provider through the real factory, and the rollback, reload, credential and leak checks. Still with other slices: S6/S7 (chains and runs call the clients) and S9–S11 (answer schemas, `PluginAiRunSuite`) | Guarded generation calls, HTTP/testkit/third-party provider traces and native registration |
 | **S5** | CLI runtime plugins | S5's own share met on `m9-s5d` (§12, §12.1, §12.2): the three real plugins, the commands grant, the streamed process, the step adapter with its JVM smoke, the host's Codex home lock and retention, and the one strict-schema transform in plugin-api. Left to later slices: `ProbeRetrySuite`'s two claude-code blocks (S6 probe, S7 retries), the native smoke of a step (no surface runs a step before S7) | Three real plugins; fake executable streams/homes/tools/limits/cancel; native smoke |
 | **S6** | Models, allowances and plan pools | S6's own share met on `m9-s6e` (§13–§13.4): the verified admission, the concurrent gate, windows, limits, allowances, prices and the chain's choice with their laws; the model settings twins and readers; the gate around one turn with its bound; the caps each call claims (plan models exempt), every client wrapped and the spends read back at start; plan pools, readings, floors, holds, the refusal, single-flight refresh on fake clocks, the pick; the pools read through the runtime plugins (SPI generation 22); the surface, `agent doctor` and `agent probe` on REST, MCP and CLI. Left to later slices: the quota guard `POST /api/agents/quota/claude` (S7, with the run-token route; coordinator's decision 2026-12-20), the whole-run blocks of `ModelChainRunSuite`, `PlanQuotaRunSuite` and `PlanRefreshRunSuite` (S9, §2.1), the oracle credit of `ProbeRetrySuite`'s two S6 blocks (ported as tests; the ledger credits run blocks only through the run replay), native items CI-proved | Q2; chain/price/window/floor/refresh contracts, atomic admission and cache-off proofs |
-| **S7** | Runs, steps and leases | in progress: first part on `m9-s7` (§14); continuation on `m9-s7b` (§14.1–§14.20): tuple projections and supervised durable execution keep separation checking enabled; two-holder process-stop, live shutdown/watchdog/capacity, queued and executing generations, adopted run metadata, fenced controls, shared run surfaces and real restore checks pass; broader listing, quota publication, canonical retries, latency and replay acceptance remain unfinished | Q3/Q5; lifecycle proof, durable replay/dry-run/restore/watchdog/concurrent lease contracts; S5's native smoke: a native server runs one scripted command-line step through the run operation (§12.2); the Codex home's retention pass moves off the step's thread into a supervised background job, so a step's answer is not delayed by the vacuum |
+| **S7** | Runs, steps and leases | local implementation and direct contracts on `m9-s7`/`m9-s7b` (§14–§14.43); separation checking stays enabled, all 632 final regression cases and the fresh lifecycle proof pass. Durable production brackets, process-stop, supervision/generation/reload/restore, run surfaces, quota route, canonical retries and five causal engine projections are exercised. Acceptance still needs restored-density admission/progress measurements and native/required CI on this head; existing S9-owned whole-pipeline replay credit remains unchanged | Q3/Q5; lifecycle proof, durable replay/dry-run/restore/watchdog/concurrent lease contracts; S5's native smoke: a native server runs one scripted command-line step through the run operation (§12.2); the Codex home's retention pass moves off the step's thread into a supervised background job, so a step's answer is not delayed by the vacuum |
 | **S8** | Approvals | notYet | Q7; one claim/effect, blocking continuation, manual policy, crash/race/rollback and lifecycle proof |
 | **S9** | Library workflows and goal planning | notYet | Actual source/acquisition/goal writes, verified quotes, dry runs and plan effects |
 | **S10** | Research workflows | notYet | All review/compile/filter/proposal cases, M5 fixer validation and owner rows |
@@ -2578,3 +2578,145 @@ Files for this coherent commit: server RunCheckClients, Serving, NativeRunCheckS
 ADR 0097 and this ledger. The existing native-hello CI command invokes this entry point. Its JVM regression and
 the final aggregate checks are recorded below; native execution on this head still requires CI. No local native
 build ran, no push was made, and no workflow or native metadata was edited.
+
+### 14.43 S7 final local verification and evidence boundary (branch `m9-s7b`, 2026-12-22)
+
+The final SQL audit tightened the original library-style scalar INSERT bindings to the brief's tuple groups.
+Attempt identity, usage, observed stamps/model and optional metadata bind through precompiled groups of three
+or four fields. Trace writes bind the same three groups as TraceRow.Tuple and reuse TraceRow.columns.
+PostgreSQL row expansion selects the bound groups into scalar INSERT columns; JSONB fields keep explicit SQL
+casts. Stable inferred tuple bindings initially selected Magnum's generic TupleNCodec and failed at
+DbCodec.scala:538 with `Found: IArray[DbCodec[?]]^{any}; Required: IArray[DbCodec[?]]`. Explicit tuple expressions
+select the precompiled codecs instead. Column order, adopted storage and both twins' observable order are
+unchanged. No row codec is derived; ADR 0075 records the read/write shapes and Chimney's flattening limitation.
+The final tuple-binding regression reran both run, step, lease and quota twins, restore and the JVM diagnostic,
+the codec suites and architecture: 190 cases across 25 suites passed with zero failed or ignored cases. Aggregate
+Test/compile, the full format check with its rejecting canary and the 147-file import audit also passed.
+
+All unblocked implementation in this continuation is committed. This is not full S7 acceptance: the restored
+live-density measurement and native/required CI evidence described below have not been obtained. Each preceding
+part records its files and checks; the commit index below identifies the concrete subjects used for those parts.
+No WIP replacement, push, branch change, enforcement edit or additional separation deferral was used.
+
+Final uncached testOnly executions cover 73 distinct suites and 632 cases, with zero failed or ignored cases:
+
+| group | cases | evidence |
+|---|---:|---|
+| automation model, infrastructure and surface | 78 | lifecycle, replay, tokens, leases, budgets, provider/runtime failures, canonical codecs and background retention |
+| automation configuration | 11 | supervision, watchdog, read/document limits, spending and step settings |
+| server | 183 | run twins 12 each, step twins 56 each, lease twins 7 each, quota twins 3 each; restore 2, reload 4, catalogue 6, whole adapter 2, errors 1, spend history 1, OpenAPI 3, MCP 2, command-line runtimes 5 and native-entry-point JVM diagnostic 1 |
+| CLI | 5 | typed run requests, immediate acknowledgements, follow and deadline behavior |
+| settings contract | 9 | complete reference catalogue and the added run settings |
+| architecture | 26 | 13 cross-project suites |
+| related owner contracts and adapter laws | 122 | jobs twins 18 each, starter 2, stored entries 5; graph 22, wakeup 2, owned work 2; streamed processes 13, launching processes 11, services 7; command grants 6; watchdog 3, progress 2, reservations 6 and verified tally laws 5 |
+| enforcement canaries | 198 | compile/type/capture/build, plugin safety, generation and safety markers |
+
+Affected compile tasks and aggregate Test/compile pass. Test databases used the guarded test cluster on port
+55473 with scratch names ending `_test`; no database suite skipped. The full format check and deliberately
+unparseable rejecting canary pass. ImportConventions checks all 147 changed Scala files with no changes required.
+Gitleaks over next-base..HEAD found no leaks. The existing refactoring-fixture formatting commit is also recorded
+in .git-blame-ignore-revs. Protected enforcement/compiler/canary/.github paths have no diff since the reduction.
+
+The final related-owner command initially selected util-plugins-infra, which defines no tests; that empty selection
+is not counted. The correct util-plugins-host/GrantedAiRunSuite was then run and all six cases passed. Earlier
+aggregate syntax `root/Test/compile` failed with `Not a valid command: root`; the actual aggregate Test/compile
+was subsequently run successfully. The diagnostic's corrected compile/test failures are recorded in §14.42.
+
+Fresh proof, with the worktree's previous sbt server shut down first:
+
+```text
+sbt --server -batch -Dhistmersion.verify.fresh=true 'automation-verified/verify'
+```
+
+The environment-preserving server form used GraalVM Community Java 24 and sbt 2.1.2. The task exited zero and
+generated a new report: 493 conditions, 460 Valid and 33 Trivial, zero ValidFromCache, invalid, unknown, inconclusive
+or timed-out results. Of these, 117 belong to lifecycle sources: 113 Valid and 4 Trivial. All 12 measure-decrease
+and two non-negative-measure conditions are Valid; lifecycle contributes one of each. The command sets
+vc-cache=false through the existing fresh-proof option. Build-task disk-cache statistics do not count as verifier
+cache credit. Startup's optional git-description probe emitted `fatal: No names found, cannot describe anything.`;
+the build loaded and the verifier task completed successfully afterwards.
+
+| proof pin | value |
+|---|---|
+| shipped automation verified source tree | `d06d3a42ec6f6a9a79844a6875e809bb2ceea5a1` |
+| lower kernel verified source tree | `738cb2455cf627600ac635b616ed5579ef2dede3` |
+| lower util-data verified source tree | `6d2e950b26ae7b0b661a2984bb99501b2bae2e5c` |
+| lower util-jobs verified source tree | `8aa803897074aa1e8a3fcd38fd7b0c8cdd6c332f` |
+| Stainless / fork compiler | `0.11.2` / `3.10.1-RC1-bin-20260903-e1f9361-NIGHTLY` |
+| Stainless library sources SHA-256 | `29ab916e1ad741b259874fa91a86b739a8fa544e3620abc0538454a6afd656ba` |
+| solver | `nativez3`, macOS arm64; libz3 SHA-256 `6471770d9ed3d93de278c071655bed392a958b3beb21df29969095161c024378` |
+| solver JNI SHA-256 | `3dc731e2522b2100a2353d9fa120c4781d2e614ff0d1094973a466cc55e42a9f` |
+| generated report SHA-256 | `b361163d2f6687b40f8e0c988b41fbb3494d35696bf67a6b1eda9ae78606209d` |
+| generated configuration SHA-256 | `cfb49926c3882a50d6741cb1044bc0bf36cf6931e494e55d9f7936eae9589330` |
+
+The fresh report is retained as target/s7-fresh-proof-report.json; the generated configuration is under
+target/out/jvm/scala-3.10.2-RC2/automation-verified/stainless. Configuration:
+timeout 60 seconds, solvers nativez3, check-measures=yes, infer-measures=yes, sat-precond=all; the task supplies a
+50-million Z3 resource-unit limit. The ordinary product compiler remains 3.10.2-RC2. No verified source or proof
+rule was changed in this continuation. These proofs establish the shipped tables and replay decisions; the
+process, database, rollback and concurrency claims come from the contracts above. External billing across an
+external-call/checkpoint crash window is not claimed to be exactly once.
+
+Four generated contract files were added: run-operations.txt, run-list-schema.json, quota-guard-schema.json and
+run-step-schema.json. Later step-schema changes add the optional promptHash and errorEntries fields. Existing
+contract snapshots and all frozen oracle bytes remain unchanged; OpenAPI/MCP and the contract catalogue pass.
+The REST, MCP and CLI references were updated with their corresponding implementation commits.
+
+Remaining acceptance evidence is concrete. No populated dump was found in the worktree, and capture.md supplies
+no populated twin. A read-only count against the supplied test database found zero sources, articles, jobs,
+agent_steps, agent_messages and queue_items. It cannot establish admission/progress latency at the inventory's
+live density. A populated backup path or eligible `_test` database on port 55473 was requested; none has been
+provided. No tiny-fixture timing is substituted. The command-line diagnostic passes on the JVM and is reached
+by the existing native-hello CI command, but native and required CI on this head are unverified: this task forbids
+pushes and local native builds, and neither was attempted. Existing whole-pipeline replay blocks assigned to S9
+remain notYet; the five causal engine projections in §14.40 do not claim sources/logs/library effects or whole-block
+credit. No owner rule decision or new deferral is requested.
+
+Commit index after the reduced blocker; each part above gives its file map:
+
+| ledger part | commit(s) | subject or coherent result |
+|---|---|---|
+| 14.3 | `f4a1ccb8b9` | Decode durable step rows with Magnum tuple codecs |
+| 14.4 | `363951bfe0`, `52c20eba71`, `708b42ba17`, `7311fa5964` | Wire durable storage, retain parallel captures, bracket model tokens and record verification |
+| 14.5 | `d4db8700a3` | Persist run starters independently of attribution |
+| 14.6 | `54017003ce` | Wire run programs through fenced model execution |
+| 14.7 | `af7c46c625` | Prove lease loss stops owned process trees |
+| 14.8 | `78d2fa258f` | Pause stopped runs before accepting late results |
+| 14.9 | `58469f561b` | Bound durable dispatch by registered programs and pool width |
+| 14.10 | `de57abc685` | Read live settings through a retained caller generation |
+| 14.11 | `680f54268a`, `a919e06aeb` | Supervise durable runs across restore and settings reload; format tracked sources |
+| 14.12 | `ad5dc75c1f` | Retain adopted run metadata and serialize supervision notes |
+| 14.13 | `dd862c1912` | Observe run progress through model and process boundaries |
+| 14.14 | `64a19c0ad2` | Preserve canonical structured errors in durable run records |
+| 14.15 | `a71b196082` | Stop stalled runs through live fenced supervision |
+| 14.16 | `17e5a0cf2f` | Retain queued run generations until execution or release |
+| 14.17 | `4e9c078a22` | Apply reloaded run capacity on each worker tick |
+| 14.18 | `9d19d81f0e` | Publish run state and observations in one lifecycle CAS |
+| 14.19 | `7133e313e0` | Fence run controls and retain each admission independently |
+| 14.20 | `fe2b856065` | Expose durable run operations through REST MCP and CLI |
+| 14.21 | `0899b1ffdd` | Read run usage without loading message traces |
+| 14.22 | `4e04cd950d` | Page and facet durable runs across public surfaces |
+| 14.23 | `385d888eda` | Fence quota reports through live step authority |
+| 14.24 | `da6cb5fafa`, `8161ced1c4` | Add a checked call argument refactoring tool and format its fixtures |
+| 14.25 | `8833b94942` | Canonicalize durable run documents before publication |
+| 14.26 | `7b4225ac93` | Record code failures after rolling back owner writes |
+| 14.27 | `a3f6458e1c` | Retain checkpoint failures and retries across run resume |
+| 14.28 | `ed9234d794` | Retain system prompt hashes on durable attempts |
+| 14.29 | `5f86eba546` | Align run pause and retry continuation with master |
+| 14.30 | `4bf059e5c6` | Preserve complete structured errors on step attempts |
+| 14.31 | `cfebbd566d` | Retain rejected model answers on failed attempts |
+| 14.32 | `7debe5c0e7` | Record provider failures with observed model progress |
+| 14.33 | `bd54527493` | Pause failed and budget-stopped runtime attempts |
+| 14.34 | `539f04e5fe` | Read durable run spending without loading message traces |
+| 14.35 | `e24f54976a` | Recover run budgets from durable model attempts |
+| 14.36 | `9b14a4f460` | Rebuild model admission after database replacement |
+| 14.37 | `93e488d49a` | Bind durable runs to their registered program version |
+| 14.38 | `0e36ab29e2` | Prune durable run traces through the current lease |
+| 14.39 | `a06a99728e` | Run scripted checkpoints in the native server self-check |
+| 14.40 | `ac63c666fc` | Replay frozen engine-owned run projections on both stores |
+| 14.41 | `9b41ec6ef3` | Retain served names and filter configured run models |
+| 14.42 | `f053844b2a` | Exercise scripted CLI checkpoints in the server self-check |
+
+Files for this final tuple-binding and verification commit: automation-infra PostgresStepRepository, ADR 0075,
+this ledger and .git-blame-ignore-revs. Its subject is `Bind durable attempts through precompiled tuple codecs`;
+no unfinished implementation or proposed code commit is hidden in the working tree.

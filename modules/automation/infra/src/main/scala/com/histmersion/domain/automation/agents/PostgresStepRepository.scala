@@ -77,21 +77,29 @@ final class PostgresStepRepository extends StepJournal.Repository:
                     (job_id, seq, attempt, name, kind, status, output, model,
                      tokens_in, tokens_out, tokens_cache_read, tokens_cache_write, cost_usd, error,
                      started_at, finished_at, actual_model, would_write, first_call_tokens, turns, prompt_hash)
-                    VALUES (${attempt.run}::text, ${checkpoint.seq}, ${attempt.attempt}, ${checkpoint.name},
-                            ${attempt.kind.wire}, $state, ${checkpoint.output}::jsonb, ${attempt.model},
-                            ${attempt.usage.input}, ${attempt.usage.output}, ${attempt.usage.cacheRead},
-                            ${attempt.usage.cacheWrite}, ${attempt.cost}, $failure::jsonb,
-                            ${attempt.started}, ${attempt.finished}, ${attempt.actualModel},
-                            ${attempt.wouldWrite}::jsonb, ${attempt.firstCallTokens}, ${attempt.turns}, ${attempt.promptHash})
+                    SELECT ${attempt.run}::text,
+                           (${(checkpoint.seq, attempt.attempt, checkpoint.name, attempt.kind.wire)}).*,
+                           $state, ${checkpoint.output}::jsonb, ${attempt.model},
+                           (${(
+          attempt.usage.input,
+          attempt.usage.output,
+          attempt.usage.cacheRead,
+          attempt.usage.cacheWrite
+        )}).*,
+                           ${attempt.cost}, $failure::jsonb,
+                           (${(attempt.started, attempt.finished, attempt.actualModel)}).*,
+                           ${attempt.wouldWrite}::jsonb,
+                           (${(attempt.firstCallTokens, attempt.turns, attempt.promptHash)}).*
                     ON CONFLICT (job_id, seq, attempt) DO NOTHING""".update.written
       _ <- Either.cond(count == 1, (), NonEmptyVector.one(StepJournal.Refused.Concurrent(attempt.run, checkpoint.seq)))
       _ <- attempt.trace.foldLeft[Either[Problems, Unit]](Right(())) { (prior, message) =>
         prior.flatMap { _ =>
           val inserted = sql"""INSERT INTO agent_messages
-                               (job_id, seq, attempt, n, role, content, tool_name, tool_input, tool_result, latency_ms, created_at)
-                               VALUES (${attempt.run}::text, ${checkpoint.seq}, ${attempt.attempt}, ${message.n},
-                                       ${message.role}, ${message.content}, ${message.tool}, ${message.input},
-                                       ${message.result}, ${message.latency}, ${attempt.finished})""".update.written
+                               (job_id, ${TraceRow.columns}, created_at)
+                               SELECT ${attempt.run}::text, (${(checkpoint.seq, attempt.attempt, message.n)}).*,
+                                      (${(message.role, message.content, message.tool)}).*,
+                                      (${(message.input, message.result, message.latency)}).*,
+                                      ${attempt.finished}""".update.written
           Either.cond(
             inserted == 1,
             (),
