@@ -37,11 +37,18 @@ final class PluginBoot(
       )(using Hot.Release.nothing, outbound)
       .map(hot => Live.of(graph, hot))
 
+  def discovered: Guarded.Discovered = guard.discover(loader)
+
   def generation(resolved: Config, previous: PluginSet, rebuild: PluginSet.Rebuild)(using outbound: Http^): PluginSet =
-    val guarded = Guarded(settings.callSeconds.period, clock, ProviderCalled.Journal.none)
+    generation(discovered, resolved, previous, rebuild)
+
+  def generation(found: Guarded.Discovered, resolved: Config, previous: PluginSet, rebuild: PluginSet.Rebuild)(using
+      outbound: Http^
+  ): PluginSet =
+    val guarded = guard
     val host =
       PluginHost(guarded, PluginLog(_, PluginBoot.Logged), outbound, Processes.launching(settings.bounds), names)
-    val set = host.generation(guarded.discover(loader), PluginsConfig.of(resolved, environment), previous, rebuild)
+    val set = host.generation(found, PluginsConfig.of(resolved, environment), previous, rebuild)
     Logger.root.info(s"plugins: ${set.registered.size.toString} registered of ${set.plugins.size.toString} found")
     set.plugins.foreach(entry =>
       entry.status match
@@ -50,6 +57,8 @@ final class PluginBoot(
     )
     set.notes.foreach(note => Logger.root.warn(s"plugins: ${note.toString}"))
     set
+
+  private def guard: Guarded = Guarded(settings.callSeconds.period, clock, ProviderCalled.Journal.none)
 
 object PluginBoot:
   def name: Plan.Name = Plan.Name("plugins")

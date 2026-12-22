@@ -13,7 +13,7 @@ import config.http.HttpConfig
 import config.library.{CandidateSweepConfig, DiscoveryConfig, IngestConfig, LibraryConfig, OcrConfig}
 import config.media.MediaConfig
 import config.ocr.OcrRuntimeConfig
-import config.plugins.{FetchChainConfig, PluginHostConfig}
+import config.plugins.{FetchChainConfig, PluginHostConfig, PluginsConfig}
 import config.research.ResearchConfig
 import config.settings.{AccessConfig, LayeredSettings, Layers, LogConfig, ReferenceConf, ReloadConfig, RolesConfig, Ui}
 import domain.automation.agents.{AgentStateService, PostgresAgentStateRepository, RunTokens}
@@ -209,6 +209,7 @@ import util.jobs.{JobService, PostgresJobRepository}
 import util.log.{JournalFiles, LogInbox, LogService, LogWriter, PostgresLogRepository, Trace, TracedTransactor, Tracing}
 import util.ocr.ConverterSupervisor
 import util.plugins.Grants
+import util.plugins.PluginSet
 import util.plugins.ProviderCalled
 import util.plugins.guard.{GrantedAiRun, Guarded, HeldHomes, HostDownload}
 import util.process.Processes
@@ -335,6 +336,35 @@ object Serving:
         ServerExit.Failed
       case Left(problem) =>
         Logger.root.error(s"the data check could not start: $problem")
+        ServerExit.Failed
+
+  def plugins(context: SystemContext^, bundled: Bundled, report: Root): ServerExit =
+    val written = for
+      (_, _, _, layers) <- layered(
+        reference = bundled.reference,
+        environment = context.environment,
+        userHome = context.userHome
+      )
+      client <- HttpConfig.settings(layers.resolved).left.map(_.toString)
+      pluginHost <- PluginHostConfig.settings(layers.resolved).left.map(_.toString)
+      name <- report.fileName.toRight("the report needs a file name")
+      folder <- Files.mount(Location.Plugins, report.parent).left.map(_.toString)
+      rows = Http.open(client) {
+        val boot =
+          PluginBoot(bundled.loader, pluginHost, context.environment, context.clock, Ids(context.clock, SecureRandom()))
+        val configuration = PluginsConfig.of(layers.resolved, context.environment)
+        val found = boot.discovered
+        val set = boot.generation(found, layers.resolved, PluginSet.empty, PluginSet.Rebuild.Everything)
+        PluginInventory.rows(found, set, info => configuration.grants(info, bundled.loader))
+      }
+      _ <- folder.write(name, Content.utf8(PluginInventory.text(rows))).left.map(_.toString)
+    yield rows.size
+    written match
+      case Right(count) =>
+        Logger.root.info(s"plugin inventory: ${count.toString} lines")
+        ServerExit.Stopped
+      case Left(reason) =>
+        Logger.root.error(s"the plugin inventory could not be written: $reason")
         ServerExit.Failed
 
   private def layered(

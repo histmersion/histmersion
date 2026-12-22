@@ -162,6 +162,14 @@ object Guarded:
   private def ownership(service: Plugin, info: Plugin.Info): Staged.Ownership =
     val provider = service.getClass
     val builtIn = Vector(
+      Plugin.Info.Id("arxiv") -> "com.histmersion.plugins.fetchers.ArxivPlugin",
+      Plugin.Info.Id("archive-org") -> "com.histmersion.plugins.fetchers.ArchiveOrgPlugin",
+      Plugin.Info.Id("pmc") -> "com.histmersion.plugins.fetchers.PmcPlugin",
+      Plugin.Info.Id("oa-openalex") -> "com.histmersion.plugins.fetchers.OpenAlexPlugin",
+      Plugin.Info.Id("oa-unpaywall") -> "com.histmersion.plugins.fetchers.UnpaywallPlugin",
+      Plugin.Info.Id("oa-core") -> "com.histmersion.plugins.fetchers.CorePlugin",
+      Plugin.Info.Id("oa-landing") -> "com.histmersion.plugins.fetchers.LandingPlugin",
+      Plugin.Info.Id("calibre") -> "com.histmersion.plugins.calibre.Calibre$Plugin",
       Plugin.Info.Id("gazetteer-awmc") -> "com.histmersion.plugins.gazetteers.ClassicalWorld",
       Plugin.Info.Id("gazetteer-chronontology") -> "com.histmersion.plugins.gazetteers.NamedPeriods",
       Plugin.Info.Id("gazetteer-cliopatria") -> "com.histmersion.plugins.gazetteers.PolityPolygons",
