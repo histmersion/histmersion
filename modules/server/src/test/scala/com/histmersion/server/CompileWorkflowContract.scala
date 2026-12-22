@@ -139,6 +139,11 @@ trait CompileWorkflowContract extends FunSuite:
         logged.mkString("\n")
       )
       assertEquals(rig.asked.get().map(_._1), Vector("extract", "extract", "draft"))
+      val offered = rig.asked.get().map((kind, request) => kind -> request.tools.map(_.name))
+      assertEquals(
+        offered,
+        Vector("extract" -> Vector.empty, "extract" -> Vector.empty, "draft" -> Vector(ToolName("check_edits")))
+      )
     }
 
   test("the self-check sends a draft with an uncited paragraph back with the reason; the next one waits"):

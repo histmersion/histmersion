@@ -163,6 +163,10 @@ trait ReviewWorkflowContract extends FunSuite:
       )
       assertEquals(rig.asked.get().count(_._1 == "fixer"), 1)
       assertEquals(rig.asked.get().count(_._1 == "recheck"), 1)
+      assert(
+        rig.asked.get().filter(_._1 == "fixer").forall(_._2.tools.map(_.name).contains(ToolName("check_edits"))),
+        rig.asked.get().filter(_._1 == "fixer").map(_._2.tools.map(_.name)).toString
+      )
     }
 
   test("a person's edit while the fixer works keeps their text, warns, and the next pass reviews it whole"):
