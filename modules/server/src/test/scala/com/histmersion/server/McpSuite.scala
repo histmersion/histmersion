@@ -136,6 +136,8 @@ final class McpSuite extends FunSuite:
         "agent_state",
         "put_agent_state",
         "delete_agent_state",
+        "start_run",
+        "run_status",
         "agent_models",
         "set_agent_models",
         "agent_doctor",

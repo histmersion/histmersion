@@ -23,6 +23,8 @@ With `id` it shows one run and all attempts and ordered traces; with two or more
 runs of one pipeline on one target; otherwise it lists newest runs. It prints Markdown, including usage, costs,
 warnings and stored error entries. Refusals set MCP's error flag, and the ordinary MCP result limit applies.
 Pause, resume and cancel are available through the REST and CLI run controls, as in master.
+The MCP catalogue lists `start_run`, then `run_status`, after the agent-state tools and before `agent_models`.
+Both remain listed when execution is disabled; `start_run` then explains that the server does not hold the agents lease.
 
 S9 declares `merge_apply` with its request under `body` and `merge_apply_status` with `job`.
 Apply uses the expected `planHash`, kept `bundle` and planning resolution selections; it requires
