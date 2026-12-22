@@ -17,6 +17,8 @@ object RunWording:
     Problem(Problem.Group("run"), name, Problem.Text.lift.carried(Line.of(text)))
 
   def request(problem: RunControllers.Refused): Problem = problem match
+    case RunControllers.Refused.UnknownStatus(status) =>
+      entry(Problem.Case("UnknownStatus"), s"unknown run status '${status.shown}'")
     case RunControllers.Refused.Unavailable =>
       entry(
         Problem.Case("Unavailable"),

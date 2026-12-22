@@ -12,6 +12,7 @@ programs are admitted, under the server's current agents lease. The caller's aut
 independently of attribution. Unknown keys and negative budgets are refused without admitting a run.
 
 `run_status` requires `research.read`. Its body has `id?`, `compare: []`, `status?`, `pipeline?` and `goal?`.
+The list's `status` accepts comma-separated alternatives and refuses an unknown state.
 With `id` it shows one run and all attempts and ordered traces; with two or more distinct `compare` ids it compares
 runs of one pipeline on one target; otherwise it lists newest runs. It prints Markdown, including usage, costs,
 warnings and stored error entries. Refusals set MCP's error flag, and the ordinary MCP result limit applies.

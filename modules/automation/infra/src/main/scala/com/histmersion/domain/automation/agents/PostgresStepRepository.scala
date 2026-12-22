@@ -1,12 +1,14 @@
 package com.histmersion
 package domain.automation.agents
 
-import domain.automation.agents.stored.{AttemptRow, TraceRow}
+import domain.automation.agents.stored.{AttemptRow, SummaryRow, TraceRow}
 import domain.automation.stored.Failure
 import domain.kernel.database.{ReadTx, WriteTx}
 import domain.kernel.entity.Id
 import domain.kernel.problem.Problems
 import kernel.boundary.db.NewtypeDb.given
+import kernel.boundary.db.TextArrayDb.given
+import kernel.boundary.db.UuidArrayDb.given
 import util.database.{DatabaseProblem, Schema}
 import util.database.Sql.{rows, written}
 import util.jobs.RunJobs
@@ -15,6 +17,15 @@ import util.nonempty.NonEmptyVector
 import com.augustnagro.magnum.sql
 
 final class PostgresStepRepository extends StepJournal.Repository:
+  def summaries(runs: Vector[Id[RunJobs.Row]])(using ReadTx): Either[Problems, Map[Id[RunJobs.Row], StepSummary]] =
+    if runs.isEmpty then Right(Map.empty)
+    else
+      sql"""SELECT ${SummaryRow.columns} FROM agent_steps
+        WHERE job_id = ANY($runs::uuid[]::text[]) GROUP BY job_id ORDER BY job_id COLLATE "C""""
+        .query[SummaryRow.Tuple]
+        .rows
+        .map(_.map(SummaryRow.decoded).toMap)
+
   def attempts(run: Id[RunJobs.Row])(using ReadTx): Either[Problems, Vector[StepAttempt]] =
     for
       steps <- sql"""SELECT ${AttemptRow.columns}
