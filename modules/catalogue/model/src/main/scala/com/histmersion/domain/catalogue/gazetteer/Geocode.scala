@@ -32,7 +32,7 @@ object Geocode:
 
   private def Aside = "\\([^)]*\\)".r
 
-  private[gazetteer] def key(text: String): Key =
+  private[catalogue] def key(text: String): Key =
     val b = StringBuilder(text.length)
     Aside.replaceAllIn(text, " ").foreach { c =>
       if Apostrophes.contains(c) then ()

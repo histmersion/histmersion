@@ -2,7 +2,7 @@ package com.histmersion
 package domain.catalogue.places
 
 import domain.catalogue.events.Event
-import domain.catalogue.gazetteer.GazetteerService
+import domain.catalogue.gazetteer.{GazetteerService, Geocode}
 import domain.catalogue.maptiles.MapTileService
 import domain.kernel.creator.Creator
 import domain.kernel.database.{ReadTx, Transactor, WriteTx}
@@ -362,8 +362,8 @@ object PlaceService:
 
     private def matches(text: String, place: Place, asOf: Option[Year]): Boolean =
       if text.length < 3 then
-        val key = placeKey(text)
-        placeKey(labelOf(place)) == key || namesOf(place.id, asOf).exists(n => placeKey(nameOf(n.name)) == key)
+        val key = Geocode.key(text)
+        Geocode.key(labelOf(place)) == key || namesOf(place.id, asOf).exists(n => Geocode.key(nameOf(n.name)) == key)
       else
         val folded = text.toLowerCase(Locale.ROOT)
         labelOf(place).toLowerCase(Locale.ROOT).contains(folded) ||
@@ -399,6 +399,7 @@ object PlaceService:
             text.exists(t =>
               Place.Label.rawOf(h.summary.label).toLowerCase(Locale.ROOT).startsWith(t.toLowerCase(Locale.ROOT))
             ) == false,
+            Geocode.tierOf(h.summary.importSource),
             -Place.Hit.Findings.rawOf(h.findings),
             Place.Label.rawOf(h.summary.label).length,
             Place.Id.rawOf(h.summary.id)

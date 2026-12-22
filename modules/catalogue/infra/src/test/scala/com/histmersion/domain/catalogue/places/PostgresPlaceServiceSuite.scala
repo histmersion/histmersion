@@ -93,10 +93,29 @@ final class PostgresPlaceServiceSuite extends PlaceServiceContract:
     withService(use, referrers = Referrers(Vector(PostgresPlaceSourceReferrer())))
 
   protected def withService[A](use: PlaceService => A, referrers: Referrers = Referrers.none): A =
+    served(extra = Vector.empty, referrers = referrers)(use)
+
+  protected def withPlaces[A](extra: Vector[Place])(use: PlaceService => A): A =
+    served(extra = extra, referrers = Referrers.none)(use)
+
+  private def added(database: Database, extra: Vector[Place]): Unit =
+    val inserted = database.transactor.write(
+      Right(
+        extra.map { place =>
+          sql"""INSERT INTO places (id, label, kind, import_source, dataset, creator)
+                VALUES (${place.id}, ${place.label}, ${place.kind}, ${place.importSource}, 'local',
+                        '{"kind": "unattributed", "surface": "rest"}')""".update.written
+        }.sum
+      )
+    )
+    assertEquals(inserted, Right(extra.size))
+
+  private def served[A](extra: Vector[Place], referrers: Referrers)(use: PlaceService => A): A =
     TestDatabase.scratch("catalogue_places") { settings =>
       TestDatabase.opened(settings, application) { database =>
         val _ = database.migrate().getOrElse(fail("the migration chain did not apply"))
         seed(database)
+        added(database, extra)
         use(
           PlaceService(
             transactor = database.transactor,

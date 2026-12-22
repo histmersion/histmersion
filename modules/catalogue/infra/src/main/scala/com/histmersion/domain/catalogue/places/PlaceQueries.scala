@@ -1,6 +1,7 @@
 package com.histmersion
 package domain.catalogue.places
 
+import domain.catalogue.gazetteer.{Geocode, PostgresGazetteerRepository}
 import domain.catalogue.places.stored.*
 import domain.kernel.database.ReadTx
 import domain.kernel.problem.Problems
@@ -36,7 +37,7 @@ private[places] object PlaceQueries:
     val pre = text.map(startsWith).getOrElse("%")
     val exact = text
     val long = text.filter(_.length >= 3)
-    val short = text.filter(_.length < 3).map(PlaceService.placeKey)
+    val short = text.filter(_.length < 3).map(Geocode.key)
     val n = asked.limit.map(l => Place.Search.Limit.rawOf(l)).getOrElse(Int.MaxValue).max(1)
     val pm =
       if asked.asOf.exists(a => Ordering[Year].lt(a, modernFrom)) then
@@ -44,9 +45,9 @@ private[places] object PlaceQueries:
       else sql""
     val ranked =
       sql"""WITH ${windowCte(asked.asOf.map(y => (y, y)), modernFrom)}, cand AS MATERIALIZED (
-              SELECT p.id FROM places p WHERE $long::text IS NOT NULL AND p.label ILIKE $cont ESCAPE '\'$pm
+              SELECT p.id FROM places p WHERE $long::text IS NOT NULL AND p.label ILIKE $cont ESCAPE '\\'$pm
               UNION
-              SELECT place_id FROM place_names WHERE $long::text IS NOT NULL AND name ILIKE $cont ESCAPE '\'
+              SELECT place_id FROM place_names WHERE $long::text IS NOT NULL AND name ILIKE $cont ESCAPE '\\'
                 AND (${asked.asOf}::bigint IS NULL OR period @> ${asked.asOf}::bigint)
               UNION
               SELECT p.id FROM places p WHERE $short::text IS NOT NULL AND histmersion_place_key(p.label) = $short::text$pm
@@ -59,8 +60,8 @@ private[places] object PlaceQueries:
             WHERE ($text::text IS NULL OR p.id = ANY(ARRAY(SELECT id FROM cand)))$pm
               AND ${inTimeSql(sql"p", asked.asOf.map(y => (y, y)), None, modernFrom)}
             ORDER BY (lower(p.label) = lower($exact)) DESC,
-                     (p.label ILIKE $pre ESCAPE '\') DESC,
-                     $sourceTierSql,
+                     (p.label ILIKE $pre ESCAPE '\\') DESC,
+                     ${PostgresGazetteerRepository.tierSql(sql"p")},
                      fc.n DESC, length(p.label), p.id
             LIMIT $n"""
         .query[Place.Id]
@@ -77,7 +78,7 @@ private[places] object PlaceQueries:
                 LEFT JOIN LATERAL (
                   SELECT string_agg(DISTINCT n.name, ', ' ORDER BY n.name) AS names,
                          (SELECT m.name FROM place_names m
-                          WHERE m.place_id = p.id AND m.name ILIKE $cont ESCAPE '\'
+                          WHERE m.place_id = p.id AND m.name ILIKE $cont ESCAPE '\\'
                             AND (${asked.asOf}::bigint IS NULL OR m.period @> ${asked.asOf}::bigint)
                           ORDER BY (lower(m.name) = lower($exact)) DESC, length(m.name), m.name
                           LIMIT 1) AS matched

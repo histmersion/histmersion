@@ -13,6 +13,7 @@ import munit.FunSuite
 abstract class PlaceServiceContract extends FunSuite:
   protected def withService[A](use: PlaceService => A, referrers: Referrers = Referrers.none): A
   protected def withSourceReferrer[A](use: PlaceService => A): A
+  protected def withPlaces[A](extra: Vector[Place])(use: PlaceService => A): A
 
   private def referred(problems: Problems): Option[(Place.Id, Place.Label, Set[(String, Int)])] =
     problems.toVector.collectFirst { case r: Place.Problem.Referred =>
@@ -108,6 +109,62 @@ abstract class PlaceServiceContract extends FunSuite:
         places.search(search(text = Some("Zzhill"), asOf = Some(Year(-900L)))).map(_.size),
         Right(0)
       )
+    }
+
+  private def gazetteerPlace(id: String, label: String, importSource: Option[String]): Place =
+    Place(
+      id = Place.Id.lifted(id),
+      label = Place.Label.lifted(label),
+      importSource = importSource.map(s => Place.ImportSource.lifted(s))
+    )
+
+  test(
+    "search ranks equal labels by gazetteer tier: the seed, then LPF, Wikidata, GeoNames, and limit cuts in that order"
+  ):
+    withPlaces(
+      Vector(
+        gazetteerPlace(id = "zz_a1", label = "Zzalex", importSource = Some("geonames")),
+        gazetteerPlace(id = "zz_a2", label = "Zzalex", importSource = Some("wikidata")),
+        gazetteerPlace(id = "zz_a3", label = "Zzalex", importSource = Some("lpf:pleiades")),
+        gazetteerPlace(id = "zz_a4", label = "Zzalex", importSource = None)
+      )
+    ) { places =>
+      given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
+      assertEquals(
+        ids(places.search(search(text = Some("Zzalex")))),
+        Right(Vector("zz_a4", "zz_a3", "zz_a2", "zz_a1").map(Place.Id.lifted))
+      )
+      assertEquals(
+        ids(places.search(search(text = Some("Zzalex"), limit = Some(2)))),
+        Right(Vector("zz_a4", "zz_a3").map(Place.Id.lifted))
+      )
+    }
+
+  test("a short query matches by the gazetteer key, folding Latin diacritics and keeping other scripts' case"):
+    withPlaces(
+      Vector(
+        gazetteerPlace(id = "zz_ur_latin", label = "Ūr", importSource = None),
+        gazetteerPlace(id = "zz_ur_cyrillic", label = "Ур", importSource = None)
+      )
+    ) { places =>
+      given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
+      assertEquals(ids(places.search(search(text = Some("ur")))), Right(Vector(Place.Id.lifted("zz_ur_latin"))))
+      assertEquals(ids(places.search(search(text = Some("Ūr")))), Right(Vector(Place.Id.lifted("zz_ur_latin"))))
+      assertEquals(ids(places.search(search(text = Some("Ур")))), Right(Vector(Place.Id.lifted("zz_ur_cyrillic"))))
+    }
+
+  test("a query's underscore and percent sign match themselves, not any character"):
+    withPlaces(
+      Vector(
+        gazetteerPlace(id = "zz_u1", label = "Zz_a", importSource = None),
+        gazetteerPlace(id = "zz_u2", label = "Zzxa", importSource = None),
+        gazetteerPlace(id = "zz_p1", label = "Zz%b", importSource = None),
+        gazetteerPlace(id = "zz_p2", label = "Zzxb", importSource = None)
+      )
+    ) { places =>
+      given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
+      assertEquals(ids(places.search(search(text = Some("z_a")))), Right(Vector(Place.Id.lifted("zz_u1"))))
+      assertEquals(ids(places.search(search(text = Some("z%b")))), Right(Vector(Place.Id.lifted("zz_p1"))))
     }
 
   test("get returns the entry with its hierarchy, footprints, links and alias resolution; unknown ids are Missing"):

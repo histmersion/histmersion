@@ -41,7 +41,17 @@ final class InMemoryPlaceServiceSuite extends PlaceServiceContract:
       )
     )
 
-  private def seededState(): SharedState[CatalogueState] = {
+  protected def withPlaces[A](extra: Vector[Place])(use: PlaceService => A): A =
+    use(
+      PlaceService.InMemory(
+        seededState(extra),
+        GeometryCodec(),
+        GazetteerService.ToleranceKm(10.0),
+        Referrers.none
+      )
+    )
+
+  private def seededState(extra: Vector[Place] = Vector.empty): SharedState[CatalogueState] = {
     val landGeom = """{"type":"Polygon","coordinates":[[[30,36],[40,36],[40,42],[30,42],[30,36]]]}"""
     val hillGeom = """{"type":"Point","coordinates":[34.6,40]}"""
     val land = place(id = landId, label = "Zzland", kind = "region", geom = landGeom, period = landPeriod)
@@ -58,7 +68,7 @@ final class InMemoryPlaceServiceSuite extends PlaceServiceContract:
             geom = """{"type":"Point","coordinates":[37.21,38.11]}""",
             period = Place.Period(start = Some(Year(-1500L)), end = Some(Year(-1300L)))
           )
-        ),
+        ) ++ extra.map(p => p.id -> p),
         names = Vector(
           Place.Name(
             placeId = landId,

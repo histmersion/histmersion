@@ -41,8 +41,7 @@ final class PostgresGazetteerRepository(exchange: Option[Carried.Site] = None) e
 
   private def placeholderSql(f: Frag): Frag = PostgresGazetteerRepository.placeholderSql(f)
 
-  private def tierSql: Frag =
-    sql"CASE WHEN p.import_source IS NULL THEN 0 WHEN p.import_source LIKE 'lpf:%' THEN 1 WHEN p.import_source = 'wikidata' THEN 2 WHEN p.import_source = 'tgn' THEN 3 WHEN p.import_source = 'geonames' THEN 4 ELSE 5 END"
+  private def tierSql: Frag = PostgresGazetteerRepository.tierSql(sql"p")
 
   private def num(v: Option[Long]): Json = v.fold(Json.Null)(Json.fromLong)
   private def txt(v: Option[String]): Json = v.fold(Json.Null)(Json.fromString)
@@ -1156,6 +1155,9 @@ final class PostgresGazetteerRepository(exchange: Option[Carried.Site] = None) e
     Right(())
 
 object PostgresGazetteerRepository:
+  private[catalogue] def tierSql(alias: Frag): Frag =
+    sql"CASE WHEN $alias.import_source IS NULL THEN 0 WHEN $alias.import_source LIKE 'lpf:%' THEN 1 WHEN $alias.import_source = 'wikidata' THEN 2 WHEN $alias.import_source = 'tgn' THEN 3 WHEN $alias.import_source = 'geonames' THEN 4 ELSE 5 END"
+
   private[catalogue] def importedSql(alias: Frag): Frag =
     sql"coalesce($alias.import_source, '') IN ('wikidata', 'geonames', 'tgn')"
 
