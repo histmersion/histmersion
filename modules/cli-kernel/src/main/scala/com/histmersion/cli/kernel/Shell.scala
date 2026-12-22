@@ -355,6 +355,9 @@ object Shell:
         .filterNot(name => command.parameters.exists(_.name == name))
         .map(name => s"[--${name.spelled}]") ++
         projection.fields.map(field => s"[--${field.option.spelled} <value>]") ++
+        projection.assignments.map(field =>
+          s"[--${field.option.spelled} <${field.key.spelled}>=<${field.value.spelled}>]"
+        ) ++
         projection.baseline.map(name => s"[--${name.spelled} <json>]").toVector ++
         Option.when(projection.baseline.isEmpty)("[--json]").toVector ++
         projection.transfer.map(transfer => s"[--${transfer.output.spelled} <file>]").toVector ++

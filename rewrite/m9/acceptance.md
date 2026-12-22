@@ -3733,3 +3733,14 @@ Automation model/surface compile. ModelPickerSuite passes 9 cases and RunOptions
 including a blocked plan followed by a free model, role-over-global precedence and full-chain preservation.
 No stored JSON shape, migration, oracle or enforcement change was made. Mid-call model-limit continuation
 and original whole-run transcript comparisons remain separate integration work.
+
+### 16.32 Project repeated CLI assignments into typed request lists
+
+Projection declares an assignment option, its list path and its two record field names. Invocation accepts
+repeated occurrences, Fields splits the first equals sign and replaces the baseline list in argument order,
+and help prints the declared key/value syntax. Empty keys, values and missing separators refuse locally.
+The CLI reference records this descriptor behavior.
+
+This step groups Projection, Invocation, Fields, Shell, AssignmentProjectionSuite and the CLI reference.
+Wire-kernel and cli-kernel compile; AssignmentProjectionSuite passes all three cases uncached, including
+baseline replacement and retained equals signs. No workflow replay credit or enforcement change is claimed.
