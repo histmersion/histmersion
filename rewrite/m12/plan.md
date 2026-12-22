@@ -10,9 +10,13 @@
   app as installed, and the candidate on a restored copy of the live data, on its own ports and its own `*_test`
   database. The owner compares them in two browser tabs and may give feedback. That is the whole visual check; there
   is no screenshot or pixel comparison anywhere.
-- **Rollback is a restore of the pre-cut-over backup** (`../migration.md` §2). There is no two-week window in which
-  the old app must be able to read the new schema, so S4's "no migration release" and "V117 only" rules go, and the
-  cut-over may carry V118+.
+- **Fix forward, don't roll back.** If something does not work after the cut-over and no data is lost (the verified
+  pre-cut-over backup and the regular backups stay), the fix is to look at how the current app did it (the old
+  `master` history stays in git, tagged at the cut-over) and correct the new app. A restore of the pre-cut-over
+  backup into the old app remains possible only as a last resort. So there is no rollback window, no rehearsal of a
+  rollback, no requirement that the old app read the new schema, S4's "no migration release" and "V117 only" rules
+  go, and the cut-over may carry V118+. S4 shrinks to keeping the backups and the tag, and fixing what the first
+  days of use find.
 - **Bundles and backups from the current app are imported once;** the new app writes its own formats.
 - **When `next` becomes `master`, its CI becomes the main CI:** `.github/workflows/next.yml` is renamed `ci.yml` and
   replaces master's `ci.yml`; master's `bundle.yml` gives way to next's bundle job; the integrity workflow and the
