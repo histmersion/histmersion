@@ -27,7 +27,7 @@ Required CI means the checks required on `next`, not a successful documentation 
 | **S6** | Models, allowances and plan pools | S6's own share met on `m9-s6e` (§13–§13.4): the verified admission, the concurrent gate, windows, limits, allowances, prices and the chain's choice with their laws; the model settings twins and readers; the gate around one turn with its bound; the caps each call claims (plan models exempt), every client wrapped and the spends read back at start; plan pools, readings, floors, holds, the refusal, single-flight refresh on fake clocks, the pick; the pools read through the runtime plugins (SPI generation 22); the surface, `agent doctor` and `agent probe` on REST, MCP and CLI. Left to later slices: the quota guard `POST /api/agents/quota/claude` (S7, with the run-token route; coordinator's decision 2026-12-20), the whole-run blocks of `ModelChainRunSuite`, `PlanQuotaRunSuite` and `PlanRefreshRunSuite` (S9, §2.1), the oracle credit of `ProbeRetrySuite`'s two S6 blocks (ported as tests; the ledger credits run blocks only through the run replay), native items CI-proved | Q2; chain/price/window/floor/refresh contracts, atomic admission and cache-off proofs |
 | **S7** | Runs, steps and leases | local implementation and direct contracts on `m9-s7`/`m9-s7b` (§14–§14.43); separation checking stays enabled, all 632 final regression cases and the fresh lifecycle proof pass. Durable production brackets, process-stop, supervision/generation/reload/restore, run surfaces, quota route, canonical retries and five causal engine projections are exercised. Acceptance still needs restored-density admission/progress measurements and native/required CI on this head; existing S9-owned whole-pipeline replay credit remains unchanged | Q3/Q5; lifecycle proof, durable replay/dry-run/restore/watchdog/concurrent lease contracts; S5's native smoke: a native server runs one scripted command-line step through the run operation (§12.2); the Codex home's retention pass moves off the step's thread into a supervised background job, so a step's answer is not delayed by the vacuum |
 | **S8** | Approvals | partly met (§15.1): atomic service/twins, owner effects, shared REST/MCP/CLI controller, durable run recovery/cancellation and person-run automatic policy; unattended activation remains disabled | Q7; one claim/effect, blocking decision persistence, crash/race/rollback and lifecycle proof; whole-run parity and restored-density budgets remain unproved |
-| **S9** | Library workflows and goal planning | notYet | Actual source/acquisition/goal writes, verified quotes, dry runs and plan effects |
+| **S9** | Library workflows and goal planning | notYet; tested prerequisites in §16; stopped at the feature-owned stored-derivation policy conflict (§16.6) | Actual source/acquisition/goal writes, verified quotes, dry runs and plan effects |
 | **S10** | Research workflows | notYet | All review/compile/filter/proposal cases, M5 fixer validation and owner rows |
 | **S11** | Managers, hints, holds, retries and cron | notYet | Four contributed kinds; once-only dispatch/evaluation, holds/backoff/cron and proofs |
 | **S12** | Scheduler and focus | notYet | Non-blocking tick, pure dry pass, all capacity/ordering/why/focus/stall cases and budgets |
@@ -3050,7 +3050,7 @@ twins, bringing S8/rebase evidence to **439 cases in 75 suites**. No database su
 
 ## 16. S9: library workflows and goal planning (branch `m9-s9`, 2026-12-22)
 
-Implementation is in progress. This section establishes no workflow or whole-block oracle equivalence.
+Implementation stopped at the policy prerequisite in §16.6. This section establishes no workflow or whole-block oracle equivalence.
 Current master remains `f232071fa7072d3f20034f6d10282f415a25abc8`; its Scala is read as behavior, not copied.
 Frozen answers remain unchanged.
 
@@ -3118,3 +3118,94 @@ All **3 ProposalWritingSuite cases** passed: status and directed-edge fields wit
 plans with work metadata, dropped reasons and the proposed done-definition text; and reading/re-writing the
 retained source-payload shape. No frozen payload or answer was replaced. This establishes codec interoperability,
 not approval execution, goal-plan application or workflow transcript equivalence.
+
+### 16.6 Stop: feature-owned stored JSON derivation needs a policy prerequisite
+
+The requested currency-check checkpoint adapter encountered a design/policy conflict. Stored JSON types belong
+in `domain.<area>.<feature>.stored` ([persistence §4](../design/persistence.md#4-stored-shapes-g91-g68-a3)); features
+remain in their feature packages, without layer buckets ([features §1](../design/features.md#1-package-by-feature)).
+Architecture.scala's generated infra part admits derivation only under `${area.modelRoot}.stored`. Flags.scala
+sets `optInByImport=false`. Neither file was edited.
+
+The final reproduction was `library-infra/compile` with the adapter in the required
+`domain.library.workflows.stored` package. It failed with three instances of this exact macro refusal:
+
+```text
+Derivation of KindlingsJsonValueCodec[com.histmersion.domain.library.workflows.stored.WorkflowCheckpoints.Currency.Target] is enabled only in the following scopes:
+ - com.histmersion.domain.library.stored
+
+Currently you are in the following scope: com.histmersion.domain.library.workflows.stored.WorkflowCheckpoints$.Currency$.Target$.derived$KindlingsJsonValueCodec.
+(library-infra / Compile / compileIncremental) Compilation failed
+```
+
+The same refusal names `Currency.Assessed` and `Currency.Followed`. Moving these new feature shapes to the
+area-wide layer bucket, using a handwritten codec, enabling import opt-in or weakening the flags was not used.
+The owner's brief says to stop when S9 needs a rule change. The changing-rules skill also requires an
+enforcement-only prerequisite landed before dependent code. No enforcement, architecture edge, schema, canary
+or frozen answer changed. No issue, PR or message was published and nothing was pushed.
+
+Recommended prerequisite subject: **Admit JSON derivation in feature-owned stored packages**. The rule should
+admit infra derivation inside the declared area's feature-owned stored package, while continuing to refuse
+derivation on model companions, outside stored packages and in another area's packages. The precise policy API
+and integrity/canary evidence belong to that separate prerequisite; no proposed implementation was slipped into
+this lane. The owner must decide that policy before this lane resumes.
+
+Already completed, signed steps after the five rebased S8 commits:
+
+| commit | subject | files owned by the step |
+|---|---|---|
+| `4afad9943b` | Regenerate S8 references after rebasing onto current S7 | five `docs/user-guide/reference/` pages; server test `ReferencePages.scala` and `ReferencePagesSuite.scala`; this ledger |
+| `777fc2e173` | Read workflow facts before atomic checkpoint publication | automation-model `RunSteps.scala` and `RunStepsSuite.scala`; ADR 0100 and ADR index; this ledger |
+| `8904f57992` | Preserve automatic enrichment admission decisions | library-model `workflows/AutoEnrich.scala` and `AutoEnrichSuite.scala`; this ledger |
+| `8a180ad093` | Separate assessment reads from owner publication | library-model `acquisition/Assessment.scala` and `Discovery.scala`; library-surface `DiscoveryWording.scala`; library-infra assessment contract and both twin suites; this ledger |
+| `ae224fae78` | Publish workflow observations with fenced checkpoints | automation-model `RunSteps.scala` and `RunStepsSuite.scala`; this ledger |
+| `8b375b6a6f` | Write workflow proposals through the owned codec port | automation-model `ApprovalService.scala`; automation-infra `StoredProposals.scala` and `ProposalWritingSuite.scala`; this ledger |
+
+The unfinished sources were preserved as four ignored local patches under `target/m9-s9-blocked/`, then removed
+from active sources for verification of the committed head. A durable copy is in the shared lane notes directory
+`m9-s9-blocked-8b375b6a6f`. All four pass `git apply --check` together against that head. The local README maps each
+file and names the untested parts; these drafts are not acceptance evidence:
+
+| proposed subject | draft files | remaining work before a coherent commit |
+|---|---|---|
+| Add the currency-check workflow contribution | library-model `workflows/CurrencyCheck.scala` and `CurrencyCheckSuite.scala`; library-infra `workflows/stored/WorkflowCheckpoints.scala` | derivation prerequisite; actual owner adapters and registration; retained checkpoint and shared two-twin workflow contracts; replays, options/configuration and reference pages. The model compiled, but the four rule tests have not passed |
+| Claim workflow acquisition items by DOI | library-model `acquisition/Worklist.scala` and `WorklistService.scala`; library-infra `PostgresWorklistRepository.scala` and `WorklistServiceContract.scala` | the three new shared cases never ran because infra compilation failed first. Fix the memory lock order, refuse a DOI absent from the acquisition text, and test outer rollback and independent competing Postgres services before committing |
+
+S9 remains incomplete: none of the four production workflows, plan application/effects, run options, registered
+auto-enrichment hook or required workflow replays is established by this lane. Manager-dependent replays remain
+with the later registration named in the plan; Q5 unattended activation remains disabled as in S8.
+
+### 16.7 Final verification of the committed checkpoint
+
+After the drafts were removed, the final uncached selections passed **443 cases in 70 suites**, with zero
+failures, errors or skips, confirmed from their XML reports:
+
+| selection | cases | suites |
+|---|---:|---:|
+| automation-model/testOnly * | 185 | 31 |
+| automation-infra/testOnly * | 63 | 11 |
+| InMemoryAssessmentServiceSuite, PostgresAssessmentServiceSuite | 12 | 2 |
+| DiscoveryReplaySuite and the ten S8 step/toolbox/MCP/contract/catalogue/error/JVM-self-check/log suites | 144 | 11 |
+| util-settings-config SettingsContractSuite | 9 | 1 |
+| library-model AutoEnrichSuite | 4 | 1 |
+| architecture/testOnly * | 26 | 13 |
+
+Together with §15.2, this completes every original **606-case, 98-suite S8 regression selection** on the rebase.
+ReferencePagesSuite adds ten separate cases. The S9 prerequisites add cases to those inherited suites and the
+owner/codec/policy suites named above; none supplies whole-workflow replay credit.
+
+The first final server compilation crashed with
+`dotty.tools.dotc.core.CyclicReference: Cyclic reference involving trait EndpointSecurityInputsOps`.
+Cleaning only server's generated outputs and retrying, without a source or compiler-setting change, passed
+all 144 selected server cases. The first settings selection used the nonexistent project `config` and stopped
+with `Not a valid command: config`; the corrected `util-settings-config` selection passed all nine cases before
+the policy and architecture suites ran. These failed invocations are not counted as successful tests.
+
+The full format check, including the negative syntax canary, passes. ImportConventions checks all **72 changed
+Scala files** against `m9-s7b-new` and requires no changes. Gitleaks reports no leaks in the eleven implementation
+and rebased commits; the final ledger-only commit is also checked before committing. All eleven commit objects
+contain PGP signatures; the local trust-database verification limitation remains the one recorded in §15.2.
+
+The pinned JDK was used, PostgreSQL suites used the guarded test cluster, and no local native build ran; the
+native self-check suite above ran on the JVM. The frozen-answer tree, SQL migrations and protected enforcement
+paths are unchanged from `m9-s7b-new`. This ledger is the sole tracked change in the final evidence commit.
