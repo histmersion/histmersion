@@ -2393,3 +2393,31 @@ Files for this coherent commit: automation-model Admissions, ReservingClient, Sp
 suites; server RunBudgetClients, Composition and StepJournalContract; REST/CLI references, ADR 0093/index and this
 ledger. In-process database replacement still needs admission-ledger invalidation and recovery before calls resume.
 Pipeline version checks, engine-owned replays and restored-density/native evidence remain open.
+
+### 14.36 S7 admission recovery after database replacement (branch `m9-s7b`, 2026-12-22)
+
+Maintenance invalidates model admission within its quiesced restore boundary and rebuilds global history through
+the replacement database's supplied transactor before supervision resumes. Included run-cap markers, old history
+and reservations are cleared, and subsequent run execution recovers that database's attempts even when its run id
+collides with the old one. Reservation numbers keep advancing, so a stale handle cannot identify a new reservation.
+Configuration or history-read failure leaves the ledger closed with NotRecovered. Ordinary configuration and
+run-cap recovery cannot reopen it; client issuance, including plan clients, and standings fail closed. ADR 0094
+records these Q2/Q3 boundaries.
+
+The real process/backup/restore contract now warms old global and run history, holds a reservation and restores
+the colliding-id queue. It verifies replacement history, a fresh reservation unaffected by the old handle and
+the existing process-stop, ownership and stale-queue guarantees. A second database case refuses settings/history
+failures and reopens only after a successful read. Model laws check closed admission, preserved handle identity
+and refusal of both metered and plan clients and standings.
+
+Local uncached checks: AdmissionsLawSuite 12, SpendingLawSuite 10, step twins 46 each, real RunRestoreSuite 2,
+production RunModelsSuite 2, RunSupervisionReloadSuite 3, quota-publication twins 3 each and architecture 26 across
+13 suites: all 153 cases passed, with no database skips. The full format check, rejecting format canary and import
+audit of eight Scala files passed. The first new restore-fixture compile required named daily/monthly budget
+arguments; those were corrected before the successful checks. No schema, snapshot, enforcement rule or native
+build changed.
+
+Files for this coherent commit: automation-model Admissions, ReservingClients and both model law suites;
+automation-surface ModelWording; server ModelSpending, Composition and RunRestoreSuite; REST reference, ADR
+0094/index and this ledger. Pipeline version checks, engine-owned replays, trace retention and
+restored-density/native evidence remain open.

@@ -1042,6 +1042,7 @@ final class Composition(
     ,
     new Maintenance.Recovery:
       def invalidate()(using quiet: Writes.Quiet): Vector[Problems] =
+        modelSpending.foreach(_ => admissions.invalidate())
         storageCache.invalidate()
         Vector(runner.restored(), refinement.restored(), basemapRunner.restored(), rechecking.restored())
           .flatMap(_.left.toOption)
@@ -1076,7 +1077,8 @@ final class Composition(
           Job.Kind("media-covers"),
           Job.Kind("merge-apply")
         ) ++ recoveredKinds.map(_.kind)
-        origins ++ kinds.distinct.flatMap(kind => restored.interrupted(kind).left.toOption)
+        val spending = modelSpending.toVector.flatMap(_.restored(admissions, transactor).left.toOption)
+        origins ++ spending ++ kinds.distinct.flatMap(kind => restored.interrupted(kind).left.toOption)
     ,
     runSupervisor
   )
