@@ -9,5 +9,13 @@
     "budgetPaths": ["modules/web/test/points-budget.mjs"],
     "budgets": { "hoverPanelMs": 100, "density": "restored live copy, all point layers enabled" },
     "replay": "notYet: awaits the S2 runner"
+  },
+  "S11": {
+    "scenarios": [],
+    "viewports": ["390x844", "820x1180"],
+    "tests": ["modules/web/test/layout.test.mjs"],
+    "budgetPaths": ["modules/web/test/layout-budget.mjs"],
+    "budgets": { "gestureMs": 100, "density": "restored live copy, all point layers enabled, at 390x844" },
+    "replay": "notYet: S11 owns no frozen scenario of its own; the phone and tablet steps of every scenario replay with the slice that owns it and are compared in S12"
   }
 }
