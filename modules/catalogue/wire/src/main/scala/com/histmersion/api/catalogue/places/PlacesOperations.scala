@@ -452,7 +452,7 @@ object PlacesOperations extends Catalogue[PlacesOperations], Rendered[PlacesOper
         summary = Operation.Summary(
           "give a place a new id; the old one stays an alias and every reference is rewritten"
         ),
-        surfaces = writable,
+        surfaces = Surfaces.All,
         exchange = Exchange.post(
           Input.pair(
             Input.capture(path[Place.Id]("id")).at("api", "places").followedBy("rename"),

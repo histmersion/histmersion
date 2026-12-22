@@ -702,10 +702,7 @@ object ArticleOperations extends Catalogue[ArticleOperations], Rendered[ArticleO
       Operation(
         id = Operation.Id("rename_article"),
         summary = Operation.Summary("give an article a new slug; the old one stays its alias"),
-        surfaces = Surfaces.Only(
-          NonEmptyVector.of(Surface.Rest, Surface.Cli),
-          Rationale("renaming compiled knowledge is the person's decision; master offered agents no tool for it")
-        ),
+        surfaces = Surfaces.All,
         exchange = Exchange.post(
           Input.pair(
             Input

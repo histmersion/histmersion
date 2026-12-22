@@ -31,6 +31,13 @@ object Wording:
         WireProblem.Case("WrongItem"),
         Line.of(s"queue item id '${item.shown}' is ${state.shown}; this needs ${wanted.shown}")
       )
+    case Ingest.Problem.NoCorpus =>
+      entry(
+        WireProblem.Case("NoCorpus"),
+        Line.of("the server has no corpus folder: set histmersion.corpus.dir (HISTMERSION_CORPUS_DIR), or send base64")
+      )
+    case Ingest.Problem.OutsideCorpus =>
+      entry(WireProblem.Case("OutsideCorpus"), Line.of("the path is not a file inside the server's corpus folder"))
 
   def original(problem: Originals.Problem): WireProblem = problem match
     case Originals.Problem.Missing(citekey) =>
@@ -52,10 +59,13 @@ object Wording:
       entry(WireProblem.Case("Malformed"), Line.of(s"the upload's ${word(field)} cannot be read"))
     case Controllers.Problem.Repeated =>
       entry(WireProblem.Case("Repeated"), Line.of("an upload part was supplied more than once"))
+    case Controllers.Problem.Ambiguous =>
+      entry(WireProblem.Case("Ambiguous"), Line.of("give either path or base64, not both"))
 
   private def word(field: Controllers.Problem.Field): String = field match
     case Controllers.Problem.Field.Citekey     => "citekey"
     case Controllers.Problem.Field.File        => "file"
+    case Controllers.Problem.Field.Base64      => "base64"
     case Controllers.Problem.Field.Force       => "force"
     case Controllers.Problem.Field.AcquireItem => "acquireItem"
 

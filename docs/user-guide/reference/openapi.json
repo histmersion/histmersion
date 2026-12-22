@@ -9190,6 +9190,34 @@
         "title": "Local",
         "type": "object"
       },
+      "Local1": {
+        "properties": {
+          "acquireItem": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "base64": {
+            "type": "string"
+          },
+          "citekey": {
+            "type": "string"
+          },
+          "filename": {
+            "type": "string"
+          },
+          "force": {
+            "type": "boolean"
+          },
+          "path": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "citekey"
+        ],
+        "title": "Local",
+        "type": "object"
+      },
       "LocationPrecision": {
         "enum": [
           "stated",
@@ -26812,6 +26840,53 @@
               }
             },
             "description": "Invalid value for: query parameter force, Invalid value for: query parameter acquireItem, Invalid value"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
+    "/api/ingest/local": {
+      "post": {
+        "operationId": "postApiIngestLocal",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Local1"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Accepted"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Invalid value for: body"
           },
           "default": {
             "content": {

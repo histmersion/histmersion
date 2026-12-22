@@ -229,7 +229,7 @@ object GoalOperations extends Catalogue[GoalOperations], Rendered[GoalOperations
           "give a goal a new slug — sub-goals, links and schedules follow; the old slug stays an alias: every " +
             "read and write that names it goes to the goal under its new slug"
         ),
-        surfaces = writable(Rationale("master renames a goal over MCP only through its generic rename_label tool")),
+        surfaces = Surfaces.All,
         exchange = Exchange.post(
           Input.pair(slug.at("api", "goals").followedBy("rename"), Input.body(Operation.json[Goal.Rename])),
           Output.body(Operation.json[Goal.Renamed])

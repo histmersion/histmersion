@@ -65,11 +65,24 @@ object Ingest:
     case Duplicate(sha256: Source.Sha256, holder: Citekey)
     case MissingItem(item: Item)
     case WrongItem(item: Item, state: State, wanted: State)
+    case NoCorpus
+    case OutsideCorpus
 
     def outcome: Outcome = this match
-      case Empty | NoOriginal(_) | TooLarge(_, _) => Outcome.Usage
-      case Duplicate(_, _) | WrongItem(_, _, _)   => Outcome.Conflict
-      case MissingItem(_)                         => Outcome.NotFound
+      case Empty | NoOriginal(_) | TooLarge(_, _) | OutsideCorpus => Outcome.Usage
+      case Duplicate(_, _) | WrongItem(_, _, _)                   => Outcome.Conflict
+      case MissingItem(_)                                         => Outcome.NotFound
+      case NoCorpus                                               => Outcome.Unavailable
+
+  trait Corpus extends SharedCapability:
+    def read(path: Corpus.Path): Either[Problems, Upload]
+
+  object Corpus:
+    type Path = Path.T
+    object Path extends Newtype[String, Pure]
+
+    def none: Corpus = new Corpus:
+      def read(path: Path): Either[Problems, Upload] = Left(NonEmptyVector.one(Problem.NoCorpus))
 
   trait Queue extends SharedCapability:
     def enqueue(asked: Ingest, upload: Upload, creator: Creator)(using Granted.LibraryWrite): Either[Problems, Job]

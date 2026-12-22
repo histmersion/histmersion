@@ -195,7 +195,7 @@ import domain.library.data.LibraryFigures
 import domain.library.findings.FindingService
 import domain.library.formatting.{FormatControllers, MarkdownParser}
 import domain.library.ingest.{Controllers as IngestControllers, Handlers as IngestHandlers, Ingest, Originals, Upload}
-import domain.library.ingest.{IngestJobKinds, Worker}
+import domain.library.ingest.{CorpusDocuments, IngestJobKinds, Worker}
 import domain.library.notes.{NoteFiles, NoteImportService, NotePublication, SourceMirror, SourceNote}
 import domain.library.page.SourcePages
 import domain.library.query.QueryService
@@ -1188,7 +1188,8 @@ final class Composition(
     NoteSeed(files, NoteFiles(files, sourceNotes, figureMeasure, assetLimit), noteImports, sources)
   lazy val notePublication: NotePublication = NotePublication(noteImports, figureMeasure, assetLimit)
   lazy val writingControllers: WritingControllers = DI.wire[WritingControllers]
-  lazy val ingestControllers: IngestControllers = IngestControllers(sources, originals, ingestQueue)
+  lazy val ingestControllers: IngestControllers =
+    IngestControllers(sources, originals, ingestQueue, CorpusDocuments(corpus, uploadLimit))
   lazy val ingestHandlers: IngestHandlers = DI.wire[IngestHandlers]
   lazy val libraryHandlers: LibraryHandlers =
     LibraryHandlers(libraryControllers, writingControllers, formatting, authorizer, pictureViews.sources)
@@ -1459,6 +1460,7 @@ final class Composition(
       registry.tools[AgentOperations](AgentOperations, Tool.Rendering.of(AgentOperations)) ++
       registry.tools[ModelOperations](ModelOperations, Tool.Rendering.of(ModelOperations)) ++
       registry.tools[LibraryOperations](LibraryOperations, Tool.Rendering.of(LibraryOperations)) ++
+      registry.tools[IngestOperations](IngestOperations, Tool.Rendering.of(IngestOperations)) ++
       registry.tools[SearchOperations](SearchOperations, Tool.Rendering.of(SearchOperations)) ++
       registry.tools[QueryOperations](QueryOperations, Tool.Rendering.of(QueryOperations)) ++
       registry.tools[PictureOperations](PictureOperations, Tool.Rendering.of(PictureOperations)) ++

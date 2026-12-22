@@ -379,7 +379,7 @@ object EventsOperations extends Catalogue[EventsOperations], Rendered[EventsOper
         summary = Operation.Summary(
           "give an event a new id; the old one stays an alias and every reference is rewritten"
         ),
-        surfaces = writable,
+        surfaces = Surfaces.All,
         exchange = Exchange.post(
           Input.pair(
             Input.capture(path[Event.Id]("id")).at("api", "events").followedBy("rename"),
@@ -458,7 +458,7 @@ object EventsOperations extends Catalogue[EventsOperations], Rendered[EventsOper
     Surfaces.Only(
       NonEmptyVector.of(Surface.Rest, Surface.Cli),
       Rationale(
-        "the event put, rename, delete and the jobs need catalogue.write — master had no MCP tool for them; patch_event is one"
+        "the event put, delete and the jobs need catalogue.write — master had no MCP tool for them; patch_event and event_rename are"
       )
     )
 
