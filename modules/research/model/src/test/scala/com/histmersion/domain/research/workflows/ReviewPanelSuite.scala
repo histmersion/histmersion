@@ -459,3 +459,34 @@ final class ReviewPanelSuite extends FunSuite:
       pass.findings.map(found => (found.id, found.evidence)),
       Vector(Ledger.Finding.Id("R1") -> Vector(held))
     )
+
+  test("#1840: a rules report kept with fewer verified spot-checks than required warns on the run"):
+    def rules(spots: Vector[ReviewArticle.SpotCheck]) = ReviewArticle.Report(
+      reviewer = Ledger.Reviewer.Rules,
+      verdict = ReviewArticle.Verdict.Pass,
+      findings = Vector.empty,
+      explainBack = None,
+      emptySlots = Vector.empty,
+      proposals = Vector.empty,
+      checks = Vector.empty,
+      spotChecks = spots,
+      notMaterial = Vector.empty
+    )
+    val spot = ReviewArticle.SpotCheck(
+      citekey = Citekey("zq2019_tin"),
+      claim = ReviewArticle.SpotCheck.Claim("reached the Aegean by sea"),
+      verdict = ReviewArticle.SpotCheck.Verdict("attributable"),
+      recordQuote = Ledger.Evidence.Quote("carried tin"),
+      ratio = Ledger.Evidence.Ratio(1.0),
+      tool = ReviewArticle.SpotCheck.Tool("get_source")
+    )
+    val one = ReviewPanel.Spots(ReviewPanel.Count(1), Vector(Citekey("zq2019_tin")))
+    assertEquals(
+      ReviewPanel.unverified(Vector(rules(Vector.empty)), one),
+      Some(
+        ReviewArticle.Line("rules: unverified — spot-checks: 0 of the 1 required were verified on different sources")
+      )
+    )
+    assertEquals(ReviewPanel.unverified(Vector(rules(Vector(spot))), one), None)
+    assertEquals(ReviewPanel.unverified(Vector(rules(Vector.empty)), noSpots), None)
+    assertEquals(ReviewPanel.unverified(Vector.empty, one), None)

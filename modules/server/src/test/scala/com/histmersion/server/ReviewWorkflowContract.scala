@@ -228,6 +228,27 @@ trait ReviewWorkflowContract extends FunSuite:
       )
     }
 
+  test("#1840: on the last attempt a rules answer without verified spot-checks is kept, with a warning on the run"):
+    withWorld { world =>
+      seed(world)
+      val rig = Rig(
+        world,
+        Scripted(rules = Vector(pass), cold = Vector(read), skeptic = Vector(skepticPass)),
+        Final.Never,
+        spotChecks = ReviewPanel.Count(1)
+      )
+      val (run, result) = rig.started(Fixing.Off)
+      assertEquals(result.state, RunState.Done)
+      assertEquals(rig.asked.get().count(_._1 == "rules"), 2)
+      val warnings = value(world.storage.runs.found(run.row.id)).row.observed.warnings.map(_.shown)
+      assert(
+        warnings.contains(
+          "rules: unverified — spot-checks: 0 of the 1 required were verified on different sources"
+        ),
+        warnings.mkString("\n")
+      )
+    }
+
   test("a master review run stopped after merge-1 continues from proposals-1 with no model call"):
     withWorld { world =>
       seed(world)
@@ -465,7 +486,12 @@ object ReviewWorkflowContract:
       recheck: Vector[String] = Vector.empty
   )
 
-  final class Rig(world: ResearchWorkflowContract.World, scripted: Scripted, last: Final) extends SharedCapability:
+  final class Rig(
+      world: ResearchWorkflowContract.World,
+      scripted: Scripted,
+      last: Final,
+      spotChecks: ReviewPanel.Count = ReviewPanel.Count(0)
+  ) extends SharedCapability:
     val asked: SharedState[Vector[(String, ModelTurn.Request)]] = SharedState(Vector.empty)
     private val authorizer = Authorizer(new Authorizer.Policy:
       def permits(principal: Principal): Set[Grant.Name] =
@@ -485,7 +511,7 @@ object ReviewWorkflowContract:
         fixerTurnsPerFinding = ReviewPanel.Count(1),
         fixerTurnsCap = ReviewPanel.Count(8),
         recheckTurns = ReviewPanel.Count(3),
-        spotChecks = ReviewPanel.Count(0),
+        spotChecks = spotChecks,
         ledgerClosedLines = ReviewPanel.Count(60),
         finalPanel = last match
           case Final.Never => ReviewArticle.FinalPanel.Never

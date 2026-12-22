@@ -10,6 +10,7 @@ import domain.research.articles.review.Ledger
 import kernel.Newtype
 import kernel.boundary.text.Show.shown
 import operations.registry.ToolInput
+import util.jobs.RunJobs
 import util.nonempty.NonEmptyVector
 import util.runtime.Live
 
@@ -136,6 +137,11 @@ final class ReviewPanelist(
           )
         )
       )
+      _ <- ReviewPanel
+        .unverified(reports, spots)
+        .fold[Either[RunSteps.Halt, Unit]](Right(()))(line =>
+          steps.observations.warning(RunJobs.Warning.lift.carried(line)).left.map(RunSteps.Halt.Fail(_))
+        )
     yield reports
 
   def recheck(

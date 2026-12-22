@@ -123,6 +123,13 @@ object ReviewPanel:
   def spotsRequired(least: Count, inCorpus: Vector[Citekey]): Count =
     Words.count(max(0, min(Count.number(least), inCorpus.distinct.size)))
 
+  def unverified(reports: Vector[ReviewArticle.Report], spots: Spots): Option[ReviewArticle.Line] =
+    reports
+      .find(_.reviewer == Ledger.Reviewer.Rules)
+      .map(_.spotChecks.map(_.citekey).distinct.size)
+      .filter(_ < Count.number(spots.required))
+      .map(sources => Words.unverified(sources = sources, required = Count.number(spots.required)))
+
   def rules(
       answer: Rules,
       round: RunSteps.Round,
@@ -1357,6 +1364,10 @@ object ReviewPanel:
       s"check only the findings you were asked about: ${asked.map(raw(_)).mkString(", ")}"
     private[ReviewPanel] def checkMissing(id: Ledger.Finding.Id): Reason =
       Reason.lift.carried(carry(s"${raw(id)}: give a check of it"))
+    private[ReviewPanel] def unverified(sources: Int, required: Int): ReviewArticle.Line =
+      ReviewArticle.Line.lift.carried(
+        carry(s"rules: unverified — spot-checks: $sources of the $required required were verified on different sources")
+      )
     private[ReviewPanel] def spotsShort(sources: Int, required: Int): Reason =
       Reason.lift.carried(
         carry(
