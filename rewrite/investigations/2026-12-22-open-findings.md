@@ -90,6 +90,11 @@ latency budget; §70 does not list the place search among the missed budgets.
 6. Re-run §70's restored-density cross-read for `/api/places?q=` afterwards; any remaining difference should be
    ordering among complete ties only (there are none: `p.id` closes the order).
 
+Status (branch `place-search-fix`, commit `4c5747218a`): 1–5 done. The tier lives in
+`PostgresGazetteerRepository.tierSql(alias)`; `Geocode.key` is `private[catalogue]` so places can key with it;
+`PlaceKeyParitySuite` already holds the apostrophe (`Rus'`) row. The three contract cases failed before the fix (tier
+and short key on both twins, the escape on PostgreSQL) and pass after. 6 is not run.
+
 ## 2. "A shared transaction belongs to its opening thread" in the catalogue apply
 
 **Record.** M8 §62, "Still open" (`acceptance.md:3976-3978`): one full server run failed `CatalogueReplaySuite`'s
@@ -165,6 +170,86 @@ fixed on `next`; the ledger and ADR 0073 were not updated.**
    pointing at persistence.md §2.1), M8 §62 "Still open" → explained by `2b53fa1744`, and the re-audit's two "to
    triage" lines. Optionally report the `ScopedValue` miscompilation upstream to GraalVM with the standalone program the
    commit describes (it is not in the repository).
+
+Status (branch `place-search-fix`): 2 and 4 are done (`domain.kernel.database.SharedScope`, marked by
+`Ambient.binding`, refused by `util.runtime.Scope` for `fork`, `every` and `retrying`; the contract case runs on both
+twins in `SharedTransactionScopeSuite`, beside `SharedScopeSuite`, `AmbientSuite` and `RuntimeSuite` cases; ADR 0073,
+persistence.md §2.1 and M8 §62 updated; the re-audit's `milestone-status.md` is not on `next`). 1 is an enforcement
+change and lands as its own pull request, below. 3 is unchanged (`oracle-inventory.tsv` lists the suite at line 2041).
+
+### Proposed enforcement change (its own pull request into `next`)
+
+Not made on the fix branch: it touches `modules/enforcement-rules/` and `modules/enforcement-canaries/`, which change
+only in an enforcement-only pull request (AGENTS.md, "Where the rules live"). It adds a rule and loosens none, so both
+integrity jobs pass.
+
+Checked first: no source in `modules/`, `project/` or `tools/` names `ScopedValue` or `InheritableThreadLocal` today.
+Ox's `ForkLocal` in the pinned Ox (1.1.2, `project/enforcement/Versions.scala`) is built on its own `ForkLocalMap`, not
+on `ScopedValue` (`javap -c` of `ox/ForkLocal.class` in `core_3-1.1.2.jar`), and `ox.` is already E-THREAD outside
+`util.runtime`, so it needs no entry.
+
+1. `modules/enforcement-rules/src/main/scala/com/histmersion/enforcement/rules/Rule.scala`, a new case after `Thread`:
+
+   ```scala
+   case Carrier extends Rule("E-CARRIER", "rewrite/design/persistence.md §2.1")
+   ```
+
+2. `modules/enforcement-rules/src/main/scala/com/histmersion/enforcement/rules/Ban.scala`, a new entry in `Ban.all`
+   after the `Rule.Thread` one. A `Ban` has no test-source exemption, so it holds in main and test code alike; neither
+   needs either class:
+
+   ```scala
+   Ban(
+     Rule.Carrier,
+     List("java.lang.ScopedValue", "java.lang.InheritableThreadLocal"),
+     List("java.lang.ScopedValue.", "java.lang.InheritableThreadLocal."),
+     "carries a binding into other threads: a shared transaction is carried by util.database.Ambient's ThreadLocal, which no fork inherits (ADR 0073)",
+     nowhere,
+     entryPointsExempt = false
+   )
+   ```
+
+   `InheritableThreadLocal` is in it because the argument that the thread check can no longer fire on a correct
+   program rests on the binding never being inherited; the ban makes that a compiled fact rather than an observation.
+
+3. Canaries, one directory per part as `CanarySuite` requires ("every rule has a canary and every canary names a
+   rule"; each must fail with E-CARRIER only):
+
+   - `modules/enforcement-canaries/canaries/compile/E-CARRIER/util-database-model/Carrier.scala`
+
+     ```scala
+     package com.histmersion.util.database.canary
+
+     final class Carrier:
+       def bound(): Boolean = ScopedValue.newInstance[String]().isBound
+     ```
+
+   - `modules/enforcement-canaries/canaries/compile/E-CARRIER/util-database-model/lambda/Carrier.scala`
+
+     ```scala
+     package com.histmersion.util.database.canary
+
+     final class Carrier:
+       def bound(names: List[String]): List[Boolean] = names.map(_ => ScopedValue.newInstance[String]().isBound)
+     ```
+
+   - `modules/enforcement-canaries/canaries/compile/E-CARRIER/util-runtime-model/Inherited.scala` (the one area
+     E-THREAD exempts is not exempt here; it needs no lambda case, the lambda canary above covers the rule)
+
+     ```scala
+     package com.histmersion.util.runtime.canary
+
+     final class Inherited:
+       def slot(): InheritableThreadLocal[String] = new InheritableThreadLocal[String]()
+     ```
+
+4. `rewrite/enforcement.md`: E-CARRIER joins the list of typed rules covered inside written lambdas (§3, after
+   E-THREAD), and the table of §5.6 gains the row
+
+   `| A shared transaction's binding never crosses threads | ADR 0073 | M-RULES E-CARRIER (java.lang.ScopedValue, java.lang.InheritableThreadLocal, main and test) | compile | — |`
+
+Proof for the pull request: `enforcement-rules/testOnly *`, `enforcement-canaries/testOnly *` (the three canaries fail
+with E-CARRIER only), and a forced compile of every part, which shows nothing names either class.
 
 ## Owner decisions
 
