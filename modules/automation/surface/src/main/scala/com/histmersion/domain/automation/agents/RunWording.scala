@@ -67,6 +67,8 @@ object RunWording:
       )
     case RunSteps.Refused.Invalid(name, why) =>
       entry(Problem.Case("Invalid"), s"step '${name.shown}' exhausted its validation retries: ${why.shown}")
+    case RunSteps.Refused.Unsettled(name) =>
+      entry(Problem.Case("Unsettled"), s"step '${name.shown}' did not settle within its model handoff limit")
 
   def fault(problem: RunFault): Problem =
     entry(Problem.Case("Unexpected"), s"an unexpected run failure was logged as ${problem.id.shown}")

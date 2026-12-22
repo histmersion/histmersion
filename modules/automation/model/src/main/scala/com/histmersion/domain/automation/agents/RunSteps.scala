@@ -255,6 +255,11 @@ final class RunSteps(
 
   def modelWithRound[C^, A](name: Checkpoint.Name, codec: Codec[A], retries: StepState.MaxRetries)(
       call: ((Feedback, Round) -> Either[Halt, Answered[A]])^{C}
+  ): Either[Halt, A] =
+    modelWithFallback(name, codec, retries)((feedback, round) => call(feedback, round).map(ModelAnswer.Judged(_)))
+
+  def modelWithFallback[C^, A](name: Checkpoint.Name, codec: Codec[A], retries: StepState.MaxRetries)(
+      call: ((Feedback, Round) -> Either[Halt, ModelAnswer[A]])^{C}
   ): Either[Halt, A] = modelAt(sequence.getAndUpdate(Checkpoint.Seq.after), name, codec, retries)(call)
 
   def codeBranch[A](name: Checkpoint.Name, codec: Codec[A])(body: Writes -> Either[Problems, A]): Branch[A] =
@@ -264,7 +269,8 @@ final class RunSteps(
   def modelBranch[C^, A](name: Checkpoint.Name, codec: Codec[A], retries: StepState.MaxRetries)(
       call: (Feedback -> Either[Halt, Answered[A]])^{C}
   ): Branch[A]^{C} = new Branch[A]:
-    def at(seq: Checkpoint.Seq): Either[Halt, A] = modelAt(seq, name, codec, retries)((feedback, _) => call(feedback))
+    def at(seq: Checkpoint.Seq): Either[Halt, A] =
+      modelAt(seq, name, codec, retries)((feedback, _) => call(feedback).map(ModelAnswer.Judged(_)))
 
   def parallel[C^, A](steps: Vector[Branch[A]^{C}]): Either[Halt, Vector[A]] =
     val numbered = reserved(steps.size)
@@ -502,7 +508,7 @@ final class RunSteps(
       codec: Codec[A],
       retries: StepState.MaxRetries
   )(
-      call: ((Feedback, Round) -> Either[Halt, Answered[A]])^{C}
+      call: ((Feedback, Round) -> Either[Halt, ModelAnswer[A]])^{C}
   ): Either[Halt, A] =
     control.entered(seq, RunJobs.Stamp.now(clock))
     replayed(seq, name, codec).flatMap {
@@ -511,10 +517,8 @@ final class RunSteps(
         journal.attempts(run.row.id).left.map(Halt.Fail(_)).flatMap { attempts =>
           val previous = attempts.filter(_.checkpoint.seq == seq).lastOption
           val feedback = previous.flatMap(_.error).fold(Feedback.empty)(Feedback.lift.carried(_))
-          previous match
-            case Some(last) if !StepState.Attempt.retries(last.attempt, retries) =>
-              Left(Halt.Fail(NonEmptyVector.one(Refused.Invalid(name, feedback))))
-            case Some(_) | None => iterate(seq, name, codec, retries, feedback)(call)
+          val recorded = previous.fold(StepState.Attempt.none)(_.attempt)
+          iterate(seq, name, codec, retries, feedback, recorded = recorded, judged = recorded)(call)
         }
     }
 
@@ -523,60 +527,79 @@ final class RunSteps(
       name: Checkpoint.Name,
       codec: Codec[A],
       retries: StepState.MaxRetries,
-      feedback: Feedback
-  )(call: ((Feedback, Round) -> Either[Halt, Answered[A]])^{C}): Either[Halt, A] =
+      feedback: Feedback,
+      recorded: StepState.Attempt,
+      judged: StepState.Attempt
+  )(call: ((Feedback, Round) -> Either[Halt, ModelAnswer[A]])^{C}): Either[Halt, A] =
     val started = RunJobs.Stamp.now(clock)
     val checked = leases.fenced(lease)(admitted.flatMap(_ => next(seq))).left.map(Halt.Fail(_))
     val result = checked.flatMap { attempt =>
-      call(feedback, Round.of(attempt, retries)).flatMap { observed =>
-        val failure = observed.validation.left.toOption
-        val output =
-          observed.validation.fold(_ => observed.rejectedOutput.getOrElse(Checkpoint.Output("null")), codec.write)
-        runs
-          .publishing(lease, run.row.id) { _ =>
-            continuing.flatMap { _ =>
-              val warnings = observed.validation.toOption.toVector.flatMap(codec.warnings)
-              warnings
-                .foldLeft[Either[Problems, Unit]](Right(()))((before, warning) =>
-                  before.flatMap(_ => observations.warning(warning))
-                )
-                .flatMap(_ =>
-                  journal.record(
-                    lease,
-                    record(
-                      seq,
-                      name,
-                      attempt,
-                      StepAttempt.Kind.Model,
-                      output,
-                      state = if failure.isDefined then StepState.Failed else StepState.Done,
-                      started = started,
-                      error = failure.map(StepAttempt.Error.lift.carried(_)),
-                      writes = None,
-                      observed = Some(observed.details),
-                      errorEntries = observed.halt.flatMap {
-                        case Halt.Pause(problems) => Some(errors.entries(problems))
-                        case Halt.Fail(problems)  => Some(errors.entries(problems))
-                        case Halt.Cancel          => None
-                        case Halt.Wait(_)         => None
-                      }
+      Either
+        .cond(
+          StepState.Attempt.modelCallAllowed(attempt = attempt, recorded = recorded, retries),
+          (),
+          Halt.Fail(NonEmptyVector.one(Refused.Unsettled(name)))
+        )
+        .flatMap(_ => call(feedback, Round.of(StepState.Attempt.next(judged), retries)))
+        .flatMap { returned =>
+          val observed: Answered[A] = returned match
+            case ModelAnswer.Judged(answer)             => answer
+            case ModelAnswer.Limited(details, problems) =>
+              Answered(Left(Feedback.lift.carried(errors.failed(problems))), details)
+          val failure = observed.validation.left.toOption
+          val output =
+            observed.validation.fold(_ => observed.rejectedOutput.getOrElse(Checkpoint.Output("null")), codec.write)
+          runs
+            .publishing(lease, run.row.id) { _ =>
+              continuing.flatMap { _ =>
+                val warnings = observed.validation.toOption.toVector.flatMap(codec.warnings)
+                warnings
+                  .foldLeft[Either[Problems, Unit]](Right(()))((before, warning) =>
+                    before.flatMap(_ => observations.warning(warning))
+                  )
+                  .flatMap(_ =>
+                    journal.record(
+                      lease,
+                      record(
+                        seq,
+                        name,
+                        attempt,
+                        StepAttempt.Kind.Model,
+                        output,
+                        state = if failure.isDefined then StepState.Failed else StepState.Done,
+                        started = started,
+                        error = failure.map(StepAttempt.Error.lift.carried(_)),
+                        writes = None,
+                        observed = Some(observed.details),
+                        errorEntries = returned match
+                          case ModelAnswer.Limited(_, problems) => Some(errors.entries(problems))
+                          case ModelAnswer.Judged(_)            =>
+                            observed.halt.flatMap {
+                              case Halt.Pause(problems) => Some(errors.entries(problems))
+                              case Halt.Fail(problems)  => Some(errors.entries(problems))
+                              case Halt.Cancel          => None
+                              case Halt.Wait(_)         => None
+                            }
+                      )
                     )
                   )
-                )
+              }
             }
-          }
-          .left
-          .map(Halt.Fail(_))
-          .map(_ => (attempt, observed))
-      }
+            .left
+            .map(Halt.Fail(_))
+            .map(_ => returned)
+        }
     }
     result match
-      case Left(halt)                                     => Left(halt)
-      case Right((_, Answered(_, _, Some(halt), _)))      => Left(halt)
-      case Right((_, Answered(Right(value), _, None, _))) => Right(value)
-      case Right((attempt, Answered(Left(why), _, None, _))) if StepState.Attempt.retries(attempt, retries) =>
-        iterate(seq, name, codec, retries, why)(call)
-      case Right((_, Answered(Left(why), _, None, _))) =>
+      case Left(halt)                       => Left(halt)
+      case Right(ModelAnswer.Limited(_, _)) =>
+        iterate(seq, name, codec, retries, feedback, recorded = recorded, judged = judged)(call)
+      case Right(ModelAnswer.Judged(Answered(_, _, Some(halt), _)))      => Left(halt)
+      case Right(ModelAnswer.Judged(Answered(Right(value), _, None, _))) => Right(value)
+      case Right(ModelAnswer.Judged(Answered(Left(why), _, None, _)))
+          if StepState.Attempt.retries(StepState.Attempt.next(judged), retries) =>
+        iterate(seq, name, codec, retries, why, recorded = recorded, judged = StepState.Attempt.next(judged))(call)
+      case Right(ModelAnswer.Judged(Answered(Left(why), _, None, _))) =>
         Left(Halt.Fail(NonEmptyVector.one(Refused.Invalid(name, why))))
 
   private def record(
@@ -688,6 +711,10 @@ object RunSteps:
       rejectedOutput: Option[Checkpoint.Output] = None
   )
 
+  enum ModelAnswer[A]:
+    case Judged(answer: Answered[A])
+    case Limited(details: Details, problems: Problems)
+
   final class Writes private[agents] (
       dry: RunJobs.Dry,
       lease: Lease,
@@ -709,6 +736,7 @@ object RunSteps:
     case CheckpointUnread(seq: Checkpoint.Seq, name: Checkpoint.Name, why: Checkpoint.Output)
     case ContinuationInvalid(seq: Checkpoint.Seq, name: Checkpoint.Name)
     case Invalid(name: Checkpoint.Name, why: Feedback)
+    case Unsettled(name: Checkpoint.Name)
 
     def outcome: Outcome = Outcome.Fault
 
