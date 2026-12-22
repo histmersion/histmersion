@@ -109,6 +109,44 @@ final class EventsControllersSuite extends FunSuite:
     .modify(_.wikidata)
     .setTo(Some(Event.Wikidata("Q1")))
 
+  test("list passes the asked window, kind and paging to the service"):
+    val dated = Vector(
+      event(Event.Id("a"))
+        .modify(_.timeSpan)
+        .setTo(Event.TimeSpan(notBefore = Some(Year(-1300L)), notAfter = Some(Year(-1290L)))),
+      event(Event.Id("b"))
+        .modify(_.timeSpan)
+        .setTo(Event.TimeSpan(notBefore = Some(Year(-1000L)), notAfter = Some(Year(-990L))))
+        .modify(_.kind)
+        .setTo(Event.Kind("battle"))
+    )
+    val state = SharedState(CatalogueState(events = dated.map(record => record.id -> record).toMap))
+    def input(
+        from: Option[WireYear] = None,
+        to: Option[WireYear] = None,
+        kind: Option[EventsOperations.Kind] = None,
+        limit: Option[EventsOperations.Limit] = None,
+        offset: Option[EventsOperations.Offset] = None
+    ): EventsOperations.ListInput =
+      (None, Vector.empty, Vector.empty, from, to, limit, offset, None, None, kind, None, None, None, None, None)
+    given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
+    def listed(asked: EventsOperations.ListInput) = controllers(state).list(asked).map(_.events.map(_.id))
+    assertEquals(
+      listed(input(from = Some(WireYear(-1400L)), to = Some(WireYear(-1200L)))),
+      Right(Vector(WireEvent.Id("a")))
+    )
+    assertEquals(listed(input(to = Some(WireYear(-1350L)))), Right(Vector.empty))
+    assertEquals(listed(input(from = Some(WireYear(-1100L)))), Right(Vector(WireEvent.Id("b"))))
+    assertEquals(listed(input(kind = Some(EventsOperations.Kind("battle")))), Right(Vector(WireEvent.Id("b"))))
+    assertEquals(
+      listed(input(limit = Some(EventsOperations.Limit(1)))),
+      Right(Vector(WireEvent.Id("a")))
+    )
+    assertEquals(
+      listed(input(limit = Some(EventsOperations.Limit(1)), offset = Some(EventsOperations.Offset(1)))),
+      Right(Vector(WireEvent.Id("b")))
+    )
+
   test("leads preserve the requested page size and offset"):
     val records = Vector(event(Event.Id("a")), event(Event.Id("b")), event(Event.Id("c")))
     val state = SharedState(CatalogueState(events = records.map(record => record.id -> record).toMap))
