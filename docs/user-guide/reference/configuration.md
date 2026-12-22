@@ -5,6 +5,11 @@
     master. Next requires an explicit `histmersion.db.url`; it has no default. Read the running
     server's `config get` for effective values and the settings file for explicit choices.
 
+`histmersion.agents.trace.keep-messages-days` (30, `HISTMERSION_AGENTS_KEEP_MESSAGES_DAYS`) deletes older trace
+messages at reconciliation and after runs. A nonpositive value keeps all messages. Pruning runs at most once per
+`histmersion.agents.trace.prune-every-minutes` (60, with a minimum effective interval of one minute).
+Both settings apply after reload. Attempts, checkpoint outputs, errors and spending remain stored.
+
 On `next`, `histmersion.acquire.candidates.stored-authors` (8) and
 `histmersion.acquire.candidates.abstract-chars` (2000) bound the authors and abstract characters
 retained for each newly discovered candidate. Override them with

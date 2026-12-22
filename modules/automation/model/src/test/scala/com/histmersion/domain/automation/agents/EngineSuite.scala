@@ -79,7 +79,7 @@ final class EngineSuite extends FunSuite:
         IdSource.counting(clock.instant()),
         documents
       )
-    val journal = StepJournal.InMemory(memory.cell(Vector.empty), runs, failures = failureDocuments)
+    val journal = StepJournal.InMemory(memory.cell(Vector.empty), runs, failures = failureDocuments, leases = leases)
     val calls = memory.cell(0)
     val workflows = new Engine.Workflows:
       def pipelines: Set[RunJobs.Pipeline] = Set(RunJobs.Pipeline("scripted"))
@@ -124,7 +124,7 @@ final class EngineSuite extends FunSuite:
         IdSource.counting(clock.instant()),
         documents
       )
-    val journal = StepJournal.InMemory(memory.cell(Vector.empty), runs, failures = failureDocuments)
+    val journal = StepJournal.InMemory(memory.cell(Vector.empty), runs, failures = failureDocuments, leases = leases)
     val workflows = new Engine.Workflows:
       def pipelines: Set[RunJobs.Pipeline] = Set(RunJobs.Pipeline("scripted"))
       def run(record: RunService.Record, steps: RunSteps): Either[RunSteps.Halt, Unit] =

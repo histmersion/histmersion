@@ -1,11 +1,12 @@
 package com.histmersion
 package config.automation
 
-import domain.automation.agents.{Engine, Lease as RunLease, RunSupervisor}
+import domain.automation.agents.{Engine, Lease as RunLease, RunRetention, RunSupervisor}
 import kernel.Newtype
 import kernel.boundary.config.NewtypeConfig.given
 
 import hearth.kindlings.sconfigderivation.{ConfigDecodingError, ConfigReader}
+import io.github.iltotore.iron.constraint.any.Pure
 import io.github.iltotore.iron.constraint.numeric.Greater
 import org.ekrich.config.Config
 
@@ -14,10 +15,23 @@ import java.time.Duration
 final case class RunSupervisorConfig(
     enabled: Boolean,
     maxConcurrentRuns: Engine.Width,
-    lease: RunSupervisorConfig.Lease
+    lease: RunSupervisorConfig.Lease,
+    trace: RunSupervisorConfig.Trace
 ) derives ConfigReader
 
 object RunSupervisorConfig:
+  type Days = Days.T
+  object Days extends Newtype[Int, Pure]:
+    private[RunSupervisorConfig] def duration(days: Days): Option[Duration] =
+      Option.when(unwrap(days) > 0)(Duration.ofDays(unwrap(days).toLong))
+
+  type Minutes = Minutes.T
+  object Minutes extends Newtype[Int, Pure]:
+    private[RunSupervisorConfig] def duration(minutes: Minutes): Duration =
+      Duration.ofMinutes(unwrap(minutes).max(1).toLong)
+
+  final case class Trace(keepMessagesDays: Days, pruneEveryMinutes: Minutes) derives ConfigReader
+
   type Seconds = Seconds.T
   object Seconds extends Newtype[Long, Greater[0]]:
     private[RunSupervisorConfig] def duration(seconds: Seconds): Duration = Duration.ofSeconds(unwrap(seconds))
@@ -39,7 +53,10 @@ object RunSupervisorConfig:
           RunLease.Ttl.of(Seconds.duration(lease.ttlSeconds)),
           RunLease.Keeper.Grace.of(Seconds.duration(lease.stopGraceSeconds)),
           Seconds.duration(lease.renewEverySeconds),
-          agents.maxConcurrentRuns
+          agents.maxConcurrentRuns,
+          Days
+            .duration(agents.trace.keepMessagesDays)
+            .map(keep => RunRetention(keep = keep, every = Minutes.duration(agents.trace.pruneEveryMinutes)))
         ),
         ConfigDecodingError.CannotConvert(
           Nil,

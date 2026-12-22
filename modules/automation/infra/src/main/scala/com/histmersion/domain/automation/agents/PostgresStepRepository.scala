@@ -18,6 +18,9 @@ import util.nonempty.NonEmptyVector
 import com.augustnagro.magnum.sql
 
 final class PostgresStepRepository extends StepJournal.Repository:
+  def prune(before: RunJobs.Stamp)(using WriteTx): Either[Problems, StepJournal.Pruned] =
+    Right(StepJournal.Pruned.counted(sql"DELETE FROM agent_messages WHERE created_at < $before".update.written))
+
   def spending(run: Id[RunJobs.Row])(using ReadTx): Either[Problems, Vector[Spending.Step]] =
     sql"""SELECT ${SpendRow.columns} FROM agent_steps WHERE job_id = $run::text AND kind = 'llm'
       ORDER BY seq, attempt"""

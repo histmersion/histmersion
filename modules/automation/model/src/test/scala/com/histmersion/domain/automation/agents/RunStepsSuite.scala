@@ -64,7 +64,7 @@ final class RunStepsSuite extends FunSuite:
       )
     )
     val run = value(runs.transition(lease, queued.row.id, expected = RunState.Queued, to = RunState.Running))
-    val journal = StepJournal.InMemory(memory.cell(Vector.empty), runs, failures = failureDocuments)
+    val journal = StepJournal.InMemory(memory.cell(Vector.empty), runs, failures = failureDocuments, leases = leases)
     def steps: RunSteps =
       RunSteps(run, lease, runs, journal, leases, clock, memory.cell(Checkpoint.Seq.first), errors = errors)
     def attempts: Vector[StepAttempt] = value(journal.attempts(run.row.id))

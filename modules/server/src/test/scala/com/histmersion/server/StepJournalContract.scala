@@ -3,10 +3,13 @@ package server
 
 import domain.automation.agents.{
   Checkpoint,
+  Engine,
   Lease,
   LeaseService,
+  RunRetention,
   RunService,
   RunState,
+  RunSteps,
   StepAttempt,
   StepJournal,
   StepState,
@@ -33,12 +36,14 @@ import domain.automation.models.{
 }
 import domain.kernel.creator.Creator
 import domain.kernel.problem.Problems
+import util.database.SharedMemory
 import util.jobs.RunJobs
-import util.runtime.Scope
+import util.runtime.{Live, Scope}
 
 import hearth.kindlings.optics.syntax.*
 import munit.FunSuite
 
+import java.time.Duration
 import java.util.concurrent.atomic.AtomicInteger
 
 abstract class StepJournalContract extends FunSuite:
@@ -100,6 +105,93 @@ abstract class StepJournalContract extends FunSuite:
       assertEquals(journal.attempts(run.row.id), Right(Vector(record)))
       assert(journal.record(lease, record).isLeft)
       assertEquals(journal.attempts(run.row.id), Right(Vector(record)))
+    }
+
+  test("trace retention deletes only messages strictly before its cutoff and preserves every checkpoint"):
+    withJournal { (runs, leases, journal, clock) =>
+      val (lease, run) = started(runs, leases)
+      val old = attempt(run, clock)
+      val _ = value(journal.record(lease, old))
+      clock.advance(1L)
+      val cutoff = RunJobs.Stamp.now(clock)
+      val atCutoff = attempt(run, clock).modify(_.checkpoint.seq).setTo(Checkpoint.Seq(2))
+      val _ = value(journal.record(lease, atCutoff))
+      clock.advance(1L)
+      val recent = attempt(run, clock).modify(_.checkpoint.seq).setTo(Checkpoint.Seq(3))
+      val _ = value(journal.record(lease, recent))
+      val summaries = value(journal.summaries(Vector(run.row.id)))
+      assertEquals(journal.prune(lease, cutoff), Right(StepJournal.Pruned(1)))
+      assertEquals(
+        journal.attempts(run.row.id),
+        Right(Vector(old.modify(_.trace).setTo(Vector.empty), atCutoff, recent))
+      )
+      assertEquals(journal.summaries(Vector(run.row.id)), Right(summaries))
+      assertEquals(journal.prune(lease, cutoff), Right(StepJournal.Pruned(0)))
+    }
+
+  test("a stale holder cannot prune traces after takeover"):
+    withJournal { (runs, leases, journal, clock) =>
+      val (lease, run) = started(runs, leases)
+      val record = attempt(run, clock)
+      val _ = value(journal.record(lease, record))
+      val replacement = value(leases.takeOver(Lease.Name.agents, Lease.Owner("trace:2"), Lease.Ttl(300L)))
+      val cutoff = RunJobs.Stamp.after(RunJobs.Stamp.now(clock), Duration.ofSeconds(1L))
+      assert(journal.prune(lease, cutoff).isLeft)
+      assertEquals(journal.attempts(run.row.id), Right(Vector(record)))
+      assertEquals(journal.prune(replacement, cutoff), Right(StepJournal.Pruned(1)))
+      assertEquals(journal.attempts(run.row.id), Right(Vector(record.modify(_.trace).setTo(Vector.empty))))
+    }
+
+  test("the engine prunes on reconciliation and after runs with a live policy and an injected-clock interval"):
+    withJournal { (runs, leases, journal, clock) =>
+      val (lease, oldRun) = started(runs, leases)
+      val old = attempt(oldRun, clock)
+      val _ = value(journal.record(lease, old))
+      val _ = value(runs.transition(lease, oldRun.row.id, expected = RunState.Running, to = RunState.Done))
+      val current = value(leases.takeOver(Lease.Name.agents, Lease.Owner("trace:engine"), Lease.Ttl(3000000L)))
+      clock.advance(86401L)
+      val policy = SharedMemory().cell(Option(RunRetention(keep = Duration.ofDays(1), every = Duration.ofHours(1))))
+      val live = new Live[Option[RunRetention]]:
+        def current: Option[RunRetention] = policy.get()
+      val workflows = new Engine.Workflows:
+        def pipelines: Set[RunJobs.Pipeline] = Set(RunJobs.Pipeline("scripted"))
+        def run(record: RunService.Record, steps: RunSteps): Either[RunSteps.Halt, Unit] = Right(())
+      val engine = Engine(
+        runs,
+        journal,
+        leases,
+        workflows,
+        clock,
+        SharedMemory(),
+        RunErrors(ServerAnswers(), RunServiceContract.ids(clock)),
+        RunSupervisorFixture.watchdog,
+        live
+      )
+      val _ = value(engine.reconcile(current))
+      assertEquals(journal.attempts(oldRun.row.id), Right(Vector(old.modify(_.trace).setTo(Vector.empty))))
+      val request = RunService.Request(
+        RunJobs.Pipeline("scripted"),
+        RunJobs.Target("trace"),
+        RunJobs.Document("{}"),
+        RunJobs.Dry.No
+      )
+      val queued = value(runs.start(current, request))
+      val running = value(runs.transition(current, queued.row.id, expected = RunState.Queued, to = RunState.Running))
+      val recent = attempt(running, clock)
+      val _ = value(journal.record(current, recent))
+      val _ = value(runs.transition(current, running.row.id, expected = RunState.Running, to = RunState.Done))
+      policy.set(Some(RunRetention(keep = Duration.ofSeconds(1), every = Duration.ofHours(1))))
+      def runOne(): Unit =
+        val next = value(engine.start(current, request))
+        assertEquals(value(engine.execute(current, next.row.id)).state, RunState.Done)
+      clock.advance(2L)
+      runOne()
+      assertEquals(journal.attempts(running.row.id), Right(Vector(recent)))
+      clock.advance(3600L)
+      runOne()
+      assertEquals(journal.attempts(running.row.id), Right(Vector(recent.modify(_.trace).setTo(Vector.empty))))
+      assertEquals(value(runs.found(oldRun.row.id)).state, RunState.Done)
+      assertEquals(value(runs.found(running.row.id)).state, RunState.Done)
     }
 
   test("run spending reads every model attempt in checkpoint order with its configured model and excludes code"):
