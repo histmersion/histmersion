@@ -2,7 +2,6 @@ package com.histmersion
 package domain.automation.agents
 
 import domain.automation.models.{
-  Answer,
   Billing,
   Message,
   ModelClients,
@@ -102,17 +101,10 @@ final class RunModels[C^](
                 halt = observed.failure
                   .map(RunSteps.Halt.Pause(_))
                   .orElse(
-                    Option.when(result.finish == ToolLoop.Finish.TokenLimit)(
-                      RunSteps.Halt.Pause(
-                        NonEmptyVector.one(
-                          ToolLoop.Problem.Undecoded(
-                            Answer.Decoding.NotSchema,
-                            Some(ToolLoop.Finish.TokenLimit),
-                            None
-                          )
-                        )
-                      )
-                    )
+                    result.finish match
+                      case ToolLoop.Finish.TokenLimit | ToolLoop.Finish.Forced(_) =>
+                        result.answer.left.toOption.map(problem => RunSteps.Halt.Pause(NonEmptyVector.one(problem)))
+                      case ToolLoop.Finish.Answered | ToolLoop.Finish.IterationLimit => None
                   ),
                 rejectedOutput = Option.when(checked.isLeft)(result.answer.toOption.map(codec.write)).flatten
               )

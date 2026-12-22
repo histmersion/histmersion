@@ -272,8 +272,8 @@ final class ToolLoopSuite extends FunSuite:
     val client = Stepped(
       ModelStep.Ran(
         Vector.empty,
-        answer = None,
-        said = None,
+        answer = Some(Message.Text("{}")),
+        said = Some(Message.Text("{}")),
         ModelStep.Finish.Failed(reason),
         ToolLoop.Iteration(1),
         Vector.empty,
