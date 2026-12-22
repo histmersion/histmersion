@@ -8,10 +8,12 @@ import cli.kernel.{Fields, FileAccess, Invocation}
 import domain.automation.agents.{
   Checkpoint,
   Lease,
+  OutputComparison,
   RunControllers,
   RunHandlers,
   RunRead,
   RunState,
+  RunSteps,
   RunSupervisor,
   Scratch,
   StepAttempt,
@@ -24,6 +26,7 @@ import domain.kernel.entity.Id
 import domain.kernel.paging.Paging
 import domain.kernel.principal.Principal
 import domain.kernel.problem.Problems
+import kernel.Newtype
 import kernel.boundary.config.NewtypeConfig.given
 import kernel.boundary.text.Show.shown
 import operations.registry.{Mcp, Tool}
@@ -34,6 +37,7 @@ import util.settings.Access
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString}
 import hearth.kindlings.optics.syntax.*
 import hearth.kindlings.sconfigderivation.ConfigReader
+import io.github.iltotore.iron.constraint.any.Pure
 import org.ekrich.config.ConfigFactory
 import sttp.client4.{basicRequest, DefaultSyncBackend, UriContext}
 import sttp.tapir.server.netty.sync.NettySyncServer
@@ -300,7 +304,8 @@ abstract class RunSurfaceContract extends RunControlContract:
         defaults,
         Live.fixed(Scratch.Limits(Scratch.Digits(1000), Scratch.Bytes(10000))),
         reading,
-        clock
+        clock,
+        Vector(RunSurfaceContract.StepsCounted)
       )
       val first = value(runs.start(lease, RunSupervisorFixture.request(RunJobs.Target("same"))))
       val running = value(runs.transition(lease, first.row.id, expected = RunState.Queued, to = RunState.Running))
@@ -406,7 +411,28 @@ abstract class RunSurfaceContract extends RunControlContract:
       assertEquals(value(controller.state(firstId)), detail.run)
       val second = value(runs.start(lease, RunSupervisorFixture.request(RunJobs.Target("same"))))
       val secondId = RunInfo.Id.lift.carried(second.row.id)
-      assertEquals(value(controller.compare(Vector(secondId, firstId))).runs.map(_.run.id), Vector(secondId, firstId))
+      val compared = value(controller.compare(Vector(secondId, firstId)))
+      assertEquals(compared.runs.map(_.run.id), Vector(secondId, firstId))
+      assertEquals(
+        compared.outputs,
+        Some(
+          RunInfo.Compared(
+            Vector(
+              RunInfo.Compared
+                .Row(
+                  RunInfo.Compared.Label("model"),
+                  Vector(RunInfo.Compared.Cell("—"), RunInfo.Compared.Cell("{\"answer\": 1}"))
+                )
+            ),
+            Vector(RunInfo.Compared.Section(RunInfo.Compared.Label("steps"), Vector(RunInfo.Compared.Cell("2 run(s)"))))
+          )
+        )
+      )
+      assert(RunInfo.status(compared).shown.contains("| model | — | {\"answer\": 1} |"))
+      assertEquals(
+        value(controller.status(RunInfo.StatusQuery(Some(firstId), Vector.empty, None, None, None, None))).outputs,
+        None
+      )
       assert(controller.compare(Vector(firstId, firstId)).isLeft)
       val other = value(runs.start(lease, RunSupervisorFixture.request(RunJobs.Target("other"))))
       assert(controller.compare(Vector(firstId, RunInfo.Id.lift.carried(other.row.id))).isLeft)
@@ -501,3 +527,34 @@ abstract class RunSurfaceContract extends RunControlContract:
         finally backend.close()
       }
     }
+
+object RunSurfaceContract:
+  private object Shown extends Newtype[String, Pure]:
+    def counted(runs: Int): T = carry(s"$runs run(s)")
+
+  private object Raw extends RunSteps.Codec[Shown.T]:
+    def read(output: Checkpoint.Output): Either[RunSteps.Feedback, Shown.T] = Right(Shown.lift.carried(output))
+    def write(value: Shown.T): Checkpoint.Output = Checkpoint.Output.lift.carried(value)
+
+  object StepsCounted extends OutputComparison:
+    def pipeline: RunJobs.Pipeline = RunJobs.Pipeline("scripted")
+    def compare(runs: Vector[OutputComparison.Run]): OutputComparison.Compared =
+      OutputComparison.Compared(
+        runs
+          .flatMap(_.names)
+          .distinct
+          .map(name =>
+            OutputComparison.Row(
+              OutputComparison.Label.lift.carried(name),
+              runs.map(run =>
+                run.output(name, Raw).fold(OutputComparison.Cell("—"))(OutputComparison.Cell.lift.carried(_))
+              )
+            )
+          ),
+        Vector(
+          OutputComparison.Section(
+            OutputComparison.Label("steps"),
+            Vector(OutputComparison.Cell.lift.carried(Shown.counted(runs.size)))
+          )
+        )
+      )
