@@ -16,7 +16,18 @@ final class Admissions private (ledger: AtomicReference[Admissions.Ledger]):
   import Admissions.*
 
   def reserve(claims: Vector[Claim], now: Spend.At): Either[Problems, Reservation] =
-    changed(ledger => ledger.reserving(claims, now))
+    changed(ledger =>
+      ledger.ready match
+        case Left(problems) => (ledger, Left(problems))
+        case Right(_)       => ledger.reserving(claims, now)
+    )
+
+  def ready: Either[Problems, Unit] = ledger.get().ready
+
+  def invalidate(): Unit = changed(ledger => (ledger.invalidated, ()))
+
+  def replace(caps: Vector[Cap], history: Vector[Entry]): Unit =
+    changed(ledger => (ledger.replaced(caps, history), ()))
 
   def settle(reservation: Reservation, actual: Map[Cap.Key, Units], now: Spend.At): Settled =
     changed(ledger => ledger.settling(reservation, actual, now))
@@ -108,12 +119,17 @@ object Admissions:
     case Unknown
 
   enum Problem extends KernelProblem derives CanEqual:
+    case NotRecovered
     case Unbounded(cap: Cap.Key)
     case Refused(cap: Cap.Key, measure: Measure, bound: Units, available: Units)
 
     def outcome: Outcome = this match
       case Unbounded(_)        => Outcome.Refused
       case Refused(_, _, _, _) => Outcome.Unavailable
+      case NotRecovered        => Outcome.Unavailable
+
+  private[models] enum Phase:
+    case Ready, Recovering
 
   final private[models] case class Ledger(
       caps: Map[Cap.Key, Cap],
@@ -121,8 +137,19 @@ object Admissions:
       reserved: Map[Cap.Key, Units],
       open: Map[Reservation.Id, Reservation],
       next: Reservation.Id,
-      included: Set[Cap.Key]
+      included: Set[Cap.Key],
+      phase: Phase
   ):
+    def ready: Either[Problems, Unit] = phase match
+      case Phase.Ready      => Right(())
+      case Phase.Recovering => Left(NonEmptyVector.one(Problem.NotRecovered))
+
+    def invalidated: Ledger =
+      Ledger(Map.empty, Vector.empty, Map.empty, Map.empty, next, Set.empty, Phase.Recovering)
+
+    def replaced(latest: Vector[Cap], previous: Vector[Entry]): Ledger =
+      Ledger(latest.map(cap => cap.key -> cap).toMap, previous, Map.empty, Map.empty, next, Set.empty, Phase.Ready)
+
     def tally(cap: Cap, now: Spend.At, holding: Map[Cap.Key, Units]): Tally =
       Tally(
         cap = Units.count(cap.limit),
@@ -159,10 +186,10 @@ object Admissions:
 
     def configured(latest: Vector[Cap]): Ledger =
       val kept = caps.filter((key, _) => included.contains(key))
-      Ledger(kept ++ latest.map(cap => cap.key -> cap), history, reserved, open, next, included)
+      Ledger(kept ++ latest.map(cap => cap.key -> cap), history, reserved, open, next, included, phase)
 
     def including(more: Vector[Cap]): Ledger =
-      Ledger(caps ++ more.map(cap => cap.key -> cap), history, reserved, open, next, included ++ more.map(_.key))
+      Ledger(caps ++ more.map(cap => cap.key -> cap), history, reserved, open, next, included ++ more.map(_.key), phase)
 
     def recovered(more: Vector[Cap], previous: Vector[Entry]): Ledger =
       val keys = more.map(_.key).toSet
@@ -173,11 +200,20 @@ object Admissions:
         reserved,
         open,
         next,
-        included ++ keys
+        included ++ keys,
+        phase
       )
 
     def excluding(keys: Set[Cap.Key]): Ledger =
-      Ledger(caps -- keys, history.filterNot(entry => keys.contains(entry.cap)), reserved, open, next, included -- keys)
+      Ledger(
+        caps -- keys,
+        history.filterNot(entry => keys.contains(entry.cap)),
+        reserved,
+        open,
+        next,
+        included -- keys,
+        phase
+      )
 
     def reserving(claims: Vector[Claim], now: Spend.At): (Ledger, Either[Problems, Reservation]) =
       val applicable = Claim.merged(claims).filter(claim => caps.contains(claim.cap))
@@ -208,7 +244,7 @@ object Admissions:
             sum.updated(claim.cap, Units.counted(Tally.reserving(counted, Units.count(claim.bound)).reserved))
           }
           (
-            Ledger(caps, history, after, open.updated(next, reservation), Reservation.Id.next(next), included),
+            Ledger(caps, history, after, open.updated(next, reservation), Reservation.Id.next(next), included, phase),
             Right(reservation)
           )
 
@@ -237,11 +273,20 @@ object Admissions:
             after.filter((_, units) => Units.count(units) > 0),
             open.removed(reservation.id),
             next,
-            included
+            included,
+            phase
           ),
           Settled.Recorded(Units.counted(released), overran)
         )
 
   private[models] object Ledger:
     def of(caps: Vector[Cap], history: Vector[Entry]): Ledger =
-      Ledger(caps.map(cap => cap.key -> cap).toMap, history, Map.empty, Map.empty, Reservation.Id.first, Set.empty)
+      Ledger(
+        caps.map(cap => cap.key -> cap).toMap,
+        history,
+        Map.empty,
+        Map.empty,
+        Reservation.Id.first,
+        Set.empty,
+        Phase.Ready
+      )

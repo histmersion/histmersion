@@ -277,3 +277,16 @@ final class SpendingLawSuite extends FunSuite:
     )
     assert(configured.runHistory(run, Vector(Spending.Step(ModelRef.Wire("unqualified"), now, used, stored))).isLeft)
     assert(configured.runHistory(run, Vector(Spending.Step(ModelRef.Wire("openai:unknown"), now, used, stored))).isLeft)
+
+  test("unrecovered admissions refuse standings and both metered and plan clients"):
+    val configured = spending(Vector.empty, PlanPool.Logins.plans)
+    val settings = new ReservingClients.Settings:
+      def spending: Either[Problems, Spending] = Right(configured)
+    val admissions = Admissions.of(configured.caps, Vector.empty)
+    val calls = AtomicInteger(0)
+    val clients = ReservingClients(Listing(calls), admissions, settings, None, clock)
+    admissions.invalidate()
+    assert(clients.standing.isLeft)
+    assert(clients.client(ref("openai:m")).isLeft)
+    assert(clients.client(ref("claude-code:sonnet")).isLeft)
+    assertEquals(calls.get(), 0)

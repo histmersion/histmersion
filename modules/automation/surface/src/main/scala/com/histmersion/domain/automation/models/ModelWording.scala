@@ -84,6 +84,7 @@ object ModelWording:
       case Spending.Problem.Unreadable(_, _)        => "UnreadableAllowance"
       case Spending.Problem.Unconfigured            => "Unconfigured"
       case Admissions.Problem.Unbounded(_)          => "Unbounded"
+      case Admissions.Problem.NotRecovered          => "NotRecovered"
       case Admissions.Problem.Refused(_, _, _, _)   => "OverCap"
       case Misread.Unreadable(_, _, _)              => "Unreadable"
       case Misread.OutOfRange(_, _, _, _)           => "OutOfRange"
@@ -203,6 +204,7 @@ object ModelWording:
         s"${wire(ref)} is covered by the saved allowance '${target.shown}', which no longer reads"
       case Spending.Problem.Unconfigured     => "model spending is not configured on this server"
       case Admissions.Problem.Unbounded(cap) => s"${cap.shown}: the call has no bound to reserve"
+      case Admissions.Problem.NotRecovered   => "model spending has not recovered from the restored database"
       case Admissions.Problem.Refused(cap, measure, bound, available) =>
         s"${cap.shown}: the call needs ${units(measure, bound)} and ${units(measure, available)} is left"
       case Misread.Unreadable(what, text, examples) =>

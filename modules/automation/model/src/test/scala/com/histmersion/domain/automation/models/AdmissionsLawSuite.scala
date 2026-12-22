@@ -227,3 +227,28 @@ final class AdmissionsLawSuite extends FunSuite:
     admissions.recover(Vector(independent), Vector(Admissions.Entry(daily, now(2), units(7L))))
     assertEquals(count(standingOf(admissions, daily, now(2)).settled), BigInt(7))
     assertEquals(count(standingOf(admissions, run, now(2)).settled), BigInt(40))
+
+  test("database replacement blocks admission and invalidates reservation handles without reusing their ids"):
+    val admissions = capped(100L)
+    val stale = admissions.reserve(Vector(claim(run, 10L)), now(0)).fold(problems => fail(problems.toString), identity)
+    admissions.invalidate()
+    admissions.configure(caps(runLimit = 100L, dailyLimit = 100L, rollingLimit = 100L))
+    admissions.recover(Vector(Admissions.Cap(run, Measure.Tokens, units(100L), None)), Vector.empty)
+    assert(admissions.ready.isLeft)
+    assert(
+      admissions
+        .reserve(Vector(claim(run, 10L)), now(1))
+        .left
+        .toOption
+        .exists(_.toVector.contains(Admissions.Problem.NotRecovered))
+    )
+    admissions.replace(
+      caps(runLimit = 100L, dailyLimit = 100L, rollingLimit = 100L),
+      Vector(Admissions.Entry(run, now(1), units(30L)))
+    )
+    val fresh = admissions.reserve(Vector(claim(run, 10L)), now(2)).fold(problems => fail(problems.toString), identity)
+    assert(stale.id != fresh.id)
+    assertEquals(admissions.settle(stale, Map(run -> units(99L)), now(2)), Admissions.Settled.Unknown)
+    assertEquals(count(standingOf(admissions, run, now(2)).settled), BigInt(30))
+    assertEquals(count(standingOf(admissions, run, now(2)).reserved), BigInt(10))
+    assertEquals(admissions.ready, Right(()))

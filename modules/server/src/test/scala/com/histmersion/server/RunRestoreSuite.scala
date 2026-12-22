@@ -2,7 +2,19 @@ package com.histmersion
 package server
 
 import config.settings.Layers
-import domain.automation.agents.Lease
+import domain.automation.agents.{Lease, StepTokens}
+import domain.automation.models.{
+  Admissions,
+  Budgets,
+  ModelRef,
+  PlanPool,
+  PostgresSpendHistory,
+  Price,
+  ReservingClient,
+  Spend,
+  Spending,
+  Usage
+}
 import domain.kernel.creator.Creator
 import domain.kernel.database.{ReadTx, Transactor}
 import domain.kernel.grant.Granted
@@ -15,6 +27,7 @@ import util.data.maintenance.Maintenance
 import util.database.{Database, Instance, TestDatabase, Writes}
 import util.http.Http
 import util.jobs.RunJobs
+import util.nonempty.NonEmptyVector
 import util.runtime.{Graph, Scope}
 import util.storage.{Files, Key, Location}
 
@@ -26,6 +39,33 @@ import java.time.Duration
 final class RunRestoreSuite extends FunSuite:
   private given Creator = Creator.unrecorded
   private def value[A](result: Either[Problems, A]): A = result.fold(problems => fail(problems.toString), identity)
+
+  private def charged(tokens: Usage.Tokens): Spending.Step =
+    val price = value(Price.Spec.prices(Price.Spec("fixture=1000000/0"))).values.head
+    val used = Usage(
+      input = tokens,
+      output = Usage.Tokens.none,
+      cacheRead = Usage.Tokens.none,
+      cacheWrite = Usage.Tokens.none,
+      reasoning = Usage.Tokens.none
+    )
+    Spending.Step(ModelRef.Wire("local:fixture"), Spend.At.now(LeaseServiceContract.moving), used, price.cost(used))
+
+  private def pricing: Spending =
+    val cap = Budgets.Usd.lift.carried(charged(Usage.Tokens(100L)).usd)
+    Spending(
+      Budgets(
+        dailyUsd = cap,
+        monthlyUsd = cap,
+        Budgets.PerRun(cap, Usage.Tokens(100L)),
+        ReservingClient.Weight.lift.carried(Price.Usd.none),
+        Usage.Tokens.none
+      ),
+      Vector.empty,
+      Vector.empty,
+      value(Price.Spec.prices(Price.Spec("fixture=1000000/0"))),
+      PlanPool.Logins.plans
+    )
 
   test("Q3: a real restore stops owned processes and dispatches the restored queue under a fresh owner"):
     TestDatabase.scratchQuery("m9_run_restore_source") { sourceSettings =>
@@ -54,6 +94,17 @@ final class RunRestoreSuite extends FunSuite:
                 RunSupervisorFixture.request(RunJobs.Target("replacement"))
               )
             )
+            val configured = pricing
+            val previous = charged(Usage.Tokens(9L))
+            val admissions = Admissions.of(configured.caps, configured.history(Vector(previous)))
+            val budget =
+              Budgets.Run(Budgets.RunId.lift.carried(StepTokens.run(restored.row.id)), configured.budgets.run)
+            admissions.recover(configured.runCaps(budget), value(configured.runHistory(budget.id, Vector(previous))))
+            val claim = Admissions.Claim(
+              configured.caps.head.key,
+              Admissions.Bound.Of(Admissions.Units.usd(charged(Usage.Tokens(1L)).usd))
+            )
+            val staleReservation = value(admissions.reserve(Vector(claim), Spend.At.now(clock)))
             value(Files.temporary(Location.Backups) {
               val files = summon[Files]
               given Http = TestComposition.offline
@@ -106,13 +157,19 @@ final class RunRestoreSuite extends FunSuite:
                         )
                       )
                   val recovery = new Maintenance.Recovery:
-                    def invalidate()(using Writes.Quiet): Vector[Problems] = Vector.empty
+                    def invalidate()(using Writes.Quiet): Vector[Problems] =
+                      admissions.invalidate()
+                      Vector.empty
                     def reconcile(transactor: Transactor, creator: Creator)(using
                         Granted.SettingsWrite,
                         Writes.Quiet
                     ): Vector[Problems] =
-                      val _ = (transactor, creator)
-                      Vector.empty
+                      val _ = creator
+                      ModelSpending
+                        .restored(admissions, Right(configured), PostgresSpendHistory(), transactor, clock)
+                        .left
+                        .toOption
+                        .toVector
                   val service = maintenance.service(owners, recovery, Some(context.supervisor))
                   Scope.supervised {
                     value(context.supervisor.start())
@@ -140,6 +197,23 @@ final class RunRestoreSuite extends FunSuite:
                     assertEquals(context.calls.get(), Vector(RunJobs.Target("before"), RunJobs.Target("replacement")))
                     assert(storage.runs.found(stale.row.id).isLeft)
                     assertEquals(storage.journal.attempts(restored.row.id), Right(Vector.empty))
+                    assertEquals(admissions.ready, Right(()))
+                    assertEquals(
+                      admissions.standing(Spend.At.now(clock)).map(_.settled),
+                      Vector.fill(2)(Admissions.Units.none)
+                    )
+                    admissions.recover(
+                      configured.runCaps(budget),
+                      value(configured.runHistory(budget.id, value(storage.journal.spending(restored.row.id))))
+                    )
+                    assert(admissions.standing(Spend.At.now(clock)).forall(_.settled == Admissions.Units.none))
+                    val fresh = value(admissions.reserve(Vector(claim), Spend.At.now(clock)))
+                    assert(fresh.id != staleReservation.id)
+                    assertEquals(
+                      admissions.settle(staleReservation, Map.empty, Spend.At.now(clock)),
+                      Admissions.Settled.Unknown
+                    )
+                    assert(admissions.standing(Spend.At.now(clock)).exists(_.reserved != Admissions.Units.none))
                     assertEquals(context.reported.get(), Vector.empty)
                   }
                 })
@@ -149,5 +223,34 @@ final class RunRestoreSuite extends FunSuite:
             })
           }
         }
+      }
+    }
+
+  test("failed spending recovery keeps model admission closed until the database history is read"):
+    TestDatabase.scratch("run_spending_recovery") { settings =>
+      TestDatabase.opened(settings, Instance.Holder("run-spending-recovery")) { database =>
+        val _ = value(database.migrate())
+        val configured = pricing
+        val clock = LeaseServiceContract.moving
+        val admissions = Admissions.of(configured.caps, Vector.empty)
+        val refusal = NonEmptyVector.one(Spending.Problem.Unconfigured)
+        val history = new Spending.History:
+          def since(at: Spend.At)(using ReadTx): Either[Problems, Vector[Spending.Step]] = Left(refusal)
+        assertEquals(
+          ModelSpending.restored(admissions, Right(configured), history, database.transactor, clock),
+          Left(refusal)
+        )
+        assert(admissions.ready.isLeft)
+        assert(admissions.reserve(Vector.empty, Spend.At.now(clock)).isLeft)
+        assertEquals(
+          ModelSpending.restored(admissions, Left(refusal), PostgresSpendHistory(), database.transactor, clock),
+          Left(refusal)
+        )
+        assert(admissions.ready.isLeft)
+        assertEquals(
+          ModelSpending.restored(admissions, Right(configured), PostgresSpendHistory(), database.transactor, clock),
+          Right(())
+        )
+        assertEquals(admissions.ready, Right(()))
       }
     }
