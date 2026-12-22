@@ -417,7 +417,7 @@ production tools and their serialized input schemas; Circe remains inside the op
 uses the production `ReferenceConf` catalogue and credential disclosure policy. Access roles are validated by
 `RolesConfig`, and embedded roles/tool grants come from `AgentRole` and `AgentDefinition.bundled`.
 
-The generated snapshot contains 224 CLI descriptors, 251 REST declarations, 149 MCP tools and 781 settings,
+The initial generated snapshot contained 224 CLI descriptors, 251 REST declarations, 149 MCP tools and 781 settings,
 plus open configuration prefixes, default access roles, eight embedded roles and 15 bundled agent definitions.
 The REST declarations occupy 250 method/path pairs on 215 paths: `event_catalogues` and `events_catalogues`
 both declare `GET /api/events/catalogues`. The index records both ids. CLI ordering uses the complete serialized
@@ -460,3 +460,39 @@ directly, without starting Bloop. These execution failures change no enforcement
 
 No migration §6 difference or owner decision is proposed by S8. Final regeneration against M9's completed
 registry remains the dependency already recorded in plan §2; this evidence covers the catalogues landed here.
+
+### 7.1 Rebase onto current next (2026-12-22)
+
+S8 was rebased as `ad62d31c2a` onto `next-base` `c62a6604db`. The production composition retains next's complete wiring,
+including `ModelOperations`, and adds S8's shared reference projection and lint discovery/permission registration.
+The four reference blocks and `openapi.json` were regenerated with S8's JVM entry point; no generated table was
+merged by hand. Next's worklist prose was retained outside the generated block. Every other slice's ledger rows
+remain, S10's sections 5 and 6 are unchanged, and S8 follows them in section 7.
+
+The refreshed output contains 235 CLI descriptors, 262 REST declarations, 153 MCP tools and 788 settings. The
+REST declarations cover 261 method/path pairs on 224 paths, retaining both catalogue declarations for
+`GET /api/events/catalogues`. All 1,223 internal OpenAPI references resolve. No frozen master oracle or test
+contract snapshot was re-recorded; `HISTMERSION_UPDATE_CONTRACT` was not needed.
+
+| check | result |
+|---|---|
+| `server/compile` and `server/Test/runMain com.histmersion.server.generateReferencePages . --write` | passed on Java 25; compile 520 s, generator and its test-classpath build 792 s |
+| `operations/compile; operations/testOnly *` | passed; 42 tests in 8 suites, 0 failed or ignored |
+| `server/testOnly *ReferencePagesSuite *OpenApiContractSuite *McpContractSuite *StreamedResponseSuite` | passed; 18 tests in 4 suites, 0 failed or ignored; includes coverage, determinism, stale-page/schema refusal and a fresh check of the committed output |
+| `cli/compile; cli/testOnly *CliHelpSnapshotSuite *CatalogueRenderingSuite` | passed; 22 tests in 2 suites, 0 failed or ignored |
+| `util-settings-config/testOnly *SettingsContractSuite` | passed; 9 tests, 0 failed or ignored |
+| `architecture/testOnly *` | passed; 26 tests in 13 suites, 0 failed or ignored; 273 s including cross-project test compilation |
+| `bash scripts/enforcement/format-check.sh` | passed on Java 25, including the invalid-source canary |
+| import conventions | 9 Scala files inspected, 0 require changes |
+| Bash syntax / ShellCheck | passed for `tools/gen-reference-docs.sh` |
+| diff whitespace / OpenAPI links | `git diff --check` passed; all 1,223 internal references resolve |
+
+The test client started a new server under the machine's default Java 22 after the Java 25 generator completed.
+All `testOnly` tasks in this rebase check ran on Java 22. Stopping that lane-owned server was denied
+(`Operation not permitted`; escalation: `approval request failed`), so it was allowed to finish. Build startup's
+existing `fatal: No names found, cannot describe anything.` Git-describe message did not fail the successful tasks.
+
+The rebased implementation commit was signed successfully and has a `gpgsig` header. Independent
+`git verify-commit HEAD` could not read the GPG trust database (`Operation not permitted`); escalation was rejected
+with `approval request failed`. No signing or verification setting was changed. No local native build, database
+operation or push was performed. No design decision is requested from the owner.
