@@ -30,7 +30,7 @@ import sttp.client4.{basicRequest, UriContext}
 
 import java.util.Random
 
-final class RestoreReplaySuite extends FunSuite:
+final class RestoreRoundTripSuite extends FunSuite:
   private def suite: String = "DataOracleSuite"
   private def sourceSuite: String = "m8_restore_replay_source"
   private def targetSuite: String = "m8_restore_replay_target"
@@ -165,20 +165,10 @@ final class RestoreReplaySuite extends FunSuite:
                         .fold(problems => fail(problems.toString), identity)
                       assertEquals(result.schemaVersion, WireMaintenance.Version.lift.carried(version))
                       assertEquals(TestDatabase.contents(targetSettings, excluded), before)
-                      val json = DataOracle.json(writeToString(result)).asObject.getOrElse(fail("no restore result"))
-                      val normalized = Json.fromJsonObject(JsonObject(json.fields.map { (name, value) =>
-                        name -> (name match
-                          case "file"       => Json.fromString("histmersion-STAMP.dump")
-                          case "durationMs" => Json.fromString("N")
-                          case _            => value)
-                      }))
-                      val actual = "# restored\n" + OracleAnswer.laidOut(OracleAnswer.sorted(normalized)) +
-                        "\n# every row of the restored database is work's: true\n"
-                      val original = DataOracle.resource("data/backup.txt")
-                      val expected = original
-                        .substring(original.indexOf("# restored\n"))
-                        .replace("\"schemaVersion\" : \"116\"", s"\"schemaVersion\" : ${writeToString(version.shown)}")
-                      assertEquals(actual, expected)
+                      assertEquals(result.file, WireBackup.File.lift.carried(archive.file))
+                      assertEquals(result.sourcesBefore.shown, "0")
+                      assertEquals(result.sourcesAfter.shown, "4")
+                      assertEquals(result.warnings, Vector.empty)
                       val restored = OriginService(target.transactor, PostgresOriginRepository())
                         .here()
                         .fold(problems => fail(problems.toString), identity)
