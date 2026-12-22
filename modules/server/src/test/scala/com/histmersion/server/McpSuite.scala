@@ -86,10 +86,12 @@ final class McpSuite extends FunSuite:
         "place_name_add",
         "place_name_remove",
         "place_override",
+        "place_rename",
         "events",
         "event_corrections",
         "event",
         "patch_event",
+        "event_rename",
         "attestations",
         "put_attestation",
         "delete_attestation",
@@ -122,6 +124,7 @@ final class McpSuite extends FunSuite:
         "queue_add",
         "goals",
         "goal_view",
+        "goal_rename",
         "goal_links",
         "goal_unlink",
         "goal",
@@ -144,6 +147,7 @@ final class McpSuite extends FunSuite:
         "put_source",
         "patch_source",
         "rename_source",
+        "ingest",
         "search",
         "geo_when",
         "facets",
@@ -169,12 +173,14 @@ final class McpSuite extends FunSuite:
         "get_article",
         "put_article",
         "patch_article",
+        "rename_article",
         "check_edits",
         "export_article",
         "article_coverage",
         "article_review",
         "article_versions",
         "article_version",
+        "lint_text",
         "acquire_list",
         "acquire_add",
         "candidates",
@@ -212,7 +218,8 @@ final class McpSuite extends FunSuite:
         "collection_audit",
         "collection_update_all",
         "log"
-      )
+      ),
+      names.mkString(",")
     )
 
   test("every reference in a tool's input points into the input's own definitions"):
