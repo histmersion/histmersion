@@ -68,11 +68,6 @@ object ReservingClient:
         case Counted.Tokens(cap) =>
           cap -> Admissions.Units.counted(BigInt(usage.input.count.max(0L) + usage.output.count.max(0L)))
         case Counted.BudgetTokens(cap, weight) =>
-          val read = usage.cacheRead.count.max(0L)
-          val plain = (usage.input.count - read).max(0L)
-          cap -> Admissions.Units.of(
-            Measure.Tokens,
-            BigDecimal(plain + usage.output.count.max(0L)) + BigDecimal(read) * Weight.share(weight)
-          )
+          cap -> Admissions.Units.budget(usage, weight)
         case Counted.Usd(cap) => cap -> Admissions.Units.usd(billing.cost(usage))
       }.toMap

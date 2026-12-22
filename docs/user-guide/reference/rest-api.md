@@ -39,6 +39,9 @@ then value and capped by `agents.run-facet-values` (40). `next` is the cursor fo
 point beyond an `upTo` refresh window. Counts travel in the JSON body on `next`, rather than master's headers.
 List and compact status aggregate usage and costs without reading message traces. Unknown programs are refused;
 the infrastructure does not substitute a no-op workflow.
+Resume keeps recorded spending from failed and successful metered attempts, including across a server restart.
+A replacement budget is the new total cap, with previous spending still counted; plan models follow their pool
+readings and claim neither run tokens nor USD.
 Wrong-state controls answer 409, unknown ids 404, negative budgets or unknown JSON fields 400, and an unavailable
 local holder 503. Parameters are a JSON document encoded as text, checked against the configured document size
 and number limits before admission. `RunInfo.context` carries the adopted model, budget and parent/goal/origin

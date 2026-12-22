@@ -110,6 +110,7 @@ import domain.automation.agents.{
   RunTokens,
   RunWatchdog,
   Scratch,
+  StepJournal,
   StepTokens,
   ToolResultCap
 }
@@ -1232,10 +1233,17 @@ final class Composition(
                         modelListening,
                         modelRuntimes
                       )
-                      assembledPrograms(clients, fixed, Live.fixed(agentGeneration.retained), spending.tokenGrace)
+                      assembledPrograms(
+                        clients,
+                        fixed,
+                        Live.fixed(agentGeneration.retained),
+                        spending.tokenGrace,
+                        storage.journal
+                      )
                         .run(record, steps)
             )
-          case None => assembledPrograms(pluginModels, spending.settings, agentGeneration, spending.tokenGrace)
+          case None =>
+            assembledPrograms(pluginModels, spending.settings, agentGeneration, spending.tokenGrace, storage.journal)
         val engine: Engine = Engine(
           storage.runs,
           storage.journal,
@@ -1253,14 +1261,15 @@ final class Composition(
       clients: ModelClients,
       spending: ReservingClients.Settings,
       generation: Live[AgentGeneration],
-      grace: Live[RunToken.Grace]
+      grace: Live[RunToken.Grace],
+      journal: StepJournal
   ): Engine.Workflows = RunPrograms(
     agentRegistry.programs,
     RunStarters(),
     agentRegistry.contributions,
     authorizer,
     StepTokens(runTokens, authorizer, grace),
-    RunBudgetClients(clients, admissions, spending, clock),
+    RunBudgetClients(clients, admissions, spending, clock, journal),
     spending,
     RunWhole(generation)
   )
