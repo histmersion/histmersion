@@ -106,7 +106,6 @@ modules/cli/src/test/resources/notes/timeline/zr_kings.md	resource-review	needs 
 modules/cli/src/test/scala/com/histmersion/cli/CliHelpSnapshotSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
 modules/cli/src/test/scala/com/histmersion/cli/NativeCheckSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
 modules/cli/src/test/scala/com/histmersion/cli/rendering/ArticleExportSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
-modules/library/infra/src/test/resources/oracle/library/citations.txt	oracle-file	needs a law	not certified; audit the cases before removal
 modules/library/infra/src/test/resources/oracle/library/fixture-crafted.sql	oracle-file	needs a law	not certified; audit the cases before removal
 modules/library/infra/src/test/resources/oracle/library/fixture-referrers.sql	oracle-file	needs a law	not certified; audit the cases before removal
 modules/library/infra/src/test/resources/oracle/library/fixture-resolved.sql	oracle-file	needs a law	not certified; audit the cases before removal
@@ -114,9 +113,7 @@ modules/library/infra/src/test/resources/oracle/library/ingest.txt	oracle-file	n
 modules/library/infra/src/test/resources/oracle/library/lint.txt	oracle-file	needs a law	not certified; audit the cases before removal
 modules/library/infra/src/test/resources/oracle/library/names.tsv	oracle-file	needs a law	not certified; audit the cases before removal
 modules/library/infra/src/test/resources/oracle/library/referrers.txt	oracle-file	needs a law	not certified; audit the cases before removal
-modules/library/infra/src/test/resources/oracle/library/search.txt	oracle-file	needs a law	not certified; audit the cases before removal
 modules/library/infra/src/test/resources/oracle/library/sources.txt	oracle-file	needs a law	not certified; audit the cases before removal
-modules/library/infra/src/test/resources/oracle/library/written.txt	oracle-file	needs a law	not certified; audit the cases before removal
 modules/library/infra/src/test/scala/com/histmersion/domain/library/acquisition/PostgresAssessmentServiceSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
 modules/library/infra/src/test/scala/com/histmersion/domain/library/acquisition/PostgresAttemptServiceSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
 modules/library/infra/src/test/scala/com/histmersion/domain/library/acquisition/PostgresCandidateServiceSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
@@ -200,11 +197,13 @@ modules/plugins/media/src/test/resources/media/wd-depicted-by.json	resource-revi
 modules/plugins/media/src/test/resources/media/work-images.json	resource-review	needs a law	not certified; audit the cases before removal
 modules/plugins/media/src/test/scala/com/histmersion/plugins/media/MediaTrafficSuite.scala	replay-suite	needs a law	not certified; audit the cases before removal
 modules/plugins/media/src/test/scala/com/histmersion/plugins/media/RecordedAnswersSuite.scala	replay-suite	needs a law	not certified; audit the cases before removal
+modules/research/infra/src/test/scala/com/histmersion/domain/research/articles/ArticleExchangeContract.scala	reader-support	needs a law	not certified; audit the cases before removal
 modules/research/infra/src/test/scala/com/histmersion/domain/research/articles/ArticleServiceContract.scala	reader-support	needs a law	not certified; audit the cases before removal
 modules/research/infra/src/test/scala/com/histmersion/domain/research/articles/ArticleSqlSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
 modules/research/infra/src/test/scala/com/histmersion/domain/research/articles/AuditServiceContract.scala	reader-support	needs a law	not certified; audit the cases before removal
 modules/research/infra/src/test/scala/com/histmersion/domain/research/articles/DraftServiceContract.scala	reader-support	needs a law	not certified; audit the cases before removal
 modules/research/infra/src/test/scala/com/histmersion/domain/research/articles/FormattingServiceContract.scala	reader-support	needs a law	not certified; audit the cases before removal
+modules/research/infra/src/test/scala/com/histmersion/domain/research/articles/InMemoryArticleExchangeSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
 modules/research/infra/src/test/scala/com/histmersion/domain/research/articles/InMemoryArticleServiceSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
 modules/research/infra/src/test/scala/com/histmersion/domain/research/articles/InMemoryAuditServiceSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
 modules/research/infra/src/test/scala/com/histmersion/domain/research/articles/InMemoryDraftServiceSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
@@ -213,6 +212,7 @@ modules/research/infra/src/test/scala/com/histmersion/domain/research/articles/I
 modules/research/infra/src/test/scala/com/histmersion/domain/research/articles/InMemoryRenamingServiceSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
 modules/research/infra/src/test/scala/com/histmersion/domain/research/articles/InMemoryWritingServiceSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
 modules/research/infra/src/test/scala/com/histmersion/domain/research/articles/ListingServiceContract.scala	reader-support	needs a law	not certified; audit the cases before removal
+modules/research/infra/src/test/scala/com/histmersion/domain/research/articles/PostgresArticleExchangeSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
 modules/research/infra/src/test/scala/com/histmersion/domain/research/articles/PostgresArticleServiceSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
 modules/research/infra/src/test/scala/com/histmersion/domain/research/articles/PostgresAuditServiceSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
 modules/research/infra/src/test/scala/com/histmersion/domain/research/articles/PostgresCoverageServiceSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
@@ -1568,17 +1568,13 @@ modules/server/src/test/scala/com/histmersion/server/LibraryContributionSuite.sc
 modules/server/src/test/scala/com/histmersion/server/LibraryDomainPlanSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
 modules/server/src/test/scala/com/histmersion/server/LibraryEvidenceContributionSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
 modules/server/src/test/scala/com/histmersion/server/LibraryFormatHttpSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
-modules/server/src/test/scala/com/histmersion/server/LibraryFormatReplaySuite.scala	replay-suite	needs a law	not certified; audit the cases before removal
 modules/server/src/test/scala/com/histmersion/server/LibraryImportReplaySuite.scala	replay-suite	needs a law	not certified; audit the cases before removal
 modules/server/src/test/scala/com/histmersion/server/LibraryLintReplaySuite.scala	replay-suite	needs a law	not certified; audit the cases before removal
-modules/server/src/test/scala/com/histmersion/server/LibraryOracleReplay.scala	replay-support	needs a law	not certified; audit the cases before removal
-modules/server/src/test/scala/com/histmersion/server/LibraryOracleReplaySuite.scala	replay-suite	needs a law	not certified; audit the cases before removal
 modules/server/src/test/scala/com/histmersion/server/LibraryOracleServer.scala	replay-support	needs a law	not certified; audit the cases before removal
 modules/server/src/test/scala/com/histmersion/server/LibraryPlanningContractSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
 modules/server/src/test/scala/com/histmersion/server/LibraryReferrersReplay.scala	replay-support	needs a law	not certified; audit the cases before removal
 modules/server/src/test/scala/com/histmersion/server/LibraryReferrersReplaySuite.scala	replay-suite	needs a law	not certified; audit the cases before removal
 modules/server/src/test/scala/com/histmersion/server/LibraryWrittenReplay.scala	replay-support	needs a law	not certified; audit the cases before removal
-modules/server/src/test/scala/com/histmersion/server/LibraryWrittenReplaySuite.scala	replay-suite	needs a law	not certified; audit the cases before removal
 modules/server/src/test/scala/com/histmersion/server/LintRoutesSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
 modules/server/src/test/scala/com/histmersion/server/ListenerSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
 modules/server/src/test/scala/com/histmersion/server/LocalCollectionsSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
@@ -1679,6 +1675,7 @@ modules/server/src/test/scala/com/histmersion/server/ServerPagesSuite.scala	suit
 modules/server/src/test/scala/com/histmersion/server/ServerPolicySuite.scala	suite-review	needs a law	not certified; audit the cases before removal
 modules/server/src/test/scala/com/histmersion/server/SessionSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
 modules/server/src/test/scala/com/histmersion/server/SharedTransactionScopeSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
+modules/server/src/test/scala/com/histmersion/server/SourceFormattingSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
 modules/server/src/test/scala/com/histmersion/server/SourceReferralContract.scala	reader-support	needs a law	not certified; audit the cases before removal
 modules/server/src/test/scala/com/histmersion/server/StoredIngestSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
 modules/server/src/test/scala/com/histmersion/server/StoredOcrSuite.scala	suite-review	needs a law	not certified; audit the cases before removal

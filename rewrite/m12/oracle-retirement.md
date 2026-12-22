@@ -30,7 +30,7 @@ Mean and worst wall time per suite over the last 150 pre-push logs (`.claude/not
 | ResearchApplyReplaySuite | 7.3 | 49.8 | 1 | **retired** (§2.16) |
 | AiTrafficSuite | 6.6 | 23.6 | 4 | **converted** (§2.14) |
 | RestoreReplaySuite | 6.4 | 45.1 | 1 | **converted** to `RestoreRoundTripSuite` (§2.17) |
-| every other replay (38 suites) | < 6.2 each, 62.4 together | | | MediaLicenceReplaySuite (4.2 s) **retired** (§2.4) |
+| every other replay (38 suites) | < 6.2 each, 62.4 together | | | MediaLicenceReplaySuite (4.2 s) **retired** (§2.4); LibraryOracleReplaySuite, LibraryWrittenReplaySuite **retired** (§2.19, §2.20); LibraryFormatReplaySuite **converted** (§2.21) |
 
 All replays together: about 562 s of mean suite time per full run. Not replays, but as heavy: the Postgres contract
 suites `PostgresAssetServiceSuite` and `PostgresAsciiAssetServiceSuite` (about 125 s each, 89 cases, one scratch
@@ -513,7 +513,7 @@ Loading master's data into next's schema is a cut-over requirement, so the two l
 on both twins by `SourceServiceContract` (body and its table of contents, slices, passages, citekeys, aliases) and
 `CitationServiceContract` (neighbors in order, the graph's depth, contradictions with `about` and `since`); the
 handler layer by `LibraryHandlersSuite`. The bookkeeping cases went with the plan they counted (`notYet` deleted;
-`files` and `planned` stay for `LibraryOracleReplaySuite`).
+`files` and `planned` stayed for `LibraryOracleReplaySuite`, and went with it, §2.19).
 
 | # | mutation | caught by |
 |---|---|---|
@@ -647,6 +647,70 @@ the media HTTP capture tools (`media-oracle-capture.py`, `media-oracle-fixtures.
 and `library-oracle-fixture.sh` with the patches it applied to master's `LibraryOracleSuite`, `CatalogueOracleSuite`
 and `ResearchOracleSuite`. `research-oracle-capture.py` stays: the M8 capture and `NormalizeM8Capture.py` load it.
 
+### 2.19 Library reads over HTTP — `LibraryOracleReplaySuite` (retired)
+
+What it did: served master's crafted and resolved library dumps and compared about 180 REST and MCP read answers
+(a source, its view, passages, export, lint; neighbors, graph, contradictions; search, findings, facets, the
+histogram/aggregate, query, schema) with `sources.txt`, `citations.txt` and `search.txt`.
+
+The reads themselves are held on both twins by `SourceServiceContract`, `CitationServiceContract` and the search
+service's contract (§2.12), and the handler layer by `LibraryHandlersSuite` and `SearchControllersSuite`. Before
+retiring it, a controller pass-through sweep dropped each parameter of `LibraryControllers` and `SearchControllers` on
+its way to the service and ran the handler suites and the replay:
+
+| # | mutation (the parameter dropped) | before: caught by | now caught by |
+|---|---|---|---|
+| 57 | a view's heading | the replay only | `LibraryHandlersSuite` (new: heading and length) |
+| 58 | a view's offset | `LibraryHandlersSuite` | — |
+| 59 | a view's length (`chars`) | the replay only | `LibraryHandlersSuite` (new) |
+| 60 | a passage's count (`limit`) | nothing | `LibraryHandlersSuite` (new: count and regex) |
+| 61 | a passage's regex flag | the replay only | `LibraryHandlersSuite` (new) |
+| 62 | the graph's asked depth | the replay only | `LibraryHandlersSuite` (new) |
+| 63 | the contradictions' source | the replay only | `LibraryHandlersSuite` (new: source and year) |
+| 64 | the contradictions' year (`since`) | the replay only | `LibraryHandlersSuite` (new) |
+| 65 | the neighbors' kinds | `LibraryHandlersSuite` | — |
+| 66 | a source's `body` flag | `LibraryHandlersSuite` | — |
+| 67 | a search's offset | the replay only | `SearchControllersSuite` (new: the pages) |
+| 68 | a search's limit | the replay only | `SearchControllersSuite` (new) |
+| 69 | a findings page's limit | the replay only | `SearchControllersSuite` (new) |
+| 70 | a facet's prefix | the replay only | `SearchControllersSuite` (new: prefix and size) |
+| 71 | a facet's size (`limit`) | the replay only | `SearchControllersSuite` (new) |
+| 72 | a quick search's limit | nothing | `SearchControllersSuite` (new) |
+| 73 | a histogram's depth | the replay only | `SearchControllersSuite` (new: depth, samples, edge) |
+| 74 | a histogram's samples | the replay only | `SearchControllersSuite` (new) |
+| 75 | a histogram's edge (`asOf`) | the replay only | `SearchControllersSuite` (new) |
+
+Not mutated: a view's section and scope (the handler cases already ask `Body`, `Toc` and the full text and get
+different answers). The search filter's fields, a histogram's width and a passage's context were pinned in §2.11.
+`citations.txt` and `search.txt` went with the replay, and `LibraryOracle` keeps only its resource reader and the
+dumps' names (`MasterLibraryLoadSuite`).
+
+Time: mean about 3 s in the last local run (pre-push mean not ranked) → in-memory cases.
+
+### 2.20 Library writes over HTTP — `LibraryWrittenReplaySuite` (retired)
+
+What it did: sent master's nine source puts and refusals of `written.txt` over HTTP (18 more steps were `notYet`,
+other domains' writes) and compared the answers and the stored and parked edges with master's.
+
+Covered by `SourceServiceContract` (a put's edge stored to the source or a former citekey and parked otherwise, a
+parked edge promoted by the put of its source, short forms resolved, an edge from another source refused, both twins),
+`LibraryHandlersSuite` (a put's refusals, and new: a strict put with a formatting error refused and nothing written, a
+lenient one written) and `McpSuite` (an unknown key refused, naming it). `written.txt` went with it.
+
+| # | mutation | caught by |
+|---|---|---|
+| 76 | a put's strict flag never reaches the formatting gate | the replay; now `LibraryHandlersSuite` (new) |
+
+### 2.21 Source formatting — `LibraryFormatReplaySuite` (converted, now `SourceFormattingSuite`)
+
+It already drove the strict refusal, the lenient write, lint and lint/fix over HTTP; the master-specific parts were the
+lint and refusal texts. It now asserts the outcomes: a strict patch with an HTML error is refused naming it and writes
+nothing, a lenient one reports a formatting issue, lint/fix repairs only the notes and a second fix changes nothing.
+
+| # | mutation | caught by |
+|---|---|---|
+| 77 | a patch's strict flag never reaches the formatting gate | `SourceFormattingSuite` (not the handler suite) |
+
 ## 3. Inventory
 
 `rewrite/m12/oracle-inventory.tsv` is regenerated with `python3 tools/refactor/OracleRetirement.py --write` in each
@@ -702,6 +766,9 @@ contract tests; this table is the list M12 reads.
 | ResearchOracleReplaySuite, ServedToolReplaySuite | every research article capability (list, read, coverage, write, patch, versions, rename/delete, review, drafts, lint/repair, note export/import, pages) | the table in §2.6 |
 | DataReplaySuite | the periods seed and a later import keeping its presets | PeriodsHandlersSuite; PeriodServiceContract (§2.15) |
 | ResearchApplyReplaySuite | articles, versions and aliases in whole and since bundles, into an empty collection and through a merge | ArticleExchangeContract; ResearchContributionSuite; DataMergeLawSuite (§2.16) |
+| LibraryOracleReplaySuite | every library read over REST and MCP | SourceServiceContract; CitationServiceContract; the search contract; LibraryHandlersSuite; SearchControllersSuite (§2.19) |
+| LibraryWrittenReplaySuite | source puts, their edges and refusals | SourceServiceContract; LibraryHandlersSuite; McpSuite (§2.20) |
+| LibraryFormatReplaySuite (answer comparison) | the strict gate, formatting issues, lint and lint/fix | SourceFormattingSuite (§2.21) |
 | RestoreReplaySuite (answer comparison) | restore a backup into another database without losing a row; usable afterwards | RestoreRoundTripSuite (§2.17); StoredRestoreSuite; MaintenanceContractSuite |
 
 ## 6. CI wiring
