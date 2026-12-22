@@ -3,7 +3,7 @@ package util.http
 
 import domain.kernel.problem.Problems
 import kernel.boundary.faults.Faults
-import kernel.boundary.http.SecretHeader
+import kernel.boundary.http.{SecretHeader, SecretQuery}
 import util.nonempty.NonEmptyVector
 import util.storage.{Content, Files}
 
@@ -224,8 +224,12 @@ object Pinned:
         request.body.map(content => "Content-Length" -> content.size.toString)
     val clashing = own.exists(name => reserved.exists(_.sameAs(name) == Header.Match.Same))
     val broken = fields.exists((name, value) => !token(name) || value.exists(lineBreak))
+    val query = request.parameters.map(parameter => SecretQuery.encoded(parameter.name, parameter.value))
+    val path =
+      if query.isEmpty then target.path
+      else target.path + (if target.path.contains('?') then "&" else "?") + query.mkString("&")
     Option.unless(clashing || broken)(
-      (s"${verb(request.method)} ${target.path} HTTP/1.1\r\n" +
+      (s"${verb(request.method)} $path HTTP/1.1\r\n" +
         fields.map((name, value) => s"$name: $value\r\n").mkString + "\r\n")
     )
 

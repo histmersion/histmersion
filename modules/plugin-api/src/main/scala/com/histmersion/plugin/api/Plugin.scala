@@ -42,13 +42,14 @@ object Plugin:
   type Spi = Spi.T
   object Spi extends Value[Int]:
     /** The generation this `plugin-api` defines; a change to its public surface moves it. */
-    def current: Spi = Spi(23)
+    def current: Spi = Spi(24)
 
   trait Generation extends SharedCapability
 
   /** What the host lends a plugin while it registers, attenuated to the plugin's manifest grants: `http` reaches only
-    * the hosts the manifest names, `files` only its roots, `processes` only its tools, and a registry the manifest does
-    * not name answers every addition with `Broken(Ungranted)`.
+    * the hosts the manifest names and those its `endpoints` settings name at the time of the call, `files` only its
+    * roots, `processes` only its tools, `pacing` is the host's clock and wait for the plugin's whole generation, and a
+    * registry the manifest does not name answers every addition with `Broken(Ungranted)`.
     */
   trait Context extends Generation:
     def licences: LicenceReader
@@ -56,6 +57,7 @@ object Plugin:
     def http: Http^{this}
     def files: Files^{this}
     def processes: Processes^{this}
+    def pacing: Pacing^{this}
     def secretVaults: (Registry[SecretVault] { val scope: Context.this.type })^{this}
     def sourceFetchers: (Registry[SourceFetcher] { val scope: Context.this.type })^{this}
     def sourceCollections: (Registry[SourceCollection] { val scope: Context.this.type })^{this}
@@ -102,6 +104,33 @@ object Plugin:
 
     type Field = Field.T
     object Field extends Value[String]
+
+    /** Why an upstream refused an HTTP request, as the host read its answer: it asked for credentials (401), for
+      * payment or a subscription (402), it forbade the request (403), or it answered with a bot challenge (a 403 or 503
+      * the upstream marked as a challenge). The host's [[Http]] answers each as `Refused` with the denial's `reason`,
+      * and [[Denial.of]] reads it back, so a plugin can tell an entitlement it lacks from a robot check.
+      */
+    enum Denial derives CanEqual:
+      case Unauthorized, PaymentRequired, Forbidden, Challenged
+
+      def reason: Reason = this match
+        case Unauthorized    => Reason("the upstream asked for credentials (401)")
+        case PaymentRequired => Reason("the upstream asked for payment or a subscription (402)")
+        case Forbidden       => Reason("the upstream forbade the request (403)")
+        case Challenged      => Reason("the upstream answered with a bot challenge")
+
+    object Denial:
+      /** The denial a `Refused` from the host's [[Http]] carries; `None` for every other failure, and for a refusal the
+        * plugin or another facility wrote itself.
+        */
+      def of(failure: Failure): Option[Denial] = failure match
+        case Refused(reason) =>
+          if reason == Unauthorized.reason then Some(Unauthorized)
+          else if reason == PaymentRequired.reason then Some(PaymentRequired)
+          else if reason == Forbidden.reason then Some(Forbidden)
+          else if reason == Challenged.reason then Some(Challenged)
+          else None
+        case Unreachable | RateLimited(_, _) | NotFound | Invalid(_) | Broken(_) | Unreadable(_) => None
 
     enum Breakage derives CanEqual:
       /** The upstream answered in a shape the plugin cannot read. */

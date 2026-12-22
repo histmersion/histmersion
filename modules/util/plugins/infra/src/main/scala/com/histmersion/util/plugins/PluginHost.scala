@@ -21,7 +21,7 @@ import plugin.api.{
 }
 import util.http.Http as Outbound
 import util.nonempty.NonEmptyVector
-import util.plugins.guard.{GrantedFiles, GrantedHttp, GrantedProcesses, Guarded, PluginCall}
+import util.plugins.guard.{GrantedFiles, GrantedHttp, GrantedProcesses, Guarded, HostPacing, PluginCall}
 import util.process.Processes as Launcher
 
 import scala.annotation.tailrec
@@ -31,8 +31,11 @@ final class PluginHost(
     logs: Plugin.Info.Id => Log,
     outbound: Outbound,
     launcher: Launcher,
-    names: IdSource
+    names: IdSource,
+    paces: Option[HostPacing.Clock] = None
 ):
+  private val pacingClock: HostPacing.Clock = paces.getOrElse(HostPacing.Clock.live(guarded.clock))
+
   def generation(
       discovered: Guarded.Discovered,
       configuration: PluginSet.Configuration,
@@ -92,9 +95,10 @@ final class PluginHost(
         granted <- grants
         context = PluginContext(
           logs(found.info.id),
-          GrantedHttp(granted, keyring, outbound),
+          GrantedHttp(granted, keyring, outbound, settings = Some(block.settings)),
           GrantedFiles(granted, block.settings, names),
           GrantedProcesses(granted, launcher),
+          HostPacing(pacingClock),
           found.info.id,
           granted,
           vaultIds = progress.resolution.accepted.flatMap(_.added.vaults.map(_.id)).toSet,

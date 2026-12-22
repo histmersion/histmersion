@@ -1,7 +1,19 @@
 package com.histmersion
 package fixtures.testkitprobe
 
-import plugin.api.{Http, Log, MediaItem, Plugin, Registry, SecretVault, Settings, SourceFetcher, UpstreamBudget}
+import plugin.api.{
+  Credential,
+  Http,
+  Log,
+  MediaItem,
+  Pacing,
+  Plugin,
+  Registry,
+  SecretVault,
+  Settings,
+  SourceFetcher,
+  UpstreamBudget
+}
 
 final class TestkitProbePlugin extends Plugin:
   def info: Plugin.Info =
@@ -15,6 +27,9 @@ final class TestkitProbePlugin extends Plugin:
       other <- TestkitProbePlugin.url(settings, Settings.Key("other-url"))
       pdf <- TestkitProbePlugin.url(settings, Settings.Key("pdf-url"))
       memoUrl <- TestkitProbePlugin.url(settings, Settings.Key("memo-url"))
+      pace <- settings
+        .number(Settings.Key("pace-millis"))
+        .flatMap(_.toRight(Plugin.Failure.Invalid(Plugin.Failure.Field("pace-millis"))))
       catalogueUrl <- TestkitProbePlugin.url(settings, Settings.Key("catalogue-url"))
       catalogueOther <- TestkitProbePlugin.url(settings, Settings.Key("catalogue-ungranted-url"))
       gazetteerUrl <- TestkitProbePlugin.url(settings, Settings.Key("gazetteer-url"))
@@ -28,6 +43,16 @@ final class TestkitProbePlugin extends Plugin:
       )
       _ <- context.sourceFetchers.add(Registry.Id("probe-fetcher"), TestkitProbePlugin.Copies(pdf, context.http))
       _ <- context.sourceFetchers.add(Registry.Id("probe-budget"), TestkitProbePlugin.Metered(entry, context.http))
+      _ <- context.sourceFetchers.add(
+        Registry.Id("probe-paced"),
+        TestkitProbePlugin.Paced(
+          entry,
+          credential,
+          context.http,
+          context.pacing,
+          Pacing.Interval.of(pace.plain)
+        )
+      )
       _ <- context.sourceFetchers.add(
         Registry.Id("probe-memo-first"),
         TestkitProbePlugin.Memoized(memoUrl, context.http)
@@ -98,6 +123,32 @@ object TestkitProbePlugin:
           val answer = http.get(entry, Vector.empty)
           budget.observe(answer)
           SourceFetcher.Fetched.Miss(SourceFetcher.Absence.NotHeld, answer.fold(identity, _ => Plugin.Failure.NotFound))
+
+  final class Paced(
+      entry: Http.Url,
+      credential: Option[Credential],
+      http: Http,
+      pacing: Pacing,
+      interval: Pacing.Interval
+  ) extends SourceFetcher:
+    def access: SourceFetcher.Access = SourceFetcher.Access.Unauthorised
+
+    def fetch(work: SourceFetcher.Work, context: SourceFetcher.Context): SourceFetcher.Fetched =
+      val waited = pacing.await(Pacing.Key("zq.example"), interval)
+      context.log.info(Log.Line.of(s"waited ${waited.plain.toString}"))
+      val parameters = credential.toVector.map(Http.Parameter(Http.Parameter.Name("key"), _))
+      http.get(entry, Vector.empty, parameters) match
+        case Left(failure) => SourceFetcher.Fetched.Refused(SourceFetcher.Refusal.of(failure), failure)
+        case Right(answer) =>
+          SourceFetcher.Fetched.Found(
+            SourceFetcher.File(
+              SourceFetcher.File.Source("probe"),
+              Some(SourceFetcher.File.Url.of(entry.plain)),
+              SourceFetcher.File.Bytes.of(answer.body.plain),
+              SourceFetcher.File.Extension.of(work.format.fold("epub")(_.plain)),
+              None
+            )
+          )
 
   final class Copies(pdf: Http.Url, http: Http) extends SourceFetcher:
     def access: SourceFetcher.Access = SourceFetcher.Access.Open

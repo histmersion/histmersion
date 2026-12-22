@@ -10,11 +10,33 @@ import scala.language.experimental.safe
   */
 trait Http extends SharedCapability:
   /** One GET. A 2xx answer is `Right`; 404 and 410 are `NotFound`, 429 and 503 with `Retry-After` `RateLimited`, a 401,
-    * 402 or 403 or a bot challenge `Refused`, anything else and no answer at all `Unreachable`.
+    * 402 or 403 or a bot challenge `Refused` with the reason of its [[Plugin.Failure.Denial]], anything else and no
+    * answer at all `Unreachable`.
     */
   def get(url: Http.Url, headers: Vector[Http.Header]): Either[Plugin.Failure, Http.Answer]
 
+  /** One GET with credentials in its query: the host appends each of `parameters` to `url`'s query as the request
+    * leaves, the value one of the plugin's credentials, so the plugin never sees it and no log or recording holds it. A
+    * redirect to another host drops them. A credential the plugin's settings did not ask for, or that has not resolved,
+    * is `Invalid` naming its setting, and nothing is sent. Answers as `get` does. An `Http` that cannot fill in
+    * credentials answers `Broken(Ungranted)` for any parameter.
+    */
+  def get(
+      url: Http.Url,
+      headers: Vector[Http.Header],
+      parameters: Vector[Http.Parameter]
+  ): Either[Plugin.Failure, Http.Answer] =
+    if parameters.isEmpty then get(url, headers)
+    else Left(Plugin.Failure.Broken(Plugin.Failure.Breakage.Ungranted))
+
 object Http:
+  /** A query parameter whose value is one of the plugin's credentials (an API key a service reads from the URL). */
+  final case class Parameter(name: Parameter.Name, credential: Credential)
+
+  object Parameter:
+    type Name = Name.T
+    object Name extends Plugin.Value[String]
+
   type Url = Url.T
   object Url extends Plugin.Value[String]
 

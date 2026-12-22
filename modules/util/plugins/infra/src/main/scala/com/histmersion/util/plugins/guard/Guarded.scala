@@ -27,7 +27,7 @@ import java.util.ServiceLoader
 
 import scala.annotation.tailrec
 
-final class Guarded(limit: Duration, clock: Clock, journal: ProviderCalled.Journal):
+final class Guarded(limit: Duration, val clock: Clock, journal: ProviderCalled.Journal):
   def present: Year = Year.of(CalendarYear.now(clock).getValue)
 
   def discover(loader: ClassLoader): Guarded.Discovered =

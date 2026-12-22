@@ -253,6 +253,21 @@ is a fixture.
   else widens. A host that neither `hosts` nor a current `endpoints` URL names is refused unsent, as an ungranted
   host is. So a user who points `agents.providers.local.base-url` at another server moves the provider there
   without a new grant, and a plugin cannot reach a host its user did not write into its own settings.
+  As built (SPI generation 24, user plugins): the registration context's `http` honours `endpoints` too
+  (`GrantedHttp.reaches`, shared with `GrantedAiHttp`), each hop judged again, so a fetcher whose mirror is a setting
+  (`oapen-url`) reaches the host it names without a fixed grant.
+- **Credentials in a query, pacing and denials** (SPI generation 24, user plugins, from the owner's ported plugins):
+  `Http.get(url, headers, parameters)` takes `Http.Parameter`s whose values are the plugin's credentials; the host
+  fills them into the query as the request leaves (util.http's `Request.parameters`, revealed only by `boundary-http`'s
+  `SecretQuery`, in the sttp and the pinned client alike), so the plugin never sees the key and the URL logged or
+  recorded holds none; a hop to another host drops them. `Plugin.Context.pacing` is the host's clock and wait
+  (`guard.HostPacing`: per plugin and generation, a slot reserved per key before the wait, the server's clock and
+  util.runtime's `Scope.sleep`; the testkit's `HostPacing.Virtual` only counts). A 401, 402 or 403, or a 403/503 marked
+  `cf-mitigated: challenge`, is `Refused` with a `Plugin.Failure.Denial`'s reason; `SourceFetcher.Refusal.of` maps it
+  to `NoEntitlement` or `BotChallenge`, and the host's downloads and the first-party `Downloads` use it.
+  `SourceFetcher.Work.format` names the kind of copy asked for (no next operation asks for one yet; master's only caller
+  was archive.org's import). The testkit's `acquire(order, work, path, unauthorised)` runs the whole chain, and
+  `waits` lists the pacing's waits.
 - **The `commands` grant** (M9 S5, approved by the owner, 2026-12-19): a manifest may list `commands`, settings keys
   whose values name an executable (a command-line AI runtime's `agents.providers.claude-code.command`). The plugin may
   run exactly the program one of those settings names, read from the plugin's settings when the call is made and

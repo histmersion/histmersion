@@ -1,14 +1,17 @@
-package com.histmersion.util.plugins.guard
+package com.histmersion
+package util.plugins.guard
 
-import com.histmersion.domain.kernel.problem.Fault
-import com.histmersion.plugin.api.{Http, Log, Plugin, SourceFetcher}
-import com.histmersion.util.http.{Address, Header, Http as Outbound, HttpProblem, Response, Status, Url}
-import com.histmersion.util.nonempty.NonEmptyVector
-import com.histmersion.util.plugins.CopyLimit
-import com.histmersion.util.plugins.guard.probe.ChainProbe
-import com.histmersion.util.storage.Content
-import java.util.concurrent.atomic.AtomicReference
+import domain.kernel.problem.Fault
+import plugin.api.{Http, Log, Plugin, SourceFetcher}
+import util.http.{Address, Header, Http as Outbound, HttpProblem, Response, Status, Url}
+import util.nonempty.NonEmptyVector
+import util.plugins.CopyLimit
+import util.plugins.guard.probe.ChainProbe
+import util.storage.Content
+
 import munit.FunSuite
+
+import java.util.concurrent.atomic.AtomicReference
 
 final class HostDownloadSuite extends FunSuite:
   private val pdf = Response(Status(200), Vector.empty, ChainProbe.pdfContent)
@@ -215,7 +218,7 @@ final class HostDownloadSuite extends FunSuite:
       fetched(download, "https://repo.zq.example/403"),
       SourceFetcher.Fetched.Refused(
         SourceFetcher.Refusal.BotChallenge,
-        Plugin.Failure.Refused(Plugin.Failure.Reason("the upstream refused the request"))
+        Plugin.Failure.Refused(Plugin.Failure.Denial.Forbidden.reason)
       )
     )
 
