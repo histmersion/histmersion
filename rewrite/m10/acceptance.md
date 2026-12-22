@@ -20,7 +20,7 @@ and required CI; browser-only evidence waits for S2 (owner Q1).
 | **S8** | research goals and lists | built on `m10-s8` for available operations (§12); browser replay notYet (S2); schedules wait for M9 S11 | goals tree and page, backlog/acquire lists; schedules after M9 S11 |
 | **S9** | activity and item pages | built on `m10-s9` for the available operations (§13); browser replay and dependent operations notYet | polled structured log and worklog, job page, place/event/job pages; runs/managers after M9 S7/S11; jobs/counters after M9 S2, seen after M2 |
 | **S10** | research overview, state, decisions, models | notYet; waits on M9 S6–S12 | each view against its M9 operations |
-| **S11** | phone and tablet layouts | notYet | layouts and gestures at 390 and 820 px widths |
+| **S11** | phone and tablet layouts | built on `m10-s11` (§14); its own browser suite passes on the fixture; replays at 390 and 820 px and the live-density gesture budget notYet (S12) | layouts and gestures at 390 and 820 px widths |
 | **S12** | closure and equivalence | notYet | every row of §3 met; every S0 scenario replayed; budgets at live density; docs screenshots |
 
 ## 2. Oracle (S0)
@@ -139,7 +139,7 @@ test passed in that run.
 | key-required mode (G106) | M1 | met in M1 (`KeyGate`); re-checked in S12 |
 | server unreachable, newest wins, typed failures | M1 (`Request`), S12 (every view) | partly |
 | theme light/dark from tokens; one control look | S12 (every slice keeps it) | partly (one look enforced by E-STYLESHEET) |
-| phone and tablet layouts | S11 | notYet |
+| phone and tablet layouts | S11 | built (§14): Explore, Library, Research and the windows at phone and tablet widths; replays and live-density budget notYet (S12); the `/source` and `/article` text width control waits for their page script (S12) |
 | 100 ms rule for hover and typing | S2, S4, S5, S12 | notYet |
 | sanitised Markdown and CSP on every page | M1/M3 (`Html.sanitised`, CSP `'self'`), S12 | partly |
 
@@ -776,7 +776,71 @@ The standalone validation and harness-availability reports above describe the so
 branch has next's S0/S2 harness and retains the S4, S6 and S7 registrations at their original paths. No frozen
 answer was changed, and no new browser-equivalence or live-density budget result is claimed here.
 
-## 14. Owner questions
+## 14. S11: phone and tablet layouts (branch `m10-s11`, based on `m10-line`)
+
+Built over S3's map and S5's panels, against master's `Viewport`, `MobileChrome`, `Sheet` and its browser suite's phone
+and tablet tests (`browser.test.mjs`: the phone timeline, the drawer swipes, the shared search draft, the folding key,
+#4431 at tablet widths, the four places on a phone, Library in a narrow window):
+
+- `web.layout.PageWidth`: Phone, Tablet or Wide, from the window's size and pointer and `/api/config`'s
+  `narrowMaxWidthPx`, `narrowMaxHeightPx` (a coarse pointer only: a phone held sideways) and `tabletMaxWidthPx` (0: no
+  tablet layout), limits inclusive as master's media queries were; Wide until the settings arrive. The shell reads
+  the size again on every resize and carries `is-narrow` with `is-phone` or `is-tablet`, so every view lays itself out
+  from one classification in `style.css`.
+- `web.layout.MobileChrome` on Explore at phone and tablet widths: a bar with the Filters button (a badge counts the
+  chips the drawer hides), the search field, the timeline button showing the span, and the Map and layers button; the
+  Filters drawer (the query bar) at the left and the Map and layers drawer (base map, names, depth, language, motion,
+  point layers and their filters) at the right, with a title, a close button and a scrim; one drawer at a time; Escape
+  closes an open drawer before a window sees it, but not while typing in it; swipes in from the screen's edge strips
+  open a drawer, a swipe toward its edge closes it, counted only for the pointer that started it and never after a
+  cancel or from a control; the timeline is folded on a phone and shown on a tablet, the map giving and taking its
+  room; a drawer closes when the page grows wide or Explore unmounts. On a wide page the drawers are the old toolbar
+  and query bar in place (`display: contents`), so the desktop page is unchanged.
+- `web.layout.Sheet`: the results as a bottom sheet on a phone (peek, half, full; at the right, `--sidebar-w` wide, on
+  a tablet), its height the hash entry `sheet` (written only when not `peek`); a tap on the handle steps on, a drag
+  follows the finger (`--sheet-live`) and settles at the nearest height; choosing a source's details lifts a peeking
+  sheet to half, on a phone or tablet only. The swipe thresholds, the drag threshold and the sheet's stops are
+  `style.css` tokens read when the gesture ends.
+- `web.explore.SearchDraft`: the typed search is one draft the bar's field and the drawer's share, written to the
+  filter after `ui.debounce.search-ms` and never overwritten by its own echo (master's "phone and desktop search preserve
+  multiword input" test: a trailing space survives the round trip). Library's query bar has its own.
+- Library at phone and tablet widths: the list or the reading pane alone, the pane with "← Back to list", My library's
+  shelves as a scrolling row; on a phone the table's rows stack with the title over the rest. Research, Activity,
+  Settings and the item pages: the section navigation becomes one scrolling row under the bar, panes take the width,
+  tables scroll inside themselves. Windows take the whole screen on a phone and keep their frames on a tablet.
+- Not built here: master's `PageWidth` proper, the Reading/Page-wide control of `/source` and `/article`, waits for
+  those pages' script (S12; migration §6 row M10 S11). Master's folding legend button and terrain notice: next's key is
+  already a `<details>` (`Key`), and next has no terrain notice yet (S3/S12). The decisions pill and agent status in
+  the bar wait for M9's counters (S9/S10).
+
+Tests (all uncached, on JDK 25):
+
+| check | result |
+|---|---|
+| `web/testOnly *` | 42 suites, 42 passed (new: `PageWidthLawSuite` 8 tests, `GestureLawSuite` 13, `MobileChromeSuite` 7, `SearchDraftSuite` 2; `SidebarSuite` 6 with the sheet's classes; `UiStateLawSuite` 6 with the sheet in the generated state) |
+| `architecture/testOnly *` · `web-kernel/testOnly *` · `server/testOnly *WebPageSuite *ServerPagesSuite` | 13 · 11 · 2 suites, all passed |
+| `web/compile` (E-STYLESHEET: every new class and token named by code or a rule), `scripts/enforcement/format-check.sh` | passed |
+| `node --test modules/web/test/{oracle,budget-paths,budget-figures}.test.mjs` (the registry with S11 in it) | 25 tests, 25 passed |
+| `node --test modules/web/test/layout.test.mjs` (fastLinkJS page, S4's fixture server, Chromium on ANGLE Metal) | 4 tests, 4 passed, three runs in a row |
+| gesture figures on the fixture (`layout-budget.mjs`, two frames after the tap, max of 10) | Filters 33.6–34.1 ms, Map and layers 33.5–34.1 ms, timeline 34.1–36.4 ms, sheet 33.8–34.3 ms; under SwiftShader the timeline took 86–142 ms (the map redraws at its new size in software), so there the suite asserts the drawers and the sheet and records the timeline |
+
+Laws: the layout is monotone in the width, a fine pointer's height never decides, a coarse pointer is never laid out
+wider, a tablet limit of 0 leaves no tablet layout; opening and closing swipes exclude each other and mirror between
+the edges; a short or mostly vertical movement is no swipe; a gesture's travel is its displacement; a tap cycles the
+sheet with period three, raising is idempotent and never lowers, a release settles at the nearest stop (a stop at its
+own height), a grip drags only beyond its threshold either way, a dragged sheet never sinks below its peek; the sheet
+reads back from the hash and is written only when not peeking.
+
+Registered in `oracle/slices.json` as S11 (no frozen scenario of its own: the phone and tablet steps of every scenario
+replay with their slice and are compared in S12), with `layout.test.mjs` and the budget path `layout-budget.mjs`
+(100 ms, to be run at 390 × 844 on the restored live copy with every layer on). Replayed: 0. S4's fixture server
+(`points-fixture.mjs`) gained the `tilesMuted` and `doiResolver` fields `/api/config` has answered since S3 and S8;
+without them the page could not read its settings, and `points.test.mjs` still stops later, at its cluster proxies
+(S4's, unchanged here).
+
+Differences from master: migration §6, rows M10 S11 (proposed).
+
+## 15. Owner questions
 
 Q1 (Playwright in next and a CI job), Q2 (the map facade in E-NULL's list), Q3 (the S0 restored copy's name): plan §6.
 S9's Kindlings optics prerequisite was approved by the owner on 2026-12-20 and is present on this branch.
