@@ -62,8 +62,18 @@ final class ToolLoop[C^, A](step: ToolLoop.Step[A], runner: ToolLoop.Runner^{C},
         val raw = ran.answer
           .orElse(ran.said)
           .getOrElse(Progress(history, ran.turns, Vector.empty, ran.usage, ran.calls).lastWord)
+        val answer = ran.finish match
+          case ModelStep.Finish.Failed(_) | ModelStep.Finish.BudgetLimit =>
+            Left(
+              Problem.Undecoded(
+                Answer.Decoding.NotSchema,
+                Some(finish),
+                Option.when(!raw.excerpt(excerptChars).blank)(raw.excerpt(excerptChars))
+              )
+            )
+          case ModelStep.Finish.Answered | ModelStep.Finish.TurnLimit => decoded(raw, finish)
         Result(
-          decoded(raw, finish),
+          answer,
           raw,
           finish,
           ran.turns,
