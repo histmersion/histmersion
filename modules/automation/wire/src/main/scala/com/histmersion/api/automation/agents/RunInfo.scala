@@ -210,8 +210,25 @@ object RunInfo:
   @encodedName("RunDetail")
   final case class Detail(run: RunInfo, steps: Vector[Step]) derives KindlingsJsonValueCodec, KindlingsSchema
 
+  @encodedName("RunCompared")
+  final case class Compared(rows: Vector[Compared.Row], sections: Vector[Compared.Section])
+      derives KindlingsJsonValueCodec,
+        KindlingsSchema
+
+  object Compared:
+    type Label = Label.T
+    object Label extends Newtype[String, Pure]
+    type Cell = Cell.T
+    object Cell extends Newtype[String, Pure]
+
+    @encodedName("RunComparedRow")
+    final case class Row(label: Label, cells: Vector[Cell]) derives KindlingsJsonValueCodec, KindlingsSchema
+
+    @encodedName("RunComparedSection")
+    final case class Section(title: Label, lines: Vector[Cell]) derives KindlingsJsonValueCodec, KindlingsSchema
+
   @encodedName("RunStatusReply")
-  final case class StatusReply(runs: Vector[Detail], page: Option[Paging])
+  final case class StatusReply(runs: Vector[Detail], page: Option[Paging], outputs: Option[Compared])
       derives KindlingsJsonValueCodec,
         KindlingsSchema
 
@@ -342,4 +359,22 @@ object RunInfo:
       case Some(page) => listed(Listed(reply.runs.map(_.run), page))
       case None       =>
         if reply.runs.isEmpty then listed(Vector.empty)
-        else Markdown.lines(reply.runs.map(value => detail(value).shown))
+        else
+          Markdown.lines(
+            reply.runs.map(value => detail(value).shown) ++
+              reply.outputs.map(outputs => compared(reply.runs.map(_.run.id), outputs).shown)
+          )
+
+  def compared(runs: Vector[Id], outputs: Compared): Markdown =
+    val table =
+      if outputs.rows.isEmpty then Vector.empty
+      else
+        Vector(
+          s"| | ${runs.map(_.shown.take(8)).mkString(" | ")} |",
+          s"|---|${runs.map(_ => "---").mkString("|")}|"
+        ) ++ outputs.rows.map(row => s"| ${row.label.shown} | ${row.cells.map(_.shown).mkString(" | ")} |")
+    val sections = outputs.sections.flatMap(section =>
+      Vector(s"### ${section.title.shown}") ++
+        (if section.lines.isEmpty then Vector("_None._") else section.lines.map(line => s"- ${line.shown}"))
+    )
+    Markdown.lines(Vector("## Outputs") ++ table ++ sections)

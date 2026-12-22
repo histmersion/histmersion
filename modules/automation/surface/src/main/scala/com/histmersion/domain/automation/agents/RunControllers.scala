@@ -35,7 +35,8 @@ final class RunControllers(
     budgets: RunControllers.Defaults,
     limits: Live[Scratch.Limits],
     reading: Live[RunRead.Settings],
-    clock: Clock
+    clock: Clock,
+    comparisons: Vector[OutputComparison] = Vector.empty
 ):
   def start(asked: RunInfo.Start, starter: Principal)(using Creator): Either[Problems, RunInfo] =
     for
@@ -127,21 +128,33 @@ final class RunControllers(
         (),
         NonEmptyVector.one(RunControllers.Refused.Comparison)
       )
-      details <- ids.foldLeft[Either[Problems, Vector[RunInfo.Detail]]](Right(Vector.empty))((before, id) =>
-        for done <- before; next <- show(id) yield done :+ next
+      read <- ids.foldLeft[Either[Problems, Vector[RunControllers.Read]]](Right(Vector.empty))((before, id) =>
+        for done <- before; next <- compared(id) yield done :+ next
       )
+      details = read.map(_.detail)
       _ <- Either.cond(
         details.map(value => (value.run.pipeline, value.run.target)).distinct.size == 1,
         (),
         NonEmptyVector.one(RunControllers.Refused.Comparison)
       )
-    yield RunInfo.StatusReply(details, None)
+    yield RunInfo.StatusReply(details, None, outputs(read))
+
+  private def compared(id: RunInfo.Id): Either[Problems, RunControllers.Read] =
+    for
+      record <- runs.found(Id.lift[RunJobs.Row].carried(id))
+      attempts <- journal.attempts(record.row.id)
+    yield RunControllers.Read(record, attempts)
+
+  private def outputs(read: Vector[RunControllers.Read]): Option[RunInfo.Compared] =
+    read.headOption
+      .flatMap(first => OutputComparison.of(comparisons, first.record.row.pipeline, read.map(_.run)))
+      .map(_.transformInto[RunInfo.Compared])
 
   def status(asked: RunInfo.StatusQuery): Either[Problems, RunInfo.StatusReply] =
     if asked.compare.nonEmpty then compare(asked.compare)
     else
       asked.id match
-        case Some(id) => show(id).map(value => RunInfo.StatusReply(Vector(value), None))
+        case Some(id) => show(id).map(value => RunInfo.StatusReply(Vector(value), None, None))
         case None     =>
           listed(
             asked.filter
@@ -153,7 +166,7 @@ final class RunControllers(
               .modify(_.goal)
               .using(current => asked.goal.orElse(current))
           ).map(values =>
-            RunInfo.StatusReply(values.runs.map(value => RunInfo.Detail(value, Vector.empty)), Some(values.page))
+            RunInfo.StatusReply(values.runs.map(value => RunInfo.Detail(value, Vector.empty)), Some(values.page), None)
           )
 
   def control(id: RunInfo.Id, action: Engine.Action, asked: RunInfo.Resume)(using Creator): Either[Problems, RunInfo] =
@@ -183,6 +196,10 @@ final class RunControllers(
       .map(summaries => RunControllers.wire(record, summaries.getOrElse(record.row.id, StepSummary.empty)))
 
 object RunControllers:
+  final private case class Read(record: RunService.Record, attempts: Vector[StepAttempt]):
+    def detail: RunInfo.Detail = RunInfo.Detail(wire(record, attempts), attempts.map(step))
+    def run: OutputComparison.Run = OutputComparison.Run(record.row.id, attempts)
+
   private enum Matching derives CanEqual:
     case Folded, Exact
   private enum Side derives CanEqual:
