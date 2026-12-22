@@ -39,7 +39,7 @@ abstract class RunRetryContract extends RunFailureContract:
     trace = Vector.empty
   )
 
-  test("a replacement holder resumes validation feedback and replays the completed model call while staying dry"):
+  test("a replacement holder continues attempts and replays the completed model call while staying dry"):
     withJournal { (runs, leases, journal, clock) =>
       val memory = SharedMemory()
       val control = memory.cell(Engine.Control())
@@ -104,7 +104,11 @@ abstract class RunRetryContract extends RunFailureContract:
       assertEquals(calls.get(), 2)
       assertEquals(codeCalls.get(), 1)
       assertEquals(writes.get(), 0)
-      assertEquals(feedback.get(), Vector(RunSteps.Feedback.empty, RunSteps.Feedback("reject at $.value")))
+      assertEquals(feedback.get(), Vector.fill(2)(RunSteps.Feedback.empty))
+      assertEquals(
+        value(journal.attempts(queued.row.id)).flatMap(_.error).map(RunSteps.Feedback.lift.carried(_)),
+        Vector(RunSteps.Feedback("reject at $.value"))
+      )
       val attempts = value(journal.attempts(queued.row.id))
       assertEquals(attempts.map(_.checkpoint.seq), Vector(Checkpoint.Seq(1), Checkpoint.Seq(1), Checkpoint.Seq(2)))
       assertEquals(attempts.map(_.attempt), Vector(StepState.Attempt(1), StepState.Attempt(2), StepState.Attempt(1)))
@@ -115,7 +119,42 @@ abstract class RunRetryContract extends RunFailureContract:
       assertEquals(summary.models, Set(ModelRef.Wire("http:served")))
     }
 
-  test("repeated resume and replacement holders cannot reset the validation retry limit"):
+  test("a requested pause does not replace the completed or failed result of the final code step"):
+    withJournal { (runs, leases, journal, clock) =>
+      val lease = value(leases.takeOver(Lease.Name.agents, Lease.Owner("retry:final"), Lease.Ttl(300L)))
+      val checkpoint = codec
+      val refusal = NonEmptyVector.one(Engine.Refused.UnknownPipeline(RunJobs.Pipeline("absent")))
+      Vector(RunJobs.Target("complete") -> RunState.Done, RunJobs.Target("failure") -> RunState.Failed).foreach {
+        (target, expected) =>
+          val control = Engine.Control()
+          val workflows = new Engine.Workflows:
+            def pipelines: Set[RunJobs.Pipeline] = Set(RunJobs.Pipeline("scripted"))
+            def run(record: RunService.Record, steps: RunSteps): Either[RunSteps.Halt, Unit] =
+              steps.code(Checkpoint.Name("final"), checkpoint) { _ =>
+                control.request(RunSteps.Halt.Pause(NonEmptyVector.one(Engine.Refused.Requested)), None)
+                if record.row.target == RunJobs.Target("complete") then Right(()) else Left(refusal)
+              }
+          val engine = Engine(
+            runs,
+            journal,
+            leases,
+            workflows,
+            clock,
+            SharedMemory(),
+            RunErrors(ServerAnswers(), RunServiceContract.ids(clock)),
+            RunSupervisorFixture.watchdog
+          )
+          val queued = value(
+            engine.start(
+              lease,
+              RunService.Request(RunJobs.Pipeline("scripted"), target, RunJobs.Document("{}"), RunJobs.Dry.No)
+            )
+          )
+          assertEquals(value(engine.execute(lease, queued.row.id, control)).state, expected)
+      }
+    }
+
+  test("a final failed validation outranks a requested pause and cannot be resumed"):
     withJournal { (runs, leases, journal, clock) =>
       val memory = SharedMemory()
       val control = memory.cell(Engine.Control())
@@ -148,13 +187,13 @@ abstract class RunRetryContract extends RunFailureContract:
       val b = value(leases.takeOver(Lease.Name.agents, Lease.Owner("retry:2"), Lease.Ttl(300L)))
       control.set(Engine.Control())
       val _ = value(second.control(b, queued.row.id, Engine.Action.Resume, Engine.Budget.unchanged))
-      assertEquals(value(second.execute(b, queued.row.id, control.get())).state, RunState.Paused)
+      val failed = value(second.execute(b, queued.row.id, control.get()))
+      assertEquals(failed.state, RunState.Failed)
       val third = engine
       val c = value(leases.takeOver(Lease.Name.agents, Lease.Owner("retry:3"), Lease.Ttl(300L)))
       control.set(Engine.Control())
-      val _ = value(third.control(c, queued.row.id, Engine.Action.Resume, Engine.Budget.unchanged))
-      val failed = value(third.execute(c, queued.row.id, control.get()))
-      assertEquals(failed.state, RunState.Failed)
+      assert(third.control(c, queued.row.id, Engine.Action.Resume, Engine.Budget.unchanged).isLeft)
+      assert(third.execute(c, queued.row.id, control.get()).isLeft)
       assert(failed.row.observed.error.exists(_.shown.contains("exhausted its validation retries: reject at $.value")))
       assertEquals(calls.get(), 2)
       assertEquals(

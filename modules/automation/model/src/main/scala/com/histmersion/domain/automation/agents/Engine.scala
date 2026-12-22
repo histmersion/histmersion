@@ -215,7 +215,7 @@ final class Engine(
           Left(RunSteps.Halt.Pause(NonEmptyVector.one(Engine.Refused.Interrupted)))
         case NonFatal(failure) => Left(RunSteps.Halt.Fail(errors.unexpected(failure)))
     runs.publishing(lease, id) { current =>
-      val settled = control.halt.fold(outcome)(Left(_))
+      val settled = control.settled(outcome)
       val state = settled match
         case Right(())                    => RunState.Done
         case Left(RunSteps.Halt.Cancel)   => RunState.Cancelled
@@ -405,6 +405,16 @@ object Engine:
     private[agents] def watching: Boolean = halt.forall(Control.cooperative)
 
     private[agents] def interrupting: Boolean = !watching
+
+    private[agents] def settled(outcome: Either[RunSteps.Halt, Unit]): Either[RunSteps.Halt, Unit] =
+      if interrupting then halt.fold(outcome)(Left(_))
+      else
+        (outcome, halt) match
+          case (Left(RunSteps.Halt.Fail(problems)), Some(stop)) =>
+            problems.toVector match
+              case Vector(Refused.Requested) => Left(stop)
+              case _                         => outcome
+          case _ => outcome
 
   object Control:
     final case class Beat(seq: Checkpoint.Seq, at: RunJobs.Stamp) derives CanEqual

@@ -1,6 +1,10 @@
 # Retain validation retries across run resume
 
-Status: accepted for M9 S7's checkpoint and retry contract.
+Status: superseded in part by [0089](0089-align-run-pause-and-retry-continuation-with-master.md).
+
+The original retry-feedback and final-pause assertions below were corrected after comparison with master.
+Attempt counts and stored rejection words persist; prompt feedback is local to one execution. A requested pause
+does not replace a final completed or failed outcome. The revised shared contracts are recorded in ADR 0089.
 
 Validation attempts belong to the durable checkpoint, so a pause, replacement holder or fresh engine does not
 reset their count or erase the validation's words. Shared store contracts pause after a failed validation,

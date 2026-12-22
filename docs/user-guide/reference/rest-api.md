@@ -13,7 +13,7 @@ On `next`, the durable run operations share one controller with MCP and the CLI:
 | GET | `/api/agents/runs/{id}` | `RunDetail{run,steps}`; every attempt contains its ordered `trace` and optional `promptHash` |
 | GET | `/api/agents/runs/{id}/status` | `RunInfo` without checkpoint traces |
 | GET | `/api/agents/compare` | repeated `id`, at least two distinct runs of one pipeline and target → `{runs: RunDetail[]}` |
-| POST | `/api/agents/runs/{id}/pause` | pause a queued run, or request a running run to finish its current step and pause |
+| POST | `/api/agents/runs/{id}/pause` | pause a queued run, or stop admission of the next step after the in-flight step; a final completion or failure keeps its result |
 | POST | `/api/agents/runs/{id}/resume` | `{budgetUsd?,budgetTokens?}` → queue a paused run, keeping completed checkpoints |
 | POST | `/api/agents/runs/{id}/cancel` | cancel a queued or paused run, or stop a running run's authority and owned work |
 | POST | `/api/agents/run-status` | `{id?,compare:[],status?,pipeline?,goal?,filter?}` → `{runs: RunDetail[],page?}`; the combined MCP read |
