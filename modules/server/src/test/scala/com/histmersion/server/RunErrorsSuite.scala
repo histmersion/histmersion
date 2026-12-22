@@ -22,7 +22,7 @@ final class RunErrorsSuite extends FunSuite:
         StoredEntry.canonical(writeToString(Json.fromValues(entries))).getOrElse(fail("invalid frozen error"))
       )
       .toVector
-    val errors = RunErrors(ServerAnswers())
+    val errors = RunErrors(ServerAnswers(), ids = RunServiceContract.ids(LeaseServiceContract.moving))
     val silent = RunWatchdog.Stalled(
       Checkpoint.Seq(1),
       RunWatchdog.Minutes(36L),

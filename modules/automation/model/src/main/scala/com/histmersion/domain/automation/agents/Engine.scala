@@ -17,6 +17,7 @@ import io.github.iltotore.iron.constraint.numeric.Greater
 import java.time.Clock
 
 import scala.caps.SharedCapability
+import scala.util.control.NonFatal
 
 final class Engine(
     runs: RunService,
@@ -203,7 +204,8 @@ final class Engine(
       Creator
   ): Either[Problems, RunService.Record] =
     val id = running.row.id
-    val steps = RunSteps(running, lease, runs, journal, leases, clock, memory.cell(Checkpoint.Seq.first), control)
+    val steps =
+      RunSteps(running, lease, runs, journal, leases, clock, memory.cell(Checkpoint.Seq.first), errors, control)
     control.entered(Checkpoint.Seq.first, RunJobs.Stamp.now(clock))
     val outcome =
       try control.halt.fold(workflows.run(running, steps))(Left(_))
@@ -211,6 +213,7 @@ final class Engine(
         case _: InterruptedException =>
           control.stop()
           Left(RunSteps.Halt.Pause(NonEmptyVector.one(Engine.Refused.Interrupted)))
+        case NonFatal(failure) => Left(RunSteps.Halt.Fail(errors.unexpected(failure)))
     runs.publishing(lease, id) { current =>
       val settled = control.halt.fold(outcome)(Left(_))
       val state = settled match
