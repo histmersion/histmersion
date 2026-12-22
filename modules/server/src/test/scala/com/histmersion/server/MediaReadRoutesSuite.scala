@@ -10,6 +10,8 @@ import util.settings.Access
 
 import com.github.plokhotnyuk.jsoniter_scala.core.readFromString
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
+import hearth.kindlings.jsoniterjson.Json
+import hearth.kindlings.jsoniterjson.codec.JsonCodec
 import munit.FunSuite
 import sttp.client4.{asByteArrayAlways, basicRequest, DefaultSyncBackend, SyncBackend}
 import sttp.model.{Method, Uri}
@@ -311,6 +313,30 @@ final class MediaReadRoutesSuite extends FunSuite:
       assertEquals(server.get("/api/asset-links").text, links)
     }
 
+  test("a source's cover is its card illustration, a source without one has none, and figures keep their Markdown"):
+    scenario { server =>
+      def card(path: String): Json =
+        val answer = server.get(path)
+        assertEquals(answer.status, 200, path)
+        readFromString[Json](answer.text)(using JsonCodec.jsonValueCodec)
+      def field(value: Json, name: String): Json = value.asObject.flatMap(_(name)).getOrElse(fail(s"no $name"))
+      def text(value: Json, name: String): Option[String] = field(value, name).asString
+      val cover = everything(server).items.find(provider(_) == "calibre").getOrElse(fail("no cover"))
+      val illustration = field(card("/api/sources/zqbook1999_ships"), "illustration")
+      assertEquals(text(illustration, "uid"), Some(cover.uid.shown))
+      assertEquals(text(illustration, "role"), Some("cover"))
+      assertEquals(text(illustration, "url"), Some(s"/media/${cover.uid.shown}/thumb"))
+      assertEquals(text(illustration, "credit"), cover.credit.map(_.shown))
+      val figures = card("/api/sources/zqfig2001_tell")
+      assertEquals(field(figures, "illustration"), Json.Null)
+      assertEquals(text(field(figures, "source"), "ocrMarkdown"), Some(figuresBody))
+      val page = server.get("/source/zqfig2001_tell?full=true")
+      assertEquals(page.status, 200)
+      Vector("fig-a.png", "fig-c.jpg").foreach { name =>
+        assert(page.text.contains(s"/source/zqfig2001_tell/assets/$name"), page.text)
+      }
+    }
+
   test("a picture bookmark reads back with the picture's caption as its title"):
     scenario { server =>
       val bookmarks = server.get("/api/bookmarks")
@@ -415,6 +441,9 @@ object MediaReadRoutesSuite:
       |{"@id":"zq_cove","type":"Feature","properties":{"title":"Zqcove"},
       | "geometry":{"type":"Point","coordinates":[35.5,39.2]}}
       |]}""".stripMargin
+
+  def figuresBody: String =
+    "# Zqtell\n\nThe tell is shown in ![the plan](assets/fig-a.png).\nThe cove is ![a photograph](assets/fig-c.jpg).\n"
 
   private def figuresSource: String =
     """{"title":"Zqtell excavated","authors":["Doe, Jane"],"year":2001,"topics":["bronze age"],"regions":["Zqland"],""" +
