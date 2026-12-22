@@ -15,6 +15,7 @@ import kernel.boundary.markdown.MarkdownHtml
 import util.database.SharedState
 import util.identity.{Ids, Record}
 
+import hearth.kindlings.optics.syntax.*
 import munit.FunSuite
 
 import java.time.Instant
@@ -23,7 +24,9 @@ import java.util.Random
 final class SourcePagesSuite extends FunSuite:
   import SourcePagesSuite.*
 
-  private def pages: SourcePages =
+  private def pages: SourcePages = pagesFor(tell)
+
+  private def pagesFor(tell: Source): SourcePages =
     val state = SharedState(
       LibraryState(
         sources = Map(tell.citekey -> tell, cove.citekey -> cove),
@@ -75,6 +78,19 @@ final class SourcePagesSuite extends FunSuite:
   private def shown(answer: Either[Problems, SourcePages.Answer]): String = answer match
     case Right(SourcePages.Answer.Shown(_, body)) => body.markup
     case other                                    => fail(s"no page: ${other.toString}")
+
+  test("the notice judges summary and notes, excludes the scan, and escapes its excerpts"):
+    val clean = tell.modify(_.summary).setTo(Some(Source.Summary("Clean notes.")))
+    val cleanBody = shown(pagesFor(clean).page(WireCitekey("zqalpha1990_tell"), SourcePage.Full.Full, None))
+    assert(!cleanBody.contains("format-notice"), cleanBody)
+    val untidy =
+      clean.modify(_.notes).setTo(Some(Source.Notes("An escaped \\[\\[zq_article\\]\\] and <script>bad</script>.")))
+    val body = shown(pagesFor(untidy).page(WireCitekey("zqalpha1990_tell"), SourcePage.Full.SummaryOnly, None))
+    assert(body.contains("These notes may not display correctly:"), body)
+    assert(body.contains("notes, line 1"), body)
+    assert(body.contains("histmersion lint --source zqalpha1990_tell --fix"), body)
+    assert(body.contains("has-errors"), body)
+    assert(!body.contains("<script>"), body)
 
   test("a former citekey moves to the current one; an unknown one is not found, a malformed one refused"):
     assertEquals(

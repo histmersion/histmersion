@@ -23,6 +23,10 @@ A source's page — in the web page, or `histmersion get <citekey>` — shows:
 
 ## Parts of a source
 
+When a summary or notes have formatting problems, the source page shows a folded notice above the prose.
+Expand it for each problem's field, line, explanation and excerpt. If safe repairs are available, the notice
+shows the command to apply them. The notice checks the summary and notes; recognised full text is excluded.
+
 ```bash
 histmersion get cline2014                        # summary, findings, notes
 histmersion get cline2014 --section toc          # the headings of the full text
