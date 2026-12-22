@@ -84,15 +84,27 @@ final class DataCaptureOracleSuite extends FunSuite:
     val known = captures ++ DataOracle.answers.map(_.sha256)
     DataOracle.steps.foreach(step => assert(step.artifacts.nonEmpty && step.artifacts.forall(known), step.id))
 
-  test("captured comparison projections still match master's unchanged answer files"):
+  test("captured comparison projections still match master's kept answer files; only retired replays' are gone"):
     DataReplay.records("projections.jsonl").foreach { projection =>
       if DataOracle.text(projection, "kind") == "answer" then
         val answer = DataOracle.text(projection, "answer")
-        assertEquals(
-          DataOracle.digest(DataOracle.resource(answer)),
-          DataOracle.text(DataOracle.field(projection, "body"), "sha256"),
-          answer
-        )
+        if DataCaptureOracleSuite.retiredAnswers(answer) then
+          assert(!DataCaptureOracleSuite.kept(answer), s"$answer is retired but still on the class path")
+        else
+          assertEquals(
+            DataOracle.digest(DataOracle.resource(answer)),
+            DataOracle.text(DataOracle.field(projection, "body"), "sha256"),
+            answer
+          )
       else
         val _ = DataReplay.verified(DataOracle.field(projection, "body"))
     }
+
+object DataCaptureOracleSuite:
+  def retiredAnswers(answer: String): Boolean =
+    Set("events", "evidence", "gazetteer", "map", "passages", "places", "written").map(name => s"catalogue/$name.txt")(
+      answer
+    )
+
+  def kept(answer: String): Boolean =
+    Option(getClass.getClassLoader.getResource(s"oracle/$answer")).nonEmpty
