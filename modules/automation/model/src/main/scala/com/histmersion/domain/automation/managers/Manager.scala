@@ -15,6 +15,17 @@ object Manager:
   type Id = Id.T
   object Id extends Newtype[String, Pure]
 
+  enum State(val wire: State.Wire) derives CanEqual:
+    case Active extends State(State.Wire("active"))
+    case Paused extends State(State.Wire("paused"))
+    case Stopped extends State(State.Wire("stopped"))
+
+  object State:
+    type Wire = Wire.T
+    object Wire extends Newtype[String, Pure]
+
+    def read(wire: Wire): Option[State] = values.find(_.wire == wire)
+
   final case class Config(
       maxRuns: Option[Config.Count],
       maxOpen: Option[Config.Count],
