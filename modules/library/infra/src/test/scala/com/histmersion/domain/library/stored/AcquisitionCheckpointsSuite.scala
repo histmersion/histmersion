@@ -2,18 +2,33 @@ package com.histmersion
 package domain.library.stored
 
 import domain.automation.agents.Checkpoint
+import domain.kernel.entity.Id
 import domain.library.Citekey
 import domain.library.acquisition.{Candidate, Work}
 import domain.library.workflows.AcquisitionSweep
-import util.jobs.RunJobs
+import util.jobs.{Job, RunJobs}
 
 import munit.FunSuite
+
+import java.util.UUID
 
 final class AcquisitionCheckpointsSuite extends FunSuite:
   private val codecs = AcquisitionCheckpoints.codecs
   private def offer: Checkpoint.Output = Checkpoint.Output(
     """{"title":"Synthetic goal","notes":null,"queries":["tin trade"],"candidates":[{"doi":"10.5555/zq.first","title":"Synthetic evidence","year":2000,"authors":["Synthetic One"],"venue":null,"isOa":true,"query":"tin trade","abstractText":"A bounded abstract."}],"skipped":{"already queued":2,"in the corpus or queued":3},"stored":{"10.5555/zq.first":17}}"""
   )
+
+  test("private ingest progress retains the committed child job beside its accepted result"):
+    val ingested = AcquisitionSweep.Ingested(
+      Work.Doi("10.5555/zq.first"),
+      AcquisitionSweep.Ingested.Source.Stored(Citekey("zqs_ingested"))
+    )
+    val job = Id.of[Job](UUID.fromString("00000000-0000-7000-8000-000000000001"))
+    Vector(None, Some(job)).foreach { child =>
+      val progress = AcquisitionSweep.Ingesting(AcquisitionSweep.Tried(Vector(ingested), Vector.empty), child)
+      assertEquals(codecs.ingesting.read(codecs.ingesting.write(progress)), Right(progress))
+    }
+    assert(codecs.ingesting.read(Checkpoint.Output("""{"tried":null,"job":null}""")).isLeft)
 
   test("discovery retains the flat legacy candidate, count-map and stored DOI-map shapes"):
     val found = codecs.discovered.read(offer).fold(error => fail(error.toString), identity)

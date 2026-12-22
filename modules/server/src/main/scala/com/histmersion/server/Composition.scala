@@ -71,6 +71,7 @@ import config.library.OcrConfig
 import config.library.{
   AcquirePolicyConfig,
   AcquisitionConfig,
+  AcquisitionWorkflowConfig,
   AutoEnrichConfig,
   CandidateLimitsConfig,
   CandidateSweepConfig,
@@ -257,6 +258,7 @@ import domain.library.query.QueryService
 import domain.library.search.{Histogram, Search, SearchService}
 import domain.library.sources.{Source, SourceService}
 import domain.library.workflows.{
+  AcquisitionSweep,
   AutoEnrich,
   AutoEnrichment,
   CurrencyCheck,
@@ -604,7 +606,8 @@ final class Composition(
     val currencySettings: Option[Live[CurrencyCheck.Settings]] = None,
     val goalPlanning: Option[GoalPlanningWiring.Inputs] = None,
     val autoEnrichSettings: Option[Live[AutoEnrich.Settings]] = None,
-    val enrichment: Option[EnrichmentWiring.Inputs] = None
+    val enrichment: Option[EnrichmentWiring.Inputs] = None,
+    val acquisitionPlan: Option[AcquisitionWiring.Inputs] = None
 ) extends SharedCapability:
   private lazy val remoteCovers: OpenLibrary.Fetch^ =
     val settings = openLibrarySettings
@@ -1691,6 +1694,31 @@ final class Composition(
       )
     case _ => None
 
+  lazy val acquisitionWorkflow: Option[AcquisitionSweep] = (acquisitionPlan, modelChoice) match
+    case (Some(inputs), Some(choice)) =>
+      Some(
+        AcquisitionWiring(
+          goals,
+          goalRecords,
+          sources,
+          candidates,
+          sweeping,
+          discovery,
+          fetching,
+          ingestQueue,
+          worklist,
+          queues,
+          mediaTransactions,
+          authorizer,
+          answers,
+          inputs.settings,
+          choice.selection,
+          inputs.canonical,
+          clock
+        ).program
+      )
+    case _ => None
+
   lazy val agentRegistry: AgentRegistry^ = AgentRegistry(
     libraryAgentTools,
     researchAgentTools,
@@ -1698,8 +1726,9 @@ final class Composition(
     workflowDefinitions = currencyWorkflow.toVector.map(_ => CurrencyCheck.definition) ++
       goalWorkflow.toVector.map(_ => GoalPlanning.definition) ++ enrichWorkflow.toVector.map(_ =>
         EnrichSource.definition
-      ),
-    programs = currencyWorkflow.toVector ++ goalWorkflow.toVector ++ enrichWorkflow.toVector
+      ) ++ acquisitionWorkflow.toVector.map(_ => AcquisitionSweep.definition),
+    programs =
+      currencyWorkflow.toVector ++ goalWorkflow.toVector ++ enrichWorkflow.toVector ++ acquisitionWorkflow.toVector
   )
   lazy val agentTrees: TreeGenerator = BundledTrees(agentGeneration, agentHomes, agentRegistry.offered, clock)
   lazy val lentTools: Mcp.Gate =
@@ -2547,6 +2576,31 @@ object Composition:
       )(using Hot.Release.nothing, outbound)
       canonical <- CanonicalFiles.bundled(AgentDefinition.bundled.flatMap(_.tools).distinct, AgentRole.values.toVector)
     yield EnrichmentWiring.Inputs(Live.of(graph, hot), Live.of(graph, placeholder), canonical)
+
+  def acquisitionInputs(
+      graph: Graph[Layers, Http^{}]
+  )(using outbound: Http^): Either[Problems, AcquisitionWiring.Inputs] =
+    for
+      hot <- graph.node[AcquisitionSweep.Settings](
+        Plan.Name("agents.acquisition-sweep"),
+        Vector.empty,
+        Vector(
+          Plan.Key("histmersion.agents.scheduler"),
+          Plan.Key("histmersion.agents.step"),
+          Plan.Key("histmersion.agents.providers"),
+          Plan.Key("histmersion.agents.watchdog")
+        )
+      ) { building =>
+        (for
+          steps <- StepConfig.limits(building.config.resolved)
+          limit <- RunWatchdogConfig.providerLimit(building.config.resolved)
+          settings <- AcquisitionWorkflowConfig.settings(building.config.resolved, steps, limit)
+        yield settings).left.map(_ =>
+          NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.agents.scheduler")))
+        )
+      }(using Hot.Release.nothing, outbound)
+      canonical <- CanonicalFiles.bundled(AgentDefinition.bundled.flatMap(_.tools).distinct, AgentRole.values.toVector)
+    yield AcquisitionWiring.Inputs(Live.of(graph, hot), canonical)
 
   def currencySettings(
       graph: Graph[Layers, Http^{}]

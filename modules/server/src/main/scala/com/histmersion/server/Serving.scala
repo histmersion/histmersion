@@ -910,6 +910,7 @@ object Serving:
                     goalPlanning <- Composition.goalPlanningInputs(graph)
                     autoEnrichSettings <- Composition.autoEnrichSettings(graph)
                     enrichment <- Composition.enrichmentInputs(graph)
+                    acquisitionPlan <- Composition.acquisitionInputs(graph)
                     runDocuments <- Composition.runDocuments(graph)
                     modelSpending = ModelSpending(
                       spendingSettings,
@@ -979,6 +980,7 @@ object Serving:
                         goalPlanning,
                         autoEnrichSettings,
                         enrichment,
+                        acquisitionPlan,
                         runDocuments
                       )
                     ),
@@ -1034,6 +1036,7 @@ object Serving:
                               goalPlanning,
                               autoEnrichSettings,
                               enrichment,
+                              acquisitionPlan,
                               runDocuments
                             )
                           ),
@@ -1806,6 +1809,7 @@ object Serving:
                               goalPlanning = Some(goalPlanning),
                               autoEnrichSettings = Some(autoEnrichSettings),
                               enrichment = Some(enrichment),
+                              acquisitionPlan = Some(acquisitionPlan),
                               modelRuntimes = pluginHost.runtimes.map(bounds =>
                                 PluginModelClients.Runtimes(
                                   launcher = processes,

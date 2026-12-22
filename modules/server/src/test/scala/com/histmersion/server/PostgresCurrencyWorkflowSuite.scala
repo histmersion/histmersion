@@ -9,7 +9,9 @@ import domain.catalogue.places.{PlaceScopeService, PlaceService, PostgresPlaceRe
 import domain.kernel.time.Year
 import domain.library.acquisition.{
   AssessmentService,
+  CandidateService,
   PostgresAssessmentRepository,
+  PostgresCandidateRepository,
   PostgresWorklistRepository,
   WorklistService
 }
@@ -20,6 +22,7 @@ import domain.library.sources.{PostgresSourceRepository, Samples, Source, Source
 import util.data.exchange.Carried
 import util.database.{Instance, TestDatabase}
 import util.identity.{Ids, OriginService, PostgresOriginRepository}
+import util.jobs.{JobService, PostgresJobRepository}
 
 import hearth.kindlings.optics.syntax.*
 
@@ -70,6 +73,8 @@ final class PostgresCurrencyWorkflowSuite extends CurrencyWorkflowContract:
               CurrencyWorkflowContract.gazetteerSite
             ),
             assessments = AssessmentService(database.transactor, PostgresAssessmentRepository(), clock),
+            candidates = CandidateService(database.transactor, PostgresCandidateRepository(), clock),
+            jobs = JobService(database.transactor, PostgresJobRepository(), clock, Ids(clock, Random(91))),
             goals = GoalService(database.transactor, PostgresGoalRepository()),
             records = GoalRecordService(database.transactor, PostgresGoalRepository(), site),
             queues = QueueService(database.transactor, PostgresQueueRepository(), site),
