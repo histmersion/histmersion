@@ -82,12 +82,6 @@ object OracleAnswer:
         status + laidOut(Json.Obj(JsonObject(kept)))
       case _ => answer
 
-  def names(table: String): Map[String, String] =
-    table.linesIterator
-      .map(_.split("\t", 2).toList)
-      .collect { case uid :: name :: Nil => uid -> name }
-      .toMap
-
   def sorted(json: Json): Json = json match
     case Json.Obj(fields) =>
       Json.Obj(JsonObject(fields.fields.sortBy(_._1).map((key, value) => key -> sorted(value))))
