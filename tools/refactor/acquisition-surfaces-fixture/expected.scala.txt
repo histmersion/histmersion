@@ -1,0 +1,23 @@
+package com.histmersion {
+  package domain.library.workflows.acquire {
+    final class AcquisitionPlanner extends AcquisitionSweep.Planner {
+      def role = AgentRole.Planner
+      def ask = AcquisitionPlanner.shape
+    }
+    object AcquisitionPlanner { val shape = "Planner" }
+    final class AcquisitionServices { def use = AcquisitionServices.run }
+    object AcquisitionServices { def run = () }
+    final class AcquisitionUpstream extends AcquisitionSweep.Upstream
+    object AcquisitionUpstream
+  }
+  package server {
+    import domain.library.workflows.acquire.{AcquisitionPlanner, AcquisitionServices, AcquisitionUpstream}
+    val value = AcquisitionPlanner(AcquisitionServices(), AcquisitionUpstream())
+    val role = AgentRole.Planner
+  }
+  package server {
+    import domain.library.workflows.acquire.AcquisitionPlanner as AcquisitionPlanner
+    val value = AcquisitionPlanner.shape
+  }
+  package foreign { object Planner; val role = Planner }
+}
