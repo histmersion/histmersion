@@ -32,6 +32,23 @@ continuously, with the owner's reviews), which is a planning figure and not a co
 - **The old app meanwhile:** in service; it gets only data-safety fixes and the migrations the data check asks for
   (`migration.md` §3), plus the V115/V116 deploy. Planned features go to the new app.
 
+## What parity means (owner, 2026-12-22)
+
+The cut-over bar is **functional parity**, not identical answers:
+
+- every capability the current app has exists in the new one, or its agreed replacement does (the redesign's
+  stricter checks, the new UI, the plugin model and the accepted differences in `migration.md` §6);
+- **no data is lost**: every source, finding, article, place, period, event, attestation, picture, goal, queue item,
+  run record and everything already fetched migrates and reads back;
+- **research in flight continues**: goals, managers, work lists, reviews, acquisitions and scheduled runs resume on
+  the new version from the state the old one left.
+
+Outputs (drafts, model answers, rankings) need not be identical. The MCP tools, CLI commands and REST shapes are
+means to these ends and carry no commitment. Wherever an acceptance cell below says "equivalence", "oracle" or
+"replay", it is satisfied by functional, law and two-twin contract tests of the same capability, plus the data and
+continuation checks of M12 — not by matching master's recorded answers byte for byte. The recorded answers stay
+only while they are the cheapest way to show a capability works, and are retired as issue #626 describes.
+
 ## Milestones
 
 | | milestone | scope | acceptance | estimate (lane-weeks) | depends on |
