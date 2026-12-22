@@ -39,21 +39,22 @@ final class RunModels[C^](
     spending: ReservingClients.Settings,
     whole: RunModels.Whole
 ) extends RunProgram.Models:
-  def model[Ts <: Tuple, A](
+  def checked[Ts <: Tuple, A, B](
       definition: AgentDefinition[Ts],
       name: Checkpoint.Name,
       ref: ModelRef,
       question: ToolLoop.Step[A],
-      codec: RunSteps.Codec[A],
+      raw: RunSteps.Codec[A],
+      codec: RunSteps.Codec[B],
       retries: StepState.MaxRetries,
       limit: Duration,
       allowed: Vector[ToolName]
-  )(validate: A -> Either[RunSteps.Feedback, A]): Either[RunSteps.Halt, A] =
+  )(validate: (A, RunSteps.Round) -> Either[RunSteps.Feedback, B]): Either[RunSteps.Halt, B] =
     val identity = AgentRun.Step(
       StepTokens.run(record.row.id),
       AgentRun.Step.Name.lift.carried(name)
     )
-    steps.model(name, codec, retries) { feedback =>
+    steps.modelWithRound(name, codec, retries) { (feedback, round) =>
       for
         settings <- spending.spending.left.map(RunSteps.Halt.Pause(_))
         billing <- settings.billing(ref).left.map(RunSteps.Halt.Pause(_))
@@ -93,7 +94,7 @@ final class RunModels[C^](
             val result = observed.result
             val checked = result.answer.left
               .map(problem => RunSteps.Feedback.lift.carried(ModelWording.line(problem)))
-              .flatMap(validate)
+              .flatMap(answer => validate(answer, round))
             Right(
               RunSteps.Answered(
                 checked,
@@ -106,7 +107,7 @@ final class RunModels[C^](
                         result.answer.left.toOption.map(problem => RunSteps.Halt.Pause(NonEmptyVector.one(problem)))
                       case ToolLoop.Finish.Answered | ToolLoop.Finish.IterationLimit => None
                   ),
-                rejectedOutput = Option.when(checked.isLeft)(result.answer.toOption.map(codec.write)).flatten
+                rejectedOutput = Option.when(checked.isLeft)(result.answer.toOption.map(raw.write)).flatten
               )
             )
           }
