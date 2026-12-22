@@ -88,7 +88,9 @@ object ApprovalOperations extends Catalogue[ApprovalOperations], Rendered[Approv
   private def filters: Input[Approval.Query] = Input
     .pair(
       Input.triple(
-        Input.query(query[Option[Approval.Word]]("state")),
+        Input.query(
+          query[Option[Approval.Word]]("state").validateOption(Approval.Word.states).default(Some(Approval.Word.open))
+        ),
         Input.query(query[Option[Approval.Word]]("kind")),
         Input.query(query[Option[Approval.Word]]("subject"))
       ),
@@ -96,7 +98,7 @@ object ApprovalOperations extends Catalogue[ApprovalOperations], Rendered[Approv
         Input.triple(
           Input.query(query[Option[Approval.Word]]("goal")),
           Input.query(query[Option[Approval.Word]]("decidedBy")),
-          Input.query(query[Option[Approval.Count]]("limit"))
+          Input.query(query[Option[Approval.Count]]("limit").validateOption(Approval.Count.positive))
         ),
         Input.pair(Input.query(query[Option[Approval.Id]]("before")), Input.query(query[Option[Approval.Id]]("upTo")))
       )
@@ -130,7 +132,7 @@ object ApprovalOperations extends Catalogue[ApprovalOperations], Rendered[Approv
         exchange = Exchange.post(
           Input.triple(
             Input.capture(path[Approval.Id]("id")).at("api", "agents", "approvals"),
-            Input.capture(path[Approval.Word]("decision")),
+            Input.capture(path[Approval.Word]("decision").validate(Approval.Word.decisions)),
             Input.body(Operation.json[Approval.Decision])
           ),
           Output.body(Operation.json[Approval])

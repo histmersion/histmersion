@@ -1,7 +1,9 @@
 package com.histmersion
 package domain.automation.agents
 
+import domain.automation.approvals.{ApprovalService, DecisionState}
 import domain.automation.models.{ModelClient, ModelRef, Price, Usage}
+import domain.automation.subjects.Approval
 import domain.kernel.creator.Creator
 import domain.kernel.problem.{Outcome, Problem, Problems}
 import kernel.Newtype
@@ -26,7 +28,8 @@ final class RunSteps(
     clock: Clock,
     sequence: SharedState[Checkpoint.Seq],
     errors: RunSteps.Errors,
-    control: Engine.Control = Engine.Control()
+    control: Engine.Control = Engine.Control(),
+    approvals: Option[RunApprovals] = None
 )(using Creator):
   import RunSteps.*
 
@@ -50,6 +53,53 @@ final class RunSteps(
 
   def code[A](name: Checkpoint.Name, codec: Codec[A])(body: Writes -> Either[Problems, A]): Either[Halt, A] =
     codeAt(sequence.getAndUpdate(Checkpoint.Seq.after), name, codec)(body)
+
+  def approval(
+      name: Checkpoint.Name,
+      codec: Codec[RunApprovals.Decided],
+      proposed: ApprovalService.Proposed
+  )(using proposer: Creator): Either[Halt, RunApprovals.Decided] =
+    val seq = sequence.getAndUpdate(Checkpoint.Seq.after)
+    control.entered(seq, RunJobs.Stamp.now(clock))
+    replayed(seq, name, codec).flatMap {
+      case Some(value)                            => Right(value)
+      case None if run.row.dry == RunJobs.Dry.Yes =>
+        codeAt(seq, name, codec) { writes =>
+          writes.write(Checkpoint.Output.lift.carried(proposed.payload))(
+            Left(NonEmptyVector.one(Refused.ApprovalsUnavailable))
+          )(
+            RunApprovals.Decided(
+              approved = RunApprovals.Approved.yes,
+              approval = None,
+              note = Some(ApprovalService.Note("dry run"))
+            )
+          )
+        }
+      case None =>
+        runs
+          .publishing(lease, run.row.id) { _ =>
+            for
+              _ <- admitted
+              store <- approvals.toRight(NonEmptyVector.one(Refused.ApprovalsUnavailable))
+              record <- store.open(run, seq, proposed)(using proposer)
+            yield record
+          }
+          .left
+          .map(Halt.Fail(_))
+          .flatMap { record =>
+            if record.state == DecisionState.Open then Left(Halt.Wait(record.id))
+            else
+              codeAt(seq, name, codec)(_ =>
+                Right(
+                  RunApprovals.Decided(
+                    approved = RunApprovals.Approved.of(record.state),
+                    approval = Some(record.id),
+                    note = record.note
+                  )
+                )
+              )
+          }
+    }
 
   def model[C^, A](name: Checkpoint.Name, codec: Codec[A], retries: StepState.MaxRetries)(
       call: (Feedback -> Either[Halt, Answered[A]])^{C}
@@ -237,6 +287,7 @@ final class RunSteps(
                     case Halt.Pause(problems) => Some(errors.entries(problems))
                     case Halt.Fail(problems)  => Some(errors.entries(problems))
                     case Halt.Cancel          => None
+                    case Halt.Wait(_)         => None
                   }
                 )
               )
@@ -310,6 +361,7 @@ object RunSteps:
     case Cancel
     case Fail(problems: Problems)
     case Pause(problems: Problems)
+    case Wait(approval: Approval.Id)
 
   final case class Details(
       model: Option[ModelRef.Wire],
@@ -344,6 +396,7 @@ object RunSteps:
     private[agents] def recorded: Option[Checkpoint.Output] = Checkpoint.Output.collected(skipped.get())
 
   enum Refused extends Problem derives CanEqual:
+    case ApprovalsUnavailable
     case Reordered(seq: Checkpoint.Seq, recorded: Checkpoint.Name, asked: Checkpoint.Name)
     case CheckpointUnread(seq: Checkpoint.Seq, name: Checkpoint.Name, why: Checkpoint.Output)
     case Invalid(name: Checkpoint.Name, why: Feedback)
@@ -355,8 +408,8 @@ object RunSteps:
     halts
       .find(_ == Halt.Cancel)
       .orElse(halts.find {
-        case Halt.Fail(_)                => true
-        case Halt.Cancel | Halt.Pause(_) => false
+        case Halt.Fail(_)                               => true
+        case Halt.Cancel | Halt.Pause(_) | Halt.Wait(_) => false
       })
       .orElse(halts.headOption)
       .toLeft(results.collect { case Right(value) => value })

@@ -41,6 +41,8 @@ object RunWording:
       )
 
   def checkpoint(problem: RunSteps.Refused): Problem = problem match
+    case RunSteps.Refused.ApprovalsUnavailable =>
+      entry(Problem.Case("ApprovalsUnavailable"), "the run has no approval store")
     case RunSteps.Refused.Reordered(seq, recorded, asked) =>
       entry(Problem.Case("Reordered"), s"checkpoint ${seq.shown} is '${recorded.shown}', not '${asked.shown}'")
     case RunSteps.Refused.CheckpointUnread(seq, name, why) =>

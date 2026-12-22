@@ -36,6 +36,16 @@ final class RunErrors(answers: Answers, ids: IdSource) extends Encoding:
   def interrupted: RunJobs.Entries = StoredEntry.written(Vector(RunErrors.interrupted))
 
   def halted(halt: RunSteps.Halt): RunJobs.Entries = halt match
+    case RunSteps.Halt.Wait(approval) =>
+      StoredEntry.written(
+        Vector(
+          RunErrors.entry(
+            StoredEntry.Case("Waiting"),
+            Json.obj("approval" -> RunErrors.json(approval)),
+            RunErrors.Words.of(s"approval ${approval.shown} waits for a person")
+          )
+        )
+      )
     case RunSteps.Halt.Cancel =>
       StoredEntry.written(
         Vector(

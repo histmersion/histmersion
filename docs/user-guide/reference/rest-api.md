@@ -81,8 +81,13 @@ creation instant, ids and subject counts. `POST /api/agents/approvals/decide` ta
 matching open approvals oldest first, with one transaction per decision; a refusal does not stop the rest.
 Its result carries `matched`, `decided`, `failed` (ids and problems), and `left`. A preview writes nothing.
 
-Run-backed list filters await S7's run-facts adapter and currently return `RunsUnavailable` for such rows.
-Unattended activation and blocking-run wake-up remain S7's integration work.
+Run-backed filters use the durable run owner's goal and manager facts. Blocking steps enter `waiting` and release
+their worker. The worker rereads durable decisions after a restart or missed wake-up, then checkpoints the decision
+before continuing. Cancelling a run rejects its open step approvals atomically with the run transition.
+Configured automatic decisions inside a person's run use that run starter's current owner permissions. Missing
+permission leaves the proposal open. Unattended system authority remains disabled.
+Decision inputs expose `approve` and `reject` in their schemas; list states expose their closed vocabulary, and
+request limits must be positive. List and detail Markdown show the decision bucket and any decide-by instant.
 
 S9 declares `POST /api/merge/apply` with `bundle`, `planHash` and the same resolution selections
 as planning, plus `GET /api/merge/apply/{job}`. The response carries `job`, `state`, `bundle`,

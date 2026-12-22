@@ -19,8 +19,13 @@ import java.time.temporal.ChronoUnit
 
 trait ApprovalService:
   def open(proposed: ApprovalService.Proposed)(using Creator): Either[Problems, ApprovalService.Record]
+  def propose(proposed: ApprovalService.Proposed, policy: DecisionPolicy)(effects: ApprovalService.Effects)(using
+      Granted[Permission.ResearchWrite],
+      Creator
+  ): Either[Problems, ApprovalService.Record]
   def found(id: Approval.Id): Either[Problems, ApprovalService.Record]
   def snapshot: Either[Problems, Vector[ApprovalService.Record]]
+  def forRun(run: AgentRun.Id): Either[Problems, Vector[ApprovalService.Record]]
   def forStep(run: AgentRun.Id, seq: Checkpoint.Seq): Either[Problems, Option[ApprovalService.Record]]
   def decide(id: Approval.Id, decision: ApprovalService.Decision, note: Option[ApprovalService.Note])(
       effects: ApprovalService.Effects
@@ -36,7 +41,18 @@ object ApprovalService:
   object Note extends Newtype[String, Pure]:
     def cleaned(note: Note): Option[Note] = Option.when(unwrap(note).trim.nonEmpty)(carry(unwrap(note).trim))
   type Result = Result.T
-  object Result extends Newtype[String, Pure]
+  object Result extends Newtype[String, Pure]:
+    private[approvals] def automatic(result: Result): Result =
+      carry("applied automatically: " + unwrap(result).stripPrefix("applied: "))
+    private[approvals] def automaticFailure(result: Result): Result =
+      carry("automatic decision failed: " + unwrap(result))
+    def actor(result: Option[Result]): OpenWork.Actor =
+      if result.exists(value =>
+          unwrap(value).startsWith("applied automatically") || unwrap(value).startsWith("approved automatically") ||
+            unwrap(value).startsWith("automatic decision failed:")
+        )
+      then OpenWork.Actor.Agents
+      else OpenWork.Actor.Owner
   type At = At.T
   object At extends Newtype[Instant, Pure]:
     def now(clock: Clock): At = carry(clock.instant().truncatedTo(ChronoUnit.MICROS))
@@ -90,6 +106,7 @@ object ApprovalService:
     def validate(record: Record): Either[Problems, Unit]
     def apply(record: Record)(using Granted[Permission.ResearchWrite], Creator): Either[Problems, Result]
     def failed(problems: Problems): Result
+    def continuation: Result = Result("approved — the run that proposed it continues and applies it")
 
   enum Content:
     case Source(value: SourceProposal)
@@ -140,6 +157,7 @@ object ApprovalService:
     def found(id: Approval.Id)(using ReadTx): Either[Problems, Record]
     def locked(id: Approval.Id)(using WriteTx): Either[Problems, Record]
     def snapshot(using ReadTx): Either[Problems, Vector[Record]]
+    def forRun(run: AgentRun.Id)(using ReadTx): Either[Problems, Vector[Record]]
     def forStep(run: AgentRun.Id, seq: Checkpoint.Seq)(using ReadTx): Either[Problems, Option[Record]]
     def settle(record: Record, to: DecisionState, at: At, note: Option[Note], result: Result)(using
         WriteTx
@@ -173,8 +191,13 @@ object ApprovalService:
   ) extends ApprovalService:
     def open(proposed: Proposed)(using Creator): Either[Problems, Record] =
       openable(proposed).flatMap(_ => transactor.write(repository.insert(proposed, At.now(clock))))
+    def propose(proposed: Proposed, policy: DecisionPolicy)(effects: Effects)(using
+        Granted[Permission.ResearchWrite],
+        Creator
+    ): Either[Problems, Record] = shared.atomically(ApprovalService.propose(this, proposed, policy, effects))
     def found(id: Approval.Id): Either[Problems, Record] = transactor.read(repository.found(id))
     def snapshot: Either[Problems, Vector[Record]] = transactor.read(repository.snapshot)
+    def forRun(run: AgentRun.Id): Either[Problems, Vector[Record]] = transactor.read(repository.forRun(run))
     def forStep(run: AgentRun.Id, seq: Checkpoint.Seq): Either[Problems, Option[Record]] =
       transactor.read(repository.forStep(run, seq))
 
@@ -200,7 +223,7 @@ object ApprovalService:
 
     def closeForRun(run: AgentRun.Id, why: Result)(using Creator): Either[Problems, Vector[Record]] =
       shared.atomically {
-        snapshot.flatMap(
+        forRun(run).flatMap(
           _.filter(record =>
             record.proposed.run.contains(run) && record.proposed.seq.nonEmpty && record.state == DecisionState.Open
           ).sortBy(_.id).foldLeft[Either[Problems, Vector[Record]]](Right(Vector.empty)) { (before, record) =>
@@ -218,6 +241,11 @@ object ApprovalService:
       }
 
   final class InMemory(memory: SharedMemory, state: SharedState[Vector[Record]], clock: Clock) extends ApprovalService:
+    def propose(proposed: Proposed, policy: DecisionPolicy)(effects: Effects)(using
+        Granted[Permission.ResearchWrite],
+        Creator
+    ): Either[Problems, Record] = memory.atomically(ApprovalService.propose(this, proposed, policy, effects))
+
     def open(proposed: Proposed)(using creator: Creator): Either[Problems, Record] = memory.atomically {
       openable(proposed).map { _ =>
         val before = state.get()
@@ -234,6 +262,8 @@ object ApprovalService:
     def found(id: Approval.Id): Either[Problems, Record] =
       state.get().find(_.id == id).toRight(NonEmptyVector.one(Refused.Missing(id)))
     def snapshot: Either[Problems, Vector[Record]] = Right(ordered(state.get()))
+    def forRun(run: AgentRun.Id): Either[Problems, Vector[Record]] =
+      Right(ordered(state.get().filter(_.proposed.run.contains(run))).reverse)
     def forStep(run: AgentRun.Id, seq: Checkpoint.Seq): Either[Problems, Option[Record]] = Right(
       state.get().find(row => row.proposed.run.contains(run) && row.proposed.seq.contains(seq))
     )
@@ -300,7 +330,23 @@ object ApprovalService:
     if decision == Decision.Reject then Right(Result("rejected"))
     else
       effects.validate(record).flatMap { _ =>
-        if blocking(record.proposed.kind) then
-          Right(Result("approved — the run that proposed it continues and applies it"))
+        if blocking(record.proposed.kind) then Right(effects.continuation)
         else effects(record)(using summon[Granted[Permission.ResearchWrite]], record.creator)
       }
+
+  private def propose(service: ApprovalService, proposed: Proposed, policy: DecisionPolicy, effects: Effects)(using
+      Granted[Permission.ResearchWrite],
+      Creator
+  ): Either[Problems, Record] =
+    service.open(proposed).flatMap { record =>
+      if record.state != DecisionState.Open || policy.actor(record.proposed.kind) != OpenWork.Actor.Agents then
+        Right(record)
+      else
+        val automatic = new Effects:
+          def validate(record: Record): Either[Problems, Unit] = effects.validate(record)
+          def apply(record: Record)(using Granted[Permission.ResearchWrite], Creator): Either[Problems, Result] =
+            effects(record).map(Result.automatic)
+          def failed(problems: Problems): Result = Result.automaticFailure(effects.failed(problems))
+          override def continuation: Result = Result("approved automatically (agents.approvals)")
+        service.decide(record.id, Decision.Approve, None)(automatic)
+    }

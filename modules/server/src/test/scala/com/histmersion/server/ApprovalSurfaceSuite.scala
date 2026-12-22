@@ -4,7 +4,7 @@ package server
 import api.automation.approvals.Approval as Wire
 import api.automation.approvals.ApprovalOperations
 import api.kernel.operation.{Catalogue, Command, Surface}
-import domain.automation.approvals.ApprovalService
+import domain.automation.approvals.{ApprovalService, DecisionState}
 import domain.automation.subjects.{Approval, OpenWork, Subject}
 import domain.kernel.creator.Creator
 import domain.kernel.grant.Granted
@@ -12,10 +12,12 @@ import domain.kernel.principal.Principal
 import domain.library.Citekey
 import domain.library.sources.Source
 import kernel.boundary.text.Show.shown
+import operations.registry.ToolInput
 import util.runtime.Scope
 import util.settings.Access
 
 import com.github.plokhotnyuk.jsoniter_scala.core.readFromString
+import hearth.kindlings.tapirschemaderivation.KindlingsSchema
 import munit.FunSuite
 import sttp.client4.{basicRequest, DefaultSyncBackend, UriContext}
 import sttp.tapir.server.netty.sync.NettySyncServer
@@ -24,6 +26,17 @@ import scala.io.Source as TextSource
 
 final class ApprovalSurfaceSuite extends FunSuite:
   private def loopback: Access.Network = Access.Written("127.0.0.0/8").network.getOrElse(fail("no network"))
+
+  test("approval query, bulk input and complete page schemas match their generated snapshots"):
+    Vector(
+      "approval-query-schema.json" -> ToolInput.of(summon[KindlingsSchema[Wire.Query]].schema),
+      "approval-bulk-schema.json" -> ToolInput.of(summon[KindlingsSchema[Wire.Bulk]].schema),
+      "approval-page-schema.json" -> ToolInput.of(summon[KindlingsSchema[Wire.Page]].schema)
+    ).foreach { (name, schema) =>
+      val source = TextSource.fromResource(s"contract/$name")
+      try assertNoDiff(schema.shown + "\n", source.mkString)
+      finally source.close()
+    }
 
   test("the approval contract snapshot pins paths, commands and permissions on all three surfaces"):
     val actual = ApprovalOperations.operations
@@ -107,6 +120,23 @@ final class ApprovalSurfaceSuite extends FunSuite:
         assert(list.body.fold(identity, identity).contains("\"state\":\"open\""))
         val page = readFromString[Wire.Page](list.body.fold(identity, identity))
         assert(Wire.markdown(page).shown.contains("zzapproval"))
+        val invalidState =
+          basicRequest.get(uri"http://127.0.0.1:${binding.port}/api/agents/approvals?state=unknown").send(backend)
+        assertEquals(invalidState.code.code, 400)
+        val invalidLimit =
+          basicRequest.get(uri"http://127.0.0.1:${binding.port}/api/agents/approvals?limit=0").send(backend)
+        assertEquals(invalidLimit.code.code, 400)
+        val unknownField = basicRequest
+          .post(uri"http://127.0.0.1:${binding.port}/api/agents/approvals/${row.id.shown}/approve")
+          .contentType("application/json")
+          .body("""{"unexpected":1}""")
+          .send(backend)
+        assertEquals(unknownField.code.code, 400)
+        assert(unknownField.body.fold(identity, identity).contains("unexpected"))
+        assertEquals(
+          composition.approvals.found(row.id).map(_.state),
+          Right(DecisionState.Open)
+        )
         val preview = basicRequest
           .post(uri"http://127.0.0.1:${binding.port}/api/agents/approvals/decide")
           .contentType("application/json")

@@ -5,7 +5,6 @@ import api.automation.approvals.Approval as Wire
 import api.kernel.problem.Problem as WireProblem
 import domain.automation.subjects.{AgentRun, Approval, OpenWork, Subject}
 import domain.automation.workflows.ApprovalEffect
-import domain.kernel.creator.Creator
 import domain.kernel.grant.{Granted, Permission}
 import domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
 import kernel.Newtype
@@ -36,22 +35,7 @@ final class ApprovalControllers(
 ):
   import ApprovalControllers.*
 
-  private val settlement: ApprovalService.Effects = new ApprovalService.Effects:
-    def validate(record: ApprovalService.Record): Either[Problems, Unit] = proposals.read(record).map(_ => ())
-    def apply(
-        record: ApprovalService.Record
-    )(using Granted[Permission.ResearchWrite], Creator): Either[Problems, ApprovalService.Result] =
-      effects
-        .foldLeft[Option[Either[Problems, ApprovalService.Result]]](None) { (before, effect) =>
-          before.orElse(
-            Option.when(effect.subject == ApprovalEffect.Subject.lift.carried(record.proposed.kind))(effect(record))
-          )
-        }
-        .getOrElse(Left(NonEmptyVector.one(ApprovalService.Refused.Unsupported(record.proposed.kind))))
-    def failed(problems: Problems): ApprovalService.Result =
-      ApprovalService.Result.lift.carried(
-        Text.of(problems.toVector.map(problem => answers.wire(problem).text.shown).mkString("; "))
-      )
+  private val settlement: ApprovalService.Effects = ApprovalSettlement(proposals, effects, answers)
 
   def list(asked: Wire.Query): Either[Problems, Wire.Page] =
     for
@@ -163,7 +147,7 @@ final class ApprovalControllers(
             ) && (ids.isEmpty || ids
             .contains(Wire.Id.lift.carried(row.id)))
         )
-        .sortBy(_.id)
+        .sortBy(row => (row.created, row.id))
         .take(
           ApprovalService.Size.count(
             ApprovalService.Size.bounded(
@@ -176,7 +160,11 @@ final class ApprovalControllers(
       attempts = selected.map { row =>
         val id = Wire.Id.lift.carried(row.id)
         id -> (if asked.dryRun.exists(_.shown == "true") then Right(())
-               else decide(id, asked.decision, Wire.Decision(asked.note), caller).map(_ => ()))
+               else
+                 decide(id, asked.decision, Wire.Decision(asked.note), caller).flatMap { record =>
+                   if record.state == Wire.Word("failed") then refused(Problem.EffectFailed(record.id, record.result))
+                   else Right(())
+                 })
       }
       remaining <- approvals.snapshot
     yield Wire.BulkResult(
@@ -198,7 +186,10 @@ object ApprovalControllers:
     case UnknownActor(word: Wire.Word)
     case UnknownDecision(word: Wire.Word)
     case EmptySelection
-    def outcome: Outcome = Outcome.Usage
+    case EffectFailed(id: Wire.Id, result: Option[Wire.Word])
+    def outcome: Outcome = this match
+      case EffectFailed(_, _)                                                                       => Outcome.Fault
+      case UnknownState(_) | UnknownKind(_) | UnknownActor(_) | UnknownDecision(_) | EmptySelection => Outcome.Usage
 
   private type Text = Text.T
   private object Text extends Newtype[String, Pure]:
@@ -217,7 +208,7 @@ object ApprovalControllers:
   private def refused[A](problem: Problem): Either[Problems, A] = Left(NonEmptyVector.one(problem))
   private def stateOf(word: Option[Wire.Word]): Either[Problems, Option[String]] =
     word.map(_.shown.trim.toLowerCase(Locale.ROOT)).filter(_.nonEmpty) match
-      case None                                                                => Right(Some("open"))
+      case None                                                                => Right(Some(Wire.Word.open.shown))
       case Some("all")                                                         => Right(None)
       case Some(state) if Set("open", "approved", "rejected", "failed")(state) => Right(Some(state))
       case Some(state) => refused(Problem.UnknownState(Wire.Word.lift.carried(Text.of(state))))
@@ -274,7 +265,7 @@ object ApprovalControllers:
         json.asObject.flatMap(_(name)).flatMap(_.asString).map(value => Wire.Word.lift.carried(Text.of(value)))
       val by = if row.state == DecisionState.Open then None
       else if row.note.exists(note => Text.read(note).startsWith("autopilot:")) then Some(Wire.Word("autopilot"))
-      else if row.note.isEmpty && row.result.exists(result => Text.read(result).startsWith("applied automatically"))
+      else if row.note.isEmpty && ApprovalService.Result.actor(row.result) == OpenWork.Actor.Agents
       then Some(Wire.Word("auto"))
       else Some(Wire.Word("person"))
       val details = row.proposed.details
@@ -314,7 +305,9 @@ object ApprovalControllers:
       case Problem.UnknownActor(word)    => ("UnknownActor", s"unknown approval deciding actor: ${word.shown}")
       case Problem.UnknownDecision(word) =>
         ("UnknownDecision", s"unknown approval decision: ${word.shown}; approve or reject")
-      case Problem.EmptySelection => ("EmptySelection", "select a kind, subject or approval ids")
+      case Problem.EmptySelection           => ("EmptySelection", "select a kind, subject or approval ids")
+      case Problem.EffectFailed(id, result) =>
+        ("EffectFailed", s"approval ${id.shown} failed: ${result.fold("the owner effect failed")(_.shown)}")
     WireProblem(
       WireProblem.Group("approval"),
       WireProblem.Case.lift.carried(Text.of(kind)),
