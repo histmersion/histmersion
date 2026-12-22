@@ -412,6 +412,16 @@ object ReviewArticle:
         models: RunProgram.Models^
     ): Either[RunSteps.Halt, Vector[Ledger.Recheck]]
 
+  trait Fixer extends SharedCapability:
+    def fix(
+        record: RunService.Record,
+        round: Ledger.Round,
+        snapshot: Snapshot,
+        merged: Merged,
+        ledger: Ledger,
+        models: RunProgram.Models^
+    ): Either[RunSteps.Halt, Fix]
+
   trait Codecs:
     def ledger: RunSteps.Codec[Ledger]
     def snapshot: RunSteps.Codec[Snapshot]
