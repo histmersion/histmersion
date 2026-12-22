@@ -509,6 +509,123 @@ final class RunStepsSuite extends FunSuite:
     assertEquals(fixture.attempts.map(_.checkpoint.state), Vector(StepState.Failed))
     assertEquals(fixture.attempts.flatMap(_.error), Vector(StepAttempt.Error("output limit")))
 
+  test("model handoffs retain spending and feedback without consuming judged answer rounds"):
+    val fixture = Fixture(RunJobs.Dry.No)
+    val calls = fixture.memory.cell(Vector.empty[(RunSteps.Feedback, RunSteps.Round)])
+    val why = NonEmptyVector.one(Engine.Refused.Interrupted)
+    val usage = Usage.none.modify(_.input).setTo(Usage.Tokens(11L))
+    val price = value(Price.Spec.prices(Price.Spec("fixture=1/2"))).getOrElse(ModelRef.Model("fixture"), fail("price"))
+    val trace = Vector(
+      StepAttempt.Message(
+        StepAttempt.Message.Number(1),
+        StepAttempt.Message.Role("user"),
+        content = Some(StepAttempt.Message.Text("request")),
+        tool = None,
+        input = None,
+        result = None,
+        latency = Some(StepAttempt.Message.Latency(3))
+      )
+    )
+    val metered = details
+      .modify(_.usage)
+      .setTo(usage)
+      .modify(_.cost)
+      .setTo(price.cost(usage))
+      .modify(_.trace)
+      .setTo(trace)
+    val name = Checkpoint.Name("handoff")
+    val result = fixture.steps.modelWithFallback(name, codec, StepState.MaxRetries(1)) { (feedback, round) =>
+      val seen = calls.updateAndGet(_ :+ (feedback -> round))
+      Right(seen.size match
+        case 1 | 2 | 4 => RunSteps.ModelAnswer.Limited(metered, why)
+        case 3         => RunSteps.ModelAnswer.Judged(RunSteps.Answered(Left(RunSteps.Feedback("amend")), metered))
+        case _         => RunSteps.ModelAnswer.Judged(RunSteps.Answered(Right(7), metered)))
+    }
+    assertEquals(result, Right(7))
+    assertEquals(
+      calls.get().map(_._2),
+      Vector(RunSteps.Round.More, RunSteps.Round.More, RunSteps.Round.More, RunSteps.Round.Last, RunSteps.Round.Last)
+    )
+    assertEquals(
+      calls.get().map(_._1),
+      Vector.fill(3)(RunSteps.Feedback.empty) ++ Vector.fill(2)(RunSteps.Feedback("amend"))
+    )
+    assertEquals(
+      fixture.attempts.map(_.attempt),
+      Vector.iterate(StepState.Attempt.next(StepState.Attempt.none), 5)(StepState.Attempt.next)
+    )
+    assertEquals(fixture.attempts.map(_.checkpoint.state), Vector.fill(4)(StepState.Failed) :+ StepState.Done)
+    assertEquals(fixture.attempts.map(_.usage.input), Vector.fill(5)(Usage.Tokens(11L)))
+    assert(metered.cost != Price.Usd.none)
+    assertEquals(fixture.attempts.map(_.cost), Vector.fill(5)(metered.cost))
+    assertEquals(fixture.attempts.map(_.trace), Vector.fill(5)(trace))
+    assertEquals(
+      fixture.steps.modelWithFallback(name, codec, StepState.MaxRetries(1)) { (_, _) =>
+        fail("an accepted checkpoint must not select or call another model")
+      },
+      Right(7)
+    )
+
+  test("zero validation retries still permits model handoff before the one judged answer"):
+    val fixture = Fixture(RunJobs.Dry.Yes)
+    val calls = AtomicInteger(0)
+    val result = fixture.steps.modelWithFallback(Checkpoint.Name("handoff"), codec, StepState.MaxRetries(0)) {
+      (_, round) =>
+        assertEquals(round, RunSteps.Round.Last)
+        Right(if calls.incrementAndGet() <= 2 then
+          RunSteps.ModelAnswer.Limited(details, NonEmptyVector.one(Engine.Refused.Interrupted))
+        else RunSteps.ModelAnswer.Judged(RunSteps.Answered(Right(7), details)))
+    }
+    assertEquals(result, Right(7))
+    assertEquals(calls.get(), 3)
+    assertEquals(fixture.attempts.map(_.checkpoint.state), Vector(StepState.Failed, StepState.Failed, StepState.Done))
+
+  test("a paused zero-retry step can resume with one last judged answer"):
+    val fixture = Fixture(RunJobs.Dry.No)
+    val name = Checkpoint.Name("paused")
+    val halt = RunSteps.Halt.Pause(NonEmptyVector.one(Engine.Refused.Interrupted))
+    val paused = fixture.steps.modelWithRound(name, codec, StepState.MaxRetries(0)) { (_, round) =>
+      assertEquals(round, RunSteps.Round.Last)
+      Right(RunSteps.Answered(Left(RunSteps.Feedback("provider stopped")), details, Some(halt)))
+    }
+    assertEquals(paused, Left(halt))
+    assertEquals(
+      fixture.steps.modelWithRound(name, codec, StepState.MaxRetries(0)) { (_, round) =>
+        assertEquals(round, RunSteps.Round.Last)
+        Right(RunSteps.Answered(Right(7), details))
+      },
+      Right(7)
+    )
+    assertEquals(fixture.attempts.map(_.checkpoint.state), Vector(StepState.Failed, StepState.Done))
+
+  test("an unsettled model chain stops at the original call allowance plus eight handoffs"):
+    val fixture = Fixture(RunJobs.Dry.No)
+    val calls = AtomicInteger(0)
+    val name = Checkpoint.Name("unsettled")
+    val result = fixture.steps.modelWithFallback(name, codec, StepState.MaxRetries(0)) { (_, _) =>
+      val _ = calls.incrementAndGet()
+      Right(RunSteps.ModelAnswer.Limited(details, NonEmptyVector.one(Engine.Refused.Interrupted)))
+    }
+    assertEquals(result, Left(RunSteps.Halt.Fail(NonEmptyVector.one(RunSteps.Refused.Unsettled(name)))))
+    assertEquals(calls.get(), 9)
+    assertEquals(fixture.attempts.size, 9)
+
+  test("the model call range refuses repeated or wrapped attempt ordinals"):
+    assert(
+      !StepState.Attempt.modelCallAllowed(
+        attempt = StepState.Attempt(1),
+        recorded = StepState.Attempt(1),
+        StepState.MaxRetries(0)
+      )
+    )
+    assert(
+      !StepState.Attempt.modelCallAllowed(
+        attempt = StepState.Attempt(-2147483648),
+        recorded = StepState.Attempt(2147483647),
+        StepState.MaxRetries(0)
+      )
+    )
+
   test("a code step's owner write rolls back if it crashes before its checkpoint"):
     val fixture = Fixture(RunJobs.Dry.No)
     val owned = fixture.memory.cell(0)

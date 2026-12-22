@@ -34,6 +34,11 @@ object StepState:
     def next(recorded: Attempt): Attempt = carry(StepPhase.nextAttempt(BigInt(unwrap(recorded))).toInt)
     private[agents] def retries(attempt: Attempt, maxRetries: MaxRetries): Boolean =
       StepPhase.mayRetry(attempt = BigInt(unwrap(attempt)), maxRetries = BigInt(MaxRetries.count(maxRetries)))
+    private[agents] def modelCallAllowed(attempt: Attempt, recorded: Attempt, maxRetries: MaxRetries): Boolean =
+      StepPhase.mayRetry(
+        attempt = BigInt(unwrap(attempt)) - BigInt(unwrap(recorded)),
+        maxRetries = BigInt(MaxRetries.count(maxRetries).max(0)) + 9
+      )
     given Ordering[Attempt] = Ordering.by(unwrap)
 
   type MaxRetries = MaxRetries.T

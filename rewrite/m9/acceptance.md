@@ -3763,3 +3763,22 @@ pass; RunOptionsParserSuite passes all seven cases uncached. InMemoryStepSuite a
 64 cases each and RunCatalogueSuite passes six, all uncached. Architecture passes 26 cases in 13 suites.
 The full format check and its failure canary pass; all nine changed Scala files pass ImportConventions.
 No original transcript credit, enforcement change or native build is claimed.
+
+### 16.34 Separate model handoffs from judged answer retries
+
+RunSteps accepts either a judged answer or a limited model attempt. A limited attempt retains its usage,
+cost, trace and error entries, then continues with the same feedback and answer round. The attempt number
+still advances. Each execution is bounded by the original answer allowance plus eight model handoffs,
+matching RunCtx's call guard. Resume counts its earlier attempts as master does and permits a last answer
+after a pause even with zero retries; terminal run state remains the engine's responsibility. Accepted
+checkpoints still bypass selection and calls entirely.
+
+This step groups RunSteps, StepState, RunWording and RunStepsSuite. Automation model and surface compile;
+RunStepsSuite passes 31 cases and RunModelsSuite passes two, uncached. Five new cases cover handoffs on both
+sides of a validation rejection, retained usage/nonzero cost/trace/feedback, zero retries, accepted replay,
+bounded calls, paused resume and repeated/wrapped ordinals. The call bound uses the verified StepPhase range
+predicate. InMemoryStepSuite and PostgresStepSuite pass 64 cases each; both workflow suites pass 26 each.
+Architecture passes all 26 cases after the final range tightening. The full
+format check and failure canary pass, and the four Scala files pass ImportConventions. The production model
+boundary still needs to request handoffs and repick the live chain; no complete frozen model-chain or
+workflow replay credit is claimed.
