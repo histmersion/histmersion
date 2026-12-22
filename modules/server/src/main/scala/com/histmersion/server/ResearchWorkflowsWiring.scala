@@ -2,7 +2,7 @@ package com.histmersion
 package server
 
 import api.research.workflows.{FilterAnswer, ReviewAnswer}
-import domain.automation.agents.{JsonCheckpoint, RunOptionsParser, RunSelection}
+import domain.automation.agents.{JsonCheckpoint, OutputComparison, RunOptionsParser, RunSelection}
 import domain.automation.agents.generation.Canonical
 import domain.automation.approvals.{ApprovalService, DecisionPolicy}
 import domain.automation.models.JsonAnswer
@@ -23,6 +23,7 @@ import domain.research.workflows.{
   InferFilter,
   ResearchStorage,
   ReviewArticle,
+  ReviewComparison,
   ReviewedArticles,
   ReviewFixer,
   ReviewPanelist,
@@ -143,6 +144,7 @@ final class ResearchWorkflowsWiring(
     )
 
 object ResearchWorkflowsWiring:
+  def comparisons: Vector[OutputComparison] = Vector(ReviewComparison(ResearchStorage.reviewArticle))
   final case class Inputs(
       inferFilter: Live[InferFilter.Settings],
       reviewArticle: Live[ReviewArticle.Settings],

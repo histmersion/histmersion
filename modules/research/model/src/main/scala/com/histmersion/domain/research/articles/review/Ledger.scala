@@ -381,6 +381,13 @@ object Ledger:
     type Kind = Kind.T
     object Kind extends Newtype[String, Pure]:
       private[review] def text(kind: Kind): String = unwrap(kind)
+      def counted(kind: Kind): Kind = carry(Some(unwrap(kind).trim).filter(_.nonEmpty).getOrElse("other"))
+
+    type Line = Line.T
+    object Line extends Newtype[String, Pure]:
+      def of(finding: Finding): Line =
+        val at = Some(Where.text(finding.where).trim).filter(_.nonEmpty).fold("")(place => s" ($place)")
+        carry(s"${finding.id} ${finding.severity.wire}$at: ${Issue.text(finding.issue).trim}")
 
     type Where = Where.T
     object Where extends Newtype[String, Pure]:
@@ -692,6 +699,12 @@ object Ledger:
         quoted || (compared(Finding.Where.text(one.where)) == compared(Finding.Where.text(other.where)) &&
           similarity(one = Finding.Issue.text(one.issue), other = Finding.Issue.text(other.issue)) >= 0.5)
     }
+
+  private[research] def sameMajor(one: Finding, other: Finding): Boolean =
+    val (first, second) = (compared(Finding.Quote.text(one.quote)), compared(Finding.Quote.text(other.quote)))
+    (first.nonEmpty && first == second) ||
+    (compared(Finding.Where.text(one.where)) == compared(Finding.Where.text(other.where)) &&
+      similarity(one = Finding.Issue.text(one.issue), other = Finding.Issue.text(other.issue)) >= 0.5)
 
   private[research] def termCount(finding: Finding): Boolean =
     finding.reviewer == Reviewer.ColdReader && Finding.Quote.text(finding.quote).trim.isEmpty &&
