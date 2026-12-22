@@ -1,13 +1,14 @@
 package com.histmersion
 package server
 
-import util.database.{Database, Instance, TestDatabase}
-
 import hearth.kindlings.jsoniterjson.Json
-import hearth.kindlings.optics.syntax.*
 import munit.Assertions.*
 
+import java.io.ByteArrayInputStream
 import java.nio.charset.StandardCharsets.UTF_8
+import java.util.zip.GZIPInputStream
+
+import scala.annotation.tailrec
 
 object DataReplay:
   final case class Request(
@@ -72,46 +73,20 @@ object DataReplay:
       verified(DataOracle.field(request.response, "body")).toVector
     )
 
-  def rebuild[A](suite: String, through: Int)(prepare: (Database, Json) => Unit)(
-      execute: (Map[String, Database], Vector[Request]) => A
-  ): A =
-    val all = requests(suite)
-    require(through >= 0 && through < all.size, "M8 replay step is outside its scenario")
-    val prefix = all.take(through + 1)
-    val names = prefix.map(_.database).distinct
-    val base = document(DataOracle.text(scenario(suite), "base"))
-    def opened(remaining: Vector[String], databases: Map[String, Database]): A = remaining.headOption match
-      case None       => execute(databases, prefix)
-      case Some(name) =>
-        require(name.endsWith("_test"))
-        TestDatabase.scratch(s"m8_replay_${names.indexOf(name)}") { settings =>
-          TestDatabase.opened(settings, Instance.Holder("m8-replay")) { database =>
-            val _ = database.migrate().getOrElse(fail("next's migration chain did not apply"))
-            prepare(database, DataOracle.field(base, name))
-            opened(remaining.tail, databases.updated(name, database))
-          }
-        }
-    opened(names, Map.empty)
-
-  def inputFor(request: Request, answers: Vector[Answer]): Vector[Byte] =
-    request.bodyFrom.fold(request.input) { index =>
-      require(
-        index >= 0 && index < request.index && index < answers.size,
-        "a replay input must come from an earlier next response"
-      )
-      answers(index).body
-    }
-
-  def replay(suite: String, through: Int)(prepare: (Database, Json) => Unit)(
-      setup: (Map[String, Database], Json) => Unit
-  )(
-      send: (Map[String, Database], Request) => Answer
-  )(compare: (Request, Answer, Answer) => Unit): Vector[Answer] =
-    rebuild(suite, through)(prepare) { (databases, prefix) =>
-      prefix.foldLeft(Vector.empty[Answer]) { (answers, request) =>
-        request.setup.foreach(action => setup(databases, action))
-        val actual = send(databases, request.modify(_.input).setTo(inputFor(request, answers)))
-        compare(request, actual, expected(request))
-        answers :+ actual
-      }
-    }
+  def entries(bundle: Vector[Byte], entry: String): Vector[Json] =
+    val input = GZIPInputStream(ByteArrayInputStream(bundle.toArray))
+    try
+      @tailrec def entries(found: Vector[Json]): Vector[Json] =
+        val header = input.readNBytes(512)
+        if header.length < 512 || header.forall(_ == 0.toByte) then found
+        else
+          val name = String(header.take(100).takeWhile(_ != 0.toByte), UTF_8)
+          val size = Integer.parseInt(String(header.slice(124, 136).takeWhile(_ != 0.toByte), UTF_8).trim, 8)
+          val content = String(input.readNBytes(size), UTF_8)
+          val _ = input.readNBytes((512 - size % 512) % 512)
+          entries(
+            if name == entry then found ++ content.linesIterator.map(DataOracle.json).toVector
+            else found
+          )
+      entries(Vector.empty)
+    finally input.close()
