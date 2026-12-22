@@ -22,14 +22,14 @@ Mean and worst wall time per suite over the last 150 pre-push logs (`.claude/not
 | MediaCardReplaySuite | 11.9 | 56.4 | 6 | **retired** (§2.3) |
 | LibraryOracleSuite | 10.0 | 43.0 | 7 | **reduced** to `MasterLibraryLoadSuite` (§2.12) |
 | MediaCoverReplaySuite | 9.7 | 48.4 | 2 | **retired** (§2.4) |
-| ResearchBundleReplaySuite | 9.7 | 16.7 | 1 | |
+| ResearchBundleReplaySuite | 9.7 | 16.7 | 1 | gone from `next` (§2.15) |
 | MediaContributionSuite | 9.7 | 617.2 | 4 | **retired** (§2.8) |
 | AcquireWorkflowReplaySuite | 9.3 | 36.2 | 1 | **converted** to `AcquireWorkflowSuite` (§2.13) |
 | MediaOracleWriteSuite | 7.4 | 47.2 | 1 | **retired** (§2.4) |
-| DataReplaySuite | 7.4 | 32.0 | 4 | |
-| ResearchApplyReplaySuite | 7.3 | 49.8 | 1 | |
+| DataReplaySuite | 7.4 | 32.0 | 4 | **retired** (§2.15) |
+| ResearchApplyReplaySuite | 7.3 | 49.8 | 1 | **retired** (§2.16) |
 | AiTrafficSuite | 6.6 | 23.6 | 4 | **converted** (§2.14) |
-| RestoreReplaySuite | 6.4 | 45.1 | 1 | |
+| RestoreReplaySuite | 6.4 | 45.1 | 1 | **converted** to `RestoreRoundTripSuite` (§2.17) |
 | every other replay (38 suites) | < 6.2 each, 62.4 together | | | MediaLicenceReplaySuite (4.2 s) **retired** (§2.4) |
 
 All replays together: about 562 s of mean suite time per full run. Not replays, but as heavy: the Postgres contract
@@ -572,6 +572,81 @@ reading by `AnswerReadingSuite`, the loop by `ToolLoopSuite`.
 
 Time: unchanged (about 6 s).
 
+### 2.15 Periods seed replay — `DataReplaySuite` (retired)
+
+What it did: tested the M8 replay machinery (`DataReplay.rebuild`, `replay`, `inputFor`) by sending master's first two
+`CatalogueOracleSuite` requests (the periods seed, then a local import) to a served composition and comparing the
+answers with master's; nothing else used that machinery. (`ResearchBundleReplaySuite`, in the ranking from older
+logs, no longer exists on `next`.)
+
+The capability is the periods seed and a later import that keeps the seed's presets. Covered by
+`PeriodsHandlersSuite` (the seed's counts, an import's upsert, and a new case: the seed, then an import rewriting a
+seeded period without presets, keeps the preset and reports it), `PeriodoDatasetSuite` (out-of-range periods skipped
+with their reason) and the period contract (a rewrite keeps the stored preset, both twins). The replay machinery
+went with it; `DataReplay` keeps the capture readers and the archive's tar reader.
+
+| # | mutation | caught by |
+|---|---|---|
+| 50 | the in-memory period write drops the stored preset on a rewrite | `PeriodsHandlersSuite` (new case) |
+| 51 | the Postgres upsert writes `EXCLUDED.preset` instead of keeping the stored one | `PostgresPeriodServiceSuite` (the contract's rewrite case) |
+
+Time: replay mean 7.4 s (worst 32.0 s) → one in-memory case.
+
+### 2.16 Research apply — `ResearchApplyReplaySuite` (retired)
+
+What it did: drove master's research writes (sources, article puts, patches, a rename) into two Postgres collections,
+exported lib whole and since a cutoff, imported into home, an empty copy and an incremental copy, planned and applied
+home's merge of lib through the persistent job, and compared every answer (applied, merges, the merge, the ledger) and
+every research table with master's `research/exchange.txt`.
+
+Under the functional bar the capability is: articles, their versions and aliases travel in whole and since bundles,
+import into an empty collection without loss, and merge into a diverged collection. Covered by:
+
+| capability | covered by |
+|---|---|
+| a snapshot imported into an empty collection reads back equal; changed(since) is the snapshot filtered by time; the first bundle plus the part since equals the whole; removals take an article's versions and aliases; a stale write is refused; a rename travels by uid with its versions | `ArticleExchangeContract` (new, both twins) |
+| carried owner writes keep identities, versions, alias clocks and strict cutoffs; article folds; the two plan rounds of `research/exchange.txt` | `ResearchContributionSuite` (both twins; it keeps the S6 plan credit) |
+| a mixed bundle with articles plans, applies through the job, records its history, replans to zero, and refuses a concurrent edit | `DataMergeLawSuite` |
+
+Ledger: its 30 S9 `research/exchange.txt` steps are marked `retired` (`RetireM8Ledger.py`, ids in
+`.claude/notes/oracle-retire-research-apply-ids.txt`); `DataOracleSuite` no longer credits research S9 steps and
+counts 680 `same` and 335 `retired`. `research/exchange.txt` stays for the S6 plan rounds and the M8 digests. Its tar
+reader, which `MediaApplyReplaySuite` used, moved to `DataReplay.entries`.
+
+| # | mutation | caught by |
+|---|---|---|
+| 52 | the in-memory exchange's version removal removes nothing | `InMemoryArticleExchangeSuite` (removals) |
+| 53 | the Postgres exchange's article removal deletes nothing | `PostgresArticleExchangeSuite` (removals) |
+| 54 | the Postgres store no longer moves a renamed article's slug | `PostgresArticleExchangeSuite` (rename) |
+| 55 | the Postgres version keeps its saved time instead of its replacement time | `PostgresArticleExchangeSuite` (the since law) |
+
+Time: replay mean 7.3 s (worst 49.8 s) → about 3.6 s for the Postgres contract, 0.1 s in memory.
+
+### 2.17 Restore — `RestoreReplaySuite` (converted, now `RestoreRoundTripSuite`)
+
+What it did: loaded master's captured source rows, wrote a source over HTTP, backed up, restored into another
+database through the maintenance controllers, compared every row and sequence, checked a fresh origin and a write
+after the restore, and compared the restore answer with master's text in `data/backup.txt`.
+
+Everything but the last comparison is functional and stays. The answer is now held to its own facts: the restored
+file is the archive written, no sources before, four after, no warnings. `data/backup.txt` stays for
+`BackupOracleSuite`.
+
+| # | mutation | caught by |
+|---|---|---|
+| 56 | the restore reports the sources before as the sources after | `RestoreRoundTripSuite`; `MaintenanceContractSuite` |
+
+Time: unchanged (about 6 s).
+
+### 2.18 Dev tooling of retired replays (deleted)
+
+Deleted with nothing in CI, the justfile or the docs running them: the media restored-copy harness
+(`scripts/dev/media-restored-*.py`, its tests, `media-restored-master.scala.fixture`, the server test mains
+`mediaRestoredServer` and `mediaRestoredIngest`), whose write legs read the deleted `oracle/media/http/` captures;
+the media HTTP capture tools (`media-oracle-capture.py`, `media-oracle-fixtures.py`, `media-oracle-fixture.patch`);
+and `library-oracle-fixture.sh` with the patches it applied to master's `LibraryOracleSuite`, `CatalogueOracleSuite`
+and `ResearchOracleSuite`. `research-oracle-capture.py` stays: the M8 capture and `NormalizeM8Capture.py` load it.
+
 ## 3. Inventory
 
 `rewrite/m12/oracle-inventory.tsv` is regenerated with `python3 tools/refactor/OracleRetirement.py --write` in each
@@ -625,6 +700,9 @@ contract tests; this table is the list M12 reads.
 | AiTrafficSuite (transcript comparison) | the HTTP AI providers' tool loops and every upstream failure | AiTrafficSuite's functional cases (§2.14); RecordedRequestsSuite; AnswerReadingSuite; ToolLoopSuite |
 | PR #682's S8 import replays (not merged) | import each owner's master archives whole and since, repeat-safe | MasterArchiveImportSuite (§2.10); CarriedSourceContractSuite; ImportCompositionSuite; PlanMergeSuite |
 | ResearchOracleReplaySuite, ServedToolReplaySuite | every research article capability (list, read, coverage, write, patch, versions, rename/delete, review, drafts, lint/repair, note export/import, pages) | the table in §2.6 |
+| DataReplaySuite | the periods seed and a later import keeping its presets | PeriodsHandlersSuite; PeriodServiceContract (§2.15) |
+| ResearchApplyReplaySuite | articles, versions and aliases in whole and since bundles, into an empty collection and through a merge | ArticleExchangeContract; ResearchContributionSuite; DataMergeLawSuite (§2.16) |
+| RestoreReplaySuite (answer comparison) | restore a backup into another database without losing a row; usable afterwards | RestoreRoundTripSuite (§2.17); StoredRestoreSuite; MaintenanceContractSuite |
 
 ## 6. CI wiring
 
