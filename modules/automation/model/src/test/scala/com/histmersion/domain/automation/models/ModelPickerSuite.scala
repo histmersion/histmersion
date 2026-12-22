@@ -114,6 +114,31 @@ final class ModelPickerSuite extends FunSuite:
     )
     assertEquals(choice, Chain.Choice.Picked(plan, Vector.empty))
 
+  test("a usable first model prevents later client construction and plan login or refresh"):
+    val clients = new ModelClients:
+      def client(model: ModelRef): Either[Problems, ModelClient] =
+        assertEquals(model, local)
+        Ready().client(model)
+      def providers: Either[Problems, Vector[ModelClients.Provider]] = Right(Vector.empty)
+      def models(provider: ModelRef.Provider): Either[Problems, Vector[ModelRef]] = Right(Vector.empty)
+      def doctor(ref: ModelRef, reach: ModelClients.Reach): Either[Problems, ModelClients.Doctor] =
+        throw AssertionError("picking must not run doctor")
+    val reader = new PlanRefresh.Reader:
+      def login(pool: PlanPool): PlanRefresh.Login = throw AssertionError("a later plan must not be inspected")
+      def read(pool: PlanPool): Either[Problems, PlanRefresh.Taken] =
+        throw AssertionError("a later plan must not refresh")
+    val settings = new ReservingClients.Settings:
+      def spending: Either[Problems, Spending] = Right(ModelPickerSuite.this.spending(BigDecimal(10)))
+    val picked = ModelPicker(
+      clients,
+      settings,
+      Admissions.of(Vector.empty, Vector.empty),
+      PlanRefresh(fresh, reader, Live.fixed(refreshSettings), clock),
+      clock
+    ).pick(chain(local, plan, paidKey), Chain.Fallthrough.Refused).fold(problems => fail(problems.toString), identity)
+    assertEquals(picked.choice, Chain.Choice.Picked(local, Vector.empty))
+    assertEquals(picked.standings, Vector(local -> Chain.Standing.Usable))
+
   test("a plan below its floor never falls through to the paid key without the role's consent"):
     val choice = chosen(
       picker(spending(BigDecimal(10)), below, Admissions.of(Vector.empty, Vector.empty))

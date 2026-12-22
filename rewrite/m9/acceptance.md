@@ -3706,3 +3706,17 @@ reopen it when constructing replacement workers. Both actual-store workflow suit
 AgentToolboxSuite passes 10, and architecture passes all 26 cases in 13 suites. The full format check and
 its failure canary pass; all 19 Scala files pass ImportConventions. No whole frozen transcript credit,
 enforcement, migration, oracle re-record or native-build result is claimed here.
+
+### 16.30 Stop model inspection after a usable pick
+
+Chain exposes a pure demand for the next missing standing, using the same ordered walk as choose.
+ModelPicker fetches one demanded standing at a time for a pick and stops at its choice; the view still
+reads every standing without refreshing quota. A later plan is neither logged into nor refreshed after
+an earlier usable model. Paid models bypassed by plan-fallthrough consent are not demanded either.
+
+This step groups Chain, ModelPicker, ChainLawSuite and ModelPickerSuite. Both suites pass all 8 cases
+each, uncached. Generated incremental traversals equal the existing whole-fact decision and never ask
+beyond the selected model; the explicit consent case skips an unknown paid standing. The picker spy
+refuses any later client, plan login or refresh and passes. Automation-model compiles. This establishes
+selection order, not a whole-run model-limit continuation or frozen transcript comparison.
+The full format check and its failure canary pass; all four Scala files pass ImportConventions.
