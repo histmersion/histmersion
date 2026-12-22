@@ -3426,3 +3426,15 @@ behavior. This gives acquisition-sweep a publication boundary for its discover c
 SweepingSuite passes all 3 cases, uncached: preparation versus publication, a dry pass with no owner
 writes, and candidate/watch rollback with the caller transaction. The first test compile required an
 explicit Sweeping field type for its shared search capability; the corrected test compiles and passes.
+
+### 16.18 Enrichment model boundary and answer schemas
+
+The enrichment planner derives strict classification, finding and notes answers from wire records, uses
+the extractor's selected chain, and validates raw answers before accepting checkpoint values. Canonical
+bare prompts retain the source data fences and master's operator-note placement in the findings prompt.
+Only classification offers facets/search; findings and notes offer no tools. The wire-to-model mapping
+uses explicit transformers for generic text fields whose destination newtype names differ.
+
+AgentToolboxSuite passes all 9 cases, uncached. Classification, findings and notes schemas compare with
+the frozen master shapes apart from required collection fields, as for the existing goal-planning wire
+boundary. No frozen answer or contract was re-recorded. Concrete owner execution is recorded separately.
