@@ -5,7 +5,7 @@ import domain.kernel.creator.Creator
 import domain.kernel.entity.Id
 import domain.kernel.grant.Granted
 import domain.kernel.principal.Principal
-import domain.kernel.problem.{Problem as KernelProblem, Problems}
+import domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
 import domain.kernel.rights.Licence
 import domain.media.assets.{Asset, PictureTarget}
 import domain.media.imports.{
@@ -21,6 +21,7 @@ import domain.media.imports.{
 }
 import operations.registry.Answers
 import plugin.api.{MediaEvent, WikidataId}
+import util.database.Writes
 import util.jobs.{Job, JobService}
 import util.jobs.verified.Stage
 import util.nonempty.NonEmptyVector
@@ -43,8 +44,11 @@ object MediaJobsContract extends Assertions:
       if after.exists(_ <= report.parts.size) then requested.set(Some(action))
       Right(())
 
-  final private class Rig(world: MediaStoreContract.Fixture, assembled: Option[MediaJobRunner] = None)
-      extends SharedCapability:
+  final private class Rig(
+      world: MediaStoreContract.Fixture,
+      assembled: Option[MediaJobRunner] = None,
+      admission: Writes.Admission = Writes.open
+  ) extends SharedCapability:
     private val asked = AtomicReference(Vector.empty[PictureTarget])
     private val armed = AtomicBoolean(false)
     private val fault = AtomicBoolean(false)
@@ -127,7 +131,7 @@ object MediaJobsContract extends Assertions:
         )
     val runner: MediaJobRunner^ = assembled match
       case Some(runner) => runner
-      case None         => MediaJobRunner(service, presentation, answers)
+      case None         => MediaJobRunner(service, presentation, answers, admission)
     def start(): Either[Problems, Job] =
       given Granted.MediaWrite = Granted.MediaWrite(Principal.Local)
       runner.start(request, jobs)
@@ -152,6 +156,23 @@ object MediaJobsContract extends Assertions:
       creator = Creator.unrecorded,
       requester = Creator.unrecorded
     )
+
+  enum Held extends KernelProblem derives CanEqual:
+    case Maintenance
+    def outcome: Outcome = Outcome.Unavailable
+
+  final private class Gate(open: Boolean) extends Writes.Admission:
+    private val held = AtomicReference(Vector.empty[String])
+    def leases: Vector[String] = held.get()
+    def lease(): Either[Problems, Writes.Lease] =
+      if !open then Left(NonEmptyVector.one(Held.Maintenance))
+      else
+        Right(new Writes.Lease:
+          def apply[A](work: => A): Either[Problems, A] =
+            val _ = held.updateAndGet(_ :+ "entered")
+            val done = work
+            val _ = held.updateAndGet(_ :+ "left")
+            Right(done))
 
   final private class Workers(world: MediaStoreContract.Fixture) extends SharedCapability:
     val original = Rig(world)
@@ -219,6 +240,24 @@ abstract class MediaJobsContract extends FunSuite:
       assertEquals(completed.map(_.stage), Some(Stage.Done))
       assertEquals(production.rig.checks.size, 300)
       assertEquals(production.rig.searched.distinct.size, 300)
+    }
+
+  test("the worker imports under a write lease, and maintenance refusing it fails the job without imports"):
+    fixture { world =>
+      val open = Gate(open = true)
+      val leased = Rig(world, admission = open)
+      val done = loaded(leased.start())
+      loaded(leased.drain())
+      assertEquals(loaded(leased.service.find(done.id)).stage, Stage.Done)
+      assertEquals(open.leases, Vector("entered", "left"))
+      assertEquals(leased.checks.size, 300)
+      val closed = Gate(open = false)
+      val refused = Rig(world, admission = closed)
+      val held = loaded(refused.start())
+      loaded(refused.drain())
+      assertEquals(loaded(refused.service.find(held.id)).stage, Stage.Failed)
+      assertEquals(closed.leases, Vector.empty)
+      assertEquals(refused.searched, Vector.empty)
     }
 
   test("a waiting worker consumes an admitted import without polling or draining the queue"):

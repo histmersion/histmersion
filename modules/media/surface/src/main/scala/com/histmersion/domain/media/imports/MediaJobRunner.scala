@@ -7,6 +7,7 @@ import domain.kernel.grant.Granted
 import domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
 import kernel.boundary.faults.Faults
 import operations.registry.Answers
+import util.database.Writes
 import util.jobs.{Job, JobService}
 import util.jobs.verified.Stage
 import util.nonempty.NonEmptyVector
@@ -23,7 +24,8 @@ import scala.caps.SharedCapability
 final class MediaJobRunner(
     jobs: JobService,
     presentation: MediaJobRunner.Presentation,
-    answers: Answers
+    answers: Answers,
+    admission: Writes.Admission = Writes.open
 ) extends SharedCapability:
   private val queue = LinkedBlockingQueue[Id[Job]]()
   final private class Pending(val work: MediaJobRunner.Work, val grant: Granted.MediaWrite)
@@ -194,8 +196,14 @@ final class MediaJobRunner(
       case Some((job, pending)) =>
         given Granted.MediaWrite = pending.grant
         val steering = Steered(id)
-        val result = try pending.work.execute(steering)
-        catch case Faults.Caught(fault) => Left(NonEmptyVector.one(fault))
+        val result = admission
+          .lease()
+          .flatMap(lease =>
+            lease(
+              try pending.work.execute(steering)
+              catch case Faults.Caught(fault) => Left(NonEmptyVector.one(fault))
+            ).flatten
+          )
         locked {
           val saved = result match
             case Left(problems) =>

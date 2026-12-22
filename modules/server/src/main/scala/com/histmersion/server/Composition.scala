@@ -900,7 +900,8 @@ final class Composition(
   lazy val evidenceControllers: EvidenceControllers =
     EvidenceControllers(attestations, eventLinks, eventControllers, eventsLimits)
   lazy val evidenceHandlers: EvidenceHandlers = EvidenceHandlers(evidenceControllers, authorizer)
-  lazy val mediaRunner: MediaJobRunner^ = MediaJobRunner(jobs, ImportJobPresentation(), answers)
+  lazy val mediaRunner: MediaJobRunner^ =
+    MediaJobRunner(jobs, ImportJobPresentation(), answers, maintenance.admission)
   lazy val registeredMedia: RegisteredMedia^ =
     val settings = mediaImportSettings
     val licences = mediaLicences
