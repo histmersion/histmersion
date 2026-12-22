@@ -3568,3 +3568,25 @@ Compiler checks required pure captured callback types, explicit stored fields an
 worker overloads for recovery authority; no checking was disabled. Acquisition execution, legal-copy
 publication and its original workflow replays remain the next integration work. No enforcement,
 migration, frozen answer or native-build change was made.
+
+### 16.24 Acquisition checkpoint shapes in the existing library scope
+
+AcquisitionSweep now states its workflow sequence and lower-owned discovery, ranking, ingestion and
+publication ports. Its stored codecs live privately in domain.library.stored, using the existing
+derivation admission. Discovery retains the flat candidate list, skipped-count map and DOI-to-candidate
+map; ranking retains a pick array and publishes accepted warnings separately through RunSteps.Codec.
+Ingest retains its array, or the backlog-aware ingested/failed record with structured IssueRow entries.
+The exact retained dry source placeholder maps to an explicit projected source in the canonical model;
+it is never admitted as a Citekey or written as a source. The raw ranking wire record derives its codecs
+and schema without a hand-written schema or new derivation scope.
+
+AcquisitionCheckpointsSuite passes all 5 cases, covering retained discovery/ranking shapes, independent
+accepted warnings, applied/projected source references, structured failures and malformed replay refusal.
+AcquisitionSweepSuite passes its 3 pure discovery/ranking/item cases. Library model/infra and both JVM
+and JavaScript wire compilation pass. The first infra compile needed explicit Kindlings vector codec
+summons, as the existing currency vector codec does; no custom codec or enforcement change was added.
+The six Scala files pass ImportConventions.
+
+The protocol is not registered or credited as workflow execution yet. Its surface ranker, owner adapters,
+legal ingestion and actual engine replays remain integration work. The separate post-publication and
+ingest-owner boundary from 16.23 is green. No migration, frozen answer or native-build change was made.

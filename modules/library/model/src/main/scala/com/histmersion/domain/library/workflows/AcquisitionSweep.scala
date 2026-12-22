@@ -1,15 +1,239 @@
 package com.histmersion
 package domain.library.workflows
 
-import domain.automation.agents.RunSteps
+import domain.automation.agents.{AgentDefinition, AgentRole, Checkpoint, RunOptions, RunProgram, RunService, RunSteps}
+import domain.automation.models.ModelStep
 import domain.automation.subjects.Goal
+import domain.automation.workflows.WorkflowDefinition
+import domain.kernel.creator.Creator
+import domain.kernel.problem.Problems
 import domain.kernel.time.Year
-import domain.library.acquisition.{Candidate, Work, Worklist}
+import domain.library.Citekey
+import domain.library.acquisition.{AcquisitionIssue, Candidate, Scholarly, Sweeping, Work, Worklist}
 import kernel.Newtype
+import util.jobs.RunJobs
 
 import io.github.iltotore.iron.constraint.any.Pure
 
+import java.time.Duration
+
+import scala.caps.SharedCapability
+
+final class AcquisitionSweep(
+    owner: AcquisitionSweep.Owner,
+    upstream: AcquisitionSweep.Upstream,
+    planner: AcquisitionSweep.Planner,
+    ingester: AcquisitionSweep.Ingester,
+    codecs: AcquisitionSweep.Codecs,
+    options: RunOptions.Reader
+) extends RunProgram:
+  def pipeline: RunJobs.Pipeline = RunJobs.Pipeline.lift.carried(AcquisitionSweep.definition.id)
+  def version: RunJobs.Version = RunJobs.Version.lift.carried(AcquisitionSweep.definition.version)
+
+  def run(record: RunService.Record, steps: RunSteps, models: RunProgram.Models^)(using
+      Creator
+  ): Either[RunSteps.Halt, Unit] =
+    val base = AcquisitionSweep.creator
+    for
+      parameters <- options.read(record.row.params).left.map(RunSteps.Halt.Fail(_))
+      discovered <- steps.fetched(Checkpoint.Name("discover"), codecs.discovered)(_ =>
+        owner.load(record).flatMap(loaded => upstream.discover(record, loaded).map(AcquisitionSweep.Read(loaded, _)))
+      )((read, writes) => owner.discover(record, read, writes, steps.observations)(using base))
+      _ <-
+        if discovered.offered.isEmpty then
+          steps
+            .code(Checkpoint.Name("close"), codecs.closed)(writes =>
+              owner.close(
+                record,
+                discovered,
+                AcquisitionSweep.Checked(Vector.empty, Vector.empty),
+                AcquisitionSweep.Tried.none,
+                AcquisitionSweep.Parked.none,
+                AcquisitionSweep.Count(0),
+                writes,
+                steps.observations
+              )(using base)
+            )
+            .map(_ => ())
+        else
+          for
+            ranked <- steps.restored(Checkpoint.Name("rank"), codecs.ranked)(planner.rank(record, discovered, models))
+            _ <- ranked.warnings.foldLeft[Either[RunSteps.Halt, Unit]](Right(()))((before, warning) =>
+              before.flatMap(_ =>
+                steps.observations.warning(RunJobs.Warning.lift.carried(warning)).left.map(RunSteps.Halt.Fail(_))
+              )
+            )
+            _ <-
+              if discovered.stored.isEmpty then Right(AcquisitionSweep.Count(0))
+              else
+                steps.code(Checkpoint.Name("seen"), codecs.count)(writes =>
+                  owner.seen(record, discovered, ranked, writes)(using base)
+                )
+            attribution <- steps
+              .answered(
+                Checkpoint.Name("rank"),
+                AgentDefinition.AcquisitionRanker.name,
+                Creator.Plugin("library"),
+                Creator.Workflow("acquisition-sweep")
+              )
+              .left
+              .map(RunSteps.Halt.Fail(_))
+            allowance = AcquisitionSweep.Allowance.of(parameters.autoIngest)
+            tried <-
+              if allowance.positive then
+                ingester.ingest(record, discovered.loaded, ranked.picks, allowance, steps)(using attribution)
+              else Right(AcquisitionSweep.Tried.none)
+            routing =
+              if record.row.specification.manager.nonEmpty && parameters.oaBacklog.contains(RunOptions.Switch.On) then
+                AcquisitionSweep.Routing.Backlog
+              else AcquisitionSweep.Routing.Queue
+            parked <-
+              if routing == AcquisitionSweep.Routing.Backlog then
+                steps.code(Checkpoint.Name("backlog"), codecs.parked)(writes =>
+                  owner.backlog(record, discovered.loaded, tried.waiting(ranked.picks), writes, steps.observations)(
+                    using attribution
+                  )
+                )
+              else Right(AcquisitionSweep.Parked.none)
+            queued <- steps.code(Checkpoint.Name("queue"), codecs.count)(writes =>
+              owner.queue(
+                record,
+                discovered.loaded,
+                tried.queued(ranked.picks, routing),
+                writes,
+                steps.observations
+              )(using attribution)
+            )
+            _ <- steps.code(Checkpoint.Name("close"), codecs.closed)(writes =>
+              owner.close(record, discovered, ranked, tried, parked, queued, writes, steps.observations)(using
+                attribution
+              )
+            )
+          yield ()
+    yield ()
+
 object AcquisitionSweep:
+  final case class Settings(bounds: Bounds, perQuery: Scholarly.Limit, steps: ModelStep.Limits, limit: Duration)
+
+  def definition: WorkflowDefinition = Definition()
+  final private class Definition extends WorkflowDefinition:
+    def id: WorkflowDefinition.Id = WorkflowDefinition.Id("acquisition-sweep")
+    def version: WorkflowDefinition.Version = WorkflowDefinition.Version(1)
+    def target: WorkflowDefinition.Target = WorkflowDefinition.Target.Goal
+    def roles: Vector[AgentRole] = Vector(AgentRole.Planner)
+    def definitions: Vector[AgentDefinition[?]] = Vector(AgentDefinition.AcquisitionRanker)
+    def description: WorkflowDefinition.Description = WorkflowDefinition.Description(
+      "search a goal's queries for new works, rank them against the goal and queue the picks for acquisition; an opted-in watcher may ingest legal open-access copies within its allowance"
+    )
+
+  def creator: Creator = Creator.Automated(
+    plugin = Creator.Part.Known(Creator.Plugin("library")),
+    workflow = Creator.Part.Known(Creator.Workflow("acquisition-sweep")),
+    agent = Creator.Part.Known(Creator.Agent.Code),
+    surface = Creator.Part.Known(Creator.Surface.Internal)
+  )
+
+  final case class Loaded(title: Goal.Title, notes: Option[Text], queries: Vector[Text]) derives CanEqual
+  enum Search:
+    case Stored(prepared: Sweeping.Prepared)
+    case Live(found: Vector[Found], warnings: Vector[Text])
+  final case class Read(loaded: Loaded, search: Search)
+  final case class Stored(doi: Work.Doi, id: Candidate.Id) derives CanEqual
+  final case class Discovery(loaded: Loaded, offered: Vector[Offered], skipped: Vector[Skipped], stored: Vector[Stored])
+      derives CanEqual
+
+  type Allowance = Allowance.T
+  object Allowance extends Newtype[Int, Pure]:
+    enum Capacity derives CanEqual:
+      case More, Full
+    def of(asked: Option[RunOptions.Count]): Allowance = asked.fold(carry(0))(lift.carried(_))
+    extension (allowance: Allowance)
+      private[AcquisitionSweep] def positive: Boolean = unwrap(allowance) > 0
+      def remaining[A](finished: Vector[A]): Capacity =
+        if finished.size < unwrap(allowance) then Capacity.More else Capacity.Full
+
+  final case class Ingested(doi: Work.Doi, source: Ingested.Source) derives CanEqual
+  object Ingested:
+    enum Source derives CanEqual:
+      case Stored(citekey: Citekey)
+      case Projected
+  enum Failure derives CanEqual:
+    case NoCopy, Other
+  enum Routing derives CanEqual:
+    case Queue, Backlog
+  final case class Failed(doi: Work.Doi, why: AcquisitionIssue, failure: Failure) derives CanEqual
+  final case class Tried(ingested: Vector[Ingested], failed: Vector[Failed]) derives CanEqual:
+    private def remaining(picks: Vector[Picked]): Vector[Picked] =
+      picks.filterNot(pick => ingested.exists(_.doi == pick.candidate.doi))
+    def waiting(picks: Vector[Picked]): Vector[Picked] = remaining(picks).filter(pick =>
+      pick.candidate.access == Candidate.OpenAccess.Open && !failed.exists(row =>
+        row.doi == pick.candidate.doi && row.failure == Failure.NoCopy
+      )
+    )
+    def queued(picks: Vector[Picked], routing: Routing): Vector[Picked] =
+      if routing == Routing.Queue then remaining(picks)
+      else
+        remaining(picks).filter(pick =>
+          pick.candidate.access == Candidate.OpenAccess.Closed || failed.exists(row =>
+            row.doi == pick.candidate.doi && row.failure == Failure.NoCopy
+          )
+        )
+  object Tried:
+    def none: Tried = Tried(Vector.empty, Vector.empty)
+  final case class Parked(waiting: Count, known: Count) derives CanEqual
+  object Parked:
+    def none: Parked = Parked(waiting = Count(0), known = Count(0))
+
+  trait Upstream extends SharedCapability:
+    def discover(run: RunService.Record, loaded: Loaded): Either[Problems, Search]
+  trait Planner extends SharedCapability:
+    def rank(run: RunService.Record, discovered: Discovery, models: RunProgram.Models^): Either[RunSteps.Halt, Checked]
+  trait Ingester extends SharedCapability:
+    def ingest(run: RunService.Record, loaded: Loaded, picks: Vector[Picked], allowance: Allowance, steps: RunSteps)(
+        using Creator
+    ): Either[RunSteps.Halt, Tried]
+  trait Owner:
+    def load(run: RunService.Record): Either[Problems, Loaded]
+    def discover(run: RunService.Record, read: Read, writes: RunSteps.Writes, observations: RunSteps.Observations)(using
+        Creator
+    ): Either[Problems, Discovery]
+    def seen(run: RunService.Record, discovered: Discovery, ranked: Checked, writes: RunSteps.Writes)(using
+        Creator
+    ): Either[Problems, Count]
+    def backlog(
+        run: RunService.Record,
+        loaded: Loaded,
+        picks: Vector[Picked],
+        writes: RunSteps.Writes,
+        observations: RunSteps.Observations
+    )(using Creator): Either[Problems, Parked]
+    def queue(
+        run: RunService.Record,
+        loaded: Loaded,
+        picks: Vector[Picked],
+        writes: RunSteps.Writes,
+        observations: RunSteps.Observations
+    )(using Creator): Either[Problems, Count]
+    def close(
+        run: RunService.Record,
+        discovered: Discovery,
+        ranked: Checked,
+        tried: Tried,
+        parked: Parked,
+        queued: Count,
+        writes: RunSteps.Writes,
+        observations: RunSteps.Observations
+    )(using Creator): Either[Problems, RunJobs.Progress]
+  trait Codecs:
+    def ranking: RunSteps.Codec[Ranking]
+    def discovered: RunSteps.Codec[Discovery]
+    def ranked: RunSteps.Codec[Checked]
+    def ingested: RunSteps.Codec[Vector[Ingested]]
+    def tried: RunSteps.Codec[Tried]
+    def count: RunSteps.Codec[Count]
+    def parked: RunSteps.Codec[Parked]
+    def closed: RunSteps.Codec[RunJobs.Progress]
+
   type Text = Text.T
   object Text extends Newtype[String, Pure]:
     private def text[A, C](value: A)(using Newtype.Lift[A, String, C]): String = unwrap(lift.carried(value))
@@ -52,7 +276,7 @@ object AcquisitionSweep:
       summary: Option[Text]
   ) derives CanEqual
   enum LeftOut derives CanEqual:
-    case NoDoi, Retracted, InCorpus, AlreadyQueued, OverLimit
+    case NoDoi, Retracted, InCorpus, AlreadyQueued, OverLimit, Known
   type Count = Count.T
   object Count extends Newtype[Int, Pure]:
     def of[A](values: Vector[A]): Count = carry(values.size)
