@@ -3069,3 +3069,15 @@ an impure function (=>)`. The final signature follows the existing model callbac
 `(Unit -> Either[Problems, A])^{C}`; the formatter rejects a zero-argument pure arrow, so Unit is explicit.
 No enforcement, checker flag, architecture or schema changed. This is mechanism evidence, not the shared
 workflow contract or registered production workflows that the S9 row still requires.
+
+### 16.2 Auto-enrichment admission policy
+
+Library-model's AutoEnrich decides from explicit switches, finding count, source notes and prior run facts.
+It preserves master's precedence: switches off; existing findings; nonblank notes; the first eligible earlier
+run. Dry runs never stand for enrichment. Failed and cancelled runs permit a retry; queued, running, paused,
+waiting and completed non-dry runs prevent another automatic enrichment. Summary text is not an admission fact.
+
+`library-model/compile` and uncached AutoEnrichSuite passed: **4 cases**, covering both switches, precedence,
+blank notes, every run state and dry mode. Its first test compilation correctly required the two same-typed
+switch arguments to be named (`E-ARG`); the fixtures now name them. This is pure policy evidence only: the
+ingest hook, run/manager dispatch and all AutoEnrichRunSuite replays remain to be implemented and registered.
