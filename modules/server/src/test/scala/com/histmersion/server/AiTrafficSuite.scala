@@ -32,9 +32,8 @@ import hearth.kindlings.jsoniterjson.codec.JsonCodec
 import munit.FunSuite
 
 import java.net.{InetAddress, InetSocketAddress}
-import java.security.MessageDigest
 import java.time.Duration
-import java.util.{HexFormat, Locale}
+import java.util.Locale
 import java.util.concurrent.{CountDownLatch, TimeUnit}
 import java.util.concurrent.atomic.AtomicReference
 
@@ -239,22 +238,55 @@ final class AiTrafficSuite extends FunSuite:
     case Message.Assistant(_, calls)    => "assistant" +: calls.map(call => s"tool-call(${call.tool.shown})")
     case Message.ToolResult(_, tool, _) => Vector(s"tool(${tool.shown})")
 
-  private def withoutAgent(block: Vector[String]): Vector[String] =
-    block.filterNot(line => line.startsWith("  User-agent: ") || line.startsWith("  Accept-encoding: "))
-
-  private lazy val compared: Vector[(String, Vector[String], Vector[String])] =
+  private lazy val played: Vector[(String, Vector[String])] =
     val up = Upstream.start()
     val closed = Upstream.closed()
     try
       Http.open(client) {
-        scenarios(port = up.port, shut = closed).map { scenario =>
-          val now = run(up, scenario).map(
-            _.replace(s"127.0.0.1:${up.port}", "127.0.0.1:<port>").replace(s"127.0.0.1:$closed", "127.0.0.1:<closed>")
-          )
-          (scenario.title, withoutAgent(s"## ${scenario.title}" +: section(scenario.title)), withoutAgent(now))
-        }
+        scenarios(port = up.port, shut = closed).map(scenario => scenario.title -> run(up, scenario))
       }
     finally up.stop()
+
+  private def provider(line: String): Outcome =
+    "answered HTTP (\\d+)".r
+      .findFirstMatchIn(line)
+      .flatMap(found => Option(found.group(1)))
+      .flatMap(_.toIntOption)
+      .fold(
+        if line.contains(" is not JSON") || line.contains("'s answer at") then Outcome.Unreadable
+        else if line.contains("cannot reach") || line.contains("did not answer") then Outcome.Unreachable
+        else Outcome.Failed
+      )(Outcome.Http(_))
+
+  private def observed(lines: Vector[String]): Expected =
+    val outcome = lines
+      .collectFirst {
+        case line if line.startsWith("client: refused")        => Outcome.Refused
+        case line if line.startsWith("engine: provider error") => provider(line)
+        case line if line.startsWith("answer: failed")         => Outcome.AnswerRefused
+        case line if line.startsWith("answer: ")               => Outcome.Answered
+      }
+      .getOrElse(fail(lines.mkString("\n")))
+    val finish = lines.collectFirst {
+      case line if line.startsWith("finish: ") =>
+        val parts = line.stripPrefix("finish: ").split("; iterations: ").toVector
+        Finish(
+          parts.headOption.getOrElse(fail(line)),
+          parts.lift(1).flatMap(_.toIntOption).getOrElse(fail(line))
+        )
+    }
+    Expected(
+      outcome,
+      requests = lines.count(_.startsWith("request ")),
+      calls = lines.count(_.startsWith("tool call ")),
+      finish = finish
+    )
+
+  private def calls(lines: Vector[String]): Vector[(String, Int)] = lines.collect {
+    case line if line.startsWith("tool call ") =>
+      val head = line.stripPrefix("tool call ").takeWhile(_ != ':')
+      head.takeWhile(_ != ' ') -> head.dropWhile(_ != '(').stripPrefix("(iteration ").stripSuffix(")").toInt
+  }
 
   private def anthropic(title: String, answers: List[Reply]): Scenario =
     Scenario(
@@ -555,77 +587,193 @@ final class AiTrafficSuite extends FunSuite:
       local("local: nothing listens", Nil).adjusted(settings = url("local.base-url", s"http://127.0.0.1:$shut/v1"))
     )
 
-  test("the transcript is master's, whole"):
-    assertEquals(
-      HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(recorded.getBytes("UTF-8"))),
-      "0254a082dbbe542d5af659a3b7af78af3c5ee8cb7c7da61e48cce872496584c6"
-    )
-    assertEquals(titles.size, 46)
-    assertEquals(compared.map(_._1), titles)
+  test("each provider scenario ends as its upstream answered: the answer, the refusal or the failure, its turns"):
+    assertEquals(played.map(_._1), expected.map(_._1))
+    val mismatched = played.zip(expected).collect {
+      case ((title, lines), (_, wanted)) if observed(lines) != wanted => (title, observed(lines), wanted)
+    }
+    assertEquals(mismatched, Vector.empty)
 
-  test("every request, every outcome line: master's, or the intended difference"):
-    val differing = compared.flatMap { (title, was, now) =>
-      was.zipAll(now, "<none>", "<none>").collect {
-        case (before, after) if before != after => (title, before, after)
+  test("every follow-up request carries the previous turn's tool calls; the last forced turn offers no tools"):
+    played.foreach { (title, lines) =>
+      val bodies = lines.filter(_.startsWith("  body: "))
+      calls(lines).filter((_, iteration) => iteration < bodies.size).foreach { (id, iteration) =>
+        val answering = Vector(s"\"tool_use_id\":\"$id\"", s"\"tool_call_id\":\"$id\"")
+        assert(
+          answering.exists(bodies(iteration).contains),
+          s"$title: request ${(iteration + 1).toString} carries no result for the call $id"
+        )
       }
     }
-    assertEquals(differing.map(_._1), intended.map(_._1))
-    assertEquals(differing.map(_._3), intended.map(_._3))
-    assertEquals(
-      differing.zip(intended).filterNot((found, expected) => found._2.startsWith(expected._2)),
-      Vector.empty
-    )
+    val (_, limited) = played.headOption.getOrElse(fail("no scenario"))
+    val bodies = limited.filter(_.startsWith("  body: "))
+    assertEquals(bodies.size, 3)
+    assert(bodies.init.forall(_.contains("\"tools\"")), "the turns before the last offer the tools")
+    assert(!bodies.last.contains("\"tools\""), "the last turn offers no tools")
 
-  test("the 46 requests are master's, byte for byte but the host client's own headers"):
-    val requests = compared.flatMap((_, was, now) => was.filter(_.startsWith("  ")).zip(now.filter(_.startsWith("  "))))
-    assertEquals(requests.filter((before, after) => before != after), Vector.empty)
-    assertEquals(compared.map(_._2.count(_.startsWith("request "))).sum, 46)
-
-  private def intended: Vector[(String, String, String)] =
-    def failed(model: String): String = s"engine: provider error: the call to $model failed: "
-    val sonnet = failed("anthropic:claude-sonnet-4-5")
-    val messages = "http://127.0.0.1:<port>/anthropic/v1/messages"
-    val unset = "client: refused: histmersion.agents.providers"
-    val unusable =
-      "client: refused: histmersion.agents.providers.anthropic.base-url is not an http or https URL with a host"
+  private def expected: Vector[(String, Expected)] =
     Vector(
-      (
-        "anthropic: a model without structured output",
-        failed("anthropic:claude-3-haiku-20240307").take(60),
-        failed("anthropic:claude-3-haiku-20240307") + "Model 'claude-3-haiku-20240307' does not support structured " +
-          "output. Structured output is only supported by Claude 4.1+ models (e.g., claude-sonnet-4-5, " +
-          "claude-opus-4-1-20250805)."
+      "anthropic: two tools, three iterations (the last without tools), a typed answer" -> Expected(
+        Outcome.Answered,
+        requests = 3,
+        calls = 3,
+        finish = Some(Finish("iteration limit", 3))
       ),
-      (
-        "anthropic: a malformed body",
-        sonnet.take(60),
-        s"${sonnet}anthropic's answer at $messages is not JSON — the answer is not JSON"
+      "anthropic: a natural stop on the second iteration, a tool the step does not allow" -> Expected(
+        Outcome.Answered,
+        requests = 2,
+        calls = 1,
+        finish = Some(Finish("answered", 2))
       ),
-      (
-        "anthropic: nothing listens",
-        sonnet.take(60),
-        s"${sonnet}cannot reach http://127.0.0.1:<closed>/v1/messages — no connection"
+      "anthropic: no tools, an answer schema with a description, cut at the token limit" -> Expected(
+        Outcome.AnswerRefused,
+        requests = 1,
+        calls = 0,
+        finish = Some(Finish("token limit", 1))
       ),
-      ("anthropic: no key", unset.take(60), s"$unset.anthropic.api-key is not set"),
-      ("anthropic: a base URL that is not one", unset.take(60), unusable),
-      ("anthropic: a relative base URL", "client: anthropic:claude-sonnet-4-5", unusable),
-      ("anthropic: a relative base URL", sonnet.take(60), "<none>"),
-      (
-        "anthropic: no answer within timeout-seconds",
-        sonnet.take(60),
-        s"${sonnet}cannot reach $messages — no answer within 1 s"
+      "anthropic: an answer that is not the schema's" -> Expected(
+        Outcome.AnswerRefused,
+        requests = 1,
+        calls = 0,
+        finish = Some(Finish("iteration limit", 1))
       ),
-      ("anthropic: an ftp base URL", "client: anthropic:claude-sonnet-4-5", unusable),
-      ("anthropic: an ftp base URL", sonnet.take(60), "<none>"),
-      ("openai: no key", unset.take(60), s"$unset.openai.api-key is not set"),
-      (
-        "local: nothing listens",
-        failed("local:qwen3-coder").take(60),
-        failed("local:qwen3-coder") + "cannot reach http://127.0.0.1:<closed>/v1/chat/completions — no connection"
-      )
+      "anthropic: a model without structured output" -> Expected(
+        Outcome.Failed,
+        requests = 0,
+        calls = 0,
+        finish = None
+      ),
+      "anthropic: HTTP 500" -> Expected(Outcome.Http(500), requests = 1, calls = 0, finish = None),
+      "anthropic: HTTP 529 overloaded" -> Expected(Outcome.Http(529), requests = 1, calls = 0, finish = None),
+      "anthropic: HTTP 429 with retry-after" -> Expected(Outcome.Http(429), requests = 1, calls = 0, finish = None),
+      "anthropic: HTTP 401" -> Expected(Outcome.Http(401), requests = 1, calls = 0, finish = None),
+      "anthropic: an error answer that is not JSON" -> Expected(
+        Outcome.Http(502),
+        requests = 1,
+        calls = 0,
+        finish = None
+      ),
+      "anthropic: a malformed body" -> Expected(Outcome.Unreadable, requests = 1, calls = 0, finish = None),
+      "anthropic: a body missing its usage" -> Expected(Outcome.Unreadable, requests = 1, calls = 0, finish = None),
+      "anthropic: nothing listens" -> Expected(Outcome.Unreachable, requests = 0, calls = 0, finish = None),
+      "anthropic: no key" -> Expected(Outcome.Refused, requests = 0, calls = 0, finish = None),
+      "anthropic: a base URL that is not one" -> Expected(Outcome.Refused, requests = 0, calls = 0, finish = None),
+      "anthropic: a relative base URL" -> Expected(Outcome.Refused, requests = 0, calls = 0, finish = None),
+      "anthropic: the final answer forced on the second iteration" -> Expected(
+        Outcome.Answered,
+        requests = 2,
+        calls = 1,
+        finish = Some(Finish("zz-stop", 2))
+      ),
+      "anthropic: an error in a 200 answer" -> Expected(Outcome.Http(200), requests = 1, calls = 0, finish = None),
+      "anthropic: a 200 answer that is a JSON array" -> Expected(
+        Outcome.Unreadable,
+        requests = 1,
+        calls = 0,
+        finish = None
+      ),
+      "anthropic: an error answer with an empty body" -> Expected(
+        Outcome.Http(500),
+        requests = 1,
+        calls = 0,
+        finish = None
+      ),
+      "anthropic: no answer within timeout-seconds" -> Expected(
+        Outcome.Unreachable,
+        requests = 1,
+        calls = 0,
+        finish = None
+      ),
+      "anthropic: a base URL with a trailing slash" -> Expected(
+        Outcome.Answered,
+        requests = 1,
+        calls = 0,
+        finish = Some(Finish("iteration limit", 1))
+      ),
+      "anthropic: an ftp base URL" -> Expected(Outcome.Refused, requests = 0, calls = 0, finish = None),
+      "anthropic: switched off" -> Expected(Outcome.Refused, requests = 0, calls = 0, finish = None),
+      "openai (strict tools): two tools, three iterations, a call without an id, a typed answer" -> Expected(
+        Outcome.Answered,
+        requests = 3,
+        calls = 3,
+        finish = Some(Finish("iteration limit", 3))
+      ),
+      "openai (strict tools off): a natural stop, an answer schema with a description" -> Expected(
+        Outcome.Answered,
+        requests = 2,
+        calls = 1,
+        finish = Some(Finish("answered", 2))
+      ),
+      "openai: cut at the token limit" -> Expected(
+        Outcome.AnswerRefused,
+        requests = 1,
+        calls = 0,
+        finish = Some(Finish("token limit", 1))
+      ),
+      "openai: a content filter stop" -> Expected(
+        Outcome.AnswerRefused,
+        requests = 1,
+        calls = 0,
+        finish = Some(Finish("answered", 1))
+      ),
+      "openai: HTTP 500" -> Expected(Outcome.Http(500), requests = 1, calls = 0, finish = None),
+      "openai: HTTP 429 with retry-after" -> Expected(Outcome.Http(429), requests = 1, calls = 0, finish = None),
+      "openai: HTTP 401" -> Expected(Outcome.Http(401), requests = 1, calls = 0, finish = None),
+      "openai: a malformed body" -> Expected(Outcome.Unreadable, requests = 1, calls = 0, finish = None),
+      "openai: an error answer that is not JSON" -> Expected(Outcome.Http(503), requests = 1, calls = 0, finish = None),
+      "openai: text beside a tool call, a call without a function name" -> Expected(
+        Outcome.Answered,
+        requests = 2,
+        calls = 2,
+        finish = Some(Finish("answered", 2))
+      ),
+      "openai: a 200 answer that is a JSON array" -> Expected(
+        Outcome.Unreadable,
+        requests = 1,
+        calls = 0,
+        finish = None
+      ),
+      "openai: a choice without its role" -> Expected(Outcome.Unreadable, requests = 1, calls = 0, finish = None),
+      "openai: an answer without its usage" -> Expected(Outcome.Unreadable, requests = 1, calls = 0, finish = None),
+      "openai: an error object without a message" -> Expected(
+        Outcome.Http(500),
+        requests = 1,
+        calls = 0,
+        finish = None
+      ),
+      "openai: an error that is null" -> Expected(Outcome.Http(500), requests = 1, calls = 0, finish = None),
+      "openai: HTTP 404 in another shape" -> Expected(Outcome.Http(404), requests = 1, calls = 0, finish = None),
+      "openai: HTTP 400 with a long body" -> Expected(Outcome.Http(400), requests = 1, calls = 0, finish = None),
+      "openai: no key" -> Expected(Outcome.Refused, requests = 0, calls = 0, finish = None),
+      "local (no key): two tools, two iterations" -> Expected(
+        Outcome.Answered,
+        requests = 2,
+        calls = 1,
+        finish = Some(Finish("iteration limit", 2))
+      ),
+      "local with a key and strict tools" -> Expected(
+        Outcome.Answered,
+        requests = 1,
+        calls = 0,
+        finish = Some(Finish("iteration limit", 1))
+      ),
+      "local: a base URL with a trailing slash" -> Expected(
+        Outcome.Answered,
+        requests = 1,
+        calls = 0,
+        finish = Some(Finish("iteration limit", 1))
+      ),
+      "local: nothing listens" -> Expected(Outcome.Unreachable, requests = 0, calls = 0, finish = None)
     )
 
 object AiTrafficSuite:
+  enum Outcome derives CanEqual:
+    case Answered, AnswerRefused, Refused, Unreadable, Unreachable, Failed
+    case Http(status: Int)
+
+  final case class Finish(word: String, iterations: Int) derives CanEqual
+
+  final case class Expected(outcome: Outcome, requests: Int, calls: Int, finish: Option[Finish]) derives CanEqual
 
   enum Delay derives CanEqual:
     case Prompt, Late

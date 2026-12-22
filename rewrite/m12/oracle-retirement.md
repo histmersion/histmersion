@@ -28,7 +28,7 @@ Mean and worst wall time per suite over the last 150 pre-push logs (`.claude/not
 | MediaOracleWriteSuite | 7.4 | 47.2 | 1 | **retired** (§2.4) |
 | DataReplaySuite | 7.4 | 32.0 | 4 | |
 | ResearchApplyReplaySuite | 7.3 | 49.8 | 1 | |
-| AiTrafficSuite | 6.6 | 23.6 | 4 | |
+| AiTrafficSuite | 6.6 | 23.6 | 4 | **converted** (§2.14) |
 | RestoreReplaySuite | 6.4 | 45.1 | 1 | |
 | every other replay (38 suites) | < 6.2 each, 62.4 together | | | MediaLicenceReplaySuite (4.2 s) **retired** (§2.4) |
 
@@ -544,6 +544,29 @@ an item and refuse a sweep without a goal.
 
 Time: unchanged (one case, about 5 s on Postgres; mean 9.3 s, worst 36.2 s, before).
 
+### 2.14 AI provider traffic — `AiTrafficSuite` (converted)
+
+What it did: ran 46 scenarios of the Anthropic, OpenAI and local HTTP providers against a scripted upstream (tool
+loops, forced final answers, token limits, schema refusals, every error status, malformed and partial answers,
+timeouts, unusable URLs, missing keys, a switched-off provider) and compared the whole transcript — every request
+byte for byte and every outcome line — with master's (`traffic/ai.txt`), allowing a list of intended differences.
+
+Under the functional bar the scenarios stay and their comparison changes. Each scenario now states its outcome
+(answered, answer refused by its schema, refused before a call, HTTP status, unreadable answer, unreachable, failed),
+how many requests reached the upstream, how many tool calls ran and how it finished (its stop and iterations); and a
+second case holds the loop's wire law: every follow-up request carries a result for each tool call of the previous
+turn (`tool_use_id` / `tool_call_id`), and the forced last turn of the limited scenario offers no tools while the
+earlier ones do. The transcript is still read, only for the scenarios' inputs (the offered tools and the answer
+schemas). The first-request wire shapes stay held per scenario by `RecordedRequestsSuite` (plugins/ai-http), answer
+reading by `AnswerReadingSuite`, the loop by `ToolLoopSuite`.
+
+| # | mutation | caught by |
+|---|---|---|
+| 48 | an Anthropic follow-up names the wrong `tool_use_id` | `AiTrafficSuite` (the follow-up law; the outcome alone did not show it) |
+| 49 | an Anthropic error status is read as an answer | `AiTrafficSuite` (the outcomes) |
+
+Time: unchanged (about 6 s).
+
 ## 3. Inventory
 
 `rewrite/m12/oracle-inventory.tsv` is regenerated with `python3 tools/refactor/OracleRetirement.py --write` in each
@@ -594,6 +617,7 @@ contract tests; this table is the list M12 reads.
 | CatalogueOracleSuite | places, periods, events, evidence, passages, histogram and map reads and tools; the hand-curated catalogue writes; the gazetteer | §2.11 |
 | LibraryOracleSuite (read answers) | a source's contents, slice, passages, citekeys, aliases; neighbors, graph, contradictions | SourceServiceContract; CitationServiceContract; LibraryHandlersSuite; master's dumps still load (MasterLibraryLoadSuite) |
 | AcquireWorkflowReplaySuite | the acquire list, the legal-copy re-check, the goal's candidate sweep within the upstream budgets, their MCP tools | AcquireWorkflowSuite (§2.13); CandidateServiceContract; UpstreamQuotaServiceContract; RecheckManagementSuite |
+| AiTrafficSuite (transcript comparison) | the HTTP AI providers' tool loops and every upstream failure | AiTrafficSuite's functional cases (§2.14); RecordedRequestsSuite; AnswerReadingSuite; ToolLoopSuite |
 | PR #682's S8 import replays (not merged) | import each owner's master archives whole and since, repeat-safe | MasterArchiveImportSuite (§2.10); CarriedSourceContractSuite; ImportCompositionSuite; PlanMergeSuite |
 | ResearchOracleReplaySuite, ServedToolReplaySuite | every research article capability (list, read, coverage, write, patch, versions, rename/delete, review, drafts, lint/repair, note export/import, pages) | the table in §2.6 |
 
