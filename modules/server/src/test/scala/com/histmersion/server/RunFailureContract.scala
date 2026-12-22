@@ -106,6 +106,7 @@ abstract class RunFailureContract extends RunStorageJsonContract:
       val failed = value(journal.attempts(running.row.id))
       assertEquals(failed.map(_.checkpoint.state), Vector(StepState.Failed))
       assert(failed.head.error.exists(_.shown.contains(fault.id.shown)))
+      assert(failed.head.errorEntries.exists(_.shown.contains(s"\"id\": \"${fault.id.shown}\"")))
       assert(!failed.head.error.exists(_.shown.contains("private failure detail")))
     }
 

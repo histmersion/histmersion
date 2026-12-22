@@ -24,7 +24,13 @@ final class RunStepsSuite extends FunSuite:
   private def value[A](result: Either[Problems, A]): A = result.fold(p => fail(p.toString), identity)
   private def errors: RunSteps.Errors = new RunSteps.Errors:
     def failed(problems: Problems): StepAttempt.Error = StepAttempt.Error("the code step failed")
+    def entries(problems: Problems): RunJobs.Entries =
+      RunJobs.Entries.lift.carried(StepAttempt.Error("the code step failed"))
     def unexpected(failure: Throwable): Problems = NonEmptyVector.one(Engine.Refused.Interrupted)
+
+  private def failureDocuments: StepJournal.Failures = new StepJournal.Failures:
+    def written(error: StepAttempt.Error): RunJobs.Entries = RunJobs.Entries.lift.carried(error)
+    def read(document: RunJobs.Entries): Option[StepAttempt.Error] = Some(StepAttempt.Error.lift.carried(document))
 
   private object Text extends Newtype[String, Pure]:
     def output(number: Int): Checkpoint.Output = Checkpoint.Output.lift.carried(carry(number.toString))
@@ -56,7 +62,7 @@ final class RunStepsSuite extends FunSuite:
       )
     )
     val run = value(runs.transition(lease, queued.row.id, expected = RunState.Queued, to = RunState.Running))
-    val journal = StepJournal.InMemory(memory.cell(Vector.empty), runs)
+    val journal = StepJournal.InMemory(memory.cell(Vector.empty), runs, failures = failureDocuments)
     def steps: RunSteps =
       RunSteps(run, lease, runs, journal, leases, clock, memory.cell(Checkpoint.Seq.first), errors = errors)
     def attempts: Vector[StepAttempt] = value(journal.attempts(run.row.id))

@@ -25,7 +25,8 @@ final case class StepAttempt(
     firstCallTokens: Option[Usage.Tokens],
     turns: Option[StepAttempt.Turns],
     trace: Vector[StepAttempt.Message],
-    promptHash: Option[StepAttempt.PromptHash] = None
+    promptHash: Option[StepAttempt.PromptHash] = None,
+    errorEntries: Option[RunJobs.Entries] = None
 ) derives CanEqual
 
 object StepAttempt:

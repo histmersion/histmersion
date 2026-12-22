@@ -17,6 +17,7 @@ import domain.automation.agents.{
   RunSteps,
   RunToken,
   RunWording,
+  StepJournal,
   Toolbox
 }
 import domain.automation.goals.{GoalControllers, GoalRecordService, GoalService}
@@ -557,6 +558,7 @@ final class ServerAnswers extends Answers:
     case run: Engine.Refused                        => RunWording.engine(run)
     case run: RunService.Refused                    => RunWording.state(run)
     case run: RunSteps.Refused                      => RunWording.checkpoint(run)
+    case run: StepJournal.Refused                   => RunWording.attempt(run)
     case run: LeaseService.Refused                  => RunWording.lease(run)
     case run: RunJobs.Refused                       => RunWording.stored(run)
     case lent: Toolbox.Refused                      => ServerAnswers.toolbox(lent)

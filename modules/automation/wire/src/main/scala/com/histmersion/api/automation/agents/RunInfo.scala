@@ -202,7 +202,8 @@ object RunInfo:
       firstCallTokens: Option[ProbeInfo.Tokens],
       turns: Option[Turns],
       trace: Vector[Message],
-      promptHash: Option[PromptHash]
+      promptHash: Option[PromptHash],
+      errorEntries: Option[Document]
   ) derives KindlingsJsonValueCodec,
         KindlingsSchema
 
@@ -319,10 +320,11 @@ object RunInfo:
         s"### ${step.seq.shown}. ${step.name.shown} (${step.status.shown}, attempt ${step.attempt.shown})",
         s"${step.model.fold("code")(_.shown)} → ${step.actualModel.fold("unreported")(_.shown)} · ${ProbeInfo.Usd.markdown(step.costUsd).shown}",
         s"```json\n${step.output.shown}\n```"
-      ) ++ step.promptHash.map(hash => s"System prompt: `${hash.shown}`") ++ step.error.map(_.shown) ++ step.trace.map(
-        message =>
-          s"- ${message.n.shown} ${message.role.shown}: ${message.content.fold("")(_.shown)}" +
-            message.tool.fold("")(tool => s" `${tool.shown}`") + message.result.fold("")(result => s" ${result.shown}")
+      ) ++ step.promptHash.map(hash => s"System prompt: `${hash.shown}`") ++ step.error.map(
+        _.shown
+      ) ++ step.errorEntries.map(document => s"```json\n${document.shown}\n```") ++ step.trace.map(message =>
+        s"- ${message.n.shown} ${message.role.shown}: ${message.content.fold("")(_.shown)}" +
+          message.tool.fold("")(tool => s" `${tool.shown}`") + message.result.fold("")(result => s" ${result.shown}")
       )
     )
   )
