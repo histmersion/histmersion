@@ -28,7 +28,7 @@ Required CI means the checks required on `next`, not a successful documentation 
 | **S7** | Runs, steps and leases | local implementation and direct contracts on `m9-s7`/`m9-s7b` (§14–§14.43); separation checking stays enabled, all 632 final regression cases and the fresh lifecycle proof pass. Durable production brackets, process-stop, supervision/generation/reload/restore, run surfaces, quota route, canonical retries and five causal engine projections are exercised. Acceptance still needs restored-density admission/progress measurements and native/required CI on this head; existing S9-owned whole-pipeline replay credit remains unchanged | Q3/Q5; lifecycle proof, durable replay/dry-run/restore/watchdog/concurrent lease contracts; S5's native smoke: a native server runs one scripted command-line step through the run operation (§12.2); the Codex home's retention pass moves off the step's thread into a supervised background job, so a step's answer is not delayed by the vacuum |
 | **S8** | Approvals | partly met (§15.1): atomic service/twins, owner effects, shared REST/MCP/CLI controller, durable run recovery/cancellation and person-run automatic policy; unattended activation remains disabled | Q7; one claim/effect, blocking decision persistence, crash/race/rollback and lifecycle proof; whole-run parity and restored-density budgets remain unproved |
 | **S9** | Library workflows and goal planning | notYet; tested prerequisites in §16; stored derivation uses the existing area scope (§16.8) | Actual source/acquisition/goal writes, verified quotes, dry runs and plan effects |
-| **S10** | Research workflows | notYet; infer-filter v1 built with two-twin workflow contracts (§17); review-article, compile-article, propose-articles and objectives remain | All review/compile/filter/proposal cases, M5 fixer validation and owner rows; per the owner's 2026-12-22 bar, functional/law tests and two-twin contracts plus a resumed master-shaped review |
+| **S10** | Research workflows | notYet; infer-filter v1, review-article v6 with compare, and the article objective built with two-twin contracts (§17–17.6); compile-article v2 and propose-articles v1 remain | All review/compile/filter/proposal cases, M5 fixer validation and owner rows; per the owner's 2026-12-22 bar, functional/law tests and two-twin contracts plus a resumed master-shaped review |
 | **S11** | Managers, hints, holds, retries and cron | notYet | Four contributed kinds; once-only dispatch/evaluation, holds/backoff/cron and proofs |
 | **S12** | Scheduler and focus | notYet | Non-blocking tick, pure dry pass, all capacity/ordering/why/focus/stall cases and budgets |
 | **S13** | Autopilot, drain and housework | notYet | Manual defaults, caps/digest/depth/ingest/recheck/restart, worker quiescence and proofs |
@@ -321,10 +321,10 @@ and raw file/byte/usage checks. These stronger checks do not replace the origina
 | the term count: a MAJOR count finding an earlier run stored is superseded by the minor one; the article is MINOR | S10 | notYet |
 | the ledger is the article's: it follows a rename and goes with the article | S10 | notYet |
 | fix dry run: nothing is written, yet round 2 reviews the fixer's unwritten revision | S10 | notYet |
-| --model-for: the overridden role's calls use its model, the other roles keep theirs; over --model too | S10 | notYet |
-| compare: two review-article runs — verdicts, findings per reviewer and kind, the major findings they share | S10 | notYet |
+| --model-for: the overridden role's calls use its model, the other roles keep theirs; over --model too | S10 | functional (§17.6) |
+| compare: two review-article runs — verdicts, findings per reviewer and kind, the major findings they share | S10 | functional (§17.6) |
 | #1840: a rules answer that reports spot-checks with no lookup is sent back; the retry that reads the record stands | S10 | notYet |
-| #1840: on the last attempt an answer without verified spot-checks is kept, with a warning on the run | S10 | notYet |
+| #1840: on the last attempt an answer without verified spot-checks is kept, with a warning on the run | S10 | functional (§17.6) |
 | #1840: the ledger tells the reviewers that read the database it does not replace their look-ups; not the cold reader | S10 | notYet |
 | critiques: the skeptic rules on every open pair; one is taken up in one paragraph, one is not material — converged | S10 | notYet |
 | critiques: a missing-critique MAJOR on no pair, and an unruled open pair, are sent back; the fixer sets one aside | S10 | notYet |
@@ -439,7 +439,7 @@ targets, ordering and per-role allowlists are compared as well as counts. Tabs a
 | manager kind · enrich · items=source-enrich · cron=- | S11 | notYet |
 | manager kind · seed · items=propose-articles,article-compile,plan-goal · cron=- | S11 | notYet |
 | manager kind · watch · items=acquisition-sweep,currency-check,oa-ingest · cron=@weekly | S11 | notYet |
-| objectives · 1 | S10 | notYet |
+| objectives · 1 | S10 | same (§17.6, `AutomationRegistrySuite`) |
 | approval subject kinds · ArticleFilter | S10 | notYet |
 | roster tools · get_source,passages,search,facets,neighbors,query,get_article,followups,check_edits,article_coverage | S3 | same (§10) |
 | roster roles · extractor,reviewer,cold-reader,skeptic,fixer,planner,writer,probe | S3 | same as `AgentRole`'s roles (§10); the production roster holds them once S9–S11 register their workflows |
@@ -4254,3 +4254,28 @@ Uncached on this head: research-model `testOnly *` (21 suites), `InMemoryResearc
 `PostgresReviewServiceSuite` 9, research-surface `testOnly *`, `ReviewArticleConfigSuite` 2, `SettingsContractSuite` 9,
 `InMemoryCurrencyWorkflowSuite` 7 and `PostgresCurrencyWorkflowSuite` 7, `RunStepsSuite`, `RunModelsSuite` 2,
 `architecture/testOnly *` (13 suites), `format-check.sh` with its canary. Pinned JDK 25.6.5.1, no native build.
+
+### 17.6 Compare, the article objective, warnings and role overrides (branch `m9-s10`, 2026-12-22)
+
+| item | built | proof |
+|---|---|---|
+| compare (shared interface, own commits) | automation-model `agents.OutputComparison` (a workflow's comparison for its pipeline; each run's attempts and short label in, a generic table of rows and titled sections out); `RunControllers.compare` hands it the runs and `RunInfo.StatusReply.outputs` carries it; `RunInfo.compared` renders master's Outputs table | `RunSurfaceContract` case on both step twins (`InMemoryStepSuite`/`PostgresStepSuite` 58 + 58) |
+| review compare | research-model `workflows.ReviewComparison` (master's #992: last verdict, rounds, round 1 per reviewer and by kind, each run's round-1 majors in master's line, the majors two runs share — same quote, or same place and a problem at least half alike, one to one; `Ledger.sameMajor`, `Ledger.Finding.Line`), decoding the merge, panel and mechanical checkpoints through the stored codecs, so master-written runs compare; registered with the run controllers | `ReviewComparisonSuite` (4: master's two-run expectations, overlap, symmetry law, the table); `ReviewWorkflowContract` compare case on both twins |
+| objective (shared interface, own commit) | automation-model `ObjectiveProgress.linked` and `finished(subjects)` (master's two questions, in goal slugs and subjects) | `WorkflowsSuite` |
+| article objective | research-model `workflows.ArticleObjectives`: a goal's article links; finished = master's `passedReview` (a ledger with no open MAJOR and no review-manager item — article-review, infer-filter, article-extend — pending, held or active); registered in `AgentRegistry` | `ArticleObjectivesSuite` (2), `ArticleObjectivesContract` on both goal twins (`InMemory`/`PostgresCurrencyWorkflowSuite` 8 + 8), `AutomationRegistrySuite` (engine.txt `objectives 1`) |
+| #1840 warning | `ReviewPanel.unverified`: a kept rules report with fewer verified spot-checks than required writes `rules: unverified — spot-checks: N of the M required …` on the run | `ReviewPanelSuite` case; `ReviewWorkflowContract` case on both twins |
+| role overrides | the review rig selects through the production `RunSelection` (saved settings, chains, picker, plan refresh) | `ReviewWorkflowContract` `--model-for` case on both twins (per-role model over defaults and over a run-wide model) |
+
+Uncached on this head: research-model `testOnly *` (22 suites), research-surface `testOnly *`, `WorkflowsSuite` 11,
+`InMemoryResearchWorkflowSuite` 13 and `PostgresResearchWorkflowSuite` 13, the step and currency twins above,
+`AutomationRegistrySuite` 3, `McpContractSuite` 2, `AgentMcpSuite` 6, `OpenApiContractSuite` 3,
+`OpenApiComparisonSuite` 2, `AutomationOperationsReplaySuite` 1, `architecture/testOnly *` (13 suites),
+`format-check.sh` with its canary. `McpSuite` fails one case on this head for a reason outside S10: its expected
+tools/list lacks the four approval tools (`list_approvals`, `decide_approval`, `approval_digest`, `decide_approvals`)
+the operations catalogue offers; S10 adds no tool.
+
+Still lacking: compile-article v2 and propose-articles v1 (both not started; the `article-plan` payload writer exists,
+approving a plan is the seeding manager's, S11). The spot-check's "read by a tool call in the step" is still not
+checked. Two warnings stay for later: a resumed run repeats the spot-check warning when the panel step is replayed, and
+master's per-dropped-spot-check `rules: dropped —` lines are not written. Composition's incremental compile crashed
+twice in the capture checker (`CyclicReference … EndpointSecurityInputsOps`); `server/clean` then compile passes.
