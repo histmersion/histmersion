@@ -84,9 +84,14 @@ const tile = (kind, z, column, row) => {
 
 export const servePoints = async (linked) => {
   const requests = [];
+  let answering = true;
   const server = createServer(async (request, response) => {
     try {
       const url = new URL(request.url, "http://localhost");
+      if (!answering && url.pathname.startsWith("/api/")) {
+        request.socket.destroy();
+        return;
+      }
       requests.push(url.pathname + url.search);
       const json = (value) => {
         response.writeHead(200, { "content-type": "application/json" });
@@ -138,5 +143,9 @@ export const servePoints = async (linked) => {
     }
   });
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
-  return { origin: `http://127.0.0.1:${server.address().port}`, requests, close: () => new Promise((resolve) => server.close(resolve)) };
+  return {
+    origin: `http://127.0.0.1:${server.address().port}`, requests,
+    answering: (now) => { answering = now; },
+    close: () => new Promise((resolve) => { server.closeAllConnections(); server.close(resolve); }),
+  };
 };
