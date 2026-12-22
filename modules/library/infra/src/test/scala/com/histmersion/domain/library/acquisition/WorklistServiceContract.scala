@@ -1,12 +1,22 @@
-package com.histmersion.domain.library.acquisition
+package com.histmersion
+package domain.library.acquisition
 
-import com.histmersion.domain.kernel.creator.Creator
-import com.histmersion.domain.kernel.grant.Granted
-import java.time.{Clock, Instant, ZoneOffset}
+import domain.kernel.creator.Creator
+import domain.kernel.grant.Granted
+import domain.kernel.problem.Problems
+import util.database.SharedTransactor
+import util.runtime.Scope
+
+import hearth.kindlings.optics.syntax.*
 import munit.FunSuite
+
+import java.time.{Clock, Instant, ZoneOffset}
 
 abstract class WorklistServiceContract extends FunSuite:
   protected def withService[A](clock: Clock)(use: WorklistService => Granted.LibraryWrite ?=> A): A
+  protected def withOwners[A](clock: Clock)(
+      use: (WorklistService, WorklistService, SharedTransactor) => Granted.LibraryWrite ?=> A
+  ): A
   protected def clock: Clock = Clock.fixed(Instant.parse("2026-12-06T10:15:30.123456Z"), ZoneOffset.UTC)
   protected def added(text: Worklist.Text): Worklist.Added = Worklist.Added(
     text,
@@ -87,4 +97,62 @@ abstract class WorklistServiceContract extends FunSuite:
       assertEquals(note.done, None)
       assertEquals(service.list(Worklist.Scope.Open), Right(Vector(first)))
       assertEquals(service.list(Worklist.Scope.All), Right(Vector(first, note)))
+    }
+
+  test("workflow acquisition reuses open and completed DOI items while preserving their text and creator"):
+    withService(clock) { service =>
+      val doi = Work.Doi("10.5555/zq.work")
+      val first =
+        service.acquire(doi, added(Worklist.Text("First https://doi.org/10.5555/ZQ.WORK."))).getOrElse(fail("acquire"))
+      assertEquals(first.arrival, Worklist.Arrival.Added)
+      val other = added(Worklist.Text("Another description https://doi.org/10.5555/zq.work"))
+      assertEquals(service.acquire(doi, other), Right(Worklist.Acquired(first.item, Worklist.Arrival.Existing)))
+      val closed = service.edit(first.item.id, done).getOrElse(fail("done"))
+      assertEquals(service.acquire(doi, other), Right(Worklist.Acquired(closed, Worklist.Arrival.Existing)))
+      assertEquals(service.list(Worklist.Scope.All), Right(Vector(closed)))
+    }
+
+  test("competing workflow acquisitions publish one item and return the same owner row"):
+    withOwners(clock) { (service, competing, _) =>
+      val doi = Work.Doi("10.5555/zq.race")
+      val wanted = added(Worklist.Text("https://doi.org/10.5555/zq.race"))
+      val results = Scope.supervised {
+        Vector(service, competing, service, competing, service, competing, service, competing)
+          .map(owner => Scope.fork(owner.acquire(doi, wanted)))
+          .map(_.join())
+          .map(_.getOrElse(fail("acquire")))
+      }
+      assertEquals(results.count(_.arrival == Worklist.Arrival.Added), 1)
+      assertEquals(results.map(_.item).distinct.size, 1)
+      assertEquals(service.list(Worklist.Scope.All), Right(Vector(results.head.item)))
+    }
+
+  test("prose notes do not claim a DOI and invalid workflow text publishes nothing"):
+    withService(clock) { service =>
+      val doi = Work.Doi("10.5555/zq.note")
+      val note = service
+        .add(added(Worklist.Text("About https://doi.org/10.5555/zq.note")).modify(_.status).setTo(Worklist.Status.Note))
+        .getOrElse(fail("note"))
+      assert(service.acquire(doi, added(Worklist.Text("  "))).isLeft)
+      assert(service.acquire(doi, added(Worklist.Text("https://doi.org/10.5555/other"))).isLeft)
+      assertEquals(service.list(Worklist.Scope.All), Right(Vector(note)))
+      val acquired =
+        service.acquire(doi, added(Worklist.Text("https://doi.org/10.5555/zq.note"))).getOrElse(fail("acquire"))
+      assertEquals(acquired.arrival, Worklist.Arrival.Added)
+      assertNotEquals(acquired.item.id, note.id)
+    }
+
+  test("outer rollback releases the DOI claim and leaves no item"):
+    withOwners(clock) { (service, competing, transaction) =>
+      val doi = Work.Doi("10.5555/zq.rollback")
+      val wanted = added(Worklist.Text("https://doi.org/10.5555/zq.rollback"))
+      val failure = Worklist.missing(Worklist.Id(999))
+      val rolled: Either[Problems, Unit] = transaction.atomically {
+        service.acquire(doi, wanted).flatMap(_ => Left(failure))
+      }
+      assertEquals(rolled, Left(failure))
+      assertEquals(competing.list(Worklist.Scope.All), Right(Vector.empty))
+      val acquired = competing.acquire(doi, wanted).getOrElse(fail("acquire after rollback"))
+      assertEquals(acquired.arrival, Worklist.Arrival.Added)
+      assertEquals(service.list(Worklist.Scope.All), Right(Vector(acquired.item)))
     }

@@ -111,6 +111,7 @@ object Worklist:
   enum Problem extends KernelProblem derives CanEqual:
     case Unknown(field: Field)
     case BlankText
+    case MissingDoi(doi: Work.Doi)
     case Missing(id: Id)
     case NotOpen(id: Id)
     case Unavailable
@@ -119,6 +120,7 @@ object Worklist:
     def outcome: Outcome = this match
       case Unknown(_)                    => Outcome.Usage
       case BlankText                     => Outcome.Usage
+      case MissingDoi(_)                 => Outcome.Usage
       case Missing(_)                    => Outcome.NotFound
       case NotOpen(_)                    => Outcome.Conflict
       case Unavailable | IncompleteState => Outcome.Unavailable
@@ -149,6 +151,26 @@ object Worklist:
       creator: Creator
   )
 
+  enum Arrival derives CanEqual:
+    case Added, Existing
+
+  final case class Acquired(item: Item, arrival: Arrival) derives CanEqual
+
+  def naming(items: Vector[Item], doi: Work.Doi): Option[Item] =
+    items
+      .filter(_.status != Status.Note)
+      .sortBy(_.id)
+      .find(item => Work.Doi.within(Work.Written.lift.carried(item.text)).contains(doi))
+
+  def acquiring(doi: Work.Doi, added: Added): Either[Problems, Added] =
+    checked(added).flatMap(value =>
+      Either.cond(
+        value.status != Status.Note && Work.Doi.within(Work.Written.lift.carried(value.text)).contains(doi),
+        value,
+        NonEmptyVector.one(Problem.MissingDoi(doi))
+      )
+    )
+
   final case class Edit(
       status: Option[Status],
       text: Option[Text],
@@ -160,6 +182,7 @@ object Worklist:
   )
 
   trait Repository:
+    def acquiring(doi: Work.Doi)(using WriteTx): Either[Problems, Unit]
     def list(scope: Scope)(using ReadTx): Either[Problems, Vector[Item]]
     def find(id: Id)(using ReadTx): Either[Problems, Option[Item]]
     def locked(id: Id)(using WriteTx): Either[Problems, Option[Item]]
