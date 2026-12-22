@@ -1550,6 +1550,7 @@ modules/server/src/test/scala/com/histmersion/server/IdentitySourcesSuite.scala	
 modules/server/src/test/scala/com/histmersion/server/IiifHttpSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
 modules/server/src/test/scala/com/histmersion/server/IllustrationCompositionSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
 modules/server/src/test/scala/com/histmersion/server/IllustrationReloadingSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
+modules/server/src/test/scala/com/histmersion/server/ImportCompositionSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
 modules/server/src/test/scala/com/histmersion/server/ImportReportsSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
 modules/server/src/test/scala/com/histmersion/server/ImportRows.scala	reader-support	needs a law	not certified; audit the cases before removal
 modules/server/src/test/scala/com/histmersion/server/ImportServiceContract.scala	reader-support	needs a law	not certified; audit the cases before removal
