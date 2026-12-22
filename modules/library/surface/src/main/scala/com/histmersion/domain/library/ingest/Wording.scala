@@ -66,6 +66,7 @@ object Wording:
     case Controllers.Problem.Field.Citekey     => "citekey"
     case Controllers.Problem.Field.File        => "file"
     case Controllers.Problem.Field.Base64      => "base64"
+    case Controllers.Problem.Field.Quality     => "quality"
     case Controllers.Problem.Field.Force       => "force"
     case Controllers.Problem.Field.AcquireItem => "acquireItem"
 

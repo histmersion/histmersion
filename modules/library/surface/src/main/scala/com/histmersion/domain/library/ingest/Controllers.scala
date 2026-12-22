@@ -43,7 +43,8 @@ final class Controllers(sources: SourceService, originals: Originals, queue: Ing
           citekey = key,
           force =
             if asked.force.contains(WireIngest.Force(literal = true)) then Ingest.Force.Replace else Ingest.Force.Safe,
-          acquireItem = asked.acquireItem.map(Ingest.Item.lift.carried(_))
+          acquireItem = asked.acquireItem.map(Ingest.Item.lift.carried(_)),
+          quality = converted(asked.quality)
         ),
         upload = named,
         creator = creator
@@ -58,6 +59,7 @@ final class Controllers(sources: SourceService, originals: Originals, queue: Ing
   def upload(
       citekey: Option[WireCitekey],
       filename: Option[WireIngest.Name],
+      quality: Option[WireIngest.Quality],
       force: Option[WireIngest.Force],
       acquireItem: Option[WireIngest.Item],
       parts: Vector[WireIngest.Part],
@@ -72,6 +74,11 @@ final class Controllers(sources: SourceService, originals: Originals, queue: Ing
         .parsed(named)
         .left
         .map(refusal => NonEmptyVector.one(LibraryControllers.Problem.Malformed(refusal.newtype)))
+      slow <- quality.fold(
+        value(parts, "quality").fold[Either[Problems, WireIngest.Quality]](Right(WireIngest.Quality(literal = false)))(
+          _.slow
+        )
+      )(Right(_))
       forced <- force.fold[Either[Problems, WireIngest.Force]](
         value(parts, "force").fold[Either[Problems, WireIngest.Force]](Right(WireIngest.Force(literal = false)))(
           _.forced
@@ -91,7 +98,8 @@ final class Controllers(sources: SourceService, originals: Originals, queue: Ing
         asked = Ingest(
           citekey = key,
           force = if forced == WireIngest.Force(literal = true) then Ingest.Force.Replace else Ingest.Force.Safe,
-          acquireItem = item.map(Ingest.Item.lift.carried(_))
+          acquireItem = item.map(Ingest.Item.lift.carried(_)),
+          quality = converted(Some(slow))
         ),
         upload = Upload(Upload.Name.lift.carried(name), Upload.Bytes.lift.carried(file.bytes)),
         creator = creator
@@ -114,7 +122,7 @@ final class Controllers(sources: SourceService, originals: Originals, queue: Ing
       source <- sources.get(key)
       job <- queue.reocr(
         source.citekey,
-        if quality.contains(WireIngest.Quality(literal = true)) then Converter.Quality.High else Converter.Quality.Fast,
+        converted(quality),
         creator
       )
     yield WireIngest.Accepted(
@@ -154,7 +162,10 @@ object Controllers:
 
   object Problem:
     enum Field derives CanEqual:
-      case Citekey, File, Force, AcquireItem, Base64
+      case Citekey, File, Quality, Force, AcquireItem, Base64
+
+  private def converted(quality: Option[WireIngest.Quality]): Converter.Quality =
+    if quality.contains(WireIngest.Quality(literal = true)) then Converter.Quality.High else Converter.Quality.Fast
 
   private def repeated(parts: Vector[WireIngest.Part]): Either[Problems, Unit] =
     if parts.map(_.name).distinct.size < parts.size then Left(NonEmptyVector.one(Problem.Repeated))
@@ -170,6 +181,9 @@ object Controllers:
       def forced: Either[Problems, WireIngest.Force] = unwrap(text).trim.toBooleanOption match
         case Some(value) => Right(WireIngest.Force.lift.carried(Flag.of(value)))
         case None        => Left(NonEmptyVector.one(Problem.Malformed(Problem.Field.Force)))
+      def slow: Either[Problems, WireIngest.Quality] = unwrap(text).trim.toBooleanOption match
+        case Some(value) => Right(WireIngest.Quality.lift.carried(Flag.of(value)))
+        case None        => Left(NonEmptyVector.one(Problem.Malformed(Problem.Field.Quality)))
       def item: Either[Problems, WireIngest.Item] = unwrap(text).trim.toIntOption match
         case Some(value) => Right(WireIngest.Item.lift.carried(Number.of(value)))
         case None        => Left(NonEmptyVector.one(Problem.Malformed(Problem.Field.AcquireItem)))

@@ -44,7 +44,14 @@ object IngestOperations extends Catalogue[IngestOperations], Rendered[IngestOper
 
   case object Upload
       extends IngestOperations[
-        (Option[Citekey], Option[Ingest.Name], Option[Ingest.Force], Option[Ingest.Item], Vector[Ingest.Part]),
+        (
+            Option[Citekey],
+            Option[Ingest.Name],
+            Option[Ingest.Quality],
+            Option[Ingest.Force],
+            Option[Ingest.Item],
+            Vector[Ingest.Part]
+        ),
         Ingest.Accepted
       ]
       with Requires[Permission.LibraryWrite]
@@ -73,7 +80,8 @@ object IngestOperations extends Catalogue[IngestOperations], Rendered[IngestOper
           "OCR a PDF/EPUB into a source and keep its figures. Give EITHER `path` (a file inside the server's " +
             "corpus.dir; refused when that setting is empty or the path leaves the folder) OR `base64` (the document " +
             "itself, for smaller files), plus a `citekey`. This answers at once with a job id, because converting a " +
-            "long scan takes minutes: follow it with `job_status`. `force` accepts a file already stored under another " +
+            "long scan takes minutes: follow it with `job_status`. `quality` runs the slow, accurate OCR (use it for " +
+            "image-only scans). `force` accepts a file already stored under another " +
             "citekey; when the citekey exists only its body and figures are replaced. `acquireItem` names the " +
             "acquisition item the document fulfils. `filename` names the document when the path or bytes do not."
         )
@@ -124,15 +132,16 @@ object IngestOperations extends Catalogue[IngestOperations], Rendered[IngestOper
         surfaces = rest,
         exchange = Exchange.post(
           Input
-            .quintuple(
+            .sextuple(
               Input.query(query[Option[Citekey]]("citekey")),
               Input.query(query[Option[Ingest.Name]]("filename")),
+              Input.query(query[Option[Ingest.Quality]]("quality")),
               Input.query(query[Option[Ingest.Force]]("force")),
               Input.query(query[Option[Ingest.Item]]("acquireItem")),
               Input.oneOfBody(
                 ContentTypeRange.exactNoCharset(multipart.codec.format.mediaType) -> Input.multipart(
                   multipartBody(using multipart)
-                    .description("Form parts: file (the bytes and filename), citekey, force and acquireItem.")
+                    .description("Form parts: file (the bytes and filename), citekey, quality, force and acquireItem.")
                 ),
                 ContentTypeRange.AnyRange -> Input.binary(
                   byteBufferBody.map(bytes =>

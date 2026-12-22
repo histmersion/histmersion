@@ -511,7 +511,9 @@ tapir's netty backend does not implement multipart request bodies (`RawBodyType.
 so the file is the body and everything else is a query parameter. The CLI derives its uploader from
 that same endpoint definition. `POST /api/ingest/local` (`ingest`, also the MCP tool) queues the same
 OCR from a JSON body: `citekey`, exactly one of `path` (a file inside `corpus.dir`, which the server
-reads itself) or `base64` (the document's bytes), and optional `filename`, `force` and `acquireItem`.
+reads itself) or `base64` (the document's bytes), and optional `filename`, `quality`, `force` and
+`acquireItem`. `quality: true` (on an upload the `quality` query parameter or form part) runs the slow,
+accurate OCR, as `POST /api/sources/{citekey}/reocr?quality=true` does; without it the OCR is the fast one.
 It answers 202 with the queued job, as an upload does. An empty `corpus.dir` refuses a `path` (503), a
 path outside it is 400, a missing file 404, a file over `limits.upload-bytes` 400.
 

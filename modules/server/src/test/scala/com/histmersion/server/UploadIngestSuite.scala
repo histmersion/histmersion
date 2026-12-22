@@ -5,7 +5,7 @@ import api.library.ingest.Ingest as WireIngest
 import domain.kernel.entity.Id
 import domain.kernel.problem.Problems
 import domain.library.{Citekey, LibraryState}
-import domain.library.ingest.Ingest
+import domain.library.ingest.{Converter, Ingest}
 import domain.library.sources.{Samples, Source}
 import kernel.boundary.text.Show.shown
 import util.http.Status
@@ -256,6 +256,41 @@ final class UploadIngestSuite extends FunSuite:
         .body(repeated)
         .send(client)
       assertEquals(refused.code.code, 400)
+    }
+
+  test("quality asks for the slow OCR from the query, a form part or the local body, and defaults to the fast one"):
+    served { (client, port, composition, _, _) =>
+      def queued(status: Int, body: String): Option[Converter.Quality] =
+        assertEquals(status, 202, body)
+        val accepted = readFromString[WireIngest.Accepted](body)
+        composition.ingestQueue.pending(Id.lift[Job].carried(accepted.jobId)).map(_.asked.quality)
+      def posted(path: String, contentType: String, body: Array[Byte]): (Int, String) =
+        val response = basicRequest
+          .post(Uri.unsafeParse(s"http://127.0.0.1:$port$path"))
+          .contentType(contentType)
+          .body(body)
+          .send(client)
+        (response.code.code, response.body.merge)
+      val (slow, slowBody) = upload(client, port, "citekey=zqa_slow&quality=true", "slow".getBytes(US_ASCII))
+      assertEquals(queued(slow, slowBody), Some(Converter.Quality.High))
+      val (fast, fastBody) = upload(client, port, "citekey=zqa_fast", "fast".getBytes(US_ASCII))
+      assertEquals(queued(fast, fastBody), Some(Converter.Quality.Fast))
+      val boundary = "zz-quality"
+      def form(quality: String, bytes: String): Array[Byte] =
+        (s"--$boundary\r\nContent-Disposition: form-data; name=\"citekey\"\r\n\r\nzqa_form\r\n" +
+          s"--$boundary\r\nContent-Disposition: form-data; name=\"quality\"\r\n\r\n$quality\r\n" +
+          s"--$boundary\r\nContent-Disposition: form-data; name=\"file\"; filename=\"form.pdf\"\r\n\r\n$bytes\r\n" +
+          s"--$boundary--\r\n").getBytes(US_ASCII)
+      val multipart = s"multipart/form-data; boundary=$boundary"
+      val (formed, formedBody) =
+        posted(path = "/api/ingest", contentType = multipart, body = form(quality = "true", bytes = "form"))
+      assertEquals(queued(formed, formedBody), Some(Converter.Quality.High))
+      val malformed = form(quality = "maybe", bytes = "maybe")
+      assertEquals(posted(path = "/api/ingest", contentType = multipart, body = malformed)._1, 400)
+      val local = """{"citekey":"zqa_local","base64":"bG9jYWw=","quality":true}"""
+      val (inline, inlineBody) =
+        posted(path = "/api/ingest/local", contentType = "application/json", body = local.getBytes(US_ASCII))
+      assertEquals(queued(inline, inlineBody), Some(Converter.Quality.High))
     }
 
   test("the configured cap refuses raw and multipart uploads with unknown lengths"):

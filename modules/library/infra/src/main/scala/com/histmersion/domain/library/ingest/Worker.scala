@@ -123,7 +123,7 @@ final class Worker(
       work <- queue.take(job).toRight(NonEmptyVector.one(Converter.Problem.OriginalMissing))
       original <- originals.read(work.original.sha256)
       file <- original.toRight(NonEmptyVector.one(Converter.Problem.OriginalMissing))
-      document <- converter.convert(file, work.quality)
+      document <- converter.convert(file, work.asked.quality)
       _ <- jobs.progress(job, Job.Progress("storing body"))
       _ <- publication match
         case Some(service) => service.publish(work.asked.citekey, document, work.original.sha256, work.creator)
