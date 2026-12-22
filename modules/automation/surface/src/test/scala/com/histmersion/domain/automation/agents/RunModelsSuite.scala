@@ -119,6 +119,7 @@ final class RunModelsSuite extends FunSuite:
     val running = value(runs.transition(lease, queued.row.id, expected = RunState.Queued, to = RunState.Running))
     val journal = StepJournal.InMemory(memory.cell(Vector.empty), runs, failures = failureDocuments)
     val asked = memory.cell(Vector.empty[ModelTurn.Request])
+    val validations = memory.cell(0)
     val clients = new ModelClients:
       def client(model: ModelRef): Either[Problems, ModelClient] = Right(new ModelClient:
         def ref: ModelRef = model
@@ -196,21 +197,33 @@ final class RunModelsSuite extends FunSuite:
       StepState.MaxRetries(2),
       Duration.ofSeconds(30),
       Vector.empty
-    )(Right(_))
+    ) { answer =>
+      if validations.updateAndGet(_ + 1) == 1 then Left(RunSteps.Feedback("the decoded answer needs a correction"))
+      else Right(answer)
+    }
     assertEquals(execute, Right(7))
     assertEquals(execute, Right(7))
-    assertEquals(asked.get().size, 2)
+    assertEquals(asked.get().size, 3)
+    assertEquals(validations.get(), 2)
     val attempts = value(journal.attempts(running.row.id))
-    assertEquals(attempts.map(_.checkpoint.state), Vector(StepState.Failed, StepState.Done))
-    assertEquals(attempts.map(_.actualModel), Vector.fill(2)(Some(ModelRef.Wire("local:served"))))
-    assertEquals(attempts.map(_.firstCallTokens), Vector.fill(2)(Some(Usage.Tokens(101L))))
+    assertEquals(attempts.map(_.checkpoint.state), Vector(StepState.Failed, StepState.Failed, StepState.Done))
+    assertEquals(
+      attempts.map(_.checkpoint.output),
+      Vector(Checkpoint.Output("null"), Checkpoint.Output("7"), Checkpoint.Output("7"))
+    )
+    assertEquals(attempts.map(_.actualModel), Vector.fill(3)(Some(ModelRef.Wire("local:served"))))
+    assertEquals(attempts.map(_.firstCallTokens), Vector.fill(3)(Some(Usage.Tokens(101L))))
     assertEquals(
       attempts.map(_.promptHash),
-      Vector.fill(2)(Some(StepAttempt.PromptHash("d621c1a7169f2ca51bc8674da52e9572178a66a1dde88da24da78fe4951703f9")))
+      Vector.fill(3)(Some(StepAttempt.PromptHash("d621c1a7169f2ca51bc8674da52e9572178a66a1dde88da24da78fe4951703f9")))
     )
     assert(attempts.forall(_.trace.size == 2))
     val retry = asked.get()(1).messages.collect { case Message.User(text) => text }
     assert(retry.exists(_.shown.contains("rejected by validation")))
+    assert(asked.get()(2).messages.exists {
+      case Message.User(text) => text.shown.contains("the decoded answer needs a correction")
+      case Message.Assistant(_, _) | Message.ToolResult(_, _, _) => false
+    })
     issued.get().foreach(bearer => assert(tokens.admitted(bearer, RunToken.Path.Shared).isLeft))
     val program = new RunProgram:
       def pipeline: RunJobs.Pipeline = RunJobs.Pipeline("scripted")
@@ -266,7 +279,7 @@ final class RunModelsSuite extends FunSuite:
     val _ = value(runs.transition(lease, running.row.id, expected = RunState.Running, to = RunState.Paused))
     val _ = value(runs.transition(lease, running.row.id, expected = RunState.Paused, to = RunState.Queued))
     assertEquals(value(engine.execute(lease, running.row.id)).state, RunState.Done)
-    assertEquals(asked.get().size, 2)
+    assertEquals(asked.get().size, 3)
     assertEquals(value(journal.attempts(running.row.id)), attempts)
 
 object RunModelsSuite:

@@ -2282,3 +2282,23 @@ RunSurfaceContract, RunFailureContract, the new RunStepErrorsContract and both s
 run-step schema, REST reference, ADR 0090/index and this ledger. Provider-failure metadata, rejected answers,
 resumed budget history, pipeline version checks, engine-owned replays and restored-density/native evidence remain
 open.
+
+### 14.31 S7 rejected answer retention (branch `m9-s7b`, 2026-12-22)
+
+The production model bracket now retains the original decoded answer on a failed semantic validation, matching
+master's RunCtx.attempts. Undecodable responses keep null output and their trace. Completed attempts still store
+the validated output and are the only replayable checkpoints. A rejected answer therefore remains available for
+comparison without suppressing the next model call. ADR 0091 records the boundary.
+
+The adapter contract now executes a decoding failure, a semantic rejection and a successful answer, checking all
+three recorded outputs, feedback, prompt hashes and replay without another client call. The replacement-holder
+contract retains a rejected object on both twins, then retries it before replaying the completed attempt.
+
+Local uncached checks: step twins 42 each, RunStepsSuite 8, production RunModelsSuite 1 and architecture 26 across
+13 suites: all 119 cases passed, with no database skips. The full format check, rejecting format canary and import
+audit of four Scala files passed. The first compile correctly rejected unformatted source; scalafmtAll repaired it
+before the successful checks. No schema, snapshot, enforcement rule, frozen answer or native build changed.
+
+Files for this coherent commit: automation-model RunSteps; automation-surface RunModels and its suite; server
+RunRetryContract; ADR 0091/index and this ledger. Provider-failure metadata, resumed budget history, pipeline
+version checks, engine-owned replays and restored-density/native evidence remain open.
