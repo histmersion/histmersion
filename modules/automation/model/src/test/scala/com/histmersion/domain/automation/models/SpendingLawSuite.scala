@@ -249,3 +249,31 @@ final class SpendingLawSuite extends FunSuite:
     assert(refusedOnDay, large.toString)
     assertEquals(asked.get(), 1)
     assert(clients.client(ref("claude-code:sonnet")).isRight)
+
+  test("run recovery counts weighted metered tokens and stored cost while leaving plan steps unclaimed"):
+    val configured = spending(Vector.empty, PlanPool.Logins.plans)
+    val run = Budgets.RunId("restored")
+    val used = Usage(
+      input = Usage.Tokens(100L),
+      output = Usage.Tokens(5L),
+      cacheRead = Usage.Tokens(40L),
+      cacheWrite = Usage.Tokens(10L),
+      reasoning = Usage.Tokens.none
+    )
+    val stored = Price.Usd.of(BigDecimal("0.25"))
+    val steps = Vector(
+      Spending.Step(ModelRef.Wire("openai:m"), now, used, stored),
+      Spending.Step(ModelRef.Wire("local:m"), now, used, Price.Usd.none),
+      Spending.Step(ModelRef.Wire("claude-code:sonnet"), now, used, stored)
+    )
+    val history = configured.runHistory(run, steps).fold(problems => fail(problems.toString), identity)
+    assertEquals(
+      history,
+      Vector(
+        Admissions.Entry(Spending.runTokens(run), now, Admissions.Units.counted(BigInt(69))),
+        Admissions.Entry(Spending.runUsd(run), now, Admissions.Units.usd(stored)),
+        Admissions.Entry(Spending.runTokens(run), now, Admissions.Units.counted(BigInt(69)))
+      )
+    )
+    assert(configured.runHistory(run, Vector(Spending.Step(ModelRef.Wire("unqualified"), now, used, stored))).isLeft)
+    assert(configured.runHistory(run, Vector(Spending.Step(ModelRef.Wire("openai:unknown"), now, used, stored))).isLeft)

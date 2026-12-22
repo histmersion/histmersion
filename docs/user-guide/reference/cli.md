@@ -23,7 +23,8 @@ acknowledgement. A paused, waiting, failed or cancelled run ends following with 
 attempt and ordered trace; `status` omits traces. All commands support `--json`; otherwise they print Markdown.
 `--params` is a JSON document passed as text. Admission captures the caller independently of creation attribution,
 and the configured default budgets become part of the durable run. Resume may replace those budgets and retains
-the original parameters, caller and dry-run mode. Reads require `research.read`; start and controls require
+the original parameters, caller and dry-run mode. Recorded metered spending still counts against a replacement
+total cap, including failed attempts and spending recovered after a server restart. Reads require `research.read`; start and controls require
 `research.write`. The historical generated `master` table below describes the earlier syntax.
 The list's `--status` accepts comma-separated alternatives and refuses an unknown state.
 `agent runs` also accepts repeated `--status`, `--pipeline`, `--manager`, `--model`, `--provider` and `--origin`,

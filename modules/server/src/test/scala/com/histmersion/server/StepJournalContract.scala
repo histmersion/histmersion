@@ -12,7 +12,25 @@ import domain.automation.agents.{
   StepState,
   ToolName
 }
-import domain.automation.models.{ModelRef, Price, Spend, Spending, Usage}
+import domain.automation.models.{
+  Admissions,
+  Answer,
+  Budgets,
+  Measure,
+  Message,
+  ModelClient,
+  ModelClients,
+  ModelRef,
+  ModelTurn,
+  PlanPool,
+  Price,
+  ReservingClient,
+  ReservingClients,
+  Spend,
+  Spending,
+  ToolLoop,
+  Usage
+}
 import domain.kernel.creator.Creator
 import domain.kernel.problem.Problems
 import util.jobs.RunJobs
@@ -20,6 +38,8 @@ import util.runtime.Scope
 
 import hearth.kindlings.optics.syntax.*
 import munit.FunSuite
+
+import java.util.concurrent.atomic.AtomicInteger
 
 abstract class StepJournalContract extends FunSuite:
   protected def withJournal[A](use: (RunService, LeaseService, StepJournal, LeaseServiceContract.Moving) => A): A
@@ -157,6 +177,102 @@ abstract class StepJournalContract extends FunSuite:
           .exists(_.toVector.contains(StepJournal.Refused.ModelMissing(run.row.id)))
       )
       assertEquals(journal.attempts(run.row.id), Right(Vector(record)))
+    }
+
+  test("run client recovery restores failed and successful metered usage once and honors raised budgets"):
+    withJournal { (runs, leases, journal, clock) =>
+      val (lease, run) = started(runs, leases)
+      val ref = ModelRef(ModelRef.Provider("local"), ModelRef.Model("fixture"))
+      val used = Usage(
+        input = Usage.Tokens(50000L),
+        output = Usage.Tokens.none,
+        cacheRead = Usage.Tokens.none,
+        cacheWrite = Usage.Tokens.none,
+        reasoning = Usage.Tokens.none
+      )
+      val failed = attempt(run, clock)
+        .modify(_.kind)
+        .setTo(StepAttempt.Kind.Model)
+        .modify(_.checkpoint.state)
+        .setTo(StepState.Failed)
+        .modify(_.model)
+        .setTo(Some(ref.wire))
+        .modify(_.usage)
+        .setTo(used)
+      val _ = value(journal.record(lease, failed))
+      val _ = value(
+        journal.record(
+          lease,
+          failed
+            .modify(_.attempt)
+            .setTo(StepState.Attempt(2))
+            .modify(_.checkpoint.state)
+            .setTo(StepState.Done)
+        )
+      )
+      val limited = run.modify(_.row.specification.budgetTokens).setTo(Some(RunJobs.BudgetTokens(100000L)))
+      val prices = value(Price.Spec.prices(Price.Spec("fixture=0/0")))
+      val pricing = Spending(
+        Budgets(
+          Budgets.Usd.lift.carried(Price.Usd.none),
+          Budgets.Usd.lift.carried(Price.Usd.none),
+          Budgets.PerRun(Budgets.Usd.lift.carried(Price.Usd.none), Usage.Tokens.none),
+          ReservingClient.Weight.lift.carried(Price.Usd.none),
+          Usage.Tokens.none
+        ),
+        Vector.empty,
+        Vector.empty,
+        prices,
+        PlanPool.Logins.plans
+      )
+      val settings = new ReservingClients.Settings:
+        def spending: Either[Problems, Spending] = Right(pricing)
+      val calls = AtomicInteger(0)
+      val raw = new ModelClients:
+        def client(model: ModelRef): Either[Problems, ModelClient] = Right(new ModelClient:
+          def ref: ModelRef = model
+          def features: Set[ModelClient.Feature] = Set.empty
+          def turn(request: ModelTurn.Request): Either[Problems, ModelTurn] =
+            val _ = calls.incrementAndGet()
+            Right(
+              ModelTurn(
+                Some(Message.Text("7")),
+                Vector.empty,
+                ModelTurn.Stop.EndTurn,
+                Some(Usage.none),
+                ModelTurn.ServedBy("served")
+              )
+            ))
+        def providers: Either[Problems, Vector[ModelClients.Provider]] = Right(Vector.empty)
+        def models(provider: ModelRef.Provider): Either[Problems, Vector[ModelRef]] = Right(Vector.empty)
+        def doctor(model: ModelRef, reach: ModelClients.Reach): Either[Problems, ModelClients.Doctor] =
+          Right(ModelClients.Doctor(model, Vector.empty, Vector.empty))
+      val request = ModelTurn.Request(
+        ToolLoop.System("SYSTEM"),
+        Vector(Message.User(Message.Text("answer seven"))),
+        Vector.empty,
+        Answer.Shape(Answer.Schema("{}"), None),
+        ToolLoop.MaxTokens(1),
+        ToolLoop.Iteration(1),
+        ToolLoop.Iteration(1)
+      )
+      val admissions = Admissions.of(Vector.empty, Vector.empty)
+      val factory = RunBudgetClients(raw, admissions, settings, clock, journal)
+      val first = value(factory.forRun(limited))
+      assert(first.client(ref).flatMap(_.turn(request)).isLeft)
+      val repeated = value(factory.forRun(limited))
+      assert(repeated.client(ref).flatMap(_.turn(request)).isLeft)
+      assertEquals(calls.get(), 0)
+      assertEquals(
+        admissions.standing(Spend.At.now(clock)).filter(_.cap.measure == Measure.Tokens).map(_.settled),
+        Vector(Admissions.Units.tokens(Usage.Tokens(100000L)))
+      )
+      val raised = limited.modify(_.row.specification.budgetTokens).setTo(Some(RunJobs.BudgetTokens(200000L)))
+      assert(value(factory.forRun(raised)).client(ref).flatMap(_.turn(request)).isRight)
+      assertEquals(calls.get(), 1)
+      val restarted = RunBudgetClients(raw, Admissions.of(Vector.empty, Vector.empty), settings, clock, journal)
+      assert(value(restarted.forRun(limited)).client(ref).flatMap(_.turn(request)).isLeft)
+      assertEquals(calls.get(), 1)
     }
 
   test("a failed attempt may be retried, a completed checkpoint may never be replaced"):

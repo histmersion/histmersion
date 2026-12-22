@@ -2425,3 +2425,30 @@ Files for this coherent commit: automation-model StepJournal; automation-infra P
 PostgresSpendHistory and stored SpendRow; automation-surface RunWording; server StepJournalContract; this ledger.
 Seeding resumed run budgets from this owner read follows. Pipeline version checks, engine-owned replays and
 restored-density/native evidence remain open.
+
+### 14.35 S7 durable run budget recovery (branch `m9-s7b`, 2026-12-22)
+
+Production run clients now recover their per-run admission history from the journal before returning a client.
+Recovery includes failed and successful metered attempts, uses the same weighted-cache-read calculation as live
+settlement and retains historical stored USD rather than repricing it. A zero-cost metered attempt still counts
+tokens. Plan attempts claim neither tokens nor USD, preserving the owner's S6 decision. Unreadable identities,
+missing configured models and unpriced history fail closed. Both pinned-generation and ordinary composition
+paths supply the journal. ADR 0093 records the boundary and the external-call/checkpoint limitation.
+
+Admissions seeds each newly included cap's history once atomically, retaining open reservations and later
+settlements while accepting a changed total cap. Model laws exercise repeated recovery, reservation preservation,
+independent caps, weighting, stored cost and plan exclusion. The production-client contract on each storage twin
+recovers two attempts into an exhausted cap, refuses before dispatch, does not double count on repeated recovery,
+admits under a raised cap and recovers the original refusal with a fresh admission ledger.
+
+Local uncached checks: AdmissionsLawSuite 11, SpendingLawSuite 9, step twins 46 each, production RunModelsSuite 2,
+real RunRestoreSuite 1, RunSupervisionReloadSuite 3, quota-publication twins 3 each and architecture 26 across 13
+suites: all 150 cases passed, with no database skips. The full format check, rejecting format canary and import
+audit of eight Scala files passed. Initial test compilation caught initialization/capture issues in new fixtures;
+tests now register after their fields initialize. Constructing the capability-bearing client after the pure
+history lookup fixes the production capture error without changing a checker. No snapshot or native build ran.
+
+Files for this coherent commit: automation-model Admissions, ReservingClient, Spending and the two model law
+suites; server RunBudgetClients, Composition and StepJournalContract; REST/CLI references, ADR 0093/index and this
+ledger. In-process database replacement still needs admission-ledger invalidation and recovery before calls resume.
+Pipeline version checks, engine-owned replays and restored-density/native evidence remain open.
