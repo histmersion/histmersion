@@ -8,6 +8,7 @@ import domain.automation.agents.{
   Lease,
   RunControllers,
   RunHandlers,
+  RunRead,
   RunState,
   RunSupervisor,
   Scratch,
@@ -18,6 +19,7 @@ import domain.automation.agents.{
 import domain.automation.models.{Budgets, ModelRef, Price, Usage}
 import domain.kernel.creator.Creator
 import domain.kernel.entity.Id
+import domain.kernel.paging.Paging
 import domain.kernel.principal.Principal
 import domain.kernel.problem.Problems
 import kernel.boundary.config.NewtypeConfig.given
@@ -60,6 +62,14 @@ abstract class RunSurfaceContract extends RunControlContract:
     def quiesced[A](work: => Either[Problems, A]): Either[Problems, A] = work
     def close(): Either[Problems, Unit] = Right(())
 
+  private def reading: Live[RunRead.Settings] = Live.fixed(
+    RunRead.Settings(
+      page = Paging.Size(20),
+      most = Paging.Size(500),
+      facets = Paging.Size(40)
+    )
+  )
+
   private def defaults: RunControllers.Defaults =
     val usd = ConfigReader[Budgets.Usd]
       .from(ConfigFactory.parseString("amount = 2").getValue("amount"))
@@ -82,7 +92,9 @@ abstract class RunSurfaceContract extends RunControlContract:
         fixture.engine,
         holder,
         defaults,
-        Live.fixed(Scratch.Limits(Scratch.Digits(1000), Scratch.Bytes(10000)))
+        Live.fixed(Scratch.Limits(Scratch.Digits(1000), Scratch.Bytes(10000))),
+        reading,
+        clock
       )
       val handlers = RunHandlers(Some(controller), composition.authorizer)
       val endpoints = composition.registry.rest(RunOperations, handlers)
@@ -147,6 +159,28 @@ abstract class RunSurfaceContract extends RunControlContract:
             .body("{\"pipeline\":\"scripted\",\"target\":\"replacement\",\"budgetTokens\":-1}")
             .send(backend)
           assertEquals(negative.code.code, 400)
+          val listed = basicRequest
+            .get(
+              uri"http://127.0.0.1:${binding.port}/api/agents/runs?status=queued&status=done&since=1h&until=2026-12-20"
+            )
+            .send(backend)
+          assertEquals(listed.code.code, 200, listed.body.toString)
+          val page = readFromString[RunInfo.Listed](listed.body.fold(identity, identity))
+          assertEquals(page.runs.map(_.id), Vector(queued.id))
+          assertEquals(page.page.total, RunInfo.Count(1))
+          assertEquals(page.page.states, Vector(RunInfo.StateCount(RunInfo.Status("done"), RunInfo.Count(1))))
+          Vector(
+            Vector("since" -> "not-a-time"),
+            Vector("since" -> "2026-12-21", "until" -> "2026-12-20"),
+            Vector("origin" -> "typo"),
+            Vector("status" -> "typo"),
+            Vector("pipeline" -> "typo")
+          ).foreach { parameters =>
+            val refused = basicRequest
+              .get(uri"http://127.0.0.1:${binding.port}/api/agents/runs".addParams(parameters*))
+              .send(backend)
+            assertEquals(refused.code.code, 400, refused.body.toString)
+          }
           assertEquals(value(runs.listed).size, 1)
         finally backend.close()
       }
@@ -163,7 +197,9 @@ abstract class RunSurfaceContract extends RunControlContract:
         fixture.engine,
         holder,
         defaults,
-        Live.fixed(Scratch.Limits(Scratch.Digits(1000), Scratch.Bytes(10000)))
+        Live.fixed(Scratch.Limits(Scratch.Digits(1000), Scratch.Bytes(10000))),
+        reading,
+        clock
       )
       val first = value(runs.start(lease, RunSupervisorFixture.request(RunJobs.Target("same"))))
       val running = value(runs.transition(lease, first.row.id, expected = RunState.Queued, to = RunState.Running))
@@ -271,7 +307,9 @@ abstract class RunSurfaceContract extends RunControlContract:
         fixture.engine,
         holder,
         defaults,
-        Live.fixed(Scratch.Limits(Scratch.Digits(1000), Scratch.Bytes(10000)))
+        Live.fixed(Scratch.Limits(Scratch.Digits(1000), Scratch.Bytes(10000))),
+        reading,
+        clock
       )
       val endpoints = composition.registry.rest(RunOperations, RunHandlers(Some(controller), composition.authorizer))
       val tools = composition.registry.tools(RunOperations, Tool.Rendering.of(RunOperations))
@@ -310,6 +348,22 @@ abstract class RunSurfaceContract extends RunControlContract:
             .send(backend)
           assertEquals(listed.code.code, 200, listed.body.toString)
           assert(listed.body.fold(identity, identity).contains("replacement"))
+          val filtered = basicRequest
+            .post(uri"http://127.0.0.1:${binding.port}/mcp")
+            .contentType("application/json")
+            .body(
+              """{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"run_status","arguments":{"body":{"compare":[],"filter":{"status":["queued"],"limit":1}}}}}"""
+            )
+            .send(backend)
+          assert(filtered.body.fold(identity, identity).contains("1 of 1 run(s)"), filtered.body.toString)
+          val malformed = basicRequest
+            .post(uri"http://127.0.0.1:${binding.port}/mcp")
+            .contentType("application/json")
+            .body(
+              """{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"run_status","arguments":{"body":{"compare":[],"filter":{"typo":1}}}}}"""
+            )
+            .send(backend)
+          assert(malformed.body.fold(identity, identity).contains("isError\":true"), malformed.body.toString)
           clock.advance(301L)
           val expired = basicRequest
             .post(uri"http://127.0.0.1:${binding.port}/mcp")

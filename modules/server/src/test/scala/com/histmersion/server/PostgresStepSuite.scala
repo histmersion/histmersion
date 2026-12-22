@@ -6,7 +6,7 @@ import util.database.{Instance, TestDatabase}
 
 import scala.concurrent.duration.Duration
 
-final class PostgresStepSuite extends RunSurfaceContract:
+final class PostgresStepSuite extends RunReadContract:
   override def munitTimeout: Duration = Duration(5, "min")
 
   protected def withJournal[A](use: (RunService, LeaseService, StepJournal, LeaseServiceContract.Moving) => A): A =

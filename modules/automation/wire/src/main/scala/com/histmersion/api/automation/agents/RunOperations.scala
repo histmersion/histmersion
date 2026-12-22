@@ -19,11 +19,8 @@ import api.kernel.operation.{
 }
 import kernel.Newtype
 import kernel.boundary.json.NewtypeJson.given
-import kernel.boundary.json.WireConfig.given
 import util.nonempty.NonEmptyVector
 
-import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
-import hearth.kindlings.tapirschemaderivation.KindlingsSchema
 import io.github.iltotore.iron.constraint.any.Pure
 import sttp.tapir.{path, query}
 
@@ -31,9 +28,7 @@ sealed trait RunOperations[I, O]
 
 object RunOperations extends Catalogue[RunOperations], Rendered[RunOperations]:
   case object Start extends RunOperations[RunInfo.Start, RunInfo] with Requires[Permission.ResearchWrite]
-  case object ListRuns
-      extends RunOperations[(Option[RunInfo.Status], Option[RunInfo.Pipeline], Option[RunInfo.Goal]), Vector[RunInfo]]
-      with Requires[Permission.ResearchRead]
+  case object ListRuns extends RunOperations[RunInfo.ListQuery, RunInfo.Listed] with Requires[Permission.ResearchRead]
   case object Show extends RunOperations[RunInfo.Id, RunInfo.Detail] with Requires[Permission.ResearchRead]
   case object State extends RunOperations[RunInfo.Id, RunInfo] with Requires[Permission.ResearchRead]
   case object Compare
@@ -138,8 +133,60 @@ object RunOperations extends Catalogue[RunOperations], Rendered[RunOperations]:
     case Compare  => RunInfo.status(answer)
     case Status   => RunInfo.status(answer)
 
-  private def listed: KindlingsJsonValueCodec[Vector[RunInfo]] = summon[KindlingsJsonValueCodec[Vector[RunInfo]]]
-  private def shape: KindlingsSchema[Vector[RunInfo]] = summon[KindlingsSchema[Vector[RunInfo]]]
+  private def supplied[A](values: List[A]): Option[Vector[A]] = Option.when(values.nonEmpty)(values.toVector)
+
+  private def listInput: Input[RunInfo.ListQuery] = Input
+    .quadruple(
+      Input.quadruple(
+        Input.query(query[List[RunInfo.Status]]("status")),
+        Input.query(query[List[RunInfo.Pipeline]]("pipeline")),
+        Input.query(query[List[RunInfo.Manager]]("manager")),
+        Input.query(query[Option[RunInfo.Goal]]("goal"))
+      ),
+      Input.quadruple(
+        Input.query(query[List[RunInfo.Model]]("model")),
+        Input.query(query[List[RunInfo.Provider]]("provider")),
+        Input.query(query[List[RunInfo.Origin]]("origin")),
+        Input.query(query[Option[RunInfo.TimeBound]]("since"))
+      ),
+      Input.quadruple(
+        Input.query(query[Option[RunInfo.TimeBound]]("until")),
+        Input.query(query[Option[RunInfo.Subject]]("subject")),
+        Input.query(query[Option[RunInfo.Count]]("limit")),
+        Input.query(query[Option[RunInfo.Id]]("before"))
+      ),
+      Input.query(query[Option[RunInfo.Id]]("upTo"))
+    )
+    .map {
+      case (
+            (status, pipeline, manager, goal),
+            (model, provider, origin, since),
+            (until, subject, limit, before),
+            upTo
+          ) =>
+        RunInfo.ListQuery(
+          supplied(status),
+          supplied(pipeline),
+          supplied(manager),
+          goal,
+          supplied(model),
+          supplied(provider),
+          supplied(origin),
+          since = since,
+          until = until,
+          subject,
+          limit,
+          before = before,
+          upTo = upTo
+        )
+    } { asked =>
+      (
+        (asked.status.toList.flatten, asked.pipeline.toList.flatten, asked.manager.toList.flatten, asked.goal),
+        (asked.model.toList.flatten, asked.provider.toList.flatten, asked.origin.toList.flatten, asked.since),
+        (asked.until, asked.subject, asked.limit, asked.before),
+        asked.upTo
+      )
+    }
 
   private def id: Input[RunInfo.Id] = Input.capture(path[RunInfo.Id]("id")).at("api", "agents", "runs")
   private def readSurfaces: Surfaces = Surfaces.Only(
@@ -163,17 +210,13 @@ object RunOperations extends Catalogue[RunOperations], Rendered[RunOperations]:
     case ListRuns =>
       Operation(
         Operation.Id("agent_runs"),
-        Operation.Summary("List durable runs, newest first, optionally filtered by status, pipeline and goal."),
+        Operation.Summary(
+          "List durable runs newest first, filtered by status, pipeline, manager, goal, model, provider, origin, time and target text; returns bounded keyset pages and counts under every filter but each count's own dimension."
+        ),
         readSurfaces,
         Exchange.get(
-          Input
-            .triple(
-              Input.query(query[Option[RunInfo.Status]]("status")),
-              Input.query(query[Option[RunInfo.Pipeline]]("pipeline")),
-              Input.query(query[Option[RunInfo.Goal]]("goal"))
-            )
-            .at("api", "agents", "runs"),
-          Output.body(Operation.json[Vector[RunInfo]](using listed, shape))
+          listInput.at("api", "agents", "runs"),
+          Output.body(Operation.json[RunInfo.Listed])
         )
       )
     case Show =>
