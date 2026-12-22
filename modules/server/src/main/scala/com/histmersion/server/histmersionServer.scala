@@ -29,7 +29,7 @@ import scala.jdk.CollectionConverters.*
     volumes = Inspector.Volumes.disk
   )
   val exit = arguments match
-    case Seq("--self-check")              => Serving.selfCheck(bundled, ByteBufAllocator.DEFAULT)
+    case Seq("--self-check")              => Serving.selfCheck(bundled, ByteBufAllocator.DEFAULT, context.clock)
     case Seq("--correct-spans")           => Serving.correctSpans(context, bundled)
     case Seq("--data-check", url, report) => Serving.dataCheck(context, bundled, url = url, report = report)
     case Seq("--plugins", path)           =>

@@ -2530,3 +2530,24 @@ automation-surface RunModelsSuite; server RunStorage, Composition, StepJournalCo
 REST/configuration references, ADR 0096/index and this ledger. Constructor argument insertions used §14.24's
 checked tool. No snapshot, enforcement change, new deferral or native build occurred. Engine-owned replays and
 restored-density/native evidence remain open.
+
+### 14.39 S7 scripted native-entry-point smoke (branch `m9-s7b`, 2026-12-22)
+
+Server --self-check now runs a database-free scripted engine before reporting success. It reads bundled settings,
+takes an in-memory lease, checkpoints a model answer, pauses, resumes and replays that completed answer through
+the production JSON checkpoint codec. The following code step records a dry write without performing it. Success
+requires one model call, two completed checkpoints, unchanged dry mode and zero performed writes. The payload
+uses an existing wire type's Kindlings-derived codec. The entry point supplies its clock and the JVM contract
+injects one. No provider, database or production placeholder program is introduced. ADR 0097 records the boundary.
+
+The existing CI native-hello command already invokes server --self-check, so its native run now exercises this
+script and fails if the run check fails. No workflow, native metadata or build rule was changed. The new
+NativeRunCheckSuite passes on the JVM against the actual bundled resources. RunCatalogueSuite 6, RunWholeSuite 2
+and architecture 26 across 13 suites also pass: 35 focused JVM cases in total. The format check and rejecting
+format canary pass; the import audit passes over three Scala files after correcting import-group ordering.
+Initial compiles corrected the bundled-reference type, error aggregation and clock injection rather than
+weakening their boundaries.
+
+Files for this coherent commit: server Serving, histmersionServer and the new NativeRunCheckSuite; ADR 0097/index
+and this ledger. No local native-image build ran, and this head was not pushed, so the native execution itself is
+still unverified CI evidence. Engine-owned frozen projections and restored-density measurements also remain open.
