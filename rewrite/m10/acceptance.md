@@ -21,7 +21,7 @@ and required CI; browser-only evidence waits for S2 (owner Q1).
 | **S9** | activity and item pages | built on `m10-s9` for the available operations (§13); browser replay and dependent operations notYet | polled structured log and worklog, job page, place/event/job pages; runs/managers after M9 S7/S11; jobs/counters after M9 S2, seen after M2 |
 | **S10** | research overview, state, decisions, models | notYet; waits on M9 S6–S12 | each view against its M9 operations |
 | **S11** | phone and tablet layouts | built on `m10-s11` (§14); its own browser suite passes on the fixture; replays at 390 and 820 px and the live-density gesture budget notYet (S12) | layouts and gestures at 390 and 820 px widths |
-| **S12** | closure and equivalence | notYet | every row of §3 met; every S0 scenario replayed; budgets at live density; docs screenshots |
+| **S12** | closure and equivalence | blocked on `m10-s12` (§16): personal preference storage needs a migration; Chromium execution denied | every row of §3 met; every S0 scenario replayed; budgets at live density; docs screenshots |
 
 ## 2. Oracle (S0)
 
@@ -851,3 +851,50 @@ dependency or enforcement change.
 
 S7 question for M4: expose plugin defaults and credential descriptions
 even when the settings file contains no overrides; Save already supports the writes.
+
+## 16. S12: stopped at the schema boundary (2026-12-22)
+
+The lane starts at `0414204996`, the owner's decision to retain Reading/Page-wide as personal state on the server.
+No WIP commit or unfinished file changes were present. S12 remains `notYet`; this entry records a blocked attempt,
+not closure or equivalence.
+
+The existing personal tables in `V109__schema.sql` store bookmarks, notes, read marks and shared UI seen times.
+Bookmarks and notes have constrained item target kinds; read marks have source/article targets and timestamps;
+`ui_seen` has only `board` and `seen_at`, without a person key. `PersonalTables` and the stored row types expose no
+preference storage. `PersonalConfig` contains instance-wide list and note limits. None represents a person's text
+width. The existing V117 migration adds two finding indexes only.
+
+Persisting the requested setting therefore needs a schema change. Proposed shape for the owner's decision:
+personal preferences keyed by the existing personal owner identity, with a constrained Reading/Page-wide value
+and Reading as the absent preference. The personal service would enforce ownership; one operation registry entry
+would supply REST, MCP and CLI, with contract snapshots and reference pages, before the two pages use it. The brief
+allows only V117 and explicitly requires stopping when a migration is needed. No migration or enforcement change
+was made. The owner must decide how preference storage enters the permitted cut-over schema before implementation
+can continue.
+
+S4's points browser failure remains unresolved. Dependencies installed from the pinned lockfile, but the Chromium
+launch prerequisite failed inside the sandbox with:
+
+```text
+FATAL:base/apple/mach_port_rendezvous_mac.cc:159
+Check failed: kr == KERN_SUCCESS.
+bootstrap_check_in org.chromium.Chromium.MachPortRendezvousServer.<pid>: Permission denied (1100)
+```
+
+Automatic approval review rejected the unsandboxed retry with `approval request failed`. No browser was available
+to reproduce the reported cluster-proxy failure, and no speculative fixture change, skipped assertion or loosened
+test was committed. The initial default npm-cache write also failed with `EPERM`; installation subsequently passed
+using the writable cache, without a lockfile change.
+
+Verification completed before stopping:
+
+- `node --test modules/web/test/{oracle,budget-paths,budget-figures}.test.mjs`: 25 passed, 0 failed, 0 skipped.
+- `bash scripts/enforcement/format-check.sh`: passed, including the negative canary, using the JDK in `.sdkmanrc`
+  (`25.6.5.1-graalce`, reported by sbt as GraalVM Community Java 25.0.5.1).
+- `web/fastLinkJS`: started on the pinned JDK; no successful link is claimed. `sbt --client shutdown` was queued
+  behind it. The sandbox refused the cleanup signal to this lane's server with `operation not permitted`, and
+  automatic approval review rejected that retry with `approval request failed`.
+
+The full browser suites, S0 replays at all three widths, live-density budgets, screenshots, `web/test`, server web
+and personal suites, contract snapshots and architecture tests have not run in this attempt. No frozen answer or
+snapshot was re-recorded; no test database was touched; no native build ran.
