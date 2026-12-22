@@ -4,7 +4,6 @@ package domain.library.workflows.enrich
 import api.library.agents.EnrichmentAnswer
 import domain.automation.agents.{
   AgentDefinition,
-  AgentRole,
   Checkpoint,
   RunOptions,
   RunProgram,
@@ -31,7 +30,7 @@ import io.scalaland.chimney.Transformer
 import io.scalaland.chimney.dsl.*
 
 final class Planner(
-    canonical: Canonical,
+    canonical: Canonical.Source,
     classification: Answer[EnrichmentCheck.Classification],
     findingsAnswer: Answer[EnrichmentCheck.Findings],
     notesAnswer: Answer[Source.Notes],
@@ -126,15 +125,16 @@ final class Planner(
       models: RunProgram.Models^
   )(validate: (A, RunSteps.Round) -> Either[RunSteps.Feedback, B]): Either[RunSteps.Halt, B] =
     for
-      selected <- selection.forRun(record, AgentRole.Extractor)
-      definition <- canonical.definitions
+      current <- canonical.read.left.map(RunSteps.Halt.Fail(_))
+      definition <- current.definitions
         .find(_.name == agent.name)
         .toRight(
           RunSteps.Halt.Fail(
             NonEmptyVector.one(Definition.Refused(Definition.File.lift.carried(agent.name), Definition.Flaw.Unreadable))
           )
         )
-      system <- canonical.system(definition, ToolStyle.Bare).left.map(RunSteps.Halt.Fail(_))
+      selected <- selection.forRun(record, definition.role)
+      system <- current.system(definition, ToolStyle.Bare).left.map(RunSteps.Halt.Fail(_))
       config = settings.current
       result <- models.checked(
         agent,
@@ -152,7 +152,7 @@ final class Planner(
         codec,
         StepState.MaxRetries.lift.carried(config.steps.retries),
         config.limit,
-        agent.tools
+        definition.tools.filter(agent.tools.contains)
       )(validate)
     yield result
 

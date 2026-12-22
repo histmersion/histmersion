@@ -37,7 +37,7 @@ final class AcquisitionWiring(
     answers: Answers,
     settings: Live[AcquisitionSweep.Settings],
     selection: RunSelection,
-    canonical: Canonical,
+    canonical: Canonical.Source,
     clock: Clock
 ) extends SharedCapability:
   def program: AcquisitionSweep =
@@ -76,4 +76,4 @@ final class AcquisitionWiring(
     )
 
 object AcquisitionWiring:
-  final case class Inputs(settings: Live[AcquisitionSweep.Settings], canonical: Canonical)
+  final case class Inputs(settings: Live[AcquisitionSweep.Settings])

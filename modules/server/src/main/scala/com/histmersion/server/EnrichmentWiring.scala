@@ -41,7 +41,7 @@ final class EnrichmentWiring(
     settings: Live[EnrichSource.Settings],
     placeholder: Live[Geocode.PlaceholderMin],
     selection: RunSelection,
-    canonical: Canonical,
+    canonical: Canonical.Source,
     clock: Clock
 ) extends SharedCapability:
   def program: EnrichSource =
@@ -81,6 +81,5 @@ final class EnrichmentWiring(
 object EnrichmentWiring:
   final case class Inputs(
       settings: Live[EnrichSource.Settings],
-      placeholder: Live[Geocode.PlaceholderMin],
-      canonical: Canonical
+      placeholder: Live[Geocode.PlaceholderMin]
   )

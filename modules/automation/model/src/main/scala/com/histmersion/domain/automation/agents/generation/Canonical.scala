@@ -13,6 +13,7 @@ import java.security.MessageDigest
 import java.util.regex.Matcher
 
 import scala.annotation.tailrec
+import scala.caps.SharedCapability
 import scala.util.matching.Regex
 
 final case class Canonical(definitions: Vector[Definition], fragments: Vector[Fragment], skills: Vector[Skill]):
@@ -96,6 +97,19 @@ final case class Canonical(definitions: Vector[Definition], fragments: Vector[Fr
     Canonical.Hash.of(parts.mkString("\u0001"))
 
 object Canonical:
+  trait Source extends SharedCapability:
+    def read: Either[Problems, Canonical]
+
+  object Source:
+    def fixed(value: Canonical): Source = new Source:
+      def read: Either[Problems, Canonical] = Right(value)
+
+  type Directory = Directory.T
+  object Directory extends Newtype[String, Pure]:
+    def specified(value: Directory): Option[Directory] =
+      val trimmed = unwrap(value).trim
+      Option.when(trimmed.nonEmpty)(carry(trimmed))
+
   type Prompt = Prompt.T
   object Prompt extends Newtype[String, Pure]:
     private[generation] def of(raw: String): Prompt = carry(raw)

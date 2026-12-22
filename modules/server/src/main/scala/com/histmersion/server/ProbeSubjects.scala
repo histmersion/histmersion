@@ -2,8 +2,8 @@ package com.histmersion
 package server
 
 import api.automation.models.ProbeInfo
-import domain.automation.agents.{AgentDefinition, AgentRole, ToolName}
-import domain.automation.agents.generation.{CanonicalFiles, ToolStyle}
+import domain.automation.agents.AgentDefinition
+import domain.automation.agents.generation.{Canonical, ToolStyle}
 import domain.automation.models.{ProviderControllers, ToolLoop}
 import domain.kernel.problem.Problems
 import domain.library.{Citekey, LibraryControllers}
@@ -11,7 +11,10 @@ import domain.library.sources.SourceService
 import util.data.exchange.Fingerprint
 import util.nonempty.NonEmptyVector
 
-final class ProbeSubjects(sources: SourceService, offered: Vector[ToolName]) extends ProviderControllers.Subjects:
+final class ProbeSubjects(
+    sources: SourceService,
+    prompts: Canonical.Source
+) extends ProviderControllers.Subjects:
   def subject(citekey: ProbeInfo.Citekey): Either[Problems, ProviderControllers.Subject] =
     for
       named <- Citekey.lift
@@ -33,7 +36,7 @@ final class ProbeSubjects(sources: SourceService, offered: Vector[ToolName]) ext
 
   def system: Either[Problems, ToolLoop.System] =
     for
-      canonical <- CanonicalFiles.bundled(offered, AgentRole.values.toVector)
+      canonical <- prompts.read
       definition <- canonical.definitions
         .find(_.name == AgentDefinition.Probe.name)
         .toRight(NonEmptyVector.one(ProviderControllers.Problem.Undefined))

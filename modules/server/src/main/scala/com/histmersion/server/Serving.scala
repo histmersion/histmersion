@@ -907,6 +907,7 @@ object Serving:
                     runWatchdog <- Composition.runWatchdog(graph)
                     runReading <- Composition.runReading(graph)
                     currencySettings <- Composition.currencySettings(graph)
+                    promptDirectories <- Composition.promptDirectories(graph)
                     goalPlanning <- Composition.goalPlanningInputs(graph)
                     autoEnrichSettings <- Composition.autoEnrichSettings(graph)
                     enrichment <- Composition.enrichmentInputs(graph)
@@ -981,6 +982,7 @@ object Serving:
                         autoEnrichSettings,
                         enrichment,
                         acquisitionPlan,
+                        promptDirectories,
                         runDocuments
                       )
                     ),
@@ -1037,6 +1039,7 @@ object Serving:
                               autoEnrichSettings,
                               enrichment,
                               acquisitionPlan,
+                              promptDirectories,
                               runDocuments
                             )
                           ),
@@ -1810,6 +1813,7 @@ object Serving:
                               autoEnrichSettings = Some(autoEnrichSettings),
                               enrichment = Some(enrichment),
                               acquisitionPlan = Some(acquisitionPlan),
+                              promptDirectories = promptDirectories,
                               modelRuntimes = pluginHost.runtimes.map(bounds =>
                                 PluginModelClients.Runtimes(
                                   launcher = processes,

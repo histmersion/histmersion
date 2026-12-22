@@ -44,7 +44,7 @@ final class GoalPlanningWiring(
     answers: Answers,
     settings: Live[GoalPlanning.Settings],
     selection: RunSelection,
-    canonical: Canonical,
+    canonical: Canonical.Source,
     clock: Clock
 ) extends SharedCapability:
   def program: GoalPlanning =
@@ -68,4 +68,4 @@ final class GoalPlanningWiring(
     )
 
 object GoalPlanningWiring:
-  final case class Inputs(settings: Live[GoalPlanning.Settings], canonical: Canonical)
+  final case class Inputs(settings: Live[GoalPlanning.Settings])

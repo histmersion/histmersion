@@ -56,6 +56,7 @@ import config.automation.{
   GoalPlanningConfig,
   ModelSettingsConfig,
   PlanConfig,
+  PromptConfig,
   RunDocumentConfig,
   RunReadConfig,
   RunSupervisorConfig,
@@ -131,6 +132,7 @@ import domain.automation.agents.generation.{
   AgentHandlers,
   AgentTreeControllers,
   BundledTrees,
+  Canonical,
   CanonicalFiles,
   TreeGenerator
 }
@@ -607,8 +609,14 @@ final class Composition(
     val goalPlanning: Option[GoalPlanningWiring.Inputs] = None,
     val autoEnrichSettings: Option[Live[AutoEnrich.Settings]] = None,
     val enrichment: Option[EnrichmentWiring.Inputs] = None,
-    val acquisitionPlan: Option[AcquisitionWiring.Inputs] = None
+    val acquisitionPlan: Option[AcquisitionWiring.Inputs] = None,
+    val promptDirectories: Live[Canonical.Directory] = Live.fixed(Canonical.Directory(""))
 ) extends SharedCapability:
+  private lazy val promptSource: Canonical.Source = CanonicalFiles.reader(
+    promptDirectories,
+    AgentDefinition.bundled.flatMap(_.tools).distinct,
+    AgentRole.values.toVector
+  )
   private lazy val remoteCovers: OpenLibrary.Fetch^ =
     val settings = openLibrarySettings
     val policy = new Live[MediaRequests]:
@@ -1476,7 +1484,7 @@ final class Composition(
           choice.picker,
           models,
           spending.settings,
-          ProbeSubjects(sources, agentRegistry.offered),
+          ProbeSubjects(sources, promptSource),
           ProbeTools(agentRegistry.contributions),
           JsonAnswer.of[ProbeInfo.Answer](ProviderControllers.shape),
           spending.steps,
@@ -1661,7 +1669,7 @@ final class Composition(
           answers,
           inputs.settings,
           choice.selection,
-          inputs.canonical,
+          promptSource,
           clock
         ).program
       )
@@ -1688,7 +1696,7 @@ final class Composition(
           inputs.settings,
           inputs.placeholder,
           choice.selection,
-          inputs.canonical,
+          promptSource,
           clock
         ).program
       )
@@ -1713,7 +1721,7 @@ final class Composition(
           answers,
           inputs.settings,
           choice.selection,
-          inputs.canonical,
+          promptSource,
           clock
         ).program
       )
@@ -1730,7 +1738,8 @@ final class Composition(
     programs =
       currencyWorkflow.toVector ++ goalWorkflow.toVector ++ enrichWorkflow.toVector ++ acquisitionWorkflow.toVector
   )
-  lazy val agentTrees: TreeGenerator = BundledTrees(agentGeneration, agentHomes, agentRegistry.offered, clock)
+  lazy val agentTrees: TreeGenerator =
+    BundledTrees(agentGeneration, agentHomes, agentRegistry.offered, clock, promptSource)
   lazy val lentTools: Mcp.Gate =
     LentTools(AgentGateway(runTokens, agentRegistry.contributions))
   lazy val agentTreeControllers: AgentTreeControllers = AgentTreeControllers(agentTrees)
@@ -2517,11 +2526,26 @@ object Composition:
       )(using Hot.Release.nothing, outbound)
       .map(hot => Live.of(graph, hot))
 
+  def promptDirectories(
+      graph: Graph[Layers, Http^{}]
+  )(using outbound: Http^): Either[Problems, Live[Canonical.Directory]] =
+    graph
+      .node[Canonical.Directory](
+        Plan.Name("agents.prompts"),
+        Vector.empty,
+        Vector(Plan.Key("histmersion.agents.prompts-dir"))
+      )(building =>
+        PromptConfig
+          .directory(building.config.resolved)
+          .left
+          .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.agents.prompts-dir"))))
+      )(using Hot.Release.nothing, outbound)
+      .map(hot => Live.of(graph, hot))
+
   def goalPlanningInputs(
       graph: Graph[Layers, Http^{}]
   )(using outbound: Http^): Either[Problems, GoalPlanningWiring.Inputs] =
-    for
-      hot <- graph.node[GoalPlanning.Settings](
+    for hot <- graph.node[GoalPlanning.Settings](
         Plan.Name("agents.goal-planning"),
         Vector.empty,
         Vector(
@@ -2536,8 +2560,7 @@ object Composition:
           .left
           .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.agents.plan"))))
       )(using Hot.Release.nothing, outbound)
-      canonical <- CanonicalFiles.bundled(AgentDefinition.bundled.flatMap(_.tools).distinct, AgentRole.values.toVector)
-    yield GoalPlanningWiring.Inputs(Live.of(graph, hot), canonical)
+    yield GoalPlanningWiring.Inputs(Live.of(graph, hot))
 
   def enrichmentInputs(
       graph: Graph[Layers, Http^{}]
@@ -2574,14 +2597,12 @@ object Composition:
             NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.places.geocode-placeholder-min")))
           )
       )(using Hot.Release.nothing, outbound)
-      canonical <- CanonicalFiles.bundled(AgentDefinition.bundled.flatMap(_.tools).distinct, AgentRole.values.toVector)
-    yield EnrichmentWiring.Inputs(Live.of(graph, hot), Live.of(graph, placeholder), canonical)
+    yield EnrichmentWiring.Inputs(Live.of(graph, hot), Live.of(graph, placeholder))
 
   def acquisitionInputs(
       graph: Graph[Layers, Http^{}]
   )(using outbound: Http^): Either[Problems, AcquisitionWiring.Inputs] =
-    for
-      hot <- graph.node[AcquisitionSweep.Settings](
+    for hot <- graph.node[AcquisitionSweep.Settings](
         Plan.Name("agents.acquisition-sweep"),
         Vector.empty,
         Vector(
@@ -2599,8 +2620,7 @@ object Composition:
           NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.agents.scheduler")))
         )
       }(using Hot.Release.nothing, outbound)
-      canonical <- CanonicalFiles.bundled(AgentDefinition.bundled.flatMap(_.tools).distinct, AgentRole.values.toVector)
-    yield AcquisitionWiring.Inputs(Live.of(graph, hot), canonical)
+    yield AcquisitionWiring.Inputs(Live.of(graph, hot))
 
   def currencySettings(
       graph: Graph[Layers, Http^{}]
