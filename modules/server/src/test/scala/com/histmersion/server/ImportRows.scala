@@ -11,6 +11,8 @@ import munit.Assertions.*
 
 import java.sql.DriverManager
 
+import scala.io.Source
+
 object ImportRows:
   def own(settings: DatabaseSettings): Unit =
     val providers =
@@ -47,7 +49,29 @@ object ImportRows:
       )
     )
 
+  def ofProviders(settings: DatabaseSettings, oracle: ImportRows.Oracle, kept: Set[String]): Unit =
+    compare(
+      settings,
+      oracle,
+      assets = kept,
+      checks = kept,
+      actual = ImportRows.Kept(
+        row => kept(field(row, "provider")),
+        row => kept.exists(provider => field(row, "asset_uid").startsWith(s"asset:$provider:"))
+      )
+    )
+
   private def check(settings: DatabaseSettings, assets: Set[String], checks: Set[String]): Unit =
+    compare(settings, ImportRows.Oracle.Imports, assets = assets, checks = checks, ImportRows.Kept.every)
+    assertEquals(query(settings, "SELECT count(*)::text FROM asset_links"), Vector("0"))
+
+  private def compare(
+      settings: DatabaseSettings,
+      oracle: ImportRows.Oracle,
+      assets: Set[String],
+      checks: Set[String],
+      actual: ImportRows.Kept
+  ): Unit =
     val actualAssets = query(
       settings,
       """SELECT (to_jsonb(a) || jsonb_build_object(
@@ -72,27 +96,55 @@ object ImportRows:
         FROM media_checks c ORDER BY provider COLLATE "C", target_type COLLATE "C", target_id COLLATE "C"
         """
     ).map(parsed)
-    val expectedAssets = rows("assets").filter(row => assets(field(row, "provider")))
-    val expectedLinks = rows("media_links").filter(row =>
+    val expectedAssets = rows(oracle, "assets").filter(row => assets(field(row, "provider")))
+    val expectedLinks = rows(oracle, "media_links").filter(row =>
       assets.exists(provider => field(row, "asset_uid").startsWith(s"asset:$provider:"))
     )
-    val expectedChecks = rows("media_checks").filter(row => checks(field(row, "provider")))
-    assertEquals(canonical(actualAssets), canonical(expectedAssets), "every stored asset column")
-    assertEquals(canonical(actualLinks), canonical(expectedLinks), "every stored display-link column")
-    assertEquals(canonical(actualChecks), canonical(expectedChecks), "every stored checkpoint column")
-    assertEquals(query(settings, "SELECT count(*)::text FROM asset_links"), Vector("0"))
+    val expectedChecks = rows(oracle, "media_checks").filter(row => checks(field(row, "provider")))
+    assert(expectedAssets.nonEmpty && expectedLinks.nonEmpty, "the original rows name these providers")
+    assertEquals(
+      canonical(actualAssets.filter(actual.stored)),
+      canonical(expectedAssets),
+      "every stored asset column"
+    )
+    assertEquals(
+      canonical(actualLinks.filter(actual.linked)),
+      canonical(expectedLinks),
+      "every stored display-link column"
+    )
+    assertEquals(
+      canonical(actualChecks.filter(actual.stored)),
+      canonical(expectedChecks),
+      "every stored checkpoint column"
+    )
     assertEquals(
       query(settings, "SELECT count(*)::text FROM assets WHERE encode(sha256(bytes),'hex') <> sha256"),
       Vector("0")
     )
 
-  private def rows(table: String): Vector[Json] = BuiltinMediaFixture.sections
-    .find(_.startsWith(table + " "))
-    .getOrElse(fail(s"no original $table"))
-    .linesIterator
-    .filter(_.startsWith("{ "))
-    .map(parsed)
-    .toVector
+  final case class Kept(stored: Json => Boolean, linked: Json => Boolean)
+
+  object Kept:
+    val every: Kept = Kept(_ => true, _ => true)
+
+  enum Oracle(val resource: String) derives CanEqual:
+    case Imports extends Oracle("oracle/media/imports.txt")
+    case Covers extends Oracle("oracle/media/covers.txt")
+
+  private def rows(oracle: Oracle, table: String): Vector[Json] =
+    val source = Source.fromResource(oracle.resource)
+    val text = try source.mkString
+    finally source.close()
+    text
+      .split("(?m)^## ")
+      .toVector
+      .drop(1)
+      .find(_.startsWith(table + " "))
+      .getOrElse(fail(s"no original $table"))
+      .linesIterator
+      .filter(_.startsWith("{ "))
+      .map(parsed)
+      .toVector
 
   private def field(value: Json, name: String): String =
     value.asObject.flatMap(_(name)).flatMap(_.asString).getOrElse(fail(s"no $name"))
@@ -102,6 +154,7 @@ object ImportRows:
   private def canonical(rows: Vector[Json]): Vector[String] = rows
     .map(value => writeToString(OracleAnswer.sorted(value)))
     .map(text => "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}".r.replaceAllIn(text, "UUID"))
+    .map(text => "\"origin\":\"instance:[^\"]*\"".r.replaceAllIn(text, "\"origin\":\"instance\""))
     .sorted
 
   private def query(settings: DatabaseSettings, sql: String): Vector[String] =

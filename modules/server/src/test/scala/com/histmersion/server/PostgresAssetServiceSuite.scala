@@ -30,7 +30,7 @@ import domain.media.covers.{CoverCandidateStore, CoverService, OpenLibraryServic
 import domain.media.figures.{FigureStore, IllustrationService}
 import domain.media.imports.ImportStore
 import kernel.Like
-import util.database.{Database, Instance, TestDatabase}
+import util.database.{Database, DatabaseSettings, Instance, TestDatabase}
 import util.database.Sql.rows
 import util.identity.{Ids, OriginService, PostgresOriginRepository}
 import util.nonempty.NonEmptyVector
@@ -61,16 +61,18 @@ open class PostgresAssetServiceSuite extends AssetServiceContract:
       assertEquals(columns, Vector("""{"kind": "manual"}"""))
     }
 
-  protected def withDatabase[A](use: Database => A): A =
+  protected def withDatabase[A](use: Database => A): A = withScratch((_, database) => use(database))
+
+  private def withScratch[A](use: (DatabaseSettings, Database) => A): A =
     TestDatabase.scratch(scratch, collation = collation) { settings =>
       TestDatabase.opened(settings, Instance.Holder("asset-service-suite")) { database =>
         val _ = database.migrate().getOrElse(fail("the migration chain did not apply"))
-        use(database)
+        use(settings, database)
       }
     }
 
   protected def withWorld[A](refusing: Boolean)(use: AssetServiceContract.World => A): A =
-    withDatabase { database =>
+    withScratch { (settings, database) =>
       val here = OriginService(database.transactor, PostgresOriginRepository())
         .here()
         .fold(problems => fail(problems.toString), _.id)
@@ -158,7 +160,8 @@ open class PostgresAssetServiceSuite extends AssetServiceContract:
               TargetFacts.Known[Unit](AssetServiceContract.locations),
               site
             )
-          )
+          ),
+          stored = (oracle, providers) => ImportRows.ofProviders(settings, oracle, providers)
         )
       )
     }
