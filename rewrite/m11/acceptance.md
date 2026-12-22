@@ -15,7 +15,7 @@ not proof that an installed next bundle works.
 | S3 kit/relink/JVM | notYet; native relink evidence **CI-proved** only | ordered portable kit, checksums/manifest, fake failure matrix, JVM startup, CI native swap/rollback |
 | S4 Maven repository/templates | notYet | next API/sources/platform/testkit artifacts; every kind built/tested/published by template check |
 | S5 installers/signing/provenance | mechanics met locally; verification recorded in §7 | coordinator runs Linux CI and the guarded local macOS LaunchAgent rehearsal; full bundle integration follows S3/S4/S6 |
-| S6 runtimes/complete assembly | notYet | complete validated bundle, PostgreSQL/PostGIS relocation, offline converter, generated notices |
+| S6 runtimes/complete assembly | mechanics implemented; release acceptance notYet (§8) | PostgreSQL cache access blocked locally; S2–S4 exact-head artifacts, CI relocation/offline proof and complete release archive/notices remain required |
 | S7 smoke beside the live install | notYet | isolated next bundle native/JVM smoke, preserved existing install/service/config, recorded cleanup |
 | S8 generated references | notYet | registry coverage/determinism/stale-page tests and current generated pages |
 | S9 docs site | site/audit built; release closure pending | strict rendered-target checker and full master accounting in §7; S8 generated references, final M9 examples, S3–S7 release commands and M10 screenshots remain |
@@ -42,9 +42,9 @@ of S1 alone. Slices can start as listed in plan §2; final M9-dependent evidence
 
 | inventory row | owner | state and acceptance proof |
 |---|---|---|
-| `bin/`, `libexec/`, ordered Sloth `kit/`, args/manifest/checksums, `maven/`, runtimes, seeds, licence and third-party notices | S1/S3/S4/S6 | partial: S1 stages next-named binaries, helpers, tracked seeds, LICENSE/NOTICE; kit, Maven repository, runtimes and generated THIRD-PARTY remain notYet; S6 rejects an incomplete release |
-| pixi conda-forge PostgreSQL/PostGIS, first-start relocation | S6/S7 | notYet; relocate a disposable runtime, init/query PostGIS on 55473 in `*_test`, clean shutdown; no live cluster |
-| standalone Python converter, docling/pymupdf4llm, `/convert`, `/thumbnail`, `/inspect`, `/health` | S6/S7 | notYet; relocated offline runtime/model tests and actual endpoint fixture smoke |
+| `bin/`, `libexec/`, ordered Sloth `kit/`, args/manifest/checksums, `maven/`, runtimes, seeds, licence and third-party notices | S1/S3/S4/S6 | S6 assembler/validator/notices implemented (§8); incomplete inputs, source/target mismatch and changed layouts refuse publication; exact-head complete archive waits for S2–S4 producers and M9 composition |
+| pixi conda-forge PostgreSQL/PostGIS, first-start relocation | S6/S7 | builder and disposable 55473/`*_test` query/shutdown proof implemented; real local execution blocked by pixi's cache permission (§8); CI runtime proof and S7 actual first start remain pending |
+| standalone Python converter, docling/pymupdf4llm, `/convert`, `/thumbnail`, `/inspect`, `/health` | S6/S7 | relocated standalone runtime and real HTTP endpoint proof passed locally (§8), with Python socket/DNS refusal; CI kernel-level offline proof and S7 integration remain pending |
 | macOS LaunchAgent/environment, Linux user unit, uninstallers, user config/template; fill absent `db.url`, keep existing URL | S5 | mechanics met locally (§5): first-install/reinstall/URL/environment/backup/uninstall tests and `--no-start`; Linux CI and real macOS rehearsal pending coordinator |
 | Bash 3.2 scripts and machine-isolated tests | every script slice | partial: S1 uses `/bin/bash` in disposable checkout fixtures; existing five shell suites must be adapted/run for S3/S5, with real service/keychain commands blocked |
 | optional macOS local signing identity, untrusted by default; GPG provenance checked every start | S5 | mechanics met locally (§5): fake-keychain identity test, temporary-keyring positive/changed/missing/wrong-key cases, installed verified start; real macOS agent/artifact evidence pending |
@@ -496,3 +496,102 @@ The rebased implementation commit was signed successfully and has a `gpgsig` hea
 `git verify-commit HEAD` could not read the GPG trust database (`Operation not permitted`); escalation was rejected
 with `approval request failed`. No signing or verification setting was changed. No local native build, database
 operation or push was performed. No design decision is requested from the owner.
+## 8. S6 runtime and complete-assembly evidence (2026-12-22)
+
+S6 starts from `next-base` `dc228f5aee`; the master specification read here is `f232071fa7`. S1 and S10 are
+available. S2/S3/S4 are still `notYet` in this ledger, with no kit or Maven producer on this base. The explicit
+[producer handoff](../../scripts/bundle/README.md#producer-handoff) is therefore an integration assumption for
+those queued slices. It is not replaced with master task names, fixture application images or invented build
+records. The assembly job refuses missing inputs before building runtimes. M9's final dependency/plugin closure
+and actual exact-head release acceptance remain open.
+
+`runtimes.py` replaces the destructive runtime builders with fresh-target, locked-input builders and a 15 GiB
+reserve. PostgreSQL retains its first-start `.prefix` for M1, installed conda notices and the lock. The guarded
+proof copies it, relocates the copy, initializes only `histmersion_bundle_test` on 127.0.0.1:55473, creates/query-checks
+PostGIS, pg_trgm and btree_gist, and waits for shutdown. Failure to stop, including a remaining postmaster marker,
+retains the disposable directory. Unit tests use fake processes; they are not PostgreSQL execution evidence.
+
+The converter is python-build-standalone CPython **3.12.16**, with the unchanged `uv.lock` OCR closure. Wheel hashes
+are checked; no dev group is installed. Installed metadata inventories **123 distributions** (including the
+standalone interpreter's pip), and the actual model/Python notice inventory has **5 rows**. Docling **2.158.0**,
+PyMuPDF/PyMuPDF4LLM **2.2**, layout/tableformer/RapidOCR models and relocatable console scripts are present. Model
+cards and RapidOCR's packaged model-licence notice are retained. The metadata-only PyMuPDF4LLM/layout distribution
+shims declare no licence of their own; the generated report explicitly flags that fact for release review. No
+licence is guessed. No dependency, JDK pin, reachability metadata or application source changed in S6.
+
+`assemble.py` connects S1 to CI image artifacts, the portable kit, Maven outputs and the two runtimes. It preserves
+the producer's native build/plugin records, stages installers and helpers, generates third-party notices and
+records source/artifact identities plus file/seed inventories. It checks kit closure/order/checksums/GraalVM,
+Maven checksums/API/testkit contents/platform versions, image/PG/Python platform, runtime locks/app/models,
+tracked seed bytes and exact release layout before producing a normalized tar/gzip archive. The retired
+`server.sh` refuses local build-during-assembly. It does not create an image, self-check an application binary,
+install a service or use an installed bundle. Fixtures use executable-format headers that are never executed.
+
+| check | result |
+|---|---|
+| S6 runtime/refusal suite | 13 passed, 0 failed, 0 skipped; 1.469 s; includes model-cache sealing order, failed-shutdown preservation, prefix capacity, moved Python launchers and disk/output/network refusal |
+| S6 complete-layout/artifact/refusal suite | 15 passed, 0 failed, 0 skipped; 12.637 s; includes deterministic archives, source preservation, incomplete/changed/wrong-platform inputs, jar contents, notices and helper omission despite a self-consistent manifest |
+| retained S1 stage suite | 10 passed, 0 failed, 0 skipped; 5.927 s |
+| actual standalone converter construction | passed on Darwin arm64; CPython 3.12.16, locked OCR dependencies and all model families; final runtime preflight validates 123 distributions and 5 model/Python notice rows |
+| moved converter, real HTTP endpoints | passed on both the initial and final sealed runtimes: text conversion, docling OCR of a scanned PDF, thumbnail, inspection and health; cold temporary model cache, external Python socket/DNS refusal; the final proof exited 0 after stopping its HTTP server and removing its moved copy |
+| PostgreSQL/PostGIS construction and actual relocation/query | blocked locally by shared pixi cache permission, exact error below; no database initialized or queried |
+| `architecture/compile; architecture/testOnly *` | passed: compile 9 s; 26 tests in 13 suites, 0 failed/ignored, no cached suites; 1533 s including cold compilation; inherited sbt server uses Java 22 |
+| root `Test/compile` | passed in that server, 142 s; repeated after new assets were staged: passed, 921 s including compilation against the new Git-derived version |
+| `bash scripts/enforcement/format-check.sh` | passed with installed Java 25, including invalid-source canary; no Scala formatting change |
+| ShellCheck, Bash syntax, actionlint, diff whitespace | passed for changed shell entry points and both workflows; `git diff --check` passed |
+| import conventions | not applicable: 0 Scala source files changed |
+| gitleaks | implementation commits passed: 2 commits scanned, no leaks; final head checked at handoff |
+| frozen master answers / snapshots / contracts | 0/0; none recorded or changed |
+| native images/relink, complete real archive, S7 install/smoke | not run locally; exact-image evidence is **CI-proved** only; S7's live-adjacent installation is outside this lane |
+
+Free disk was checked before runtime construction: **48 GiB** initially. Subsequent checks stayed at or above
+**29 GiB**, above the required reserve. Builders and proof copies check their own budgets and reserve; no local
+native-image build was attempted. Converter proof processes are bounded and shut down their HTTP server. No real
+PostgreSQL process was started by S6, and no live service, install, cluster, user configuration or data was changed.
+
+The real PostgreSQL attempt failed before installing its environment:
+
+```text
+failed to acquire global cache lock
+failed to interact with the package cache layer.
+Operation not permitted (os error 1)
+```
+
+The refused file is pixi's shared rattler `pkgs/.cache.lock`, outside this sandbox. Escalation returned
+`approval request failed`. No alternate cache or runtime was substituted after that refusal. The initial converter
+run exposed a standalone-install `.pbs/.lock` cleanup issue, fixed and covered by the sealed-manifest test. A
+review also caught model hashes being recorded before cache removal; the final builder seals them afterward.
+An initial formatter on default Java 22 stalled on `UnsupportedClassVersionError` (`class file version 67.0`,
+runtime supports `66.0`); the explicit Java 25 invocation passes. Stopping only that lane-owned failed formatter
+was denied with `operation not permitted`, and escalation returned `approval request failed`. An attempted cleanup
+of earlier lane-created target runtimes was also refused with `approval request failed`; those scratch outputs
+remain under `target/`. The validated final runtime is `target/bundle-runtimes/converter-checked`.
+The macOS converter runs also reported a denied telemetry-device-ID write and native cache `Error=14` with
+`unable to open database file`; both real HTTP proofs still completed successfully. CI's loopback-only network
+namespace remains the stronger offline gate for native-library traffic.
+
+CI must still show all of the following before this row can be accepted as a complete release:
+
+- Required `format` runs S1 and both S6 suites. Required `native` succeeds for both exact-head images and uploads
+  `m11-native-linux-64` with executable modes preserved in `native.tar`; S2 supplies its full self-check/metadata
+  evidence, not just S6's copied bytes.
+- S3/S4 publish `m11-release-support-linux-64` from the **same successful source run and commit**: verified kit,
+  matching native records, API/sources/testkit/platform Maven outputs and generated shipped-dependency metadata.
+  Their relink/template/consumer proofs remain their own gates. The handoff schema is in the bundle guide.
+- Dispatch `bundle.yml` for that head/run. It must build and relocate the actual locked PostgreSQL/PostGIS runtime,
+  initialize/query only the 55473 `*_test` cluster and stop cleanly; run all converter endpoints inside a Linux
+  network namespace with only loopback; validate the real complete layout; and upload the archive, archive digest,
+  release manifest and generated notices. Record the job URL and artifact identity/digest here.
+- Finish M9's dependency/plugin composition and S7's actual first-start/native/JVM installation proof. This workflow
+  declares Linux x64 only; the existing macOS artifact-validation handoff and other platform producer evidence stay
+  open. A Linux result alone does not accept a macOS artifact. Review explicit unstated package metadata before
+  release; this generated report is not a legal compatibility decision.
+
+Commit split: `25c971b6e4` (**Build isolated PostgreSQL and converter runtimes**) owns the two runtime wrappers,
+`bundle_common.py`, `runtimes.py`, `offline_converter.py` and `test_runtimes.py`. `96341b84b6`
+(**Assemble complete releases from CI producer artifacts**) owns `assemble.py`, `release_layout.py`, the retired
+`server.sh`, `test_release.py`, the bundle guide and developer-guide link. This ledger is its own evidence commit.
+The final enforcement-only commit **Assemble validated Linux bundles from CI artifacts** owns only
+`.github/workflows/{next,bundle}.yml` and must land as the coordinator's separate PR. No `project/enforcement`,
+compiler plugin, canary, architecture suite or owner file changed. No additional enforcement edit or migration §6
+decision is required by S6. All lane commits are signed; the coordinator owns pushes and exact-head CI evidence.
