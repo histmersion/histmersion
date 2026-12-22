@@ -14,7 +14,7 @@ not proof that an installed next bundle works.
 | S2 native images/metadata/Sloth | notYet; native evidence **CI-proved** only | exact-head native job URLs, image identities, generated metadata, Sloth verification and self-check output |
 | S3 kit/relink/JVM | notYet; native relink evidence **CI-proved** only | ordered portable kit, checksums/manifest, fake failure matrix, JVM startup, CI native swap/rollback |
 | S4 Maven repository/templates | notYet | next API/sources/platform/testkit artifacts; every kind built/tested/published by template check |
-| S5 installers/signing/provenance | mechanics met locally; verification recorded in §5 | coordinator runs Linux CI and the guarded local macOS LaunchAgent rehearsal; full bundle integration follows S3/S4/S6 |
+| S5 installers/signing/provenance | mechanics met locally; verification recorded in §7 | coordinator runs Linux CI and the guarded local macOS LaunchAgent rehearsal; full bundle integration follows S3/S4/S6 |
 | S6 runtimes/complete assembly | notYet | complete validated bundle, PostgreSQL/PostGIS relocation, offline converter, generated notices |
 | S7 smoke beside the live install | notYet | isolated next bundle native/JVM smoke, preserved existing install/service/config, recorded cleanup |
 | S8 generated references | notYet | registry coverage/determinism/stale-page tests and current generated pages |
@@ -258,7 +258,7 @@ rehearsal. All service/keychain/process calls must stay isolated from the instal
   artifacts available, plus the tested stop/V117 rollback/start-old and backup-restore fallback command sheets.
 - [ ] After owner closure, M12 records removal of the old bundle and the owner's signed promotion into `master`.
   Forward migrations V118+ begin only after the rollback window. No lane pushes to `next` or promotes `master`.
-## 5. S5 evidence (2026-12-21)
+## 7. S5 evidence (2026-12-21)
 
 The common installers use `installer_state.py` for config preservation and service serialization. Production shell
 entry points remain Bash 3.2 compatible. Both the direct binary and verified service paths are covered. Config and
