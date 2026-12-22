@@ -13,6 +13,7 @@ import domain.automation.agents.{
   RunModels,
   RunOptionsParser,
   RunPrograms,
+  RunSelection,
   RunService,
   RunState,
   RunSteps,
@@ -26,15 +27,23 @@ import domain.automation.agents.{
 import domain.automation.agents.generation.CanonicalFiles
 import domain.automation.approvals.{ApprovalSettlement, DecisionPolicy, RunApprovalStore, StoredProposals}
 import domain.automation.models.{
+  Admissions,
   Budgets,
+  Chain,
   JsonAnswer,
   Message,
   ModelClient,
   ModelClients,
+  ModelPicker,
   ModelRef,
+  ModelSettings,
+  ModelSettingsService,
   ModelStep,
   ModelTurn,
+  PlanFloors,
   PlanPool,
+  PlanPoolService,
+  PlanRefresh,
   Price,
   ReservingClient,
   ReservingClients,
@@ -80,6 +89,7 @@ import util.database.{SharedMemory, SharedState}
 import util.jobs.RunJobs
 import util.runtime.Live
 
+import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
 import munit.FunSuite
 
@@ -249,6 +259,34 @@ trait ReviewWorkflowContract extends FunSuite:
       )
     }
 
+  test("--model-for: the overridden role's calls use its model, the other roles keep theirs; over --model too"):
+    withWorld { world =>
+      seed(world)
+      val rig = Rig(
+        world,
+        Scripted(rules = Vector(pass), cold = Vector(read), skeptic = Vector(skepticPass)),
+        Final.Never,
+        selecting = Selecting.Configured
+      )
+      val overridden = RunJobs.Document("""{"fix":false,"modelFor":[{"role":"reviewer","model":"local:haiku-sim"}]}""")
+      val (first, done) = rig.startedWith(overridden, None)
+      assertEquals(done.state, RunState.Done, done.row.observed.toString)
+      assertEquals(
+        rig.models(first),
+        Vector(
+          "rules-1" -> "local:haiku-sim",
+          "cold-reader-1" -> "local:review-fixture",
+          "skeptic-1" -> "local:review-fixture"
+        )
+      )
+      val (second, again) = rig.startedWith(overridden, Some(RunJobs.Model("local:run-model")))
+      assertEquals(again.state, RunState.Done)
+      assertEquals(
+        rig.models(second),
+        Vector("rules-1" -> "local:haiku-sim", "cold-reader-1" -> "local:run-model", "skeptic-1" -> "local:run-model")
+      )
+    }
+
   test("a master review run stopped after merge-1 continues from proposals-1 with no model call"):
     withWorld { world =>
       seed(world)
@@ -298,6 +336,9 @@ object ReviewWorkflowContract:
 
   enum Final derives CanEqual:
     case Never, Clear
+
+  enum Selecting derives CanEqual:
+    case Fixed, Configured
 
   def slug: Slug = Slug("zq-tin")
 
@@ -490,7 +531,8 @@ object ReviewWorkflowContract:
       world: ResearchWorkflowContract.World,
       scripted: Scripted,
       last: Final,
-      spotChecks: ReviewPanel.Count = ReviewPanel.Count(0)
+      spotChecks: ReviewPanel.Count = ReviewPanel.Count(0),
+      selecting: Selecting = Selecting.Fixed
   ) extends SharedCapability:
     val asked: SharedState[Vector[(String, ModelTurn.Request)]] = SharedState(Vector.empty)
     private val authorizer = Authorizer(new Authorizer.Policy:
@@ -573,8 +615,61 @@ object ReviewWorkflowContract:
     )
     private val drafts = DraftService(DraftService.Site(world.articles, world.sources, formatting))
     private val critiques = CritiqueService(CritiqueService.Site(world.articles, world.sources, world.citations))
-    private val selection = new FilterInferrer.Selection:
-      def forRun(record: RunService.Record, role: AgentRole): Either[RunSteps.Halt, ModelRef] = Right(ref)
+    private val spending = new ReservingClients.Settings:
+      def spending: Either[Problems, Spending] = Right(
+        Spending(
+          Budgets(
+            Budgets.Usd.lift.carried(Dollars.ten),
+            Budgets.Usd.lift.carried(Dollars.ten),
+            Budgets.PerRun(Budgets.Usd.lift.carried(Price.Usd.none), Usage.Tokens.none),
+            ReservingClient.Weight.lift.carried(Price.Usd.none),
+            Usage.Tokens.none
+          ),
+          Vector.empty,
+          Vector.empty,
+          value(Price.Spec.prices(Price.Spec("review-fixture=0/0;haiku-sim=0/0;run-model=0/0"))),
+          PlanPool.Logins.plans
+        )
+      )
+    private val selection: FilterInferrer.Selection = selecting match
+      case Selecting.Fixed =>
+        new FilterInferrer.Selection:
+          def forRun(record: RunService.Record, role: AgentRole): Either[RunSteps.Halt, ModelRef] = Right(ref)
+      case Selecting.Configured =>
+        val memory = SharedMemory()
+        val saved = ModelSettingsService.InMemory(memory.cell(ModelSettings.none))
+        val defaults = ModelSettings.Defaults(
+          chains =
+            AgentRole.values.toVector.map(role => role -> Chain.Spec.chain(Chain.Spec("local:review-fixture"))).toMap,
+          fallthrough = Set.empty,
+          allowances = Right(Vector.empty),
+          prices = Price.Spec.prices(Price.Spec("review-fixture=0/0;haiku-sim=0/0;run-model=0/0"))
+        )
+        val floors = value(PlanFloors.Spec.floors(PlanFloors.Spec("five_hour=25")))
+        val refresh = PlanRefresh(
+          PlanPoolService.InMemory(memory.cell(PlanPoolService.Pools.none)),
+          PlanRefresh.Reader.none,
+          Live.fixed(
+            PlanRefresh.Settings(
+              claude = PlanRefresh.PoolSettings(floors, PlanRefresh.Mode.Auto),
+              chatgpt = PlanRefresh.PoolSettings(floors, PlanRefresh.Mode.Auto),
+              default = PlanFloors.Floor(10),
+              margin = PlanFloors.Floor(10),
+              gap = PlanRefresh.Seconds(600L),
+              poll = PlanRefresh.Seconds(60L),
+              cooldown = PlanRefresh.Seconds(3_600L)
+            )
+          ),
+          world.clock
+        )
+        FilterInferrer.Selection(
+          RunSelection(
+            saved,
+            Live.fixed(defaults),
+            ModelPicker(clients, spending, Admissions.of(Vector.empty, Vector.empty), refresh, world.clock),
+            RunOptionsParser
+          )
+        )
     private val canonical =
       value(CanonicalFiles.bundled(AgentDefinition.bundled.flatMap(_.tools).distinct, AgentRole.values.toVector))
     private val program = ReviewArticle(
@@ -637,22 +732,6 @@ object ReviewWorkflowContract:
       ),
       codecs
     )
-    private val spending = new ReservingClients.Settings:
-      def spending: Either[Problems, Spending] = Right(
-        Spending(
-          Budgets(
-            Budgets.Usd.lift.carried(Price.Usd.none),
-            Budgets.Usd.lift.carried(Price.Usd.none),
-            Budgets.PerRun(Budgets.Usd.lift.carried(Price.Usd.none), Usage.Tokens.none),
-            ReservingClient.Weight.lift.carried(Price.Usd.none),
-            Usage.Tokens.none
-          ),
-          Vector.empty,
-          Vector.empty,
-          value(Price.Spec.prices(Price.Spec("review-fixture=0/0"))),
-          PlanPool.Logins.plans
-        )
-      )
     private val composition =
       TestComposition(LibraryOracleServer.bundled, Vector.empty, TestComposition.owner).composition
     private val programs = RunPrograms(
@@ -754,6 +833,25 @@ object ReviewWorkflowContract:
 
     def resumed(run: RunService.Record): RunService.Record = value(engine.execute(lease, run.row.id))
 
+    def startedWith(params: RunJobs.Document, model: Option[RunJobs.Model]): (RunService.Record, RunService.Record) =
+      val run = value(
+        engine.start(
+          lease,
+          RunService.Request(
+            RunJobs.Pipeline("review-article"),
+            RunJobs.Target.lift.carried(slug),
+            params,
+            RunJobs.Dry.Yes,
+            starter = Some(Principal.Local),
+            specification = RunJobs.Specification.empty.modify(_.model).setTo(model)
+          )
+        )
+      )
+      (run, value(engine.execute(lease, run.row.id)))
+
+    def models(run: RunService.Record): Vector[(String, String)] =
+      done(run).flatMap(attempt => attempt.model.map(model => attempt.checkpoint.name.shown -> model.shown))
+
     def names(run: RunService.Record): Vector[String] =
       done(run).map(_.checkpoint.name.shown)
 
@@ -764,6 +862,9 @@ object ReviewWorkflowContract:
       value(world.storage.journal.attempts(run.row.id))
         .filter(_.checkpoint.state == StepState.Done)
         .sortBy(attempt => Count.number(attempt.checkpoint.seq))
+
+  private object Dollars extends Newtype[BigDecimal, Pure]:
+    def ten: T = carry(BigDecimal(10))
 
   private object Count extends Newtype[Int, Pure]:
     def of(number: Int): T = carry(number)
