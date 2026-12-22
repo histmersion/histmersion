@@ -5,6 +5,7 @@ import domain.automation.agents.{AgentDefinition, AgentRole}
 import domain.automation.goals.GoalPlanner
 import domain.automation.workflows.Workflows
 import domain.kernel.problem.Problem
+import domain.library.workflows.enrich.Planner as EnrichmentPlanner
 import kernel.boundary.text.Show.shown
 
 import com.github.plokhotnyuk.jsoniter_scala.core.writeToString
@@ -60,6 +61,18 @@ final class AgentToolboxSuite extends FunSuite:
     )
     val child = DataOracle.field(DataOracle.field(actual, "$defs"), "SubGoalAnswer")
     assertEquals(DataOracle.array(child, "required").flatMap(_.asString).toSet, Set("slug", "title", "tags"))
+
+  test("the derived enrichment answers match master apart from required collection fields"):
+    val shapes = Vector(
+      "enrich-classify" -> EnrichmentPlanner.classificationShape,
+      "enrich-findings" -> EnrichmentPlanner.findingsShape,
+      "enrich-notes" -> EnrichmentPlanner.notesShape
+    )
+    shapes.foreach { (role, shape) =>
+      val actual = DataOracle.json(shape.schema.shown)
+      val expected = DataOracle.field(DataOracle.field(DataOracle.field(toolbox, "roles"), role), "answer")
+      assertEquals(withoutRequired(actual), withoutRequired(expected), role)
+    }
 
   private def nullified(schema: String, field: String): String =
     val at = schema.indexOf(s"\"$field\":{")
