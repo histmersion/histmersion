@@ -12,7 +12,7 @@ trait OutputComparison:
   def compare(runs: Vector[OutputComparison.Run]): OutputComparison.Compared
 
 object OutputComparison:
-  final case class Run(id: Id[RunJobs.Row], attempts: Vector[StepAttempt]) derives CanEqual:
+  final case class Run(id: Id[RunJobs.Row], label: Label, attempts: Vector[StepAttempt]) derives CanEqual:
     def output[A](name: Checkpoint.Name, codec: RunSteps.Codec[A]): Option[A] =
       attempts
         .filter(attempt => attempt.checkpoint.name == name && attempt.checkpoint.state == StepState.Done)
