@@ -198,7 +198,11 @@ final class RunControllers(
 object RunControllers:
   final private case class Read(record: RunService.Record, attempts: Vector[StepAttempt]):
     def detail: RunInfo.Detail = RunInfo.Detail(wire(record, attempts), attempts.map(step))
-    def run: OutputComparison.Run = OutputComparison.Run(record.row.id, attempts)
+    def run: OutputComparison.Run =
+      OutputComparison.Run(record.row.id, OutputComparison.Label.lift.carried(Short.of(record)), attempts)
+
+  private object Short extends Newtype[String, Pure]:
+    private[RunControllers] def of(record: RunService.Record): T = carry(record.row.id.shown.take(8))
 
   private enum Matching derives CanEqual:
     case Folded, Exact
