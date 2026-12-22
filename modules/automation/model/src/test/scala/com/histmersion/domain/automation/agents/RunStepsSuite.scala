@@ -218,6 +218,58 @@ final class RunStepsSuite extends FunSuite:
     assertEquals(owned.get(), 0)
     assertEquals(fixture.attempts, Vector.empty)
 
+  test("workflow warnings and the final result publish with a checkpoint, roll back and replay without duplication"):
+    val fixture = Fixture(RunJobs.Dry.No)
+    val failure = NonEmptyVector.one(Engine.Refused.Interrupted)
+    val warning = RunJobs.Warning("a source is retracted")
+    val progress = RunJobs.Progress("currency checked")
+    val result = RunJobs.Document("{\"checked\":1}")
+    val first = fixture.steps
+    val observations = first.observations
+    assertEquals(
+      first.code(Checkpoint.Name("close"), codec) { _ =>
+        for
+          _ <- observations.warning(warning)
+          _ <- observations.finished(progress, Some(result))
+          value <- Left(failure)
+        yield value
+      },
+      Left(RunSteps.Halt.Fail(failure))
+    )
+    assertEquals(value(fixture.runs.found(fixture.run.row.id)).row.observed, RunJobs.Observed.empty)
+    val retried = fixture.steps
+    val published = retried.observations
+    assertEquals(
+      retried.code(Checkpoint.Name("close"), codec) { _ =>
+        for
+          _ <- published.warning(warning)
+          _ <- published.warning(warning)
+          _ <- published.finished(progress, Some(result))
+        yield 7
+      },
+      Right(7)
+    )
+    val observed = value(fixture.runs.found(fixture.run.row.id)).row.observed
+    assertEquals(observed.warnings, Vector(warning))
+    assertEquals(observed.progress, Some(progress))
+    assertEquals(observed.result, Some(result))
+    assertEquals(fixture.steps.code(Checkpoint.Name("close"), codec)(_ => fail("replayed")), Right(7))
+    assertEquals(value(fixture.runs.found(fixture.run.row.id)).row.observed, observed)
+
+  test("workflow observations refuse a stale lease and a cancelled run"):
+    Vector(RunState.Running, RunState.Cancelled).foreach { state =>
+      val fixture = Fixture(RunJobs.Dry.No)
+      val observations = fixture.steps.observations
+      if state == RunState.Running then
+        val _ = value(fixture.leases.takeOver(Lease.Name.agents, Lease.Owner("holder:2"), Lease.Ttl(300L)))
+      else
+        val _ =
+          value(fixture.runs.transition(fixture.lease, fixture.run.row.id, expected = RunState.Running, to = state))
+      assert(observations.warning(RunJobs.Warning("stale")).isLeft)
+      assert(observations.finished(RunJobs.Progress("stale"), None).isLeft)
+      assertEquals(value(fixture.runs.found(fixture.run.row.id)).row.observed, RunJobs.Observed.empty)
+    }
+
   test("a dry upstream checkpoint reads once and records its skipped owner write"):
     val fixture = Fixture(RunJobs.Dry.Yes)
     val reads = AtomicInteger(0)

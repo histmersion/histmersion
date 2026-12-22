@@ -3096,3 +3096,13 @@ publication; current-status/retraction/changed-DOI precedence; and rollback of a
 outer publication. The existing **2 DiscoveryReplaySuite cases** also passed, comparing discovery.txt and its
 upstream-request trace without updating the answer. These are owner-port prerequisites, not currency-check
 workflow replay credit. No schema, architecture edge or enforcement rule changed.
+
+### 16.4 Fenced workflow observations
+
+RunSteps.observations lends warning and final-progress/result operations for the current run. They check run
+admission and lease authority, preserve existing warnings and deduplicate the same warning. Called during an
+owner checkpoint, their updates join its transaction. The port exposes no grant, lease or external-I/O handle.
+
+The uncached RunStepsSuite passed **13 cases**, including two new observation cases covering checkpoint
+rollback, retry/replay, repeated warnings, final result persistence, cancellation and lease takeover. This extends
+the mechanism evidence of §16.1; it does not mark a workflow or frozen transcript block complete.
