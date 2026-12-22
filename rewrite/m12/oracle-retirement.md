@@ -20,7 +20,7 @@ Mean and worst wall time per suite over the last 150 pre-push logs (`.claude/not
 | MediaLinkOracleSuite | 16.8 | 80.9 | 3 | **retired** (§2.2) |
 | CatalogueOracleSuite | 14.7 | 82.9 | 5 | **retired** (§2.11) |
 | MediaCardReplaySuite | 11.9 | 56.4 | 6 | **retired** (§2.3) |
-| LibraryOracleSuite | 10.0 | 43.0 | 7 | |
+| LibraryOracleSuite | 10.0 | 43.0 | 7 | **reduced** to `MasterLibraryLoadSuite` (§2.12) |
 | MediaCoverReplaySuite | 9.7 | 48.4 | 2 | **retired** (§2.4) |
 | ResearchBundleReplaySuite | 9.7 | 16.7 | 1 | |
 | MediaContributionSuite | 9.7 | 617.2 | 4 | **retired** (§2.8) |
@@ -497,6 +497,26 @@ Mutations 33–43 were caught by no suite but the replay before their cases.
 
 Time: replay mean 14.7 s (worst 82.9 s) → the new cases run in-memory in well under a second.
 
+### 2.12 Library reads on master's dumps — `LibraryOracleSuite` (reduced, now `MasterLibraryLoadSuite`)
+
+What it did (library infra): loaded master's crafted and resolved library dumps into next's schema and asserted
+master's answers for one source's contents, body slice, passages, the citekeys and aliases, and its neighbors, graph
+and contradictions, plus two bookkeeping cases over `LibraryOracle.planned`.
+
+Loading master's data into next's schema is a cut-over requirement, so the two load cases stay
+(`MasterLibraryLoadSuite`: each dump migrates and every source reads, none malformed). The read answers are covered
+on both twins by `SourceServiceContract` (body and its table of contents, slices, passages, citekeys, aliases) and
+`CitationServiceContract` (neighbors in order, the graph's depth, contradictions with `about` and `since`); the
+handler layer by `LibraryHandlersSuite`. The bookkeeping cases went with the plan they counted (`notYet` deleted;
+`files` and `planned` stay for `LibraryOracleReplaySuite`).
+
+| # | mutation | caught by |
+|---|---|---|
+| 44 | `PostgresEdgeRepository.disagreements` ignores `since` | `PostgresCitationServiceSuite` (contradictions case) |
+| 45 | `PostgresSourceRepository` reads a body's chunks in reverse | `PostgresSourceServiceSuite` (four cases) |
+
+Time: mean 10.0 s (worst 43.0 s) → about 3 s for the two load cases.
+
 ## 3. Inventory
 
 `rewrite/m12/oracle-inventory.tsv` is regenerated with `python3 tools/refactor/OracleRetirement.py --write` in each
@@ -545,6 +565,7 @@ contract tests; this table is the list M12 reads.
 | AssetServiceContract's Calibre sequence (`CalibreOracle`) | a Calibre cover batch | AssetServiceContract's Calibre cases (both twins), now with the walk order |
 | BundleImportReplaySuite (answer comparisons) | import master's existing bundles once, without losing a row | MasterArchiveImportSuite (§2.9) |
 | CatalogueOracleSuite | places, periods, events, evidence, passages, histogram and map reads and tools; the hand-curated catalogue writes; the gazetteer | §2.11 |
+| LibraryOracleSuite (read answers) | a source's contents, slice, passages, citekeys, aliases; neighbors, graph, contradictions | SourceServiceContract; CitationServiceContract; LibraryHandlersSuite; master's dumps still load (MasterLibraryLoadSuite) |
 | PR #682's S8 import replays (not merged) | import each owner's master archives whole and since, repeat-safe | MasterArchiveImportSuite (§2.10); CarriedSourceContractSuite; ImportCompositionSuite; PlanMergeSuite |
 | ResearchOracleReplaySuite, ServedToolReplaySuite | every research article capability (list, read, coverage, write, patch, versions, rename/delete, review, drafts, lint/repair, note export/import, pages) | the table in §2.6 |
 
