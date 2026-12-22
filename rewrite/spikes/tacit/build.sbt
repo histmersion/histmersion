@@ -15,7 +15,10 @@ prepare := Def.uncached {
   val source = baseDirectory.value / "target" / "upstream"
   val revision = Process(Seq("git", "rev-parse", "HEAD"), source).!!.trim
   require(revision == upstreamRevision, "Fetch exactly TACIT 0.2.3 at " + upstreamRevision)
-  require(Process(Seq("git", "diff", "--exit-code", "HEAD"), source).! == 0, "Upstream must be unmodified")
+  require(
+    Process(Seq("git", "status", "--porcelain", "--untracked-files=all"), source).!!.trim.isEmpty,
+    "Upstream must be unmodified with no additional sources"
+  )
   source
 }
 
