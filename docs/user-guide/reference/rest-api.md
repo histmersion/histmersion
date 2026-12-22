@@ -39,6 +39,9 @@ then value and capped by `agents.run-facet-values` (40). `next` is the cursor fo
 point beyond an `upTo` refresh window. Counts travel in the JSON body on `next`, rather than master's headers.
 List and compact status aggregate usage and costs without reading message traces. Unknown programs are refused;
 the infrastructure does not substitute a no-op workflow.
+Admission records the registered pipeline version. If that program changes before execution or resume, the run
+fails with `PipelineChanged` before running checkpoints; start a new run. Legacy runs without a version retain
+the existing compatibility behavior.
 Resume keeps recorded spending from failed and successful metered attempts, including across a server restart.
 A replacement budget is the new total cap, with previous spending still counted; plan models follow their pool
 readings and claim neither run tokens nor USD.

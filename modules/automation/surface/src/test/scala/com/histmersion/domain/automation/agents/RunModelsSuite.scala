@@ -34,6 +34,7 @@ import util.nonempty.NonEmptyVector
 import util.runtime.Live
 
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString, JsonReaderException}
+import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
 import munit.FunSuite
 
@@ -228,6 +229,7 @@ final class RunModelsSuite extends FunSuite:
     issued.get().foreach(bearer => assert(tokens.admitted(bearer, RunToken.Path.Shared).isLeft))
     val program = new RunProgram:
       def pipeline: RunJobs.Pipeline = RunJobs.Pipeline("scripted")
+      def version: RunJobs.Version = RunJobs.Version(1)
       def run(record: RunService.Record, steps: RunSteps, models: RunProgram.Models^)(using
           Creator
       ): Either[RunSteps.Halt, Unit] =
@@ -282,6 +284,33 @@ final class RunModelsSuite extends FunSuite:
     assertEquals(value(engine.execute(lease, running.row.id)).state, RunState.Done)
     assertEquals(asked.get().size, 3)
     assertEquals(value(journal.attempts(running.row.id)), attempts)
+    val changed = running.modify(_.row.specification.version).setTo(Some(RunJobs.Version(2)))
+    val guarded = RunSteps(changed, lease, runs, journal, leases, clock, memory.cell(Checkpoint.Seq.first), stepErrors)
+    assertEquals(
+      programs.run(changed, guarded),
+      Left(
+        RunSteps.Halt.Fail(
+          NonEmptyVector.one(
+            RunPrograms.Refused
+              .PipelineChanged(running.row.id, stored = RunJobs.Version(2), current = RunJobs.Version(1))
+          )
+        )
+      )
+    )
+    assertEquals(asked.get().size, 3)
+    assertEquals(value(journal.attempts(running.row.id)), attempts)
+    val newlyQueued = value(
+      engine.start(
+        lease,
+        RunService.Request(
+          RunJobs.Pipeline("scripted"),
+          RunJobs.Target("versioned"),
+          RunJobs.Document("{}"),
+          RunJobs.Dry.No
+        )
+      )
+    )
+    assertEquals(newlyQueued.row.specification.version, Some(RunJobs.Version(1)))
 
   test("provider failures and runtime stops record usage and trace, pause, and revoke the token"):
     Vector(None, Some(ModelStep.Finish.Failed(ToolLoop.Reason("runtime failed"))), Some(ModelStep.Finish.BudgetLimit))

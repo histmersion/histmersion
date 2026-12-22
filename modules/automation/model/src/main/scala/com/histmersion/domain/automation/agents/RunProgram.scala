@@ -11,6 +11,7 @@ import scala.caps.SharedCapability
 
 trait RunProgram extends SharedCapability:
   def pipeline: RunJobs.Pipeline
+  def version: RunJobs.Version
   def run(record: RunService.Record, steps: RunSteps, models: RunProgram.Models^)(using
       Creator
   ): Either[RunSteps.Halt, Unit]

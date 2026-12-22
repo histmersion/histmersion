@@ -1222,6 +1222,8 @@ final class Composition(
               graph,
               new RunGenerations.Programs:
                 def pipelines: Set[RunJobs.Pipeline] = agentRegistry.programs.map(_.pipeline).toSet
+                override def version(pipeline: RunJobs.Pipeline): Option[RunJobs.Version] =
+                  agentRegistry.programs.find(_.pipeline == pipeline).map(_.version)
                 def run(record: RunService.Record, steps: RunSteps)(using Hot.Pinned): Either[RunSteps.Halt, Unit] =
                   spending.retained match
                     case Left(problems) => Left(RunSteps.Halt.Pause(problems))

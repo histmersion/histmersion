@@ -11,6 +11,15 @@ import io.github.iltotore.iron.constraint.any.Pure
 import java.util.Locale
 
 object RunWording:
+  def program(problem: RunPrograms.Refused): Problem = problem match
+    case RunPrograms.Refused.StarterMissing(run) =>
+      entry(Problem.Case("StarterMissing"), s"run ${run.shown} has no usable starter identity")
+    case RunPrograms.Refused.PipelineChanged(run, stored, current) =>
+      entry(
+        Problem.Case("PipelineChanged"),
+        s"the pipeline for run ${run.shown} changed from version ${stored.shown} to ${current.shown}; start a new run"
+      )
+
   def attempt(problem: StepJournal.Refused): Problem = problem match
     case StepJournal.Refused.ModelMissing(run) =>
       entry(Problem.Case("ModelMissing"), s"model usage for run ${run.shown} has no configured model")
