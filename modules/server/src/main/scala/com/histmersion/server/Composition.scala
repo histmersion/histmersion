@@ -1269,7 +1269,7 @@ final class Composition(
           programs,
           clock,
           SharedMemory(),
-          RunErrors(answers),
+          RunErrors(answers, ids),
           watchdog
         )
         Some(engine)

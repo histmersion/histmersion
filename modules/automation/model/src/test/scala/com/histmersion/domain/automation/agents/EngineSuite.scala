@@ -29,6 +29,8 @@ final class EngineSuite extends FunSuite:
     )
   )
   private def errors: RunErrors = new RunErrors:
+    def failed(problems: Problems): StepAttempt.Error = StepAttempt.Error("the code step failed")
+    def unexpected(failure: Throwable): Problems = throw failure
     def interrupted: RunJobs.Entries =
       RunJobs.Entries("""[{"group":"Run","case":"Interrupted","data":{},"text":"interrupted by a restart"}]""")
     def halted(halt: RunSteps.Halt): RunJobs.Entries = halt match

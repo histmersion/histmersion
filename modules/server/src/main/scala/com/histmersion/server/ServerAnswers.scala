@@ -11,6 +11,7 @@ import domain.automation.agents.{
   LentTools,
   RunControllers,
   RunDocuments,
+  RunFault,
   RunRead,
   RunService,
   RunToken,
@@ -549,6 +550,7 @@ final class ServerAnswers extends Answers:
     case logged: LogProblem                         => LogAnswers.wire(logged)
     case token: RunToken.Refused                    => ServerAnswers.runToken(token)
     case run: RunDocuments.Refused                  => RunWording.document(run)
+    case run: RunFault                              => RunWording.fault(run)
     case run: RunControllers.Refused                => RunWording.request(run)
     case run: RunRead.Refused                       => RunWording.read(run)
     case run: Engine.Refused                        => RunWording.engine(run)
