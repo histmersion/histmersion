@@ -12,6 +12,11 @@ import util.database.stored.StoredCreator
 import com.augustnagro.magnum.sql
 
 final class PostgresWorklistRepository extends Worklist.Repository:
+  def acquiring(doi: Work.Doi)(using WriteTx): Either[Problems, Unit] =
+    sql"""WITH held AS MATERIALIZED (
+      SELECT pg_advisory_xact_lock(hashtext('histmersion.acquire.workflow'), hashtext($doi)))
+      SELECT count(*)::int FROM held""".query[Int].rows.map(_ => ())
+
   def list(scope: Worklist.Scope)(using ReadTx): Either[Problems, Vector[Worklist.Item]] =
     val all = scope == Worklist.Scope.All
     sql"""SELECT ${WorklistRow.columns} FROM queue_items
