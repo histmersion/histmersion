@@ -11,6 +11,7 @@ import util.nonempty.NonEmptyVector
 import util.runtime.Live
 
 import hearth.kindlings.optics.syntax.*
+import io.github.iltotore.iron.constraint.any.Pure
 import io.github.iltotore.iron.constraint.numeric.Greater
 
 import java.time.Clock
@@ -27,6 +28,9 @@ final class Engine(
     errors: RunErrors,
     supervision: Live[RunWatchdog.Settings]
 ) extends SharedCapability:
+  private val active = memory.cell(Map.empty[Id[RunJobs.Row], Engine.Control])
+  private val admissions = memory.cell(Map.empty[Id[RunJobs.Row], Engine.Admission])
+
   def start(lease: Lease, request: RunService.Request)(using Creator): Either[Problems, RunService.Record] =
     if workflows.pipelines.contains(request.pipeline) then enqueue(lease)(runs.start(lease, request))
     else Left(NonEmptyVector.one(Engine.Refused.UnknownPipeline(request.pipeline)))
@@ -35,23 +39,113 @@ final class Engine(
       create: => Either[Problems, RunService.Record]
   ): Either[Problems, RunService.Record] =
     var retained = Option.empty[RunService.Record]
+    var receipt = Option.empty[Engine.Admission]
     var accepted = false
     try
       val result = leases.fenced(lease) {
         create.flatMap { record =>
           retained = Some(record)
-          workflows.queued(record).map(_ => record)
+          workflows.queued(record).map { admitted =>
+            receipt = admitted
+            admitted.foreach { held =>
+              val _ = admissions.updateAndGet(_.updated(record.row.id, held))
+            }
+            record
+          }
         }
       }
       accepted = result.isRight
       result
-    finally if !accepted then retained.foreach(workflows.released)
+    finally if !accepted then retained.foreach(record => release(record, receipt))
+
+  private def release(record: RunService.Record, receipt: Option[Engine.Admission]): Unit =
+    receipt.foreach { held =>
+      val _ = admissions.updateAndGet { current =>
+        if current.get(record.row.id).contains(held) then current.removed(record.row.id) else current
+      }
+    }
+    workflows.released(record, receipt)
 
   def pending: Either[Problems, Vector[RunService.Record]] =
     pending(RunJobs.Limit.one)
 
   def pending(limit: RunJobs.Limit): Either[Problems, Vector[RunService.Record]] =
     runs.queued(workflows.pipelines, limit)
+
+  def control(lease: Lease, id: Id[RunJobs.Row], action: Engine.Action, budget: Engine.Budget)(using
+      Creator
+  ): Either[Problems, RunService.Record] = action match
+    case Engine.Action.Resume =>
+      val supported = workflows.pipelines
+      enqueue(lease) {
+        runs.publishing(lease, id) { record =>
+          if record.state != RunState.Paused then Engine.refusedControl(record, action)
+          else if !supported.contains(record.row.pipeline) then
+            Left(NonEmptyVector.one(Engine.Refused.UnknownPipeline(record.row.pipeline)))
+          else
+            runs.moved(
+              lease,
+              id,
+              expected = RunState.Paused,
+              to = RunState.Queued,
+              RunService.Change(
+                specification = Some(
+                  record.row.specification
+                    .modify(_.budgetUsd)
+                    .using(previous => budget.usd.orElse(previous))
+                    .modify(_.budgetTokens)
+                    .using(previous => budget.tokens.orElse(previous))
+                ),
+                observed = Some(record.row.observed.modify(_.error).setTo(None).modify(_.resumeAt).setTo(None))
+              )
+            )
+        }
+      }
+    case Engine.Action.Pause | Engine.Action.Cancel =>
+      runs
+        .publishing(lease, id) { record =>
+          val receipt = admissions.get().get(id)
+          val changed = record.state match
+            case RunState.Running =>
+              active.get().get(id).toRight(NonEmptyVector.one(Engine.Refused.NotOwned(id))).map { control =>
+                action match
+                  case Engine.Action.Pause =>
+                    control.request(RunSteps.Halt.Pause(NonEmptyVector.one(Engine.Refused.Requested)), None)
+                  case Engine.Action.Cancel => control.request(RunSteps.Halt.Cancel, None)
+                  case Engine.Action.Resume => ()
+                record
+              }
+            case RunState.Queued | RunState.Paused | RunState.Waiting =>
+              if action == Engine.Action.Pause && record.state != RunState.Queued then
+                Engine.refusedControl(record, action)
+              else
+                val halt = if action == Engine.Action.Cancel then RunSteps.Halt.Cancel
+                else RunSteps.Halt.Pause(NonEmptyVector.one(Engine.Refused.Unstarted))
+                runs.moved(
+                  lease,
+                  id,
+                  expected = record.state,
+                  to = if action == Engine.Action.Cancel then RunState.Cancelled else RunState.Paused,
+                  RunService.Change(
+                    specification = None,
+                    observed = Some(
+                      record.row.observed
+                        .modify(_.error)
+                        .setTo(Some(errors.halted(halt)))
+                        .modify(_.progress)
+                        .setTo(None)
+                        .modify(_.resumeAt)
+                        .setTo(None)
+                    )
+                  )
+                )
+            case RunState.Done | RunState.Failed | RunState.Cancelled => Engine.refusedControl(record, action)
+          changed.map(_ -> receipt)
+        }
+        .map { (record, receipt) =>
+          if record.state != RunState.Running then release(record, receipt)
+          record
+        }
 
   def execute(
       lease: Lease,
@@ -68,26 +162,40 @@ final class Engine(
       Creator
   ): Either[Problems, RunService.Record] =
     val id = record.row.id
-    runs
-      .publishing(lease, id) { current =>
-        runs.moved(
-          lease,
-          id,
-          expected = RunState.Queued,
-          to = RunState.Running,
-          RunService.Change(
-            specification = None,
-            observed = Some(current.row.observed.modify(_.error).setTo(None).modify(_.resumeAt).setTo(None))
-          )
-        )
-      }
-      .flatMap(active => executeActive(lease, active, control))
+    try
+      runs
+        .publishing(lease, id) { current =>
+          runs
+            .moved(
+              lease,
+              id,
+              expected = RunState.Queued,
+              to = RunState.Running,
+              RunService.Change(
+                specification = None,
+                observed = Some(current.row.observed.modify(_.error).setTo(None).modify(_.resumeAt).setTo(None))
+              )
+            )
+            .map { running =>
+              val _ = active.updateAndGet(_.updated(id, control))
+              (running, admissions.get().get(id))
+            }
+        }
+        .flatMap((running, receipt) => executeActive(lease, running, control, receipt))
+    finally
+      val _ =
+        active.updateAndGet(current => if current.get(id).exists(_ eq control) then current.removed(id) else current)
 
-  private def executeActive(lease: Lease, running: RunService.Record, control: Engine.Control)(using
+  private def executeActive(
+      lease: Lease,
+      running: RunService.Record,
+      control: Engine.Control,
+      receipt: Option[Engine.Admission]
+  )(using
       Creator
   ): Either[Problems, RunService.Record] =
     try executeRetained(lease, running, control)
-    finally workflows.released(running)
+    finally release(running, receipt)
 
   private def executeRetained(lease: Lease, running: RunService.Record, control: Engine.Control)(using
       Creator
@@ -143,7 +251,7 @@ final class Engine(
     }
 
   def reconcile(lease: Lease)(using Creator): Either[Problems, Unit] =
-    workflows.recovered()
+    relinquished()
     val now = RunJobs.Stamp.now(clock)
     val after = RunJobs.Stamp.after(now, supervision.current.interruptedResume)
     val error = errors.interrupted
@@ -165,7 +273,9 @@ final class Engine(
       )
       .map(_ => ())
 
-  def relinquished(): Unit = workflows.recovered()
+  def relinquished(): Unit =
+    admissions.set(Map.empty)
+    workflows.recovered()
 
   def resumeDue(lease: Lease)(using Creator): Either[Problems, Unit] =
     val now = RunJobs.Stamp.now(clock)
@@ -200,7 +310,7 @@ final class Engine(
       Creator
   ): Either[Problems, Option[RunWatchdog.Decision]] =
     runs.publishing(lease, id) { record =>
-      if record.state != RunState.Running || control.halt.isDefined then Right(None)
+      if record.state != RunState.Running || !control.watching then Right(None)
       else
         control.lastBeat match
           case None       => Right(None)
@@ -233,6 +343,20 @@ final class Engine(
     runs.transition(lease, id, expected = RunState.Running, to = RunState.Paused)
 
 object Engine:
+  private def refusedControl(record: RunService.Record, action: Action): Either[Problems, RunService.Record] =
+    Left(NonEmptyVector.one(Refused.NotNow(record.row.id, record.state, action)))
+
+  enum Action derives CanEqual:
+    case Pause, Resume, Cancel
+
+  type Admission = Admission.T
+  object Admission extends Newtype[BigInt, Pure]
+
+  final case class Budget(usd: Option[RunJobs.BudgetUsd], tokens: Option[RunJobs.BudgetTokens]) derives CanEqual
+
+  object Budget:
+    def unchanged: Budget = Budget(usd = None, tokens = None)
+
   type Width = Width.T
   object Width extends Newtype[Int, Greater[0]]:
     def one: Width = Width(1)
@@ -247,15 +371,18 @@ object Engine:
     def stopping: Option[Control.Stopping] = requested.get()
     def lastBeat: Option[Control.Beat] = alive.get()
 
-    def entered(seq: Checkpoint.Seq, now: RunJobs.Stamp): Unit = alive.set(Some(Control.Beat(seq, now)))
+    def entered(seq: Checkpoint.Seq, now: RunJobs.Stamp): Unit =
+      if halt.isEmpty then alive.set(Some(Control.Beat(seq, now)))
 
     def beat(now: RunJobs.Stamp): Unit =
-      val _ = alive.updateAndGet(_.map(before => Control.Beat(before.seq, now)))
+      if watching then
+        val _ = alive.updateAndGet(_.map(before => Control.Beat(before.seq, now)))
 
     def request(halt: RunSteps.Halt, resumeAt: Option[RunJobs.Stamp]): Unit =
       val next = Control.Stopping(halt, resumeAt)
       val _ = requested.updateAndGet { current =>
-        if halt == RunSteps.Halt.Cancel then Some(next) else current.orElse(Some(next))
+        if halt == RunSteps.Halt.Cancel || current.exists(before => Control.cooperative(before.halt)) then Some(next)
+        else current.orElse(Some(next))
       }
 
     def stop(): Unit =
@@ -268,23 +395,39 @@ object Engine:
         case Some(RunSteps.Halt.Fail(problems))  => Left(problems)
         case Some(RunSteps.Halt.Cancel)          => Left(NonEmptyVector.one(Refused.Interrupted))
 
+    private[agents] def continuing: Either[Problems, Unit] = if watching then Right(()) else admitted
+
+    private[agents] def watching: Boolean = halt.forall(Control.cooperative)
+
+    private[agents] def interrupting: Boolean = !watching
+
   object Control:
     final case class Beat(seq: Checkpoint.Seq, at: RunJobs.Stamp) derives CanEqual
     final case class Stopping(halt: RunSteps.Halt, resumeAt: Option[RunJobs.Stamp]) derives CanEqual
 
+    private def cooperative(halt: RunSteps.Halt): Boolean = halt match
+      case RunSteps.Halt.Pause(problems) =>
+        problems.toVector match
+          case Vector(Refused.Requested) => true
+          case _                         => false
+      case RunSteps.Halt.Cancel | RunSteps.Halt.Fail(_) => false
+
   trait Workflows extends SharedCapability:
     def pipelines: Set[RunJobs.Pipeline]
-    def queued(record: RunService.Record): Either[Problems, Unit] =
+    def queued(record: RunService.Record): Either[Problems, Option[Admission]] =
       val _ = record
-      Right(())
-    def released(record: RunService.Record): Unit =
-      val _ = record
+      Right(None)
+    def released(record: RunService.Record, receipt: Option[Admission]): Unit =
+      val _ = (record, receipt)
     def recovered(): Unit = ()
     def run(record: RunService.Record, steps: RunSteps): Either[RunSteps.Halt, Unit]
 
   enum Refused extends Problem derives CanEqual:
     case UnknownPipeline(pipeline: RunJobs.Pipeline)
-    case Interrupted
+    case Interrupted, Requested, Unstarted
+    case NotNow(run: Id[RunJobs.Row], state: RunState, action: Action)
+    case NotOwned(run: Id[RunJobs.Row])
     def outcome: Outcome = this match
-      case UnknownPipeline(_) => Outcome.Usage
-      case Interrupted        => Outcome.Unavailable
+      case UnknownPipeline(_)                                => Outcome.Usage
+      case Interrupted | Requested | Unstarted | NotOwned(_) => Outcome.Unavailable
+      case NotNow(_, _, _)                                   => Outcome.Conflict

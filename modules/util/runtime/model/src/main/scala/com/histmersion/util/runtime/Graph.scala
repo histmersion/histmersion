@@ -23,7 +23,8 @@ final class Graph[C, L] private (initial: C, clock: Clock):
   private val slots: AtomicReference[Vector[Slot[C, L, ?]]] = AtomicReference(Vector.empty)
   private val changing = ReentrantLock()
   private val configs = AtomicReference(Map(Generation.Number.first -> initial))
-  private val queued = AtomicReference(Map.empty[Ticket, Generation.Number])
+  private val queued = AtomicReference(Map.empty[Ticket, Pending])
+  private val receipts = AtomicReference(Receipt.first)
   private val settling = ReentrantLock()
   private val unpinned = settling.newCondition()
 
@@ -80,36 +81,43 @@ final class Graph[C, L] private (initial: C, clock: Clock):
     try work(using Hot.Pinned(held))
     finally unpin(held)
 
-  def retain(ticket: Ticket): Either[Problems, Unit] =
-    changing.lock()
-    try
-      opened.map { _ =>
-        val held = pin()
-        val before = queued.getAndUpdate(_.updated(ticket, held))
-        before.get(ticket).foreach(unpin)
-      }
-    finally changing.unlock()
+  def retain(ticket: Ticket): Either[Problems, Receipt] =
+    opened.flatMap { _ =>
+      val held = Pending(pin(), receipts.getAndUpdate(Receipt.next))
+      val before = queued.getAndUpdate(_.updated(ticket, held))
+      before.get(ticket).foreach(previous => unpin(previous.generation, Sweeping.Later))
+      val result = opened.map(_ => held.receipt)
+      if result.isLeft then
+        taken(ticket, Some(held.receipt)).foreach(pending => unpin(pending.generation, Sweeping.Later))
+      result
+    }
 
   def retained[Captures^, B](ticket: Ticket)(work: (Hot.Pinned ?-> B)^{Captures}): B =
-    changing.lock()
-    val held =
-      try queued.getAndUpdate(_.removed(ticket)).get(ticket)
-      finally changing.unlock()
-    held match
-      case None             => pinned(work)
-      case Some(generation) =>
-        try work(using Hot.Pinned(generation))
-        finally unpin(generation)
+    taken(ticket, None) match
+      case None          => pinned(work)
+      case Some(pending) =>
+        try work(using Hot.Pinned(pending.generation))
+        finally unpin(pending.generation)
 
-  def forget(ticket: Ticket): Unit =
-    changing.lock()
-    try queued.getAndUpdate(_.removed(ticket)).get(ticket).foreach(unpin)
-    finally changing.unlock()
+  def forget(ticket: Ticket): Unit = forgotten(ticket, None)
+
+  def forget(ticket: Ticket, receipt: Receipt): Unit = forgotten(ticket, Some(receipt))
+
+  private def forgotten(ticket: Ticket, receipt: Option[Receipt]): Unit =
+    taken(ticket, receipt).foreach(pending => unpin(pending.generation))
+    sweep()
+
+  private def taken(ticket: Ticket, receipt: Option[Receipt]): Option[Pending] =
+    queued
+      .getAndUpdate { current =>
+        if current.get(ticket).exists(pending => receipt.forall(_ == pending.receipt)) then current.removed(ticket)
+        else current
+      }
+      .get(ticket)
+      .filter(pending => receipt.forall(_ == pending.receipt))
 
   def forgetQueued(): Unit =
-    changing.lock()
-    try queued.getAndSet(Map.empty).values.foreach(unpin)
-    finally changing.unlock()
+    queued.getAndSet(Map.empty).values.foreach(pending => unpin(pending.generation))
 
   def close(): Unit =
     changing.lock()
@@ -166,16 +174,18 @@ final class Graph[C, L] private (initial: C, clock: Clock):
     if state.compareAndSet(current, State(current.current, current.config, pins, current.phase)) then current.current
     else pin()
 
-  @tailrec private def unpin(held: Generation.Number): Unit =
+  private def unpin(held: Generation.Number): Unit = unpin(held, Sweeping.Now)
+
+  @tailrec private def unpin(held: Generation.Number, sweeping: Sweeping): Unit =
     val current = state.get()
     val left = current.pins.getOrElse(held, 1) - 1
     val pins = if left > 0 then current.pins.updated(held, left) else current.pins.removed(held)
     if state.compareAndSet(current, State(current.current, current.config, pins, current.phase)) then
-      sweep()
+      if sweeping == Sweeping.Now then sweep()
       settling.lock()
       try unpinned.signalAll()
       finally settling.unlock()
-    else unpin(held)
+    else unpin(held, sweeping)
 
   private def sweep(): Unit =
     val current = state.get()
@@ -186,6 +196,16 @@ final class Graph[C, L] private (initial: C, clock: Clock):
 object Graph:
   type Ticket = Ticket.T
   object Ticket extends Newtype[UUID, Pure]
+
+  type Receipt = Receipt.T
+  object Receipt extends Newtype[BigInt, Pure]:
+    private[Graph] def first: Receipt = carry(BigInt(1))
+    private[Graph] def next(receipt: Receipt): Receipt = carry(unwrap(receipt) + 1)
+
+  final private case class Pending(generation: Generation.Number, receipt: Receipt)
+
+  private enum Sweeping derives CanEqual:
+    case Now, Later
 
   def apply[C, L](initial: C, clock: Clock): Graph[C, L] = new Graph(initial, clock)
 

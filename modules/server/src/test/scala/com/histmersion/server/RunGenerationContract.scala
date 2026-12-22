@@ -3,7 +3,7 @@ package server
 
 import config.automation.GenerationConfig
 import config.settings.Layers
-import domain.automation.agents.{Engine, Lease, RunService, RunSteps}
+import domain.automation.agents.{Engine, Lease, RunService, RunState, RunSteps}
 import domain.automation.agents.generation.AgentGeneration
 import domain.kernel.creator.Creator
 import domain.kernel.problem.Problems
@@ -15,6 +15,7 @@ import util.runtime.{Graph, Hot, Live, Plan, Scope, Signal}
 import util.settings.Setting
 
 import java.time.Duration
+import java.util.concurrent.atomic.AtomicInteger
 
 abstract class RunGenerationContract extends RunSupervisorContract:
   private given Creator = Creator.unrecorded
@@ -109,16 +110,97 @@ abstract class RunGenerationContract extends RunSupervisorContract:
       graph.close()
     }
 
+  test("late cleanup from a paused execution cannot discard the resumed run's retained generation"):
+    withJournal { (runs, leases, journal, clock) =>
+      given Http = TestComposition.offline
+      val layers = Layers
+        .of(LibraryOracleServer.bundled, Layers.UserFile.none, Map.empty)
+        .fold(problem => fail(problem.toString), identity)
+      val graph = Graph[Layers, Http^{}](layers, clock)
+      val hot = value(
+        graph.node[AgentGeneration](
+          Plan.Name("run.generation"),
+          Vector.empty,
+          Vector(Plan.Key("histmersion.server.public-url"))
+        )(building =>
+          GenerationConfig
+            .settings(building.config.resolved)
+            .left
+            .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.server.public-url"))))
+        )(using Hot.Release.nothing[AgentGeneration], summon[Http])
+      )
+      val generation = Live.of(graph, hot)
+      val memory = SharedMemory()
+      val seen = memory.cell(Vector.empty[AgentGeneration.Url])
+      val calls = AtomicInteger()
+      val cleanups = AtomicInteger()
+      val cleaning = Signal[Unit]()
+      val release = Signal[Unit]()
+      val programs = new RunGenerations.Programs:
+        def pipelines: Set[RunJobs.Pipeline] = Set(RunJobs.Pipeline("scripted"))
+        def run(record: RunService.Record, steps: RunSteps)(using Hot.Pinned): Either[RunSteps.Halt, Unit] =
+          val _ = (record, steps)
+          val _ = seen.updateAndGet(_ :+ generation.retained.agentMcp)
+          if calls.incrementAndGet() == 1 then Left(RunSteps.Halt.Pause(NonEmptyVector.one(Engine.Refused.Requested)))
+          else Right(())
+      val retained = RunGenerations(graph, programs)
+      val workflows = new Engine.Workflows:
+        def pipelines: Set[RunJobs.Pipeline] = retained.pipelines
+        override def queued(record: RunService.Record): Either[Problems, Option[Engine.Admission]] =
+          retained.queued(record)
+        override def released(record: RunService.Record, receipt: Option[Engine.Admission]): Unit =
+          if cleanups.incrementAndGet() == 1 then
+            cleaning.complete(())
+            if release.await(Duration.ofSeconds(15)).isEmpty then fail("the old cleanup was not released")
+          retained.released(record, receipt)
+        override def recovered(): Unit = retained.recovered()
+        def run(record: RunService.Record, steps: RunSteps): Either[RunSteps.Halt, Unit] = retained.run(record, steps)
+      val engine = Engine(
+        runs,
+        journal,
+        leases,
+        workflows,
+        clock,
+        memory,
+        RunErrors(ServerAnswers()),
+        RunSupervisorFixture.watchdog
+      )
+      val lease = value(leases.takeOver(Lease.Name.agents, Lease.Owner("generation:1"), Lease.Ttl(300L)))
+      val before = generation.current.agentMcp
+      val initial = value(engine.start(lease, RunSupervisorFixture.request(RunJobs.Target("resumed"))))
+      Scope.supervised {
+        val first = Scope.fork(engine.execute(lease, initial.row.id))
+        assert(cleaning.await(Duration.ofSeconds(15)).isDefined)
+        assertEquals(value(runs.found(initial.row.id)).state, RunState.Paused)
+        val next = layers
+          .withUserText("histmersion.server.public-url = \"https://resumed.invalid\"")
+          .fold(problem => fail(problem.toString), identity)
+        val _ = value(graph.reload(next, Set(Plan.Key("histmersion.server.public-url")), Duration.ZERO))
+        val resumed = generation.current.agentMcp
+        val _ = value(engine.control(lease, initial.row.id, Engine.Action.Resume, Engine.Budget.unchanged))
+        release.complete(())
+        val _ = value(first.join())
+        val latest = next
+          .withUserText("histmersion.server.public-url = \"https://latest.invalid\"")
+          .fold(problem => fail(problem.toString), identity)
+        val _ = value(graph.reload(latest, Set(Plan.Key("histmersion.server.public-url")), Duration.ZERO))
+        val _ = value(engine.execute(lease, initial.row.id))
+        assertEquals(seen.get(), Vector(before, resumed))
+      }
+      graph.close()
+    }
+
   test("a refused queued-generation admission rolls back the run and releases its retention"):
     withJournal { (runs, leases, journal, clock) =>
       val memory = SharedMemory()
       val dropped = memory.cell(Vector.empty[RunJobs.Target])
       val programs = new Engine.Workflows:
         def pipelines: Set[RunJobs.Pipeline] = Set(RunJobs.Pipeline("scripted"))
-        override def queued(record: RunService.Record): Either[Problems, Unit] =
+        override def queued(record: RunService.Record): Either[Problems, Option[Engine.Admission]] =
           val _ = record
           Left(NonEmptyVector.one(Engine.Refused.Interrupted))
-        override def released(record: RunService.Record): Unit =
+        override def released(record: RunService.Record, receipt: Option[Engine.Admission]): Unit =
+          val _ = receipt
           val _ = dropped.updateAndGet(_ :+ record.row.target)
         def run(record: RunService.Record, steps: RunSteps): Either[RunSteps.Halt, Unit] =
           val _ = (record, steps)

@@ -12,9 +12,10 @@ import scala.caps.SharedCapability
 
 final class RunGenerations(graph: Graph[Layers, Http^{}], programs: RunGenerations.Programs) extends Engine.Workflows:
   def pipelines: Set[RunJobs.Pipeline] = programs.pipelines
-  override def queued(record: RunService.Record): Either[Problems, Unit] =
-    graph.retain(Graph.Ticket.lift.carried(record.row.id))
-  override def released(record: RunService.Record): Unit = graph.forget(Graph.Ticket.lift.carried(record.row.id))
+  override def queued(record: RunService.Record): Either[Problems, Option[Engine.Admission]] =
+    graph.retain(Graph.Ticket.lift.carried(record.row.id)).map(receipt => Some(Engine.Admission.lift.carried(receipt)))
+  override def released(record: RunService.Record, receipt: Option[Engine.Admission]): Unit =
+    receipt.foreach(held => graph.forget(Graph.Ticket.lift.carried(record.row.id), Graph.Receipt.lift.carried(held)))
   override def recovered(): Unit = graph.forgetQueued()
   def run(record: RunService.Record, steps: RunSteps): Either[RunSteps.Halt, Unit] =
     graph.retained(Graph.Ticket.lift.carried(record.row.id))(programs.run(record, steps))

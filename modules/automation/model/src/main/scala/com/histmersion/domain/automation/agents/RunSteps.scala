@@ -29,12 +29,11 @@ final class RunSteps(
   import RunSteps.*
 
   def progress: ModelClient.Progress = new ModelClient.Progress:
-    def beat(): Unit =
-      if control.halt.isEmpty then control.beat(RunJobs.Stamp.now(clock))
+    def beat(): Unit = control.beat(RunJobs.Stamp.now(clock))
 
   def authority: RunToken.Authority = new RunToken.Authority:
     def admitted(reads: Set[AgentTool.Contribution.Read]): Either[Problems, Set[AgentTool.Contribution.Read]] =
-      leases.fenced(lease)(RunSteps.this.admitted).map(_ => reads)
+      leases.fenced(lease)(RunSteps.this.continuing).map(_ => reads)
 
   def code[A](name: Checkpoint.Name, codec: Codec[A])(body: Writes -> Either[Problems, A]): Either[Halt, A] =
     codeAt(sequence.getAndUpdate(Checkpoint.Seq.after), name, codec)(body)
@@ -81,7 +80,13 @@ final class RunSteps(
     }
 
   private def admitted: Either[Problems, Unit] =
-    control.admitted.flatMap(_ => runs.found(run.row.id)).flatMap { current =>
+    control.admitted.flatMap(_ => running)
+
+  private def continuing: Either[Problems, Unit] =
+    control.continuing.flatMap(_ => running)
+
+  private def running: Either[Problems, Unit] =
+    runs.found(run.row.id).flatMap { current =>
       Either.cond(current.state == RunState.Running, (), NonEmptyVector.one(StepJournal.Refused.NotRunning(run.row.id)))
     }
 
@@ -101,13 +106,13 @@ final class RunSteps(
       case None        =>
         val started = RunJobs.Stamp.now(clock)
         val writes = Writes(run.row.dry, lease, leases, SharedState(Vector.empty))
-        leases
-          .fenced(lease) {
+        runs
+          .publishing(lease, run.row.id) { _ =>
             for
               _ <- admitted
               attempt <- next(seq)
               value <- body(writes)
-              _ <- admitted
+              _ <- continuing
               _ <- journal.record(
                 lease,
                 record(
@@ -164,27 +169,29 @@ final class RunSteps(
       call(feedback).flatMap { observed =>
         val failure = observed.validation.left.toOption
         val output = observed.validation.fold(_ => Checkpoint.Output("null"), codec.write)
-        admitted.left.map(Halt.Fail(_)).flatMap { _ =>
-          journal
-            .record(
-              lease,
-              record(
-                seq,
-                name,
-                attempt,
-                StepAttempt.Kind.Model,
-                output,
-                state = if failure.isDefined then StepState.Failed else StepState.Done,
-                started = started,
-                error = failure.map(StepAttempt.Error.lift.carried(_)),
-                writes = None,
-                observed = Some(observed.details)
+        runs
+          .publishing(lease, run.row.id) { _ =>
+            continuing.flatMap { _ =>
+              journal.record(
+                lease,
+                record(
+                  seq,
+                  name,
+                  attempt,
+                  StepAttempt.Kind.Model,
+                  output,
+                  state = if failure.isDefined then StepState.Failed else StepState.Done,
+                  started = started,
+                  error = failure.map(StepAttempt.Error.lift.carried(_)),
+                  writes = None,
+                  observed = Some(observed.details)
+                )
               )
-            )
-            .left
-            .map(Halt.Fail(_))
-            .map(_ => (attempt, observed))
-        }
+            }
+          }
+          .left
+          .map(Halt.Fail(_))
+          .map(_ => (attempt, observed))
       }
     }
     result match
