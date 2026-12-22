@@ -184,6 +184,13 @@ object McpContractSuite:
     "archive_import: only next offers it" -> "A3 exposes public archive.org imports; lending-only items are refused",
     "ingest_doi: only next offers it" ->
       "A2 adds the legal-only identifier ingest; the frozen M2 excerpt contains no acquisition tools",
+    "ingest: only next offers it" ->
+      "W6a restores master's ingest of a corpus file or inline bytes, absent from this frozen M2 excerpt",
+    "rename_article: only next offers it" -> "R9 restores master's rename_label for an article through its operation",
+    "event_rename: only next offers it" -> "M6 restores master's rename_label for an event through its operation",
+    "place_rename: only next offers it" -> "M6 restores master's rename_label for a place through its operation",
+    "goal_rename: only next offers it" -> "M9 restores master's rename_label for a goal through its operation",
+    "lint_text: only next offers it" -> "S11 restores master's lint of unsaved text through its shared operation",
     "search: argument query only on master" -> "the REST query parameter's name, q, is the argument's",
     "search: argument q only on next" -> "the REST query parameter's name, q, is the argument's",
     "search: argument tags only on master" -> "the REST query parameter's name, tag (repeated), is the argument's",
