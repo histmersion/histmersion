@@ -20,10 +20,11 @@ import web.kernel.entitlement.{Allowed, Entitlements}
 import web.kernel.markup.Classes
 import web.kernel.request.{Fetcher, Loaded, Request}
 import web.kernel.route.HashState
+import web.layout.{MobileChrome, PageWidth, Sheet}
 import web.windows.{Px, UiState, WindowKey}
 
 import com.raquo.laminar.api.L.*
-import org.scalajs.dom.PointerEvent
+import org.scalajs.dom.{window, HTMLElement, PointerEvent}
 
 import scala.scalajs.js.URIUtils.encodeURIComponent
 
@@ -32,7 +33,8 @@ final class Sidebar(
     open: WindowKey => Unit,
     held: Entitlements,
     transport: Fetcher,
-    config: UiConfig
+    config: UiConfig,
+    width: Signal[PageWidth]
 ):
   import Sidebar.given
 
@@ -43,7 +45,10 @@ final class Sidebar(
 
   private def refine(change: Filter => Filter): Unit = hash.update(_.filtered(change))
 
-  private val width: Var[Option[Px]] = Var(None)
+  private val resized: Var[Option[Px]] = Var(None)
+  private val sheet: Signal[Sheet] = hash.current.map(_.sheet).distinct
+  private val grip: Var[Option[Sheet.Grip]] = Var(None)
+  private val pulling: Var[Option[Px]] = Var(None)
   private val gesture: Var[Option[Sidebar.Drag]] = Var(None)
   private val grouping: Var[Option[Grouping]] = Var(None)
   private val chosen: Var[Option[Citekey]] = Var(None)
@@ -53,9 +58,14 @@ final class Sidebar(
   def element: HtmlElement =
     asideTag(
       Classes.of(Class.ExploreSidebar),
+      Classes.bound(sheet.combineWith(pulling.signal).map((shown, live) => Sidebar.sheetClasses(shown, live))),
       inContext(element =>
-        width.signal --> (shown => shown.foreach(px => element.ref.writeProperty(s"--${Token.SidebarW.name}", px)))
+        Seq(
+          resized.signal --> (shown => shown.foreach(px => element.ref.writeProperty(s"--${Token.SidebarW.name}", px))),
+          pulling.signal --> (live => live.foreach(px => element.ref.writeProperty(s"--${Token.SheetLive.name}", px)))
+        )
       ),
+      handle,
       resizer,
       div(
         Classes.of(Class.Toolbar, Class.ResultsTabs),
@@ -76,6 +86,59 @@ final class Sidebar(
       onClick --> (_ => choose(each))
     )
 
+  private def handle: HtmlElement =
+    val dragged: Var[Boolean] = Var(false)
+    button(
+      typ := "button",
+      Classes.of(Class.SheetHandle),
+      aria.label <-- sheet.map(_.handleLabel),
+      title <-- sheet.map(_.handleLabel),
+      span(Classes.of(Class.SheetGrip)),
+      inContext { element =>
+        Seq(
+          onPointerDown --> { event =>
+            element.ref.setPointerCapture(event.pointerId)
+            dragged.set(false)
+            pulling.set(None)
+            grip.set(
+              MobileChrome
+                .token[Px](element.ref, Token.SheetDragLeast)
+                .map(least => Sheet.Grip(start = Sidebar.down(event), least = least))
+            )
+          },
+          onPointerMove --> { event =>
+            grip.now().filter(_.dragged(Sidebar.down(event))).foreach { _ =>
+              dragged.set(true)
+              pulling.set(
+                MobileChrome
+                  .token[Px](element.ref, Token.SheetPeek)
+                  .map(peek => Sheet.live(pointer = Sidebar.down(event), whole = Sidebar.tall(), peek = peek))
+              )
+            }
+          },
+          onPointerUp --> { event =>
+            val released =
+              Option.when(dragged.now())(Sheet.Share.above(pointer = Sidebar.down(event), whole = Sidebar.tall()))
+            grip.set(None)
+            pulling.set(None)
+            released.foreach(share => Sidebar.stops(element.ref).foreach(stops => settle(Some(share), stops)))
+          },
+          onPointerCancel --> { _ =>
+            grip.set(None)
+            pulling.set(None)
+            dragged.set(false)
+          },
+          onClick --> { _ =>
+            if dragged.now() then dragged.set(false)
+            else hash.update(_.sheeted(_.next))
+          }
+        )
+      }
+    )
+
+  private def settle(released: Option[Sheet.Share], stops: Sheet.Stops): Unit =
+    hash.update(_.sheeted(current => Sheet.settled(current, released, stops)))
+
   private def resizer: HtmlElement =
     div(
       Classes.of(Class.SidebarResize),
@@ -88,7 +151,9 @@ final class Sidebar(
             val shown = element.ref.parentElement.getBoundingClientRect().width
             gesture.set(Some(Sidebar.Drag(start = Sidebar.pointer(event), width = Px.of(shown))))
           },
-          onPointerMove --> (event => gesture.now().foreach(drag => width.set(Some(drag.to(Sidebar.pointer(event)))))),
+          onPointerMove --> (event =>
+            gesture.now().foreach(drag => resized.set(Some(drag.to(Sidebar.pointer(event)))))
+          ),
           onPointerUp --> (_ => gesture.set(None))
         )
       }
@@ -179,7 +244,10 @@ final class Sidebar(
           Classes.of(Class.Btn),
           aria.expanded <-- chosen.signal.map(_.contains(citekey)),
           "Details",
-          onClick --> (_ => chosen.update(current => if current.contains(citekey) then None else Some(citekey)))
+          onClick(_.sample(width)) --> { laidOut =>
+            chosen.update(current => if current.contains(citekey) then None else Some(citekey))
+            if laidOut.narrow then hash.update(_.sheeted(_.raised))
+          }
         ),
         button(typ := "button", Classes.of(Class.Btn), "Open", onClick --> (_ => open(WindowKey.Source(citekey))))
       )
@@ -398,6 +466,19 @@ object Sidebar:
     def to(pointer: Px): Px = (width + start - pointer).atLeast(Px.of(0))
 
   def pointer(event: PointerEvent): Px = Px.of(event.clientX)
+
+  def down(event: PointerEvent): Px = Px.of(event.clientY)
+
+  def tall(): Px = Px.of(window.innerHeight.toDouble)
+
+  def sheetClasses(shown: Sheet, live: Option[Px]): Seq[Class] =
+    shown.look +: live.map(_ => Class.IsDragging).toSeq
+
+  def stops(element: HTMLElement): Option[Sheet.Stops] =
+    MobileChrome
+      .token[Px](element, Token.SheetPeek)
+      .zip(MobileChrome.token[Px](element, Token.SheetFullGap))
+      .map((peek, gap) => Sheet.Stops.of(peek = peek, fullGap = gap, whole = tall()))
 
   given Paged.Keyed[Search.Hit, Citekey] = _.source.citekey
   given Paged.Keyed[Listing.Row, Slug] = _.slug

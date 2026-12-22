@@ -11,6 +11,7 @@ import web.activity.LogSelection
 import web.explore.{Filter, MapPrefsLawSuite, PointLayers}
 import web.explore.results.Sidebar
 import web.kernel.route.Hashed
+import web.layout.Sheet
 import web.library.LibraryPage
 import web.research.ListState
 
@@ -53,7 +54,9 @@ final class UiStateLawSuite extends FunSuite:
       done <- Gen.someOf(ListState.Kind.values.toVector)
       query <- Gen.alphaNumStr
       trace <- Gen.option(Gen.oneOf("a trace", "trace&source"))
+      sheet <- Gen.oneOf(Sheet.values.toVector)
     yield UiState.none
+      .sheeted(_ => sheet)
       .showing(keys.toVector)
       .choosing(tab)
       .filtered(filter =>
@@ -93,6 +96,16 @@ final class UiStateLawSuite extends FunSuite:
       edits.forall(shown => shown.lists == original.lists && shown.log == original.log) &&
       original.logging(LogSelection.none).logging(original.log) == original
     })
+
+  test("the results sheet reads back from the address, written only when it is not peeking"):
+    holds(Prop.forAll(state) { state =>
+      val written = hashed.entries(state)
+      hashed.state(Hashed.entries(Hashed.fragment(written))).sheet == state.sheet &&
+      written.exists(_.key == "sheet") == (state.sheet != Sheet.Peek) &&
+      state.sheeted(_.raised).filter == state.filter && state.sheeted(_.next).open == state.open
+    })
+    assertEquals(hashed.state(Hashed.entries("#sheet=tall")).sheet, Sheet.Peek)
+    assertEquals(hashed.state(Hashed.entries("#sheet=full")).sheet, Sheet.Full)
 
   test("Library and Explore edits preserve each other's state"):
     holds(Prop.forAll(state) { original =>

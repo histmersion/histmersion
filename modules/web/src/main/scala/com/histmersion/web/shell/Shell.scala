@@ -4,7 +4,7 @@ package web.shell
 import api.kernel.operation.Permission
 import api.kernel.problem.Error
 import api.kernel.style.Class
-import api.settings.instance.{Health, Info, InstanceOperations, Session}
+import api.settings.instance.{Health, Info, InstanceOperations, Session, UiConfig}
 import kernel.boundary.dom.DomValue
 import web.activity.Activity
 import web.activity.Activity.Tab as ActivityTab
@@ -16,6 +16,7 @@ import web.kernel.map.SystemMotion
 import web.kernel.markup.Classes
 import web.kernel.request.{Fetcher, Loaded, PageBuild, Request}
 import web.kernel.route.{HashState, Router}
+import web.layout.{MobileChrome, PageWidth}
 import web.library.LibraryPage
 import web.research.{ListState, Research}
 import web.settings.Preferences
@@ -36,14 +37,28 @@ final class Shell(
   private val version: Request[Unit, Info] =
     Request.bootstrap(InstanceOperations, InstanceOperations.Version, transport)
 
+  private val config: Request[Unit, UiConfig] =
+    Request.bootstrap(InstanceOperations, InstanceOperations.Config, transport)
+
+  private val screen: Var[PageWidth.Screen] = Var(PageWidth.Screen.measured())
+
+  private val width: Signal[PageWidth] =
+    config.state
+      .map(_.shown.map(PageWidth.Limits.of))
+      .combineWith(screen.signal)
+      .map((limits, measured) => PageWidth.of(measured, limits))
+      .distinct
+
+  private val chrome: MobileChrome = MobileChrome(width)
+
   private val sessionSeen: Var[Loaded[Session]] = Var(Loaded.Idle)
 
   private val gate: KeyGate = KeyGate(transport)
 
   private val desk: Desk = Desk(hash, windowContent)
 
-  private val exploreMap: ExplorePage = ExplorePage(hash, transport, motion, desk.open)
-  private val explore: Explore = Explore(hash, desk.open, transport, exploreMap)
+  private val exploreMap: ExplorePage = ExplorePage(hash, transport, motion, desk.open, chrome)
+  private val explore: Explore = Explore(hash, desk.open, transport, exploreMap, chrome, width)
 
   private val library: LibraryPage =
     LibraryPage(hash, desk.open, () => router.go(Route.Explore), transport, desk.retitle)
@@ -67,6 +82,8 @@ final class Shell(
   def element: HtmlElement =
     div(
       Classes.of(Class.Shell),
+      Classes.bound(width.map(_.classes)),
+      windowEvents(_.onResize) --> (_ => screen.set(PageWidth.Screen.measured())),
       session.state --> sessionSeen.writer,
       updated,
       bar,
@@ -82,6 +99,7 @@ final class Shell(
       onMountCallback(_ =>
         session.run(())
         version.run(())
+        config.run(())
       )
     )
 

@@ -5,8 +5,9 @@ import api.kernel.operation.Permission
 import api.kernel.style.Class
 import api.settings.instance.{InstanceOperations, UiConfig}
 import web.explore.results.Sidebar
-import web.explore.timeline.Timeline
+import web.explore.timeline.{Interval, Timeline}
 import web.kernel.entitlement.{Allowed, Entitlements}
+import web.layout.{Drawer, MobileChrome, PageWidth}
 import web.kernel.markup.Classes
 import web.kernel.request.{Fetcher, Loaded, Request}
 import web.kernel.route.HashState
@@ -14,7 +15,14 @@ import web.windows.{UiState, WindowKey}
 
 import com.raquo.laminar.api.L.*
 
-final class Explore(hash: HashState[UiState], open: WindowKey => Unit, transport: Fetcher, map: ExplorePage):
+final class Explore(
+    hash: HashState[UiState],
+    open: WindowKey => Unit,
+    transport: Fetcher,
+    map: ExplorePage,
+    chrome: MobileChrome,
+    width: Signal[PageWidth]
+):
   private val config: Request[Unit, UiConfig] =
     Request.bootstrap(InstanceOperations, InstanceOperations.Config, transport)
 
@@ -39,15 +47,26 @@ final class Explore(hash: HashState[UiState], open: WindowKey => Unit, transport
     )
 
   private def laidOut(held: Entitlements)(settings: UiConfig): HtmlElement =
+    val draft = SearchDraft(filter, refine, Delay.configured(settings.debounce.searchMs))
+    val limits = Interval.Limits.configured(settings.time)
     div(
       Classes.of(Class.ExploreGrid),
-      QueryBar(filter, refine, held, transport, settings).element,
+      draft.binders,
+      chrome.binders,
+      chrome.bar(
+        draft.field(Class.MbSearch),
+        filter.map(shown => Timeline.label(Timeline.shownIn(settings, limits)(shown))),
+        filter.map(_.chips.size)
+      ),
+      chrome.holding(Drawer.Filters, QueryBar(held, transport, settings, draft).element),
       map.element(Val(held)),
-      Sidebar(hash, open, held, transport, settings).element,
+      Sidebar(hash, open, held, transport, settings, width).element,
       held.allowed[Permission.LibraryRead].fold(emptyNode) { allowed =>
         given Allowed[Permission.LibraryRead] = allowed
         Timeline(filter, refine, transport, settings).element
-      }
+      },
+      chrome.scrim,
+      chrome.edges
     )
 
 object Explore:

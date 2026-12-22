@@ -5,7 +5,7 @@ import kernel.Newtype
 
 import io.github.iltotore.iron.constraint.any.Pure
 
-import scala.math.{max, min}
+import scala.math.{abs, max, min}
 
 type Px = Px.T
 
@@ -20,3 +20,5 @@ object Px extends Newtype[Double, Pure]:
     def atMost(ceiling: Px): Px = carry(min(unwrap(px), unwrap(ceiling)))
     def clamped(floor: Px, ceiling: Px): Px = px.atMost(ceiling).atLeast(floor)
     def <=(other: Px): Boolean = unwrap(px) <= unwrap(other)
+    def magnitude: Px = carry(abs(unwrap(px)))
+    def rightward: Boolean = unwrap(px) > 0
