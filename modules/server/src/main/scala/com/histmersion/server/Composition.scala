@@ -1390,7 +1390,12 @@ final class Composition(
               new RunGenerations.Programs:
                 def pipelines: Set[RunJobs.Pipeline] = agentRegistry.programs.map(_.pipeline).toSet
                 override def validate(request: RunService.Request): Either[Problems, Unit] =
-                  RunOptionsParser.read(request.params).map(_ => ())
+                  for
+                    _ <- RunOptionsParser.read(request.params)
+                    _ <- agentRegistry.programs
+                      .find(_.pipeline == request.pipeline)
+                      .fold[Either[Problems, Unit]](Right(()))(_.admitted(request))
+                  yield ()
                 override def version(pipeline: RunJobs.Pipeline): Option[RunJobs.Version] =
                   agentRegistry.programs.find(_.pipeline == pipeline).map(_.version)
                 def run(record: RunService.Record, steps: RunSteps)(using Hot.Pinned): Either[RunSteps.Halt, Unit] =

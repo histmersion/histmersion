@@ -3,6 +3,7 @@ package domain.automation.agents
 
 import domain.automation.models.{ModelRef, ToolLoop}
 import domain.kernel.creator.Creator
+import domain.kernel.problem.Problems
 import util.jobs.RunJobs
 
 import java.time.Duration
@@ -12,6 +13,9 @@ import scala.caps.SharedCapability
 trait RunProgram extends SharedCapability:
   def pipeline: RunJobs.Pipeline
   def version: RunJobs.Version
+  def admitted(request: RunService.Request): Either[Problems, Unit] =
+    val _ = request
+    Right(())
   def run(record: RunService.Record, steps: RunSteps, models: RunProgram.Models^)(using
       Creator
   ): Either[RunSteps.Halt, Unit]
