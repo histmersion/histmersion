@@ -128,3 +128,4 @@ has nothing left to govern. Year arithmetic in 0010 is sharpened by D5: historic
 | [0088](0088-retain-system-prompt-hashes-on-durable-attempts.md) | Retain system prompt hashes on durable attempts |
 | [0089](0089-align-run-pause-and-retry-continuation-with-master.md) | Align run pause and retry continuation with master |
 | [0090](0090-retain-complete-structured-step-errors.md) | Retain complete structured step errors |
+| [0091](0091-retain-rejected-model-answers.md) | Retain rejected model answers |

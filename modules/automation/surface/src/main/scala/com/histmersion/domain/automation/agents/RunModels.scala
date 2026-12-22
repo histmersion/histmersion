@@ -110,7 +110,8 @@ final class RunModels[C^](
                         )
                       )
                     )
-                  )
+                  ),
+                  rejectedOutput = Option.when(checked.isLeft)(result.answer.toOption.map(codec.write)).flatten
                 )
               }
           }
