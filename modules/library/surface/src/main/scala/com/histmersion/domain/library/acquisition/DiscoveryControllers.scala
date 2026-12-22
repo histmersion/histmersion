@@ -78,29 +78,7 @@ final class DiscoveryControllers(discovery: Discovery, mirror: Retraction.Mirror
   ): Either[Problems, Cited] =
     discovery
       .references(Work.Written.lift.carried(asked.id), mode(asked.apply), creator)
-      .map(found =>
-        Cited(
-          backend = found.backend match
-            case Deposited.Backend.Crossref => Discovered.Text("crossref")
-            case Deposited.Backend.Openalex => Discovered.Text("openalex")
-          ,
-          count = Discovered.Count.lift.carried(Count.of(found.references)),
-          doi = Some(Discovered.Doi.lift.carried(found.doi)),
-          edgesAdded = Discovered.Count.lift.carried(found.added),
-          references = found.references.map(resolved =>
-            Cited.Reference(
-              authors = resolved.reference.authors.map(Discovered.Text.lift.carried(_)),
-              citekey = resolved.citekey.map(Discovered.Citekey.lift.carried(_)),
-              doi = resolved.reference.doi.map(Discovered.Doi.lift.carried(_)),
-              raw = resolved.reference.raw.map(Discovered.Text.lift.carried(_)),
-              title = resolved.reference.title.map(Discovered.Text.lift.carried(_)),
-              year = resolved.reference.year.map(WireYear.lift.carried(_))
-            )
-          ),
-          resolved = Discovered.Count.lift.carried(Count.of(found.references.flatMap(_.citekey))),
-          target = Discovered.Text.lift.carried(found.asked)
-        )
-      )
+      .map(DiscoveryControllers.referenced)
 
   def followups(asked: Requested.Followups)(using
       Granted.LibraryWrite
@@ -183,6 +161,28 @@ final class DiscoveryControllers(discovery: Discovery, mirror: Retraction.Mirror
     mirror.update().map(mirrored)
 
 object DiscoveryControllers:
+  private[library] def referenced(found: Discovery.Referenced): Cited = Cited(
+    backend = found.backend match
+      case Deposited.Backend.Crossref => Discovered.Text("crossref")
+      case Deposited.Backend.Openalex => Discovered.Text("openalex")
+    ,
+    count = Discovered.Count.lift.carried(Count.of(found.references)),
+    doi = Some(Discovered.Doi.lift.carried(found.doi)),
+    edgesAdded = Discovered.Count.lift.carried(found.added),
+    references = found.references.map(resolved =>
+      Cited.Reference(
+        authors = resolved.reference.authors.map(Discovered.Text.lift.carried(_)),
+        citekey = resolved.citekey.map(Discovered.Citekey.lift.carried(_)),
+        doi = resolved.reference.doi.map(Discovered.Doi.lift.carried(_)),
+        raw = resolved.reference.raw.map(Discovered.Text.lift.carried(_)),
+        title = resolved.reference.title.map(Discovered.Text.lift.carried(_)),
+        year = resolved.reference.year.map(WireYear.lift.carried(_))
+      )
+    ),
+    resolved = Discovered.Count.lift.carried(Count.of(found.references.flatMap(_.citekey))),
+    target = Discovered.Text.lift.carried(found.asked)
+  )
+
   private[library] def assessed(found: Assessment): Assessed =
     Assessed(
       applied = found.applied.map(status),
