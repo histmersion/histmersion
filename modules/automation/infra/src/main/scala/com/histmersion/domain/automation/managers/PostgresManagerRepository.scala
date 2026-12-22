@@ -152,6 +152,21 @@ final class PostgresManagerRepository extends ManagerService.Repository:
     decoded(sql"${HintRow.selected} WHERE id = $id ORDER BY id".query[HintRow.Columns].rows)(HintRow.model)
       .map(_.headOption)
 
+  def hints(manager: Manager.Id, listed: Manager.Hint.Listed)(using ReadTx): Either[Problems, Vector[Manager.Hint]] =
+    val retired = listed match
+      case Manager.Hint.Listed.Live  => sql"retired_at IS NULL"
+      case Manager.Hint.Listed.Every => sql"TRUE"
+    decoded(
+      sql"""${HintRow.selected} WHERE manager_id = $manager AND $retired ORDER BY id""".query[HintRow.Columns].rows
+    )(HintRow.model)
+
+  def effected(id: Manager.Hint.Id, effect: Manager.Hint.Effect)(using
+      WriteTx
+  ): Either[Problems, Option[Manager.Hint]] =
+    val _ =
+      sql"UPDATE manager_hints SET effect = ${HintEffectDocument.written(effect)}::jsonb WHERE id = $id".update.written
+    hint(id)
+
   def retired(id: Manager.Hint.Id, at: Manager.Time)(using WriteTx): Either[Problems, Option[Manager.Hint]] =
     val _ = sql"UPDATE manager_hints SET retired_at = COALESCE(retired_at, $at) WHERE id = $id".update.written
     hint(id)

@@ -8,14 +8,18 @@ import domain.automation.verified.managers.{Backoff, ItemPhase}
 import domain.automation.workflows.ManagerKindDefinition
 import domain.kernel.creator.Creator
 import domain.kernel.entity.Id as EntityId
+import domain.kernel.problem.{Outcome, Problem, Problems}
 import kernel.Newtype
 import util.jobs.RunJobs
+import util.nonempty.NonEmptyVector
 
+import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
 
 import java.time.{Clock, Duration, Instant, LocalDate, ZoneOffset}
 import java.time.format.DateTimeParseException
 import java.time.temporal.ChronoUnit
+import java.util.Locale
 
 final case class Manager(
     id: Manager.Id,
@@ -151,21 +155,199 @@ object Manager:
     type Count = Count.T
     object Count extends Newtype[Int, Pure]:
       def counted(count: Count): BigInt = BigInt(unwrap(count))
+      private[Config] def read(raw: String): Option[Count] = raw.toIntOption.filter(_ >= 0).map(carry)
     type Minutes = Minutes.T
     object Minutes extends Newtype[Int, Pure]:
       def counted(minutes: Minutes): BigInt = BigInt(unwrap(minutes))
+      private[Config] def read(raw: String): Option[Minutes] = raw.toIntOption.filter(_ >= 0).map(carry)
     type Days = Days.T
-    object Days extends Newtype[Int, Pure]
+    object Days extends Newtype[Int, Pure]:
+      private[Config] def read(raw: String): Option[Days] = raw.toIntOption.filter(_ >= 0).map(carry)
     type Usd = Usd.T
-    object Usd extends Newtype[Double, Pure]
+    object Usd extends Newtype[Double, Pure]:
+      private[Config] def read(raw: String): Option[Usd] = raw.toDoubleOption.filter(_ >= 0).map(carry)
+      private[Config] def positive(usd: Usd): Boolean = unwrap(usd) > 0
     type Tag = Tag.T
-    object Tag extends Newtype[String, Pure]
+    object Tag extends Newtype[String, Pure]:
+      private[Config] def read(raw: String): Tag = carry(raw)
     type Flag = Flag.T
-    object Flag extends Newtype[Boolean, Pure]
+    object Flag extends Newtype[Boolean, Pure]:
+      private[Config] def read(raw: String): Option[Flag] = raw.toLowerCase(Locale.ROOT) match
+        case "true" | "on" | "yes"  => Some(carry(raw = true))
+        case "false" | "off" | "no" => Some(carry(raw = false))
+        case _                      => None
     type Sweep = Sweep.T
-    object Sweep extends Newtype[String, Pure]
+    object Sweep extends Newtype[String, Pure]:
+      private[Config] def read(raw: String): Option[Sweep] =
+        Option.when(raw == "acquisition" || raw == "currency")(carry(raw))
 
     final case class Override(role: AgentRole.Name, model: ModelRef.Wire) derives CanEqual
+
+    type Spec = Spec.T
+    object Spec extends Newtype[String, Pure]:
+      private[Config] def split(spec: Spec): Option[(String, String)] =
+        unwrap(spec).split("=", 2) match
+          case Array(key, value) => Some(key.trim -> value.trim)
+          case _                 => None
+      private[Config] def key(raw: String): ManagerKindDefinition.SettingKey =
+        ManagerKindDefinition.SettingKey.lift.carried(carry(raw))
+      private[Config] def text(raw: String): Spec = carry(raw)
+
+    enum Refused extends Problem derives CanEqual:
+      case Unreadable(spec: Spec)
+      case Unknown(key: ManagerKindDefinition.SettingKey, known: Vector[ManagerKindDefinition.SettingKey])
+      case Invalid(key: ManagerKindDefinition.SettingKey, spec: Spec)
+
+      def outcome: Outcome = Outcome.Usage
+
+    def specs(config: Config): Vector[Spec] =
+      def counted[A](name: String, value: Option[A])(using Newtype.Lift[A, Int, Pure]): Option[Spec] =
+        value.map(found => Spec.text(s"$name=${Ints.text(found)}"))
+      def priced(name: String, value: Option[Usd]): Option[Spec] =
+        value.map(found => Spec.text(s"$name=${Doubles.text(found)}"))
+      def flagged(name: String, value: Option[Flag]): Option[Spec] =
+        value.map(found => Spec.text(s"$name=${Flags.text(found)}"))
+      def listed[A](name: String, value: Option[Vector[A]])(using Newtype.Lift[A, String, Pure]): Option[Spec] =
+        value.map(found => Spec.text(s"$name=${found.map(Strings.text(_)).mkString(",")}"))
+      Vector(
+        counted("maxRuns", config.maxRuns),
+        counted("maxOpen", config.maxOpen),
+        counted("rounds", config.rounds),
+        counted("maxRunsPerArticle", config.maxRunsPerArticle),
+        counted("noProgressRuns", config.noProgressRuns),
+        counted("reopenLimit", config.reopenLimit),
+        counted("cooldownMinutes", config.cooldownMinutes),
+        counted("lowWater", config.lowWater),
+        counted("refillBatch", config.refillBatch),
+        counted("maxFailures", config.maxFailures),
+        priced("budgetUsd", config.budgetUsd),
+        listed("includeTags", config.includeTags),
+        config.includeGoal.map(goal => Spec.text(s"includeGoal=${Strings.text(goal)}")),
+        config.models.map(models =>
+          Spec.text(
+            s"models=${models.map(found => s"${Strings.text(found.role)}=${Strings.text(found.model)}").mkString(";")}"
+          )
+        ),
+        counted("staleAfterDays", config.staleAfterDays),
+        flagged("inferFilter", config.inferFilter),
+        counted("minSources", config.minSources),
+        counted("maxArticles", config.maxArticles),
+        listed("sweeps", config.sweeps),
+        flagged("autoIngest", config.autoIngest),
+        counted("autoIngestPerDay", config.autoIngestPerDay),
+        priced("dailyUsd", config.dailyUsd),
+        flagged("autoApprove", config.autoApprove),
+        counted("extendMinNew", config.extendMinNew)
+      ).flatten
+
+    private object Ints extends Newtype[Int, Pure]:
+      private[Config] def text[A](value: A)(using source: Newtype.Lift[A, Int, Pure]): String =
+        unwrap(lift.carried(value)).toString
+    private object Doubles extends Newtype[Double, Pure]:
+      private[Config] def text(value: Usd): String = unwrap(lift.carried(value)).toString
+    private object Flags extends Newtype[Boolean, Pure]:
+      private[Config] def text(value: Flag): String = unwrap(lift.carried(value)).toString
+    private object Strings extends Newtype[String, Pure]:
+      private[Config] def text[A](value: A)(using source: Newtype.Lift[A, String, Pure]): String =
+        unwrap(lift.carried(value))
+
+    def known: Vector[ManagerKindDefinition.SettingKey] = Vector(
+      "maxRuns",
+      "maxOpen",
+      "rounds",
+      "maxRunsPerArticle",
+      "noProgressRuns",
+      "reopenLimit",
+      "cooldownMinutes",
+      "lowWater",
+      "refillBatch",
+      "maxFailures",
+      "budgetUsd",
+      "includeTags",
+      "includeGoal",
+      "models",
+      "staleAfterDays",
+      "inferFilter",
+      "minSources",
+      "maxArticles",
+      "sweeps",
+      "autoIngest",
+      "autoIngestPerDay",
+      "dailyUsd",
+      "autoApprove",
+      "extendMinNew"
+    ).map(Spec.key)
+
+    def parsed(specs: Vector[Spec]): Either[Problems, Config] =
+      specs.foldLeft[Either[Problems, Config]](Right(empty)) { (before, spec) =>
+        before.flatMap { config =>
+          Spec.split(spec) match
+            case None             => Left(NonEmptyVector.one(Refused.Unreadable(spec)))
+            case Some((raw, put)) =>
+              val name = camel(raw)
+              val key = Spec.key(name)
+              setting(config, name = name, put = put)
+                .fold[Either[Problems, Config]](
+                  Left(
+                    NonEmptyVector.one(
+                      if known.contains(key) then Refused.Invalid(key, spec) else Refused.Unknown(key, known)
+                    )
+                  )
+                )(Right(_))
+        }
+      }
+
+    private def camel(raw: String): String =
+      val parts = raw.split("-").toVector.filter(_.nonEmpty)
+      (parts.take(1) ++ parts.drop(1).map(_.capitalize)).mkString
+
+    private def setting(config: Config, name: String, put: String): Option[Config] =
+      def words = put.split(",").toVector.map(_.trim).filter(_.nonEmpty)
+      name match
+        case "maxRuns"           => Count.read(put).map(n => config.modify(_.maxRuns).setTo(Some(n)))
+        case "maxOpen"           => Count.read(put).map(n => config.modify(_.maxOpen).setTo(Some(n)))
+        case "rounds"            => Count.read(put).map(n => config.modify(_.rounds).setTo(Some(n)))
+        case "maxRunsPerArticle" => Count.read(put).map(n => config.modify(_.maxRunsPerArticle).setTo(Some(n)))
+        case "noProgressRuns"    => Count.read(put).map(n => config.modify(_.noProgressRuns).setTo(Some(n)))
+        case "reopenLimit"       => Count.read(put).map(n => config.modify(_.reopenLimit).setTo(Some(n)))
+        case "cooldownMinutes"   => Minutes.read(put).map(n => config.modify(_.cooldownMinutes).setTo(Some(n)))
+        case "lowWater"          => Count.read(put).map(n => config.modify(_.lowWater).setTo(Some(n)))
+        case "refillBatch"       => Count.read(put).map(n => config.modify(_.refillBatch).setTo(Some(n)))
+        case "maxFailures"       => Count.read(put).map(n => config.modify(_.maxFailures).setTo(Some(n)))
+        case "staleAfterDays"    => Days.read(put).map(n => config.modify(_.staleAfterDays).setTo(Some(n)))
+        case "minSources"        => Count.read(put).map(n => config.modify(_.minSources).setTo(Some(n)))
+        case "maxArticles"       => Count.read(put).map(n => config.modify(_.maxArticles).setTo(Some(n)))
+        case "autoIngestPerDay"  => Count.read(put).map(n => config.modify(_.autoIngestPerDay).setTo(Some(n)))
+        case "extendMinNew"      => Count.read(put).map(n => config.modify(_.extendMinNew).setTo(Some(n)))
+        case "inferFilter"       => Flag.read(put).map(b => config.modify(_.inferFilter).setTo(Some(b)))
+        case "autoIngest"        => Flag.read(put).map(b => config.modify(_.autoIngest).setTo(Some(b)))
+        case "autoApprove"       => Flag.read(put).map(b => config.modify(_.autoApprove).setTo(Some(b)))
+        case "dailyUsd"          => Usd.read(put).map(d => config.modify(_.dailyUsd).setTo(Some(d)))
+        case "budgetUsd"         =>
+          Usd.read(put).filter(Usd.positive).map(d => config.modify(_.budgetUsd).setTo(Some(d)))
+        case "includeTags" => Some(config.modify(_.includeTags).setTo(Some(words.map(Tag.read))))
+        case "includeGoal" =>
+          Some(
+            config
+              .modify(_.includeGoal)
+              .setTo(Option(put).filter(_.nonEmpty).map(raw => Goal.Slug.lift.carried(Spec.text(raw))))
+          )
+        case "sweeps" =>
+          val sweeps = words.distinct.map(Sweep.read)
+          Option.when(sweeps.forall(_.isDefined))(config.modify(_.sweeps).setTo(Some(sweeps.flatten)))
+        case "models" =>
+          val overrides = put.split(";").toVector.map(_.trim).filter(_.nonEmpty).map { pair =>
+            pair.indexOf('=') match
+              case -1 => None
+              case at =>
+                val role = pair.substring(0, at).trim.toLowerCase(Locale.ROOT)
+                val model = pair.substring(at + 1).trim
+                Option.when(role.nonEmpty && model.nonEmpty)(
+                  Override(AgentRole.Name.written(role), ModelRef.Wire.lift.carried(Spec.text(model)))
+                )
+          }
+          Option.when(overrides.forall(_.isDefined))(config.modify(_.models).setTo(Some(overrides.flatten)))
+        case _ => None
 
     def empty: Config = Config(
       maxRuns = None,
@@ -192,6 +374,61 @@ object Manager:
       dailyUsd = None,
       autoApprove = None,
       extendMinNew = None
+    )
+
+    def keys(config: Config): Vector[ManagerKindDefinition.SettingKey] =
+      Vector(
+        ManagerKindDefinition.SettingKey("maxRuns") -> config.maxRuns.isDefined,
+        ManagerKindDefinition.SettingKey("maxOpen") -> config.maxOpen.isDefined,
+        ManagerKindDefinition.SettingKey("rounds") -> config.rounds.isDefined,
+        ManagerKindDefinition.SettingKey("maxRunsPerArticle") -> config.maxRunsPerArticle.isDefined,
+        ManagerKindDefinition.SettingKey("noProgressRuns") -> config.noProgressRuns.isDefined,
+        ManagerKindDefinition.SettingKey("reopenLimit") -> config.reopenLimit.isDefined,
+        ManagerKindDefinition.SettingKey("cooldownMinutes") -> config.cooldownMinutes.isDefined,
+        ManagerKindDefinition.SettingKey("lowWater") -> config.lowWater.isDefined,
+        ManagerKindDefinition.SettingKey("refillBatch") -> config.refillBatch.isDefined,
+        ManagerKindDefinition.SettingKey("maxFailures") -> config.maxFailures.isDefined,
+        ManagerKindDefinition.SettingKey("budgetUsd") -> config.budgetUsd.isDefined,
+        ManagerKindDefinition.SettingKey("includeTags") -> config.includeTags.isDefined,
+        ManagerKindDefinition.SettingKey("includeGoal") -> config.includeGoal.isDefined,
+        ManagerKindDefinition.SettingKey("models") -> config.models.isDefined,
+        ManagerKindDefinition.SettingKey("staleAfterDays") -> config.staleAfterDays.isDefined,
+        ManagerKindDefinition.SettingKey("inferFilter") -> config.inferFilter.isDefined,
+        ManagerKindDefinition.SettingKey("minSources") -> config.minSources.isDefined,
+        ManagerKindDefinition.SettingKey("maxArticles") -> config.maxArticles.isDefined,
+        ManagerKindDefinition.SettingKey("sweeps") -> config.sweeps.isDefined,
+        ManagerKindDefinition.SettingKey("autoIngest") -> config.autoIngest.isDefined,
+        ManagerKindDefinition.SettingKey("autoIngestPerDay") -> config.autoIngestPerDay.isDefined,
+        ManagerKindDefinition.SettingKey("dailyUsd") -> config.dailyUsd.isDefined,
+        ManagerKindDefinition.SettingKey("autoApprove") -> config.autoApprove.isDefined,
+        ManagerKindDefinition.SettingKey("extendMinNew") -> config.extendMinNew.isDefined
+      ).collect { case (key, true) => key }
+
+    def merged(base: Config, over: Config): Config = Config(
+      maxRuns = over.maxRuns.orElse(base.maxRuns),
+      maxOpen = over.maxOpen.orElse(base.maxOpen),
+      rounds = over.rounds.orElse(base.rounds),
+      maxRunsPerArticle = over.maxRunsPerArticle.orElse(base.maxRunsPerArticle),
+      noProgressRuns = over.noProgressRuns.orElse(base.noProgressRuns),
+      reopenLimit = over.reopenLimit.orElse(base.reopenLimit),
+      cooldownMinutes = over.cooldownMinutes.orElse(base.cooldownMinutes),
+      lowWater = over.lowWater.orElse(base.lowWater),
+      refillBatch = over.refillBatch.orElse(base.refillBatch),
+      maxFailures = over.maxFailures.orElse(base.maxFailures),
+      budgetUsd = over.budgetUsd.orElse(base.budgetUsd),
+      includeTags = over.includeTags.orElse(base.includeTags),
+      includeGoal = over.includeGoal.orElse(base.includeGoal),
+      models = over.models.orElse(base.models),
+      staleAfterDays = over.staleAfterDays.orElse(base.staleAfterDays),
+      inferFilter = over.inferFilter.orElse(base.inferFilter),
+      minSources = over.minSources.orElse(base.minSources),
+      maxArticles = over.maxArticles.orElse(base.maxArticles),
+      sweeps = over.sweeps.orElse(base.sweeps),
+      autoIngest = over.autoIngest.orElse(base.autoIngest),
+      autoIngestPerDay = over.autoIngestPerDay.orElse(base.autoIngestPerDay),
+      dailyUsd = over.dailyUsd.orElse(base.dailyUsd),
+      autoApprove = over.autoApprove.orElse(base.autoApprove),
+      extendMinNew = over.extendMinNew.orElse(base.extendMinNew)
     )
 
   final case class Retries(base: Config.Minutes, cap: Config.Minutes, maxFailures: Config.Count) derives CanEqual:
@@ -306,6 +543,11 @@ object Manager:
       private[managers] def rank(priority: Priority): Int = unwrap(priority)
       def none: Priority = Priority(0)
       def greater(one: Priority, other: Priority): Priority = if unwrap(one) >= unwrap(other) then one else other
+      def hinted: Priority = Priority(5)
+      def person: Priority = Priority(10)
+      def mostHinted: Priority = Priority(20)
+      private[automation] def within(priority: Priority, most: Priority): Boolean =
+        unwrap(priority).abs <= unwrap(most)
 
     type Attempts = Attempts.T
     object Attempts extends Newtype[Int, Pure]:
@@ -376,14 +618,17 @@ object Manager:
       type Until = Until.T
       object Until extends Newtype[String, Pure]:
         private[automation] def passed(until: Until, now: Time): Boolean =
+          instant(until).exists(at => Time.due(time = Time.stamped(at), now = now))
+
+        private[automation] def readable(until: Until): Boolean = instant(until).isDefined
+
+        private def instant(until: Until): Option[Instant] =
           val written = unwrap(until).trim
-          val instant =
-            try Some(Instant.parse(written))
-            catch
-              case _: DateTimeParseException =>
-                try Some(LocalDate.parse(written).atStartOfDay(ZoneOffset.UTC).toInstant)
-                catch case _: DateTimeParseException => None
-          instant.exists(at => Time.due(time = Time.stamped(at), now = now))
+          try Some(Instant.parse(written))
+          catch
+            case _: DateTimeParseException =>
+              try Some(LocalDate.parse(written).atStartOfDay(ZoneOffset.UTC).toInstant)
+              catch case _: DateTimeParseException => None
       type Source = Source.T
       object Source extends Newtype[String, Pure]
       type Reason = Reason.T
@@ -419,6 +664,9 @@ object Manager:
     enum Standing derives CanEqual:
       case Standing, Once
 
+    enum Listed derives CanEqual:
+      case Live, Every
+
     final case class Written(
         manager: Manager.Id,
         item: Option[Item.Id],
@@ -442,10 +690,31 @@ object Manager:
 
     object Effect:
       type Action = Action.T
-      object Action extends Newtype[String, Pure]
+      object Action extends Newtype[String, Pure]:
+        private[automation] def none(action: Action): Boolean =
+          val word = folded(action)
+          word.isEmpty || word == "none"
+        private[Effect] def folded(action: Action): String = unwrap(action).trim.toLowerCase(Locale.ROOT)
       type Target = Target.T
-      object Target extends Newtype[String, Pure]
+      object Target extends Newtype[String, Pure]:
+        def trimmed(target: Target): Option[Target] = Option(unwrap(target).trim).filter(_.nonEmpty).map(carry)
       type Tag = Tag.T
-      object Tag extends Newtype[String, Pure]
+      object Tag extends Newtype[String, Pure]:
+        private[automation] def same(one: Tag, other: Tag): Boolean =
+          unwrap(one).trim.equalsIgnoreCase(unwrap(other).trim)
       type Topic = Topic.T
-      object Topic extends Newtype[String, Pure]
+      object Topic extends Newtype[String, Pure]:
+        private[automation] def same(one: Topic, other: Topic): Boolean =
+          unwrap(one).trim.equalsIgnoreCase(unwrap(other).trim)
+
+      enum Verb(val action: Action) derives CanEqual:
+        case Prioritise extends Verb(Action("prioritise"))
+        case Hold extends Verb(Action("hold"))
+        case Skip extends Verb(Action("skip"))
+        case Config extends Verb(Action("config"))
+
+      object Verb:
+        def read(action: Action): Option[Verb] =
+          values.find(verb => Action.folded(verb.action) == Action.folded(action))
+        def person: Vector[Verb] = Vector(Prioritise, Hold, Skip)
+        def proposable: Vector[Verb] = Vector(Prioritise, Hold, Skip, Config)
