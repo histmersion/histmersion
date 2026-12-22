@@ -37,41 +37,23 @@ import sttp.client4.{basicRequest, DefaultSyncBackend, SyncBackend}
 import sttp.model.{Method, Uri}
 import sttp.tapir.server.netty.sync.NettySyncServer
 
-import java.time.{Clock, Duration, Instant, LocalDate}
-import java.util.{Random, UUID}
+import java.time.{Clock, Duration}
+import java.util.Random
 
 import scala.io.Source
-import scala.util.Try
 
-final class AcquireWorkflowReplaySuite extends FunSuite:
+final class AcquireWorkflowSuite extends FunSuite:
+  import AcquireWorkflowSuite.Verb
+
   private def resource(name: String): String =
     val source = Source.fromResource(name)
     try source.mkString
     finally source.close()
 
-  private def blocks: Map[String, String] =
-    OracleAnswer.blocks(resource("oracle/acquisition/acquire.txt")).map(block => block.name -> block.answer).toMap
   private def field(json: Json, name: String): Option[Json] = json.asObject.flatMap(_(name))
-
-  private def projected(json: Json): Json = json match
-    case Json.Str(value) if Try(Instant.parse(value)).isSuccess   => Json.fromString("TS")
-    case Json.Str(value) if Try(LocalDate.parse(value)).isSuccess => Json.fromString("DAY")
-    case Json.Str(value) if Try(UUID.fromString(value)).isSuccess => Json.fromString("UUID")
-    case Json.Arr(values)                                         => Json.Arr(values.map(projected))
-    case Json.Obj(fields)                                         =>
-      val check = fields("checkedAt").isDefined
-      Json.obj(fields.fields.filterNot(_._1 == "basemap").sortBy(_._1).map { (key, value) =>
-        key -> (if key == "reason" && check then Json.fromString("typed rationale")
-                else if key == "lastError" && !value.isNull then Json.fromString("unavailable")
-                else if key == "notes" then
-                  Json.Arr(
-                    value.asArray
-                      .getOrElse(Vector.empty)
-                      .map(_ => Json.fromString("unavailable index retains its watermark"))
-                  )
-                else projected(value))
-      }*)
-    case Json.Null | Json.Bool(_) | Json.Num(_) | Json.Str(_) => json
+  private def text(json: Json, name: String): Option[String] = field(json, name).flatMap(_.asString)
+  private def number(json: Json, name: String): Option[Int] = field(json, name).flatMap(_.asNumber).flatMap(_.toInt)
+  private def listed(json: Json, name: String): Vector[Json] = field(json, name).flatMap(_.asArray).toVector.flatten
 
   private def sent(client: SyncBackend, port: Int, method: String, path: String, body: String): (Int, String) =
     val response = basicRequest
@@ -81,21 +63,19 @@ final class AcquireWorkflowReplaySuite extends FunSuite:
       .send(client)
     response.code.code -> response.body.merge
 
-  private def compared(
+  private def answered(
       client: SyncBackend,
       port: Int,
-      name: String,
+      status: Int,
       method: String,
       path: String,
       body: String = ""
   ): Json =
-    val (status, text) = sent(client, port, method, path, body)
-    val expected = blocks.getOrElse(name, fail(name)).split("\njob:|\n  >", 2).headOption.getOrElse(fail(name))
-    assertEquals(status, expected.take(3).toInt, name)
-    val actual = readFromString[Json](text)
-    if status == 200 then assertEquals(projected(actual), projected(readFromString[Json](expected.drop(4))), name)
-    else assert(field(actual, "problems").flatMap(_.asArray).exists(_.nonEmpty), name)
-    actual
+    val (code, answer) = sent(client, port, method, path, body)
+    assertEquals(code, status, s"$method $path: $answer")
+    val parsed = readFromString[Json](answer)
+    if status != 200 then assert(listed(parsed, "problems").nonEmpty, answer)
+    parsed
 
   private def tool(client: SyncBackend, port: Int, name: String, arguments: String): String =
     val response = basicRequest
@@ -114,33 +94,7 @@ final class AcquireWorkflowReplaySuite extends FunSuite:
       .flatMap(field(_, "text").flatMap(_.asString))
       .mkString("\n")
 
-  private def markdown(text: String): String = text.replaceAll("\\d{4}-\\d{2}-\\d{2}", "DAY").trim
-
-  private def sweepMarkdown(text: String): String = markdown(text).linesIterator
-    .map { line =>
-      if line.startsWith("- **core") then "CORE unavailable note"
-      else if line.startsWith("- core query ") then "CORE unread watch retains its watermark"
-      else line
-    }
-    .mkString("\n")
-
-  private def queueMarkdown(text: String): String = markdown(text).linesIterator
-    .map(line => if line.startsWith("  - _checked ") then "  - _typed rationale_" else line)
-    .mkString("\n")
-
-  private def about(client: SyncBackend, port: Int, block: String, key: String): Unit =
-    val (status, body) = sent(client, port, "GET", "/api/about", "")
-    assertEquals(status, 200)
-    val actual = field(readFromString[Json](body), key).getOrElse(fail(key))
-    val expected = readFromString[Json](blocks(block).drop(4))
-    def dates(json: Json): Json = json match
-      case Json.Str(value)  => Json.fromString(value.replaceAll("\\d{4}-\\d{2}-\\d{2}T[0-9:.]+Z", "TS"))
-      case Json.Obj(fields) => Json.obj(fields.fields.map((name, value) => name -> dates(value))*)
-      case Json.Arr(values) => Json.Arr(values.map(dates))
-      case other            => other
-    assertEquals(dates(projected(actual)), dates(projected(expected)), block)
-
-  test("the acquire and candidate workflow replays the unchanged oracle on Postgres without live upstreams"):
+  test("acquire items are checked for legal copies and candidates are swept, paged and marked within the budgets"):
     TestDatabase.scratch("a4_workflow", collation = TestDatabase.Collation.Linguistic) { settings =>
       TestDatabase.opened(settings, Instance.Holder("a4-workflow-replay")) { database =>
         val _ = database.migrate().getOrElse(fail("migration"))
@@ -308,72 +262,52 @@ final class AcquireWorkflowReplaySuite extends FunSuite:
               .start()
           )
           val client = DefaultSyncBackend()
+          def word(verb: Verb): String = verb match
+            case Verb.Get    => "GET"
+            case Verb.Post   => "POST"
+            case Verb.Patch  => "PATCH"
+            case Verb.Delete => "DELETE"
+          def call(status: Int, verb: Verb, path: String)(body: String): Json =
+            answered(client, port = binding.port, status = status, method = word(verb), path = path, body = body)
+          def fetch(status: Int, verb: Verb, path: String): Json =
+            answered(client, port = binding.port, status = status, method = word(verb), path = path)
           try
-            Vector(
-              "acquire add (an open copy)" -> "Get 10.5555/zq.open2",
-              "acquire add (held already)" -> "Have we 10.5555/zq.open?",
-              "acquire add (no legal copy)" -> "Get 10.5555/zq.ref1",
-              "acquire add (no copy)" -> "Wanted: doi:10.5555/zq.closed",
-              "acquire add (to remove)" -> "Remove me (zq)",
-              "acquire add (to close by hand)" -> "A Zq atlas (buy)"
-            ).foreach { (name, text) =>
-              val topic = if name == "acquire add (no copy)" then ",\"topic\":\"zq\"" else ""
-              val _ = compared(
-                client,
-                binding.port,
-                name = name,
-                method = "POST",
-                path = "/api/queue/acquire",
-                body = s"""{"text":"$text"$topic}"""
-              )
-            }
-            val _ =
-              compared(
-                client,
-                binding.port,
-                name = "acquire add (blank)",
-                method = "POST",
-                path = "/api/queue/acquire",
-                body = """{"text":" "}"""
-              )
-            val _ = compared(
-              client,
-              binding.port,
-              name = "acquire done",
-              method = "PATCH",
-              path = "/api/queue/items/8",
-              body = """{"status":"done","reason":"bought"}"""
-            )
-            Vector("acquire rm", "acquire rm (again)").foreach(name =>
-              val _ = compared(client, binding.port, name = name, method = "DELETE", path = "/api/queue/items/7")
-            )
-            val _ = compared(client, binding.port, name = "acquire list", method = "GET", path = "/api/queue/acquire")
-            val _ = compared(
-              client,
-              binding.port,
-              name = "recheck --dry-run",
-              method = "POST",
-              path = "/api/queue/acquire/recheck",
-              body = """{"dryRun":true}"""
-            )
-            val _ = compared(
-              client,
-              binding.port,
-              name = "recheck --id (dry)",
-              method = "POST",
-              path = "/api/queue/acquire/recheck",
-              body = """{"dryRun":true,"id":6}"""
-            )
-            val _ = compared(
-              client,
-              binding.port,
-              name = "recheck",
-              method = "POST",
-              path = "/api/queue/acquire/recheck",
-              body = """{"all":true}"""
-            )
+            val added = Vector(
+              "Get 10.5555/zq.open2" -> None,
+              "Have we 10.5555/zq.open?" -> None,
+              "Get 10.5555/zq.ref1" -> None,
+              "Wanted: doi:10.5555/zq.closed" -> Some("zq"),
+              "Remove me (zq)" -> None,
+              "A Zq atlas (buy)" -> None
+            ).map { (asked, topic) =>
+              val topical = topic.fold("")(value => s""","topic":"$value"""")
+              val item = call(200, Verb.Post, "/api/queue/acquire")(s"""{"text":"$asked"$topical}""")
+              assertEquals(text(item, "status"), Some("open"))
+              assertEquals(text(item, "text"), Some(asked))
+              assertEquals(text(item, "topic"), topic)
+              asked -> number(item, "id").getOrElse(fail(asked))
+            }.toMap
+            assertEquals(added.values.toVector.sorted, Vector(3, 4, 5, 6, 7, 8))
+            val _ = call(400, Verb.Post, "/api/queue/acquire")("""{"text":" "}""")
+            val closed = call(200, Verb.Patch, "/api/queue/items/8")("""{"status":"done","reason":"bought"}""")
+            assertEquals(text(closed, "status"), Some("done"))
+            val _ = fetch(200, Verb.Delete, "/api/queue/items/7")
+            val _ = fetch(404, Verb.Delete, "/api/queue/items/7")
+            def open(listing: Json): Vector[Int] =
+              listed(listing, "items").filter(text(_, "status").contains("open")).flatMap(number(_, "id"))
+            def ids(listing: Json): Vector[Int] = listed(listing, "items").flatMap(number(_, "id"))
+            val before = fetch(200, Verb.Get, "/api/queue/acquire")
+            assertEquals(ids(before).sorted, Vector(1, 3, 4, 5, 6))
+            val dry = call(200, Verb.Post, "/api/queue/acquire/recheck")("""{"dryRun":true}""")
+            assertEquals((field(dry, "dryRun").flatMap(_.asBoolean), number(dry, "due")), (Some(true), Some(3)))
+            val one = call(200, Verb.Post, "/api/queue/acquire/recheck")("""{"dryRun":true,"id":6}""")
+            assertEquals(number(one, "due"), Some(1))
+            assertEquals(ids(fetch(200, Verb.Get, "/api/queue/acquire")), ids(before))
+            val all = call(200, Verb.Post, "/api/queue/acquire/recheck")("""{"all":true}""")
+            assertEquals((field(all, "dryRun").flatMap(_.asBoolean), number(all, "due")), (Some(false), Some(4)))
             val _ = composition.rechecking.drain().getOrElse(fail("recheck"))
             val rechecks = jobState.get().values.toVector.filter(_.kind == Job.Kind("acquire_recheck"))
+            assert(rechecks.nonEmpty)
             assert(rechecks.forall(job => Stage.same(one = job.stage, other = Stage.Done)), rechecks.toString)
             jobState
               .get()
@@ -384,116 +318,60 @@ final class AcquireWorkflowReplaySuite extends FunSuite:
                 val stored = composition.ingestQueue.process(job.id).getOrElse(fail("conversion"))
                 assert(Stage.same(one = stored.stage, other = Stage.Done), stored.toString)
               }
-            val _ = compared(
-              client,
-              binding.port,
-              name = "recheck again (nothing due)",
-              method = "POST",
-              path = "/api/queue/acquire/recheck",
-              body = """{"dryRun":true}"""
+            assertEquals(
+              number(call(200, Verb.Post, "/api/queue/acquire/recheck")("""{"dryRun":true}"""), "due"),
+              Some(0)
             )
-            val _ = compared(
-              client,
-              binding.port,
-              name = "acquire list --all (with the checks)",
-              method = "GET",
-              path = "/api/queue/acquire?all=true"
-            )
+            val checked = fetch(200, Verb.Get, "/api/queue/acquire?all=true")
+            val outcomes =
+              listed(checked, "checks").flatMap(check => number(check, "item").zip(text(check, "outcome"))).toMap
+            assertEquals(outcomes.get(added("Get 10.5555/zq.open2")), Some("fetched"))
+            assertEquals(outcomes.get(added("Have we 10.5555/zq.open?")), Some("closed"))
+            assertEquals(outcomes.get(added("Get 10.5555/zq.ref1")), Some("no-copy"))
+            assertEquals(outcomes.get(added("Wanted: doi:10.5555/zq.closed")), Some("no-copy"))
+            assertEquals(open(checked).sorted, Vector(1, 5, 6))
+            assert(!ids(checked).contains(7), "a removed item stays removed")
             val (exportStatus, exported) = sent(client, binding.port, "GET", "/api/queue/acquire/export", "")
             assertEquals(exportStatus, 200)
-            assertEquals(exported.trim, blocks("acquire export").drop(4).trim)
-            about(client, binding.port, block = "about: the re-check", key = "acquireRecheck")
+            assert(exported.contains("Find the Zq ledger (no DOI)"), exported)
+            val about = fetch(200, Verb.Get, "/api/about")
+            assert(field(about, "acquireRecheck").nonEmpty, "the About page reports the re-check")
+            assert(field(about, "upstreams").nonEmpty, "the About page reports the upstream quotas")
+            val queued = tool(client, binding.port, name = "acquire_list", arguments = """{"all":true}""")
+            assert(queued.contains("Wanted: doi:10.5555/zq.closed"), queued)
+            def candidateIds(listing: Json): Vector[Int] = listed(listing, "candidates").flatMap(number(_, "id"))
+            assertEquals(candidateIds(fetch(200, Verb.Get, "/api/acquire/candidates?goal=zqa-goal")), Vector.empty)
+            val dryRun =
+              call(200, Verb.Post, "/api/acquire/candidates/sweep")("""{"goal":"zqa-goal","dryRun":true}""")
             assertEquals(
-              queueMarkdown(tool(client, binding.port, name = "acquire_list", arguments = """{"all":true}""")),
-              queueMarkdown(blocks("mcp queue acquire"))
-            )
-            val _ =
-              compared(
-                client,
-                binding.port,
-                name = "candidates (none yet)",
-                method = "GET",
-                path = "/api/acquire/candidates?goal=zqa-goal"
-              )
-            val _ = compared(
-              client,
-              binding.port,
-              name = "sweep --dry-run",
-              method = "POST",
-              path = "/api/acquire/candidates/sweep",
-              body = """{"goal":"zqa-goal","dryRun":true}"""
+              (number(dryRun, "found"), number(dryRun, "added"), field(dryRun, "dryRun").flatMap(_.asBoolean)),
+              (Some(8), Some(3), Some(true))
             )
             assertEquals(candidates.dois(Worklist.Goal("zqa-goal")), Right(Set.empty))
-            val _ = compared(
-              client,
-              binding.port,
-              name = "sweep",
-              method = "POST",
-              path = "/api/acquire/candidates/sweep",
-              body = """{"goal":"zqa-goal"}"""
+            val swept = call(200, Verb.Post, "/api/acquire/candidates/sweep")("""{"goal":"zqa-goal"}""")
+            assertEquals(
+              (number(swept, "found"), number(swept, "added"), number(swept, "unseen")),
+              (Some(8), Some(3), Some(3))
             )
-            val _ = compared(
-              client,
-              binding.port,
-              name = "sweep (no such goal)",
-              method = "POST",
-              path = "/api/acquire/candidates/sweep",
-              body = """{"goal":"zqa-absent"}"""
+            assertEquals(
+              field(swept, "skipped").flatMap(field(_, "in the corpus or queued")).flatMap(_.asNumber).flatMap(_.toInt),
+              Some(4)
             )
-            val _ = compared(
-              client,
-              binding.port,
-              name = "candidates",
-              method = "GET",
-              path = "/api/acquire/candidates?goal=zqa-goal"
+            val _ = call(404, Verb.Post, "/api/acquire/candidates/sweep")("""{"goal":"zqa-absent"}""")
+            val stored = fetch(200, Verb.Get, "/api/acquire/candidates?goal=zqa-goal")
+            assertEquals(candidateIds(stored).size, 3)
+            assert(listed(stored, "candidates").forall(text(_, "state").contains("new")))
+            assertEquals(
+              candidateIds(fetch(200, Verb.Get, "/api/acquire/candidates?goal=zqa-goal&limit=1&offset=1")),
+              candidateIds(stored).slice(1, 2)
             )
-            val _ = compared(
-              client,
-              binding.port,
-              name = "candidates --limit 1 --offset 1",
-              method = "GET",
-              path = "/api/acquire/candidates?goal=zqa-goal&limit=1&offset=1"
-            )
-            val _ = compared(
-              client,
-              binding.port,
-              name = "mark seen",
-              method = "POST",
-              path = "/api/acquire/candidates/mark",
-              body = """{"ids":[1],"state":"seen"}"""
-            )
-            val _ = compared(
-              client,
-              binding.port,
-              name = "mark (bad state)",
-              method = "POST",
-              path = "/api/acquire/candidates/mark",
-              body = """{"ids":[1],"state":"wrong"}"""
-            )
-            val _ = compared(
-              client,
-              binding.port,
-              name = "candidates --state seen",
-              method = "GET",
-              path = "/api/acquire/candidates?state=seen"
-            )
-            val _ =
-              compared(
-                client,
-                binding.port,
-                name = "candidates --state wrong",
-                method = "GET",
-                path = "/api/acquire/candidates?state=wrong"
-              )
-            val _ = compared(
-              client,
-              binding.port,
-              name = "sweep again (CORE's budget spent)",
-              method = "POST",
-              path = "/api/acquire/candidates/sweep",
-              body = """{"goal":"zqa-goal"}"""
-            )
-            about(client, binding.port, block = "about: the upstream quotas", key = "upstreams")
+            val marked = call(200, Verb.Post, "/api/acquire/candidates/mark")("""{"ids":[1],"state":"seen"}""")
+            assertEquals((text(marked, "state"), number(marked, "updated")), (Some("seen"), Some(1)))
+            val _ = call(400, Verb.Post, "/api/acquire/candidates/mark")("""{"ids":[1],"state":"wrong"}""")
+            assertEquals(candidateIds(fetch(200, Verb.Get, "/api/acquire/candidates?state=seen")), Vector(1))
+            val _ = fetch(400, Verb.Get, "/api/acquire/candidates?state=wrong")
+            val again = call(200, Verb.Post, "/api/acquire/candidates/sweep")("""{"goal":"zqa-goal"}""")
+            assertEquals((number(again, "added"), number(again, "again")), (Some(0), Some(3)))
             val watches = candidates.watches(Worklist.Goal("zqa-goal")).getOrElse(fail("watches"))
             assertEquals(watches.size, 6)
             assert(watches.filterNot(_.key.index == Candidate.Index("core")).forall(_.watermark.isDefined))
@@ -504,40 +382,34 @@ final class AcquireWorkflowReplaySuite extends FunSuite:
             )
             assertEquals(fixture.unauthorised.get(), 0)
             assertEquals(fixture.requests.get().count(_.contains("api.core.ac.uk")), 0)
-            assertEquals(
-              markdown(tool(client, binding.port, name = "candidates", arguments = """{"goal":"zqa-goal"}""")),
-              blocks("mcp candidates").trim
+            val listedByTool = tool(client, binding.port, name = "candidates", arguments = """{"goal":"zqa-goal"}""")
+            assert(listedByTool.contains("10.5555/zq.fresh2"), listedByTool)
+            assert(!listedByTool.contains("10.5555/zq.fresh1"), "a seen candidate is not new: " + listedByTool)
+            val sweptByTool = tool(
+              client,
+              binding.port,
+              name = "candidates_sweep",
+              arguments = """{"body":{"goal":"zqa-goal","dryRun":true}}"""
             )
-            assertEquals(
-              sweepMarkdown(
-                tool(
-                  client,
-                  binding.port,
-                  name = "candidates_sweep",
-                  arguments = """{"body":{"goal":"zqa-goal","dryRun":true}}"""
-                )
-              ),
-              sweepMarkdown(
-                blocks("mcp candidates sweep dry").split("\n  >", 2).headOption.getOrElse(fail("sweep Markdown"))
-              )
+            assert(sweptByTool.contains("zqa-goal"), sweptByTool)
+            val dismissed = tool(
+              client,
+              binding.port,
+              name = "candidates_mark",
+              arguments = """{"body":{"ids":[3],"state":"dismissed"}}"""
             )
-            assertEquals(
-              tool(
-                client,
-                binding.port,
-                name = "candidates_mark",
-                arguments = """{"body":{"ids":[3],"state":"dismissed"}}"""
-              ),
-              blocks("mcp candidates mark").trim
-            )
+            assert(dismissed.contains("1"), dismissed)
+            assertEquals(candidateIds(fetch(200, Verb.Get, "/api/acquire/candidates?state=dismissed")), Vector(3))
             val why = tool(client, binding.port, name = "acquire_why", arguments = """{"id":6}""")
-            assertEquals(
-              tool(client, binding.port, name = "candidates_sweep", arguments = """{"body":{}}"""),
-              blocks("mcp candidates sweep (no goal)").trim.stripPrefix("_").stripSuffix("_")
-            )
-            assert(why.contains("Acquisition #6"))
-            assert(why.contains("no copy"))
+            assert(why.contains("Acquisition #6"), why)
+            assert(why.contains("no copy"), why)
+            val refused = tool(client, binding.port, name = "candidates_sweep", arguments = """{"body":{}}""")
+            assert(refused.contains("goal"), refused)
           finally client.close()
         }
       }
     }
+
+object AcquireWorkflowSuite:
+  enum Verb derives CanEqual:
+    case Get, Post, Patch, Delete

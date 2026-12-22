@@ -24,7 +24,7 @@ Mean and worst wall time per suite over the last 150 pre-push logs (`.claude/not
 | MediaCoverReplaySuite | 9.7 | 48.4 | 2 | **retired** (§2.4) |
 | ResearchBundleReplaySuite | 9.7 | 16.7 | 1 | |
 | MediaContributionSuite | 9.7 | 617.2 | 4 | **retired** (§2.8) |
-| AcquireWorkflowReplaySuite | 9.3 | 36.2 | 1 | |
+| AcquireWorkflowReplaySuite | 9.3 | 36.2 | 1 | **converted** to `AcquireWorkflowSuite` (§2.13) |
 | MediaOracleWriteSuite | 7.4 | 47.2 | 1 | **retired** (§2.4) |
 | DataReplaySuite | 7.4 | 32.0 | 4 | |
 | ResearchApplyReplaySuite | 7.3 | 49.8 | 1 | |
@@ -517,6 +517,33 @@ handler layer by `LibraryHandlersSuite`. The bookkeeping cases went with the pla
 
 Time: mean 10.0 s (worst 43.0 s) → about 3 s for the two load cases.
 
+### 2.13 The acquisition workflow — `AcquireWorkflowReplaySuite` (converted, now `AcquireWorkflowSuite`)
+
+What it did: on Postgres with recorded upstreams (no live network), drove the acquire list (add, a blank add, done,
+remove twice, list, export), the legal-copy re-check (dry run, one item, all, nothing due afterwards, the list with
+its checks), the candidate sweep of a goal (none yet, dry run, sweep, an absent goal, paging, marking, a bad state,
+CORE's spent budget) and the MCP tools, and compared every answer with master's `acquire.txt`.
+
+The scenario is the capability, so the suite keeps it and asserts what each step does instead of master's text: the
+six adds are open with their texts and topic and a blank one is refused; a closed item is done, a removed one is gone
+and a second removal is 404; the dry re-check finds 3 due and one item 1, changing nothing; the full re-check queues 4,
+its jobs finish and the conversions it queued are stored; afterwards nothing is due; the open copy is fetched, the
+held one closed, the two without a legal copy stay open with a no-copy check; the export carries the hand-written
+item; About reports the re-check and the quotas; the dry sweep finds 8 and would add 3 without storing; the sweep adds
+3, skipping the 4 already held or queued; an absent goal is 404; candidates page by id, mark and filter by state, a bad
+state is refused; the next sweep finds the same 3 again and adds none; CORE's watch keeps no watermark and records its
+error, no CORE request was made and no unauthorised one; the MCP tools list only new candidates, sweep, mark, explain
+an item and refuse a sweep without a goal.
+
+| # | mutation | caught by |
+|---|---|---|
+| 46 | the sweep keeps candidates already held or queued (`Sweeping.Found.fresh`) | `AcquireWorkflowSuite` |
+| 47 | a re-check that finds the item in the corpus leaves it open (`Rechecking`) | `AcquireWorkflowSuite` |
+
+`oracle/acquisition/acquire.txt` stays for `AcquireOracleReplaySuite`.
+
+Time: unchanged (one case, about 5 s on Postgres; mean 9.3 s, worst 36.2 s, before).
+
 ## 3. Inventory
 
 `rewrite/m12/oracle-inventory.tsv` is regenerated with `python3 tools/refactor/OracleRetirement.py --write` in each
@@ -566,6 +593,7 @@ contract tests; this table is the list M12 reads.
 | BundleImportReplaySuite (answer comparisons) | import master's existing bundles once, without losing a row | MasterArchiveImportSuite (§2.9) |
 | CatalogueOracleSuite | places, periods, events, evidence, passages, histogram and map reads and tools; the hand-curated catalogue writes; the gazetteer | §2.11 |
 | LibraryOracleSuite (read answers) | a source's contents, slice, passages, citekeys, aliases; neighbors, graph, contradictions | SourceServiceContract; CitationServiceContract; LibraryHandlersSuite; master's dumps still load (MasterLibraryLoadSuite) |
+| AcquireWorkflowReplaySuite | the acquire list, the legal-copy re-check, the goal's candidate sweep within the upstream budgets, their MCP tools | AcquireWorkflowSuite (§2.13); CandidateServiceContract; UpstreamQuotaServiceContract; RecheckManagementSuite |
 | PR #682's S8 import replays (not merged) | import each owner's master archives whole and since, repeat-safe | MasterArchiveImportSuite (§2.10); CarriedSourceContractSuite; ImportCompositionSuite; PlanMergeSuite |
 | ResearchOracleReplaySuite, ServedToolReplaySuite | every research article capability (list, read, coverage, write, patch, versions, rename/delete, review, drafts, lint/repair, note export/import, pages) | the table in §2.6 |
 
