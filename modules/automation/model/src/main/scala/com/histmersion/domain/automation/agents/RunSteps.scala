@@ -357,27 +357,34 @@ final class RunSteps(
         runs
           .publishing(lease, run.row.id) { _ =>
             continuing.flatMap { _ =>
-              journal.record(
-                lease,
-                record(
-                  seq,
-                  name,
-                  attempt,
-                  StepAttempt.Kind.Model,
-                  output,
-                  state = if failure.isDefined then StepState.Failed else StepState.Done,
-                  started = started,
-                  error = failure.map(StepAttempt.Error.lift.carried(_)),
-                  writes = None,
-                  observed = Some(observed.details),
-                  errorEntries = observed.halt.flatMap {
-                    case Halt.Pause(problems) => Some(errors.entries(problems))
-                    case Halt.Fail(problems)  => Some(errors.entries(problems))
-                    case Halt.Cancel          => None
-                    case Halt.Wait(_)         => None
-                  }
+              val warnings = observed.validation.toOption.toVector.flatMap(codec.warnings)
+              warnings
+                .foldLeft[Either[Problems, Unit]](Right(()))((before, warning) =>
+                  before.flatMap(_ => observations.warning(warning))
                 )
-              )
+                .flatMap(_ =>
+                  journal.record(
+                    lease,
+                    record(
+                      seq,
+                      name,
+                      attempt,
+                      StepAttempt.Kind.Model,
+                      output,
+                      state = if failure.isDefined then StepState.Failed else StepState.Done,
+                      started = started,
+                      error = failure.map(StepAttempt.Error.lift.carried(_)),
+                      writes = None,
+                      observed = Some(observed.details),
+                      errorEntries = observed.halt.flatMap {
+                        case Halt.Pause(problems) => Some(errors.entries(problems))
+                        case Halt.Fail(problems)  => Some(errors.entries(problems))
+                        case Halt.Cancel          => None
+                        case Halt.Wait(_)         => None
+                      }
+                    )
+                  )
+                )
             }
           }
           .left
@@ -447,6 +454,9 @@ object RunSteps:
   trait Codec[A]:
     def read(output: Checkpoint.Output): Either[Feedback, A]
     def write(value: A): Checkpoint.Output
+    def warnings(value: A): Vector[RunJobs.Warning] =
+      val _ = value
+      Vector.empty
 
   trait Branch[A]:
     def at(seq: Checkpoint.Seq): Either[Halt, A]
