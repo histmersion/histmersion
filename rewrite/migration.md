@@ -21,6 +21,18 @@ does not change, and with the old app installed beside it so that rollback is sw
 
 ## 2. Schema strategy: adopt, do not convert
 
+**Owner decisions of 2026-12-22, which supersede the rules below where they conflict:**
+
+- **Rollback is a backup restore, not a binary switch.** The cut-over release may carry new migrations (V118+:
+  goal status history, personal preferences, cleaner tables), each rehearsed on a restored copy with its data check.
+  Going back means restoring the verified pre-cut-over backup into the old app and losing what was written after
+  the cut-over. The schema no longer has to stay readable by the old app, and V117's rollback step goes.
+- **Bundles: import master's, write our own.** The new app imports the owner's existing bundles and backups made by
+  the current app once; what it writes is its own format (geometry need not be EWKB, hashes need not match master's,
+  the stamp need not stay 116). Bundles no longer travel from the new app back to the old one.
+- **Parity is functional** (`roadmap.md`, "What parity means"): capabilities, no data loss, research in flight
+  continues; not identical answers or interface shapes.
+
 - The new app's migration chain begins with **byte-identical copies** of the current files V109–V116 (SHA-256 pinned
   in the enforcement plugin, `design/persistence.md` §1). Flyway on the live database therefore sees its own history.
 - The live database is at **V113**; master carries V115 and V116. **Before the cut-over the current app is deployed
