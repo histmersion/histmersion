@@ -33,7 +33,10 @@ final class RunPrograms[C^, P^](
       .fold(request.specification)(definition => definition.target.specification(request.target, request.specification))
 
   override def validate(request: RunService.Request): Either[Problems, Unit] =
-    options.fold[Either[Problems, Unit]](Right(()))(_.read(request.params).map(_ => ()))
+    for
+      _ <- options.fold[Either[Problems, Unit]](Right(()))(_.read(request.params).map(_ => ()))
+      _ <- programs.find(_.pipeline == request.pipeline).fold[Either[Problems, Unit]](Right(()))(_.admitted(request))
+    yield ()
   override def version(pipeline: RunJobs.Pipeline): Option[RunJobs.Version] =
     programs.find(_.pipeline == pipeline).map(_.version)
 
