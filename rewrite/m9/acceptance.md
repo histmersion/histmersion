@@ -28,7 +28,7 @@ Required CI means the checks required on `next`, not a successful documentation 
 | **S7** | Runs, steps and leases | local implementation and direct contracts on `m9-s7`/`m9-s7b` (§14–§14.43); separation checking stays enabled, all 632 final regression cases and the fresh lifecycle proof pass. Durable production brackets, process-stop, supervision/generation/reload/restore, run surfaces, quota route, canonical retries and five causal engine projections are exercised. Acceptance still needs restored-density admission/progress measurements and native/required CI on this head; existing S9-owned whole-pipeline replay credit remains unchanged | Q3/Q5; lifecycle proof, durable replay/dry-run/restore/watchdog/concurrent lease contracts; S5's native smoke: a native server runs one scripted command-line step through the run operation (§12.2); the Codex home's retention pass moves off the step's thread into a supervised background job, so a step's answer is not delayed by the vacuum |
 | **S8** | Approvals | partly met (§15.1): atomic service/twins, owner effects, shared REST/MCP/CLI controller, durable run recovery/cancellation and person-run automatic policy; unattended activation remains disabled | Q7; one claim/effect, blocking decision persistence, crash/race/rollback and lifecycle proof; whole-run parity and restored-density budgets remain unproved |
 | **S9** | Library workflows and goal planning | notYet; tested prerequisites in §16; stored derivation uses the existing area scope (§16.8) | Actual source/acquisition/goal writes, verified quotes, dry runs and plan effects |
-| **S10** | Research workflows | notYet | All review/compile/filter/proposal cases, M5 fixer validation and owner rows |
+| **S10** | Research workflows | notYet; infer-filter v1 built with two-twin workflow contracts (§17); review-article, compile-article, propose-articles and objectives remain | All review/compile/filter/proposal cases, M5 fixer validation and owner rows; per the owner's 2026-12-22 bar, functional/law tests and two-twin contracts plus a resumed master-shaped review |
 | **S11** | Managers, hints, holds, retries and cron | notYet | Four contributed kinds; once-only dispatch/evaluation, holds/backoff/cron and proofs |
 | **S12** | Scheduler and focus | notYet | Non-blocking tick, pure dry pass, all capacity/ordering/why/focus/stall cases and budgets |
 | **S13** | Autopilot, drain and housework | notYet | Manual defaults, caps/digest/depth/ingest/recheck/restart, worker quiescence and proofs |
@@ -4137,3 +4137,63 @@ are unchanged. The remaining original engine/chain/quota/refresh/plugin, goal-pl
 families still need complete causal owner-row/file, identity and cross-reading evidence. Upfront owner target
 and model admission, and the exact personal-plan cooling warning, also remain outstanding. No snapshot
 replacement, relaxed comparison or enforcement change has been made.
+## 17. S10: research workflows, first part (branch `m9-s10`, 2026-12-22)
+
+Owner decision relayed by the coordinator on 2026-12-22: the cut-over bar is functional parity, not identical
+answers. S10 proves behaviour with functional and law tests and two-twin contracts; block-for-block replay of master's
+recorded runs is not required. Required instead: existing review ledgers, checkpoints and in-progress reviews in live
+data load and continue on next. Frozen answers are unchanged.
+
+### 17.1 Subject proposals are written through the owned codec port (shared interface)
+
+`ApprovalService.Proposals.subject` writes an `article-filter`, `article-plan`, `article-publish` or `hint-effect`
+payload through the retained `AdditionalProposal` shapes (Chimney into the stored records; an issue's agents actor is
+kept as master's `plan-quota` cause). Its own commit, named for the interface, so S9 rebases over it.
+`ProposalWritingSuite` passes 5 (a new case: filter and plan round-trip byte for byte, the plan's dropped reasons keep
+their actor).
+
+### 17.2 infer-filter v1
+
+Research-model `domain.research.workflows`: `FilterInference` (the pure checks: an answer must select by query, topics
+or tags and give a rationale; the filter's total lies within the configured least/most and it returns the configured
+share of the article's cited sources; a failing answer goes back with every reason on every round but the last, where
+nothing is proposed; limits bounded as master's) and `InferFilter` (the program: load · propose · record · close, or
+load · close when the article records a filter already). Research-surface `FilterInferrer` (the checked model step over
+the canonical `filter-inferrer` definition; the corpus is measured inside validation through the owner's reach port)
+and `UnfilteredArticles` (the owner: the article and the sources it cites outside its Not used section through
+`CritiqueService.cited`, corpus vocabulary, reach through `Coverage.selecting`/`SearchService`, the `article-filter`
+proposal through `ApprovalService.propose` with the configured decision policy and the approval settlement, the UTC
+worklog line through `QueueService`). The record step runs under the answering model's creator. Research-infra
+`stored.WorkflowCheckpoints` holds its checkpoint rows; research-wire `FilterAnswer` its answer schema; research-config
+`InferFilterConfig` its settings (`agents.infer-filter.*`; two new keys replace master's constants, migration §6).
+`FilterEffect` now refuses (`FilterEffect.Refused.Recorded`, conflict) an approval whose article meanwhile records a
+filter, as master's `applyProposal` did; the approval fails and the person's filter stays. Serving loads the settings
+and Composition registers the definition and program in `AgentRegistry`.
+
+| suite | cases |
+|---|---:|
+| research-model `FilterInferenceSuite` | 5 |
+| research-config `InferFilterConfigSuite` | 2 |
+| research-infra `WorkflowCheckpointsSuite` | 2 |
+| server `InMemoryResearchWorkflowSuite` / `PostgresResearchWorkflowSuite` (real engine, both twins) | 5 + 5 |
+| server `InMemoryApprovalEffectsSuite` / `PostgresApprovalEffectsSuite` (regression) | 9 + 9 |
+
+The workflow contract covers: a refused answer retried with the measured reasons and the checked filter proposed as an
+open approval the run does not wait for, approving it records the filter; automatic `article-filter` for a person's
+run records the filter at once; a dry run writes no approval, filter or log line and keeps the would-write payload; an
+article with a filter is closed with no model call; the last round proposes nothing; approving after a person set a
+filter fails without overwriting it.
+
+Also uncached on this head: research-model `testOnly *` (16 suites), research-config `testOnly *` (7 cases),
+`SettingsContractSuite` 9, `AgentToolboxSuite` 8, `AutomationRegistrySuite` 2, `architecture/testOnly *` 26 cases in
+13 suites (the first run caught `WorkflowStorage` named twice among infra parts; research's facade is now
+`ResearchStorage`). `format-check.sh` with its canary passes; ImportConventions inspected the 27 changed Scala files
+and requires no changes. Pinned JDK 25.6.5.1, guarded cluster on 55473, no native build, no MCP/REST/CLI operation added.
+
+### 17.3 What S10 still lacks
+
+review-article v6 (panels, fixer through `DraftService.checked` and the verified critique pairing, ledger writes,
+rounds, role overrides, compare), compile-article v2, propose-articles v1, `ArticleObjectives` and the `objectives · 1`
+registry row, and the owner's required resume of a master-shaped in-progress review from its checkpoints. Master-shaped
+review ledgers already load (M5 `LedgerStoredSuite`, four cases including master's populated ledger); in-progress
+review checkpoints cannot resume until review-article's checkpoint codecs exist. No manager registration (S11).
