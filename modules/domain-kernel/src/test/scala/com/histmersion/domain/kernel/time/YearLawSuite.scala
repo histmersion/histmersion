@@ -1,13 +1,17 @@
 package com.histmersion
 package domain.kernel.time
 
+import kernel.Newtype
 import kernel.verified.time.AstronomicalYear
 
 import io.github.iltotore.iron.RuntimeConstraint
+import io.github.iltotore.iron.constraint.any.Pure
 import munit.FunSuite
 import org.scalacheck.{Gen, Prop, Test}
 
 final class YearLawSuite extends FunSuite:
+  private object BeforePresent extends Newtype[Long, Pure]:
+    def of(value: Long): Year.CalibratedBP = Year.CalibratedBP.lift.carried(carry(value))
   private val anyYear: Gen[Long] =
     Gen.oneOf(
       Gen.choose(Long.MinValue, Long.MaxValue),
@@ -52,3 +56,22 @@ final class YearLawSuite extends FunSuite:
   test("years order as their numbers, 1 BCE before 1 CE"):
     assert(Year(1L).follows(Year(-1L)))
     assertEquals(List(Year(3L), Year(-5L), Year(1L)).sorted, List(Year(-5L), Year(1L), Year(3L)))
+
+  test("calibrated BP crosses directly from 1 CE to 1 BCE and respects both historical bounds"):
+    val examples = Vector(
+      0L -> Year(1950L),
+      1949L -> Year(1L),
+      1950L -> Year(-1L),
+      1951L -> Year(-2L),
+      10_001_949L -> Year(-10_000_000L),
+      -998_050L -> Year(1_000_000L)
+    )
+    examples.foreach { (bp, expected) =>
+      assertEquals(
+        Year.CalibratedBP.historical(BeforePresent.of(bp)),
+        Right(expected)
+      )
+    }
+    Vector(Long.MinValue, Long.MaxValue, -998_051L, 10_001_950L).foreach { outside =>
+      assert(Year.CalibratedBP.historical(BeforePresent.of(outside)).isLeft)
+    }

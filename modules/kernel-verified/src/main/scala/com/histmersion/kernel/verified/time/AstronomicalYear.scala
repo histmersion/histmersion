@@ -36,6 +36,23 @@ object AstronomicalYear:
     result.isDefined == (value >= -9_999_999L && value <= 1_000_000L) && (result.isEmpty || result.get.value == value)
   )
 
+  private[kernel] def fromCalibratedBeforePresent(years: Long): Option[AstronomicalYear] = {
+    if years >= -998_050L && years <= 10_001_949L then Some(new AstronomicalYear(1950L - years))
+    else None[AstronomicalYear]()
+  }.ensuring(result =>
+    result.isDefined == (years >= -998_050L && years <= 10_001_949L) &&
+      (result.isEmpty || result.get.value + years == 1950L)
+  )
+
+  def calibratedBeforePresent(years: Long): Long = {
+    val year = fromCalibratedBeforePresent(years)
+    if year.isDefined then toHistorical(year.get) else 0L
+  }.ensuring(historical =>
+    (historical != 0L) == (years >= -998_050L && years <= 10_001_949L) &&
+      (historical == 0L || isHistorical(historical)) &&
+      (historical == 0L || (if historical < 0L then historical + 1L else historical) + years == 1950L)
+  )
+
   def shift(year: AstronomicalYear, span: YearSpan): Option[AstronomicalYear] = {
     astronomical(year.value + span.years)
   }.ensuring(result =>

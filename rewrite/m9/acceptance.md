@@ -3338,3 +3338,17 @@ fails while opening its first scratch database with PoolInitializationException 
 the backend; its other 7 cases pass. The test cluster subsequently accepts connections on port 55473,
 and the unchanged PostgreSQL suite passes all 8 on retry. IngestSuite also repeats all 22 cases successfully.
 ImportConventions inspects the 7 Scala files in this step with no outstanding changes.
+
+### 16.12 Calibrated BP conversion for enrichment
+
+Year.CalibratedBP parses calibrated years before 1950 through the existing verified astronomical-year
+kernel and then the historical Year constraint. The complete conversion is proved, including supported
+bounds, no arithmetic overflow and the direct transition from 1 CE to 1 BCE. Invalid inputs return the
+same rejected scalar boundary used by Int8Range, then become a Year refusal; no Stainless types escape
+into model code and no scientific epoch becomes a configurable setting.
+
+The initial model-only conversion was refused by E-CONST at 1950, and a direct Stainless pattern match
+was refused by E-VERIFIED. The final implementation places the actual conversion and specification in
+kernel-verified and follows the existing scalar boundary pattern. No enforcement was changed. The fresh
+kernel proof passes all 167 verification conditions, domain-kernel compiles, and YearLawSuite passes all
+7 cases, including calibrated-BP epoch/bounds and both Long extremes.
