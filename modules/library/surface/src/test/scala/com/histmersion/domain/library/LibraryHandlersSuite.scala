@@ -742,6 +742,66 @@ final class LibraryHandlersSuite extends FunSuite:
       )
     )
 
+  test("a view's asked heading and length reach the read"):
+    def read(heading: Option[WireView.Heading], chars: Option[WireView.Length]) = handlers(readers)
+      .answer(
+        LibraryOperations.ShowView,
+        (
+          WireCitekey("zqalpha1990_tell"),
+          WireView.FullText(literal = false),
+          Some(WireView.Section.Body),
+          heading,
+          Some(WireView.Offset(4)),
+          chars
+        ),
+        Principal.Local
+      )
+      .map(_.shown)
+    val plain = read(heading = None, chars = None)
+    assert(plain.isRight, plain.toString)
+    assertNotEquals(read(heading = None, chars = Some(WireView.Length(3))), plain)
+    assertNotEquals(read(heading = Some(WireView.Heading("Nowhere")), chars = None), plain)
+
+  test("a passage's asked count and regex reach the search"):
+    def found(query: WirePassages.Query, regex: WirePassages.Regex, limit: Option[WirePassages.Count]) = handlers(
+      readers
+    )
+      .answer(
+        LibraryOperations.ShowPassages,
+        (
+          WireCitekey("zqalpha1990_tell"),
+          query,
+          regex,
+          limit,
+          Some(WirePassages.Units(1))
+        ),
+        Principal.Local
+      )
+      .map(_.passages.size)
+    val literal = WirePassages.Regex(literal = false)
+    val pattern = WirePassages.Regex(literal = true)
+    val all = found(WirePassages.Query("l"), literal, None)
+    assert(all.exists(_ > 1), all.toString)
+    assertEquals(found(WirePassages.Query("l"), literal, Some(WirePassages.Count(1))), Right(1))
+    assertEquals(found(WirePassages.Query("w.lls"), pattern, None), Right(1))
+    assertEquals(found(WirePassages.Query("w.lls"), literal, None), Right(0))
+
+  test("the graph walks the asked depth"):
+    val shallow = handlers(readers)
+      .answer(LibraryOperations.ShowGraph, (WireCitekey("zqalpha1990_tell"), Some(WireGraph.Depth(0))), Principal.Local)
+    assertEquals(shallow.map(_.depth), Right(WireGraph.Depth(0)))
+    assertEquals(shallow.map(_.nodes.map(_.id)), Right(Vector(WireCitekey("zqalpha1990_tell"))))
+
+  test("the contradictions are narrowed to the asked source and to the asked year"):
+    def rows(about: Option[WireCitekey], since: Option[WireYear]) = handlers(readers)
+      .answer(LibraryOperations.ShowContradictions, (about, since), Principal.Local)
+      .map(_.rows.map(row => (row.citekey, row.otherCitekey)).toSet)
+    val all = rows(None, None)
+    assertEquals(all.map(_.size), Right(2))
+    val about = rows(Some(WireCitekey("zqalpha1990_tell")), None)
+    assert(about.exists(found => found.nonEmpty && found.size < 2 && all.exists(found.subsetOf)), about.toString)
+    assertEquals(rows(None, Some(WireYear(3000L))), Right(Set.empty))
+
   test("a passage's asked context reaches the search"):
     def asked(limit: Option[WirePassages.Count], context: Option[WirePassages.Units]) = handlers(readers)
       .answer(
