@@ -1,8 +1,9 @@
 package com.histmersion
 package domain.research.workflows
 
-import domain.automation.agents.{Checkpoint, RunSteps}
+import domain.automation.agents.{Checkpoint, RunProgram, RunService, RunSteps}
 import domain.automation.approvals.ApprovalService
+import domain.automation.models.{ModelStep, ToolLoop}
 import domain.automation.subjects.AgentRun
 import domain.kernel.time.Year
 import domain.library.Citekey
@@ -15,7 +16,10 @@ import kernel.Newtype
 import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
 
+import java.time.Duration
+
 import scala.annotation.tailrec
+import scala.caps.SharedCapability
 import scala.math.max
 
 object ReviewArticle:
@@ -360,6 +364,53 @@ object ReviewArticle:
         ),
         removed = old.indices.filterNot(keptOld).toVector.map(old)
       )
+
+  enum FinalPanel derives CanEqual:
+    case Clear, Always, Never
+
+  final case class Settings(
+      maxRounds: ReviewPanel.Count,
+      roundsCap: ReviewPanel.Count,
+      articleChars: ReviewPanel.Count,
+      fixerMaxTokens: ToolLoop.MaxTokens,
+      fixerTurnsPerFinding: ReviewPanel.Count,
+      fixerTurnsCap: ReviewPanel.Count,
+      recheckTurns: ReviewPanel.Count,
+      spotChecks: ReviewPanel.Count,
+      ledgerClosedLines: ReviewPanel.Count,
+      finalPanel: FinalPanel,
+      critiquePairs: ReviewPanel.Count,
+      critiqueReasoned: ReviewPanel.Count,
+      minRatio: ReviewPanel.MinRatio,
+      reasonChars: ReviewPanel.Count,
+      backlogChars: Ledger.Backlog.Chars,
+      steps: ModelStep.Limits,
+      limit: Duration
+  )
+
+  enum Confirming derives CanEqual:
+    case Reviewing, Confirming
+
+  trait Panel extends SharedCapability:
+    def full(
+        record: RunService.Record,
+        round: Ledger.Round,
+        snapshot: Snapshot,
+        ledger: Ledger,
+        confirming: Confirming,
+        steps: RunSteps,
+        models: RunProgram.Models^
+    ): Either[RunSteps.Halt, Vector[Report]]
+
+    def recheck(
+        record: RunService.Record,
+        round: Ledger.Round,
+        snapshot: Snapshot,
+        ledger: Ledger,
+        edited: Edited,
+        steps: RunSteps,
+        models: RunProgram.Models^
+    ): Either[RunSteps.Halt, Vector[Ledger.Recheck]]
 
   trait Codecs:
     def ledger: RunSteps.Codec[Ledger]
