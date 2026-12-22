@@ -1,14 +1,16 @@
-package com.histmersion.server
+package com.histmersion
+package server
 
-import com.histmersion.domain.kernel.principal.Principal
-import com.histmersion.operations.grant.{Authorizer, Grant}
-import com.histmersion.util.settings.Roles
+import domain.kernel.principal.Principal
+import operations.grant.{Authorizer, Grant}
+import util.settings.{Roles, SystemRoles}
 
-final class ServerPolicy(roles: Roles) extends Authorizer.Policy:
+final class ServerPolicy(roles: Roles, system: SystemRoles) extends Authorizer.Policy:
   def permits(principal: Principal): Set[Grant.Name] =
     val role = principal match
       case Principal.Local | Principal.Person(_) => roles.trusted
       case Principal.Anonymous                   => roles.anonymous
+      case Principal.System(lent)                => system.of(lent)
     val held = role.among(ServerPolicy.known)
     Grant.all.map(_.name).filter(name => held.contains(ServerPolicy.permission(name))).toSet
 

@@ -19,7 +19,7 @@ import config.media.{
 }
 import config.plugins.PluginHostConfig
 import config.research.ResearchConfig
-import config.settings.{LayeredSettings, Layers, ReferenceConf, Ui}
+import config.settings.{LayeredSettings, Layers, ReferenceConf, SystemRolesConfig, Ui}
 import config.storage.StorageConfig
 import domain.automation.agents.{AgentStateService, RunSupervisor, RunTokens, Scratch, ToolResultCap}
 import domain.automation.agents.generation.AgentGeneration
@@ -698,6 +698,9 @@ final case class TestComposition(
       ),
       roles = Roles
         .of(TestComposition.roles, trustedAs, ServerPolicy.known)
+        .fold(problems => throw AssertionError(problems.toString), identity),
+      systemRoles = SystemRolesConfig
+        .roles(ConfigFactory.parseResources("reference.conf").resolve(), ServerPolicy.known)
         .fold(problems => throw AssertionError(problems.toString), identity),
       info = Info(Info.Name("Histmersion"), Info.Version("test")),
       build = About.Build(
