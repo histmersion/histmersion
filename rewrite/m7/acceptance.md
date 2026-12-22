@@ -21,9 +21,9 @@ revision and limitations. CI means the required `next` workflow checks.
 | **S3** semantic links and identity | implemented and validated locally (§§41–45); migration §6 proposals remain unaccepted and loaded-host cold misses are retained | links' contract on both twins; five target kinds, repeated deletion and MCP reads/writes; conversion reconciliation; source/finding referrer tests, picture bookmark and library referrers oracle lines |
 | **S4** IIIF/image boundary | implementation, original fixture replay and native codec smoke pass locally (§§47–48); header-only info and region decode bring every rendition of 60 restored live figures within the first-request and warm p95 bounds (2026-12-20 follow-up); synthetic figures over about 4 MP still miss | optimize large-image latency and complete restored-copy/native application coverage; no ≤100 ms acceptance claim |
 | **S5** media SPI and host | implemented and validated locally (§49); no push or CI claim | generation 17 signatures, guarded calls, rollback/grants/credentials, retained and targeted generations, call budgets and API-only consumer all pass |
-| **S6** ten first-party plugins | all ten implementations and offline proofs committed (§53–54); the entrypoint naming conflict is resolved and the scoped regression passes; free-text dating waits for Kindlings | grammar-dependent oracle lines remain open |
-| **S7** imports and jobs | atomic core, catalogue snapshots, report rendering and standalone HTTP/MCP declarations validated locally (§§56–61); production worker, job-kind registration and populated lifecycle contracts on both twins supplied in §66; original unknown-provider refusal restored in §70; Own/searched replay passes in §§71–72 and eighteen builtin report/trace/store projections pass on both twins in §73; live pacing/timeouts/retries supplied in §74; provider policy and production operation registration on REST, MCP and the CLI supplied (2026-12-20, "S7 production import wiring"); complete original/restored import execution remains unfinished | complete imports reports/traces/final rows; populated import contract on both twins; Own/searched fixtures; progress, partial failure, checkpoint, cancellation/restart and maintenance tests; copy write comparison |
-| **S8** covers, figures and ingest hooks | licence filling and local uploads replayed (§§61–62); illustration choice, Calibre/Open Library acquisition, batched candidates and conversion publication supplied (§§63–65); note-file discovery/publication in §66; production batches/jobs in §69; named-source CLI and further original replay in §70; bounded oversized-cover classification in §71; local CLI note publication, absolute original-body image URLs and production post-ingest selection supplied in §74; creator attribution of the local CLI note import equals master's `via: cli` on a fixture copy (2026-12-20); complete replay fingerprints and restored-copy checks remain unfinished | complete covers/Open Library/illustration/fill entries; populated cover/figure contracts on both twins; Calibre/converter fixtures; real source ingest/re-OCR/note-assets integration and copy comparison |
+| **S6** ten first-party plugins | all ten implementations and offline proofs committed (§53–54); the entrypoint naming conflict is resolved and the scoped regression passes; LoC and Smithsonian dating grammars on Kindlings 0.4.2 match all 18,939 recorded master answers, and every grammar-dependent `imports.txt` line passes on both twins (2026-12-22, "S6 dating, S7 lease, S8 stored rows") | met locally; no CI claim |
+| **S7** imports and jobs | atomic core, catalogue snapshots, report rendering and standalone HTTP/MCP declarations validated locally (§§56–61); production worker, job-kind registration and populated lifecycle contracts on both twins supplied in §66; original unknown-provider refusal restored in §70; Own/searched replay passes in §§71–72 and eighteen builtin report/trace/store projections pass on both twins in §73; live pacing/timeouts/retries supplied in §74; provider policy and production operation registration on REST, MCP and the CLI supplied (2026-12-20, "S7 production import wiring"); all 22 builtin report/trace sections, their final rows and the bulk-apply refusal pass on both twins, and media jobs run under the maintenance write lease (2026-12-22); the restored-copy import write/latency comparison remains unfinished | complete imports reports/traces/final rows; populated import contract on both twins; Own/searched fixtures; progress, partial failure, checkpoint, cancellation/restart and maintenance tests; copy write comparison |
+| **S8** covers, figures and ingest hooks | licence filling and local uploads replayed (§§61–62); illustration choice, Calibre/Open Library acquisition, batched candidates and conversion publication supplied (§§63–65); note-file discovery/publication in §66; production batches/jobs in §69; named-source CLI and further original replay in §70; bounded oversized-cover classification in §71; local CLI note publication, absolute original-body image URLs and production post-ingest selection supplied in §74; creator attribution of the local CLI note import equals master's `via: cli` on a fixture copy (2026-12-20); the Open Library and Calibre replays compare every stored column with master's rows on the Postgres twins (2026-12-22); restored-copy checks remain unfinished | complete covers/Open Library/illustration/fill entries; populated cover/figure contracts on both twins; Calibre/converter fixtures; real source ingest/re-OCR/note-assets integration and copy comparison |
 | **S9** cards and pictures' map | not started; needs real M6 tiles and target services | full tile section, catalogue media lines and source/place/event cards; equivalent-place twin cases; raw restored-copy tiles, invalidation and ≤100 ms live-density report |
 | **S10** data contribution/M8 handoff | not started | media-licence contribution; carried entity/blob projections and merge decisions on both twins; registries/cache/job-kind proof; each remaining exchange section assigned to M8 |
 
@@ -6190,4 +6190,101 @@ This proves the four creator paths on master's schema with an empty corpus. It i
 evidence. The rerun on a restored copy waits for disk, after the M10 restore.
 
 No original answer, capture, snapshot, dependency, enforcement file or rule changed. No native build ran.
+
+## S6 dating, S7 lease, S8 stored rows (2026-12-22)
+
+Branch `m7-rest3`, started at `next` `9dc723bf36`, which pins the released Kindlings 0.4.2 and Hearth 0.4.7.
+
+### S6: the free-text date grammars
+
+The crash is **not** gone in 0.4.2. The one-production reproduction from
+`.claude/notes/kindlings-crash-repro/Repro.scala`, compiled with `scala-cli` on Scala 3.10.2-RC2, Kindlings 0.4.2 and
+Hearth 0.4.7 under `-language:experimental.captureChecking`, still fails at
+`GrammarExtractor$Extractor.action(GrammarExtractor.scala:194)` with `init of empty list`. A lambda ascribed to a pure
+or explicit `Function2` type crashes the same way. An action that is a **reference to a named function value** compiles
+and parses: `all(word, word).pure(Pairs.pair)` with `val pair: Function2[String, String, (String, String)]`.
+
+So both grammars keep their productions and pass named pure function values (`String -> A`) to `.pure`, `apply` and
+the terminal `.map`s. An inline lambda in a terminal `.map` gives a malformed tree under `-Xcheck-macros`, so the maps
+use named values too. Each grammar is a `def`, because E-INIT refuses a `val` that runs code when its object is first
+read. Both grammars are in `upstreams-media`, the one part that may use kindlings-parser. No library, rule or allow-list
+changed.
+
+- `upstreams.media.FreeTextDates` is master's Smithsonian grammar. It takes master's spelling normalisation (lower
+  case under `Locale.ROOT`, era and hedge spellings, dashes, `or`/`to`, whitespace), then an LALR grammar of
+  `opt(dash) sepBy1(bound, dash) opt(dash)`. Here `bound` is `opt(modifier) opt("the ") numeral opt(measure) opt(era)`.
+  It applies master's rules for years, centuries, millennia, ordinal years and an era carried back.
+- `upstreams.media.MapDates` is master's LoC reading: the earliest to the latest run of exactly four digits,
+  `rep(digits || other)`.
+
+**The language is the same as master's.** `tools/m7/free-text-dates/record.sh` extracts master's own
+`FreeTextDates.scala` at `da330851a5` with `git archive`, unchanged (SHA-256 `16e0bd81…b5a2`). It compiles that file
+with two stubs (`Newtype` and the lint annotations) and records the answers for 18,939 generated phrases:
+
+- every combination of hedges, numbers, units and eras;
+- 6,000 random ranges;
+- 12,000 random sequences of 85 pieces, including `?`, a non-breaking space, `b.c.e.` variants and malformed spellings.
+
+6,036 of those phrases are dated. The output is `upstreams-media` `media/free-text-dates.tsv`, SHA-256
+`fa7afbc0…f939`. `FreeTextDatesSuite` matches **every one of the 18,939 answers**, as well as master's two
+`KeyedParsersSuite` case lists. `MapDatesSuite` covers the four-digit rule.
+
+In `plugins-media`:
+
+- Smithsonian dates a record from its first readable `freetext.date` entry under master's six labels.
+- LoC dates a map from `item.date`, else the first `item.dates` entry. It refuses `no date` and
+  `made after <max-year> (may be in copyright)`. Otherwise it states public-domain rights: master's credit, the first
+  contributor as author, and master's rights page.
+- The rights page is the new plugin setting `licence-url` in `media-loc.conf`. Migration §6 has this as proposed.
+
+`BuiltinImportOracleContract` now replays **all 22** builtin dry-run and import sections of `imports.txt` on both
+twins. That includes:
+
+- LoC: lines 495–550 and 1250–1311;
+- Smithsonian: lines 689–749 and 1477–1543;
+- their stored, table, link and check rows.
+
+`ImportRows.builtins` compares every stored column of LoC and Smithsonian too. The fixture's Smithsonian key is
+revealed only for `api.si.edu`.
+
+### S7: the maintenance gate and the bulk refusal
+
+`MediaJobRunner` now takes the composition's `maintenance.admission`. It holds a write lease around each execution, as
+the ingest worker does. A lease refused while maintenance runs fails the job with that problem and imports nothing.
+This covers import and cover jobs. Migration §6 has this as proposed.
+
+- A new `MediaJobsContract` case runs on both twins and proves both the lease and the refusal. Both twins now pass
+  14 cases.
+- `ImportsSurfaceContract` compares the apply without a target with master's `## many, not as a job` sentence.
+
+### S8: stored rows of the cover replays
+
+On the Postgres twins, the Open Library and Calibre replays now compare every `assets`, `media_links` and
+`media_checks` column of their provider with master's raw rows: `imports.txt` for `open-library` and `covers.txt` for
+`calibre`. A provider-scoped comparison is used because the contract's world holds other pictures. The generated
+instance label is normalised like the UUIDs, and an empty expectation fails the check. The in-memory twins keep the
+service projection.
+
+### Still open
+
+- **S7:** restored-copy import write and latency equivalence.
+- **S8:** restored-copy checks: ingest, re-OCR and note assets at density, and copy comparison.
+
+Both wait for the restore that the owner deferred until disk allows.
+
+### Verification
+
+All runs use the pinned GraalVM 25.0.5.1, headless AWT, `HISTMERSION_TEST_DB_URL` on 127.0.0.1:55473 with `_test`
+names, and `testOnly *`.
+
+| check | result |
+|---|---|
+| root `Test/compile` | passed |
+| `upstreams-media`, `plugins-media`, `plugin-testkit`, the six `media-*` parts, `architecture` and `server` | 310 suite runs, 2,193 cases; 4 failed, all in `server` (below) |
+| the four failed server suites (`BackupOracleSuite`, `BundleImportReplaySuite`, `DataMergePlanReplaySuite`, `RestoreReplaySuite`) | `ToolMissing`: `pg_dump` was not on the sbt server's `PATH`. Rerun with the 55473 cluster's PostgreSQL binaries on `PATH`: 8 cases in 4 suites passed |
+| `scripts/enforcement/format-check.sh` | canary rejected; every tracked source formatted and parseable |
+| `ImportConventions.scala --check` | 13 + 4 + 3 changed files, none need changes |
+
+The real converter was not opted in. No original answer, capture or contract snapshot was re-recorded, and no
+enforcement file, dependency or native build changed.
 
