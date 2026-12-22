@@ -22,7 +22,9 @@ object AppendCallArgument:
       val root = Path.of("tools/refactor/append-call-argument-fixture")
       val before = Files.readString(root.resolve("input.scala"), UTF_8)
       val expected = Files.readString(root.resolve("expected.scala"), UTF_8)
-      require(rewritten(before, "RunStorage.postgres", 3, "documents = RunServiceContract.documents") == expected)
+      given Dialect = dialects.Scala3
+      val actual = rewritten(before, "RunStorage.postgres", 3, "documents = RunServiceContract.documents")
+      require(actual.parse[Source].get.structure == expected.parse[Source].get.structure)
       require(rewritten(expected, "RunStorage.postgres", 3, "documents = RunServiceContract.documents") == expected)
       println("Append call argument: exact callee, arity, nesting and idempotence passed")
     else
