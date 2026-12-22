@@ -42,7 +42,9 @@ object RunInfo:
   type Target = Target.T
   object Target extends Newtype[String, Pure]
   type Status = Status.T
-  object Status extends Newtype[String, Pure]
+  object Status extends Newtype[String, Pure]:
+    def alternatives(asked: Status): Vector[Status] =
+      unwrap(asked).split(',').toVector.map(_.trim).filter(_.nonEmpty).distinct.map(carry)
   type Document = Document.T
   object Document extends Newtype[String, Pure]
   type Dry = Dry.T

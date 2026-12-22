@@ -22,7 +22,9 @@ On `next`, the durable run operations share one controller with MCP and the CLI:
 | POST | `/api/agents/run-status` | `{id?,compare:[],status?,pipeline?,goal?}` → `{runs: RunDetail[]}`; the combined MCP read |
 
 Reads require `research.read`; writes require `research.write`. The server must own the live agents lease to
-start or control a run. Unknown programs are refused; the infrastructure does not substitute a no-op workflow.
+start or control a run. A list's `status` may contain comma-separated alternatives; unknown states answer 400.
+List and compact status aggregate usage and costs without reading message traces. Unknown programs are refused;
+the infrastructure does not substitute a no-op workflow.
 Wrong-state controls answer 409, unknown ids 404, negative budgets or unknown JSON fields 400, and an unavailable
 local holder 503. Parameters are a JSON document encoded as text, checked against the configured document size
 and number limits before admission. `RunInfo.context` carries the adopted model, budget and parent/goal/origin

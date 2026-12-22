@@ -25,6 +25,7 @@ attempt and ordered trace; `status` omits traces. All commands support `--json`;
 and the configured default budgets become part of the durable run. Resume may replace those budgets and retains
 the original parameters, caller and dry-run mode. Reads require `research.read`; start and controls require
 `research.write`. The historical generated `master` table below describes the earlier syntax.
+The list's `--status` accepts comma-separated alternatives and refuses an unknown state.
 
 S9 declares `merge apply <bundle> --plan <hash>`, with planning's `--resolutions`, repeated
 `--resolve` and `--editions` selections, confirmation, `--json` and bounded job following.

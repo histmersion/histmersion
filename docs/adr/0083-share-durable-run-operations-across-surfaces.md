@@ -8,6 +8,12 @@ keeps its dedicated run, runs, show, compare, pause, resume and cancel commands.
 ordinary CLI job projection follow the same run id and state under its existing deadline and retry policy.
 No-wait returns the queue acknowledgement; a waiting or paused run does not keep the client polling.
 
+List and compact status read bulk step summaries through the journal owner, without loading checkpoints' output
+documents or message traces. The PostgreSQL projection groups all requested runs in one query and uses only
+precompiled tuple codecs; Chimney maps the four token columns into usage with the adopted schema's zero reasoning
+field. Both twins sum failed as well as successful attempts and select each attempt's reported model, falling back
+to its configured model. Detail and comparison retain every attempt and ordered message separately.
+
 Wire records are distinct from domain and storage records. Chimney derives context, observation, step and trace
 projections, with explicit lifted transformers where role names differ. JSON documents travel as document strings,
 as agent-state values already do. This retains complete stored error data and opaque workflow parameters without

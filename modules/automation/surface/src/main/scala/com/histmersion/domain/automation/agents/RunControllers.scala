@@ -3,7 +3,7 @@ package domain.automation.agents
 
 import api.automation.agents.{AgentState, RunInfo}
 import api.automation.models.ProbeInfo
-import domain.automation.models.{Budgets, ModelRef, Price, Usage}
+import domain.automation.models.{Budgets, ModelRef}
 import domain.kernel.creator.Creator
 import domain.kernel.entity.Id
 import domain.kernel.principal.Principal
@@ -81,16 +81,23 @@ final class RunControllers(
       pipeline: Option[RunInfo.Pipeline],
       goal: Option[RunInfo.Goal]
   ): Either[Problems, Vector[RunInfo]] =
-    runs.listed.flatMap { records =>
-      val matching = records.filter(record =>
-        status.forall(value => RunJobs.Status.lift.carried(value) == record.row.status) &&
-          pipeline.forall(value => RunJobs.Pipeline.lift.carried(value) == record.row.pipeline) &&
-          goal.forall(value => record.row.specification.goal.contains(RunJobs.Goal.lift.carried(value)))
-      )
-      matching.foldLeft[Either[Problems, Vector[RunInfo]]](Right(Vector.empty))((before, record) =>
-        for done <- before; next <- shown(record) yield done :+ next
-      )
-    }
+    val states = status.toVector.flatMap(RunInfo.Status.alternatives)
+    val unknown = states.find(value => RunState.parsed(RunState.Wire.lift.carried(value)).isEmpty)
+    unknown match
+      case Some(value) => Left(NonEmptyVector.one(RunControllers.Refused.UnknownStatus(value)))
+      case None        =>
+        runs.listed.flatMap { records =>
+          val matching = records.filter(record =>
+            (states.isEmpty || states.exists(value => RunJobs.Status.lift.carried(value) == record.row.status)) &&
+              pipeline.forall(value => RunJobs.Pipeline.lift.carried(value) == record.row.pipeline) &&
+              goal.forall(value => record.row.specification.goal.contains(RunJobs.Goal.lift.carried(value)))
+          )
+          journal
+            .summaries(matching.map(_.row.id))
+            .map(summaries =>
+              matching.map(record => RunControllers.wire(record, summaries.getOrElse(record.row.id, StepSummary.empty)))
+            )
+        }
 
   def show(id: RunInfo.Id): Either[Problems, RunInfo.Detail] =
     for
@@ -149,7 +156,9 @@ final class RunControllers(
     supervisor.lease.toRight(NonEmptyVector.one(RunControllers.Refused.Unavailable))
 
   private def shown(record: RunService.Record): Either[Problems, RunInfo] =
-    journal.attempts(record.row.id).map(attempts => RunControllers.wire(record, attempts))
+    journal
+      .summaries(Vector(record.row.id))
+      .map(summaries => RunControllers.wire(record, summaries.getOrElse(record.row.id, StepSummary.empty)))
 
 object RunControllers:
   private given Transformer[Id[RunJobs.Row], RunInfo.Id] = value => RunInfo.Id.lift.carried(value)
@@ -163,9 +172,10 @@ object RunControllers:
 
   enum Refused extends Problem derives CanEqual:
     case Unavailable, Budget, Comparison
+    case UnknownStatus(status: RunInfo.Status)
     def outcome: Outcome = this match
-      case Unavailable         => Outcome.Unavailable
-      case Budget | Comparison => Outcome.Usage
+      case Unavailable                            => Outcome.Unavailable
+      case Budget | Comparison | UnknownStatus(_) => Outcome.Usage
 
   private def budget(usd: Option[RunInfo.BudgetUsd], tokens: Option[RunInfo.BudgetTokens]): Either[Problems, Unit] =
     Either.cond(
@@ -177,8 +187,9 @@ object RunControllers:
     )
 
   def wire(record: RunService.Record, attempts: Vector[StepAttempt]): RunInfo =
-    val usage = Usage.total(attempts.map(_.usage))
-    val cost = attempts.foldLeft(Price.Usd.none)((sum, attempt) => sum + attempt.cost)
+    wire(record, StepSummary.of(attempts))
+
+  def wire(record: RunService.Record, summary: StepSummary): RunInfo =
     record.row
       .into[RunInfo]
       .withFieldComputed(_.context, _.specification.transformInto[RunInfo.Context])
@@ -188,8 +199,8 @@ object RunControllers:
         _.dryRun,
         row => if row.dry == RunJobs.Dry.Yes then RunInfo.Dry(literal = true) else RunInfo.Dry(literal = false)
       )
-      .withFieldConst(_.usage, usage.transformInto[ProbeInfo.Usage])
-      .withFieldConst(_.costUsd, ProbeInfo.Usd.lift.carried(cost))
+      .withFieldConst(_.usage, summary.usage.transformInto[ProbeInfo.Usage])
+      .withFieldConst(_.costUsd, ProbeInfo.Usd.lift.carried(summary.cost))
       .withFieldRenamed(_.created, _.createdAt)
       .withFieldRenamed(_.updated, _.updatedAt)
       .transform

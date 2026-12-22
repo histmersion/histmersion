@@ -11,11 +11,13 @@ import util.nonempty.NonEmptyVector
 
 trait StepJournal:
   def attempts(run: Id[RunJobs.Row]): Either[Problems, Vector[StepAttempt]]
+  def summaries(runs: Vector[Id[RunJobs.Row]]): Either[Problems, Map[Id[RunJobs.Row], StepSummary]]
   def record(lease: Lease, attempt: StepAttempt)(using Creator): Either[Problems, StepAttempt]
 
 object StepJournal:
   trait Repository:
     def attempts(run: Id[RunJobs.Row])(using ReadTx): Either[Problems, Vector[StepAttempt]]
+    def summaries(runs: Vector[Id[RunJobs.Row]])(using ReadTx): Either[Problems, Map[Id[RunJobs.Row], StepSummary]]
     def record(attempt: StepAttempt)(using WriteTx): Either[Problems, StepAttempt]
 
   enum Refused extends Problem derives CanEqual:
@@ -37,6 +39,9 @@ object StepJournal:
     def attempts(run: Id[RunJobs.Row]): Either[Problems, Vector[StepAttempt]] =
       transactor.read(repository.attempts(run))
 
+    def summaries(runs: Vector[Id[RunJobs.Row]]): Either[Problems, Map[Id[RunJobs.Row], StepSummary]] =
+      transactor.read(repository.summaries(runs))
+
     def record(lease: Lease, attempt: StepAttempt)(using Creator): Either[Problems, StepAttempt] =
       runs.publishing(lease, attempt.run) { run =>
         for
@@ -49,6 +54,18 @@ object StepJournal:
   final class InMemory(state: SharedState[Vector[StepAttempt]], runs: RunService) extends StepJournal:
     def attempts(run: Id[RunJobs.Row]): Either[Problems, Vector[StepAttempt]] =
       Right(StepAttempt.ordered(state.get().filter(_.run == run)))
+
+    def summaries(runs: Vector[Id[RunJobs.Row]]): Either[Problems, Map[Id[RunJobs.Row], StepSummary]] =
+      val selected = runs.toSet
+      Right(
+        state
+          .get()
+          .filter(attempt => selected.contains(attempt.run))
+          .groupBy(_.run)
+          .view
+          .mapValues(StepSummary.of)
+          .toMap
+      )
 
     def record(lease: Lease, attempt: StepAttempt)(using Creator): Either[Problems, StepAttempt] =
       runs.publishing(lease, attempt.run) { run =>

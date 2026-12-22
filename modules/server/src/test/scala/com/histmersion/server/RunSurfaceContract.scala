@@ -2,8 +2,20 @@ package com.histmersion
 package server
 
 import api.automation.agents.{RunInfo, RunOperations}
-import domain.automation.agents.{Lease, RunControllers, RunHandlers, RunSupervisor, Scratch}
-import domain.automation.models.{Budgets, Usage}
+import api.automation.models.ProbeInfo
+import domain.automation.agents.{
+  Checkpoint,
+  Lease,
+  RunControllers,
+  RunHandlers,
+  RunState,
+  RunSupervisor,
+  Scratch,
+  StepAttempt,
+  StepState,
+  ToolName
+}
+import domain.automation.models.{Budgets, ModelRef, Price, Usage}
 import domain.kernel.creator.Creator
 import domain.kernel.entity.Id
 import domain.kernel.principal.Principal
@@ -16,6 +28,7 @@ import util.runtime.{Live, Scope}
 import util.settings.Access
 
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString}
+import hearth.kindlings.optics.syntax.*
 import hearth.kindlings.sconfigderivation.ConfigReader
 import org.ekrich.config.ConfigFactory
 import sttp.client4.{basicRequest, DefaultSyncBackend, UriContext}
@@ -137,6 +150,111 @@ abstract class RunSurfaceContract extends RunControlContract:
           assertEquals(value(runs.listed).size, 1)
         finally backend.close()
       }
+    }
+
+  test("run detail and comparison retain every failed and successful attempt, model, usage and ordered tool trace"):
+    withJournal { (runs, leases, journal, clock) =>
+      val lease = value(leases.takeOver(Lease.Name.agents, Lease.Owner("surface-detail:1"), Lease.Ttl(300L)))
+      val fixture = RunSupervisorFixture(runs, leases, journal, clock)
+      val holder: RunSupervisor = Held(lease)
+      val controller = RunControllers(
+        runs,
+        journal,
+        fixture.engine,
+        holder,
+        defaults,
+        Live.fixed(Scratch.Limits(Scratch.Digits(1000), Scratch.Bytes(10000)))
+      )
+      val first = value(runs.start(lease, RunSupervisorFixture.request(RunJobs.Target("same"))))
+      val running = value(runs.transition(lease, first.row.id, expected = RunState.Queued, to = RunState.Running))
+      val at = RunJobs.Stamp.now(clock)
+      val cost = Price.Usd.lift.carried(value(defaults.defaults(RunJobs.Pipeline("scripted"))).usd)
+      val failed = StepAttempt(
+        running.row.id,
+        Checkpoint(
+          Checkpoint.Seq.first,
+          Checkpoint.Name("model"),
+          StepState.Failed,
+          Checkpoint.Output("{\"answer\":1}")
+        ),
+        StepState.Attempt(1),
+        StepAttempt.Kind.Model,
+        model = Some(ModelRef.Wire("fixture:configured")),
+        actualModel = Some(ModelRef.Wire("fixture:reported")),
+        Usage(
+          input = Usage.Tokens(10L),
+          output = Usage.Tokens(2L),
+          cacheRead = Usage.Tokens(3L),
+          cacheWrite = Usage.Tokens(1L),
+          reasoning = Usage.Tokens.none
+        ),
+        cost,
+        Some(StepAttempt.Error("required title")),
+        started = at,
+        finished = at,
+        Some(Checkpoint.Output("[{\"what\":\"write\",\"payload\":{}}]")),
+        Some(Usage.Tokens(10L)),
+        Some(StepAttempt.Turns(2)),
+        Vector(
+          StepAttempt.Message(
+            StepAttempt.Message.Number(2),
+            StepAttempt.Message.Role("tool"),
+            content = None,
+            Some(ToolName("library_get")),
+            input = Some(StepAttempt.Message.Text("{\"id\":\"Aé😀\"}")),
+            result = Some(StepAttempt.Message.Text("found")),
+            Some(StepAttempt.Message.Latency(7))
+          ),
+          StepAttempt.Message(
+            StepAttempt.Message.Number(1),
+            StepAttempt.Message.Role("user"),
+            content = Some(StepAttempt.Message.Text("prompt")),
+            None,
+            input = None,
+            result = None,
+            None
+          )
+        )
+      )
+      val _ = value(journal.record(lease, failed))
+      val completed = failed
+        .modify(_.checkpoint.state)
+        .setTo(StepState.Done)
+        .modify(_.attempt)
+        .setTo(StepState.Attempt(2))
+        .modify(_.error)
+        .setTo(None)
+      val _ = value(journal.record(lease, completed))
+      val firstId = RunInfo.Id.lift.carried(first.row.id)
+      val detail = value(controller.show(firstId))
+      assertEquals(detail.steps.map(_.attempt), Vector(RunInfo.Attempt(1), RunInfo.Attempt(2)))
+      assertEquals(detail.steps.map(_.status), Vector(RunInfo.Status("failed"), RunInfo.Status("done")))
+      assertEquals(detail.steps.head.error, Some(RunInfo.Error("required title")))
+      assertEquals(detail.steps.head.actualModel, Some(RunInfo.Model("fixture:reported")))
+      assertEquals(detail.steps.head.trace.map(_.n), Vector(RunInfo.Number(1), RunInfo.Number(2)))
+      assertEquals(detail.steps.head.trace.last.tool, Some(RunInfo.Tool("library_get")))
+      assertEquals(detail.steps.head.trace.last.input, Some(RunInfo.Text("{\"id\":\"Aé😀\"}")))
+      assertEquals(detail.steps.head.firstCallTokens, Some(ProbeInfo.Tokens(10L)))
+      assertEquals(detail.steps.head.turns, Some(RunInfo.Turns(2)))
+      assertEquals(detail.run.usage.input, ProbeInfo.Tokens(20L))
+      assertEquals(detail.run.usage.cacheRead, ProbeInfo.Tokens(6L))
+      assertEquals(detail.run.costUsd, ProbeInfo.Usd.lift.carried(cost + cost))
+      val summary = value(journal.summaries(Vector(first.row.id))).getOrElse(first.row.id, fail("missing summary"))
+      assertEquals(summary.models, Set(ModelRef.Wire("fixture:reported")))
+      assertEquals(summary.cost, cost + cost)
+      assertEquals(journal.summaries(Vector.empty), Right(Map.empty))
+      assertEquals(value(controller.state(firstId)), detail.run)
+      val second = value(runs.start(lease, RunSupervisorFixture.request(RunJobs.Target("same"))))
+      val secondId = RunInfo.Id.lift.carried(second.row.id)
+      assertEquals(value(controller.compare(Vector(secondId, firstId))).runs.map(_.run.id), Vector(secondId, firstId))
+      assert(controller.compare(Vector(firstId, firstId)).isLeft)
+      val other = value(runs.start(lease, RunSupervisorFixture.request(RunJobs.Target("other"))))
+      assert(controller.compare(Vector(firstId, RunInfo.Id.lift.carried(other.row.id))).isLeft)
+      assertEquals(
+        value(controller.list(Some(RunInfo.Status("running,queued,running")), None, None)).map(_.id).toSet,
+        Set(firstId, secondId, RunInfo.Id.lift.carried(other.row.id))
+      )
+      assert(controller.list(Some(RunInfo.Status("typo")), None, None).isLeft)
     }
 
   test("start_run and run_status use the same fenced handlers through the real MCP adapter"):
