@@ -42,7 +42,9 @@ The file is copied out, OCR'd (figures kept) and stored as a source with `proven
 its `calibreId`, so the original can always be identified. The library itself is untouched. Follow
 the OCR job with `histmersion jobs show <id>` (`{{tool:job}}`).
 
-There is no MCP tool for Calibre — it is host-local by design. Use the CLI.
+MCP: `{{tool:collection_search}}`, `{{tool:collection_import}}`, `{{tool:collection_push}}` and the other
+`collection_*` tools with `name: "calibre"` (writes take their request under `body`), the same operations
+as `histmersion library … calibre`.
 
 ## 3. Enrich
 

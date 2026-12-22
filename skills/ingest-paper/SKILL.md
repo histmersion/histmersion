@@ -150,7 +150,7 @@ Calibre is the canonical store for originals. After a fetch:
 histmersion library push calibre --body '{"citekey":"<citekey>"}'   # Calibre GUI must be closed
 ```
 
-or run the **sync-calibre** skill in bulk. The `histmersion calibre gaps --quiet` hook reminds you.
+or run the **sync-calibre** skill in bulk.
 
 ## Done means
 

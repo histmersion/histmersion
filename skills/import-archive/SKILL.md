@@ -58,8 +58,8 @@ matter and TOC for the thesis and scope, then `{{tool:patch_source}}` with `summ
 histmersion library push calibre --body '{"citekey":"<citekey>"}'       # GUI closed
 ```
 
-An archive.org book is not in the canonical store until this runs; `histmersion library gaps calibre` and the
-reminder hook will keep saying so.
+An archive.org book is not in the canonical store until this runs; `histmersion library gaps calibre` will keep
+saying so.
 
 ## 5. Close the acquisition item
 

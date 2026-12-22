@@ -17,7 +17,7 @@ grepped.
 | a PDF/EPUB the **server** can read | `ingest {citekey, path, quality, force, title, authors, year, doi}` | `histmersion ingest /path/file.pdf --citekey k --title … --author … --year …` |
 | a PDF/EPUB only **you** can read | `ingest {citekey, base64, filename, …}` (≤ `limits.inline-bytes`) | `histmersion ingest ./file.pdf --citekey k` (the CLI uploads it) |
 | a directory of note files | — | `histmersion seed [<dir>] [--force]` |
-| a purchased book in Calibre | — (the CLI) | `histmersion library search calibre --q "<q>"` (or `--unlinked true`: entries not in the corpus yet) → `histmersion library import calibre --body '{"id":"<id>","citekey":"k"}'` |
+| a purchased book in Calibre | `collection_search {name:"calibre", q}` → `collection_import {name:"calibre", body:{id, citekey}}` | `histmersion library search calibre --q "<q>"` (or `--unlinked true`: entries not in the corpus yet) → `histmersion library import calibre --body '{"id":"<id>","citekey":"k"}'` |
 | a public archive.org text | `archive_search {q}` · `archive_info {id}` · `archive_import {body:{id, citekey}}` | `histmersion archive search --q "<q>"` · `archive info --id <id>` · `archive import --body '{"id":"<id>","citekey":"k"}'` |
 
 > The CLI folds identifier-ingest and file-ingest into one `histmersion ingest`; **MCP splits them into
@@ -179,7 +179,8 @@ same resolution file.
 - `merge_plan {body:{bundle: "<sha256>"}}` (MCP, read-only) shows a plan the user uploaded; `merges` (read-only)
   lists past merges, shows one, and traces a record through the ledger. **Present a plan; never
   decide it.** Whether two records are one work, which status or edition stands, which article text
-  survives — those are the user's calls. Never call `merge_apply`: applying is the user's.
+  survives — those are the user's calls. Once they are recorded (the resolution file, or the `/merge`
+  screen's session), `merge_apply {body:{bundle, planHash, …}}` applies the plan.
 - A bundle carries sources (with OCR bodies and originals), findings, edges, articles (with versions
   and old slugs), assets, attestations, events, goals (plan, links, schedules), the queues, and the
   places and named periods this collection added itself (`places import` / `periods import`, dataset

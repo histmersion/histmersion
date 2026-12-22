@@ -10,8 +10,7 @@ allowed-tools: Bash(histmersion:*), {{tool:*}}, Agent, Read, Write
 `/review-article --all`
 
 The writer's self-check is what the writer believes. This skill is what a reader finds. An article
-compiled from Histmersion is **not done** until this review returns no MAJOR finding (the `article-gate`
-hook reminds you after every `article put/patch`). The three reviewers are chosen to disagree:
+compiled from Histmersion is **not done** until this review returns no MAJOR finding. The three reviewers are chosen to disagree:
 
 | agent | pulls toward | has access to |
 |---|---|---|

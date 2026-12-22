@@ -348,7 +348,11 @@ probe, and finally the undrain (`histmersion agent autopilot undrain`, or next's
 
 - The research workspace: regenerate `.mcp.json` (`just mcp-json <workspace>`, unchanged URL) and the skills and hooks
   for the accepted CLI/MCP differences (migration §6), as one commit in that workspace. Next's generator for the
-  skill tree is M9's (`histmersion agent generate` on master): **to confirm (T10)**.
+  skill tree is M9's (`histmersion agent generate` on master): **to confirm (T10)**. The skills' rewrite for next's
+  tools is `skills-cutover.md`.
+- Remove the user-level `hist-db` MCP server (owner decision 2026-12-23): it duplicates the workspace's `histmersion`
+  server at the same URL, so every session lists each tool twice. `claude mcp remove --scope user hist-db`, then
+  `claude mcp list` shows only `histmersion` (the skills render their tools as `mcp__histmersion__…`).
 - Tag the old app's commit (owner's key):
 
   ```bash
