@@ -121,10 +121,12 @@ object ApprovalService:
       target: Option[Subject],
       evidence: Option[OpenWork.Text],
       quote: Option[OpenWork.Text]
-  )
+  ) derives CanEqual
 
   trait Proposals:
     def read(record: Record): Either[Problems, Content]
+    def source(value: SourceProposal): Payload
+    def plan(value: OpenWork.Plan): Payload
 
   final case class RunContext(goal: Option[Subject], manager: Option[Subject])
   trait Runs:

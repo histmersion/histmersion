@@ -2,14 +2,21 @@ package com.histmersion
 package domain.automation.approvals
 
 import domain.automation.stored.{AdditionalProposal, WorkProposal}
-import domain.automation.subjects.Approval
+import domain.automation.subjects.{Approval, OpenWork}
 import domain.kernel.problem.Problems
 import kernel.Newtype
 import util.nonempty.NonEmptyVector
 
+import com.github.plokhotnyuk.jsoniter_scala.core.writeToString
 import io.github.iltotore.iron.constraint.any.Pure
+import io.scalaland.chimney.dsl.*
 
 final class StoredProposals extends ApprovalService.Proposals:
+  def source(value: ApprovalService.SourceProposal): ApprovalService.Payload =
+    StoredProposals.Text.payload(writeToString(value.transformInto[WorkProposal.Source]))
+  def plan(value: OpenWork.Plan): ApprovalService.Payload =
+    StoredProposals.Text.payload(writeToString(value.transformInto[WorkProposal.Plan]))
+
   def read(record: ApprovalService.Record): Either[Problems, ApprovalService.Content] =
     val kind = record.proposed.kind
     val document = StoredProposals.Text.read(record.proposed.payload)
@@ -23,3 +30,5 @@ final class StoredProposals extends ApprovalService.Proposals:
 object StoredProposals:
   private object Text extends Newtype[String, Pure]:
     private[StoredProposals] def read(payload: ApprovalService.Payload): String = unwrap(lift.carried(payload))
+    private[StoredProposals] def payload(document: String): ApprovalService.Payload =
+      ApprovalService.Payload.lift.carried(carry(document))

@@ -3106,3 +3106,15 @@ owner checkpoint, their updates join its transaction. The port exposes no grant,
 The uncached RunStepsSuite passed **13 cases**, including two new observation cases covering checkpoint
 rollback, retry/replay, repeated warnings, final result persistence, cancellation and lease takeover. This extends
 the mechanism evidence of §16.1; it does not mark a workflow or frozen transcript block complete.
+
+### 16.5 Proposal writing through the existing serialization boundary
+
+ApprovalService.Proposals now supplies source-proposal and goal-plan writers alongside its retained reader.
+StoredProposals derives those stored records through Kindlings and maps the records with Chimney. Higher owners
+can request a payload through the lower-owned port without importing automation-infra or adding an architecture
+edge. SourceProposal has value equality for proposal deduplication.
+
+All **3 ProposalWritingSuite cases** passed: status and directed-edge fields with evidence/quote; nested goal
+plans with work metadata, dropped reasons and the proposed done-definition text; and reading/re-writing the
+retained source-payload shape. No frozen payload or answer was replaced. This establishes codec interoperability,
+not approval execution, goal-plan application or workflow transcript equivalence.
