@@ -3,10 +3,11 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
-import { join } from "node:path";
+import { join, resolve as within, sep } from "node:path";
 import { chromium } from "playwright";
 
 const repository = fileURLToPath(new URL("../../..", import.meta.url));
+const resources = join(repository, "modules/server/src/main/resources/web");
 const linked = process.env.HISTMERSION_WEB_LINKED;
 
 const page = async () =>
@@ -30,6 +31,15 @@ const serve = () =>
         const [type, read] = assets[path];
         response.writeHead(200, { "content-type": type });
         response.end(await read());
+      } else if (path === "/web/boot.js" || path.startsWith("/web/vendor/")) {
+        const target = within(resources,path.slice("/web/".length));
+        if (!target.startsWith(resources + sep)) {
+          response.writeHead(404);
+          response.end();
+          return;
+        }
+        response.writeHead(200, { "content-type": target.endsWith(".css") ? "text/css" : "text/javascript" });
+        response.end(await readFile(target));
       } else {
         response.writeHead(503, { "content-type": "application/json" });
         response.end("{}");
