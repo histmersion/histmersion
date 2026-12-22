@@ -37,7 +37,7 @@ import java.util.Random
 
 import scala.concurrent.duration.Duration
 
-final class PostgresCurrencyWorkflowSuite extends CurrencyWorkflowContract:
+final class PostgresCurrencyWorkflowSuite extends CurrencyWorkflowContract, ArticleObjectivesContract:
   override def munitTimeout: Duration = Duration(5, "min")
 
   protected def withWorld[A](use: CurrencyWorkflowContract.World => A): A =
