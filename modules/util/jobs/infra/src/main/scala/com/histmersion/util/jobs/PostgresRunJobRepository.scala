@@ -23,7 +23,7 @@ final class PostgresRunJobRepository extends RunJobs.Repository:
           FROM jobs WHERE kind = $kind"""
 
   def insert(row: RunJobs.Row)(using WriteTx): Either[Problems, RunJobs.Row] =
-    val starter = row.starter.map(StoredStarter.Document.of)
+    val detail = StoredStarter.Document.detail(row.starter, row.observed.continuation)
     val spec = row.specification
     val observed = row.observed
     counted(
@@ -34,7 +34,7 @@ final class PostgresRunJobRepository extends RunJobs.Repository:
             VALUES (${row.id}::text, $kind, ${row.status}, ${row.pipeline}, ${row.target}, ${row.params}::jsonb,
                     ${row.dry == RunJobs.Dry.Yes}, ${StoredCreator.column(
           row.creator
-        )}, ${row.created}, ${row.updated}, $starter::jsonb,
+        )}, ${row.created}, ${row.updated}, $detail::jsonb,
                     ${spec.version}, ${spec.targetKind}, ${spec.citekey}, ${spec.model}, ${spec.budgetUsd}, ${spec.budgetTokens},
                     ${spec.acquireItem}, ${spec.goal}, ${spec.parent}::text, ${spec.origin}, ${spec.manager}, ${spec.managerItem},
                     ${observed.progress}, ${observed.error}::jsonb, ${observed.warnings}::text[], ${observed.result}::jsonb,
@@ -63,10 +63,10 @@ final class PostgresRunJobRepository extends RunJobs.Repository:
   def transition(row: RunJobs.Row, expected: RunJobs.Status)(using WriteTx): Either[Problems, RunJobs.Row] =
     val spec = row.specification
     val observed = row.observed
-    val starter = row.starter.map(StoredStarter.Document.of)
+    val detail = StoredStarter.Document.detail(row.starter, row.observed.continuation)
     counted(
       row,
-      sql"""UPDATE jobs SET status = ${row.status}, updated_at = ${row.updated}, detail = $starter::jsonb,
+      sql"""UPDATE jobs SET status = ${row.status}, updated_at = ${row.updated}, detail = $detail::jsonb,
                            pipeline_version = ${spec.version}, target_kind = ${spec.targetKind}, citekey = ${spec.citekey},
                            model = ${spec.model}, budget_usd = ${spec.budgetUsd}, budget_tokens = ${spec.budgetTokens},
                            acquire_item = ${spec.acquireItem}, goal_slug = ${spec.goal}, parent_job = ${spec.parent}::text,

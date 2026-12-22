@@ -75,12 +75,34 @@ object RunJobs:
       warnings: Vector[Warning],
       result: Option[Document],
       resumeAt: Option[Stamp],
-      heartbeat: Option[Stamp]
+      heartbeat: Option[Stamp],
+      continuation: Option[Continuation] = None
   ) derives CanEqual
 
   object Observed:
     def empty: Observed =
       Observed(progress = None, error = None, Vector.empty, result = None, resumeAt = None, heartbeat = None)
+
+  final case class Continuation(
+      seq: Continuation.Seq,
+      name: Continuation.Name,
+      output: Document,
+      writes: Vector[Document],
+      offset: Continuation.Offset = Continuation.Offset.start
+  ) derives CanEqual
+
+  object Continuation:
+    type Seq = Seq.T
+    object Seq extends Newtype[Int, Pure]
+    type Name = Name.T
+    object Name extends Newtype[String, Pure]
+    type Offset = Offset.T
+    object Offset extends Newtype[Int, Greater[-1]]:
+      def start: Offset = Offset(0)
+      def next(offset: Offset): Option[Offset] =
+        if unwrap(offset) == Int.MaxValue then None else refine(unwrap(offset) + 1).toOption
+      def remaining[A](offset: Offset, values: Vector[A]): Option[Vector[A]] =
+        Option.when(unwrap(offset) <= values.size)(values.drop(unwrap(offset)))
 
   type Version = Version.T
   object Version extends Newtype[Int, Pure]
