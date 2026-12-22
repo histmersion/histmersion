@@ -28,9 +28,128 @@ Run the isolated tests on the stock Bash and Python:
 python3 -m unittest discover -s scripts/bundle/tests -p 'test_stage_native.py' -v
 ```
 
-Do not run the retained `server.sh` to build next. It still invokes master's removed task names and starts local
-native builds. Native images are built only by CI's `native` job; record their evidence as **CI-proved** with the
+`server.sh` refuses the retired build-during-assembly entry point. Native images are built only by CI's
+`native` job; record their evidence as **CI-proved** with the
 job and artifact identity. No staging, installer test or smoke run may touch the live install or its data.
+
+## Runtime and release assembly (M11 S6)
+
+The assembly tools require Python 3.11 or newer. The shipped standalone interpreter is Python 3.12 from
+python-build-standalone; converter dependencies come from `converter/uv.lock`, with the `ocr` extra and no dev
+group. Both runtime builders require a fresh destination below this checkout's `target/`. They check disk before
+downloads and copies, reserving 15 GiB plus a build budget (3 GiB for PostgreSQL, 12 GiB for the converter), and
+check the reserve again before returning. Existing outputs, symlinked parents and destinations outside `target/`
+are refused. Only newly created outputs are removed after a build failure. No installed application is used.
+
+```bash
+bash scripts/bundle/postgres.sh target/bundle-runtimes/pg
+bash scripts/bundle/converter.sh target/bundle-runtimes/converter
+python3 scripts/bundle/runtimes.py prove-postgres target/bundle-runtimes/pg
+python3 scripts/bundle/runtimes.py prove-converter target/bundle-runtimes/converter
+```
+
+PostgreSQL uses `pixi install --locked` and copies `bin`, `lib` and `share`, the lock and installed conda licence
+metadata. Its `.prefix` retains `pg_config --configure`'s prefix so M1's `StoredRelocation` can patch the installed
+runtime on first start, including ad hoc signing of changed Mach-O files. Assembly never rewrites that marker to
+claim an install happened. The disposable proof copies the runtime again, applies bounded prefix relocation,
+initializes a fresh cluster, creates `histmersion_bundle_test`, enables PostGIS/pg_trgm/btree_gist and checks
+`ST_AsText` and `PostGIS_Full_Version()`. It binds only 127.0.0.1:55473, refuses an occupied port and performs a
+fast, waited shutdown in cleanup. A failed shutdown retains the disposable directory for inspection. This helper
+checks runtime relocation mechanics; S7 proves M1's actual first-start path with CI images.
+
+The converter builder installs locked wheel hashes, uses the declared CPU index on Linux, rewrites console-script
+shebangs to use the adjacent interpreter, and downloads layout, tableformer and RapidOCR models. Missing model
+families, small weights, download error bodies and escaping links refuse the build. `models.json` binds every model
+file's bytes and mode. Download caches and generated Python bytecode are removed before sealing the runtime.
+`runtime.json` records installed distributions, exact interpreter version, host platform and source-lock digest.
+Model cards and RapidOCR's distributed model-licence notice supply model notices; unidentified model licences
+refuse assembly. Missing package licence metadata is explicitly reported as `(none stated in package metadata)`
+for review, never replaced with an inferred licence. This includes the metadata-only `pymupdf4llm` and
+`pymupdf_layout` 2.2 distribution shims; their actual code is in the `pymupdf` distribution.
+
+The converter proof moves a copy to a path containing spaces, uses a cold temporary model cache, blocks external
+Python socket connections/DNS, and serves the real app on an ephemeral loopback port. It calls `/health`, both
+text and scanned `/convert` paths, `/inspect` and `/thumbnail`, then stops the server. The scanned PDF must yield
+text through docling; a missing docling import or its fallback cannot pass. Linux bundle CI additionally runs this
+proof in a network namespace with only loopback, so native-library downloads cannot bypass the socket check.
+Models and dependencies are downloaded during construction, before the offline proof.
+
+### Producer handoff
+
+S2–S4 are not producers on this lane's base. The following is the explicit handoff contract for their queued
+implementation, not a claim that those artifacts already exist. The workflow consumes two artifacts from one
+successful `next` CI run at the exact assembly head:
+
+| artifact | payload |
+|---|---|
+| `m11-native-linux-64` | `native.tar`, holding `native/histmersion` and `native/histmersion-server`, preserving executable modes |
+| `m11-release-support-linux-64` | `release-support.tar`, holding `kit/`, `maven/`, `records/` and `dependencies.json` |
+
+`next.yml` uploads the native tar after its existing native check. S3/S4 must produce the support artifact in that
+same run; a missing support artifact fails before runtimes are built. S6 adds no sbt producer or architecture edge.
+Linux x64 is the only assembly runner declared here. The validator also understands `osx-arm64` and
+`linux-aarch64`; their same-platform native/runtime producers and artifact validation remain release gates. No
+local assembly or native linking is substituted for a missing platform job.
+
+The support kit has `lib/*.jar`, ordered `classpath`, `native-image.args`, `main-class`, `graalvm-version`,
+`kit.json`, `tools/sloth.jar`, resolver jars in `tools/resolver/`, and `SHA256SUMS` covering every other kit file.
+`kit.json` carries `mainClass`, the exact ordered `classpath` array, `graalvmVersion` equal to the pin and positive
+`spiVersion`. Metadata/arguments use portable paths. The validator refuses omitted/duplicate classpath jars,
+checksum gaps, stale GraalVM versions and checkout paths. Sloth verification and actual native relink are S2/S3
+proofs, not established by this layout check.
+
+The Maven tree contains only jars, POMs and their `.sha256` sidecars. API, API sources, testkit, testkit sources and
+the platform POM are required under their standard coordinates, at one release version. The platform's managed
+versions must match the repository or the shipped JVM dependency inventory. S4 owns external consumer/template
+compilation and the complete kind matrix.
+
+`records/histmersion-server.build` is the CI builder's record in the existing launcher's key/value format. It must
+declare `mode=native`, `origin=ci`, the SHA-256 of `kit/SHA256SUMS` and the empty plugin-set digest. The accompanying
+`histmersion-server.plugin-set.json` has the empty digest/jars, native mode and kit SPI version. Assembly copies
+these records unchanged; it does not fabricate a local build record or run either application image.
+
+`dependencies.json` is generated by the producers from the dependencies actually compiled into the native images
+and web UI, and all kit/resolver/Sloth jars. Each row has `scope` (`jvm`, `native` or `web`), `name`, `version`,
+`license` and a nonempty `files` array of **release-relative** paths. JVM names use Maven `group:artifact` coordinates
+when they participate in platform version management. Every kit jar must have a row; native runtime and web notices
+must be present. The list includes first-party jars under their own AGPL licence to make coverage total. It must
+cover the CLI's dependency closure too, even where it differs from the server kit. The native producer is responsible
+for that closure; assembly cannot recover a linked binary's dependency inventory. Test/dev dependencies are absent.
+The downloaded artifact's identity/digest and the extracted input inventory travel in `release-inputs.json`.
+
+### CI assembly and validation
+
+Dispatch `bundle.yml` with the green source run ID and its full commit. It downloads artifacts using GitHub's API,
+checks the run's head/conclusion and each artifact's source run/head/digest, refuses unexpected archive members,
+and records the extracted bytes/modes. Only CI may record a handoff or assemble a complete release:
+
+```bash
+python3 scripts/bundle/assemble.py unpack-inputs target/ci-download target/ci-inputs
+python3 scripts/bundle/assemble.py record-inputs target/ci-inputs --source-run target/ci-source/run.json --artifacts target/ci-source/artifacts.json
+python3 scripts/bundle/assemble.py assemble release --inputs target/ci-inputs --pg target/bundle-runtimes/pg --converter target/bundle-runtimes/converter
+python3 scripts/bundle/assemble.py validate target/bundle/release
+```
+
+The assembler invokes S1, copies the kit/repository/build records and runtimes, adds portable installers and their
+helpers, and generates `THIRD-PARTY.md` from producer and installed-runtime metadata. Model versions are their
+content-inventory digests; CPython's licence and model/package licence files remain in their runtime trees. Root
+`LICENSE`/`NOTICE` come from this checkout. Only S1's tracked seeds, readmes/licences and extract pins enter `db/`;
+builders, testdata, downloaded extracts and caches do not. `release.json` records the source commit/platform,
+tracked seed inventory and every shipped file's digest/mode or internal symlink target.
+
+The validator checks these components, provenance, image/PG/Python platform, lock/app freshness and exact seed/file
+inventory. It rejects missing, additional, changed and wrongly permissioned assets. A successful validation precedes
+`release.tar.gz`; the tar normalizes ownership/timestamps and gzip timestamps, while preserving file modes and
+internal links. CI validates again before uploading the archive, digest, manifest and third-party report. It installs
+no service and runs no application self-check; S2/S7 supply those exact-image proofs. An archive alone does not close
+S6/S7 or M9 final composition.
+
+Run the S6 isolated suites with:
+
+```bash
+python3 -B -m unittest discover -s scripts/bundle/tests -p test_runtimes.py -v
+python3 -B -m unittest discover -s scripts/bundle/tests -p test_release.py -v
+```
 
 ## Installers and the macOS rehearsal (M11 S5)
 

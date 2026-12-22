@@ -8,8 +8,9 @@ and the sbt launcher reads the project's pin.
 
 `just bundle <stage-name> [native-directory]` stages **already built** native inputs with S1's contract under
 `target/bundle/`. It does not build an image or produce S6's complete release archive. Use exact-head CI artifacts
-as inputs. The stage must not already exist. Complete kit/repository/runtime assembly remains S6's producer;
-master's `scripts/bundle/server.sh` must not be used for next assembly.
+as inputs. The stage must not already exist. Complete releases use S6's CI-only assembler and artifact contract in
+the [bundle guide](../bundle/README.md#runtime-and-release-assembly-m11-s6). `scripts/bundle/server.sh` refuses the
+retired build-during-assembly path. The `bundle.yml` workflow waits for S2–S4's exact-head producer artifacts.
 
 `just test-db` prepares a disposable PostgreSQL cluster on 127.0.0.1:55473 and creates `histmersion_test`. When
 needed it installs the pinned pixi environment in `runtime/postgres`; `HISTMERSION_PG_BIN_DIR` may instead select
