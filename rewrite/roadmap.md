@@ -43,6 +43,11 @@ The cut-over bar is **functional parity**, not identical answers:
 - **research in flight continues**: goals, managers, work lists, reviews, acquisitions and scheduled runs resume on
   the new version from the state the old one left.
 
+The web page is the one place where the look matters: it should **look like the current app**, with the changes
+the owner already asked for, while the API behind it is free to improve. M10's acceptance is a visual comparison of
+the same views at phone, tablet and wide widths (screenshots of master and next side by side, reviewed, plus a
+perceptual diff where it helps), not equality of requests or of the accessibility tree.
+
 Outputs (drafts, model answers, rankings) need not be identical. The MCP tools, CLI commands and REST shapes are
 means to these ends and carry no commitment. Wherever an acceptance cell below says "equivalence", "oracle" or
 "replay", it is satisfied by functional, law and two-twin contract tests of the same capability, plus the data and
