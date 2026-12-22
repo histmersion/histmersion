@@ -258,16 +258,24 @@ The generator runs on the JVM and needs no running server or native binary.
 | <code>histmersion acquire why &lt;id&gt;</code> | <code>library.read</code> | Why one acquisition-list item is where it is: its verdict and its kept attempts |
 | <code>histmersion agent allowance &#91;--target &lt;value&gt;&#93; &#91;--limit &lt;value&gt;&#93; &#91;--reserve &lt;value&gt;&#93; &#91;--json&#93; &#91;--body &lt;json&gt;&#93;</code> | <code>settings.write</code> | save a model's or a provider's (provider:&#42;) allowance over config: limits like 500k tokens/5h or 5 usd/day, and a reserve percent kept back |
 | <code>histmersion agent allowance reset --target &lt;value&gt;</code> | <code>settings.write</code> | drop a target's saved allowance, so config's applies again |
+| <code>histmersion agent cancel &lt;id&gt;</code> | <code>research.write</code> | Cancel a run; a running step loses its authority before its owned processes are stopped. |
+| <code>histmersion agent compare &#91;--id &lt;value&gt;&#93;</code> | <code>research.read</code> | Compare at least two distinct runs of the same pipeline on the same target, including all attempts and outputs. |
 | <code>histmersion agent doctor &#91;--offline &lt;value&gt;&#93;</code> | <code>settings.read</code> | check every AI provider without spending anything: its own checks, each chained model's client, and (unless offline) its free model listing; then every role's chain and the allowances |
 | <code>histmersion agent generate &#91;--runtime &lt;value&gt;&#93; &#91;--out &lt;value&gt;&#93; &#91;--json&#93; &#91;--body &lt;json&gt;&#93;</code> | <code>settings.write</code> | write the per-runtime agent definitions (Claude Code plugins, Codex home, opencode config) from the server's bundled agents and skills, on the server's disk: runtimes claude-code, codex or opencode (default all three), out a directory on the server instead of its runtimes directory |
 | <code>histmersion agent models</code> | <code>settings.read</code> | each step role's model chain in effect (saved over config) with every model's standing, the model a run would use now, its paid fallthrough, and the allowances |
 | <code>histmersion agent models reset &lt;role&gt;</code> | <code>settings.write</code> | drop a step role's saved model chain, so config's applies again |
 | <code>histmersion agent models set &lt;role&gt; &#91;--model &lt;value&gt;&#93; &#91;--json&#93; &#91;--body &lt;json&gt;&#93;</code> | <code>settings.write</code> | save a step role's model chain over config: models in order, each provider:model; the first usable one is used |
+| <code>histmersion agent pause &lt;id&gt;</code> | <code>research.write</code> | Pause a queued run or request a running run to pause after its current step. |
 | <code>histmersion agent probe &#91;--citekey &lt;value&gt;&#93; &#91;--model &lt;value&gt;&#93; &#91;--json&#93; &#91;--body &lt;json&gt;&#93;</code> | <code>settings.write</code> | one model call offered only get&#95;source and asked for a source's citekey, exact title and year: proves the model is reachable, calls tools and answers in the schema, and checks the answer against the record |
 | <code>histmersion agent quota</code> | <code>settings.read</code> | the plan pools (claude-plan, chatgpt-plan): each window's last reading against its floor, the hold, the provider's refusal, today's refreshes, and which roles may fall through to a paid key |
 | <code>histmersion agent quota fallthrough &lt;role&gt; &#91;--body &lt;json&gt;&#93;</code> | <code>settings.write</code> | let a role's chain fall from a plan below its floor to a paid key, or stop it there; saved over config |
 | <code>histmersion agent quota refresh &#91;--body &lt;json&gt;&#93;</code> | <code>settings.write</code> | take a fresh reading of one plan pool, or of both |
 | <code>histmersion agent quota set &lt;pool&gt; &#91;--body &lt;json&gt;&#93;</code> | <code>settings.write</code> | hold or release a plan pool (a held pool is used by no run), and save its floors over config (window=percent, …; empty drops the saved floors) |
+| <code>histmersion agent resume &lt;id&gt; &#91;--budget-usd &lt;value&gt;&#93; &#91;--budget-tokens &lt;value&gt;&#93; &#91;--json&#93; &#91;--body &lt;json&gt;&#93;</code> | <code>research.write</code> | Queue a paused run again, optionally replacing its token and USD budgets; completed checkpoints are reused. |
+| <code>histmersion agent run &lt;pipeline&gt; &#91;--dry-run&#93; &#91;--target &lt;value&gt;&#93; &#91;--params &lt;value&gt;&#93; &#91;--model &lt;value&gt;&#93; &#91;--budget-usd &lt;value&gt;&#93; &#91;--budget-tokens &lt;value&gt;&#93; &#91;--goal &lt;value&gt;&#93; &#91;--parent &lt;value&gt;&#93; &#91;--acquire-item &lt;value&gt;&#93; &#91;--dry-run &lt;value&gt;&#93; &#91;--json&#93; &#91;--no-wait&#93; &#91;--body &lt;json&gt;&#93;</code> | <code>research.write</code> | Queue a registered server pipeline and return its durable run id immediately. Params is a JSON document as text. Unknown pipelines are refused. |
+| <code>histmersion agent runs &#91;--status &lt;value&gt;&#93; &#91;--pipeline &lt;value&gt;&#93; &#91;--manager &lt;value&gt;&#93; &#91;--goal &lt;value&gt;&#93; &#91;--model &lt;value&gt;&#93; &#91;--provider &lt;value&gt;&#93; &#91;--origin &lt;value&gt;&#93; &#91;--since &lt;value&gt;&#93; &#91;--until &lt;value&gt;&#93; &#91;--subject &lt;value&gt;&#93; &#91;--limit &lt;value&gt;&#93; &#91;--before &lt;value&gt;&#93; &#91;--upTo &lt;value&gt;&#93;</code> | <code>research.read</code> | List durable runs newest first, filtered by status, pipeline, manager, goal, model, provider, origin, time and target text; returns bounded keyset pages and counts under every filter but each count's own dimension. |
+| <code>histmersion agent show &lt;id&gt;</code> | <code>research.read</code> | Read a durable run with every checkpoint attempt and its ordered trace. |
+| <code>histmersion agent status &lt;id&gt;</code> | <code>research.read</code> | Read a run's current state, context, usage and observations without checkpoint traces. |
 | <code>histmersion agent-state delete &lt;key&gt;</code> | <code>research.write</code> | delete one entry of the agents' state |
 | <code>histmersion agent-state get &lt;key&gt;</code> | <code>research.read</code> | one entry of the agents' state: its JSON document and when it was last set |
 | <code>histmersion agent-state list</code> | <code>research.read</code> | the agents' state: a key-value store of JSON documents that survives across sessions, every key in byte order |
@@ -493,7 +501,21 @@ Global options: `--server <url>`, `--json`, `--help`; automated caller options: 
 | --- | --- | --- | --- |
 | <code>acquire list</code> | <code>--all</code> | Optional |  |
 | <code>agent allowance reset</code> | <code>--target</code> | Required | provider:model or provider:&#42; |
+| <code>agent compare</code> | <code>--id</code> | Optional |  |
 | <code>agent doctor</code> | <code>--offline</code> | Optional | skip the providers' model listings |
+| <code>agent runs</code> | <code>--before</code> | Optional |  |
+| <code>agent runs</code> | <code>--goal</code> | Optional |  |
+| <code>agent runs</code> | <code>--limit</code> | Optional |  |
+| <code>agent runs</code> | <code>--manager</code> | Optional |  |
+| <code>agent runs</code> | <code>--model</code> | Optional |  |
+| <code>agent runs</code> | <code>--origin</code> | Optional |  |
+| <code>agent runs</code> | <code>--pipeline</code> | Optional |  |
+| <code>agent runs</code> | <code>--provider</code> | Optional |  |
+| <code>agent runs</code> | <code>--since</code> | Optional |  |
+| <code>agent runs</code> | <code>--status</code> | Optional |  |
+| <code>agent runs</code> | <code>--subject</code> | Optional |  |
+| <code>agent runs</code> | <code>--until</code> | Optional |  |
+| <code>agent runs</code> | <code>--upTo</code> | Optional |  |
 | <code>archive info</code> | <code>--id</code> | Required |  |
 | <code>archive search</code> | <code>--q</code> | Required |  |
 | <code>archive search</code> | <code>--rows</code> | Optional |  |
@@ -810,6 +832,7 @@ Global options: `--server <url>`, `--json`, `--help`; automated caller options: 
 
 | operation | reason |
 | --- | --- |
+| <code>agent&#95;quota&#95;claude</code> | a runtime report authenticated by a run token or a settings writer |
 | <code>asset&#95;file</code> | figure bytes travel as an HTTP binary response |
 | <code>basemap&#95;tile</code> | a tile is binary: only REST serves it |
 | <code>calibre&#95;audit&#95;local</code> | the CLI supplies its local provider's metadata over HTTP; file bytes use the existing ingest endpoint |
@@ -836,6 +859,7 @@ Global options: `--server <url>`, `--json`, `--help`; automated caller options: 
 | <code>quick&#95;search</code> | the page's search box asks it; an agent and the command line search with search |
 | <code>reocr&#95;source</code> | the document travels as a binary upload or download over HTTP |
 | <code>resolve</code> | the page's identifier links ask it; agents read a source or an article by its own tool |
+| <code>run&#95;status</code> | the CLI has dedicated runs, show and compare commands |
 | <code>source&#95;articles</code> | the reading pane lists a source's citing articles; get&#95;source's view lists them for agents |
 
 <!-- END CLI REFERENCE -->
