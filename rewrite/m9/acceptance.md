@@ -4279,3 +4279,36 @@ approving a plan is the seeding manager's, S11). The spot-check's "read by a too
 checked. Two warnings stay for later: a resumed run repeats the spot-check warning when the panel step is replayed, and
 master's per-dropped-spot-check `rules: dropped —` lines are not written. Composition's incremental compile crashed
 twice in the capture checker (`CyclicReference … EndpointSecurityInputsOps`); `server/clean` then compile passes.
+
+### 17.7 compile-article v2 and the approval tools in McpSuite (branch `m9-s10`, 2026-12-22)
+
+`McpSuite`'s expected tools/list now holds S8's four approval tools (`list_approvals`, `decide_approval`,
+`approval_digest`, `decide_approvals`) after `run_status`, the operations catalogue's order; checked against the live
+listing (9 cases pass). S10 adds no tool, endpoint or CLI command.
+
+| part | built | proof |
+|---|---|---|
+| model | research-model `workflows.CompileArticle` as a `RunProgram` (pipeline `compile-article`, version 2; master's steps `snapshot`, `filter`, `extract-n`, `evidence`, `draft`, `approve`, `write`, `review`, `close`), `CompileEvidence` (the claim check: every quote found in the source's record by the review's quote matcher and ratio, confidence words, the claim cap, a reason for an unused source; on the last round unverifiable claims are dropped and kept as warnings; the evidence model: due weight, the disagreement links among the filter's sources, the disputed, Not used with retracted sources), `CompileDraft` (the self-check on M5's `DraftService.checked` and the review's mechanical findings — links, escaped brackets, Sources cited, hand-written Not used and Method, uncited paragraphs, filler, the kind's sections — plus master's own: citations outside the claim table, the first citation of a non-current source states its status, the new article's title and summary, the reasons' checks, every tabled source cited or reasoned; fatal flaws go back on every round, the rest are kept on the last and listed in the approval) | `CompileEvidenceSuite` (6), `CompileDraftSuite` (5) |
+| stored rows | research-infra `stored.CompileCheckpoints` (`ResearchStorage.compileArticle`): master's document for every step (snapshot with its filter or its query/topics/tags, filter, extraction, evidence with its claims object, draft, write with its boolean, review run id or null, close line); the approval through automation's `ApprovalCheckpoint` codec. Vocabularies keep master's spellings (read from the live checkpoints with read-only `query` statements, no text copied) | `CompileCheckpointsSuite` (4) |
+| surface | research-surface `ArticleCompiler` (the extractor and writer as checked model steps over the canonical definitions; the draft is checked against the corpus inside validation), `CompiledArticles` (the owner: snapshot and the run's filter, the filter's sources capped at `max-sources` with a warning, the evidence's links through `CitationService.disagreeing`, the blocking `article-publish` approval written through `ApprovalService.Proposals.subject`, the write — a new article only while its slug is free, an extension with the snapshot's update token checked first, a task item and warning when either fails, the filter and reasons recorded —, the chained review-article run with fix and the review roles' `--model-for`, the goal link, the UTC worklog line); research-wire `CompileAnswer`; research-config `CompileArticleConfig` (`agents.compile`, `agents.verify.quote-min-ratio`, `limits.coverage-reason-chars`; no new key) | `CompileArticleConfigSuite` (2) |
+| server | `ResearchWorkflowsWiring.compileArticle`, settings graph node `agents.compile-article`, `AgentRegistry` registration, the `Children` port (engine start under the held agents lease with the run-budget defaults) | `CompileWorkflowContract` on both twins (below), `AutomationRegistrySuite` 3, `SettingsContractSuite` 9 |
+
+`CompileWorkflowContract` (server; `InMemoryResearchWorkflowSuite` and `PostgresResearchWorkflowSuite`, 20 + 20 with
+the filter and review contracts), seven cases on each twin: a create run extracts each source, drafts, waits on the
+open `article-publish` approval, and once approved writes the article with its filter, chains a review-article run
+(origin `run`, parent, goal, `fix`), links the goal and logs; the self-check sends a draft with an uncited paragraph
+back with that reason; a dry run opens no approval, writes nothing, starts no review and keeps the would-write payload;
+a rejected draft is not written; an extension reads only the source the article does not cite, and a write while it
+waits leaves the person's text, a warning and a task; approved in time it appends under the named heading and records
+the run's filter; **resume**: a master-shaped run journalled through `extract-1` (master's documents) continues with one
+extraction and the draft, no model call repeated, seqs 1 to 6.
+
+Not built: propose-articles v1; the autopilot's `checked` decision of `article-publish` (S11); the writer's
+`check_edits` tool is offered by the definition but the step passes no tool, as review-article's fixer does; master's
+up-front refusal of a new article without a title or filter is now the snapshot step's failure.
+
+Uncached on this head: research-model `testOnly *` (24 suites), research-surface, research-infra and research-config
+`testOnly *`, `InMemoryResearchWorkflowSuite` 20 and `PostgresResearchWorkflowSuite` 20 (55473, `histmersion_test`),
+`McpSuite` 9, `McpContractSuite` 2, `AgentMcpSuite` 6, `OpenApiContractSuite` 3, `AgentToolboxSuite` 8,
+`AutomationRegistrySuite` 3, `ResearchContributionSuite` 23, `SettingsContractSuite` 9, `architecture/testOnly *`
+(13 suites), `format-check.sh` with its canary. Pinned JDK 25.6.5.1, no native build.
