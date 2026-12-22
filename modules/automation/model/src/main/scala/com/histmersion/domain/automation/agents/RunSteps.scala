@@ -122,7 +122,8 @@ final class RunSteps(
   def approval(
       name: Checkpoint.Name,
       codec: Codec[RunApprovals.Decided],
-      proposed: ApprovalService.Proposed
+      proposed: ApprovalService.Proposed,
+      mode: RunApprovals.Mode = RunApprovals.Mode.Configured
   )(using proposer: Creator): Either[Halt, RunApprovals.Decided] =
     val seq = sequence.getAndUpdate(Checkpoint.Seq.after)
     control.entered(seq, RunJobs.Stamp.now(clock))
@@ -146,7 +147,9 @@ final class RunSteps(
             for
               _ <- admitted
               store <- approvals.toRight(NonEmptyVector.one(Refused.ApprovalsUnavailable))
-              record <- store.open(run, seq, proposed)(using proposer)
+              record <-
+                if mode == RunApprovals.Mode.Manual then store.manual(run, seq, proposed)(using proposer)
+                else store.open(run, seq, proposed)(using proposer)
             yield record
           }
           .left

@@ -12,12 +12,26 @@ final class RunApprovalStore(approvals: ApprovalService, opening: Option[RunAppr
   def open(run: RunService.Record, seq: Checkpoint.Seq, proposed: ApprovalService.Proposed)(using
       Creator
   ): Either[Problems, ApprovalService.Record] =
+    requested(run, seq, proposed, RunApprovals.Mode.Configured)
+
+  def manual(run: RunService.Record, seq: Checkpoint.Seq, proposed: ApprovalService.Proposed)(using
+      Creator
+  ): Either[Problems, ApprovalService.Record] =
+    requested(run, seq, proposed, RunApprovals.Mode.Manual)
+
+  private def requested(
+      run: RunService.Record,
+      seq: Checkpoint.Seq,
+      proposed: ApprovalService.Proposed,
+      mode: RunApprovals.Mode
+  )(using Creator): Either[Problems, ApprovalService.Record] =
     val id = ApprovalRunFacts.id(run)
     approvals.forStep(id, seq).flatMap {
       case Some(record) => Right(record)
       case None         =>
         val named = proposed.modify(_.run).setTo(Some(id)).modify(_.seq).setTo(Some(seq))
-        opening.fold(approvals.open(named))(_.open(run, named))
+        if mode == RunApprovals.Mode.Manual then approvals.open(named)
+        else opening.fold(approvals.open(named))(_.open(run, named))
     }
 
   def ready(run: RunService.Record): Either[Problems, Boolean] =
