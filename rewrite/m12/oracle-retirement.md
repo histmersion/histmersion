@@ -18,7 +18,7 @@ Mean and worst wall time per suite over the last 150 pre-push logs (`.claude/not
 | BundleImportReplaySuite | 18.5 | 112.3 | 2 | **reduced** to `MasterArchiveImportSuite` (§2.9) |
 | CatalogueBundleReplaySuite | 18.5 | 32.1 | 3 | |
 | MediaLinkOracleSuite | 16.8 | 80.9 | 3 | **retired** (§2.2) |
-| CatalogueOracleSuite | 14.7 | 82.9 | 5 | |
+| CatalogueOracleSuite | 14.7 | 82.9 | 5 | **retired** (§2.11) |
 | MediaCardReplaySuite | 11.9 | 56.4 | 6 | **retired** (§2.3) |
 | LibraryOracleSuite | 10.0 | 43.0 | 7 | |
 | MediaCoverReplaySuite | 9.7 | 48.4 | 2 | **retired** (§2.4) |
@@ -445,6 +445,58 @@ Mutation:
 |---|---|---|
 | 31 | revert the rejected-alias fix (df620b71a0) | `MasterArchiveImportSuite` catalogue case: the repeated since import changes rows |
 
+### 2.11 Catalogue reads and writes over HTTP — `CatalogueOracleSuite` (retired)
+
+What it did: loaded master's catalogue fixture (`oracle/catalogue/fixture.sql`) into next's schema and replayed every
+recorded catalogue line over HTTP and MCP — the places, periods, events, evidence, passages, histogram and map reads
+and tools (`periods.txt`, `places.txt`, `events.txt`, `evidence.txt`, `passages.txt`, `map.txt`), the hand-curated
+writes on a rewound fixture (`written.txt`, `rewind-writes.sql`: places add/name/override/merge/remove/rename, events
+put/patch/rename/delete and the GVP import, attestations, event links), and the gazetteer (`gazetteer.txt`: seed, its
+sources, a pinned extract and a drop folder, the geocoder) — comparing each answer with master's.
+
+The services under those routes already had two-twin contracts; the replay's distinct catch was the controller layer
+between the wire and the service. A sweep of pass-through mutations there found the gaps below, each closed by a
+controller or handler case over the in-memory services, then the suite was retired.
+
+| capability | covered by |
+|---|---|
+| places: search by text and year, geo with picks and limits, show with aliases and counts, children/tree/parents as of a year, footprints, names, overrides | `PlacesControllersSuite` (now with the as-of hierarchy and the search narrowing); `PlaceServiceContract` (both twins) |
+| places writes: add, names by hand, overrides, merge, remove, rename, site types | `PlacesControllersSuite`; `PlaceServiceContract` |
+| periods: search by text, region and years, show, seed, import, fetch | `PeriodsHandlersSuite` (now with the year window); `PeriodServiceContract` |
+| events: list by window, kind and page, show, geo, links, leads, corrections by status, patch, import | `EventsControllersSuite` (now with the list narrowing and the corrections status); `EventServiceContract`, `EventImportServiceContract`, `CorrectionSuite`, `EventLinkServiceContract` |
+| attestations: list by citekey, target and page, put, patch, refusals | `EvidenceControllersSuite` (now with the list narrowing); `AttestationServiceContract`; `EvidenceHttpSuite` |
+| findings, aggregate and histogram reads behind the catalogue's time views | `SearchControllersSuite` (new: every search field reaches the filter; the histogram's width); `SearchServiceContract` |
+| passages of a source | `LibraryHandlersSuite` (now with the asked context); `PassagesSuite` |
+| map tiles | `MapTileServiceContract` (both twins); `CapturedTileOrderSuite`, `GridTileOrderSuite` |
+| gazetteer: seed, sources, pinned extract, drop folder, hierarchy, geocoder | `GazetteerControllersSuite`; `GazetteerServiceContract`; `RegisteredCataloguesSuite` |
+
+Deleted with it: `CatalogueOracleJobSuite` (it tested the replay's job-shape normalisation), the replay-only parts of
+`CatalogueOracle` (`plan`, the verdict tables, `currentJobShape`), and the recorded answers no other suite reads
+(`events.txt`, `evidence.txt`, `gazetteer.txt`, `map.txt`, `passages.txt`, `places.txt`, `written.txt`,
+`rewind-writes.sql`). `fixture.sql` and `data.txt` stay for `CatalogueLintSuite`, `periods.txt` for
+`PeriodsOracleSuite`, `exchange.txt` for the M8 ledger.
+
+Mutations:
+
+| # | mutation | caught by |
+|---|---|---|
+| 32 | the corrections read's default stops excluding agreed corrections (Postgres) | `PostgresEventServiceSuite` (already) |
+| 33 | `PlacesControllers.tree` drops `asOf` | `PlacesControllersSuite` (new case) |
+| 34 | `EventsControllers` list drops `to` | `EventsControllersSuite` (new case) |
+| 35 | `EventsControllers` list drops `kind` | `EventsControllersSuite` (new case) |
+| 36 | `EventsControllers` list drops `offset` | `EventsControllersSuite` (leads, already; and the new case) |
+| 37 | `PeriodsControllers.search` drops `to` | `PeriodsHandlersSuite` (new case) |
+| 38 | `EvidenceControllers.list` drops the target id | `EvidenceControllersSuite` (new case) |
+| 39 | `SearchControllers.parsed` drops the span's upper bound | `SearchControllersSuite` (new) |
+| 40 | `SearchControllers.histogram` drops the asked width | `SearchControllersSuite` (new) |
+| 41 | `EventsControllers.corrections` drops the asked status | `EventsControllersSuite` (new case) |
+| 42 | `LibraryControllers.passages` drops the asked context | `LibraryHandlersSuite` (new case) |
+| 43 | `PlacesControllers.search` drops the text and the year | `PlacesControllersSuite` (new case) |
+
+Mutations 33–43 were caught by no suite but the replay before their cases.
+
+Time: replay mean 14.7 s (worst 82.9 s) → the new cases run in-memory in well under a second.
+
 ## 3. Inventory
 
 `rewrite/m12/oracle-inventory.tsv` is regenerated with `python3 tools/refactor/OracleRetirement.py --write` in each
@@ -492,6 +544,7 @@ contract tests; this table is the list M12 reads.
 | MediaContributionSuite | media in bundles: paged figures and links, bounded blobs, since-scopes, folds of a paired source, provider pictures left out, the media-licence check | §2.8 |
 | AssetServiceContract's Calibre sequence (`CalibreOracle`) | a Calibre cover batch | AssetServiceContract's Calibre cases (both twins), now with the walk order |
 | BundleImportReplaySuite (answer comparisons) | import master's existing bundles once, without losing a row | MasterArchiveImportSuite (§2.9) |
+| CatalogueOracleSuite | places, periods, events, evidence, passages, histogram and map reads and tools; the hand-curated catalogue writes; the gazetteer | §2.11 |
 | PR #682's S8 import replays (not merged) | import each owner's master archives whole and since, repeat-safe | MasterArchiveImportSuite (§2.10); CarriedSourceContractSuite; ImportCompositionSuite; PlanMergeSuite |
 | ResearchOracleReplaySuite, ServedToolReplaySuite | every research article capability (list, read, coverage, write, patch, versions, rename/delete, review, drafts, lint/repair, note export/import, pages) | the table in §2.6 |
 
