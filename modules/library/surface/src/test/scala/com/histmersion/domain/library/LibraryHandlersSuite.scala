@@ -101,6 +101,31 @@ final class LibraryHandlersSuite extends FunSuite:
       Some(Outcome.Refused)
     )
 
+  test("a strict put with a formatting error is refused and writes nothing; a lenient one is written"):
+    val citekey = WireCitekey("zqx2000_x")
+    val broken =
+      put(WireSource.Title("x"), (None, None)).modify(_.notes).setTo(Some(WireSource.Notes("<div> never closed")))
+    val answered = handlers(writers)
+    val refused =
+      answered.answer(
+        LibraryOperations.PutSource,
+        (citekey, broken, WireSource.Strict(literal = true)),
+        Principal.Local
+      )
+    assert(refused.isLeft, refused.toString)
+    assertEquals(
+      outcome(
+        answered.answer(LibraryOperations.ShowSource, (citekey, WireSource.WithBody(literal = false)), Principal.Local)
+      ),
+      Some(Outcome.NotFound)
+    )
+    assertEquals(
+      answered
+        .answer(LibraryOperations.PutSource, (citekey, broken, WireSource.Strict(literal = false)), Principal.Local)
+        .map(_.source.citekey),
+      Right(citekey)
+    )
+
   test("a put's edges are trimmed, a blank src is none, a former citekey leads to its source; another src is refused"):
     val citekey = WireCitekey("zqauthor2019_roads")
     def edged(src: Option[WireCitekey]): WireSource.Put =
