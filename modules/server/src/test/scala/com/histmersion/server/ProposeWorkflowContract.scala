@@ -1,7 +1,7 @@
 package com.histmersion
 package server
 
-import api.research.workflows.PlanAnswer
+import api.research.workflows.ArticlesAnswer
 import domain.automation.agents.{
   AgentDefinition,
   AgentRole,
@@ -342,8 +342,8 @@ object ProposeWorkflowContract:
       ),
       AreaPlanner(
         value(CanonicalFiles.bundled(AgentDefinition.bundled.flatMap(_.tools).distinct, AgentRole.values.toVector)),
-        JsonAnswer.of[PlanAnswer.Articles](ReviewPanelist.shape[PlanAnswer.Articles]),
-        JsonCheckpoint.of[PlanAnswer.Articles],
+        JsonAnswer.of[ArticlesAnswer.Plan](ReviewPanelist.shape[ArticlesAnswer.Plan]),
+        JsonCheckpoint.of[ArticlesAnswer.Plan],
         codecs,
         settings,
         new FilterInferrer.Selection:

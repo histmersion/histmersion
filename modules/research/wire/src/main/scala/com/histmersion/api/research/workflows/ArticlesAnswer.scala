@@ -10,7 +10,7 @@ import hearth.kindlings.tapirschemaderivation.KindlingsSchema
 import io.github.iltotore.iron.constraint.any.Pure
 import sttp.tapir.Schema.annotations.{description, encodedName}
 
-object PlanAnswer:
+object ArticlesAnswer:
   type Text = Text.T
   object Text extends Newtype[String, Pure]
 
@@ -27,7 +27,7 @@ object PlanAnswer:
         KindlingsSchema
 
   @encodedName("ArticlesAnswer")
-  final case class Articles(
+  final case class Plan(
       @description("How the articles cover the research area and what they leave open, in two or three sentences")
       rationale: Text,
       @description("The new articles, the most needed first") articles: Vector[Article]

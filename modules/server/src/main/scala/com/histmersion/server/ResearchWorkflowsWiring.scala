@@ -1,7 +1,7 @@
 package com.histmersion
 package server
 
-import api.research.workflows.{CompileAnswer, FilterAnswer, PlanAnswer, ReviewAnswer}
+import api.research.workflows.{ArticlesAnswer, CompileAnswer, FilterAnswer, ReviewAnswer}
 import domain.automation.agents.{ApprovalCheckpoint, JsonCheckpoint, OutputComparison, RunOptionsParser, RunSelection}
 import domain.automation.agents.generation.Canonical
 import domain.automation.approvals.{ApprovalService, DecisionPolicy}
@@ -198,8 +198,8 @@ final class ResearchWorkflowsWiring(
       ),
       AreaPlanner(
         inputs.canonical,
-        JsonAnswer.of[PlanAnswer.Articles](ReviewPanelist.shape[PlanAnswer.Articles]),
-        JsonCheckpoint.of[PlanAnswer.Articles],
+        JsonAnswer.of[ArticlesAnswer.Plan](ReviewPanelist.shape[ArticlesAnswer.Plan]),
+        JsonCheckpoint.of[ArticlesAnswer.Plan],
         codecs,
         inputs.proposeArticles,
         FilterInferrer.Selection(selection),
