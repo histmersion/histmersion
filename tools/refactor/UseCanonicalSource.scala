@@ -24,6 +24,10 @@ object UseCanonicalSource:
     def within(node: Tree): List[Tree] = node match
       case _: Pkg => Nil
       case other  => other :: other.children.flatMap(within)
+    def inInputs(node: Tree): Boolean = node.parent.exists {
+      case owner: Defn.Class if owner.name.value == "Inputs" => true
+      case parent                                            => inInputs(parent)
+    }
     val edits = tree
       .collect {
         case pkg: Pkg if owners.contains(pkg.ref.syntax) =>
@@ -34,21 +38,31 @@ object UseCanonicalSource:
               case _                  => None
             name.filter(owners(pkg.ref.syntax)).toList.flatMap { owner =>
               within(stat).collect {
-                case parameter: Term.Param if parameter.name.value == "canonical" && parameter.decltpe.exists {
+                case parameter: Term.Param
+                    if !inInputs(parameter) && parameter.name.value == "canonical" && parameter.decltpe.exists {
                       case Type.Name("Canonical") => true
                       case _                      => false
                     } =>
-                  parameter.decltpe.get.pos -> "Canonical.Source"
+                  (parameter.decltpe.get.pos.start, parameter.decltpe.get.pos.end, "Canonical.Source")
+                case input: Defn.Class if input.name.value == "Inputs" =>
+                  val parameters = input.ctor.paramss.flatten
+                  val last = parameters.lastOption.filter(parameter =>
+                    parameter.name.value == "canonical" && parameter.decltpe
+                      .exists(tpe => Set("Canonical", "Canonical.Source").contains(tpe.syntax))
+                  )
+                  (parameters.dropRight(1).lastOption, last) match
+                    case (Some(before), Some(parameter)) => (before.pos.end, parameter.pos.end, "")
+                    case _                               => (input.pos.start, input.pos.start, "")
                 case Term.Select(Term.Name("CanonicalFiles"), name @ Term.Name("bundled")) if fixtures(owner) =>
-                  name.pos -> "bundledSource"
+                  (name.pos.start, name.pos.end, "bundledSource")
               }
             }
           }
       }
       .flatten
       .distinct
-    edits.sortBy(_._1.start).reverse.foldLeft(source) { case (text, (position, replacement)) =>
-      text.patch(position.start, replacement, position.end - position.start)
+    edits.sortBy(_._1).reverse.foldLeft(source) { case (text, (start, end, replacement)) =>
+      text.patch(start, replacement, end - start)
     }
 
   def main(arguments: Array[String]): Unit =

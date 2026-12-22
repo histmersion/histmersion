@@ -12,7 +12,7 @@ package com.histmersion {
   }
   package server {
     final class GoalPlanningWiring(canonical: Canonical)
-    object EnrichmentWiring { final case class Inputs(canonical: Canonical) }
+    object EnrichmentWiring { final case class Inputs(settings: Settings, canonical: Canonical) }
     final class AcquisitionWiring(canonical: Other.Canonical)
     object GoalWorkflowReplay { val value = CanonicalFiles.bundled(tools, roles) }
     object EnrichWorkflowReplay { val value = CanonicalFiles.bundled(tools, roles) }
