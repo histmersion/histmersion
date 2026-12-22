@@ -1,7 +1,8 @@
 package com.histmersion
 package server
 
-import domain.automation.agents.{Engine, RunErrors as Encoding, RunSteps, RunWatchdog}
+import domain.automation.agents.{Engine, RunErrors as Encoding, RunFault, RunSteps, RunWatchdog, StepAttempt}
+import domain.kernel.entity.IdSource
 import domain.kernel.problem.Problems
 import kernel.Newtype
 import kernel.boundary.json.NewtypeJson.given
@@ -9,15 +10,27 @@ import kernel.boundary.text.Show.shown
 import operations.registry.Answers
 import util.jobs.RunJobs
 import util.jobs.stored.StoredEntry
+import util.nonempty.NonEmptyVector
 
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString, JsonValueCodec}
 import hearth.kindlings.jsoniterjson.Json
 import hearth.kindlings.jsoniterjson.codec.JsonCodec.jsonValueCodec
 import io.github.iltotore.iron.constraint.any.Pure
+import scribe.Logger
 
 import java.util.Locale
 
-final class RunErrors(answers: Answers) extends Encoding:
+final class RunErrors(answers: Answers, ids: IdSource) extends Encoding:
+  def failed(problems: Problems): StepAttempt.Error =
+    StepAttempt.Error.lift.carried(
+      RunErrors.Words.of(problems.toVector.map(problem => answers.wire(problem).text.shown).mkString("; "))
+    )
+
+  def unexpected(failure: Throwable): Problems =
+    val problem = RunFault(ids.next[RunFault]())
+    Logger.root.error(s"unhandled run fault ${problem.id.shown}", failure)
+    NonEmptyVector.one(problem)
+
   def interrupted: RunJobs.Entries = StoredEntry.written(Vector(RunErrors.interrupted))
 
   def halted(halt: RunSteps.Halt): RunJobs.Entries = halt match
@@ -86,10 +99,17 @@ final class RunErrors(answers: Answers) extends Encoding:
 
   private def other(problems: Problems): RunJobs.Entries = StoredEntry.written(problems.toVector.map { problem =>
     val wire = answers.wire(problem)
+    val data = problem match
+      case fault: RunFault => Json.obj("id" -> RunErrors.json(fault.id))
+      case _               => Json.obj("text" -> RunErrors.json(wire.text))
     StoredEntry(
-      StoredEntry.Group("Stored"),
-      StoredEntry.Case("Unrecognised"),
-      Json.obj("text" -> RunErrors.json(wire.text)),
+      problem match
+        case _: RunFault => StoredEntry.Group("Internal")
+        case _           => StoredEntry.Group("Stored"),
+      problem match
+        case _: RunFault => StoredEntry.Case("Unexpected")
+        case _           => StoredEntry.Case("Unrecognised"),
+      data,
       StoredEntry.Text.lift.carried(wire.text)
     )
   })

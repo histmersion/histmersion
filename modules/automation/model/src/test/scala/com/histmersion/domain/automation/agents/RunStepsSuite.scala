@@ -22,6 +22,9 @@ final class RunStepsSuite extends FunSuite:
   private given Creator = Creator.unrecorded
   private def clock: Clock = Clock.fixed(Instant.parse("2026-12-20T12:00:00Z"), ZoneOffset.UTC)
   private def value[A](result: Either[Problems, A]): A = result.fold(p => fail(p.toString), identity)
+  private def errors: RunSteps.Errors = new RunSteps.Errors:
+    def failed(problems: Problems): StepAttempt.Error = StepAttempt.Error("the code step failed")
+    def unexpected(failure: Throwable): Problems = NonEmptyVector.one(Engine.Refused.Interrupted)
 
   private object Text extends Newtype[String, Pure]:
     def output(number: Int): Checkpoint.Output = Checkpoint.Output.lift.carried(carry(number.toString))
@@ -54,7 +57,8 @@ final class RunStepsSuite extends FunSuite:
     )
     val run = value(runs.transition(lease, queued.row.id, expected = RunState.Queued, to = RunState.Running))
     val journal = StepJournal.InMemory(memory.cell(Vector.empty), runs)
-    def steps: RunSteps = RunSteps(run, lease, runs, journal, leases, clock, memory.cell(Checkpoint.Seq.first))
+    def steps: RunSteps =
+      RunSteps(run, lease, runs, journal, leases, clock, memory.cell(Checkpoint.Seq.first), errors = errors)
     def attempts: Vector[StepAttempt] = value(journal.attempts(run.row.id))
 
   private def details: RunSteps.Details = RunSteps.Details(
@@ -137,14 +141,14 @@ final class RunStepsSuite extends FunSuite:
   test("a code step's owner write rolls back if it crashes before its checkpoint"):
     val fixture = Fixture(RunJobs.Dry.No)
     val owned = fixture.memory.cell(0)
-    val _ = intercept[IllegalStateException] {
-      fixture.steps.code(Checkpoint.Name("code"), codec) { _ =>
-        owned.set(1)
-        throw IllegalStateException("before the checkpoint")
-      }
+    val result = fixture.steps.code(Checkpoint.Name("code"), codec) { _ =>
+      owned.set(1)
+      throw IllegalStateException("before the checkpoint")
     }
+    assert(result.isLeft)
     assertEquals(owned.get(), 0)
-    assertEquals(fixture.attempts, Vector.empty)
+    assertEquals(fixture.attempts.map(_.checkpoint.state), Vector(StepState.Failed))
+    assertEquals(fixture.attempts.flatMap(_.error), Vector(StepAttempt.Error("the code step failed")))
 
   test("parallel numbering follows declaration order and every finished branch replays"):
     val fixture = Fixture(RunJobs.Dry.No)

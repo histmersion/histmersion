@@ -77,7 +77,16 @@ abstract class QuotaPublicationContract extends FunSuite:
       storage.runs.transition(lease, queued.row.id, expected = RunState.Queued, to = RunState.Running)
     )
     val steps =
-      RunSteps(running, lease, storage.runs, storage.journal, storage.leases, clock, SharedState(Checkpoint.Seq.first))
+      RunSteps(
+        running,
+        lease,
+        storage.runs,
+        storage.journal,
+        storage.leases,
+        clock,
+        SharedState(Checkpoint.Seq.first),
+        errors = RunErrors(ServerAnswers(), RunServiceContract.ids(clock))
+      )
     val tokens = RunTokens(clock, SplittableRandom(7L), SharedState(Vector.empty))
     val _ = tokens.scoped(
       AgentDefinition.ArticleFixer.name,

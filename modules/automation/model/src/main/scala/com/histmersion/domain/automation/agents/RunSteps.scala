@@ -15,6 +15,7 @@ import io.github.iltotore.iron.constraint.any.Pure
 import java.time.Clock
 
 import scala.annotation.tailrec
+import scala.util.control.NonFatal
 
 final class RunSteps(
     run: RunService.Record,
@@ -24,6 +25,7 @@ final class RunSteps(
     leases: LeaseService,
     clock: Clock,
     sequence: SharedState[Checkpoint.Seq],
+    errors: RunSteps.Errors,
     control: Engine.Control = Engine.Control()
 )(using Creator):
   import RunSteps.*
@@ -117,32 +119,70 @@ final class RunSteps(
       case None        =>
         val started = RunJobs.Stamp.now(clock)
         val writes = Writes(run.row.dry, lease, leases, SharedState(Vector.empty))
-        runs
-          .publishing(lease, run.row.id) { _ =>
-            for
-              _ <- admitted
-              attempt <- next(seq)
-              value <- body(writes)
-              _ <- continuing
-              _ <- journal.record(
-                lease,
-                record(
-                  seq,
-                  name,
-                  attempt,
-                  StepAttempt.Kind.Code,
-                  codec.write(value),
-                  state = StepState.Done,
-                  started = started,
-                  error = None,
-                  writes = writes.recorded,
-                  observed = None
+        var attempted = Option.empty[StepState.Attempt]
+        var failed = Option.empty[Problems]
+        val result = try
+          runs
+            .publishing(lease, run.row.id) { _ =>
+              for
+                _ <- admitted
+                attempt <- next(seq)
+                value <-
+                  attempted = Some(attempt)
+                  body(writes).left.map { problems =>
+                    failed = Some(problems)
+                    problems
+                  }
+                _ <- continuing
+                _ <- journal.record(
+                  lease,
+                  record(
+                    seq,
+                    name,
+                    attempt,
+                    StepAttempt.Kind.Code,
+                    codec.write(value),
+                    state = StepState.Done,
+                    started = started,
+                    error = None,
+                    writes = writes.recorded,
+                    observed = None
+                  )
                 )
-              )
-            yield value
-          }
-          .left
-          .map(Halt.Fail(_))
+              yield value
+            }
+        catch
+          case NonFatal(failure) =>
+            val problems = errors.unexpected(failure)
+            failed = Some(problems)
+            Left(problems)
+        (result, failed, attempted) match
+          case (Left(problems), Some(_), Some(attempt)) =>
+            runs
+              .publishing(lease, run.row.id) { _ =>
+                continuing.flatMap(_ =>
+                  journal.record(
+                    lease,
+                    record(
+                      seq,
+                      name,
+                      attempt,
+                      StepAttempt.Kind.Code,
+                      Checkpoint.Output("null"),
+                      state = StepState.Failed,
+                      started = started,
+                      error = Some(errors.failed(problems)),
+                      writes = writes.recorded,
+                      observed = None
+                    )
+                  )
+                )
+              }
+              .left
+              .map(Halt.Fail(_))
+              .flatMap(_ => Left(Halt.Fail(problems)))
+          case (Left(problems), _, _) => Left(Halt.Fail(problems))
+          case (Right(value), _, _)   => Right(value)
     }
 
   private def modelAt[C^, A](
@@ -244,6 +284,10 @@ final class RunSteps(
     )
 
 object RunSteps:
+  trait Errors:
+    def failed(problems: Problems): StepAttempt.Error
+    def unexpected(failure: Throwable): Problems
+
   trait Codec[A]:
     def read(output: Checkpoint.Output): Either[Feedback, A]
     def write(value: A): Checkpoint.Output

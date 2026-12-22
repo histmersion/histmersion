@@ -11,6 +11,9 @@ import io.github.iltotore.iron.constraint.any.Pure
 import java.util.Locale
 
 object RunWording:
+  def fault(problem: RunFault): Problem =
+    entry(Problem.Case("Unexpected"), s"an unexpected run failure was logged as ${problem.id.shown}")
+
   def document(problem: RunDocuments.Refused): Problem = problem match
     case RunDocuments.Refused.NotStorable =>
       entry(Problem.Case("NotStorable"), "the run document is not valid durable JSON")

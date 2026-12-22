@@ -116,7 +116,16 @@ final class RunWatchdogFixture(
       }
   private val settings = new Live[RunWatchdog.Settings]:
     def current: RunWatchdog.Settings = policy.get()
-  val engine: Engine = Engine(runs, journal, leases, workflows, clock, memory, RunErrors(ServerAnswers()), settings)
+  val engine: Engine = Engine(
+    runs,
+    journal,
+    leases,
+    workflows,
+    clock,
+    memory,
+    RunErrors(ServerAnswers(), ids = RunServiceContract.ids(LeaseServiceContract.moving)),
+    settings
+  )
 
   def signOfLife(): Unit = activity.get().foreach(_.beat())
 

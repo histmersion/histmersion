@@ -80,7 +80,7 @@ abstract class DurableWorkerContract extends StepJournalContract:
         workflows,
         clock,
         memory,
-        RunErrors(ServerAnswers()),
+        RunErrors(ServerAnswers(), ids = RunServiceContract.ids(LeaseServiceContract.moving)),
         RunSupervisorFixture.watchdog
       )
       val queued = Vector.fill(3)(
@@ -197,7 +197,7 @@ abstract class DurableWorkerContract extends StepJournalContract:
         programs,
         clock,
         memory,
-        RunErrors(ServerAnswers()),
+        RunErrors(ServerAnswers(), ids = RunServiceContract.ids(LeaseServiceContract.moving)),
         RunSupervisorFixture.watchdog
       )
       val reported = memory.cell(Vector.empty[Problems])

@@ -28,6 +28,7 @@ import kernel.boundary.text.Show.shown
 import operations.grant.{Authorizer, Grant}
 import util.database.SharedMemory
 import util.jobs.RunJobs
+import util.nonempty.NonEmptyVector
 import util.runtime.Live
 
 import munit.FunSuite
@@ -38,6 +39,9 @@ import java.util.{HexFormat, SplittableRandom}
 import scala.caps.CapSet
 
 final class RunModelsSuite extends FunSuite:
+  private def stepErrors: RunSteps.Errors = new RunSteps.Errors:
+    def failed(problems: Problems): StepAttempt.Error = StepAttempt.Error("the code step failed")
+    def unexpected(failure: Throwable): Problems = NonEmptyVector.one(Engine.Refused.Interrupted)
   private given Creator = Creator.unrecorded
   private val clock = Clock.fixed(Instant.parse("2026-12-20T12:00:00Z"), ZoneOffset.UTC)
   private def value[A](result: Either[Problems, A]): A = result.fold(problems => fail(problems.toString), identity)
@@ -152,7 +156,8 @@ final class RunModelsSuite extends FunSuite:
     val contributed =
       Contributions[CapSet^{}](Vector.empty, Vector.empty, Vector.empty, Vector.empty, Vector.empty, Vector.empty)
     def models: RunModels[CapSet^{}]^{clients, spending, whole} =
-      val steps = RunSteps(running, lease, runs, journal, leases, clock, memory.cell(Checkpoint.Seq.first))
+      val steps =
+        RunSteps(running, lease, runs, journal, leases, clock, memory.cell(Checkpoint.Seq.first), errors = stepErrors)
       RunModels(
         running,
         steps,
@@ -225,6 +230,8 @@ final class RunModelsSuite extends FunSuite:
       whole
     )
     val errors = new RunErrors:
+      def failed(problems: Problems): StepAttempt.Error = StepAttempt.Error("the code step failed")
+      def unexpected(failure: Throwable): Problems = throw failure
       def interrupted: RunJobs.Entries =
         RunJobs.Entries("""[{"group":"Run","case":"Interrupted","data":{},"text":"interrupted by a restart"}]""")
       def halted(halt: RunSteps.Halt): RunJobs.Entries =

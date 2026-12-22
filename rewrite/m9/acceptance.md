@@ -2154,3 +2154,31 @@ the new `RunStorageJsonContract`, both run/step/quota fixture registrations, `Ru
 configuration reference and this ledger. The mechanical argument insertions use §14.24's checked tool.
 Failed-code attempt recording, broader retry/fault coverage, engine-owned replays and restored-density/native
 evidence still follow; this part does not declare S7 accepted.
+
+### 14.26 S7 failed code attempts and durable faults (branch `m9-s7b`, 2026-12-22)
+
+A refused or unexpectedly failing code body rolls its owner transaction back, then records a failed attempt
+through a fresh publication bracket. Continuation and the lease are checked again, so a stopped or fenced holder
+cannot publish even a late failure. Failed attempts retain their number, zero model usage and rendered error;
+a subsequent execution retries the failed checkpoint, and a completed checkpoint replays without another body.
+
+Unexpected nonfatal code and workflow exceptions now pass through the injected error boundary. Production mints
+an id from the server's id source, logs the exception under that id and persists public wording with the id.
+The run's structured fault entry retains its id separately; private exception details are absent from durable
+attempts and run errors. A workflow exception outside a step reaches Failed rather than leaving Running until
+reconciliation. InterruptedException keeps the existing interruption/cancellation path. ADR 0086 records why
+failure recording is a separate transaction.
+
+Uncached local evidence: step twins 35 each; `RunErrorsSuite` 1; `RunStepsSuite` 8; `EngineSuite` 3;
+`RunModelsSuite` 1; quota publication twins 3 each; real `RunRestoreSuite` 1; architecture 26 across 13 suites.
+All 116 cases passed with no database skips. The three new shared cases prove owner rollback on refusal and
+exception, failed-attempt retention followed by retry/replay, and durable workflow fault ids. Fixture argument
+insertions use §14.24's checked AST tool. The full format check, rejecting format canary and import audit of
+21 Scala files passed. No frozen run block, new deferral, enforcement change or native build
+is claimed.
+
+Files for this coherent commit: automation-model `RunSteps`, `RunErrors`, `RunFault`, `Engine` and their two
+fixtures; automation-surface `RunWording` and `RunModelsSuite`; server `RunErrors`, `ServerAnswers`, `Composition`,
+the new shared `RunFailureContract`, both step registrations, quota/control/generation/worker fixtures and the
+existing error contract; ADR 0086/index and this ledger. Broader model retry/metadata/budget coverage,
+engine-owned replays and restored-density/native evidence remain open.

@@ -132,7 +132,7 @@ abstract class RunControlContract extends RunWatchdogContract:
         workflows,
         clock,
         SharedMemory(),
-        RunErrors(ServerAnswers()),
+        RunErrors(ServerAnswers(), ids = RunServiceContract.ids(LeaseServiceContract.moving)),
         RunSupervisorFixture.watchdog
       )
       val initial = value(engine.start(lease, RunSupervisorFixture.request(RunJobs.Target("held"))))
