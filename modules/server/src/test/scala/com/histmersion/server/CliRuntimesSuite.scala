@@ -63,7 +63,8 @@ final class CliRuntimesSuite extends FunSuite:
   private def ran(
       runtime: Runtime,
       passes: AtomicReference[Vector[CodexRetention.Pass]] = AtomicReference(Vector.empty),
-      vacuums: AtomicReference[Vector[Vector[Argument]]] = AtomicReference(Vector.empty)
+      vacuums: AtomicReference[Vector[Vector[Argument]]] = AtomicReference(Vector.empty),
+      after: CodexHome^ => Unit
   )(using outbound: Http^): Either[String, ToolLoop.Result[Document]] =
     val place = Place.named(runtime.provider)
     val script = place.script(runtime)
@@ -87,17 +88,20 @@ final class CliRuntimesSuite extends FunSuite:
         pass => { val _ = passes.updateAndGet(_ :+ pass) }
       )
     )
-    PluginModelClients(Live.fixed(set), guarded, outbound, PluginModelClients.Listening.Loopback, Some(runtimes))
-      .client(runtime.ref)
-      .flatMap(client =>
-        ToolLoop(step, (_: Message.Call) => Message.Text("{}"), ToolLoop.Decider.never).run(client, whole)
-      )
-      .left
-      .map(_.toVector.map(problem => ServerAnswers().wire(problem).text.shown).mkString("; "))
+    val result =
+      PluginModelClients(Live.fixed(set), guarded, outbound, PluginModelClients.Listening.Loopback, Some(runtimes))
+        .client(runtime.ref)
+        .flatMap(client =>
+          ToolLoop(step, (_: Message.Call) => Message.Text("{}"), ToolLoop.Decider.never).run(client, whole)
+        )
+        .left
+        .map(_.toVector.map(problem => ServerAnswers().wire(problem).text.shown).mkString("; "))
+    after(runtimes.codex)
+    result
 
   test("a chain's claude-code model runs one whole step through the plugin, and the answer is decoded"):
     Http.open(AiProvidersSuite.client) {
-      val result = ran(Runtime.ClaudeCode).fold(fail(_), identity)
+      val result = ran(Runtime.ClaudeCode, after = _ => ()).fold(fail(_), identity)
       assertEquals(result.finish, ToolLoop.Finish.Answered)
       assert(result.answer.isRight, result.answer.toString)
       assertEquals(result.servedBy, Vector(ModelTurn.ServedBy("claude-sonnet-scripted")))
@@ -106,7 +110,7 @@ final class CliRuntimesSuite extends FunSuite:
 
   test("a chain's codex model runs one whole step: its tool call is recorded and the answer decoded"):
     Http.open(AiProvidersSuite.client) {
-      val result = ran(Runtime.Codex).fold(fail(_), identity)
+      val result = ran(Runtime.Codex, after = _ => ()).fold(fail(_), identity)
       assertEquals(result.finish, ToolLoop.Finish.Answered)
       assert(result.answer.isRight, result.answer.toString)
       assertEquals(result.ran.map(_.output), Vector(Message.Text("# X 2020")))
@@ -114,7 +118,7 @@ final class CliRuntimesSuite extends FunSuite:
       assertEquals(Place.named(Runtime.Codex.provider).recorded, "Classify the source.")
     }
 
-  test("after a codex step the host tidies the generated Codex home: old transcripts deleted, its SQLite vacuumed"):
+  test("a codex answer precedes the background pass that deletes old transcripts and vacuums its SQLite"):
     Http.open(AiProvidersSuite.client) {
       val place = Place.named(Runtime.Codex.provider)
       val old = Key("trees/codex/home/sessions/2026/08/01/rollout-old.jsonl")
@@ -127,7 +131,18 @@ final class CliRuntimesSuite extends FunSuite:
       )
       val passes = AtomicReference(Vector.empty[CodexRetention.Pass])
       val vacuums = AtomicReference(Vector.empty[Vector[Argument]])
-      assert(ran(Runtime.Codex, passes, vacuums).isRight)
+      assert(
+        ran(
+          Runtime.Codex,
+          passes,
+          vacuums,
+          home =>
+            assert(place.files.exists(old) && place.files.exists(recent))
+            assertEquals(passes.get(), Vector.empty)
+            assertEquals(vacuums.get(), Vector.empty)
+            home.tick()
+        ).isRight
+      )
       assert(!place.files.exists(old) && place.files.exists(recent))
       assert(!place.files.exists(Key("trees/codex/home/sessions/2026/08")), "the emptied month folder is gone")
       assertEquals(
@@ -144,7 +159,7 @@ final class CliRuntimesSuite extends FunSuite:
 
   test("a chain's opencode model runs one whole step with the schema in its message"):
     Http.open(AiProvidersSuite.client) {
-      val result = ran(Runtime.Opencode).fold(fail(_), identity)
+      val result = ran(Runtime.Opencode, after = _ => ()).fold(fail(_), identity)
       assertEquals(result.finish, ToolLoop.Finish.Answered)
       assert(result.answer.isRight, result.answer.toString)
       val stdin = Place.named(Runtime.Opencode.provider).recorded
