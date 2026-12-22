@@ -22,10 +22,11 @@ final class ResearchHandoffSuite extends FunSuite:
       assert(fields(4).split('+').forall(slices))
       assertEquals(fields(5), "notYet")
     }
-    assert(expected.forall(entry => entry.status == "notYet" || entry.status == "same"))
+    assert(expected.forall(entry => Set("notYet", "same", "retired").contains(entry.status)))
     val credited = expected.filter(ResearchOracle.creditedByM8)
     assertEquals(expected.filter(_.status == "same"), credited)
-    assertEquals(credited.size, 32)
+    assertEquals(credited.size, 2)
+    assertEquals(expected.count(_.status == "retired"), 30)
 
   test("R17's M4 source writes were all replayed before their replay retired, and no M5/M4 heading is left open"):
     val audit = rows("r17-audit.tsv")
@@ -49,7 +50,7 @@ final class ResearchHandoffSuite extends FunSuite:
     }
     assertEquals(
       ResearchOracle.ledger.groupMapReduce(_.status)(_ => 1)(_ + _),
-      Map("same" -> 32, "retired" -> 251, "notYet" -> 144)
+      Map("same" -> 2, "retired" -> 281, "notYet" -> 144)
     )
 
   test("the four research-owned branch section markers contain no answer or import assertion"):
