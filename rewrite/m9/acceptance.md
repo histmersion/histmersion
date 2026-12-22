@@ -3006,3 +3006,39 @@ Implementation commit **`7dbb5570ca` — Connect atomic approvals to durable run
 mapped above. Its complete staged diff from S7b passes gitleaks (283,221 bytes, no leaks), whitespace checks and
 the protected-path diff check. The evidence commit contains only this acceptance ledger, including the updated
 S8 summary row. Both commits are signed; the three earlier cherry-picks are signed as recorded above.
+
+### 15.2 S8 rebase for the S9 lane (branch `m9-s9`, 2026-12-22)
+
+Rebased onto `m9-s7b-new` at `cf2f4dbda9`, replaying only the five S8 commits after the old S7 tip
+`f2c539d6e5`. The rebased S7 history already belongs to that base and was not replayed. Subjects are unchanged:
+
+| original S8 commit | rebased commit | subject |
+|---|---|---|
+| `edfc5bdc33` | `81093b3f40` | Add recoverable savepoints to shared transactions |
+| `71214471b0` | `3030e4a9c7` | Publish atomic approval decisions on every surface |
+| `67c932b5de` | `0ec51c8960` | Record S8 approval evidence and integration gaps |
+| `7dbb5570ca` | `e8a9d39bcf` | Connect atomic approvals to durable run recovery |
+| `eabdebcc05` | `d2397a5535` | Record S8 durable approval integration evidence |
+
+The sole conflict was Composition's documented endpoint catalogue. Resolution retains the base's
+`references` API and includes `ApprovalOperations` in that catalogue alongside the durable run operations.
+All five rebased commits contain PGP signatures. Local `git verify-commit` could not open the GPG trust
+database (`Operation not permitted`); the elevated verification request was rejected with
+`approval request failed`. Signing policy was not changed.
+
+The first uncached regression batch passed **386 cases in 70 suites**, with zero failures, errors or skips:
+automation-model 180/31, automation-infra 60/10, automation-surface 22/7, automation-config 27/13,
+the seven server approval suites 90/7, and ApprovalCommandsSuite/RunCommandSuite 7/2. Counts are cases/suites,
+confirmed from the test XML reports. PostgreSQL suites used the guarded test cluster. The pinned
+GraalVM CE 25.6.5.1 reports Java 25.0.5.1. The full format check, including its negative syntax canary,
+and the import audit of all 60 changed Scala files passed. The frozen-answer tree is unchanged from the base.
+
+`tools/gen-reference-docs.sh` completed successfully. It adds the four approval operations to the generated
+REST/MCP/CLI inventories, their CLI query flags, the four approval settings to the configuration inventory,
+and the corresponding OpenAPI definitions. The generated diff is additive: four Markdown pages and
+`openapi.json`; no existing contract snapshot or oracle was re-recorded.
+
+ReferencePages now removes trailing layout whitespace from pretty JSON, including the empty schema in the
+approval page. Its regression parses the result again and preserves whitespace inside JSON strings. All ten
+ReferencePagesSuite cases passed. SavepointsSuite (5) and PostgresSavepointsSuite (1) also passed. Together with
+the first batch these are **402 S8/rebase cases in 73 suites**; the three new S9 checkpoint cases are separate.

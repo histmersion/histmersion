@@ -284,8 +284,12 @@ The generator runs on the JVM and needs no running server or native binary.
 | <code>histmersion acquire why &lt;id&gt;</code> | <code>library.read</code> | Why one acquisition-list item is where it is: its verdict and its kept attempts |
 | <code>histmersion agent allowance &#91;--target &lt;value&gt;&#93; &#91;--limit &lt;value&gt;&#93; &#91;--reserve &lt;value&gt;&#93; &#91;--json&#93; &#91;--body &lt;json&gt;&#93;</code> | <code>settings.write</code> | save a model's or a provider's (provider:&#42;) allowance over config: limits like 500k tokens/5h or 5 usd/day, and a reserve percent kept back |
 | <code>histmersion agent allowance reset --target &lt;value&gt;</code> | <code>settings.write</code> | drop a target's saved allowance, so config's applies again |
+| <code>histmersion agent approvals &#91;--state &lt;value&gt;&#93; &#91;--kind &lt;value&gt;&#93; &#91;--subject &lt;value&gt;&#93; &#91;--goal &lt;value&gt;&#93; &#91;--decidedBy &lt;value&gt;&#93; &#91;--limit &lt;value&gt;&#93; &#91;--before &lt;value&gt;&#93; &#91;--upTo &lt;value&gt;&#93;</code> | <code>research.read</code> | changes proposed by agent runs, newest first, with cursors and facets |
 | <code>histmersion agent cancel &lt;id&gt;</code> | <code>research.write</code> | Cancel a run; a running step loses its authority before its owned processes are stopped. |
 | <code>histmersion agent compare &#91;--id &lt;value&gt;&#93;</code> | <code>research.read</code> | Compare at least two distinct runs of the same pipeline on the same target, including all attempts and outputs. |
+| <code>histmersion agent decide &lt;id&gt; &lt;decision&gt; &#91;--note &lt;value&gt;&#93; &#91;--json&#93; &#91;--body &lt;json&gt;&#93;</code> | <code>research.write</code> | approve or reject an open proposal once; an effect failure is final |
+| <code>histmersion agent decide-all &#91;--decision &lt;value&gt;&#93; &#91;--kind &lt;value&gt;&#93; &#91;--subject &lt;value&gt;&#93; &#91;--ids &lt;value&gt;&#93; &#91;--note &lt;value&gt;&#93; &#91;--dry-run &lt;value&gt;&#93; &#91;--limit &lt;value&gt;&#93; &#91;--json&#93; &#91;--body &lt;json&gt;&#93;</code> | <code>research.write</code> | decide matching open approvals oldest first, or preview without effects |
+| <code>histmersion agent digest</code> | <code>research.read</code> | open approvals grouped by kind and deciding actor |
 | <code>histmersion agent doctor &#91;--offline &lt;value&gt;&#93;</code> | <code>settings.read</code> | check every AI provider without spending anything: its own checks, each chained model's client, and (unless offline) its free model listing; then every role's chain and the allowances |
 | <code>histmersion agent generate &#91;--runtime &lt;value&gt;&#93; &#91;--out &lt;value&gt;&#93; &#91;--json&#93; &#91;--body &lt;json&gt;&#93;</code> | <code>settings.write</code> | write the per-runtime agent definitions (Claude Code plugins, Codex home, opencode config) from the server's bundled agents and skills, on the server's disk: runtimes claude-code, codex or opencode (default all three), out a directory on the server instead of its runtimes directory |
 | <code>histmersion agent models</code> | <code>settings.read</code> | each step role's model chain in effect (saved over config) with every model's standing, the model a run would use now, its paid fallthrough, and the allowances |
@@ -530,6 +534,14 @@ Global options: `--server <url>`, `--json`, `--help`; automated caller options: 
 | --- | --- | --- | --- |
 | <code>acquire list</code> | <code>--all</code> | Optional |  |
 | <code>agent allowance reset</code> | <code>--target</code> | Required | provider:model or provider:&#42; |
+| <code>agent approvals</code> | <code>--before</code> | Optional |  |
+| <code>agent approvals</code> | <code>--decidedBy</code> | Optional |  |
+| <code>agent approvals</code> | <code>--goal</code> | Optional |  |
+| <code>agent approvals</code> | <code>--kind</code> | Optional |  |
+| <code>agent approvals</code> | <code>--limit</code> | Optional |  |
+| <code>agent approvals</code> | <code>--state</code> | Optional |  |
+| <code>agent approvals</code> | <code>--subject</code> | Optional |  |
+| <code>agent approvals</code> | <code>--upTo</code> | Optional |  |
 | <code>agent compare</code> | <code>--id</code> | Optional |  |
 | <code>agent doctor</code> | <code>--offline</code> | Optional | skip the providers' model listings |
 | <code>agent runs</code> | <code>--before</code> | Optional |  |

@@ -95,6 +95,12 @@ final class ReferencePagesSuite extends FunSuite:
     assertEquals(ReferencePages.at(json, "missing"), None)
     assertEquals(ReferencePages.at(json, "a", "missing"), None)
 
+  test("pretty JSON has no trailing layout whitespace and preserves string whitespace"):
+    val json = readFromString[Json]("""{"empty":{},"text":" x \n "}""")
+    val written = ReferencePages.pretty(json)
+    assert(written.linesIterator.forall(line => line == line.stripTrailing()))
+    assertEquals(readFromString[Json](written), json)
+
   test("generated cells cannot introduce Markdown links, table columns or HTML"):
     assertEquals(
       ReferencePages.cell("a|`[x](y)` <tag> & *z* _v_\\\r\nb"),
