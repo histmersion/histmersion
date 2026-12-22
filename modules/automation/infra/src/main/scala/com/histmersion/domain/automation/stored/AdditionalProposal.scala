@@ -4,8 +4,11 @@ package domain.automation.stored
 import domain.automation.subjects.{Approval, Goal, OpenWork, Proposal, Subject}
 import kernel.boundary.json.NewtypeJson.given
 
-import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, JsonReaderException}
+import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString, JsonReaderException}
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
+import hearth.kindlings.jsoniterjson.Json
+import io.scalaland.chimney.Transformer
+import io.scalaland.chimney.dsl.*
 
 object AdditionalProposal:
   final case class Selection(
@@ -193,6 +196,23 @@ object AdditionalProposal:
       autoApprove = autoApprove,
       extendMinNew = extendMinNew
     )
+
+  private given Transformer[OpenWork.Issue, WorkProposal.Issue] = issue =>
+    issue
+      .into[WorkProposal.Issue]
+      .withFieldRenamed(_.kind, _.`case`)
+      .withFieldComputed(
+        _.data,
+        written =>
+          Option.when(written.actor == OpenWork.Actor.Agents)(Json.obj("cause" -> Json.fromString("plan-quota")))
+      )
+      .transform
+
+  def written(value: Proposal): String = value match
+    case Proposal.Filter(filtered)  => writeToString(filtered.transformInto[Filtered])
+    case Proposal.Articles(planned) => writeToString(planned.transformInto[Planned])
+    case Proposal.Published(draft)  => writeToString(draft.transformInto[Draft])
+    case Proposal.Hint(hinted)      => writeToString(hinted.transformInto[Hinted])
 
   private def decoded[A](document: String)(using codec: KindlingsJsonValueCodec[A]): Option[A] =
     try Some(readFromString[A](document)(using codec))
