@@ -1942,7 +1942,6 @@ modules/server/src/test/scala/com/histmersion/server/MaintenanceWiringSuite.scal
 modules/server/src/test/scala/com/histmersion/server/McpContractSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
 modules/server/src/test/scala/com/histmersion/server/McpSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
 modules/server/src/test/scala/com/histmersion/server/MediaApplyReplaySuite.scala	replay-suite	needs a law	not certified; audit the cases before removal
-modules/server/src/test/scala/com/histmersion/server/MediaCardReplaySuite.scala	replay-suite	needs a law	not certified; audit the cases before removal
 modules/server/src/test/scala/com/histmersion/server/MediaCompositionSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
 modules/server/src/test/scala/com/histmersion/server/MediaContributionSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
 modules/server/src/test/scala/com/histmersion/server/MediaCoverReplaySuite.scala	replay-suite	needs a law	not certified; audit the cases before removal

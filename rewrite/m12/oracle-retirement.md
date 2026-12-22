@@ -19,7 +19,7 @@ Mean and worst wall time per suite over the last 150 pre-push logs (`.claude/not
 | CatalogueBundleReplaySuite | 18.5 | 32.1 | 3 | |
 | MediaLinkOracleSuite | 16.8 | 80.9 | 3 | **retired** (§2.2) |
 | CatalogueOracleSuite | 14.7 | 82.9 | 5 | |
-| MediaCardReplaySuite | 11.9 | 56.4 | 6 | |
+| MediaCardReplaySuite | 11.9 | 56.4 | 6 | **retired** (§2.3) |
 | LibraryOracleSuite | 10.0 | 43.0 | 7 | |
 | MediaCoverReplaySuite | 9.7 | 48.4 | 2 | |
 | ResearchBundleReplaySuite | 9.7 | 16.7 | 1 | |
@@ -87,9 +87,7 @@ Mutations (each applied alone, then reverted):
 
 Time: replay mean 171.3 s (worst 456.9 s) → `MediaReadRoutesSuite` 12.6 s, no database.
 
-Oracle files: `oracle/media/http/` stays; `MediaOracleWriteSuite`, `MediaCardReplaySuite`,
-`MediaCoverReplaySuite`, `MediaLicenceReplaySuite`, `ServedToolReplaySuite`, `IiifHttpSuite` (two setup requests) and
-`MediaContributionSuite` still read it. `MediaReadRoutesSuite` borrows `CapturedTileOrder.decoded` (a protobuf reader)
+Oracle files: `oracle/media/http/` stays while other suites read it (§4). `MediaReadRoutesSuite` borrows `CapturedTileOrder.decoded` (a protobuf reader)
 and `LibraryOracleServer.bundled` (the bundled `reference.conf`); both move to lasting helpers when their files retire.
 
 ### 2.2 Media link writes — `MediaLinkOracleSuite` (retired)
@@ -123,6 +121,33 @@ Mutations:
 
 Time: replay mean 16.8 s (worst 80.9 s) → one Postgres case (about 1 s) and one in-memory case (about 1 s).
 
+### 2.3 Card picture projections — `MediaCardReplaySuite` (retired)
+
+What it did: restored the master checkpoint before five recorded reads (`/api/sources/zqfig2001_tell`,
+`/api/sources/zqbook1999_ships`, `/api/places/zq_tell`, `/api/places/zq_cove`, `/api/events/zq_siege`) and compared
+the `illustration` (sources) or `media` (places, events) field with master's; and checked the source's `ocrMarkdown`
+and that `/source/zqfig2001_tell?full=true` links its figures through their asset routes.
+
+Replacement, beside `CardServiceContract` (both twins: role, own-before-equivalent, rank and UID order, one row per
+asset, aliases, event role order, source-card thumbnail fallback, read joins uncommitted writes, tile invalidation):
+
+| law | case |
+|---|---|
+| a source's uploaded cover is its card illustration: the picture's uid, role `cover`, `/media/{uid}/thumb`, its credit; a source with no display picture has none; the body keeps its Markdown; the full page links each figure's asset route | MediaReadRoutesSuite: a source's cover is its card illustration … |
+| place and event cards read only display links (`media_links`, `CardRepo`); a semantic link write touches only `asset_links` | composition of `CardRepo`'s query and the frame law of §2.2 |
+
+The in-memory test composition does not read back places imported over HTTP (the import and the place reads use
+different in-memory cells), so the empty place and event cards are not replayed over HTTP; the frame law above is the
+proof that semantic links cannot reach them.
+
+Mutation:
+
+| # | mutation | caught by |
+|---|---|---|
+| 10 | `PictureViews.sources` drops a source's only display picture | MediaReadRoutesSuite: card illustration |
+
+Time: replay mean 11.9 s (worst 56.4 s) → one in-memory case (about 0.5 s).
+
 ## 3. Inventory
 
 `rewrite/m12/oracle-inventory.tsv` is regenerated with `python3 tools/refactor/OracleRetirement.py --write` in each
@@ -134,7 +159,7 @@ fixtures now stored uncompressed, the ai-cli suites). `oracle-coverage.json` is 
 The media replays come first as a family although `DataMergePlanReplaySuite` (45.8 s) outweighs the rest of them:
 they share one seeded composition (`MediaReadRoutesSuite`'s scenario) and one 15 MB oracle directory
 (`oracle/media/http/`), which can only be deleted when its last reader goes. Remaining media readers:
-`MediaCardReplaySuite`, `MediaCoverReplaySuite`, `MediaOracleWriteSuite`, `MediaLicenceReplaySuite`,
+`MediaCoverReplaySuite`, `MediaOracleWriteSuite`, `MediaLicenceReplaySuite`,
 `ServedToolReplaySuite`, and the two setup requests of `IiifHttpSuite` and the lint capture of
 `MediaContributionSuite`. Then `DataMergePlanReplaySuite`, `ResearchOracleReplaySuite`, `CatalogueReplaySuite`.
 
