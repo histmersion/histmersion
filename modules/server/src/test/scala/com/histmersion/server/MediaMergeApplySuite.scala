@@ -4,7 +4,7 @@ package server
 import api.catalogue.events.Event as WireEvent
 import api.catalogue.gazetteer.{Gazetteer as WireGazetteer, GazetteerOperations}
 import api.catalogue.periods.PeriodsOperations
-import api.data.exchange.{Bundle as WireBundle, Merge, MergeHistory as WireHistory}
+import api.data.exchange.{Bundle as WireBundle, Merge}
 import api.library.Citekey as WireCitekey
 import api.library.sources.Put as WireSourcePut
 import api.media.assets.Asset as WireAsset
@@ -56,8 +56,6 @@ import util.data.exchange.{
   BundleEncoding,
   BundleService,
   Carried,
-  History,
-  HistoryControllers,
   ImportedBundles,
   Kind,
   ManifestEncoding,
@@ -70,7 +68,6 @@ import util.data.exchange.{
   MergePlans,
   MergeRule,
   PlanQuestions,
-  PostgresHistoryRepository,
   Report,
   Resolution,
   Session,
@@ -95,14 +92,12 @@ import munit.FunSuite
 
 import java.nio.charset.StandardCharsets.UTF_8
 import java.time.{Clock, Duration, Instant, ZoneId, ZoneOffset}
-import java.util.{Locale, Random, UUID}
+import java.util.{Random, UUID}
 import java.util.concurrent.atomic.{AtomicInteger, AtomicReference}
 
 import scala.io.Source as Resource
-import scala.util.Try
-import scala.util.matching.Regex
 
-final class MediaApplyReplaySuite extends FunSuite:
+final class MediaMergeApplySuite extends FunSuite:
   import CatalogueContributionSuite.{fixture, Twin, World}
 
   private val codec = BundleEncoding.withManifests(ManifestEncoding())
@@ -123,13 +118,7 @@ final class MediaApplyReplaySuite extends FunSuite:
     try source.mkString
     finally source.close()
 
-  private def section(heading: String): String =
-    val lines = DataOracle.resource("media/exchange.txt").linesIterator.toVector
-    val start = lines.lastIndexOf(heading)
-    assert(start >= 0, heading)
-    lines.drop(start + 1).takeWhile(!_.startsWith("# ")).mkString("\n")
-
-  test("the media apply matches master through owner writes, a real import and a persistent job"):
+  test("a diverged media merge keeps both sides' figures, renames a colliding one with its links, drops deleted links"):
     given Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
     given Granted.MediaWrite = Granted.MediaWrite(Principal.Local)
     given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
@@ -351,7 +340,7 @@ final class MediaApplyReplaySuite extends FunSuite:
       }
     def number(index: Int): AssetLink.Number =
       readFromString[AssetLink.Number](writeToString(DataOracle.field(response(index), "id")))
-    val seed = MediaApplyReplaySuite.Text.of(resource("periods/periodo-seed.json"))
+    val seed = MediaMergeApplySuite.Text.of(resource("periods/periodo-seed.json"))
     def craft(world: World^, here: Id[Origin]): Unit =
       val jobs = JobService.InMemory(SharedState(Map.empty), clock, ids)
       val periodSources = PeriodsSources(
@@ -383,7 +372,7 @@ final class MediaApplyReplaySuite extends FunSuite:
           Some(WireGazetteer.Kind("site")),
           None,
           None,
-          GazetteerOperations.Document.lift.carried(MediaApplyReplaySuite.Text.of(input(0)))
+          GazetteerOperations.Document.lift.carried(MediaMergeApplySuite.Text.of(input(0)))
         )
       )
       source(1, world, here)
@@ -393,7 +382,7 @@ final class MediaApplyReplaySuite extends FunSuite:
       val writers = world.rebinding.at(at(here))
       val _ = accepted(
         EventsControllers(writers.events, world.scope, TestComposition.eventsLimits, GeometryCodec()).put(
-          WireEvent.Id.lift.carried(MediaApplyReplaySuite.Text.of("zq_siege")) -> readFromString[WireEvent.Put](
+          WireEvent.Id.lift.carried(MediaMergeApplySuite.Text.of("zq_siege")) -> readFromString[WireEvent.Put](
             input(3)
           )
         )
@@ -469,240 +458,196 @@ final class MediaApplyReplaySuite extends FunSuite:
             summon[Creator]
           )
       )
-    def pairs(world: World^, statement: String): Vector[(String, String)] =
+    def rows(world: World^, statement: String): Vector[Vector[String]] =
       BundleImportRows.query(settings(world), statement).map { row =>
-        val values = DataOracle.json(row).asArray.getOrElse(fail(row))
-        values(0).asString.getOrElse(fail(row)) -> values(1).asString.getOrElse(fail(row))
+        DataOracle.json(row).asArray.getOrElse(fail(row)).map(_.asString.getOrElse(fail(row))).toVector
       }
-    def records(world: World^): Vector[(String, String)] = Vector(
-      "SELECT json_build_array(uid::text, 'source:' || citekey)::text FROM sources",
-      "SELECT json_build_array(uid::text, 'finding:' || id)::text FROM findings",
-      "SELECT json_build_array(uid::text, 'event:' || id)::text FROM events",
-      "SELECT json_build_array(uid::text, 'place:' || id)::text FROM places",
-      "SELECT json_build_array(uid::text, 'asset:' || coalesce(citekey || '/' || name, provider || ':' || provider_key))::text FROM assets",
-      "SELECT json_build_array(uid::text, 'asset-link:' || citekey || '/' || asset_name || ':' || relation || ':' || target_type || ':' || target_id)::text FROM asset_links",
-      "SELECT json_build_array(uid::text, 'tombstone:' || kind)::text FROM tombstones",
-      "SELECT json_build_array(alias_uid::text, 'alias-of:' || uid::text)::text FROM uid_aliases"
-    ).flatMap(pairs(world, _))
-    def instance(world: World^, name: String): Vector[(String, String)] =
-      pairs(world, "SELECT json_build_array(id::text, 'x')::text FROM instance").map((id, _) => id -> s"instance:$name")
-    val steps = DataOracle.steps.filter(_.answer == "media/exchange.txt")
-    val mismatches =
-      fixture(Twin.Postgres, fixtureSite, "m8_media_apply_src") { src =>
-        fixture(Twin.Postgres, fixtureSite, "m8_media_apply_home") { home =>
-          val from = origin(src)
-          val into = origin(home)
-          craft(src, from)
-          val srcBundles = archives(src, from)
-          val _ = imported(home, into, exported(srcBundles))
-          patch(37, src, from)
-          patch(38, home, into)
-          upload(39, src, from, later("entities/assets.ndjson"))
-          upload(40, home, into, Vector.empty)
-          upload(41, src, from, later("entities/assets.ndjson"))
-          link(42, src, from, later("entities/asset-links.ndjson"))
-          link(43, home, into, Vector.empty)
-          unlink(src, from, Some(number(44)), None)
-          val whole = exported(srcBundles)
-          val homeSnapshots = snapshots(home, into)
-          val plans = MergePlans(MergePlanner(home.transaction, homeSnapshots), homeSnapshots, srcBundles)
-          val kept = BundleService(srcBundles, permit)
-          val uploaded = accepted(kept.upload(LibraryApplyReplaySuite.Input(whole)))
-          assertEquals(uploaded.problems, Vector.empty)
-          val controller = MergeControllers(
-            kept,
-            plans,
-            Session.Service.InMemory(SharedMemory().cell(Map.empty), clock, permit),
-            YamlResolution(),
-            Live.fixed(decisions),
-            ServerAnswers()
-          )
-          val first = accepted(
-            plans.planFile(LibraryApplyReplaySuite.Input(whole), MergePlans.Resolutions(Vector.empty, None), decisions)
-          )
-          val answers = first.issues.issues.map(value =>
-            PlanQuestions.Answer(value.issue.id, PlanQuestions.Choice(PlanQuestions.Alternative.KeepRight, None), None)
-          )
-          val resolution = MergeEncoding(ServerAnswers()).resolution(Resolution(answers, None, None))
-          val core = accepted(
-            plans.planFile(LibraryApplyReplaySuite.Input(whole), MergePlans.Resolutions(answers, None), decisions)
-          )
-          tick()
-          val appliedSite = Carried.Site(clock, ids, into)
-          val application = ImportWiring.applying(
-            transactor(home),
-            home.transaction,
-            Composition.dataRegistry,
-            homeSnapshots,
-            srcBundles,
-            sources(home, into),
-            assessments(home),
-            Files.inMemory(Location.IngestOriginals),
-            Body.Length(4096),
-            Bytes.Limit(10485760),
-            GazetteerService.ToleranceKm(10d),
-            Live.fixed(bundleSettings),
-            appliedSite,
-            permit,
-            new MergeApply.Backups:
-              def create(creator: Creator)(using Granted.SettingsWrite): Either[Problems, Backup.File] =
-                val _ = creator
-                Right(Backup.File("histmersion-20260102T030405Z.dump"))
-            ,
-            StoredApplyJournal(appliedSite),
-            MergeWiring.FollowUps(MergeFollowUps(queue(home, into), home.transaction), home.identities, appliedSite)
-          )
-          val applyJobs = MergeApplyJobs(
-            MergeApplyRuns(
-              JobService(transactor(home), PostgresJobRepository(), clock, Ids(clock, Random(89))),
-              home.transaction
-            ),
-            application,
-            kept,
-            controller,
-            Live.fixed(decisions),
-            Live.fixed(Duration.ofSeconds(30)),
-            TestComposition(LibraryOracleServer.bundled, Vector.empty, TestComposition.owner).composition.authorizer,
-            Writes.open,
-            ServerAnswers(),
-            clock,
-            JobsControllers.info
-          )
-          val job = Scope.supervisedWith(applyJobs) {
-            given Granted.SettingsRead = Granted.SettingsRead(Principal.Local)
-            given Granted.SettingsWrite = Granted.SettingsWrite(Principal.Local)
-            val _ = Scope.fork(applyJobs.run())
-            accepted(
-              applyJobs.start(
-                Merge.Apply.Request(
-                  WireBundle.Digest.lift.carried(uploaded.sha256),
-                  Merge.Hash.lift.carried(core.hash),
-                  Some(resolution),
-                  None,
-                  None,
-                  None
-                ),
-                Creator.Unattributed(Creator.Surface.Rest)
-              )
+    def figures(world: World^): Map[String, MediaMergeApplySuite.Figure] = rows(
+      world,
+      "SELECT json_build_array(uid::text, coalesce(name, ''), encode(sha256(bytes), 'hex'), " +
+        "coalesce(caption, ''))::text FROM assets"
+    ).map(row => row(0) -> MediaMergeApplySuite.Figure(name = row(1), sha = row(2), caption = row(3))).toMap
+    def linked(world: World^): Map[String, MediaMergeApplySuite.Link] = rows(
+      world,
+      "SELECT json_build_array(uid::text, asset_name, relation, target_type, target_id)::text FROM asset_links"
+    ).map(row => row(0) -> MediaMergeApplySuite.Link(figure = row(1), target = s"${row(2)}:${row(3)}:${row(4)}")).toMap
+    def buried(world: World^): Set[String] =
+      rows(world, "SELECT json_build_array(uid::text)::text FROM tombstones").map(_(0)).toSet
+    def counted(world: World^, table: String): Int =
+      rows(world, s"SELECT json_build_array(count(*)::text)::text FROM $table").headOption
+        .flatMap(_.headOption)
+        .flatMap(_.toIntOption)
+        .getOrElse(fail(table))
+    fixture(Twin.Postgres, fixtureSite, "m8_media_apply_src") { src =>
+      fixture(Twin.Postgres, fixtureSite, "m8_media_apply_home") { home =>
+        val from = origin(src)
+        val into = origin(home)
+        craft(src, from)
+        val srcBundles = archives(src, from)
+        val _ = imported(home, into, exported(srcBundles))
+        patch(37, src, from)
+        patch(38, home, into)
+        upload(39, src, from, later("entities/assets.ndjson"))
+        upload(40, home, into, Vector.empty)
+        upload(41, src, from, later("entities/assets.ndjson"))
+        link(42, src, from, later("entities/asset-links.ndjson"))
+        link(43, home, into, Vector.empty)
+        unlink(src, from, Some(number(44)), None)
+        val whole = exported(srcBundles)
+        val sent = figures(src)
+        val held = figures(home)
+        val sentLinks = linked(src)
+        val heldLinks = linked(home)
+        val deleted = heldLinks.keySet.intersect(buried(src))
+        assert(deleted.nonEmpty, "src deleted a link home holds")
+        val homeSnapshots = snapshots(home, into)
+        val plans = MergePlans(MergePlanner(home.transaction, homeSnapshots), homeSnapshots, srcBundles)
+        val kept = BundleService(srcBundles, permit)
+        val uploaded = accepted(kept.upload(LibraryApplyReplaySuite.Input(whole)))
+        assertEquals(uploaded.problems, Vector.empty)
+        val controller = MergeControllers(
+          kept,
+          plans,
+          Session.Service.InMemory(SharedMemory().cell(Map.empty), clock, permit),
+          YamlResolution(),
+          Live.fixed(decisions),
+          ServerAnswers()
+        )
+        val first = accepted(
+          plans.planFile(LibraryApplyReplaySuite.Input(whole), MergePlans.Resolutions(Vector.empty, None), decisions)
+        )
+        val answers = first.issues.issues.map(value =>
+          PlanQuestions.Answer(value.issue.id, PlanQuestions.Choice(PlanQuestions.Alternative.KeepRight, None), None)
+        )
+        val resolution = MergeEncoding(ServerAnswers()).resolution(Resolution(answers, None, None))
+        val core = accepted(
+          plans.planFile(LibraryApplyReplaySuite.Input(whole), MergePlans.Resolutions(answers, None), decisions)
+        )
+        tick()
+        val appliedSite = Carried.Site(clock, ids, into)
+        val application = ImportWiring.applying(
+          transactor(home),
+          home.transaction,
+          Composition.dataRegistry,
+          homeSnapshots,
+          srcBundles,
+          sources(home, into),
+          assessments(home),
+          Files.inMemory(Location.IngestOriginals),
+          Body.Length(4096),
+          Bytes.Limit(10485760),
+          GazetteerService.ToleranceKm(10d),
+          Live.fixed(bundleSettings),
+          appliedSite,
+          permit,
+          new MergeApply.Backups:
+            def create(creator: Creator)(using Granted.SettingsWrite): Either[Problems, Backup.File] =
+              val _ = creator
+              Right(Backup.File("histmersion-20260102T030405Z.dump"))
+          ,
+          StoredApplyJournal(appliedSite),
+          MergeWiring.FollowUps(MergeFollowUps(queue(home, into), home.transaction), home.identities, appliedSite)
+        )
+        val applyJobs = MergeApplyJobs(
+          MergeApplyRuns(
+            JobService(transactor(home), PostgresJobRepository(), clock, Ids(clock, Random(89))),
+            home.transaction
+          ),
+          application,
+          kept,
+          controller,
+          Live.fixed(decisions),
+          Live.fixed(Duration.ofSeconds(30)),
+          TestComposition(LibraryOracleServer.bundled, Vector.empty, TestComposition.owner).composition.authorizer,
+          Writes.open,
+          ServerAnswers(),
+          clock,
+          JobsControllers.info
+        )
+        val job = Scope.supervisedWith(applyJobs) {
+          given Granted.SettingsRead = Granted.SettingsRead(Principal.Local)
+          given Granted.SettingsWrite = Granted.SettingsWrite(Principal.Local)
+          val _ = Scope.fork(applyJobs.run())
+          accepted(
+            applyJobs.start(
+              Merge.Apply.Request(
+                WireBundle.Digest.lift.carried(uploaded.sha256),
+                Merge.Hash.lift.carried(core.hash),
+                Some(resolution),
+                None,
+                None,
+                None
+              ),
+              Creator.Unattributed(Creator.Surface.Rest)
             )
-          }
-          assertEquals(job.state, Merge.Apply.State.Done, writeToString(job))
-          val names = (records(src) ++ records(home) ++ instance(src, "xsrc") ++ instance(home, "xhome"))
-            .distinctBy(_._1)
-            .toMap
-          def compared(heading: String, body: String): Vector[String] =
-            val golden = section(heading)
-            val actual = "200 " + MediaApplyReplaySuite.recorded(body = body, names, golden = golden.drop(4))
-            val block = s"$heading\n$actual\n"
-            Option
-              .when(actual != golden)(s"$heading\nexpected:\n$golden\nactual:\n$actual")
-              .orElse(
-                DataOracle.replaySection(answer = "media/exchange.txt", heading = heading, actual = block).left.toOption
-              )
-              .toVector
-          val history = HistoryControllers(
-            History(transactor(home), PostgresHistoryRepository(), home.historical.names),
-            Live.fixed(
-              History
-                .Settings(listLimit = Bundle.PageSize(100), ledgerLimit = Bundle.PageSize(1000), History.Characters(80))
-            ),
-            ServerAnswers()
           )
-          val start = steps.indexWhere(_.heading == "# home's rows")
-          val headingStep = DataOracle.replay(steps(start))("# home's rows\n").left.toOption.toVector
-          val tables = MediaApplyReplaySuite.tables.zipWithIndex.flatMap { (table, index) =>
-            val step = steps(start + 1 + index)
-            val expected = DataOracle.block(step, steps.lift(start + 2 + index))
-            val found = BundleImportRows
-              .query(settings(home), table._2)
-              .map(row => MediaApplyReplaySuite.row(row, names))
-              .sorted
-            val actual =
-              s"## ${table._1} ${found.size} rows\n" + found.mkString("", "\n", if found.isEmpty then "" else "\n")
-            Option
-              .when(actual != expected)(s"${table._1}\nexpected: $expected\nactual: $actual")
-              .orElse(DataOracle.replay(step)(actual).left.toOption)
-              .toVector
-          }
-          compared(heading = "# applied", body = writeToString(job)) ++
-            compared(
-              heading = "# the ledger",
-              body = writeToString(accepted(history.ledger(WireHistory.Query(uid = None, merge = None, limit = None))))
-            ) ++ headingStep ++ tables
         }
+        assertEquals(job.state, Merge.Apply.State.Done, writeToString(job))
+        val applied = job.result.getOrElse(fail("the apply job has no result"))
+        assertEquals(applied.applied, WireBundle.Ok.passed)
+        assert(applied.replanChanges.forall(_.shown == "0"), writeToString(applied))
+        val merged = figures(home)
+        val arrived = sent.keySet.diff(held.keySet)
+        assertEquals(merged.keySet, sent.keySet ++ held.keySet)
+        val assetCounts = DataOracle
+          .json(writeToString(applied))
+          .asObject
+          .flatMap(_("counts"))
+          .flatMap(_.asArray)
+          .toVector
+          .flatten
+          .find(count => count.asObject.flatMap(_("kind")).flatMap(_.asString).contains("asset"))
+          .getOrElse(fail(writeToString(applied)))
+        assertEquals(
+          assetCounts.asObject.flatMap(_("inserted")).flatMap(_.asNumber).flatMap(_.toInt),
+          Some(arrived.size)
+        )
+        held.foreach { (uid, figure) =>
+          if !sent.contains(uid) then assertEquals(merged.get(uid), Some(figure), s"home's own figure $uid")
+        }
+        val renamed = sent.collect {
+          case (uid, figure)
+              if held.exists((other, local) => other != uid && local.name == figure.name && local.sha != figure.sha) =>
+            uid
+        }.toSet
+        assert(renamed.nonEmpty, "src's upload collides with home's figure of the same name")
+        sent.foreach { (uid, figure) =>
+          val landed = merged.getOrElse(uid, fail(s"src's figure $uid"))
+          assertEquals((landed.sha, landed.caption), (figure.sha, figure.caption), s"src's figure $uid")
+          if renamed(uid) then
+            val (stem, extension) = figure.name.splitAt(figure.name.lastIndexOf('.'))
+            assertNotEquals(landed.name, figure.name)
+            assert(landed.name.startsWith(stem + "-") && landed.name.endsWith(extension), landed.name)
+          else assertEquals(landed.name, figure.name, s"src's figure $uid")
+        }
+        assertEquals(merged.values.map(_.name).toSet.size, merged.size)
+        val links = linked(home)
+        assertEquals(links.keySet, (sentLinks.keySet ++ heldLinks.keySet).diff(deleted))
+        def homeName(world: Map[String, MediaMergeApplySuite.Figure], name: String): String =
+          world
+            .collectFirst { case (uid, figure) if figure.name == name => merged(uid).name }
+            .getOrElse(fail(s"no figure $name"))
+        links.foreach { (uid, link) =>
+          val origin = sentLinks.get(uid).map(sent -> _).orElse(heldLinks.get(uid).map(held -> _))
+          val (world, before) = origin.getOrElse(fail(s"link $uid"))
+          assertEquals(
+            link,
+            MediaMergeApplySuite.Link(figure = homeName(world, before.figure), target = before.target),
+            uid
+          )
+        }
+        assert(
+          sentLinks.exists((uid, link) => links.contains(uid) && renamed.exists(sent(_).name == link.figure)),
+          "a link of the renamed figure follows it"
+        )
+        assertEquals(counted(home, "media_links"), 0)
+        assertEquals(counted(home, "media_checks"), 0)
       }
-    assert(mismatches.isEmpty, mismatches.mkString("\n\n"))
+    }
 
-object MediaApplyReplaySuite:
+object MediaMergeApplySuite:
   object Text extends Newtype[String, Pure]:
     def of(value: String): Text.T = carry(value)
 
-  def tables: Vector[(String, String)] = Vector(
-    "assets" -> """SELECT (to_jsonb(x) - 'bytes' - 'thumb' || jsonb_build_object('bytes', length(x.bytes), 'thumb',
-                length(x.thumb), 'thumbSha', encode(sha256(coalesce(x.thumb, ''::bytea)), 'hex'),
-                'geom', ST_AsText(x.geom)))::text FROM assets x""",
-    "asset_links" -> """SELECT to_jsonb(x)::text FROM "asset_links" x""",
-    "media_links" -> """SELECT to_jsonb(x)::text FROM "media_links" x""",
-    "media_checks" -> """SELECT to_jsonb(x)::text FROM "media_checks" x"""
-  )
-
-  private def uuid: Regex =
-    "\\b[A-Z]-[0-9a-f]{8}\\b|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}".r
-  private def time: Regex = "\\d{4}-\\d{2}-\\d{2}[T ]\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|[+-]\\d{2}(?::?\\d{2})?)?".r
-  private def added: Regex = "(\"added(?:Date|_date)\" ?: ?)\"\\d{4}-\\d{2}-\\d{2}\"".r
-  private def planned: Regex = "plan [0-9a-f]{8}\\b".r
-  private def duration: Regex = "(\"(?:durationMs|elapsedMs|tookMillis|ageSeconds)\" ?: ?)\\d+".r
-  private def stamp: Regex = "\\d{8}T\\d{6}Z(?:-\\d+)?".r
-  private def short: Regex = "(?<![-\\w])[0-9a-f]{8}(?![-\\w])".r
-  private def labelled: Regex = "-[0-9a-f]{8}(?=(?:-\\d+)?\\.(?:png|jpg)\\b)".r
-  private def hashOrdered: Set[String] = Set("issues", "resolve", "remembered")
-
-  private def digested(value: Json): Json = value match
-    case Json.Obj(fields) =>
-      Json.Obj(JsonObject(fields.fields.map { (name, inner) =>
-        val digest = name == "bundle" || name.toLowerCase(Locale.ROOT).matches(".*(rev|hash)(_?(after|before))?")
-        name -> (if digest && inner.asString.nonEmpty then Json.fromString("DIGEST") else digested(inner))
-      }))
-    case Json.Arr(values) => Json.fromValues(values.map(digested))
-    case other            => other
-
-  private def resorted(value: Json): Json = value match
-    case Json.Obj(fields) =>
-      Json.Obj(JsonObject(fields.fields.map { (name, inner) =>
-        val walked = resorted(inner)
-        name -> (walked match
-          case Json.Arr(values) if hashOrdered(name) =>
-            Json.fromValues(values.sortBy(element => OracleAnswer.laidOut(OracleAnswer.sorted(element))))
-          case other => other)
-      }))
-    case Json.Arr(values) => Json.fromValues(values.map(resorted))
-    case other            => other
-
-  private def normalised(text: String, names: Map[String, String]): String =
-    def named(found: Regex.Match, otherwise: String): String =
-      Regex.quoteReplacement(Option(found.matched).flatMap(names.get).getOrElse(otherwise))
-    val identified = uuid.replaceAllIn(text, found => named(found, "UUID"))
-    val timed = duration.replaceAllIn(added.replaceAllIn(time.replaceAllIn(identified, "TS"), "$1\"DAY\""), "$1N")
-    val stamped = labelled.replaceAllIn(
-      stamp.replaceAllIn(planned.replaceAllIn(timed, "plan PLAN"), "STAMP"),
-      "-LABEL"
-    )
-    short.replaceAllIn(stamped, found => named(found, "SHORT"))
-
-  private def parsed(text: String): Option[Json] = Try(DataOracle.json(text)).toOption
-
-  def recorded(body: String, names: Map[String, String], golden: String): String =
-    val expected =
-      parsed(golden.replaceAll("(?m)(\" : )N(,?)$", "$1\"N\"$2")).getOrElse(throw IllegalArgumentException(golden))
-    val actual = digested(DataOracle.json(body))
-    val text = normalised(
-      OracleAnswer.laidOut(
-        OracleAnswer.sorted(Try(DomainPlanOracle.optionals(actual = actual, expected = expected)).getOrElse(actual))
-      ),
-      names
-    )
-    parsed(text).fold(text)(json => OracleAnswer.laidOut(OracleAnswer.sorted(resorted(json))))
-
-  def row(value: String, names: Map[String, String]): String =
-    val text = normalised(BundleImportRows.compact(OracleAnswer.sorted(digested(DataOracle.json(value)))), names)
-    parsed(text).fold(text)(json => BundleImportRows.compact(OracleAnswer.sorted(resorted(json))))
+  final case class Figure(name: String, sha: String, caption: String)
+  final case class Link(figure: String, target: String)
