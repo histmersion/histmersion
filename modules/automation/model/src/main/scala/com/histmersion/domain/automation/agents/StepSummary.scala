@@ -11,5 +11,5 @@ object StepSummary:
   def of(attempts: Vector[StepAttempt]): StepSummary = StepSummary(
     Usage.total(attempts.map(_.usage)),
     attempts.foldLeft(Price.Usd.none)((sum, attempt) => sum + attempt.cost),
-    attempts.flatMap(attempt => attempt.actualModel.orElse(attempt.model)).toSet
+    attempts.flatMap(_.model).toSet
   )

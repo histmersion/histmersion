@@ -35,7 +35,9 @@ checkpoint outputs, errors and spending totals; an older attempt may therefore h
 Reads require `research.read`; writes require `research.write`. The server must own the live agents lease to
 start or control a run. A list's `status` may contain comma-separated alternatives; unknown states answer 400.
 Status, pipeline, manager, model, provider and origin also accept repeated parameters. Models include the run's
-configured model and the models its attempts reported; a missing legacy origin counts as `person` for reads.
+configured model and the configured references used by its steps; a missing legacy origin counts as `person`
+for reads. A step's `actualModel` retains the provider-reported name verbatim and does not participate in filters
+or facets.
 `since` is inclusive and `until` exclusive; an ISO date in `until` includes that whole UTC day. Both accept
 ISO instants or relative `7d`, `12h`, `30m` forms read against one server-clock instant. Malformed bounds,
 inverted ranges, unknown origins and unknown pipelines answer 400. A cursor that is not a run answers 404.

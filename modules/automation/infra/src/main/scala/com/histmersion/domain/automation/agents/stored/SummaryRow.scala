@@ -24,6 +24,5 @@ private[agents] object SummaryRow:
     COALESCE(SUM(tokens_in), 0)::bigint, COALESCE(SUM(tokens_out), 0)::bigint,
     COALESCE(SUM(tokens_cache_read), 0)::bigint, COALESCE(SUM(tokens_cache_write), 0)::bigint,
     COALESCE(SUM(cost_usd), 0),
-    COALESCE(ARRAY_AGG(DISTINCT COALESCE(actual_model, model) COLLATE "C"
-      ORDER BY COALESCE(actual_model, model) COLLATE "C")
-      FILTER (WHERE COALESCE(actual_model, model) IS NOT NULL), ARRAY[]::text[])"""
+    COALESCE(ARRAY_AGG(DISTINCT model COLLATE "C" ORDER BY model COLLATE "C")
+      FILTER (WHERE model IS NOT NULL), ARRAY[]::text[])"""

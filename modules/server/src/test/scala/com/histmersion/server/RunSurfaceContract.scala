@@ -299,7 +299,7 @@ abstract class RunSurfaceContract extends RunControlContract:
       assertEquals(detail.run.usage.cacheRead, ProbeInfo.Tokens(6L))
       assertEquals(detail.run.costUsd, ProbeInfo.Usd.lift.carried(cost + cost))
       val summary = value(journal.summaries(Vector(first.row.id))).getOrElse(first.row.id, fail("missing summary"))
-      assertEquals(summary.models, Set(ModelRef.Wire("fixture:reported")))
+      assertEquals(summary.models, Set(ModelRef.Wire("fixture:configured")))
       assertEquals(summary.cost, cost + cost)
       assertEquals(journal.summaries(Vector.empty), Right(Map.empty))
       assertEquals(value(controller.state(firstId)), detail.run)
