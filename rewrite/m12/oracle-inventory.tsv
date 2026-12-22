@@ -1946,6 +1946,7 @@ modules/server/src/test/scala/com/histmersion/server/MediaApplyReplaySuite.scala
 modules/server/src/test/scala/com/histmersion/server/MediaCompositionSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
 modules/server/src/test/scala/com/histmersion/server/MediaContributionSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
 modules/server/src/test/scala/com/histmersion/server/MediaDomainPlanSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
+modules/server/src/test/scala/com/histmersion/server/MediaExchangeContractSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
 modules/server/src/test/scala/com/histmersion/server/MediaJobsContract.scala	reader-support	needs a law	not certified; audit the cases before removal
 modules/server/src/test/scala/com/histmersion/server/MediaJobsSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
 modules/server/src/test/scala/com/histmersion/server/MediaLicenceReloadingSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
@@ -2030,10 +2031,8 @@ modules/server/src/test/scala/com/histmersion/server/ResearchContributionSuite.s
 modules/server/src/test/scala/com/histmersion/server/ResearchExchangeContractSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
 modules/server/src/test/scala/com/histmersion/server/ResearchHandoffSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
 modules/server/src/test/scala/com/histmersion/server/ResearchOracle.scala	replay-support	needs a law	not certified; audit the cases before removal
-modules/server/src/test/scala/com/histmersion/server/ResearchOracleReplaySuite.scala	replay-suite	needs a law	not certified; audit the cases before removal
 modules/server/src/test/scala/com/histmersion/server/RestoreReplaySuite.scala	replay-suite	needs a law	not certified; audit the cases before removal
 modules/server/src/test/scala/com/histmersion/server/SearchRefusalHttpSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
-modules/server/src/test/scala/com/histmersion/server/ServedToolReplaySuite.scala	replay-suite	needs a law	not certified; audit the cases before removal
 modules/server/src/test/scala/com/histmersion/server/ServerLogSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
 modules/server/src/test/scala/com/histmersion/server/ServerPagesSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
 modules/server/src/test/scala/com/histmersion/server/ServerPolicySuite.scala	suite-review	needs a law	not certified; audit the cases before removal
@@ -2078,6 +2077,7 @@ modules/upstreams/landing/src/test/resources/landing/publisher.html	resource-rev
 modules/upstreams/landing/src/test/resources/landing/repository.html	resource-review	needs a law	not certified; audit the cases before removal
 modules/upstreams/landing/src/test/resources/landing/unpaywall.json	resource-review	needs a law	not certified; audit the cases before removal
 modules/upstreams/landing/src/test/resources/landing/zenodo.json	resource-review	needs a law	not certified; audit the cases before removal
+modules/upstreams/media/src/test/resources/media/free-text-dates.tsv	resource-review	needs a law	not certified; audit the cases before removal
 modules/util/basemap/infra/src/test/resources/combined-tree/README.md	resource-review	needs a law	not certified; audit the cases before removal
 modules/util/basemap/infra/src/test/resources/combined-tree/fake-manifest.tsv	resource-review	needs a law	not certified; audit the cases before removal
 modules/util/basemap/infra/src/test/resources/combined-tree/fake-tree.txt	resource-review	needs a law	not certified; audit the cases before removal
