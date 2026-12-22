@@ -60,6 +60,87 @@ abstract class ApprovalServiceContract extends FunSuite:
       assertEquals(calls.get(), 1)
     }
 
+  test("automatic proposals publish the owner effect and final approved record together"):
+    withWorld { world =>
+      val calls = AtomicInteger()
+      val policy = DecisionPolicy(automatic = Set(proposal.kind), Set.empty, authority = Set(proposal.kind), None)
+      val answer = world.approvals.propose(proposal, policy)(effect(world, calls))
+      assertEquals(answer.map(_.state), Right(DecisionState.Approved))
+      assertEquals(answer.map(_.result), Right(Some(ApprovalService.Result("applied automatically: applied"))))
+      assertEquals(world.scratch.found(key).map(_.value), Right(Scratch.Value("1")))
+      assertEquals(calls.get(), 1)
+    }
+
+  test("automatic effect refusal retains failed, rolls back the owner and stays in the automatic facet"):
+    withWorld { world =>
+      val policy = DecisionPolicy(automatic = Set(proposal.kind), Set.empty, authority = Set(proposal.kind), None)
+      val answer = world.approvals.propose(proposal, policy)(effect(world, AtomicInteger(), failAfterWrite = true))
+      assertEquals(answer.map(_.state), Right(DecisionState.Failed))
+      assert(world.scratch.found(key).isLeft)
+      assertEquals(
+        controllers(world).list(query(state = Some(Wire.Word("all")))).map(_.approvals.flatMap(_.decidedBy)),
+        Right(Vector(Wire.Word("auto")))
+      )
+    }
+
+  test("manual, held and missing-authority proposals never invoke automatic effects"):
+    Vector(
+      DecisionPolicy(Set.empty, Set.empty, authority = Set(proposal.kind), None),
+      DecisionPolicy(automatic = Set(proposal.kind), held = Set(proposal.kind), authority = Set(proposal.kind), None),
+      DecisionPolicy(automatic = Set(proposal.kind), Set.empty, Set.empty, None)
+    ).foreach { policy =>
+      withWorld { world =>
+        val calls = AtomicInteger()
+        assertEquals(
+          world.approvals.propose(proposal, policy)(effect(world, calls)).map(_.state),
+          Right(DecisionState.Open)
+        )
+        assertEquals(calls.get(), 0)
+        assert(world.scratch.found(key).isLeft)
+      }
+    }
+
+  test("run-specific reads keep oldest-first time and id order and exclude runless proposals"):
+    withWorld { world =>
+      val first = opened(
+        world,
+        ApprovalService.Proposed(
+          Approval.Kind("goal-plan"),
+          Subject("goal"),
+          Some(run),
+          Some(Checkpoint.Seq(2)),
+          ApprovalService.Payload("{}")
+        )
+      )
+      val second = opened(
+        world,
+        ApprovalService.Proposed(
+          Approval.Kind("goal-plan"),
+          Subject("goal"),
+          Some(run),
+          Some(Checkpoint.Seq(1)),
+          ApprovalService.Payload("{}")
+        )
+      )
+      val _ = opened(world)
+      assertEquals(world.approvals.forRun(run), Right(Vector(first, second)))
+      assertEquals(world.approvals.forRun(AgentRun.Id("absent")), Right(Vector.empty))
+    }
+
+  test("outer rollback removes an automatic proposal and its owner effect together"):
+    withWorld { world =>
+      val policy = DecisionPolicy(automatic = Set(proposal.kind), Set.empty, authority = Set(proposal.kind), None)
+      val answer = world.shared.atomically {
+        val _ = world.approvals
+          .propose(proposal, policy)(effect(world, AtomicInteger()))
+          .fold(problems => fail(problems.toString), identity)
+        Left(refused)
+      }
+      assertEquals(answer, Left(refused))
+      assertEquals(world.approvals.snapshot, Right(Vector.empty))
+      assert(world.scratch.found(key).isLeft)
+    }
+
   test("Q7: an effect that fails after an owner write rolls it back and commits failed, never approved"):
     withWorld { world =>
       val row = opened(world)
@@ -390,6 +471,29 @@ abstract class ApprovalServiceContract extends FunSuite:
         Right(Wire.Count(1))
       )
       assertEquals(world.approvals.found(last.id).map(_.state), Right(DecisionState.Open))
+    }
+
+  test("bulk approval reports a failed effect as failed instead of counting it as a successful decision"):
+    withWorld { world =>
+      val row = opened(world)
+      val result = controllers(world)
+        .decideAll(
+          Wire.Bulk(
+            decision = Wire.Word("approve"),
+            kind = None,
+            subject = None,
+            ids = Some(Vector(Wire.Id.lift.carried(row.id))),
+            note = None,
+            dryRun = None,
+            limit = None
+          ),
+          Caller.direct(Principal.Local)
+        )
+        .fold(problems => fail(problems.toString), identity)
+      assertEquals(result.decided, Vector.empty)
+      assertEquals(result.failed.map(_.id), Vector(Wire.Id.lift.carried(row.id)))
+      assertEquals(result.left, Wire.Count(0))
+      assertEquals(world.approvals.found(row.id).map(_.state), Right(DecisionState.Failed))
     }
 
 object ApprovalServiceContract:

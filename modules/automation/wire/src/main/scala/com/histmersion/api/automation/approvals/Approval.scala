@@ -15,7 +15,8 @@ import hearth.kindlings.jsoniterjson.Json
 import hearth.kindlings.jsoniterjson.codec.JsonCodec.jsonValueCodec
 import hearth.kindlings.tapirschemaderivation.KindlingsSchema
 import io.github.iltotore.iron.constraint.any.Pure
-import sttp.tapir.Schema.annotations.encodedName
+import sttp.tapir.{Schema, Validator}
+import Schema.annotations.{encodedName, validate, validateEach}
 
 import java.time.Instant
 
@@ -50,24 +51,35 @@ object Approval:
   type Id = Id.T
   object Id extends Newtype[Long, Pure]
   type Word = Word.T
-  object Word extends Newtype[String, Pure]
+  object Word extends Newtype[String, Pure]:
+    def open: Word = Word("open")
+    def states: Validator[Word] = Validator.enumeration(
+      List(open, Word("all"), Word("approved"), Word("rejected"), Word("failed")),
+      value => Some(unwrap(value))
+    )
+    def decisions: Validator[Word] = Validator.enumeration(
+      List(Word("approve"), Word("reject")),
+      value => Some(unwrap(value))
+    )
   type Run = Run.T
   object Run extends Newtype[String, Pure]
   type At = At.T
   object At extends Newtype[Instant, Pure]
   type Count = Count.T
-  object Count extends Newtype[Int, Pure]
+  object Count extends Newtype[Int, Pure]:
+    def positive: Validator[Count] = Validator.min(1).contramap(unwrap)
   type Flag = Flag.T
   object Flag extends Newtype[Boolean, Pure]
 
   @encodedName("ApprovalQuery")
   final case class Query(
+      @validateEach(Word.states)
       state: Option[Word],
       kind: Option[Word],
       subject: Option[Word],
       goal: Option[Word],
       decidedBy: Option[Word],
-      limit: Option[Count],
+      @validateEach(Count.positive) limit: Option[Count],
       before: Option[Id],
       upTo: Option[Id]
   ) derives KindlingsJsonValueCodec,
@@ -122,13 +134,14 @@ object Approval:
 
     @encodedName("ApprovalBulkDecide")
     final case class Bulk(
+        @validate(Word.decisions)
         decision: Word,
         kind: Option[Word],
         subject: Option[Word],
         ids: Option[Vector[Id]],
         note: Option[Word],
         dryRun: Option[Flag],
-        limit: Option[Count]
+        @validateEach(Count.positive) limit: Option[Count]
     ) derives KindlingsJsonValueCodec,
           KindlingsSchema
 
@@ -146,6 +159,7 @@ object Approval:
       s"# Approval ${row.id.shown}: ${row.kind.shown}",
       "",
       s"${row.state.shown}: ${about(row)}",
+      s"Decision: ${row.actor.shown}${row.decideBy.fold("")(at => s"; decide by ${at.shown}")}",
       row.evidence.fold("")(_.shown),
       row.result.fold("")(_.shown)
     )
@@ -153,7 +167,11 @@ object Approval:
 
   def markdown(page: Page): Markdown =
     Markdown.lines(if page.approvals.isEmpty then Vector("_No approvals._")
-    else page.approvals.map(row => s"- #${row.id.shown} **${row.state.shown}** ${row.kind.shown}: ${about(row)}"))
+    else
+      page.approvals.map(row =>
+        s"- #${row.id.shown} **${row.state.shown}** ${row.kind.shown}: ${about(row)} (${row.actor.shown}${row.decideBy
+            .fold("")(at => s"; decide by ${at.shown}")})"
+      ))
 
   def markdown(digest: Digest): Markdown = Markdown.lines(
     Vector(s"### ${digest.total.shown} open approvals", "") ++ digest.kinds.map(group =>

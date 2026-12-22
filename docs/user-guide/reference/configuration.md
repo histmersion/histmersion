@@ -16,8 +16,9 @@ Approval controls under `histmersion.agents.approvals` are live: `list-limit` (5
 `HISTMERSION_AGENTS_APPROVALS_NOTE_LIMIT`. `auto-wait` is a nonnegative number of seconds
 (`HISTMERSION_AGENTS_APPROVALS_AUTO_WAIT`); zero, the default, supplies no deadline. A configured automatic kind derives its
 decide-by instant from proposal creation plus that duration. Manual kinds have no deadline. Changing the setting
-recalculates the projection without deciding anything. Automatic execution remains disabled until configured
-system-role authority is supplied by the run owner.
+recalculates the projection without deciding anything. An admitted person's run may decide configured automatic
+kinds using only its recorded starter's current research and owner permissions. Missing permission leaves an open
+proposal. Unattended execution remains disabled until configured system-role authority is available.
 
 On `next`, `histmersion.acquire.candidates.stored-authors` (8) and
 `histmersion.acquire.candidates.abstract-chars` (2000) bound the authors and abstract characters

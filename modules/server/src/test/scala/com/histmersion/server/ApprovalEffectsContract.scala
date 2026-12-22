@@ -19,11 +19,9 @@ import util.database.SharedTransactor
 import util.identity.Ids
 import util.nonempty.NonEmptyVector
 
-import munit.FunSuite
-
 import java.util.Random
 
-abstract class ApprovalEffectsContract extends FunSuite:
+abstract class ApprovalEffectsContract extends ApprovalReplayContract:
   import ApprovalEffectsContract.*
   protected def withWorld[A](use: World => A): A
   private given Creator = ApprovalServiceContract.creator

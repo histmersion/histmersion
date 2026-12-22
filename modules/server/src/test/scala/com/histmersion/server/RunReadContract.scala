@@ -3,7 +3,9 @@ package server
 
 import api.automation.agents.RunInfo
 import domain.automation.agents.{Checkpoint, JsonCheckpoint, Lease, RunRead, RunService, RunState, RunSteps, StepState}
+import domain.automation.approvals.{ApprovalRunFacts, ApprovalService}
 import domain.automation.models.{ModelRef, Price, Usage}
+import domain.automation.subjects.{AgentRun, Subject}
 import domain.kernel.creator.Creator
 import domain.kernel.entity.Id
 import domain.kernel.paging.Paging
@@ -36,6 +38,37 @@ abstract class RunReadContract extends RunSurfaceContract:
   )
   private def settings: RunRead.Settings =
     RunRead.Settings(page = Paging.Size(2), most = Paging.Size(3), facets = Paging.Size(5))
+
+  test("approval run facts retain goal and manager without inventing missing context"):
+    withJournal { (runs, leases, _, _) =>
+      val lease = value(leases.takeOver(Lease.Name.agents, Lease.Owner("approval-facts"), Lease.Ttl(300L)))
+      val record = value(
+        runs.start(
+          lease,
+          RunService.Request(
+            RunJobs.Pipeline("scripted"),
+            RunJobs.Target("approval"),
+            RunJobs.Document("{}"),
+            RunJobs.Dry.No,
+            specification = RunJobs.Specification.empty
+              .modify(_.goal)
+              .setTo(Some(RunJobs.Goal("history")))
+              .modify(_.manager)
+              .setTo(Some(RunJobs.Manager("review:Zé😀")))
+          )
+        )
+      )
+      val id = ApprovalRunFacts.id(record)
+      val missing = AgentRun.Id("missing-legacy-run")
+      val facts = ApprovalRunFacts(runs)
+      assertEquals(facts.facts(Set.empty), Right(Map.empty))
+      assertEquals(
+        facts.facts(Set(id, missing)),
+        Right(
+          Map(id -> ApprovalService.RunContext(goal = Some(Subject("history")), manager = Some(Subject("review:Zé😀"))))
+        )
+      )
+    }
 
   test("run models and providers use configured references while served names remain verbatim in detail"):
     withJournal { (runs, leases, journal, clock) =>

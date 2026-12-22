@@ -28,7 +28,8 @@ final class Engine(
     memory: SharedMemory,
     errors: RunErrors,
     supervision: Live[RunWatchdog.Settings],
-    retention: Live[Option[RunRetention]] = Live.fixed(None)
+    retention: Live[Option[RunRetention]] = Live.fixed(None),
+    approvals: Option[RunApprovals] = None
 ) extends SharedCapability:
   private val active = memory.cell(Map.empty[Id[RunJobs.Row], Engine.Control])
   private val admissions = memory.cell(Map.empty[Id[RunJobs.Row], Engine.Admission])
@@ -65,14 +66,16 @@ final class Engine(
     try
       val result = leases.fenced(lease) {
         create.flatMap { record =>
-          retained = Some(record)
-          workflows.queued(record).map { admitted =>
-            receipt = admitted
-            admitted.foreach { held =>
-              val _ = admissions.updateAndGet(_.updated(record.row.id, held))
+          if record.state != RunState.Queued then Right(record)
+          else
+            retained = Some(record)
+            workflows.queued(record).map { admitted =>
+              receipt = admitted
+              admitted.foreach { held =>
+                val _ = admissions.updateAndGet(_.updated(record.row.id, held))
+              }
+              record
             }
-            record
-          }
         }
       }
       accepted = result.isRight
@@ -161,7 +164,14 @@ final class Engine(
                   )
                 )
             case RunState.Done | RunState.Failed | RunState.Cancelled => Engine.refusedControl(record, action)
-          changed.map(_ -> receipt)
+          changed.flatMap { after =>
+            val closed = if action == Engine.Action.Cancel then
+              approvals.fold[Either[Problems, Unit]](Right(()))(
+                _.close(after)
+              )
+            else Right(())
+            closed.map(_ => after -> receipt)
+          }
         }
         .map { (record, receipt) =>
           if record.state != RunState.Running then release(record, receipt)
@@ -223,7 +233,18 @@ final class Engine(
   ): Either[Problems, RunService.Record] =
     val id = running.row.id
     val steps =
-      RunSteps(running, lease, runs, journal, leases, clock, memory.cell(Checkpoint.Seq.first), errors, control)
+      RunSteps(
+        running,
+        lease,
+        runs,
+        journal,
+        leases,
+        clock,
+        memory.cell(Checkpoint.Seq.first),
+        errors,
+        control,
+        approvals
+      )
     control.entered(Checkpoint.Seq.first, RunJobs.Stamp.now(clock))
     val outcome =
       try control.halt.fold(workflows.run(running, steps))(Left(_))
@@ -239,35 +260,41 @@ final class Engine(
         case Left(RunSteps.Halt.Cancel)   => RunState.Cancelled
         case Left(RunSteps.Halt.Fail(_))  => RunState.Failed
         case Left(RunSteps.Halt.Pause(_)) => RunState.Paused
+        case Left(RunSteps.Halt.Wait(_))  => RunState.Waiting
       val error = settled.left.toOption.map(errors.halted)
       val now = RunJobs.Stamp.now(clock)
       val automatic = RunJobs.Origin.mode(running.row.specification.origin) == RunJobs.Origin.Mode.Automatic
       val interrupted = settled.left.toOption.exists {
-        case RunSteps.Halt.Pause(problems)                => problems.toVector.contains(Engine.Refused.Interrupted)
-        case RunSteps.Halt.Cancel | RunSteps.Halt.Fail(_) => false
+        case RunSteps.Halt.Pause(problems) => problems.toVector.contains(Engine.Refused.Interrupted)
+        case RunSteps.Halt.Cancel | RunSteps.Halt.Fail(_) | RunSteps.Halt.Wait(_) => false
       }
       val resumeAt = control.stopping
         .flatMap(_.resumeAt)
         .orElse(
           Option.when(automatic && interrupted)(RunJobs.Stamp.after(now, supervision.current.interruptedResume))
         )
-      runs.moved(
-        lease,
-        id,
-        expected = RunState.Running,
-        to = state,
-        RunService.Change(
-          specification = None,
-          observed = Some(
-            current.row.observed
-              .modify(_.error)
-              .setTo(error)
-              .modify(_.progress)
-              .using(previous => Option.when(state == RunState.Done)(previous).flatten)
-              .modify(_.resumeAt)
-              .setTo(resumeAt)
-              .modify(_.heartbeat)
-              .using(previous => control.lastBeat.map(_.at).orElse(previous))
+      val closed = if state == RunState.Cancelled then
+        approvals.fold[Either[Problems, Unit]](Right(()))(_.close(current))
+      else Right(())
+      closed.flatMap(_ =>
+        runs.moved(
+          lease,
+          id,
+          expected = RunState.Running,
+          to = state,
+          RunService.Change(
+            specification = None,
+            observed = Some(
+              current.row.observed
+                .modify(_.error)
+                .setTo(error)
+                .modify(_.progress)
+                .using(previous => Option.when(state == RunState.Done)(previous).flatten)
+                .modify(_.resumeAt)
+                .setTo(resumeAt)
+                .modify(_.heartbeat)
+                .using(previous => control.lastBeat.map(_.at).orElse(previous))
+            )
           )
         )
       )
@@ -306,26 +333,36 @@ final class Engine(
     runs.listed.flatMap { records =>
       records
         .filter(record =>
-          record.state == RunState.Paused && workflows.pipelines.contains(record.row.pipeline) &&
-            record.row.observed.resumeAt.exists(at => summon[Ordering[RunJobs.Stamp]].lteq(at, now))
+          workflows.pipelines.contains(record.row.pipeline) &&
+            (record.state == RunState.Waiting || record.state == RunState.Paused &&
+              record.row.observed.resumeAt.exists(at => summon[Ordering[RunJobs.Stamp]].lteq(at, now)))
         )
         .foldLeft[Either[Problems, Unit]](Right(())) { (before, record) =>
           before.flatMap { _ =>
-            enqueue(lease) {
-              runs.publishing(lease, record.row.id) { current =>
-                runs.moved(
-                  lease,
-                  record.row.id,
-                  expected = RunState.Paused,
-                  to = RunState.Queued,
-                  RunService.Change(
-                    specification = None,
-                    observed = Some(current.row.observed.modify(_.resumeAt).setTo(None).modify(_.error).setTo(None))
-                  )
-                )
-              }
+            val ready = if record.state == RunState.Waiting then
+              approvals.fold[Either[Problems, Boolean]](Right(false))(_.ready(record))
+            else Right(true)
+            ready.flatMap { proceed =>
+              if !proceed then Right(())
+              else
+                enqueue(lease) {
+                  runs.publishing(lease, record.row.id) { current =>
+                    if current.state != record.state then Right(current)
+                    else
+                      runs.moved(
+                        lease,
+                        record.row.id,
+                        expected = record.state,
+                        to = RunState.Queued,
+                        RunService.Change(
+                          specification = None,
+                          observed =
+                            Some(current.row.observed.modify(_.resumeAt).setTo(None).modify(_.error).setTo(None))
+                        )
+                      )
+                  }
+                }.map(_ => ())
             }
-              .map(_ => ())
           }
         }
     }
@@ -418,6 +455,7 @@ object Engine:
         case Some(RunSteps.Halt.Pause(problems)) => Left(problems)
         case Some(RunSteps.Halt.Fail(problems))  => Left(problems)
         case Some(RunSteps.Halt.Cancel)          => Left(NonEmptyVector.one(Refused.Interrupted))
+        case Some(RunSteps.Halt.Wait(_))         => Left(NonEmptyVector.one(Refused.Interrupted))
 
     private[agents] def continuing: Either[Problems, Unit] = if watching then Right(()) else admitted
 
@@ -444,7 +482,7 @@ object Engine:
         problems.toVector match
           case Vector(Refused.Requested) => true
           case _                         => false
-      case RunSteps.Halt.Cancel | RunSteps.Halt.Fail(_) => false
+      case RunSteps.Halt.Cancel | RunSteps.Halt.Fail(_) | RunSteps.Halt.Wait(_) => false
 
   trait Workflows extends SharedCapability:
     def pipelines: Set[RunJobs.Pipeline]

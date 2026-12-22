@@ -31,6 +31,9 @@ Approvals expose `list_approvals` with `state`, `kind`, `subject`, `goal`, `deci
 (`approve` or `reject`) and `body: {note?}`; `decide_approvals` takes the bulk request under `body`.
 Both require research-write and also check the owner's permission before applying an effect. They share the
 [REST approval controller and decision semantics](rest-api.md). Agent run tokens cannot authorize these writes.
+Decision schemas enumerate `approve` and `reject`; list states enumerate their accepted vocabulary, and limits
+are positive. Markdown includes the decision bucket and any decide-by instant. A blocking run recovers its durable
+decision after a restart or missed wake-up, and cancellation closes its open step approvals atomically.
 
 S9 declares `merge_apply` with its request under `body` and `merge_apply_status` with `job`.
 Apply uses the expected `planHash`, kept `bundle` and planning resolution selections; it requires

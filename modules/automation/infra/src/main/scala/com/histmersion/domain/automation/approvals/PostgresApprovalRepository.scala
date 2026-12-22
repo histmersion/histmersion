@@ -40,7 +40,7 @@ final class PostgresApprovalRepository extends ApprovalService.Repository:
             .flatMap(_.headOption.toRight(NonEmptyVector.one(ApprovalService.Refused.MissingRun)))
             .flatMap(found)
         case None =>
-          sql"""SELECT id FROM approvals WHERE state = 'open' AND kind = ${proposed.kind}
+          sql"""SELECT id FROM approvals WHERE state = ${DecisionState.Open.wire} AND kind = ${proposed.kind}
             AND citekey = ${details.citekey} AND COALESCE(status, '') = COALESCE(${details.status}, '')
             AND COALESCE(edge_kind, '') = COALESCE(${details.edgeKind}, '')
             AND COALESCE(target, '') = COALESCE(${details.target}, '') ORDER BY id"""
@@ -51,19 +51,13 @@ final class PostgresApprovalRepository extends ApprovalService.Repository:
     }
 
   def found(id: Approval.Id)(using ReadTx): Either[Problems, ApprovalService.Record] =
-    sql"""SELECT id, job_id, seq, kind, COALESCE(subject, citekey), proposal::text, state, creator::text,
-      created_at, decided_at, note, result, citekey, status, current_status, edge_kind, target
-      FROM approvals WHERE id = $id ORDER BY id""".query[Row].rows.flatMap(one(id, _))
+    sql"$select WHERE id = $id ORDER BY id".query[Row].rows.flatMap(one(id, _))
 
   def locked(id: Approval.Id)(using WriteTx): Either[Problems, ApprovalService.Record] =
-    sql"""SELECT id, job_id, seq, kind, COALESCE(subject, citekey), proposal::text, state, creator::text,
-      created_at, decided_at, note, result, citekey, status, current_status, edge_kind, target
-      FROM approvals WHERE id = $id ORDER BY id FOR UPDATE""".query[Row].rows.flatMap(one(id, _))
+    sql"$select WHERE id = $id ORDER BY id FOR UPDATE".query[Row].rows.flatMap(one(id, _))
 
   def snapshot(using ReadTx): Either[Problems, Vector[ApprovalService.Record]] =
-    sql"""SELECT id, job_id, seq, kind, COALESCE(subject, citekey), proposal::text, state, creator::text,
-      created_at, decided_at, note, result, citekey, status, current_status, edge_kind, target
-      FROM approvals ORDER BY created_at DESC, id DESC""".query[Row].rows.flatMap { found =>
+    sql"$select ORDER BY created_at DESC, id DESC".query[Row].rows.flatMap { found =>
       found.foldLeft[Either[Problems, Vector[ApprovalService.Record]]](Right(Vector.empty))((before, row) =>
         for
           done <- before
@@ -72,10 +66,18 @@ final class PostgresApprovalRepository extends ApprovalService.Repository:
       )
     }
 
+  def forRun(run: AgentRun.Id)(using ReadTx): Either[Problems, Vector[ApprovalService.Record]] =
+    sql"$select WHERE job_id = $run ORDER BY created_at, id".query[Row].rows.flatMap { rows =>
+      rows.foldLeft[Either[Problems, Vector[ApprovalService.Record]]](Right(Vector.empty))((before, row) =>
+        for
+          done <- before
+          record <- decoded(row)
+        yield done :+ record
+      )
+    }
+
   def forStep(run: AgentRun.Id, seq: Checkpoint.Seq)(using ReadTx): Either[Problems, Option[ApprovalService.Record]] =
-    sql"""SELECT id, job_id, seq, kind, COALESCE(subject, citekey), proposal::text, state, creator::text,
-      created_at, decided_at, note, result, citekey, status, current_status, edge_kind, target
-      FROM approvals WHERE job_id = $run AND seq = $seq ORDER BY id""".query[Row].rows.flatMap { rows =>
+    sql"$select WHERE job_id = $run AND seq = $seq ORDER BY id".query[Row].rows.flatMap { rows =>
       rows.headOption.fold[Either[Problems, Option[ApprovalService.Record]]](Right(None))(decoded(_).map(Some(_)))
     }
 
@@ -95,6 +97,10 @@ final class PostgresApprovalRepository extends ApprovalService.Repository:
       else found(record.id)
 
 object PostgresApprovalRepository:
+  private def select =
+    sql"""SELECT id, job_id, seq, kind, COALESCE(subject, citekey), proposal::text, state, creator::text,
+    created_at, decided_at, note, result, citekey, status, current_status, edge_kind, target FROM approvals"""
+
   private type Row = (
       (Approval.Id, Option[AgentRun.Id], Option[Checkpoint.Seq], Approval.Kind),
       (Option[Subject], ApprovalService.Payload, Approval.State, String),

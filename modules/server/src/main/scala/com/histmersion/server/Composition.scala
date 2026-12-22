@@ -124,7 +124,16 @@ import domain.automation.agents.generation.{
   BundledTrees,
   TreeGenerator
 }
-import domain.automation.approvals.{ApprovalControllers, ApprovalHandlers, ApprovalService, DecisionPolicy}
+import domain.automation.approvals.{
+  ApprovalControllers,
+  ApprovalHandlers,
+  ApprovalOpening,
+  ApprovalRunFacts,
+  ApprovalService,
+  ApprovalSettlement,
+  DecisionPolicy,
+  RunApprovalStore
+}
 import domain.automation.data.MetaMirror
 import domain.automation.goals.{GoalControllers, GoalHandlers, GoalRecordService, GoalService}
 import domain.automation.models.{
@@ -1211,19 +1220,30 @@ final class Composition(
       FilterEffect(approvalProposals, articleWriting, authorizer),
       PlanEffect(approvalProposals)
     )
+  lazy val approvalPolicy: Live[DecisionPolicy] = new Live[DecisionPolicy]:
+    def current: DecisionPolicy = DecisionPolicy(
+      automatic = decisionModes.current,
+      held = Set.empty,
+      authority = Set.empty,
+      autoWait = approvalSettings.current.autoWait
+    )
+  lazy val runApprovals: RunApprovalStore = RunApprovalStore(
+    approvals,
+    Some(
+      ApprovalOpening(
+        approvals,
+        ApprovalSettlement(approvalProposals, approvalEffects, log.answers(answers)),
+        authorizer,
+        approvalPolicy
+      )
+    )
+  )
   lazy val approvalControllers: ApprovalControllers = ApprovalControllers(
     approvals,
     approvalProposals,
-    ApprovalService.Runs.unavailable,
+    runStorage.fold(ApprovalService.Runs.unavailable)(storage => ApprovalRunFacts(storage.runs)),
     approvalEffects,
-    new Live[DecisionPolicy]:
-      def current: DecisionPolicy = DecisionPolicy(
-        automatic = decisionModes.current,
-        held = Set.empty,
-        authority = Set.empty,
-        autoWait = approvalSettings.current.autoWait
-      )
-    ,
+    approvalPolicy,
     new Live[ApprovalService.Limits]:
       def current: ApprovalService.Limits = approvalSettings.current.limits
     ,
@@ -1334,7 +1354,8 @@ final class Composition(
           SharedMemory(),
           RunErrors(answers, ids),
           watchdog,
-          retention
+          retention,
+          Some(runApprovals)
         )
         Some(engine)
       case _ => None

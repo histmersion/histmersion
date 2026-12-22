@@ -39,6 +39,9 @@ accepts `--decidedBy`, `--limit`, `--before` and `--upTo` too. `agent digest` re
 `agent decide <id> approve|reject [--note <text>]` makes one final decision. `agent decide-all --decision approve|reject`
 requires a `--kind`, `--subject` or `--ids '[1,2]'` selection and accepts `--note`, `--limit` and
 `--dry-run true`. These commands use the same permission checks and atomic decisions as REST and MCP.
+Lists and decision detail show the decision bucket and any decide-by instant. Limits must be positive. A blocking
+run releases its worker while waiting and recovers a durable decision after restart; cancelling the run rejects
+its open step approvals in the same transaction.
 
 S9 declares `merge apply <bundle> --plan <hash>`, with planning's `--resolutions`, repeated
 `--resolve` and `--editions` selections, confirmation, `--json` and bounded job following.
