@@ -23,8 +23,9 @@ import hearth.kindlings.optics.syntax.*
 import munit.FunSuite
 
 final class SourcePlacementSuite extends FunSuite:
-  private enum Twin:
-    case Memory, Postgres
+  private enum Twin(val label: String):
+    case Memory extends Twin("memory")
+    case Postgres extends Twin("postgres")
 
   private val key = Citekey("zz_findings")
   private val place = Place(
@@ -32,11 +33,11 @@ final class SourcePlacementSuite extends FunSuite:
     Place.Label("Zz site"),
     Place.Kind("site"),
     Some(Place.Geometry("""{"type":"Point","coordinates":[34.6,40]}""")),
-    Place.Period(Some(Year(-1600L)), Some(Year(-1100L)))
+    Place.Period(start = Some(Year(-1600L)), end = Some(Year(-1100L)))
   )
   private val tolerance = GazetteerService.ToleranceKm(10.0)
   private val creator = Creator.Manual(Creator.Part.Known(Creator.Surface.Rest))
-  private given Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
+  private given DummyImplicit => Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
 
   private def withService(twin: Twin)(use: (SourceService, () => Set[(String, String)], () => Unit) => Unit): Unit =
     twin match
@@ -125,7 +126,7 @@ final class SourcePlacementSuite extends FunSuite:
   )
 
   Twin.values.foreach { twin =>
-    test(s"$twin places put and patch findings immediately and removes obsolete locations"):
+    test(s"${twin.label} places put and patch findings immediately and removes obsolete locations"):
       withService(twin) { (sources, locations, clear) =>
         val first = sources.put(key, put, creator).fold(problems => fail(problems.toString), identity)
         val placed = Set("zz_findings#0" -> "zz_site")
@@ -158,7 +159,7 @@ final class SourcePlacementSuite extends FunSuite:
         assert(sources.put(key, put.modify(_.findings).setTo(Vector.empty), creator).isRight)
         assertEquals(locations(), Set.empty[(String, String)])
         assert(sources.put(key, put, creator).isRight)
-        assert(sources.rename(key, Citekey("zz_renamed"), creator).isRight)
+        assert(sources.rename(citekey = key, to = Citekey("zz_renamed"), creator = creator).isRight)
         assertEquals(locations(), Set("zz_renamed#0" -> "zz_site"))
         assert(sources.delete(Citekey("zz_renamed"), Deletion.Mode.DryRun, creator).isRight)
         assertEquals(locations(), Set("zz_renamed#0" -> "zz_site"))
