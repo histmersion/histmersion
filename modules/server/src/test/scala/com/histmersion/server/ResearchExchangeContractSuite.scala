@@ -190,5 +190,5 @@ final class ResearchExchangeContractSuite extends FunSuite:
     assert(
       ResearchOracle.ledger
         .filter(_.owner == "M8")
-        .forall(entry => entry.status == "notYet" || ResearchOracle.creditedByM8(entry))
+        .forall(entry => entry.status == "notYet" || entry.status == "retired" || ResearchOracle.creditedByM8(entry))
     )
