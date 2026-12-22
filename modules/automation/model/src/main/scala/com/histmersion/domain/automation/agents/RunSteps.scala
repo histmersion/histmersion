@@ -215,7 +215,8 @@ final class RunSteps(
     val result = checked.flatMap { attempt =>
       call(feedback).flatMap { observed =>
         val failure = observed.validation.left.toOption
-        val output = observed.validation.fold(_ => Checkpoint.Output("null"), codec.write)
+        val output =
+          observed.validation.fold(_ => observed.rejectedOutput.getOrElse(Checkpoint.Output("null")), codec.write)
         runs
           .publishing(lease, run.row.id) { _ =>
             continuing.flatMap { _ =>
@@ -242,12 +243,13 @@ final class RunSteps(
       }
     }
     result match
-      case Left(halt)                                                                                    => Left(halt)
-      case Right((_, Answered(_, _, Some(halt))))                                                        => Left(halt)
-      case Right((_, Answered(Right(value), _, None)))                                                   => Right(value)
-      case Right((attempt, Answered(Left(why), _, None))) if StepState.Attempt.retries(attempt, retries) =>
+      case Left(halt)                                     => Left(halt)
+      case Right((_, Answered(_, _, Some(halt), _)))      => Left(halt)
+      case Right((_, Answered(Right(value), _, None, _))) => Right(value)
+      case Right((attempt, Answered(Left(why), _, None, _))) if StepState.Attempt.retries(attempt, retries) =>
         iterate(seq, name, codec, retries, why)(call)
-      case Right((_, Answered(Left(why), _, None))) => Left(Halt.Fail(NonEmptyVector.one(Refused.Invalid(name, why))))
+      case Right((_, Answered(Left(why), _, None, _))) =>
+        Left(Halt.Fail(NonEmptyVector.one(Refused.Invalid(name, why))))
 
   private def record(
       seq: Checkpoint.Seq,
@@ -315,7 +317,12 @@ object RunSteps:
       promptHash: Option[StepAttempt.PromptHash] = None
   ) derives CanEqual
 
-  final case class Answered[A](validation: Either[Feedback, A], details: Details, halt: Option[Halt] = None)
+  final case class Answered[A](
+      validation: Either[Feedback, A],
+      details: Details,
+      halt: Option[Halt] = None,
+      rejectedOutput: Option[Checkpoint.Output] = None
+  )
 
   final class Writes private[agents] (
       dry: RunJobs.Dry,

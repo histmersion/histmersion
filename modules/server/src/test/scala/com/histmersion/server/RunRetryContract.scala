@@ -59,7 +59,11 @@ abstract class RunRetryContract extends RunFailureContract:
               control.get().request(RunSteps.Halt.Pause(NonEmptyVector.one(Engine.Refused.Requested)), None)
               Right(
                 RunSteps
-                  .Answered(if call == 1 then Left(RunSteps.Feedback("reject at $.value")) else Right(()), observed)
+                  .Answered(
+                    if call == 1 then Left(RunSteps.Feedback("reject at $.value")) else Right(()),
+                    observed,
+                    rejectedOutput = Option.when(call == 1)(Checkpoint.Output("{\"value\": 7}"))
+                  )
               )
             }
             .flatMap(_ =>
@@ -87,6 +91,10 @@ abstract class RunRetryContract extends RunFailureContract:
       assertEquals(value(first.execute(a, queued.row.id, control.get())).state, RunState.Paused)
       assertEquals(calls.get(), 1)
       assertEquals(value(journal.attempts(queued.row.id)).map(_.checkpoint.state), Vector(StepState.Failed))
+      assertEquals(
+        value(journal.attempts(queued.row.id)).map(_.checkpoint.output),
+        Vector(Checkpoint.Output("{\"value\": 7}"))
+      )
       val second = engine
       val b = value(leases.takeOver(Lease.Name.agents, Lease.Owner("retry:2"), Lease.Ttl(300L)))
       control.set(Engine.Control())
