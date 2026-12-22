@@ -2,10 +2,12 @@ package com.histmersion
 package web.explore.results
 
 import api.catalogue.events.EventsOperations
+import api.kernel.style.Class
 import api.kernel.time.Year
 import api.library.findings.Finding
 import api.library.search.{Facet, Histogram, Search}
 import web.explore.{Filter, QueryBar}
+import web.layout.Sheet
 import web.windows.Px
 
 import munit.FunSuite
@@ -13,6 +15,11 @@ import munit.FunSuite
 final class SidebarSuite extends FunSuite:
   private val bronze = Filter.Chip.Tag(Search.Tag("bronze"))
   private val ugarit = Filter.Chip.Place(Search.Place("ugarit"))
+
+  test("the results carry their sheet's height, and the dragging state only while a finger pulls them"):
+    assertEquals(Sidebar.sheetClasses(Sheet.Peek, None), Seq(Class.SheetPeek))
+    assertEquals(Sidebar.sheetClasses(Sheet.Full, Some(Px.of(300))), Seq(Class.SheetFull, Class.IsDragging))
+    Sheet.values.foreach(shown => assertEquals(Sidebar.sheetClasses(shown, None), Seq(shown.look)))
 
   test("a time group narrows the period; a region group adds its place"):
     val period = Histogram.Node.years(

@@ -13,6 +13,7 @@ import web.kernel.map.{Camera, Latitude, Longitude, MapColour, MapSurface, Posit
 import web.kernel.markup.Classes
 import web.kernel.request.{Fetcher, Loaded, Request}
 import web.kernel.route.HashState
+import web.layout.{Drawer, MobileChrome}
 import web.windows.{UiState, WindowKey}
 
 import com.raquo.laminar.api.L.*
@@ -24,7 +25,8 @@ final class ExplorePage(
     hash: HashState[UiState],
     transport: Fetcher,
     system: Signal[SystemMotion],
-    open: WindowKey => Unit
+    open: WindowKey => Unit,
+    chrome: MobileChrome
 ):
   def element(entitlements: Signal[Entitlements]): HtmlElement =
     sectionTag(
@@ -54,7 +56,7 @@ final class ExplorePage(
         .distinctBy(_.isRight)
         .map {
           case Right((ui, basemap)) =>
-            ExplorePage.Shown(hash, transport, system, ui, basemap, entitlements, open)(using catalogue).element
+            ExplorePage.Shown(hash, transport, system, ui, basemap, entitlements, open, chrome)(using catalogue).element
           case Left(line) => p(Classes.of(Class.Status), line)
         },
       onMountCallback(_ =>
@@ -112,7 +114,8 @@ object ExplorePage:
       ui: UiConfig,
       basemap: Basemap.Status,
       entitlements: Signal[Entitlements],
-      open: WindowKey => Unit
+      open: WindowKey => Unit,
+      chrome: MobileChrome
   )(using Allowed[Permission.CatalogueRead]):
     private val surface: Var[Option[MapSurface]] = Var(None)
     private val hovered: Var[Option[HoverCard]] = Var(None)
@@ -135,8 +138,7 @@ object ExplorePage:
     def element: HtmlElement =
       div(
         Classes.of(Class.ExploreBody),
-        tools,
-        points.tools,
+        chrome.holding(Drawer.MapTools, tools, points.tools),
         notice,
         div(
           Classes.of(Class.ExploreMap),

@@ -5,6 +5,7 @@ import web.activity.LogSelection
 import web.explore.{Filter, MapPrefs, PointLayers}
 import web.explore.results.Sidebar
 import web.kernel.route.Hashed
+import web.layout.Sheet
 import web.library.LibraryPage
 import web.research.ListState
 
@@ -18,8 +19,11 @@ final case class UiState(
     map: MapPrefs = MapPrefs.none,
     layers: PointLayers = PointLayers.defaults,
     lists: ListState = ListState.none,
-    log: LogSelection = LogSelection.none
+    log: LogSelection = LogSelection.none,
+    sheet: Sheet = Sheet.Peek
 ) derives CanEqual:
+  def sheeted(change: Sheet => Sheet): UiState = this.modify(_.sheet).using(change)
+
   def showing(keys: Vector[WindowKey]): UiState = this.modify(_.open).setTo(keys.distinct)
 
   def filtered(change: Filter => Filter): UiState = this.modify(_.filter).using(shown => change(shown).normalised)
@@ -46,6 +50,7 @@ object UiState:
         summon[Hashed[ListState]].entries(state.lists) ++
         summon[Hashed[LogSelection]].entries(state.log) ++
         Option.when(state.tab != Sidebar.Tab.Sources)(Hashed.Entry(key = "tab", text = state.tab.key)).toVector ++
+        Option.when(state.sheet != Sheet.Peek)(Hashed.Entry(key = "sheet", text = state.sheet.key)).toVector ++
         state.open.distinct.map(key => Hashed.Entry(key = "open", text = key.wire)) ++
         MapPrefs.entries(state.map) ++ PointLayers.entries(state.layers)
 
@@ -62,5 +67,7 @@ object UiState:
         layers = PointLayers.read(entries),
         library = summon[Hashed[LibraryPage.State]].state(entries),
         lists = summon[Hashed[ListState]].state(entries),
-        log = summon[Hashed[LogSelection]].state(entries)
+        log = summon[Hashed[LogSelection]].state(entries),
+        sheet =
+          entries.filter(_.key == "sheet").flatMap(entry => Sheet.keyed(entry.text)).lastOption.getOrElse(Sheet.Peek)
       )

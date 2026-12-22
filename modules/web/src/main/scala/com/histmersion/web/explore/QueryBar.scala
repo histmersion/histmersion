@@ -19,13 +19,11 @@ import org.scalajs.dom.KeyboardEvent
 
 import java.util.Locale
 
-final class QueryBar(
-    filter: Signal[Filter],
-    refine: (Filter => Filter) => Unit,
-    held: Entitlements,
-    transport: Fetcher,
-    config: UiConfig
-):
+final class QueryBar(held: Entitlements, transport: Fetcher, config: UiConfig, draft: SearchDraft^):
+  private val filter: Signal[Filter] = draft.filter
+
+  private def refine(change: Filter => Filter): Unit = draft.refine(change)
+
   private val field: Var[Filter.Chip.Field] = Var(Filter.Chip.Field.Tags)
   private val typed: Var[String] = Var("")
   private val highlighted: Var[Option[Int]] = Var(None)
@@ -37,7 +35,7 @@ final class QueryBar(
       Classes.of(Class.ExploreFilter),
       div(
         Classes.of(Class.Toolbar),
-        div(Classes.of(Class.BtnGroup), words),
+        div(Classes.of(Class.BtnGroup), draft.field()),
         div(Classes.of(Class.BtnGroup), held.allowed[Permission.LibraryRead].fold(emptyNode)(chipInput)),
         div(
           Classes.of(Class.BtnGroup),
@@ -50,23 +48,6 @@ final class QueryBar(
         Classes.of(Class.FilterChips),
         aria.label := "Active filters",
         children <-- filter.map(_.chips).split(identity)((chip, _, _) => chipItem(chip))
-      )
-    )
-
-  private def words: HtmlElement =
-    input(
-      typ := "search",
-      Classes.of(Class.Field),
-      placeholder := "Search the corpus",
-      aria.label := "Search the corpus",
-      inContext(element =>
-        filter.map(_.words).distinct --> (shown =>
-          if element.ref.value.trim.isEmpty || shown.isDefined then
-            element.ref.value = shown.fold("")(text => Sidebar.written(text))
-        )
-      ),
-      onInput.mapToValue.compose(_.settled(Delay.configured(config.debounce.searchMs))) --> (text =>
-        refine(_.searching(Filter.words(text)))
       )
     )
 

@@ -6,7 +6,7 @@ import api.kernel.style.Class
 import api.library.Citekey
 import api.settings.instance.{InstanceOperations, UiConfig}
 import kernel.boundary.dom.DomValue
-import web.explore.{Explore, Filter, QueryBar}
+import web.explore.{Delay, Explore, Filter, QueryBar, SearchDraft}
 import web.explore.results.Sidebar
 import web.kernel.entitlement.Entitlements
 import web.kernel.markup.Classes
@@ -64,8 +64,13 @@ final class LibraryPage(
 
   private def browse(section: LibrarySection, held: Entitlements, settings: UiConfig): HtmlElement =
     val lists = LibraryLists(hash, transport, settings, personal, held, changed.events.map(_ => ()))
+    val filter = hash.current.map(_.filter).distinct
+    val refine: (Filter => Filter) => Unit = change => hash.update(_.filtered(change))
+    val draft = SearchDraft(filter, refine, Delay.configured(settings.debounce.searchMs))
     div(
       Classes.of(Class.LibraryGrid),
+      Classes.when(hash.current.map(_.library.item.isDefined), Class.HasItem),
+      draft.binders,
       navTag(
         Classes.of(Class.MyLibrary),
         personal.binders(held),
@@ -83,13 +88,7 @@ final class LibraryPage(
       ),
       div(
         Classes.of(Class.LibraryList),
-        QueryBar(
-          hash.current.map(_.filter).distinct,
-          change => hash.update(_.filtered(change)),
-          held,
-          transport,
-          settings
-        ).element,
+        QueryBar(held, transport, settings, draft).element,
         select(
           Classes.of(Class.Field),
           aria.label := "Sort the sources",
@@ -116,6 +115,12 @@ final class LibraryPage(
       asideTag(
         Classes.of(Class.ReadingPane),
         aria.label := "Reading pane",
+        button(
+          typ := "button",
+          Classes.of(Class.Btn, Class.ReadingBack),
+          "← Back to list",
+          onClick --> (_ => hash.update(_.catalogued(_.choosing(None))))
+        ),
         child <-- hash.current
           .map(_.library.item)
           .distinct
