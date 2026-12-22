@@ -3352,3 +3352,22 @@ was refused by E-VERIFIED. The final implementation places the actual conversion
 kernel-verified and follows the existing scalar boundary pattern. No enforcement was changed. The fresh
 kernel proof passes all 167 verification conditions, domain-kernel compiles, and YearLawSuite passes all
 7 cases, including calibrated-BP epoch/bounds and both Long extremes.
+
+### 16.13 Enrichment answer checks and ingest preflight
+
+EnrichmentCheck validates classification, historical periods, per-window finding quotations, confidence,
+named-place coverage, century-as-year mistakes, pointer phrases and notes links. Hard finding refusals
+retry and are dropped on the last round; soft guards retry and become retained warnings on the last round.
+Blank summaries, unknown statuses and invalid notes remain refusals. Accepted findings deduplicate existing
+normalized claims and repeated quotations. The BP conversion uses the proved kernel boundary from 16.12.
+
+The uncached EnrichmentCheckSuite passes all 8 cases; EnrichmentSuite and AutoEnrichSuite pass 3 and 4
+respectively. ModelPickerSuite passes all 7 cases, including the new RunSelection.forRole preflight: live
+saved chains override defaults, a free local fallback needs no consent, paid fallback does, and an empty
+role is refused. Commit `84ef5c1055` contains that preflight. This is validation and admission evidence,
+not enrich-source execution or original workflow replay credit.
+
+The first validator test compile failed because two assertions compared Either values with different
+error types. The assertions now compare successful periods. A later compile failed while emitting class
+files with `java.nio.file.FileSystemException: No space left on device`. Free space subsequently recovered;
+the unchanged selection compiled and ran successfully. No other lane's files or caches were removed.
