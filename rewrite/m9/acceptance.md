@@ -2346,3 +2346,23 @@ snapshot, frozen answer, enforcement rule or native build changed.
 Files for this coherent commit: automation-model ToolLoop and ToolLoopSuite; automation-surface RunModels and
 RunModelsSuite; this ledger. Resumed budget history, pipeline version checks, engine-owned replays and
 restored-density/native evidence remain open.
+
+### 14.34 S7 run-specific spending reads (branch `m9-s7b`, 2026-12-22)
+
+StepJournal now exposes model spending for one run without reading message traces. Both twins include failed and
+successful model attempts in the same checkpoint/attempt order, exclude code attempts and preserve configured
+model, finish time, all four billed token counts and stored cost. A missing configured model is refused rather
+than classified using an unqualified served-model name. PostgreSQL uses SpendRow's single seven-column projection
+and precompiled tuple codecs; the startup window-history reader shares that projection unchanged in meaning.
+
+The new shared cases check the complete projection, failed/retried attempts, code exclusion, empty history and
+missing-model refusal while retaining the original attempt. Local uncached checks: step twins 45 each,
+PostgresSpendHistorySuite 1 and architecture 26 across 13 suites: all 117 cases passed with no database skips.
+The full format check, rejecting format canary and import audit of six Scala files passed. An initial history
+test selector addressed automation-infra, which owns no such suite; the server's actual database suite was then
+explicitly executed. No schema, snapshot, enforcement rule or native build changed.
+
+Files for this coherent commit: automation-model StepJournal; automation-infra PostgresStepRepository,
+PostgresSpendHistory and stored SpendRow; automation-surface RunWording; server StepJournalContract; this ledger.
+Seeding resumed run budgets from this owner read follows. Pipeline version checks, engine-owned replays and
+restored-density/native evidence remain open.
