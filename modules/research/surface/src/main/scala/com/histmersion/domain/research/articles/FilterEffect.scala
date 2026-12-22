@@ -6,7 +6,7 @@ import domain.automation.subjects.{Approval, OpenWork, Proposal}
 import domain.automation.workflows.ApprovalEffect
 import domain.kernel.creator.Creator
 import domain.kernel.grant.{Granted, Permission}
-import domain.kernel.problem.Problems
+import domain.kernel.problem.{Outcome, Problem, Problems}
 import domain.kernel.time.Year
 import kernel.Newtype
 import operations.grant.{Authorizer, Grant}
@@ -14,8 +14,12 @@ import util.nonempty.NonEmptyVector
 
 import io.github.iltotore.iron.constraint.any.Pure
 
-final class FilterEffect(proposals: ApprovalService.Proposals, writing: WritingService, authorizer: Authorizer)
-    extends ApprovalEffect.Transactional:
+final class FilterEffect(
+    proposals: ApprovalService.Proposals,
+    articles: ArticleService,
+    writing: WritingService,
+    authorizer: Authorizer
+) extends ApprovalEffect.Transactional:
   def subject: ApprovalEffect.Subject = ApprovalEffect.Subject("article-filter")
 
   def apply(
@@ -38,8 +42,13 @@ final class FilterEffect(proposals: ApprovalService.Proposals, writing: WritingS
             .left
             .map(_ => NonEmptyVector.one(ApprovalService.Refused.Unreadable(record.id)))
           filter <- FilterEffect.filter(proposed.filter, record.id)
+          canonical <- articles.canonical(slug)
+          current <- articles.load(canonical).flatMap(_.toRight(NonEmptyVector.one(Article.Problem.Missing(slug))))
+          _ <- current.filter.fold[Either[Problems, Unit]](Right(()))(_ =>
+            Left(NonEmptyVector.one(FilterEffect.Refused.Recorded(canonical)))
+          )
           _ <- writing.patch(
-            slug,
+            canonical,
             Article.Patch.Asked(
               title = None,
               summary = None,
@@ -63,6 +72,11 @@ final class FilterEffect(proposals: ApprovalService.Proposals, writing: WritingS
       .flatten
 
 object FilterEffect:
+  enum Refused extends Problem derives CanEqual:
+    case Recorded(slug: Slug)
+
+    def outcome: Outcome = Outcome.Conflict
+
   private object Number extends Newtype[Int, Pure]:
     def year(value: OpenWork.Number, id: Approval.Id): Either[Problems, Year] =
       Year

@@ -42,6 +42,12 @@ object CritiqueService:
       edges <- citations.disagreeing(cited.toSet)
     yield Read(resolve, cited, edges)
 
+  def cited(sources: SourceService, article: Article): Either[Problems, Vector[Citekey]] =
+    val targets = article.body.withoutNotUsed.targets
+    sources
+      .linked(targets.flatMap(_.citekey).toSet)
+      .map(linked => targets.flatMap(target => target.citekey.flatMap(linked.get)).distinct)
+
   private[articles] def checklist(
       articles: ArticleService,
       sources: SourceService,

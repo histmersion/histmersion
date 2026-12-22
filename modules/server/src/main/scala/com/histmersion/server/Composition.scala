@@ -92,7 +92,7 @@ import config.media.{
 }
 import config.personal.PersonalConfig
 import config.plugins.{FetchChainConfig, PluginsConfig}
-import config.research.ResearchConfig
+import config.research.{InferFilterConfig, ResearchConfig}
 import config.settings.Ui
 import config.settings.{Layers, McpConfig}
 import config.storage.StorageConfig
@@ -369,6 +369,7 @@ import domain.research.articles.review.{LedgerService, ReviewService}
 import domain.research.articles.stored.Yaml
 import domain.research.data.ResearchFigures
 import domain.research.data.{NoteMirror, ResearchData}
+import domain.research.workflows.InferFilter
 import kernel.Newtype
 import kernel.boundary.markdown.MarkdownHtml
 import kernel.boundary.text.Show.shown
@@ -618,6 +619,7 @@ final class Composition(
     val autoEnrichSettings: Option[Live[AutoEnrich.Settings]] = None,
     val enrichment: Option[EnrichmentWiring.Inputs] = None,
     val acquisitionPlan: Option[AcquisitionWiring.Inputs] = None,
+    val researchWorkflows: Option[ResearchWorkflowsWiring.Inputs] = None,
     val promptDirectories: Live[Canonical.Directory] = Live.fixed(Canonical.Directory(""))
 ) extends SharedCapability:
   private lazy val promptSource: Canonical.Source = CanonicalFiles.reader(
@@ -1280,7 +1282,7 @@ final class Composition(
         sources,
         authorizer
       ),
-      FilterEffect(approvalProposals, articleWriting, authorizer),
+      FilterEffect(approvalProposals, articles, articleWriting, authorizer),
       PlanEffect(approvalProposals),
       GoalPlanEffect(approvalProposals)
     )
@@ -1749,6 +1751,25 @@ final class Composition(
         ).program
       )
     case _ => None
+  lazy val inferFilterWorkflow: Option[InferFilter] = (researchWorkflows, modelChoice) match
+    case (Some(inputs), Some(choice)) =>
+      Some(
+        ResearchWorkflowsWiring(
+          articles,
+          sources,
+          search,
+          approvals,
+          approvalProposals,
+          ApprovalSettlement(approvalProposals, approvalEffects, log.answers(answers)),
+          approvalPolicy,
+          queues,
+          authorizer,
+          inputs,
+          choice.selection,
+          clock
+        ).inferFilter
+      )
+    case _ => None
 
   lazy val agentRegistry: AgentRegistry^ = AgentRegistry(
     libraryAgentTools,
@@ -1757,9 +1778,10 @@ final class Composition(
     workflowDefinitions = currencyWorkflow.toVector.map(_ => CurrencyCheck.definition) ++
       goalWorkflow.toVector.map(_ => GoalPlanning.definition) ++ enrichWorkflow.toVector.map(_ =>
         EnrichSource.definition
-      ) ++ acquisitionWorkflow.toVector.map(_ => AcquisitionSweep.definition),
-    programs =
-      currencyWorkflow.toVector ++ goalWorkflow.toVector ++ enrichWorkflow.toVector ++ acquisitionWorkflow.toVector
+      ) ++ acquisitionWorkflow.toVector.map(_ => AcquisitionSweep.definition) ++
+      inferFilterWorkflow.toVector.map(_ => InferFilter.definition),
+    programs = currencyWorkflow.toVector ++ goalWorkflow.toVector ++ enrichWorkflow.toVector ++
+      acquisitionWorkflow.toVector ++ inferFilterWorkflow.toVector
   )
   lazy val agentTrees: TreeGenerator =
     BundledTrees(agentGeneration, agentHomes, agentRegistry.offered, clock, promptSource)
@@ -2644,6 +2666,31 @@ object Composition:
         )
       }(using Hot.Release.nothing, outbound)
     yield AcquisitionWiring.Inputs(Live.of(graph, hot))
+
+  def researchWorkflowInputs(
+      graph: Graph[Layers, Http^{}]
+  )(using outbound: Http^): Either[Problems, ResearchWorkflowsWiring.Inputs] =
+    for
+      hot <- graph.node[InferFilter.Settings](
+        Plan.Name("agents.infer-filter"),
+        Vector.empty,
+        Vector(
+          Plan.Key("histmersion.agents.infer-filter"),
+          Plan.Key("histmersion.agents.step"),
+          Plan.Key("histmersion.agents.providers"),
+          Plan.Key("histmersion.agents.watchdog")
+        )
+      )(building =>
+        val root = building.config.resolved
+        (for
+          read <- InferFilterConfig.read(root)
+          steps <- StepConfig.limits(root)
+          limit <- RunWatchdogConfig.providerLimit(root)
+        yield read.settings(steps, limit)).left
+          .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.agents.infer-filter"))))
+      )(using Hot.Release.nothing, outbound)
+      canonical <- CanonicalFiles.bundled(AgentDefinition.bundled.flatMap(_.tools).distinct, AgentRole.values.toVector)
+    yield ResearchWorkflowsWiring.Inputs(Live.of(graph, hot), canonical)
 
   def currencySettings(
       graph: Graph[Layers, Http^{}]

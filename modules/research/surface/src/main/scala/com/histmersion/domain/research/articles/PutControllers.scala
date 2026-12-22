@@ -41,7 +41,7 @@ final class PutControllers(
     yield wire(view, issues, covered)
 
 object PutControllers:
-  private[articles] def refused[T](refusal: Refusal[T]): Problems =
+  private[research] def refused[T](refusal: Refusal[T]): Problems =
     NonEmptyVector.one(ArticlesControllers.Problem.Malformed(refusal.newtype))
 
   private[articles] def gate(strict: WireArticle.Strict): WritingService.Gate =

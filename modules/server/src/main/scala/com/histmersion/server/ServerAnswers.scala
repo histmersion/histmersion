@@ -79,7 +79,7 @@ import domain.media.figures.{FigureService, IllustrationService}
 import domain.media.imports.{ImportProvider, ImportsControllers, ImportTarget, ImportWording, MediaJobRunner}
 import domain.media.links.AssetLink
 import domain.personal.{Bookmark, Note, Personal, ReadMark, Seen, Target}
-import domain.research.articles.{Article, ArticlesControllers, Coverage, Draft, ImportControllers}
+import domain.research.articles.{Article, ArticlesControllers, Coverage, Draft, FilterEffect, ImportControllers}
 import domain.research.articles.review.Ledger
 import kernel.boundary.json.NewtypeJson.given
 import kernel.boundary.text.Show.shown
@@ -458,6 +458,7 @@ final class ServerAnswers extends Answers:
       )
     case missing: Article.Problem                   => ServerAnswers.article(missing)
     case covered: Coverage.Problem                  => ServerAnswers.coverage(covered)
+    case recorded: FilterEffect.Refused             => ServerAnswers.filterRecorded(recorded)
     case unreadable: Ledger.Problem                 => ServerAnswers.ledger(unreadable)
     case drafted: Draft.Problem                     => ServerAnswers.draft(drafted)
     case statement: Statement.Problem               => ServerAnswers.statement(statement)
@@ -1137,6 +1138,14 @@ object ServerAnswers:
         WireProblem.Group("review"),
         WireProblem.Case("Unreadable"),
         text(s"the review ledger of article '${slug.shown}' no longer reads; its history is kept as stored")
+      )
+
+  private def filterRecorded(problem: FilterEffect.Refused): WireProblem = problem match
+    case FilterEffect.Refused.Recorded(slug) =>
+      entry(
+        WireProblem.Group("coverage"),
+        WireProblem.Case("FilterRecorded"),
+        ServerAnswers.text(s"[[${slug.shown}]] records a filter already; the proposal was not applied")
       )
 
   private def coverage(problem: Coverage.Problem): WireProblem = problem match
