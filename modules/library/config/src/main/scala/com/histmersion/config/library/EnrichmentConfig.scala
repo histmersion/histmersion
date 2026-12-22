@@ -2,6 +2,7 @@ package com.histmersion
 package config.library
 
 import domain.automation.models.ModelStep
+import domain.catalogue.gazetteer.Geocode
 import domain.library.sources.Body
 import domain.library.workflows.{Enrichment, EnrichmentCheck, EnrichSource}
 import kernel.Newtype
@@ -35,6 +36,9 @@ final case class EnrichmentConfig(
     )
 
 object EnrichmentConfig:
+  def placeholder(root: Config): Either[ConfigDecodingError, Geocode.PlaceholderMin] =
+    ConfigReader[Geocode.PlaceholderMin].from(root.getValue("histmersion.places.geocode-placeholder-min"))
+
   type Phrases = Phrases.T
   object Phrases extends Newtype[String, Pure]:
     private[EnrichmentConfig] def split(value: Phrases): Vector[EnrichmentCheck.Text] =

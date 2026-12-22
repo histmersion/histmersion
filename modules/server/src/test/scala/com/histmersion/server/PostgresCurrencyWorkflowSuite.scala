@@ -4,16 +4,24 @@ package server
 import domain.automation.approvals.{ApprovalService, PostgresApprovalRepository}
 import domain.automation.goals.{GoalRecordService, GoalService, PostgresGoalRepository}
 import domain.automation.worklists.{PostgresQueueRepository, QueueService}
+import domain.catalogue.gazetteer.{GazetteerService, PostgresGazetteerRepository}
+import domain.catalogue.places.{PlaceScopeService, PlaceService, PostgresPlaceRepository, PostgresPlaceScopeRepository}
+import domain.kernel.time.Year
 import domain.library.acquisition.{
   AssessmentService,
   PostgresAssessmentRepository,
   PostgresWorklistRepository,
   WorklistService
 }
-import domain.library.sources.Samples
+import domain.library.citations.{CitationService, PostgresEdgeRepository}
+import domain.library.findings.{FindingService, PostgresFindingRepository}
+import domain.library.search.{PostgresSearchRepository, Search, SearchService}
+import domain.library.sources.{PostgresSourceRepository, Samples, Source, SourceService}
 import util.data.exchange.Carried
 import util.database.{Instance, TestDatabase}
 import util.identity.{Ids, OriginService, PostgresOriginRepository}
+
+import hearth.kindlings.optics.syntax.*
 
 import java.util.Random
 
@@ -31,11 +39,36 @@ final class PostgresCurrencyWorkflowSuite extends CurrencyWorkflowContract:
           .fold(problems => fail(problems.toString), _.id)
         val clock = LeaseServiceContract.moving
         val site = Carried.Site(clock, Ids(clock, Random(61)), here)
+        val sourceSite = Samples.site.modify(_.clock).setTo(clock).modify(_.origin).setTo(here)
+        val sources =
+          SourceService(database.transactor, PostgresSourceRepository(), sourceSite, Source.Referrer.Registry.none)
         use(
           CurrencyWorkflowContract.World(
             storage = RunStorage
               .postgres(database.transactor, clock, RunServiceContract.ids(clock), RunServiceContract.documents),
-            sources = Samples.stored(database.transactor),
+            sources = sources,
+            findings = FindingService(database.transactor, PostgresFindingRepository(), sources),
+            citations = CitationService(
+              database.transactor,
+              PostgresEdgeRepository(),
+              CurrencyWorkflowContract.citationSite(sources)
+            ),
+            search = SearchService(
+              database.transactor,
+              PostgresSearchRepository(),
+              SearchService
+                .Site(PlaceScopeService(database.transactor, PostgresPlaceScopeRepository()), Search.SnippetWords(10))
+            ),
+            places = PlaceService(
+              database.transactor,
+              PostgresPlaceRepository(GazetteerService.ToleranceKm(10.0), Some(site)),
+              PlaceService.Site(Year(1800L))
+            ),
+            gazetteer = GazetteerService(
+              database.transactor,
+              PostgresGazetteerRepository(Some(site)),
+              CurrencyWorkflowContract.gazetteerSite
+            ),
             assessments = AssessmentService(database.transactor, PostgresAssessmentRepository(), clock),
             goals = GoalService(database.transactor, PostgresGoalRepository()),
             records = GoalRecordService(database.transactor, PostgresGoalRepository(), site),

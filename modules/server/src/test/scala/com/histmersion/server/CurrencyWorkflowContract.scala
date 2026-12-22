@@ -18,6 +18,8 @@ import domain.automation.goals.{GoalPlanService, GoalRecordService, GoalService,
 import domain.automation.models.{ModelRef, ToolLoop}
 import domain.automation.subjects.{AgentRun, Goal, OpenWork, Subject}
 import domain.automation.worklists.{QueueItem, QueueService}
+import domain.catalogue.gazetteer.{Gazetteer, GazetteerService, Geocode}
+import domain.catalogue.places.PlaceService
 import domain.kernel.creator.Creator
 import domain.kernel.grant.{Granted, Permission}
 import domain.kernel.principal.Principal
@@ -38,6 +40,9 @@ import domain.library.acquisition.{
   Worklist,
   WorklistService
 }
+import domain.library.citations.{Articles, CitationService, Cited}
+import domain.library.findings.FindingService
+import domain.library.search.SearchService
 import domain.library.sources.{Source, SourceService}
 import domain.library.workflows.{CurrencyCheck, CurrencyServices, CurrencyUpstream, GoalPlanWorks, WorkflowStorage}
 import kernel.Newtype
@@ -198,6 +203,22 @@ abstract class CurrencyWorkflowContract extends FunSuite:
   test("auto enrichment serializes competing imports, preserves authority and reports a refused preflight"):
     withWorld(AutoEnrichmentReplay.verify)
 
+  Vector(
+    "enrich-source restores accepted models and applies the actual owner writes once" -> EnrichWorkflowReplay.Scenario.Happy,
+    "dry enrichment projects writes without changing source, acquisition or approval owners" -> EnrichWorkflowReplay.Scenario.Dry,
+    "stale enrichment preserves another writer's summary and finding without another model call" -> EnrichWorkflowReplay.Scenario.Stale,
+    "upstream retraction outranks an enrichment status proposal" -> EnrichWorkflowReplay.Scenario.Retracted,
+    "substantive enrichment status changes wait for a person" -> EnrichWorkflowReplay.Scenario.Proposal,
+    "manual enrichment can apply a status proposal under the configured policy" -> EnrichWorkflowReplay.Scenario.Automatic,
+    "automatic enrichment has no authority to apply a status proposal" -> EnrichWorkflowReplay.Scenario.AutomaticOrigin,
+    "unresolved places retry and remain named without a fabricated point" -> EnrichWorkflowReplay.Scenario.UnknownPlace,
+    "enrichment without stored text fails before models and upstream reads" -> EnrichWorkflowReplay.Scenario.NoText,
+    "metadata and reference failures warn without discarding accepted enrichment" -> EnrichWorkflowReplay.Scenario.UpstreamDown,
+    "the production ingest dispatcher preflights and queues one enrichment run" -> EnrichWorkflowReplay.Scenario.AutoIngest
+  ).foreach { (title, scenario) =>
+    test(title)(withWorld(world => EnrichWorkflowReplay.verify(world, scenario)))
+  }
+
   private def plan: OpenWork.Plan = OpenWork.Plan(
     goal = Subject.lift.carried(goal),
     rationale = OpenWork.Text("Check the claim"),
@@ -337,6 +358,11 @@ object CurrencyWorkflowContract:
   final case class World(
       storage: RunStorage,
       sources: SourceService,
+      findings: FindingService,
+      citations: CitationService,
+      search: SearchService,
+      places: PlaceService,
+      gazetteer: GazetteerService,
       assessments: AssessmentService,
       goals: GoalService,
       records: GoalRecordService,
@@ -345,6 +371,16 @@ object CurrencyWorkflowContract:
       approvals: ApprovalService,
       transaction: SharedTransactor & Savepoints,
       clock: LeaseServiceContract.Moving
+  )
+
+  def citationSite(sources: SourceService): CitationService.Site =
+    CitationService.Site(sources, Articles.none, depth = Cited.Graph.Depth(4), deepest = Cited.Graph.Depth(8))
+
+  def gazetteerSite: GazetteerService.Site = GazetteerService.Site(
+    Geocode.PlaceholderMin(4),
+    openStartWindowYears = Gazetteer.WindowYears(300),
+    pointAreaKinds = Gazetteer.DefaultPointAreaKinds.toSet,
+    batch = GazetteerService.BatchSize(1000)
   )
 
   private def contributed(world: World, upstream: Scholarly): CurrencyCheck =

@@ -2,6 +2,7 @@ package com.histmersion
 package config.library
 
 import domain.automation.models.{ModelStep, ToolLoop}
+import domain.catalogue.gazetteer.Geocode
 import domain.library.workflows.{Enrichment, EnrichmentCheck, EnrichSource}
 
 import munit.FunSuite
@@ -33,6 +34,17 @@ final class EnrichmentConfigSuite extends FunSuite:
     ModelStep.Chars(10000)
   )
   private val limit = Duration.ofSeconds(60)
+
+  test("the existing gazetteer placeholder setting is read as catalogue policy"):
+    assertEquals(
+      EnrichmentConfig.placeholder(ConfigFactory.parseString("histmersion.places.geocode-placeholder-min = 4")),
+      Right(Geocode.PlaceholderMin(4))
+    )
+    assert(
+      EnrichmentConfig
+        .placeholder(ConfigFactory.parseString("histmersion.places.geocode-placeholder-min = wrong"))
+        .isLeft
+    )
 
   test("the existing enrich and verify keys build the complete workflow policy"):
     val read = EnrichmentConfig
