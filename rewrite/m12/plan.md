@@ -1,5 +1,24 @@
 # M12 — Verification and cut-over
 
+## 0. Owner decisions of 2026-12-22 (they override the sections below where they conflict)
+
+- **Parity is functional** (`../roadmap.md`, "What parity means"). S1 proves that every capability exists, that every
+  kind of data in a fresh restore of the live database loads and reads back, and that work in flight (goals,
+  managers, work lists, reviews, acquisitions, scheduled runs) resumes. These are agent-run checks. S1 does not
+  replay master's recorded answers or compare request, tool or CLI shapes.
+- **Side-by-side comparison by the owner.** Before the cut-over, both apps run locally at the same time: the current
+  app as installed, and the candidate on a restored copy of the live data, on its own ports and its own `*_test`
+  database. The owner compares them in two browser tabs and may give feedback. That is the whole visual check; there
+  is no screenshot or pixel comparison anywhere.
+- **Rollback is a restore of the pre-cut-over backup** (`../migration.md` §2). There is no two-week window in which
+  the old app must be able to read the new schema, so S4's "no migration release" and "V117 only" rules go, and the
+  cut-over may carry V118+.
+- **Bundles and backups from the current app are imported once;** the new app writes its own formats.
+- **When `next` becomes `master`, its CI becomes the main CI:** `.github/workflows/next.yml` is renamed `ci.yml` and
+  replaces master's `ci.yml`; master's `bundle.yml` gives way to next's bundle job; the integrity workflow and the
+  remote cache stay; everything that only exists to compare with master (replays, recorded answers, cross-read and
+  capture scripts) is removed (issue #626).
+
 ## 1. Scope and entry gate
 
 M12 proves [migration §4 and §5](../migration.md) on a fresh restore, rehearses twice on the owner's machine,
