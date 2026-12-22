@@ -127,8 +127,8 @@ final class IngestSuite extends FunSuite:
           .getOrElse(fail("no prepared original"))
         assertEquals(jobs.counts, Right(Job.Counts.none))
         assertEquals(files.list(Key.Root).map(_.size), Right(1))
-        assert(first.publish(prepared)(using writer).isLeft)
-        val job = first.publish(prepared)(using grant).getOrElse(fail("no published job"))
+        assert(first.publisher.publish(prepared)(using writer).isLeft)
+        val job = first.publisher.publish(prepared)(using grant).getOrElse(fail("no published job"))
         assertEquals(first.pending(job.id), None)
         val restored = queue
         assert(restored.activate(job.id)(using writer).isLeft)

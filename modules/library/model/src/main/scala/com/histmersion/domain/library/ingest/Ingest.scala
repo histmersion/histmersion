@@ -117,6 +117,7 @@ object Ingest:
       def read(path: Path): Either[Problems, Upload] = Left(NonEmptyVector.one(Problem.NoCorpus))
 
   trait Queue extends SharedCapability:
+    def publisher: Queue.Publication
     def prepare(asked: Ingest, upload: Upload, creator: Creator)(using
         Granted.LibraryWrite
     ): Either[Problems, Queue.Prepared]
@@ -132,6 +133,31 @@ object Ingest:
     def take(job: Id[Job]): Option[Queue.Pending]
 
   object Queue:
+    trait Publication:
+      def publish(prepared: Prepared)(using Granted.LibraryWrite): Either[Problems, Job]
+
+    final private class Publishing(jobs: JobService, items: Items, details: Details) extends Publication:
+      def publish(prepared: Prepared)(using grant: Granted.LibraryWrite): Either[Problems, Job] =
+        val work = prepared.pending
+        for
+          _ <- Either.cond(grant.principal == prepared.principal, (), NonEmptyVector.one(Ingest.Problem.WrongPrincipal))
+          _ <- work.asked.acquireItem.fold[Either[Problems, Unit]](Right(()))(items.check)
+          job <- jobs.create(
+            kind = Job.Kind("ingest"),
+            creator = work.creator,
+            detail = Some(
+              details.write(
+                Ingest.Context(
+                  work.asked.citekey,
+                  work.original.sha256,
+                  work.asked.acquireItem,
+                  Some(Resume(work.original.key, work.asked.force, work.asked.quality, prepared.principal))
+                )
+              )
+            )
+          )
+        yield job
+
     final case class Prepared(pending: Pending, principal: Principal)
     final case class Pending(asked: Ingest, original: Originals.Stored, creator: Creator)
 
@@ -187,26 +213,9 @@ object Ingest:
           stored <- originals.store(upload, sha256)
         yield Prepared(Pending(asked, stored, creator), grant.principal)
 
-      def publish(prepared: Prepared)(using grant: Granted.LibraryWrite): Either[Problems, Job] =
-        val work = prepared.pending
-        for
-          _ <- Either.cond(grant.principal == prepared.principal, (), NonEmptyVector.one(Ingest.Problem.WrongPrincipal))
-          _ <- work.asked.acquireItem.fold[Either[Problems, Unit]](Right(()))(items.check)
-          job <- jobs.create(
-            kind = Job.Kind("ingest"),
-            creator = work.creator,
-            detail = Some(
-              details.write(
-                Ingest.Context(
-                  work.asked.citekey,
-                  work.original.sha256,
-                  work.asked.acquireItem,
-                  Some(Resume(work.original.key, work.asked.force, work.asked.quality, prepared.principal))
-                )
-              )
-            )
-          )
-        yield job
+      def publisher: Publication = Publishing(jobs, items, details)
+
+      def publish(prepared: Prepared)(using Granted.LibraryWrite): Either[Problems, Job] = publisher.publish(prepared)
 
       def restore(job: Job): Either[Problems, Unit] =
         for

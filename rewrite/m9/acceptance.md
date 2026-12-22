@@ -3590,3 +3590,22 @@ The six Scala files pass ImportConventions.
 The protocol is not registered or credited as workflow execution yet. Its surface ranker, owner adapters,
 legal ingestion and actual engine replays remain integration work. The separate post-publication and
 ingest-owner boundary from 16.23 is green. No migration, frozen answer or native-build change was made.
+
+### 16.25 Transaction-only publication ports for acquisition
+
+Sweeping exposes a pure Publication that owns candidate/watch writes. Ingest.Queue exposes a pure
+Publication through publisher, owning job creation and its checked caller context. Their existing
+publication methods delegate to those owners; shared search/file/worker capabilities are absent from
+the publication interfaces. Acquisition can therefore publish prepared candidates or child ingest jobs
+inside its checkpoint transaction while keeping external reads and worker activation outside it.
+
+The ingest publisher naming edit uses the separately committed NameIngestPublisher AST tool. Its
+fixtures preserve the worker's conversion publication parameter, candidate publication and unrelated
+namespaces, and check idempotence. The applied rule changes the Ingest/Worker getter and ingest test
+call sites; the publication extraction itself is a design edit in Ingest and Sweeping.
+
+SweepingSuite passes 3 cases, IngestSuite 24 and library StoredIngestSuite 3. Server StoredIngestSuite
+passes both actual-store cases, now publishing through the pure port, including shared-transaction
+rollback and fresh-worker identity recovery. The affected model/infra projects and fresh server compile
+pass. The six Scala files pass ImportConventions. This adds no acquisition engine replay credit and
+makes no enforcement, migration, frozen answer or native-build change.
