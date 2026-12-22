@@ -40,18 +40,28 @@ final class CheckpointRestoreLockSuite extends FunSuite:
       Scope.sleep(Period.ofMillis(20))
       blockedOrDone(restored, reader, attempts - 1)
 
+  private def tiles: Vector[String] = Vector("finding_places", "findings", "map_changes", "places")
+
+  private def creator: String = """{"kind": "unattributed", "surface": "rest"}"""
+
+  private def restoreCheckpoint(): Unit =
+    TestDatabase.scripted(
+      suite = suite,
+      script = Vector(
+        "SET session_replication_role = replica;",
+        TestDatabase.emptying(tiles),
+        s"INSERT INTO public.places (id, label, kind, creator) VALUES ('zz_tell', 'Zztell', 'site', '$creator');",
+        s"INSERT INTO public.findings (id, citekey, claim, creator) VALUES ('zz_tell2001#1', 'zz_tell2001', 'settled', '$creator');",
+        "INSERT INTO public.finding_places (finding_id, place_id) VALUES ('zz_tell2001#1', 'zz_tell');",
+        "INSERT INTO public.map_changes (id, grp, weight) VALUES (1, 'places', 1), (2, 'corpus', 1);"
+      ).mkString("\n")
+    )
+
   test("a checkpoint restore beside the map tile upkeep's reads deadlocks neither"):
-    val checkpoint = MediaOracle.captures
-      .map(_.checkpoint)
-      .filter(artifact =>
-        Set("finding_places", "findings", "map_changes", "places").subsetOf(MediaOracle.tables(artifact).toSet)
-      )
-      .headOption
-      .getOrElse(fail("no checkpoint holds the tile tables"))
     TestDatabase.scratch(suite) { settings =>
       TestDatabase.opened(settings, Instance.Holder("checkpoint-restore-lock")) { database =>
         val _ = database.migrate().getOrElse(fail("the migration chain did not apply"))
-        MediaOracle.restore(suite, checkpoint)
+        restoreCheckpoint()
         val reader = DriverManager.getConnection(settings.url.shown, settings.login.shown, "")
         try
           reader.setAutoCommit(false)
@@ -59,7 +69,7 @@ final class CheckpointRestoreLockSuite extends FunSuite:
           val restored = AtomicBoolean(false)
           val sites = Scope.supervised {
             val restore = Scope.fork {
-              MediaOracle.restore(suite, checkpoint)
+              restoreCheckpoint()
               restored.set(true)
             }
             blockedOrDone(restored, reader, attempts = 1500)
