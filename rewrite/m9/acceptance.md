@@ -4224,3 +4224,33 @@ and `Ledger.backlog`. Still to build there: the mechanical checks, the reviewers
 rule, critique rule, held pair checks, one finding per pair), the fixer through `DraftService.checked` with the guards
 (regression guard, pairing repair), the patch and ledger writes, the critique reasons, proposals through
 `ApprovalService`, rounds, the confirming panel, role overrides, compare, the record line and the backlog item's write.
+
+### 17.5 review-article v6, parts 3 to 5: panel, fixer, program and resume (branch `m9-s10`, 2026-12-22)
+
+| part | built | proof |
+|---|---|---|
+| engine | automation `RunProgram.Models.branch`: a checked model step as a `RunSteps.Branch`, so the three reviewers run as parallel branches with the same retries and validation as `checked` (`RunSteps.modelBranchWithRound`; `RunModels.answering` shared by both) | `RunStepsSuite`, `RunModelsSuite` |
+| panel (3) | research-wire `workflows.ReviewAnswer` (the five answer schemas in master's field names); research-model `workflows.ReviewPanel`: the mechanical checks (uncited paragraphs, formatting, the regression of a revision), the answers' validation (spot rule: a spot-check's quote must be found in its source's record, master's quote matcher and ratio; critique rule; held pair checks; one finding per pair; scope), the targeted re-check and the merge; research-surface `ReviewPanelist` (the three reviewers and the re-checkers as model steps, their prompts and ledger text), `ReviewRecords` (a run's source records) | `ReviewPanelSuite` (11) |
+| fixer (4) | research-model `workflows.ReviewFix` (the fixer's answer checked: rejections, declined, set-asides, coverage reasons, the regression guard, the last round's edits dropped); research-surface `ReviewFixer` (through `DraftService.checked` with `CritiqueService` pairing and its verified repair), `ReviewWrites` (the ledger put, critique reasons, proposals through `ApprovalService`, the patch on the read `updatedAt`, a stale write a conflict that keeps the stored body); `LedgerService.put` on both twins | `ReviewFixSuite` (6), `ReviewServiceContract` (ledger put replaces, both twins) |
+| program (5) | research-model `ReviewArticle` as a `RunProgram` (pipeline `review-article`, version 6): the ledger, the full pass (snapshot, mechanical, panel, ledger, merge, proposals), rounds of fixer, patch and targeted or full re-check, the confirming panel per `final-panel`, the record step (the log line, the one backlog item written, rewritten or closed, legacy items closed, the ledger's task); research-surface `ReviewedArticles` (its owner); research-config `ReviewArticleConfig` (`agents.review`, new key `backlog-chars`); registered in `AgentRegistry` through `ResearchWorkflowsWiring` with its settings graph node `agents.review-article` | `ReviewArticleConfigSuite` (2), `SettingsContractSuite`, `ReviewWorkflowContract` on both twins (below) |
+
+`ReviewWorkflowContract` (server; `InMemoryResearchWorkflowSuite` and `PostgresResearchWorkflowSuite`, scripted
+provider answering by the requested answer shape), five cases on each twin: a review asks the three reviewers at once,
+writes the ledger and the log line (steps 1 to 10 in master's numbering); a fix run writes the revision, re-checks it and
+closes the fixed finding; a dry fix run writes nothing and still re-checks; **resume after `merge-1`**: a master-shaped
+ledger and a master run journalled through `merge-1` (seqs 1 to 8, master's JSON documents) continue at `proposals-1`
+with no model call; **resume at `skeptic-check-2`**: a master fix run journalled through `rules-check-2` and
+`cold-reader-check-2` asks only the skeptic's re-check (one model call), then writes `ledger-2`, `merge-2` and `record`
+(seqs 14 to 18) and both findings end fixed.
+
+Not built here: `ReviewComparison` (`agent compare` of review runs); the spot-check's "read by a tool call in the step"
+(only the quote against the source's record is checked); validator warnings are not surfaced on the run; a dry
+multi-round fixer checks its edits against the stored body; role overrides go through `RunSelection` and have no case of
+their own. No MCP/REST/CLI operation was added (no contract snapshot changes). The new setting
+`agents.review.backlog-chars` (master's `TaskTextLimit(1500)`) is listed in `rewrite/migration.md` as proposed.
+
+Uncached on this head: research-model `testOnly *` (21 suites), `InMemoryResearchWorkflowSuite` 10 and
+`PostgresResearchWorkflowSuite` 10 (55473, `histmersion_test`), `InMemoryReviewServiceSuite` 8,
+`PostgresReviewServiceSuite` 9, research-surface `testOnly *`, `ReviewArticleConfigSuite` 2, `SettingsContractSuite` 9,
+`InMemoryCurrencyWorkflowSuite` 7 and `PostgresCurrencyWorkflowSuite` 7, `RunStepsSuite`, `RunModelsSuite` 2,
+`architecture/testOnly *` (13 suites), `format-check.sh` with its canary. Pinned JDK 25.6.5.1, no native build.
