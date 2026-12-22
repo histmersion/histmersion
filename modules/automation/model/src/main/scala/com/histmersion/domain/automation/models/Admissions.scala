@@ -30,6 +30,9 @@ final class Admissions private (ledger: AtomicReference[Admissions.Ledger]):
   def include(caps: Vector[Cap]): Unit =
     changed(ledger => (ledger.including(caps), ()))
 
+  def recover(caps: Vector[Cap], history: Vector[Entry]): Unit =
+    changed(ledger => (ledger.recovered(caps, history), ()))
+
   def exclude(keys: Vector[Cap.Key]): Unit =
     changed(ledger => (ledger.excluding(keys.toSet), ()))
 
@@ -51,6 +54,13 @@ object Admissions:
     def none: Units = carry(BigInt(0))
     def of(measure: Measure, amount: BigDecimal): Units = carry(Measure.units(measure, amount).max(BigInt(0)))
     def tokens(tokens: Usage.Tokens): Units = carry(BigInt(tokens.count).max(BigInt(0)))
+    def budget(usage: Usage, weight: ReservingClient.Weight): Units =
+      val read = usage.cacheRead.count.max(0L)
+      val plain = (usage.input.count - read).max(0L)
+      of(
+        Measure.Tokens,
+        BigDecimal(plain + usage.output.count.max(0L)) + BigDecimal(read) * ReservingClient.Weight.share(weight)
+      )
     def usd(usd: Price.Usd): Units = of(Measure.Usd, Price.Usd.amount(usd))
     def cap(measure: Measure, amount: BigDecimal): Units = carry(Measure.whole(measure, amount))
     private[models] def count(units: Units): BigInt = unwrap(units)
@@ -153,6 +163,18 @@ object Admissions:
 
     def including(more: Vector[Cap]): Ledger =
       Ledger(caps ++ more.map(cap => cap.key -> cap), history, reserved, open, next, included ++ more.map(_.key))
+
+    def recovered(more: Vector[Cap], previous: Vector[Entry]): Ledger =
+      val keys = more.map(_.key).toSet
+      val unseen = keys -- included
+      Ledger(
+        caps ++ more.map(cap => cap.key -> cap),
+        history ++ previous.filter(entry => unseen.contains(entry.cap)),
+        reserved,
+        open,
+        next,
+        included ++ keys
+      )
 
     def excluding(keys: Set[Cap.Key]): Ledger =
       Ledger(caps -- keys, history.filterNot(entry => keys.contains(entry.cap)), reserved, open, next, included -- keys)

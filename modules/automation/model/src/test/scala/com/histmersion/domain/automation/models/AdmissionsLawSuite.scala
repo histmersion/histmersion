@@ -208,3 +208,22 @@ final class AdmissionsLawSuite extends FunSuite:
     )
     assert(admissions.reserve(Vector(claim(rolling, 11L)), now(0)).isLeft)
     assert(admissions.reserve(Vector(claim(rolling, 10L)), now(0)).isRight)
+
+  test("run recovery seeds each cap once while preserving open reservations and later settlements"):
+    val admissions = Admissions.of(Vector.empty, Vector.empty)
+    val cap = Admissions.Cap(run, Measure.Tokens, units(100L), None)
+    val past = Vector(Admissions.Entry(run, now(0), units(30L)))
+    admissions.recover(Vector(cap), past)
+    val reserved =
+      admissions.reserve(Vector(claim(run, 20L)), now(1)).fold(problems => fail(problems.toString), identity)
+    admissions.recover(Vector(cap), past)
+    assertEquals(count(standingOf(admissions, run, now(1)).settled), BigInt(30))
+    assertEquals(count(standingOf(admissions, run, now(1)).reserved), BigInt(20))
+    val _ = admissions.settle(reserved, Map(run -> units(10L)), now(2))
+    admissions.recover(Vector(Admissions.Cap(run, Measure.Tokens, units(200L), None)), past)
+    assertEquals(count(standingOf(admissions, run, now(2)).settled), BigInt(40))
+    assertEquals(count(standingOf(admissions, run, now(2)).available), BigInt(160))
+    val independent = Admissions.Cap(daily, Measure.Usd, units(100L), None)
+    admissions.recover(Vector(independent), Vector(Admissions.Entry(daily, now(2), units(7L))))
+    assertEquals(count(standingOf(admissions, daily, now(2)).settled), BigInt(7))
+    assertEquals(count(standingOf(admissions, run, now(2)).settled), BigInt(40))

@@ -130,3 +130,4 @@ has nothing left to govern. Year arithmetic in 0010 is sharpened by D5: historic
 | [0090](0090-retain-complete-structured-step-errors.md) | Retain complete structured step errors |
 | [0091](0091-retain-rejected-model-answers.md) | Retain rejected model answers |
 | [0092](0092-record-provider-failures-with-observed-progress.md) | Record provider failures with observed progress |
+| [0093](0093-recover-run-budgets-from-durable-attempts.md) | Recover run budgets from durable attempts |

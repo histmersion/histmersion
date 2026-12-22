@@ -124,6 +124,21 @@ final case class Spending(
 
   def history(steps: Vector[Spending.Step]): Vector[Admissions.Entry] = steps.flatMap(entries)
 
+  def runHistory(run: Budgets.RunId, steps: Vector[Spending.Step]): Either[Problems, Vector[Admissions.Entry]] =
+    steps.foldLeft[Either[Problems, Vector[Admissions.Entry]]](Right(Vector.empty)) { (before, step) =>
+      for
+        entries <- before
+        ref <- ModelRef.Wire.parsed(step.model).left.map(NonEmptyVector.one(_))
+        billed <- billing(ref)
+      yield entries ++ (billed match
+        case Billing.Plan(_)    => Vector.empty
+        case Billing.Metered(_) =>
+          Vector(
+            Admissions.Entry(Spending.runTokens(run), step.at, Admissions.Units.budget(step.usage, budgets.cacheRead)),
+            Admissions.Entry(Spending.runUsd(run), step.at, Admissions.Units.usd(step.usd))
+          ).filter(entry => Admissions.Units.count(entry.units) > 0))
+    }
+
   private def usd(step: Spending.Step, keys: Vector[Admissions.Cap.Key]): Vector[Admissions.Entry] =
     val units = Admissions.Units.usd(step.usd)
     if Admissions.Units.count(units) > 0 then keys.map(Admissions.Entry(_, step.at, units)) else Vector.empty
