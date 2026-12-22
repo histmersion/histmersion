@@ -20,7 +20,8 @@ import java.util.Random
 final class InMemoryResearchWorkflowSuite
     extends ResearchWorkflowContract,
       ReviewWorkflowContract,
-      CompileWorkflowContract:
+      CompileWorkflowContract,
+      ProposeWorkflowContract:
   protected def withWorld[A](use: ResearchWorkflowContract.World => A): A =
     val memory = SharedMemory()
     val clock = LeaseServiceContract.moving

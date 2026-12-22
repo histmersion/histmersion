@@ -92,7 +92,13 @@ import config.media.{
 }
 import config.personal.PersonalConfig
 import config.plugins.{FetchChainConfig, PluginsConfig}
-import config.research.{CompileArticleConfig, InferFilterConfig, ResearchConfig, ReviewArticleConfig}
+import config.research.{
+  CompileArticleConfig,
+  InferFilterConfig,
+  ProposeArticlesConfig,
+  ResearchConfig,
+  ReviewArticleConfig
+}
 import config.settings.Ui
 import config.settings.{Layers, McpConfig}
 import config.storage.StorageConfig
@@ -371,7 +377,7 @@ import domain.research.articles.review.{LedgerService, ReviewService}
 import domain.research.articles.stored.Yaml
 import domain.research.data.ResearchFigures
 import domain.research.data.{NoteMirror, ResearchData}
-import domain.research.workflows.{ArticleObjectives, CompileArticle, InferFilter, ReviewArticle}
+import domain.research.workflows.{ArticleObjectives, CompileArticle, InferFilter, ProposeArticles, ReviewArticle}
 import kernel.Newtype
 import kernel.boundary.markdown.MarkdownHtml
 import kernel.boundary.text.Show.shown
@@ -1390,12 +1396,12 @@ final class Composition(
               new RunGenerations.Programs:
                 def pipelines: Set[RunJobs.Pipeline] = agentRegistry.programs.map(_.pipeline).toSet
                 override def validate(request: RunService.Request): Either[Problems, Unit] =
-                  for
-                    _ <- RunOptionsParser.read(request.params)
-                    _ <- agentRegistry.programs
-                      .find(_.pipeline == request.pipeline)
-                      .fold[Either[Problems, Unit]](Right(()))(_.admitted(request))
-                  yield ()
+                  RunOptionsParser.read(request.params) match
+                    case Left(problems) => Left(problems)
+                    case Right(_)       =>
+                      agentRegistry.programs.find(_.pipeline == request.pipeline) match
+                        case Some(program) => program.admitted(request)
+                        case None          => Right(())
                 override def version(pipeline: RunJobs.Pipeline): Option[RunJobs.Version] =
                   agentRegistry.programs.find(_.pipeline == pipeline).map(_.version)
                 def run(record: RunService.Record, steps: RunSteps)(using Hot.Pinned): Either[RunSteps.Halt, Unit] =
@@ -1851,6 +1857,26 @@ final class Composition(
       )
     case _ => None
 
+  lazy val proposeArticlesWorkflow: Option[ProposeArticles] = (researchWorkflows, modelChoice) match
+    case (Some(inputs), Some(choice)) =>
+      Some(
+        ResearchWorkflowsWiring(
+          articles,
+          sources,
+          search,
+          approvals,
+          approvalProposals,
+          ApprovalSettlement(approvalProposals, approvalEffects, log.answers(answers)),
+          approvalPolicy,
+          queues,
+          authorizer,
+          inputs,
+          choice.selection,
+          clock
+        ).proposeArticles(goals, ProposeArticles.Planned.none)
+      )
+    case _ => None
+
   lazy val agentRegistry: AgentRegistry^ = AgentRegistry(
     libraryAgentTools,
     researchAgentTools,
@@ -1861,10 +1887,11 @@ final class Composition(
       ) ++ acquisitionWorkflow.toVector.map(_ => AcquisitionSweep.definition) ++
       inferFilterWorkflow.toVector.map(_ => InferFilter.definition) ++
       reviewArticleWorkflow.toVector.map(_ => ReviewArticle.definition) ++
-      compileArticleWorkflow.toVector.map(_ => CompileArticle.definition),
+      compileArticleWorkflow.toVector.map(_ => CompileArticle.definition) ++
+      proposeArticlesWorkflow.toVector.map(_ => ProposeArticles.definition),
     programs = currencyWorkflow.toVector ++ goalWorkflow.toVector ++ enrichWorkflow.toVector ++
       acquisitionWorkflow.toVector ++ inferFilterWorkflow.toVector ++ reviewArticleWorkflow.toVector ++
-      compileArticleWorkflow.toVector,
+      compileArticleWorkflow.toVector ++ proposeArticlesWorkflow.toVector,
     objectives = Vector(ArticleObjectives(goals, ledgers, subjects))
   )
   lazy val agentTrees: TreeGenerator =
@@ -2813,11 +2840,30 @@ object Composition:
         yield read).left
           .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.agents.compile"))))
       )(using Hot.Release.nothing, outbound)
+      propose <- graph.node[ProposeArticles.Settings](
+        Plan.Name("agents.propose-articles"),
+        Vector.empty,
+        Vector(
+          Plan.Key("histmersion.agents.seed"),
+          Plan.Key("histmersion.agents.step"),
+          Plan.Key("histmersion.agents.providers"),
+          Plan.Key("histmersion.agents.watchdog")
+        )
+      )(building =>
+        val root = building.config.resolved
+        (for
+          steps <- StepConfig.limits(root)
+          limit <- RunWatchdogConfig.providerLimit(root)
+          read <- ProposeArticlesConfig.read(root, steps, limit)
+        yield read).left
+          .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.agents.seed"))))
+      )(using Hot.Release.nothing, outbound)
       canonical <- CanonicalFiles.bundled(AgentDefinition.bundled.flatMap(_.tools).distinct, AgentRole.values.toVector)
     yield ResearchWorkflowsWiring.Inputs(
       Live.of(graph, hot),
       Live.of(graph, review),
       Live.of(graph, compile),
+      Live.of(graph, propose),
       canonical
     )
 

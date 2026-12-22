@@ -87,6 +87,8 @@ final class SettingsContractSuite extends FunSuite:
     "histmersion.agents.approvals.auto-wait",
     "histmersion.agents.infer-filter.cited-shown",
     "histmersion.agents.infer-filter.excerpt-chars",
+    "histmersion.agents.seed.vocabulary",
+    "histmersion.agents.seed.overlap-sources",
     "histmersion.agents.watchdog.stall-grace-minutes",
     "histmersion.basemap.fetch-hosts",
     "histmersion.basemap.sampling.max-pixels",
