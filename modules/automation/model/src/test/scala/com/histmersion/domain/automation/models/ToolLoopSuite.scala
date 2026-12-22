@@ -182,8 +182,51 @@ final class ToolLoopSuite extends FunSuite:
       ToolLoop(step(2), runner, ToolLoop.Decider.never).run(failing).left.map(_.toVector),
       Left(Vector(ModelClients.Problem.Limited(ModelRef(ModelRef.Provider("p"), ModelRef.Model("m")), None)))
     )
+    val observed = ToolLoop(step(2), runner, ToolLoop.Decider.never).observed(failing)
+    assertEquals(observed.result.usage, Usage.none)
+    assertEquals(observed.result.calls, Vector.empty)
+    assertEquals(observed.result.history, Vector(Message.User(Message.Text("ask"))))
+    val runtime = new StepClient:
+      def ref: ModelRef = failing.ref
+      def features: Set[ModelClient.Feature] = Set.empty
+      def turn(request: ModelTurn.Request): Either[Problems, ModelTurn] = failing.turn(request)
+      def step(request: ModelStep.Request): Either[Problems, ModelStep.Ran] =
+        Left(NonEmptyVector.one(ModelClients.Problem.Limited(ref, None)))
+    val stepped = ToolLoop(step(2), runner, ToolLoop.Decider.never).observed(runtime, whole)
+    assertEquals(stepped.failure, observed.failure)
+    assertEquals(stepped.result, observed.result)
 
   private def whole = ModelStep(Some(ModelStep.Role("probe")), Vector(ToolName("search")), Vector.empty, None, None)
+
+  test("an observed provider failure retains prior calls, usage, tool results and the failed request marker"):
+    val model = ModelRef(ModelRef.Provider("scripted"), ModelRef.Model("m"))
+    val problem = ModelClients.Problem.Limited(model, None)
+    val called = call(Message.Call.Id("before-failure"), searchTool)
+    val initial = turn(Message.Text("look"), ModelTurn.Stop.ToolUse, a, called)
+    val count = AtomicReference(0)
+    val client = new ModelClient:
+      def ref: ModelRef = model
+      def features: Set[ModelClient.Feature] = Set(ModelClient.Feature.Tools, ModelClient.Feature.IterationMarkers)
+      def turn(request: ModelTurn.Request): Either[Problems, ModelTurn] =
+        if count.getAndUpdate(_ + 1) == 0 then Right(initial)
+        else Left(NonEmptyVector.one(problem))
+    val observed = ToolLoop(step(3), runner, ToolLoop.Decider.never).observed(client)
+    assertEquals(observed.failure.map(_.toVector), Some(Vector(problem)))
+    assertEquals(observed.answer.left.map(_.toVector), Left(Vector(problem)))
+    assertEquals(observed.result.answer, Left(problem))
+    assertEquals(observed.result.usage, initial.usage.getOrElse(Usage.none))
+    assertEquals(observed.result.calls, Vector(ToolLoop.Call(a, initial.usage.getOrElse(Usage.none))))
+    assertEquals(observed.result.ran, Vector(ToolLoop.Ran(called, ToolLoop.Iteration(1), Message.Text("ran search"))))
+    assertEquals(
+      observed.result.history,
+      Vector(
+        Message.User(Message.Text("ask")),
+        Message.Assistant(Message.Text("look"), Vector(called)),
+        Message.ToolResult(called.id, called.tool, Message.Text("ran search")),
+        Message.User(Message.Text("[Iteration 2 of 3]"))
+      )
+    )
+    assertEquals(count.get(), 2)
 
   final private class Stepped(answer: ModelStep.Ran) extends StepClient:
     private val sent: AtomicReference[Vector[ModelStep.Request]] = AtomicReference(Vector.empty[ModelStep.Request])

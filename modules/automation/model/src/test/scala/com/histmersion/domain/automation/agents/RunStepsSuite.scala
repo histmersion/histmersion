@@ -25,7 +25,9 @@ final class RunStepsSuite extends FunSuite:
   private def errors: RunSteps.Errors = new RunSteps.Errors:
     def failed(problems: Problems): StepAttempt.Error = StepAttempt.Error("the code step failed")
     def entries(problems: Problems): RunJobs.Entries =
-      RunJobs.Entries.lift.carried(StepAttempt.Error("the code step failed"))
+      problems.head match
+        case RunSteps.Refused.Invalid(_, why) => RunJobs.Entries.lift.carried(why)
+        case _                                => RunJobs.Entries.lift.carried(StepAttempt.Error("the code step failed"))
     def unexpected(failure: Throwable): Problems = NonEmptyVector.one(Engine.Refused.Interrupted)
 
   private def failureDocuments: StepJournal.Failures = new StepJournal.Failures:

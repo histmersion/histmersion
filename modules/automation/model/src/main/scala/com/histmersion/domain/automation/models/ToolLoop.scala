@@ -16,11 +16,28 @@ final class ToolLoop[C^, A](step: ToolLoop.Step[A], runner: ToolLoop.Runner^{C},
   import ToolLoop.*
 
   def run(client: ModelClient): Either[Problems, Result[A]] =
-    iterate(client, Progress.start(step.prompt))
+    observed(client).answer
 
-  def run(client: ModelClient, whole: ModelStep): Either[Problems, Result[A]] = client match
-    case runtime: StepClient => stepped(runtime, whole)
-    case _                   => run(client)
+  def run(client: ModelClient, whole: ModelStep): Either[Problems, Result[A]] = observed(client, whole).answer
+
+  def observed(client: ModelClient): Observed[A] = iterate(client, Progress.start(step.prompt))
+
+  def observed(client: ModelClient, whole: ModelStep): Observed[A] = client match
+    case runtime: StepClient =>
+      stepped(runtime, whole).fold(problems => failed(Progress.start(step.prompt), problems), Observed(_, None))
+    case _ => observed(client)
+
+  private def failed(progress: Progress, problems: Problems): Observed[A] =
+    Observed(
+      Result.of(
+        Left(problems.head),
+        progress.lastWord,
+        Finish.Forced(Reason("provider call failed")),
+        progress,
+        progress.completed
+      ),
+      Some(problems)
+    )
 
   private def stepped(runtime: StepClient, whole: ModelStep): Either[Problems, Result[A]] =
     runtime
@@ -57,8 +74,8 @@ final class ToolLoop[C^, A](step: ToolLoop.Step[A], runner: ToolLoop.Runner^{C},
         )
       }
 
-  @tailrec private def iterate(client: ModelClient, progress: Progress): Either[Problems, Result[A]] =
-    if progress.completed.count >= step.maxIterations.count then Right(finished(progress, Ending.Exhausted))
+  @tailrec private def iterate(client: ModelClient, progress: Progress): Observed[A] =
+    if progress.completed.count >= step.maxIterations.count then Observed(finished(progress, Ending.Exhausted), None)
     else
       val iteration = progress.completed.next
       val decision = decider.decide(Spent(progress.completed, progress.usage, progress.calls))
@@ -85,19 +102,19 @@ final class ToolLoop[C^, A](step: ToolLoop.Step[A], runner: ToolLoop.Runner^{C},
         maxIterations = step.maxIterations
       )
       client.turn(request) match
-        case Left(problems) => Left(problems)
+        case Left(problems) => failed(progress.closed(sent), problems)
         case Right(turn)    =>
           val spent = progress.spent(turn)
           val text = turn.text.getOrElse(Message.Text.empty)
           val closing = if text.blank then spent.history else spent.history :+ Message.Assistant(text, Vector.empty)
           if turn.stop == ModelTurn.Stop.MaxTokens then
-            Right(finished(spent.closed(closing), Ending.Answered(text, Finish.TokenLimit, iteration)))
+            Observed(finished(spent.closed(closing), Ending.Answered(text, Finish.TokenLimit, iteration)), None)
           else if closingCall then
             val reason = if lastByCount then Finish.IterationLimit else forced.getOrElse(Finish.IterationLimit)
             val answered = if !text.blank then text else spent.lastWord
-            Right(finished(spent.closed(closing), Ending.Answered(answered, reason, iteration)))
+            Observed(finished(spent.closed(closing), Ending.Answered(answered, reason, iteration)), None)
           else if turn.calls.isEmpty then
-            Right(finished(spent.closed(closing), Ending.Answered(text, Finish.Answered, iteration)))
+            Observed(finished(spent.closed(closing), Ending.Answered(text, Finish.Answered, iteration)), None)
           else iterate(client, ran(spent.said(Message.Assistant(text, turn.calls)), turn.calls, iteration))
 
   private def ran(progress: Progress, calls: Vector[Message.Call], iteration: Iteration): Progress =
@@ -209,6 +226,9 @@ object ToolLoop:
   final case class Call(servedBy: ModelTurn.ServedBy, usage: Usage) derives CanEqual
 
   final case class Ran(call: Message.Call, iteration: Iteration, output: Message.Text) derives CanEqual
+
+  final case class Observed[A] private[ToolLoop] (result: Result[A], failure: Option[Problems]):
+    def answer: Either[Problems, Result[A]] = failure.toLeft(result)
 
   final case class Result[A](
       answer: Either[KernelProblem, A],
