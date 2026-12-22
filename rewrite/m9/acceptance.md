@@ -25,7 +25,7 @@ Required CI means the checks required on `next`, not a successful documentation 
 | **S4** | HTTP AI plugins and host | met on `m9-s4c` for S4's share (§11, §11.1, §11.2), pending landing and required CI. Done: SPI generation 21, guarded host calls, the three HTTP plugins, the client port, the bounded loop and the guarded adapter. All 46 of 46 recorded requests are equal, and every outcome line but twelve worded failures (§6). Also done: the `hello-ai` third-party provider through the real factory, and the rollback, reload, credential and leak checks. Still with other slices: S6/S7 (chains and runs call the clients) and S9–S11 (answer schemas, `PluginAiRunSuite`) | Guarded generation calls, HTTP/testkit/third-party provider traces and native registration |
 | **S5** | CLI runtime plugins | S5's own share met on `m9-s5d` (§12, §12.1, §12.2): the three real plugins, the commands grant, the streamed process, the step adapter with its JVM smoke, the host's Codex home lock and retention, and the one strict-schema transform in plugin-api. Left to later slices: `ProbeRetrySuite`'s two claude-code blocks (S6 probe, S7 retries), the native smoke of a step (no surface runs a step before S7) | Three real plugins; fake executable streams/homes/tools/limits/cancel; native smoke |
 | **S6** | Models, allowances and plan pools | S6's own share met on `m9-s6e` (§13–§13.4): the verified admission, the concurrent gate, windows, limits, allowances, prices and the chain's choice with their laws; the model settings twins and readers; the gate around one turn with its bound; the caps each call claims (plan models exempt), every client wrapped and the spends read back at start; plan pools, readings, floors, holds, the refusal, single-flight refresh on fake clocks, the pick; the pools read through the runtime plugins (SPI generation 22); the surface, `agent doctor` and `agent probe` on REST, MCP and CLI. Left to later slices: the quota guard `POST /api/agents/quota/claude` (S7, with the run-token route; coordinator's decision 2026-12-20), the whole-run blocks of `ModelChainRunSuite`, `PlanQuotaRunSuite` and `PlanRefreshRunSuite` (S9, §2.1), the oracle credit of `ProbeRetrySuite`'s two S6 blocks (ported as tests; the ledger credits run blocks only through the run replay), native items CI-proved | Q2; chain/price/window/floor/refresh contracts, atomic admission and cache-off proofs |
-| **S7** | Runs, steps and leases | in progress: first part on `m9-s7` (§14); continuation on `m9-s7b` (§14.1–§14.17): tuple projections and supervised durable execution keep separation checking enabled; two-holder process-stop, live shutdown/watchdog/capacity, queued and executing generations, adopted run metadata and real restore checks pass; surfaces, canonical retries and replay acceptance remain unfinished | Q3/Q5; lifecycle proof, durable replay/dry-run/restore/watchdog/concurrent lease contracts; S5's native smoke: a native server runs one scripted command-line step through the run operation (§12.2); the Codex home's retention pass moves off the step's thread into a supervised background job, so a step's answer is not delayed by the vacuum |
+| **S7** | Runs, steps and leases | in progress: first part on `m9-s7` (§14); continuation on `m9-s7b` (§14.1–§14.20): tuple projections and supervised durable execution keep separation checking enabled; two-holder process-stop, live shutdown/watchdog/capacity, queued and executing generations, adopted run metadata, fenced controls, shared run surfaces and real restore checks pass; broader listing, quota publication, canonical retries, latency and replay acceptance remain unfinished | Q3/Q5; lifecycle proof, durable replay/dry-run/restore/watchdog/concurrent lease contracts; S5's native smoke: a native server runs one scripted command-line step through the run operation (§12.2); the Codex home's retention pass moves off the step's thread into a supervised background job, so a step's answer is not delayed by the vacuum |
 | **S8** | Approvals | notYet | Q7; one claim/effect, blocking continuation, manual policy, crash/race/rollback and lifecycle proof |
 | **S9** | Library workflows and goal planning | notYet | Actual source/acquisition/goal writes, verified quotes, dry runs and plan effects |
 | **S10** | Research workflows | notYet | All review/compile/filter/proposal cases, M5 fixer validation and owner rows |
@@ -1975,3 +1975,37 @@ Files for this coherent commit: runtime `Graph`/`GraphSuite`; automation-model `
 `RunControlContract`, `RunGenerationContract`, `RunSupervisorFixture` and the two step-suite
 registrations; ADR 0081's receipt clarification, ADR 0082/index and this ledger. The public run
 operations, quota route, general canonical storage/retry checks and run projections still follow.
+
+### 14.20 S7 shared run surfaces (branch `m9-s7b`, 2026-12-22)
+
+The run catalogue now registers start, list, detail, compact status, comparison and the three controls in
+production. REST and CLI keep their run operation meanings; MCP retains `start_run` and the combined
+`run_status`. All transports use the same permission checks, principal/creator separation and fenced engine.
+Admission validates bounded JSON document text, adopts configured budgets, refuses negative overrides and
+acknowledges the queue before executing a program. No placeholder program is registered in production.
+Chimney projects the adopted context, observations, every attempt and ordered traces into separate wire records.
+The compact status operation supports the existing bounded CLI job-following projection; `--no-wait` returns
+the acknowledgement. CLI flags retain numeric budgets and Boolean dry intent, and Markdown rendering remains
+available after following as well as `--json`.
+
+The new nine-line `contract/run-operations.txt` snapshot records paths, methods, permissions and offered surfaces.
+`McpContractSuite` gains only the two restored tool names absent from the frozen M2 excerpt; no frozen contract
+or oracle file is replaced. The three reference pages and migration §6 document the unreleased shapes, including
+document strings, grouped context/observations and MCP's typed `body`. ADR 0083 records the shared adapter design.
+The lease configuration migration row is corrected to describe the already-tested live width behavior (§14.17).
+
+Local uncached checks: step twins 26 each, including real Netty REST and MCP adapters; CLI `RunCommandSuite` 4;
+`RunCatalogueSuite` 2; `McpContractSuite` 2; `OpenApiContractSuite` 3; architecture 26 in 13 suites. All 89 cases
+passed, with no database skips. The two API tests on each twin establish queue acknowledgement before execution,
+strict unknown-key refusal, preserved dry mode/attribution, budgeted resume, terminal-control refusal and expired
+holder refusal. The CLI tests cover typed projection, immediate JSON acknowledgement, Markdown following and
+deadline termination. These tiny functional fixtures are not restored-density latency evidence.
+
+Files for this coherent commit: automation-wire `RunInfo`, `RunOperations`, `ProbeInfo`'s USD Markdown operation;
+automation-surface `RunControllers`, capture-aware `RunHandlers`, `RunWording`; automation-model `Usage.total`;
+server `Composition`, `ServerAnswers`, `RunSurfaceContract`, its two step registrations, `RunCatalogueSuite`,
+`McpContractSuite` and the new operation snapshot; CLI `CatalogueRendering`, `RunCommandSuite`; ADR 0083/index,
+the three reference pages, migration §6 and this ledger. Remaining S7 work includes the broader run-list contract,
+live quota publication, general canonical JSON/retry and fault coverage, run replay projections, restored-density
+admission/progress measurements and the scripted native-step smoke. No native build or enforcement edit was used.
+The full format check, including its rejecting canary, and the import audit of all 16 changed Scala files passed.

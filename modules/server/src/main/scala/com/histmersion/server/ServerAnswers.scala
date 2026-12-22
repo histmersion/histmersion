@@ -2,7 +2,19 @@ package com.histmersion
 package server
 
 import api.kernel.problem.Problem as WireProblem
-import domain.automation.agents.{AgentGateway, AgentStateControllers, AgentStateService, LentTools, RunToken, Toolbox}
+import domain.automation.agents.{
+  AgentGateway,
+  AgentStateControllers,
+  AgentStateService,
+  Engine,
+  LeaseService,
+  LentTools,
+  RunControllers,
+  RunService,
+  RunToken,
+  RunWording,
+  Toolbox
+}
 import domain.automation.goals.{GoalControllers, GoalRecordService, GoalService}
 import domain.automation.models.{
   Admissions,
@@ -82,7 +94,7 @@ import util.data.exchange.{
 import util.data.maintenance.{Maintenance, Permit}
 import util.database.{DatabaseProblem, Statement}
 import util.identity.Origin
-import util.jobs.{Job, JobsAnswers, MergeApplyRuns}
+import util.jobs.{Job, JobsAnswers, MergeApplyRuns, RunJobs}
 import util.log.{LogAnswers, LogProblem}
 import util.plugins.guard.PluginCall
 import util.runtime.Graph
@@ -476,6 +488,11 @@ final class ServerAnswers extends Answers:
     case control: Job.Control.Problem               => JobsAnswers.wire(control)
     case logged: LogProblem                         => LogAnswers.wire(logged)
     case token: RunToken.Refused                    => ServerAnswers.runToken(token)
+    case run: RunControllers.Refused                => RunWording.request(run)
+    case run: Engine.Refused                        => RunWording.engine(run)
+    case run: RunService.Refused                    => RunWording.state(run)
+    case run: LeaseService.Refused                  => RunWording.lease(run)
+    case run: RunJobs.Refused                       => RunWording.stored(run)
     case lent: Toolbox.Refused                      => ServerAnswers.toolbox(lent)
     case AgentGateway.Refused.Undefined(definition) =>
       ServerAnswers.entry(

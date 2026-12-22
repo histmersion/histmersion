@@ -314,6 +314,10 @@ object McpContractSuite:
       "master offered no MCP removal; DELETE /api/queue/items/{id}, replacing A4's acquire_remove (M9 S2)",
     "agent_state_list: only next offers it" ->
       "master's agent_state tool without key, now a tool of its own (GET /api/agent-state) (M9 S2)",
+    "start_run: only next offers it" ->
+      "M9 S7 restores master's start_run, absent from this frozen M2 excerpt; the typed request is body",
+    "run_status: only next offers it" ->
+      "M9 S7 restores master's combined run_status read, absent from this frozen M2 excerpt; the typed query is body",
     "agent_state: only next offers it" ->
       "M9 S2 restores master's agent_state, absent from this frozen M2 excerpt; with key it shows one entry",
     "put_agent_state: only next offers it" ->

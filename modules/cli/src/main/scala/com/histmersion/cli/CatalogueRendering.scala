@@ -1,6 +1,7 @@
 package com.histmersion
 package cli
 
+import api.automation.agents.RunOperations
 import api.basemap.BasemapOperations
 import api.catalogue.periods.PeriodsOperations
 import api.catalogue.places.PlacesOperations
@@ -61,7 +62,9 @@ object CatalogueRendering:
 
   def every: CatalogueRendering =
     CatalogueRendering(
-      of(InstanceOperations) ++ of(AboutOperations) ++ of(PluginsOperations) ++ of(SettingsOperations) ++ of(
+      of(RunOperations) ++ of(InstanceOperations) ++ of(AboutOperations) ++ of(PluginsOperations) ++ of(
+        SettingsOperations
+      ) ++ of(
         PersonalOperations
       ) ++ of(
         PeriodsOperations
