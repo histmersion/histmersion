@@ -29,6 +29,7 @@ import domain.library.Citekey
 import domain.library.acquisition.{
   Assessment,
   AssessmentService,
+  CandidateService,
   Deposited,
   Discovery,
   Followup,
@@ -49,7 +50,7 @@ import kernel.Newtype
 import kernel.boundary.text.Show.shown
 import operations.grant.{Authorizer, Grant}
 import util.database.{Savepoints, SharedState, SharedTransactor}
-import util.jobs.RunJobs
+import util.jobs.{JobService, RunJobs}
 import util.runtime.Live
 
 import hearth.kindlings.optics.syntax.*
@@ -219,6 +220,18 @@ abstract class CurrencyWorkflowContract extends FunSuite:
     test(title)(withWorld(world => EnrichWorkflowReplay.verify(world, scenario)))
   }
 
+  Vector(
+    "acquisition ranks new stored candidates and queues DOI claims through their owners" -> AcquisitionWorkflowReplay.Scenario.Queued,
+    "dry acquisition retains projections while candidate, job, source and queue owners remain unchanged" -> AcquisitionWorkflowReplay.Scenario.Dry,
+    "an empty acquisition sweep closes without selecting or calling a model" -> AcquisitionWorkflowReplay.Scenario.Empty,
+    "an acquisition claim joins an open item created during ranking" -> AcquisitionWorkflowReplay.Scenario.ClaimOpen,
+    "an acquisition claim preserves a completed item and links it to the goal" -> AcquisitionWorkflowReplay.Scenario.ClaimDone,
+    "legal acquisition counts successful ingests and queues misses and excess picks" -> AcquisitionWorkflowReplay.Scenario.Legal,
+    "acquisition resumes committed ingest delivery without repeating a model or owner write" -> AcquisitionWorkflowReplay.Scenario.Resume
+  ).foreach { (title, scenario) =>
+    test(title)(withWorld(world => AcquisitionWorkflowReplay.verify(world, scenario)))
+  }
+
   private def plan: OpenWork.Plan = OpenWork.Plan(
     goal = Subject.lift.carried(goal),
     rationale = OpenWork.Text("Check the claim"),
@@ -364,6 +377,8 @@ object CurrencyWorkflowContract:
       places: PlaceService,
       gazetteer: GazetteerService,
       assessments: AssessmentService,
+      candidates: CandidateService,
+      jobs: JobService,
       goals: GoalService,
       records: GoalRecordService,
       queues: QueueService,

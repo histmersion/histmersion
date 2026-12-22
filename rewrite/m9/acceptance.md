@@ -3609,3 +3609,38 @@ passes both actual-store cases, now publishing through the pure port, including 
 rollback and fresh-worker identity recovery. The affected model/infra projects and fresh server compile
 pass. The six Scala files pass ImportConventions. This adds no acquisition engine replay credit and
 makes no enforcement, migration, frozen answer or native-build change.
+
+### 16.26 Register acquisition sweeps with recoverable legal ingestion
+
+AcquisitionWiring registers acquisition-sweep v1 in the production composition. Config reads the existing
+discovery and step limits; the ranker uses the generated tool-free answer schema, checked retries and the
+selected answer creator. Deterministic discovery publishes through the candidate owner, with live search
+fallback; accepted ranks mark picks queued and the remainder seen. Queue publication claims by DOI and
+links the actual item to the goal, retaining an existing person's reason, status and creator.
+
+The legal-ingest fold prepares metadata, legal-only bytes, references and assessment outside publication.
+It publishes source metadata, original-backed ingest jobs, goal links and its private continuation together.
+A missing legal copy creates no source and consumes no success allowance; the remaining picks go to the
+acquisition list. Activation follows the commit, and a replacement worker delivers a committed child without
+another rank call, metadata lookup or file fetch. Dry runs publish only projections, including the retained
+source placeholder, and never fetch bytes or create jobs. The optional manager backlog port remains a
+registration dependency of S11 as the plan states; this commit does not claim its original transcript blocks.
+
+Files in this step are the acquisition protocol/private cursor codec and tests; AcquisitionWorkflowConfig
+and its tests; AcquisitionWrites; library surface acquire AcquisitionPlanner, AcquisitionUpstream, Documents, AcquisitionServices, Legal and
+Ingester; server AcquisitionWiring, Composition, Serving and ServerAnswers; the answer-schema test; and
+AcquisitionWorkflowReplay with the actual-owner CurrencyWorkflowContract twins and their store setup.
+
+InMemoryCurrencyWorkflowSuite and PostgresCurrencyWorkflowSuite each pass all 26 cases, including seven
+new acquisition scenarios: queueing, dry projection, no candidates, open/done DOI claims, legal-success caps
+after a missing file, and resume after publication with a fresh worker. These use actual candidate, source,
+goal, acquisition and job owners and original-byte storage; conversion is scripted without a native process.
+AcquisitionCheckpointsSuite passes 6, AcquisitionWorkflowConfigSuite 2, and AgentToolboxSuite 10. Both wire
+targets and a fresh server compile pass. These causal contracts do not replace the required frozen whole-block
+comparisons, which remain uncredited. No enforcement, migration, frozen answer or native-build change occurred.
+
+The first architecture run refused duplicate surface concepts: Planner, Services and Upstream already
+belonged to enrichment. The separate NameAcquisitionSurfaces AST refactor and fixtures give acquisition
+its own names while preserving AgentRole.Planner, AcquisitionSweep's ports and enrichment types.
+The rerun passes all 26 architecture cases in 13 suites. The full format check and its failure canary
+pass, and all 21 Scala files in this step pass ImportConventions.

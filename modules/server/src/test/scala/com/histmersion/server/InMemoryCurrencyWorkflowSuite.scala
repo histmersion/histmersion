@@ -7,8 +7,9 @@ import domain.automation.worklists.QueueService
 import domain.catalogue.events.GeometryCodec
 import domain.catalogue.gazetteer.GazetteerService
 import domain.catalogue.places.{CatalogueState, PlaceScopeService, PlaceService}
+import domain.kernel.entity.Id
 import domain.library.LibraryState
-import domain.library.acquisition.{AssessmentService, WorklistService}
+import domain.library.acquisition.{AssessmentService, CandidateService, WorklistService}
 import domain.library.citations.CitationService
 import domain.library.findings.FindingService
 import domain.library.search.{Search, SearchService}
@@ -16,6 +17,7 @@ import domain.library.sources.{Samples, SourceService}
 import util.data.exchange.Carried
 import util.database.SharedMemory
 import util.identity.{IdentityExchange, Ids}
+import util.jobs.{Job, JobService}
 
 import hearth.kindlings.optics.syntax.*
 
@@ -45,6 +47,8 @@ final class InMemoryCurrencyWorkflowSuite extends CurrencyWorkflowContract:
         places = PlaceService.InMemory(catalogue, GeometryCodec(), GazetteerService.ToleranceKm(10.0)),
         gazetteer = GazetteerService.InMemory(catalogue, CurrencyWorkflowContract.gazetteerSite),
         assessments = AssessmentService.InMemory(memory.cell(AssessmentService.State.empty), sources, clock),
+        candidates = CandidateService.InMemory(memory.cell(CandidateService.State.empty), clock),
+        jobs = JobService.InMemory(memory.cell(Map.empty[Id[Job], Job]), clock, Ids(clock, Random(91))),
         goals = GoalService.InMemory(goalState, identity, site),
         records = GoalRecordService.InMemory(goalState, identity, site),
         queues = QueueService.InMemory(memory.cell(Vector.empty), site),

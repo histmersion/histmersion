@@ -6,12 +6,24 @@ import domain.automation.models.ModelStep
 import domain.automation.subjects.Goal
 import domain.automation.workflows.WorkflowDefinition
 import domain.kernel.creator.Creator
-import domain.kernel.problem.Problems
+import domain.kernel.entity.Id
+import domain.kernel.grant.Granted
+import domain.kernel.problem.{Outcome, Problem, Problems}
 import domain.kernel.time.Year
 import domain.library.Citekey
-import domain.library.acquisition.{AcquisitionIssue, Candidate, Scholarly, Sweeping, Work, Worklist}
+import domain.library.acquisition.{
+  AcquisitionIssue,
+  Assessment,
+  Candidate,
+  Fetching,
+  Scholarly,
+  Sweeping,
+  Work,
+  Worklist
+}
+import domain.library.ingest.Ingest
 import kernel.Newtype
-import util.jobs.RunJobs
+import util.jobs.{Job, RunJobs}
 
 import io.github.iltotore.iron.constraint.any.Pure
 
@@ -115,6 +127,25 @@ final class AcquisitionSweep(
 object AcquisitionSweep:
   final case class Settings(bounds: Bounds, perQuery: Scholarly.Limit, steps: ModelStep.Limits, limit: Duration)
 
+  enum Refused extends Problem derives CanEqual:
+    case BacklogUnavailable, CandidateLimit
+    case NoLegalCopy(doi: Work.Doi)
+    def outcome: Outcome = this match
+      case BacklogUnavailable => Outcome.Unavailable
+      case CandidateLimit     => Outcome.Usage
+      case NoLegalCopy(_)     => Outcome.NotFound
+
+  trait Backlog:
+    def known(run: RunService.Record)(using Granted.LibraryWrite): Either[Problems, Set[Work.Doi]]
+    def park(run: RunService.Record, pick: Picked)(using
+        Creator,
+        Granted.LibraryWrite
+    ): Either[Problems, Backlog.Placement]
+    def ingested(run: RunService.Record, source: Ingested)(using Creator, Granted.LibraryWrite): Either[Problems, Unit]
+  object Backlog:
+    enum Placement derives CanEqual:
+      case Waiting, Known
+
   def definition: WorkflowDefinition = Definition()
   final private class Definition extends WorkflowDefinition:
     def id: WorkflowDefinition.Id = WorkflowDefinition.Id("acquisition-sweep")
@@ -157,6 +188,20 @@ object AcquisitionSweep:
     enum Source derives CanEqual:
       case Stored(citekey: Citekey)
       case Projected
+  final case class Prepared(
+      citekey: Citekey,
+      work: Work,
+      file: Fetching.Copy,
+      original: Ingest.Queue.Prepared,
+      references: Vector[Citekey],
+      assessment: Option[Assessment]
+  )
+  final case class Published(ingested: Ingested, job: Option[Id[Job]], warnings: Vector[RunJobs.Warning])
+  final private[library] case class Ingesting(tried: Tried, job: Option[Id[Job]]) derives CanEqual
+
+  trait Legal extends SharedCapability:
+    def prepare(run: RunService.Record, pick: Picked)(using Creator): Either[Problems, Prepared]
+    def activate(run: RunService.Record, job: Id[Job]): Either[Problems, Unit]
   enum Failure derives CanEqual:
     case NoCopy, Other
   enum Routing derives CanEqual:
@@ -193,6 +238,7 @@ object AcquisitionSweep:
         using Creator
     ): Either[RunSteps.Halt, Tried]
   trait Owner:
+    def ingest(run: RunService.Record, pick: Picked, prepared: Prepared)(using Creator): Either[Problems, Published]
     def load(run: RunService.Record): Either[Problems, Loaded]
     def discover(run: RunService.Record, read: Read, writes: RunSteps.Writes, observations: RunSteps.Observations)(using
         Creator
@@ -225,6 +271,7 @@ object AcquisitionSweep:
         observations: RunSteps.Observations
     )(using Creator): Either[Problems, RunJobs.Progress]
   trait Codecs:
+    private[library] def ingesting: RunSteps.Codec[Ingesting]
     def ranking: RunSteps.Codec[Ranking]
     def discovered: RunSteps.Codec[Discovery]
     def ranked: RunSteps.Codec[Checked]
@@ -280,6 +327,7 @@ object AcquisitionSweep:
   type Count = Count.T
   object Count extends Newtype[Int, Pure]:
     def of[A](values: Vector[A]): Count = carry(values.size)
+    def total(values: Vector[Count]): Count = carry(values.map(unwrap).sum)
   final case class Skipped(reason: LeftOut, count: Count) derives CanEqual
   final case class Discovered(offered: Vector[Offered], skipped: Vector[Skipped]) derives CanEqual
 

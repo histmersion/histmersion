@@ -5,6 +5,7 @@ import domain.automation.agents.{AgentDefinition, AgentRole}
 import domain.automation.goals.GoalPlanner
 import domain.automation.workflows.Workflows
 import domain.kernel.problem.Problem
+import domain.library.workflows.acquire.AcquisitionPlanner as AcquisitionPlanner
 import domain.library.workflows.enrich.Planner as EnrichmentPlanner
 import kernel.boundary.text.Show.shown
 
@@ -73,6 +74,13 @@ final class AgentToolboxSuite extends FunSuite:
       val expected = DataOracle.field(DataOracle.field(DataOracle.field(toolbox, "roles"), role), "answer")
       assertEquals(withoutRequired(actual), withoutRequired(expected), role)
     }
+
+  test("the derived acquisition ranking answer matches master apart from its required pick collection"):
+    val actual = DataOracle.json(AcquisitionPlanner.shape.schema.shown)
+    val expected =
+      DataOracle.field(DataOracle.field(DataOracle.field(toolbox, "roles"), "acquisition-ranker"), "answer")
+    assertEquals(withoutRequired(actual), withoutRequired(expected))
+    assertEquals(DataOracle.array(actual, "required").flatMap(_.asString).toSet, Set("picks"))
 
   private def nullified(schema: String, field: String): String =
     val at = schema.indexOf(s"\"$field\":{")

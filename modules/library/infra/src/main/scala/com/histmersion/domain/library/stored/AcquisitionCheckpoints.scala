@@ -3,13 +3,14 @@ package domain.library.stored
 
 import domain.automation.agents.{Checkpoint, RunSteps}
 import domain.automation.subjects.Goal
+import domain.kernel.entity.Id
 import domain.kernel.time.Year
 import domain.library.Citekey
 import domain.library.acquisition.{Candidate, Work}
 import domain.library.workflows.AcquisitionSweep
 import kernel.Newtype
 import kernel.boundary.json.NewtypeJson.given
-import util.jobs.RunJobs
+import util.jobs.{Job, RunJobs}
 
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString, JsonReaderException, JsonValueCodec}
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
@@ -20,6 +21,11 @@ private[library] object AcquisitionCheckpoints:
   def codecs: AcquisitionSweep.Codecs = Codecs()
 
   final private class Codecs extends AcquisitionSweep.Codecs:
+    private[library] def ingesting: RunSteps.Codec[AcquisitionSweep.Ingesting] =
+      codec[Ingesting, AcquisitionSweep.Ingesting](
+        row => Option(row.tried).toRight(unreadable).flatMap(_.decoded).map(AcquisitionSweep.Ingesting(_, row.job)),
+        value => Ingesting(Tried.of(value.tried), value.job)
+      )
     def ranking: RunSteps.Codec[AcquisitionSweep.Ranking] = codec[Ranking, AcquisitionSweep.Ranking](
       row => Right(row.transformInto[AcquisitionSweep.Ranking]),
       _.transformInto[Ranking]
@@ -63,12 +69,8 @@ private[library] object AcquisitionCheckpoints:
         _.map(Ingested.of)
       )(using summon[KindlingsJsonValueCodec[Vector[Ingested]]])
     def tried: RunSteps.Codec[AcquisitionSweep.Tried] = codec[Tried, AcquisitionSweep.Tried](
-      row =>
-        for
-          ingested <- sequence(row.ingested)(_.decoded)
-          failed <- sequence(row.failed)(_.decoded)
-        yield AcquisitionSweep.Tried(ingested, failed),
-      value => Tried(value.ingested.map(Ingested.of), value.failed.map(Failed.of))
+      _.decoded,
+      Tried.of
     )
     def count: RunSteps.Codec[AcquisitionSweep.Count] =
       codec[AcquisitionSweep.Count, AcquisitionSweep.Count](Right(_), identity)
@@ -135,7 +137,14 @@ private[library] object AcquisitionCheckpoints:
   private object Failed:
     def of(value: AcquisitionSweep.Failed): Failed =
       Failed(value.doi, IssueRow.of(value.why), noCopy = value.failure == AcquisitionSweep.Failure.NoCopy)
-  final private case class Tried(ingested: Vector[Ingested], failed: Vector[Failed]) derives KindlingsJsonValueCodec
+  final private case class Tried(ingested: Vector[Ingested], failed: Vector[Failed]) derives KindlingsJsonValueCodec:
+    def decoded: Either[RunSteps.Feedback, AcquisitionSweep.Tried] = for
+      kept <- sequence(ingested)(_.decoded)
+      missed <- sequence(failed)(_.decoded)
+    yield AcquisitionSweep.Tried(kept, missed)
+  private object Tried:
+    def of(value: AcquisitionSweep.Tried): Tried = Tried(value.ingested.map(Ingested.of), value.failed.map(Failed.of))
+  final private case class Ingesting(tried: Tried, job: Option[Id[Job]]) derives KindlingsJsonValueCodec
   final private case class Parked(waiting: AcquisitionSweep.Count, known: AcquisitionSweep.Count)
       derives KindlingsJsonValueCodec
 

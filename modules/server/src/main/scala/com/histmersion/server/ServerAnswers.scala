@@ -64,7 +64,7 @@ import domain.library.ingest.{Controllers as IngestControllers, Ingest, Original
 import domain.library.notes.{NotePublication, SourceNote}
 import domain.library.search.Histogram
 import domain.library.sources.{Deletion, Passages, Patch, Rename, Source}
-import domain.library.workflows.EnrichSource
+import domain.library.workflows.{AcquisitionSweep, EnrichSource}
 import domain.media.assets.{
   Asset,
   FigureControllers,
@@ -586,6 +586,24 @@ final class ServerAnswers extends Answers:
         WireProblem.Group("library"),
         WireProblem.Case("NoText"),
         ServerAnswers.text(s"[[${citekey.shown}]] has no stored text to enrich; ingest its text first")
+      )
+    case AcquisitionSweep.Refused.BacklogUnavailable =>
+      ServerAnswers.entry(
+        WireProblem.Group("library"),
+        WireProblem.Case("BacklogUnavailable"),
+        ServerAnswers.text("the ingest backlog is not connected")
+      )
+    case AcquisitionSweep.Refused.CandidateLimit =>
+      ServerAnswers.entry(
+        WireProblem.Group("library"),
+        WireProblem.Case("CandidateLimit"),
+        ServerAnswers.text("the candidate limit must be positive")
+      )
+    case AcquisitionSweep.Refused.NoLegalCopy(doi) =>
+      ServerAnswers.entry(
+        WireProblem.Group("NotFound"),
+        WireProblem.Case("Copy"),
+        ServerAnswers.text(s"no legal copy of ${doi.shown} was found")
       )
     case run: RunPrograms.Refused                   => RunWording.program(run)
     case run: RunRead.Refused                       => RunWording.read(run)
