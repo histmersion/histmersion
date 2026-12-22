@@ -5,15 +5,106 @@ import domain.automation.agents.AgentRole
 import domain.automation.models.ModelRef
 import domain.automation.subjects.{Approval, Goal}
 import domain.automation.verified.managers.{Backoff, ItemPhase}
+import domain.automation.workflows.ManagerKindDefinition
+import domain.kernel.creator.Creator
+import domain.kernel.entity.Id as EntityId
 import kernel.Newtype
+import util.jobs.RunJobs
 
 import io.github.iltotore.iron.constraint.any.Pure
 
-import java.time.Duration
+import java.time.{Clock, Duration, Instant}
+import java.time.temporal.ChronoUnit
+
+final case class Manager(
+    id: Manager.Id,
+    kind: ManagerKindDefinition.Kind,
+    goal: Option[Goal.Slug],
+    state: Manager.State,
+    pauseRuns: Manager.PauseRuns,
+    config: Manager.Config,
+    status: Option[Manager.StatusLine],
+    cron: Option[Cron.Text],
+    nextTick: Option[Cron.Time],
+    created: Manager.Time,
+    updated: Manager.Time,
+    creator: Creator
+) derives CanEqual
 
 object Manager:
   type Id = Id.T
   object Id extends Newtype[String, Pure]
+
+  type PauseRuns = PauseRuns.T
+  object PauseRuns extends Newtype[Boolean, Pure]
+
+  type StatusLine = StatusLine.T
+  object StatusLine extends Newtype[String, Pure]
+
+  type Time = Time.T
+  object Time extends Newtype[Instant, Pure]:
+    def at(clock: Clock): Time = carry(clock.instant())
+    def firing(time: Time): Cron.Time = Cron.Time.lift.rewrapped(time)
+    def of(firing: Cron.Time): Time = lift.rewrapped(firing)
+    def dayStart(time: Time): Time = carry(unwrap(time).truncatedTo(ChronoUnit.DAYS))
+    def after(time: Time, delay: Duration): Time = carry(unwrap(time).plus(delay))
+    private[automation] def due(time: Time, now: Time): Boolean = !unwrap(time).isAfter(unwrap(now))
+    given Ordering[Time] = Ordering.by[Time, Instant](unwrap)
+
+  final case class Event(
+      id: Event.Id,
+      manager: Id,
+      item: Option[Item.Id],
+      run: Option[EntityId[RunJobs.Row]],
+      at: Time,
+      kind: Event.Kind,
+      text: Event.Text
+  ) derives CanEqual
+
+  object Event:
+    type Id = Id.T
+    object Id extends Newtype[Long, Pure]:
+      private[automation] def next(id: Id): Id = carry(unwrap(id) + 1)
+      def first: Id = Id(1L)
+
+    type Text = Text.T
+    object Text extends Newtype[String, Pure]
+
+    type Limit = Limit.T
+    object Limit extends Newtype[Int, Pure]:
+      private[automation] def count(limit: Limit): Int = unwrap(limit).max(0)
+
+    enum Kind(val wire: Kind.Wire) derives CanEqual:
+      case Started extends Kind(Kind.Wire("started"))
+      case Settled extends Kind(Kind.Wire("settled"))
+      case Evaluated extends Kind(Kind.Wire("evaluated"))
+      case Stopped extends Kind(Kind.Wire("stopped"))
+      case Escalated extends Kind(Kind.Wire("escalated"))
+      case Held extends Kind(Kind.Wire("held"))
+      case Hinted extends Kind(Kind.Wire("hint"))
+      case Paused extends Kind(Kind.Wire("paused"))
+      case Stall extends Kind(Kind.Wire("stall"))
+      case Starved extends Kind(Kind.Wire("starved"))
+      case Swept extends Kind(Kind.Wire("swept"))
+      case Ingested extends Kind(Kind.Wire("ingested"))
+      case Fired extends Kind(Kind.Wire("cron"))
+      case Migrated extends Kind(Kind.Wire("migrated"))
+      case Approval extends Kind(Kind.Wire("approval"))
+      case Autopilot extends Kind(Kind.Wire("autopilot"))
+
+    object Kind:
+      type Wire = Wire.T
+      object Wire extends Newtype[String, Pure]
+
+      def read(wire: Wire): Option[Kind] = values.find(_.wire == wire)
+
+    final case class Written(
+        manager: Manager.Id,
+        item: Option[Item.Id],
+        run: Option[EntityId[RunJobs.Row]],
+        kind: Kind,
+        text: Text
+    ) derives CanEqual
 
   enum State(val wire: State.Wire) derives CanEqual:
     case Active extends State(State.Wire("active"))
@@ -123,15 +214,100 @@ object Manager:
       case Retry(failures: Item.Failures, after: Duration)
       case Stop(failures: Item.Failures)
 
+  final case class Item(
+      id: Item.Id,
+      manager: Id,
+      kind: ManagerKindDefinition.Item,
+      target: Item.Target,
+      status: Item.Status,
+      priority: Item.Priority,
+      attempts: Item.Attempts,
+      failures: Item.Failures,
+      run: Option[EntityId[RunJobs.Row]],
+      evaluated: Option[EntityId[RunJobs.Row]],
+      notBefore: Option[Time],
+      hold: Option[Item.Hold],
+      state: Item.State,
+      outcome: Option[Item.Outcome],
+      origin: Item.Origin,
+      created: Time,
+      updated: Time
+  ) derives CanEqual
+
   object Item:
+    final case class Key(manager: Manager.Id, kind: ManagerKindDefinition.Item, target: Target) derives CanEqual
+
+    final case class Added(key: Key, priority: Priority, notBefore: Option[Time], state: State, origin: Origin)
+        derives CanEqual
+
+    final case class Change(
+        status: Status,
+        run: Option[EntityId[RunJobs.Row]],
+        evaluated: Option[EntityId[RunJobs.Row]],
+        notBefore: Option[Time],
+        hold: Option[Hold],
+        state: State,
+        outcome: Option[Outcome],
+        attempts: Attempts,
+        failures: Failures,
+        priority: Priority
+    ) derives CanEqual
+
+    object Change:
+      def of(item: Item): Change = Change(
+        status = item.status,
+        run = item.run,
+        evaluated = item.evaluated,
+        notBefore = item.notBefore,
+        hold = item.hold,
+        state = item.state,
+        outcome = item.outcome,
+        attempts = item.attempts,
+        failures = item.failures,
+        priority = item.priority
+      )
+
+    type Target = Target.T
+    object Target extends Newtype[String, Pure]
+
+    type Outcome = Outcome.T
+    object Outcome extends Newtype[String, Pure]
+
+    enum Origin(val wire: Origin.Wire) derives CanEqual:
+      case Selection extends Origin(Origin.Wire("selection"))
+      case Person extends Origin(Origin.Wire("person"))
+      case Chain extends Origin(Origin.Wire("chain"))
+      case Hint extends Origin(Origin.Wire("hint"))
+      case Ingest extends Origin(Origin.Wire("ingest"))
+      case Cron extends Origin(Origin.Wire("cron"))
+
+    object Origin:
+      type Wire = Wire.T
+      object Wire extends Newtype[String, Pure]
+
+      def read(wire: Wire): Option[Origin] = values.find(_.wire == wire)
+
+    def listed: Ordering[Item] =
+      Ordering.by[Item, (Int, Option[Time], Long)](item =>
+        (-Priority.rank(item.priority), item.notBefore, Id.rank(item.id))
+      )
+
     type Id = Id.T
-    object Id extends Newtype[Long, Pure]
+    object Id extends Newtype[Long, Pure]:
+      private[managers] def rank(id: Id): Long = unwrap(id)
+      private[automation] def next(id: Id): Id = carry(unwrap(id) + 1)
+      def first: Id = Id(1L)
 
     type Priority = Priority.T
-    object Priority extends Newtype[Int, Pure]
+    object Priority extends Newtype[Int, Pure]:
+      private[managers] def rank(priority: Priority): Int = unwrap(priority)
+      def none: Priority = Priority(0)
+      def greater(one: Priority, other: Priority): Priority = if unwrap(one) >= unwrap(other) then one else other
 
     type Attempts = Attempts.T
-    object Attempts extends Newtype[Int, Pure]
+    object Attempts extends Newtype[Int, Pure]:
+      def none: Attempts = Attempts(0)
+      def next(attempts: Attempts): Attempts = carry(unwrap(attempts).max(0) + 1)
 
     type Failures = Failures.T
     object Failures extends Newtype[Int, Pure]:
@@ -203,9 +379,42 @@ object Manager:
       type Focus = Focus.T
       object Focus extends Newtype[String, Pure]
 
+  final case class Hint(
+      id: Hint.Id,
+      manager: Id,
+      item: Option[Item.Id],
+      text: Hint.Text,
+      effect: Option[Hint.Effect],
+      author: Hint.Author,
+      standing: Hint.Standing,
+      created: Time,
+      retired: Option[Time],
+      creator: Creator
+  ) derives CanEqual
+
   object Hint:
     type Id = Id.T
-    object Id extends Newtype[Long, Pure]
+    object Id extends Newtype[Long, Pure]:
+      private[automation] def next(id: Id): Id = carry(unwrap(id) + 1)
+      def first: Id = Id(1L)
+
+    type Text = Text.T
+    object Text extends Newtype[String, Pure]
+
+    type Author = Author.T
+    object Author extends Newtype[String, Pure]
+
+    enum Standing derives CanEqual:
+      case Standing, Once
+
+    final case class Written(
+        manager: Manager.Id,
+        item: Option[Item.Id],
+        text: Text,
+        effect: Option[Effect],
+        author: Author,
+        standing: Standing
+    ) derives CanEqual
 
     final case class Effect(
         action: Effect.Action,
