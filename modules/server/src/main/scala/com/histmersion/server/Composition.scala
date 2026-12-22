@@ -53,6 +53,7 @@ import config.automation.{
   GenerationConfig,
   ModelSettingsConfig,
   PlanConfig,
+  RunDocumentConfig,
   RunReadConfig,
   RunSupervisorConfig,
   RunTokenConfig,
@@ -98,6 +99,7 @@ import domain.automation.agents.{
   LentTools,
   ProbeTools,
   RunControllers,
+  RunDocuments,
   RunHandlers,
   RunPrograms,
   RunRead,
@@ -1941,6 +1943,20 @@ object Composition:
           .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.agents.watchdog"))))
       )(using Hot.Release.nothing, outbound)
       .map(hot => Live.of(graph, hot))
+
+  def runDocuments(graph: Graph[Layers, Http^{}])(using outbound: Http^): Either[Problems, RunService.Documents] =
+    graph
+      .node[RunService.DocumentLimits](
+        Plan.Name("agents.run-documents"),
+        Vector.empty,
+        Vector(Plan.Key("histmersion.agents.run-documents"))
+      )(building =>
+        RunDocumentConfig
+          .settings(building.config.resolved)
+          .left
+          .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.agents.run-documents"))))
+      )(using Hot.Release.nothing, outbound)
+      .map(hot => RunDocuments(Live.of(graph, hot)))
 
   def runTokenGrace(graph: Graph[Layers, Http^{}])(using outbound: Http^): Either[Problems, Live[RunToken.Grace]] =
     graph

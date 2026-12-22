@@ -33,11 +33,19 @@ final class RunStepsSuite extends FunSuite:
     def write(value: Int): Checkpoint.Output = Text.output(value)
 
   final private class Fixture(dry: RunJobs.Dry):
+    private val documents: RunService.Documents = new RunService.Documents:
+      def canonical(document: RunJobs.Document): Either[Problems, RunJobs.Document] = Right(document)
     val memory = SharedMemory()
     val leases = LeaseService.InMemory(memory.cell(Map.empty), clock)
     val lease = value(leases.takeOver(Lease.Name.agents, Lease.Owner("holder:1"), Lease.Ttl(300L)))
     val runs =
-      RunService.InMemory(RunJobs.InMemory(memory.cell(Map.empty)), leases, clock, IdSource.counting(clock.instant()))
+      RunService.InMemory(
+        RunJobs.InMemory(memory.cell(Map.empty)),
+        leases,
+        clock,
+        IdSource.counting(clock.instant()),
+        documents
+      )
     private val queued = value(
       runs.start(
         lease,

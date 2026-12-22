@@ -122,3 +122,4 @@ has nothing left to govern. Year arithmetic in 0010 is sharpened by D5: historic
 | [0082](0082-pause-between-checkpoints-and-fence-cancellation.md) | Pause between checkpoints and fence cancellation |
 | [0083](0083-share-durable-run-operations-across-surfaces.md) | Share durable run operations across surfaces |
 | [0084](0084-fence-quota-reports-through-publication.md) | Fence quota reports through publication |
+| [0085](0085-canonicalize-durable-run-documents-before-publication.md) | Canonicalize durable run documents before publication |

@@ -11,4 +11,8 @@ final class InMemoryRunSuite extends RunServiceContract:
     val memory = SharedMemory()
     val leases = LeaseService.InMemory(memory.cell(Map.empty), clock)
     val jobs = RunJobs.InMemory(memory.cell(Map.empty))
-    use(RunService.InMemory(jobs, leases, clock, RunServiceContract.ids(clock)), leases, clock)
+    use(
+      RunService.InMemory(jobs, leases, clock, RunServiceContract.ids(clock), RunServiceContract.documents),
+      leases,
+      clock
+    )

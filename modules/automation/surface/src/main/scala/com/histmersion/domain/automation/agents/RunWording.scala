@@ -11,6 +11,10 @@ import io.github.iltotore.iron.constraint.any.Pure
 import java.util.Locale
 
 object RunWording:
+  def document(problem: RunDocuments.Refused): Problem = problem match
+    case RunDocuments.Refused.NotStorable =>
+      entry(Problem.Case("NotStorable"), "the run document is not valid durable JSON")
+
   private object Line extends Newtype[String, Pure]:
     private[RunWording] def of(text: String): T = carry(text)
   private def entry(name: Problem.Case, text: String): Problem =

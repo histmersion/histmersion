@@ -80,7 +80,16 @@ final class RunModelsSuite extends FunSuite:
       RunJobs.InMemory(memory.cell(Map.empty)),
       leases,
       clock,
-      IdSource.counting(clock.instant())
+      IdSource.counting(clock.instant()),
+      RunDocuments(
+        Live.fixed(
+          RunService.DocumentLimits(
+            RunService.IntegerDigits(1000),
+            RunService.FractionalDigits(100),
+            RunService.DocumentBytes(10000)
+          )
+        )
+      )
     )
     val queued = value(
       runs.start(

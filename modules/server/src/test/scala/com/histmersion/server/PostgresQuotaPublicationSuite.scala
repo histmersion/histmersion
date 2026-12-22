@@ -13,7 +13,12 @@ final class PostgresQuotaPublicationSuite extends QuotaPublicationContract:
         val _ = database.migrate().getOrElse(fail("migration"))
         val clock = LeaseServiceContract.moving
         use(
-          RunStorage.postgres(database.transactor, clock, RunServiceContract.ids(clock)),
+          RunStorage.postgres(
+            database.transactor,
+            clock,
+            RunServiceContract.ids(clock),
+            documents = RunServiceContract.documents
+          ),
           PlanPoolService(database.transactor, PostgresPlanPoolRepository()),
           database.transactor,
           clock
