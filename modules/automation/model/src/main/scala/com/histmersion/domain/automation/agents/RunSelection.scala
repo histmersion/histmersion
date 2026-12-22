@@ -14,6 +14,17 @@ final class RunSelection(
     picker: ModelPicker,
     options: RunOptions.Reader
 ) extends SharedCapability:
+  def forRole(role: AgentRole): Either[Problems, ModelRef] =
+    for
+      settings <- saved.saved
+      chain <- settings.chain(role, defaults.current).value
+      picked <- picker.pick(chain, settings.fallthroughOf(role, defaults.current).value)
+      model <- picked.choice match
+        case Chain.Choice.Picked(model, _)           => Right(model)
+        case Chain.Choice.Unusable(passed)           => Left(RunSelection.unpicked(role, passed))
+        case Chain.Choice.Exhausted(passed, _, _, _) => Left(RunSelection.unpicked(role, passed))
+    yield model
+
   def forRun(record: RunService.Record, role: AgentRole): Either[RunSteps.Halt, RunSelection.Selected] =
     for
       params <- options.read(record.row.params).left.map(RunSteps.Halt.Fail(_))

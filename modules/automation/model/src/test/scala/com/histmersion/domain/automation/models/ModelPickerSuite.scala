@@ -1,8 +1,10 @@
 package com.histmersion
 package domain.automation.models
 
+import domain.automation.agents.{AgentRole, RunOptions, RunSelection}
 import domain.kernel.problem.Problems
 import util.database.SharedMemory
+import util.jobs.RunJobs
 import util.nonempty.NonEmptyVector
 import util.runtime.Live
 
@@ -152,6 +154,33 @@ final class ModelPickerSuite extends FunSuite:
           )
         )
       case Chain.Choice.Picked(_, _) | Chain.Choice.Unusable(_) => fail(choice.toString)
+
+  test("ingest preflight reads live saved chains and refuses paid fallback without role consent"):
+    val memory = SharedMemory()
+    val saved = ModelSettingsService.InMemory(memory.cell(ModelSettings.none))
+    val defaults = ModelSettings.Defaults(
+      Map(AgentRole.Extractor -> Right(chain(plan, paidKey))),
+      Set.empty,
+      Right(Vector.empty),
+      Right(Map.empty)
+    )
+    val options = new RunOptions.Reader:
+      def read(document: RunJobs.Document): Either[Problems, RunOptions] =
+        fail("preflight must not parse a run or call a model")
+    val pools = below
+    val selection = RunSelection(
+      saved,
+      Live.fixed(defaults),
+      picker(spending(BigDecimal(10)), pools, Admissions.of(Vector.empty, Vector.empty)),
+      options
+    )
+    assert(selection.forRole(AgentRole.Extractor).isLeft)
+    assertEquals(saved.chainSet(AgentRole.Extractor, chain(plan, local)), Right(chain(plan, local)))
+    assertEquals(selection.forRole(AgentRole.Extractor), Right(local))
+    assertEquals(saved.chainReset(AgentRole.Extractor), Right(ModelSettings.Reset.Removed))
+    assertEquals(saved.fallthroughSet(AgentRole.Extractor, Chain.Fallthrough.Allowed), Right(Chain.Fallthrough.Allowed))
+    assertEquals(selection.forRole(AgentRole.Extractor), Right(paidKey))
+    assert(selection.forRole(AgentRole.Reviewer).isLeft)
 
   test("a metered model whose day cap is spent is exhausted until the next UTC midnight"):
     val spent = spending(BigDecimal("0.5"))
