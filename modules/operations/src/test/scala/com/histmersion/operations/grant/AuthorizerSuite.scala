@@ -1,12 +1,15 @@
-package com.histmersion.operations.grant
+package com.histmersion
+package operations.grant
 
-import com.histmersion.api.kernel.operation.Permission
-import com.histmersion.domain.kernel.entity.Id
-import com.histmersion.domain.kernel.grant.Granted
-import com.histmersion.domain.kernel.principal.{Principal, User}
-import com.histmersion.domain.kernel.problem.Outcome
-import java.time.Instant
+import api.kernel.operation.Permission
+import domain.kernel.entity.Id
+import domain.kernel.grant.Granted
+import domain.kernel.principal.{Principal, User}
+import domain.kernel.problem.Outcome
+
 import munit.FunSuite
+
+import java.time.Instant
 
 final class AuthorizerSuite extends FunSuite:
   private val owner = Principal.Person(Id.v7[User](Instant.EPOCH, Id.Random(high = 1L, low = 2L)))
