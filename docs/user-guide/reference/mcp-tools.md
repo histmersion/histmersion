@@ -336,6 +336,7 @@ agent definitions. Regenerate it with `bash tools/gen-reference-docs.sh`; `--che
 | <code>rename&#95;source</code> | <code>library.write</code> | <code>body&#42;</code>, <code>citekey&#42;</code> | Give a source a NEW citekey — to correct a misleading one (e.g. a year that is not the publication year: page2024&#95;history for a 1959 book → page1959&#95;history). One transaction: the findings are renumbered '&lt;new&gt;#&lt;n&gt;', every table that stores the citekey follows, and every &#91;&#91;old&#93;&#93; link (labels and anchors kept, short forms like &#91;&#91;beckman2025&#93;&#93; included) is rewritten in source notes/summaries. The old citekey stays an alias: every read, URL and &#91;&#91;old&#93;&#93; still resolves to the source. Refused when the new citekey is taken (by a source, or as an old citekey of another source) or is not link-shaped. Use it only to fix an identifier; to change metadata (year, title) use patch&#95;source. |
 | <code>research&#95;state</code> | <code>library.read</code> | <code>goal</code>, <code>kind</code>, <code>who</code> | The research state: every open acquisition and who acts next |
 | <code>retractions</code> | <code>library.read</code> |  | the local Retraction Watch mirror: its rows and its refresh |
+| <code>run&#95;status</code> | <code>research.read</code> | <code>body&#42;</code> | Read one durable run by id, compare runs by compare, or list newest runs using status, pipeline and goal. Checkpoints, usage, costs, warnings and ordered traces are included. |
 | <code>schema</code> | <code>library.read</code> |  | List the tables, columns and types that &#96;query&#96; can read (from the live information&#95;schema). Use to check column names before writing SQL — not for searching the corpus. |
 | <code>search</code> | <code>library.read</code> | <code>author</code>, <code>from</code>, <code>limit</code>, <code>maxLat</code>, <code>maxLon</code>, <code>minLat</code>, <code>minLon</code>, <code>offset</code>, <code>place</code>, <code>q</code>, <code>sort</code>, <code>status</code>, <code>tag</code>, <code>title</code>, <code>to</code>, <code>topic</code>, <code>verbose</code>, <code>yearFrom</code>, <code>yearTo</code> | Search the corpus. The SOURCE (paper/book) is the unit of every result: each hit lists the findings that made it match (claim, place, period) and why it matched, so you can judge relevance without opening it. Combine free text (&#96;q&#96;) with any filters: &#96;tag&#96; (ALL must be present), &#96;author&#96;/&#96;place&#96; (any of), &#96;topic&#96; (all), &#96;status&#96;, publication years (&#96;yearFrom&#96;/&#96;yearTo&#96;), deep-time overlap (&#96;from&#96;/&#96;to&#96;, signed years — BCE is negative, so 1200 BCE is -1200) and a lon/lat box. A source matches a period/box/place through its own metadata OR any of its findings. Use the &#96;facets&#96; tool FIRST to discover the tag/author/place/topic vocabulary instead of guessing terms; a filter with an unknown tag returns nothing. Page with &#96;limit&#96;/&#96;offset&#96;; &#96;sort&#96; is relevance&#124;cited&#124;period&#124;year&#124;oldest&#124;title. FTS note: an AND is evaluated within one chunk, so &#96;sea peoples pottery&#96; matches only when all three words appear in the same ~4 000-char section of one source. |
 | <code>server&#95;restart</code> | <code>settings.write</code> |  | restart a server that runs under its service, for the settings only a restart applies |
@@ -343,6 +344,7 @@ agent definitions. Regenerate it with `bash tools/gen-reference-docs.sh`; `--che
 | <code>set&#95;agent&#95;models</code> | <code>settings.write</code> | <code>body&#42;</code>, <code>role&#42;</code> | save a step role's model chain over config: models in order, each provider:model; the first usable one is used |
 | <code>settings</code> | <code>settings.read</code> | <code>prefix</code> | every setting with its default, its value in the file and its effective value |
 | <code>settings&#95;write</code> | <code>settings.write</code> | <code>body&#42;</code> | change settings in the settings file, keeping everything else written in it |
+| <code>start&#95;run</code> | <code>research.write</code> | <code>body&#42;</code> | Queue a registered server pipeline and return its durable run id immediately. Params is a JSON document as text. Unknown pipelines are refused. |
 | <code>update&#95;retractions</code> | <code>library.write</code> |  | start refreshing the local Retraction Watch mirror |
 | <code>vacuum</code> | <code>settings.write</code> | <code>body&#42;</code> | vacuum registered database tables in a background job |
 | <code>version</code> | <code>instance.read</code> |  | the server's name and version |
@@ -354,7 +356,15 @@ agent definitions. Regenerate it with `bash tools/gen-reference-docs.sh`; `--che
 | operation | reason |
 | --- | --- |
 | <code>acquire&#95;ingest</code> | a person's ingest, which may turn the legal-only chain off; an agent's is ingest&#95;doi |
+| <code>agent&#95;cancel</code> | master exposes the combined run&#95;status MCP tool |
+| <code>agent&#95;compare</code> | master exposes the combined run&#95;status MCP tool |
+| <code>agent&#95;pause</code> | master exposes the combined run&#95;status MCP tool |
 | <code>agent&#95;quota</code> | master exposes no MCP tool for it |
+| <code>agent&#95;quota&#95;claude</code> | a runtime report authenticated by a run token or a settings writer |
+| <code>agent&#95;resume</code> | master exposes the combined run&#95;status MCP tool |
+| <code>agent&#95;runs</code> | master exposes the combined run&#95;status MCP tool |
+| <code>agent&#95;show</code> | master exposes the combined run&#95;status MCP tool |
+| <code>agent&#95;status</code> | master exposes the combined run&#95;status MCP tool |
 | <code>agents&#95;generate</code> | it writes files on the server's disk; master exposes no MCP tool |
 | <code>article&#95;lint</code> | master's lint tool combines subjects; its article endpoints serve scripts and the CLI |
 | <code>article&#95;lint&#95;fix</code> | master's lint tool combines subjects; its article endpoints serve scripts and the CLI |
