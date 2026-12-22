@@ -3398,3 +3398,11 @@ unassessed source can be filled directly as current/foundational; other substant
 proposals. EnrichmentPatchSuite passes both pure cases. The initial result record name failed E-PREFIX;
 the record and factory now live in Enrichment's companion. The combined focused model selection passes
 13 cases. Stale-write retry and actual patch/close execution remain owner integration evidence.
+
+### 16.15 Enrichment write projections
+
+The enrichment surface renders its canonical patch through existing wire records, retaining explicit clear,
+merge and replacement operations. Discovery's existing reference renderer is shared with the workflow;
+the acquisition fulfilment projection names the item and resulting citekey. DocumentsSuite passes both
+round-trip cases through WritingControllers, including dated and located findings, references and clears.
+Library wire and surface compilation pass. These are projection checks, not workflow execution credit.
