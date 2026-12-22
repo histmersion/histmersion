@@ -3406,3 +3406,12 @@ merge and replacement operations. Discovery's existing reference renderer is sha
 the acquisition fulfilment projection names the item and resulting citekey. DocumentsSuite passes both
 round-trip cases through WritingControllers, including dated and located findings, references and clears.
 Library wire and surface compilation pass. These are projection checks, not workflow execution credit.
+
+### 16.16 Acquisition discovery and ranking rules
+
+AcquisitionSweep retains discovery order, deduplicates DOIs, bounds the offered metadata and counts works
+excluded for a missing DOI, retraction, corpus ownership, an existing acquisition item or the sweep limit.
+Its ranking check refuses unlisted DOIs, ignores repeated picks and salvages listed picks on the last
+round. Acquisition text retains the resolver URL, goal, bibliographic heading and trimmed rationale.
+AcquisitionSweepSuite passes all 3 cases, uncached. This is pure-rule evidence; registration, candidate
+publication, legal ingestion and original workflow replay credit remain outstanding.
