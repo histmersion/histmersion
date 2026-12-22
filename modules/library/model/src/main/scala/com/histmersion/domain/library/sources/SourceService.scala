@@ -1,6 +1,7 @@
 package com.histmersion
 package domain.library.sources
 
+import domain.catalogue.places.FindingPlaces
 import domain.kernel.creator.Creator
 import domain.kernel.database.{ReadTx, Transactor, WriteTx}
 import domain.kernel.entity.{Id, IdSource}
@@ -551,7 +552,8 @@ object SourceService:
   final class InMemory(
       state: SharedState[LibraryState],
       initial: Site,
-      referrers: Source.Referrer.Holding = Source.Referrer.Holding.none
+      referrers: Source.Referrer.Holding = Source.Referrer.Holding.none,
+      placement: Option[FindingPlaces.Holding] = None
   ) extends SourceService:
     private val restoredSite = AtomicReference(initial)
     private def site: Site = restoredSite.get()
@@ -785,7 +787,16 @@ object SourceService:
           claimed = patch.findings.fold(scanned)(asked =>
             refound(scanned, asked.applied(scanned.citekey, findingsOf(state.get(), scanned.citekey)), creator)
           )
-        yield rewired(claimed, patched.outgoing, creator)
+        yield
+          if patch.findings.isEmpty then
+            val findings = findingsOf(state.get(), claimed.citekey)
+            placement.foreach(
+              _.replaced(
+                findings.map(finding => FindingPlaces.Finding.Id.lift.carried(finding.id)),
+                findings.map(_.placement)
+              )
+            )
+          rewired(claimed, patched.outgoing, creator)
       }
 
     def edges(citekey: Citekey): Either[Problems, Edge.Wired] = {
@@ -892,6 +903,12 @@ object SourceService:
               .using(_.updated(rename.from, at))
             after -> (after.sources(to), promoted, retexts)
           }
+          placement.foreach(
+            _.replaced(
+              findingsOf(library, rename.from).map(finding => FindingPlaces.Finding.Id.lift.carried(finding.id)),
+              findingsOf(state.get(), to).map(_.placement)
+            )
+          )
           Rename.Done(
             source = renamed,
             from = rename.from,
@@ -924,6 +941,11 @@ object SourceService:
             library.edges.filter(edge => edge.to == key && edge.from != key).sortBy(edge => (edge.from, edge.kind))
           val counted = Vector(
             Deletion.Part.Findings -> library.findings.count(_.citekey == key),
+            Deletion.Part.FindingPlaces -> placement.fold(0)(
+              _.located(
+                findingsOf(library, key).map(finding => FindingPlaces.Finding.Id.lift.carried(finding.id))
+              ).size
+            ),
             Deletion.Part.EdgesOut -> library.edges.count(_.from == key),
             Deletion.Part.ParkedOut -> library.unresolved.count(_.from == key),
             Deletion.Part.EdgesIn -> citing.size,
@@ -1058,6 +1080,7 @@ object SourceService:
 
     private def removed(planned: Deletion, citing: Vector[Edge], creator: Creator, at: Source.Time): Deletion =
       val key = planned.source.citekey
+      val previous = findingsOf(state.get(), key).map(finding => FindingPlaces.Finding.Id.lift.carried(finding.id))
       val parked = citing.map(edge => Edge.Unresolved(edge.from, Edge.Name.of(key), edge.kind, creator))
       val _ = state.updateAndGet((now: LibraryState) =>
         referrers.removed(
@@ -1086,6 +1109,7 @@ object SourceService:
           key +: planned.aliases
         )
       )
+      placement.foreach(_.replaced(previous, Vector.empty))
       planned
 
     private def shortsOf(library: LibraryState, citekey: Citekey): Set[Citekey] =
@@ -1228,9 +1252,13 @@ object SourceService:
       library.findings.filter(_.citekey == citekey)
 
     private def refound(source: Source, replaced: Finding.Replaced, creator: Creator): Source =
-      val settled = site.settled(source.citekey, replaced, findingsOf(state.get(), source.citekey), creator)
+      val previous = findingsOf(state.get(), source.citekey)
+      val settled = site.settled(source.citekey, replaced, previous, creator)
       val _ = state.updateAndGet((library: LibraryState) =>
         library.modify(_.findings).using(_.filterNot(_.citekey == source.citekey) ++ settled)
+      )
+      placement.foreach(
+        _.replaced(previous.map(finding => FindingPlaces.Finding.Id.lift.carried(finding.id)), settled.map(_.placement))
       )
       source
 

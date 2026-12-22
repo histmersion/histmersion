@@ -186,7 +186,7 @@ object LibraryOracleServer:
     val library = settings
     val core = SourceService(
       transactor = database.transactor,
-      repository = PostgresSourceRepository(),
+      repository = PostgresSourceRepository(Some(PostgresGazetteerRepository() -> GazetteerService.ToleranceKm(10.0))),
       site = SourceService.Site(
         clock = clock,
         passages = library.limits,

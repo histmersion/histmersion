@@ -1,6 +1,8 @@
 package com.histmersion
 package domain.library.sources
 
+import domain.catalogue.gazetteer.GazetteerService
+import domain.catalogue.places.FindingPlaces
 import domain.kernel.creator.Creator
 import domain.kernel.database.{ReadTx, WriteTx}
 import domain.kernel.entity.Id
@@ -27,7 +29,9 @@ import util.nonempty.NonEmptyVector
 
 import com.augustnagro.magnum.sql
 
-final class PostgresSourceRepository extends Source.Repository:
+final class PostgresSourceRepository(
+    placement: Option[(FindingPlaces.Repository, GazetteerService.ToleranceKm)] = None
+) extends Source.Repository:
   def guarded(using ReadTx): Either[Problems, Maintenance.Rows] =
     sql"SELECT count(*) FROM sources".query[Maintenance.Rows].rows.map(_.headOption.getOrElse(Maintenance.Rows(0L)))
 
@@ -285,7 +289,9 @@ final class PostgresSourceRepository extends Source.Repository:
                    notes = ${source.notes}, source = ${source.provenance}, calibre_id = ${source.calibre},
                    sha256 = ${source.sha256}, updated_at = ${source.updated}
              WHERE citekey = ${source.citekey} AND updated_at = $stored""".update.written
-    ).left.map(_ => NonEmptyVector.one(Patch.Problem.Stale(source.citekey, stored)))
+    ).left
+      .map(_ => NonEmptyVector.one(Patch.Problem.Stale(source.citekey, stored)))
+      .flatMap(written => placed(written.citekey).map(_ => written))
 
   def license(citekey: Citekey, licence: Source.Licence, at: Source.Time, stored: Source.Time)(using
       WriteTx
@@ -327,7 +333,12 @@ final class PostgresSourceRepository extends Source.Repository:
               period_name = EXCLUDED.period_name, tags = EXCLUDED.tags, confidence = EXCLUDED.confidence,
               significance = EXCLUDED.significance, updated_at = EXCLUDED.updated_at""".update.written
     }
-    Right(())
+    placed(citekey)
+
+  private def placed(citekey: Citekey)(using WriteTx): Either[Problems, Unit] =
+    placement.fold[Either[Problems, Unit]](Right(())) { (places, tolerance) =>
+      find(citekey).flatMap(source => places.materialiseSources(source.toVector.map(_.uid), tolerance))
+    }
 
   def collision(citekey: Citekey)(using ReadTx): Either[Problems, Option[Finding.Id]] =
     val prefix = Finding.Id.prefix(citekey)

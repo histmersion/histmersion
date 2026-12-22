@@ -44,6 +44,7 @@ import domain.catalogue.places.PictureEquivalentsService
 import domain.catalogue.places.PlaceScopeService
 import domain.catalogue.places.{
   CatalogueState,
+  FindingPlaces,
   PictureCatalogueService,
   PictureCategoryService,
   Place,
@@ -374,7 +375,8 @@ final case class TestComposition(
             AttestationSourceReferrer.Held(Attestation.SourceReferences.InMemory(catalogue)),
             EventSourceReferrer.Held(Event.SourceReferences.InMemory(catalogue))
           )
-        )
+        ),
+        placement = Some(FindingPlaces.InMemory(catalogue, GeometryCodec(), GazetteerService.ToleranceKm(10.0)))
       )
     )
     serving(

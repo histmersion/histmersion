@@ -495,7 +495,11 @@ object Serving:
         val log = ServerLog(logService, logWriter, inbox, tracing, recording, clock)
         def sourcesOf(origin: Id[Origin], articles: ArticleService): SourceService = SourceService(
           transactor = transactor,
-          repository = PostgresSourceRepository(),
+          repository = PostgresSourceRepository(
+            Some(
+              PostgresGazetteerRepository() -> GazetteerService.ToleranceKm.lift.carried(placesConf.pointToleranceKm)
+            )
+          ),
           site = SourceService.Site(
             clock = clock,
             passages = library.limits,
