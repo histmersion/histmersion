@@ -69,7 +69,19 @@ final class RunStepsSuite extends FunSuite:
     def steps: RunSteps =
       stepsUsing(journal)
     def stepsUsing(history: StepJournal): RunSteps =
-      RunSteps(run, lease, runs, history, leases, clock, memory.cell(Checkpoint.Seq.first), errors = errors)
+      stepsOn(lease, Engine.Control(), history)
+    def stepsOn(holder: Lease, control: Engine.Control, history: StepJournal): RunSteps =
+      RunSteps(
+        run,
+        holder,
+        runs,
+        history,
+        leases,
+        clock,
+        memory.cell(Checkpoint.Seq.first),
+        errors = errors,
+        control = control
+      )
     def attempts: Vector[StepAttempt] = value(journal.attempts(run.row.id))
 
   private def details: RunSteps.Details = RunSteps.Details(
@@ -81,6 +93,171 @@ final class RunStepsSuite extends FunSuite:
     turns = None,
     trace = Vector.empty
   )
+
+  private def sumFold(choose: Int -> RunSteps.Fold.Decision): RunSteps.Fold[Int, Int, Int] =
+    new RunSteps.Fold[Int, Int, Int]:
+      def inputs: Vector[Int] = Vector(1, 2, 3)
+      def initial: Int = 0
+      def state: RunSteps.Codec[Int] = codec
+      def result: RunSteps.Codec[Int] = codec
+      def decision(value: Int): RunSteps.Fold.Decision = choose(value)
+      def finish(value: Int): Int = value
+
+  Vector(RunJobs.Dry.No, RunJobs.Dry.Yes).foreach { dry =>
+    val label = if dry == RunJobs.Dry.Yes then "dry" else "applied"
+    test(s"a $label fetched fold resumes its cursor under a replacement holder and publishes one checkpoint"):
+      val fixture = Fixture(dry)
+      val owned = fixture.memory.cell(Vector.empty[Int])
+      val reads = fixture.memory.cell(Vector.empty[Int])
+      val control = Engine.Control()
+      val fold = sumFold(_ => RunSteps.Fold.Decision.More)
+      val interrupted = fixture
+        .stepsOn(fixture.lease, control, fixture.journal)
+        .folded(Checkpoint.Name("ingest"), fold)(input =>
+          reads.set(reads.get() :+ input)
+          if input == 2 then control.request(RunSteps.Halt.Pause(NonEmptyVector.one(Engine.Refused.Requested)), None)
+          Right(input)
+        ) { (before, input, read, writes) =>
+          writes
+            .write(Text.output(input)) {
+              owned.set(owned.get() :+ read)
+              Right(())
+            }(())
+            .map(_ => before + read)
+        }
+      assert(interrupted.isLeft)
+      assertEquals(reads.get(), Vector(1, 2))
+      assertEquals(owned.get(), if dry == RunJobs.Dry.Yes then Vector.empty else Vector(1))
+      val saved = value(fixture.runs.found(fixture.run.row.id)).row.observed.continuation.getOrElse(fail("cursor"))
+      assertEquals(saved.output, RunJobs.Document("1"))
+      assertEquals(saved.offset, RunJobs.Continuation.Offset(1))
+      assertEquals(saved.writes, if dry == RunJobs.Dry.Yes then Vector(RunJobs.Document("1")) else Vector.empty)
+      assertEquals(fixture.attempts, Vector.empty)
+      val next = value(fixture.leases.takeOver(Lease.Name.agents, Lease.Owner("fold:2"), Lease.Ttl(300L)))
+      val _ = value(fixture.runs.reconcile(next))
+      val _ = value(fixture.runs.transition(next, fixture.run.row.id, expected = RunState.Paused, to = RunState.Queued))
+      val _ =
+        value(fixture.runs.transition(next, fixture.run.row.id, expected = RunState.Queued, to = RunState.Running))
+      def resumed: Either[RunSteps.Halt, Int] = fixture
+        .stepsOn(next, Engine.Control(), fixture.journal)
+        .folded(Checkpoint.Name("ingest"), fold)(input =>
+          reads.set(reads.get() :+ input)
+          Right(input)
+        ) { (before, input, read, writes) =>
+          writes
+            .write(Text.output(input)) {
+              owned.set(owned.get() :+ read)
+              Right(())
+            }(())
+            .map(_ => before + read)
+        }
+      assertEquals(resumed, Right(6))
+      assertEquals(resumed, Right(6))
+      assertEquals(reads.get(), Vector(1, 2, 2, 3))
+      assertEquals(owned.get(), if dry == RunJobs.Dry.Yes then Vector.empty else Vector(1, 2, 3))
+      assertEquals(value(fixture.runs.found(fixture.run.row.id)).row.observed.continuation, None)
+      assertEquals(fixture.attempts.map(_.checkpoint.name), Vector(Checkpoint.Name("ingest")))
+      assertEquals(fixture.attempts.map(_.checkpoint.output), Vector(Checkpoint.Output("6")))
+      assertEquals(
+        fixture.attempts.flatMap(_.wouldWrite),
+        if dry == RunJobs.Dry.Yes then Vector(Checkpoint.Output("[1,2,3]")) else Vector.empty
+      )
+  }
+
+  test("a fetched fold stops before another read once its accepted successes fill the allowance"):
+    val fixture = Fixture(RunJobs.Dry.No)
+    val reads = fixture.memory.cell(Vector.empty[Int])
+    val fold = sumFold(value => if value >= 3 then RunSteps.Fold.Decision.Done else RunSteps.Fold.Decision.More)
+    val result = fixture.steps.folded(Checkpoint.Name("ingest"), fold)(input =>
+      reads.set(reads.get() :+ input)
+      Right(input)
+    )((before, _, read, _) => Right(before + read))
+    assertEquals(result, Right(3))
+    assertEquals(reads.get(), Vector(1, 2))
+    assertEquals(value(fixture.runs.found(fixture.run.row.id)).row.observed.continuation, None)
+
+  test("a fetched fold remains bounded even if its publication callback leaves the aggregate unchanged"):
+    val fixture = Fixture(RunJobs.Dry.No)
+    val reads = fixture.memory.cell(Vector.empty[Int])
+    val result = fixture.steps.folded(Checkpoint.Name("ingest"), sumFold(_ => RunSteps.Fold.Decision.More))(input =>
+      reads.set(reads.get() :+ input)
+      Right(input)
+    )((before, _, _, _) => Right(before))
+    assertEquals(result, Right(0))
+    assertEquals(reads.get(), Vector(1, 2, 3))
+
+  test("a failed fold publication rolls back its owner write and resumes after the prior committed item"):
+    val fixture = Fixture(RunJobs.Dry.No)
+    val owned = fixture.memory.cell(Vector.empty[Int])
+    val reads = fixture.memory.cell(Vector.empty[Int])
+    val failure: Problems = NonEmptyVector.one(Engine.Refused.Interrupted)
+    val fold = sumFold(_ => RunSteps.Fold.Decision.More)
+    val failed = fixture.steps.folded(Checkpoint.Name("ingest"), fold)(input =>
+      reads.set(reads.get() :+ input)
+      Right(input)
+    ) { (before, _, read, _) =>
+      owned.set(owned.get() :+ read)
+      if read == 2 then Left(failure) else Right(before + read)
+    }
+    assertEquals(failed, Left(RunSteps.Halt.Fail(failure)))
+    assertEquals(reads.get(), Vector(1, 2))
+    assertEquals(owned.get(), Vector(1))
+    assertEquals(
+      value(fixture.runs.found(fixture.run.row.id)).row.observed.continuation.map(_.offset),
+      Some(RunJobs.Continuation.Offset(1))
+    )
+    val resumed = fixture.steps.folded(Checkpoint.Name("ingest"), fold)(input =>
+      reads.set(reads.get() :+ input)
+      Right(input)
+    ) { (before, _, read, _) =>
+      owned.set(owned.get() :+ read)
+      Right(before + read)
+    }
+    assertEquals(resumed, Right(6))
+    assertEquals(owned.get(), Vector(1, 2, 3))
+    assertEquals(reads.get(), Vector(1, 2, 2, 3))
+    assertEquals(fixture.attempts.map(_.checkpoint.state), Vector(StepState.Failed, StepState.Done))
+
+  test("malformed fold state, a different step or an offset past its inputs refuses before fetching"):
+    val original = RunJobs.Continuation(
+      RunJobs.Continuation.Seq(1),
+      RunJobs.Continuation.Name("ingest"),
+      RunJobs.Document("1"),
+      Vector.empty,
+      RunJobs.Continuation.Offset(1)
+    )
+    Vector(
+      original.modify(_.output).setTo(RunJobs.Document("\"invalid\"")),
+      original.modify(_.name).setTo(RunJobs.Continuation.Name("other")),
+      original.modify(_.offset).setTo(RunJobs.Continuation.Offset(4))
+    ).foreach { frame =>
+      val fixture = Fixture(RunJobs.Dry.No)
+      val _ =
+        value(fixture.runs.observed(fixture.lease, fixture.run.row.id)(_.modify(_.continuation).setTo(Some(frame))))
+      val calls = AtomicInteger(0)
+      val result = fixture.steps.folded(Checkpoint.Name("ingest"), sumFold(_ => RunSteps.Fold.Decision.More))(input =>
+        val _ = calls.incrementAndGet()
+        Right(input)
+      )((before, _, read, _) => Right(before + read))
+      assert(result.isLeft)
+      assertEquals(calls.get(), 0)
+      assertEquals(value(fixture.runs.found(fixture.run.row.id)).row.observed.continuation, Some(frame))
+      assertEquals(fixture.attempts, Vector.empty)
+    }
+
+  test("losing the lease after a fold fetch publishes no owner value or progress"):
+    val fixture = Fixture(RunJobs.Dry.No)
+    val owned = fixture.memory.cell(0)
+    val result = fixture.steps.folded(Checkpoint.Name("ingest"), sumFold(_ => RunSteps.Fold.Decision.More))(input =>
+      fixture.leases.takeOver(Lease.Name.agents, Lease.Owner("fold:lost"), Lease.Ttl(300L)).map(_ => input)
+    ) { (before, _, read, _) =>
+      owned.set(read)
+      Right(before + read)
+    }
+    assert(result.isLeft)
+    assertEquals(owned.get(), 0)
+    assertEquals(value(fixture.runs.found(fixture.run.row.id)).row.observed.continuation, None)
+    assertEquals(fixture.attempts, Vector.empty)
 
   test("accepted warnings commit with the model checkpoint and survive replay without changing its shape"):
     val fixture = Fixture(RunJobs.Dry.No)

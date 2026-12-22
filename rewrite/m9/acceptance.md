@@ -3513,3 +3513,25 @@ with the unchanged warning policy. The affected model/infra projects and the fre
 
 This establishes storage for the bounded fetched fold. The fold and acquisition ingestion are still
 unimplemented, so it adds no acquisition workflow replay credit.
+
+### 16.22 Bounded fetched folds with one public checkpoint
+
+RunSteps.folded reads each input outside the publication transaction, then commits the owner mutation
+and its continuation together. It consumes a fixed input list and respects the fold's stop decision,
+so a full allowance prevents another read and a callback that leaves its aggregate unchanged still
+terminates. A replacement holder restores the saved offset/state before reading the next input. Dry
+write projections persist across the cursor and become one flat would-write array on the final code
+checkpoint. Clearing the cursor and recording that checkpoint share a transaction; a refused checkpoint
+leaves the completed cursor available without repeating reads. Incompatible state, step identity or
+offset refuses before fetching. The protocol admits one active fetched continuation per run.
+
+RunStepsSuite passes all 25 cases, uncached. Its seven new cases cover applied/dry replacement-holder
+resume, replay, stop-before-read, bounded traversal, owner rollback, malformed cursor and lost lease.
+InMemoryStepSuite and PostgresStepSuite each pass all 62 cases, including four added actual-store cases
+for applied/dry resume, publication rollback and final-checkpoint refusal. The combined step regression
+is 124 passed, with no failures or skips. Automation model/surface and the fresh server compile pass.
+The first compile's capture mismatch came from carrying an unused vector through validation; validation
+now keeps only its bound check. No capture checking or enforcement was weakened.
+
+This establishes the loop needed by acquisition-sweep, not legal-ingest owner execution or original
+acquisition workflow replay credit.

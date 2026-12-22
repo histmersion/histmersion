@@ -58,6 +58,11 @@ object RunWording:
       entry(Problem.Case("Reordered"), s"checkpoint ${seq.shown} is '${recorded.shown}', not '${asked.shown}'")
     case RunSteps.Refused.CheckpointUnread(seq, name, why) =>
       entry(Problem.Case("CheckpointUnread"), s"checkpoint ${seq.shown} '${name.shown}' cannot be read: ${why.shown}")
+    case RunSteps.Refused.ContinuationInvalid(seq, name) =>
+      entry(
+        Problem.Case("ContinuationInvalid"),
+        s"saved progress for step ${seq.shown} '${name.shown}' cannot be resumed"
+      )
     case RunSteps.Refused.Invalid(name, why) =>
       entry(Problem.Case("Invalid"), s"step '${name.shown}' exhausted its validation retries: ${why.shown}")
 
