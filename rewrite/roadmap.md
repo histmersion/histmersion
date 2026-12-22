@@ -43,10 +43,12 @@ The cut-over bar is **functional parity**, not identical answers:
 - **research in flight continues**: goals, managers, work lists, reviews, acquisitions and scheduled runs resume on
   the new version from the state the old one left.
 
-The web page is the one place where the look matters: it should **look like the current app**, with the changes
-the owner already asked for, while the API behind it is free to improve. M10's acceptance is a visual comparison of
-the same views at phone, tablet and wide widths (screenshots of master and next side by side, reviewed, plus a
-perceptual diff where it helps), not equality of requests or of the accessibility tree.
+The web page carries over **the results of the current app's UX work** — its layout, navigation, windows and panels,
+map and timeline interactions, phone and tablet patterns, and the interactive budgets — with the changes the owner
+already asked for. It is a starting point the owner will keep improving after the rewrite, so there is no
+pixel-level or request-level parity: no screenshot comparison and no replay of master's page traffic in CI. M10's
+acceptance is that each UX element of the current app exists, proven by the web laws, the browser tests of
+behaviour and the budgets; the API behind the page is free to improve.
 
 Outputs (drafts, model answers, rankings) need not be identical. The MCP tools, CLI commands and REST shapes are
 means to these ends and carry no commitment. Wherever an acceptance cell below says "equivalence", "oracle" or
