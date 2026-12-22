@@ -2550,3 +2550,31 @@ automation-surface RunModels and its suite; server RunReadContract, RunRetryCont
 the three run reference pages, ADRs 0083/0098 and index, and this ledger. Remaining acceptance evidence is the
 cache-off lifecycle proof/final regression, restored-density admission/progress measurements and native execution
 on this head. Whole S9-owned pipeline captures remain outside these projection claims.
+
+### 14.42 S7 command-line run diagnostic (branch `m9-s7b`, 2026-12-22)
+
+The initial §14.39 harness supplied its answer directly and did not exercise a command-line runtime. The server
+self-check now admits and resumes through RunControllers, calls production RunModels with its scoped token,
+and reaches the real Claude-code plugin through discovery, registration, command grants, PluginModelClients,
+PluginStepClient and the streamed launcher. A temporary executable consumes the prompt and emits a fixed stream;
+the durable attempt must retain its reported model and observed input usage. The completed checkpoint replays
+after resume, and the following dry code write remains unapplied. No installed AI runtime, credential, provider
+request, database or production placeholder program is used. HTTP is refused; temporary files and homes stay
+within their owned scope. The diagnostic reads its bounds and token grace from bundled settings.
+
+The broader CLI runtime regression exposed an obsolete inline-retention assertion at
+CliRuntimesSuite's `assert(!place.files.exists(old) && place.files.exists(recent))`. Its contract now checks that
+the answer returns while the old transcript still exists and no vacuum ran, then explicitly drives the separate
+CodexHome tick and checks deletion and vacuuming. A callback accepts the borrowed home without returning it.
+Initial compiles corrected named bounds, configuration rendering and capability ownership at those boundaries;
+no checker setting or rule changed. ADR 0097 records the completed diagnostic path.
+
+Local uncached checks: NativeRunCheckSuite 1, CliRuntimesSuite 5, RunCatalogueSuite 6, RunWholeSuite 2 and
+architecture 26 across 13 suites: all 40 cases passed. The import audit passes over all 147 Scala files changed
+since the codec reduction. The aggregate test compilation and all 198 enforcement canaries also passed before
+the final controller addition; aggregate compilation is repeated with the final checks below.
+
+Files for this coherent commit: server RunCheckClients, Serving, NativeRunCheckSuite and CliRuntimesSuite;
+ADR 0097 and this ledger. The existing native-hello CI command invokes this entry point. Its JVM regression and
+the final aggregate checks are recorded below; native execution on this head still requires CI. No local native
+build ran, no push was made, and no workflow or native metadata was edited.
