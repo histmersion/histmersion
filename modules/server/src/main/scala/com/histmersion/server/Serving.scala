@@ -906,6 +906,7 @@ object Serving:
                     runSupervision <- Composition.runSupervision(graph)
                     runWatchdog <- Composition.runWatchdog(graph)
                     runReading <- Composition.runReading(graph)
+                    currencySettings <- Composition.currencySettings(graph)
                     runDocuments <- Composition.runDocuments(graph)
                     modelSpending = ModelSpending(
                       spendingSettings,
@@ -965,7 +966,15 @@ object Serving:
                       agentGeneration,
                       toolResultCaps,
                       codexRetention,
-                      (modelSpending, modelAdmissions, runSupervision, runWatchdog, runReading, runDocuments)
+                      (
+                        modelSpending,
+                        modelAdmissions,
+                        runSupervision,
+                        runWatchdog,
+                        runReading,
+                        currencySettings,
+                        runDocuments
+                      )
                     ),
                     (storageLimits, storageBudgets),
                     plugins,
@@ -1009,7 +1018,15 @@ object Serving:
                             agentGeneration,
                             toolResultCaps,
                             codexRetention,
-                            (modelSpending, modelAdmissions, runSupervision, runWatchdog, runReading, runDocuments)
+                            (
+                              modelSpending,
+                              modelAdmissions,
+                              runSupervision,
+                              runWatchdog,
+                              runReading,
+                              currencySettings,
+                              runDocuments
+                            )
                           ),
                           (storageLimits, storageBudgets),
                           plugins,
@@ -1776,6 +1793,7 @@ object Serving:
                               runGraph = Some(graph),
                               runWatchdog = Some(runWatchdog),
                               runReading = Some(runReading),
+                              currencySettings = Some(currencySettings),
                               modelRuntimes = pluginHost.runtimes.map(bounds =>
                                 PluginModelClients.Runtimes(
                                   launcher = processes,

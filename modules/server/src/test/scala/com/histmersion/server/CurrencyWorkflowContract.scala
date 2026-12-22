@@ -1,0 +1,442 @@
+package com.histmersion
+package server
+
+import domain.automation.agents.{
+  AgentDefinition,
+  Checkpoint,
+  Lease,
+  RunApprovals,
+  RunProgram,
+  RunService,
+  RunState,
+  RunSteps,
+  StepState,
+  ToolName
+}
+import domain.automation.approvals.{ApprovalService, DecisionPolicy, StoredProposals}
+import domain.automation.goals.{GoalPlanService, GoalRecordService, GoalService, StoredGoal}
+import domain.automation.models.{ModelRef, ToolLoop}
+import domain.automation.subjects.{AgentRun, Goal, OpenWork, Subject}
+import domain.automation.worklists.{QueueItem, QueueService}
+import domain.kernel.creator.Creator
+import domain.kernel.grant.{Granted, Permission}
+import domain.kernel.principal.Principal
+import domain.kernel.problem.Problems
+import domain.kernel.time.Year
+import domain.library.Citekey
+import domain.library.acquisition.{
+  Assessment,
+  AssessmentService,
+  Deposited,
+  Discovery,
+  Followup,
+  Retraction,
+  Scholarly,
+  Sweeping,
+  Wikirefs,
+  Work,
+  Worklist,
+  WorklistService
+}
+import domain.library.sources.{Source, SourceService}
+import domain.library.workflows.{CurrencyCheck, CurrencyServices, CurrencyUpstream, GoalPlanWorks, WorkflowStorage}
+import kernel.Newtype
+import kernel.boundary.text.Show.shown
+import operations.grant.{Authorizer, Grant}
+import util.database.{Savepoints, SharedState, SharedTransactor}
+import util.jobs.RunJobs
+import util.runtime.Live
+
+import hearth.kindlings.optics.syntax.*
+import io.github.iltotore.iron.constraint.any.Pure
+import munit.FunSuite
+
+import java.time.Duration
+
+abstract class CurrencyWorkflowContract extends FunSuite:
+  import CurrencyWorkflowContract.*
+
+  protected def withWorld[A](use: World => A): A
+  private given Creator = Creator.unrecorded
+  private inline given Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
+  private def value[A](answer: Either[Problems, A]): A = answer.fold(problems => fail(problems.toString), identity)
+
+  private def seed(world: World): Unit =
+    Vector(old -> oldDoi, reply -> replyDoi).foreach { (key, doi) =>
+      val _ = value(
+        world.sources.put(
+          key,
+          ApprovalEffectsContract.source.modify(_.doi).setTo(Some(Source.Doi.lift.carried(doi))),
+          Creator.unrecorded
+        )
+      )
+    }
+    val _ = value(
+      world.records.put(
+        goal,
+        GoalRecordService.Put(
+          Goal.Title("A synthetic claim"),
+          Goal.Status.Planned,
+          None,
+          Vector.empty,
+          Vector.empty,
+          start = None,
+          end = None,
+          parent = None
+        )
+      )
+    )
+    val _ = value(world.records.link(goal, Goal.Link.Kind.Source, Subject.lift.carried(old), None))
+
+  private def started(world: World, dry: RunJobs.Dry): (Lease, RunService.Record) =
+    val lease = value(world.storage.leases.takeOver(Lease.Name.agents, Lease.Owner("currency:1"), Lease.Ttl(300L)))
+    val queued = value(
+      world.storage.runs.start(
+        lease,
+        RunService.Request(
+          pipeline = RunJobs.Pipeline("currency-check"),
+          target = RunJobs.Target.lift.carried(goal),
+          params = RunJobs.Document("{}"),
+          dry = dry,
+          starter = Some(Principal.Local)
+        )
+      )
+    )
+    lease -> value(
+      world.storage.runs.transition(lease, queued.row.id, expected = RunState.Queued, to = RunState.Running)
+    )
+
+  private def execute(world: World, program: CurrencyCheck, lease: Lease, run: RunService.Record): Unit =
+    val steps = RunSteps(
+      run,
+      lease,
+      world.storage.runs,
+      world.storage.journal,
+      world.storage.leases,
+      world.clock,
+      SharedState(Checkpoint.Seq.first),
+      RunErrors(ServerAnswers(), RunServiceContract.ids(world.clock))
+    )
+    assertEquals(program.run(run, steps, noModels), Right(()))
+
+  test("currency writes actual owner rows once and replays four checkpoints without upstream or model calls"):
+    withWorld { world =>
+      seed(world)
+      val upstream = Scripted()
+      val program = contributed(world, upstream)
+      val (lease, run) = started(world, RunJobs.Dry.No)
+      execute(world, program, lease, run)
+      assertEquals(value(world.sources.get(old)).status, Source.Status.Retracted)
+      assertEquals(value(world.assessments.recorded(old)).map(_.record.verdict), Some(Assessment.Verdict.Retracted))
+      val items = value(world.worklist.list(Worklist.Scope.All))
+      assertEquals(items.size, 1)
+      assertEquals(items.headOption.map(_.creator), Some(CurrencyCheck.creator))
+      assertEquals(value(world.approvals.snapshot).size, 1)
+      assert(value(world.approvals.snapshot).forall(_.creator == CurrencyCheck.creator))
+      assertEquals(value(world.queues.listed(QueueItem.List.Log)).size, 1)
+      val storedGoal = value(world.goals.snapshot).goals.find(_.goal.slug == goal).getOrElse(fail("goal"))
+      assertEquals(storedGoal.links.count(_.kind == Goal.Link.Kind.QueueItem), 1)
+      val before = upstream.calls.get()
+      assertEquals(before, Vector("updates", "work", "work", "citing"))
+      val attempts = value(world.storage.journal.attempts(run.row.id))
+      assertEquals(
+        attempts.map(_.checkpoint.name),
+        Vector(
+          Checkpoint.Name("load"),
+          Checkpoint.Name("assess"),
+          Checkpoint.Name("followups"),
+          Checkpoint.Name("close")
+        )
+      )
+      execute(world, program, lease, run)
+      assertEquals(upstream.calls.get(), before)
+      assertEquals(value(world.storage.journal.attempts(run.row.id)), attempts)
+      assertEquals(value(world.worklist.list(Worklist.Scope.All)), items)
+      assertEquals(value(world.queues.listed(QueueItem.List.Log)).size, 1)
+      assertEquals(value(world.storage.runs.found(run.row.id)).row.observed.warnings.size, 2)
+    }
+
+  test("dry currency reports retraction and would-write payloads while every owner remains unchanged"):
+    withWorld { world =>
+      seed(world)
+      val program = contributed(world, Scripted())
+      val (lease, run) = started(world, RunJobs.Dry.Yes)
+      execute(world, program, lease, run)
+      assertEquals(value(world.sources.get(old)).status, Source.Status.Unassessed)
+      assertEquals(value(world.assessments.recorded(old)), None)
+      assertEquals(value(world.worklist.list(Worklist.Scope.All)), Vector.empty)
+      assertEquals(value(world.approvals.snapshot), Vector.empty)
+      assertEquals(value(world.queues.listed(QueueItem.List.Log)), Vector.empty)
+      assertEquals(value(world.goals.snapshot).goals.flatMap(_.links).count(_.kind == Goal.Link.Kind.QueueItem), 0)
+      val attempts = value(world.storage.journal.attempts(run.row.id))
+      assertEquals(attempts.count(_.wouldWrite.nonEmpty), 3)
+      assertEquals(value(world.storage.runs.found(run.row.id)).row.observed.warnings.size, 1)
+      assert(
+        value(world.storage.runs.found(run.row.id)).row.observed.progress
+          .exists(_.shown.contains("1 edge(s) proposed, 1 paper(s) queued"))
+      )
+    }
+
+  private def plans(world: World): GoalPlanService =
+    val authorizer = Authorizer(new Authorizer.Policy:
+      def permits(principal: Principal): Set[Grant.Name] =
+        if principal == Principal.Local then Grant.all.map(_.name).toSet else Set.empty)
+    GoalPlanService(
+      world.transaction,
+      world.goals,
+      world.records,
+      GoalPlanWorks(world.sources, world.worklist, world.records, authorizer),
+      world.clock
+    )
+
+  private def plan: OpenWork.Plan = OpenWork.Plan(
+    goal = Subject.lift.carried(goal),
+    rationale = OpenWork.Text("Check the claim"),
+    subGoals =
+      Vector(OpenWork.SubGoal(Subject("zq-part"), OpenWork.Text("A bounded part"), None, Vector(OpenWork.Text("tag")))),
+    queries = Vector(OpenWork.Text("synthetic claim"), OpenWork.Text("synthetic claim")),
+    works = Vector(replyDoi, outsideDoi).map(doi =>
+      OpenWork.Work(
+        doi = Subject.lift.carried(doi),
+        title = Some(OpenWork.Text("A later reply")),
+        year = Some(OpenWork.Number(2020)),
+        authors = Vector(OpenWork.Text("A. Example")),
+        citekey = Some(Subject.lift.carried(old)),
+        inCorpus = OpenWork.Flag(literal = true),
+        isOa = OpenWork.Flag(literal = false),
+        why = OpenWork.Text("Check this evidence")
+      )
+    ),
+    dropped = Vector.empty
+  )
+
+  test("approved goal plans recheck current corpus holdings, claim acquisition items and preserve aliases"):
+    withWorld { world =>
+      seed(world)
+      val _ = value(
+        world.records.put(
+          Goal.Slug("zq-part"),
+          GoalRecordService.Put(
+            Goal.Title("Keep this goal"),
+            Goal.Status.Planned,
+            None,
+            Vector.empty,
+            Vector.empty,
+            start = None,
+            end = None,
+            parent = None
+          )
+        )
+      )
+      val _ = value(world.records.rename(Goal.Slug("zq-part"), to = Goal.Slug("zq-renamed")))
+      val service = plans(world)
+      val approved = RunApprovals.Decided(RunApprovals.Approved.yes, None, None)
+      val run = Text.run(started(world, RunJobs.Dry.No)._2)
+      val applied = value(service(run, plan, approved)(using Granted.ResearchWrite(Principal.Local), summon[Creator]))
+      assertEquals(applied.created, GoalPlanService.Count(0))
+      assertEquals(applied.linked, GoalPlanService.Count(1))
+      assertEquals(applied.queued, GoalPlanService.Count(1))
+      assertEquals(applied.skipped, Vector(Goal.Slug("zq-part")))
+      val stored = value(world.goals.snapshot)
+      val parent = stored.goals.find(_.goal.slug == goal).getOrElse(fail("parent"))
+      assertEquals(parent.plan, Some(plan))
+      assertEquals(parent.links.count(_.kind == Goal.Link.Kind.Query), 1)
+      assert(parent.links.exists(link => link.kind == Goal.Link.Kind.Source && link.ref == Subject.lift.carried(reply)))
+      assertEquals(value(world.worklist.list(Worklist.Scope.All)).size, 1)
+      val _ = value(service(run, plan, approved)(using Granted.ResearchWrite(Principal.Local), summon[Creator]))
+      assertEquals(value(world.worklist.list(Worklist.Scope.All)).size, 1)
+      assertEquals(
+        value(world.goals.snapshot).goals.find(_.goal.slug == Goal.Slug("zq-renamed")).map(_.goal.title),
+        Some(Goal.Title("Keep this goal"))
+      )
+    }
+
+  test("rejection and a failed goal-plan owner operation publish no partial goals, links or acquisition rows"):
+    withWorld { world =>
+      seed(world)
+      val service = plans(world)
+      val before = value(world.goals.snapshot)
+      val run = Text.run(started(world, RunJobs.Dry.No)._2)
+      val rejected = RunApprovals.Decided(RunApprovals.Approved.no, None, None)
+      assertEquals(
+        service(run, plan, rejected)(using Granted.ResearchWrite(Principal.Local), summon[Creator]),
+        Right(GoalPlanService.Applied.empty)
+      )
+      assertEquals(value(world.goals.snapshot), before)
+      val broken = plan
+        .modify(_.works)
+        .using(works => works :+ works.headOption.getOrElse(fail("work")).modify(_.doi).setTo(Subject("invalid")))
+      val approved = RunApprovals.Decided(RunApprovals.Approved.yes, None, None)
+      assert(service(run, broken, approved)(using Granted.ResearchWrite(Principal.Local), summon[Creator]).isLeft)
+      assertEquals(value(world.goals.snapshot), before)
+      assertEquals(value(world.worklist.list(Worklist.Scope.All)), Vector.empty)
+      val rolled: Either[Problems, Unit] = world.transaction.atomically {
+        service(run, plan, approved)(using Granted.ResearchWrite(Principal.Local), summon[Creator]).flatMap(_ =>
+          Left(Worklist.missing(Worklist.Id(999)))
+        )
+      }
+      assert(rolled.isLeft)
+      assertEquals(value(world.goals.snapshot), before)
+      assertEquals(value(world.worklist.list(Worklist.Scope.All)), Vector.empty)
+    }
+
+  test("approved sub-goals inherit their parent period and regions and a repeated plan leaves them intact"):
+    withWorld { world =>
+      seed(world)
+      val _ = value(
+        world.records.put(
+          goal,
+          GoalRecordService.Put(
+            Goal.Title("Parent"),
+            Goal.Status.Planned,
+            None,
+            Vector.empty,
+            Vector(StoredGoal.Region("Synthetic region")),
+            start = Some(Year(-500L)),
+            end = Some(Year(-400L)),
+            parent = None
+          )
+        )
+      )
+      val service = plans(world)
+      val run = Text.run(started(world, RunJobs.Dry.No)._2)
+      val approved = RunApprovals.Decided(RunApprovals.Approved.yes, None, None)
+      val applied = value(service(run, plan, approved)(using Granted.ResearchWrite(Principal.Local), summon[Creator]))
+      assertEquals(applied.created, GoalPlanService.Count(1))
+      val state = value(world.goals.snapshot)
+      val parent = state.goals.find(_.goal.slug == goal).getOrElse(fail("parent"))
+      val child = state.goals.find(_.goal.slug == Goal.Slug("zq-part")).getOrElse(fail("child"))
+      assertEquals(child.parentUid, Some(parent.mark.uid))
+      assertEquals(child.period, parent.period)
+      assertEquals(child.regions, parent.regions)
+      val again = value(service(run, plan, approved)(using Granted.ResearchWrite(Principal.Local), summon[Creator]))
+      assertEquals(again.created, GoalPlanService.Count(0))
+      assertEquals(value(world.goals.snapshot).goals.find(_.goal.slug == Goal.Slug("zq-part")), Some(child))
+    }
+
+object CurrencyWorkflowContract:
+  private object Text extends Newtype[String, Pure]:
+    def run(record: RunService.Record): AgentRun.Id = AgentRun.Id.lift.carried(carry(record.row.id.shown))
+  def old: Citekey = Citekey("zqold2000_claim")
+  def reply: Citekey = Citekey("zqnew2020_reply")
+  def oldDoi: Work.Doi = Work.Doi("10.5555/zq.claim")
+  def replyDoi: Work.Doi = Work.Doi("10.5555/zq.reply")
+  def outsideDoi: Work.Doi = Work.Doi("10.5555/zq.outside")
+  def goal: Goal.Slug = Goal.Slug("zq-goal")
+
+  final case class World(
+      storage: RunStorage,
+      sources: SourceService,
+      assessments: AssessmentService,
+      goals: GoalService,
+      records: GoalRecordService,
+      queues: QueueService,
+      worklist: WorklistService,
+      approvals: ApprovalService,
+      transaction: SharedTransactor & Savepoints,
+      clock: LeaseServiceContract.Moving
+  )
+
+  private def contributed(world: World, upstream: Scholarly): CurrencyCheck =
+    val discovery = Discovery(
+      world.sources,
+      upstream,
+      world.assessments,
+      Discovery.Settings(
+        Year(1900L),
+        Scholarly.Limit(25),
+        Scholarly.Limit(20),
+        Scholarly.Limit(100),
+        Assessment.Settings(Work.Count(50), Work.Count(3), Year(2018L))
+      )
+    )
+    val proposals = StoredProposals()
+    val settlement = new ApprovalService.Effects:
+      def validate(record: ApprovalService.Record): Either[Problems, Unit] = proposals.read(record).map(_ => ())
+      def apply(
+          record: ApprovalService.Record
+      )(using Granted[Permission.ResearchWrite], Creator): Either[Problems, ApprovalService.Result] =
+        throw AssertionError("manual currency proposals must wait for a person")
+      def failed(problems: Problems): ApprovalService.Result = ApprovalService.Result("failed")
+    val articles = new Sweeping.Articles:
+      def cited(article: Subject): Either[Problems, Vector[Citekey]] = Right(Vector.empty)
+    val authorizer = Authorizer(new Authorizer.Policy:
+      def permits(principal: Principal): Set[Grant.Name] =
+        if principal == Principal.Local then Grant.all.map(_.name).toSet else Set.empty)
+    val services = CurrencyServices(
+      world.goals,
+      world.records,
+      world.sources,
+      Assessment.Publication(world.sources, world.assessments),
+      articles,
+      world.worklist,
+      world.queues,
+      world.approvals,
+      proposals,
+      settlement,
+      Live.fixed(DecisionPolicy(Set.empty, Set.empty, Set.empty, None)),
+      authorizer,
+      ServerAnswers(),
+      Live.fixed(CurrencyCheck.Settings(CurrencyCheck.Limit(30), Scholarly.Limit(20))),
+      world.clock
+    )
+    CurrencyCheck(
+      CurrencyCheck.Owner(
+        sources = services,
+        proposals = services,
+        acquisition = services,
+        log = services,
+        messages = services,
+        savepoints = world.transaction
+      ),
+      CurrencyUpstream(
+        discovery,
+        authorizer,
+        Live.fixed(CurrencyCheck.Settings(CurrencyCheck.Limit(30), Scholarly.Limit(20)))
+      ),
+      WorkflowStorage.currency
+    )
+
+  private def noModels: RunProgram.Models = new RunProgram.Models:
+    def checked[Ts <: Tuple, A, B](
+        definition: AgentDefinition[Ts],
+        name: Checkpoint.Name,
+        ref: ModelRef,
+        question: ToolLoop.Step[A],
+        raw: RunSteps.Codec[A],
+        codec: RunSteps.Codec[B],
+        retries: StepState.MaxRetries,
+        limit: Duration,
+        allowed: Vector[ToolName]
+    )(validate: (A, RunSteps.Round) -> Either[RunSteps.Feedback, B]): Either[RunSteps.Halt, B] =
+      throw AssertionError("currency-check cannot call a model")
+
+  final private class Scripted extends Scholarly:
+    val calls: SharedState[Vector[String]] = SharedState(Vector.empty)
+    private def called(name: String): Unit =
+      val _ = calls.updateAndGet(_ :+ name)
+    def work(doi: Work.Doi): Either[Problems, Work] =
+      called("work")
+      Right(Work.empty(doi).modify(_.year).setTo(Some(Year(2000L))).modify(_.standing).setTo(Work.Standing.Retracted))
+    def updates(doi: Work.Doi): Either[Problems, Vector[Assessment.Update]] =
+      called("updates")
+      Right(Vector.empty)
+    def citing(work: Work, since: Option[Year], limit: Scholarly.Limit): Either[Problems, Followup.Listed] =
+      called("citing")
+      val rows = Vector(replyDoi, outsideDoi, outsideDoi).map(doi =>
+        Followup(
+          Some(Work.Title("A later reply")),
+          Some(Year(2020L)),
+          Some(doi),
+          None,
+          None,
+          Followup.Influence.Influential,
+          Vector(Followup.Intent("result")),
+          Vector(Followup.Context("The earlier claim is untenable."))
+        )
+      )
+      Right(Followup.Listed(Followup.Backend.SemanticScholar, rows))
+    def search(asked: Scholarly.Search): Either[Problems, Vector[Work]] = throw AssertionError("unexpected search")
+    def references(doi: Work.Doi): Either[Problems, Deposited.Listed] = throw AssertionError("unexpected references")
+    def article(page: Wikirefs.Page): Either[Problems, Wikirefs.Article] = throw AssertionError("unexpected article")
+    def retractions(): Either[Problems, Retraction.Csv] = throw AssertionError("unexpected mirror refresh")

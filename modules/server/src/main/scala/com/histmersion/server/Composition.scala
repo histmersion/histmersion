@@ -72,6 +72,7 @@ import config.library.{
   AcquisitionConfig,
   CandidateLimitsConfig,
   CandidateSweepConfig,
+  CurrencyConfig,
   OpenWorkConfig,
   RecheckConfig
 }
@@ -239,6 +240,7 @@ import domain.library.page.SourcePages
 import domain.library.query.QueryService
 import domain.library.search.{Histogram, Search, SearchService}
 import domain.library.sources.{Source, SourceService}
+import domain.library.workflows.{CurrencyCheck, CurrencyServices, CurrencyUpstream, WorkflowStorage}
 import domain.media.assets.{
   Asset,
   AssetService,
@@ -387,7 +389,7 @@ import util.data.storage.{
 }
 import util.data.storage.handlers.StorageHandlers
 import util.database.PhysicalStats
-import util.database.{Schema, SharedMemory, SharedTransactor, Writes}
+import util.database.{Savepoints, Schema, SharedMemory, SharedTransactor, Writes}
 import util.http.Http
 import util.identity.{Origin, OriginService, PostgresOriginRepository}
 import util.jobs.{Job, JobsControllers, JobService, JobsHandlers, PostgresJobRepository, RunJobs}
@@ -487,7 +489,7 @@ final class Composition(
     val timeline: Histogram.Limits,
     val query: QueryService,
     val mediaReads: ReadService,
-    val mediaTransactions: SharedTransactor,
+    private val mediaTransactions: SharedTransactor & Savepoints,
     val cardPictures: CardService,
     val cardSettings: Live[CardConfig],
     val assets: AssetService,
@@ -574,7 +576,8 @@ final class Composition(
     val runSupervision: Option[Live[RunSupervisor.Settings]] = None,
     val runGraph: Option[Graph[Layers, Http^{}]] = None,
     val runWatchdog: Option[Live[RunWatchdog.Settings]] = None,
-    val runReading: Option[Live[RunRead.Settings]] = None
+    val runReading: Option[Live[RunRead.Settings]] = None,
+    val currencySettings: Option[Live[CurrencyCheck.Settings]] = None
 ) extends SharedCapability:
   private lazy val remoteCovers: OpenLibrary.Fetch^ =
     val settings = openLibrarySettings
@@ -1545,7 +1548,47 @@ final class Composition(
     LibraryAgentTools(libraryControllers, searchControllers, queryControllers, discoveryControllers, toolResultCaps)
   lazy val researchAgentTools: ResearchAgentTools =
     ResearchAgentTools(getControllers, draftControllers, coverageControllers, toolResultCaps)
-  lazy val agentRegistry: AgentRegistry^ = AgentRegistry(libraryAgentTools, researchAgentTools, approvalEffects)
+  lazy val currencyWorkflow: Option[CurrencyCheck] = currencySettings match
+    case None           => None
+    case Some(settings) =>
+      val services = CurrencyServices(
+        goals,
+        goalRecords,
+        sources,
+        discovery.publication,
+        ArticleCandidates(articles),
+        worklist,
+        queues,
+        approvals,
+        approvalProposals,
+        ApprovalSettlement(approvalProposals, approvalEffects, log.answers(answers)),
+        approvalPolicy,
+        authorizer,
+        answers,
+        settings,
+        clock
+      )
+      Some(
+        CurrencyCheck(
+          CurrencyCheck.Owner(
+            sources = services,
+            proposals = services,
+            acquisition = services,
+            log = services,
+            messages = services,
+            savepoints = mediaTransactions
+          ),
+          CurrencyUpstream(discovery, authorizer, settings),
+          WorkflowStorage.currency
+        )
+      )
+  lazy val agentRegistry: AgentRegistry^ = AgentRegistry(
+    libraryAgentTools,
+    researchAgentTools,
+    approvalEffects,
+    workflowDefinitions = currencyWorkflow.toVector.map(_ => CurrencyCheck.definition),
+    programs = currencyWorkflow.toVector
+  )
   lazy val agentTrees: TreeGenerator = BundledTrees(agentGeneration, agentHomes, agentRegistry.offered, clock)
   lazy val lentTools: Mcp.Gate =
     LentTools(AgentGateway(runTokens, agentRegistry.contributions))
@@ -2314,6 +2357,25 @@ object Composition:
           .map(_.settings)
           .left
           .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.agents.approvals"))))
+      )(using Hot.Release.nothing, outbound)
+      .map(hot => Live.of(graph, hot))
+
+  def currencySettings(
+      graph: Graph[Layers, Http^{}]
+  )(using outbound: Http^): Either[Problems, Live[CurrencyCheck.Settings]] =
+    graph
+      .node[CurrencyCheck.Settings](
+        Plan.Name("agents.currency"),
+        Vector.empty,
+        Vector(
+          Plan.Key("histmersion.agents.scheduler.currency-sources"),
+          Plan.Key("histmersion.agents.scheduler.followups-per-source")
+        )
+      )(building =>
+        CurrencyConfig
+          .settings(building.config.resolved)
+          .left
+          .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.agents.scheduler"))))
       )(using Hot.Release.nothing, outbound)
       .map(hot => Live.of(graph, hot))
 

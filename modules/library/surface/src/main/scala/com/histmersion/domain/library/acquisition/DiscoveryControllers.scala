@@ -183,7 +183,7 @@ final class DiscoveryControllers(discovery: Discovery, mirror: Retraction.Mirror
     mirror.update().map(mirrored)
 
 object DiscoveryControllers:
-  private[acquisition] def assessed(found: Assessment): Assessed =
+  private[library] def assessed(found: Assessment): Assessed =
     Assessed(
       applied = found.applied.map(status),
       checkedAt = found.checked.map(Assessed.Checked.lift.carried(_)),
