@@ -4,7 +4,7 @@ package plugin.testkit
 import plugin.api.{Http, Plugin, Registry, SecretVault, SourceFetcher, UpstreamBudget}
 import util.http.{Method, Response, Status, Url}
 import util.nonempty.NonEmptyVector
-import util.plugins.{CopyLimit, PluginSet}
+import util.plugins.{CopyLimit, FetchOrder, FetchOutcome, PluginSet}
 import util.plugins.guard.PluginLog
 import util.storage.Content
 
@@ -26,6 +26,83 @@ final class PluginHarnessSuite extends FunSuite:
   )
   private val entry = Url("https://zq.example/entry")
   private val opened = Response(Status(200), Vector.empty, Content.utf8("ok"))
+
+  test("the full chain asks an unauthorised fetcher only when both the path and the person allow it"):
+    val wanted = SourceFetcher
+      .Work(None, None, None, None, None, None, None, Vector.empty, None)
+      .modify(_.format)
+      .setTo(Some(SourceFetcher.Work.Format("epub")))
+    val seen = PluginHarness.run(kit, PluginHarness.Block(""), HttpMode.Stub(Map(entry -> opened)), site) { harness =>
+      val order = Vector(Registry.Id("probe-paced"))
+      val legal = harness.acquire(order, wanted)
+      val withheld = harness.acquire(order, wanted, FetchOrder.Path.AnyAllowed, FetchOrder.Unauthorised.Withheld)
+      val requestsBefore = harness.requests.count(_.url == entry)
+      val allowed = harness.acquire(order, wanted, FetchOrder.Path.AnyAllowed, FetchOrder.Unauthorised.Allowed)
+      (legal, withheld, requestsBefore, allowed, harness.requests.filter(_.url == entry))
+    }
+    val (legal, withheld, requestsBefore, allowed, requests) = seen.fold(problems => fail(problems.toString), identity)
+    Vector(legal, withheld).foreach {
+      case FetchOutcome.Missing(_)             => ()
+      case found @ FetchOutcome.Found(_, _, _) => fail(found.toString)
+    }
+    assertEquals(requestsBefore, 0)
+    allowed match
+      case FetchOutcome.Found(by, file, _) =>
+        assertEquals(by, Registry.Id("probe-paced"))
+        assertEquals(file.extension, SourceFetcher.File.Extension("epub"))
+      case FetchOutcome.Missing(answers) => fail(answers.toString)
+    assertEquals(requests, Vector(PluginHarness.Request(Method.Get, entry)))
+
+  test("the host paces a plugin by its own key and interval with a virtual clock: nothing sleeps"):
+    val wanted = SourceFetcher.Work(None, None, None, None, None, None, None, Vector.empty, None)
+    val seen = PluginHarness.run(kit, PluginHarness.Block(""), HttpMode.Stub(Map(entry -> opened)), site) { harness =>
+      val answers = Vector.fill(3)(harness.fetch(Registry.Id("probe-paced"), wanted))
+      (answers.map(_.isRight), harness.waits, harness.log)
+    }
+    assertEquals(
+      seen,
+      Right(
+        (
+          Vector.fill(3)(true),
+          Vector(Duration.ofSeconds(10L), Duration.ofSeconds(10L)),
+          Vector(
+            LogLine(PluginLog.Level.Info, PluginLog.Text("testkit-probe: quiet")),
+            LogLine(PluginLog.Level.Info, PluginLog.Text("testkit-probe: waited 0")),
+            LogLine(PluginLog.Level.Info, PluginLog.Text("testkit-probe: waited 10000")),
+            LogLine(PluginLog.Level.Info, PluginLog.Text("testkit-probe: waited 10000"))
+          )
+        )
+      )
+    )
+
+  test("a query credential reaches the wire as a hidden parameter: the recorded request holds no secret"):
+    val wanted = SourceFetcher.Work(None, None, None, None, None, None, None, Vector.empty, None)
+    val seen = PluginHarness.run(
+      kit,
+      PluginHarness.Block("api-key = \"value:zq-secret\""),
+      HttpMode.Stub(Map(entry -> opened)),
+      site
+    ) { harness =>
+      val found = harness.fetch(Registry.Id("probe-paced"), wanted).map {
+        case SourceFetcher.Fetched.Found(file) => file.extension
+        case other @ (SourceFetcher.Fetched.Miss(_, _) | SourceFetcher.Fetched.Refused(_, _) |
+            SourceFetcher.Fetched.Elsewhere(_) | SourceFetcher.Fetched.AfterCopies(_, _)) =>
+          fail(other.toString)
+      }
+      (found, harness.requests)
+    }
+    assertEquals(
+      seen,
+      Right((Right(SourceFetcher.File.Extension("epub")), Vector(PluginHarness.Request(Method.Get, entry))))
+    )
+    assert(!seen.toString.contains("zq-secret"))
+    val unset = PluginHarness.run(
+      kit,
+      PluginHarness.Block("api-key = \"env:ZQ_UNSET_KEY\""),
+      HttpMode.Stub(Map(entry -> opened)),
+      site
+    )(_.status)
+    assert(unset.exists(_ != PluginSet.Status.Registered), unset.toString)
 
   test("a chain shares memoized replies and failures; the next run starts a fresh memo"):
     val bare = SourceFetcher.Work(None, None, None, None, None, None, None, Vector.empty, None)

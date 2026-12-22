@@ -10,6 +10,7 @@ import plugin.api.{
   LicenceReader,
   Log,
   MediaCollection,
+  Pacing,
   Plugin,
   Processes,
   Registry,
@@ -24,6 +25,7 @@ final class PluginContext(
     client: Http,
     roots: Files,
     tools: Processes,
+    paced: Pacing,
     plugin: Plugin.Info.Id,
     grants: Grants,
     vaultIds: Set[Registry.Id],
@@ -41,6 +43,7 @@ final class PluginContext(
   def http: Http^{this} = client
   def files: Files^{this} = roots
   def processes: Processes^{this} = tools
+  def pacing: Pacing^{this} = paced
 
   val secretVaults: (Staged[SecretVault] { val scope: PluginContext.this.type })^{this} =
     new Staged[SecretVault](plugin, vaultIds, grants.admits(Grants.Extension.SecretVaults)):

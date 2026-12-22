@@ -53,6 +53,7 @@ import util.plugins.guard.{
   Guarded,
   HeldHomes,
   HostDownload,
+  HostPacing,
   MediaCall,
   PluginLog
 }
@@ -318,7 +319,7 @@ final class PluginHarness private (
   private def client(owner: Plugin.Info.Id): ApiHttp =
     val keyring = Keyring(owner)
     keyring.settle(set)
-    GrantedHttp(grants.getOrElse(owner, Grants.none), keyring, wire.outbound)
+    GrantedHttp(grants.getOrElse(owner, Grants.none), keyring, wire.outbound, settings = blocks.get(owner))
 
   def refineSites(
       id: Registry.Id,
@@ -330,13 +331,33 @@ final class PluginHarness private (
           .refinementHttp(contribution, client(contribution.plugin))(http => guarded.refine(contribution, sites, http))
       case None => Left(NonEmptyVector.one(TestkitProblem.NoRefiner(id)))
 
+  /** The host's acquisition chain over the registered fetchers, `order` first, on the legal-only path: an
+    * `Unauthorised` fetcher is withheld, as for every agent and every ingest asked to stay legal.
+    */
   def acquire(order: Vector[Registry.Id], work: SourceFetcher.Work): FetchOutcome =
+    acquire(order, work, FetchOrder.Path.LegalOnly, FetchOrder.Unauthorised.Withheld)
+
+  /** The whole chain as the server runs it for an ingest: `path` says whether the request allows more than the legal
+    * path, `unauthorised` whether the person allowed unauthorised fetchers (`histmersion.acquire.allow-unauthorised`);
+    * an `Unauthorised` fetcher is asked only when both do.
+    */
+  def acquire(
+      order: Vector[Registry.Id],
+      work: SourceFetcher.Work,
+      path: FetchOrder.Path,
+      unauthorised: FetchOrder.Unauthorised
+  ): FetchOutcome =
     FetchChain(guarded, PluginHarness.sink(lines), download, budgets, set.registered.toSet).fetch(
       FetchOrder.of(set.fetchers, order),
       work,
-      FetchOrder.Path.LegalOnly,
-      FetchOrder.Unauthorised.Withheld
+      path,
+      unauthorised
     )
+
+  /** Every wait the host's pacing made for the plugins so far, in order. The testkit's pacing is virtual: it never
+    * sleeps, it only moves its own clock on by each wait.
+    */
+  def waits: Vector[Duration] = site.pacing.waits
 
 object PluginHarness:
   /** Loads `plugin` with `settings`, lends the harness to `use` and answers what it returned. `Left` when the plugin is
@@ -385,7 +406,8 @@ object PluginHarness:
     * the guard's budget, the budget of one call into the plugin, the class loader plugins are discovered in, the
     * server's own settings, and the largest copy, in bytes, the host downloads for a fetcher that answers `Elsewhere`
     * (the server's `histmersion.acquire.download.max-bytes`), and the upstream budgets it lends fetchers. Tests may
-    * supply controlled budgets; an absent upstream refuses every reservation, as on the host.
+    * supply controlled budgets; an absent upstream refuses every reservation, as on the host. `pacing` is the clock
+    * behind the plugins' `Plugin.Context.pacing`: virtual, starting at zero, so a paced plugin's test never sleeps.
     */
   final case class Site(
       environment: Map[String, String],
@@ -395,7 +417,8 @@ object PluginHarness:
       host: Host,
       largest: CopyLimit,
       budgets: UpstreamBudget.Lender = UpstreamBudget.Lender.withheld,
-      processes: Processes = Processes.launching(Map.empty)
+      processes: Processes = Processes.launching(Map.empty),
+      pacing: HostPacing.Virtual = HostPacing.Virtual(0L)
   )
 
   /** Where a command-line AI runtime's step runs: the generated runtime trees, if any, the server user's home a `~`
@@ -430,7 +453,8 @@ object PluginHarness:
         PluginLog(_, sink(lines)),
         wire.outbound,
         site.processes,
-        IdSource.counting(site.clock.instant())
+        IdSource.counting(site.clock.instant()),
+        Some(site.pacing)
       )
       set = host.generation(discovered, configuration, PluginSet.empty, PluginSet.Rebuild.Everything)
       answer = use(

@@ -4,7 +4,7 @@ package util.http
 import domain.kernel.capability.Io
 import domain.kernel.problem.Problems
 import kernel.boundary.faults.Faults
-import kernel.boundary.http.SecretHeader
+import kernel.boundary.http.{SecretHeader, SecretQuery}
 import util.nonempty.NonEmptyVector
 import util.storage.Content
 import util.storage.Files
@@ -111,8 +111,10 @@ object Http:
       val headers = (Header(Header.Name("User-Agent"), Header.Value.of(client.agent.text)) +: request.headers)
         .map(header => WireHeader(header.name.text, header.value.text)) ++
         request.hidden.map(hidden => SecretHeader.revealed(hidden.name, hidden.value))
+      val target =
+        uri.addParams(request.parameters.map(parameter => SecretQuery.revealed(parameter.name, parameter.value))*)
       val prepared = basicRequest
-        .method(wire(request.method), uri)
+        .method(wire(request.method), target)
         .headers(headers*)
         .readTimeout(seconds(request.timeout.getOrElse(client.readTimeout)))
         .followRedirects(false)

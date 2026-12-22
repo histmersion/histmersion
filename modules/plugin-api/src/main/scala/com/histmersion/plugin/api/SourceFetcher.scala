@@ -24,6 +24,8 @@ object SourceFetcher:
 
   /** What the host knows of the work: its identifiers, and the catalogue data a fetcher that searches by title may
     * match against. Any field may be missing; a fetcher that needs one it lacks answers `Miss(NoIdentifier, …)`.
+    * `format` is the kind of copy the person asked for (`pdf`, `epub`), when they asked for one: a fetcher that holds
+    * several tries that one first; none is a preference for no kind.
     */
   final case class Work(
       doi: Option[Work.Doi],
@@ -34,7 +36,8 @@ object SourceFetcher:
       isbn: Option[Work.Isbn],
       title: Option[Work.Title],
       authors: Vector[Work.Author],
-      year: Option[Work.Year]
+      year: Option[Work.Year],
+      format: Option[Work.Format] = None
   ) derives CanEqual
 
   object Work:
@@ -65,6 +68,10 @@ object SourceFetcher:
     /** A signed year: negative before the common era. */
     type Year = Year.T
     object Year extends Plugin.Value[Int]
+
+    /** A file kind without the dot, in lower case, as [[File.Extension]] spells it. */
+    type Format = Format.T
+    object Format extends Plugin.Value[String]
 
   /** What the host lends one fetch: its log, with the fetcher's id on every line, and its shared upstream budgets. */
   trait Context extends SharedCapability:
@@ -133,6 +140,15 @@ object SourceFetcher:
 
   enum Refusal derives CanEqual:
     case BotChallenge, LendingOnly, NoEntitlement, LicenceForbids
+
+  object Refusal:
+    /** The refusal an HTTP failure stands for: an upstream that asked for credentials or payment
+      * ([[Plugin.Failure.Denial]] `Unauthorized`, `PaymentRequired`) is `NoEntitlement`; a forbidden request, a bot
+      * challenge and any other refusal are `BotChallenge`.
+      */
+    def of(failure: Plugin.Failure): Refusal = Plugin.Failure.Denial.of(failure) match
+      case Some(Plugin.Failure.Denial.Unauthorized | Plugin.Failure.Denial.PaymentRequired) => NoEntitlement
+      case Some(Plugin.Failure.Denial.Forbidden | Plugin.Failure.Denial.Challenged) | None  => BotChallenge
 
   /** A found copy. `source` names where it came from for the record (`arxiv`, `pmc`), `url` where it was read, and
     * `extension` its kind (`pdf`, `epub`) without the dot.

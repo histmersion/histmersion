@@ -2,7 +2,7 @@ package com.histmersion
 package util.plugins.guard
 
 import domain.kernel.problem.Problems
-import plugin.api.{Http, Plugin}
+import plugin.api.{Http, Plugin, Settings}
 import util.http.{Client, Header, Http as Outbound, HttpProblem, Method, Request, Response, Status, Url}
 import util.nonempty.NonEmptyVector
 import util.plugins.{Grants, Keyring}
@@ -18,12 +18,29 @@ final class GrantedHttp(
     outbound: Outbound,
     largest: Option[Response.Largest] = None,
     diagnostics: GrantedHttp.Diagnostics = GrantedHttp.Diagnostics.General,
-    transport: GrantedHttp.Transport = GrantedHttp.Transport.direct
+    transport: GrantedHttp.Transport = GrantedHttp.Transport.direct,
+    settings: Option[Settings] = None
 ) extends Http:
   def get(url: Http.Url, headers: Vector[Http.Header]): Either[Plugin.Failure, Http.Answer] =
+    get(url, headers, Vector.empty)
+
+  override def get(
+      url: Http.Url,
+      headers: Vector[Http.Header],
+      parameters: Vector[Http.Parameter]
+  ): Either[Plugin.Failure, Http.Answer] =
     for
       hidden <- GrantedHttp.signed(headers, keyring)
-      answer <- followed(Request(Method.Get, Url.lift.rewrapped(url), GrantedHttp.plain(headers), hidden, None), 0)
+      query <- GrantedHttp.queried(parameters, keyring)
+      request = Request(
+        Method.Get,
+        Url.lift.rewrapped(url),
+        GrantedHttp.plain(headers),
+        hidden,
+        None,
+        parameters = query
+      )
+      answer <- followed(request, 0)
       judged <- GrantedHttp.judged(answer).left.map {
         case Plugin.Failure.NotFound if diagnostics == GrantedHttp.Diagnostics.Missing =>
           Plugin.Failure.Unreadable(Plugin.Failure.Reason.lift.carried(answer.diagnostic(Url.lift.rewrapped(url))))
@@ -35,7 +52,7 @@ final class GrantedHttp(
     yield judged
 
   @tailrec private def followed(request: Request, hops: Int): Either[Plugin.Failure, Response] =
-    grants.reaches(request.url) match
+    settings.fold(grants.reaches(request.url))(current => GrantedHttp.reaches(grants, request.url, current)) match
       case Url.Coverage.Outside => Left(GrantedHttp.ungranted)
       case Url.Coverage.Within  =>
         val network = outbound
@@ -76,11 +93,44 @@ object GrantedHttp:
 
   private def ungranted: Plugin.Failure = Plugin.Failure.Broken(Plugin.Failure.Breakage.Ungranted)
 
+  private[guard] def reaches(grants: Grants, url: Url, settings: Settings): Url.Coverage =
+    grants.reaches(url) match
+      case Url.Coverage.Within  => Url.Coverage.Within
+      case Url.Coverage.Outside =>
+        val named = grants.endpoints.flatMap(key =>
+          settings.text(key).toOption.flatten.flatMap(text => Url.lift.rewrapped(text).host).toVector
+        )
+        if url.host.exists(named.contains) then Url.Coverage.Within else Url.Coverage.Outside
+
   private[guard] def hopLimit: Int = 5
 
   private def hop(request: Request, next: Url): Request =
     val sameHost = next.host.isDefined && next.host == request.url.host
-    Request(Method.Get, next, request.headers, if sameHost then request.hidden else Vector.empty, None)
+    Request(
+      Method.Get,
+      next,
+      request.headers,
+      if sameHost then request.hidden else Vector.empty,
+      None,
+      parameters = if sameHost then request.parameters else Vector.empty
+    )
+
+  private[guard] def queried(
+      parameters: Vector[Http.Parameter],
+      keyring: Keyring
+  ): Either[Plugin.Failure, Vector[Request.Parameter]] =
+    val looked = parameters.map(parameter =>
+      keyring
+        .credential(parameter.credential.setting)
+        .map(secret =>
+          Request.Parameter(
+            Request.Parameter.Name.lift.rewrapped(parameter.name),
+            secret.map(Request.Parameter.Value.lift.rewrapped(_))
+          )
+        )
+        .toRight(Plugin.Failure.Invalid(Plugin.Failure.Field.lift.rewrapped(parameter.credential.setting)))
+    )
+    looked.collectFirst { case Left(failure) => failure }.toLeft(looked.collect { case Right(found) => found })
 
   private[guard] def plain(headers: Vector[Http.Header]): Vector[Header] =
     headers.collect { case Http.Header(name, Http.Header.Value.Plain(text)) =>
@@ -131,7 +181,8 @@ object GrantedHttp:
         Left(failure(answer))
 
   private[guard] def failure(answer: Response): Plugin.Failure =
-    if answer.status == Status(404) || answer.status == Status(410) then Plugin.Failure.NotFound
+    if challenged(answer) then Plugin.Failure.Refused(Plugin.Failure.Denial.Challenged.reason)
+    else if answer.status == Status(404) || answer.status == Status(410) then Plugin.Failure.NotFound
     else if answer.status == Status(429) || answer.status == Status(503) then
       Plugin.Failure.RateLimited(
         answer.retryAfter.map(Plugin.Failure.Seconds.lift.rewrapped(_)),
@@ -143,9 +194,15 @@ object GrantedHttp:
           .distinctBy(_._1)
           .toMap
       )
-    else if answer.status == Status(401) || answer.status == Status(402) || answer.status == Status(403) then
-      Plugin.Failure.Refused(Plugin.Failure.Reason("the upstream refused the request"))
+    else if answer.status == Status(401) then Plugin.Failure.Refused(Plugin.Failure.Denial.Unauthorized.reason)
+    else if answer.status == Status(402) then Plugin.Failure.Refused(Plugin.Failure.Denial.PaymentRequired.reason)
+    else if answer.status == Status(403) then Plugin.Failure.Refused(Plugin.Failure.Denial.Forbidden.reason)
     else Plugin.Failure.Unreachable
+
+  private def challenged(answer: Response): Boolean =
+    (answer.status == Status(403) || answer.status == Status(503)) && answer.headers.exists(header =>
+      header.name.sameAs(Header.Name("cf-mitigated")) == Header.Match.Same && header.value == Header.Value("challenge")
+    )
 
   private def rateHeaders: Vector[Header.Name] = Vector(
     Header.Name("retry-after"),

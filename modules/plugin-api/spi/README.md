@@ -17,7 +17,7 @@ After reviewing a public surface change, bump `Plugin.Spi.current`, then generat
 
 ```sh
 sbt --client "plugin-api/compile"
-python3 scripts/dev/plugin-api-snapshot.py --classes target/out/jvm/scala-3.10.2-RC2/plugin-api/classes
+python3 scripts/dev/plugin-api-snapshot.py --classes target/out/jvm/scala-3.10.2-RC2/histmersion-plugin-api/classes
 ```
 
 The generator refuses to replace a different record under the same generation. Commit the API, generation and
@@ -94,3 +94,15 @@ input open until it has answered. `AiRuntime.login` says whether the person is s
 and spends (`AiRuntime.Login`: present with what the runtime said, or missing with why), asked before a plan is read;
 the default answer is `Unsupported`. The Claude Code runtime asks `claude auth status`, the Codex runtime looks for a
 login in the runs' Codex home without reading it. Generation 22's record remains unchanged.
+
+Generation 24 gives source fetchers back what the owner's plugins had on master, inside the safety model.
+`Plugin.Context.pacing` lends the host's clock and wait (`Pacing.await(key, interval)`): one pacing per plugin for its
+generation, which reserves the next slot per key and then waits on the host's clock, so a plugin keeps a crawl delay
+without `System.nanoTime` or `Thread.sleep`; the testkit's pacing is virtual and only records the waits.
+`Http.get(url, headers, parameters)` fills a credential into the URL's query as the request leaves
+(`Http.Parameter`): the plugin never sees it, the URL the host logs or records holds no secret, and a hop to another
+host drops it, as with hidden headers. The fetchers' `http` honours the `endpoints` grant the AI providers already had:
+a host one of the plugin's URL settings names, read at each call. A 401, 402 and 403 or a marked bot challenge
+(`cf-mitigated: challenge`) are `Refused` with the reason of a `Plugin.Failure.Denial`; `Denial.of` reads it back and
+`SourceFetcher.Refusal.of` maps credentials or payment asked for to `NoEntitlement`, the rest to `BotChallenge`.
+`SourceFetcher.Work.format` is the kind of copy asked for, when one is. Generation 23's record remains unchanged.

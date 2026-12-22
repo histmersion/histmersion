@@ -38,6 +38,14 @@ final class HttpSuite extends FunSuite:
             exchange.close()
         ),
         Loopback.Route(
+          "/query",
+          exchange =>
+            val reply = Option(exchange.getRequestURI.getRawQuery).getOrElse("none").getBytes("UTF-8")
+            exchange.sendResponseHeaders(200, reply.length.toLong)
+            exchange.getResponseBody.write(reply)
+            exchange.close()
+        ),
+        Loopback.Route(
           "/upgrade",
           exchange =>
             val asked = Option(exchange.getRequestHeaders.getFirst("Upgrade")).getOrElse("none")
@@ -69,6 +77,19 @@ final class HttpSuite extends FunSuite:
     )
     assertEquals(answer.map(_.body.text), Right("GET histmersion-test zq-secret "))
     assert(!key.toString.contains("zq-secret"))
+
+  server.test("a hidden query parameter is added to the URL's query only on the wire, encoded"): base =>
+    val key = Request.Parameter(Request.Parameter.Name("key"), Secret(Request.Parameter.Value("zq-secret&1")))
+    val url = Url.of(s"${at(base, "/query").text}?q=a")
+    val request = Request(Method.Get, url, Vector.empty, Vector.empty, None, parameters = Vector(key))
+    val answer = Http.open(client)(summon[Http].send(request))
+    assertEquals(answer.map(_.body.text), Right("q=a&key=zq-secret%261"))
+    assert(!request.toString.contains("zq-secret"))
+    assertEquals(request.url, url)
+    val pinned = Http.open(client)(
+      summon[Http].download(request, Address.of(Vector[Byte](127, 0, 0, 1)), Response.Largest(1024L))
+    )
+    assertEquals(pinned.map(_.body.text), Right("q=a&key=zq-secret%261"))
 
   server.test("requests speak HTTP/1.1 and never ask to upgrade to HTTP/2"): base =>
     val answer = Http.open(client)(summon[Http].send(Request.get(at(base, "/upgrade"))))

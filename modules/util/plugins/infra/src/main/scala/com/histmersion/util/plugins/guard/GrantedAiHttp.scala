@@ -35,13 +35,7 @@ final class GrantedAiHttp(grants: Grants, settings: Settings, keyring: Keyring, 
       answer <- outbound.send(request).left.map(problems => GrantedAiHttp.unanswered(url, timeout, problems))
     yield GrantedAiHttp.answered(answer)
 
-  private def reaches(target: Url): Boolean =
-    grants.reaches(target) == Url.Coverage.Within || target.host.exists(host => endpoints.contains(host))
-
-  private def endpoints: Vector[Url.Host] =
-    grants.endpoints.flatMap(key =>
-      settings.text(key).toOption.flatten.flatMap(text => Url.lift.rewrapped(text).host).toVector
-    )
+  private def reaches(target: Url): Boolean = GrantedHttp.reaches(grants, target, settings) == Url.Coverage.Within
 
 object GrantedAiHttp:
   private def notHttp(url: Http.Url): AiFailure =

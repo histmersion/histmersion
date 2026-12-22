@@ -3,7 +3,7 @@ package util.plugins.guard
 
 import domain.kernel.problem.{Fault, Problems}
 import kernel.Secret
-import plugin.api.{Credential, Http, Plugin, SecretVault}
+import plugin.api.{Credential, Http, Plugin, SecretVault, Settings, SourceFetcher}
 import util.http.{Address, Client, Header, Http as Outbound, HttpProblem, Request, Response, Status, Url}
 import util.nonempty.NonEmptyVector
 import util.plugins.{Grants, Keyring, PluginSet}
@@ -152,6 +152,89 @@ final class GrantedHttpSuite extends FunSuite:
     assertEquals(sent.get().map(_.url), Vector(Url("https://eu.mirror.zq.example/works/1")))
     assertEquals(sent.get().flatMap(_.headers), Vector(Header(Header.Name("Accept"), Header.Value("text/plain"))))
 
+  test("a query credential leaves as a hidden parameter: never in the URL, filled in from the plugin's secret"):
+    val (http, sent) = answering(Status(200))
+    val key = Http.Parameter(Http.Parameter.Name("api_key"), Credential(Credential.Setting("api-key")))
+    assertEquals(
+      http.get(Http.Url("https://api.zq.example/search?q=x"), Vector.empty, Vector(key)).map(_.status),
+      Right(Http.Answer.Status(200))
+    )
+    assertEquals(sent.get().map(_.url), Vector(Url("https://api.zq.example/search?q=x")))
+    val carried = sent.get().flatMap(_.parameters)
+    assertEquals(carried.map(_.name), Vector(Request.Parameter.Name("api_key")))
+    assert(carried.forall(_.value.verifies(Request.Parameter.Value("zq-key"))(_ == _)))
+    assertEquals(carried.map(_.value.toString), Vector("Secret(hidden)"))
+
+  test("a query credential the settings do not hold is Invalid and nothing is sent; none at all is a plain get"):
+    val (http, sent) = answering(Status(200))
+    val missing = Http.Parameter(Http.Parameter.Name("key"), Credential(Credential.Setting("other-key")))
+    assertEquals(
+      http.get(Http.Url("https://api.zq.example/"), Vector.empty, Vector(missing)),
+      Left(Plugin.Failure.Invalid(Plugin.Failure.Field("other-key")))
+    )
+    assertEquals(sent.get(), Vector.empty)
+    assert(http.get(Http.Url("https://api.zq.example/"), Vector.empty, Vector.empty).isRight)
+    assertEquals(sent.get().flatMap(_.parameters), Vector.empty)
+
+  test("a query credential follows a redirect on the same host and is dropped on a hop to another host"):
+    val (http, sent) = routed(
+      Map(
+        Url("https://api.zq.example/a") -> moved(Status(302), Header.Value("https://api.zq.example/b")),
+        Url("https://api.zq.example/b") -> moved(Status(302), Header.Value("https://eu.mirror.zq.example/c")),
+        Url("https://eu.mirror.zq.example/c") -> ok
+      )
+    )
+    val key = Http.Parameter(Http.Parameter.Name("key"), Credential(Credential.Setting("api-key")))
+    assert(http.get(Http.Url("https://api.zq.example/a"), Vector.empty, Vector(key)).isRight)
+    assertEquals(sent.get().map(_.parameters.size), Vector(1, 1, 0))
+
+  test("the endpoints grant reaches the host a URL setting names, read at the time of each call"):
+    val endpoints = Grants(
+      Vector(Url.Host("api.zq.example")),
+      Vector.empty,
+      Vector.empty,
+      Vector.empty,
+      endpoints = Vector(Settings.Key("mirror-url"))
+    )
+    val current = AtomicReference(Map("mirror-url" -> "https://books.zq-mirror.example/oai"))
+    val settings = new Settings:
+      def text(key: Settings.Key) = Right(current.get().get(key.plain).map(Settings.Text.of))
+      def texts(key: Settings.Key) = Right(Vector.empty)
+      def number(key: Settings.Key) = Right(None)
+      def flag(key: Settings.Key) = Right(None)
+      def credential(key: Settings.Key) = Right(None)
+      def entries(key: Settings.Key) = Right(Vector.empty)
+    val sent = AtomicReference(Vector.empty[Request])
+    val outbound = Outbound.scripted { request =>
+      val _ = sent.updateAndGet(_ :+ request)
+      Right(ok)
+    }
+    val http = GrantedHttp(endpoints, keyring, outbound, settings = Some(settings))
+    assert(http.get(Http.Url("https://books.zq-mirror.example/oai?verb=x"), Vector.empty).isRight)
+    assertEquals(
+      http.get(Http.Url("https://other.zq-mirror.example/oai"), Vector.empty),
+      Left(Plugin.Failure.Broken(Plugin.Failure.Breakage.Ungranted))
+    )
+    current.set(Map("mirror-url" -> "https://other.zq-mirror.example/"))
+    assert(http.get(Http.Url("https://other.zq-mirror.example/oai"), Vector.empty).isRight)
+    assertEquals(
+      http.get(Http.Url("https://books.zq-mirror.example/oai"), Vector.empty),
+      Left(Plugin.Failure.Broken(Plugin.Failure.Breakage.Ungranted))
+    )
+    assert(http.get(Http.Url("https://api.zq.example/"), Vector.empty).isRight)
+    assertEquals(
+      GrantedHttp(endpoints, keyring, outbound).get(Http.Url("https://other.zq-mirror.example/oai"), Vector.empty),
+      Left(Plugin.Failure.Broken(Plugin.Failure.Breakage.Ungranted))
+    )
+    assertEquals(
+      sent.get().map(_.url),
+      Vector(
+        Url("https://books.zq-mirror.example/oai?verb=x"),
+        Url("https://other.zq-mirror.example/oai"),
+        Url("https://api.zq.example/")
+      )
+    )
+
   test("a credential header leaves as a hidden header carrying the plugin's resolved secret"):
     val (http, sent) = answering(Status(200))
     val hidden = Http.Header(
@@ -236,10 +319,31 @@ final class GrantedHttpSuite extends FunSuite:
       )
     )
     assertEquals(failed(Status(503)), Left(Plugin.Failure.RateLimited(None)))
+    assertEquals(failed(Status(403)), Left(Plugin.Failure.Refused(Plugin.Failure.Denial.Forbidden.reason)))
+    assertEquals(failed(Status(401)), Left(Plugin.Failure.Refused(Plugin.Failure.Denial.Unauthorized.reason)))
+    assertEquals(failed(Status(402)), Left(Plugin.Failure.Refused(Plugin.Failure.Denial.PaymentRequired.reason)))
     assertEquals(
-      failed(Status(403)),
-      Left(Plugin.Failure.Refused(Plugin.Failure.Reason("the upstream refused the request")))
+      failed(Status(403), Header(Header.Name("CF-Mitigated"), Header.Value("challenge"))),
+      Left(Plugin.Failure.Refused(Plugin.Failure.Denial.Challenged.reason))
     )
+    assertEquals(
+      failed(Status(503), Header(Header.Name("cf-mitigated"), Header.Value("challenge"))),
+      Left(Plugin.Failure.Refused(Plugin.Failure.Denial.Challenged.reason))
+    )
+    Vector(Status(401), Status(402), Status(403)).foreach(status =>
+      assert(failed(status).left.exists(Plugin.Failure.Denial.of(_).isDefined))
+    )
+    assertEquals(
+      failed(Status(401)).left.map(SourceFetcher.Refusal.of),
+      Left(SourceFetcher.Refusal.NoEntitlement)
+    )
+    assertEquals(
+      failed(Status(402)).left.map(SourceFetcher.Refusal.of),
+      Left(SourceFetcher.Refusal.NoEntitlement)
+    )
+    assertEquals(failed(Status(403)).left.map(SourceFetcher.Refusal.of), Left(SourceFetcher.Refusal.BotChallenge))
+    assertEquals(Plugin.Failure.Denial.of(Plugin.Failure.Refused(Plugin.Failure.Reason("mine"))), None)
+    assertEquals(Plugin.Failure.Denial.of(Plugin.Failure.NotFound), None)
     assertEquals(failed(Status(500)), Left(Plugin.Failure.Unreachable))
     assertEquals(failed(Status(302)), Left(Plugin.Failure.Unreachable))
 
