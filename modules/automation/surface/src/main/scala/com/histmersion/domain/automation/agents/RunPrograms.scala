@@ -23,12 +23,28 @@ final class RunPrograms[C^, P^](
     whole: RunModels.Whole
 ) extends Engine.Workflows:
   def pipelines: Set[RunJobs.Pipeline] = programs.map(_.pipeline).toSet
+  override def version(pipeline: RunJobs.Pipeline): Option[RunJobs.Version] =
+    programs.find(_.pipeline == pipeline).map(_.version)
 
   def run(record: RunService.Record, steps: RunSteps): Either[RunSteps.Halt, Unit] =
     for
       program <- programs
         .find(_.pipeline == record.row.pipeline)
         .toRight(RunSteps.Halt.Fail(NonEmptyVector.one(Engine.Refused.UnknownPipeline(record.row.pipeline))))
+      _ <- record.row.specification.version match
+        case Some(stored) if stored != program.version =>
+          Left(
+            RunSteps.Halt.Fail(
+              NonEmptyVector.one(
+                RunPrograms.Refused.PipelineChanged(
+                  record.row.id,
+                  stored = stored,
+                  current = program.version
+                )
+              )
+            )
+          )
+        case Some(_) | None => Right(())
       starter <- principals.starter(record).left.map(RunSteps.Halt.Pause(_))
       models <- clients.forRun(record).left.map(RunSteps.Halt.Pause(_))
       result <- program.run(
@@ -41,7 +57,10 @@ final class RunPrograms[C^, P^](
 object RunPrograms:
   enum Refused extends Problem derives CanEqual:
     case StarterMissing(run: Id[RunJobs.Row])
-    def outcome: Outcome = Outcome.Refused
+    case PipelineChanged(run: Id[RunJobs.Row], stored: RunJobs.Version, current: RunJobs.Version)
+    def outcome: Outcome = this match
+      case StarterMissing(_)        => Outcome.Refused
+      case PipelineChanged(_, _, _) => Outcome.Conflict
 
   trait Clients extends SharedCapability:
     def forRun(record: RunService.Record): Either[Problems, ModelClients]

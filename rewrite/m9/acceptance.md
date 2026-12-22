@@ -2480,3 +2480,25 @@ Files for this coherent commit: automation-model Admissions, ReservingClients an
 automation-surface ModelWording; server ModelSpending, Composition and RunRestoreSuite; REST reference, ADR
 0094/index and this ledger. Pipeline version checks, engine-owned replays, trace retention and
 restored-density/native evidence remain open.
+
+### 14.37 S7 registered pipeline versions (branch `m9-s7b`, 2026-12-22)
+
+RunProgram declares its version; Engine admission records the registered value in durable specification metadata,
+overriding an internal request's supplied value. The retained-generation adapter exposes that version and selects
+the program again inside its execution bracket. A stored mismatch fails before starter resolution, client
+construction or checkpoints. Legacy absent versions remain compatible, matching master's optional version check.
+PipelineChanged and StarterMissing have explicit public wording. ADR 0095 records the boundary; no placeholder
+program is registered in production.
+
+The production adapter contract refuses a mismatch without changing attempts or calling the client, while the
+legacy run still replays. Both store twins verify persisted admission uses the registered version. Local uncached
+checks: step twins 47 each, production RunModelsSuite 2, RunWholeSuite 2, RunSupervisionReloadSuite 3, EngineSuite 3
+and architecture 26 across 13 suites: all 130 cases passed, with no database skips. The full format check,
+rejecting format canary and import audit of nine Scala files passed. An initial new fixture compile lacked its
+optics import; it was added before the successful checks. No schema, snapshot, enforcement rule or native build
+changed.
+
+Files for this coherent commit: automation-model RunProgram and Engine; automation-surface RunPrograms,
+RunWording and RunModelsSuite; server RunGenerations, Composition, ServerAnswers and RunRetryContract;
+REST reference, ADR 0095/index and this ledger. Engine-owned replays, trace retention and
+restored-density/native evidence remain open.
