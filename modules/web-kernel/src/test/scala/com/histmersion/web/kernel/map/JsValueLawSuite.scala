@@ -1,11 +1,14 @@
 package com.histmersion
 package web.kernel.map
 
+import web.kernel.map.JsValueLawSuite.Bare
+
 import munit.FunSuite
 import org.scalacheck.{Gen, Prop, Test}
 
 import scala.compiletime.asMatchable
-import scala.scalajs.js.{Any as JsAny, Array as JsArray, Dictionary as JsDictionary, JSON, Object as JsObject}
+import scala.scalajs.js.{native, Any as JsAny, Array as JsArray, Dictionary as JsDictionary, JSON, Object as JsObject}
+import scala.scalajs.js.annotation.JSGlobal
 
 final class JsValueLawSuite extends FunSuite:
   private def holds(property: Prop): Unit =
@@ -74,6 +77,16 @@ final class JsValueLawSuite extends FunSuite:
     assertEquals(JsValue.Text(" -27 ").asNumber, Some(-27.0))
     assertEquals(JsValue.of(new JsObject()), JsValue.Record(Map.empty))
 
+  test("a record without a prototype, as MapLibre gives a tile feature's properties, reads like any other"):
+    holds(Prop.forAll(Gen.listOfN(4, Gen.zip(name, value(2)))) { fields =>
+      val written = JsValue.Record(fields.toMap)
+      val bare = Bare.assign(target = Bare.create(JSON.parse("null")), source = written.toJs)
+      val feature =
+        Bare.assign(target = Bare.create(JSON.parse("null")), source = JsDictionary[JsAny]("properties" -> bare))
+      JsValue.of(bare) == written && JsValue.member(feature, "properties") == written &&
+      JsValue.features(JsArray(feature)) == Vector(JsValue.record("properties" -> written))
+    })
+
   test("rendered features read inherited geometry and ignore cyclic renderer internals"):
     val properties = JsValue.record("id" -> JsValue.Text("site"))
     val geometry = JsValue.record(
@@ -92,3 +105,10 @@ final class JsValueLawSuite extends FunSuite:
       JsValue.features(JsArray(feature, cyclic)),
       Vector.fill(2)(JsValue.record("properties" -> properties, "geometry" -> geometry))
     )
+
+object JsValueLawSuite:
+  @native
+  @JSGlobal("Object")
+  private[map] object Bare extends JsObject:
+    def create(prototype: Any): JsAny = native
+    def assign(target: Any, source: Any): JsAny = native

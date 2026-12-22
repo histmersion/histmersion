@@ -62,27 +62,35 @@ object JsValue:
   @native
   @JSGlobal("Reflect")
   private object Properties extends JsObject:
-    def get(target: JsObject, key: String): JsAny = native
+    def get(target: Any, key: String): JsAny = native
+
+  @native
+  @JSGlobal("Object")
+  private object Names extends JsObject:
+    def keys(target: Any): JsArray[String] = native
 
   private def numeral(number: Double): String =
     if number.isWhole && abs(number) < 1e15 then number.toLong.toString else number.toString
+
+  private def held(value: Any): Boolean = Option(value).isDefined && typeOf(value) == "object"
 
   def record(fields: (String, JsValue)*): JsValue = Record(fields.filter(_._2 != Absent).toMap)
 
   def listed(items: JsValue*): JsValue = Listed(items.toVector)
 
   def of(value: Any): JsValue = value.asMatchable match
-    case text: String                                     => Text(text)
-    case number: Double if !number.isNaN                  => Number(number)
-    case flag: Boolean                                    => Flag(flag)
-    case items: JsArray[?]                                => Listed(items.toVector.map(of))
-    case record: JsObject if typeOf(record) != "function" =>
-      Record(JsObject.entries(record).toVector.map(entry => entry._1 -> of(entry._2)).filter(_._2 != Absent).toMap)
+    case text: String                    => Text(text)
+    case number: Double if !number.isNaN => Number(number)
+    case flag: Boolean                   => Flag(flag)
+    case items: JsArray[?]               => Listed(items.toVector.map(of))
+    case fields if held(fields)          =>
+      Record(
+        Names.keys(fields).toVector.map(name => name -> of(Properties.get(fields, name))).filter(_._2 != Absent).toMap
+      )
     case _ => Absent
 
-  def member(value: Any, name: String): JsValue = value.asMatchable match
-    case record: JsObject => of(Properties.get(record, name))
-    case _                => Absent
+  def member(value: Any, name: String): JsValue =
+    if held(value) || typeOf(value) == "function" then of(Properties.get(value, name)) else Absent
 
   def members(values: Any, name: String): Vector[JsValue] = values.asMatchable match
     case items: JsArray[?] => items.toVector.map(item => member(item, name))

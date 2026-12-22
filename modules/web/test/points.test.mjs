@@ -16,6 +16,7 @@ test("point proxies, period filtering, media activation and graph work in Chromi
       await page.goto(`${server.origin}/explore`);
       await page.getByRole("button", { name: "A dated source", exact: true }).waitFor();
       const proxy = page.getByRole("button", { name: "A dated source", exact: true });
+      await page.waitForLoadState("networkidle");
       const before = server.requests.length;
       await proxy.focus();
       await page.locator(".map-card").filter({ hasText: "Evidence already in the feature" }).waitFor();
@@ -25,7 +26,8 @@ test("point proxies, period filtering, media activation and graph work in Chromi
       assert.equal(await page.getByRole("button", { name: "An undated site", exact: true }).count(), 0);
       assert.ok(server.requests.some((path) => path.startsWith("/api/tiles/sites/")));
       await page.getByRole("button", { name: "▲ Pictures", exact: true }).click();
-      const cluster = page.locator(".point-proxies button").filter({ hasText: "nearby" }).first();
+      const cluster = page.locator(".point-proxies button").filter({ hasText: /nearby \(.*Pictures/ }).first();
+      await cluster.waitFor();
       await cluster.focus();
       await cluster.press("Enter");
       const picture = page.getByRole("button", { name: "A picture", exact: true });
