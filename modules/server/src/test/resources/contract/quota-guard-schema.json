@@ -1,0 +1,1 @@
+{"$defs":{"Window":{"type":"object","required":["kind","percentUsed"],"properties":{"kind":{"type":"string"},"percentUsed":{"type":"number"},"resetsAt":{"type":["string","null"],"format":"date-time"}}}},"type":"object","required":["source","rateLimits"],"properties":{"source":{"type":"string"},"rateLimits":{"type":"array","items":{"$ref":"#/$defs/Window"}}}}

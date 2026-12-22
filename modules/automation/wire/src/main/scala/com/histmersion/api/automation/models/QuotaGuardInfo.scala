@@ -3,7 +3,7 @@ package api.automation.models
 
 import kernel.Newtype
 import kernel.boundary.json.NewtypeJson.given
-import kernel.boundary.json.WireConfig.given
+import kernel.boundary.json.WireConfig.Strict.given
 
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
 import hearth.kindlings.tapirschemaderivation.KindlingsSchema

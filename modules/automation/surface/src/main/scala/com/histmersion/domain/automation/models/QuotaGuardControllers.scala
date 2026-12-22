@@ -30,9 +30,9 @@ final class QuotaGuardControllers(
       authorization: Option[Gated.Authorization],
       human: => Either[Problems, Principal]
   ): Either[Problems, QuotaGuardInfo.Reply] =
-    QuotaGuardControllers.admitted(tokens, authorizer, authorization, human)(report(input))
+    shared.atomically(QuotaGuardControllers.admitted(tokens, authorizer, authorization, human)(report(input)))
 
-  private def report(input: QuotaGuardInfo): Either[Problems, QuotaGuardInfo.Reply] = shared.atomically {
+  private def report(input: QuotaGuardInfo): Either[Problems, QuotaGuardInfo.Reply] =
     val now = Spend.At.now(clock)
     val pool = PlanPool.ClaudePlan
     val source = if input.source == QuotaGuardInfo.Source("interactive") then PlanReading.Source.Interactive
@@ -62,7 +62,6 @@ final class QuotaGuardControllers(
           ),
           until.map(ModelsInfo.At.lift.carried(_))
         )
-  }
 
 object QuotaGuardControllers:
   def unavailable(tokens: RunTokens, authorizer: Authorizer): Gated[QuotaGuardInfo, QuotaGuardInfo.Reply]^ =
@@ -83,7 +82,7 @@ object QuotaGuardControllers:
       human: => Either[Problems, Principal]
   )(work: => Either[Problems, A]): Either[Problems, A] =
     authorization.flatMap(value => RunToken.Text.presented(Header.Value.lift.carried(value))) match
-      case Some(token) => tokens.admitted(RunToken.Offered.bearer(token), RunToken.Path.Shared).flatMap(_ => work)
+      case Some(token) => tokens.publishing(RunToken.Offered.bearer(token), RunToken.Path.Shared)(work)
       case None        => human.flatMap(principal => authorizer.lend(Grant.SettingsWrite, principal)(work).flatten)
 
   private type Text = Text.T

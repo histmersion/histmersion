@@ -24,6 +24,9 @@ final class RunToken private[agents] (
 
   private[agents] def authorized: Either[Problems, Set[AgentTool.Contribution.Read]] = authority.admitted(reads)
 
+  private[agents] def publishing[A](work: => Either[Problems, A]): Either[Problems, A] =
+    authority.publishing(reads)(work)
+
   private[agents] def proves(offered: RunToken.Offered): Boolean =
     text.verifies(offered.text)(RunToken.Text.same)
 
@@ -32,6 +35,9 @@ final class RunToken private[agents] (
 object RunToken:
   trait Authority:
     def admitted(reads: Set[AgentTool.Contribution.Read]): Either[Problems, Set[AgentTool.Contribution.Read]]
+
+    def publishing[A](reads: Set[AgentTool.Contribution.Read])(work: => Either[Problems, A]): Either[Problems, A] =
+      admitted(reads).flatMap(_ => work)
 
   object Authority:
     def unrestricted: Authority = new Authority:

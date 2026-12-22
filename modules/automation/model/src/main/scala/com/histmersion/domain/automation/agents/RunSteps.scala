@@ -35,6 +35,17 @@ final class RunSteps(
     def admitted(reads: Set[AgentTool.Contribution.Read]): Either[Problems, Set[AgentTool.Contribution.Read]] =
       leases.fenced(lease)(RunSteps.this.continuing).map(_ => reads)
 
+    override def publishing[A](reads: Set[AgentTool.Contribution.Read])(
+        work: => Either[Problems, A]
+    ): Either[Problems, A] =
+      runs.publishing(lease, run.row.id) { _ =>
+        for
+          _ <- admitted(reads)
+          answer <- work
+          _ <- leases.fenced(lease)(RunSteps.this.continuing)
+        yield answer
+      }
+
   def code[A](name: Checkpoint.Name, codec: Codec[A])(body: Writes -> Either[Problems, A]): Either[Halt, A] =
     codeAt(sequence.getAndUpdate(Checkpoint.Seq.after), name, codec)(body)
 

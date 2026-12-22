@@ -40,6 +40,11 @@ final class StepTokens(tokens: RunTokens, authorizer: Authorizer, grace: Live[Ru
     val current = new RunToken.Authority:
       def admitted(reads: Set[AgentTool.Contribution.Read]): Either[Problems, Set[AgentTool.Contribution.Read]] =
         authority.admitted(reads).map(_.intersect(LentTools.readable(authorizer, starter)))
+
+      override def publishing[B](reads: Set[AgentTool.Contribution.Read])(
+          publish: => Either[Problems, B]
+      ): Either[Problems, B] =
+        authority.publishing(reads.intersect(LentTools.readable(authorizer, starter)))(publish)
     val token = tokens.scoped(
       definition,
       step,
