@@ -17827,6 +17827,9 @@
           "docsUrl": {
             "type": "string"
           },
+          "doiResolver": {
+            "type": "string"
+          },
           "events": {
             "$ref": "#/components/schemas/Events"
           },
@@ -17881,6 +17884,9 @@
             "format": "int32",
             "type": "integer"
           },
+          "tilesMuted": {
+            "type": "string"
+          },
           "tilesTone": {
             "type": "string"
           },
@@ -17921,7 +17927,9 @@
           "jobPollMs",
           "keyRequired",
           "tilesTone",
+          "tilesMuted",
           "docsUrl",
+          "doiResolver",
           "mapStart",
           "setupDue",
           "buildId"

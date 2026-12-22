@@ -997,6 +997,7 @@ with the reason shown in parentheses. Credential defaults are withheld by the ca
 | <code>histmersion.ui.tablet-max-width-px</code> | Number | <code>HISTMERSION&#95;UI&#95;TABLET&#95;MAX&#95;WIDTH&#95;PX</code> | <code>1366</code> | Rebuilt | above the phone layout and at or below this width: the same map-first layout at tablet size (0: none) |
 | <code>histmersion.ui.tiles</code> | Text | <code>HISTMERSION&#95;TILES</code> | <code>"https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"</code> | Rebuilt |  |
 | <code>histmersion.ui.tiles-max-zoom</code> | Number |  | <code>12</code> | Rebuilt |  |
+| <code>histmersion.ui.tiles-muted</code> | Text | <code>HISTMERSION&#95;TILES&#95;MUTED</code> | <code>"https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png"</code> | Rebuilt | the online "Muted" base map's raster tiles |
 | <code>histmersion.ui.tiles-tone</code> | Text | <code>HISTMERSION&#95;TILES&#95;TONE</code> | <code>"light"</code> | Rebuilt | "dark" when &#96;tiles&#96; is a dark map: place names then switch to light text on a dark halo (the "Dark" base map always does) |
 | <code>histmersion.ui.time.default-from</code> | Number |  | <code>-3500</code> | Rebuilt |  |
 | <code>histmersion.ui.time.default-to</code> | Number |  | <code>-500</code> | Rebuilt |  |
