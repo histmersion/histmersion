@@ -4,6 +4,7 @@ package domain.catalogue.periods
 import api.catalogue.periods.{HistoricalPeriod as WirePeriod, PeriodsOperations}
 import api.kernel.time.Year as WireYear
 import domain.kernel.entity.Id
+import domain.kernel.grant.Granted
 import domain.kernel.principal.{Principal, User}
 import domain.kernel.problem.Outcome
 import domain.kernel.time.Year
@@ -100,6 +101,33 @@ final class PeriodsHandlersSuite extends FunSuite:
     )
     assert(answer.isRight, answer.toString)
     assertEquals(answer.toOption.get.periods.shown, "2")
+
+  test("an import after the seed rewrites the seed's periods and keeps their presets"):
+    val service = PeriodService.InMemory(SharedState(PeriodService.State(Vector.empty, Map.empty)))
+    val shared = PeriodsHandlers(
+      PeriodsControllers(
+        periods = service,
+        sources = PeriodsSources(
+          seedDocument = () => Right(document),
+          download = _ => Right(document),
+          collections = Vector(PeriodsOperations.Collection("p0test"))
+        ),
+        bounds = bounds
+      ),
+      Authorizer(everyone)
+    )
+    val local = PeriodsOperations.DatasetBody(
+      """{"authorities":{"p0test":{"source":{"title":"Test authority","yearPublished":"2021"},"periods":{"p0test1":{"label":"Old Kingdom, revised","start":{"in":{"year":"-2650"}},"stop":{"in":{"year":"-2150"}}}}}}}"""
+    )
+    val seeded = shared.answer(PeriodsOperations.Seed, None, person)
+    assertEquals(seeded.map(_.presets.shown), Right("1"))
+    val imported = shared.answer(PeriodsOperations.Import, (Vector.empty, None, local), person)
+    assertEquals(imported.map(_.presets.shown), Right("1"))
+    assertEquals(imported.map(_.skippedCount.shown), Right("0"))
+    given Granted.CatalogueRead = Granted.CatalogueRead(person)
+    val revised = service.get(HistoricalPeriod.Id("p0test1"))
+    assertEquals(revised.map(_.label), Right(HistoricalPeriod.Label("Old Kingdom, revised")))
+    assertEquals(revised.map(_.preset.isDefined), Right(true))
 
   test("fetch refuses an unknown source"):
     val answer = handlers(everyone).answer(
