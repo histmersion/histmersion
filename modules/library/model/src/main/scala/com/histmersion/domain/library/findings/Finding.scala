@@ -1,6 +1,7 @@
 package com.histmersion
 package domain.library.findings
 
+import domain.catalogue.places.{FindingPlaces, Place}
 import domain.kernel.creator.Creator
 import domain.kernel.database.ReadTx
 import domain.kernel.entity.Id
@@ -40,6 +41,15 @@ final case class Finding(
     updated: Finding.Time,
     origin: Id[Origin]
 ):
+  def placement: FindingPlaces.Finding = FindingPlaces.Finding(
+    id = FindingPlaces.Finding.Id.lift.carried(id),
+    name = region.map(Place.Name.Value.lift.carried(_)),
+    period = period.map(span => Place.Period(start = Some(span.start), end = Some(span.end))),
+    point = point.map(at =>
+      Place.Point(lat = Place.Lat.lift.carried(at.latitude), lon = Place.Lon.lift.carried(at.longitude))
+    )
+  )
+
   def samePlace(other: Finding, within: Finding.Kilometres): Finding.Threshold =
     val points = point
       .zip(other.point)

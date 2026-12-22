@@ -48,6 +48,19 @@ final class FindingPlacesSuite extends FunSuite:
       placements = Set("zz_finding" -> id, "zz_finding" -> elsewhere)
     )
 
+  test("replacing findings removes stale locations, preserves other sources and is idempotent"):
+    val other = finding.modify(_.id).setTo(FindingPlaces.Finding.Id("zz_other"))
+    val input = state(Vector(finding, other))
+      .modify(_.placements)
+      .using(_ + ("zz_other" -> id))
+    val moved = finding.modify(_.point).setTo(Some(Place.Point(Place.Lat(50.0), Place.Lon(34.6))))
+    val after = FindingPlaces.replace(input, Vector(finding.id), Vector(moved), codec, tolerance)
+    assertEquals(after.placements, Set("zz_other" -> id))
+    assertEquals(FindingPlaces.replace(after, Vector(finding.id), Vector(moved), codec, tolerance), after)
+    val removed = FindingPlaces.replace(after, Vector(finding.id), Vector.empty, codec, tolerance)
+    assertEquals(removed.findings, Vector(other))
+    assertEquals(removed.placements, Set("zz_other" -> id))
+
   test("losing one location preserves another and reset restores the edited location"):
     given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
     given Creator = Creator.Manual(Creator.Part.Known(Creator.Surface.Rest))

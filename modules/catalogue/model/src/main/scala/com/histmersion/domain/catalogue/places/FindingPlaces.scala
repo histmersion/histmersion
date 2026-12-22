@@ -3,12 +3,60 @@ package domain.catalogue.places
 
 import domain.catalogue.events.Event
 import domain.catalogue.gazetteer.GazetteerService
+import domain.kernel.database.WriteTx
+import domain.kernel.entity.Id
+import domain.kernel.problem.Problems
 import kernel.Newtype
+import util.database.SharedState
+import util.identity.Record
 
 import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
 
+import scala.annotation.tailrec
+
 object FindingPlaces:
+  trait Repository:
+    def materialiseSources(sources: Vector[Id[Record]], tolerance: GazetteerService.ToleranceKm)(using
+        WriteTx
+    ): Either[Problems, Unit]
+
+  trait Holding:
+    def located(findings: Vector[Finding.Id]): Vector[Place.Id]
+    def replaced(previous: Vector[Finding.Id], findings: Vector[Finding]): Unit
+
+  final class InMemory(
+      state: SharedState[CatalogueState],
+      codec: Event.Geometry.Codec,
+      tolerance: GazetteerService.ToleranceKm
+  ) extends Holding:
+    def located(findings: Vector[Finding.Id]): Vector[Place.Id] =
+      val known = findings.map(Finding.Id.rawOf).toSet
+      state.get().placements.toVector.collect { case (id, place) if known.contains(id) => place }
+
+    def replaced(previous: Vector[Finding.Id], findings: Vector[Finding]): Unit =
+      val _ = CatalogueState.updated(state)(before => replace(before, previous, findings, codec, tolerance))
+
+  def replace(
+      state: CatalogueState,
+      previous: Vector[Finding.Id],
+      findings: Vector[Finding],
+      codec: Event.Geometry.Codec,
+      tolerance: GazetteerService.ToleranceKm
+  ): CatalogueState =
+    val removed = (previous ++ findings.map(_.id)).toSet
+    val removedIds = removed.map(Finding.Id.rawOf)
+    val all = state.findings.filterNot(finding => removed.contains(finding.id)) ++ findings
+    val rewritten = state
+      .modify(_.findings)
+      .setTo(findings)
+      .modify(_.placements)
+      .using(_.filterNot((id, _) => removedIds.contains(id)))
+    @tailrec def loop(rest: List[Place.Id], done: CatalogueState): CatalogueState = rest match
+      case id :: more => loop(more, materialise(done, id, codec, tolerance))
+      case Nil        => done
+    loop(rewritten.places.keys.toList.sorted, rewritten).modify(_.findings).setTo(all)
+
   final case class Finding(
       id: Finding.Id,
       name: Option[Place.Name.Value],

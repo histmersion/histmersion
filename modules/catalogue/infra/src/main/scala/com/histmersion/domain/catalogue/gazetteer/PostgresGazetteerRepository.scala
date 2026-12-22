@@ -1,7 +1,7 @@
 package com.histmersion
 package domain.catalogue.gazetteer
 
-import domain.catalogue.places.Place
+import domain.catalogue.places.{FindingPlaces, Place}
 import domain.kernel.creator.Creator
 import domain.kernel.database.{ReadTx, WriteTx}
 import domain.kernel.entity.Id
@@ -20,7 +20,9 @@ import com.github.plokhotnyuk.jsoniter_scala.core.writeToString
 import hearth.kindlings.jsoniterjson.Json
 import hearth.kindlings.jsoniterjson.codec.JsonCodec.jsonValueCodec
 
-final class PostgresGazetteerRepository(exchange: Option[Carried.Site] = None) extends GazetteerService.Repository:
+final class PostgresGazetteerRepository(exchange: Option[Carried.Site] = None)
+    extends GazetteerService.Repository,
+      FindingPlaces.Repository:
   private def stamped()(using WriteTx): Unit = exchange.foreach { site =>
     val at = Bundle.Time.now(site.clock)
     val _ = sql"""UPDATE places SET updated_at = $at
