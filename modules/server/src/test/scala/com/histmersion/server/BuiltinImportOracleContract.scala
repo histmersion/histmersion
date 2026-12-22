@@ -65,9 +65,8 @@ abstract class BuiltinImportOracleContract extends FunSuite:
       }
       val trace = BuiltinMediaFixture(world)
       val sections = BuiltinMediaFixture.sections.take(22)
-      val supported = Set("wikidata", "depicts", "met", "cleveland", "aic", "pleiades", "opencontext", "europeana")
-      val cases = sections.zipWithIndex.filter((section, _) => supported(section.takeWhile(_ != ' ')))
-      assertEquals(cases.size, 18)
+      val cases = sections.zipWithIndex
+      assertEquals(cases.size, 22)
       cases.foreach { (section, index) =>
         val name = section.takeWhile(_ != ' ')
         val described = loaded(trace.providers.resolve(ImportProvider.Name.lift.carried(Settings.Text.of(name))))
@@ -204,7 +203,21 @@ abstract class BuiltinImportOracleContract extends FunSuite:
       "period",
       asset.period.start.zip(asset.period.end).map((start, end) => s"[${start.rawValue},${end.rawValue + 1L})")
     )
-    assertEquals(asset.kind, Some(Asset.Kind.Photo))
+    assertEquals(
+      asset.kind,
+      expected("kind")
+        .flatMap(_.asString)
+        .flatMap(
+          Map(
+            "figure" -> Asset.Kind.Figure,
+            "photo" -> Asset.Kind.Photo,
+            "map" -> Asset.Kind.Map,
+            "plan" -> Asset.Kind.Plan,
+            "scan" -> Asset.Kind.Scan
+          ).get
+        ),
+      s"$provider $key kind"
+    )
     assertEquals(asset.caption, None)
     text("thumbSha", Some(Bytes.sha256(asset.thumbnail.map(_.bytes).getOrElse(Bytes.from(Vector.empty))).shown))
     number("bytes", Some(Bytes.size(asset.figure.bytes).shown))

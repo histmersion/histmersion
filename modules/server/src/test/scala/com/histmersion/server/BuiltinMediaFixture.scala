@@ -62,10 +62,9 @@ final class BuiltinMediaFixture(world: MediaStoreContract.Fixture) extends Share
       val url = request.url.shown
       assertEquals(request.headers, Vector.empty)
       assert(request.hidden.forall(_.name == Header.Name("X-Api-Key")))
-      request.hidden.foreach(header =>
-        assertEquals(SecretHeader.revealed(header.name, header.value).value, "eu-fixture-key")
-      )
-      val fixtureHeader = if request.hidden.isEmpty then "" else "  X-Api-Key: eu-fixture-key\n"
+      val fixtureKey = if url.contains("api.si.edu") then "si-fixture-key" else "eu-fixture-key"
+      request.hidden.foreach(header => assertEquals(SecretHeader.revealed(header.name, header.value).value, fixtureKey))
+      val fixtureHeader = if request.hidden.isEmpty then "" else s"  X-Api-Key: $fixtureKey\n"
       val response = BuiltinMediaFixture.answer(url, bodies)
       val _ = seen.updateAndGet(
         _ :+ s"GET $url\n  User-Agent: $userAgent\n$fixtureHeader  -> ${response.status.shown} ${response.body.size} bytes\n"

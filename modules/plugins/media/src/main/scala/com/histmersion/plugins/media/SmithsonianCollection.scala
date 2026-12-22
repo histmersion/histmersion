@@ -2,6 +2,7 @@ package com.histmersion
 package plugins.media
 
 import plugin.api.{Http, Json, MediaCollection, MediaItem, MediaPlace, Plugin, Text}
+import upstreams.media.FreeTextDates
 
 import scala.language.experimental.captureChecking
 
@@ -128,6 +129,16 @@ object SmithsonianCollection:
           thumbUrl = image("Thumbnail Image", "thumbnail").map(MediaItem.ThumbUrl.of),
           originalUrl = image("High-resolution JPEG", "content").map(MediaItem.OriginalUrl.of),
           geography = MediaRecord.geography((places ++ levels).distinctBy((_, value) => Text.lower(value))),
+          period = labelled("date")
+            .collect {
+              case (Some(label), value)
+                  if Set("date", "date made", "date created", "creation date", "production date", "object date")
+                    .contains(label) =>
+                value
+            }
+            .iterator
+            .flatMap(value => FreeTextDates.Phrase.period(FreeTextDates.Phrase.of(value)))
+            .nextOption(),
           withheld = unit
             .filter(u => conf.excludedProviders.exists(_.plain.equalsIgnoreCase(u)))
             .map(u => MediaItem.Withheld.of(s"an excluded unit ($u)"))
