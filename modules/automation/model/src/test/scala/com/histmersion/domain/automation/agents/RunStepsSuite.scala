@@ -177,6 +177,64 @@ final class RunStepsSuite extends FunSuite:
       Vector(Checkpoint.Seq(1), Checkpoint.Seq(2), Checkpoint.Seq(3))
     )
 
+  test("an upstream read stays outside the owner transaction and a failed publication can retry"):
+    val fixture = Fixture(RunJobs.Dry.No)
+    val reads = fixture.memory.cell(0)
+    val owned = fixture.memory.cell(0)
+    val failure = NonEmptyVector.one(Engine.Refused.Interrupted)
+    def fetched: Either[Problems, Int] =
+      Right(reads.updateAndGet(_ + 1))
+    val failed = fixture.steps.fetched(Checkpoint.Name("upstream"), codec)(_ => fetched) { (_, _) =>
+      owned.set(1)
+      Left(failure)
+    }
+    assertEquals(failed, Left(RunSteps.Halt.Fail(failure)))
+    assertEquals(reads.get(), 1)
+    assertEquals(owned.get(), 0)
+    assertEquals(fixture.attempts.map(_.checkpoint.state), Vector(StepState.Failed))
+    val retried = fixture.steps.fetched(Checkpoint.Name("upstream"), codec)(_ => fetched) { (read, _) =>
+      owned.set(read)
+      Right(read)
+    }
+    assertEquals(retried, Right(2))
+    assertEquals(owned.get(), 2)
+    assertEquals(fixture.attempts.map(_.checkpoint.state), Vector(StepState.Failed, StepState.Done))
+    assertEquals(
+      fixture.steps.fetched(Checkpoint.Name("upstream"), codec)(_ => fetched)((read, _) => Right(read)),
+      Right(2)
+    )
+    assertEquals(reads.get(), 2)
+
+  test("losing the lease during an upstream read publishes no owner writes or checkpoint"):
+    val fixture = Fixture(RunJobs.Dry.No)
+    val owned = fixture.memory.cell(0)
+    val result = fixture.steps.fetched(Checkpoint.Name("upstream"), codec)(_ =>
+      fixture.leases.takeOver(Lease.Name.agents, Lease.Owner("holder:2"), Lease.Ttl(300L)).map(_ => 7)
+    ) { (read, _) =>
+      owned.set(read)
+      Right(read)
+    }
+    assert(result.isLeft)
+    assertEquals(owned.get(), 0)
+    assertEquals(fixture.attempts, Vector.empty)
+
+  test("a dry upstream checkpoint reads once and records its skipped owner write"):
+    val fixture = Fixture(RunJobs.Dry.Yes)
+    val reads = AtomicInteger(0)
+    val owned = fixture.memory.cell(0)
+    def execute: Either[RunSteps.Halt, Int] =
+      fixture.steps.fetched(Checkpoint.Name("upstream"), codec)(_ => Right(reads.incrementAndGet())) { (read, writes) =>
+        writes.write(Checkpoint.Output("{\"what\":\"upstream\"}")) {
+          owned.set(read)
+          Right(read)
+        }(7)
+      }
+    assertEquals(execute, Right(7))
+    assertEquals(execute, Right(7))
+    assertEquals(reads.get(), 1)
+    assertEquals(owned.get(), 0)
+    assertEquals(fixture.attempts.flatMap(_.wouldWrite), Vector(Checkpoint.Output("[{\"what\":\"upstream\"}]")))
+
   test("a reordered checkpoint is refused before running a different step"):
     val fixture = Fixture(RunJobs.Dry.No)
     assertEquals(fixture.steps.code(Checkpoint.Name("first"), codec)(_ => Right(1)), Right(1))

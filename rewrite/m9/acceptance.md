@@ -3042,3 +3042,30 @@ ReferencePages now removes trailing layout whitespace from pretty JSON, includin
 approval page. Its regression parses the result again and preserves whitespace inside JSON strings. All ten
 ReferencePagesSuite cases passed. SavepointsSuite (5) and PostgresSavepointsSuite (1) also passed. Together with
 the first batch these are **402 S8/rebase cases in 73 suites**; the three new S9 checkpoint cases are separate.
+
+The shared transaction regressions also passed in util-database-infra: InMemorySharedTransactionSuite 18,
+PostgresSharedTransactionSuite 19. The earlier server-project selection matched neither suite; its only
+executed suite was ReferencePagesSuite. The corrected invocation contributes 37 additional cases on the actual
+twins, bringing S8/rebase evidence to **439 cases in 75 suites**. No database suite was skipped.
+
+## 16. S9: library workflows and goal planning (branch `m9-s9`, 2026-12-22)
+
+Implementation is in progress. This section establishes no workflow or whole-block oracle equivalence.
+Current master remains `f232071fa7072d3f20034f6d10282f415a25abc8`; its Scala is read as behavior, not copied.
+Frozen answers remain unchanged.
+
+### 16.1 Upstream reads and atomic checkpoint publication
+
+RunSteps.fetched reads through a captured callback before opening checkpoint publication, preserving the
+original start time. Existing publication code rechecks the run and lease and commits owner writes with the
+checkpoint. Failed publication rolls back owner state while preserving the separately completed read; retry
+reads again and replay does not. Lease loss during a read publishes neither owner writes nor a checkpoint.
+Dry reads run once and record their skipped writes. [ADR 0100](../../docs/adr/0100-read-workflow-facts-before-checkpoint-publication.md)
+records the boundary and the repeatable-read limitation.
+
+`automation-model/compile` and uncached `RunStepsSuite` passed: **11 cases**, including three new cases for these
+failure, retry, fencing and dry/replay windows. The initial impure callback was rejected with `[E-PURE] fetch is
+an impure function (=>)`. The final signature follows the existing model callback convention,
+`(Unit -> Either[Problems, A])^{C}`; the formatter rejects a zero-argument pure arrow, so Unit is explicit.
+No enforcement, checker flag, architecture or schema changed. This is mechanism evidence, not the shared
+workflow contract or registered production workflows that the S9 row still requires.
