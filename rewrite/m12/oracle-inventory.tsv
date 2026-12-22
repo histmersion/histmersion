@@ -1854,7 +1854,6 @@ modules/server/src/test/scala/com/histmersion/server/CatalogueOracleSuite.scala	
 modules/server/src/test/scala/com/histmersion/server/CataloguePlanningContractSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
 modules/server/src/test/scala/com/histmersion/server/CataloguePluginsHostSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
 modules/server/src/test/scala/com/histmersion/server/CatalogueReferenceSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
-modules/server/src/test/scala/com/histmersion/server/CatalogueReplaySuite.scala	replay-suite	needs a law	not certified; audit the cases before removal
 modules/server/src/test/scala/com/histmersion/server/CatalogueTargetFactsSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
 modules/server/src/test/scala/com/histmersion/server/CheckpointRestoreLockSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
 modules/server/src/test/scala/com/histmersion/server/CliRuntimesSuite.scala	suite-review	needs a law	not certified; audit the cases before removal

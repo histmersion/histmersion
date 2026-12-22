@@ -14,7 +14,7 @@ Mean and worst wall time per suite over the last 150 pre-push logs (`.claude/not
 | MediaOracleReadSuite | 171.3 | 456.9 | 97 | **retired** (§2.1) |
 | DataMergePlanReplaySuite | 45.8 | 147.2 | 3 | **retired** (§2.5) |
 | ResearchOracleReplaySuite | 42.2 | 171.9 | 454 | **retired** (§2.6) |
-| CatalogueReplaySuite | 40.5 | 112.6 | 3 | |
+| CatalogueReplaySuite | 40.5 | 112.6 | 3 | **retired** (§2.7) |
 | BundleImportReplaySuite | 18.5 | 112.3 | 2 | |
 | CatalogueBundleReplaySuite | 18.5 | 32.1 | 3 | |
 | MediaLinkOracleSuite | 16.8 | 80.9 | 3 | **retired** (§2.2) |
@@ -315,6 +315,36 @@ Mutations:
 Time: replay means 42.2 s + 4.4 s (worst 171.9 s + 20.1 s) → no added suite time beyond one case in
 `ArticleExportSuite`; the contracts already ran.
 
+### 2.7 Catalogue exchange — `CatalogueReplaySuite` (retired)
+
+What it did: drove master's recorded catalogue mutations (`DataReplay` requests of `CatalogueOracleSuite`: place
+imports, periods, events, attestations, site types) into fresh worlds with master's identities, exported native
+bundles and compared them with master's archives, reproduced master's three plan rounds (`# the plan, round 1–3`) on
+both twins, and on Postgres applied the plan through a real import and the persistent job and compared home's rows
+with master's. (`CatalogueBundleReplaySuite`, in the ranking from older logs, no longer exists on `next`.)
+
+Under the cut-over bar the capability is: catalogue records travel in bundles, plan against home with their questions,
+and apply without loss. Covered by:
+
+| capability | covered by |
+|---|---|
+| places, periods, events, attestations and site types survive owner writes and travel in (since-)bundles with their evidence and decided candidates; removal deletes an event and detaches its children idempotently | `CatalogueContributionSuite` (both twins) |
+| catalogue planning: parent folds before dependent events, place and period choices, event collisions with validated names, detached optional targets, staged owner writes and ambient rollback | `CataloguePlanningContractSuite` (both twins) |
+| a mixed bundle with a place, a period, events (one deleted), an attestation plans, applies through the job, replans to zero, bumps the map-change groups of the changed kinds | `DataMergeLawSuite` (now also requires the event kind to change, the deleted event to be gone at home and the kept one present) |
+| the merge refuses a concurrent change (the catalogue relies on `MergeApply.unchanged`) | `MergeApplyContractSuite` |
+
+Ledger: the 24 `catalogue/exchange.txt` steps it executed (21 S9 apply/table steps and the 3 S6 plan rounds) are
+marked `retired` (`RetireM8Ledger.py`, ids in `.claude/notes/oracle-retire-catalogue-ids.txt`); `DataOracleSuite` no
+longer credits catalogue S9 or S6 steps and counts 746 `same` and 269 `retired`.
+
+Mutation:
+
+| # | mutation | caught by |
+|---|---|---|
+| 21 | `PostgresEventExchange.removed` deletes nothing | `CatalogueContributionSuite` (removal case); `DataMergeLawSuite` both cases, after adding the law that an event deleted at work is gone at home after the merge (before it, the merge's replan-to-zero did not notice) |
+
+Time: replay mean 40.5 s (worst 112.6 s) → no new suite.
+
 ## 3. Inventory
 
 `rewrite/m12/oracle-inventory.tsv` is regenerated with `python3 tools/refactor/OracleRetirement.py --write` in each
@@ -362,6 +392,7 @@ contract tests; this table is the list M12 reads.
 | DataMergePlanReplaySuite | refuse a merge over a concurrent edit without writing | DataMergeLawSuite; per-owner compare-and-set contracts (§2.5) |
 | DataMergePlanReplaySuite | export source and article notes after renames | DataMergeLawSuite; NoteRoundTripSuite |
 | DataMergePlanReplaySuite | lint and safe fixes on imported data | DataMergeLawSuite (runs); the lint rules' own suites |
+| CatalogueReplaySuite | catalogue records in bundles: export, plan, apply, removal | §2.7 |
 | ResearchOracleReplaySuite, ServedToolReplaySuite | every research article capability (list, read, coverage, write, patch, versions, rename/delete, review, drafts, lint/repair, note export/import, pages) | the table in §2.6 |
 
 ## 6. CI wiring
