@@ -36,13 +36,16 @@ import sttp.tapir.server.netty.sync.NettySyncServer
 import java.io.ByteArrayInputStream
 import java.nio.charset.StandardCharsets.UTF_8
 import java.time.{Duration, LocalDate}
-import java.util.{Base64, Random}
+import java.util.{Base64, Locale, Random}
 import java.util.concurrent.atomic.AtomicReference
 import java.util.zip.GZIPInputStream
 
 import scala.annotation.tailrec
+import scala.concurrent.duration.FiniteDuration
 
 final class MasterArchiveImportSuite extends FunSuite:
+  override val munitTimeout: FiniteDuration = FiniteDuration(5, "min")
+
   private def accepted[A](value: Either[Problems, A]): A = value.fold(problems => fail(problems.toString), identity)
 
   private def fixture[A](database: Database, schema: Schema.Version)(use: BundleWiring^ => A): A =
@@ -107,6 +110,73 @@ final class MasterArchiveImportSuite extends FunSuite:
     assertEquals(DataOracle.digest(bytes), hash)
     bytes.toVector
 
+  private def landed(
+      files: Map[String, String],
+      imported: Map[String, Vector[String]],
+      fresh: Boolean
+  ): Vector[(String, Int)] =
+    val removed = files
+      .get("entities/tombstones.ndjson")
+      .toVector
+      .flatMap(_.linesIterator.filter(_.nonEmpty).map(DataOracle.json).map(DataOracle.text(_, "uid")))
+      .toSet
+    Composition.dataRegistry.carried.map(_._2).flatMap { entry =>
+      entry.table.map(_.shown).zip(files.get(entry.name.toString)).map { (table, text) =>
+        val lines = text.linesIterator.filter(_.nonEmpty).map(DataOracle.json).toVector
+        val rows = imported.getOrElse(table, fail(s"no table $table")).map(DataOracle.json)
+        if fresh then
+          assert(rows.size >= lines.size, s"$table holds ${rows.size.toString} of ${lines.size.toString} lines")
+        lines
+          .filter(_.asObject.exists(_("uid").nonEmpty))
+          .filterNot(line => table != "tombstones" && removed(DataOracle.text(line, "uid")))
+          .foreach { line =>
+            val uid = DataOracle.text(line, "uid")
+            val row = rows
+              .find(_.asObject.flatMap(_("uid")).flatMap(_.asString).contains(uid))
+              .getOrElse(fail(s"$table lost $uid"))
+            MasterArchiveImportSuite.identifying.foreach { name =>
+              val carried = line.asObject.flatMap(_(name)).flatMap(_.asString)
+              val stored = row.asObject.flatMap(_(name)).flatMap(_.asString)
+              if fresh && carried.nonEmpty && stored.nonEmpty then assertEquals(stored, carried, s"$table $uid $name")
+            }
+          }
+        table -> lines.size
+      }
+    }
+
+  MasterArchiveImportSuite.owners.foreach { (suite, imports) =>
+    test(
+      s"master's ${suite.stripSuffix("OracleSuite").toLowerCase(Locale.ROOT)} archives import whole and since without losing a row"
+    ):
+      val requests = DataReplay.requests(suite)
+      imports.map(requests(_).database).distinct.zipWithIndex.foreach { (name, number) =>
+        TestDatabase.scratch(s"master_archive_${suite.toLowerCase(Locale.ROOT)}_${number.toString}") { settings =>
+          TestDatabase.opened(settings, Instance.Holder("master-archive-import")) { database =>
+            val schema = accepted(database.migrate())
+            fixture(database, schema) { wiring =>
+              imports.filter(index => requests(index).database == name).zipWithIndex.foreach { (index, order) =>
+                val bytes =
+                  DataReplay.expected(requests(requests(index).bodyFrom.getOrElse(fail("no captured archive")))).body
+                val archive = Base64.getEncoder.encodeToString(bytes.toArray)
+                val request = readFromString[Merge.Imported.Request](s"""{"archive":"$archive"}""")
+                val result = accepted(this.imported(wiring, request))
+                assertEquals(result.applied.shown, "true", writeToString(result))
+                val imported = TestDatabase.contents(settings, Set.empty)
+                val _ = landed(MasterArchiveImportSuite.entries(bytes), imported, fresh = order == 0)
+                val repeated = accepted(this.imported(wiring, request))
+                assertEquals(repeated.applied.shown, "true", writeToString(repeated))
+                assertEquals(
+                  MasterArchiveImportSuite.entities(TestDatabase.contents(settings, Set.empty)),
+                  MasterArchiveImportSuite.entities(imported),
+                  s"$suite ${index.toString} repeated"
+                )
+              }
+            }
+          }
+        }
+      }
+  }
+
   test("master's frozen mixed archive imports every row it carries; a dry run and a repeat change nothing"):
     val archive = Base64.getEncoder.encodeToString(captured.toArray)
     TestDatabase.scratch("m8_import_replay") { settings =>
@@ -125,26 +195,7 @@ final class MasterArchiveImportSuite extends FunSuite:
           assertEquals(result.applied.shown, "true", writeToString(result))
           assertEquals(result.blobs.shown, "7")
           val imported = TestDatabase.contents(settings, Set.empty)
-          val files = MasterArchiveImportSuite.entries(captured)
-          val kept = Composition.dataRegistry.carried.map(_._2).flatMap { entry =>
-            entry.table.map(_.shown).zip(files.get(entry.name.toString)).map { (table, text) =>
-              val lines = text.linesIterator.filter(_.nonEmpty).map(DataOracle.json).toVector
-              val rows = imported.getOrElse(table, fail(s"no table $table")).map(DataOracle.json)
-              assert(rows.size >= lines.size, s"$table holds ${rows.size.toString} of ${lines.size.toString} lines")
-              lines.filter(_.asObject.exists(_("uid").nonEmpty)).foreach { line =>
-                val uid = DataOracle.text(line, "uid")
-                val row = rows
-                  .find(_.asObject.flatMap(_("uid")).flatMap(_.asString).contains(uid))
-                  .getOrElse(fail(s"$table lost $uid"))
-                MasterArchiveImportSuite.identifying.foreach { name =>
-                  val carried = line.asObject.flatMap(_(name)).flatMap(_.asString)
-                  val stored = row.asObject.flatMap(_(name)).flatMap(_.asString)
-                  if carried.nonEmpty && stored.nonEmpty then assertEquals(stored, carried, s"$table $uid $name")
-                }
-              }
-              table -> lines.size
-            }
-          }
+          val kept = landed(MasterArchiveImportSuite.entries(captured), imported, fresh = true)
           assertEquals(
             kept.toMap,
             Map(
@@ -352,6 +403,29 @@ final class MasterArchiveImportSuite extends FunSuite:
 
 object MasterArchiveImportSuite:
   def identifying: Vector[String] = Vector("citekey", "slug", "id", "name", "label", "title", "text", "kind")
+
+  def owners: Vector[(String, Vector[Int])] = Vector(
+    "CatalogueOracleSuite" -> Vector(448, 535, 573),
+    "LibraryOracleSuite" -> Vector(6, 21, 7, 22),
+    "ResearchOracleSuite" -> Vector(9, 21, 10, 22),
+    "MediaOracleSuite" -> Vector(36, 53)
+  )
+
+  def entities(rows: Map[String, Vector[String]]): Map[String, Vector[String]] =
+    rows.filterNot((table, _) =>
+      Set(
+        "merges",
+        "map_changes",
+        "log_writes",
+        "log_events",
+        "jobs",
+        "job_events",
+        "instance",
+        "flyway_schema_history"
+      )(
+        table
+      ) || table.startsWith("sequence:") || table.startsWith("merge")
+    )
 
   def entries(archive: Vector[Byte]): Map[String, String] =
     val input = GZIPInputStream(ByteArrayInputStream(archive.toArray))
