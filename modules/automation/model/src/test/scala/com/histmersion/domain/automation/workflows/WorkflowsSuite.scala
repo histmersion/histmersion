@@ -2,9 +2,11 @@ package com.histmersion
 package domain.automation.workflows
 
 import domain.automation.agents.{AgentDefinition, AgentRole, AgentRoster, AgentTool, AnsweringTool, ToolName}
+import domain.automation.managers.Manager
 import domain.automation.subjects.{Goal, Subject}
 import domain.kernel.problem.Problems
 
+import hearth.kindlings.optics.syntax.*
 import munit.FunSuite
 
 final class WorkflowsSuite extends FunSuite:
@@ -17,9 +19,12 @@ final class WorkflowsSuite extends FunSuite:
     def target: WorkflowDefinition.Target = WorkflowDefinition.Target.Article
     def description: WorkflowDefinition.Description = WorkflowDefinition.Description("declared for the registry")
 
-  final private class Kind(val kind: ManagerKindDefinition.Kind, val items: Vector[ManagerKindDefinition.Item])
-      extends ManagerKindDefinition:
-    def cron: Option[ManagerKindDefinition.Cron] = None
+  private def kindOf(kind: ManagerKindDefinition.Kind, items: Vector[ManagerKindDefinition.Item]): ScriptedKind =
+    ScriptedKind(
+      kind,
+      items.map(item => ScriptedKind.runless(item, ManagerKindDefinition.JobType.Wire.lift.rewrapped(item))),
+      Vector.empty
+    )
 
   final private class Objective(val objective: ObjectiveProgress.Objective) extends ObjectiveProgress:
     def linked: Either[Problems, Map[Goal.Slug, Vector[Subject]]] = Right(Map.empty)
@@ -55,8 +60,8 @@ final class WorkflowsSuite extends FunSuite:
       AgentDefinition.Probe
     ),
     Vector(
-      Kind(ManagerKindDefinition.Kind("review"), Vector(ManagerKindDefinition.Item("article-review"))),
-      Kind(ManagerKindDefinition.Kind("seed"), Vector(ManagerKindDefinition.Item("article-compile")))
+      kindOf(ManagerKindDefinition.Kind("review"), Vector(ManagerKindDefinition.Item("article-review"))),
+      kindOf(ManagerKindDefinition.Kind("seed"), Vector(ManagerKindDefinition.Item("article-compile")))
     ),
     Vector(Objective(ObjectiveProgress.Objective("articles"))),
     Vector(Effect(ApprovalEffect.Subject("ArticleFilter")))
@@ -128,7 +133,7 @@ final class WorkflowsSuite extends FunSuite:
   test("a manager kind, item kind, objective or effect registered twice is refused"):
     val twice = changed(
       managerKinds = contributions.managerKinds :+
-        Kind(ManagerKindDefinition.Kind("review"), Vector(ManagerKindDefinition.Item("article-compile"))),
+        kindOf(ManagerKindDefinition.Kind("review"), Vector(ManagerKindDefinition.Item("article-compile"))),
       objectives = contributions.objectives ++ contributions.objectives,
       effects = contributions.effects ++ contributions.effects
     )
@@ -137,6 +142,7 @@ final class WorkflowsSuite extends FunSuite:
       Vector(
         Workflows.Refused.KindsTwice(Vector(ManagerKindDefinition.Kind("review"))),
         Workflows.Refused.ItemsTwice(Vector(ManagerKindDefinition.Item("article-compile"))),
+        Workflows.Refused.JobTypesTwice(Vector(ManagerKindDefinition.JobType.Wire("article-compile"))),
         Workflows.Refused.ObjectivesTwice(Vector(ObjectiveProgress.Objective("articles"))),
         Workflows.Refused.EffectsTwice(Vector(ApprovalEffect.Subject("ArticleFilter")))
       )
@@ -200,3 +206,55 @@ final class WorkflowsSuite extends FunSuite:
       "def write(using domain.kernel.grant.Granted.LibraryWrite): Unit = (); def tool(using AgentTool.Grant[AgentTool.GetSource]): Unit = write"
     )
     assert(write.contains("LibraryWrite"), write)
+
+  test("an item's state key claimed by two kinds, a setting named twice and an unregistered pipeline are refused"):
+    val key = Manager.Item.StateKey("history")
+    val claiming = (kind: ManagerKindDefinition.Kind, item: ManagerKindDefinition.Item) =>
+      ScriptedKind(
+        kind,
+        Vector(
+          ScriptedKind
+            .runless(item, ManagerKindDefinition.JobType.Wire.lift.rewrapped(item))
+            .modify(_.state)
+            .setTo(Vector(key, key))
+        ),
+        Vector.empty
+      )
+    val piped = ScriptedKind(
+      ManagerKindDefinition.Kind("watch"),
+      Vector(
+        ScriptedKind
+          .runless(ManagerKindDefinition.Item("currency-check"), ManagerKindDefinition.JobType.Wire("currency"))
+          .modify(_.work)
+          .setTo(ManagerKindDefinition.Work.Pipeline(WorkflowDefinition.Id("currency-check")))
+      ),
+      Vector(ManagerKindDefinition.SettingKey("sweeps"), ManagerKindDefinition.SettingKey("sweeps"))
+    )
+    assertEquals(
+      refused(
+        changed(managerKinds =
+          Vector(
+            claiming(ManagerKindDefinition.Kind("review"), ManagerKindDefinition.Item("article-review")),
+            claiming(ManagerKindDefinition.Kind("seed"), ManagerKindDefinition.Item("article-compile")),
+            piped
+          )
+        )
+      ),
+      Vector(
+        Workflows.Refused.StateKeysTwice(Vector(key)),
+        Workflows.Refused.SettingKeysTwice(
+          ManagerKindDefinition.Kind("watch"),
+          Vector(ManagerKindDefinition.SettingKey("sweeps"))
+        ),
+        Workflows.Refused.PipelineUnregistered(
+          ManagerKindDefinition.Item("currency-check"),
+          WorkflowDefinition.Id("currency-check")
+        )
+      )
+    )
+    assertEquals(
+      refused(
+        changed(managerKinds = Vector(claiming(ManagerKindDefinition.Kind("review"), ManagerKindDefinition.Item("a"))))
+      ),
+      Vector.empty
+    )
