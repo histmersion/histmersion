@@ -1,7 +1,7 @@
 package com.histmersion
 package domain.automation.approvals
 
-import domain.automation.subjects.{Approval, OpenWork, Subject}
+import domain.automation.subjects.{Approval, OpenWork, Proposal, Subject}
 import domain.kernel.creator.Creator
 
 import munit.FunSuite
@@ -108,3 +108,62 @@ final class ProposalWritingSuite extends FunSuite:
           case Right(ApprovalService.Content.Source(decoded)) => assertEquals(decoded, value)
           case _                                              => fail("the rewritten proposal must retain its meaning")
       case _ => fail("the original payload must remain readable")
+
+  test("subject proposals written for filters and article plans are read back and rewritten byte for byte"):
+    val proposals = StoredProposals()
+    val selection = Proposal.Selection(
+      query = Some(OpenWork.Text("zq bronze")),
+      topics = Vector(OpenWork.Text("metallurgy")),
+      tags = Vector.empty,
+      status = Vector.empty,
+      places = Vector.empty,
+      authors = Vector.empty,
+      from = Some(OpenWork.Number(-1200)),
+      to = None,
+      extraQueries = Vector(OpenWork.Text("zq tin"))
+    )
+    val filter = Proposal.Filter(
+      Proposal.Filtered(
+        slug = Subject("zq-article"),
+        filter = selection,
+        rationale = OpenWork.Text("the article's sources"),
+        total = OpenWork.Number(12),
+        cited = OpenWork.Number(3),
+        citedIn = OpenWork.Number(2),
+        missed = Vector(Subject("zqmissed")),
+        sample = Vector(Subject("zqsample"))
+      )
+    )
+    val plan = Proposal.Articles(
+      Proposal.Planned(
+        goal = Subject("zq-goal"),
+        rationale = OpenWork.Text("two articles"),
+        articles = Vector(
+          Proposal.Article(
+            slug = Subject("zq-new"),
+            title = OpenWork.Text("A new article"),
+            kind = OpenWork.Text("concept"),
+            filter = selection,
+            why = OpenWork.Text("uncovered"),
+            hits = OpenWork.Number(7),
+            overlap = Proposal.Ratio(0.25),
+            overlapWith = Some(Subject("zq-old"))
+          )
+        ),
+        dropped = Vector(
+          OpenWork
+            .Issue(OpenWork.Text("Content"), OpenWork.Text("Answer"), OpenWork.Text("taken"), OpenWork.Actor.Owner),
+          OpenWork.Issue(OpenWork.Text("Run"), OpenWork.Text("Halted"), OpenWork.Text("quota"), OpenWork.Actor.Agents)
+        )
+      )
+    )
+    Vector(Approval.Kind("article-filter") -> filter, Approval.Kind("article-plan") -> plan).foreach { (kind, value) =>
+      val written = proposals.subject(value)
+      proposals.read(record(kind, Subject("zq"), written)) match
+        case Right(ApprovalService.Content.Subject(decoded)) => assertEquals(proposals.subject(decoded), written)
+        case _                                               => fail("the subject reader must accept the new writer")
+    }
+    proposals.read(record(Approval.Kind("article-plan"), Subject("zq"), proposals.subject(plan))) match
+      case Right(ApprovalService.Content.Subject(Proposal.Articles(decoded))) =>
+        assertEquals(decoded.dropped.map(_.actor), Vector(OpenWork.Actor.Owner, OpenWork.Actor.Agents))
+      case _ => fail("the plan's dropped reasons must keep who acts on them")

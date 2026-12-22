@@ -127,6 +127,7 @@ object ApprovalService:
     def read(record: Record): Either[Problems, Content]
     def source(value: SourceProposal): Payload
     def plan(value: OpenWork.Plan): Payload
+    def subject(value: Proposal): Payload
 
   final case class RunContext(goal: Option[Subject], manager: Option[Subject])
   trait Runs:

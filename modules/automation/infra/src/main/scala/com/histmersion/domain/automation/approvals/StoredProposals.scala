@@ -2,7 +2,7 @@ package com.histmersion
 package domain.automation.approvals
 
 import domain.automation.stored.{AdditionalProposal, WorkProposal}
-import domain.automation.subjects.{Approval, OpenWork}
+import domain.automation.subjects.{Approval, OpenWork, Proposal}
 import domain.kernel.problem.Problems
 import kernel.Newtype
 import util.nonempty.NonEmptyVector
@@ -16,6 +16,8 @@ final class StoredProposals extends ApprovalService.Proposals:
     StoredProposals.Text.payload(writeToString(value.transformInto[WorkProposal.Source]))
   def plan(value: OpenWork.Plan): ApprovalService.Payload =
     StoredProposals.Text.payload(writeToString(value.transformInto[WorkProposal.Plan]))
+  def subject(value: Proposal): ApprovalService.Payload =
+    StoredProposals.Text.payload(AdditionalProposal.written(value))
 
   def read(record: ApprovalService.Record): Either[Problems, ApprovalService.Content] =
     val kind = record.proposed.kind
