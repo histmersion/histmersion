@@ -251,6 +251,27 @@ trait CompileWorkflowContract extends FunSuite:
       assert(value(world.storage.runs.listed).forall(!_.row.specification.parent.contains(run.row.id)))
     }
 
+  test("a new article without a title or a filter is refused when the run is started; an existing one needs neither"):
+    withWorld { world =>
+      seed(world)
+      val rig = Rig(world, Scripted())
+      assertEquals(
+        rig.admitted(RunJobs.Document("""{"topics":["zqtin"]}""")).left.map(_.toVector),
+        Left(Vector(CompileArticle.Refused.Untitled(slug)))
+      )
+      assertEquals(
+        rig.admitted(RunJobs.Document("""{"title":"Tin"}""")).left.map(_.toVector),
+        Left(Vector(CompileArticle.Refused.Unfiltered(slug)))
+      )
+      assertEquals(value(world.storage.runs.listed), Vector.empty)
+      val _ = value(
+        world.writing.put(slug, existing, WritingService.Gate.Lenient, summon[Creator])(using
+          Granted.ResearchWrite(Principal.Local)
+        )
+      )
+      assert(rig.admitted(RunJobs.Document("{}")).isRight)
+    }
+
   test("a master compile run paused after extract-1 continues at extract-2 without asking for extract-1 again"):
     withWorld { world =>
       seed(world)
@@ -587,6 +608,18 @@ object CompileWorkflowContract:
               .modify(_.origin)
               .setTo(Some(RunJobs.Origin("person")))
           )
+        )
+      )
+
+    def admitted(params: RunJobs.Document): Either[Problems, RunService.Record] =
+      engine.start(
+        lease,
+        RunService.Request(
+          RunJobs.Pipeline("compile-article"),
+          RunJobs.Target.lift.carried(slug),
+          params,
+          RunJobs.Dry.No,
+          starter = Some(Principal.Local)
         )
       )
 
