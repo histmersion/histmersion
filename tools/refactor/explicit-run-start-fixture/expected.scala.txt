@@ -1,0 +1,5 @@
+object Fixture:
+  val first = RunInfo.Start(a, b, c, d, e, f, g, h, i, j, k, l, fix = None, rounds = None, title = None, kind = None, query = None, topics = None, tags = None, modelFor = None)
+  val second = WireRunInfo.Start(a, b, params = c, dryRun = d, model = e, budgetUsd = f, budgetTokens = g, acquireItem = h, goal = i, parent = j, createdBy = k, via = l, fix = None, rounds = None, title = None, kind = None, query = None, topics = None, tags = None, modelFor = None)
+  val other = Foreign.Start(a, b, c, d, e, f, g, h, i, j, k, l)
+  val shorter = RunInfo.Start(a, b)
