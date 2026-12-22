@@ -1,0 +1,9 @@
+{
+  "role": "reader-fixture",
+  "tools": {
+    "get_source": ["library-read"],
+    "passages": ["library-read"],
+    "check_edits": ["article-read"]
+  },
+  "starterPermissions": ["library-read"]
+}
