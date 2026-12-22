@@ -13,7 +13,7 @@ Mean and worst wall time per suite over the last 150 pre-push logs (`.claude/not
 |---|---:|---:|---:|---|
 | MediaOracleReadSuite | 171.3 | 456.9 | 97 | **retired** (§2.1) |
 | DataMergePlanReplaySuite | 45.8 | 147.2 | 3 | **retired** (§2.5) |
-| ResearchOracleReplaySuite | 42.2 | 171.9 | 454 | |
+| ResearchOracleReplaySuite | 42.2 | 171.9 | 454 | **retired** (§2.6) |
 | CatalogueReplaySuite | 40.5 | 112.6 | 3 | |
 | BundleImportReplaySuite | 18.5 | 112.3 | 2 | |
 | CatalogueBundleReplaySuite | 18.5 | 32.1 | 3 | |
@@ -268,6 +268,53 @@ marked `retired` in `oracle/m8/ledger.jsonl` by `tools/refactor/RetireM8Ledger.p
 
 Time: replay mean 45.8 s (worst 147.2 s) → `DataMergeLawSuite` about 15–19 s.
 
+### 2.6 Research articles — `ResearchOracleReplaySuite` and `ServedToolReplaySuite` (retired)
+
+What they did: `ResearchOracleReplaySuite` restored pinned-master research checkpoints and replayed its own ledger
+(`oracle/research/ledger.tsv`, 427 entries): every article read over HTTP and MCP (R0–R2), coverage (R3), puts and
+patches (R6, R7), version history (R8), article and source renames and deletes with their rows (R9a–c), the review
+(R10b), draft checks (R11), per-article lint and repair (R12), the corpus lint rules (R13), mirror-note export (R14),
+note import (R15a), article pages (R16) and the M4 source writes the scenario needs, comparing each answer with
+master's (by sentence, or with a recorded `intended` difference). `ServedToolReplaySuite` replayed master's MCP
+article and picture tool calls through the production server and credited 31 `research/articles.txt` and
+`media/pictures.txt` steps in the M8 ledger.
+
+Under the cut-over bar (functional parity, not identical answers) what they covered is the research capabilities, and
+each already has a lasting contract on both twins; one gap (importing a note as a new article) was added:
+
+| capability (replay part) | covered by |
+|---|---|
+| list articles, slugs, kinds, text and source/goal filters (R0, R1) | `ListingServiceContract`, `ArticleSlugsSuite`, `ArticleServiceContract` (backlinks, cites) |
+| read an article in its views, by old slug, with cited records (R2) | `ArticlesControllersSuite`, `ArticleServiceContract` (canonical, load) |
+| coverage of a recorded filter (R3) | `CoverageServiceContract`, `CoverageSuite` |
+| write an article whole; strict formatting gate; refusals write nothing (R6) | `WritingServiceContract`, `ArticlePutSuite`, `FormattingServiceContract` |
+| patch title, summary, body, reasons; ifUpdatedAt; refusals (R7) | `WritingServiceContract`, `ArticlePatchSuite`, `CritiqueServiceContract` |
+| version history (R8) | `WritingServiceContract` (versions), `ArticleVersionSuite`, `PostgresVersionTextSuite` |
+| rename and delete articles; links, versions, aliases follow; source renames and deletes reach articles (R9a–c) | `RenamingServiceContract`, `ResearchReferrerSuite`, `ArticleRenameSuite` |
+| the review state and ledger (R10b) | `ReviewServiceContract`, `ReviewSuite`, `LedgerStoredSuite` |
+| check a draft or edits without writing (R11) | `DraftServiceContract`, `DraftSuite` |
+| per-article lint and its safe repair (R12); the corpus rules (R13) | `AuditServiceContract`, `AuditSuite`, `FormattingServiceContract` |
+| export the mirror note, REST and MCP, by old slug (R14) | `ArticleExportSuite` |
+| import a note: stale skipped, forced, strict, old slug, no frontmatter, a new article (R15a) | `ArticleExportSuite` (the new-article case added here) |
+| article pages, fragments, index, permissions (R16) | `ArticlePagesSuite` |
+| MCP article and picture tools through the production server (`ServedToolReplaySuite`) | the tools are the same operations as REST (`ArticleExportSuite` MCP export; `MediaReadRoutesSuite` MCP tools); production serving: `DataMergeLawSuite`'s production calls |
+
+Ledgers: the 251 research-ledger entries the replay executed (every non-M8 entry `same` or `intended`) are marked
+`retired` by `tools/refactor/RetireResearchLedger.py`; `ResearchHandoffSuite` now counts 32 `same` (M8's, credited by
+M8's own replays), 251 `retired` and 144 `notYet`, and reads the M4 writes and branch markers as retired. The 31 M8
+ledger steps `ServedToolReplaySuite` credited are marked `retired` with `RetireM8Ledger.py`; `DataOracleSuite` counts
+770 `same` and 245 `retired`.
+
+Mutations:
+
+| # | mutation | caught by |
+|---|---|---|
+| 19 | `Listing` orders kind tallies by ascending count | `InMemoryListingServiceSuite` |
+| 20 | `ImportControllers` skips a fresh note instead of a stale one | `ArticleExportSuite` |
+
+Time: replay means 42.2 s + 4.4 s (worst 171.9 s + 20.1 s) → no added suite time beyond one case in
+`ArticleExportSuite`; the contracts already ran.
+
 ## 3. Inventory
 
 `rewrite/m12/oracle-inventory.tsv` is regenerated with `python3 tools/refactor/OracleRetirement.py --write` in each
@@ -280,15 +327,13 @@ The media replays come first as a family although `DataMergePlanReplaySuite` (45
 they share one seeded composition (`MediaReadRoutesSuite`'s scenario) and one 15 MB oracle directory
 (`oracle/media/http/`), which can only be deleted when its last reader goes. Remaining readers of it:
 
-- `ServedToolReplaySuite`'s picture-tool case. It credits seven `media/pictures.txt` steps in the master ledger that
-  `DataOracleSuite` holds to `same`; retiring it means taking those steps out of the ledger, so it goes with the
-  ledger's own retirement (or with the research half of the suite, which credits `research/articles.txt`).
 - `MediaContributionSuite`'s lint projection (the recorded `/api/lint?rule=media-licence` answer and MCP lint text);
   the rest of that suite reads `DataReplay` bundle archives (`MediaOracleSuite` requests), a separate component.
 - `MediaOracle`, `MediaOracleServer` and `mediaRestoredServer` (support; `RealConverterDbSuite` uses
   `MediaOracleServer.served` as a plain Postgres server).
 
-Then `DataMergePlanReplaySuite`, `ResearchOracleReplaySuite`, `CatalogueReplaySuite`.
+`DataMergePlanReplaySuite` (§2.5), `ResearchOracleReplaySuite` and `ServedToolReplaySuite` (§2.6) followed; next is
+`CatalogueReplaySuite` with `CatalogueBundleReplaySuite`.
 
 ## 5. Capabilities covered
 
@@ -317,6 +362,7 @@ contract tests; this table is the list M12 reads.
 | DataMergePlanReplaySuite | refuse a merge over a concurrent edit without writing | DataMergeLawSuite; per-owner compare-and-set contracts (§2.5) |
 | DataMergePlanReplaySuite | export source and article notes after renames | DataMergeLawSuite; NoteRoundTripSuite |
 | DataMergePlanReplaySuite | lint and safe fixes on imported data | DataMergeLawSuite (runs); the lint rules' own suites |
+| ResearchOracleReplaySuite, ServedToolReplaySuite | every research article capability (list, read, coverage, write, patch, versions, rename/delete, review, drafts, lint/repair, note export/import, pages) | the table in §2.6 |
 
 ## 6. CI wiring
 
