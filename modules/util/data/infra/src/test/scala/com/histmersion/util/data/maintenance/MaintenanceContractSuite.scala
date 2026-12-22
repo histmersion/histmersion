@@ -20,7 +20,7 @@ import com.augustnagro.magnum.sql
 import munit.FunSuite
 
 import java.time.{Clock, Duration, Instant, ZoneOffset}
-import java.util.concurrent.atomic.AtomicReference
+import java.util.concurrent.atomic.{AtomicInteger, AtomicReference}
 
 import scala.caps.SharedCapability
 
@@ -43,6 +43,7 @@ final class MaintenanceContractSuite extends FunSuite:
     def contents: Vector[String]
     def lossless: Boolean
     def failing(failure: Failure): Unit
+    def invalidations: Int
 
   private def clock: Clock = Clock.fixed(Instant.parse("2026-12-13T10:11:12Z"), ZoneOffset.UTC)
   private def creator: Creator = Creator.Unattributed(Creator.Surface.Rest)
@@ -71,6 +72,7 @@ final class MaintenanceContractSuite extends FunSuite:
   private def memory(work: Fixture^ -> Unit): Unit =
     val state = AtomicReference(Vector.empty[String])
     val failure = AtomicReference(Failure.None)
+    val renewals = AtomicInteger(0)
     val storage = Files.inMemory(Location.Backups)
     assertEquals(storage.write(Backup.File.key(file), Content.utf8("PGDMP memory fixture")), Right(()))
     val settings = DatabaseSettings(
@@ -113,7 +115,9 @@ final class MaintenanceContractSuite extends FunSuite:
         val _ = (patience, creator)
         val quiet = new Maintenance.Quiet:
           def guarded(): Either[Problems, Maintenance.Rows] = Right(Maintenance.Rows.counted(state.get()))
-          def renewed(): Either[Problems, Schema.Version] = Right(Schema.Version("116"))
+          def renewed(): Either[Problems, Schema.Version] =
+            val _ = renewals.incrementAndGet()
+            Right(Schema.Version("116"))
           def reconcile(): Vector[Problems] = reconciliation(failure)
         val ready = new Restore.Prepared:
           def run(): Either[Problems, Backup.Elapsed] =
@@ -135,6 +139,7 @@ final class MaintenanceContractSuite extends FunSuite:
       def contents: Vector[String] = state.get()
       def lossless: Boolean = state.get() == kept
       def failing(next: Failure): Unit = failure.set(next)
+      def invalidations: Int = renewals.get()
     work(fixture)
 
   private def postgres(name: String)(work: Fixture^ -> Unit): Unit =
@@ -165,6 +170,7 @@ final class MaintenanceContractSuite extends FunSuite:
                   val restores =
                     StoredRestore(storage, processes, Tool("pg_restore"), settings, clock, Files.Count(65536L))
                   val failure = AtomicReference(Failure.None)
+                  val invalidated = AtomicInteger(0)
                   val owners = new Maintenance.Owners:
                     def guarded(using ReadTx): Either[Problems, Maintenance.Rows] =
                       sql"SELECT count(*) FROM maintenance_contract"
@@ -177,7 +183,9 @@ final class MaintenanceContractSuite extends FunSuite:
                       val _ = (slice, creator)
                       throw UnsupportedOperationException("the contract does not invoke an owner reindex task")
                   val recovery = new Maintenance.Recovery:
-                    def invalidate()(using quiet: Writes.Quiet): Vector[Problems] = Vector.empty
+                    def invalidate()(using quiet: Writes.Quiet): Vector[Problems] =
+                      val _ = invalidated.incrementAndGet()
+                      Vector.empty
                     def reconcile(transactor: Transactor, creator: Creator)(using
                         granted: Granted.SettingsWrite,
                         quiet: Writes.Quiet
@@ -201,6 +209,7 @@ final class MaintenanceContractSuite extends FunSuite:
                     def lossless: Boolean =
                       TestDatabase.contents(settings, Set("log_events", "log_writes", "log_counts")) == before
                     def failing(next: Failure): Unit = failure.set(next)
+                    def invalidations: Int = invalidated.get()
                     val permit: Permit = admission
                     val service: MaintenanceService = MaintenanceService(site, permit, Set(table))
                     val backups: BackupService = BackupService(archives, permit)
@@ -286,6 +295,21 @@ final class MaintenanceContractSuite extends FunSuite:
         fixture.occupied()
         assert(fixture.service.restore(fixture.archive, Maintenance.Force.Confirmed, Duration.ZERO, creator).isRight)
         assertEquals(fixture.contents, kept)
+      }
+
+    test(
+      s"${twin.toString}: every restore that replaces rows invalidates the derived figures once; a refused one never"
+    ):
+      within(twin, "invalidation") { fixture =>
+        given Granted.SettingsWrite = grant
+        fixture.occupied()
+        assert(fixture.service.restore(fixture.archive, Maintenance.Force.Required, Duration.ZERO, creator).isLeft)
+        assertEquals(fixture.invalidations, 0)
+        fixture.empty()
+        assert(fixture.service.restore(fixture.archive, Maintenance.Force.Required, Duration.ZERO, creator).isRight)
+        assertEquals(fixture.invalidations, 1)
+        assert(fixture.service.restore(fixture.archive, Maintenance.Force.Confirmed, Duration.ZERO, creator).isRight)
+        assertEquals(fixture.invalidations, 2)
       }
 
     test(s"${twin.toString}: backup exclusion lasts through preparation and cancellation releases it"):
