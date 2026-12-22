@@ -387,6 +387,27 @@ final class Supervisor(
     }
 
 object Supervisor:
+  def libraryWide: Set[ManagerKindDefinition.Kind] =
+    Set(ManagerKindDefinition.Kind("review"), ManagerKindDefinition.Kind("enrich"))
+
+  def ensured(managers: ManagerService, kinds: Vector[ManagerKindDefinition])(using
+      Creator
+  ): Either[Problems, Vector[Manager]] =
+    all(kinds.filter(kind => libraryWide.contains(kind.kind))) { kind =>
+      managers.ensure(
+        ManagerService.Created(
+          Manager.Id.lift.rewrapped(kind.kind),
+          kind.kind,
+          None,
+          Manager.State.Paused,
+          Manager.PauseRuns(literal = false),
+          Manager.Config.empty,
+          None,
+          None
+        )
+      )
+    }
+
   trait Approvals:
     def decided(id: Approval.Id): Either[Problems, ManagerKindDefinition.Decided]
 

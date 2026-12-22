@@ -8,6 +8,7 @@ import api.settings.instance.{About, Info}
 import config.automation.{
   AgentStateConfig,
   GenerationConfig,
+  ManagersConfig,
   RunDocumentConfig,
   RunReadConfig,
   RunSupervisorConfig,
@@ -60,6 +61,7 @@ import domain.automation.agents.{
 }
 import domain.automation.approvals.{ApprovalService, PostgresApprovalRepository, StoredProposals}
 import domain.automation.goals.{GoalRecordService, GoalService, PostgresGoalRepository}
+import domain.automation.managers.{ManagerService, PostgresManagerRepository}
 import domain.automation.models.{
   Answer,
   Budgets,
@@ -1836,6 +1838,9 @@ object Serving:
                               runStorage = Some(
                                 RunStorage.postgres(opened.transactor, clock, Ids(clock, SecureRandom()), runDocuments)
                               ),
+                              managerStore = Some(
+                                ManagerService(opened.transactor, PostgresManagerRepository(), clock)
+                              ),
                               runSupervision = Some(runSupervision),
                               runGraph = Some(graph),
                               runWatchdog = Some(runWatchdog),
@@ -2068,6 +2073,13 @@ object Serving:
                                           )
                                           .flatMap(identity)
                                       )
+                                      ManagersConfig.settings(layers.resolved) match
+                                        case Right(managing) =>
+                                          Scope.retrying(managing.tick, opened.workers, Periodic.Name("managers"))(
+                                            composition.managerTick(managing)
+                                          )
+                                        case Left(error) =>
+                                          Logger.root.warn(s"managers not started: ${error.toString}")
                                       Scope
                                         .retrying(Duration.ofSeconds(1), opened.workers, Periodic.Name("event-jobs"))(
                                           composition.authorizer

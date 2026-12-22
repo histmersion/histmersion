@@ -54,6 +54,7 @@ import config.automation.{
   CodexRetentionConfig,
   GenerationConfig,
   GoalPlanningConfig,
+  ManagersConfig,
   ModelSettingsConfig,
   PlanConfig,
   PromptConfig,
@@ -151,6 +152,7 @@ import domain.automation.approvals.{
   ApprovalService,
   ApprovalSettlement,
   DecisionPolicy,
+  DecisionState,
   RunApprovalStore
 }
 import domain.automation.data.MetaMirror
@@ -162,6 +164,7 @@ import domain.automation.goals.{
   GoalRecordService,
   GoalService
 }
+import domain.automation.managers.{Admission as ManagerAdmission, ManagerService, Supervisor}
 import domain.automation.models.{
   Admissions,
   Budgets,
@@ -182,7 +185,7 @@ import domain.automation.models.{
   Spending
 }
 import domain.automation.subjects.{Approval, OpenWorkService, SubjectService}
-import domain.automation.workflows.ApprovalEffect
+import domain.automation.workflows.{ApprovalEffect, ManagerKindDefinition}
 import domain.automation.worklists.{QueueControllers, QueueHandlers, QueueService}
 import domain.catalogue.checks.CatalogueChecks
 import domain.catalogue.data.CatalogueFigures
@@ -629,6 +632,7 @@ final class Composition(
     val modelSpending: Option[ModelSpending] = None,
     val modelAdmissions: Option[Admissions] = None,
     val runStorage: Option[RunStorage] = None,
+    val managerStore: Option[ManagerService] = None,
     val runSupervision: Option[Live[RunSupervisor.Settings]] = None,
     val runGraph: Option[Graph[Layers, Http^{}]] = None,
     val runWatchdog: Option[Live[RunWatchdog.Settings]] = None,
@@ -1377,6 +1381,46 @@ final class Composition(
     RegisteredGazetteers(plugins, pluginGuard, pluginHttp, gazetteer, gazetteerSettings.batch)
   lazy val eventCatalogues: CatalogueProviderHandlers = CatalogueProviderHandlers(plugins, pluginGuard, authorizer)
   lazy val admissions: Admissions = modelAdmissions.getOrElse(Admissions.of(Vector.empty, Vector.empty))
+  def managerKinds: Vector[ManagerKindDefinition] = Vector.empty
+
+  def managerTick(settings: ManagersConfig.Settings): Either[Problems, Unit] =
+    given Creator = Creator.Automated(
+      Creator.Part.Known(Creator.Plugin("engine")),
+      Creator.Part.Known(Creator.Workflow("managers")),
+      Creator.Part.Known(Creator.Agent.Code),
+      Creator.Part.Known(Creator.Surface.Internal)
+    )
+    (managerStore, runStorage, runSupervisor.flatMap(_.lease), settings.running) match
+      case (Some(store), Some(storage), Some(lease), ManagersConfig.Running.On) =>
+        val decisions = new Supervisor.Approvals:
+          def decided(id: Approval.Id): Either[Problems, ManagerKindDefinition.Decided] =
+            approvals
+              .found(id)
+              .map(record =>
+                record.state match
+                  case DecisionState.Open     => ManagerKindDefinition.Decided.Open
+                  case DecisionState.Approved => ManagerKindDefinition.Decided.Approved
+                  case DecisionState.Rejected => ManagerKindDefinition.Decided.Rejected
+                  case DecisionState.Failed   => ManagerKindDefinition.Decided.Failed
+              )
+        val kinds = managerKinds
+        for
+          _ <- Supervisor.ensured(store, kinds)
+          report <- Supervisor(
+            store,
+            storage.runs,
+            storage.leases,
+            kinds,
+            decisions,
+            ManagerAdmission.roundRobin,
+            settings.supervisor,
+            clock
+          ).tick(lease)
+        yield report.failures.foreach(failure =>
+          Logger.root.warn(s"manager tick: ${failure.manager.toString}: ${failure.problems.toString}")
+        )
+      case (_, _, _, ManagersConfig.Running.On | ManagersConfig.Running.Off) => Right(())
+
   val runSupervisor: Option[RunSupervisor] =
     (runEngine, runStorage, modelSpending, runSupervision) match
       case (Some(engine), Some(storage), Some(spending), Some(policy)) =>

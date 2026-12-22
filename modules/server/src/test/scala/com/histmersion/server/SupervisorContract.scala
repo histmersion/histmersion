@@ -240,6 +240,34 @@ abstract class SupervisorContract extends FunSuite:
       assertEquals(kind.fired.get(), 1)
     }
 
+  test("the library-wide review and enrich managers are created paused once, and a stored one is never overwritten"):
+    withEngine { engine =>
+      val kinds = Vector(
+        Scripted(ManagerKindDefinition.Kind("review")),
+        Scripted(ManagerKindDefinition.Kind("enrich")),
+        Scripted(ManagerKindDefinition.Kind("seed"))
+      )
+      val created = ok(Supervisor.ensured(engine.managers, kinds))
+      assertEquals(
+        created.map(manager => (manager.id, manager.state)),
+        Vector(
+          Manager.Id("review") -> Manager.State.Paused,
+          Manager.Id("enrich") -> Manager.State.Paused
+        )
+      )
+      val _ = ok(
+        engine.managers.moved(
+          Manager.Id("review"),
+          expected = Manager.State.Paused,
+          to = Manager.State.Active,
+          Manager.PauseRuns(literal = true)
+        )
+      )
+      val again = ok(Supervisor.ensured(engine.managers, kinds))
+      assertEquals(again.map(_.state), Vector(Manager.State.Active, Manager.State.Paused))
+      assertEquals(ok(engine.managers.listed).map(_.id), Vector(Manager.Id("enrich"), Manager.Id("review")))
+    }
+
   test("with the lease lost, a dispatch publishes nothing"):
     withEngine { engine =>
       val _ = active(engine, None, None)
@@ -255,9 +283,9 @@ abstract class SupervisorContract extends FunSuite:
 object SupervisorContract:
   final case class Engine(managers: ManagerService, runs: RunService, leases: LeaseService, lease: Lease)
 
-  final class Scripted extends ManagerKindDefinition:
+  final class Scripted(val kind: ManagerKindDefinition.Kind = ManagerKindDefinition.Kind("scripted"))
+      extends ManagerKindDefinition:
     val fired: AtomicInteger = AtomicInteger(0)
-    def kind: ManagerKindDefinition.Kind = ManagerKindDefinition.Kind("scripted")
     def creator: Creator = Creator.unrecorded
     def items: Vector[ManagerKindDefinition.ItemKind] = Vector.empty
     def cron: Option[Cron.Text] = None
