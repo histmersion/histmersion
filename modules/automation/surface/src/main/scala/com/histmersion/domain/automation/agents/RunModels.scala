@@ -168,8 +168,7 @@ object RunModels:
       .map((message, index) => message.modify(_.n).setTo(StepAttempt.Message.Number.numbered(index + 1)))
     RunSteps.Details(
       model = Some(ref.wire),
-      actualModel =
-        result.servedBy.headOption.map(served => ModelRef(ref.provider, ModelRef.Model.lift.carried(served)).wire),
+      actualModel = result.servedBy.headOption.map(ModelRef.Wire.lift.carried(_)),
       usage = result.usage,
       cost = billing.cost(result.usage),
       firstCallTokens = result.calls.headOption.map(_.usage.input),

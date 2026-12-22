@@ -32,6 +32,7 @@ plus `--goal`, `--since`, `--until`, `--subject`, `--limit`, `--before` and `--u
 Dates use UTC; `--until 2026-12-20` includes that day, and relative bounds such as `--since 7d` use the server clock.
 Lists are bounded by the shared search/page settings, include counts under the other filters, and print the next
 older cursor. `--json` returns `{runs,page}` with that metadata in the body.
+Model/provider filters use configured run and step references; a step's reported `actualModel` is shown separately.
 
 S9 declares `merge apply <bundle> --plan <hash>`, with planning's `--resolutions`, repeated
 `--resolve` and `--editions` selections, confirmation, `--json` and bounded job following.
