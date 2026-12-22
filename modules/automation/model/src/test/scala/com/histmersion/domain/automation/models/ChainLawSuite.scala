@@ -70,6 +70,47 @@ final class ChainLawSuite extends FunSuite:
       picked == eligible(links.toList, fallthrough, planHit = false)
     })
 
+  test("incremental fact requests reach the same choice without asking beyond the pick"):
+    holds(Prop.forAll(links, Gen.oneOf(Chain.Fallthrough.values.toSeq)) { (links, fallthrough) =>
+      val chain = Chain.of(links.map(_._1)).toOption.get
+      val states = links.map((model, standing, _) => model -> standing).toMap
+      val prices = links.map((model, _, paid) => model -> paid).toMap
+      @scala.annotation.tailrec
+      def visit(known: Map[ModelRef, Chain.Standing], asked: Vector[ModelRef]): (Chain.Choice, Vector[ModelRef]) =
+        chain.inspect(known, prices(_), fallthrough) match
+          case Chain.Inspection.Need(model)   => visit(known.updated(model, states(model)), asked :+ model)
+          case Chain.Inspection.Chosen(found) => found -> asked
+      val (found, asked) = visit(Map.empty, Vector.empty)
+      val bounded = found match
+        case Chain.Choice.Picked(model, _) =>
+          val later = links.map(_._1).dropWhile(_ != model).drop(1).toSet
+          asked.forall(ref => !later.contains(ref))
+        case Chain.Choice.Unusable(_) | Chain.Choice.Exhausted(_, _, _, _) => true
+      found == choice(links, fallthrough) && asked.distinct == asked && bounded
+    })
+
+  test("a paid model blocked by consent is never requested as an unknown fact"):
+    val first = ref("claude-code:sonnet")
+    val second = ref("anthropic:sonnet")
+    val third = ref("local:qwen")
+    val chain = Chain.of(Vector(first, second, third)).toOption.get
+    val known = Map(
+      first -> Chain.Standing.Exhausted(
+        why,
+        Some(at(500)),
+        Some(Billing.Pool("claude-plan")),
+        Chain.PlanBlocked.Blocked
+      )
+    )
+    assertEquals(
+      chain.inspect(
+        known,
+        model => if model == second then Chain.Paid.Paid else Chain.Paid.Free,
+        Chain.Fallthrough.Refused
+      ),
+      Chain.Inspection.Need(third)
+    )
+
   test("with fallthrough allowed, the pick is exactly the first usable model"):
     holds(Prop.forAll(links) { links =>
       val first = links.collectFirst { case (model, Chain.Standing.Usable, _) => model }

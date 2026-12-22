@@ -6,6 +6,7 @@ import util.nonempty.NonEmptyVector
 
 import java.time.Clock
 
+import scala.annotation.tailrec
 import scala.caps.SharedCapability
 
 final class ModelPicker(
@@ -28,19 +29,27 @@ final class ModelPicker(
   ): Either[Problems, ModelPicker.Picked] =
     settings.spending.map { spending =>
       admissions.configure(spending.caps)
-      val standings = chain.models.map(ref => ref -> standing(spending, ref, look)).toMap
       val paid = chain.models
         .map(ref => ref -> spending.billing(ref).fold(_ => Chain.Paid.Paid, _.paid))
         .toMap
-      ModelPicker.Picked(
-        chain.choose(
-          standing = ref => standings.getOrElse(ref, Chain.Standing.Unready(ModelPicker.unknown(ref))),
-          paid = ref => paid.getOrElse(ref, Chain.Paid.Paid),
-          fallthrough = fallthrough
-        ),
-        chain.models.map(ref => ref -> standings.getOrElse(ref, Chain.Standing.Unready(ModelPicker.unknown(ref))))
-      )
+      val known = look match
+        case ModelPicker.Look.Pick => Map.empty[ModelRef, Chain.Standing]
+        case ModelPicker.Look.View => chain.models.map(ref => ref -> standing(spending, ref, look)).toMap
+      picking(chain, fallthrough, spending, paid, known)
     }
+
+  @tailrec private def picking(
+      chain: Chain,
+      fallthrough: Chain.Fallthrough,
+      spending: Spending,
+      paid: Map[ModelRef, Chain.Paid],
+      known: Map[ModelRef, Chain.Standing]
+  ): ModelPicker.Picked =
+    chain.inspect(known, ref => paid.getOrElse(ref, Chain.Paid.Paid), fallthrough) match
+      case Chain.Inspection.Need(ref) =>
+        picking(chain, fallthrough, spending, paid, known.updated(ref, standing(spending, ref, ModelPicker.Look.Pick)))
+      case Chain.Inspection.Chosen(choice) =>
+        ModelPicker.Picked(choice, chain.models.flatMap(ref => known.get(ref).map(ref -> _)))
 
   private def standing(spending: Spending, ref: ModelRef, look: ModelPicker.Look): Chain.Standing =
     spending.billing(ref) match

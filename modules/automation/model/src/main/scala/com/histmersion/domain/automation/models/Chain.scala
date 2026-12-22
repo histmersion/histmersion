@@ -15,7 +15,30 @@ final case class Chain private (models: Vector[ModelRef]) derives CanEqual:
       paid: ModelRef -> Chain.Paid,
       fallthrough: Chain.Fallthrough
   ): Chain.Choice =
-    Chain.walk(Chain.Walk(standing, paid, fallthrough), models, Vector.empty, Vector.empty, planHit = false)
+    Chain
+      .walk[Nothing](
+        Chain.Walk(model => Right(standing(model)), paid, fallthrough),
+        models,
+        Vector.empty,
+        Vector.empty,
+        planHit = false
+      )
+      .fold[Chain.Choice](impossible => impossible, identity)
+
+  def inspect(
+      known: Map[ModelRef, Chain.Standing],
+      paid: ModelRef -> Chain.Paid,
+      fallthrough: Chain.Fallthrough
+  ): Chain.Inspection =
+    Chain
+      .walk[ModelRef](
+        Chain.Walk(model => known.get(model).toRight(model), paid, fallthrough),
+        models,
+        Vector.empty,
+        Vector.empty,
+        planHit = false
+      )
+      .fold(Chain.Inspection.Need(_), Chain.Inspection.Chosen(_))
 
 object Chain:
   def empty: Chain = Chain(Vector.empty)
@@ -60,35 +83,40 @@ object Chain:
     case Unusable(passed: Vector[Passed])
     case Exhausted(passed: Vector[Passed], frees: Option[Frees], held: Vector[Billing.Pool], plan: PlanBlocked)
 
-  final private case class Walk(
-      standing: ModelRef -> Standing,
+  enum Inspection derives CanEqual:
+    case Need(model: ModelRef)
+    case Chosen(choice: Choice)
+
+  final private case class Walk[E](
+      standing: ModelRef -> Either[E, Standing],
       paid: ModelRef -> Paid,
       fallthrough: Fallthrough
   )
 
   final private case class Spent(passed: Passed, freesAt: Option[Spend.At], held: Option[Billing.Pool])
 
-  @tailrec private def walk(
-      by: Walk,
+  @tailrec private def walk[E](
+      by: Walk[E],
       rest: Vector[ModelRef],
       notReady: Vector[Passed],
       exhausted: Vector[Spent],
       planHit: Boolean
-  ): Choice =
+  ): Either[E, Choice] =
     rest.headOption match
-      case None        => ended(notReady, exhausted, planHit)
+      case None        => Right(ended(notReady, exhausted, planHit))
       case Some(model) =>
         val tail = rest.drop(1)
         if planHit && by.fallthrough == Fallthrough.Refused && by.paid(model) == Paid.Paid then
           walk(by, tail, notReady :+ Passed(model, Why.PlanOnly), exhausted, planHit)
         else
           by.standing(model) match
-            case Standing.Usable       => Choice.Picked(model, notReady ++ exhausted.map(_.passed))
-            case Standing.Unready(why) =>
+            case Left(needed)                 => Left(needed)
+            case Right(Standing.Usable)       => Right(Choice.Picked(model, notReady ++ exhausted.map(_.passed)))
+            case Right(Standing.Unready(why)) =>
               walk(by, tail, notReady :+ Passed(model, Why.Unready(why)), exhausted, planHit)
-            case Standing.Unavailable(why) =>
+            case Right(Standing.Unavailable(why)) =>
               walk(by, tail, notReady :+ Passed(model, Why.Unavailable(why)), exhausted, planHit)
-            case Standing.Exhausted(why, freesAt, held, plan) =>
+            case Right(Standing.Exhausted(why, freesAt, held, plan)) =>
               walk(
                 by,
                 tail,
