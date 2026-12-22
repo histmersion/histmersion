@@ -388,6 +388,18 @@ final class LibraryContributionSuite extends FunSuite:
         val verified = archives.verify(input).fold(problems => fail(problems.toString), identity)
         assertEquals(verified.ok, Bundle.Check.Passed)
         assertEquals(exported.manifest.blobs.count, Bundle.Blobs.Count(2))
+        assertEquals(source.consistent(all, before, exported.manifest.files), Right(()))
+        assertEquals(
+          source
+            .consistent(
+              all,
+              before.modify(_.reference.periods).setTo(Bundle.Reference.Count(7)),
+              exported.manifest.files
+            )
+            .left
+            .map(_.head),
+          Left(Bundle.Refused.ConcurrentSnapshot)
+        )
         val _ = sources
           .put(key, put(key).modify(_.title).setTo(Source.Title("changed at the same clock")), creator)
           .fold(problems => fail(problems.toString), identity)
