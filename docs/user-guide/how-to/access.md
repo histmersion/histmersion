@@ -13,18 +13,22 @@ your user alone. The server's log says where it wrote it. To use a key of your o
 `HISTMERSION_API_KEY` in the server's environment; a new key takes effect when the server restarts and
 ends every open browser session.
 
+Beside it the server keeps a second key, `mcp.key`, for your AI assistants. It may do everything the
+owner's key may do except change the administrative settings (below), so an assistant tricked by a
+document it read cannot change which programs the server runs, who may connect, or where a secret goes.
+
 - **The `histmersion` command** reads `$HISTMERSION_TOKEN`, else the file `cli.token-file` names, else
   `owner.key` beside its settings file. On the computer the server runs on, nothing needs setting.
-- **Your AI assistant (MCP)** sends the key as `Authorization: Bearer <key>`. In a checkout,
-  `just mcp-json` writes `.mcp.json` with the key from `owner.key` (or `$HISTMERSION_TOKEN`), readable
+- **Your AI assistant (MCP)** sends the assistant key as `Authorization: Bearer <key>`. In a checkout,
+  `just mcp-json` writes `.mcp.json` with the key from `mcp.key` (or `$HISTMERSION_MCP_TOKEN`), readable
   by you alone. For another client, add the header to its MCP server entry, for example in Claude Code:
 
   ```json
   { "mcpServers": { "histmersion": { "type": "http", "url": "http://localhost:8000/mcp",
-      "headers": { "Authorization": "Bearer ${HISTMERSION_TOKEN}" } } } }
+      "headers": { "Authorization": "Bearer ${HISTMERSION_MCP_TOKEN}" } } } }
   ```
 
-  with `export HISTMERSION_TOKEN="$(cat ~/.config/histmersion/owner.key)"` in your shell.
+  with `export HISTMERSION_MCP_TOKEN="$(cat ~/.config/histmersion/mcp.key)"` in your shell.
 - **The browser** asks for the key once, the first time a page needs more than the public operations,
   and opens a session with it (`auth.session-hours`, a week by default). The key itself is not kept in
   the browser.
@@ -34,8 +38,9 @@ ends every open browser session.
 Changing a setting that runs a program, opens the network, holds a secret or decides who is let in (the
 `auth`, `people`, `db`, `plugins` and `plugin-host` blocks, `server.host`, `server.public-url`, and
 every command, arguments, home, address, folder, path or key setting) needs the permission
-`settings.admin` besides `settings.write`. Only the role your key holds can have it; the bundled
-`owner` role does.
+`settings.admin` besides `settings.write`. Only the role your owner key holds can have it (the bundled
+`owner` role does); the assistant key never does. Change those settings with the `histmersion`
+command or in the browser.
 
 The rest of this page is about networks. Each listed network says what a request from it gets:
 

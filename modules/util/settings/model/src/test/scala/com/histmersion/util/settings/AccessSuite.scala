@@ -19,7 +19,8 @@ final class AccessSuite extends FunSuite:
     proxies = Vector(network(Access.Written("127.0.0.0/8"))),
     hosts = Vector(Access.Written("archive.example")),
     origins = Vector(Access.Written("https://archive.example")),
-    key = Some(Secret(Access.Written("sesame")))
+    key = Some(Secret(Access.Written("sesame"))),
+    delegate = Some(Secret(Access.Written("assistant")))
   )
 
   private def asked(
@@ -160,6 +161,29 @@ final class AccessSuite extends FunSuite:
       Left(Access.Problem.WrongKey)
     )
 
+  test("the assistant's key admits as delegated, never as the owner; the owner's key wins"):
+    val local = Access.Written("127.0.0.1")
+    assertEquals(
+      asked(
+        local,
+        host = here,
+        origin = None,
+        bearer = Some(Access.Written("assistant")),
+        change = Access.Change.Writes
+      ),
+      Right(Access.Admission.Delegated)
+    )
+    assertEquals(
+      asked(
+        Access.Written("100.101.102.103"),
+        host = here,
+        origin = None,
+        bearer = Some(Access.Written("assistant")),
+        change = Access.Change.Reads
+      ),
+      Right(Access.Admission.Delegated)
+    )
+
   test("a request that names no host is refused, whatever it carries"):
     assertEquals(
       asked(
@@ -180,7 +204,8 @@ final class AccessSuite extends FunSuite:
       proxies = access.proxies,
       hosts = access.hosts,
       origins = access.origins,
-      key = None
+      key = None,
+      delegate = None
     )
     assertEquals(
       keyless.admit(

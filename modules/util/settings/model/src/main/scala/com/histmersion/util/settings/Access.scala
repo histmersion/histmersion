@@ -17,13 +17,16 @@ final case class Access(
     proxies: Vector[Access.Network],
     hosts: Vector[Access.Written],
     origins: Vector[Access.Written],
-    key: Option[Secret[Access.Written]]
+    key: Option[Secret[Access.Written]],
+    delegate: Option[Secret[Access.Written]]
 ):
   def admit(request: Access.Request): Either[Access.Problem, Access.Admission] =
-    val keyed =
+    def opens(secret: Option[Secret[Access.Written]]): Boolean =
       request.bearer
-        .zip(key)
+        .zip(secret)
         .exists((offered, expected) => expected.verifies(offered)((own, other) => other.sameKey(own)))
+    val keyed = opens(key)
+    val delegated = !keyed && opens(delegate)
     placed(request) match
       case Left(problem) => Left(problem)
       case Right(client) =>
@@ -32,6 +35,7 @@ final case class Access(
         else if request.change == Access.Change.Writes && request.session == Access.Session.Unproven then
           Left(Access.Problem.ForgedRequest)
         else if keyed then Right(Access.Admission.Keyed)
+        else if delegated then Right(Access.Admission.Delegated)
         else if request.bearer.isDefined then Left(Access.Problem.WrongKey)
         else if request.session == Access.Session.Proven || request.session == Access.Session.Unproven then
           Right(Access.Admission.Sessioned)
@@ -41,7 +45,7 @@ final case class Access(
   def ownKey: Option[Secret[Access.Written]] =
     key.filter(secret => secret.verifies(Access.Written(""))((own, _) => !own.blank))
 
-  def keyedBy(owner: OwnerKey): Access =
+  def keyedBy(owner: OwnerKey, assistant: OwnerKey): Access =
     Access(
       trusted = trusted,
       authenticated = authenticated,
@@ -49,7 +53,8 @@ final case class Access(
       proxies = proxies,
       hosts = hosts,
       origins = origins,
-      key = Some(owner.secret)
+      key = Some(owner.secret),
+      delegate = Some(assistant.secret)
     )
 
   def reached(request: Access.Request): Either[Access.Problem, Unit] =
@@ -105,7 +110,7 @@ object Access:
     case Absent, Stale, Unproven, Proven
 
   enum Admission derives CanEqual:
-    case Anonymous, Keyed, Sessioned
+    case Anonymous, Keyed, Delegated, Sessioned
 
   enum Problem extends KernelProblem derives CanEqual:
     case RefusedNetwork, UndeclaredProxy, MissingHost, UnknownHost, ForeignOrigin, KeyRequired, WrongKey,
