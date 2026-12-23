@@ -143,6 +143,7 @@ has nothing left to govern. Year arithmetic in 0010 is sharpened by D5: historic
 | [0103](0103-child-processes-start-from-a-minimal-environment.md) | Child processes start from a minimal environment |
 | [0104](0104-every-response-is-contained.md) | Every response is contained; uploaded figures are typed by their bytes |
 | [0105](0105-plugin-grants-take-effect-once-approved.md) | A plugin's grants take effect once the owner approved their digest |
+| [0106](0106-pin-plugin-requests-to-public-addresses.md) | Pin a plugin's requests to the public addresses its host names (proposed) |
 | [0107](0107-retain-named-captures-through-model-execution.md) | Retain named captures through model execution |
 | [0108](0108-fence-run-model-tokens-at-admission.md) | Fence run model tokens at admission |
 | [0109](0109-own-run-supervision-inside-the-server-scope.md) | Own run supervision inside the server scope |
