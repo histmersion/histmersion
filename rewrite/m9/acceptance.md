@@ -1566,7 +1566,7 @@ repository does. No enforcement code, checker setting, schema, native build or r
 Chimney 2.1.2 cannot derive the nested-tuple-to-flat-product transformation. The standalone nine-field
 probe reports `source ... is of arity 3, while target type Row is of arity 9`. Both conversions therefore
 follow library-infra's explicit `fromTuple` assignments, as authorized. The decision is recorded in
-[ADR 0075](../../docs/adr/0075-decode-agent-attempts-through-magnum-tuples.md).
+[ADR 0101](../../docs/adr/0101-decode-agent-attempts-through-magnum-tuples.md).
 
 The adopted `agent_steps.error` projection reads the array of problem entries from V110, rather than a
 plain string. Its derived shape lives in `domain.automation.stored`, the area's existing permitted
@@ -2647,7 +2647,7 @@ PostgreSQL row expansion selects the bound groups into scalar INSERT columns; JS
 casts. Stable inferred tuple bindings initially selected Magnum's generic TupleNCodec and failed at
 DbCodec.scala:538 with `Found: IArray[DbCodec[?]]^{any}; Required: IArray[DbCodec[?]]`. Explicit tuple expressions
 select the precompiled codecs instead. Column order, adopted storage and both twins' observable order are
-unchanged. No row codec is derived; ADR 0075 records the read/write shapes and Chimney's flattening limitation.
+unchanged. No row codec is derived; ADR 0101 records the read/write shapes and Chimney's flattening limitation.
 The final tuple-binding regression reran both run, step, lease and quota twins, restore and the JVM diagnostic,
 the codec suites and architecture: 190 cases across 25 suites passed with zero failed or ignored cases. Aggregate
 Test/compile, the full format check with its rejecting canary and the 147-file import audit also passed.
@@ -2776,7 +2776,7 @@ Commit index after the reduced blocker; each part above gives its file map:
 | 14.41 | `9b41ec6ef3` | Retain served names and filter configured run models |
 | 14.42 | `f053844b2a` | Exercise scripted CLI checkpoints in the server self-check |
 
-Files for this final tuple-binding and verification commit: automation-infra PostgresStepRepository, ADR 0075,
+Files for this final tuple-binding and verification commit: automation-infra PostgresStepRepository, ADR 0101,
 this ledger and .git-blame-ignore-revs. Its subject is `Bind durable attempts through precompiled tuple codecs`;
 no unfinished implementation or proposed code commit is hidden in the working tree.
 
@@ -2883,7 +2883,7 @@ existing owner decision is retained. There is no new schema or enforcement decis
 The earlier S8 work was brought onto S7b's durable engine with signed cherry-picks: `edfc5bdc33`
 (`67d5f9484a`), `71214471b0` (`1dc0493cd7`) and `67c932b5de` (`2aed3ced72`). Conflict resolution retains both
 the run and approval registrations, settings and reference pages. The approval decision ADR is numbered 0099;
-S7b's existing ADR 0075 remains intact. The implementation starts from S7b head `f2c539d6e5`.
+S7b's existing ADR 0101 remains intact. The implementation starts from S7b head `f2c539d6e5`.
 
 The continuation connects the existing services rather than adding a worker or a second run store:
 

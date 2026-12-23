@@ -1,4 +1,4 @@
-# 0075. Decode agent attempts through Magnum tuples
+# 0101. Decode agent attempts through Magnum tuples
 
 - Status: accepted
 - Date: 2026-12-21
