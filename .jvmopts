@@ -1,2 +1,6 @@
 -Xmx8g
 -Xss16m
+-XX:+UseG1GC
+-XX:G1PeriodicGCInterval=60000
+-XX:MinHeapFreeRatio=10
+-XX:MaxHeapFreeRatio=30
