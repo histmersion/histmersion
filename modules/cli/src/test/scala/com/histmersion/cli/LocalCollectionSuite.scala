@@ -44,7 +44,7 @@ package cli {
       Some(Source.Summary("A description")),
       None,
       Some(Source.CalibreId("1")),
-      Some(Collection.Flag(literal = true))
+      Collection.Flag(literal = true)
     )
     private def copy: SourceFetcher.File = SourceFetcher.File(
       SourceFetcher.File.Source("fixture"),
@@ -104,7 +104,7 @@ package cli {
                 .modify(_.calibreId)
                 .setTo(None)
                 .modify(_.storedOriginal)
-                .setTo(Some(Collection.Flag(literal = false)))
+                .setTo(Collection.Flag(literal = false))
             )
           )
         )

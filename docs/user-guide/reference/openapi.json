@@ -4850,7 +4850,8 @@
           "citekey",
           "title",
           "authors",
-          "topics"
+          "topics",
+          "storedOriginal"
         ],
         "title": "Export",
         "type": "object"

@@ -25,7 +25,7 @@ final class CollectionServerSuite extends FunSuite:
     None,
     None,
     Some(Source.CalibreId("1")),
-    None
+    Collection.Flag(literal = false)
   )
 
   test("the remote half uses the existing metadata, gaps and acknowledgement endpoints with authentication"):
