@@ -125,7 +125,7 @@ functional difference or an ordering one.
 | S6 planner and proofs | verified locally | CI/native | The cache-off proof in CI (`s6-verification.md`) |
 | S7 sessions and resolutions | implemented | met | — (§59) |
 | S8 import and dry run | 159 sections unproved | no longer required | Master's whole and since bundles import into next at live density (§69, §70) |
-| S9 apply and jobs | research, media and catalogue rounds delivered | met | A catalogue merge now applies its anchor and tombstone effects; a place or event deleted on the other side is deleted here and its tombstone kept, and the first import records the bundle's tombstones as `RecordTombstone` (§73). Test gaps only: no lasting test drives the re-anchor and burial through a whole catalogue apply since the catalogue replay was retired; the in-memory catalogue twins do not bury a local deletion (PostgreSQL's triggers do) and the in-memory event exchange does not follow a rename. The shared-transaction failure is explained and fixed (§62) |
+| S9 apply and jobs | research, media and catalogue rounds delivered | met | A catalogue merge now applies its anchor and tombstone effects; a place or event deleted on the other side is deleted here and its tombstone kept, and the first import records the bundle's tombstones as `RecordTombstone` (§73). Its test gaps are closed (oracle-retire, M12 oracle-retirement §2.51–§2.53): `CatalogueMergeApplySuite` drives the re-anchor, the drops and their burial, and the deletions through a whole catalogue apply (f4b5757e1b); the in-memory catalogue twins bury a local place or event deletion and the in-memory event exchange follows a rename, proved on both twins (8df5850ab1); a restore's recovery clearing the storage cache is proved through the composition (0f7909f8e9). The shared-transaction failure is explained and fixed (§62) |
 | S10 mirror and seed | delivered | met | The mirror round trip at density moves to M12 S1 (§4) |
 | S11 lint and fixes | 34 rules and 8 fixes served | met | The check of unsaved text (`POST /api/lint/markdown`, the `lint` tool's `text`/`field`) and the CLI's bounded repair loop with `--fix/--article/--source/--file` are delivered (gaps-a) |
 | S12 diagnostics and storage | foundation and counts | budget re-run | The storage figures are cached, refreshed by the background tick and dropped on restore (gaps-a, §73). The interactive budgets remain (§1) |
@@ -214,11 +214,13 @@ excluded.
 5. **M5 R3**: article coverage's event leads are always empty.
 6. ~~**M8 S9**: a catalogue merge carries no place or event tombstones, so a deletion on the other side does not
    propagate.~~ Closed 2026-12-23 (M8 §73): the merge applies its anchor and tombstone effects; place and event
-   deletions travel and are recorded.
+   deletions travel and are recorded. Its test gaps were closed by oracle-retire (M12 oracle-retirement §2.51–§2.52):
+   a whole-apply law suite (f4b5757e1b) and the in-memory twins' burial and rename on both twins (8df5850ab1).
 7. ~~**M8 S11**: the lint of unsaved text (`POST /api/lint/markdown`, the tool's `text`/`field`), and the CLI's bounded
    repair loop with `--fix/--article/--source/--file`.~~ Closed 2026-12-23 by gaps-a (9969ea4b6e).
 8. ~~**M8 S12**: the storage figures' cache, background refresh and invalidation on restore.~~ Closed 2026-12-23
-   by gaps-a (8a22e38b98): present since 2026-12-18, now proved by a suite.
+   by gaps-a (8a22e38b98): present since 2026-12-18, now proved by a suite. The restore → cache wiring through the
+   composition is proved by oracle-retire (0f7909f8e9, M12 oracle-retirement §2.53).
 9. **M8 D5 (continuation)**: the 50 live rows with out-of-range spans must be corrected (`--correct-spans`) before
    next starts on V117. This is a cut-over step in M11 §2.6 and M12 S2.
 10. **M9 S1**: places, attestations, events, refine, queue, acquisition and collections writes cannot name their

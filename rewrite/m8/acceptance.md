@@ -4551,6 +4551,12 @@ effects, but the step from one to the other (`CatalogueImports`, `IdentityImport
 retirement. Place and event deletions travel on PostgreSQL (the schema's tombstone triggers); the in-memory catalogue
 twins do not bury a local deletion (twin gap, not a capability gap).
 
+Closed later on oracle-retire (M12 `oracle-retirement.md` §2.51–§2.53): `CatalogueMergeApplySuite` drives the writer's
+re-anchor, drops, burial and the place and event deletions through a whole catalogue apply, and the three S9 steps
+above are `retired` (f4b5757e1b); the in-memory catalogue twins bury a local place or event deletion and the in-memory
+event exchange follows a rename, with contract cases on both twins (8df5850ab1); a restore's recovery clearing the
+storage cache is proved through the composition (0f7909f8e9).
+
 ### S11 and S12
 
 Closed by gaps-a. Of m8-gaps' own proofs, only the storage cache's cold read added coverage gaps-a lacked; it is
