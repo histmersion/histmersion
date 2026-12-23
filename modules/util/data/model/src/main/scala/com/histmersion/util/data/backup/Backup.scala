@@ -30,7 +30,8 @@ object Backup:
       timeout: Duration,
       waitForRequest: Duration,
       keep: Keep,
-      drain: Duration
+      drain: Duration,
+      restore: Restore.Settings
   )
   final case class Share(stores: Vector[Location], guarded: Vector[Share.Guarded], rowsLeftOut: Vector[Schema.Table])
       derives CanEqual

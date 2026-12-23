@@ -327,7 +327,38 @@ object TestDatabase:
     try
       if start == Start.Migrated then reidentified(name)
       use(settingsOf(name, query))
-    finally execute(s"DROP DATABASE IF EXISTS $name WITH (FORCE)")
+    finally
+      execute(s"DROP DATABASE IF EXISTS $name WITH (FORCE)")
+      Replacement.Name.of(settingsOf(name, query).url).foreach { live =>
+        val restoring = Replacement.Names.of(live)
+        discard(Replacement.Name.text(restoring.scratch))
+        discard(Replacement.Name.text(restoring.replaced))
+      }
+
+  def discard(name: String): Unit =
+    require(name.endsWith("_test") && name.forall(c => c.isLetterOrDigit || c == '_'), s"not a test database: $name")
+    execute(s"DROP DATABASE IF EXISTS $name WITH (FORCE)")
+
+  def nameOf(settings: DatabaseSettings): String = baseOf(DatabaseSettings.Url.text(settings.url))
+
+  def on(settings: DatabaseSettings, name: String): DatabaseSettings = settingsOf(name, settings.query)
+
+  def answer(settings: DatabaseSettings, statement: String): Vector[String] =
+    val url = DatabaseSettings.Url.text(settings.url)
+    checkedTarget(url)
+    val connection = DriverManager.getConnection(url, setting("login"), "")
+    try
+      val running = connection.createStatement()
+      try
+        if running.execute(statement) then
+          val result = running.getResultSet
+          val found = Vector.newBuilder[String]
+          while result.next() do
+            val _ = found.addOne(result.getString(1))
+          found.result()
+        else Vector.empty
+      finally running.close()
+    finally connection.close()
 
   private def reidentified(name: String): Unit =
     val clone = DriverManager.getConnection(withDatabase(url = adminUrl, database = name), setting("login"), "")

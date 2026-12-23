@@ -5,7 +5,7 @@ import config.catalogue.PlacesConfig
 import config.settings.Layers
 import kernel.boundary.text.Show.shown
 import server.data.InstalledStores
-import util.data.backup.Backup
+import util.data.backup.{Backup, Restore}
 import util.data.storage.StorageReports
 import util.database.{Database, DatabaseSettings}
 import util.identity.Ids
@@ -74,7 +74,8 @@ object DataWorkHarness:
             timeout = Duration.ofSeconds(60),
             waitForRequest = Duration.ofSeconds(25),
             keep = Backup.Keep(2),
-            drain = Duration.ofSeconds(1)
+            drain = Duration.ofSeconds(1),
+            restore = Restore.Settings(timeout = Duration.ofSeconds(600), jobs = Restore.Jobs(2))
           )
         ),
         Live.fixed(BackupWiring.Chunks(Files.Count(65536L), Response.ChunkSize(65536)))

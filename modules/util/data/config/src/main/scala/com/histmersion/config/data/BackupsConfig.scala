@@ -3,7 +3,7 @@ package config.data
 
 import kernel.Newtype
 import kernel.boundary.config.NewtypeConfig.given
-import util.data.backup.Backup
+import util.data.backup.{Backup, Restore}
 import util.process.Run
 import util.storage.Root
 
@@ -21,7 +21,9 @@ final case class BackupsConfig(
     timeoutSeconds: BackupsConfig.TimeoutSeconds,
     requestWaitSeconds: BackupsConfig.RequestWaitSeconds,
     keep: Backup.Keep,
-    restoreDrainSeconds: BackupsConfig.RestoreDrainSeconds
+    restoreDrainSeconds: BackupsConfig.RestoreDrainSeconds,
+    restoreTimeoutSeconds: BackupsConfig.TimeoutSeconds,
+    restoreJobs: Restore.Jobs
 ) derives ConfigReader:
   def settings: Backup.Settings = configured(None)
 
@@ -31,12 +33,14 @@ final case class BackupsConfig(
     timeout = timeoutSeconds.period,
     waitForRequest = requestWaitSeconds.period,
     keep = keep,
-    drain = restoreDrainSeconds.period
+    drain = restoreDrainSeconds.period,
+    restore = Restore.Settings(timeout = restoreTimeoutSeconds.period, jobs = restoreJobs)
   )
 
 object BackupsConfig:
   final case class Defaults(directory: Root, tools: Root)
   def output: Run.Output = Run.Output(8192)
+  def restoreOutput: Run.Output = Run.Output(16777216)
   def grace: Run.Grace = Run.Grace(10000L)
 
   type TimeoutSeconds = TimeoutSeconds.T

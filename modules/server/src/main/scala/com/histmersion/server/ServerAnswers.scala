@@ -80,7 +80,7 @@ import util.data.exchange.{
   Session
 }
 import util.data.maintenance.{Maintenance, Permit}
-import util.database.{DatabaseProblem, Statement}
+import util.database.{DatabaseProblem, Replacement, Statement}
 import util.identity.Origin
 import util.jobs.{Job, JobsAnswers, MergeApplyRuns}
 import util.log.{LogAnswers, LogProblem}
@@ -227,6 +227,58 @@ final class ServerAnswers extends Answers:
         WireProblem.Group("restore"),
         WireProblem.Case("ToolFailed"),
         WireProblem.Text("pg_restore failed; inspect the database and recovery problems before retrying")
+      )
+    case Restore.Refused.Failed(_, errors) =>
+      ServerAnswers.entry(
+        WireProblem.Group("restore"),
+        WireProblem.Case("Failed"),
+        ServerAnswers.text(
+          s"pg_restore could not load the archive completely; the live database is unchanged: ${errors.mkString(" | ")}"
+        )
+      )
+    case Restore.Kept(replaced) =>
+      ServerAnswers.entry(
+        WireProblem.Group("restore"),
+        WireProblem.Case("Kept"),
+        ServerAnswers.text(
+          s"the database this restore replaced is kept as '$replaced'; drop it once you no longer need it"
+        )
+      )
+    case Replacement.Refused.UnsupportedName =>
+      ServerAnswers.entry(
+        WireProblem.Group("restore"),
+        WireProblem.Case("UnsupportedName"),
+        WireProblem.Text("restore needs a database name of letters, digits and underscores")
+      )
+    case Replacement.Refused.Occupied(name) =>
+      ServerAnswers.entry(
+        WireProblem.Group("restore"),
+        WireProblem.Case("Occupied"),
+        ServerAnswers.text(s"a database named '$name' exists and was not made by a restore; rename or drop it first")
+      )
+    case Replacement.Refused.Incomplete(missing) =>
+      ServerAnswers.entry(
+        WireProblem.Group("restore"),
+        WireProblem.Case("Incomplete"),
+        ServerAnswers.text(
+          s"the restored copy lacks objects the archive lists; the live database is unchanged: ${missing.mkString(", ")}"
+        )
+      )
+    case Replacement.Refused.SchemaAhead(found, known) =>
+      ServerAnswers.entry(
+        WireProblem.Group("restore"),
+        WireProblem.Case("SchemaAhead"),
+        ServerAnswers.text(
+          s"the archive's schema $found is newer than this app's $known; the live database is unchanged"
+        )
+      )
+    case DatabaseProblem.SchemaBehind(found, required) =>
+      ServerAnswers.entry(
+        WireProblem.Group("database"),
+        WireProblem.Case("SchemaBehind"),
+        ServerAnswers.text(
+          s"the schema $found is older than $required, the oldest this app reads"
+        )
       )
     case LiveRestore.Refused.ToolMissing =>
       ServerAnswers.entry(

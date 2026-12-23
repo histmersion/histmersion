@@ -34,6 +34,24 @@ object Migrator:
 
   private[database] def number(name: String): String = name.drop(1).takeWhile(_.isDigit)
 
+  def known: Schema.Version =
+    names
+      .map(number)
+      .maxByOption(MigrationVersion.fromVersion)
+      .map(Schema.Version.written)
+      .getOrElse(Schema.Version("0"))
+
+  def compatible(found: Option[Schema.Version]): Either[Problems, Schema.Version] =
+    found match
+      case None => Left(NonEmptyVector.one(DatabaseProblem.SchemaBehind(Schema.Version("0"), Schema.Version("116"))))
+      case Some(version) =>
+        val stated = MigrationVersion.fromVersion(Schema.Version.text(version))
+        if !stated.isAtLeast(adopted) then
+          Left(NonEmptyVector.one(DatabaseProblem.SchemaBehind(found = version, required = Schema.Version("116"))))
+        else if stated.isNewerThan(Schema.Version.text(known)) then
+          Left(NonEmptyVector.one(Replacement.Refused.SchemaAhead(found = version, known = known)))
+        else Right(version)
+
   def migrate(pool: DataSource): Either[Problems, Schema.Version] =
     ensureQueryRole(pool)
     val flyway = configured(pool)

@@ -102,7 +102,7 @@ object MaintenanceWiring:
       target,
       Root.searchPath(search),
       backups.fileChunks,
-      BackupsConfig.output,
+      BackupsConfig.restoreOutput,
       BackupsConfig.grace,
       clock
     )

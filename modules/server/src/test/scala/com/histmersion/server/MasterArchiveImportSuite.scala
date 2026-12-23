@@ -15,7 +15,7 @@ import domain.library.sources.Body
 import domain.media.assets.Bytes
 import domain.research.articles.{ArticleService, PostgresArticleRepository}
 import kernel.boundary.text.Show.shown
-import util.data.backup.Backup
+import util.data.backup.{Backup, Restore}
 import util.data.exchange.{Bundle, Carried, Entry, MergePlanner, MergePlans, Report, Resolution}
 import util.data.maintenance.Permit
 import util.database.{Database, Instance, Schema, TestDatabase}
@@ -289,7 +289,8 @@ final class MasterArchiveImportSuite extends FunSuite:
                   timeout = Duration.ofSeconds(30),
                   waitForRequest = Duration.ZERO,
                   keep = Backup.Keep(2),
-                  drain = Duration.ofSeconds(1)
+                  drain = Duration.ofSeconds(1),
+                  restore = Restore.Settings(timeout = Duration.ofSeconds(600), jobs = Restore.Jobs(2))
                 )
               ),
               Live.fixed(BackupWiring.Chunks(Files.Count(4096), Response.ChunkSize(4096)))

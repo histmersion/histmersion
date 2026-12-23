@@ -14,6 +14,8 @@ final class SettingsContractSuite extends FunSuite:
   private val added: List[String] = List(
     "histmersion.db.instance-lock-space",
     "histmersion.db.instance-lock-server",
+    "histmersion.backups.restore-timeout-seconds",
+    "histmersion.backups.restore-jobs",
     "histmersion.data.credits",
     "histmersion.bundles.page-size",
     "histmersion.bundles.chunk-bytes",

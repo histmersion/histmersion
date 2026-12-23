@@ -62,20 +62,34 @@ histmersion restore histmersion-20260825T145112Z.dump --force     # asks for con
 
 - Choose a file from `GET /api/backups`. Paths and `..` are refused. The server checks the archive
   header, directory and digest before replacing any rows, and checks its digest again before running it.
-- Restoring **drops what is there** (`pg_restore --clean --if-exists`), so it refuses to run while the
-  database still holds sources unless you pass `--force`. An empty database needs no flag.
-- The server drains admitted requests, workers and database connections before replacing rows.
+- Restoring **replaces what is there**, so it refuses to run while the database still holds sources
+  unless you pass `--force`. An empty database needs no flag.
+- The server drains admitted requests, workers and database connections before it starts.
   New database operations answer **503** during the drain and restore. `histmersion maintenance status`
   remains available with `settings.read`. A drain deadline leaves the original database in use.
+- The archive is loaded into a **scratch database** beside yours (`<name>_restoring`), with
+  `backups.restore-jobs` parallel `pg_restore` jobs. Your database is not touched while it loads.
+- The scratch copy is then checked: every table, index and constraint the archive lists must exist, and
+  its schema must be one this app reads (the adopted 116 or newer, and not newer than this app knows).
+  An archive from an older or newer app is refused here, with your database unchanged.
+- Only a complete, checked copy is swapped in: the server renames your database to `<name>_replaced`
+  and the scratch copy to `<name>`, in one step. **The replaced database is kept**, so nothing written
+  since the backup is lost; the response names it. Drop it (`DROP DATABASE <name>_replaced`) once the
+  restored corpus looks right. The next restore drops the previous `<name>_replaced` before it swaps;
+  a database of that name that a restore did not make is never dropped, and the restore refuses.
+- Any `pg_restore` error fails the restore, except the version-skew noise of a newer `pg_restore`
+  (a `SET` of a setting the server does not know, a comment on an extension, the `public` schema
+  existing); those come back as `warnings`.
+- A restore that outlives `backups.restore-timeout-seconds` (4 hours by default; a live-size archive
+  takes about 10 minutes) is stopped, and the scratch copy is dropped.
 - Afterwards the server validates the adopted migration chain, reapplies database settings and read-only
   grants, evicts pooled connections, checks the instance lock and reconciles interrupted jobs.
   Queued work from the previous database cannot write into the restored one.
-- `pg_restore` exits non-zero when it *skipped* a statement but otherwise completed (see the version
-  note below); those lines come back as `warnings` rather than failing the restore.
 
-A failed tool can leave a partly restored database. The response includes recovery problems; inspect them
-before retrying. Recovery also runs after tool failure. A successful response reports the resulting source
-count and schema, together with tool and reconciliation warnings.
+A failed restore leaves your database as it was: the scratch copy is dropped and the response says why.
+A successful response reports the resulting source count and schema, the name of the kept database and
+any tool and reconciliation warnings. The restore needs room for a second copy of the database, and the
+database user must be allowed to create databases (the bundled one is).
 
 ### Vacuum and reindex
 
@@ -154,7 +168,9 @@ are explicit refusals.
 | `backups.dir` | `HISTMERSION_BACKUPS_DIR` | `backups` (bundle: `<data>/backups`) | server-side directory for the archives |
 | `backups.pg-bin-dir` | `HISTMERSION_PG_BIN_DIR` | `` (use `PATH`; bundle: `<home>/pg/bin`) | directory holding `pg_dump`/`pg_restore` when they are off `PATH` |
 | `backups.keep` | `HISTMERSION_BACKUPS_KEEP` | `5` | archives kept after a dump, newest first; `0` keeps every one |
-| `backups.timeout-seconds` | — | `1800` | a dump/restore that outlives this is killed rather than hanging the request |
+| `backups.timeout-seconds` | — | `1800` | a dump that outlives this is killed rather than hanging the request |
+| `backups.restore-timeout-seconds` | `HISTMERSION_RESTORE_TIMEOUT_SECONDS` | `14400` | a restore still loading its scratch copy after this is stopped; your database stays as it was |
+| `backups.restore-jobs` | `HISTMERSION_RESTORE_JOBS` | `4` | parallel `pg_restore` jobs loading the scratch copy |
 | `maintenance.vacuum-tables` | `HISTMERSION_MAINTENANCE_VACUUM_TABLES` | `places,place_names,place_links,place_descriptions,place_footprints,place_relations,finding_places,findings` | what `histmersion maintenance vacuum` covers when no `--table` is named |
 
 
