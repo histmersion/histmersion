@@ -1883,6 +1883,7 @@ object Serving:
                               ),
                               autopilotSettings = AutopilotConfig.settings(layers.resolved).toOption,
                               autoApprovalSettings = AutoApprovalsConfig.settings(layers.resolved).toOption,
+                              autopilotUpkeep = AutopilotConfig.upkeep(layers.resolved).toOption,
                               runSupervision = Some(runSupervision),
                               runGraph = Some(graph),
                               runWatchdog = Some(runWatchdog),

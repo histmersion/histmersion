@@ -169,6 +169,7 @@ import domain.automation.autopilot.{
   AutopilotGoals,
   AutopilotHandlers,
   AutopilotService,
+  AutopilotUpkeep,
   Housekeeper
 }
 import domain.automation.data.MetaMirror
@@ -212,7 +213,7 @@ import domain.automation.models.{
 }
 import domain.automation.scheduler.{SchedulerControllers, SchedulerHandlers, SchedulerService}
 import domain.automation.subjects.{Approval, OpenWorkService, SubjectService}
-import domain.automation.workflows.{ApprovalEffect, Housework, ManagerKindDefinition}
+import domain.automation.workflows.{ApprovalEffect, Housework, ManagerKindDefinition, ObjectiveProgress}
 import domain.automation.worklists.{QueueControllers, QueueHandlers, QueueService}
 import domain.catalogue.checks.CatalogueChecks
 import domain.catalogue.data.CatalogueFigures
@@ -682,6 +683,7 @@ final class Composition(
     val autopilotStore: Option[AutopilotService] = None,
     val autopilotSettings: Option[AutopilotConfig.Settings] = None,
     val autoApprovalSettings: Option[AutoApprovalsConfig.Settings] = None,
+    val autopilotUpkeep: Option[AutopilotUpkeep.Settings] = None,
     val runSupervision: Option[Live[RunSupervisor.Settings]] = None,
     val runGraph: Option[Graph[Layers, Http^{}]] = None,
     val runWatchdog: Option[Live[RunWatchdog.Settings]] = None,
@@ -1546,8 +1548,13 @@ final class Composition(
           authorizer,
           Live.fixed(settings),
           clock
-        ).entries ++ autopilotStore.map(DrainSettling(_, storage.runs)).toVector
+        ).entries ++ autopilotStore.map(DrainSettling(_, storage.runs)).toVector ++ autopilotUpkeepWork.toVector
       case _ => Vector.empty
+  lazy val autopilotUpkeepWork: Option[AutopilotUpkeep] =
+    (autopilotStore, autopilotUpkeep, managerStore) match
+      case (Some(autopilot), Some(upkeep), Some(store)) =>
+        Some(AutopilotUpkeep(store, goals, goalRecords, goalObjectives, autopilot, Live.fixed(upkeep)))
+      case _ => None
   lazy val autopilotControllers: Option[AutopilotControllers] =
     (autopilotStore, autoApprovalSettings, focusStore, managerStore) match
       case (Some(autopilot), Some(settings), Some(focus), Some(store)) =>
@@ -2209,16 +2216,17 @@ final class Composition(
     programs = currencyWorkflow.toVector ++ goalWorkflow.toVector ++ enrichWorkflow.toVector ++
       acquisitionWorkflow.toVector ++ inferFilterWorkflow.toVector ++ reviewArticleWorkflow.toVector ++
       compileArticleWorkflow.toVector ++ proposeArticlesWorkflow.toVector ++ hintWorkflow.toVector,
-    objectives = Vector(
-      ArticleObjectives(
-        goals,
-        ledgers,
-        subjects,
-        managerStore.fold(ArticleObjectives.Compiles.none)(store => PlannedCompiles(store, CompileSpecs))
-      ),
-      SourceObjectives(goals)
-    ),
+    objectives = goalObjectives,
     managerKinds = managerKinds
+  )
+  lazy val goalObjectives: Vector[ObjectiveProgress] = Vector(
+    ArticleObjectives(
+      goals,
+      ledgers,
+      subjects,
+      managerStore.fold(ArticleObjectives.Compiles.none)(store => PlannedCompiles(store, CompileSpecs))
+    ),
+    SourceObjectives(goals)
   )
   lazy val agentTrees: TreeGenerator =
     BundledTrees(agentGeneration, agentHomes, agentRegistry.offered, clock, promptSource)

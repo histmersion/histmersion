@@ -290,6 +290,16 @@ object AutopilotPolicy:
       Due.Now
     else Due.Later
 
+  type Minutes = Minutes.T
+  object Minutes extends Newtype[Int, Pure]:
+    private[autopilot] def period(minutes: Minutes): Duration = Duration.ofMinutes(unwrap(minutes).max(0).toLong)
+    private[autopilot] def set(minutes: Minutes): Boolean = unwrap(minutes) > 0
+
+  def dueEvery(last: Option[At], every: Minutes, now: At): Due =
+    if Minutes.set(every) && last.forall(ran => !At.later(at = At.after(ran, Minutes.period(every)), than = now)) then
+      Due.Now
+    else Due.Later
+
   def etaDays(open: Count, doneLastWeek: Count): Option[Days] =
     Option.when(Count.number(open) > 0 && Count.number(doneLastWeek) > 0)(
       Days.of(
