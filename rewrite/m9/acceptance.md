@@ -3888,3 +3888,18 @@ RunErrorsSuite one, all uncached with none ignored. Architecture passes 26 cases
 strict documentation build, full format check and failure canary pass; all eight Scala files pass
 ImportConventions. Full original frozen replay comparisons remain outstanding; no oracle or enforcement
 change, stored shape or native build is claimed.
+
+### 16.40 Retain the original automation row format in replay comparisons
+
+AutomationTranscript applies the original mask to complete rows, including nested JSON strings, without
+adding ignored fields or patterns. It retains write-log sequence numbers, models, usage, prompt hashes,
+substantive failures and the distinction between null and empty trace content. Its step/message projection
+uses the persisted error document and SQL's six-decimal cost representation.
+
+This step groups AutomationTranscript and AutomationTranscriptSuite. Server test compilation passes, and
+the three uncached formatter cases pass: every frozen run row round-trips unchanged, substantive fields
+remain present, and null differs from empty. The first captured enrichment execution under development
+finishes with its five metered turns, actual facets call, quote retry, source patch and geocoding, but its
+comparison still fails on prompt boundaries, validation details, trace timings and added warning fields.
+That unfinished replay is not part of this formatter step. No original full-block credit or snapshot
+re-record is claimed; original inputs and references remain unchanged.
