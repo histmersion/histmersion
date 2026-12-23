@@ -24,5 +24,6 @@ case "$recipe" in
     exec bash "$producer" "${recipe%-docs}" "$@"
     ;;
   mcp-json) exec python3 scripts/dev/mcp_json.py "$@" ;;
+  plugin) exec sbt --client "server/Test/runMain com.histmersion.server.generatePlugin $root" ;;
   *) echo "unknown recipe: $recipe" >&2; exit 2 ;;
 esac

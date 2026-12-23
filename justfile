@@ -47,5 +47,8 @@ cli-docs *args:
 api-docs *args:
     bash scripts/dev/recipes.sh api-docs "$@"
 
+plugin:
+    bash scripts/dev/recipes.sh plugin
+
 mcp-json directory=".":
     bash scripts/dev/recipes.sh mcp-json "$@"
