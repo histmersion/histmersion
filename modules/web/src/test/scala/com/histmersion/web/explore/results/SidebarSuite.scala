@@ -6,6 +6,7 @@ import api.kernel.style.Class
 import api.kernel.time.Year
 import api.library.findings.Finding
 import api.library.search.{Facet, Histogram, Search}
+import api.settings.instance.UiConfig
 import web.explore.{Filter, QueryBar}
 import web.layout.Sheet
 import web.windows.Px
@@ -90,9 +91,11 @@ final class SidebarSuite extends FunSuite:
     assertEquals(reach.keyed(Px.of(380), "a", shifted = false), None)
 
   test("the places tab searches only from three letters on"):
-    assertEquals(Sidebar.placesQuery(Filter.none), None)
-    assertEquals(Sidebar.placesQuery(Filter.none.searching(Filter.words("sa"))), None)
-    assert(Sidebar.placesQuery(Filter.none.searching(Filter.words("san"))).isDefined)
+    val least = UiConfig.Letters(3)
+    assertEquals(Sidebar.placesQuery(Filter.none, least), None)
+    assertEquals(Sidebar.placesQuery(Filter.none.searching(Filter.words("sa")), least), None)
+    assert(Sidebar.placesQuery(Filter.none.searching(Filter.words("san")), least).isDefined)
+    assert(Sidebar.placesQuery(Filter.none.searching(Filter.words("s")), UiConfig.Letters(1)).isDefined)
 
   test("the suggestion highlight cycles both ways and is empty without suggestions"):
     assertEquals(QueryBar.moved(None, 3, QueryBar.Step.Forward), Some(0))

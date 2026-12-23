@@ -264,6 +264,7 @@ object ActivitySuite:
     viewportDebounceMs = UiConfig.Millis(100),
     pageSize = UiConfig.Rows(7),
     facetSuggestions = UiConfig.Rows(5),
+    placeSearchLetters = UiConfig.Letters(3),
     treeDepth = UiConfig.Depth(4),
     treeSamples = UiConfig.Rows(5),
     maxBuckets = UiConfig.Limit(500),

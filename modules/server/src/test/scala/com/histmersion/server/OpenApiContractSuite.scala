@@ -506,9 +506,10 @@ object OpenApiContractSuite:
     """schema MapStartConfig (next: MapStart): only next has required = ["mode","lat","lon","zoom","label"]""",
     """schema MapTilesUiConfig (next: MapTiles): only next has required = ["maxZoom","playbackBucketSeconds"]""",
     """schema UiConfig.properties: only next has doiResolver = {"type":"string"}""",
+    """schema UiConfig.properties: only next has placeSearchLetters = {"format":"int32","type":"integer"}""",
     """schema UiConfig.properties: only next has tilesMuted = {"type":"string"}""",
-    "schema UiConfig.required: only next lists mapTiles, countersPollSeconds, jobPollMs, keyRequired, tilesTone, " +
-      "tilesMuted, docsUrl, doiResolver, mapStart, setupDue, buildId"
+    "schema UiConfig.required: only next lists placeSearchLetters, mapTiles, countersPollSeconds, jobPollMs, " +
+      "keyRequired, tilesTone, tilesMuted, docsUrl, doiResolver, mapStart, setupDue, buildId"
   )
 
   def enumerations: Vector[String] = Vector(

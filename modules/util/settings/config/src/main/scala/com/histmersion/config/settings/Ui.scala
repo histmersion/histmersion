@@ -16,6 +16,7 @@ final case class Ui(
     viewportDebounceMs: Ui.Millis,
     pageSize: Ui.Rows,
     facetSuggestions: Ui.Rows,
+    placeSearchLetters: Ui.Letters,
     treeDepth: Ui.Depth,
     treeSamples: Ui.Rows,
     maxBuckets: Ui.Limit,
@@ -38,6 +39,9 @@ final case class Ui(
 object Ui:
   type DoiResolver = DoiResolver.T
   object DoiResolver extends Newtype[String, Pure]
+
+  type Letters = Letters.T
+  object Letters extends Newtype[Int, Pure]
 
   final case class Debounce(suggestMs: Millis, searchMs: Millis, reloadMs: Millis, previewMs: Millis)
       derives ConfigReader

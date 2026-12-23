@@ -28,7 +28,7 @@ import scala.scalajs.js.undefined
 final class ResearchViewSuite extends FunSuite:
   private val settings = readFromString[UiConfig]("""{
     "tiles":"/tiles", "tilesMaxZoom":14, "markerRadius":5, "viewportDebounceMs":50,
-    "pageSize":2, "facetSuggestions":8, "treeDepth":4, "treeSamples":3, "maxBuckets":100,
+    "pageSize":2, "facetSuggestions":8, "placeSearchLetters":3, "treeDepth":4, "treeSamples":3, "maxBuckets":100,
     "debounce":{"suggestMs":20,"searchMs":20,"reloadMs":20,"previewMs":20},
     "time":{"min":-10000,"max":2100,"defaultFrom":-1400,"defaultTo":-1000},
     "narrowMaxWidthPx":600,"narrowMaxHeightPx":500,"tabletMaxWidthPx":900,

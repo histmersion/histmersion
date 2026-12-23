@@ -17959,6 +17959,10 @@
             "format": "int32",
             "type": "integer"
           },
+          "placeSearchLetters": {
+            "format": "int32",
+            "type": "integer"
+          },
           "setupDue": {
             "type": "boolean"
           },
@@ -18002,6 +18006,7 @@
           "viewportDebounceMs",
           "pageSize",
           "facetSuggestions",
+          "placeSearchLetters",
           "treeDepth",
           "treeSamples",
           "maxBuckets",

@@ -32,6 +32,7 @@ final class SettingsContractSuite extends FunSuite:
     "histmersion.personal.list-limit",
     "histmersion.personal.note-length",
     "histmersion.ui.tiles-muted",
+    "histmersion.ui.place-search-letters",
     "histmersion.ui.doi-resolver",
     "histmersion.ui.page-width",
     "histmersion.media.max-redirects",

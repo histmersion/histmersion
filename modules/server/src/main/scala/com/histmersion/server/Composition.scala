@@ -638,6 +638,7 @@ final class Composition(
     viewportDebounceMs = UiConfig.Millis.lift.rewrapped(ui.viewportDebounceMs),
     pageSize = UiConfig.Rows.lift.rewrapped(ui.pageSize),
     facetSuggestions = UiConfig.Rows.lift.rewrapped(ui.facetSuggestions),
+    placeSearchLetters = UiConfig.Letters.lift.rewrapped(ui.placeSearchLetters),
     treeDepth = UiConfig.Depth.lift.rewrapped(ui.treeDepth),
     treeSamples = UiConfig.Rows.lift.rewrapped(ui.treeSamples),
     maxBuckets = UiConfig.Limit.lift.rewrapped(ui.maxBuckets),

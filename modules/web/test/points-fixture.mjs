@@ -8,7 +8,7 @@ const resources = join(repository, "modules/server/src/main/resources/web");
 
 const config = {
   tiles: "/blank/{z}/{x}/{y}", tilesMaxZoom: 14, markerRadius: 8, viewportDebounceMs: 100,
-  pageSize: 50, facetSuggestions: 20, treeDepth: 2, treeSamples: 3, maxBuckets: 100,
+  pageSize: 50, facetSuggestions: 20, placeSearchLetters: 3, treeDepth: 2, treeSamples: 3, maxBuckets: 100,
   debounce: { suggestMs: 100, searchMs: 100, reloadMs: 100, previewMs: 100 },
   time: { min: -10000, max: 2026, defaultFrom: -100, defaultTo: 100 },
   narrowMaxWidthPx: 600, narrowMaxHeightPx: 500, tabletMaxWidthPx: 900,

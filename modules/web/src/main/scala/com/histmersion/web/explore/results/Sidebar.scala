@@ -402,8 +402,8 @@ final class Sidebar(
       filter = filter,
       request = Request.of(PlacesOperations, PlacesOperations.Search, transport),
       page = hits => (hits, None),
-      first = shown => (Sidebar.placesQuery(shown), None, size),
-      next = (shown, _) => (Sidebar.placesQuery(shown), None, None),
+      first = shown => (Sidebar.placesQuery(shown, config.placeSearchLetters), None, size),
+      next = (shown, _) => (Sidebar.placesQuery(shown, config.placeSearchLetters), None, None),
       count = hits => s"${hits.size.toString} places",
       row = placeRow
     )
@@ -505,11 +505,9 @@ object Sidebar:
 
   def whole(width: Px): String = written(width).toDoubleOption.fold("0")(pixels => Math.round(pixels).toString)
 
-  private val placesLeastLetters = 3
-
-  def placesQuery(shown: Filter): Option[PlacesOperations.Query] =
+  def placesQuery(shown: Filter, least: UiConfig.Letters): Option[PlacesOperations.Query] =
     shown.words
-      .filter(words => written(words).trim.length >= placesLeastLetters)
+      .filter(words => written(least).toIntOption.forall(letters => written(words).trim.length >= letters))
       .map(words => PlacesOperations.Query.lift.rewrapped(words))
 
   def pointer(event: PointerEvent): Px = Px.of(event.clientX)

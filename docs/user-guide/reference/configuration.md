@@ -996,6 +996,7 @@ with the reason shown in parentheses. Credential defaults are withheld by the ca
 | <code>histmersion.ui.narrow-max-width-px</code> | Number | <code>HISTMERSION&#95;UI&#95;NARROW&#95;MAX&#95;WIDTH&#95;PX</code> | <code>760</code> | Rebuilt | at or below this viewport width the web UI switches to its phone layout (map first, drawers) |
 | <code>histmersion.ui.page-size</code> | Number |  | <code>20</code> | Rebuilt | sources listed in the sidebar per request |
 | <code>histmersion.ui.page-width</code> | Text | <code>HISTMERSION&#95;UI&#95;PAGE&#95;WIDTH</code> | <code>"reading"</code> | Rebuilt | the text width of the /source and /article pages: "reading" (a measure for reading) or "wide" (the window's width); the pages' control writes it |
+| <code>histmersion.ui.place-search-letters</code> | Number | <code>HISTMERSION&#95;UI&#95;PLACE&#95;SEARCH&#95;LETTERS</code> | <code>3</code> | Rebuilt | letters typed before the results' Places tab searches places |
 | <code>histmersion.ui.tablet-max-width-px</code> | Number | <code>HISTMERSION&#95;UI&#95;TABLET&#95;MAX&#95;WIDTH&#95;PX</code> | <code>1366</code> | Rebuilt | above the phone layout and at or below this width: the same map-first layout at tablet size (0: none) |
 | <code>histmersion.ui.tiles</code> | Text | <code>HISTMERSION&#95;TILES</code> | <code>"https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"</code> | Rebuilt |  |
 | <code>histmersion.ui.tiles-max-zoom</code> | Number |  | <code>12</code> | Rebuilt |  |

@@ -18,6 +18,7 @@ final case class UiConfig(
     viewportDebounceMs: UiConfig.Millis,
     pageSize: UiConfig.Rows,
     facetSuggestions: UiConfig.Rows,
+    placeSearchLetters: UiConfig.Letters,
     treeDepth: UiConfig.Depth,
     treeSamples: UiConfig.Rows,
     maxBuckets: UiConfig.Limit,
@@ -44,6 +45,9 @@ final case class UiConfig(
 object UiConfig:
   type DoiResolver = DoiResolver.T
   object DoiResolver extends Newtype[String, Pure]
+
+  type Letters = Letters.T
+  object Letters extends Newtype[Int, Pure]
 
   final case class Debounce(suggestMs: Millis, searchMs: Millis, reloadMs: Millis, previewMs: Millis)
       derives KindlingsJsonValueCodec,
