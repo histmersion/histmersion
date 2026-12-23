@@ -112,7 +112,9 @@ object Search:
     def facets(asked: Facet.Asked, scope: Scope, labels: Vector[Place])(using
         ReadTx
     ): Either[Problems, Vector[Facet.Counted]]
-    def rows(unit: Histogram.Unit, filter: Filter, scope: Scope)(using ReadTx): Either[Problems, Vector[Tree.Row]]
+    def rows(unit: Histogram.Unit, filter: Filter, scope: Scope, places: Tree.Places)(using
+        ReadTx
+    ): Either[Problems, Vector[Tree.Row]]
 
   def relevant(wanted: Filter, placed: Vector[Placed], scope: Scope): Vector[Placed] =
     val asked = askedOf(wanted)

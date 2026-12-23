@@ -117,11 +117,14 @@ final class SearchSqlSuite extends FunSuite:
         normal.spanning(Filter.Bounds(lower = Some(Year(-1700L)), upper = Some(Year(-1100L)))),
         scope
       )
-    ) ++ Histogram.Unit.values.toVector.map(unit =>
-      s"tree rows ${unit.toString}" -> PostgresSearchRepository.grown(
-        unit,
-        normal.spanning(Filter.Bounds(lower = Some(Year(-1700L)), upper = Some(Year(-1100L)))),
-        scope
+    ) ++ Histogram.Unit.values.toVector.flatMap(unit =>
+      Tree.Places.values.toVector.map(places =>
+        s"tree rows ${unit.toString} ${places.toString}" -> PostgresSearchRepository.grown(
+          unit,
+          normal.spanning(Filter.Bounds(lower = Some(Year(-1700L)), upper = Some(Year(-1100L)))),
+          scope,
+          places
+        )
       )
     ) ++ normal.words.toVector.map(words =>
       "snippets" -> PostgresSearchRepository.snippets(
@@ -168,11 +171,38 @@ final class SearchSqlSuite extends FunSuite:
     yield s"$name: $text"
     assertEquals(unordered, Vector.empty)
 
-  test("the tree's rows come in the listing's order, ending with the citekey, whatever the sort"):
+  test("the tree's rows come in the listing's order, ending with their key, whatever the sort"):
     val unordered = for
       (name, filter) <- criteria
       unit <- Histogram.Unit.values.toVector
-      text = PostgresSearchRepository.grown(unit, Filter.normalised(filter), Search.Scope(Map.empty)).sqlString
-      if !text.trim.endsWith("s.citekey")
-    yield s"$name · ${unit.toString}: $text"
+      places <- Tree.Places.values.toVector
+      text = PostgresSearchRepository
+        .grown(unit, Filter.normalised(filter), Search.Scope(Map.empty), places)
+        .sqlString
+        .trim
+      key = unit match
+        case Histogram.Unit.Findings                        => "(?s).*s\\.citekey,\\s+f\\.id COLLATE \"C\""
+        case Histogram.Unit.Sources | Histogram.Unit.Starts => "(?s).*s\\.citekey"
+      if !text.matches(key)
+    yield s"$name · ${unit.toString} · ${places.toString}: $text"
     assertEquals(unordered, Vector.empty)
+
+  test("the tree's rows read the places of their findings only for a regional grouping"):
+    val read = for
+      (name, filter) <- criteria.filter((_, filter) => filter.places.isEmpty)
+      unit <- Histogram.Unit.values.toVector
+      text = PostgresSearchRepository
+        .grown(unit, Filter.normalised(filter), Search.Scope(Map.empty), Tree.Places.Omitted)
+        .sqlString
+      if text.contains("finding_places")
+    yield s"$name · ${unit.toString}: $text"
+    assertEquals(read, Vector.empty)
+    assertEquals(
+      Histogram.Grouping.values.toVector.map(grouping => grouping -> Tree.Places.of(grouping)),
+      Vector(
+        Histogram.Grouping.Time -> Tree.Places.Omitted,
+        Histogram.Grouping.Region -> Tree.Places.Listed,
+        Histogram.Grouping.TimeRegion -> Tree.Places.Listed,
+        Histogram.Grouping.RegionTime -> Tree.Places.Listed
+      )
+    )

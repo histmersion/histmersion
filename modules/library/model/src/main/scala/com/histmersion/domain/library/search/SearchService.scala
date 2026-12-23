@@ -26,7 +26,12 @@ object SearchService:
 
   private trait Read:
     def spans(filter: Filter, scope: Search.Scope): Either[Problems, Vector[Histogram.Span]]
-    def rows(unit: Histogram.Unit, filter: Filter, scope: Search.Scope): Either[Problems, Vector[Tree.Row]]
+    def rows(
+        unit: Histogram.Unit,
+        filter: Filter,
+        scope: Search.Scope,
+        places: Tree.Places
+    ): Either[Problems, Vector[Tree.Row]]
 
   private def histogrammed(
       asked: Histogram.Asked,
@@ -52,7 +57,7 @@ object SearchService:
         if asked.treeless then Right(Tree.empty)
         else
           for
-            rows <- read.rows(asked.unit, normal, scope)
+            rows <- read.rows(asked.unit, normal, scope, Tree.Places.of(asked.grouping))
             gazetteer <-
               if asked.grouping.regional then places.gazetteer(rows.flatMap(_.places).distinct)
               else Right(Place.Gazetteer.empty)
@@ -187,8 +192,13 @@ object SearchService:
         new Read:
           def spans(filter: Filter, scope: Search.Scope): Either[Problems, Vector[Histogram.Span]] =
             transactor.read(repository.periods(asked.unit, filter, scope))
-          def rows(unit: Histogram.Unit, filter: Filter, scope: Search.Scope): Either[Problems, Vector[Tree.Row]] =
-            transactor.read(repository.rows(unit, filter, scope))
+          def rows(
+              unit: Histogram.Unit,
+              filter: Filter,
+              scope: Search.Scope,
+              places: Tree.Places
+          ): Either[Problems, Vector[Tree.Row]] =
+            transactor.read(repository.rows(unit, filter, scope, places))
       )
 
   final class InMemory(state: SharedState[LibraryState], placed: SharedState[Vector[Search.Placed]], site: Site)
@@ -299,12 +309,22 @@ object SearchService:
         site.places,
         new Read:
           def spans(filter: Filter, scope: Search.Scope): Either[Problems, Vector[Histogram.Span]] =
-            Right(treeRows(asked.unit, filter, scope).map(_.span))
-          def rows(unit: Histogram.Unit, filter: Filter, scope: Search.Scope): Either[Problems, Vector[Tree.Row]] =
-            Right(treeRows(unit, filter, scope))
+            Right(treeRows(asked.unit, filter, scope, Tree.Places.Omitted).map(_.span))
+          def rows(
+              unit: Histogram.Unit,
+              filter: Filter,
+              scope: Search.Scope,
+              places: Tree.Places
+          ): Either[Problems, Vector[Tree.Row]] =
+            Right(treeRows(unit, filter, scope, places))
       )
 
-    private def treeRows(unit: Histogram.Unit, normal: Filter, scope: Search.Scope): Vector[Tree.Row] =
+    private def treeRows(
+        unit: Histogram.Unit,
+        normal: Filter,
+        scope: Search.Scope,
+        places: Tree.Places
+    ): Vector[Tree.Row] =
       val library = state.get()
       val links = placed.get().map(link => link.finding.id -> link.places).toMap
       val reach = scope.places.collect { case (word, Search.Reach.Within(_, ids)) => word -> ids.toSet }
@@ -329,15 +349,17 @@ object SearchService:
       unit match
         case Histogram.Unit.Findings =>
           sources.flatMap(source =>
-            matching(source, normal).map(finding =>
-              Tree.Row(
-                key = Tree.Key.OfFinding(finding.id),
-                citekey = source.citekey,
-                title = source.title,
-                span = Histogram.Span(start = finding.period.map(_.start), end = finding.period.map(_.end)),
-                places = links.getOrElse(finding.id, Vector.empty).distinct.sorted
+            matching(source, normal)
+              .sortBy(_.id)
+              .map(finding =>
+                Tree.Row(
+                  key = Tree.Key.OfFinding(finding.id),
+                  citekey = source.citekey,
+                  title = source.title,
+                  span = Histogram.Span(start = finding.period.map(_.start), end = finding.period.map(_.end)),
+                  places = places.kept(links.getOrElse(finding.id, Vector.empty).distinct.sorted)
+                )
               )
-            )
           )
         case Histogram.Unit.Sources | Histogram.Unit.Starts =>
           sources.flatMap { source =>
@@ -353,7 +375,8 @@ object SearchService:
                   start = source.period.map(_.start).orElse(periods.map(_.start).minOption),
                   end = source.period.map(_.end).orElse(periods.map(_.end).maxOption)
                 ),
-                places = matched.flatMap(finding => links.getOrElse(finding.id, Vector.empty)).distinct.sorted
+                places =
+                  places.kept(matched.flatMap(finding => links.getOrElse(finding.id, Vector.empty)).distinct.sorted)
               )
             )
           }

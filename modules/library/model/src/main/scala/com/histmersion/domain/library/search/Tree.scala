@@ -21,6 +21,16 @@ object Tree:
 
   final case class Row(key: Key, citekey: Citekey, title: Source.Title, span: Histogram.Span, places: Vector[Place.Id])
 
+  enum Places derives CanEqual:
+    case Listed, Omitted
+
+    def kept(ids: => Vector[Place.Id]): Vector[Place.Id] = this match
+      case Listed  => ids
+      case Omitted => Vector.empty
+
+  object Places:
+    def of(grouping: Histogram.Grouping): Places = if grouping.regional then Listed else Omitted
+
   final case class Sample(citekey: Citekey, title: Source.Title)
 
   enum Heading derives CanEqual:
