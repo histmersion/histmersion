@@ -54,7 +54,7 @@ final class EndlessUploadSuite extends FunSuite:
     val upload = Loopback.served(reading)(server => EndlessUpload.to(server.port, plan(ceiling)))
     assertEquals(upload, EndlessUpload(ceiling, EndlessUpload.Ending.Unstopped))
 
-  test("a server that stops reading without closing leaves the upload stalled, after the bytes it took"):
+  test("a server that stops reading without closing leaves the upload stalled, after what its buffers took"):
     val released = CountDownLatch(1)
     val holding = Loopback.Route(
       "/upload",
@@ -68,6 +68,7 @@ final class EndlessUploadSuite extends FunSuite:
     }
     assertEquals(upload.ending, EndlessUpload.Ending.Stalled)
     assertEquals(upload.sent % chunkBytes, 0L)
+    assert(upload.sent < 1048576L, upload.toString)
 
   test("the bytes reported sent are whole chunks, never more than the server could have been offered"):
     val read = AtomicLong(0L)
