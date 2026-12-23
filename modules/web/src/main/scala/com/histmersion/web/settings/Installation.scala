@@ -45,8 +45,8 @@ final class Installation(transport: Fetcher, open: WindowKey => Unit):
     case SettingsSection.General | SettingsSection.Data | SettingsSection.Agents | SettingsSection.Advanced => span()
 
   private def plugins(held: Entitlements): HtmlElement =
-    held.allowed[Permission.InstanceRead].fold(Sidebar.refused) { allowed =>
-      given Allowed[Permission.InstanceRead] = allowed
+    held.allowed[Permission.SettingsRead].fold(Sidebar.refused) { allowed =>
+      given Allowed[Permission.SettingsRead] = allowed
       Panels.read("Plugins", Request.of(PluginsOperations, PluginsOperations.List, transport), ()) { report =>
         div(
           report.warnings
@@ -164,8 +164,8 @@ final class Installation(transport: Fetcher, open: WindowKey => Unit):
       }
     }
 
-  def about(held: Entitlements): HtmlElement = held.allowed[Permission.InstanceRead].fold(Sidebar.refused) { allowed =>
-    given Allowed[Permission.InstanceRead] = allowed
+  def about(held: Entitlements): HtmlElement = held.allowed[Permission.SettingsRead].fold(Sidebar.refused) { allowed =>
+    given Allowed[Permission.SettingsRead] = allowed
     Panels.read("About Histmersion", Request.of(AboutOperations, AboutOperations.Read, transport), ())(
       Installation.aboutFacts
     )

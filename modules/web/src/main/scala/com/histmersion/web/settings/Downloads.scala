@@ -19,8 +19,8 @@ final class Downloads(transport: Fetcher):
   def started(job: JobInfo): Unit = jobs.update(current => (current :+ job.id).distinct)
 
   def element(held: Entitlements, config: UiConfig): HtmlElement =
-    held.allowed[Permission.InstanceRead].fold[HtmlElement](span()) { allowed =>
-      given Allowed[Permission.InstanceRead] = allowed
+    held.allowed[Permission.SettingsRead].fold[HtmlElement](span()) { allowed =>
+      given Allowed[Permission.SettingsRead] = allowed
       Panels.card(
         "Downloads",
         child.text <-- jobs.signal.map(current => if current.isEmpty then "No downloads started in this page." else ""),
@@ -29,7 +29,7 @@ final class Downloads(transport: Fetcher):
     }
 
   private def row(id: JobInfo.Id, held: Entitlements, config: UiConfig)(using
-      Allowed[Permission.InstanceRead]
+      Allowed[Permission.SettingsRead]
   ): HtmlElement =
     val read = Request.of(JobsOperations, JobsOperations.Show, transport)
     val current = Var(Option.empty[JobInfo])

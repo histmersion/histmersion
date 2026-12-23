@@ -58,7 +58,7 @@ final class ItemPageSuite extends FunSuite:
             else running
           )
         )
-    val reader = Entitlements.of(Vector(Permission.Name("instance.read")))
+    val reader = Entitlements.of(Vector(Permission.Name("settings.read")))
     mounted(ItemPage(reader, transport, _ => ticks.events).job(JobInfo.Id("job one"))) { container =>
       assert(container.textContent.contains("Imported reference data"), container.textContent)
       assertEquals(container.querySelector("a[href^='/source/']").getAttribute("href"), "/source/source%26one")
@@ -141,7 +141,7 @@ final class ItemPageSuite extends FunSuite:
             case _              => ()
           Fetcher.Answer.Answered(200, if status.now() == JobInfo.Status.Paused then paused else running)
       }
-    val writer = Entitlements.of(Vector(Permission.Name("instance.read"), Permission.Name("settings.write")))
+    val writer = Entitlements.of(Vector(Permission.Name("settings.read"), Permission.Name("settings.write")))
     mounted(ItemPage(writer, transport, _ => EventStream.empty).job(JobInfo.Id("job one"))) { container =>
       def click(label: String): Unit =
         val buttons = container.querySelectorAll("button")

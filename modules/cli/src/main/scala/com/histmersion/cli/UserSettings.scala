@@ -9,7 +9,7 @@ package cli {
   import cli.kernel.{Exit, Shell}
   import config.settings.{CliConfig, LayeredSettings, Layers}
   import domain.kernel.problem.{Problem, Problems}
-  import util.settings.{Cli, Page, Setting, SettingsFile}
+  import util.settings.{Cli, OwnerKey, Page, Setting, SettingsFile}
   import util.storage.{Files, Key, Location, Root, StorageProblem}
 
   import sttp.tapir.{Codec, CodecFormat, DecodeResult}
@@ -31,7 +31,13 @@ package cli {
           .read(layers.resolved)
           .left
           .map(refused => UserSettings.Unready.Undecoded(refused.getMessage))
-        key <- UserSettings.chosen(environment.get("HISTMERSION_TOKEN"), UserSettings.token(read.cli.tokenFile))
+        key <- UserSettings.chosen(
+          environment.get("HISTMERSION_TOKEN"),
+          UserSettings.token(read.cli.tokenFile).flatMap {
+            case Some(found) => Right(Some(found))
+            case None        => UserSettings.owned(directory)
+          }
+        )
       yield UserSettings.Ready(
         reach = Shell.Reach(server = Some(read.cli.serverUrl.spelled), key = key),
         layers = layers,
@@ -77,6 +83,17 @@ package cli {
             .map(content => firstLine(content.text))
             .left
             .map(Unready.Untokened(file, _))
+
+    def owned(directory: Root): Either[Unready, Option[String]] =
+      Files
+        .existing(Location.Credentials, directory)
+        .fold(
+          _ => Right(None),
+          files =>
+            if files.exists(OwnerKey.file) then
+              files.read(OwnerKey.file).map(content => firstLine(content.text)).left.map(Unready.Unread(_))
+            else Right(None)
+        )
 
     private def told(problems: Problems): String = problems.toVector.map(described).mkString("; ")
 

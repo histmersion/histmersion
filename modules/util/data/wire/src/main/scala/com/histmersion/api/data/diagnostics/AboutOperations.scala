@@ -18,7 +18,7 @@ import api.kernel.operation.{
 sealed trait AboutOperations[I, O]
 
 object AboutOperations extends Catalogue[AboutOperations], Rendered[AboutOperations]:
-  case object Read extends AboutOperations[Unit, AboutView.About] with Requires[Permission.InstanceRead]
+  case object Read extends AboutOperations[Unit, AboutView.About] with Requires[Permission.SettingsRead]
 
   def operations: Vector[Catalogue.Declared[AboutOperations, ?, ?]] =
     val read: Catalogue.Declared[AboutOperations, ?, ?] = declare(Read)

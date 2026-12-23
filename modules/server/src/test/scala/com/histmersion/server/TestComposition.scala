@@ -203,6 +203,7 @@ import util.storage.{Content, Files, Key, Location, Root}
 import util.storage.inspection.{Inspector, Measurement}
 
 import org.ekrich.config.{Config, ConfigFactory}
+import sttp.tapir.model.ServerRequest
 
 import java.nio.charset.StandardCharsets.UTF_8
 import java.time.{Clock, Duration, Instant, ZoneOffset}
@@ -700,14 +701,17 @@ final case class TestComposition(
       openWork = domain.automation.subjects.OpenWorkService
         .InMemory(transactions.cell(domain.automation.subjects.OpenWork.Snapshot.empty)),
       settings = settings,
-      access = Access(
-        trusted = trusted,
-        authenticated = keyed.networks,
-        refused = Vector.empty,
-        proxies = Vector.empty,
-        hosts = Vector.empty,
-        origins = Vector.empty,
-        key = keyed.key
+      authentication = TestComposition.authentication(
+        Access(
+          trusted = trusted,
+          authenticated = keyed.networks,
+          refused = Vector.empty,
+          proxies = Vector.empty,
+          hosts = Vector.empty,
+          origins = Vector.empty,
+          key = keyed.key
+        ),
+        trusted
       ),
       roles = Roles
         .of(TestComposition.roles, trustedAs, ServerPolicy.known)
@@ -729,7 +733,6 @@ final case class TestComposition(
       maintenance = maintenance,
       ui = bundledUi,
       webBuild = TestComposition.build,
-      sessions = TestComposition.sessions,
       articles = articles,
       ledgers = ledgers,
       subjects = subjects,
@@ -1496,7 +1499,26 @@ object TestComposition:
   def build: BuildId = BuildId("0123456789abcdef0123456789abcdef")
 
   def sessions: SessionKey =
-    SessionKey(SessionKey.Material.of("a test's session secret"), () => SessionKey.Material.of("a nonce"))
+    SessionKey(
+      SessionKey.Material.of("a test's session secret"),
+      () => SessionKey.Material.of("a nonce"),
+      clock,
+      SessionKey.Lifetime(168L)
+    )
+
+  def authentication(access: Access, trusted: Vector[Access.Network]): ServerAuthentication =
+    val keyed = ServerAuthentication(access, sessions)
+    if trusted.isEmpty then keyed else TrustedAsKeyed(keyed)
+
+  final private class TrustedAsKeyed(real: ServerAuthentication) extends ServerAuthentication:
+    def principal(request: ServerRequest): Either[Problems, Principal] =
+      real.principal(request).map {
+        case Principal.Anonymous => Principal.Local
+        case other               => other
+      }
+    def reached(request: ServerRequest): Either[Problems, Unit] = real.reached(request)
+    def opening(request: ServerRequest): ServerAuthentication.Opening = real.opening(request)
+    def keyed(request: ServerRequest): Either[Problems, ServerAuthentication.Opened] = real.keyed(request)
 
   def roles: Map[Roles.Name, Vector[Roles.Permission]] = Map(
     owner -> Vector(Roles.Permission.every),
@@ -1506,7 +1528,7 @@ object TestComposition:
       Roles.Permission("catalogue.read")
     ),
     researcher -> Vector(Roles.Permission("research.read"), Roles.Permission("library.read")),
-    Roles.anonymousRole -> Vector(Roles.Permission("instance.read"), Roles.Permission("research.read"))
+    Roles.anonymousRole -> Vector(Roles.Permission("instance.read"))
   )
 
   def clock: Clock = Clock.fixed(Instant.parse("2026-12-05T10:15:30Z"), ZoneOffset.UTC)

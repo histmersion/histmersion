@@ -77,14 +77,17 @@ Long lists are virtualised (#102), the map's points are tiled and drawn on a can
   `UiConfig.buildId` and stamps every answer with `X-Histmersion-Build`; the page reads its own id from its script's
   address, and `PageBuild` turns an answer of another build into the "Histmersion was updated — reload" prompt, which
   stays once shown. A page or a server without an id compares nothing.
-- The session (G106, owner-only until accounts; STATUS.md): opening the page from a trusted network or with the key
-  sets `histmersion-session` (HttpOnly, SameSite=Strict, Secure over https; `server/SessionKey` signs it with a
-  secret drawn at start) naming `Principal.Local`; the page reads the session's token from its
+- The session (G106, owner-only until accounts; STATUS.md; ADR 0102): only the key opens one — a page request or
+  `POST /session` carrying it sets `histmersion-session` (HttpOnly, SameSite=Strict, `Max-Age` of
+  `auth.session-hours`, Secure over https; `server/SessionKey` signs it, with its issue time, under a secret drawn at
+  start) naming `Principal.Local`; a keyless request, even from a trusted network or the loopback, is
+  `Principal.Anonymous` and holds only the public operations. The page reads the session's token from its
   `<meta name="histmersion-csrf">` and `Fetcher.browser` sends it as `X-Histmersion-Csrf` on every change; `Access`
   refuses a change that carries the cookie without the token (`ForgedRequest`) or a cookie of an earlier run
   (`StaleSession`). `GET /api/session` lists the operation ids the caller may call.
-- The key gate: on a network that needs the key the page is served without a session, its `GET /api/session` is
-  refused `KeyRequired`, and the shell shows `KeyGate` in place of the page. The key entered there is posted once
+- The key gate: without a session the page is served without one; its `GET /api/session` is refused `KeyRequired`
+  (a network that needs the key) or answers `anonymous` (a trusted one), and either way the shell shows `KeyGate`
+  in place of the page. The key entered there is posted once
   as `Authorization: Bearer` to `POST /session` (beside the page, not an API operation; a change, so the origin
   check applies), which answers 204 with the session cookie or 403; the page reloads and the server resumes the
   session: a page request with a valid cookie gets its token in the `<meta>` and no new cookie. The key is never
