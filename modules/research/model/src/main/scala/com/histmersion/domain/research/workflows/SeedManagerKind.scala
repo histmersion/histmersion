@@ -3,6 +3,7 @@ package domain.research.workflows
 
 import domain.automation.agents.{OutputComparison, RunOptions, StepJournal}
 import domain.automation.approvals.{ApprovalService, DecisionState}
+import domain.automation.autopilot.{AutopilotGoals, AutopilotPolicy}
 import domain.automation.goals.{GoalPlanning, GoalService, StoredGoal}
 import domain.automation.managers.{Cron, Manager, Supervisor}
 import domain.automation.subjects.{Approval, Goal, Proposal}
@@ -178,6 +179,12 @@ final class SeedManagerKind(
               ),
               budget
             )
+          case Some(_)
+              if AutopilotPolicy.goalPlans(
+                unfinished = AutopilotGoals.unfinished(state),
+                most = settings.maxUnfinishedGoals
+              ) == AutopilotPolicy.GoalPlans.Wait =>
+            SeedManagerKind.plansWait
           case Some(goal) =>
             val leaf =
               SeedManagerKind.Depth.reaches(depth = SeedManagerKind.depth(state, goal), limit = settings.maxGoalDepth)
@@ -347,7 +354,8 @@ object SeedManagerKind:
       maxRuns: Manager.Config.Count,
       minSources: Manager.Config.Count,
       maxArticles: Manager.Config.Count,
-      maxGoalDepth: Depth
+      maxGoalDepth: Depth,
+      maxUnfinishedGoals: AutopilotPolicy.Count
   ) derives CanEqual
 
   type Depth = Depth.T
@@ -375,6 +383,11 @@ object SeedManagerKind:
         case Some(parent) if !seen.contains(parent.goal.slug) => loop(parent, seen + parent.goal.slug, depth + 1)
         case Some(_) | None                                   => depth
     Depth.of(loop(goal, Set(goal.goal.slug), 0))
+
+  def plansWait: ManagerKindDefinition.Dispatch =
+    ManagerKindDefinition.Dispatch.Wait(
+      ManagerKindDefinition.Note("goal plans wait: more goals with an approved plan are unfinished than allowed")
+    )
 
   def compiling(spec: Compile): RunOptions =
     RunOptions.none

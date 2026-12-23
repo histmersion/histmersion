@@ -1,7 +1,7 @@
 package com.histmersion
 package domain.automation.managers
 
-import domain.automation.agents.AgentRole
+import domain.automation.agents.{AgentRole, RunState}
 import domain.automation.models.{ModelRef, Price}
 import domain.automation.subjects.{Approval, Goal}
 import domain.automation.verified.managers.{Backoff, ItemPhase}
@@ -481,6 +481,17 @@ object Manager:
   ) derives CanEqual
 
   object Item:
+    enum Waiting derives CanEqual:
+      case ForPerson, ForNobody
+
+    def waiting(manager: Manager, item: Item, run: Option[RunState]): Waiting =
+      if manager.state != Manager.State.Stopped && (
+          (item.status == Status.Held && item.hold.forall(_.focus.isEmpty)) ||
+            (item.status == Status.Active && run.contains(RunState.Waiting))
+        )
+      then Waiting.ForPerson
+      else Waiting.ForNobody
+
     final case class Key(manager: Manager.Id, kind: ManagerKindDefinition.Item, target: Target) derives CanEqual
 
     final case class Added(key: Key, priority: Priority, notBefore: Option[Time], state: State, origin: Origin)

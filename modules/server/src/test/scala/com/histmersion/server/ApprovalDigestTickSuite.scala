@@ -1,6 +1,7 @@
 package com.histmersion
 package server
 
+import api.automation.approvals.Approval as Wire
 import domain.automation.autopilot.{AutoDecisions, AutopilotPolicy, AutopilotService, Housekeeper}
 import domain.automation.workflows.Housework
 import domain.automation.worklists.QueueItem
@@ -31,6 +32,7 @@ final class ApprovalDigestTickSuite extends FunSuite:
     val tick = ApprovalDigestTick(
       composition.approvalControllers,
       composition.queues,
+      ApprovalDigestTick.Held.none,
       Live.fixed(AutopilotPolicy.Hour(10)),
       clock
     )
@@ -52,6 +54,7 @@ final class ApprovalDigestTickSuite extends FunSuite:
     val never = ApprovalDigestTick(
       composition.approvalControllers,
       composition.queues,
+      ApprovalDigestTick.Held.none,
       Live.fixed(AutopilotPolicy.Hour(-1)),
       clock
     )
@@ -59,6 +62,7 @@ final class ApprovalDigestTickSuite extends FunSuite:
       ApprovalDigestTick(
         composition.approvalControllers,
         composition.queues,
+        ApprovalDigestTick.Held.none,
         Live.fixed(AutopilotPolicy.Hour(0)),
         clock
       )
@@ -73,6 +77,29 @@ final class ApprovalDigestTickSuite extends FunSuite:
     assertEquals(due.due(facts), Housework.Due.Now)
     val _ = ok(due.run(facts))
     assertEquals(lines(composition), Vector("approval digest: nothing waits for a person"))
+
+  test("the digest counts the manager items held for a person"):
+    val clock = AutopilotServiceContract.Ticking()
+    val composition = composed
+    val held = new ApprovalDigestTick.Held:
+      def forPerson: Either[Problems, Wire.Count] = Right(Wire.Count(2))
+    val tick = ApprovalDigestTick(
+      composition.approvalControllers,
+      composition.queues,
+      held,
+      Live.fixed(AutopilotPolicy.Hour(0)),
+      clock
+    )
+    val facts = Housework.Facts(
+      now = AutopilotService.At.now(clock),
+      last = None,
+      switch = AutopilotService.Switch.On,
+      drainage = AutoDecisions.Drainage.Working,
+      quiet = Housework.Quiet.Idle
+    )
+    val _ = ok(tick.run(facts))
+    assertEquals(lines(composition).size, 1)
+    assert(lines(composition).forall(_.contains("2 manager item(s) held for a person")), lines(composition).toString)
 
   private object Lines extends Newtype[String, Pure]:
     def raw[A](value: A)(using source: Newtype.Lift[A, String, Pure]): String = unwrap(lift.carried(value))

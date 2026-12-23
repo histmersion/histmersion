@@ -3,6 +3,7 @@ package server
 
 import domain.automation.agents.{ApprovalCheckpoint, RunOptions, RunOptionsParser}
 import domain.automation.approvals.{ApprovalService, StoredProposals}
+import domain.automation.autopilot.AutopilotPolicy
 import domain.automation.managers.{Manager, ManagerService}
 import domain.automation.subjects.{Approval, Goal}
 import domain.automation.workflows.{ManagerKindDefinition, WorkflowDefinition}
@@ -85,7 +86,8 @@ trait ResearchKindsContract extends FunSuite:
         maxRuns = Manager.Config.Count(1),
         minSources = Manager.Config.Count(5),
         maxArticles = Manager.Config.Count(6),
-        maxGoalDepth = SeedManagerKind.Depth(2)
+        maxGoalDepth = SeedManagerKind.Depth(2),
+        maxUnfinishedGoals = AutopilotPolicy.Count(10)
       )
     )
     val site: ManagerKindDefinition.Site = new ManagerKindDefinition.Site:
@@ -97,6 +99,8 @@ trait ResearchKindsContract extends FunSuite:
         Right(ManagerKindDefinition.Decided.Open)
       def items(manager: Manager.Id, statuses: Set[Manager.Item.Status]): Either[Problems, Vector[Manager.Item]] =
         managers.items(manager, statuses)
+      def standing(manager: Manager.Id): Either[Problems, Vector[Manager.Hint]] =
+        managers.hints(manager, Manager.Hint.Listed.Live)
       def now: Manager.Time = Manager.Time.at(world.clock)
 
     def created(id: Manager.Id, kind: ManagerKindDefinition.Kind, goal: Option[Goal.Slug]): Manager =
