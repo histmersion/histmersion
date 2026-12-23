@@ -55,6 +55,9 @@ object Facet:
 
   final case class Counted(value: Value, count: Count)
 
+  def narrowed(all: Vector[Counted], prefix: Option[Prefix], size: Paging.Size): Vector[Counted] =
+    Paging.first(size).of(all.filter(one => prefix.forall(start => Words.begins(one.value, start)))).items
+
   def counted(values: Vector[(Citekey, Value)], prefix: Option[Prefix], size: Paging.Size): Vector[Counted] =
     val ranked = values
       .filter((_, value) => Value.written(value) && prefix.forall(start => Words.begins(value, start)))

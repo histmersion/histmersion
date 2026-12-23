@@ -13,6 +13,8 @@ import kernel.{Newtype, Words}
 import util.database.SharedState
 import util.nonempty.NonEmptyVector
 
+import java.util.concurrent.atomic.AtomicReference
+
 trait SearchService:
   def sources(asked: Filter, page: Paging): Either[Problems, Search.Found]
   def selection(asked: Filter, most: Search.Selection.Most): Either[Problems, Search.Selection]
@@ -130,12 +132,60 @@ object SearchService:
       }.toMap
     )
 
+  final private class Remembered:
+    private val chunks: AtomicReference[Map[(Filter.Words, Search.Generation), Vector[Search.Chunk]]] =
+      AtomicReference(Map.empty)
+    private val facets: AtomicReference[Map[Remembered.Facets, Vector[Facet.Counted]]] = AtomicReference(Map.empty)
+
+    def chunksOf(words: Filter.Words, generation: Search.Generation)(
+        read: => Either[Problems, Vector[Search.Chunk]]
+    ): Either[Problems, Vector[Search.Chunk]] =
+      chunks.get().get((words, generation)) match
+        case Some(best) => Right(best)
+        case None       =>
+          read.map { best =>
+            chunks.set(Map((words, generation) -> best))
+            best
+          }
+
+    def facetsOf(key: Remembered.Facets)(
+        read: => Either[Problems, Vector[Facet.Counted]]
+    ): Either[Problems, Vector[Facet.Counted]] =
+      facets.get().get(key) match
+        case Some(all) => Right(all)
+        case None      =>
+          read.map { all =>
+            val _ = facets.updateAndGet(kept => kept.filter((held, _) => held.field != key.field).updated(key, all))
+            all
+          }
+
+  private object Remembered:
+    final case class Facets(field: Facet.Field, filter: Filter, scope: Search.Scope, generation: Search.Generation)
+
   final private class Implementation(transactor: Transactor, repository: Search.Repository, site: Site)
       extends SearchService:
+    private val remembered = Remembered()
+
+    private def read(filter: Filter, scope: Search.Scope): Either[Problems, Search.Scope] =
+      filter.words match
+        case None        => Right(scope)
+        case Some(words) =>
+          transactor.read(repository.generation).flatMap(generation => read(words, generation, scope))
+
+    private def read(
+        words: Filter.Words,
+        generation: Search.Generation,
+        scope: Search.Scope
+    ): Either[Problems, Search.Scope] =
+      remembered
+        .chunksOf(words, generation)(transactor.read(repository.chunks(words)))
+        .map(best => Search.Scope(places = scope.places, chunks = Search.Chunks.Read(best)))
+
     def sources(asked: Filter, page: Paging): Either[Problems, Search.Found] =
       val normal = Filter.normalised(asked)
       for
-        scope <- scoped(site.places, normal, Naming.ByName)
+        named <- scoped(site.places, normal, Naming.ByName)
+        scope <- read(normal, named)
         rows <- transactor.read(repository.sources(normal, scope, page, site.snippet))
         placed <-
           if normal.findingCriteria && rows.items.nonEmpty then
@@ -147,41 +197,52 @@ object SearchService:
 
     def selection(asked: Filter, most: Search.Selection.Most): Either[Problems, Search.Selection] =
       val normal = Filter.normalised(asked)
-      scoped(site.places, normal, Naming.ByName).flatMap(scope =>
-        transactor.read(repository.selection(normal, scope, most))
-      )
+      for
+        named <- scoped(site.places, normal, Naming.ByName)
+        scope <- read(normal, named)
+        found <- transactor.read(repository.selection(normal, scope, most))
+      yield found
 
     def membership(asked: Filter, citekeys: Set[Citekey]): Either[Problems, Search.Membership] =
       val normal = Filter.normalised(asked)
-      scoped(site.places, normal, Naming.ByName).flatMap(scope =>
-        transactor.read(repository.membership(normal, scope, citekeys.toVector.sorted))
-      )
+      for
+        named <- scoped(site.places, normal, Naming.ByName)
+        scope <- read(normal, named)
+        found <- transactor.read(repository.membership(normal, scope, citekeys.toVector.sorted))
+      yield found
 
     def spots(asked: Filter, page: Paging): Either[Problems, Paging.Paged[Spot]] =
       val normal = Filter.normalised(asked)
       for
-        scope <- scoped(site.places, normal, Naming.ByRegionOnly)
+        named <- scoped(site.places, normal, Naming.ByRegionOnly)
+        scope <- read(normal, named)
         found <- transactor.read(repository.spots(normal, scope, page))
       yield found
 
     def facets(asked: Facet.Asked): Either[Problems, Vector[Facet]] =
       val normal = Filter.normalised(asked.filter)
-      val wanted = Facet.Asked(
-        field = asked.field,
-        prefix = asked.prefix.flatMap(Facet.Prefix.trimmed),
-        filter = normal,
-        size = asked.size
-      )
       for
-        scope <- scoped(site.places, normal, Naming.ByName)
-        labels <- asked.field match
-          case Facet.Field.Places =>
-            transactor.read(repository.linked(normal, scope)).flatMap(site.places.labelled)
-          case Facet.Field.Tags | Facet.Field.Authors | Facet.Field.Topics | Facet.Field.Status |
-              Facet.Field.Provenance =>
-            Right(Vector.empty)
-        counted <- transactor.read(repository.facets(wanted, scope, labels))
-        facets <- gazetteered(site.places, asked.field, counted)
+        named <- scoped(site.places, normal, Naming.ByName)
+        generation <- transactor.read(repository.generation)
+        all <- remembered.facetsOf(Remembered.Facets(asked.field, normal, named, generation)) {
+          for
+            scope <- normal.words.fold[Either[Problems, Search.Scope]](Right(named))(words =>
+              read(words, generation, named)
+            )
+            labels <- asked.field match
+              case Facet.Field.Places =>
+                transactor.read(repository.linked(normal, scope)).flatMap(site.places.labelled)
+              case Facet.Field.Tags | Facet.Field.Authors | Facet.Field.Topics | Facet.Field.Status |
+                  Facet.Field.Provenance =>
+                Right(Vector.empty)
+            counted <- transactor.read(repository.facets(asked.field, normal, scope, labels))
+          yield counted
+        }
+        facets <- gazetteered(
+          site.places,
+          asked.field,
+          Facet.narrowed(all, asked.prefix.flatMap(Facet.Prefix.trimmed), asked.size)
+        )
       yield facets
 
     def histogram(asked: Histogram.Asked, limits: Histogram.Limits): Either[Problems, Histogram] =
@@ -191,14 +252,14 @@ object SearchService:
         site.places,
         new Read:
           def spans(filter: Filter, scope: Search.Scope): Either[Problems, Vector[Histogram.Span]] =
-            transactor.read(repository.periods(asked.unit, filter, scope))
+            read(filter, scope).flatMap(chunked => transactor.read(repository.periods(asked.unit, filter, chunked)))
           def rows(
               unit: Histogram.Unit,
               filter: Filter,
               scope: Search.Scope,
               places: Tree.Places
           ): Either[Problems, Vector[Tree.Row]] =
-            transactor.read(repository.rows(unit, filter, scope, places))
+            read(filter, scope).flatMap(chunked => transactor.read(repository.rows(unit, filter, chunked, places)))
       )
 
   final class InMemory(state: SharedState[LibraryState], placed: SharedState[Vector[Search.Placed]], site: Site)

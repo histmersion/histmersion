@@ -93,8 +93,38 @@ final class SearchSqlSuite extends FunSuite:
         Filter.PlaceWord("Zqcove") -> Search.Reach.Named(Vector(Place.Id("zq_cove"))),
         Filter.PlaceWord("Anatolia") -> Search.Reach.Named(Vector.empty)
       )
+    ),
+    Search.Scope(
+      Map.empty,
+      Search.Chunks.Read(
+        Vector(
+          Search.Chunk(
+            citekey = Citekey("zqalpha1990_tell"),
+            ord = Search.Ord("3"),
+            rank = Search.Rank("0.1"),
+            top = Search.Rank("0.25")
+          )
+        )
+      )
     )
   )
+
+  test("a filter's words read the chunks only when the service has not read them already"):
+    val read = scopes.last
+    val unread = for
+      (name, filter) <- criteria.filter((_, filter) => filter.words.isDefined)
+      (statement, frag) <- statements(filter, read)
+      text = frag.sqlString
+      if text.contains("ts_rank_cd(c.tsv") || text.contains("ts_rank_cd(tsv") ||
+        (statement != "snippets" && text.contains("source_chunks"))
+    yield s"$name · $statement: $text"
+    assertEquals(unread, Vector.empty)
+    val ranked = for
+      (name, filter) <- criteria.filter((_, filter) => filter.words.isDefined)
+      (statement, frag) <- statements(filter, scopes.head)
+      if statement == "listed" && !frag.sqlString.contains("source_chunks")
+    yield s"$name: ${frag.sqlString}"
+    assertEquals(ranked, Vector.empty)
 
   private def statements(filter: Filter, scope: Search.Scope): Vector[(String, Frag)] =
     val normal = Filter.normalised(filter)
@@ -107,7 +137,8 @@ final class SearchSqlSuite extends FunSuite:
       "spotCount" -> PostgresSearchRepository.spotCount(normal, scope)
     ) ++ Facet.Field.values.toVector.map(field =>
       s"facets ${field.toString}" -> PostgresSearchRepository.faceted(
-        Facet.Asked(field = field, prefix = Some(Facet.Prefix("zq_")), filter = normal, size = Paging.Size(5)),
+        field,
+        normal,
         scope,
         Vector(Place(id = Place.Id("zq_tell"), label = Place.Label("Zqtell"), provenance = Place.Provenance.Curated))
       )
@@ -130,7 +161,8 @@ final class SearchSqlSuite extends FunSuite:
       "snippets" -> PostgresSearchRepository.snippets(
         words,
         Search.SnippetWords(40),
-        Vector(Citekey("zqalpha1990_tell"))
+        Vector(Citekey("zqalpha1990_tell")),
+        scope.chunks
       )
     )
 

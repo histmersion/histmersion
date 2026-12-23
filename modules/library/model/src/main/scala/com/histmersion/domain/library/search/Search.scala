@@ -57,7 +57,22 @@ object Search:
     case Within(label: Place.Label, ids: Vector[Place.Id])
     case Named(ids: Vector[Place.Id])
 
-  final case class Scope(places: Map[Filter.PlaceWord, Reach]):
+  type Generation = Generation.T
+  object Generation extends Newtype[Long, Pure]
+
+  type Ord = Ord.T
+  object Ord extends Newtype[String, Pure]
+
+  type Rank = Rank.T
+  object Rank extends Newtype[String, Pure]
+
+  final case class Chunk(citekey: Citekey, ord: Ord, rank: Rank, top: Rank)
+
+  enum Chunks derives CanEqual:
+    case Unread
+    case Read(best: Vector[Chunk])
+
+  final case class Scope(places: Map[Filter.PlaceWord, Reach], chunks: Chunks = Chunks.Unread):
     private[library] def labelOf(word: Filter.PlaceWord): Place.Label = places.get(word) match
       case Some(Reach.Within(label, _)) => label
       case Some(Reach.Named(_)) | None  => Place.Label.lift.carried(word)
@@ -109,9 +124,11 @@ object Search:
     def periods(unit: Histogram.Unit, filter: Filter, scope: Scope)(using
         ReadTx
     ): Either[Problems, Vector[Histogram.Span]]
-    def facets(asked: Facet.Asked, scope: Scope, labels: Vector[Place])(using
+    def facets(field: Facet.Field, filter: Filter, scope: Scope, labels: Vector[Place])(using
         ReadTx
     ): Either[Problems, Vector[Facet.Counted]]
+    def generation(using ReadTx): Either[Problems, Generation]
+    def chunks(words: Filter.Words)(using ReadTx): Either[Problems, Vector[Chunk]]
     def rows(unit: Histogram.Unit, filter: Filter, scope: Scope, places: Tree.Places)(using
         ReadTx
     ): Either[Problems, Vector[Tree.Row]]

@@ -41,7 +41,7 @@ final class PostgresSearchRepository extends Search.Repository:
       hits = keyed.collect { case (citekey, true) => citekey }
       shown <- filter.words match
         case Some(asked) if hits.nonEmpty =>
-          snippets(asked, words, hits).query[(Citekey, Option[Search.Heading], Search.Snippet)].rows
+          snippets(asked, words, hits, scope.chunks).query[(Citekey, Option[Search.Heading], Search.Snippet)].rows
         case Some(_) | None => Right(Vector.empty)
     yield
       val sources = found.map(source => source.citekey -> source).toMap
@@ -148,13 +148,34 @@ final class PostgresSearchRepository extends Search.Repository:
       .query[Place.Id]
       .rows
 
-  def facets(asked: Facet.Asked, scope: Search.Scope, labels: Vector[Place])(using
+  def facets(field: Facet.Field, filter: Filter, scope: Search.Scope, labels: Vector[Place])(using
       ReadTx
   ): Either[Problems, Vector[Facet.Counted]] =
-    faceted(asked, scope, labels)
+    faceted(field, filter, scope, labels)
       .query[(Facet.Value, Facet.Count)]
       .rows
       .map(_.map((value, count) => Facet.Counted(value = value, count = count)))
+
+  def generation(using ReadTx): Either[Problems, Search.Generation] =
+    sql"""SELECT coalesce(sum(weight), 0)::bigint FROM map_changes WHERE grp IN ('corpus', 'places')"""
+      .query[Search.Generation]
+      .rows
+      .map(_.headOption.getOrElse(Search.Generation(0L)))
+
+  def chunks(words: Filter.Words)(using ReadTx): Either[Problems, Vector[Search.Chunk]] =
+    sql"""WITH matched AS MATERIALIZED (
+            SELECT citekey, ord, heading, ts_rank_cd(tsv, ${query(words)}) AS rank FROM source_chunks
+             WHERE tsv @@ ${query(words)})
+          SELECT DISTINCT ON (m.citekey) m.citekey, m.ord::text AS ord_text, m.rank::text AS rank_text,
+                 (max(m.rank) OVER (PARTITION BY m.citekey))::text AS top_text
+            FROM matched m
+           ORDER BY m.citekey,
+                    CASE WHEN m.heading ~* 'references|bibliography|notes|index|acknowledg' THEN m.rank * 0.001
+                         ELSE m.rank END DESC,
+                    m.ord"""
+      .query[(Citekey, Search.Ord, Search.Rank, Search.Rank)]
+      .rows
+      .map(_.map((citekey, ord, rank, top) => Search.Chunk(citekey = citekey, ord = ord, rank = rank, top = top)))
 
   def periods(unit: Histogram.Unit, filter: Filter, scope: Search.Scope)(using
       ReadTx
@@ -181,7 +202,7 @@ object PostgresSearchRepository:
         case Tree.Places.Omitted => sql"'{}'::text[]"
       sql"""SELECT f.id, f.citekey, s.title, lower(f.period), upper(f.period) - 1, $placed
               FROM findings f JOIN sources s ON s.citekey = f.citekey
-             WHERE ${where(filter.sourceOnly, scope)} AND ${findingWhere(filter, scope)} ${ranked(filter)},
+             WHERE ${where(filter.sourceOnly, scope)} AND ${findingWhere(filter, scope)} ${ranked(filter, scope)},
                    f.id COLLATE "C""""
     case Histogram.Unit.Sources | Histogram.Unit.Starts =>
       places match
@@ -200,7 +221,7 @@ object PostgresSearchRepository:
               FROM findings f LEFT JOIN finding_places l ON l.finding_id = f.id
              WHERE f.citekey = s.citekey AND ${findingWhere(filter.spanning(Filter.Bounds.open), scope)}) fp ON true
           WHERE ${where(filter.sourceOnly, scope)}$gate
-            AND (s.period && ${window(filter.span)} OR fp.within > 0) ${ranked(filter)}"""
+            AND (s.period && ${window(filter.span)} OR fp.within > 0) ${ranked(filter, scope)}"""
 
   private def timedSources(filter: Filter, scope: Search.Scope): Frag =
     val gate = if filter.placeCriteria then sql" AND fp.matched > 0" else sql""
@@ -212,10 +233,16 @@ object PostgresSearchRepository:
               FROM findings f
              WHERE f.citekey = s.citekey AND ${findingWhere(filter.spanning(Filter.Bounds.open), scope)}) fp ON true
           WHERE ${where(filter.sourceOnly, scope)}$gate
-            AND (s.period && ${window(filter.span)} OR fp.within > 0) ${ranked(filter)}"""
+            AND (s.period && ${window(filter.span)} OR fp.within > 0) ${ranked(filter, scope)}"""
 
-  private def ranked(filter: Filter): Frag = (filter.sort, filter.words) match
-    case (Filter.Sort.Relevance, Some(words)) =>
+  private def ranked(filter: Filter, scope: Search.Scope): Frag = (filter.sort, filter.words, scope.chunks) match
+    case (Filter.Sort.Relevance, Some(words), Search.Chunks.Read(best)) =>
+      val keys = best.map(_.citekey)
+      val tops = best.map(_.top)
+      sql"""ORDER BY (ts_rank_cd(s.tsv, ${query(words)}) + coalesce((SELECT t.top FROM unnest($keys::text[],
+                        $tops::text[]::real[]) AS t(citekey, top) WHERE t.citekey = s.citekey), 0)) DESC,
+                     s.cited_by_count DESC NULLS LAST, s.citekey"""
+    case (Filter.Sort.Relevance, Some(words), Search.Chunks.Unread) =>
       sql"""ORDER BY (ts_rank_cd(s.tsv, ${query(words)}) + coalesce((SELECT max(ts_rank_cd(c.tsv, ${query(words)}))
                         FROM source_chunks c WHERE c.citekey = s.citekey AND c.tsv @@ ${query(words)}), 0)) DESC,
                      s.cited_by_count DESC NULLS LAST, s.citekey"""
@@ -254,14 +281,14 @@ object PostgresSearchRepository:
     case Facet.Field.Status     => sql"SELECT c.citekey, c.status FROM chosen c"
     case Facet.Field.Provenance => sql"SELECT c.citekey, coalesce(c.source, 'unknown') FROM chosen c"
 
-  def faceted(asked: Facet.Asked, scope: Search.Scope, labels: Vector[Place]): Frag =
-    val starting = asked.prefix.fold(sql"")(prefix => sql""" AND replace(v, '_', ' ')
-             ILIKE (replace(replace(replace($prefix, '_', ' '), '#', '##'), '%', '#%') || '%') ESCAPE '#'""")
-    sql"""WITH chosen AS MATERIALIZED (SELECT s.* FROM sources s WHERE ${where(asked.filter, scope)}),
-              valued(citekey, v) AS (${valued(asked.field, labels)})
+  def faceted(field: Facet.Field, filter: Filter, scope: Search.Scope, labels: Vector[Place]): Frag =
+    sql"""WITH chosen AS MATERIALIZED (
+            SELECT s.citekey, s.tags, s.authors, s.regions, s.topics, s.status, s.source FROM sources s
+             WHERE ${where(filter, scope)}),
+              valued(citekey, v) AS (${valued(field, labels)})
           SELECT mode() WITHIN GROUP (ORDER BY v), count(DISTINCT citekey)::int FROM valued
-           WHERE v IS NOT NULL AND v <> ''$starting
-           GROUP BY lower(v) ORDER BY count(DISTINCT citekey) DESC, lower(v) ASC LIMIT ${asked.size}"""
+           WHERE v IS NOT NULL AND v <> ''
+           GROUP BY lower(v) ORDER BY count(DISTINCT citekey) DESC, lower(v) ASC"""
 
   type StatusWord = StatusWord.T
   object StatusWord extends Newtype[String, Pure]
@@ -313,8 +340,7 @@ object PostgresSearchRepository:
   def where(filter: Filter, scope: Search.Scope): Frag =
     val statuses = filter.statuses.map(word)
     all(
-      filter.words.toVector.map(words => sql"""(s.tsv @@ ${query(words)} OR EXISTS (SELECT 1 FROM source_chunks c
-                                                 WHERE c.citekey = s.citekey AND c.tsv @@ ${query(words)}))""") ++
+      filter.words.toVector.map(words => sql"(s.tsv @@ ${query(words)} OR ${chunked(words, scope.chunks)})") ++
         filter.tags.map(tag => sql"""(EXISTS (SELECT 1 FROM unnest(s.tags) x WHERE lower(x) = lower($tag))
                                       OR EXISTS (SELECT 1 FROM findings f, unnest(f.tags) x
                                                  WHERE f.citekey = s.citekey AND lower(x) = lower($tag)))""") ++
@@ -345,7 +371,21 @@ object PostgresSearchRepository:
         filter.title.map(part => sql"s.title ILIKE ${like(sql"$part")} ESCAPE '#'").toVector
     )
 
-  private def chunks(words: Filter.Words): Frag =
+  private def chunked(words: Filter.Words, chunks: Search.Chunks): Frag = chunks match
+    case Search.Chunks.Read(best) =>
+      val keys = best.map(_.citekey)
+      sql"s.citekey = ANY($keys::text[])"
+    case Search.Chunks.Unread =>
+      sql"EXISTS (SELECT 1 FROM source_chunks c WHERE c.citekey = s.citekey AND c.tsv @@ ${query(words)})"
+
+  private def bestChunks(words: Filter.Words, chunks: Search.Chunks): Frag = chunks match
+    case Search.Chunks.Read(best) =>
+      val keys = best.map(_.citekey)
+      val ranks = best.map(_.rank)
+      sql"WITH best_chunks AS (SELECT * FROM unnest($keys::text[], $ranks::text[]::real[]) AS b(citekey, rank))"
+    case Search.Chunks.Unread => matchedChunks(words)
+
+  private def matchedChunks(words: Filter.Words): Frag =
     sql"""WITH matched AS MATERIALIZED (
             SELECT citekey, ord, heading, ts_rank_cd(tsv, ${query(words)}) AS rank FROM source_chunks
              WHERE tsv @@ ${query(words)}),
@@ -368,7 +408,7 @@ object PostgresSearchRepository:
 
   def listed(filter: Filter, scope: Search.Scope, page: Paging): Frag = filter.words match
     case Some(words) =>
-      sql"""${chunks(words)}
+      sql"""${bestChunks(words, scope.chunks)}
             SELECT s.citekey, bc.citekey IS NOT NULL FROM sources s LEFT JOIN best_chunks bc ON bc.citekey = s.citekey
              WHERE ${where(filter, scope)} ${ordered(filter)} LIMIT ${page.size} OFFSET ${page.from}"""
     case None =>
@@ -401,17 +441,30 @@ object PostgresSearchRepository:
   def counted(filter: Filter, scope: Search.Scope): Frag =
     sql"SELECT count(*)::int FROM sources s WHERE ${where(filter, scope)}"
 
-  def snippets(words: Filter.Words, most: Search.SnippetWords, citekeys: Vector[Citekey]): Frag =
+  def snippets(
+      words: Filter.Words,
+      most: Search.SnippetWords,
+      citekeys: Vector[Citekey],
+      chunks: Search.Chunks
+  ): Frag =
+    val chosen = chunks match
+      case Search.Chunks.Read(best) =>
+        val wanted = citekeys.toSet
+        val picked = best.filter(chunk => wanted.contains(chunk.citekey))
+        val keys = picked.map(_.citekey)
+        val ords = picked.map(_.ord)
+        sql"unnest($keys::text[], $ords::text[]::int[]) AS best(citekey, ord)"
+      case Search.Chunks.Unread =>
+        sql"""(SELECT DISTINCT ON (citekey) citekey, ord FROM source_chunks
+                WHERE citekey = ANY($citekeys::text[]) AND tsv @@ ${query(words)}
+                ORDER BY citekey,
+                         CASE WHEN heading ~* 'references|bibliography|notes|index|acknowledg'
+                              THEN ts_rank_cd(tsv, ${query(words)}) * 0.001
+                              ELSE ts_rank_cd(tsv, ${query(words)}) END DESC,
+                         ord) best"""
     sql"""SELECT sc.citekey, sc.heading,
                  ts_headline('english', sc.body, ${query(words)},
                    format('MaxFragments=1, MaxWords=%s, MinWords=%s, StartSel=**, StopSel=**, HighlightAll=false',
                           greatest(2, $most::int), greatest(1, least(8, greatest(2, $most::int) - 1))))
             FROM source_chunks sc
-            JOIN (SELECT DISTINCT ON (citekey) citekey, ord FROM source_chunks
-                   WHERE citekey = ANY($citekeys::text[]) AND tsv @@ ${query(words)}
-                   ORDER BY citekey,
-                            CASE WHEN heading ~* 'references|bibliography|notes|index|acknowledg'
-                                 THEN ts_rank_cd(tsv, ${query(words)}) * 0.001
-                                 ELSE ts_rank_cd(tsv, ${query(words)}) END DESC,
-                            ord) best
-              ON best.citekey = sc.citekey AND best.ord = sc.ord"""
+            JOIN $chosen ON best.citekey = sc.citekey AND best.ord = sc.ord"""
