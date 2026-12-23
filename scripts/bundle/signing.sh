@@ -203,7 +203,7 @@ case "$cmd" in
   verify-plugins)
     key="$(need_gpg_key)"
     m="$plugins/plugins.manifest"
-    [ -f "$m" ] && [ -f "$m.asc" ] || hk_die 2 "no signed manifest in $plugins (histmersion-signing sign-plugins)"
+    if [ ! -f "$m" ] || [ ! -f "$m.asc" ]; then hk_die 2 "no signed manifest in $plugins (histmersion-signing sign-plugins)"; fi
     "$BASH" "$0" verify-file "$m" "$m.asc" >/dev/null || exit 2
     signers="$(hk_gpg_verify "$m" "$m.asc" 2>/dev/null)" || exit 2
     case " $signers " in *" $key "*) signer="$key" ;; *) hk_die 2 "plugins.manifest is signed by ${signers##* }, not by the configured key $key" ;; esac

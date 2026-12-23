@@ -247,7 +247,11 @@ hk_gpg_verify() {
   local g h status fpr
   g="$(hk_gpg_program)" || { echo "no gpg program found (HISTMERSION_GPG, or histmersion-signing use-gpg records one)" >&2; return 1; }
   h="$(hk_gpg_home)"
-  status="$( { [ -z "$h" ] || export GNUPGHOME="$h"; "$g" --batch --no-tty --status-fd 1 --verify "$2" "$1"; } 2>/dev/null || true)"
+  if [ -n "$h" ]; then
+    status="$(GNUPGHOME="$h" "$g" --batch --no-tty --status-fd 1 --verify "$2" "$1" 2>/dev/null || true)"
+  else
+    status="$("$g" --batch --no-tty --status-fd 1 --verify "$2" "$1" 2>/dev/null || true)"
+  fi
   if printf '%s\n' "$status" | grep -q '^\[GNUPG:\] REVKEYSIG'; then echo "the signing key is revoked" >&2; return 1; fi
   fpr="$(printf '%s\n' "$status" | awk '/^\[GNUPG:\] VALIDSIG/ {print $3, ($12 != "" ? $12 : $3); exit}')"
   if [ -n "$fpr" ]; then printf '%s\n' "$fpr"; return 0; fi
