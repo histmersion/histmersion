@@ -78,34 +78,6 @@ final class ItemDecisionLawSuite extends FunSuite:
       rule.after(Counted.failures(failed)) == expected
     })
 
-  test("law: round-robin admits at most the room, at most each queue's waiting and quota, and shares fairly"):
-    holds(Prop.forAll(queues, Gen.choose(-2, 30)) { (asked, room) =>
-      val named = asked.zipWithIndex.map { case ((waiting, quota), index) =>
-        queue(name = s"m$index", waiting = waiting, quota = quota)
-      }
-      val admitted = Admission.roundRobin.admitted(named, Counted.places(room))
-      val starts = named.map(queue => Admission.Places.counted(admitted(queue.manager)).toInt)
-      val demands = asked.map((waiting, quota) => waiting.min(quota).max(0))
-      val open = starts.zip(demands).filter((start, demand) => start < demand).map(_._1)
-      starts.sum <= room.max(0) && starts.zip(demands).forall((start, demand) => start >= 0 && start <= demand) &&
-      (open.isEmpty || open.max - open.min <= 1) && (open.isEmpty || starts.sum == room.max(0)) &&
-      starts.zip(demands).forall((start, demand) => open.isEmpty || start >= demand.min(open.min))
-    })
-
-  test("examples: three queues share four places one by one, a full queue gives its turn away"):
-    val admitted = Admission.roundRobin.admitted(
-      Vector(
-        queue(name = "review", waiting = 10, quota = 10),
-        queue(name = "enrich", waiting = 1, quota = 10),
-        queue(name = "seed", waiting = 10, quota = 1)
-      ),
-      Admission.Places(4)
-    )
-    assertEquals(
-      Vector("review", "enrich", "seed").map(name => Admission.Places.counted(admitted(Counted.manager(name)))),
-      Vector(BigInt(2), BigInt(1), BigInt(1))
-    )
-
 object ItemDecisionLawSuite:
   import Manager.Item.Status
 
@@ -127,21 +99,10 @@ object ItemDecisionLawSuite:
     Status.Active -> Status.Cancelled
   )
 
-  def queues: Gen[Vector[(Int, Int)]] =
-    Gen.choose(0, 8).flatMap(size => Gen.listOfN(size, Gen.zip(Gen.choose(-2, 12), Gen.choose(-1, 6))).map(_.toVector))
-
   def retries(base: Int, cap: Int, maxFailures: Int): Manager.Retries =
     Manager.Retries(base = Counted.minutes(base), cap = Counted.minutes(cap), maxFailures = Counted.count(maxFailures))
-
-  def queue(name: String, waiting: Int, quota: Int): Admission.Queue =
-    Admission.Queue(Counted.manager(name), waiting = Counted.places(waiting), quota = Counted.places(quota))
 
   private object Counted extends Newtype[Int, Pure]:
     def failures(raw: Int): Manager.Item.Failures = Manager.Item.Failures.lift.carried(carry(raw))
     def minutes(raw: Int): Manager.Config.Minutes = Manager.Config.Minutes.lift.carried(carry(raw))
     def count(raw: Int): Manager.Config.Count = Manager.Config.Count.lift.carried(carry(raw))
-    def places(raw: Int): Admission.Places = Admission.Places.lift.carried(carry(raw))
-    def manager(raw: String): Manager.Id = Named.manager(raw)
-
-  private object Named extends Newtype[String, Pure]:
-    def manager(raw: String): Manager.Id = Manager.Id.lift.carried(carry(raw))

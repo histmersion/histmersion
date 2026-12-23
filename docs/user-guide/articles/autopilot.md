@@ -97,12 +97,13 @@ You choose **how** it shares the work:
 | `goal-first` | gives the turns to the most important goals, oldest first; a newer goal of the same priority waits until the older ones have nothing to run | the allowance is short: finish a few goals completely rather than start many |
 
 ```bash
-histmersion agent scheduler                        # the strategy, what is running, the queue and why each item waits
-histmersion agent scheduler queue                  # just the queue, in the order it will run
-histmersion agent scheduler why steppe-hypothesis  # why one item waits (by its id, or what it works on)
-histmersion agent scheduler strategy goal-first    # switch now (`default` = back to the setting)
-histmersion agent autopilot focus pin <goal>       # this goal first, always
-histmersion agent autopilot focus priority <goal> 5
+histmersion agent scheduler                                  # the strategy, what is running, the queue and why each item waits
+histmersion agent scheduler --limit 10                       # just the first ten waiting, in the order they will run
+histmersion agent scheduler why steppe-hypothesis            # why one item waits (by its id, or what it works on)
+histmersion agent scheduler strategy --strategy goal-first   # switch now (`default` = back to the setting)
+histmersion agent focus                                      # the active goals, and the ones waiting for a place
+histmersion agent focus set --action pin --goal <goal>       # this goal first, always
+histmersion agent focus set --action priority --goal <goal> --value 5
 ```
 
 The managers window has a **Scheduler** panel with the same: the strategy buttons, what the last round

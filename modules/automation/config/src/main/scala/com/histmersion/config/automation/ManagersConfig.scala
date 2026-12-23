@@ -1,7 +1,7 @@
 package com.histmersion
 package config.automation
 
-import domain.automation.managers.{Admission, Manager, Supervisor}
+import domain.automation.managers.{Manager, Supervisor}
 import kernel.Newtype
 import kernel.boundary.config.NewtypeConfig.given
 
@@ -31,9 +31,6 @@ object ManagersConfig:
     private[ManagersConfig] def kept(days: Days): Duration =
       if unwrap(days) <= 0 then Duration.ofDays(36_500L) else Duration.ofDays(unwrap(days).toLong)
 
-  type Runs = Runs.T
-  object Runs extends Newtype[Int, Pure]
-
   enum Running derives CanEqual:
     case On, Off
 
@@ -43,7 +40,6 @@ object ManagersConfig:
   final case class Scheduler(minIntervalMinutes: Manager.Config.Minutes) derives ConfigReader
   final case class Agents(
       enabled: Boolean,
-      maxConcurrentRuns: Runs,
       managers: ManagersConfig,
       scheduler: Scheduler
   ) derives ConfigReader
@@ -64,8 +60,6 @@ object ManagersConfig:
             cap = managers.maxBackoffMinutes,
             maxFailures = managers.maxFailures
           ),
-          maxRuns = Admission.Places.lift.rewrapped(agents.maxConcurrentRuns),
-          managerRuns = Admission.Places.lift.rewrapped(agents.maxConcurrentRuns),
           keepEvents = Days.kept(managers.keepEventsDays)
         )
       )

@@ -14,6 +14,9 @@ object GoalFocus:
   type Count = Count.T
   object Count extends Newtype[Int, Pure]:
     def none: Count = Count(0)
+    def limited(max: Count): Option[Count] = Option.when(unwrap(max) > 0)(max)
+    def size(of: Iterable[?]): Count = carry(of.size)
+    def first[A](values: Vector[A], count: Count): Vector[A] = values.take(unwrap(count).max(0))
     private[focus] def counted(count: Count): Int = unwrap(count).max(0)
     private[focus] def limit(count: Count): Int = unwrap(count)
 

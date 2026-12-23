@@ -52,7 +52,13 @@ object Ranking:
     private[scheduler] def minutes(hours: Hours): Long = unwrap(hours).toLong * 60L
 
   type Permille = Permille.T
+  type Fraction = Fraction.T
+  object Fraction extends Newtype[Double, Pure]:
+    private[Ranking] def thousandths(fraction: Fraction): Int =
+      (unwrap(fraction).max(0.0).min(1.0) * 1000.0).round.toInt
+
   object Permille extends Newtype[Int, Pure]:
+    def of(fraction: Fraction): Permille = carry(Fraction.thousandths(fraction))
     private[scheduler] def window(share: Permille): Option[Int] =
       Option.when(unwrap(share) > 0)((1000 + unwrap(share).min(1000) - 1) / unwrap(share).min(1000))
 

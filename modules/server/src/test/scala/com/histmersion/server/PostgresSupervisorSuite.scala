@@ -8,6 +8,7 @@ import domain.automation.managers.{
   PostgresScheduleRepository,
   ScheduleService
 }
+import domain.automation.scheduler.{PostgresSchedulerRepository, SchedulerService}
 import domain.automation.worklists.{PostgresQueueRepository, QueueService}
 import domain.kernel.entity.IdSource
 import util.data.exchange.Carried
@@ -50,7 +51,8 @@ final class PostgresSupervisorSuite extends SupervisorContract:
               database.transactor,
               PostgresQueueRepository(),
               Carried.Site(clock, Ids(clock, Random(61)), TestComposition.origin)
-            )
+            ),
+            SchedulerService.store(database.transactor, PostgresSchedulerRepository(), clock)
           )
         )
       }

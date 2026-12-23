@@ -4,7 +4,7 @@ package server
 import api.catalogue.periods.PeriodsOperations
 import api.kernel.BuildId
 import api.settings.instance.{About, Info}
-import config.automation.{ApprovalConfig, ManagersConfig}
+import config.automation.{ApprovalConfig, FocusConfig, ManagersConfig, SchedulerConfig}
 import config.catalogue.{EventsConfig, MapTilesConfig, PlacesConfig}
 import config.data.{BundlesConfig, DataConfig, HistoryConfig, LintConfig, MergeConfig, StorageBudgetsConfig}
 import config.library.{CandidateSweepConfig, DiscoveryConfig, IngestConfig, LibraryConfig}
@@ -24,8 +24,10 @@ import config.storage.StorageConfig
 import domain.automation.agents.{AgentStateService, RunSupervisor, RunTokens, Scratch, ToolResultCap}
 import domain.automation.agents.generation.AgentGeneration
 import domain.automation.approvals.{ApprovalService, StoredProposals}
+import domain.automation.focus.FocusService
 import domain.automation.goals.{GoalRecordService, GoalService}
 import domain.automation.managers.{ManagerService, ManagerState, ScheduleService}
+import domain.automation.scheduler.SchedulerService
 import domain.automation.subjects.{SubjectService, SubjectState}
 import domain.automation.worklists.QueueService
 import domain.catalogue.events.{Event, EventImportService, EventJobs, EventsControllers, EventService, GeometryCodec}
@@ -841,6 +843,25 @@ final case class TestComposition(
       scheduleStore =
         Some(ScheduleService.InMemory(transactions.cell(Vector.empty), transactions, managers, TestComposition.clock)),
       managersSettings = ManagersConfig
+        .settings(layers.resolved.withFallback(ConfigFactory.parseString(LibraryOracleServer.bundled)).resolve())
+        .toOption,
+      focusStore = Some(FocusService.InMemory(transactions.cell(FocusService.State.empty), TestComposition.clock)),
+      schedulerStore = Some(
+        SchedulerService.InMemory.store(
+          transactions.cell(Option.empty[SchedulerService.Chosen]),
+          TestComposition.clock
+        )
+      ),
+      schedulerSettings = SchedulerConfig
+        .read(
+          ConfigFactory
+            .parseString("histmersion.agents.scheduler { type-weights = \"\", type-priorities = \"\" }")
+            .withFallback(layers.resolved)
+            .withFallback(ConfigFactory.parseString(LibraryOracleServer.bundled))
+            .resolve()
+        )
+        .toOption,
+      focusSettings = FocusConfig
         .settings(layers.resolved.withFallback(ConfigFactory.parseString(LibraryOracleServer.bundled)).resolve())
         .toOption,
       approvalSettings = Live.fixed(

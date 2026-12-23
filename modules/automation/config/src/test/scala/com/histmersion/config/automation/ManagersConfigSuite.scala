@@ -1,7 +1,7 @@
 package com.histmersion
 package config.automation
 
-import domain.automation.managers.{Admission, Manager}
+import domain.automation.managers.Manager
 
 import munit.FunSuite
 import org.ekrich.config.{Config, ConfigFactory}
@@ -42,7 +42,6 @@ final class ManagersConfigSuite extends FunSuite:
         maxFailures = Manager.Config.Count(3)
       )
     )
-    assertEquals(bundled.supervisor.maxRuns, Admission.Places(4))
     assertEquals(bundled.supervisor.keepEvents, Duration.ofDays(90))
 
   test("agents on runs the managers unless managers are off; keep-events-days 0 keeps every event"):
