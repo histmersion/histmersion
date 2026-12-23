@@ -12,6 +12,7 @@ trait WorkflowDefinition:
   def id: WorkflowDefinition.Id
   def version: WorkflowDefinition.Version
   def target: WorkflowDefinition.Target
+  def presence: WorkflowDefinition.Presence = WorkflowDefinition.Presence.Required
   def roles: Vector[AgentRole]
   def description: WorkflowDefinition.Description
   def definitions: Vector[AgentDefinition[?]]
@@ -28,6 +29,9 @@ object WorkflowDefinition:
 
   type Description = Description.T
   object Description extends Newtype[String, Pure]
+
+  enum Presence derives CanEqual:
+    case Required, Optional
 
   enum Target(val name: Target.Name) derives CanEqual:
     case Source extends Target(Target.Name("source"))

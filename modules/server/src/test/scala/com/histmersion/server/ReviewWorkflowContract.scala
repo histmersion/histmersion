@@ -10,6 +10,7 @@ import domain.automation.agents.{
   JsonCheckpoint,
   Lease,
   OutputComparison,
+  RunAdmission,
   RunModels,
   RunOptionsParser,
   RunPrograms,
@@ -821,6 +822,7 @@ object ReviewWorkflowContract:
         ): ModelStep = ModelStep(None, known, Vector.empty, None, None)
       ,
       limits = Live.fixed(settings.current.steps),
+      admission = RunAdmission.open,
       selection = RunSelection.single,
       options = Some(RunOptionsParser)
     )

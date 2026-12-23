@@ -13,9 +13,7 @@ import scala.caps.SharedCapability
 trait RunProgram extends SharedCapability:
   def pipeline: RunJobs.Pipeline
   def version: RunJobs.Version
-  def admitted(request: RunService.Request): Either[Problems, Unit] =
-    val _ = request
-    Right(())
+  def admitted(request: RunService.Request): Either[Problems, RunService.Request] = Right(request)
   def run(record: RunService.Record, steps: RunSteps, models: RunProgram.Models^)(using
       Creator
   ): Either[RunSteps.Halt, Unit]

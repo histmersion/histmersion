@@ -296,6 +296,63 @@ final class ModelPickerSuite extends FunSuite:
         )
       case Chain.Choice.Picked(_, _) | Chain.Choice.Unusable(_) => fail(choice.toString)
 
+  test("a start refuses a role with no chain or no usable model, and admits one whose budget is spent"):
+    val memory = SharedMemory()
+    val saved = ModelSettingsService.InMemory(memory.cell(ModelSettings.none))
+    val defaults = ModelSettings.Defaults(
+      Map(AgentRole.Extractor -> Right(chain(paidKey)), AgentRole.Reviewer -> Right(chain(unpriced))),
+      Set.empty,
+      Right(Vector.empty),
+      Right(Map.empty)
+    )
+    val noOptions = RunOptions(
+      fix = None,
+      rounds = None,
+      title = None,
+      kind = None,
+      query = None,
+      topics = None,
+      tags = None,
+      modelFor = Vector.empty,
+      notes = Vector.empty,
+      chainReview = None,
+      minSources = None,
+      maxArticles = None,
+      autoIngest = None,
+      hint = None,
+      subGoals = None,
+      oaBacklog = None
+    )
+    val reader = new RunOptions.Reader:
+      def read(document: RunJobs.Document): Either[Problems, RunOptions] = Right(noOptions)
+    def selection(spent: Spending, admissions: Admissions): RunSelection =
+      RunSelection(saved, Live.fixed(defaults), picker(spent, fresh, admissions), reader)
+    val request = RunService.Request(
+      RunJobs.Pipeline("enrich-source"),
+      RunJobs.Target("zqsource2000_evidence"),
+      RunJobs.Document("{}"),
+      RunJobs.Dry.No
+    )
+    val open = selection(spending(BigDecimal(10)), Admissions.of(Vector.empty, Vector.empty))
+    assertEquals(open.usable(request, AgentRole.Extractor, noOptions), Right(()))
+    assertEquals(
+      open.usable(request, AgentRole.Skeptic, noOptions).left.map(_.toVector),
+      Left(Vector(RunOptions.Refused.NoModel(AgentRole.Skeptic)))
+    )
+    assert(open.usable(request, AgentRole.Reviewer, noOptions).isLeft)
+    val overridden = noOptions.modify(_.modelFor).setTo(Vector(RunOptions.Model(AgentRole.Skeptic, chain(local))))
+    assertEquals(open.usable(request, AgentRole.Skeptic, overridden), Right(()))
+    val named = request.modify(_.specification.model).setTo(Some(RunJobs.Model("openai:unpriced")))
+    assert(open.usable(named, AgentRole.Extractor, noOptions).isLeft)
+    val spent = spending(BigDecimal("0.5"))
+    val dayCap = Admissions.of(
+      spent.caps,
+      Vector(
+        Admissions.Entry(Spending.daily, Spend.At.later(now, -60L), Admissions.Units.usd(Price.Usd.of(BigDecimal(1))))
+      )
+    )
+    assertEquals(selection(spent, dayCap).usable(request, AgentRole.Extractor, noOptions), Right(()))
+
   test("a runtime plan limit persists its reset and preserves paid fallthrough consent during handoff"):
     val pools = fresh
     val pick = picker(spending(BigDecimal(10)), pools, Admissions.of(Vector.empty, Vector.empty))

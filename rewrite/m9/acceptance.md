@@ -4129,14 +4129,36 @@ fenced tenure already accepted under migration §6 Q3), jobs.detail containing t
 continuation, and physical write/audit rows and counts. Removing saved authorization or adding redundant SQL
 writes solely to reproduce that audit sequence is not treated as a parity fix.
 
+**Accepted (owner, 2026-12-22, the functional parity bar):** these whole-row differences — `jobs.detail` carrying
+the saved principal and continuation, the fenced `agent_leases` row, and the physical write/audit rows and counts —
+are accepted deltas, not parity failures. Identical rows are not required; the workflows are proved by their
+functional two-twin contracts and resume tests instead of a whole-row master comparison.
+
 The owner was asked directly whether to record explicit deltas for saved execution context and changed SQL
 audit patterns, retaining the immutable master reference and strict expectations for the specific differences.
-No answer or approval is assumed. The failing experiment is separate from the green committed model/owner
+The answer above settles it. The failing experiment is separate from the green committed model/owner
 contracts, and no whole original block is credited. S9 remains notYet; the executable ledger's original rows
 are unchanged. The remaining original engine/chain/quota/refresh/plugin, goal-plan, auto-enrich and scheduler
 families still need complete causal owner-row/file, identity and cross-reading evidence. Upfront owner target
 and model admission, and the exact personal-plan cooling warning, also remain outstanding. No snapshot
 replacement, relaxed comparison or enforcement change has been made.
+
+### 16.54 Start refusals before any run row
+
+A start is admitted by automation-model `RunAdmission` before `Engine.start` writes a row: the workflow's target
+must exist (`WorkflowDefinition.presence`; compile-article alone may name a new article), a source target follows a
+rename to its current citekey and a goal target its current slug, a named goal (`--goal`) must exist, and every role
+the workflow uses — and every `modelFor` override role — must have a chain with a usable model now. A chain whose
+every usable model is spent still queues (the run pauses on it); an unconfigured role is refused, as master's
+`chainFor` refuses it. `RunProgram.admitted` and `Engine.Workflows.validate` return the admitted request, so the
+canonical target is the one stored. The server's `ServerRunTargets` reads the library, research, goal and manager
+owners; `RunSelection.usable` views the chain without reserving. The personal-plan cooling warning's wording is not
+required (owner, 2026-12-22).
+
+Proof: `RunStartContract` on both twins (3 + 3: renamed and missing sources; missing article, compile-article's
+new article, missing goal and named goal; a role and an override role with no model; no run row on any refusal),
+`ModelPickerSuite` (no chain, an unpriced chain, a `--model` that cannot run, an override, a spent day cap that is
+admitted), `EngineSuite`.
 ## 17. S10: research workflows, first part (branch `m9-s10`, 2026-12-22)
 
 Owner decision relayed by the coordinator on 2026-12-22: the cut-over bar is functional parity, not identical

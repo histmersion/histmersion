@@ -31,8 +31,8 @@ abstract class RunGenerationContract extends RunSupervisorContract:
       try
         val programs = new RunGenerations.Programs:
           def pipelines: Set[RunJobs.Pipeline] = Set(RunJobs.Pipeline("scripted"))
-          override def validate(request: RunService.Request): Either[Problems, Unit] =
-            RunOptionsParser.read(request.params).map(_ => ())
+          override def validate(request: RunService.Request): Either[Problems, RunService.Request] =
+            RunOptionsParser.read(request.params).map(_ => request)
           def run(record: RunService.Record, steps: RunSteps)(using Hot.Pinned): Either[RunSteps.Halt, Unit] =
             throw AssertionError("a refused request cannot execute")
         val engine = Engine(

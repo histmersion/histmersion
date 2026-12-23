@@ -24,7 +24,8 @@ final class RunPrograms[C^, P^](
     whole: RunModels.Whole,
     limits: Live[ModelStep.Limits],
     selection: RunSelection.Attempts,
-    options: Option[RunOptions.Reader] = None
+    options: Option[RunOptions.Reader] = None,
+    admission: RunAdmission
 ) extends Engine.Workflows:
   def pipelines: Set[RunJobs.Pipeline] = programs.map(_.pipeline).toSet
   override def specification(request: RunService.Request): RunJobs.Specification =
@@ -32,11 +33,14 @@ final class RunPrograms[C^, P^](
       .find(definition => RunJobs.Pipeline.lift.carried(definition.id) == request.pipeline)
       .fold(request.specification)(definition => definition.target.specification(request.target, request.specification))
 
-  override def validate(request: RunService.Request): Either[Problems, Unit] =
+  override def validate(request: RunService.Request): Either[Problems, RunService.Request] =
     for
       _ <- options.fold[Either[Problems, Unit]](Right(()))(_.read(request.params).map(_ => ()))
-      _ <- programs.find(_.pipeline == request.pipeline).fold[Either[Problems, Unit]](Right(()))(_.admitted(request))
-    yield ()
+      targeted <- admission.admitted(request, contributed.workflows)
+      admitted <- programs
+        .find(_.pipeline == targeted.pipeline)
+        .fold[Either[Problems, RunService.Request]](Right(targeted))(_.admitted(targeted))
+    yield admitted
   override def version(pipeline: RunJobs.Pipeline): Option[RunJobs.Version] =
     programs.find(_.pipeline == pipeline).map(_.version)
 

@@ -7,6 +7,7 @@ import domain.automation.agents.{
   AgentRole,
   Engine,
   Lease,
+  RunAdmission,
   RunModels,
   RunOptionsParser,
   RunPrograms,
@@ -426,6 +427,7 @@ object ResearchWorkflowContract extends Assertions:
         ): ModelStep = ModelStep(None, known, Vector.empty, None, None)
       ,
       limits = Live.fixed(settings.current.steps),
+      admission = RunAdmission.open,
       selection = RunSelection.single,
       options = Some(RunOptionsParser)
     )

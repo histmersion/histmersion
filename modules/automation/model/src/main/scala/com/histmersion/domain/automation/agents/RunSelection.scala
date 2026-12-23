@@ -14,7 +14,23 @@ final class RunSelection(
     defaults: Live[ModelSettings.Defaults],
     picker: ModelPicker,
     options: RunOptions.Reader
-) extends RunSelection.Attempts:
+) extends RunSelection.Attempts,
+      RunAdmission.Models:
+  def usable(request: RunService.Request, role: AgentRole, options: RunOptions): Either[Problems, Unit] =
+    for
+      settings <- saved.saved
+      chain <- options.model(role) match
+        case Some(chosen) => Right(chosen)
+        case None         =>
+          request.specification.model.fold(settings.chain(role, defaults.current).value)(ref =>
+            Chain.Spec.chain(Chain.Spec.lift.carried(ref))
+          )
+      viewed <- picker.view(chain, settings.fallthroughOf(role, defaults.current).value)
+      _ <- viewed.choice match
+        case Chain.Choice.Picked(_, _) | Chain.Choice.Exhausted(_, _, _, _) => Right(())
+        case Chain.Choice.Unusable(passed)                                  => Left(RunSelection.unpicked(role, passed))
+    yield ()
+
   def next(
       record: RunService.Record,
       role: AgentRole,

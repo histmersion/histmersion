@@ -282,7 +282,8 @@ final class RunModelsSuite extends FunSuite:
       spending,
       whole,
       limits = Live.fixed(RunModelsSuite.limits),
-      selection = RunSelection.single
+      selection = RunSelection.single,
+      admission = RunAdmission.open
     )
     val errors = new RunErrors:
       def failed(problems: Problems): StepAttempt.Error = StepAttempt.Error("the code step failed")

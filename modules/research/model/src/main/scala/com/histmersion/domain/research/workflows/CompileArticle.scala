@@ -29,7 +29,8 @@ final class CompileArticle(
 
   def pipeline: RunJobs.Pipeline = RunJobs.Pipeline.lift.carried(definition.id)
   def version: RunJobs.Version = RunJobs.Version.lift.carried(definition.version)
-  override def admitted(request: RunService.Request): Either[Problems, Unit] = owner.admitted(request)
+  override def admitted(request: RunService.Request): Either[Problems, RunService.Request] =
+    owner.admitted(request).map(_ => request)
 
   def run(record: RunService.Record, steps: RunSteps, models: RunProgram.Models^)(using
       Creator
@@ -137,6 +138,7 @@ object CompileArticle:
     def id: WorkflowDefinition.Id = WorkflowDefinition.Id("compile-article")
     def version: WorkflowDefinition.Version = WorkflowDefinition.Version(2)
     def target: WorkflowDefinition.Target = WorkflowDefinition.Target.Article
+    override def presence: WorkflowDefinition.Presence = WorkflowDefinition.Presence.Optional
     def roles: Vector[AgentRole] = Vector(AgentRole.Extractor, AgentRole.Writer)
     def definitions: Vector[AgentDefinition[?]] =
       Vector(AgentDefinition.CompileExtractor, AgentDefinition.CompileWriter)
