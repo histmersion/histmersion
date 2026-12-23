@@ -43,15 +43,19 @@ final class ReviewArticle(
     val settings = owner.settings
     for
       options <- owner.options(record).left.map(RunSteps.Halt.Fail(_))
-      rounds = ReviewArticle.rounds(options, settings)
-      ledger <- steps.code(Step.ledger, codecs.ledger)(_ => owner.ledger(record))
+      live = Loop.of(options, settings)
+      started <- steps.code(Step.ledger, codecs.started)(_ =>
+        owner.ledger(record).map(ledger => Started(ledger, Some(live)))
+      )
+      shape = started.loop.getOrElse(live)
       first <- full(
         record,
         steps,
         models,
+        shape,
         Ledger.Round.zero.next,
         Carry(
-          ledger,
+          started.ledger,
           Totals(applied = Counted.none, rejected = Counted.none, fixed = Fixing.Reviews),
           Vector.empty
         ),
@@ -63,8 +67,8 @@ final class ReviewArticle(
         record,
         steps,
         models,
+        shape,
         round = Ledger.Round.zero.next,
-        rounds = rounds,
         fixing = options.fixing,
         state = first,
         start = first.snapshot
@@ -76,20 +80,20 @@ final class ReviewArticle(
       record: RunService.Record,
       steps: RunSteps,
       models: RunProgram.Models^,
+      shape: Loop,
       round: Ledger.Round,
-      rounds: Ledger.Round,
       fixing: Fixing,
       state: State,
       start: Snapshot
   )(using Creator): Either[RunSteps.Halt, End] =
-    if done(state.merged, round = round, rounds = rounds, fixing = fixing) then
-      finish(record, steps, models, round, state, start)
+    if done(state.merged, round = round, rounds = shape.rounds, fixing = fixing) then
+      finish(record, steps, models, shape, round, state, start)
     else if state.snapshot.truncated == Snapshot.Truncated.Truncated then
       owner
         .warn(steps.observations, truncated)
         .left
         .map(RunSteps.Halt.Fail(_))
-        .flatMap(_ => finish(record, steps, models, round, state, start))
+        .flatMap(_ => finish(record, steps, models, shape, round, state, start))
     else
       val carry = state.carry
       val run = owner.run(record)
@@ -115,14 +119,14 @@ final class ReviewArticle(
         )
         unwritten = Option.when(!conflicted && record.row.dry == RunJobs.Dry.Yes)(fixed.body)
         next <-
-          if conflicted then full(record, steps, models, round.next, moved, None, Confirming.Reviewing, None)
+          if conflicted then full(record, steps, models, shape, round.next, moved, None, Confirming.Reviewing, None)
           else targeted(record, steps, models, round.next, state.snapshot, moved, unwritten)
         end <- loop(
           record,
           steps,
           models,
+          shape,
           round = round.next,
-          rounds = rounds,
           fixing = fixing,
           state = next,
           start = if conflicted then next.snapshot else start
@@ -133,13 +137,14 @@ final class ReviewArticle(
       record: RunService.Record,
       steps: RunSteps,
       models: RunProgram.Models^,
+      shape: Loop,
       round: Ledger.Round,
       state: State,
       start: Snapshot
   )(using Creator): Either[RunSteps.Halt, End] =
-    if !confirms(state.pass, state.merged, owner.settings) then Right(ended(state, round, Confirming.Reviewing))
+    if !confirms(state.pass, state.merged, shape.finalPanel) then Right(ended(state, round, Confirming.Reviewing))
     else
-      full(record, steps, models, round.next, state.carry, state.unwritten, Confirming.Confirming, Some(start))
+      full(record, steps, models, shape, round.next, state.carry, state.unwritten, Confirming.Confirming, Some(start))
         .map(confirmed => ended(confirmed, round.next, Confirming.Confirming))
 
   private def ended(state: State, round: Ledger.Round, confirming: Confirming): End =
@@ -158,6 +163,7 @@ final class ReviewArticle(
       record: RunService.Record,
       steps: RunSteps,
       models: RunProgram.Models^,
+      shape: Loop,
       round: Ledger.Round,
       carry: Carry,
       unwritten: Option[Article.Body],
@@ -187,7 +193,7 @@ final class ReviewArticle(
           )
           settled = start.fold(absorbed) { first =>
             val edited = Edited.of(before = first.body, after = snapshot.body, margin = Edited.Margin(1)).text
-            val minRatio = owner.settings.minRatio
+            val minRatio = shape.minRatio
             carry.ledger
               .deferredFinal(
                 absorbed,
@@ -648,6 +654,14 @@ object ReviewArticle:
   enum Confirming derives CanEqual:
     case Reviewing, Confirming
 
+  final case class Loop(rounds: Ledger.Round, finalPanel: FinalPanel, minRatio: ReviewPanel.MinRatio) derives CanEqual
+
+  object Loop:
+    def of(options: Options, settings: Settings): Loop =
+      Loop(ReviewArticle.rounds(options, settings), settings.finalPanel, settings.minRatio)
+
+  final case class Started(ledger: Ledger, loop: Option[Loop]) derives CanEqual
+
   trait Panel extends SharedCapability:
     def full(
         record: RunService.Record,
@@ -749,8 +763,8 @@ object ReviewArticle:
     merged.majors.isEmpty || fixing == Fixing.Reviews ||
       Ledger.Round.number(round) >= Ledger.Round.number(rounds)
 
-  private[workflows] def confirms(pass: Pass, merged: Merged, settings: Settings): Boolean =
-    pass == Pass.Targeted && (settings.finalPanel match
+  private[workflows] def confirms(pass: Pass, merged: Merged, finalPanel: FinalPanel): Boolean =
+    pass == Pass.Targeted && (finalPanel match
       case FinalPanel.Always => true
       case FinalPanel.Clear  => merged.majors.isEmpty
       case FinalPanel.Never  => false)
@@ -840,6 +854,7 @@ object ReviewArticle:
     ): Either[RunSteps.Halt, Fix]
 
   trait Codecs:
+    def started: RunSteps.Codec[Started]
     def ledger: RunSteps.Codec[Ledger]
     def snapshot: RunSteps.Codec[Snapshot]
     def mechanical: RunSteps.Codec[Vector[Ledger.Finding]]

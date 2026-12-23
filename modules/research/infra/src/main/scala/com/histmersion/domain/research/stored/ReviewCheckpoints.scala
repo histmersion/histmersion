@@ -28,6 +28,12 @@ private[research] object ReviewCheckpoints:
   def codecs: ReviewArticle.Codecs = Codecs()
 
   final private class Codecs extends ReviewArticle.Codecs:
+    def started: RunSteps.Codec[ReviewArticle.Started] = new RunSteps.Codec[ReviewArticle.Started]:
+      def read(output: Checkpoint.Output): Either[RunSteps.Feedback, ReviewArticle.Started] =
+        StartedRow
+          .started(Text.raw(output))
+          .toRight(RunSteps.Feedback("the checkpoint is not the step's stored shape"))
+      def write(value: ReviewArticle.Started): Checkpoint.Output = Text.output(StartedRow.written(value))
     def ledger: RunSteps.Codec[Ledger] = new RunSteps.Codec[Ledger]:
       def read(output: Checkpoint.Output): Either[RunSteps.Feedback, Ledger] =
         LedgerStored

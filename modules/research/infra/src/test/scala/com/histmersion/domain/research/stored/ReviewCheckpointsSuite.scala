@@ -8,7 +8,7 @@ import domain.library.citations.Edge
 import domain.library.sources.Source
 import domain.research.articles.{Article, Coverage, Critique, Draft, Slug}
 import domain.research.articles.review.Ledger
-import domain.research.workflows.ReviewArticle
+import domain.research.workflows.{ReviewArticle, ReviewPanel}
 import kernel.Newtype
 
 import io.github.iltotore.iron.constraint.any.Pure
@@ -142,6 +142,19 @@ final class ReviewCheckpointsSuite extends FunSuite:
 
   private def record: String =
     "\"review-article [[zq-tin]]: round 1 → MINOR (R:0 C:0 S:1 M:0) (agent run 6a1f0c2e); ledger 0 fixed, 1 open\""
+
+  test("M2: the first ledger step keeps the loop's shape; master's has none, and the live settings then decide"):
+    val master = read(codecs.started, ledger)
+    assertEquals(master.loop, None)
+    assertEquals(master.ledger.entries, Vector.empty)
+    val shaped = ReviewArticle.Started(
+      master.ledger,
+      Some(ReviewArticle.Loop(Ledger.Round(3), ReviewArticle.FinalPanel.Clear, ReviewPanel.MinRatio(0.6)))
+    )
+    again(codecs.started, shaped)
+    again(codecs.started, master)
+    assertEquals(codecs.ledger.read(codecs.started.write(shaped)), Right(master.ledger))
+    assert(codecs.started.read(Typed.output("[]")).isLeft)
 
   test("master's ledger and snapshot checkpoints read, with and without coverage, in every recorded version"):
     assertEquals(read(codecs.ledger, ledger).entries, Vector.empty)
