@@ -111,11 +111,15 @@ check "status with nothing set up: GPG off" 'echo "$out" | grep -q "GPG provenan
 if [ "$(uname -s)" = Darwin ]; then
   sm="$(printf 'n\n' | "$signing" setup-macos 2>&1)"
   smt="$(printf 'n\n' | "$signing" setup-macos --trust 2>&1)"
-  smn="$(printf 'n\n' | "$signing" setup-macos --no-trust 2>&1)"
+  smn_rc=0; smn="$(printf 'n\n' | "$signing" setup-macos --no-trust 2>&1)" || smn_rc=$?
+  cin_rc=0; cin="$(bash "$src/codesign-identity-macos.sh" --no-trust "Histmersion Probe" 2>&1)" || cin_rc=$?
   check "setup-macos leaves the identity untrusted by default (and 'n' changes nothing)" \
     'echo "$sm" | grep -q "left untrusted" && echo "$sm" | grep -q "nothing changed"'
-  check "setup-macos --trust says it would trust it; --no-trust is still accepted" \
-    'echo "$smt" | grep -q "trusts it for code signing" && echo "$smn" | grep -q "left untrusted"'
+  check "setup-macos --trust says it would trust it" 'echo "$smt" | grep -q "trusts it for code signing"'
+  check "setup-macos refuses --no-trust as an unknown argument, before asking" \
+    '[ "$smn_rc" != 0 ] && echo "$smn" | grep -q "unknown argument" && ! echo "$smn" | grep -q "Go on"'
+  check "codesign-identity-macos.sh refuses --no-trust as an unknown argument" \
+    '[ "$cin_rc" = 2 ] && echo "$cin" | grep -q "unknown argument"'
 fi
 if command -v gpg >/dev/null 2>&1; then
   export GNUPGHOME="$tmp/gnupg"; mkdir -m 700 "$GNUPGHOME"

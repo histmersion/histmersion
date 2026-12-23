@@ -24,7 +24,7 @@ install_bundle() (
   local src dest bindir data service label mode move="" start=1 work program prev="" prepared=0 staged=0
   case "${1:-}" in
     ''|-h|--help)
-      echo "usage: $0 <bundle-dir> [--move] [--local-build | --prebuilt | --jvm] [--no-start]"
+      echo "usage: $0 <bundle-dir> [--move] [--prebuilt | --jvm] [--no-start]"
       echo "Default: build locally from the kit, with fallback to the prebuilt binary."
       echo "HISTMERSION_BUILD=local|prebuilt|jvm selects the mode; --prebuilt skips linking."
       echo "--prebuilt takes the bundle's binary as it is; --jvm runs the kit on a JDK."
@@ -38,7 +38,6 @@ install_bundle() (
   for arg; do
     case "$arg" in
       --move) move=1 ;;
-      --local-build) mode=local ;;
       --prebuilt) mode=prebuilt ;;
       --jvm) mode=jvm ;;
       --no-start) start=0 ;;
