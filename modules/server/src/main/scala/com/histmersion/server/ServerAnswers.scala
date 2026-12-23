@@ -701,6 +701,24 @@ final class ServerAnswers extends Answers:
         WireProblem.Case("NotInstalled"),
         ServerAnswers.text(s"`${plugin.plain}` is not installed")
       )
+    case PluginSet.Problem.Unapproved(plugin, digest) =>
+      ServerAnswers.entry(
+        WireProblem.Group("plugins"),
+        WireProblem.Case("Unapproved"),
+        ServerAnswers.text(
+          s"the grants of ${plugin.shown} (sha256:${digest.shown}) are not approved: " +
+            s"run `histmersion plugin approve ${plugin.shown}`"
+        )
+      )
+    case PluginSet.Problem.Unpassable(plugin, key, variable) =>
+      ServerAnswers.entry(
+        WireProblem.Group("plugins"),
+        WireProblem.Case("Unpassable"),
+        ServerAnswers.text(
+          s"${plugin.shown}'s ${key.shown} names the variable ${variable.shown}, which is no plugin secret: " +
+            "name a HISTMERSION_PLUGIN_SECRET_ variable, or list it in plugin-host.secret-variables"
+        )
+      )
     case _ =>
       ServerAnswers.entry(
         WireProblem.Group("server"),

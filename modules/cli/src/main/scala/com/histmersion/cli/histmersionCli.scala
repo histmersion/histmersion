@@ -170,6 +170,7 @@ package cli {
                         )
                       ).run(chosen)
                     )
+              else if PluginApproval.selected(chosen.rest) then PluginApproval(transport, ready.reach).run(chosen)
               else if QueueImports.selected(chosen.rest) then
                 QueueImports(
                   transport,

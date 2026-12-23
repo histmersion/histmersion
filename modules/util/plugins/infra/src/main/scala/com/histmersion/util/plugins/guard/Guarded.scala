@@ -159,6 +159,24 @@ final class Guarded(limit: Duration, val clock: Clock, journal: ProviderCalled.J
   private def call(plugin: Plugin.Info.Id): PluginCall = PluginCall(plugin, limit, clock, journal)
 
 object Guarded:
+  enum Party derives CanEqual:
+    case First, Third
+
+  def firstParty(found: Found): Party =
+    val provider = found.plugin.getClass
+    val shipped = Vector(
+      Plugin.Info.Id("arxiv") -> "com.histmersion.plugins.fetchers.ArxivPlugin",
+      Plugin.Info.Id("archive-org") -> "com.histmersion.plugins.fetchers.ArchiveOrgPlugin",
+      Plugin.Info.Id("pmc") -> "com.histmersion.plugins.fetchers.PmcPlugin",
+      Plugin.Info.Id("oa-openalex") -> "com.histmersion.plugins.fetchers.OpenAlexPlugin",
+      Plugin.Info.Id("oa-unpaywall") -> "com.histmersion.plugins.fetchers.UnpaywallPlugin",
+      Plugin.Info.Id("oa-core") -> "com.histmersion.plugins.fetchers.CorePlugin",
+      Plugin.Info.Id("oa-landing") -> "com.histmersion.plugins.fetchers.LandingPlugin",
+      Plugin.Info.Id("calibre") -> "com.histmersion.plugins.calibre.Calibre$Plugin"
+    ).exists((id, name) => id == found.info.id && provider.getName == name) &&
+      provider.getClassLoader.eq(classOf[Plugin].getClassLoader)
+    if shipped || ownership(found.plugin, found.info) == Staged.Ownership.Host then Party.First else Party.Third
+
   private def ownership(service: Plugin, info: Plugin.Info): Staged.Ownership =
     val provider = service.getClass
     val builtIn = Vector(

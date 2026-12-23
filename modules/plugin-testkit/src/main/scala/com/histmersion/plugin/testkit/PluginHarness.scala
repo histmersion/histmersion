@@ -494,7 +494,7 @@ object PluginHarness:
       val root = ConfigFactory
         .parseString(site.host.text)
         .withValue(ConfigUtil.joinPath("histmersion", "plugins", id), block.root)
-      Right(PluginsConfig.of(root, site.environment))
+      Right(PluginsConfig.approving(root, site.environment))
     catch case _: ConfigException => Left(NonEmptyVector.one(TestkitProblem.Unparsed(plugin)))
 
   private def unset: Settings = new Settings:
