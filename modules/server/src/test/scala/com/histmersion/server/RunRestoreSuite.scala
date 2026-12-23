@@ -216,7 +216,7 @@ final class RunRestoreSuite extends FunSuite:
                     assert(fresh.id != staleReservation.id)
                     assertEquals(
                       admissions.settle(staleReservation, Map.empty, Spend.At.now(clock)),
-                      Admissions.Settled.Unknown
+                      Admissions.Settled.Recorded(Admissions.Units.none, Vector.empty)
                     )
                     assert(admissions.standing(Spend.At.now(clock)).exists(_.reserved != Admissions.Units.none))
                     assertEquals(context.reported.get(), Vector.empty)

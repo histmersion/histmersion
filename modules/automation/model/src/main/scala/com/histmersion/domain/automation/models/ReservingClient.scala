@@ -24,7 +24,7 @@ final class ReservingClient(
       var settled = Map.empty[Admissions.Cap.Key, Admissions.Units]
       try
         val answer = client.turn(request)
-        settled = answer.toOption.flatMap(_.usage).fold(Map.empty)(usage => terms.actual(caps, usage))
+        settled = ModelClient.Charged.reported(answer).fold(Map.empty)(usage => terms.actual(caps, usage))
         answer
       finally
         val _ = admissions.settle(reservation, settled, Spend.At.now(clock))
