@@ -8,8 +8,8 @@ import domain.kernel.creator.Creator
 import domain.kernel.principal.Principal
 import domain.kernel.problem.Problems
 import domain.library.Citekey
+import domain.library.formatting.Format
 import domain.library.sources.{Source, SourceService}
-import domain.research.articles.review.{Ledger, LedgerService}
 import domain.research.articles.{
   Article,
   ArticleService,
@@ -22,7 +22,7 @@ import domain.research.articles.{
   PutControllers,
   Slug
 }
-import domain.library.formatting.Format
+import domain.research.articles.review.{Ledger, LedgerService}
 import kernel.Newtype
 import kernel.boundary.text.Show.shown
 import operations.grant.{Authorizer, Grant}

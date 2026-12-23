@@ -59,7 +59,6 @@ import domain.kernel.problem.Problems
 import domain.library.Citekey
 import domain.library.formatting.MarkdownParser
 import domain.library.search.Search
-import domain.research.articles.review.Ledger
 import domain.research.articles.{
   Article,
   CoverageService,
@@ -70,6 +69,7 @@ import domain.research.articles.{
   Slug,
   WritingService
 }
+import domain.research.articles.review.Ledger
 import domain.research.workflows.{
   FilterInferrer,
   ResearchStorage,

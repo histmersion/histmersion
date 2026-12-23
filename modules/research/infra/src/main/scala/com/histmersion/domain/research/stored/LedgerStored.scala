@@ -1,11 +1,13 @@
-package com.histmersion.domain.research.stored
+package com.histmersion
+package domain.research.stored
+
+import domain.automation.subjects.AgentRun
+import domain.library.Citekey
+import domain.research.articles.Slug
+import domain.research.articles.review.Ledger
+import kernel.boundary.json.NewtypeJson.given
 
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString, JsonReaderException}
-import com.histmersion.domain.automation.subjects.AgentRun
-import com.histmersion.domain.library.Citekey
-import com.histmersion.domain.research.articles.Slug
-import com.histmersion.domain.research.articles.review.Ledger
-import com.histmersion.kernel.boundary.json.NewtypeJson.given
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
 
 final private[research] case class LedgerStored(

@@ -8,8 +8,8 @@ import domain.catalogue.places.{PlaceScopeService, PostgresPlaceScopeRepository}
 import domain.library.citations.{CitationService, PostgresEdgeRepository}
 import domain.library.search.{PostgresSearchRepository, SearchService}
 import domain.library.sources.Samples
-import domain.research.articles.review.{LedgerService, PostgresLedgerRepository}
 import domain.research.articles.{ArticleService, PostgresArticleRepository, WritingService}
+import domain.research.articles.review.{LedgerService, PostgresLedgerRepository}
 import util.data.exchange.Carried
 import util.database.{Instance, TestDatabase}
 import util.identity.{Ids, OriginService, PostgresOriginRepository}

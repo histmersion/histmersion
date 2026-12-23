@@ -12,8 +12,8 @@ import domain.kernel.time.Year
 import domain.library.Citekey
 import domain.library.citations.Cited
 import domain.library.sources.Source
-import domain.research.articles.review.Ledger
 import domain.research.articles.{Article, Coverage, Critique, Draft, Slug}
+import domain.research.articles.review.Ledger
 import kernel.Newtype
 import util.jobs.RunJobs
 

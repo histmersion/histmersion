@@ -7,8 +7,8 @@ import domain.automation.agents.generation.{Canonical, Definition, ToolStyle}
 import domain.automation.models.{Answer, Message, ToolLoop}
 import domain.kernel.principal.Principal
 import domain.kernel.problem.Problems
-import domain.research.articles.review.Ledger
 import domain.research.articles.{Article, ArticleService, CritiqueService, Draft, DraftService, Pairing}
+import domain.research.articles.review.Ledger
 import kernel.Newtype
 import kernel.boundary.text.Show.shown
 import operations.grant.{Authorizer, Grant}

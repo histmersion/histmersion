@@ -7,8 +7,8 @@ import domain.automation.subjects.{Approval, OpenWork, Subject}
 import domain.library.Citekey
 import domain.library.formatting.Format
 import domain.library.sources.Source
-import domain.research.articles.review.Ledger
 import domain.research.articles.{Article, Coverage, Critique, Draft}
+import domain.research.articles.review.Ledger
 import kernel.Newtype
 
 import hearth.kindlings.optics.syntax.*

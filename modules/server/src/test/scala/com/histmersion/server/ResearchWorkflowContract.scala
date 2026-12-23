@@ -28,6 +28,7 @@ import domain.automation.approvals.{
   RunApprovalStore,
   StoredProposals
 }
+import domain.automation.goals.{GoalRecordService, GoalService}
 import domain.automation.models.{
   Budgets,
   JsonAnswer,
@@ -45,7 +46,6 @@ import domain.automation.models.{
   ToolLoop,
   Usage
 }
-import domain.automation.goals.{GoalRecordService, GoalService}
 import domain.automation.subjects.{Approval, Proposal}
 import domain.automation.worklists.{QueueItem, QueueService}
 import domain.kernel.creator.Creator
@@ -56,8 +56,8 @@ import domain.library.Citekey
 import domain.library.citations.CitationService
 import domain.library.search.SearchService
 import domain.library.sources.SourceService
-import domain.research.articles.review.LedgerService
 import domain.research.articles.{Article, ArticleService, FilterEffect, Slug, WritingService}
+import domain.research.articles.review.LedgerService
 import domain.research.workflows.{FilterInference, FilterInferrer, InferFilter, ResearchStorage, UnfilteredArticles}
 import kernel.{Newtype, Secret}
 import kernel.boundary.text.Show.shown

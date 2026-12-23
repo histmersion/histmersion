@@ -3,8 +3,8 @@ package domain.research.workflows
 
 import domain.automation.agents.Checkpoint
 import domain.automation.subjects.AgentRun
-import domain.research.articles.review.Ledger
 import domain.research.articles.{Article, Slug}
+import domain.research.articles.review.Ledger
 import kernel.Newtype
 
 import hearth.kindlings.optics.syntax.*

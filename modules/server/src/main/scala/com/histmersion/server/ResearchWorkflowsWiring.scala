@@ -11,7 +11,6 @@ import domain.automation.worklists.QueueService
 import domain.library.citations.CitationService
 import domain.library.search.SearchService
 import domain.library.sources.SourceService
-import domain.research.articles.review.LedgerService
 import domain.research.articles.{
   ArticleService,
   CoverageService,
@@ -20,6 +19,7 @@ import domain.research.articles.{
   FormattingService,
   WritingService
 }
+import domain.research.articles.review.LedgerService
 import domain.research.workflows.{
   AreaPlanner,
   ArticleCompiler,
