@@ -128,18 +128,18 @@ private[research] object LedgerStored:
     try Option(readFromString[LedgerStored](document)).flatMap(_.ledger)
     catch case _: JsonReaderException => None
 
-  def written(ledger: Ledger): String =
-    writeToString(
-      LedgerStored(
-        slug = ledger.slug,
-        entries = Some(ledger.entries.map(stored)),
-        lessons = Some(
-          ledger.lessons.map(lesson =>
-            Lesson(text = lesson.text, source = lesson.source.wire, run = lesson.run, round = lesson.round)
-          )
-        ),
-        task = ledger.task
-      )
+  def written(ledger: Ledger): String = writeToString(of(ledger))
+
+  def of(ledger: Ledger): LedgerStored =
+    LedgerStored(
+      slug = ledger.slug,
+      entries = Some(ledger.entries.map(stored)),
+      lessons = Some(
+        ledger.lessons.map(lesson =>
+          Lesson(text = lesson.text, source = lesson.source.wire, run = lesson.run, round = lesson.round)
+        )
+      ),
+      task = ledger.task
     )
 
   def finding(finding: Ledger.Finding): Finding =
