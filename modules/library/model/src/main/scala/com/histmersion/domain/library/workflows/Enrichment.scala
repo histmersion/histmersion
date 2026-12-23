@@ -141,6 +141,7 @@ object Enrichment:
 
   type Ratio = Ratio.T
   object Ratio extends Newtype[Double, Pure]:
+    private[library] def decimal(value: Ratio): BigDecimal = BigDecimal(unwrap(value))
     private[Enrichment] def of(value: Double): Ratio = carry(value)
     private[Enrichment] def accepts(ratio: Ratio, minimum: Minimum): Boolean =
       unwrap(ratio) >= unwrap(lift.carried(minimum))

@@ -2,6 +2,7 @@ package com.histmersion
 package server
 
 import domain.automation.agents.{Checkpoint, Engine, RunSteps, RunWatchdog}
+import domain.library.workflows.{Enrichment, EnrichmentCheck}
 import kernel.boundary.text.Show.shown
 import util.jobs.stored.StoredEntry
 import util.nonempty.NonEmptyVector
@@ -12,6 +13,31 @@ import hearth.kindlings.jsoniterjson.codec.JsonCodec.jsonValueCodec
 import munit.FunSuite
 
 final class RunErrorsSuite extends FunSuite:
+  test("structured quote rejections equal the complete frozen enrichment error"):
+    val expected = DataOracle
+      .resource("m9/frozen/automation/runs/AgentEngineSuite.txt")
+      .linesIterator
+      .filter(_.startsWith("agent_steps "))
+      .map(line => DataOracle.field(DataOracle.json(line.stripPrefix("agent_steps ")), "error"))
+      .find(error => writeToString(error).contains("QuoteInWindow"))
+      .getOrElse(fail("missing frozen quote error"))
+    val quote = EnrichmentCheck.Refused.QuoteNotInWindow(
+      EnrichmentCheck.Text("finding 2 (Tin came from Cornwall.)"),
+      Enrichment.Ratio(0.2)
+    )
+    val problems = NonEmptyVector.one(
+      RunSteps.Refused.Declined(
+        Checkpoint.Name("findings-1"),
+        RunSteps.Feedback.lift.carried(EnrichmentCheck.Refused.sentence(quote)),
+        NonEmptyVector.one(quote)
+      )
+    )
+    val errors = RunErrors(ServerAnswers(), ids = RunServiceContract.ids(LeaseServiceContract.moving))
+    assertEquals(
+      StoredEntry.canonical(errors.entries(problems).shown),
+      StoredEntry.canonical(writeToString(expected))
+    )
+
   test("new interruption, cancellation and watchdog entries equal the frozen engine's complete errors"):
     val former = DataOracle
       .resource("m9/frozen/automation/runs/AgentEngineSuite.txt")

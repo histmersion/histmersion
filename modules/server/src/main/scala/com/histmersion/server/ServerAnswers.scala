@@ -64,7 +64,7 @@ import domain.library.ingest.{Controllers as IngestControllers, Ingest, Original
 import domain.library.notes.{NotePublication, SourceNote}
 import domain.library.search.Histogram
 import domain.library.sources.{Deletion, Passages, Patch, Rename, Source}
-import domain.library.workflows.{AcquisitionSweep, EnrichSource}
+import domain.library.workflows.{AcquisitionSweep, EnrichmentCheck, EnrichSource}
 import domain.media.assets.{
   Asset,
   FigureControllers,
@@ -605,10 +605,22 @@ final class ServerAnswers extends Answers:
         WireProblem.Case("Copy"),
         ServerAnswers.text(s"no legal copy of ${doi.shown} was found")
       )
-    case run: RunPrograms.Refused                   => RunWording.program(run)
-    case run: RunRead.Refused                       => RunWording.read(run)
-    case run: Engine.Refused                        => RunWording.engine(run)
-    case run: RunService.Refused                    => RunWording.state(run)
+    case run: RunPrograms.Refused                  => RunWording.program(run)
+    case run: RunRead.Refused                      => RunWording.read(run)
+    case run: Engine.Refused                       => RunWording.engine(run)
+    case run: RunService.Refused                   => RunWording.state(run)
+    case RunSteps.Refused.Declined(_, _, problems) =>
+      ServerAnswers.entry(
+        WireProblem.Group("run"),
+        WireProblem.Case("AtStep"),
+        ServerAnswers.text(problems.toVector.map(problem => wire(problem).text.shown).mkString("; "))
+      )
+    case problem: EnrichmentCheck.Refused =>
+      ServerAnswers.entry(
+        WireProblem.Group("content"),
+        WireProblem.Case("Proposal"),
+        WireProblem.Text.lift.carried(EnrichmentCheck.Refused.sentence(problem))
+      )
     case run: RunSteps.Refused                      => RunWording.checkpoint(run)
     case run: StepJournal.Refused                   => RunWording.attempt(run)
     case run: LeaseService.Refused                  => RunWording.lease(run)

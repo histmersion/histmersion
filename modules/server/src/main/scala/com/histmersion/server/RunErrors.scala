@@ -3,7 +3,8 @@ package server
 
 import domain.automation.agents.{Engine, RunErrors as Encoding, RunFault, RunSteps, RunWatchdog, StepAttempt}
 import domain.kernel.entity.IdSource
-import domain.kernel.problem.Problems
+import domain.kernel.problem.{Problem, Problems}
+import domain.library.workflows.EnrichmentCheck
 import kernel.Newtype
 import kernel.boundary.json.NewtypeJson.given
 import kernel.boundary.text.Show.shown
@@ -109,7 +110,32 @@ final class RunErrors(answers: Answers, ids: IdSource) extends Encoding:
           StoredEntry.written(Vector(RunErrors.stalled(stalled, RunErrors.Mode.Terminal)))
         case _ => other(problems)
 
-  private def other(problems: Problems): RunJobs.Entries = StoredEntry.written(problems.toVector.map { problem =>
+  private def other(problems: Problems): RunJobs.Entries = StoredEntry.written(problems.toVector.map(stored))
+
+  private def stored(problem: Problem): StoredEntry = problem match
+    case RunSteps.Refused.Declined(name, _, problems) =>
+      val children = problems.toVector.map(stored)
+      RunErrors.entry(
+        StoredEntry.Case("AtStep"),
+        Json.obj(
+          "step" -> RunErrors.json(name),
+          "failure" -> Json.obj("Declined" -> Json.obj("problems" -> Json.fromValues(children.map(RunErrors.json(_)))))
+        ),
+        RunErrors.Words.of(children.map(_.text.shown).mkString("; "))
+      )
+    case quote @ EnrichmentCheck.Refused.QuoteNotInWindow(at, best) =>
+      StoredEntry(
+        StoredEntry.Group("Content"),
+        StoredEntry.Case("Proposal"),
+        Json.obj(
+          "at" -> RunErrors.json(at),
+          "rule" -> Json.obj("QuoteInWindow" -> Json.obj("best" -> RunErrors.json(best)))
+        ),
+        StoredEntry.Text.lift.carried(EnrichmentCheck.Refused.sentence(quote))
+      )
+    case _ => ordinary(problem)
+
+  private def ordinary(problem: Problem): StoredEntry =
     val wire = answers.wire(problem)
     val data = problem match
       case fault: RunFault => Json.obj("id" -> RunErrors.json(fault.id))
@@ -124,7 +150,6 @@ final class RunErrors(answers: Answers, ids: IdSource) extends Encoding:
       data,
       StoredEntry.Text.lift.carried(wire.text)
     )
-  })
 
 object RunErrors:
   private enum Mode:

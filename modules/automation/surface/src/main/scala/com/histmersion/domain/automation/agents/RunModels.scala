@@ -88,6 +88,22 @@ final class RunModels[C^](
       limit: Duration,
       allowed: Vector[ToolName]
   )(validate: (A, RunSteps.Round) -> Either[RunSteps.Feedback, B]): Either[RunSteps.Halt, B] =
+    diagnosedFor(definition, role, name, ref, question, raw = raw, codec = codec, retries, limit, allowed)(
+      (answer, round) => validate(answer, round).left.map(RunSteps.Rejection.plain)
+    )
+
+  def diagnosedFor[Ts <: Tuple, A, B](
+      definition: AgentDefinition[Ts],
+      role: AgentRole,
+      name: Checkpoint.Name,
+      ref: ModelRef,
+      question: ToolLoop.Step[A],
+      raw: RunSteps.Codec[A],
+      codec: RunSteps.Codec[B],
+      retries: StepState.MaxRetries,
+      limit: Duration,
+      allowed: Vector[ToolName]
+  )(validate: (A, RunSteps.Round) -> Either[RunSteps.Rejection, B]): Either[RunSteps.Halt, B] =
     val identity = AgentRun.Step(
       StepTokens.run(record.row.id),
       AgentRun.Step.Name.lift.carried(name)
@@ -135,7 +151,7 @@ final class RunModels[C^](
               )
             val result = observed.result
             val checked = result.answer.left
-              .map(problem => RunSteps.Feedback.lift.carried(ModelWording.line(problem)))
+              .map(problem => RunSteps.Rejection.plain(RunSteps.Feedback.lift.carried(ModelWording.line(problem))))
               .flatMap(answer => validate(answer, round))
             val rejectedOutput = Option.when(checked.isLeft)(result.answer.toOption.map(raw.write)).flatten
             if checked.isLeft && observed.failure.isEmpty then
@@ -145,7 +161,7 @@ final class RunModels[C^](
                   result.history.reverseIterator.collectFirst { case Message.Assistant(text, _) => text }
                 )
             val answered = RunSteps.Answered(
-              checked,
+              checked.left.map(_.feedback),
               RunModels.details(used, billing, result, question.system, progress.spans),
               halt = observed.failure
                 .map(RunSteps.Halt.Pause(_))
@@ -155,7 +171,12 @@ final class RunModels[C^](
                       result.answer.left.toOption.map(problem => RunSteps.Halt.Pause(NonEmptyVector.one(problem)))
                     case ToolLoop.Finish.Answered | ToolLoop.Finish.IterationLimit => None
                 ),
-              rejectedOutput = rejectedOutput
+              rejectedOutput = rejectedOutput,
+              problems = checked.left.toOption.flatMap(rejection =>
+                rejection.problems.map(problems =>
+                  NonEmptyVector.one(RunSteps.Refused.Declined(name, rejection.feedback, problems))
+                )
+              )
             )
             observed.failure match
               case None           => Right(RunSteps.ModelAnswer.Judged(answered))

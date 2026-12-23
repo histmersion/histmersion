@@ -212,6 +212,24 @@ object WorkflowModelReplay:
         Creator
     ): Either[RunSteps.Halt, Unit] =
       val paused = new RunProgram.Models:
+        def diagnosedFor[Ts <: Tuple, A, B](
+            definition: AgentDefinition[Ts],
+            role: AgentRole,
+            name: Checkpoint.Name,
+            ref: ModelRef,
+            question: ToolLoop.Step[A],
+            raw: RunSteps.Codec[A],
+            codec: RunSteps.Codec[B],
+            retries: StepState.MaxRetries,
+            limit: Duration,
+            allowed: Vector[ToolName]
+        )(validate: (A, RunSteps.Round) -> Either[RunSteps.Rejection, B]): Either[RunSteps.Halt, B] =
+          val result =
+            models.diagnosedFor(definition, role, name, ref, question, raw, codec, retries, limit, allowed)(validate)
+          if definition.name == AgentDefinition.EnrichNotes.name && result.isRight then
+            control.request(RunSteps.Halt.Pause(NonEmptyVector.one(Engine.Refused.Requested)), None)
+          result
+
         def checked[Ts <: Tuple, A, B](
             definition: AgentDefinition[Ts],
             name: Checkpoint.Name,

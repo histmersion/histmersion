@@ -6,11 +6,18 @@ import domain.kernel.time.{Period, Year}
 import domain.library.findings.Finding
 import domain.library.sources.Body
 import domain.library.sources.Source
+import kernel.Newtype
 
 import hearth.kindlings.optics.syntax.*
+import io.github.iltotore.iron.constraint.any.Pure
 import munit.FunSuite
 
 final class EnrichmentCheckSuite extends FunSuite:
+  private object Words extends Newtype[String, Pure]:
+    def feedback(value: String): RunSteps.Feedback = RunSteps.Feedback.lift.carried(carry(value))
+    def location(index: Int): EnrichmentCheck.Text =
+      EnrichmentCheck.Text.lift.carried(carry(s"finding $index (Tin came from Cornwall.)"))
+
   private val maximum = EnrichmentCheck.MaximumYear(1_000_000L)
   private def dated(
       value: EnrichmentCheck.StatedYear.Number,
@@ -84,6 +91,70 @@ final class EnrichmentCheckSuite extends FunSuite:
     assertEquals(last.value.proposed, EnrichmentCheck.Count(2))
     assertEquals(last.value.quoteFailed, EnrichmentCheck.Count(1))
     assertEquals(last.warnings.size, 2)
+
+  test("quote rejections retain each finding's location and measured match for retry and storage"):
+    val bad = proposed
+      .modify(_.claim)
+      .setTo(Finding.Claim("Tin came from Cornwall."))
+      .modify(_.quote)
+      .setTo(Enrichment.Quote("Cornish tin was shipped east by Phoenician traders every summer."))
+    val source = window
+      .modify(_.text)
+      .setTo(
+        Body.Text(
+          "Tin was essential for bronze. The Uluburun ship carried ten tons of copper and one ton of tin.\nIts cargo dates to about 1320 BCE."
+        )
+      )
+    val rejected = EnrichmentCheck
+      .checkedFindings(
+        EnrichmentCheck.Findings(Vector(bad, bad)),
+        source,
+        Enrichment.Minimum(0.9),
+        maximum,
+        None,
+        Set.empty,
+        guards,
+        places,
+        RunSteps.Round.More
+      )
+      .swap
+      .toOption
+      .getOrElse(fail("the invented quotes must be refused"))
+    val expected = Vector(1, 2).map(index =>
+      s"finding $index (Tin came from Cornwall.): the quote is not in the text (best match 0.20) — copy it exactly"
+    )
+    assertEquals(rejected.feedback, Words.feedback(expected.mkString("\n")))
+    val problems = rejected.problems.getOrElse(fail("missing structured quote problems"))
+    assertEquals(
+      problems.toVector,
+      Vector(1, 2).map(index =>
+        EnrichmentCheck.Refused.QuoteNotInWindow(
+          Words.location(index),
+          Enrichment.Ratio(0.2)
+        )
+      )
+    )
+    val mixed = bad.modify(_.confidence).setTo(EnrichmentCheck.Text("certain"))
+    val incomplete = EnrichmentCheck
+      .checkedFindings(
+        EnrichmentCheck.Findings(Vector(mixed)),
+        source,
+        Enrichment.Minimum(0.9),
+        maximum,
+        None,
+        Set.empty,
+        guards,
+        places,
+        RunSteps.Round.More
+      )
+      .swap
+      .toOption
+      .getOrElse(fail("mixed validation must retry"))
+    assertEquals(incomplete.problems, None)
+    assertEquals(
+      incomplete.feedback,
+      Words.feedback(expected.head + "; state confidence as high, medium, low or contested")
+    )
 
   test("existing normalized claims and repeated quotations are removed before a patch is built"):
     val other = proposed.modify(_.claim).setTo(Finding.Claim("Another description of the same evidence"))
