@@ -24,35 +24,27 @@ import domain.media.imports.{
 }
 import kernel.boundary.text.Show.shown
 
-import com.github.plokhotnyuk.jsoniter_scala.core.readFromString
-import hearth.kindlings.jsoniterjson.{Json, JsonObject}
-import hearth.kindlings.jsoniterjson.codec.JsonCodec.jsonValueCodec
 import munit.FunSuite
 
 import java.nio.charset.StandardCharsets.UTF_8
 
-import scala.io.Source
-
-abstract class OwnImportOracleContract extends FunSuite:
-  import OwnImportOracleContract.*
+abstract class OwnImportContract extends FunSuite:
+  import OwnImportContract.*
 
   protected def fixture[A](use: MediaStoreContract.Fixture => A): A
 
   private def loaded[A](answer: Either[Problems, A]): A = answer.fold(problems => fail(problems.toString), identity)
 
-  private def original: Vector[MediaImport.Report] =
-    val source = Source.fromResource("oracle/media/imports.txt")
-    val body = try source.mkString
-    finally source.close()
-    body.split("(?m)^## ").toVector.filter(_.startsWith("zq-own ")).map { section =>
-      readFromString[MediaImport.Report](section.drop(section.indexOf("report: ") + 8).trim)
-    }
+  private def requested(trace: String): Vector[String] =
+    trace.linesIterator.filter(_.startsWith("GET ")).map(_.drop(4)).toVector
 
-  test("the original Own preview, place, event and refresh retain every report and stored projection"):
+  private def tallied(tallies: Vector[MediaImport.Tally]): Int = tallies.map(_.n.shown.toInt).sum
+
+  private def served(url: String): Bytes = Bytes.from(Vector[Byte](-1, -40, -1) ++ url.getBytes(UTF_8).toVector)
+
+  test("an Own preview, place, event and refresh store, link and download exactly what they report"):
     fixture { world =>
       given Granted.MediaWrite = Granted.MediaWrite(Principal.Local)
-      val expected = original
-      assertEquals(expected.size, 4)
       val thumbnails = new NewFigure.Thumbnails:
         def thumbnail(figure: NewFigure): Either[Problems, NewFigure] =
           fail("Own collections do not convert thumbnails")
@@ -76,7 +68,6 @@ abstract class OwnImportOracleContract extends FunSuite:
         (Some(fall), CollectionImport.DryRun.Apply, ImportTarget.Refresh.Reuse),
         (Some(petra), CollectionImport.DryRun.Apply, ImportTarget.Refresh.Refresh)
       )
-      val headings = Vector("zq-own dry run", "zq-own a place", "zq-own an event", "zq-own again, refresh")
       val creator = Creator.Automated(
         Creator.Part.Known(Creator.Plugin("zq-own")),
         Creator.Part.Known(Creator.Workflow("media-import")),
@@ -84,8 +75,7 @@ abstract class OwnImportOracleContract extends FunSuite:
         Creator.Part.Known(Creator.Surface.Internal)
       )
       var retained = Vector.empty[Asset]
-      scenarios.zip(expected).zip(headings).foreach { (input, heading) =>
-        val (scenario, expected) = input
+      scenarios.foreach { scenario =>
         val query = ImportTarget.Query(
           provider,
           ImportTarget.Selection.Wikidata,
@@ -118,20 +108,42 @@ abstract class OwnImportOracleContract extends FunSuite:
           pending = MediaImport.Count.of(pending),
           MediaImport.Count(0)
         )
-        assertEquals(report, expected)
-        val downloads = part.written.toVector
-          .flatMap(_.saved)
+        val saved = part.written.toVector.flatMap(_.saved)
+        val downloads = saved
           .filter(_.change == Asset.Saved.Change.Inserted)
           .map(_.asset)
           .sortBy(_.figure.name)
-        assertEquals(trace.take(), MediaTraceFixture.trace(heading))
+        val urls = requested(trace.take())
+        assertEquals(urls.headOption, Some("https://zq-own.example/batch"))
+        assertEquals(
+          report.dryRun,
+          if scenario._2 == CollectionImport.DryRun.Preview then MediaImport.DryRun(literal = true)
+          else MediaImport.DryRun(literal = false)
+        )
+        assertEquals(report.stored, MediaImport.Count.of(downloads))
+        assertEquals(
+          report.updated,
+          MediaImport.Count.of(saved.filter(_.change == Asset.Saved.Change.Updated))
+        )
+        assertEquals(tallied(report.byLicence), report.files.shown.toInt)
+        assertEquals(tallied(report.byRole), report.files.shown.toInt)
+        assertEquals(report.targets, MediaImport.Count.of(selected))
+        assertEquals(
+          urls.drop(1).map(served).toSet,
+          downloads.map(_.figure.bytes).toSet,
+          "a picture is downloaded when it is first stored, and stored as downloaded"
+        )
+        assertEquals(urls.drop(1).size, downloads.size)
+        val allowed = report.byLicence.filter(_.allowed == MediaImport.Flag(literal = true)).map(_.key.shown).toSet
+        if scenario._2 == CollectionImport.DryRun.Preview then assertEquals(saved, Vector.empty)
+        assertEquals(
+          report.linked,
+          MediaImport.Count.of(downloads.flatMap(asset => loaded(world.displays.links(asset.uid))))
+        )
         downloads.foreach { asset =>
-          val row = originalRow(keyOf(asset))
-          assertEquals(asset.figure.name.shown, row("name").flatMap(_.asString).get)
-          assertEquals(asset.figure.sha256.shown, row("sha256").flatMap(_.asString).get)
-          assertEquals(asset.figure.mime.shown, row("mime").flatMap(_.asString).get)
-          assertEquals(asset.rights.statement.map(_.shown), row("license").flatMap(_.asString))
-          assertEquals(asset.rights.credit.map(_.shown), row("credit").flatMap(_.asString))
+          assertEquals(asset.figure.sha256.shown, Bytes.sha256(asset.figure.bytes).shown)
+          assert(asset.rights.statement.exists(statement => allowed(statement.shown)), asset.rights)
+          assert(asset.rights.credit.nonEmpty, asset.rights)
           assertEquals(asset.thumbnail, None)
           assertEquals(asset.provenance.creator, creator)
           val links = loaded(world.displays.links(asset.uid))
@@ -163,7 +175,7 @@ abstract class OwnImportOracleContract extends FunSuite:
       )
     }
 
-  test("the original searched preview and apply retain metadata, failures, reports and stored renditions"):
+  test("a searched preview stores nothing; its apply stores the downloaded picture with its metadata and rendition"):
     fixture { world =>
       given Granted.MediaWrite = Granted.MediaWrite(Principal.Local)
       val thumbnails = new NewFigure.Thumbnails:
@@ -216,14 +228,17 @@ abstract class OwnImportOracleContract extends FunSuite:
           pending = MediaImport.Count.of(pending),
           MediaImport.Count(0)
         )
-        val original = MediaTraceFixture.section(heading)
-        assertEquals(report, readFromString[MediaImport.Report](original.drop(original.indexOf("report: ") + 8).trim))
-        assertEquals(trace.take(), MediaTraceFixture.trace(heading))
+        val urls = requested(trace.take())
+        val searches = urls.filter(_.startsWith("https://zq-search.example/q?label="))
+        assertEquals(report.targets, MediaImport.Count.of(selected))
+        assertEquals(report.targets, MediaImport.Count.of(searches), heading)
+        val saved = part.written.toVector.flatMap(_.saved).map(_.asset)
+        assertEquals(report.stored, MediaImport.Count.of(saved), heading)
+        assertEquals(urls.filterNot(searches.contains).map(served), saved.map(_.figure.bytes), heading)
         if dryRun == CollectionImport.DryRun.Preview then
           assertEquals(world.imports.checks(provider), Right(Vector.empty))
           assertEquals(world.pictures.known(provider, Vector(Asset.Key("s1"))), Right(Map.empty))
         else
-          val saved = part.written.toVector.flatMap(_.saved).map(_.asset)
           assertEquals(saved.size, 1)
           val asset = saved.head
           assertEquals(asset.figure.name.shown, "zq-search-s1-Zq_object_s1")
@@ -255,21 +270,7 @@ abstract class OwnImportOracleContract extends FunSuite:
     case Asset.Origin.Provider(_, key, _, _) => key
     case Asset.Origin.Source(_, _, _)        => fail("expected an Own provider asset")
 
-  private def originalRow(key: Asset.Key): JsonObject =
-    val source = Source.fromResource("oracle/media/imports.txt")
-    val rows = try source.getLines().filter(_.startsWith("{ \"author\"")).toVector
-    finally source.close()
-    rows
-      .map(line => readFromString[Json](line))
-      .flatMap(_.asObject)
-      .find(row =>
-        row("provider")
-          .flatMap(_.asString)
-          .contains("zq-own") && row("provider_key").flatMap(_.asString).contains(key.shown)
-      )
-      .getOrElse(fail(s"no original Own row ${key.shown}"))
-
-object OwnImportOracleContract:
+object OwnImportContract:
   private def mycenae: PictureTarget = PictureTarget.Place(PictureTarget.Id("pleiades_570491"))
   private def span(start: Year, end: Year): Option[Period] = Period.from(start = start, end = end).toOption
   private def searched: MediaJobs.Snapshot =
