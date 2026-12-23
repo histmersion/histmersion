@@ -168,7 +168,8 @@ final class ProviderControllersSuite extends FunSuite:
           ToolLoop.Iteration(6),
           ToolLoop.MaxTokens(4096),
           ModelStep.Retries.lift.carried(Count.of(retries)),
-          ModelStep.Chars(2000)
+          ModelStep.Chars(2000),
+          retry = ModelStep.Retry(ModelStep.Chars(60000), ModelStep.Points(20))
         )
       ),
       clock

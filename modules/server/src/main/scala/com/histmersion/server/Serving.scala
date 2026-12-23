@@ -443,6 +443,7 @@ object Serving:
             clients,
             spending,
             whole,
+            limits = Live.fixed(limits),
             selection = RunSelection.single
           )
           models

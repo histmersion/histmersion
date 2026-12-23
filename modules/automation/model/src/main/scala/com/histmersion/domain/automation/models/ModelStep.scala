@@ -36,20 +36,30 @@ object ModelStep:
   object Retries extends Newtype[Int, Pure]
 
   type Chars = Chars.T
-  object Chars extends Newtype[Int, Pure]
+  object Chars extends Newtype[Int, Pure]:
+    def retained(limit: Chars, value: Message.Text): Option[Message.Text] =
+      Option.when(Message.Text.written(value).length <= unwrap(limit).max(0))(value)
+
+  type Points = Points.T
+  object Points extends Newtype[Int, Pure]:
+    def retained(limit: Points, values: Vector[Message.Text]): Vector[Message.Text] = values.take(unwrap(limit).max(0))
+
+  final case class Retry(previousAnswerChars: Chars, points: Points) derives CanEqual
 
   final case class Limits(
       maxIterations: ToolLoop.Iteration,
       maxTokens: ToolLoop.MaxTokens,
       retries: Retries,
-      answerChars: Chars
+      answerChars: Chars,
+      retry: Retry
   ) derives CanEqual:
     def probe: Limits =
       Limits(
         ToolLoop.Iteration.atMost(maxIterations, 3),
         ToolLoop.MaxTokens.of(ToolLoop.MaxTokens.tokens(maxTokens).min(512L).toInt),
         retries,
-        answerChars
+        answerChars,
+        retry
       )
 
   final case class Request(

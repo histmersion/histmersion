@@ -65,6 +65,9 @@ when that instant arrives, including after restart. A person's pause keeps the r
 During a checked model step, a model allowance or personal-plan limit can hand the work to the next model
 without spending an answer-validation retry. Provider failures and shared budgets pause the run instead.
 Each limited attempt retains its selected model, usage, cost and trace; accepted checkpoints replay without a call.
+Validation retries return the previous answer with the listed corrections and ask the model to preserve the rest
+without repeating lookups. `agents.step.previous-answer-chars` bounds the retained answer (60000 by default);
+`agents.step.retry-points` bounds the listed corrections (20 by default). Oversized answers are omitted whole.
 When a chain passes over a model, a run warning names the role, reason and selected model. Repeated selections
 with the same skipped-model facts add no duplicate warning. Allowance warnings include the limit, settled use,
 reserve and any outstanding reservations.

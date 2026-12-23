@@ -2,7 +2,7 @@ package com.histmersion
 package domain.automation.agents
 
 import domain.automation.approvals.{ApprovalService, DecisionState}
-import domain.automation.models.{ModelClient, ModelRef, Price, Usage}
+import domain.automation.models.{Message, ModelClient, ModelRef, ModelStep, Price, Usage}
 import domain.automation.subjects.Approval
 import domain.kernel.creator.Creator
 import domain.kernel.problem.{Outcome, Problem, Problems}
@@ -694,6 +694,36 @@ object RunSteps:
   type Feedback = Feedback.T
   object Feedback extends Newtype[String, Pure]:
     def empty: Feedback = Feedback("")
+    def retried(
+        original: Message.Text,
+        feedback: Feedback,
+        previous: Option[Message.Text],
+        limits: ModelStep.Retry
+    ): Message.Text =
+      if feedback == empty then original
+      else
+        val points = ModelStep.Points
+          .retained(
+            limits.points,
+            unwrap(feedback).linesIterator.map(point => Message.Text.lift.carried(carry(point))).toVector
+          )
+          .map(point => s"- ${unwrap(lift.carried(point))}")
+          .mkString("\n")
+        val rejected = previous
+          .flatMap(ModelStep.Chars.retained(limits.previousAnswerChars, _))
+          .map(value => unwrap(lift.carried(value)))
+        val retry = rejected match
+          case None =>
+            "\n\nYour previous answer was rejected by validation:\n" + points + "\nAnswer again, fixing every point."
+          case Some(answer) =>
+            "\n\nYour previous answer, below, was rejected by validation for these points only:\n" + points +
+              "\nEverything else in it stands. Do not repeat your lookups: return the same answer with exactly " +
+              "these points fixed.\n\n<previous-answer>\n" + answer.replace(
+                "</previous-answer>",
+                "</ previous-answer>"
+              ) +
+              "\n</previous-answer>"
+        Message.Text.lift.carried(carry(unwrap(lift.carried(original)) + retry))
 
   enum Halt derives CanEqual:
     case Cancel

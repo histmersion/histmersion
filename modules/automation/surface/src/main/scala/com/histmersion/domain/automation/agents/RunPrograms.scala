@@ -1,7 +1,7 @@
 package com.histmersion
 package domain.automation.agents
 
-import domain.automation.models.{ModelClients, ReservingClients}
+import domain.automation.models.{ModelClients, ModelStep, ReservingClients}
 import domain.automation.workflows.Contributions
 import domain.kernel.entity.Id
 import domain.kernel.principal.Principal
@@ -9,6 +9,7 @@ import domain.kernel.problem.{Outcome, Problem, Problems}
 import operations.grant.Authorizer
 import util.jobs.RunJobs
 import util.nonempty.NonEmptyVector
+import util.runtime.Live
 
 import scala.caps.SharedCapability
 
@@ -21,6 +22,7 @@ final class RunPrograms[C^, P^](
     clients: RunPrograms.Clients,
     spending: ReservingClients.Settings,
     whole: RunModels.Whole,
+    limits: Live[ModelStep.Limits],
     selection: RunSelection.Attempts,
     options: Option[RunOptions.Reader] = None
 ) extends Engine.Workflows:
@@ -59,7 +61,7 @@ final class RunPrograms[C^, P^](
       result <- program.run(
         record,
         steps,
-        RunModels(record, steps, starter, contributed, authorizer, tokens, models, spending, whole, selection)
+        RunModels(record, steps, starter, contributed, authorizer, tokens, models, spending, whole, limits, selection)
       )(using record.row.creator)
     yield result
 

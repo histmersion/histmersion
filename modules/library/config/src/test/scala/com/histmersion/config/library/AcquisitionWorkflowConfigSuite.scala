@@ -12,7 +12,13 @@ import java.time.Duration
 
 final class AcquisitionWorkflowConfigSuite extends FunSuite:
   private val steps =
-    ModelStep.Limits(ToolLoop.Iteration(4), ToolLoop.MaxTokens(3000), ModelStep.Retries(2), ModelStep.Chars(10000))
+    ModelStep.Limits(
+      ToolLoop.Iteration(4),
+      ToolLoop.MaxTokens(3000),
+      ModelStep.Retries(2),
+      ModelStep.Chars(10000),
+      retry = ModelStep.Retry(ModelStep.Chars(60000), ModelStep.Points(20))
+    )
   private val limit = Duration.ofSeconds(60)
 
   test("the existing scheduler keys supply discovery and ranking bounds"):
