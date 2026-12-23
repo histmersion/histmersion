@@ -2,7 +2,8 @@ package com.histmersion
 package server
 
 import domain.automation.agents.{Lease, LeaseService, RunService, RunState}
-import domain.automation.managers.{Admission, Cron, Manager, ManagerService, RaisedTasks, ScheduleService, Supervisor}
+import domain.automation.managers.{Cron, Manager, ManagerService, RaisedTasks, ScheduleService, Supervisor}
+import domain.automation.scheduler.{Pass, SchedulerService}
 import domain.automation.subjects.{Approval, Goal}
 import domain.automation.workflows.{ManagerKindDefinition, WorkflowDefinition}
 import domain.automation.worklists.{QueueItem, QueueService}
@@ -12,18 +13,18 @@ import domain.kernel.problem.Problems
 import kernel.Newtype
 import kernel.boundary.text.Show.shown
 import util.jobs.RunJobs
+import util.runtime.Scope
 
 import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
 import munit.FunSuite
 
 import java.time.{Duration, Instant}
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicInteger
 
-abstract class SupervisorContract extends FunSuite:
+abstract class SupervisorContract extends SchedulerServiceContract:
   import SupervisorContract.*
-
-  protected def withEngine[A](use: SupervisorContract.Engine => A): A
 
   private given Creator = Creator.Manual(Creator.Part.Known(Creator.Surface.Cli))
 
@@ -42,15 +43,16 @@ abstract class SupervisorContract extends FunSuite:
       Vector(kind),
       id => Right(decided.getOrElse(id, ManagerKindDefinition.Decided.Open)),
       RaisedTasks(engine.queues, summon[Creator]),
-      Admission.roundRobin,
+      engine.strategies.service(
+        SchedulerFixture.Snapshots(engine.managers, engine.runs, Vector(kind), Vector.empty, Pass.Drain.Working),
+        SchedulerFixture.settings(maxRuns = Pass.Places(1), managerRuns = Pass.Places(5))
+      ),
       Supervisor.Settings(
         Manager.Retries(
           base = Manager.Config.Minutes(5),
           cap = Manager.Config.Minutes(60),
           maxFailures = Manager.Config.Count(2)
         ),
-        maxRuns = Admission.Places(1),
-        managerRuns = Admission.Places(5),
         keepEvents = Duration.ofDays(30)
       ),
       TestComposition.clock
@@ -353,6 +355,46 @@ abstract class SupervisorContract extends FunSuite:
       assertEquals(ok(engine.runs.listed), Vector.empty)
     }
 
+  test("#130 NonBlockingTick: a sweep waiting on its search job never holds the tick; the next item takes the place"):
+    withEngine { engine =>
+      val _ = active(engine, None, None)
+      val search = item(engine, "search")
+      val walls = item(engine, "walls")
+      val job = CountDownLatch(1)
+      val kind = Scripted(prechecked = Set(Named.target("search")))
+      val (report, shown, why, listed, elapsed) = Scope.supervised {
+        val searching = Scope.fork {
+          job.await()
+          job.getCount
+        }
+        val began = System.nanoTime()
+        val report = ok(supervisor(engine, kind, Map.empty).tick(engine.lease))
+        val reads = engine.strategies.service(
+          SchedulerFixture.Snapshots(engine.managers, engine.runs, Vector(kind), Vector.empty, Pass.Drain.Working),
+          SchedulerFixture.settings(maxRuns = Pass.Places(1), managerRuns = Pass.Places(5))
+        )
+        val shown = ok(reads.status)
+        val why = ok(reads.why(SchedulerService.Asked.Item(search.id)))
+        val listed = ok(engine.managers.items(Manager.Id("review"), Set.empty))
+        val elapsed = Duration.ofNanos(System.nanoTime() - began)
+        assertEquals(job.getCount, 1L, "the search job is still running")
+        job.countDown()
+        assertEquals(searching.join(), 0L)
+        (report, shown, why, listed, elapsed)
+      }
+      assertEquals(report.started, Vector(walls.id))
+      assertEquals(
+        (status(engine, search.id), status(engine, walls.id)),
+        (Manager.Item.Status.Pending, Manager.Item.Status.Active)
+      )
+      assertEquals(shown.decision.snapshot.occupied, Pass.Places(1))
+      assertEquals(why.item.id, search.id)
+      assertEquals(listed.size, 2)
+      assert(elapsed.compareTo(Duration.ofSeconds(5)) < 0, elapsed.toString)
+      val after = ok(supervisor(engine, Scripted(), Map.empty).tick(engine.lease))
+      assertEquals(after.started, Vector.empty)
+    }
+
 object SupervisorContract:
   final case class Engine(
       managers: ManagerService,
@@ -360,17 +402,28 @@ object SupervisorContract:
       leases: LeaseService,
       lease: Lease,
       schedules: ScheduleService,
-      queues: QueueService
+      queues: QueueService,
+      strategies: SchedulerService.Store
   )
 
   final class Scripted(
       val kind: ManagerKindDefinition.Kind = ManagerKindDefinition.Kind("scripted"),
       verdict: Manager.Item => ManagerKindDefinition.Verdict = item =>
-        ManagerKindDefinition.Verdict.Finished(Manager.Item.Outcome("done"), item.state)
+        ManagerKindDefinition.Verdict.Finished(Manager.Item.Outcome("done"), item.state),
+      prechecked: Set[Manager.Item.Target] = Set.empty
   ) extends ManagerKindDefinition:
     val fired: AtomicInteger = AtomicInteger(0)
     def creator: Creator = Creator.unrecorded
-    def items: Vector[ManagerKindDefinition.ItemKind] = Vector.empty
+    def items: Vector[ManagerKindDefinition.ItemKind] = Vector(
+      ManagerKindDefinition.ItemKind(
+        ManagerKindDefinition.Item("scripted-item"),
+        ManagerKindDefinition.Work.Pipeline(WorkflowDefinition.Id("scripted")),
+        SchedulerFixture.job,
+        ManagerKindDefinition.ItemKind.Model.NoModel,
+        Vector.empty,
+        Vector.empty
+      )
+    )
     def cron: Option[Cron.Text] = None
     def defaults: Manager.Config = Manager.Config.empty
     def settingsKeys: Vector[ManagerKindDefinition.SettingKey] = Vector.empty
@@ -393,7 +446,9 @@ object SupervisorContract:
         item: Manager.Item,
         site: ManagerKindDefinition.Site
     ): Either[Problems, ManagerKindDefinition.Dispatch] =
-      Right(ManagerKindDefinition.Dispatch.Start(WorkflowDefinition.Id("scripted"), item.state))
+      if prechecked.contains(item.target) then
+        Right(ManagerKindDefinition.Dispatch.PreCheck(ManagerKindDefinition.Note("its candidate search runs as a job")))
+      else Right(ManagerKindDefinition.Dispatch.Start(WorkflowDefinition.Id("scripted"), item.state))
     def evaluate(
         manager: Manager,
         item: Manager.Item,

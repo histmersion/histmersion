@@ -6,6 +6,7 @@ import api.automation.approvals.ApprovalOperations
 import api.automation.goals.GoalOperations
 import api.automation.managers.{HintAnswer, ManagerOperations}
 import api.automation.models.{ModelOperations, ProbeInfo, QuotaGuardInfo, QuotaGuardOperations}
+import api.automation.scheduler.SchedulerOperations
 import api.automation.worklists.QueueOperations
 import api.basemap.BasemapOperations
 import api.catalogue.events.EventCataloguesOperations
@@ -53,6 +54,7 @@ import config.automation.{
   AgentStateConfig,
   ApprovalConfig,
   CodexRetentionConfig,
+  FocusConfig,
   GenerationConfig,
   GoalPlanningConfig,
   ManagersConfig,
@@ -64,6 +66,7 @@ import config.automation.{
   RunSupervisorConfig,
   RunTokenConfig,
   RunWatchdogConfig,
+  SchedulerConfig,
   SpendingConfig,
   StepConfig,
   ToolResultCapConfig
@@ -157,6 +160,7 @@ import domain.automation.approvals.{
   RunApprovalStore
 }
 import domain.automation.data.MetaMirror
+import domain.automation.focus.FocusService
 import domain.automation.goals.{
   GoalControllers,
   GoalHandlers,
@@ -166,7 +170,6 @@ import domain.automation.goals.{
   GoalService
 }
 import domain.automation.managers.{
-  Admission as ManagerAdmission,
   ManagerControllers,
   ManagerService,
   ManagersHandlers,
@@ -203,6 +206,7 @@ import domain.automation.models.{
   ReservingClients,
   Spending
 }
+import domain.automation.scheduler.{SchedulerControllers, SchedulerHandlers, SchedulerService}
 import domain.automation.subjects.{Approval, OpenWorkService, SubjectService}
 import domain.automation.workflows.{ApprovalEffect, ManagerKindDefinition}
 import domain.automation.worklists.{QueueControllers, QueueHandlers, QueueService}
@@ -245,7 +249,7 @@ import domain.kernel.entity.{Id, IdSource}
 import domain.kernel.grant.Granted
 import domain.kernel.paging.Paging
 import domain.kernel.principal.Principal
-import domain.kernel.problem.{Problem, Problems}
+import domain.kernel.problem.{Outcome, Problem, Problems}
 import domain.library.SourceProposalEffect
 import domain.library.{LibraryControllers, LibraryHandlers, WritingControllers}
 import domain.library.{QueryControllers, QueryHandlers}
@@ -663,6 +667,10 @@ final class Composition(
     val managerStore: Option[ManagerService] = None,
     val scheduleStore: Option[ScheduleService] = None,
     val managersSettings: Option[ManagersConfig.Settings] = None,
+    val focusStore: Option[FocusService] = None,
+    val schedulerStore: Option[SchedulerService.Store] = None,
+    val schedulerSettings: Option[SchedulerConfig.Read] = None,
+    val focusSettings: Option[FocusConfig.Settings] = None,
     val runSupervision: Option[Live[RunSupervisor.Settings]] = None,
     val runGraph: Option[Graph[Layers, Http^{}]] = None,
     val runWatchdog: Option[Live[RunWatchdog.Settings]] = None,
@@ -903,6 +911,7 @@ final class Composition(
       registry.commands[AgentStateOperations](AgentStateOperations) ++
       registry.commands[RunOperations](RunOperations) ++
       registry.commands[ManagerOperations](ManagerOperations) ++
+      registry.commands[SchedulerOperations](SchedulerOperations) ++
       registry.commands[ApprovalOperations](ApprovalOperations) ++
       registry.commands[AgentOperations](AgentOperations) ++
       registry.commands[ModelOperations](ModelOperations) ++
@@ -953,6 +962,7 @@ final class Composition(
       AgentStateOperations.requirements ++
       RunOperations.requirements ++
       ManagerOperations.requirements ++
+      SchedulerOperations.requirements ++
       ApprovalOperations.requirements ++
       AgentOperations.requirements ++
       ModelOperations.requirements ++
@@ -1381,6 +1391,25 @@ final class Composition(
         )
       case _ => None
   lazy val managerHandlers: ManagersHandlers = ManagersHandlers(managerControllers, authorizer)
+  lazy val schedulerControllers: Option[SchedulerControllers] =
+    (scheduler.toOption.flatten, focusStore, focusSettings) match
+      case (Some(passes), Some(focus), Some(settings)) =>
+        Some(
+          SchedulerControllers(
+            passes,
+            focus,
+            FocusFacts(goals, agentRegistry.contributions.objectives),
+            managerKinds.flatMap(_.items).map(_.job).distinctBy(_.wire),
+            SchedulerControllers.Settings(
+              max = settings.max,
+              queueShown = settings.queueShown,
+              stallDays = settings.stallDays,
+              minSources = settings.minSources
+            )
+          )
+        )
+      case _ => None
+  lazy val schedulerHandlers: SchedulerHandlers = SchedulerHandlers(schedulerControllers, authorizer)
   lazy val hintBook: Option[HintBook] = managerStore.map(store =>
     HintBook(store, approvals, managerKinds, HintEffect.Facets.none, HintStorage.approvals, mediaTransactions)
   )
@@ -1468,6 +1497,7 @@ final class Composition(
       case (Some(store), Some(schedules), Some(storage), Some(lease), ManagersConfig.Running.On) =>
         val kinds = managerKinds
         for
+          passes <- scheduler.flatMap(_.toRight(NonEmptyVector.one(Composition.Unconfigured.Scheduler)))
           _ <- Supervisor.ensured(store, kinds)
           report <- Supervisor(
             store,
@@ -1477,7 +1507,7 @@ final class Composition(
             kinds,
             managerDecisions,
             RaisedTasks(queues, summon[Creator]),
-            ManagerAdmission.roundRobin,
+            passes,
             settings.supervisor,
             clock
           ).tick(lease)
@@ -1485,6 +1515,31 @@ final class Composition(
           Logger.root.warn(s"manager tick: ${failure.manager.toString}: ${failure.problems.toString}")
         )
       case (_, _, _, _, ManagersConfig.Running.On | ManagersConfig.Running.Off) => Right(())
+
+  lazy val scheduler: Either[Problems, Option[SchedulerService]] =
+    (schedulerStore, schedulerSettings, managerStore) match
+      case (Some(store), Some(read), Some(managers)) =>
+        val kinds = managerKinds
+        read
+          .settings(kinds.flatMap(_.items).map(_.job).distinctBy(_.wire))
+          .map(settings =>
+            Some(
+              store.service(
+                SchedulerSnapshots(
+                  managers,
+                  runStorage.map(_.runs),
+                  focusStore,
+                  goals,
+                  subjects,
+                  agentRegistry.contributions.objectives,
+                  kinds,
+                  clock
+                ),
+                settings
+              )
+            )
+          )
+      case _ => Right(None)
 
   val runSupervisor: Option[RunSupervisor] =
     (runEngine, runStorage, modelSpending, runSupervision) match
@@ -2114,6 +2169,7 @@ final class Composition(
       registry.references(AgentStateOperations) ++
       registry.references(RunOperations) ++
       registry.references(ManagerOperations) ++
+      registry.references(SchedulerOperations) ++
       registry.references(ApprovalOperations) ++
       registry.references(AgentOperations) ++
       registry.references(ModelOperations) ++
@@ -2171,6 +2227,7 @@ final class Composition(
       admitted[AgentStateOperations](AgentStateOperations, agentStateHandlers) ++
       admitted[RunOperations](RunOperations, runHandlers) ++
       admitted[ManagerOperations](ManagerOperations, managerHandlers) ++
+      admitted[SchedulerOperations](SchedulerOperations, schedulerHandlers) ++
       admitted[ApprovalOperations](ApprovalOperations, approvalHandlers) ++
       admitted[AgentOperations](AgentOperations, agentHandlers) ++
       admitted[ModelOperations](ModelOperations, modelHandlers) ++
@@ -2228,6 +2285,7 @@ final class Composition(
       registry.tools[AgentStateOperations](AgentStateOperations, Tool.Rendering.of(AgentStateOperations)) ++
       registry.tools[RunOperations](RunOperations, Tool.Rendering.of(RunOperations)) ++
       registry.tools[ManagerOperations](ManagerOperations, Tool.Rendering.of(ManagerOperations)) ++
+      registry.tools[SchedulerOperations](SchedulerOperations, Tool.Rendering.of(SchedulerOperations)) ++
       registry.tools[ApprovalOperations](ApprovalOperations, Tool.Rendering.of(ApprovalOperations)) ++
       registry.tools[AgentOperations](AgentOperations, Tool.Rendering.of(AgentOperations)) ++
       registry.tools[ModelOperations](ModelOperations, Tool.Rendering.of(ModelOperations)) ++
@@ -2265,6 +2323,11 @@ final class Composition(
     )) ++ articleRoutes.endpoints :+ ApiFallback.route
 
 object Composition:
+  enum Unconfigured extends Problem derives CanEqual:
+    case Scheduler
+
+    def outcome: Outcome = Outcome.Unavailable
+
   def cardSettings(graph: Graph[Layers, Http^{}])(using outbound: Http^): Either[Problems, Live[CardConfig]] =
     graph
       .node[CardConfig](

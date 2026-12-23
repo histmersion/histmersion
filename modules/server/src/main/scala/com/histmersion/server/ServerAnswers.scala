@@ -38,6 +38,7 @@ import domain.automation.models.{
   Spending,
   ToolLoop
 }
+import domain.automation.scheduler.{SchedulerAnswers, SchedulerControllers, SchedulerService}
 import domain.automation.worklists.{QueueControllers, QueueItem}
 import domain.catalogue.events.Event
 import domain.catalogue.evidence.Attestation
@@ -242,16 +243,24 @@ final class ServerAnswers extends Answers:
         WireProblem.Case("Disconnected"),
         WireProblem.Text("the incoming request disconnected")
       )
-    case refused: Maintenance.Refused        => ServerAnswers.maintenance(refused)
-    case refused: ManagerService.Refused     => ManagerAnswers.manager(refused)
-    case refused: Steering.Refused           => ManagerAnswers.steering(refused)
-    case refused: ManagerControllers.Refused => ManagerAnswers.controllers(refused)
-    case refused: Manager.Config.Refused     => ManagerAnswers.settings(refused)
-    case refused: Cron.Refused               => ManagerAnswers.cron(refused)
-    case refused: HintEffect.Refused         => ManagerAnswers.hint(refused)
-    case refused: HintBook.Refused           => ManagerAnswers.book(refused)
-    case refused: HintRecorder.Refused       => ManagerAnswers.recorder(refused)
-    case Permit.Refused.Busy                 =>
+    case refused: Maintenance.Refused          => ServerAnswers.maintenance(refused)
+    case refused: ManagerService.Refused       => ManagerAnswers.manager(refused)
+    case refused: Steering.Refused             => ManagerAnswers.steering(refused)
+    case refused: ManagerControllers.Refused   => ManagerAnswers.controllers(refused)
+    case refused: Manager.Config.Refused       => ManagerAnswers.settings(refused)
+    case refused: Cron.Refused                 => ManagerAnswers.cron(refused)
+    case refused: HintEffect.Refused           => ManagerAnswers.hint(refused)
+    case refused: HintBook.Refused             => ManagerAnswers.book(refused)
+    case refused: HintRecorder.Refused         => ManagerAnswers.recorder(refused)
+    case refused: SchedulerService.Refused     => SchedulerAnswers.service(refused)
+    case refused: SchedulerControllers.Refused => SchedulerAnswers.controllers(refused)
+    case Composition.Unconfigured.Scheduler    =>
+      ServerAnswers.entry(
+        WireProblem.Group("scheduler"),
+        WireProblem.Case("Unconfigured"),
+        WireProblem.Text("the scheduler is not configured: the managers' tick needs it")
+      )
+    case Permit.Refused.Busy =>
       ServerAnswers.entry(
         WireProblem.Group("maintenance"),
         WireProblem.Case("Busy"),

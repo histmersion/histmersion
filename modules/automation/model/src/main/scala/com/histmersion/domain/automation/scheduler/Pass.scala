@@ -62,6 +62,7 @@ object Pass:
 
   type Percent = Percent.T
   object Percent extends Newtype[Int, Pure]:
+    def times(calls: Places): Percent = carry(Places.counted(calls).min(BigInt(Int.MaxValue / 100)).toInt.max(1) * 100)
     private[scheduler] def counted(percent: Percent): BigInt = BigInt(unwrap(percent))
 
   type Pool = Pool.T

@@ -3,7 +3,6 @@ package server
 
 import domain.automation.agents.{Lease, LeaseService, PostgresLeaseRepository, RunService}
 import domain.automation.managers.{
-  Admission,
   Manager,
   ManagerService,
   PostgresManagerRepository,
@@ -12,6 +11,7 @@ import domain.automation.managers.{
   ScheduleService,
   Supervisor
 }
+import domain.automation.scheduler.Pass
 import domain.automation.subjects.Approval
 import domain.automation.workflows.ManagerKindDefinition
 import domain.automation.worklists.{PostgresQueueRepository, QueueService}
@@ -147,15 +147,18 @@ final class ManagerContinuationSuite extends FunSuite:
           kinds,
           decisions,
           RaisedTasks(queues, summon[Creator]),
-          Admission.roundRobin,
+          SchedulerFixture.service(
+            managers,
+            runs,
+            kinds,
+            SchedulerFixture.settings(maxRuns = Pass.Places(1), managerRuns = Pass.Places(1))
+          ),
           Supervisor.Settings(
             Manager.Retries(
               base = Manager.Config.Minutes(5),
               cap = Manager.Config.Minutes(60),
               maxFailures = Manager.Config.Count(3)
             ),
-            maxRuns = Admission.Places(1),
-            managerRuns = Admission.Places(1),
             keepEvents = Span.ofDays(30)
           ),
           clock

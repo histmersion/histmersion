@@ -361,6 +361,13 @@ object McpContractSuite:
       "master's goal_schedule tool setting a schedule, absent from this frozen M2 excerpt (M9 S11)",
     "goal_unschedule: only next offers it" -> "master's goal_schedule tool with remove, a tool of its own (M9 S11)",
     "goal_area: only next offers it" -> "master's POST /api/goals/areas, now an MCP tool too (M9 S11)",
+    "scheduler: only next offers it" ->
+      "master's scheduler tool with status or queue, absent from this frozen M2 excerpt (M9 S12)",
+    "scheduler_strategy: only next offers it" -> "master's scheduler tool with action strategy (M9 S12)",
+    "scheduler_why: only next offers it" -> "master's scheduler tool with action why (M9 S12)",
+    "stalls: only next offers it" -> "master's scheduler tool with action stalls (M9 S12)",
+    "focus: only next offers it" -> "master's manager tool with action focus (M9 S12)",
+    "focus_set: only next offers it" -> "master's manager tool with action focus and a pin, priority or max (M9 S12)",
     "agent_models: only next offers it" ->
       "M9 S6 restores master's agent_models (GET /api/agents/models), absent from this frozen M2 excerpt",
     "set_agent_models: only next offers it" ->

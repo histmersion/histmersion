@@ -21,6 +21,7 @@ object ObjectiveProgress:
   object Count extends Newtype[Int, Pure]:
     def none: Count = Count(0)
     def size(of: Iterable[?]): Count = carry(of.size)
+    private[automation] def fewer(count: Count, than: Count): Boolean = unwrap(count) < unwrap(than).max(1)
     extension (count: Count)
       private[ObjectiveProgress] def plus(other: Count): Count = carry(unwrap(count) + unwrap(other))
 

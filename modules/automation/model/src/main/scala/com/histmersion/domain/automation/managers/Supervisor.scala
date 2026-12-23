@@ -2,6 +2,7 @@ package com.histmersion
 package domain.automation.managers
 
 import domain.automation.agents.{Lease, LeaseService, RunService, RunState}
+import domain.automation.scheduler.SchedulerService
 import domain.automation.subjects.{Approval, Goal}
 import domain.automation.workflows.ManagerKindDefinition
 import domain.kernel.creator.Creator
@@ -14,6 +15,8 @@ import hearth.kindlings.optics.syntax.*
 
 import java.time.{Clock, Duration}
 
+import scala.annotation.tailrec
+
 final class Supervisor(
     managers: ManagerService,
     runs: RunService,
@@ -22,7 +25,7 @@ final class Supervisor(
     kinds: Vector[ManagerKindDefinition],
     approvals: Supervisor.Approvals,
     tasks: Supervisor.Tasks,
-    admission: Admission,
+    scheduler: SchedulerService,
     settings: Supervisor.Settings,
     clock: Clock
 ):
@@ -48,7 +51,7 @@ final class Supervisor(
     managers.listed.map { listed =>
       val known = listed.flatMap(manager => kinds.find(_.kind == manager.kind).map(manager -> _))
       val reports = known.map((manager, kind) => Supervisor.Report.of(Some(manager.id), upkeep(lease, manager, kind)))
-      val dispatched = dispatch(lease, known)
+      val dispatched = dispatch(lease)
       val pruned = managers.pruned(Manager.Time.before(now, settings.keepEvents)).map(_.size)
       Supervisor.Report
         .joined(converted +: reports :+ dispatched)
@@ -295,56 +298,30 @@ final class Supervisor(
               yield Some(manager.id)
         }
 
-  private def dispatch(lease: Lease, known: Vector[(Manager, ManagerKindDefinition)])(using
-      Creator
-  ): Supervisor.Report =
-    val active = known.collect {
-      case (manager, kind) if manager.state == Manager.State.Active =>
-        Supervisor.Queued(manager, kind, Vector.empty, Admission.Places.none)
-    }
-    val outcome: Either[Problems, Vector[Manager.Item.Id]] =
-      runs.listed.flatMap { listed =>
-        val occupied = listed.count(record => record.state == RunState.Queued || record.state == RunState.Running)
-        Supervisor.all(active)(queued => this.queued(queued)).flatMap { queues =>
-          val admitted = admission.admitted(
-            queues.map(queued => queued.queue(settings)),
-            Supervisor.count(Supervisor.room(settings, occupied))
-          )
-          Supervisor
-            .all(queues) { queued =>
-              val places =
-                Admission.Places.counted(admitted.getOrElse(queued.manager.id, Admission.Places.none)).toInt
-              Supervisor
-                .all(queued.due.take(places))(item => started(lease, queued.manager, queued.kind, item))
-                .map(_.flatten)
-            }
-            .map(_.flatten)
+  private def dispatch(lease: Lease)(using Creator): Supervisor.Report =
+    @tailrec def loop(
+        excluded: Set[Manager.Item.Id],
+        ran: Vector[Manager.Item.Id]
+    ): Either[Problems, Vector[Manager.Item.Id]] =
+      val round = scheduler.pass(excluded).flatMap { decision =>
+        Supervisor.all(decision.started) { chosen =>
+          val item = chosen.candidate.item
+          kinds.find(_.kind == chosen.candidate.manager.kind) match
+            case Some(kind) => started(lease, chosen.candidate.manager, kind, item).map(item.id -> _)
+            case None       => Right(item.id -> None)
         }
       }
+      round match
+        case Left(problems)  => Left(problems)
+        case Right(outcomes) =>
+          val starts = outcomes.flatMap(_._2)
+          val unstarted = outcomes.collect { case (id, None) => id }
+          if unstarted.isEmpty then Right(ran ++ starts) else loop(excluded ++ unstarted, ran ++ starts)
+    val outcome = loop(Set.empty, Vector.empty)
     outcome.fold(
       problems => Supervisor.Report.empty.modify(_.failures).setTo(Vector(Supervisor.Failure(None, problems))),
       ids => Supervisor.Report.empty.modify(_.started).setTo(ids)
     )
-
-  private def queued(empty: Supervisor.Queued): Either[Problems, Supervisor.Queued] =
-    managers.items(empty.manager.id, Set.empty).map { items =>
-      val due = items
-        .filter(item =>
-          Manager.Item.Status.dispatchable(
-            item.status,
-            due = item.notBefore.forall(at => Manager.Time.due(time = at, now = now)),
-            managerActive = true,
-            held = item.hold.isDefined
-          )
-        )
-        .sorted(using Manager.Item.listed)
-      Supervisor.Queued(
-        empty.manager,
-        empty.kind,
-        due,
-        Supervisor.count(items.count(_.status == Manager.Item.Status.Active))
-      )
-    }
 
   private def started(lease: Lease, manager: Manager, kind: ManagerKindDefinition, item: Manager.Item)(using
       Creator
@@ -437,25 +414,9 @@ object Supervisor:
   trait Tasks:
     def raised(task: Task): Either[Problems, Unit]
 
-  final case class Settings(
-      retries: Manager.Retries,
-      maxRuns: Admission.Places,
-      managerRuns: Admission.Places,
-      keepEvents: Duration
-  ) derives CanEqual
+  final case class Settings(retries: Manager.Retries, keepEvents: Duration) derives CanEqual
 
   final case class Failure(manager: Option[Manager.Id], problems: Problems)
-
-  final private case class Queued(
-      manager: Manager,
-      kind: ManagerKindDefinition,
-      due: Vector[Manager.Item],
-      running: Admission.Places
-  ):
-    def queue(settings: Settings): Admission.Queue =
-      val quota = Admission.Places.counted(manager.config.maxRuns.fold(settings.managerRuns)(places)).toInt -
-        Admission.Places.counted(running).toInt
-      Admission.Queue(manager.id, waiting = count(due.size), quota = count(quota))
 
   final case class Report(
       started: Vector[Manager.Item.Id],
@@ -499,13 +460,6 @@ object Supervisor:
 
   private def noted(item: Manager.Item): Manager.Event.Text =
     Manager.Event.Text.lift.rewrapped(item.outcome.getOrElse(Manager.Item.Outcome.lift.rewrapped(item.target)))
-
-  private def places(count: Manager.Config.Count): Admission.Places = Admission.Places.lift.rewrapped(count)
-
-  private def count(raw: Int): Admission.Places = Admission.Places.of(BigInt(raw))
-
-  private def room(settings: Settings, occupied: Int): Int =
-    (Admission.Places.counted(settings.maxRuns).toInt - occupied).max(0)
 
   private def all[A, B](values: Vector[A])(step: A => Either[Problems, B]): Either[Problems, Vector[B]] =
     values.foldLeft[Either[Problems, Vector[B]]](Right(Vector.empty))((done, value) =>

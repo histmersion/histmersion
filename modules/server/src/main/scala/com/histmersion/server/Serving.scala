@@ -7,6 +7,7 @@ import api.kernel.BuildId
 import api.settings.instance.{About, Info}
 import config.automation.{
   AgentStateConfig,
+  FocusConfig,
   GenerationConfig,
   ManagersConfig,
   RunDocumentConfig,
@@ -14,6 +15,7 @@ import config.automation.{
   RunSupervisorConfig,
   RunTokenConfig,
   RunWatchdogConfig,
+  SchedulerConfig,
   StepConfig
 }
 import config.basemap.BasemapConfig
@@ -60,6 +62,7 @@ import domain.automation.agents.{
   ToolName
 }
 import domain.automation.approvals.{ApprovalService, PostgresApprovalRepository, StoredProposals}
+import domain.automation.focus.{FocusService, PostgresFocusRepository}
 import domain.automation.goals.{GoalRecordService, GoalService, PostgresGoalRepository}
 import domain.automation.managers.{
   ManagerService,
@@ -85,6 +88,7 @@ import domain.automation.models.{
   ToolLoop,
   Usage
 }
+import domain.automation.scheduler.{PostgresSchedulerRepository, SchedulerService}
 import domain.automation.subjects.{PostgresSubjectRepository, SubjectService}
 import domain.automation.workflows.Contributions
 import domain.automation.worklists.{PostgresQueueRepository, QueueService}
@@ -1856,6 +1860,12 @@ object Serving:
                                 )
                               ),
                               managersSettings = ManagersConfig.settings(layers.resolved).toOption,
+                              focusStore = Some(FocusService(opened.transactor, PostgresFocusRepository(), clock)),
+                              schedulerStore = Some(
+                                SchedulerService.store(opened.transactor, PostgresSchedulerRepository(), clock)
+                              ),
+                              schedulerSettings = SchedulerConfig.read(layers.resolved).toOption,
+                              focusSettings = FocusConfig.settings(layers.resolved).toOption,
                               runSupervision = Some(runSupervision),
                               runGraph = Some(graph),
                               runWatchdog = Some(runWatchdog),

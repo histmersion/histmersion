@@ -6133,6 +6133,93 @@
         "title": "Focus",
         "type": "object"
       },
+      "FocusLine": {
+        "properties": {
+          "goal": {
+            "type": "string"
+          },
+          "pinned": {
+            "type": "boolean"
+          },
+          "priority": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "stage": {
+            "type": "string"
+          },
+          "why": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "goal",
+          "stage",
+          "why",
+          "pinned",
+          "priority"
+        ],
+        "title": "FocusLine",
+        "type": "object"
+      },
+      "FocusSet": {
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "goal": {
+            "type": "string"
+          },
+          "value": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "title": "FocusSet",
+        "type": "object"
+      },
+      "FocusStatus": {
+        "properties": {
+          "active": {
+            "items": {
+              "$ref": "#/components/schemas/FocusLine"
+            },
+            "type": "array"
+          },
+          "from": {
+            "type": "string"
+          },
+          "inForce": {
+            "type": "boolean"
+          },
+          "max": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "queued": {
+            "items": {
+              "$ref": "#/components/schemas/FocusLine"
+            },
+            "type": "array"
+          },
+          "queuedTotal": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "from",
+          "active",
+          "queued",
+          "queuedTotal",
+          "inForce"
+        ],
+        "title": "FocusStatus",
+        "type": "object"
+      },
       "Folds": {
         "properties": {
           "decided": {
@@ -17814,6 +17901,286 @@
         "title": "Sample",
         "type": "object"
       },
+      "SchedulerJob": {
+        "properties": {
+          "job": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "priority": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "recent": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "waiting": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "weight": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "job",
+          "label",
+          "weight",
+          "priority",
+          "recent",
+          "waiting"
+        ],
+        "title": "SchedulerJob",
+        "type": "object"
+      },
+      "SchedulerLine": {
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "goal": {
+            "type": "string"
+          },
+          "item": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "job": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "manager": {
+            "type": "string"
+          },
+          "position": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "priority": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "target": {
+            "type": "string"
+          },
+          "waitedMinutes": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "why": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "item",
+          "manager",
+          "kind",
+          "job",
+          "target",
+          "priority",
+          "waitedMinutes",
+          "code",
+          "why"
+        ],
+        "title": "SchedulerLine",
+        "type": "object"
+      },
+      "SchedulerSet": {
+        "properties": {
+          "by": {
+            "type": "string"
+          },
+          "strategy": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "strategy"
+        ],
+        "title": "SchedulerSet",
+        "type": "object"
+      },
+      "SchedulerStall": {
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "goal": {
+            "type": "string"
+          },
+          "idleDays": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "unblock": {
+            "type": "string"
+          },
+          "why": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "goal",
+          "idleDays",
+          "code",
+          "why",
+          "unblock"
+        ],
+        "title": "SchedulerStall",
+        "type": "object"
+      },
+      "SchedulerStalls": {
+        "properties": {
+          "at": {
+            "type": "string"
+          },
+          "days": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "stalls": {
+            "items": {
+              "$ref": "#/components/schemas/SchedulerStall"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "days",
+          "at",
+          "stalls"
+        ],
+        "title": "SchedulerStalls",
+        "type": "object"
+      },
+      "SchedulerStatus": {
+        "properties": {
+          "changedBy": {
+            "type": "string"
+          },
+          "changes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "draining": {
+            "type": "boolean"
+          },
+          "from": {
+            "type": "string"
+          },
+          "maxRuns": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "mode": {
+            "type": "string"
+          },
+          "occupied": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "settings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "started": {
+            "items": {
+              "$ref": "#/components/schemas/SchedulerLine"
+            },
+            "type": "array"
+          },
+          "strategy": {
+            "type": "string"
+          },
+          "types": {
+            "items": {
+              "$ref": "#/components/schemas/SchedulerJob"
+            },
+            "type": "array"
+          },
+          "waiting": {
+            "items": {
+              "$ref": "#/components/schemas/SchedulerLine"
+            },
+            "type": "array"
+          },
+          "waitingTotal": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "strategy",
+          "from",
+          "mode",
+          "maxRuns",
+          "occupied",
+          "types",
+          "started",
+          "waiting",
+          "waitingTotal",
+          "draining",
+          "settings",
+          "changes"
+        ],
+        "title": "SchedulerStatus",
+        "type": "object"
+      },
+      "SchedulerWhy": {
+        "properties": {
+          "approval": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "code": {
+            "type": "string"
+          },
+          "item": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "manager": {
+            "type": "string"
+          },
+          "position": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "status": {
+            "type": "string"
+          },
+          "target": {
+            "type": "string"
+          },
+          "why": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "item",
+          "manager",
+          "kind",
+          "target",
+          "status",
+          "code",
+          "why"
+        ],
+        "title": "SchedulerWhy",
+        "type": "object"
+      },
       "Scripts": {
         "enum": [
           "Allowed",
@@ -22613,6 +22980,78 @@
         }
       }
     },
+    "/api/agents/autopilot/focus": {
+      "get": {
+        "operationId": "getApiAgentsAutopilotFocus",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FocusStatus"
+                }
+              }
+            },
+            "description": ""
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      },
+      "post": {
+        "operationId": "postApiAgentsAutopilotFocus",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FocusSet"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FocusStatus"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Invalid value for: body"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
     "/api/agents/compare": {
       "get": {
         "operationId": "getApiAgentsCompare",
@@ -24485,6 +24924,138 @@
         }
       }
     },
+    "/api/agents/scheduler": {
+      "get": {
+        "operationId": "getApiAgentsScheduler",
+        "parameters": [
+          {
+            "description": "how many waiting items to show (50)",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SchedulerStatus"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Invalid value for: query parameter limit"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      },
+      "post": {
+        "operationId": "postApiAgentsScheduler",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SchedulerSet"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SchedulerStatus"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Invalid value for: body"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
+    "/api/agents/scheduler/why/{item}": {
+      "get": {
+        "operationId": "getApiAgentsSchedulerWhyItem",
+        "parameters": [
+          {
+            "description": "an item's number, or the target of an open item",
+            "in": "path",
+            "name": "item",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SchedulerWhy"
+                }
+              }
+            },
+            "description": ""
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
     "/api/agents/schedules": {
       "get": {
         "operationId": "getApiAgentsSchedules",
@@ -24509,6 +25080,55 @@
               }
             },
             "description": ""
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
+    "/api/agents/stalls": {
+      "get": {
+        "operationId": "getApiAgentsStalls",
+        "parameters": [
+          {
+            "description": "days without progress that make a stall",
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SchedulerStalls"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Invalid value for: query parameter days"
           },
           "default": {
             "content": {

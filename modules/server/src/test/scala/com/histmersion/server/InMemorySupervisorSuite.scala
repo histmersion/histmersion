@@ -3,6 +3,7 @@ package server
 
 import domain.automation.agents.{Lease, LeaseService, RunService}
 import domain.automation.managers.{ManagerService, ManagerState, ScheduleService}
+import domain.automation.scheduler.SchedulerService
 import domain.automation.worklists.QueueService
 import domain.kernel.entity.IdSource
 import util.data.exchange.Carried
@@ -38,6 +39,7 @@ final class InMemorySupervisorSuite extends SupervisorContract:
         QueueService.InMemory(
           memory.cell(Vector.empty),
           Carried.Site(clock, Ids(clock, Random(61)), TestComposition.origin)
-        )
+        ),
+        SchedulerService.InMemory.store(memory.cell(Option.empty[SchedulerService.Chosen]), clock)
       )
     )
