@@ -74,6 +74,42 @@ object TreeWriter:
               removed = AgentTree.Count.of(gone.size)
             )
 
+  def checkedIn(root: Files^, tree: AgentTree, owned: Vector[Key]): Either[Problems, AgentTree.Written] =
+    val located = tree.files.map(file => file -> Key.lift.parsed(file.path))
+    NonEmptyVector.from(located.collect { case (file, Left(_)) => AgentTree.Refused.Unconfined(file.path) }) match
+      case Some(unconfined) => Left(unconfined)
+      case None             =>
+        val files = located.collect { case (file, Right(key)) => key -> file }
+        val changed = files.filterNot((key, file) => root.read(key).exists(_.text == file.text.written))
+        val writes =
+          changed.map((key, file) => root.write(key, Content.utf8(file.text.written)).left.map(_ => file.path))
+        NonEmptyVector.from(writes.collect { case Left(path) => AgentTree.Refused.Unwritable(path) }) match
+          case Some(unwritable) => Left(unwritable)
+          case None             =>
+            val produced = files.map(_._1).toSet
+            val gone = owned.flatMap(directory => walked(root, directory)).filterNot(produced.contains)
+            val removals = gone.map(key => root.delete(key))
+            NonEmptyVector.from(removals.collect { case Left(problems) => problems.toVector }.flatten) match
+              case Some(problems) => Left(problems)
+              case None           =>
+                Right(
+                  AgentTree.Written(
+                    tree.definitions,
+                    tree.runtimes,
+                    files = AgentTree.Count.of(tree.files.size),
+                    written = AgentTree.Count.of(changed.size),
+                    removed = AgentTree.Count.of(gone.size)
+                  )
+                )
+
+  private def walked(root: Files^, directory: Key): Vector[Key] =
+    root
+      .list(directory)
+      .toOption
+      .toVector
+      .flatten
+      .flatMap(child => if root.plain(child) then Vector(child) else walked(root, child))
+
   private def manifestKey: Key = Key("manifest.json")
 
   private def listed(root: Files^): Vector[String] =

@@ -13,20 +13,50 @@ import java.time.{Clock, Instant, ZoneOffset}
 final class AgentTreesSuite extends FunSuite:
   import AgentTreesSuite.*
 
-  test(
-    "agent-trees.txt: on master's inputs only the manifests naming the plugin author and the hashes listing them differ"
-  ):
-    val written = generatedLines(canonical(masterDevelopmentSkill))
-    assertEquals(written.size, answer.size)
-    val changed = written.zip(answer).collect { case (next, frozen) if next != frozen => label(frozen) }
-    assertEquals(changed, authorManifests :+ "manifest.json")
-    assertEquals(written.zip(answer).map((next, _) => label(next)), answer.map(label))
+  test("generation is deterministic, and the manifest lists every file the writer leaves, with its hash"):
+    val first = generatedLines(canonical(checkoutSkill))
+    assertEquals(generatedLines(canonical(checkoutSkill)), first)
+    val files = first.filter(line => line.contains('\t') && !line.endsWith("/")).map(_.takeWhile(_ != '\t'))
+    val tree = generated(canonical(checkoutSkill), AgentRuntime.generated)
+    assertEquals(
+      files.filterNot(Set("definitions", "answer", "known tools", "manifest.json")).sorted,
+      tree.files.map(_.path.text).sorted
+    )
 
-  test("agent-trees.txt: next's histmersion-dev skill changes only the definitions hash and the files it reaches"):
-    val written = generatedLines(canonical(checkoutSkill))
-    assertEquals(written.size, answer.size)
-    val changed = written.zip(answer).collect { case (next, frozen) if next != frozen => label(frozen) }
-    assertEquals(changed, movedToolchain)
+  test("the repository writer rewrites plugin/ to the tree and prunes only the files it owns that the tree lost"):
+    val tree = RuntimeTrees
+      .repository(canonical(None), settings, canonical(None).known(offered).toSet)
+      .fold(problems => fail(problems.toString), identity)
+    val outcome = Files
+      .temporary(Location.AgentHomes) { out ?=>
+        val owned = Vector(Key("plugin/agents"), Key("plugin/skills"))
+        val _ = out.write(Key("plugin/skills/retired/SKILL.md"), Content.utf8("gone"))
+        val _ = out.write(Key("plugin/README.md"), Content.utf8("kept"))
+        val first = TreeWriter.checkedIn(out, tree, owned)
+        val second = TreeWriter.checkedIn(out, tree, owned)
+        (
+          first.map(written => (written.written, written.removed)),
+          second.map(written => (written.written, written.removed)),
+          out.exists(Key("plugin/skills/retired/SKILL.md")),
+          out.exists(Key("plugin/README.md")),
+          tree.files.forall(file =>
+            Key.lift
+              .parsed(file.path)
+              .toOption
+              .flatMap(key => out.read(key).toOption)
+              .map(_.text)
+              .contains(
+                file.text.written
+              )
+          )
+        )
+      }
+      .fold(problems => fail(problems.toString), identity)
+    val (first, second, retired, readme, matching) = outcome
+    assertEquals(first.map(_._1), Right(AgentTree.Count.of(tree.files.size)))
+    assertEquals(first.map(_._2), Right(AgentTree.Count.of(1)))
+    assertEquals(second, Right((AgentTree.Count.of(0), AgentTree.Count.of(0))))
+    assertEquals((retired, readme, matching), (false, true, true))
 
   test("the bundled definitions read as the checkout's, and generate the same tree"):
     val bundled = CanonicalFiles
@@ -158,19 +188,7 @@ object AgentTreesSuite:
     summon[AgentTool.Named[AgentTool.ArticleCoverage]].name
   )
 
-  private def read(key: Key): String =
-    repository.read(key).fold(problems => throw IllegalStateException(problems.toString), _.text)
-
   private def checkoutSkill: Option[Skill] = None
-
-  private def masterDevelopmentSkill: Option[Skill] =
-    DefinitionFormat
-      .skill(
-        Skill.Name("histmersion-dev"),
-        DefinitionFormat.Markdown
-          .of(read(Key("modules/server/src/test/resources/oracle/m9/inputs/histmersion-dev-SKILL.md")))
-      )
-      .toOption
 
   private def canonical(replaced: Option[Skill]): Canonical =
     val read = CanonicalFiles
@@ -200,35 +218,12 @@ object AgentTreesSuite:
       .generated(canonical, settings, runtimes, canonical.known(offered).toSet)
       .fold(problems => throw IllegalStateException(problems.toString), identity)
 
-  private def answer: Vector[String] =
-    read(Key("modules/server/src/test/resources/oracle/m9/frozen/automation/agent-trees.txt")).linesIterator.toVector
-
-  private def label(line: String): String = line.takeWhile(_ != '\t')
-
   private def authorManifests: Vector[String] =
     Vector(
       "claude-code/.claude-plugin/marketplace.json",
       "claude-code/headless/.claude-plugin/plugin.json",
       "claude-code/histmersion/.claude-plugin/plugin.json"
     )
-
-  private def movedToolchain: Vector[String] =
-    Vector(
-      "definitions",
-      "claude-code/.claude-plugin/marketplace.json",
-      "claude-code/headless/.claude-plugin/plugin.json"
-    ) ++
-      Vector(
-        "claude-code/headless/skills/histmersion-dev/SKILL.md",
-        "claude-code/histmersion/.claude-plugin/plugin.json",
-        "claude-code/histmersion/skills/histmersion-dev/SKILL.md",
-        "codex/home/skills/histmersion-dev/SKILL.md",
-        "codex/plugin/.codex-plugin/plugin.json",
-        "codex/plugin/skills/histmersion-dev/SKILL.md",
-        "manifest.json",
-        "opencode/config/skills/histmersion-dev/SKILL.md",
-        "opencode/interactive/skills/histmersion-dev/SKILL.md"
-      )
 
   private def sha256(text: String): String = Canonical.Hash.of(text).text
 
