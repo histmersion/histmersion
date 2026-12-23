@@ -12,7 +12,7 @@ import domain.kernel.problem.Problems
 import domain.library.{Citekey, LibraryControllers}
 import domain.library.acquisition.Acquiring
 import domain.library.collections.Collection.Audit
-import domain.library.ingest.Upload
+import domain.library.ingest.{Ingest, Upload}
 import domain.library.sources.{Patch, Source, SourceService}
 import kernel.Newtype
 import kernel.boundary.text.Show.shown
@@ -140,7 +140,8 @@ final class CollectionsControllers(collections: Collections, sources: SourceServ
           Collection.Id.lift.carried(asked.id),
           citekey,
           asked.format.map(Upload.Extension.lift.carried(_)),
-          if asked.convert.contains(Wire.Flag(literal = false)) then Collection.Mode.Preview else Collection.Mode.Apply
+          if asked.convert.contains(Wire.Flag(literal = false)) then Collection.Mode.Preview else Collection.Mode.Apply,
+          asked.acquireItem.map(Ingest.Item.lift.carried(_))
         ),
         creator
       )
@@ -169,7 +170,10 @@ final class CollectionsControllers(collections: Collections, sources: SourceServ
   def push(name: Wire.Name, asked: Wire.Push)(using
       Granted.LibraryWrite
   )(using creator: Creator): Either[Problems, Wire.Pushed] =
-    parsed(asked.citekey)
+    asked.file
+      .map(_ => NonEmptyVector.one(Collection.Problem.HostFile(Collection.Name.lift.carried(name))))
+      .toLeft(())
+      .flatMap(_ => parsed(asked.citekey))
       .flatMap(key =>
         collections.push(
           Collection.Name.lift.carried(name),

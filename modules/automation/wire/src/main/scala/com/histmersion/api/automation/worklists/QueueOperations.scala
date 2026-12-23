@@ -115,7 +115,8 @@ object QueueOperations extends Catalogue[QueueOperations], Rendered[QueueOperati
   private def fileSurfaces: Surfaces = Surfaces.Only(
     NonEmptyVector.one(Surface.Rest),
     Rationale(
-      "the CLI reaches the queue files through export's meta folder, a whole directory as on master; " +
+      "the CLI reaches the queue files as a whole directory, as on master: export writes the meta folder and " +
+        "queue import <dir> reads it back; " +
         "master exposes no MCP tool"
     )
   )

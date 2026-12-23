@@ -730,6 +730,7 @@ final class Composition(
       registry.commands[LibraryOperations](
         SourceFiles(Projection.Note.Size.lift.carried(assetLimit))
       ) ++
+      registry.commands[IngestOperations](IngestOperations) ++
       registry.commands[SearchOperations](SearchOperations) ++
       registry.commands[QueryOperations](QueryOperations) ++
       registry.commands[PictureOperations](PictureOperations) ++

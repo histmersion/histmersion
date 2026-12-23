@@ -4,6 +4,7 @@ package api.library.collections
 import api.kernel.problem.Problem
 import api.kernel.time.Year
 import api.library.Citekey
+import api.library.ingest.Ingest
 import api.library.sources.Source
 import kernel.Newtype
 import kernel.boundary.json.NewtypeJson.given
@@ -67,8 +68,13 @@ object Collection:
   ) derives KindlingsJsonValueCodec,
         KindlingsSchema
   final case class Search(entries: Vector[Entry], total: Count) derives KindlingsJsonValueCodec, KindlingsSchema
-  final case class Import(id: Id, citekey: Option[Citekey], format: Option[Text], convert: Option[Flag])
-      derives KindlingsJsonValueCodec,
+  final case class Import(
+      id: Id,
+      citekey: Option[Citekey],
+      format: Option[Text],
+      convert: Option[Flag],
+      acquireItem: Option[Ingest.Item]
+  ) derives KindlingsJsonValueCodec,
         KindlingsSchema
   final case class Imported(
       citekey: Citekey,
@@ -81,7 +87,9 @@ object Collection:
         KindlingsSchema
   final case class Link(citekey: Citekey, id: Id) derives KindlingsJsonValueCodec, KindlingsSchema
   final case class Linked(citekey: Citekey, id: Id, title: Text) derives KindlingsJsonValueCodec, KindlingsSchema
-  final case class Push(citekey: Citekey, replace: Option[Flag]) derives KindlingsJsonValueCodec, KindlingsSchema
+  final case class Push(citekey: Citekey, replace: Option[Flag], file: Option[Text])
+      derives KindlingsJsonValueCodec,
+        KindlingsSchema
   final case class Pushed(citekey: Citekey, id: Id, title: Text, replaced: Option[Text])
       derives KindlingsJsonValueCodec,
         KindlingsSchema

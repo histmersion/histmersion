@@ -7,6 +7,7 @@ import domain.kernel.grant.Granted
 import domain.kernel.problem.Problems
 import domain.kernel.problem.{Outcome, Problem as KernelProblem}
 import domain.library.Citekey
+import domain.library.sources.Patch
 import domain.library.sources.Source
 import domain.library.sources.SourceService
 import kernel.Newtype
@@ -24,7 +25,8 @@ final case class Ingest(
     citekey: Citekey,
     force: Ingest.Force,
     acquireItem: Option[Ingest.Item],
-    quality: Converter.Quality = Converter.Quality.Fast
+    quality: Converter.Quality = Converter.Quality.Fast,
+    metadata: Option[Patch.Metadata] = None
 )
 
 object Ingest:

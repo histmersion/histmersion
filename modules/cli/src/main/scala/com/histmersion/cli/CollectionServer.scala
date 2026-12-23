@@ -29,7 +29,11 @@ package cli {
     def records: Either[CollectionServer.Failure, Vector[Collection.Export]]
     def receive(asked: Collection.Receive): Either[CollectionServer.Failure, Collection.Imported]
     def audit(snapshot: Collection.Snapshot): Either[CollectionServer.Failure, Collection.Audit]
-    def upload(citekey: Citekey, file: SourceFetcher.File): Either[CollectionServer.Failure, Ingest.Accepted]
+    def upload(
+        citekey: Citekey,
+        file: SourceFetcher.File,
+        item: Option[Ingest.Item]
+    ): Either[CollectionServer.Failure, Ingest.Accepted]
 
   object CollectionServer:
     final case class Failure(exit: Exit, sentence: String)
@@ -58,17 +62,20 @@ package cli {
           )
         )
 
-      def upload(citekey: Citekey, file: SourceFetcher.File): Either[Failure, Ingest.Accepted] =
+      def upload(
+          citekey: Citekey,
+          file: SourceFetcher.File,
+          item: Option[Ingest.Item]
+      ): Either[Failure, Ingest.Accepted] =
         server.flatMap { base =>
           val bytes = ByteArrayOutputStream()
           file.bytes.plain.foreach(byte => bytes.write(byte.toInt))
+          val url = base
+            .addPath("api", "ingest")
+            .addParam("citekey", citekey.spelled)
+            .addParam("filename", s"paper.${file.extension.plain}")
           val prepared = basicRequest
-            .post(
-              base
-                .addPath("api", "ingest")
-                .addParam("citekey", citekey.spelled)
-                .addParam("filename", s"paper.${file.extension.plain}")
-            )
+            .post(item.fold(url)(value => url.addParam("acquireItem", value.shown)))
             .contentType("application/octet-stream")
             .followRedirects(false)
             .body(bytes.toByteArray)

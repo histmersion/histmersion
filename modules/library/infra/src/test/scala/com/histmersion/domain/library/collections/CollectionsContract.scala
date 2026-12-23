@@ -7,6 +7,7 @@ import domain.kernel.principal.Principal
 import domain.kernel.problem.{Outcome, Problems}
 import domain.library.Citekey
 import domain.library.acquisition.Acquiring
+import domain.library.ingest.Ingest
 import domain.library.sources.{Patch, Source, SourceService}
 
 import hearth.kindlings.optics.syntax.*
@@ -127,6 +128,42 @@ abstract class CollectionsContract extends FunSuite:
       val job = found.job.getOrElse(fail("no queued job"))
       assertEquals(found.problems, Vector.empty)
       assertEquals(world.queue.pending(job.id).map(_.asked.citekey), Some(Citekey("zq_import")))
+      assertEquals(world.queue.pending(job.id).map(_.asked.acquireItem), Some(None))
+    }
+
+  test("pushing a source that names no author is refused with its own problem, before Calibre is asked"):
+    withSources { sources =>
+      given Granted.LibraryWrite = writer
+      val world = Scenario(sources)
+      val key = Citekey("zq_anonymous")
+      val _ = put(sources, key)
+      val refused = world.collections.push(Collection.Name.calibre, key, Collections.Push.Add, creator)
+      assertEquals(
+        refused.left.map(_.toVector.map(_.toString)),
+        Left(Vector(Collection.Problem.NoAuthors(key).toString))
+      )
+      assertEquals(refused.left.map(_.head.outcome), Left(Outcome.Usage))
+    }
+
+  test("an import naming an acquisition item hands it to the ingest, whose item check refuses an unknown one"):
+    withSources { sources =>
+      given Granted.LibraryWrite = writer
+      val world = Scenario(sources)
+      val found = value(
+        world.collections.importItem(
+          Collection.Name.calibre,
+          Collection.Import(
+            Collection.Id("1"),
+            Some(Citekey("zq_acquired")),
+            None,
+            Collection.Mode.Apply,
+            Some(Ingest.Item(7))
+          ),
+          creator
+        )
+      )
+      assertEquals(found.job, None)
+      assertEquals(found.problems.map(_.toString), Vector(Ingest.Problem.MissingItem(Ingest.Item(7)).toString))
     }
 
   test("linking removes a gap and unlinked search excludes the canonical numeric id"):
@@ -151,6 +188,13 @@ abstract class CollectionsContract extends FunSuite:
       val _ = put(sources, stored)
       val _ = put(sources, Citekey("zq_metadata"))
       val _ = value(world.save(stored))
+      val _ = value(
+        sources.patch(
+          stored,
+          Patch.empty.modify(_.metadata.authors).setTo(Some(Vector(Source.Author("Ada Writer")))),
+          creator
+        )
+      )
       val preview = value(world.collections.sync(Collection.Name.calibre, None, Collection.Mode.Preview, creator))
       assertEquals(preview.pushes, Vector.empty)
       assertEquals(world.provider.written, Vector.empty)

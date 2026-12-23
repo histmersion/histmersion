@@ -3,11 +3,12 @@ package domain.library.ingest
 
 import api.library.Citekey as WireCitekey
 import api.library.ingest.Ingest as WireIngest
+import api.library.sources.Source as WireSource
 import domain.kernel.creator.Creator
 import domain.kernel.grant.Granted
 import domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
-import domain.library.{Citekey, LibraryControllers}
-import domain.library.sources.SourceService
+import domain.library.{Citekey, LibraryControllers, WritingControllers}
+import domain.library.sources.{Patch, SourceService}
 import kernel.Newtype
 import kernel.boundary.text.Show.shown
 import util.nonempty.NonEmptyVector
@@ -38,13 +39,15 @@ final class Controllers(sources: SourceService, originals: Originals, queue: Ing
         case (None, None)       => Left(NonEmptyVector.one(Problem.Missing(Problem.Field.File)))
         case (Some(_), Some(_)) => Left(NonEmptyVector.one(Problem.Ambiguous))
       named = asked.filename.fold(document)(name => Upload(Upload.Name.lift.carried(name), document.bytes))
+      described <- metadata(WireIngest.Described.of(asked))
       job <- queue.enqueue(
         asked = Ingest(
           citekey = key,
           force =
             if asked.force.contains(WireIngest.Force(literal = true)) then Ingest.Force.Replace else Ingest.Force.Safe,
           acquireItem = asked.acquireItem.map(Ingest.Item.lift.carried(_)),
-          quality = converted(asked.quality)
+          quality = converted(asked.quality),
+          metadata = described
         ),
         upload = named,
         creator = creator
@@ -63,10 +66,12 @@ final class Controllers(sources: SourceService, originals: Originals, queue: Ing
       force: Option[WireIngest.Force],
       acquireItem: Option[WireIngest.Item],
       parts: Vector[WireIngest.Part],
+      described: WireIngest.Described,
       creator: Creator
   )(using Granted.LibraryWrite): Either[Problems, WireIngest.Accepted] =
     for
       _ <- repeated(parts)
+      metadata <- metadata(described)
       named <- citekey
         .orElse(value(parts, "citekey").map(WireCitekey.lift.carried(_)))
         .toRight(NonEmptyVector.one(Problem.Missing(Problem.Field.Citekey)))
@@ -99,7 +104,8 @@ final class Controllers(sources: SourceService, originals: Originals, queue: Ing
           citekey = key,
           force = if forced == WireIngest.Force(literal = true) then Ingest.Force.Replace else Ingest.Force.Safe,
           acquireItem = item.map(Ingest.Item.lift.carried(_)),
-          quality = converted(Some(slow))
+          quality = converted(Some(slow)),
+          metadata = metadata
         ),
         upload = Upload(Upload.Name.lift.carried(name), Upload.Bytes.lift.carried(file.bytes)),
         creator = creator
@@ -163,6 +169,43 @@ object Controllers:
   object Problem:
     enum Field derives CanEqual:
       case Citekey, File, Quality, Force, AcquireItem, Base64
+
+  private def metadata(described: WireIngest.Described): Either[Problems, Option[Patch.Metadata]] =
+    if described.title.isEmpty && described.authors.isEmpty && described.year.isEmpty && described.doi.isEmpty &&
+      described.provenance.isEmpty
+    then Right(None)
+    else
+      WritingControllers
+        .domain(
+          WireSource.Patch(
+            metadata = Some(
+              WireSource.Patch.Metadata(
+                title = described.title.map(Some(_)),
+                authors = Option.when(described.authors.nonEmpty)(Some(described.authors)),
+                year = described.year.map(Some(_)),
+                venue = None,
+                doi = described.doi.map(Some(_)),
+                status = None,
+                provenance = described.provenance.map(Some(_)),
+                calibreId = None,
+                clear = None
+              )
+            ),
+            summary = None,
+            body = None,
+            notes = None,
+            topics = None,
+            regions = None,
+            period = None,
+            tags = None,
+            findings = None,
+            edges = None,
+            ifUpdatedAt = None,
+            createdBy = None,
+            via = None
+          )
+        )
+        .map(patch => Some(patch.metadata))
 
   private def converted(quality: Option[WireIngest.Quality]): Converter.Quality =
     if quality.contains(WireIngest.Quality(literal = true)) then Converter.Quality.High else Converter.Quality.Fast

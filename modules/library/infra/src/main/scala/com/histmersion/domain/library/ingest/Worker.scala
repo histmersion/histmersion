@@ -6,7 +6,7 @@ import domain.kernel.entity.Id
 import domain.kernel.grant.Granted
 import domain.kernel.problem.{Outcome, Problem, Problems}
 import domain.library.Citekey
-import domain.library.sources.SourceService
+import domain.library.sources.{Patch, SourceService}
 import kernel.Newtype
 import kernel.boundary.faults.Faults
 import util.database.Writes
@@ -15,6 +15,7 @@ import util.jobs.verified.Stage
 import util.nonempty.NonEmptyVector
 import util.runtime.Serial
 
+import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
 
 import java.util.concurrent.LinkedBlockingQueue
@@ -130,6 +131,9 @@ final class Worker(
         case None if document.figures.isEmpty =>
           sources.converted(work.asked.citekey, document.body, work.original.sha256, work.creator).map(_ => ())
         case None => Left(NonEmptyVector.one(ConversionService.Problem.Unconfigured))
+      _ <- work.asked.metadata.fold[Either[Problems, Unit]](Right(()))(metadata =>
+        sources.patch(work.asked.citekey, Patch.empty.modify(_.metadata).setTo(metadata), work.creator).map(_ => ())
+      )
       _ <- completion.stored(work.asked.citekey, work.asked.acquireItem, job)
       notes =
         try pictures.stored(work.asked.citekey, work.creator)

@@ -643,9 +643,9 @@ Regenerate it with `bash tools/gen-reference-docs.sh`; `--check` rejects stale p
 | <code>collection&#95;info</code> | <code>GET</code> | <code>/api/collections/{name}</code> | <code>library.read</code> | one source collection and its capabilities |
 | <code>collection&#95;audit</code> | <code>GET</code> | <code>/api/collections/{name}/audit</code> | <code>library.read</code> | audit linked Calibre records against collection metadata |
 | <code>collection&#95;gaps</code> | <code>GET</code> | <code>/api/collections/{name}/gaps</code> | <code>library.read</code> | sources with originals that are not linked to Calibre |
-| <code>collection&#95;import</code> | <code>POST</code> | <code>/api/collections/{name}/import</code> | <code>library.write</code> | import collection metadata and optionally queue its original for OCR |
+| <code>collection&#95;import</code> | <code>POST</code> | <code>/api/collections/{name}/import</code> | <code>library.write</code> | import collection metadata and optionally queue its original for OCR, closing acquireItem when it is stored |
 | <code>collection&#95;link</code> | <code>POST</code> | <code>/api/collections/{name}/link</code> | <code>library.write</code> | link a source to an existing Calibre entry |
-| <code>collection&#95;push</code> | <code>POST</code> | <code>/api/collections/{name}/push</code> | <code>library.write</code> | push a source's stored original and metadata to Calibre |
+| <code>collection&#95;push</code> | <code>POST</code> | <code>/api/collections/{name}/push</code> | <code>library.write</code> | push a source's stored original and metadata to Calibre; the CLI's own collection pushes a local file instead |
 | <code>collection&#95;search</code> | <code>GET</code> | <code>/api/collections/{name}/search</code> | <code>library.read</code> | search a collection, optionally excluding linked entries |
 | <code>collection&#95;set</code> | <code>POST</code> | <code>/api/collections/{name}/set</code> | <code>library.write</code> | set explicit Calibre metadata fields |
 | <code>collection&#95;sync</code> | <code>POST</code> | <code>/api/collections/{name}/sync</code> | <code>library.write</code> | preview or push unlinked stored originals to Calibre |
@@ -690,7 +690,7 @@ Regenerate it with `bash tools/gen-reference-docs.sh`; `--check` rejects stale p
 | <code>goal&#95;view</code> | <code>GET</code> | <code>/api/goals/{slug}/view</code> | <code>research.read</code> | one research goal with its sub-goals, its links (sources, articles, queries, queue items) with what each names, its run cap and its approved plan |
 | <code>graph</code> | <code>GET</code> | <code>/api/graph/{citekey}</code> | <code>library.read</code> | the sources around one, as nodes and links, to a depth |
 | <code>health</code> | <code>GET</code> | <code>/api/health</code> | <code>instance.read</code> | whether the server and its database answer, and the schema version |
-| <code>ingest&#95;upload</code> | <code>POST</code> | <code>/api/ingest</code> | <code>library.write</code> | store an original and queue its OCR |
+| <code>ingest&#95;upload</code> | <code>POST</code> | <code>/api/ingest</code> | <code>library.write</code> | store a local PDF or EPUB as a source's original and queue its OCR; title, author, year, doi and provenance describe the source it becomes |
 | <code>ingest</code> | <code>POST</code> | <code>/api/ingest/local</code> | <code>library.write</code> | queue the OCR of a document the server reads from its corpus folder, or of one sent in the call as base64 |
 | <code>init</code> | <code>POST</code> | <code>/api/init</code> | <code>catalogue.write</code> | import the bundled gazetteer and period presets, optionally also fetching the network sources |
 | <code>bundle&#95;instance</code> | <code>GET</code> | <code>/api/instance</code> | <code>settings.read</code> | read the instance identity and label |
@@ -810,7 +810,7 @@ Regenerate it with `bash tools/gen-reference-docs.sh`; `--check` rejects stale p
 | <code>get&#95;original</code> | <code>GET</code> | <code>/api/sources/{citekey}/original</code> | <code>library.read</code> | download a source's stored original |
 | <code>passages</code> | <code>GET</code> | <code>/api/sources/{citekey}/passages</code> | <code>library.read</code> | find text inside one source's body: the passages around each match |
 | <code>rename&#95;source</code> | <code>POST</code> | <code>/api/sources/{citekey}/rename</code> | <code>library.write</code> | give a source a new citekey; the old one stays its alias |
-| <code>reocr&#95;source</code> | <code>POST</code> | <code>/api/sources/{citekey}/reocr</code> | <code>library.write</code> | queue OCR of a stored original |
+| <code>reocr&#95;source</code> | <code>POST</code> | <code>/api/sources/{citekey}/reocr</code> | <code>library.write</code> | queue OCR of a stored original; quality runs the slow, accurate OCR |
 | <code>get&#95;source</code> | <code>GET</code> | <code>/api/sources/{citekey}/view</code> | <code>library.read</code> | one source as Markdown: its record, one section, or a slice of its body |
 | <code>map&#95;tile</code> | <code>GET</code> | <code>/api/tiles/{layer}/{z}/{x}/{y}</code> | <code>catalogue.read</code> | a vector tile of catalogue sites or events |
 | <code>mark&#95;seen</code> | <code>POST</code> | <code>/api/ui/seen/{board}</code> | <code>personal.write</code> | mark a board's window read at a time, now if none; a mark only moves forward |

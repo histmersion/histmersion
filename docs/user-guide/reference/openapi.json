@@ -7585,6 +7585,10 @@
       },
       "Import2": {
         "properties": {
+          "acquireItem": {
+            "format": "int32",
+            "type": "integer"
+          },
           "citekey": {
             "type": "string"
           },
@@ -9205,10 +9209,19 @@
             "format": "int32",
             "type": "integer"
           },
+          "authors": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "base64": {
             "type": "string"
           },
           "citekey": {
+            "type": "string"
+          },
+          "doi": {
             "type": "string"
           },
           "filename": {
@@ -9220,8 +9233,18 @@
           "path": {
             "type": "string"
           },
+          "provenance": {
+            "type": "string"
+          },
           "quality": {
             "type": "boolean"
+          },
+          "title": {
+            "type": "string"
+          },
+          "year": {
+            "format": "int64",
+            "type": "integer"
           }
         },
         "required": [
@@ -13392,6 +13415,9 @@
       "Push": {
         "properties": {
           "citekey": {
+            "type": "string"
+          },
+          "file": {
             "type": "string"
           },
           "replace": {
@@ -26838,6 +26864,50 @@
               "format": "int32",
               "type": "integer"
             }
+          },
+          {
+            "in": "query",
+            "name": "title",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "author",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "year",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "doi",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "provenance",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -26877,7 +26947,7 @@
                 }
               }
             },
-            "description": "Invalid value for: query parameter quality, Invalid value for: query parameter force, Invalid value for: query parameter acquireItem, Invalid value"
+            "description": "Invalid value for: query parameter quality, Invalid value for: query parameter force, Invalid value for: query parameter acquireItem, Invalid value, Invalid value for: query parameter year"
           },
           "default": {
             "content": {

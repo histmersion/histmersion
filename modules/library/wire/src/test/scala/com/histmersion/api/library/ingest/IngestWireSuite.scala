@@ -1,4 +1,7 @@
-package com.histmersion.api.library.ingest
+package com.histmersion
+package api.library.ingest
+
+import api.kernel.operation.Command
 
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString}
 import munit.FunSuite
@@ -8,6 +11,12 @@ import sttp.tapir.DecodeResult
 import scala.util.Try
 
 final class IngestWireSuite extends FunSuite:
+  test("the upload, offered as a form or as bytes, is a CLI command that sends its file as bytes"):
+    val command = IngestOperations.command(IngestOperations.Upload)
+    assertEquals(command.body, Command.Body.Binary)
+    assert(command.parameters.exists(_.name == Command.Parameter.Name("author")))
+    assertEquals(IngestOperations.command(IngestOperations.Reocr).body, Command.Body.Empty)
+
   test("an accepted upload retains its job, citekey, queued state and hash through JSON"):
     val json =
       """{"jobId":"019b7ca9-8c88-7c4d-9a63-379bbebeca03","citekey":"zqa_upload","status":"queued","sha256":"ba3491d4b4046fe30b2af74c6b29e8ba62e88d22f6a8304104ec4c0ab53ffd87"}"""

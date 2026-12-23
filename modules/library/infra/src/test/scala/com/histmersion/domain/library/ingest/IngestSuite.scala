@@ -9,7 +9,16 @@ import domain.kernel.problem.{Problem, Problems}
 import domain.library.{Citekey, LibraryState}
 import domain.library.ingest.PostgresQueueItemRepository
 import domain.library.ingest.QueueItemService
-import domain.library.sources.{Body, Deletion, PostgresSourceRepository, Samples, Source, SourceSeed, SourceService}
+import domain.library.sources.{
+  Body,
+  Deletion,
+  Patch,
+  PostgresSourceRepository,
+  Samples,
+  Source,
+  SourceSeed,
+  SourceService
+}
 import domain.library.stored.StoredIngest
 import kernel.Newtype
 import util.database.SharedState
@@ -163,6 +172,35 @@ final class IngestSuite extends FunSuite:
         assertEquals(worker.pending(third.id).map(_.asked.quality), Some(Converter.Quality.High))
         val _ = worker.process(third.id)(using writer).getOrElse(fail("no completed slow upload"))
         assertEquals(qualities.get(), Vector(Converter.Quality.Fast, Converter.Quality.High, Converter.Quality.High))
+      }
+
+    test(
+      s"an upload that describes its source gives the converted source that title and those authors; postgres=$postgres"
+    ):
+      withServices(postgres, Vector.empty) { (sources, jobs, items, originals, _, _) =>
+        val converter = new Converter:
+          def convert(original: Originals.Download, quality: Converter.Quality): Either[Problems, Converter.Document] =
+            Right(Converter.Document(Body.Text("# Walls\n\nA scan."), Converter.Pages(1), Converter.Images(0)))
+        val worker = Worker(
+          Ingest.Queue(sources, originals, jobs, items, Upload.Size(100L), details = StoredIngest),
+          sources,
+          originals,
+          jobs,
+          converter
+        )
+        val described = Patch.Metadata.unchanged
+          .modify(_.title)
+          .setTo(Some(Source.Title("A walled city")))
+          .modify(_.authors)
+          .setTo(Some(Vector(Source.Author("Ada Writer"), Source.Author("Bo Reader"))))
+        val job = worker
+          .enqueue(Ingest(key, Ingest.Force.Safe, None, metadata = Some(described)), upload, creator)(using writer)
+          .getOrElse(fail("no upload"))
+        val _ = worker.process(job.id)(using writer).getOrElse(fail("no completed job"))
+        val stored = sources.get(key).getOrElse(fail("no source"))
+        assertEquals(stored.title, Source.Title("A walled city"))
+        assertEquals(stored.authors, Vector(Source.Author("Ada Writer"), Source.Author("Bo Reader")))
+        assertEquals(stored.sha256, Some(sha))
       }
 
     test(s"a failed converter leaves the source untouched and records a failed job; postgres=$postgres"):

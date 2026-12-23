@@ -5,7 +5,7 @@ import domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
 import domain.kernel.time.Year
 import domain.library.Citekey
 import domain.library.acquisition.Work
-import domain.library.ingest.Upload
+import domain.library.ingest.{Ingest, Upload}
 import domain.library.sources.Source
 import kernel.Newtype
 
@@ -141,7 +141,13 @@ object Collection:
   final case class Updated(id: Id, changes: Either[Problems, Vector[Change]])
   final case class Field(name: Text, value: Text)
   final case class Search(entries: Vector[Item], total: Size)
-  final case class Import(id: Id, citekey: Option[Citekey], format: Option[Upload.Extension], convert: Mode)
+  final case class Import(
+      id: Id,
+      citekey: Option[Citekey],
+      format: Option[Upload.Extension],
+      convert: Mode,
+      acquireItem: Option[Ingest.Item] = None
+  )
 
   final case class Audit(checked: Collection.Size, findings: Vector[Audit.Finding])
 
@@ -237,10 +243,13 @@ object Collection:
     case Collision(citekey: Citekey, id: Id)
     case LendingOnly(id: Id)
     case NoCitekey(id: Id)
+    case HostFile(name: Name)
+    case NoAuthors(citekey: Citekey)
 
     def outcome: Outcome = this match
       case Unregistered(_) | Missing(_, _) => Outcome.NotFound
-      case Unlinked(_) | Linking(_) | QueryRequired | LimitPositive | MetadataRequired(_) | NoCitekey(_) =>
+      case Unlinked(_) | Linking(_) | QueryRequired | LimitPositive | MetadataRequired(_) | NoCitekey(_) | HostFile(_) |
+          NoAuthors(_) =>
         Outcome.Usage
       case Collision(_, _) => Outcome.Conflict
       case LendingOnly(_)  => Outcome.Refused

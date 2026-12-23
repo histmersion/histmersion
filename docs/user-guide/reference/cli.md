@@ -200,17 +200,28 @@ source note under `sources/<citekey>.md` and every article note under `<kind>/<s
 rendered by the same renderer as `export_source` and `article export`. A full export removes the
 notes of known old citekeys from `sources/` and nothing else; `--only <record>` (repeatable) writes
 just the named records and removes nothing. The work lists go to `meta/ACQUIRE.md`, `meta/TASKS.md`
-and `meta/LOG.md`, as `GET /api/queue/{list}/export` renders them; `--meta-dir <directory>` writes them there instead
-and `--no-meta` leaves them out. `histmersion mirror note <name> <record>` prints one
-mirror note. Both require settings-read permission.
+and `meta/LOG.md`, as `GET /api/queue/{list}/export` renders them, and the research goals to `meta/GOALS.md`;
+`--meta-dir <directory>` writes them there instead and `--no-meta` leaves them out. `histmersion mirror note
+<name> <record>` prints one mirror note. Both require settings-read permission. `histmersion queue import <dir>`
+reads `ACQUIRE.md`, `TASKS.md` and `LOG.md` back from `<dir>` (or its `meta/` folder), each replacing its list
+through `POST /api/queue/{list}/import`; `GOALS.md` is an export only.
+
+`histmersion ingest file <path> --citekey <key>` uploads a PDF or EPUB of this machine and queues its OCR, then
+follows the job (`--no-wait` returns at once); `--quality` runs the slow, accurate OCR, and `--title`, `--author`
+(repeatable), `--year`, `--doi` and `--provenance` describe the source it becomes. `histmersion reocr <citekey>
+[--quality]` OCRs a stored original again. `histmersion query "<sql>"` takes the statement as a plain argument,
+or `--file <path>` reads it from a file. `histmersion calibre gaps --quiet` prints one line and exits 1 while
+sources with a stored original are not in Calibre, and nothing (exit 0) when none are; `library <name> push
+--file <path>` pushes a local file instead of the stored original, and `library import <name> --acquire-item
+<id>` closes that acquisition item when the imported original is stored.
 
 On the `next` server, `histmersion seed <dir>` imports a folder of notes. When `<dir>` is a folder on
 this machine, the CLI reads it like `histmersion import`: the source notes of `<dir>/sources` (or of
 `<dir>` itself), with their bodies and figures, then `edges resolve`, then the article notes of the
 folder around the sources. Otherwise the server seeds `<dir>` inside its corpus folder
 (`histmersion.corpus.dir`, `HISTMERSION_CORPUS_DIR`); with no `<dir>`, the whole corpus folder. A note
-older than its stored source is skipped unless `--force`. `GOALS.md`, `queue export`/`queue import
-<dir>` and the per-kind directory options of master's `export` are not yet available.
+older than its stored source is skipped unless `--force`. The per-kind directory options of master's
+`export` are not yet available.
 
 On the `next` server, `histmersion events` lists events. Use `--text siege` for
 event labels and descriptions, `--title <text>` for labels, and `--tag` or `--place`
@@ -356,6 +367,7 @@ The generator runs on the JVM and needs no running server or native binary.
 | <code>histmersion histogram &#91;--by &lt;value&gt;&#93; &#91;--unit &lt;value&gt;&#93; &#91;--q &lt;value&gt;&#93; &#91;--tag &lt;value&gt;&#93; &#91;--author &lt;value&gt;&#93; &#91;--place &lt;value&gt;&#93; &#91;--topic &lt;value&gt;&#93; &#91;--status &lt;value&gt;&#93; &#91;--yearFrom &lt;value&gt;&#93; &#91;--yearTo &lt;value&gt;&#93; &#91;--from &lt;value&gt;&#93; &#91;--to &lt;value&gt;&#93; &#91;--minLon &lt;value&gt;&#93; &#91;--minLat &lt;value&gt;&#93; &#91;--maxLon &lt;value&gt;&#93; &#91;--maxLat &lt;value&gt;&#93; &#91;--sort &lt;value&gt;&#93; &#91;--limit &lt;value&gt;&#93; &#91;--offset &lt;value&gt;&#93; &#91;--title &lt;value&gt;&#93; &#91;--depth &lt;value&gt;&#93; &#91;--asOf &lt;value&gt;&#93; &#91;--samples &lt;value&gt;&#93; &#91;--size &lt;value&gt;&#93;</code> | <code>library.read</code> | how many of the filter's sources or findings each time bucket of a window holds |
 | <code>histmersion import &lt;file-or-dir&gt; &#91;--force&#93; &#91;--json&#93;</code> | <code>library.write</code> | write a source from its Markdown note: the YAML front matter, the notes after it and the links in it; skipped when the stored source changed after mtime, unless force |
 | <code>histmersion ingest &#91;--body &lt;json&gt;&#93;</code> | <code>library.write</code> | ingest a work by DOI, arXiv id or citekey: its metadata, a legal copy queued for OCR, edges, assessment |
+| <code>histmersion ingest file &lt;file&gt; &#91;--citekey &lt;value&gt;&#93; &#91;--filename &lt;value&gt;&#93; &#91;--quality&#93; &#91;--force&#93; &#91;--acquireItem &lt;value&gt;&#93; &#91;--title &lt;value&gt;&#93; &#91;--author &lt;value&gt;&#93; &#91;--year &lt;value&gt;&#93; &#91;--doi &lt;value&gt;&#93; &#91;--provenance &lt;value&gt;&#93; &#91;--json&#93; &#91;--body &lt;file&gt;&#93;</code> | <code>library.write</code> | store a local PDF or EPUB as a source's original and queue its OCR; title, author, year, doi and provenance describe the source it becomes |
 | <code>histmersion init &#91;--fetch &lt;value&gt;&#93;</code> | <code>catalogue.write</code> | import the bundled gazetteer and period presets, optionally also fetching the network sources |
 | <code>histmersion jobs cancel &lt;id&gt;</code> | <code>settings.write</code> | cancel a stoppable background job |
 | <code>histmersion jobs pause &lt;id&gt;</code> | <code>settings.write</code> | request a cooperative pause of a stoppable background job |
@@ -363,11 +375,11 @@ The generator runs on the JVM and needs no running server or native binary.
 | <code>histmersion jobs show &lt;id&gt;</code> | <code>instance.read</code> | one background job: its kind, status, progress and problems |
 | <code>histmersion library audit &lt;name&gt;</code> | <code>library.read</code> | audit linked Calibre records against collection metadata |
 | <code>histmersion library gaps &lt;name&gt; &#91;--limit &lt;value&gt;&#93;</code> | <code>library.read</code> | sources with originals that are not linked to Calibre |
-| <code>histmersion library import &lt;name&gt; &#91;--body &lt;json&gt;&#93;</code> | <code>library.write</code> | import collection metadata and optionally queue its original for OCR |
+| <code>histmersion library import &lt;name&gt; &#91;--convert&#93; &#91;--id &lt;value&gt;&#93; &#91;--citekey &lt;value&gt;&#93; &#91;--format &lt;value&gt;&#93; &#91;--acquire-item &lt;value&gt;&#93; &#91;--json&#93; &#91;--body &lt;json&gt;&#93;</code> | <code>library.write</code> | import collection metadata and optionally queue its original for OCR, closing acquireItem when it is stored |
 | <code>histmersion library info &lt;name&gt;</code> | <code>library.read</code> | one source collection and its capabilities |
 | <code>histmersion library link &lt;name&gt; &#91;--body &lt;json&gt;&#93;</code> | <code>library.write</code> | link a source to an existing Calibre entry |
 | <code>histmersion library list</code> | <code>library.read</code> | the registered source collections and their reachability |
-| <code>histmersion library push &lt;name&gt; &#91;--body &lt;json&gt;&#93;</code> | <code>library.write</code> | push a source's stored original and metadata to Calibre |
+| <code>histmersion library push &lt;name&gt; &#91;--replace&#93; &#91;--citekey &lt;value&gt;&#93; &#91;--file &lt;value&gt;&#93; &#91;--json&#93; &#91;--body &lt;json&gt;&#93;</code> | <code>library.write</code> | push a source's stored original and metadata to Calibre; the CLI's own collection pushes a local file instead |
 | <code>histmersion library search &lt;name&gt; &#91;--q &lt;value&gt;&#93; &#91;--limit &lt;value&gt;&#93; &#91;--unlinked &lt;value&gt;&#93;</code> | <code>library.read</code> | search a collection, optionally excluding linked entries |
 | <code>histmersion library set &lt;name&gt; &#91;--body &lt;json&gt;&#93;</code> | <code>library.write</code> | set explicit Calibre metadata fields |
 | <code>histmersion library sync &lt;name&gt; &#91;--body &lt;json&gt;&#93;</code> | <code>library.write</code> | preview or push unlinked stored originals to Calibre |
@@ -440,7 +452,7 @@ The generator runs on the JVM and needs no running server or native binary.
 | <code>histmersion places tree &lt;id&gt; &#91;--asOf &lt;value&gt;&#93; &#91;--depth &lt;value&gt;&#93;</code> | <code>catalogue.read</code> | one place and its descendants as an indented tree, up to depth levels |
 | <code>histmersion plugins</code> | <code>instance.read</code> | the plugins and the kinds they registered in this generation |
 | <code>histmersion put &lt;citekey&gt; &#91;--strict &lt;value&gt;&#93; &#91;--body &lt;json&gt;&#93;</code> | <code>library.write</code> | create a source, or replace the whole of one, under a citekey |
-| <code>histmersion query &#91;--body &lt;json&gt;&#93;</code> | <code>library.read</code> | the rows one read-only SQL statement answers |
+| <code>histmersion query &#91;&lt;sql&gt;&#93; &#91;--file &lt;value&gt;&#93; &#91;--json&#93; &#91;--body &lt;json&gt;&#93;</code> | <code>library.read</code> | the rows one read-only SQL statement answers |
 | <code>histmersion queue add &lt;list&gt; &#91;--text &lt;value&gt;&#93; &#91;--topic &lt;value&gt;&#93; &#91;--status &lt;value&gt;&#93; &#91;--reason &lt;value&gt;&#93; &#91;--goal &lt;value&gt;&#93; &#91;--job &lt;value&gt;&#93; &#91;--json&#93; &#91;--body &lt;json&gt;&#93;</code> | <code>research.write</code> | add an item to the tasks or log list (the acquisition list is acquire&#95;add) under an optional topic; a log item given no topic joins today's entry (the UTC date); an item no caller names is the person's |
 | <code>histmersion queue done &lt;id&gt; &#91;--status &lt;value&gt;&#93; &#91;--text &lt;value&gt;&#93; &#91;--topic &lt;value&gt;&#93; &#91;--reason &lt;value&gt;&#93; &#91;--goal &lt;value&gt;&#93; &#91;--closed-by &lt;value&gt;&#93; &#91;--actor &lt;value&gt;&#93; &#91;--json&#93; &#91;--body &lt;json&gt;&#93;</code> | <code>research.write</code> | change an item of any list: status (open&#124;done&#124;note; done keeps the first completion time), text, topic, reason, goal (an empty one clears it), closedBy (the run that closed it), actor (person&#124;agents) |
 | <code>histmersion queue list &lt;list&gt; &#91;--all &lt;value&gt;&#93; &#91;--goal &lt;value&gt;&#93; &#91;--job &lt;value&gt;&#93;</code> | <code>research.read</code> | a bookkeeping list (tasks or log; the acquisition list is acquire&#95;list): its open items, or every item with all=true; with goal, the items serving that research goal (its own or linked from it); with job, the items that agent run or background job wrote or ticked off; each item with its goals |
@@ -452,6 +464,7 @@ The generator runs on the JVM and needs no running server or native binary.
 | <code>histmersion refs &#91;--body &lt;json&gt;&#93;</code> | <code>library.write</code> | the reference list a paper deposited, resolved against the corpus |
 | <code>histmersion reindex &#91;--after &lt;value&gt;&#93; &#91;--limit &lt;value&gt;&#93;</code> | <code>settings.write</code> | rebuild a bounded, resumable slice of source search chunks |
 | <code>histmersion rename &lt;citekey&gt; &#91;--body &lt;json&gt;&#93;</code> | <code>library.write</code> | give a source a new citekey; the old one stays its alias |
+| <code>histmersion reocr &lt;citekey&gt; &#91;--quality&#93; &#91;--json&#93;</code> | <code>library.write</code> | queue OCR of a stored original; quality runs the slow, accurate OCR |
 | <code>histmersion restore &lt;file&gt; &#91;--force&#93; &#91;--json&#93; &#91;--yes&#93; &#91;--body &lt;json&gt;&#93;</code> | <code>settings.write</code> | restore a confined database backup after draining workers |
 | <code>histmersion schema</code> | <code>library.read</code> | the tables and views a query may read, with their columns |
 | <code>histmersion search &#91;--q &lt;value&gt;&#93; &#91;--tag &lt;value&gt;&#93; &#91;--author &lt;value&gt;&#93; &#91;--place &lt;value&gt;&#93; &#91;--topic &lt;value&gt;&#93; &#91;--status &lt;value&gt;&#93; &#91;--yearFrom &lt;value&gt;&#93; &#91;--yearTo &lt;value&gt;&#93; &#91;--from &lt;value&gt;&#93; &#91;--to &lt;value&gt;&#93; &#91;--minLon &lt;value&gt;&#93; &#91;--minLat &lt;value&gt;&#93; &#91;--maxLon &lt;value&gt;&#93; &#91;--maxLat &lt;value&gt;&#93; &#91;--sort &lt;value&gt;&#93; &#91;--limit &lt;value&gt;&#93; &#91;--offset &lt;value&gt;&#93; &#91;--title &lt;value&gt;&#93; &#91;--verbose &lt;value&gt;&#93;</code> | <code>library.read</code> | the sources a filter selects, with the findings that matched and why |
@@ -667,6 +680,16 @@ Global options: `--server <url>`, `--json`, `--help`; automated caller options: 
 | <code>histogram</code> | <code>--unit</code> | Optional | sources (default), findings or starts |
 | <code>histogram</code> | <code>--yearFrom</code> | Optional | Earliest publication year, inclusive |
 | <code>histogram</code> | <code>--yearTo</code> | Optional | Latest publication year, inclusive |
+| <code>ingest file</code> | <code>--acquireItem</code> | Optional |  |
+| <code>ingest file</code> | <code>--author</code> | Optional |  |
+| <code>ingest file</code> | <code>--citekey</code> | Optional |  |
+| <code>ingest file</code> | <code>--doi</code> | Optional |  |
+| <code>ingest file</code> | <code>--filename</code> | Optional |  |
+| <code>ingest file</code> | <code>--force</code> | Optional |  |
+| <code>ingest file</code> | <code>--provenance</code> | Optional |  |
+| <code>ingest file</code> | <code>--quality</code> | Optional |  |
+| <code>ingest file</code> | <code>--title</code> | Optional |  |
+| <code>ingest file</code> | <code>--year</code> | Optional |  |
 | <code>init</code> | <code>--fetch</code> | Optional | also download the configured network sources |
 | <code>library gaps</code> | <code>--limit</code> | Optional |  |
 | <code>library search</code> | <code>--limit</code> | Optional |  |
@@ -758,6 +781,7 @@ Global options: `--server <url>`, `--json`, `--help`; automated caller options: 
 | <code>reading unread</code> | <code>--offset</code> | Optional | the first row of the page |
 | <code>reindex</code> | <code>--after</code> | Optional |  |
 | <code>reindex</code> | <code>--limit</code> | Optional |  |
+| <code>reocr</code> | <code>--quality</code> | Optional |  |
 | <code>search</code> | <code>--author</code> | Optional | ANY author substring, ignoring case |
 | <code>search</code> | <code>--from</code> | Optional | Deep-time start, signed year (BCE negative) |
 | <code>search</code> | <code>--limit</code> | Optional | Results per page, capped by configuration |
@@ -797,9 +821,8 @@ Global options: `--server <url>`, `--json`, `--help`; automated caller options: 
 | <code>goals&#95;export</code> | the CLI writes GOALS.md through export's meta folder, as master's queue export did; master exposes no MCP tool |
 | <code>iiif&#95;image</code> | IIIF renditions travel as HTTP binary responses |
 | <code>iiif&#95;info</code> | IIIF is an HTTP image protocol |
-| <code>ingest</code> | the CLI uploads the file itself through ingest&#95;upload; an agent names a file or sends it inline |
+| <code>ingest</code> | the CLI uploads the file itself through ingest&#95;upload (ingest file); an agent names a file or sends it inline |
 | <code>ingest&#95;doi</code> | an agent's ingest, held to the legal chain; a person's is acquire&#95;ingest |
-| <code>ingest&#95;upload</code> | the document travels as a binary upload or download over HTTP |
 | <code>lint</code> | master's lint tool dispatches corpus, article and source subjects in one tool; MCP answers through its REST route |
 | <code>map&#95;tile</code> | vector tiles are binary map resources served over HTTP |
 | <code>mark&#95;seen</code> | the web page marks a board's window read when the person opens it; master offered it to no agent and no command |
@@ -808,10 +831,9 @@ Global options: `--server <url>`, `--json`, `--help`; automated caller options: 
 | <code>media&#95;thumbnail</code> | picture bytes travel as an HTTP binary response |
 | <code>merges</code> | preserve master's read-only merges tool over the shared history services |
 | <code>put&#95;assets</code> | the legacy upload is an HTTP JSON body of base64 files |
-| <code>queue&#95;export</code> | the CLI reaches the queue files through export's meta folder, a whole directory as on master; master exposes no MCP tool |
-| <code>queue&#95;import</code> | the CLI reaches the queue files through export's meta folder, a whole directory as on master; master exposes no MCP tool |
+| <code>queue&#95;export</code> | the CLI reaches the queue files as a whole directory, as on master: export writes the meta folder and queue import &lt;dir&gt; reads it back; master exposes no MCP tool |
+| <code>queue&#95;import</code> | the CLI reaches the queue files as a whole directory, as on master: export writes the meta folder and queue import &lt;dir&gt; reads it back; master exposes no MCP tool |
 | <code>quick&#95;search</code> | the page's search box asks it; an agent and the command line search with search |
-| <code>reocr&#95;source</code> | the document travels as a binary upload or download over HTTP |
 | <code>resolve</code> | the page's identifier links ask it; agents read a source or an article by its own tool |
 | <code>source&#95;articles</code> | the reading pane lists a source's citing articles; get&#95;source's view lists them for agents |
 

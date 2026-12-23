@@ -111,7 +111,16 @@ object Command:
         )
       },
       body = if operation.exchange.input.transfer == Input.Transfer.Streamed then Body.Binary
-      else inputs.collectFirst { case body: EndpointIO.Body[?, ?] => Command.body(body) }.getOrElse(Body.Empty),
+      else
+        inputs
+          .collectFirst {
+            case body: EndpointIO.Body[?, ?]        => Command.body(body)
+            case bodies: EndpointIO.OneOfBody[?, ?] =>
+              if bodies.variants.flatMap(_.body.left.toOption).exists(Command.body(_) == Body.Binary) then Body.Binary
+              else Body.Empty
+          }
+          .getOrElse(Body.Empty)
+      ,
       projection = projection
     )
 
