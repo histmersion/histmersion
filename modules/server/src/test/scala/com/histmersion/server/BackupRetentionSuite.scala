@@ -14,27 +14,19 @@ import util.runtime.{Graph, Scope}
 import util.storage.{Files, Key, Location}
 
 import com.github.plokhotnyuk.jsoniter_scala.core.writeToString
-import hearth.kindlings.jsoniterjson.{Json, JsonObject}
+import hearth.kindlings.jsoniterjson.Json
 import munit.FunSuite
 
 import java.time.{Clock, Instant, ZoneOffset}
 
-final class BackupOracleSuite extends FunSuite:
-  private def normalized(value: Json): Json = value match
-    case Json.Obj(fields) =>
-      Json.Obj(JsonObject(fields.fields.map { (key, entry) =>
-        key -> (key match
-          case "bytes" | "durationMs" => Json.fromString("N")
-          case "sha256"               => Json.fromString("DIGEST")
-          case "createdAt"            => Json.fromString("TS")
-          case _                      => normalized(entry))
-      }))
-    case Json.Arr(entries) => Json.Arr(entries.map(normalized))
-    case Json.Str(text) if text.startsWith("histmersion-") && text.endsWith(".dump") =>
-      Json.fromString("histmersion-STAMP.dump")
-    case other => other
+final class BackupRetentionSuite extends FunSuite:
+  private def field(value: Json, name: String): Json =
+    value.asObject.flatMap(_(name)).getOrElse(fail(s"no field $name"))
 
-  test("three real backups and retention reproduce master's complete backup section"):
+  private def names(value: Json): Vector[String] =
+    value.asObject.map(_.fields.map(_._1).toVector.sorted).getOrElse(fail("not an object"))
+
+  test("three real backups keep the newest two, each a complete dump answered with its size, digest and file"):
     TestDatabase.scratch("m8_backup_oracle") { settings =>
       TestDatabase.opened(settings, Instance.Holder("m8-backup-oracle")) { database =>
         assert(database.migrate().isRight)
@@ -86,14 +78,33 @@ final class BackupOracleSuite extends FunSuite:
                   next = source.next().fold(problems => fail(problems.toString), identity)
                 assertEquals(DataOracle.digest(bytes.toArray), digest.shown)
               }
-              created.map(value => DataOracle.json(writeToString(value))) :+
-                Json.Arr(listed.map(value => DataOracle.json(writeToString(value))))
+              (
+                created.map(value => DataOracle.json(writeToString(value))),
+                listed.map(value => DataOracle.json(writeToString(value))),
+                listed.map(info =>
+                  Key.lift
+                    .parsed(info.file)
+                    .fold(refusal => fail(refusal.toString), files.read)
+                    .fold(problems => fail(problems.toString), _.size.toString.toLong)
+                )
+              )
             }
-            val actual = "# backups\n" + answers
-              .map(value => OracleAnswer.laidOut(OracleAnswer.sorted(normalized(value))))
-              .mkString("", "\n", "\n")
-            val expected = DataOracle.resource("data/backup.txt").split("# restored").head
-            assertEquals(actual, expected)
+            val (results, entries, sizes) = answers
+            assertEquals(
+              results.map(names),
+              Vector.fill(3)(Vector("bytes", "durationMs", "file", "problems", "pruned", "sha256", "state"))
+            )
+            assertEquals(results.map(field(_, "problems")), Vector.fill(3)(Json.Null))
+            assertEquals(results.map(field(_, "pruned").asArray.map(_.size)), Vector(Some(0), Some(0), Some(1)))
+            val dumps = results.map(field(_, "file").asString.getOrElse(fail("a file is text")))
+            assert(dumps.forall(_.matches("histmersion-.+\\.dump")), dumps.toString)
+            assertEquals(dumps.distinct.size, 3)
+            assertEquals(entries.map(names), Vector.fill(2)(Vector("bytes", "createdAt", "file")))
+            assertEquals(entries.map(field(_, "bytes").asNumber.flatMap(_.toLong)), sizes.map(Some(_)))
+            assertEquals(
+              entries.map(field(_, "bytes")),
+              results.tail.reverse.map(field(_, "bytes"))
+            )
           }
           .fold(problems => fail(problems.toString), identity)
       }
