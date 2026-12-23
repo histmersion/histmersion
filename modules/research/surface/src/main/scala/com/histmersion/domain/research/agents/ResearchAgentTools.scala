@@ -91,7 +91,7 @@ object ResearchAgentTools:
     def answered(asked: A): Either[Problems, Markdown]
 
     final def inputSchema: Contribution.Schema =
-      Contribution.Schema.lift.carried(ToolInput.of(summon[KindlingsSchema[A]].schema))
+      Contribution.Schema.lift.carried(ToolInput.of[A])
 
     final def reads: Set[Contribution.Read] = Set(Contribution.Read.Library, Contribution.Read.Research)
 
