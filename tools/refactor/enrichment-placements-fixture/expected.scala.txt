@@ -1,0 +1,5 @@
+object Example:
+  def changed = EnrichmentWiring(world.sources, world.clock, placements = world.placements)
+  def kept = EnrichmentWiring(world.sources, world.clock, placements = world.placements)
+  def other = EnrichmentWiring(sources, clock)
+  def unrelated = OtherWiring(world.sources, world.clock)
