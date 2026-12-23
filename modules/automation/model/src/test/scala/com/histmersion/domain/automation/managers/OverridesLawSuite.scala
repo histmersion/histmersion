@@ -1,7 +1,7 @@
 package com.histmersion
 package domain.automation.managers
 
-import domain.automation.agents.AgentRole
+import domain.automation.agents.{AgentRole, RunOptions}
 import domain.automation.models.ModelRef
 
 import hearth.kindlings.optics.syntax.*
@@ -25,6 +25,14 @@ final class OverridesLawSuite extends FunSuite:
     val found = Supervisor.overrides(config, Vector(AgentRole.Reviewer, AgentRole.Planner))
     assertEquals(found.map(_.role), Vector(AgentRole.Reviewer))
     assertEquals(found.flatMap(_.model.models.map(_.wire)), Vector(ModelRef.Wire("local:first")))
+
+  test("a modelled run keeps every option it was given and carries exactly the overrides"):
+    val roles = Vector(AgentRole.Reviewer, AgentRole.Writer)
+    val chosen = RunOptions.none.modify(_.fix).setTo(Some(RunOptions.Switch.On))
+    val modelled = Supervisor.modelled(config, roles, chosen)
+    assertEquals(modelled.modelFor, Supervisor.overrides(config, roles))
+    assertEquals(modelled.modify(_.modelFor).setTo(chosen.modelFor), chosen)
+    assertEquals(Supervisor.modelled(config, roles, modelled), modelled)
 
   test("no overrides, or no roles, give none"):
     assertEquals(Supervisor.overrides(Manager.Config.empty, Vector(AgentRole.Reviewer)), Vector.empty)

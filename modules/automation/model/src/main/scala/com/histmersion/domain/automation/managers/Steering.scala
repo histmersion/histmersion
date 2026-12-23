@@ -35,6 +35,8 @@ final class Steering(
     def approval(id: Approval.Id): Either[Problems, ManagerKindDefinition.Decided] = approvals.decided(id)
     def items(manager: Manager.Id, statuses: Set[Manager.Item.Status]): Either[Problems, Vector[Manager.Item]] =
       managers.items(manager, statuses)
+    def standing(manager: Manager.Id): Either[Problems, Vector[Manager.Hint]] =
+      managers.hints(manager, Manager.Hint.Listed.Live)
     def now: Manager.Time = Steering.this.now
 
   def kindOf(manager: Manager): Either[Problems, ManagerKindDefinition] =

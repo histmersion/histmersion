@@ -24,7 +24,8 @@ final class ReviewManagerPolicySuite extends FunSuite:
     staleScanMinutes = Count(60),
     inferFilter = Switch(literal = true),
     extendMinNew = Count(0),
-    extendCooldownDays = Count(14)
+    extendCooldownDays = Count(14),
+    roundsCap = Count(5)
   )
   private val slug = Slug("walls-of-rome")
   private val runOne = RunMark.Run("run-1")
@@ -46,7 +47,16 @@ final class ReviewManagerPolicySuite extends FunSuite:
   private def evaluated(attempts: Count, marks: Marks, run: RunMark.Run, found: Facts): Next =
     ReviewManagerPolicy.evaluated(settings, slug, attempts, marks, run, found)
 
-  test("no open MAJOR converges, and every evaluation appends exactly one mark and clears the start counts"):
+  test("a manager's rounds stay within 1 and agents.review.rounds-cap"):
+    def rounds(asked: Option[Manager.Config.Count]): Count =
+      ReviewManagerPolicy.effective(settings, Manager.Config.empty.modify(_.rounds).setTo(asked)).rounds
+    assertEquals(rounds(None), Count(3))
+    assertEquals(rounds(Some(Manager.Config.Count(4))), Count(4))
+    assertEquals(rounds(Some(Manager.Config.Count(9))), Count(5))
+    assertEquals(rounds(Some(Manager.Config.Count(0))), Count(1))
+    assertEquals(ReviewManagerPolicy.effective(settings, Manager.Config.empty).roundsCap, Count(5))
+
+  test("no open MAJOR converges,and every evaluation appends exactly one mark and clears the start counts"):
     val started = Marks.empty.modify(_.before).setTo(Some(Count(4))).modify(_.pairsBefore).setTo(Some(Count(2)))
     val next = evaluated(Count(1), started, runOne, facts(Count(0)))
     assertEquals(shape(next), ReviewManagerPolicySuite.Shape.Done)

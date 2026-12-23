@@ -22,7 +22,7 @@ final case class ReviewManagerConfig(
     extendMinNew: ReviewManagerPolicy.Count,
     extendCooldownDays: ReviewManagerPolicy.Count
 ) derives ConfigReader:
-  def settings: ReviewManagerPolicy.Settings = ReviewManagerPolicy.Settings(
+  def settings(roundsCap: ReviewManagerPolicy.Count): ReviewManagerPolicy.Settings = ReviewManagerPolicy.Settings(
     maxRuns = maxRuns,
     rounds = rounds,
     maxRunsPerArticle = maxRunsPerArticle,
@@ -35,9 +35,15 @@ final case class ReviewManagerConfig(
     staleScanMinutes = staleScanMinutes,
     inferFilter = inferFilter,
     extendMinNew = extendMinNew,
-    extendCooldownDays = extendCooldownDays
+    extendCooldownDays = extendCooldownDays,
+    roundsCap = roundsCap
   )
 
 object ReviewManagerConfig:
+  final case class Rounds(roundsCap: ReviewManagerPolicy.Count) derives ConfigReader
+
   def read(root: Config): Either[ConfigDecodingError, ReviewManagerPolicy.Settings] =
-    ConfigReader[ReviewManagerConfig].from(root.getValue("histmersion.agents.managers.review")).map(_.settings)
+    for
+      manager <- ConfigReader[ReviewManagerConfig].from(root.getValue("histmersion.agents.managers.review"))
+      rounds <- ConfigReader[Rounds].from(root.getValue("histmersion.agents.review"))
+    yield manager.settings(rounds.roundsCap)

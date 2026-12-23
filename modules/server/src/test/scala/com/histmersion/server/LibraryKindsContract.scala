@@ -70,6 +70,8 @@ abstract class LibraryKindsContract extends SupervisorContract:
       Right(ManagerKindDefinition.Decided.Open)
     def items(id: Manager.Id, statuses: Set[Manager.Item.Status]): Either[Problems, Vector[Manager.Item]] =
       engine.managers.items(id, statuses)
+    def standing(id: Manager.Id): Either[Problems, Vector[Manager.Hint]] =
+      engine.managers.hints(id, Manager.Hint.Listed.Live)
     def now: Manager.Time = Timed.at(Instant.parse("2026-12-01T00:00:00Z"))
 
   test("enrich: an ingested source already enriched settles without a run; a person's asks again; a gone one cancels"):

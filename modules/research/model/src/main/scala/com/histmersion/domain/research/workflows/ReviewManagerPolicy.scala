@@ -22,6 +22,9 @@ object ReviewManagerPolicy:
     private[workflows] def below(count: Count, limit: Count): Boolean = unwrap(count) < unwrap(limit)
     def most(counts: Iterable[Count]): Count = carry(counts.map(unwrap).maxOption.getOrElse(0))
     private[workflows] def atLeast(count: Count, floor: Int): Count = carry(unwrap(count).max(floor))
+    private[workflows] def atMost(count: Count, ceiling: Count): Count = carry(
+      unwrap(count).min(unwrap(ceiling).max(1))
+    )
     def less(count: Count, by: Count): Count = carry((unwrap(count) - unwrap(by)).max(0))
     def minutes(count: Count): Duration = Duration.ofMinutes(unwrap(count).toLong.max(0L))
     def days(count: Count): Duration = Duration.ofDays(unwrap(count).toLong.max(0L))
@@ -54,7 +57,8 @@ object ReviewManagerPolicy:
       staleScanMinutes: Count,
       inferFilter: Switch,
       extendMinNew: Count,
-      extendCooldownDays: Count
+      extendCooldownDays: Count,
+      roundsCap: Count
   ) derives CanEqual
 
   def effective(defaults: Settings, config: Manager.Config): Settings =
@@ -62,7 +66,10 @@ object ReviewManagerPolicy:
       value.fold(otherwise)(Count.lift.carried(_))
     Settings(
       maxRuns = Count.atLeast(count(config.maxRuns, defaults.maxRuns), 0),
-      rounds = Count.atLeast(count(config.rounds, defaults.rounds), 1),
+      rounds = Count.atMost(
+        count = Count.atLeast(count(config.rounds, defaults.rounds), 1),
+        ceiling = defaults.roundsCap
+      ),
       maxRunsPerArticle = Count.atLeast(count(config.maxRunsPerArticle, defaults.maxRunsPerArticle), 1),
       noProgressRuns = Count.atLeast(count(config.noProgressRuns, defaults.noProgressRuns), 1),
       reopenLimit = Count.atLeast(count(config.reopenLimit, defaults.reopenLimit), 1),
@@ -73,7 +80,8 @@ object ReviewManagerPolicy:
       staleScanMinutes = Count.atLeast(defaults.staleScanMinutes, 1),
       inferFilter = config.inferFilter.fold(defaults.inferFilter)(Switch.lift.carried(_)),
       extendMinNew = Count.atLeast(count(config.extendMinNew, defaults.extendMinNew), 0),
-      extendCooldownDays = Count.atLeast(defaults.extendCooldownDays, 0)
+      extendCooldownDays = Count.atLeast(defaults.extendCooldownDays, 0),
+      roundsCap = Count.atLeast(defaults.roundsCap, 1)
     )
 
   enum Churn derives CanEqual:

@@ -4,7 +4,8 @@ package domain.research.workflows
 import domain.automation.agents.{OutputComparison, RunOptions, StepJournal}
 import domain.automation.approvals.{ApprovalService, DecisionState}
 import domain.automation.goals.GoalService
-import domain.automation.managers.{Cron, Manager}
+import domain.automation.managers.{Cron, Manager, Supervisor}
+import domain.automation.managers.hints.HintEffect
 import domain.automation.subjects.{AgentRun, Approval}
 import domain.automation.workflows.{ManagerKindDefinition, WorkflowDefinition}
 import domain.kernel.creator.Creator
@@ -183,7 +184,9 @@ final class ReviewManagerKind(
                   marks.modify(_.before).setTo(Some(facts.openMajors)).modify(_.pairsBefore).setTo(facts.openPairs),
                   item.state
                 ),
-                options.written(
+                started(
+                  manager,
+                  ReviewArticle.definition,
                   RunOptions.none
                     .modify(_.fix)
                     .setTo(Some(RunOptions.Switch.On))
@@ -204,7 +207,7 @@ final class ReviewManagerKind(
               ManagerKindDefinition.Dispatch.Start(
                 InferFilter.definition.id,
                 item.state,
-                options.written(RunOptions.none),
+                started(manager, InferFilter.definition, RunOptions.none),
                 budget
               )
           )
@@ -213,11 +216,18 @@ final class ReviewManagerKind(
             ManagerKindDefinition.Dispatch.Start(
               CompileArticle.definition.id,
               item.state,
-              options.written(RunOptions.none.modify(_.chainReview).setTo(Some(RunOptions.Switch.Off))),
+              started(
+                manager,
+                CompileArticle.definition,
+                RunOptions.none.modify(_.chainReview).setTo(Some(RunOptions.Switch.Off))
+              ),
               budget
             )
           )
     }
+
+  private def started(manager: Manager, definition: WorkflowDefinition, chosen: RunOptions): RunJobs.Document =
+    options.written(Supervisor.modelled(manager.config, definition.roles, chosen))
 
   def evaluate(
       manager: Manager,
@@ -386,6 +396,10 @@ final class ReviewManagerKind(
           read <- ledgers.ledgers(scope.map(_.slug).toSet)
           stale <- staleOnes(manager, site, settings, known, scope)
           extensions <- extensions(manager, site, settings, known, scope)
+          standing <- site.standing(manager.id)
+          facets <-
+            if standing.forall(_.effect.isEmpty) then Right(Map.empty[Manager.Item.Target, HintEffect.Facet])
+            else ArticleFacets(articles, goals).of(scope.map(article => Manager.Item.Target.lift.carried(article.slug)))
         yield
           val itemed = known.filter(_.kind == ReviewManagerPolicy.review).map(_.target).toSet
           val free = scope.filterNot(article => itemed.contains(Manager.Item.Target.lift.carried(article.slug)))
@@ -412,9 +426,10 @@ final class ReviewManagerKind(
               inferredBefore = inferred
             )
             .map(pick =>
+              val target = Manager.Item.Target.lift.carried(pick.target)
               Manager.Item.Added(
-                Manager.Item.Key(manager.id, pick.item, Manager.Item.Target.lift.carried(pick.target)),
-                pick.priority,
+                Manager.Item.Key(manager.id, pick.item, target),
+                HintEffect.boosted(pick.priority, target, facets.get(target), standing),
                 None,
                 Manager.Item.State.empty,
                 Manager.Item.Origin.Selection
