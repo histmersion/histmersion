@@ -10,6 +10,8 @@ import util.jobs.RunJobs
 import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
 
+import java.time.Duration
+
 final case class StepAttempt(
     run: Id[RunJobs.Row],
     checkpoint: Checkpoint,
@@ -89,7 +91,11 @@ object StepAttempt:
     object Text extends Newtype[String, Pure]
 
     type Latency = Latency.T
-    object Latency extends Newtype[Int, Pure]
+    object Latency extends Newtype[Int, Pure]:
+      private[agents] def of(elapsed: Duration): Latency =
+        if elapsed.isNegative then carry(0)
+        else if elapsed.compareTo(Duration.ofMillis(Int.MaxValue.toLong)) >= 0 then carry(Int.MaxValue)
+        else carry(elapsed.toMillis.toInt)
 
   def ordered(attempts: Vector[StepAttempt]): Vector[StepAttempt] =
     attempts.map(orderedTrace).sortBy(attempt => (attempt.checkpoint.seq, attempt.attempt))

@@ -3903,3 +3903,21 @@ finishes with its five metered turns, actual facets call, quote retry, source pa
 comparison still fails on prompt boundaries, validation details, trace timings and added warning fields.
 That unfinished replay is not part of this formatter step. No original full-block credit or snapshot
 re-record is claimed; original inputs and references remain unchanged.
+
+### 16.41 Measure model execution without erasing whole-step clients
+
+Client progress has a measured-call hook that distinguishes an individual turn from a whole runtime step.
+Both observing adapters retain their original client kind, features, result and heartbeat behavior. RunSteps
+uses its owned clock to record elapsed spans, including refused calls and unexpected throws. RunModels
+attaches per-turn spans to assistant messages and a whole-step span to the final assistant message. Empty
+assistant text is stored as null. Millisecond conversion clamps negative and oversized durations safely.
+
+This step groups ModelClient, StepClient, RunSteps, StepAttempt, RunModels, ModelClientProgressSuite,
+RunStepsSuite, RunModelsSuite and the REST reference. The focused cases cover observer forwarding, whole-step
+type preservation, owned-clock elapsed time for successful/refused/thrown work and bounded conversion.
+All 227 automation-model cases in 34 suites pass. Both StepSuite twins pass 66 cases each and RunErrorsSuite
+passes one; architecture passes 26 cases in 13 suites. The two RunModelsSuite cases pass again after adding
+null-content and measured-latency assertions for plain and whole-step clients. All runs are uncached with none
+ignored. The strict documentation build, full format check and failure canary pass; all eight Scala files pass
+ImportConventions. The separate first original enrichment comparison is still under development; no full
+frozen-block credit, reference edit, enforcement change or native build is claimed.

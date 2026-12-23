@@ -5,6 +5,7 @@ import domain.automation.models.{
   Billing,
   Chain,
   Message,
+  ModelClient,
   ModelClients,
   ModelRef,
   ModelStep,
@@ -120,9 +121,10 @@ final class RunModels[C^](
               .setTo(
                 RunModels.prompt(question.prompt, feedback)
               )
+            val progress = steps.progress
             val observed = ToolLoop(asked, runner, ToolLoop.Decider.never)
               .observed(
-                client.observing(steps.progress),
+                client.observing(progress),
                 whole.request(
                   definition.name,
                   known = contributed.tools.map(_.name),
@@ -136,7 +138,7 @@ final class RunModels[C^](
               .flatMap(answer => validate(answer, round))
             val answered = RunSteps.Answered(
               checked,
-              RunModels.details(used, billing, result, question.system),
+              RunModels.details(used, billing, result, question.system, progress.spans),
               halt = observed.failure
                 .map(RunSteps.Halt.Pause(_))
                 .orElse(
@@ -196,24 +198,43 @@ object RunModels:
       ref: ModelRef,
       billing: Billing,
       result: ToolLoop.Result[A],
-      system: ToolLoop.System
+      system: ToolLoop.System,
+      spans: Vector[ModelClient.Span]
   ): RunSteps.Details =
-    val trace = result.history
+    val assistants = result.history.zipWithIndex.collect { case (Message.Assistant(_, _), index) => index }
+    val whole = spans.collect { case ModelClient.Span(ModelClient.Cycle.Step, elapsed) => elapsed }.lastOption
+    val latencies = whole match
+      case Some(elapsed) => assistants.lastOption.map(index => index -> StepAttempt.Message.Latency.of(elapsed)).toMap
+      case None          =>
+        assistants
+          .zip(spans.collect { case ModelClient.Span(ModelClient.Cycle.Turn, elapsed) =>
+            StepAttempt.Message.Latency.of(elapsed)
+          })
+          .toMap
+    val trace = result.history.zipWithIndex
       .flatMap {
-        case Message.User(text) =>
+        case (Message.User(text), _) =>
           Vector(message("user", content = Some(text), tool = None, input = None, result = None))
-        case Message.Assistant(text, calls) =>
-          Vector(message("assistant", content = Some(text), tool = None, input = None, result = None)) ++ calls.map(
-            call =>
-              message(
-                "tool-call",
-                content = None,
-                tool = Some(call.tool),
-                input = Some(Message.Text.lift.carried(call.input)),
-                result = None
-              )
+        case (Message.Assistant(text, calls), index) =>
+          Vector(
+            message(
+              "assistant",
+              content = Option.when(text != Message.Text.empty)(text),
+              tool = None,
+              input = None,
+              result = None,
+              latency = latencies.get(index)
+            )
+          ) ++ calls.map(call =>
+            message(
+              "tool-call",
+              content = None,
+              tool = Some(call.tool),
+              input = Some(Message.Text.lift.carried(call.input)),
+              result = None
+            )
           )
-        case Message.ToolResult(_, tool, output) =>
+        case (Message.ToolResult(_, tool, output), _) =>
           Vector(message("tool", content = None, tool = Some(tool), input = None, result = Some(output)))
       }
       .zipWithIndex
@@ -234,7 +255,8 @@ object RunModels:
       content: Option[Message.Text],
       tool: Option[ToolName],
       input: Option[Message.Text],
-      result: Option[Message.Text]
+      result: Option[Message.Text],
+      latency: Option[StepAttempt.Message.Latency] = None
   ): StepAttempt.Message =
     StepAttempt.Message(
       StepAttempt.Message.Number(1),
@@ -243,5 +265,5 @@ object RunModels:
       tool = tool,
       input = input.map(StepAttempt.Message.Text.lift.carried(_)),
       result = result.map(StepAttempt.Message.Text.lift.carried(_)),
-      latency = None
+      latency = latency
     )
