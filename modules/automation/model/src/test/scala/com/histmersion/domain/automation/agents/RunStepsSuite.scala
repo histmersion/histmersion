@@ -520,7 +520,7 @@ final class RunStepsSuite extends FunSuite:
       Right(9)
     )
 
-  test("resuming a paused model preserves its feedback and the remaining validation attempts"):
+  test("resuming a paused model starts fresh feedback and preserves the remaining validation attempts"):
     val fixture = Fixture(RunJobs.Dry.No)
     val why = RunSteps.Feedback("copy the quote exactly")
     val halt = RunSteps.Halt.Pause(NonEmptyVector.one(RunSteps.Refused.Invalid(Checkpoint.Name("checked"), why)))
@@ -534,7 +534,7 @@ final class RunStepsSuite extends FunSuite:
     val rounds = fixture.memory.cell(Vector.empty[RunSteps.Round])
     assertEquals(
       fixture.steps.modelWithRound(Checkpoint.Name("checked"), codec, StepState.MaxRetries(2)) { (feedback, round) =>
-        assertEquals(feedback, why)
+        assertEquals(feedback, if rounds.get().isEmpty then RunSteps.Feedback.empty else why)
         val _ = rounds.updateAndGet(_ :+ round)
         Right(RunSteps.Answered(if round == RunSteps.Round.Last then Right(7) else Left(why), details))
       },

@@ -524,9 +524,8 @@ final class RunSteps(
       case None        =>
         journal.attempts(run.row.id).left.map(Halt.Fail(_)).flatMap { attempts =>
           val previous = attempts.filter(_.checkpoint.seq == seq).lastOption
-          val feedback = previous.flatMap(_.error).fold(Feedback.empty)(Feedback.lift.carried(_))
           val recorded = previous.fold(StepState.Attempt.none)(_.attempt)
-          iterate(seq, name, codec, retries, feedback, recorded = recorded, judged = recorded)(call)
+          iterate(seq, name, codec, retries, Feedback.empty, recorded = recorded, judged = recorded)(call)
         }
     }
 

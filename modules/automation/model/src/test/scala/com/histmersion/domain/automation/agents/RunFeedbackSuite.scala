@@ -9,7 +9,11 @@ import munit.FunSuite
 
 final class RunFeedbackSuite extends FunSuite:
   private def limits: ModelStep.Retry = ModelStep.Retry(ModelStep.Chars(60000), ModelStep.Points(20))
-  private def retried(original: Message.Text, feedback: RunSteps.Feedback, previous: Option[Message.Text]): Message.Text =
+  private def retried(
+      original: Message.Text,
+      feedback: RunSteps.Feedback,
+      previous: Option[Message.Text]
+  ): Message.Text =
     RunSteps.Feedback.retried(original, feedback, previous, limits)
   private object Text extends Newtype[String, Pure]:
     def raw(value: Message.Text): String = unwrap(lift.carried(value))
@@ -60,12 +64,14 @@ final class RunFeedbackSuite extends FunSuite:
     assert(!prompt.contains("\n- 21\n"))
 
   test("configured bounds apply independently, including zero and negative values"):
-    val prompt = Text.raw(RunSteps.Feedback.retried(
-      Message.Text("question"),
-      RunSteps.Feedback("first\nsecond"),
-      Some(Message.Text("1234")),
-      ModelStep.Retry(ModelStep.Chars(3), ModelStep.Points(1))
-    ))
+    val prompt = Text.raw(
+      RunSteps.Feedback.retried(
+        Message.Text("question"),
+        RunSteps.Feedback("first\nsecond"),
+        Some(Message.Text("1234")),
+        ModelStep.Retry(ModelStep.Chars(3), ModelStep.Points(1))
+      )
+    )
     assert(prompt.contains("\n- first\n"))
     assert(!prompt.contains("second"))
     assert(!prompt.contains("<previous-answer>"))
