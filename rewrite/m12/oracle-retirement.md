@@ -1600,7 +1600,12 @@ capability they exercised has its row in §5, held by functional, law or two-twi
 traffic suite's last recorded input into code, §2.50 made the master-archive import cheaper. §2.51 added the catalogue
 merge apply's laws (retiring the last three catalogue S9 steps, which no replay had matched), §2.52 brought the
 in-memory catalogue twins in line with PostgreSQL (local burials, an imported event rename), §2.53 proved a restore
-clears the storage cache; mutations #164–#170, all caught.
+clears the storage cache; mutations #164–#170, all caught. §2.54 replaced the last readers of master's media import,
+cover and page answers with laws and deleted those three files; its server suites run on the pre-push queue (sbt's
+4 GB cap keeps `server/Test` from compiling locally), and its mutations #171–#174 are recorded as still to run.
+Master's answers are still read as scenario inputs (the recorded requests `MediaMergeApplySuite` and
+`LibraryMergeApplySuite` replay to build their worlds), by the S6 plan rounds the ledger still credits as `same`
+(media's two, research's two), by the ledger's bookkeeping, and by the two data-survival suites below.
 
 **Time.** The heaviest replays, in twelve groups (MediaOracleRead, DataMergePlan, ResearchOracleReplay with ServedTool,
 CatalogueReplay, MediaLinkOracle, CatalogueOracle, MediaCard, the three media writes, MediaContribution, LibraryOracle,
@@ -1619,10 +1624,8 @@ since that work was CPU-bound.
 |---|---:|---|---|
 | MasterArchiveImportSuite (reduced, §2.9, §2.50) | about 49 (queue), 21.5 locally | master's bundle archives | a data-survival law, not an answer comparison: master's existing archives import without losing a row. It holds until cut-over (the owner's bar: no data lost) |
 | MasterLibraryLoadSuite (reduced, §2.12, §2.47) | 1.7 | master's library dumps | likewise: master's dumps, sources and findings still load as master meant them |
-| ImportReportsSuite, `OpenLibraryOracle` in AssetServiceContract, `ImportRows.ofProviders`, ImportsSurfaceContract and RegisteredMediaContract (one refusal each) | small; within their suites | `oracle/media/imports.txt`, `covers.txt` | not replay suites, but the last readers of the media import answers (§2.45): a report codec sample, the Open Library covers sequence, stored rows and two refusal texts. The next media candidates |
-| ArticleRenderSuite (server views) | small | the server's `oracle/pages/pages.txt` | the article page's fragments compared with master's markup, as §2.48 did for the source page; the next candidate |
 | MediaTrafficSuite, RecordedAnswersSuite (plugins/media) | 2.3 together | recorded upstream answers of the media collections | recorded upstream fixtures rather than master answers (what Met, Cleveland, AIC, LoC answered); they test reading real upstream shapes and stay as fixtures unless a provider's answer is better written as a crafted one |
 | DataOracleSuite, DataCaptureOracleSuite, AutomationCaptureSuite, OracleAnswerSuite | 4.7 together | the M8 ledger, the capture and its provenance, the answer helper | bookkeeping of the replays, not replays: they keep the ledger (166 `same`, 852 `retired`) and the capture honest, and go when the last ledger reader goes |
 
-**Capability rows held by laws**: all of §5 (the 64 rows as of §2.51). None of them depends on a master answer any more,
+**Capability rows held by laws**: all of §5 (the 64 rows as of §2.54). None of them depends on a master answer any more,
 except through `MasterArchiveImportSuite` and `MasterLibraryLoadSuite`, whose claim is that master's data survives.
