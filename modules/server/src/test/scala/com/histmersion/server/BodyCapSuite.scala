@@ -59,6 +59,16 @@ final class BodyCapSuite extends FunSuite:
     assert(original.caps("GET", BodyCap.Route.segments("/api/sources/zz_a/original")))
     assert(!original.caps("GET", BodyCap.Route.segments("/api/sources/original")))
 
+  test("the route after the named ones caps every other request, /mcp and the root included"):
+    val everything = BodyCap.Route.everything(limit, refusal)
+    assert(everything.caps("POST", BodyCap.Route.segments("/mcp")))
+    assert(everything.caps("PUT", BodyCap.Route.segments("/api/settings")))
+    assert(everything.caps("GET", BodyCap.Route.segments("/")))
+    val capped = EmbeddedChannel(BodyCap(Vector(upload, everything)))
+    assert(!capped.writeInbound(request("/mcp", chunked = false)))
+    assertEquals(refused(capped).status, HttpResponseStatus.REQUEST_ENTITY_TOO_LARGE)
+    assert(!Composition.BodyLimit.exceeded(Composition.BodyLimit.streamed, Long.MaxValue))
+
   test("segments match one by one, a capture takes one, a rest takes all that is left"):
     import BodyCap.Segment.{matches, Fixed, One, Rest}
     assert(matches(Nil, Nil))

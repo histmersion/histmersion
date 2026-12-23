@@ -31,5 +31,10 @@ final class ZipSuite extends FunSuite:
       assertEquals(Zip.first(bytes).left.map(identity), Left(Plugin.Failure.Broken(Plugin.Failure.Breakage.Garbled)))
     }
 
+  test("an entry that expands past a hundred times the archive is refused, not read into memory"):
+    val bomb = archive(Vector("bomb.txt" -> ("0" * 4000000)))
+    assert(bomb.length * 100 < 4000000, bomb.length.toString)
+    assertEquals(Zip.first(bomb).left.map(identity), Left(Plugin.Failure.Broken(Plugin.Failure.Breakage.Garbled)))
+
   test("case conversion uses the root locale"):
     assertEquals(Text.lower("ISTANBUL"), "istanbul")

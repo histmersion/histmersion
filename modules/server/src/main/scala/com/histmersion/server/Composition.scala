@@ -2313,7 +2313,14 @@ final class Composition(
   private[server] def transport(base: NettyConfig): NettyConfig =
     val limit: Composition.BodyLimit = Composition.BodyLimit.lift.carried(uploadLimit)
     val refusal = Composition.BodyLimit.refusal(limit, registry)
-    base.initPipeline(BodyCap.installed(registry.documented(IngestOperations).map(BodyCap.Route.of(_, limit, refusal))))
+    val streamed = Composition.BodyLimit.streamed
+    base.initPipeline(
+      BodyCap.installed(
+        registry.documented(IngestOperations).map(BodyCap.Route.of(_, limit, refusal)) ++
+          registry.documented(BundleOperations).map(BodyCap.Route.of(_, streamed, refusal)) :+
+          BodyCap.Route.everything(limit, refusal)
+      )
+    )
 
   private[server] def documented: Vector[AnyEndpoint] =
     references.flatMap(_.endpoint)
@@ -2655,6 +2662,8 @@ object Composition:
       endpoint.maxRequestBodyLength(unwrap(limit))
 
     def exceeded(limit: BodyLimit, bytes: Long): Boolean = bytes > unwrap(limit)
+
+    def streamed: BodyLimit = carry(Long.MaxValue)
 
     def refusal(limit: BodyLimit, registry: Registry): BodyCap.Refusal =
       val (status, error) = registry.oversized(unwrap(limit))
