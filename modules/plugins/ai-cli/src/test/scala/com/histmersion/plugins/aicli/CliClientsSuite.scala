@@ -276,7 +276,8 @@ object CliClientsSuite:
             PluginHarness.Runtimes(
               Some(Text.root(trees.path)),
               Text.root(record.path),
-              GrantedAiRun.Bounds(Run.Output(1048576), Run.Output(4000), Run.Grace(2000L), Run.Grace(2000L))
+              GrantedAiRun
+                .Bounds(Run.Output(1048576), Run.Output(4000), Run.Grace(2000L), Run.Grace(2000L), Vector.empty)
             )
           )
         )

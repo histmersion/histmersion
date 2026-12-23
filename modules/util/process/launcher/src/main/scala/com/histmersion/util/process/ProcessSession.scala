@@ -71,6 +71,7 @@ object ProcessSession:
             val _ = builder.redirectErrorStream(true)
           case Run.Capture.Diagnostics =>
             val _ = builder.redirectOutput(ProcessBuilder.Redirect.DISCARD)
+        Service.narrowed(builder.environment(), Vector.empty)
         environment.foreach((name, value) =>
           val _ = builder.environment().put(name.text, value.text)
         )

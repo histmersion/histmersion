@@ -201,7 +201,7 @@ object CliRuntimesSuite:
     )
 
   def bounds: GrantedAiRun.Bounds =
-    GrantedAiRun.Bounds(Run.Output(1048576), Run.Output(4000), Run.Grace(2000L), Run.Grace(2000L))
+    GrantedAiRun.Bounds(Run.Output(1048576), Run.Output(4000), Run.Grace(2000L), Run.Grace(2000L), Vector.empty)
 
   def whole: ModelStep =
     ModelStep(Some(ModelStep.Role("probe")), Vector.empty, Vector.empty, None, None)

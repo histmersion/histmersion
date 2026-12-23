@@ -27,8 +27,13 @@ object PluginHostConfig:
   final case class Bounds(time: Run.Time, output: Run.Output, grace: Run.Grace) derives ConfigReader:
     def limits: Run.Limits = Run.Limits(time, output, grace)
 
-  final case class Runtimes(output: Run.Output, diagnostics: Run.Output, drain: Run.Grace, grace: Run.Grace)
-      derives ConfigReader
+  final case class Runtimes(
+      output: Run.Output,
+      diagnostics: Run.Output,
+      drain: Run.Grace,
+      grace: Run.Grace,
+      inherit: Vector[Run.Variable]
+  ) derives ConfigReader
 
   type CallSeconds = CallSeconds.T
   object CallSeconds extends Newtype[Long, Positive]:

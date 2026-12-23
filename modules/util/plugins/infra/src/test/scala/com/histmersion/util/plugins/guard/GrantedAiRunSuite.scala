@@ -31,7 +31,7 @@ final class GrantedAiRunSuite extends FunSuite:
     def entries(key: Settings.Key) = Right(Vector.empty)
 
   private def bounds: GrantedAiRun.Bounds =
-    GrantedAiRun.Bounds(Run.Output(65536), Run.Output(4000), Run.Grace(500L), Run.Grace(500L))
+    GrantedAiRun.Bounds(Run.Output(65536), Run.Output(4000), Run.Grace(500L), Run.Grace(500L), Vector.empty)
 
   private def launch(arguments: Vector[AiRun.Argument]): AiRun.Launch =
     AiRun.Launch(command, arguments, Vector.empty, AiRun.Launch.Input(""), Plugin.Failure.Seconds(5L))
