@@ -183,6 +183,10 @@ abstract class SteeringContract extends FunSuite:
       val _ = ok(desk.patch(review.id, item.id, Steering.Patch.Skip(None)))
       val again = ok(desk.add(review.id, Steering.Add(Library.reviewed, Vector(Manager.Item.Target("walls")), None)))
       assertEquals(again.items.map(found => (found.id, found.status)), Vector(item.id -> Manager.Item.Status.Pending))
+      assertEquals(
+        desk.marks(item),
+        Vector(ManagerKindDefinition.Mark(ManagerKindDefinition.Note("target"), ManagerKindDefinition.Note("walls")))
+      )
       refusedWith(
         desk.add(review.id, Steering.Add(Goals.swept, Vector(Manager.Item.Target("x")), None)),
         Steering.Refused.Foreign(Goals.swept, Library.kind)
@@ -335,9 +339,11 @@ object SteeringContract:
     def defaults: Manager.Config = Manager.Config.empty
     def settingsKeys: Vector[ManagerKindDefinition.SettingKey] =
       Vector(ManagerKindDefinition.SettingKey("maxRuns"), ManagerKindDefinition.SettingKey("maxOpen"))
-    def target(asked: Manager.Item.Target): Either[Problems, Manager.Item.Target] = Right(asked)
+    def target(item: ManagerKindDefinition.Item, asked: Manager.Item.Target): Either[Problems, Manager.Item.Target] =
+      Right(asked)
     def expand(
         manager: Manager,
+        item: ManagerKindDefinition.Item,
         asked: Vector[Manager.Item.Target],
         site: ManagerKindDefinition.Site
     ): Either[Problems, ManagerKindDefinition.Expansion] =
@@ -353,7 +359,10 @@ object SteeringContract:
         item: Manager.Item,
         site: ManagerKindDefinition.Site
     ): Either[Problems, ManagerKindDefinition.Dispatch] =
-      Right(ManagerKindDefinition.Dispatch.Start(WorkflowDefinition.Id("scripted"), item.state))
+      Right(
+        ManagerKindDefinition.Dispatch
+          .Start(WorkflowDefinition.Id("scripted"), item.state, RunJobs.Document("{}"), None)
+      )
     def evaluate(
         manager: Manager,
         item: Manager.Item,
@@ -363,6 +372,13 @@ object SteeringContract:
       Right(ManagerKindDefinition.Verdict.Finished(Manager.Item.Outcome("done"), item.state))
     def afterDone(manager: Manager, item: Manager.Item, site: ManagerKindDefinition.Site): Either[Problems, Unit] =
       Right(())
+    def marks(item: Manager.Item): Vector[ManagerKindDefinition.Mark] =
+      Vector(
+        ManagerKindDefinition.Mark(
+          ManagerKindDefinition.Note("target"),
+          ManagerKindDefinition.Note.lift.rewrapped(item.target)
+        )
+      )
 
   object Library extends Kind(ManagerKindDefinition.Kind("review")):
     val reviewed: ManagerKindDefinition.Item = ManagerKindDefinition.Item("article-review")

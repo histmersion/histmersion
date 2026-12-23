@@ -119,10 +119,14 @@ object ManagerInfo:
       hold: Option[Hold],
       outcome: Option[Text],
       origin: Text,
+      marks: Vector[Mark],
       createdAt: At,
       updatedAt: At
   ) derives KindlingsJsonValueCodec,
         KindlingsSchema
+
+  @encodedName("ManagerItemMark")
+  final case class Mark(label: Text, text: Text) derives KindlingsJsonValueCodec, KindlingsSchema
 
   @encodedName("ManagerEvent")
   final case class Event(id: EventId, item: Option[ItemId], run: Option[RunInfo.Id], at: At, kind: Text, text: Text)
@@ -331,8 +335,9 @@ object ManagerInfo:
     val run = item.run.fold("")(id => s", run ${id.shown}")
     val hold = item.hold.fold("")(found => s", held: ${found.reason.shown}")
     val outcome = item.outcome.fold("")(found => s" — ${found.shown}")
+    val marks = item.marks.map(mark => s"; ${mark.label.shown}: ${mark.text.shown}").mkString
     s"- #${item.id.shown} ${item.kind.shown} `${item.target.shown}`: ${item.status.shown}, priority " +
-      s"${item.priority.shown}$run$hold$outcome"
+      s"${item.priority.shown}$run$hold$outcome$marks"
 
   private def eventLine(event: Event): String =
     s"${event.at.shown} ${event.kind.shown}: ${event.text.shown}"

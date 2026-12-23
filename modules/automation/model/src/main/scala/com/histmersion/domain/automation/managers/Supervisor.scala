@@ -247,10 +247,10 @@ final class Supervisor(
 
   private def released(manager: Manager): Either[Problems, Vector[Manager.Item.Id]] =
     managers.items(manager.id, Set(Manager.Item.Status.Held)).flatMap { held =>
-      Supervisor.all(held)(item => release(item)).map(_.flatten)
+      Supervisor.all(held)(item => release(manager, item)).map(_.flatten)
     }
 
-  private def release(item: Manager.Item): Either[Problems, Option[Manager.Item.Id]] =
+  private def release(manager: Manager, item: Manager.Item): Either[Problems, Option[Manager.Item.Id]] =
     val decision: Either[Problems, Option[(Manager.Item.Status, Manager.Item.Outcome)]] = item.hold match
       case None       => Right(Some(Manager.Item.Status.Pending -> Manager.Item.Outcome("released")))
       case Some(hold) =>
@@ -284,9 +284,10 @@ final class Supervisor(
           .setTo(None)
           .modify(_.outcome)
           .setTo(Some(outcome))
-        managers
-          .transition(item.id, Manager.Item.Status.Held, change, Manager.Item.Status.Move.Proceed)
-          .map(_ => Some(item.id))
+        for
+          moved <- managers.transition(item.id, Manager.Item.Status.Held, change, Manager.Item.Status.Move.Proceed)
+          _ <- if moved.status == Manager.Item.Status.Done then finished(manager, moved) else Right(())
+        yield Some(item.id)
     }
 
   private def fired(manager: Manager, kind: ManagerKindDefinition): Either[Problems, Option[Manager.Id]] =
@@ -338,11 +339,11 @@ final class Supervisor(
       Creator
   ): Either[Problems, Option[Manager.Item.Id]] =
     kind.dispatch(manager, item, Site).flatMap {
-      case ManagerKindDefinition.Dispatch.Start(workflow, state) =>
+      case ManagerKindDefinition.Dispatch.Start(workflow, state, params, budget) =>
         val request = RunService.Request(
           pipeline = RunJobs.Pipeline.lift.rewrapped(workflow),
           target = RunJobs.Target.lift.rewrapped(item.target),
-          params = RunJobs.Document("{}"),
+          params = params,
           dry = RunJobs.Dry.No,
           starter = Some(Principal.System(SystemRole.Managers)),
           specification = RunJobs.Specification.empty
@@ -354,6 +355,8 @@ final class Supervisor(
             .setTo(Some(RunJobs.Manager.lift.rewrapped(manager.id)))
             .modify(_.managerItem)
             .setTo(Some(RunJobs.ManagerItem.lift.rewrapped(item.id)))
+            .modify(_.budgetUsd)
+            .setTo(budget)
         )
         leases.fenced(lease) {
           for

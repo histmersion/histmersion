@@ -50,7 +50,7 @@ final class ManagerControllers(
       current = open
         .sorted(using Manager.Item.listed)
         .take(ManagerControllers.Limits.size(limits.page))
-        .map(ManagerControllers.item),
+        .map(marked),
       hints = hints.map(ManagerControllers.hint),
       events = events.map(ManagerControllers.event)
     )
@@ -121,7 +121,7 @@ final class ManagerControllers(
       )
       page <- steering.page(ManagerControllers.manager(id), statuses, from = from, size = size)
     yield ManagerInfo.ItemPage(
-      items = page.items.map(ManagerControllers.item),
+      items = page.items.map(marked),
       total = ManagerInfo.Count.lift.carried(page.total),
       offset = ManagerInfo.Count.lift.carried(from),
       limit = ManagerInfo.Count.lift.carried(size)
@@ -137,7 +137,7 @@ final class ManagerControllers(
           priority = asked.priority.map(Manager.Item.Priority.lift.carried(_))
         )
       )
-      .map(ManagerControllers.added)
+      .map(found => ManagerControllers.added(found, marked))
 
   def enqueue(asked: ManagerInfo.Enqueue): Either[Problems, ManagerInfo.Added] =
     steering
@@ -149,7 +149,7 @@ final class ManagerControllers(
           priority = asked.priority.map(Manager.Item.Priority.lift.carried(_))
         )
       )
-      .map(ManagerControllers.added)
+      .map(found => ManagerControllers.added(found, marked))
 
   def patch(
       id: ManagerInfo.Id,
@@ -163,7 +163,9 @@ final class ManagerControllers(
       written <- steering.patch(ManagerControllers.manager(id), Manager.Item.Id.lift.carried(item), patch)(using
         creator
       )
-    yield ManagerControllers.item(written)
+    yield marked(written)
+
+  private def marked(item: Manager.Item): ManagerInfo.Item = ManagerControllers.item(item, steering.marks(item))
 
   def hints(id: ManagerInfo.Id, all: Option[ManagerInfo.Flag]): Either[Problems, ManagerInfo.Hints] =
     managers
@@ -522,7 +524,7 @@ object ManagerControllers:
   private def tally(found: Steering.Tally): ManagerInfo.Tally =
     ManagerInfo.Tally(ManagerInfo.Status.lift.carried(found.status.wire), ManagerInfo.Count.lift.carried(found.count))
 
-  private def item(item: Manager.Item): ManagerInfo.Item =
+  private def item(item: Manager.Item, marks: Vector[ManagerKindDefinition.Mark]): ManagerInfo.Item =
     ManagerInfo.Item(
       id = ManagerInfo.ItemId.lift.carried(item.id),
       manager = ManagerInfo.Id.lift.carried(item.manager),
@@ -546,6 +548,9 @@ object ManagerControllers:
       ),
       outcome = item.outcome.map(ManagerInfo.Text.lift.carried(_)),
       origin = ManagerInfo.Text.lift.carried(item.origin.wire),
+      marks = marks.map(mark =>
+        ManagerInfo.Mark(ManagerInfo.Text.lift.carried(mark.label), ManagerInfo.Text.lift.carried(mark.text))
+      ),
       createdAt = ManagerInfo.At.lift.carried(item.created),
       updatedAt = ManagerInfo.At.lift.carried(item.updated)
     )
@@ -599,10 +604,10 @@ object ManagerControllers:
       source = Words.source(view.source)
     )
 
-  private def added(found: Steering.Added): ManagerInfo.Added =
+  private def added(found: Steering.Added, marked: Manager.Item => ManagerInfo.Item): ManagerInfo.Added =
     ManagerInfo.Added(
       manager = ManagerInfo.Id.lift.carried(found.manager),
-      items = found.items.map(item),
+      items = found.items.map(marked),
       skipped = found.skipped.map(skipped =>
         ManagerInfo.Skipped(
           ManagerInfo.Target.lift.carried(skipped.target),

@@ -13,9 +13,11 @@ final class ScriptedKind(
   def creator: Creator = Creator.unrecorded
   def cron: Option[Cron.Text] = None
   def defaults: Manager.Config = Manager.Config.empty
-  def target(asked: Manager.Item.Target): Either[Problems, Manager.Item.Target] = Right(asked)
+  def target(item: ManagerKindDefinition.Item, asked: Manager.Item.Target): Either[Problems, Manager.Item.Target] =
+    Right(asked)
   def expand(
       manager: Manager,
+      item: ManagerKindDefinition.Item,
       asked: Vector[Manager.Item.Target],
       site: ManagerKindDefinition.Site
   ): Either[Problems, ManagerKindDefinition.Expansion] =
@@ -40,6 +42,7 @@ final class ScriptedKind(
     Right(ManagerKindDefinition.Verdict.Finished(Manager.Item.Outcome("done"), item.state))
   def afterDone(manager: Manager, item: Manager.Item, site: ManagerKindDefinition.Site): Either[Problems, Unit] =
     Right(())
+  def marks(item: Manager.Item): Vector[ManagerKindDefinition.Mark] = Vector.empty
 
 object ScriptedKind:
   def runless(
