@@ -241,7 +241,7 @@ final class ServerAnswers extends Answers:
         WireProblem.Group("restore"),
         WireProblem.Case("Kept"),
         ServerAnswers.text(
-          s"the database this restore replaced is kept as '$replaced'; drop it once you no longer need it"
+          s"the database this restore replaced is kept as '$replaced' until the next restore drops it; to free its space sooner, once the restored data looks right, run DROP DATABASE \"$replaced\" in psql connected to another database of the same server"
         )
       )
     case Replacement.Refused.UnsupportedName =>
