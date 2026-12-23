@@ -154,11 +154,11 @@ final class CollectionsReplaySuite extends FunSuite:
         )
     }
 
-  private def served[A](database: Database)(use: (SyncBackend, Int, Composition, CollectionsReplayFixture) -> A): A =
+  private def served[A](database: Database)(use: (SyncBackend, Int, Composition, CollectionsFixture) -> A): A =
     value(Files.temporary(Location.Scratch) {
       val files = summon[Files^]
       val _ = value(files.write(Key("metadata.db"), Content.utf8("fixture")))
-      val fixture = CollectionsReplayFixture(files.path(Key.Root))
+      val fixture = CollectionsFixture(files.path(Key.Root))
       val sources = LibraryOracleServer.stored(database)
       val converter = new Converter:
         def convert(original: Originals.Download, quality: Converter.Quality): Either[Problems, Converter.Document] =
