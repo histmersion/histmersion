@@ -11,8 +11,9 @@ import domain.kernel.problem.Problems
 import domain.kernel.time.Year
 import kernel.Newtype
 import util.data.diagnostics.Figure
-import util.data.exchange.{Bundle, Carried}
+import util.data.exchange.{Bundle, Carried, Kind}
 import util.database.SharedState
+import util.identity.IdentityExchange
 import util.nonempty.NonEmptyVector
 
 import hearth.kindlings.optics.syntax.*
@@ -277,9 +278,19 @@ object PlaceService:
       tolerance: GazetteerService.ToleranceKm,
       referrers: Referrers = Referrers.none,
       exchange: Option[Carried.Site] = None,
-      candidates: Place.Search.Candidates
+      candidates: Place.Search.Candidates,
+      identities: Option[IdentityExchange] = None
   ) extends PlaceService:
     private def current: CatalogueState = state.get()
+
+    private def buried(gone: Place, mark: Option[Carried.Mark]): Either[Problems, Unit] =
+      given Creator = Creator.unrecorded
+      exchange
+        .zip(mark.filter(_ => gone.dataset.contains(Place.Dataset("local"))))
+        .zip(identities)
+        .fold[Either[Problems, Unit]](Right(())) { case ((site, kept), identity) =>
+          identity.bury(site.buried(kept, Kind.Place))
+        }
 
     def counted: Either[Problems, Figure.Count] = Right(Figure.Count.size(current.places))
 
@@ -984,6 +995,7 @@ object PlaceService:
             )
           case (Some(fromPlace), Some(intoPlace)) =>
             val had = (linkedFindings(f) ++ linkedFindings(i)).distinct
+            val fromMark = current.placeMarks.get(f)
             val _ = changed { (st: CatalogueState) =>
               st
                 .modify(_.places)
@@ -1023,7 +1035,7 @@ object PlaceService:
             }
             val after = linkedFindings(i)
             val unlocated = had.count(finding => !current.placements.exists((id, _) => id == finding))
-            Right(
+            buried(fromPlace, fromMark).map(_ =>
               Place.Gone(
                 placeId = f,
                 label = fromPlace.label,
@@ -1064,6 +1076,7 @@ object PlaceService:
             ) ++ referred.map(_._2)
             if refs.nonEmpty then Left(NonEmptyVector.one(Place.Problem.Referred(resolved, place.label, refs)))
             else
+              val mark = current.placeMarks.get(resolved)
               val _ = changed { (st: CatalogueState) =>
                 st
                   .modify(_.places)
@@ -1089,7 +1102,7 @@ object PlaceService:
                   .modify(_.types)
                   .using(_.filterNot(_.placeId == resolved))
               }
-              Right(
+              buried(place, mark).map(_ =>
                 Place.Gone(
                   placeId = resolved,
                   label = place.label,

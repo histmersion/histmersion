@@ -312,7 +312,8 @@ object CatalogueContributionSuite extends Assertions:
               GeometryCodec(),
               GazetteerService.ToleranceKm(10.0),
               exchange = Some(site),
-              candidates = Place.Search.Candidates(200)
+              candidates = Place.Search.Candidates(200),
+              identities = Some(identity)
             ),
             EventService.InMemory(
               state,
@@ -320,7 +321,8 @@ object CatalogueContributionSuite extends Assertions:
               TestComposition.proximity,
               sourceSite.clock,
               sourceSite.ids,
-              exchange = Some(site)
+              exchange = Some(site),
+              identities = Some(identity)
             ),
             AttestationService.InMemory(state, Some(lookup), Some(site), creation),
             EventLinkService.InMemory(
@@ -371,7 +373,8 @@ object CatalogueContributionSuite extends Assertions:
                     GeometryCodec(),
                     GazetteerService.ToleranceKm(10.0),
                     exchange = Some(location),
-                    candidates = Place.Search.Candidates(200)
+                    candidates = Place.Search.Candidates(200),
+                    identities = Some(identity)
                   ),
                   EventService.InMemory(
                     state,
@@ -379,7 +382,8 @@ object CatalogueContributionSuite extends Assertions:
                     TestComposition.proximity,
                     active.clock,
                     active.ids,
-                    exchange = Some(location)
+                    exchange = Some(location),
+                    identities = Some(identity)
                   ),
                   AttestationService.InMemory(state, Some(lookup), Some(location), creation),
                   EventLinkService.InMemory(
@@ -622,6 +626,125 @@ final class CatalogueContributionSuite extends FunSuite:
           .map(row => readFromString[EventLine](Text.raw(row.payload)))
         assertEquals(after.map(_.id), Vector(child))
         assertEquals(after.flatMap(_.parentUid), Vector.empty)
+      }
+
+    test(s"${twin.label}: a local place or event deletion leaves a tombstone with its uid and origin"):
+      given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
+      given Creator = Creator.Unattributed(Creator.Surface.Rest)
+      fixture(twin, Samples.site, s"catalogue_local_burial_${twin.label}") { world =>
+        Vector(
+          (Place.Id("zz_ruin"), Place.Label("A ruin"), Place.Lon(34d)),
+          (Place.Id("zz_mound"), Place.Label("A mound"), Place.Lon(35d)),
+          (Place.Id("zz_hill"), Place.Label("A hill"), Place.Lon(36d))
+        ).foreach { (id, label, lon) =>
+          val _ = right(
+            world.places.add(
+              Place.Add(
+                id,
+                label,
+                Place.Kind("site"),
+                Place.Point(lat = Place.Lat(40d), lon = lon),
+                Place.Source("fixture"),
+                Vector.empty,
+                None,
+                None
+              )
+            )
+          )
+        }
+        val omen = Event.Put(
+          Event.Label("An omen"),
+          Event.Kind("omen"),
+          Event.TimeSpan(notBefore = Some(Year(-1300L)), beginBy = None, endFrom = None, notAfter = None),
+          Event.Historicity("attested"),
+          geometry = None,
+          placeId = None,
+          parentId = None,
+          description = None,
+          citekey = None,
+          scale = None,
+          datings = Vector.empty,
+          edges = Vector.empty,
+          participants = Vector.empty
+        )
+        val _ = right(world.events.put(Event.Id("zz_omen"), omen))
+        val places = rows(world.carried, Kind.Place.entry, Bundle.Scope(None))
+          .map(row => readFromString[PlaceLine](Text.raw(row.payload)))
+        val events = rows(world.carried, Kind.Event.entry, Bundle.Scope(None))
+          .map(row => readFromString[EventLine](Text.raw(row.payload)))
+        assertEquals(right(world.identities.snapshot(None)).tombstones, Vector.empty)
+        val _ = right(world.events.delete(Event.Id("zz_omen")))
+        val _ = right(world.places.remove(Place.Id("zz_ruin"), None))
+        val _ = right(world.places.merge(from = Place.Id("zz_mound"), into = Place.Id("zz_hill")))
+        val expected = places
+          .filter(line => line.id != Place.Id("zz_hill"))
+          .map(line => (line.uid, Kind.Place.record, line.origin)) ++ events.map(line =>
+          (line.uid, Kind.Event.record, line.origin)
+        )
+        assertEquals(expected.size, 3)
+        assertEquals(
+          right(world.identities.snapshot(None)).tombstones
+            .map(value => (value.record, value.kind, value.origin))
+            .toSet,
+          expected.toSet
+        )
+      }
+
+    test(s"${twin.label}: an imported event under a new id follows its rename with its evidence and alias"):
+      given Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
+      given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
+      given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
+      given Creator = Creator.Unattributed(Creator.Surface.Rest)
+      fixture(twin, Samples.site, s"catalogue_import_rename_${twin.label}") { world =>
+        val source = Citekey("zzrename2000_gate")
+        val _ = right(world.sources.put(source, put, summon[Creator]))
+        val siege = Event.Put(
+          Event.Label("A siege"),
+          Event.Kind("siege"),
+          Event.TimeSpan(notBefore = Some(Year(-1300L)), beginBy = None, endFrom = None, notAfter = None),
+          Event.Historicity("attested"),
+          geometry = None,
+          placeId = None,
+          parentId = None,
+          description = None,
+          citekey = None,
+          scale = None,
+          datings = Vector.empty,
+          edges = Vector.empty,
+          participants = Vector.empty
+        )
+        val _ = right(world.events.put(Event.Id("zz_before"), siege))
+        val _ = right(
+          world.attestations.add(
+            Attestation.Add(
+              Event.Citekey.lift.carried(source),
+              Attestation.TargetType.Event,
+              Attestation.TargetId("zz_before"),
+              quote = Some(Attestation.Quote("south gate"))
+            )
+          )
+        )
+        val recorded = right(world.postgres match
+          case Some(database) =>
+            database.read(world.eventRecords.records(Bundle.Scope(None), None, Bundle.PageSize(10)))
+          case None =>
+            world.eventRecords.records(Bundle.Scope(None), None, Bundle.PageSize(10))(using new ReadTx {}))
+        val moved = recorded
+          .find(_.event.id == Event.Id("zz_before"))
+          .getOrElse(fail("no event"))
+          .modify(_.event.id)
+          .setTo(Event.Id("zz_after"))
+        val at = Bundle.Time.now(Samples.site.clock)
+        right(world.postgres match
+          case Some(database) => database.write(world.eventRecords.imported(Vector(moved), at))
+          case None           => world.eventRecords.imported(Vector(moved), at)(using new WriteTx {}))
+        val events = rows(world.carried, Kind.Event.entry, Bundle.Scope(None))
+          .map(row => readFromString[EventLine](Text.raw(row.payload)))
+        assertEquals(events.map(line => line.id -> line.uid), Vector(Event.Id("zz_after") -> moved.mark.uid))
+        val evidence = rows(world.carried, Kind.Attestation.entry, Bundle.Scope(None))
+          .map(row => readFromString[AttestationLine](Text.raw(row.payload)))
+        assertEquals(evidence.map(_.targetId), Vector(Attestation.TargetId("zz_after")))
+        assertEquals(right(world.events.aliasMap).get(Event.Id("zz_before")), Some(Event.Id("zz_after")))
       }
 
     test(s"${twin.label}: catalogue bindings carry real evidence and retain decided candidates in since exports"):

@@ -13,6 +13,8 @@ import util.nonempty.NonEmptyVector
 
 import hearth.kindlings.optics.syntax.*
 
+import scala.annotation.tailrec
+
 trait EventExchange:
   def removed(uid: Id[Record])(using WriteTx): Either[Problems, Unit]
   def imported(values: Vector[EventExchange.Recorded], at: Bundle.Time)(using WriteTx): Either[Problems, Unit]
@@ -149,8 +151,20 @@ object EventExchange:
     }
 
     def imported(values: Vector[Recorded], at: Bundle.Time)(using WriteTx): Either[Problems, Unit] = state.joined {
-      val _ = at
-      val _ = CatalogueState.updated(state) { current =>
+      val _ = CatalogueState.updated(state) { stored =>
+        @tailrec def followed(rest: List[Recorded], kept: CatalogueState): CatalogueState = rest match
+          case Nil           => kept
+          case value :: tail =>
+            val moved = kept.eventUids.collectFirst {
+              case (from, uid) if uid == value.mark.uid && from != value.event.id && kept.events.contains(from) => from
+            }
+            followed(
+              tail,
+              moved.fold(kept)(from =>
+                EventService.renamed(kept, fromId = from, to = value.event.id, mark => mark, Some(at))
+              )
+            )
+        val current = followed(values.toList, stored)
         val ids = values.map(_.event.id).toSet
         val uids = current.eventUids ++ values.map(value => value.event.id -> value.mark.uid)
         val labels = uids.map(_.swap)
