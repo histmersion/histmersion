@@ -3,8 +3,8 @@ package server
 
 import api.automation.approvals.Approval as Wire
 import api.kernel.Markdown
-import domain.automation.approvals.ApprovalControllers
 import domain.automation.agents.{RunService, RunState}
+import domain.automation.approvals.ApprovalControllers
 import domain.automation.autopilot.{AutopilotPolicy, AutopilotService}
 import domain.automation.managers.{Manager, ManagerService}
 import domain.automation.workflows.Housework
