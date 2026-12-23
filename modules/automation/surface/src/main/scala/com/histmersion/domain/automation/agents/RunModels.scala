@@ -151,7 +151,14 @@ final class RunModels[C^](
         settings <- spending.spending.left.map(RunSteps.Halt.Pause(_))
         billing <- settings.billing(used).left.map(RunSteps.Halt.Pause(_))
         client <- clients.client(used).left.map(RunSteps.Halt.Pause(_))
-        answered <- tokens.scoped(starter, definition.name, identity, limit, steps.authority) { token =>
+        answered <- tokens.scoped(
+          starter,
+          definition.name,
+          identity,
+          limit,
+          steps.authority,
+          RunToken.Tools.Offered(allowed)
+        ) { token =>
           Toolbox.lent(
             definition,
             contributed.tools.filter(tool => allowed.contains(tool.name)),

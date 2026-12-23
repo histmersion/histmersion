@@ -28,14 +28,15 @@ final class StepTokens(tokens: RunTokens, authorizer: Authorizer, grace: Live[Ru
       step: AgentRun.Step,
       limit: Duration
   )(work: Secret[RunToken.Text] => A): A =
-    scoped(starter, definition, step, limit, RunToken.Authority.unrestricted)(work)
+    scoped(starter, definition, step, limit, RunToken.Authority.unrestricted, RunToken.Tools.Definition)(work)
 
   def scoped[A](
       starter: Principal,
       definition: AgentDefinition.Name,
       step: AgentRun.Step,
       limit: Duration,
-      authority: RunToken.Authority
+      authority: RunToken.Authority,
+      tools: RunToken.Tools
   )(work: Secret[RunToken.Text] => A): A =
     val current = new RunToken.Authority:
       def admitted(reads: Set[AgentTool.Contribution.Read]): Either[Problems, Set[AgentTool.Contribution.Read]] =
@@ -50,7 +51,8 @@ final class StepTokens(tokens: RunTokens, authorizer: Authorizer, grace: Live[Ru
       step,
       LentTools.readable(authorizer, starter),
       grace.current.after(limit),
-      current
+      current,
+      tools
     )
     try work(token)
     finally tokens.revoked(step)

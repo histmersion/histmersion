@@ -170,7 +170,8 @@ abstract class DurableWorkerContract extends StepJournalContract:
                 AgentDefinition.EnrichFindings.name,
                 AgentRun.Step(StepTokens.run(record.row.id), AgentRun.Step.Name("blocked")),
                 Duration.ofMinutes(5),
-                steps.authority
+                steps.authority,
+                RunToken.Tools.Definition
               ) { _ =>
                 try work.run()
                 catch case _: InterruptedException => ()

@@ -2,7 +2,7 @@ package com.histmersion
 package domain.research.workflows
 
 import api.research.workflows.ReviewAnswer
-import domain.automation.agents.{AgentDefinition, AgentRole, RunProgram, RunService, RunSteps, StepState}
+import domain.automation.agents.{AgentDefinition, AgentRole, RunProgram, RunService, RunSteps, StepState, ToolName}
 import domain.automation.agents.generation.{Canonical, Definition, ToolStyle}
 import domain.automation.models.{Answer, Message, ModelRef, ToolLoop}
 import domain.research.articles.Critique
@@ -76,7 +76,7 @@ final class ReviewPanelist(
             codec = codecs.report,
             retries = StepState.MaxRetries.lift.carried(config.steps.retries),
             limit = config.limit,
-            allowed = AgentDefinition.ArticleRulesReviewer.tools
+            allowed = rules.allowed
           )((answer, attempt) =>
             ReviewPanel.rules(
               answer.transformInto[ReviewPanel.Rules],
@@ -100,7 +100,7 @@ final class ReviewPanelist(
             codec = codecs.report,
             retries = StepState.MaxRetries.lift.carried(config.steps.retries),
             limit = config.limit,
-            allowed = AgentDefinition.ArticleColdReader.tools
+            allowed = cold.allowed
           )((answer, attempt) =>
             ReviewPanel.coldReader(
               answer.transformInto[ReviewPanel.ColdReader],
@@ -125,7 +125,7 @@ final class ReviewPanelist(
             codec = codecs.report,
             retries = StepState.MaxRetries.lift.carried(config.steps.retries),
             limit = config.limit,
-            allowed = AgentDefinition.ArticleSkeptic.tools
+            allowed = skeptic.allowed
           )((answer, attempt) =>
             ReviewPanel.skeptic(
               answer.transformInto[ReviewPanel.Skeptic],
@@ -178,7 +178,7 @@ final class ReviewPanelist(
           codec = codecs.recheck,
           retries = StepState.MaxRetries.lift.carried(config.steps.retries),
           limit = config.limit,
-          allowed = definitionOf(reviewer).tools
+          allowed = asking.allowed
         )((answer, attempt) =>
           ReviewPanel.recheck(
             reviewer,
@@ -212,7 +212,12 @@ final class ReviewPanelist(
           RunSteps.Halt.Fail(NonEmptyVector.one(Definition.Refused(Words.file(definition), Definition.Flaw.Unreadable)))
         )
       system <- current.system(found, ToolStyle.Bare).left.map(RunSteps.Halt.Fail(_))
-    yield Asking(model, ToolLoop.System.lift.carried(system), ToolLoop.Iteration.lift.carried(found.maxTurns))
+    yield Asking(
+      model,
+      ToolLoop.System.lift.carried(system),
+      ToolLoop.Iteration.lift.carried(found.maxTurns),
+      definition.tools.filter(found.tools.contains)
+    )
 
 object ReviewPanelist:
   def shape[A](using schema: KindlingsSchema[A]): Answer.Shape =
@@ -229,7 +234,12 @@ object ReviewPanelist:
       recheckRaw: RunSteps.Codec[ReviewAnswer.Recheck]
   )
 
-  final private[workflows] case class Asking(model: ModelRef, system: ToolLoop.System, turns: ToolLoop.Iteration):
+  final private[workflows] case class Asking(
+      model: ModelRef,
+      system: ToolLoop.System,
+      turns: ToolLoop.Iteration,
+      allowed: Vector[ToolName]
+  ):
     def question[A](prompt: Message.Text, answer: Answer[A], config: ReviewArticle.Settings): ToolLoop.Step[A] =
       ToolLoop.Step(
         system = system,

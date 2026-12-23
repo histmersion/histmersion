@@ -30,12 +30,15 @@ final class AgentGateway[C^](tokens: RunTokens, contributions: Contributions[C])
       work: Toolbox[AgentTool]^{C} ?=> A
   ): Either[Problems, A] =
     for
-      admission <- tokens.admitted(presented, path)
-      current <- tokens.during(admission, admission.step)
+      current <- tokens.admitted(presented, path)
       definition <- contributions.definitions
         .find(_.name == current.definition)
         .toRight(NonEmptyVector.one(AgentGateway.Refused.Undefined(current.definition)))
-    yield Toolbox.lent(definition, contributions.tools, current.reads, current.step)(work)
+    yield
+      val offered = current.tools match
+        case RunToken.Tools.Definition     => contributions.tools
+        case RunToken.Tools.Offered(names) => contributions.tools.filter(tool => names.contains(tool.name))
+      Toolbox.lent(definition, offered, current.reads, current.step)(work)
 
 object AgentGateway:
   final case class Listed(name: ToolName, description: Contribution.Description, inputSchema: Contribution.Schema)
