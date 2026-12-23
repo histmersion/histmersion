@@ -10,7 +10,6 @@ import domain.library.{Citekey, LibraryState}
 import domain.library.page.SourcePage
 import domain.library.sources.Source
 import kernel.Newtype
-import server.views.PageCapture
 import util.identity.Record
 import util.runtime.Scope
 import util.settings.{Access, Roles}
@@ -85,15 +84,13 @@ final class ServerPagesSuite extends FunSuite:
     assert(page.cookie.exists(_.contains("HttpOnly")), page.toString)
     assert(page.body.contains(s"<meta name=\"${SessionToken.meta}\" content=\""), page.body)
     assert(
-      PageCapture
-        .served(page.body)
-        .startsWith(
-          "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">\n<meta name=\"viewport\" " +
-            "content=\"width=device-width,initial-scale=1\"><title>The walls of Zqtell · Histmersion</title>\n" +
-            "<link rel=\"stylesheet\" href=\"/web/style.css?v=0123456789abcdef0123456789abcdef\"></head>" +
-            "<body class=\"article-page\" data-page=\"source\">\n<div class=\"nav\"><a href=\"/\">← Histmersion</a></div>\n" +
-            "<main id=\"page-content\"><h1>The walls of Zqtell</h1>"
-        ),
+      served(page.body).startsWith(
+        "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">\n<meta name=\"viewport\" " +
+          "content=\"width=device-width,initial-scale=1\"><title>The walls of Zqtell · Histmersion</title>\n" +
+          "<link rel=\"stylesheet\" href=\"/web/style.css?v=0123456789abcdef0123456789abcdef\"></head>" +
+          "<body class=\"article-page\" data-page=\"source\">\n<div class=\"nav\"><a href=\"/\">← Histmersion</a></div>\n" +
+          "<main id=\"page-content\"><h1>The walls of Zqtell</h1>"
+      ),
       page.body
     )
     assert(
@@ -159,7 +156,7 @@ final class ServerPagesSuite extends FunSuite:
         s"<meta name=\"${SessionToken.meta}\" content=\"t0k3n\"><link rel=\"stylesheet\""
       )
     )
-    assertEquals(PageCapture.served(shell(Some(token))), shell(None))
+    assertEquals(served(shell(Some(token))), shell(None))
     assertEquals(
       ServerPages
         .framed("x", html"<p>x</p>", SourcePage.Shell.Fragment, ServerPages.Frame(TestComposition.build, Some(token)))
@@ -168,6 +165,8 @@ final class ServerPagesSuite extends FunSuite:
     )
 
 object ServerPagesSuite:
+  def served(page: String): String = page.replaceAll(s"""<meta name="${SessionToken.meta}" content="[^"]*">""", "")
+
   final case class Answered(
       status: Int,
       location: Option[String],

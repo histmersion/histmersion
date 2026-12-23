@@ -1469,6 +1469,34 @@ calls `invalidate` once and a refused one never; together they cover restore →
 |---|---|---|
 | 170 | the recovery no longer invalidates the storage cache (`Composition`) | MaintenanceWiringSuite |
 
+### 2.54 The last readers of the media import, cover and page answers — `oracle/media/imports.txt`, `covers.txt`, `oracle/pages/pages.txt` (deleted)
+
+What still read them (§2.45, §2.48) and what replaces each:
+
+| reader | what it compared | now |
+|---|---|---|
+| `ImportReportsSuite` | master's 28 import reports decode and round trip; the Commons dry run's Markdown | a dry Commons report and a stored museum report, written in the suite, round trip under every provider; their Markdown shows the mode, every licence row with its verdict, every refusal, revocation and failure, and the stored line; the Commons wording case keeps its literal expectation over the in-code report |
+| `OpenLibraryOracle` (AssetServiceContract, both twins), now `OpenLibraryCovers` | the four cover reports, the request trace and the stored rows with master's | the same four runs; each report is the expected one written in code (a preview lists both candidates and stores and asks nothing; a found cover is one line; a 404 is one `no cover` skip; a named ISBN wins); each run asks the large then the medium cover of its ISBN only; a stored cover has the key, name, MIME, page and image of its ISBN, the bytes and thumbnail digest of what the large and medium answers served, the Open Library credit and one cover link; the checkpoints count what was found |
+| `ImportRows.ofProviders` (PostgresAssetServiceSuite) | every Open Library asset, link and checkpoint column with master's rows | `ImportRows.intact`: every stored digest matches its bytes, no display link without its picture, no semantic link |
+| `CoverReportsSuite` | the Calibre skip categories with master's | the two named categories, one each, written in the suite |
+| `ImportsSurfaceContract`, `RegisteredMediaContract` | one refusal text each | the bulk refusal is `BulkApply` and names the job endpoint; the unknown-provider refusal is `Unknown(asked, available)` with `available` the ordered, distinct catalogue (builtins and both plugins), and its text names the asked provider and that list |
+| `ArticleRenderSuite` (server views) | the article page (two variants), the review line and history with master's markup | the page orders heading, metadata, notice, prose, backlinks and footer and escapes every value; citations are numbered once per source in first-appearance order (aliases folded), the footer follows that numbering with bylines, titles, status badges and identifiers, and a missing cited source is marked; with nothing cited the footer comes from the prose and the trailing Sources list stays; the review history lists each round and finding with its outcome; a goal links with its stage badge |
+
+The three answer files and `PageCapture` (master's page chrome adapter) are deleted; no reader is left
+(`answer-provenance.json` and `master-run-provenance.json` still list them as provenance, as they list the earlier
+deleted `licences.txt`; only `scripts/dev/media-oracle-answers.py` reads those).
+
+The server suites were not run locally: since 2026-12-23 sbt is capped at a 4 GB heap machine-wide and `server/Test`
+does not compile in it, so these conversions are verified by the pre-push queue. The mutations are planned and are
+still to run (on a machine where `server/Test` compiles):
+
+| # | mutation | expected to be caught by |
+|---|---|---|
+| 171 | the import Markdown shows an allowed licence as **no** (`MediaImport.markdown`) | ImportReportsSuite — to run |
+| 172 | the article page numbers citations by citekey instead of first appearance (`ArticleLinks.numbering`) | ArticleRenderSuite — to run |
+| 173 | the cover thumbnail is fetched at the large size (`CoverFiles.Remote`) | AssetServiceContract's Open Library case, both twins — to run |
+| 174 | the unknown-provider refusal lists only the registered plugins (`RegisteredMedia.describe`) | RegisteredMediaContract, both twins — to run |
+
 ## 3. Inventory
 
 `rewrite/m12/oracle-inventory.tsv` is regenerated with `python3 tools/refactor/OracleRetirement.py --write` in each

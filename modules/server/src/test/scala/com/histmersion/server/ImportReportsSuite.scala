@@ -17,34 +17,69 @@ import domain.media.imports.{
 import kernel.boundary.text.Show.shown
 
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString}
-import hearth.kindlings.jsoniterjson.Json
-import hearth.kindlings.jsoniterjson.codec.JsonCodec
 import hearth.kindlings.optics.syntax.*
 import munit.FunSuite
 
-import scala.io.Source
-
 final class ImportReportsSuite extends FunSuite:
-  private def original: Vector[MediaImport.Report] =
-    val source = Source.fromResource("oracle/media/imports.txt")
-    val body = try source.mkString
-    finally source.close()
-    "(?ms)^report: (\\{.*?^\\})".r
-      .findAllMatchIn(body)
-      .map(found => Option(found.group(1)).getOrElse(fail("no report body")))
-      .filter(body =>
-        readFromString[Json](body)(using JsonCodec.jsonValueCodec).asObject.exists(_("provider").nonEmpty)
-      )
-      .map(body => readFromString[MediaImport.Report](body))
-      .toVector
+  private def commonsBy(provider: String): MediaImport.Report = readFromString[MediaImport.Report](
+    """{"batches":0,"byLicence":[{"allowed":false,"key":"CC-BY-NC-SA-4.0","n":1},""" +
+      """{"allowed":true,"key":"CC-BY-SA-2.5","n":1}],"byRole":[{"allowed":true,"key":"image","n":1},""" +
+      """{"allowed":true,"key":"plan","n":1}],"categories":0,"dryRun":true,"failed":[],"files":2,"items":2,""" +
+      s""""linked":0,"pending":7,"provider":"$provider","rejected":[{"allowed":true,""" +
+      """"key":"licence cc-by-nc-sa not allowed for wikimedia-commons","n":1}],"revoked":[],"samples":[],""" +
+      """"statements":2,"stored":0,"targets":1,"updated":0}"""
+  )
 
-  test("every original import report decodes without an answer update and round trips"):
-    val reports = original
-    assertEquals(reports.size, 28)
-    reports.foreach(report => assertEquals(readFromString[MediaImport.Report](writeToString(report)), report))
+  private def storedBy(provider: String): MediaImport.Report = readFromString[MediaImport.Report](
+    """{"batches":2,"byLicence":[{"allowed":true,"key":"CC0-1.0","n":3}],"byRole":[],"categories":1,""" +
+      """"dryRun":false,"failed":["one download timed out"],"files":3,"items":3,"linked":4,"pending":0,""" +
+      s""""provider":"$provider","rejected":[],"revoked":["CC-BY-NC-4.0 on one kept picture"],"samples":[],""" +
+      """"statements":3,"stored":2,"targets":2,"updated":1}"""
+  )
 
-  test("the original Commons dry run keeps master's report wording and refusal visibility"):
-    val report = original.head
+  private def commons: MediaImport.Report = commonsBy("wikimedia-commons")
+  private def stored: MediaImport.Report = storedBy("met-museum")
+
+  private val providers = Vector(
+    "art-institute-chicago",
+    "cleveland-museum",
+    "europeana",
+    "library-of-congress",
+    "met-museum",
+    "open-context",
+    "pleiades",
+    "smithsonian",
+    "wikimedia-commons",
+    "wikimedia-commons-depicts",
+    "zq-own",
+    "zq-search"
+  )
+
+  test("an import report of every provider, dry or stored, round trips through its codec"):
+    for
+      name <- providers
+      variant <- Vector(commonsBy(name), storedBy(name))
+    do assertEquals(readFromString[MediaImport.Report](writeToString(variant)), variant, name)
+
+  test("a report's Markdown shows its mode, every licence with its verdict and every refusal and note"):
+    Vector(commons, stored).foreach { report =>
+      val text = MediaImport.markdown(report).shown
+      val preview = report.dryRun == MediaImport.DryRun(literal = true)
+      assert(text.linesIterator.next().endsWith(if preview then "(dry run — nothing stored)" else "(stored)"), text)
+      assertEquals(text.contains("**Stored:**"), !preview, text)
+      report.byLicence.foreach { tally =>
+        val verdict = if tally.allowed == MediaImport.Flag(literal = true) then "yes" else "**no**"
+        assert(text.contains(s"| `${tally.key.shown}` | ${tally.n.shown} | $verdict |"), text)
+      }
+      report.rejected.foreach(tally => assert(text.contains(s"- ${tally.key.shown}: ${tally.n.shown}"), text))
+      (report.revoked ++ report.failed).foreach(note => assert(text.contains(s"- ${note.shown}"), text))
+    }
+    assert(
+      MediaImport.markdown(stored).shown.contains("**Stored:** 2 new · 1 refreshed · 4 link(s) · 1 Commons category")
+    )
+
+  test("the Commons dry run keeps its report wording and refusal visibility"):
+    val report = commons
     assertEquals(
       MediaImport.markdown(report).shown,
       Vector(

@@ -1242,13 +1242,10 @@ modules/server/src/test/resources/oracle/media/builtin-generated.json	oracle-fil
 modules/server/src/test/resources/oracle/media/builtin-inputs.json	oracle-file	needs a law	not certified; audit the cases before removal
 modules/server/src/test/resources/oracle/media/builtin-inputs.md	oracle-file	needs a law	not certified; audit the cases before removal
 modules/server/src/test/resources/oracle/media/builtin-provenance.json	oracle-file	needs a law	not certified; audit the cases before removal
-modules/server/src/test/resources/oracle/media/covers.txt	oracle-file	needs a law	not certified; audit the cases before removal
 modules/server/src/test/resources/oracle/media/exchange.txt	oracle-file	needs a law	not certified; audit the cases before removal
-modules/server/src/test/resources/oracle/media/imports.txt	oracle-file	needs a law	not certified; audit the cases before removal
 modules/server/src/test/resources/oracle/media/master-run-provenance.json	oracle-file	needs a law	not certified; audit the cases before removal
 modules/server/src/test/resources/oracle/media/pictures.txt	oracle-file	needs a law	not certified; audit the cases before removal
 modules/server/src/test/resources/oracle/merge/plans.txt	oracle-file	needs a law	not certified; audit the cases before removal
-modules/server/src/test/resources/oracle/pages/pages.txt	oracle-file	needs a law	not certified; audit the cases before removal
 modules/server/src/test/resources/oracle/registries/data.txt	oracle-file	needs a law	not certified; audit the cases before removal
 modules/server/src/test/resources/oracle/research/answers.sha256	oracle-file	needs a law	not certified; audit the cases before removal
 modules/server/src/test/resources/oracle/research/articles.txt	oracle-file	needs a law	not certified; audit the cases before removal
@@ -1470,6 +1467,7 @@ modules/server/src/test/scala/com/histmersion/server/CardReloadingSuite.scala	su
 modules/server/src/test/scala/com/histmersion/server/CardServiceContract.scala	reader-support	needs a law	not certified; audit the cases before removal
 modules/server/src/test/scala/com/histmersion/server/CatalogueContributionSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
 modules/server/src/test/scala/com/histmersion/server/CatalogueLintSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
+modules/server/src/test/scala/com/histmersion/server/CatalogueMergeApplySuite.scala	suite-review	needs a law	not certified; audit the cases before removal
 modules/server/src/test/scala/com/histmersion/server/CatalogueOracle.scala	replay-support	needs a law	not certified; audit the cases before removal
 modules/server/src/test/scala/com/histmersion/server/CataloguePlanningContractSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
 modules/server/src/test/scala/com/histmersion/server/CataloguePluginsHostSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
@@ -1515,8 +1513,6 @@ modules/server/src/test/scala/com/histmersion/server/IiifHttpSuite.scala	suite-r
 modules/server/src/test/scala/com/histmersion/server/IllustrationCompositionSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
 modules/server/src/test/scala/com/histmersion/server/IllustrationReloadingSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
 modules/server/src/test/scala/com/histmersion/server/ImportCompositionSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
-modules/server/src/test/scala/com/histmersion/server/ImportReportsSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
-modules/server/src/test/scala/com/histmersion/server/ImportRows.scala	reader-support	needs a law	not certified; audit the cases before removal
 modules/server/src/test/scala/com/histmersion/server/ImportServiceContract.scala	reader-support	needs a law	not certified; audit the cases before removal
 modules/server/src/test/scala/com/histmersion/server/ImportsSurfaceContract.scala	reader-support	needs a law	not certified; audit the cases before removal
 modules/server/src/test/scala/com/histmersion/server/InMemoryAgentStateSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
@@ -1581,7 +1577,7 @@ modules/server/src/test/scala/com/histmersion/server/NativeCheckSuite.scala	suit
 modules/server/src/test/scala/com/histmersion/server/NoteRoundTripSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
 modules/server/src/test/scala/com/histmersion/server/OpenApiContractSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
 modules/server/src/test/scala/com/histmersion/server/OpenLibraryCompositionSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
-modules/server/src/test/scala/com/histmersion/server/OpenLibraryOracle.scala	replay-support	needs a law	not certified; audit the cases before removal
+modules/server/src/test/scala/com/histmersion/server/OpenLibraryCovers.scala	reader-support	needs a law	not certified; audit the cases before removal
 modules/server/src/test/scala/com/histmersion/server/OpenLibraryReloadingSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
 modules/server/src/test/scala/com/histmersion/server/OracleAnswer.scala	replay-support	needs a law	not certified; audit the cases before removal
 modules/server/src/test/scala/com/histmersion/server/OracleAnswerSuite.scala	replay-suite	needs a law	not certified; audit the cases before removal
@@ -1676,7 +1672,6 @@ modules/server/src/test/scala/com/histmersion/server/views/ArticleReviewSuite.sc
 modules/server/src/test/scala/com/histmersion/server/views/ArticleSlugsSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
 modules/server/src/test/scala/com/histmersion/server/views/ArticleSourcesSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
 modules/server/src/test/scala/com/histmersion/server/views/ArticleVersionsSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
-modules/server/src/test/scala/com/histmersion/server/views/PageCapture.scala	reader-support	needs a law	not certified; audit the cases before removal
 modules/upstreams/core/src/test/resources/ATTRIBUTION.txt	resource-review	needs a law	not certified; audit the cases before removal
 modules/upstreams/core/src/test/resources/core-keyless.json	resource-review	needs a law	not certified; audit the cases before removal
 modules/upstreams/landing/src/test/resources/landing/ATTRIBUTION.txt	resource-review	needs a law	not certified; audit the cases before removal

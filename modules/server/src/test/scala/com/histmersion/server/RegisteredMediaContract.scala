@@ -49,8 +49,6 @@ import org.ekrich.config.ConfigFactory
 import java.time.Duration
 import java.util.concurrent.atomic.AtomicReference
 
-import scala.io.Source
-
 abstract class RegisteredMediaContract extends FunSuite:
   protected def fixture[A](use: MediaStoreContract.Fixture => A): A
 
@@ -206,11 +204,19 @@ abstract class RegisteredMediaContract extends FunSuite:
         Vector(Registry.Id("zq-search"), Registry.Id("zq-own"))
       )
       val refused = service.resolve(ImportProvider.Name("zq-nothing")).left.toOption.getOrElse(fail("not refused"))
-      val source = Source.fromResource("oracle/media/imports.txt")
-      val original = try
-        source.getLines().find(_.startsWith("refused: unknown media provider")).getOrElse(fail("no refusal"))
-      finally source.close()
-      assertEquals(ServerAnswers().wire(refused.toVector.head).text.shown, original.stripPrefix("refused: "))
+      val available =
+        ImportProvider.known(Vector(ImportProvider.Name("zq-search"), ImportProvider.Name("zq-own"))).map(_.name)
+      assertEquals(
+        refused.toVector,
+        Vector(ImportProvider.Problem.Unknown(ImportProvider.Name("zq-nothing"), available))
+      )
+      assertEquals(available.distinct, available)
+      Vector("wikidata", "depicts", "europeana", "zq-own", "zq-search").foreach { name =>
+        assert(available.map(_.shown).contains(name), name)
+      }
+      val text = ServerAnswers().wire(refused.toVector.head).text.shown
+      assert(text.contains("'zq-nothing'"), text)
+      assert(text.contains(available.map(_.shown).mkString(", ")), text)
       assertEquals(
         service.describe(ImportProvider.Name("commons")),
         Left(NonEmptyVector.one(ImportProvider.Problem.Unavailable(ImportProvider.Name("wikidata"))))
