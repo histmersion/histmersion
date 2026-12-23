@@ -3958,7 +3958,8 @@ RunErrorsSuite one and architecture 26 in 13 suites. These runs are uncached wit
 compile and complete test compilation pass after the known incremental EndpointSecurityInputsOps cycle;
 a fixture's HOCON-text/config mismatch was corrected before the successful run. All 18 Scala files pass
 ImportConventions. The generated configuration reference adds only the two settings rows; the strict
-documentation build, full format check and failure canary pass. The separate first original enrichment
+documentation build passes. The initial format check missed the then-untracked RunFeedbackSuite; the
+post-staging E-FORMAT failure and its repair are recorded in §16.45. The separate first original enrichment
 comparison remains under development; no full frozen block, frozen reference replacement, enforcement change
 or native build is claimed.
 
@@ -3972,3 +3973,17 @@ eight RunStart properties; a recursive comparison confirms every existing value 
 This step groups only the generated cli.md and openapi.json references with this ledger entry. They were
 produced by generateReferencePages from the compiled registry, and the strict documentation check passes.
 No frozen transcript or contract was re-recorded, and this documentation step adds no workflow replay credit.
+
+### 16.45 Start a resumed model execution with fresh retry feedback
+
+RunSteps starts a resumed model execution with empty validation feedback, matching the original RunCtx loop.
+It retains the recorded attempt count and therefore the remaining judged rounds. A rejection during the
+resumed execution still becomes the next attempt's feedback. The existing pause/resume contract now checks
+both boundaries explicitly. RunFeedbackSuite is formatted after the post-staging E-FORMAT check caught the
+new file missed by the earlier tracked-only formatting run.
+
+This step groups RunSteps, RunStepsSuite and the RunFeedbackSuite format repair. RunStepsSuite passes 33
+cases, EngineSuite four, RunFeedbackSuite six and RunModelsSuite two, all uncached with none ignored.
+The three Scala files pass ImportConventions. The full format check and failure canary now pass, as does
+the strict documentation check.
+No frozen transcript or contract is re-recorded, and no full workflow replay or native build is claimed.
