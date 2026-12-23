@@ -30,11 +30,18 @@ object SpanCorrecting:
     start match
       case Start.Serve        => Right(())
       case Start.CorrectSpans =>
-        transactor.write(SpanCorrection.corrected()).flatMap { rows =>
-          rows.foreach(row => inbox.record(trace, Event.Actor.Server, Vector.empty, written(row)))
+        transactor.write(SpanCorrection.corrected()).flatMap { corrected =>
+          corrected.rows.foreach(row => inbox.record(trace, Event.Actor.Server, Vector.empty, written(row)))
           writer.round()
+          corrected.left.foreach(span =>
+            Logger.root.warn(
+              s"not corrected, fix by hand: ${span.table}.${span.column} row ${span.key} " +
+                s"holds ${span.before}, which no year-0 or earliest-year correction makes a historical span"
+            )
+          )
           Logger.root.info(
-            s"corrected ${rows.size.toString} stored spans; each is a Written event of the structured log"
+            s"corrected ${corrected.rows.size.toString} stored spans; each is a Written event of the structured log" +
+              s"; ${corrected.left.size.toString} left for the owner, each listed above"
           )
           Left(NonEmptyVector.one(Ended.Corrected))
         }

@@ -8,7 +8,6 @@ import kernel.boundary.db.PeriodDb
 import kernel.boundary.db.NewtypeDb.given
 import kernel.verified.time.AstronomicalYear
 import util.database.Sql.{rows, written}
-import util.nonempty.NonEmptyVector
 
 import com.augustnagro.magnum.sql
 import io.github.iltotore.iron.constraint.any.Pure
@@ -29,6 +28,8 @@ object SpanCorrection:
 
   final case class Pending(table: Schema.Table, column: Schema.Column, key: Row.Key, before: Row.Span, verdict: Verdict)
       derives CanEqual
+
+  final case class Corrected(rows: Vector[Row], left: Vector[Pending]) derives CanEqual
 
   enum Verdict derives CanEqual:
     case Correctable(after: Row.Span)
@@ -93,13 +94,10 @@ object SpanCorrection:
           .map(judged => Pending(table = table, column = column, key = found._1, before = found._2, verdict = judged))
       })
 
-  def corrected()(using WriteTx): Either[Problems, Vector[Row]] =
-    pending().flatMap { found =>
-      val refused = found.collect { case Pending(table, column, _, _, Verdict.Uncorrectable) =>
-        DatabaseProblem.UncorrectableSpan(table = table, column = column)
-      }.distinct
-      NonEmptyVector.from(refused).toLeft(()).flatMap(_ => applied())
-    }
+  def corrected()(using WriteTx): Either[Problems, Corrected] =
+    pending().flatMap(found =>
+      applied().map(rows => Corrected(rows = rows, left = found.filter(_.verdict == Verdict.Uncorrectable)))
+    )
 
   private def applied()(using WriteTx): Either[Problems, Vector[Row]] =
     val _ = sql"""CREATE TEMP TABLE span_corrections (tbl text, col text, key text, before text, after text)
@@ -108,6 +106,8 @@ object SpanCorrection:
       DECLARE
         spans record;
         keyed text;
+        low text;
+        high text;
         fixed text;
         wrong text;
       BEGIN
@@ -125,10 +125,14 @@ object SpanCorrection:
             FROM pg_index i
             JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = ANY (i.indkey::int2[])
            WHERE i.indrelid = format('public.%I', spans.tbl)::regclass AND i.indisprimary;
-          fixed := format('int8range(CASE WHEN lower(%I) = 0 THEN 1 WHEN lower(%I) < -10000000 THEN -10000000 '
-                          'ELSE lower(%I) END, CASE WHEN upper(%I) = 1 THEN 0 ELSE upper(%I) END)',
-                          spans.col, spans.col, spans.col, spans.col, spans.col);
-          wrong := format('lower(%I) = 0 OR upper(%I) = 1 OR lower(%I) < -10000000', spans.col, spans.col, spans.col);
+          low := format('CASE WHEN lower(%I) = 0 THEN 1 WHEN lower(%I) < -10000000 THEN -10000000 ELSE lower(%I) END',
+                        spans.col, spans.col, spans.col);
+          high := format('CASE WHEN upper(%I) = 1 THEN 0 ELSE upper(%I) END', spans.col, spans.col);
+          fixed := format('int8range(%s, %s)', low, high);
+          wrong := format('(lower(%I) = 0 OR upper(%I) = 1 OR lower(%I) < -10000000) '
+                          'AND (%s IS NULL OR %s IS NULL OR %s < %s) AND coalesce(%s <= 1000000, true) '
+                          'AND coalesce(%s > -10000000 AND %s <= 1000001, true)',
+                          spans.col, spans.col, spans.col, low, high, low, high, low, high, high);
           EXECUTE format('INSERT INTO span_corrections SELECT %L, %L, concat_ws(%L, %s), %I::text, (%s)::text '
                          'FROM public.%I WHERE %s',
                          spans.tbl, spans.col, '/', keyed, spans.col, fixed, spans.tbl, wrong);

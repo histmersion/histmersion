@@ -52,7 +52,9 @@ does not change, and with the old app installed beside it so that rollback is sw
   `histmersion-server --correct-spans` applies it once, in one transaction, over every `int8range` column of every
   base table (generated columns follow their sources; triggers stay on, so the derived rows and `updated_at` follow),
   records every changed row as a `Written` event of the structured log (table, key, `before -> after`) and stops
-  without migrating. It is no Flyway migration, so V117 stays the cut-over's only one; the corrected years are ones the
+  without migrating. A span the rule cannot make historical (only year 0, an end before −10,000,000, a bound after
+  1,000,000) is left as it was and logged by table, column, key and value for the owner to fix by hand; every other
+  span is still corrected, and the data check keeps listing the ones left (`UncorrectableSpan`). It is no Flyway migration, so V117 stays the cut-over's only one; the corrected years are ones the
   current app reads, so the rollback below needs nothing more. Until it has run, a read meeting such a span answers
   `database`/`UncorrectedSpan` (409) naming the table, the column and the command.
 - Bundles carry the newest migration that changes tables or rows (owner decision 2026-12-19): index-only migrations
