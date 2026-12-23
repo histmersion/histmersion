@@ -36,6 +36,7 @@ object AgentTool:
     def name: ToolName
     def description: Contribution.Description
     def inputSchema: Contribution.Schema
+    def modelSchema: Contribution.Schema = inputSchema
     def reads: Set[Contribution.Read]
     def call(arguments: Contribution.Arguments)(using Grant[Granting]): Either[Problems, Contribution.Answer]
 

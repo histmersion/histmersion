@@ -4,17 +4,18 @@ package api.library.agents
 import api.kernel.time.Year
 import api.library.Citekey
 import api.library.acquisition.Discovered
+import api.library.agents.Schemas.omittableCollection
 import api.library.query.Query as WireQuery
 import api.library.search.{Facet, Search as WireSearch}
 import api.library.sources.{Passages as WirePassages, View}
 import kernel.Newtype
 import kernel.boundary.json.NewtypeJson.given
-import kernel.boundary.json.WireConfig.given
+import kernel.boundary.json.WireConfig.OmitNone.given
 
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
 import hearth.kindlings.tapirschemaderivation.KindlingsSchema
 import io.github.iltotore.iron.constraint.any.Pure
-import sttp.tapir.Schema.annotations.{description, format}
+import sttp.tapir.Schema.annotations.{customise, description, encodedName, format}
 
 object LibraryToolInput:
   type Section = Section.T
@@ -23,6 +24,7 @@ object LibraryToolInput:
   type Kind = Kind.T
   object Kind extends Newtype[String, Pure]
 
+  @encodedName("AgentGetSourceInput")
   final case class GetSource(
       citekey: Citekey,
       @description("summary|findings|notes|toc|body|all (default: summary+findings+notes)")
@@ -50,16 +52,21 @@ object LibraryToolInput:
   ) derives KindlingsJsonValueCodec,
         KindlingsSchema
 
+  @encodedName("AgentSearchInput")
   final case class Search(
       @description("Free text: words AND-ed, \"a phrase\", -word, or")
       query: Option[WireSearch.Words],
       @description("Every one required")
+      @customise(omittableCollection[WireSearch.Topic])
       topics: Option[Vector[WireSearch.Topic]],
       @description("Every one required")
+      @customise(omittableCollection[WireSearch.Tag])
       tags: Option[Vector[WireSearch.Tag]],
       @description("Any one, a substring of an author's name")
+      @customise(omittableCollection[WireSearch.Author])
       authors: Option[Vector[WireSearch.Author]],
       @description("Any of foundational|current|contested|superseded|debunked|retracted|unassessed")
+      @customise(omittableCollection[WireSearch.Status])
       status: Option[Vector[WireSearch.Status]],
       @description("Period start, a signed year (BCE negative)")
       from: Option[Year],
@@ -74,6 +81,7 @@ object LibraryToolInput:
   ) derives KindlingsJsonValueCodec,
         KindlingsSchema
 
+  @encodedName("AgentFacetsInput")
   final case class Facets(
       @description("tags|authors|places|topics|status")
       field: Facet.Field,

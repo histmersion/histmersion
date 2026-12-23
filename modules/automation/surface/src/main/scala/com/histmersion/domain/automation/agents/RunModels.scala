@@ -110,9 +110,7 @@ final class RunModels[C^](
             identity
           ) {
             val toolbox = summon[Toolbox[AgentTool.All[Ts]]]
-            val offered = contributed.tools
-              .filter(tool => toolbox.names.contains(tool.name))
-              .map(tool => ModelTurn.Offered(tool.name, tool.description, tool.inputSchema))
+            val offered = RunModels.offered(contributed.tools, allowed = allowed, available = toolbox.names)
             val runner: ToolLoop.Runner^{toolbox} = (called: Message.Call) =>
               toolbox
                 .call(called.tool, AgentTool.Contribution.Arguments.lift.carried(called.input))
@@ -131,7 +129,7 @@ final class RunModels[C^](
                 whole.request(
                   definition.name,
                   known = contributed.tools.map(_.name),
-                  offered = toolbox.names,
+                  offered = offered.map(_.name),
                   token = token
                 )
               )
@@ -179,6 +177,16 @@ final class RunModels[C^](
     }
 
 object RunModels:
+  private[agents] def offered[C^](
+      tools: Vector[AgentTool.Contribution^{C}],
+      allowed: Vector[ToolName],
+      available: Vector[ToolName]
+  ): Vector[ModelTurn.Offered] =
+    allowed.distinct
+      .filter(available.contains)
+      .flatMap(name => tools.find(_.name == name))
+      .map(tool => ModelTurn.Offered(tool.name, tool.description, tool.modelSchema))
+
   trait Whole extends SharedCapability:
     def request(
         definition: AgentDefinition.Name,
