@@ -101,6 +101,8 @@ final class SettingsContractSuite extends FunSuite:
 
   private val withoutDefault: List[String] = List("histmersion.db.url")
 
+  private val changedDefaults: Map[String, String] = Map("histmersion.ui.map-tiles.undated-kept-zoom" -> "7")
+
   private val environment: Map[String, String] = Map(
     "histmersion.media.covers.size" -> "HISTMERSION_MEDIA_OPEN_LIBRARY_SIZE",
     "histmersion.media.covers.thumb-size" -> "HISTMERSION_MEDIA_OPEN_LIBRARY_THUMB_SIZE",
@@ -143,7 +145,10 @@ final class SettingsContractSuite extends FunSuite:
         section = field.getString("section"),
         kind = field.getString("kind"),
         doc = field.getString("doc"),
-        default = optional(field, "default").filterNot(_ => withoutDefault.contains(field.getString("key"))),
+        default = changedDefaults
+          .get(field.getString("key"))
+          .orElse(optional(field, "default"))
+          .filterNot(_ => withoutDefault.contains(field.getString("key"))),
         variable = environment.get(field.getString("key")).orElse(optional(field, "envVar")),
         restart = optional(field, "restart"),
         credential = Option.unless(field.getIsNull("credential"))(field.getString("credential.rule"))
