@@ -23,11 +23,7 @@ final class ResearchChecks(audits: AuditControllers) extends Checks:
       .reports(asked, Wire.Limit.lift.carried(limit))
       .map(found => asked.zip(found).map((rule, wire) => ResearchChecks.reported(ResearchChecks.named(rule), wire)))
 
-  def fix(rule: Rule.Name)(using
-      Granted.LibraryWrite,
-      Granted.ResearchWrite,
-      Granted.LintFix
-  ): Either[Problems, Fixed] =
+  def fix(rule: Rule.Name)(using Granted.LintFix): Either[Problems, Fixed] =
     val asked = ResearchChecks.rules.filter(known => ResearchChecks.named(known) == rule)
     if asked.isEmpty then Right(Fixed.none)
     else

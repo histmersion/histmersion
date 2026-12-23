@@ -131,6 +131,9 @@ object Granted:
       Minting.atOperations()
       new LintFix(principal)
 
+  type LibraryRepair = Granted[Permission.LibraryWrite | Permission.LintFix]
+  type ResearchRepair = Granted[Permission.ResearchWrite | Permission.LintFix]
+
   final class Minting(q: Quotes) extends MacroCommonsScala3(using q):
     private val operations = "com.histmersion.operations"
 

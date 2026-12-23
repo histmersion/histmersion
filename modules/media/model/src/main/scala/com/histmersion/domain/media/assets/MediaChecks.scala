@@ -32,8 +32,4 @@ final class MediaChecks(licences: LicenceCheck) extends Checks:
         )
       )
 
-  def fix(rule: Rule.Name)(using
-      Granted.LibraryWrite,
-      Granted.ResearchWrite,
-      Granted.LintFix
-  ): Either[Problems, Fixed] = Right(Fixed.none)
+  def fix(rule: Rule.Name)(using Granted.LintFix): Either[Problems, Fixed] = Right(Fixed.none)

@@ -12,9 +12,9 @@ import util.database.SharedState
 
 trait CheckService:
   def report(rules: Vector[Check.Rule]): Either[Problems, Vector[Check]]
-  def resolve(using Granted.LibraryWrite): Either[Problems, Edge.Count]
-  def reindex(using Granted.LibraryWrite): Either[Problems, Check.Reindexed]
-  def fix(using Granted.LibraryWrite): Either[Problems, Check.Fixed] =
+  def resolve(using Granted.LibraryRepair): Either[Problems, Edge.Count]
+  def reindex(using Granted.LibraryRepair): Either[Problems, Check.Reindexed]
+  def fix(using Granted.LibraryRepair): Either[Problems, Check.Fixed] =
     for
       resolved <- resolve
       reindexed <- reindex
@@ -35,7 +35,7 @@ object CheckService:
     rules.map(rule => Check(rule, shelf.found(rule, site.suggestions, site.parser)))
 
   private def reindexed(site: Site, shelf: Either[Problems, Shelf])(using
-      Granted.LibraryWrite
+      Granted.LibraryRepair
   ): Either[Problems, Check.Reindexed] =
     shelf.map(_.unindexed).map { stale =>
       val batch = Shelf.budgeted(stale, site.budget)
@@ -52,18 +52,18 @@ object CheckService:
     def report(rules: Vector[Check.Rule]): Either[Problems, Vector[Check]] =
       transactor.read(repository.shelf).map(shelf => reported(shelf, rules, site))
 
-    def resolve(using Granted.LibraryWrite): Either[Problems, Edge.Count] = site.sources.resolve(Check.fixer)
+    def resolve(using Granted.LibraryRepair): Either[Problems, Edge.Count] = site.sources.resolve(Check.fixer)
 
-    def reindex(using Granted.LibraryWrite): Either[Problems, Check.Reindexed] =
+    def reindex(using Granted.LibraryRepair): Either[Problems, Check.Reindexed] =
       reindexed(site, transactor.read(repository.shelf))
 
   final class InMemory(state: SharedState[LibraryState], site: Site) extends CheckService:
     def report(rules: Vector[Check.Rule]): Either[Problems, Vector[Check]] =
       Right(reported(shelved(state.get()), rules, site))
 
-    def resolve(using Granted.LibraryWrite): Either[Problems, Edge.Count] = site.sources.resolve(Check.fixer)
+    def resolve(using Granted.LibraryRepair): Either[Problems, Edge.Count] = site.sources.resolve(Check.fixer)
 
-    def reindex(using Granted.LibraryWrite): Either[Problems, Check.Reindexed] =
+    def reindex(using Granted.LibraryRepair): Either[Problems, Check.Reindexed] =
       reindexed(site, Right(shelved(state.get())))
 
   private def shelved(library: LibraryState): Shelf =

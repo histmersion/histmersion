@@ -89,11 +89,7 @@ final class CatalogueChecks(events: EventService, places: PlaceCheckService) ext
           )
         }
 
-  def fix(rule: Rule.Name)(using
-      Granted.LibraryWrite,
-      Granted.ResearchWrite,
-      Granted.LintFix
-  ): Either[Problems, Fixed] =
+  def fix(rule: Rule.Name)(using Granted.LintFix): Either[Problems, Fixed] =
     CatalogueChecks.rules.find(known => CatalogueChecks.named(known) == rule) match
       case Some(CatalogueCheck.Rule.PlaceKind) =>
         places

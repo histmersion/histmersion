@@ -197,15 +197,17 @@ abstract class AuditServiceContract extends FunSuite:
 object AuditServiceContract:
   final class Vanishing(articles: ArticleService) extends WritingServiceContract.Delegating(articles):
     override def rewritten(rewrite: Article.Rewrite, creator: Creator)(using
-        Granted.ResearchWrite
+        Granted.ResearchRepair
     ): Either[Problems, Article] =
-      articles.deleted(rewrite.slug).flatMap(_ => articles.rewritten(rewrite, creator))
+      articles
+        .deleted(rewrite.slug)(using Granted.ResearchWrite(Principal.Local))
+        .flatMap(_ => articles.rewritten(rewrite, creator))
 
   final class Racing(articles: ArticleService, rival: Article.Rewrite)
       extends WritingServiceContract.Delegating(articles):
     private val raced = AtomicBoolean(false)
     override def rewritten(rewrite: Article.Rewrite, creator: Creator)(using
-        Granted.ResearchWrite
+        Granted.ResearchRepair
     ): Either[Problems, Article] =
       if raced.compareAndSet(false, true) then
         val _ = articles.rewritten(rival, Creator.Manual(Creator.Part.Unrecorded))

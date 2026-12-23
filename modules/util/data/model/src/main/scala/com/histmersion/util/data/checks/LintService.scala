@@ -16,8 +16,6 @@ trait LintService:
       Granted.MediaRead
   ): Either[Problems, Vector[LintReport]]
   def fix(requested: Vector[Rule.Name])(using
-      Granted.LibraryWrite,
-      Granted.ResearchWrite,
       Granted.LintFix
   ): Either[Problems, Fixed]
 
@@ -41,8 +39,6 @@ object LintService:
         Granted.MediaRead
     ): Either[Problems, Vector[LintReport]] = reported(plan, owners, requested, limit)
     def fix(requested: Vector[Rule.Name])(using
-        Granted.LibraryWrite,
-        Granted.ResearchWrite,
         Granted.LintFix
     ): Either[Problems, Fixed] = fixed(plan, owners, requested)
 
@@ -56,8 +52,6 @@ object LintService:
         Granted.MediaRead
     ): Either[Problems, Vector[LintReport]] = reported(plan, owners, requested, limit)
     def fix(requested: Vector[Rule.Name])(using
-        Granted.LibraryWrite,
-        Granted.ResearchWrite,
         Granted.LintFix
     ): Either[Problems, Fixed] = fixed(plan, owners, requested)
 
@@ -88,8 +82,6 @@ object LintService:
     yield ordered
 
   private def fixed(plan: CheckPlan, owners: Vector[Checks], requested: Vector[Rule.Name])(using
-      Granted.LibraryWrite,
-      Granted.ResearchWrite,
       Granted.LintFix
   ): Either[Problems, Fixed] =
     plan.fixes(requested).flatMap { chosen =>

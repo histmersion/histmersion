@@ -16,4 +16,4 @@ trait Checks:
   ): Either[Problems, Vector[LintReport]]
   def fix(
       rule: Rule.Name
-  )(using Granted.LibraryWrite, Granted.ResearchWrite, Granted.LintFix): Either[Problems, Fixed]
+  )(using Granted.LintFix): Either[Problems, Fixed]
