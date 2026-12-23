@@ -196,8 +196,7 @@ initialised with.
 
 ## Portable bundles
 
-A third way to carry a collection, built to be **merged** rather than restored
-([`docs/research-merge-import.md`](https://github.com/histmersion/histmersion/blob/master/docs/research-merge-import.md)): a `.hmx` bundle is a lossless,
+A third way to carry a collection, built to be **merged** rather than restored: a `.hmx` bundle is a lossless,
 logical export of the database content — sources with their OCR bodies and stored originals,
 findings, edges, assessments, aliases, articles with their versions and old slugs, assets, asset
 links, attestations, events (with what the catalogues say about them, the sources proposed or decided as

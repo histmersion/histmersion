@@ -1,6 +1,6 @@
 # Plugins
 
-What stays from today (`docs/research-plugins.md` §15–25, ADRs 0001, 0003, 0008, 0011): one `Plugin` service found by
+What stays from today (ADRs 0001, 0003, 0008, 0011, 0078): one `Plugin` service found by
 `ServiceLoader`, typed per-plugin config with secret references, staged registries, per-jar reachability metadata, the
 relink kit with pre-flight and rollback, JVM mode, optional GPG provenance, the testkit on the real host, the install's
 Maven repository, plugins never shade. What changes is the authority a plugin gets and the surface it sees.

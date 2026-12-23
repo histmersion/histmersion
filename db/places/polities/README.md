@@ -1,6 +1,6 @@
 # Bronze- and Iron-Age polity polygons
 
-Seed data for the §1.6a gazetteer (`docs/plan.md`), wave-2 row 2.2. One GeoJSON
+Seed data for the gazetteer (`docs/adr/0076-database-of-record-and-the-source-as-unit.md`). One GeoJSON
 `FeatureCollection` per canonical period, covering the corpus's six core areas —
 **Anatolia, Aegean, Levant, Mesopotamia, Egypt, Pontic–Caspian steppe** — plus a
 `macro_regions.geojson` holding the six areas themselves.
@@ -86,8 +86,8 @@ Sources that were checked and **not** used:
 
 ## How the periods were chosen
 
-The five period files follow the conventional Near-Eastern chronology used in
-`docs/plan.md`, with the **middle chronology** for Mesopotamian dates:
+The five period files follow the conventional Near-Eastern chronology, with the **middle chronology** for
+Mesopotamian dates:
 
 | file | span | why that boundary |
 |---|---|---|

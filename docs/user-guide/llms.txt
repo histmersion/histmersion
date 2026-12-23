@@ -25,7 +25,8 @@ Connect an MCP client to the configured public URL plus /mcp (default http://loc
 - [Credentials](how-to/credentials/)
 - [Backups and portable bundles](how-to/backup-and-bundles/)
 - [Writing guide](https://github.com/histmersion/histmersion/blob/next/docs/writing-guide.md)
-- [Visualization guide](https://github.com/histmersion/histmersion/blob/next/docs/visualization-guide.md)
+- [Visualization rules](contributing/visualization/)
+- [Media providers](reference/media-providers/)
 
 ## References
 

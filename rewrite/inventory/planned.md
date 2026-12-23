@@ -24,7 +24,7 @@ milestone; **after** = after the cut-over (`../roadmap.md` M13+), with its seam 
 | The SQL hatch (`query`) cannot read authentication or personal tables | G75 | core |
 | A permission list with roles as settings (E33); agents capped at the rights of whoever started them, scheduled runs with a configured role (E34) | G114 part 2, #62 | core |
 | Every request the page makes is authorised the same way; the key is not readable by script | G106 | core |
-| Accounts and sign-in: accounts and roles in config, password hashes by secret reference, sessions and personal access tokens in the database, `histmersion people …`, a local token file for the CLI and MCP shim | #99, `docs/research-multi-user.md` | after (seam: `Principal.Person(User.Id)` and `Self` from day one) |
+| Accounts and sign-in: accounts and roles in config, password hashes by secret reference, sessions and personal access tokens in the database, `histmersion people …`, a local token file for the CLI and MCP shim | #99, ADR 0082 | after (seam: `Principal.Person(User.Id)` and `Self` from day one) |
 | Creating POSTs are idempotent, by key or by nature (`queue add`, `start_run`) | G124 | core |
 | Concurrent edits cannot silently overwrite each other: every patch/put carries a revision, 409 on conflict (E39: before publishing); internal read-modify-write too | G85, B5 | core |
 | Agent runtimes reach the agent MCP endpoint on loopback by default; every refusal logged with its reason | #117 | parity+ |

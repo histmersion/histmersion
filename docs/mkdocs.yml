@@ -102,11 +102,13 @@ nav:
       - "MCP tools": "reference/mcp-tools.md"
       - "REST API": "reference/rest-api.md"
       - "Skills": "reference/skills.md"
+      - "Media providers": "reference/media-providers.md"
       - "Formatting lint": "reference/formatting-lint.md"
       - "Troubleshooting": "reference/troubleshooting.md"
   - "Contributing":
       - "contributing/index.md"
       - "Architecture": "contributing/architecture.md"
+      - "Visualization rules": "contributing/visualization.md"
       - "Native image": "contributing/native-image.md"
       - "Working on these docs": "contributing/docs.md"
 markdown_extensions:

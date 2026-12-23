@@ -75,8 +75,7 @@ A live Semantic Scholar call — seconds per source. Run it on
 - **Translate the proposed edge kinds before recording.** `followups` proposes
   `confirms|challenges|refutes|supersedes|cites`; the corpus stores
   `references|challenges|refutes|updates|superseded_by`. `cites`/`confirms` → `references`;
-  `supersedes` → a `superseded_by` edge on the **older** source. (Handed to the code stream,
-  `docs/plan.md` §6.)
+  `supersedes` → a `superseded_by` edge on the **older** source.
 - `followups {id, apply:true}` records edges automatically, but only for papers already in the
   corpus. Check what it wrote with `neighbors`.
 - Rows with `in corpus: —` are acquisition candidates, not evidence.

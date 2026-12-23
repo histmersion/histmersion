@@ -100,3 +100,12 @@ has nothing left to govern. Year arithmetic in 0010 is sharpened by D5: historic
 | [0068](0068-share-site-tile-projections-and-period-selection.md) | Share site tile projections and period selection |
 | [0074](0074-publish-converted-source-figures.md) | Publish converted source bodies and figures together |
 | [0075](0075-prepare-verified-runtime-jars-for-ci-native-images.md) | Prepare verified Runtime jars before CI builds native images |
+| [0076](0076-database-of-record-and-the-source-as-unit.md) | The database is the record, the source is the unit of every result, and the CLI only speaks HTTP |
+| [0077](0077-domain-map.md) | The domain map: catalogue, library, research, personal, a generic automation engine and supporting areas |
+| [0078](0078-plugin-decisions.md) | Plugins: one service, built-in first-party plugins, no unauthorised source in this repository |
+| [0079](0079-exchange-and-merge-decisions.md) | What a bundle carries, who decides a merge, and how places will merge deterministically |
+| [0080](0080-ai-plans-auto-ingest-and-review-stops.md) | A subscription plan serves only its owner, auto-ingest is opt-in, and review stops on churn that does not converge |
+| [0081](0081-web-ui-decisions.md) | The web UI: styling in CSS, MapLibre behind the app's own map interface, settings in the file, Wikipedia last |
+| [0082](0082-people-and-access.md) | People and access: four roles, no admin reading of others' notes, agents act as their starter |
+| [0083](0083-graalvm-innovation-line.md) | GraalVM follows the innovation line, pinned by SHA-256 |
+| [0084](0084-superseded-research-doc-decisions.md) | Superseded decisions of the retired research documents |

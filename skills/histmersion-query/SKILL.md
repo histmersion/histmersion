@@ -232,7 +232,7 @@ all N. Two cautions on the output:
 - The **proposed** edge kinds are `confirms|challenges|refutes|supersedes|cites` — a *different*
   vocabulary from the kinds actually stored (`references, challenges, refutes, updates,
   superseded_by`). `cites` and `confirms` and `supersedes` are not storable kinds. Never write
-  `cites` or `supersedes` in prose; the code stream is reconciling the two lists (`docs/plan.md` §6).
+  `cites` or `supersedes` in prose; the code stream is reconciling the two lists.
 - Rows with `in corpus: —` are acquisition candidates, not evidence. Record them:
   `queue add acquire "<title> — critique of <ck>"`.
 
@@ -253,7 +253,7 @@ Same three lists (`acquire` = what the **user** must obtain · `tasks` = the age
 The CLI's read verb is the **bare list name** — `histmersion queue tasks`, not `histmersion queue show tasks`
 (that errors). MCP's is `action: "list"` — `"show"` errors with
 `_unknown action 'show' — use list, add, done or recheck_`. There is no MCP `rm`/`export`/`import`; the code
-stream is aligning them (`docs/plan.md` §6).
+stream is aligning them.
 
 ## Rules
 

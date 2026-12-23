@@ -51,7 +51,7 @@ verified parts are also checked by Stainless. Read
 | agents, tools and human writes | {{ repo_file("rewrite/design/agents.md") }} |
 | library choices | {{ repo_file("rewrite/design/dependencies.md") }} |
 | prose compiled from sources | {{ repo_file("docs/writing-guide.md") }} |
-| map and timeline evidence | {{ repo_file("docs/visualization-guide.md") }} |
+| map and timeline evidence | [Visualization rules](visualization.md) |
 | inherited decisions and rewrite status | {{ repo_file("docs/adr/README.md") }} |
 
 Master's retained research notes are historical context. The rewrite design, milestone acceptance

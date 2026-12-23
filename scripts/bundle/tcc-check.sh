@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Does a macOS privacy permission (TCC) survive a relink when the binary is signed by an UNTRUSTED
-# self-signed identity? (docs/research-plugins.md §9.2, §21.2.) The automated proxy
+# self-signed identity? (docs/adr/0002-macos-local-signing-identity.md.) The automated proxy
 # (scripts/bundle/tests/kit-scripts-test.sh with HISTMERSION_TEST_KEYCHAIN=1) shows two such binaries
 # share one designated requirement and satisfy each other's; whether TCC honours that for an untrusted
 # certificate needs a REAL privacy prompt, which only a person can answer. This script does everything

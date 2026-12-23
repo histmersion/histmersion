@@ -67,7 +67,7 @@ such as `#only-light` on image files are theme selectors, not HTML anchors.
   `repo_file` macro in `docs/main.py`, which makes a GitHub link to next.
 - Jinja is active. Wrap literal template syntax in a Jinja raw block.
 - Use Mermaid for flows. Use screenshots for the interface. Follow
-  {{ repo_file("docs/visualization-guide.md") }} for maps and uncertainty.
+  [Visualization rules](visualization.md) for maps and uncertainty.
 - Keep secrets, personal details and machine-specific paths out of examples.
 - Link [Responsible use](../responsible-use.md) from instructions for fetching or publishing content.
 

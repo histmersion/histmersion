@@ -41,7 +41,7 @@ runs adversarial reviews — all through one plugin install.
 The four review agents and the skills under `plugin/` are **generated** — the interactive Claude Code
 rendering of the canonical definitions (`agents/<name>.md`, `skills/<name>/SKILL.md` at the repo root,
 which name tools by placeholder, `{{tool:get_source}}`). The server bundles the same definitions for
-its own pipelines and renders them for every CLI runtime (docs/research-agent-runtimes.md). Edit the
+its own pipelines and renders them for every CLI runtime (`rewrite/design/agents.md`). Edit the
 canonical files, then `just plugin`; `PluginTreeSuite` fails while `plugin/` is stale. A workspace
 that still has its own `.claude/agents/article-*.md` or `.claude/skills/` can drop them once the plugin
 is installed.
