@@ -17,6 +17,7 @@ final class RunToken private[agents] (
     val definition: AgentDefinition.Name,
     val step: AgentRun.Step,
     val reads: Set[AgentTool.Contribution.Read],
+    val tools: RunToken.Tools,
     val expires: RunToken.Expiry,
     authority: RunToken.Authority
 ):
@@ -33,6 +34,10 @@ final class RunToken private[agents] (
   override def toString: String = s"RunToken($definition, ${step.run})"
 
 object RunToken:
+  enum Tools derives CanEqual:
+    case Definition
+    case Offered(names: Vector[ToolName])
+
   trait Authority:
     def admitted(reads: Set[AgentTool.Contribution.Read]): Either[Problems, Set[AgentTool.Contribution.Read]]
 
@@ -95,12 +100,12 @@ object RunToken:
   final case class Admission(
       definition: AgentDefinition.Name,
       step: AgentRun.Step,
-      reads: Set[AgentTool.Contribution.Read]
+      reads: Set[AgentTool.Contribution.Read],
+      tools: Tools = Tools.Definition
   ) derives CanEqual
 
   enum Refused extends Problem derives CanEqual:
     case Unauthenticated
     case OtherAgent(holder: AgentDefinition.Name, asked: AgentDefinition.Name)
-    case OtherStep(holder: AgentRun.Step, asked: AgentRun.Step)
 
     def outcome: Outcome = Outcome.Refused

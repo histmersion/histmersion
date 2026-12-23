@@ -48,6 +48,20 @@ final class AgentGatewaySuite extends FunSuite:
 
     def bearer(definition: AgentDefinition.Name, reads: Set[Contribution.Read]): RunToken.Offered =
       val _ = tokens.issued(definition, step, reads, RunToken.Lifetime.of(Duration.ofMinutes(5)))
+      drawn()
+
+    def narrowed(definition: AgentDefinition.Name, offered: Vector[ToolName]): RunToken.Offered =
+      val _ = tokens.scoped(
+        definition,
+        step,
+        everything,
+        RunToken.Lifetime.of(Duration.ofMinutes(5)),
+        RunToken.Authority.unrestricted,
+        RunToken.Tools.Offered(offered)
+      )
+      drawn()
+
+    private def drawn(): RunToken.Offered =
       val text = "hmrt_" + Vector.fill(4)(HexFormat.of().toHexDigits(replayed.nextLong())).mkString
       RunToken.Offered.bearer(
         RunToken.Text.presented(Text.header(s"Bearer $text")).getOrElse(fail("the bearer header was refused"))
@@ -110,6 +124,28 @@ final class AgentGatewaySuite extends FunSuite:
         Left(Toolbox.Refused.Withheld(name)),
         name.toString
       )
+    )
+
+  test("M3: the gateway lends only the tools the step offered, not every tool of the definition"):
+    val fixture = Fixture()
+    val all = AgentDefinition.ArticleFixer.tools
+    assert(all.sizeIs > 1)
+    val kept = all.take(1)
+    val token = fixture.narrowed(AgentDefinition.ArticleFixer.name, kept)
+    assertEquals(fixture.gateway.listed(token, RunToken.Path.Shared).map(_.map(_.name)), Right(kept))
+    all
+      .drop(1)
+      .foreach(name =>
+        assertEquals(
+          fixture.gateway.called(token, RunToken.Path.Shared, name, arguments).left.map(_.head),
+          Left(Toolbox.Refused.NotOffered(name, kept)),
+          name.toString
+        )
+      )
+    val first = kept.headOption.getOrElse(fail("no tool"))
+    assertEquals(
+      fixture.gateway.called(token, RunToken.Path.Shared, first, arguments),
+      answers.get(first).toRight(fail("no answer"))
     )
 
   test("a token is bound to its step: revoked, it lends nothing"):

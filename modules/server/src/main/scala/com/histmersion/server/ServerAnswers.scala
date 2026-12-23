@@ -702,8 +702,6 @@ object ServerAnswers:
           WireProblem.Case("OtherAgent"),
           text(s"the run token is ${holder.shown}'s, not ${asked.shown}'s")
         )
-      case RunToken.Refused.OtherStep(_, _) =>
-        entry(group, WireProblem.Case("OtherStep"), WireProblem.Text("the run token belongs to another step"))
 
   private def toolbox(problem: Toolbox.Refused): WireProblem =
     val group = WireProblem.Group("agent")

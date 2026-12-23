@@ -93,7 +93,8 @@ abstract class QuotaPublicationContract extends FunSuite:
       AgentRun.Step(AgentRun.Id("quota"), AgentRun.Step.Name("model")),
       Set.empty,
       RunToken.Lifetime.of(Duration.ofSeconds(60)),
-      steps.authority
+      steps.authority,
+      RunToken.Tools.Definition
     )
     tokens
 

@@ -5,6 +5,7 @@ import domain.automation.subjects.AgentRun
 import domain.kernel.problem.Problems
 import util.database.SharedState
 import util.nonempty.NonEmptyVector
+import util.runtime.Scope
 
 import munit.FunSuite
 
@@ -34,7 +35,7 @@ final class RunTokensSuite extends FunSuite:
       RunToken.Offered.bearer(RunToken.Text.drawn(text))
 
     def scoped(authority: RunToken.Authority): RunToken.Offered =
-      val secret = tokens.scoped(fixer, step, reads, minute, authority)
+      val secret = tokens.scoped(fixer, step, reads, minute, authority, RunToken.Tools.Definition)
       val text = "hmrt_" + Vector.fill(4)(HexFormat.of().toHexDigits(replayed.nextLong())).mkString
       assert(secret.verifies(RunToken.Text.drawn(text))(_ == _), "the scoped token is the seeded draw")
       RunToken.Offered.bearer(RunToken.Text.drawn(text))
@@ -94,13 +95,11 @@ final class RunTokensSuite extends FunSuite:
       Right(RunToken.Admission(skeptic, otherStep, reads))
     )
 
-  test("an admission is good only for the step, and so the run, it was issued for"):
+  test("an admission carries the step it was issued for"):
     val fixture = Fixture()
-    val admission = fixture.tokens.admitted(fixture.issued(fixer, step, minute), RunToken.Path.Shared)
-    assertEquals(admission.flatMap(fixture.tokens.during(_, step)), admission)
     assertEquals(
-      admission.flatMap(fixture.tokens.during(_, otherStep)),
-      Left(NonEmptyVector.one(RunToken.Refused.OtherStep(holder = step, asked = otherStep)))
+      fixture.tokens.admitted(fixture.issued(fixer, step, minute), RunToken.Path.Shared),
+      Right(RunToken.Admission(fixer, step, reads, RunToken.Tools.Definition))
     )
 
   test("L4: publishing re-checks the token's authority, whatever its own publishing step does"):
@@ -121,6 +120,33 @@ final class RunTokensSuite extends FunSuite:
       unauthenticated
     )
     assertEquals(published.get(), Vector.empty)
+
+  test("M1: publishing holds no token lock while its work runs, so other runs' tokens move meanwhile"):
+    val fixture = Fixture()
+    val offered = fixture.issued(fixer, step, minute)
+    val other = fixture.issued(skeptic, otherStep, minute)
+    val moved = fixture.tokens.publishing(offered, RunToken.Path.Shared) {
+      Right(Scope.supervised {
+        Scope
+          .fork {
+            fixture.tokens.revoked(otherStep)
+            fixture.tokens.admitted(other, RunToken.Path.Shared)
+          }
+          .join()
+      })
+    }
+    assertEquals(moved, Right(unauthenticated))
+
+  test("M1: a token revoked while its publication runs refuses the answer"):
+    val fixture = Fixture()
+    val offered = fixture.issued(fixer, step, minute)
+    assertEquals(
+      fixture.tokens.publishing(offered, RunToken.Path.Shared) {
+        fixture.tokens.revoked(step)
+        Right(())
+      },
+      unauthenticated
+    )
 
   test("an unknown or forged token is refused"):
     val fixture = Fixture()

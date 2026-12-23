@@ -93,7 +93,8 @@ final class RunWatchdogFixture(
           AgentDefinition.EnrichFindings.name,
           AgentRun.Step(StepTokens.run(record.row.id), AgentRun.Step.Name("blocked")),
           Duration.ofMinutes(5),
-          steps.authority
+          steps.authority,
+          RunToken.Tools.Definition
         ) { _ =>
           val bearer = RunWatchdogFixture.offered(predicted)
           val _ = offered.updateAndGet(_ :+ bearer)
