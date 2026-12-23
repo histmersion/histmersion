@@ -1,5 +1,6 @@
 package histmersion.enforcement
 
+import com.github.sbt.git.SbtGit.git
 import org.scalafmt.sbt.ScalafmtPlugin.autoImport.*
 import org.scalajs.sbtplugin.ScalaJSPlugin
 import sbt.*
@@ -11,6 +12,14 @@ object HistmersionBuild extends AutoPlugin {
 
   val rulesProject: String = "enforcement-rules"
   val rootId: String = "histmersion"
+  val untaggedVersion: String = "0.0.0-SNAPSHOT"
+
+  val cacheStableVersion: Setting[?] =
+    version := {
+      val tagged = git.gitCurrentTags.value.nonEmpty
+      val described = version.value
+      if tagged then described else untaggedVersion
+    }
 
   override def extraProjects: Seq[Project] = Architecture.parts.map(project)
 
@@ -27,6 +36,7 @@ object HistmersionBuild extends AutoPlugin {
       .aggregate(Architecture.parts.map(p => LocalProject(p.id): ProjectReference)*)
       .settings(
         scalaVersion := Versions.scala,
+        cacheStableVersion,
         Compile / unmanagedSourceDirectories := Nil,
         Test / unmanagedSourceDirectories := Nil,
         Compile / unmanagedResourceDirectories := Nil,
@@ -65,6 +75,7 @@ object HistmersionBuild extends AutoPlugin {
       if part.rulesPlugin then rulesPluginOption else Def.task(Seq.empty[String])
     Seq(
       organization := "com.histmersion",
+      cacheStableVersion,
       scalaVersion := Versions.scala,
       scalafmtOnCompile := false,
       libraryDependencies ++= part.libraries.flatMap(_.modules) ++ Libraries.tests.modules ++ Canary.extraLibraries(

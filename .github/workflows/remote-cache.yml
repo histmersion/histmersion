@@ -19,6 +19,7 @@ jobs:
       CI: "true"
       BUILDBUDDY_API_KEY: ${{ secrets.BUILDBUDDY_API_KEY }}
       HISTMERSION_REMOTE_CACHE_UPLOAD: "true"
+      HISTMERSION_TEST_DB_URL: jdbc:postgresql://127.0.0.1:55432/histmersion_test
     steps:
       - uses: actions/checkout@v4
         with:
