@@ -79,17 +79,23 @@ object TestDatabase:
       .open(settings, application)(use)
       .fold(problems => fail(s"the test database did not open: ${problems.toString}"), a => a)
 
-  private[database] def scopedName(suite: String, location: String): String =
+  private[database] def scopedName(suite: String, location: String, base: String): String =
     val normalized = suite.toLowerCase(Locale.ROOT)
     val prefix = normalized.take(24).map { character =>
       if character >= 'a' && character <= 'z' || character >= '0' && character <= '9' || character == '_' then character
       else '_'
     }
-    val digest = MessageDigest.getInstance("SHA-256").digest(s"$location|$normalized".getBytes(UTF_8))
+    val digest = MessageDigest.getInstance("SHA-256").digest(s"$base|$location|$normalized".getBytes(UTF_8))
     s"util_database_${prefix}_${HexFormat.of().formatHex(digest, 0, 8)}_test"
 
+  private[database] def baseOf(url: String): String = URI.create(url.stripPrefix("jdbc:")).getPath.drop(1)
+
   private def scratchName(suite: String): String =
-    scopedName(suite = suite, location = getClass.getProtectionDomain.getCodeSource.getLocation.toExternalForm)
+    scopedName(
+      suite = suite,
+      location = getClass.getProtectionDomain.getCodeSource.getLocation.toExternalForm,
+      base = baseOf(adminUrl)
+    )
 
   def emptying(tables: Vector[String]): String =
     if tables.isEmpty then ""
