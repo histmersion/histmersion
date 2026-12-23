@@ -1020,6 +1020,9 @@ final class Composition(
       ): Either[Problems, Maintenance.Reindexed] =
         sources.reindexed(slice, maintenance.budget.current, creator)
     ,
+    maintenanceRecovery
+  )
+  lazy val maintenanceRecovery: Maintenance.Recovery =
     new Maintenance.Recovery:
       def invalidate()(using quiet: Writes.Quiet): Vector[Problems] =
         storageCache.invalidate()
@@ -1057,7 +1060,6 @@ final class Composition(
           Job.Kind("merge-apply")
         ) ++ recoveredKinds.map(_.kind)
         origins ++ kinds.distinct.flatMap(kind => restored.interrupted(kind).left.toOption)
-  )
   lazy val vacuumJobs: VacuumJobs = VacuumJobs(maintenanceService, jobs, maintenance.admission, answers)
   lazy val maintenanceControllers: MaintenanceControllers =
     MaintenanceControllers(
