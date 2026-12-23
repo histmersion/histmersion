@@ -417,6 +417,20 @@ final class GrantedHttpSuite extends FunSuite:
     )
     assertEquals(sent.get().map(_.hidden.size), Vector(1, 1, 0))
 
+  test("a credential is dropped on a hop to the same host over another scheme or port"):
+    val (http, sent) = routed(
+      Map(
+        Url("https://api.zq.example/a") -> moved(Status(302), Header.Value("http://api.zq.example/b")),
+        Url("http://api.zq.example/b") -> moved(Status(302), Header.Value("https://api.zq.example:8443/c")),
+        Url("https://api.zq.example:8443/c") -> ok
+      )
+    )
+    assertEquals(
+      http.get(Http.Url("https://api.zq.example/a"), Vector(credential)).map(_.status),
+      Right(Http.Answer.Status(200))
+    )
+    assertEquals(sent.get().map(_.hidden.size), Vector(1, 0, 0))
+
   test("more than five redirects in a row are Unreachable"):
     val (http, sent) = routed(
       Map(
