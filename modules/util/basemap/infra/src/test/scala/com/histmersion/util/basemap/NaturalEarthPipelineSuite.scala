@@ -69,7 +69,8 @@ final class NaturalEarthPipelineSuite extends FunSuite:
         NaturalEarth.FeatureLimit(16)
       )
     ).filter(NaturalEarth.within(_, region))
-    val limits = NaturalEarthTiles.Limits(NaturalEarthTiles.Limits.Tiles(1024), NaturalEarthTiles.Limits.Bytes(1048576L))
+    val limits =
+      NaturalEarthTiles.Limits(NaturalEarthTiles.Limits.Tiles(1024), NaturalEarthTiles.Limits.Bytes(1048576L))
     obtained(NaturalEarthTiles.generate(labels, PmTiles.Zoom(8), limits, Basemap.Cancellation.never))
       .map(tile => ArchiveTiles.Address.of(tile.id) -> ArchiveTiles.decoded(tile.bytes))
       .toMap

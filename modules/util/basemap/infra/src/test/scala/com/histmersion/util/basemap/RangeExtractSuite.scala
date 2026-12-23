@@ -134,9 +134,9 @@ final class RangeExtractSuite extends FunSuite:
       val data = PmTiles.ByteOffset.rawOf(header.dataOffset)
       val needed = listed.filter(entry => wanted(mode, ArchiveTiles.Address.of(entry.tileId)))
       val start = data + needed.map(entry => PmTiles.ByteOffset.rawOf(entry.offset)).min
-      val end = data + needed.map(entry =>
-        PmTiles.ByteOffset.rawOf(entry.offset) + PmTiles.Entry.Length.rawOf(entry.length).toLong
-      ).max - 1L
+      val end = data + needed
+        .map(entry => PmTiles.ByteOffset.rawOf(entry.offset) + PmTiles.Entry.Length.rawOf(entry.length).toLong)
+        .max - 1L
       val ranges = requests
         .flatMap(_.headers.find(_.name == Header.Name("Range")))
         .map(header => Basemap.Text.rawOf(Basemap.Text.lift.carried(header.value)))

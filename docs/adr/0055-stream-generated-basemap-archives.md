@@ -44,6 +44,7 @@ Disk planning counts the grid runs, staged PNG estimate and output PNG estimate 
 Only a completed, verified archive replaces the current file. ETOPO1 and GEBCO settings choose
 the acquisition path in the composition root; demanded tiles continue to use ETOPO1.
 
-`MakeSeaFloorFixtures.py` invokes the pinned original service with synthetic HTTP and an inline
-job adapter. The recorded complete archives compare byte for byte in `SeaFloorOracleSuite`,
-including the actual metadata from the original service and its Unix-epoch clock.
+`SeaFloorPipelineSuite` runs both acquisitions with synthetic HTTP and checks the decoded archives:
+ETOPO1 serves exactly the answered template tiles, GEBCO one rendered PNG for each tile its region
+touches, both with their recorded source, region and fetch time. (Until 2026-12-23 the archives
+were compared byte for byte with the pinned original service's output.)
