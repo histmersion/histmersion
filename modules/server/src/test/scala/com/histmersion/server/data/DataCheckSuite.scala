@@ -2,6 +2,8 @@ package com.histmersion
 package server.data
 
 import api.data.checks.DataCheckReport
+import domain.automation.approvals.ApprovalTables
+import domain.automation.subjects.Approval
 import server.ServerExit
 import util.data.registry.Contribution
 import util.database.{DatabaseProblem, DatabaseSettings, Schema, SpanCorrection, TableCensus}
@@ -148,4 +150,22 @@ final class DataCheckSuite extends FunSuite:
     assertEquals(
       DataCheck.Owned.values.toVector.flatMap(_.tables).distinct.size,
       DataCheck.Owned.values.toVector.flatMap(_.tables).size
+    )
+
+  test("N1: the approvals are read through their row type, a proposal next refuses named by its kind"):
+    assert(DataCheck.Owned.values.toVector.flatMap(_.tables).contains(Schema.Table("approvals")))
+    assertEquals(
+      DataCheck.approvals(
+        ApprovalTables.Report(
+          read = 7L,
+          refused = Map(ApprovalTables.Refusal.Proposal(Approval.Kind("article-plan")) -> 85L)
+        )
+      ),
+      Vector(
+        DataCheck.Read(
+          Schema.Table("approvals"),
+          DataCheck.Tally.of(7L),
+          Vector(DataCheck.Refusal(DataCheck.Label.of("proposal article-plan"), DataCheck.Tally.of(85L)))
+        )
+      )
     )

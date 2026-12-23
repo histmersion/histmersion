@@ -2,12 +2,14 @@ package com.histmersion
 package server.data
 
 import api.data.checks.DataCheckReport
+import domain.automation.approvals.ApprovalTables
 import domain.kernel.database.Transactor
 import domain.kernel.problem.Problems
 import domain.library.findings.stored.FindingTables
 import domain.library.sources.stored.SourceTables
 import domain.personal.stored.PersonalTables
 import kernel.Newtype
+import kernel.boundary.text.Show.shown
 import server.ServerExit
 import util.data.registry.Contribution
 import util.database.{Schema, SpanCorrection, Sql, TableCensus}
@@ -44,12 +46,14 @@ final class DataCheck(transactor: Transactor, contributions: Vector[Contribution
     if owned.tables.exists(role.unreadable.contains) then DataCheck.Outcome.Skipped
     else
       val found = owned match
-        case DataCheck.Owned.Jobs     => transactor.read(JobTable().check(fetch)).map(DataCheck.jobs)
-        case DataCheck.Owned.Personal => transactor.read(PersonalTables().check(fetch)).map(DataCheck.personal)
-        case DataCheck.Owned.Identity => transactor.read(IdentityTables().check(fetch)).map(DataCheck.identity)
-        case DataCheck.Owned.Log      => transactor.read(LogTables().check(fetch)).map(DataCheck.log)
-        case DataCheck.Owned.Findings => transactor.read(FindingTables().check(fetch)).map(DataCheck.findings)
-        case DataCheck.Owned.Sources  => transactor.read(SourceTables().check(fetch)).map(DataCheck.sources)
+        case DataCheck.Owned.Jobs      => transactor.read(JobTable().check(fetch)).map(DataCheck.jobs)
+        case DataCheck.Owned.Personal  => transactor.read(PersonalTables().check(fetch)).map(DataCheck.personal)
+        case DataCheck.Owned.Identity  => transactor.read(IdentityTables().check(fetch)).map(DataCheck.identity)
+        case DataCheck.Owned.Log       => transactor.read(LogTables().check(fetch)).map(DataCheck.log)
+        case DataCheck.Owned.Findings  => transactor.read(FindingTables().check(fetch)).map(DataCheck.findings)
+        case DataCheck.Owned.Sources   => transactor.read(SourceTables().check(fetch)).map(DataCheck.sources)
+        case DataCheck.Owned.Approvals =>
+          transactor.read(ApprovalTables().check(fetch)).map(DataCheck.approvals)
       found.fold(DataCheck.Outcome.Failed(_), DataCheck.Outcome.Read(_))
 
 object DataCheck:
@@ -66,7 +70,7 @@ object DataCheck:
   def history: Schema.Table = Schema.Table("flyway_schema_history")
 
   enum Owned derives CanEqual:
-    case Jobs, Personal, Identity, Log, Findings, Sources
+    case Jobs, Personal, Identity, Log, Findings, Sources, Approvals
 
     def tables: Vector[Schema.Table] = this match
       case Jobs     => Vector(Schema.Table("jobs"))
@@ -78,9 +82,10 @@ object DataCheck:
           Schema.Table("tombstones"),
           Schema.Table("alias_tombstones")
         )
-      case Log      => Vector(Schema.Table("log_events"), Schema.Table("log_writes"), Schema.Table("log_counts"))
-      case Findings => Vector(Schema.Table("findings"))
-      case Sources  => Vector(Schema.Table("sources"))
+      case Log       => Vector(Schema.Table("log_events"), Schema.Table("log_writes"), Schema.Table("log_counts"))
+      case Findings  => Vector(Schema.Table("findings"))
+      case Sources   => Vector(Schema.Table("sources"))
+      case Approvals => Vector(Schema.Table("approvals"))
 
   final case class Refusal(label: Label, count: Tally) derives CanEqual
 
@@ -138,6 +143,19 @@ object DataCheck:
         Schema.Table("findings"),
         Tally.of(report.findings.read),
         report.findings.malformed.toVector.map(labelled)
+      )
+    )
+
+  def approvals(report: ApprovalTables.Report): Vector[Read] =
+    Vector(
+      Read(
+        Schema.Table("approvals"),
+        Tally.of(report.read),
+        report.refused.toVector.map {
+          case (ApprovalTables.Refusal.Row, count)            => Refusal(Label.of("row"), Tally.of(count))
+          case (ApprovalTables.Refusal.Proposal(kind), count) =>
+            Refusal(Label.of(s"proposal ${kind.shown}"), Tally.of(count))
+        }
       )
     )
 
