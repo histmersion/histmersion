@@ -4416,3 +4416,19 @@ need `AutoApprovalsConfig`, the modes and caps of `agents.approvals.auto`, which
 the decision's manager event and worklog line, and the T28 surfaces are not built; the goal-plan gates on focus
 (`max-unfinished-goals`, `max-open-sub-goals`) and an article's goal reached through goal links are not read;
 `AutopilotFacts` has no suite of its own yet.
+
+### 18.4 The library's manager kinds and the scheduler's spend blocks (T3, part of T7)
+
+| item | built | proof |
+|---|---|---|
+| `enrich` | library-model `managers.EnrichKind` (item `source-enrich`, job type `enrich` as master's, pipeline `enrich-source`): an asked source resolves to its current citekey; an article or goal expands to the sources it cites or links that are not enriched (the others skipped with why); a source already enriched settles Done without a run unless a person asked; a source gone is cancelled. With the managers on, an ingest's auto-enrich adds an item to the enrich manager (created paused if missing) instead of starting a run (`server/ManagedEnrichment`); off, it starts the run as before | `LibraryKindsContract` on both twins (`InMemorySupervisorSuite`, `PostgresSupervisorSuite`) |
+| `watch:<goal>` | library-model `managers.WatchKind` (items `acquisition-sweep` job `sweep`, `currency-check` job `currency`, runless `oa-ingest`; cron from `agents.managers.watch.cron`, maxRuns default from `watch.max-runs`): a firing re-adds the goal's sweeps (config `sweeps`) and leaves an open one to finish; a sweep starts with the legal auto-ingest allowance (`autoIngest`, `autoIngestPerDay` else `watch.auto-ingest-per-day`) and the backlog routing; a gone goal cancels; a settled sweep writes its `swept` event; the item's mark is its last outcome; `oa-ingest` items wait for the backlog (S13) and are never scheduler candidates | `LibraryKindsContract` on both twins |
+| until-source hold | the supervisor releases a hold whose source now exists (`Supervisor.Sources`, server `HeldSources` over `SourceService.current`) | `SupervisorContract` source-hold case on both twins |
+| spend blocks | automation-model `Snapshot.Standing`: a reached daily or monthly budget (spend plus open reservations, S6 `Admissions`), a manager's metered spend today over its `dailyUsd` (else `agents.managers.daily-usd`, 0 = none), and a role of the item kind with no usable model now (`RunSelection.usable` with the manager's overrides) hold model work only (`budget`, `starved`); a pool the standing assigns caps its runs (`Pass` already enforces pool caps × overcommit); server `SchedulerStanding` reads them | `SnapshotStandingLawSuite` 4, `ManagersConfigSuite` |
+
+Open, with reasons: the per-item plan pool reading (which plan pool a role chain draws on and the runs drawing on it)
+is not assigned yet — the standing's `pools`/`poolCaps` are empty in the server, so a candidate's pool is its job type
+with no cap, as before; it needs the picked model per role from S6's picker without reserving. Watcher sweeps start
+a run even when the candidate search would find nothing new (master settled them without a run after an inline
+search; next keeps the tick free of searches, #130) — a shape difference, not a capability loss. The shared daily
+ingest cap across watchers and the backlog drain are S13's (T10).

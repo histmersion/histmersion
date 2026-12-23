@@ -23,6 +23,7 @@ final class ManagersConfigSuite extends FunSuite:
             backoff-minutes = 15
             max-backoff-minutes = 360
             max-failures = 3
+            daily-usd = 0
           }
           scheduler.min-interval-minutes = 60
         }
@@ -43,6 +44,9 @@ final class ManagersConfigSuite extends FunSuite:
       )
     )
     assertEquals(bundled.supervisor.keepEvents, Duration.ofDays(90))
+    assertEquals(bundled.dailyCap, None)
+    val capped = ManagersConfig.settings(configured("histmersion.agents.managers.daily-usd = 2.5")).map(_.dailyCap)
+    assertEquals(capped, Right(Some(Manager.Config.Usd(2.5))))
 
   test("agents on runs the managers unless managers are off; keep-events-days 0 keeps every event"):
     val on = ManagersConfig.settings(configured("histmersion.agents.enabled = true")).map(_.running)

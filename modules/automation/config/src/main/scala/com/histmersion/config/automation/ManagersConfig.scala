@@ -18,7 +18,8 @@ final case class ManagersConfig(
     keepEventsDays: ManagersConfig.Days,
     backoffMinutes: Manager.Config.Minutes,
     maxBackoffMinutes: Manager.Config.Minutes,
-    maxFailures: Manager.Config.Count
+    maxFailures: Manager.Config.Count,
+    dailyUsd: Manager.Config.Usd
 ) derives ConfigReader
 
 object ManagersConfig:
@@ -34,8 +35,13 @@ object ManagersConfig:
   enum Running derives CanEqual:
     case On, Off
 
-  final case class Settings(running: Running, tick: Duration, minInterval: Duration, supervisor: Supervisor.Settings)
-      derives CanEqual
+  final case class Settings(
+      running: Running,
+      tick: Duration,
+      minInterval: Duration,
+      supervisor: Supervisor.Settings,
+      dailyCap: Option[Manager.Config.Usd]
+  ) derives CanEqual
 
   final case class Scheduler(minIntervalMinutes: Manager.Config.Minutes) derives ConfigReader
   final case class Agents(
@@ -61,6 +67,7 @@ object ManagersConfig:
             maxFailures = managers.maxFailures
           ),
           keepEvents = Days.kept(managers.keepEventsDays)
-        )
+        ),
+        dailyCap = Manager.Config.Usd.capped(managers.dailyUsd)
       )
     }

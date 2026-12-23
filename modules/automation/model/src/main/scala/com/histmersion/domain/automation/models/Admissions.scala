@@ -115,7 +115,11 @@ object Admissions:
 
   final case class Entry(cap: Cap.Key, at: Spend.At, units: Units) derives CanEqual
 
-  final case class Standing(cap: Cap, settled: Units, reserved: Units, available: Units) derives CanEqual
+  final case class Standing(cap: Cap, settled: Units, reserved: Units, available: Units) derives CanEqual:
+    def reach: Reach = if Units.count(available) <= 0 then Reach.Reached else Reach.Under
+
+  enum Reach derives CanEqual:
+    case Under, Reached
 
   enum Settled derives CanEqual:
     case Recorded(released: Units, overran: Vector[Cap.Key])

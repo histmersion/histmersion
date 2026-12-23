@@ -46,6 +46,10 @@ object Price:
     private[models] def of(amount: BigDecimal): Usd = carry(amount)
     private[models] def amount(usd: Usd): BigDecimal = unwrap(usd)
     extension (usd: Usd) def +(other: Usd): Usd = carry(unwrap(usd) + unwrap(other))
+    def reach(spent: Usd, cap: Usd): Admissions.Reach =
+      if unwrap(cap).signum > 0 && unwrap(spent) >= unwrap(cap) then Admissions.Reach.Reached
+      else Admissions.Reach.Under
+    def total(costs: Vector[Usd]): Usd = carry(costs.map(unwrap).sum)
 
   type Spec = Spec.T
   object Spec extends Newtype[String, Pure]:

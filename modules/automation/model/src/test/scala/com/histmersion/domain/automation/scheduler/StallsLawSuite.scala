@@ -81,7 +81,9 @@ final class StallsLawSuite extends FunSuite:
         goal("old"),
         goal("busy").modify(_.running).setTo(Snapshot.Count(1)),
         goal("moved").modify(_.lastProgress).setTo(Some(time("2026-12-09T12:00:00Z")))
-      )
+      ),
+      poolCaps = Map.empty,
+      poolBusy = Map.empty
     )
     val report = Stalls.report(snapshot, Map(Goal.Slug("old") -> Vector(Pass.Why.NoPlaceFree)), Stalls.Days(3))
     assertEquals(

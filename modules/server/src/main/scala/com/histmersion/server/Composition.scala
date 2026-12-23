@@ -297,6 +297,7 @@ import domain.library.findings.FindingService
 import domain.library.formatting.{FormatControllers, MarkdownParser}
 import domain.library.ingest.{Controllers as IngestControllers, Handlers as IngestHandlers, Ingest, Originals, Upload}
 import domain.library.ingest.{CorpusDocuments, IngestJobKinds, Worker}
+import domain.library.managers.{LibraryKinds, WatchKind}
 import domain.library.notes.{NoteFiles, NoteImportService, NotePublication, SourceMirror, SourceNote}
 import domain.library.page.SourcePages
 import domain.library.query.QueryService
@@ -670,6 +671,7 @@ final class Composition(
     val managerStore: Option[ManagerService] = None,
     val scheduleStore: Option[ScheduleService] = None,
     val managersSettings: Option[ManagersConfig.Settings] = None,
+    val watchSettings: Option[WatchKind.Settings] = None,
     val focusStore: Option[FocusService] = None,
     val schedulerStore: Option[SchedulerService.Store] = None,
     val schedulerSettings: Option[SchedulerConfig.Read] = None,
@@ -782,7 +784,9 @@ final class Composition(
         AutoEnrichment(
           sources,
           storage.runs,
-          RunEnrichmentDispatch(engine, supervisor, choice.selection, spending.settings),
+          (managerStore, managersSettings.map(_.running)) match
+            case (Some(store), Some(ManagersConfig.Running.On)) => ManagedEnrichment(store, managerKinds)
+            case _ => RunEnrichmentDispatch(engine, supervisor, choice.selection, spending.settings),
           settings,
           answers,
           Serial()
@@ -1490,7 +1494,9 @@ final class Composition(
     RegisteredGazetteers(plugins, pluginGuard, pluginHttp, gazetteer, gazetteerSettings.batch)
   lazy val eventCatalogues: CatalogueProviderHandlers = CatalogueProviderHandlers(plugins, pluginGuard, authorizer)
   lazy val admissions: Admissions = modelAdmissions.getOrElse(Admissions.of(Vector.empty, Vector.empty))
-  def managerKinds: Vector[ManagerKindDefinition] = Vector.empty
+  lazy val managerKinds: Vector[ManagerKindDefinition] =
+    val ports = LibraryKindPorts(sources, articles, subjects, runStorage.map(_.runs))
+    LibraryKinds(ports, ports, RunOptionsParser).kinds(watchSettings.map(Live.fixed))
 
   lazy val housekeeping: Housekeeping = Housekeeping(
     Live.fixed(
@@ -1530,7 +1536,8 @@ final class Composition(
             RaisedTasks(queues, summon[Creator]),
             passes,
             settings.supervisor,
-            clock
+            clock,
+            HeldSources(sources)
           ).tick(lease, chores)
         yield report.failures.foreach(failure =>
           Logger.root.warn(s"manager tick: ${failure.manager.toString}: ${failure.problems.toString}")
@@ -1554,7 +1561,15 @@ final class Composition(
                   subjects,
                   agentRegistry.contributions.objectives,
                   kinds,
-                  clock
+                  clock,
+                  Some(
+                    SchedulerStanding(
+                      admissions,
+                      runStorage.map(_.journal),
+                      managersSettings.flatMap(_.dailyCap),
+                      clock
+                    )
+                  )
                 ),
                 settings
               )

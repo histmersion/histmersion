@@ -4,6 +4,7 @@ package domain.automation.scheduler
 import domain.automation.agents.{RunService, RunState}
 import domain.automation.focus.{FocusService, GoalFocus}
 import domain.automation.managers.Manager
+import domain.automation.models.{Admissions, Price}
 import domain.automation.subjects.Goal
 import domain.automation.workflows.{ManagerKindDefinition, ObjectiveProgress}
 import kernel.Newtype
@@ -20,7 +21,9 @@ final case class Snapshot(
     managerCaps: Map[Manager.Id, Pass.Places],
     recent: Vector[ManagerKindDefinition.JobType.Wire],
     drain: Pass.Drain,
-    goals: Vector[Snapshot.GoalState]
+    goals: Vector[Snapshot.GoalState],
+    poolCaps: Map[Pass.Pool, Pass.Places],
+    poolBusy: Map[Pass.Pool, Pass.Places]
 ) derives CanEqual
 
 object Snapshot:
@@ -28,6 +31,7 @@ object Snapshot:
       item: Manager.Item,
       manager: Manager,
       job: ManagerKindDefinition.JobType,
+      pool: Option[Pass.Pool],
       goal: Option[Goal.Slug],
       goalPriority: Ranking.Level,
       goalCreated: Option[Manager.Time],
@@ -48,7 +52,8 @@ object Snapshot:
         gathering = gathering
       )
 
-    def candidate: Pass.Candidate = Pass.Candidate(item.id, manager.id, Pass.Pool.lift.rewrapped(job.wire), blocked)
+    def candidate: Pass.Candidate =
+      Pass.Candidate(item.id, manager.id, pool.getOrElse(Pass.Pool.lift.rewrapped(job.wire)), blocked)
 
   final case class GoalState(
       goal: Goal.Slug,
@@ -80,11 +85,62 @@ object Snapshot:
       focus: FocusService.State,
       goals: Vector[GoalRecord],
       facts: Map[Goal.Slug, ObjectiveProgress.Facts],
-      drain: Pass.Drain
+      drain: Pass.Drain,
+      standing: Standing = Standing.open
   )
 
+  final case class Work(manager: Manager.Id, item: ManagerKindDefinition.Item) derives CanEqual
+
+  final case class Standing(
+      budget: Budget,
+      spentToday: Map[Manager.Id, Price.Usd],
+      dailyCap: Option[Manager.Config.Usd],
+      starved: Set[Work],
+      pools: Map[Work, Pass.Pool],
+      poolCaps: Map[Pass.Pool, Pass.Places],
+      poolBusy: Map[Pass.Pool, Pass.Places]
+  ) derives CanEqual
+
+  enum Budget derives CanEqual:
+    case Open, Reached
+
+  object Standing:
+    def open: Standing = Standing(
+      budget = Budget.Open,
+      spentToday = Map.empty,
+      dailyCap = None,
+      starved = Set.empty,
+      pools = Map.empty,
+      poolCaps = Map.empty,
+      poolBusy = Map.empty
+    )
+
+  private def spendBlock(
+      manager: Manager,
+      kind: ManagerKindDefinition.ItemKind,
+      standing: Standing
+  ): Option[Pass.Why] =
+    val work = Work(manager.id, kind.name)
+    if kind.model == ManagerKindDefinition.ItemKind.Model.NoModel then None
+    else if standing.budget == Budget.Reached then Some(Pass.Why.Budget)
+    else if manager.config.dailyUsd
+        .orElse(standing.dailyCap)
+        .exists(cap =>
+          Price.Usd.reach(
+            spent = standing.spentToday.getOrElse(manager.id, Price.Usd.none),
+            cap = Manager.Config.Usd.price(cap)
+          ) == Admissions.Reach.Reached
+        )
+    then Some(Pass.Why.Budget)
+    else Option.when(standing.starved.contains(work))(Pass.Why.Starved)
+
   def of(read: Read, limits: Limits, at: Manager.Time): Snapshot =
-    val jobs = read.kinds.flatMap(_.items).map(kind => kind.name -> kind.job).toMap
+    val itemKinds = read.kinds
+      .flatMap(_.items)
+      .filter(_.work != ManagerKindDefinition.Work.Runless)
+      .map(kind => kind.name -> kind)
+      .toMap
+    val jobs = itemKinds.map((name, kind) => name -> kind.job)
     val byId = read.managers.map(manager => manager.id -> manager).toMap
     val created = read.goals.map(goal => goal.goal -> goal.created).toMap
     val rows = read.focus.rows.map(row => row.goal -> row).toMap
@@ -103,13 +159,14 @@ object Snapshot:
       .flatMap(item =>
         for
           manager <- byId.get(item.manager)
-          job <- jobs.get(item.kind)
+          kind <- itemKinds.get(item.kind)
         yield
           val row = manager.goal.flatMap(rows.get)
           Candidate(
             item = item,
             manager = manager,
-            job = job,
+            job = kind.job,
+            pool = read.standing.pools.get(Work(manager.id, kind.name)),
             goal = manager.goal,
             goalPriority = row.fold(Ranking.Level.none)(found => Ranking.Level.lift.rewrapped(found.priority)),
             goalCreated = manager.goal.flatMap(created.get),
@@ -118,7 +175,9 @@ object Snapshot:
               .flatMap(read.facts.get)
               .filter(facts => gathering(facts, limits.minSources))
               .fold(Ranking.Gathering.Gathered)(_ => Ranking.Gathering.Gathering),
-            blocked = Option.when(writing.get(item.target).exists(_.exists(_ != item.id)))(Pass.Why.Busy)
+            blocked = Option
+              .when(writing.get(item.target).exists(_.exists(_ != item.id)))(Pass.Why.Busy)
+              .orElse(spendBlock(manager, kind, read.standing))
           )
       )
       .sortBy(candidate => Ids.of(candidate.item.id))
@@ -141,7 +200,9 @@ object Snapshot:
         .toMap,
       recent = recent,
       drain = read.drain,
-      goals = goalStates(read, byId)
+      goals = goalStates(read, byId),
+      poolCaps = read.standing.poolCaps,
+      poolBusy = read.standing.poolBusy
     )
 
   private def gathering(facts: ObjectiveProgress.Facts, minSources: ObjectiveProgress.Count): Boolean =
