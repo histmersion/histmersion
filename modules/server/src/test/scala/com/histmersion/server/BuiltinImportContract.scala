@@ -35,7 +35,7 @@ abstract class BuiltinImportContract extends FunSuite:
 
   private def loaded[A](answer: Either[Problems, A]): A = answer.fold(problems => fail(problems.toString), identity)
 
-  private final case class Run(report: MediaImport.Report, saved: Vector[Asset.Saved], urls: Vector[String])
+  final private case class Run(report: MediaImport.Report, saved: Vector[Asset.Saved], urls: Vector[String])
 
   private def predicted(report: MediaImport.Report) = (
     report.provider,
@@ -156,14 +156,16 @@ abstract class BuiltinImportContract extends FunSuite:
         val served = imported.urls
           .map(url => digest(BuiltinMediaFixture.answer(url, inputs).body.toBytes.toVector))
           .toSet
-        val allowed = imported.report.byLicence.filter(_.allowed == MediaImport.Flag(literal = true)).map(_.key.shown).toSet
+        val allowed =
+          imported.report.byLicence.filter(_.allowed == MediaImport.Flag(literal = true)).map(_.key.shown).toSet
         val facts = snapshot.context.facts(target)
         inserted.foreach { asset =>
           val about = s"$name ${asset.figure.name.shown}"
           assertEquals(Bytes.sha256(asset.figure.bytes).shown, asset.figure.sha256.shown, about)
           assert(served(asset.figure.sha256.shown), about)
           asset.thumbnail.foreach { thumb =>
-            val converted = Bytes.vector(thumb.bytes).startsWith(thumbnailed) && thumb.width == Some(NewFigure.Width(330))
+            val converted =
+              Bytes.vector(thumb.bytes).startsWith(thumbnailed) && thumb.width == Some(NewFigure.Width(330))
             assert(converted || served(Bytes.sha256(thumb.bytes).shown), about)
           }
           assert(asset.rights.statement.exists(statement => allowed(statement.shown)), about)

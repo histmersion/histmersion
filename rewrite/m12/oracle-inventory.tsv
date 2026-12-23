@@ -1458,6 +1458,7 @@ modules/server/src/test/scala/com/histmersion/server/BackupWiringSuite.scala	sui
 modules/server/src/test/scala/com/histmersion/server/BasemapCreditsSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
 modules/server/src/test/scala/com/histmersion/server/BasemapRoutesSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
 modules/server/src/test/scala/com/histmersion/server/BasemapStorageSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
+modules/server/src/test/scala/com/histmersion/server/BuiltinImportContract.scala	reader-support	needs a law	not certified; audit the cases before removal
 modules/server/src/test/scala/com/histmersion/server/BuiltinMediaFixture.scala	reader-support	needs a law	not certified; audit the cases before removal
 modules/server/src/test/scala/com/histmersion/server/BuiltinMediaFixtureSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
 modules/server/src/test/scala/com/histmersion/server/BundleHttpSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
@@ -1573,7 +1574,7 @@ modules/server/src/test/scala/com/histmersion/server/MergeHttpSuite.scala	suite-
 modules/server/src/test/scala/com/histmersion/server/MergeMetadataSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
 modules/server/src/test/scala/com/histmersion/server/MergeOracleFixture.scala	replay-support	needs a law	not certified; audit the cases before removal
 modules/server/src/test/scala/com/histmersion/server/MergeOracleView.scala	replay-support	needs a law	not certified; audit the cases before removal
-modules/server/src/test/scala/com/histmersion/server/MergePlanOracleSuite.scala	replay-suite	needs a law	not certified; audit the cases before removal
+modules/server/src/test/scala/com/histmersion/server/MergePlanScenariosSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
 modules/server/src/test/scala/com/histmersion/server/MergePlanSurfaceSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
 modules/server/src/test/scala/com/histmersion/server/MergeProjectionSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
 modules/server/src/test/scala/com/histmersion/server/MergeSessionContractSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
