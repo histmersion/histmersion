@@ -4,7 +4,7 @@ package util.http.fixtures
 import util.http.Status
 
 import java.io.IOException
-import java.net.{InetAddress, InetSocketAddress}
+import java.net.{InetAddress, InetSocketAddress, StandardSocketOptions}
 import java.nio.ByteBuffer
 import java.nio.channels.{SelectionKey, Selector, SocketChannel}
 import java.nio.charset.StandardCharsets.US_ASCII
@@ -30,9 +30,11 @@ object EndlessUpload:
   )
 
   def to(port: Int, plan: Plan): EndlessUpload =
-    val channel = SocketChannel.open(InetSocketAddress(InetAddress.getLoopbackAddress, port))
+    val channel = SocketChannel.open()
     val selector = Selector.open()
     try
+      val _ = channel.setOption(StandardSocketOptions.SO_SNDBUF, Int.box(plan.chunkBytes))
+      val _ = channel.connect(InetSocketAddress(InetAddress.getLoopbackAddress, port))
       channel.configureBlocking(false)
       val _ = channel.register(selector, SelectionKey.OP_WRITE | SelectionKey.OP_READ)
       val head = ByteBuffer.wrap(requestHead(port, plan).getBytes(US_ASCII))
