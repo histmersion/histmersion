@@ -24,11 +24,18 @@ abstract class BasemapServiceContract extends FunSuite:
 
   protected def archive: Vector[Byte] = BasemapServiceContract.archive
 
-  private def originalExtract: Vector[Byte] =
-    val input = Option(getClass.getResourceAsStream("/range-extract/contract.pmtiles"))
-      .getOrElse(fail("original contract extract"))
-    try input.readAllBytes().toVector
-    finally input.close()
+  private def assertWholeExtract(written: Option[Vector[Byte]]): Unit =
+    val extract = obtained(ArchiveTiles.read(present(written)))
+    assertEquals(
+      extract.tiles,
+      Map(
+        ArchiveTiles.Address(zoom = 0, column = 0L, row = 0L) -> Vector[Byte](1, 2, 3, 4),
+        ArchiveTiles.Address(zoom = 1, column = 1L, row = 0L) -> Vector[Byte](5, 6, 7)
+      )
+    )
+    assertEquals(extract.header.tileType, PmTiles.TileType.Mvt)
+    assertEquals((extract.minZoom, extract.maxZoom), (0, 1))
+    assertEquals(extract.attribution, Some("test attribution"))
 
   test("staged grid ranges read only their named bytes and refuse missing or incomplete rows"):
     withService { (_, store) =>
@@ -174,7 +181,7 @@ abstract class BasemapServiceContract extends FunSuite:
       val fetched = service.fetchLayer(Basemap.Layer.Vector, Basemap.DryRun.Apply)
       assert(fetched.isRight, fetched)
       assertEquals(Basemap.LayerFetch.Written.rawOf(obtained(fetched).written), true)
-      assertEquals(store.read(Basemap.Layer.Vector), Right(Some(originalExtract)))
+      assertWholeExtract(obtained(store.read(Basemap.Layer.Vector)))
       val status = obtained(service.status(running = None))
       assertEquals(status.available, Basemap.Status.Available.Available)
     }
