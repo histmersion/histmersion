@@ -80,6 +80,9 @@ final class PostgresArticleExchange extends ArticleExchange.Repository:
           else
             val _ = sql"DELETE FROM article_aliases WHERE alias = ${article.slug}".update.written
             val _ = sql"UPDATE articles SET slug = ${article.slug} WHERE uid = ${article.uid}".update.written
+            val _ =
+              sql"""INSERT INTO article_aliases (alias, slug, created_at) VALUES ($slug, ${article.slug}, ${article.updated})
+                          ON CONFLICT (alias) DO UPDATE SET slug = EXCLUDED.slug""".update.written
             val kind = ArticleRow.word(Article.Link.Kind.Article)
             val _ = sql"""INSERT INTO article_links (src_slug, target_kind, target)
                           SELECT src_slug, target_kind, ${article.slug} FROM article_links
