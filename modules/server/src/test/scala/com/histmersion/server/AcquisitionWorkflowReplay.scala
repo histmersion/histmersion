@@ -1,7 +1,17 @@
 package com.histmersion
 package server
 
-import domain.automation.agents.{AgentDefinition, AgentRole, Engine, Lease, RunService, RunState, StepState}
+import domain.automation.agents.{
+  AgentDefinition,
+  AgentRole,
+  Checkpoint,
+  Engine,
+  Lease,
+  RunService,
+  RunState,
+  StepAttempt,
+  StepState
+}
 import domain.automation.agents.generation.CanonicalFiles
 import domain.automation.goals.{GoalRecordService, GoalService}
 import domain.automation.models.{Message, ModelClient, ModelClients, ModelRef, ModelStep, ModelTurn, ToolLoop}
@@ -56,7 +66,7 @@ import scala.collection.immutable.ArraySeq
 
 object AcquisitionWorkflowReplay extends Assertions:
   enum Scenario derives CanEqual:
-    case Queued, Dry, Empty, ClaimOpen, ClaimDone, Legal, Resume
+    case Queued, Dry, Empty, ClaimOpen, ClaimDone, Legal, Resume, MasterPaused
 
   private def goal: Goal.Slug = Goal.Slug("zq-acquisition")
   private def query: Subject = Subject("synthetic maritime evidence")
@@ -116,7 +126,8 @@ object AcquisitionWorkflowReplay extends Assertions:
     )
     val model = Ranker(world, picked, scenario)
     val models = WorkflowModelReplay(world, model)
-    val scholarly = ScholarlyWorks(works)
+    val searchable = if scenario == Scenario.MasterPaused then Vector.empty else works
+    val scholarly = ScholarlyWorks(searchable)
     val discovery = Discovery(
       world.sources,
       scholarly,
@@ -141,7 +152,7 @@ object AcquisitionWorkflowReplay extends Assertions:
       GoalReads(world.goals),
       Sweeping.Known(Map.empty),
       world.worklist,
-      Searching.Known(Map(watch -> works), Map.empty),
+      Searching.Known(Map(watch -> searchable), Map.empty),
       Live.fixed(
         Sweeping.Settings(
           Vector(Candidate.Index("openalex")),
@@ -155,10 +166,10 @@ object AcquisitionWorkflowReplay extends Assertions:
       ),
       world.clock
     )
-    if scenario == Scenario.Dry then
-      works.foreach { row =>
-        val _ = value(world.candidates.upsert(candidate(row, world)))
-      }
+    val stored =
+      if Set(Scenario.Dry, Scenario.MasterPaused).contains(scenario) then
+        works.map(row => value(world.candidates.upsert(candidate(row, world))))
+      else Vector.empty
     val spool = Files.inMemory(Location.Spool)
     def originals: StoredOriginals = StoredOriginals(
       originals = value(Files.existing(Location.IngestOriginals, originalsFiles.path(Key.Root))),
@@ -248,7 +259,15 @@ object AcquisitionWorkflowReplay extends Assertions:
     assertEquals(asked.row.specification.targetKind, Some(RunJobs.TargetKind("goal")))
     assertEquals(asked.row.specification.goal, Some(RunJobs.Goal.lift.carried(goal)))
     assertEquals(asked.row.specification.citekey, None)
+    if scenario == Scenario.MasterPaused then
+      masterDiscovery(world, lease, asked, stored)
+      val _ = value(initial.control(lease, asked.row.id, Engine.Action.Resume, Engine.Budget.unchanged))
     val outcome = value(initial.execute(lease, asked.row.id))
+    if scenario == Scenario.MasterPaused then
+      assertEquals(
+        value(world.storage.journal.attempts(asked.row.id)).count(_.checkpoint.name.shown == "discover"),
+        1
+      )
     val activeWorker = if scenario == Scenario.Resume then worker else firstWorker
     val finished = if scenario == Scenario.Resume then
       assertEquals(outcome.state, RunState.Paused)
@@ -359,6 +378,35 @@ object AcquisitionWorkflowReplay extends Assertions:
         )
         if !claims then
           assertEquals(offered.counts.find(_.state == Candidate.State.Seen).map(_.count), Some(Candidate.Count(1)))
+
+  private def masterDiscovery(
+      world: CurrencyWorkflowContract.World,
+      lease: Lease,
+      run: RunService.Record,
+      stored: Vector[Candidate]
+  ): Unit =
+    val offered = stored.map(row =>
+      s"""{"doi":"${row.doi.shown}","title":"${row.title.shown}","year":2000,"authors":["Synthetic Author"],"venue":null,"isOa":${row.isOa == Candidate.OpenAccess.Open},"query":"${query.shown}","abstractText":null}"""
+    )
+    val ids = stored.map(row => s""""${row.doi.shown}":${row.id.shown}""")
+    val output = Text.output(
+      s"""{"title":"Synthetic acquisition","notes":null,"queries":["${query.shown}"],"candidates":[${offered
+          .mkString(",")}],"skipped":{},"stored":{${ids.mkString(",")}}}"""
+    )
+    value(
+      CurrencyWorkflowContract.pausedByMaster(
+        world,
+        lease,
+        run,
+        Vector(
+          CurrencyWorkflowContract.Recorded(
+            Checkpoint(Checkpoint.Seq.first, Checkpoint.Name("discover"), StepState.Done, output),
+            StepAttempt.Kind.Code,
+            None
+          )
+        )
+      )
+    )
 
   private def attribution: Creator = Creator.Automated(
     Creator.Part.Known(Creator.Plugin("library")),
@@ -528,6 +576,7 @@ object AcquisitionWorkflowReplay extends Assertions:
   private object Bytes extends Newtype[ArraySeq[Byte], Pure]:
     def of(text: String): T = carry(ArraySeq.unsafeWrapArray(Array.from(Content.utf8(text).toBytes)))
   private object Text extends Newtype[String, Pure]:
+    def output(document: String): Checkpoint.Output = Checkpoint.Output.lift.carried(carry(document))
     def rank(dois: Vector[Work.Doi]): Message.Text = Message.Text.lift.carried(carry(s"""{"picks":[${dois
         .map(doi => s"""{"doi":"${doi.shown}","why":"Supports the synthetic goal"}""")
         .mkString(",")}]}"""))

@@ -83,6 +83,50 @@ final class GoalCheckpointsSuite extends FunSuite:
       )
     )
 
+  test("master's goal-planning checkpoints read as their steps' values"):
+    def read[A](codec: RunSteps.Codec[A], document: Checkpoint.Output): A =
+      codec.read(document).fold(feedback => fail(feedback.toString), identity)
+    val loaded = read(
+      codecs.loaded,
+      Checkpoint.Output(
+        """{"children":[],"linked":[],"notes":"where the tin came from","periodEnd":null,"periodStart":null,"queries":[],"regions":[],"slug":"zq-goal","tags":[],"tags0":[],"title":"Zq tin in the Bronze Age","topics":["zq_tin"]}"""
+      )
+    )
+    assertEquals(loaded.slug, Goal.Slug("zq-goal"))
+    assertEquals(loaded.notes, Some(StoredGoal.Notes("where the tin came from")))
+    assertEquals(loaded.topics, Vector(OpenWork.Text("zq_tin")))
+    val proposedRow = read(
+      codecs.proposed,
+      Checkpoint.Output(
+        """{"dropped":[],"queries":["Bronze Age tin isotopes"],"rationale":"tin sources and their dating","subGoals":[{"notes":"where it was mined","slug":"zq-tin-mines","tags":["tin"],"title":"Tin mines"}],"works":[{"doi":"10.5555/zq.in","why":"already read"},{"doi":"10.5555/zq.ghost","why":"invented"}]}"""
+      )
+    )
+    assertEquals(proposedRow.subGoals.map(_.slug), Vector(Subject("zq-tin-mines")))
+    assertEquals(proposedRow.works.map(_.doi), Vector(Subject("10.5555/zq.in"), Subject("10.5555/zq.ghost")))
+    val verified = read(
+      codecs.plan,
+      Checkpoint.Output(
+        """{"dropped":["10.5555/zq.ghost: not verified upstream"],"goal":"zq-goal","queries":["Bronze Age tin isotopes"],"rationale":"tin sources and their dating","subGoals":[{"notes":"where it was mined","slug":"zq-tin-mines","tags":["tin"],"title":"Tin mines"}],"works":[{"authors":[],"citekey":"zq2019_tin","doi":"10.5555/zq.in","inCorpus":true,"isOa":false,"title":"Bronze Age tin","why":"already read","year":2019},{"authors":["Berger"],"citekey":null,"doi":"10.5555/zq.out","inCorpus":false,"isOa":false,"title":"Zq tin isotopes","why":"the isotope study","year":2023}]}"""
+      )
+    )
+    assertEquals(verified.goal, Subject("zq-goal"))
+    assertEquals(verified.works.map(_.doi), Vector(Subject("10.5555/zq.in"), Subject("10.5555/zq.out")))
+    assertEquals(verified.dropped.size, 1)
+    assertEquals(codecs.plan.read(codecs.plan.write(verified)), Right(verified))
+    assertEquals(
+      read(codecs.decided, Checkpoint.Output("""{"approval":12,"approved":true,"note":"good plan"}""")),
+      RunApprovals.Decided(RunApprovals.Approved.yes, Some(Approval.Id(12L)), Some(ApprovalService.Note("good plan")))
+    )
+    val applied = read(
+      codecs.applied,
+      Checkpoint.Output("""{"created":1,"line":"plan-goal zq-goal: approved — 1 sub-goal(s)","linked":1,"queued":1}""")
+    )
+    assertEquals(applied.created, GoalPlanService.Count(1))
+    assertEquals(
+      read(codecs.closed, Checkpoint.Output("\"plan-goal zq-goal: nothing survived the checks\"")),
+      RunJobs.Progress("plan-goal zq-goal: nothing survived the checks")
+    )
+
   test("null and malformed roots cannot stand for successful goal checkpoints"):
     val all: Vector[RunSteps.Codec[?]] =
       Vector(codecs.answer, codecs.loaded, codecs.proposed, codecs.plan, codecs.decided, codecs.applied, codecs.closed)

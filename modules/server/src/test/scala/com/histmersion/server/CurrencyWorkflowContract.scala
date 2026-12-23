@@ -333,6 +333,9 @@ abstract class CurrencyWorkflowContract extends FunSuite:
   test("dry goal planning retains checkpoints while leaving approvals and goal owners untouched"):
     withWorld(world => GoalWorkflowReplay.verify(world, RunJobs.Dry.Yes))
 
+  test("a master goal plan paused after propose verifies, waits for approval and applies without a model call"):
+    withWorld(world => GoalWorkflowReplay.verify(world, RunJobs.Dry.No, GoalWorkflowReplay.Start.MasterPaused))
+
   test("auto enrichment serializes competing imports, preserves authority and reports a refused preflight"):
     withWorld(AutoEnrichmentReplay.verify)
 
@@ -347,7 +350,8 @@ abstract class CurrencyWorkflowContract extends FunSuite:
     "unresolved places retry and remain named without a fabricated point" -> EnrichWorkflowReplay.Scenario.UnknownPlace,
     "enrichment without stored text fails before models and upstream reads" -> EnrichWorkflowReplay.Scenario.NoText,
     "metadata and reference failures warn without discarding accepted enrichment" -> EnrichWorkflowReplay.Scenario.UpstreamDown,
-    "the production ingest dispatcher preflights and queues one enrichment run" -> EnrichWorkflowReplay.Scenario.AutoIngest
+    "the production ingest dispatcher preflights and queues one enrichment run" -> EnrichWorkflowReplay.Scenario.AutoIngest,
+    "a master enrichment paused after metadata classifies and writes without loading again" -> EnrichWorkflowReplay.Scenario.MasterPaused
   ).foreach { (title, scenario) =>
     test(title)(withWorld(world => EnrichWorkflowReplay.verify(world, scenario)))
   }
@@ -359,7 +363,8 @@ abstract class CurrencyWorkflowContract extends FunSuite:
     "an acquisition claim joins an open item created during ranking" -> AcquisitionWorkflowReplay.Scenario.ClaimOpen,
     "an acquisition claim preserves a completed item and links it to the goal" -> AcquisitionWorkflowReplay.Scenario.ClaimDone,
     "legal acquisition counts successful ingests and queues misses and excess picks" -> AcquisitionWorkflowReplay.Scenario.Legal,
-    "acquisition resumes committed ingest delivery without repeating a model or owner write" -> AcquisitionWorkflowReplay.Scenario.Resume
+    "acquisition resumes committed ingest delivery without repeating a model or owner write" -> AcquisitionWorkflowReplay.Scenario.Resume,
+    "a master acquisition run paused after discover ranks and queues without searching again" -> AcquisitionWorkflowReplay.Scenario.MasterPaused
   ).foreach { (title, scenario) =>
     test(title)(withWorld(world => AcquisitionWorkflowReplay.verify(world, scenario)))
   }
@@ -499,6 +504,45 @@ object CurrencyWorkflowContract:
   def replyDoi: Work.Doi = Work.Doi("10.5555/zq.reply")
   def outsideDoi: Work.Doi = Work.Doi("10.5555/zq.outside")
   def goal: Goal.Slug = Goal.Slug("zq-goal")
+
+  final case class Recorded(checkpoint: Checkpoint, kind: StepAttempt.Kind, model: Option[ModelRef.Wire])
+
+  def pausedByMaster(
+      world: World,
+      lease: Lease,
+      run: RunService.Record,
+      recorded: Vector[Recorded]
+  )(using Creator): Either[Problems, Unit] =
+    for
+      _ <- world.storage.runs.transition(lease, run.row.id, expected = RunState.Queued, to = RunState.Running)
+      _ <- recorded.foldLeft[Either[Problems, Unit]](Right(()))((before, row) =>
+        before.flatMap(_ =>
+          world.storage.journal
+            .record(
+              lease,
+              StepAttempt(
+                run = run.row.id,
+                checkpoint = row.checkpoint,
+                attempt = StepState.Attempt(1),
+                kind = row.kind,
+                model = row.model,
+                actualModel = row.model,
+                usage = Usage.none,
+                cost = Price.Usd.none,
+                error = None,
+                started = RunJobs.Stamp.now(world.clock),
+                finished = RunJobs.Stamp.now(world.clock),
+                wouldWrite = None,
+                firstCallTokens = None,
+                turns = None,
+                trace = Vector.empty
+              )
+            )
+            .map(_ => ())
+        )
+      )
+      _ <- world.storage.runs.transition(lease, run.row.id, expected = RunState.Running, to = RunState.Paused)
+    yield ()
 
   final case class World(
       storage: RunStorage,
