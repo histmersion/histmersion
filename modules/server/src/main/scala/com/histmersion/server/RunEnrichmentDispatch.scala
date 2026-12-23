@@ -4,7 +4,6 @@ package server
 import domain.automation.agents.{AgentRole, Engine, RunControllers, RunSelection, RunService, RunSupervisor}
 import domain.automation.models.ReservingClients
 import domain.kernel.creator.Creator
-import domain.kernel.entity.Id
 import domain.kernel.grant.Granted
 import domain.kernel.problem.Problems
 import domain.library.Citekey
@@ -22,7 +21,9 @@ final class RunEnrichmentDispatch(
 ) extends AutoEnrichment.Dispatch:
   def ready(): Either[Problems, Unit] = selection.forRole(AgentRole.Extractor).map(_ => ())
 
-  def start(citekey: Citekey, creator: Creator)(using grant: Granted.LibraryWrite): Either[Problems, Id[RunJobs.Row]] =
+  def start(citekey: Citekey, creator: Creator)(using
+      grant: Granted.LibraryWrite
+  ): Either[Problems, AutoEnrichment.Queued] =
     for
       priced <- spending.spending
       lease <- supervisor.lease.toRight(NonEmptyVector.one(RunControllers.Refused.Unavailable))
@@ -45,4 +46,4 @@ final class RunEnrichmentDispatch(
       )(using creator)
     yield
       supervisor.awaken()
-      queued.row.id
+      AutoEnrichment.Queued.Run(queued.row.id)

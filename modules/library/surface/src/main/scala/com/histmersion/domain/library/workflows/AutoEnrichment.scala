@@ -2,6 +2,7 @@ package com.histmersion
 package domain.library.workflows
 
 import domain.automation.agents.RunService
+import domain.automation.managers.Manager
 import domain.kernel.creator.Creator
 import domain.kernel.entity.Id
 import domain.kernel.grant.Granted
@@ -58,11 +59,19 @@ final class AutoEnrichment(
 object AutoEnrichment:
   trait Dispatch extends SharedCapability:
     def ready(): Either[Problems, Unit]
-    def start(citekey: Citekey, creator: Creator)(using Granted.LibraryWrite): Either[Problems, Id[RunJobs.Row]]
+    def start(citekey: Citekey, creator: Creator)(using Granted.LibraryWrite): Either[Problems, Queued]
+
+  enum Queued derives CanEqual:
+    case Run(id: Id[RunJobs.Row])
+    case Item(id: Manager.Item.Id, manager: Manager.State)
 
   private object Text extends Newtype[String, Pure]:
-    def queued(id: Id[RunJobs.Row]): Ingest.Note =
-      Ingest.Note.lift.carried(carry(s"enrichment queued: run ${id.shown}"))
+    def queued(found: Queued): Ingest.Note = found match
+      case Queued.Run(id)           => Ingest.Note.lift.carried(carry(s"enrichment queued: run ${id.shown}"))
+      case Queued.Item(id, manager) =>
+        Ingest.Note.lift.carried(
+          carry(s"enrichment queued: item ${id.shown} of the enrich manager (${manager.wire.shown})")
+        )
     def failed(problems: Problems, answers: Answers): Ingest.Note = Ingest.Note.lift.carried(
       carry(
         "enrichment not queued: " + problems.toVector.map(problem => answers.wire(problem).text.shown).mkString("; ")

@@ -10,23 +10,37 @@ import domain.automation.managers.{
 }
 import domain.automation.scheduler.{PostgresSchedulerRepository, SchedulerService}
 import domain.automation.worklists.{PostgresQueueRepository, QueueService}
+import domain.kernel.creator.Creator
 import domain.kernel.entity.IdSource
 import util.data.exchange.Carried
 import util.database.{Instance, TestDatabase}
+import util.database.Sql.written
+import util.database.stored.StoredCreator
 import util.identity.Ids
 import util.jobs.{PostgresRunJobRepository, RunJobs}
+
+import com.augustnagro.magnum.sql
 
 import java.util.Random
 
 import scala.concurrent.duration.Duration
 
-final class PostgresSupervisorSuite extends SupervisorContract:
+final class PostgresSupervisorSuite extends LibraryKindsContract:
   override def munitTimeout: Duration = Duration(5, "min")
 
   protected def withEngine[A](use: SupervisorContract.Engine => A): A =
     TestDatabase.scratch("m9_supervisor") { settings =>
       TestDatabase.opened(settings, Instance.Holder("m9-supervisor")) { database =>
         val _ = database.migrate().getOrElse(fail("the migration chain did not apply"))
+        val _ = database.transactor
+          .write(
+            Right(
+              sql"""INSERT INTO goals (slug, title, creator)
+                VALUES ('zq-goal', 'Zq goal', ${StoredCreator.written(Creator.unrecorded)}::jsonb),
+                       ('zq-gone', 'Zq gone', ${StoredCreator.written(Creator.unrecorded)}::jsonb)""".update.written
+            )
+          )
+          .getOrElse(fail("the goal rows"))
         val clock = TestComposition.clock
         val leases = LeaseService(database.transactor, database.transactor, PostgresLeaseRepository(), clock)
         val lease = leases

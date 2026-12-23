@@ -1,0 +1,201 @@
+package com.histmersion
+package domain.library.managers
+
+import domain.automation.agents.RunOptions
+import domain.automation.managers.{Cron, Manager, Supervisor}
+import domain.automation.subjects.Goal
+import domain.automation.workflows.{ManagerKindDefinition, WorkflowDefinition}
+import domain.kernel.creator.Creator
+import domain.kernel.problem.{Outcome, Problem, Problems}
+import domain.library.acquisition.Work
+import domain.library.workflows.{AcquisitionSweep, CurrencyCheck}
+import util.nonempty.NonEmptyVector
+import util.runtime.Live
+
+import hearth.kindlings.optics.syntax.*
+
+final class WatchKind(goals: WatchKind.Goals, settings: Live[WatchKind.Settings], options: RunOptions.Writer)
+    extends ManagerKindDefinition:
+  def kind: ManagerKindDefinition.Kind = WatchKind.kind
+  def creator: Creator = LibraryKinds.creator(Creator.Workflow("watch-manager"))
+  def items: Vector[ManagerKindDefinition.ItemKind] = Vector(
+    ManagerKindDefinition.ItemKind(
+      WatchKind.sweep,
+      ManagerKindDefinition.Work.Pipeline(AcquisitionSweep.definition.id),
+      LibraryKinds.sweep,
+      ManagerKindDefinition.ItemKind.Model.Uses,
+      AcquisitionSweep.definition.roles,
+      Vector.empty
+    ),
+    ManagerKindDefinition.ItemKind(
+      WatchKind.currency,
+      ManagerKindDefinition.Work.Pipeline(CurrencyCheck.definition.id),
+      LibraryKinds.currency,
+      ManagerKindDefinition.ItemKind.Model.NoModel,
+      CurrencyCheck.definition.roles,
+      Vector.empty
+    ),
+    ManagerKindDefinition.ItemKind(
+      WatchKind.ingest,
+      ManagerKindDefinition.Work.Runless,
+      LibraryKinds.sweep,
+      ManagerKindDefinition.ItemKind.Model.NoModel,
+      Vector.empty,
+      Vector(Manager.Item.StateKey("oa"))
+    )
+  )
+  def cron: Option[Cron.Text] = Some(settings.current.cron)
+  def defaults: Manager.Config = Manager.Config.empty.modify(_.maxRuns).setTo(Some(settings.current.maxRuns))
+  def settingsKeys: Vector[ManagerKindDefinition.SettingKey] = LibraryKinds.watching
+
+  def target(item: ManagerKindDefinition.Item, asked: Manager.Item.Target): Either[Problems, Manager.Item.Target] =
+    if item == WatchKind.ingest then
+      Work.Doi
+        .parsed(Work.Written.lift.carried(asked))
+        .map(Manager.Item.Target.lift.carried(_))
+        .toRight(NonEmptyVector.one(WatchKind.Refused.Unknown(asked)))
+    else
+      goal(asked).flatMap {
+        case Some(goal) => Right(Manager.Item.Target.lift.carried(goal))
+        case None       => Left(NonEmptyVector.one(WatchKind.Refused.Unknown(asked)))
+      }
+
+  def expand(
+      manager: Manager,
+      item: ManagerKindDefinition.Item,
+      asked: Vector[Manager.Item.Target],
+      site: ManagerKindDefinition.Site
+  ): Either[Problems, ManagerKindDefinition.Expansion] =
+    Right(ManagerKindDefinition.Expansion(Vector.empty, Vector.empty))
+
+  def added(manager: Manager, item: Manager.Item, site: ManagerKindDefinition.Site): Either[Problems, Unit] = Right(())
+
+  def fire(manager: Manager, site: ManagerKindDefinition.Site): Either[Problems, Vector[Manager.Item.Added]] =
+    manager.goal match
+      case None       => Right(Vector.empty)
+      case Some(goal) =>
+        val target = Manager.Item.Target.lift.carried(goal)
+        site.items(manager.id, WatchKind.open).map { open =>
+          WatchKind
+            .swept(manager.config)
+            .filterNot(item => open.exists(found => found.kind == item && found.target == target))
+            .map(item =>
+              Manager.Item.Added(
+                Manager.Item.Key(manager.id, item, target),
+                Manager.Item.Priority.none,
+                None,
+                Manager.Item.State.empty,
+                Manager.Item.Origin.Cron
+              )
+            )
+        }
+
+  def refill(manager: Manager, site: ManagerKindDefinition.Site): Either[Problems, Vector[Manager.Item.Added]] =
+    Right(Vector.empty)
+
+  def dispatch(
+      manager: Manager,
+      item: Manager.Item,
+      site: ManagerKindDefinition.Site
+  ): Either[Problems, ManagerKindDefinition.Dispatch] =
+    if item.kind == WatchKind.ingest then
+      Right(ManagerKindDefinition.Dispatch.Wait(ManagerKindDefinition.Note("the ingest backlog drains it")))
+    else
+      goal(item.target).map {
+        case None =>
+          ManagerKindDefinition.Dispatch
+            .Settle(Manager.Item.Status.Cancelled, Manager.Item.Outcome("the goal no longer exists"))
+        case Some(_) =>
+          val asked =
+            if item.kind == WatchKind.sweep then WatchKind.ingesting(manager.config, settings.current)
+            else RunOptions.none
+          val roles = items.find(_.name == item.kind).fold(Vector.empty)(_.roles)
+          ManagerKindDefinition.Dispatch.Start(
+            workflow(item),
+            item.state,
+            options.written(asked.modify(_.modelFor).setTo(Supervisor.overrides(manager.config, roles))),
+            manager.config.budgetUsd.map(Manager.Config.Usd.budget)
+          )
+      }
+
+  private def goal(target: Manager.Item.Target): Either[Problems, Option[Goal.Slug]] =
+    Goal.Slug.lift.parsed(target).toOption.fold[Either[Problems, Option[Goal.Slug]]](Right(None))(goals.goal)
+
+  private def workflow(item: Manager.Item): WorkflowDefinition.Id =
+    if item.kind == WatchKind.sweep then AcquisitionSweep.definition.id else CurrencyCheck.definition.id
+
+  def evaluate(
+      manager: Manager,
+      item: Manager.Item,
+      settled: ManagerKindDefinition.Settled,
+      site: ManagerKindDefinition.Site
+  ): Either[Problems, ManagerKindDefinition.Verdict] =
+    Right(
+      ManagerKindDefinition.Verdict.Finished(
+        if item.kind == WatchKind.sweep then Manager.Item.Outcome("acquisition-sweep done")
+        else Manager.Item.Outcome("currency-check done"),
+        item.state
+      )
+    )
+
+  def afterDone(manager: Manager, item: Manager.Item, site: ManagerKindDefinition.Site): Either[Problems, Unit] =
+    if item.kind == WatchKind.ingest then Right(())
+    else
+      site
+        .event(
+          Manager.Event.Written(
+            manager.id,
+            Some(item.id),
+            item.run,
+            Manager.Event.Kind.Swept,
+            Manager.Event.Text.lift.rewrapped(item.outcome.getOrElse(Manager.Item.Outcome("swept")))
+          )
+        )
+        .map(_ => ())
+
+  def marks(item: Manager.Item): Vector[ManagerKindDefinition.Mark] =
+    if item.kind == WatchKind.ingest then Vector.empty
+    else
+      item.outcome.toVector.map(outcome =>
+        ManagerKindDefinition.Mark(
+          ManagerKindDefinition.Note("last sweep"),
+          ManagerKindDefinition.Note.lift.rewrapped(outcome)
+        )
+      )
+
+object WatchKind:
+  def kind: ManagerKindDefinition.Kind = ManagerKindDefinition.Kind("watch")
+  def sweep: ManagerKindDefinition.Item = ManagerKindDefinition.Item("acquisition-sweep")
+  def currency: ManagerKindDefinition.Item = ManagerKindDefinition.Item("currency-check")
+  def ingest: ManagerKindDefinition.Item = ManagerKindDefinition.Item("oa-ingest")
+
+  final case class Settings(cron: Cron.Text, maxRuns: Manager.Config.Count, autoIngestPerDay: Manager.Config.Count)
+      derives CanEqual
+
+  trait Goals:
+    def goal(slug: Goal.Slug): Either[Problems, Option[Goal.Slug]]
+
+  enum Refused extends Problem derives CanEqual:
+    case Unknown(target: Manager.Item.Target)
+    def outcome: Outcome = Outcome.NotFound
+
+  private def open: Set[Manager.Item.Status] =
+    Set(Manager.Item.Status.Pending, Manager.Item.Status.Held, Manager.Item.Status.Active)
+
+  def swept(config: Manager.Config): Vector[ManagerKindDefinition.Item] =
+    config.sweeps.fold(Vector(sweep, currency))(chosen =>
+      Vector(
+        Option.when(chosen.contains(Manager.Config.Sweep("acquisition")))(sweep),
+        Option.when(chosen.contains(Manager.Config.Sweep("currency")))(currency)
+      ).flatten
+    )
+
+  def ingesting(config: Manager.Config, settings: Settings): RunOptions =
+    if config.autoIngest.contains(Manager.Config.Flag(literal = true)) then
+      val perDay = config.autoIngestPerDay.getOrElse(settings.autoIngestPerDay)
+      RunOptions.none
+        .modify(_.autoIngest)
+        .setTo(Option.when(Manager.Config.Count.counted(perDay) > 0)(RunOptions.Count.lift.rewrapped(perDay)))
+        .modify(_.oaBacklog)
+        .setTo(Some(RunOptions.Switch.On))
+    else RunOptions.none
