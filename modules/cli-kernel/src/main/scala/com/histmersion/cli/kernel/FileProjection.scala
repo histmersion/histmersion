@@ -335,29 +335,75 @@ final class FileProjection(
       pruned <- strings(decoded, "prune")
     yield
       var failed = Vector.empty[String]
+      var kept = Vector.empty[String]
+      var ledgers = Map.empty[String, MirrorLedger]
+      def within(folder: String, relative: String): String = s"${folder.stripSuffix("/")}/$relative"
+      def ledger(folder: String): MirrorLedger =
+        ledgers.getOrElse(
+          folder, {
+            val read = files
+              .read(within(folder = folder, relative = MirrorLedger.file))
+              .fold(_ => MirrorLedger.empty, note => MirrorLedger.parsed(note.text))
+            ledgers = ledgers.updated(folder, read)
+            read
+          }
+        )
       entries.zipWithIndex.foreach { case ((name, record, path), position) =>
         console.line(s"${(position + 1).toString}/${entries.size.toString} $path")
         val (folder, relative) = placed(directory, name, path)
         val written = for
           rendered <- exchange.send(Invocation(note, Vector(name, record), Vector.empty, None))
           _ <- local(files.prepare(folder))
-          _ <- local(files.write(directory = folder, relative = relative, text = rendered.body))
+          existing = files.read(within(folder = folder, relative = relative)).toOption.map(_.text)
+          _ <- ledger(folder).fate(relative = relative, existing = existing, rendered = rendered.body) match
+            case MirrorLedger.Fate.Keep =>
+              kept = kept :+ within(folder = folder, relative = relative)
+              Right(())
+            case MirrorLedger.Fate.Replace =>
+              local(files.write(directory = folder, relative = relative, text = rendered.body)).map { _ =>
+                ledgers = ledgers.updated(folder, ledger(folder).recorded(relative = relative, text = rendered.body))
+              }
         yield ()
         written.left.foreach(problem => failed = failed :+ s"$path: ${problem.sentence}")
       }
-      val removals = pruned.map(path => path -> files.remove(directory = directory, relative = path))
+      val removals = pruned.map { path =>
+        ledger(directory).removal(
+          path,
+          files.read(within(folder = directory, relative = path)).toOption.map(_.text)
+        ) match
+          case MirrorLedger.Fate.Keep =>
+            kept = kept :+ within(folder = directory, relative = path)
+            path -> Right(FileAccess.Removal.Absent)
+          case MirrorLedger.Fate.Replace =>
+            val removal = files.remove(directory = directory, relative = path)
+            removal.foreach(_ => ledgers = ledgers.updated(directory, ledger(directory).forgotten(path)))
+            path -> removal
+      }
       val removed = removals.collect { case (path, Right(FileAccess.Removal.Removed)) => path }
       removals.foreach {
         case (path, Left(sentence)) => failed = failed :+ s"$path: $sentence"
         case (_, Right(_))          => ()
       }
+      ledgers.foreach { (folder, recorded) =>
+        files
+          .write(directory = folder, relative = MirrorLedger.file, text = recorded.written)
+          .left
+          .foreach(sentence => failed = failed :+ s"${MirrorLedger.file}: $sentence")
+      }
       console.line(
-        s"exported ${(entries.size - failed.size).max(0).toString} note(s) to $directory, failed ${failed.size.toString}"
+        s"exported ${(entries.size - failed.size - kept.size).max(0).toString} note(s) to $directory, " +
+          s"kept ${kept.size.toString} edited here, failed ${failed.size.toString}"
       )
       if removed.nonEmpty then
         console.line(s"removed ${removed.size.toString} note(s) of old names: ${removed.mkString(", ")}")
+      if kept.nonEmpty then
+        console.problem(
+          s"kept ${kept.size.toString} note(s) that differ from what the last export wrote, unchanged: " +
+            "seed or move each one, then export again"
+        )
+      kept.take(10).foreach(path => console.problem(s"  ~ $path"))
       failed.take(10).foreach(problem => console.problem(s"  ! $problem"))
-      if failed.isEmpty then Exit.Done else Exit.Refused
+      if failed.isEmpty && kept.isEmpty then Exit.Done else Exit.Refused
 
 object FileProjection:
   final case class Failure(sentence: String, exit: Exit)

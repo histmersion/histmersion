@@ -24,6 +24,15 @@ export is a copy: edits to these files do not go back into the database. `histme
 can import such a tree into an empty collection (metadata, summaries, findings, notes, articles —
 not the full texts, which `ingest` re-creates from the originals).
 
+The export never overwrites or deletes a file you changed. It keeps the SHA-256 of every file it
+writes in `.histmersion-mirror.tsv` in each folder it writes to, and on the next export it replaces
+only a file that is still exactly as it left it (or already equal to the new text). A file you edited
+since, or one no export of this version wrote, is left unchanged and listed after `kept N note(s)`;
+the same holds for a file of an old name the server asks it to remove. The command then exits with
+the refused code, so a script notices. To take the server's version, seed your edits first
+(`histmersion seed`) or move the files away, then export again. The first export into a folder an
+older version filled keeps every file that differs from the server's text, for the same reason.
+
 Each finding in a source's file carries its `id` (`citekey#n`), in number order. Seeding a file
 keeps those ids, so the links, attestations and pictures that name a finding still name the same
 claim. A finding you add to a file without an `id` gets a new number above every one the source has
