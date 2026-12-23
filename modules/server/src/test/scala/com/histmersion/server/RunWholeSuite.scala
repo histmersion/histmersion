@@ -1,7 +1,7 @@
 package com.histmersion
 package server
 
-import domain.automation.agents.{AgentDefinition, RunService, RunState, RunToken, ToolName}
+import domain.automation.agents.{AgentDefinition, RunService, RunStarters, RunState, RunToken, ToolName}
 import domain.automation.agents.generation.AgentGeneration
 import domain.automation.models.{Answer, Message, ModelRef, ModelStep, PluginStepClient, ToolLoop}
 import domain.kernel.creator.Creator
@@ -82,10 +82,21 @@ final class RunWholeSuite extends FunSuite:
       ),
       RunState.Queued
     )
-    val starters = RunStarters()
+    val starters = RunStarters(Vector.empty)
     assertEquals(starters.starter(record), Right(Principal.Local))
     assertEquals(starters.starter(record.modify(_.row.creator).setTo(Creator.unrecorded)), Right(Principal.Local))
-    assert(starters.starter(record.modify(_.row.starter).setTo(None)).isLeft)
+    assertEquals(starters.starter(record.modify(_.row.starter).setTo(None)), Right(Principal.Local))
+    assert(
+      starters
+        .starter(
+          record
+            .modify(_.row.starter)
+            .setTo(None)
+            .modify(_.row.specification.manager)
+            .setTo(Some(RunJobs.Manager("gone")))
+        )
+        .isLeft
+    )
     assert(starters.starter(record.modify(_.row.starter).setTo(Some(Principal.Anonymous))).isLeft)
     val automated = Creator.Automated(
       Creator.Part.Unrecorded,
