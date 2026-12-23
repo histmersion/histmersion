@@ -3,6 +3,7 @@ package server
 
 import api.automation.agents.{AgentOperations, AgentStateOperations, RunOperations}
 import api.automation.approvals.ApprovalOperations
+import api.automation.autopilot.AutopilotOperations
 import api.automation.goals.GoalOperations
 import api.automation.managers.{HintAnswer, ManagerOperations}
 import api.automation.models.{ModelOperations, ProbeInfo, QuotaGuardInfo, QuotaGuardOperations}
@@ -53,6 +54,7 @@ import api.settings.instance.{About, Info, InstanceOperations, UiConfig}
 import config.automation.{
   AgentStateConfig,
   ApprovalConfig,
+  AutoApprovalsConfig,
   AutopilotConfig,
   CodexRetentionConfig,
   FocusConfig,
@@ -162,7 +164,13 @@ import domain.automation.approvals.{
   DecisionState,
   RunApprovalStore
 }
-import domain.automation.autopilot.{AutopilotService, Housekeeper}
+import domain.automation.autopilot.{
+  AutopilotControllers,
+  AutopilotGoals,
+  AutopilotHandlers,
+  AutopilotService,
+  Housekeeper
+}
 import domain.automation.data.MetaMirror
 import domain.automation.focus.FocusService
 import domain.automation.goals.{
@@ -204,7 +212,7 @@ import domain.automation.models.{
 }
 import domain.automation.scheduler.{SchedulerControllers, SchedulerHandlers, SchedulerService}
 import domain.automation.subjects.{Approval, OpenWorkService, SubjectService}
-import domain.automation.workflows.{ApprovalEffect, ManagerKindDefinition}
+import domain.automation.workflows.{ApprovalEffect, Housework, ManagerKindDefinition}
 import domain.automation.worklists.{QueueControllers, QueueHandlers, QueueService}
 import domain.catalogue.checks.CatalogueChecks
 import domain.catalogue.data.CatalogueFigures
@@ -673,6 +681,7 @@ final class Composition(
     val focusSettings: Option[FocusConfig.Settings] = None,
     val autopilotStore: Option[AutopilotService] = None,
     val autopilotSettings: Option[AutopilotConfig.Settings] = None,
+    val autoApprovalSettings: Option[AutoApprovalsConfig.Settings] = None,
     val runSupervision: Option[Live[RunSupervisor.Settings]] = None,
     val runGraph: Option[Graph[Layers, Http^{}]] = None,
     val runWatchdog: Option[Live[RunWatchdog.Settings]] = None,
@@ -917,6 +926,7 @@ final class Composition(
       registry.commands[RunOperations](RunOperations) ++
       registry.commands[ManagerOperations](ManagerOperations) ++
       registry.commands[SchedulerOperations](SchedulerOperations) ++
+      registry.commands[AutopilotOperations](AutopilotOperations) ++
       registry.commands[ApprovalOperations](ApprovalOperations) ++
       registry.commands[AgentOperations](AgentOperations) ++
       registry.commands[ModelOperations](ModelOperations) ++
@@ -968,6 +978,7 @@ final class Composition(
       RunOperations.requirements ++
       ManagerOperations.requirements ++
       SchedulerOperations.requirements ++
+      AutopilotOperations.requirements ++
       ApprovalOperations.requirements ++
       AgentOperations.requirements ++
       ModelOperations.requirements ++
@@ -1516,6 +1527,42 @@ final class Composition(
   )
   lazy val housekeepingJobs: Housekeeping.Jobs^ =
     Housekeeping.Jobs(backups.jobs, backups.settings, lintService, authorizer, queues, clock)
+  lazy val autopilotWork: Vector[Housework] =
+    (autoApprovalSettings, focusStore, runStorage, managerStore) match
+      case (Some(settings), Some(focus), Some(storage), Some(store)) =>
+        AutopilotWiring(
+          mediaTransactions,
+          approvals,
+          approvalProposals,
+          ApprovalSettlement(approvalProposals, approvalEffects, log.answers(answers)),
+          approvalControllers,
+          goals,
+          focus,
+          storage,
+          store,
+          queues,
+          articles,
+          search,
+          authorizer,
+          Live.fixed(settings),
+          clock
+        ).entries ++ autopilotStore.map(DrainSettling(_, storage.runs)).toVector
+      case _ => Vector.empty
+  lazy val autopilotControllers: Option[AutopilotControllers] =
+    (autopilotStore, autoApprovalSettings, focusStore, managerStore) match
+      case (Some(autopilot), Some(settings), Some(focus), Some(store)) =>
+        Some(
+          AutopilotControllers(
+            autopilot,
+            store,
+            approvals,
+            AutopilotGoals(approvalProposals, goals, focus),
+            Live.fixed(AutopilotControllers.Settings(settings.rules, settings.digestHour)),
+            clock
+          )
+        )
+      case _ => None
+  lazy val autopilotHandlers: AutopilotHandlers = AutopilotHandlers(autopilotControllers, authorizer)
 
   def managerTick(settings: ManagersConfig.Settings): Either[Problems, Unit] =
     given Creator = Creator.Automated(
@@ -1530,7 +1577,12 @@ final class Composition(
         val busy = Housekeeping.Maintenance(backups.permit, housekeeping)
         val chores = autopilotStore match
           case Some(autopilot) =>
-            Housekeeper(autopilot, agentRegistry.contributions.housework ++ housekeeping.entries, busy, clock)
+            Housekeeper(
+              autopilot,
+              agentRegistry.contributions.housework ++ housekeeping.entries ++ autopilotWork,
+              busy,
+              clock
+            )
           case None => Supervisor.Chores.none
         for
           passes <- scheduler.flatMap(_.toRight(NonEmptyVector.one(Composition.Unconfigured.Scheduler)))
@@ -2239,6 +2291,7 @@ final class Composition(
       registry.references(RunOperations) ++
       registry.references(ManagerOperations) ++
       registry.references(SchedulerOperations) ++
+      registry.references(AutopilotOperations) ++
       registry.references(ApprovalOperations) ++
       registry.references(AgentOperations) ++
       registry.references(ModelOperations) ++
@@ -2297,6 +2350,7 @@ final class Composition(
       admitted[RunOperations](RunOperations, runHandlers) ++
       admitted[ManagerOperations](ManagerOperations, managerHandlers) ++
       admitted[SchedulerOperations](SchedulerOperations, schedulerHandlers) ++
+      admitted[AutopilotOperations](AutopilotOperations, autopilotHandlers) ++
       admitted[ApprovalOperations](ApprovalOperations, approvalHandlers) ++
       admitted[AgentOperations](AgentOperations, agentHandlers) ++
       admitted[ModelOperations](ModelOperations, modelHandlers) ++
@@ -2355,6 +2409,7 @@ final class Composition(
       registry.tools[RunOperations](RunOperations, Tool.Rendering.of(RunOperations)) ++
       registry.tools[ManagerOperations](ManagerOperations, Tool.Rendering.of(ManagerOperations)) ++
       registry.tools[SchedulerOperations](SchedulerOperations, Tool.Rendering.of(SchedulerOperations)) ++
+      registry.tools[AutopilotOperations](AutopilotOperations, Tool.Rendering.of(AutopilotOperations)) ++
       registry.tools[ApprovalOperations](ApprovalOperations, Tool.Rendering.of(ApprovalOperations)) ++
       registry.tools[AgentOperations](AgentOperations, Tool.Rendering.of(AgentOperations)) ++
       registry.tools[ModelOperations](ModelOperations, Tool.Rendering.of(ModelOperations)) ++

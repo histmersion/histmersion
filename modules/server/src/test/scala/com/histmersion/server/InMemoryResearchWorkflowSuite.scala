@@ -24,7 +24,8 @@ final class InMemoryResearchWorkflowSuite
       CompileWorkflowContract,
       ProposeWorkflowContract,
       RunStartContract,
-      ResearchKindsContract:
+      ResearchKindsContract,
+      AutopilotFactsContract:
   protected def withWorld[A](use: ResearchWorkflowContract.World => A): A =
     val memory = SharedMemory()
     val clock = LeaseServiceContract.moving

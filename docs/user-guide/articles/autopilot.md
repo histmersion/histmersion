@@ -58,10 +58,13 @@ The autopilot is one switch that lets the managers carry every research goal fro
 `reviewed` by themselves.
 
 ```bash
-histmersion agent autopilot            # status: each goal's stage, managers, sources, articles, approvals, pace
-histmersion agent autopilot on
-histmersion agent autopilot off        # pauses the seeding managers and watchers it runs
+histmersion agent autopilot                      # status: the mode, the drain, the approvals its checks decide today
+histmersion agent autopilot mode --mode working  # on
+histmersion agent autopilot mode --mode pause    # off: pauses the seeding managers and watchers it runs
 ```
+
+Off remembers exactly which managers it paused; on again resumes exactly those, and leaves alone any
+you paused or stopped yourself in between.
 
 While it is on, it:
 
@@ -121,7 +124,7 @@ the way your approval settings say ([Approvals](approvals.md)).
 A goal plan opens more work: sub-goals, searches, articles. While more than 10 goals with an approved
 plan are not reviewed yet (`agents.autopilot.max-unfinished-goals`), no new plan is offered: no goal
 gets its plan drafted, and plans already waiting are not approved automatically. `histmersion agent
-digest` and `histmersion agent autopilot status` say so, with the count. You can still approve a plan
+autopilot` says so, with the count. You can still approve a plan
 yourself; once enough goals are reviewed, plans are offered again.
 
 ### Goals with no sources start gathering at once
@@ -166,10 +169,10 @@ To update the server, do not turn the autopilot off — that pauses every manage
 nothing new starts, and what is running finishes.
 
 ```bash
-histmersion agent autopilot drain     # nothing new starts
-histmersion agent autopilot           # says DRAINING …, then DRAINED: safe to stop the server
+histmersion agent autopilot mode --mode finish    # drain: nothing new starts
+histmersion agent autopilot                       # shows draining since …, then drained at …: safe to stop the server
 #   … update and restart …
-histmersion agent autopilot undrain   # back to work (turning the autopilot on also lifts it)
+histmersion agent autopilot mode --mode working   # back to work
 ```
 
 Whatever waits — for you, for a quota — is saved and goes on after the restart. The managers window

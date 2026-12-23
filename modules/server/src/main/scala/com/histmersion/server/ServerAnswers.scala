@@ -23,6 +23,7 @@ import domain.automation.agents.{
   Toolbox
 }
 import domain.automation.approvals.{ApprovalControllers, ApprovalService}
+import domain.automation.autopilot.{AutopilotAnswers, AutopilotControllers}
 import domain.automation.goals.{GoalControllers, GoalRecordService, GoalService}
 import domain.automation.managers.{Cron, Manager, ManagerAnswers, ManagerControllers, ManagerService, Steering}
 import domain.automation.managers.hints.{HintBook, HintEffect, HintRecorder}
@@ -273,6 +274,7 @@ final class ServerAnswers extends Answers:
     case refused: HintRecorder.Refused         => ManagerAnswers.recorder(refused)
     case refused: SchedulerService.Refused     => SchedulerAnswers.service(refused)
     case refused: SchedulerControllers.Refused => SchedulerAnswers.controllers(refused)
+    case refused: AutopilotControllers.Refused => AutopilotAnswers.controllers(refused)
     case Composition.Unconfigured.Scheduler    =>
       ServerAnswers.entry(
         WireProblem.Group("scheduler"),

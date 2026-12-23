@@ -179,6 +179,20 @@ object Approval:
     )
   )
 
+  def line(digest: Digest): Markdown = Markdown.lines(
+    Vector(
+      if digest.kinds.isEmpty then "approval digest: nothing waits for a person"
+      else
+        s"approval digest: ${digest.total.shown} approval(s) open — " +
+          digest.kinds
+            .map(group =>
+              s"${group.kind.shown} ${group.count.shown} (oldest ${group.oldest.shown}, decided by ${group.decidedBy.shown})"
+            )
+            .mkString("; ") +
+          "; decide a whole kind at once: histmersion agent decide-all (or the Approvals window)"
+    )
+  )
+
   def markdown(bulk: BulkResult): Markdown = Markdown.lines(
     Vector(
       s"${bulk.decision.shown}: ${bulk.decided.size.toString} of ${bulk.matched.shown}; ${bulk.failed.size.toString} refused; ${bulk.left.shown} open left"

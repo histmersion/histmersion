@@ -213,6 +213,8 @@ agent definitions. Regenerate it with `bash tools/gen-reference-docs.sh`; `--che
 | <code>asset&#95;links</code> | <code>media.read</code> | <code>asset</code>, <code>citekey</code>, <code>targetId</code>, <code>targetType</code> | list semantic figure links by source, file name or target, ordered by id |
 | <code>assets</code> | <code>media.read</code> | <code>citekey&#42;</code> | list a source's figure files; an unknown source has no figures |
 | <code>attestations</code> | <code>catalogue.read</code> | <code>citekey</code>, <code>limit</code>, <code>offset</code>, <code>targetId</code>, <code>targetType</code> | list the attestations (granular source references linking findings, events, places and edges to passages), filtered by citekey, target type and target id |
+| <code>autopilot</code> | <code>research.read</code> |  | the autopilot: its mode (working, finish = draining, pause), who changed it, the drain, the managers it paused, its housework's last runs, and the approvals its checks decide with today's caps |
+| <code>autopilot&#95;mode</code> | <code>research.write</code> | <code>body&#42;</code> | set the autopilot's mode: working (on, not draining), finish (drain: nothing new starts, no approval is decided by code, drained is recorded once nothing runs) or pause (off: the goal managers it runs are paused and remembered; working resumes exactly those) |
 | <code>backup</code> | <code>data.backup</code> |  | create a custom-format database backup |
 | <code>backup&#95;status</code> | <code>settings.read</code> |  | inspect the most recent backup |
 | <code>backups</code> | <code>settings.read</code> |  | list backup archives, newest first |
