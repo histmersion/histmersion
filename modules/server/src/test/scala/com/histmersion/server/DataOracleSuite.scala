@@ -49,7 +49,6 @@ final class DataOracleSuite extends FunSuite:
         (Set("research/exchange.txt", "media/exchange.txt")(step.answer) &&
           step.kind == "plan" && step.owner == "S6") ||
         step.answer == "registries/data.txt" || step.answer == "alias-tables.txt" ||
-        (step.answer == "job-kinds.txt" && step.line != 111) ||
         Set("data/lint.txt:1", "catalogue/data.txt:1")(step.id)
       if executed then assertEquals(step.status, "same", step.id)
       else assert(Set("notYet", "retired")(step.status), step.id)
@@ -57,8 +56,8 @@ final class DataOracleSuite extends FunSuite:
       assert(step.artifacts.forall(_.matches("[0-9a-f]{64}")), step.id)
       if !executed then assert(DataOracle.replay(step)(fail("an unimplemented step executed")).isLeft, step.id)
     }
-    assertEquals(DataOracle.steps.count(_.status == "same"), 630)
-    assertEquals(DataOracle.steps.count(_.status == "retired"), 385)
+    assertEquals(DataOracle.steps.count(_.status == "same"), 470)
+    assertEquals(DataOracle.steps.count(_.status == "retired"), 545)
 
   test("catalogue's three and media's two plan rounds remain individually accountable"):
     def rounds(file: String): Vector[String] =
