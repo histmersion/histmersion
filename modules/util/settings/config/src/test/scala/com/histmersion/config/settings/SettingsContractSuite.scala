@@ -82,6 +82,8 @@ final class SettingsContractSuite extends FunSuite:
     "histmersion.agents.lease.renew-every-seconds",
     "histmersion.agents.lease.stop-grace-seconds",
     "histmersion.agents.step.probe-answer-chars",
+    "histmersion.agents.step.previous-answer-chars",
+    "histmersion.agents.step.retry-points",
     "histmersion.agents.state.number-digits",
     "histmersion.agents.state.max-bytes",
     "histmersion.agents.run-tokens.grace-seconds",
