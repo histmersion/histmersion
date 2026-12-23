@@ -171,7 +171,7 @@ object HousekeepingSuite:
     private val memory = SharedMemory()
     private val clock = AutopilotServiceContract.Ticking()
     val lint = ScriptedLint()
-    val unrecordedChores = AtomicReference(Vector.empty[Housekeeping.Chore])
+    private val unrecordedChores = AtomicReference(Vector.empty[Housekeeping.Chore])
     val queues: QueueService =
       QueueService.InMemory(
         memory.cell(Vector.empty),
