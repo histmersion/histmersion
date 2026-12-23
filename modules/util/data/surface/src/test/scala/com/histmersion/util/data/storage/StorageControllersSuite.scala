@@ -111,6 +111,20 @@ final class StorageControllersSuite extends FunSuite:
       (Some(WireReport.Millis(2L)), settled, Some(WireReport.Seconds(0L)))
     )
 
+  test("a cold read measures once, and later reads and refreshes within the lifetime answer from the cache"):
+    val clock = Ticking(start)
+    val (reports, storage) = measuredBy(clock)
+    val first = storage.read()
+    assertEquals((generation(first), first.measuring), (Some(WireReport.Millis(1L)), settled))
+    clock.advance(Duration.ofSeconds(30))
+    val cached = storage.read()
+    storage.refresh()
+    assertEquals(reports.measured, 1)
+    assertEquals(
+      (generation(cached), cached.measuring, cached.ageSeconds),
+      (Some(WireReport.Millis(1L)), settled, Some(WireReport.Seconds(30L)))
+    )
+
   test("a refresh is idempotent while its copy is fresh, however often the schedule fires"):
     val clock = Ticking(start)
     val (reports, storage) = measuredBy(clock)
