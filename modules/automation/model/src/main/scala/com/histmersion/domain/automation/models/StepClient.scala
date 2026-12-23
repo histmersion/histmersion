@@ -13,11 +13,11 @@ object StepClient:
     def features: Set[ModelClient.Feature] = client.features
     def turn(request: ModelTurn.Request): Either[Problems, ModelTurn] =
       progress.beat()
-      val result = client.turn(request)
+      val result = progress.measured(ModelClient.Cycle.Turn)(client.turn(request))
       progress.beat()
       result
     def step(request: ModelStep.Request): Either[Problems, ModelStep.Ran] =
       progress.beat()
-      val result = client.step(request)
+      val result = progress.measured(ModelClient.Cycle.Step)(client.step(request))
       progress.beat()
       result

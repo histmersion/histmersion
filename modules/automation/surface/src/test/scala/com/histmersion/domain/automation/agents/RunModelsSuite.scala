@@ -222,6 +222,13 @@ final class RunModelsSuite extends FunSuite:
       Vector.fill(3)(Some(StepAttempt.PromptHash("d621c1a7169f2ca51bc8674da52e9572178a66a1dde88da24da78fe4951703f9")))
     )
     assert(attempts.forall(_.trace.size == 2))
+    assert(
+      attempts.forall(
+        _.trace
+          .filter(_.role == StepAttempt.Message.Role("assistant"))
+          .forall(_.latency.contains(StepAttempt.Message.Latency(0)))
+      )
+    )
     val retry = asked.get()(1).messages.collect { case Message.User(text) => text }
     assert(retry.exists(_.shown.contains("rejected by validation")))
     assert(asked.get()(2).messages.exists {
@@ -374,7 +381,7 @@ final class RunModelsSuite extends FunSuite:
                   Right(
                     ModelStep.Ran(
                       Vector(
-                        Message.Assistant(Message.Text("looking"), Vector(call)),
+                        Message.Assistant(Message.Text.empty, Vector(call)),
                         Message.ToolResult(call.id, call.tool, Message.Text("Tool not found: missing"))
                       ),
                       answer = Some(Message.Text("7")),
@@ -393,7 +400,7 @@ final class RunModelsSuite extends FunSuite:
                   if asked.updateAndGet(_ + 1) == 1 then
                     Right(
                       ModelTurn(
-                        Some(Message.Text("looking")),
+                        Some(Message.Text.empty),
                         Vector(Message.Call(Message.Call.Id("one"), ToolName("missing"), Message.Call.Input("{}"))),
                         ModelTurn.Stop.ToolUse,
                         Some(used),
@@ -486,6 +493,11 @@ final class RunModelsSuite extends FunSuite:
           )
         )
         assertEquals(attempts.head.checkpoint.output, Checkpoint.Output("null"))
+        val assistant = attempts.head.trace
+          .find(_.role == StepAttempt.Message.Role("assistant"))
+          .getOrElse(fail("the provider's empty assistant message was lost"))
+        assertEquals(assistant.content, None)
+        assertEquals(assistant.latency, Some(StepAttempt.Message.Latency(0)))
         assert(attempts.head.errorEntries.isDefined)
         val replay = SplittableRandom(7L)
         val text = RunToken.Text.drawn("hmrt_" + Vector.fill(4)(HexFormat.of().toHexDigits(replay.nextLong())).mkString)

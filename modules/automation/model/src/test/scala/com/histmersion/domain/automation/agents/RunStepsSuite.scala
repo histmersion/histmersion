@@ -1,12 +1,12 @@
 package com.histmersion
 package domain.automation.agents
 
-import domain.automation.models.{ModelRef, Price, Spending, Usage}
+import domain.automation.models.{ModelClient, ModelRef, Price, Spending, Usage}
 import domain.kernel.creator.Creator
 import domain.kernel.entity.{Id, IdSource}
 import domain.kernel.problem.Problems
 import kernel.Newtype
-import util.database.SharedMemory
+import util.database.{SharedMemory, SharedState}
 import util.jobs.RunJobs
 import util.nonempty.NonEmptyVector
 
@@ -14,7 +14,7 @@ import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
 import munit.FunSuite
 
-import java.time.{Clock, Instant, ZoneOffset}
+import java.time.{Clock, Duration, Instant, ZoneId, ZoneOffset}
 import java.util.concurrent.atomic.AtomicInteger
 
 import scala.caps.SharedCapability
@@ -83,6 +83,66 @@ final class RunStepsSuite extends FunSuite:
         control = control
       )
     def attempts: Vector[StepAttempt] = value(journal.attempts(run.row.id))
+
+  final private class MovingClock(current: SharedState[Instant], zone: ZoneId) extends Clock:
+    override def getZone: ZoneId = zone
+    override def withZone(next: ZoneId): Clock = MovingClock(current, next)
+    override def instant(): Instant = current.get()
+    def advance(duration: Duration): Unit =
+      val _ = current.updateAndGet(_.plus(duration))
+
+  test("run progress measures successful, refused and thrown calls through its owned clock"):
+    val fixture = Fixture(RunJobs.Dry.No)
+    val moving = MovingClock(fixture.memory.cell(clock.instant()), ZoneOffset.UTC)
+    val steps = RunSteps(
+      fixture.run,
+      fixture.lease,
+      fixture.runs,
+      fixture.journal,
+      fixture.leases,
+      moving,
+      fixture.memory.cell(Checkpoint.Seq.first),
+      errors
+    )
+    val progress = steps.progress
+    assertEquals(
+      progress.measured(ModelClient.Cycle.Turn) {
+        moving.advance(Duration.ofMillis(25))
+        Right(7)
+      },
+      Right(7)
+    )
+    val refused: Either[Problems, Unit] = Left(NonEmptyVector.one(Engine.Refused.Interrupted))
+    assertEquals(
+      progress.measured(ModelClient.Cycle.Step) {
+        moving.advance(Duration.ofMillis(10))
+        refused
+      },
+      refused
+    )
+    val failure = intercept[IllegalStateException] {
+      progress.measured(ModelClient.Cycle.Turn) {
+        moving.advance(Duration.ofMillis(5))
+        throw IllegalStateException("unexpected provider failure")
+      }
+    }
+    assertEquals(failure.getMessage, "unexpected provider failure")
+    assertEquals(
+      progress.spans,
+      Vector(
+        ModelClient.Span(ModelClient.Cycle.Turn, Duration.ofMillis(25)),
+        ModelClient.Span(ModelClient.Cycle.Step, Duration.ofMillis(10)),
+        ModelClient.Span(ModelClient.Cycle.Turn, Duration.ofMillis(5))
+      )
+    )
+
+  test("trace latency conversion is bounded and retains subsecond milliseconds"):
+    assertEquals(StepAttempt.Message.Latency.of(Duration.ofMillis(25)), StepAttempt.Message.Latency(25))
+    assertEquals(StepAttempt.Message.Latency.of(Duration.ofMillis(-1)), StepAttempt.Message.Latency(0))
+    assertEquals(
+      StepAttempt.Message.Latency.of(Duration.ofSeconds(Long.MaxValue)),
+      StepAttempt.Message.Latency(2147483647)
+    )
 
   private def details: RunSteps.Details = RunSteps.Details(
     model = None,

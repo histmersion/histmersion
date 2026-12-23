@@ -70,6 +70,8 @@ with the same skipped-model facts add no duplicate warning. Allowance warnings i
 reserve and any outstanding reservations.
 Run context comes from the registered workflow target before the run is queued. Source targets set `citekey`;
 goal targets set `goal` to the target goal. Other targets clear a source citekey while retaining any linked goal.
+Assistant trace messages include measured latency in milliseconds. Whole-step runtimes report their total
+duration on the final assistant message.
 Restoring a database rebuilds model spending before calls resume. If its settings or spending history cannot be
 read, model calls and budget standings return `NotRecovered` until recovery succeeds.
 Wrong-state controls answer 409, unknown ids 404, negative budgets or unknown JSON fields 400, and an unavailable

@@ -35,7 +35,15 @@ final class RunSteps(
   import RunSteps.*
 
   def progress: ModelClient.Progress = new ModelClient.Progress:
+    private val measurements: SharedState[Vector[ModelClient.Span]] = SharedState(Vector.empty)
     def beat(): Unit = control.beat(RunJobs.Stamp.now(clock))
+    override def spans: Vector[ModelClient.Span] = measurements.get()
+    override def measured[A](cycle: ModelClient.Cycle)(work: => A): A =
+      val started = RunJobs.Stamp.now(clock)
+      try work
+      finally
+        val elapsed = RunJobs.Stamp.elapsed(since = started, now = RunJobs.Stamp.now(clock))
+        val _ = measurements.updateAndGet(_ :+ ModelClient.Span(cycle, elapsed))
 
   def observations: Observations = new Observations:
     def warning(warning: RunJobs.Warning): Either[Problems, Unit] =
