@@ -13,6 +13,7 @@ final class Workflows[C^] private (contributions: Contributions[C]):
   def managerKinds: Vector[ManagerKindDefinition] = contributions.managerKinds
   def objectives: Vector[ObjectiveProgress] = contributions.objectives
   def effects: Vector[ApprovalEffect] = contributions.effects
+  def housework: Vector[Housework] = contributions.housework
 
   def definition(id: WorkflowDefinition.Id): Option[WorkflowDefinition] = definitions.find(_.id == id)
   def agent(name: AgentDefinition.Name): Option[AgentDefinition[?]] = agents.find(_.name == name)
@@ -35,6 +36,7 @@ object Workflows:
     case PipelineUnregistered(item: ManagerKindDefinition.Item, workflow: WorkflowDefinition.Id)
     case ObjectivesTwice(objectives: Vector[ObjectiveProgress.Objective])
     case EffectsTwice(subjects: Vector[ApprovalEffect.Subject])
+    case HouseworkTwice(names: Vector[Housework.Name])
 
     def outcome: Outcome = Outcome.Fault
 
@@ -68,7 +70,8 @@ object Workflows:
       twice(kinds.flatMap(_.items.map(_.job.wire))).map(Refused.JobTypesTwice(_)),
       twice(kinds.flatMap(_.items.flatMap(_.state).distinct)).map(Refused.StateKeysTwice(_)),
       twice(objectives.map(_.objective)).map(Refused.ObjectivesTwice(_)),
-      twice(effects.map(_.subject)).map(Refused.EffectsTwice(_))
+      twice(effects.map(_.subject)).map(Refused.EffectsTwice(_)),
+      twice(contributions.housework.map(_.name)).map(Refused.HouseworkTwice(_))
     ).flatten ++
       kinds.flatMap(kind => twice(kind.settingsKeys).map(Refused.SettingKeysTwice(kind.kind, _)).toVector) ++
       kinds.flatMap(_.items).flatMap { item =>

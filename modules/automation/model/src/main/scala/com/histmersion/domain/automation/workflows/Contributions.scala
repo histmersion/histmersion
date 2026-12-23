@@ -9,5 +9,6 @@ final case class Contributions[C^](
     definitions: Vector[AgentDefinition[?]],
     managerKinds: Vector[ManagerKindDefinition],
     objectives: Vector[ObjectiveProgress],
-    effects: Vector[ApprovalEffect]
+    effects: Vector[ApprovalEffect],
+    housework: Vector[Housework] = Vector.empty
 )

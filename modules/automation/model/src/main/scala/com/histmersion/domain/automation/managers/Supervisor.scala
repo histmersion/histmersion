@@ -2,6 +2,7 @@ package com.histmersion
 package domain.automation.managers
 
 import domain.automation.agents.{Lease, LeaseService, RunService, RunState}
+import domain.automation.autopilot.Housekeeper
 import domain.automation.scheduler.SchedulerService
 import domain.automation.subjects.{Approval, Goal}
 import domain.automation.workflows.ManagerKindDefinition
@@ -41,7 +42,9 @@ final class Supervisor(
       managers.items(manager, statuses)
     def now: Manager.Time = Supervisor.this.now
 
-  def tick(lease: Lease)(using Creator): Either[Problems, Supervisor.Report] =
+  def tick(lease: Lease)(using Creator): Either[Problems, Supervisor.Report] = tick(lease, Supervisor.Chores.none)
+
+  def tick(lease: Lease, chores: Supervisor.Chores^)(using Creator): Either[Problems, Supervisor.Report] =
     val converted = Supervisor.Report.of(
       None,
       leases
@@ -51,10 +54,17 @@ final class Supervisor(
     managers.listed.map { listed =>
       val known = listed.flatMap(manager => kinds.find(_.kind == manager.kind).map(manager -> _))
       val reports = known.map((manager, kind) => Supervisor.Report.of(Some(manager.id), upkeep(lease, manager, kind)))
+      val housework = Supervisor.Report.of(
+        None,
+        leases
+          .fenced(lease)(Right(()))
+          .flatMap(_ => chores.round)
+          .map(turns => Supervisor.Report.empty.modify(_.housework).setTo(turns))
+      )
       val dispatched = dispatch(lease)
       val pruned = managers.pruned(Manager.Time.before(now, settings.keepEvents)).map(_.size)
       Supervisor.Report
-        .joined(converted +: reports :+ dispatched)
+        .joined((converted +: reports) ++ Vector(housework, dispatched))
         .modify(_.failures)
         .using(_ ++ pruned.left.toOption.map(Supervisor.Failure(None, _)).toVector)
     }
@@ -74,6 +84,7 @@ final class Supervisor(
       fired = fired.toVector,
       added = refilled,
       converted = Vector.empty,
+      housework = Vector.empty,
       failures = Vector.empty
     )
 
@@ -416,6 +427,13 @@ object Supervisor:
 
   final case class Settings(retries: Manager.Retries, keepEvents: Duration) derives CanEqual
 
+  trait Chores:
+    def round: Either[Problems, Vector[Housekeeper.Turn]]
+
+  object Chores:
+    def none: Chores = new Chores:
+      def round: Either[Problems, Vector[Housekeeper.Turn]] = Right(Vector.empty)
+
   final case class Failure(manager: Option[Manager.Id], problems: Problems)
 
   final case class Report(
@@ -425,6 +443,7 @@ object Supervisor:
       fired: Vector[Manager.Id],
       added: Vector[Manager.Item.Id],
       converted: Vector[Manager.Id],
+      housework: Vector[Housekeeper.Turn],
       failures: Vector[Failure]
   )
 
@@ -436,6 +455,7 @@ object Supervisor:
       fired = Vector.empty,
       added = Vector.empty,
       converted = Vector.empty,
+      housework = Vector.empty,
       failures = Vector.empty
     )
 
@@ -449,6 +469,7 @@ object Supervisor:
       fired = reports.flatMap(_.fired),
       added = reports.flatMap(_.added),
       converted = reports.flatMap(_.converted),
+      housework = reports.flatMap(_.housework),
       failures = reports.flatMap(_.failures)
     )
 

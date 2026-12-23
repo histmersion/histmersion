@@ -31,6 +31,11 @@ final class WorkflowsSuite extends FunSuite:
     def finished(subjects: Set[Subject]): Either[Problems, Set[Subject]] = Right(Set.empty)
     def facts(goals: Set[Goal.Slug]): Either[Problems, Map[Goal.Slug, ObjectiveProgress.Facts]] = Right(Map.empty)
   final private class Effect(val subject: ApprovalEffect.Subject) extends ApprovalEffect
+  final private class Chore(val name: Housework.Name) extends Housework:
+    def cadence: Housework.Cadence = Housework.Cadence.EachTick
+    def due(facts: Housework.Facts): Housework.Due = Housework.Due.Later
+    def run(facts: Housework.Facts): Either[Problems, Housework.Done] =
+      Right(Housework.Done.Written(Housework.Note("nothing")))
 
   private val review = Declared(
     WorkflowDefinition.Id("review-article"),
@@ -74,8 +79,9 @@ final class WorkflowsSuite extends FunSuite:
       definitions: Vector[AgentDefinition[?]] = contributions.definitions,
       managerKinds: Vector[ManagerKindDefinition] = contributions.managerKinds,
       objectives: Vector[ObjectiveProgress] = contributions.objectives,
-      effects: Vector[ApprovalEffect] = contributions.effects
-  ): Contributions[{}] = Contributions(workflows, tools, definitions, managerKinds, objectives, effects)
+      effects: Vector[ApprovalEffect] = contributions.effects,
+      housework: Vector[Housework] = contributions.housework
+  ): Contributions[{}] = Contributions(workflows, tools, definitions, managerKinds, objectives, effects, housework)
 
   private def refused(changed: Contributions[{}]): Vector[Workflows.Refused] =
     Workflows
@@ -147,6 +153,15 @@ final class WorkflowsSuite extends FunSuite:
         Workflows.Refused.ObjectivesTwice(Vector(ObjectiveProgress.Objective("articles"))),
         Workflows.Refused.EffectsTwice(Vector(ApprovalEffect.Subject("ArticleFilter")))
       )
+    )
+
+  test("housework registered twice under one name is refused, naming it"):
+    val chore = Chore(Housework.Name("backup"))
+    val twice = changed(housework = Vector(chore, Chore(Housework.Name("lint")), chore))
+    assertEquals(refused(twice), Vector(Workflows.Refused.HouseworkTwice(Vector(Housework.Name("backup")))))
+    assertEquals(
+      Workflows.of(changed(housework = Vector(chore))).map(_.housework.map(_.name)),
+      Right(Vector(Housework.Name("backup")))
     )
 
   test("a definition naming a tool nobody contributes is refused, naming the tools"):
