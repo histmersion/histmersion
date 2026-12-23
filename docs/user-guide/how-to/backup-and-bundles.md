@@ -316,6 +316,16 @@ report.
   changes nothing. Between two instances that share rows, the merge ledger remembers what was
   imported, so a row changed only over there is taken and a row changed only here is kept. A row
   deleted here is not brought back.
+- **Years the old app wrote.** A bundle exported by the old app before `--correct-spans` ran may
+  carry spans this one does not read: a year 0, or a start before −10,000,000. Reading the bundle
+  corrects them with the same rule as `--correct-spans` (a start at 0 becomes 1, an end at 0 becomes
+  −1, a start before −10,000,000 becomes −10,000,000), and every correction is listed in the plan's
+  and the import's `notes` by file, line and field. A span no correction makes readable (only year
+  0, an end after 1,000,000, an end before its start) refuses the bundle with `bundle/UncorrectableSpan`
+  naming the line. Places, periods, assets and goals keep an open start or end as it is; a source, a
+  finding or an article keeps only a closed period, so one with an open bound refuses the bundle with
+  `bundle/OpenSpan` naming the line. Seeding a note whose period has only a start or only an end is
+  refused the same way (`note/OpenPeriod`), rather than read as no period.
 - **The merge plan.** `merge plan` matches the bundle's other sources against this collection's —
   a strong key (the same DOI, original file or ISBN) decides; else a weighted score over title,
   authors (name forms, order and diacritics folded), year, venue, OCR body (MinHash) and old

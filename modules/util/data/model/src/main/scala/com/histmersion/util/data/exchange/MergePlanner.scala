@@ -29,7 +29,8 @@ object MergePlanner:
       editions: Option[PlanQuestions.Editions],
       settings: MergeSettings,
       bodies: Map[Bundle.Digest, Diff3.Text] = Map.empty,
-      problems: Vector[Problems] = Vector.empty
+      problems: Vector[Problems] = Vector.empty,
+      notes: Vector[PlanQuestions.Text] = Vector.empty
   ) derives CanEqual
 
   final case class LedgerEntry(local: Id[Record], revision: BundlePlan.Ledger) derives CanEqual
@@ -47,7 +48,8 @@ object MergePlanner:
       problems: Vector[Problems],
       bodies: Map[Bundle.Digest, Diff3.Text] = Map.empty,
       removedAliases: Map[PlanRelabels.Label, Bundle.Time] = Map.empty,
-      fragments: Map[Bundle.Digest, Vector[Diff3.Text]] = Map.empty
+      fragments: Map[Bundle.Digest, Vector[Diff3.Text]] = Map.empty,
+      notes: Vector[PlanQuestions.Text] = Vector.empty
   ):
     def localUid(foreign: Id[Record]): Id[Record] =
       @tailrec def follow(uid: Id[Record], seen: Set[Id[Record]]): Id[Record] = aliases.get(uid) match
@@ -334,7 +336,7 @@ object MergePlanner:
         .modify(_.information)
         .using(emitted.notices ++ requirements.information ++ _)
         .modify(_.notes)
-        .using(_ ++ referenceNotes ++ ownNotes)
+        .using(input.notes ++ _ ++ referenceNotes ++ ownNotes)
       val hash = Hash.of(input.manifest, raw, rows, resolved, reported, problems, fates)
       Result(
         hash,

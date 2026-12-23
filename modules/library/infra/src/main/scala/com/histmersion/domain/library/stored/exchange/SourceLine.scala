@@ -48,7 +48,9 @@ final case class SourceLine(
   def model(line: Bundle.File.Lines): Either[Problems, Source] =
     for
       standing <- SourceRow.status(status).toRight(SourceLine.invalid(line))
-      span <- period.fold[Either[Problems, Option[Period]]](Right(None))(_.model.map(Some(_)))
+      span <- period.fold[Either[Problems, Option[Period]]](Right(None))(
+        _.model(Entry.Name("entities/sources.ndjson"), line).map(Some(_))
+      )
       by <- creator.fold[Option[Creator]](Some(Creator.unrecorded))(_.creator).toRight(SourceLine.invalid(line))
     yield this
       .into[Source]
@@ -65,11 +67,15 @@ final case class SourceLine(
       .transform
 
 object SourceLine:
-  final case class Range(start: Year, end: Year) derives KindlingsJsonValueCodec:
-    def model: Either[Problems, Period] = Period.from(start = start, end = end)
+  final case class Range(start: Option[Year], end: Option[Year]) derives KindlingsJsonValueCodec:
+    def model(entry: Entry.Name, line: Bundle.File.Lines): Either[Problems, Period] =
+      start
+        .zip(end)
+        .toRight(NonEmptyVector.one(Bundle.Refused.OpenSpan(entry, line, Bundle.Corrected.Field("period"))))
+        .flatMap((first, last) => Period.from(start = first, end = last))
 
   object Range:
-    def of(period: Period): Range = period.transformInto[Range]
+    def of(period: Period): Range = Range(start = Some(period.start), end = Some(period.end))
 
   def of(
       source: Source,

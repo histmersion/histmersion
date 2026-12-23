@@ -115,7 +115,8 @@ object MergeRule:
                   problems = base.problems ++ request.problems,
                   bodies = request.bodies ++ runs.runs.flatMap(_.bodies.toVector).toMap,
                   removedAliases = base.removedAliases,
-                  fragments = runs.runs.flatMap(_.fragments.toVector).toMap
+                  fragments = runs.runs.flatMap(_.fragments.toVector).toMap,
+                  notes = request.notes
                 )
               )
           }

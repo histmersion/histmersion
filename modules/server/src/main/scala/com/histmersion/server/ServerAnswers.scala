@@ -867,6 +867,15 @@ object ServerAnswers:
           WireProblem.Case("Unrelated"),
           WireProblem.Text("a relation in the note names no source or a kind of edge the library does not know")
         )
+      case SourceNote.Problem.OpenPeriod =>
+        entry(
+          group,
+          WireProblem.Case("OpenPeriod"),
+          WireProblem.Text(
+            "a period in the note has a start without an end or an end without a start; a source and its findings " +
+              "keep only closed periods, so give both years or remove the period"
+          )
+        )
 
   private def deleted(problem: Deletion.Problem): WireProblem = problem match
     case Deletion.Problem.Referenced(_, _, _) =>

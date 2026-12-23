@@ -3,7 +3,6 @@ package domain.research.data
 
 import domain.kernel.entity.Id
 import domain.kernel.problem.Problems
-import domain.kernel.time.Period
 import domain.research.articles.{Article, ArticleExchange, ArticlePlan}
 import domain.research.stored.ResearchLine
 import kernel.Newtype
@@ -167,9 +166,7 @@ final class ResearchExchange(
         val value = readFromString[ResearchLine.Article](Text.raw(payload))
         for
           _ <- Article.Kind.of(value.kind).toRight(invalid)
-          _ <- value.period.fold[Either[Problems, Unit]](Right(()))(span =>
-            Period.from(start = span.start, end = span.end).map(_ => ())
-          )
+          _ <- value.period.fold[Either[Problems, Unit]](Right(()))(_.model(entry.name, line).map(_ => ()))
           _ <- Either.cond(value.creator.forall(_.creator.nonEmpty), (), invalid)
         yield Bundle.References(Some(Bundle.Uid.lift.carried(value.uid)), Vector.empty, Vector.empty)
       else if entry.name == Kind.ArticleVersion.entry then

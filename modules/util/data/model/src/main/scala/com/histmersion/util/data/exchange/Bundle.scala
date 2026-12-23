@@ -3,7 +3,9 @@ package util.data.exchange
 
 import domain.kernel.entity.Id
 import domain.kernel.problem.{Outcome, Problem, Problems}
+import domain.kernel.time.Year
 import kernel.Newtype
+import kernel.verified.time.AstronomicalYear
 import util.data.backup.Backup
 import util.data.registry.Contribution
 import util.database.Schema
@@ -92,6 +94,51 @@ object Bundle:
     object Lines extends Newtype[Int, Pure]:
       private[exchange] def of(count: Int): Lines = carry(count)
 
+  final case class Corrected(payload: Payload, changes: Vector[Corrected.Change]) derives CanEqual
+  object Corrected:
+    type Field = Field.T
+    object Field extends Newtype[String, Pure]:
+      private[data] def read(text: String): Field = carry(text)
+
+    type Stated = Stated.T
+    object Stated extends Newtype[Long, Pure]:
+      private[data] def read(value: Long): Stated = carry(value)
+      private[data] def number(year: Stated): Long = unwrap(year)
+      private[Corrected] def started(year: Stated): Stated =
+        if unwrap(year) == 0L then carry(1L)
+        else if unwrap(year) < AstronomicalYear.Earliest then carry(AstronomicalYear.Earliest)
+        else year
+      private[Corrected] def ended(year: Stated): Stated = if unwrap(year) == 0L then carry(-1L) else year
+      private[Corrected] def historical(year: Stated): Option[Year] = Year.fromLong(unwrap(year)).toOption
+
+    final case class Bounds(start: Option[Stated], end: Option[Stated]) derives CanEqual:
+      def verdict: Bounds.Verdict =
+        val after = Bounds(start = start.map(Stated.started), end = end.map(Stated.ended))
+        val starting = after.start.map(Stated.historical)
+        val ending = after.end.map(Stated.historical)
+        val readable = starting.forall(_.isDefined) && ending.forall(_.isDefined) &&
+          Span.from(start = starting.flatten, end = ending.flatten).isRight
+        if !readable then Bounds.Verdict.Unfixable
+        else if after == this then Bounds.Verdict.Kept
+        else Bounds.Verdict.Fixed(after)
+
+    object Bounds:
+      enum Verdict derives CanEqual:
+        case Kept
+        case Fixed(after: Bounds)
+        case Unfixable
+
+    final case class Change(entry: Entry.Name, line: File.Lines, field: Field, before: Bounds, after: Bounds)
+        derives CanEqual:
+      def note: PlanQuestions.Text =
+        PlanQuestions.Text.read(
+          s"$entry line $line: $field ${spelled(before)} read as ${spelled(after)} " +
+            "(no year 0: a start at 0 is 1, an end at 0 is -1; no start before -10000000)"
+        )
+
+    private def spelled(bounds: Bounds): String =
+      s"${bounds.start.fold("open")(year => s"$year")}..${bounds.end.fold("open")(year => s"$year")}"
+
   final case class Blobs(count: Blobs.Count, bytes: Bytes) derives CanEqual
   object Blobs:
     type Count = Count.T
@@ -139,7 +186,8 @@ object Bundle:
       ok: Check,
       manifest: Option[Manifest],
       blobsChecked: Blobs.Count,
-      problems: Vector[Problems]
+      problems: Vector[Problems],
+      corrections: Vector[Corrected.Change] = Vector.empty
   )
   final case class Upload(sha256: Digest, bytes: Bytes, manifest: Option[Manifest], problems: Vector[Problems])
   final case class Export(sha256: Digest, bytes: Bytes, manifest: Manifest, problems: Vector[Problems])
@@ -172,6 +220,7 @@ object Bundle:
     def compatibility(manifest: Manifest, server: Schema.Version): Vector[Problems]
     def stamped(entry: Entry, payload: Payload, line: File.Lines): Either[Problems, Payload]
     def checked(entry: Entry, payload: Payload, line: File.Lines): Either[Problems, Unit]
+    def corrected(entry: Entry, payload: Payload, line: File.Lines): Either[Problems, Corrected]
     def bytes(payload: Payload): Vector[Byte]
     def sha256(bytes: Vector[Byte]): Digest
     def contentId(metadata: Metadata, scope: Scope, files: Vector[File], blobs: Vector[Blob]): Id[Bundle]
@@ -190,6 +239,8 @@ object Bundle:
     case InvalidPath(entry: Entry.Name)
     case Checksum(entry: Entry.Name)
     case InvalidRecord(entry: Entry.Name, line: File.Lines)
+    case UncorrectableSpan(entry: Entry.Name, line: File.Lines, field: Corrected.Field, span: Corrected.Bounds)
+    case OpenSpan(entry: Entry.Name, line: File.Lines, field: Corrected.Field)
     case MissingBlob(digest: Digest)
     case UnusedBlob(digest: Digest)
     case DuplicateRecord(entry: Entry.Name)
@@ -209,7 +260,7 @@ object Bundle:
       case Closed               => Outcome.Unavailable
       case Orphan(_)            => Outcome.Unavailable
       case UnexpectedEntry(_) | DuplicateEntry(_) | MissingEntry(_) | InvalidPath(_) | Checksum(_) |
-          InvalidRecord(_, _) | MissingBlob(_) | UnusedBlob(_) | DuplicateRecord(_) | DanglingRecord(_) |
-          InvalidManifest | InvalidHeader | InvalidCompression | Truncated | SizeExceeded | ManifestFirst |
-          UnknownFormat(_) | NewerFormat(_) | InvalidSchema(_) | NewerSchema(_) =>
+          InvalidRecord(_, _) | UncorrectableSpan(_, _, _, _) | OpenSpan(_, _, _) | MissingBlob(_) | UnusedBlob(_) |
+          DuplicateRecord(_) | DanglingRecord(_) | InvalidManifest | InvalidHeader | InvalidCompression | Truncated |
+          SizeExceeded | ManifestFirst | UnknownFormat(_) | NewerFormat(_) | InvalidSchema(_) | NewerSchema(_) =>
         Outcome.Refused

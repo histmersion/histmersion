@@ -20,6 +20,26 @@ object BundleAnswers:
         (Problem.Case("Checksum"), Problem.Text("a record, file or blob checksum differs"))
       case Bundle.Refused.InvalidRecord(_, _) =>
         (Problem.Case("InvalidRecord"), Problem.Text("a bundle record cannot be decoded"))
+      case Bundle.Refused.UncorrectableSpan(entry, line, field, _) =>
+        (
+          Problem.Case("UncorrectableSpan"),
+          Problem.Text.lift.carried(
+            PlanQuestions.Text.read(
+              s"$entry line $line: its $field is no span of historical years even after reading a year 0 as 1 or -1 " +
+                "and a start before -10000000 as -10000000; correct that line of the bundle by hand"
+            )
+          )
+        )
+      case Bundle.Refused.OpenSpan(entry, line, field) =>
+        (
+          Problem.Case("OpenSpan"),
+          Problem.Text.lift.carried(
+            PlanQuestions.Text.read(
+              s"$entry line $line: its $field has an open start or end, and this kind of record keeps only a " +
+                "closed period; give that line of the bundle both years, or drop its period, by hand"
+            )
+          )
+        )
       case Bundle.Refused.MissingBlob(_) => (Problem.Case("MissingBlob"), Problem.Text("a referenced blob is missing"))
       case Bundle.Refused.UnusedBlob(_)  => (Problem.Case("UnusedBlob"), Problem.Text("a blob has no referring record"))
       case Bundle.Refused.DuplicateRecord(_) =>

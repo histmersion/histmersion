@@ -81,6 +81,15 @@ final class MergePlannerSuite extends FunSuite:
     assertEquals(accepted(MergePlanner.decide(own, Vector.empty, None)).merge.notes, Vector(note))
     assertEquals(accepted(MergePlanner.decide(shared, Vector.empty, None)).merge.notes, Vector.empty)
 
+  test("what reading the bundle changed is noted in the plan, as information that leaves its hash"):
+    val row = line(uid(1), PlanRelabels.Label("source"), BundlePlan.Rev("source"))
+    val plain = in(Vector(new Run(foreign = Vector(row))))
+    val read = PlanQuestions.Text.read("entities/sources.ndjson line 1: period 0..5 read as 1..5")
+    val corrected = plain.modify(_.notes).setTo(Vector(read))
+    val noted = accepted(MergePlanner.decide(corrected, Vector.empty, None))
+    assertEquals(noted.merge.notes, Vector(read))
+    assertEquals(noted.hash, accepted(MergePlanner.decide(plain, Vector.empty, None)).hash)
+
   test("new owned findings become inserts after their source identity folds") {
     val source = line(uid(1), PlanRelabels.Label("incoming"), BundlePlan.Rev("incoming"))
     val local = line(uid(2), PlanRelabels.Label("local"), BundlePlan.Rev("local"))

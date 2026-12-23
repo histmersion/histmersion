@@ -137,7 +137,8 @@ object SourceNote:
             spanned <-
               if from.follows(to) then Period.from(start = to, end = from) else Period.from(start = from, end = to)
           yield Some(spanned)
-        case _ => Right(None)
+        case (Some(_), None) | (None, Some(_)) => Left(NonEmptyVector.one(Problem.OpenPeriod))
+        case (None, None)                      => Right(None)
 
     final case class Noted(
         id: Option[Finding.Id],
@@ -202,9 +203,11 @@ object SourceNote:
     case Unnamed
     case Malformed(newtype: Newtype.Name)
     case Unrelated
+    case OpenPeriod
 
     def outcome: Outcome = this match
       case Unframed     => Outcome.Usage
       case Unnamed      => Outcome.Usage
       case Malformed(_) => Outcome.Usage
       case Unrelated    => Outcome.Usage
+      case OpenPeriod   => Outcome.Usage
