@@ -38735,15 +38735,7 @@
                 }
               }
             },
-            "description": "",
-            "headers": {
-              "Access-Control-Allow-Origin": {
-                "required": true,
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
+            "description": ""
           },
           "default": {
             "content": {
@@ -38823,12 +38815,6 @@
             },
             "description": "",
             "headers": {
-              "Access-Control-Allow-Origin": {
-                "required": true,
-                "schema": {
-                  "type": "string"
-                }
-              },
               "Cache-Control": {
                 "required": true,
                 "schema": {

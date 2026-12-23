@@ -191,8 +191,9 @@ dimensions and an id based on `server.public-url`. Image requests use
 `/iiif/{citekey}/{name}/{region}/{size}/{rotation}/{filename}`: regions are `full`, the legacy `square` alias,
 or `x,y,width,height`; sizes are `max`, `^max`, `width,`, `,height`, `width,height`, and `!width,height`.
 Percentage regions, the legacy size `full` and nonzero rotations return 400. Filenames are `default.jpg`, `default.jpeg` or
-`default.png`; JPEG composites transparency onto white. Both routes emit `Access-Control-Allow-Origin: *`;
-image responses retain `Cache-Control: public, max-age=31536000, immutable`.
+`default.png`; JPEG composites transparency onto white. Neither route answers a CORS header (the viewer is
+same-origin); like every response they carry `X-Content-Type-Options: nosniff` and a sandboxing
+`Content-Security-Policy`, and image responses retain `Cache-Control: public, max-age=31536000, immutable`.
 The strictly positive `media.image.*` budgets bound input bytes, decoded pixels, resized pixels and
 encoded bytes; a corrupt image or an exceeded budget returns 400. These budgets and the public URL are
 rebuilt on reload.
