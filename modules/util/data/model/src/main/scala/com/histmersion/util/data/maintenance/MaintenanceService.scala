@@ -64,7 +64,8 @@ object MaintenanceService:
             sourcesBefore = before,
             sourcesAfter = after,
             duration = completed.duration,
-            warnings = completed.warnings.map(line => NonEmptyVector.one(Restore.Notice(line))) ++ warnings
+            warnings = completed.warnings.map(line => NonEmptyVector.one(Restore.Notice(line))) ++
+              completed.replaced.map(name => NonEmptyVector.one(Restore.Kept(name))) ++ warnings
           )
         }
       yield restored

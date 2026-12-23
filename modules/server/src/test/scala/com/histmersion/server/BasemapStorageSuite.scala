@@ -9,7 +9,7 @@ import domain.kernel.grant.Granted
 import domain.kernel.principal.Principal
 import kernel.boundary.text.Show.shown
 import util.basemap.Basemap
-import util.data.backup.Backup
+import util.data.backup.{Backup, Restore}
 import util.data.diagnostics.DiagnosticsService
 import util.data.registry.{Contribution, Registry}
 import util.data.storage.{FileStorageReports, StorageBudgets, StorageCache, StorageControllers, StorageReports}
@@ -67,7 +67,8 @@ final class BasemapStorageSuite extends FunSuite:
         timeout = Duration.ofSeconds(60),
         waitForRequest = Duration.ofSeconds(60),
         keep = Backup.Keep(2),
-        drain = Duration.ofSeconds(60)
+        drain = Duration.ofSeconds(60),
+        restore = Restore.Settings(timeout = Duration.ofSeconds(60), jobs = Restore.Jobs(1))
       )
     )
   )

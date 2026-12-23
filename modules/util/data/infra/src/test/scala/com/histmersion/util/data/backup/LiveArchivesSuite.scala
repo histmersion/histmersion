@@ -20,7 +20,8 @@ final class LiveArchivesSuite extends FunSuite:
     timeout = Duration.ofSeconds(30L),
     waitForRequest = Duration.ZERO,
     keep = Backup.Keep(2),
-    drain = Duration.ofSeconds(1L)
+    drain = Duration.ofSeconds(1L),
+    restore = Restore.Settings(timeout = Duration.ofSeconds(30L), jobs = Restore.Jobs(1))
   )
 
   test(

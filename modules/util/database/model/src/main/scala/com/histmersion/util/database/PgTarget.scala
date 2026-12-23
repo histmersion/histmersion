@@ -15,20 +15,27 @@ object PgTarget:
   type Argument = Argument.T
   object Argument extends Newtype[String, Pure]:
     private[database] def of(text: String): Argument = carry(text)
+    private[database] def text(argument: Argument): String = unwrap(argument)
 
-  final case class Target private[PgTarget] (arguments: Vector[Argument])
+  final class Target private[PgTarget] (connection: Vector[Argument], database: Argument):
+    def arguments: Vector[Argument] = connection ++ Vector(Argument.of("-d"), database, Argument.of("-w"))
+    def on(name: Replacement.Name): Target =
+      Target(connection = connection, database = Argument.of(Replacement.Name.text(name)))
 
   enum Refused extends Problem derives CanEqual:
     case UnsupportedUrl
     def outcome: Outcome = Outcome.Usage
 
-  def from(url: DatabaseSettings.Url): Either[Problems, Target] =
+  private type Split = (Vector[Argument], Argument, Argument, Argument)
+
+  private def split(url: DatabaseSettings.Url): Either[Problems, Split] =
     val text = DatabaseSettings.Url.text(url).trim
-    val rest = text.stripPrefix("jdbc:postgresql:").takeWhile(_ != '?')
+    val (address, query) = text.span(_ != '?')
+    val rest = address.stripPrefix("jdbc:postgresql:")
     val (authority, name) =
       if rest.startsWith("//") then
-        val split = rest.drop(2).indexOf('/')
-        if split < 0 then (rest.drop(2), "") else (rest.drop(2).take(split), rest.drop(2).drop(split + 1))
+        val slash = rest.drop(2).indexOf('/')
+        if slash < 0 then (rest.drop(2), "") else (rest.drop(2).take(slash), rest.drop(2).drop(slash + 1))
       else ("", rest)
     val colon = authority.lastIndexOf(':')
     val hasPort = colon >= 0 && colon > authority.lastIndexOf(']')
@@ -42,4 +49,20 @@ object PgTarget:
     else
       val hosts =
         Option.when(host.nonEmpty)(host.stripPrefix("[").stripSuffix("]")).toVector.flatMap(h => Vector("-h", h))
-      Right(Target((hosts ++ port.toVector.flatMap(p => Vector("-p", p)) ++ Vector("-d", name, "-w")).map(Argument.of)))
+      val connection = (hosts ++ port.toVector.flatMap(p => Vector("-p", p))).map(Argument.of)
+      Right((connection, Argument.of(address.dropRight(name.length)), Argument.of(name), Argument.of(query)))
+
+  def from(url: DatabaseSettings.Url): Either[Problems, Target] =
+    split(url).map((connection, _, name, _) => Target(connection = connection, database = name))
+
+  private[database] def database(url: DatabaseSettings.Url): Either[Problems, Argument] = split(url).map(_._3)
+
+  def on(url: DatabaseSettings.Url, name: Replacement.Name): Either[Problems, DatabaseSettings.Url] =
+    split(url).map((_, prefix, _, query) =>
+      DatabaseSettings.Url.written(Argument.text(prefix) + Replacement.Name.text(name) + Argument.text(query))
+    )
+
+  def administering(url: DatabaseSettings.Url): Either[Problems, DatabaseSettings.Url] =
+    split(url).map((_, prefix, _, query) =>
+      DatabaseSettings.Url.written(Argument.text(prefix) + "postgres" + Argument.text(query))
+    )

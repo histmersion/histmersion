@@ -4,7 +4,7 @@ package util.data.storage
 import api.data.storage.StorageReport as WireReport
 import domain.kernel.grant.Granted
 import domain.kernel.principal.Principal
-import util.data.backup.Backup
+import util.data.backup.{Backup, Restore}
 import util.data.diagnostics.DiagnosticsService
 import util.runtime.Live
 import util.storage.Root
@@ -75,7 +75,8 @@ final class StorageControllersSuite extends FunSuite:
           timeout = ttl,
           waitForRequest = ttl,
           keep = Backup.Keep(2),
-          drain = ttl
+          drain = ttl,
+          restore = Restore.Settings(timeout = ttl, jobs = Restore.Jobs(1))
         )
       )
     )

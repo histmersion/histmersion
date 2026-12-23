@@ -6,14 +6,13 @@ import domain.kernel.database.{ReadTx, Transactor}
 import domain.kernel.grant.Granted
 import domain.kernel.principal.Principal
 import domain.kernel.problem.{Outcome, Problems}
-import kernel.Secret
 import kernel.boundary.db.NewtypeDb.given
 import kernel.boundary.faults.Faults
 import util.data.backup.{Backup, BackupService, Restore, StoredArchives, StoredRestore}
-import util.database.{Database, DatabaseSettings, Instance, Schema, TestDatabase, Writes}
+import util.database.{Database, DatabaseSettings, Instance, Replacing, Schema, TestDatabase, Writes}
 import util.database.Sql.{rows, written}
 import util.nonempty.NonEmptyVector
-import util.process.{Argument, ExitCode, Processes, Ran, Run, Tool}
+import util.process.{ExitCode, Processes, Run, Tool}
 import util.storage.{Content, Files, Location}
 
 import com.augustnagro.magnum.sql
@@ -75,20 +74,20 @@ final class MaintenanceContractSuite extends FunSuite:
     val renewals = AtomicInteger(0)
     val storage = Files.inMemory(Location.Backups)
     assertEquals(storage.write(Backup.File.key(file), Content.utf8("PGDMP memory fixture")), Right(()))
-    val settings = DatabaseSettings(
-      DatabaseSettings.Url("jdbc:postgresql://127.0.0.1:55473/memory_test"),
-      DatabaseSettings.Login("histmersion"),
-      Secret(DatabaseSettings.Password("")),
-      DatabaseSettings.PoolSize(1),
-      Instance.Key(Instance.Key.Space(4242), Instance.Key.Server(1)),
-      DatabaseSettings.LockCheck(30),
-      TestDatabase.queryRole
-    )
-    val processes = Processes.scripted { (_, arguments) =>
-      if arguments.contains(Argument("--clean")) then state.set(kept)
-      Right(Ran(ExitCode.Success, Content.utf8("directory")))
-    }
-    val restores = StoredRestore(storage, processes, Tool("pg_restore"), settings, clock, Files.Count(1024L))
+    val restores = new Restore.Source:
+      def prepare(file: Backup.File): Either[Problems, Restore.Prepared^] =
+        val key = Backup.File.key(file)
+        if !storage.plain(key) then Left(NonEmptyVector.one(Backup.Refused.Missing(file)))
+        else
+          storage.readRange(key, Files.Offset(0L), Files.Count(5L)) match
+            case Left(problems)                                         => Left(problems)
+            case Right(header) if !header.sameAs(Content.utf8("PGDMP")) =>
+              Left(NonEmptyVector.one(Backup.Refused.InvalidArchive(file)))
+            case Right(_) =>
+              Right(new Restore.Prepared:
+                def run(): Either[Problems, Backup.Elapsed] =
+                  state.set(kept)
+                  Right(Backup.Elapsed(0L)))
     val admission = Permit()
     val site = new Maintenance.Site:
       def prepare(file: Backup.File): Either[Problems, Restore.Prepared^] = injected(restores, failure).prepare(file)
@@ -144,6 +143,16 @@ final class MaintenanceContractSuite extends FunSuite:
 
   private def postgres(name: String)(work: Fixture^ -> Unit): Unit =
     TestDatabase.scratchQuery(s"m8_contract_$name") { settings =>
+      try postgresOn(settings)(work)
+      finally
+        Replacing.of(settings).foreach { replacing =>
+          TestDatabase.discard(replacing.names.scratch.toString)
+          TestDatabase.discard(replacing.names.replaced.toString)
+        }
+    }
+
+  private def postgresOn(settings: DatabaseSettings)(work: Fixture^ -> Unit): Unit =
+    locally {
       TestDatabase.opened(settings, Instance.Holder("m8-maintenance-contract")) { database =>
         val version = database.migrate().fold(problems => fail(problems.toString), identity)
         assert(
@@ -168,7 +177,15 @@ final class MaintenanceContractSuite extends FunSuite:
                     .create(Backup.Time.now(clock), Backup.Keep(2))
                     .fold(problems => fail(problems.toString), identity)
                   val restores =
-                    StoredRestore(storage, processes, Tool("pg_restore"), settings, clock, Files.Count(65536L))
+                    StoredRestore(
+                      storage,
+                      processes,
+                      Tool("pg_restore"),
+                      settings,
+                      Restore.Jobs(2),
+                      clock,
+                      Files.Count(65536L)
+                    )
                   val failure = AtomicReference(Failure.None)
                   val invalidated = AtomicInteger(0)
                   val owners = new Maintenance.Owners:

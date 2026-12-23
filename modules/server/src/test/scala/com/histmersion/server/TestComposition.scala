@@ -1100,7 +1100,8 @@ object TestComposition:
           timeout = Duration.ofSeconds(30),
           waitForRequest = Duration.ZERO,
           keep = Backup.Keep(2),
-          drain = Duration.ofSeconds(1)
+          drain = Duration.ofSeconds(1),
+          restore = Restore.Settings(timeout = Duration.ofSeconds(30), jobs = Restore.Jobs(1))
         )
       ),
       Live.fixed(StreamResponse.ChunkSize(1024)),

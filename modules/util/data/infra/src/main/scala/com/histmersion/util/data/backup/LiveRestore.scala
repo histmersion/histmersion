@@ -24,7 +24,7 @@ final class LiveRestore(
     LiveArchives.toolAt(current.tools, Key("pg_restore"), search) match
       case None       => Left(NonEmptyVector.one(LiveRestore.Refused.ToolMissing))
       case Some(tool) =>
-        Run.Time.from(current.timeout) match
+        Run.Time.from(current.restore.timeout) match
           case Left(_)     => Left(NonEmptyVector.one(LiveRestore.Refused.Timeout))
           case Right(time) =>
             Files.existing(Location.Backups, current.directory) match
@@ -35,6 +35,7 @@ final class LiveRestore(
                   Processes.launching(Map(tool -> Run.Limits(time, output, grace))),
                   tool,
                   database,
+                  current.restore.jobs,
                   clock,
                   chunk.current
                 ).prepare(file)

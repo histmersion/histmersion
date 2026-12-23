@@ -5,7 +5,7 @@ import domain.kernel.capability.Io
 import domain.kernel.problem.Problems
 import kernel.Newtype
 import kernel.boundary.db.JdbcSource
-import util.database.{DatabaseSettings, PgTarget}
+import util.database.{DatabaseSettings, PgTarget, Replacement, Replacing}
 import util.nonempty.NonEmptyVector
 import util.process.{Argument, ExitCode, Processes, ProcessSession, Ran, Run, Service, Tool}
 import util.storage.{Content, Files}
@@ -13,7 +13,6 @@ import util.storage.{Content, Files}
 import io.github.iltotore.iron.constraint.any.Pure
 
 import java.time.{Clock, Duration}
-import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
 
 final class StoredRestore(
@@ -21,6 +20,7 @@ final class StoredRestore(
     processes: Processes,
     tool: Tool,
     database: DatabaseSettings,
+    jobs: Restore.Jobs,
     clock: Clock,
     chunk: Files.Count
 ) extends Io,
@@ -35,25 +35,34 @@ final class StoredRestore(
         else Left(NonEmptyVector.one(Backup.Refused.InvalidArchive(file)))
       digest <- files.sha256(key, chunk)
       target <- PgTarget.from(database.url)
-      _ <- run(Vector(Argument("--list"), Argument.lift.carried(files.path(key))))
-    yield (digest, target)
+      replacing <- Replacing.of(database)
+      listed <- invoke(Vector(Argument("--list"), Argument.lift.carried(files.path(key))), Run.Capture.Combined)
+      _ <-
+        if listed.exit == ExitCode(0) then Right(())
+        else Left(NonEmptyVector.one(Restore.Refused.ToolFailed(listed.exit)))
+    yield (digest, target, replacing, StoredRestore.Line.objects(listed.output))
     inspected match
-      case Left(problems)          => Left(problems)
-      case Right((digest, target)) => Right(StoredRestore.Ready(this, files, file, digest, target, clock, chunk))
+      case Left(problems)                               => Left(problems)
+      case Right((digest, target, replacing, contents)) =>
+        Right(StoredRestore.Ready(this, files, file, digest, target, replacing, contents, clock, chunk))
 
-  private def run(arguments: Vector[Argument]): Either[Problems, Unit] =
-    invoke(arguments).flatMap(ran =>
-      if ran.exit == ExitCode(0) then Right(()) else Left(NonEmptyVector.one(Restore.Refused.ToolFailed(ran.exit)))
-    )
+  private def loaded(target: PgTarget.Target, archive: Argument): Either[Problems, Restore.Diagnosis] =
+    invoke(
+      target.arguments.map(Argument.lift.carried(_)) ++ Vector(
+        Argument("--no-owner"),
+        Argument("--no-privileges"),
+        Argument("--jobs"),
+        StoredRestore.Line.jobs(jobs),
+        archive
+      ),
+      Run.Capture.Diagnostics
+    ).flatMap { ran =>
+      val diagnosis = Restore.Warning.diagnosed(ran.exit, StoredRestore.Line.lines(ran.output))
+      if diagnosis.harmful.isEmpty then Right(diagnosis)
+      else Left(NonEmptyVector.one(Restore.Refused.Failed(ran.exit, diagnosis.harmful)))
+    }
 
-  private def completed(arguments: Vector[Argument]): Either[Problems, Vector[Restore.Warning]] =
-    invoke(arguments).flatMap(ran =>
-      if ran.exit == ExitCode(0) || StoredRestore.Line.completed(ran.output) then
-        Right(StoredRestore.Line.warnings(ran.output))
-      else Left(NonEmptyVector.one(Restore.Refused.ToolFailed(ran.exit)))
-    )
-
-  private def invoke(arguments: Vector[Argument]): Either[Problems, Ran] =
+  private def invoke(arguments: Vector[Argument], capture: Run.Capture): Either[Problems, Ran] =
     val environment =
       JdbcSource.environment[Service.Name, Service.Value, DatabaseSettings.Login, DatabaseSettings.Password](
         Service.Name("PGUSER"),
@@ -62,22 +71,16 @@ final class StoredRestore(
         database.password
       )
     processes.session(tool) {
-      summon[ProcessSession].run(arguments, environment, Run.Capture.Diagnostics)
+      summon[ProcessSession].run(arguments, environment, capture)
     }
 
 object StoredRestore:
   private object Line extends Newtype[String, Pure]:
-    def completed(output: Content): Boolean =
-      output.text.linesIterator.exists(line => "errors ignored on restore:\\s*[0-9]+".r.findFirstIn(line).nonEmpty)
-    def warnings(output: Content): Vector[Restore.Warning] = output.text.linesIterator
-      .map(_.trim)
-      .filter(_.nonEmpty)
-      .filter(line =>
-        val lower = line.toLowerCase(Locale.ROOT)
-        lower.contains("error") || lower.contains("warning")
-      )
-      .map(line => Restore.Warning.lift.carried(carry(line)))
-      .toVector
+    def lines(output: Content): Vector[Restore.Warning] =
+      output.text.linesIterator.map(line => Restore.Warning.lift.carried(carry(line))).toVector
+    def objects(output: Content): Replacement.Objects =
+      Replacement.Objects.listed(Replacement.Toc.lift.carried(carry(output.text)))
+    def jobs(count: Restore.Jobs): Argument = Argument.lift.carried(carry(Restore.Jobs.count(count).toString))
 
   final private class Ready(
       engine: StoredRestore,
@@ -85,6 +88,8 @@ object StoredRestore:
       file: Backup.File,
       digest: Files.Digest,
       target: PgTarget.Target,
+      replacing: Replacing,
+      contents: Replacement.Objects,
       clock: Clock,
       chunk: Files.Count
   ) extends Restore.Prepared:
@@ -99,13 +104,21 @@ object StoredRestore:
         for
           current <- files.sha256(key, chunk)
           _ <- if current == digest then Right(()) else Left(NonEmptyVector.one(Restore.Refused.Changed(file)))
-          warnings <- engine.completed(
-            target.arguments.map(Argument.lift.carried(_)) ++ Vector(
-              Argument("--clean"),
-              Argument("--if-exists"),
-              Argument("--no-owner"),
-              Argument("--no-privileges"),
-              Argument.lift.carried(files.path(key))
-            )
+          _ <- replacing.created()
+          diagnosis <- discardedOnFailure(
+            for
+              diagnosis <- engine.loaded(target.on(replacing.names.scratch), Argument.lift.carried(files.path(key)))
+              _ <- replacing.checked(contents)
+              _ <- replacing.swapped()
+            yield diagnosis
           )
-        yield Restore.Completed(Backup.Elapsed.of(Duration.between(started, clock.instant())), warnings)
+        yield Restore.Completed(
+          duration = Backup.Elapsed.of(Duration.between(started, clock.instant())),
+          warnings = diagnosis.harmless,
+          replaced = Some(replacing.names.replaced)
+        )
+
+    private def discardedOnFailure[A](attempt: Either[Problems, A]): Either[Problems, A] =
+      attempt match
+        case Right(value)   => Right(value)
+        case Left(problems) => Left(replacing.discarded().fold(problems.concat, _ => problems))

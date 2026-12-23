@@ -168,7 +168,7 @@ final class RestoreRoundTripSuite extends FunSuite:
                       assertEquals(result.file, WireBackup.File.lift.carried(archive.file))
                       assertEquals(result.sourcesBefore.shown, "0")
                       assertEquals(result.sourcesAfter.shown, "4")
-                      assertEquals(result.warnings, Vector.empty)
+                      assertEquals(result.warnings.size, 1, "only the note naming the kept, replaced database")
                       val restored = OriginService(target.transactor, PostgresOriginRepository())
                         .here()
                         .fold(problems => fail(problems.toString), identity)
