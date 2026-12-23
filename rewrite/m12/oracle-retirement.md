@@ -1346,6 +1346,21 @@ Ledger: the 304 `merge/plans.txt` steps are `retired` (ids in `.claude/notes/ora
 stays as the ledger's recorded answer (the integrity test checks every answer file's digest). Time: 1.3 s mean → about
 2.8 s locally (each scenario is planned twice).
 
+### 2.47 A source's findings on master's library — `FindingOracleSuite` (retired, folded into `MasterLibraryLoadSuite`)
+
+What it did (library infra): loaded master's resolved library dump and compared one source's three findings, field by
+field and in order, with master's answer typed into the suite. The order and the field round trip are already
+`FindingServiceContract`'s on both twins; what master's data adds is that its stored rows read as master meant them.
+`MasterLibraryLoadSuite` now states that for both dumps: every findings row reads into the model (none malformed),
+and every dated finding reads with its stored id and claim, its period starting at the range's lower bound and ending
+at its upper bound − 1, in id order.
+
+| # | mutation | caught by |
+|---|---|---|
+| 161 | a stored period's end is read as the exclusive upper bound (`PeriodDb.period`) | MasterLibraryLoadSuite (both dumps); PostgresFindingServiceSuite (four contract cases) |
+
+Time: 0.3 s mean → none (the load suite already restores both dumps).
+
 ## 3. Inventory
 
 `rewrite/m12/oracle-inventory.tsv` is regenerated with `python3 tools/refactor/OracleRetirement.py --write` in each
