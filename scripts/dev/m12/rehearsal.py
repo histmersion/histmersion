@@ -1,5 +1,6 @@
 import argparse
 import hashlib
+import importlib.util
 import json
 import os
 from pathlib import Path
@@ -17,8 +18,14 @@ import urllib.request
 
 ROOT = Path(__file__).resolve().parents[3]
 HISTORY = ('109', '110', '111', '112', '113', '115', '116')
-VERIFICATION = ('data-check', 'contracts', 'oracles', 'laws', 'reads', 'writes',
-                'cross-read', 'budgets')
+VERIFICATION = ('continuation', 'stores', 'budgets')
+BEFORE_CORRECTION = {'CorrectableSpan'}
+CANDIDATE_PORT = 18800
+LIVE_PORTS = {8000, 5433, 8100, 18000, 15433, 18100}
+RESTORE_RESERVE = 40 * 1024 ** 3
+RESERVE = 10 * 1024 ** 3
+MEMORY_RESERVE = 25
+STORES = ('uploads', 'agents', 'gazetteer', 'bundles')
 ROLLBACK = ('data-check', 'rollback-writes', 'old-reads', 'old-data-check',
             'old-exchanges', 'recovery-log')
 UNDO = """BEGIN;
@@ -44,6 +51,38 @@ def confined(path, parent):
     return absolute
 
 
+def migration_versions(text):
+    versions = []
+    for line in text.splitlines():
+        found = re.fullmatch(r'V(\d+)__[A-Za-z0-9_]+\.sql', line.strip())
+        if line.strip() and not found:
+            raise ValueError('migrations must list V###__name.sql files, one per line: ' + line)
+        if found:
+            versions.append(str(int(found.group(1))))
+    if tuple(versions[:len(HISTORY)]) != HISTORY or len(set(versions)) != len(versions):
+        raise ValueError('the candidate migrations must begin with the adopted history ' + ' '.join(HISTORY))
+    if [int(version) for version in versions] != sorted(int(version) for version in versions):
+        raise ValueError('the candidate migrations must be in version order')
+    return tuple(versions)
+
+
+def reader_role(database):
+    return 'm12_reader_' + hashlib.sha256(database.encode()).hexdigest()[:12]
+
+
+def judged(report_path, status, stage):
+    report = json.loads(report_path.read_text())
+    kinds = {problem['kind'] for problem in report.get('problems', [])}
+    if stage == 'before':
+        if status not in (0, 2) or not kinds <= BEFORE_CORRECTION:
+            raise ValueError('data check before the correction found more than correctable spans: ' +
+                             ', '.join(sorted(kinds - BEFORE_CORRECTION)) + '; exit ' + str(status))
+    elif status != 0 or kinds:
+        raise ValueError('data check after the correction is not clean: ' + ', '.join(sorted(kinds)) +
+                         '; exit ' + str(status))
+    return report
+
+
 def staged(value, inputs):
     if Path(value).is_absolute():
         raise ValueError('staged paths must be relative to inputs')
@@ -64,6 +103,7 @@ def options(argv):
     parser.add_argument('--next-server', required=True)
     parser.add_argument('--old-server')
     parser.add_argument('--checks', required=True)
+    parser.add_argument('--migrations')
     parser.add_argument('--pg-bin', required=True, type=Path)
     parser.add_argument('--timeout', type=int, default=180)
     args = parser.parse_args(argv)
@@ -87,6 +127,14 @@ def options(argv):
             raise ValueError('fallback must have a fresh database name')
     elif args.old_server or args.fallback_database:
         raise ValueError('old-server and fallback-database are rollback options')
+    if args.mode == 'rehearse':
+        if not args.migrations:
+            raise ValueError('rehearse needs --migrations: the candidate\'s db/migration/index.txt, staged')
+        args.migrations = migration_versions(staged(args.migrations, args.inputs).read_text())
+    elif args.migrations:
+        raise ValueError('migrations is a rehearse option')
+    else:
+        args.migrations = (*HISTORY, '117')
     manifest = json.loads(staged(args.checks, args.inputs).read_text())
     required = VERIFICATION if args.mode == 'rehearse' else ROLLBACK
     if not isinstance(manifest, dict) or set(manifest) != set(required):
@@ -110,6 +158,7 @@ class Rehearsal:
     def __init__(self, args):
         self.args = args
         self.owned = []
+        self.roles = []
         self.environment = {}
         self.process = None
         self.server_log = None
@@ -179,9 +228,40 @@ class Rehearsal:
         env['HISTMERSION_CONFIG'] = str(config)
         return env
 
-    def space(self):
-        if shutil.disk_usage(self.args.scratch).free < 10 * 1024 ** 3:
-            raise ValueError('rehearsal requires at least 10 GiB free')
+    def space(self, reserve=RESERVE):
+        if shutil.disk_usage(self.args.scratch).free < reserve:
+            raise ValueError('rehearsal requires at least ' + str(reserve // 1024 ** 3) + ' GiB free')
+
+    def reader(self, database):
+        role = reader_role(database)
+        if (database, role) not in self.roles:
+            exists = self.sql(database, "SELECT 1 FROM pg_roles WHERE rolname = '" + role + "'")
+            if exists:
+                raise ValueError('the read-only role already exists: ' + role)
+            self.sql(database, 'CREATE ROLE ' + role + " LOGIN PASSWORD 'm12-data-check'")
+            self.roles.append((database, role))
+            self.sql(database, 'GRANT USAGE ON SCHEMA public TO ' + role)
+        self.sql(database, 'GRANT SELECT ON ALL TABLES IN SCHEMA public TO ' + role)
+        return role
+
+    def data_check(self, server, database, stage, name):
+        role = self.reader(database)
+        report = self.args.scratch / (name + '.json')
+        url = ('jdbc:postgresql://127.0.0.1:55473/' + database + '?user=' + role + '&password=m12-data-check')
+        with (self.args.scratch / (name + '.log')).open('wb') as log:
+            status = subprocess.run([str(server), '--data-check', url, str(report)], cwd=self.args.scratch,
+                                    env=self.environment, stdout=log, stderr=subprocess.STDOUT,
+                                    timeout=self.args.timeout).returncode
+        if not report.is_file():
+            raise ValueError(name + ' wrote no report; exit ' + str(status) + ', see its log')
+        judged(report, status, stage)
+        self.record(name)
+
+    def drop_roles(self):
+        for database, role in reversed(self.roles):
+            self.sql(database, 'DROP OWNED BY ' + role)
+            self.sql(database, 'DROP ROLE ' + role)
+        self.roles = []
 
     def restore(self, database):
         self.space()
@@ -264,18 +344,24 @@ class Rehearsal:
                 if self.sql('postgres', "SELECT 1 FROM pg_database WHERE datname = '" + name + "'"):
                     raise ValueError('database already exists: ' + name)
             self.restore(self.args.database)
-            self.check('data-check')
+            if self.args.mode == 'rehearse':
+                self.data_check(self.args.next_server, self.args.database, 'before', 'data-check')
+            else:
+                self.check('data-check')
             self.command(self.args.next_server, 'correct-spans', '--correct-spans')
             self.history(self.args.database, HISTORY)
-            self.check('data-check', 'data-check-after-correction')
+            if self.args.mode == 'rehearse':
+                self.data_check(self.args.next_server, self.args.database, 'after', 'data-check-after-correction')
+            else:
+                self.check('data-check', 'data-check-after-correction')
             self.start(self.args.next_server, 'next-start')
-            self.history(self.args.database, (*HISTORY, '117'))
+            self.history(self.args.database, self.args.migrations)
             indexes = self.sql(self.args.database, "SELECT count(*) FROM pg_indexes WHERE schemaname = 'public' "
                                "AND indexname IN ('finding_places_place_finding', 'findings_id_citekey')")
-            if indexes != '2':
+            if '117' in self.args.migrations and indexes != '2':
                 raise ValueError('V117 indexes are missing')
             if self.args.mode == 'rehearse':
-                for check in VERIFICATION[1:]:
+                for check in VERIFICATION:
                     self.check(check)
             else:
                 self.check('rollback-writes')
@@ -296,9 +382,258 @@ class Rehearsal:
                 self.check('recovery-log')
         finally:
             self.stop()
+            self.drop_roles()
             for database in reversed(self.owned):
                 self.sql('postgres', 'DROP DATABASE ' + database)
         self.record('passed')
+
+
+def live_install():
+    return Path.home() / 'Applications' / 'Histmersion'
+
+
+def free_memory(run=subprocess.run):
+    if shutil.which('memory_pressure') is None:
+        return None
+    found = re.search(r'free percentage: (\d+)%', run(['memory_pressure'], capture_output=True, text=True).stdout)
+    return int(found.group(1)) if found else None
+
+
+def port_for(profile, fixed=CANDIDATE_PORT):
+    if profile == 'session':
+        port = fixed
+    else:
+        with socket.socket() as listener:
+            listener.bind(('127.0.0.1', 0))
+            port = listener.getsockname()[1]
+    if port in LIVE_PORTS:
+        raise ValueError('port ' + str(port) + ' belongs to the live install or the smoke test')
+    with socket.socket() as listener:
+        try:
+            listener.bind(('127.0.0.1', port))
+        except OSError:
+            raise ValueError('port ' + str(port) + ' is in use: is another candidate running?') from None
+    return port
+
+
+def candidate_options(argv):
+    parser = argparse.ArgumentParser(
+        description='M12 candidate beside the live install: restore a *_test copy on 55473, then start, stop and '
+                    'drop the candidate server on it, all under target/m12/<name>/')
+    parser.add_argument('action', choices=('restore', 'start', 'stop', 'drop'))
+    parser.add_argument('--name', required=True)
+    parser.add_argument('--profile', choices=('checks', 'session'), default='checks')
+    parser.add_argument('--backup', type=Path)
+    parser.add_argument('--server', type=Path)
+    parser.add_argument('--config', type=Path)
+    parser.add_argument('--clone-from', type=Path)
+    parser.add_argument('--pg-bin', type=Path)
+    parser.add_argument('--timeout', type=int, default=3600)
+    args = parser.parse_args(argv)
+    args.database = database_name(args.name)
+    args.scratch = confined(ROOT / 'target' / 'm12' / args.database, ROOT / 'target')
+    args.inputs = args.scratch
+    args.fallback_database = None
+    if args.timeout <= 0:
+        raise ValueError('timeout must be positive')
+    if args.action in ('restore', 'start', 'drop'):
+        if args.pg_bin is None:
+            raise ValueError(args.action + ' needs --pg-bin')
+        args.pg_bin = args.pg_bin.resolve(strict=True)
+        for tool in ('psql', 'pg_restore'):
+            if not os.access(args.pg_bin / tool, os.X_OK):
+                raise ValueError('missing PostgreSQL executable: ' + tool)
+    if args.action == 'restore':
+        if args.backup is None or args.backup.is_symlink() or not args.backup.is_file():
+            raise ValueError('restore needs --backup, a regular file (read in place, never written)')
+        if args.scratch.exists():
+            raise ValueError('scratch exists: ' + str(args.scratch) + '; drop the old copy or pick a fresh name')
+    if args.action == 'start':
+        if args.server is None:
+            raise ValueError('start needs --server, the candidate bundle\'s bin/histmersion-server(-jvm)')
+        server = args.server.resolve(strict=True)
+        install = live_install().resolve()
+        if server == install or install in server.parents or not os.access(server, os.X_OK):
+            raise ValueError('the candidate server must be an executable outside the live install ' + str(install))
+        args.server = server
+        args.inputs = server.parent
+        if args.config is not None and (args.config.is_symlink() or not args.config.is_file()):
+            raise ValueError('--config must be a regular file; it is copied, never written')
+        if args.clone_from is not None and not args.clone_from.is_dir():
+            raise ValueError('--clone-from must be the data directory whose stores are cloned')
+    return args
+
+
+class Candidate(Rehearsal):
+    def state(self):
+        path = self.args.scratch / 'candidate.json'
+        return json.loads(path.read_text()) if path.is_file() else None
+
+    def save(self, state):
+        (self.args.scratch / 'candidate.json').write_text(json.dumps(state, indent=2) + '\n')
+
+    def tools(self):
+        return {'PATH': str(self.args.pg_bin) + os.pathsep + '/usr/bin:/bin',
+                'PGPASSFILE': str(self.args.scratch / 'no-password-file'), 'PGCONNECT_TIMEOUT': '5'}
+
+    def memory(self):
+        free = free_memory()
+        if free is not None and free < MEMORY_RESERVE:
+            raise ValueError('free memory is ' + str(free) + ' %, below ' + str(MEMORY_RESERVE) + ' %: wait')
+
+    def alive(self, state):
+        pid = state.get('pid')
+        if not pid:
+            return False
+        found = subprocess.run(['ps', '-o', 'command=', '-p', str(pid)], capture_output=True, text=True)
+        return found.returncode == 0 and state['server'] in found.stdout
+
+    def restore_copy(self):
+        self.args.scratch.mkdir(parents=True)
+        self.environment = self.tools()
+        self.space(RESTORE_RESERVE)
+        self.memory()
+        if self.sql('postgres', "SELECT 1 FROM pg_database WHERE datname = '" + self.args.database + "'"):
+            raise ValueError('database already exists: ' + self.args.database)
+        with self.args.backup.open('rb') as backup:
+            digest = hashlib.file_digest(backup, 'sha256').hexdigest()
+        (self.args.scratch / 'backup.sha256').write_text(digest + '  ' + str(self.args.backup) + '\n')
+        self.save({'database': self.args.database, 'backup': str(self.args.backup), 'sha256': digest,
+                   'created': True, 'pid': None, 'server': None, 'port': None})
+        self.sql('postgres', 'CREATE DATABASE ' + self.args.database + ' TEMPLATE template0')
+        with (self.args.scratch / 'restore.log').open('wb') as log:
+            subprocess.run([str(self.args.pg_bin / 'pg_restore'), '-w', '-h', '127.0.0.1', '-p', '55473',
+                            '-U', 'histmersion', '-d', self.args.database, '--no-owner', '--no-privileges',
+                            '--exit-on-error', '-j', '4', str(self.args.backup)], env=self.environment, check=True,
+                           stdout=log, stderr=subprocess.STDOUT, timeout=self.args.timeout)
+        self.history(self.args.database, HISTORY)
+        self.sql(self.args.database, 'ANALYZE')
+        (self.args.scratch / 'counts-restored.tsv').write_text(
+            self.sql(self.args.database, "SELECT relname || E'\\t' || n_live_tup FROM pg_stat_user_tables "
+                                         'ORDER BY relname') + '\n')
+        self.space()
+        self.record('restore:' + self.args.database)
+
+    def profiled(self, port):
+        env = self.isolated(self.args.database, 'candidate')
+        url = 'http://localhost:' + str(port)
+        env.update({'HISTMERSION_PORT': str(port), 'HISTMERSION_PUBLIC_URL': url, 'HISTMERSION_SERVER_URL': url})
+        if self.args.config is not None:
+            shutil.copyfile(self.args.config, env['HISTMERSION_CONFIG'])
+        return env
+
+    def cloned(self):
+        if self.args.clone_from is None:
+            return
+        data = Path(self.environment['HISTMERSION_DATA_DIR'])
+        for store in STORES:
+            source = self.args.clone_from / store
+            target = data / store
+            if source.is_dir() and not target.exists():
+                flags = ['-cR'] if sys.platform == 'darwin' else ['-R', '--reflink=auto']
+                subprocess.run(['cp', *flags, str(source), str(target)], check=True, timeout=self.args.timeout)
+                self.record('clone:' + store)
+
+    def launch(self, port):
+        self.space()
+        self.memory()
+        log = (self.args.scratch / 'server.log').open('ab')
+        process = subprocess.Popen([str(self.args.server)], cwd=self.args.scratch, env=self.environment,
+                                   stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+        log.close()
+        deadline = time.monotonic() + self.args.timeout
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        while time.monotonic() < deadline:
+            if process.poll() is not None:
+                raise ValueError('the candidate exited before it was ready; see server.log')
+            try:
+                with opener.open('http://127.0.0.1:' + str(port) + '/api/health', timeout=1) as response:
+                    if response.status == 200:
+                        return process.pid
+            except (OSError, urllib.error.URLError):
+                pass
+            threading.Event().wait(0.2)
+        os.killpg(process.pid, signal.SIGTERM)
+        raise ValueError('the candidate was not ready in time; stopped')
+
+    def start_server(self):
+        state = self.state()
+        if state is None or not state.get('created'):
+            raise ValueError('no restored copy under ' + str(self.args.scratch) + '; run restore first')
+        if self.alive(state):
+            raise ValueError('the candidate already runs as pid ' + str(state['pid']))
+        port = port_for(self.args.profile)
+        self.environment = self.profiled(port)
+        self.cloned()
+        if not state.get('corrected'):
+            self.data_check(self.args.server, self.args.database, 'before', 'data-check')
+            self.command(self.args.server, 'correct-spans', '--correct-spans')
+            self.history(self.args.database, HISTORY)
+            self.data_check(self.args.server, self.args.database, 'after', 'data-check-after-correction')
+            state['corrected'] = True
+            self.save(state)
+        pid = self.launch(port)
+        state.update({'pid': pid, 'server': str(self.args.server), 'port': port, 'profile': self.args.profile})
+        self.save(state)
+        mcp = importlib.util.spec_from_file_location('mcp_json', ROOT / 'scripts/dev/mcp_json.py')
+        module = importlib.util.module_from_spec(mcp)
+        mcp.loader.exec_module(module)
+        (self.args.scratch / 'mcp').mkdir(exist_ok=True)
+        module.write(self.args.scratch / 'mcp', 'http://localhost:' + str(port))
+        (self.args.scratch / 'history.txt').write_text(self.sql(
+            self.args.database, "SELECT version || ' ' || success FROM flyway_schema_history "
+                                'ORDER BY installed_rank') + '\n')
+        self.record('start:' + str(port))
+        print('candidate on http://localhost:' + str(port) + ' (pid ' + str(pid) + '); MCP config in ' +
+              str(self.args.scratch / 'mcp'))
+
+    def stop_server(self):
+        state = self.state()
+        if state is None:
+            raise ValueError('no candidate under ' + str(self.args.scratch))
+        if self.alive(state):
+            os.killpg(state['pid'], signal.SIGTERM)
+            deadline = time.monotonic() + 60
+            while self.alive(state) and time.monotonic() < deadline:
+                threading.Event().wait(0.2)
+            if self.alive(state):
+                os.killpg(state['pid'], signal.SIGKILL)
+        state['pid'] = None
+        self.save(state)
+        self.record('stop')
+
+    def drop_copy(self):
+        state = self.state()
+        if state is None:
+            raise ValueError('no candidate under ' + str(self.args.scratch))
+        if self.alive(state):
+            raise ValueError('the candidate still runs as pid ' + str(state['pid']) + '; stop it first')
+        self.environment = self.tools()
+        role = reader_role(self.args.database)
+        exists = self.sql('postgres', "SELECT 1 FROM pg_database WHERE datname = '" + self.args.database + "'")
+        if exists and self.sql('postgres', "SELECT 1 FROM pg_roles WHERE rolname = '" + role + "'"):
+            self.sql(self.args.database, 'DROP OWNED BY ' + role)
+            self.sql(self.args.database, 'DROP ROLE ' + role)
+        if exists and state.get('created'):
+            self.sql('postgres', 'DROP DATABASE ' + self.args.database)
+        for folder in ('collection', 'candidate'):
+            if (self.args.scratch / folder).exists():
+                shutil.rmtree(self.args.scratch / folder)
+        state.update({'created': False, 'dropped': True})
+        self.save(state)
+        self.record('drop')
+
+    def run(self):
+        action = self.args.action
+        if action == 'restore':
+            self.restore_copy()
+        elif action == 'start':
+            self.environment = self.tools()
+            self.start_server()
+        elif action == 'stop':
+            self.stop_server()
+        else:
+            self.drop_copy()
 
 
 def main(argv=None):
@@ -306,8 +641,12 @@ def main(argv=None):
         raise KeyboardInterrupt
 
     signal.signal(signal.SIGTERM, interrupted)
+    arguments = sys.argv[1:] if argv is None else argv
     try:
-        Rehearsal(options(sys.argv[1:] if argv is None else argv)).run()
+        if arguments[:1] == ['candidate']:
+            Candidate(candidate_options(arguments[1:])).run()
+            return 0
+        Rehearsal(options(arguments)).run()
     except KeyboardInterrupt:
         print('rehearsal interrupted', file=sys.stderr)
         return 130

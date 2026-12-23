@@ -2,6 +2,7 @@
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -13,6 +14,22 @@ def sql(statement):
          '-d', os.environ['M12_DATABASE'], '-At', '-v', 'ON_ERROR_STOP=1', '-c', statement],
         text=True).strip()
 
+
+if sys.argv[1:2] == ['--data-check']:
+    url, report = sys.argv[2], Path(sys.argv[3])
+    user = re.search(r'[?&]user=([a-z0-9_]+)', url).group(1)
+    assert user.startswith('m12_reader_'), url
+    assert url.startswith('jdbc:postgresql://127.0.0.1:55473/' + os.environ['M12_DATABASE'] + '?'), url
+    wrong = subprocess.check_output(
+        ['psql', '-X', '-w', '-h', '127.0.0.1', '-p', '55473', '-U', user, '-d', os.environ['M12_DATABASE'],
+         '-At', '-v', 'ON_ERROR_STOP=1', '-c',
+         'SELECT id FROM spans WHERE lower(period) = 0 OR upper(period) = 1 OR lower(period) < -10000000 ORDER BY id'],
+        text=True).split()
+    problems = [{'kind': 'CorrectableSpan', 'table': 'spans', 'key': key} for key in wrong]
+    if (Path(os.environ['M12_INPUTS']) / 'refused-row').exists():
+        problems.append({'kind': 'Refused', 'table': 'spans'})
+    report.write_text(json.dumps({'problems': problems, 'verdict': 'Problems' if problems else 'Clean'}))
+    sys.exit(2 if problems else 0)
 
 if sys.argv[1:] == ['--correct-spans']:
     sql("UPDATE spans SET period = int8range(GREATEST(CASE WHEN lower(period) = 0 THEN 1 "

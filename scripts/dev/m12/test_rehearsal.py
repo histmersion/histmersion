@@ -92,6 +92,13 @@ class FixtureDatabase(unittest.TestCase):
         for check in set(runner.VERIFICATION + runner.ROLLBACK):
             shutil.copyfile(HERE / 'fixtures/check.py', self.inputs / check)
             (self.inputs / check).chmod(0o700)
+        self.migrations(('V109__schema.sql', 'V110__problems_as_entries.sql', 'V111__structured_log.sql',
+                         'V112__acquire_attempts.sql', 'V113__queue_creator_actor.sql',
+                         'V115__record_creators.sql', 'V116__record_creators_required.sql',
+                         'V117__library_placed_finding_indexes.sql'))
+
+    def migrations(self, names):
+        (self.inputs / 'migrations.txt').write_text('\n'.join(names) + '\n')
 
     def arguments(self, mode='rehearse'):
         names = runner.VERIFICATION if mode == 'rehearse' else runner.ROLLBACK
@@ -102,6 +109,8 @@ class FixtureDatabase(unittest.TestCase):
                 '--pg-bin', str(self.pg), '--timeout', '15']
         if mode == 'rollback':
             args += ['--old-server', 'old-server', '--fallback-database', self.fallback]
+        else:
+            args += ['--migrations', 'migrations.txt']
         return args
 
     def invoke(self, mode='rehearse', args=None):
@@ -116,6 +125,8 @@ class FixtureDatabase(unittest.TestCase):
         for database in (self.database, self.fallback):
             self.assertEqual(self.sql('postgres', "SELECT count(*) FROM pg_database WHERE datname = '" +
                                       database + "'"), '0')
+            self.assertEqual(self.sql('postgres', "SELECT count(*) FROM pg_roles WHERE rolname = '" +
+                                      runner.reader_role(database) + "'"), '0')
 
     def test_rehearsal_restores_corrects_migrates_and_checks(self):
         result = self.invoke()
@@ -123,8 +134,35 @@ class FixtureDatabase(unittest.TestCase):
         steps = json.loads((self.root / 'run/steps.json').read_text())
         self.assertEqual(steps, ['restore:' + self.database, 'data-check', 'correct-spans',
                                 'data-check-after-correction', 'next-start',
-                                *runner.VERIFICATION[1:], 'passed'])
+                                *runner.VERIFICATION, 'passed'])
+        before = json.loads((self.root / 'run/data-check.json').read_text())
+        self.assertEqual([problem['key'] for problem in before['problems']], ['1', '2', '3'])
+        after = json.loads((self.root / 'run/data-check-after-correction.json').read_text())
+        self.assertEqual(after['problems'], [])
         self.assert_clean()
+
+    def test_a_data_check_refusal_other_than_a_span_stops_the_rehearsal(self):
+        (self.inputs / 'refused-row').touch()
+        result = self.invoke()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('more than correctable spans: Refused', result.stderr)
+        self.assertNotIn('correct-spans', json.loads((self.root / 'run/steps.json').read_text()))
+        self.assert_clean()
+
+    def test_the_history_must_equal_the_candidates_migration_list(self):
+        self.migrations((*('V' + version + '__m.sql' for version in runner.HISTORY), 'V117__m.sql', 'V118__m.sql'))
+        result = self.invoke()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('unexpected Flyway history', result.stderr)
+        self.assert_clean()
+
+    def test_a_migration_list_must_begin_with_the_adopted_history(self):
+        for names in (('V109__a.sql', 'V117__b.sql'), ('V109__a.sql', 'not a migration'),
+                      tuple('V' + version + '__m.sql' for version in reversed(runner.HISTORY))):
+            with self.subTest(names=names), self.assertRaises(ValueError):
+                runner.migration_versions('\n'.join(names))
+        self.assertEqual(runner.migration_versions('\n'.join(
+            'V' + version + '__m.sql' for version in (*runner.HISTORY, '117', '118'))), (*runner.HISTORY, '117', '118'))
 
     def test_rollback_keeps_writes_and_spans_then_recovers_fresh(self):
         result = self.invoke('rollback')
@@ -136,7 +174,7 @@ class FixtureDatabase(unittest.TestCase):
         self.assert_clean()
 
     def test_check_failure_cleans_database_and_never_reports_pass(self):
-        (self.inputs / 'fail-writes').touch()
+        (self.inputs / 'fail-stores').touch()
         result = self.invoke()
         self.assertNotEqual(result.returncode, 0)
         self.assertNotIn('passed', json.loads((self.root / 'run/steps.json').read_text()))
@@ -181,6 +219,74 @@ class FixtureDatabase(unittest.TestCase):
         self.assertIn('symlinks', result.stderr)
         self.assertFalse((self.root / 'run').exists())
         self.assert_clean()
+
+    def candidate(self, *args):
+        env = dict(os.environ, HISTMERSION_TOKEN='fixture-poison', PGSERVICE='live',
+                   HISTMERSION_DB_URL='jdbc:postgresql://live/live', HISTMERSION_DATA_DIR='/live')
+        return subprocess.run(['bash', str(HERE / 'candidate.sh'), *args, '--name', self.database],
+                              env=env, text=True, capture_output=True, timeout=120)
+
+    def test_candidate_restores_corrects_starts_stops_and_drops(self):
+        scratch = runner.ROOT / 'target/m12' / self.database
+        self.addCleanup(shutil.rmtree, scratch, True)
+        live = self.root / 'live-data'
+        (live / 'uploads').mkdir(parents=True)
+        (live / 'uploads/original.pdf').write_text('owner original')
+        config = self.root / 'histmersion.conf'
+        config.write_text('histmersion.ui.title = "owner"\n')
+        pg = ['--pg-bin', str(self.pg)]
+        restored = self.candidate('restore', '--backup', str(self.inputs / 'fixture.dump'), *pg)
+        self.assertEqual(restored.returncode, 0, restored.stderr)
+        self.assertEqual(self.sql(self.database, 'SELECT count(*) FROM spans'), '3')
+        again = self.candidate('restore', '--backup', str(self.inputs / 'fixture.dump'), *pg)
+        self.assertNotEqual(again.returncode, 0)
+        self.assertIn('scratch exists', again.stderr)
+        started = self.candidate('start', '--server', str(self.inputs / 'next-server'), '--config', str(config),
+                                 '--clone-from', str(live), '--timeout', '30', *pg)
+        self.assertEqual(started.returncode, 0, started.stderr)
+        state = json.loads((scratch / 'candidate.json').read_text())
+        self.assertTrue(state['corrected'])
+        self.assertNotIn(state['port'], runner.LIVE_PORTS)
+        self.assertEqual(self.sql(self.database, 'SELECT period::text FROM spans ORDER BY id'),
+                         '[1,5)\n[-30,0)\n[-10000000,-200)')
+        clone = scratch / 'collection/data/uploads/original.pdf'
+        self.assertEqual(clone.read_text(), 'owner original')
+        self.assertEqual((scratch / 'candidate/histmersion.conf').read_text(), config.read_text())
+        mcp = json.loads((scratch / 'mcp/.mcp.json').read_text())
+        self.assertIn(str(state['port']), mcp['mcpServers']['histmersion']['url'])
+        refused = self.candidate('drop', *pg)
+        self.assertNotEqual(refused.returncode, 0)
+        self.assertIn('still runs', refused.stderr)
+        stopped = self.candidate('stop')
+        self.assertEqual(stopped.returncode, 0, stopped.stderr)
+        dropped = self.candidate('drop', *pg)
+        self.assertEqual(dropped.returncode, 0, dropped.stderr)
+        self.assert_clean()
+        self.assertEqual((live / 'uploads/original.pdf').read_text(), 'owner original')
+        self.assertFalse((scratch / 'collection').exists())
+        self.assertTrue((scratch / 'data-check.json').is_file())
+
+    def test_candidate_guards_its_server_port_and_resources(self):
+        with patch.object(runner.Path, 'home', return_value=self.root):
+            installed = self.root / 'Applications/Histmersion/bin/histmersion-server'
+            installed.parent.mkdir(parents=True)
+            shutil.copyfile(HERE / 'fixtures/server.py', installed)
+            installed.chmod(0o700)
+            with self.assertRaisesRegex(ValueError, 'outside the live install'):
+                runner.candidate_options(['start', '--name', self.database, '--server', str(installed),
+                                          '--pg-bin', str(self.pg)])
+        with self.assertRaisesRegex(ValueError, 'live install or the smoke test'):
+            runner.port_for('session', fixed=8000)
+        with patch.object(runner, 'free_memory', return_value=24):
+            candidate = runner.Candidate(SimpleNamespace(scratch=self.root))
+            with self.assertRaisesRegex(ValueError, 'below 25'):
+                candidate.memory()
+        with patch.object(runner.shutil, 'disk_usage', return_value=SimpleNamespace(free=40 * 1024 ** 3 - 1)):
+            with self.assertRaisesRegex(ValueError, '40 GiB'):
+                runner.Candidate(SimpleNamespace(scratch=self.root)).space(runner.RESTORE_RESERVE)
+        for name in ('histmersion', 'live_db'):
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                runner.candidate_options(['stop', '--name', name])
 
     def test_bad_paths_and_database_fail_before_connecting(self):
         for flag, value in (('--database', 'histmersion'), ('--backup', '/live/backup.dump'),
