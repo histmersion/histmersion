@@ -17,7 +17,6 @@ import util.runtime.Scope
 import util.settings.Access
 
 import com.github.plokhotnyuk.jsoniter_scala.core.readFromString
-import hearth.kindlings.tapirschemaderivation.KindlingsSchema
 import munit.FunSuite
 import sttp.client4.{basicRequest, DefaultSyncBackend, UriContext}
 import sttp.tapir.server.netty.sync.NettySyncServer
@@ -29,9 +28,9 @@ final class ApprovalSurfaceSuite extends FunSuite:
 
   test("approval query, bulk input and complete page schemas match their generated snapshots"):
     Vector(
-      "approval-query-schema.json" -> ToolInput.of(summon[KindlingsSchema[Wire.Query]].schema),
-      "approval-bulk-schema.json" -> ToolInput.of(summon[KindlingsSchema[Wire.Bulk]].schema),
-      "approval-page-schema.json" -> ToolInput.of(summon[KindlingsSchema[Wire.Page]].schema)
+      "approval-query-schema.json" -> ToolInput.of[Wire.Query],
+      "approval-bulk-schema.json" -> ToolInput.of[Wire.Bulk],
+      "approval-page-schema.json" -> ToolInput.of[Wire.Page]
     ).foreach { (name, schema) =>
       val source = TextSource.fromResource(s"contract/$name")
       try assertNoDiff(schema.shown + "\n", source.mkString)
