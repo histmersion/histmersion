@@ -129,7 +129,8 @@ final class SettingsContractSuite extends FunSuite:
     "histmersion.plugin-host.runtimes.output",
     "histmersion.plugin-host.runtimes.diagnostics",
     "histmersion.plugin-host.runtimes.drain",
-    "histmersion.plugin-host.runtimes.grace"
+    "histmersion.plugin-host.runtimes.grace",
+    "histmersion.plugin-host.runtimes.inherit"
   )
 
   private val withoutDefault: List[String] = List("histmersion.db.url")

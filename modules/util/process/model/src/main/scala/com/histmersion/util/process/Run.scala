@@ -3,7 +3,7 @@ package util.process
 
 import kernel.{Newtype, Refusal}
 
-import io.github.iltotore.iron.constraint.any.Not
+import io.github.iltotore.iron.constraint.any.{Not, Pure}
 import io.github.iltotore.iron.constraint.numeric.{Negative, Positive}
 
 import java.time.Duration
@@ -24,6 +24,9 @@ object Run:
     extension (output: Output)
       private[process] def bytes: Int = unwrap(output)
       private[process] def exceededBy(read: Int): Boolean = read > unwrap(output)
+
+  type Variable = Variable.T
+  object Variable extends Newtype[String, Pure]
 
   type Grace = Grace.T
   object Grace extends Newtype[Long, Not[Negative]]:

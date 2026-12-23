@@ -45,6 +45,7 @@ object Streamed:
   enum Change derives CanEqual:
     case Put(name: Service.Name, value: Service.Value)
     case Remove(name: Service.Name)
+    case Keep(name: Service.Name)
 
   final case class Limits(
       time: Run.Time,
@@ -95,11 +96,13 @@ object Streamed:
     try
       val builder = ProcessBuilder().directory(working.file)
       val environment = builder.environment()
+      Service.narrowed(environment, launch.changes.collect { case Change.Keep(name) => name })
       launch.changes.foreach {
         case Change.Put(name, value) =>
           val _ = environment.put(name.text, value.text)
         case Change.Remove(name) =>
           val _ = environment.remove(name.text)
+        case Change.Keep(_) => ()
       }
       val command = launch.tool.text +: launch.arguments.map(_.text)
       val prefix =
