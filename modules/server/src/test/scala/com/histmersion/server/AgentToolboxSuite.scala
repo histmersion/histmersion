@@ -45,9 +45,12 @@ final class AgentToolboxSuite extends FunSuite:
     case Json.Arr(values) => Json.Arr(values.map(withoutRequired))
     case other            => other
 
+  private def withoutDialect(json: Json): Json = json match
+    case Json.Obj(fields) => Json.obj(fields.fields.filterNot(_._1 == "$schema")*)
+    case other            => other
+
   private val nullable: Map[String, Vector[String]] = Map(
     "passages" -> Vector("regex"),
-    "search" -> Vector("topics", "tags", "authors", "status"),
     "neighbors" -> Vector("kinds"),
     "check_edits" -> Vector("edits")
   )
@@ -72,7 +75,8 @@ final class AgentToolboxSuite extends FunSuite:
     shapes.foreach { (role, shape) =>
       val actual = DataOracle.json(shape.schema.shown)
       val expected = DataOracle.field(DataOracle.field(DataOracle.field(toolbox, "roles"), role), "answer")
-      assertEquals(withoutRequired(actual), withoutRequired(expected), role)
+      assertEquals(DataOracle.text(actual, "$schema"), "https://json-schema.org/draft/2020-12/schema", role)
+      assertEquals(withoutRequired(withoutDialect(actual)), withoutRequired(expected), role)
     }
 
   test("the derived acquisition ranking answer matches master apart from its required pick collection"):
@@ -105,7 +109,7 @@ final class AgentToolboxSuite extends FunSuite:
       assertEquals(compact(DataOracle.json(tool.schema)), expected, tool.name)
     }
 
-  test("toolbox.json tools: six schemas are the reference's byte for byte"):
+  test("toolbox.json tools: seven schemas are the reference's byte for byte"):
     val tools = DataOracle.field(toolbox, "tools")
     val same = registered.tools.filter(tool =>
       compact(DataOracle.json(tool.schema)) ==

@@ -138,7 +138,7 @@ abstract class RunRetryContract extends RunFailureContract:
       assertEquals(calls.get(), 2)
       assertEquals(codeCalls.get(), 1)
       assertEquals(writes.get(), 0)
-      assertEquals(feedback.get(), Vector(RunSteps.Feedback.empty, RunSteps.Feedback("reject at $.value")))
+      assertEquals(feedback.get(), Vector(RunSteps.Feedback.empty, RunSteps.Feedback.empty))
       assertEquals(
         value(journal.attempts(queued.row.id)).flatMap(_.error).map(RunSteps.Feedback.lift.carried(_)),
         Vector(RunSteps.Feedback("reject at $.value"))
