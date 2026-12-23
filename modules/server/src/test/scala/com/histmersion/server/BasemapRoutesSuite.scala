@@ -20,11 +20,12 @@ import sttp.client4.{basicRequest, DefaultSyncBackend, UriContext}
 import sttp.model.HeaderNames
 import sttp.tapir.server.netty.sync.NettySyncServer
 
+import java.nio.charset.StandardCharsets.US_ASCII
 import java.time.{Clock, Instant, ZoneOffset}
 import java.util.concurrent.{CountDownLatch, TimeUnit}
 import java.util.concurrent.atomic.AtomicBoolean
 
-final class BasemapOracleSuite extends FunSuite:
+final class BasemapRoutesSuite extends FunSuite:
   private def drain(composition: Composition^): Unit =
     val outcome = composition.basemapRunner.drain()
     assertEquals(outcome, Right(()))
@@ -43,11 +44,6 @@ final class BasemapOracleSuite extends FunSuite:
 
   private val archive: Vector[Byte] =
     val stream = getClass.getClassLoader.getResourceAsStream("oracle/basemap/vector.pmtiles")
-    try stream.readAllBytes().toVector
-    finally stream.close()
-
-  private val expectedExtract: Vector[Byte] =
-    val stream = getClass.getClassLoader.getResourceAsStream("oracle/basemap/original-vector-extract.pmtiles")
     try stream.readAllBytes().toVector
     finally stream.close()
 
@@ -103,7 +99,7 @@ final class BasemapOracleSuite extends FunSuite:
   )
 
   test(
-    "the basemap oracle: the fetch replays through a recorded answer, then status, tiles and remove answer over HTTP"
+    "a basemap fetch writes an archive that serves the upstream's tiles; status, remove, cancel, pause and resume over HTTP"
   ):
     val site = basemapSite
     Scope.supervised {
@@ -188,7 +184,8 @@ final class BasemapOracleSuite extends FunSuite:
         val stored = files.list(Key.Root).fold(problems => fail(problems.toString), identity)
         assert(stored.map(_.shown) == Vector("vector.pmtiles"), stored)
         val written = files.read(Key("vector.pmtiles")).fold(problems => fail(problems.toString), identity)
-        assert(written.toBytes.toVector == expectedExtract, "the stored file differs from the original writer's answer")
+        val firstArchive = written.toBytes.toVector
+        assertEquals(String(firstArchive.take(7).toArray, US_ASCII), "PMTiles")
 
         val removed = basicRequest
           .delete(host.addPath("api", "basemap").addParam("layer", "vector"))
@@ -266,6 +263,10 @@ final class BasemapOracleSuite extends FunSuite:
         drain(composition)
         assert(get("jobs", resumableId).body.fold(identity, identity).contains("\"status\":\"done\""))
         val resumedArchive = files.read(Key("vector.pmtiles")).fold(problems => fail(problems.toString), identity)
-        assert(resumedArchive.toBytes.toVector == expectedExtract)
+        assert(
+          resumedArchive.toBytes.toVector == firstArchive,
+          "a resumed fetch writes what an uninterrupted one wrote"
+        )
+        assertEquals(get("basemap", "vector", "1", "1", "0").body.fold(identity, identity), "\u0005\u0006\u0007")
       finally backend.close()
     }

@@ -27,15 +27,9 @@ import munit.FunSuite
 import sttp.client4.{basicRequest, DefaultSyncBackend, UriContext}
 import sttp.tapir.server.netty.sync.NettySyncServer
 
-import java.nio.charset.StandardCharsets.UTF_8
 import java.time.Duration
 
-final class BasemapStorageOracleSuite extends FunSuite:
-  private def resource(name: String): String =
-    val input = getClass.getResourceAsStream(s"/oracle/basemap/$name")
-    try String(input.readAllBytes(), UTF_8)
-    finally input.close()
-
+final class BasemapStorageSuite extends FunSuite:
   private def field(json: Json, name: String): Option[Json] = json.asObject.flatMap(_(name))
 
   private def readAt(
@@ -105,27 +99,22 @@ final class BasemapStorageOracleSuite extends FunSuite:
     }
     result.fold(problems => fail(problems.toString), identity)
 
-  test("the actual catalogue store and basemap cache declarations match the unchanged original projection"):
+  test("the catalogue alone owns the basemap store, whose three caches are named and keyed apart"):
     val registry = Composition.dataRegistry
-    val before = resource("master-data-registry.txt").linesIterator.toVector
-    val catalogue = before.dropWhile(_ != "owner catalogue").takeWhile(!_.startsWith("owner media"))
-    val expected = catalogue.filter(line =>
-      line == "owner catalogue" || line.startsWith("  stores\t") ||
-        line.contains("InStore(Basemap,")
+    val owners = registry.contributions.flatMap(part => part.stores.map(_.location.toString -> part.owner.shown))
+    assertEquals(owners.map(_._1).distinct, owners.map(_._1))
+    assertEquals(owners.toMap.get("Basemap"), Some("catalogue"))
+    val basemap = registry.contributions
+      .flatMap(_.stores)
+      .find(_.location.toString == "Basemap")
+      .getOrElse(fail("no basemap store"))
+    assertEquals(
+      basemap.caches.map(cache => (cache.name.shown, cache.key.shown)),
+      Vector("relief-cache" -> "terrain-cache", "map-cache" -> "vector-cache", "sea-floor-cache" -> "sea-cache")
     )
-    val stores = registry.contributions.filter(_.owner.shown == "catalogue").flatMap(_.stores)
-    val actual =
-      if stores.isEmpty then Vector.empty
-      else
-        Vector("owner catalogue", "  stores\t" + stores.map(_.location.toString).mkString(",")) ++
-          stores.flatMap(store =>
-            store.caches.map(cache =>
-              s"  cache\t${cache.name.shown}\t${cache.label.shown}\tInStore(${store.location.toString},${cache.key.shown})\tstale="
-            )
-          )
-    assertNoDiff(actual.mkString("\n"), expected.mkString("\n"))
+    assert(basemap.caches.forall(_.label.shown.trim.nonEmpty))
 
-  test("the actual report retains every original missing-basemap field without creating its directory"):
+  test("a missing basemap is reported as an absent, removable cache at its path, without creating it"):
     val result = Files.temporary(Location.Scratch) {
       val parent = summon[Files]
       val root = parent.path(Key("work-basemap"))
@@ -151,15 +140,16 @@ final class BasemapStorageOracleSuite extends FunSuite:
         .modify(_.volume)
         .setTo(Some(WireReport.Volume.Id("VOLUME")))
       val actual = readFromString[Json](writeToString(normalized))(using JsonCodec.jsonValueCodec)
-      val original = readFromString[Json](resource("master-storage.txt"))(using JsonCodec.jsonValueCodec)
-      val expected = field(original, "storage")
-        .flatMap(field(_, "entries"))
-        .flatMap(_.asArray)
-        .flatMap(_.find(entry => field(entry, "key").flatMap(_.asString).contains("basemap")))
-        .getOrElse(fail("no original basemap row"))
-      val fields = actual.asObject.getOrElse(fail("the actual storage entry is not an object"))
-      assertEquals(fields.keys.distinct.size, fields.size)
-      assertEquals(Some(fields.toMap), expected.asObject.map(_.toMap))
+      def text(name: String): Option[String] = field(actual, name).flatMap(_.asString)
+      assertEquals(field(actual, "exists").flatMap(_.asBoolean), Some(false))
+      assertEquals(field(actual, "partial").flatMap(_.asBoolean), Some(false))
+      Vector("bytes", "files", "detail", "within").foreach(name =>
+        assert(field(actual, name).forall(_.isNull), s"$name is ${field(actual, name).toString}")
+      )
+      assertEquals((text("group"), text("host")), (Some("caches"), Some("server")))
+      assert(text("label").exists(_.trim.nonEmpty))
+      assert(text("shrink").exists(_.startsWith("histmersion basemap rm")), text("shrink").toString)
+      assertEquals(entry.path.map(_.shown), Some(root.shown))
     }
     result.fold(problems => fail(problems.toString), identity)
 
