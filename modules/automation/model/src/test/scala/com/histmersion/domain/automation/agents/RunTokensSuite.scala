@@ -2,6 +2,7 @@ package com.histmersion
 package domain.automation.agents
 
 import domain.automation.subjects.AgentRun
+import domain.kernel.problem.Problems
 import util.database.SharedState
 import util.nonempty.NonEmptyVector
 
@@ -30,6 +31,12 @@ final class RunTokensSuite extends FunSuite:
       val _ = drawn.updateAndGet(_ :+ text)
       assert(secret.verifies(RunToken.Text.drawn(text))(_ == _), "the issued token is the seeded draw")
       assert(!secret.toString.contains("hmrt_"), secret.toString)
+      RunToken.Offered.bearer(RunToken.Text.drawn(text))
+
+    def scoped(authority: RunToken.Authority): RunToken.Offered =
+      val secret = tokens.scoped(fixer, step, reads, minute, authority)
+      val text = "hmrt_" + Vector.fill(4)(HexFormat.of().toHexDigits(replayed.nextLong())).mkString
+      assert(secret.verifies(RunToken.Text.drawn(text))(_ == _), "the scoped token is the seeded draw")
       RunToken.Offered.bearer(RunToken.Text.drawn(text))
 
     def texts: Vector[String] = drawn.get()
@@ -95,6 +102,25 @@ final class RunTokensSuite extends FunSuite:
       admission.flatMap(fixture.tokens.during(_, otherStep)),
       Left(NonEmptyVector.one(RunToken.Refused.OtherStep(holder = step, asked = otherStep)))
     )
+
+  test("L4: publishing re-checks the token's authority, whatever its own publishing step does"):
+    val fixture = Fixture()
+    val withdrawn = NonEmptyVector.one(RunToken.Refused.Unauthenticated)
+    val offered = fixture.scoped(new RunToken.Authority:
+      def admitted(reads: Set[AgentTool.Contribution.Read]): Either[Problems, Set[AgentTool.Contribution.Read]] =
+        Left(withdrawn)
+      override def publishing[A](reads: Set[AgentTool.Contribution.Read])(
+          work: => Either[Problems, A]
+      ): Either[Problems, A] = work)
+    val published = SharedState(Vector.empty[String])
+    assertEquals(
+      fixture.tokens.publishing(offered, RunToken.Path.Shared) {
+        val _ = published.updateAndGet(_ :+ "written")
+        Right(())
+      },
+      unauthenticated
+    )
+    assertEquals(published.get(), Vector.empty)
 
   test("an unknown or forged token is refused"):
     val fixture = Fixture()
