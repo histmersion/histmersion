@@ -65,6 +65,9 @@ object Housekeeping:
   trait Work extends SharedCapability:
     def done(chore: Chore): Unit
 
+  trait Failures extends SharedCapability:
+    def unrecorded(chore: Chore, problems: Problems): Unit
+
   final class Maintenance(permit: Permit, house: Housework.Busy) extends Housework.Busy, SharedCapability:
     def quiet: Housework.Quiet =
       permit.active.fold(house.quiet)(operation => Housework.Quiet.Busy(Words.held(operation)))
@@ -75,7 +78,8 @@ object Housekeeping:
       lint: LintService,
       authorizer: Authorizer,
       queues: QueueService,
-      clock: Clock
+      clock: Clock,
+      failures: Failures
   ) extends Work:
     private val principal = Principal.System(SystemRole.Housekeeping)
 
@@ -83,18 +87,21 @@ object Housekeeping:
       val line = chore match
         case Chore.Backup => Words.backedUp(backup())
         case Chore.Lint   => Words.linted(fixed())
-      val _ = queues.addition(
-        QueueItem.Addition(
-          list = QueueItem.List.Log,
-          text = line,
-          topic = Some(QueueItem.Topic.day(clock)),
-          status = QueueItem.Status.Open,
-          reason = None,
-          createdAt = None,
-          goal = None,
-          job = None
-        )
-      )(using creator)
+      queues
+        .addition(
+          QueueItem.Addition(
+            list = QueueItem.List.Log,
+            text = line,
+            topic = Some(QueueItem.Topic.day(clock)),
+            status = QueueItem.Status.Open,
+            reason = None,
+            createdAt = None,
+            goal = None,
+            job = None
+          )
+        )(using creator)
+        .left
+        .foreach(problems => failures.unrecorded(chore, problems))
 
     private def backup(): Either[Problems, Backup.Status] =
       authorizer
@@ -105,15 +112,7 @@ object Housekeeping:
         .flatten
 
     private def fixed(): Either[Problems, Fixed] =
-      authorizer
-        .lend(Grant.LibraryWrite, principal)(
-          authorizer
-            .lend(Grant.ResearchWrite, principal)(
-              authorizer.lend(Grant.LintFix, principal)(lint.fix(Vector.empty)).flatten
-            )
-            .flatten
-        )
-        .flatten
+      authorizer.lend(Grant.LintFix, principal)(lint.fix(Vector.empty)).flatten
 
   def creator: Creator = Creator.Automated(
     Creator.Part.Known(Creator.Plugin("engine")),

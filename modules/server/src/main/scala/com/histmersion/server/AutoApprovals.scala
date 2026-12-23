@@ -12,6 +12,7 @@ import domain.kernel.principal.{Principal, SystemRole}
 import domain.kernel.problem.Problems
 import kernel.Newtype
 import operations.grant.{Authorizer, Grant}
+import util.nonempty.NonEmptyVector
 import util.runtime.Live
 
 import io.github.iltotore.iron.constraint.any.Pure
@@ -39,13 +40,13 @@ final class AutoApprovals(
         decisions.sweep(rules.current, facts.drainage)(using summon[Granted.ResearchWrite], AutoApprovals.creator)
       }
       .flatten
-      .flatMap(outcomes =>
-        outcomes
-          .foldLeft[Either[Problems, Int]](Right(0))((written, outcome) =>
-            written.flatMap(count => recorded(outcome).map(_ => count + AutoApprovals.decidedCount(outcome)))
-          )
-          .map(count => Housework.Done.Written(AutoApprovals.note(count)))
-      )
+      .flatMap { outcomes =>
+        val unrecorded = outcomes.flatMap(outcome => recorded(outcome).left.toOption)
+        NonEmptyVector.from(unrecorded.flatMap(_.toVector)) match
+          case Some(problems) => Left(problems)
+          case None           =>
+            Right(Housework.Done.Written(AutoApprovals.note(outcomes.map(AutoApprovals.decidedCount).sum)))
+      }
 
   private def recorded(outcome: CheckedDecisions.Outcome): Either[Problems, Unit] =
     for

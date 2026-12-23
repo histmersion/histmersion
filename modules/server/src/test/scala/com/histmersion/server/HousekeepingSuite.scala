@@ -99,8 +99,10 @@ final class HousekeepingSuite extends FunSuite:
     assert(house.entries.head.run(facts(None)).isRight)
     assertEquals(busy.quiet, Housework.Quiet.Busy(Housework.Note("housekeeping is still running")))
 
-  test("the lint chore runs under the housekeeping role and writes its outcome to the worklog"):
-    val world = World(Set(Grant.LibraryWrite.name, Grant.ResearchWrite.name, Grant.LintFix.name))
+  test(
+    "M3: the lint chore needs lint.fix alone, runs under the housekeeping role and writes its outcome to the worklog"
+  ):
+    val world = World(Set(Grant.LintFix.name))
     world.jobs.done(Housekeeping.Chore.Lint)
     assertEquals(world.lint.principals.get(), Vector(Principal.System(SystemRole.Housekeeping)))
     assertEquals(world.lines, Vector("autopilot: lint --fix, 1 repair(s): an edge resolved"))
@@ -154,12 +156,8 @@ object HousekeepingSuite:
         Granted.CatalogueRead,
         Granted.MediaRead
     ): Either[Problems, Vector[LintReport]] = Right(Vector.empty)
-    def fix(requested: Vector[Rule.Name])(using
-        library: Granted.LibraryWrite,
-        research: Granted.ResearchWrite,
-        fixing: Granted.LintFix
-    ): Either[Problems, Fixed] =
-      val _ = principals.updateAndGet(_ ++ Vector(library.principal, research.principal, fixing.principal).distinct)
+    def fix(requested: Vector[Rule.Name])(using fixing: Granted.LintFix): Either[Problems, Fixed] =
+      val _ = principals.updateAndGet(_ :+ fixing.principal)
       Right(Fixed(Vector(Fixed.Line("an edge resolved")), Vector.empty))
 
   object Refusing extends Backup.Archives:
@@ -173,6 +171,7 @@ object HousekeepingSuite:
     private val memory = SharedMemory()
     private val clock = AutopilotServiceContract.Ticking()
     val lint = ScriptedLint()
+    val unrecordedChores = AtomicReference(Vector.empty[Housekeeping.Chore])
     val queues: QueueService =
       QueueService.InMemory(
         memory.cell(Vector.empty),
@@ -189,7 +188,10 @@ object HousekeepingSuite:
       lint,
       authorizer,
       queues,
-      clock
+      clock,
+      new Housekeeping.Failures:
+        def unrecorded(chore: Housekeeping.Chore, problems: Problems): Unit =
+          val _ = unrecordedChores.updateAndGet(_ :+ chore)
     )
     def lines: Vector[String] =
       queues.listed(QueueItem.List.Log).fold(problems => Vector(problems.toString), _.map(item => Raw.text(item.text)))
