@@ -48,6 +48,8 @@ final class Lists(
           Lists.name(kind),
           Some(QueueItem.All.lift.rewrapped(Lists.all(kind, shown))),
           shown.goal.map(QueueItem.Goal.lift.rewrapped(_)),
+          None,
+          None,
           None
         ),
       answer =>

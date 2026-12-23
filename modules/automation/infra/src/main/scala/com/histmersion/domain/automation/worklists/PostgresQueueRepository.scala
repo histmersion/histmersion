@@ -46,6 +46,28 @@ final class PostgresQueueRepository extends QueueService.Repository:
         sql"status <> ${QueueItem.Status.Note.wire} AND (created_job = $job OR closed_job = $job)"
     parsed(sql"${QueueRecordRow.selected} WHERE list = ${list.wire} AND $within ORDER BY id")
 
+  def logged(page: QueueItem.Page)(using ReadTx): Either[Problems, QueueItem.Paged] =
+    val log = QueueItem.List.Log.wire
+    val note = QueueItem.Status.Note.wire
+    val open = page.breadth match
+      case QueueItem.Breadth.All  => sql""
+      case QueueItem.Breadth.Open => sql" AND status = ${QueueItem.Status.Open.wire}"
+    val older = page.before.fold(sql"")(id => sql""" AND (created_at, id) <
+               (SELECT created_at, id FROM queue_items WHERE id = $id AND list = $log AND status <> $note)""")
+    for
+      entries <- parsed(
+        sql"""${QueueRecordRow.selected} WHERE list = $log AND status <> $note$open$older
+              ORDER BY created_at DESC, id DESC LIMIT ${page.size} + 1"""
+      )
+      notes <- page.before match
+        case Some(_) => Right(Vector.empty)
+        case None    =>
+          page.breadth match
+            case QueueItem.Breadth.Open => Right(Vector.empty)
+            case QueueItem.Breadth.All  =>
+              parsed(sql"${QueueRecordRow.selected} WHERE list = $log AND status = $note ORDER BY id")
+    yield QueueItem.Paged.of(newestFirst = entries, notes = notes, size = page.size)
+
   def located(id: QueueItem.Id)(using WriteTx): Either[Problems, Option[QueueItem]] =
     parsed(sql"${QueueRecordRow.selected} WHERE id = $id ORDER BY id FOR UPDATE").map(_.headOption)
 

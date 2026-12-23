@@ -5,6 +5,7 @@ import domain.automation.subjects.Goal
 import domain.automation.worklists.{QueueFile, QueueItem, QueueService}
 import domain.kernel.creator.Creator
 import domain.kernel.grant.Granted
+import domain.kernel.paging.Paging
 import domain.kernel.principal.Principal
 import domain.kernel.problem.Problems
 import kernel.Newtype
@@ -15,12 +16,40 @@ import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
 import munit.FunSuite
 
+import java.time.LocalDate
+
 abstract class QueueServiceContract extends FunSuite:
   import QueueServiceContract.*
 
   protected def withQueues[A](use: QueueService => A): A
 
   private def written[A](found: Either[Problems, A]): A = found.fold(problems => fail(problems.toString), identity)
+
+  test("the log is paged newest first by creation, each page read oldest first, its oldest entry the next cursor"):
+    withQueues { queues =>
+      def logged(text: QueueItem.Text, day: String): QueueItem =
+        val created = Some(Bundle.Time.startOf(LocalDate.parse(day)))
+        written(
+          queues.addition(adding(QueueItem.List.Log, text).modify(_.createdAt).setTo(created))(using rest)
+        )
+      val one = logged(QueueItem.Text("one"), "2026-12-03")
+      val two = logged(QueueItem.Text("two"), "2026-12-01")
+      val three = logged(QueueItem.Text("three"), "2026-12-02")
+      val _ = written(queues.addition(adding(QueueItem.List.Tasks, QueueItem.Text("a task")))(using rest))
+      val four = logged(QueueItem.Text("four"), "2026-12-02")
+      val first = written(queues.logged(QueueItem.Page(QueueItem.Breadth.Open, Paging.Size(2), None)))
+      assertEquals(first.items.map(_.id), Vector(four.id, one.id))
+      assertEquals(first.older, Some(four.id))
+      val second = written(queues.logged(QueueItem.Page(QueueItem.Breadth.Open, Paging.Size(2), first.older)))
+      assertEquals(second.items.map(_.id), Vector(two.id, three.id))
+      assertEquals(second.older, None)
+      val whole = written(queues.logged(QueueItem.Page(QueueItem.Breadth.All, Paging.Size(9), None)))
+      assertEquals(whole.items.map(_.id), Vector(two.id, three.id, four.id, one.id))
+      assertEquals(
+        written(queues.logged(QueueItem.Page(QueueItem.Breadth.Open, Paging.Size(2), Some(QueueItem.Id(999))))),
+        QueueItem.Paged(Vector.empty, None)
+      )
+    }
 
   test("an addition no caller names is the person's on its surface; a log item without a topic joins today's entry"):
     withQueues { queues =>

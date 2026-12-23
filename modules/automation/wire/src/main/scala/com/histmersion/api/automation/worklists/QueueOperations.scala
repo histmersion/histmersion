@@ -33,7 +33,14 @@ object QueueOperations extends Catalogue[QueueOperations], Rendered[QueueOperati
       with Requires[Permission.ResearchWrite]
   case object ListQueue
       extends QueueOperations[
-        (QueueImported.List, Option[QueueItem.All], Option[QueueItem.Goal], Option[QueueItem.Job]),
+        (
+            QueueImported.List,
+            Option[QueueItem.All],
+            Option[QueueItem.Goal],
+            Option[QueueItem.Job],
+            Option[QueueItem.Limit],
+            Option[QueueItem.Id]
+        ),
         QueueItem.Listing
       ]
       with Requires[Permission.ResearchRead]
@@ -162,17 +169,22 @@ object QueueOperations extends Catalogue[QueueOperations], Rendered[QueueOperati
         summary = Operation.Summary(
           "a bookkeeping list (tasks or log; the acquisition list is acquire_list): its open items, or every item " +
             "with all=true; with goal, the items serving that research goal (its own or linked from it); with " +
-            "job, the items that agent run or background job wrote or ticked off; each item with its goals"
+            "job, the items that agent run or background job wrote or ticked off; each item with its goals. The log " +
+            "is paged: its newest entries, older ones with before set to the answer's older"
         ),
         surfaces = Surfaces.All,
         exchange = Exchange.get(
           Input
-            .quadruple(
+            .sextuple(
               list,
               Input.query(query[Option[QueueItem.All]]("all").description("include done items and prose blocks")),
               Input.query(query[Option[QueueItem.Goal]]("goal").description("only the items serving this goal")),
               Input.query(
                 query[Option[QueueItem.Job]]("job").description("only the items this run or job wrote or ticked off")
+              ),
+              Input.query(query[Option[QueueItem.Limit]]("limit").description("how many log entries a page holds")),
+              Input.query(
+                query[Option[QueueItem.Id]]("before").description("the log entries older than this one")
               )
             )
             .at("api", "queue"),

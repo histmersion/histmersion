@@ -39,6 +39,9 @@ object QueueItem:
   type Text = Text.T
   object Text extends Newtype[String, Pure]
 
+  type Limit = Limit.T
+  object Limit extends Newtype[Int, Pure]
+
   type Topic = Topic.T
   object Topic extends Newtype[String, Pure]
 
@@ -85,7 +88,8 @@ object QueueItem:
       list: QueueImported.List,
       items: Vector[QueueItem],
       checks: Vector[Check],
-      goals: Vector[ItemGoals]
+      goals: Vector[ItemGoals],
+      older: Option[Id]
   ) derives KindlingsJsonValueCodec,
         KindlingsSchema
 
@@ -101,7 +105,8 @@ object QueueItem:
             Vector("", s"**${topic.fold("(no topic)")(heading)}**") ++
               shown.filter(_.topic.map(_.shown) == topic).map(line)
           )
-        Markdown.lines(Vector(s"### ${listing.list.shown} (${shown.size.toString} item(s))") ++ groups)
+        val older = listing.older.toVector.map(id => s"_older entries: before=${id.shown}_")
+        Markdown.lines(Vector(s"### ${listing.list.shown} (${shown.size.toString} item(s))") ++ groups ++ older)
 
     private def line(item: QueueItem): String =
       val box = item.status.shown match

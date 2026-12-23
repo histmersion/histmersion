@@ -30,7 +30,7 @@ final class Worklog(
   private val request = Request.of(QueueOperations, QueueOperations.ListQueue, transport)
 
   private def refresh(): Unit =
-    request.run((QueueImported.List("log"), Some(QueueItem.All(literal = true)), None, None))
+    request.run((QueueImported.List("log"), Some(QueueItem.All(literal = true)), None, None, None, None))
 
   def element: HtmlElement =
     div(

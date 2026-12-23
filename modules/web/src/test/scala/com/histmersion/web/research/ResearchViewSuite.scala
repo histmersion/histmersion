@@ -65,7 +65,8 @@ final class ResearchViewSuite extends FunSuite:
     Vector.empty,
     items.map(item =>
       QueueItem.ItemGoals(item.id, Vector(QueueItem.GoalRef(QueueItem.Goal("bronze"), QueueItem.Title("Bronze Age"))))
-    )
+    ),
+    None
   )
 
   private def mounted(

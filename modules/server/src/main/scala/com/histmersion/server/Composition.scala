@@ -1110,7 +1110,12 @@ final class Composition(
   lazy val agentStateControllers: AgentStateControllers = AgentStateControllers(agentStates, agentStateLimits)
   lazy val agentStateHandlers: AgentStateHandlers = AgentStateHandlers(agentStateControllers, authorizer)
   lazy val queueControllers: QueueControllers =
-    QueueControllers(queues, goals, AcquisitionQueueItems(worklist, authorizer))
+    QueueControllers(
+      queues,
+      goals,
+      AcquisitionQueueItems(worklist, authorizer),
+      QueueControllers.Pages(size = searchLimits.most, most = searchLimits.most)
+    )
   lazy val queueHandlers: QueueHandlers = QueueHandlers(queueControllers, authorizer)
   lazy val mirrorControllers: MirrorControllers = MirrorControllers(mirror)
   lazy val mirrorHandlers: MirrorHandlers = MirrorHandlers(mirrorControllers, authorizer)

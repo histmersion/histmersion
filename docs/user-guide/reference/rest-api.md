@@ -419,12 +419,14 @@ unknown parent), `period`/`EndsBeforeStart`, 409 `goal`/`Taken`. `goal_delete` i
 REST and CLI only; `goal_rename` is also an MCP tool.
 
 On the `next` server, the work lists' operations read with research-read and write with
-research-write permission. `GET /api/queue/{list}?all&goal&job` (`queue_list`, tasks or log) answers
-`{list, items, checks, goals}`: the open items by id (`all=true` every item and prose block), with
+research-write permission. `GET /api/queue/{list}?all&goal&job&limit&before` (`queue_list`, tasks or log) answers
+`{list, items, checks, goals, older?}`: the open items by id (`all=true` every item and prose block), with
 `goal` the items serving that goal (its own or linked from it, done ones with `all`), with `job` those
 a run or job wrote or ticked off, and for each item the goals it belongs to: its own goal first, then
 the linked goals by title in byte order, with slug breaking ties. Goal labels and links are read only
-for the listed items; goal filtering follows a goal's old slug for its links. `POST /api/queue/{list}`
+for the listed items; goal filtering follows a goal's old slug for its links. The log alone is paged
+(`limit`, default and cap `limits.max-page`): its newest entries by creation time, shown oldest first, and
+`older`, the entry to pass as `before` for the page before them. `POST /api/queue/{list}`
 (`queue_add`, `{text, topic?, status?, reason?, createdAt?, goal?, job?, createdBy?, via?}`) answers the
 item; an addition that names no creator is `manual` on its surface, and a log item given no topic
 joins today's entry (the UTC date). `PATCH /api/queue/items/{id}` (`queue_patch`, `{status?, text?,
@@ -771,7 +773,7 @@ Regenerate it with `bash tools/gen-reference-docs.sh`; `--check` rejects stale p
 | <code>acquire&#95;recheck</code> | <code>POST</code> | <code>/api/queue/acquire/recheck</code> | <code>library.write</code> | recheck acquisition items through the legal chain, or preview the pass without writing |
 | <code>queue&#95;delete</code> | <code>DELETE</code> | <code>/api/queue/items/{id}</code> | <code>research.write</code> | remove an item of any list; the answer is the item as it was |
 | <code>queue&#95;patch</code> | <code>PATCH</code> | <code>/api/queue/items/{id}</code> | <code>research.write</code> | change an item of any list: status (open&#124;done&#124;note; done keeps the first completion time), text, topic, reason, goal (an empty one clears it), closedBy (the run that closed it), actor (person&#124;agents) |
-| <code>queue&#95;list</code> | <code>GET</code> | <code>/api/queue/{list}</code> | <code>research.read</code> | a bookkeeping list (tasks or log; the acquisition list is acquire&#95;list): its open items, or every item with all=true; with goal, the items serving that research goal (its own or linked from it); with job, the items that agent run or background job wrote or ticked off; each item with its goals |
+| <code>queue&#95;list</code> | <code>GET</code> | <code>/api/queue/{list}</code> | <code>research.read</code> | a bookkeeping list (tasks or log; the acquisition list is acquire&#95;list): its open items, or every item with all=true; with goal, the items serving that research goal (its own or linked from it); with job, the items that agent run or background job wrote or ticked off; each item with its goals. The log is paged: its newest entries, older ones with before set to the answer's older |
 | <code>queue&#95;add</code> | <code>POST</code> | <code>/api/queue/{list}</code> | <code>research.write</code> | add an item to the tasks or log list (the acquisition list is acquire&#95;add) under an optional topic; a log item given no topic joins today's entry (the UTC date); an item no caller names is the person's |
 | <code>queue&#95;export</code> | <code>GET</code> | <code>/api/queue/{list}/export</code> | <code>research.read</code> | the work list rendered as its meta file (ACQUIRE.md, TASKS.md or LOG.md), its notes as the file's prose |
 | <code>queue&#95;import</code> | <code>POST</code> | <code>/api/queue/{list}/import</code> | <code>research.write</code> | read a work list's meta file back: its items and prose blocks replace the list, or are added to it when replace is false |

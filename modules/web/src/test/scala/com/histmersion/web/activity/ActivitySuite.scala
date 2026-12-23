@@ -243,7 +243,8 @@ object ActivitySuite:
         item(QueueItem.Id(2), QueueItem.Topic("2026-12-20"))
       ),
       Vector.empty,
-      Vector.empty
+      Vector.empty,
+      None
     )
 
   def event(id: String): LogEvent = LogEvent(

@@ -8,12 +8,18 @@ import domain.automation.goals.GoalService
 import domain.automation.subjects.Goal
 import domain.kernel.creator.Creator
 import domain.kernel.grant.Granted
+import domain.kernel.paging.Paging
 import domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
 import operations.registry.{Caller, RequestedCreator}
 import util.data.exchange.Bundle
 import util.nonempty.NonEmptyVector
 
-final class QueueControllers(queues: QueueService, goals: GoalService, acquisitions: QueueControllers.Acquisitions):
+final class QueueControllers(
+    queues: QueueService,
+    goals: GoalService,
+    acquisitions: QueueControllers.Acquisitions,
+    pages: QueueControllers.Pages
+):
   def exported(list: QueueImported.List): Either[Problems, Markdown] =
     for
       known <- QueueControllers.listed(list)
@@ -41,7 +47,9 @@ final class QueueControllers(queues: QueueService, goals: GoalService, acquisiti
       list: QueueImported.List,
       all: Option[WireItem.All],
       goal: Option[WireItem.Goal],
-      job: Option[WireItem.Job]
+      job: Option[WireItem.Job],
+      limit: Option[WireItem.Limit],
+      before: Option[WireItem.Id]
   ): Either[Problems, WireItem.Listing] =
     val breadth = if all.contains(WireItem.All(literal = true)) then QueueItem.Breadth.All else QueueItem.Breadth.Open
     for
@@ -52,13 +60,26 @@ final class QueueControllers(queues: QueueService, goals: GoalService, acquisiti
           goal.flatMap(asked => Goal.Slug.stated(Goal.Slug.lift.carried(asked))) match
             case Some(slug) => goals.queueLinks(slug).map(QueueItem.Scope.ForGoal(slug, _, breadth))
             case None       => Right(QueueItem.Scope.Listed(breadth))
-      items <- queues.scoped(known, scope)
-      related <- goals.worklist(items)
+      paged <- (known, scope) match
+        case (QueueItem.List.Log, QueueItem.Scope.Listed(_)) =>
+          queues.logged(
+            QueueItem.Page(
+              breadth = breadth,
+              size = Paging.Size.capped(
+                size = Paging.Asked.size(limit.map(Paging.Asked.lift.carried(_)), pages.size),
+                maximum = pages.most
+              ),
+              before = before.map(QueueItem.Id.lift.carried(_))
+            )
+          )
+        case _ => queues.scoped(known, scope).map(QueueItem.Paged(_, None))
+      related <- goals.worklist(paged.items)
     yield WireItem.Listing(
       list = QueueImported.List.lift.carried(known.wire),
-      items = items.map(QueueControllers.wire),
+      items = paged.items.map(QueueControllers.wire),
       checks = Vector.empty,
-      goals = QueueControllers.goalsOf(items, related)
+      goals = QueueControllers.goalsOf(paged.items, related),
+      older = paged.older.map(WireItem.Id.lift.carried(_))
     )
 
   def add(list: QueueImported.List, asked: WireItem.Add, caller: Caller): Either[Problems, WireItem] =
@@ -109,6 +130,8 @@ object QueueControllers:
       def patched(id: QueueItem.Id, patch: QueueItem.Patch, caller: Caller): Option[Either[Problems, WireItem]] =
         None
       def removed(id: QueueItem.Id, caller: Caller): Option[Either[Problems, WireItem]] = None
+
+  final case class Pages(size: Paging.Size, most: Paging.Size)
 
   enum Problem extends KernelProblem derives CanEqual:
     case UnknownList(list: QueueImported.List)

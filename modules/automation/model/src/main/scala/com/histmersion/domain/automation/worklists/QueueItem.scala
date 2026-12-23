@@ -3,6 +3,7 @@ package domain.automation.worklists
 
 import domain.automation.subjects.Goal
 import domain.kernel.creator.Creator
+import domain.kernel.paging.Paging
 import domain.kernel.problem.{Outcome, Problem, Problems}
 import kernel.Newtype
 import util.data.exchange.{Bundle, Carried, Fingerprint}
@@ -134,6 +135,33 @@ object QueueItem:
 
   enum Breadth derives CanEqual:
     case Open, All
+
+  final case class Page(breadth: Breadth, size: Paging.Size, before: Option[Id])
+
+  final case class Paged(items: Vector[QueueItem], older: Option[Id])
+
+  object Paged:
+    def chronological: Ordering[QueueItem] =
+      Ordering.by[QueueItem, Bundle.Time](_.createdAt).orElse(Ordering.by[QueueItem, Id](_.id))
+
+    def of(newestFirst: Vector[QueueItem], notes: Vector[QueueItem], size: Paging.Size): Paged =
+      val kept = size.first(newestFirst)
+      Paged(
+        items = (kept ++ notes).sorted(using chronological),
+        older = Option.when(newestFirst.size > kept.size)(kept.lastOption.map(_.id)).flatten
+      )
+
+    private[worklists] def logged(items: Vector[QueueItem], page: Page): Paged =
+      val logged = items.filter(item => item.list == List.Log)
+      val log = logged.filter(Scope.holds(Scope.Listed(page.breadth)))
+      val entries = log.filter(_.status != Status.Note).sorted(using chronological.reverse)
+      val cursor = page.before.map(id => logged.find(item => item.id == id && item.status != Status.Note))
+      val older = cursor match
+        case None              => entries
+        case Some(None)        => Vector.empty
+        case Some(Some(found)) => entries.filter(item => chronological.lt(item, found))
+      val notes = if page.before.isEmpty then log.filter(_.status == Status.Note) else Vector.empty
+      of(newestFirst = older, notes = notes, size = page.size)
 
   enum Scope derives CanEqual:
     case Listed(breadth: Breadth)

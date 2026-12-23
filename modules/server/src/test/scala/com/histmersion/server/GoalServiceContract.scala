@@ -6,6 +6,7 @@ import domain.automation.goals.{GoalRecordService, GoalService, StoredGoal}
 import domain.automation.subjects.{Goal, Subject}
 import domain.automation.worklists.{QueueControllers, QueueItem, QueueService}
 import domain.kernel.creator.Creator
+import domain.kernel.paging.Paging
 import domain.kernel.problem.Problems
 import domain.kernel.time.{Period, Year}
 import kernel.Newtype
@@ -281,8 +282,13 @@ abstract class GoalServiceContract extends FunSuite:
           )
         )
       )
-      val controllers = QueueControllers(world.queues, world.goals, QueueControllers.Acquisitions.none)
-      val listing = written(controllers.list(QueueImported.List("tasks"), None, None, None))
+      val controllers = QueueControllers(
+        world.queues,
+        world.goals,
+        QueueControllers.Acquisitions.none,
+        QueueControllers.Pages(size = Paging.Size(500), most = Paging.Size(500))
+      )
+      val listing = written(controllers.list(QueueImported.List("tasks"), None, None, None, None, None))
       assertEquals(
         listing.goals,
         Vector(
@@ -298,7 +304,14 @@ abstract class GoalServiceContract extends FunSuite:
       )
       assertEquals(
         written(
-          controllers.list(QueueImported.List("tasks"), None, Some(WireItem.Goal.lift.carried(child)), None)
+          controllers.list(
+            QueueImported.List("tasks"),
+            None,
+            Some(WireItem.Goal.lift.carried(child)),
+            None,
+            None,
+            None
+          )
         ).items.map(_.id),
         Vector(WireItem.Id.lift.carried(item.id))
       )

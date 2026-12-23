@@ -27,7 +27,8 @@ final class QueueHandlers(controllers: QueueControllers, authorizer: Authorizer)
       case QueueOperations.ListQueue =>
         authorizer
           .lend(Grant.ResearchRead, principal)(
-            controllers.list(input._1, all = input._2, goal = input._3, job = input._4)
+            controllers
+              .list(input._1, all = input._2, goal = input._3, job = input._4, limit = input._5, before = input._6)
           )
           .flatten
       case QueueOperations.AddItem =>
