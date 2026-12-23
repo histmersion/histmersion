@@ -32,13 +32,13 @@ import munit.FunSuite
 import java.util.UUID
 
 trait ResearchKindsContract extends FunSuite:
-  import ResearchWorkflowContract.{slug, value}
+  import ResearchWorkflowContract.value
 
   protected def withWorld[A](use: ResearchWorkflowContract.World => A): A
 
   private given Creator = Creator.unrecorded
 
-  private val settings = ReviewManagerPolicy.Settings(
+  private def settings: ReviewManagerPolicy.Settings = ReviewManagerPolicy.Settings(
     maxRuns = Count(2),
     rounds = Count(3),
     maxRunsPerArticle = Count(3),
