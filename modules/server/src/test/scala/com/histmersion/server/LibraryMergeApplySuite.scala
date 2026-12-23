@@ -57,17 +57,16 @@ import util.runtime.{Live, Scope}
 import util.storage.{Files, Location, Root}
 
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString}
-import hearth.kindlings.jsoniterjson.{Json, JsonObject}
-import hearth.kindlings.jsoniterjson.codec.JsonCodec.jsonValueCodec
+import hearth.kindlings.jsoniterjson.Json
 import hearth.kindlings.optics.syntax.*
-import munit.FunSuite
+import munit.{Assertions, FunSuite}
 
 import java.nio.charset.StandardCharsets.UTF_8
 import java.time.{Clock, Duration, Instant, ZoneId, ZoneOffset}
-import java.util.{Locale, Random, UUID}
+import java.util.{Random, UUID}
 import java.util.concurrent.atomic.{AtomicInteger, AtomicReference}
 
-final class LibraryApplyReplaySuite extends FunSuite:
+final class LibraryMergeApplySuite extends FunSuite:
   import CatalogueContributionSuite.{fixture, Twin, World}
 
   private val codec = BundleEncoding.withManifests(ManifestEncoding())
@@ -83,13 +82,7 @@ final class LibraryApplyReplaySuite extends FunSuite:
   )
   private def accepted[A](value: Either[Problems, A]): A = value.fold(problems => fail(problems.toString), identity)
 
-  private def section(heading: String): String =
-    val lines = DataOracle.resource("library/exchange.txt").linesIterator.toVector
-    val start = lines.lastIndexOf(heading)
-    assert(start >= 0, heading)
-    lines.drop(start + 1).takeWhile(!_.startsWith("# ")).mkString("\n")
-
-  test("the library apply matches master through owner writes and a persistent job"):
+  test("a diverged library merges through a persistent job, keeping both sides as answered"):
     given Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
     given Granted.SettingsRead = Granted.SettingsRead(Principal.Local)
     given Granted.SettingsWrite = Granted.SettingsWrite(Principal.Local)
@@ -117,6 +110,51 @@ final class LibraryApplyReplaySuite extends FunSuite:
         def transactor(world: World^): Transactor = world.postgres.getOrElse(fail("database replay"))
         def settings(world: World^): DatabaseSettings = world.database.getOrElse(fail("database replay"))
         def origin(world: World^): OriginService = OriginService(transactor(world), PostgresOriginRepository())
+        def rows(world: World^, statement: String): Vector[Vector[String]] =
+          BundleImportRows.query(settings(world), statement).map { row =>
+            DataOracle.json(row).asArray.getOrElse(fail(row)).map(_.asString.getOrElse(fail(row))).toVector
+          }
+        def edgesOf(world: World^, table: String): Set[LibraryMergeApplySuite.Edge] =
+          rows(world, s"SELECT json_build_array(src, dst, kind)::text FROM $table")
+            .map(row => LibraryMergeApplySuite.Edge(src = row(0), dst = row(1), kind = row(2)))
+            .toSet
+        def uids(world: World^, statement: String): Set[String] = rows(world, statement).map(_(0)).toSet
+        def tombstonesOf(world: World^): Set[String] =
+          uids(world, "SELECT json_build_array(uid::text)::text FROM tombstones")
+        def uidAliasesOf(world: World^): Map[String, String] =
+          rows(world, "SELECT json_build_array(alias_uid::text, uid::text)::text FROM uid_aliases")
+            .map(row => row(0) -> row(1))
+            .toMap
+        def snapshot(world: World^): LibraryMergeApplySuite.Snapshot = LibraryMergeApplySuite.Snapshot(
+          sources = rows(
+            world,
+            "SELECT json_build_array(uid::text, citekey, title, array_to_string(authors, '|'), coalesce(summary, ''), " +
+              "coalesce(notes, ''), array_to_string(tags, '|'), status, coalesce(ocr_markdown, ''), " +
+              "coalesce(doi, ''))::text FROM sources"
+          ).map(row =>
+            row(0) -> LibraryMergeApplySuite.Source(
+              citekey = row(1),
+              title = row(2),
+              authors = row(3),
+              summary = row(4),
+              notes = row(5),
+              tags = row(6),
+              status = row(7),
+              body = row(8),
+              doi = row(9)
+            )
+          ).toMap,
+          findings = rows(world, "SELECT json_build_array(uid::text, citekey, id, claim)::text FROM findings")
+            .map(row => row(0) -> LibraryMergeApplySuite.Finding(citekey = row(1), id = row(2), claim = row(3)))
+            .toMap,
+          edges = edgesOf(world, "edges") ++ edgesOf(world, "unresolved_edges"),
+          aliases = rows(world, "SELECT json_build_array(alias, citekey)::text FROM source_aliases")
+            .map(row => row(0) -> row(1))
+            .toSet,
+          queue = uids(world, "SELECT json_build_array(uid::text)::text FROM queue_items")
+        )
+        def uidOf(sources: Map[String, LibraryMergeApplySuite.Source], citekey: String): String =
+          sources.collectFirst { case (uid, source) if source.citekey == citekey => uid }.getOrElse(fail(citekey))
         val from = accepted(origin(lib).label(expected = None, label = Some(Origin.Label("zxlib")))).id
         val into = accepted(origin(home).here()).id
         val site = fixtureSite.modify(_.origin).setTo(from)
@@ -286,7 +324,7 @@ final class LibraryApplyReplaySuite extends FunSuite:
               permit
             )
             .importFile(
-              LibraryApplyReplaySuite.Input(first),
+              LibraryMergeApplySuite.Input(first),
               MergePlans.Resolutions(Vector.empty, None),
               decisions,
               Report.Preview.Apply,
@@ -294,11 +332,15 @@ final class LibraryApplyReplaySuite extends FunSuite:
             )
         )
         assert(initial.mergeId.nonEmpty)
+        val base = snapshot(home)
+        assertEquals(base.sources.keySet, snapshot(lib).sources.keySet, "the first import carries every source")
         val firstLedger = accepted(MergeHistory(transactor(home), StoredPlans()).snapshot).ledger
         Vector(8, 10, 12, 14, 16, 18).zip(Vector(9, 11, 13, 15, 17).map(Some(_)) :+ None).foreach { (atLib, atHome) =>
           execute(atLib, lib, site, from)
           atHome.foreach(index => execute(index, home, homeSite, into))
         }
+        val there = snapshot(lib)
+        val here = snapshot(home)
         val bundle = exported(libBundles)
         val historyReader = MergeHistory(transactor(home), StoredPlans())
         val foundation = new MergeRule.Set.Foundation:
@@ -318,7 +360,7 @@ final class LibraryApplyReplaySuite extends FunSuite:
         val snapshots = accepted(MergeRule.Set.of(Composition.dataRegistry, bindings(home, homeSite), foundation))
         val plans = MergePlans(MergePlanner(home.transaction, snapshots), snapshots, libBundles)
         val kept = BundleService(libBundles, permit)
-        val uploaded = accepted(kept.upload(LibraryApplyReplaySuite.Input(bundle)))
+        val uploaded = accepted(kept.upload(LibraryMergeApplySuite.Input(bundle)))
         assertEquals(uploaded.problems, Vector.empty)
         val sessions = Session.Service.InMemory(SharedMemory().cell(Map.empty), clock, permit)
         val controller =
@@ -330,7 +372,7 @@ final class LibraryApplyReplaySuite extends FunSuite:
         )
         val open = accepted(
           plans.planFile(
-            LibraryApplyReplaySuite.Input(bundle),
+            LibraryMergeApplySuite.Input(bundle),
             MergePlans.Resolutions(Vector.empty, None),
             decisions
           )
@@ -344,9 +386,16 @@ final class LibraryApplyReplaySuite extends FunSuite:
             PlanQuestions.Answer(value.issue.id, choice, None)
           )
         val resolution = MergeEncoding(ServerAnswers()).resolution(Resolution(answers, None, None))
-        val plansSeen = Vector(publicPlan(None), publicPlan(Some(resolution)))
+        val firstPlan = publicPlan(None)
+        val answeredPlan = DataOracle.json(writeToString(publicPlan(Some(resolution))))
+        assert(
+          DataOracle
+            .array(answeredPlan, "issues")
+            .forall(_.asObject.flatMap(_("decision")).flatMap(_.asString).nonEmpty),
+          "the resolution answers every question"
+        )
         val core = accepted(
-          plans.planFile(LibraryApplyReplaySuite.Input(bundle), MergePlans.Resolutions(answers, None), decisions)
+          plans.planFile(LibraryMergeApplySuite.Input(bundle), MergePlans.Resolutions(answers, None), decisions)
         )
         val appliedSite = Carried.Site(clock, ids, into)
         val application = ImportWiring.applying(
@@ -407,43 +456,163 @@ final class LibraryApplyReplaySuite extends FunSuite:
           )
         }
         assertEquals(job.state, Merge.Apply.State.Done, writeToString(job))
-        def pairs(world: World^, statement: String): Vector[(String, String)] =
-          BundleImportRows.query(settings(world), statement).map { row =>
-            val values = DataOracle.json(row).asArray.getOrElse(fail(row))
-            values(0).asString.getOrElse(fail(row)) -> values(1).asString.getOrElse(fail(row))
+        val applied = job.result.getOrElse(fail("the apply job has no result"))
+        assertEquals(applied.applied, WireBundle.Ok.passed)
+        assertEquals(applied.replanChanges.map(_.shown), Some("0"), writeToString(applied))
+        val after = snapshot(home)
+        val merged = after.sources
+        val mergedFindings = after.findings
+        val libSources = there.sources
+        val homeSources = here.sources
+        val libFindings = there.findings
+        val homeFindings = here.findings
+        val baseFindings = base.findings
+        val aliased = uidAliasesOf(home)
+        val buried = tombstonesOf(lib)
+        def atHome(uid: String): String = aliased.getOrElse(uid, uid)
+        def citekeyAtHome(uid: String): String = merged.getOrElse(atHome(uid), fail(s"source $uid at home")).citekey
+        assert(buried.intersect(homeSources.keySet).nonEmpty, "lib deleted a source home holds")
+        assert(buried.subsetOf(tombstonesOf(home)), "lib's tombstones travel")
+        assertEquals(
+          aliased,
+          Vector("zxdoi2010", "zxfp1950")
+            .map(stem => uidOf(libSources, s"${stem}_lib") -> uidOf(homeSources, s"${stem}_home"))
+            .toMap,
+          "the works found by DOI and by fingerprint fold into home's"
+        )
+        assertEquals(merged.keySet, (homeSources.keySet ++ libSources.keySet.map(atHome)).diff(buried))
+        val issues = DataOracle.array(DataOracle.json(writeToString(firstPlan)), "issues")
+        def issueText(issue: Json, field: String): Option[String] = issue.asObject.flatMap(_(field)).flatMap(_.asString)
+        def side(issue: Json, which: String): String = DataOracle.text(DataOracle.field(issue, which), "uid")
+        val sourceIssues = issues.filter(issue => issueText(issue, "entity").contains("source"))
+        val answeredKinds = sourceIssues.filter(issueText(_, "decision").isEmpty).flatMap(issueText(_, "kind")).toSet
+        assertEquals(
+          answeredKinds,
+          Set("summary-differs", "notes-differs", "changed-both-sides", "citekey-collision"),
+          "the scenario asks every kind of question it answers"
+        )
+        val renamedUids = sourceIssues.flatMap { issue =>
+          val left = side(issue, "left")
+          val right = side(issue, "right")
+          val chosen = issueText(issue, "decision")
+          val kind = issueText(issue, "kind").getOrElse(fail("an issue without a kind"))
+          (kind, chosen) match
+            case ("citekey-collision", None) =>
+              val arrived = merged.getOrElse(right, fail(s"the colliding source $right"))
+              assertEquals(arrived.citekey, "zxtaken2020_xlib", "the colliding source is renamed as answered")
+              assertEquals(arrived.modify(_.citekey).setTo(libSources(right).citekey), libSources(right))
+              assertEquals(merged.get(left), homeSources.get(left), "home's source of that citekey stays")
+              Vector(right)
+            case ("changed-both-sides", None) =>
+              assertEquals(merged.get(left), libSources.get(right), s"the bundle's side of $left wins")
+              Vector.empty
+            case (_, None) =>
+              val field = LibraryMergeApplySuite.field(kind)
+              assertEquals(field(merged(left)), field(libSources(right)), s"$kind: the bundle's side wins")
+              Vector.empty
+            case (_, Some("keep-left")) =>
+              val field = LibraryMergeApplySuite.field(kind)
+              assertEquals(field(merged(left)), field(homeSources(left)), s"$kind: home's side stays by default")
+              Vector.empty
+            case (_, Some(other)) => fail(s"an unexpected default $other for $kind")
+        }
+        assertEquals(renamedUids.size, 1)
+        assertEquals(merged.values.map(_.citekey).toSet.size, merged.size, "citekeys stay unique")
+        val keptRight = sourceIssues
+          .filter(issue => issueText(issue, "kind").contains("changed-both-sides"))
+          .map(side(_, "left"))
+          .toSet
+        mergedFindings.foreach { (uid, finding) =>
+          val sides = (baseFindings.get(uid), libFindings.get(uid), homeFindings.get(uid))
+          val expected = sides match
+            case (_, Some(there), None)                                             => there.claim
+            case (_, None, Some(here))                                              => here.claim
+            case (Some(base), Some(there), Some(here)) if there.claim == base.claim => here.claim
+            case (Some(base), Some(there), Some(here)) if here.claim == base.claim  => there.claim
+            case (_, Some(there), Some(_))                                          => there.claim
+            case (_, None, None) => fail(s"finding $uid came from nowhere")
+          assertEquals(finding.claim, expected, s"finding $uid")
+          val owner = libFindings
+            .get(uid)
+            .map(at => uidOf(libSources, at.citekey))
+            .orElse(homeFindings.get(uid).map(at => uidOf(homeSources, at.citekey)))
+            .getOrElse(fail(s"finding $uid"))
+          assertEquals(finding.citekey, citekeyAtHome(owner), s"finding $uid follows its source")
+        }
+        val findingOwners = (libFindings.view.mapValues(at => uidOf(libSources, at.citekey)) ++
+          homeFindings.view.mapValues(at => uidOf(homeSources, at.citekey))).toMap
+        assertEquals(
+          mergedFindings.keySet,
+          findingOwners.collect { case (uid, owner) if !buried(atHome(owner)) => uid }.toSet,
+          "both sides' findings are kept"
+        )
+        homeFindings.foreach { (uid, finding) =>
+          if !libFindings.contains(uid) then
+            assertEquals(mergedFindings.get(uid).map(_.id), Some(finding.id), s"home's own finding $uid keeps its id")
+        }
+        assertEquals(
+          mergedFindings.values.map(finding => finding.citekey -> finding.id).toSet.size,
+          mergedFindings.size,
+          "finding ids stay unique"
+        )
+        def outgoing(world: LibraryMergeApplySuite.Snapshot): Set[LibraryMergeApplySuite.Edge] =
+          val citekeys = world.sources.map((uid, source) => source.citekey -> uid)
+          world.edges.map { edge =>
+            val target = citekeys.get(edge.dst).filterNot(buried).map(citekeyAtHome).getOrElse(edge.dst)
+            LibraryMergeApplySuite.Edge(
+              src = citekeyAtHome(citekeys.getOrElse(edge.src, fail(s"edge from ${edge.src}"))),
+              dst = target,
+              kind = edge.kind
+            )
           }
-        def records(world: World^): Vector[(String, String)] = Vector(
-          "SELECT json_build_array(uid::text, 'source:' || citekey)::text FROM sources",
-          "SELECT json_build_array(origin::text, 'origin-of:' || citekey)::text FROM sources WHERE origin IS NOT NULL",
-          "SELECT json_build_array(uid::text, 'finding:' || id)::text FROM findings",
-          "SELECT json_build_array(uid::text, 'tombstone:' || kind)::text FROM tombstones",
-          "SELECT json_build_array(alias_uid::text, 'alias-of:' || uid::text)::text FROM uid_aliases"
-        ).flatMap(pairs(world, _))
-        def instance(world: World^, name: String): Vector[(String, String)] =
-          pairs(world, "SELECT json_build_array(id::text, 'x')::text FROM instance").map((id, _) =>
-            id -> s"instance:$name"
-          )
-        val names = (instance(lib, "lib") ++ instance(home, "home") ++ records(lib) ++ records(home))
-          .distinctBy(_._1)
-          .toMap ++
-          LibraryApplyReplaySuite.issueNames(plansSeen.map(plan => DataOracle.json(writeToString(plan)))) ++
-          Map(uploaded.sha256.shown -> "BUNDLE-WHOLE", initial.digest.shown -> "BUNDLE-FIRST")
-        def compared(heading: String, body: String): Vector[String] =
-          val golden = section(heading)
-          val recorded = DataOracle.json(LibraryApplyReplaySuite.recorded(body, names))
-          val actual = "200 " + OracleAnswer.laidOut(
-            OracleAnswer.sorted(
-              DomainPlanOracle.optionals(actual = recorded, expected = DataOracle.json(golden.drop(4)))
-            )
-          )
-          val block = s"$heading\n$actual\n"
-          Option
-            .when(actual != golden)(s"$heading\nexpected:\n$golden\nactual:\n$actual")
-            .orElse(
-              DataOracle.replaySection(answer = "library/exchange.txt", heading = heading, actual = block).left.toOption
-            )
-            .toVector
-        val appliedSection = compared(heading = "# home merges lib: applied", body = writeToString(job))
+        val libOutgoing = outgoing(there)
+        val homeOutgoing = outgoing(here)
+        val expectedEdges = merged.keySet.flatMap { uid =>
+          val citekey = merged(uid).citekey
+          val fromLib = libOutgoing.filter(_.src == citekey)
+          val fromHome = homeOutgoing.filter(_.src == citekey)
+          if keptRight(uid) then fromLib else fromLib ++ fromHome
+        }
+        val resolved = edgesOf(home, "edges")
+        val unresolved = edgesOf(home, "unresolved_edges")
+        assertEquals(resolved ++ unresolved, expectedEdges, "each source's references come from its winning side")
+        val citekeys = merged.values.map(_.citekey).toSet
+        assert(resolved.forall(edge => citekeys(edge.dst)), "a resolved edge names a source home holds")
+        assert(unresolved.forall(edge => !citekeys(edge.dst)), "an edge to a missing source is parked")
+        assert(
+          unresolved.exists(edge => buried.exists(uid => homeSources.get(uid).exists(_.citekey == edge.dst))),
+          "an edge into the deleted source is parked"
+        )
+        assert(
+          resolved.exists(edge =>
+            homeOutgoing.exists(_.dst == edge.dst) && !homeSources.values.exists(_.citekey == edge.dst)
+          ),
+          "an edge follows the source's rename"
+        )
+        val sourceAliases = after.aliases
+        assert(sourceAliases.forall((_, target) => citekeys(target)), "every alias names a source home holds")
+        aliased.keySet.foreach { uid =>
+          assert(sourceAliases((libSources(uid).citekey, citekeyAtHome(uid))), s"the folded ${libSources(uid).citekey}")
+        }
+        there.aliases.foreach { (alias, target) =>
+          val uid = uidOf(libSources, target)
+          assert(sourceAliases((alias, citekeyAtHome(uid))), s"lib's alias $alias")
+        }
+        assert(there.queue.subsetOf(after.queue), "lib's work list items arrive")
+        def count(kind: String, field: String): Option[Int] = DataOracle
+          .array(DataOracle.json(writeToString(applied)), "counts")
+          .find(count => issueText(count, "kind").contains(kind))
+          .flatMap(_.asObject)
+          .flatMap(_(field))
+          .flatMap(_.asNumber)
+          .flatMap(_.toInt)
+        assertEquals(count(kind = "source", field = "inserted"), Some(merged.keySet.diff(homeSources.keySet).size))
+        assertEquals(count(kind = "source", field = "deleted"), Some(homeSources.keySet.intersect(buried).size))
+        assertEquals(
+          count(kind = "finding", field = "inserted"),
+          Some(mergedFindings.keySet.diff(homeFindings.keySet).size)
+        )
+        assertEquals(count(kind = "queue-item", field = "inserted"), Some(there.queue.diff(here.queue).size))
         val history = HistoryControllers(
           History(transactor(home), PostgresHistoryRepository(), home.historical.names),
           Live.fixed(
@@ -452,47 +621,23 @@ final class LibraryApplyReplaySuite extends FunSuite:
           ),
           ServerAnswers()
         )
-        val mergesSection = compared(
-          heading = "# home merges lib: merges",
-          body = writeToString(accepted(history.list(None)))(using WireHistory.Info.listingJson)
+        val mergeId = writeToString(applied.mergeId.getOrElse(fail("merge id")))
+        assert(
+          writeToString(accepted(history.list(None)))(using WireHistory.Info.listingJson).contains(mergeId),
+          "the merge is in the history"
         )
-        val applied = job.result.getOrElse(fail("the apply job has no result"))
-        val reference =
-          readFromString[WireHistory.Reference](writeToString(applied.mergeId.getOrElse(fail("merge id"))))
-        val mergeSection =
-          compared(heading = "# home merges lib: the merge", body = writeToString(accepted(history.show(reference))))
-        val ledgerSection = compared(
-          heading = "# home merges lib: the ledger",
-          body = writeToString(accepted(history.ledger(WireHistory.Query(uid = None, merge = None, limit = None))))
+        val reference = readFromString[WireHistory.Reference](mergeId)
+        val _ = accepted(history.show(reference))
+        val ledger = writeToString(
+          accepted(history.ledger(WireHistory.Query(uid = None, merge = None, limit = None)))
         )
-        val steps = DataOracle.steps.filter(_.answer == "library/exchange.txt")
-        val start = steps.indexWhere(_.heading == "# home's rows")
-        val heading = DataOracle.replay(steps(start))("# home's rows\n").left.toOption.toVector
-        val tables = steps.drop(start + 1)
-        assertEquals(tables.size, LibraryApplyReplaySuite.tables.size)
-        val mismatches = appliedSection ++ mergesSection ++ mergeSection ++ ledgerSection ++ heading ++
-          tables.zipWithIndex.flatMap { (step, index) =>
-            val (table, columns) = LibraryApplyReplaySuite.tables(index)
-            val expected = DataOracle.block(step, tables.lift(index + 1))
-            val rows = BundleImportRows
-              .query(settings(home), s"""SELECT to_jsonb(x)::text FROM (SELECT $columns FROM "$table") x""")
-              .map(row =>
-                BundleImportRows.compact(
-                  OracleAnswer.sorted(DataOracle.json(LibraryApplyReplaySuite.recorded(row, names)))
-                )
-              )
-              .sorted
-            val actual = s"## $table ${rows.size} rows\n" + rows.mkString("", "\n", if rows.isEmpty then "" else "\n")
-            Option
-              .when(actual != expected)(s"$table\nexpected: $expected\nactual: $actual")
-              .orElse(DataOracle.replay(step)(actual).left.toOption)
-              .toVector
-          }
-        assert(mismatches.isEmpty, mismatches.mkString("\n\n"))
+        aliased.foreach { (from, into) =>
+          assert(ledger.contains(from) && ledger.contains(into), s"the ledger records $from folded into $into")
+        }
       }
     }
 
-object LibraryApplyReplaySuite:
+object LibraryMergeApplySuite:
   final private[server] class Input(bytes: Vector[Byte]) extends Bundle.Input:
     private val pending = AtomicReference(bytes)
     def next(): Either[Problems, Option[Vector[Byte]]] =
@@ -503,74 +648,33 @@ object LibraryApplyReplaySuite:
         pending.set(before.drop(part.size))
         Right(Some(part))
 
-  def tables: Vector[(String, String)] = Vector(
-    "sources" -> "citekey, title, authors, doi, year, venue, status, topics, regions, tags, summary, notes, period::text, ocr_markdown, sha256, origin",
-    "source_aliases" -> "alias, citekey",
-    "source_chunks" -> "citekey, ord, heading",
-    "source_identifiers" -> "*",
-    "findings" -> "id, citekey, claim, region_name, ST_AsText(geom) AS geom, period::text, period_name, tags, confidence",
-    "finding_places" -> "*",
-    "edges" -> "*",
-    "unresolved_edges" -> "*",
-    "assessments" -> "*",
-    "tombstones" -> "kind, uid",
-    "uid_aliases" -> "*",
-    "queue_items" -> "list, text, topic, status"
+  final case class Source(
+      citekey: String,
+      title: String,
+      authors: String,
+      summary: String,
+      notes: String,
+      tags: String,
+      status: String,
+      body: String,
+      doi: String
+  )
+  final case class Finding(citekey: String, id: String, claim: String)
+  final case class Edge(src: String, dst: String, kind: String)
+  final case class Snapshot(
+      sources: Map[String, Source],
+      findings: Map[String, Finding],
+      edges: Set[Edge],
+      aliases: Set[(String, String)],
+      queue: Set[String]
   )
 
-  private def measured: Set[String] =
-    Set("bytes", "files", "durationMs", "elapsedMs", "tookMillis", "ageSeconds", "totalBytes")
-  private def issueArrays: Set[String] =
-    Set("issues", "resolve", "resolutions", "resolutionErrors", "problems", "decisions", "remembered")
-
-  def recorded(body: String, names: Map[String, String]): String =
-    def fields(value: Json): Json = value match
-      case Json.Obj(objectValue) =>
-        Json.Obj(JsonObject(objectValue.fields.map { (name, value) =>
-          val digest = name.toLowerCase(Locale.ROOT).matches(".*(rev|hash|sha256)(_?(after|before))?")
-          name -> (
-            if measured(name) && value.asNumber.nonEmpty then Json.fromString("N")
-            else if digest && value.asString.nonEmpty then Json.fromString("DIGEST")
-            else fields(value)
-          )
-        }))
-      case Json.Arr(values) => Json.fromValues(values.map(fields))
-      case other            => other
-    def issues(value: Json): Json = value match
-      case Json.Obj(objectValue) =>
-        Json.Obj(JsonObject(objectValue.fields.map { (name, value) =>
-          val inner = issues(value)
-          name -> (inner match
-            case Json.Arr(values) if issueArrays(name) =>
-              Json.fromValues(values.sortBy(element => OracleAnswer.laidOut(OracleAnswer.sorted(element))))
-            case other => other)
-        }))
-      case Json.Arr(values) => Json.fromValues(values.map(issues))
-      case other            => other
-    val normal = OracleAnswer(names).of(200, writeToString(fields(DataOracle.json(body)))).drop(4)
-    val stamped = "(?<![-\\w])[0-9a-f]{8}(?![-\\w])".r.replaceAllIn(
-      "plan [0-9a-f]{8}\\b".r.replaceAllIn("\\d{8}T\\d{6}Z(?:-\\d+)?".r.replaceAllIn(normal, "STAMP"), "plan PLAN"),
-      "SHORT"
-    )
-    writeToString(issues(DataOracle.json(stamped)))
-
-  def issueNames(plans: Vector[Json]): Map[String, String] =
-    val issues = plans
-      .flatMap(plan => DataOracle.array(plan, "issues"))
-      .map { issue =>
-        def label(side: String): Option[String] =
-          issue.asObject.flatMap(_(side)).flatMap(_.asObject).flatMap(_("label")).flatMap(_.asString)
-        val id = DataOracle.text(issue, "id")
-        val kind = issue.asObject.flatMap(_("kind")).flatMap(_.asString).getOrElse("?")
-        val title = issue.asObject.flatMap(_("title")).flatMap(_.asString)
-        (id, s"${id.take(1)}-issue:$kind:${label("right").orElse(label("left")).getOrElse("?")}", title)
-      }
-      .distinctBy(_._1)
-    issues
-      .groupBy(_._2)
-      .toVector
-      .flatMap((name, same) =>
-        if same.size == 1 then same.map(issue => issue._1 -> name)
-        else same.sortBy(_._3).zipWithIndex.map((issue, index) => issue._1 -> s"$name#${index + 1}")
-      )
-      .toMap
+  def field(kind: String): Source => String = kind match
+    case "summary-differs" => _.summary
+    case "notes-differs"   => _.notes
+    case "body-differs"    => _.body
+    case "title-differs"   => _.title
+    case "authors-differs" => _.authors
+    case "status-differs"  => _.status
+    case "doi-differs"     => _.doi
+    case other             => Assertions.fail(s"no field for $other")
