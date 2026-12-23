@@ -97,11 +97,11 @@ final class PostgresApprovalRepository extends ApprovalService.Repository:
       else found(record.id)
 
 object PostgresApprovalRepository:
-  private def select =
+  private[approvals] def select =
     sql"""SELECT id, job_id, seq, kind, COALESCE(subject, citekey), proposal::text, state, creator::text,
     created_at, decided_at, note, result, citekey, status, current_status, edge_kind, target FROM approvals"""
 
-  private type Row = (
+  private[approvals] type Row = (
       (Approval.Id, Option[AgentRun.Id], Option[Checkpoint.Seq], Approval.Kind),
       (Option[Subject], ApprovalService.Payload, Approval.State, String),
       (ApprovalService.At, Option[ApprovalService.At], Option[ApprovalService.Note], Option[ApprovalService.Result]),
@@ -111,7 +111,7 @@ object PostgresApprovalRepository:
   private def one(id: Approval.Id, rows: Vector[Row]): Either[Problems, ApprovalService.Record] =
     rows.headOption.toRight(NonEmptyVector.one(ApprovalService.Refused.Missing(id))).flatMap(decoded)
 
-  private def decoded(row: Row): Either[Problems, ApprovalService.Record] =
+  private[approvals] def decoded(row: Row): Either[Problems, ApprovalService.Record] =
     val (
       (id, run, seq, kind),
       (subject, payload, wire, creator),
