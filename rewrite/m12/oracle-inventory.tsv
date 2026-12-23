@@ -77,6 +77,7 @@ modules/catalogue/infra/src/test/scala/com/histmersion/domain/catalogue/events/E
 modules/catalogue/infra/src/test/scala/com/histmersion/domain/catalogue/events/PostgresEventImportServiceSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
 modules/catalogue/infra/src/test/scala/com/histmersion/domain/catalogue/events/PostgresEventServiceSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
 modules/catalogue/infra/src/test/scala/com/histmersion/domain/catalogue/events/PostgresGeometrySuite.scala	suite-review	needs a law	not certified; audit the cases before removal
+modules/catalogue/infra/src/test/scala/com/histmersion/domain/catalogue/evidence/AttestationExchangeSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
 modules/catalogue/infra/src/test/scala/com/histmersion/domain/catalogue/evidence/PostgresAttestationServiceSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
 modules/catalogue/infra/src/test/scala/com/histmersion/domain/catalogue/evidence/PostgresAttestationSourceReferencesSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
 modules/catalogue/infra/src/test/scala/com/histmersion/domain/catalogue/evidence/PostgresEventLinkServiceSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
