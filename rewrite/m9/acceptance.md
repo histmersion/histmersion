@@ -4165,12 +4165,12 @@ admitted), `EngineSuite`.
 | workflow | functional two-twin contract | resume over master-shaped checkpoints |
 |---|---|---|
 | currency-check | `CurrencyWorkflowContract` (owner rows once, four-checkpoint replay, dry) on both stores | end to end: a run master paused after `load` and `assess` continues at `followups` without assessing again (both stores); codec: `WorkflowCheckpointsSuite` |
-| enrich-source | `EnrichWorkflowReplay` scenarios in `CurrencyWorkflowContract` (proposal, automatic, unknown place, no text, upstream down, auto-ingest) and `RuntimeWorkflowReplay` on both stores | codec: `EnrichmentCheckpointsSuite` reads master's flat classification, findings, loaded, geocoded and upstream rows; end-to-end resume of a master-paused run: open |
-| acquisition-sweep | `AcquisitionWorkflowReplay` scenarios (queued, dry, empty, claims, legal, resume) on both stores | codec: `AcquisitionCheckpointsSuite`, now with master's empty discovery that omits the stored DOI map; end-to-end resume of a master-paused run: open |
-| goal planning | `CurrencyWorkflowContract` (validates, waits for approval, resumes owner effects; dry; approved plans; rejection; sub-goals) on both stores | end-to-end resume of a master-paused run: open |
+| enrich-source | `EnrichWorkflowReplay` scenarios in `CurrencyWorkflowContract` (proposal, automatic, unknown place, no text, upstream down, auto-ingest) and `RuntimeWorkflowReplay` on both stores | codec: `EnrichmentCheckpointsSuite` reads master's flat classification, findings, loaded, geocoded and upstream rows; end to end: a run master paused after `load` and `metadata` resumes, loads nothing again (one upstream work lookup, not two) and writes its findings, notes, references and status once (both stores) |
+| acquisition-sweep | `AcquisitionWorkflowReplay` scenarios (queued, dry, empty, claims, legal, resume) on both stores | codec: `AcquisitionCheckpointsSuite`, now with master's empty discovery that omits the stored DOI map; end to end: a run master paused after `discover` (master's flat candidates and stored DOI map) resumes with an empty upstream, ranks and queues the five picks as a fresh run does (both stores) |
+| goal planning | `CurrencyWorkflowContract` (validates, waits for approval, resumes owner effects; dry; approved plans; rejection; sub-goals) on both stores | codec: `GoalCheckpointsSuite` reads master's load, propose, verify, approve, apply and close rows (shapes from master's `GoalAgentsRunSuite`); end to end: a run master paused after `propose` resumes without a model call, verifies, waits for the approval and applies it (both stores) |
 
-The three open end-to-end resumes have codec-level proofs that master's rows read; what is open is a run seeded with
-master's rows and executed to its end, as currency-check's is.
+Each seeded run is paused as master left it (queued → running, master's checkpoint rows, paused), then resumed by
+`Engine.control(Resume)` and executed to its end (`CurrencyWorkflowContract.pausedByMaster`).
 ## 17. S10: research workflows, first part (branch `m9-s10`, 2026-12-22)
 
 Owner decision relayed by the coordinator on 2026-12-22: the cut-over bar is functional parity, not identical

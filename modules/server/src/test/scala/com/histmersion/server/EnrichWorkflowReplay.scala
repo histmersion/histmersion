@@ -4,6 +4,7 @@ package server
 import domain.automation.agents.{
   AgentDefinition,
   AgentRole,
+  Checkpoint,
   Engine,
   Lease,
   RunService,
@@ -58,7 +59,7 @@ import java.time.Duration
 object EnrichWorkflowReplay extends Assertions:
   enum Scenario derives CanEqual:
     case Happy, Dry, Stale, Retracted, Proposal, Automatic, AutomaticOrigin, UnknownPlace, NoText, UpstreamDown,
-      AutoIngest
+      AutoIngest, MasterPaused
 
   private def key = Citekey("zqsource2000_evidence")
   private def reference = Citekey("zqreference2000_evidence")
@@ -312,6 +313,9 @@ object EnrichWorkflowReplay extends Assertions:
           )
         )
       )
+    if scenario == Scenario.MasterPaused then
+      masterLoaded(world, firstLease, queued, before)
+      val _ = value(first.control(firstLease, queued.row.id, Engine.Action.Resume, Engine.Budget.unchanged))
     val paused = value(first.execute(firstLease, queued.row.id, control))
     if scenario == Scenario.NoText then
       assertEquals(paused.state, RunState.Failed)
@@ -370,7 +374,11 @@ object EnrichWorkflowReplay extends Assertions:
       assertEquals(model.lookups.get(), looked)
       assertEquals(sourceReads.get(), 3)
       assertEquals(upstream.calls.get().count(_ == "references"), 1)
-      assertEquals(upstream.calls.get().count(_ == "work"), 2)
+      assertEquals(upstream.calls.get().count(_ == "work"), if scenario == Scenario.MasterPaused then 1 else 2)
+      if scenario == Scenario.MasterPaused then
+        val names = value(world.storage.journal.attempts(queued.row.id)).map(_.checkpoint.name.shown)
+        assertEquals(names.count(_ == "load"), 1)
+        assertEquals(names.count(_ == "metadata"), 1)
       assertEquals(upstream.calls.get().count(_ == "updates"), 1)
       val rows = value(world.sources.findings(key))
       val source = value(world.sources.get(key))
@@ -467,6 +475,30 @@ object EnrichWorkflowReplay extends Assertions:
         assert(prompts.exists(text => text.contains("Extract the findings") && text.contains("Use bounded evidence")))
       assert(!prompts.exists(text => text.startsWith("Classify") && text.contains("Use bounded evidence")))
       assert(!prompts.exists(text => text.startsWith("Write the notes") && text.contains("Use bounded evidence")))
+
+  private def masterLoaded(
+      world: CurrencyWorkflowContract.World,
+      lease: Lease,
+      run: RunService.Record,
+      source: Source
+  ): Unit =
+    val text =
+      "# Introduction\\n\\nThe synthetic ship carried ten tons of copper and one ton of tin. Its cargo dates to about 1320 BCE."
+    val loaded = Text.output(
+      s"""{"authors":[],"citekey":"${key.shown}","doi":"${doi.shown}","existingClaims":[],"hasNotes":false,"hasPeriod":false,"hasSummary":false,"head":"$text","period":null,"regions":[],"status":"unassessed","tags":[],"title":"Synthetic maritime evidence","topics":[],"updatedAt":"${source.updated.shown}","venue":null,"windows":[{"heading":"Introduction","index":1,"text":"$text"}],"year":2000}"""
+    )
+    val metadata = Checkpoint.Output("""{"checked":true,"differences":[],"note":""}""")
+    value(
+      CurrencyWorkflowContract.pausedByMaster(
+        world,
+        lease,
+        run,
+        Vector(
+          Checkpoint(Checkpoint.Seq.first, Checkpoint.Name("load"), StepState.Done, loaded),
+          Checkpoint(Checkpoint.Seq.after(Checkpoint.Seq.first), Checkpoint.Name("metadata"), StepState.Done, metadata)
+        ).map(CurrencyWorkflowContract.Recorded(_, StepAttempt.Kind.Code, None))
+      )
+    )
 
   final private class ScriptedModel(status: String, unknown: Boolean) extends ModelClients:
     val requests: SharedState[Vector[ModelTurn.Request]] = SharedState(Vector.empty)
@@ -593,6 +625,7 @@ object EnrichWorkflowReplay extends Assertions:
     def retractions(): Either[Problems, Retraction.Csv] = throw AssertionError("unexpected mirror")
 
   private object Text extends Newtype[String, Pure]:
+    def output(document: String): Checkpoint.Output = Checkpoint.Output.lift.carried(carry(document))
     private[EnrichWorkflowReplay] def promptBody(body: Definition.Body, read: Int): Definition.Body =
       Definition.Body.lift.carried(carry(s"${unwrap(lift.carried(body))}\n\nLive prompt read $read\n"))
     def message(value: String): Message.Text = Message.Text.lift.carried(carry(value))

@@ -5,6 +5,7 @@ import api.automation.goals.PlanAnswer
 import domain.automation.agents.{
   AgentDefinition,
   AgentRole,
+  Checkpoint,
   Engine,
   Lease,
   RunAdmission,
@@ -17,6 +18,7 @@ import domain.automation.agents.{
   RunSteps,
   RunToken,
   RunTokens,
+  StepAttempt,
   StepState,
   StepTokens,
   ToolName
@@ -83,7 +85,10 @@ object GoalWorkflowReplay extends Assertions:
   private inline given Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
   private def value[A](answer: Either[Problems, A]): A = answer.fold(problems => fail(problems.toString), identity)
 
-  def verify(world: CurrencyWorkflowContract.World, dry: RunJobs.Dry): Unit =
+  enum Start derives CanEqual:
+    case Fresh, MasterPaused
+
+  def verify(world: CurrencyWorkflowContract.World, dry: RunJobs.Dry, start: Start = Start.Fresh): Unit =
     val _ = value(
       world.records.put(
         CurrencyWorkflowContract.goal,
@@ -277,18 +282,24 @@ object GoalWorkflowReplay extends Assertions:
     assertEquals(queued.row.specification.targetKind, Some(RunJobs.TargetKind("goal")))
     assertEquals(queued.row.specification.goal, Some(RunJobs.Goal.lift.carried(CurrencyWorkflowContract.goal)))
     assertEquals(queued.row.specification.citekey, None)
+    if start == Start.MasterPaused then
+      masterProposal(world, lease, queued)
+      val _ = value(first.control(lease, queued.row.id, Engine.Action.Resume, Engine.Budget.unchanged))
+    val modelCalls = if start == Start.MasterPaused then 0 else 2
+    val modelSelections = if start == Start.MasterPaused then 0 else 1
     val result = value(first.execute(lease, queued.row.id))
-    assertEquals(calls.get().size, 2)
-    assertEquals(selections.get(), 1)
-    assert(
-      calls
-        .get()
-        .lastOption
-        .exists(_.messages.exists {
-          case Message.User(text) => text.shown.contains("rationale") && text.shown.contains("rejected by validation")
-          case Message.Assistant(_, _) | Message.ToolResult(_, _, _) => false
-        })
-    )
+    assertEquals(calls.get().size, modelCalls)
+    assertEquals(selections.get(), modelSelections)
+    if start == Start.Fresh then
+      assert(
+        calls
+          .get()
+          .lastOption
+          .exists(_.messages.exists {
+            case Message.User(text) => text.shown.contains("rationale") && text.shown.contains("rejected by validation")
+            case Message.Assistant(_, _) | Message.ToolResult(_, _, _) => false
+          })
+      )
     if dry == RunJobs.Dry.No then
       assertEquals(result.state, RunState.Waiting)
       assertEquals(value(world.worklist.list(Worklist.Scope.All)), Vector.empty)
@@ -304,8 +315,8 @@ object GoalWorkflowReplay extends Assertions:
       val restored = engine
       val _ = value(restored.resumeDue(lease))
       assertEquals(value(restored.execute(lease, queued.row.id)).state, RunState.Done)
-      assertEquals(calls.get().size, 2)
-      assertEquals(selections.get(), 1)
+      assertEquals(calls.get().size, modelCalls)
+      assertEquals(selections.get(), modelSelections)
       assertEquals(value(world.goals.snapshot).goals.size, 2)
       val items = value(world.worklist.list(Worklist.Scope.All))
       assertEquals(items.size, 1)
@@ -316,8 +327,48 @@ object GoalWorkflowReplay extends Assertions:
       assertEquals(value(world.goals.snapshot).goals.size, 1)
       assertEquals(value(world.worklist.list(Worklist.Scope.All)), Vector.empty)
     val attempts = value(world.storage.journal.attempts(queued.row.id))
-    assertEquals(
-      attempts.map(_.checkpoint.name.shown),
-      Vector("load", "propose", "propose", "verify", "approve", "apply")
+    if start == Start.MasterPaused then
+      assertEquals(attempts.map(_.checkpoint.name.shown), Vector("load", "propose", "verify", "approve", "apply"))
+      assertEquals(attempts.count(_.checkpoint.state == StepState.Failed), 0)
+    else
+      assertEquals(
+        attempts.map(_.checkpoint.name.shown),
+        Vector("load", "propose", "propose", "verify", "approve", "apply")
+      )
+      assertEquals(attempts.count(_.checkpoint.state == StepState.Failed), 1)
+
+  private def masterProposal(
+      world: CurrencyWorkflowContract.World,
+      lease: Lease,
+      run: RunService.Record
+  ): Unit =
+    val loaded = Checkpoint.Output(
+      """{"children":[],"linked":[],"notes":null,"periodEnd":null,"periodStart":null,"queries":[],"regions":[],"slug":"zq-goal","tags":[],"tags0":[],"title":"A synthetic claim","topics":[]}"""
     )
-    assertEquals(attempts.count(_.checkpoint.state == StepState.Failed), 1)
+    val proposed = Checkpoint.Output(
+      """{"dropped":[],"queries":["synthetic claim"],"rationale":"Check the evidence","subGoals":[{"notes":null,"slug":"zq-part","tags":[],"title":"A bounded part"}],"works":[{"doi":"10.5555/zq.outside","why":"Read the evidence"}]}"""
+    )
+    value(
+      CurrencyWorkflowContract.pausedByMaster(
+        world,
+        lease,
+        run,
+        Vector(
+          CurrencyWorkflowContract.Recorded(
+            Checkpoint(Checkpoint.Seq.first, Checkpoint.Name("load"), StepState.Done, loaded),
+            StepAttempt.Kind.Code,
+            None
+          ),
+          CurrencyWorkflowContract.Recorded(
+            Checkpoint(
+              Checkpoint.Seq.after(Checkpoint.Seq.first),
+              Checkpoint.Name("propose"),
+              StepState.Done,
+              proposed
+            ),
+            StepAttempt.Kind.Model,
+            Some(ModelRef.Wire("local:goal-fixture"))
+          )
+        )
+      )
+    )
