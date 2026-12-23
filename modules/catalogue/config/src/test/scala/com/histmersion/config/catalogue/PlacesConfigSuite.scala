@@ -1,6 +1,8 @@
-package com.histmersion.config.catalogue
+package com.histmersion
+package config.catalogue
 
-import com.histmersion.domain.kernel.time.Year
+import domain.kernel.time.Year
+
 import hearth.kindlings.sconfigderivation.ConfigDecodingError
 import munit.FunSuite
 import org.ekrich.config.ConfigFactory
