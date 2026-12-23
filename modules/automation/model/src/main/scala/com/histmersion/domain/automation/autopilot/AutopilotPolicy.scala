@@ -10,6 +10,7 @@ import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
 
 import java.time.{Duration, Instant}
+import java.time.temporal.ChronoUnit
 import java.util.Locale
 
 import scala.annotation.tailrec
@@ -37,6 +38,7 @@ object AutopilotPolicy:
   object At extends Newtype[Instant, Pure]:
     private[autopilot] def after(at: At, period: Duration): At = carry(unwrap(at).plus(period))
     private[autopilot] def later(at: At, than: At): Boolean = unwrap(at).isAfter(unwrap(than))
+    private[autopilot] def dayStart(at: At): At = carry(unwrap(at).truncatedTo(ChronoUnit.DAYS))
 
   enum Managed derives CanEqual:
     case Managed, Unmanaged
@@ -294,6 +296,42 @@ object AutopilotPolicy:
         ((Count.number(open).toLong * 7L + Count.number(doneLastWeek) - 1L) / Count.number(doneLastWeek)).toInt.max(1)
       )
     )
+
+  type Hour = Hour.T
+  object Hour extends Newtype[Int, Pure]:
+    private[autopilot] def offset(hour: Hour): Option[Duration] =
+      Option.when(unwrap(hour) >= 0)(Duration.ofHours(unwrap(hour).min(23).toLong))
+
+  def digestDue(last: Option[At], hour: Hour, now: At): Due =
+    Hour.offset(hour) match
+      case None        => Due.Later
+      case Some(after) =>
+        val day = At.dayStart(now)
+        if At.later(at = At.after(day, after), than = now) then Due.Later
+        else if last.exists(written => !At.later(at = day, than = written)) then Due.Later
+        else Due.Now
+
+  enum GoalPlans derives CanEqual:
+    case Offered, Wait
+
+  def goalPlans(unfinished: Count, most: Count): GoalPlans =
+    if Count.number(most) > 0 && Count.number(unfinished) > Count.number(most) then GoalPlans.Wait
+    else GoalPlans.Offered
+
+  def unfinishedPlanned(goals: Vector[(Goal.Status, Plan)]): Count =
+    Count.of(goals.count((status, plan) => plan == Plan.Planned && !finished(status)))
+
+  def openSubGoals(goal: Goal.Slug, childrenOf: Goal.Slug -> Vector[(Goal.Slug, Goal.Status)]): Count =
+    @tailrec def walk(pending: List[Goal.Slug], seen: Set[Goal.Slug], open: Int): Int = pending match
+      case Nil          => open
+      case next :: rest =>
+        val fresh = childrenOf(next).filterNot((slug, _) => seen(slug))
+        walk(
+          fresh.map(_._1).toList ++ rest,
+          seen ++ fresh.map(_._1),
+          open + fresh.count((_, status) => !finished(status))
+        )
+    Count.of(walk(List(goal), Set(goal), 0))
 
   def depth(goal: Goal.Slug, parentOf: Goal.Slug -> Option[Goal.Slug]): Count =
     @tailrec def walk(at: Goal.Slug, seen: Set[Goal.Slug], levels: Int): Int = parentOf(at) match

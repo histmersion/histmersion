@@ -318,6 +318,7 @@ with the reason shown in parentheses. Credential defaults are withheld by the ca
 | <code>histmersion.agents.approvals.auto.goal-plans-ceiling</code> | Number |  | <code>50</code> | Rebuilt |  |
 | <code>histmersion.agents.approvals.auto.goal-plans-per-day</code> | Number |  | <code>5</code> | Rebuilt | goal plans approved automatically a UTC day |
 | <code>histmersion.agents.approvals.auto.max-goal-depth</code> | Number |  | <code>2</code> | Rebuilt | a plan proposes sub-goals only for a goal less deep than this (0 = a root goal) |
+| <code>histmersion.agents.approvals.auto.per-tick</code> | Number | <code>HISTMERSION&#95;AGENTS&#95;APPROVALS&#95;PER&#95;TICK</code> | <code>50</code> | Rebuilt | open approvals the checks look at in one managers' tick (the rest the next) |
 | <code>histmersion.agents.approvals.auto.publish-backlog-share</code> | Number | <code>HISTMERSION&#95;AGENTS&#95;PUBLISH&#95;BACKLOG&#95;SHARE</code> | <code>0</code> | Rebuilt |  |
 | <code>histmersion.agents.approvals.auto.publish-ceiling</code> | Number |  | <code>50</code> | Rebuilt |  |
 | <code>histmersion.agents.approvals.auto.publish-min-sources</code> | Number |  | <code>3</code> | Rebuilt | a draft is published only when its filter returns at least this many sources |

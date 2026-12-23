@@ -92,6 +92,7 @@ final class SettingsContractSuite extends FunSuite:
     "histmersion.agents.approvals.list-most",
     "histmersion.agents.approvals.note-limit",
     "histmersion.agents.approvals.auto-wait",
+    "histmersion.agents.approvals.auto.per-tick",
     "histmersion.agents.infer-filter.cited-shown",
     "histmersion.agents.infer-filter.excerpt-chars",
     "histmersion.agents.seed.vocabulary",

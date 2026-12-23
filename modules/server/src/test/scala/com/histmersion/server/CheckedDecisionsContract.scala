@@ -13,6 +13,7 @@ import domain.automation.autopilot.{
   Ruling
 }
 import domain.automation.focus.GoalFocus
+import domain.automation.managers.Manager
 import domain.automation.subjects.{AgentRun, Approval, Subject}
 import domain.kernel.creator.Creator
 import domain.kernel.entity.Id
@@ -51,7 +52,10 @@ abstract class CheckedDecisionsContract extends FunSuite:
       drain: AutoDecisions.Drainage = AutoDecisions.Drainage.Working,
       permitted: Boolean = true,
       owner: Owner = Owner.Applies,
-      standings: Map[String, Int] = Map.empty
+      standings: Map[String, Int] = Map.empty,
+      unfinished: Int = 0,
+      openSubGoals: Int = 0,
+      managed: Option[AutoDecisions.Mode] = None
   ): Either[Problems, Vector[CheckedDecisions.Outcome]] =
     val authorizer = Authorizer(new Authorizer.Policy:
       def permits(principal: Principal): Set[Grant.Name] =
@@ -61,7 +65,8 @@ abstract class CheckedDecisionsContract extends FunSuite:
       world.transaction,
       world.approvals,
       Scripted(world),
-      Ranked(standings),
+      Ranked(standings, planned = unfinished, openSubGoals = openSubGoals),
+      Managed(managed),
       effects(world, owner),
       clock
     )
@@ -244,6 +249,48 @@ abstract class CheckedDecisionsContract extends FunSuite:
       assertEquals(state(world, open.id), DecisionState.Rejected)
     }
 
+  test("goal plans wait untouched while more planned goals than max-unfinished-goals are unfinished"):
+    withApprovals { world =>
+      val good = blocking(world, CheckedDecisions.goalPlan, "good", Shape.Free)
+      val area = plan(world, "goal-a", Shape.Free)
+      val limited = rules(AutoDecisions.Mode.Automatic, perDay = 5, unfinished = 2)
+      val outcomes = ok(sweep(world, limited, unfinished = 3))
+      assertEquals(outcomes.map(decided), Vector(true))
+      assertEquals((state(world, good.id), state(world, area.id)), (DecisionState.Open, DecisionState.Approved))
+      val _ = ok(sweep(world, limited, unfinished = 2))
+      assertEquals(state(world, good.id), DecisionState.Approved)
+    }
+
+  test("a goal plan whose sub-goals would pass max-open-sub-goals is left for a person"):
+    withApprovals { world =>
+      val crowded = blocking(world, CheckedDecisions.goalPlan, "crowded", Shape.Free)
+      val outcomes =
+        ok(sweep(world, rules(AutoDecisions.Mode.Automatic, perDay = 5, openSubGoals = 3), openSubGoals = 3))
+      assertEquals(
+        outcomes.map(waiting),
+        Vector(Some(Ruling.Held.OpenSubGoals(open = Raw.count(3), proposed = Raw.count(1), most = Raw.count(3))))
+      )
+      assertEquals(state(world, crowded.id), DecisionState.Open)
+      assert(outcomes.flatMap(_.event).exists(text => Text.raw(text).contains("left for a person")), outcomes)
+      assertEquals(outcomes.flatMap(_.worklog), Vector.empty)
+    }
+
+  test("the manager's autoApprove wins over the kind's mode, both ways"):
+    withApprovals { world =>
+      val held = plan(world, "goal-a", Shape.Free)
+      val _ =
+        ok(sweep(world, rules(AutoDecisions.Mode.Automatic, perDay = 5), managed = Some(AutoDecisions.Mode.Manual)))
+      assertEquals(state(world, held.id), DecisionState.Open)
+      val outcomes =
+        ok(sweep(world, rules(AutoDecisions.Mode.Manual, perDay = 5), managed = Some(AutoDecisions.Mode.Automatic)))
+      assertEquals(state(world, held.id), DecisionState.Approved)
+      assert(
+        outcomes.flatMap(_.worklog).exists(line => Text.raw(line).startsWith("autopilot: article-plan #")),
+        outcomes
+      )
+      assert(outcomes.flatMap(_.event).exists(text => Text.raw(text).contains("approved by the autopilot's checks")))
+    }
+
 object CheckedDecisionsContract:
   final case class World(approvals: ApprovalService, transaction: SharedTransactor, storage: RunStorage)
 
@@ -257,7 +304,13 @@ object CheckedDecisionsContract:
   enum Owner derives CanEqual:
     case Applies, Refuses
 
-  def rules(mode: AutoDecisions.Mode, perDay: Int, most: Int = 10): CheckedDecisions.Rules =
+  def rules(
+      mode: AutoDecisions.Mode,
+      perDay: Int,
+      most: Int = 10,
+      unfinished: Int = 0,
+      openSubGoals: Int = 5
+  ): CheckedDecisions.Rules =
     val decisions = AutoDecisions(
       mode,
       perDay = Raw.decisions(perDay),
@@ -269,7 +322,9 @@ object CheckedDecisionsContract:
       publish = decisions,
       goal = decisions,
       deepest = Raw.count(2),
-      most = Raw.count(most)
+      most = Raw.count(most),
+      unfinished = Raw.count(unfinished),
+      openSubGoals = Raw.count(openSubGoals)
     )
 
   def proposed(kind: Approval.Kind, area: String, shape: Shape): ApprovalService.Proposed =
@@ -288,8 +343,9 @@ object CheckedDecisionsContract:
       false
 
   def isCapReached(held: Ruling.Held): Boolean = held match
-    case Ruling.Held.CapReached(_, _)                                             => true
-    case Ruling.Held.OverCap(_, _) | Ruling.Held.Gate(_) | Ruling.Held.Unreadable => false
+    case Ruling.Held.CapReached(_, _) => true
+    case Ruling.Held.OverCap(_, _) | Ruling.Held.Gate(_) | Ruling.Held.Unreadable | Ruling.Held.OpenSubGoals(_, _, _) =>
+      false
 
   def effects(world: World, owner: Owner): ApprovalService.Effects = new ApprovalService.Effects:
     def validate(record: ApprovalService.Record): Either[Problems, Unit] = Right(())
@@ -305,7 +361,11 @@ object CheckedDecisionsContract:
         )
     def failed(problems: Problems): ApprovalService.Result = ApprovalService.Result("owner refused")
 
-  final class Ranked(standings: Map[String, Int]) extends CheckedDecisions.Goals:
+  final class Managed(mode: Option[AutoDecisions.Mode]) extends CheckedDecisions.Owners:
+    def of(record: ApprovalService.Record): Either[Problems, Option[CheckedDecisions.Owner]] =
+      Right(mode.map(found => CheckedDecisions.Owner(Manager.Id("seed:goal-a"), None, None, Some(found))))
+
+  final class Ranked(standings: Map[String, Int], planned: Int, openSubGoals: Int) extends CheckedDecisions.Goals:
     def goalPlan(record: ApprovalService.Record): Either[Problems, Option[GoalPlanCheck]] =
       Right(
         Text
@@ -315,10 +375,12 @@ object CheckedDecisionsContract:
               subGoals = Raw.count(if shape == Shape.Empty then 0 else 1),
               queries = Raw.count(if shape == Shape.Free then 1 else 0),
               works = Raw.count(0),
-              depth = Raw.count(if shape == Shape.Deep then 2 else 0)
+              depth = Raw.count(if shape == Shape.Deep then 2 else 0),
+              openSubGoals = Raw.count(openSubGoals)
             )
           )
       )
+    def unfinished: Either[Problems, AutopilotPolicy.Count] = Right(Raw.count(planned))
     def standings(records: Vector[ApprovalService.Record]): Either[Problems, Map[Approval.Id, GoalFocus.Level]] =
       Right(
         records
