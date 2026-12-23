@@ -27,7 +27,7 @@ final private[histmersion] class CardRepo extends CardService.Repository:
         AND (a.thumb IS NOT NULL OR m.target_type = 'source')
         AND (m.target_id = ${query.target.key} OR m.target_id = ANY($alternatives::text[]) OR m.item = ANY($items::text[]))
       ORDER BY a.uid, (m.target_id = ${query.target.key}) DESC, array_position($roles::text[], m.role),
-        m.rank, m.target_id COLLATE "C")
+        m.rank, m.target_id COLLATE "C", m.role COLLATE "C")
       SELECT ${PictureRow.selected(
         PictureRow.Dimensions.Thumbnail
       )}, c.role FROM chosen c JOIN assets a ON a.uid = c.uid
