@@ -57,6 +57,27 @@ final class PostgresRunJobRepository extends RunJobs.Repository:
       .rows
       .flatMap(decoded)
 
+  def due(asked: RunJobs.Due)(using ReadTx): Either[Problems, RunJobs.Found] =
+    sql"""$selected AND (status = ${asked.waiting} OR (status = ${asked.paused} AND resume_at <= ${asked.at}))
+          AND pipeline = ANY(${asked.pipelines.toVector.sorted}::text[])
+          ORDER BY created_at, id COLLATE "C""""
+      .query[RunJobRow]
+      .rows
+      .map(partitioned)
+
+  def every(status: RunJobs.Status)(using ReadTx): Either[Problems, RunJobs.Found] =
+    sql"""$selected AND status = $status ORDER BY created_at, id COLLATE "C""""
+      .query[RunJobRow]
+      .rows
+      .map(partitioned)
+
+  def counted(statuses: Set[RunJobs.Status])(using ReadTx): Either[Problems, Map[RunJobs.Status, RunJobs.Count]] =
+    sql"""SELECT status, count(*) FROM jobs WHERE kind = $kind AND status = ANY(${statuses.toVector.sorted}::text[])
+          GROUP BY status"""
+      .query[(RunJobs.Status, RunJobs.Count)]
+      .rows
+      .map(_.toMap)
+
   def latest(
       pipeline: RunJobs.Pipeline,
       target: RunJobs.Target,
@@ -92,6 +113,17 @@ final class PostgresRunJobRepository extends RunJobs.Repository:
 
   private def counted(row: RunJobs.Row, count: Int): Either[Problems, RunJobs.Row] =
     if count == 1 then Right(row) else Left(NonEmptyVector.one(RunJobs.Refused.Concurrent(row.id)))
+
+  private def partitioned(found: Vector[RunJobRow]): RunJobs.Found =
+    val read = found.map(row => row.id -> row.decoded)
+    RunJobs.Found(
+      rows = read.collect { case (_, Right(row)) => row },
+      unreadable = read.collect { case (id, Left(column)) =>
+        NonEmptyVector
+          .one(RunJobs.Refused.Unreadable(id))
+          .appended(DatabaseProblem.Unreadable(Schema.Table("jobs"), column))
+      }
+    )
 
   private def decoded(found: Vector[RunJobRow]): Either[Problems, Vector[RunJobs.Row]] =
     found.foldLeft[Either[Problems, Vector[RunJobs.Row]]](Right(Vector.empty)) { (prior, row) =>

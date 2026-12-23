@@ -34,9 +34,27 @@ trait RunJobs:
       limit: RunJobs.Limit,
       pipelines: Option[Set[RunJobs.Pipeline]] = None
   ): Either[Problems, Vector[RunJobs.Row]]
+  def due(asked: RunJobs.Due): Either[Problems, RunJobs.Found]
+  def every(status: RunJobs.Status): Either[Problems, RunJobs.Found]
+  def counted(statuses: Set[RunJobs.Status]): Either[Problems, Map[RunJobs.Status, RunJobs.Count]]
   def transition(row: RunJobs.Row, expected: RunJobs.Status)(using Creator): Either[Problems, RunJobs.Row]
 
 object RunJobs:
+  final case class Due(waiting: Status, paused: Status, at: Stamp, pipelines: Set[Pipeline]) derives CanEqual:
+    private[jobs] def admits(row: Row): Boolean =
+      pipelines.contains(row.pipeline) &&
+        (row.status == waiting || row.status == paused && row.observed.resumeAt.exists(Ordering[Stamp].lteq(_, at)))
+
+  final case class Found(rows: Vector[Row], unreadable: Vector[Problems]) derives CanEqual
+
+  object Found:
+    def of(rows: Vector[Row]): Found = Found(rows, Vector.empty)
+
+  type Count = Count.T
+  object Count extends Newtype[Long, Pure]:
+    def none: Count = Count(0L)
+    private[jobs] def of(count: Int): Count = carry(count.toLong)
+
   type Limit = Limit.T
   object Limit extends Newtype[Int, Greater[0]]:
     def one: Limit = Limit(1)
@@ -187,9 +205,11 @@ object RunJobs:
   enum Refused extends Problem derives CanEqual:
     case Missing(id: Id[Row])
     case Concurrent(id: Id[Row])
+    case Unreadable(id: Id[Row])
     def outcome: Outcome = this match
       case Missing(_)    => Outcome.NotFound
       case Concurrent(_) => Outcome.Conflict
+      case Unreadable(_) => Outcome.Fault
 
   trait Repository:
     def insert(row: Row)(using WriteTx): Either[Problems, Row]
@@ -202,6 +222,9 @@ object RunJobs:
     def matching(status: Status, limit: Limit, pipelines: Option[Set[Pipeline]])(using
         ReadTx
     ): Either[Problems, Vector[Row]]
+    def due(asked: Due)(using ReadTx): Either[Problems, Found]
+    def every(status: Status)(using ReadTx): Either[Problems, Found]
+    def counted(statuses: Set[Status])(using ReadTx): Either[Problems, Map[Status, Count]]
     def transition(row: Row, expected: Status)(using WriteTx): Either[Problems, Row]
 
   def apply(transactor: Transactor, repository: Repository): RunJobs = Implementation(transactor, repository)
@@ -215,6 +238,10 @@ object RunJobs:
       transactor.read(repository.latest(pipeline, target, excluded, dry))
     def matching(status: Status, limit: Limit, pipelines: Option[Set[Pipeline]]): Either[Problems, Vector[Row]] =
       transactor.read(repository.matching(status, limit, pipelines))
+    def due(asked: Due): Either[Problems, Found] = transactor.read(repository.due(asked))
+    def every(status: Status): Either[Problems, Found] = transactor.read(repository.every(status))
+    def counted(statuses: Set[Status]): Either[Problems, Map[Status, Count]] =
+      transactor.read(repository.counted(statuses))
     def locked(id: Id[Row])(using Creator): Either[Problems, Row] =
       transactor.write(repository.locked(id)).flatMap(_.toRight(NonEmptyVector.one(Refused.Missing(id))))
     def transition(row: Row, expected: Status)(using Creator): Either[Problems, Row] =
@@ -258,6 +285,18 @@ object RunJobs:
         .filter(row => row.status == status && pipelines.forall(_.contains(row.pipeline)))
         .toVector
       Right(Limit.applied(limit, ordered(rows).reverse))
+    def due(asked: Due): Either[Problems, Found] =
+      Right(Found.of(ordered(state.get().valuesIterator.filter(asked.admits).toVector).reverse))
+    def every(status: Status): Either[Problems, Found] =
+      Right(Found.of(ordered(state.get().valuesIterator.filter(_.status == status).toVector).reverse))
+    def counted(statuses: Set[Status]): Either[Problems, Map[Status, Count]] =
+      val rows = state.get().values.toVector
+      Right(
+        statuses.toVector.flatMap { status =>
+          val found = rows.count(_.status == status)
+          Option.when(found > 0)(status -> Count.of(found))
+        }.toMap
+      )
     def transition(row: Row, expected: Status)(using Creator): Either[Problems, Row] = state.atomically {
       state.get().get(row.id) match
         case None                                        => Left(NonEmptyVector.one(Refused.Missing(row.id)))
