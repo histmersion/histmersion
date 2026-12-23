@@ -4361,3 +4361,19 @@ articles-in-progress or unfinished-goals block yet — these need the kinds (T3/
 item uses and S6's pool readings per role, so a candidate's pool is its job type and has no cap; the legacy focus
 holds are released by the supervisor's hold release (S11 T1.6), not by a one-time pass; #125 waits for the seed
 kind; interactive budgets at restored density are not measured (T30).
+
+### 18.3 Housework and the checked decisions (T25, part of T26)
+
+| item | built | proof |
+|---|---|---|
+| T25 `Housework` | automation-model `workflows.Housework` (name, cadence each tick or stamped in an `agent_autopilot` column, pure `due`, `run` returning `Done.Enqueued` or `Done.Written`), `Contributions.housework` with the `HouseworkTwice` refusal, `autopilot.Housekeeper` (stamp before run, busy waits unstamped, one failure never stops the next) run by `Supervisor.tick(lease, chores)` between upkeep and dispatch under the lease; server `Housekeeping` (backup and lint chores on one worker under `System(housekeeping)`, the outcome a worklog line), automation-config `AutopilotConfig` (backup-hours, lint-hours) | `HouseworkLawSuite` 4, `HouseworkContract` on both twins (5 + 5), `HousekeepingSuite` 7, `SupervisorContract` housework round, `WorkflowsSuite` |
+| T26 checked decisions | goal-plan decided by code (proposes nothing or too deep: rejected), the sweep ordered by goal standing (priority plus pin boost), then age, then id (`CheckedDecisions.Goals`, automation-model `AutopilotGoals`); research's `AutopilotFacts` (a plan's free slugs and filter reach, a draft's compile checkpoints, self-check problems, cited sources) | `CheckedDecisionsContract` on both twins (12 + 12), including article-publish over a real run row |
+
+The housekeeping role's default grants gain `settings.write` and `catalogue.write`, which the backup and the safe lint
+fixes need on next (owner's Q5 decision: "what the backup and the safe lint fixes need").
+
+Open in S13, with reasons: the automatic decisions are not yet run by a server worker under `System(autopilot)` (they
+need `AutoApprovalsConfig`, the modes and caps of `agents.approvals.auto`, which is not written yet); the digest tick,
+the decision's manager event and worklog line, and the T28 surfaces are not built; the goal-plan gates on focus
+(`max-unfinished-goals`, `max-open-sub-goals`) and an article's goal reached through goal links are not read;
+`AutopilotFacts` has no suite of its own yet.
