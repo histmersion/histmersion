@@ -17,15 +17,71 @@ final class ModelPicker(
     clock: Clock
 ) extends SharedCapability:
   def pick(chain: Chain, fallthrough: Chain.Fallthrough): Either[Problems, ModelPicker.Picked] =
-    looked(chain, fallthrough, ModelPicker.Look.Pick)
+    pick(chain, fallthrough, Map.empty)
+
+  def pick(
+      chain: Chain,
+      fallthrough: Chain.Fallthrough,
+      blocked: Map[ModelRef, Chain.Standing.Exhausted]
+  ): Either[Problems, ModelPicker.Picked] = looked(chain, fallthrough, ModelPicker.Look.Pick, blocked)
 
   def view(chain: Chain, fallthrough: Chain.Fallthrough): Either[Problems, ModelPicker.Picked] =
-    looked(chain, fallthrough, ModelPicker.Look.View)
+    looked(chain, fallthrough, ModelPicker.Look.View, Map.empty)
+
+  def limited(ref: ModelRef, problems: Problems): Either[Problems, Option[Chain.Standing.Exhausted]] =
+    problems.toVector match
+      case Vector(problem @ ModelClients.Problem.Limited(model, _)) if model == ref =>
+        settings.spending.flatMap(spending => planLimited(spending, ref, problem, problems))
+      case Vector(problem @ ModelClients.Problem.LimitedUntil(model, _)) if model == ref =>
+        settings.spending.flatMap(spending => planLimited(spending, ref, problem, problems))
+      case Vector(Admissions.Problem.Refused(cap, _, bound, _)) =>
+        settings.spending.map { spending =>
+          val owned = spending.allowances
+            .filter(_.target.covers(ref))
+            .exists(allowance => allowance.limits.exists(limit => Spending.limitKey(allowance.target, limit) == cap))
+          Option.when(owned)(
+            Chain.Standing.Exhausted(
+              problems,
+              admissions.frees(cap, bound, Spend.At.now(clock)),
+              None,
+              Chain.PlanBlocked.Clear
+            )
+          )
+        }
+      case _ => Right(None)
+
+  private def planLimited(
+      spending: Spending,
+      ref: ModelRef,
+      problem: ModelClients.Problem,
+      problems: Problems
+  ): Either[Problems, Option[Chain.Standing.Exhausted]] =
+    spending.billing(ref).flatMap {
+      case Billing.Metered(_) => Right(None)
+      case Billing.Plan(pool) =>
+        PlanPool.named(pool) match
+          case None       => Right(None)
+          case Some(plan) =>
+            for
+              _ <- plans.limited(plan, problem)
+              view <- plans.view(plan, Some(ref.model))
+            yield Some(view.standing.verdict match
+              case PlanStanding.Verdict.Blocked(why, until) =>
+                Chain.Standing.Exhausted(
+                  problems,
+                  until,
+                  Option.when(why.contains(PlanStanding.Why.Held))(pool),
+                  Chain.PlanBlocked.Blocked
+                )
+              case PlanStanding.Verdict.Usable(_) =>
+                Chain.Standing.Exhausted(problems, None, None, Chain.PlanBlocked.Blocked))
+    }
 
   private def looked(
       chain: Chain,
       fallthrough: Chain.Fallthrough,
-      look: ModelPicker.Look
+      look: ModelPicker.Look,
+      blocked: Map[ModelRef, Chain.Standing.Exhausted]
   ): Either[Problems, ModelPicker.Picked] =
     settings.spending.map { spending =>
       admissions.configure(spending.caps)
@@ -33,7 +89,7 @@ final class ModelPicker(
         .map(ref => ref -> spending.billing(ref).fold(_ => Chain.Paid.Paid, _.paid))
         .toMap
       val known = look match
-        case ModelPicker.Look.Pick => Map.empty[ModelRef, Chain.Standing]
+        case ModelPicker.Look.Pick => blocked
         case ModelPicker.Look.View => chain.models.map(ref => ref -> standing(spending, ref, look)).toMap
       picking(chain, fallthrough, spending, paid, known)
     }
