@@ -2,9 +2,10 @@ package com.histmersion
 package web.shell
 
 import web.activity.Activity
-import web.kernel.route.Addressed
+import web.kernel.route.{Addressed, Router}
 
 import munit.FunSuite
+import org.scalajs.dom.window
 
 final class RouteSuite extends FunSuite:
   private val addressed = summon[Addressed[Route]]
@@ -40,3 +41,12 @@ final class RouteSuite extends FunSuite:
     }
     assertEquals(addressed.route(Vector("research", "activity", "unknown")), None)
     assertEquals(addressed.route(Vector("job", "")), None)
+
+  test("going to the page already shown adds no history entry"):
+    val router = Router[Route]
+    router.go(Route.Library(LibrarySection.Sources))
+    val before = window.history.length
+    router.go(Route.Library(LibrarySection.Sources))
+    assertEquals(window.history.length, before)
+    router.go(Route.Explore)
+    assertEquals(window.history.length, before + 1)

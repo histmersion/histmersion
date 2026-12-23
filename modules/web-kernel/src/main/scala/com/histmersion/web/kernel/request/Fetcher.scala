@@ -6,7 +6,19 @@ import api.kernel.creator.Creation
 import api.kernel.operation.{Command, Input}
 
 import com.raquo.laminar.api.L.EventStream
-import org.scalajs.dom.{fetch, Blob, BlobPart, FormData, Headers, HttpMethod, RequestCredentials, RequestInit, Response}
+import org.scalajs.dom.{
+  fetch,
+  AbortController,
+  AbortSignal,
+  Blob,
+  BlobPart,
+  FormData,
+  Headers,
+  HttpMethod,
+  RequestCredentials,
+  RequestInit,
+  Response
+}
 
 import java.nio.ByteBuffer
 
@@ -37,6 +49,15 @@ object Fetcher:
     else Vector(Creation.Requested.header -> Creation.Requested(createdBy = None, via = Some(Creation.Via.Web)).written)
 
   def opening: Call = Call.to(Command.Method.Post).segment(ApiKey.opening)
+
+  def cancellable(begin: (AbortSignal, Answer => Unit) => Unit): EventStream[Answer] =
+    val controller = new AbortController()
+    EventStream.fromCustomSource[Answer](
+      shouldStart = _ == 1,
+      start = (fire, _, _, started) =>
+        begin(controller.signal, answer => if started() && !controller.signal.aborted then fire(answer)),
+      stop = _ => controller.abort()
+    )
 
   final private class Browser(build: PageBuild, session: Option[SessionToken]) extends Fetcher:
     def send(call: Call): EventStream[Answer] = exchange(call, proving(call, session) ++ attributed(call))
@@ -80,12 +101,14 @@ object Fetcher:
         init.body = file
       }
       init.headers = headers
-      val answered: Promise[Answer] =
-        fetch(call.path, init).`then`[Answer] { (response: Response) =>
+      cancellable { (signal, answer) =>
+        init.signal = signal
+        val answered: Promise[Answer] = fetch(call.path, init).`then`[Answer] { (response: Response) =>
           build.answered(Option(response.headers.get(BuildId.header)).flatMap(BuildId.read))
           response.text().`then`[Answer]((text: String) => Answer.Answered(response.status, text))
         }
-      EventStream.fromJsPromise(answered).recover { case _ => Some(Answer.Unreachable) }
+        val _ = answered.`then`[Unit](found => answer(found)).`catch`[Unit](_ => answer(Answer.Unreachable))
+      }
 
   private def method(method: Command.Method): HttpMethod = method match
     case Command.Method.Get    => HttpMethod.GET

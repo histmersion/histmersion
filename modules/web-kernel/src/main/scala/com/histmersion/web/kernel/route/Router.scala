@@ -12,7 +12,8 @@ final class Router[R] private (addressed: Addressed[R], start: R):
   val current: Signal[R] = shown.signal
 
   def go(route: R): Unit =
-    window.history.pushState(undefined, "", Addressed.pathname(addressed.path(route)) + window.location.hash)
+    val target = Addressed.pathname(addressed.path(route))
+    if target != window.location.pathname then window.history.pushState(undefined, "", target + window.location.hash)
     shown.set(route)
 
   private def returned(): Unit = shown.set(Router.here(addressed))
