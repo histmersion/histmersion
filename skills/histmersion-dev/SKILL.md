@@ -72,11 +72,18 @@ server); a change to build.sbt or project/ tests everything. `--explain` shows w
 `python3 scripts/dev/affected.py --explain`. Pass a test DB port when :55432 is taken:
 `just test_db_port=55561 test-quick`.
 
-**Parallel DB suites.** db and server fork their suites into groups (2 and 5; longest first by project/test-weights.tsv — refresh it with `scripts/dev/test-weights.py <test-it log>`), each group a JVM on a
-database of its own (`histmersion_<module>_<n>_test`, created by `TestDb` on first use beside the
-`HISTMERSION_TEST_DB_URL` one); in a group the suites run one at a time. `HISTMERSION_TEST_FORKS`
-(default 6) caps the JVMs at once — lower it when memory is short. A new suite that creates a scratch
-database must give it a name of its own (as `BundleSuite`, `MergeSuite` do): groups share the cluster.
+**Forked suites.** Every JVM part forks its suites into one test JVM with `-Xmx2g`
+(`project/enforcement/HistmersionBuild.scala`). There are no test groups and no `HISTMERSION_TEST_FORKS`. A suite
+that creates a scratch database gives it a name of its own (`TestDatabase.scopedName`): the forks share the cluster.
+
+**Memory limits (docs/adr/0076).** When `CI` is unset, `project/enforcement/LocalLimits.scala` lets sbt run at
+most 3 compiles, 2 test JVMs and 1 Stainless fork (`-Xmx4g`) at a time; CI keeps 3 test JVMs and sbt's defaults
+otherwise. Local sbt runs under the owner's machine cap, `-mem 4096` in `~/.config/sbt/sbtopts`. Never raise it: a
+build that does not fit is a setup problem to fix. The launcher's `-mem` evicts `.jvmopts`' `-Xmx`/`-Xss` and sets
+`-Xms` equal to `-Xmx` and `-Xss4M`. The repository's `.sbtopts` adds `-J-Xss16m -J-Xms1g` back after it (4 MB
+stacks crash the compiler). A `-mem` on the command line evicts them again, so follow it with `-J-Xss16m`. To
+measure, use top's MEM (`top -l 1 -pid <pid> -stats pid,mem`), not `ps` RSS, which leaves out compressed pages.
+`jcmd <pid> VM.metaspace` shows the macro class loaders' share.
 
 **The cache is per checkout.** sbt 2's disk cache is `target/sbt-cache` in each checkout (build.sbt
 and project/plugins.sbt), not the machine-wide `~/Library/Caches/sbt/v2` — never set

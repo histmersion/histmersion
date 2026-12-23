@@ -109,3 +109,4 @@ has nothing left to govern. Year arithmetic in 0010 is sharpened by D5: historic
 | [0082](0082-people-and-access.md) | People and access: four roles, no admin reading of others' notes, agents act as their starter |
 | [0083](0083-graalvm-innovation-line.md) | GraalVM follows the innovation line, pinned by SHA-256 |
 | [0084](0084-superseded-research-doc-decisions.md) | Superseded decisions of the retired research documents |
+| [0085](0085-bound-local-sbt-memory.md) | Bound local sbt memory by concurrency, not by a bigger heap |
