@@ -105,14 +105,14 @@ object GrantedHttp:
   private[guard] def hopLimit: Int = 5
 
   private def hop(request: Request, next: Url): Request =
-    val sameHost = next.host.isDefined && next.host == request.url.host
+    val sameOrigin = next.origin.isDefined && next.origin == request.url.origin
     Request(
       Method.Get,
       next,
       request.headers,
-      if sameHost then request.hidden else Vector.empty,
+      if sameOrigin then request.hidden else Vector.empty,
       None,
-      parameters = if sameHost then request.parameters else Vector.empty
+      parameters = if sameOrigin then request.parameters else Vector.empty
     )
 
   private[guard] def queried(

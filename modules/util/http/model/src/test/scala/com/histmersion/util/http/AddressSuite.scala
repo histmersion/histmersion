@@ -52,6 +52,16 @@ final class AddressSuite extends FunSuite:
     assertEquals(v6(0x0064, 0xff9b, 0, 0, 0, 0, 0x0a00, 0x0001), Address.Reach.Internal)
     assertEquals(v6(0x0064, 0xff9b, 0, 0, 0, 0, 0x0808, 0x0808), Address.Reach.Public)
 
+  test("IPv6's other internal forms: IPv4-compatible, site-local, Teredo, discard; 6to4 by its IPv4 address"):
+    assertEquals(v6(0, 0, 0, 0, 0, 0, 0x7f00, 1), Address.Reach.Internal)
+    assertEquals(v6(0, 0, 0, 0, 0, 0, 0x0808, 0x0808), Address.Reach.Internal)
+    assertEquals(v6(0xfec0, 0, 0, 0, 0, 0, 0, 1), Address.Reach.Internal)
+    assertEquals(v6(0x2001, 0, 0x4136, 0xe378, 0x8000, 0x63bf, 0x3fff, 0xfdd2), Address.Reach.Internal)
+    assertEquals(v6(0x0100, 0, 0, 0, 0, 0, 0, 1), Address.Reach.Internal)
+    assertEquals(v6(0x2002, 0xc0a8, 0x0101, 0, 0, 0, 0, 1), Address.Reach.Internal)
+    assertEquals(v6(0x2002, 0x0808, 0x0808, 0, 0, 0, 0, 1), Address.Reach.Public)
+    assertEquals(v6(0x2001, 0x4860, 0x4860, 0, 0, 0, 0, 0x8888), Address.Reach.Public)
+
   test("an address of any other length is internal"):
     assertEquals(Address.of(Vector[Byte](1, 2, 3)).reach, Address.Reach.Internal)
 
