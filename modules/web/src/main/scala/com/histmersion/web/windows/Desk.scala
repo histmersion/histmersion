@@ -9,6 +9,7 @@ import web.kernel.route.HashState
 
 import com.raquo.laminar.api.L.*
 import org.scalajs.dom.{
+  document,
   window,
   EventTarget,
   HTMLElement,
@@ -23,10 +24,17 @@ final class Desk(hash: HashState[UiState], contents: WindowKey => HtmlElement):
   private val windows: Var[Windows] = Var(Windows.none(Desk.viewport()).reconciled(hash.now().open))
   private val gesture: Var[Option[Desk.Gesture]] = Var(None)
   private val captions: Var[Map[WindowKey, WindowKey.Caption]] = Var(Map.empty)
+  private val openers: Var[Map[WindowKey, HTMLElement]] = Var(Map.empty)
+  private val raised: EventBus[WindowKey] = new EventBus[WindowKey]
 
   val current: Signal[Windows] = windows.signal
 
-  def open(key: WindowKey): Unit = change(_.open(key))
+  def open(key: WindowKey): Unit =
+    document.activeElement match
+      case opener: HTMLElement if !windows.now().keys.contains(key) => openers.update(_.updated(key, opener))
+      case _                                                        => ()
+    change(_.open(key))
+    raised.emit(key)
 
   def close(key: WindowKey): Unit = change(_.close(key))
 
@@ -76,8 +84,20 @@ final class Desk(hash: HashState[UiState], contents: WindowKey => HtmlElement):
       Classes.of(Class.WmWindow),
       Classes.when(placed.map(_.shown == Windows.Shown.Minimised), Class.IsMinimised),
       role := "dialog",
+      tabIndex := -1,
       aria.label <-- caption(key),
-      inContext(element => placed --> (shown => Desk.place(element.ref, shown))),
+      inContext(element =>
+        Seq(
+          placed --> (shown => Desk.place(element.ref, shown)),
+          raised.events.filter(_ == key) --> (_ => element.ref.focus()),
+          onMountUnmountCallback(
+            mount = _ => if openers.now().contains(key) then element.ref.focus(),
+            unmount = _ =>
+              openers.now().get(key).filter(_.isConnected).foreach(_.focus())
+              openers.update(_ - key)
+          )
+        )
+      ),
       onPointerDown --> (_ => change(_.focus(key))),
       titleBar(key, placed),
       div(Classes.of(Class.WmContent), contents(key)),
@@ -135,7 +155,9 @@ final class Desk(hash: HashState[UiState], contents: WindowKey => HtmlElement):
           if gesture.now().exists(_.key == key) then
             gesture.set(None)
             element.ref.releasePointerCapture(event.pointerId)
-        }
+        },
+        onPointerCancel --> (_ => if gesture.now().exists(_.key == key) then gesture.set(None)),
+        lostPointerCapture --> (_ => if gesture.now().exists(_.key == key) then gesture.set(None))
       )
     }
 

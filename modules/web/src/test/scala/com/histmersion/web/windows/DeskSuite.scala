@@ -52,6 +52,24 @@ final class DeskSuite extends FunSuite:
       assert(has(one(container, Class.WmTaskbar), Class.IsHidden))
     }
 
+  test("an opened window takes the focus, and closing it gives the focus back to what opened it"):
+    address("")
+    mounted { (desk, container) =>
+      val opener = document.createElement("button") match
+        case button: HTMLElement => button
+        case _                   => fail("no button")
+      val _ = container.appendChild(opener)
+      opener.focus()
+      desk.open(WindowKey.About)
+      val shown = one(container, Class.WmWindow)
+      assert(document.activeElement eq shown, String.valueOf(document.activeElement))
+      opener.focus()
+      desk.open(WindowKey.About)
+      assert(document.activeElement eq shown)
+      desk.close(WindowKey.About)
+      assert(document.activeElement eq opener, String.valueOf(document.activeElement))
+    }
+
   test("a loaded item's title labels its window and its task-bar entry"):
     address("")
     mounted { (desk, container) =>
