@@ -28,9 +28,15 @@ final class Worklog(
   private given Allowed[Permission.ResearchRead] = allowed
 
   private val request = Request.of(QueueOperations, QueueOperations.ListQueue, transport)
+  private val earlier = Request.of(QueueOperations, QueueOperations.ListQueue, transport)
+  private val kept: Var[Option[Vector[QueueItem]]] = Var(None)
+  private val older: Var[Option[QueueItem.Id]] = Var(None)
+  private val reachedBack: Var[Boolean] = Var(false)
 
-  private def refresh(): Unit =
-    request.run((QueueImported.List("log"), Some(QueueItem.All(literal = true)), None, None, None, None))
+  private def page(before: Option[QueueItem.Id]) =
+    (QueueImported.List("log"), Some(QueueItem.All(literal = true)), None, None, None, before)
+
+  private def refresh(): Unit = request.run(page(None))
 
   def element: HtmlElement =
     div(
@@ -40,11 +46,24 @@ final class Worklog(
         Classes.bound(request.state.map(Sidebar.statusClasses)),
         child.text <-- request.state.map(Sidebar.line[QueueItem.Listing](_ => ""))
       ),
-      child <-- request.state.map(_.shown).map {
-        case None                                   => emptyNode
-        case Some(listing) if listing.items.isEmpty => p(Classes.of(Class.Status), "Nothing in the worklog yet.")
-        case Some(listing)                          =>
-          div(Worklog.groups(listing.items).map { group =>
+      request.state --> {
+        case Loaded.Ready(listing) =>
+          kept.update(shown => Some(Worklog.merged(newer = listing.items, shown = shown.getOrElse(Vector.empty))))
+          if !reachedBack.now() then older.set(listing.older)
+        case Loaded.Idle | Loaded.Loading(_) | Loaded.Failed(_) | Loaded.Garbled | Loaded.Unreachable(_) => ()
+      },
+      earlier.state --> {
+        case Loaded.Ready(listing) =>
+          kept.update(shown => Some(Worklog.merged(newer = shown.getOrElse(Vector.empty), shown = listing.items)))
+          reachedBack.set(true)
+          older.set(listing.older)
+        case Loaded.Idle | Loaded.Loading(_) | Loaded.Failed(_) | Loaded.Garbled | Loaded.Unreachable(_) => ()
+      },
+      child <-- kept.signal.map {
+        case None                         => emptyNode
+        case Some(items) if items.isEmpty => p(Classes.of(Class.Status), "Nothing in the worklog yet.")
+        case Some(items)                  =>
+          div(Worklog.groups(items).map { group =>
             sectionTag(
               h2(group._1.fold("Undated")(Worklog.written(_))),
               ul(
@@ -70,6 +89,17 @@ final class Worklog(
             )
           })
       },
+      child <-- older.signal.map(
+        _.fold(emptyNode)(before =>
+          button(
+            typ := "button",
+            Classes.of(Class.Btn),
+            "Show older",
+            disabled <-- earlier.state.map(Activity.loading),
+            onClick --> (_ => earlier.run(page(Some(before))))
+          )
+        )
+      ),
       onMountCallback(_ => refresh()),
       ticks --> (_ => refresh())
     )
@@ -131,6 +161,8 @@ final class Worklog(
 
 object Worklog:
   private def written[T](value: T)(using dom: DomValue[T]): String = dom.write(value)
+
+  def merged(newer: Vector[QueueItem], shown: Vector[QueueItem]): Vector[QueueItem] = (newer ++ shown).distinctBy(_.id)
 
   def groups(items: Vector[QueueItem]): Vector[(Option[QueueItem.Topic], Vector[QueueItem])] =
     val ordered = items.sortBy(_.id)

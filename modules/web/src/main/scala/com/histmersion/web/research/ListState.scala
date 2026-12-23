@@ -55,13 +55,13 @@ object ListState:
         .filter(state.done.contains)
         .map(kind => Hashed.Entry(key = s"${kind.wire}Done", text = "1")) ++
         state.goal.map(goal => Hashed.Entry(key = "listGoal", text = written(goal))) ++
-        state.target.map(item => Hashed.Entry(key = "item", text = written(item))) ++
+        state.target.map(item => Hashed.Entry(key = "listItem", text = written(item))) ++
         state.query.map(query => Hashed.Entry(key = "listQ", text = written(query)))
 
     def state(entries: Vector[Hashed.Entry]): ListState =
       ListState(
         done = Kind.values.filter(kind => entries.contains(Hashed.Entry(key = s"${kind.wire}Done", text = "1"))).toSet,
         goal = entries.filter(_.key == "listGoal").flatMap(entry => read[Goal.Slug](entry.text)).lastOption,
-        target = entries.filter(_.key == "item").flatMap(entry => read[QueueItem.Id](entry.text)).lastOption,
+        target = entries.filter(_.key == "listItem").flatMap(entry => read[QueueItem.Id](entry.text)).lastOption,
         query = entries.filter(_.key == "listQ").flatMap(entry => Query.read(entry.text)).lastOption
       )

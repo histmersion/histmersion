@@ -59,15 +59,16 @@ final class ResearchViewSuite extends FunSuite:
     actor = None
   )
 
-  private def listing(items: Vector[QueueItem]): QueueItem.Listing = QueueItem.Listing(
-    QueueImported.List("tasks"),
-    items,
-    Vector.empty,
-    items.map(item =>
-      QueueItem.ItemGoals(item.id, Vector(QueueItem.GoalRef(QueueItem.Goal("bronze"), QueueItem.Title("Bronze Age"))))
-    ),
-    None
-  )
+  private def listing(items: Vector[QueueItem], older: Option[QueueItem.Id] = None): QueueItem.Listing =
+    QueueItem.Listing(
+      QueueImported.List("tasks"),
+      items,
+      Vector.empty,
+      items.map(item =>
+        QueueItem.ItemGoals(item.id, Vector(QueueItem.GoalRef(QueueItem.Goal("bronze"), QueueItem.Title("Bronze Age"))))
+      ),
+      older
+    )
 
   private def mounted(
       fragment: String,
@@ -139,7 +140,7 @@ final class ResearchViewSuite extends FunSuite:
     val answer: Call -> Fetcher.Answer = call =>
       asked += call
       Fetcher.Answer.Answered(200, writeToString(listing((1 to 5).map(id => item(id, "done")).toVector)))
-    mounted("item=5", (hash, links) => queuePage(hash, links, reader, answer), answer) { (container, _) =>
+    mounted("listItem=5", (hash, links) => queuePage(hash, links, reader, answer), answer) { (container, _) =>
       assert(asked.exists(_.path.contains("all=true")))
       assertEquals(rows(container).size, 5)
       val target = container.querySelector(s".${Class.QueueTarget.name}")
@@ -384,7 +385,7 @@ final class ResearchViewSuite extends FunSuite:
       if call.path == "/api/config" then Fetcher.Answer.Answered(200, writeToString(settings)) else answer(call)
     )
     mounted(
-      "item=5&listGoal=bronze",
+      "listItem=5&listGoal=bronze",
       (hash, links) =>
         Activity(
           hash,
@@ -408,6 +409,59 @@ final class ResearchViewSuite extends FunSuite:
     val stopped = calls.size
     ticks.emit(())
     assertEquals(calls.size, stopped)
+
+  test("a list filter keeps the space being typed, and follows the address when it is changed elsewhere"):
+    val answer: Call -> Fetcher.Answer =
+      _ => Fetcher.Answer.Answered(200, writeToString(listing((1 to 3).map(item(_)).toVector)))
+    mounted("", (hash, links) => queuePage(hash, links, reader, answer), answer) { (container, hash) =>
+      def shown: String = container.querySelector("input[aria-label='Filter list']") match
+        case field: HTMLInputElement => field.value
+        case _                       => fail("no filter field")
+      enter(container, label = "Filter list", text = "bronze ")
+      hash.update(_.listing(_.searching(ListState.Query.read("bronze"))))
+      assertEquals(shown, "bronze ")
+      hash.update(_.listing(_.searching(ListState.Query.read("copper"))))
+      assertEquals(shown, "copper")
+    }
+
+  test("the worklog shows its newest page and asks for the older one only when asked"):
+    val asked = ArrayBuffer.empty[Call]
+    val answer: Call -> Fetcher.Answer = call =>
+      asked += call
+      val older = call.query.collectFirst { case ("before", _) => () }
+      val page =
+        if older.isDefined then listing(Vector(item(1), item(2)))
+        else listing(Vector(item(3), item(4)), older = summon[DomValue[QueueItem.Id]].read("3").toOption)
+      Fetcher.Answer.Answered(200, writeToString(page))
+    mounted(
+      "",
+      (hash, links) =>
+        Lists(hash, links, Fetcher.scripted(call => answer(call)), settings, reader).element(ListState.Kind.Log),
+      answer
+    ) { (container, _) =>
+      assert(asked.forall(call => !call.query.exists(_._1 == "before")))
+      assertEquals(rows(container).size, 2)
+      click(container, "Show older")
+      assert(asked.exists(_.query.contains("before" -> "3")), asked.map(_.path).mkString(", "))
+      assertEquals(rows(container).size, 4)
+      assert(!container.textContent.contains("Show older"))
+    }
+
+  test("deleting an item asks first, and keeping it sends nothing"):
+    val asked = ArrayBuffer.empty[Call]
+    val answer: Call -> Fetcher.Answer = call =>
+      asked += call
+      Fetcher.Answer.Answered(200, writeToString(listing(Vector(item(1)))))
+    mounted("", (hash, links) => queuePage(hash, links, writer, answer), answer) { (container, _) =>
+      def deletes: Int = asked.count(_.method == Command.Method.Delete)
+      click(container, "Delete item")
+      assert(container.textContent.contains("Delete this item? It cannot be brought back here."))
+      click(container, "Keep it")
+      assertEquals(deletes, 0)
+      click(container, "Delete item")
+      click(container, "Delete item")
+      assertEquals(deletes, 1)
+    }
 
   test("typed refusals, malformed answers and unreachable servers are visible on every research surface"):
     val failures = Vector(

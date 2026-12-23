@@ -10,8 +10,10 @@ import api.library.Citekey
 import api.library.acquisition.{AcquisitionOperations, Worklist}
 import api.settings.instance.UiConfig
 import kernel.boundary.dom.DomValue
+import web.explore.Delay
+import web.explore.results.Sidebar
 import web.kernel.entitlement.{Allowed, Entitlements}
-import web.kernel.markup.Classes
+import web.kernel.markup.{Classes, Confirmation}
 import web.kernel.request.{Fetcher, Loaded, Request}
 import web.kernel.route.HashState
 import web.windows.UiState
@@ -43,15 +45,17 @@ final class Lists(
     listing(
       kind,
       Request.of(QueueOperations, QueueOperations.ListQueue, transport),
-      shown =>
+      Request.of(QueueOperations, QueueOperations.ListQueue, transport),
+      (shown, before) =>
         (
           Lists.name(kind),
           Some(QueueItem.All.lift.rewrapped(Lists.all(kind, shown))),
           shown.goal.map(QueueItem.Goal.lift.rewrapped(_)),
           None,
           None,
-          None
+          before
         ),
+      _.older,
       answer =>
         answer.items.map(item =>
           Lists.Row(
@@ -69,7 +73,9 @@ final class Lists(
     listing(
       ListState.Kind.Acquire,
       Request.of(AcquisitionOperations, AcquisitionOperations.List, transport),
-      shown => Some(Worklist.All.lift.rewrapped(Lists.all(ListState.Kind.Acquire, shown))),
+      Request.of(AcquisitionOperations, AcquisitionOperations.List, transport),
+      (shown, _) => Some(Worklist.All.lift.rewrapped(Lists.all(ListState.Kind.Acquire, shown))),
+      _ => None,
       answer =>
         answer.items.map { item =>
           val goals = answer.goals.find(_.item == item.id).fold(Vector.empty[Worklist.GoalName])(_.goals)
@@ -98,18 +104,45 @@ final class Lists(
   private def listing[I, O](
       kind: ListState.Kind,
       request: Request[I, O],
-      input: ListState => I,
+      earlier: Request[I, O],
+      input: (ListState, Option[QueueItem.Id]) => I,
+      olderOf: O => Option[QueueItem.Id],
       rows: O => Vector[Lists.Row],
       adding: (() => Unit) => Modifier[HtmlElement]
   ): HtmlElement =
     val size = ListPage.Size.configured(settings.pageSize)
     val allRows = Var(Vector.empty[Lists.Row])
     val visible = Var(ListPage.first(Vector.empty[Lists.Row], size))
+    val older: Var[Option[QueueItem.Id]] = Var(None)
+    val replacing: Var[Lists.Refresh] = Var(Lists.Refresh.Replace)
     def reset(rows: Vector[Lists.Row], shown: ListState): Unit =
       val filtered = Lists.filtered(Lists.ordered(kind, rows), shown)
       val page = ListPage.first(filtered, size)
       visible.set(shown.target.fold(page)(id => page.revealing(_.item.id == id, size)))
-    def load(): Unit = request.run(input(hash.now().lists))
+    def refill(kept: Vector[Lists.Row], shownBefore: Int): Unit =
+      allRows.set(kept)
+      val filtered = Lists.filtered(Lists.ordered(kind, kept), hash.now().lists)
+      visible.set(ListPage.first(filtered, ListPage.Size.keeping(shownBefore, size)))
+    def load(): Unit =
+      replacing.set(Lists.Refresh.Replace)
+      request.run(input(hash.now().lists, None))
+    def poll(): Unit =
+      replacing.set(Lists.Refresh.Merge)
+      request.run(input(hash.now().lists, None))
+    val query = TypedText[ListState.Query](
+      shown = state.map(_.query),
+      read = ListState.Query.read,
+      write = Research.written(_),
+      commit = typedQuery => hash.update(_.listing(_.searching(typedQuery))),
+      delay = None
+    )
+    val goal = TypedText[Goal.Slug](
+      shown = state.map(_.goal),
+      read = text => summon[DomValue[Goal.Slug]].read(text.trim).toOption.flatMap(Research.present(_)),
+      write = Research.written(_),
+      commit = typedGoal => hash.update(_.listing(_.serving(typedGoal))),
+      delay = Some(Delay.configured(settings.debounce.searchMs))
+    )
     sectionTag(
       Classes.of(Class.ResearchPane, Class.QueuePane),
       h2(Classes.of(Class.PanelTitle), kind.label),
@@ -130,40 +163,33 @@ final class Lists(
             " Show done"
           )
         ,
-        inputTag(
-          typ := "search",
-          Classes.of(Class.Field),
-          aria.label := "Filter list",
-          placeholder := "Filter list",
-          controlled(
-            value <-- state.map(_.query.fold("")(Research.written(_))),
-            onInput.mapToValue --> (text => hash.update(_.listing(_.searching(ListState.Query.read(text)))))
-          )
-        ),
-        inputTag(
-          Classes.of(Class.Field),
-          aria.label := "Filter by goal",
-          placeholder := "Goal slug",
-          controlled(
-            value <-- state.map(_.goal.fold("")(Research.written(_))),
-            onInput.mapToValue --> (text =>
-              hash.update(
-                _.listing(_.serving(summon[DomValue[Goal.Slug]].read(text).toOption.flatMap(Research.present(_))))
-              )
-            )
-          )
-        )
+        query.field(label = "Filter list", hint = "Filter list"),
+        goal.field(label = "Filter by goal", hint = "Goal slug")
       ),
       adding(() => load()),
       Research.status(request, (_: O) => ""),
       request.state --> {
-        case Loaded.Ready(answer) => allRows.set(rows(answer))
+        case Loaded.Ready(answer) =>
+          replacing.now() match
+            case Lists.Refresh.Replace =>
+              val fresh = rows(answer)
+              older.set(olderOf(answer))
+              allRows.set(fresh)
+              reset(fresh, hash.now().lists)
+            case Lists.Refresh.Merge =>
+              refill(Lists.merged(newer = rows(answer), shown = allRows.now()), visible.now().shown.size)
         case Loaded.Idle | Loaded.Loading(_) | Loaded.Failed(_) | Loaded.Garbled | Loaded.Unreachable(_) => ()
       },
-      allRows.signal --> (rows => reset(rows, hash.now().lists)),
+      earlier.state --> {
+        case Loaded.Ready(answer) =>
+          val fetched = rows(answer)
+          older.set(olderOf(answer))
+          refill(Lists.merged(newer = allRows.now(), shown = fetched), visible.now().shown.size + fetched.size)
+        case Loaded.Idle | Loaded.Loading(_) | Loaded.Failed(_) | Loaded.Garbled | Loaded.Unreachable(_) => ()
+      },
       state.map(shown => (shown.done, shown.goal, shown.target)).distinct --> (_ => load()),
       state.map(_.query).distinct.changes --> (_ => reset(allRows.now(), hash.now().lists)),
-      ticks --> (_ => load()),
+      ticks --> (_ => poll()),
       p(
         Classes.of(Class.Muted),
         child.text <-- visible.signal.map(page =>
@@ -179,7 +205,21 @@ final class Lists(
       ),
       child <-- visible.signal.map(page =>
         if page.remaining.isEmpty then emptyNode else Research.button("More", () => visible.update(_.more(size)))
-      )
+      ),
+      child <-- older.signal.combineWith(visible.signal.map(_.remaining.isEmpty)).map { (cursor, allShown) =>
+        cursor
+          .filter(_ => allShown)
+          .fold(emptyNode)(before =>
+            button(
+              typ := "button",
+              Classes.of(Class.Btn),
+              "Show older",
+              disabled <-- earlier.state.map(Sidebar.busy),
+              onClick --> (_ => earlier.run(input(hash.now().lists, Some(before))))
+            )
+          )
+      },
+      Research.status(earlier, (_: O) => "")
     )
 
   private def itemRow(kind: ListState.Kind, row: Lists.Row, refresh: () => Unit): HtmlElement =
@@ -269,7 +309,11 @@ final class Lists(
               )
             )
         ),
-        Research.button("Delete item", () => delete.run(item.id))
+        Confirmation(
+          action = "Delete item",
+          question = "Delete this item? It cannot be brought back here.",
+          act = () => delete.run(item.id)
+        ).element
       ),
       Research.status(patch, (_: QueueItem) => "Item saved."),
       Research.after(patch, (_: QueueItem) => refresh()),
@@ -355,7 +399,13 @@ object Lists:
   enum Group derives CanEqual:
     case First, Following
 
+  enum Refresh derives CanEqual:
+    case Replace, Merge
+
+  def merged(newer: Vector[Row], shown: Vector[Row]): Vector[Row] = (newer ++ shown).distinctBy(_.item.id)
+
   final case class Row(item: QueueItem, goals: Vector[QueueItem.GoalRef], check: Option[QueueItem.Check], group: Group)
+      derives CanEqual
 
   def name(kind: ListState.Kind): QueueImported.List = kind match
     case ListState.Kind.Tasks   => QueueImported.List("tasks")

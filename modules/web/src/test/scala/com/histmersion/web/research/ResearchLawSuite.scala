@@ -78,7 +78,7 @@ final class ResearchLawSuite extends FunSuite:
 
   test("unreadable list state is dropped, an item target clears a hiding query"):
     val hashed = summon[Hashed[ListState]]
-    assertEquals(hashed.state(Hashed.entries("item=bad&listGoal=&listQ=%20&tasksDone=no")), ListState.none)
+    assertEquals(hashed.state(Hashed.entries("listItem=bad&listGoal=&listQ=%20&tasksDone=no")), ListState.none)
     assertEquals(ListState.none.searching(ListState.Query.read("hidden")).pointing(QueueItem.Id(2)).query, None)
 
   test("paging appends without moving a row already shown and is independent of page size"):
@@ -141,6 +141,19 @@ final class ResearchLawSuite extends FunSuite:
           (row.item.id, row.group)
         )
       }
+    })
+
+  test("a polled or older page merges in: every item once, the newer copy kept, nothing already shown lost"):
+    val ids = Gen.listOf(Gen.choose(0, 30)).map(_.distinct.toVector)
+    holds(Prop.forAll(ids, ids) { (newerIds, shownIds) =>
+      val newer = newerIds.map(id => listed(id, topic = Some("2026-12-20")))
+      val shown = shownIds.map(id => listed(id, topic = None))
+      val merged = Lists.merged(newer = newer, shown = shown)
+      val mergedIds = merged.map(_.item.id)
+      mergedIds.distinct == mergedIds &&
+      mergedIds.toSet == (newer ++ shown).map(_.item.id).toSet &&
+      newer.forall(row => merged.find(_.item.id == row.item.id).contains(row)) &&
+      Lists.merged(newer = merged, shown = shown) == merged
     })
 
   test("list filtering keeps order and gives each remaining topic one heading"):
