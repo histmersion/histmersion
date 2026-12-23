@@ -47,7 +47,10 @@ final class ServerPolicySuite extends FunSuite:
     assertEquals(lent(SystemRole.LibraryHousework), Vector(Grant.ResearchRead, Grant.LibraryRead, Grant.LibraryWrite))
     assertEquals(lent(SystemRole.ResearchKinds), Vector(Grant.ResearchWrite, Grant.LibraryRead))
     assertEquals(lent(SystemRole.Autopilot), Vector(Grant.ResearchWrite))
-    assertEquals(lent(SystemRole.Housekeeping), Vector(Grant.InstanceRead, Grant.ResearchWrite, Grant.LibraryWrite))
+    assertEquals(
+      lent(SystemRole.Housekeeping),
+      Vector(Grant.InstanceRead, Grant.SettingsWrite, Grant.ResearchWrite, Grant.LibraryWrite, Grant.CatalogueWrite)
+    )
     val autopilot = Principal.System(SystemRole.Autopilot)
     assertEquals(policy.lend(Grant.ResearchWrite, autopilot)(write), Right(autopilot))
     assertEquals(
