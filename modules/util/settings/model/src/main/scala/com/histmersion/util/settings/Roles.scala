@@ -19,6 +19,10 @@ object Roles:
 
   def anonymousRole: Name = Name("anonymous")
 
+  def public: Set[Permission] = Set(Permission("instance.read"))
+
+  def admin: Permission = Permission("settings.admin")
+
   enum Holds derives CanEqual:
     case Every
     case Listed(permissions: Set[Permission])
@@ -30,6 +34,8 @@ object Roles:
   enum Problem extends KernelProblem derives CanEqual:
     case MissingRole(role: Name)
     case UnknownPermission(role: Name, permission: Permission)
+    case NotPublic(permission: Permission)
+    case AdminBeyondKey(role: Name)
 
     def outcome: Outcome = Outcome.Usage
 
@@ -44,8 +50,13 @@ object Roles:
         permission => Problem.UnknownPermission(role, permission)
       }
     }
+    val unpublic = written.getOrElse(anonymousRole, Vector.empty).filterNot(public.contains).map(Problem.NotPublic(_))
+    val beyond = written.toVector.sortBy(_._1).collect {
+      case (role, permissions) if role != trustedAs && role != anonymousRole && permissions.contains(admin) =>
+        Problem.AdminBeyondKey(role)
+    }
     NonEmptyVector
-      .from(missing ++ unknown)
+      .from(missing ++ unknown ++ unpublic ++ beyond)
       .toLeft(
         Roles(
           held = written.map((role: Name, permissions: Vector[Permission]) =>

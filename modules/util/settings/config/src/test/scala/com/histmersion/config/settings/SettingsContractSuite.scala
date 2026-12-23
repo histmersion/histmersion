@@ -52,6 +52,7 @@ final class SettingsContractSuite extends FunSuite:
     "histmersion.acquire.download.max-bytes",
     "histmersion.acquire.candidates.stored-authors",
     "histmersion.acquire.candidates.abstract-chars",
+    "histmersion.auth.session-hours",
     "histmersion.people.roles.owner",
     "histmersion.people.roles.reader",
     "histmersion.people.roles.anonymous",

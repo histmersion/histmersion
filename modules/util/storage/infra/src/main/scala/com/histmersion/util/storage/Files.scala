@@ -12,7 +12,7 @@ import io.github.iltotore.iron.constraint.any.Pure
 import java.nio.ByteBuffer
 import java.nio.channels.FileChannel
 import java.nio.file.{Files as Disk, LinkOption, Path, StandardCopyOption, StandardOpenOption}
-import java.nio.file.attribute.{BasicFileAttributes, FileTime, PosixFileAttributeView}
+import java.nio.file.attribute.{BasicFileAttributes, FileTime, PosixFileAttributeView, PosixFilePermissions}
 import java.security.MessageDigest
 import java.time.Instant
 import java.util.concurrent.atomic.{AtomicLong, AtomicReference}
@@ -33,6 +33,7 @@ sealed trait Files extends Io:
   def writeChunks(key: Key, chunks: Files.Chunks^): Either[Problems, Unit]
   def writeStreaming(key: Key, producer: Files.Producer^): Either[Problems, Unit]
   def write(key: Key, content: Content): Either[Problems, Unit]
+  def writePrivate(key: Key, content: Content): Either[Problems, Unit]
   def append(key: Key, content: Content): Either[Problems, Unit]
   def executable(key: Key): Boolean
   def plain(key: Key): Boolean
@@ -369,6 +370,21 @@ object Files:
         finally
           val _ = Disk.deleteIfExists(staged)
 
+    def writePrivate(key: Key, content: Content): Either[Problems, Unit] = guarded(key):
+      val path = at(key)
+      if key.isRoot || Disk.isDirectory(path) then refused(StorageProblem.NotAFile(location, key))
+      else
+        val parent = Disk.createDirectories(path.getParent)
+        val staged = Disk.createTempFile(parent, ".write-", ".tmp")
+        try
+          Option(Disk.getFileAttributeView(staged, classOf[PosixFileAttributeView], LinkOption.NOFOLLOW_LINKS))
+            .foreach(view => view.setPermissions(PosixFilePermissions.fromString("rw-------")))
+          val _ = Disk.write(staged, Array.from(content.toBytes))
+          val _ = Disk.move(staged, path, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+          Right(())
+        finally
+          val _ = Disk.deleteIfExists(staged)
+
     def append(key: Key, content: Content): Either[Problems, Unit] = guarded(key):
       val path = at(key)
       if key.isRoot || Disk.isDirectory(path) then refused(StorageProblem.NotAFile(location, key))
@@ -589,6 +605,8 @@ object Files:
         val _ = entries.updateAndGet(_.updated(at(key), entry))
         Right(())
 
+    def writePrivate(key: Key, content: Content): Either[Problems, Unit] = write(key, content)
+
     def append(key: Key, content: Content): Either[Problems, Unit] =
       if key.isRoot || isDirectory(key) then refused(StorageProblem.NotAFile(location, key))
       else
@@ -771,6 +789,8 @@ object Files:
     def writeStreaming(key: Key, producer: Producer^): Either[Problems, Unit] =
       refused(StorageProblem.ReadOnly(location, key))
     def write(key: Key, content: Content): Either[Problems, Unit] = refused(StorageProblem.ReadOnly(location, key))
+    def writePrivate(key: Key, content: Content): Either[Problems, Unit] =
+      refused(StorageProblem.ReadOnly(location, key))
     def append(key: Key, content: Content): Either[Problems, Unit] = refused(StorageProblem.ReadOnly(location, key))
     def executable(key: Key): Boolean = false
     def plain(key: Key): Boolean = entries.contains(key)

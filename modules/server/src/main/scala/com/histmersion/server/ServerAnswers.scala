@@ -47,6 +47,7 @@ import domain.catalogue.gazetteer.{GazetteerAnswers, GazetteerLoader, GazetteerS
 import domain.catalogue.maptiles.{MapTilesAnswers, MapTileService}
 import domain.catalogue.periods.HistoricalPeriod
 import domain.catalogue.places.Place
+import domain.kernel.principal.Principal
 import domain.kernel.problem.Problem
 import domain.kernel.time.Period
 import domain.library.LibraryControllers
@@ -204,6 +205,12 @@ final class ServerAnswers extends Answers:
     case image: IiifControllers.Problem       => MediaWording.iiifRequest(image)
     case Histogram.Refusal.UnknownGrouping(_) =>
       ServerAnswers.library(LibraryControllers.Problem.Malformed(Histogram.AxisWord.typeName))
+    case Grant.Problem.NotPermitted(Principal.Anonymous, _) =>
+      ServerAnswers.entry(
+        WireProblem.Group("access"),
+        WireProblem.Case("KeyRequired"),
+        WireProblem.Text("this is not public: send the API key, or open a session with it")
+      )
     case Grant.Problem.NotPermitted(_, _) =>
       ServerAnswers.entry(
         WireProblem.Group("grant"),
@@ -833,6 +840,8 @@ object ServerAnswers:
           WireProblem.Case("UndeclaredProxy"),
           WireProblem.Text("the request came through a proxy from a network no proxy-networks setting declares")
         )
+      case Access.Problem.MissingHost =>
+        entry(group, WireProblem.Case("MissingHost"), WireProblem.Text("the request names no host in a Host header"))
       case Access.Problem.UnknownHost =>
         entry(group, WireProblem.Case("UnknownHost"), WireProblem.Text("the Host header names no host of this server"))
       case Access.Problem.ForeignOrigin =>
@@ -842,7 +851,7 @@ object ServerAnswers:
           WireProblem.Text("a change from another site's page is refused")
         )
       case Access.Problem.KeyRequired =>
-        entry(group, WireProblem.Case("KeyRequired"), WireProblem.Text("requests from this network need the API key"))
+        entry(group, WireProblem.Case("KeyRequired"), WireProblem.Text("this request needs the API key"))
       case Access.Problem.WrongKey =>
         entry(group, WireProblem.Case("WrongKey"), WireProblem.Text("the API key is not this server's"))
       case Access.Problem.StaleSession =>

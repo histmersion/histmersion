@@ -24,7 +24,7 @@ import sttp.tapir.path
 sealed trait JobsOperations[I, O]
 
 object JobsOperations extends Catalogue[JobsOperations], Rendered[JobsOperations]:
-  case object Show extends JobsOperations[JobInfo.Id, JobInfo] with Requires[Permission.InstanceRead]
+  case object Show extends JobsOperations[JobInfo.Id, JobInfo] with Requires[Permission.SettingsRead]
   case object Pause extends JobsOperations[JobInfo.Id, JobInfo] with Requires[Permission.SettingsWrite]
   case object Resume extends JobsOperations[JobInfo.Id, JobInfo] with Requires[Permission.SettingsWrite]
   case object Cancel extends JobsOperations[JobInfo.Id, JobInfo] with Requires[Permission.SettingsWrite]

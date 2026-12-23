@@ -662,7 +662,7 @@ Regenerate it with `bash tools/gen-reference-docs.sh`; `--check` rejects stale p
 
 | operation | method | path | permission | description |
 | --- | --- | --- | --- | --- |
-| <code>about</code> | <code>GET</code> | <code>/api/about</code> | <code>instance.read</code> | the server's build, health, jobs, corpus counts, storage and configuration file, with what went wrong |
+| <code>about</code> | <code>GET</code> | <code>/api/about</code> | <code>settings.read</code> | the server's build, health, jobs, corpus counts, storage and configuration file, with what went wrong |
 | <code>archive&#95;import</code> | <code>POST</code> | <code>/api/acquire/archive/import</code> | <code>library.write</code> | import a public archive.org item; lending-only items are refused |
 | <code>archive&#95;info</code> | <code>GET</code> | <code>/api/acquire/archive/info</code> | <code>library.read</code> | archive.org metadata and downloadable formats |
 | <code>archive&#95;search</code> | <code>GET</code> | <code>/api/acquire/archive/search</code> | <code>library.read</code> | search archive.org's public texts and lending catalogue |
@@ -843,7 +843,7 @@ Regenerate it with `bash tools/gen-reference-docs.sh`; `--check` rejects stale p
 | <code>init</code> | <code>POST</code> | <code>/api/init</code> | <code>catalogue.write</code> | import the bundled gazetteer and period presets, optionally also fetching the network sources |
 | <code>bundle&#95;instance</code> | <code>GET</code> | <code>/api/instance</code> | <code>settings.read</code> | read the instance identity and label |
 | <code>bundle&#95;instance&#95;label</code> | <code>PUT</code> | <code>/api/instance</code> | <code>settings.write</code> | set or clear the instance label with a comparison |
-| <code>job</code> | <code>GET</code> | <code>/api/jobs/{id}</code> | <code>instance.read</code> | one background job: its kind, status, progress and problems |
+| <code>job</code> | <code>GET</code> | <code>/api/jobs/{id}</code> | <code>settings.read</code> | one background job: its kind, status, progress and problems |
 | <code>job&#95;cancel</code> | <code>POST</code> | <code>/api/jobs/{id}/cancel</code> | <code>settings.write</code> | cancel a stoppable background job |
 | <code>job&#95;pause</code> | <code>POST</code> | <code>/api/jobs/{id}/pause</code> | <code>settings.write</code> | request a cooperative pause of a stoppable background job |
 | <code>job&#95;resume</code> | <code>POST</code> | <code>/api/jobs/{id}/resume</code> | <code>settings.write</code> | resume a background job paused by this server |
@@ -911,7 +911,7 @@ Regenerate it with `bash tools/gen-reference-docs.sh`; `--check` rejects stale p
 | <code>place&#95;remove</code> | <code>POST</code> | <code>/api/places/{id}/remove</code> | <code>catalogue.write</code> | remove a place nothing refers to (refused while an event, attestation, child, hand-added name or a finding with no other place does); no re-seed brings it back |
 | <code>place&#95;rename</code> | <code>POST</code> | <code>/api/places/{id}/rename</code> | <code>catalogue.write</code> | give a place a new id; the old one stays an alias and every reference is rewritten |
 | <code>place&#95;tree</code> | <code>GET</code> | <code>/api/places/{id}/tree</code> | <code>catalogue.read</code> | one place and its descendants as an indented tree, up to depth levels |
-| <code>plugins</code> | <code>GET</code> | <code>/api/plugins</code> | <code>instance.read</code> | the plugins and the kinds they registered in this generation |
+| <code>plugins</code> | <code>GET</code> | <code>/api/plugins</code> | <code>settings.read</code> | the plugins and the kinds they registered in this generation |
 | <code>log&#95;problem</code> | <code>GET</code> | <code>/api/problems/{id}</code> | <code>settings.read</code> | every step of the trace a problem was raised in, oldest first |
 | <code>query</code> | <code>POST</code> | <code>/api/query</code> | <code>library.read</code> | the rows one read-only SQL statement answers |
 | <code>acquire&#95;list</code> | <code>GET</code> | <code>/api/queue/acquire</code> | <code>library.read</code> | the acquisition list, with its stored checks |

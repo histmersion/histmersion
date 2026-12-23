@@ -20,7 +20,9 @@ final class KeyGate(transport: Fetcher):
       h2(Classes.of(Class.PanelTitle), "API key"),
       p(
         Classes.of(Class.Status),
-        "From your network this server answers only with its API key (",
+        "Beyond its public pages this server answers only with its API key (the file ",
+        code("owner.key"),
+        " beside your settings file, or ",
         code("auth.api-key"),
         "). The key opens a session for this browser and is not kept."
       ),

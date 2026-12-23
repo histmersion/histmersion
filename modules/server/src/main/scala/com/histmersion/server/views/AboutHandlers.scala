@@ -11,5 +11,4 @@ final class AboutHandlers(controllers: AboutControllers^, authorizer: Authorizer
   def answer[I, O](operation: AboutOperations[I, O], input: I, principal: Principal): Either[Problems, O] =
     operation match
       case AboutOperations.Read =>
-        val data = authorizer.lend(Grant.SettingsRead, principal)(controllers.data())
-        authorizer.lend(Grant.InstanceRead, principal)(controllers.about(data))
+        authorizer.lend(Grant.SettingsRead, principal)(controllers.about(Right(controllers.data())))

@@ -491,7 +491,6 @@ import util.runtime.Response as StreamResponse
 import util.runtime.{Graph, Hot, Live, Plan, Scope, Serial}
 import util.settings.Setting
 import util.settings.{
-  Access,
   Restarter,
   Roles,
   SettingsControllers,
@@ -527,7 +526,7 @@ import scala.caps.SharedCapability
 
 final class Composition(
     val settings: SettingsSource,
-    val access: Access,
+    val authentication: ServerAuthentication,
     val roles: Roles,
     val systemRoles: SystemRoles,
     val info: Info,
@@ -536,7 +535,6 @@ final class Composition(
     val jobs: JobService,
     val ui: Ui,
     val webBuild: BuildId,
-    val sessions: SessionKey,
     val articles: ArticleService,
     val ledgers: LedgerService,
     val subjects: SubjectService,
@@ -888,7 +886,6 @@ final class Composition(
   )
   lazy val policy: ServerPolicy = DI.wire[ServerPolicy]
   lazy val authorizer: Authorizer = DI.wire[Authorizer]
-  lazy val authentication: ServerAuthentication = DI.wire[ServerAuthentication]
   lazy val answers: ServerAnswers = DI.wire[ServerAnswers]
   lazy val registry: Registry = Registry(authentication, authorizer, log.answers(answers))
   private lazy val requestAdmission: Admission = new Admission:

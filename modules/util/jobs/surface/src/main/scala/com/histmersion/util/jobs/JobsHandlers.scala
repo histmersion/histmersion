@@ -10,7 +10,7 @@ import operations.registry.Handlers
 final class JobsHandlers(controllers: JobsControllers^, authorizer: Authorizer) extends Handlers[JobsOperations]:
   def answer[I, O](operation: JobsOperations[I, O], input: I, principal: Principal): Either[Problems, O] =
     operation match
-      case JobsOperations.Show  => authorizer.lend(Grant.InstanceRead, principal)(controllers.show(input)).flatten
+      case JobsOperations.Show  => authorizer.lend(Grant.SettingsRead, principal)(controllers.show(input)).flatten
       case JobsOperations.Pause =>
         authorizer.lend(Grant.SettingsWrite, principal)(controllers.control(input, Job.Control.Action.Pause)).flatten
       case JobsOperations.Resume =>

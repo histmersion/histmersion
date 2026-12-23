@@ -15,85 +15,13 @@ import sttp.tapir.model.ServerRequest
 
 import java.util.Locale
 
-final class ServerAuthentication(access: Access, sessions: SessionKey) extends Authentication:
-  def principal(request: ServerRequest): Either[Problems, Principal] =
-    val change = ServerAuthentication.change(request)
-    val cookie = ServerAuthentication.cookie(request)
-    val held = cookie.flatMap(sessions.open)
-    val session = (cookie, held) match
-      case (None, _)              => Access.Session.Absent
-      case (Some(_), None)        => Access.Session.Stale
-      case (Some(found), Some(_)) =>
-        if ServerAuthentication.token(request).exists(sessions.proves(found, _)) then Access.Session.Proven
-        else Access.Session.Unproven
-    admitted(request, change, session).map {
-      case Access.Admission.Sessioned => held.getOrElse(Principal.Local)
-      case Access.Admission.Trusted   => Principal.Local
-      case Access.Admission.Keyed     => Principal.Local
-    }
-
-  def reached(request: ServerRequest): Either[Problems, Unit] =
-    ServerAuthentication
-      .remote(request)
-      .toRight(Access.Problem.RefusedNetwork)
-      .flatMap(address =>
-        access.reached(asked(request, address, ServerAuthentication.change(request), Access.Session.Absent))
-      )
-      .left
-      .map(NonEmptyVector.one)
-
-  def opening(request: ServerRequest): ServerAuthentication.Opening =
-    ServerAuthentication.cookie(request).flatMap(sessions.resumed) match
-      case Some(held) if admitted(request, Access.Change.Reads, Access.Session.Unproven).isRight =>
-        ServerAuthentication.Opening.Resumed(held.token)
-      case _ =>
-        admitted(request, Access.Change.Reads, Access.Session.Absent) match
-          case Right(_) =>
-            ServerAuthentication.Opening.Issued(ServerAuthentication.Opened(sessions.issue(), secure(request)))
-          case Left(_) => ServerAuthentication.Opening.Closed
-
-  def keyed(request: ServerRequest): Either[Problems, ServerAuthentication.Opened] =
-    admitted(request, Access.Change.Writes, Access.Session.Absent).flatMap {
-      case Access.Admission.Keyed => Right(ServerAuthentication.Opened(sessions.issue(), secure(request)))
-      case Access.Admission.Trusted | Access.Admission.Sessioned =>
-        Left(NonEmptyVector.one(Access.Problem.KeyRequired))
-    }
-
-  private def admitted(
-      request: ServerRequest,
-      change: Access.Change,
-      session: Access.Session
-  ): Either[Problems, Access.Admission] =
-    ServerAuthentication
-      .remote(request)
-      .toRight(NonEmptyVector.one(Access.Problem.RefusedNetwork))
-      .flatMap(address => access.admit(asked(request, address, change, session)).left.map(NonEmptyVector.one))
-
-  private def asked(
-      request: ServerRequest,
-      address: Access.Address,
-      change: Access.Change,
-      session: Access.Session
-  ): Access.Request =
-    Access.Request(
-      address,
-      forwarding = ServerAuthentication.forwarding(request),
-      host = request.header(HeaderNames.Host).flatMap(ServerAuthentication.written),
-      origin = request.header(HeaderNames.Origin).flatMap(ServerAuthentication.written),
-      bearer = request
-        .header(HeaderNames.Authorization)
-        .filter(_.startsWith("Bearer "))
-        .flatMap(header => ServerAuthentication.written(header.stripPrefix("Bearer ").trim)),
-      change = change,
-      session = session
-    )
-
-  private def secure(request: ServerRequest): Boolean =
-    request.uri.scheme.exists(_.equalsIgnoreCase("https")) ||
-      ServerAuthentication.remote(request).exists(access.proxied(_) == Forwarding.Proxied.ByProxy) &&
-      ServerAuthentication.forwardedHttps(request)
+trait ServerAuthentication extends Authentication:
+  def opening(request: ServerRequest): ServerAuthentication.Opening
+  def keyed(request: ServerRequest): Either[Problems, ServerAuthentication.Opened]
 
 object ServerAuthentication:
+  def apply(access: Access, sessions: SessionKey): ServerAuthentication = Keyed(access, sessions)
+
   enum Opening:
     case Issued(opened: Opened)
     case Resumed(token: SessionToken)
@@ -101,8 +29,81 @@ object ServerAuthentication:
 
   final case class Opened(issued: SessionKey.Issued, secure: Boolean):
     def setCookie: String =
-      val attributes = Vector("Path=/", "HttpOnly", "SameSite=Strict") ++ Option.when(secure)("Secure")
+      val attributes =
+        Vector("Path=/", s"Max-Age=${issued.lifetime.seconds.toString}", "HttpOnly", "SameSite=Strict") ++
+          Option.when(secure)("Secure")
       (s"${SessionKey.cookieName}=${SessionKey.Cookie.text(issued.cookie)}" +: attributes).mkString("; ")
+
+  final private class Keyed(access: Access, sessions: SessionKey) extends ServerAuthentication:
+    def principal(request: ServerRequest): Either[Problems, Principal] =
+      val cookie = ServerAuthentication.cookie(request)
+      val held = cookie.flatMap(sessions.open)
+      val session = (cookie, held) match
+        case (None, _)              => Access.Session.Absent
+        case (Some(_), None)        => Access.Session.Stale
+        case (Some(found), Some(_)) =>
+          if token(request).exists(sessions.proves(found, _)) then Access.Session.Proven
+          else Access.Session.Unproven
+      admitted(request, change(request), session).map {
+        case Access.Admission.Sessioned => held.getOrElse(Principal.Anonymous)
+        case Access.Admission.Anonymous => Principal.Anonymous
+        case Access.Admission.Keyed     => Principal.Local
+      }
+
+    def reached(request: ServerRequest): Either[Problems, Unit] =
+      remote(request)
+        .toRight(Access.Problem.RefusedNetwork)
+        .flatMap(address => access.reached(asked(request, address, change(request), Access.Session.Absent)))
+        .left
+        .map(NonEmptyVector.one)
+
+    def opening(request: ServerRequest): Opening =
+      ServerAuthentication.cookie(request).flatMap(sessions.resumed) match
+        case Some(held) if admitted(request, Access.Change.Reads, Access.Session.Unproven).isRight =>
+          Opening.Resumed(held.token)
+        case _ =>
+          admitted(request, Access.Change.Reads, Access.Session.Absent) match
+            case Right(Access.Admission.Keyed) => Opening.Issued(Opened(sessions.issue(), secure(request)))
+            case Right(Access.Admission.Anonymous | Access.Admission.Sessioned) | Left(_) => Opening.Closed
+
+    def keyed(request: ServerRequest): Either[Problems, Opened] =
+      admitted(request, Access.Change.Writes, Access.Session.Absent).flatMap {
+        case Access.Admission.Keyed                                  => Right(Opened(sessions.issue(), secure(request)))
+        case Access.Admission.Anonymous | Access.Admission.Sessioned =>
+          Left(NonEmptyVector.one(Access.Problem.KeyRequired))
+      }
+
+    private def admitted(
+        request: ServerRequest,
+        change: Access.Change,
+        session: Access.Session
+    ): Either[Problems, Access.Admission] =
+      remote(request)
+        .toRight(NonEmptyVector.one(Access.Problem.RefusedNetwork))
+        .flatMap(address => access.admit(asked(request, address, change, session)).left.map(NonEmptyVector.one))
+
+    private def asked(
+        request: ServerRequest,
+        address: Access.Address,
+        change: Access.Change,
+        session: Access.Session
+    ): Access.Request =
+      Access.Request(
+        address,
+        forwarding = forwarding(request),
+        host = request.header(HeaderNames.Host).flatMap(written),
+        origin = request.header(HeaderNames.Origin).flatMap(written),
+        bearer = request
+          .header(HeaderNames.Authorization)
+          .filter(_.startsWith("Bearer "))
+          .flatMap(header => written(header.stripPrefix("Bearer ").trim)),
+        change = change,
+        session = session
+      )
+
+    private def secure(request: ServerRequest): Boolean =
+      request.uri.scheme.exists(_.equalsIgnoreCase("https")) ||
+        remote(request).exists(access.proxied(_) == Forwarding.Proxied.ByProxy) && forwardedHttps(request)
 
   private def change(request: ServerRequest): Access.Change =
     if request.method.is(Method.GET) || request.method.is(Method.HEAD) then Access.Change.Reads

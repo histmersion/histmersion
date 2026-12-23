@@ -55,8 +55,8 @@ final class ItemPage(held: Entitlements, transport: Fetcher, ticks: UiConfig => 
     )
   }
 
-  def job(id: JobInfo.Id): HtmlElement = held.allowed[Permission.InstanceRead].fold(Sidebar.refused) { allowed =>
-    given Allowed[Permission.InstanceRead] = allowed
+  def job(id: JobInfo.Id): HtmlElement = held.allowed[Permission.SettingsRead].fold(Sidebar.refused) { allowed =>
+    given Allowed[Permission.SettingsRead] = allowed
     val request = Request.of(JobsOperations, JobsOperations.Show, transport)
     val config = Request.bootstrap(InstanceOperations, InstanceOperations.Config, transport)
     div(
