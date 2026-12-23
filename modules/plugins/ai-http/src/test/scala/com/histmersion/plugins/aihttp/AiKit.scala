@@ -43,8 +43,6 @@ final class AiKit(loader: ClassLoader):
     )
   )
 
-  def text(name: String): String = resource(s"aihttp/$name")
-
   def resource(path: String): String =
     val source = Source.fromResource(path, loader)
     try source.mkString
