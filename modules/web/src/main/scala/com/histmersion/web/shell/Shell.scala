@@ -59,7 +59,7 @@ final class Shell(
 
   private val gate: KeyGate = KeyGate(transport)
 
-  private val desk: Desk = Desk(hash, windowContent)
+  private val desk: Desk = Desk(hash, key => gated(windowContent(key)))
 
   private val exploreMap: ExplorePage = ExplorePage(hash, transport, motion, desk.open, chrome)
   private val explore: Explore = Explore(hash, desk.open, transport, exploreMap, chrome, width, router.go)
@@ -79,9 +79,16 @@ final class Shell(
   )
 
   private val entitlements: Signal[Entitlements] =
-    sessionSeen.signal.map(_.shown.fold(Entitlements.none)(Shell.entitlements))
+    sessionSeen.signal.map(_.shown.fold(Entitlements.none)(Shell.entitlements)).distinct
 
   private val locked: Signal[Boolean] = sessionSeen.signal.map(Shell.locked).distinct
+
+  private val opened: Signal[Shell.Gate] = sessionSeen.signal.map(Shell.gate).distinct
+
+  private val exploreVisited: Var[Boolean] = Var(false)
+
+  private val exploreShown: Signal[Boolean] =
+    router.current.combineWith(locked).map((route, held) => !held && route == Route.Explore).distinct
 
   def element: HtmlElement =
     div(
@@ -95,8 +102,10 @@ final class Shell(
       navigation,
       mainTag(
         Classes.of(Class.ShellMain),
+        exploreShown --> (shown => if shown then exploreVisited.set(true)),
+        child <-- exploreVisited.signal.distinct.map(visited => if visited then exploreKept else emptyNode),
         child <-- router.current.combineWith(locked).map { (route, locked) =>
-          if locked then gate.element else page(route)
+          if locked then gate.element else if route == Route.Explore then emptyNode else gated(page(route))
         }
       ),
       desk.taskBar,
@@ -123,8 +132,28 @@ final class Shell(
       Classes.when(reach.state.map(_ == Reachability.Unreachable), Class.IsOn),
       role := "alert",
       span(Shell.unreachableNotice),
-      button(Classes.of(Class.Btn), typ := "button", "Try again", onClick --> (_ => version.run(())))
+      button(
+        Classes.of(Class.Btn),
+        typ := "button",
+        "Try again",
+        onClick --> { _ =>
+          version.run(())
+          if sessionSeen.now().shown.isEmpty then session.run(())
+        }
+      )
     )
+
+  private def exploreKept: HtmlElement =
+    div(
+      Classes.of(Class.Explore),
+      Classes.when(exploreShown.map(!_), Class.IsAway),
+      child <-- opened.map(shown =>
+        Shell.closed(shown).getOrElse(div(Classes.of(Class.Explore), child <-- entitlements.map(explore.element)))
+      )
+    )
+
+  private def gated(content: => HtmlElement): HtmlElement =
+    div(child <-- opened.map(shown => Shell.closed(shown).getOrElse(content)))
 
   private def bar: HtmlElement =
     headerTag(
@@ -170,7 +199,7 @@ final class Shell(
 
   private def page(route: Route): HtmlElement = route match
     case Route.Settings(SettingsSection.About) => div(aboutFacts, child <-- entitlements.map(settings.about))
-    case Route.Explore           => div(Classes.of(Class.Explore), child <-- entitlements.map(explore.element))
+    case Route.Explore                         => div()
     case Route.Library(section)  => div(child <-- entitlements.map(held => library.element(section, held)))
     case Route.Settings(section) => div(child <-- entitlements.map(settings.element(section, _)))
     case Route.Setup             => div(child <-- entitlements.map(settings.setup))
@@ -242,6 +271,32 @@ object Shell:
 
   def entitlements(session: Session): Entitlements =
     Entitlements.of(session.permissions.map(name => Permission.Name.lift.rewrapped(name)))
+
+  enum Gate derives CanEqual:
+    case Waiting
+    case Open
+    case Unreachable
+    case Garbled
+    case Refused(text: String)
+
+  def gate(loaded: Loaded[Session]): Gate = loaded match
+    case Loaded.Ready(_)                               => Gate.Open
+    case Loaded.Loading(Some(_))                       => Gate.Open
+    case Loaded.Unreachable(Some(_))                   => Gate.Open
+    case Loaded.Idle | Loaded.Loading(None)            => Gate.Waiting
+    case Loaded.Unreachable(None)                      => Gate.Unreachable
+    case Loaded.Garbled                                => Gate.Garbled
+    case Loaded.Failed(error) if KeyGate.needed(error) => Gate.Waiting
+    case Loaded.Failed(error)                          => Gate.Refused(problem(error))
+
+  def closed(gate: Gate): Option[HtmlElement] = gate match
+    case Gate.Open        => None
+    case Gate.Waiting     => Some(p(Classes.of(Class.Status, Class.StatusWaiting), "Asking the server…"))
+    case Gate.Unreachable =>
+      Some(p(Classes.of(Class.Status, Class.StatusFailed), "The server does not answer."))
+    case Gate.Garbled =>
+      Some(p(Classes.of(Class.Status, Class.StatusFailed), "The server's answer could not be read."))
+    case Gate.Refused(text) => Some(p(Classes.of(Class.Status, Class.StatusFailed), text))
 
   def locked(loaded: Loaded[Session]): Boolean = loaded match
     case Loaded.Failed(error) => KeyGate.needed(error)

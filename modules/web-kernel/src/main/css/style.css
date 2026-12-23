@@ -2395,6 +2395,10 @@ a.chip:hover {
   display: none;
 }
 
+.is-away {
+  display: none;
+}
+
 .confirm {
   display: inline-flex;
   flex-wrap: wrap;
