@@ -3,8 +3,11 @@ package server
 
 import api.automation.goals.{Goal as WireGoal, GoalOperations}
 import api.automation.managers.{ManagerInfo, ManagerOperations}
+import domain.automation.subjects.Goal
+import domain.automation.workflows.ObjectiveProgress
 import domain.kernel.principal.Principal
 import domain.kernel.problem.{Outcome, Problems}
+import domain.library.workflows.SourceObjectives
 import util.settings.Access
 
 import hearth.kindlings.optics.syntax.*
@@ -119,4 +122,20 @@ final class ManagerOperationsSuite extends FunSuite:
     assertEquals(
       outcomes(served.managerHandlers.answer(ManagerOperations.CreateArea, unseeded, Principal.Local)),
       Vector(Outcome.Conflict)
+    )
+    val _ = served.goalHandlers.answer(
+      GoalOperations.LinkGoal,
+      (
+        WireGoal.Slug("zq-area"),
+        WireGoal.LinkAdd(WireGoal.Link.Kind.Source, WireGoal.Link.Ref("walls2020"), None, None, None)
+      ),
+      Principal.Local
+    )
+    val area = Goal.Slug("zq-area")
+    val other = Goal.Slug("zq-none")
+    assertEquals(
+      ObjectiveProgress
+        .gathered(Vector(SourceObjectives(served.goals)), Set(area, other))
+        .map(found => found.view.mapValues(_.sources).toMap),
+      Right(Map(area -> ObjectiveProgress.Count(1), other -> ObjectiveProgress.Count(0)))
     )

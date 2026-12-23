@@ -8,6 +8,8 @@ import domain.kernel.problem.Problems
 import domain.research.articles.Slug
 import domain.research.articles.review.{Ledger, LedgerService, Review}
 
+import hearth.kindlings.optics.syntax.*
+
 final class ArticleObjectives(goals: GoalService, ledgers: LedgerService, automation: SubjectService)
     extends ObjectiveProgress:
   def objective: ObjectiveProgress.Objective = ObjectiveProgress.Objective("articles")
@@ -25,7 +27,25 @@ final class ArticleObjectives(goals: GoalService, ledgers: LedgerService, automa
       )
     yield ArticleObjectives.passed(reviewed, items).map(Subject.lift.carried(_))
 
+  def facts(asked: Set[Goal.Slug]): Either[Problems, Map[Goal.Slug, ObjectiveProgress.Facts]] =
+    for
+      links <- linked
+      passed <- finished(links.view.filterKeys(asked.contains).values.flatten.toSet)
+    yield ArticleObjectives.counted(links.view.filterKeys(asked.contains).toMap, passed)
+
 object ArticleObjectives:
+  def counted(
+      articles: Map[Goal.Slug, Vector[Subject]],
+      passed: Set[Subject]
+  ): Map[Goal.Slug, ObjectiveProgress.Facts] =
+    articles.transform((_, subjects) =>
+      ObjectiveProgress.Facts.none
+        .modify(_.articles)
+        .setTo(ObjectiveProgress.Count.size(subjects))
+        .modify(_.unreviewed)
+        .setTo(ObjectiveProgress.Count.size(subjects.filterNot(passed.contains)))
+    )
+
   def kinds: Vector[Item.Kind] = Vector(Review.kind, Item.Kind("infer-filter"), Item.Kind("article-extend"))
 
   def articles(goals: Vector[StoredGoal]): Map[Goal.Slug, Vector[Subject]] =

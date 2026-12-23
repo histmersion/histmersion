@@ -303,6 +303,7 @@ import domain.library.workflows.{
   CurrencyServices,
   CurrencyUpstream,
   EnrichSource,
+  SourceObjectives,
   WorkflowStorage
 }
 import domain.media.assets.{
@@ -399,7 +400,15 @@ import domain.research.articles.review.{LedgerService, ReviewService}
 import domain.research.articles.stored.Yaml
 import domain.research.data.ResearchFigures
 import domain.research.data.{NoteMirror, ResearchData}
-import domain.research.workflows.{ArticleObjectives, CompileArticle, InferFilter, ProposeArticles, ReviewArticle}
+import domain.research.stored.CompileSpecs
+import domain.research.workflows.{
+  ArticleObjectives,
+  CompileArticle,
+  InferFilter,
+  PlannedCompiles,
+  ProposeArticles,
+  ReviewArticle
+}
 import kernel.Newtype
 import kernel.boundary.markdown.MarkdownHtml
 import kernel.boundary.text.Show.shown
@@ -2010,7 +2019,10 @@ final class Composition(
           choice.selection,
           promptSource,
           clock
-        ).proposeArticles(goals, ProposeArticles.Planned.none)
+        ).proposeArticles(
+          goals,
+          managerStore.fold(ProposeArticles.Planned.none)(store => PlannedCompiles(store, CompileSpecs))
+        )
       )
     case _ => None
 
@@ -2030,7 +2042,7 @@ final class Composition(
     programs = currencyWorkflow.toVector ++ goalWorkflow.toVector ++ enrichWorkflow.toVector ++
       acquisitionWorkflow.toVector ++ inferFilterWorkflow.toVector ++ reviewArticleWorkflow.toVector ++
       compileArticleWorkflow.toVector ++ proposeArticlesWorkflow.toVector ++ hintWorkflow.toVector,
-    objectives = Vector(ArticleObjectives(goals, ledgers, subjects))
+    objectives = Vector(ArticleObjectives(goals, ledgers, subjects), SourceObjectives(goals))
   )
   lazy val agentTrees: TreeGenerator =
     BundledTrees(agentGeneration, agentHomes, agentRegistry.offered, clock, promptSource)

@@ -29,6 +29,7 @@ final class WorkflowsSuite extends FunSuite:
   final private class Objective(val objective: ObjectiveProgress.Objective) extends ObjectiveProgress:
     def linked: Either[Problems, Map[Goal.Slug, Vector[Subject]]] = Right(Map.empty)
     def finished(subjects: Set[Subject]): Either[Problems, Set[Subject]] = Right(Set.empty)
+    def facts(goals: Set[Goal.Slug]): Either[Problems, Map[Goal.Slug, ObjectiveProgress.Facts]] = Right(Map.empty)
   final private class Effect(val subject: ApprovalEffect.Subject) extends ApprovalEffect
 
   private val review = Declared(
