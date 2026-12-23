@@ -624,7 +624,7 @@ abstract class SourceServiceContract extends FunSuite:
       assertEquals(second.map(_.map(_.uid)), first.map(_.take(1).map(_.uid)))
     }
 
-  test("a patch removes findings by id, adds at the smallest free number, or replaces them all"):
+  test("a patch removes findings by id, adds above every stored and named number, or replaces them all"):
     withService(library) { sources =>
       val citekey = Citekey("zqauthor2019_roads")
       val _ = sources.put(citekey, written, manual)(using writer)
@@ -645,10 +645,22 @@ abstract class SourceServiceContract extends FunSuite:
         sources.findings(citekey).map(_.map(finding => finding.id -> finding.claim)),
         Right(
           Vector(
-            Finding.Id("zqauthor2019_roads#0") -> Finding.Claim("Tin went by road."),
-            Finding.Id("zqauthor2019_roads#1") -> Finding.Claim("And then by sea.")
+            Finding.Id("zqauthor2019_roads#1") -> Finding.Claim("And then by sea."),
+            Finding.Id("zqauthor2019_roads#2") -> Finding.Claim("Tin went by road.")
           )
         )
+      )
+      val highest = unchanged
+        .modify(_.findings)
+        .setTo(
+          Some(
+            Patch.Findings(add = claims.take(1), remove = Vector(Finding.Id("zqauthor2019_roads#2")), replace = None)
+          )
+        )
+      val _ = sources.patch(citekey, highest, manual)(using writer)
+      assertEquals(
+        sources.findings(citekey).map(_.map(_.id)),
+        Right(Vector(Finding.Id("zqauthor2019_roads#1"), Finding.Id("zqauthor2019_roads#3")))
       )
       val replaced = unchanged
         .modify(_.findings)

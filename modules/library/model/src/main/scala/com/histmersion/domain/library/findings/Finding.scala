@@ -318,14 +318,12 @@ object Finding:
       inputs.zipWithIndex.map((input, ordinal) => Numbered(Id.at(citekey, ordinal), input))
 
     def added(citekey: Citekey, taken: Set[Id], inputs: Vector[Input]): Vector[Numbered] =
-      @tailrec def free(ordinal: Int): Int =
-        if taken.contains(Id.at(citekey, ordinal)) then free(ordinal + 1) else ordinal
-      @tailrec def loop(rest: List[Input], from: Int, done: Vector[Numbered]): Vector[Numbered] = rest match
-        case input :: more =>
-          val ordinal = free(from)
-          loop(more, ordinal + 1, done :+ Numbered(Id.at(citekey, ordinal), input))
-        case Nil => done
-      loop(inputs.toList, 0, Vector.empty)
+      val first = taken.toVector
+        .filter(id => Id.source(id).contains(citekey))
+        .flatMap(Id.ordinal)
+        .maxOption
+        .fold(0)(_ + 1)
+      inputs.zipWithIndex.map((input, offset) => Numbered(Id.at(citekey, first + offset), input))
 
   final case class Replaced(kept: Vector[Finding], written: Vector[Numbered]):
     def unstored(stored: Vector[Finding]): Vector[Numbered] =

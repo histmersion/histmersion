@@ -55,13 +55,22 @@ final class NumberedSuite extends FunSuite:
       Finding.Replaced.all(citekey, inputs)
     )
 
-  test("an added input takes the smallest number no finding holds"):
-    val taken = Set(Finding.Id("zqauthor2019_roads#0"), Finding.Id("zqauthor2019_roads#2"))
+  test("added inputs are numbered above every number taken under the source, never in a gap"):
+    val taken = Set(
+      Finding.Id("zqauthor2019_roads#0"),
+      Finding.Id("zqauthor2019_roads#2"),
+      Finding.Id("zqauthor2019_roads#10"),
+      Finding.Id("zqother2020_walls#40")
+    )
     assertEquals(
       Finding.Numbered.added(citekey, taken, Vector(input(Finding.Claim("a")), input(Finding.Claim("b")))).map(_.id),
-      Vector(Finding.Id("zqauthor2019_roads#1"), Finding.Id("zqauthor2019_roads#3"))
+      Vector(Finding.Id("zqauthor2019_roads#11"), Finding.Id("zqauthor2019_roads#12"))
     )
     assertEquals(Finding.Numbered.added(citekey, taken, Vector.empty), Vector.empty)
+    assertEquals(
+      Finding.Numbered.added(citekey, Set.empty, Vector(input(Finding.Claim("a")))).map(_.id),
+      Vector(Finding.Id("zqauthor2019_roads#0"))
+    )
 
   test("a replacement writes every input anew and keeps nothing"):
     val replaced = Finding.Replaced.all(citekey, Vector(input(Finding.Claim("a"))))
