@@ -35,11 +35,11 @@ final class PluginsConfig private (root: Config, environment: Map[String, String
     val id = ConfigWriter[Plugin.Info.Id].to(plugin.id).unwrapped.toString
     val unreadable = NonEmptyVector.one(PluginSet.Problem.UnreadableDefaults(plugin.id))
     try
-      val defaults = PluginsConfig.resolved(defaults = PluginsConfig.defaults(loader, id), variables = variables)
-      val path = ConfigUtil.joinPath("histmersion", "plugins", id)
-      val user = if root.hasPath(path) then root.getConfig(path) else ConfigFactory.empty
-      val host = FirstPartySettings.of(plugin.id).fold(ConfigFactory.empty)(_.fallback(root))
-      Right(
+      PluginsConfig.defaults(loader, id).toRight(unreadable).map { written =>
+        val defaults = PluginsConfig.resolved(defaults = written, variables = variables)
+        val path = ConfigUtil.joinPath("histmersion", "plugins", id)
+        val user = if root.hasPath(path) then root.getConfig(path) else ConfigFactory.empty
+        val host = FirstPartySettings.of(plugin.id).fold(ConfigFactory.empty)(_.fallback(root))
         PluginBlock(
           plugin.id,
           user.withFallback(host).withFallback(defaults),
@@ -47,16 +47,16 @@ final class PluginsConfig private (root: Config, environment: Map[String, String
           environment,
           passed
         )
-      )
+      }
     catch case _: ConfigException => Left(unreadable)
 
   def grants(plugin: Plugin.Info, loader: ClassLoader): Either[Problems, Grants] =
     val id = ConfigWriter[Plugin.Info.Id].to(plugin.id).unwrapped.toString
     val unreadable = NonEmptyVector.one(PluginSet.Problem.UnreadableGrants(plugin.id))
     try
-      val declared = PluginsConfig.manifest(loader, id)
       val read =
         for
+          declared <- PluginsConfig.manifest(loader, id)
           hosts <- PluginsConfig.listed[Url.Host](declared, "hosts")
           roots <- PluginsConfig.listed[Files.Root](declared, "roots")
           tools <- PluginsConfig.listed[Processes.Tool](declared, "tools")
@@ -103,17 +103,19 @@ object PluginsConfig:
   private def listed[A](declared: Config, key: String)(using reader: ConfigReader[Vector[A]]): Option[Vector[A]] =
     if !declared.hasPath(key) then Some(Vector.empty) else reader.from(declared.getValue(key)).toOption
 
-  private def defaults(loader: ClassLoader, id: String): Config =
+  private def defaults(loader: ClassLoader, id: String): Option[Config] =
     resource(loader, s"META-INF/histmersion/plugins/$id.conf")
 
-  private def manifest(loader: ClassLoader, id: String): Config =
+  private def manifest(loader: ClassLoader, id: String): Option[Config] =
     resource(loader, s"META-INF/histmersion/grants/$id.conf")
 
-  private def resource(loader: ClassLoader, path: String): Config =
-    Option(loader.getResourceAsStream(path)).fold(ConfigFactory.empty) { stream =>
-      try ConfigFactory.parseString(String(stream.readAllBytes(), "UTF-8"))
-      finally stream.close()
-    }
+  private def resource(loader: ClassLoader, path: String): Option[Config] =
+    if loader.getResources(path).asScala.size > 1 then None
+    else
+      Some(Option(loader.getResourceAsStream(path)).fold(ConfigFactory.empty) { stream =>
+        try ConfigFactory.parseString(String(stream.readAllBytes(), "UTF-8"))
+        finally stream.close()
+      })
 
   private def unknown(user: Config, defaults: Config): Vector[String] =
     val keys: Vector[String] = user.entrySet.asScala.toVector.map(entry => String.valueOf(entry.getKey))

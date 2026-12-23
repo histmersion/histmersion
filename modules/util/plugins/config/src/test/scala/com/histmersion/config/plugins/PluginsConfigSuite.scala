@@ -10,6 +10,11 @@ import util.runtime.Plan
 import munit.FunSuite
 import org.ekrich.config.ConfigFactory
 
+import java.net.URL
+import java.util.{Collections, Enumeration as JavaEnumeration}
+
+import scala.jdk.CollectionConverters.*
+
 final class PluginsConfigSuite extends FunSuite:
   private val loader: ClassLoader = getClass.getClassLoader
   private val probe = Plugin.Info(Plugin.Info.Id("zq-probe"), Plugin.Info.Version("1.0.0"), Plugin.Spi.current)
@@ -196,6 +201,21 @@ final class PluginsConfigSuite extends FunSuite:
       Lineup.of(Vector(core), order, Plugin.Spi.current),
       Lineup(Vector(core), Vector(PluginSet.Problem.NotInstalled(formerIndex)))
     )
+
+  test("a grants or defaults file another jar on the class path also carries is refused, never picked first"):
+    val shadowed = new ClassLoader(loader):
+      override def getResources(name: String): JavaEnumeration[URL] =
+        val found = loader.getResources(name).asScala.toVector
+        Collections.enumeration((found ++ found).asJava)
+    assertEquals(
+      configured("").grants(probe, shadowed),
+      Left(NonEmptyVector.one(PluginSet.Problem.UnreadableGrants(Plugin.Info.Id("zq-probe"))))
+    )
+    assertEquals(
+      configured("").block(probe, shadowed).left.map(_.toVector),
+      Left(Vector(PluginSet.Problem.UnreadableDefaults(Plugin.Info.Id("zq-probe"))))
+    )
+    assert(configured("").grants(probe, loader).isRight)
 
   test("the grants are the jar's manifest, never the user's settings; a manifest of another shape is a problem"):
     assertEquals(
