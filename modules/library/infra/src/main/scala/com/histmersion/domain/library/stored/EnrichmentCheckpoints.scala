@@ -78,43 +78,35 @@ private[library] object EnrichmentCheckpoints:
     )
 
     def classified: RunSteps.Codec[EnrichmentCheck.Checked[EnrichmentCheck.Classified]] =
-      codec[Classified, EnrichmentCheck.Checked[EnrichmentCheck.Classified]](
+      checked[Classified, EnrichmentCheck.Classified](
         row =>
           for
             status <- SourceRow.status(row.status).toRight(unreadable)
             span <- optional(row.period)(_.model)
-          yield EnrichmentCheck.Checked(
-            row
-              .into[EnrichmentCheck.Classified]
-              .withFieldConst(_.status, status)
-              .withFieldConst(_.period, span)
-              .transform,
-            row.warnings.getOrElse(Vector.empty)
-          ),
-        checked =>
-          checked.value
+          yield row
+            .into[EnrichmentCheck.Classified]
+            .withFieldConst(_.status, status)
+            .withFieldConst(_.period, span)
+            .transform,
+        value =>
+          value
             .into[Classified]
             .withFieldComputed(_.status, value => SourceRow.word(value.status))
             .withFieldComputed(_.period, _.period.map(Span.of))
-            .withFieldConst(_.warnings, Option.when(checked.warnings.nonEmpty)(checked.warnings))
             .transform
       )
 
     def verified: RunSteps.Codec[EnrichmentCheck.Checked[EnrichmentCheck.VerifiedFindings]] =
-      codec[VerifiedFindings, EnrichmentCheck.Checked[EnrichmentCheck.VerifiedFindings]](
+      checked[VerifiedFindings, EnrichmentCheck.VerifiedFindings](
         row =>
           sequence(row.findings)(_.model).map(findings =>
-            EnrichmentCheck.Checked(
-              EnrichmentCheck.VerifiedFindings(findings, proposed = row.proposed, quoteFailed = row.quoteFailed),
-              row.warnings.getOrElse(Vector.empty)
-            )
+            EnrichmentCheck.VerifiedFindings(findings, proposed = row.proposed, quoteFailed = row.quoteFailed)
           ),
-        checked =>
+        value =>
           VerifiedFindings(
-            checked.value.findings.map(Verified.of),
-            proposed = checked.value.proposed,
-            quoteFailed = checked.value.quoteFailed,
-            Option.when(checked.warnings.nonEmpty)(checked.warnings)
+            value.findings.map(Verified.of),
+            proposed = value.proposed,
+            quoteFailed = value.quoteFailed
           )
       )
 
@@ -231,8 +223,7 @@ private[library] object EnrichmentCheckpoints:
       period: Option[Span],
       periodName: Option[Finding.PeriodName],
       status: String,
-      statusEvidence: EnrichmentCheck.Text,
-      warnings: Option[Vector[EnrichmentCheck.Text]]
+      statusEvidence: EnrichmentCheck.Text
   ) derives KindlingsJsonValueCodec
 
   final private case class Verified(
@@ -266,8 +257,7 @@ private[library] object EnrichmentCheckpoints:
   final private case class VerifiedFindings(
       findings: Vector[Verified],
       proposed: EnrichmentCheck.Count,
-      quoteFailed: EnrichmentCheck.Count,
-      warnings: Option[Vector[EnrichmentCheck.Text]]
+      quoteFailed: EnrichmentCheck.Count
   ) derives KindlingsJsonValueCodec
 
   final private case class Input(
@@ -354,6 +344,19 @@ private[library] object EnrichmentCheckpoints:
       .fold[Either[RunSteps.Feedback, Option[Period]]](Right(None))(first =>
         Period.from(start = first, end = end.getOrElse(first)).left.map(_ => unreadable).map(Some(_))
       )
+
+  private def checked[S, A](decoded: S -> Either[RunSteps.Feedback, A], encoded: A -> S)(using
+      JsonValueCodec[S]
+  ): RunSteps.Codec[EnrichmentCheck.Checked[A]] =
+    val retained = codec[S, EnrichmentCheck.Checked[A]](
+      row => decoded(row).map(EnrichmentCheck.Checked(_, Vector.empty)),
+      value => encoded(value.value)
+    )
+    new RunSteps.Codec[EnrichmentCheck.Checked[A]]:
+      def read(output: Checkpoint.Output): Either[RunSteps.Feedback, EnrichmentCheck.Checked[A]] = retained.read(output)
+      def write(value: EnrichmentCheck.Checked[A]): Checkpoint.Output = retained.write(value)
+      override def warnings(value: EnrichmentCheck.Checked[A]): Vector[RunJobs.Warning] =
+        value.warnings.map(RunJobs.Warning.lift.carried(_))
 
   private def codec[S, A](decoded: S -> Either[RunSteps.Feedback, A], encoded: A -> S)(using
       JsonValueCodec[S]

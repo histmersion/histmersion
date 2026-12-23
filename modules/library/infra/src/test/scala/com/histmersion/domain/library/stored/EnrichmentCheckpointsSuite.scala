@@ -4,6 +4,7 @@ package domain.library.stored
 import domain.automation.agents.Checkpoint
 import domain.kernel.time.{Period, Year}
 import domain.library.workflows.{EnrichmentCheck, EnrichSource}
+import util.jobs.RunJobs
 
 import munit.FunSuite
 
@@ -26,7 +27,12 @@ final class EnrichmentCheckpointsSuite extends FunSuite:
     assertEquals(verified.value.proposed, EnrichmentCheck.Count(1))
     assertEquals(codecs.verified.read(codecs.verified.write(verified)), Right(verified))
     val warned = EnrichmentCheck.Checked(verified.value, Vector(EnrichmentCheck.Text("check the named place")))
-    assertEquals(codecs.verified.read(codecs.verified.write(warned)), Right(warned))
+    assertEquals(codecs.verified.read(codecs.verified.write(warned)), Right(verified))
+    assertEquals(codecs.verified.write(warned), codecs.verified.write(verified))
+    assertEquals(codecs.verified.warnings(warned), Vector(RunJobs.Warning("check the named place")))
+    val classifiedWarning = EnrichmentCheck.Checked(classified.value, Vector(EnrichmentCheck.Text("check the period")))
+    assertEquals(codecs.classified.write(classifiedWarning), codecs.classified.write(classified))
+    assertEquals(codecs.classified.warnings(classifiedWarning), Vector(RunJobs.Warning("check the period")))
 
   test("loaded, geocoded and upstream checkpoints retain booleans and flat finding coordinates"):
     val loaded = Checkpoint.Output(

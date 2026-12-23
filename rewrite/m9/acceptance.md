@@ -4061,3 +4061,26 @@ the previous rejected answer and the complete failed quote attempt. Its remainin
 the two added null warnings fields on accepted classification/findings output. The draft comparison stays
 uncredited and uncommitted pending that correction and complete owner-row/file evidence. No frozen answer,
 enforcement code or native build changed.
+
+### 16.50 Publish enrichment warnings beside the original answer shape
+
+EnrichmentCheckpoints now uses the existing RunSteps.Codec.warnings channel for accepted classification and
+finding warnings. RunSteps publishes these warnings and the accepted checkpoint in one owner transaction;
+its existing rollback/replay cases exercise that boundary. The stored JSON contains only the original answer
+fields. Restoring an accepted answer returns no fresh warnings because its run warnings are already durable.
+This replaces 16.16's optional warning fields and closes the crash window before EnrichSource's subsequent
+warning call. Acquisition ranking already uses this same channel. No JSON field is removed by a hand-written
+serializer or by comparison normalization.
+
+This step groups EnrichmentCheckpoints and its three-case suite with OriginalEnrichmentReplay and the shared
+CurrencyWorkflowContract test registration. The captured first AgentEngine scenario executes the real registered
+enrichment contribution, five metered model turns, facets, rejected-quote correction and geocoding. It compares
+all four captured first-call requests, complete schemas, ordered tools, budgets, every original step/message
+field, and the final source/finding facts. The comparison uses the unchanged frozen answer and existing masks.
+All 32 cases pass on each storage twin, including this scenario; RunErrorsSuite's two cases, the 34 RunSteps
+cases and three checkpoint cases also pass uncached with none ignored. All 26 architecture cases pass.
+The four changed Scala files pass ImportConventions.
+
+This is original model-execution evidence, not complete frozen-block credit: PostgreSQL owner rows, trigger
+logs, initial-state/identity and file evidence remain outstanding. S9 remains notYet. No frozen answer,
+enforcement code, dependency pin or native build changed.
