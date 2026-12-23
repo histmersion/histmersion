@@ -9,6 +9,8 @@ import io.github.iltotore.iron.constraint.any.Pure
 
 import java.util.Locale
 
+import scala.util.matching.Regex
+
 final case class Setting(
     key: Setting.Key,
     section: Setting.Section,
@@ -82,7 +84,17 @@ object Setting:
   object Doc extends Newtype[String, Pure]
 
   type Value = Value.T
-  object Value extends Newtype[String, Pure]
+  object Value extends Newtype[String, Pure]:
+    extension (value: Value)
+      def redacted: Value =
+        carry(
+          userinfo.replaceAllIn(
+            unwrap(value),
+            found => Regex.quoteReplacement(Option(found.group(1)).fold("")(identity) + "***@")
+          )
+        )
+
+    private def userinfo = "([A-Za-z][A-Za-z0-9+.-]*://[^/@\\s:\"]*:)[^/@\\s\"]*@".r
 
   type Variable = Variable.T
   object Variable extends Newtype[String, Pure]
