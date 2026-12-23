@@ -87,44 +87,45 @@ final class ItemPage(held: Entitlements, transport: Fetcher, ticks: UiConfig => 
             job.progress.map(progress => p(ItemPage.written(progress))),
             job.problems.map(problems =>
               ul(Classes.of(Class.StatusFailed), problems.toVector.map(problem => li(ItemPage.written(problem.text))))
-            ),
-            controls(job, () => request.run(id))
+            )
           )
         }),
+      controls(request.state.map(_.shown.map(_.status)).distinct, id, () => request.run(id)),
       p(Classes.of(Class.Status), child.text <-- config.state.map(Explore.settingsLine)),
-      child <-- config.state.map(Explore.ready).distinct.map {
-        case None           => emptyNode
-        case Some(settings) => div(ticks(settings) --> (_ => request.run(id)))
-      },
+      child <-- config.state
+        .map(Explore.ready)
+        .distinct
+        .combineWith(request.state.map(_.shown.forall(job => ItemPage.live(job.status))).distinct)
+        .map {
+          case (Some(settings), true) => div(ticks(settings) --> (_ => request.run(id)))
+          case (None, _) | (_, false) => emptyNode
+        },
       onMountCallback { _ => request.run(id); config.run(()) }
     )
   }
 
-  private def controls(job: JobInfo, changed: () => Unit): HtmlElement =
+  private def controls(status: Signal[Option[JobInfo.Status]], id: JobInfo.Id, changed: () => Unit): HtmlElement =
     held.allowed[Permission.SettingsWrite].fold(div()) { allowed =>
       given Allowed[Permission.SettingsWrite] = allowed
       val pause = Request.of(JobsOperations, JobsOperations.Pause, transport)
       val resume = Request.of(JobsOperations, JobsOperations.Resume, transport)
       val cancel = Request.of(JobsOperations, JobsOperations.Cancel, transport)
+      val busy = pause.state
+        .combineWith(resume.state, cancel.state)
+        .map((pausing, resuming, cancelling) =>
+          Activity.loading(pausing) || Activity.loading(resuming) || Activity.loading(cancelling)
+        )
       div(
         Classes.of(Class.Toolbar),
         div(
           Classes.of(Class.BtnGroup),
-          ItemPage.actions(job.status).map { action =>
-            val request = action match
-              case ItemPage.Action.Pause  => pause
-              case ItemPage.Action.Resume => resume
-              case ItemPage.Action.Cancel => cancel
-            button(
-              Classes.of(Class.Btn),
-              action.label,
-              disabled <-- pause.state
-                .combineWith(resume.state, cancel.state)
-                .map((pausing, resuming, cancelling) =>
-                  Activity.loading(pausing) || Activity.loading(resuming) || Activity.loading(cancelling)
-                ),
-              onClick --> (_ => request.run(job.id))
-            )
+          children <-- status.map(_.fold(Vector.empty[ItemPage.Action])(ItemPage.actions)).split(identity) {
+            (action, _, _) =>
+              val request = action match
+                case ItemPage.Action.Pause  => pause
+                case ItemPage.Action.Resume => resume
+                case ItemPage.Action.Cancel => cancel
+              button(Classes.of(Class.Btn), action.label, disabled <-- busy, onClick --> (_ => request.run(id)))
           }
         ),
         Vector(pause, resume, cancel).map { request =>
@@ -158,6 +159,8 @@ object ItemPage:
     else if status == JobInfo.Status.Paused then Vector(Action.Resume, Action.Cancel)
     else if status == JobInfo.Status.Queued then Vector(Action.Cancel)
     else Vector.empty
+
+  def live(status: JobInfo.Status): Boolean = actions(status).nonEmpty
 
   private def link(route: Route, label: String): HtmlElement =
     a(Classes.of(Class.Btn), href := Addressed.pathname(summon[Addressed[Route]].path(route)), label)

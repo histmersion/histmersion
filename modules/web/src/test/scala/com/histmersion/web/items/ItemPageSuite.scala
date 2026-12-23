@@ -72,6 +72,44 @@ final class ItemPageSuite extends FunSuite:
     ticks.emit(())
     assertEquals(calls.now().size, stopped)
 
+  test("a poll keeps the job's controls and their status lines, and polling stops once the job has ended"):
+    val status = Var(JobInfo.Status.Running)
+    val ticks = new EventBus[Unit]
+    val calls = Var(0)
+    val transport = new Fetcher:
+      def open(key: ApiKey): EventStream[Fetcher.Answer] = EventStream.empty
+      def send(call: Call): EventStream[Fetcher.Answer] = EventStream.fromValue {
+        if call.segments == Vector("api", "config") then
+          Fetcher.Answer.Answered(200, writeToString(ActivitySuite.config))
+        else if call.segments.lastOption.contains("cancel") then
+          Fetcher.Answer.Answered(
+            409,
+            """{"outcome":"Conflict","problems":[{"group":"jobs","case":"CannotStop","text":"Not now"}]}"""
+          )
+        else
+          calls.update(_ + 1)
+          Fetcher.Answer.Answered(200, writeToString(job(status.now())))
+      }
+    val writer = Entitlements.of(Vector(Permission.Name("instance.read"), Permission.Name("settings.write")))
+    mounted(ItemPage(writer, transport, _ => ticks.events).job(JobInfo.Id("job one"))) { container =>
+      def control(label: String): HTMLElement =
+        val buttons = container.querySelectorAll("button")
+        Vector.tabulate(buttons.length)(buttons(_)).find(_.textContent == label) match
+          case Some(button: HTMLElement) => button
+          case _                         => fail(s"no button: $label")
+      val pause = control("Pause")
+      control("Cancel").click()
+      ticks.emit(())
+      assert(control("Pause") eq pause)
+      assert(container.textContent.contains("Not now"), container.textContent)
+      status.set(JobInfo.Status.Done)
+      ticks.emit(())
+      val ended = calls.now()
+      ticks.emit(())
+      assertEquals(calls.now(), ended)
+      assert(!ItemPage.live(JobInfo.Status.Done) && ItemPage.live(JobInfo.Status.Queued))
+    }
+
   test("terminal and unknown states have no controls; running, paused and queued states offer only their actions"):
     assertEquals(ItemPage.actions(JobInfo.Status.Running), Vector(ItemPage.Action.Pause, ItemPage.Action.Cancel))
     assertEquals(ItemPage.actions(JobInfo.Status.Paused), Vector(ItemPage.Action.Resume, ItemPage.Action.Cancel))

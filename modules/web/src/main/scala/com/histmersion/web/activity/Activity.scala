@@ -1,6 +1,7 @@
 package com.histmersion
 package web.activity
 
+import api.jobs.JobInfo
 import api.kernel.operation.Permission
 import api.kernel.style.Class
 import api.log.{LogEvent, LogOperations, LogPage}
@@ -104,10 +105,11 @@ final class Activity(
           p(Classes.of(Class.Status, Class.StatusWaiting), "Read from the log file: the database could not answer.")
         case _ => emptyNode
       },
-      child <-- pages.rows.map { page =>
-        if page.rows.isEmpty then p(Classes.of(Class.Status), "Nothing here yet.")
-        else ul(Classes.of(Class.ActivityList), page.rows.map(row))
-      },
+      child <-- pages.rows
+        .map(_.rows.isEmpty)
+        .distinct
+        .map(empty => if empty then p(Classes.of(Class.Status), "Nothing here yet.") else emptyNode),
+      ul(Classes.of(Class.ActivityList), children <-- pages.rows.map(_.rows).split(_.id)((_, event, _) => row(event))),
       button(
         Classes.of(Class.Btn),
         "Show older",
@@ -182,7 +184,16 @@ final class Activity(
             onClick --> (_ => hash.update(_.logging(LogSelection.none.modify(_.trace).setTo(Some(event.trace)))))
           ),
           event.subjects.map {
-            case LogEvent.Subject.Job(key) => a(href := s"/job/${Activity.segment(key)}", "Job ", Activity.written(key))
+            case LogEvent.Subject.Job(key) =>
+              a(
+                Activity
+                  .job(key)
+                  .fold[Modifier[HtmlElement]](href := s"/job/${Activity.segment(key)}")(id =>
+                    Route.followed(Route.JobPage(id), router.go)
+                  ),
+                "Job ",
+                Activity.written(key)
+              )
             case LogEvent.Subject.Source(key)  => a(href := s"/source/${Activity.segment(key)}", Activity.written(key))
             case LogEvent.Subject.Problem(key) =>
               button(
@@ -232,6 +243,8 @@ object Activity:
 
   private def segment[T](value: T)(using DomValue[T]): String =
     encodeURIComponent(written(value))
+
+  def job(key: LogEvent.Key): Option[JobInfo.Id] = summon[DomValue[JobInfo.Id]].read(written(key)).toOption
 
   def loading[A](state: Loaded[A]): Boolean = state match
     case Loaded.Loading(_)                                                                         => true
