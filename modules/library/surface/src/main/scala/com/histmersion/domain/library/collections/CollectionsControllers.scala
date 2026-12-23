@@ -228,7 +228,7 @@ final class CollectionsControllers(collections: Collections, sources: SourceServ
       .pending(limit.map(Collection.Limit.lift.carried(_)))
       .map(found =>
         Wire.Export
-          .Listed(count(found), found.map(row => exported(row.source, Some(flag(row.original.isDefined)), row.isbn)))
+          .Listed(count(found), found.map(exported))
       )
 
   private def gaps(found: Vector[Collections.Gap]): Wire.Gaps =
@@ -245,11 +245,7 @@ final class CollectionsControllers(collections: Collections, sources: SourceServ
     .setTo(found.isbn.map(Wire.Text.lift.carried(_)))
 
   def meta(citekey: WireCitekey): Either[Problems, Wire.Export] =
-    for
-      key <- parsed(citekey)
-      source <- sources.get(key)
-      isbn <- sources.isbn(source.citekey)
-    yield exported(source, None, isbn)
+    parsed(citekey).flatMap(collections.stored).map(exported)
 
   def recorded(
       asked: Wire.CalibrePush
@@ -368,15 +364,16 @@ object CollectionsControllers:
       title = Some(Discovered.Text.lift.carried(source.title))
     )
 
-  private def exported(source: Source, stored: Option[Wire.Flag], isbn: Option[Source.Isbn]): Wire.Export =
-    val row = metadata(source, Wire.Flag(literal = false))
+  private def exported(found: Collections.Gap): Wire.Export =
+    val stored = flag(found.original.isDefined)
+    val row = metadata(found.source, stored)
     Wire.Export(
       row.citekey,
       row.title,
       row.authors,
       row.year,
       row.doi,
-      isbn.map(Wire.Text.lift.carried(_)),
+      found.isbn.map(Wire.Text.lift.carried(_)),
       row.venue,
       row.topics,
       row.summary,

@@ -224,6 +224,11 @@ final class CollectionsRoutesSuite extends FunSuite:
     assertEquals(number(meta, "year"), 2001L)
     assertEquals(text(meta, "summary"), "A study: The harbour at Zqcove.")
     assertEquals(at(meta, "calibreId"), Json.Null)
+    assertEquals(at(meta, "storedOriginal"), Json.fromBoolean(false))
+    assertEquals(
+      at(ok(client.get("/api/acquire/calibre/meta?citekey=zqa_upload")), "storedOriginal"),
+      Json.fromBoolean(true)
+    )
     refused(client.get("/api/acquire/calibre/meta?citekey=No%20Key"), status = 400, saying = "a citekey")
     val pushed = ok(client.post("/api/acquire/calibre/pushed")("""{"citekey":"zqa_cited","calibreId":"77"}"""))
     assertEquals(

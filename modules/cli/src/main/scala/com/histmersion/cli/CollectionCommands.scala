@@ -472,7 +472,7 @@ package cli {
     )
 
     private def gap(row: Collection.Export): Collection.Gap =
-      val stored = row.storedOriginal.getOrElse(Collection.Flag(literal = false))
+      val stored = row.storedOriginal
       Collection.Gap(
         row.citekey,
         row.title,

@@ -46,6 +46,7 @@ trait Collections extends SharedCapability:
   ): Either[Problems, Unit]
   def gaps(name: Collection.Name, limit: Option[Collection.Limit]): Either[Problems, Vector[Collections.Gap]]
   def pending(limit: Option[Collection.Limit]): Either[Problems, Vector[Collections.Gap]]
+  def stored(citekey: Citekey): Either[Problems, Collections.Gap]
   def sync(name: Collection.Name, limit: Option[Collection.Limit], mode: Collection.Mode, creator: Creator)(using
       Granted.LibraryWrite
   ): Either[Problems, Collections.Synced]
@@ -373,11 +374,18 @@ object Collections:
           .foldLeft[Either[Problems, Vector[Gap]]](Right(Vector.empty)) { (found, source) =>
             for
               previous <- found
-              original <- originals.files(source.sha256, Vector.empty).map(_.find(_.area == Originals.Area.Original))
-              isbn <- sources.isbn(source.citekey)
-            yield previous :+ Gap(source, original, isbn)
+              gap <- held(source)
+            yield previous :+ gap
           }
       yield result
+
+    def stored(citekey: Citekey): Either[Problems, Gap] = sources.get(citekey).flatMap(held)
+
+    private def held(source: Source): Either[Problems, Gap] =
+      for
+        original <- originals.files(source.sha256, Vector.empty).map(_.find(_.area == Originals.Area.Original))
+        isbn <- sources.isbn(source.citekey)
+      yield Gap(source, original, isbn)
 
     def sync(name: Collection.Name, limit: Option[Collection.Limit], mode: Collection.Mode, creator: Creator)(using
         Granted.LibraryWrite

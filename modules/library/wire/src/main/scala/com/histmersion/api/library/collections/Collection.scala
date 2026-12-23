@@ -134,7 +134,7 @@ object Collection:
       summary: Option[Source.Summary],
       provenance: Option[Source.Provenance],
       calibreId: Option[Source.CalibreId],
-      storedOriginal: Option[Flag]
+      storedOriginal: Flag
   ) derives KindlingsJsonValueCodec,
         KindlingsSchema
   object Export:

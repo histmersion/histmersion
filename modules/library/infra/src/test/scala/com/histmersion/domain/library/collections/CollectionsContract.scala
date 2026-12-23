@@ -166,6 +166,24 @@ abstract class CollectionsContract extends FunSuite:
       assertEquals(found.problems.map(_.toString), Vector(Ingest.Problem.MissingItem(Ingest.Item(7)).toString))
     }
 
+  test("one source's record says whether its original is stored, as its pending gap does, linked or not"):
+    withSources { sources =>
+      given Granted.LibraryWrite = writer
+      val world = Scenario(sources)
+      val stored = Citekey("zq_stored")
+      val bare = Citekey("zq_metadata")
+      val _ = put(sources, stored)
+      val _ = put(sources, bare)
+      val _ = value(world.save(stored))
+      val pending = value(world.collections.pending(None)).map(gap => gap.source.citekey -> gap.original.isDefined)
+      assertEquals(pending, Vector(bare -> false, stored -> true))
+      assertEquals(value(world.collections.stored(stored)).original.isDefined, true)
+      assertEquals(value(world.collections.stored(bare)).original.isDefined, false)
+      val _ = value(world.collections.link(Collection.Name.calibre, stored, Collection.Id("1"), creator))
+      assertEquals(value(world.collections.stored(stored)).original.isDefined, true)
+      assertEquals(world.collections.stored(Citekey("zq_absent")).left.map(_.head.outcome), Left(Outcome.NotFound))
+    }
+
   test("linking removes a gap and unlinked search excludes the canonical numeric id"):
     withSources { sources =>
       given Granted.LibraryWrite = writer
