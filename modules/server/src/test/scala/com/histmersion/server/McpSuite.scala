@@ -86,6 +86,8 @@ final class McpSuite extends FunSuite:
         "place_name_add",
         "place_name_remove",
         "place_override",
+        "place_merge",
+        "place_remove",
         "place_rename",
         "events",
         "event_corrections",

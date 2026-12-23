@@ -131,8 +131,24 @@ object PlacesOperations extends Catalogue[PlacesOperations], Rendered[PlacesOper
             "comes from, or `reset: true` to drop the override. `place_overrides` lists them."
         )
       )
+    case Merge =>
+      Some(
+        Operation.Guidance(
+          "Merge a duplicate gazetteer place into the place it is the same as — the `id` argument is the duplicate, " +
+            "the write's JSON body carries `into` (the place that stays) and an optional `reason`. Its findings, " +
+            "links, children and references move, and its id resolves to `into` from then on."
+        )
+      )
+    case Remove =>
+      Some(
+        Operation.Guidance(
+          "Remove a gazetteer place nothing refers to — the `id` argument is the place, the write's JSON body an " +
+            "optional `reason`. Refused while an event, attestation, child, hand-added name or a finding with no " +
+            "other place names it: merge it with `place_merge` instead."
+        )
+      )
     case Search | Geo | Overrides | Show | Children | Tree | Footprints | Links => None
-    case NameAdd | NameRemove | Merge | Remove | Rename | SiteTypesRefine       => None
+    case NameAdd | NameRemove | Rename | SiteTypesRefine                        => None
 
   def operations: Vector[Catalogue.Declared[PlacesOperations, ?, ?]] =
     val search: Catalogue.Declared[PlacesOperations, ?, ?] = declare(Search)
@@ -422,7 +438,7 @@ object PlacesOperations extends Catalogue[PlacesOperations], Rendered[PlacesOper
         summary = Operation.Summary(
           "merge a place into the one it is the same as — findings, links, children and references move; its id resolves there, and no re-seed brings it back"
         ),
-        surfaces = writable,
+        surfaces = Surfaces.All,
         exchange = Exchange.post(
           Input.pair(
             Input.capture(path[Place.Id]("id")).at("api", "places").followedBy("merge"),
@@ -437,7 +453,7 @@ object PlacesOperations extends Catalogue[PlacesOperations], Rendered[PlacesOper
         summary = Operation.Summary(
           "remove a place nothing refers to (refused while an event, attestation, child, hand-added name or a finding with no other place does); no re-seed brings it back"
         ),
-        surfaces = writable,
+        surfaces = Surfaces.All,
         exchange = Exchange.post(
           Input.pair(
             Input.capture(path[Place.Id]("id")).at("api", "places").followedBy("remove"),
