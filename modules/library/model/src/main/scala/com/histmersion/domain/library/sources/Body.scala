@@ -164,6 +164,7 @@ object Body:
 
       def written: Option[Text] = Some(unwrap(text).filterNot(_ == '\u0000')).filter(_.nonEmpty).map(carry)
       def converted: Option[Text] = Option.when(unwrap(text).trim.nonEmpty)(text)
+      def trimmed: Text = carry(unwrap(text).trim)
       def chars: Chars = Chars.counted(unwrap(text))
       def length: Length = Length.of(unwrap(text).length)
       private[sources] def isEmpty: Boolean = unwrap(text).isEmpty

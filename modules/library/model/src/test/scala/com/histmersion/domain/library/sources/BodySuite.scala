@@ -1,4 +1,5 @@
-package com.histmersion.domain.library.sources
+package com.histmersion
+package domain.library.sources
 
 import munit.FunSuite
 
@@ -50,6 +51,12 @@ final class BodySuite extends FunSuite:
   test("a stored scan is one chunk; an empty one is no body"):
     assertEquals(Body.whole(Body.Text("# Scan")).chunks.map(_.heading), Vector(None))
     assertEquals(Body.whole(Body.Text("")), Body.empty)
+
+  test("trimming a workflow scan preserves interior spacing and excludes boundary whitespace before slicing"):
+    val scan = Body.Text(" \n# Introduction\n\nTin.\n ").trimmed
+    assertEquals(scan, Body.Text("# Introduction\n\nTin."))
+    assertEquals(scan.sliced(Body.Offset(0), Body.Length(5)).text, Body.Text("# Int"))
+    assertEquals(Body.Text(" \n\t").trimmed.converted, None)
 
   test("a read slices the part under a heading, or the whole text, from an offset, at most the cap by default"):
     val cap = Body.Length(4)
