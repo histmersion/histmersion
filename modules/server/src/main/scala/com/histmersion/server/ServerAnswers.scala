@@ -918,6 +918,14 @@ object ServerAnswers:
           WireProblem.Case("NotReadBack"),
           WireProblem.Text("the edited file does not read back as the change asked")
         )
+      case Write.Problem.Administrative(_) =>
+        entry(
+          group,
+          WireProblem.Case("Administrative"),
+          WireProblem.Text(
+            "this setting runs programs, opens the network or holds a secret: changing it needs settings.admin"
+          )
+        )
 
   private def owner(problem: Personal.Problem): WireProblem = problem match
     case Personal.Problem.Anonymous =>

@@ -34,6 +34,10 @@ object Grant:
     type Case = Granted.SettingsWrite
     private[grant] def minted(principal: Principal): Granted.SettingsWrite = Granted.SettingsWrite(principal)
 
+  object SettingsAdmin extends Grant[Permission.SettingsAdmin](Name("settings.admin")):
+    type Case = Granted.SettingsAdmin
+    private[grant] def minted(principal: Principal): Granted.SettingsAdmin = Granted.SettingsAdmin(principal)
+
   object PersonalRead extends Grant[Permission.PersonalRead](Name("personal.read")):
     type Case = Granted.PersonalRead
     private[grant] def minted(principal: Principal): Granted.PersonalRead = Granted.PersonalRead(principal)
@@ -71,6 +75,7 @@ object Grant:
       InstanceRead,
       SettingsRead,
       SettingsWrite,
+      SettingsAdmin,
       ResearchRead,
       ResearchWrite,
       PersonalRead,

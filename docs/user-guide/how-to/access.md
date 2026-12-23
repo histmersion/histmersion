@@ -31,6 +31,12 @@ ends every open browser session.
 - **The agents the server runs** do not use your key: each step gets a token of its own that allows
   only what its role may do.
 
+Changing a setting that runs a program, opens the network, holds a secret or decides who is let in (the
+`auth`, `people`, `db`, `plugins` and `plugin-host` blocks, `server.host`, `server.public-url`, and
+every command, arguments, home, address, folder, path or key setting) needs the permission
+`settings.admin` besides `settings.write`. Only the role your key holds can have it; the bundled
+`owner` role does.
+
 The rest of this page is about networks. Each listed network says what a request from it gets:
 
 - a **trusted** network is let in: without the key it gets the public operations, with the key

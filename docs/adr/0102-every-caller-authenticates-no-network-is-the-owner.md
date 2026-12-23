@@ -44,6 +44,14 @@ The owner decided on 2026-12-23:
   key ends every session.
 - A browser session is opened only by the key (`POST /session`, or a page request carrying it); the
   page no longer issues a session to a keyless request.
+- Settings that run programs, open the network, hold secrets or decide who is let in (review finding H1)
+  need `settings.admin` besides `settings.write`: `Setting.Key.reach` classifies a key as
+  `Administrative` by its block (`auth`, `people`, `db`, `runtime`, `plugins`, `plugin-host`,
+  `server.host`, `server.public-url`, `agents.system-roles`, `agents.runtimes`) or its leaf (one holding
+  `command`, `args`, `home`, `url`, `dir`, `path`, `bin`, `exec`, `key`, `token`, `password`, `secret`,
+  `curl`). `SettingsHandlers` lends `settings.admin` for such a write and `SettingsControllers.write`
+  refuses one without it (`Write.Problem.Administrative`), so the evidence, not a flag, decides. Only the
+  key's role may hold the permission (`Roles.of`); the bundled owner holds `"*"`.
 - `ServerAuthentication` is a trait built by the composition root (`ServerAuthentication(access,
   sessions)`). The server's test composition wraps it so that its trusted networks keep acting as the
   configured role, which the suites written before this decision rely on; production code has no such
