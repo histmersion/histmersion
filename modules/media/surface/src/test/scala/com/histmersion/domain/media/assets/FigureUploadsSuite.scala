@@ -45,14 +45,35 @@ final class FigureUploadsSuite extends FunSuite:
       Some(WireAsset.Sha256("ignored"))
     )
 
-  test("upload decoding retains MIME, sanitizes names, measures absent dimensions and computes the actual hash"):
+  test("upload decoding reads the type from the bytes, never from the client's claim"):
+    val uploads = FigureUploads(unused, measured, Bytes.Limit(64L))
+    val html = WireAsset.Input(
+      WireAsset.Name("figure.png"),
+      WireAsset.Mime("text/html"),
+      WireAsset.Base64("PGh0bWw+PHNjcmlwdD48L3NjcmlwdD4="),
+      None,
+      None,
+      None
+    )
+    val png = WireAsset.Input(
+      WireAsset.Name("figure.html"),
+      WireAsset.Mime("text/html"),
+      WireAsset.Base64("iVBORw0KGgoAAAA="),
+      None,
+      None,
+      None
+    )
+    val found = uploads.decode(Vector(html, png)).fold(problems => fail(problems.toString), identity)
+    assertEquals(found.map(_.mime), Vector(Mime("application/octet-stream"), Mime("image/png")))
+
+  test("upload decoding derives the MIME, sanitizes names, measures absent dimensions and computes the actual hash"):
     val uploads = FigureUploads(unused, measured, Bytes.Limit(4L))
     val found = uploads
       .decode(Vector(input(WireAsset.Name("folder/a b.bin"), WireAsset.Base64("AQID"))))
       .fold(problems => fail(problems.toString), identity)
     assertEquals(found.size, 1)
     assertEquals(found.head.name, Name("a-b.bin"))
-    assertEquals(found.head.mime, Mime("application/custom"))
+    assertEquals(found.head.mime, Mime("application/octet-stream"))
     assertEquals(Bytes.vector(found.head.bytes), Vector[Byte](1, 2, 3))
     assertEquals(found.head.width, Some(NewFigure.Width(4)))
     assertEquals(found.head.height, Some(NewFigure.Height(9)))

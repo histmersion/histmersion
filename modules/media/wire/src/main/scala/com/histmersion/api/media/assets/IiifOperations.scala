@@ -55,9 +55,7 @@ object IiifOperations extends Catalogue[IiifOperations], Rendered[IiifOperations
         surfaces = Surfaces.Only(NonEmptyVector.one(Surface.Rest), Rationale("IIIF is an HTTP image protocol")),
         exchange = Exchange.get(
           named.followedBy("info.json"),
-          Output
-            .body(Operation.json[Iiif.Info])
-            .followedBy(Output.fixedHeader(header(HeaderNames.AccessControlAllowOrigin, "*")))
+          Output.body(Operation.json[Iiif.Info])
         )
       )
     case Image =>
@@ -80,6 +78,5 @@ object IiifOperations extends Catalogue[IiifOperations], Rendered[IiifOperations
               Output.header(header[Asset.Mime](HeaderNames.ContentType))
             )
             .followedBy(Output.fixedHeader(header(HeaderNames.CacheControl, "public, max-age=31536000, immutable")))
-            .followedBy(Output.fixedHeader(header(HeaderNames.AccessControlAllowOrigin, "*")))
         )
       )

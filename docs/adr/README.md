@@ -141,6 +141,7 @@ has nothing left to govern. Year arithmetic in 0010 is sharpened by D5: historic
 | [0101](0101-decode-agent-attempts-through-magnum-tuples.md) | Decode agent attempts through Magnum tuples |
 | [0102](0102-every-caller-authenticates-no-network-is-the-owner.md) | Every caller authenticates: no network is the owner |
 | [0103](0103-child-processes-start-from-a-minimal-environment.md) | Child processes start from a minimal environment |
+| [0104](0104-every-response-is-contained.md) | Every response is contained; uploaded figures are typed by their bytes |
 | [0107](0107-retain-named-captures-through-model-execution.md) | Retain named captures through model execution |
 | [0108](0108-fence-run-model-tokens-at-admission.md) | Fence run model tokens at admission |
 | [0109](0109-own-run-supervision-inside-the-server-scope.md) | Own run supervision inside the server scope |

@@ -2306,6 +2306,7 @@ final class Composition(
     NettySyncServerOptions.customiseInterceptors
       .decodeFailureHandler(registry.decodeFailures)
       .prependInterceptor(Composition.stamped(webBuild))
+      .prependInterceptor(Composition.contained)
       .prependInterceptor(log.requests)
       .options
 
@@ -2669,6 +2670,21 @@ object Composition:
         home = Event.CatalogueInfo.Home.lift.carried(c.home)
       )
     )
+
+  def contentPolicy: String = "default-src 'none'; frame-ancestors 'none'; sandbox"
+
+  def contained: RequestInterceptor[Identity] =
+    RequestInterceptor.transformResult(new RequestResultTransform[Identity]:
+      def apply[B](request: ServerRequest, result: RequestResult[B]): RequestResult[B] = result match
+        case RequestResult.Response(response, source) =>
+          val policed =
+            if response.header(WebPage.policyHeader).isDefined then Seq.empty
+            else Seq(Header(WebPage.policyHeader, contentPolicy))
+          RequestResult.Response[B](
+            response.addHeaders(Header("X-Content-Type-Options", "nosniff") +: policed),
+            source
+          )
+        case failure: RequestResult.Failure => failure)
 
   def stamped(build: BuildId): RequestInterceptor[Identity] =
     RequestInterceptor.transformResult(new RequestResultTransform[Identity]:
