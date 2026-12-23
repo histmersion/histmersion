@@ -52,6 +52,34 @@ final class PlannedCompilesSuite extends FunSuite:
     assertEquals(CompileSpecs.read(Raw.state("""{"oa":{"doi":"10.1/x"}}""")), None)
     assertEquals(CompileSpecs.read(Raw.state("not json")), None)
 
+  test("master's stored compile spec reads: why and kind beside the title, explicit nulls, a reopened count"):
+    def stored(query: String): Manager.Item.State =
+      Raw.state(
+        s"""{"spec": {"why": "It would compare the two harbours.", "kind": "concept", "title": "Harbours of Ostia", "filter": {"to": null, "from": null, "tags": ["ports"], "query": $query, "places": [], "status": [], "topics": [], "authors": [], "extraQueries": []}}, "history": [], "reopened": 0}"""
+      )
+    def filtered(query: Option[Article.Filter.Query]): PlannedCompiles.Spec =
+      PlannedCompiles.Spec(
+        Article.Title("Harbours of Ostia"),
+        Some(
+          Article.Filter(
+            query,
+            Vector.empty,
+            Vector(Article.Tag("ports")),
+            Vector.empty,
+            Vector.empty,
+            Vector.empty,
+            from = None,
+            to = None,
+            extraQueries = Vector.empty
+          )
+        )
+      )
+    assertEquals(
+      CompileSpecs.read(stored("\"\\\"harbour\\\" -Portus\"")),
+      Some(filtered(Some(Article.Filter.Query("\"harbour\" -Portus"))))
+    )
+    assertEquals(CompileSpecs.read(stored("null")), Some(filtered(None)))
+
   test("the articles a seeding manager planned count toward its area: open or done compiles, once each"):
     val managers = ManagerService.InMemory(SharedMemory().cell(ManagerState.empty), clock)
     val _ = ok(
