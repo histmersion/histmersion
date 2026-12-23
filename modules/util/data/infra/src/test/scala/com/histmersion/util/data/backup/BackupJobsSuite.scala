@@ -18,7 +18,7 @@ final class BackupJobsSuite extends FunSuite:
 
   private def clock: Clock = Clock.fixed(Instant.parse("2026-12-13T10:11:12Z"), ZoneOffset.UTC)
   private def readGrant: Granted.SettingsRead = Granted.SettingsRead(Principal.Local)
-  private def writeGrant: Granted.SettingsWrite = Granted.SettingsWrite(Principal.Local)
+  private def writeGrant: Granted.DataBackup = Granted.DataBackup(Principal.Local)
 
   private def stored[A](twin: Twin)(work: Files^ ?=> A): A = twin match
     case Twin.Memory  => work(using Files.inMemory(Location.Backups))

@@ -15,7 +15,7 @@ final class BackupHandlers(controllers: BackupControllers^, authorizer: Authoriz
 
   def answer[I, O](operation: BackupOperations[I, O], input: I, principal: Principal): Either[Problems, O] =
     operation match
-      case BackupOperations.Create   => authorizer.lend(Grant.SettingsWrite, principal)(controllers.create()).flatten
+      case BackupOperations.Create   => authorizer.lend(Grant.DataBackup, principal)(controllers.create()).flatten
       case BackupOperations.Status   => authorizer.lend(Grant.SettingsRead, principal)(controllers.status()).flatten
       case BackupOperations.List     => authorizer.lend(Grant.SettingsRead, principal)(controllers.list()).flatten
       case BackupOperations.Download =>

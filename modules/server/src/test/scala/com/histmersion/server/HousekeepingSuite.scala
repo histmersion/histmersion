@@ -100,20 +100,27 @@ final class HousekeepingSuite extends FunSuite:
     assertEquals(busy.quiet, Housework.Quiet.Busy(Housework.Note("housekeeping is still running")))
 
   test("the lint chore runs under the housekeeping role and writes its outcome to the worklog"):
-    val world = World(Set(Grant.LibraryWrite.name, Grant.ResearchWrite.name, Grant.CatalogueWrite.name))
+    val world = World(Set(Grant.LibraryWrite.name, Grant.ResearchWrite.name, Grant.LintFix.name))
     world.jobs.done(Housekeeping.Chore.Lint)
     assertEquals(world.lint.principals.get(), Vector(Principal.System(SystemRole.Housekeeping)))
     assertEquals(world.lines, Vector("autopilot: lint --fix, 1 repair(s): an edge resolved"))
 
   test("a role without a grant refuses the chore into the worklog and never borrows another principal"):
-    val world = World(Set(Grant.LibraryWrite.name, Grant.ResearchWrite.name))
+    val world = World(
+      Set(
+        Grant.LibraryWrite.name,
+        Grant.ResearchWrite.name,
+        Grant.SettingsWrite.name,
+        Grant.CatalogueWrite.name
+      )
+    )
     world.jobs.done(Housekeeping.Chore.Lint)
     world.jobs.done(Housekeeping.Chore.Backup)
     assertEquals(world.lint.principals.get(), Vector.empty)
     assertEquals(world.lines.size, 2)
     assert(world.lines.forall(_.contains("failed")), world.lines)
-    assert(world.lines.head.contains("catalogue.write"), world.lines)
-    assert(world.lines(1).contains("settings.write"), world.lines)
+    assert(world.lines.head.contains("lint.fix"), world.lines)
+    assert(world.lines(1).contains("data.backup"), world.lines)
 
 object HousekeepingSuite:
   private def facts(
@@ -150,9 +157,9 @@ object HousekeepingSuite:
     def fix(requested: Vector[Rule.Name])(using
         library: Granted.LibraryWrite,
         research: Granted.ResearchWrite,
-        catalogue: Granted.CatalogueWrite
+        fixing: Granted.LintFix
     ): Either[Problems, Fixed] =
-      val _ = principals.updateAndGet(_ ++ Vector(library.principal, research.principal, catalogue.principal).distinct)
+      val _ = principals.updateAndGet(_ ++ Vector(library.principal, research.principal, fixing.principal).distinct)
       Right(Fixed(Vector(Fixed.Line("an edge resolved")), Vector.empty))
 
   object Refusing extends Backup.Archives:

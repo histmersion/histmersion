@@ -125,6 +125,7 @@ final class RunRestoreSuite extends FunSuite:
               val maintenanceSettings = value(MaintenanceWiring.nodes(graph))
               val backups = BackupWiring.live(backupSettings, sourceSettings, PostgresFixture.searchPath, clock)
               given Granted.SettingsWrite = Granted.SettingsWrite(Principal.Local)
+              given Granted.DataBackup = Granted.DataBackup(Principal.Local)
               val archive = value(backups.service.create(Backup.Time.now(clock), Backup.Keep(2)))
               target.queryAccess { reader =>
                 value(target.holding {

@@ -84,7 +84,7 @@ final class BackupSuite extends FunSuite:
     assertEquals(
       BackupOperations.requirements.map(_.permission),
       Vector(
-        Permission.Name("settings.write"),
+        Permission.Name("data.backup"),
         Permission.Name("settings.read"),
         Permission.Name("settings.read"),
         Permission.Name("settings.read")

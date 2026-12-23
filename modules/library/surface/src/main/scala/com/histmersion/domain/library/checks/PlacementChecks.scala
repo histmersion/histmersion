@@ -43,7 +43,7 @@ final class PlacementChecks(findings: FindingCheckService):
         .placeholders()
         .map(found => listed(rule, found.map(placeholder => item(placeholder.citekey, placeholder.detail)), limit))
 
-  def fix(rule: Rule.Name)(using Granted.CatalogueWrite): Either[Problems, Fixed] =
+  def fix(rule: Rule.Name)(using Granted.LintFix): Either[Problems, Fixed] =
     PlacementChecks.rules.find(known => PlacementChecks.named(known) == rule) match
       case Some(CatalogueCheck.Placement.FindingGeocode) =>
         findings

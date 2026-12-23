@@ -19,8 +19,7 @@ final class CheckHandlers(controllers: LintControllers, subjects: Subjects, auth
     operation match
       case LintOperations.Report =>
         authorizer.lend(Grant.SettingsRead, principal)(reading(principal)(controllers.report(input))).flatten
-      case LintOperations.Fix =>
-        authorizer.lend(Grant.SettingsWrite, principal)(writing(principal)(controllers.fix(input))).flatten
+      case LintOperations.Fix  => writing(principal)(controllers.fix(input))
       case LintOperations.Tool => tool(input, caller)
 
   private def tool(asked: Lint.Asked, caller: Caller): Either[Problems, Lint.Answer] =
@@ -33,11 +32,7 @@ final class CheckHandlers(controllers: LintControllers, subjects: Subjects, auth
       case (None, None)       =>
         repair
           .chosen(
-            repairing = authorizer
-              .lend(Grant.SettingsWrite, principal)(
-                reading(principal)(writing(principal)(controllers.repaired(rules)))
-              )
-              .flatten,
+            repairing = writing(principal)(reading(principal)(controllers.repaired(rules))),
             reading = authorizer
               .lend(Grant.SettingsRead, principal)(reading(principal)(controllers.report(rules)))
               .flatten
@@ -63,11 +58,11 @@ final class CheckHandlers(controllers: LintControllers, subjects: Subjects, auth
       .flatten
 
   private def writing[A](principal: Principal)(
-      work: (Granted.LibraryWrite, Granted.ResearchWrite, Granted.CatalogueWrite) ?=> Either[Problems, A]
+      work: (Granted.LibraryWrite, Granted.ResearchWrite, Granted.LintFix) ?=> Either[Problems, A]
   ): Either[Problems, A] =
     authorizer
-      .lend(Grant.LibraryWrite, principal)(
-        authorizer.lend(Grant.ResearchWrite, principal)(authorizer.lend(Grant.CatalogueWrite, principal)(work))
+      .lend(Grant.LintFix, principal)(
+        authorizer.lend(Grant.LibraryWrite, principal)(authorizer.lend(Grant.ResearchWrite, principal)(work))
       )
       .flatten
       .flatten

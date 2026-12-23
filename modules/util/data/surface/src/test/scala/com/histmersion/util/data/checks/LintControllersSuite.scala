@@ -55,7 +55,7 @@ final class LintControllersSuite extends FunSuite:
     def fix(rule: Rule.Name)(using
         Granted.LibraryWrite,
         Granted.ResearchWrite,
-        Granted.CatalogueWrite
+        Granted.LintFix
     ): Either[Problems, Fixed] =
       val _ = calls.updateAndGet(_ :+ s"fix $rule")
       Right(Fixed(Vector(Fixed.Line("fixed")), Vector.empty))
@@ -76,11 +76,11 @@ final class LintControllersSuite extends FunSuite:
       Granted.MediaRead(Principal.Local)
     )
 
-  private def writing[A](work: (Granted.LibraryWrite, Granted.ResearchWrite, Granted.CatalogueWrite) ?=> A): A =
+  private def writing[A](work: (Granted.LibraryWrite, Granted.ResearchWrite, Granted.LintFix) ?=> A): A =
     work(using
       Granted.LibraryWrite(Principal.Local),
       Granted.ResearchWrite(Principal.Local),
-      Granted.CatalogueWrite(Principal.Local)
+      Granted.LintFix(Principal.Local)
     )
 
   test("a report asks only the named rules and lists their items up to the configured limit"):

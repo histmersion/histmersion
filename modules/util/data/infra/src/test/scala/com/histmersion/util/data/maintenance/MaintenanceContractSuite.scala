@@ -332,6 +332,7 @@ final class MaintenanceContractSuite extends FunSuite:
     test(s"${twin.toString}: backup exclusion lasts through preparation and cancellation releases it"):
       within(twin, "backup") { fixture =>
         given Granted.SettingsWrite = grant
+        given Granted.DataBackup = Granted.DataBackup(Principal.Local)
         val backup = fixture.backups
           .prepare(Backup.Time.now(clock), Backup.Keep(2))
           .fold(problems => fail(problems.toString), identity)

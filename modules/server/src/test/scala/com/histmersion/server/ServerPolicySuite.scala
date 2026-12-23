@@ -1,6 +1,9 @@
 package com.histmersion
 package server
 
+import api.data.backup.BackupOperations
+import api.data.checks.LintOperations
+import api.kernel.operation.Permission
 import config.settings.{Layers, ReferenceConf, RolesConfig, SystemRolesConfig}
 import domain.kernel.grant.Granted
 import domain.kernel.principal.{Principal, SystemRole}
@@ -49,14 +52,32 @@ final class ServerPolicySuite extends FunSuite:
     assertEquals(lent(SystemRole.Autopilot), Vector(Grant.ResearchWrite))
     assertEquals(
       lent(SystemRole.Housekeeping),
-      Vector(Grant.InstanceRead, Grant.SettingsWrite, Grant.ResearchWrite, Grant.LibraryWrite, Grant.CatalogueWrite)
+      Vector(Grant.InstanceRead, Grant.ResearchWrite, Grant.LibraryWrite, Grant.DataBackup, Grant.LintFix)
     )
+    assert(!lent(SystemRole.Housekeeping).contains(Grant.SettingsWrite))
+    assert(!lent(SystemRole.Housekeeping).contains(Grant.CatalogueWrite))
+    assert(policy.permitted(Principal.Local).contains(Grant.DataBackup))
+    assert(policy.permitted(Principal.Local).contains(Grant.LintFix))
     val autopilot = Principal.System(SystemRole.Autopilot)
     assertEquals(policy.lend(Grant.ResearchWrite, autopilot)(write), Right(autopilot))
     assertEquals(
       policy.lend(Grant.ResearchRead, autopilot)(read).left.map(_.toVector),
       Left(Vector(Grant.Problem.NotPermitted(autopilot, Grant.ResearchRead.name)))
     )
+
+  test("a backup and the safe lint fixes ask their own narrow permissions, which the owner holds"):
+    assertEquals(
+      LintOperations.requirements.map(_.permission),
+      Vector(Permission.Name("settings.read"), Permission.Name("settings.read"), Permission.Name("lint.fix"))
+    )
+    assertEquals(BackupOperations.requirements.map(_.permission).headOption, Some(Permission.Name("data.backup")))
+    val policy = authorizer
+    assertEquals(
+      policy.permissions(Principal.Local).intersect(Set(Permission.Name("data.backup"), Permission.Name("lint.fix"))),
+      Set(Permission.Name("data.backup"), Permission.Name("lint.fix"))
+    )
+    assert(!policy.permissions(Principal.Anonymous).contains(Permission.Name("data.backup")))
+    assert(!policy.permissions(Principal.Anonymous).contains(Permission.Name("lint.fix")))
 
   test("a system role with no permissions refuses its work, and every permission is never lent to one"):
     val configured = (written: String) =>

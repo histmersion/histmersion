@@ -34,7 +34,7 @@ final class BackupWiringSuite extends FunSuite:
     )
     val activity = new Backup.Activity:
       def start(now: Backup.Time, keep: Backup.Keep, waitForRequest: Duration)(using
-          granted: Granted.SettingsWrite
+          granted: Granted.DataBackup
       ): Either[Problems, Backup.Status] =
         val _ = (now, keep, waitForRequest, granted)
         Right(Backup.Status.Done(result))
@@ -93,7 +93,7 @@ final class BackupWiringSuite extends FunSuite:
       assertEquals(wiring.chunks.current, Response.ChunkSize(2048))
       assertEquals(
         wiring.service
-          .prepare(Backup.Time.now(TestComposition.clock), Backup.Keep(1))(using Granted.SettingsWrite(Principal.Local))
+          .prepare(Backup.Time.now(TestComposition.clock), Backup.Keep(1))(using Granted.DataBackup(Principal.Local))
           .left
           .toOption
           .map(_.head),
@@ -130,7 +130,7 @@ final class BackupWiringSuite extends FunSuite:
         val current = readFromString[WireBackup.Status](created.body.merge)
         val done =
           composition.backups.jobs.start(Backup.Time.now(TestComposition.clock), Backup.Keep(2), Duration.ofSeconds(5))(
-            using Granted.SettingsWrite(Principal.Local)
+            using Granted.DataBackup(Principal.Local)
           )
         assert(done.isRight)
         val status = basicRequest.get(uri"http://127.0.0.1:${binding.port}/api/backup/status").send(backend)

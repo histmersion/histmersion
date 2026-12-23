@@ -86,7 +86,7 @@ abstract class FindingCheckServiceContract extends FunSuite:
   test("finding-geocode lists the point the old geocoder chose, the fix moves it, and it is listed no more"):
     seeded { checks =>
       given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
-      given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
+      given Granted.LintFix = Granted.LintFix(Principal.Local)
       assertEquals(
         checks
           .moves()
@@ -101,7 +101,7 @@ abstract class FindingCheckServiceContract extends FunSuite:
   test("finding-unplaced lists a named finding with no point, the fix places it, a placed one is never listed"):
     seeded { checks =>
       given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
-      given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
+      given Granted.LintFix = Granted.LintFix(Principal.Local)
       assertEquals(
         checks
           .placements()
@@ -124,7 +124,7 @@ abstract class FindingCheckServiceContract extends FunSuite:
   test("an empty collection reports nothing and fixes nothing"):
     withServices(Vector.empty) { (_, checks) =>
       given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
-      given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
+      given Granted.LintFix = Granted.LintFix(Principal.Local)
       assertEquals(checks.moves().map(_.size), Right(0))
       assertEquals(checks.placements().map(_.size), Right(0))
       assertEquals(checks.placeholders().map(_.size), Right(0))

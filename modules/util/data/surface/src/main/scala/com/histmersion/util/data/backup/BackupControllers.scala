@@ -23,7 +23,7 @@ final class BackupControllers(
 ) extends SharedCapability:
   import BackupControllers.info
 
-  def create()(using Granted.SettingsWrite): Either[Problems, WireBackup.Status] =
+  def create()(using Granted.DataBackup): Either[Problems, WireBackup.Status] =
     val current = settings.current
     activity.start(Backup.Time.now(clock), current.keep, current.waitForRequest).map(statusOf)
 

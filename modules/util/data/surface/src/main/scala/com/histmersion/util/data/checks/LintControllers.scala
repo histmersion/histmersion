@@ -22,7 +22,7 @@ final class LintControllers(checks: LintService, limit: Live[LintReport.Limit]):
   def fix(rules: Vector[Lint.Name])(using
       Granted.LibraryWrite,
       Granted.ResearchWrite,
-      Granted.CatalogueWrite
+      Granted.LintFix
   ): Either[Problems, Lint.Fixed] =
     checks.fix(rules.map(Rule.Name.lift.carried(_))).map(LintControllers.wire)
 
@@ -33,7 +33,7 @@ final class LintControllers(checks: LintService, limit: Live[LintReport.Limit]):
       Granted.MediaRead,
       Granted.LibraryWrite,
       Granted.ResearchWrite,
-      Granted.CatalogueWrite
+      Granted.LintFix
   ): Either[Problems, Lint] =
     for
       fixed <- fix(rules)

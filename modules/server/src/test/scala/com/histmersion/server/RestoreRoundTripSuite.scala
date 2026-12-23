@@ -104,6 +104,7 @@ final class RestoreRoundTripSuite extends FunSuite:
                 val backups =
                   BackupWiring.live(backupNodes, sourceSettings, PostgresFixture.searchPath, TestComposition.clock)
                 given Granted.SettingsWrite = Granted.SettingsWrite(Principal.Local)
+                given Granted.DataBackup = Granted.DataBackup(Principal.Local)
                 val archive = backups.service
                   .create(Backup.Time.now(TestComposition.clock), Backup.Keep(2))
                   .fold(problems => fail(problems.toString), identity)

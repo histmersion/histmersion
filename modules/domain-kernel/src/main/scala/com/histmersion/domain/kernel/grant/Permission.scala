@@ -17,3 +17,5 @@ object Permission:
   sealed trait CatalogueWrite extends Permission
   sealed trait MediaRead extends Permission
   sealed trait MediaWrite extends Permission
+  sealed trait DataBackup extends Permission
+  sealed trait LintFix extends Permission

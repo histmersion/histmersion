@@ -31,7 +31,7 @@ final class LibraryChecks(checks: CheckService, placements: PlacementChecks) ext
   def fix(rule: Rule.Name)(using
       Granted.LibraryWrite,
       Granted.ResearchWrite,
-      Granted.CatalogueWrite
+      Granted.LintFix
   ): Either[Problems, Fixed] =
     if placements.served.contains(rule) then placements.fix(rule)
     else if rule == LibraryChecks.named(Check.Rule.UnresolvedShortCitekeys) then
