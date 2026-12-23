@@ -4,7 +4,7 @@ package domain.automation.scheduler
 import domain.automation.agents.AgentRole
 import domain.automation.focus.FocusService
 import domain.automation.managers.Manager
-import domain.automation.models.Price
+import domain.automation.models.{ModelRef, Price}
 import domain.automation.workflows.{ManagerKindDefinition, ObjectiveProgress, ScriptedKind, WorkflowDefinition}
 import domain.kernel.creator.Creator
 
@@ -169,3 +169,42 @@ final class SnapshotStandingLawSuite extends FunSuite:
     )
     assertEquals(snapshot.candidates.map(_.candidate.pool), Vector(Pass.Pool("claude-plan")))
     assertEquals(snapshot.poolCaps, Map(Pass.Pool("claude-plan") -> Pass.Places(1)))
+
+  private def work: Snapshot.Work = Snapshot.Work(Manager.Id("one"), modelled)
+  private def reviewer: ModelStanding.Asked = ModelStanding.Asked(AgentRole.Reviewer, None)
+
+  private def model(reading: ModelStanding.Reading): ModelStanding =
+    ModelStanding(Map(reviewer -> reading), Map(Pass.Pool("claude-plan") -> Pass.Places(1)))
+
+  private def applied(model: ModelStanding, items: Vector[Manager.Item]): Snapshot.Standing =
+    ModelStanding.applied(Snapshot.Standing.open, Vector(manager(Manager.Config.empty)), items, Vector(kind), model)
+
+  test("the model standing asks each role of a model-using kind once, with the manager's override for it"):
+    assertEquals(ModelStanding.wanted(Vector(manager(Manager.Config.empty)), Vector(kind)), Set(reviewer))
+    val paused = manager(Manager.Config.empty).modify(_.state).setTo(Manager.State.Paused)
+    assertEquals(ModelStanding.wanted(Vector(paused), Vector(kind)), Set.empty)
+    val overridden = Manager.Config.empty
+      .modify(_.models)
+      .setTo(Some(Vector(Manager.Config.Override(AgentRole.Reviewer.name, ModelRef.Wire("local:review")))))
+    assertEquals(
+      ModelStanding.wanted(Vector(manager(overridden)), Vector(kind)).map(_.chain.nonEmpty),
+      Set(true)
+    )
+
+  test("law: no reading changes nothing but the pool caps; a starved role starves the work and assigns no pool"):
+    assertEquals(applied(ModelStanding.none, Vector.empty), Snapshot.Standing.open)
+    val starved = applied(model(ModelStanding.Reading.Starved), Vector.empty)
+    assertEquals(starved.starved, Set(work))
+    assertEquals(starved.pools, Map.empty)
+    assertEquals(blocks(Manager.Config.empty, starved), Map(modelled -> Some(Pass.Why.Starved), plain -> None))
+    val metered = applied(model(ModelStanding.Reading.Usable(None)), Vector.empty)
+    assertEquals((metered.starved, metered.pools), (Set.empty, Map.empty))
+
+  test("a plan-billed chain assigns its pool, and the work's active items fill it"):
+    val active = item(Manager.Item.Id(1L), modelled).modify(_.status).setTo(Manager.Item.Status.Active)
+    val pooled = applied(model(ModelStanding.Reading.Usable(Some(Pass.Pool("claude-plan")))), Vector(active))
+    assertEquals(pooled.pools, Map(work -> Pass.Pool("claude-plan")))
+    assertEquals(pooled.poolCaps, Map(Pass.Pool("claude-plan") -> Pass.Places(1)))
+    assertEquals(pooled.poolBusy, Map(Pass.Pool("claude-plan") -> Pass.Places(1)))
+    val idle = applied(model(ModelStanding.Reading.Usable(Some(Pass.Pool("claude-plan")))), Vector.empty)
+    assertEquals(idle.poolBusy, Map.empty)

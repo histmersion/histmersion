@@ -5,10 +5,11 @@ import domain.automation.agents.RunService
 import domain.automation.focus.FocusService
 import domain.automation.goals.GoalService
 import domain.automation.managers.{Manager, ManagerService}
-import domain.automation.scheduler.{Pass, SchedulerService, Snapshot}
+import domain.automation.scheduler.{ModelStanding, Pass, SchedulerService, Snapshot}
 import domain.automation.subjects.{Autopilot, Goal, SubjectService}
 import domain.automation.workflows.{ManagerKindDefinition, ObjectiveProgress}
 import domain.kernel.problem.Problems
+import util.runtime.Live
 
 import java.time.Clock
 
@@ -21,7 +22,8 @@ final class SchedulerSnapshots(
     objectives: Vector[ObjectiveProgress],
     kinds: Vector[ManagerKindDefinition],
     clock: Clock,
-    standing: Option[SchedulerStanding] = None
+    standing: Option[SchedulerStanding] = None,
+    models: Live[ModelStanding] = Live.fixed(ModelStanding.none)
 ) extends SchedulerService.Snapshots:
   def read: Either[Problems, Snapshot.Read] =
     for
@@ -53,7 +55,7 @@ final class SchedulerSnapshots(
       drain =
         if automation.switch.draining == Autopilot.Draining(literal = true) then Pass.Drain.Draining
         else Pass.Drain.Working,
-      standing = stood
+      standing = ModelStanding.applied(stood, listed, items, kinds, models.current)
     )
 
   def item(id: Manager.Item.Id): Either[Problems, Manager.Item] = managers.item(id)

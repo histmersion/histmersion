@@ -1,6 +1,7 @@
 package com.histmersion
 package config.automation
 
+import domain.automation.models.PlanPool
 import domain.automation.scheduler.{Pass, Ranking, SchedulerService, Snapshot}
 import domain.automation.workflows.{ManagerKindDefinition, ObjectiveProgress}
 import domain.kernel.problem.{Outcome, Problem, Problems}
@@ -50,6 +51,17 @@ object SchedulerConfig:
     case Strategy(asked: Ranking.Strategy.Wire)
 
     def outcome: Outcome = Outcome.Usage
+
+  final case class PlanCalls(maxCallsInFlight: Pass.Places) derives ConfigReader
+
+  def poolCaps(root: Config): Either[ConfigDecodingError, Map[Pass.Pool, Pass.Places]] =
+    for
+      claude <- ConfigReader[PlanCalls].from(root.getValue("histmersion.agents.quota.claude-plan"))
+      chatgpt <- ConfigReader[PlanCalls].from(root.getValue("histmersion.agents.quota.chatgpt-plan"))
+    yield Map(
+      Pass.Pool.lift.rewrapped(PlanPool.ClaudePlan.pool) -> claude.maxCallsInFlight,
+      Pass.Pool.lift.rewrapped(PlanPool.ChatgptPlan.pool) -> chatgpt.maxCallsInFlight
+    )
 
   final case class Seed(minSources: ObjectiveProgress.Count) derives ConfigReader
   final case class Agents(maxConcurrentRuns: Pass.Places, scheduler: SchedulerConfig, seed: Seed) derives ConfigReader
