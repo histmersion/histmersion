@@ -83,8 +83,10 @@ histmersion restore histmersion-20260825T145112Z.dump --force     # asks for con
   An archive from an older or newer app is refused here, with your database unchanged.
 - Only a complete, checked copy is swapped in: the server renames your database to `<name>_replaced`
   and the scratch copy to `<name>`, in one step. **The replaced database is kept**, so nothing written
-  since the backup is lost; the response names it. Drop it (`DROP DATABASE <name>_replaced`) once the
-  restored corpus looks right. The next restore drops the previous `<name>_replaced` before it swaps;
+  since the backup is lost; the response names it. It stays until the next restore, so it takes as much
+  disk space as your database. To free that space sooner, once the restored corpus looks right, connect
+  `psql` to another database of the same server (for example `postgres`) and run
+  `DROP DATABASE "<name>_replaced";`. The next restore drops the previous `<name>_replaced` before it swaps;
   a database of that name that a restore did not make is never dropped, and the restore refuses.
 - Any `pg_restore` error fails the restore, except the version-skew noise of a newer `pg_restore`
   (a `SET` of a setting the server does not know, a comment on an extension, the `public` schema
