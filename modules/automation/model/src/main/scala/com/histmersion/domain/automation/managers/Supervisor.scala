@@ -1,7 +1,8 @@
 package com.histmersion
 package domain.automation.managers
 
-import domain.automation.agents.{Lease, LeaseService, RunService, RunState}
+import domain.automation.agents.{AgentRole, Lease, LeaseService, RunOptions, RunService, RunState}
+import domain.automation.models.Chain
 import domain.automation.autopilot.Housekeeper
 import domain.automation.scheduler.SchedulerService
 import domain.automation.subjects.{Approval, Goal}
@@ -28,7 +29,8 @@ final class Supervisor(
     tasks: Supervisor.Tasks,
     scheduler: SchedulerService,
     settings: Supervisor.Settings,
-    clock: Clock
+    clock: Clock,
+    sources: Supervisor.Sources
 ):
   private def now: Manager.Time = Manager.Time.at(clock)
 
@@ -247,10 +249,16 @@ final class Supervisor(
 
   private def released(manager: Manager): Either[Problems, Vector[Manager.Item.Id]] =
     managers.items(manager.id, Set(Manager.Item.Status.Held)).flatMap { held =>
-      Supervisor.all(held)(item => release(manager, item)).map(_.flatten)
+      sources.present(held.flatMap(_.hold).flatMap(_.untilSource).toSet).flatMap { present =>
+        Supervisor.all(held)(item => release(manager, item, present)).map(_.flatten)
+      }
     }
 
-  private def release(manager: Manager, item: Manager.Item): Either[Problems, Option[Manager.Item.Id]] =
+  private def release(
+      manager: Manager,
+      item: Manager.Item,
+      present: Set[Manager.Item.Hold.Source]
+  ): Either[Problems, Option[Manager.Item.Id]] =
     val decision: Either[Problems, Option[(Manager.Item.Status, Manager.Item.Outcome)]] = item.hold match
       case None       => Right(Some(Manager.Item.Status.Pending -> Manager.Item.Outcome("released")))
       case Some(hold) =>
@@ -269,6 +277,8 @@ final class Supervisor(
             Right(
               if hold.until.exists(until => Manager.Item.Hold.Until.passed(until, now)) then
                 Some(Manager.Item.Status.Pending -> Manager.Item.Outcome("released: its date passed"))
+              else if hold.untilSource.exists(present.contains) then
+                Some(Manager.Item.Status.Pending -> Manager.Item.Outcome("released: its source exists"))
               else if hold.until.isEmpty && hold.untilSource.isEmpty then
                 Some(Manager.Item.Status.Pending -> Manager.Item.Outcome("released: the focus holds nothing"))
               else None
@@ -414,6 +424,24 @@ object Supervisor:
         )
       )
     }
+
+  trait Sources:
+    def present(sources: Set[Manager.Item.Hold.Source]): Either[Problems, Set[Manager.Item.Hold.Source]]
+
+  object Sources:
+    def none: Sources = new Sources:
+      def present(sources: Set[Manager.Item.Hold.Source]): Either[Problems, Set[Manager.Item.Hold.Source]] =
+        Right(Set.empty)
+
+  def overrides(config: Manager.Config, roles: Vector[AgentRole]): Vector[RunOptions.Model] =
+    config.models.toVector.flatten
+      .flatMap(entry =>
+        for
+          role <- AgentRole.named(entry.role).filter(roles.contains)
+          chain <- Chain.Spec.chain(Chain.Spec.lift.rewrapped(entry.model)).toOption
+        yield RunOptions.Model(role, chain)
+      )
+      .distinctBy(_.role)
 
   trait Approvals:
     def decided(id: Approval.Id): Either[Problems, ManagerKindDefinition.Decided]

@@ -161,7 +161,8 @@ final class ManagerContinuationSuite extends FunSuite:
             ),
             keepEvents = Span.ofDays(30)
           ),
-          clock
+          clock,
+          Supervisor.Sources.none
         )
         val ensured = Supervisor.ensured(managers, kinds).getOrElse(fail("ensure"))
         val report = supervisor.tick(lease).getOrElse(fail("the tick"))

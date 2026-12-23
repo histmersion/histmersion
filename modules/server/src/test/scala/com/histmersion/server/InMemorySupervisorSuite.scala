@@ -13,7 +13,7 @@ import util.jobs.RunJobs
 
 import java.util.Random
 
-final class InMemorySupervisorSuite extends SupervisorContract:
+final class InMemorySupervisorSuite extends LibraryKindsContract:
   protected def withEngine[A](use: SupervisorContract.Engine => A): A =
     val clock = TestComposition.clock
     val memory = SharedMemory()

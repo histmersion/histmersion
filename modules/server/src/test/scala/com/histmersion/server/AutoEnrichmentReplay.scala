@@ -32,7 +32,9 @@ object AutoEnrichmentReplay extends Assertions:
     val lease = value(world.storage.leases.takeOver(Lease.Name.agents, Lease.Owner("auto-enrich:1"), Lease.Ttl(300L)))
     val dispatch = new AutoEnrichment.Dispatch:
       def ready(): Either[Problems, Unit] = Right(())
-      def start(citekey: Citekey, by: Creator)(using called: Granted.LibraryWrite): Either[Problems, Id[RunJobs.Row]] =
+      def start(citekey: Citekey, by: Creator)(using
+          called: Granted.LibraryWrite
+      ): Either[Problems, AutoEnrichment.Queued] =
         world.storage.runs
           .start(
             lease,
@@ -44,7 +46,7 @@ object AutoEnrichmentReplay extends Assertions:
               starter = Some(called.principal)
             )
           )(using by)
-          .map(_.row.id)
+          .map(record => AutoEnrichment.Queued.Run(record.row.id))
     val settings = Live.fixed(AutoEnrich.Settings(agents = AutoEnrich.Switch.On, autoEnrich = AutoEnrich.Switch.On))
     val hook = AutoEnrichment(world.sources, world.storage.runs, dispatch, settings, ServerAnswers(), Serial())
     val notes = Scope.supervised {
@@ -79,7 +81,7 @@ object AutoEnrichmentReplay extends Assertions:
     )
     val blocked = new AutoEnrichment.Dispatch:
       def ready(): Either[Problems, Unit] = Left(Worklist.missing(Worklist.Id(999)))
-      def start(citekey: Citekey, by: Creator)(using Granted.LibraryWrite): Either[Problems, Id[RunJobs.Row]] =
+      def start(citekey: Citekey, by: Creator)(using Granted.LibraryWrite): Either[Problems, AutoEnrichment.Queued] =
         throw AssertionError("a refused preflight cannot enqueue")
     val other = CurrencyWorkflowContract.reply
     val _ = value(

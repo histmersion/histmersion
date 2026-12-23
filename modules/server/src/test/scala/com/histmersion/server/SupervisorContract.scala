@@ -32,10 +32,11 @@ abstract class SupervisorContract extends SchedulerServiceContract:
 
   private def ok[A](found: Either[Problems, A]): A = found.fold(problems => fail(problems.toString), identity)
 
-  private def supervisor(
+  protected def supervisor(
       engine: Engine,
-      kind: Scripted,
-      decided: Map[Approval.Id, ManagerKindDefinition.Decided]
+      kind: ManagerKindDefinition,
+      decided: Map[Approval.Id, ManagerKindDefinition.Decided],
+      present: Set[Manager.Item.Hold.Source] = Set.empty
   ): Supervisor =
     Supervisor(
       engine.managers,
@@ -57,7 +58,8 @@ abstract class SupervisorContract extends SchedulerServiceContract:
         ),
         keepEvents = Duration.ofDays(30)
       ),
-      TestComposition.clock
+      TestComposition.clock,
+      held => Right(held.intersect(present))
     )
 
   private def active(engine: Engine, cron: Option[Cron.Text], nextTick: Option[Cron.Time]): Manager =
@@ -245,6 +247,37 @@ abstract class SupervisorContract extends SchedulerServiceContract:
           Manager.Item.Status.Pending
         )
       )
+    }
+
+  test("a source hold releases once its source exists and stays held while it does not"):
+    withEngine { engine =>
+      val _ = active(engine, None, None)
+      val held = (target: String, source: Manager.Item.Hold.Source) =>
+        val added = item(engine, target)
+        ok(
+          engine.managers.transition(
+            added.id,
+            Manager.Item.Status.Pending,
+            Manager.Item.Change
+              .of(added)
+              .modify(_.status)
+              .setTo(Manager.Item.Status.Held)
+              .modify(_.hold)
+              .setTo(
+                Some(Manager.Item.Hold(None, Some(source), Manager.Item.Hold.Reason("waits"), None, None, None))
+              ),
+            Manager.Item.Status.Move.Proceed
+          )
+        )
+      val arrived = held("arrived", Manager.Item.Hold.Source("zq2001_tin"))
+      val missing = held("missing", Manager.Item.Hold.Source("zq2002_lead"))
+      val report = ok(
+        supervisor(engine, Scripted(), Map.empty, present = Set(Manager.Item.Hold.Source("zq2001_tin")))
+          .tick(engine.lease)
+      )
+      assertEquals(report.released, Vector(arrived.id))
+      assertEquals(status(engine, missing.id), Manager.Item.Status.Held)
+      assertEquals(ok(engine.managers.item(arrived.id)).hold, None)
     }
 
   test("a cron missed many times fires once and schedules the next firing; a paused manager neither fires nor starts"):

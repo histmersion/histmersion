@@ -64,6 +64,7 @@ import domain.library.citations.Edge
 import domain.library.collections.{Collection, CollectionWording}
 import domain.library.formatting.{Format, FormatWording}
 import domain.library.ingest.{Controllers as IngestControllers, Ingest, Originals, Wording as IngestWording}
+import domain.library.managers.{EnrichKind, WatchKind}
 import domain.library.notes.{NotePublication, SourceNote}
 import domain.library.search.Histogram
 import domain.library.sources.{Deletion, Passages, Patch, Rename, Source}
@@ -243,12 +244,30 @@ final class ServerAnswers extends Answers:
         WireProblem.Case("Disconnected"),
         WireProblem.Text("the incoming request disconnected")
       )
-    case refused: Maintenance.Refused          => ServerAnswers.maintenance(refused)
-    case refused: ManagerService.Refused       => ManagerAnswers.manager(refused)
-    case refused: Steering.Refused             => ManagerAnswers.steering(refused)
-    case refused: ManagerControllers.Refused   => ManagerAnswers.controllers(refused)
-    case refused: Manager.Config.Refused       => ManagerAnswers.settings(refused)
-    case refused: Cron.Refused                 => ManagerAnswers.cron(refused)
+    case refused: Maintenance.Refused         => ServerAnswers.maintenance(refused)
+    case refused: ManagerService.Refused      => ManagerAnswers.manager(refused)
+    case refused: Steering.Refused            => ManagerAnswers.steering(refused)
+    case refused: ManagerControllers.Refused  => ManagerAnswers.controllers(refused)
+    case refused: Manager.Config.Refused      => ManagerAnswers.settings(refused)
+    case refused: Cron.Refused                => ManagerAnswers.cron(refused)
+    case EnrichKind.Refused.NotSource(target) =>
+      ServerAnswers.entry(
+        WireProblem.Group("managers"),
+        WireProblem.Case("NotSource"),
+        ServerAnswers.text(s"'${target.shown}' is no source")
+      )
+    case EnrichKind.Refused.Unknown(target) =>
+      ServerAnswers.entry(
+        WireProblem.Group("managers"),
+        WireProblem.Case("Unknown"),
+        ServerAnswers.text(s"'${target.shown}' is no source, article or goal")
+      )
+    case WatchKind.Refused.Unknown(target) =>
+      ServerAnswers.entry(
+        WireProblem.Group("managers"),
+        WireProblem.Case("Unwatched"),
+        ServerAnswers.text(s"'${target.shown}' is neither a goal nor a DOI")
+      )
     case refused: HintEffect.Refused           => ManagerAnswers.hint(refused)
     case refused: HintBook.Refused             => ManagerAnswers.book(refused)
     case refused: HintRecorder.Refused         => ManagerAnswers.recorder(refused)

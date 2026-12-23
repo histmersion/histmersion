@@ -24,6 +24,11 @@ object AutoEnrich:
     case Notes
     case RunLive(run: PriorRun)
 
+  def enrichedBy(facts: Facts): Option[Rationale] =
+    decide(Settings(agents = Switch.On, autoEnrich = Switch.On), facts) match
+      case Enriched(why) => Some(why)
+      case Ready | Off   => None
+
   def decide(settings: Settings, facts: Facts): AutoEnrich =
     if settings.agents == Switch.Off || settings.autoEnrich == Switch.Off then Off
     else if facts.findings != Finding.Count(0) then Enriched(Rationale.Findings(facts.findings))
