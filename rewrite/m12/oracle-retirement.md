@@ -30,7 +30,7 @@ Mean and worst wall time per suite over the last 150 pre-push logs (`.claude/not
 | ResearchApplyReplaySuite | 7.3 | 49.8 | 1 | **retired** (§2.16) |
 | AiTrafficSuite | 6.6 | 23.6 | 4 | **converted** (§2.14) |
 | RestoreReplaySuite | 6.4 | 45.1 | 1 | **converted** to `RestoreRoundTripSuite` (§2.17) |
-| every other replay (38 suites) | < 6.2 each, 62.4 together | | | MediaLicenceReplaySuite (4.2 s) **retired** (§2.4); LibraryOracleReplaySuite, LibraryWrittenReplaySuite **retired** (§2.19, §2.20); LibraryFormatReplaySuite **converted** (§2.21); LibraryReferrersReplaySuite, LibraryLintReplaySuite **retired** (§2.22, §2.23); OcrReplaySuite **converted** (§2.24); IngestReplaySuite, IdentifierIngestReplaySuite **converted** (§2.25); AcquireOracleReplaySuite **retired** (§2.26); MediaApplyReplaySuite **converted** (§2.27); LibraryApplyReplaySuite, LibraryDomainPlanSuite **converted** (§2.29, §2.30); MergeResolutionReplaySuite **retired** (§2.31); AutomationOperationsReplaySuite, CollectionsReplaySuite, LibraryImportReplaySuite, DataTreeReplaySuite **converted** (§2.32–§2.35); BackupOracleSuite, PeriodsOracleSuite, MediaLicencesOracleSuite, BasemapCreditsOracleSuite **converted**, BasemapMasterRoutesSuite **retired** (§2.36–§2.39) |
+| every other replay (38 suites) | < 6.2 each, 62.4 together | | | MediaLicenceReplaySuite (4.2 s) **retired** (§2.4); LibraryOracleReplaySuite, LibraryWrittenReplaySuite **retired** (§2.19, §2.20); LibraryFormatReplaySuite **converted** (§2.21); LibraryReferrersReplaySuite, LibraryLintReplaySuite **retired** (§2.22, §2.23); OcrReplaySuite **converted** (§2.24); IngestReplaySuite, IdentifierIngestReplaySuite **converted** (§2.25); AcquireOracleReplaySuite **retired** (§2.26); MediaApplyReplaySuite **converted** (§2.27); LibraryApplyReplaySuite, LibraryDomainPlanSuite **converted** (§2.29, §2.30); MergeResolutionReplaySuite **retired** (§2.31); AutomationOperationsReplaySuite, CollectionsReplaySuite, LibraryImportReplaySuite, DataTreeReplaySuite **converted** (§2.32–§2.35); BackupOracleSuite, PeriodsOracleSuite, MediaLicencesOracleSuite, BasemapCreditsOracleSuite **converted**, BasemapMasterRoutesSuite **retired** (§2.36–§2.39); BasemapOracleSuite, BasemapStorageOracleSuite, BasemapJobKindsOracleSuite **converted** (§2.40) |
 
 All replays together: about 562 s of mean suite time per full run. Not replays, but as heavy: the Postgres contract
 suites `PostgresAssetServiceSuite` and `PostgresAsciiAssetServiceSuite` (about 125 s each, 89 cases, one scratch
@@ -1104,8 +1104,37 @@ master's contract by `OpenApiContractSuite` (paths, parameters, responses).
 wrote the first, is history); the basemap README loses its paragraph on the second. Time: 0.9 s and under 0.1 s →
 2.4 s (the HTTP case starts a composition) and none.
 
-The remaining basemap oracles (`BasemapOracleSuite`, `BasemapJobKindsOracleSuite`, `BasemapStorageOracleSuite`) are
-next.
+### 2.40 Basemap archive, storage and job kinds — `BasemapOracleSuite`, `BasemapStorageOracleSuite`, `BasemapJobKindsOracleSuite` (converted)
+
+What they did: `BasemapOracleSuite` fetched a crafted upstream archive over HTTP through range requests, served its
+tiles, removed it, cancelled, paused and resumed fetches, and compared the written archive (twice, after an
+uninterrupted and a resumed fetch) byte for byte with master's writer output (`original-vector-extract.pmtiles`).
+`BasemapStorageOracleSuite` compared the catalogue's store and cache declarations and the missing-basemap report row
+with master's projections (`master-data-registry.txt`, `master-storage.txt`); its other five cases were functional.
+`BasemapJobKindsOracleSuite` compared the basemap kind with `master-job-kinds.txt` and replayed `job-kinds.txt` (160
+credited M8 steps) through every registered kind and subject.
+
+Now (`BasemapRoutesSuite`, `BasemapStorageSuite`, `JobSubjectsSuite`):
+
+| law | |
+|---|---|
+| the written archive is a PMTiles archive that serves exactly the upstream's tiles (and 204 for a missing one); a resumed fetch writes the same bytes as an uninterrupted one and serves the same tiles | the HTTP sequence is unchanged |
+| the catalogue alone owns the basemap store; its caches are relief, map and sea floor, keyed `terrain-cache`, `vector-cache`, `sea-cache`; every store is owned once | |
+| a missing basemap is an absent, unmeasured, removable cache at its path (group, host, label, the `basemap rm` advice), and reporting it creates nothing | |
+| every registered job kind is named once; the basemap download is stoppable; an unknown kind is named | |
+| a job's subject comes from its detail or citekey alone, the same for every registered kind | eight detail variants and a citekey |
+
+| # | mutation | caught by |
+|---|---|---|
+| 115 | a merge plan's subject shortens its hash (`JobInfo`) | JobSubjectsSuite (two cases) |
+| 116 | the sea-floor cache is keyed `bathymetry-cache` (`Basemap.Layer.cache`) | BasemapStorageSuite (the declaration and the populated report) |
+| 117 | the basemap advice is lost from both places that give it (`CatalogueData`, `StorageReport`) | BasemapStorageSuite; changing either alone is masked by the other |
+
+Ledger: the 160 `job-kinds.txt` steps are `retired` (ids in `.claude/notes/oracle-retire-job-kinds-ids.txt`);
+`DataOracleSuite` counts 470 `same` and 545 `retired`. Deleted: `master-job-kinds.txt`, `master-data-registry.txt`,
+`master-storage.txt`, `original-vector-extract.pmtiles` and the unread `vector-extract.pmtiles`; the README now
+describes only the crafted `vector.pmtiles`. `job-kinds.txt` stays for `DataOwnershipSuite` and `DataOracleSuite`.
+Time: 0.8 + 1.0 + 0.7 s mean (worst 6.8, 4.4, 4.1 s) → 0.9 + 1.1 + 0.8 s.
 
 ## 3. Inventory
 
@@ -1184,6 +1213,9 @@ contract tests; this table is the list M12 reads.
 | PeriodsOracleSuite | seed and import periods; list, search and read them over REST and MCP | PeriodsRoutesSuite (§2.37); PeriodServiceContract; PeriodSearchSuite; PeriodoDatasetSuite |
 | MediaLicencesOracleSuite | classify licences, judge collections by allowlists, take stated attributions | MediaLicencesSuite (§2.38); LicenceSuite; LicenceConfigSuite; LicencePolicySuite |
 | BasemapCreditsOracleSuite, BasemapMasterRoutesSuite | credit every dataset on every surface; the basemap endpoints | BasemapCreditsSuite; OpenApiContractSuite (§2.39) |
+| BasemapOracleSuite | fetch, serve, remove, cancel, pause and resume a basemap layer | BasemapRoutesSuite (§2.40); the util-basemap range and service suites |
+| BasemapStorageOracleSuite | report the basemap store and its caches in the storage page | BasemapStorageSuite (§2.40) |
+| BasemapJobKindsOracleSuite | name every job kind and describe each job's subject | JobSubjectsSuite (§2.40); JobKindsSuite |
 
 ## 6. CI wiring
 
