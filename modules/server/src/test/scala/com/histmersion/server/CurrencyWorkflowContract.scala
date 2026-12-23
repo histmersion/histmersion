@@ -11,12 +11,13 @@ import domain.automation.agents.{
   RunService,
   RunState,
   RunSteps,
+  StepAttempt,
   StepState,
   ToolName
 }
 import domain.automation.approvals.{ApprovalService, DecisionPolicy, StoredProposals}
 import domain.automation.goals.{GoalPlanService, GoalRecordService, GoalService, StoredGoal}
-import domain.automation.models.{ModelRef, ToolLoop}
+import domain.automation.models.{ModelRef, Price, ToolLoop, Usage}
 import domain.automation.subjects.{AgentRun, Goal, OpenWork, Subject}
 import domain.automation.worklists.{QueueItem, QueueService}
 import domain.catalogue.gazetteer.{Gazetteer, GazetteerService, Geocode}
@@ -233,6 +234,64 @@ abstract class CurrencyWorkflowContract extends FunSuite:
       assertEquals(value(world.worklist.list(Worklist.Scope.All)), items)
       assertEquals(value(world.queues.listed(QueueItem.List.Log)).size, 1)
       assertEquals(value(world.storage.runs.found(run.row.id)).row.observed.warnings.size, 2)
+    }
+
+  test("a master currency run paused after assess continues at followups without assessing again"):
+    withWorld { world =>
+      seed(world)
+      val upstream = Scripted()
+      val program = contributed(world, upstream)
+      val (lease, run) = started(world, RunJobs.Dry.No)
+      val before = value(world.sources.get(old)).status
+      Vector(
+        Checkpoint(
+          Checkpoint.Seq.first,
+          Checkpoint.Name("load"),
+          StepState.Done,
+          Checkpoint.Output("""[{"citekey":"zqold2000_claim","doi":"10.5555/zq.claim"}]""")
+        ),
+        Checkpoint(
+          Checkpoint.Seq.after(Checkpoint.Seq.first),
+          Checkpoint.Name("assess"),
+          StepState.Done,
+          Checkpoint.Output("""{"checked":1,"retracted":["zqold2000_claim"]}""")
+        )
+      ).foreach(checkpoint =>
+        value(
+          world.storage.journal.record(
+            lease,
+            StepAttempt(
+              run = run.row.id,
+              checkpoint = checkpoint,
+              attempt = StepState.Attempt(1),
+              kind = StepAttempt.Kind.Code,
+              model = None,
+              actualModel = None,
+              usage = Usage.none,
+              cost = Price.Usd.none,
+              error = None,
+              started = RunJobs.Stamp.now(world.clock),
+              finished = RunJobs.Stamp.now(world.clock),
+              wouldWrite = None,
+              firstCallTokens = None,
+              turns = None,
+              trace = Vector.empty
+            )
+          )
+        )
+      )
+      execute(world, program, lease, run)
+      assert(!upstream.calls.get().contains("updates"), upstream.calls.get().toString)
+      assertEquals(value(world.sources.get(old)).status, before)
+      assertEquals(
+        value(world.storage.journal.attempts(run.row.id)).map(_.checkpoint.name),
+        Vector(
+          Checkpoint.Name("load"),
+          Checkpoint.Name("assess"),
+          Checkpoint.Name("followups"),
+          Checkpoint.Name("close")
+        )
+      )
     }
 
   test("dry currency reports retraction and would-write payloads while every owner remains unchanged"):

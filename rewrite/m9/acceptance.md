@@ -4159,6 +4159,18 @@ Proof: `RunStartContract` on both twins (3 + 3: renamed and missing sources; mis
 new article, missing goal and named goal; a role and an override role with no model; no run row on any refusal),
 `ModelPickerSuite` (no chain, an unpriced chain, a `--model` that cannot run, an override, a spent day cap that is
 admitted), `EngineSuite`.
+
+### 16.55 Audit: each S9 workflow's two-twin contract and resume over master-shaped checkpoints
+
+| workflow | functional two-twin contract | resume over master-shaped checkpoints |
+|---|---|---|
+| currency-check | `CurrencyWorkflowContract` (owner rows once, four-checkpoint replay, dry) on both stores | end to end: a run master paused after `load` and `assess` continues at `followups` without assessing again (both stores); codec: `WorkflowCheckpointsSuite` |
+| enrich-source | `EnrichWorkflowReplay` scenarios in `CurrencyWorkflowContract` (proposal, automatic, unknown place, no text, upstream down, auto-ingest) and `RuntimeWorkflowReplay` on both stores | codec: `EnrichmentCheckpointsSuite` reads master's flat classification, findings, loaded, geocoded and upstream rows; end-to-end resume of a master-paused run: open |
+| acquisition-sweep | `AcquisitionWorkflowReplay` scenarios (queued, dry, empty, claims, legal, resume) on both stores | codec: `AcquisitionCheckpointsSuite`, now with master's empty discovery that omits the stored DOI map; end-to-end resume of a master-paused run: open |
+| goal planning | `CurrencyWorkflowContract` (validates, waits for approval, resumes owner effects; dry; approved plans; rejection; sub-goals) on both stores | end-to-end resume of a master-paused run: open |
+
+The three open end-to-end resumes have codec-level proofs that master's rows read; what is open is a run seeded with
+master's rows and executed to its end, as currency-check's is.
 ## 17. S10: research workflows, first part (branch `m9-s10`, 2026-12-22)
 
 Owner decision relayed by the coordinator on 2026-12-22: the cut-over bar is functional parity, not identical

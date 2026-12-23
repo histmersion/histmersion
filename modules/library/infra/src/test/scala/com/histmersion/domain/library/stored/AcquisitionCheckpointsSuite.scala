@@ -42,6 +42,13 @@ final class AcquisitionCheckpointsSuite extends FunSuite:
     )
     assertEquals(codecs.discovered.read(codecs.discovered.write(found)), Right(found))
 
+  test("a master discovery that found nothing, with no stored DOI map, reads as an empty discovery"):
+    val empty = codecs.discovered
+      .read(Checkpoint.Output("""{"title":"Tin","notes":null,"queries":[],"candidates":[],"skipped":{}}"""))
+      .fold(error => fail(error.toString), identity)
+    assertEquals(empty.offered, Vector.empty)
+    assertEquals(empty.stored, Vector.empty)
+
   test("accepted ranking warnings stay separate from the retained pick array, including an empty array"):
     val found = codecs.discovered.read(offer).fold(error => fail(error.toString), identity)
     val checked = AcquisitionSweep.Checked(
