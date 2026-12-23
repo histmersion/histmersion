@@ -217,8 +217,7 @@ object Verification {
     val report = workDirectory / "report.json"
     IO.write(conf, confText)
     IO.delete(report)
-    val command = Seq(
-      javaBinary.getAbsolutePath,
+    val command = Seq(javaBinary.getAbsolutePath) ++ LocalLimits.stainlessHeap(sys.env) ++ Seq(
       s"-Dz3.nativeCacheDir=${(workDirectory / "z3").getAbsolutePath}",
       "-cp",
       toolClasspath.map(_.getAbsolutePath).mkString(java.io.File.pathSeparator),
@@ -294,7 +293,12 @@ object Verification {
       val lower = (Compile / unmanagedSources).all(lowerFilter(lowerVerifiedParts)).value.flatten
       own ++ lower
     },
-    verify := Def.uncached {
+    verify := Def.uncached(proof.tag(LocalLimits.stainlessFork).value),
+    Compile / compile := (Compile / compile).dependsOn(verify).value
+  )
+
+  private def proof: Def.Initialize[Task[Unit]] = Def.task {
+    Def.uncached {
       val log = streams.value.log
       val root = (ThisBuild / baseDirectory).value
       val stray = strayCaches(root)
@@ -326,12 +330,17 @@ object Verification {
           case _ => throw new MessageOnlyException(describe(result))
         }
       }
-    },
-    Compile / compile := (Compile / compile).dependsOn(verify).value
-  )
+    }
+  }
 
   val canarySettings: Seq[Setting[?]] = toolSettings ++ Seq(
-    verifyCanaries := Def.uncached {
+    verifyCanaries := Def.uncached(canaryRuns.tag(LocalLimits.stainlessFork).value),
+    Test / test := (Test / test).dependsOn(verifyCanaries).evaluated,
+    Test / testOnly := (Test / testOnly).dependsOn(verifyCanaries).evaluated
+  )
+
+  private def canaryRuns: Def.Initialize[Task[Unit]] = Def.task {
+    Def.uncached {
       val log = streams.value.log
       val canaries = baseDirectory.value / "canaries" / canaryDirectory
       val directories = IO.listFiles(canaries).toSeq.filter(_.isDirectory).sortBy(_.getName)
@@ -356,8 +365,6 @@ object Verification {
       }.toMap
       val problems = canaryProblems(found)
       if problems.nonEmpty then throw new MessageOnlyException(problems.mkString("\n"))
-    },
-    Test / test := (Test / test).dependsOn(verifyCanaries).evaluated,
-    Test / testOnly := (Test / testOnly).dependsOn(verifyCanaries).evaluated
-  )
+    }
+  }
 }
