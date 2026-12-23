@@ -30,7 +30,7 @@ Mean and worst wall time per suite over the last 150 pre-push logs (`.claude/not
 | ResearchApplyReplaySuite | 7.3 | 49.8 | 1 | **retired** (§2.16) |
 | AiTrafficSuite | 6.6 | 23.6 | 4 | **converted** (§2.14) |
 | RestoreReplaySuite | 6.4 | 45.1 | 1 | **converted** to `RestoreRoundTripSuite` (§2.17) |
-| every other replay (38 suites) | < 6.2 each, 62.4 together | | | MediaLicenceReplaySuite (4.2 s) **retired** (§2.4); LibraryOracleReplaySuite, LibraryWrittenReplaySuite **retired** (§2.19, §2.20); LibraryFormatReplaySuite **converted** (§2.21); LibraryReferrersReplaySuite, LibraryLintReplaySuite **retired** (§2.22, §2.23); OcrReplaySuite **converted** (§2.24); IngestReplaySuite, IdentifierIngestReplaySuite **converted** (§2.25); AcquireOracleReplaySuite **retired** (§2.26); MediaApplyReplaySuite **converted** (§2.27); LibraryApplyReplaySuite, LibraryDomainPlanSuite **converted** (§2.29, §2.30); MergeResolutionReplaySuite **retired** (§2.31) |
+| every other replay (38 suites) | < 6.2 each, 62.4 together | | | MediaLicenceReplaySuite (4.2 s) **retired** (§2.4); LibraryOracleReplaySuite, LibraryWrittenReplaySuite **retired** (§2.19, §2.20); LibraryFormatReplaySuite **converted** (§2.21); LibraryReferrersReplaySuite, LibraryLintReplaySuite **retired** (§2.22, §2.23); OcrReplaySuite **converted** (§2.24); IngestReplaySuite, IdentifierIngestReplaySuite **converted** (§2.25); AcquireOracleReplaySuite **retired** (§2.26); MediaApplyReplaySuite **converted** (§2.27); LibraryApplyReplaySuite, LibraryDomainPlanSuite **converted** (§2.29, §2.30); MergeResolutionReplaySuite **retired** (§2.31); AutomationOperationsReplaySuite, CollectionsReplaySuite, LibraryImportReplaySuite, DataTreeReplaySuite **converted** (§2.32–§2.35) |
 
 All replays together: about 562 s of mean suite time per full run. Not replays, but as heavy: the Postgres contract
 suites `PostgresAssetServiceSuite` and `PostgresAsciiAssetServiceSuite` (about 125 s each, 89 cases, one scratch
@@ -933,6 +933,99 @@ Ledger: its 2 `data/merge.txt` S7 steps are `retired` (ids in `.claude/notes/ora
 `DataOracleSuite` counts 642 `same` and 373 `retired`. `data/merge.txt` stays for `AutomationContributionSuite`.
 Time: replay mean 1.6 s (worst 16.3 s) → none.
 
+### 2.32 Goals, the queue and agent state over REST — `AutomationOperationsReplaySuite` (converted, now `AutomationOperationsRoutesSuite`)
+
+What it did: sent master's 23 recorded requests of the M9 operations capture (`oracle/m9/capture/operations/`) to the
+in-memory composition over HTTP and compared statuses and every 200 body, null fields dropped and times masked, with
+master's answers (one accepted difference: next refuses a non-JSON agent-state value with 400 where master answered
+500).
+
+`AutomationOperationsRoutesSuite` runs the same three sequences on the same composition and asserts what they show:
+
+| law | |
+|---|---|
+| a goal is absent (404, `goal`/`Missing`), put with its title, `planned`, attributed to REST, stamped by the clock; a read equals the put; a patch changes the notes and nothing else | |
+| an inverted period (`period`/`EndsBeforeStart`) and an unknown body key (`request`/`Unparsable`) are refused and the goal stays absent; a delete answers `deleted: true` and the goal is gone | |
+| a task for a goal is added open with its creator; the listing holds exactly it with its goal link; `done` stamps `doneAt`; an unknown status is refused naming the three; a delete answers the item, a second one is `queue`/`Missing`; the list is empty after | |
+| an agent-state value that is not JSON is refused (`agentState`/`NotJson`) and nothing is stored; a document is stored normalised (`{"count": 1}`), read back equal; a non-text value is `request`/`Unparsable` and leaves it; a delete answers `deleted: true` and it is gone | |
+
+The service contracts (`GoalServiceContract`, `QueueServiceContract`, `AgentStateServiceContract`, both twins) keep the
+rules below the controllers. The capture stays for `AutomationCaptureSuite`.
+
+| # | mutation | caught by |
+|---|---|---|
+| 103 | a goal patch drops its notes (`GoalControllers.patch`) | AutomationOperationsRoutesSuite; the replay; not In-memory/PostgresGoalRecordSuite |
+| 104 | a queue item's wire record drops `doneAt` (`QueueControllers.wire`) | AutomationOperationsRoutesSuite; the replay; not InMemoryQueueOperationsSuite, QueueFilesSuite, AcquireWorkflowSuite |
+| 105 | an agent-state delete answers `deleted: false` (`AgentStateControllers.delete`) | AutomationOperationsRoutesSuite; the replay; not In-memory/PostgresAgentStateSuite |
+
+Time: replay mean 0.8 s (worst 4.4 s) → 5.1–6.8 s measured (three in-memory compositions, one per sequence).
+
+### 2.33 The Calibre and archive.org collections — `CollectionsReplaySuite` (converted, now `CollectionsRoutesSuite`)
+
+What it did: seeded a Postgres library from the rows of master's `oracle/acquisition/collections.txt` itself, served it
+with the guarded Calibre plugin (scripted `calibredb`) and a scripted archive.org, and compared 18 REST answers and
+5 MCP texts with master's, projected (paths, capability words, format names).
+
+`CollectionsRoutesSuite` keeps the scenario (Postgres, the guarded plugins, HTTP, one scratch database), seeds six
+sources of its own (with and without authors, DOI and stored original) and asserts:
+
+| law | |
+|---|---|
+| both collections are listed reachable, archive.org read-only, Calibre at least read/add/update; one collection reads as its listing entry | |
+| a Calibre search answers the scripted library's books (ids, titles, authors, years, the DOI, format extensions) and runs `calibredb list --search` | |
+| the gaps are every source not in Calibre in citekey order, `count` the ones with a stored original, `uncounted` the rest, `total` all; each row's `storedOriginal`, `counted` and `original` agree with the seed | |
+| a sync (dry or applied) answers the first `limit` gaps with their counts and no pushes; the acquisition gaps are the same prefix | |
+| a push without an author is refused 400; without a stored original 404, naming the missing original; metadata reads the source's fields; a bad citekey is refused 400; a pushed Calibre id is recorded and read back; a push for an unknown source is 404 | |
+| archive.org search and info answer the scripted items (identifier, lending flag, creator, year) and fetch exactly search + metadata; a lending-only import is refused 403 after one metadata read and no download | |
+| an import creates `zqbook1911_book` through metadata, fetch and store, queues an OCR job whose original's SHA-256 is the downloaded file's, the job converts it, and the new source joins the counted gaps | |
+| the MCP tools answer the same items, the lending-only refusal, both collections and the counted gaps | |
+
+Recorded quirk kept as master answered it: a push without an author is refused with the server's generic text (the
+replay checked status and a non-empty problem only).
+
+| # | mutation | caught by |
+|---|---|---|
+| 106 | the gaps' `count` counts every gap (`CollectionsControllers.gaps`) | CollectionsRoutesSuite; the replay |
+
+Time: replay mean 3.0 s (worst 18.7 s) → 4.7–7.8 s measured, one scenario (six separate scenarios took 40 s, so
+the laws share one library in an order that keeps each count known).
+
+### 2.34 Importing a new source note — `LibraryImportReplaySuite` (retired)
+
+What it did: imported a hand-written note of a new source into the crafted Postgres library over HTTP, a text with no
+frontmatter, and read the source back, comparing with three blocks of `oracle/library/sources.txt`.
+
+`NoteRoundTripSuite` gains the case: text without frontmatter is refused 400 and leaves the citekeys unchanged; the
+note creates exactly its source with the title, authors, year, tags, notes and the supplied body, its one finding
+(claim, point, period) and its wikilink's `references` edge to the existing source.
+
+| # | mutation | caught by |
+|---|---|---|
+| 108 | a note import drops the supplied body (`WritingControllers.planned`, `scan` emptied) | NoteRoundTripSuite (the new case and the round trip); the replay |
+
+`sources.txt` stays for the library suites; `LibraryWrittenReplay` stays for `DiscoveryReplaySuite`.
+Time: replay mean 2.0 s (worst 15.9 s) → one more case in `NoteRoundTripSuite` (about 3 s).
+
+### 2.35 The data tree — `DataTreeReplaySuite` (converted, now `DataTreeSuite`)
+
+What it did: ran the production server function on a scratch install (health, About, two settings writes, a reload, a
+raw upload and its OCR job), then compared the files under the run directory, with sizes, against master's
+`oracle/data-tree.txt` (basemap lines left out, master's `.bin` spool name mapped to `.pdf`).
+
+`DataTreeSuite` runs the same session and asserts the tree is exactly the acquire spool, the settings file and its
+backup, the mounted gazetteer folders, the structured log of the day and the upload's original named by its SHA-256
+with `.pdf`; the settings file holds the last write (`search = 9`) and the backup the one before it (`search = 7`),
+otherwise equal.
+
+| # | mutation | caught by |
+|---|---|---|
+| 107 | the settings backup is written with the new text instead of the old (`StoredSettingsFile.replace`) | DataTreeSuite only (not the replay: both texts have master's size) |
+
+Ledger: its 12 `data-tree.txt` steps are `retired` (ids in `.claude/notes/oracle-retire-data-tree-ids.txt`);
+`DataOracleSuite` counts 630 `same` and 385 `retired`. `data-tree.txt` stays for `DataOwnershipSuite` and
+`DataOracleSuite`. Time: replay mean 2.7 s (worst 16.2 s) → 4.1–10.9 s measured (the same production run; the comparison
+was not the cost).
+
 ## 3. Inventory
 
 `rewrite/m12/oracle-inventory.tsv` is regenerated with `python3 tools/refactor/OracleRetirement.py --write` in each
@@ -1002,6 +1095,10 @@ contract tests; this table is the list M12 reads.
 | LibraryApplyReplaySuite (answer and row comparison) | merge a diverged library (folded works, answered fields, a renamed collision, findings, references, deletions, aliases, work list items) through the apply job, with its history | LibraryMergeApplySuite (§2.29); DataMergeLawSuite; LibraryContributionSuite |
 | LibraryDomainPlanSuite (plan and resolution file comparison) | plan a library merge on both twins, answer it, write and read its resolution file, without writing | LibraryMergePlanSuite (§2.30); MergeSessionContractSuite; YamlResolutionSuite |
 | MergeResolutionReplaySuite | keep a merge session's selection; read a resolution file | MergeSessionContractSuite; SessionContractSuite; YamlResolutionSuite; LibraryMergePlanSuite (§2.31) |
+| AutomationOperationsReplaySuite | create, read, patch and delete goals; add, list, close and delete queue items; keep agent-state documents; their refusals | AutomationOperationsRoutesSuite (§2.32); GoalServiceContract; QueueServiceContract; AgentStateServiceContract |
+| CollectionsReplaySuite | list collections; search, audit and list gaps of the Calibre library; sync and push; archive.org search, info and import (lending-only refused), over REST and MCP | CollectionsRoutesSuite (§2.33); LocalCollectionsSuite |
+| LibraryImportReplaySuite | import a new source note with findings and wikilinks; refuse one without frontmatter | NoteRoundTripSuite (§2.34) |
+| DataTreeReplaySuite | the files a served run keeps: settings and backup, log, originals, acquire spool | DataTreeSuite (§2.35); DataOwnershipSuite |
 
 ## 6. CI wiring
 
