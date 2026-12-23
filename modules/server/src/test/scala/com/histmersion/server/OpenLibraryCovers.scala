@@ -135,7 +135,10 @@ object OpenLibraryCovers extends Assertions:
         answered(
           dry = true,
           asked = 2,
-          Vector(line("zqol2000_a", "9780000000001"), line("zqol2000_b", "9780000000009")),
+          Vector(
+            line(citekey = "zqol2000_a", isbn = "9780000000001"),
+            line(citekey = "zqol2000_b", isbn = "9780000000009")
+          ),
           ""
         ),
         Vector.empty[String]
@@ -144,8 +147,8 @@ object OpenLibraryCovers extends Assertions:
         Some(keys.head.source),
         None,
         OpenLibraryService.Mode.Apply,
-        answered(dry = false, asked = 1, Vector(line("zqol2000_a", "9780000000001")), ""),
-        Vector(cover("9780000000001", "L"), cover("9780000000001", "M"))
+        answered(dry = false, asked = 1, Vector(line(citekey = "zqol2000_a", isbn = "9780000000001")), ""),
+        Vector(cover(isbn = "9780000000001", size = "L"), cover(isbn = "9780000000001", size = "M"))
       ),
       (
         Some(keys(1).source),
@@ -157,14 +160,14 @@ object OpenLibraryCovers extends Assertions:
           Vector.empty,
           """{"allowed":true,"key":"cover: Open Library has no cover","n":1}"""
         ),
-        Vector(cover("9780000000009", "L"))
+        Vector(cover(isbn = "9780000000009", size = "L"))
       ),
       (
         Some(named),
         Some(CoverChoice.Isbn("9780000000003")),
         OpenLibraryService.Mode.Apply,
-        answered(dry = false, asked = 1, Vector(line("zqmt2020_x", "9780000000003")), ""),
-        Vector(cover("9780000000003", "L"), cover("9780000000003", "M"))
+        answered(dry = false, asked = 1, Vector(line(citekey = "zqmt2020_x", isbn = "9780000000003")), ""),
+        Vector(cover(isbn = "9780000000003", size = "L"), cover(isbn = "9780000000003", size = "M"))
       )
     )
     scenarios.foreach { (only, isbn, mode, expected, asked) =>
@@ -194,7 +197,7 @@ object OpenLibraryCovers extends Assertions:
       assertEquals(key.shown, s"isbn:$isbn")
       assertEquals(asset.figure.name.shown, s"cover-isbn-$isbn.jpg")
       assertEquals(asset.figure.mime.shown, "image/jpeg")
-      assertEquals(Bytes.sha256(asset.figure.bytes), Bytes.sha256(Bytes.from(served(cover(isbn, "L")))))
+      assertEquals(Bytes.sha256(asset.figure.bytes), Bytes.sha256(Bytes.from(served(cover(isbn = isbn, size = "L")))))
       assertEquals(asset.kind, Some(Asset.Kind.Photo))
       assertEquals(asset.caption, None)
       assertEquals(asset.rights.statement, None)
@@ -208,7 +211,7 @@ object OpenLibraryCovers extends Assertions:
       assertEquals(page.map(_.shown), Some(s"https://openlibrary.org/isbn/$isbn"))
       assertEquals(image.map(_.shown), Some(s"https://covers.openlibrary.org/b/isbn/$isbn-L.jpg"))
       val thumbnail = loaded(world.pictures.thumbnail(asset.uid))
-      assertEquals(Bytes.sha256(thumbnail.bytes), Bytes.sha256(Bytes.from(served(cover(isbn, "M")))))
+      assertEquals(Bytes.sha256(thumbnail.bytes), Bytes.sha256(Bytes.from(served(cover(isbn = isbn, size = "M")))))
       assertEquals(thumbnail.width, None)
       assertEquals(thumbnail.height, None)
       assertEquals(
