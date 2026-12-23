@@ -40,9 +40,15 @@ final class AgentRegistry(
         research.articleCoverage
       ),
       definitions = AgentDefinition.bundled,
-      managerKinds = managerKinds,
+      managerKinds = kinds,
       objectives = objectives,
       effects = effects
     )
+
+  def kinds: Vector[ManagerKindDefinition] =
+    val registered = workflowDefinitions.map(_.id).toSet
+    managerKinds.filter(_.items.forall(_.work match
+      case ManagerKindDefinition.Work.Pipeline(workflow) => registered.contains(workflow)
+      case ManagerKindDefinition.Work.Runless            => true))
 
   def offered: Vector[ToolName] = contributions.tools.map(_.name)

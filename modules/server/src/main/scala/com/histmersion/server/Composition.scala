@@ -1609,7 +1609,7 @@ final class Composition(
     runEngine match
       case None         => Right(())
       case Some(engine) =>
-        val kinds = managerKinds
+        val kinds = agentRegistry.kinds
         val busy = Housekeeping.Maintenance(backups.permit, housekeeping)
         val chores = autopilotStore match
           case Some(autopilot) =>
