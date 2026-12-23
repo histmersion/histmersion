@@ -385,7 +385,9 @@ final class LibraryPlanningContractSuite extends FunSuite:
         assert(
           notes.exists(note =>
             note.startsWith("edge cites from ") &&
-              note.endsWith(s"to record ${absent.toString} is left out, as that source is neither here nor in the bundle")
+              note.endsWith(
+                s"to record ${absent.toString} is left out, as that source is neither here nor in the bundle"
+              )
           ),
           notes.toString
         )
