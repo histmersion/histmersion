@@ -29,7 +29,12 @@ final class PictureViewsSuite extends FunSuite:
     val transactions = SharedMemory()
     val id = Place.Id("card")
     val state = transactions.cell(CatalogueState(places = Map(id -> Place(id, Place.Label("Card")))))
-    val places = PlaceService.InMemory(state, GeometryCodec(), GazetteerService.ToleranceKm(10.0))
+    val places = PlaceService.InMemory(
+      state,
+      GeometryCodec(),
+      GazetteerService.ToleranceKm(10.0),
+      candidates = Place.Search.Candidates(200)
+    )
     given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
     val found = places.get(id, None).getOrElse(fail("no place"))
     val detail = PlacesControllers.wireDetail(found, None)

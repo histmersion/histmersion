@@ -6,6 +6,7 @@ import domain.kernel.database.{ReadTx, WriteTx}
 import domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
 import domain.kernel.time.{Period as KernelPeriod, Year}
 import kernel.Newtype
+import util.data.exchange.Bundle
 import util.database.SharedState
 
 import hearth.kindlings.optics.syntax.*
@@ -472,6 +473,32 @@ object Place:
   )
 
   object Description:
+    private def tier(source: Name.ImportSource): Int = Name.ImportSource.rawOf(source) match
+      case lpf if lpf.startsWith("lpf:") => 1
+      case "wikidata"                    => 2
+      case "tgn"                         => 3
+      case _                             => 4
+
+    private[catalogue] def ordering: Ordering[Description] =
+      Ordering
+        .by[Description, Boolean](!_.lang.exists(lang => Name.Lang.rawOf(lang) == "en"))
+        .orElse(
+          Ordering.by[Description, Option[Bundle.Cursor]](_.lang.map(lang => Bundle.Cursor.lift.carried(lang)))(using
+            Ordering.Option(using Bundle.Cursor.codepoint.reverse).reverse
+          )
+        )
+        .orElse(Ordering.by[Description, Int](description => tier(description.importSource)))
+        .orElse(
+          Ordering.by[Description, Bundle.Cursor](description => Bundle.Cursor.lift.carried(description.importRef))(
+            using Bundle.Cursor.codepoint
+          )
+        )
+        .orElse(
+          Ordering.by[Description, Bundle.Cursor](description => Bundle.Cursor.lift.carried(description.importSource))(
+            using Bundle.Cursor.codepoint
+          )
+        )
+
     type Text = Text.T
     object Text extends Newtype[String, Pure]:
       private[catalogue] def lifted(raw: String): Text = carry(raw)
@@ -563,6 +590,35 @@ object Place:
     object Limit extends Newtype[Int, Pure]:
       private[catalogue] def lifted(raw: Int): Limit = carry(raw)
       private[catalogue] def rawOf(value: Limit.T): Int = unwrap(value)
+
+    type Candidates = Candidates.T
+    object Candidates extends Newtype[Int, Pure]:
+      private[catalogue] def rawOf(value: Candidates.T): Int = unwrap(value).max(1)
+
+    private[catalogue] def folded(raw: String): String =
+      raw.map(character => if character >= 'A' && character <= 'Z' then (character + 32).toChar else character)
+
+    private def cursor(raw: String): Bundle.Cursor = Bundle.Cursor.lift.carried(Text.lifted(raw))
+
+    final private[catalogue] case class Staged(
+        exact: Vector[Id],
+        keyed: Vector[Id],
+        curated: Vector[Id],
+        prefixed: Vector[(Name.Value, Id)],
+        contained: Vector[Id]
+    ):
+      def chosen(limit: Option[Limit], stage: Candidates): Set[Id] =
+        val wanted = limit.map(Limit.rawOf).getOrElse(Int.MaxValue).max(1)
+        val most = Candidates.rawOf(stage)
+        val early = exact.toSet ++ keyed ++ curated ++ prefixed
+          .sortBy((name, id) => (cursor(folded(Name.Value.rawOf(name))), cursor(Id.rawOf(id))))(using
+            Ordering.Tuple2(using Bundle.Cursor.codepoint, Bundle.Cursor.codepoint)
+          )
+          .take(most)
+          .map(_._2)
+        if early.size < wanted then
+          early ++ contained.distinct.sortBy(id => cursor(Id.rawOf(id)))(using Bundle.Cursor.codepoint).take(most)
+        else early
 
   final case class Geo(kind: Option[Kind], time: Geo.Time, limit: Option[Geo.Limit])
 

@@ -57,7 +57,8 @@ final class PlaceExchangeSuite extends FunSuite:
             state,
             GeometryCodec(),
             GazetteerService.ToleranceKm(10.0),
-            exchange = Some(site)
+            exchange = Some(site),
+            candidates = Place.Search.Candidates(200)
           ),
           PlaceExchange.InMemory(state),
           [B] => (work: ReadTx ?=> Either[Problems, B]) => work(using new ReadTx {}),
@@ -72,7 +73,7 @@ final class PlaceExchangeSuite extends FunSuite:
               PlaceService(
                 database.transactor,
                 PostgresPlaceRepository(GazetteerService.ToleranceKm(10.0), Some(site)),
-                PlaceService.Site(Year(1800L))
+                PlaceService.Site(Year(1800L), Place.Search.Candidates(200))
               ),
               PlaceExchange(PostgresPlaceExchange()),
               [B] => (work: ReadTx ?=> Either[Problems, B]) => database.transactor.snapshot(work),
@@ -208,7 +209,7 @@ final class PlaceExchangeSuite extends FunSuite:
         val service = PlaceService(
           database.transactor,
           PostgresPlaceRepository(GazetteerService.ToleranceKm(10.0), None),
-          PlaceService.Site(Year(1800L))
+          PlaceService.Site(Year(1800L), Place.Search.Candidates(200))
         )
         val ids = Vector(Place.Id("zz_b"), Place.Id("Zz_a"), Place.Id("zz_é"), Place.Id("zz_𐐀"))
         ids.foreach(id =>

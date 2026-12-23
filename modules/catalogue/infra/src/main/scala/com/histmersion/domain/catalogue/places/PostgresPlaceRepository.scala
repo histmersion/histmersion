@@ -32,8 +32,10 @@ final class PostgresPlaceRepository(tolerance: GazetteerService.ToleranceKm, exc
   def counted(using ReadTx): Either[Problems, Figure.Count] =
     sql"SELECT count(*) FROM places".query[Figure.Count].rows.map(_.headOption.getOrElse(Figure.Count(0L)))
 
-  def search(asked: Place.Search, modernFrom: Year)(using ReadTx): Either[Problems, Vector[Place.Hit]] =
-    PlaceQueries.search(asked, modernFrom)
+  def search(asked: Place.Search, modernFrom: Year, candidates: Place.Search.Candidates)(using
+      ReadTx
+  ): Either[Problems, Vector[Place.Hit]] =
+    PlaceQueries.search(asked, modernFrom, candidates)
 
   def get(id: Place.Id, asOf: Option[Year], modernFrom: Year)(using
       ReadTx

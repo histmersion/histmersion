@@ -14,6 +14,7 @@ import org.ekrich.config.Config
 final case class PlacesConfig(
     pointToleranceKm: PlacesConfig.PointToleranceKm,
     searchLimit: PlacesConfig.SearchLimit,
+    searchCandidates: PlacesConfig.SearchCandidates,
     childrenLimit: PlacesConfig.ChildrenLimit,
     treeLimit: PlacesConfig.TreeLimit,
     treeDepth: PlacesConfig.TreeDepth,
@@ -60,6 +61,9 @@ object PlacesConfig:
 
   type SearchLimit = SearchLimit.T
   object SearchLimit extends Newtype[Int, Pure]
+
+  type SearchCandidates = SearchCandidates.T
+  object SearchCandidates extends Newtype[Int, Pure]
 
   type ChildrenLimit = ChildrenLimit.T
   object ChildrenLimit extends Newtype[Int, Pure]

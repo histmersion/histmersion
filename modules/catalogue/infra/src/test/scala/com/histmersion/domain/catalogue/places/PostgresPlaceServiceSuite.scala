@@ -120,7 +120,7 @@ final class PostgresPlaceServiceSuite extends PlaceServiceContract:
           PlaceService(
             transactor = database.transactor,
             repository = PostgresPlaceRepository(GazetteerService.ToleranceKm(10.0)),
-            site = PlaceService.Site(modernFrom = Year(1500L)),
+            site = PlaceService.Site(modernFrom = Year(1500L), candidates = PlaceServiceContract.candidates),
             referrers = referrers
           )
         )

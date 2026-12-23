@@ -26,7 +26,8 @@ final class InMemoryPlaceServiceSuite extends PlaceServiceContract:
         state,
         GeometryCodec(),
         GazetteerService.ToleranceKm(10.0),
-        referrers
+        referrers,
+        candidates = PlaceServiceContract.candidates
       )
     )
 
@@ -37,7 +38,8 @@ final class InMemoryPlaceServiceSuite extends PlaceServiceContract:
         state,
         GeometryCodec(),
         GazetteerService.ToleranceKm(10.0),
-        Referrers(Vector(Place.SourceReferrer.inMemory(state)))
+        Referrers(Vector(Place.SourceReferrer.inMemory(state))),
+        candidates = PlaceServiceContract.candidates
       )
     )
 
@@ -47,7 +49,8 @@ final class InMemoryPlaceServiceSuite extends PlaceServiceContract:
         seededState(extra),
         GeometryCodec(),
         GazetteerService.ToleranceKm(10.0),
-        Referrers.none
+        Referrers.none,
+        candidates = PlaceServiceContract.candidates
       )
     )
 

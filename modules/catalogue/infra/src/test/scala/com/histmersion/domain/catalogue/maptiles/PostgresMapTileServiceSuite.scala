@@ -4,7 +4,7 @@ package domain.catalogue.maptiles
 import domain.catalogue.events.TileRead
 import domain.catalogue.events.{Event, EventService, GeometryCodec, PostgresEventRepository}
 import domain.catalogue.gazetteer.GazetteerService
-import domain.catalogue.places.{PlaceService, PostgresPlaceRepository}
+import domain.catalogue.places.{Place, PlaceService, PostgresPlaceRepository}
 import domain.kernel.grant.Granted
 import domain.kernel.principal.Principal
 import domain.kernel.time.Year
@@ -68,7 +68,7 @@ final class PostgresMapTileServiceSuite extends MapTileServiceContract:
             PlaceService(
               database.transactor,
               PostgresPlaceRepository(GazetteerService.ToleranceKm(10.0)),
-              PlaceService.Site(Year(1500L))
+              PlaceService.Site(Year(1500L), Place.Search.Candidates(200))
             ),
             events,
             settings

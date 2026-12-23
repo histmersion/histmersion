@@ -107,7 +107,8 @@ final class PlacesControllersSuite extends FunSuite:
     PlaceService.InMemory(
       state,
       pointCodec,
-      GazetteerService.ToleranceKm(10.0)
+      GazetteerService.ToleranceKm(10.0),
+      candidates = Place.Search.Candidates(200)
     )
 
   private def controllers: PlacesControllers = controllersOver(service)

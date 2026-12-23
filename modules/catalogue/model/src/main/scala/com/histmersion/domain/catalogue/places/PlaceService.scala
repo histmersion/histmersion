@@ -66,7 +66,7 @@ trait PlaceService:
   def rename(from: Place.Id, to: Place.Id)(using Granted.CatalogueWrite): Either[Problems, Place.Renamed]
 
 object PlaceService:
-  final case class Site(modernFrom: Year)
+  final case class Site(modernFrom: Year, candidates: Place.Search.Candidates)
 
   private[catalogue] def placeKey(text: String): String =
     val withoutAside = text.replaceAll("\\([^)]*\\)", " ")
@@ -110,7 +110,9 @@ object PlaceService:
 
   trait Repository:
     def counted(using ReadTx): Either[Problems, Figure.Count]
-    def search(asked: Place.Search, modernFrom: Year)(using ReadTx): Either[Problems, Vector[Place.Hit]]
+    def search(asked: Place.Search, modernFrom: Year, candidates: Place.Search.Candidates)(using
+        ReadTx
+    ): Either[Problems, Vector[Place.Hit]]
     def get(id: Place.Id, asOf: Option[Year], modernFrom: Year)(using
         ReadTx
     ): Either[Problems, Option[Place.Entry]]
@@ -171,7 +173,7 @@ object PlaceService:
     def counted: Either[Problems, Figure.Count] = transactor.read(repository.counted)
 
     def search(asked: Place.Search)(using grant: Granted.CatalogueRead): Either[Problems, Vector[Place.Hit]] =
-      transactor.read(repository.search(asked, site.modernFrom))
+      transactor.read(repository.search(asked, site.modernFrom, site.candidates))
 
     def get(id: Place.Id, asOf: Option[Year])(using grant: Granted.CatalogueRead): Either[Problems, Place.Entry] =
       transactor.read {
@@ -274,7 +276,8 @@ object PlaceService:
       geometry: Event.Geometry.Codec,
       tolerance: GazetteerService.ToleranceKm,
       referrers: Referrers = Referrers.none,
-      exchange: Option[Carried.Site] = None
+      exchange: Option[Carried.Site] = None,
+      candidates: Place.Search.Candidates
   ) extends PlaceService:
     private def current: CatalogueState = state.get()
 
@@ -360,21 +363,39 @@ object PlaceService:
         importSource = place.importSource
       )
 
-    private def matches(text: String, place: Place, asOf: Option[Year]): Boolean =
-      if text.length < 3 then
-        val key = Geocode.key(text)
-        Geocode.key(labelOf(place)) == key || namesOf(place.id, asOf).exists(n => Geocode.key(nameOf(n.name)) == key)
-      else
-        val folded = text.toLowerCase(Locale.ROOT)
-        labelOf(place).toLowerCase(Locale.ROOT).contains(folded) ||
-        namesOf(place.id, asOf).exists(n => nameOf(n.name).toLowerCase(Locale.ROOT).contains(folded))
+    private def keyed(text: String, place: Place, asOf: Option[Year]): Boolean =
+      val key = Geocode.key(text)
+      Geocode.key(labelOf(place)) == key || namesOf(place.id, asOf).exists(n => Geocode.key(nameOf(n.name)) == key)
+
+    private def staged(text: String, asOf: Option[Year]): Place.Search.Staged =
+      val folded = Place.Search.folded(text)
+      val key = Geocode.key(text)
+      val names = current.names
+        .filter(n => asOf.forall(n.period.contains))
+        .map(n => (n, Place.Search.folded(nameOf(n.name))))
+      val imported = Set("wikidata", "geonames", "tgn")
+      Place.Search.Staged(
+        exact = names.collect { case (n, name) if name == folded => n.placeId },
+        keyed = current.places.values.toVector.filter(p => Geocode.key(labelOf(p)) == key).map(_.id),
+        curated = current.places.values.toVector
+          .filter(p =>
+            !p.importSource.exists(source => imported(Place.ImportSource.rawOf(source))) &&
+              Place.Search.folded(labelOf(p)).contains(folded)
+          )
+          .map(_.id),
+        prefixed = names.collect { case (n, name) if name.startsWith(folded) => n.name -> n.placeId },
+        contained = names.collect { case (n, name) if name.contains(folded) => n.placeId }
+      )
 
     def search(asked: Place.Search)(using grant: Granted.CatalogueRead): Either[Problems, Vector[Place.Hit]] = {
       val text = asked.text.map(t => Place.Search.Text.rawOf(t).trim).filter(_.nonEmpty)
+      val chosen = text.filter(_.length >= 3).map(t => staged(t, asked.asOf).chosen(asked.limit, candidates))
       val hits = current.places.values.toVector
         .filterNot(p => current.removals.contains(p.id))
         .filter(p => visible(p, asked.asOf))
-        .filter(p => text.forall(t => matches(t, p, asked.asOf)))
+        .filter(p =>
+          text.forall(t => if t.length < 3 then keyed(t, p, asked.asOf) else chosen.exists(_.contains(p.id)))
+        )
         .map { p =>
           val summary = summaryOf(p, asked.asOf)
           val matched = text.flatMap { t =>
@@ -428,7 +449,8 @@ object PlaceService:
               counts = None,
               hasBoundary =
                 if geometryOf(place).isDefined then Place.HasBoundary.Bounded else Place.HasBoundary.Unbounded,
-              descriptions = current.descriptions.filter(d => d.placeId == resolved),
+              descriptions =
+                current.descriptions.filter(d => d.placeId == resolved).sorted(using Place.Description.ordering),
               timeBasis =
                 if place.period.start.isDefined then Place.Entry.TimeBasis.Dated else Place.Entry.TimeBasis.Grouping,
               locationPrecision = Place.Entry.LocationPrecision.Stated,

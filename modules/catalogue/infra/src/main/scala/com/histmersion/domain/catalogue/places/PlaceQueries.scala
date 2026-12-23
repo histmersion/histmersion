@@ -31,28 +31,46 @@ private[places] object PlaceQueries:
       importSource = row.importSource
     )
 
-  def search(asked: Place.Search, modernFrom: Year)(using ReadTx): Either[Problems, Vector[Place.Hit]] =
+  def search(asked: Place.Search, modernFrom: Year, candidates: Place.Search.Candidates)(using
+      ReadTx
+  ): Either[Problems, Vector[Place.Hit]] =
     val text = asked.text.map(t => Place.Search.Text.rawOf(t).trim).filter(_.nonEmpty)
     val cont = text.map(contains).getOrElse("%")
     val pre = text.map(startsWith).getOrElse("%")
     val exact = text
     val long = text.filter(_.length >= 3)
     val short = text.filter(_.length < 3).map(Geocode.key)
+    val keyed = long.map(Geocode.key)
     val n = asked.limit.map(l => Place.Search.Limit.rawOf(l)).getOrElse(Int.MaxValue).max(1)
+    val stage = Place.Search.Candidates.rawOf(candidates)
+    val named = sql"(${asked.asOf}::bigint IS NULL OR period @> ${asked.asOf}::bigint)"
     val pm =
       if asked.asOf.exists(a => Ordering[Year].lt(a, modernFrom)) then
         sql" AND NOT (${importedSql(sql"p")} AND ${modernSql(sql"p")})"
       else sql""
     val ranked =
-      sql"""WITH ${windowCte(asked.asOf.map(y => (y, y)), modernFrom)}, cand AS MATERIALIZED (
-              SELECT p.id FROM places p WHERE $long::text IS NOT NULL AND p.label ILIKE $cont ESCAPE '\\'$pm
+      sql"""WITH ${windowCte(asked.asOf.map(y => (y, y)), modernFrom)}, early AS MATERIALIZED (
+              SELECT place_id AS id FROM place_names WHERE $long::text IS NOT NULL AND lower(name) = lower($long::text)
+                AND $named
               UNION
-              SELECT place_id FROM place_names WHERE $long::text IS NOT NULL AND name ILIKE $cont ESCAPE '\\'
-                AND (${asked.asOf}::bigint IS NULL OR period @> ${asked.asOf}::bigint)
+              SELECT p.id FROM places p WHERE $keyed::text IS NOT NULL AND histmersion_place_key(p.label) = $keyed::text
+              UNION
+              SELECT p.id FROM places p WHERE $long::text IS NOT NULL AND $curatedSql
+                AND p.label ILIKE $cont ESCAPE '\\'
+              UNION
+              (SELECT place_id FROM place_names WHERE $long::text IS NOT NULL AND lower(name) LIKE lower($pre) ESCAPE '\\'
+                 AND $named
+               ORDER BY lower(name), place_id LIMIT $stage)
               UNION
               SELECT p.id FROM places p WHERE $short::text IS NOT NULL AND histmersion_place_key(p.label) = $short::text$pm
               UNION
-              SELECT place_id FROM place_names WHERE $short::text IS NOT NULL AND histmersion_place_key(name) = $short::text)
+              SELECT place_id FROM place_names WHERE $short::text IS NOT NULL AND histmersion_place_key(name) = $short::text
+            ), late AS MATERIALIZED (
+              SELECT DISTINCT place_id AS id FROM place_names
+              WHERE $long::text IS NOT NULL AND (SELECT count(*) FROM early) < $n
+                AND name ILIKE $cont ESCAPE '\\' AND $named
+              ORDER BY place_id LIMIT $stage
+            ), cand AS MATERIALIZED (SELECT id FROM early UNION SELECT id FROM late)
             SELECT p.id FROM places p
             LEFT JOIN LATERAL (
               SELECT count(*)::int AS n FROM finding_places fp WHERE fp.place_id = p.id
@@ -242,11 +260,12 @@ private[places] object PlaceQueries:
                 SELECT r.child_id FROM place_relations r JOIN descendants d ON r.parent_id = d.id
                 JOIN places c ON c.id = r.child_id
                 WHERE NOT ${importedSql(sql"c")}
+              ), ids AS MATERIALIZED (
+                SELECT DISTINCT fp.finding_id FROM descendants d
+                JOIN finding_places fp ON fp.place_id = d.id
               ), matched AS MATERIALIZED (
-                SELECT DISTINCT f.id, f.citekey FROM descendants d
-                JOIN places p ON p.id = d.id
-                JOIN finding_places fp ON fp.place_id = p.id
-                JOIN findings f ON f.id = fp.finding_id
+                SELECT f.id, f.citekey FROM ids
+                JOIN findings f ON f.id = ids.finding_id
                 JOIN sources s ON s.citekey = f.citekey
               ), source_keys AS MATERIALIZED (
                 SELECT DISTINCT citekey FROM matched
@@ -388,10 +407,10 @@ private[places] object PlaceQueries:
 
   private def descriptionsOf(id: Place.Id)(using ReadTx): Either[Problems, Vector[Place.Description]] =
     sql"""SELECT text, lang, import_source, import_ref, import_version FROM place_descriptions WHERE place_id = $id
-          ORDER BY (lang = 'en') DESC, lang,
+          ORDER BY (NULLIF(lang, '') IS NOT DISTINCT FROM 'en') DESC, NULLIF(lang, '') COLLATE "C" ASC NULLS LAST,
                    CASE WHEN import_source LIKE 'lpf:%' THEN 1 WHEN import_source = 'wikidata' THEN 2
                         WHEN import_source = 'tgn' THEN 3 ELSE 4 END,
-                   import_ref"""
+                   import_ref COLLATE "C", import_source COLLATE "C""""
       .query[DescriptionRow.Tuple]
       .rows
       .map(_.map(DescriptionRow.fromTuple))

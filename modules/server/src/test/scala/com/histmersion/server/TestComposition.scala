@@ -335,7 +335,8 @@ final case class TestComposition(
       places: PlaceService = PlaceService.InMemory(
         catalogue,
         GeometryCodec(),
-        GazetteerService.ToleranceKm(10.0)
+        GazetteerService.ToleranceKm(10.0),
+        candidates = Place.Search.Candidates(200)
       ),
       placesLimits: PlacesControllers.Limits = TestComposition.placesLimits,
       periods: PeriodService = PeriodService.InMemory(transactions.cell(PeriodService.State(Vector.empty, Map.empty))),
@@ -493,7 +494,8 @@ final case class TestComposition(
       places: PlaceService = PlaceService.InMemory(
         catalogue,
         GeometryCodec(),
-        GazetteerService.ToleranceKm(10.0)
+        GazetteerService.ToleranceKm(10.0),
+        candidates = Place.Search.Candidates(200)
       ),
       placesLimits: PlacesControllers.Limits = TestComposition.placesLimits,
       periods: PeriodService = PeriodService.InMemory(transactions.cell(PeriodService.State(Vector.empty, Map.empty))),

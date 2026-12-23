@@ -311,7 +311,8 @@ object CatalogueContributionSuite extends Assertions:
               state,
               GeometryCodec(),
               GazetteerService.ToleranceKm(10.0),
-              exchange = Some(site)
+              exchange = Some(site),
+              candidates = Place.Search.Candidates(200)
             ),
             EventService.InMemory(
               state,
@@ -415,7 +416,7 @@ object CatalogueContributionSuite extends Assertions:
                 PlaceService(
                   database.transactor,
                   PostgresPlaceRepository(GazetteerService.ToleranceKm(10.0), Some(site)),
-                  PlaceService.Site(Year(1800L))
+                  PlaceService.Site(Year(1800L), Place.Search.Candidates(200))
                 ),
                 EventService(
                   database.transactor,
@@ -520,7 +521,7 @@ object CatalogueContributionSuite extends Assertions:
                       PlaceService(
                         database.transactor,
                         PostgresPlaceRepository(GazetteerService.ToleranceKm(10.0), Some(location)),
-                        PlaceService.Site(Year(1800L))
+                        PlaceService.Site(Year(1800L), Place.Search.Candidates(200))
                       ),
                       EventService(
                         database.transactor,

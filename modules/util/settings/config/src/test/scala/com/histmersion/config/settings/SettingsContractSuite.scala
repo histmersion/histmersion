@@ -54,6 +54,7 @@ final class SettingsContractSuite extends FunSuite:
     "histmersion.cli.follow-poll-millis",
     "histmersion.cli.follow-backoff-seconds",
     "histmersion.cli.follow-failed-polls",
+    "histmersion.places.search-candidates",
     "histmersion.periods.min-year",
     "histmersion.periods.max-year",
     "histmersion.agents.providers.codex.vacuum-seconds",

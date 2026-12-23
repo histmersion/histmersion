@@ -47,7 +47,8 @@ final class InMemoryMapTileServiceSuite extends MapTileServiceContract:
         PlaceService.InMemory(
           state,
           GeometryCodec(),
-          GazetteerService.ToleranceKm(10.0)
+          GazetteerService.ToleranceKm(10.0),
+          candidates = Place.Search.Candidates(200)
         ),
         events,
         settings

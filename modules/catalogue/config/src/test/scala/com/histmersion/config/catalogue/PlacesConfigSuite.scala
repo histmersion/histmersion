@@ -12,6 +12,7 @@ final class PlacesConfigSuite extends FunSuite:
   private val all =
     """point-tolerance-km = 10,
       |search-limit = 20,
+      |search-candidates = 200,
       |children-limit = 200,
       |tree-limit = 500,
       |tree-depth = 6,
@@ -37,11 +38,12 @@ final class PlacesConfigSuite extends FunSuite:
       |  point-area-fix-seconds = 20
       |}""".stripMargin
 
-  test("histmersion.places.* reads as the typed settings, all 24 keys"):
+  test("histmersion.places.* reads as the typed settings, all 25 keys"):
     val read = PlacesConfigSuite.this.read(all)
     assert(read.isRight, read.toString)
     val config = read.toOption.get
     assertEquals(config.searchLimit, PlacesConfig.SearchLimit(20))
+    assertEquals(config.searchCandidates, PlacesConfig.SearchCandidates(200))
     assertEquals(config.treeDepth, PlacesConfig.TreeDepth(6))
     assertEquals(config.modernFrom, Year(1500L))
     assertEquals(config.pointToleranceKm, PlacesConfig.PointToleranceKm(10d))

@@ -856,3 +856,6 @@ abstract class PlaceServiceContract extends FunSuite:
         "the finding's place match followed the rename: no dangling reference"
       )
     }
+
+object PlaceServiceContract:
+  def candidates: Place.Search.Candidates = Place.Search.Candidates(200)

@@ -2,7 +2,7 @@ package com.histmersion
 package domain.catalogue.places.refinement
 
 import domain.catalogue.gazetteer.GazetteerService
-import domain.catalogue.places.{PlaceService, PostgresPlaceRepository}
+import domain.catalogue.places.{Place, PlaceService, PostgresPlaceRepository}
 import domain.kernel.time.Year
 import util.database.{Instance, TestDatabase}
 import util.database.Sql.written
@@ -45,7 +45,7 @@ final class PostgresServiceSuite extends ServiceContract:
           PlaceService(
             database.transactor,
             PostgresPlaceRepository(GazetteerService.ToleranceKm(10.0)),
-            PlaceService.Site(Year(1800L))
+            PlaceService.Site(Year(1800L), Place.Search.Candidates(200))
           )
         )
       }

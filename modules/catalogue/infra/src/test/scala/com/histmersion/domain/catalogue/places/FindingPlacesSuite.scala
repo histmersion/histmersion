@@ -65,7 +65,7 @@ final class FindingPlacesSuite extends FunSuite:
     given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
     given Creator = Creator.Manual(Creator.Part.Known(Creator.Surface.Rest))
     val kept = SharedState(state())
-    val service = PlaceService.InMemory(kept, codec, tolerance)
+    val service = PlaceService.InMemory(kept, codec, tolerance, candidates = Place.Search.Candidates(200))
     val changed = service
       .setOverride(id, Place.OverrideEdit.Put(None, Some((Some(Year(-2000L)), Some(Year(-1900L)))), None, None))
       .toOption

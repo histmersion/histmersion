@@ -3,7 +3,7 @@ package server
 
 import domain.catalogue.events.GeometryCodec
 import domain.catalogue.gazetteer.GazetteerService
-import domain.catalogue.places.{CatalogueState, PictureCategoryService, PlaceService}
+import domain.catalogue.places.{CatalogueState, PictureCategoryService, Place, PlaceService}
 import domain.kernel.entity.Id
 import domain.kernel.problem.Problems
 import domain.media.MediaState
@@ -37,7 +37,12 @@ object InMemoryMediaStoreSuite:
     val displays = DisplayService.InMemory(state, memory, targets)
     val imports = ImportService.InMemory(state, memory, TestComposition.clock)
     val catalogue = transactions.cell(CatalogueState.empty)
-    val places = PlaceService.InMemory(catalogue, GeometryCodec(), GazetteerService.ToleranceKm(10.0))
+    val places = PlaceService.InMemory(
+      catalogue,
+      GeometryCodec(),
+      GazetteerService.ToleranceKm(10.0),
+      candidates = Place.Search.Candidates(200)
+    )
     val categories = PictureCategoryService.InMemory(catalogue)
     use(
       MediaStoreContract.Fixture(

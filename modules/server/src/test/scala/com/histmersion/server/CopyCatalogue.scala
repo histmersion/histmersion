@@ -9,6 +9,7 @@ import domain.catalogue.gazetteer.GazetteerService
 import domain.catalogue.periods.PeriodService
 import domain.catalogue.places.{
   CatalogueState,
+  Place,
   PlaceScopeService,
   PlaceService,
   PostgresPlaceRepository,
@@ -117,7 +118,7 @@ object CopyCatalogue:
     val places = PlaceService(
       database.transactor,
       PostgresPlaceRepository(GazetteerService.ToleranceKm(10.0)),
-      PlaceService.Site(Year(1500L))
+      PlaceService.Site(Year(1500L), Place.Search.Candidates(200))
     )
     val network = Access.Written("127.0.0.0/8").network.get
     val composition = TestComposition("histmersion.server.port = 8000", Vector(network), TestComposition.owner)

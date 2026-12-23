@@ -1347,7 +1347,10 @@ object Serving:
                                 PostgresPlaceRepository(
                                   placesConf.pointToleranceKm.transformInto[GazetteerService.ToleranceKm]
                                 ),
-                                PlaceService.Site(modernFrom = placesConf.modernFrom),
+                                PlaceService.Site(
+                                  modernFrom = placesConf.modernFrom,
+                                  candidates = Place.Search.Candidates.lift.carried(placesConf.searchCandidates)
+                                ),
                                 referrers = Referrers(Vector(PostgresPlaceSourceReferrer()))
                               ),
                               siteTypes = RefinementService(

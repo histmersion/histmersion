@@ -36,6 +36,7 @@ final class InMemoryServiceSuite extends ServiceContract:
       PlaceService.InMemory(
         state,
         GeometryCodec(),
-        GazetteerService.ToleranceKm(10.0)
+        GazetteerService.ToleranceKm(10.0),
+        candidates = Place.Search.Candidates(200)
       )
     )

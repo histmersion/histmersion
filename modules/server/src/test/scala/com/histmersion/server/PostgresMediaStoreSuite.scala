@@ -4,6 +4,7 @@ package server
 import domain.catalogue.gazetteer.GazetteerService
 import domain.catalogue.places.{
   PictureCategoryService,
+  Place,
   PlaceService,
   PostgresPictureCategories,
   PostgresPlaceRepository
@@ -53,7 +54,7 @@ object PostgresMediaStoreSuite extends Assertions:
         val places = PlaceService(
           database.transactor,
           PostgresPlaceRepository(GazetteerService.ToleranceKm(10.0)),
-          PlaceService.Site(Year(1800L))
+          PlaceService.Site(Year(1800L), Place.Search.Candidates(200))
         )
         val categories = PictureCategoryService(database.transactor, PostgresPictureCategories())
         val result = use(

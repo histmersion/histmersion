@@ -10,7 +10,7 @@ import domain.catalogue.maptiles.{MapTileService, MvtWriter}
 import domain.catalogue.places.PictureSiteService
 import domain.catalogue.places.PostgresPictureSites
 import domain.catalogue.places.{PictureEquivalentsService, PostgresPictureEquivalents}
-import domain.catalogue.places.{PlaceService, PostgresPlaceRepository}
+import domain.catalogue.places.{Place, PlaceService, PostgresPlaceRepository}
 import domain.kernel.entity.IdSource
 import domain.library.citations.{Articles, CitationService, Cited, PostgresEdgeRepository}
 import domain.library.findings.{FindingService, PostgresFindingRepository}
@@ -110,7 +110,7 @@ object MediaOracleServer:
       places = PlaceService(
         database.transactor,
         PostgresPlaceRepository(GazetteerService.ToleranceKm(10.0)),
-        PlaceService.Site(TestComposition.tileSettings.modernFrom)
+        PlaceService.Site(TestComposition.tileSettings.modernFrom, Place.Search.Candidates(200))
       ),
       events = EventService(
         database.transactor,
