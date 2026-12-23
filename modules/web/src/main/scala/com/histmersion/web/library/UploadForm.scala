@@ -22,12 +22,15 @@ final class UploadForm(allowed: Allowed[Permission.LibraryWrite], transport: Fet
   private given Allowed[Permission.LibraryWrite] = allowed
   private val request: Request[
     (
-        Option[Citekey],
-        Option[Ingest.Name],
-        Option[Ingest.Quality],
-        Option[Ingest.Force],
-        Option[Ingest.Item],
-        Vector[Ingest.Part]
+        (
+            Option[Citekey],
+            Option[Ingest.Name],
+            Option[Ingest.Quality],
+            Option[Ingest.Force],
+            Option[Ingest.Item],
+            Vector[Ingest.Part]
+        ),
+        Ingest.Described
     ),
     Ingest.Accepted
   ] = Request.of(IngestOperations, IngestOperations.Upload, transport)
@@ -114,17 +117,23 @@ final class UploadForm(allowed: Allowed[Permission.LibraryWrite], transport: Fet
         preparing.set(UploadForm.State.Ready)
         request.run(
           (
-            key.now(),
-            name,
-            quality.now(),
-            force.now(),
-            None,
-            Vector(Ingest.Part(Ingest.Part.Name("file"), bytes, name))
+            (
+              key.now(),
+              name,
+              quality.now(),
+              force.now(),
+              None,
+              Vector(Ingest.Part(Ingest.Part.Name("file"), bytes, name))
+            ),
+            UploadForm.undescribed
           )
         )
       )
       .`catch`[Unit](_ => preparing.set(UploadForm.State.Failed))
 
 object UploadForm:
+  def undescribed: Ingest.Described =
+    Ingest.Described(title = None, authors = Vector.empty, year = None, doi = None, provenance = None)
+
   enum State derives CanEqual:
     case Ready, Reading, Failed
