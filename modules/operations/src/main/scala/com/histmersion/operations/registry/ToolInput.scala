@@ -12,16 +12,16 @@ import io.circe.Json
 import io.circe.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
 import sttp.apispec.circe.*
+import sttp.tapir.Schema
 import sttp.tapir.docs.apispec.schema.TapirSchemaToJsonSchema
 
 type ToolInput = ToolInput.T
 object ToolInput extends Newtype[String, Pure]:
-  def named[A](using derived: KindlingsSchema[A]): ToolInput =
-    carry(
-      TapirSchemaToJsonSchema(derived.schema, markOptionsAsNullable = true).asJson
-        .mapObject(_.remove("$schema"))
-        .noSpaces
-    )
+  def document[A](schema: Schema[A]): ToolInput =
+    carry(TapirSchemaToJsonSchema(schema, markOptionsAsNullable = true).asJson.noSpaces)
+
+  def named[A](schema: Schema[A]): ToolInput =
+    carry(TapirSchemaToJsonSchema(schema, markOptionsAsNullable = true).asJson.mapObject(_.remove("$schema")).noSpaces)
 
   def of[A](using derived: KindlingsSchema[A]): ToolInput =
     val top = untitled(TapirSchemaToJsonSchema(derived.schema, markOptionsAsNullable = true).asJson)

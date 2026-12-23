@@ -167,33 +167,54 @@ object Planner:
   private given findingRegion: Transformer[EnrichmentAnswer.Text, Finding.Region] = Finding.Region.lift.carried(_)
   private given periodName: Transformer[EnrichmentAnswer.Text, Finding.PeriodName] = Finding.PeriodName.lift.carried(_)
   private given findingTag: Transformer[EnrichmentAnswer.Text, Finding.Tag] = Finding.Tag.lift.carried(_)
+  private given proposal: Transformer[EnrichmentAnswer.Finding, EnrichmentCheck.Proposal] =
+    _.into[EnrichmentCheck.Proposal]
+      .withFieldComputed(_.tags, _.tags.getOrElse(Vector.empty).transformInto[Vector[Finding.Tag]])
+      .transform
 
   trait Lookup:
     def places(record: RunService.Record): Either[Problems, EnrichmentCheck.Places]
     def links(record: RunService.Record): Either[Problems, EnrichmentCheck.Links]
 
   def classificationShape: Answer.Shape = Answer.Shape(
-    Answer.Schema.lift.carried(ToolInput.named(summon[KindlingsSchema[EnrichmentAnswer.Classification]].schema)),
+    Answer.Schema.lift.carried(ToolInput.document(summon[KindlingsSchema[EnrichmentAnswer.Classification]].schema)),
     None
   )
   def findingsShape: Answer.Shape = Answer.Shape(
-    Answer.Schema.lift.carried(ToolInput.named(summon[KindlingsSchema[EnrichmentAnswer.Findings]].schema)),
+    Answer.Schema.lift.carried(ToolInput.document(summon[KindlingsSchema[EnrichmentAnswer.Findings]].schema)),
     None
   )
   def notesShape: Answer.Shape = Answer.Shape(
-    Answer.Schema.lift.carried(ToolInput.named(summon[KindlingsSchema[EnrichmentAnswer.Notes]].schema)),
+    Answer.Schema.lift.carried(ToolInput.document(summon[KindlingsSchema[EnrichmentAnswer.Notes]].schema)),
     None
   )
   def classification(wire: Answer[EnrichmentAnswer.Classification]): Answer[EnrichmentCheck.Classification] =
     new Answer[EnrichmentCheck.Classification]:
       def shape: Answer.Shape = wire.shape
       def decode(text: Message.Text): Either[Answer.Decoding, EnrichmentCheck.Classification] =
-        wire.decode(text).map(_.transformInto[EnrichmentCheck.Classification])
+        wire
+          .decode(text)
+          .map(
+            _.into[EnrichmentCheck.Classification]
+              .withFieldComputed(_.topics, _.topics.getOrElse(Vector.empty).transformInto[Vector[Source.Topic]])
+              .withFieldComputed(_.regions, _.regions.getOrElse(Vector.empty).transformInto[Vector[Source.Region]])
+              .withFieldComputed(_.tags, _.tags.getOrElse(Vector.empty).transformInto[Vector[Source.Tag]])
+              .transform
+          )
   def findings(wire: Answer[EnrichmentAnswer.Findings]): Answer[EnrichmentCheck.Findings] =
     new Answer[EnrichmentCheck.Findings]:
       def shape: Answer.Shape = wire.shape
       def decode(text: Message.Text): Either[Answer.Decoding, EnrichmentCheck.Findings] =
-        wire.decode(text).map(_.transformInto[EnrichmentCheck.Findings])
+        wire
+          .decode(text)
+          .map(
+            _.into[EnrichmentCheck.Findings]
+              .withFieldComputed(
+                _.findings,
+                _.findings.getOrElse(Vector.empty).transformInto[Vector[EnrichmentCheck.Proposal]]
+              )
+              .transform
+          )
   def notes(wire: Answer[EnrichmentAnswer.Notes]): Answer[Source.Notes] = new Answer[Source.Notes]:
     def shape: Answer.Shape = wire.shape
     def decode(text: Message.Text): Either[Answer.Decoding, Source.Notes] =
