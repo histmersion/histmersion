@@ -3,9 +3,14 @@ package server
 
 import domain.automation.agents.{Lease, LeaseService, RunService}
 import domain.automation.managers.{ManagerService, ManagerState, ScheduleService}
+import domain.automation.worklists.QueueService
 import domain.kernel.entity.IdSource
+import util.data.exchange.Carried
 import util.database.SharedMemory
+import util.identity.Ids
 import util.jobs.RunJobs
+
+import java.util.Random
 
 final class InMemorySupervisorSuite extends SupervisorContract:
   protected def withEngine[A](use: SupervisorContract.Engine => A): A =
@@ -29,6 +34,10 @@ final class InMemorySupervisorSuite extends SupervisorContract:
         runs,
         leases,
         lease,
-        ScheduleService.InMemory(memory.cell(Vector.empty), memory, managers, clock)
+        ScheduleService.InMemory(memory.cell(Vector.empty), memory, managers, clock),
+        QueueService.InMemory(
+          memory.cell(Vector.empty),
+          Carried.Site(clock, Ids(clock, Random(61)), TestComposition.origin)
+        )
       )
     )

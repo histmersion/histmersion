@@ -108,6 +108,48 @@ object ManagerAnswers:
     case HintRecorder.Refused.NoHint =>
       entry(problemCase = "NoHint", text = "a hint-effect run names its hint (params.hint)")
 
+  def steering(problem: Steering.Refused): WireProblem = problem match
+    case Steering.Refused.UnknownKind(kind) =>
+      entry(problemCase = "UnknownKind", text = s"no manager kind ${kind.shown} is registered")
+    case Steering.Refused.UnknownItem(item) =>
+      entry(problemCase = "UnknownItem", text = s"no registered manager kind declares the item kind ${item.shown}")
+    case Steering.Refused.Foreign(item, kind) =>
+      entry(problemCase = "Foreign", text = s"the ${kind.shown} manager takes no ${item.shown} items")
+    case Steering.Refused.NeedsGoal(kind) =>
+      entry(problemCase = "NeedsGoal", text = s"a ${kind.shown} manager works for a goal: give its slug")
+    case Steering.Refused.LibraryWide(kind) =>
+      entry(problemCase = "LibraryWide", text = s"the ${kind.shown} manager is library-wide: it takes no goal")
+    case Steering.Refused.Settings(kind, keys, known) =>
+      entry(
+        problemCase = "Settings",
+        text = s"a ${kind.shown} manager has no setting ${keys.map(_.shown).mkString(", ")}; its settings are " +
+          known.map(_.shown).mkString(", ")
+      )
+    case Steering.Refused.Elsewhere(item, manager) =>
+      entry(problemCase = "Elsewhere", text = s"item ${item.shown} is not one of manager ${manager.shown}'s")
+    case Steering.Refused.Until(until) =>
+      entry(problemCase = "Until", text = s"'${until.shown}' is not a date (2026-11-01) or an instant")
+    case Steering.Refused.NoRuns =>
+      entry(problemCase = "NoRuns", text = "runs cannot be controlled: the agents' engine is not running")
+
+  def controllers(problem: ManagerControllers.Refused): WireProblem = problem match
+    case ManagerControllers.Refused.Status(word) =>
+      entry(
+        problemCase = "Status",
+        text = s"no item status '${word.shown}': pending, held, active, done, stopped, failed or cancelled"
+      )
+    case ManagerControllers.Refused.Action(word) =>
+      entry(
+        problemCase = "Action",
+        text = s"no item action '${word.shown}': hold, release, skip, reopen or priority (with a priority)"
+      )
+    case ManagerControllers.Refused.Sweep(word) =>
+      entry(problemCase = "Sweep", text = s"no sweep '${word.shown}': acquisition or currency")
+    case ManagerControllers.Refused.Suggested =>
+      entry(problemCase = "Suggested", text = "a hint either carries its effect or asks for a suggestion, not both")
+    case ManagerControllers.Refused.Exists(slug) =>
+      entry(problemCase = "Exists", text = s"the goal ${slug.shown} exists already: an area is a new goal")
+
   private def entry(problemCase: String, text: String): WireProblem =
     WireProblem(WireProblem.Group("managers"), Text.problemCase(problemCase), Text.text(text))
 

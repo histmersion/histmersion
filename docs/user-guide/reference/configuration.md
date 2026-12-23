@@ -517,6 +517,8 @@ with the reason shown in parentheses. Credential defaults are withheld by the ca
 | <code>histmersion.agents.seed.max-articles</code> | Number |  | <code>6</code> | Rebuilt | articles per plan |
 | <code>histmersion.agents.seed.max-overlap</code> | Number |  | <code>0.5</code> | Rebuilt | and shares less than this share (0..1) of them with any article of the area |
 | <code>histmersion.agents.seed.min-sources</code> | Number |  | <code>5</code> | Rebuilt | a proposed article's filter returns at least this many sources |
+| <code>histmersion.agents.seed.overlap-sources</code> | Number | <code>HISTMERSION&#95;AGENTS&#95;SEED&#95;OVERLAP&#95;SOURCES</code> | <code>1000</code> | Rebuilt | sources of a filter an overlap is measured on |
+| <code>histmersion.agents.seed.vocabulary</code> | Number | <code>HISTMERSION&#95;AGENTS&#95;SEED&#95;VOCABULARY</code> | <code>40</code> | Rebuilt | most used topics and tags the planner is shown |
 | <code>histmersion.agents.state.max-bytes</code> | Number | <code>HISTMERSION&#95;AGENTS&#95;STATE&#95;MAX&#95;BYTES</code> | <code>1048576</code> | Rebuilt | largest scratch document in UTF-8 bytes, as sent and as stored |
 | <code>histmersion.agents.state.number-digits</code> | Number | <code>HISTMERSION&#95;AGENTS&#95;STATE&#95;NUMBER&#95;DIGITS</code> | <code>1000</code> | Rebuilt | most digits of one number written out in full, 1 to 16383 |
 | <code>histmersion.agents.step.max-iterations</code> | Number |  | <code>6</code> | Rebuilt | tool-loop iterations of a probe (at most 3); a run's step uses its agent's max-turns |

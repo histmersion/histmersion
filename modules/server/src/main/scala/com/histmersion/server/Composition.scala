@@ -4,7 +4,7 @@ package server
 import api.automation.agents.{AgentOperations, AgentStateOperations, RunOperations}
 import api.automation.approvals.ApprovalOperations
 import api.automation.goals.GoalOperations
-import api.automation.managers.HintAnswer
+import api.automation.managers.{HintAnswer, ManagerOperations}
 import api.automation.models.{ModelOperations, ProbeInfo, QuotaGuardInfo, QuotaGuardOperations}
 import api.automation.worklists.QueueOperations
 import api.basemap.BasemapOperations
@@ -165,7 +165,16 @@ import domain.automation.goals.{
   GoalRecordService,
   GoalService
 }
-import domain.automation.managers.{Admission as ManagerAdmission, ManagerService, ScheduleService, Supervisor}
+import domain.automation.managers.{
+  Admission as ManagerAdmission,
+  ManagerControllers,
+  ManagerService,
+  ManagersHandlers,
+  RaisedTasks,
+  ScheduleService,
+  Steering,
+  Supervisor
+}
 import domain.automation.managers.hints.{
   HintApproval,
   HintBook,
@@ -644,6 +653,7 @@ final class Composition(
     val runStorage: Option[RunStorage] = None,
     val managerStore: Option[ManagerService] = None,
     val scheduleStore: Option[ScheduleService] = None,
+    val managersSettings: Option[ManagersConfig.Settings] = None,
     val runSupervision: Option[Live[RunSupervisor.Settings]] = None,
     val runGraph: Option[Graph[Layers, Http^{}]] = None,
     val runWatchdog: Option[Live[RunWatchdog.Settings]] = None,
@@ -883,6 +893,7 @@ final class Composition(
       registry.commands[GoalOperations](GoalOperations) ++
       registry.commands[AgentStateOperations](AgentStateOperations) ++
       registry.commands[RunOperations](RunOperations) ++
+      registry.commands[ManagerOperations](ManagerOperations) ++
       registry.commands[ApprovalOperations](ApprovalOperations) ++
       registry.commands[AgentOperations](AgentOperations) ++
       registry.commands[ModelOperations](ModelOperations) ++
@@ -932,6 +943,7 @@ final class Composition(
       GoalOperations.requirements ++
       AgentStateOperations.requirements ++
       RunOperations.requirements ++
+      ManagerOperations.requirements ++
       ApprovalOperations.requirements ++
       AgentOperations.requirements ++
       ModelOperations.requirements ++
@@ -1321,6 +1333,45 @@ final class Composition(
       PlanEffect(approvalProposals),
       GoalPlanEffect(approvalProposals)
     ) ++ hintBook.map(HintApproval(_)).toVector
+  lazy val managerDecisions: Supervisor.Approvals = new Supervisor.Approvals:
+    def decided(id: Approval.Id): Either[Problems, ManagerKindDefinition.Decided] =
+      approvals
+        .found(id)
+        .map(record =>
+          record.state match
+            case DecisionState.Open     => ManagerKindDefinition.Decided.Open
+            case DecisionState.Approved => ManagerKindDefinition.Decided.Approved
+            case DecisionState.Rejected => ManagerKindDefinition.Decided.Rejected
+            case DecisionState.Failed   => ManagerKindDefinition.Decided.Failed
+        )
+  lazy val managerControllers: Option[ManagerControllers] =
+    (managerStore, scheduleStore, hintBook, managersSettings) match
+      case (Some(store), Some(schedules), Some(book), Some(settings)) =>
+        Some(
+          ManagerControllers(
+            store,
+            Steering(
+              store,
+              managerKinds,
+              runControllers.fold(Steering.Runs.none)(ManagerControllers.EngineRuns(_)),
+              managerDecisions,
+              mediaTransactions,
+              clock
+            ),
+            book,
+            schedules,
+            goalControllers,
+            runControllers,
+            mediaTransactions,
+            ManagerControllers.Limits(
+              page = Steering.Count.lift.carried(searchLimits.page),
+              most = Steering.Count.lift.carried(searchLimits.most),
+              least = settings.minInterval
+            )
+          )
+        )
+      case _ => None
+  lazy val managerHandlers: ManagersHandlers = ManagersHandlers(managerControllers, authorizer)
   lazy val hintBook: Option[HintBook] = managerStore.map(store =>
     HintBook(store, approvals, managerKinds, HintEffect.Facets.none, HintStorage.approvals, mediaTransactions)
   )
@@ -1406,17 +1457,6 @@ final class Composition(
     )
     (managerStore, scheduleStore, runStorage, runSupervisor.flatMap(_.lease), settings.running) match
       case (Some(store), Some(schedules), Some(storage), Some(lease), ManagersConfig.Running.On) =>
-        val decisions = new Supervisor.Approvals:
-          def decided(id: Approval.Id): Either[Problems, ManagerKindDefinition.Decided] =
-            approvals
-              .found(id)
-              .map(record =>
-                record.state match
-                  case DecisionState.Open     => ManagerKindDefinition.Decided.Open
-                  case DecisionState.Approved => ManagerKindDefinition.Decided.Approved
-                  case DecisionState.Rejected => ManagerKindDefinition.Decided.Rejected
-                  case DecisionState.Failed   => ManagerKindDefinition.Decided.Failed
-              )
         val kinds = managerKinds
         for
           _ <- Supervisor.ensured(store, kinds)
@@ -1426,7 +1466,8 @@ final class Composition(
             storage.leases,
             schedules,
             kinds,
-            decisions,
+            managerDecisions,
+            RaisedTasks(queues, summon[Creator]),
             ManagerAdmission.roundRobin,
             settings.supervisor,
             clock
@@ -2060,6 +2101,7 @@ final class Composition(
       registry.references(GoalOperations) ++
       registry.references(AgentStateOperations) ++
       registry.references(RunOperations) ++
+      registry.references(ManagerOperations) ++
       registry.references(ApprovalOperations) ++
       registry.references(AgentOperations) ++
       registry.references(ModelOperations) ++
@@ -2116,6 +2158,7 @@ final class Composition(
       admitted[GoalOperations](GoalOperations, goalHandlers) ++
       admitted[AgentStateOperations](AgentStateOperations, agentStateHandlers) ++
       admitted[RunOperations](RunOperations, runHandlers) ++
+      admitted[ManagerOperations](ManagerOperations, managerHandlers) ++
       admitted[ApprovalOperations](ApprovalOperations, approvalHandlers) ++
       admitted[AgentOperations](AgentOperations, agentHandlers) ++
       admitted[ModelOperations](ModelOperations, modelHandlers) ++
@@ -2172,6 +2215,7 @@ final class Composition(
       registry.tools[GoalOperations](GoalOperations, Tool.Rendering.of(GoalOperations)) ++
       registry.tools[AgentStateOperations](AgentStateOperations, Tool.Rendering.of(AgentStateOperations)) ++
       registry.tools[RunOperations](RunOperations, Tool.Rendering.of(RunOperations)) ++
+      registry.tools[ManagerOperations](ManagerOperations, Tool.Rendering.of(ManagerOperations)) ++
       registry.tools[ApprovalOperations](ApprovalOperations, Tool.Rendering.of(ApprovalOperations)) ++
       registry.tools[AgentOperations](AgentOperations, Tool.Rendering.of(AgentOperations)) ++
       registry.tools[ModelOperations](ModelOperations, Tool.Rendering.of(ModelOperations)) ++

@@ -6856,6 +6856,62 @@
         "title": "Goal",
         "type": "object"
       },
+      "GoalArea": {
+        "properties": {
+          "createdBy": {
+            "$ref": "#/components/schemas/By"
+          },
+          "goal": {
+            "$ref": "#/components/schemas/GoalPut"
+          },
+          "plan": {
+            "type": "boolean"
+          },
+          "seed": {
+            "type": "boolean"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "via": {
+            "$ref": "#/components/schemas/Via"
+          },
+          "watch": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "slug",
+          "goal"
+        ],
+        "title": "GoalArea",
+        "type": "object"
+      },
+      "GoalAreaCreated": {
+        "properties": {
+          "goal": {
+            "$ref": "#/components/schemas/Goal1"
+          },
+          "run": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "seed": {
+            "$ref": "#/components/schemas/ManagerInfo"
+          },
+          "watch": {
+            "$ref": "#/components/schemas/ManagerInfo"
+          }
+        },
+        "required": [
+          "goal"
+        ],
+        "title": "GoalAreaCreated",
+        "type": "object"
+      },
       "GoalDeleted": {
         "properties": {
           "deleted": {
@@ -7258,6 +7314,107 @@
         ],
         "title": "GoalRenamedEntity",
         "type": "string"
+      },
+      "GoalSchedule": {
+        "properties": {
+          "budgetUsd": {
+            "format": "double",
+            "type": "number"
+          },
+          "cron": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "goal": {
+            "type": "string"
+          },
+          "lastRun": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "lastRunAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "next": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "sweep": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "goal",
+          "sweep",
+          "enabled",
+          "note",
+          "source"
+        ],
+        "title": "GoalSchedule",
+        "type": "object"
+      },
+      "GoalScheduleRemoved": {
+        "properties": {
+          "goal": {
+            "type": "string"
+          },
+          "removed": {
+            "type": "boolean"
+          },
+          "sweep": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "goal",
+          "sweep",
+          "removed"
+        ],
+        "title": "GoalScheduleRemoved",
+        "type": "object"
+      },
+      "GoalScheduleSet": {
+        "properties": {
+          "budgetUsd": {
+            "format": "double",
+            "type": "number"
+          },
+          "cron": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "cron"
+        ],
+        "title": "GoalScheduleSet",
+        "type": "object"
+      },
+      "GoalSchedules": {
+        "properties": {
+          "schedules": {
+            "items": {
+              "$ref": "#/components/schemas/GoalSchedule"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "schedules"
+        ],
+        "title": "GoalSchedules",
+        "type": "object"
       },
       "GoalView": {
         "properties": {
@@ -9761,6 +9918,741 @@
           }
         },
         "title": "MaintenanceStatus",
+        "type": "object"
+      },
+      "ManagerAdd": {
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "priority": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "targets": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind",
+          "targets"
+        ],
+        "title": "ManagerAdd",
+        "type": "object"
+      },
+      "ManagerAdded": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ManagerItem"
+            },
+            "type": "array"
+          },
+          "manager": {
+            "type": "string"
+          },
+          "skipped": {
+            "items": {
+              "$ref": "#/components/schemas/ManagerSkipped"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "manager",
+          "items",
+          "skipped"
+        ],
+        "title": "ManagerAdded",
+        "type": "object"
+      },
+      "ManagerCounts": {
+        "properties": {
+          "byKind": {
+            "items": {
+              "$ref": "#/components/schemas/ManagerKindTally"
+            },
+            "type": "array"
+          },
+          "byStatus": {
+            "items": {
+              "$ref": "#/components/schemas/ManagerTally"
+            },
+            "type": "array"
+          },
+          "inFlight": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "total": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "byStatus",
+          "byKind",
+          "total",
+          "inFlight"
+        ],
+        "title": "ManagerCounts",
+        "type": "object"
+      },
+      "ManagerCreate": {
+        "properties": {
+          "active": {
+            "type": "boolean"
+          },
+          "createdBy": {
+            "$ref": "#/components/schemas/By"
+          },
+          "cron": {
+            "type": "string"
+          },
+          "goal": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "settings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "via": {
+            "$ref": "#/components/schemas/Via"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "ManagerCreate",
+        "type": "object"
+      },
+      "ManagerDeleted": {
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "title": "ManagerDeleted",
+        "type": "object"
+      },
+      "ManagerDetail": {
+        "properties": {
+          "current": {
+            "items": {
+              "$ref": "#/components/schemas/ManagerItem"
+            },
+            "type": "array"
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/ManagerEvent"
+            },
+            "type": "array"
+          },
+          "hints": {
+            "items": {
+              "$ref": "#/components/schemas/ManagerHint"
+            },
+            "type": "array"
+          },
+          "manager": {
+            "$ref": "#/components/schemas/ManagerInfo"
+          }
+        },
+        "required": [
+          "manager",
+          "current",
+          "hints",
+          "events"
+        ],
+        "title": "ManagerDetail",
+        "type": "object"
+      },
+      "ManagerEnqueue": {
+        "properties": {
+          "goal": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "priority": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "targets": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind",
+          "targets"
+        ],
+        "title": "ManagerEnqueue",
+        "type": "object"
+      },
+      "ManagerEvent": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "item": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "run": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "at",
+          "kind",
+          "text"
+        ],
+        "title": "ManagerEvent",
+        "type": "object"
+      },
+      "ManagerEventPage": {
+        "properties": {
+          "before": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/ManagerEvent"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "events"
+        ],
+        "title": "ManagerEventPage",
+        "type": "object"
+      },
+      "ManagerHint": {
+        "properties": {
+          "author": {
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "creator": {
+            "$ref": "#/components/schemas/Creation1"
+          },
+          "effect": {
+            "$ref": "#/components/schemas/ManagerHintEffect"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "item": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "once": {
+            "type": "boolean"
+          },
+          "retiredAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "text",
+          "author",
+          "once",
+          "createdAt",
+          "creator"
+        ],
+        "title": "ManagerHint",
+        "type": "object"
+      },
+      "ManagerHintAdd": {
+        "properties": {
+          "author": {
+            "type": "string"
+          },
+          "createdBy": {
+            "$ref": "#/components/schemas/By"
+          },
+          "effect": {
+            "$ref": "#/components/schemas/ManagerHintEffect"
+          },
+          "item": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "once": {
+            "type": "boolean"
+          },
+          "propose": {
+            "type": "boolean"
+          },
+          "suggest": {
+            "type": "boolean"
+          },
+          "text": {
+            "type": "string"
+          },
+          "via": {
+            "$ref": "#/components/schemas/Via"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "ManagerHintAdd",
+        "type": "object"
+      },
+      "ManagerHintAdded": {
+        "properties": {
+          "approval": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "hint": {
+            "$ref": "#/components/schemas/ManagerHint"
+          },
+          "outcome": {
+            "type": "string"
+          },
+          "run": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "hint",
+          "outcome"
+        ],
+        "title": "ManagerHintAdded",
+        "type": "object"
+      },
+      "ManagerHintEffect": {
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "goal": {
+            "type": "string"
+          },
+          "priority": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "settings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "tag": {
+            "type": "string"
+          },
+          "targets": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "topic": {
+            "type": "string"
+          },
+          "until": {
+            "type": "string"
+          },
+          "untilSource": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "action",
+          "targets",
+          "settings"
+        ],
+        "title": "ManagerHintEffect",
+        "type": "object"
+      },
+      "ManagerHintRetired": {
+        "properties": {
+          "hint": {
+            "$ref": "#/components/schemas/ManagerHint"
+          }
+        },
+        "required": [
+          "hint"
+        ],
+        "title": "ManagerHintRetired",
+        "type": "object"
+      },
+      "ManagerHints": {
+        "properties": {
+          "hints": {
+            "items": {
+              "$ref": "#/components/schemas/ManagerHint"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "hints"
+        ],
+        "title": "ManagerHints",
+        "type": "object"
+      },
+      "ManagerHold": {
+        "properties": {
+          "focus": {
+            "type": "string"
+          },
+          "hint": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "until": {
+            "type": "string"
+          },
+          "untilApproval": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "untilSource": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "ManagerHold",
+        "type": "object"
+      },
+      "ManagerInfo": {
+        "properties": {
+          "counts": {
+            "$ref": "#/components/schemas/ManagerCounts"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "creator": {
+            "$ref": "#/components/schemas/Creation1"
+          },
+          "cron": {
+            "type": "string"
+          },
+          "effective": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "goal": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "lastEvent": {
+            "$ref": "#/components/schemas/ManagerEvent"
+          },
+          "nextTick": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "pauseRuns": {
+            "type": "boolean"
+          },
+          "settings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "state": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "state",
+          "pauseRuns",
+          "settings",
+          "effective",
+          "createdAt",
+          "updatedAt",
+          "creator",
+          "counts"
+        ],
+        "title": "ManagerInfo",
+        "type": "object"
+      },
+      "ManagerItem": {
+        "properties": {
+          "attempts": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "failures": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "hold": {
+            "$ref": "#/components/schemas/ManagerHold"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "manager": {
+            "type": "string"
+          },
+          "notBefore": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "origin": {
+            "type": "string"
+          },
+          "outcome": {
+            "type": "string"
+          },
+          "priority": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "run": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "target": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "manager",
+          "kind",
+          "target",
+          "status",
+          "priority",
+          "attempts",
+          "failures",
+          "origin",
+          "createdAt",
+          "updatedAt"
+        ],
+        "title": "ManagerItem",
+        "type": "object"
+      },
+      "ManagerItemPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ManagerItem"
+            },
+            "type": "array"
+          },
+          "limit": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "offset": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "total": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "offset",
+          "limit"
+        ],
+        "title": "ManagerItemPage",
+        "type": "object"
+      },
+      "ManagerItemPatch": {
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "priority": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "until": {
+            "type": "string"
+          },
+          "untilSource": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "title": "ManagerItemPatch",
+        "type": "object"
+      },
+      "ManagerKindTally": {
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "tallies": {
+            "items": {
+              "$ref": "#/components/schemas/ManagerTally"
+            },
+            "type": "array"
+          },
+          "total": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "work": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "work",
+          "tallies",
+          "total"
+        ],
+        "title": "ManagerKindTally",
+        "type": "object"
+      },
+      "ManagerList": {
+        "properties": {
+          "managers": {
+            "items": {
+              "$ref": "#/components/schemas/ManagerInfo"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "managers"
+        ],
+        "title": "ManagerList",
+        "type": "object"
+      },
+      "ManagerSkipped": {
+        "properties": {
+          "reason": {
+            "type": "string"
+          },
+          "target": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "target",
+          "reason"
+        ],
+        "title": "ManagerSkipped",
+        "type": "object"
+      },
+      "ManagerTally": {
+        "properties": {
+          "count": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "count"
+        ],
+        "title": "ManagerTally",
+        "type": "object"
+      },
+      "ManagerUpdate": {
+        "properties": {
+          "cron": {
+            "type": "string"
+          },
+          "settings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "title": "ManagerUpdate",
         "type": "object"
       },
       "ManualDownload": {
@@ -16154,6 +17046,66 @@
         "title": "Rule",
         "type": "string"
       },
+      "RunCompared": {
+        "properties": {
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/RunComparedRow"
+            },
+            "type": "array"
+          },
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/RunComparedSection"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "rows",
+          "sections"
+        ],
+        "title": "RunCompared",
+        "type": "object"
+      },
+      "RunComparedRow": {
+        "properties": {
+          "cells": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "label": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "cells"
+        ],
+        "title": "RunComparedRow",
+        "type": "object"
+      },
+      "RunComparedSection": {
+        "properties": {
+          "lines": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "lines"
+        ],
+        "title": "RunComparedSection",
+        "type": "object"
+      },
       "RunContext": {
         "properties": {
           "acquireItem": {
@@ -16663,6 +17615,9 @@
       },
       "RunStatusReply": {
         "properties": {
+          "outputs": {
+            "$ref": "#/components/schemas/RunCompared"
+          },
           "page": {
             "$ref": "#/components/schemas/RunPaging"
           },
@@ -21747,6 +22702,53 @@
         }
       }
     },
+    "/api/agents/enqueue": {
+      "post": {
+        "operationId": "postApiAgentsEnqueue",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ManagerEnqueue"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManagerAdded"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Invalid value for: body"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
     "/api/agents/generate": {
       "post": {
         "operationId": "postApiAgentsGenerate",
@@ -21780,6 +22782,781 @@
               }
             },
             "description": "Invalid value for: body"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
+    "/api/agents/managers": {
+      "get": {
+        "operationId": "getApiAgentsManagers",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManagerList"
+                }
+              }
+            },
+            "description": ""
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      },
+      "post": {
+        "operationId": "postApiAgentsManagers",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ManagerCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManagerInfo"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Invalid value for: body"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
+    "/api/agents/managers/{id}": {
+      "delete": {
+        "operationId": "deleteApiAgentsManagersId",
+        "parameters": [
+          {
+            "description": "the manager: review, enrich, seed:<goal> or watch:<goal>",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManagerDeleted"
+                }
+              }
+            },
+            "description": ""
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      },
+      "get": {
+        "operationId": "getApiAgentsManagersId",
+        "parameters": [
+          {
+            "description": "the manager: review, enrich, seed:<goal> or watch:<goal>",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManagerDetail"
+                }
+              }
+            },
+            "description": ""
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      },
+      "put": {
+        "operationId": "putApiAgentsManagersId",
+        "parameters": [
+          {
+            "description": "the manager: review, enrich, seed:<goal> or watch:<goal>",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ManagerUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManagerInfo"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Invalid value for: body"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
+    "/api/agents/managers/{id}/events": {
+      "get": {
+        "operationId": "getApiAgentsManagersIdEvents",
+        "parameters": [
+          {
+            "description": "the manager: review, enrich, seed:<goal> or watch:<goal>",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "only events older than this one",
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "how many events to return",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManagerEventPage"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Invalid value for: query parameter before, Invalid value for: query parameter limit"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
+    "/api/agents/managers/{id}/hints": {
+      "get": {
+        "operationId": "getApiAgentsManagersIdHints",
+        "parameters": [
+          {
+            "description": "the manager: review, enrich, seed:<goal> or watch:<goal>",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "include retired and used hints",
+            "in": "query",
+            "name": "all",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManagerHints"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Invalid value for: query parameter all"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      },
+      "post": {
+        "operationId": "postApiAgentsManagersIdHints",
+        "parameters": [
+          {
+            "description": "the manager: review, enrich, seed:<goal> or watch:<goal>",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ManagerHintAdd"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManagerHintAdded"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Invalid value for: body"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
+    "/api/agents/managers/{id}/hints/{hint}": {
+      "delete": {
+        "operationId": "deleteApiAgentsManagersIdHintsHint",
+        "parameters": [
+          {
+            "description": "the manager: review, enrich, seed:<goal> or watch:<goal>",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "the hint's number",
+            "in": "path",
+            "name": "hint",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManagerHintRetired"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Invalid value for: path parameter hint"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
+    "/api/agents/managers/{id}/items": {
+      "get": {
+        "operationId": "getApiAgentsManagersIdItems",
+        "parameters": [
+          {
+            "description": "the manager: review, enrich, seed:<goal> or watch:<goal>",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "only items of this status",
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "how many items to skip",
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "how many items to return",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManagerItemPage"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Invalid value for: query parameter offset, Invalid value for: query parameter limit"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      },
+      "post": {
+        "operationId": "postApiAgentsManagersIdItems",
+        "parameters": [
+          {
+            "description": "the manager: review, enrich, seed:<goal> or watch:<goal>",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ManagerAdd"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManagerAdded"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Invalid value for: body"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
+    "/api/agents/managers/{id}/items/{item}": {
+      "patch": {
+        "operationId": "patchApiAgentsManagersIdItemsItem",
+        "parameters": [
+          {
+            "description": "the manager: review, enrich, seed:<goal> or watch:<goal>",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "the item's number",
+            "in": "path",
+            "name": "item",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ManagerItemPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManagerItem"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Invalid value for: path parameter item, Invalid value for: body"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
+    "/api/agents/managers/{id}/pause": {
+      "post": {
+        "operationId": "postApiAgentsManagersIdPause",
+        "parameters": [
+          {
+            "description": "the manager: review, enrich, seed:<goal> or watch:<goal>",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "pause its runs in flight as well",
+            "in": "query",
+            "name": "runs",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManagerInfo"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Invalid value for: query parameter runs"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
+    "/api/agents/managers/{id}/resume": {
+      "post": {
+        "operationId": "postApiAgentsManagersIdResume",
+        "parameters": [
+          {
+            "description": "the manager: review, enrich, seed:<goal> or watch:<goal>",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManagerInfo"
+                }
+              }
+            },
+            "description": ""
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
+    "/api/agents/managers/{id}/stop": {
+      "post": {
+        "operationId": "postApiAgentsManagersIdStop",
+        "parameters": [
+          {
+            "description": "the manager: review, enrich, seed:<goal> or watch:<goal>",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManagerInfo"
+                }
+              }
+            },
+            "description": ""
           },
           "default": {
             "content": {
@@ -22694,6 +24471,44 @@
               }
             },
             "description": "Invalid value for: path parameter id"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
+    "/api/agents/schedules": {
+      "get": {
+        "operationId": "getApiAgentsSchedules",
+        "parameters": [
+          {
+            "description": "only this goal's schedules",
+            "in": "query",
+            "name": "goal",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoalSchedules"
+                }
+              }
+            },
+            "description": ""
           },
           "default": {
             "content": {
@@ -28228,6 +30043,53 @@
         }
       }
     },
+    "/api/goals/areas": {
+      "post": {
+        "operationId": "postApiGoalsAreas",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoalArea"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoalAreaCreated"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Invalid value for: body"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
     "/api/goals/{slug}": {
       "delete": {
         "operationId": "deleteApiGoalsSlug",
@@ -28566,6 +30428,118 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/GoalRenamed"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Invalid value for: body"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
+    "/api/goals/{slug}/schedules/{sweep}": {
+      "delete": {
+        "operationId": "deleteApiGoalsSlugSchedulesSweep",
+        "parameters": [
+          {
+            "description": "the goal's slug",
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "acquisition or currency",
+            "in": "path",
+            "name": "sweep",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoalScheduleRemoved"
+                }
+              }
+            },
+            "description": ""
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      },
+      "put": {
+        "operationId": "putApiGoalsSlugSchedulesSweep",
+        "parameters": [
+          {
+            "description": "the goal's slug",
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "acquisition or currency",
+            "in": "path",
+            "name": "sweep",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoalScheduleSet"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoalSchedule"
                 }
               }
             },
