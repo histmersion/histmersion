@@ -30,7 +30,7 @@ Mean and worst wall time per suite over the last 150 pre-push logs (`.claude/not
 | ResearchApplyReplaySuite | 7.3 | 49.8 | 1 | **retired** (§2.16) |
 | AiTrafficSuite | 6.6 | 23.6 | 4 | **converted** (§2.14) |
 | RestoreReplaySuite | 6.4 | 45.1 | 1 | **converted** to `RestoreRoundTripSuite` (§2.17) |
-| every other replay (38 suites) | < 6.2 each, 62.4 together | | | MediaLicenceReplaySuite (4.2 s) **retired** (§2.4); LibraryOracleReplaySuite, LibraryWrittenReplaySuite **retired** (§2.19, §2.20); LibraryFormatReplaySuite **converted** (§2.21); LibraryReferrersReplaySuite, LibraryLintReplaySuite **retired** (§2.22, §2.23); OcrReplaySuite **converted** (§2.24); IngestReplaySuite, IdentifierIngestReplaySuite **converted** (§2.25); AcquireOracleReplaySuite **retired** (§2.26); MediaApplyReplaySuite **converted** (§2.27); LibraryApplyReplaySuite, LibraryDomainPlanSuite **converted** (§2.29, §2.30); MergeResolutionReplaySuite **retired** (§2.31); AutomationOperationsReplaySuite, CollectionsReplaySuite, LibraryImportReplaySuite, DataTreeReplaySuite **converted** (§2.32–§2.35); BackupOracleSuite, PeriodsOracleSuite, MediaLicencesOracleSuite, BasemapCreditsOracleSuite **converted**, BasemapMasterRoutesSuite **retired** (§2.36–§2.39); BasemapOracleSuite, BasemapStorageOracleSuite, BasemapJobKindsOracleSuite **converted** (§2.40); DiscoveryReplaySuite **converted** (§2.41) |
+| every other replay (38 suites) | < 6.2 each, 62.4 together | | | MediaLicenceReplaySuite (4.2 s) **retired** (§2.4); LibraryOracleReplaySuite, LibraryWrittenReplaySuite **retired** (§2.19, §2.20); LibraryFormatReplaySuite **converted** (§2.21); LibraryReferrersReplaySuite, LibraryLintReplaySuite **retired** (§2.22, §2.23); OcrReplaySuite **converted** (§2.24); IngestReplaySuite, IdentifierIngestReplaySuite **converted** (§2.25); AcquireOracleReplaySuite **retired** (§2.26); MediaApplyReplaySuite **converted** (§2.27); LibraryApplyReplaySuite, LibraryDomainPlanSuite **converted** (§2.29, §2.30); MergeResolutionReplaySuite **retired** (§2.31); AutomationOperationsReplaySuite, CollectionsReplaySuite, LibraryImportReplaySuite, DataTreeReplaySuite **converted** (§2.32–§2.35); BackupOracleSuite, PeriodsOracleSuite, MediaLicencesOracleSuite, BasemapCreditsOracleSuite **converted**, BasemapMasterRoutesSuite **retired** (§2.36–§2.39); BasemapOracleSuite, BasemapStorageOracleSuite, BasemapJobKindsOracleSuite **converted** (§2.40); DiscoveryReplaySuite **converted** (§2.41); RecordedRequestsSuite **converted** (§2.42) |
 
 All replays together: about 562 s of mean suite time per full run. Not replays, but as heavy: the Postgres contract
 suites `PostgresAssetServiceSuite` and `PostgresAsciiAssetServiceSuite` (about 125 s each, 89 cases, one scratch
@@ -562,7 +562,8 @@ how many requests reached the upstream, how many tool calls ran and how it finis
 second case holds the loop's wire law: every follow-up request carries a result for each tool call of the previous
 turn (`tool_use_id` / `tool_call_id`), and the forced last turn of the limited scenario offers no tools while the
 earlier ones do. The transcript is still read, only for the scenarios' inputs (the offered tools and the answer
-schemas). The first-request wire shapes stay held per scenario by `RecordedRequestsSuite` (plugins/ai-http), answer
+schemas). The first-request wire shapes stay held by `RecordedRequestsSuite` (plugins/ai-http; since §2.42 by the API
+rules of `ProviderRequestsSuite`), answer
 reading by `AnswerReadingSuite`, the loop by `ToolLoopSuite`.
 
 | # | mutation | caught by |
@@ -1183,6 +1184,53 @@ The grants and the refusal wording below the controllers stay with `DiscoveryHan
 Time: replay mean 2.4 s over 225 pre-push runs (worst 20.5 s) → 4.2–9.3 s measured (six sources, 60-odd requests,
 three new steps).
 
+### 2.42 The AI providers' first requests — `RecordedRequestsSuite` (converted, now `ProviderRequestsSuite`)
+
+What it did: rebuilt each of the 37 recorded scenarios' first request from master's transcript
+(`plugins/ai-http/src/test/resources/aihttp/traffic.txt`), sent it through the provider plugin to a local upstream and
+compared method, path, headers (but the host's own) and body with master's, byte for byte; plus the host's
+User-Agent case and a model without structured output refused in master's words.
+
+`ProviderRequestsSuite` builds its requests in code (two tools, one without a `type`; a typed answer with `$defs`; a
+described one) and checks each first request against what the provider's API requires:
+
+| rule | Anthropic Messages | OpenAI-compatible chat completions |
+|---|---|---|
+| path and method | `POST <base>/v1/messages`, a trailing slash in the base kept out | `POST <base>/chat/completions`, likewise |
+| headers | `anthropic-version: 2023-06-01`, `x-api-key`, `content-type: application/json` | `Authorization: Bearer <key>` (`Bearer none` for a keyless local server), `Content-Type: application/json` |
+| model and limit | `model`, `max_tokens` as asked | `model`, `max_completion_tokens` as asked |
+| top-level fields | only `model`, `messages`, `system`, `max_tokens`, `tools`, `output_config` | only `model`, `messages`, `max_completion_tokens`, `tools`, `response_format` |
+| roles | `system` a string; one `user` message of `text` blocks | a `system` message, then the `user` message |
+| tools | `name`, `description`, `input_schema` typed `object` with `properties` | `type: function`; strict: `strict: true`, every object closed and requiring all its properties; not strict: the tool's own parameters, no `strict` |
+| answer | `output_config.format` `json_schema`, every object closed; none without a schema | `response_format` `json_schema`, a valid `name`, `strict: true`, the description when given, every object closed and requiring all its properties; none without a schema |
+
+The host's User-Agent case stays; the refusal of a model without structured output now names the model and sends
+nothing (the wording is not master's claim to keep).
+
+| # | mutation | before: caught by | now caught by |
+|---|---|---|---|
+| 130 | the Anthropic path loses an `s` | RecordedRequestsSuite | ProviderRequestsSuite |
+| 131 | another `anthropic-version` | RecordedRequestsSuite | ProviderRequestsSuite |
+| 132 | the key under `api-key` | RecordedRequestsSuite | ProviderRequestsSuite |
+| 133 | `max_tokens` named `max_output_tokens` | RecordedRequestsSuite | ProviderRequestsSuite |
+| 134 | the user role named `human` | RecordedRequestsSuite | ProviderRequestsSuite |
+| 135 | a tool schema left without `type: object` | nothing (every recorded tool had one) | ProviderRequestsSuite |
+| 136 | the Anthropic answer schema left open | RecordedRequestsSuite | ProviderRequestsSuite |
+| 137 | the chat path `/completions` | RecordedRequestsSuite | ProviderRequestsSuite |
+| 138 | the key under `Api-Key` | RecordedRequestsSuite | ProviderRequestsSuite |
+| 139 | the system role named `developer` | RecordedRequestsSuite | ProviderRequestsSuite |
+| 140 | strict tools keep their open schema | RecordedRequestsSuite | ProviderRequestsSuite |
+| 141 | `strict` set on the wrong tools | RecordedRequestsSuite | ProviderRequestsSuite |
+| 142 | the chat answer schema not made strict | RecordedRequestsSuite | ProviderRequestsSuite |
+| 143 | `max_completion_tokens` named `max_tokens` | RecordedRequestsSuite | ProviderRequestsSuite |
+| 144 | the answer's description dropped | RecordedRequestsSuite | ProviderRequestsSuite |
+| 145 | the keyless placeholder without `Bearer` | RecordedRequestsSuite | ProviderRequestsSuite |
+
+`traffic.txt` (135 KB) had no other reader and went, with `AiKit.text`. The recorded scenarios that differ only in the
+upstream's answer (error statuses, malformed bodies, timeouts) are not re-sent: their first request is one of the
+seven shapes above, and reading the answers is `AnswerReadingSuite`'s and `AiTrafficSuite`'s.
+Time: mean 1.7 s over 28 pre-push runs (worst 8.8 s) → 0.6 s.
+
 ## 3. Inventory
 
 `rewrite/m12/oracle-inventory.tsv` is regenerated with `python3 tools/refactor/OracleRetirement.py --write` in each
@@ -1233,7 +1281,7 @@ contract tests; this table is the list M12 reads.
 | CatalogueOracleSuite | places, periods, events, evidence, passages, histogram and map reads and tools; the hand-curated catalogue writes; the gazetteer | §2.11 |
 | LibraryOracleSuite (read answers) | a source's contents, slice, passages, citekeys, aliases; neighbors, graph, contradictions | SourceServiceContract; CitationServiceContract; LibraryHandlersSuite; master's dumps still load (MasterLibraryLoadSuite) |
 | AcquireWorkflowReplaySuite | the acquire list, the legal-copy re-check, the goal's candidate sweep within the upstream budgets, their MCP tools | AcquireWorkflowSuite (§2.13); CandidateServiceContract; UpstreamQuotaServiceContract; RecheckManagementSuite |
-| AiTrafficSuite (transcript comparison) | the HTTP AI providers' tool loops and every upstream failure | AiTrafficSuite's functional cases (§2.14); RecordedRequestsSuite; AnswerReadingSuite; ToolLoopSuite |
+| AiTrafficSuite (transcript comparison) | the HTTP AI providers' tool loops and every upstream failure | AiTrafficSuite's functional cases (§2.14); ProviderRequestsSuite (§2.42); AnswerReadingSuite; ToolLoopSuite |
 | PR #682's S8 import replays (not merged) | import each owner's master archives whole and since, repeat-safe | MasterArchiveImportSuite (§2.10); CarriedSourceContractSuite; ImportCompositionSuite; PlanMergeSuite |
 | ResearchOracleReplaySuite, ServedToolReplaySuite | every research article capability (list, read, coverage, write, patch, versions, rename/delete, review, drafts, lint/repair, note export/import, pages) | the table in §2.6 |
 | DataReplaySuite | the periods seed and a later import keeping its presets | PeriodsHandlersSuite; PeriodServiceContract (§2.15) |
@@ -1263,9 +1311,42 @@ contract tests; this table is the list M12 reads.
 | BasemapOracleSuite | fetch, serve, remove, cancel, pause and resume a basemap layer | BasemapRoutesSuite (§2.40); the util-basemap range and service suites |
 | BasemapStorageOracleSuite | report the basemap store and its caches in the storage page | BasemapStorageSuite (§2.40) |
 | BasemapJobKindsOracleSuite | name every job kind and describe each job's subject | JobSubjectsSuite (§2.40); JobKindsSuite |
+| RecordedRequestsSuite (byte comparison) | send each HTTP AI provider a request its API accepts (Anthropic, OpenAI, a local server; strict and open tools; typed answers) | ProviderRequestsSuite (§2.42); JsonSuite (the strict schema); AiTrafficSuite |
 | DiscoveryReplaySuite | discover literature, look a work up, read a Wikipedia article's references, list and apply references and follow-ups, refresh the retraction mirror, assess and write a status, over REST and MCP | DiscoveryRoutesSuite (§2.41); DiscoveryHandlersSuite; DiscoveryMarkdownSuite |
 
 ## 6. CI wiring
 
 None needed so far: the retired suites run inside `server/test`, and nothing names them in `.github/` or
 `project/enforcement`.
+
+## 7. Closing summary (2026-12-23)
+
+Converted, reduced or retired: 46 replay suites in §2.1–§2.42 (two of them reduced to master-data loading laws), with
+144 recorded mutations (#1–#145, #112 unused); every
+capability they exercised has its row in §5, held by functional, law or two-twin contract suites.
+
+**Time.** The heaviest replays, in twelve groups (MediaOracleRead, DataMergePlan, ResearchOracleReplay with ServedTool,
+CatalogueReplay, MediaLinkOracle, CatalogueOracle, MediaCard, the three media writes, MediaContribution, LibraryOracle,
+DataReplay, ResearchApply) took about 403 s of mean suite time per full run; their replacements take about 50 s
+(§2.1–§2.16 time lines). The smaller ones roughly break even: the comparisons were cheap, and a converted suite that
+asserts outcomes runs the same scenario. About 350 s of suite time per full run is saved, a little under six minutes
+of CPU; the wall-clock saving in CI is smaller because the DB-backed suites run in parallel groups. What remains of
+replay-shaped suites takes about 80 s mean, of which `MasterArchiveImportSuite` alone is 54 s (14 pre-push runs;
+§2.9 measured about 20 s locally) and the next candidate for a look.
+
+**What remains, and why** (the inventory's `replay-suite` rows and their readers):
+
+| suite | mean s | reads | why it stays for now |
+|---|---:|---|---|
+| MasterArchiveImportSuite (reduced, §2.9) | 54.4 | master's bundle archives | a data-survival law, not an answer comparison: master's existing archives import without losing a row. It holds until cut-over (the owner's bar: no data lost) |
+| MasterLibraryLoadSuite (reduced, §2.12) | 1.7 | master's library dumps | likewise: master's dumps still load |
+| AiTrafficSuite (converted, §2.14) | 6.6 | `traffic/ai.txt`, for inputs only | its assertions are outcomes and wire laws; the transcript only supplies the offered tools and schemas, which could move into code as §2.42 did |
+| BasemapTreeOracleSuite, NaturalEarthOracleSuite, SeaFloorOracleSuite, RangeExtractOracleSuite (util-basemap) | 1.7 together | master's generated `.pmtiles` and request lists | byte parity of generated basemap archives and of the coalesced range requests with master's generator. Not examined by this lane; whether byte parity still matters before cut-over (archives already on users' disks) is the owner's call, otherwise each becomes a law over the decoded tiles |
+| PostgresOwnImportOracleSuite, PostgresBuiltinImportOracleSuite, InMemoryOwnImportOracleSuite, InMemoryBuiltinImportOracleSuite (over `OwnImportOracleContract`, `BuiltinImportOracleContract`) | 5.3 together | `oracle/media/imports.txt` and its traffic | not yet converted: the media collections' import reports and stored renditions compared with master's; the next component, the same shape as §2.33 |
+| MergePlanOracleSuite | 1.3 | `merge/plans.txt` | not yet converted: every recorded merge-plan scenario replayed; the planning contracts (§2.30) already hold most of it |
+| FindingOracleSuite (library infra), PagesOracleSuite (library surface) | 2.3 together | master's finding order, `oracle/pages/pages.txt` | not yet converted: one ordering answer, and the source and article pages' fragments (chips, statuses, links) |
+| MediaTrafficSuite, RecordedAnswersSuite (plugins/media) | 2.3 together | recorded upstream answers of the media collections | recorded upstream fixtures rather than master answers (what Met, Cleveland, AIC, LoC answered); they test reading real upstream shapes and stay as fixtures unless a provider's answer is better written as a crafted one |
+| DataOracleSuite, DataCaptureOracleSuite, AutomationCaptureSuite, OracleAnswerSuite | 4.7 together | the M8 ledger, the capture and its provenance, the answer helper | bookkeeping of the replays, not replays: they keep the ledger (470 `same`, 545 `retired`) and the capture honest, and go when the last ledger reader goes |
+
+**Capability rows held by laws**: all of §5 (the 57 rows as of §2.42). None of them depends on a master answer any more,
+except through `MasterArchiveImportSuite` and `MasterLibraryLoadSuite`, whose claim is that master's data survives.
