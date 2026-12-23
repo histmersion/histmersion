@@ -7,6 +7,7 @@ import domain.kernel.entity.Id
 import domain.kernel.grant.Granted
 import domain.kernel.principal.Principal
 import domain.kernel.problem.Problems
+import util.data.backup.Backup
 import util.data.maintenance.Permit
 import util.data.registry.{Contribution, OwnedTable, Registry}
 import util.database.{Instance, Schema, SharedMemory, SharedState, SharedTransactor, TestDatabase}
@@ -300,6 +301,35 @@ final class ImportedBundlesContractSuite extends FunSuite:
         assertEquals(world.count, Right(1))
         assertEquals(prepared.get(), 1)
         assertEquals(permit.active, None)
+      }
+
+    test(s"${twin.toString}: an applied import is backed up first; a dry run is not; no backup, no write"):
+      fixture(twin, Writing.Accept) { world =>
+        val prepared = AtomicInteger(0)
+        val taken = AtomicInteger(0)
+        val failing = AtomicInteger(0)
+        def backups(refuse: Boolean): MergeApply.Backups = new MergeApply.Backups:
+          def create(creator: Creator)(using Granted.SettingsWrite): Either[Problems, Backup.File] =
+            val _ = creator
+            if refuse then
+              val _ = failing.incrementAndGet()
+              Left(refused)
+            else
+              assertEquals(world.count, Right(0), "the backup is taken before the import writes")
+              val _ = taken.incrementAndGet()
+              Right(Backup.File("histmersion-20261223T101112Z.dump"))
+        def service(refuse: Boolean): ImportedBundles^ = ImportedBundles.backedUp(
+          world.service(snapshots(world), reader(Vector.empty), staging(world, prepared, concurrent = false), Permit()),
+          backups(refuse)
+        )
+        assertEquals(run(service(refuse = false), Report.Preview.Preview).map(_.backup), Right(None))
+        assertEquals(taken.get(), 0)
+        assertEquals(run(service(refuse = true), Report.Preview.Apply).left.map(_.toVector), Left(refused.toVector))
+        assertEquals((failing.get(), prepared.get(), world.count), (1, 0, Right(0)))
+        val result =
+          run(service(refuse = false), Report.Preview.Apply).fold(problems => fail(problems.toString), identity)
+        assertEquals(result.backup, Some(Backup.File("histmersion-20261223T101112Z.dump")))
+        assertEquals((taken.get(), world.count), (1, Right(1)))
       }
 
     test(s"${twin.toString}: dry run does not prepare or write"):

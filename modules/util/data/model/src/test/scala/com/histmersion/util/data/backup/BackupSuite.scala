@@ -37,6 +37,21 @@ final class BackupSuite extends FunSuite:
     assertEquals(Backup.Keep.prune(files, Backup.Keep(0)), Vector.empty)
     assertEquals(Backup.File.written(file("histmersion-20261313T101112Z.dump")), None)
 
+  test("a pinned backup is never pruned and keeps the time of its name"):
+    val old = file("histmersion-20201213T101112Z.dump")
+    val pinned = Backup.File.pinned(old).fold(refused => fail(refused.toString), identity)
+    assertEquals(pinned, file("pinned-histmersion-20201213T101112Z.dump"))
+    assertEquals(Backup.File.pinned(pinned), Right(pinned))
+    val newer = Vector(
+      file("histmersion-20261213T101112Z.dump"),
+      file("histmersion-20261214T101112Z.dump"),
+      file("histmersion-20261215T101112Z.dump")
+    )
+    assertEquals(Backup.Keep.prune(pinned +: newer, Backup.Keep(1)), newer.take(2))
+    assertEquals(Backup.Keep.prune(pinned +: newer, Backup.Keep(1)).contains(pinned), false)
+    assertEquals(Backup.File.taken(pinned, at("2030-01-01T00:00:00Z")), at("2020-12-13T10:11:12Z"))
+    assertEquals(Backup.Keep.prune(newer, Backup.Keep.every), Vector.empty)
+
   test("retention has a unique tie breaker and parses old numeric suffixes without overflow"):
     val files = Vector(
       file("histmersion-20261213T101112Z-02.dump"),

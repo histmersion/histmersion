@@ -72,7 +72,13 @@ object Backup:
           val formatter = DateTimeFormatter.ofPattern("uuuuMMdd'T'HHmmss'Z'", Locale.ROOT).withZone(ZoneOffset.UTC)
           Option(stamp).flatMap(Time.parsed(_, formatter)).map(_ -> Option(suffix).fold(BigInt(1))(BigInt(_)))
         case _ => None
-    def taken(file: File, modified: Time): Time = written(file).fold(modified)(_._1)
+    def taken(file: File, modified: Time): Time =
+      written(file)
+        .orElse(refine(unwrap(file).stripPrefix(pinPrefix)).toOption.flatMap(written))
+        .fold(modified)(_._1)
+    private val pinPrefix = "pinned-"
+    def pinned(file: File): Either[Refusal[File], File] =
+      if unwrap(file).startsWith(pinPrefix) then Right(file) else refine(pinPrefix + unwrap(file))
 
   type Raw = Raw.T
   object Raw extends Newtype[String, Pure]:
@@ -88,6 +94,7 @@ object Backup:
 
   type Keep = Keep.T
   object Keep extends Newtype[Int, Pure]:
+    def every: Keep = Keep(0)
     def prune(files: Vector[File], keep: Keep): Vector[File] =
       if unwrap(keep) <= 0 then Vector.empty
       else

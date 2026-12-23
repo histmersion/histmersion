@@ -46,7 +46,10 @@ histmersion backups download histmersion-20260825T145112Z.dump --output saved.du
 ```
 
 Names are `histmersion-<UTC timestamp>.dump` (e.g. `histmersion-20260825T145112Z.dump`), so they sort
-chronologically. The dump is written to a `.part` file and moved into place only on success, so a
+chronologically. Only names of that form are ever deleted to honour `backups.keep`. To **pin** a backup,
+so that no later backup deletes it, rename it with a `pinned-` prefix in the backups directory
+(`pinned-histmersion-20260825T145112Z.dump`); it is still listed, downloaded and restored by its new name.
+The backups a merge apply or a bundle import takes before writing delete nothing. The dump is written to a `.part` file and moved into place only on success, so a
 listing never shows a half-written archive. `backup` is also an **MCP tool** — an agent can save the
 state before a bulk reseed. There is deliberately no `restore` MCP tool: it destroys data.
 
@@ -233,7 +236,7 @@ histmersion merge plan work.hmx                    # every match and every issue
 histmersion merge plan work.hmx --write-template r.yaml   # a resolution file listing every issue
 histmersion merge plan work.hmx --resolutions r.yaml --resolve S-3c1e7a2b=keep-left   # what remains
 histmersion bundle import work.hmx --dry-run       # what an import would do
-histmersion bundle import work.hmx --resolutions r.yaml   # one transaction; refused (nothing written) on any problem or open issue
+histmersion bundle import work.hmx --resolutions r.yaml   # a backup first, then one transaction; refused (nothing written) on any problem or open issue
 histmersion merge apply work.hmx --resolutions r.yaml --plan 7c41e9a2   # the reviewed plan, folds included: a backup, then one transaction
 histmersion merge list                             # what was merged, from where, with which plan and backup
 histmersion merge show 0193f1c4                    # one merge's report, resolutions and remembered decisions

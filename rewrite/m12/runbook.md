@@ -252,7 +252,11 @@ shasum -a 256 "$BK" | tee "$SESSION/backup.sha256"
 cp "$BK" "<off-machine target>/"                               # plan §9, question 2
 shasum -a 256 "<off-machine target>/$(basename "$BK")"         # equal
 cp -c "$BK" "$HOME/Histmersion-cutover/"                       # out of the nightly rotation; an APFS clone
+cp -c "$BK" "$(dirname "$BK")/pinned-$(basename "$BK")"        # pinned: next's keep never deletes a pinned- name
 ```
+
+The `pinned-` copy stays restorable from the server (`histmersion restore pinned-<name>`) while the new app's nightly
+backups, merge applies and bundle imports rotate the others (data-safety review F8).
 
 **5.3 Verify the backup** by restoring it: §2.2–2.3 with `DUMP="$BK"`, `DB=cutover_verify_test`; then the data
 check (T5) on that copy. Stop on any refusal not already decided (span cases are decided; the correction handles them).

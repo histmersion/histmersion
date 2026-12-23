@@ -326,6 +326,7 @@ import util.data.exchange.BundleControllers
 import util.data.exchange.{
   BundleImportControllers,
   HistoryControllers,
+  ImportedBundles,
   MergeApplyJobs,
   MergeControllers,
   YamlResolution
@@ -989,7 +990,13 @@ final class Composition(
     )
   lazy val historyControllers: HistoryControllers = HistoryControllers(merges.history, merges.settings, answers)
   lazy val importControllers: BundleImportControllers =
-    BundleImportControllers(bundles.imports, bundles.service, mergeControllers, bundles.planning.settings, answers)
+    BundleImportControllers(
+      ImportedBundles.backedUp(bundles.imports, backups.beforeMerge),
+      bundles.service,
+      mergeControllers,
+      bundles.planning.settings,
+      answers
+    )
   lazy val mergeHandlers: MergeHandlers =
     MergeHandlers(mergeControllers, historyControllers, authorizer, importControllers, mergeApplyJobs)
   lazy val mergeApplyJobs: MergeApplyJobs = MergeApplyJobs(

@@ -5,6 +5,7 @@ import domain.kernel.entity.Id as EntityId
 import domain.kernel.problem.{Outcome, Problem, Problems}
 import domain.kernel.time.Year
 import kernel.Newtype
+import util.data.backup.Backup
 import util.data.exchange.Kind as RecordKind
 import util.identity.Record
 import util.nonempty.NonEmptyVector
@@ -149,6 +150,8 @@ object PlanQuestions:
   type Text = Text.T
   object Text extends Newtype[String, Pure]:
     private[exchange] def read(value: String): Text = carry(value)
+
+    def backedUp(file: Backup.File): Text = carry(s"a backup was taken before this import: $file")
 
     private[PlanQuestions] def choice(value: Choice): Text =
       carry(unwrap(value.kind.wire) + value.argument.fold("")(argument => ":" + unwrap(lift.carried(argument))))
