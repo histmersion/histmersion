@@ -54,7 +54,6 @@ final class TimelineLawSuite extends FunSuite:
       Astronomical.of(year(one)).before(Astronomical.of(year(other))) == (one < other)
     })
     assertEquals(Astronomical.of(Year(-1L)).until(Astronomical.of(Year(1L))), Astronomical.Length.one)
-    assertEquals(Astronomical.of(Year(0L)), Astronomical.of(Year(1L)))
 
   test("a span across year 0 counts the years that exist"):
     val shown = Interval.of(from = Some(Year(-2L)), to = Some(Year(2L)), fallback = time, limits = limits)
@@ -98,12 +97,42 @@ final class TimelineLawSuite extends FunSuite:
 
   private def served(low: Long, high: Long, width: Long): Vector[Histogram.Bucket] =
     val first = low - floorMod(low, width)
-    Vector
-      .iterate(first, ((high - first) / width + 1).toInt)(_ + width)
-      .zipWithIndex
-      .map((start, index) =>
-        Histogram.Bucket(start = year(start), end = year(start + width - 1), count = count(index % 7))
-      )
+    val skipped = if width == 1L && low < 0L && high > 0L then 1 else 0
+    Vector.tabulate(((high - first) / width + 1).toInt - skipped) { index =>
+      val raw = first + index * width
+      val coordinate = if width == 1L && low < 0L && raw >= 0L then raw + 1 else raw
+      val start = if coordinate == 0L then 1L else coordinate
+      val end = if coordinate + width - 1 == 0L then -1L else coordinate + width - 1
+      Histogram.Bucket(start = year(start), end = year(end), count = count(index % 7))
+    }
+
+  test("the server's buckets never hold year 0, and the page draws every one of them"):
+    holds(Prop.forAll(historical, historical, Gen.oneOf(1L, 2L, 5L, 10L, 100L, 1000L)) { (one, other, width) =>
+      val low = one.min(other)
+      val high = one.max(other)
+      val shown = Interval.of(from = Some(year(low)), to = Some(year(high)), fallback = time, limits = limits)
+      val buckets = served(low = low, high = high, width = width)
+      buckets.forall(bucket => bucket.start != Year(0L) && bucket.end != Year(0L)) &&
+      Bar.of(shown, buckets).map(_.bucket.start) == buckets.map(_.start) &&
+      Bar.of(shown, buckets).map(_.bucket.end) == buckets.map(_.end)
+    })
+
+  test("across the era boundary, the bar ending in 1 BCE meets the bar starting in 1 CE"):
+    val shown = Interval.of(from = Some(Year(-20L)), to = Some(Year(19L)), fallback = time, limits = limits)
+    val bars = Bar.of(shown, served(low = -20L, high = 19L, width = 10L))
+    assertEquals(
+      bars.map(bar => (bar.bucket.start, bar.bucket.end)),
+      Vector((Year(-20L), Year(-11L)), (Year(-10L), Year(-1L)), (Year(1L), Year(9L)), (Year(10L), Year(19L)))
+    )
+    assertEquals(bars.lift(1).map(_.right), bars.lift(2).map(_.left))
+    val years = Bar.of(
+      Interval.of(from = Some(Year(-2L)), to = Some(Year(2L)), fallback = time, limits = limits),
+      served(low = -2L, high = 2L, width = 1L)
+    )
+    assertEquals(years.map(_.bucket.start), Vector(Year(-2L), Year(-1L), Year(1L), Year(2L)))
+    assertEquals(years.lift(1).map(_.right), years.lift(2).map(_.left))
+    assertEquals(years.headOption.map(_.left), Some(Fraction.none))
+    assertEquals(years.lastOption.map(_.right), Some(Fraction.whole))
 
   test("bars cover the span edge to edge, in order, without gaps or overlaps"):
     holds(Prop.forAll(historical, historical, Gen.oneOf(1L, 2L, 5L, 10L, 100L, 1000L)) { (one, other, width) =>
@@ -123,7 +152,7 @@ final class TimelineLawSuite extends FunSuite:
     val bars = Bar.of(shown, served(low = -100L, high = 99L, width = 100L))
     assertEquals(bars.size, 2)
     assertEquals(Bar.under(bars, Fraction.none).map(_.bucket.start), Some(Year(-100L)))
-    assertEquals(bars.lift(1).flatMap(second => Bar.under(bars, second.left)).map(_.bucket.start), Some(Year(0L)))
+    assertEquals(bars.lift(1).flatMap(second => Bar.under(bars, second.left)).map(_.bucket.start), Some(Year(1L)))
     assertEquals(Bar.under(bars, Fraction.whole), None)
 
   test("every gesture keeps the span inside the limits and at least a year long"):
