@@ -10,6 +10,8 @@ final class AccessSuite extends FunSuite:
 
   private def address(text: Access.Written): Access.Address = text.address.getOrElse(fail(s"no address $text"))
 
+  private val here: Option[Access.Written] = Some(Access.Written("localhost:8000"))
+
   private val access = Access(
     trusted = Vector(network(Access.Written("127.0.0.0/8")), network(Access.Written("::1/128"))),
     authenticated = Vector(network(Access.Written("100.64.0.0/10"))),
@@ -45,7 +47,7 @@ final class AccessSuite extends FunSuite:
       Access.Request(
         address(remote),
         forwarding = forwarding,
-        host = None,
+        host = here,
         origin = None,
         bearer = None,
         change = Access.Change.Reads,
@@ -58,7 +60,7 @@ final class AccessSuite extends FunSuite:
 
   test("a request through a declared proxy is judged by the client address the proxy reports"):
     val proxy = Access.Written("127.0.0.1")
-    assertEquals(forwarded(proxy, forwardedFor(Forwarding.Header("127.0.0.5"))), Right(Access.Admission.Trusted))
+    assertEquals(forwarded(proxy, forwardedFor(Forwarding.Header("127.0.0.5"))), Right(Access.Admission.Anonymous))
     assertEquals(
       forwarded(proxy, forwardedFor(Forwarding.Header("100.101.102.103"))),
       Left(Access.Problem.KeyRequired)
@@ -123,7 +125,7 @@ final class AccessSuite extends FunSuite:
     )
 
   private def read(remote: Access.Written): Either[Access.Problem, Access.Admission] =
-    asked(remote, host = None, origin = None, bearer = None, change = Access.Change.Reads)
+    asked(remote, host = here, origin = None, bearer = None, change = Access.Change.Reads)
 
   private def hosted(host: Access.Written): Either[Access.Problem, Access.Admission] =
     asked(Access.Written("127.0.0.1"), host = Some(host), origin = None, bearer = None, change = Access.Change.Reads)
@@ -143,9 +145,57 @@ final class AccessSuite extends FunSuite:
     assert(!network(Access.Written("::1/128")).holds(address(Access.Written("127.0.0.1"))))
     assertEquals(Access.Written("10.0.0.0/33").network, None)
 
-  test("a trusted network is let in without a key"):
-    assertEquals(read(Access.Written("127.0.0.1")), Right(Access.Admission.Trusted))
-    assertEquals(read(Access.Written("::1")), Right(Access.Admission.Trusted))
+  test("a trusted network is let in without a key as no one, never as the owner"):
+    assertEquals(read(Access.Written("127.0.0.1")), Right(Access.Admission.Anonymous))
+    assertEquals(read(Access.Written("::1")), Right(Access.Admission.Anonymous))
+
+  test("the key is what makes a loopback request the key owner's"):
+    val local = Access.Written("127.0.0.1")
+    assertEquals(
+      asked(local, host = here, origin = None, bearer = Some(Access.Written("sesame")), change = Access.Change.Writes),
+      Right(Access.Admission.Keyed)
+    )
+    assertEquals(
+      asked(local, host = here, origin = None, bearer = Some(Access.Written("open")), change = Access.Change.Reads),
+      Left(Access.Problem.WrongKey)
+    )
+
+  test("a request that names no host is refused, whatever it carries"):
+    assertEquals(
+      asked(
+        Access.Written("127.0.0.1"),
+        host = None,
+        origin = None,
+        bearer = Some(Access.Written("sesame")),
+        change = Access.Change.Reads
+      ),
+      Left(Access.Problem.MissingHost)
+    )
+
+  test("a server with no key admits no one as its owner"):
+    val keyless = Access(
+      trusted = access.trusted,
+      authenticated = access.authenticated,
+      refused = access.refused,
+      proxies = access.proxies,
+      hosts = access.hosts,
+      origins = access.origins,
+      key = None
+    )
+    assertEquals(
+      keyless.admit(
+        Access.Request(
+          address(Access.Written("127.0.0.1")),
+          forwarding = Forwarding.Absent,
+          host = here,
+          origin = None,
+          bearer = Some(Access.Written("")),
+          change = Access.Change.Reads,
+          session = Access.Session.Absent
+        )
+      ),
+      Left(Access.Problem.WrongKey)
+    )
 
   test("a refused address is refused even inside a trusted network"):
     assertEquals(read(Access.Written("127.0.0.66")), Left(Access.Problem.RefusedNetwork))
@@ -154,11 +204,11 @@ final class AccessSuite extends FunSuite:
     val tailnet = Access.Written("100.101.102.103")
     assertEquals(read(tailnet), Left(Access.Problem.KeyRequired))
     assertEquals(
-      asked(tailnet, host = None, origin = None, bearer = Some(Access.Written("sesame")), change = Access.Change.Reads),
+      asked(tailnet, host = here, origin = None, bearer = Some(Access.Written("sesame")), change = Access.Change.Reads),
       Right(Access.Admission.Keyed)
     )
     assertEquals(
-      asked(tailnet, host = None, origin = None, bearer = Some(Access.Written("open")), change = Access.Change.Reads),
+      asked(tailnet, host = here, origin = None, bearer = Some(Access.Written("open")), change = Access.Change.Reads),
       Left(Access.Problem.WrongKey)
     )
 
@@ -166,31 +216,31 @@ final class AccessSuite extends FunSuite:
     assertEquals(read(Access.Written("8.8.8.8")), Left(Access.Problem.RefusedNetwork))
 
   test("a Host header must name the loopback or a listed host"):
-    assertEquals(hosted(Access.Written("localhost:8000")), Right(Access.Admission.Trusted))
-    assertEquals(hosted(Access.Written("[::1]:8000")), Right(Access.Admission.Trusted))
-    assertEquals(hosted(Access.Written("Archive.Example.")), Right(Access.Admission.Trusted))
+    assertEquals(hosted(Access.Written("localhost:8000")), Right(Access.Admission.Anonymous))
+    assertEquals(hosted(Access.Written("[::1]:8000")), Right(Access.Admission.Anonymous))
+    assertEquals(hosted(Access.Written("Archive.Example.")), Right(Access.Admission.Anonymous))
     assertEquals(hosted(Access.Written("rebound.example")), Left(Access.Problem.UnknownHost))
 
   test("a change from a foreign page is refused, a read from it is not"):
     val local = Access.Written("127.0.0.1")
     val evil = Some(Access.Written("https://evil.example"))
     assertEquals(
-      asked(local, host = None, origin = evil, bearer = None, change = Access.Change.Reads),
-      Right(Access.Admission.Trusted)
+      asked(local, host = here, origin = evil, bearer = None, change = Access.Change.Reads),
+      Right(Access.Admission.Anonymous)
     )
     assertEquals(
-      asked(local, host = None, origin = evil, bearer = None, change = Access.Change.Writes),
+      asked(local, host = here, origin = evil, bearer = None, change = Access.Change.Writes),
       Left(Access.Problem.ForeignOrigin)
     )
     assertEquals(
       asked(
         local,
-        host = None,
+        host = here,
         origin = Some(Access.Written("http://localhost:8000")),
         bearer = None,
         change = Access.Change.Writes
       ),
-      Right(Access.Admission.Trusted)
+      Right(Access.Admission.Anonymous)
     )
 
   private def sessioned(
@@ -199,7 +249,7 @@ final class AccessSuite extends FunSuite:
       session: Access.Session,
       bearer: Option[Access.Written] = None
   ): Either[Access.Problem, Access.Admission] =
-    asked(remote, host = None, origin = None, bearer = bearer, change = change, session = session)
+    asked(remote, host = here, origin = None, bearer = bearer, change = change, session = session)
 
   test("a session lets a network that needs the key in, a refused network stays refused"):
     val tailnet = Access.Written("100.101.102.103")
@@ -234,7 +284,7 @@ final class AccessSuite extends FunSuite:
   test("a stale session is no credential: a read falls back to the network's standing"):
     assertEquals(
       sessioned(Access.Written("127.0.0.1"), Access.Change.Reads, Access.Session.Stale),
-      Right(Access.Admission.Trusted)
+      Right(Access.Admission.Anonymous)
     )
     assertEquals(
       sessioned(Access.Written("100.101.102.103"), Access.Change.Reads, Access.Session.Stale),
@@ -259,7 +309,7 @@ final class AccessSuite extends FunSuite:
         )
       )
     val local = Access.Written("127.0.0.1")
-    assertEquals(reached(local, host = None, origin = None), Right(()))
+    assertEquals(reached(local, host = here, origin = None), Right(()))
     assertEquals(
       reached(
         Access.Written("100.101.102.103"),
@@ -269,11 +319,11 @@ final class AccessSuite extends FunSuite:
       Right(())
     )
     assertEquals(
-      reached(Access.Written("10.1.2.3"), host = None, origin = None),
+      reached(Access.Written("10.1.2.3"), host = here, origin = None),
       Left(Access.Problem.RefusedNetwork)
     )
     assertEquals(
-      reached(Access.Written("127.0.0.66"), host = None, origin = None),
+      reached(Access.Written("127.0.0.66"), host = here, origin = None),
       Left(Access.Problem.RefusedNetwork)
     )
     assertEquals(
@@ -281,6 +331,6 @@ final class AccessSuite extends FunSuite:
       Left(Access.Problem.UnknownHost)
     )
     assertEquals(
-      reached(local, host = None, origin = Some(Access.Written("https://elsewhere.example"))),
+      reached(local, host = here, origin = Some(Access.Written("https://elsewhere.example"))),
       Left(Access.Problem.ForeignOrigin)
     )

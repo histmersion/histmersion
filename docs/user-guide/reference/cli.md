@@ -289,7 +289,7 @@ The generator runs on the JVM and needs no running server or native binary.
 
 | usage | permission | description |
 | --- | --- | --- |
-| <code>histmersion about</code> | <code>instance.read</code> | the server's build, health, jobs, corpus counts, storage and configuration file, with what went wrong |
+| <code>histmersion about</code> | <code>settings.read</code> | the server's build, health, jobs, corpus counts, storage and configuration file, with what went wrong |
 | <code>histmersion acquire add &#91;--body &lt;json&gt;&#93;</code> | <code>library.write</code> | add an item to the acquisition list |
 | <code>histmersion acquire list &#91;--all &lt;value&gt;&#93;</code> | <code>library.read</code> | the acquisition list, with its stored checks |
 | <code>histmersion acquire recheck &#91;--body &lt;json&gt;&#93;</code> | <code>library.write</code> | recheck acquisition items through the legal chain, or preview the pass without writing |
@@ -464,7 +464,7 @@ The generator runs on the JVM and needs no running server or native binary.
 | <code>histmersion jobs cancel &lt;id&gt;</code> | <code>settings.write</code> | cancel a stoppable background job |
 | <code>histmersion jobs pause &lt;id&gt;</code> | <code>settings.write</code> | request a cooperative pause of a stoppable background job |
 | <code>histmersion jobs resume &lt;id&gt;</code> | <code>settings.write</code> | resume a background job paused by this server |
-| <code>histmersion jobs show &lt;id&gt;</code> | <code>instance.read</code> | one background job: its kind, status, progress and problems |
+| <code>histmersion jobs show &lt;id&gt;</code> | <code>settings.read</code> | one background job: its kind, status, progress and problems |
 | <code>histmersion library audit &lt;name&gt;</code> | <code>library.read</code> | audit linked Calibre records against collection metadata |
 | <code>histmersion library gaps &lt;name&gt; &#91;--limit &lt;value&gt;&#93;</code> | <code>library.read</code> | sources with originals that are not linked to Calibre |
 | <code>histmersion library import &lt;name&gt; &#91;--convert&#93; &#91;--id &lt;value&gt;&#93; &#91;--citekey &lt;value&gt;&#93; &#91;--format &lt;value&gt;&#93; &#91;--acquire-item &lt;value&gt;&#93; &#91;--json&#93; &#91;--body &lt;json&gt;&#93;</code> | <code>library.write</code> | import collection metadata and optionally queue its original for OCR, closing acquireItem when it is stored |
@@ -542,7 +542,7 @@ The generator runs on the JVM and needs no running server or native binary.
 | <code>histmersion places site-types &#91;--body &lt;json&gt;&#93;</code> | <code>catalogue.write</code> | refine the type (settlement, fortification, burial…) of the Wikidata sites on the map from their items |
 | <code>histmersion places sources</code> | <code>catalogue.read</code> | the external gazetteer sources: the pinned extracts, the drop folder, what was imported |
 | <code>histmersion places tree &lt;id&gt; &#91;--asOf &lt;value&gt;&#93; &#91;--depth &lt;value&gt;&#93;</code> | <code>catalogue.read</code> | one place and its descendants as an indented tree, up to depth levels |
-| <code>histmersion plugins</code> | <code>instance.read</code> | the plugins and the kinds they registered in this generation |
+| <code>histmersion plugins</code> | <code>settings.read</code> | the plugins and the kinds they registered in this generation |
 | <code>histmersion put &lt;citekey&gt; &#91;--strict &lt;value&gt;&#93; &#91;--body &lt;json&gt;&#93;</code> | <code>library.write</code> | create a source, or replace the whole of one, under a citekey |
 | <code>histmersion query &#91;&lt;sql&gt;&#93; &#91;--file &lt;value&gt;&#93; &#91;--json&#93; &#91;--body &lt;json&gt;&#93;</code> | <code>library.read</code> | the rows one read-only SQL statement answers |
 | <code>histmersion queue add &lt;list&gt; &#91;--text &lt;value&gt;&#93; &#91;--topic &lt;value&gt;&#93; &#91;--status &lt;value&gt;&#93; &#91;--reason &lt;value&gt;&#93; &#91;--goal &lt;value&gt;&#93; &#91;--job &lt;value&gt;&#93; &#91;--json&#93; &#91;--body &lt;json&gt;&#93;</code> | <code>research.write</code> | add an item to the tasks or log list (the acquisition list is acquire&#95;add) under an optional topic; a log item given no topic joins today's entry (the UTC date); an item no caller names is the person's |

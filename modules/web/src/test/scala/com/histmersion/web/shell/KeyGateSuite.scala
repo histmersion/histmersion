@@ -39,6 +39,13 @@ final class KeyGateSuite extends FunSuite:
       assert(Shell.closed(gate).exists(!_.ref.textContent.contains("not permitted")))
     }
 
+  test("a session the server answered as no one locks the page too; the key owner's does not"):
+    def answered(principal: Session.Principal): Loaded[Session] =
+      Loaded.Ready(Session(principal, Vector(Session.Name("instance.read")), Vector.empty))
+    assert(Shell.locked(answered(Session.Principal.Anonymous)))
+    assert(!Shell.locked(answered(Session.Principal.Local)))
+    assertEquals(Shell.gate(answered(Session.Principal.Anonymous)), Shell.Gate.Waiting)
+
   test("an opened session reloads the page; a refusal asks again"):
     assertEquals(KeyGate.after(Fetcher.Answer.Answered(204, "")), KeyGate.State.Opened)
     assertEquals(KeyGate.after(Fetcher.Answer.Answered(403, "")), KeyGate.State.Refused)
