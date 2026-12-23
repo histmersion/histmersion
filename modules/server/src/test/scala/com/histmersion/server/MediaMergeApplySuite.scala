@@ -451,7 +451,7 @@ final class MediaMergeApplySuite extends FunSuite:
             permit
           )
           .importFile(
-            LibraryApplyReplaySuite.Input(bytes),
+            LibraryMergeApplySuite.Input(bytes),
             MergePlans.Resolutions(Vector.empty, None),
             decisions,
             Report.Preview.Apply,
@@ -503,7 +503,7 @@ final class MediaMergeApplySuite extends FunSuite:
         val homeSnapshots = snapshots(home, into)
         val plans = MergePlans(MergePlanner(home.transaction, homeSnapshots), homeSnapshots, srcBundles)
         val kept = BundleService(srcBundles, permit)
-        val uploaded = accepted(kept.upload(LibraryApplyReplaySuite.Input(whole)))
+        val uploaded = accepted(kept.upload(LibraryMergeApplySuite.Input(whole)))
         assertEquals(uploaded.problems, Vector.empty)
         val controller = MergeControllers(
           kept,
@@ -514,14 +514,14 @@ final class MediaMergeApplySuite extends FunSuite:
           ServerAnswers()
         )
         val first = accepted(
-          plans.planFile(LibraryApplyReplaySuite.Input(whole), MergePlans.Resolutions(Vector.empty, None), decisions)
+          plans.planFile(LibraryMergeApplySuite.Input(whole), MergePlans.Resolutions(Vector.empty, None), decisions)
         )
         val answers = first.issues.issues.map(value =>
           PlanQuestions.Answer(value.issue.id, PlanQuestions.Choice(PlanQuestions.Alternative.KeepRight, None), None)
         )
         val resolution = MergeEncoding(ServerAnswers()).resolution(Resolution(answers, None, None))
         val core = accepted(
-          plans.planFile(LibraryApplyReplaySuite.Input(whole), MergePlans.Resolutions(answers, None), decisions)
+          plans.planFile(LibraryMergeApplySuite.Input(whole), MergePlans.Resolutions(answers, None), decisions)
         )
         tick()
         val appliedSite = Carried.Site(clock, ids, into)
