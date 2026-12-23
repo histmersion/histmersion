@@ -30,6 +30,7 @@ import domain.automation.approvals.{
   StoredProposals
 }
 import domain.automation.goals.{GoalRecordService, GoalService}
+import domain.automation.managers.ManagerService
 import domain.automation.models.{
   Budgets,
   JsonAnswer,
@@ -225,7 +226,8 @@ object ResearchWorkflowContract extends Assertions:
       citations: CitationService,
       ledgers: LedgerService,
       goals: GoalService,
-      goalRecords: GoalRecordService
+      goalRecords: GoalRecordService,
+      managers: ManagerService
   )
 
   private object Text extends Newtype[String, Pure]:

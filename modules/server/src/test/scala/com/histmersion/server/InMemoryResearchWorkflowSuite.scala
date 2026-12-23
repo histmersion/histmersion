@@ -3,6 +3,7 @@ package server
 
 import domain.automation.approvals.ApprovalService
 import domain.automation.goals.{GoalRecordService, GoalService}
+import domain.automation.managers.{ManagerService, ManagerState}
 import domain.automation.worklists.QueueService
 import domain.catalogue.places.CatalogueState
 import domain.library.LibraryState
@@ -22,7 +23,8 @@ final class InMemoryResearchWorkflowSuite
       ReviewWorkflowContract,
       CompileWorkflowContract,
       ProposeWorkflowContract,
-      RunStartContract:
+      RunStartContract,
+      ResearchKindsContract:
   protected def withWorld[A](use: ResearchWorkflowContract.World => A): A =
     val memory = SharedMemory()
     val clock = LeaseServiceContract.moving
@@ -59,6 +61,7 @@ final class InMemoryResearchWorkflowSuite
         citations = citations,
         ledgers = LedgerService.InMemory(research),
         goals = GoalService.InMemory(goalState, identity, site),
-        goalRecords = GoalRecordService.InMemory(goalState, identity, site)
+        goalRecords = GoalRecordService.InMemory(goalState, identity, site),
+        managers = ManagerService.InMemory(memory.cell(ManagerState.empty), clock)
       )
     )

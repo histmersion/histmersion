@@ -3,6 +3,7 @@ package server
 
 import domain.automation.approvals.{ApprovalService, PostgresApprovalRepository}
 import domain.automation.goals.{GoalRecordService, GoalService, PostgresGoalRepository}
+import domain.automation.managers.{ManagerService, PostgresManagerRepository}
 import domain.automation.worklists.{PostgresQueueRepository, QueueService}
 import domain.catalogue.places.{PlaceScopeService, PostgresPlaceScopeRepository}
 import domain.library.citations.{CitationService, PostgresEdgeRepository}
@@ -23,7 +24,8 @@ final class PostgresResearchWorkflowSuite
       ReviewWorkflowContract,
       CompileWorkflowContract,
       ProposeWorkflowContract,
-      RunStartContract:
+      RunStartContract,
+      ResearchKindsContract:
   override def munitTimeout: Duration = Duration(5, "min")
 
   protected def withWorld[A](use: ResearchWorkflowContract.World => A): A =
@@ -61,7 +63,8 @@ final class PostgresResearchWorkflowSuite
             citations = citations,
             ledgers = LedgerService(database.transactor, PostgresLedgerRepository()),
             goals = GoalService(database.transactor, PostgresGoalRepository()),
-            goalRecords = GoalRecordService(database.transactor, PostgresGoalRepository(), site)
+            goalRecords = GoalRecordService(database.transactor, PostgresGoalRepository(), site),
+            managers = ManagerService(database.transactor, PostgresManagerRepository(), clock)
           )
         )
       }

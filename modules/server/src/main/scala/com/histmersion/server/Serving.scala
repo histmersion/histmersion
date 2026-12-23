@@ -35,7 +35,7 @@ import config.library.{
 import config.media.MediaConfig
 import config.ocr.OcrRuntimeConfig
 import config.plugins.{FetchChainConfig, PluginHostConfig, PluginsConfig}
-import config.research.ResearchConfig
+import config.research.{ResearchConfig, ResearchManagersConfig}
 import config.settings.{
   AccessConfig,
   LayeredSettings,
@@ -1870,6 +1870,7 @@ object Serving:
                               ),
                               managersSettings = ManagersConfig.settings(layers.resolved).toOption,
                               watchSettings = WatchManagerConfig.settings(layers.resolved).toOption,
+                              researchManagers = ResearchManagersConfig.read(layers.resolved).toOption,
                               focusStore = Some(FocusService(opened.transactor, PostgresFocusRepository(), clock)),
                               schedulerStore = Some(
                                 SchedulerService.store(opened.transactor, PostgresSchedulerRepository(), clock)

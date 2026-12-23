@@ -49,7 +49,7 @@ trait ArticleObjectivesContract extends FunSuite:
         value(ledgers.put(Ledger(slug, Vector.empty, Vector.empty, None), Creator.unrecorded))
       )
       val automation = SubjectService.InMemory(SharedState(SubjectState.empty))
-      val objectives = ArticleObjectives(world.goals, ledgers, automation)
+      val objectives = ArticleObjectives(world.goals, ledgers, automation, ArticleObjectives.Compiles.none)
       assertEquals(
         value(objectives.linked).get(goal).map(_.toSet),
         Some(Set(Subject("zq-passed"), Subject("zq-open")))

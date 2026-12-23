@@ -70,9 +70,10 @@ final class StoredManagerShapesSuite extends FunSuite:
         Manager.Item.StateKey("history"),
         Manager.Item.StateKey("before"),
         Manager.Item.StateKey("reopened"),
-        Manager.Item.StateKey("pairsBefore")
+        Manager.Item.StateKey("pairsBefore"),
+        Manager.Item.StateKey("filterHits")
       ),
-      "compile" -> Set(Manager.Item.StateKey("spec"), Manager.Item.StateKey("filterHits")),
+      "compile" -> Set(Manager.Item.StateKey("spec")),
       "watch" -> Set(Manager.Item.StateKey("oa"))
     )
     lines("manager-items-state").foreach { line =>

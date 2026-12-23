@@ -10,8 +10,12 @@ import domain.research.articles.review.{Ledger, LedgerService, Review}
 
 import hearth.kindlings.optics.syntax.*
 
-final class ArticleObjectives(goals: GoalService, ledgers: LedgerService, automation: SubjectService)
-    extends ObjectiveProgress:
+final class ArticleObjectives(
+    goals: GoalService,
+    ledgers: LedgerService,
+    automation: SubjectService,
+    compiles: ArticleObjectives.Compiles
+) extends ObjectiveProgress:
   def objective: ObjectiveProgress.Objective = ObjectiveProgress.Objective("articles")
 
   def linked: Either[Problems, Map[Goal.Slug, Vector[Subject]]] =
@@ -31,9 +35,22 @@ final class ArticleObjectives(goals: GoalService, ledgers: LedgerService, automa
     for
       links <- linked
       passed <- finished(links.view.filterKeys(asked.contains).values.flatten.toSet)
-    yield ArticleObjectives.counted(links.view.filterKeys(asked.contains).toMap, passed)
+      open <- compiles.open(asked)
+    yield
+      val counted = ArticleObjectives.counted(links.view.filterKeys(asked.contains).toMap, passed)
+      open.foldLeft(counted)((facts, found) =>
+        val (goal, count) = found
+        facts.updated(goal, facts.getOrElse(goal, ObjectiveProgress.Facts.none).modify(_.compileOpen).setTo(count))
+      )
 
 object ArticleObjectives:
+  trait Compiles:
+    def open(goals: Set[Goal.Slug]): Either[Problems, Map[Goal.Slug, ObjectiveProgress.Count]]
+
+  object Compiles:
+    def none: Compiles = new Compiles:
+      def open(goals: Set[Goal.Slug]): Either[Problems, Map[Goal.Slug, ObjectiveProgress.Count]] = Right(Map.empty)
+
   def counted(
       articles: Map[Goal.Slug, Vector[Subject]],
       passed: Set[Subject]
