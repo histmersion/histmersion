@@ -11,6 +11,8 @@ import util.jobs.RunJobs
 import util.nonempty.NonEmptyVector
 import util.runtime.Live
 
+import hearth.kindlings.optics.syntax.*
+
 import scala.caps.SharedCapability
 
 final class RunPrograms[C^, P^](
@@ -64,12 +66,13 @@ final class RunPrograms[C^, P^](
           )
         case Some(_) | None => Right(())
       starter <- principals.starter(record).left.map(RunSteps.Halt.Pause(_))
-      models <- clients.forRun(record).left.map(RunSteps.Halt.Pause(_))
+      started = record.modify(_.row.starter).setTo(Some(starter))
+      models <- clients.forRun(started).left.map(RunSteps.Halt.Pause(_))
       result <- program.run(
-        record,
+        started,
         steps,
-        RunModels(record, steps, starter, contributed, authorizer, tokens, models, spending, whole, limits, selection)
-      )(using record.row.creator)
+        RunModels(started, steps, starter, contributed, authorizer, tokens, models, spending, whole, limits, selection)
+      )(using started.row.creator)
     yield result
 
 object RunPrograms:
