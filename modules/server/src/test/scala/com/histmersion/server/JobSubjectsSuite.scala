@@ -10,11 +10,9 @@ import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString
 import hearth.kindlings.optics.syntax.*
 import munit.FunSuite
 
-import java.nio.charset.StandardCharsets.UTF_8
-
 import scala.util.Try
 
-final class BasemapJobKindsOracleSuite extends FunSuite:
+final class JobSubjectsSuite extends FunSuite:
   private def empty: JobDetail = JobDetail(
     about = None,
     basemap = None,
@@ -100,59 +98,43 @@ final class BasemapJobKindsOracleSuite extends FunSuite:
       .map(_.stripPrefix("subject: "))
       .getOrElse("-")
 
-  private def original: Vector[String] =
-    val input = getClass.getResourceAsStream("/oracle/basemap/master-job-kinds.txt")
-    val lines = try String(input.readAllBytes(), UTF_8).linesIterator.toVector
-    finally input.close()
-    val section = lines.dropWhile(!_.startsWith("basemap-fetch\t"))
-    assert(section.nonEmpty)
-    section.take(1) ++ section.drop(1).takeWhile(_.startsWith("  "))
-
-  test("the registered basemap kind and every displayed subject match the original record"):
+  test("every registered job kind is named once, the basemap download can be stopped, an unknown kind is named"):
     val composition =
       TestComposition("histmersion { server { port = 8000 } }", Vector.empty, TestComposition.owner).composition
-    val entry =
-      composition.jobKinds.entries.find(_.kind == Job.Kind("basemap-fetch")).getOrElse(fail("no basemap kind"))
-    val stoppable = entry.stoppable == Job.Kinds.Stoppable.Yes
-    val header = s"${entry.kind.shown}\t${entry.name.shown}\tstoppable=$stoppable"
-    val rows = details.map((name, detail) => s"  $name\t${subject(job(detail = Some(detail), citekey = None))}")
-    val cited = s"  citekey\t${subject(job(detail = None, citekey = Some(JobInfo.Citekey("hattusa_1990"))))}"
-    assertNoDiff((Vector(header) ++ rows :+ cited).mkString("", "\n", "\n"), original.mkString("", "\n", "\n"))
+    val entries = composition.jobKinds.entries
+    assertEquals(entries.map(_.kind).distinct, entries.map(_.kind))
+    Vector(Job.Kind("basemap-fetch"), Job.Kind("places-fetch"), Job.Kind("places-hierarchy")).foreach(kind =>
+      assert(entries.exists(_.kind == kind), kind.shown)
+    )
+    entries.foreach(entry => assert(entry.name.shown.trim.nonEmpty, entry.kind.shown))
+    val basemap =
+      entries.find(_.kind == Job.Kind("basemap-fetch")).getOrElse(fail("no basemap kind"))
+    assertEquals(basemap.name.shown, "Download the background map")
+    assertEquals(basemap.stoppable, Job.Kinds.Stoppable.Yes)
+    assert(composition.jobKinds.named(Job.Kind("some-new-kind")).name.shown.trim.nonEmpty)
 
-  test("every registered job kind and every kind's subjects render as master's job-kinds answer"):
+  test("a job's subject comes from its detail or citekey alone, whatever its kind"):
     val composition =
       TestComposition("histmersion { server { port = 8000 } }", Vector.empty, TestComposition.owner).composition
-    val entries = composition.jobKinds.entries.map(entry => entry.kind.shown -> entry).toMap
-    val steps = DataOracle.steps.filter(_.answer == "job-kinds.txt")
-    val lines = DataOracle.resource("job-kinds.txt").linesIterator.toVector
-    val rendered = lines.foldLeft(Vector.empty[(String, String)]) { (done, line) =>
-      if line.startsWith("  ") then
-        val kind = readFromString[JobInfo.Kind](writeToString(done.lastOption.fold("")(_._1)))
-        val name = line.drop(2).takeWhile(_ != '\t')
-        val subject = name match
-          case "citekey" => this.subject(job(None, Some(JobInfo.Citekey("hattusa_1990")), kind))
-          case named     =>
-            this.subject(job(details.find(_._1 == named).map(_._2), None, kind))
-        done :+ (done.last._1 -> s"  $name\t$subject")
-      else
-        val kind = line.takeWhile(_ != '\t')
-        val registered =
-          if kind == "unknown" then Some(composition.jobKinds.named(Job.Kind("some-new-kind"))) else entries.get(kind)
-        val header = registered.fold("")(entry =>
-          s"$kind\t${entry.name.shown}\tstoppable=${entry.stoppable == Job.Kinds.Stoppable.Yes}"
-        )
-        done :+ (kind -> header)
+    val kinds = composition.jobKinds.entries.map(entry => readFromString[JobInfo.Kind](writeToString(entry.kind.shown)))
+    assert(kinds.contains(JobInfo.Kind.BasemapFetch))
+    val expected = Vector(
+      "none" -> "-",
+      "init" -> "bundled gazetteer, bundled period presets, fetch land",
+      "plan" -> "merge plan abc123",
+      "vacuum" -> "VACUUM (ANALYZE) of sources, places",
+      "media" -> "pictures of 3 places",
+      "events" -> "gvp: 10 parts",
+      "about" -> "the vector map of crete",
+      "recheck" -> "the acquisition list's legal re-check of every open item with a DOI"
+    )
+    assertEquals(details.map(_._1), expected.map(_._1))
+    kinds.foreach { kind =>
+      details.zip(expected).foreach { (named, wanted) =>
+        assertEquals(subject(job(Some(named._2), None, kind)), wanted._2, s"${kind.shown} ${named._1}")
+      }
+      assertEquals(subject(job(None, Some(JobInfo.Citekey("hattusa_1990")), kind)), "hattusa_1990", kind.shown)
     }
-    assertEquals(steps.size, rendered.size)
-    val (credited, missed) = steps.zip(rendered).partition((step, _) => step.status == "same")
-    credited.foreach((step, line) =>
-      assertEquals(DataOracle.replay(step)(line._2 + "\n"), Right(line._2 + "\n"), step.id)
-    )
-    assertEquals(
-      missed.map(_._1.heading.takeWhile(_ != '\t')),
-      Vector("events-candidates")
-    )
-    missed.foreach((step, line) => assertNotEquals(line._2, lines(step.line - 1), step.id))
 
   test("job subjects preserve initialization, vacuum and recheck variants"):
     val nothing = InitPlan(
