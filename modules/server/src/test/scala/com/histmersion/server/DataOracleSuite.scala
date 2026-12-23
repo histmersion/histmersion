@@ -45,19 +45,19 @@ final class DataOracleSuite extends FunSuite:
     DataOracle.steps.foreach { step =>
       assert(owners(step.owner), step.id)
       assert(step.dependencies.nonEmpty, step.id)
-      val executed = step.answer == "merge/plans.txt" ||
+      val executed =
         (Set("research/exchange.txt", "media/exchange.txt")(step.answer) &&
           step.kind == "plan" && step.owner == "S6") ||
-        step.answer == "registries/data.txt" || step.answer == "alias-tables.txt" ||
-        Set("data/lint.txt:1", "catalogue/data.txt:1")(step.id)
+          step.answer == "registries/data.txt" || step.answer == "alias-tables.txt" ||
+          Set("data/lint.txt:1", "catalogue/data.txt:1")(step.id)
       if executed then assertEquals(step.status, "same", step.id)
       else assert(Set("notYet", "retired")(step.status), step.id)
       assert(step.artifacts.nonEmpty, step.id)
       assert(step.artifacts.forall(_.matches("[0-9a-f]{64}")), step.id)
       if !executed then assert(DataOracle.replay(step)(fail("an unimplemented step executed")).isLeft, step.id)
     }
-    assertEquals(DataOracle.steps.count(_.status == "same"), 470)
-    assertEquals(DataOracle.steps.count(_.status == "retired"), 545)
+    assertEquals(DataOracle.steps.count(_.status == "same"), 166)
+    assertEquals(DataOracle.steps.count(_.status == "retired"), 849)
 
   test("catalogue's three and media's two plan rounds remain individually accountable"):
     def rounds(file: String): Vector[String] =

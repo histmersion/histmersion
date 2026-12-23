@@ -1318,6 +1318,34 @@ sequence in `AssetServiceContract`), `ImportRows.ofProviders` (its rows), `Impor
 `RegisteredMediaContract` (one refusal each) still read it — the next media candidates. Time: 5.3 s mean (four
 suites) → about 8.3 s locally, mostly the two Postgres scratch databases.
 
+### 2.46 Recorded merge-plan scenarios — `MergePlanOracleSuite` (converted, now `MergePlanScenariosSuite`)
+
+What it did: planned 16 scenarios over `MergeOracleFixture`'s frames (the main fixture with its answers, refusals and
+edition policies; the findings family with near duplicates; the score's edge cases) and compared each whole rendered
+plan — hash, plan JSON, rows, every apply effect, the tally and the final lines — with `merge/plans.txt` (24 602
+lines, 304 ledger steps).
+
+Now, on the same frames and scenarios:
+
+| law | |
+|---|---|
+| replanning the same request gives the same hash, rows, effects, tally and final lines | every scenario |
+| a row's (kind, bundle identity) appears once | every scenario |
+| a valid answer becomes its question's decision and is used; the scenarios that mix in a citekey taken in the bundle (1) or stale gate answers after editions separate (3) refuse exactly those | 14 scenarios |
+| a wholly refused answer set (an invalid citekey, a bad map and a stale id; a citekey taken here and a map to another source's citekey) names one error per answer, uses none, and plans exactly the unanswered plan, hash included | 2 scenarios |
+| the hash identifies the plan: across the 16 plans equal plans share a hash and different plans never do; answering or choosing an edition policy changes it; a different answer to one question (the notes kept here instead of joined) changes the plan and its hash | |
+
+| # | mutation | caught by |
+|---|---|---|
+| 158 | the plan hash leaves out the questions' decisions (`MergePlanner.Hash.of`) | nothing: every decision in these scenarios also changes a row revision, rename, fold or match the hash covers; masked here |
+| 159 | a stale answer is dropped without an error (`PlanQuestions`) | MergePlanScenariosSuite (the score's gate-both scenario; and the wholly refused one once it counts its errors) |
+| 160 | an answer the planner found invalid (a taken citekey) is accepted (`PlanQuestions`) | MergePlanScenariosSuite (every case: the fixture refuses the plan outright) |
+
+Ledger: the 304 `merge/plans.txt` steps are `retired` (ids in `.claude/notes/oracle-retire-merge-plans-ids.txt`);
+`DataOracleSuite` no longer credits the planner replay and counts 166 `same` and 849 `retired`. `merge/plans.txt`
+stays as the ledger's recorded answer (the integrity test checks every answer file's digest). Time: 1.3 s mean → about
+2.8 s locally (each scenario is planned twice).
+
 ## 3. Inventory
 
 `rewrite/m12/oracle-inventory.tsv` is regenerated with `python3 tools/refactor/OracleRetirement.py --write` in each
