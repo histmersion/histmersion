@@ -24,6 +24,9 @@ object GoalFocus:
   object Level extends Newtype[Int, Pure]:
     def none: Level = Level(0)
     private[focus] def counted(level: Level): Int = unwrap(level)
+    def standing(priority: Level, pin: Pin): Level = pin match
+      case Pin.Pinned   => carry(unwrap(priority) + 1000)
+      case Pin.Unpinned => priority
 
   type At = At.T
   object At extends Newtype[Instant, Pure]:
