@@ -209,6 +209,13 @@ object Finding:
 
     def prefix(citekey: Citekey): Prefix = Prefix.of(citekey)
 
+    private[findings] def ordinal(id: Id): Option[Int] =
+      val text = unwrap(id)
+      Some(text.lastIndexOf('#')).filter(_ >= 0).flatMap(at => text.drop(at + 1).toIntOption).filter(_ >= 0)
+
+    def numbered(findings: Vector[Finding]): Vector[Finding] =
+      findings.sortBy(finding => (ordinal(finding.id).getOrElse(Int.MaxValue), unwrap(finding.id)))
+
     def source(id: Id): Option[Citekey] =
       val text = unwrap(id)
       Option.when(text.contains('#'))(text.takeWhile(_ != '#')).flatMap(Citekey.from)
@@ -338,6 +345,29 @@ object Finding:
   object Replaced:
     def all(citekey: Citekey, inputs: Vector[Input]): Replaced =
       Replaced(kept = Vector.empty, written = Numbered.of(citekey, inputs))
+
+    def identified(
+        citekey: Citekey,
+        inputs: Vector[Input],
+        ids: Vector[Option[Id]],
+        stored: Vector[Finding]
+    ): Replaced =
+      val asked = inputs.zipWithIndex.map((input, at) => ids.lift(at).flatten.flatMap(Id.ordinal) -> input)
+      if asked.forall(_._1.isEmpty) then all(citekey, inputs)
+      else
+        val highest = (stored.flatMap(finding => Id.ordinal(finding.id)) ++ asked.flatMap(_._1)).maxOption.getOrElse(-1)
+        @tailrec def loop(
+            rest: List[(Option[Int], Input)],
+            used: Set[Int],
+            next: Int,
+            done: Vector[Numbered]
+        ): Vector[Numbered] =
+          rest match
+            case (Some(ordinal), input) :: more if !used.contains(ordinal) =>
+              loop(more, used + ordinal, next, done :+ Numbered(Id.at(citekey, ordinal), input))
+            case (_, input) :: more => loop(more, used + next, next + 1, done :+ Numbered(Id.at(citekey, next), input))
+            case Nil                => done
+        Replaced(kept = Vector.empty, written = loop(asked.toList, Set.empty, highest + 1, Vector.empty))
 
   type Claim = Claim.T
   object Claim extends Newtype[String, Pure]

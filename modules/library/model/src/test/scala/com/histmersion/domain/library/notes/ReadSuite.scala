@@ -54,6 +54,7 @@ final class ReadSuite extends FunSuite:
       longitude: Option[SourceNote.Read.Degrees]
   ): SourceNote.Read.Noted =
     SourceNote.Read.Noted(
+      id = None,
       claim = None,
       region = None,
       latitude = latitude,

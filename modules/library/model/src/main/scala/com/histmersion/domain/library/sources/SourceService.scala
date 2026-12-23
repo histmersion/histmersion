@@ -244,7 +244,7 @@ object SourceService:
       else transactor.read(repository.known(citekeys, uids))
 
     def put(citekey: Citekey, put: Put, creator: Creator)(using Granted.LibraryWrite): Either[Problems, Source] =
-      transactor.write(located(citekey).flatMap(current => putting(citekey, current, put, creator)))
+      transactor.write(located(citekey).flatMap(current => putting(citekey, current, put, Vector.empty, creator)))
 
     def converted(citekey: Citekey, scan: Body.Text, sha256: Source.Sha256, creator: Creator)(using
         Granted.LibraryWrite
@@ -278,13 +278,17 @@ object SourceService:
           current <- repository.find(asked.citekey)
           done <-
             if current.exists(asked.stale) then Right(Import.Done.Skipped(asked.citekey))
-            else putting(asked.citekey, current, asked.put, creator).map(Import.Done.Written(_))
+            else putting(asked.citekey, current, asked.put, asked.numbered, creator).map(Import.Done.Written(_))
         yield done
       )
 
-    private def putting(citekey: Citekey, current: Option[Source], put: Put, creator: Creator)(using
-        WriteTx
-    ): Either[Problems, Source] =
+    private def putting(
+        citekey: Citekey,
+        current: Option[Source],
+        put: Put,
+        numbered: Vector[Option[Finding.Id]],
+        creator: Creator
+    )(using WriteTx): Either[Problems, Source] =
       val made = currentSite.made(creator)
       val key = current.fold(citekey)(_.citekey)
       for
@@ -294,7 +298,12 @@ object SourceService:
           case Some(stored) => repository.rewrite(put.over(stored, made.at), stored.updated)
           case None         => repository.insert(put.fresh(citekey, made))
         _ <- repository.rescan(written.citekey, put.body, currentSite.cut(put.body))
-        _ <- refound(written.citekey, Finding.Replaced.all(written.citekey, put.findings), creator)
+        stored <- repository.findings(written.citekey)
+        _ <- refound(
+          written.citekey,
+          Finding.Replaced.identified(written.citekey, put.findings, numbered, stored),
+          creator
+        )
         _ <- rewired(written, outgoing, creator)
       yield written
 
@@ -711,7 +720,7 @@ object SourceService:
     def put(citekey: Citekey, put: Put, creator: Creator)(using Granted.LibraryWrite): Either[Problems, Source] =
       state.joined {
         val library = state.get()
-        putting(library, citekey, located(library, citekey), put, creator)
+        putting(library, citekey, located(library, citekey), put, Vector.empty, creator)
       }
 
     def converted(citekey: Citekey, scan: Body.Text, sha256: Source.Sha256, creator: Creator)(using
@@ -737,7 +746,8 @@ object SourceService:
           case None =>
             val current = library.sources.get(asked.citekey)
             if current.exists(asked.stale) then Right(Import.Done.Skipped(asked.citekey))
-            else putting(library, asked.citekey, current, asked.put, creator).map(Import.Done.Written(_))
+            else
+              putting(library, asked.citekey, current, asked.put, asked.numbered, creator).map(Import.Done.Written(_))
       }
 
     private def putting(
@@ -745,6 +755,7 @@ object SourceService:
         citekey: Citekey,
         current: Option[Source],
         put: Put,
+        numbered: Vector[Option[Finding.Id]],
         creator: Creator
     ): Either[Problems, Source] =
       val made = site.made(creator)
@@ -754,7 +765,13 @@ object SourceService:
         .map { outgoing =>
           val written = current.fold(put.fresh(citekey, made))(existing => put.over(existing, made.at))
           val scanned = rescanned(stored(written), put.body)
-          rewired(refound(scanned, Finding.Replaced.all(written.citekey, put.findings), creator), outgoing, creator)
+          val replaced = Finding.Replaced.identified(
+            written.citekey,
+            put.findings,
+            numbered,
+            findingsOf(state.get(), written.citekey)
+          )
+          rewired(refound(scanned, replaced, creator), outgoing, creator)
         }
 
     def licensed(citekey: Citekey, licence: Source.Licence)(using

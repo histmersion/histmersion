@@ -13,6 +13,8 @@ import domain.library.checks.Check
 import domain.library.citations.Edge
 import domain.library.collections.Collection
 import domain.library.findings.Finding
+import domain.library.notes.SourceNote
+import domain.library.notes.stored.NoteYaml
 import util.data.diagnostics.Figure
 import util.data.maintenance.Maintenance
 import util.database.{SharedState, TestDatabase}
@@ -675,24 +677,100 @@ abstract class SourceServiceContract extends FunSuite:
 
   test("an import writes a note's source; one the stored source changed after is skipped, unless edited later"):
     withService(library) { sources =>
-      val fresh = Import(citekey = Citekey("zqauthor2019_roads"), put = written, edited = Some(Import.Edited(0L)))
+      val fresh = Import(
+        citekey = Citekey("zqauthor2019_roads"),
+        put = written,
+        edited = Some(Import.Edited(0L)),
+        numbered = Vector.empty
+      )
       val stored = sources.imported(fresh, manual)(using writer)
       assertEquals(stored.map(wrote), Right(true))
       assertEquals(sources.get(fresh.citekey).map(_.title), Right(written.title))
-      val stale = Import(citekey = Samples.tell.citekey, put = written, edited = Some(Import.Edited(0L)))
+      val stale =
+        Import(citekey = Samples.tell.citekey, put = written, edited = Some(Import.Edited(0L)), numbered = Vector.empty)
       assertEquals(sources.imported(stale, manual)(using writer), Right(Import.Done.Skipped(Samples.tell.citekey)))
       assertEquals(sources.get(Samples.tell.citekey), Right(Samples.tell))
-      val later = Import(citekey = Samples.tell.citekey, put = written, edited = Some(Import.Edited(Long.MaxValue)))
+      val later = Import(
+        citekey = Samples.tell.citekey,
+        put = written,
+        edited = Some(Import.Edited(Long.MaxValue)),
+        numbered = Vector.empty
+      )
       val replaced = sources.imported(later, manual)(using writer)
       assertEquals(sources.get(Samples.tell.citekey).map(_.title), Right(written.title))
       assertEquals(replaced.map(wrote), Right(true))
-      val forced = Import(citekey = Samples.bare.citekey, put = written, edited = None)
+      val forced = Import(citekey = Samples.bare.citekey, put = written, edited = None, numbered = Vector.empty)
       assertEquals(sources.imported(forced, manual)(using writer).map(wrote), Right(true))
+    }
+
+  test("export then seed is identity on findings: every id, uid and claim survives gaps and double-digit ids"):
+    withService(library) { sources =>
+      val citekey = Citekey("zqauthor2019_roads")
+      val texts = Vector(
+        Finding.Claim("c0"),
+        Finding.Claim("c1"),
+        Finding.Claim("c2"),
+        Finding.Claim("c3"),
+        Finding.Claim("c4"),
+        Finding.Claim("c5"),
+        Finding.Claim("c6"),
+        Finding.Claim("c7"),
+        Finding.Claim("c8"),
+        Finding.Claim("c9"),
+        Finding.Claim("c10"),
+        Finding.Claim("c11")
+      )
+      val claims = texts.map(text =>
+        Finding.Input(
+          claim = text,
+          region = None,
+          point = None,
+          period = None,
+          periodName = None,
+          tags = Vector.empty,
+          confidence = None,
+          significance = None
+        )
+      )
+      assert(sources.put(citekey, written.modify(_.findings).setTo(claims), manual)(using writer).isRight)
+      val gaps = Patch.empty
+        .modify(_.findings)
+        .setTo(
+          Some(
+            Patch.Findings(
+              add = Vector.empty,
+              remove = Vector(Finding.Id("zqauthor2019_roads#2"), Finding.Id("zqauthor2019_roads#5")),
+              replace = None
+            )
+          )
+        )
+      assert(sources.patch(citekey, gaps, manual)(using writer).isRight)
+      val before = sources.findings(citekey).fold(problems => fail(problems.toString), identity)
+      assertEquals(before.size, 10)
+      val source = sources.get(citekey).fold(problems => fail(problems.toString), identity)
+      val format = NoteYaml()
+      val text = format.written(SourceNote.of(source, before, Vector.empty))
+      val asked = format
+        .read(text)
+        .getOrElse(fail("the exported note did not read back"))
+        .imported(text, None, None, None)
+        .fold(problems => fail(problems.toString), identity)
+      assertEquals(sources.imported(asked, Creator.unrecorded)(using writer).map(wrote), Right(true))
+      val after = sources.findings(citekey).fold(problems => fail(problems.toString), identity)
+      def kept(found: Vector[Finding]) = found.map(finding => (finding.id, finding.uid, finding.claim)).toSet
+      assertEquals(kept(after), kept(before))
+      assertEquals(before.find(_.id == Finding.Id("zqauthor2019_roads#10")).map(_.claim), Some(Finding.Claim("c10")))
+      val added = asked.modify(_.put.findings).using(_ :+ claims.head).modify(_.numbered).using(_ :+ None)
+      assert(sources.imported(added, manual)(using writer).isRight)
+      assertEquals(
+        sources.findings(citekey).map(_.map(_.id).toSet -- before.map(_.id).toSet),
+        Right(Set(Finding.Id("zqauthor2019_roads#12")))
+      )
     }
 
   test("an import under a former citekey is refused and writes nothing"):
     withService(library) { sources =>
-      val former = Import(citekey = Citekey("zqalpha1989_walls"), put = written, edited = None)
+      val former = Import(citekey = Citekey("zqalpha1989_walls"), put = written, edited = None, numbered = Vector.empty)
       assertEquals(
         sources.imported(former, manual)(using writer).left.map(_.toVector),
         Left(
