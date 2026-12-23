@@ -700,7 +700,8 @@ final case class TestComposition(
           proxies = Vector.empty,
           hosts = Vector.empty,
           origins = Vector.empty,
-          key = keyed.key
+          key = keyed.key,
+          delegate = None
         ),
         trusted
       ),

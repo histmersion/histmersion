@@ -20,6 +20,7 @@ object Personal:
   object Owner:
     def of(principal: Principal): Either[Problems, Owner] = principal match
       case Principal.Local        => Right(Local)
+      case Principal.Delegated    => Right(Local)
       case Principal.Person(user) => Right(Person(user))
       case Principal.Anonymous    => Left(NonEmptyVector.one(Problem.Anonymous))
       case Principal.System(_)    => Left(NonEmptyVector.one(Problem.Automated))

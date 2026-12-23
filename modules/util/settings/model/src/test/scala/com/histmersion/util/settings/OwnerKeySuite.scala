@@ -16,7 +16,8 @@ final class OwnerKeySuite extends FunSuite:
       proxies = Vector.empty,
       hosts = Vector.empty,
       origins = Vector.empty,
-      key = key.map(Secret(_))
+      key = key.map(Secret(_)),
+      delegate = None
     )
 
   private def origin(owner: OwnerKey): String = owner match

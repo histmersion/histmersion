@@ -589,27 +589,29 @@ object Serving:
   private def owned(directory: Root, access: Access, source: SecureRandom): Either[Problems, OwnerKey] =
     access.ownKey match
       case Some(configured) => Right(OwnerKey.Configured(configured))
-      case None             =>
-        for
-          files <- Files.mount(Location.Credentials, directory)
-          stored <-
-            if files.exists(OwnerKey.file) then
-              files
-                .read(OwnerKey.file)
-                .map(content => summon[Codec[String, OwnerKey.Text, CodecFormat.TextPlain]].decode(content.text))
-                .map {
-                  case DecodeResult.Value(text) => Some(text)
-                  case _                        => None
-                }
-            else Right(None)
-          owner = OwnerKey.chosen(access, stored, source)
-          _ <- owner match
-            case OwnerKey.Drawn(_, line) =>
-              files.writePrivate(OwnerKey.file, Content.utf8(line.shown)).map { _ =>
-                Logger.root.info(s"created the owner's API key in ${files.path(OwnerKey.file).shown}")
-              }
-            case OwnerKey.Configured(_) | OwnerKey.Stored(_) => Right(())
-        yield owner
+      case None             => kept(directory, OwnerKey.file, source)
+
+  private def kept(directory: Root, file: Key, source: SecureRandom): Either[Problems, OwnerKey] =
+    for
+      files <- Files.mount(Location.Credentials, directory)
+      stored <-
+        if files.exists(file) then
+          files
+            .read(file)
+            .map(content => summon[Codec[String, OwnerKey.Text, CodecFormat.TextPlain]].decode(content.text))
+            .map {
+              case DecodeResult.Value(text) => Some(text)
+              case _                        => None
+            }
+        else Right(None)
+      owner = OwnerKey.kept(stored, source)
+      _ <- owner match
+        case OwnerKey.Drawn(_, line) =>
+          files.writePrivate(file, Content.utf8(line.shown)).map { _ =>
+            Logger.root.info(s"created an API key in ${files.path(file).shown}")
+          }
+        case OwnerKey.Configured(_) | OwnerKey.Stored(_) => Right(())
+    yield owner
 
   def serve(context: SystemContext^, bundled: Bundled, listening: Listening): ServerExit =
     run(context, bundled, listening, SpanCorrecting.Start.Serve)
@@ -736,7 +738,8 @@ object Serving:
       database <- DatabaseConfig.settings(layers.resolved).left.map(_.sentence)
       configuredAccess <- AccessConfig.access(layers.resolved).left.map(_.toString)
       owner <- owned(root, configuredAccess, SecureRandom()).left.map(_.toString)
-      access = configuredAccess.keyedBy(owner)
+      assistant <- kept(root, OwnerKey.assistantFile, SecureRandom()).left.map(_.toString)
+      access = configuredAccess.keyedBy(owner = owner, assistant = assistant)
       sessionLifetime <- ConfigReader[SessionKey.Lifetime]
         .from(layers.resolved.getValue("histmersion.auth.session-hours"))
         .left

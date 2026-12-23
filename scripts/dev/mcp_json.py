@@ -16,29 +16,28 @@ def endpoint(public_url):
     return public_url.rstrip("/") + "/mcp"
 
 
-def owner_key_file(environment):
+def assistant_key_file(environment):
     configured = environment.get("HISTMERSION_CONFIG", "").strip()
     home = environment.get("HOME", "")
     if configured:
         if configured == "~" or configured.startswith("~/"):
             configured = home + configured[1:]
-        return Path(configured).parent / "owner.key"
+        return Path(configured).parent / "mcp.key"
     base = environment.get("XDG_CONFIG_HOME", "").strip() or f"{home}/.config"
-    return Path(base) / "histmersion" / "owner.key"
+    return Path(base) / "histmersion" / "mcp.key"
 
 
 def key(environment):
-    for variable in ("HISTMERSION_TOKEN", "HISTMERSION_API_KEY"):
-        value = environment.get(variable, "").strip()
-        if value:
-            return value
-    path = owner_key_file(environment)
+    value = environment.get("HISTMERSION_MCP_TOKEN", "").strip()
+    if value:
+        return value
+    path = assistant_key_file(environment)
     try:
         lines = [line.strip() for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
     except OSError:
         lines = []
     if not lines:
-        raise ValueError(f"no API key: start the server once (it writes {path}), or set HISTMERSION_TOKEN")
+        raise ValueError(f"no API key: start the server once (it writes {path}), or set HISTMERSION_MCP_TOKEN")
     if any(c.isspace() or ord(c) < 32 or c == '"' for c in lines[0]):
         raise ValueError(f"the key in {path} is malformed")
     return lines[0]

@@ -59,6 +59,14 @@ final class ServerPolicySuite extends FunSuite:
       Vector("commands", "config", "data_credits", "health", "session", "version")
     )
 
+  test("the assistant's key holds every permission of the owner's but settings.admin"):
+    val policy = authorizer
+    assertEquals(
+      policy.permitted(Principal.Delegated),
+      policy.permitted(Principal.Local).filterNot(_ == Grant.SettingsAdmin)
+    )
+    assert(policy.permitted(Principal.Local).contains(Grant.SettingsAdmin))
+
   test("each system role is lent exactly its configured permissions and never the trusted role's"):
     val policy = authorizer
     def lent(role: SystemRole): Vector[Grant[?]] = policy.permitted(Principal.System(role))

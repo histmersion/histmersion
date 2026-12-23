@@ -7,11 +7,11 @@ import util.settings.{Roles, SystemRoles}
 
 final class ServerPolicy(roles: Roles, system: SystemRoles) extends Authorizer.Policy:
   def permits(principal: Principal): Set[Grant.Name] =
-    val role = principal match
-      case Principal.Local | Principal.Person(_) => roles.trusted
-      case Principal.Anonymous                   => roles.anonymous
-      case Principal.System(lent)                => system.of(lent)
-    val held = role.among(ServerPolicy.known)
+    val held = principal match
+      case Principal.Local | Principal.Person(_) => roles.trusted.among(ServerPolicy.known)
+      case Principal.Delegated                   => roles.trusted.among(ServerPolicy.known) - Roles.admin
+      case Principal.Anonymous                   => roles.anonymous.among(ServerPolicy.known)
+      case Principal.System(lent)                => system.of(lent).among(ServerPolicy.known)
     Grant.all.map(_.name).filter(name => held.contains(ServerPolicy.permission(name))).toSet
 
 object ServerPolicy:

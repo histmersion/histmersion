@@ -102,19 +102,21 @@ class McpTest(unittest.TestCase):
             mcp_json.write(directory, url, "the-key")
             self.assertEqual(first, (root / ".mcp.json").read_bytes())
 
-    def test_the_key_is_the_variable_else_the_owner_key_beside_the_settings(self):
+    def test_the_key_is_the_variable_else_the_assistant_key_beside_the_settings(self):
         with tempfile.TemporaryDirectory() as directory:
             config = Path(directory) / "histmersion"
             config.mkdir()
             environment = {"HOME": directory, "XDG_CONFIG_HOME": directory}
+            (config / "owner.key").write_text("owner-key\n", encoding="utf-8")
             with self.assertRaises(ValueError):
                 mcp_json.key(environment)
-            (config / "owner.key").write_text("\n  stored-key \n", encoding="utf-8")
+            (config / "mcp.key").write_text("\n  stored-key \n", encoding="utf-8")
             self.assertEqual(mcp_json.key(environment), "stored-key")
-            self.assertEqual(mcp_json.key({**environment, "HISTMERSION_TOKEN": " env-key "}), "env-key")
+            self.assertEqual(mcp_json.key({**environment, "HISTMERSION_TOKEN": "owner-key"}), "stored-key")
+            self.assertEqual(mcp_json.key({**environment, "HISTMERSION_MCP_TOKEN": " env-key "}), "env-key")
             elsewhere = Path(directory) / "elsewhere"
             elsewhere.mkdir()
-            (elsewhere / "owner.key").write_text("other-key\n", encoding="utf-8")
+            (elsewhere / "mcp.key").write_text("other-key\n", encoding="utf-8")
             self.assertEqual(
                 mcp_json.key({**environment, "HISTMERSION_CONFIG": str(elsewhere / "histmersion.conf")}),
                 "other-key")

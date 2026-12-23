@@ -16,9 +16,10 @@ final class AuthorizerSuite extends FunSuite:
 
   private val readers = new Authorizer.Policy:
     def permits(principal: Principal): Set[Grant.Name] = principal match
-      case Principal.Person(_) | Principal.Local => Set(Grant.InstanceRead.name, Grant.SettingsRead.name)
-      case Principal.Anonymous                   => Set(Grant.InstanceRead.name)
-      case Principal.System(_)                   => Set.empty
+      case Principal.Person(_) | Principal.Local | Principal.Delegated =>
+        Set(Grant.InstanceRead.name, Grant.SettingsRead.name)
+      case Principal.Anonymous => Set(Grant.InstanceRead.name)
+      case Principal.System(_) => Set.empty
 
   private val authorizer = Authorizer(readers)
 
