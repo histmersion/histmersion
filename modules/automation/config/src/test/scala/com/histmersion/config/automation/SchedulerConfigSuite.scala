@@ -48,6 +48,16 @@ final class SchedulerConfigSuite extends FunSuite:
     assertEquals(settings.ranking.weights.get(JobType.Wire("review")), Some(JobType.Weight(3)))
     assertEquals(settings.ranking.priorities.get(JobType.Wire("enrich")), Some(JobType.Priority(3)))
 
+  test("the plan pools' caps are their max-calls-in-flight, named as the billing names the pools"):
+    val read = SchedulerConfig
+      .poolCaps(
+        ConfigFactory.parseString(
+          """histmersion.agents.quota { claude-plan.max-calls-in-flight = 2, chatgpt-plan.max-calls-in-flight = 1 }"""
+        )
+      )
+      .fold(problem => fail(problem.toString), identity)
+    assertEquals(read, Map(Pass.Pool("claude-plan") -> Pass.Places(2), Pass.Pool("chatgpt-plan") -> Pass.Places(1)))
+
   test("an unknown strategy or job type is refused, not dropped"):
     val strategy = SchedulerConfig
       .read(configured("histmersion.agents.scheduler.strategy = fastest"))

@@ -1877,6 +1877,7 @@ object Serving:
                                 SchedulerService.store(opened.transactor, PostgresSchedulerRepository(), clock)
                               ),
                               schedulerSettings = SchedulerConfig.read(layers.resolved).toOption,
+                              schedulerPoolCaps = SchedulerConfig.poolCaps(layers.resolved).toOption,
                               focusSettings = FocusConfig.settings(layers.resolved).toOption,
                               autopilotStore = Some(
                                 AutopilotService(opened.transactor, PostgresAutopilotRepository(), clock)

@@ -28,6 +28,8 @@ final class ModelPicker(
   def view(chain: Chain, fallthrough: Chain.Fallthrough): Either[Problems, ModelPicker.Picked] =
     looked(chain, fallthrough, ModelPicker.Look.View, Map.empty)
 
+  def billing(ref: ModelRef): Either[Problems, Billing] = settings.spending.flatMap(_.billing(ref))
+
   def limited(ref: ModelRef, problems: Problems): Either[Problems, Option[Chain.Standing.Exhausted]] =
     problems.toVector match
       case Vector(problem @ ModelClients.Problem.Limited(model, _)) if model == ref =>

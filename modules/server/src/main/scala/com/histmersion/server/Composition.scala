@@ -211,7 +211,7 @@ import domain.automation.models.{
   ReservingClients,
   Spending
 }
-import domain.automation.scheduler.{SchedulerControllers, SchedulerHandlers, SchedulerService}
+import domain.automation.scheduler.{Pass, SchedulerControllers, SchedulerHandlers, SchedulerService}
 import domain.automation.subjects.{Approval, OpenWorkService, SubjectService}
 import domain.automation.workflows.{ApprovalEffect, Housework, ManagerKindDefinition, ObjectiveProgress}
 import domain.automation.worklists.{QueueControllers, QueueHandlers, QueueService}
@@ -679,6 +679,7 @@ final class Composition(
     val focusStore: Option[FocusService] = None,
     val schedulerStore: Option[SchedulerService.Store] = None,
     val schedulerSettings: Option[SchedulerConfig.Read] = None,
+    val schedulerPoolCaps: Option[Map[Pass.Pool, Pass.Places]] = None,
     val focusSettings: Option[FocusConfig.Settings] = None,
     val autopilotStore: Option[AutopilotService] = None,
     val autopilotSettings: Option[AutopilotConfig.Settings] = None,
@@ -1594,6 +1595,8 @@ final class Composition(
         for
           passes <- scheduler.flatMap(_.toRight(NonEmptyVector.one(Composition.Unconfigured.Scheduler)))
           _ <- Supervisor.ensured(store, kinds)
+          listed <- store.listed
+          _ = modelStandingRefresh.refreshed(listed, kinds)
           report <- Supervisor(
             store,
             storage.runs,
@@ -1611,6 +1614,13 @@ final class Composition(
           Logger.root.warn(s"manager tick: ${failure.manager.toString}: ${failure.problems.toString}")
         )
       case (_, _, _, _, ManagersConfig.Running.On | ManagersConfig.Running.Off) => Right(())
+
+  lazy val modelStanding: ModelStandingCell = ModelStandingCell()
+
+  lazy val modelStandingRefresh: ModelStandingCell.Refresh = modelChoice match
+    case Some(choice) =>
+      ModelStandingCell.Selected(choice.selection, modelStanding, schedulerPoolCaps.getOrElse(Map.empty))
+    case None => ModelStandingCell.Refresh.unchanged
 
   lazy val scheduler: Either[Problems, Option[SchedulerService]] =
     (schedulerStore, schedulerSettings, managerStore) match
@@ -1637,7 +1647,8 @@ final class Composition(
                       managersSettings.flatMap(_.dailyCap),
                       clock
                     )
-                  )
+                  ),
+                  modelStanding
                 ),
                 settings
               )

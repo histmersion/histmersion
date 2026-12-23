@@ -1,7 +1,7 @@
 package com.histmersion
 package domain.automation.agents
 
-import domain.automation.models.{Chain, ModelPicker, ModelRef, ModelSettings, ModelSettingsService, Spending}
+import domain.automation.models.{Billing, Chain, ModelPicker, ModelRef, ModelSettings, ModelSettingsService, Spending}
 import domain.kernel.problem.Problems
 import util.jobs.RunJobs
 import util.nonempty.NonEmptyVector
@@ -30,6 +30,16 @@ final class RunSelection(
         case Chain.Choice.Picked(_, _) | Chain.Choice.Exhausted(_, _, _, _) => Right(())
         case Chain.Choice.Unusable(passed)                                  => Left(RunSelection.unpicked(role, passed))
     yield ()
+
+  def viewed(role: AgentRole, chosen: Option[Chain]): Either[Problems, RunSelection.Viewed] =
+    for
+      settings <- saved.saved
+      chain <- chosen.fold(settings.chain(role, defaults.current).value)(Right(_))
+      viewed <- picker.view(chain, settings.fallthroughOf(role, defaults.current).value)
+      found <- viewed.choice match
+        case Chain.Choice.Picked(model, _) => picker.billing(model).map(RunSelection.Viewed.Picked(_))
+        case Chain.Choice.Unusable(_) | Chain.Choice.Exhausted(_, _, _, _) => Right(RunSelection.Viewed.Starved)
+    yield found
 
   def next(
       record: RunService.Record,
@@ -96,6 +106,10 @@ final class RunSelection(
     yield selected
 
 object RunSelection:
+  enum Viewed derives CanEqual:
+    case Picked(billing: Billing)
+    case Starved
+
   final case class Selected(model: ModelRef, options: RunOptions, passed: Vector[Chain.Passed])
   final case class Chosen(model: ModelRef, passed: Vector[Chain.Passed])
 
