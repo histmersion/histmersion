@@ -1433,6 +1433,10 @@ final class Composition(
     RunBudgetClients(clients, admissions, spending, clock, journal),
     spending,
     RunWhole(generation),
+    selection = modelChoice match
+      case Some(choice) => choice.selection
+      case None         => RunSelection.unconfigured
+    ,
     options = Some(RunOptionsParser)
   )
 

@@ -136,8 +136,9 @@ final class Planner(
       selected <- selection.forRun(record, definition.role)
       system <- current.system(definition, ToolStyle.Bare).left.map(RunSteps.Halt.Fail(_))
       config = settings.current
-      result <- models.checked(
+      result <- models.checkedFor(
         agent,
+        definition.role,
         name,
         selected.model,
         ToolLoop.Step(

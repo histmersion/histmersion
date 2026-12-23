@@ -65,8 +65,9 @@ final class GoalPlanner(
       system <- current.system(definition, ToolStyle.Bare).left.map(RunSteps.Halt.Fail(_))
       config = settings.current
       caps = config.caps.modify(_.subGoals).setTo(PlanGoal.Limit.capped(selected.subGoals, config.caps.subGoals))
-      proposed <- models.checked(
+      proposed <- models.checkedFor(
         AgentDefinition.GoalPlanner,
+        definition.role,
         Checkpoint.Name("propose"),
         selected.model,
         ToolLoop.Step(

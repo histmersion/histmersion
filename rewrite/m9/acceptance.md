@@ -3823,3 +3823,28 @@ boundary, and failures that must not hand off. All 218 model cases in 32 suites 
 cases in 13 suites pass uncached, with none skipped. Format
 and its failure canary pass; all four Scala files pass ImportConventions. Production RunModels wiring and
 full original replay credit remain outstanding; no enforcement, stored shape or native-build change is made.
+
+### 16.37 Repick the effective workflow role after runtime limits
+
+RunModels uses the owned attempt-selection port before each call, including validation retries. It retains
+only exhausted model facts within the active checkpoint. A classified runtime allowance or personal-plan
+limit returns a limited attempt to RunSteps; other failures keep their pause behavior. A refusal while
+recording a pool limit is combined with the original failure and still journals the observed usage/trace.
+Production uses RunSelection; explicitly scripted single-model checks use the single-model adapter, and
+unconfigured production selection refuses. RunPrograms and composition supply that port.
+
+Checked calls can name the loaded definition's role, preserving prompt-role overrides while keeping the
+compiled tool footprint. The three planner call edits use the separately committed UsePromptRole tool;
+its fixtures cover all three owners, foreign calls and idempotence. The pause-after-notes test adapter also
+preserves the effective role. WorkflowModelReplay accepts pure chain/spending/history settings for actual
+engine tests; new enrichment scenarios cover plan limits, provider failure, prompt roles and reset/resume.
+
+This step groups RunProgram, RunSelection, RunModels, RunPrograms, the three planners, Composition, Serving,
+the existing model/replay fixture callers, RuntimeWorkflowReplay, CurrencyWorkflowContract and the REST
+reference. Server and automation-surface compile. RunModelsSuite passes two cases; InMemoryCurrencyWorkflowSuite
+and PostgresCurrencyWorkflowSuite pass 30 each, InMemoryStepSuite and PostgresStepSuite pass 66 each, and
+RunErrorsSuite passes one, all uncached with none ignored. The new requests declare explicit budgets, and the
+reset fixture allows its earlier limited attempt to count when computing resumed validation retries, as master
+does. Architecture passes 26 cases in 13 suites. The strict documentation build, full format check and failure
+canary pass; all 14 Scala files pass ImportConventions. Full frozen replay comparisons and exact skipped-model
+warnings remain outstanding; no oracle or enforcement change, stored shape or native-build result is claimed.

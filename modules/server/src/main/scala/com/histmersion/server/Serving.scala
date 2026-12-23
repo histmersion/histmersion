@@ -37,6 +37,7 @@ import domain.automation.agents.{
   RunControllers,
   RunDocuments,
   RunModels,
+  RunSelection,
   RunService,
   RunState,
   RunSteps,
@@ -441,7 +442,8 @@ object Serving:
             StepTokens(tokens, authorizer, tokenGrace),
             clients,
             spending,
-            whole
+            whole,
+            selection = RunSelection.single
           )
           models
             .model(

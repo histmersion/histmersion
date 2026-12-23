@@ -32,6 +32,21 @@ object RunProgram:
         validate(answer)
       )
 
+    def checkedFor[Ts <: Tuple, A, B](
+        definition: AgentDefinition[Ts],
+        role: AgentRole,
+        name: Checkpoint.Name,
+        ref: ModelRef,
+        question: ToolLoop.Step[A],
+        raw: RunSteps.Codec[A],
+        codec: RunSteps.Codec[B],
+        retries: StepState.MaxRetries,
+        limit: Duration,
+        allowed: Vector[ToolName]
+    )(validate: (A, RunSteps.Round) -> Either[RunSteps.Feedback, B]): Either[RunSteps.Halt, B] =
+      val _ = role
+      checked(definition, name, ref, question, raw = raw, codec = codec, retries, limit, allowed)(validate)
+
     def checked[Ts <: Tuple, A, B](
         definition: AgentDefinition[Ts],
         name: Checkpoint.Name,

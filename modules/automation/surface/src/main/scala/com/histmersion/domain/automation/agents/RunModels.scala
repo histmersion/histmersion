@@ -3,6 +3,7 @@ package domain.automation.agents
 
 import domain.automation.models.{
   Billing,
+  Chain,
   Message,
   ModelClients,
   ModelRef,
@@ -37,10 +38,27 @@ final class RunModels[C^](
     tokens: StepTokens,
     clients: ModelClients,
     spending: ReservingClients.Settings,
-    whole: RunModels.Whole
+    whole: RunModels.Whole,
+    selection: RunSelection.Attempts
 ) extends RunProgram.Models:
   def checked[Ts <: Tuple, A, B](
       definition: AgentDefinition[Ts],
+      name: Checkpoint.Name,
+      ref: ModelRef,
+      question: ToolLoop.Step[A],
+      raw: RunSteps.Codec[A],
+      codec: RunSteps.Codec[B],
+      retries: StepState.MaxRetries,
+      limit: Duration,
+      allowed: Vector[ToolName]
+  )(validate: (A, RunSteps.Round) -> Either[RunSteps.Feedback, B]): Either[RunSteps.Halt, B] =
+    checkedFor(definition, definition.role, name, ref, question, raw = raw, codec = codec, retries, limit, allowed)(
+      validate
+    )
+
+  override def checkedFor[Ts <: Tuple, A, B](
+      definition: AgentDefinition[Ts],
+      role: AgentRole,
       name: Checkpoint.Name,
       ref: ModelRef,
       question: ToolLoop.Step[A],
@@ -54,11 +72,14 @@ final class RunModels[C^](
       StepTokens.run(record.row.id),
       AgentRun.Step.Name.lift.carried(name)
     )
-    steps.modelWithRound(name, codec, retries) { (feedback, round) =>
+    var blocked = Map.empty[ModelRef, Chain.Standing.Exhausted]
+    steps.modelWithFallback(name, codec, retries) { (feedback, round) =>
       for
+        picked <- selection.next(record, role, original = ref, blocked)
+        used = picked.model
         settings <- spending.spending.left.map(RunSteps.Halt.Pause(_))
-        billing <- settings.billing(ref).left.map(RunSteps.Halt.Pause(_))
-        client <- clients.client(ref).left.map(RunSteps.Halt.Pause(_))
+        billing <- settings.billing(used).left.map(RunSteps.Halt.Pause(_))
+        client <- clients.client(used).left.map(RunSteps.Halt.Pause(_))
         answered <- tokens.scoped(starter, definition.name, identity, limit, steps.authority) { token =>
           Toolbox.lent(
             definition,
@@ -95,21 +116,33 @@ final class RunModels[C^](
             val checked = result.answer.left
               .map(problem => RunSteps.Feedback.lift.carried(ModelWording.line(problem)))
               .flatMap(answer => validate(answer, round))
-            Right(
-              RunSteps.Answered(
-                checked,
-                RunModels.details(ref, billing, result, question.system),
-                halt = observed.failure
-                  .map(RunSteps.Halt.Pause(_))
-                  .orElse(
-                    result.finish match
-                      case ToolLoop.Finish.TokenLimit | ToolLoop.Finish.Forced(_) =>
-                        result.answer.left.toOption.map(problem => RunSteps.Halt.Pause(NonEmptyVector.one(problem)))
-                      case ToolLoop.Finish.Answered | ToolLoop.Finish.IterationLimit => None
-                  ),
-                rejectedOutput = Option.when(checked.isLeft)(result.answer.toOption.map(raw.write)).flatten
-              )
+            val answered = RunSteps.Answered(
+              checked,
+              RunModels.details(used, billing, result, question.system),
+              halt = observed.failure
+                .map(RunSteps.Halt.Pause(_))
+                .orElse(
+                  result.finish match
+                    case ToolLoop.Finish.TokenLimit | ToolLoop.Finish.Forced(_) =>
+                      result.answer.left.toOption.map(problem => RunSteps.Halt.Pause(NonEmptyVector.one(problem)))
+                    case ToolLoop.Finish.Answered | ToolLoop.Finish.IterationLimit => None
+                ),
+              rejectedOutput = Option.when(checked.isLeft)(result.answer.toOption.map(raw.write)).flatten
             )
+            observed.failure match
+              case None           => Right(RunSteps.ModelAnswer.Judged(answered))
+              case Some(problems) =>
+                selection.limited(used, problems) match
+                  case Right(Some(exhausted)) =>
+                    blocked = blocked.updated(used, exhausted)
+                    Right(RunSteps.ModelAnswer.Limited(answered.details, problems))
+                  case Right(None)   => Right(RunSteps.ModelAnswer.Judged(answered))
+                  case Left(refused) =>
+                    Right(
+                      RunSteps.ModelAnswer.Judged(
+                        answered.modify(_.halt).setTo(Some(RunSteps.Halt.Pause(problems.concat(refused))))
+                      )
+                    )
           }
         }
       yield answered
