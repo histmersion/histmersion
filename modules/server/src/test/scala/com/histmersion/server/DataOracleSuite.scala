@@ -57,7 +57,7 @@ final class DataOracleSuite extends FunSuite:
       if !executed then assert(DataOracle.replay(step)(fail("an unimplemented step executed")).isLeft, step.id)
     }
     assertEquals(DataOracle.steps.count(_.status == "same"), 166)
-    assertEquals(DataOracle.steps.count(_.status == "retired"), 849)
+    assertEquals(DataOracle.steps.count(_.status == "retired"), 852)
 
   test("catalogue's three and media's two plan rounds remain individually accountable"):
     def rounds(file: String): Vector[String] =
