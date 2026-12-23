@@ -1,12 +1,14 @@
 package com.histmersion
 package config.plugins
 
+import kernel.boundary.config.NewtypeConfig.given
 import plugin.api.{Credential, Files, Plugin, Processes, Registry, SecretVault, Settings}
 import util.http.Url
 import util.nonempty.NonEmptyVector
 import util.plugins.{Grants, Lineup, PluginSet}
 import util.runtime.Plan
 
+import hearth.kindlings.sconfigderivation.ConfigWriter
 import munit.FunSuite
 import org.ekrich.config.ConfigFactory
 
@@ -216,6 +218,28 @@ final class PluginsConfigSuite extends FunSuite:
       Left(Vector(PluginSet.Problem.UnreadableDefaults(Plugin.Info.Id("zq-probe"))))
     )
     assert(configured("").grants(probe, loader).isRight)
+
+  test("grants that reach outside await the owner's approval of their digest; approving lets them in"):
+    val awaiting = configured("").approval(probe, loader)
+    val digest = awaiting match
+      case Right(Grants.Approval.Awaiting(found))    => found
+      case Right(Grants.Approval.Approved) | Left(_) => fail("expected grants awaiting approval")
+    val written = ConfigWriter[Grants.Digest].to(digest).unwrapped.toString
+    assertEquals(written.length, 64)
+    assertEquals(
+      configured(s"histmersion.plugin-host.approved-grants.zq-probe = \"$written\"").approval(probe, loader),
+      Right(Grants.Approval.Approved)
+    )
+    assertEquals(
+      configured("histmersion.plugin-host.approved-grants.zq-probe = \"0000\"").approval(probe, loader),
+      Right(Grants.Approval.Awaiting(digest))
+    )
+    assertEquals(
+      PluginsConfig.approving(ConfigFactory.empty, Map.empty).approval(probe, loader),
+      Right(Grants.Approval.Approved)
+    )
+    val unlisted = Plugin.Info(Plugin.Info.Id("zq-unlisted"), Plugin.Info.Version("1.0.0"), Plugin.Spi.current)
+    assertEquals(configured("").approval(unlisted, loader), Right(Grants.Approval.Approved))
 
   test("the grants are the jar's manifest, never the user's settings; a manifest of another shape is a problem"):
     assertEquals(

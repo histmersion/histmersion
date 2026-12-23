@@ -112,6 +112,7 @@ import util.database.{DatabaseProblem, Replacement, Statement}
 import util.identity.Origin
 import util.jobs.{Job, JobsAnswers, MergeApplyRuns, RunJobs}
 import util.log.{LogAnswers, LogProblem}
+import util.plugins.PluginSet
 import util.plugins.guard.PluginCall
 import util.runtime.Graph
 import util.runtime.Request
@@ -685,6 +686,24 @@ final class ServerAnswers extends Answers:
         WireProblem.Group("agent"),
         WireProblem.Case("Unrouted"),
         WireProblem.Text("the agent endpoint is /mcp/agent or /mcp/agent/<agent>")
+      )
+    case PluginSet.Problem.Unapproved(plugin, digest) =>
+      ServerAnswers.entry(
+        WireProblem.Group("plugins"),
+        WireProblem.Case("Unapproved"),
+        ServerAnswers.text(
+          s"the grants of ${plugin.shown} (sha256:${digest.shown}) are not approved: " +
+            s"run `histmersion plugin approve ${plugin.shown}`"
+        )
+      )
+    case PluginSet.Problem.Unpassable(plugin, key, variable) =>
+      ServerAnswers.entry(
+        WireProblem.Group("plugins"),
+        WireProblem.Case("Unpassable"),
+        ServerAnswers.text(
+          s"${plugin.shown}'s ${key.shown} names the variable ${variable.shown}, which is no plugin secret: " +
+            "name a HISTMERSION_PLUGIN_SECRET_ variable, or list it in plugin-host.secret-variables"
+        )
       )
     case _ =>
       ServerAnswers.entry(

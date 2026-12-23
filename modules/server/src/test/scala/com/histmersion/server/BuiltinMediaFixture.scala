@@ -54,6 +54,8 @@ final class BuiltinMediaFixture(world: MediaStoreContract.Fixture) extends Share
       def order: Either[Problems, Vector[Plugin.Info.Id]] = configured.order
       def block(plugin: Plugin.Info, loader: ClassLoader): Either[Problems, PluginSet.Block] =
         configured.block(plugin, loader)
+      def approval(plugin: Plugin.Info, loader: ClassLoader): Either[Problems, Grants.Approval] =
+        configured.approval(plugin, loader)
       def grants(plugin: Plugin.Info, loader: ClassLoader): Either[Problems, Grants] =
         configured
           .grants(plugin, loader)

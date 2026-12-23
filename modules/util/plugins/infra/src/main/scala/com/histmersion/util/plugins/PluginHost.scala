@@ -74,7 +74,8 @@ final class PluginHost(
                   case Left(problems) => progress.entered(found.info, PluginSet.Status.Failed(problems))
                   case Right(false)   => progress.entered(found.info, PluginSet.Status.Disabled)
                   case Right(true) if rebuild.keeps(found.info.id, previous) => progress.carried(found.info, previous)
-                  case Right(true) => registered(found, block, configuration.grants(found.info, loader), progress)
+                  case Right(true)                                           =>
+                    registered(found, block, PluginHost.approved(found, configuration, loader), progress)
         admit(later, loader, configuration, previous, rebuild, ready(advanced))
 
   @tailrec private def ready(progress: PluginHost.Progress): PluginHost.Progress =
@@ -225,6 +226,21 @@ final class PluginHost(
             Left(NonEmptyVector.one(PluginSet.Problem.NoVault(plugin, Settings.Key.lift.rewrapped(setting), name)))
 
 object PluginHost:
+  private[plugins] def approved(
+      found: Guarded.Found,
+      configuration: PluginSet.Configuration,
+      loader: ClassLoader
+  ): Either[Problems, Grants] =
+    configuration.grants(found.info, loader).flatMap { grants =>
+      if Guarded.firstParty(found) == Guarded.Party.First then Right(grants)
+      else
+        configuration.approval(found.info, loader).flatMap {
+          case Grants.Approval.Approved         => Right(grants)
+          case Grants.Approval.Awaiting(digest) =>
+            Left(NonEmptyVector.one(PluginSet.Problem.Unapproved(found.info.id, digest)))
+        }
+    }
+
   private def refusedEntry(discovered: Guarded.Discovered): PartialFunction[PluginSet.Problem, PluginSet.Entry] =
     Function.unlift(problem => refusal(problem).flatMap(plugin => entry(discovered, plugin, problem)))
 
@@ -235,7 +251,8 @@ object PluginHost:
     case PluginSet.Problem.Reserved(plugin)       => Some(plugin)
     case PluginSet.Problem.Unloadable(_) | PluginSet.Problem.NotInstalled(_) | PluginSet.Problem.UnknownSetting(_, _) |
         PluginSet.Problem.Unreadable(_, _) | PluginSet.Problem.NoReference(_, _) | PluginSet.Problem.Unset(_, _, _) |
-        PluginSet.Problem.Unpassable(_, _, _) | PluginSet.Problem.NoVault(_, _, _) | PluginSet.Problem.UnreadableOrder |
+        PluginSet.Problem.Unpassable(_, _, _) | PluginSet.Problem.Unapproved(_, _) |
+        PluginSet.Problem.NoVault(_, _, _) | PluginSet.Problem.UnreadableOrder |
         PluginSet.Problem.UnreadableDefaults(_) | PluginSet.Problem.UnreadableGrants(_) =>
       None
 

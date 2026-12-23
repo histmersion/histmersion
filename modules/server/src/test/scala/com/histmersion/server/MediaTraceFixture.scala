@@ -64,7 +64,7 @@ final class MediaTraceFixture(world: MediaStoreContract.Fixture, thumbnails: New
       )
     }
   private val guarded = Guarded(Duration.ofSeconds(5L), TestComposition.clock, ProviderCalled.Journal.none)
-  private val configuration = PluginsConfig.of(layers.resolved, Map.empty)
+  private val configuration = PluginsConfig.approving(layers.resolved, Map.empty)
   private val generation = PluginHost(
     guarded,
     PluginLog(_, PluginBoot.Logged),
