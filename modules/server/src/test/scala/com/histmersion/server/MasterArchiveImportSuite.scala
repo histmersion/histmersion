@@ -94,13 +94,16 @@ final class MasterArchiveImportSuite extends FunSuite:
       )
     })
 
-  private def imported(wiring: BundleWiring^, request: Merge.Imported.Request): Either[Problems, Merge.Imported] =
-    TestComposition(
+  private def importing[A](wiring: BundleWiring^)(
+      use: (Merge.Imported.Request => Either[Problems, Merge.Imported]) => A
+  ): A =
+    val handlers = TestComposition(
       LibraryOracleServer.bundled,
       Vector.empty,
       TestComposition.owner,
       bundleWiring = Some(wiring)
-    ).composition.mergeHandlers.answer(MergeOperations.Import, request, Principal.Local)
+    ).composition.mergeHandlers
+    use(request => handlers.answer(MergeOperations.Import, request, Principal.Local))
 
   private def captured: Vector[Byte] =
     val hash = "24a7d6af6a47577b9baa9cb2991b02b857d2e5d3187f4a656f0ffe39ad9589f7"
@@ -154,22 +157,24 @@ final class MasterArchiveImportSuite extends FunSuite:
           TestDatabase.opened(settings, Instance.Holder("master-archive-import")) { database =>
             val schema = accepted(database.migrate())
             fixture(database, schema) { wiring =>
-              imports.filter(index => requests(index).database == name).zipWithIndex.foreach { (index, order) =>
-                val bytes =
-                  DataReplay.expected(requests(requests(index).bodyFrom.getOrElse(fail("no captured archive")))).body
-                val archive = Base64.getEncoder.encodeToString(bytes.toArray)
-                val request = readFromString[Merge.Imported.Request](s"""{"archive":"$archive"}""")
-                val result = accepted(this.imported(wiring, request))
-                assertEquals(result.applied.shown, "true", writeToString(result))
-                val imported = TestDatabase.contents(settings, Set.empty)
-                val _ = landed(MasterArchiveImportSuite.entries(bytes), imported, fresh = order == 0)
-                val repeated = accepted(this.imported(wiring, request))
-                assertEquals(repeated.applied.shown, "true", writeToString(repeated))
-                assertEquals(
-                  MasterArchiveImportSuite.entities(TestDatabase.contents(settings, Set.empty)),
-                  MasterArchiveImportSuite.entities(imported),
-                  s"$suite ${index.toString} repeated"
-                )
+              importing(wiring) { importer =>
+                imports.filter(index => requests(index).database == name).zipWithIndex.foreach { (index, order) =>
+                  val bytes =
+                    DataReplay.expected(requests(requests(index).bodyFrom.getOrElse(fail("no captured archive")))).body
+                  val archive = Base64.getEncoder.encodeToString(bytes.toArray)
+                  val request = readFromString[Merge.Imported.Request](s"""{"archive":"$archive"}""")
+                  val result = accepted(importer(request))
+                  assertEquals(result.applied.shown, "true", writeToString(result))
+                  val imported = TestDatabase.contents(settings, Set.empty)
+                  val _ = landed(MasterArchiveImportSuite.entries(bytes), imported, fresh = order == 0)
+                  val repeated = accepted(importer(request))
+                  assertEquals(repeated.applied.shown, "true", writeToString(repeated))
+                  assertEquals(
+                    MasterArchiveImportSuite.entities(TestDatabase.contents(settings, Set.empty)),
+                    MasterArchiveImportSuite.entities(imported),
+                    s"$suite ${index.toString} repeated"
+                  )
+                }
               }
             }
           }
@@ -183,41 +188,39 @@ final class MasterArchiveImportSuite extends FunSuite:
       TestDatabase.opened(settings, Instance.Holder("bundle-import-replay")) { database =>
         val schema = accepted(database.migrate())
         fixture(database, schema) { wiring =>
-          val before = TestDatabase.contents(settings, Set.empty)
-          val preview = accepted(
-            this.imported(wiring, readFromString[Merge.Imported.Request](s"""{"archive":"$archive","dryRun":true}"""))
-          )
-          assertEquals(preview.applied.shown, "false", writeToString(preview))
-          assertEquals(TestDatabase.contents(settings, Set.empty), before)
-          val result = accepted(
-            this.imported(wiring, readFromString[Merge.Imported.Request](s"""{"archive":"$archive"}"""))
-          )
-          assertEquals(result.applied.shown, "true", writeToString(result))
-          assertEquals(result.blobs.shown, "7")
-          val imported = TestDatabase.contents(settings, Set.empty)
-          val kept = landed(MasterArchiveImportSuite.entries(captured), imported, fresh = true)
-          assertEquals(
-            kept.toMap,
-            Map(
-              "goals" -> 1,
-              "queue_items" -> 4,
-              "places" -> 1,
-              "periods" -> 1,
-              "events" -> 1,
-              "attestations" -> 1,
-              "assets" -> 2,
-              "asset_links" -> 0,
-              "sources" -> 4,
-              "findings" -> 5,
-              "articles" -> 2,
-              "article_versions" -> 4
+          importing(wiring) { importer =>
+            val before = TestDatabase.contents(settings, Set.empty)
+            val preview = accepted(
+              importer(readFromString[Merge.Imported.Request](s"""{"archive":"$archive","dryRun":true}"""))
             )
-          )
-          val repeated = accepted(
-            this.imported(wiring, readFromString[Merge.Imported.Request](s"""{"archive":"$archive"}"""))
-          )
-          assertEquals(repeated.applied.shown, "true", writeToString(repeated))
-          assertEquals(TestDatabase.contents(settings, Set.empty), imported)
+            assertEquals(preview.applied.shown, "false", writeToString(preview))
+            assertEquals(TestDatabase.contents(settings, Set.empty), before)
+            val result = accepted(importer(readFromString[Merge.Imported.Request](s"""{"archive":"$archive"}""")))
+            assertEquals(result.applied.shown, "true", writeToString(result))
+            assertEquals(result.blobs.shown, "7")
+            val imported = TestDatabase.contents(settings, Set.empty)
+            val kept = landed(MasterArchiveImportSuite.entries(captured), imported, fresh = true)
+            assertEquals(
+              kept.toMap,
+              Map(
+                "goals" -> 1,
+                "queue_items" -> 4,
+                "places" -> 1,
+                "periods" -> 1,
+                "events" -> 1,
+                "attestations" -> 1,
+                "assets" -> 2,
+                "asset_links" -> 0,
+                "sources" -> 4,
+                "findings" -> 5,
+                "articles" -> 2,
+                "article_versions" -> 4
+              )
+            )
+            val repeated = accepted(importer(readFromString[Merge.Imported.Request](s"""{"archive":"$archive"}""")))
+            assertEquals(repeated.applied.shown, "true", writeToString(repeated))
+            assertEquals(TestDatabase.contents(settings, Set.empty), imported)
+          }
         }
       }
     }
@@ -229,7 +232,7 @@ final class MasterArchiveImportSuite extends FunSuite:
     val since = TestDatabase.scratch("m8_candidates_from") { settings =>
       TestDatabase.opened(settings, Instance.Holder("candidates-from")) { database =>
         fixture(database, accepted(database.migrate())) { wiring =>
-          assertEquals(accepted(this.imported(wiring, whole)).applied.shown, "true")
+          assertEquals(importing(wiring)(importer => accepted(importer(whole))).applied.shown, "true")
           val _ = database.transactor.write(
             Right(
               sql"""INSERT INTO event_link_candidates (event_id, citekey, score, status, computed_at, creator)
@@ -255,10 +258,11 @@ final class MasterArchiveImportSuite extends FunSuite:
     TestDatabase.scratch("m8_candidates_to") { settings =>
       TestDatabase.opened(settings, Instance.Holder("candidates-to")) { database =>
         fixture(database, accepted(database.migrate())) { wiring =>
-          assertEquals(accepted(this.imported(wiring, whole)).applied.shown, "true")
-          val encoded = Base64.getEncoder.encodeToString(since.toArray)
-          val result =
-            accepted(this.imported(wiring, readFromString[Merge.Imported.Request](s"""{"archive":"$encoded"}""")))
+          val result = importing(wiring) { importer =>
+            assertEquals(accepted(importer(whole)).applied.shown, "true")
+            val encoded = Base64.getEncoder.encodeToString(since.toArray)
+            accepted(importer(readFromString[Merge.Imported.Request](s"""{"archive":"$encoded"}""")))
+          }
           assertEquals(result.applied.shown, "true", writeToString(result))
           val stored = database.transactor.read(
             sql"SELECT status FROM event_link_candidates WHERE event_id = 'zz_event'".query[String].rows

@@ -1395,6 +1395,17 @@ They are now literals in `AiTrafficSuite.Inputs`, taken unchanged from the trans
 transcript is deleted (no other reader). No law changed, so no mutation is recorded; the suite passes unchanged.
 Time: unchanged (5.5 s locally).
 
+### 2.50 Why `MasterArchiveImportSuite` is slow on the queue
+
+The last 22 pre-push runs took 21–118 s for the suite (mean about 49 s); locally it took 31.5 s before this change,
+not the 20 s §2.9 measured — the suite has grown to seven cases since. Every import built a whole `TestComposition`
+(the server's object graph) only to reach its merge handlers: 32 compositions per run, 26 of them in the per-owner
+case. That is CPU-bound work, and on the queue it competes with the other forked DB groups, which explains most of the
+spread. The suite now builds one composition per fixture (`importing`) and passes its import handler down; the
+assertions are unchanged. Locally 31.5 s → 21.5 s. What remains is inherent to the claim: 13 master archives and a
+mixed one imported into scratch databases, each import followed by whole-database snapshots (`TestDatabase.contents`)
+to prove no row is lost and a repeat changes nothing. The suite stays until cut-over.
+
 ## 3. Inventory
 
 `rewrite/m12/oracle-inventory.tsv` is regenerated with `python3 tools/refactor/OracleRetirement.py --write` in each
