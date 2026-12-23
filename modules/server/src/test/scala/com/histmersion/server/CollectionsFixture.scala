@@ -17,7 +17,7 @@ import java.net.URI
 import java.time.Duration
 import java.util.concurrent.atomic.AtomicReference
 
-final class CollectionsReplayFixture(library: Root):
+final class CollectionsFixture(library: Root):
   val requests: AtomicReference[Vector[String]] = AtomicReference(Vector.empty)
   val commands: AtomicReference[Vector[Vector[Argument]]] = AtomicReference(Vector.empty)
   def reference: String = LibraryOracleServer.bundled + s"""
@@ -39,7 +39,7 @@ final class CollectionsReplayFixture(library: Root):
         Content.utf8(
           """{"metadata":{"title":"Lent Zq","access-restricted-item":"true"},"files":[{"name":"zqlent.pdf","format":"Text PDF","size":"12324"}]}"""
         )
-      case Some("/download/zqbook/zqbook.pdf") => CollectionsReplayFixture.pdf
+      case Some("/download/zqbook/zqbook.pdf") => CollectionsFixture.pdf
       case Some(other)                         => fail(s"unexpected fixture HTTP request: $other")
       case None                                => fail("fixture HTTP request has no path")
     Right(Response(Status(200), Vector.empty, body))
@@ -52,7 +52,7 @@ final class CollectionsReplayFixture(library: Root):
       assertEquals(tool, Tool("calibredb"))
       assertEquals(arguments.headOption, Some(Argument("list")))
       val _ = commands.updateAndGet(_ :+ arguments)
-      Right(Ran(ExitCode.Success, Content.utf8(CollectionsReplayFixture.books)))
+      Right(Ran(ExitCode.Success, Content.utf8(CollectionsFixture.books)))
     }
     val guarded = Guarded(Duration.ofSeconds(5L), TestComposition.clock, ProviderCalled.Journal.none)
     PluginHost(
@@ -68,7 +68,7 @@ final class CollectionsReplayFixture(library: Root):
       PluginSet.Rebuild.Everything
     )
 
-object CollectionsReplayFixture:
+object CollectionsFixture:
   def pdf: Content = AcquireReplayFixture.pdf("zqbook")
   def books: String =
     """[{"id":1,"title":"Bronze Age tin and its trade","authors":"Sharon R. Stocker","pubdate":"2019-01-01","publisher":"Hesperia","tags":["tin"],"identifiers":{"doi":"10.1/zzcal.1"},"formats":["Author 1/Book 1 (1)/Book 1.pdf"]},{"id":6,"title":"Bronze Age warfare","authors":"Robert Drews","pubdate":"1993-01-01","tags":[],"identifiers":{},"formats":["Author 6/Book 6 (6)/Book 6.epub"]}]"""

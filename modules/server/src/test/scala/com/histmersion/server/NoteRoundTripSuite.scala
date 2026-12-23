@@ -193,6 +193,86 @@ final class NoteRoundTripSuite extends FunSuite:
   test("exported notes preserve source metadata and findings and normalize the supplied OCR on import"):
     assertEquals(roundTrips.mkString("\n\n"), "")
 
+  test("a new note creates its source with its findings and wikilink edges; text without frontmatter writes nothing"):
+    val note =
+      """---
+        |citekey: zqeta2020_note
+        |title: An Imported Note
+        |authors: [Zqauthor, Ann]
+        |year: 2020
+        |tags: [zq-oracle, zq-note]
+        |findings:
+        |  - claim: a claim from a note
+        |    lon: 34.5
+        |    lat: 39.9
+        |    period_start: -1300
+        |    period_end: -1250
+        |---
+        |
+        |A note about [[zqalpha1990_tell]].
+        |""".stripMargin
+    def posted(client: SyncBackend, port: Int, fields: (String, Json)*): (Int, String) =
+      val answer = basicRequest
+        .post(Uri.unsafeParse(s"http://127.0.0.1:$port/api/sources/import"))
+        .header("Content-Type", "application/json")
+        .body(writeToString(Json.obj(fields*))(using JsonCodec.jsonValueCodec))
+        .send(client)
+      (answer.code.code, answer.body.merge)
+    def field(json: Json, path: String*): String = writeToString(
+      path.foldLeft(json)((inside, name) => inside.asObject.flatMap(_(name)).getOrElse(fail(s"no field $name")))
+    )(using JsonCodec.jsonValueCodec)
+    TestDatabase.scratch("noteimport") { settings =>
+      TestDatabase.opened(settings, Instance.Holder("library-note-import")) { database =>
+        val _ = database.migrate().getOrElse(fail("the migration chain did not apply"))
+        TestDatabase.scripted(suite = "noteimport", script = LibraryOracle.resource("fixture-crafted.sql"))
+        LibraryOracleServer.served(database) { (client, port) =>
+          val before = citekeys(got(client, port, "/api/citekeys"))
+          assert(before.contains("zqalpha1990_tell") && !before.contains("zqeta2020_note"), before.toString)
+          val (refusedStatus, refusal) = posted(client, port, "text" -> Json.Str("no frontmatter"))
+          assertEquals(refusedStatus, 400, refusal)
+          assert(refusal.contains("no YAML frontmatter in the note"), refusal)
+          assertEquals(citekeys(got(client, port, "/api/citekeys")), before)
+          val (status, answer) =
+            posted(client, port, "text" -> Json.Str(note), "body" -> Json.Str("# Body\n\ntext"))
+          assertEquals(status, 200, answer)
+          assertEquals(field(parsed(answer), "imported"), "1")
+          assertEquals(field(parsed(answer), "failed"), "[]")
+          assertEquals(citekeys(got(client, port, "/api/citekeys")), (before :+ "zqeta2020_note").sorted)
+          val shown = parsed(got(client, port, "/api/sources/zqeta2020_note"))
+          assertEquals(
+            Vector("title", "authors", "year", "tags", "notes", "ocrMarkdown").map(name =>
+              field(shown, "source", name)
+            ),
+            Vector(
+              "\"An Imported Note\"",
+              """["Zqauthor","Ann"]""",
+              "2020",
+              """["zq-oracle","zq-note"]""",
+              "\"A note about [[zqalpha1990_tell]].\"",
+              "\"# Body\\n\\ntext\""
+            )
+          )
+          val findings = parsed(got(client, port, "/api/sources/zqeta2020_note")).asObject
+            .flatMap(_("findings"))
+            .flatMap(_.asArray)
+            .toVector
+            .flatten
+          assertEquals(
+            findings.map(finding =>
+              Vector("claim", "lon", "lat", "periodStart", "periodEnd").map(name => field(finding, name))
+            ),
+            Vector(Vector("\"a claim from a note\"", "34.5", "39.9", "-1300", "-1250"))
+          )
+          assert(
+            edges(client, port).exists(edge =>
+              edge.startsWith("zqeta2020_note ") && edge.endsWith(" references zqalpha1990_tell")
+            ),
+            edges(client, port).mkString("\n")
+          )
+        }
+      }
+    }
+
   test("the mirror places every source under sources/ and serves the source's own exported note for it"):
     TestDatabase.scratch("notemirror") { settings =>
       TestDatabase.opened(settings, Instance.Holder("library-note-mirror")) { database =>
