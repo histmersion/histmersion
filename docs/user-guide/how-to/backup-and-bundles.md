@@ -326,6 +326,12 @@ report.
   finding or an article keeps only a closed period, so one with an open bound refuses the bundle with
   `bundle/OpenSpan` naming the line. Seeding a note whose period has only a start or only an end is
   refused the same way (`note/OpenPeriod`), rather than read as no period.
+- **What an import cannot keep is said.** A link to a record that is neither here nor in the bundle
+  (an edge from a source, an event's parent or its edges, a goal's parent; usually from a `--since`
+  bundle) is left out, and each one is a line of the plan's and the import's `notes`. An edge of a
+  kind this version does not know refuses the bundle (`bundle/InvalidRecord`). A goal or queue item
+  carrying fields this version has no place for (in its plan or its creator, say) is imported without
+  them, and the `notes` name every such field by file, line and path.
 - **The merge plan.** `merge plan` matches the bundle's other sources against this collection's —
   a strong key (the same DOI, original file or ISBN) decides; else a weighted score over title,
   authors (name forms, order and diacritics folded), year, venue, OCR body (MinHash) and old

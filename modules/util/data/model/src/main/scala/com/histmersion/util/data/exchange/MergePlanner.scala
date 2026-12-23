@@ -332,11 +332,16 @@ object MergePlanner:
           PlanQuestions.Text.read("this instance's own bundle: rows changed here since are kept")
         )
         .toVector
+      val leftOut = missing
+        .filter(_.requirement == BundlePlan.Requirement.Optional)
+        .flatMap(dependency =>
+          rows.find(_.line.uid == dependency.owner).map(row => PlanQuestions.Text.leftOut(row.line, dependency.target))
+        )
       val reported = emitted
         .modify(_.information)
         .using(emitted.notices ++ requirements.information ++ _)
         .modify(_.notes)
-        .using(input.notes ++ _ ++ referenceNotes ++ ownNotes)
+        .using(input.notes ++ _ ++ referenceNotes ++ ownNotes ++ leftOut)
       val hash = Hash.of(input.manifest, raw, rows, resolved, reported, problems, fates)
       Result(
         hash,

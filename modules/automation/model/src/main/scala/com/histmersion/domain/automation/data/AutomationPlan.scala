@@ -33,7 +33,8 @@ final case class AutomationPlan(
     aliases: AutomationPlan.Sides[StoredGoal.Alias],
     encoding: AutomationPlan.Encoding,
     mapping: Map[Id[Record], Id[Record]] = Map.empty,
-    names: Map[Id[Record], PlanRelabels.Label] = Map.empty
+    names: Map[Id[Record], PlanRelabels.Label] = Map.empty,
+    unkept: Vector[PlanQuestions.Text] = Vector.empty
 ) extends PlanRun:
   import AutomationPlan.*
   import BundlePlan.Decision
@@ -53,7 +54,7 @@ final case class AutomationPlan(
   def matches(input: MergePlanner.Input): Vector[SourcePair] = Vector.empty
   def sourceQuestions(context: PairQuestions): Vector[PlanQuestions.Issue] = Vector.empty
   def first(context: PairQuestions, answers: PlanQuestions.Result): Either[Problems, PlanRun.Changed] =
-    Right(PlanRun.Changed(this, PlanMerge.empty))
+    Right(PlanRun.Changed(this.modify(_.unkept).setTo(Vector.empty), PlanMerge.empty.modify(_.notes).setTo(unkept)))
   def relinked(citekeys: Map[PlanRelabels.Label, PlanRelabels.Label]): Either[Problems, PlanRun] = Right(this)
 
   private def goalPairs(context: PairQuestions): Vector[(GoalRow, GoalRow)] = goals.right.flatMap { right =>

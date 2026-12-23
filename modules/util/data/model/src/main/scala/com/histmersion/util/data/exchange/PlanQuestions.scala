@@ -153,6 +153,12 @@ object PlanQuestions:
 
     def backedUp(file: Backup.File): Text = carry(s"a backup was taken before this import: $file")
 
+    def leftOut(owner: BundlePlan.Line, target: EntityId[Record]): Text =
+      carry(
+        s"${owner.kind.entry} ${owner.label}: its link to record ${target.toString} is left out, as that record is neither " +
+          "here nor in the bundle"
+      )
+
     private[PlanQuestions] def choice(value: Choice): Text =
       carry(unwrap(value.kind.wire) + value.argument.fold("")(argument => ":" + unwrap(lift.carried(argument))))
 

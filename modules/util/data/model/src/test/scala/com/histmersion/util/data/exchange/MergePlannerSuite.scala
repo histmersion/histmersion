@@ -81,6 +81,18 @@ final class MergePlannerSuite extends FunSuite:
     assertEquals(accepted(MergePlanner.decide(own, Vector.empty, None)).merge.notes, Vector(note))
     assertEquals(accepted(MergePlanner.decide(shared, Vector.empty, None)).merge.notes, Vector.empty)
 
+  test("a written row's optional link to a record neither here nor in the bundle is left out and noted"):
+    val target = uid(9)
+    val row = line(uid(1), PlanRelabels.Label("zqowner"), BundlePlan.Rev("owner"))
+      .modify(_.dependencies)
+      .setTo(Vector(BundlePlan.Dependency(owner = uid(1), target = target, BundlePlan.Requirement.Optional)))
+    val result = accepted(MergePlanner.decide(in(Vector(new Run(foreign = Vector(row)))), Vector.empty, None))
+    assertEquals(result.omitted.map(_.target), Vector(target))
+    assertEquals(result.merge.notes, Vector(PlanQuestions.Text.leftOut(row, target)))
+    assert(PlanQuestions.Text.leftOut(row, target).toString.startsWith("entities/sources.ndjson zqowner: its link"))
+    val present = in(Vector(new Run(foreign = Vector(row)))).modify(_.live).using(_ + target)
+    assertEquals(accepted(MergePlanner.decide(present, Vector.empty, None)).merge.notes, Vector.empty)
+
   test("what reading the bundle changed is noted in the plan, as information that leaves its hash"):
     val row = line(uid(1), PlanRelabels.Label("source"), BundlePlan.Rev("source"))
     val plain = in(Vector(new Run(foreign = Vector(row))))
