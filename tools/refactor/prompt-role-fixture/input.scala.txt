@@ -1,0 +1,19 @@
+package domain.automation.goals {
+  class GoalPlanner {
+    val answer = models.checked(agent, name, ref, question, raw, codec, retries, limit, allowed)(validate)
+    val other = foreign.checked(agent, name, ref, question, raw, codec, retries, limit, allowed)(validate)
+  }
+  class Foreign {
+    val answer = models.checked(agent, name, ref, question, raw, codec, retries, limit, allowed)(validate)
+  }
+}
+package domain.library.workflows.enrich {
+  class Planner {
+    val answer = models.checked(agent, name, ref, question, raw, codec, retries, limit, allowed)(validate)
+  }
+}
+package domain.library.workflows.acquire {
+  class AcquisitionPlanner {
+    val answer = models.checked(agent, name, ref, question, raw, codec, retries, limit, allowed)(validate)
+  }
+}
