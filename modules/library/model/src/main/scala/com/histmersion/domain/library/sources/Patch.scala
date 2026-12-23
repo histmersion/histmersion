@@ -151,16 +151,17 @@ object Patch:
   ):
     def applied(citekey: Citekey, current: Vector[Finding]): Finding.Replaced =
       val removed = remove.toSet
+      val named = current.map(_.id).toSet ++ removed
       replace match
         case Some(inputs) =>
           val kept = Finding.Numbered.of(citekey, inputs).filterNot(numbered => removed.contains(numbered.id))
           Finding.Replaced(
             kept = Vector.empty,
-            written = kept ++ Finding.Numbered.added(citekey, kept.map(_.id).toSet, add)
+            written = kept ++ Finding.Numbered.added(citekey, named ++ kept.map(_.id), add)
           )
         case None =>
           val kept = current.filterNot(finding => removed.contains(finding.id))
-          Finding.Replaced(kept = kept, written = Finding.Numbered.added(citekey, kept.map(_.id).toSet, add))
+          Finding.Replaced(kept = kept, written = Finding.Numbered.added(citekey, named, add))
 
   final case class Edges(add: Vector[Edge.Input], remove: Vector[Edge.Input]):
     def applied(
