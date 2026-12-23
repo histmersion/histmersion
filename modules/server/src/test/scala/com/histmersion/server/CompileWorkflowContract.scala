@@ -16,6 +16,7 @@ import domain.automation.agents.{
   RunOptionsParser,
   RunProgram,
   RunPrograms,
+  RunSelection,
   RunService,
   RunState,
   RunSteps,
@@ -450,7 +451,13 @@ object CompileWorkflowContract:
         minRatio = ReviewPanel.MinRatio(0.9),
         reasonChars = ReviewPanel.Count(500),
         steps = ModelStep
-          .Limits(ToolLoop.Iteration(3), ToolLoop.MaxTokens(1024), ModelStep.Retries(1), ModelStep.Chars(60000)),
+          .Limits(
+            ToolLoop.Iteration(3),
+            ToolLoop.MaxTokens(1024),
+            ModelStep.Retries(1),
+            ModelStep.Chars(60000),
+            ModelStep.Retry(ModelStep.Chars(60000), ModelStep.Points(20))
+          ),
         limit = Duration.ofSeconds(30)
       )
     )
@@ -490,7 +497,7 @@ object CompileWorkflowContract:
     private val selection = new FilterInferrer.Selection:
       def forRun(record: RunService.Record, role: AgentRole): Either[RunSteps.Halt, ModelRef] = Right(ref)
     private val canonical =
-      value(CanonicalFiles.bundled(AgentDefinition.bundled.flatMap(_.tools).distinct, AgentRole.values.toVector))
+      value(CanonicalFiles.bundledSource(AgentDefinition.bundled.flatMap(_.tools).distinct, AgentRole.values.toVector))
     private val running = SharedState(Option.empty[(Engine, Lease)])
     private val children = new CompileArticle.Children:
       def started(parent: RunService.Record, child: RunService.Request)(using
@@ -580,6 +587,8 @@ object CompileWorkflowContract:
             token: Secret[RunToken.Text]
         ): ModelStep = ModelStep(None, known, Vector.empty, None, None)
       ,
+      limits = Live.fixed(settings.current.steps),
+      selection = RunSelection.single,
       options = Some(RunOptionsParser)
     )
     val engine: Engine = Engine(

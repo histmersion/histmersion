@@ -21,7 +21,7 @@ import io.scalaland.chimney.Transformer
 import io.scalaland.chimney.dsl.*
 
 final class ReviewFixer(
-    canonical: Canonical,
+    canonical: Canonical.Source,
     answer: Answer[ReviewAnswer.Fixer],
     raw: RunSteps.Codec[ReviewAnswer.Fixer],
     codecs: ReviewArticle.Codecs,
@@ -45,7 +45,8 @@ final class ReviewFixer(
     val revise = Revising(site, record, snapshot)
     for
       model <- selection.forRun(record, AgentRole.Fixer)
-      found <- canonical.definitions
+      current <- canonical.read.left.map(RunSteps.Halt.Fail(_))
+      found <- current.definitions
         .find(_.name == AgentDefinition.ArticleFixer.name)
         .toRight(
           RunSteps.Halt.Fail(
@@ -54,7 +55,7 @@ final class ReviewFixer(
             )
           )
         )
-      system <- canonical.system(found, ToolStyle.Bare).left.map(RunSteps.Halt.Fail(_))
+      system <- current.system(found, ToolStyle.Bare).left.map(RunSteps.Halt.Fail(_))
       work = revise.work(merged, ledger)
       base = Numbers.turns(ToolLoop.Iteration.lift.carried(found.maxTurns))
       fixed <- models.checked(

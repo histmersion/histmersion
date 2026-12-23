@@ -22,7 +22,7 @@ import io.scalaland.chimney.Transformer
 import io.scalaland.chimney.dsl.*
 
 final class AreaPlanner(
-    canonical: Canonical,
+    canonical: Canonical.Source,
     answer: Answer[ArticlesAnswer.Plan],
     raw: RunSteps.Codec[ArticlesAnswer.Plan],
     codecs: ProposeArticles.Codecs,
@@ -48,7 +48,8 @@ final class AreaPlanner(
     val taken = loaded.articles.map(_.slug).toSet
     for
       model <- selection.forRun(record, AgentRole.Planner)
-      found <- canonical.definitions
+      current <- canonical.read.left.map(RunSteps.Halt.Fail(_))
+      found <- current.definitions
         .find(_.name == AgentDefinition.ArticlePlanner.name)
         .toRight(
           RunSteps.Halt.Fail(
@@ -57,7 +58,7 @@ final class AreaPlanner(
             )
           )
         )
-      system <- canonical.system(found, ToolStyle.Bare).left.map(RunSteps.Halt.Fail(_))
+      system <- current.system(found, ToolStyle.Bare).left.map(RunSteps.Halt.Fail(_))
       plan <- models.checked(
         AgentDefinition.ArticlePlanner,
         ProposeArticles.Step.propose,

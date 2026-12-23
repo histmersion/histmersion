@@ -58,6 +58,7 @@ final class ResearchWorkflowsWiring(
     authorizer: Authorizer,
     inputs: ResearchWorkflowsWiring.Inputs,
     selection: RunSelection,
+    canonical: Canonical.Source,
     clock: Clock
 ) extends SharedCapability:
   def inferFilter: InferFilter =
@@ -79,7 +80,7 @@ final class ResearchWorkflowsWiring(
       owner,
       FilterInferrer(
         owner,
-        inputs.canonical,
+        canonical,
         FilterInferrer.answer(JsonAnswer.of[FilterAnswer](FilterInferrer.shape)),
         codecs,
         inputs.inferFilter,
@@ -122,7 +123,7 @@ final class ResearchWorkflowsWiring(
         clock
       ),
       ReviewPanelist(
-        inputs.canonical,
+        canonical,
         ReviewPanelist.Answers(
           rules = JsonAnswer.of[ReviewAnswer.Rules](ReviewPanelist.shape[ReviewAnswer.Rules]),
           rulesRaw = JsonCheckpoint.of[ReviewAnswer.Rules],
@@ -139,7 +140,7 @@ final class ResearchWorkflowsWiring(
         records
       ),
       ReviewFixer(
-        inputs.canonical,
+        canonical,
         JsonAnswer.of[ReviewAnswer.Fixer](ReviewPanelist.shape[ReviewAnswer.Fixer]),
         JsonCheckpoint.of[ReviewAnswer.Fixer],
         codecs,
@@ -171,7 +172,7 @@ final class ResearchWorkflowsWiring(
         clock
       ),
       ArticleCompiler(
-        inputs.canonical,
+        canonical,
         ArticleCompiler.Answers(
           extract = JsonAnswer.of[CompileAnswer.Extract](ReviewPanelist.shape[CompileAnswer.Extract]),
           extractRaw = JsonCheckpoint.of[CompileAnswer.Extract],
@@ -197,7 +198,7 @@ final class ResearchWorkflowsWiring(
         clock
       ),
       AreaPlanner(
-        inputs.canonical,
+        canonical,
         JsonAnswer.of[ArticlesAnswer.Plan](ReviewPanelist.shape[ArticlesAnswer.Plan]),
         JsonCheckpoint.of[ArticlesAnswer.Plan],
         codecs,
@@ -215,8 +216,7 @@ object ResearchWorkflowsWiring:
       inferFilter: Live[InferFilter.Settings],
       reviewArticle: Live[ReviewArticle.Settings],
       compileArticle: Live[CompileArticle.Settings],
-      proposeArticles: Live[ProposeArticles.Settings],
-      canonical: Canonical
+      proposeArticles: Live[ProposeArticles.Settings]
   )
 
   final case class Compiling(

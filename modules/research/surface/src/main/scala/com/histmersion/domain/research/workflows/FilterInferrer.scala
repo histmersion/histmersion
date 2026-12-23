@@ -30,7 +30,7 @@ import scala.caps.SharedCapability
 
 final class FilterInferrer(
     reach: InferFilter.Reach,
-    canonical: Canonical,
+    canonical: Canonical.Source,
     answer: Answer[FilterInference.Answer],
     codecs: InferFilter.Codecs,
     settings: Live[InferFilter.Settings],
@@ -43,7 +43,8 @@ final class FilterInferrer(
   ): Either[RunSteps.Halt, FilterInference.Inferred] =
     for
       model <- selection.forRun(record, AgentRole.Planner)
-      definition <- canonical.definitions
+      current <- canonical.read.left.map(RunSteps.Halt.Fail(_))
+      definition <- current.definitions
         .find(_.name == AgentDefinition.FilterInferrer.name)
         .toRight(
           RunSteps.Halt.Fail(
@@ -51,7 +52,7 @@ final class FilterInferrer(
               .one(Definition.Refused(Definition.File("agents/filter-inferrer.md"), Definition.Flaw.Unreadable))
           )
         )
-      system <- canonical.system(definition, ToolStyle.Bare).left.map(RunSteps.Halt.Fail(_))
+      system <- current.system(definition, ToolStyle.Bare).left.map(RunSteps.Halt.Fail(_))
       config = settings.current
       inferred <- models.checked(
         AgentDefinition.FilterInferrer,
