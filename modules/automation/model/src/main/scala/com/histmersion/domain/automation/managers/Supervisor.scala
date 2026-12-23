@@ -9,7 +9,7 @@ import domain.automation.subjects.{Approval, Goal}
 import domain.automation.workflows.ManagerKindDefinition
 import domain.kernel.creator.Creator
 import domain.kernel.entity.Id
-import domain.kernel.principal.{Principal, SystemRole}
+import domain.kernel.principal.Principal
 import domain.kernel.problem.{Outcome, Problems}
 import util.jobs.RunJobs
 
@@ -356,7 +356,7 @@ final class Supervisor(
             target = RunJobs.Target.lift.rewrapped(item.target),
             params = params,
             dry = RunJobs.Dry.No,
-            starter = Some(Principal.System(SystemRole.Managers)),
+            starter = Some(Principal.System(kind.actsAs)),
             specification = RunJobs.Specification.empty
               .modify(_.goal)
               .setTo(manager.goal.map(RunJobs.Goal.lift.rewrapped(_)))

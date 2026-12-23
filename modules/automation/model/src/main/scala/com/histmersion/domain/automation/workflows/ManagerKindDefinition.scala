@@ -6,6 +6,7 @@ import domain.automation.managers.{Cron, Manager}
 import domain.automation.subjects.Approval
 import domain.kernel.creator.Creator
 import domain.kernel.entity.Id
+import domain.kernel.principal.SystemRole
 import domain.kernel.problem.Problems
 import kernel.Newtype
 import util.jobs.RunJobs
@@ -15,6 +16,7 @@ import io.github.iltotore.iron.constraint.any.Pure
 trait ManagerKindDefinition:
   def kind: ManagerKindDefinition.Kind
   def creator: Creator
+  def actsAs: SystemRole
   def items: Vector[ManagerKindDefinition.ItemKind]
   def cron: Option[Cron.Text]
   def defaults: Manager.Config

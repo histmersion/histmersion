@@ -10,6 +10,7 @@ import domain.automation.subjects.{Approval, Goal, Proposal}
 import domain.automation.workflows.{ManagerKindDefinition, WorkflowDefinition}
 import domain.kernel.creator.Creator
 import domain.kernel.entity.Id
+import domain.kernel.principal.SystemRole
 import domain.kernel.problem.{Outcome, Problem, Problems}
 import domain.research.articles.{Article, ArticleService, Slug}
 import kernel.Newtype
@@ -34,6 +35,7 @@ final class SeedManagerKind(
 ) extends ManagerKindDefinition:
   def kind: ManagerKindDefinition.Kind = PlannedCompiles.seed
   def creator: Creator = ReviewManagerKind.creator(Creator.Workflow("seed-manager"))
+  def actsAs: SystemRole = SystemRole.ResearchKinds
   def items: Vector[ManagerKindDefinition.ItemKind] = Vector(
     ReviewManagerKind.itemKind(
       SeedManagerKind.propose,

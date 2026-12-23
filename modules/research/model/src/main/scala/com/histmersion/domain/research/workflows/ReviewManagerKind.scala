@@ -10,6 +10,7 @@ import domain.automation.subjects.{AgentRun, Approval}
 import domain.automation.workflows.{ManagerKindDefinition, WorkflowDefinition}
 import domain.kernel.creator.Creator
 import domain.kernel.entity.Id
+import domain.kernel.principal.SystemRole
 import domain.kernel.problem.{Outcome, Problem, Problems}
 import domain.research.articles.{Article, ArticleService, CoverageService, Critique, Slug}
 import domain.research.articles.review.{Ledger, LedgerService}
@@ -37,6 +38,7 @@ final class ReviewManagerKind(
 
   def kind: ManagerKindDefinition.Kind = ReviewManagerKind.kind
   def creator: Creator = ReviewManagerKind.creator(Creator.Workflow("review-manager"))
+  def actsAs: SystemRole = SystemRole.ResearchKinds
   def items: Vector[ManagerKindDefinition.ItemKind] = Vector(
     ReviewManagerKind.itemKind(
       ReviewManagerPolicy.review,

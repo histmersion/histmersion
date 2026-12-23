@@ -25,7 +25,7 @@ import domain.catalogue.places.PlaceService
 import domain.catalogue.places.{FindingPlacements, FindingPlaces, Place}
 import domain.kernel.creator.Creator
 import domain.kernel.grant.{Granted, Permission}
-import domain.kernel.principal.Principal
+import domain.kernel.principal.{Principal, SystemRole}
 import domain.kernel.problem.Problems
 import domain.kernel.time.Year
 import domain.library.Citekey
@@ -168,7 +168,11 @@ abstract class CurrencyWorkflowContract extends FunSuite:
     )
     val _ = value(world.records.link(goal, Goal.Link.Kind.Source, Subject.lift.carried(old), None))
 
-  private def started(world: World, dry: RunJobs.Dry): (Lease, RunService.Record) =
+  private def started(
+      world: World,
+      dry: RunJobs.Dry,
+      starter: Principal = Principal.Local
+  ): (Lease, RunService.Record) =
     val lease = value(world.storage.leases.takeOver(Lease.Name.agents, Lease.Owner("currency:1"), Lease.Ttl(300L)))
     val queued = value(
       world.storage.runs.start(
@@ -178,7 +182,7 @@ abstract class CurrencyWorkflowContract extends FunSuite:
           target = RunJobs.Target.lift.carried(goal),
           params = RunJobs.Document("{}"),
           dry = dry,
-          starter = Some(Principal.Local)
+          starter = Some(starter)
         )
       )
     )
@@ -234,6 +238,36 @@ abstract class CurrencyWorkflowContract extends FunSuite:
       assertEquals(value(world.worklist.list(Worklist.Scope.All)), items)
       assertEquals(value(world.queues.listed(QueueItem.List.Log)).size, 1)
       assertEquals(value(world.storage.runs.found(run.row.id)).row.observed.warnings.size, 2)
+    }
+
+  test("H1: a watch manager's currency run, as library-housework under the shipped policy, writes its owner rows"):
+    withWorld { world =>
+      seed(world)
+      val program = contributed(world, Scripted())
+      val (lease, run) = started(world, RunJobs.Dry.No, Principal.System(SystemRole.LibraryHousework))
+      execute(world, program, lease, run)
+      assertEquals(value(world.sources.get(old)).status, Source.Status.Retracted)
+      assertEquals(value(world.worklist.list(Worklist.Scope.All)).size, 1)
+      assertEquals(value(world.approvals.snapshot).size, 1)
+    }
+
+  test("H1: the same run as the managers' supervisor role is refused at its first write"):
+    withWorld { world =>
+      seed(world)
+      val program = contributed(world, Scripted())
+      val (lease, run) = started(world, RunJobs.Dry.No, Principal.System(SystemRole.Managers))
+      val steps = RunSteps(
+        run,
+        lease,
+        world.storage.runs,
+        world.storage.journal,
+        world.storage.leases,
+        world.clock,
+        SharedState(Checkpoint.Seq.first),
+        RunErrors(ServerAnswers(), RunServiceContract.ids(world.clock))
+      )
+      assert(program.run(run, steps, noModels).isLeft)
+      assertEquals(value(world.sources.get(old)).status, Source.Status.Unassessed)
     }
 
   test("a master currency run paused after assess continues at followups without assessing again"):
@@ -598,9 +632,7 @@ object CurrencyWorkflowContract:
       def failed(problems: Problems): ApprovalService.Result = ApprovalService.Result("failed")
     val articles = new Sweeping.Articles:
       def cited(article: Subject): Either[Problems, Vector[Citekey]] = Right(Vector.empty)
-    val authorizer = Authorizer(new Authorizer.Policy:
-      def permits(principal: Principal): Set[Grant.Name] =
-        if principal == Principal.Local then Grant.all.map(_.name).toSet else Set.empty)
+    val authorizer = ShippedPolicy.authorizer
     val services = CurrencyServices(
       world.goals,
       world.records,

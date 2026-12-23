@@ -20,6 +20,7 @@ import domain.automation.subjects.Goal
 import domain.automation.workflows.{ManagerKindDefinition, ObjectiveProgress, WorkflowDefinition}
 import domain.kernel.creator.Creator
 import domain.kernel.entity.{Id, IdSource}
+import domain.kernel.principal.{Principal, SystemRole}
 import domain.kernel.problem.{Outcome, Problem, Problems}
 import kernel.Newtype
 import util.database.{SharedMemory, SharedState}
@@ -56,6 +57,7 @@ final class SupervisorStartSuite extends FunSuite:
     assertEquals(run.row.specification.budgetTokens, Some(RunJobs.BudgetTokens(400L)))
     assertEquals(run.row.specification.budgetUsd, Some(Manager.Config.Usd.budget(Manager.Config.Usd(0.5))))
     assertEquals(run.row.specification.manager, Some(RunJobs.Manager("scripted")))
+    assertEquals(run.row.starter, Some(Principal.System(SystemRole.ResearchKinds)))
     assertEquals(world.admitted.get(), Vector(run.row.id))
 
   test("H1: a start the workflow refuses backs the item off and records it; the round goes on with the rest"):
@@ -236,6 +238,7 @@ object SupervisorStartSuite:
     )
     def settingsKeys: Vector[ManagerKindDefinition.SettingKey] = Vector.empty
     def creator: Creator = Creator.unrecorded
+    def actsAs: SystemRole = SystemRole.ResearchKinds
     def cron: Option[Cron.Text] = None
     def defaults: Manager.Config = Manager.Config.empty
     def target(item: ManagerKindDefinition.Item, asked: Manager.Item.Target): Either[Problems, Manager.Item.Target] =
