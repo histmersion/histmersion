@@ -2,10 +2,11 @@ package com.histmersion
 package server
 
 import domain.automation.agents.{Lease, LeaseService, RunService, RunState}
+import domain.automation.autopilot.Housekeeper
 import domain.automation.managers.{Cron, Manager, ManagerService, RaisedTasks, ScheduleService, Supervisor}
 import domain.automation.scheduler.{Pass, SchedulerService}
 import domain.automation.subjects.{Approval, Goal}
-import domain.automation.workflows.{ManagerKindDefinition, WorkflowDefinition}
+import domain.automation.workflows.{Housework, ManagerKindDefinition, WorkflowDefinition}
 import domain.automation.worklists.{QueueItem, QueueService}
 import domain.kernel.creator.Creator
 import domain.kernel.principal.{Principal, SystemRole}
@@ -13,6 +14,7 @@ import domain.kernel.problem.Problems
 import kernel.Newtype
 import kernel.boundary.text.Show.shown
 import util.jobs.RunJobs
+import util.nonempty.NonEmptyVector
 import util.runtime.Scope
 
 import hearth.kindlings.optics.syntax.*
@@ -79,6 +81,28 @@ abstract class SupervisorContract extends SchedulerServiceContract:
     ok(engine.managers.add(Scripted.added(Named.target(target))))
 
   private def status(engine: Engine, id: Manager.Item.Id): Manager.Item.Status = ok(engine.managers.item(id)).status
+
+  test("the tick does the housework round once, between upkeep and dispatch, and reports its turns or failure"):
+    withEngine { engine =>
+      val _ = active(engine, None, None)
+      val rounds = AtomicInteger(0)
+      val turn = Housekeeper.Turn.Started(
+        Housework.Name("backup"),
+        Housework.Done.Enqueued(Housework.Note("backup started"))
+      )
+      val chores = new Supervisor.Chores:
+        def round: Either[Problems, Vector[Housekeeper.Turn]] =
+          val _ = rounds.incrementAndGet()
+          Right(Vector(turn))
+      val report = ok(supervisor(engine, Scripted(), Map.empty).tick(engine.lease, chores))
+      assertEquals((rounds.get(), report.housework, report.failures), (1, Vector(turn), Vector.empty))
+      val refusing = new Supervisor.Chores:
+        def round: Either[Problems, Vector[Housekeeper.Turn]] =
+          Left(NonEmptyVector.one(HouseworkContract.Refused.Scripted))
+      val failed = ok(supervisor(engine, Scripted(), Map.empty).tick(engine.lease, refusing))
+      assertEquals(failed.housework, Vector.empty)
+      assertEquals(failed.failures.map(_.manager), Vector(None))
+    }
 
   test("a dispatch queues the run, moves the item, uses the hints and records the event in one scope"):
     withEngine { engine =>

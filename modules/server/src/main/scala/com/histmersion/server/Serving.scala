@@ -7,6 +7,7 @@ import api.kernel.BuildId
 import api.settings.instance.{About, Info}
 import config.automation.{
   AgentStateConfig,
+  AutopilotConfig,
   FocusConfig,
   GenerationConfig,
   ManagersConfig,
@@ -62,6 +63,7 @@ import domain.automation.agents.{
   ToolName
 }
 import domain.automation.approvals.{ApprovalService, PostgresApprovalRepository, StoredProposals}
+import domain.automation.autopilot.{AutopilotService, PostgresAutopilotRepository}
 import domain.automation.focus.{FocusService, PostgresFocusRepository}
 import domain.automation.goals.{GoalRecordService, GoalService, PostgresGoalRepository}
 import domain.automation.managers.{
@@ -1866,6 +1868,10 @@ object Serving:
                               ),
                               schedulerSettings = SchedulerConfig.read(layers.resolved).toOption,
                               focusSettings = FocusConfig.settings(layers.resolved).toOption,
+                              autopilotStore = Some(
+                                AutopilotService(opened.transactor, PostgresAutopilotRepository(), clock)
+                              ),
+                              autopilotSettings = AutopilotConfig.settings(layers.resolved).toOption,
                               runSupervision = Some(runSupervision),
                               runGraph = Some(graph),
                               runWatchdog = Some(runWatchdog),

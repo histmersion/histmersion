@@ -53,6 +53,7 @@ import api.settings.instance.{About, Info, InstanceOperations, UiConfig}
 import config.automation.{
   AgentStateConfig,
   ApprovalConfig,
+  AutopilotConfig,
   CodexRetentionConfig,
   FocusConfig,
   GenerationConfig,
@@ -159,6 +160,7 @@ import domain.automation.approvals.{
   DecisionState,
   RunApprovalStore
 }
+import domain.automation.autopilot.{AutopilotService, Housekeeper}
 import domain.automation.data.MetaMirror
 import domain.automation.focus.FocusService
 import domain.automation.goals.{
@@ -671,6 +673,8 @@ final class Composition(
     val schedulerStore: Option[SchedulerService.Store] = None,
     val schedulerSettings: Option[SchedulerConfig.Read] = None,
     val focusSettings: Option[FocusConfig.Settings] = None,
+    val autopilotStore: Option[AutopilotService] = None,
+    val autopilotSettings: Option[AutopilotConfig.Settings] = None,
     val runSupervision: Option[Live[RunSupervisor.Settings]] = None,
     val runGraph: Option[Graph[Layers, Http^{}]] = None,
     val runWatchdog: Option[Live[RunWatchdog.Settings]] = None,
@@ -757,6 +761,7 @@ final class Composition(
       log.writer.run()
       converterSupervisor.start()
       val _ = Scope.fork(backups.jobs.run())
+      val _ = Scope.fork(housekeeping.run(housekeepingJobs))
       val _ = Scope.fork(vacuumJobs.run())
       val _ = Scope.fork(mergeApplyJobs.run())
       val _ = Scope.fork(mediaRunner.run(problems => Logger.root.error(s"a media job failed: ${problems.toString}")))
@@ -1486,6 +1491,16 @@ final class Composition(
   lazy val admissions: Admissions = modelAdmissions.getOrElse(Admissions.of(Vector.empty, Vector.empty))
   def managerKinds: Vector[ManagerKindDefinition] = Vector.empty
 
+  lazy val housekeeping: Housekeeping = Housekeeping(
+    Live.fixed(
+      autopilotSettings.fold(Housekeeping.Every.never)(settings =>
+        Housekeeping.Every(backup = settings.backupHours, lint = settings.lintHours)
+      )
+    )
+  )
+  lazy val housekeepingJobs: Housekeeping.Jobs^ =
+    Housekeeping.Jobs(backups.jobs, backups.settings, lintService, authorizer, queues, clock)
+
   def managerTick(settings: ManagersConfig.Settings): Either[Problems, Unit] =
     given Creator = Creator.Automated(
       Creator.Part.Known(Creator.Plugin("engine")),
@@ -1496,6 +1511,11 @@ final class Composition(
     (managerStore, scheduleStore, runStorage, runSupervisor.flatMap(_.lease), settings.running) match
       case (Some(store), Some(schedules), Some(storage), Some(lease), ManagersConfig.Running.On) =>
         val kinds = managerKinds
+        val busy = Housekeeping.Maintenance(backups.permit, housekeeping)
+        val chores = autopilotStore match
+          case Some(autopilot) =>
+            Housekeeper(autopilot, agentRegistry.contributions.housework ++ housekeeping.entries, busy, clock)
+          case None => Supervisor.Chores.none
         for
           passes <- scheduler.flatMap(_.toRight(NonEmptyVector.one(Composition.Unconfigured.Scheduler)))
           _ <- Supervisor.ensured(store, kinds)
@@ -1510,7 +1530,7 @@ final class Composition(
             passes,
             settings.supervisor,
             clock
-          ).tick(lease)
+          ).tick(lease, chores)
         yield report.failures.foreach(failure =>
           Logger.root.warn(s"manager tick: ${failure.manager.toString}: ${failure.problems.toString}")
         )
