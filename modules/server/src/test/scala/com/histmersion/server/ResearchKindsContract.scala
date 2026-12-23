@@ -4,6 +4,7 @@ package server
 import domain.automation.agents.{ApprovalCheckpoint, RunOptions, RunOptionsParser}
 import domain.automation.approvals.{ApprovalService, StoredProposals}
 import domain.automation.autopilot.AutopilotPolicy
+import domain.automation.goals.GoalRecordService
 import domain.automation.managers.{Manager, ManagerService}
 import domain.automation.subjects.{Approval, Goal}
 import domain.automation.workflows.{ManagerKindDefinition, WorkflowDefinition}
@@ -104,6 +105,23 @@ trait ResearchKindsContract extends FunSuite:
       def now: Manager.Time = Manager.Time.at(world.clock)
 
     def created(id: Manager.Id, kind: ManagerKindDefinition.Kind, goal: Option[Goal.Slug]): Manager =
+      goal.foreach(slug =>
+        val _ = value(
+          world.goalRecords.put(
+            slug,
+            GoalRecordService.Put(
+              Goal.Title("Tin and walls"),
+              Goal.Status.Planned,
+              None,
+              Vector.empty,
+              Vector.empty,
+              start = None,
+              end = None,
+              parent = None
+            )
+          )
+        )
+      )
       val _ = value(
         managers.create(
           ManagerService.Created(
