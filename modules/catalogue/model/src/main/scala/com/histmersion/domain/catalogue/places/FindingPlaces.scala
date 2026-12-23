@@ -70,8 +70,8 @@ object FindingPlaces:
       codec: Event.Geometry.Codec,
       tolerance: GazetteerService.ToleranceKm
   ): CatalogueState =
-    val owned = (state.findings.map(_.id) ++ state.placements.keys.toVector.sorted.map(Finding.Id.lifted)).distinct
-      .filter(Source.Key.owns(source.key, _))
+    val placed = state.placements.toVector.map((finding, _) => finding).sorted.map(Finding.Id.lifted)
+    val owned = (state.findings.map(_.id) ++ placed).distinct.filter(Source.Key.owns(source.key, _))
     replace(state, owned, source.findings, codec, tolerance)
 
   final case class Finding(

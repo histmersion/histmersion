@@ -3,12 +3,14 @@ package domain.library.stored
 
 import domain.kernel.entity.Id
 import domain.kernel.principal.{Principal, User}
+import domain.kernel.time.Year
 import domain.library.Citekey
 import domain.library.ingest.{Converter, Ingest}
-import domain.library.sources.Source
+import domain.library.sources.{Patch, Source}
 import util.jobs.Job
 import util.storage.Key
 
+import hearth.kindlings.optics.syntax.*
 import munit.FunSuite
 
 import java.util.UUID
@@ -39,6 +41,26 @@ final class StoredIngestSuite extends FunSuite:
         Some(Ingest.Resume(Key("synthetic.pdf"), force, quality, principal))
       )
       assertEquals(StoredIngest.read(StoredIngest.write(context)), Some(context))
+
+  test("recovery details carry an upload's described metadata"):
+    val described = Patch.Metadata.unchanged
+      .modify(_.title)
+      .setTo(Some(Source.Title("Synthetic upload")))
+      .modify(_.authors)
+      .setTo(Some(Vector(Source.Author("Zq Author"))))
+      .modify(_.year)
+      .setTo(Some(Year(-410L)))
+      .modify(_.clear)
+      .setTo(Set(Patch.Field.Venue))
+    val context = Ingest.Context(
+      key,
+      sha,
+      None,
+      Some(
+        Ingest.Resume(Key("synthetic.pdf"), Ingest.Force.Safe, Converter.Quality.Fast, Principal.Local, Some(described))
+      )
+    )
+    assertEquals(StoredIngest.read(StoredIngest.write(context)), Some(context))
 
   test("partial recovery details refuse the whole record instead of falling back to legacy work"):
     Vector(
