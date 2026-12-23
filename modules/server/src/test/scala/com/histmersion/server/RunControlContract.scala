@@ -2,10 +2,12 @@ package com.histmersion
 package server
 
 import domain.automation.agents.{
+  AgentRole,
   Checkpoint,
   DurableWorker,
   Engine,
   Lease,
+  RunOptions,
   RunService,
   RunState,
   RunSteps,
@@ -19,6 +21,7 @@ import domain.kernel.problem.Problems
 import kernel.boundary.text.Show.shown
 import util.database.SharedMemory
 import util.jobs.RunJobs
+import util.nonempty.NonEmptyVector
 import util.runtime.{Scope, Signal}
 
 import hearth.kindlings.optics.syntax.*
@@ -44,6 +47,95 @@ abstract class RunControlContract extends RunWatchdogContract:
     turns = None,
     Vector.empty
   )
+
+  test("a workflow pause retains its reset across engine replacement and queues exactly when due"):
+    withJournal { (runs, leases, journal, clock) =>
+      val lease = value(leases.takeOver(Lease.Name.agents, Lease.Owner("reset:1"), Lease.Ttl(300L)))
+      val until = RunJobs.Stamp.after(RunJobs.Stamp.now(clock), Duration.ofSeconds(60))
+      val calls = AtomicInteger()
+      val workflows = new Engine.Workflows:
+        def pipelines: Set[RunJobs.Pipeline] = Set(RunJobs.Pipeline("scripted"))
+        def run(record: RunService.Record, steps: RunSteps): Either[RunSteps.Halt, Unit] =
+          if calls.incrementAndGet() == 1 then
+            Left(RunSteps.Halt.Pause(NonEmptyVector.one(RunOptions.Refused.NoModel(AgentRole.Extractor)), Some(until)))
+          else Right(())
+      def engine: Engine = Engine(
+        runs,
+        journal,
+        leases,
+        workflows,
+        clock,
+        SharedMemory(),
+        RunErrors(ServerAnswers(), ids = RunServiceContract.ids(clock)),
+        RunSupervisorFixture.watchdog
+      )
+      val first = engine
+      val queued = value(first.start(lease, RunSupervisorFixture.request(RunJobs.Target("reset"))))
+      val paused = value(first.execute(lease, queued.row.id))
+      assertEquals(paused.state, RunState.Paused)
+      assertEquals(paused.row.observed.resumeAt, Some(until))
+      val restored = engine
+      val _ = value(restored.resumeDue(lease))
+      assertEquals(value(restored.pending), Vector.empty)
+      clock.advance(59L)
+      val _ = value(restored.resumeDue(lease))
+      assertEquals(value(restored.pending), Vector.empty)
+      assertEquals(calls.get(), 1)
+      clock.advance(1L)
+      val _ = value(restored.resumeDue(lease))
+      assertEquals(value(restored.pending).map(_.row.id), Vector(queued.row.id))
+      val _ = value(restored.resumeDue(lease))
+      assertEquals(value(restored.pending).map(_.row.id), Vector(queued.row.id))
+      val done = value(restored.execute(lease, queued.row.id))
+      assertEquals(done.state, RunState.Done)
+      assertEquals(done.row.observed.resumeAt, None)
+      assertEquals(calls.get(), 2)
+    }
+
+  test("a person's in-flight pause keeps a returned model reset from scheduling automatic resume"):
+    Vector[Problems](
+      NonEmptyVector.one(RunOptions.Refused.NoModel(AgentRole.Extractor)),
+      NonEmptyVector.one(Engine.Refused.Interrupted)
+    ).foreach { problem =>
+      withJournal { (runs, leases, journal, clock) =>
+        val lease = value(leases.takeOver(Lease.Name.agents, Lease.Owner("reset-control:1"), Lease.Ttl(300L)))
+        val until = RunJobs.Stamp.after(RunJobs.Stamp.now(clock), Duration.ofSeconds(60))
+        val began = Signal[Unit]()
+        val release = Signal[Unit]()
+        val workflows = new Engine.Workflows:
+          def pipelines: Set[RunJobs.Pipeline] = Set(RunJobs.Pipeline("scripted"))
+          def run(record: RunService.Record, steps: RunSteps): Either[RunSteps.Halt, Unit] =
+            began.complete(())
+            if release.await(Duration.ofSeconds(15)).isEmpty then fail("the model reset was not released")
+            Left(RunSteps.Halt.Pause(problem, Some(until)))
+        val engine = Engine(
+          runs,
+          journal,
+          leases,
+          workflows,
+          clock,
+          SharedMemory(),
+          RunErrors(ServerAnswers(), ids = RunServiceContract.ids(clock)),
+          RunSupervisorFixture.watchdog
+        )
+        val request = RunSupervisorFixture
+          .request(RunJobs.Target("held-reset"))
+          .modify(_.specification.origin)
+          .setTo(Some(RunJobs.Origin("manager")))
+        val queued = value(engine.start(lease, request))
+        Scope.supervised {
+          val running = Scope.fork(engine.execute(lease, queued.row.id))
+          assert(began.await(Duration.ofSeconds(15)).isDefined)
+          val _ = value(engine.control(lease, queued.row.id, Engine.Action.Pause, Engine.Budget.unchanged))
+          release.complete(())
+          assertEquals(value(running.join()).state, RunState.Paused)
+        }
+        assertEquals(value(runs.found(queued.row.id)).row.observed.resumeAt, None)
+        clock.advance(60L)
+        val _ = value(engine.resumeDue(lease))
+        assertEquals(value(engine.pending), Vector.empty)
+      }
+    }
 
   test("queued pause, budgeted resume and cancellation preserve immutable run context and reject terminal control"):
     withJournal { (runs, leases, journal, clock) =>

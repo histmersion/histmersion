@@ -1,7 +1,7 @@
 package com.histmersion
 package domain.automation.models
 
-import domain.automation.agents.{AgentRole, RunOptions, RunSelection, RunService, RunState}
+import domain.automation.agents.{AgentRole, RunOptions, RunSelection, RunService, RunState, RunSteps}
 import domain.kernel.creator.Creator
 import domain.kernel.entity.IdSource
 import domain.kernel.problem.Problems
@@ -272,6 +272,11 @@ final class ModelPickerSuite extends FunSuite:
       Right(local)
     )
     assertEquals(selection(Vector.empty).forRun(record, AgentRole.Extractor).map(_.model), Right(paidKey))
+    val blocked = record.modify(_.row.specification.model).setTo(Some(RunJobs.Model("claude-code:sonnet")))
+    selection(Vector.empty).forRun(blocked, AgentRole.Extractor) match
+      case Left(RunSteps.Halt.Pause(_, until)) =>
+        assertEquals(until, Some(RunJobs.Stamp.lift.carried(Spend.At.later(now, 3600L))))
+      case other => fail(other.toString)
 
   test("a metered model whose day cap is spent is exhausted until the next UTC midnight"):
     val spent = spending(BigDecimal("0.5"))

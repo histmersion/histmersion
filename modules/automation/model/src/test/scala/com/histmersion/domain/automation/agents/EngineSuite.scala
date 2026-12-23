@@ -39,9 +39,9 @@ final class EngineSuite extends FunSuite:
     def interrupted: RunJobs.Entries =
       RunJobs.Entries("""[{"group":"Run","case":"Interrupted","data":{},"text":"interrupted by a restart"}]""")
     def halted(halt: RunSteps.Halt): RunJobs.Entries = halt match
-      case RunSteps.Halt.Pause(problems) if problems.toVector.contains(Engine.Refused.Interrupted) =>
+      case RunSteps.Halt.Pause(problems, _) if problems.toVector.contains(Engine.Refused.Interrupted) =>
         interrupted
-      case RunSteps.Halt.Cancel | RunSteps.Halt.Fail(_) | RunSteps.Halt.Pause(_) | RunSteps.Halt.Wait(_) =>
+      case RunSteps.Halt.Cancel | RunSteps.Halt.Fail(_) | RunSteps.Halt.Pause(_, _) | RunSteps.Halt.Wait(_) =>
         fail("the scripted engine produced an unexpected halt")
 
   test("a workflow refuses invalid parameters before a run or admission is created"):

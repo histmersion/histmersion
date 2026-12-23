@@ -60,6 +60,8 @@ the existing compatibility behavior.
 Resume keeps recorded spending from failed and successful metered attempts, including across a server restart.
 A replacement budget is the new total cap, with previous spending still counted; plan models follow their pool
 readings and claim neither run tokens nor USD.
+An exhausted model chain retains its earliest known reset in `observed.resumeAt`. The engine queues the run
+when that instant arrives, including after restart. A person's pause keeps the run paused until explicitly resumed.
 Restoring a database rebuilds model spending before calls resume. If its settings or spending history cannot be
 read, model calls and budget standings return `NotRecovered` until recovery succeeds.
 Wrong-state controls answer 409, unknown ids 404, negative budgets or unknown JSON fields 400, and an unavailable
