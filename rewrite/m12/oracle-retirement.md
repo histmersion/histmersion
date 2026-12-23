@@ -30,7 +30,7 @@ Mean and worst wall time per suite over the last 150 pre-push logs (`.claude/not
 | ResearchApplyReplaySuite | 7.3 | 49.8 | 1 | **retired** (§2.16) |
 | AiTrafficSuite | 6.6 | 23.6 | 4 | **converted** (§2.14) |
 | RestoreReplaySuite | 6.4 | 45.1 | 1 | **converted** to `RestoreRoundTripSuite` (§2.17) |
-| every other replay (38 suites) | < 6.2 each, 62.4 together | | | MediaLicenceReplaySuite (4.2 s) **retired** (§2.4); LibraryOracleReplaySuite, LibraryWrittenReplaySuite **retired** (§2.19, §2.20); LibraryFormatReplaySuite **converted** (§2.21); LibraryReferrersReplaySuite, LibraryLintReplaySuite **retired** (§2.22, §2.23); OcrReplaySuite **converted** (§2.24); IngestReplaySuite, IdentifierIngestReplaySuite **converted** (§2.25); AcquireOracleReplaySuite **retired** (§2.26); MediaApplyReplaySuite **converted** (§2.27) |
+| every other replay (38 suites) | < 6.2 each, 62.4 together | | | MediaLicenceReplaySuite (4.2 s) **retired** (§2.4); LibraryOracleReplaySuite, LibraryWrittenReplaySuite **retired** (§2.19, §2.20); LibraryFormatReplaySuite **converted** (§2.21); LibraryReferrersReplaySuite, LibraryLintReplaySuite **retired** (§2.22, §2.23); OcrReplaySuite **converted** (§2.24); IngestReplaySuite, IdentifierIngestReplaySuite **converted** (§2.25); AcquireOracleReplaySuite **retired** (§2.26); MediaApplyReplaySuite **converted** (§2.27); LibraryApplyReplaySuite, LibraryDomainPlanSuite **converted** (§2.29, §2.30); MergeResolutionReplaySuite **retired** (§2.31) |
 
 All replays together: about 562 s of mean suite time per full run. Not replays, but as heavy: the Postgres contract
 suites `PostgresAssetServiceSuite` and `PostgresAsciiAssetServiceSuite` (about 125 s each, 89 cases, one scratch
@@ -854,6 +854,85 @@ S9 `research/exchange.txt` steps in the M8 ledger, but the research ledger still
 ledger counts 2 `same` (the S6 plan rounds), 281 `retired` and 144 `notYet`, and both suites accept `retired` beside
 `notYet` and M8's credit.
 
+### 2.29 The library merge apply — `LibraryApplyReplaySuite` (converted, now `LibraryMergeApplySuite`)
+
+What it did: built master's library scenario on two Postgres worlds from `LibraryOracleSuite`'s recorded writes (three
+sources, a rename), imported lib into home, diverged both (one source rewritten on each side, a rename at lib against a
+tag at home, a work both add by DOI and one by fingerprint, a citekey both take for different works, a deletion at
+lib), planned with every open question answered for the bundle's side and the collision renamed, applied through the
+persistent job, and compared the apply answer, the merge list, the merge, the ledger and twelve of home's tables with
+master's `library/exchange.txt` (S9).
+
+The scenario stays; the comparison is now the merge's laws, read from both worlds before the plan and home after:
+
+| law | |
+|---|---|
+| the job is done and applied, its replan has no changes | |
+| home holds home's sources and lib's, less lib's deletion; the DOI and fingerprint works fold into home's, with uid aliases | named pairs |
+| each answered question takes the bundle's side (a field for a `…-differs`, the whole record for `changed-both-sides`); the defaulted `body-differs` keeps home's | over the plan's issues |
+| the colliding source arrives as `zxtaken2020_xlib` with lib's fields; home's `zxtaken2020_x` is untouched; citekeys stay unique | |
+| findings: both sides' are kept; a claim one side changed since the first import takes that side, both changed takes lib's; each follows its source's citekey; home's own keep their ids; ids stay unique | three-way against the first import |
+| references: each source's come from its winning side (lib's for a `changed-both-sides`, both for the rest), mapped through renames and folds; resolved exactly when the target is at home; the edge into the deleted source is parked; an edge follows the rename | |
+| lib's tombstones, its citekey aliases and the folded works' citekeys arrive as aliases of home's sources; lib's work list items arrive | |
+| the source, finding and work list `inserted`/`deleted` counts equal the arrivals and the deletion | |
+| the merge is in the history, `show` reads it, the ledger names both uids of each fold | |
+
+Ledger: its 17 `library/exchange.txt` S9 steps are marked `retired` (ids in
+`.claude/notes/oracle-retire-library-apply-ids.txt`); `DataOracleSuite` counts 648 `same` and 367 `retired`. Its
+bundle input (`Input`), which `MediaMergeApplySuite` uses, moved with it.
+
+| # | mutation | caught by |
+|---|---|---|
+| 97 | an answered `keep-right` on a field keeps home's (`LibraryPlan`, `Alt.KeepRight => Source.Choice.Left`) | LibraryMergeApplySuite only (not LibraryDomainPlanSuite, DataMergeLawSuite, LibraryContributionSuite) |
+| 98 | a removed source is not deleted at apply (`LibraryImports`, no `RemovedSource`) | LibraryMergeApplySuite only (not DataMergeLawSuite, LibraryContributionSuite) |
+| 99 | the apply writes only promoted edges, dropping a source's resolved references (`LibraryImports`) | LibraryMergeApplySuite only (not DataMergeLawSuite, LibraryContributionSuite) |
+
+Time: replay mean 4.9 s (worst 38.6 s) → about 6–9 s on a warm server (the same scenario; the comparisons were not the
+cost).
+
+### 2.30 The library merge plan — `LibraryDomainPlanSuite` (converted, now `LibraryMergePlanSuite`)
+
+What it did: built the same scenario on each twin (memory, Postgres) through the owners' exchanges, planned home's
+merge of lib before and after answering every question, and compared the issue ids with master's recorded answers,
+the rendered plans with `library/exchange.txt`'s two plan rounds (S6), and the resolution file and its read-back with
+its S7 sections.
+
+Now one test runs the scenario on both twins and asserts: the twins' public plans are equal (both rounds); the first
+plan asks exactly the seven questions the divergence raises, as (kind, decision, left, right) — the defaulted
+`body-differs` of the fingerprint pair, the two `summary-differs`, the `notes-differs`, the two `changed-both-sides`,
+the `citekey-collision`; the answered plan carries each answer as its decision and the same issue ids; the resolution
+file the plan writes reads back (parsed and replanned) to the same decisions; replanning gives the same hash, and the
+answered plan's hash differs; the exports of both worlds are unchanged by planning.
+
+Ledger: its 4 steps (S6 plan rounds 1610 and 2384, S7 resolution file 3158 and 3173) are `retired` (ids in
+`.claude/notes/oracle-retire-library-plan-ids.txt`); `DataOracleSuite` no longer credits library S6/S7 and counts 644
+`same` and 371 `retired`. `library/exchange.txt` has no `same` step left; it stays as the ledger's recorded block
+(the integrity test checks every answer file's digests).
+
+| # | mutation | caught by |
+|---|---|---|
+| 100 | the planner never asks `notes-differs` (`LibraryPlan.fields`) | LibraryMergePlanSuite; LibraryMergeApplySuite (not DataMergeLawSuite, LibraryContributionSuite) |
+| 101 | the YAML reader drops the first answer (`YamlResolution.parse`) | LibraryMergePlanSuite (read-back law); MergeSessionContractSuite; YamlResolutionSuite (3 cases); MergeResolutionReplaySuite |
+
+Time: replay mean 3.9 s (worst 18.1 s) → about 3–4 s.
+
+### 2.31 Merge sessions and resolution files — `MergeResolutionReplaySuite` (retired)
+
+What it did: on both twins, saved master's recorded session selection through `MergeControllers.put`, read it back,
+parsed master's resolution file, and compared both answers with `data/merge.txt`'s S7 sections. Covered by
+`MergeSessionContractSuite` (complete selections kept, revisions checked, YAML parsing read-only with named errors),
+`SessionContractSuite`, `YamlResolutionSuite` (the editable template reads back with identical choices and texts) and
+`LibraryMergePlanSuite`'s read-back law.
+
+| # | mutation | caught by |
+|---|---|---|
+| 101 | (above) the YAML reader drops the first answer | MergeSessionContractSuite; YamlResolutionSuite; LibraryMergePlanSuite; the replay |
+| 102 | the session write drops the first answer (`MergeControllers.put`) | MergeSessionContractSuite (both twins); the replay; not MergePlanSurfaceSuite |
+
+Ledger: its 2 `data/merge.txt` S7 steps are `retired` (ids in `.claude/notes/oracle-retire-merge-resolution-ids.txt`);
+`DataOracleSuite` counts 642 `same` and 373 `retired`. `data/merge.txt` stays for `AutomationContributionSuite`.
+Time: replay mean 1.6 s (worst 16.3 s) → none.
+
 ## 3. Inventory
 
 `rewrite/m12/oracle-inventory.tsv` is regenerated with `python3 tools/refactor/OracleRetirement.py --write` in each
@@ -920,6 +999,9 @@ contract tests; this table is the list M12 reads.
 | IdentifierIngestReplaySuite (answer comparison) | ingest by DOI, arXiv id or citekey through the legal fetch chain, with licences, edges, drop-ins, browser items, OCR and MCP `ingest_doi` | IdentifierIngestSuite (§2.25); AcquiringSuite; ChainFetchingSuite |
 | AcquireOracleReplaySuite | add, close and remove acquire items | AcquireWorkflowSuite (§2.26); WorklistServiceContract |
 | MediaApplyReplaySuite (row comparison) | merge diverged media (figures, renamed collisions, links, deletions) through the apply job | MediaMergeApplySuite (§2.27); MediaCarriedContractSuite; AssetPlanSuite; DataMergeLawSuite |
+| LibraryApplyReplaySuite (answer and row comparison) | merge a diverged library (folded works, answered fields, a renamed collision, findings, references, deletions, aliases, work list items) through the apply job, with its history | LibraryMergeApplySuite (§2.29); DataMergeLawSuite; LibraryContributionSuite |
+| LibraryDomainPlanSuite (plan and resolution file comparison) | plan a library merge on both twins, answer it, write and read its resolution file, without writing | LibraryMergePlanSuite (§2.30); MergeSessionContractSuite; YamlResolutionSuite |
+| MergeResolutionReplaySuite | keep a merge session's selection; read a resolution file | MergeSessionContractSuite; SessionContractSuite; YamlResolutionSuite; LibraryMergePlanSuite (§2.31) |
 
 ## 6. CI wiring
 
