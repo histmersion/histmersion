@@ -2,7 +2,7 @@ package com.histmersion
 package domain.library.stored
 
 import domain.kernel.entity.Id
-import domain.kernel.principal.{Principal, User}
+import domain.kernel.principal.{Principal, SystemRole, User}
 import domain.kernel.time.Year
 import domain.library.Citekey
 import domain.library.ingest.{Converter, Ingest}
@@ -30,7 +30,7 @@ final class StoredIngestSuite extends FunSuite:
   test("recovery details round trip every identity, original, force and OCR quality"):
     val person = Principal.Person(Id.of[User](UUID.fromString("00000000-0000-7000-8000-000000000001")))
     for
-      principal <- Vector(Principal.Local, Principal.Anonymous, person)
+      principal <- Vector(Principal.Local, Principal.Anonymous, person) ++ SystemRole.values.map(Principal.System(_))
       force <- Ingest.Force.values.toVector
       quality <- Converter.Quality.values.toVector
     do
@@ -71,3 +71,16 @@ final class StoredIngestSuite extends FunSuite:
       ),
       Job.Detail("not JSON")
     ).foreach(detail => assertEquals(StoredIngest.read(detail), None))
+
+  test("a recovery detail naming a system role no longer known is refused, never read as another principal"):
+    val known = Job.Detail(
+      """{"citekey":"zqs_resume","sha256":"synthetic-digest","resume":{"original":"synthetic.pdf","force":"Safe","quality":"Fast","principal":{"System":{"role":"autopilot"}}}}"""
+    )
+    val retired = Job.Detail(
+      """{"citekey":"zqs_resume","sha256":"synthetic-digest","resume":{"original":"synthetic.pdf","force":"Safe","quality":"Fast","principal":{"System":{"role":"retired-role"}}}}"""
+    )
+    assertEquals(
+      StoredIngest.read(known).flatMap(_.resume).map(_.principal),
+      Some(Principal.System(SystemRole.Autopilot))
+    )
+    assertEquals(StoredIngest.read(retired), None)
