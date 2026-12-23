@@ -62,6 +62,9 @@ A replacement budget is the new total cap, with previous spending still counted;
 readings and claim neither run tokens nor USD.
 An exhausted model chain retains its earliest known reset in `observed.resumeAt`. The engine queues the run
 when that instant arrives, including after restart. A person's pause keeps the run paused until explicitly resumed.
+During a checked model step, a model allowance or personal-plan limit can hand the work to the next model
+without spending an answer-validation retry. Provider failures and shared budgets pause the run instead.
+Each limited attempt retains its selected model, usage, cost and trace; accepted checkpoints replay without a call.
 Restoring a database rebuilds model spending before calls resume. If its settings or spending history cannot be
 read, model calls and budget standings return `NotRecovered` until recovery succeeds.
 Wrong-state controls answer 409, unknown ids 404, negative budgets or unknown JSON fields 400, and an unavailable

@@ -168,7 +168,8 @@ final class RunModelsSuite extends FunSuite:
       def permits(principal: Principal): Set[Grant.Name] = Set(Grant.LibraryRead.name))
     val contributed =
       Contributions[CapSet^{}](Vector.empty, Vector.empty, Vector.empty, Vector.empty, Vector.empty, Vector.empty)
-    def models: RunModels[CapSet^{}]^{clients, spending, whole} =
+    val selection = RunSelection.single
+    def models: RunModels[CapSet^{}]^{clients, spending, whole, selection} =
       val steps =
         RunSteps(running, lease, runs, journal, leases, clock, memory.cell(Checkpoint.Seq.first), errors = stepErrors)
       RunModels(
@@ -180,7 +181,8 @@ final class RunModelsSuite extends FunSuite:
         StepTokens(tokens, authorizer, RunToken.Grace.of(Duration.ofSeconds(60))),
         clients,
         spending,
-        whole
+        whole,
+        selection = selection
       )
     val question = ToolLoop.Step(
       ToolLoop.System("SYSTEM"),
@@ -257,7 +259,8 @@ final class RunModelsSuite extends FunSuite:
       StepTokens(tokens, authorizer, RunToken.Grace.of(Duration.ofSeconds(60))),
       selected,
       spending,
-      whole
+      whole,
+      selection = RunSelection.single
     )
     val errors = new RunErrors:
       def failed(problems: Problems): StepAttempt.Error = StepAttempt.Error("the code step failed")
@@ -424,7 +427,8 @@ final class RunModelsSuite extends FunSuite:
           StepTokens(tokens, authorizer, RunToken.Grace.of(Duration.ofSeconds(60))),
           clients,
           budgetSettings,
-          whole
+          whole,
+          selection = RunSelection.single
         )
         val question = ToolLoop.Step(
           ToolLoop.System("SYSTEM"),

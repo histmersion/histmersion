@@ -10,6 +10,7 @@ import domain.automation.agents.{
   RunModels,
   RunOptionsParser,
   RunPrograms,
+  RunSelection,
   RunService,
   RunState,
   RunSteps,
@@ -227,6 +228,7 @@ object GoalWorkflowReplay extends Assertions:
       ,
       spending,
       whole,
+      selection = RunSelection.single,
       options = Some(RunOptionsParser)
     )
     def engine: Engine = Engine(

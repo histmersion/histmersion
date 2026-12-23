@@ -46,8 +46,9 @@ final class AcquisitionPlanner(
       selected <- selection.forRun(record, definition.role)
       system <- current.system(definition, ToolStyle.Bare).left.map(RunSteps.Halt.Fail(_))
       config = settings.current
-      ranked <- models.checked(
+      ranked <- models.checkedFor(
         AgentDefinition.AcquisitionRanker,
+        definition.role,
         Checkpoint.Name("rank"),
         selected.model,
         ToolLoop.Step(

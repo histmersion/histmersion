@@ -67,6 +67,11 @@ abstract class CurrencyWorkflowContract extends FunSuite:
   private inline given Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
   private def value[A](answer: Either[Problems, A]): A = answer.fold(problems => fail(problems.toString), identity)
 
+  RuntimeWorkflowReplay.Scenario.values.foreach { scenario =>
+    test("registered enrichment runtime model handoff: " + scenario.toString):
+      withWorld(world => RuntimeWorkflowReplay.verify(world, scenario))
+  }
+
   private def seed(world: World): Unit =
     Vector(old -> oldDoi, reply -> replyDoi).foreach { (key, doi) =>
       val _ = value(

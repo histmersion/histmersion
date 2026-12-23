@@ -21,6 +21,7 @@ final class RunPrograms[C^, P^](
     clients: RunPrograms.Clients,
     spending: ReservingClients.Settings,
     whole: RunModels.Whole,
+    selection: RunSelection.Attempts,
     options: Option[RunOptions.Reader] = None
 ) extends Engine.Workflows:
   def pipelines: Set[RunJobs.Pipeline] = programs.map(_.pipeline).toSet
@@ -53,7 +54,7 @@ final class RunPrograms[C^, P^](
       result <- program.run(
         record,
         steps,
-        RunModels(record, steps, starter, contributed, authorizer, tokens, models, spending, whole)
+        RunModels(record, steps, starter, contributed, authorizer, tokens, models, spending, whole, selection)
       )(using record.row.creator)
     yield result
 
