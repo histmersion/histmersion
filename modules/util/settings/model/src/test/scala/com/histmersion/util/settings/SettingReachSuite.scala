@@ -40,6 +40,18 @@ final class SettingReachSuite extends FunSuite:
       Setting.Key("histmersion.serverless.host")
     ).foreach(key => assertEquals(key -> reach(key), key -> Setting.Reach.Ordinary))
 
+  test("a value that holds a URL with a password is shown with the password masked, nothing else changed"):
+    assertEquals(
+      Setting.Value("jdbc:postgresql://histmersion:s3cr$t@localhost:5432/histmersion").redacted,
+      Setting.Value("jdbc:postgresql://histmersion:***@localhost:5432/histmersion")
+    )
+    assertEquals(
+      Setting.Value("[\"https://a:b@one.example/x\", \"https://two.example/y\"]").redacted,
+      Setting.Value("[\"https://a:***@one.example/x\", \"https://two.example/y\"]")
+    )
+    assertEquals(Setting.Value("https://user@one.example/").redacted, Setting.Value("https://user@one.example/"))
+    assertEquals(Setting.Value("plain text: a@b").redacted, Setting.Value("plain text: a@b"))
+
   test("a write is administrative when any of its edits is, and its ordinary view names each such key"):
     val write = Write(
       NonEmptyVector.of(
