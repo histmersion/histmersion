@@ -2,7 +2,10 @@
   "mcpServers": {
     "histmersion": {
       "type": "http",
-      "url": "http://localhost:8000/mcp"
+      "url": "http://localhost:8000/mcp",
+      "headers": {
+        "Authorization": "Bearer ${HISTMERSION_TOKEN}"
+      }
     }
   }
 }
