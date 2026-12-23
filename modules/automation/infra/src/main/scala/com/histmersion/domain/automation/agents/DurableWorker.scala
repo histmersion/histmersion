@@ -29,7 +29,6 @@ final class DurableWorker(
 
   def tick(): Unit = serial {
     held.get().foreach { lease =>
-      val refused = SharedState(initial = false)
       val stalled = active.get().filter { (record, control, _) =>
         if control.interrupting then
           tokens.revoked(record.row.id)
@@ -38,28 +37,24 @@ final class DurableWorker(
           engine.watch(lease, record.row.id, control) match
             case Left(problems) =>
               reporter.report(problems)
-              refused.set(value = true)
               false
             case Right(None)    => false
             case Right(Some(_)) =>
               tokens.revoked(record.row.id)
               true
       }
-      if refused.get() then stop(stoppingGrace.current).left.foreach(reporter.report)
-      else
-        val stopped = Scope.supervised {
-          stalled
-            .map((_, _, work) => Scope.fork(work.stop(Lease.Keeper.Grace.duration(stoppingGrace.current))))
-            .map(_.join())
-        }
-        if stopped.contains(OwnedWork.Stopped.Overran) then
-          held.set(None)
-          reporter.report(NonEmptyVector.one(DurableWorker.Refused.StopOverran))
+      val stopped = Scope.supervised {
+        stalled
+          .map((_, _, work) => Scope.fork(work.stop(Lease.Keeper.Grace.duration(stoppingGrace.current))))
+          .map(_.join())
+      }
+      if stopped.contains(OwnedWork.Stopped.Overran) then
+        held.set(None)
+        reporter.report(NonEmptyVector.one(DurableWorker.Refused.StopOverran))
       if held.get().isDefined then
-        engine.resumeDue(lease).left.foreach { problems =>
-          reporter.report(problems)
-          held.set(None)
-        }
+        engine.resumed(lease) match
+          case Left(problems) => reporter.report(problems)
+          case Right(found)   => found.refused.foreach(reporter.report)
     }
     val remaining = active.get().filter { (_, _, running) =>
       running.answer match
@@ -115,11 +110,15 @@ final class DurableWorker(
     else Left(NonEmptyVector.one(DurableWorker.Refused.StopOverran))
   }
 
-  def reconcile(lease: Lease): Either[Problems, Unit] = engine.reconcile(lease)
+  def reconcile(lease: Lease): Either[Problems, Unit] =
+    engine.reconciled(lease).map(_.foreach(reporter.report))
 
   def resume(lease: Lease): Either[Problems, Unit] =
     held.set(Some(lease))
     Right(())
+
+  def holding: Lease.Keeper.Holding =
+    if held.get().isDefined then Lease.Keeper.Holding.Held else Lease.Keeper.Holding.Idle
 
 object DurableWorker:
   trait Reporter extends SharedCapability:

@@ -39,6 +39,15 @@ object Lease:
     private val currentOwner = SharedState(owner)
 
     def poll(): Either[Problems, Change] = serial {
+      val polled = claimed()
+      if polled.isLeft && stopping.get() then
+        current.get().map(leases.release).collect { case Left(problems) => problems } match
+          case Some(failed) => polled.left.map(_.concat(failed))
+          case None         => polled
+      else polled
+    }
+
+    private def claimed(): Either[Problems, Change] =
       val stopped = if stopping.get() then stop() else Right(())
       stopped.flatMap { _ =>
         leases.claim(Name.agents, currentOwner.get(), ttl.current) match
@@ -49,11 +58,13 @@ object Lease:
           case Right(Standing.Taken(lease))   => adopt(lease).map(_ => Change.Gained)
           case Right(Standing.Renewed(lease)) =>
             if current.get().exists(previous => previous.owner == lease.owner && previous.fence == lease.fence) then
-              current.set(Some(lease))
-              Right(Change.Kept)
+              owned.holding match
+                case Keeper.Holding.Held =>
+                  current.set(Some(lease))
+                  Right(Change.Kept)
+                case Keeper.Holding.Idle => adopt(lease).map(_ => Change.Recovered)
             else adopt(lease).map(_ => Change.Gained)
       }
-    }
 
     def restored(): Either[Problems, Lease] = restored(currentOwner.get())
 
@@ -97,10 +108,14 @@ object Lease:
       def of(duration: Duration): Grace = carry(duration)
       private[agents] def duration(grace: Grace): Duration = unwrap(grace)
 
+    enum Holding derives CanEqual:
+      case Held, Idle
+
     trait Owned extends SharedCapability:
       def stop(grace: Grace): Either[Problems, Unit]
       def reconcile(lease: Lease): Either[Problems, Unit]
       def resume(lease: Lease): Either[Problems, Unit]
+      def holding: Holding
 
   type Name = Name.T
   object Name extends Newtype[String, Pure]:
@@ -154,7 +169,7 @@ object Lease:
     case Elsewhere(holder: Lease)
 
   enum Change derives CanEqual:
-    case Kept, Gained, Lost, Waiting
+    case Kept, Gained, Recovered, Lost, Waiting
 
   object Change:
     def of(before: Option[Lease], standing: Standing): Change = standing match
