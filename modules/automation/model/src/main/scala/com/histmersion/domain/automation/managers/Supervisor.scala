@@ -2,8 +2,8 @@ package com.histmersion
 package domain.automation.managers
 
 import domain.automation.agents.{AgentRole, Lease, LeaseService, RunOptions, RunService, RunState}
-import domain.automation.models.Chain
 import domain.automation.autopilot.Housekeeper
+import domain.automation.models.Chain
 import domain.automation.scheduler.SchedulerService
 import domain.automation.subjects.{Approval, Goal}
 import domain.automation.workflows.ManagerKindDefinition
