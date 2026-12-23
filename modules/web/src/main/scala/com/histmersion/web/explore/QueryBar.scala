@@ -54,10 +54,17 @@ final class QueryBar(held: Entitlements, transport: Fetcher, config: UiConfig, d
   private def chipInput(allowed: Allowed[Permission.LibraryRead]): HtmlElement =
     given Allowed[Permission.LibraryRead] = allowed
     val suggestions = Request.of(SearchOperations, SearchOperations.Labels, transport)
+    val remembered: Var[Suggestions] = Var(Suggestions.none)
+    val pending: Var[Option[(Suggestions.Scope, Facet.Prefix)]] = Var(None)
+    def scoped(chosen: Filter.Chip.Field, current: Filter): Suggestions.Scope =
+      Suggestions.Scope(chosen, current.asking.asked(limit = None, offset = None))
     val shown: Signal[Vector[Facet]] =
-      suggestions.state.combineWith(typed.signal).map { (loaded, text) =>
-        if text.trim.isEmpty then Vector.empty
-        else loaded.shown.fold(Vector.empty[Facet])(_.firstOf(Rows.configured(config.facetSuggestions)))
+      typed.signal.combineWith(field.signal, filter, remembered.signal).map { (text, chosen, current, known) =>
+        Filter
+          .present[Facet.Prefix](text)
+          .fold(Vector.empty[Facet])(prefix =>
+            known.offered(scoped(chosen, current), prefix).firstOf(Rows.configured(config.facetSuggestions))
+          )
       }
     div(
       Classes.of(Class.ChipsHost),
@@ -75,20 +82,28 @@ final class QueryBar(held: Entitlements, transport: Fetcher, config: UiConfig, d
         Classes.of(Class.Field),
         placeholder := "Add a filter",
         aria.label := "Add a filter",
+        role := "combobox",
         aria.autoComplete := "list",
+        aria.controls := QueryBar.listId,
+        aria.expanded <-- shown.map(_.nonEmpty),
+        aria.activeDescendant <-- highlighted.signal.map(_.fold("")(QueryBar.optionId)),
         controlled(value <-- typed.signal, onInput.mapToValue --> typed.writer),
         typed.signal.changes
           .settled(Delay.configured(config.debounce.suggestMs))
           .withCurrentValueOf(field.signal, filter) --> { (text, chosen, current) =>
           highlighted.set(None)
-          if text.trim.nonEmpty then
-            suggestions.run(
-              Facet.Asked(
-                field = chosen.facet,
-                prefix = Filter.present[Facet.Prefix](text),
-                filter = current.asked(limit = None, offset = None)
-              )
-            )
+          Filter.present[Facet.Prefix](text).foreach { prefix =>
+            val scope = scoped(chosen, current)
+            remembered.update(_.within(scope))
+            if !remembered.now().known(scope, prefix) then
+              pending.set(Some((scope, prefix)))
+              suggestions.run(Facet.Asked(field = chosen.facet, prefix = Some(prefix), filter = scope.filter))
+          }
+        },
+        suggestions.state --> {
+          case Loaded.Ready(facets) =>
+            pending.now().foreach((scope, prefix) => remembered.update(_.answered(scope, prefix, facets)))
+          case Loaded.Idle | Loaded.Loading(_) | Loaded.Failed(_) | Loaded.Garbled | Loaded.Unreachable(_) => ()
         },
         shown --> offered.writer,
         onKeyDown --> (event => key(event, offered.now(), field.now()))
@@ -96,9 +111,10 @@ final class QueryBar(held: Entitlements, transport: Fetcher, config: UiConfig, d
       ul(
         Classes.of(Class.Suggest),
         role := "listbox",
+        idAttr := QueryBar.listId,
         Classes.when(shown.map(_.isEmpty), Class.IsHidden),
         children <-- shown.combineWith(highlighted.signal).map { (listed, active) =>
-          listed.zipWithIndex.map((facet, index) => suggestion(facet, active.contains(index)))
+          listed.zipWithIndex.map((facet, index) => suggestion(facet, index, active.contains(index)))
         }
       )
     )
@@ -119,11 +135,12 @@ final class QueryBar(held: Entitlements, transport: Fetcher, config: UiConfig, d
       highlighted.set(None)
     case _ => ()
 
-  private def suggestion(facet: Facet, active: Boolean): HtmlElement =
+  private def suggestion(facet: Facet, index: Int, active: Boolean): HtmlElement =
     li(
       Classes.of(Class.SuggestItem),
       Classes.when(Val(active), Class.IsCurrent),
       role := "option",
+      idAttr := QueryBar.optionId(index),
       aria.selected := active,
       span(Sidebar.written(facet.value)),
       span(Classes.of(Class.Muted), Sidebar.written(facet.count)),
@@ -205,6 +222,10 @@ final class QueryBar(held: Entitlements, transport: Fetcher, config: UiConfig, d
     )
 
 object QueryBar:
+  def listId: String = "filter-suggestions"
+
+  def optionId(index: Int): String = s"$listId-$index"
+
   enum Step derives CanEqual:
     case Forward
     case Back
