@@ -86,15 +86,13 @@ HISTMERSION_CONFIG="$data/fetchers.conf" "$b/bin/histmersion-server" --self-chec
   || fail "--self-check with arxiv switched off failed: $(cat "$data/fetchers.out")"
 grep -qF "arxiv 0.1.0 — disabled" "$data/fetchers.out" || fail "--self-check: arxiv is not reported disabled"
 grep -qF "ai-codex 0.1.0 — disabled" "$data/fetchers.out" || fail "--self-check: ai-codex is not reported disabled"
-printf 'histmersion.plugins {\n  oa-index.enabled = false\n  oa-core { enabled = true, api-key = "env:SMOKE_CORE_KEY" }\n}\n' > "$data/legacy.conf"
-HISTMERSION_CONFIG="$data/legacy.conf" SMOKE_CORE_KEY=smoke-core-secret "$b/bin/histmersion-server" --self-check > "$data/legacy.out" 2>&1 \
-  || fail "--self-check with the former oa-index switched off failed: $(cat "$data/legacy.out")"
-sed -n '/oa-/p' "$data/legacy.out" | sed 's/^/  /'
-for line in "oa-unpaywall 0.1.0 — disabled" "oa-openalex 0.1.0 — disabled" "oa-landing 0.1.0 — disabled" \
-    "oa-core 0.1.0 — registered (source-fetcher:core)" "api-key = env:SMOKE_CORE_KEY" "histmersion.plugins.oa-index is deprecated"; do
-  grep -qF "$line" "$data/legacy.out" || fail "--self-check (oa-index): not reported: $line"
+printf 'histmersion.plugins.oa-core { enabled = true, api-key = "env:SMOKE_CORE_KEY" }\n' > "$data/core.conf"
+HISTMERSION_CONFIG="$data/core.conf" SMOKE_CORE_KEY=smoke-core-secret "$b/bin/histmersion-server" --self-check > "$data/core.out" 2>&1 \
+  || fail "--self-check with oa-core's key set failed: $(cat "$data/core.out")"
+for line in "oa-core 0.1.0 — registered (source-fetcher:core)" "api-key = env:SMOKE_CORE_KEY"; do
+  grep -qF "$line" "$data/core.out" || fail "--self-check (oa-core): not reported: $line"
 done
-if grep -q smoke-core-secret "$data/legacy.out"; then fail "--self-check printed oa-core's key"; fi
+if grep -q smoke-core-secret "$data/core.out"; then fail "--self-check printed oa-core's key"; fi
 rc="$(selfcheck wrong-password)"
 [ "$rc" = 2 ] || fail "--self-check with a locked vault exited $rc, not 2: $(cat "$data/self-check.out")"
 grep -q "the database is locked" "$data/self-check.out" || fail "--self-check does not say the vault is locked"

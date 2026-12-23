@@ -4,7 +4,7 @@ package config.plugins
 import plugin.api.{Credential, Files, Plugin, Processes, Registry, SecretVault, Settings}
 import util.http.Url
 import util.nonempty.NonEmptyVector
-import util.plugins.{Grants, PluginSet}
+import util.plugins.{Grants, Lineup, PluginSet}
 import util.runtime.Plan
 
 import munit.FunSuite
@@ -175,6 +175,27 @@ final class PluginsConfigSuite extends FunSuite:
     )
     assert(holds(asked.get(Credential.Setting("plain-key")), SecretVault.Revealed("zq-literal")))
     assert(holds(asked.get(Credential.Setting("api-key")), SecretVault.Revealed("zq-secret")))
+
+  test("the former oa-index is a plugin like any unknown one: it sets nothing for oa-core and the order notes it"):
+    val formerIndex = Plugin.Info.Id("oa-index")
+    val core = Plugin.Info(Plugin.Info.Id("oa-core"), Plugin.Info.Version("0.1.0"), Plugin.Spi.current)
+    val config = configured(
+      """histmersion.plugins {
+        |  order = [oa-index]
+        |  oa-index { enabled = true, api-key = "env:ZQ_CORE_KEY" }
+        |}""".stripMargin,
+      Map("ZQ_CORE_KEY" -> "zq-core-secret")
+    )
+    val read = config.block(core, loader).fold(problems => fail(problems.toString), identity)
+    assertEquals(read.enabled, Right(false))
+    assertEquals(read.credential(Settings.Key("api-key")), Right(None))
+    assertEquals(read.unknown, Vector.empty)
+    val order = config.order.fold(problems => fail(problems.toString), identity)
+    assertEquals(order, Vector(formerIndex))
+    assertEquals(
+      Lineup.of(Vector(core), order, Plugin.Spi.current),
+      Lineup(Vector(core), Vector(PluginSet.Problem.NotInstalled(formerIndex)))
+    )
 
   test("the grants are the jar's manifest, never the user's settings; a manifest of another shape is a problem"):
     assertEquals(
