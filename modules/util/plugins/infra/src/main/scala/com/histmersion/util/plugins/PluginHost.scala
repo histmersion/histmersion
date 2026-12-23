@@ -235,7 +235,7 @@ object PluginHost:
     case PluginSet.Problem.Reserved(plugin)       => Some(plugin)
     case PluginSet.Problem.Unloadable(_) | PluginSet.Problem.NotInstalled(_) | PluginSet.Problem.UnknownSetting(_, _) |
         PluginSet.Problem.Unreadable(_, _) | PluginSet.Problem.NoReference(_, _) | PluginSet.Problem.Unset(_, _, _) |
-        PluginSet.Problem.NoVault(_, _, _) | PluginSet.Problem.UnreadableOrder |
+        PluginSet.Problem.Unpassable(_, _, _) | PluginSet.Problem.NoVault(_, _, _) | PluginSet.Problem.UnreadableOrder |
         PluginSet.Problem.UnreadableDefaults(_) | PluginSet.Problem.UnreadableGrants(_) =>
       None
 

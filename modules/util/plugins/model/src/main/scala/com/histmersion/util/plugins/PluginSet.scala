@@ -93,6 +93,7 @@ object PluginSet:
     case Unreadable(plugin: Plugin.Info.Id, key: Settings.Key)
     case NoReference(plugin: Plugin.Info.Id, key: Settings.Key)
     case Unset(plugin: Plugin.Info.Id, key: Settings.Key, variable: Variable)
+    case Unpassable(plugin: Plugin.Info.Id, key: Settings.Key, variable: Variable)
     case NoVault(plugin: Plugin.Info.Id, key: Settings.Key, vault: Registry.Id)
     case UnreadableOrder
     case UnreadableDefaults(plugin: Plugin.Info.Id)
@@ -102,4 +103,4 @@ object PluginSet:
       case Unloadable(_) | Duplicate(_) | OtherSpi(_, _, _) | Misnamed(_) | Reserved(_)  => Outcome.Fault
       case UnreadableDefaults(_) | UnreadableGrants(_)                                   => Outcome.Fault
       case NotInstalled(_) | UnknownSetting(_, _) | Unreadable(_, _) | NoReference(_, _) => Outcome.Usage
-      case Unset(_, _, _) | NoVault(_, _, _) | UnreadableOrder                           => Outcome.Usage
+      case Unset(_, _, _) | Unpassable(_, _, _) | NoVault(_, _, _) | UnreadableOrder     => Outcome.Usage

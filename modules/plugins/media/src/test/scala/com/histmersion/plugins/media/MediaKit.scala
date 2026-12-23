@@ -34,7 +34,7 @@ final class MediaKit(loader: ClassLoader):
       PluginHarness.Block.lift.carried(Settings.Text.of(block)),
       mode,
       PluginHarness.Site(
-        Map("MEDIA_FIXTURE_KEY" -> "fixture-media-key"),
+        Map("HISTMERSION_PLUGIN_SECRET_MEDIA_FIXTURE_KEY" -> "fixture-media-key"),
         Clock.fixed(Instant.parse("2026-12-14T06:00:00Z"), ZoneOffset.UTC),
         Duration.ofSeconds(30),
         loader,

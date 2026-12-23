@@ -43,7 +43,13 @@ final class BuiltinMediaFixture(world: MediaStoreContract.Fixture) extends Share
   private val agent = HttpConfig.settings(layers.resolved).fold(problems => fail(problems.toString), _.agent.shown)
   private val configuration =
     val configured =
-      PluginsConfig.of(layers.resolved, Map("ZQMT_SI_KEY" -> "si-fixture-key", "ZQMT_EU_KEY" -> "eu-fixture-key"))
+      PluginsConfig.of(
+        layers.resolved,
+        Map(
+          "HISTMERSION_PLUGIN_SECRET_ZQMT_SI" -> "si-fixture-key",
+          "HISTMERSION_PLUGIN_SECRET_ZQMT_EU" -> "eu-fixture-key"
+        )
+      )
     new PluginSet.Configuration:
       def order: Either[Problems, Vector[Plugin.Info.Id]] = configured.order
       def block(plugin: Plugin.Info, loader: ClassLoader): Either[Problems, PluginSet.Block] =
@@ -198,6 +204,6 @@ object BuiltinMediaFixture:
       smithsonian.request-interval-ms = 0
       europeana.request-interval-ms = 0
     }
-    histmersion.plugins.media-smithsonian { enabled = true, api-key = "env:ZQMT_SI_KEY" }
-    histmersion.plugins.media-europeana { enabled = true, api-key = "env:ZQMT_EU_KEY" }
+    histmersion.plugins.media-smithsonian { enabled = true, api-key = "env:HISTMERSION_PLUGIN_SECRET_ZQMT_SI" }
+    histmersion.plugins.media-europeana { enabled = true, api-key = "env:HISTMERSION_PLUGIN_SECRET_ZQMT_EU" }
     """

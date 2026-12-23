@@ -150,11 +150,11 @@ final class PluginsConfigSuite extends FunSuite:
   test("the credentials a plugin asks for are references: the environment, a literal, or a vault"):
     val read = block(
       """histmersion.plugins.zq-probe {
-        |  api-key = "env:ZQ_PROBE_KEY"
+        |  api-key = "env:HISTMERSION_PLUGIN_SECRET_ZQ_PROBE_KEY"
         |  plain-key = "value:zq-literal"
         |  vault-key = "zq-vault:entry/one"
         |}""".stripMargin,
-      Map("ZQ_PROBE_KEY" -> "zq-secret")
+      Map("HISTMERSION_PLUGIN_SECRET_ZQ_PROBE_KEY" -> "zq-secret")
     )
     assertEquals(read.asked.map(_.isEmpty), Right(true))
     assertEquals(
@@ -216,9 +216,45 @@ final class PluginsConfigSuite extends FunSuite:
     val unlisted = Plugin.Info(Plugin.Info.Id("zq-unlisted"), Plugin.Info.Version("1.0.0"), Plugin.Spi.current)
     assertEquals(configured("").grants(unlisted, loader), Right(Grants.none))
 
+  test("an env: reference names only a plugin secret variable or one the host lists, never the server's own"):
+    val environment = Map(
+      "HISTMERSION_DB_PASS" -> "db-secret",
+      "ZQ_LISTED" -> "listed-secret",
+      "HISTMERSION_PLUGIN_SECRET_" -> "bare-prefix"
+    )
+    val read = block(
+      """histmersion.plugin-host.secret-variables = ["ZQ_LISTED"]
+        |histmersion.plugins.zq-probe {
+        |  api-key = "env:HISTMERSION_DB_PASS"
+        |  plain-key = "env:ZQ_LISTED"
+        |  vault-key = "env:HISTMERSION_PLUGIN_SECRET_"
+        |}""".stripMargin,
+      environment
+    )
+    val _ = read.credential(Settings.Key("api-key"))
+    val _ = read.credential(Settings.Key("plain-key"))
+    val _ = read.credential(Settings.Key("vault-key"))
+    assertEquals(
+      read.asked.left.map(_.toVector),
+      Left(
+        Vector(
+          PluginSet.Problem.Unpassable(
+            Plugin.Info.Id("zq-probe"),
+            Settings.Key("api-key"),
+            PluginSet.Variable("HISTMERSION_DB_PASS")
+          ),
+          PluginSet.Problem.Unpassable(
+            Plugin.Info.Id("zq-probe"),
+            Settings.Key("vault-key"),
+            PluginSet.Variable("HISTMERSION_PLUGIN_SECRET_")
+          )
+        )
+      )
+    )
+
   test("an unset variable and a value that is no reference are problems naming the key"):
     val read = block(
-      """histmersion.plugins.zq-probe { api-key = "env:ZQ_UNSET", plain-key = "just-a-key" }"""
+      """histmersion.plugins.zq-probe { api-key = "env:HISTMERSION_PLUGIN_SECRET_ZQ_UNSET", plain-key = "just-a-key" }"""
     )
     val _ = read.credential(Settings.Key("api-key"))
     val _ = read.credential(Settings.Key("plain-key"))
@@ -226,7 +262,11 @@ final class PluginsConfigSuite extends FunSuite:
       read.asked.left.map(_.toVector),
       Left(
         Vector(
-          PluginSet.Problem.Unset(Plugin.Info.Id("zq-probe"), Settings.Key("api-key"), PluginSet.Variable("ZQ_UNSET")),
+          PluginSet.Problem.Unset(
+            Plugin.Info.Id("zq-probe"),
+            Settings.Key("api-key"),
+            PluginSet.Variable("HISTMERSION_PLUGIN_SECRET_ZQ_UNSET")
+          ),
           PluginSet.Problem.NoReference(Plugin.Info.Id("zq-probe"), Settings.Key("plain-key"))
         )
       )

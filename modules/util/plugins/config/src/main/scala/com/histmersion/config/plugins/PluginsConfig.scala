@@ -17,6 +17,11 @@ import java.util.HashMap
 import scala.jdk.CollectionConverters.*
 
 final class PluginsConfig private (root: Config, environment: Map[String, String]) extends PluginSet.Configuration:
+  private def passed: Set[String] =
+    val path = ConfigUtil.joinPath("histmersion", "plugin-host", "secret-variables")
+    if !root.hasPath(path) then Set.empty
+    else ConfigReader[Vector[String]].from(root.getValue(path)).fold(_ => Set.empty, _.toSet)
+
   def order: Either[Problems, Vector[Plugin.Info.Id]] =
     val path = ConfigUtil.joinPath("histmersion", "plugins", "order")
     if !root.hasPath(path) then Right(Vector.empty)
@@ -39,7 +44,8 @@ final class PluginsConfig private (root: Config, environment: Map[String, String
           plugin.id,
           user.withFallback(host).withFallback(defaults),
           PluginsConfig.unknown(user = user, defaults = defaults),
-          environment
+          environment,
+          passed
         )
       )
     catch case _: ConfigException => Left(unreadable)
