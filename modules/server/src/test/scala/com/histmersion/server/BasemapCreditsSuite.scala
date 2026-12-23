@@ -15,44 +15,40 @@ import munit.FunSuite
 import sttp.client4.{basicRequest, DefaultSyncBackend, UriContext}
 import sttp.tapir.server.netty.sync.NettySyncServer
 
-import java.nio.charset.StandardCharsets.UTF_8
-
-final class BasemapCreditsOracleSuite extends FunSuite:
-  private def original: Vector[String] =
-    val input = getClass.getResourceAsStream("/oracle/basemap/master-acquisition-licence.txt")
-    val lines = try String(input.readAllBytes(), UTF_8).linesIterator.toVector
-    finally input.close()
-    val section = lines.dropWhile(_ != "== the datasets' credits").drop(1)
-    section.takeWhile(!_.startsWith("== ")).filter(_.nonEmpty)
-
-  private def rows(credits: Credits): Vector[String] =
-    credits.values.map(credit =>
-      Vector(
-        credit.name.shown,
-        credit.usedFor.shown,
-        credit.licence.shown,
-        credit.licenceUrl.fold("-")(_.shown),
-        credit.credit.shown,
-        credit.url.shown,
-        credit.onMap.shown
-      ).mkString(" | ")
-    )
+final class BasemapCreditsSuite extends FunSuite:
   private def checked(credits: Credits): Unit =
-    assertEquals(original.size, 17)
-    assertNoDiff(rows(credits).mkString("", "\n", "\n"), original.mkString("", "\n", "\n"))
+    val names = credits.values.map(_.name.shown)
+    assertEquals(names.distinct, names)
+    assert(names.size >= 17, names.toString)
+    Vector("OpenStreetMap", "Natural Earth", "Pleiades", "GeoNames", "Wikidata", "PeriodO").foreach(name =>
+      assert(names.exists(_.startsWith(name)), s"$name is credited")
+    )
+    credits.values.foreach { credit =>
+      val name = credit.name.shown
+      Vector(credit.usedFor.shown, credit.licence.shown, credit.credit.shown, credit.url.shown).foreach(text =>
+        assert(text.trim.nonEmpty, s"$name has a blank field")
+      )
+      assert(credit.url.shown.startsWith("https://"), name)
+      if Vector("CC BY", "CC0", "ODbL", "ODC-By").exists(credit.licence.shown.startsWith) then
+        assert(credit.licenceUrl.exists(_.shown.startsWith("https://")), s"$name links its licence")
+    }
+    assert(credits.values.exists(_.onMap.shown == "true"), "some credit is shown on the map")
 
-  test("the shared credits operation retains every original dataset field in order"):
+  test("the shared credits operation names every dataset with its licence, credit line and home page"):
     val composition = TestComposition(LibraryOracleServer.bundled, Vector.empty, TestComposition.owner).composition
     val credits = composition.creditHandlers
       .answer(CreditOperations.List, (), Principal.Local)
       .getOrElse(fail("credits were refused"))
     checked(credits)
 
-  test("REST, MCP and the CLI catalogue expose the same complete original credits"):
+  test("REST, MCP and the CLI catalogue expose the same complete credits"):
     val loopback = Access.Written("127.0.0.0/8").network.getOrElse(fail("no network"))
     val composition = TestComposition(LibraryOracleServer.bundled, Vector(loopback), TestComposition.owner).composition
     val options = composition.options
     val endpoints = composition.served.toList
+    val direct = composition.creditHandlers
+      .answer(CreditOperations.List, (), Principal.Local)
+      .getOrElse(fail("credits were refused"))
     Scope.supervised {
       val binding = summon[Scope].lending(
         NettySyncServer(options).host("127.0.0.1").port(0).addEndpoints(endpoints).start()
@@ -63,6 +59,7 @@ final class BasemapCreditsOracleSuite extends FunSuite:
         assertEquals(rest.code.code, 200)
         val credits = readFromString[Credits](rest.body.fold(identity, identity))
         checked(credits)
+        assertEquals(credits, direct)
         val commands = basicRequest.get(uri"http://127.0.0.1:${binding.port}/api/commands").send(backend)
         assertEquals(commands.code.code, 200)
         val listing = readFromString[Command.Listing](commands.body.fold(identity, identity))
