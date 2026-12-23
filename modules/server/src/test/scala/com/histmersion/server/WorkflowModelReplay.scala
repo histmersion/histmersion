@@ -1,6 +1,7 @@
 package com.histmersion
 package server
 
+import config.automation.StepConfig
 import domain.automation.agents.{
   AgentDefinition,
   AgentRole,
@@ -52,6 +53,7 @@ import util.runtime.Live
 
 import io.github.iltotore.iron.constraint.any.Pure
 import munit.Assertions
+import org.ekrich.config.ConfigFactory
 
 import java.time.Duration
 import java.util.Random
@@ -139,6 +141,11 @@ final class WorkflowModelReplay(
       RunBudgetClients(clients, admissions, spending, world.clock, world.storage.journal),
       spending,
       RunWhole(Live.fixed(TestComposition.agentGeneration)),
+      limits = Live.fixed(
+        StepConfig
+          .limits(ConfigFactory.parseString(LibraryOracleServer.bundled).resolve())
+          .fold(error => fail(error.getMessage), identity)
+      ),
       selection = selection,
       options = Some(RunOptionsParser)
     )

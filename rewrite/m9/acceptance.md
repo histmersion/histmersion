@@ -3932,5 +3932,32 @@ whitespace, retained interior blank lines, slicing after trimming and an all-whi
 This step groups Body, BodySuite and enrich.Services. Library model and surface compile; BodySuite passes
 11 uncached cases with none ignored. All three Scala files pass ImportConventions, and the strict documentation
 build, full format check and failure canary pass. An initial workflow selector invocation ignored both suites
-and establishes no workflow result. The subsequent original replay remains separate and pending; no full
-frozen-block credit, reference edit, enforcement change or native build is claimed.
+and establishes no workflow result. The subsequent in-memory replay passes 31 cases; the separate original
+case still fails on its retry prompt, structured validation details and two added warning fields. Its head
+prompt and assistant trace now match. No full frozen-block credit, reference edit, enforcement change or
+native build is claimed.
+
+### 16.43 Return bounded rejected answers with validation corrections
+
+RunModels retains the rejected decoded answer, or the undecoded assistant text, between judged attempts of
+one execution. The retry fences that answer, escapes a closing fence inside it and asks for only the listed
+corrections without repeating lookups. A resumed execution begins without an earlier answer; model-limit
+handoffs preserve the current retry context. Oversized answers are omitted whole rather than truncated.
+The live step settings bound previous-answer characters and listed points, with the original defaults of
+60000 and 20 and environment overrides. Generation-pinned execution retains the corresponding step settings.
+
+The AST helper StepPreviousAnswer and its positional/named/unrelated/idempotence fixtures are committed
+separately. Its result updates existing test step limits. This behavior step groups ModelStep, RunSteps,
+RunModels, RunPrograms, StepConfig, Composition, Serving, RunFeedbackSuite, StepConfigSuite, RunModelsSuite,
+the provider controller fixture, the two library configuration fixtures and the acquisition/enrichment/goal/
+runtime model replay fixtures. Six pure feedback cases cover the first attempt, listed points, fencing,
+size boundaries and changed or negative bounds. The model bracket checks both undecoded and decoded rejected
+answers in actual later requests. All 233 automation-model cases in 35 suites pass, as do the step configuration
+case, two RunModelsSuite cases and five library configuration cases. Both StepSuite twins pass 66 cases each,
+RunErrorsSuite one and architecture 26 in 13 suites. These runs are uncached with none ignored. The clean server
+compile and complete test compilation pass after the known incremental EndpointSecurityInputsOps cycle;
+a fixture's HOCON-text/config mismatch was corrected before the successful run. All 18 Scala files pass
+ImportConventions. The generated configuration reference adds only the two settings rows; the strict
+documentation build, full format check and failure canary pass. The separate first original enrichment
+comparison remains under development; no full frozen block, frozen reference replacement, enforcement change
+or native build is claimed.

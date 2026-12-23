@@ -31,7 +31,8 @@ final class EnrichmentConfigSuite extends FunSuite:
     ToolLoop.Iteration(4),
     ToolLoop.MaxTokens(3000),
     ModelStep.Retries(2),
-    ModelStep.Chars(10000)
+    ModelStep.Chars(10000),
+    retry = ModelStep.Retry(ModelStep.Chars(60000), ModelStep.Points(20))
   )
   private val limit = Duration.ofSeconds(60)
 

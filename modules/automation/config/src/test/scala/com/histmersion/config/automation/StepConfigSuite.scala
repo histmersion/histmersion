@@ -11,13 +11,19 @@ final class StepConfigSuite extends FunSuite:
     val limits = StepConfig
       .limits(
         ConfigFactory.parseString(
-          "histmersion.agents.step { max-iterations = 6, max-tokens = 4096, max-retries = 2, probe-answer-chars = 2000 }"
+          "histmersion.agents.step { max-iterations = 6, max-tokens = 4096, max-retries = 2, probe-answer-chars = 2000, previous-answer-chars = 60000, retry-points = 20 }"
         )
       )
       .fold(error => fail(error.getMessage), identity)
     assertEquals(
       limits,
-      ModelStep.Limits(ToolLoop.Iteration(6), ToolLoop.MaxTokens(4096), ModelStep.Retries(2), ModelStep.Chars(2000))
+      ModelStep.Limits(
+        ToolLoop.Iteration(6),
+        ToolLoop.MaxTokens(4096),
+        ModelStep.Retries(2),
+        ModelStep.Chars(2000),
+        retry = ModelStep.Retry(ModelStep.Chars(60000), ModelStep.Points(20))
+      )
     )
     assertEquals(
       (limits.probe.maxIterations, limits.probe.maxTokens),

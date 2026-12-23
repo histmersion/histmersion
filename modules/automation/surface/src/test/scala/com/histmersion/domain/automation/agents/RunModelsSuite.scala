@@ -182,6 +182,7 @@ final class RunModelsSuite extends FunSuite:
         clients,
         spending,
         whole,
+        limits = Live.fixed(RunModelsSuite.limits),
         selection = selection
       )
     val question = ToolLoop.Step(
@@ -231,6 +232,10 @@ final class RunModelsSuite extends FunSuite:
     )
     val retry = asked.get()(1).messages.collect { case Message.User(text) => text }
     assert(retry.exists(_.shown.contains("rejected by validation")))
+    assert(retry.exists(_.shown.contains("<previous-answer>\nbad\n</previous-answer>")))
+    val amended = asked.get()(2).messages.collect { case Message.User(text) => text }
+    assert(amended.exists(_.shown.contains("<previous-answer>\n7\n</previous-answer>")))
+    assert(amended.exists(_.shown.contains("Do not repeat your lookups")))
     assert(asked.get()(2).messages.exists {
       case Message.User(text) => text.shown.contains("the decoded answer needs a correction")
       case Message.Assistant(_, _) | Message.ToolResult(_, _, _) => false
@@ -267,6 +272,7 @@ final class RunModelsSuite extends FunSuite:
       selected,
       spending,
       whole,
+      limits = Live.fixed(RunModelsSuite.limits),
       selection = RunSelection.single
     )
     val errors = new RunErrors:
@@ -435,6 +441,7 @@ final class RunModelsSuite extends FunSuite:
           clients,
           budgetSettings,
           whole,
+          limits = Live.fixed(RunModelsSuite.limits),
           selection = RunSelection.single
         )
         val question = ToolLoop.Step(
@@ -505,5 +512,12 @@ final class RunModelsSuite extends FunSuite:
       }
 
 object RunModelsSuite:
+  private def limits: ModelStep.Limits = ModelStep.Limits(
+    ToolLoop.Iteration(3),
+    ToolLoop.MaxTokens(512),
+    ModelStep.Retries(2),
+    ModelStep.Chars(2000),
+    ModelStep.Retry(ModelStep.Chars(60000), ModelStep.Points(20))
+  )
   private object Encoded extends Newtype[String, Pure]:
     def entries(text: String): RunJobs.Entries = RunJobs.Entries.lift.carried(carry(text))

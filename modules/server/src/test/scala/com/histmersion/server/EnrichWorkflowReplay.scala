@@ -186,7 +186,13 @@ object EnrichWorkflowReplay extends Assertions:
         EnrichmentCheck.MaximumYear(3000000L),
         EnrichmentCheck
           .Guards(EnrichmentCheck.Share(1.0), EnrichmentCheck.Gap(500L), Vector(EnrichmentCheck.Text("this date"))),
-        ModelStep.Limits(ToolLoop.Iteration(4), ToolLoop.MaxTokens(1024), ModelStep.Retries(1), ModelStep.Chars(60000)),
+        ModelStep.Limits(
+          ToolLoop.Iteration(4),
+          ToolLoop.MaxTokens(1024),
+          ModelStep.Retries(1),
+          ModelStep.Chars(60000),
+          retry = ModelStep.Retry(ModelStep.Chars(60000), ModelStep.Points(20))
+        ),
         Duration.ofSeconds(30),
         EnrichSource.Network.Enabled
       )

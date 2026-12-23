@@ -11,7 +11,9 @@ final case class StepConfig(
     maxIterations: ToolLoop.Iteration,
     maxTokens: ToolLoop.MaxTokens,
     maxRetries: ModelStep.Retries,
-    probeAnswerChars: ModelStep.Chars
+    probeAnswerChars: ModelStep.Chars,
+    previousAnswerChars: ModelStep.Chars,
+    retryPoints: ModelStep.Points
 ) derives ConfigReader
 
 object StepConfig:
@@ -24,5 +26,11 @@ object StepConfig:
       .from(root.root)
       .map(read =>
         val step = read.histmersion.agents.step
-        ModelStep.Limits(step.maxIterations, step.maxTokens, step.maxRetries, step.probeAnswerChars)
+        ModelStep.Limits(
+          step.maxIterations,
+          step.maxTokens,
+          step.maxRetries,
+          step.probeAnswerChars,
+          ModelStep.Retry(step.previousAnswerChars, step.retryPoints)
+        )
       )

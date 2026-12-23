@@ -176,7 +176,8 @@ object RuntimeWorkflowReplay extends Assertions:
           ToolLoop.Iteration(4),
           ToolLoop.MaxTokens(1024),
           if scenario == Scenario.ResetResume then ModelStep.Retries(2) else ModelStep.Retries(1),
-          ModelStep.Chars(60000)
+          ModelStep.Chars(60000),
+          retry = ModelStep.Retry(ModelStep.Chars(60000), ModelStep.Points(20))
         ),
         Duration.ofSeconds(30),
         EnrichSource.Network.Disabled

@@ -519,7 +519,9 @@ with the reason shown in parentheses. Credential defaults are withheld by the ca
 | <code>histmersion.agents.step.max-iterations</code> | Number |  | <code>6</code> | Rebuilt | tool-loop iterations of a probe (at most 3); a run's step uses its agent's max-turns |
 | <code>histmersion.agents.step.max-retries</code> | Number |  | <code>2</code> | Rebuilt | re-asks after a typed answer fails code validation |
 | <code>histmersion.agents.step.max-tokens</code> | Number | <code>HISTMERSION&#95;AGENTS&#95;MAX&#95;TOKENS</code> | <code>4096</code> | Rebuilt | output tokens per LLM call |
+| <code>histmersion.agents.step.previous-answer-chars</code> | Number | <code>HISTMERSION&#95;AGENTS&#95;PREVIOUS&#95;ANSWER&#95;CHARS</code> | <code>60000</code> | Rebuilt |  |
 | <code>histmersion.agents.step.probe-answer-chars</code> | Number | <code>HISTMERSION&#95;AGENTS&#95;PROBE&#95;ANSWER&#95;CHARS</code> | <code>2000</code> | Rebuilt | &#96;agent probe&#96;: how much of the model's raw answer is shown |
+| <code>histmersion.agents.step.retry-points</code> | Number | <code>HISTMERSION&#95;AGENTS&#95;RETRY&#95;POINTS</code> | <code>20</code> | Rebuilt |  |
 | <code>histmersion.agents.tools.body-chars</code> | Number | <code>HISTMERSION&#95;AGENTS&#95;TOOL&#95;BODY&#95;CHARS</code> | <code>4000</code> | Rebuilt | get&#95;source section=body without &#96;chars&#96; reads this much (never more than result-max-chars) |
 | <code>histmersion.agents.tools.query-max-rows</code> | Number | <code>HISTMERSION&#95;AGENTS&#95;TOOL&#95;QUERY&#95;MAX&#95;ROWS</code> | <code>50</code> | Rebuilt | rows of a &#96;query&#96; result an agent sees (agents.query.max-rows still bounds the query) |
 | <code>histmersion.agents.tools.result-max-chars</code> | Number | <code>HISTMERSION&#95;AGENTS&#95;TOOL&#95;RESULT&#95;MAX&#95;CHARS</code> | <code>8000</code> | Rebuilt | a longer result is cut at a line, with a trailer saying how to read on |

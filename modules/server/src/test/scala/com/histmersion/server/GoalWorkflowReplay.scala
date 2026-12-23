@@ -110,7 +110,13 @@ object GoalWorkflowReplay extends Assertions:
           works = PlanGoal.Limit(5),
           queryChars = PlanGoal.Limit(200)
         ),
-        ModelStep.Limits(ToolLoop.Iteration(3), ToolLoop.MaxTokens(1024), ModelStep.Retries(1), ModelStep.Chars(60000)),
+        ModelStep.Limits(
+          ToolLoop.Iteration(3),
+          ToolLoop.MaxTokens(1024),
+          ModelStep.Retries(1),
+          ModelStep.Chars(60000),
+          retry = ModelStep.Retry(ModelStep.Chars(60000), ModelStep.Points(20))
+        ),
         Duration.ofSeconds(30)
       )
     )
@@ -235,6 +241,9 @@ object GoalWorkflowReplay extends Assertions:
       ,
       spending,
       whole,
+      limits = new Live[ModelStep.Limits]:
+        def current: ModelStep.Limits = settings.current.steps
+      ,
       selection = RunSelection.single,
       options = Some(RunOptionsParser)
     )

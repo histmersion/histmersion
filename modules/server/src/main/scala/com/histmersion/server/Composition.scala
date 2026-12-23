@@ -1396,13 +1396,21 @@ final class Composition(
                         clients,
                         fixed,
                         Live.fixed(agentGeneration.retained),
+                        Live.fixed(spending.steps.retained),
                         spending.tokenGrace,
                         storage.journal
                       )
                         .run(record, steps)
             )
           case None =>
-            assembledPrograms(pluginModels, spending.settings, agentGeneration, spending.tokenGrace, storage.journal)
+            assembledPrograms(
+              pluginModels,
+              spending.settings,
+              agentGeneration,
+              spending.steps,
+              spending.tokenGrace,
+              storage.journal
+            )
         val engine: Engine = Engine(
           storage.runs,
           storage.journal,
@@ -1422,6 +1430,7 @@ final class Composition(
       clients: ModelClients,
       spending: ReservingClients.Settings,
       generation: Live[AgentGeneration],
+      limits: Live[ModelStep.Limits],
       grace: Live[RunToken.Grace],
       journal: StepJournal
   ): Engine.Workflows = RunPrograms(
@@ -1433,6 +1442,7 @@ final class Composition(
     RunBudgetClients(clients, admissions, spending, clock, journal),
     spending,
     RunWhole(generation),
+    limits,
     selection = modelChoice match
       case Some(choice) => choice.selection
       case None         => RunSelection.unconfigured

@@ -23,6 +23,7 @@ import kernel.boundary.text.Show.shown
 import operations.grant.Authorizer
 import util.database.SharedState
 import util.nonempty.NonEmptyVector
+import util.runtime.Live
 
 import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
@@ -42,6 +43,7 @@ final class RunModels[C^](
     clients: ModelClients,
     spending: ReservingClients.Settings,
     whole: RunModels.Whole,
+    limits: Live[ModelStep.Limits],
     selection: RunSelection.Attempts
 ) extends RunProgram.Models:
   private val warned = SharedState(Set.empty[Chain.Passed])
@@ -91,6 +93,7 @@ final class RunModels[C^](
       AgentRun.Step.Name.lift.carried(name)
     )
     var blocked = Map.empty[ModelRef, Chain.Standing.Exhausted]
+    var previous = Option.empty[Message.Text]
     steps.modelWithFallback(name, codec, retries) { (feedback, round) =>
       for
         picked <- selection.next(record, role, original = ref, blocked)
@@ -119,7 +122,7 @@ final class RunModels[C^](
               .setTo(offered)
               .modify(_.prompt)
               .setTo(
-                RunModels.prompt(question.prompt, feedback)
+                RunSteps.Feedback.retried(question.prompt, feedback, previous, limits.current.retry)
               )
             val progress = steps.progress
             val observed = ToolLoop(asked, runner, ToolLoop.Decider.never)
@@ -136,6 +139,13 @@ final class RunModels[C^](
             val checked = result.answer.left
               .map(problem => RunSteps.Feedback.lift.carried(ModelWording.line(problem)))
               .flatMap(answer => validate(answer, round))
+            val rejectedOutput = Option.when(checked.isLeft)(result.answer.toOption.map(raw.write)).flatten
+            if checked.isLeft && observed.failure.isEmpty then
+              previous = rejectedOutput
+                .map(Message.Text.lift.carried(_))
+                .orElse(
+                  result.history.reverseIterator.collectFirst { case Message.Assistant(text, _) => text }
+                )
             val answered = RunSteps.Answered(
               checked,
               RunModels.details(used, billing, result, question.system, progress.spans),
@@ -147,7 +157,7 @@ final class RunModels[C^](
                       result.answer.left.toOption.map(problem => RunSteps.Halt.Pause(NonEmptyVector.one(problem)))
                     case ToolLoop.Finish.Answered | ToolLoop.Finish.IterationLimit => None
                 ),
-              rejectedOutput = Option.when(checked.isLeft)(result.answer.toOption.map(raw.write)).flatten
+              rejectedOutput = rejectedOutput
             )
             observed.failure match
               case None           => Right(RunSteps.ModelAnswer.Judged(answered))
@@ -179,15 +189,6 @@ object RunModels:
 
   private object Words extends Newtype[String, Pure]:
     private[RunModels] def of(text: String): T = carry(text)
-
-  private def prompt(original: Message.Text, feedback: RunSteps.Feedback): Message.Text =
-    if feedback == RunSteps.Feedback.empty then original
-    else
-      Message.Text.lift.carried(
-        Words.of(
-          s"${original.shown}\n\nYour previous answer was rejected by validation:\n${feedback.shown}\nAnswer again, fixing every point."
-        )
-      )
 
   private def failed(problems: Problems): Message.Text =
     Message.Text.lift.carried(

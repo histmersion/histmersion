@@ -173,7 +173,13 @@ object AcquisitionWorkflowReplay extends Assertions:
           abstractChars = AcquisitionSweep.Limit(600)
         ),
         Scholarly.Limit(15),
-        ModelStep.Limits(ToolLoop.Iteration(4), ToolLoop.MaxTokens(1024), ModelStep.Retries(1), ModelStep.Chars(60000)),
+        ModelStep.Limits(
+          ToolLoop.Iteration(4),
+          ToolLoop.MaxTokens(1024),
+          ModelStep.Retries(1),
+          ModelStep.Chars(60000),
+          retry = ModelStep.Retry(ModelStep.Chars(60000), ModelStep.Points(20))
+        ),
         Duration.ofSeconds(30)
       )
     )
