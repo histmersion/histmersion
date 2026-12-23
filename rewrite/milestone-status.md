@@ -151,12 +151,12 @@ part of the cut-over procedure.
 | S8 approvals | not started | **capability gap + continuation gap** | Approvals with their effects (master's `list_approvals`, `decide_approval`). Approvals open at the cut-over must stay decidable (master's copy had 201 open: M4 §6) |
 | S9 library workflows | not started | capability gap | enrich-source, currency-check, acquisition-sweep, plan-goal |
 | S10 research workflows | not started | capability gap | review-article, compile-article, infer-filter, propose-articles; the review ledger's continuation |
-| S11 managers, holds, cron | not started | **capability gap + continuation gap** | Managers (`manager`) and goal schedules (`goal_schedule`). Existing managers, their items and their cron must keep running |
-| S12 scheduler and focus | not started | **capability gap + continuation gap** | The scheduler (`scheduler`) and focus. Scheduled runs due around the cut-over must fire |
-| S13 autopilot and housework | not started | **capability gap + continuation gap** | Autopilot, drain, digest, ingest backlog. The autopilot settings and caps carry over |
+| S11 managers, holds, cron | built on `m9-stack` (2026-12-23), queue pending | queue-verified pending | The library (enrich, watch) and research (review, seed) kinds, holds, cron, hints with master's prioritise boost and model overrides (m9 §18.4–18.5); server suites run in the pre-push queue |
+| S12 scheduler and focus | built on `m9-stack`, queue pending | queue-verified pending | The scheduler with the budget, daily-cap, starved and plan-pool blocks from a pure model-standing reading (m9 §18.2, §18.5) |
+| S13 autopilot and housework | built on `m9-stack`, queue pending | capability gap (narrow) | Decisions, digest (with person holds), drain, housekeeping, the ensure/advance/next-article upkeep are built (m9 §18.3–18.5); the status's per-goal stage, pace and ETA are not |
 | S14 TACIT spike | not started | not a master capability | D18's spike; whether it must precede the cut-over is the owner's call |
 | S15 complete equivalence | not started | no longer required | Replaced by functional checks of every master capability and M12 S1 |
-| Q6 parity+ | decided | capability gap | #121, #124–#129, #131, #148, #72, #11, #116, #130 before the cut-over (§5) |
+| Q6 parity+ | decided; moved (owner, 2026-12-23) | after cut-over | #121, #124–#129, #131, #148, #72, #11, #116 move to after the cut-over (s11-s13-plan §9.4); #130 stays (§5) |
 
 **M9: open.** It is the main remaining work: the engine (S7), approvals (S8), the workflows (S9, S10), managers and
 schedules (S11, S12), autopilot (S13), activity and the jobs list (S2).

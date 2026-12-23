@@ -4470,9 +4470,43 @@ registration. Server suites not run locally (server/Test exceeds the machine's 4
 | `AutopilotFacts` suite | `AutopilotFactsContract` mixed into both research-workflow twins: a proposed plan read from a real propose-articles run (slug free, filter reach), an unreadable proposal refused, a draft read from a real compile-article run's checkpoints and its slug taken once written | 3 + 3 |
 | T28 | automation-wire `api.automation.autopilot` (`AutopilotOperations`, `AutopilotInfo`), automation-surface `AutopilotControllers`, `AutopilotHandlers`, `AutopilotAnswers`: `autopilot` (GET /api/agents/autopilot: mode, who and when, the drain, the managers it paused, its cadences, each checked kind's mode, today's cap and decisions, whether goal plans wait, the digest hour) and `autopilot_mode` (POST /api/agents/autopilot/mode: working, finish, pause; pause pauses exactly the active seed and watch managers and records them, working resumes exactly those a person has not moved since); REST, MCP and CLI (`agent autopilot`, `agent autopilot mode`). server `DrainSettling` records `drained_at` once nothing is queued or running | `AutopilotControllersSuite` 3; snapshots and reference pages regenerated |
 
-Open in S13, with reasons: ensure, advance, the next article and extend (T27) need the seed and watch kinds from the
-kind lanes; the status's per-goal stage, pace and ETA follow them. `agent digest`/`decide-all` were already on the
+Open in S13 when this lane ended (closed by §18.5 except where it says otherwise): ensure, advance, the next article
+and extend (T27) needed the seed and watch kinds from the kind lanes; the status's per-goal stage, pace and ETA follow
+them. `agent digest`/`decide-all` were already on the
 stack (S8). A digest line built from real open approvals is not covered by a server test (the test composition opens
 no approval without a run); `Approval.line` is exercised there only with none open. `McpContractSuite` (after its two
 new entries) and `architecture/testOnly *` were not run locally: both compile `server/Test`, which exceeds the
 machine's 4 GB cap; the pre-push queue runs them.
+
+### 18.5 The merge of the three lanes, the carry-overs, the starved block and the rebase (branch `m9-stack`, 2026-12-23)
+
+The library kinds (`m9-stack`), the research kinds (`m9-research-kinds`) and the autopilot (`m9-autopilot`) are one
+stack: `Composition.managerKinds` is the library kinds followed by `researchManagerKinds`, one list the
+`AgentRegistry`, the hint book, the scheduler and the supervisor read; each lane keeps its own constructor parameter
+(`watchSettings`, `researchManagers`, `autoApprovalSettings`) and Serving line; both research-workflow twins mix in
+`ResearchKindsContract` and `AutopilotFactsContract`. The stack was then moved onto `next` (d0eaa323a7), reusing
+`m9-base2`'s resolutions of the base part (82cfa84b97, the upload's metadata carried through `Ingest.Resume`).
+
+| item | built | proof |
+|---|---|---|
+| model overrides | every run the review and seed kinds start (review, infer-filter, extend, compile, propose, plan-goal) carries the manager's per-role models, `Supervisor.modelled` over the library lane's `Supervisor.overrides`, as master's `ManagerSupervisor.start` | `OverridesLawSuite` (modelled keeps every other option, idempotent) |
+| `agents.review.rounds-cap` | a review manager's rounds are clamped to 1..rounds-cap (master: `min(rounds, roundsCap)` at dispatch); `ReviewManagerConfig` reads the cap from `agents.review` | `ReviewManagerPolicySuite` (the clamp), `ResearchManagersConfigSuite` (the key read, its absence refused) |
+| prioritise boost | the review kind's selected items take the greatest priority of the manager's standing prioritise hints that match them by target or by the article's facets (master's `ReviewManagerKind.boosted`); `ManagerKindDefinition.Site.standing` lists the manager's live hints | `HintEffectLawSuite` (2: greatest of own and hinted, order-free, facet match) |
+| judge of plans and drafts | already the checked decisions (`ArticlePlanCheck`, `ArticlePublishCheck`, `GoalPlanCheck`) of §18.3–18.4; nothing further | — |
+| `max-unfinished-goals` in the seed kind | a plan-goal item waits (no run) while more goals with an approved plan are unfinished than `agents.autopilot.max-unfinished-goals` (master's scheduler held plan-goal items on `goalPlansWait`) | `AutopilotGatesLawSuite` (the rule), `ResearchManagersConfigSuite` (the key) |
+| digest: items held for a person | the digest's worklog line counts the manager items held for a person — held not by the focus, or active with their run waiting, of managers not stopped (master's `ManagerRepo.forPerson`): `Manager.Item.waiting`, server `ApprovalDigestTick.ManagerHolds` | `PersonHoldLawSuite` 2, `ApprovalDigestLineSuite` 2, `ApprovalDigestTickSuite` (+1) |
+| T27 ensure, advance, next article, extend | automation-model `AutopilotUpkeep`, a Housework entry stamped in `Cadence.Ensure`, due every `ensure-minutes` while the autopilot works (never off or draining): `AutopilotPolicy.ensure` applied through the `ManagerService` (a seeding manager per unfinished goal with its plan-goal item when it has no approved plan, a legal auto-ingest watcher, staggered crons, review and enrich resumed, only the managers the autopilot paused resumed, the review manager's `extend-min-new`); goal statuses advanced from the objectives' facts through `GoalRecordService`, never back; a goal's next propose-articles item once its articles are compiled and reviewed and `next-article-hours` have passed since the last proposal settled. Extend runs in the review kind's selection over the `extend-min-new` the ensure sets. `AutopilotConfig.upkeep` reads the keys | `AutopilotUpkeepSuite` 5 (ensure once and idempotent, advance and never back, next proposal once, only the autopilot's pauses resumed, the cadence), `AutopilotConfigSuite` 2 |
+| starved block and plan pools | `SchedulerService.Snapshots` stays pure. automation-model `scheduler.ModelStanding`, a pure reading per (role, the manager's override chain): usable on a plan pool, usable metered, or starved; `ModelStanding.applied` folds it into the standing (a work with a starved role is starved, a work whose roles all pick plan-billed models draws on that pool, its active items fill the pool, the pool's cap is its `max-calls-in-flight`). The reading is taken outside the snapshot where the capability is: `RunSelection.viewed` (a pick without reserving), server `ModelStandingCell` refreshed by the managers' tick before each pass; `SchedulerConfig.poolCaps` reads `agents.quota.*.max-calls-in-flight` | `SnapshotStandingLawSuite` (+3), `SchedulerConfigSuite` (+1), `ModelStandingCellSuite` 2 |
+| §6 rows | the S9 retry constants (`agents.step.previous-answer-chars`, `agents.step.retry-points`) and `agents.approvals.auto.per-tick` accepted by default (owner, 2026-12-23: "accept all; veto later") | `rewrite/migration.md` §6 |
+
+Not carried, with reasons: a manager's `rounds` outside 2..rounds-cap is clamped at dispatch, not refused when the
+manager is configured as master did (a shape difference, the run gets the same rounds); the autopilot's per-goal
+stage, pace and ETA in the status are not built; the ensure is proved on the in-memory twins (the Postgres twins of
+`ManagerService`, `GoalService` and `AutopilotService` are held to them by their own contracts), not by an end-to-end
+server contract.
+
+Uncached on the rebased head: module suites of automation, library and research (config, infra, model, surface, wire)
+and util-settings-config, 302 suites and 1832 tests; server main compiles. Server suites (`ApprovalDigestTickSuite`,
+`ResearchKindsContract`, `LibraryKindsContract`, `ModelStandingCellSuite`, the research-workflow twins, McpContract,
+the snapshots) and `architecture/testOnly *` compile `server/Test`, over the machine's 4 GB cap: the pre-push queue
+runs them; the reference pages are regenerated there if a snapshot moved.
