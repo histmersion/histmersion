@@ -14,6 +14,7 @@ import domain.automation.agents.{
 import domain.automation.agents.generation.{Canonical, CanonicalFiles}
 import domain.automation.approvals.{ApprovalSettlement, DecisionPolicy, StoredProposals}
 import domain.automation.models.{
+  Allowance,
   Chain,
   Message,
   ModelClient,
@@ -26,6 +27,7 @@ import domain.automation.models.{
   PlanReading,
   Price,
   Spend,
+  Spending,
   ToolLoop,
   Usage
 }
@@ -56,7 +58,7 @@ import java.util.concurrent.atomic.AtomicInteger
 
 object RuntimeWorkflowReplay extends Assertions:
   enum Scenario derives CanEqual:
-    case PlanLimit, ProviderFailure, PromptRole, ResetResume
+    case PlanLimit, ProviderFailure, PromptRole, ResetResume, AllowanceSpent
 
   private def key = Citekey("zqruntime2019_tin")
   private def first = ModelRef(ModelRef.Provider("claude-code"), ModelRef.Model("sonnet"))
@@ -103,7 +105,7 @@ object RuntimeWorkflowReplay extends Assertions:
     val clients = Scripted(scenario)
     val primary = value(Chain.of(if scenario == Scenario.ResetResume then Vector(first) else Vector(first, second)))
     val other = value(Chain.of(Vector(second)))
-    val configuration = WorkflowModelReplay.scripted
+    val configured = WorkflowModelReplay.scripted
       .modify(_.reference)
       .setTo(first)
       .modify(_.spending.prices)
@@ -112,6 +114,33 @@ object RuntimeWorkflowReplay extends Assertions:
       .setTo(Map(AgentRole.Extractor -> primary, AgentRole.Planner -> primary, AgentRole.Reviewer -> other))
       .modify(_.saved)
       .setTo(ModelSettings.none)
+    val configuration = if scenario == Scenario.AllowanceSpent then
+      configured
+        .modify(_.spending.logins)
+        .setTo(
+          PlanPool
+            .Logins(claudeCode = PlanPool.Login.ApiKey, codex = PlanPool.Login.ApiKey, opencode = PlanPool.Login.ApiKey)
+        )
+        .modify(_.spending.allowances)
+        .setTo(value(Allowance.Spec.allowances(Allowance.Spec("claude-code:sonnet = 1k tokens/1h"))))
+        .modify(_.history)
+        .setTo(
+          Vector(
+            Spending.Step(
+              first.wire,
+              Spend.At.lift.carried(RunJobs.Stamp.after(RunJobs.Stamp.now(world.clock), Duration.ofSeconds(-60))),
+              Usage(
+                input = Usage.Tokens(1500L),
+                output = Usage.Tokens.none,
+                cacheRead = Usage.Tokens.none,
+                cacheWrite = Usage.Tokens.none,
+                reasoning = Usage.Tokens.none
+              ),
+              Price.Usd.none
+            )
+          )
+        )
+    else configured
     val models = WorkflowModelReplay(world, clients, configuration)
     def reading: PlanReading = PlanReading(
       PlanReading.Window(PlanReading.Limit("claude"), PlanReading.Kind("five_hour"), None),
@@ -235,7 +264,7 @@ object RuntimeWorkflowReplay extends Assertions:
           "; models: " + clients.calls.get().map(_.wire.shown).mkString(", ")
       )
       if scenario != Scenario.ResetResume then assertEquals(clients.calls.get(), called)
-      val expected = if scenario == Scenario.PromptRole then Vector.fill(4)(second)
+      val expected = if Set(Scenario.PromptRole, Scenario.AllowanceSpent).contains(scenario) then Vector.fill(4)(second)
       else if scenario == Scenario.ResetResume then Vector.fill(5)(first)
       else Vector(first) ++ Vector.fill(4)(second)
       assertEquals(clients.calls.get(), expected)
@@ -248,6 +277,13 @@ object RuntimeWorkflowReplay extends Assertions:
       assertEquals(source.notes, Some(Source.Notes("accepted [[zqruntime2019_tin]]")))
       assertEquals(value(world.sources.findings(key)).size, 1)
       assertEquals(value(world.approvals.snapshot), Vector.empty)
+      if scenario == Scenario.AllowanceSpent then
+        assertEquals(
+          done.row.observed.warnings.map(_.shown).filter(_.startsWith("extractor: passed over")),
+          Vector(
+            "extractor: passed over claude-code:sonnet: below its allowance: 1k tokens/1h (1500 used, reserve 0); used local:scripted"
+          )
+        )
 
   final private class Scripted(scenario: Scenario) extends ModelClients:
     val calls: SharedState[Vector[ModelRef]] = SharedState(Vector.empty)

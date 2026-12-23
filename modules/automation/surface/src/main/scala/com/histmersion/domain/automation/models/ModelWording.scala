@@ -10,6 +10,8 @@ import kernel.boundary.text.Show.shown
 
 import io.github.iltotore.iron.constraint.any.Pure
 
+import scala.annotation.tailrec
+
 object ModelWording:
   def problem(problem: ModelClients.Problem): WireProblem = problem match
     case ModelClients.Problem.Unknown(ref, known) =>
@@ -220,12 +222,36 @@ object ModelWording:
       case ModelPicker.Problem.PlanBlocked(ref, pool, reasons) =>
         s"${wire(ref)}: the ${pool.title.shown} is blocked: " +
           reasons.map(reason => blocked(reason).shown).mkString("; ")
-      case ModelPicker.Problem.Spent(ref, cap) => s"${wire(ref)}: ${cap.shown} is spent"
-      case ModelPicker.Problem.Unpicked(ref)   => s"${wire(ref)} is not in the chain"
+      case ModelPicker.Problem.Spent(ref, exhaustion) =>
+        val reason = exhaustion.allowance match
+          case None          => s"${exhaustion.standing.cap.key.shown} is spent"
+          case Some(covered) =>
+            val limit = covered.limit
+            val amount = Limit.Amount.value(limit.amount)
+            val reserve = amount * Allowance.Reserve.percent(covered.reserve) / 100
+            val used = Measure.amount(limit.measure, Admissions.Units.count(exhaustion.standing.settled))
+            val held = Measure.amount(limit.measure, Admissions.Units.count(exhaustion.standing.reserved))
+            val reserved = if held > 0 then s", ${measured(limit.measure, held)} held" else ""
+            val declared = limit.measure match
+              case Measure.Tokens => measured(limit.measure, amount)
+              case Measure.Usd    => amount.bigDecimal.stripTrailingZeros.toPlainString
+            s"below its allowance: $declared ${Measure.word(limit.measure)}/${limit.window.text.shown} " +
+              s"(${measured(limit.measure, used)} used, reserve ${measured(limit.measure, reserve)}$reserved)"
+        s"${wire(ref)}: $reason"
+      case ModelPicker.Problem.Unpicked(ref) => s"${wire(ref)} is not in the chain"
 
   private def units(measure: Measure, units: Admissions.Units): String =
     val amount = Measure.amount(measure, Admissions.Units.count(units)).bigDecimal.stripTrailingZeros.toPlainString
     s"$amount ${Measure.word(measure)}"
+
+  private def measured(measure: Measure, amount: BigDecimal): String = measure match
+    case Measure.Usd =>
+      amount.setScale(4, BigDecimal.RoundingMode.HALF_UP).bigDecimal.stripTrailingZeros.toPlainString + " USD"
+    case Measure.Tokens =>
+      @tailrec def prefix(value: BigDecimal, remaining: List[String], suffix: String): String = remaining match
+        case next :: rest if value > 0 && (value / 1000).isWhole => prefix(value / 1000, rest, next)
+        case _ => value.bigDecimal.stripTrailingZeros.toPlainString + suffix
+      prefix(amount.setScale(0, BigDecimal.RoundingMode.HALF_UP), List("k", "M", "G"), "")
 
   private def word(what: Misread.What): String = what match
     case Misread.What.Model     => "the model"

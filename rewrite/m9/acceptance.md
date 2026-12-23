@@ -3848,3 +3848,23 @@ reset fixture allows its earlier limited attempt to count when computing resumed
 does. Architecture passes 26 cases in 13 suites. The strict documentation build, full format check and failure
 canary pass; all 14 Scala files pass ImportConventions. Full frozen replay comparisons and exact skipped-model
 warnings remain outstanding; no oracle or enforcement change, stored shape or native-build result is claimed.
+
+### 16.38 Record model-chain skips with their allowance facts
+
+RunModels publishes the effective role, passed model, reason and selected model before a checked call. It
+remembers the complete passed-model facts for that execution, while run observations also deduplicate the
+stored warning text. Accepted checkpoints still bypass selection and warnings. ModelPicker retains the
+admission standing and the original allowance limit/reserve for exhausted caps. Wording distinguishes
+settled usage from outstanding reservations and reports the configured reserve rather than its reduced cap.
+Shared budget diagnostics retain their existing cap identity.
+
+This step groups ModelPicker, RunModels, RunWording, ModelWording, ModelPickerSuite, ModelWordingSuite,
+RuntimeWorkflowReplay and the REST reference. The new selector case checks a 20% reserve with 700 settled and 100 outstanding tokens.
+The registered enrichment case starts with 1500 tokens spent against a 1k-token hourly allowance and checks
+the exact single warning through validation retries, later model steps and accepted-checkpoint resume.
+Four wording cases cover compact token scales, USD rounding/units and outstanding reservations. Model,
+surface and server compile. ModelPickerSuite passes 13 cases, ModelWordingSuite four, RunModelsSuite two,
+and both workflow twins 31 each, all uncached with none ignored. Architecture passes 26 cases in 13 suites.
+The strict documentation build, full format check and failure canary pass; all seven Scala files pass
+ImportConventions. Complete frozen replay comparisons and exact personal-plan skip wording remain
+outstanding; no original transcript credit, oracle or enforcement edit, stored shape or native build is claimed.

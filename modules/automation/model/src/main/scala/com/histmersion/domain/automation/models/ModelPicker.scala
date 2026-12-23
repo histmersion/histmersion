@@ -150,7 +150,7 @@ final class ModelPicker(
         val spent = admissions
           .standing(now)
           .filter(standing => keys.contains(standing.cap.key) && Admissions.Units.count(standing.available) <= 0)
-        NonEmptyVector.from(spent.map(standing => ModelPicker.Problem.Spent(ref, standing.cap.key))) match
+        NonEmptyVector.from(spent.map(standing => ModelPicker.Problem.Spent(ref, exhaustion(spending, standing)))) match
           case Some(problems) =>
             val frees = spent.map(standing => admissions.frees(standing.cap.key, now))
             Chain.Standing.Exhausted(
@@ -160,6 +160,16 @@ final class ModelPicker(
               Chain.PlanBlocked.Clear
             )
           case None => ready(ref)
+
+  private def exhaustion(spending: Spending, standing: Admissions.Standing): ModelPicker.Exhaustion =
+    val limit = spending.allowances.iterator
+      .flatMap(allowance =>
+        allowance.limits.iterator
+          .filter(limit => Spending.limitKey(allowance.target, limit) == standing.cap.key)
+          .map(limit => ModelPicker.AllowanceLimit(limit, allowance.reserve))
+      )
+      .nextOption()
+    ModelPicker.Exhaustion(standing, limit)
 
   private def ready(ref: ModelRef): Chain.Standing =
     clients.client(ref) match
@@ -177,12 +187,15 @@ object ModelPicker:
 
   final case class Picked(choice: Chain.Choice, standings: Vector[(ModelRef, Chain.Standing)])
 
+  final case class AllowanceLimit(limit: Limit, reserve: Allowance.Reserve) derives CanEqual
+  final case class Exhaustion(standing: Admissions.Standing, allowance: Option[AllowanceLimit]) derives CanEqual
+
   private def unknown(ref: ModelRef): Problems = NonEmptyVector.one(Problem.Unpicked(ref))
 
   enum Problem extends KernelProblem derives CanEqual:
     case NoLogin(ref: ModelRef, pool: PlanPool, why: PlanStanding.Reason)
     case PlanBlocked(ref: ModelRef, pool: PlanPool, why: Vector[PlanStanding.Why])
-    case Spent(ref: ModelRef, cap: Admissions.Cap.Key)
+    case Spent(ref: ModelRef, exhaustion: Exhaustion)
     case Unpicked(ref: ModelRef)
 
     def outcome: Outcome = this match

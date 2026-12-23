@@ -2,6 +2,7 @@ package com.histmersion
 package domain.automation.agents
 
 import api.kernel.problem.Problem
+import domain.automation.models.{Chain, ModelRef, ModelWording}
 import kernel.Newtype
 import kernel.boundary.text.Show.shown
 import util.jobs.RunJobs
@@ -11,6 +12,16 @@ import io.github.iltotore.iron.constraint.any.Pure
 import java.util.Locale
 
 object RunWording:
+  def skipped(role: AgentRole, passed: Chain.Passed, used: ModelRef): RunJobs.Warning =
+    val reasons = passed.why match
+      case Chain.Why.Unready(problems)     => problems.toVector.map(problem => ModelWording.line(problem).shown)
+      case Chain.Why.Unavailable(problems) => problems.toVector.map(problem => ModelWording.line(problem).shown)
+      case Chain.Why.Exhausted(problems)   => problems.toVector.map(problem => ModelWording.line(problem).shown)
+      case Chain.Why.PlanOnly => Vector(s"${passed.model.wire.shown}: paid fallthrough is disabled for this role")
+    RunJobs.Warning.lift.carried(
+      Line.of(s"${role.name.shown}: passed over ${reasons.mkString("; ")}; used ${used.wire.shown}")
+    )
+
   def options(problem: RunOptions.Refused): Problem = problem match
     case RunOptions.Refused.Unreadable =>
       entry(
