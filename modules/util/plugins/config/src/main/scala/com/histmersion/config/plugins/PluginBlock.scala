@@ -19,7 +19,8 @@ final class PluginBlock private[plugins] (
     plugin: Plugin.Info.Id,
     merged: Config,
     unknownKeys: Vector[String],
-    environment: Map[String, String]
+    environment: Map[String, String],
+    listed: Set[String]
 ) extends PluginSet.Block,
       Settings:
   private val references = AtomicReference(Map.empty[String, String])
@@ -95,6 +96,8 @@ final class PluginBlock private[plugins] (
       Right(PluginSet.Reference.Revealed(Secret(PluginBlock.read[SecretVault.Revealed](text))))
     else
       text.split(":", 2) match
+        case Array("env", name) if !PluginBlock.passable(name, listed) =>
+          Left(PluginSet.Problem.Unpassable(plugin, key, PluginBlock.read[PluginSet.Variable](name)))
         case Array("env", name) =>
           environment
             .get(name)
@@ -113,6 +116,11 @@ final class PluginBlock private[plugins] (
 
 object PluginBlock:
   private def path(key: Settings.Key): String = ConfigWriter[Settings.Key].to(key).unwrapped.toString
+
+  def prefix: String = "HISTMERSION_PLUGIN_SECRET_"
+
+  private def passable(name: String, listed: Set[String]): Boolean =
+    (name.startsWith(prefix) && name.length > prefix.length) || listed.contains(name)
 
   private def read[T](text: String)(using reader: ConfigReader[T]): T =
     reader

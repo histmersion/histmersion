@@ -48,7 +48,9 @@ final class MediaPluginsKitSuite extends FunSuite:
     test(s"$id refuses an ungranted API host before transport"):
       val path =
         if id == "opencontext" then "open-context" else if id == "depicts" || id == "wikidata" then "wikidata" else id
-      val block = if Set("smithsonian", "europeana")(id) then "api-key = \"env:MEDIA_FIXTURE_KEY\"" else ""
+      val block = if Set("smithsonian", "europeana")(id) then
+        "api-key = \"env:HISTMERSION_PLUGIN_SECRET_MEDIA_FIXTURE_KEY\""
+      else ""
       assertEquals(
         kit.run(
           id = id,
@@ -102,7 +104,7 @@ final class MediaPluginsKitSuite extends FunSuite:
       assertEquals(
         kit.run(
           id = id,
-          block = "api-key = \"env:MEDIA_FIXTURE_KEY\"",
+          block = "api-key = \"env:HISTMERSION_PLUGIN_SECRET_MEDIA_FIXTURE_KEY\"",
           host = s"histmersion.media.$id.api-url = \"https://ids.si.edu/api\""
         ) { harness =>
           assert(harness.searchMedia(Registry.Id.of(id), place).isLeft)
@@ -122,7 +124,7 @@ final class MediaPluginsKitSuite extends FunSuite:
 
     test(s"$id failed secret resolution withdraws its collection"):
       assertEquals(
-        kit.run(id = id, block = "api-key = \"env:ABSENT_MEDIA_FIXTURE_KEY\"") { harness =>
+        kit.run(id = id, block = "api-key = \"env:HISTMERSION_PLUGIN_SECRET_ABSENT_MEDIA_FIXTURE_KEY\"") { harness =>
           assert(harness.status != PluginSet.Status.Registered)
           assert(harness.media(Registry.Id.of(id)).isLeft)
           assertEquals(harness.requests, Vector.empty)
