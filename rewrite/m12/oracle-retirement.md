@@ -1267,6 +1267,25 @@ still knows the five retired cases. ADR 0055's fixture paragraph is updated.
 Time: 1.1 + 0.1 + 0.1 + 0.4 s mean → about 2.2 + 0.8 + 1.2 + 0.4 s locally (the tree suite now runs both stores in one
 case).
 
+### 2.44 Range-extract inputs in code, the contract's master extract (follow-up to §2.43)
+
+`RangeExtractSuite` now builds its two inputs in code (three adjacent zoom-3 tile IDs, two equal contents across a
+257-byte gap, an alias, data at 16 KiB); the vector tile is encoded with `Mvt` and carries a `physical` label and a
+`rivers` line, so dropping `physical` leaves a non-empty tile. The window law now also requires every trimmed tile to
+survive and to differ from the input's, and the numeric-bounds law compares non-empty tile sets — §2.43's recorded
+weakness is gone. `BasemapServiceContract`'s fetch case compared the stored layer with master's `contract.pmtiles`;
+it now reads the archive back and requires the input's two tiles, its zooms, the MVT type and the configured credit.
+
+| # | mutation | caught by |
+|---|---|---|
+| 151 | a trimmed extract writes every tile empty (`HttpBasemapFetch`'s cut step), so all are left out | RangeExtractSuite (vector-trim, vector-numeric, the numeric-bounds law); with §2.43's input, whose trimmed tiles were empty anyway, nothing |
+| 152 | an extract of an archive without metadata loses the added credit (`HttpBasemapFetch.metadata`) | InMemoryBasemapServiceSuite, MountedBasemapServiceSuite |
+
+Deleted: `range-extract/` whole (the two inputs, `contract.pmtiles`, `contract-input.pmtiles`,
+`contract.requests.tsv`, `cache-tree.tsv`, the README), `tools/refactor/MakeRangeExtractFixtures.py`, and the two
+copiers of already deleted basemap oracles, `CopyJobKindOracle.py` and `CopyBasemapDataOracles.py`. ADR 0062's
+evidence section says the byte comparisons are retired. Time: unchanged (0.3–0.7 s).
+
 ## 3. Inventory
 
 `rewrite/m12/oracle-inventory.tsv` is regenerated with `python3 tools/refactor/OracleRetirement.py --write` in each

@@ -58,5 +58,11 @@ The shared service contract uses opaque synthetic payloads rather than valid vec
 Its output reference therefore calls the same original range planner, metadata builder and
 writer with an identity transform. The contract still compares every output byte; it no longer
 expects the downloaded input's minimal layout to survive extraction unchanged.
+
+These byte comparisons were scaffolding (issue #626) and are retired with the recorded fixtures
+and their generator. `RangeExtractSuite` now builds both inputs in code, the vector tile with a
+`physical` and a `rivers` layer so that trimming leaves non-empty tiles, and holds each extract to
+the tiles it serves; the service contract holds its whole-world fetch to the input's two tiles,
+zooms and credit.
 The server HTTP replay has byte-identical source input and uses the same original output.
 Its prior crafted extract remains unchanged as a historical fixture; no master answer is rewritten.

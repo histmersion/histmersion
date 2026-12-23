@@ -1,6 +1,7 @@
 package com.histmersion
 package util.basemap
 
+import kernel.boundary.raster.Mvt
 import util.http.{Header, Http, Request, Response, Status, Url}
 import util.storage.{Content, Key}
 
@@ -13,7 +14,7 @@ final class RangeExtractSuite extends FunSuite:
   private def modes: Vector[String] = Vector("vector-trim", "vector-keep-all", "vector-numeric", "terrain", "focus")
 
   private def resource(name: String): Vector[Byte] =
-    val input = Option(getClass.getResourceAsStream("/range-extract/" + name)).getOrElse(fail(name))
+    val input = Option(getClass.getResourceAsStream(name)).getOrElse(fail(name))
     try input.readAllBytes().toVector
     finally input.close()
 
@@ -21,8 +22,81 @@ final class RangeExtractSuite extends FunSuite:
     case Right(found)  => found
     case Left(problem) => fail(problem.toString)
 
+  private def position(x: Int, y: Int): Mvt.Position =
+    Mvt.Position(obtained(Mvt.X.coordinate(x)), obtained(Mvt.Y.coordinate(y)))
+
+  private def vectorTile: Vector[Byte] =
+    val label = Mvt.Feature(
+      kind = Mvt.Kind.Point,
+      geometry = Mvt.point(position(x = 2048, y = 1024)),
+      properties = Vector(Mvt.Key("name") -> Mvt.Value.Text(Mvt.Text("Ida")))
+    )
+    val river = Mvt.Feature(
+      kind = Mvt.Kind.Line,
+      geometry = Mvt.lines(Vector(Vector(position(x = 0, y = 4096), position(x = 4096, y = 0)))),
+      properties = Vector(Mvt.Key("name") -> Mvt.Value.Text(Mvt.Text("Geropotamos")))
+    )
+    PmTiles.gzip(
+      Mvt.tile(Vector(Mvt.Layer(Mvt.Name("physical"), Vector(label)), Mvt.Layer(Mvt.Name("rivers"), Vector(river))))
+    )
+
+  private def rangeInput(tile: Vector[Byte], vector: Boolean): Vector[Byte] =
+    val gap = Vector.fill(257)(165.toByte)
+    def entry(id: PmTiles.Entry.TileId, offset: PmTiles.ByteOffset): PmTiles.Entry =
+      PmTiles.Entry(id, offset, PmTiles.Entry.Length.lifted(tile.length), PmTiles.Entry.RunLength.lifted(1))
+    val root = PmTiles.gzip(
+      PmTiles.encodeDirectory(
+        Vector(
+          entry(PmTiles.Entry.TileId.lifted(75L), PmTiles.ByteOffset.lifted(0L)),
+          entry(PmTiles.Entry.TileId.lifted(76L), PmTiles.ByteOffset.lifted((tile.length + gap.length).toLong)),
+          entry(PmTiles.Entry.TileId.lifted(77L), PmTiles.ByteOffset.lifted(0L))
+        )
+      )
+    )
+    val layers = if vector then ""","vector_layers":[{"id":"physical"},{"id":"rivers"}]""" else ""
+    val metadata = PmTiles.gzip(
+      Content
+        .utf8(s"""{"name":"synthetic range input","attribution":"upstream fixture credit"$layers}""")
+        .toBytes
+        .toVector
+    )
+    val data = tile ++ gap ++ tile
+    val dataOffset = 16384L
+    val header = PmTiles.Header(
+      rootOffset = PmTiles.ByteOffset.lifted(127L),
+      rootLength = PmTiles.ByteCount.lifted(root.length.toLong),
+      metadataOffset = PmTiles.ByteOffset.lifted((127 + root.length).toLong),
+      metadataLength = PmTiles.ByteCount.lifted(metadata.length.toLong),
+      leafOffset = PmTiles.ByteOffset.lifted(0L),
+      leafLength = PmTiles.ByteCount.lifted(0L),
+      dataOffset = PmTiles.ByteOffset.lifted(dataOffset),
+      dataLength = PmTiles.ByteCount.lifted(data.length.toLong),
+      addressedTiles = PmTiles.Header.AddressedTiles.lifted(3L),
+      tileEntries = PmTiles.Header.TileEntries.lifted(3L),
+      tileContents = PmTiles.Header.TileContents.lifted(2L),
+      clustered = PmTiles.Header.Clustered.Unclustered,
+      internalCompression = PmTiles.Compression.Gzip,
+      tileCompression = if vector then PmTiles.Compression.Gzip else PmTiles.Compression.None,
+      tileType = if vector then PmTiles.TileType.Mvt else PmTiles.TileType.Png,
+      minZoom = PmTiles.Zoom.lifted(3),
+      maxZoom = PmTiles.Zoom.lifted(3),
+      minLon = PmTiles.Header.E7.lifted(-180.0),
+      minLat = PmTiles.Header.E7.lifted(-85.0511288),
+      maxLon = PmTiles.Header.E7.lifted(180.0),
+      maxLat = PmTiles.Header.E7.lifted(85.0511288),
+      centerZoom = PmTiles.Zoom.lifted(3),
+      centerLon = PmTiles.Header.E7.lifted(0.0),
+      centerLat = PmTiles.Header.E7.lifted(0.0)
+    )
+    val directories = PmTiles.encodeHeader(header) ++ root ++ metadata
+    directories ++ Vector.fill(dataOffset.toInt - directories.length)(0.toByte) ++ data
+
+  private val vectorInput: Vector[Byte] = rangeInput(vectorTile, vector = true)
+
+  private val terrainInput: Vector[Byte] = rangeInput(resource("/seafloor/1-0-0.png"), vector = false)
+
   private def input(mode: String): Vector[Byte] =
-    resource(if mode.startsWith("vector-") then "vector-input.pmtiles" else "terrain-input.pmtiles")
+    if mode.startsWith("vector-") then vectorInput else terrainInput
 
   private def source(mode: String): BasemapService.LayerSource =
     val vector = mode.startsWith("vector-")
@@ -107,6 +181,11 @@ final class RangeExtractSuite extends FunSuite:
           )
         else ArchiveTiles.decoded(original)
       val expected = window.filter(kept(_).nonEmpty)
+      assertEquals(expected, window, mode)
+      if mode == "vector-trim" || mode == "vector-numeric" then
+        window.foreach(address =>
+          assertNotEquals(kept(address), ArchiveTiles.decoded(source.tiles(address)), s"$mode ${address.toString}")
+        )
       assertEquals(read.tiles.keySet, expected, mode)
       read.tiles.keySet.foreach(address =>
         assertEquals(ArchiveTiles.decoded(read.tiles(address)), kept(address), s"$mode ${address.toString}")
@@ -124,6 +203,7 @@ final class RangeExtractSuite extends FunSuite:
   test("numeric world bounds extract the same tiles as the world"):
     val world = obtained(ArchiveTiles.read(extracted("vector-trim")._1))
     val numeric = obtained(ArchiveTiles.read(extracted("vector-numeric")._1))
+    assert(world.tiles.nonEmpty, world.header)
     assertEquals(numeric.tiles, world.tiles)
     assertEquals(numeric.header.tileType, world.header.tileType)
 
