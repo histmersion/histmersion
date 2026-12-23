@@ -7,6 +7,7 @@ import domain.automation.subjects.Goal
 import domain.automation.workflows.{ManagerKindDefinition, WorkflowDefinition}
 import domain.kernel.creator.Creator
 import domain.kernel.entity.Id
+import domain.kernel.principal.SystemRole
 import domain.kernel.problem.{Outcome, Problems}
 import kernel.Newtype
 import util.database.SharedTransactor
@@ -335,6 +336,7 @@ object SteeringContract:
 
   abstract class Kind(val kind: ManagerKindDefinition.Kind) extends ManagerKindDefinition:
     def creator: Creator = Creator.unrecorded
+    def actsAs: SystemRole = SystemRole.ResearchKinds
     def cron: Option[Cron.Text] = None
     def defaults: Manager.Config = Manager.Config.empty
     def settingsKeys: Vector[ManagerKindDefinition.SettingKey] =

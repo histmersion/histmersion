@@ -47,8 +47,14 @@ final class ServerPolicySuite extends FunSuite:
     val policy = authorizer
     def lent(role: SystemRole): Vector[Grant[?]] = policy.permitted(Principal.System(role))
     assertEquals(lent(SystemRole.Managers), Vector(Grant.ResearchWrite, Grant.LibraryRead))
-    assertEquals(lent(SystemRole.LibraryHousework), Vector(Grant.ResearchRead, Grant.LibraryRead, Grant.LibraryWrite))
-    assertEquals(lent(SystemRole.ResearchKinds), Vector(Grant.ResearchWrite, Grant.LibraryRead))
+    assertEquals(
+      lent(SystemRole.LibraryHousework),
+      Vector(Grant.ResearchWrite, Grant.LibraryRead, Grant.LibraryWrite, Grant.CatalogueRead)
+    )
+    assertEquals(
+      lent(SystemRole.ResearchKinds),
+      Vector(Grant.ResearchRead, Grant.ResearchWrite, Grant.LibraryRead, Grant.LibraryWrite)
+    )
     assertEquals(lent(SystemRole.Autopilot), Vector(Grant.ResearchWrite))
     assertEquals(lent(SystemRole.Housekeeping), Vector(Grant.InstanceRead, Grant.DataBackup, Grant.LintFix))
     assert(!lent(SystemRole.Housekeeping).contains(Grant.LibraryWrite))

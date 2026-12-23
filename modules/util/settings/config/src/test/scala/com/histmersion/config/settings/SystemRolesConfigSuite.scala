@@ -17,6 +17,7 @@ final class SystemRolesConfigSuite extends FunSuite:
       Roles.Permission("library.write"),
       Roles.Permission("research.read"),
       Roles.Permission("research.write"),
+      Roles.Permission("catalogue.read"),
       Roles.Permission("data.backup"),
       Roles.Permission("lint.fix")
     )

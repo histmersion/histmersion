@@ -5,6 +5,7 @@ import domain.automation.agents.RunOptions
 import domain.automation.managers.{Cron, Manager, Supervisor}
 import domain.automation.workflows.ManagerKindDefinition
 import domain.kernel.creator.Creator
+import domain.kernel.principal.SystemRole
 import domain.kernel.problem.{Outcome, Problem, Problems}
 import domain.library.Citekey
 import domain.library.workflows.EnrichSource
@@ -17,6 +18,7 @@ import io.github.iltotore.iron.constraint.any.Pure
 final class EnrichKind(sources: EnrichKind.Sources, options: RunOptions.Writer) extends ManagerKindDefinition:
   def kind: ManagerKindDefinition.Kind = EnrichKind.kind
   def creator: Creator = LibraryKinds.creator(Creator.Workflow("enrich-manager"))
+  def actsAs: SystemRole = SystemRole.LibraryHousework
   def items: Vector[ManagerKindDefinition.ItemKind] = Vector(
     ManagerKindDefinition.ItemKind(
       EnrichKind.item,

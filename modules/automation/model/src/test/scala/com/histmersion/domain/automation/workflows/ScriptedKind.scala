@@ -3,6 +3,7 @@ package domain.automation.workflows
 
 import domain.automation.managers.{Cron, Manager}
 import domain.kernel.creator.Creator
+import domain.kernel.principal.SystemRole
 import domain.kernel.problem.Problems
 
 final class ScriptedKind(
@@ -11,6 +12,7 @@ final class ScriptedKind(
     val settingsKeys: Vector[ManagerKindDefinition.SettingKey]
 ) extends ManagerKindDefinition:
   def creator: Creator = Creator.unrecorded
+  def actsAs: SystemRole = SystemRole.Managers
   def cron: Option[Cron.Text] = None
   def defaults: Manager.Config = Manager.Config.empty
   def target(item: ManagerKindDefinition.Item, asked: Manager.Item.Target): Either[Problems, Manager.Item.Target] =

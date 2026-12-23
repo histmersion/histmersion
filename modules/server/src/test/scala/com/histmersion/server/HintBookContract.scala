@@ -8,7 +8,7 @@ import domain.automation.subjects.{Approval, Goal}
 import domain.automation.workflows.{ManagerKindDefinition, WorkflowDefinition}
 import domain.kernel.creator.Creator
 import domain.kernel.grant.{Granted, Permission}
-import domain.kernel.principal.Principal
+import domain.kernel.principal.{Principal, SystemRole}
 import domain.kernel.problem.Problems
 import kernel.Newtype
 import util.database.SharedTransactor
@@ -207,6 +207,7 @@ object HintBookContract:
     def item: ManagerKindDefinition.Item = ManagerKindDefinition.Item("article-review")
     def kind: ManagerKindDefinition.Kind = ManagerKindDefinition.Kind("review")
     def creator: Creator = Creator.unrecorded
+    def actsAs: SystemRole = SystemRole.ResearchKinds
     def items: Vector[ManagerKindDefinition.ItemKind] = Vector(
       ManagerKindDefinition.ItemKind(
         item,

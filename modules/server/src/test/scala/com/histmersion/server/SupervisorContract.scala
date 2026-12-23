@@ -142,7 +142,7 @@ abstract class SupervisorContract extends SchedulerServiceContract:
       val started = ok(engine.managers.item(first.id))
       val run = ok(engine.runs.found(started.run.getOrElse(fail("no run"))))
       assertEquals(run.state, RunState.Queued)
-      assertEquals(run.row.starter, Some(Principal.System(SystemRole.Managers)))
+      assertEquals(run.row.starter, Some(Principal.System(SystemRole.LibraryHousework)))
       assertEquals(run.row.specification.managerItem, Some(RunJobs.ManagerItem.lift.rewrapped(first.id)))
       assertEquals(run.row.pipeline, RunJobs.Pipeline("scripted"))
       assertEquals(run.row.params, RunJobs.Document("{\"fix\": true}"))
@@ -518,6 +518,7 @@ object SupervisorContract:
     val fired: AtomicInteger = AtomicInteger(0)
     val followed: AtomicReference[Vector[Manager.Item.Target]] = AtomicReference(Vector.empty)
     def creator: Creator = Creator.unrecorded
+    def actsAs: SystemRole = SystemRole.LibraryHousework
     def items: Vector[ManagerKindDefinition.ItemKind] = Vector(
       ManagerKindDefinition.ItemKind(
         ManagerKindDefinition.Item("scripted-item"),
