@@ -1972,7 +1972,7 @@ final class Composition(
           HintRecorder(store, book, RunOptionsParser, HintStorage.approvals),
           HintPlanner(
             managerKinds,
-            inputs.canonical,
+            promptSource,
             HintPlanner.answer(JsonAnswer.of[HintAnswer](HintPlanner.shape)),
             HintStorage.checkpoints,
             settings,

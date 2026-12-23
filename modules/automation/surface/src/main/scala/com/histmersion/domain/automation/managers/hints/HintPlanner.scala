@@ -30,7 +30,7 @@ import java.time.Duration
 
 final class HintPlanner(
     kinds: Vector[ManagerKindDefinition],
-    canonical: Canonical,
+    canonical: Canonical.Source,
     answer: Answer[HintProposals.Answer],
     codecs: HintReading.Codecs,
     settings: Live[HintPlanner.Settings],
@@ -47,7 +47,8 @@ final class HintPlanner(
       kind <- kinds
         .find(_.kind == loaded.kind)
         .toRight(RunSteps.Halt.Fail(NonEmptyVector.one(HintBook.Refused.Unknown(loaded.manager, loaded.kind))))
-      definition <- canonical.definitions
+      current <- canonical.read.left.map(RunSteps.Halt.Fail(_))
+      definition <- current.definitions
         .find(_.name == AgentDefinition.HintReader.name)
         .toRight(
           RunSteps.Halt.Fail(
@@ -55,7 +56,7 @@ final class HintPlanner(
               .one(Definition.Refused(Definition.File("agents/hint-reader.md"), Definition.Flaw.Unreadable))
           )
         )
-      system <- canonical.system(definition, ToolStyle.Bare).left.map(RunSteps.Halt.Fail(_))
+      system <- current.system(definition, ToolStyle.Bare).left.map(RunSteps.Halt.Fail(_))
       config = settings.current
       known = loaded.known.toSet
       proposed <- models.checked(

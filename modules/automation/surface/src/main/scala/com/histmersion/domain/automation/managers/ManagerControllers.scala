@@ -359,7 +359,15 @@ final class ManagerControllers(
             goal = Some(RunInfo.Goal.lift.carried(slug)),
             parent = None,
             createdBy = None,
-            via = None
+            via = None,
+            fix = None,
+            rounds = None,
+            title = None,
+            kind = None,
+            query = None,
+            topics = None,
+            tags = None,
+            modelFor = None
           ),
           caller.principal
         )
@@ -382,7 +390,15 @@ final class ManagerControllers(
             goal = None,
             parent = None,
             createdBy = None,
-            via = None
+            via = None,
+            fix = None,
+            rounds = None,
+            title = None,
+            kind = None,
+            query = None,
+            topics = None,
+            tags = None,
+            modelFor = None
           ),
           caller.principal
         )
