@@ -4332,3 +4332,18 @@ Uncached on this head: `InMemoryResearchWorkflowSuite` 26 and `PostgresResearchW
 `ProposeCheckpointsSuite` 3, `AutomationRegistrySuite` 3, `McpSuite` 9, `AgentMcpSuite` 6, `AgentToolboxSuite` 8,
 `ResearchContributionSuite` 23, `WorkflowsSuite` 11, `SettingsContractSuite` 9, `architecture/testOnly *` (13 suites;
 the first run caught `PlanAnswer` named twice among wire parts, now `ArticlesAnswer`), `format-check.sh` with its canary.
+
+## 18. S11–S13: managers, the scheduler and focus, the autopilot (branch `m9-s11`, 2026-12-23)
+
+### 18.1 Pending with the kinds
+
+- **The kinds' own state marks on the wire item are pending with T3/T4.** Master's item answer showed marks that each
+  kind reads out of its item state (a review item's runs and stop, a compile item's spec title, a watcher sweep's
+  last run). On `m9-s11` the wire item (`api.automation.managers.ManagerInfo`) carries the stored state's generic
+  fields only, because no kind is registered yet (`managerKinds` is empty until S9's and S10's workflows are on the
+  stack). The library's and research's kinds (plan §8 T3, T4) add their marks when they register. This is a slice
+  still being built, not a capability difference, so it has no §6 row.
+- **`CompileSpecs` reads master's stored `article-compile` specs.** The live corpus (1,613 rows, read-only, 2026-12-23)
+  has one shape: `{"spec": {"why", "kind", "title", "filter"}, "history": [], "reopened": 0}`, with every filter
+  field present, `from` and `to` written as explicit `null`, and `query` `null` in 16 rows. `PlannedCompilesSuite`
+  reads that shape (made-up values), with a query and with a `null` one.
