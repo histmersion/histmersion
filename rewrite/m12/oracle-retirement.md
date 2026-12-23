@@ -30,7 +30,7 @@ Mean and worst wall time per suite over the last 150 pre-push logs (`.claude/not
 | ResearchApplyReplaySuite | 7.3 | 49.8 | 1 | **retired** (§2.16) |
 | AiTrafficSuite | 6.6 | 23.6 | 4 | **converted** (§2.14) |
 | RestoreReplaySuite | 6.4 | 45.1 | 1 | **converted** to `RestoreRoundTripSuite` (§2.17) |
-| every other replay (38 suites) | < 6.2 each, 62.4 together | | | MediaLicenceReplaySuite (4.2 s) **retired** (§2.4); LibraryOracleReplaySuite, LibraryWrittenReplaySuite **retired** (§2.19, §2.20); LibraryFormatReplaySuite **converted** (§2.21); LibraryReferrersReplaySuite, LibraryLintReplaySuite **retired** (§2.22, §2.23); OcrReplaySuite **converted** (§2.24); IngestReplaySuite, IdentifierIngestReplaySuite **converted** (§2.25); AcquireOracleReplaySuite **retired** (§2.26); MediaApplyReplaySuite **converted** (§2.27); LibraryApplyReplaySuite, LibraryDomainPlanSuite **converted** (§2.29, §2.30); MergeResolutionReplaySuite **retired** (§2.31); AutomationOperationsReplaySuite, CollectionsReplaySuite, LibraryImportReplaySuite, DataTreeReplaySuite **converted** (§2.32–§2.35); BackupOracleSuite, PeriodsOracleSuite, MediaLicencesOracleSuite, BasemapCreditsOracleSuite **converted**, BasemapMasterRoutesSuite **retired** (§2.36–§2.39); BasemapOracleSuite, BasemapStorageOracleSuite, BasemapJobKindsOracleSuite **converted** (§2.40) |
+| every other replay (38 suites) | < 6.2 each, 62.4 together | | | MediaLicenceReplaySuite (4.2 s) **retired** (§2.4); LibraryOracleReplaySuite, LibraryWrittenReplaySuite **retired** (§2.19, §2.20); LibraryFormatReplaySuite **converted** (§2.21); LibraryReferrersReplaySuite, LibraryLintReplaySuite **retired** (§2.22, §2.23); OcrReplaySuite **converted** (§2.24); IngestReplaySuite, IdentifierIngestReplaySuite **converted** (§2.25); AcquireOracleReplaySuite **retired** (§2.26); MediaApplyReplaySuite **converted** (§2.27); LibraryApplyReplaySuite, LibraryDomainPlanSuite **converted** (§2.29, §2.30); MergeResolutionReplaySuite **retired** (§2.31); AutomationOperationsReplaySuite, CollectionsReplaySuite, LibraryImportReplaySuite, DataTreeReplaySuite **converted** (§2.32–§2.35); BackupOracleSuite, PeriodsOracleSuite, MediaLicencesOracleSuite, BasemapCreditsOracleSuite **converted**, BasemapMasterRoutesSuite **retired** (§2.36–§2.39); BasemapOracleSuite, BasemapStorageOracleSuite, BasemapJobKindsOracleSuite **converted** (§2.40); DiscoveryReplaySuite **converted** (§2.41) |
 
 All replays together: about 562 s of mean suite time per full run. Not replays, but as heavy: the Postgres contract
 suites `PostgresAssetServiceSuite` and `PostgresAsciiAssetServiceSuite` (about 125 s each, 89 cases, one scratch
@@ -1003,7 +1003,7 @@ note creates exactly its source with the title, authors, year, tags, notes and t
 |---|---|---|
 | 108 | a note import drops the supplied body (`WritingControllers.planned`, `scan` emptied) | NoteRoundTripSuite (the new case and the round trip); the replay |
 
-`sources.txt` stays for the library suites; `LibraryWrittenReplay` stays for `DiscoveryReplaySuite`.
+`sources.txt` stays for the library suites; `LibraryWrittenReplay` stayed for `DiscoveryReplaySuite` (gone in §2.41).
 Time: replay mean 2.0 s (worst 15.9 s) → one more case in `NoteRoundTripSuite` (about 3 s).
 
 ### 2.35 The data tree — `DataTreeReplaySuite` (converted, now `DataTreeSuite`)
@@ -1136,6 +1136,53 @@ Ledger: the 160 `job-kinds.txt` steps are `retired` (ids in `.claude/notes/oracl
 describes only the crafted `vector.pmtiles`. `job-kinds.txt` stays for `DataOwnershipSuite` and `DataOracleSuite`.
 Time: 0.8 + 1.0 + 0.7 s mean (worst 6.8, 4.4, 4.1 s) → 0.9 + 1.1 + 0.8 s.
 
+### 2.41 Discovery, references, follow-ups, retractions and assessments — `DiscoveryReplaySuite` (converted, now `DiscoveryRoutesSuite`)
+
+What it did: on a Postgres scratch library with five crafted sources, sent the 40 recorded steps of master's
+`oracle/acquisition/discovery.txt` (discover, meta, wikirefs, refs, followups, retractions, assess over REST; seven MCP
+tools) to the composition with scripted upstreams (`DiscoveryUpstream`), and compared each answer (puts trimmed of
+`illustration` and `uid`, refusals by status only) and the exact upstream request lines with master's, then the edges
+and the number of assessment rows.
+
+`DiscoveryRoutesSuite` runs the same scenario (one scratch database, the same stub) and asserts the outcomes; each
+upstream request is parsed and checked by path and parameter, not by its bytes:
+
+| law | |
+|---|---|
+| a search answers the stub's works in order with their citekeys (held or proposed), `inDb`, DOI, title, authors, year, citations, venue, abstract, type, open-access status and licence; it asks OpenAlex once with the words, `per-page`, the relevance sort, a publication-date and type filter, every work field selected, the contact address | |
+| `notInDb`, `since`, `sort` and `limit` reach the request (`per-page=2`, `cited_by_count:desc`, `from_publication_date:2010-01-01`) and the held works leave the answer | |
+| a lookup by DOI, by DOI URL in capitals, by arXiv id or by citekey asks for the one normalised DOI and answers the same work as the search; a citekey without a DOI, an unknown citekey and a blank query are refused (group, case, text) with no upstream asked; an unknown DOI is a Crossref 404 after OpenAlex and Crossref were asked | |
+| wikirefs answers the article's DOIs, the held ones, the arXiv ids and the asked URL, asking Wikipedia's parse for the page | |
+| a reference list resolves the held reference, keeps the unresolved and raw ones, asks Crossref once; refused without a DOI; applied to a held source it writes one `references` edge, reported without it writes none | new step |
+| follow-ups ask OpenAlex then Semantic Scholar with the asked or default limit, rank the influential one first with its contexts and intents, propose `cites`, resolve the held paper; `since` drops the older paper; applied they write the one `cites` edge | `since` narrowing is a new step |
+| the retraction mirror is empty and idle, a refresh answers running, the job fetches the CSV once and the mirror holds its two rows | |
+| an assessment asks Crossref then OpenAlex and answers verdict, citations, year and recommendation; reported it records the check without touching the status; applied it writes the status; a differing status is kept and named without `forceStatus` and written with it; a retraction is always written, with its Crossref notice and the mirror's row; an unheld DOI records nothing; refusals ask nothing; one assessment row per held source, with its verdict | the kept-then-forced source is a new step |
+| the MCP tools answer the same works, lookup, wikirefs, references (OpenAlex fallback), assessment, mirror and follow-ups as Markdown, asking the same upstreams; `discover` and `assess` with no argument are refused before any upstream call | |
+
+Controller pass-through sweep (each run against the replay and the new suite):
+
+| # | mutation (`DiscoveryControllers`) | before: caught by | now caught by |
+|---|---|---|---|
+| 118 | discover's `notInDb` inverted | DiscoveryReplaySuite | DiscoveryRoutesSuite |
+| 119 | discover's `since` dropped | nothing (the date was masked) | DiscoveryRoutesSuite |
+| 120 | discover's `sort` dropped | DiscoveryReplaySuite | DiscoveryRoutesSuite |
+| 121 | discover's `limit` dropped | DiscoveryReplaySuite | DiscoveryRoutesSuite |
+| 122 | the references' `apply` dropped | nothing | DiscoveryRoutesSuite (new step) |
+| 123 | follow-ups' `since` dropped | nothing | DiscoveryRoutesSuite (new step) |
+| 124 | follow-ups' `limit` dropped | DiscoveryReplaySuite | DiscoveryRoutesSuite |
+| 125 | follow-ups' `apply` dropped | DiscoveryReplaySuite | DiscoveryRoutesSuite |
+| 126 | the assessment's `apply` dropped | DiscoveryReplaySuite | DiscoveryRoutesSuite |
+| 127 | the assessment's `forceStatus` inverted | nothing | DiscoveryRoutesSuite (new step) |
+| 128 | a refresh answers the status without starting the job | DiscoveryReplaySuite | DiscoveryRoutesSuite |
+| 129 | the wikirefs answer drops the held DOIs | DiscoveryReplaySuite | DiscoveryRoutesSuite |
+
+The grants and the refusal wording below the controllers stay with `DiscoveryHandlersSuite` and
+`DiscoveryMarkdownSuite`. Deleted: `DiscoveryReplaySuite`, `DiscoveryReplay`, `discovery.txt` (the last file of
+`oracle/acquisition/`) and `LibraryWrittenReplay`, whose last user it was. `DiscoveryUpstream` stays for
+`AcquireReplayFixture`.
+Time: replay mean 2.4 s over 225 pre-push runs (worst 20.5 s) → 4.2–9.3 s measured (six sources, 60-odd requests,
+three new steps).
+
 ## 3. Inventory
 
 `rewrite/m12/oracle-inventory.tsv` is regenerated with `python3 tools/refactor/OracleRetirement.py --write` in each
@@ -1216,6 +1263,7 @@ contract tests; this table is the list M12 reads.
 | BasemapOracleSuite | fetch, serve, remove, cancel, pause and resume a basemap layer | BasemapRoutesSuite (§2.40); the util-basemap range and service suites |
 | BasemapStorageOracleSuite | report the basemap store and its caches in the storage page | BasemapStorageSuite (§2.40) |
 | BasemapJobKindsOracleSuite | name every job kind and describe each job's subject | JobSubjectsSuite (§2.40); JobKindsSuite |
+| DiscoveryReplaySuite | discover literature, look a work up, read a Wikipedia article's references, list and apply references and follow-ups, refresh the retraction mirror, assess and write a status, over REST and MCP | DiscoveryRoutesSuite (§2.41); DiscoveryHandlersSuite; DiscoveryMarkdownSuite |
 
 ## 6. CI wiring
 
