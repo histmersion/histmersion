@@ -1386,6 +1386,15 @@ a missing one shows none. The search-highlighting case is unchanged.
 The library surface's copy of `pages.txt` is deleted; the server's copy stays for `ArticleRenderSuite` (the article
 page's fragments), the next candidate. Time: 0.2 s → 0.3 s.
 
+### 2.49 The AI traffic suite's inputs in code (follow-up to §2.14)
+
+`AiTrafficSuite`'s assertions were already outcomes and wire laws (§2.14, §2.42); the recorded transcript
+`traffic/ai.txt` only supplied what the scenarios offer the providers: the two tools (`search`, `facets`) with their
+descriptions and input schemas, and the four answer schemas (the classification, the probe, the ping, the findings).
+They are now literals in `AiTrafficSuite.Inputs`, taken unchanged from the transcript's first requests, and the
+transcript is deleted (no other reader). No law changed, so no mutation is recorded; the suite passes unchanged.
+Time: unchanged (5.5 s locally).
+
 ## 3. Inventory
 
 `rewrite/m12/oracle-inventory.tsv` is regenerated with `python3 tools/refactor/OracleRetirement.py --write` in each

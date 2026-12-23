@@ -46,22 +46,7 @@ final class AiTrafficSuite extends FunSuite:
 
   override val munitTimeout: ScalaDuration = ScalaDuration(5, "min")
 
-  private val recorded: String =
-    val source = Source.fromResource("traffic/ai.txt")
-    try source.mkString
-    finally source.close()
-
-  private val lines: Vector[String] = recorded.linesIterator.toVector
-
-  private def titles: Vector[String] = lines.filter(_.startsWith("## ")).map(_.stripPrefix("## "))
-
-  private def section(title: String): Vector[String] =
-    lines.dropWhile(_ != s"## $title").drop(1).takeWhile(!_.startsWith("## ")).filter(_.nonEmpty)
-
-  private def bodies(title: String): Vector[Json] =
-    section(title).collect {
-      case line if line.startsWith("  body: ") => Json.parse(line.stripPrefix("  body: ")).getOrElse(fail(line))
-    }
+  private def parsed(raw: String): Json = Json.parse(raw).getOrElse(fail(raw))
 
   private def at(json: Json, path: String*): Json =
     path.foldLeft(json)((node, step) =>
@@ -88,7 +73,7 @@ final class AiTrafficSuite extends FunSuite:
         }
 
   private val offered: Vector[ModelTurn.Offered] =
-    at(bodies(titles.head).head, "tools").asArray.getOrElse(Vector.empty).map { tool =>
+    Inputs.tools.map(parsed).map { tool =>
       ModelTurn.Offered(
         ToolName.lift.carried(written(text(at(tool, "name")))),
         AgentTool.Contribution.Description.lift.carried(written(text(at(tool, "description")))),
@@ -96,15 +81,13 @@ final class AiTrafficSuite extends FunSuite:
       )
     }
 
-  private def closed(title: String): Answer.Schema =
-    Answer.Schema.lift.carried(written(unclosed(at(bodies(title).head, "output_config", "format", "schema")).render))
+  private def closed(schema: String): Answer.Schema =
+    Answer.Schema.lift.carried(written(unclosed(parsed(schema)).render))
 
-  private val classification = closed(titles.head)
-  private val probe = closed("anthropic: an answer that is not the schema's")
-  private val ping = closed("anthropic: no tools, an answer schema with a description, cut at the token limit")
-  private val findings = Answer.Schema.lift.carried(
-    written(at(bodies("local with a key and strict tools").head, "response_format", "json_schema", "schema").render)
-  )
+  private val classification = closed(Inputs.classification)
+  private val probe = closed(Inputs.probe)
+  private val ping = closed(Inputs.ping)
+  private val findings = Answer.Schema.lift.carried(written(parsed(Inputs.findings).render))
 
   private def shape(of: Answer.Schema): Answer.Shape =
     Answer.Shape(of, Option.when(of == ping)(Answer.Description("one word back")))
@@ -767,6 +750,24 @@ final class AiTrafficSuite extends FunSuite:
     )
 
 object AiTrafficSuite:
+  object Inputs:
+    def tools: Vector[String] = Vector(
+      """{"name":"search","description":"Search the corpus by its filters","input_schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","title":"AgentSearchInput","type":"object","properties":{"query":{"description":"Free text: words AND-ed, \"a phrase\", -word, or","type":["string","null"]},"topics":{"description":"Every one required","type":"array","items":{"type":"string"}},"tags":{"description":"Every one required","type":"array","items":{"type":"string"}},"authors":{"description":"Any one, a substring of an author's name","type":"array","items":{"type":"string"}},"status":{"description":"Any of foundational|current|contested|superseded|debunked|retracted|unassessed","type":"array","items":{"type":"string"}},"from":{"description":"Period start, a signed year (BCE negative)","type":["integer","null"],"format":"int64"},"to":{"description":"Period end, a signed year","type":["integer","null"],"format":"int64"},"sort":{"description":"relevance|cited|period|year|oldest|title","type":["string","null"]},"limit":{"description":"Results per page","type":["integer","null"],"format":"int32"},"offset":{"description":"The next page's offset, from the listing's footer","type":["integer","null"],"format":"int32"}}}}""",
+      """{"name":"facets","description":"The values of one field","input_schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","title":"AgentFacetsInput","type":"object","required":["field"],"properties":{"field":{"description":"tags|authors|places|topics|status","type":"string"},"prefix":{"description":"Only values starting with this","type":["string","null"]}}}}"""
+    )
+
+    def classification: String =
+      """{"$schema":"https://json-schema.org/draft/2020-12/schema","$defs":{"StatedPeriod":{"title":"StatedPeriod","description":"The deep-time span the source is ABOUT (not its publication date); null if none","type":"object","required":["start","end"],"properties":{"start":{"$ref":"#/$defs/StatedYear"},"end":{"$ref":"#/$defs/StatedYear"},"name":{"type":["string","null"]}},"additionalProperties":false},"StatedYear":{"title":"StatedYear","type":"object","required":["value","unit"],"properties":{"value":{"description":"The number as written, always positive (3300 for 3300 BCE)","type":"integer","format":"int64"},"unit":{"description":"BCE | CE | calBP (calibrated years before 1950) | BP (UNcalibrated radiocarbon years)","type":"string"}},"additionalProperties":false}},"title":"Classification","type":"object","required":["summary","status","statusEvidence"],"properties":{"summary":{"description":"3-6 sentences: what the source argues and on what evidence","type":"string"},"topics":{"type":"array","items":{"type":"string"}},"regions":{"type":"array","items":{"type":"string"}},"tags":{"description":"lowercase_snake_case; prefer tags the facets tool lists","type":"array","items":{"type":"string"}},"period":{"description":"The deep-time span the source is ABOUT (not its publication date); null if none","anyOf":[{"$ref":"#/$defs/StatedPeriod"},{"type":"null"}]},"status":{"description":"foundational | current | contested | superseded | debunked | retracted | unassessed","type":"string"},"statusEvidence":{"description":"Why that status, from the text; empty if unassessed","type":"string"}},"additionalProperties":false}"""
+
+    def probe: String =
+      """{"$schema":"https://json-schema.org/draft/2020-12/schema","title":"ProbeAnswer","type":"object","required":["citekey","title"],"properties":{"citekey":{"type":"string"},"title":{"type":"string"},"year":{"type":["integer","null"],"format":"int32"}},"additionalProperties":false}"""
+
+    def ping: String =
+      """{"$schema":"https://json-schema.org/draft/2020-12/schema","title":"Ping","type":"object","required":["word"],"properties":{"word":{"type":"string"}},"additionalProperties":false}"""
+
+    def findings: String =
+      """{"additionalProperties":false,"required":["findings"],"$schema":"https://json-schema.org/draft/2020-12/schema","$defs":{"FindingProposal":{"additionalProperties":false,"required":["claim","quote","place","placeKind","start","end","periodName","tags","confidence"],"title":"FindingProposal","type":"object","properties":{"claim":{"description":"One claim the source makes, in your words, one sentence","type":"string"},"quote":{"description":"The sentence(s) of the text that state it, copied EXACTLY, 8-60 words","type":"string"},"place":{"description":"The place the claim is about, as a gazetteer would name it; null if none","type":["string","null"]},"placeKind":{"description":"What kind of place `place` is: site (a city, settlement or excavated site) | region (a country, landscape or province) | polity (a state, kingdom or empire) | water (a sea, lake or river) | unknown; null if no place","type":["string","null"]},"start":{"anyOf":[{"$ref":"#/$defs/StatedYear"},{"type":"null"}]},"end":{"anyOf":[{"$ref":"#/$defs/StatedYear"},{"type":"null"}]},"periodName":{"type":["string","null"]},"tags":{"type":["array","null"],"items":{"type":"string"}},"confidence":{"description":"high | medium | low | contested — how firmly the SOURCE states it","type":"string"}}},"StatedYear":{"additionalProperties":false,"required":["value","unit"],"title":"StatedYear","type":"object","properties":{"value":{"description":"The number as written, always positive (3300 for 3300 BCE)","type":"integer","format":"int64"},"unit":{"description":"BCE | CE | calBP (calibrated years before 1950) | BP (UNcalibrated radiocarbon years)","type":"string"}}}},"title":"Findings","type":"object","properties":{"findings":{"type":["array","null"],"items":{"$ref":"#/$defs/FindingProposal"}}}}"""
+
   enum Outcome derives CanEqual:
     case Answered, AnswerRefused, Refused, Unreadable, Unreachable, Failed
     case Http(status: Int)
