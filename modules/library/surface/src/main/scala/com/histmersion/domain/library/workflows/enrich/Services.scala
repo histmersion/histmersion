@@ -67,7 +67,10 @@ final class Services(
         .map(refusal => NonEmptyVector.one(LibraryControllers.Problem.Malformed(refusal.newtype)))
       source <- sources.get(key)
       scan <- sources.scan(source.citekey)
-      text <- scan.flatMap(_.converted).toRight(NonEmptyVector.one(EnrichSource.Refused.NoText(source.citekey)))
+      text <- scan
+        .map(_.trimmed)
+        .flatMap(_.converted)
+        .toRight(NonEmptyVector.one(EnrichSource.Refused.NoText(source.citekey)))
       findings <- sources.findings(source.citekey)
       config = settings.current
     yield EnrichSource.Loaded(

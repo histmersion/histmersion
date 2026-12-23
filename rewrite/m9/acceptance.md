@@ -3921,3 +3921,16 @@ null-content and measured-latency assertions for plain and whole-step clients. A
 ignored. The strict documentation build, full format check and failure canary pass; all eight Scala files pass
 ImportConventions. The separate first original enrichment comparison is still under development; no full
 frozen-block credit, reference edit, enforcement change or native build is claimed.
+
+### 16.42 Trim the enrichment scan before splitting or taking its head
+
+The enrichment owner trims the stored scan before checking for text, taking the classifier's head and
+building finding windows. This retains the original load boundary, including a stored trailing newline,
+without changing the stored source. Body.Text owns the pure trim operation. BodySuite covers surrounding
+whitespace, retained interior blank lines, slicing after trimming and an all-whitespace scan.
+
+This step groups Body, BodySuite and enrich.Services. Library model and surface compile; BodySuite passes
+11 uncached cases with none ignored. All three Scala files pass ImportConventions, and the strict documentation
+build, full format check and failure canary pass. An initial workflow selector invocation ignored both suites
+and establishes no workflow result. The subsequent original replay remains separate and pending; no full
+frozen-block credit, reference edit, enforcement change or native build is claimed.
