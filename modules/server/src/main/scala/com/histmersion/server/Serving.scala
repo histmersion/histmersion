@@ -176,7 +176,7 @@ import kernel.boundary.text.Show.shown
 import operations.grant.{Authorizer, Grant}
 import operations.registry.Undecodable
 import plugin.api.{Credential, Plugin}
-import server.data.InstalledStores
+import server.data.{Contributions, DataCheck, InstalledStores}
 import server.views.{ArticleMentioning, ArticleTitles}
 import util.basemap.{
   Basemap,
@@ -215,7 +215,7 @@ import util.process.Processes
 import util.runtime.Response as StreamResponse
 import util.runtime.{Graph, Live, Periodic, Scope, Serial, Startup}
 import util.settings.{Page, Reload, Setting, Write}
-import util.storage.{Files, Key, Location, Root, Watcher}
+import util.storage.{Content, Files, Key, Location, Root, Watcher}
 
 import hearth.kindlings.sconfigderivation.ConfigReader
 import io.netty.buffer.{ByteBufAllocator, UnpooledByteBufAllocator}
@@ -308,6 +308,61 @@ object Serving:
   def correctSpans(context: SystemContext^, bundled: Bundled): ServerExit =
     run(context, bundled, Listening.untilStopped, SpanCorrecting.Start.CorrectSpans)
 
+  def dataCheck(context: SystemContext^, bundled: Bundled, url: String, report: String): ServerExit =
+    val asked = context.environment.updated("HISTMERSION_DB_URL", url)
+    val (directory, name) = report.splitAt(report.lastIndexOf('/') + 1)
+    val checked = for
+      (_, _, _, layers) <- layered(reference = bundled.reference, environment = asked, userHome = context.userHome)
+      database <- DatabaseConfig.settings(layers.resolved).left.map(_.sentence)
+      root <- ConfigReader[Root].from(ConfigValueFactory.fromAnyRef(directory)).left.map(_.toString)
+      key <- ConfigReader[Key].from(ConfigValueFactory.fromAnyRef(name)).left.map(_.toString)
+      files <- Files.mount(Location.Scratch, root).left.map(_.toString)
+    yield Database.open(database, Instance.Holder("histmersion-data-check")) { opened =>
+      DataCheck(opened.transactor, Contributions.all, DataCheck.fetch).report(DataCheck.target(url)).flatMap { found =>
+        files.write(key, Content.utf8(DataCheck.json(found))).map { _ =>
+          Logger.root.info(s"data check: ${DataCheck.summary(found)}; the report is $report")
+          DataCheck.exit(found)
+        }
+      }
+    }
+    checked match
+      case Right(Right(Right(exit)))    => exit
+      case Right(Right(Left(problems))) =>
+        Logger.root.error(s"the data check could not finish: ${problems.toString}")
+        ServerExit.Failed
+      case Right(Left(problems)) =>
+        Logger.root.error(s"the database could not be opened: ${problems.toString}")
+        ServerExit.Failed
+      case Left(problem) =>
+        Logger.root.error(s"the data check could not start: $problem")
+        ServerExit.Failed
+
+  private def layered(
+      reference: String,
+      environment: Map[String, String],
+      userHome: String
+  ): Either[String, (Root, Key, StoredSettingsFile, Layers)] =
+    val settingsFile = Layers.UserFile.located(environment, userHome)
+    for
+      root <- ConfigReader[Root].from(ConfigValueFactory.fromAnyRef(settingsFile.directory)).left.map(_.toString)
+      settingsKey <- ConfigReader[Key].from(ConfigValueFactory.fromAnyRef(settingsFile.name)).left.map(_.toString)
+      backup <- ConfigReader[Key].from(ConfigValueFactory.fromAnyRef(s"${settingsFile.name}.bak")).left.map(_.toString)
+      backupName <- ConfigReader[Write.Backup]
+        .from(ConfigValueFactory.fromAnyRef(s"${settingsFile.name}.bak"))
+        .left
+        .map(_.toString)
+      stored = StoredSettingsFile(root, file = settingsKey, backup = backup, backupName = backupName)
+      written <- stored.read.left.map(_.toString)
+      included <- LayeredSettings.included(written, stored).left.map(_.toString)
+      userFile = Layers.UserFile.of(Some(settingsFile.path), written, included)
+      layers <- Layers.of(reference, userFile, environment).left.map {
+        case unreadable @ Setting.Problem.Unreadable(_) => unreadable.toString
+        case refused @ (Setting.Problem.Mistyped(_, _) | Setting.Problem.Malformed(_) |
+            Setting.Problem.Undeclared(_)) =>
+          refused.sentence.toString
+      }
+    yield (root, settingsKey, stored, layers)
+
   private def run(
       context: SystemContext^,
       bundled: Bundled,
@@ -331,26 +386,13 @@ object Serving:
       http.send(Request.get(url)).flatMap(response => document(response.body.text))
     val environment = context.environment
     val userHome = context.userHome
-    val settingsFile = Layers.UserFile.located(environment, userHome)
     val clock = context.clock
     val started = for
-      root <- ConfigReader[Root].from(ConfigValueFactory.fromAnyRef(settingsFile.directory)).left.map(_.toString)
-      settingsKey <- ConfigReader[Key].from(ConfigValueFactory.fromAnyRef(settingsFile.name)).left.map(_.toString)
-      backup <- ConfigReader[Key].from(ConfigValueFactory.fromAnyRef(s"${settingsFile.name}.bak")).left.map(_.toString)
-      backupName <- ConfigReader[Write.Backup]
-        .from(ConfigValueFactory.fromAnyRef(s"${settingsFile.name}.bak"))
-        .left
-        .map(_.toString)
-      stored = StoredSettingsFile(root, file = settingsKey, backup = backup, backupName = backupName)
-      written <- stored.read.left.map(_.toString)
-      included <- LayeredSettings.included(written, stored).left.map(_.toString)
-      userFile = Layers.UserFile.of(Some(settingsFile.path), written, included)
-      layers <- Layers.of(reference, userFile, environment).left.map {
-        case unreadable @ Setting.Problem.Unreadable(_) => unreadable.toString
-        case refused @ (Setting.Problem.Mistyped(_, _) | Setting.Problem.Malformed(_) |
-            Setting.Problem.Undeclared(_)) =>
-          refused.sentence.toString
-      }
+      (root, settingsKey, stored, layers) <- layered(
+        reference = reference,
+        environment = environment,
+        userHome = userHome
+      )
       database <- DatabaseConfig.settings(layers.resolved).left.map(_.sentence)
       access <- AccessConfig.access(layers.resolved).left.map(_.toString)
       catalogue = ReferenceConf.of(reference).catalogue

@@ -25,11 +25,15 @@ import scala.jdk.CollectionConverters.*
     volumes = Inspector.Volumes.disk
   )
   val exit = arguments match
-    case Seq("--self-check")    => Serving.selfCheck(bundled, ByteBufAllocator.DEFAULT)
-    case Seq("--correct-spans") => Serving.correctSpans(context, bundled)
-    case Seq()                  => Serving.serve(context, bundled, Serving.Listening.untilStopped)
-    case _                      =>
-      Logger.root.error(s"unknown arguments: ${arguments.mkString(" ")}; only --self-check or --correct-spans")
+    case Seq("--self-check")              => Serving.selfCheck(bundled, ByteBufAllocator.DEFAULT)
+    case Seq("--correct-spans")           => Serving.correctSpans(context, bundled)
+    case Seq("--data-check", url, report) => Serving.dataCheck(context, bundled, url = url, report = report)
+    case Seq()                            => Serving.serve(context, bundled, Serving.Listening.untilStopped)
+    case _                                =>
+      Logger.root.error(
+        s"unknown arguments: ${arguments.mkString(" ")}; " +
+          "only --self-check, --correct-spans or --data-check <jdbc-url> <report.json>"
+      )
       ServerExit.Usage
   if exit != ServerExit.Stopped then System.exit(exit.code)
 }

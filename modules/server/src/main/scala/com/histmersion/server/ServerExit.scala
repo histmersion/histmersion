@@ -1,15 +1,18 @@
-package com.histmersion.server
+package com.histmersion
+package server
 
-import com.histmersion.kernel.Newtype
+import kernel.Newtype
+
 import io.github.iltotore.iron.constraint.any.Pure
 
 enum ServerExit derives CanEqual:
-  case Stopped, Usage, Failed
+  case Stopped, Usage, Found, Failed
   case Restarting(asked: ServerExit.Code)
 
   def code: Int = this match
     case Stopped           => 0
     case Usage             => 1
+    case Found             => 2
     case Failed            => 3
     case Restarting(asked) => asked.status
 
