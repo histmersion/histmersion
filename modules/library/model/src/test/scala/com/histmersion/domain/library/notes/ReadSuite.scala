@@ -9,6 +9,7 @@ import domain.library.citations.Edge
 import domain.library.findings.Finding
 import domain.library.sources.{Body, Import, Source}
 
+import hearth.kindlings.optics.syntax.*
 import munit.FunSuite
 
 final class ReadSuite extends FunSuite:
@@ -59,7 +60,7 @@ final class ReadSuite extends FunSuite:
       region = None,
       latitude = latitude,
       longitude = longitude,
-      period = SourceNote.Read.Span(start = Some(SourceNote.Read.Number(-1250L)), end = None),
+      period = none,
       periodName = None,
       tags = Vector.empty,
       confidence = Some(Finding.Confidence.High),
@@ -86,7 +87,7 @@ final class ReadSuite extends FunSuite:
       Left(Vector(SourceNote.Problem.Malformed(Citekey.typeName)))
     )
 
-  test("a reversed period is turned round; a half period is none; a year the kernel cannot hold is malformed"):
+  test("a reversed period is turned round; a half period is refused; a year the kernel cannot hold is malformed"):
     val reversed = SourceNote.Read.Span(
       start = Some(SourceNote.Read.Number(-1200L)),
       end = Some(SourceNote.Read.Number(-1500L))
@@ -97,7 +98,17 @@ final class ReadSuite extends FunSuite:
       Right((Period.from(start = Year(-1500L), end = Year(-1200L)).toOption, Some(Year(2020L))))
     )
     val half = SourceNote.Read.Span(start = Some(SourceNote.Read.Number(-1200L)), end = None)
-    assertEquals(imported(read(citekey = walls, period = half), None).map(_.put.period), Right(None))
+    assertEquals(
+      imported(read(citekey = walls, period = half), None).left.map(_.toVector),
+      Left(Vector(SourceNote.Problem.OpenPeriod))
+    )
+    val until = SourceNote.Read.Span(start = None, end = Some(SourceNote.Read.Number(-1200L)))
+    val openFinding = noted(latitude = None, longitude = None).modify(_.period).setTo(until)
+    assertEquals(
+      imported(read(citekey = walls, findings = Vector(openFinding)), None).left.map(_.toVector),
+      Left(Vector(SourceNote.Problem.OpenPeriod))
+    )
+    assertEquals(imported(read(citekey = walls, period = none), None).map(_.put.period), Right(None))
     assertEquals(
       imported(read(citekey = walls, year = Some(SourceNote.Read.Number(Long.MaxValue))), None).left.map(_.toVector),
       Left(Vector(SourceNote.Problem.Malformed(Year.typeName)))

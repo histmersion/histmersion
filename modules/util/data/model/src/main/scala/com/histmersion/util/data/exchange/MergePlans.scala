@@ -33,6 +33,7 @@ object MergePlans:
     def manifest: Bundle.Manifest
     def entries: Vector[PlanMerge.Entry]
     def problems: Vector[Problems]
+    def notes: Vector[PlanQuestions.Text] = Vector.empty
     def texts(digests: Set[Bundle.Digest]): Either[Problems, Map[Bundle.Digest, Diff3.Text]]
 
   def apply(planner: MergePlanner, snapshots: MergePlanner.Snapshots, reader: Reader): MergePlans =
@@ -49,7 +50,8 @@ object MergePlans:
         resolutions.answers,
         resolutions.editions,
         settings,
-        problems = opened.problems
+        problems = opened.problems,
+        notes = opened.notes
       )
       for
         needed <- snapshots.texts(request)

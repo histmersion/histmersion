@@ -55,7 +55,9 @@ final case class FindingLine(
 
   private def decoded(line: Bundle.File.Lines): Either[Problems, FindingLine.Fields] =
     for
-      span <- period.fold[Either[Problems, Option[Period]]](Right(None))(_.model.map(Some(_)))
+      span <- period.fold[Either[Problems, Option[Period]]](Right(None))(
+        _.model(Entry.Name("entities/findings.ndjson"), line).map(Some(_))
+      )
       sureness <- confidence.fold[Either[Problems, Option[Finding.Confidence]]](Right(None))(word =>
         FindingRow.confidence(word).map(Some(_)).toRight(FindingLine.invalid(line))
       )

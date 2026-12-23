@@ -117,7 +117,8 @@ object ImportedBundles:
           resolutions.answers,
           resolutions.editions,
           settings,
-          problems = opened.problems
+          problems = opened.problems,
+          notes = opened.notes
         )
         for
           _ <- resolutions.checked(opened.manifest.bundleId)

@@ -63,8 +63,9 @@ final class BundleContractSuite extends FunSuite:
   )
   private def blobBytes: Vector[Byte] = Vector.tabulate(10000)(_.toByte)
   private def blob: Bundle.Blob = Bundle.Blob(BundleEncoding.sha256(blobBytes), Bundle.Bytes(10000L))
-  private def payload: Bundle.Payload = Bundle.Payload.read(
-    """{"uid":"01920000-0000-7000-8000-000000000001","origin":"01910000-0000-7000-8000-0000000000aa","updatedAt":"2026-12-13T00:00:00Z","title":"synthetic","bodySha256":""" + writeToString(
+  private def payload: Bundle.Payload = recorded("")
+  private def recorded(fields: String): Bundle.Payload = Bundle.Payload.read(
+    """{"uid":"01920000-0000-7000-8000-000000000001","origin":"01910000-0000-7000-8000-0000000000aa","updatedAt":"2026-12-13T00:00:00Z","title":"synthetic"""" + fields + ""","bodySha256":""" + writeToString(
       blob.sha256
     ) + "}"
   )
@@ -77,7 +78,7 @@ final class BundleContractSuite extends FunSuite:
 
   private def source: Bundle.Source = checkedSource(Decoding.Records)
 
-  private def checkedSource(decoding: Decoding): Bundle.Source = new Bundle.Source:
+  private def checkedSource(decoding: Decoding, record: Bundle.Payload = payload): Bundle.Source = new Bundle.Source:
     def checked(entry: Entry, payload: Bundle.Payload, line: Bundle.File.Lines): Either[Problems, Bundle.References] =
       decoding match
         case Decoding.Records => StoredBundleReferences.read(entry, payload, line)
@@ -102,7 +103,7 @@ final class BundleContractSuite extends FunSuite:
     ): Either[Problems, Bundle.Page] =
       val _ = (name, size)
       val row =
-        Bundle.Row(Bundle.Cursor("one"), payload, Vector(BundleContractSuite.this.blob, BundleContractSuite.this.blob))
+        Bundle.Row(Bundle.Cursor("one"), record, Vector(BundleContractSuite.this.blob, BundleContractSuite.this.blob))
       Right(Bundle.Page(if after.isEmpty && scope.since.isEmpty then Vector(row) else Vector.empty, None))
     def consistent(scope: Bundle.Scope, metadata: Bundle.Metadata, files: Vector[Bundle.File]): Either[Problems, Unit] =
       val _ = (scope, metadata, files)
@@ -119,11 +120,12 @@ final class BundleContractSuite extends FunSuite:
       twin: Twin,
       files: Files,
       permit: Permit = Permit(),
-      clock: Clock = Clock.fixed(Instant.parse("2026-12-13T00:00:00Z"), ZoneOffset.UTC)
+      clock: Clock = Clock.fixed(Instant.parse("2026-12-13T00:00:00Z"), ZoneOffset.UTC),
+      origin: Bundle.Source = source
   ): BundleService =
     val archives = StoredBundles(
       files,
-      source,
+      origin,
       settings,
       Schema.Version("116"),
       BundleEncoding,
@@ -254,6 +256,39 @@ final class BundleContractSuite extends FunSuite:
         assertEquals(files.list(Key.Root), before)
         assert(archives.read(Input(Vector.empty))(_ => Right(())).isLeft)
         assertEquals(files.list(Key.Root), before)
+      }
+
+    test(s"${twin.toString}: a record's year-0 span is read corrected and re-stamped, and the change is a note"):
+      stored(twin) {
+        val files = summon[Files]
+        val spanned = checkedSource(Decoding.Records, recorded(""","period":{"start":0,"end":5}"""))
+        val bundles = service(twin, files, origin = spanned)
+        val created =
+          bundles.create(Bundle.Scope(None))(using writeGrant).fold(problems => fail(problems.toString), identity)
+        val bytes =
+          bundles.download(created.sha256)(collect)(using readGrant).fold(problems => fail(problems.toString), identity)
+        val archives = StoredBundles(
+          files,
+          spanned,
+          settings,
+          Schema.Version("116"),
+          BundleEncoding,
+          Clock.fixed(Instant.parse("2026-12-13T00:00:00Z"), ZoneOffset.UTC)
+        )
+        val read = archives
+          .read(Input(bytes))(opened => Right((opened.problems, opened.entries.map(_.payload), opened.notes)))
+          .fold(problems => fail(problems.toString), identity)
+        assertEquals(read._1, Vector.empty)
+        assertEquals(read._2.size, 1)
+        read._2.foreach { corrected =>
+          assert(Bundle.Payload.text(corrected).contains(""""period":{"end":5,"start":1}"""), corrected.toString)
+          assertEquals(BundleEncoding.checked(entry, corrected, Bundle.File.Lines(1)), Right(()))
+        }
+        assertEquals(read._3.size, 1)
+        assert(
+          read._3.forall(_.toString.contains("entities/sources.ndjson line 1: period 0..5 read as 1..5")),
+          read._3.toString
+        )
       }
 
     test(s"${twin.toString}: download metadata does not accumulate or decode record bodies"):

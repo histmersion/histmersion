@@ -20,6 +20,7 @@ import java.security.MessageDigest
 import java.time.Instant
 import java.util.UUID
 
+import scala.annotation.tailrec
 import scala.util.Try
 
 object BundleEncoding extends Bundle.Codec:
@@ -34,6 +35,8 @@ object BundleEncoding extends Bundle.Codec:
       BundleEncoding.stamped(entry, payload, line)
     def checked(entry: Entry, payload: Bundle.Payload, line: Bundle.File.Lines): Either[Problems, Unit] =
       BundleEncoding.checked(entry, payload, line)
+    def corrected(entry: Entry, payload: Bundle.Payload, line: Bundle.File.Lines): Either[Problems, Bundle.Corrected] =
+      BundleEncoding.corrected(entry, payload, line)
     def bytes(payload: Bundle.Payload): Vector[Byte] = BundleEncoding.bytes(payload)
     def sha256(bytes: Vector[Byte]): Bundle.Digest = BundleEncoding.sha256(bytes)
     def contentId(
@@ -134,6 +137,97 @@ object BundleEncoding extends Bundle.Codec:
           }
         }
     }
+
+  def corrected(entry: Entry, payload: Bundle.Payload, line: Bundle.File.Lines): Either[Problems, Bundle.Corrected] =
+    parsed(entry.name, payload, line).flatMap { json =>
+      json.asObject.fold[Either[Problems, Bundle.Corrected]](Right(Bundle.Corrected(payload, Vector.empty))) { obj =>
+        @tailrec def loop(
+            rest: List[PeriodLocator.Found],
+            current: JsonObject,
+            changes: List[Bundle.Corrected.Change]
+        ): Either[Problems, Bundle.Corrected] =
+          rest match
+            case found :: more =>
+              found.bounds.verdict match
+                case Bundle.Corrected.Bounds.Verdict.Kept      => loop(more, current, changes)
+                case Bundle.Corrected.Bounds.Verdict.Unfixable =>
+                  refused(Bundle.Refused.UncorrectableSpan(entry.name, line, found.field, found.bounds))
+                case Bundle.Corrected.Bounds.Verdict.Fixed(after) =>
+                  val change =
+                    Bundle.Corrected.Change(entry.name, line, found.field, before = found.bounds, after = after)
+                  loop(more, found.replaced(current, after), change :: changes)
+            case Nil =>
+              if changes.isEmpty then Right(Bundle.Corrected(payload, Vector.empty))
+              else
+                stamped(entry, Bundle.Payload.read(writeToString(Json.fromJsonObject(current))), line)
+                  .map(Bundle.Corrected(_, changes.reverse.toVector))
+        loop(PeriodLocator.periods(obj).toList, obj, Nil)
+      }
+    }
+
+  private object PeriodLocator:
+    final case class Found(field: Bundle.Corrected.Field, bounds: Bundle.Corrected.Bounds, at: Found.At):
+      def replaced(obj: JsonObject, after: Bundle.Corrected.Bounds): JsonObject = at match
+        case Found.At.Top                  => obj.remove("period").add("period", written(after))
+        case Found.At.Element(list, index) =>
+          obj(list).flatMap(_.asArray).fold(obj) { elements =>
+            obj
+              .remove(list)
+              .add(
+                list,
+                Json.fromValues(elements.zipWithIndex.map { (element, position) =>
+                  if position != index then element
+                  else
+                    element.asObject
+                      .fold(element)(inner => Json.fromJsonObject(inner.remove("period").add("period", written(after))))
+                })
+              )
+          }
+
+    object Found:
+      enum At derives CanEqual:
+        case Top
+        case Element(list: String, index: Int)
+
+    private val lists: Vector[String] = Vector("names", "relations", "types")
+
+    def periods(obj: JsonObject): Vector[Found] =
+      val top = obj("period").flatMap(bounds).map(found => Found(Bundle.Corrected.Field("period"), found, Found.At.Top))
+      val nested = lists.flatMap { list =>
+        obj(list).flatMap(_.asArray).toVector.flatMap(_.zipWithIndex).flatMap { (element, index) =>
+          element.asObject
+            .flatMap(_("period"))
+            .flatMap(bounds)
+            .map(found =>
+              Found(
+                Bundle.Corrected.Field.read(s"$list[${index.toString}].period"),
+                found,
+                Found.At.Element(list, index)
+              )
+            )
+        }
+      }
+      top.toVector ++ nested
+
+    private def bounds(json: Json): Option[Bundle.Corrected.Bounds] =
+      json.asObject.filter(_.fields.forall((name, _) => name == "start" || name == "end")).flatMap { obj =>
+        val start = year(obj("start"))
+        val end = year(obj("end"))
+        Option.when(start.forall(_.isDefined) && end.forall(_.isDefined))(
+          Bundle.Corrected.Bounds(start = start.flatten, end = end.flatten)
+        )
+      }
+
+    private def year(json: Option[Json]): Option[Option[Bundle.Corrected.Stated]] =
+      json.filterNot(_.isNull).map(_.asNumber.flatMap(_.value.toLongOption).map(Bundle.Corrected.Stated.read))
+
+    private def written(bounds: Bundle.Corrected.Bounds): Json =
+      Json.fromJsonObject(
+        JsonObject(
+          bounds.start.map(year => "start" -> Json.fromLong(Bundle.Corrected.Stated.number(year))).toVector ++
+            bounds.end.map(year => "end" -> Json.fromLong(Bundle.Corrected.Stated.number(year)))
+        )
+      )
 
   def contentId(
       metadata: Bundle.Metadata,

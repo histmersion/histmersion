@@ -8,7 +8,7 @@ import domain.kernel.time.{Period, Year}
 import domain.research.articles.{Article as Record, ArticleExchange, Slug}
 import kernel.Newtype
 import kernel.boundary.json.NewtypeJson.given
-import util.data.exchange.{Bundle, Kind}
+import util.data.exchange.{Bundle, Entry, Kind}
 import util.database.stored.StoredCreator
 import util.identity.{Origin, Record as Identity}
 import util.nonempty.NonEmptyVector
@@ -26,10 +26,15 @@ import scala.util.Try
 sealed trait ResearchLine
 
 object ResearchLine:
-  final case class Span(start: Year, end: Year) derives KindlingsJsonValueCodec
+  final case class Span(start: Option[Year], end: Option[Year]) derives KindlingsJsonValueCodec:
+    def model(entry: Entry.Name, line: Bundle.File.Lines): Either[Problems, Period] =
+      start
+        .zip(end)
+        .toRight(NonEmptyVector.one(Bundle.Refused.OpenSpan(entry, line, Bundle.Corrected.Field("period"))))
+        .flatMap((first, last) => Period.from(start = first, end = last))
 
   object Span:
-    def of(period: Period): Span = period.transformInto[Span]
+    def of(period: Period): Span = Span(start = Some(period.start), end = Some(period.end))
 
   final case class Article(
       uid: Id[Identity],
@@ -51,8 +56,8 @@ object ResearchLine:
       for
         known <- Record.Kind.of(kind).toRight(invalid)
         by <- creator.fold(Some(Creator.unrecorded))(_.creator).toRight(invalid)
-        span <- period.fold[Either[Problems, Option[Period]]](Right(None))(value =>
-          Period.from(start = value.start, end = value.end).map(Some(_))
+        span <- period.fold[Either[Problems, Option[Period]]](Right(None))(
+          _.model(Kind.Article.entry, line).map(Some(_))
         )
       yield this
         .into[Record]
