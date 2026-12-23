@@ -251,7 +251,7 @@ import kernel.boundary.text.Show.shown
 import operations.grant.{Authorizer, Grant}
 import operations.registry.Undecodable
 import plugin.api.{Credential, Plugin}
-import server.data.{Contributions, DataCheck, InstalledStores}
+import server.data.{Contributions as DataContributions, DataCheck, InstalledStores}
 import server.views.{ArticleMentioning, ArticleTitles}
 import util.basemap.{
   Basemap,
@@ -602,12 +602,14 @@ object Serving:
       key <- ConfigReader[Key].from(ConfigValueFactory.fromAnyRef(name)).left.map(_.toString)
       files <- Files.mount(Location.Scratch, root).left.map(_.toString)
     yield Database.open(database, Instance.Holder("histmersion-data-check")) { opened =>
-      DataCheck(opened.transactor, Contributions.all, DataCheck.fetch).report(DataCheck.target(url)).flatMap { found =>
-        files.write(key, Content.utf8(DataCheck.json(found))).map { _ =>
-          Logger.root.info(s"data check: ${DataCheck.summary(found)}; the report is $report")
-          DataCheck.exit(found)
+      DataCheck(opened.transactor, DataContributions.all, DataCheck.fetch)
+        .report(DataCheck.target(url))
+        .flatMap { found =>
+          files.write(key, Content.utf8(DataCheck.json(found))).map { _ =>
+            Logger.root.info(s"data check: ${DataCheck.summary(found)}; the report is $report")
+            DataCheck.exit(found)
+          }
         }
-      }
     }
     checked match
       case Right(Right(Right(exit)))    => exit
