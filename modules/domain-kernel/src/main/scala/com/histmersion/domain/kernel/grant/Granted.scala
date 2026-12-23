@@ -38,6 +38,14 @@ object Granted:
       Minting.atOperations()
       new SettingsWrite(principal)
 
+  final class SettingsAdmin @publicInBinary private[grant] (val principal: Principal)
+      extends Granted[Permission.SettingsAdmin]
+
+  object SettingsAdmin:
+    inline def apply(principal: Principal): SettingsAdmin =
+      Minting.atOperations()
+      new SettingsAdmin(principal)
+
   final class PersonalRead @publicInBinary private[grant] (val principal: Principal)
       extends Granted[Permission.PersonalRead]
 
