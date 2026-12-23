@@ -48,6 +48,9 @@ final class RunControllers(
       options <- RunOptionsParser.started(asked, RunJobs.Document.lift.carried(base))
       params <- AgentStateControllers.document(AgentState.Value.lift.carried(options), limits.current)
       caps <- budgets.defaults(RunJobs.Pipeline.lift.carried(asked.pipeline))
+      parent <- asked.parent.fold[Either[Problems, Option[Id[RunJobs.Row]]]](Right(None))(id =>
+        runs.found(Id.lift[RunJobs.Row].carried(id)).map(found => Some(found.row.id))
+      )
       lease <- held
       record <- engine.start(
         lease,
@@ -81,7 +84,7 @@ final class RunControllers(
             .modify(_.goal)
             .setTo(asked.goal.map(RunJobs.Goal.lift.carried(_)))
             .modify(_.parent)
-            .setTo(asked.parent.map(Id.lift[RunJobs.Row].carried(_)))
+            .setTo(parent)
             .modify(_.origin)
             .setTo(Some(RunJobs.Origin("person")))
         )

@@ -88,7 +88,7 @@ object PlanGoal:
           case None => next(rest, accepted, errors = errors :+ Words.badSlug(child.slug), dropped = dropped)
           case Some(_) if Words.blank(child.title) =>
             next(rest, accepted, errors = errors :+ OpenWork.Text("give a sub-goal title"), dropped = dropped)
-          case Some(slug) if slug == goal || taken(slug) || accepted.exists(_.slug == child.slug) =>
+          case Some(slug) if slug == goal || taken(slug) || accepted.exists(_.slug == Subject.lift.carried(slug)) =>
             next(rest, accepted, errors = errors, dropped = dropped :+ Words.taken(slug))
           case Some(slug) =>
             next(

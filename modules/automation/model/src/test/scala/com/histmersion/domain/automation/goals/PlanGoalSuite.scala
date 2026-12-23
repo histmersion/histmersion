@@ -72,6 +72,22 @@ final class PlanGoalSuite extends FunSuite:
     assertEquals(proposed.queries, Vector(OpenWork.Text("new query")))
     assertEquals(proposed.dropped.size, 4)
 
+  test("L3: two sub-goals differing only by surrounding space are one sub-goal; the second is dropped"):
+    val spaced = child.modify(_.slug).setTo(Subject(" zq-child "))
+    val proposed = PlanGoal
+      .check(
+        answer.modify(_.subGoals).setTo(Vector(child, spaced)),
+        goal,
+        Set.empty,
+        Set.empty,
+        caps.modify(_.subGoals).setTo(PlanGoal.Limit(2)),
+        identifiers,
+        RunSteps.Round.More
+      )
+      .fold(why => fail(why.toString), identity)
+    assertEquals(proposed.subGoals.map(_.slug), Vector(Subject("zq-child")))
+    assertEquals(proposed.dropped.size, 1)
+
   test("fixable invalid slug, title, DOI, query and rationale request a retry"):
     val invalid = Vector(
       answer.modify(_.rationale).setTo(OpenWork.Text(" ")),
