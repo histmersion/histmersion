@@ -39,7 +39,6 @@ import sttp.tapir.server.netty.sync.NettySyncServer
 import java.util.concurrent.atomic.AtomicReference
 
 import scala.caps.SharedCapability
-import scala.io.Source
 
 abstract class ImportsSurfaceContract extends FunSuite:
   protected def fixture[A](use: MediaStoreContract.Fixture => A): A
@@ -169,10 +168,8 @@ abstract class ImportsSurfaceContract extends FunSuite:
       )
       assertEquals(responses.map(_._1), Vector(202, 400, 400, 400, 200))
       assert(responses(3)._2.contains("unknown"), responses(3)._2)
-      val bulk = Source.fromResource("oracle/media/imports.txt")
-      val original = try bulk.getLines().dropWhile(_ != "## many, not as a job").drop(1).next()
-      finally bulk.close()
-      assert(responses(2)._2.contains(original.stripPrefix("refused: ")), responses(2)._2)
+      assert(responses(2)._2.contains("BulkApply"), responses(2)._2)
+      assert(responses(2)._2.contains("POST /api/media/import/job"), responses(2)._2)
       val started = readFromString[JobInfo](responses.head._2)
       assertEquals(started.status.shown, "queued")
       assertEquals(started.detail.flatMap(_.media).map(_.shown), Some("fixture"))

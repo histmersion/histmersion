@@ -56,7 +56,7 @@ import kernel.Like
 import kernel.boundary.text.Show.shown
 import operations.grant.{Authorizer, Grant}
 import plugin.api.{Plugin, Registry, SourceCollection, SourceFetcher}
-import util.database.{SharedState, SharedTransactor}
+import util.database.{DatabaseSettings, SharedState, SharedTransactor}
 import util.http.{Client, Http, Response, Status}
 import util.identity.Ids
 import util.jobs.{Job, JobService}
@@ -101,11 +101,11 @@ abstract class AssetServiceContract extends FunSuite:
 
   private def figures(world: World): Vector[Asset] = loaded(world.assets.figures(source))
 
-  test("the original Open Library sequence retains its reports, requests, bytes, links and checkpoints"):
+  test("an Open Library cover sequence reports, requests, stores, links and checkpoints what it found"):
     admitted() { world =>
       given Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
-      OpenLibraryOracle.replay(world, illustrationRules)
-      world.stored(ImportRows.Oracle.Imports, Set("open-library"))
+      OpenLibraryCovers.checked(world, illustrationRules)
+      world.database.foreach(ImportRows.intact)
     }
 
   private def coverRequest(mode: OpenLibraryService.Mode) = CoverRun.Request(
@@ -2957,7 +2957,7 @@ object AssetServiceContract:
       sourcePictures: SourcePictures,
       cover: CoverService,
       coverCandidates: CoverCandidates,
-      stored: (ImportRows.Oracle, Set[String]) -> Unit = (_, _) => ()
+      database: Option[DatabaseSettings] = None
   ):
     def upload(source: Asset.Source, provider: Asset.Provider, key: Asset.Key, bytes: Bytes, creator: Creator)(using
         Granted.MediaWrite

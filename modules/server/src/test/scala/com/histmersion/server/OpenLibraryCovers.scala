@@ -25,37 +25,26 @@ import util.http.{Client, Header, Http, Response, Status}
 import util.storage.Content
 
 import com.github.plokhotnyuk.jsoniter_scala.core.readFromString
-import hearth.kindlings.jsoniterjson.Json
-import hearth.kindlings.jsoniterjson.codec.JsonCodec
 import munit.Assertions
 
 import java.nio.charset.StandardCharsets.UTF_8
 import java.time.Duration
 import java.util.concurrent.atomic.AtomicReference
 
-import scala.io.Source
-
-object OpenLibraryOracle extends Assertions:
+object OpenLibraryCovers extends Assertions:
   private def loaded[A](answer: Either[Problems, A]): A = answer.fold(problems => fail(problems.toString), identity)
 
-  private def original: String =
-    val source = Source.fromResource("oracle/media/imports.txt")
-    try source.mkString
-    finally source.close()
+  private def cover(isbn: String, size: String): String =
+    s"https://covers.openlibrary.org/b/isbn/$isbn-$size.jpg?default=false"
 
-  private def field(value: Json, name: String): Json = value.asObject.flatMap(_(name)).getOrElse(fail(s"no $name"))
-  private def string(value: Json, name: String): String = field(value, name).asString.getOrElse(fail(s"no $name text"))
+  private def served(url: String): Vector[Byte] = Vector[Byte](-1, -40, -1) ++ s"cover $url".getBytes(UTF_8).toVector
 
-  def replay(world: AssetServiceContract.World, rules: FigurePick.Rules)(using
+  private def report(text: String): MediaCovers.Report = readFromString[MediaCovers.Report](text)
+
+  def checked(world: AssetServiceContract.World, rules: FigurePick.Rules)(using
       Granted.LibraryWrite,
       Granted.MediaWrite
   ): Unit =
-    val oracle = original
-    val reports = "(?ms)^## covers: .*?^report: (\\{.*?^\\})".r
-      .findAllMatchIn(oracle)
-      .map(found => readFromString[MediaCovers.Report](Option(found.group(1)).getOrElse(fail("no report"))))
-      .toVector
-    assertEquals(reports.size, 4)
     val creator = Creator.Manual(Creator.Part.Known(Creator.Surface.Internal))
     val keys = Vector(
       CoverCandidates.Keys(Asset.Source("zqol2000_a"), Some(CoverChoice.Isbn("9780000000001")), None, None),
@@ -90,12 +79,12 @@ object OpenLibraryOracle extends Assertions:
           Response(
             Status(200),
             Vector(Header(Header.Name("Content-Type"), Header.Value("image/jpeg"))),
-            Content.from((Vector[Byte](-1, -40, -1) ++ s"cover $url".getBytes(UTF_8).toVector).iterator)
+            Content.from(served(url).iterator)
           )
         )
     }
     val waiting = new MediaHttp.Wait:
-      def pause(period: Duration): Unit = fail("the original cover fixture has no retries")
+      def pause(period: Duration): Unit = fail("the cover fixture has no retries")
     val fetch = CoverFiles.Remote(
       OpenLibrary.Settings(
         OpenLibrary.BaseUrl("https://covers.openlibrary.org"),
@@ -132,69 +121,94 @@ object OpenLibraryOracle extends Assertions:
     val control = new CoverRun.Control:
       def stop: Option[CoverRun.Stop] = None
       def progress(report: CoverRun.Report): Either[Problems, Unit] = Right(())
-    val scenarios = Vector(
-      (None, None, OpenLibraryService.Mode.Preview),
-      (Some(keys.head.source), None, OpenLibraryService.Mode.Apply),
-      (Some(keys(1).source), None, OpenLibraryService.Mode.Apply),
-      (Some(named), Some(CoverChoice.Isbn("9780000000003")), OpenLibraryService.Mode.Apply)
+    def line(citekey: String, isbn: String): String =
+      s"""{"citekey":"$citekey","detail":"isbn:$isbn","provider":"open-library","role":"cover"}"""
+    def answered(dry: Boolean, asked: Int, lines: Vector[String], skipped: String): MediaCovers.Report = report(
+      s"""{"covers":${lines.size.toString},"dryRun":${dry.toString},"failed":[],"illustrations":0,""" +
+        s""""lines":[${lines.mkString(",")}],"skipped":[$skipped],"sources":${asked.toString}}"""
     )
-    scenarios.zipWithIndex.foreach { (scenario, index) =>
+    val scenarios = Vector(
+      (
+        None,
+        None,
+        OpenLibraryService.Mode.Preview,
+        answered(
+          dry = true,
+          asked = 2,
+          Vector(line("zqol2000_a", "9780000000001"), line("zqol2000_b", "9780000000009")),
+          ""
+        ),
+        Vector.empty[String]
+      ),
+      (
+        Some(keys.head.source),
+        None,
+        OpenLibraryService.Mode.Apply,
+        answered(dry = false, asked = 1, Vector(line("zqol2000_a", "9780000000001")), ""),
+        Vector(cover("9780000000001", "L"), cover("9780000000001", "M"))
+      ),
+      (
+        Some(keys(1).source),
+        None,
+        OpenLibraryService.Mode.Apply,
+        answered(
+          dry = false,
+          asked = 1,
+          Vector.empty,
+          """{"allowed":true,"key":"cover: Open Library has no cover","n":1}"""
+        ),
+        Vector(cover("9780000000009", "L"))
+      ),
+      (
+        Some(named),
+        Some(CoverChoice.Isbn("9780000000003")),
+        OpenLibraryService.Mode.Apply,
+        answered(dry = false, asked = 1, Vector(line("zqmt2020_x", "9780000000003")), ""),
+        Vector(cover("9780000000003", "L"), cover("9780000000003", "M"))
+      )
+    )
+    scenarios.foreach { (only, isbn, mode, expected, asked) =>
       val request = CoverRun.Request(
-        CoverCandidates.Query(scenario._1, CoverCandidates.Refresh.Reuse, CoverCandidates.Limit(50)),
-        scenario._3,
+        CoverCandidates.Query(only, CoverCandidates.Refresh.Reuse, CoverCandidates.Limit(50)),
+        mode,
         covers = CoverRun.Include.Yes,
         illustrations = CoverRun.Include.No,
-        scenario._2,
+        isbn,
         creator
       )
+      requests.set(Vector.empty)
       loaded(run.run(request, control)) match
-        case CoverRun.Outcome.Finished(report) =>
-          assertEquals(CoverReports(ServerAnswers()).report(request, report), reports(index))
-        case CoverRun.Outcome.Paused(_) | CoverRun.Outcome.Cancelled(_) => fail("the original cover action stopped")
-      if index == 0 then
-        assertEquals(requests.get(), Vector.empty)
+        case CoverRun.Outcome.Finished(found) =>
+          assertEquals(CoverReports(ServerAnswers()).report(request, found), expected)
+        case CoverRun.Outcome.Paused(_) | CoverRun.Outcome.Cancelled(_) => fail("the cover action stopped")
+      assertEquals(requests.get(), asked)
+      if mode == OpenLibraryService.Mode.Preview then
         assertEquals(loaded(world.imports.checks(Asset.Provider("open-library"))), Vector.empty)
         sources.foreach(source => assertEquals(loaded(world.displays.sourcePicture(source, MediaRole.Cover)), None))
     }
-    val trace = oracle
-      .substring(oracle.indexOf("## covers: dry run"), oracle.indexOf("## stored"))
-      .linesIterator
-      .filter(_.startsWith("GET "))
-      .map(_.stripPrefix("GET "))
-      .toVector
-    assertEquals(requests.get(), trace)
-    val rows = oracle
-      .substring(oracle.indexOf("# rows"))
-      .linesIterator
-      .filter(_.startsWith("{ "))
-      .map(line => readFromString[Json](line)(using JsonCodec.jsonValueCodec))
-      .filter(row => row.asObject.flatMap(_("provider")).flatMap(_.asString).contains("open-library"))
-      .filter(_.asObject.flatMap(_("provider_key")).nonEmpty)
-      .toVector
-    assertEquals(rows.size, 2)
-    Vector(keys.head.source, named).foreach { source =>
+    Vector(keys.head.source -> "9780000000001", named -> "9780000000003").foreach { (source, isbn) =>
       val asset = loaded(world.displays.sourcePicture(source, MediaRole.Cover)).getOrElse(fail("no stored cover"))
       val (provider, key, page, image) = asset.origin match
         case Asset.Origin.Provider(provider, key, page, image) => (provider, key, page, image)
         case _                                                 => fail("not a provider picture")
-      val row = rows.find(row => string(row, "provider_key") == key.shown).getOrElse(fail("no original cover row"))
-      assertEquals(asset.figure.name.shown, string(row, "name"))
-      assertEquals(asset.figure.mime.shown, string(row, "mime"))
-      assertEquals(Bytes.sha256(asset.figure.bytes).shown, string(row, "sha256"))
+      assertEquals(key.shown, s"isbn:$isbn")
+      assertEquals(asset.figure.name.shown, s"cover-isbn-$isbn.jpg")
+      assertEquals(asset.figure.mime.shown, "image/jpeg")
+      assertEquals(Bytes.sha256(asset.figure.bytes), Bytes.sha256(Bytes.from(served(cover(isbn, "L")))))
       assertEquals(asset.kind, Some(Asset.Kind.Photo))
       assertEquals(asset.caption, None)
       assertEquals(asset.rights.statement, None)
       assertEquals(asset.rights.url, None)
       assertEquals(asset.rights.author, None)
-      assertEquals(asset.rights.credit.map(_.shown), Some(string(row, "credit")))
+      assertEquals(asset.rights.credit.map(_.shown), Some("Cover: Open Library"))
       assertEquals(asset.geometry, None)
       assertEquals(asset.period, Asset.Period.open)
       assertEquals(asset.provenance.creator, creator)
       assertEquals(provider, Asset.Provider("open-library"))
-      assertEquals(page.map(_.shown), Some(string(row, "source_url")))
-      assertEquals(image.map(_.shown), Some(string(row, "original_url")))
+      assertEquals(page.map(_.shown), Some(s"https://openlibrary.org/isbn/$isbn"))
+      assertEquals(image.map(_.shown), Some(s"https://covers.openlibrary.org/b/isbn/$isbn-L.jpg"))
       val thumbnail = loaded(world.pictures.thumbnail(asset.uid))
-      assertEquals(Bytes.sha256(thumbnail.bytes).shown, string(row, "thumbSha"))
+      assertEquals(Bytes.sha256(thumbnail.bytes), Bytes.sha256(Bytes.from(served(cover(isbn, "M")))))
       assertEquals(thumbnail.width, None)
       assertEquals(thumbnail.height, None)
       assertEquals(

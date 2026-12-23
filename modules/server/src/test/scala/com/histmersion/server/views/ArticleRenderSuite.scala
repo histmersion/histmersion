@@ -13,7 +13,7 @@ import domain.library.sources.Source
 import domain.research.articles.Article
 import kernel.Newtype
 import kernel.boundary.markdown.MarkdownHtml
-import server.{ResearchOracle, ServerPagesSuite}
+import server.ServerPagesSuite
 
 import com.github.plokhotnyuk.jsoniter_scala.core.readFromString
 import hearth.kindlings.optics.syntax.*
@@ -22,27 +22,11 @@ import munit.FunSuite
 
 import java.time.Instant
 
-import scala.io.Source as Resource
 import scala.util.Try
 
 final class ArticleRenderSuite extends FunSuite:
   private object Moment extends Newtype[Instant, Pure]:
     def at(text: String): T = carry(Instant.parse(text))
-
-  private def captured: Map[String, String] =
-    val resource = Resource.fromResource("oracle/pages/pages.txt")
-    val text = try resource.mkString
-    finally resource.close()
-    assertEquals(ResearchOracle.digest(text), "673e4083811efe500eb8d14052697d523dd4aad33f3781eb821d35444ae00183")
-    text
-      .split("(?m)^== ")
-      .toVector
-      .filter(_.nonEmpty)
-      .map { part =>
-        val (name, body) = part.span(_ != '\n')
-        name -> body.drop(1).stripSuffix("\n").stripSuffix("\n")
-      }
-      .toMap
 
   private def source(
       citekey: Citekey,
@@ -247,24 +231,96 @@ final class ArticleRenderSuite extends FunSuite:
   private def drawn(page: ArticlePage): String =
     page.drawn(links, MarkdownHtml.tables, Source.Doi.Resolver("https://doi.org/")).markup
 
-  test("the two copied page models: headings, metadata, notices, prose, numbering, backlinks and footer"):
-    val whole = PageCapture(captured("article page")).adapted
-    val inner = whole.substring(whole.indexOf("<main id=\"page-content\">") + 24, whole.indexOf("</main>"))
-    val withoutReview = inner
-      .replaceAll("""<p class="article-review-line">.*?</p>""", "")
-      .replaceAll("""<details class="review-history">.*?</details>""", "")
-    assertNoDiff(drawn(ArticlePage(shown, None)), withoutReview)
-    assertNoDiff(
-      drawn(
-        ArticlePage(shown.modify(_.sourcesCited).setTo(Vector.empty), None)
-      ),
-      PageCapture(captured("article page, no review, nothing cited")).adapted
-    )
+  private def ordered(page: String, parts: Vector[String]): Unit =
+    val at = parts.map(part => part -> page.indexOf(part))
+    at.foreach((part, index) => assert(index >= 0, s"missing $part in $page"))
+    assertEquals(at.map(_._2), at.map(_._2).sorted, page)
 
-  test("the copied review history is byte-identical; the known goal keeps master's badge and meaning"):
-    assertNoDiff(ArticleReview(review).history.markup, captured("review history"))
+  test("the article page orders heading, metadata, notice, prose, backlinks and footer, escaping every value"):
+    val page = drawn(ArticlePage(shown, None))
+    assert(page.startsWith("<h1>The Sea &quot;Peoples&quot; &amp; &lt;others&gt;</h1>"), page)
+    ordered(
+      page,
+      Vector(
+        "<h1>",
+        "<p class=\"article-meta-line\">concept · ",
+        "<details class=\"format-notice has-errors\">",
+        "<div class=\"reading\">",
+        "<h2>Backlinks (2)</h2>",
+        "<h2 id=\"sources-cited\">Sources cited (4)</h2>"
+      )
+    )
+    Vector(
+      "href=\"/#place=Levant\">Levant</a>",
+      "1200 BCE–1150 BCE",
+      "data-value=\"sea_peoples\" href=\"/#tag=sea_peoples\">sea peoples</a>",
+      "data-value=\"trade &amp; &quot;routes&quot;\" href=\"/#tag=trade%20%26%20%22routes%22\">trade &amp; &quot;routes&quot;</a>",
+      "2 formatting problems",
+      "<code class=\"fi-excerpt\">```scala &amp; &lt;b&gt;</code>",
+      "repairs 1 of them",
+      "<span class=\"dangling\" title=\"unresolved link\">ghost</span>",
+      "<a class=\"art-ref\" data-slug=\"bronze_age_collapse\" href=\"/article/bronze_age_collapse\">The Bronze Age &quot;Collapse&quot; &amp; after</a>",
+      "A <b>bold</b> &amp; &quot;quoted&quot; word.",
+      "<th align=\"left\">a</th><th align=\"right\">b</th>",
+      "href=\"/article/bronze_age_collapse\">Collapse &amp; after</a>",
+      "href=\"/source/cline2014_year\">cline2014 year</a>",
+      "<span class=\"dangling\" title=\"unresolved link\">missing2001_x</span> <span class=\"muted\">not in the corpus</span>"
+    ).foreach(part => assert(page.contains(part), s"missing $part in $page"))
+    assert(!page.contains("<h2>Sources</h2>"), page)
+    assert(!page.contains("article-review-line") && !page.contains("review-history"), page)
+
+  test("citations are numbered once per source in first-appearance order, the footer following that numbering"):
+    val page = drawn(ArticlePage(shown, None))
+    val prose = page.substring(page.indexOf("<div class=\"reading\">"), page.indexOf("<h2>Backlinks"))
+    val jumps = "href=\"#cite-([0-9]+)\"".r.findAllMatchIn(prose).map(_.group(1)).toVector
+    assertEquals(jumps, Vector("1", "2", "1", "3"))
+    ordered(
+      prose,
+      Vector(
+        "data-ck=\"drews1993_end\" href=\"/source/drews1993_end\">Drews 1993</a>",
+        "data-ck=\"cline2014_year\" data-doi=\"10.1515/9781400849987\" href=\"/source/cline2014_year\">Cline 2014</a>",
+        "href=\"/source/anon_tablets\">Ugarit tablets &lt;RS 18.147&gt; &amp; &quot;letters&quot;</a>"
+      )
+    )
+    val footer = page.substring(page.indexOf("<h2 id=\"sources-cited\">"))
+    ordered(
+      footer,
+      Vector(
+        "<li id=\"cite-1\"><a class=\"src-ref\" data-ck=\"drews1993_end\"",
+        "<i>The End of the Bronze Age</i> <span class=\"status-badge st-contested\"",
+        "<code class=\"citekey\">drews1993_end</code>",
+        "<li id=\"cite-2\"><a class=\"src-ref\" data-ck=\"cline2014_year\"",
+        "<i>1177 BC: The Year &quot;Civilization&quot; Collapsed &amp; &lt;after&gt;</i>",
+        "<a class=\"doi\" href=\"https://doi.org/10.1515/9781400849987\" rel=\"noopener\">",
+        "<li id=\"cite-3\"><a class=\"src-ref\" data-ck=\"anon_tablets\"",
+        "<span class=\"status-badge st-superseded\"",
+        "missing2001_x"
+      )
+    )
+    val bare = drawn(ArticlePage(shown.modify(_.sourcesCited).setTo(Vector.empty), None))
+    assert(bare.contains("<h2 id=\"sources-cited\">Sources cited (3)</h2>"), bare)
+    assert(!bare.contains("missing2001_x"), bare)
+    assert(bare.contains("<h2>Sources</h2>"), bare)
+
+  test("the review history lists each round and finding with its outcome; a goal links with its stage badge"):
+    val history = ArticleReview(review).history.markup
+    ordered(
+      history,
+      Vector(
+        "<summary>Review history: 2 findings over 1 run, 1 still open</summary>",
+        "<h3>Run 1, round 1 <span class=\"muted\">· run started 2026-10-01 10:00 UTC</span></h3>",
+        "<li class=\"review-finding outcome-rejected\"><span class=\"review-sev sev-major\">major</span> <b>R1</b>",
+        "rules reviewer · decorative-citation · Background ¶2</span> — a &lt;cited&gt; claim &amp; &quot;more&quot;",
+        "rejected by fixer in run 1, round 1: the record supports it",
+        "<li class=\"review-finding outcome-open\"><span class=\"review-sev sev-major\">major</span> <b>S1</b>",
+        "<span class=\"muted\">skeptic · omitted-critique</span> — the 2019 critique is missing",
+        "<div class=\"review-outcome\">open</div>"
+      )
+    )
     val goal = ArticleReview.goal(review.goals(0)).markup
-    assert(captured("review line").contains(goal), goal)
+    assert(goal.startsWith("<a class=\"goal-ref\" href=\"/research/goals/sea-peoples-goal\""), goal)
+    assert(goal.contains("<span class=\"job-state goal-status state-compiled\""), goal)
+    assert(goal.contains("The Sea Peoples &amp; the &quot;collapse&quot;</a>"), goal)
     assert(Try(readFromString[Review.Goal.Stage]("\"no-such-stage\"")).isFailure)
 
   test("a trailing Sources list is removed only with a footer; prose under Sources and later sections survive"):

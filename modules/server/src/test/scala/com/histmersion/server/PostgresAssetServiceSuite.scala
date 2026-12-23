@@ -161,7 +161,7 @@ open class PostgresAssetServiceSuite extends AssetServiceContract:
               site
             )
           ),
-          stored = (oracle, providers) => ImportRows.ofProviders(settings, oracle, providers)
+          database = Some(settings)
         )
       )
     }
