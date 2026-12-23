@@ -256,22 +256,27 @@ final class Engine(
     runs.publishing(lease, id) { current =>
       val settled = control.settled(outcome)
       val state = settled match
-        case Right(())                    => RunState.Done
-        case Left(RunSteps.Halt.Cancel)   => RunState.Cancelled
-        case Left(RunSteps.Halt.Fail(_))  => RunState.Failed
-        case Left(RunSteps.Halt.Pause(_)) => RunState.Paused
-        case Left(RunSteps.Halt.Wait(_))  => RunState.Waiting
+        case Right(())                       => RunState.Done
+        case Left(RunSteps.Halt.Cancel)      => RunState.Cancelled
+        case Left(RunSteps.Halt.Fail(_))     => RunState.Failed
+        case Left(RunSteps.Halt.Pause(_, _)) => RunState.Paused
+        case Left(RunSteps.Halt.Wait(_))     => RunState.Waiting
       val error = settled.left.toOption.map(errors.halted)
       val now = RunJobs.Stamp.now(clock)
       val automatic = RunJobs.Origin.mode(running.row.specification.origin) == RunJobs.Origin.Mode.Automatic
       val interrupted = settled.left.toOption.exists {
-        case RunSteps.Halt.Pause(problems) => problems.toVector.contains(Engine.Refused.Interrupted)
+        case RunSteps.Halt.Pause(problems, _) => problems.toVector.contains(Engine.Refused.Interrupted)
         case RunSteps.Halt.Cancel | RunSteps.Halt.Fail(_) | RunSteps.Halt.Wait(_) => false
       }
       val resumeAt = control.stopping
-        .flatMap(_.resumeAt)
+        .fold(settled.left.toOption.flatMap {
+          case RunSteps.Halt.Pause(_, until)                                        => until
+          case RunSteps.Halt.Cancel | RunSteps.Halt.Fail(_) | RunSteps.Halt.Wait(_) => None
+        })(_.resumeAt)
         .orElse(
-          Option.when(automatic && interrupted)(RunJobs.Stamp.after(now, supervision.current.interruptedResume))
+          Option.when(automatic && interrupted && (control.stopping.isEmpty || control.interrupting))(
+            RunJobs.Stamp.after(now, supervision.current.interruptedResume)
+          )
         )
       val closed = if state == RunState.Cancelled then
         approvals.fold[Either[Problems, Unit]](Right(()))(_.close(current))
@@ -451,11 +456,11 @@ object Engine:
 
     private[agents] def admitted: Either[Problems, Unit] =
       halt match
-        case None                                => Right(())
-        case Some(RunSteps.Halt.Pause(problems)) => Left(problems)
-        case Some(RunSteps.Halt.Fail(problems))  => Left(problems)
-        case Some(RunSteps.Halt.Cancel)          => Left(NonEmptyVector.one(Refused.Interrupted))
-        case Some(RunSteps.Halt.Wait(_))         => Left(NonEmptyVector.one(Refused.Interrupted))
+        case None                                   => Right(())
+        case Some(RunSteps.Halt.Pause(problems, _)) => Left(problems)
+        case Some(RunSteps.Halt.Fail(problems))     => Left(problems)
+        case Some(RunSteps.Halt.Cancel)             => Left(NonEmptyVector.one(Refused.Interrupted))
+        case Some(RunSteps.Halt.Wait(_))            => Left(NonEmptyVector.one(Refused.Interrupted))
 
     private[agents] def continuing: Either[Problems, Unit] = if watching then Right(()) else admitted
 
@@ -478,7 +483,7 @@ object Engine:
     final case class Stopping(halt: RunSteps.Halt, resumeAt: Option[RunJobs.Stamp]) derives CanEqual
 
     private def cooperative(halt: RunSteps.Halt): Boolean = halt match
-      case RunSteps.Halt.Pause(problems) =>
+      case RunSteps.Halt.Pause(problems, _) =>
         problems.toVector match
           case Vector(Refused.Requested) => true
           case _                         => false

@@ -56,7 +56,7 @@ final class RunErrors(answers: Answers, ids: IdSource) extends Encoding:
           )
         )
       )
-    case RunSteps.Halt.Pause(problems) =>
+    case RunSteps.Halt.Pause(problems, _) =>
       problems.toVector match
         case Vector(Engine.Refused.Interrupted) =>
           StoredEntry.written(

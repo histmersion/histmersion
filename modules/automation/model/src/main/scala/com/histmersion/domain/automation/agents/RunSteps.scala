@@ -575,10 +575,10 @@ final class RunSteps(
                           case ModelAnswer.Limited(_, problems) => Some(errors.entries(problems))
                           case ModelAnswer.Judged(_)            =>
                             observed.halt.flatMap {
-                              case Halt.Pause(problems) => Some(errors.entries(problems))
-                              case Halt.Fail(problems)  => Some(errors.entries(problems))
-                              case Halt.Cancel          => None
-                              case Halt.Wait(_)         => None
+                              case Halt.Pause(problems, _) => Some(errors.entries(problems))
+                              case Halt.Fail(problems)     => Some(errors.entries(problems))
+                              case Halt.Cancel             => None
+                              case Halt.Wait(_)            => None
                             }
                       )
                     )
@@ -690,7 +690,7 @@ object RunSteps:
   enum Halt derives CanEqual:
     case Cancel
     case Fail(problems: Problems)
-    case Pause(problems: Problems)
+    case Pause(problems: Problems, resumeAt: Option[RunJobs.Stamp] = None)
     case Wait(approval: Approval.Id)
 
   final case class Details(
@@ -745,8 +745,8 @@ object RunSteps:
     halts
       .find(_ == Halt.Cancel)
       .orElse(halts.find {
-        case Halt.Fail(_)                               => true
-        case Halt.Cancel | Halt.Pause(_) | Halt.Wait(_) => false
+        case Halt.Fail(_)                                  => true
+        case Halt.Cancel | Halt.Pause(_, _) | Halt.Wait(_) => false
       })
       .orElse(halts.headOption)
       .toLeft(results.collect { case Right(value) => value })

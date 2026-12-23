@@ -3,6 +3,7 @@ package domain.automation.agents
 
 import domain.automation.models.{Chain, ModelPicker, ModelRef, ModelSettings, ModelSettingsService}
 import domain.kernel.problem.Problems
+import util.jobs.RunJobs
 import util.nonempty.NonEmptyVector
 import util.runtime.Live
 
@@ -49,9 +50,15 @@ final class RunSelection(
         .left
         .map(RunSteps.Halt.Pause(_))
       selected <- picked.choice match
-        case Chain.Choice.Picked(model, passed)      => Right(RunSelection.Selected(model, params, passed))
-        case Chain.Choice.Unusable(passed)           => Left(RunSteps.Halt.Fail(RunSelection.unpicked(role, passed)))
-        case Chain.Choice.Exhausted(passed, _, _, _) => Left(RunSteps.Halt.Pause(RunSelection.unpicked(role, passed)))
+        case Chain.Choice.Picked(model, passed) => Right(RunSelection.Selected(model, params, passed))
+        case Chain.Choice.Unusable(passed)      => Left(RunSteps.Halt.Fail(RunSelection.unpicked(role, passed)))
+        case Chain.Choice.Exhausted(passed, frees, _, _) =>
+          Left(
+            RunSteps.Halt.Pause(
+              RunSelection.unpicked(role, passed),
+              resumeAt = frees.map(value => RunJobs.Stamp.lift.carried(value.at))
+            )
+          )
     yield selected
 
 object RunSelection:

@@ -3782,3 +3782,24 @@ Architecture passes all 26 cases after the final range tightening. The full
 format check and failure canary pass, and the four Scala files pass ImportConventions. The production model
 boundary still needs to request handoffs and repick the live chain; no complete frozen model-chain or
 workflow replay credit is claimed.
+
+### 16.35 Retain model-chain reset deadlines through paused runs
+
+Halt.Pause carries an optional reset instant without changing stored rows or wire records. RunSelection
+retains the exhausted chain's earliest reset; Engine adopts it when publishing the paused run. Existing
+control state takes precedence, including a person's pause with no automatic resume. That request also
+prevents the automatic-interruption fallback from scheduling the run again. A new engine can resume the
+stored run when its reset arrives. The REST reference describes the deadline and explicit-pause behavior.
+
+The separately committed RetainPauseDeadline tool updates owned extractor patterns in four files; its fixtures
+cover foreign pauses, constructor calls, already extended patterns and idempotence. Semantic changes are
+in RunSteps, Engine and RunSelection, with ModelPickerSuite and two shared RunControlContract cases. The
+other mechanical results are EngineSuite and RunErrors. Automation model/surface compile, and EngineSuite
+(4), RunStepsSuite (31), RunWatchdogSuite (3), ModelPickerSuite (9) and RunModelsSuite (2) pass uncached.
+The selector asserts the actual pool reset. Shared server tests cover replacement-engine deadline reads,
+the due boundary and in-flight person pauses against both quota and interruption returns. InMemoryStepSuite
+and PostgresStepSuite pass 66 cases each, both workflow suites pass 26 each, and RunErrorsSuite passes one.
+Architecture passes 26 cases in 13 suites. The strict documentation build, full format check and failure canary
+pass; all seven Scala files pass ImportConventions. A fresh server compile passes after the known Scala
+incremental EndpointSecurityInputsOps CyclicReference; no source workaround was used.
+No original transcript credit, enforcement change or native build is claimed.
