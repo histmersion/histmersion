@@ -1406,6 +1406,69 @@ assertions are unchanged. Locally 31.5 s → 21.5 s. What remains is inherent to
 mixed one imported into scratch databases, each import followed by whole-database snapshots (`TestDatabase.contents`)
 to prove no row is lost and a repeat changes nothing. The suite stays until cut-over.
 
+### 2.51 The catalogue merge apply — `CatalogueMergeApplySuite` (new)
+
+M8 §73 made the catalogue writer apply the planner's anchor and tombstone effects (`CatalogueImports` re-anchors kept
+attestations and removes dropped ones with their tombstone, `IdentityImports` buries the effect tombstones), but no
+lasting test drove them through a whole apply since `CatalogueReplaySuite` was retired (§2.7), so master's three S9
+steps on it (`# applied`, `## attestations 6 rows`, `## tombstones 5 rows`) stayed `notYet`.
+
+`CatalogueMergeApplySuite` builds two Postgres worlds: work writes a source, two places and two events and an
+attestation; home imports it whole; then work deletes a place and an event, each side adds a place and an event of
+its own, and both add two sources that pair by DOI (pair A, pair B) with different bodies, home attesting a quote both
+bodies share and one only its body has on pair A, work the same on pair B. The plan is answered with the bundle's body
+for pair A, home's for pair B, and `drop` for the two unanchored attestations; it is applied through `MergeApply`. Laws
+on the rows read before and after:
+
+| law | |
+|---|---|
+| the apply is applied, its replan has no changes; the tally counts two re-anchored and two dropped attestations | |
+| home's places and events are both sides' less what work deleted; the deleted uids are tombstoned at home with their kind | |
+| place and event `inserted`/`deleted` counts equal the arrivals and the deletions; attestation `inserted` equals the arrivals | |
+| each paired source keeps the chosen body | |
+| an attestation of either side on a paired source is at home iff its quote is in the kept body, under home's citekey, its `char_start..char_end` locating the quote in that body; otherwise it is absent and its uid tombstoned as an attestation | every attestation |
+| one attestation of each side actually moved, one of each side is gone; every other attestation is unchanged | |
+
+Ledger: the three steps are `retired` (`RetireM8Ledger.py --not-yet`, a new flag for steps no replay ever matched;
+ids in `.claude/notes/oracle-retire-catalogue-apply-ids.txt`); `DataOracleSuite` counts 166 `same` and 852 `retired`.
+
+| # | mutation | caught by |
+|---|---|---|
+| 164 | the writer skips the kept attestations' re-anchoring (`CatalogueImports`, `anchored` empty) | CatalogueMergeApplySuite (the kept one has no position in the kept body) |
+| 165 | the writer keeps the dropped local attestations (`CatalogueImports`, `unanchored` empty) | CatalogueMergeApplySuite (a dropped attestation is still at home) |
+| 166 | the effect tombstones are not buried (`IdentityImports`, `dropped` empty) | CatalogueMergeApplySuite (the replan sees the dropped incoming attestation again) |
+
+Time: about 8–16 s (two scratch databases and one apply).
+
+### 2.52 The in-memory catalogue twins bury local deletions and follow an imported rename
+
+On PostgreSQL the schema's triggers tombstone a deleted event and a deleted local place (outside an import), and
+`PostgresEventExchange.imported` moves an event whose uid arrives under a new id (the row, its evidence, its alias).
+The in-memory twins did neither. Now `EventService.InMemory` and `PlaceService.InMemory` take the identity exchange
+(`identities`) and bury a local deletion (an event's delete, a local place's remove or merge) with the record's uid,
+kind and origin (`Carried.Site.buried`); `EventExchange.InMemory.imported` follows a rename first, through the rename
+the service already did (`EventService.renamed`, now on the companion). Two contract cases in
+`CatalogueContributionSuite`, run on both twins: a removed place, a merged one and a deleted event leave exactly their
+three tombstones; an imported event under a new id keeps its uid, takes its attestation along and leaves an alias.
+
+| # | mutation | caught by |
+|---|---|---|
+| 167 | the in-memory event delete buries nothing | CatalogueContributionSuite (memory: the burial case) |
+| 168 | the in-memory event import does not follow a rename | CatalogueContributionSuite (memory: the rename case) |
+| 169 | the in-memory place remove/merge buries nothing | CatalogueContributionSuite (memory: the burial case) |
+
+### 2.53 A restore drops the cached storage figures
+
+The composition's restore recovery (`Maintenance.Recovery`, given to the maintenance service) is now a named member,
+`Composition.maintenanceRecovery`. `MaintenanceWiringSuite` warms the composition's storage cache through the storage
+controllers' refresh, runs the recovery's `invalidate` inside a real quiet database window, and checks that it reports
+no problems and leaves the cache cold. `MaintenanceContractSuite` already proves that every restore that replaces rows
+calls `invalidate` once and a refused one never; together they cover restore → cache.
+
+| # | mutation | caught by |
+|---|---|---|
+| 170 | the recovery no longer invalidates the storage cache (`Composition`) | MaintenanceWiringSuite |
+
 ## 3. Inventory
 
 `rewrite/m12/oracle-inventory.tsv` is regenerated with `python3 tools/refactor/OracleRetirement.py --write` in each
@@ -1494,6 +1557,7 @@ contract tests; this table is the list M12 reads.
 | MergePlanOracleSuite | plan a merge with answers, refusals and edition policies; findings near duplicates; score gates | MergePlanScenariosSuite (§2.46); LibraryPlanningContractSuite; PlanQuestionsSuite; MergePlannerSuite |
 | FindingOracleSuite | read master's findings with their periods | MasterLibraryLoadSuite (§2.47); FindingServiceContract |
 | PagesOracleSuite | render a source's page and its fragments | SourcePageSuite (§2.48) |
+| CatalogueReplaySuite (apply steps never matched) | merge a diverged catalogue: both sides' records, deletions, kept evidence re-anchored, lost evidence dropped and buried | CatalogueMergeApplySuite (§2.51); CatalogueContributionSuite's burial and rename cases on both twins (§2.52) |
 
 ## 6. CI wiring
 
@@ -1505,7 +1569,10 @@ None needed so far: the retired suites run inside `server/test`, and nothing nam
 Converted, reduced or retired: 55 replay suites in §2.1–§2.48 (two of them reduced to master-data loading laws, one
 folded into another), with 162 recorded mutations (#1–#163, #112 unused; #154 and #158 recorded as masked); every
 capability they exercised has its row in §5, held by functional, law or two-twin contract suites. §2.49 moved the AI
-traffic suite's last recorded input into code, §2.50 made the master-archive import cheaper.
+traffic suite's last recorded input into code, §2.50 made the master-archive import cheaper. §2.51 added the catalogue
+merge apply's laws (retiring the last three catalogue S9 steps, which no replay had matched), §2.52 brought the
+in-memory catalogue twins in line with PostgreSQL (local burials, an imported event rename), §2.53 proved a restore
+clears the storage cache; mutations #164–#170, all caught.
 
 **Time.** The heaviest replays, in twelve groups (MediaOracleRead, DataMergePlan, ResearchOracleReplay with ServedTool,
 CatalogueReplay, MediaLinkOracle, CatalogueOracle, MediaCard, the three media writes, MediaContribution, LibraryOracle,
@@ -1527,7 +1594,7 @@ since that work was CPU-bound.
 | ImportReportsSuite, `OpenLibraryOracle` in AssetServiceContract, `ImportRows.ofProviders`, ImportsSurfaceContract and RegisteredMediaContract (one refusal each) | small; within their suites | `oracle/media/imports.txt`, `covers.txt` | not replay suites, but the last readers of the media import answers (§2.45): a report codec sample, the Open Library covers sequence, stored rows and two refusal texts. The next media candidates |
 | ArticleRenderSuite (server views) | small | the server's `oracle/pages/pages.txt` | the article page's fragments compared with master's markup, as §2.48 did for the source page; the next candidate |
 | MediaTrafficSuite, RecordedAnswersSuite (plugins/media) | 2.3 together | recorded upstream answers of the media collections | recorded upstream fixtures rather than master answers (what Met, Cleveland, AIC, LoC answered); they test reading real upstream shapes and stay as fixtures unless a provider's answer is better written as a crafted one |
-| DataOracleSuite, DataCaptureOracleSuite, AutomationCaptureSuite, OracleAnswerSuite | 4.7 together | the M8 ledger, the capture and its provenance, the answer helper | bookkeeping of the replays, not replays: they keep the ledger (166 `same`, 849 `retired`) and the capture honest, and go when the last ledger reader goes |
+| DataOracleSuite, DataCaptureOracleSuite, AutomationCaptureSuite, OracleAnswerSuite | 4.7 together | the M8 ledger, the capture and its provenance, the answer helper | bookkeeping of the replays, not replays: they keep the ledger (166 `same`, 852 `retired`) and the capture honest, and go when the last ledger reader goes |
 
-**Capability rows held by laws**: all of §5 (the 63 rows as of §2.48). None of them depends on a master answer any more,
+**Capability rows held by laws**: all of §5 (the 64 rows as of §2.51). None of them depends on a master answer any more,
 except through `MasterArchiveImportSuite` and `MasterLibraryLoadSuite`, whose claim is that master's data survives.

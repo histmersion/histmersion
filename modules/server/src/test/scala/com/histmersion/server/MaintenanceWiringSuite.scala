@@ -6,9 +6,12 @@ import api.data.maintenance.{Maintenance as WireMaintenance, MaintenanceOperatio
 import api.jobs.JobInfo
 import config.settings.Layers
 import domain.kernel.creator.Creator
+import domain.kernel.grant.Granted
 import domain.kernel.principal.Principal
 import domain.library.checks.Check
 import kernel.boundary.text.Show.shown
+import util.data.storage.StorageCache
+import util.database.{Instance, TestDatabase}
 import util.http.Http
 import util.jobs.{Job, JobsControllers}
 import util.jobs.verified.Stage
@@ -34,6 +37,19 @@ final class MaintenanceWiringSuite extends FunSuite:
       Some(Job.Problem.MalformedDetail(job.id))
     )
     assertEquals(composition.jobs.find(job.id).map(_.detail), Right(Some(detail)))
+
+  test("a restore's recovery drops the composition's cached storage figures"):
+    given Granted.SettingsRead = Granted.SettingsRead(Principal.Local)
+    val composition = TestComposition(LibraryOracleServer.bundled, Vector.empty, TestComposition.owner).composition
+    composition.storageControllers.refresh()
+    assert(composition.storageCache.peek() != StorageCache.Read.Cold, "the storage figures are measured and kept")
+    val problems = TestDatabase.scratch("maintenance_recovery") { settings =>
+      TestDatabase.opened(settings, Instance.Holder("maintenance-recovery")) { database =>
+        database.exclusively(Duration.ZERO)(composition.maintenanceRecovery.invalidate())
+      }
+    }
+    assertEquals(problems.map(_.size), Right(0))
+    assertEquals(composition.storageCache.peek(), StorageCache.Read.Cold)
 
   test("maintenance settings reload normalized tables and the reindex budget"):
     given Http = TestComposition.offline
