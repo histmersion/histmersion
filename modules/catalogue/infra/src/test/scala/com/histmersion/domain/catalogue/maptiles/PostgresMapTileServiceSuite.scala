@@ -5,6 +5,7 @@ import domain.catalogue.events.TileRead
 import domain.catalogue.events.{Event, EventService, GeometryCodec, PostgresEventRepository}
 import domain.catalogue.gazetteer.GazetteerService
 import domain.catalogue.places.{Place, PlaceService, PostgresPlaceRepository}
+import domain.kernel.creator.Creator
 import domain.kernel.grant.Granted
 import domain.kernel.principal.Principal
 import domain.kernel.time.Year
@@ -34,6 +35,39 @@ final class PostgresMapTileServiceSuite extends MapTileServiceContract:
       assertEquals(cells.size, 1)
       assertEquals(cells.head.properties("n"), "2")
       assert(Year.fromLong(0L).isLeft)
+    }
+
+  test("a place write reaches the sites layer at the next rebuild, the earlier snapshot answering until then"):
+    withFixture { f =>
+      given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
+      given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
+      given Creator = Creator.Manual(Creator.Part.Known(Creator.Surface.Rest))
+      val query =
+        MapTileService.Query(MapTileService.Layer.Sites, TileCoord.Zoom(0), TileCoord.Column(0L), TileCoord.Row(0L))
+      def shown(): (Vector[String], MapTileService.Etag) =
+        val answer = f.tiles.tile(query).fold(p => fail(p.toString), identity)
+        (DecodedTile.read(answer.bytes).points.map(_.properties("id")), answer.etag)
+      val (before, tag) = shown()
+      assertEquals(before, Vector.empty)
+      val _ = f.places
+        .add(
+          Place.Add(
+            Place.Id("tile_late"),
+            Place.Label("Added after the snapshot"),
+            Place.Kind("site"),
+            Place.Point(Place.Lat(40.0), Place.Lon(34.6)),
+            Place.Source("manual"),
+            Vector.empty,
+            None,
+            Some(Place.Period(start = Some(Year(-1600L)), end = Some(Year(-1200L))))
+          )
+        )
+        .fold(p => fail(p.toString), identity)
+      assertEquals(shown(), (Vector.empty, tag))
+      assertEquals(f.tiles.rebuild, Right(()))
+      val (after, renewed) = shown()
+      assertEquals(after, Vector("tile_late"))
+      assertNotEquals(renewed, tag)
     }
 
   protected def withFixture[A](use: MapTileServiceContract.Fixture => A): A =

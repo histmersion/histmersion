@@ -164,6 +164,7 @@ object MapTileService:
     def cache: TileCache
     def availability(layer: Layer): Availability
     def versions(using ReadTx): Either[Problems, Map[Group, Version]]
+    def served(layer: Layer, versions: Map[Group, Version])(using ReadTx): Either[Problems, Map[Group, Version]]
     def cut(query: Query, coordinate: TileCoord, settings: Settings)(using ReadTx): Either[Problems, TileFeatures]
     def rebuild(settings: Settings)(using WriteTx): Either[Problems, Unit]
 
@@ -214,7 +215,8 @@ object MapTileService:
           (),
           NonEmptyVector.one(Problem.LayerUnavailable(query.layer))
         )
-        versions <- transactor.read(repository.versions)
+        stored <- transactor.read(repository.versions)
+        versions <- transactor.read(repository.served(query.layer, stored))
         result <- answer(query, versions, c, current, writer, cache)(transactor.read(repository.cut(query, c, current)))
       yield result
     }
@@ -300,22 +302,28 @@ object MapTileService:
                   case Right(shape)   =>
                     shape.anchor.foreach { point =>
                       val undated = p.period.start.isEmpty && p.period.end.isEmpty
-                      val window = Place.Period(start = query.events.filter.from, end = query.events.filter.to)
-                      val byEvent = kept.events.values.exists(e =>
-                        e.placeId.contains(p.id) && e.timeSpan.outer
-                          .exists((lo, hi) => Place.Period(start = Some(lo), end = Some(hi)).overlaps(window))
-                      )
+                      val byEvents = kept.events.values.toVector
+                        .filter(_.placeId.contains(p.id))
+                        .flatMap(_.timeSpan.outer)
+                        .map((lo, hi) => SiteWindow.Span.of(Place.Period(start = Some(lo), end = Some(hi))))
+                      val byFindings = kept.eventFindings
+                        .filter(f =>
+                          kept.placements.contains(Event.FindingRef.Id.rawOf(f.id) -> p.id) &&
+                            (f.period.start.isDefined || f.period.end.isDefined)
+                        )
+                        .map(f => SiteWindow.Span.of(f.period))
                       val modern = places.modern(p.properties)
                       val isModern = modern == Place.Properties.Modern.Present
-                      val byFindings = kept.eventFindings.exists(f =>
-                        kept.placements.contains(Event.FindingRef.Id.rawOf(f.id) -> p.id) &&
-                          (f.period.start.isDefined || f.period.end.isDefined) && f.period.overlaps(window)
-                      )
-                      val evidence = byEvent || byFindings
-                      val modernOn = query.events.filter.to.forall(y => !settings.modernFrom.follows(y))
-                      val dated = !undated && p.period.overlaps(window) && (!isModern || modernOn)
+                      val evidence = byEvents ++ byFindings
                       val imported =
                         p.importSource.exists(s => Set("wikidata", "geonames", "tgn")(Place.ImportSource.rawOf(s)))
+                      val shown = !(imported && undated) && SiteWindow(
+                        from = query.events.filter.from.map(SiteWindow.Edge.lift.carried(_)),
+                        to = query.events.filter.to.map(SiteWindow.Edge.lift.carried(_)),
+                        modernFrom = SiteWindow.Edge.lift.carried(settings.modernFrom)
+                      ).includes(SiteWindow.Span.of(p.period), modern, evidence)
+                      val window = Place.Period(start = query.events.filter.from, end = query.events.filter.to)
+                      val attested = evidence.exists(_.meets(SiteWindow.Span.of(window)))
                       val informative =
                         !Place.Label.rawOf(p.label).matches("(?i)^\\s*(untitled|unnamed(\\s+\\w+)?)\\s*$")
                       val siteType = places.of(p).map(kind => SiteType.Kind.Wire.rawOf(kind.wire))
@@ -323,13 +331,13 @@ object MapTileService:
                         .map(t => TileFeatures.Text.rawOf(t).trim.toLowerCase(Locale.ROOT))
                         .filter(_.nonEmpty)
                         .forall(siteType.contains)
-                      if informative && typed && (dated || (!imported && !isModern && undated && evidence) || (undated && query.undated == Undated.Include))
+                      if informative && typed && (shown || (undated && query.undated == Undated.Include))
                       then
                         found += TileCell.site(
                           p,
                           point,
                           siteType,
-                          if undated && (!evidence || imported || isModern) then Undated.Include else Undated.Exclude,
+                          if undated && (!attested || imported || isModern) then Undated.Include else Undated.Exclude,
                           modern
                         )
                     }

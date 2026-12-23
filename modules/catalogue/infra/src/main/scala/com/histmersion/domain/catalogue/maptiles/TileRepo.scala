@@ -22,8 +22,16 @@ final class TileRepo(events: TileRead, sources: Event.Query.SourceFilter, media:
 
   def cache: TileCache = keptTiles
 
-  private def prepare(settings: MapTileService.Settings)(using ReadTx): Either[Problems, Unit] =
-    versions.flatMap(current => siteTiles.current(current, settings)).map(_ => ())
+  private def prepare(using ReadTx): Either[Problems, Unit] =
+    versions.flatMap(current => siteTiles.refresh(current)).map(_ => ())
+
+  def served(
+      layer: MapTileService.Layer,
+      versions: Map[MapTileService.Group, MapTileService.Version]
+  )(using ReadTx): Either[Problems, Map[MapTileService.Group, MapTileService.Version]] = layer match
+    case MapTileService.Layer.Sites =>
+      siteTiles.current(versions).map(snapshot => versions ++ snapshot.versions)
+    case MapTileService.Layer.Events | MapTileService.Layer.Media => Right(versions)
 
   def availability(layer: MapTileService.Layer): MapTileService.Availability =
     if layer != MapTileService.Layer.Media || media.isDefined then MapTileService.Availability.Present
@@ -57,8 +65,8 @@ final class TileRepo(events: TileRead, sources: Event.Query.SourceFilter, media:
       case MapTileService.Layer.Sites =>
         for
           current <- versions
-          snapshot <- siteTiles.current(current, settings)
-          candidates <- siteTiles.candidates(snapshot, query, coordinate, settings, current)
+          snapshot <- siteTiles.current(current)
+          candidates = siteTiles.candidates(snapshot, query, coordinate, settings)
           cells <-
             if query.undated == MapTileService.Undated.Include then withUndated(query, coordinate, settings, candidates)
             else Right(TileCell.selected(coordinate, settings.grid, candidates).map(_._1))
@@ -111,7 +119,7 @@ final class TileRepo(events: TileRead, sources: Event.Query.SourceFilter, media:
   def rebuild(settings: MapTileService.Settings)(using WriteTx): Either[Problems, Unit] =
     for
       _ <- UndatedSiteRepo.rebuild(settings)
-      _ <- prepare(settings)
+      _ <- prepare
       groups <- sql"SELECT grp FROM map_changes GROUP BY grp HAVING count(*) > 256 ORDER BY grp COLLATE \"C\""
         .query[String]
         .rows

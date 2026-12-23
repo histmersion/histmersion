@@ -17,84 +17,118 @@ import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.locks.ReentrantLock
 
 final private[maptiles] class SiteTileRepo(tiles: TileCache):
-  private val cache = AtomicReference(Option.empty[SiteTileRepo.Snapshot])
+  private val held = AtomicReference(Option.empty[SiteTileRepo.Snapshot])
   private val loading = ReentrantLock()
 
-  def current(versions: Map[MapTileService.Group, MapTileService.Version], settings: MapTileService.Settings)(using
+  def current(versions: Map[MapTileService.Group, MapTileService.Version])(using
+      ReadTx
+  ): Either[Problems, SiteTileRepo.Snapshot] =
+    val relevant = SiteTileRepo.relevant(versions)
+    held.get() match
+      case None                                                                            => refresh(versions)
+      case Some(snapshot) if snapshot.versions == relevant || !snapshot.sameRows(relevant) => Right(snapshot)
+      case Some(snapshot)                                                                  =>
+        if loading.tryLock() then
+          try
+            SiteTileRepo.evidence(snapshot.rows).map { found =>
+              val renewed = snapshot.modify(_.evidence).setTo(found).modify(_.versions).setTo(relevant)
+              held.set(Some(renewed))
+              renewed
+            }
+          finally loading.unlock()
+        else Right(snapshot)
+
+  def refresh(versions: Map[MapTileService.Group, MapTileService.Version])(using
       ReadTx
   ): Either[Problems, SiteTileRepo.Snapshot] =
     loading.lock()
     try
-      val relevant = versions.filter((group, _) => MapTileService.Layer.Sites.groups.contains(group))
-      cache.get().filter(_.versions.get(MapTileService.Group.Places) == relevant.get(MapTileService.Group.Places)) match
-        case Some(snapshot) => Right(snapshot)
-        case None           =>
-          val (mx, my) = TileRepo.unitSquare
-          sql"""WITH source AS MATERIALIZED (
-            SELECT p.id, ST_X(a.pt) AS lon, ST_Y(a.pt) AS lat, p.period::text AS period,
-              coalesce((p.properties->>'modern')::boolean, false)::text AS modern, ${SiteTypesSql.expr(sql"p")} AS site_type,
-              CASE WHEN lower(p.period) IS NOT NULL AND upper(p.period) IS NOT NULL THEN (lower(p.period) + (upper(p.period) - 1)) / 2.0 END::float8 AS mid,
-              lower_inf(p.period) AND upper_inf(p.period) AS undated,
-              ${PlaceSql.inWindow(from = None, to = None, modernFrom = settings.modernFrom)} AS included
-            FROM places p CROSS JOIN LATERAL
-            (SELECT CASE WHEN GeometryType(p.geom) = 'POINT' THEN p.geom ELSE ST_PointOnSurface(p.geom) END AS pt) a
-            WHERE ${PlaceSql.site} AND p.geom IS NOT NULL AND NOT ST_IsEmpty(p.geom) AND ${PlaceSql.dated} AND ${PlaceSql.informative})
-            SELECT id, lon, lat, period, modern, site_type, mid, undated, included, $mx, $my FROM source ORDER BY id COLLATE "C" """
-            .query[SiteTileRow.Tuple]
-            .rows
-            .map { tuples =>
-              val rows = tuples.map { tuple =>
-                val row = SiteTileRow.fromTuple(tuple)
-                row -> row.candidate
-              }
-              val flags = rows.map((row, _) => if row.included then 1.toByte else 0.toByte)
-              val snapshot = SiteTileRepo.Snapshot(relevant, rows, flags)
-              cache.set(Some(snapshot))
-              snapshot
-            }
+      val relevant = SiteTileRepo.relevant(versions)
+      held.get() match
+        case Some(snapshot) if snapshot.versions == relevant => Right(snapshot)
+        case Some(snapshot) if snapshot.sameRows(relevant)   =>
+          SiteTileRepo.evidence(snapshot.rows).map { found =>
+            val renewed = snapshot.modify(_.evidence).setTo(found).modify(_.versions).setTo(relevant)
+            held.set(Some(renewed))
+            renewed
+          }
+        case Some(_) | None =>
+          for
+            rows <- SiteTileRepo.rows
+            found <- SiteTileRepo.evidence(rows)
+          yield
+            val snapshot = SiteTileRepo.Snapshot(relevant, rows, found)
+            held.set(Some(snapshot))
+            snapshot
     finally loading.unlock()
 
   def candidates(
       snapshot: SiteTileRepo.Snapshot,
       query: MapTileService.Query,
       coordinate: TileCoord,
-      settings: MapTileService.Settings,
-      versions: Map[MapTileService.Group, MapTileService.Version]
-  )(using ReadTx): Either[Problems, Vector[TileCell.Candidate]] =
-    loading.lock()
-    try
-      val key = SiteTileRepo.key(query, settings, versions)
-      val flags = tiles.get(key) match
-        case Some(held) => Right(held)
-        case None       =>
-          val relevant = versions.filter((group, _) => MapTileService.Layer.Sites.groups.contains(group))
-          val selected =
-            if query.events.filter.from.isEmpty && query.events.filter.to.isEmpty && snapshot.versions == relevant then
-              Right(snapshot.included)
-            else
-              val ids = snapshot.rows.map(_._1.id)
-              val periods = snapshot.rows.map(_._1.period)
-              val modern = snapshot.rows.map(_._1.modern)
-              sql"""SELECT p.id FROM unnest($ids::text[], $periods::text[], $modern::text[]) raw(id, period, modern)
-              CROSS JOIN LATERAL (SELECT raw.id, raw.period::int8range AS period, raw.modern::boolean AS modern OFFSET 0) p
-              WHERE ${PlaceSql.inWindow(
-                  from = query.events.filter.from,
-                  to = query.events.filter.to,
-                  modernFrom = settings.modernFrom,
-                  modern = sql"p.modern"
-                )}
-              ORDER BY p.id COLLATE "C" """.query[TileCell.Key].rows.map { keys =>
-                val held = keys.toSet
-                snapshot.rows.map((row, _) => if held(row.id) then 1.toByte else 0.toByte)
-              }
-          selected.map { mask =>
-            tiles.put(key, mask, settings.cacheBytes)
-            mask
-          }
-      flags.map(mask => snapshot.candidates(query, coordinate, mask))
-    finally loading.unlock()
+      settings: MapTileService.Settings
+  ): Vector[TileCell.Candidate] =
+    val key = SiteTileRepo.key(query, settings, snapshot.versions)
+    val mask = tiles.get(key) match
+      case Some(kept) => kept
+      case None       =>
+        val selected = snapshot.selected(SiteTileRepo.window(query, settings))
+        tiles.put(key, selected, settings.cacheBytes)
+        selected
+    snapshot.candidates(query, coordinate, mask)
 
 private[maptiles] object SiteTileRepo:
+  private def relevant(
+      versions: Map[MapTileService.Group, MapTileService.Version]
+  ): Map[MapTileService.Group, MapTileService.Version] =
+    versions.filter((group, _) => MapTileService.Layer.Sites.groups.contains(group))
+
+  def window(query: MapTileService.Query, settings: MapTileService.Settings): SiteWindow =
+    SiteWindow(
+      from = query.events.filter.from.map(SiteWindow.Edge.lift.carried(_)),
+      to = query.events.filter.to.map(SiteWindow.Edge.lift.carried(_)),
+      modernFrom = SiteWindow.Edge.lift.carried(settings.modernFrom)
+    )
+
+  private def rows(using ReadTx): Either[Problems, Vector[(SiteTileRow, TileCell.Candidate)]] =
+    val (mx, my) = TileRepo.unitSquare
+    sql"""WITH source AS MATERIALIZED (
+      SELECT p.id, ST_X(a.pt) AS lon, ST_Y(a.pt) AS lat, lower(p.period) AS first, upper(p.period) - 1 AS last,
+        coalesce((p.properties->>'modern')::boolean, false) AS modern, ${SiteTypesSql.expr(sql"p")} AS site_type,
+        CASE WHEN lower(p.period) IS NOT NULL AND upper(p.period) IS NOT NULL THEN (lower(p.period) + (upper(p.period) - 1)) / 2.0 END::float8 AS mid,
+        lower_inf(p.period) AND upper_inf(p.period) AS undated
+      FROM places p CROSS JOIN LATERAL
+      (SELECT CASE WHEN GeometryType(p.geom) = 'POINT' THEN p.geom ELSE ST_PointOnSurface(p.geom) END AS pt) a
+      WHERE ${PlaceSql.site} AND p.geom IS NOT NULL AND NOT ST_IsEmpty(p.geom) AND NOT isempty(p.period)
+        AND ${PlaceSql.dated} AND ${PlaceSql.informative})
+      SELECT id, lon, lat, first, last, modern, site_type, mid, undated, $mx, $my FROM source ORDER BY id COLLATE "C" """
+      .query[SiteTileRow.Tuple]
+      .rows
+      .map(_.map { tuple =>
+        val row = SiteTileRow.fromTuple(tuple)
+        row -> row.candidate
+      })
+
+  private def evidence(
+      rows: Vector[(SiteTileRow, TileCell.Candidate)]
+  )(using ReadTx): Either[Problems, Map[TileCell.Key, Vector[SiteWindow.Span]]] =
+    val ids = rows.collect { case (row, _) if row.needsEvidence => row.id }
+    if ids.isEmpty then Right(Map.empty)
+    else
+      sql"""SELECT place, first, last FROM (
+              SELECT fp.place_id AS place, lower(f.period) AS first, upper(f.period) - 1 AS last
+              FROM finding_places fp JOIN findings f ON f.id = fp.finding_id
+              WHERE fp.place_id = ANY($ids::text[]) AND NOT isempty(f.period)
+                AND NOT (lower_inf(f.period) AND upper_inf(f.period))
+              UNION ALL
+              SELECT e.place_id, lower(e.outer_span), upper(e.outer_span) - 1 FROM events e
+              WHERE e.place_id = ANY($ids::text[]) AND NOT isempty(e.outer_span)
+                AND NOT (lower_inf(e.outer_span) AND upper_inf(e.outer_span))
+            ) spans ORDER BY place COLLATE "C", first NULLS FIRST, last NULLS LAST"""
+        .query[(TileCell.Key, Option[SiteWindow.Edge], Option[SiteWindow.Edge])]
+        .rows
+        .map(_.groupMap(_._1)((_, start, end) => SiteWindow.Span(start = start, end = end)))
+
   def key(
       query: MapTileService.Query,
       settings: MapTileService.Settings,
@@ -112,8 +146,17 @@ private[maptiles] object SiteTileRepo:
   final case class Snapshot(
       versions: Map[MapTileService.Group, MapTileService.Version],
       rows: Vector[(SiteTileRow, TileCell.Candidate)],
-      included: Vector[Byte]
+      evidence: Map[TileCell.Key, Vector[SiteWindow.Span]]
   ):
+    def sameRows(other: Map[MapTileService.Group, MapTileService.Version]): Boolean =
+      versions.get(MapTileService.Group.Places) == other.get(MapTileService.Group.Places)
+
+    def selected(window: SiteWindow): Vector[Byte] =
+      rows.map { (row, _) =>
+        if window.includes(row.span, row.modern, evidence.getOrElse(row.id, Vector.empty)) then 1.toByte
+        else 0.toByte
+      }
+
     def candidates(query: MapTileService.Query, c: TileCoord, mask: Vector[Byte]): Vector[TileCell.Candidate] =
       val wanted = query.siteType
         .map(t => TileFeatures.Text.rawOf(t).trim.toLowerCase(Locale.ROOT))
