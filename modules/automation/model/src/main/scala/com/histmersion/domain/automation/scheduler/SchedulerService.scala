@@ -127,8 +127,8 @@ object SchedulerService:
     val limits = Pass.Limits(
       maxRuns = settings.maxRuns,
       occupied = snapshot.occupied,
-      poolCaps = Map.empty,
-      poolBusy = Map.empty,
+      poolCaps = snapshot.poolCaps,
+      poolBusy = snapshot.poolBusy,
       overcommit = settings.overcommit,
       managerCaps = snapshot.managerCaps,
       managerBusy = snapshot.managerBusy,

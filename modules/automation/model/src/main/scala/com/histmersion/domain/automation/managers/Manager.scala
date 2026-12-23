@@ -2,7 +2,7 @@ package com.histmersion
 package domain.automation.managers
 
 import domain.automation.agents.AgentRole
-import domain.automation.models.ModelRef
+import domain.automation.models.{ModelRef, Price}
 import domain.automation.subjects.{Approval, Goal}
 import domain.automation.verified.managers.{Backoff, ItemPhase}
 import domain.automation.workflows.ManagerKindDefinition
@@ -168,8 +168,11 @@ object Manager:
       private[Config] def read(raw: String): Option[Usd] = raw.toDoubleOption.filter(_ >= 0).map(carry)
       private[Config] def positive(usd: Usd): Boolean = unwrap(usd) > 0
       def budget(usd: Usd): RunJobs.BudgetUsd = Decimals.budget(BigDecimal(unwrap(usd)))
+      def capped(usd: Usd): Option[Usd] = Option.when(positive(usd))(usd)
+      def price(usd: Usd): Price.Usd = Decimals.price(BigDecimal(unwrap(usd)))
     private object Decimals extends Newtype[BigDecimal, Pure]:
       private[Config] def budget(raw: BigDecimal): RunJobs.BudgetUsd = RunJobs.BudgetUsd.lift.carried(carry(raw))
+      private[Config] def price(raw: BigDecimal): Price.Usd = Price.Usd.lift.carried(carry(raw))
     type Tag = Tag.T
     object Tag extends Newtype[String, Pure]:
       private[Config] def read(raw: String): Tag = carry(raw)

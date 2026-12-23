@@ -24,7 +24,14 @@ import config.catalogue.{EventsConfig, PeriodsConfig, PlacesConfig}
 import config.data.{BackupsConfig, DataConfig, LintConfig}
 import config.database.DatabaseConfig
 import config.http.HttpConfig
-import config.library.{CandidateSweepConfig, DiscoveryConfig, IngestConfig, LibraryConfig, OcrConfig}
+import config.library.{
+  CandidateSweepConfig,
+  DiscoveryConfig,
+  IngestConfig,
+  LibraryConfig,
+  OcrConfig,
+  WatchManagerConfig
+}
 import config.media.MediaConfig
 import config.ocr.OcrRuntimeConfig
 import config.plugins.{FetchChainConfig, PluginHostConfig, PluginsConfig}
@@ -1862,6 +1869,7 @@ object Serving:
                                 )
                               ),
                               managersSettings = ManagersConfig.settings(layers.resolved).toOption,
+                              watchSettings = WatchManagerConfig.settings(layers.resolved).toOption,
                               focusStore = Some(FocusService(opened.transactor, PostgresFocusRepository(), clock)),
                               schedulerStore = Some(
                                 SchedulerService.store(opened.transactor, PostgresSchedulerRepository(), clock)

@@ -20,7 +20,8 @@ final class SchedulerSnapshots(
     subjects: SubjectService,
     objectives: Vector[ObjectiveProgress],
     kinds: Vector[ManagerKindDefinition],
-    clock: Clock
+    clock: Clock,
+    standing: Option[SchedulerStanding] = None
 ) extends SchedulerService.Snapshots:
   def read: Either[Problems, Snapshot.Read] =
     for
@@ -36,6 +37,9 @@ final class SchedulerSnapshots(
       stored <- goals.snapshot
       facts <- ObjectiveProgress.gathered(objectives, listed.flatMap(_.goal).toSet)
       automation <- subjects.allowance(Autopilot.Time.lift.rewrapped(Manager.Time.at(clock)))
+      stood <- standing.fold[Either[Problems, Snapshot.Standing]](Right(Snapshot.Standing.open))(
+        _.of(listed, records)
+      )
     yield Snapshot.Read(
       managers = listed,
       items = items,
@@ -48,7 +52,8 @@ final class SchedulerSnapshots(
       facts = facts,
       drain =
         if automation.switch.draining == Autopilot.Draining(literal = true) then Pass.Drain.Draining
-        else Pass.Drain.Working
+        else Pass.Drain.Working,
+      standing = stood
     )
 
   def item(id: Manager.Item.Id): Either[Problems, Manager.Item] = managers.item(id)
