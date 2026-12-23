@@ -30,8 +30,11 @@ bash scripts/dev/m12/rollback-rehearse.sh \
   --pg-bin "$M12_PG_BIN" --timeout 7200
 ```
 
-`verification.json` maps **exactly** `data-check`, `contracts`, `oracles`, `laws`, `reads`, `writes`, `cross-read`,
-`budgets` to executable paths relative to inputs, for example `"reads": "checks/reads"`. `rollback.json` maps
+`rehearse` also needs `--migrations`, the candidate's staged `db/migration/index.txt`: the history after the start
+must equal it. Its data check is the next server's own `--data-check`, run before and after `--correct-spans` on a
+read-only role the runner creates for the copy and drops at cleanup. `verification.json` maps **exactly**
+`continuation`, `stores` and `budgets` (owner's bar of 2026-12-22: no master comparison) to executable paths relative
+to inputs, for example `"stores": "checks/stores"`. `rollback.json` maps
 exactly `data-check`, `rollback-writes`, `old-reads`, `old-data-check`, `old-exchanges`, `recovery-log`. A missing
 adapter fails preflight. There is no skip flag. Each command must exit nonzero on any unmet check and write its
 measurement/coverage report to stdout or scratch. Checks may be staged shell/JVM/Python launchers; no shell eval
@@ -60,6 +63,10 @@ copies. The runner stops only the foreground process group it started. If cleanu
 fails; inspect its sessions without terminating other lanes' work. Interrupted SIGKILL cannot run cleanup: retain
 the recorded database names for manual test-copy cleanup. Ordinary interrupts and termination run cleanup.
 Database copies are dropped after measurement; scratch evidence is retained until reviewed.
+
+`candidate.sh restore|start|stop|drop --name <copy>_test` keeps one restored copy and its candidate server under
+`target/m12/<copy>/` for S1's checks and the owner's side-by-side session (runbook §2–§3, T3). `continuation.py
+snapshot|compare` is T9's read-only snapshot of work in flight.
 
 Fixture tests use a tiny synthetic schema/dump and staged process doubles. PostgreSQL really restores the dump,
 applies the repository's exact V117 index SQL, and runs its inverse. The doubles model correction and foreground

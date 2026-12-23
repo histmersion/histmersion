@@ -68,6 +68,33 @@ and V117 history instead of partially rolling back.
 Frozen-answer replays executed by this slice: **0**; no answer changed, no full-parity count claimed. There are no
 new §6 rows. This slice does not finish #626 or #87.
 
+## 3a. Cut-over tooling T3, T4, T5, T7, T9 and the span correction's guard (branch `m12-tools`, 2026-12-23)
+
+| tool | what it is | proof |
+|---|---|---|
+| span correction guard | `SpanCorrection.pending()` lists every stored span outside history (keyed, read-only, `query_to_xml`) with its verdict; `--correct-spans` changes nothing and exits 3 (`UncorrectableSpan`) when one cannot be corrected (a `[0,1)` span, one wholly below −10,000,000, a year above 1,000,000) | `SpanVerdictSuite` 4 (incl. the law "a corrected span needs no second correction" over 70+ generated bounds), `SpanCorrectionSuite` 2 (incl. refusal with nothing changed) |
+| T5 `--data-check <jdbc-url> <report.json>` | runbook §9 T5 | `DataCheckSuite` 6, `DataCheckDbSuite` 1: on a SELECT-only role a fresh migrate is **clean** (every stored table has a registered owner, none missing), seeded bad rows are listed (Unowned, Refused, Correctable/UncorrectableSpan, keyed), a writing role is refused; end to end on the JVM class path against a migrated copy on 55473: exit 2 with 2 keyed spans → `--correct-spans` corrected 2 → exit 0 Clean; a rerun corrected 0; an uncorrectable span made `--correct-spans` exit 3; the writer role exit 3 |
+| T7 `installers/service_run.py` | runbook §9 T7 | `test_service_run.py` 8 (plist and unit written by `installer_state.py`, exact environment, running service refused, exit status passed through, `--program`, EnvironmentFile refused) |
+| T3 `candidate.sh`, T4 `rehearse` | runbook §9 T3/T4 | `test_rehearsal.py` 16 on 55473 (restore → data check → correct → data check → start → stop → drop with clones untouched at the source; migration-list history; a non-span refusal stops the run; port, live-install, disk and memory guards; roles and copies cleaned) |
+| T9 `continuation.py` | runbook §9 T9 | `test_continuation.py` 5 (pass, field spellings, lost/added/changed rows, pending by slice, `--strict`, GET only) |
+| T8 | obsolete under fix-forward | — |
+
+**No live span is uncorrectable (as of 2026-12-23).** Read on the live database with the read-only `query` MCP tool:
+every span column of `articles`, `periods`, `goals`, `sources`, `gazetteer_sources`, `place_overrides` (both),
+`place_types`, `places`, `place_relations`, `findings`, `assets`, `place_footprints` and `place_links.item_period`.
+Outside history today: 1 `articles` (`ancient_dna_revolution` `[-50000,1)`), 2 `periods` (`p0m64tdgpvd`
+`[-14000001,-250000)`, `p0m64tdp282` `[-14000001,-18000)`: they end above the limit, so the start moves to
+−10,000,000), 19 `places` (6 `cliopatria_*_0` ending at 0, 13 `wikidata_q1395…` `[0,301)`) and the 6 matching
+`place_relations`; all correctable; none in `place_footprints` or `place_links` is uncorrectable. `place_names`
+(17.8 M rows) exceeds the query tool's statement timeout and was not scanned live; on the 2026-12-19 restore its 3
+year-0 rows were corrected by the same rule without error and none was left (m8 acceptance, span correction).
+S1's `--data-check` on the restore reads it in full.
+
+Not built here: T5's jsonb, vocabulary, host-link, dangling-link and schema-equality checks and the row-type reads of
+the remaining tables (each owner adds its table check; until then the report names them `CountOnly`); T3's base-map and
+Calibre clones and the `checks` profile's scripted provider; T9's pending sections wait for M9 S7, S8, S11–S13; T11.
+Native images: CI-proved (no local native build).
+
 ## 4. Owner decisions and release evidence to attach
 
 No new behavior difference is proposed in migration §6. The release must resolve STATUS's `needed`/`open` choices,

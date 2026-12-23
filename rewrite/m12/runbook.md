@@ -68,8 +68,10 @@ df -g "$HOME" | awk 'NR==2 {print $4 " GiB free"}'          # still above 10
 ```
 
 About 10 minutes at today's volume. `scripts/dev/m12/rehearse.sh` does 2.1–2.3 with the same guards (fresh name,
-55473 only, 10 GiB check before and after) but then asserts exactly V117 after the start and demands master-comparison
-adapters: **to adapt (T4)** before S1 uses it.
+55473 only, 10 GiB check before and after), then checks the history after the start against the candidate's
+`--migrations` list and runs the `continuation`, `stores` and `budgets` adapters (T4, built).
+`scripts/dev/m12/candidate.sh restore --name "$DB" --backup "$DUMP" --pg-bin "$PG"` does 2.1–2.4 with the 40 GiB
+reserve (T3, built).
 
 **2.4 Counts before anything runs** (the S1 record's "before"):
 
@@ -115,9 +117,11 @@ cp "$HOME/.config/histmersion/histmersion.conf" "$S/config/histmersion.conf"   #
 The base map and Calibre library are cloned the same way from the directories the live config names (T3 resolves
 them). The LaunchAgent's environment is **not** copied: it may hold credentials.
 
-**3.3 Profiles.** **To build (T3)**: `scripts/dev/m12/candidate.sh restore|start|stop|drop --profile checks|session`,
-which does §2 and this section with `rehearsal.py`'s guards and its isolation list (`Rehearsal.isolated`,
-`scripts/dev/m12/rehearsal.py:131-180`). Until it exists, the manual equivalent:
+**3.3 Profiles.** **Built (T3)**: `scripts/dev/m12/candidate.sh start --name "$DB" --profile session --server
+"$CAND/bin/histmersion-server" --config "$HOME/.config/histmersion/histmersion.conf" --clone-from "$LIVE" --pg-bin "$PG"`
+does 3.2–3.5 with `rehearsal.py`'s guards and its isolation list (`Rehearsal.isolated`); `stop` and `drop` are §3.7
+and §2.5. The base map and Calibre clones and the `checks` profile's scripted provider are still manual. The manual
+equivalent:
 
 ```bash
 cat > "$S/env" <<EOF
@@ -164,7 +168,8 @@ they stand, without anything firing on the copy. Neither profile reaches a paid 
 ```bash
 run() { env -i $(cat "$S/env") "$CAND/bin/histmersion-server" "$@"; }
 run --correct-spans > "$EV/correct-spans.log" 2>&1           # "corrected N stored spans" (50 on 2026-12-19); stops, exit 0
-# data check before and after the correction: to build (T5), `histmersion-server --data-check <url>` (migration §3)
+run --data-check "jdbc:postgresql://127.0.0.1:55473/$DB?user=<select-only role>&password=<its password>" "$EV/data-check.json"
+# exit 2 listing only CorrectableSpan before the correction; exit 0 (Clean) after it; a role that can write: exit 3
 run > "$EV/server.log" 2>&1 &  echo $! > "$S/server.pid"     # or in its own terminal tab, in the foreground
 curl -fsS http://localhost:18800/api/health                  # repeat until 200; the first start runs V117 and V118+
 psql -d "$DB" -At -c "SELECT version, success FROM flyway_schema_history ORDER BY installed_rank" > "$EV/history.txt"
@@ -443,7 +448,7 @@ group. A push to `next` runs `remote-cache`. A `workflow_dispatch` of `bundle` p
 | 5.6 | T7 under the scratch service's environment; `launchctl bootstrap` of the test label |
 | 5.7 | the same checks against the scratch port; the continuation quick checks (T9); `--self-check` lists the owner's plugins in their next form |
 | 5.8 | `.mcp.json` generated into scratch and compared with the workspace's; no tag |
-| 5.9 (a) | T8's command run once on the scratch install before its first start |
+| 5.9 (a) | nothing to rehearse: T8 is obsolete under fix-forward |
 
 Record each command, exit status and duration; the migrations applied and their time at live volume; spans
 corrected; uninstall and scratch removal; §3.6 after. A second rehearsal only if the first changed the candidate or
@@ -455,13 +460,13 @@ this runbook.
 |---|---|---|---|
 | T1 | next's bundle workflow (`bundle.yml`: `workflow_dispatch` + `v*` tags, macos-arm64 / linux-x64 / linux-arm64; assemble, smoke, archive + SHA-256, kit, Maven repository) | the macOS candidate for S1–S3 and every fix in S4; replaces master's `bundle.yml` at the promotion | M12 S1 needs it; built by M11 S6/S10 |
 | T2 | `bin/histmersion-server-jvm` in next's bundle | candidate without a native image (fallback for T1, and the owner's plugins without relink) | M12 S1 needs it; M11 S3 |
-| T3 | `scripts/dev/m12/candidate.sh restore\|start\|stop\|drop --profile checks\|session [--server <bundle>]` over `rehearsal.py`'s guards: disk/memory checks, fresh `*_test` name, APFS clones of the live stores (uploads, agents, gazetteer, bundles, base map, Calibre library), copy of the owner's config, the isolation env of §3.3, `--correct-spans`, foreground start on 18800, candidate `.mcp.json`, §3.6 before/after, evidence directory | §2–§4, S4's look at the old app | **S1** |
-| T4 | `rehearsal.py rehearse` adapted: history check accepts the candidate's migration list (V117 and V118+) instead of exactly V117; the eight master-comparison adapter keys replaced by the continuation plan's check entry point; tests updated | S1 runs through it | **S1** (removal of the `rollback` mode and `rollback-rehearse.sh`: S5) |
-| T5 | `histmersion-server --data-check <url>` (migration §3: every row of every table through the new row types on a SELECT-only role, strict JSON, problems, years, vocabularies, host links, dangling links, schema equal to a fresh migrate); today only `scripts/dev/data-check.sh`'s schema comparison exists | S1, S3's 5.3, S4's migrations | **S1**, unless the continuation plan assigns it elsewhere |
+| T3 | **built** (branch `m12-tools`): `scripts/dev/m12/candidate.sh restore\|start\|stop\|drop --name <copy>_test [--profile checks\|session]` over `rehearsal.py`'s guards. `restore --backup <dump> --pg-bin <dir>`: 40 GiB free before and 10 after, 25 % free memory, fresh name, backup read in place, `pg_restore -j 4`, adopted history checked, SHA-256 and restored counts recorded. `start --server <bin> [--config <file>] [--clone-from <data dir>]`: refuses a server inside `~/Applications/Histmersion` and the ports 8000/5433/8100/18000/15433/18100; `session` listens on 18800, `checks` on an ephemeral port; APFS clones of `uploads`, `agents`, `gazetteer` and `bundles`, a copy of the config, the isolation env of §3.3, data check → `--correct-spans` → data check (once per copy), detached start, health wait, `mcp/.mcp.json`. `stop` signals only the process it started. `drop` refuses a running candidate, drops the copy and its read-only role, removes the clones and keeps the evidence (`target/m12/<copy>/`). **Not yet**: base map and Calibre library clones (their directories come from the live config), the scripted AI provider of the `checks` profile (both profiles keep agents off today), §3.6's live-app check | §2–§4, S4's look at the old app | **S1** |
+| T4 | **built** (`m12-tools`): `rehearse` takes `--migrations <the candidate's db/migration/index.txt>` (must begin with V109–V116) and checks the history after the start against it; the V117 indexes only when 117 is listed. The adapters are `continuation`, `stores` and `budgets`; the master-comparison ones are gone. The data check is the server's own `--data-check` on a read-only role the runner creates and drops: before the correction only `CorrectableSpan` may be listed, after it the report must be clean | S1 runs through it | **S1** (removal of the `rollback` mode and `rollback-rehearse.sh`: S5) |
+| T5 | **built** (`m12-tools`): `histmersion-server --data-check <jdbc-url> <report.json>`. The URL may carry `user=`/`password=` of a SELECT-only role; a role that can write is refused before anything is read (exit 3). It counts every row of every base table with its registered owner (Unowned, Missing, Unreadable are problems), reads 13 tables through their owners' row types (`jobs`, the personal, identity and log tables, `findings`, `sources`; refusals by reason and count), lists every span outside history keyed with its correction (`CorrectableSpan`) or `UncorrectableSpan`, and records the Flyway history. Strict JSON to the file; exit 0 clean, 2 problems, 3 refused or failed. **Not yet**: the other tables are `CountOnly` until their owners add table checks (the gap rows of the continuation plan §1.6), jsonb shapes, vocabularies, host links, dangling links, schema-vs-fresh-migrate (`scripts/dev/data-check.sh` still compares the schema) | S1, S3's 5.3, S4's migrations | **S1** |
 | T6 | `macos-rehearsal.py` mode that installs with `--no-start`, hands over for the correction, keeps the test agent up for checks, then unloads and uninstalls (today: load, health, unload) | S2 | **S2** |
-| T7 | run a one-shot server command (`--correct-spans`, later `--data-check`) under the installed service's settings and environment (read from the LaunchAgent plist / systemd unit the installer wrote), e.g. `bin/histmersion-service-run` | S2, S3's 5.6 | **S2** (with M11 S5's installer) |
-| T8 | one command for §5.9 (a): put the old bundle and plist back and start the old service, before the new app's first start; tested with fakes, run once in S2 | S3's abort path | **S2** |
-| T9 | the continuation snapshot before the stop and its comparison after the start (goals, managers, schedules, work lists, approvals, runs, autopilot state) | S1, S3's 5.1/5.7 | the [continuation plan](continuation-plan.md)'s (S1) |
+| T7 | **built** (`m12-tools`): `python3 <bundle>/installers/service_run.py [--service-file F] [--label L] [--program P] -- --correct-spans` (or `-- --data-check <url> <report>`). It reads the plist or unit the installer wrote, refuses while the service runs, and runs the command in the foreground with exactly that environment and working directory; it exits with the command's status (2 when it cannot run it) | S2, S3's 5.6 | **S2** |
+| T8 | **obsolete** under fix-forward (plan §0, 2026-12-22): no rollback before or after the first start; the pre-cut-over backup and the tag are the last resort (§6) | — | — |
+| T9 | **built** (`m12-tools`): `python3 scripts/dev/m12/continuation.py snapshot --server <url> --out <file>` before the stop and after the start, then `compare <before> <after> [--strict]`. GET only. Goals and work lists compare today; approvals (M9 S8), runs (S7), managers (S11), schedules (S12) and the autopilot (S13) are **pending** on next and reported so, written against master's REST shapes and `rewrite/m9/s11-s13-plan.md`; `--strict` exits 3 while one is pending | S1, S3's 5.1/5.7 | the [continuation plan](continuation-plan.md)'s (S1) |
 | T10 | next's generator of the research workspace's skills and hooks (master: `histmersion agent generate`, `just plugin`), and the list of accepted CLI/MCP differences it must reflect | S3's 5.8 | **S3** (generator from M9) |
 | T11 | `scripts/dev/m12/daily.sh` (optional): §6.1 as one report | S4 | **S4** |
 | T12 | the promotion change set of §7.1 (CI rename, integrity `workflow_run`, bundle workflow wired, browser job's replay step, `ruleset-master.json` contexts, references to `next.yml`) | §7 | **S5** |
