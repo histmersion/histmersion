@@ -18,7 +18,7 @@
 #   scripts/bundle/tcc-check.sh cleanup    unload and delete the LaunchAgent, the keychain, the probe
 #
 # Options of start: --identity NAME signs with an existing identity instead (e.g. the one
-# `histmersion-signing setup-macos --no-trust` made); the temporary keychain is then not created.
+# `histmersion-signing setup-macos` made); the temporary keychain is then not created.
 #
 # What it touches: a LaunchAgent labelled com.histmersion.tcc-check (never Histmersion's own,
 # com.histmersion.server), its work directory (~/Library/Caches/com.histmersion.tcc-check), a temporary
@@ -125,7 +125,7 @@ case "$cmd" in
       pw="$(openssl rand -hex 16)"; printf '%s' "$pw" > "$work/keychain-password"; chmod 600 "$work/keychain-password"
       security create-keychain -p "$pw" "$kc"
       security unlock-keychain -p "$pw" "$kc"
-      HISTMERSION_KEYCHAIN="$kc" "$here/codesign-identity-macos.sh" --no-trust "$name" | sed 's/^/  /'
+      HISTMERSION_KEYCHAIN="$kc" "$here/codesign-identity-macos.sh" "$name" | sed 's/^/  /'
       security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$pw" "$kc" >/dev/null 2>&1
     else
       echo "→ signing with the existing identity \"$name\""

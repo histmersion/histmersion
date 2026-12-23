@@ -158,7 +158,7 @@ assembled bundle; they do not assemble one. S1's payload alone is not installabl
 repository and runtimes. Native execution and real relinking remain **CI-proved** evidence, not local fixture proof.
 
 Run `bash scripts/bundle/install-linux.sh <bundle> --prebuilt`, or the corresponding `install-macos.sh` on macOS.
-`--jvm` selects the JVM kit; the default or `--local-build` selects local linking with prebuilt fallback. The tests
+`--jvm` selects the JVM kit; the default selects local linking with prebuilt fallback. The tests
 replace all toolchain/relink commands. Never use local linking on this shared development machine.
 `--move` transfers the source bundle. `--no-start` installs config and service files without enabling/loading them,
 so the one-time span correction can run before normal startup. Enable the Linux user unit with

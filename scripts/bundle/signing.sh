@@ -80,7 +80,7 @@ case "$cmd" in
     [ "$(hk_os)" = macos ] || hk_die 1 "setup-macos is for macOS; on Linux use GPG provenance"
     name="Histmersion Local" trust=""
     while [ $# -gt 0 ]; do
-      case "$1" in --name) name="$2"; shift ;; --trust) trust=1 ;; --no-trust) trust="" ;; *) hk_die 1 "unknown argument '$1'" ;; esac
+      case "$1" in --name) name="$2"; shift ;; --trust) trust=1 ;; *) hk_die 1 "unknown argument '$1'" ;; esac
       shift
     done
     script="$here/codesign-identity-macos.sh"
@@ -91,7 +91,7 @@ case "$cmd" in
     printf 'Go on? [y/N] '
     read -r yn
     case "$yn" in y|Y|yes) ;; *) echo "nothing changed"; exit 0 ;; esac
-    if [ -n "$trust" ]; then "$script" --trust "$name"; else "$script" --no-trust "$name"; fi
+    if [ -n "$trust" ]; then "$script" --trust "$name"; else "$script" "$name"; fi
     ;;
 
   use-gpg)

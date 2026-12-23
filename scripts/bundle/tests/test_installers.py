@@ -242,14 +242,20 @@ class InstallerTests(Fixture):
         self.assertNotIn("curl", self.calls.read_text())
 
     def test_local_and_jvm_modes_use_only_fake_toolchain(self):
-        for mode, call in [("--local-build", "relink --no-restart"), ("--jvm", "relink --jvm --no-restart")]:
-            with self.subTest(mode=mode):
-                self.install(mode, "--no-start")
+        for modes, call in [((), "relink --no-restart"), (("--jvm",), "relink --jvm --no-restart")]:
+            with self.subTest(modes=modes):
+                self.install(*modes, "--no-start")
                 self.assertIn(call, self.calls.read_text())
+
+    def test_local_build_flag_is_an_unknown_argument(self):
+        result = self.install("--local-build", "--no-start", success=False)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("unknown argument '--local-build'", result.stderr)
+        self.assertFalse(self.unit.exists())
 
     def test_failed_local_build_falls_back_to_prebuilt(self):
         self.env["TOOLCHAIN_RC"] = "4"
-        result = self.install("--local-build", "--no-start")
+        result = self.install("--no-start")
         self.assertIn("FALLING BACK", result.stdout)
         self.assertNotIn("relink", self.calls.read_text())
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 trust=""
-case "${1:-}" in --trust) trust=1; shift ;; --no-trust) shift ;; esac
+case "${1:-}" in --trust) trust=1; shift ;; -*) echo "unknown argument '$1'" >&2; exit 2 ;; esac
 name="${1:-Histmersion Local}"
 keychain="${HISTMERSION_KEYCHAIN:-$HOME/Library/Keychains/login.keychain-db}"
 openssl=/usr/bin/openssl
