@@ -806,6 +806,62 @@ abstract class SourceServiceContract extends FunSuite:
       )
     }
 
+  test("a patch keeps every unchanged edge's creator and time; only an added edge is the caller's"):
+    val created = Edge.Time.lift.carried(Samples.tell.updated)
+    val seeded = LibraryState(
+      sources = library.sources,
+      renamed = library.renamed,
+      bodies = library.bodies,
+      scans = library.scans,
+      edges = Vector(
+        Edge(
+          from = Samples.bare.citekey,
+          to = Samples.tell.citekey,
+          kind = Edge.Kind.Cites,
+          creator = manual,
+          created = Some(created)
+        )
+      ),
+      unresolved = Vector(
+        Edge.Unresolved(
+          from = Samples.bare.citekey,
+          to = Edge.Name("zqlater2024"),
+          kind = Edge.Kind.Cites,
+          creator = manual
+        )
+      ),
+      findings = Vector.empty
+    )
+    val other = Creator.unrecorded
+    withService(seeded) { sources =>
+      val retitled = Patch.empty.modify(_.metadata.title).setTo(Some(Source.Title("Retitled, edges untouched")))
+      assert(sources.patch(Samples.bare.citekey, retitled, other)(using writer).isRight)
+      val after = sources.edges(Samples.bare.citekey).fold(problems => fail(problems.toString), identity)
+      assertEquals(
+        after.resolved.map(edge => (edge.to, edge.creator, edge.created)),
+        Vector((Samples.tell.citekey, manual, Some(created)))
+      )
+      assertEquals(after.parked.map(edge => (edge.to, edge.creator)), Vector((Edge.Name("zqlater2024"), manual)))
+      val more = Patch.empty
+        .modify(_.edges)
+        .setTo(
+          Some(
+            Patch.Edges(
+              add = Vector(input(Edge.Name.of(Samples.tell.citekey), Edge.Kind.Confirms, None)),
+              remove = Vector(input(Edge.Name("zqlater2024"), Edge.Kind.Cites, None))
+            )
+          )
+        )
+      assert(sources.patch(Samples.bare.citekey, more, other)(using writer).isRight)
+      val grown = sources.edges(Samples.bare.citekey).fold(problems => fail(problems.toString), identity)
+      assertEquals(
+        grown.resolved.map(edge => (edge.kind, edge.creator)).sortBy(_._1.ordinal),
+        Vector((Edge.Kind.Cites, manual), (Edge.Kind.Confirms, other))
+      )
+      assertEquals(grown.resolved.find(_.kind == Edge.Kind.Cites).flatMap(_.created), Some(created))
+      assertEquals(grown.parked, Vector.empty)
+    }
+
   private def roads: Citekey = Citekey("zqauthor2019_roads")
 
   private def sea: Citekey = Citekey("zqlater2024_sea")
