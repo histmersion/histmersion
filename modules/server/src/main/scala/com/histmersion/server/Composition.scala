@@ -121,6 +121,7 @@ import domain.automation.agents.{
   Lease,
   LentTools,
   ProbeTools,
+  RunAdmission,
   RunControllers,
   RunDocuments,
   RunHandlers,
@@ -1591,13 +1592,17 @@ final class Composition(
               graph,
               new RunGenerations.Programs:
                 def pipelines: Set[RunJobs.Pipeline] = versions.map((pipeline, _) => pipeline).toSet
-                override def validate(request: RunService.Request): Either[Problems, Unit] =
+                override def validate(request: RunService.Request): Either[Problems, RunService.Request] =
                   RunOptionsParser.read(request.params) match
                     case Left(problems) => Left(problems)
                     case Right(_)       =>
-                      agentRegistry.programs.find(_.pipeline == request.pipeline) match
-                        case Some(program) => program.admitted(request)
-                        case None          => Right(())
+                      runAdmission
+                        .admitted(request, agentRegistry.contributions.workflows)
+                        .flatMap(targeted =>
+                          agentRegistry.programs.find(_.pipeline == targeted.pipeline) match
+                            case Some(program) => program.admitted(targeted)
+                            case None          => Right(targeted)
+                        )
                 override def version(pipeline: RunJobs.Pipeline): Option[RunJobs.Version] =
                   versions.collectFirst { case (registered, version) if registered == pipeline => version }
                 def run(record: RunService.Record, steps: RunSteps)(using Hot.Pinned): Either[RunSteps.Halt, Unit] =
@@ -1668,8 +1673,19 @@ final class Composition(
       case Some(choice) => choice.selection
       case None         => RunSelection.unconfigured
     ,
-    options = Some(RunOptionsParser)
+    options = Some(RunOptionsParser),
+    admission = runAdmission
   )
+
+  private lazy val runAdmission: RunAdmission =
+    RunAdmission(
+      ServerRunTargets(sources, articles, goals, managerStore),
+      modelChoice match
+        case Some(choice) => choice.selection
+        case None         => RunAdmission.Models.unchecked
+      ,
+      RunOptionsParser
+    )
 
   lazy val pluginModels: PluginModelClients =
     PluginModelClients(plugins, pluginGuard, pluginHttp, modelListening, modelRuntimes)

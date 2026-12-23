@@ -60,7 +60,7 @@ final class EngineSuite extends FunSuite:
     val refused = NonEmptyVector.one(RunOptions.Refused.Unreadable)
     val workflows = new Engine.Workflows:
       def pipelines: Set[RunJobs.Pipeline] = Set(RunJobs.Pipeline("scripted"))
-      override def validate(request: RunService.Request): Either[Problems, Unit] = Left(refused)
+      override def validate(request: RunService.Request): Either[Problems, RunService.Request] = Left(refused)
       override def queued(record: RunService.Record): Either[Problems, Option[Engine.Admission]] =
         fail("invalid parameters reached admission")
       def run(record: RunService.Record, steps: RunSteps): Either[RunSteps.Halt, Unit] =

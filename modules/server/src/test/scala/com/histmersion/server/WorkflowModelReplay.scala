@@ -7,6 +7,7 @@ import domain.automation.agents.{
   AgentRole,
   Checkpoint,
   Engine,
+  RunAdmission,
   RunOptionsParser,
   RunProgram,
   RunPrograms,
@@ -147,7 +148,8 @@ final class WorkflowModelReplay(
           .fold(error => fail(error.getMessage), identity)
       ),
       selection = selection,
-      options = Some(RunOptionsParser)
+      options = Some(RunOptionsParser),
+      admission = RunAdmission.open
     )
     Engine(
       world.storage.runs,

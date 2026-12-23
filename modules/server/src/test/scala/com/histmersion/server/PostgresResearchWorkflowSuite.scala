@@ -22,7 +22,8 @@ final class PostgresResearchWorkflowSuite
     extends ResearchWorkflowContract,
       ReviewWorkflowContract,
       CompileWorkflowContract,
-      ProposeWorkflowContract:
+      ProposeWorkflowContract,
+      RunStartContract:
   override def munitTimeout: Duration = Duration(5, "min")
 
   protected def withWorld[A](use: ResearchWorkflowContract.World => A): A =

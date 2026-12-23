@@ -7,6 +7,7 @@ import domain.automation.agents.{
   AgentRole,
   Engine,
   Lease,
+  RunAdmission,
   RunModels,
   RunOptionsParser,
   RunPrograms,
@@ -244,6 +245,7 @@ object GoalWorkflowReplay extends Assertions:
       limits = new Live[ModelStep.Limits]:
         def current: ModelStep.Limits = settings.current.steps
       ,
+      admission = RunAdmission.open,
       selection = RunSelection.single,
       options = Some(RunOptionsParser)
     )
