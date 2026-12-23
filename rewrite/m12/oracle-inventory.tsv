@@ -151,8 +151,6 @@ modules/plugins/ai-cli/src/test/scala/com/histmersion/plugins/aicli/ClaudeCodeKi
 modules/plugins/ai-cli/src/test/scala/com/histmersion/plugins/aicli/ClaudeCodeSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
 modules/plugins/ai-cli/src/test/scala/com/histmersion/plugins/aicli/CliClientsSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
 modules/plugins/ai-cli/src/test/scala/com/histmersion/plugins/aicli/PlanReadSuite.scala	suite-review	needs a law	not certified; audit the cases before removal
-modules/plugins/ai-http/src/test/resources/aihttp/traffic.txt	resource-review	needs a law	not certified; audit the cases before removal
-modules/plugins/ai-http/src/test/scala/com/histmersion/plugins/aihttp/RecordedRequestsSuite.scala	replay-suite	needs a law	not certified; audit the cases before removal
 modules/plugins/calibre/src/test/resources/calibre/calibredb.py	resource-review	needs a law	not certified; audit the cases before removal
 modules/plugins/calibre/src/test/resources/calibre/library.sql	resource-review	needs a law	not certified; audit the cases before removal
 modules/plugins/events/src/test/resources/events/gvp.json	resource-review	needs a law	not certified; audit the cases before removal
