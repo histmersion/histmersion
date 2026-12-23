@@ -268,3 +268,33 @@ place `cliopatria_holy_roman_empire`, event `bronze_age_collapse`, words `site`,
 `rome` / `san` (as of −200), time window −500…−300, z7 tiles (68, 47) and (68, 44) with extent 4096, cell 256,
 modern-from 1500. Re-run them on a restored `*_test` copy after V117 to confirm the index-only steps, and after
 each fix to confirm the budget.
+
+## 7. Fixes (perf lane, branch `perf-fixes`, 2026-12-23)
+
+Each rewritten statement was re-run on live with `EXPLAIN (ANALYZE, BUFFERS)` (pure `SELECT`s, parameters inlined as
+in §6). The machine was shared with other agents' builds while measuring and the live cache was being evicted, so
+some "after" figures carry disk reads; the buffer counts are the steadier comparison. V117 is still not on live.
+
+| # | fix | before (audit) | after (live) |
+|---|---|---|---|
+| 2 | the sites snapshot is reloaded by the map-tiles worker's `rebuild` (every second), never on a request once one is held; a request serves the held snapshot and keys the tile by the versions it was built from, so a place write shows at the next rebuild (§6 row) | 0.84 s warm / 4.2 s cold on the first tile after any place write | 0 ms on the request path; the worker's reload (now without the per-row `inWindow` column) measured 5.8 s cold, off-request |
+| 3 | a time window is decided in memory (`SiteWindow`, the rule `PlaceSql.inWindow` states, now also the InMemory twin's) over the snapshot's spans and the dated spans of the findings and events at its undated, non-modern sites, loaded with the snapshot | ~95 ms + binding 3 × 115 k array elements per new window | no statement per window; the evidence statement (once per corpus/events change) 4 297 spans, ~100 ms cold, ~20 ms warm |
+| 5 | `undated-kept-zoom` 6 → 7 (§6 row) | 49–88 ms at z7 | not measurable on live until the new app builds the z7 cells; expected as z ≤ 6 (< 10 ms, the same indexed read); ~260 k more cell rows (126 782 at z6 today) |
+| 10 | staged place-search candidates: names equal to the words, labels with their key, non-imported labels containing them, the first `places.search-candidates` (200) names starting with them, and names containing them only when those give fewer places than asked (§6 row) | 6.0 s cold, candidates 0.54 s warm (`san`, as of −200) | 102 ms whole statement (planning 56 ms, the key function), candidates 44 ms; the gated substring stage not executed |
+| 12 | place card counts deduplicate finding ids before joining findings and sources | 189 ms, 170 k buffers for the findings part | 52.7 k buffers for the whole statement; 378 ms and 406 ms measured under load against 2.75 s for the old statement in the same minute |
+| 15 | the best chunk per source for the words is read once per (words, corpus+places generation) and carried in the scope; list, count, snippets, facets, histogram and membership test membership and read the ranks from it | list ~90 + count ~15 + snippets 32 ms warm per request; 1.56 s cold | hits 188 ms once per words (16 256 chunks ranked, 1 008 sources); the page statement 8 ms given the hits; count and snippets no longer rank chunks |
+| 18 | a facet's whole counted list is remembered per (field, filter, scope, generation) and narrowed in memory (§6 row); the facet statement selects only the columns it reads | 0.42 s + 1.0 s on every chip keystroke | < 1 ms per keystroke after the first; the first call unchanged (~1.4 s, see below) |
+| 20 | the tree's rows read their findings' places only for a regional grouping | 1.93 s cold | 25 ms warm (sources unit, time grouping); the regional grouping keeps the old statement |
+| 25 | the log is paged by the partial index `queue_items_log_page` (newest `limits.max-page` entries, `before` cursor) | 20 673 rows unpaged | 501 rows, 0.2–39 ms |
+| §5 | total orders: card pictures (`m.role`), place descriptions (`import_source`, code-point order on both twins), the findings unit of the tree (`f.id`) | — | — |
+
+Left as they were:
+
+- The first call of the places facet for a filter is still ~1.4 s (`linked` + `faceted`): the remembered list makes the
+  following keystrokes free, but the first answer needs the derived `(citekey, place_id)` table §3.5 names.
+- The first source search for a common word pays the chunk ranking once (188 ms measured under load, 64 ms warm in
+  the audit); every statement after it, for that word and generation, is cheap.
+- The regional histogram (`Region`, `TimeRegion`, `RegionTime`) still aggregates every finding's places (1.9 s cold);
+  §3.6's grouping by gazetteer parent in SQL is not done.
+- The candidate V118 snapshot index (§4) was not added. The place card's `g` CTE, the event card's round trips and the
+  article list's three passes (§3.7) are within budget and unchanged.
