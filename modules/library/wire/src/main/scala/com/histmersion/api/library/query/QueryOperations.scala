@@ -2,7 +2,19 @@ package com.histmersion
 package api.library.query
 
 import api.kernel.Markdown
-import api.kernel.operation.{Catalogue, Exchange, Input, Operation, Output, Permission, Rendered, Requires, Surfaces}
+import api.kernel.operation.{
+  Catalogue,
+  Command,
+  Exchange,
+  Input,
+  Operation,
+  Output,
+  Permission,
+  Projection,
+  Rendered,
+  Requires,
+  Surfaces
+}
 
 sealed trait QueryOperations[I, O]
 
@@ -18,6 +30,25 @@ object QueryOperations extends Catalogue[QueryOperations], Rendered[QueryOperati
     val run: Catalogue.Declared[QueryOperations, ?, ?] = declare(Run)
     val schema: Catalogue.Declared[QueryOperations, ?, ?] = declare(Schema)
     Vector(run, schema)
+
+  override def projection[I, O](declared: QueryOperations[I, O]): Option[Projection] = declared match
+    case Run =>
+      Some(
+        Projection(
+          argument = Some(Command.Parameter.Name("sql")),
+          argumentPresence = Command.Parameter.Presence.Optional,
+          fields = Vector(
+            Projection.Field(
+              Command.Parameter.Name("file"),
+              Vector(Command.Parameter.Name("sql")),
+              Projection.Encoding.TextFile
+            )
+          ),
+          confirmation = None,
+          job = None
+        )
+      )
+    case Schema => None
 
   override def guidance[I, O](declared: QueryOperations[I, O]): Option[Operation.Guidance] = declared match
     case Run =>
