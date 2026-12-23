@@ -189,6 +189,8 @@ object McpContractSuite:
     "rename_article: only next offers it" -> "R9 restores master's rename_label for an article through its operation",
     "event_rename: only next offers it" -> "M6 restores master's rename_label for an event through its operation",
     "place_rename: only next offers it" -> "M6 restores master's rename_label for a place through its operation",
+    "place_merge: only next offers it" -> "G-N5 restores master's place_override mergeInto through its own operation",
+    "place_remove: only next offers it" -> "G-N5 restores master's place_override remove through its own operation",
     "goal_rename: only next offers it" -> "M9 restores master's rename_label for a goal through its operation",
     "lint_text: only next offers it" -> "S11 restores master's lint of unsaved text through its shared operation",
     "search: argument query only on master" -> "the REST query parameter's name, q, is the argument's",
