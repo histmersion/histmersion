@@ -2,11 +2,20 @@ package com.histmersion
 package server
 
 import api.research.workflows.{ArticlesAnswer, CompileAnswer, FilterAnswer, ReviewAnswer}
-import domain.automation.agents.{ApprovalCheckpoint, JsonCheckpoint, OutputComparison, RunOptionsParser, RunSelection}
+import config.research.ResearchManagersConfig
+import domain.automation.agents.{
+  ApprovalCheckpoint,
+  JsonCheckpoint,
+  OutputComparison,
+  RunOptionsParser,
+  RunSelection,
+  StepJournal
+}
 import domain.automation.agents.generation.Canonical
 import domain.automation.approvals.{ApprovalService, DecisionPolicy}
 import domain.automation.goals.{GoalRecordService, GoalService}
 import domain.automation.models.JsonAnswer
+import domain.automation.workflows.ManagerKindDefinition
 import domain.automation.worklists.QueueService
 import domain.library.citations.CitationService
 import domain.library.search.SearchService
@@ -20,6 +29,7 @@ import domain.research.articles.{
   WritingService
 }
 import domain.research.articles.review.LedgerService
+import domain.research.stored.{CompileSpecs, ReviewStates}
 import domain.research.workflows.{
   AreaPlanner,
   ArticleCompiler,
@@ -34,9 +44,11 @@ import domain.research.workflows.{
   ReviewComparison,
   ReviewedArticles,
   ReviewFixer,
+  ReviewManagerKind,
   ReviewPanelist,
   ReviewRecords,
   ReviewWrites,
+  SeedManagerKind,
   UnfilteredArticles
 }
 import operations.grant.Authorizer
@@ -212,6 +224,43 @@ final class ResearchWorkflowsWiring(
 
 object ResearchWorkflowsWiring:
   def comparisons: Vector[OutputComparison] = Vector(ReviewComparison(ResearchStorage.reviewArticle))
+
+  def managerKinds(
+      articles: ArticleService,
+      ledgers: LedgerService,
+      coverage: CoverageService,
+      goals: GoalService,
+      approvals: ApprovalService,
+      proposals: ApprovalService.Proposals,
+      journal: StepJournal,
+      settings: ResearchManagersConfig
+  ): Vector[ManagerKindDefinition] =
+    val compiled = ResearchStorage.compileArticle(ApprovalCheckpoint.codec)
+    Vector(
+      ReviewManagerKind(
+        articles,
+        ledgers,
+        coverage,
+        goals,
+        approvals,
+        journal,
+        compiled,
+        ReviewStates,
+        RunOptionsParser,
+        settings.review
+      ),
+      SeedManagerKind(
+        articles,
+        goals,
+        approvals,
+        proposals,
+        journal,
+        compiled,
+        CompileSpecs,
+        RunOptionsParser,
+        settings.seed
+      )
+    )
   final case class Inputs(
       inferFilter: Live[InferFilter.Settings],
       reviewArticle: Live[ReviewArticle.Settings],

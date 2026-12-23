@@ -103,6 +103,7 @@ import config.research.{
   InferFilterConfig,
   ProposeArticlesConfig,
   ResearchConfig,
+  ResearchManagersConfig,
   ReviewArticleConfig
 }
 import config.settings.Ui
@@ -181,15 +182,7 @@ import domain.automation.managers.{
   Steering,
   Supervisor
 }
-import domain.automation.managers.hints.{
-  HintApproval,
-  HintBook,
-  HintEffect,
-  HintPlanner,
-  HintReading,
-  HintRecorder,
-  HintStorage
-}
+import domain.automation.managers.hints.{HintApproval, HintBook, HintPlanner, HintReading, HintRecorder, HintStorage}
 import domain.automation.models.{
   Admissions,
   Budgets,
@@ -410,6 +403,7 @@ import domain.research.data.ResearchFigures
 import domain.research.data.{NoteMirror, ResearchData}
 import domain.research.stored.CompileSpecs
 import domain.research.workflows.{
+  ArticleFacets,
   ArticleObjectives,
   CompileArticle,
   InferFilter,
@@ -672,6 +666,7 @@ final class Composition(
     val scheduleStore: Option[ScheduleService] = None,
     val managersSettings: Option[ManagersConfig.Settings] = None,
     val watchSettings: Option[WatchKind.Settings] = None,
+    val researchManagers: Option[ResearchManagersConfig] = None,
     val focusStore: Option[FocusService] = None,
     val schedulerStore: Option[SchedulerService.Store] = None,
     val schedulerSettings: Option[SchedulerConfig.Read] = None,
@@ -1421,7 +1416,7 @@ final class Composition(
       case _ => None
   lazy val schedulerHandlers: SchedulerHandlers = SchedulerHandlers(schedulerControllers, authorizer)
   lazy val hintBook: Option[HintBook] = managerStore.map(store =>
-    HintBook(store, approvals, managerKinds, HintEffect.Facets.none, HintStorage.approvals, mediaTransactions)
+    HintBook(store, approvals, managerKinds, ArticleFacets(articles, goals), HintStorage.approvals, mediaTransactions)
   )
   lazy val approvalPolicy: Live[DecisionPolicy] = new Live[DecisionPolicy]:
     def current: DecisionPolicy = DecisionPolicy(
@@ -1494,9 +1489,23 @@ final class Composition(
     RegisteredGazetteers(plugins, pluginGuard, pluginHttp, gazetteer, gazetteerSettings.batch)
   lazy val eventCatalogues: CatalogueProviderHandlers = CatalogueProviderHandlers(plugins, pluginGuard, authorizer)
   lazy val admissions: Admissions = modelAdmissions.getOrElse(Admissions.of(Vector.empty, Vector.empty))
-  lazy val managerKinds: Vector[ManagerKindDefinition] =
+  lazy val managerKinds: Vector[ManagerKindDefinition] = libraryManagerKinds ++ researchManagerKinds
+  lazy val libraryManagerKinds: Vector[ManagerKindDefinition] =
     val ports = LibraryKindPorts(sources, articles, subjects, runStorage.map(_.runs))
     LibraryKinds(ports, ports, RunOptionsParser).kinds(watchSettings.map(Live.fixed))
+  lazy val researchManagerKinds: Vector[ManagerKindDefinition] = (runStorage, researchManagers) match
+    case (Some(storage), Some(settings)) =>
+      ResearchWorkflowsWiring.managerKinds(
+        articles,
+        ledgers,
+        coverage,
+        goals,
+        approvals,
+        approvalProposals,
+        storage.journal,
+        settings
+      )
+    case _ => Vector.empty
 
   lazy val housekeeping: Housekeeping = Housekeeping(
     Live.fixed(
@@ -2148,7 +2157,16 @@ final class Composition(
     programs = currencyWorkflow.toVector ++ goalWorkflow.toVector ++ enrichWorkflow.toVector ++
       acquisitionWorkflow.toVector ++ inferFilterWorkflow.toVector ++ reviewArticleWorkflow.toVector ++
       compileArticleWorkflow.toVector ++ proposeArticlesWorkflow.toVector ++ hintWorkflow.toVector,
-    objectives = Vector(ArticleObjectives(goals, ledgers, subjects), SourceObjectives(goals))
+    objectives = Vector(
+      ArticleObjectives(
+        goals,
+        ledgers,
+        subjects,
+        managerStore.fold(ArticleObjectives.Compiles.none)(store => PlannedCompiles(store, CompileSpecs))
+      ),
+      SourceObjectives(goals)
+    ),
+    managerKinds = managerKinds
   )
   lazy val agentTrees: TreeGenerator =
     BundledTrees(agentGeneration, agentHomes, agentRegistry.offered, clock, promptSource)

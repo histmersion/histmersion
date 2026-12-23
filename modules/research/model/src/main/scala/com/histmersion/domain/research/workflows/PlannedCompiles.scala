@@ -3,11 +3,26 @@ package domain.research.workflows
 
 import domain.automation.managers.{Manager, ManagerService, Steering}
 import domain.automation.subjects.Goal
-import domain.automation.workflows.ManagerKindDefinition
+import domain.automation.workflows.{ManagerKindDefinition, ObjectiveProgress}
 import domain.kernel.problem.{Outcome, Problems}
 import domain.research.articles.{Article, Slug}
 
-final class PlannedCompiles(managers: ManagerService, specs: PlannedCompiles.Specs) extends ProposeArticles.Planned:
+final class PlannedCompiles(managers: ManagerService, specs: PlannedCompiles.Specs)
+    extends ProposeArticles.Planned,
+      ArticleObjectives.Compiles:
+  def open(goals: Set[Goal.Slug]): Either[Problems, Map[Goal.Slug, ObjectiveProgress.Count]] =
+    goals.toVector
+      .sorted(using Goal.Slug.listed)
+      .foldLeft[Either[Problems, Map[Goal.Slug, ObjectiveProgress.Count]]](Right(Map.empty))((done, goal) =>
+        for
+          kept <- done
+          found <- compiles(goal)
+        yield kept.updated(
+          goal,
+          ObjectiveProgress.Count.size(found.filter(item => PlannedCompiles.unsettled(item.status)))
+        )
+      )
+
   def planned(area: Vector[Goal.Slug]): Either[Problems, Vector[ArticlePlanning.Existing]] =
     area
       .foldLeft[Either[Problems, Vector[Manager.Item]]](Right(Vector.empty))((done, goal) =>
@@ -51,6 +66,12 @@ object PlannedCompiles:
   def seed: ManagerKindDefinition.Kind = ManagerKindDefinition.Kind("seed")
 
   def compile: ManagerKindDefinition.Item = ManagerKindDefinition.Item("article-compile")
+
+  private def unsettled(status: Manager.Item.Status): Boolean = status match
+    case Manager.Item.Status.Pending | Manager.Item.Status.Held | Manager.Item.Status.Active => true
+    case Manager.Item.Status.Done | Manager.Item.Status.Stopped | Manager.Item.Status.Failed |
+        Manager.Item.Status.Cancelled =>
+      false
 
   private def counted(status: Manager.Item.Status): Boolean = status match
     case Manager.Item.Status.Pending | Manager.Item.Status.Held | Manager.Item.Status.Active |
