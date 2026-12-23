@@ -1,7 +1,6 @@
 package com.histmersion
 package web.explore.timeline
 
-import api.kernel.time.Year
 import api.library.search.Histogram
 import kernel.Newtype
 
@@ -25,7 +24,6 @@ object Bar:
   def of(span: Interval, buckets: Vector[Histogram.Bucket]): Vector[Bar] =
     val most = Tally.most(buckets.map(bucket => Tally.of(bucket.count)))
     buckets
-      .filterNot(bucket => bucket.start == Year(0L) && bucket.end == Year(0L))
       .map { bucket =>
         Bar(
           left = span.place(Astronomical.of(bucket.start)).clipped,

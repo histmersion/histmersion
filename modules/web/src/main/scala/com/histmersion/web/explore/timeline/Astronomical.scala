@@ -14,7 +14,7 @@ type Astronomical = Astronomical.T
 object Astronomical extends Newtype[Long, Pure]:
   def of(year: Year): Astronomical =
     val signed = unwrap(lift.carried[Year, Pure](year))
-    carry(if signed < 0 then signed + 1 else if signed == 0 then 1L else signed)
+    carry(if signed < 0 then signed + 1 else signed)
 
   private def signed(year: Astronomical): Long =
     val counted = unwrap(year)
