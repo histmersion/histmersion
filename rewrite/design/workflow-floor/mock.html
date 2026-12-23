@@ -19,16 +19,22 @@
   --floor-manager: #5d6b86;
   --floor-control: #139c8c;
   --floor-buffer: #9aa6bb;
-  --floor-working: #0fa968;
-  --floor-scheduled: #d98a00;
+  --floor-working: #19b36b;
+  --floor-scheduled: #f2b200;
   --floor-issue: #e0304e;
-  --floor-idle: #b8c1d1;
+  --floor-idle: #c3cad7;
+  --floor-idle-dark: #8f99ac;
+  --floor-tape-dark: #16181d;
+  --floor-paper: #fffdf5;
+  --floor-wood: #b98a5e;
+  --floor-steel: #8f9aae;
+  --floor-blueprint: #2f6bd8;
+  --floor-figure: #3b4459;
   --floor-card: #ffffff;
   --floor-card-edge: #c9d1df;
   --floor-panel: #ffffff;
   --floor-shade: #000000;
   --floor-light: #ffffff;
-  --floor-glow-alpha: 0.18;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
@@ -47,13 +53,19 @@
     --floor-control: #2cc9b5;
     --floor-buffer: #6c7891;
     --floor-working: #2ee59a;
-    --floor-scheduled: #ffb52e;
+    --floor-scheduled: #ffc02e;
     --floor-issue: #ff5470;
-    --floor-idle: #36405a;
+    --floor-idle: #3b465f;
+    --floor-idle-dark: #262e40;
+    --floor-tape-dark: #07090d;
+    --floor-paper: #e9e4d6;
+    --floor-wood: #9c7350;
+    --floor-steel: #7a869c;
+    --floor-blueprint: #3f7ff0;
+    --floor-figure: #c9d2e4;
     --floor-card: #1b2335;
     --floor-card-edge: #34405a;
     --floor-panel: #161d2c;
-    --floor-glow-alpha: 0.35;
     color-scheme: dark;
   }
 }
@@ -72,13 +84,19 @@
   --floor-control: #2cc9b5;
   --floor-buffer: #6c7891;
   --floor-working: #2ee59a;
-  --floor-scheduled: #ffb52e;
+  --floor-scheduled: #ffc02e;
   --floor-issue: #ff5470;
-  --floor-idle: #36405a;
+  --floor-idle: #3b465f;
+  --floor-idle-dark: #262e40;
+  --floor-tape-dark: #07090d;
+  --floor-paper: #e9e4d6;
+  --floor-wood: #9c7350;
+  --floor-steel: #7a869c;
+  --floor-blueprint: #3f7ff0;
+  --floor-figure: #c9d2e4;
   --floor-card: #1b2335;
   --floor-card-edge: #34405a;
   --floor-panel: #161d2c;
-  --floor-glow-alpha: 0.35;
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
@@ -106,26 +124,50 @@ p { margin: 4px 0 8px; color: var(--floor-ink-soft); }
 svg.floor { display: block; width: 100%; height: auto; }
 .grid-line { stroke: var(--floor-grid); stroke-width: 1; }
 .plot { fill: var(--floor-plot); stroke: var(--floor-grid); }
-.face-top { fill: color-mix(in oklab, var(--fam) 55%, var(--floor-light)); }
-.face-left { fill: color-mix(in oklab, var(--fam) 85%, var(--floor-light)); }
-.face-right { fill: color-mix(in oklab, var(--fam) 75%, var(--floor-shade)); }
+.face-top { fill: color-mix(in oklab, var(--fam) 60%, var(--floor-light)); }
+.face-left { fill: color-mix(in oklab, var(--fam) 88%, var(--floor-light)); }
+.face-right { fill: color-mix(in oklab, var(--fam) 72%, var(--floor-shade)); }
 .b-agent { --fam: var(--floor-agent); }
 .b-machine { --fam: var(--floor-machine); }
 .b-person { --fam: var(--floor-person); }
 .b-manager { --fam: var(--floor-manager); }
 .b-control { --fam: var(--floor-control); }
 .b-buffer { --fam: var(--floor-buffer); }
+.m-steel { --fam: var(--floor-steel); }
+.m-wood { --fam: var(--floor-wood); }
+.m-paper { --fam: var(--floor-paper); }
+.m-dark { --fam: var(--floor-figure); }
 .window { fill: var(--floor-unlit); }
 .is-active .window { fill: var(--floor-lit); }
-.door { fill: color-mix(in oklab, var(--fam) 50%, var(--floor-shade)); }
-.door-line { stroke: color-mix(in oklab, var(--fam) 35%, var(--floor-shade)); stroke-width: 1; }
-.opening { fill: color-mix(in oklab, var(--fam) 40%, var(--floor-shade)); }
-.tray-inner { fill: color-mix(in oklab, var(--fam) 35%, var(--floor-ground)); }
-.sign { fill: var(--floor-light); }
-.sign-line { stroke: var(--floor-light); stroke-width: 1.6; stroke-linecap: round; }
-.dial { fill: var(--floor-light); stroke: var(--fam); stroke-width: 1.5; }
-.roof-light { fill: var(--floor-unlit); }
-.is-active .roof-light { fill: var(--floor-working); animation: blink 2.4s ease-in-out infinite; }
+.hole { fill: color-mix(in oklab, var(--fam) 35%, var(--floor-shade)); }
+.paper { fill: var(--floor-paper); }
+.text-line { fill: var(--floor-ink-soft); }
+.blueprint { fill: var(--floor-blueprint); }
+.bp-line { fill: none; stroke: var(--floor-light); stroke-opacity: 0.65; stroke-width: 0.8; vector-effect: non-scaling-stroke; }
+.spine-a { fill: color-mix(in oklab, var(--floor-issue) 75%, var(--floor-shade)); }
+.spine-b { fill: color-mix(in oklab, var(--floor-blueprint) 80%, var(--floor-shade)); }
+.spine-c { fill: color-mix(in oklab, var(--floor-scheduled) 85%, var(--floor-shade)); }
+.spine-d { fill: color-mix(in oklab, var(--floor-working) 70%, var(--floor-shade)); }
+.pin { fill: var(--floor-issue); }
+.figure { fill: var(--floor-figure); }
+.robot { fill: var(--floor-steel); stroke: var(--floor-figure); stroke-width: 1; }
+.robot-eye { fill: var(--floor-unlit); }
+.is-waiting .robot-eye, .is-active .robot-eye { fill: var(--floor-lit); }
+.stamp-handle { fill: var(--floor-wood); }
+.stamp-foot { fill: var(--floor-issue); }
+.mast { stroke: var(--floor-ink-soft); stroke-width: 1.4; }
+.spark { fill: var(--floor-agent); stroke: var(--floor-light); stroke-width: 0.8; }
+.spark-glow { fill: var(--floor-agent); opacity: 0.2; }
+.dish { fill: var(--floor-paper); stroke: var(--floor-steel); stroke-width: 1.6; }
+.feed { stroke: var(--floor-steel); stroke-width: 1.4; }
+.lens { fill: var(--floor-light); fill-opacity: 0.35; stroke: var(--floor-figure); stroke-width: 3; }
+.lens-handle { stroke: var(--floor-wood); stroke-width: 4; stroke-linecap: round; }
+.clock-face { fill: var(--floor-paper); stroke: var(--floor-ink); stroke-width: 1.2; vector-effect: non-scaling-stroke; }
+.hand { stroke: var(--floor-ink); stroke-width: 1.6; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.gate-under { stroke: var(--floor-light); stroke-width: 3.4; stroke-linecap: round; }
+.gate-arm { stroke: var(--floor-issue); stroke-width: 3.4; stroke-dasharray: 4 4; }
+.lamp { fill: var(--floor-unlit); }
+.is-active .lamp { fill: var(--floor-lit); }
 .flag line { stroke: var(--floor-ink-soft); stroke-width: 1.4; }
 .flag-issue path { fill: var(--floor-issue); }
 .flag-scheduled circle { fill: var(--floor-scheduled); }
@@ -133,43 +175,47 @@ svg.floor { display: block; width: 100%; height: auto; }
 .card text { font-size: 9.5px; fill: var(--floor-ink); text-anchor: middle; }
 .card.rank-1 { opacity: 0.72; }
 .card.rank-2 { opacity: 0.5; }
-.card.rank-3 { opacity: 0.3; }
 .more { font-size: 10px; font-weight: 600; fill: var(--floor-ink-soft); text-anchor: middle; }
-.label { font-size: 11px; font-weight: 600; fill: var(--floor-ink); text-anchor: middle; }
-.status-sign { font-size: 9.5px; fill: var(--floor-ink-soft); text-anchor: middle; }
+.label, .status-sign { text-anchor: middle; paint-order: stroke; stroke: var(--floor-ground); stroke-width: 3px; stroke-linejoin: round; }
+.label { font-size: 11px; font-weight: 600; fill: var(--floor-ink); }
+.status-sign { font-size: 9.5px; fill: var(--floor-ink-soft); }
 .node { cursor: pointer; outline: none; }
 .node:focus-visible .plot, .node.is-current .plot { stroke: var(--floor-agent); stroke-width: 2.5; }
 .pipe { cursor: pointer; outline: none; }
-.pipe-glow { stroke-width: 18; stroke-linecap: round; stroke-opacity: var(--floor-glow-alpha); }
-.pipe-body { stroke-width: 11; stroke-linecap: round; }
-.pipe-core { stroke-width: 3.5; stroke-linecap: round; stroke: var(--floor-light); stroke-opacity: 0.85; }
 .pipe-working { --st: var(--floor-working); }
 .pipe-scheduled { --st: var(--floor-scheduled); }
 .pipe-issue { --st: var(--floor-issue); }
 .pipe-idle { --st: var(--floor-idle); }
-.pipe-body { stroke: color-mix(in oklab, var(--st) 70%, var(--floor-ground)); }
-.pipe-idle .pipe-body { stroke: var(--floor-idle); }
-.pipe-glow { stroke: var(--st); }
-.pipe-idle .pipe-glow { stroke: none; }
-.pipe:focus-visible .pipe-body, .pipe.is-current .pipe-body { stroke: var(--st); }
-.chevron { fill: none; stroke: var(--st); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
-.chevrons { animation: flow 0.9s linear infinite; }
-.collar { stroke: var(--floor-issue); stroke-width: 3; stroke-linecap: round; }
-.pipe-issue .pipe-body { animation: pulse 2s ease-in-out infinite; }
-.tag rect { fill: var(--floor-panel); stroke: var(--st); stroke-width: 1.4; }
-.tag text { font-size: 10px; font-weight: 600; fill: var(--st); }
-.rate { font-size: 9.5px; fill: var(--floor-ink-soft); }
+.tape-base, .tape-window { fill: var(--st); }
+.tape-stripe, .tape-arrow { fill: var(--floor-tape-dark); }
+.pipe-idle .tape-stripe { fill: var(--floor-idle-dark); }
+.tape-edge { fill: none; stroke: var(--floor-tape-dark); stroke-opacity: 0.35; stroke-width: 1; vector-effect: non-scaling-stroke; }
+.pipe:focus-visible .tape-edge, .pipe.is-current .tape-edge { stroke: var(--floor-ink); stroke-opacity: 1; stroke-width: 2.5; }
+.stop-bar { fill: var(--floor-light); stroke: var(--floor-issue); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.tag rect { fill: var(--floor-panel); stroke: var(--st); stroke-width: 1.6; }
+.tag text { font-size: 10px; font-weight: 600; fill: var(--floor-ink); }
+.tag .mark { fill: var(--st); }
+.rate { font-size: 9.5px; fill: var(--floor-ink-soft); paint-order: stroke; stroke: var(--floor-ground); stroke-width: 3px; }
+.pipe-working .tape-move { animation: flow var(--speed, 1.6s) linear infinite; }
+.is-active .spin { animation: spin 5s linear infinite; transform-box: fill-box; transform-origin: center; }
+.is-active .slide-out { animation: slide 2.2s ease-out infinite; }
+.is-active .rise { animation: rise 2.6s ease-out infinite; }
+.is-active .turn { animation: turn 12s linear infinite; }
+.is-active .scan { animation: scan 3.4s ease-in-out infinite alternate; }
+.is-active .bob { animation: bob 1.4s ease-in-out infinite; }
+.is-active .spark-glow { animation: glow 2.4s ease-in-out infinite; }
 @keyframes flow { from { transform: translate(0, 0); } to { transform: translate(var(--dx), var(--dy)); } }
-@keyframes pulse { 50% { stroke-opacity: 0.55; } }
-@keyframes blink { 50% { opacity: 0.35; } }
+@keyframes spin { 0% { transform: scaleX(1); } 50% { transform: scaleX(-1); } 100% { transform: scaleX(1); } }
+@keyframes slide { from { transform: translate(-0.16px, 0); opacity: 0; } 35% { opacity: 1; } to { transform: translate(0, 0); opacity: 1; } }
+@keyframes rise { from { transform: translate(0, -0.08px); } to { transform: translate(0, 0); } }
+@keyframes turn { to { transform: rotate(-360deg); } }
+@keyframes scan { from { transform: translate(-7px, -3px); } to { transform: translate(7px, 3px); } }
+@keyframes bob { 0%, 100% { transform: translate(0, -5px); } 45%, 55% { transform: translate(0, 0); } }
+@keyframes glow { 50% { opacity: 0.55; } }
 @media (prefers-reduced-motion: reduce) {
-  :root:not([data-motion="on"]) .chevrons,
-  :root:not([data-motion="on"]) .pipe-issue .pipe-body,
-  :root:not([data-motion="on"]) .is-active .roof-light { animation: none; }
+  :root:not([data-motion="on"]) .anim { animation: none !important; }
 }
-:root[data-motion="off"] .chevrons,
-:root[data-motion="off"] .pipe-issue .pipe-body,
-:root[data-motion="off"] .is-active .roof-light { animation: none; }
+:root[data-motion="off"] .anim { animation: none !important; }
 .tip {
   position: absolute; z-index: 2; max-width: 320px; padding: 10px 12px; border-radius: 10px;
   background: var(--floor-panel); color: var(--floor-ink); border: 1px solid var(--floor-card-edge);
@@ -182,11 +228,11 @@ svg.floor { display: block; width: 100%; height: auto; }
 .tip li { margin: 1px 0; }
 .tip .why { font-weight: 600; }
 .tip .st-working { color: var(--floor-working); }
-.tip .st-scheduled { color: var(--floor-scheduled); }
+.tip .st-scheduled { color: color-mix(in oklab, var(--floor-scheduled) 75%, var(--floor-ink)); }
 .tip .st-issue { color: var(--floor-issue); }
 .tip .st-idle { color: var(--floor-ink-soft); }
 .tip a { color: var(--floor-agent); }
-.legend { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 6px 18px; margin: 10px 0; }
+.legend { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(250px, 100%), 1fr)); gap: 6px 18px; margin: 10px 0; }
 .legend div { display: flex; gap: 8px; align-items: center; font-size: 13px; }
 .legend svg { flex: none; }
 table { width: 100%; border-collapse: collapse; font-size: 13px; margin: 6px 0 12px; }
@@ -199,16 +245,17 @@ th { color: var(--floor-ink-soft); font-weight: 600; }
   header, main, footer { padding: 8px 10px; }
   .tip { position: fixed; left: 8px !important; right: 8px; bottom: 8px; top: auto !important; max-width: none; }
   .stage { overflow-x: auto; }
-  svg.floor { min-width: 720px; }
+  svg.floor { min-width: 760px; }
 }
 </style>
 </head>
 <body>
 <header>
   <h1>Workflow floor · mock</h1>
-  <p>Original art for issue #149. A clean isometric grid. Each small building is a kind of work. Pipes show whether
-    work flows between them, and each building's queue is stacked over its roof. The data is a sample shaped like the
-    live pipelines on 2026-12-23.</p>
+  <p>Original art for issue #149. A clean isometric grid. Each little building shows the work done there. Pipes are
+    arrow tapes painted on the floor along the grid: they run when work flows, stop at a bar with a reason, wait in
+    amber when the work is scheduled and turn grey when idle. Each building's queue is stacked over its roof. The data
+    is a sample shaped like the live pipelines on 2026-12-23.</p>
   <div class="toolbar" role="toolbar" aria-label="Floor view">
     <span class="scope">Scope: <strong>instance</strong></span>
     <div class="btn-group" role="group" aria-label="Theme">
@@ -228,7 +275,7 @@ th { color: var(--floor-ink-soft); font-weight: 600; }
 </header>
 <main>
   <div class="stage" id="stage">
-    <svg class="floor" id="floor" viewBox="-460 -220 1040 910" role="group" aria-label="Workflow floor. Tab to a building or a pipe; arrow keys follow the pipes."></svg>
+    <svg class="floor" id="floor" viewBox="-470 -250 1060 940" role="group" aria-label="Workflow floor. Tab to a building or a pipe; arrow keys follow the pipes."></svg>
     <div class="tip" id="tip" role="tooltip" hidden></div>
   </div>
   <p class="sr-only" id="keys">Arrow right follows a pipe downstream, arrow left upstream, up and down step through the buildings, Escape closes the details.</p>
@@ -245,67 +292,80 @@ th { color: var(--floor-ink-soft); font-weight: 600; }
 <script>
 "use strict";
 const NS = "http://www.w3.org/2000/svg";
-const CELL_X = 56, CELL_Y = 28;
-const KINDS = {
-  agent: "Agent station: model-backed work",
-  machine: "Workshop: deterministic job",
-  person: "Pavilion: a decision for a person",
-  manager: "Office: managers that feed work",
-  control: "Control tower: the scheduler",
-  buffer: "Tray: a buffer that waits by design"
+const CW = 56, CH = 28, ZS = 56;
+const PORT = 0.46, STRIPE = 0.2, ARROWS = 1.2;
+const LOOKS = {
+  dish: "Radar station: looks for legal copies of a goal's papers (uses a model)",
+  shed: "Open shed: fetched copies stacked until the day's ingest cap lets them in (a buffer by design)",
+  scanner: "Scanner: reads a fetched copy (OCR) and prints its text",
+  library: "Library: enriches a new source with its dates, places and findings (uses a model)",
+  office: "Office: the managers that hand out work, clipboard in hand",
+  drafting: "Drafting table: draws up a goal's plan (uses a model)",
+  board: "Notice board: proposes articles as pinned cards (uses a model)",
+  writer: "Writing desk: compiles an article page by page (uses a model)",
+  magnifier: "Review desk: a panel checks an article under the glass (uses a model)",
+  booth: "Booth: a decision; a person when it waits for you, a robot when the autopilot decides",
+  tower: "Clock tower: the scheduler's passes"
 };
 const nodes = [
-  { id: "tower", at: [-4, 0], kind: "control", label: "scheduler", sign: "last pass 12 s ago", active: true, queue: [], count: 0,
+  { id: "tower", at: [-4, -2], kind: "control", look: "tower", label: "scheduler", sign: "last pass 12 s ago", active: true, queue: [], count: 0,
     more: "Passes every 30 s. Places: 4 of 6 in use. Strategy: goal-first.", link: "Open the scheduler" },
-  { id: "office", at: [-3, 4], kind: "manager", label: "seed managers", sign: "209 managers · 3 active", active: true,
-    queue: [], count: 0, more: "One seed manager per goal. They add plan-goal and propose-articles items.", link: "Open the managers" },
-  { id: "plan", at: [0, 4], kind: "agent", label: "plan-goal", sign: "59 runs wait on their plan", active: false,
+  { id: "office", at: [-3, 4], kind: "manager", look: "office", label: "seed managers", sign: "209 managers · 3 active", active: true,
+    queue: [], count: 0, more: "One seed manager per goal. They add acquisition-sweep, plan-goal and propose-articles items.", link: "Open the managers" },
+  { id: "plan", at: [0, 4], kind: "agent", look: "drafting", label: "plan-goal", sign: "59 runs wait on their plan", active: false,
     queue: [["baltic-regional-gods", "26 d", "waits for its plan's approval"], ["anatolian-religion", "26 d", "waits for its plan's approval"], ["uralic-siberian", "26 d", "waits for its plan's approval"], ["ie-dispersal-tests", "26 d", "waits for its plan's approval"]],
     count: 59, link: "Open the plan-goal runs" },
-  { id: "gp", at: [3, 4], kind: "person", label: "goal-plan approval", sign: "autopilot 58 · you 0", active: false, scheduled: true,
+  { id: "gp", at: [3, 4], kind: "person", look: "booth", decider: "autopilot", waiting: true, gate: "down", exit: "i", label: "goal-plan approval", sign: "autopilot 58 · you 0", active: false, scheduled: true,
     queue: [["baltic-regional-gods", "26 d", "autopilot: cap 5 a day used; next 00:00 UTC"], ["anatolian-religion", "26 d", "autopilot: in tomorrow's five"], ["uralic-siberian", "26 d", "autopilot: in tomorrow's five"], ["ie-dispersal-tests", "26 d", "autopilot: day 2 of 12"]],
     count: 58, link: "Open the approvals (goal plans)" },
-  { id: "propose", at: [6, 4], kind: "agent", label: "propose-articles", sign: "stopped", active: false, issue: true,
+  { id: "propose", at: [6, 4], kind: "agent", look: "board", label: "propose-articles", sign: "stopped", active: false, issue: true,
     queue: [["mycenaean-cult-documents", "4 d", "planner chain below its plan floor"], ["heracles-perseus-cults", "4 d", "planner chain below its plan floor"], ["theseus-athenian-cult", "3 d", "planner chain below its plan floor"], ["dumuzi-death", "3 d", "planner chain below its plan floor"]],
     count: 138, link: "Open the models and plan floors", bottleneck: true },
-  { id: "ap", at: [6, 7], kind: "person", label: "article-plan approval", sign: "nothing waiting", active: false,
+  { id: "ap", at: [7, 6], kind: "person", look: "booth", decider: "you", waiting: false, gate: "down", exit: "j", label: "article-plan approval", sign: "you decide · nothing waiting", active: false,
     queue: [], count: 0, link: "Open the approvals (article plans)" },
-  { id: "compile", at: [6, 10], kind: "agent", label: "compile-article", sign: "1 running · station 6 of 9", active: true,
+  { id: "compile", at: [6, 10], kind: "agent", look: "writer", label: "compile-article", sign: "1 running · station 6 of 9", active: true,
     queue: [["minoan-peak-sanctuaries", "2 h", "next in line"]], count: 1, link: "Open the run" },
-  { id: "review", at: [9, 10], kind: "agent", label: "review-article", sign: "2 running · panel 2 of 3", active: true,
+  { id: "review", at: [9, 10], kind: "agent", look: "magnifier", label: "review-article", sign: "2 running · panel 2 of 3", active: true,
     queue: [["fertile-crescent-cults", "5 h", "next in line"], ["hittite-storm-god", "1 d", "after one ahead"]], count: 2, link: "Open the runs" },
-  { id: "publish", at: [12, 10], kind: "person", label: "article-publish approval", sign: "autopilot · ≥ 5 sources", active: false,
+  { id: "publish", at: [12, 10], kind: "person", look: "booth", decider: "autopilot", waiting: true, gate: "up", exit: "i", label: "article-publish approval", sign: "autopilot · ≥ 5 sources", active: true,
     queue: [["sumerian-temple-economy", "3 h", "autopilot decides within today's cap"]], count: 1, link: "Open the approvals (publishing)" },
-  { id: "sweep", at: [0, 0], kind: "agent", label: "acquisition-sweep", sign: "1 running · station 4 of 7", active: true,
+  { id: "sweep", at: [0, 0], kind: "agent", look: "dish", label: "acquisition-sweep", sign: "1 running · station 4 of 7", active: true,
     queue: [["goal: dumuzi-death", "1 h", "next in line"], ["goal: theseus-cult", "1 h", "after one ahead"], ["goal: yoruba-fon-ewe", "2 h", "after two ahead"], ["goal: catalhoyuk", "2 h", "after three ahead"]],
     count: 85, link: "Open the sweeps" },
-  { id: "backlog", at: [3, 0], kind: "buffer", label: "oa-ingest backlog", sign: "drains within the day's cap", active: false,
+  { id: "backlog", at: [3, 0], kind: "buffer", look: "shed", label: "oa-ingest backlog", sign: "drains within the day's cap", active: false,
     queue: [["10.1017/S0003598X…", "6 h", "legal copy found; waits for the day's cap"], ["10.2307/1234567", "9 h", "legal copy found; waits for the day's cap"]], count: 2, link: "Open the backlog" },
-  { id: "ocr", at: [6, 0], kind: "machine", label: "ingest · OCR", sign: "1 job · page 41 of 212", active: true,
+  { id: "ocr", at: [6, 0], kind: "machine", look: "scanner", label: "ingest · OCR", sign: "1 job · page 41 of 212", active: true,
     queue: [["smith2019-ugarit", "20 min", "next in line"]], count: 1, link: "Open the jobs" },
-  { id: "enrich", at: [9, 0], kind: "agent", label: "enrich-source", sign: "1 running · station 2 of 11", active: true,
+  { id: "enrich", at: [9, 0], kind: "agent", look: "library", label: "enrich-source", sign: "1 running · station 2 of 11", active: true,
     queue: [["kramer1963-sumerians", "25 min", "next in line"]], count: 1, link: "Open the enrich manager" }
 ];
 const pipes = [
-  { from: "sweep", to: "backlog", status: "working", rate: "40 a day", who: "automatic" },
-  { from: "backlog", to: "ocr", status: "working", rate: "6 a day", who: "automatic" },
-  { from: "ocr", to: "enrich", status: "working", rate: "6 a day", who: "automatic" },
-  { from: "office", to: "plan", status: "working", rate: "", who: "automatic" },
+  { from: "sweep", to: "backlog", status: "working", rate: "40 a day", speed: "fast", who: "automatic" },
+  { from: "backlog", to: "ocr", status: "working", rate: "6 a day", speed: "slow", who: "automatic" },
+  { from: "ocr", to: "enrich", status: "working", rate: "6 a day", speed: "slow", who: "automatic" },
+  { from: "office", to: "sweep", via: [[-3, 0]], status: "working", rate: "12 a day", speed: "normal", who: "automatic" },
+  { from: "office", to: "plan", status: "working", rate: "", speed: "slow", who: "automatic" },
   { from: "plan", to: "gp", status: "scheduled", tag: "autopilot · 00:00 UTC", reason: "the autopilot decides 5 goal plans a day; today's 5 are used", who: "autopilot (setting: goal-plans-per-day)" },
   { from: "gp", to: "propose", status: "issue", tag: "planner below its floor", reason: "the planner chain is below its plan floor; frees about 06:00", who: "you: raise the floor's pool or switch a provider on" },
-  { from: "propose", to: "ap", status: "idle", reason: "no proposal upstream", who: "—" },
-  { from: "ap", to: "compile", status: "idle", reason: "no approved plan upstream", who: "—" },
-  { from: "compile", to: "review", status: "working", rate: "3 a day", who: "automatic" },
-  { from: "review", to: "publish", status: "working", rate: "2 a day", who: "autopilot" }
+  { from: "propose", to: "ap", via: [[6, 5], [7, 5]], status: "idle", reason: "no proposal upstream", who: "—" },
+  { from: "ap", to: "compile", via: [[7, 8], [6, 8]], status: "idle", reason: "no approved plan upstream", who: "—" },
+  { from: "compile", to: "review", status: "working", rate: "3 a day", speed: "normal", who: "automatic" },
+  { from: "review", to: "publish", status: "working", rate: "2 a day", speed: "normal", who: "autopilot" }
 ];
+const SPEED = { slow: "2.6s", normal: "1.7s", fast: "1.1s" };
 const STATUS = { working: "flowing", scheduled: "scheduled", issue: "stopped", idle: "idle" };
 const byId = Object.fromEntries(nodes.map(n => [n.id, n]));
 const svg = document.getElementById("floor");
 const tip = document.getElementById("tip");
 const stage = document.getElementById("stage");
-const point = ([i, j]) => [(i - j) * CELL_X, (i + j) * CELL_Y];
+const point = ([i, j]) => [(i - j) * CW, (i + j) * CH];
 const fmt = v => Math.round(v * 10) / 10;
+const f3 = v => Math.round(v * 1000) / 1000;
 const pts = list => list.map(([x, y]) => fmt(x) + "," + fmt(y)).join(" ");
+const gpts = list => list.map(([x, y]) => f3(x) + "," + f3(y)).join(" ");
+const mat = (a, b, c, d, e, f) => `matrix(${[a, b, c, d, e, f].map(f3).join(" ")})`;
+const GRID = mat(CW, CH, -CW, CH, 0, 0);
+let uid = 0;
 function el(name, attrs, parent) {
   const e = document.createElementNS(NS, name);
   for (const [k, v] of Object.entries(attrs || {})) e.setAttribute(k, v);
@@ -317,6 +377,309 @@ function text(parent, cls, x, y, value) {
   t.textContent = value;
   return t;
 }
+const P = (x, y, di, dj, z) => [x + (di - dj) * CW, y + (di + dj) * CH - z * ZS];
+function poly3(g, cls, x, y, list) {
+  return el("polygon", { class: cls, points: pts(list.map(p => P(x, y, p[0], p[1], p[2]))) }, g);
+}
+function box(g, cls, x, y, [i0, i1], [j0, j1], [z0, z1]) {
+  const b = el("g", { class: cls }, g);
+  poly3(b, "face-left", x, y, [[i0, j1, z0], [i1, j1, z0], [i1, j1, z1], [i0, j1, z1]]);
+  poly3(b, "face-right", x, y, [[i1, j0, z0], [i1, j1, z0], [i1, j1, z1], [i1, j0, z1]]);
+  poly3(b, "face-top", x, y, [[i0, j0, z1], [i1, j0, z1], [i1, j1, z1], [i0, j1, z1]]);
+  return b;
+}
+function plane(g, x, y, z, slope) {
+  return el("g", { transform: mat(CW, CH + ZS * (slope || 0), -CW, CH, x, y - ZS * z) }, g);
+}
+function faceL(g, x, y, j) { return el("g", { transform: mat(CW, CH, 0, -ZS, x - CW * j, y + CH * j) }, g); }
+function faceR(g, x, y, i) { return el("g", { transform: mat(CW, -CH, 0, -ZS, x + CW * i, y + CH * i) }, g); }
+function rect(g, cls, u0, v0, u1, v1, extra) {
+  return el("rect", Object.assign({ class: cls, x: f3(Math.min(u0, u1)), y: f3(Math.min(v0, v1)), width: f3(Math.abs(u1 - u0)), height: f3(Math.abs(v1 - v0)) }, extra || {}), g);
+}
+function star(cx, cy, r) {
+  const q = r * 0.3;
+  return `M${fmt(cx)} ${fmt(cy - r)} L${fmt(cx + q)} ${fmt(cy - q)} L${fmt(cx + r)} ${fmt(cy)} L${fmt(cx + q)} ${fmt(cy + q)} L${fmt(cx)} ${fmt(cy + r)} L${fmt(cx - q)} ${fmt(cy + q)} L${fmt(cx - r)} ${fmt(cy)} L${fmt(cx - q)} ${fmt(cy - q)} Z`;
+}
+function spark(g, x, y, di, dj, z) {
+  const [bx, by] = P(x, y, di, dj, z), [tx, ty] = P(x, y, di, dj, z + 0.34);
+  el("line", { class: "mast", x1: fmt(bx), y1: fmt(by), x2: fmt(tx), y2: fmt(ty) }, g);
+  el("circle", { class: "spark-glow anim", cx: fmt(tx), cy: fmt(ty), r: 9 }, g);
+  el("path", { class: "spark", d: star(tx, ty, 6.5) }, g);
+  return ty - 8;
+}
+function person(g, fx, fy, s) {
+  const k = s || 1;
+  el("rect", { class: "figure", x: fmt(fx - 5 * k), y: fmt(fy - 14 * k), width: fmt(10 * k), height: fmt(14 * k), rx: fmt(4.5 * k) }, g);
+  el("circle", { class: "figure", cx: fmt(fx), cy: fmt(fy - 18.5 * k), r: fmt(4 * k) }, g);
+}
+function robot(g, fx, fy, s) {
+  const k = s || 1;
+  el("rect", { class: "robot", x: fmt(fx - 5 * k), y: fmt(fy - 12 * k), width: fmt(10 * k), height: fmt(12 * k), rx: fmt(2 * k) }, g);
+  el("rect", { class: "robot", x: fmt(fx - 5 * k), y: fmt(fy - 21 * k), width: fmt(10 * k), height: fmt(8 * k), rx: fmt(2 * k) }, g);
+  el("circle", { class: "robot-eye", cx: fmt(fx - 2 * k), cy: fmt(fy - 17 * k), r: fmt(1.4 * k) }, g);
+  el("circle", { class: "robot-eye", cx: fmt(fx + 2 * k), cy: fmt(fy - 17 * k), r: fmt(1.4 * k) }, g);
+}
+function textLines(g, i0, i1, j0, j1, step, alongJ) {
+  if (alongJ) for (let i = i0; i < i1 - 0.001; i += step) rect(g, "text-line", i, j0, i + step * 0.45, j1);
+  else for (let j = j0; j < j1 - 0.001; j += step) rect(g, "text-line", i0, j, i1, j + step * 0.45);
+}
+function openStudio(g, x, y, height) {
+  box(g, "", x, y, [-0.42, -0.36], [-0.42, 0.4], [0, height]);
+  box(g, "", x, y, [-0.36, 0.4], [-0.42, -0.36], [0, height]);
+  rect(faceR(g, x, y, -0.36), "window", 0.08, height * 0.45, 0.3, height * 0.8);
+  rect(faceL(g, x, y, -0.36), "window", -0.3, height * 0.45, -0.08, height * 0.8);
+}
+const LOOK = {
+  dish(g, n, x, y) {
+    box(g, "", x, y, [-0.32, 0.32], [-0.32, 0.32], [0, 0.28]);
+    const l = faceL(g, x, y, 0.32), r = faceR(g, x, y, 0.32);
+    for (const u of [-0.24, 0.06]) { rect(l, "window", u, 0.1, u + 0.18, 0.2); rect(r, "window", u, 0.1, u + 0.18, 0.2); }
+    box(g, "m-steel", x, y, [-0.05, 0.05], [-0.05, 0.05], [0.28, 0.5]);
+    const [dx, dy] = P(x, y, 0, 0, 0.58);
+    const spin = el("g", { class: "spin anim" }, g);
+    el("ellipse", { class: "dish", cx: fmt(dx), cy: fmt(dy), rx: 20, ry: 9, transform: `rotate(-24 ${fmt(dx)} ${fmt(dy)})` }, spin);
+    el("line", { class: "feed", x1: fmt(dx), y1: fmt(dy), x2: fmt(dx + 6), y2: fmt(dy - 13) }, spin);
+    el("circle", { class: "robot-eye", cx: fmt(dx + 6), cy: fmt(dy - 13), r: 2 }, spin);
+    spark(g, x, y, -0.26, -0.26, 0.28);
+    return dy - 18;
+  },
+  shed(g, n, x, y) {
+    box(g, "", x, y, [-0.42, 0.42], [-0.42, 0.42], [0, 0.04]);
+    box(g, "", x, y, [-0.42, -0.36], [-0.36, 0.42], [0.04, 0.44]);
+    box(g, "", x, y, [-0.42, 0.42], [-0.42, -0.36], [0.04, 0.44]);
+    box(g, "m-wood", x, y, [-0.3, -0.04], [-0.3, -0.06], [0.04, 0.26]);
+    box(g, "m-wood", x, y, [0.02, 0.3], [-0.3, -0.06], [0.04, 0.22]);
+    box(g, "", x, y, [-0.44, 0.44], [-0.44, -0.02], [0.44, 0.49]);
+    box(g, "m-steel", x, y, [0.38, 0.42], [-0.06, -0.02], [0.04, 0.44]);
+    const bundles = [[[-0.3, -0.04], [0.06, 0.3], 0.04], [[0.06, 0.32], [0.06, 0.3], 0.04], [[-0.28, -0.06], [0.08, 0.28], 0.13], [[0.08, 0.3], [0.08, 0.28], 0.13]];
+    bundles.slice(0, Math.min(4, 2 + n.count)).forEach(([i, j, z]) => {
+      box(g, "m-paper", x, y, i, j, [z, z + 0.09]);
+      rect(faceL(g, x, y, j[1]), "pin", (i[0] + i[1]) / 2 - 0.015, z, (i[0] + i[1]) / 2 + 0.015, z + 0.09);
+    });
+    return P(x, y, 0, 0, 0.49)[1] - 26;
+  },
+  scanner(g, n, x, y) {
+    box(g, "", x, y, [-0.28, 0.28], [-0.24, 0.24], [0, 0.22]);
+    box(g, "m-steel", x, y, [-0.24, 0.24], [-0.2, 0.2], [0.22, 0.34]);
+    box(g, "m-dark", x, y, [-0.22, 0.2], [-0.18, 0.18], [0.34, 0.36]);
+    const tray = plane(g, x, y, 0.19, 0.7);
+    rect(tray, "paper", -0.44, -0.13, -0.22, 0.13);
+    textLines(tray, -0.41, -0.25, -0.1, 0.1, 0.04, true);
+    const r = faceR(g, x, y, 0.28);
+    rect(r, "hole", -0.16, 0.12, 0.16, 0.16);
+    rect(r, "window", 0.08, 0.03, 0.18, 0.07);
+    const out = el("g", { class: "slide-out anim" }, plane(g, x, y, 0.15));
+    rect(out, "paper", 0.28, -0.12, 0.48, 0.12);
+    textLines(out, 0.31, 0.45, -0.09, 0.1, 0.045, true);
+    return P(x, y, 0, 0, 0.36)[1] - 22;
+  },
+  library(g, n, x, y) {
+    box(g, "", x, y, [-0.36, 0.36], [-0.3, 0.3], [0, 0.38]);
+    poly3(g, "face-right", x, y, [[-0.38, -0.34, 0.36], [0.38, -0.34, 0.36], [0.38, 0, 0.58], [-0.38, 0, 0.58]]);
+    poly3(g, "face-top", x, y, [[-0.38, 0.34, 0.36], [0.38, 0.34, 0.36], [0.38, 0, 0.58], [-0.38, 0, 0.58]]);
+    poly3(g, "face-right", x, y, [[0.36, -0.3, 0.38], [0.36, 0.3, 0.38], [0.36, 0, 0.56]]);
+    const l = faceL(g, x, y, 0.3);
+    rect(l, "hole", -0.3, 0.05, 0.3, 0.31);
+    const spines = ["spine-a", "spine-b", "spine-c", "spine-d", "spine-b", "spine-a", "spine-d", "spine-c", "spine-a", "spine-b"];
+    spines.forEach((cls, k) => {
+      const u = -0.28 + k * 0.057;
+      rect(l, cls, u, 0.06, u + 0.047, 0.21 + ((k * 7) % 5) * 0.02);
+    });
+    const r = faceR(g, x, y, 0.36);
+    rect(r, "hole", -0.07, 0, 0.07, 0.2);
+    rect(r, "window", -0.24, 0.14, -0.13, 0.28);
+    rect(r, "window", 0.13, 0.14, 0.24, 0.28);
+    const top = spark(g, x, y, -0.36, 0, 0.58);
+    return top - 4;
+  },
+  office(g, n, x, y) {
+    box(g, "", x, y, [-0.38, 0.38], [-0.4, -0.06], [0, 0.66]);
+    const l = faceL(g, x, y, -0.06), r = faceR(g, x, y, 0.38);
+    for (const z of [0.1, 0.3, 0.5]) {
+      for (const u of [-0.32, -0.14, 0.04, 0.22]) rect(l, "window", u, z, u + 0.1, z + 0.1);
+      for (const u of [0.1, 0.26]) rect(r, "window", u, z, u + 0.1, z + 0.1);
+    }
+    const [fx, fy] = P(x, y, 0.06, 0.12, 0);
+    person(g, fx, fy);
+    el("rect", { class: "paper", x: fmt(fx + 2), y: fmt(fy - 12), width: 7, height: 9, transform: `rotate(-12 ${fmt(fx + 5)} ${fmt(fy - 8)})` }, g);
+    el("rect", { class: "text-line", x: fmt(fx + 4), y: fmt(fy - 13), width: 3, height: 2, transform: `rotate(-12 ${fmt(fx + 5)} ${fmt(fy - 8)})` }, g);
+    box(g, "m-wood", x, y, [-0.16, 0.26], [0.2, 0.34], [0, 0.15]);
+    const desk = plane(g, x, y, 0.15);
+    rect(desk, "paper", -0.1, 0.22, 0.02, 0.32);
+    rect(desk, "paper", 0.08, 0.23, 0.2, 0.31);
+    return P(x, y, -0.06, -0.06, 0.66)[1] - 34;
+  },
+  drafting(g, n, x, y) {
+    box(g, "m-steel", x, y, [-0.4, 0.4], [-0.4, 0.4], [0, 0.03]);
+    for (const [i, j] of [[-0.18, -0.2], [-0.18, 0.18], [0.22, -0.2], [0.22, 0.18]]) box(g, "m-wood", x, y, [i, i + 0.04], [j, j + 0.04], [0.03, 0.26]);
+    const slope = 0.24, zc = 0.32;
+    const top = plane(g, x, y, zc, slope);
+    rect(top, "face-top m-wood", -0.24, -0.26, 0.3, 0.26);
+    rect(top, "blueprint", -0.2, -0.21, 0.26, 0.21);
+    for (let u = -0.12; u < 0.26; u += 0.08) el("line", { class: "bp-line", x1: f3(u), y1: -0.21, x2: f3(u), y2: 0.21 }, top);
+    for (let v = -0.13; v < 0.21; v += 0.08) el("line", { class: "bp-line", x1: -0.2, y1: f3(v), x2: 0.26, y2: f3(v) }, top);
+    el("path", { class: "bp-line", d: "M-0.14 0.12 L-0.02 -0.06 L0.1 0.04 L0.2 -0.14" }, top);
+    const [ax, ay] = P(x, y, -0.3, 0.3, 0.03), [bx, by] = P(x, y, -0.3, 0.3, 0.62), [cx, cy] = P(x, y, 0, 0.1, 0.58);
+    el("polyline", { class: "mast", points: pts([[ax, ay], [bx, by], [cx, cy]]), fill: "none" }, g);
+    el("path", { class: "lamp", d: `M${fmt(cx - 7)} ${fmt(cy + 5)} L${fmt(cx + 7)} ${fmt(cy + 5)} L${fmt(cx + 3)} ${fmt(cy - 2)} L${fmt(cx - 3)} ${fmt(cy - 2)} Z` }, g);
+    const sparkTop = spark(g, x, y, -0.34, -0.34, 0.03);
+    return Math.min(sparkTop, by) - 6;
+  },
+  board(g, n, x, y) {
+    box(g, "m-wood", x, y, [-0.1, -0.04], [-0.36, -0.32], [0, 0.14]);
+    box(g, "m-wood", x, y, [-0.1, -0.04], [0.32, 0.36], [0, 0.14]);
+    box(g, "", x, y, [-0.1, -0.04], [-0.38, 0.38], [0.14, 0.56]);
+    const r = faceR(g, x, y, -0.04);
+    rect(r, "hole", -0.35, 0.17, 0.35, 0.53);
+    const cards = [[-0.32, 0.38], [-0.18, 0.42], [-0.03, 0.37], [0.12, 0.41], [0.26, 0.36], [-0.3, 0.22], [-0.14, 0.24], [0.02, 0.2], [0.17, 0.23]];
+    cards.slice(0, Math.min(cards.length, n.count)).forEach(([u, z]) => {
+      rect(r, "paper", u, z, u + 0.1, z + 0.11);
+      rect(r, "text-line", u + 0.015, z + 0.03, u + 0.085, z + 0.045);
+      rect(r, "text-line", u + 0.015, z + 0.06, u + 0.07, z + 0.075);
+      rect(r, "pin", u + 0.04, z + 0.09, u + 0.06, z + 0.105);
+    });
+    box(g, "", x, y, [-0.14, 0.02], [-0.42, 0.42], [0.56, 0.6]);
+    return spark(g, x, y, -0.08, -0.4, 0.6) - 4;
+  },
+  writer(g, n, x, y) {
+    openStudio(g, x, y, 0.46);
+    box(g, "m-wood", x, y, [-0.24, 0.22], [-0.14, 0.2], [0, 0.18]);
+    box(g, "m-dark", x, y, [-0.2, 0.06], [-0.1, -0.05], [0.18, 0.34]);
+    const page = el("g", { class: "rise anim" }, faceL(g, x, y, -0.075));
+    rect(page, "paper", -0.17, 0.3, 0.03, 0.5);
+    textLines(page, -0.15, 0.01, 0.34, 0.48, 0.035, false);
+    box(g, "m-steel", x, y, [-0.2, 0.06], [-0.07, 0.15], [0.18, 0.27]);
+    const keys = plane(g, x, y, 0.27);
+    for (const i of [-0.16, -0.1, -0.04, 0.02]) for (const j of [0.0, 0.06]) rect(keys, "hole", i, j, i + 0.03, j + 0.03);
+    for (let k = 0; k < 5; k++) box(g, "m-paper", x, y, [0.08, 0.19], [-0.1, 0.03], [0.18 + k * 0.022, 0.198 + k * 0.022]);
+    spark(g, x, y, -0.39, -0.39, 0.46);
+    return P(x, y, -0.39, -0.39, 0.8)[1] - 10;
+  },
+  magnifier(g, n, x, y) {
+    openStudio(g, x, y, 0.46);
+    box(g, "m-wood", x, y, [-0.24, 0.22], [-0.16, 0.2], [0, 0.18]);
+    const desk = plane(g, x, y, 0.18);
+    rect(desk, "paper", -0.14, -0.08, 0.14, 0.14);
+    textLines(desk, -0.11, 0.11, -0.05, 0.12, 0.035, false);
+    const [lx, ly] = P(x, y, 0, 0.03, 0.34);
+    const glass = el("g", { class: "scan anim" }, g);
+    el("line", { class: "lens-handle", x1: fmt(lx + 9), y1: fmt(ly + 8), x2: fmt(lx + 20), y2: fmt(ly + 18) }, glass);
+    el("ellipse", { class: "lens", cx: fmt(lx), cy: fmt(ly), rx: 12, ry: 10 }, glass);
+    spark(g, x, y, -0.39, -0.39, 0.46);
+    return P(x, y, -0.39, -0.39, 0.8)[1] - 10;
+  },
+  booth(g, n, x, y) {
+    const along = n.exit === "j";
+    const sw = (i, j) => along ? [j, i] : [i, j];
+    const at = (i, j, z) => P(x, y, ...sw(i, j), z);
+    const block = (cls, ir, jr, zr) => along ? box(g, cls, x, y, jr, ir, zr) : box(g, cls, x, y, ir, jr, zr);
+    block("", [-0.36, 0], [-0.36, 0], [0, 0.5]);
+    const front = along ? faceR(g, x, y, 0) : faceL(g, x, y, 0);
+    const span = along ? [0.06, 0.3] : [-0.3, -0.06];
+    rect(front, "hole", span[0], 0.22, span[1], 0.42);
+    rect(front, "window", span[0] + 0.02, 0.36, span[1] - 0.02, 0.4);
+    block("", [-0.4, 0.04], [-0.4, 0.04], [0.5, 0.55]);
+    const [fx, fy] = at(-0.1, 0.2, 0);
+    const who = el("g", { class: n.waiting ? "is-waiting" : "" }, g);
+    if (n.decider === "autopilot") robot(who, fx, fy, 1.2); else person(who, fx, fy, 1.2);
+    block("m-wood", [0.02, 0.24], [0.1, 0.3], [0, 0.16]);
+    const desk = plane(g, x, y, 0.16);
+    const [d0, d1] = [sw(0.06, 0.14), sw(0.18, 0.26)];
+    rect(desk, "paper", d0[0], d0[1], d1[0], d1[1]);
+    const [sx, sy] = at(0.12, 0.2, 0.16);
+    const stamp = el("g", { class: "bob anim" }, g);
+    const lift = n.waiting ? -10 : 0;
+    el("rect", { class: "stamp-foot", x: fmt(sx - 5), y: fmt(sy - 3.5 + lift), width: 10, height: 3.5, rx: 1 }, stamp);
+    el("rect", { class: "stamp-handle", x: fmt(sx - 1.6), y: fmt(sy - 11 + lift), width: 3.2, height: 7.5, rx: 1.6 }, stamp);
+    const post = along ? [0.24, 0.38] : [0.38, 0.24];
+    box(g, "m-steel", x, y, [post[0] - 0.03, post[0] + 0.03], [post[1] - 0.03, post[1] + 0.03], [0, 0.24]);
+    const reach = 0.58, up = n.gate === "up";
+    const end = along
+      ? (up ? [post[0] - reach * 0.34, post[1], 0.22 + reach * 0.94] : [post[0] - reach, post[1], 0.22])
+      : (up ? [post[0], post[1] - reach * 0.34, 0.22 + reach * 0.94] : [post[0], post[1] - reach, 0.22]);
+    const [px, py] = P(x, y, post[0], post[1], 0.22), [ex, ey] = P(x, y, end[0], end[1], end[2]);
+    el("line", { class: "gate-under", x1: fmt(px), y1: fmt(py), x2: fmt(ex), y2: fmt(ey) }, g);
+    el("line", { class: "gate-arm", x1: fmt(px), y1: fmt(py), x2: fmt(ex), y2: fmt(ey) }, g);
+    return Math.min(P(x, y, -0.18, -0.18, 0.55)[1] - 20, ey - 6);
+  },
+  tower(g, n, x, y) {
+    box(g, "", x, y, [-0.2, 0.2], [-0.2, 0.2], [0, 0.96]);
+    const l = faceL(g, x, y, 0.2), r = faceR(g, x, y, 0.2);
+    for (const z of [0.16, 0.38]) { rect(l, "window", -0.06, z, 0.06, z + 0.12); rect(r, "window", -0.06, z, 0.06, z + 0.12); }
+    rect(l, "hole", -0.06, 0, 0.06, 0.1);
+    for (const [face, turn] of [[l, true], [r, false]]) {
+      el("circle", { class: "clock-face", cx: 0, cy: 0.78, r: 0.13 }, face);
+      const hub = el("g", { transform: "translate(0 0.78)" }, face);
+      el("line", { class: "hand", x1: 0, y1: 0, x2: 0, y2: 0.09 }, hub);
+      el("line", { class: "hand" + (turn ? " turn anim" : ""), x1: 0, y1: 0, x2: 0.07, y2: 0 }, hub);
+    }
+    poly3(g, "face-top", x, y, [[-0.25, 0.25, 0.96], [0.25, 0.25, 0.96], [0, 0, 1.24]]);
+    poly3(g, "face-right", x, y, [[0.25, -0.25, 0.96], [0.25, 0.25, 0.96], [0, 0, 1.24]]);
+    return P(x, y, 0, 0, 1.24)[1] - 10;
+  }
+};
+function tape(parent, path, status, w, speed) {
+  const last = path.length - 2;
+  let longest = null;
+  for (let k = 0; k <= last; k++) {
+    const A = path[k], B = path[k + 1];
+    const axis = A[0] !== B[0] ? 0 : 1, s = Math.sign(B[axis] - A[axis]), L = Math.abs(B[axis] - A[axis]);
+    const map = (u, v) => axis === 0 ? [A[0] + s * u, A[1] + v] : [A[0] + v, A[1] + s * u];
+    const ua = k > 0 ? -w : 0, ub = k < last ? L + w : L;
+    if (!longest || L > longest.L) longest = { L, mid: map(L / 2, 0), sign: map(L * 0.62, 0) };
+    const [p0, p1] = [map(ua, -w), map(ub, w)];
+    rect(parent, "tape-base", p0[0], p0[1], p1[0], p1[1]);
+    const id = "clip-" + (uid++);
+    rect(el("clipPath", { id }, parent), "", p0[0], p0[1], p1[0], p1[1]);
+    const holder = el("g", { "clip-path": `url(#${id})` }, parent);
+    const step = [axis === 0 ? s * ARROWS : 0, axis === 1 ? s * ARROWS : 0];
+    const moving = el("g", { class: "tape-move anim", style: `--dx:${f3(step[0])}px; --dy:${f3(step[1])}px; --speed:${SPEED[speed] || SPEED.normal}` }, holder);
+    for (let u = ua - ARROWS - 2 * w; u < ub + STRIPE; u += STRIPE) {
+      el("polygon", { class: "tape-stripe", points: gpts([map(u, -w), map(u + STRIPE / 2, -w), map(u + STRIPE / 2 + 2 * w, w), map(u + 2 * w, w)]) }, moving);
+    }
+    if (status !== "idle") {
+      for (let a = ua - ARROWS + 0.3; a < ub; a += ARROWS) {
+        const [q0, q1] = [map(a, -w), map(a + 0.4, w)];
+        rect(moving, "tape-window", q0[0], q0[1], q1[0], q1[1]);
+        const h = w * 0.78;
+        el("polygon", { class: "tape-arrow", points: gpts([map(a + 0.07, -h), map(a + 0.17, -h), map(a + 0.33, 0), map(a + 0.17, h), map(a + 0.07, h), map(a + 0.23, 0)]) }, moving);
+      }
+    }
+    rect(parent, "tape-edge", p0[0], p0[1], p1[0], p1[1]);
+    if (status === "issue" && k === last) {
+      const [b0, b1] = [map(L - 0.2, -w * 1.5), map(L - 0.1, w * 1.5)];
+      rect(parent, "stop-bar", b0[0], b0[1], b1[0], b1[1]);
+    }
+  }
+  return longest;
+}
+function route(p) {
+  const a = byId[p.from].at, b = byId[p.to].at;
+  const turns = p.via || [];
+  const towards = (from, to) => { const axis = from[0] !== to[0] ? 0 : 1; const s = Math.sign(to[axis] - from[axis]); return axis === 0 ? [from[0] + s * PORT, from[1]] : [from[0], from[1] + s * PORT]; };
+  const first = turns[0] || b, before = turns[turns.length - 1] || a;
+  return [towards(a, first), ...turns, towards(b, before)];
+}
+const halfWidth = count => Math.min(0.17, 0.1 + 0.03 * Math.log10(1 + count));
+function drawPipe(p) {
+  const label = `${byId[p.from].label} to ${byId[p.to].label}: ${STATUS[p.status]}${p.reason ? ", " + p.reason : ""}`;
+  const g = el("g", { class: "pipe pipe-" + p.status, tabindex: "0", role: "button", "aria-label": label, "data-pipe": p.from + ">" + p.to }, svg);
+  const longest = tape(el("g", { transform: GRID }, g), route(p), p.status, halfWidth(byId[p.to].count), p.speed);
+  const [mx, my] = point(longest.mid), [sx, sy] = point(longest.sign);
+  later.push(() => {
+    const o = el("g", { class: "pipe pipe-" + p.status, "data-pipe": p.from + ">" + p.to, "aria-hidden": "true" }, svg);
+    if (p.tag) {
+      const mark = p.status === "issue" ? "!" : "◷";
+      const w = p.tag.length * 5.6 + 26;
+      const tg = el("g", { class: "tag", transform: `translate(${fmt(sx - w / 2)} ${fmt(sy + 9)})` }, o);
+      el("rect", { rx: 8, width: fmt(w), height: 17 }, tg);
+      text(tg, "mark", 8, 12.5, mark);
+      text(tg, "", 19, 12.5, p.tag);
+    }
+    if (p.rate) text(o, "rate", mx - 18, my + 22, p.rate);
+  });
+}
+const later = [];
 function ground() {
   const g = el("g", { "aria-hidden": "true" }, svg);
   const lo = [-6, -2], hi = [13, 11];
@@ -331,152 +694,39 @@ function ground() {
     el("line", { class: "grid-line", x1: fmt(x1), y1: fmt(y1), x2: fmt(x2), y2: fmt(y2) }, g);
   }
 }
-function faces(g, x, y, w, h, H) {
-  el("polygon", { class: "face-left", points: pts([[x - w, y - H], [x, y + h - H], [x, y + h], [x - w, y]]) }, g);
-  el("polygon", { class: "face-right", points: pts([[x + w, y - H], [x, y + h - H], [x, y + h], [x + w, y]]) }, g);
-  el("polygon", { class: "face-top", points: pts([[x, y - h - H], [x + w, y - H], [x, y + h - H], [x - w, y - H]]) }, g);
-}
-function band(x, y, w, h, y0, y1, side) {
-  if (side === "l") return [[x - w * 0.85, y - y1 - h * 0.15], [x - w * 0.15, y - y1 + h * 0.85], [x - w * 0.15, y - y0 + h * 0.85], [x - w * 0.85, y - y0 - h * 0.15]];
-  return [[x + w * 0.15, y - y1 + h * 0.85], [x + w * 0.85, y - y1 - h * 0.15], [x + w * 0.85, y - y0 - h * 0.15], [x + w * 0.15, y - y0 + h * 0.85]];
-}
-function building(g, n, x, y) {
-  let top;
-  if (n.kind === "agent") {
-    const [w, h, H] = [34, 17, 22];
-    faces(g, x, y, w, h, H);
-    el("polygon", { class: "window", points: pts(band(x, y, w, h, 6, 16, "l")) }, g);
-    el("polygon", { class: "window", points: pts(band(x, y, w, h, 6, 16, "r")) }, g);
-    const ry = y - H;
-    el("path", { class: "sign", d: `M${x} ${ry - 8} L${x + 2.5} ${ry - 2} L${x + 9} ${ry} L${x + 2.5} ${ry + 2} L${x} ${ry + 8} L${x - 2.5} ${ry + 2} L${x - 9} ${ry} L${x - 2.5} ${ry - 2} Z` }, g);
-    top = ry - h;
-  } else if (n.kind === "machine") {
-    const [w, h, H] = [28, 14, 28];
-    faces(g, x, y, w, h, H);
-    el("polygon", { class: "door", points: pts(band(x, y, w, h, 2, 20, "r")) }, g);
-    for (const k of [6, 10, 14, 18]) el("line", { class: "door-line", x1: fmt(x + w * 0.15), y1: fmt(y - k + h * 0.85), x2: fmt(x + w * 0.85), y2: fmt(y - k - h * 0.15) }, g);
-    el("polygon", { class: "window", points: pts(band(x, y, w, h, 12, 20, "l")) }, g);
-    const ry = y - H;
-    el("rect", { class: "sign", x: x - 8, y: ry - 6, width: 8, height: 8, rx: 1 }, g);
-    el("rect", { class: "sign", x: x, y: ry - 2, width: 8, height: 8, rx: 1 }, g);
-    top = ry - h;
-  } else if (n.kind === "person") {
-    const [w, h, H] = [32, 16, 18];
-    faces(g, x, y, w, h, H);
-    el("polygon", { class: "opening", points: pts(band(x, y, w, h, 0, 13, "l")) }, g);
-    el("polygon", { class: "window", points: pts(band(x, y, w, h, 7, 13, "r")) }, g);
-    const ry = y - H;
-    el("circle", { class: "sign", cx: x, cy: ry - 5, r: 3.5 }, g);
-    el("path", { class: "sign", d: `M${x - 7} ${ry + 4} Q${x} ${ry - 4} ${x + 7} ${ry + 4} Z` }, g);
-    top = ry - h;
-  } else if (n.kind === "manager") {
-    const [w, h, H] = [22, 11, 52];
-    faces(g, x, y, w, h, H);
-    for (const k of [12, 22, 32, 42]) {
-      el("polygon", { class: "window", points: pts(band(x, y, w, h, k, k + 5, "l")) }, g);
-      el("polygon", { class: "window", points: pts(band(x, y, w, h, k, k + 5, "r")) }, g);
-    }
-    const ry = y - H;
-    for (const d of [-4, 0, 4]) el("line", { class: "sign-line", x1: x - 6, y1: ry + d, x2: x + 6, y2: ry + d }, g);
-    top = ry - h;
-  } else if (n.kind === "control") {
-    const [w, h, H] = [14, 7, 58];
-    faces(g, x, y, w, h, H);
-    for (const k of [14, 26, 38]) el("polygon", { class: "window", points: pts(band(x, y, w, h, k, k + 6, "l")) }, g);
-    el("ellipse", { class: "dial", cx: x, cy: y - H - 2, rx: 13, ry: 6.5 }, g);
-    el("line", { class: "sign-line", x1: x, y1: y - H - 2, x2: x + 8, y2: y - H - 5, style: "stroke: var(--fam)" }, g);
-    top = y - H - 8;
-  } else {
-    const [w, h, H] = [36, 18, 6];
-    faces(g, x, y, w, h, H);
-    el("polygon", { class: "tray-inner", points: pts([[x, y - h - H + 4], [x + w - 7, y - H], [x, y + h - H - 4], [x - w + 7, y - H]]) }, g);
-    top = y - h - H;
-  }
-  if (n.kind !== "buffer") el("circle", { class: "roof-light", cx: x, cy: top - 1, r: 2.6 }, g);
-  return top;
-}
 function flag(g, x, top, kind) {
-  const f = el("g", { class: "flag flag-" + kind, transform: `translate(${x + 36} ${fmt(top + 14)})` }, g);
+  const f = el("g", { class: "flag flag-" + kind, transform: `translate(${fmt(x + 40)} ${fmt(top + 22)})` }, g);
   el("line", { x1: 0, y1: 0, x2: 0, y2: -16 }, f);
   if (kind === "issue") el("path", { d: "M0 -16 L11 -12 L0 -8 Z" }, f);
   else el("circle", { cx: 6, cy: -12, r: 5 }, f);
 }
 function bottleneck(g, x, y) {
-  el("polygon", { points: pts([[x, y - 30], [x + 60, y], [x, y + 30], [x - 60, y]]), fill: "none", stroke: "var(--floor-issue)", "stroke-width": 1.5, "stroke-dasharray": "5 4" }, g);
+  el("polygon", { points: pts([[x, y - 31], [x + 62, y], [x, y + 31], [x - 62, y]]), fill: "none", stroke: "var(--floor-issue)", "stroke-width": 1.5, "stroke-dasharray": "5 4" }, g);
 }
-function drawPipe(p) {
-  const a = point(byId[p.from].at), b = point(byId[p.to].at);
-  const dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy);
-  const ux = dx / len, uy = dy / len, nx = -uy, ny = ux;
-  const s = [a[0] + ux * 30, a[1] + uy * 30], e = [b[0] - ux * 30, b[1] - uy * 30];
-  const L = Math.hypot(e[0] - s[0], e[1] - s[1]);
-  const label = `${byId[p.from].label} to ${byId[p.to].label}: ${STATUS[p.status]}${p.reason ? ", " + p.reason : ""}`;
-  const g = el("g", { class: "pipe pipe-" + p.status, tabindex: "0", role: "button", "aria-label": label, "data-pipe": p.from + ">" + p.to }, svg);
-  const line = cls => el("line", { class: cls, x1: fmt(s[0]), y1: fmt(s[1]), x2: fmt(e[0]), y2: fmt(e[1]) }, g);
-  line("pipe-glow");
-  line("pipe-body");
-  if (p.status !== "idle") line("pipe-core");
-  const angle = Math.atan2(uy, ux) * 180 / Math.PI;
-  if (p.status === "working") {
-    const id = "clip-" + p.from + "-" + p.to;
-    const clip = el("clipPath", { id }, g);
-    el("polygon", { points: pts([[s[0] + nx * 6, s[1] + ny * 6], [e[0] + nx * 6, e[1] + ny * 6], [e[0] - nx * 6, e[1] - ny * 6], [s[0] - nx * 6, s[1] - ny * 6]]) }, clip);
-    const holder = el("g", { "clip-path": `url(#${id})` }, g);
-    const moving = el("g", { class: "chevrons", style: `--dx:${fmt(ux * 14)}px; --dy:${fmt(uy * 14)}px` }, holder);
-    for (let k = -1; k * 14 < L + 14; k++) {
-      el("path", { class: "chevron", transform: `translate(${fmt(s[0] + ux * k * 14)} ${fmt(s[1] + uy * k * 14)}) rotate(${fmt(angle)})`, d: "M-3 -4 L2 0 L-3 4" }, moving);
-    }
-  } else if (p.status !== "idle") {
-    for (let k = 0; k * 10 < L - 6; k++) {
-      const cx = s[0] + ux * (k * 10 + 5), cy = s[1] + uy * (k * 10 + 5);
-      el("line", { class: "chevron", x1: fmt(cx + nx * 3.5), y1: fmt(cy + ny * 3.5), x2: fmt(cx - nx * 3.5), y2: fmt(cy - ny * 3.5) }, g);
-    }
-  }
-  if (p.status === "issue") {
-    for (const d of [0, 5]) {
-      const cx = e[0] - ux * (6 + d), cy = e[1] - uy * (6 + d);
-      el("line", { class: "collar", x1: fmt(cx + nx * 9), y1: fmt(cy + ny * 9), x2: fmt(cx - nx * 9), y2: fmt(cy - ny * 9) }, g);
-    }
-  }
-  const mx = (s[0] + e[0]) / 2, my = (s[1] + e[1]) / 2;
-  const side = ny > 0 ? 1 : -1;
-  later.push(() => {
-    const o = el("g", { class: "pipe pipe-" + p.status, "data-pipe": p.from + ">" + p.to, "aria-hidden": "true" }, svg);
-    if (p.tag) {
-      const mark = p.status === "issue" ? "!" : "◷";
-      const w = p.tag.length * 5.7 + 24;
-      const tg = el("g", { class: "tag", transform: `translate(${fmt(mx + nx * 20 * side - w / 2)} ${fmt(my + ny * 20 * side)})` }, o);
-      el("rect", { rx: 8, width: fmt(w), height: 16 }, tg);
-      text(tg, "", 7, 12, mark + " " + p.tag);
-    }
-    if (p.rate) text(o, "rate", mx + nx * 16 * side - 14, my + ny * 16 * side + 10, p.rate);
-  });
-}
-const later = [];
 function drawNode(n) {
   const [x, y] = point(n.at);
   const g = el("g", { class: `node b-${n.kind}${n.active ? " is-active" : ""}`, tabindex: "0", role: "button", "data-node": n.id,
-    "aria-label": `${n.label}. ${KINDS[n.kind]}. ${n.count} waiting. ${n.sign}.` }, svg);
+    "aria-label": `${n.label}. ${LOOKS[n.look]}. ${n.count} waiting. ${n.sign}.` }, svg);
   el("polygon", { class: "plot", points: pts([[x, y - 26], [x + 52, y], [x, y + 26], [x - 52, y]]) }, g);
   if (n.bottleneck) bottleneck(g, x, y);
-  const top = building(g, n, x, y);
+  const top = LOOK[n.look](g, n, x, y);
   if (n.issue) flag(g, x, top, "issue");
   if (n.scheduled) flag(g, x, top, "scheduled");
   const shown = n.queue.slice(0, 3);
   shown.forEach((q, k) => {
-    const cy = top - 18 - k * 17;
+    const cy = top - k * 17;
     const c = el("g", { class: "card rank-" + k }, g);
     el("rect", { x: x - 52, y: fmt(cy - 7), width: 104, height: 14, rx: 4 }, c);
     text(c, "", x, cy + 3.5, q[0].length > 22 ? q[0].slice(0, 21) + "…" : q[0]);
   });
-  if (n.count > shown.length && shown.length) text(g, "more", x, top - 18 - shown.length * 17 + 3, "+" + (n.count - shown.length));
+  if (n.count > shown.length && shown.length) text(g, "more", x, top - shown.length * 17 + 3, "+" + (n.count - shown.length));
   text(g, "label", x, y + 40, n.label);
   text(g, "status-sign", x, y + 52, n.sign);
 }
 function render() {
   ground();
   pipes.forEach(drawPipe);
-  [...nodes].sort((a, b) => (a.at[0] + a.at[1]) - (b.at[0] + b.at[1])).forEach(drawNode);
+  [...nodes].sort((a, b) => (a.at[0] + a.at[1]) - (b.at[0] + b.at[1]) || a.at[0] - b.at[0]).forEach(drawNode);
   later.forEach(draw => draw());
 }
 function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" })[c]); }
@@ -485,8 +735,9 @@ function nodeTip(n) {
   const rest = n.count > n.queue.length ? `<div>and ${n.count - n.queue.length} more</div>` : "";
   const ins = pipes.filter(p => p.to === n.id && p.status !== "working" && p.status !== "idle")
     .map(p => `<div class="st-${p.status}">${esc(STATUS[p.status])}: ${esc(p.reason)} (${esc(p.who)})</div>`).join("");
-  return `<h3>${esc(n.label)}${n.bottleneck ? " · bottleneck" : ""}</h3><div class="kind">${esc(KINDS[n.kind])}</div>` +
-    `<div><strong>${n.count}</strong> waiting · ${esc(n.sign)}</div>${ins}` +
+  const decider = n.decider ? `<div>Decided by: ${n.decider === "you" ? "you" : "the autopilot"}</div>` : "";
+  return `<h3>${esc(n.label)}${n.bottleneck ? " · bottleneck" : ""}</h3><div class="kind">${esc(LOOKS[n.look])}</div>` +
+    `<div><strong>${n.count}</strong> waiting · ${esc(n.sign)}</div>${decider}${ins}` +
     (list ? `<ol>${list}</ol>${rest}` : "") + (n.more ? `<div>${esc(n.more)}</div>` : "") +
     (n.bottleneck ? `<div class="st-issue">Queue +40 a day, out 0 a day; the line below is idle.</div>` : "") +
     `<div><a href="#" onclick="return false">${esc(n.link)}</a></div>`;
@@ -497,10 +748,8 @@ function pipeTip(p) {
     `<div class="st-${p.status}"><strong>${esc(STATUS[p.status])}</strong>${p.reason ? ": " + esc(p.reason) : ""}</div>` +
     `<div>Who handles it: ${esc(p.who)}</div><div>${to.count} waiting at ${esc(to.label)}${p.rate ? " · " + esc(p.rate) : ""}</div>`;
 }
-let current = null;
 function show(target) {
   document.querySelectorAll(".is-current").forEach(e => e.classList.remove("is-current"));
-  current = target;
   target.classList.add("is-current");
   const n = target.dataset.node, p = target.dataset.pipe;
   tip.innerHTML = n ? nodeTip(byId[n]) : pipeTip(pipes.find(x => x.from + ">" + x.to === p));
@@ -553,43 +802,54 @@ toggle.addEventListener("click", () => {
 function tables() {
   const pb = document.querySelector("#pipe-table tbody"), nb = document.querySelector("#node-table tbody");
   pb.innerHTML = pipes.map(p => `<tr><td>${esc(byId[p.from].label)}</td><td>${esc(byId[p.to].label)}</td><td>${esc(STATUS[p.status])}</td><td>${esc(p.reason || p.rate || "")}</td><td>${esc(p.who)}</td><td>${byId[p.to].count}</td></tr>`).join("");
-  nb.innerHTML = nodes.map(n => `<tr><td>${esc(n.label)}</td><td>${esc(KINDS[n.kind])}</td><td>${n.queue.map(q => esc(q[0])).join(", ") || "—"}${n.count > n.queue.length ? " (+" + (n.count - n.queue.length) + ")" : ""}</td><td>${esc(n.sign)}</td></tr>`).join("");
+  nb.innerHTML = nodes.map(n => `<tr><td>${esc(n.label)}</td><td>${esc(LOOKS[n.look])}</td><td>${n.queue.map(q => esc(q[0])).join(", ") || "—"}${n.count > n.queue.length ? " (+" + (n.count - n.queue.length) + ")" : ""}</td><td>${esc(n.sign)}</td></tr>`).join("");
 }
 function legend() {
   const host = document.getElementById("legend");
-  const item = (draw, words) => {
+  const item = (w, h, box, draw, words) => {
     const d = document.createElement("div");
     const s = document.createElementNS(NS, "svg");
-    s.setAttribute("width", "64"); s.setAttribute("height", "30"); s.setAttribute("viewBox", "-32 -22 64 30"); s.setAttribute("aria-hidden", "true");
+    s.setAttribute("width", String(w)); s.setAttribute("height", String(h)); s.setAttribute("viewBox", box); s.setAttribute("aria-hidden", "true");
     draw(s);
     d.appendChild(s);
     d.appendChild(document.createTextNode(words));
     host.appendChild(d);
   };
-  for (const [kind, words] of Object.entries(KINDS)) item(s => {
-    const g = el("g", { class: "b-" + kind + " is-active", transform: "scale(0.55) translate(0 8)" }, s);
-    building(g, { kind }, 0, 0);
-  }, words);
-  const pipeItem = (status, words) => item(s => {
+  const sample = { dish: "agent", shed: "buffer", scanner: "machine", library: "agent", office: "manager", drafting: "agent", board: "agent", writer: "agent", magnifier: "agent", booth: "person", tower: "control" };
+  for (const [look, kind] of Object.entries(sample)) item(72, 72, "-60 -100 120 120", s => {
+    const g = el("g", { class: "b-" + kind + " is-active" }, s);
+    el("polygon", { class: "plot", points: pts([[0, -26], [52, 0], [0, 26], [-52, 0]]) }, g);
+    LOOK[look](g, { count: 4, decider: "you", waiting: true, gate: "down", exit: "i" }, 0, 0);
+  }, LOOKS[look]);
+  item(72, 72, "-60 -100 120 120", s => {
+    const g = el("g", { class: "b-person" }, s);
+    el("polygon", { class: "plot", points: pts([[0, -26], [52, 0], [0, 26], [-52, 0]]) }, g);
+    LOOK.booth(g, { decider: "autopilot", waiting: false, gate: "up", exit: "i" }, 0, 0);
+  }, "Booth with a robot: the autopilot decides; gate up while approved work passes, stamp raised while an item waits");
+  const tapeItem = (status, words) => item(96, 44, "-60 -24 120 48", s => {
     const g = el("g", { class: "pipe pipe-" + status }, s);
-    el("line", { class: "pipe-body", x1: -26, y1: -4, x2: 26, y2: -4 }, g);
-    if (status !== "idle") el("line", { class: "pipe-core", x1: -26, y1: -4, x2: 26, y2: -4 }, g);
-    for (let k = -2; k <= 2; k++) {
-      if (status === "working") el("path", { class: "chevron", transform: `translate(${k * 10} -4)`, d: "M-3 -4 L2 0 L-3 4" }, g);
-      else if (status !== "idle") el("line", { class: "chevron", x1: k * 10, y1: -8, x2: k * 10, y2: 0 }, g);
-    }
+    tape(el("g", { transform: GRID }, g), [[-0.9, 0.05], [0.9, 0.05]], status, 0.15, "normal");
   }, words);
-  pipeItem("working", "Flowing: chevrons move downstream");
-  pipeItem("scheduled", "Scheduled: waits by design, with a time");
-  pipeItem("issue", "Stopped: waits for a change, with its reason");
-  pipeItem("idle", "Idle: nothing upstream");
-  item(s => {
+  tapeItem("working", "Flowing: green and black arrow tape, stripes and arrows travel downstream");
+  tapeItem("scheduled", "Scheduled: amber and black, still, with a clock tag; waits by design");
+  tapeItem("issue", "Stopped: red and black, still, a stop bar at the receiving end and a ! tag with the reason");
+  tapeItem("idle", "Idle: grey and dark grey stripes, no arrows; nothing upstream");
+  item(72, 44, "-30 -30 60 44", s => {
+    const g = el("g", { class: "b-agent is-active" }, s);
+    spark(g, 0, 8, 0, 0, 0);
+  }, "Spark on a mast: the station uses a model");
+  item(72, 44, "-32 -22 64 30", s => {
     [0, 1, 2].forEach(k => {
       const c = el("g", { class: "card rank-" + k }, s);
       el("rect", { x: -26, y: fmt(0 - 7 - k * 8), width: 52, height: 7, rx: 2 }, c);
     });
   }, "Queue over a building: next item lowest, fading upward, +N when more wait");
-  item(s => { el("circle", { cx: -10, cy: -6, r: 4, fill: "var(--floor-lit)" }, s); el("circle", { cx: 6, cy: -6, r: 4, fill: "var(--floor-unlit)" }, s); }, "Lit windows: working now; dark: not running");
+  item(72, 44, "-32 -22 64 30", s => { el("rect", { x: -18, y: -12, width: 10, height: 10, fill: "var(--floor-lit)" }, s); el("rect", { x: 4, y: -12, width: 10, height: 10, fill: "var(--floor-unlit)" }, s); }, "Lit windows and a moving part: working now; dark and still: not running");
+}
+const query = new URLSearchParams(location.search);
+for (const [key, attr] of [["theme", "data-theme-set"], ["motion", "data-motion-set"]]) {
+  const b = document.querySelector(`[${attr}="${query.get(key)}"]`);
+  if (b) b.click();
 }
 render();
 tables();

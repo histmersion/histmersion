@@ -4,7 +4,7 @@ Written 2026-12-23 for issue #149 (companions #148 "who handles it" and #121 "wh
 tick and the dry pass; #128/#129 the reasons and the scheduler view). [`planned.md`](../inventory/planned.md) l.75
 lists it as **after** the cut-over. This file designs it against next's architecture so that it can be built right
 after the cut-over. Two pieces are cheap and can be built earlier (§7, D6). It changes no code. The mock of the visual
-language is [`workflow-floor/mock.html`](workflow-floor/mock.html): one self-contained page of about 34 KB with no
+language is [`workflow-floor/mock.html`](workflow-floor/mock.html): one self-contained page of about 52 KB with no
 external resources, original art and sample data shaped like the live pipelines. It has hover and focus details,
 arrow-key navigation along the pipes, light, dark and system themes (`data-theme`), a motion switch that also follows
 `prefers-reduced-motion`, a phone layout and the table equivalent. The mock is SVG for brevity. The product draws
@@ -44,13 +44,17 @@ tool against the live database (master's schema). Nothing was written.
   onto a 2:1 isometric grid and drawn on one **canvas 2D**. That follows ADR 0025 and W's `graph/GraphPanel`: colours
   and settings are read from tokens, so both themes come from the stylesheet. Focusable **DOM proxies** handle the
   keyboard and the tooltips, and a **table** is the screen-reader equivalent (the same rows the MCP answer renders).
-  The floor is an M10 window, `WindowKey.Floor(scope)`. With reduced motion there is no animation and the chevrons
-  are static.
-- **Look** (the owner's binding direction, §3.3). A clean isometric grid, not a gritty industrial look. One small
-  building per node, whose silhouette and roof sign say what it does: agent studio, deterministic workshop, person
-  pavilion, manager office, scheduler tower, autopilot beacon. Lit windows show that it is active. Pipes between
-  buildings move when work flows, stop with a red reason tag when stuck, and stay quiet when idle. The node's queue
-  is stacked over its roof.
+  The floor is an M10 window, `WindowKey.Floor(scope)`. With reduced motion there is no animation and the tapes'
+  arrows are static.
+- **Look** (the owner's binding direction and review, §3.3). A clean isometric grid, not a gritty industrial look.
+  One little building per kind of work that says what it does: a radar station sweeps, an open shed holds the
+  backlog, a scanner reads, a library enriches, an office hands out work, a drafting table plans, a notice board
+  proposes, a writing desk compiles, a desk under a magnifying glass reviews, a booth with a stamp and a gate decides
+  (a person when it waits for you, a robot for the autopilot), a clock tower schedules. A spark on a mast marks every
+  model-backed station. Lit windows and one moving part show that it is active. Pipes are arrow hazard tape painted
+  on the floor along the grid's axes: green and black moving downstream, amber and black still when scheduled, red
+  and black still behind a stop bar with a reason when stuck, grey without arrows when idle. The node's queue is
+  stacked over its roof.
 - **The production-line metaphor** (the owner's inspiration, §4.1). Lines are queues, a growing queue is a backlog
   with no backpressure, a grey input is a starved station, rates are throughput, and one marked node is the
   bottleneck. Only the concepts are borrowed: the art, palette, layout and words are original.
@@ -160,10 +164,10 @@ instance topology plus the station strip. That is a law (§7, F2).
 
 | status | drawn | meaning |
 |---|---|---|
-| **Working** | green pipe, chevrons `›››` travelling downstream; the receiving building's windows lit | at least one item on the line is moving: its run is queued or running, or its job is running |
-| **Scheduled** (D1) | amber pipe, static, clock tag with the time | nothing moves and nothing is wrong: an autopilot decision will come at a known time (#148's "Autopilot will handle"), a cron will fire, a retry waits for its backoff |
-| **Issue** | red pipe, static, stop collar at the receiving end, `!` tag with the reason, slow pulse (none with reduced motion) | items wait and something must change: a person must decide, a cap or budget is reached, a provider is off or below its floor, a run failed or paused, the drain is on, the scheduler has not passed for too long |
-| **Idle** | quiet pipe in the ground tint, no tag | no item on the line |
+| **Working** | green-and-black arrow tape, stripes and arrows travelling downstream; the receiving building's windows lit and its moving part in motion | at least one item on the line is moving: its run is queued or running, or its job is running |
+| **Scheduled** (D1) | amber-and-black arrow tape, still, clock tag with the time | nothing moves and nothing is wrong: an autopilot decision will come at a known time (#148's "Autopilot will handle"), a cron will fire, a retry waits for its backoff |
+| **Issue** | red-and-black arrow tape, still, a stop bar across it at the receiving end, `!` tag with the reason | items wait and something must change: a person must decide, a cap or budget is reached, a provider is off or below its floor, a run failed or paused, the drain is on, the scheduler has not passed for too long |
+| **Idle** | grey and dark-grey striped tape, no arrows, no tag | no item on the line |
 
 The issue text names the handler, from #148's disposition: **you** (an owner decision, a setting), **autopilot** (when)
 or **held** (by what). It names the unblocking action where the reason has one, reusing #128's goal projection and
@@ -292,8 +296,11 @@ so nothing jumps while the owner watches.
 5. **Grid assignment.** Rows by the median of neighbours (a simplified Brandes–Köpf), snapped to integer cells with
    one empty row between groups. The control desks get their own strip at row −2.
 6. **Isometric projection** of cell `(layer c, row r)`: `x = (c − r)·W/2`, `y = (c + r)·H/2`, with `H = W/2` (2:1
-   dimetric). The cell size `W` is a token (`--floor-cell`). Lines follow grid axes: along a row, then one step
-   across in the gap between layers. On screen they read as conveyor lines on the two iso diagonals.
+   dimetric). The cell size `W` is a token (`--floor-cell`). Lines follow the grid axes only: along a row (`i`),
+   then across (`j`) on the half-cell line in the gap before the receiving layer, then along the receiving row: a
+   straight, L- or Z-shaped route with right-angle turns on cell centres or half-cell lines, never through another
+   node's plot. A law checks it: every route segment is parallel to `i` or `j`, and consecutive segments alternate.
+   On screen the lines run on the two 2:1 diagonals and are drawn as bands lying on the ground (§3.3).
 
 At instance scope there are about 30 nodes, 45 lines and 8 layers. A pipeline scope has up to about 20 cells. The
 algorithm is O(rounds · E · log V). It runs in well under a millisecond here, so no worker is needed.
@@ -308,8 +315,12 @@ algorithm is O(rounds · E · log V). It runs in well under a millisecond here, 
   `d`, `transform`), a form the rule does not yet name, and it would animate about 50 dash offsets through the DOM.
 - **One canvas, one `requestAnimationFrame` loop**, running only while some line is Working, the window is visible
   and motion is Full (`web.kernel.map.SystemMotion`, plus the app's own `MotionPref` from M10 S3). Otherwise it draws
-  once per state change. Drawing about 30 tiles, 45 lines and their chevrons takes about 1–2 ms a frame (ADR 0025
-  measured a few hundred shapes in 1–3 ms).
+  once per state change. The tapes are drawn under the iso matrix (`setTransform`), each segment clipped to its band,
+  with the stripe-and-arrow pattern offset by the frame's phase; the buildings are pre-drawn once per theme and size
+  into an offscreen canvas per kind and state and blitted. The mock draws about 2 000 shapes for 13 buildings and 11
+  pipes (about 360 of them stripes); at that count a frame is still a few ms (ADR 0025 measured a few hundred shapes
+  in 1–3 ms), and the offscreen buildings leave only the tapes and moving parts per frame. F6's frame budget
+  (≤ 4 ms at 3× CPU) holds it.
 - **Proxies.** A `ul` of `button`s, one per node and one per line with a status other than idle, laid over the canvas
   through `--x`/`--y` custom properties written by `boundary-dom` (`writeProperty`). A stylesheet rule places them,
   which gives focus rings and anchors the hover card. They carry the accessible name ("propose-articles: 138 waiting;
@@ -322,50 +333,105 @@ it, small buildings for the nodes, each showing what the node does and whether i
 showing the flow, moving when it flows, stopped with a reason when stuck and quiet when idle; and each node's queue
 stacked over it. The art is original and both themes come from tokens.
 
+The owner's review of the first mock (2026-12-23, binding) added three rules, which this section and the mock now
+follow: pipes lie **on** the isometric ground and run along its axes only; pipes look like **arrow hazard tape** in a
+status colour; and each kind of work has a **little building that explains its function at a glance**.
+
+**One projection for everything.** Every shape is defined in grid space and drawn through the one isometric matrix,
+so nothing can sit at a screen angle of its own. A cell `(i, j)` at height `z` goes to
+`x = (i − j)·W/2`, `y = (i + j)·W/4 − z·Z` (`W` = `--floor-cell`, `Z` its height step). Four affine frames cover
+every drawing: the **ground** (`(i, j)`, matrix `[W/2, W/4, −W/2, W/4]`), a **level** at height `z` (the same,
+lifted), the **left wall** (`j` constant; `(i, z)`) and the **right wall** (`i` constant; `(−j, z)`). A sloped
+surface (a drafting table, a scanner's input tray) is the level frame with a shear. A window, a book spine, a pinned
+card or a clock face is a plain rectangle or circle drawn in a wall frame, so it is foreshortened like the wall; a
+sheet of paper or a blueprint is drawn in a level frame. Canvas 2D does the same with `setTransform` per frame (§3.2).
+Only figures, the radar dish, the magnifying glass and the text (labels, tags, cards) are drawn upright in screen
+space; they are objects standing on the floor, not markings on it.
+
 - **Ground**: a light, even isometric grid (thin `--floor-grid` lines on `--floor-ground`). It has no texture, no
   dirt, no terrain, no shadows beyond one flat offset, no bitmaps and no sprites. Every shape is drawn from tokens.
-- **Buildings**: one small building per node, on a one-cell plot. Each is three flat faces (top, left, right, in
-  three tints of the node's family colour), so it reads as a solid without shading tricks. The **silhouette says what
-  the node does**, and a **roof sign** repeats it as a glyph for small sizes:
+- **Buildings**: one little building or figure per node, on a one-cell plot, built from boxes of three flat faces
+  (top, left, right, in three tints of one colour), so each reads as a solid without shading tricks. The walls carry
+  the node's **family colour** (agent violet, machine cyan, person rose, manager slate, control teal, buffer grey);
+  the props carry neutral material tokens (paper, wood, steel). **What the building is says what the work is**, so the
+  floor reads without the labels:
 
-  | node | building | roof sign |
+  | node (source) | building | its moving part (only while active) |
   |---|---|---|
-  | agent station (model-backed work) | a low studio with a wide window band | a four-point spark |
-  | deterministic job (fetch, OCR, refs, lint, …) | a compact workshop block with a roller door | two meshing squares (a cog-free "process" mark) |
-  | person / approval | a small pavilion with an open front | a head-and-shoulders mark |
-  | manager (goal scope: the goal's `seed:`/`watch:` managers; instance scope: one per manager kind) | a narrow office of stacked floors, one floor per open item kind | a list mark |
-  | scheduler | a slim control tower beside the floor's entrance | a dial |
-  | autopilot | a beacon mast | a ring |
-  | buffer (backlog, acquire list) | a low open tray, not a building | — |
+  | acquisition-sweep (workflow) | a radar station: a low block with a dish on a mast | the dish turns |
+  | oa-ingest backlog (buffer) | an open shed, back walls and a lean-to roof, crates and paper bundles stacked inside (one bundle per waiting item, up to four) | — (a buffer waits by design) |
+  | ingest · OCR (job) | a scanner: a sheet on the input tray at the back, a printed sheet with text lines in the output slot | the printed sheet slides out |
+  | enrich-source (workflow) | a library: a gabled house whose front wall is a shelf of book spines | — (lit windows) |
+  | managers (seed:/watch:, by kind) | an office block of lit windows, a person at a desk in front holding a clipboard | — (lit windows) |
+  | plan-goal (workflow) | a drafting table with a blueprint and a lamp on an open platform | — (the lamp lights) |
+  | propose-articles (workflow) | a notice board with pinned cards (one per waiting proposal, up to nine) under a little cap | — |
+  | compile-article (workflow) | an open studio with a writing desk, a typewriter and a growing stack of pages | the page in the typewriter rises |
+  | review-article (workflow) | an open studio with a desk, a page on it and a large magnifying glass over the page | the glass moves over the page |
+  | approvals (goal-plan, article-plan, article-publish, …) | a booth with a figure at a desk with a rubber stamp, and a gate barrier across the outgoing pipe | the stamp comes down |
+  | scheduler | a clock tower with a clock face on both visible walls | the minute hand turns |
+  | autopilot (instance scope, beside the scheduler) | a robot at a desk of rubber stamps | the stamp comes down |
+  | other jobs and housework (refs, lint, backup, export, re-fetch) | a workshop block with a roller door and a sign for the job (F5a draws each one; the mock shows OCR) | the door's light |
 
-- **Active or not, on the building itself**: windows lit (`--floor-lit`) and a small roof light pulsing slowly while
-  a run or job is in progress. Windows dark when nothing runs. A red flag on the roof when the node has an Issue line
-  in or out, an amber clock when Scheduled. Reduced motion keeps the lit windows and flags and drops the pulse.
+  - **"Uses a model"** is one shared cue: a **spark on a thin mast** at the building's back corner, in
+    `--floor-agent`, glowing slowly while the station runs. Every model-backed node has it and nothing else does, so
+    the cue does not depend on the building.
+  - **Who decides an approval** is the figure in the booth: a **person** when it waits for you (`DecisionPolicy.actor`
+    is `Owner`, #148), a small **robot** when the autopilot decides. The **stamp's pose** says whether an item waits
+    for that decider: raised above the desk while one waits, resting on the paper when nothing does, and stamping (a
+    short loop) while approved work passes. The **gate** is the approval's outflow: down across the outgoing pipe
+    while nothing is let through, raised while approved items pass. The robot has no antenna, so it is never read as
+    the model spark.
+- **Active or not, on the building itself**: windows lit (`--floor-lit`) and the building's one moving part in motion
+  while a run or job is in progress; windows dark and the part still when nothing runs. A red flag on the roof when
+  the node has an Issue line in or out, an amber clock flag when Scheduled. Reduced motion keeps the lit windows,
+  the flags and every pose, and stops every movement (each part is drawn in its rest pose).
 - **Queue** stacked over the building: up to `--floor-queue-shown` cards (default 3, as in the mock; more stacks collide with the buildings behind), the next item nearest the roof.
   Each card above is more transparent (opacity by rank from `--floor-queue-fade`). A `+N` tag at the top shows when
   more wait. A card shows the item's short label (a citekey, a goal slug, an article). The full text is in the hover
   card.
 - **In progress** on a small sign in front of the building: "2 running · station 3/7" or the job's progress text.
-- **Pipes**: the lines are drawn as rounded pipes along the grid axes, with a lighter core.
-  - **Flowing**: small chevrons travel along the core in the flow's direction, at a speed step taken from the rate
-    (§4.1).
-  - **Stopped**: the core is static and red, with a stop collar (two bars) at the receiving end and a `!` tag that
-    reads the reason in a few words ("planner below its floor").
-  - **Scheduled**: amber, static, with a clock tag ("autopilot · 00:00 UTC").
-  - **Quiet**: the pipe in the ground tint, no core, no tag.
+- **Pipes are arrow hazard tape painted on the floor.**
+  - **Route**: along the grid axes only, along `i` or along `j`, never at another angle. A line between cells in one
+    row or column is straight; any other line is L- or Z-shaped, with right-angle turns on cell centres or on the
+    half-cell lines between cells (§3.1, step 6). A pipe starts and ends at its plots' edges.
+  - **Band**: each straight segment is a rectangle in grid space, `2w` wide across its axis, extended by `w` at an
+    inner turn so the corners close square. Its ends, its stop bar and every cross-line are therefore parallel to the
+    other grid axis, and on screen the band is foreshortened exactly like the tiles. None of its lines is
+    perpendicular to the band on the screen.
+  - **Pattern**: diagonal stripes, alternating `--floor-tape-dark` with the status colour, laid at 45° **in grid
+    space** (period 0.2 cell) and projected with the band, so they skew like a stripe painted on the floor. Every
+    1.2 cells a short plain window of the status colour carries a dark **arrowhead** (a chevron, also in grid space)
+    pointing downstream.
+  - **Working**: green and black. Stripes and arrows travel downstream together (the pattern group translates by one
+    arrow period along the segment's axis, clipped to the band), at one of three speeds (slow, normal, fast) chosen
+    from the line's rate (§4.1).
+  - **Scheduled**: amber and black, still, arrows shown, with a clock tag ("◷ autopilot · 00:00 UTC").
+  - **Stopped (Issue)**: red and black, still, arrows shown, a white **stop bar** across the band at the receiving end
+    (wider than the band, parallel to the other axis), and a `!` tag that reads the reason in a few words ("planner
+    below its floor").
+  - **Idle**: grey and dark grey stripes (`--floor-idle`, `--floor-idle-dark`), still, **no arrows**, no tag.
+  - **Tags** sit just below the band, a little past its middle towards the receiving end (where labels of the two
+    buildings are not); the rate ("6 a day") is printed beside a working band.
 
-  A pipe's thickness grows with its queue (log scale, capped). Shape (chevrons, collar, clock, none), tag text and
-  colour each carry the status, so colour is never the only signal.
+  A band's width grows with the receiving queue (`w` from 0.1 to 0.17 cell, log scale, capped). Pattern (arrows
+  moving, arrows still with a clock, arrows still with a stop bar, no arrows), tag text and colour each carry the
+  status, so colour is never the only signal. Reduced motion stops the bands; the arrows stay as static shapes.
 - **Palette**: calm and saturated. Each family gets one hue: agent violet, deterministic cyan, person rose, manager
   slate, control teal. Status keeps green, amber, red and grey. Both themes are defined, and the dark one is not
   simply inverted: the buildings stay mid-tone on a deep ground and the lit windows carry the glow.
 - **Tokens**: `--floor-ground`, `--floor-grid`, `--floor-ink`, `--floor-lit`, `--floor-agent`, `--floor-machine`,
   `--floor-person`, `--floor-manager`, `--floor-control`, `--floor-working`, `--floor-scheduled`, `--floor-issue`,
-  `--floor-idle`, `--floor-cell`, `--floor-queue-shown`, `--floor-queue-fade`, `--floor-line-load`. They are defined
+  `--floor-idle`, `--floor-idle-dark`, `--floor-tape-dark`, `--floor-paper`, `--floor-wood`, `--floor-steel`,
+  `--floor-blueprint`, `--floor-figure`, `--floor-cell`, `--floor-queue-shown`, `--floor-queue-fade`,
+  `--floor-line-load`. They are defined
   in `:root` and redefined in the dark block. Face tints are computed from a family token by two fixed mixes
   (`color-mix` read back through the computed style, as `MapColour` does), so a theme sets one colour per family.
   E-STYLESHEET's generated `Token` cases make a missing token a compile error. A `StyleTokensSuite`-style test checks
-  the contrast of each status colour against `--floor-ground` at ≥ 3:1 for graphics, in both themes.
+  the contrast of each status colour against `--floor-ground` and against `--floor-tape-dark` at ≥ 3:1 for
+  graphics, in both themes (the tape must read as two colours, and as a whole against the floor).
+- **Legend** (in the window's toolbar menu and on the specimen sheet): each building with its one-line job, the
+  booth with a person and with a robot, the four tapes, the model spark, the queue stack, lit and dark windows. The
+  mock's legend is the text to use.
 
 ### 3.4 Keyboard and the text equivalent
 
@@ -375,8 +441,8 @@ stacked over it. The art is original and both themes come from tokens.
 - **The table** ("Show as table", a toggle in the window's toolbar, always in the accessibility tree) has one row per
   line: from, to, status, reason, handler, count. It then has one row per node: queue, in progress. These are the
   rows `FloorMarkdown` writes for MCP and the CLI, so the three cannot disagree.
-- **Reduced motion**: no chevron movement and no pulse. The chevrons and bars stay as static shapes, and the `!`
-  badge stays.
+- **Reduced motion**: the tapes, the buildings' moving parts and the spark's glow stand still. The arrows, stop bars,
+  flags, lit windows, stamp poses and gates stay as static shapes, and the `!` badge stays.
 
 ### 3.5 Hover, links and the windows model (M10)
 
@@ -433,18 +499,19 @@ What the floor borrows is **the concepts and a general visual vocabulary** (line
 you can see, a bottleneck you can point at). **Nothing else is borrowed.** No sprite, palette, UI layout, icon or name
 of any game is used. The floor's words are our own: *pipe*, *station*, *building*, *desk*, *queue*, never belt,
 inserter or assembler in the UI. Its look is the owner's clean isometric direction of §3.3: a plain grid, small
-three-face buildings, rounded pipes. The mock was drawn to that rule: no textures, no dirt, no metal or industrial
+three-face buildings that show their work, arrow tapes painted on the floor. Hazard tape is a generic safety
+marking, not any game's art. The mock was drawn to that rule: no textures, no dirt, no metal or industrial
 materials, no item icons travelling on pipes.
 
 | concept in the essays | in Histmersion's automation | how the floor shows it | data |
 |---|---|---|---|
 | **belt / topic**: a queue between two machines | a line `u → v`: the open items of kind `k` waiting at `v` (§2.2) | the line itself; the queue cards above `v` | `manager_items` open, approvals open, live jobs |
-| **items moving** | an item's run queued or running, a job running | Working: chevrons moving downstream | run and job states |
+| **items moving** | an item's run queued or running, a job running | Working: the tape's stripes and arrows moving downstream | run and job states |
 | **backed-up belt / backlog** | a queue that grows: more items arrive than leave (live: 138 propose-articles pending, 58 goal-plan runs waiting since 2026-11-27) | the line thickens with the queue (`--floor-line-load`, log scale, capped); the node shows **in vs out per hour** with a ▲ when the queue grew over the rate window | arrivals: `manager_items.created_at` and approvals created in the window; departures: runs settled (`jobs_kind_page`) and items settled |
 | **backpressure** (aphyr: every connection should offer it) | **mostly absent**: upstream kinds keep producing while downstream waits; only the unfinished-goals limit, caps and the drain push back | where a cap or limit is the reason, the upstream line shows "held back by …" (Setting); where nothing pushes back and the queue grows, the node says "no backpressure: queue +N/day" | `Pass.Why` (`UnfinishedGoals`, `Budget`, `Draining`), rates |
 | **starved machine**: its input belt is empty | a node whose incoming lines are all Idle while its outputs could take work | grey incoming lines; the node is dimmed | statuses |
 | **input present but the machine stops** (no power, no fuel) | items wait but no place, budget or provider admits them. Note the name clash: our own `starved` event means **provider-starved** (the plan floor), which is this row, not the previous one | Issue, with the provider's reason and `until` | `Pass.Why.Starved`, `PlanStanding` |
-| **throughput per line** | settled items per hour on the line, over `ui.floor-rate-window` (new key, default 24 h) | a number on the line at zoom ≥ 1 and in the card; chevron speed in fixed steps (0, slow, normal, fast) from the rate, not continuous | runs settled by pipeline; settled items by kind |
+| **throughput per line** | settled items per hour on the line, over `ui.floor-rate-window` (new key, default 24 h) | a number on the line at zoom ≥ 1 and in the card; tape speed in fixed steps (0, slow, normal, fast) from the rate, not continuous | runs settled by pipeline; settled items by kind |
 | **bottleneck** (the slowest stage limits the chain) | the node with the largest queue whose inflow exceeds its outflow while some line below it is Idle. At pipeline scope: the station with the largest median duration over the last runs | one **bottleneck marker** (a double outline) on at most one node per scope, with the reason in the card ("queue +40/day, out 3/day; downstream idle") | rates, statuses; station durations from `agent_steps` of the last 50 runs per pipeline (`jobs_kind_page` then the step pkey) |
 | **buffer chests between stages** (aphyr) | the oa-ingest backlog, the acquire list, the scheduler's waiting queue: deliberate buffers | buffers are drawn as low trays, not machines, so a full buffer reads as "by design" until its outflow stops | the kinds' runless and list sources |
 | **mixed items on one belt deadlock** (aphyr) | one item kind fed by several upstream kinds, or one pool shared by several roles (the planner chain serves plan-goal, propose-articles, ranking) | the shared-queue rule (§2.2.1) said in the card; a pool-held reason lists every line it holds | `PoolFull`, `PlanStanding` per pool |
@@ -492,9 +559,9 @@ it on canvas 2D with DOM proxies (§3.2). Reasons:
 | `StationsLaw`, `FlowsLaw` | F1 | every journalled checkpoint and every observed transition is declared; none is unexercised |
 | `FloorTopologyLaws` | F1/F2 | goal and pipeline topologies are sub-graphs of the instance one; a registry refusal for an unknown end |
 | `FloorServiceContract` (Postgres + InMemory) | F3 | the same view from the same seeded state; `Unchanged` iff nothing in the revision changed; the total order of queue cards (priority desc, `not_before` nulls first, id) equals the scheduler's |
-| `FloorLayoutLaws` (Scala.js) | F4 | deterministic under permuted input; every non-feedback line goes forward one layer per segment; no two cells shared; crossings ≤ the input order's; state changes do not move nodes (the layout takes no state) |
+| `FloorLayoutLaws` (Scala.js) | F4 | deterministic under permuted input; every non-feedback line goes forward one layer per segment; no two cells shared; every route segment is parallel to `i` or `j`, turns alternate axes and no route crosses another node's plot; crossings ≤ the input order's; state changes do not move nodes (the layout takes no state) |
 | `FloorFocusLaws` | F5b | focus order is a total order consistent with layer then row; each arrow key is defined or a no-op, never a jump outside the floor |
-| browser (Playwright, M10 S2) | F6 | a stalled line shows red with its reason; an idle line grey; queue order and fade; tooltip contents and links; reduced motion (no `requestAnimationFrame` frames, static chevrons); keyboard focus order; the table matches the drawing |
+| browser (Playwright, M10 S2) | F6 | a stalled line shows red with its reason; an idle line grey; queue order and fade; tooltip contents and links; reduced motion (no `requestAnimationFrame` frames, static tapes and parts); keyboard focus order; the table matches the drawing |
 | budgets at live density (restored `*_test`) | F6 | server p95 ≤ 50 ms with a stalled search running; hover to card ≤ 100 ms; a poll to redraw ≤ 100 ms; frames ≤ 4 ms at 3× CPU with every line working; no leak over a 10-minute soak |
 
 ## 6. Owner decisions (each with a recommendation)
@@ -544,7 +611,8 @@ owner sees the art on the specimen sheet before any live data reaches it.
 | Origins do not tell two upstream lines of one item kind apart | shared-queue rule (§2.2.1), said in the tooltip; a per-origin split only if the owner finds it misleading on live data |
 | The instance view is noisy at 425 managers | nodes are kinds, never managers; managers appear as counts and in goal scope |
 | The canvas excludes assistive technology | proxies carry names; the table is always present and equals the MCP rows (one renderer source) |
-| Motion is tiring or distracting | animation only on working lines, a slow pulse, nothing with reduced motion; the loop stops when nothing works |
+| Motion is tiring or distracting | animation only on working lines and active buildings (one part each), nothing with reduced motion; the loop stops when nothing works |
 | Latency regresses as tables grow (`manager_events`, `agent_steps`) | the snapshot never scans either; F3's budget test runs at restored density in CI with the other M10 budgets |
 | The look drifts into imitation of a game, or into the gritty industrial look the owner ruled out | the art is the building table and pipe rules of §3.3 and the mock; F5a's specimen sheet is the owner's review point before F5b |
-| Small buildings are hard to tell apart at low zoom | each building has its roof sign glyph and family colour; below zoom 0.6 the buildings collapse to their signs on the tile |
+| Small buildings are hard to tell apart at low zoom | each building has a distinct shape, its family colour and the model spark where it applies; the label stays under it; below zoom 0.6 a building is drawn as its family-coloured block with its spark and flag, and the hover card names it |
+| Tapes on two axes look different (45° grid-space stripes come out vertical on `i` segments and horizontal on `j` segments) | intended: both are the same floor marking seen in projection, and the arrows give direction; F5a's specimen sheet shows both for the owner's review |
