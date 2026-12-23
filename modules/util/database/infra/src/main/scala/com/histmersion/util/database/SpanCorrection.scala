@@ -1,11 +1,14 @@
 package com.histmersion
 package util.database
 
-import domain.kernel.database.WriteTx
+import domain.kernel.database.{ReadTx, WriteTx}
 import domain.kernel.problem.Problems
 import kernel.Newtype
+import kernel.boundary.db.PeriodDb
 import kernel.boundary.db.NewtypeDb.given
+import kernel.verified.time.AstronomicalYear
 import util.database.Sql.{rows, written}
+import util.nonempty.NonEmptyVector
 
 import com.augustnagro.magnum.sql
 import io.github.iltotore.iron.constraint.any.Pure
@@ -22,8 +25,83 @@ object SpanCorrection:
     type Span = Span.T
     object Span extends Newtype[String, Pure]:
       private[SpanCorrection] def text(span: Span): String = unwrap(span)
+      private[database] def written(text: String): Span = carry(text)
+
+  final case class Pending(table: Schema.Table, column: Schema.Column, key: Row.Key, before: Row.Span, verdict: Verdict)
+      derives CanEqual
+
+  enum Verdict derives CanEqual:
+    case Correctable(after: Row.Span)
+    case Uncorrectable
+
+  def verdict(before: Row.Span): Option[Verdict] =
+    val text = Row.Span.text(before)
+    if !PeriodDb.outsideHistory(text) then None
+    else
+      Some(
+        rewritten(text)
+          .filterNot(PeriodDb.outsideHistory)
+          .fold(Verdict.Uncorrectable)(after => Verdict.Correctable(Row.Span.written(after)))
+      )
+
+  private def earliest: Long = AstronomicalYear.Earliest
+
+  private def Bounds = """[\[(](-?\d*),(-?\d*)[\])]""".r
+
+  private def rewritten(text: String): Option[String] = text match
+    case Bounds(lowerText, upperText) =>
+      val lower = lowerText.nn.toLongOption
+      val upper = upperText.nn.toLongOption
+      val fixedLower = lower.map(start => if start == 0L then 1L else if start < earliest then earliest else start)
+      val fixedUpper = upper.map(bound => if bound == 1L then 0L else bound)
+      val changed = fixedLower != lower || fixedUpper != upper
+      val ordered = fixedLower.zip(fixedUpper).forall((start, bound) => start < bound)
+      Option.when(changed && ordered)(
+        fixedLower.fold("(")(start => s"[${start.toString}") + "," + fixedUpper.fold(")")(bound =>
+          s"${bound.toString})"
+        )
+      )
+    case _ => None
+
+  def pending()(using ReadTx): Either[Problems, Vector[Pending]] =
+    sql"""WITH spans AS (
+            SELECT c.table_name AS tbl, c.column_name AS col,
+                   (SELECT coalesce(string_agg(format('%I::text', a.attname), ', '
+                                               ORDER BY array_position(i.indkey::int2[], a.attnum)), 'ctid::text')
+                      FROM pg_index i
+                      JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = ANY (i.indkey::int2[])
+                     WHERE i.indrelid = format('public.%I', c.table_name)::regclass AND i.indisprimary) AS keyed
+              FROM information_schema.columns c
+              JOIN information_schema.tables t ON t.table_schema = c.table_schema AND t.table_name = c.table_name
+             WHERE c.table_schema = 'public' AND c.udt_name = 'int8range' AND c.is_generated = 'NEVER'
+               AND t.table_type = 'BASE TABLE'
+               AND has_table_privilege(format('%I.%I', c.table_schema, c.table_name), 'SELECT'))
+          SELECT s.tbl, s.col, r.key, r.span
+            FROM spans s
+           CROSS JOIN LATERAL xmltable('/table/row' PASSING query_to_xml(
+                 format('SELECT concat_ws(%L, %s) AS key, %I::text AS span FROM public.%I '
+                        'WHERE lower(%I) = 0 OR lower(%I) < -10000000 OR lower(%I) > 1000000 '
+                        'OR upper(%I) = 1 OR upper(%I) <= -10000000 OR upper(%I) > 1000001',
+                        '/', s.keyed, s.col, s.tbl, s.col, s.col, s.col, s.col, s.col, s.col),
+                 false, false, '') COLUMNS key text PATH 'key', span text PATH 'span') r
+           ORDER BY s.tbl COLLATE "C", s.col COLLATE "C", r.key COLLATE "C", r.span COLLATE "C"
+      """
+      .query[(Schema.Table, Schema.Column, (Row.Key, Row.Span))]
+      .rows
+      .map(_.flatMap { (table, column, found) =>
+        verdict(found._2)
+          .map(judged => Pending(table = table, column = column, key = found._1, before = found._2, verdict = judged))
+      })
 
   def corrected()(using WriteTx): Either[Problems, Vector[Row]] =
+    pending().flatMap { found =>
+      val refused = found.collect { case Pending(table, column, _, _, Verdict.Uncorrectable) =>
+        DatabaseProblem.UncorrectableSpan(table = table, column = column)
+      }.distinct
+      NonEmptyVector.from(refused).toLeft(()).flatMap(_ => applied())
+    }
+
+  private def applied()(using WriteTx): Either[Problems, Vector[Row]] =
     val _ = sql"""CREATE TEMP TABLE span_corrections (tbl text, col text, key text, before text, after text)
                   ON COMMIT DROP""".update.written
     val _ = sql"""DO $$$$

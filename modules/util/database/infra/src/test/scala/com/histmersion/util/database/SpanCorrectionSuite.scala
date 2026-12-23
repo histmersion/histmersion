@@ -5,6 +5,7 @@ import domain.kernel.time.Period
 import kernel.boundary.db.PeriodDb.given
 import util.database.SpanCorrection.change
 import util.database.Sql.{rows, written}
+import util.nonempty.NonEmptyVector
 
 import com.augustnagro.magnum.sql
 import munit.FunSuite
@@ -54,5 +55,52 @@ final class SpanCorrectionSuite extends FunSuite:
           Right(4)
         )
         assertEquals(database.transactor.write(SpanCorrection.corrected()), Right(Vector.empty))
+        assertEquals(database.transactor.read(SpanCorrection.pending()), Right(Vector.empty))
+      }
+    }
+
+  test("a read-only pass lists what the correction would do; a span it cannot fix refuses every change"):
+    TestDatabase.scratch("span-correction-refused") { settings =>
+      TestDatabase.opened(settings, application) { database =>
+        assert(database.migrate().isRight)
+        val inserted = database.transactor.write(
+          Right(
+            sql"""CREATE TABLE spans_probe (id text PRIMARY KEY, period int8range)""".update.written +
+              sql"""INSERT INTO spans_probe VALUES ('a', '[0,5)'), ('b', '[0,1)'), ('c', '[3,9)')""".update.written
+          )
+        )
+        assertEquals(inserted, Right(3))
+        val probe = (Schema.Table.written("spans_probe"), Schema.Column.written("period"))
+        assertEquals(
+          database.transactor
+            .read(SpanCorrection.pending())
+            .map(_.map(found => (found.table, found.column, found.key, found.before, found.verdict))),
+          Right(
+            Vector(
+              (
+                probe._1,
+                probe._2,
+                SpanCorrection.Row.Key("a"),
+                SpanCorrection.Row.Span("[0,5)"),
+                SpanCorrection.Verdict.Correctable(SpanCorrection.Row.Span("[1,5)"))
+              ),
+              (
+                probe._1,
+                probe._2,
+                SpanCorrection.Row.Key("b"),
+                SpanCorrection.Row.Span("[0,1)"),
+                SpanCorrection.Verdict.Uncorrectable
+              )
+            )
+          )
+        )
+        assertEquals(
+          database.transactor.write(SpanCorrection.corrected()),
+          Left(NonEmptyVector.one(DatabaseProblem.UncorrectableSpan(probe._1, probe._2)))
+        )
+        assertEquals(
+          database.transactor.read(sql"SELECT period::text FROM spans_probe ORDER BY id".query[String].rows),
+          Right(Vector("[0,5)", "[0,1)", "[3,9)"))
+        )
       }
     }
