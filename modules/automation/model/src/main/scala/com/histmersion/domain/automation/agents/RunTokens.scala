@@ -61,15 +61,21 @@ final class RunTokens(clock: Clock, random: RandomGenerator, state: SharedState[
   ): Either[Problems, A] = state.atomically {
     state.get().filter(token => token.proves(offered) && token.live(clock.instant())) match
       case Vector(token) =>
-        path match
-          case RunToken.Path.Agent(asked) if asked != token.definition =>
-            Left(NonEmptyVector.one(RunToken.Refused.OtherAgent(holder = token.definition, asked = asked)))
-          case RunToken.Path.Agent(_) | RunToken.Path.Shared =>
-            token.publishing {
-              work.flatMap(answer =>
-                Either.cond(token.live(clock.instant()), answer, NonEmptyVector.one(RunToken.Refused.Unauthenticated))
-              )
-            }
+        token.authorized.left.map(_ => NonEmptyVector.one(RunToken.Refused.Unauthenticated)).flatMap { _ =>
+          path match
+            case RunToken.Path.Agent(asked) if asked != token.definition =>
+              Left(NonEmptyVector.one(RunToken.Refused.OtherAgent(holder = token.definition, asked = asked)))
+            case RunToken.Path.Agent(_) | RunToken.Path.Shared =>
+              token.publishing {
+                work.flatMap(answer =>
+                  Either.cond(
+                    token.live(clock.instant()),
+                    answer,
+                    NonEmptyVector.one(RunToken.Refused.Unauthenticated)
+                  )
+                )
+              }
+        }
       case _ => Left(NonEmptyVector.one(RunToken.Refused.Unauthenticated))
   }
 
