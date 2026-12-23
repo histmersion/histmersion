@@ -8,9 +8,14 @@ import domain.automation.managers.{
   PostgresScheduleRepository,
   ScheduleService
 }
+import domain.automation.worklists.{PostgresQueueRepository, QueueService}
 import domain.kernel.entity.IdSource
+import util.data.exchange.Carried
 import util.database.{Instance, TestDatabase}
+import util.identity.Ids
 import util.jobs.{PostgresRunJobRepository, RunJobs}
+
+import java.util.Random
 
 import scala.concurrent.duration.Duration
 
@@ -40,7 +45,12 @@ final class PostgresSupervisorSuite extends SupervisorContract:
             runs,
             leases,
             lease,
-            ScheduleService(database.transactor, database.transactor, PostgresScheduleRepository(), managers, clock)
+            ScheduleService(database.transactor, database.transactor, PostgresScheduleRepository(), managers, clock),
+            QueueService(
+              database.transactor,
+              PostgresQueueRepository(),
+              Carried.Site(clock, Ids(clock, Random(61)), TestComposition.origin)
+            )
           )
         )
       }

@@ -337,6 +337,30 @@ object McpContractSuite:
       "master's agent_state tool with key and value, now a tool of its own (PUT /api/agent-state/{key}) (M9 S2)",
     "delete_agent_state: only next offers it" ->
       "M9 S2 restores master's delete_agent_state, absent from this frozen M2 excerpt",
+    "managers: only next offers it" ->
+      "master's manager tool without an id, now a tool of its own (GET /api/agents/managers) (M9 S11)",
+    "manager: only next offers it" ->
+      "master's manager tool with an id, absent from this frozen M2 excerpt; one manager's detail (M9 S11)",
+    "manager_create: only next offers it" -> "master's manager tool with action new, a tool of its own (M9 S11)",
+    "manager_update: only next offers it" -> "master's manager tool with action config/cron, one tool (M9 S11)",
+    "manager_pause: only next offers it" -> "master's manager tool with action pause (M9 S11)",
+    "manager_resume: only next offers it" -> "master's manager tool with action resume (M9 S11)",
+    "manager_stop: only next offers it" -> "master's manager tool with action stop (M9 S11)",
+    "manager_items: only next offers it" -> "master's manager tool with action items (M9 S11)",
+    "manager_enqueue: only next offers it" -> "master's manager tool with action enqueue (M9 S11)",
+    "manager_item: only next offers it" ->
+      "master's manager tool with action hold/release/skip/reopen/priority, one tool (M9 S11)",
+    "manager_hints: only next offers it" -> "master's manager tool listing hints (M9 S11)",
+    "manager_hint: only next offers it" -> "master's manager tool with action hint (M9 S11)",
+    "manager_unhint: only next offers it" -> "master's hint retirement, now on MCP too (M9 S11)",
+    "manager_events: only next offers it" -> "master's manager tool with action events (M9 S11)",
+    "enqueue: only next offers it" -> "master's POST /api/agents/enqueue, now an MCP tool too (M9 S11)",
+    "goal_schedules: only next offers it" ->
+      "master's goal_schedule tool listing, absent from this frozen M2 excerpt (M9 S11)",
+    "goal_schedule: only next offers it" ->
+      "master's goal_schedule tool setting a schedule, absent from this frozen M2 excerpt (M9 S11)",
+    "goal_unschedule: only next offers it" -> "master's goal_schedule tool with remove, a tool of its own (M9 S11)",
+    "goal_area: only next offers it" -> "master's POST /api/goals/areas, now an MCP tool too (M9 S11)",
     "agent_models: only next offers it" ->
       "M9 S6 restores master's agent_models (GET /api/agents/models), absent from this frozen M2 excerpt",
     "set_agent_models: only next offers it" ->

@@ -2,13 +2,15 @@ package com.histmersion
 package server
 
 import domain.automation.agents.{Lease, LeaseService, RunService, RunState}
-import domain.automation.managers.{Admission, Cron, Manager, ManagerService, ScheduleService, Supervisor}
+import domain.automation.managers.{Admission, Cron, Manager, ManagerService, RaisedTasks, ScheduleService, Supervisor}
 import domain.automation.subjects.{Approval, Goal}
 import domain.automation.workflows.{ManagerKindDefinition, WorkflowDefinition}
+import domain.automation.worklists.{QueueItem, QueueService}
 import domain.kernel.creator.Creator
 import domain.kernel.principal.{Principal, SystemRole}
 import domain.kernel.problem.Problems
 import kernel.Newtype
+import kernel.boundary.text.Show.shown
 import util.jobs.RunJobs
 
 import hearth.kindlings.optics.syntax.*
@@ -39,6 +41,7 @@ abstract class SupervisorContract extends FunSuite:
       engine.schedules,
       Vector(kind),
       id => Right(decided.getOrElse(id, ManagerKindDefinition.Decided.Open)),
+      RaisedTasks(engine.queues, summon[Creator]),
       Admission.roundRobin,
       Supervisor.Settings(
         Manager.Retries(
@@ -269,6 +272,75 @@ abstract class SupervisorContract extends FunSuite:
       assertEquals(ok(engine.managers.listed).map(_.id), Vector(Manager.Id("enrich"), Manager.Id("review")))
     }
 
+  test("#127: a stop with a reason raises one goal-linked task; a second stop of the same work raises no duplicate"):
+    withEngine { engine =>
+      val _ = active(engine, None, None)
+      val first = item(engine, "empty-sweep")
+      val dropping = Scripted(
+        verdict = found =>
+          ManagerKindDefinition.Verdict.Stop(
+            Manager.Item.Outcome("stopped: nothing found"),
+            Some(ManagerKindDefinition.Note("the sweep found no candidate")),
+            found.state
+          )
+      )
+      val supervising = supervisor(engine, dropping, Map.empty)
+      def settleOnce(): Unit =
+        val _ = ok(supervising.tick(engine.lease))
+        val run = ok(engine.managers.item(first.id)).run.getOrElse(fail("no run"))
+        val _ = ok(engine.runs.transition(engine.lease, run, expected = RunState.Queued, to = RunState.Running))
+        val _ = ok(engine.runs.transition(engine.lease, run, expected = RunState.Running, to = RunState.Done))
+        val _ = ok(supervising.tick(engine.lease))
+      settleOnce()
+      assertEquals(status(engine, first.id), Manager.Item.Status.Stopped)
+      val reopened = ok(engine.managers.item(first.id))
+      val _ = ok(
+        engine.managers.transition(
+          first.id,
+          Manager.Item.Status.Stopped,
+          Manager.Item.Change
+            .of(reopened)
+            .modify(_.status)
+            .setTo(Manager.Item.Status.Pending)
+            .modify(_.run)
+            .setTo(None),
+          Manager.Item.Status.Move.Reopen
+        )
+      )
+      settleOnce()
+      val tasks = ok(engine.queues.listed(QueueItem.List.Tasks))
+      assertEquals(tasks.size, 1)
+      assert(tasks.head.text.shown.contains("the sweep found no candidate"), tasks.head.text.shown)
+      assertEquals(tasks.head.status, QueueItem.Status.Open)
+    }
+
+  test("#127: a lost lease rolls the stop back with its task, and the retry raises the task once"):
+    withEngine { engine =>
+      val _ = active(engine, None, None)
+      val first = item(engine, "dropped")
+      val dropping = Scripted(
+        verdict = found =>
+          ManagerKindDefinition.Verdict.Stop(
+            Manager.Item.Outcome("stopped: dropped"),
+            Some(ManagerKindDefinition.Note("the proposal was dropped")),
+            found.state
+          )
+      )
+      val supervising = supervisor(engine, dropping, Map.empty)
+      val _ = ok(supervising.tick(engine.lease))
+      val run = ok(engine.managers.item(first.id)).run.getOrElse(fail("no run"))
+      val _ = ok(engine.runs.transition(engine.lease, run, expected = RunState.Queued, to = RunState.Running))
+      val _ = ok(engine.runs.transition(engine.lease, run, expected = RunState.Running, to = RunState.Done))
+      val other = ok(engine.leases.takeOver(Lease.Name.agents, Lease.Owner("someone-else"), Lease.Ttl(300L)))
+      val _ = ok(supervising.tick(engine.lease))
+      assertEquals(status(engine, first.id), Manager.Item.Status.Active)
+      assertEquals(ok(engine.queues.listed(QueueItem.List.Tasks)), Vector.empty)
+      val _ = ok(supervisor(engine, dropping, Map.empty).tick(other))
+      val _ = ok(supervisor(engine, dropping, Map.empty).tick(other))
+      assertEquals(status(engine, first.id), Manager.Item.Status.Stopped)
+      assertEquals(ok(engine.queues.listed(QueueItem.List.Tasks)).size, 1)
+    }
+
   test("with the lease lost, a dispatch publishes nothing"):
     withEngine { engine =>
       val _ = active(engine, None, None)
@@ -287,11 +359,15 @@ object SupervisorContract:
       runs: RunService,
       leases: LeaseService,
       lease: Lease,
-      schedules: ScheduleService
+      schedules: ScheduleService,
+      queues: QueueService
   )
 
-  final class Scripted(val kind: ManagerKindDefinition.Kind = ManagerKindDefinition.Kind("scripted"))
-      extends ManagerKindDefinition:
+  final class Scripted(
+      val kind: ManagerKindDefinition.Kind = ManagerKindDefinition.Kind("scripted"),
+      verdict: Manager.Item => ManagerKindDefinition.Verdict = item =>
+        ManagerKindDefinition.Verdict.Finished(Manager.Item.Outcome("done"), item.state)
+  ) extends ManagerKindDefinition:
     val fired: AtomicInteger = AtomicInteger(0)
     def creator: Creator = Creator.unrecorded
     def items: Vector[ManagerKindDefinition.ItemKind] = Vector.empty
@@ -324,7 +400,7 @@ object SupervisorContract:
         settled: ManagerKindDefinition.Settled,
         site: ManagerKindDefinition.Site
     ): Either[Problems, ManagerKindDefinition.Verdict] =
-      Right(ManagerKindDefinition.Verdict.Finished(Manager.Item.Outcome("done"), item.state))
+      Right(verdict(item))
     def afterDone(manager: Manager, item: Manager.Item, site: ManagerKindDefinition.Site): Either[Problems, Unit] =
       Right(())
 

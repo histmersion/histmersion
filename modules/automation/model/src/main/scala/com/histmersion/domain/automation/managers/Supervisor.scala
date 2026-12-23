@@ -2,7 +2,7 @@ package com.histmersion
 package domain.automation.managers
 
 import domain.automation.agents.{Lease, LeaseService, RunService, RunState}
-import domain.automation.subjects.Approval
+import domain.automation.subjects.{Approval, Goal}
 import domain.automation.workflows.ManagerKindDefinition
 import domain.kernel.creator.Creator
 import domain.kernel.entity.Id
@@ -21,6 +21,7 @@ final class Supervisor(
     schedules: ScheduleService,
     kinds: Vector[ManagerKindDefinition],
     approvals: Supervisor.Approvals,
+    tasks: Supervisor.Tasks,
     admission: Admission,
     settings: Supervisor.Settings,
     clock: Clock
@@ -217,6 +218,13 @@ final class Supervisor(
           Manager.Event.Written(manager.id, Some(item.id), Some(run), kind, Supervisor.noted(moved))
         )
         _ <- if moved.status == Manager.Item.Status.Done then finished(manager, moved) else Right(())
+        _ <- verdict match
+          case ManagerKindDefinition.Verdict.Stop(_, Some(note), _) =>
+            tasks.raised(Supervisor.Task(manager.id, manager.goal, moved.target, note))
+          case ManagerKindDefinition.Verdict.Stop(_, None, _) | ManagerKindDefinition.Verdict.Again(_, _, _) |
+              ManagerKindDefinition.Verdict.Finished(_, _) | ManagerKindDefinition.Verdict.Redo(_) |
+              ManagerKindDefinition.Verdict.Wait(_, _) =>
+            Right(())
       yield moved
     }
 
@@ -418,6 +426,16 @@ object Supervisor:
 
   trait Approvals:
     def decided(id: Approval.Id): Either[Problems, ManagerKindDefinition.Decided]
+
+  final case class Task(
+      manager: Manager.Id,
+      goal: Option[Goal.Slug],
+      target: Manager.Item.Target,
+      note: ManagerKindDefinition.Note
+  ) derives CanEqual
+
+  trait Tasks:
+    def raised(task: Task): Either[Problems, Unit]
 
   final case class Settings(
       retries: Manager.Retries,

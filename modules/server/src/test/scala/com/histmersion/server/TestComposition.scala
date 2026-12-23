@@ -4,7 +4,7 @@ package server
 import api.catalogue.periods.PeriodsOperations
 import api.kernel.BuildId
 import api.settings.instance.{About, Info}
-import config.automation.ApprovalConfig
+import config.automation.{ApprovalConfig, ManagersConfig}
 import config.catalogue.{EventsConfig, MapTilesConfig, PlacesConfig}
 import config.data.{BundlesConfig, DataConfig, HistoryConfig, LintConfig, MergeConfig, StorageBudgetsConfig}
 import config.library.{CandidateSweepConfig, DiscoveryConfig, IngestConfig, LibraryConfig}
@@ -25,6 +25,7 @@ import domain.automation.agents.{AgentStateService, RunSupervisor, RunTokens, Sc
 import domain.automation.agents.generation.AgentGeneration
 import domain.automation.approvals.{ApprovalService, StoredProposals}
 import domain.automation.goals.{GoalRecordService, GoalService}
+import domain.automation.managers.{ManagerService, ManagerState, ScheduleService}
 import domain.automation.subjects.{SubjectService, SubjectState}
 import domain.automation.worklists.QueueService
 import domain.catalogue.events.{Event, EventImportService, EventJobs, EventsControllers, EventService, GeometryCodec}
@@ -239,6 +240,7 @@ final case class TestComposition(
   val library: SharedState[LibraryState] = transactions.cell(LibraryState.empty)
   val catalogue: SharedState[CatalogueState] = transactions.cell(CatalogueState.empty)
   val goalState: SharedState[GoalService.State] = transactions.cell(GoalService.State.empty)
+  val managers: ManagerService = ManagerService.InMemory(transactions.cell(ManagerState.empty), TestComposition.clock)
   private val goalIdentity: IdentityExchange =
     IdentityExchange.InMemory(transactions.cell(IdentityExchange.State.empty))
   private val goalSite: Carried.Site =
@@ -835,6 +837,12 @@ final case class TestComposition(
       agentStates = agentStates,
       approvals = ApprovalService.InMemory(transactions, transactions.cell(Vector.empty), TestComposition.clock),
       approvalProposals = StoredProposals(),
+      managerStore = Some(managers),
+      scheduleStore =
+        Some(ScheduleService.InMemory(transactions.cell(Vector.empty), transactions, managers, TestComposition.clock)),
+      managersSettings = ManagersConfig
+        .settings(layers.resolved.withFallback(ConfigFactory.parseString(LibraryOracleServer.bundled)).resolve())
+        .toOption,
       approvalSettings = Live.fixed(
         ApprovalConfig
           .read(layers.resolved.withFallback(ConfigFactory.parseString(LibraryOracleServer.bundled)).resolve())

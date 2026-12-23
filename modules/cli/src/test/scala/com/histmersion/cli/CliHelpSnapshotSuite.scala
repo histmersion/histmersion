@@ -6,6 +6,7 @@ package cli {
 
   import api.automation.agents.{AgentOperations, AgentStateOperations}
   import api.automation.goals.GoalOperations
+  import api.automation.managers.ManagerOperations
   import api.automation.models.ModelOperations
   import api.automation.worklists.QueueOperations
   import api.kernel.operation.{Command, Surface}
@@ -214,6 +215,58 @@ package cli {
       assertEquals(
         sent(Vector("agent-state", "set", "zq", "--value", """{"n":1}""")),
         Vector("""Put http://127.0.0.1:1/api/agent-state/zq Some({"value":"{\"n\":1}"})""")
+      )
+
+    test("the manager family offers master's manager, enqueue and goal schedule commands, an item's change as one"):
+      val managers = Command.Listing(
+        ManagerOperations.operations
+          .filter(declared => ManagerOperations.operation(declared.declared).surfaces.offered.contains(Surface.Cli))
+          .map(declared => ManagerOperations.command(declared.declared))
+      )
+      def offered(prefix: Vector[String]): Set[String] = managers.commands
+        .map(_.words.map(_.spelled))
+        .filter(_.startsWith(prefix))
+        .map(_.drop(prefix.size).mkString(" "))
+        .toSet
+      def master(prefix: String): Set[String] = resource("master-4bbd94b98/cli-help.txt").linesIterator
+        .filter(_.startsWith(s"==== histmersion $prefix "))
+        .map(_.stripPrefix(s"==== histmersion $prefix "))
+        .toSet
+      assertEquals(
+        master("agent manager") -- offered(Vector("agent", "manager")),
+        Set("hold", "release", "skip", "reopen", "priority", "cron")
+      )
+      assertEquals(
+        offered(Vector("agent", "manager")) -- master("agent manager"),
+        Set("delete", "item", "hints", "unhint")
+      )
+      assertEquals(
+        offered(Vector("agent")) -- offered(Vector("agent", "manager")).map("manager " + _),
+        Set("managers", "enqueue")
+      )
+      assertEquals(master("goals") intersect offered(Vector("goals")), Set("schedule", "schedules"))
+      val console = Recorded()
+      val transport = Transport.scripted(request =>
+        Right(
+          if request.url.toString.endsWith("/commands") then Transport.Answer(200, writeToString(managers))
+          else Transport.Answer(200, s"${request.method.toString} ${request.url.toString} ${request.body.toString}")
+        )
+      )
+      val shell = Shell(transport, Shell.Reach(server = Some("http://127.0.0.1:1"), key = None), Shell.Rendering.raw)
+      def sent(arguments: Vector[String]): Vector[String] =
+        val before = console.lines.size
+        val exit = shell.run(arguments)(using console)
+        assertEquals(exit, Exit.Done, console.problems.mkString("\n"))
+        console.lines.toVector.drop(before)
+      assertEquals(
+        sent(Vector("agent", "manager", "item", "review", "7", "--action", "hold", "--until", "2027-01-01")),
+        Vector(
+          """Patch http://127.0.0.1:1/api/agents/managers/review/items/7 Some({"action":"hold","until":"2027-01-01"})"""
+        )
+      )
+      assertEquals(
+        sent(Vector("goals", "schedule", "rome", "currency", "--cron", "@weekly")),
+        Vector("""Put http://127.0.0.1:1/api/goals/rome/schedules/currency Some({"cron":"@weekly"})""")
       )
 
     test("agent generate takes master's repeatable --runtime and --out and posts them as the request's fields"):

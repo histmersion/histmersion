@@ -1855,6 +1855,7 @@ object Serving:
                                   clock
                                 )
                               ),
+                              managersSettings = ManagersConfig.settings(layers.resolved).toOption,
                               runSupervision = Some(runSupervision),
                               runGraph = Some(graph),
                               runWatchdog = Some(runWatchdog),

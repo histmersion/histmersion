@@ -65,6 +65,7 @@ object Cron:
   object Text extends Newtype[String, Pure]:
     private[Cron] def written(text: Text): String = unwrap(text)
     private[Cron] def of(raw: String): Text = carry(raw)
+    private[managers] def blank(text: Text): Boolean = unwrap(text).trim.isEmpty
 
   type Time = Time.T
   object Time extends Newtype[Instant, Pure]:
