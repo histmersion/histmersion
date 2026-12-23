@@ -19,7 +19,8 @@ final class IiifHttpSuite extends FunSuite:
       val base = "/iiif/zqfig2001_tell/fig-a.png"
       val info = server.get(s"$base/info.json")
       assertEquals(info.status, 200)
-      assertEquals(info.header("Access-Control-Allow-Origin"), Some("*"))
+      assertEquals(info.header("Access-Control-Allow-Origin"), None)
+      assertEquals(info.header("X-Content-Type-Options"), Some("nosniff"))
       Vector(
         ("full/max/0/default.png", 64, 48),
         ("full/32,/0/default.jpg", 32, 24),
@@ -31,7 +32,8 @@ final class IiifHttpSuite extends FunSuite:
       ).foreach { (path, width, height) =>
         val response = server.get(s"$base/$path")
         assertEquals(response.status, 200, path)
-        assertEquals(response.header("Access-Control-Allow-Origin"), Some("*"))
+        assertEquals(response.header("Access-Control-Allow-Origin"), None)
+        assertEquals(response.header("Content-Security-Policy"), Some(Composition.contentPolicy))
         assertEquals(response.header("Cache-Control"), Some("public, max-age=31536000, immutable"))
         assertEquals(
           response.header("Content-Type"),
