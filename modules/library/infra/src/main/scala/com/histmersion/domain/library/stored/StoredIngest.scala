@@ -3,7 +3,7 @@ package domain.library.stored
 
 import domain.library.Citekey
 import domain.library.ingest.{Converter, Ingest}
-import domain.library.sources.Source
+import domain.library.sources.{Patch, Source}
 import kernel.Newtype
 import kernel.boundary.json.NewtypeJson.given
 import util.database.stored.StoredPrincipal
@@ -22,8 +22,13 @@ final case class StoredIngest(
 ) derives KindlingsJsonValueCodec
 
 object StoredIngest extends Ingest.Details:
-  final case class Resume(original: Key, force: Ingest.Force, quality: Converter.Quality, principal: StoredPrincipal)
-      derives KindlingsJsonValueCodec
+  final case class Resume(
+      original: Key,
+      force: Ingest.Force,
+      quality: Converter.Quality,
+      principal: StoredPrincipal,
+      metadata: Option[Patch.Metadata]
+  ) derives KindlingsJsonValueCodec
 
   def write(context: Ingest.Context): Job.Detail =
     val document = StoredIngest(
@@ -31,7 +36,7 @@ object StoredIngest extends Ingest.Details:
       context.sha256,
       context.acquireItem,
       context.resume.map(value =>
-        Resume(value.original, value.force, value.quality, StoredPrincipal.of(value.principal))
+        Resume(value.original, value.force, value.quality, StoredPrincipal.of(value.principal), value.metadata)
       )
     )
     Job.Detail.lift.carried(Document.of(writeToString(document)))
@@ -44,7 +49,7 @@ object StoredIngest extends Ingest.Details:
           document.sha256,
           document.acquireItem,
           document.resume.map(value =>
-            Ingest.Resume(value.original, value.force, value.quality, value.principal.principal)
+            Ingest.Resume(value.original, value.force, value.quality, value.principal.principal, value.metadata)
           )
         )
       )

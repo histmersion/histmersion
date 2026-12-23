@@ -65,8 +65,13 @@ object Ingest:
         work: (Granted.LibraryWrite ?-> Either[Problems, A])^{C}
     ): Either[Problems, A]
 
-  final case class Resume(original: Key, force: Force, quality: Converter.Quality, principal: Principal)
-      derives CanEqual
+  final case class Resume(
+      original: Key,
+      force: Force,
+      quality: Converter.Quality,
+      principal: Principal,
+      metadata: Option[Patch.Metadata] = None
+  ) derives CanEqual
   final case class Context(
       citekey: Citekey,
       sha256: Source.Sha256,
@@ -151,7 +156,15 @@ object Ingest:
                   work.asked.citekey,
                   work.original.sha256,
                   work.asked.acquireItem,
-                  Some(Resume(work.original.key, work.asked.force, work.asked.quality, prepared.principal))
+                  Some(
+                    Resume(
+                      work.original.key,
+                      work.asked.force,
+                      work.asked.quality,
+                      prepared.principal,
+                      work.asked.metadata
+                    )
+                  )
                 )
               )
             )
@@ -226,7 +239,7 @@ object Ingest:
             _.updated(
               job.id,
               Pending(
-                Ingest(context.citekey, resume.force, context.acquireItem, resume.quality),
+                Ingest(context.citekey, resume.force, context.acquireItem, resume.quality, resume.metadata),
                 Originals.Stored(resume.original, context.sha256),
                 job.creator
               )
