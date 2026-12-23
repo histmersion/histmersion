@@ -1286,6 +1286,38 @@ Deleted: `range-extract/` whole (the two inputs, `contract.pmtiles`, `contract-i
 copiers of already deleted basemap oracles, `CopyJobKindOracle.py` and `CopyBasemapDataOracles.py`. ADR 0062's
 evidence section says the byte comparisons are retired. Time: unchanged (0.3–0.7 s).
 
+### 2.45 Media collection imports — `OwnImportOracleContract`, `BuiltinImportOracleContract` (converted, now `OwnImportContract`, `BuiltinImportContract`)
+
+What they did (four suites, both twins): ran the `zq-own` test plugin's preview, place, event and refresh imports and
+its searched preview and apply, and the ten builtin collections' 11 previews and 11 imports over the recorded upstream
+inputs, and compared every import report, the formatted request trace and the stored picture, link and checkpoint
+rows with master's (`oracle/media/imports.txt`; on Postgres also every stored column through `ImportRows`).
+
+Now, on the same fixtures and both twins:
+
+| law | |
+|---|---|
+| a preview reports a dry run, stores, links and checks nothing, downloads no picture and leaves its target pending | both contracts |
+| a builtin preview predicts its import: the same targets, items, statements, files, licence, role and rejection tallies, failures, revocations and samples | BuiltinImportContract (11 pairs) |
+| an import reports as stored and linked exactly the pictures it inserted and the links they got; every link is to the asked target, ranked 0…n−1 once; the target leaves the pending selection and its checkpoint counts what was stored | both |
+| a stored picture's bytes are what the upstream served (its digest checked), its thumbnail served or converted, its licence one the report counts as allowed; a place's picture takes the place's point and period, an event's none | both |
+| Own: one batch request, then a download for each newly stored picture and none on refresh; licence and role tallies each sum to the files; the refresh updates exactly the retained pictures | OwnImportContract |
+| Postgres rows: every stored digest matches its bytes, no link without its picture, no semantic link | `ImportRows.intact` |
+
+| # | mutation | caught by |
+|---|---|---|
+| 153 | the importer stops consulting the licence policy (`MediaImporter`) | both contracts, both twins (a disallowed licence stored; Builtin also through the rank law) |
+| 154 | already known pictures are prepared again (`CollectionImport`'s fresh filter) | nothing: no scenario imports a known picture outside a refresh, which prepares them anyway; behaviour-neutral here |
+| 155 | museum-rule links all get rank 0 (`CollectionImport`) | BuiltinImportContract (cleveland, two pictures) |
+| 156 | an imported picture loses its target's point (`PictureService`) | both contracts |
+| 157 | the report counts inserted pictures as updated (`ImportReports`) | both contracts |
+
+`MediaTraceFixture.section`/`trace` and `BuiltinMediaFixture.sections` are gone; `ImportRows.own`/`builtins` became
+`intact`. `imports.txt` stays: `ImportReportsSuite` (report codec and Markdown), `OpenLibraryOracle` (the covers
+sequence in `AssetServiceContract`), `ImportRows.ofProviders` (its rows), `ImportsSurfaceContract` and
+`RegisteredMediaContract` (one refusal each) still read it — the next media candidates. Time: 5.3 s mean (four
+suites) → about 8.3 s locally, mostly the two Postgres scratch databases.
+
 ## 3. Inventory
 
 `rewrite/m12/oracle-inventory.tsv` is regenerated with `python3 tools/refactor/OracleRetirement.py --write` in each

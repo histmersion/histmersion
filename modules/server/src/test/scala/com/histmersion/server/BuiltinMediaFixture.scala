@@ -126,8 +126,6 @@ object BuiltinMediaFixture:
       .map((key, value) => key -> value.asString.getOrElse(fail(key)))
   }.toMap
 
-  def sections: Vector[String] = resource("imports.txt").split("(?m)^## ").toVector.drop(1)
-
   def policy(provider: ImportProvider): Licence.AllowList =
     if Set(
         ImportProvider.Name("met"),

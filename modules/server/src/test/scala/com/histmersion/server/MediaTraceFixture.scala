@@ -26,7 +26,6 @@ import java.util.Random
 import java.util.concurrent.atomic.AtomicReference
 
 import scala.caps.SharedCapability
-import scala.io.Source
 
 final class MediaTraceFixture(world: MediaStoreContract.Fixture, thumbnails: NewFigure.Thumbnails^)
     extends SharedCapability:
@@ -101,14 +100,3 @@ final class MediaTraceFixture(world: MediaStoreContract.Fixture, thumbnails: New
     thumbnails
   )
   def take(): String = requests.getAndSet(Vector.empty).mkString
-
-object MediaTraceFixture:
-  def section(heading: String): String =
-    val source = Source.fromResource("oracle/media/imports.txt")
-    val body = try source.mkString
-    finally source.close()
-    body.split("(?m)^## ").find(_.startsWith(heading + "\n")).getOrElse(fail(s"missing original section $heading"))
-
-  def trace(heading: String): String =
-    val original = section(heading)
-    original.drop(original.indexOf('\n') + 1).take(original.indexOf("report: ") - original.indexOf('\n') - 1)

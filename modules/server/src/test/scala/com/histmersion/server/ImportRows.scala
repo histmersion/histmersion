@@ -14,40 +14,20 @@ import java.sql.DriverManager
 import scala.io.Source
 
 object ImportRows:
-  def own(settings: DatabaseSettings): Unit =
-    val providers =
-      query(settings, "SELECT DISTINCT provider COLLATE \"C\" FROM assets ORDER BY provider COLLATE \"C\"")
-    assert(providers.nonEmpty)
-    assert(providers.forall(Set("zq-own", "zq-search")))
-    check(settings, assets = providers.toSet, checks = providers.toSet)
-
-  def builtins(settings: DatabaseSettings): Unit =
-    check(
-      settings,
-      assets = Set(
-        "wikimedia-commons",
-        "met-museum",
-        "cleveland-museum",
-        "art-institute-chicago",
-        "library-of-congress",
-        "pleiades",
-        "open-context",
-        "smithsonian",
-        "europeana"
-      ),
-      checks = Set(
-        "wikimedia-commons",
-        "wikimedia-commons-depicts",
-        "met-museum",
-        "cleveland-museum",
-        "art-institute-chicago",
-        "library-of-congress",
-        "pleiades",
-        "open-context",
-        "smithsonian",
-        "europeana"
-      )
+  def intact(settings: DatabaseSettings): Unit =
+    assert(query(settings, "SELECT count(*)::text FROM assets") != Vector("0"))
+    assertEquals(
+      query(settings, "SELECT count(*)::text FROM assets WHERE encode(sha256(bytes),'hex') <> sha256"),
+      Vector("0")
     )
+    assertEquals(
+      query(
+        settings,
+        "SELECT count(*)::text FROM media_links l LEFT JOIN assets a ON a.uid = l.asset_uid WHERE a.uid IS NULL"
+      ),
+      Vector("0")
+    )
+    assertEquals(query(settings, "SELECT count(*)::text FROM asset_links"), Vector("0"))
 
   def ofProviders(settings: DatabaseSettings, oracle: ImportRows.Oracle, kept: Set[String]): Unit =
     compare(
@@ -60,10 +40,6 @@ object ImportRows:
         row => kept.exists(provider => field(row, "asset_uid").startsWith(s"asset:$provider:"))
       )
     )
-
-  private def check(settings: DatabaseSettings, assets: Set[String], checks: Set[String]): Unit =
-    compare(settings, ImportRows.Oracle.Imports, assets = assets, checks = checks, ImportRows.Kept.every)
-    assertEquals(query(settings, "SELECT count(*)::text FROM asset_links"), Vector("0"))
 
   private def compare(
       settings: DatabaseSettings,
