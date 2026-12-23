@@ -1361,6 +1361,31 @@ at its upper bound − 1, in id order.
 
 Time: 0.3 s mean → none (the load suite already restores both dumps).
 
+### 2.48 The source page's fragments — `PagesOracleSuite` (converted, now `SourcePageSuite`)
+
+What it did (library surface): rendered the source page's pieces (chips, statuses, confidences, identifiers, short
+citations, dangling links, findings, match navigation, toggles) and the whole page three ways (text shown, hidden,
+missing), and compared each with master's markup in `oracle/pages/pages.txt` after stripping the styling hooks
+master lacked.
+
+Now `SourcePageSuite` states the rules on the same inputs: chips appear once per trimmed value in first-seen order,
+carry the escaped stored value and a percent-encoded link, and show underscores as spaces; each status and confidence
+has one badge whose class, title and word agree, all distinct (each confidence its own icon); a DOI is a resolver link,
+else the citekey; the short citation is surname and year, else the title; dangling labels, claims, titles and venues
+are escaped; a finding leads with its claim, confidence before place and significance; match navigation is empty
+without a match and counts and links otherwise; the toggles link to the full text or back keeping the form-encoded
+search; the whole page orders heading, findings and text, resolves wikilinks to sources and marks unknown ones,
+rewrites figure paths to the source's assets, renders tables and escapes link URLs; a hidden text offers the full text,
+a missing one shows none. The search-highlighting case is unchanged.
+
+| # | mutation | caught by |
+|---|---|---|
+| 162 | chips no longer drop repeated values (`SourcePage.Chip`) | SourcePageSuite (chips) |
+| 163 | hiding the full text drops the search (`SourcePage.toggle`) | SourcePageSuite (toggles) |
+
+The library surface's copy of `pages.txt` is deleted; the server's copy stays for `ArticleRenderSuite` (the article
+page's fragments), the next candidate. Time: 0.2 s → 0.3 s.
+
 ## 3. Inventory
 
 `rewrite/m12/oracle-inventory.tsv` is regenerated with `python3 tools/refactor/OracleRetirement.py --write` in each
