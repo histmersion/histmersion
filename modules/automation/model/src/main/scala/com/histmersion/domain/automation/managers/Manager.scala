@@ -21,6 +21,8 @@ import java.time.format.DateTimeParseException
 import java.time.temporal.ChronoUnit
 import java.util.Locale
 
+import scala.annotation.tailrec
+
 final case class Manager(
     id: Manager.Id,
     kind: ManagerKindDefinition.Kind,
@@ -38,7 +40,20 @@ final case class Manager(
 
 object Manager:
   type Id = Id.T
-  object Id extends Newtype[String, Pure]
+  object Id extends Newtype[String, Pure]:
+    def collated: Ordering[Id] = Ordering.fromLessThan((left, right) =>
+      Id.precedes(
+        left = unwrap(left).codePoints().toArray.toVector,
+        right = unwrap(right).codePoints().toArray.toVector,
+        at = 0
+      )
+    )
+
+    @tailrec private def precedes(left: Vector[Int], right: Vector[Int], at: Int): Boolean =
+      if at >= right.length then false
+      else if at >= left.length then true
+      else if left(at) == right(at) then precedes(left = left, right = right, at = at + 1)
+      else left(at) < right(at)
 
   type PauseRuns = PauseRuns.T
   object PauseRuns extends Newtype[Boolean, Pure]

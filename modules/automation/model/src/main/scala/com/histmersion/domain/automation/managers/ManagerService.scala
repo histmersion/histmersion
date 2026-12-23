@@ -364,7 +364,7 @@ object ManagerService:
         .setTo(now)
 
     def listed: Either[Problems, Vector[Manager]] =
-      Right(state.get().managers.values.toVector.sortBy(_.id))
+      Right(state.get().managers.values.toVector.sortBy(_.id)(using Manager.Id.collated))
 
     def found(id: Manager.Id): Either[Problems, Manager] = present(id)
 
