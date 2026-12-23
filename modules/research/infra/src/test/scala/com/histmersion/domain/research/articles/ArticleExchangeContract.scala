@@ -144,6 +144,11 @@ abstract class ArticleExchangeContract extends FunSuite:
       val after = accepted(home.snapshot)
       assertEquals(after.articles.find(_.uid == walls.uid).map(_.slug), Some(Slug("ramparts")))
       assertEquals(after.versions.map(_.saved.version.slug), Vector(Slug("ramparts")))
-      assertEquals(after.aliases.map(_.alias), Vector(alias.alias))
+      assertEquals(after.aliases.map(_.alias).toSet, Set(alias.alias, walls.slug))
+      assertEquals(
+        after.aliases.find(_.alias == walls.slug).map(_.articleUid),
+        Some(walls.uid),
+        "the old slug resolves to the renamed article, so [[walls]] in a body keeps working"
+      )
       assertEquals(after, accepted(lib.snapshot))
     }

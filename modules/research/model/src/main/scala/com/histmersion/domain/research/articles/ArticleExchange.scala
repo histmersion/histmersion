@@ -152,7 +152,16 @@ object ArticleExchange:
           val moved = current
             .filter(_.slug != article.slug)
             .fold[Either[Problems, ResearchState]](Right(kept))(existing =>
-              Article.Rename.of(from = existing.slug, to = article.slug).map(kept.moved(_, existing))
+              Article.Rename
+                .of(from = existing.slug, to = article.slug)
+                .map(rename =>
+                  kept
+                    .moved(rename, existing)
+                    .modify(_.aliases)
+                    .using(_.updated(existing.slug, article.slug))
+                    .modify(_.aliasTimes)
+                    .using(_.updated(existing.slug, article.updated))
+                )
             )
           val carried = current.fold(article)(old =>
             article.modify(_.creator).setTo(old.creator).modify(_.created).setTo(old.created)
