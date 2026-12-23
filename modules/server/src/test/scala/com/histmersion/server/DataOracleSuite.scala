@@ -46,11 +46,10 @@ final class DataOracleSuite extends FunSuite:
       assert(owners(step.owner), step.id)
       assert(step.dependencies.nonEmpty, step.id)
       val executed = step.answer == "merge/plans.txt" ||
-        (step.answer == "library/exchange.txt" && step.owner == "S7") ||
         (step.answer == "data/merge.txt" && Set("# the session", "# the resolution file and how it reads back")(
           step.heading
         )) ||
-        (Set("library/exchange.txt", "research/exchange.txt", "media/exchange.txt")(step.answer) &&
+        (Set("research/exchange.txt", "media/exchange.txt")(step.answer) &&
           step.kind == "plan" && step.owner == "S6") ||
         step.answer == "registries/data.txt" || step.answer == "alias-tables.txt" ||
         (step.answer == "job-kinds.txt" && step.line != 111) ||
@@ -63,8 +62,8 @@ final class DataOracleSuite extends FunSuite:
       assert(step.artifacts.forall(_.matches("[0-9a-f]{64}")), step.id)
       if !executed then assert(DataOracle.replay(step)(fail("an unimplemented step executed")).isLeft, step.id)
     }
-    assertEquals(DataOracle.steps.count(_.status == "same"), 648)
-    assertEquals(DataOracle.steps.count(_.status == "retired"), 367)
+    assertEquals(DataOracle.steps.count(_.status == "same"), 644)
+    assertEquals(DataOracle.steps.count(_.status == "retired"), 371)
 
   test("catalogue's three and media's two plan rounds remain individually accountable"):
     def rounds(file: String): Vector[String] =
