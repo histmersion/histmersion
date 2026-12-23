@@ -27,6 +27,8 @@ trait RunService:
   ): Either[Problems, RunService.Record]
   def queued(limit: RunJobs.Limit): Either[Problems, Vector[RunService.Record]]
   def queued(pipelines: Set[RunJobs.Pipeline], limit: RunJobs.Limit): Either[Problems, Vector[RunService.Record]]
+  def due(pipelines: Set[RunJobs.Pipeline], at: RunJobs.Stamp): Either[Problems, RunService.Found]
+  def counted(states: Set[RunState]): Either[Problems, Map[RunState, RunJobs.Count]]
   def transition(lease: Lease, id: Id[RunJobs.Row], expected: RunState, to: RunState)(using
       Creator
   ): Either[Problems, RunService.Record]
@@ -37,11 +39,24 @@ trait RunService:
   def reconcile(lease: Lease, mark: RunService.Record -> RunJobs.Observed)(using
       Creator
   ): Either[Problems, Vector[RunService.Record]]
+  def reconciled(lease: Lease, mark: RunService.Record -> RunJobs.Observed)(using
+      Creator
+  ): Either[Problems, RunService.Found]
   def publishing[C^, A](lease: Lease, id: Id[RunJobs.Row])(work: (RunService.Record -> Either[Problems, A])^{C})(using
       Creator
   ): Either[Problems, A]
 
 object RunService:
+  final case class Found(records: Vector[Record], unreadable: Vector[Problems]) derives CanEqual
+
+  object Found:
+    private[agents] def of(found: RunJobs.Found): Found =
+      val read = found.rows.map(decoded)
+      Found(
+        records = read.collect { case Right(record) => record },
+        unreadable = found.unreadable ++ read.collect { case Left(problems) => problems }
+      )
+
   trait Documents:
     def canonical(document: RunJobs.Document): Either[Problems, RunJobs.Document]
 
@@ -199,6 +214,27 @@ object RunService:
         }
       }
 
+    def due(pipelines: Set[RunJobs.Pipeline], at: RunJobs.Stamp): Either[Problems, Found] =
+      jobs
+        .due(
+          RunJobs.Due(
+            waiting = RunJobs.Status.lift.carried(RunState.Waiting.wire),
+            paused = RunJobs.Status.lift.carried(RunState.Paused.wire),
+            at = at,
+            pipelines = pipelines
+          )
+        )
+        .map(Found.of)
+
+    def counted(states: Set[RunState]): Either[Problems, Map[RunState, RunJobs.Count]] =
+      jobs
+        .counted(states.map(state => RunJobs.Status.lift.carried(state.wire)))
+        .map(found =>
+          states.toVector
+            .map(state => state -> found.getOrElse(RunJobs.Status.lift.carried(state.wire), RunJobs.Count.none))
+            .toMap
+        )
+
     def transition(lease: Lease, id: Id[RunJobs.Row], expected: RunState, to: RunState)(using
         Creator
     ): Either[Problems, Record] = moved(lease, id, expected = expected, to = to, Change.unchanged)
@@ -256,10 +292,14 @@ object RunService:
     def reconcile(lease: Lease)(using Creator): Either[Problems, Vector[Record]] = reconcile(lease, _.row.observed)
 
     def reconcile(lease: Lease, mark: Record -> RunJobs.Observed)(using Creator): Either[Problems, Vector[Record]] =
+      reconciled(lease, mark).map(_.records)
+
+    def reconciled(lease: Lease, mark: Record -> RunJobs.Observed)(using Creator): Either[Problems, Found] =
       leases.fenced(lease) {
-        listed.flatMap { records =>
-          records.filter(_.state == RunState.Running).foldLeft[Either[Problems, Vector[Record]]](Right(Vector.empty)) {
-            (prior, record) =>
+        jobs.every(RunJobs.Status.lift.carried(RunState.Running.wire)).map(Found.of).flatMap { found =>
+          found.records
+            .filter(_.state == RunState.Running)
+            .foldLeft[Either[Problems, Vector[Record]]](Right(Vector.empty)) { (prior, record) =>
               for
                 kept <- prior
                 paused <- moved(
@@ -270,7 +310,8 @@ object RunService:
                   Change(specification = None, observed = Some(mark(record)))
                 )
               yield kept :+ paused
-          }
+            }
+            .map(paused => Found(paused, found.unreadable))
         }
       }
 
@@ -290,6 +331,8 @@ object RunService:
     def queued(limit: RunJobs.Limit): Either[Problems, Vector[Record]] = service.queued(limit)
     def queued(pipelines: Set[RunJobs.Pipeline], limit: RunJobs.Limit): Either[Problems, Vector[Record]] =
       service.queued(pipelines, limit)
+    def due(pipelines: Set[RunJobs.Pipeline], at: RunJobs.Stamp): Either[Problems, Found] = service.due(pipelines, at)
+    def counted(states: Set[RunState]): Either[Problems, Map[RunState, RunJobs.Count]] = service.counted(states)
     def transition(lease: Lease, id: Id[RunJobs.Row], expected: RunState, to: RunState)(using
         Creator
     ): Either[Problems, Record] = service.transition(lease, id, expected = expected, to = to)
@@ -299,6 +342,8 @@ object RunService:
     def reconcile(lease: Lease)(using Creator): Either[Problems, Vector[Record]] = service.reconcile(lease)
     def reconcile(lease: Lease, mark: Record -> RunJobs.Observed)(using Creator): Either[Problems, Vector[Record]] =
       service.reconcile(lease, mark)
+    def reconciled(lease: Lease, mark: Record -> RunJobs.Observed)(using Creator): Either[Problems, Found] =
+      service.reconciled(lease, mark)
     def publishing[C^, A](lease: Lease, id: Id[RunJobs.Row])(work: (Record -> Either[Problems, A])^{C})(using
         Creator
     ): Either[Problems, A] =

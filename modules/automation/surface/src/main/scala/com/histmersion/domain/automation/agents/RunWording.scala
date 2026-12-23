@@ -143,6 +143,8 @@ object RunWording:
     case RunJobs.Refused.Missing(id)    => entry(Problem.Case("Missing"), s"run ${id.shown} was not found")
     case RunJobs.Refused.Concurrent(id) =>
       entry(Problem.Case("Concurrent"), s"run ${id.shown} changed concurrently; read it again")
+    case RunJobs.Refused.Unreadable(id) =>
+      entry(Problem.Case("Unreadable"), s"run ${id.shown} has an unreadable stored row; it was left untouched")
 
   def state(problem: RunService.Refused): Problem = problem match
     case RunService.Refused.Illegal(id, from, to) =>
