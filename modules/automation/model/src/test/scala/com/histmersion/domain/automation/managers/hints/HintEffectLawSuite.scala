@@ -121,6 +121,36 @@ final class HintEffectLawSuite extends FunSuite:
       }
     })
 
+  test("law: a selected target's priority is the greatest of its own and its standing prioritise hints'"):
+    holds(Prop.forAll(Gen.chooseNum(-20, 20), Gen.chooseNum(-20, 20)) { (rawBase, rawHinted) =>
+      val base = Raw.priority(rawBase)
+      val hinted = Raw.priority(rawHinted)
+      val prioritise =
+        hint.modify(_.effect).setTo(Some(effect("prioritise", "t1").modify(_.priority).setTo(Some(hinted))))
+      val skip = hint.modify(_.effect).setTo(Some(effect("skip", "t1")))
+      val target = Manager.Item.Target("t1")
+      val other = Manager.Item.Target("t2")
+      HintEffect.boosted(base, target, None, Vector(prioritise, skip)) ==
+        Manager.Item.Priority.greater(one = base, other = hinted) &&
+        HintEffect.boosted(base, other, None, Vector(prioritise)) == base &&
+        HintEffect.boosted(base, target, None, Vector.empty) == base &&
+        HintEffect.boosted(base, target, None, Vector(skip, prioritise)) ==
+        HintEffect.boosted(base, target, None, Vector(prioritise, skip))
+    })
+
+  test("a standing prioritise hint without a priority boosts a target its facet matches to the hinted priority"):
+    val tagged =
+      hint.modify(_.effect).setTo(Some(effect("prioritise").modify(_.tag).setTo(Some(Manager.Hint.Effect.Tag("Myth")))))
+    val facet = HintEffect.Facet(Vector(Manager.Hint.Effect.Tag("myth")), Vector.empty, Vector.empty)
+    assertEquals(
+      HintEffect.boosted(Manager.Item.Priority(0), Manager.Item.Target("t1"), Some(facet), Vector(tagged)),
+      Manager.Item.Priority.hinted
+    )
+    assertEquals(
+      HintEffect.boosted(Manager.Item.Priority(0), Manager.Item.Target("t1"), None, Vector(tagged)),
+      Manager.Item.Priority(0)
+    )
+
   test("a tag matches the open items whose facets carry it, ignoring case"):
     val tagged = effect("skip").modify(_.tag).setTo(Some(Manager.Hint.Effect.Tag("Myth")))
     val first = item(Raw.id(1L), Raw.target("t1"), Manager.Item.Priority(0))

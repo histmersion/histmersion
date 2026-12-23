@@ -130,6 +130,21 @@ object HintEffect:
       effect.goal.exists(found.goals.contains)
     }
 
+  def boosted(
+      base: Manager.Item.Priority,
+      target: Manager.Item.Target,
+      facet: Option[Facet],
+      standing: Vector[Manager.Hint]
+  ): Manager.Item.Priority =
+    standing
+      .flatMap(_.effect)
+      .filter(effect =>
+        Manager.Hint.Effect.Verb.read(effect.action).contains(Manager.Hint.Effect.Verb.Prioritise) &&
+          matches(effect, target, facet)
+      )
+      .map(_.priority.getOrElse(Manager.Item.Priority.hinted))
+      .foldLeft(base)((priority, hinted) => Manager.Item.Priority.greater(one = priority, other = hinted))
+
   def steps(
       effect: Manager.Hint.Effect,
       hint: Manager.Hint,

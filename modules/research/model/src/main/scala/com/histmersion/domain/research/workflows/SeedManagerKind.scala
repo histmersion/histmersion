@@ -4,9 +4,9 @@ package domain.research.workflows
 import domain.automation.agents.{OutputComparison, RunOptions, StepJournal}
 import domain.automation.approvals.{ApprovalService, DecisionState}
 import domain.automation.goals.{GoalPlanning, GoalService, StoredGoal}
-import domain.automation.managers.{Cron, Manager}
+import domain.automation.managers.{Cron, Manager, Supervisor}
 import domain.automation.subjects.{Approval, Goal, Proposal}
-import domain.automation.workflows.ManagerKindDefinition
+import domain.automation.workflows.{ManagerKindDefinition, WorkflowDefinition}
 import domain.kernel.creator.Creator
 import domain.kernel.entity.Id
 import domain.kernel.problem.{Outcome, Problem, Problems}
@@ -155,7 +155,7 @@ final class SeedManagerKind(
               ManagerKindDefinition.Dispatch.Start(
                 CompileArticle.definition.id,
                 item.state,
-                options.written(SeedManagerKind.compiling(spec)),
+                started(manager, CompileArticle.definition, SeedManagerKind.compiling(spec)),
                 budget
               )
           }
@@ -167,7 +167,9 @@ final class SeedManagerKind(
             ManagerKindDefinition.Dispatch.Start(
               ProposeArticles.definition.id,
               item.state,
-              options.written(
+              started(
+                manager,
+                ProposeArticles.definition,
                 RunOptions.none
                   .modify(_.minSources)
                   .setTo(manager.config.minSources.map(RunOptions.Count.lift.carried(_)))
@@ -182,12 +184,17 @@ final class SeedManagerKind(
             ManagerKindDefinition.Dispatch.Start(
               GoalPlanning.definition.id,
               item.state,
-              options.written(
+              started(
+                manager,
+                GoalPlanning.definition,
                 if leaf then RunOptions.none.modify(_.subGoals).setTo(Some(RunOptions.Count(0))) else RunOptions.none
               ),
               budget
             )
       }
+
+  private def started(manager: Manager, definition: WorkflowDefinition, chosen: RunOptions): RunJobs.Document =
+    options.written(Supervisor.modelled(manager.config, definition.roles, chosen))
 
   def evaluate(
       manager: Manager,

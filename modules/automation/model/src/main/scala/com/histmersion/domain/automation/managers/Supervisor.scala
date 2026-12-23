@@ -42,6 +42,8 @@ final class Supervisor(
     def approval(id: Approval.Id): Either[Problems, ManagerKindDefinition.Decided] = approvals.decided(id)
     def items(manager: Manager.Id, statuses: Set[Manager.Item.Status]): Either[Problems, Vector[Manager.Item]] =
       managers.items(manager, statuses)
+    def standing(manager: Manager.Id): Either[Problems, Vector[Manager.Hint]] =
+      managers.hints(manager, Manager.Hint.Listed.Live)
     def now: Manager.Time = Supervisor.this.now
 
   def tick(lease: Lease)(using Creator): Either[Problems, Supervisor.Report] = tick(lease, Supervisor.Chores.none)
@@ -442,6 +444,9 @@ object Supervisor:
         yield RunOptions.Model(role, chain)
       )
       .distinctBy(_.role)
+
+  def modelled(config: Manager.Config, roles: Vector[AgentRole], chosen: RunOptions): RunOptions =
+    chosen.modify(_.modelFor).setTo(overrides(config, roles))
 
   trait Approvals:
     def decided(id: Approval.Id): Either[Problems, ManagerKindDefinition.Decided]

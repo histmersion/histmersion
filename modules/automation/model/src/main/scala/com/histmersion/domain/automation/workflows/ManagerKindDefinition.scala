@@ -126,4 +126,5 @@ object ManagerKindDefinition:
     def event(written: Manager.Event.Written): Either[Problems, Manager.Event]
     def approval(id: Approval.Id): Either[Problems, Decided]
     def items(manager: Manager.Id, statuses: Set[Manager.Item.Status]): Either[Problems, Vector[Manager.Item]]
+    def standing(manager: Manager.Id): Either[Problems, Vector[Manager.Hint]]
     def now: Manager.Time

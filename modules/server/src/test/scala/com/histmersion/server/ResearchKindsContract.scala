@@ -50,7 +50,8 @@ trait ResearchKindsContract extends FunSuite:
     staleScanMinutes = Count(60),
     inferFilter = Switch(literal = true),
     extendMinNew = Count(0),
-    extendCooldownDays = Count(14)
+    extendCooldownDays = Count(14),
+    roundsCap = Count(5)
   )
 
   final private class Desk(world: ResearchWorkflowContract.World):
