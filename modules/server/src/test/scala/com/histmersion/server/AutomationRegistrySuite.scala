@@ -2,6 +2,7 @@ package com.histmersion
 package server
 
 import domain.automation.agents.{AgentDefinition, AgentRole}
+import domain.automation.workflows.ObjectiveProgress
 
 import munit.FunSuite
 
@@ -15,12 +16,12 @@ final class AutomationRegistrySuite extends FunSuite:
       .map(definition => s"agent ${definition.name}\ttools=${definition.tools.mkString(",")}")
     assertEquals(generated, answer("automation/workflows.txt").filter(_.startsWith("agent ")))
 
-  test("engine.txt: the composition registers research's one objective"):
+  test("the composition registers each objective once, research's articles and the library's sources among them"):
     val registry = TestComposition(LibraryOracleServer.bundled, Vector.empty, TestComposition.owner).composition
-    assertEquals(
-      Vector(s"objectives\t${registry.agentRegistry.contributions.objectives.size}"),
-      answer("registries/engine.txt").filter(_.startsWith("objectives"))
-    )
+    val registered = registry.agentRegistry.contributions.objectives.map(_.objective)
+    assertEquals(registered.distinct, registered)
+    assert(registered.contains(ObjectiveProgress.Objective("articles")), registered)
+    assert(registered.contains(ObjectiveProgress.Objective("sources")), registered)
 
   test("engine.txt: the roster's roles are every role, in the engine's order"):
     val roles = AgentRole.values.toVector.map(_.name).mkString(",")
