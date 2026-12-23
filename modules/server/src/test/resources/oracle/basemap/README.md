@@ -17,9 +17,3 @@ directory retains its source input, request trace and recorded cache tree.
 The two earlier files are crafted endpoint answers, not recorded master answers. The separate
 infra `master-label-tile.pmtiles` fixture preserves a real master tile and records
 its provenance. Full master cache-tree equivalence remains required for S5b.
-
-`master-routes.txt` contains the four basemap lines copied unchanged from
-`modules/server/src/test/resources/oracle/registries/routes.txt` at master
-`097d9e7d49180b4add395f3e21a9276f6ea7ffd6`. `BasemapMasterRoutesSuite` compares their
-request descriptions verbatim; response shape comparison remains in OpenApiContractSuite.
-The other master registry/data/storage/job/licence basemap lines have not been replayed.

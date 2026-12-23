@@ -102,9 +102,10 @@ final class DataCaptureOracleSuite extends FunSuite:
 
 object DataCaptureOracleSuite:
   def retiredAnswers(answer: String): Boolean =
-    Set("events", "evidence", "gazetteer", "map", "passages", "places", "written").map(name => s"catalogue/$name.txt")(
-      answer
-    )
+    Set("events", "evidence", "gazetteer", "map", "passages", "periods", "places", "written")
+      .map(name => s"catalogue/$name.txt")(
+        answer
+      )
 
   def kept(answer: String): Boolean =
     Option(getClass.getClassLoader.getResource(s"oracle/$answer")).nonEmpty
