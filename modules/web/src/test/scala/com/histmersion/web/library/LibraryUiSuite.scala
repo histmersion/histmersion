@@ -311,6 +311,37 @@ final class LibraryUiSuite extends FunSuite:
         case _                          => fail("No new note input")
     }
 
+  test("deleting a note asks first, and keeping it sends nothing"):
+    val note = Note(
+      id = summon[DomValue[Note.Id]].read("00000000-0000-0000-0000-000000000005").toOption.get,
+      target = MyLibrary.source(key),
+      text = Note.Text("Kept note"),
+      title = Target.Title("The book"),
+      createdAt = Note.At.lift.rewrapped(source.updatedAt),
+      updatedAt = Note.At.lift.rewrapped(source.updatedAt)
+    )
+    val calls = Vector.newBuilder[Call]
+    val transport = Fetcher.scripted { call =>
+      calls += call
+      val answer =
+        if call.method == Command.Method.Delete then writeToString(note)
+        else if call.segments == Vector("api", "notes") then s"[${writeToString(note)}]"
+        else "[]"
+      Fetcher.Answer.Answered(200, answer)
+    }
+    val held = Entitlements.of(Vector(Permission.Name("personal.read"), Permission.Name("personal.write")))
+    def deletes: Int = calls.result().count(_.method == Command.Method.Delete)
+    mounted(personal(transport).item(MyLibrary.source(key), Target.Title("The book"), held)) { container =>
+      assert(container.textContent.contains("Kept note"), calls.result().map(_.path).mkString(" "))
+      button(container, "Delete note").click()
+      assert(container.textContent.contains("Delete this note? It cannot be brought back here."))
+      button(container, "Keep it").click()
+      assertEquals(deletes, 0)
+      button(container, "Delete note").click()
+      button(container, "Delete note").click()
+      assertEquals(deletes, 1)
+    }
+
   test("a note draft survives unmounting and can be discarded without a write"):
     val calls = Vector.newBuilder[Call]
     val transport = Fetcher.scripted { call =>

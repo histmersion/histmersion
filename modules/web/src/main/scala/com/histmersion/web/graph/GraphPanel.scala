@@ -254,7 +254,7 @@ object GraphPanel:
     case Edge.Kind.ReviewOf        => Token.EdgeReviewOf
     case Edge.Kind.Verifies        => Token.EdgeVerifies
 
-  private def statusLabel(status: Source.Status): String = status match
+  def statusLabel(status: Source.Status): String = status match
     case Source.Status.Unassessed   => "Unassessed"
     case Source.Status.Foundational => "Foundational"
     case Source.Status.Current      => "Current"

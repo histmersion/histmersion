@@ -11,7 +11,7 @@ import kernel.Newtype
 import kernel.boundary.dom.DomValue
 import web.explore.results.Sidebar
 import web.kernel.entitlement.{Allowed, Entitlements}
-import web.kernel.markup.{Classes, HtmlSink}
+import web.kernel.markup.{Classes, Confirmation, HtmlSink}
 import web.kernel.request.{Fetcher, Loaded, Request}
 import web.kernel.route.{Hashed, HashState}
 import web.windows.{UiState, WindowKey}
@@ -65,23 +65,29 @@ final class MyLibrary(hash: HashState[UiState], open: WindowKey => Unit, explore
           WindowKey.Tasks | WindowKey.Log | WindowKey.ApiKey | WindowKey.About | WindowKey.Runs | WindowKey.Models |
           WindowKey.Approvals | WindowKey.Goals | WindowKey.GoalPage(_) | WindowKey.Merge | WindowKey.Managers =>
         None
+    val opened: Var[Boolean] = Var(false)
     detailsTag(
       Classes.of(Class.ItemMenu),
       onClick.stopPropagation --> (_ => ()),
       inContext(element =>
         Seq(
+          onToggle --> (_ => opened.set(element.ref.hasAttribute("open"))),
           onKeyDown --> { event =>
             if event.key == "Escape" then
               event.preventDefault()
               event.stopPropagation()
               element.ref.removeAttribute("open")
           },
-          documentEvents(_.onPointerDown) --> { event =>
-            event.target match
-              case node: Node if !element.ref.contains(node) => element.ref.removeAttribute("open")
-              case _: Node                                   => ()
-              case _                                         => ()
-          }
+          child <-- opened.signal.map(open =>
+            if !open then emptyNode
+            else
+              span(documentEvents(_.onPointerDown) --> { event =>
+                event.target match
+                  case node: Node if !element.ref.contains(node) => element.ref.removeAttribute("open")
+                  case _: Node                                   => ()
+                  case _                                         => ()
+              })
+          )
         )
       ),
       summaryTag(
@@ -234,7 +240,6 @@ final class MyLibrary(hash: HashState[UiState], open: WindowKey => Unit, explore
           case Loaded.Idle | Loaded.Loading(_) | Loaded.Failed(_) | Loaded.Garbled | Loaded.Unreachable(_) => ()
         },
         changed.events --> (_ => refresh()),
-        onMountCallback(_ => refresh()),
         held.allowed[Permission.PersonalWrite].fold(emptyNode) { writable =>
           given Allowed[Permission.PersonalWrite] = writable
           val add = Request.of(PersonalOperations, PersonalOperations.AddBookmark, transport)
@@ -282,7 +287,8 @@ final class MyLibrary(hash: HashState[UiState], open: WindowKey => Unit, explore
           )
         },
         status(notes),
-        children <-- notes.state.map(_.shown.toVector.flatten.map(note => noteRow(note, held)))
+        children <-- notes.state.map(_.shown.toVector.flatten).split(_.id)((_, note, _) => noteRow(note, held)),
+        onMountCallback(_ => refresh())
       )
     }
 
@@ -437,7 +443,11 @@ final class MyLibrary(hash: HashState[UiState], open: WindowKey => Unit, explore
       div(
         mutation(remove),
         editor(note.target, note.title, Some(note), allowed),
-        button(Classes.of(Class.Btn), "Delete note", onClick --> (_ => remove.run(note.id)))
+        Confirmation(
+          action = "Delete note",
+          question = "Delete this note? It cannot be brought back here.",
+          act = () => remove.run(note.id)
+        ).element
       )
     }
   )

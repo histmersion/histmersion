@@ -10,6 +10,7 @@ import api.research.articles.{ArticleOperations, Listing}
 import api.settings.instance.UiConfig
 import web.explore.Filter
 import web.explore.results.Sidebar
+import web.graph.GraphPanel
 import web.kernel.entitlement.{Allowed, Entitlements}
 import web.kernel.markup.Classes
 import web.kernel.request.{Fetcher, Request}
@@ -49,7 +50,7 @@ final class LibraryLists(
           LibraryPage.written(hit.source.title),
           Sidebar.byline(hit.source),
           hit.source.year.fold("")(_.reckoned),
-          hit.source.status.toString,
+          GraphPanel.statusLabel(hit.source.status),
           LibraryLists.period(from = hit.source.periodStart, to = hit.source.periodEnd)
         )
     )
@@ -141,7 +142,7 @@ final class LibraryLists(
           thead(
             tr(Vector("Title", "Authors / kind", "Year", "Status", "Period", "Actions").map(heading => th(heading)))
           ),
-          tbody(children <-- listed.map(_.map { row =>
+          tbody(children <-- listed.split(row => (key(row), row)) { (_, row, _) =>
             val item = key(row)
             tr(
               Classes.of(Class.LibraryRow),
@@ -177,7 +178,7 @@ final class LibraryLists(
                 )
               )
             )
-          }))
+          })
         )
       )
     )
