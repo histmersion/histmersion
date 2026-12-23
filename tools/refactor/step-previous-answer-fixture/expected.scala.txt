@@ -1,0 +1,6 @@
+package fixture
+
+val positional = ModelStep.Limits(a, b, c, d, retry = ModelStep.Retry(ModelStep.Chars(60000), ModelStep.Points(20)))
+val named = ModelStep.Limits(maxIterations = a, maxTokens = b, retries = c, answerChars = d, retry = ModelStep.Retry(ModelStep.Chars(60000), ModelStep.Points(20)))
+val complete = ModelStep.Limits(a, b, c, d, retry = e)
+val unrelated = Other.Limits(a, b, c, d)
