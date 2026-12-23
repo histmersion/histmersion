@@ -10,7 +10,10 @@ import munit.FunSuite
 final class NativeCheckSuite extends FunSuite:
   test("server self-check validates its real bundled resources without opening a database"):
     val bundled = Serving.Bundled.read(getClass.getClassLoader)
-    assertEquals(Serving.selfCheck(bundled, UnpooledByteBufAllocator.DEFAULT), ServerExit.Stopped)
+    assertEquals(
+      Serving.selfCheck(bundled, UnpooledByteBufAllocator.DEFAULT, TestComposition.clock),
+      ServerExit.Stopped
+    )
     assertEquals(
       Serving.netty.eventLoopConfig.serverChannel.getName,
       "io.netty.channel.socket.nio.NioServerSocketChannel"
@@ -18,9 +21,9 @@ final class NativeCheckSuite extends FunSuite:
 
   test("pooled transport and a missing build id refuse the self-check"):
     val bundled = Serving.Bundled.read(getClass.getClassLoader)
-    assertEquals(Serving.selfCheck(bundled, PooledByteBufAllocator.DEFAULT), ServerExit.Failed)
+    assertEquals(Serving.selfCheck(bundled, PooledByteBufAllocator.DEFAULT, TestComposition.clock), ServerExit.Failed)
     assertEquals(
-      Serving.selfCheck(bundled.modify(_.built).setTo(None), UnpooledByteBufAllocator.DEFAULT),
+      Serving.selfCheck(bundled.modify(_.built).setTo(None), UnpooledByteBufAllocator.DEFAULT, TestComposition.clock),
       ServerExit.Failed
     )
 
@@ -38,7 +41,8 @@ final class NativeCheckSuite extends FunSuite:
         override def getResourceAsStream(name: String): java.io.InputStream | Null =
           if name == missing then null else super.getResourceAsStream(name)
       assertEquals(
-        Serving.selfCheck(bundled.modify(_.loader).setTo(loader), UnpooledByteBufAllocator.DEFAULT),
+        Serving
+          .selfCheck(bundled.modify(_.loader).setTo(loader), UnpooledByteBufAllocator.DEFAULT, TestComposition.clock),
         ServerExit.Failed
       )
     }
@@ -50,7 +54,8 @@ final class NativeCheckSuite extends FunSuite:
         if name == "web/main.js" then java.io.ByteArrayInputStream(Array.emptyByteArray)
         else super.getResourceAsStream(name)
     assertEquals(
-      Serving.selfCheck(bundled.modify(_.loader).setTo(loader), UnpooledByteBufAllocator.DEFAULT),
+      Serving
+        .selfCheck(bundled.modify(_.loader).setTo(loader), UnpooledByteBufAllocator.DEFAULT, TestComposition.clock),
       ServerExit.Failed
     )
 
