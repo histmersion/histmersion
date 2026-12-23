@@ -30,7 +30,7 @@ Mean and worst wall time per suite over the last 150 pre-push logs (`.claude/not
 | ResearchApplyReplaySuite | 7.3 | 49.8 | 1 | **retired** (§2.16) |
 | AiTrafficSuite | 6.6 | 23.6 | 4 | **converted** (§2.14) |
 | RestoreReplaySuite | 6.4 | 45.1 | 1 | **converted** to `RestoreRoundTripSuite` (§2.17) |
-| every other replay (38 suites) | < 6.2 each, 62.4 together | | | MediaLicenceReplaySuite (4.2 s) **retired** (§2.4); LibraryOracleReplaySuite, LibraryWrittenReplaySuite **retired** (§2.19, §2.20); LibraryFormatReplaySuite **converted** (§2.21); LibraryReferrersReplaySuite, LibraryLintReplaySuite **retired** (§2.22, §2.23); OcrReplaySuite **converted** (§2.24); IngestReplaySuite, IdentifierIngestReplaySuite **converted** (§2.25); AcquireOracleReplaySuite **retired** (§2.26); MediaApplyReplaySuite **converted** (§2.27); LibraryApplyReplaySuite, LibraryDomainPlanSuite **converted** (§2.29, §2.30); MergeResolutionReplaySuite **retired** (§2.31); AutomationOperationsReplaySuite, CollectionsReplaySuite, LibraryImportReplaySuite, DataTreeReplaySuite **converted** (§2.32–§2.35) |
+| every other replay (38 suites) | < 6.2 each, 62.4 together | | | MediaLicenceReplaySuite (4.2 s) **retired** (§2.4); LibraryOracleReplaySuite, LibraryWrittenReplaySuite **retired** (§2.19, §2.20); LibraryFormatReplaySuite **converted** (§2.21); LibraryReferrersReplaySuite, LibraryLintReplaySuite **retired** (§2.22, §2.23); OcrReplaySuite **converted** (§2.24); IngestReplaySuite, IdentifierIngestReplaySuite **converted** (§2.25); AcquireOracleReplaySuite **retired** (§2.26); MediaApplyReplaySuite **converted** (§2.27); LibraryApplyReplaySuite, LibraryDomainPlanSuite **converted** (§2.29, §2.30); MergeResolutionReplaySuite **retired** (§2.31); AutomationOperationsReplaySuite, CollectionsReplaySuite, LibraryImportReplaySuite, DataTreeReplaySuite **converted** (§2.32–§2.35); BackupOracleSuite, PeriodsOracleSuite, MediaLicencesOracleSuite, BasemapCreditsOracleSuite **converted**, BasemapMasterRoutesSuite **retired** (§2.36–§2.39) |
 
 All replays together: about 562 s of mean suite time per full run. Not replays, but as heavy: the Postgres contract
 suites `PostgresAssetServiceSuite` and `PostgresAsciiAssetServiceSuite` (about 125 s each, 89 cases, one scratch
@@ -1026,6 +1026,87 @@ Ledger: its 12 `data-tree.txt` steps are `retired` (ids in `.claude/notes/oracle
 `DataOracleSuite`. Time: replay mean 2.7 s (worst 16.2 s) → 4.1–10.9 s measured (the same production run; the comparison
 was not the cost).
 
+### 2.36 Backups and retention — `BackupOracleSuite` (converted, now `BackupRetentionSuite`)
+
+What it did: made three real backups (`keep = 2`) through `BackupControllers` with the jobs running, checked each dump
+(`PGDMP` header, digest, download bytes), and compared the three answers and the listing, normalised, with the backup
+section of master's `data/backup.txt` (whose ledger step was already `retired`).
+
+The checks stay; the comparison is now: every answer has exactly master's fields, no problems, the first two prune
+nothing and the third prunes the first; the file names are distinct `histmersion-….dump`; the listing holds the newest
+two, each entry with its size (equal to the stored file's and to the creating answer's), its time and its name.
+`data/backup.txt` stays for `DataOracleSuite`.
+
+| # | mutation | caught by |
+|---|---|---|
+| 109 | the pruning deletes the old dump but reports nothing removed (`StoredArchives.prune`) | BackupRetentionSuite |
+
+Time: replay mean 3.7 s (worst 27.3 s) → 3.2 s (the same three dumps).
+
+### 2.37 Periods over REST and MCP — `PeriodsOracleSuite` (converted, now `PeriodsRoutesSuite`)
+
+What it did: seeded PeriodO's bundled dataset and imported a crafted dump into Postgres, then compared nine REST reads
+and three MCP tool texts with `oracle/catalogue/periods.txt` (5,782 lines, most of it the full listing).
+
+`PeriodsRoutesSuite` keeps the seed and import and asserts: the listing has unique ids, every parent listed, every span
+in order, the imported periods present; `q` selects exactly the listed periods whose label contains the text
+(case-insensitive), `region` those of that region, `from`/`to` those overlapping, combinations their intersection,
+each in the listing's order; one period reads as its listing entry with its parent's entry and exactly its children;
+an unknown one is `period`/`Missing` 404; the `periods` tool heads with the same count and names the same ids, the
+`period` tool names the period, its span and its parent. The bundled seed's own case is unchanged. The service
+contract (`PeriodServiceContract`, both twins), `PeriodSearchSuite` and `PeriodoDatasetSuite` keep the rules below.
+
+| # | mutation | caught by |
+|---|---|---|
+| 110 | the label search is case-sensitive (`PostgresPeriodRepository`, `ILIKE` → `LIKE`) | PeriodsRoutesSuite |
+
+The answer file is deleted; `DataCaptureOracleSuite` lists `catalogue/periods.txt` among the retired answers.
+Time: replay mean 1.9 s (worst 17.0 s) → 1.2 s.
+
+### 2.38 Licences — `MediaLicencesOracleSuite` (converted, now `MediaLicencesSuite`)
+
+What it did: compared seven tables of master's `oracle/media/licences.txt` (classification of 29 statements and 13
+URLs, the machine/short and first-known reads, allowlists, each collection's allowlist under defaults and a configured
+file, stated and the host's own attributions) with next's answers.
+
+`MediaLicencesSuite` keeps the inputs and asserts laws instead of the table: the plugin host's reader answers every
+name, URL and list exactly as the domain classifies it (id, family, attribution), each input falls in its family,
+surrounding spaces never change a classification, public domain means CC0 or public domain; an allowlist admits
+exactly the reusable families it names whatever its spacing; a configured allowlist replaces only its own
+collection's and never admits reserved rights, the others keep their defaults; a stated attribution trims its parts,
+takes the licence from a known URL, keeps an unknown URL as the document, and refuses a blank credit. `LicenceSuite`
+(the normalisation of names and URLs), `LicenceConfigSuite` and `LicencePolicySuite` keep their named examples.
+
+| # | mutation | caught by |
+|---|---|---|
+| 111 | the host's read waives attribution for GFDL (`HostLicences.read`) | MediaLicencesSuite (host and domain disagree) |
+
+The answer file is deleted (the media provenance records still name it as history). Time: under 0.1 s either way.
+
+### 2.39 Dataset credits and basemap routes — `BasemapCreditsOracleSuite` (converted, now `BasemapCreditsSuite`), `BasemapMasterRoutesSuite` (retired)
+
+What they did: compared the 17 dataset credits with the section of master's `master-acquisition-licence.txt`, over the
+handler, REST, MCP and the CLI catalogue; compared the four basemap endpoints' request descriptions with master's
+registry lines.
+
+`BasemapCreditsSuite` asserts: credit names are unique, the main datasets (OpenStreetMap, Natural Earth, Pleiades,
+GeoNames, Wikidata, PeriodO) are credited, every credit has its use, licence, credit line and an `https` home page, a
+credit under a CC, ODbL or ODC licence links that licence, some are shown on the map; REST answers the handler's
+credits, MCP renders them, the CLI catalogue routes `data credits` to the endpoint. The routes are compared with
+master's contract by `OpenApiContractSuite` (paths, parameters, responses).
+
+| # | mutation | caught by |
+|---|---|---|
+| 113 | OpenStreetMap's credit loses its licence link (`reference.conf`) | BasemapCreditsSuite (both cases) |
+| 114 | the fetch endpoint's `maxZoom` query is renamed (`BasemapOperations`) | OpenApiContractSuite; BasemapMasterRoutesSuite |
+
+`master-acquisition-licence.txt` and `master-routes.txt` are deleted (`tools/refactor/CopyBasemapDataOracles.py`, which
+wrote the first, is history); the basemap README loses its paragraph on the second. Time: 0.9 s and under 0.1 s →
+2.4 s (the HTTP case starts a composition) and none.
+
+The remaining basemap oracles (`BasemapOracleSuite`, `BasemapJobKindsOracleSuite`, `BasemapStorageOracleSuite`) are
+next.
+
 ## 3. Inventory
 
 `rewrite/m12/oracle-inventory.tsv` is regenerated with `python3 tools/refactor/OracleRetirement.py --write` in each
@@ -1099,6 +1180,10 @@ contract tests; this table is the list M12 reads.
 | CollectionsReplaySuite | list collections; search, audit and list gaps of the Calibre library; sync and push; archive.org search, info and import (lending-only refused), over REST and MCP | CollectionsRoutesSuite (§2.33); LocalCollectionsSuite |
 | LibraryImportReplaySuite | import a new source note with findings and wikilinks; refuse one without frontmatter | NoteRoundTripSuite (§2.34) |
 | DataTreeReplaySuite | the files a served run keeps: settings and backup, log, originals, acquire spool | DataTreeSuite (§2.35); DataOwnershipSuite |
+| BackupOracleSuite | back up, keep the newest, list and download dumps | BackupRetentionSuite (§2.36); MaintenanceContractSuite |
+| PeriodsOracleSuite | seed and import periods; list, search and read them over REST and MCP | PeriodsRoutesSuite (§2.37); PeriodServiceContract; PeriodSearchSuite; PeriodoDatasetSuite |
+| MediaLicencesOracleSuite | classify licences, judge collections by allowlists, take stated attributions | MediaLicencesSuite (§2.38); LicenceSuite; LicenceConfigSuite; LicencePolicySuite |
+| BasemapCreditsOracleSuite, BasemapMasterRoutesSuite | credit every dataset on every surface; the basemap endpoints | BasemapCreditsSuite; OpenApiContractSuite (§2.39) |
 
 ## 6. CI wiring
 
