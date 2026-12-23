@@ -552,7 +552,9 @@ Plan §5 assigns every literal M9 hold found in M5/M7/M8 acceptance and migratio
 
 M7's separate Kindlings/provider-policy/grammar holds remain M7's; M5's old R3 capture gap was later closed.
 M8's global sessions/import/apply/ledger/jobs/final rows remain M8's. None becomes an accepted exemption.
-The automation data check, complete #67 capture and live measurements remain explicit evidence work.
+The automation data check and live measurements remain explicit evidence work. The #67 capture is not: under the
+owner's functional bar (#626) the agent-engine transcripts are not regenerated and stay a specification only
+(`milestone-status.md`, M9 S0).
 TACIT's local feasibility experiment is recorded in §15; native and production integration remain open.
 The seven owner answers are decided in plan §6; implementation is unproved.
 
