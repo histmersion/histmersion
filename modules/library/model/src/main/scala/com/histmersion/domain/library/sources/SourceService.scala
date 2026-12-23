@@ -64,8 +64,8 @@ trait SourceService:
   def patch(citekey: Citekey, patch: Patch, creator: Creator)(using Granted.LibraryWrite): Either[Problems, Source]
   def licensed(citekey: Citekey, licence: Source.Licence)(using Granted.LibraryWrite): Either[Problems, Source.Licensed]
   def edges(citekey: Citekey): Either[Problems, Edge.Wired]
-  def resolve(creator: Creator)(using Granted.LibraryWrite): Either[Problems, Edge.Count]
-  def reindexed(citekey: Citekey)(using Granted.LibraryWrite): Either[Problems, Body]
+  def resolve(creator: Creator)(using Granted.LibraryRepair): Either[Problems, Edge.Count]
+  def reindexed(citekey: Citekey)(using Granted.LibraryRepair): Either[Problems, Body]
   def rename(citekey: Citekey, to: Citekey, creator: Creator)(using Granted.LibraryWrite): Either[Problems, Rename.Done]
   def delete(citekey: Citekey, mode: Deletion.Mode, creator: Creator, expected: Option[Deletion.Expected] = None)(using
       Granted.LibraryWrite
@@ -345,7 +345,7 @@ object SourceService:
     def edges(citekey: Citekey): Either[Problems, Edge.Wired] =
       transactor.read(found(citekey).flatMap(source => repository.wired(source.citekey)))
 
-    def resolve(creator: Creator)(using Granted.LibraryWrite): Either[Problems, Edge.Count] =
+    def resolve(creator: Creator)(using Granted.LibraryRepair): Either[Problems, Edge.Count] =
       val at = Source.Time.of(currentSite.clock)
       transactor.write(
         for
@@ -357,7 +357,7 @@ object SourceService:
         yield Edge.Count.of(moved)
       )
 
-    def reindexed(citekey: Citekey)(using Granted.LibraryWrite): Either[Problems, Body] =
+    def reindexed(citekey: Citekey)(using Granted.LibraryRepair): Either[Problems, Body] =
       rebuilding(citekey)
 
     private def rebuilding(citekey: Citekey): Either[Problems, Body] =
@@ -821,7 +821,7 @@ object SourceService:
       found(library, citekey).map(source => wiredOf(library, source.citekey))
     }
 
-    def reindexed(citekey: Citekey)(using Granted.LibraryWrite): Either[Problems, Body] =
+    def reindexed(citekey: Citekey)(using Granted.LibraryRepair): Either[Problems, Body] =
       rebuilding(citekey)
 
     private def rebuilding(citekey: Citekey): Either[Problems, Body] =
@@ -834,7 +834,7 @@ object SourceService:
         }
       }
 
-    def resolve(creator: Creator)(using Granted.LibraryWrite): Either[Problems, Edge.Count] =
+    def resolve(creator: Creator)(using Granted.LibraryRepair): Either[Problems, Edge.Count] =
       state.joined {
         val library = state.get()
         val at = Source.Time.of(site.clock)

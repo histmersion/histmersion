@@ -32,7 +32,7 @@ trait ArticleService:
   def unread(read: Article.Read, page: Paging): Either[Problems, Paging.Paged[Article.Entry]]
   def versions(slug: Slug, most: Article.Version.Most): Either[Problems, Vector[Article.Version.Saved]]
   def version(slug: Slug, id: Article.Version.Id): Either[Problems, Option[Article.Version.Saved]]
-  def rewritten(rewrite: Article.Rewrite, creator: Creator)(using Granted.ResearchWrite): Either[Problems, Article]
+  def rewritten(rewrite: Article.Rewrite, creator: Creator)(using Granted.ResearchRepair): Either[Problems, Article]
   def written(write: Article.Written, creator: Creator)(using Granted.ResearchWrite): Either[Problems, Article]
   def patched(patched: Article.Patched, creator: Creator)(using Granted.ResearchWrite): Either[Problems, Article]
   def mentioning(slug: Slug): Either[Problems, Vector[Article]]
@@ -68,7 +68,7 @@ object ArticleService:
     def version(slug: Slug, id: Article.Version.Id): Either[Problems, Option[Article.Version.Saved]] =
       transactor.read(repository.version(slug, id))
     def rewritten(rewrite: Article.Rewrite, creator: Creator)(using
-        Granted.ResearchWrite
+        Granted.ResearchRepair
     ): Either[Problems, Article] =
       transactor.write(
         for
@@ -198,7 +198,7 @@ object ArticleService:
     def version(slug: Slug, id: Article.Version.Id): Either[Problems, Option[Article.Version.Saved]] =
       Right(state.get().version(slug, id))
     def rewritten(rewrite: Article.Rewrite, creator: Creator)(using
-        Granted.ResearchWrite
+        Granted.ResearchRepair
     ): Either[Problems, Article] =
       state.joined {
         @tailrec

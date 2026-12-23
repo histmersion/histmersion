@@ -50,10 +50,9 @@ final class ServerPolicySuite extends FunSuite:
     assertEquals(lent(SystemRole.LibraryHousework), Vector(Grant.ResearchRead, Grant.LibraryRead, Grant.LibraryWrite))
     assertEquals(lent(SystemRole.ResearchKinds), Vector(Grant.ResearchWrite, Grant.LibraryRead))
     assertEquals(lent(SystemRole.Autopilot), Vector(Grant.ResearchWrite))
-    assertEquals(
-      lent(SystemRole.Housekeeping),
-      Vector(Grant.InstanceRead, Grant.ResearchWrite, Grant.LibraryWrite, Grant.DataBackup, Grant.LintFix)
-    )
+    assertEquals(lent(SystemRole.Housekeeping), Vector(Grant.InstanceRead, Grant.DataBackup, Grant.LintFix))
+    assert(!lent(SystemRole.Housekeeping).contains(Grant.LibraryWrite))
+    assert(!lent(SystemRole.Housekeeping).contains(Grant.ResearchWrite))
     assert(!lent(SystemRole.Housekeeping).contains(Grant.SettingsWrite))
     assert(!lent(SystemRole.Housekeeping).contains(Grant.CatalogueWrite))
     assert(policy.permitted(Principal.Local).contains(Grant.DataBackup))

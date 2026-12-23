@@ -28,11 +28,7 @@ final class LibraryChecks(checks: CheckService, placements: PlacementChecks) ext
       placed <- placements.report(rules, limit)
     yield own ++ placed
 
-  def fix(rule: Rule.Name)(using
-      Granted.LibraryWrite,
-      Granted.ResearchWrite,
-      Granted.LintFix
-  ): Either[Problems, Fixed] =
+  def fix(rule: Rule.Name)(using Granted.LintFix): Either[Problems, Fixed] =
     if placements.served.contains(rule) then placements.fix(rule)
     else if rule == LibraryChecks.named(Check.Rule.UnresolvedShortCitekeys) then
       checks.resolve.map(resolved =>

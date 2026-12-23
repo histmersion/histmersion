@@ -58,12 +58,6 @@ final class CheckHandlers(controllers: LintControllers, subjects: Subjects, auth
       .flatten
 
   private def writing[A](principal: Principal)(
-      work: (Granted.LibraryWrite, Granted.ResearchWrite, Granted.LintFix) ?=> Either[Problems, A]
+      work: Granted.LintFix ?=> Either[Problems, A]
   ): Either[Problems, A] =
-    authorizer
-      .lend(Grant.LintFix, principal)(
-        authorizer.lend(Grant.LibraryWrite, principal)(authorizer.lend(Grant.ResearchWrite, principal)(work))
-      )
-      .flatten
-      .flatten
-      .flatten
+    authorizer.lend(Grant.LintFix, principal)(work).flatten

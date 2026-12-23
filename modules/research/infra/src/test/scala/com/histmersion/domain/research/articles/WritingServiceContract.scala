@@ -570,7 +570,7 @@ object WritingServiceContract:
     def version(slug: Slug, id: Article.Version.Id): Either[Problems, Option[Article.Version.Saved]] =
       articles.version(slug, id)
     def rewritten(rewrite: Article.Rewrite, creator: Creator)(using
-        Granted.ResearchWrite
+        Granted.ResearchRepair
     ): Either[Problems, Article] = articles.rewritten(rewrite, creator)
     def written(write: Article.Written, creator: Creator)(using Granted.ResearchWrite): Either[Problems, Article] =
       articles.written(write, creator)

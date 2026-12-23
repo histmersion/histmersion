@@ -22,12 +22,8 @@ final class LintServiceSuite extends FunSuite:
       Granted.MediaRead(Principal.Local)
     )
 
-  private def writing[A](work: (Granted.LibraryWrite, Granted.ResearchWrite, Granted.LintFix) ?=> A): A =
-    work(using
-      Granted.LibraryWrite(Principal.Local),
-      Granted.ResearchWrite(Principal.Local),
-      Granted.LintFix(Principal.Local)
-    )
+  private def writing[A](work: Granted.LintFix ?=> A): A =
+    work(using Granted.LintFix(Principal.Local))
 
   private def alpha: Contribution.Owner = Contribution.Owner("alpha")
   private def beta: Contribution.Owner = Contribution.Owner("beta")
@@ -90,11 +86,7 @@ final class LintServiceSuite extends FunSuite:
         )
       })
 
-    def fix(rule: Rule.Name)(using
-        Granted.LibraryWrite,
-        Granted.ResearchWrite,
-        Granted.LintFix
-    ): Either[Problems, Fixed] =
+    def fix(rule: Rule.Name)(using Granted.LintFix): Either[Problems, Fixed] =
       val _ = calls.updateAndGet(_ :+ s"fix $rule")
       if failing.contains(rule) then Left(NonEmptyVector.one(Broken))
       else

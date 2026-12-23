@@ -16,7 +16,7 @@ final class AuditControllers(audits: AuditService, wording: AuditControllers.Wor
   def reports(rules: Vector[Wire.Rule], limit: Wire.Limit): Either[Problems, Vector[Wire]] =
     audits.report(rules.map(domain)).map(_.map(audit => reported(audit, limit)))
 
-  def fix(rules: Vector[Wire.Rule])(using Granted.ResearchWrite): Either[Problems, Wire.Fixed] =
+  def fix(rules: Vector[Wire.Rule])(using Granted.ResearchRepair): Either[Problems, Wire.Fixed] =
     audits.fix(rules.map(domain)).map(done => Wire.Fixed(done.map(fixed => Wire.Applied.lift.carried(applied(fixed)))))
 
   private def reported(audit: Audit, limit: Wire.Limit): Wire =

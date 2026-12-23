@@ -15,7 +15,7 @@ import scala.annotation.tailrec
 
 trait AuditService:
   def report(rules: Vector[Audit.Rule]): Either[Problems, Vector[Audit]]
-  def fix(named: Vector[Audit.Rule])(using Granted.ResearchWrite): Either[Problems, Vector[Audit.Fixed]]
+  def fix(named: Vector[Audit.Rule])(using Granted.ResearchRepair): Either[Problems, Vector[Audit.Fixed]]
 
 object AuditService:
   final case class Site(
@@ -31,19 +31,19 @@ object AuditService:
 
   final private class Implementation(site: Site) extends AuditService:
     def report(rules: Vector[Audit.Rule]): Either[Problems, Vector[Audit]] = reported(site, rules)
-    def fix(named: Vector[Audit.Rule])(using Granted.ResearchWrite): Either[Problems, Vector[Audit.Fixed]] =
+    def fix(named: Vector[Audit.Rule])(using Granted.ResearchRepair): Either[Problems, Vector[Audit.Fixed]] =
       fixed(site, named)
 
   final class InMemory(site: Site) extends AuditService:
     def report(rules: Vector[Audit.Rule]): Either[Problems, Vector[Audit]] = reported(site, rules)
-    def fix(named: Vector[Audit.Rule])(using Granted.ResearchWrite): Either[Problems, Vector[Audit.Fixed]] =
+    def fix(named: Vector[Audit.Rule])(using Granted.ResearchRepair): Either[Problems, Vector[Audit.Fixed]] =
       fixed(site, named)
 
   private def reported(site: Site, rules: Vector[Audit.Rule]): Either[Problems, Vector[Audit]] =
     if rules.isEmpty then Right(Vector.empty) else corpus(site).map(read => rules.map(read.audited))
 
   private def fixed(site: Site, named: Vector[Audit.Rule])(using
-      Granted.ResearchWrite
+      Granted.ResearchRepair
   ): Either[Problems, Vector[Audit.Fixed]] =
     val chosen = Audit.Fix.chosen(named)
     @tailrec
@@ -61,7 +61,7 @@ object AuditService:
     if chosen.isEmpty then Right(Vector.empty) else corpus(site).flatMap(loop(_, chosen.toList, Vector.empty))
 
   private def repaired(site: Site, read: Audit.Corpus, repair: Audit.Repair)(using
-      Granted.ResearchWrite
+      Granted.ResearchRepair
   ): Either[Problems, Audit.Fixed] =
     repair match
       case Audit.Repair.CritiquePairing =>
@@ -79,7 +79,7 @@ object AuditService:
       planned: List[(Article, Pairing.Repair)],
       citations: Int,
       articles: Int
-  )(using Granted.ResearchWrite): Either[Problems, (Int, Int)] =
+  )(using Granted.ResearchRepair): Either[Problems, (Int, Int)] =
     planned match
       case Nil                       => Right((citations, articles))
       case (article, repair) :: rest =>
