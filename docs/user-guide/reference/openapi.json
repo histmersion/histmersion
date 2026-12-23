@@ -10671,6 +10671,12 @@
           "manager": {
             "type": "string"
           },
+          "marks": {
+            "items": {
+              "$ref": "#/components/schemas/ManagerItemMark"
+            },
+            "type": "array"
+          },
           "notBefore": {
             "format": "date-time",
             "type": "string"
@@ -10710,10 +10716,27 @@
           "attempts",
           "failures",
           "origin",
+          "marks",
           "createdAt",
           "updatedAt"
         ],
         "title": "ManagerItem",
+        "type": "object"
+      },
+      "ManagerItemMark": {
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "text"
+        ],
+        "title": "ManagerItemMark",
         "type": "object"
       },
       "ManagerItemPage": {
