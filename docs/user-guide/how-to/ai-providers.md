@@ -93,7 +93,15 @@ budgets, its tokens still count, and its plan floors govern it.
 | all runs, per UTC month | `agents.budgets.monthly-usd` = 150.0 | runs pause |
 | per manager, per day | its `daily-usd` (`agents.managers.daily-usd`, 0 = none) | no new run starts |
 
-The defaults are placeholders, not advice. A goal can carry its own cost cap too.
+The defaults are placeholders, not advice. A goal can carry its own cost cap too. A run a manager
+starts gets the same per-run budgets as one you start, unless the manager sets its own `budget-usd`.
+
+Spending never exceeds a budget. Before each model call the most it could cost (everything it
+sends, plus `agents.budgets.call-overhead-tokens`, plus its answer limit) is set aside against every
+budget it counts towards; a call that would not fit is not sent. Afterwards the call is charged what
+it used and the rest is released. A call that fails is charged what the provider reports it used;
+when the provider reports nothing, it is charged the whole amount set aside, because what it cost
+cannot be known. Calls in flight during a restore stay set aside and are charged when they end.
 
 ## 5. Allowances
 

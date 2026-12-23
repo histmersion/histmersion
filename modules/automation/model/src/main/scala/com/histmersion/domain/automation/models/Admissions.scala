@@ -152,10 +152,21 @@ object Admissions:
       case Phase.Recovering => Left(NonEmptyVector.one(Problem.NotRecovered))
 
     def invalidated: Ledger =
-      Ledger(Map.empty, Vector.empty, Map.empty, Map.empty, next, Set.empty, Phase.Recovering)
+      Ledger(Map.empty, Vector.empty, reserved, open, next, Set.empty, Phase.Recovering)
 
     def replaced(latest: Vector[Cap], previous: Vector[Entry]): Ledger =
-      Ledger(latest.map(cap => cap.key -> cap).toMap, previous, Map.empty, Map.empty, next, Set.empty, Phase.Ready)
+      val settledWhileRecovering = phase match
+        case Phase.Recovering => history
+        case Phase.Ready      => Vector.empty
+      Ledger(
+        latest.map(cap => cap.key -> cap).toMap,
+        previous ++ settledWhileRecovering,
+        reserved,
+        open,
+        next,
+        Set.empty,
+        Phase.Ready
+      )
 
     def tally(cap: Cap, now: Spend.At, holding: Map[Cap.Key, Units]): Tally =
       Tally(
@@ -272,7 +283,9 @@ object Admissions:
           sum.updated(held.cap, Units.counted(settled.reserved))
         }
         val entries = spent.collect { case (held, used) if Units.count(used) > 0 => Entry(held.cap, now, used) }
-        val kept = (history ++ entries).filter(entry => caps.get(entry.cap).exists(_.counts(entry, now)))
+        val kept = phase match
+          case Phase.Recovering => history ++ entries
+          case Phase.Ready => (history ++ entries).filter(entry => caps.get(entry.cap).exists(_.counts(entry, now)))
         val released = spent.iterator.map((held, used) => (Units.count(held.bound) - Units.count(used)).max(0)).sum
         val overran = spent.collect { case (held, used) if Units.count(used) > Units.count(held.bound) => held.cap }
         (

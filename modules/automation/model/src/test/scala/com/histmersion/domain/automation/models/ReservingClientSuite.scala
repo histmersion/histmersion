@@ -159,6 +159,52 @@ final class ReservingClientSuite extends FunSuite:
     assertEquals(settled(admissions, run), bound * 2)
     assertEquals(admissions.standing(now).map(standing => Admissions.Units.count(standing.reserved)).sum, BigInt(0))
 
+  test("M6: a failed call whose provider reports its usage settles that usage and releases the rest of the bound"):
+    val admissions = gate(100_000L)
+    val seen = AtomicReference(admissions)
+    val sent = request("hello", maxTokens = 100)
+    val failing = Scripted(
+      _ =>
+        Left(
+          NonEmptyVector
+            .one(ModelClients.Problem.Limited(ModelRef(ModelRef.Provider("p"), ModelRef.Model("m")), None))
+            .appended(ModelClient.Charged(usage(input = 12L, output = 3L, cacheRead = 0L)))
+        ),
+      seen
+    )
+    assert(ReservingClient(failing, admissions, counted, terms, clock).turn(sent).isLeft)
+    assertEquals(settled(admissions, run), BigInt(15))
+    assertEquals(admissions.standing(now).map(standing => Admissions.Units.count(standing.reserved)).sum, BigInt(0))
+
+  test("M5: replacing the ledger (a restore) keeps the calls in flight reserved and settles them afterwards"):
+    val admissions = gate(1_000L)
+    val caps = admissions.standing(now).map(_.cap)
+    val claim = Admissions.Claim(run, Admissions.Bound.Of(Admissions.Units.counted(BigInt(600))))
+    val inFlight = admissions.reserve(Vector(claim), now).fold(problems => fail(problems.toString), identity)
+    admissions.invalidate()
+    assert(admissions.reserve(Vector(claim), now).isLeft, "a recovering ledger admits nothing")
+    admissions.replace(caps, Vector.empty)
+    assertEquals(held(admissions.standing(now), run), BigInt(600))
+    assert(admissions.reserve(Vector(claim), now).isLeft, "the call in flight still counts against the cap")
+    val spent = Map(run -> Admissions.Units.counted(BigInt(42)))
+    assertEquals(
+      admissions.settle(inFlight, spent, now),
+      Admissions.Settled.Recorded(Admissions.Units.counted(BigInt(558)), Vector.empty)
+    )
+    assertEquals(settled(admissions, run), BigInt(42))
+    assertEquals(held(admissions.standing(now), run), BigInt(0))
+
+  test("M5: a call that settles while the ledger is recovering keeps its spend once the ledger is replaced"):
+    val admissions = gate(1_000L)
+    val caps = admissions.standing(now).map(_.cap)
+    val claim = Admissions.Claim(run, Admissions.Bound.Of(Admissions.Units.counted(BigInt(600))))
+    val inFlight = admissions.reserve(Vector(claim), now).fold(problems => fail(problems.toString), identity)
+    admissions.invalidate()
+    val _ = admissions.settle(inFlight, Map(run -> Admissions.Units.counted(BigInt(42))), now)
+    admissions.replace(caps, Vector.empty)
+    assertEquals(settled(admissions, run), BigInt(42))
+    assertEquals(held(admissions.standing(now), run), BigInt(0))
+
   test("the bound covers every byte sent, the overhead and the output limit, priced at the dearest input rate"):
     holds(Prop.forAll(Gen.asciiPrintableStr, Gen.choose(1, 4_096)) { (prompt, maxTokens) =>
       val sent = request(prompt, maxTokens)
