@@ -13,7 +13,8 @@ LAUNCHERS = ("histmersion", "histmersion-server", "histmersion-relink", "histmer
              "histmersion-signing", "histmersion-toolchain")
 INSTALLERS = ("install-linux.sh", "install-macos.sh", "uninstall-linux.sh", "uninstall-macos.sh",
               "install-common.sh", "uninstall-common.sh", "install-build.sh", "user-config.sh",
-              "launchagent-env.sh", "installer_state.py", "histmersion.conf.template", "kit-common.sh")
+              "launchagent-env.sh", "installer_state.py", "service_run.py", "histmersion.conf.template",
+              "kit-common.sh")
 
 
 def native_platform(path):
