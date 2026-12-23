@@ -1,29 +1,37 @@
 package com.histmersion
 package server
 
-import domain.automation.approvals.{ApprovalService, DecisionState}
+import domain.automation.agents.{Checkpoint, Lease, RunService}
+import domain.automation.approvals.{ApprovalRunFacts, ApprovalService, DecisionState}
 import domain.automation.autopilot.{
   ArticlePlanCheck,
   ArticlePublishCheck,
   AutoDecisions,
   AutopilotPolicy,
   CheckedDecisions,
+  GoalPlanCheck,
   Ruling
 }
-import domain.automation.subjects.{Approval, Subject}
+import domain.automation.focus.GoalFocus
+import domain.automation.subjects.{AgentRun, Approval, Subject}
 import domain.kernel.creator.Creator
+import domain.kernel.entity.Id
 import domain.kernel.grant.{Granted, Permission}
 import domain.kernel.principal.{Principal, SystemRole}
-import domain.kernel.problem.Problems
+import domain.kernel.problem.{Outcome, Problems}
 import kernel.Newtype
 import operations.grant.{Authorizer, Grant}
 import util.database.SharedTransactor
+import util.jobs.RunJobs
 import util.nonempty.NonEmptyVector
 
 import io.github.iltotore.iron.constraint.any.Pure
 import munit.FunSuite
 
 import java.time.Clock
+import java.util.UUID
+
+import scala.util.Try
 
 abstract class CheckedDecisionsContract extends FunSuite:
   import CheckedDecisionsContract.*
@@ -42,13 +50,21 @@ abstract class CheckedDecisionsContract extends FunSuite:
       rules: CheckedDecisions.Rules,
       drain: AutoDecisions.Drainage = AutoDecisions.Drainage.Working,
       permitted: Boolean = true,
-      owner: Owner = Owner.Applies
+      owner: Owner = Owner.Applies,
+      standings: Map[String, Int] = Map.empty
   ): Either[Problems, Vector[CheckedDecisions.Outcome]] =
     val authorizer = Authorizer(new Authorizer.Policy:
       def permits(principal: Principal): Set[Grant.Name] =
         if permitted && principal == Principal.System(SystemRole.Autopilot) then Set(Grant.ResearchWrite.name)
         else Set.empty)
-    val decisions = CheckedDecisions(world.transaction, world.approvals, Scripted, effects(world, owner), clock)
+    val decisions = CheckedDecisions(
+      world.transaction,
+      world.approvals,
+      Scripted(world),
+      Ranked(standings),
+      effects(world, owner),
+      clock
+    )
     authorizer
       .lend(Grant.ResearchWrite, Principal.System(SystemRole.Autopilot)) {
         decisions.sweep(rules, drain)(using summon[Granted.ResearchWrite], summon[Creator])
@@ -56,6 +72,77 @@ abstract class CheckedDecisionsContract extends FunSuite:
       .flatten
 
   private def state(world: World, id: Approval.Id): DecisionState = ok(world.approvals.found(id)).state
+
+  private def blocking(world: World, kind: Approval.Kind, subject: String, shape: Shape): ApprovalService.Record =
+    ok(
+      world.approvals.open(
+        ApprovalService.Proposed(
+          kind,
+          Text.subject(subject),
+          Some(started(world)),
+          Some(Checkpoint.Seq.first),
+          Text.payload(shape)
+        )
+      )
+    )
+
+  private def started(world: World): AgentRun.Id =
+    val lease = world.storage.leases.claim(Lease.Name.agents, LeaseServiceContract.A, LeaseServiceContract.Ttl) match
+      case Right(Lease.Standing.Taken(held))   => held
+      case Right(Lease.Standing.Renewed(held)) => held
+      case other                               => fail(other.toString)
+    val record = ok(
+      world.storage.runs.start(
+        lease,
+        RunService.Request(
+          RunJobs.Pipeline("compile-article"),
+          RunJobs.Target("veii"),
+          RunJobs.Document("{}"),
+          RunJobs.Dry.Yes
+        )
+      )
+    )
+    ApprovalRunFacts.id(record)
+
+  test("article-publish: a draft of a real run row is checked against that run and published once"):
+    withApprovals { world =>
+      val draft = blocking(world, CheckedDecisions.articlePublish, "veii", Shape.Free)
+      val outcomes = ok(sweep(world, rules(AutoDecisions.Mode.Automatic, perDay = 5)))
+      val settled = ok(world.approvals.found(draft.id))
+      assertEquals(settled.state, DecisionState.Approved)
+      assert(settled.note.exists(note => Text.raw(note).startsWith("autopilot: approved")), settled.note)
+      assertEquals(outcomes.map(decided), Vector(true))
+      assertEquals(ok(sweep(world, rules(AutoDecisions.Mode.Automatic, perDay = 5))), Vector.empty)
+    }
+
+  test("goal-plan: proposing nothing or sub-goals too deep is rejected, a plan within the depth approved"):
+    withApprovals { world =>
+      val empty = blocking(world, CheckedDecisions.goalPlan, "empty", Shape.Empty)
+      val deep = blocking(world, CheckedDecisions.goalPlan, "deep", Shape.Deep)
+      val good = blocking(world, CheckedDecisions.goalPlan, "good", Shape.Free)
+      val _ = ok(sweep(world, rules(AutoDecisions.Mode.Automatic, perDay = 5)))
+      assertEquals(
+        Vector(empty, deep, good).map(record => state(world, record.id)),
+        Vector(DecisionState.Rejected, DecisionState.Rejected, DecisionState.Approved)
+      )
+    }
+
+  test("the sweep takes approvals of pinned and prioritised goals first, then the oldest"):
+    withApprovals { world =>
+      val older = plan(world, "goal-a", Shape.Free)
+      val pinned = plan(world, "goal-b", Shape.Free)
+      val once = ok(
+        sweep(world, rules(AutoDecisions.Mode.Automatic, perDay = 5, most = 1), standings = Map("goal-b" -> 1000))
+      )
+      assertEquals(once.size, 1)
+      assertEquals((state(world, pinned.id), state(world, older.id)), (DecisionState.Approved, DecisionState.Open))
+      val ordered = CheckedDecisions.ordered(
+        Vector(older, pinned),
+        Map(pinned.id -> GoalFocus.Level.standing(GoalFocus.Level.none, GoalFocus.Pin.Pinned))
+      )
+      assertEquals(ordered.map(_.id), Vector(pinned.id, older.id))
+      assertEquals(CheckedDecisions.ordered(Vector(pinned, older), Map.empty).map(_.id), Vector(older.id, pinned.id))
+    }
 
   test("manual mode decides nothing and writes nothing"):
     withApprovals { world =>
@@ -158,14 +245,14 @@ abstract class CheckedDecisionsContract extends FunSuite:
     }
 
 object CheckedDecisionsContract:
-  final case class World(approvals: ApprovalService, transaction: SharedTransactor)
+  final case class World(approvals: ApprovalService, transaction: SharedTransactor, storage: RunStorage)
 
   def clock: Clock = TestComposition.clock
 
   def ownerKind: Approval.Kind = Approval.Kind("article-filter")
 
   enum Shape derives CanEqual:
-    case Free, Taken
+    case Free, Taken, Empty, Deep
 
   enum Owner derives CanEqual:
     case Applies, Refuses
@@ -177,7 +264,13 @@ object CheckedDecisionsContract:
       share = AutoDecisions.Share.lift.carried(Raw.number(0)),
       ceiling = Raw.decisions(perDay)
     )
-    CheckedDecisions.Rules(plan = decisions, publish = decisions, most = Raw.count(most))
+    CheckedDecisions.Rules(
+      plan = decisions,
+      publish = decisions,
+      goal = decisions,
+      deepest = Raw.count(2),
+      most = Raw.count(most)
+    )
 
   def proposed(kind: Approval.Kind, area: String, shape: Shape): ApprovalService.Proposed =
     ApprovalService.Proposed(kind, Text.subject(area), None, None, Text.payload(shape))
@@ -212,7 +305,52 @@ object CheckedDecisionsContract:
         )
     def failed(problems: Problems): ApprovalService.Result = ApprovalService.Result("owner refused")
 
-  object Scripted extends CheckedDecisions.Facts:
+  final class Ranked(standings: Map[String, Int]) extends CheckedDecisions.Goals:
+    def goalPlan(record: ApprovalService.Record): Either[Problems, Option[GoalPlanCheck]] =
+      Right(
+        Text
+          .shape(record.proposed.payload)
+          .map(shape =>
+            GoalPlanCheck(
+              subGoals = Raw.count(if shape == Shape.Empty then 0 else 1),
+              queries = Raw.count(if shape == Shape.Free then 1 else 0),
+              works = Raw.count(0),
+              depth = Raw.count(if shape == Shape.Deep then 2 else 0)
+            )
+          )
+      )
+    def standings(records: Vector[ApprovalService.Record]): Either[Problems, Map[Approval.Id, GoalFocus.Level]] =
+      Right(
+        records
+          .flatMap(record =>
+            standings.get(Text.raw(record.proposed.subject)).map(level => record.id -> Raw.level(level))
+          )
+          .toMap
+      )
+
+  final class Scripted(world: World) extends CheckedDecisions.Facts:
+    def publish(record: ApprovalService.Record): Either[Problems, Option[ArticlePublishCheck]] =
+      Text.row(record.proposed.run) match
+        case None     => Right(None)
+        case Some(id) =>
+          world.storage.runs.found(id) match
+            case Left(problems) if problems.toVector.exists(_.outcome == Outcome.NotFound) => Right(None)
+            case Left(problems)                                                            => Left(problems)
+            case Right(_)                                                                  =>
+              Right(
+                Some(
+                  ArticlePublishCheck(
+                    Ruling.Slug("veii"),
+                    ArticlePublishCheck.Change.Update,
+                    ArticlePublishCheck.Filter.Recorded,
+                    Some(Raw.count(5)),
+                    Vector.empty,
+                    cited = Raw.count(3),
+                    slug = ArticlePlanCheck.Availability.Taken,
+                    least = Raw.count(3)
+                  )
+                )
+              )
     def plan(record: ApprovalService.Record): Either[Problems, Option[ArticlePlanCheck]] =
       Right(
         Text
@@ -231,22 +369,28 @@ object CheckedDecisionsContract:
             )
           )
       )
-    def publish(record: ApprovalService.Record): Either[Problems, Option[ArticlePublishCheck]] = Right(None)
 
   object Raw extends Newtype[Int, Pure]:
     def number(value: Int): T = carry(value)
     def count(value: Int): AutopilotPolicy.Count = AutopilotPolicy.Count.lift.carried(carry(value))
     def decisions(value: Int): AutoDecisions.Count = AutoDecisions.Count.lift.carried(carry(value))
+    def level(value: Int): GoalFocus.Level = GoalFocus.Level.lift.carried(carry(value))
 
   object Text extends Newtype[String, Pure]:
     def subject(area: String): Subject = Subject.lift.carried(carry(area))
     def payload(shape: Shape): ApprovalService.Payload =
       ApprovalService.Payload.lift.carried(carry(shape match
         case Shape.Free  => """{"shape": "free"}"""
-        case Shape.Taken => """{"shape": "taken"}"""))
+        case Shape.Taken => """{"shape": "taken"}"""
+        case Shape.Empty => """{"shape": "empty"}"""
+        case Shape.Deep  => """{"shape": "deep"}"""))
     def shape(payload: ApprovalService.Payload): Option[Shape] =
       Some(unwrap(lift.carried(payload))).collect {
         case written if written.contains("\"taken\"") => Shape.Taken
         case written if written.contains("\"free\"")  => Shape.Free
+        case written if written.contains("\"empty\"") => Shape.Empty
+        case written if written.contains("\"deep\"")  => Shape.Deep
       }
+    def row(run: Option[AgentRun.Id]): Option[Id[RunJobs.Row]] =
+      run.flatMap(id => Try(UUID.fromString(unwrap(lift.carried(id)))).toOption).map(Id.of[RunJobs.Row])
     def raw[A](value: A)(using source: Newtype.Lift[A, String, Pure]): String = unwrap(lift.carried(value))

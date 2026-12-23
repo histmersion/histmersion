@@ -19,6 +19,9 @@ final class PostgresCheckedDecisionsSuite extends CheckedDecisionsContract:
           PostgresApprovalRepository(),
           CheckedDecisionsContract.clock
         )
-        use(CheckedDecisionsContract.World(approvals, database.transactor))
+        val clock = LeaseServiceContract.moving
+        val storage =
+          RunStorage.postgres(database.transactor, clock, RunServiceContract.ids(clock), RunServiceContract.documents)
+        use(CheckedDecisionsContract.World(approvals, database.transactor, storage))
       }
     }

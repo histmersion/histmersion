@@ -2,6 +2,7 @@ package com.histmersion
 package domain.automation.autopilot
 
 import domain.automation.approvals.{ApprovalService, DecisionState}
+import domain.automation.focus.GoalFocus
 import domain.automation.subjects.Approval
 import domain.kernel.creator.Creator
 import domain.kernel.grant.{Granted, Permission}
@@ -18,6 +19,7 @@ final class CheckedDecisions(
     transaction: SharedTransactor,
     approvals: ApprovalService,
     facts: CheckedDecisions.Facts,
+    goals: CheckedDecisions.Goals,
     effects: ApprovalService.Effects,
     clock: Clock
 ):
@@ -25,17 +27,20 @@ final class CheckedDecisions(
       Granted[Permission.ResearchWrite],
       Creator
   ): Either[Problems, Vector[CheckedDecisions.Outcome]] =
-    approvals.snapshot.map(records =>
-      records
-        .filter(record => record.state == DecisionState.Open && CheckedDecisions.checked(record.proposed.kind))
-        .sortBy(record => (record.created, record.id))
-        .take(AutopilotPolicy.Count.counted(rules.most))
-        .map(record =>
-          transaction
-            .atomically(decided(record.id, rules, drain))
-            .fold(problems => CheckedDecisions.Outcome.Failed(record.id, problems), identity)
-        )
-    )
+    for
+      records <- approvals.snapshot
+      open = records.filter(record =>
+        record.state == DecisionState.Open && CheckedDecisions.checked(record.proposed.kind)
+      )
+      standings <- goals.standings(open)
+    yield CheckedDecisions
+      .ordered(open, standings)
+      .take(AutopilotPolicy.Count.counted(rules.most))
+      .map(record =>
+        transaction
+          .atomically(decided(record.id, rules, drain))
+          .fold(problems => CheckedDecisions.Outcome.Failed(record.id, problems), identity)
+      )
 
   private def decided(id: Approval.Id, rules: CheckedDecisions.Rules, drain: AutoDecisions.Drainage)(using
       Granted[Permission.ResearchWrite],
@@ -89,6 +94,17 @@ final class CheckedDecisions(
               )
           )(Right(_))
         }
+    else if kind == CheckedDecisions.goalPlan then
+      val today = AutopilotPolicy.Count.size(decidedToday)
+      gated(rules.goal, drain, today = today, backlog = backlog).fold(
+        goals
+          .goalPlan(record)
+          .map(
+            _.fold(Ruling.Leave(Ruling.Held.Unreadable))(
+              _.verdict(deepest = rules.deepest, today = today, cap = capOf(rules.goal, backlog))
+            )
+          )
+      )(Right(_))
     else
       val today = AutopilotPolicy.Count.size(decidedToday)
       gated(rules.publish, drain, today = today, backlog = backlog).fold(
@@ -123,7 +139,23 @@ object CheckedDecisions:
     def plan(record: ApprovalService.Record): Either[Problems, Option[ArticlePlanCheck]]
     def publish(record: ApprovalService.Record): Either[Problems, Option[ArticlePublishCheck]]
 
-  final case class Rules(plan: AutoDecisions, publish: AutoDecisions, most: AutopilotPolicy.Count) derives CanEqual
+  trait Goals:
+    def goalPlan(record: ApprovalService.Record): Either[Problems, Option[GoalPlanCheck]]
+    def standings(records: Vector[ApprovalService.Record]): Either[Problems, Map[Approval.Id, GoalFocus.Level]]
+
+  object Goals:
+    def unranked: Goals = new Goals:
+      def goalPlan(record: ApprovalService.Record): Either[Problems, Option[GoalPlanCheck]] = Right(None)
+      def standings(records: Vector[ApprovalService.Record]): Either[Problems, Map[Approval.Id, GoalFocus.Level]] =
+        Right(Map.empty)
+
+  final case class Rules(
+      plan: AutoDecisions,
+      publish: AutoDecisions,
+      goal: AutoDecisions,
+      deepest: AutopilotPolicy.Count,
+      most: AutopilotPolicy.Count
+  ) derives CanEqual
 
   enum Outcome derives CanEqual:
     case Decided(record: ApprovalService.Record, verdict: Ruling)
@@ -133,8 +165,20 @@ object CheckedDecisions:
 
   def articlePlan: Approval.Kind = Approval.Kind("article-plan")
   def articlePublish: Approval.Kind = Approval.Kind("article-publish")
+  def goalPlan: Approval.Kind = Approval.Kind("goal-plan")
 
-  private[autopilot] def checked(kind: Approval.Kind): Boolean = kind == articlePlan || kind == articlePublish
+  def ordered(
+      open: Vector[ApprovalService.Record],
+      standings: Map[Approval.Id, GoalFocus.Level]
+  ): Vector[ApprovalService.Record] =
+    val first: Ordering[(GoalFocus.Level, ApprovalService.At, Approval.Id)] =
+      Ordering.Tuple3(using Ordering[GoalFocus.Level].reverse, Ordering[ApprovalService.At], Ordering[Approval.Id])
+    open.sortBy(record => (standings.getOrElse(record.id, GoalFocus.Level.none), record.created, record.id))(using
+      first
+    )
+
+  private[autopilot] def checked(kind: Approval.Kind): Boolean =
+    kind == articlePlan || kind == articlePublish || kind == goalPlan
 
   private[autopilot] def automatic(record: ApprovalService.Record): Boolean =
     (record.state == DecisionState.Approved || record.state == DecisionState.Failed) &&
