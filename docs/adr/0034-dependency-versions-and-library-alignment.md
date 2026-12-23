@@ -14,10 +14,10 @@ macro, and some libraries behave in ways the code has to meet once, in one place
 **Versions** (`project/Dependencies.scala`, `V`)
 - tapir 1.14.1 is built with Scala 3.9, so the build compiles with Scala 3.10. sttp client4 is the version tapir
   1.14.1 is built with; apispec is what tapir 1.14 and sttp-ai 0.12 bring; sttp-ai uses the same tapir and sttp.
-- netty: tapir-netty-server-sync brings netty-all 4.2.19. The build overrides it everywhere (`dependencyOverrides` of
-  `netty-all`, which pins every netty module it lists) to the newest 4.2 patch, 4.2.21.Final, for its security fixes
-  (4.2.20 fixed two out-of-bounds reads in netty-buffer, among others). The override goes once tapir brings that patch
-  itself.
+- netty: the server needs 4.2.21.Final or later for its security fixes (4.2.20 fixed two out-of-bounds reads in
+  netty-buffer, among others). tapir-netty-server-sync 1.14.2 brings netty-all 4.2.21.Final itself, so the build
+  pins no netty version and has no `dependencyOverrides`; `NettyVersionSuite` fails if a tapir change ever puts an
+  older netty module on the server's class path.
 - jsoniter-scala may be newer than the version Kindlings 0.4.0 is built on (2.42.3). Hearth is the version Kindlings
   is built on, and hearth-cross-quotes follows it.
 - Flyway must be 11.20 or later, the first that knows PostgreSQL 18.
@@ -50,11 +50,12 @@ macro, and some libraries behave in ways the code has to meet once, in one place
 ## Consequences
 
 - A version bump of tapir, Kindlings or sttp-ai checks the versions that follow it here.
-- The netty override is a temporary pin: it is dropped when tapir's own netty reaches 4.2.21 or later.
+- A tapir downgrade, or a library that brings an older netty, fails `NettyVersionSuite` rather than shipping
+  netty without the buffer fixes.
 
 ## Code
 
-`project/Dependencies.scala` (`V`), `build.sbt` (`dependencyOverrides` of `netty-all`),
+`project/Dependencies.scala` (`V`), `modules/server/src/test/.../server/NettyVersionSuite.scala`,
 `modules/server/.../util/mcp/ChimpJson.scala`, `modules/json/.../util/json/RawJson.scala`,
 `modules/api/.../api/VocabularyCodecs.scala`, `modules/api/.../api/library/Bucket.scala`,
 `modules/api/.../api/Html.scala`, `modules/db/src/test/.../db/LoggingSuite.scala`.
