@@ -3987,3 +3987,22 @@ cases, EngineSuite four, RunFeedbackSuite six and RunModelsSuite two, all uncach
 The three Scala files pass ImportConventions. The full format check and failure canary now pass, as does
 the strict documentation check.
 No frozen transcript or contract is re-recorded, and no full workflow replay or native build is claimed.
+
+### 16.46 Preserve omitted collections in enrichment answer schemas
+
+The captured answer schema retains its JSON Schema dialect and permits omitted collection properties.
+ToolInput.document renders the complete derived document; existing tool-fragment rendering is unchanged.
+EnrichmentAnswer represents the optional collections with Option, using Kindlings schema annotations to
+retain omittable, array-valued properties and their descriptions. The shared strict JSON configuration stays
+in use; no constructor defaults or local codec/config instances are added. Planner normalizes absence at
+the wire-to-model boundary with Chimney and retains every supplied proposal.
+
+This step groups ToolInput, ToolInputSuite, EnrichmentAnswer, EnrichmentAnswerSuite, enrich.Planner and
+PlannerAnswersSuite. The document case, four wire cases and two planner cases pass uncached with none ignored.
+They cover dialect/fragment equality, missing/null/empty/populated collections, strict unknown keys, array
+schema optionality, tag descriptions and domain normalization. The existing tool suite and all 26 architecture
+cases pass. All six Scala files pass ImportConventions; the full format check and failure canary pass. The
+selected original execution confirms the complete classifier answer schema now matches, then fails on the
+offered tools' ordering, missing dialect/titles and nullable search collections. That request fixture remains
+separate and under development; no full frozen-block credit,
+frozen reference replacement, enforcement change or native build is claimed.
