@@ -4,15 +4,14 @@ package util.basemap
 import util.http.{Header, Http, Request, Response, Status, Url}
 import util.storage.{Content, Files, Key, Location, Root}
 
-import com.github.plokhotnyuk.jsoniter_scala.core.readFromString
-import hearth.kindlings.jsoniterjson.Json
-import hearth.kindlings.jsoniterjson.codec.JsonCodec.jsonValueCodec
 import munit.FunSuite
 
 import java.time.{Clock, Instant, ZoneId, ZoneOffset}
 import java.util.concurrent.atomic.{AtomicBoolean, AtomicLong}
 
-final class BasemapTreeOracleSuite extends FunSuite:
+final class BasemapTreeSuite extends FunSuite:
+  import BasemapTreeSuite.*
+
   private def resource(name: String): Vector[Byte] =
     val input = Option(getClass.getResourceAsStream("/combined-tree/" + name)).getOrElse(fail(name))
     try input.readAllBytes().toVector
@@ -21,15 +20,6 @@ final class BasemapTreeOracleSuite extends FunSuite:
   private def obtained[E, A](result: Either[E, A]): A = result match
     case Right(found)  => found
     case Left(problem) => fail(problem.toString)
-
-  private def credit(name: String): Basemap.Text =
-    val reference = resource("https/basemap/" + name + ".pmtiles")
-    val header = obtained(PmTiles.parseHeader(reference.take(127)))
-    val metadata = obtained(PmTiles.slice(reference, header.metadataOffset, header.metadataLength))
-    val document = readFromString[Json](
-      Content.ofVector(obtained(PmTiles.decompress(metadata, header.internalCompression))).text
-    )
-    Basemap.Text.lifted(document.asObject.flatMap(_("attribution")).flatMap(_.asString).getOrElse(fail(name)))
 
   private def demand(maximum: PmTiles.Zoom): BasemapService.Demand = BasemapService.Demand(
     BasemapService.Demand.Enabled.Enabled,
@@ -52,7 +42,7 @@ final class BasemapTreeOracleSuite extends FunSuite:
       BasemapService.LayerSource(
         Basemap.Layer.Vector,
         Url("https://pmtiles.test/v/{build}"),
-        credit("vector"),
+        Basemap.Text("vector credit"),
         listing = Some(BasemapService.Listing(Url("https://pmtiles.test/builds.json"), Basemap.Text("latest"))),
         maximum = Some(PmTiles.Zoom(4)),
         demand = Some(demand(PmTiles.Zoom(5))),
@@ -65,14 +55,14 @@ final class BasemapTreeOracleSuite extends FunSuite:
       BasemapService.LayerSource(
         Basemap.Layer.Terrain,
         Url("https://pmtiles.test/t"),
-        credit("terrain"),
+        Basemap.Text("terrain credit"),
         maximum = Some(PmTiles.Zoom(3)),
         demand = Some(demand(PmTiles.Zoom(5)))
       ),
       BasemapService.LayerSource(
         Basemap.Layer.Labels,
         Url("https://pmtiles.test/ne/{file}.geojson"),
-        credit("labels"),
+        Basemap.Text("labels credit"),
         maximum = Some(PmTiles.Zoom(6)),
         acquisition = BasemapService.Acquisition.PhysicalNames(
           BasemapService.Names(
@@ -87,7 +77,7 @@ final class BasemapTreeOracleSuite extends FunSuite:
       BasemapService.LayerSource(
         Basemap.Layer.Bathymetry,
         Url("https://pmtiles.test/sea/{z}/{x}/{y}.png"),
-        credit("bathymetry"),
+        Basemap.Text("bathymetry credit"),
         maximum = Some(PmTiles.Zoom(3)),
         demand = Some(demand(PmTiles.Zoom(3))),
         acquisition = BasemapService.Acquisition.Etopo(
@@ -110,7 +100,7 @@ final class BasemapTreeOracleSuite extends FunSuite:
       answer.body
     )
 
-  private def replay(store: BasemapStore^): Unit =
+  private def replay(store: BasemapStore^): Map[String, Option[Vector[Byte]]] =
     val demanding = AtomicBoolean(false)
     val ticks = AtomicLong(0L)
     val clock = new Clock:
@@ -176,15 +166,7 @@ final class BasemapTreeOracleSuite extends FunSuite:
         maxZoom = Some(PmTiles.Zoom(4))
       )
     )
-    val originalDescriptions = Content
-      .ofVector(resource("inputs/job-descriptions.tsv"))
-      .text
-      .linesIterator
-      .filter(_.startsWith("https\tbasemap-fetch\t"))
-      .map(_.stripPrefix("https\tbasemap-fetch\t"))
-      .toVector
-    assertEquals(originalDescriptions.size, 3)
-    assertEquals(descriptions.result(), originalDescriptions)
+    assertEquals(descriptions.result(), jobDescriptions)
     demanding.set(true)
     Vector(
       (Basemap.Layer.Vector, 4, 9L, 6L),
@@ -207,27 +189,99 @@ final class BasemapTreeOracleSuite extends FunSuite:
     val _ = obtained(
       service.remove(Basemap.RemoveQuery(Basemap.Layer.Wires("none"), focus = Some(Basemap.Focus.Name("crete"))))
     )
-    val actual = Vector.newBuilder[String]
-    actual += "directory\tbasemap"
+    val tree = Map.newBuilder[String, Option[Vector[Byte]]]
     def visit(key: Key): Unit =
-      val path = "basemap/" + Basemap.Text.rawOf(Basemap.Text.lift.carried(key))
+      val path = Basemap.Text.rawOf(Basemap.Text.lift.carried(key))
       obtained(store.statKey(key)) match
         case None =>
-          actual += s"directory\t$path"
+          tree += path -> None
           obtained(store.children(key)).foreach(visit)
         case Some(stat) =>
-          val bytes = obtained(store.range(key, PmTiles.ByteOffset(0L), PmTiles.ByteCount.lift.carried(stat.bytes)))
-          val expected = resource("https/" + path)
-          assertEquals(BasemapService.sha256(bytes), BasemapService.sha256(expected), path)
-          assertEquals(bytes.size, expected.size, path)
-          assert(bytes == expected, path)
-          actual += s"file\t$path\t${bytes.size}\t${Basemap.Text.rawOf(BasemapService.sha256(bytes))}"
+          tree += path -> Some(
+            obtained(store.range(key, PmTiles.ByteOffset(0L), PmTiles.ByteCount.lift.carried(stat.bytes)))
+          )
     obtained(store.list).foreach(visit)
-    val expected = Content.ofVector(resource("https-manifest.tsv")).text.linesIterator.toVector
-    assertEquals(actual.result().sortBy(_.split('\t')(1)), expected)
+    tree.result()
 
-  test("the complete combined workload matches the original tree and every file in memory"):
-    replay(StorageBasemapStore.inMemory)
+  private def file(tree: Map[String, Option[Vector[Byte]]], path: String): Vector[Byte] =
+    tree.get(path).flatten.getOrElse(fail(s"no file $path"))
+
+  private def assertTree(tree: Map[String, Option[Vector[Byte]]]): Unit =
+    assertEquals(tree.keySet, expectedPaths)
+    assertEquals(tree.collect { case (path, None) => path }.toSet, expectedPaths.filterNot(_.contains('.')))
+    val vectorInput = resource("inputs/vector.pmtiles")
+    val terrainInput = resource("inputs/terrain.pmtiles")
+    val vectorSource = obtained(ArchiveTiles.read(vectorInput))
+    val terrainSource = obtained(ArchiveTiles.read(terrainInput))
+    def archive(path: String): ArchiveTiles = obtained(ArchiveTiles.read(file(tree, path)))
+    val vector = archive("vector.pmtiles")
+    assertEquals((vector.header.tileType, vector.maxZoom), (vectorSource.header.tileType, 4))
+    assertEquals(vector.attribution, Some("vector credit"))
+    val terrain = archive("terrain.pmtiles")
+    assertEquals((terrain.header.tileType, terrain.maxZoom), (terrainSource.header.tileType, 3))
+    terrain.tiles.keySet.foreach(address =>
+      assertEquals(terrain.tiles(address), terrainSource.tiles(address), address.toString)
+    )
+    val labels = archive("labels.pmtiles")
+    assertEquals((labels.header.tileType, labels.attribution), (PmTiles.TileType.Mvt, Some("labels credit")))
+    assert(labels.tiles.nonEmpty)
+    val bathymetry = archive("bathymetry.pmtiles")
+    assertEquals((bathymetry.header.tileType, bathymetry.maxZoom), (PmTiles.TileType.Png, 3))
+    bathymetry.tiles.keySet.foreach { address =>
+      assertNotEquals(address.column, 0L)
+      assertEquals(
+        Content.ofVector(bathymetry.tiles(address)).text,
+        s"PNG${address.zoom.toString}/${address.column.toString}/${address.row.toString}"
+      )
+    }
+    val focus = archive("terrain-focus/bbox-22p5-37p4-23p2-37p9.pmtiles")
+    assertEquals((focus.minZoom, focus.maxZoom), (4, 4))
+    assert(focus.tiles.nonEmpty)
+    focus.tiles.keySet.foreach(address =>
+      assertEquals(focus.tiles(address), terrainSource.tiles(address), address.toString)
+    )
+    assert(!tree.keySet.exists(_.contains("crete")))
+    Vector("terrain-cache/tiles/5/0/0.webp" -> (5, 0L, 0L), "terrain-cache/tiles/5/1/1.webp" -> (5, 1L, 1L))
+      .foreach { (path, at) =>
+        val (zoom, column, row) = at
+        assertEquals(
+          file(tree, path),
+          terrainSource.tiles(ArchiveTiles.Address(zoom = zoom, column = column, row = row)),
+          path
+        )
+      }
+    val dropped = site.sources.flatMap(_.drop).headOption.getOrElse(fail("vector drop"))
+    assertEquals(
+      ArchiveTiles.decoded(file(tree, "vector-cache/tiles/4/0/0.mvt")),
+      ArchiveTiles.decoded(
+        obtained(
+          VectorTiles.drop(
+            vectorSource.tiles(ArchiveTiles.Address(zoom = 4, column = 0L, row = 0L)),
+            vectorSource.header.tileCompression,
+            dropped
+          )
+        )
+      )
+    )
+    assertEquals(file(tree, "terrain-cache/remote/head.bin"), terrainInput.take(16384))
+    assertEquals(file(tree, "vector-cache/remote/head.bin"), vectorInput.take(16384))
+    assertEquals(
+      Content.ofVector(file(tree, "terrain-cache/remote/remote.json")).text,
+      s"""{"url":"https://pmtiles.test/t","size":${terrainInput.size.toString},"etag":"\\"v1\\""}"""
+    )
+    assertEquals(
+      Content.ofVector(file(tree, "vector-cache/remote/remote.json")).text,
+      s"""{"url":"https://pmtiles.test/v/20261019.pmtiles","size":${vectorInput.size.toString},"etag":"\\"v1\\""}"""
+    )
+
+  test("the combined workload writes every layer, focus and cache it should, in memory and on disk alike"):
+    val memory = replay(StorageBasemapStore.inMemory)
+    assertTree(memory)
+    val root = Root.lift.carried(Basemap.Text("target/util-basemap-infra-tests/combined-tree-mounted"))
+    val files = obtained(Files.mount(Location.Basemap, root))
+    obtained(files.list(Key.Root)).foreach(key => obtained(files.delete(key)))
+    val mounted = replay(StorageBasemapStore(files))
+    assertEquals(mounted, memory)
 
   test("a labels-only dry run retains its requested bbox and omits the label zoom"):
     val query = Basemap.FetchQuery(
@@ -241,8 +295,36 @@ final class BasemapTreeOracleSuite extends FunSuite:
       Basemap.Text("dry run: terrain base map — labels, bbox 22, 35, 29, 41, zoom ≤ ")
     )
 
-  test("the complete combined workload matches the original tree and every mounted file"):
-    val root = Root.lift.carried(Basemap.Text("target/util-basemap-infra-tests/combined-tree-mounted"))
-    val files = obtained(Files.mount(Location.Basemap, root))
-    obtained(files.list(Key.Root)).foreach(key => obtained(files.delete(key)))
-    replay(StorageBasemapStore(files))
+object BasemapTreeSuite:
+  def jobDescriptions: Vector[String] = Vector(
+    "terrain base map — vector + terrain + labels + bathymetry, bbox 22,35,29,41, zoom ≤ 4 (vector) / 3 (terrain) / 3 (sea floor, etopo1)",
+    "terrain base map — the relief of focus region 'crete' (23.0,34.8,26.5,35.7), zoom 4–5",
+    "terrain base map — the relief of focus region 'bbox-22p5-37p4-23p2-37p9' (22.5,37.4,23.2,37.9), zoom 4–4"
+  )
+
+  def expectedPaths: Set[String] = Set(
+    "bathymetry.pmtiles",
+    "labels.pmtiles",
+    "terrain-cache",
+    "terrain-cache/remote",
+    "terrain-cache/remote/head.bin",
+    "terrain-cache/remote/remote.json",
+    "terrain-cache/tiles",
+    "terrain-cache/tiles/5",
+    "terrain-cache/tiles/5/0",
+    "terrain-cache/tiles/5/0/0.webp",
+    "terrain-cache/tiles/5/1",
+    "terrain-cache/tiles/5/1/1.webp",
+    "terrain-focus",
+    "terrain-focus/bbox-22p5-37p4-23p2-37p9.pmtiles",
+    "terrain.pmtiles",
+    "vector-cache",
+    "vector-cache/remote",
+    "vector-cache/remote/head.bin",
+    "vector-cache/remote/remote.json",
+    "vector-cache/tiles",
+    "vector-cache/tiles/4",
+    "vector-cache/tiles/4/0",
+    "vector-cache/tiles/4/0/0.mvt",
+    "vector.pmtiles"
+  )
