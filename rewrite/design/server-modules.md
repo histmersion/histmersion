@@ -1,8 +1,8 @@
 # Splitting the server into parts by domain
 
-Status: plan (2026-12-23), for the lane that does it once the M9 stack has landed. It supersedes
-`rewrite/design/server-test-split.md` on the branch `plan-server-test-split`, which split only the server's tests into
-eight test-only projects in one package.
+Status: plan (2026-12-23), revised the same day with the owner's answers to its three questions (§9), for the lane
+that does it once the M9 stack has landed. It supersedes `rewrite/design/server-test-split.md` on the branch
+`plan-server-test-split`, which split only the server's tests into eight test-only projects in one package.
 
 The owner decided on 2026-12-23: "as far as I can, server can be split by the domains/subdomains/supplementary domains,
 we'd set up a direction between them, tests would follow splitting domains into modules. However many modules we'll
@@ -12,37 +12,46 @@ Mac, and CI drops to 4 GB once the split is done.
 
 Every count, size and file list was taken from `m9-stack` at `86f680f2b2` (the integrated M9 stack, 225 commits above
 `origin/next` at `dc2065c47b`). `origin/next` alone has 84 main and 287 test sources in the server; M9 adds 30 and 108.
-A source added after `86f680f2b2` is placed by the rules of §2.1 when the moves run (§7, C2 and C3–C10).
+A source added after `86f680f2b2` is placed by the rules of §2.1 when the moves run (§7, C2–C10).
 
 ## 0. Decisions in brief
 
 - **Ten parts replace the one `server` project.** Nine new parts and the composition root, in one fixed direction:
-  `server-util` → `server-automation-runs` → `server-automation-agents` → `server-catalogue` → `server-media` →
-  `server-library` → `server-research` → `server-personal` → `server-data` → `server`. Each part sees the parts to its
+  `server-util` → `server-personal` → `server-automation-runs` → `server-automation-agents` → `server-catalogue` →
+  `server-media` → `server-library` → `server-research` → `server-data` → `server`. Each part sees the parts to its
   left and never one to its right. Automation is the one domain split by subdomain (runs and approvals below; agents,
   managers, scheduler, autopilot, goals and AI above), because its tests alone are 663 KiB.
+- **Personal sits low, directly above util,** because the domain `personal` depends only on supporting areas. It owns
+  the bookmark-target port (`PersonalOwners.Targets`); each domain's part supplies its own targets, and the root
+  composition assembles the resolution from them (§3.1 #8, §5.2), as the library's `SourceReferrer` is implemented
+  by the domains above it.
 - **Main and tests both follow.** Each part has its main sources (the server's wiring of that domain) and its tests.
   The root `server` keeps `@main def histmersionServer`, the native image, the boot (`Serving`), the full composition
   and the tests that need every domain at once: the whole OpenAPI and MCP contracts, the workflow replays that boot the
   whole server, the whole-registry listings.
 - **The biggest compile unit becomes the root's tests at about 650 KiB, against 805 KiB for `catalogue-model` main,**
   the largest unit outside the server, which compiles under the cap today. Today's `server/Test` is 3 179 KiB. The
-  biggest domain unit is `server-library`'s tests at 526 KiB. §4.2 has every part; §8 has how the claim is proven.
+  biggest domain unit is `server-library`'s tests at 533 KiB. §4.2 has every part; §8 has how the claim is proven.
 - **Composition is split first; that is the real work.** `Composition` (134 KiB, about 170 constructor fields and 230
   members), `ServerAnswers` (74 KiB) and `TestComposition` (63 KiB) join every domain. 84 domain test files
   (879 KiB) build a `TestComposition` only to reach their own domain's controllers. They can move down only once
   each part owns a composition of its own domain. Moving files alone, as the superseded plan did, leaves those 97 in
   the root (§3.3, §5).
-- **Thirteen references point against the direction.** The seven in main code are broken by the repository's
+- **Fourteen references point against the direction.** The eight in main code are broken by the repository's
   existing pattern: the lower part owns a port or a value, and a higher part or the root supplies it. The six in the
   tests are broken by dividing two shared fixtures, carving two HTTP tests out of one contract and placing three
   groups of suites where they can see what they use (§3).
+- **Every new part passes separation checking on its own, from its first source.** No server part joins the
+  deferral map. The existing `"server"` entry covers only what remains in the root project and shrinks as each part
+  moves out; E2 removes it, or narrows its reason to what the root still holds (§6.4). Each C-PR carries its part's
+  fixes, estimated in §8.5 at five main files and about 30 test files outside the root.
 - **The package stays `com.histmersion.server`.** Moves are pure renames, `private[server]` keeps working, and the
   native-image metadata (keyed by class names) stays valid. All ten parts share the rules plugin's root, as an area's
   model, infra and surface parts share theirs.
 - **Twelve pull requests, enforcement first and last** (§7): E1 declares the parts and edges, C1 breaks the upward
-  references in place, C2 moves the main sources, C3–C10 give each part its composition and move its tests
-  (bottom-up), and E2 removes the server's spare edges and lowers `.jvmopts` to `-Xmx4g`.
+  references in place, C2–C10 move one part each, bottom-up (its main sources, its composition, its tests and its
+  separation fixes), and E2 removes the server's spare edges, settles the root's deferral and lowers `.jvmopts` to
+  `-Xmx4g`.
 
 ## 1. What was measured
 
@@ -80,14 +89,15 @@ does. That is the safe direction for a layering, and the compile of each part (�
    were mapped to their operations' domains. A test that serves the whole composition (`.serving(`,
    `LibraryOracleServer.served`) or reads a whole-registry member (`listing`, `requirements`, `jobKinds`,
    `lentTools`) belongs to the root.
-4. **Placement.** A file starts at the highest part its own areas need: util < automation (runs or agents by name) <
-   catalogue < media < library < research < personal < data. It is then lifted to the highest part of any server file
+4. **Placement.** A file starts at the highest part its own areas need: util < personal < automation (runs or agents
+   by name) < catalogue < media < library < research < data. It is then lifted to the highest part of any server file
    it names, until nothing moves. The four whole-server files (`Composition`, `Serving`, `ServerAnswers`,
    `TestComposition`) and `LibraryOracleServer` are split (§5), so a reference to them lifts nothing. The cycles of §3
    are the references that would otherwise have lifted a file to a part its domain does not belong in.
 
-The scripts were throwaway and are not committed. The lists in Appendix A are their result, and C2's move tool reads
-those lists (§7).
+The scripts were throwaway and are not committed. The lists in Appendix A are their result, and the C-PRs' move tool
+reads those lists (§7). The revision of 2026-12-23 re-placed the six tests the first version had put in
+`server-personal` by the same steps, with personal moved below automation in step 4's order.
 
 ### 1.3 The reference unit for 4 GB
 
@@ -117,39 +127,41 @@ The order of the domain table (`modules.md` §3) is kept, with two server-only a
 | part | holds | rule |
 |---|---|---|
 | `server-util` | the HTTP plumbing, authentication and sessions, the page shell (`WebPage` and the web assets), the log, settings and reload, the plugin boot, the identity, jobs, log and database data protocols, About; the shared test fixtures and oracle readers | names only supporting areas |
+| `server-personal` | bookmarks, notes, reading marks; the bookmark-target port `PersonalOwners.Targets` and the resolution `PersonalOwners` builds from the targets it is given | personal; directly above util, because personal depends only on supporting areas (`modules.md` §3) |
 | `server-automation-runs` | runs, steps, leases, approvals, the run supervisor, storage, budgets and errors | automation, and the file is `Run*`, `Lease*`, `Step*`, `DurableWorker*`, `Approval*`, `AutoApproval*`, `Automation{Ledger,Capture,Transcript}*`, `QuotaPublication*` or `DrainSettling*` (with its `InMemory`/`Postgres` prefix) |
 | `server-automation-agents` | managers, scheduler, autopilot, goals, focus, queues, subjects, hint book, model choice and spending, AI providers and runtimes, the agent trees | any other automation file |
 | `server-catalogue` | places, periods, events, evidence, gazetteers, event catalogues, map tiles' events | catalogue |
 | `server-media` | the media collections, imports, pictures, licences | media |
 | `server-library` | sources, acquisition, ingest, collections, seed, covers and figures of sources, the library pages | library |
 | `server-research` | articles and their pages, the research workflows, the agent registry, run targets | research |
-| `server-personal` | bookmarks, notes, reading marks, and their owners resolved in every domain (`PersonalOwners`) | personal; it sits above research because an owner of a personal record is any domain's referable |
 | `server-data` | backup, bundles, merges, maintenance, mirror, lint and the registry of every data contribution (`data/Contributions`) | joins every domain's data contribution |
 | `server` | the boot, the full composition, the whole registry, the native image; the suites that need every domain | the rest |
 
 A test follows its contract: the `InMemory…Suite` and `Postgres…Suite` twins go where their contract goes, except
-where §3.2 (item 11) says otherwise.
+where §3.2 (item 12) says otherwise.
 
 ### 2.2 The measured edges between groups
 
 Counted after the cycle breaks of §3: how many files of the row's part name a file of the column's part. Every edge
 points left. The direction holds over all 509 files, with no exception.
 
-| from \ to (main, test) | util | runs | agents | catalogue | media | library | research | personal | data |
+| from \ to (main, test) | util | personal | runs | agents | catalogue | media | library | research | data |
 |---|---|---|---|---|---|---|---|---|---|
+| personal | | | | | | | | | |
 | runs | 10 t | | | | | | | | |
-| agents | 3 m + 3 t | 8 m + 11 t | | | | | | | |
+| agents | 3 m + 3 t | | 8 m + 11 t | | | | | | |
 | catalogue | 8 m + 7 t | | | | | | | | |
-| media | 7 m | | | | | | | | |
-| library | 7 m + 9 t | 1 m + 4 t | 4 t | 1 m | 1 m + 11 t | | | | |
-| research | 3 m + 18 t | 15 m + 27 t | | | | 1 m + 3 t | | | |
-| personal | 1 t | | 1 t | | 1 m | 2 t | 5 m | | |
-| data | 14 m + 36 t | 2 m + 3 t | 1 m | | | 9 t | 2 t | | |
-| server | 44 m + 20 t | 19 m + 13 t | 8 m | 14 m | 1 m + 4 t | 35 m + 5 t | 24 m + 6 t | 3 m | 21 m + 1 t |
+| media | 7 m + 1 t | | | | | | | | |
+| library | 7 m + 9 t | | 1 m + 4 t | 4 t | 1 m | 1 m + 11 t | | | |
+| research | 3 m + 18 t | 2 m | 15 m + 27 t | 1 t | | | 1 m + 4 t | | |
+| data | 14 m + 36 t | | 2 m + 3 t | 1 m | | | 9 t | 2 t | |
+| server | 44 m + 20 t | 3 m | 19 m + 13 t | 8 m | 14 m | 1 m + 4 t | 35 m + 5 t | 24 m + 6 t | 21 m + 1 t |
 
 ("m" counts references into the column part's main sources, "t" into its tests.) The measured graph is sparser than
-the declared chain. Research reaches no catalogue, media or agents server code, and catalogue reaches no automation
-server code. The declared edges still follow the chain (§4.1), so that a later reference in the domain direction never
+the declared chain. Personal names no server file once §3.1 #8 lands, research reaches no catalogue or media server
+code, and catalogue reaches no automation server code. The two references into personal from research are
+`ReferrerSuite` and `views/ArticlePersonalSuite`, which build a `PersonalOwners` from research's and the lower parts'
+targets. The declared edges still follow the chain (§4.1), so that a later reference in the domain direction never
 needs an enforcement change.
 
 ## 3. Cycles found and how each is broken
@@ -158,7 +170,7 @@ The table lists every reference that points against the direction, before the br
 `modules.md` §3 prescribes: the lower part owns an interface and a higher part implements it. Either the code moves to
 the side that already knows both, or a value is passed in rather than reached for.
 
-### 3.1 Main code (seven)
+### 3.1 Main code (eight)
 
 | # | file (part) | references | break |
 |---|---|---|---|
@@ -169,21 +181,35 @@ the side that already knows both, or a value is passed in rather than reached fo
 | 5 | `ServerPages` (library), `views/ArticleRoutes` (research) | the `ServerAnswers` type | they take `operations`' `Answers`, the trait `ServerAnswers` extends; they call only `answers.error(problems)` |
 | 6 | `RunErrors` (runs) | `domain.library.workflows.EnrichmentCheck` (its `QuoteNotInWindow` refusal, `RunErrors.scala:126–134`) | the library's refusal wording becomes a contribution: `RunErrors` takes a `RunErrors.Wording` (a partial function from a refusal to stored text) that `server-library` supplies and the root composes; the run tests use the empty one |
 | 7 | `EventComponents` (catalogue) | `domain.library.search.PostgresEventSourceFilter`, `config.library.LibraryConfig` (paging) | `EventComponents` takes catalogue's own port `EventSourceFilter` (already the catalogue's interface that the library implements) and the paging record as parameters; `server-library` builds `PostgresEventSourceFilter` and the paging |
+| 8 | `PersonalOwners` (personal) | `views/PictureReferable` (media), `views/ArticleReferable` and `views/ArticleReadable` (research), and through its three `of` overloads the services of agents (`GoalService`), catalogue (`EventService`, `Event.Referable.Reading`), media (`IdentityService`), library (`SourceService`) and research (`ArticleService`) | personal owns the bookmark-target port (§5.2): `PersonalOwners.Targets(owners: Vector[Referable.Owner], referables: Vector[Referable], readables: Vector[Readable])`, over `util.identity` types only, and one `PersonalOwners.of(targets: Vector[Targets], records: RecordService)` replaces the three overloads. Each domain part supplies its own targets: agents `GoalReferable`, catalogue `Event.Referable`, media `PictureReferable`, library `Source.Referable` and `Source.Readable`, research `ArticleReferable` and `ArticleReadable`. The root assembles them (`Serving.scala:826`, `Composition`), and so do the four tests that build owners (`TestComposition.scala:550`, `MediaOracleServer.scala:88`, `ReferrerSuite.scala:225`, `views/ArticlePersonalSuite.scala:172`) |
 
 `MapTilesComponents` (library) names `EventComponents`. Once #7 lands it names a lower part, which is allowed.
+
+The domain half of #8's port exists already and does not move. `util.identity.Referable`, `Referable.Owner` and
+`Readable` are a supporting area's interfaces, which every domain sees, and the domains implement them in their own
+model parts (`Source.Referable`, `Event.Referable`, `GoalReferable`). It cannot move into `domain.personal`: no domain
+may see personal (`modules.md` §3), and media's asset links use `Referable` too. What #8 adds is the server half, the
+`Targets` record a part hands upward. A domain part's main code names only that record, never `domain.personal`
+(`ServerPartsSuite` (g), §6.6).
 
 ### 3.2 Tests (six)
 
 | # | file(s) | why it points up | break |
 |---|---|---|---|
-| 8 | `TestComposition` (root) | 209 tests name it: 103 build the whole composition, 106 read only its companion's constants (`clock` 109×, `owner` 102×, `origin` 32×, `reader` 23×, `offline` 21×, `researcher`, `passages`, …) | the companion's constants move to a fixture type in `server-util`'s tests; each part's tests get a test composition of their own part (§5.4); the full `TestComposition` stays in the root for the suites of §2.1's last row |
-| 9 | `LibraryOracleServer` (root) | 113 uses of `.bundled`, 13 of `.stored`, 10 of `.settings`, 1 of `.checks`, 3 of `.Places` and 9 of `.served` (the whole server over HTTP) | `bundled` (the bundled configuration text) goes to `server-util`'s tests with #8's constants; `stored`, `settings`, `checks` and `Places` go to `server-library`'s tests; `served` stays in the root |
-| 10 | `AssetServiceContract` (library, 147 KiB) | two of its tests (lines 584–766, 9.3 KB: "HTTP note import publishes…" and "HTTP seed imports only inside the corpus folder…") serve the whole composition | the two tests move into a new root suite; the contract and its twins stay in `server-library` |
-| 11 | the `Postgres` twins of media's store contracts (`PostgresMediaStoreSuite`, `PostgresBuiltinImportSuite`, `PostgresImportsSurfaceSuite`, `PostgresOwnImportSuite`, `PostgresPluginMediaImportSuite`, `PostgresRegisteredMediaSuite`) | `PostgresMediaStoreSuite` builds media's `MediaSources` port from library-infra (`PostgresSourceFacts`, `PostgresSourceRepository`) | the port is media's and the library implements it, so the `Postgres` twins run in `server-library`, which sees both; the contracts and their `InMemory` twins stay in `server-media` |
-| 12 | `CurrencyWorkflowContract` (library), `DataMergeLawSuite`, `DataTreeSuite`, `ImportCompositionSuite` (util/data) | they use `AcquisitionWorkflowReplay` and `DataWorkHarness`, which boot the whole server (`.serving(`) | they stay in the root with their harnesses. Contingency: if the root's tests outgrow the ceiling, a library-level boot (`server-library` building only the library's slice of `Serving`) moves the replay cluster down, about 171 KiB (§8.1) |
-| 13 | `MediaJobsContract` (`production.composition.jobKinds`, one assertion), `MediaReadRoutesSuite` and `AssetLinkRoutesSuite` (`/api/bookmarks`) | one whole-registry member, a personal route | accepted as placed (root and `server-personal`). Optional: carve the bookmark and job-kind assertions, which moves `MediaJobsContract` and its twins (23 KiB) to `server-media`, and `MediaReadRoutesSuite`, `MediaWriteRoutesSuite`, `IiifHttpSuite` and `AssetLinkRoutesSuite` (45 KiB) back to `server-media` |
+| 9 | `TestComposition` (root) | 209 tests name it: 103 build the whole composition, 106 read only its companion's constants (`clock` 109×, `owner` 102×, `origin` 32×, `reader` 23×, `offline` 21×, `researcher`, `passages`, …) | the companion's constants move to a fixture type in `server-util`'s tests; each part's tests get a test composition of their own part (§5); the full `TestComposition` stays in the root for the suites of §2.1's last row |
+| 10 | `LibraryOracleServer` (root) | 113 uses of `.bundled`, 13 of `.stored`, 10 of `.settings`, 1 of `.checks`, 3 of `.Places` and 9 of `.served` (the whole server over HTTP) | `bundled` (the bundled configuration text) goes to `server-util`'s tests with #9's constants; `stored`, `settings`, `checks` and `Places` go to `server-library`'s tests; `served` stays in the root |
+| 11 | `AssetServiceContract` (library, 147 KiB) | two of its tests (lines 584–766, 9.3 KB: "HTTP note import publishes…" and "HTTP seed imports only inside the corpus folder…") serve the whole composition | the two tests move into a new root suite; the contract and its twins stay in `server-library` |
+| 12 | the `Postgres` twins of media's store contracts (`PostgresMediaStoreSuite`, `PostgresBuiltinImportSuite`, `PostgresImportsSurfaceSuite`, `PostgresOwnImportSuite`, `PostgresPluginMediaImportSuite`, `PostgresRegisteredMediaSuite`) | `PostgresMediaStoreSuite` builds media's `MediaSources` port from library-infra (`PostgresSourceFacts`, `PostgresSourceRepository`) | the port is media's and the library implements it, so the `Postgres` twins run in `server-library`, which sees both; the contracts and their `InMemory` twins stay in `server-media` |
+| 13 | `CurrencyWorkflowContract` (library), `DataMergeLawSuite`, `DataTreeSuite`, `ImportCompositionSuite` (util/data) | they use `AcquisitionWorkflowReplay` and `DataWorkHarness`, which boot the whole server (`.serving(`) | they stay in the root with their harnesses. Contingency: if the root's tests outgrow the ceiling, a library-level boot (`server-library` building only the library's slice of `Serving`) moves the replay cluster down, about 171 KiB (§8.1) |
+| 14 | `MediaJobsContract` (`production.composition.jobKinds`, one assertion) | one whole-registry member | accepted as placed (root). Optional: carve the job-kind assertion, which moves `MediaJobsContract` and its twins (23 KiB) to `server-media` |
 
-Appendix B lists the 71 test files that move above their own areas' part, and what moved each one.
+The bookmark routes no longer lift anything. With personal below every domain part, a part's test composition
+serves `/api/bookmarks` over its own and the lower parts' targets (§5.2), so `MediaReadRoutesSuite`,
+`MediaWriteRoutesSuite` and `IiifHttpSuite` sit in `server-media`, `AssetLinkRoutesSuite` in `server-library` (it
+reads `AssetServiceContract`'s source and figure fixtures), and `ReferrerSuite` and `views/ArticlePersonalSuite` in
+`server-research`.
+
+Appendix B lists the 70 test files that move above their own areas' part, and what moved each one.
 
 ### 3.3 The whole-server files
 
@@ -197,9 +223,9 @@ the root, and its tests grow to 1.5 MiB.
 ### 4.1 The DAG
 
 ```
-server-util ─► server-automation-runs ─► server-automation-agents ─► server-catalogue ─► server-media
-                                                                                             │
-   server ◄─ server-data ◄─ server-personal ◄─ server-research ◄─ server-library ◄──────────┘
+server-util ─► server-personal ─► server-automation-runs ─► server-automation-agents ─► server-catalogue
+                                                                                               │
+   server ◄─ server-data ◄─ server-research ◄─ server-library ◄─ server-media ◄────────────────┘
 ```
 
 Each arrow means "the part to the right depends on the part to the left (compile and test support)". The chain is
@@ -208,35 +234,41 @@ linear, which is what "a direction between them" asks for. Within it, each part'
 | part | server parts it depends on | area parts it depends on (surface, infra, config) |
 |---|---|---|
 | `server-util` | — | every `util.*` area, `operations` |
-| `server-automation-runs` | `server-util` | + automation |
+| `server-personal` | `server-util` | + personal |
+| `server-automation-runs` | `server-personal` | + automation |
 | `server-automation-agents` | `server-automation-runs` | + automation |
 | `server-catalogue` | `server-automation-agents` | + catalogue |
 | `server-media` | `server-catalogue` | + media |
 | `server-library` | `server-media` | + library |
 | `server-research` | `server-library` | + research |
-| `server-personal` | `server-research` | + personal |
-| `server-data` | `server-personal` | — |
+| `server-data` | `server-research` | — |
 | `server` | `server-data` | everything, as today (`partsOf(Surface/Infra/Config)`, `operations`) |
 
 Every part depends on the area parts its domain sees (`Architecture.domainAreas` order). An area part never depends on
 a server part. `server` keeps its current edges and gains `server-data`. That edge is direct, and the others come
 transitively, so `LoadCheck`'s expected set lists only the declared edge.
 
+Through `server-personal`, every higher part also has personal's area parts on its class path. That is the price of
+a linear chain in which personal owns a port the domain parts implement. The domain table's rule that no domain sees
+personal still holds for the server's main code: only `server-personal`, `server-data` (which registers
+`PersonalProtocol`) and `server` may name `domain.personal`, `api.personal` or `config.personal` in main sources, and
+`ServerPartsSuite` (g) checks it (§6.6). Tests are exempt, because a test of the bookmark resolution exercises both
+sides.
+
 ### 4.2 The parts, their sizes and their test class paths
 
-Moved as they are (C2 and C3–C10 without the hub division). The estimate after §5's division is the last two
-columns.
+Moved as they are (C2–C10 without the hub division). The estimate after §5's division is the last two columns.
 
 | part | directory | main files / bytes | test files / bytes | largest test source | main after §5 (est.) | tests after §5 (est.) |
 |---|---|---|---|---|---:|---:|
 | `server-util` | `modules/server/util` | 27 / 66 412 | 52 / 275 320 | `ListenerSuite` 26 942 | ≈ 110 KiB | ≈ 300 KiB |
+| `server-personal` | `modules/server/personal` | 1 / 2 162 | 0 / 0 | — | ≈ 10 KiB | ≈ 5 KiB |
 | `server-automation-runs` | `modules/server/automation-runs` | 12 / 31 522 | 39 / 268 701 | `RunSurfaceContract` 24 914 | ≈ 60 KiB | ≈ 270 KiB |
 | `server-automation-agents` | `modules/server/automation-agents` | 7 / 19 347 | 68 / 410 397 | `AiTrafficSuite` 46 121 | ≈ 45 KiB | ≈ 410 KiB |
 | `server-catalogue` | `modules/server/catalogue` | 7 / 34 249 | 16 / 107 495 | `EventReadSuite` 22 648 | ≈ 50 KiB | ≈ 115 KiB |
-| `server-media` | `modules/server/media` | 2 / 14 788 | 29 / 145 994 | `OwnImportContract` 16 857 | ≈ 26 KiB | ≈ 145 KiB |
-| `server-library` | `modules/server/library` | 22 / 56 026 | 67 / 538 177 | `AssetServiceContract` 150 785 | ≈ 87 KiB | ≈ 530 KiB |
-| `server-research` | `modules/server/research` | 24 / 56 824 | 37 / 323 079 | `ReviewWorkflowContract` 37 278 | ≈ 75 KiB | ≈ 320 KiB |
-| `server-personal` | `modules/server/personal` | 1 / 2 162 | 6 / 76 054 | `MediaReadRoutesSuite` 26 496 | ≈ 5 KiB | ≈ 75 KiB |
+| `server-media` | `modules/server/media` | 2 / 14 788 | 32 / 183 647 | `MediaReadRoutesSuite` 26 496 | ≈ 26 KiB | ≈ 185 KiB |
+| `server-library` | `modules/server/library` | 22 / 56 026 | 68 / 546 270 | `AssetServiceContract` 150 785 | ≈ 87 KiB | ≈ 540 KiB |
+| `server-research` | `modules/server/research` | 24 / 56 824 | 39 / 353 387 | `ReviewWorkflowContract` 37 278 | ≈ 75 KiB | ≈ 350 KiB |
 | `server-data` | `modules/server/data` | 8 / 52 745 | 31 / 446 847 | `ResearchContributionSuite` 49 603 | ≈ 60 KiB | ≈ 440 KiB |
 | `server` | `modules/server` | 4 / 331 844 | 50 / 662 928 | `TestComposition` 64 516 | ≈ 140 KiB | ≈ 650 KiB |
 | **total** | | **114 / 665 919** | **395 / 3 254 992** | | | |
@@ -244,10 +276,12 @@ columns.
 How the estimates were made. `Composition`, `ServerAnswers` and `Serving` were cut into their members, and each member
 was assigned to the highest domain its text names. In `Composition`, util takes 23 KiB, automation 34, catalogue 4,
 media 10, library 19, research 12, and 18 KiB of members name every domain (they stay in the root). `ServerAnswers`
-splits as util 19 KiB, automation 11, catalogue 13, media 2, library 13 and research 8. Of `Serving`, 92 KiB is one boot
-method that names every domain; only 14 KiB divides now. `TestComposition` is a 35 KiB class and a 22 KiB companion; the
-companion's constants go down (#8), and the per-part test compositions are new code of 5–15 KiB each. The two root
-numbers include the carve of #10 (+9 KiB).
+splits as util 19 KiB, personal 4, automation 11, catalogue 13, media 2, library 13 and research 8. Of `Serving`,
+92 KiB is one boot method that names every domain; only 14 KiB divides now. `TestComposition` is a 35 KiB class and a
+22 KiB companion; the companion's constants go down (#9), and the per-part test compositions are new code of 5–15 KiB
+each. The two root numbers include the carve of #11 (+9 KiB). `server-personal` keeps no test of today's: the six
+files once placed there go to media (three), library (one) and research (two) (§3.2), and its tests hold only the new
+`TestPersonalComposition`.
 
 Test class path, beyond the generated chain:
 
@@ -257,6 +291,8 @@ Test class path, beyond the generated chain:
 | `server-automation-runs` | `cli` (`RunSurfaceContract` imports `cli.kernel`) | |
 | `server-catalogue` | `console` (`liveTileOrder`) | |
 | `server` | `cli` (`ReferencePages`, `ReferencePagesSuite`), `util-http-fixtures` (`UploadIngestSuite`'s `EndlessUpload`) | |
+
+The owner approved these test edges on 2026-12-23 (§9): each stays test-only and `FixtureEdgesSuite` pins it.
 
 Test support (the compiled tests and resources of lower parts, `Test / exportedProducts`): each part gets every part
 to its left, plus `util-database-infra` and `library-infra` as `server` has them today (`PartExtras.scala:130`). The
@@ -268,44 +304,72 @@ class paths, so no test library or fixture travels with it.
 The division follows one shape for every part `P`, bottom-up:
 
 - **`<P>Composition`** (in `server-<p>` main) holds the members of `Composition` that belong to `P` (Appendix C), and
-  takes the lower part's composition as a constructor parameter. It is built from services, and it implements none,
-  like `Composition` today. `Composition` (root) keeps the members that name every domain (`registry`, `listing`,
+  takes the composition of the domain part below it as a constructor parameter (`RunsComposition` takes
+  `UtilComposition`; personal is outside that chain, §5.2). It is built from services, and it implements none, like
+  `Composition` today. `Composition` (root) keeps the members that name every domain (`registry`, `listing`,
   `requirements`, `answers`, `jobKinds`, the boot hooks) and delegates the rest to the part compositions. It holds one
   value per part, and member names do not change.
 - **`<P>Answers`** (in `server-<p>` main) is the slice of `ServerAnswers.wire` for `P`'s problems, chained: each one
-  extends `operations`' `Answers` and passes what it does not know to the lower part's. `ServerAnswers` becomes the
-  top of the chain (`DataAnswers` plus the root's few cases).
+  extends `operations`' `Answers` and passes what it does not know to the lower part's (`RunsAnswers` to
+  `PersonalAnswers`, `PersonalAnswers` to `UtilAnswers`). `ServerAnswers` becomes the top of the chain (`DataAnswers`
+  plus the root's few cases).
 - **`Serving`** keeps its one boot method in the root for now. Each part takes the Postgres wiring of its own services
   out of it (14 KiB today) into its composition's companion (`<P>Composition.stored(…)`). Dividing the 92 KiB boot
-  method itself is not needed for the 4 GB goal and is left for later (it is §3.2 #12's contingency).
+  method itself is not needed for the 4 GB goal and is left for later (it is §3.2 #13's contingency).
 - **`Test<P>Composition`** (in `server-<p>` tests) builds `<P>Composition` over `InMemory` services, with the lower
   part's test composition. A moved test changes one line, `TestComposition(…)` → `Test<P>Composition(…)`, because the
   member names it calls stay the same.
+- **Separation checking.** Every `<P>Composition`, `<P>Answers` and `Test<P>Composition` is new code written in a part
+  that is separation-checked from its first source (§6.4), so none of it is ever covered by the root's deferral.
 
 ### 5.1 Order and size
 
 | PR | part | `Composition` members (Appendix C) | `ServerAnswers` cases |
 |---|---|---:|---|
-| C3 | util | ≈ 70 | settings, storage, database, identity, jobs, log, plugin, maintenance permits |
+| C2 | util | ≈ 70 | settings, storage, database, identity, jobs, log, plugin, maintenance permits |
+| C3 | personal | 7 | owners, targets, bookmarks, notes, reading marks, seen |
 | C4 | runs | ≈ 32 | runs, steps, approvals, run storage |
 | C5 | agents | ≈ 55 | managers, scheduler, autopilot, goals, models |
 | C6 | catalogue | 41 | places, periods, events, evidence, gazetteer |
 | C7 | media | ≈ 45 | assets, covers, figures, imports, licences |
 | C8 | library | ≈ 80 | sources, acquisition, ingest, collections, search, query |
-| C9 | research + personal | ≈ 45 + 7 | articles, reviews, drafts; bookmarks, notes |
+| C9 | research | ≈ 45 | articles, reviews, drafts |
 | C10 | data | ≈ 25 | backup, bundle, merge, mirror, lint |
 
 The member counts come from Appendix C, after correcting by hand the members whose types the classifier could not
 place. The compiler decides the final split: a member that fails to compile in its part moves up one part, never down.
+Each domain composition from agents to research also gains one member, `bookmarkTargets` (§5.2).
 
-### 5.2 `ServerAnswers` and the registry
+### 5.2 The bookmark-target port
+
+Personal is the one part whose composition the domain parts do not build on. `PersonalComposition` holds the seven
+personal members (`bookmarks`, `notes`, `reading`, `seen`, `noteLength`, `marksControllers`, `marksHandlers`) and is
+built from `UtilComposition`, the `RecordService` and a `Vector[PersonalOwners.Targets]`:
+
+- **Each domain part supplies its targets.** `AgentsComposition.bookmarkTargets` holds `GoalReferable(goals)`,
+  `CatalogueComposition`'s `Event.Referable(events, reading)`, `MediaComposition`'s `PictureReferable(pictures)`,
+  `LibraryComposition`'s `Source.Referable(sources)` and `Source.Readable(sources)`, and `ResearchComposition`'s
+  `ArticleReferable(articles)` and `ArticleReadable(articles)`. Runs has no target. A part names only
+  `PersonalOwners.Targets`, never `domain.personal` (`ServerPartsSuite` (g)).
+- **The root assembles the resolution.** `Composition` builds `PersonalComposition` last, from every part's
+  `bookmarkTargets`, and the restore's reconcile keeps calling `bookmarks.restored`, `notes.restored` and
+  `reading.restored` through it. Nothing else in main code reads a personal member, so no domain composition
+  waits for personal's. `Serving`'s owners (`Serving.scala:826`) are built the same way from the stored services.
+- **A part's tests assemble their own.** `Test<P>Composition` builds a `PersonalComposition` from the targets of `P`
+  and the parts below it, so `P`'s tests can serve the bookmark, note and reading-mark routes over the kinds they
+  know (the media route suites bookmark a picture, `ReferrerSuite` follows a renamed source, article, event and goal).
+
+This is the library's `SourceReferrer` pattern, `Deps.sourceReferrers`: the lower side owns the interface, the domains
+above implement it, and the composition lists the implementations.
+
+### 5.3 `ServerAnswers` and the registry
 
 `Registry(authentication, authorizer, log.answers(answers))` is generic: `operations` binds any operation set to its
 handlers. Each part's composition builds its registry over its own `<P>Answers` chain, so a part's routes and tools
 can be served in its own tests (`registry.rest(RunOperations, handlers)` is already how `RunSurfaceContract` does it).
 Only the root's registry knows every operation, and the whole OpenAPI and MCP contracts are compared there.
 
-### 5.3 What stays in the root
+### 5.4 What stays in the root
 
 `histmersionServer`, `Serving` (the boot), `Composition` (the join and the whole-registry members), `ServerAnswers`
 (the top of the chain), and in the tests the 50 files of Appendix A's last list: the OpenAPI and MCP contracts against
@@ -323,20 +387,21 @@ A `serverParts` table beside `clients` (`Architecture.scala:653`):
 ```scala
 val serverChain: Seq[(String, Seq[String])] = Seq(
   "server-util"              -> Architecture.utilAreas.map(_.name),
+  "server-personal"          -> Seq("personal"),
   "server-automation-runs"   -> Seq("automation"),
   "server-automation-agents" -> Seq("automation"),
   "server-catalogue"         -> Seq("catalogue"),
   "server-media"             -> Seq("media"),
   "server-library"           -> Seq("library"),
   "server-research"          -> Seq("research"),
-  "server-personal"          -> Seq("personal"),
   "server-data"              -> Seq.empty
 )
 ```
 
 Each row is `single(id, Client, Seq("com.histmersion.server"), deps, …, directory = Some(s"modules/server/${suffix}"))`
 with `area = "server"` (set with `.copy`, as `databaseFreeMechanisms` does), `captureChecked = true` and
-`rulesPlugin = true`. `deps` is the previous row's id, plus the surface, infra and config parts of the row's areas and
+`rulesPlugin = true`. No row is a key of `SeparationChecking.deferred`, so each part compiles main and tests with
+`-language:experimental.separationChecking` from E1 on (§6.4). `deps` is the previous row's id, plus the surface, infra and config parts of the row's areas and
 of every area those areas see, plus `operations`. `libraries` and `allowed` are the server's own
 (`L.tapirServer, L.chimp, L.scribe, L.di`; allowed `everyLibrary`). `L.openApiForTests` and `Libraries.apispecSchemes`
 stay with `server` only, because `OpenApiContractSuite`, `ReferencePages` and `ReferencePagesSuite` stay there. `server`'s
@@ -360,6 +425,9 @@ and E-CONCEPT behave as before. E-CONCEPT covers every part of one kind, so the 
 | `test->compile` `console` | `server-catalogue` (E1); dropped from `server` in E2 | `testEdges` |
 | `test->compile` `util-http-fixtures` | `server` (unchanged) | `testEdges` |
 | test support | every server part: the parts to its left, `util-database-infra`, `library-infra` | new `Architecture.testSupport(part)` |
+
+The three test-edge rows (`cli`, `console`, the two plugin fixtures) are the owner's decision of 2026-12-23 (§9),
+replacing the "on the server's test class path" decisions of 2026-12-19 (`cli`) and 2026-12-15 (`console`).
 
 Why each server part gets the plugins and both fixtures. The plugin set is discovered from the run-time class path
 (`PluginBoot`, `RegisteredGazetteers`, `RegisteredCatalogues`, `RegisteredMedia`), so registry answers depend on what is
@@ -390,11 +458,24 @@ generator (`PartExtras.scala:88`) writes a `test-support` row per entry into `pr
 
 `SeparationChecking.deferred` has a `"server"` entry today ("SessionKey Java crypto arrays require empty captures; WebPage
 fresh.rd asset result escapes"), which covers the server's main and test sources. Under it, none of the 3.2 MiB of
-server tests has been separation-checked. E1 changes the lookup, not the map: `enabled(part)` reads
-`!deferred.contains(if part.area == "server" then "server" else part.id)`. The one entry then covers the same code in its
-new parts, the map does not grow, and no source is newly exempted. Lifting the deferral, one part at a time from the
-bottom, is a tightening that each part's owner may land later. The capture-checking and other flags come out equal to
-`server`'s, which `LoadCheck.verified` compares.
+server tests has been separation-checked. The owner decided on 2026-12-23 that the deferral does not spread (§9):
+
+- **The lookup does not change.** `enabled(part)` keeps reading `!deferred.contains(part.id)`. The nine new ids are
+  not keys, so every new part is separation-checked, main and tests, from E1 on. E1 declares them empty, so they
+  pass trivially; from C2 on, each part passes with the sources it receives and the fixes its PR carries (§8.5).
+- **The `"server"` entry keys only the root project.** It covers whatever has not moved yet, and shrinks with each
+  C-PR. E1 rewords its reason to name what it waits for: "the root's sources until they move to their server parts
+  (rewrite/design/server-modules.md §7); SessionKey's Java crypto arrays and WebPage's escaping asset bytes until C2".
+- **E2 settles it.** With C10 landed, the root holds its four main files and the 50 test files of §5.4. E2 compiles
+  the root with the flag. If it passes, E2 deletes the entry, and the map shrinks. If not, E2 replaces the reason
+  with the root's own compiler finding, and §8.5's root row becomes the next tightening. Either way the entry names
+  only root code.
+- **A check keeps it that way.** `ServerPartsSuite` (f) (§6.6) fails if a server part other than `server` is a key of
+  the map or lacks the flag in its main or test options. It reads the flag rows `PartExtras` writes
+  (`PartExtras.scala:47–48`).
+
+Apart from the separation flag, the capture-checking and other flags of each part come out equal to `server`'s, which
+`LoadCheck.verified` compares.
 
 ### 6.5 Compile limit (`HistmersionBuild.scala`)
 
@@ -411,7 +492,7 @@ Other projects still compile alongside a server unit, as they do alongside `serv
 
 ### 6.6 Architecture suites
 
-- **`FixtureEdgesSuite`.** E1 adds the rows of §6.2 and keeps the server's. Its first test's name becomes "only the
+- **`FixtureEdgesSuite`.** E1 adds the rows of §6.2, which the owner approved on 2026-12-23, and keeps the server's. Its first test's name becomes "only the
   plugin testkit's and the server parts' tests see a plugin fixture". Its second test's set gains the `cli` and `console`
   rows. Its third test (util.http's fixtures reach only `server` and `util-http-infra` tests) is unchanged. E2 removes
   `server -> console`.
@@ -428,7 +509,12 @@ Other projects still compile alongside a server unit, as they do alongside `serv
     and the closure is complete;
   - (e) (E2) the root's tests hold no source whose own areas and composition use (§1.2) place it in a lower part. It
     is a stateless rule over the same imports, `/api/` paths and whole-registry members, kept as a source scan, not a
-    list.
+    list;
+  - (f) every server part other than `server` carries `-language:experimental.separationChecking` in its main and test
+    flag rows and is not a key of `SeparationChecking.deferred` (§6.4);
+  - (g) no main source of a server part other than `server-personal`, `server-data` and `server` imports
+    `domain.personal`, `api.personal` or `config.personal`: a domain part reaches personal only through
+    `PersonalOwners.Targets` (§5.2). A source scan, like (e).
 - **Unchanged.** `ConceptSuite` (the names were unique within kind `Client` before the moves), `TastyImportSuite` and
   `TastyModel` (the `architecture` part's test edges already reach every rules-plugin JVM part, so the new parts' TASTy
   joins in without a change), `OperationsEdgesSuite`, the canaries (`canaries/compatibility/ArrayBoundaries/server` uses
@@ -455,27 +541,42 @@ it, so the lane starts by refreshing Appendix A by the rules of §1.2 and §2.1 
 
 | PR | kind | content | green because |
 |---|---|---|---|
-| E1 | enforcement-only | §6.1–6.6 (the nine parts, empty; the chain, runtime, test and test-support edges; `TestDatabase` per part; `WebAssets.server` on `server-util`; the compile tag; the deferral lookup; `FixtureEdgesSuite` with old and new rows; `PluginEdgesSuite`; `ServerPartsSuite` (a)–(d)); `modules.md`, `README.md` | the new parts have no sources; `server`'s sources and edges are unchanged except the added `server-data` edge and the web assets now arriving through `server-util` |
-| C1 | code | the seven main breaks of §3.1, in place in `modules/server` (no move) | a refactor inside one project; every test still in `server` |
-| C2 | code | the 110 main sources of Appendix A to their parts (the four root files stay) and `src/main/resources/web/` to `server-util`, by a committed tool `tools/refactor/SplitServer.py` that reads Appendix A, refuses an unlisted or missing source and runs `git mv` (one renames-only commit, `git show -M100% --stat` lists renames only) | after C1 no main file names a part to its right; the tests in `server` see every part |
-| C3 | code | `UtilComposition`, `UtilAnswers`, the util slice of `Serving`; #8's constants and #9's `bundled` into `server-util`'s tests; `server-util`'s 52 tests (renames commit, then the one-line construction changes); **all test resources** to `modules/server/util/src/test/resources` | higher tests read the fixtures and resources through test support |
-| C4 | code | runs: `RunsComposition`, `RunsAnswers`; 39 tests | |
-| C5 | code | agents: `AgentsComposition`, `AgentsAnswers`; 68 tests | |
-| C6 | code | catalogue; 16 tests | |
-| C7 | code | media; 29 tests (§3.2 #11's `Postgres` twins wait for C8) | |
-| C8 | code | library; #9's `stored`/`settings`/`checks`/`Places`; #10's carve (the new root suite); #11's `Postgres` twins; 67 tests | |
-| C9 | code | research and personal; 37 + 6 tests | |
-| C10 | code | data; 31 tests | the root's 50 test files remain |
-| E2 | enforcement-only | `server` drops `console`; `ServerPartsSuite` (e); `.jvmopts` to `-Xmx4g` | removals and a new check only, which tighten |
+| E1 | enforcement-only | §6.1–6.6 (the nine parts, empty and separation-checked; the chain, runtime, test and test-support edges; `TestDatabase` per part; `WebAssets.server` on `server-util`; the compile tag; the `"server"` deferral's reason reworded (§6.4); `FixtureEdgesSuite` with old and new rows; `PluginEdgesSuite`; `ServerPartsSuite` (a)–(d), (f), (g)); `modules.md`, `README.md` | the new parts have no sources; `server`'s sources and edges are unchanged except the added `server-data` edge and the web assets now arriving through `server-util` |
+| C1 | code | the eight main breaks of §3.1, in place in `modules/server` (no move), #8's `PersonalOwners.Targets` among them | a refactor inside one project; every test still in `server` |
+| C2 | code | util: its 27 main sources and `src/main/resources/web/`; `UtilComposition`, `UtilAnswers`, the util slice of `Serving`; #9's constants and #10's `bundled` into `server-util`'s tests; its 52 tests; **all test resources** to `modules/server/util/src/test/resources`; util's separation fixes (§8.5: `SessionKey`, `WebPage`, `BodyCap`, the new `ByteFixture`, 8 test files) | the moved code passes separation checking; higher tests read the fixtures and resources through test support |
+| C3 | code | personal: `PersonalOwners`; `PersonalComposition`, `PersonalAnswers`, `TestPersonalComposition`; no test of today's moves | as for C2; nothing to fix expected (§8.5) |
+| C4 | code | runs: 12 main sources; `RunsComposition`, `RunsAnswers`; 39 tests | as for C2 |
+| C5 | code | agents: 7 main sources; `AgentsComposition` (with `bookmarkTargets`), `AgentsAnswers`; 68 tests | as for C2 |
+| C6 | code | catalogue: 7 main sources; its composition and answers; 16 tests; 3 test files' fixes | as for C2 |
+| C7 | code | media: 2 main sources; its composition and answers; 32 tests (§3.2 #12's `Postgres` twins wait for C8); the two media route suites' fixes | as for C2 |
+| C8 | code | library: 22 main sources; its composition and answers; #10's `stored`/`settings`/`checks`/`Places`; #11's carve (the new root suite); #12's `Postgres` twins; 68 tests; `NoteSeed` and 6 test files' fixes | as for C2 |
+| C9 | code | research: 24 main sources; its composition and answers; 39 tests | as for C2 |
+| C10 | code | data: 8 main sources; its composition and answers; 31 tests; `HistoryNames` and 10 test files' fixes | as for C2; the root's 4 main and 50 test files remain |
+| E2 | enforcement-only | `server` drops `console`; `ServerPartsSuite` (e); the `"server"` deferral deleted, or its reason narrowed to the root's own finding (§6.4); `.jvmopts` to `-Xmx4g` | removals, a narrowed reason and a new check only, which tighten |
 
-Rules for every C-PR. One part per PR, bottom-up, because a part's tests read the fixtures of the parts to its left.
-The renames go in their own commit (`-M100%`), and the code changes in a second one. The suite count of `testOnly *` is
-the same before and after (the PR body gives both numbers). Every C-PR also records §8.1's measurement for its part.
+Every C-PR moves its part with `tools/refactor/SplitServer.py <part>`, a committed tool that reads Appendix A, refuses
+an unlisted or missing source and runs `git mv`. After C1, no main file names a part to its right (§2.2), so moving one
+part's main sources while the higher parts' still sit in the root breaks nothing: the root sees every part.
+
+Rules for every C-PR. One part per PR, bottom-up, because a part's main and tests read the parts to its left. Three
+commits, in this order: (1) the separation fixes of §8.5, made in place in `modules/server`, where they compile under
+the deferral and change no test's result; (2) the renames only (`git show -M100% --stat` lists renames only); (3) the
+composition, the answers and the one-line construction changes. The PR is green only at (3). Acceptance:
+
+- the part compiles main and tests with `-language:experimental.separationChecking` (its flag rows show it, and
+  `ServerPartsSuite` (f) passes), with no key added to `SeparationChecking.deferred` and no suppression, cast,
+  unchecked capture annotation or `@nowarn` added (`tools/lint/count.sh` shows no rise);
+- the suite count of `testOnly *` is the same before and after (the PR body gives both numbers);
+- the PR body records §8.1's measurement for its part.
+
+A separation finding that no change to our own sources can fix (a library signature that rejects every array we can
+build, for example) stops the PR. The lane asks the owner with the compiler's message rather than deferring.
 
 E1 lands first, as AGENTS.md requires: `integrity-base-rules` runs the base's enforcement on the pull request's code,
-so a C-PR that put sources into an undeclared part would compile under no rules. E2 only removes and adds checks, so
-`integrity-base-canaries` accepts it. E1 changes owner-pinned test edges (`FixtureEdgesSuite`: `cli` and `console` were
-the owner's decisions of 2026-12-19 and 2026-12-15 "on the server's test class path"), so §9 asks the owner first.
+so a C-PR that put sources into an undeclared part would compile under no rules. The same rule makes the separation
+flag binding: from E1 on, the base's enforcement compiles every new part with it. E2 only removes, narrows and adds
+checks, so `integrity-base-canaries` accepts it. The owner approved E1's changes to the pinned test edges on
+2026-12-23 (§9).
 
 ## 8. Risks
 
@@ -487,7 +588,7 @@ built around the largest types in the build (`Composition`, `Serving`). Proof an
 - **Measured in every C-PR.** `sbt --server -batch -mem 4096 -J-Xlog:gc:file=target/gc-<part>.log "<part>/clean;
   <part>/Test/compile"` on the lane's worktree, with the free-memory check the shared machine requires. The PR body
   records the peak heap after GC and the wall time, and the same for `catalogue-model/compile` once as the reference.
-  If the root's tests exceed the reference's peak, the §3.2 #12 contingency moves the replay cluster (171 KiB) to
+  If the root's tests exceed the reference's peak, the §3.2 #13 contingency moves the replay cluster (171 KiB) to
   `server-library` before E2.
 - **Guarded after E2.** CI at `-Xmx4g`, `ServerPartsSuite` (c), and the compile tag (§6.5).
 - **Other 4 GB consumers.** Lowering `.jvmopts` affects every task, not only the server: `web`'s `fullLinkJS`, the
@@ -513,26 +614,71 @@ import `plugins.calibre` in test code. `Test` extends `Runtime`, so the runtime 
 
 ### 8.4 Test resources and shared fixtures
 
-All 22 MiB of resources go to `server-util` (C3). `DataOracle` reads `oracle/<name>` for callers in every part, and
+All 22 MiB of resources go to `server-util` (C2). `DataOracle` reads `oracle/<name>` for callers in every part, and
 test support carries `exportedProducts` (classes and copied resources) up the chain. There is one copy, so resource
 names cannot collide. The shared fixtures (`DataOracle`, `DataReplay`, `OracleAnswer`, `PostgresFixture`,
-`CatalogueOracle`, `ResearchOracle`, `AutomationCapture`, `AutomationLedger`, #8's constants) are `server-util`'s test
+`CatalogueOracle`, `ResearchOracle`, `AutomationCapture`, `AutomationLedger`, #9's constants, the new `ByteFixture` of
+§8.5) are `server-util`'s test
 sources, not a separate test kit part. A main-scope test kit would put munit in a main configuration, and that is an
 allow-list change the owner has not made. The contracts that higher parts extend (`RunServiceContract`,
 `LeaseServiceContract`, `SupervisorContract`, `AssetServiceContract`, `SourceReferralContract`, `ApprovalEffectsContract`,
 …) stay with their own parts and reach higher parts through test support. A later move of area-only resources (for
 example `contract/run-*.json` to `server-automation-runs`) is optional.
 
-### 8.5 Separation checking
+### 8.5 Separation checking: the fixes each part needs
 
-§6.4 keeps today's exemption on the moved code. Lifting it is real work on code that has never been checked. It is
-not part of a mechanical move, and owner decision is needed only if the lane is asked to lift it within this plan.
+The owner decided on 2026-12-23 that every new part passes separation checking on its own (§6.4). The 509 sources
+under the `"server"` entry have never been compiled with the flag, and this revision runs no compiler, so the exact
+findings are known only when each C-PR compiles its part. The estimate below comes from reading the code against the
+failures the repository has already met and fixed elsewhere:
+
+- **Scala-allocated arrays handed to Java or to an unchecked library.** These are the recorded reasons of the current
+  deferrals: "Java crypto arrays require empty captures" (`server`), "Java String/Files array arguments reject fresh
+  array captures" (`util-storage-infra`), and "sttp request array argument … rejects fresh byte-array captures"
+  (`util-http-infra`). The typical sites are `String(bytes.toArray, UTF_8)`,
+  `ImageIO.read(ByteArrayInputStream(bytes.toArray))`, `new Array[Byte](n)` filled by `SecureRandom`, and sttp's
+  `body(Array[Byte])` with `asByteArrayAlways`. Arrays a Java method returns pass in checked parts today
+  (`text.getBytes(UTF_8).toVector` in `util-basemap-infra`, `MessageDigest.digest(text.getBytes(UTF_8))` in
+  `util-data-model`), so those sites were not counted.
+- **A fresh result escaping its scope.** WebPage's asset bytes are read inside `try … finally stream.close()` and
+  returned out of it ("fresh.rd asset result escapes").
+- **Scala mutable collections** (`mutable.`, `ArrayBuffer`, `ListBuffer`, Scala's `StringBuilder`), which the
+  capture-checked standard library tracks. Java's atomics and concurrent queues, which the runs and agents tests use
+  heavily, are not tracked.
+- **Not a risk:** Magnum queries in the server tests read single columns or precompiled tuples, which the
+  separation-checked infra parts already do (ADR 0101).
+- **Not visible to a scan:** hidden-set overlaps, a capability passed both in a callback and in the function's prefix
+  (the S8 failure, `rewrite/m8/acceptance.md` §55). The server's wiring passes `Http^`, `Scope` and `Transactor`
+  through compositions, so some may appear. The new compositions of §5 are written under the flag from the start.
+
+| PR | part | main sources to change | test files / sites | the fixes |
+|---|---|---|---|---|
+| C2 | util | 3: `SessionKey`, `WebPage`, `BodyCap` | 8 / 17, plus 1 mutable collection | `SessionKey` holds a `javax.crypto.SecretKey` built by `KeyGenerator` over the given `SecureRandom`, and draws nonces through a Java call that returns its own value, so no Scala array reaches `Mac` or `SecretKeySpec` (an ADR records the choice). `WebPage` serves an asset as an input-stream body that tapir closes, instead of returning bytes out of the stream's scope. `BodyCap.Refusal` carries immutable bytes. A new test fixture in `server-util`, `ByteFixture`, turns immutable bytes into text, a digest, an image and an HTTP body by the routes above (a stream or `ByteBuffer` the method owns, `ByteArrayOutputStream.toString(UTF_8)` as `util.basemap.VectorTiles` does, ADR 0045's buffers). `AutomationCapture`, `DataReplay`, `DataOracle`, `BundleListing`, `StreamedResponseSuite`, `BasemapRoutesSuite`, `VectorTileFeature` and `OracleAnswer` use it |
+| C3 | personal | 0 | 0 | none expected |
+| C4 | runs | 0 | 0 | none expected beyond hidden-set findings |
+| C5 | agents | 0 | 0 | none expected beyond hidden-set findings |
+| C6 | catalogue | 0 | 3 / 9 | `CapturedTileOrder`, `GridTileOrder` and `CataloguePluginsHostSuite` decode tile bytes through `ByteFixture` |
+| C7 | media | 0 | 2 / 19 | `MediaReadRoutesSuite` and `MediaWriteRoutesSuite` draw their pictures with `ImageIO` into a stream they own, hash and Base64-encode through `ByteFixture`, and send bodies through it, not as `Array[Byte]` |
+| C8 | library | 1: `NoteSeed` | 6 / 14, plus 3 mutable collections | `NoteSeed` (and `HistoryNames` in C10) compares and rebuilds code points without `new String(points.toArray, …)`, by `Character.toString` joined or `java.lang.StringBuilder.appendCodePoint`. `AssetServiceContract`, `FigureRoutesSuite`, `PictureRoutesSuite`, `StoredIngestSuite`, `StoredOcrSuite` and `WorkerStartupSuite` move to `ByteFixture` and immutable collections |
+| C9 | research | 0 | 0 | none expected beyond hidden-set findings |
+| C10 | data | 1: `HistoryNames` | 10 / 37 | as `NoteSeed`; `LibraryContributionSuite`, `ResearchContributionSuite`, `MasterArchiveImportSuite`, `MediaDomainPlanSuite`, `BundleHttpSuite` and five more decode bundle entries through `ByteFixture` |
+| (root) | `server` | `Composition`, possibly `Serving` | 9 / 30 | stays under the `"server"` entry. E2 compiles it with the flag and either deletes the entry or narrows its reason (§6.4). The largest are `UploadIngestSuite` (12 sites), `DataWorkHarness` and `RealConverterDbSuite` |
+
+In total, outside the root: five main sources, 29 test files, about 105 sites, four mutable collections and one new
+fixture. By size of change, util is about a day (the session-key design and its ADR, WebPage's body, the fixture),
+media, library and data about half a day each, and catalogue an hour. Hidden-set findings, which no scan can count,
+add a margin of one to two days across the lane. That makes about four to five days on top of the moves and the
+composition division. The sttp sites carry the one real risk: `util-http-infra` is deferred precisely because sttp's
+byte-array request argument rejects fresh arrays. The tests therefore send bodies as streams or text and read answers
+as streams. If sttp rejects even that, the PR stops and the lane asks the owner (§7), rather than adding a key.
 
 ### 8.6 The composition division
 
-C3–C10 change real code, unlike a pure move. Members referencing each other across parts (`approvalEffects` reads the
+C2–C10 change real code, unlike a pure move. Members referencing each other across parts (`approvalEffects` reads the
 library's and research's effects; `managerKinds` joins library and research kinds) stay in the root or are passed down as
-contributions, the pattern of `ManagerKindDefinition` and `ApprovalEffect`. Where a member's types reach higher than
+contributions, the pattern of `ManagerKindDefinition` and `ApprovalEffect`. Personal's members take their targets the
+same way (§5.2); they are read only by the marks handlers and the restore's reconcile, so building
+`PersonalComposition` last in the root reorders nothing else. Where a member's types reach higher than
 expected, it moves up one part (§5.1). The risk is effort, not correctness: every moved test keeps its assertions and
 runs against the same `InMemory` services.
 
@@ -542,25 +688,36 @@ The nine parts live under `modules/server/<suffix>` while `server` keeps `module
 project name (`target/out/jvm/<scala>/<name>/`), so nothing overlaps, and `server`'s sources stay
 `modules/server/src`. `project/` names no server path. The oracle-capture scripts in `scripts/dev/` do name the test
 resources (`m8-oracle-capture.py`, `m9-oracle-capture.py`, `research-oracle-capture.py`, `media-oracle-answers.py`,
-`catalogue-copy-equivalence.py`, `write-equivalence/w6a.py` and the two test files in `scripts/dev/tests/`). C3 points them
+`catalogue-copy-equivalence.py`, `write-equivalence/w6a.py` and the two test files in `scripts/dev/tests/`). C2 points them
 at `modules/server/util/src/test/resources` in the same PR that moves the resources.
 
 ### 8.8 Concurrency with other lanes
 
 Any lane touching `modules/server` while C2–C10 run conflicts with the moves. The renames-only commits rebase cleanly
 (git follows 100 % renames), and the construction-line commits are small. The lane lands its PRs back to back and
-announces C2's window to the coordinator.
+announces each C-PR's window to the coordinator.
 
-## 9. For the owner
+## 9. Decided by the owner (2026-12-23)
 
-1. **The edges you pinned.** `cli` moves from `server`'s test class path to `server-automation-runs`' and stays on
-   `server`'s; `console` moves to `server-catalogue`'s; both plugin fixtures go to every server part's. Each part's
-   suites then see exactly the class path the server's suites see today. Is this the edge list you want pinned in
-   `FixtureEdgesSuite`?
-2. **The separation-checking entry.** The `"server"` entry keeps covering the same code across the ten parts (a lookup
-   change, no new entry). Lifting it is not in this plan. Do you agree?
-3. **Personal above research.** `server-personal` sits above `server-research` because `PersonalOwners` resolves a
-   bookmark's target in every domain. The domain `personal` itself still sees only `util.*`. Do you agree?
+The first version of this plan asked three questions. The owner answered them on 2026-12-23, and the plan now follows
+the answers throughout.
+
+1. **Test edges: moved as listed.** `cli` goes on the test class paths of `server-automation-runs` and `server`,
+   `console` on `server-catalogue`'s, and both plugin fixtures on every server part's. All stay `test->compile` only,
+   and `FixtureEdgesSuite` pins them (§4.2, §6.2, §6.6).
+2. **Personal stays low.** In the domain table, personal depends only on supporting areas, so `server-personal` sits
+   directly above `server-util`, below every domain part (§2.1, §4.1). Personal owns the bookmark-target port,
+   `PersonalOwners.Targets`. Each domain's part implements it with its own targets: agents (goals), catalogue
+   (events), media (pictures), library (sources) and research (articles). The root composition assembles the
+   resolution (§3.1 #8, §5.2). `PersonalOwners` loses its references to media's and research's views, and that adds
+   main break #8. The six personal-part tests move to media (3), library (1) and research (2). The bookmark-route
+   cycle (the first version's #13) disappears, and `ServerPartsSuite` (g) keeps domain parts off `domain.personal`
+   in main code.
+3. **No deferral spread.** Each new part passes separation and capture checking on its own, from its first source.
+   The `"server"` entry covers only what remains in the root and shrinks as parts move. E2 deletes it or narrows it
+   to the root's own finding (§6.4). Each C-PR carries its part's fixes and a "passes separation checking"
+   criterion (§7), and `ServerPartsSuite` (f) checks it. §8.5 estimates the fixes: five main sources, 29 test files,
+   about four to five days.
 
 ## Appendix A. The files of each part
 
@@ -595,6 +752,14 @@ SharedTransactionScopeSuite.scala StreamedResponseSuite.scala VectorTileFeature.
 logging/InMemoryLogServiceSuite.scala logging/LogServiceContract.scala logging/LogTablesDbSuite.scala
 logging/PostgresLogServiceSuite.scala mediaNativeSmoke.scala
 ```
+
+**`server-personal` main** (1 file, 2,162 bytes)
+
+```
+PersonalOwners.scala
+```
+
+**`server-personal` test** (no file of today's; C3 adds `TestPersonalComposition`)
 
 **`server-automation-runs` main** (12 files, 31,522 bytes)
 
@@ -674,17 +839,18 @@ copyCatalogueServer.scala data/InstalledStoresSuite.scala liveTileOrder.scala
 RegisteredMedia.scala views/PictureReferable.scala
 ```
 
-**`server-media` test** (29 files, 145,994 bytes; the six `Postgres` twins of §3.2 #11 are in `server-library`'s list)
+**`server-media` test** (32 files, 183,647 bytes; the six `Postgres` twins of §3.2 #12 are in `server-library`'s list)
 
 ```
 BuiltinImportContract.scala BuiltinMediaFixture.scala BuiltinMediaFixtureSuite.scala CardReloadingSuite.scala
-CollectionImportSuite.scala CoverReloadingSuite.scala IllustrationReloadingSuite.scala ImportReportsSuite.scala
-ImportServiceContract.scala ImportsSurfaceContract.scala InMemoryBuiltinImportSuite.scala
+CollectionImportSuite.scala CoverReloadingSuite.scala IiifHttpSuite.scala IllustrationReloadingSuite.scala
+ImportReportsSuite.scala ImportServiceContract.scala ImportsSurfaceContract.scala InMemoryBuiltinImportSuite.scala
 InMemoryImportServiceSuite.scala InMemoryImportsSurfaceSuite.scala InMemoryMediaStoreSuite.scala
 InMemoryOwnImportSuite.scala InMemoryPluginMediaImportSuite.scala InMemoryRegisteredMediaSuite.scala
-MediaLicenceReloadingSuite.scala MediaLicencesSuite.scala MediaStoreContract.scala MediaTraceFixture.scala
-MediaTrafficFixture.scala OpenLibraryReloadingSuite.scala OwnImportContract.scala PluginMediaImportContract.scala
-PostgresImportServiceSuite.scala RegisteredMediaContract.scala iiifNativeSmoke.scala iiifTimingServer.scala
+MediaLicenceReloadingSuite.scala MediaLicencesSuite.scala MediaReadRoutesSuite.scala MediaStoreContract.scala
+MediaTraceFixture.scala MediaTrafficFixture.scala MediaWriteRoutesSuite.scala OpenLibraryReloadingSuite.scala
+OwnImportContract.scala PluginMediaImportContract.scala PostgresImportServiceSuite.scala
+RegisteredMediaContract.scala iiifNativeSmoke.scala iiifTimingServer.scala
 ```
 
 **`server-library` main** (22 files, 56,026 bytes)
@@ -697,10 +863,11 @@ ProbeSubjects.scala RunEnrichmentDispatch.scala SeedControllers.scala SeedHandle
 SourceIllustrations.scala views/PictureViews.scala
 ```
 
-**`server-library` test** (67 files, 538,177 bytes)
+**`server-library` test** (68 files, 546,270 bytes)
 
 ```
-AcquireReplayFixture.scala AgentToolboxSuite.scala AssetLinkServiceContract.scala AssetServiceContract.scala
+AcquireReplayFixture.scala AgentToolboxSuite.scala AssetLinkRoutesSuite.scala AssetLinkServiceContract.scala
+AssetServiceContract.scala
 AssetStoredRowSuite.scala BodyCapSuite.scala CardServiceContract.scala CatalogueTargetFactsSuite.scala
 CollectionsFixture.scala ConvertedFiguresSuite.scala ConverterThumbnailsSuite.scala CoreBudgetSuite.scala
 CoverCandidatesCompositionSuite.scala CoverCandidatesContract.scala CoverReportsSuite.scala CoversRoutesSuite.scala
@@ -733,7 +900,7 @@ views/ArticleReview.scala views/ArticleRoutes.scala views/ArticleTitles.scala vi
 views/LintSubjects.scala views/ResolveControllers.scala views/ResolveHandlers.scala
 ```
 
-**`server-research` test** (37 files, 323,079 bytes)
+**`server-research` test** (39 files, 353,387 bytes)
 
 ```
 ApprovalEffectsContract.scala ApprovalReplayContract.scala AutomationReferrerContract.scala
@@ -741,26 +908,13 @@ AutopilotFactsContract.scala CompileWorkflowContract.scala InMemoryApprovalEffec
 InMemoryAutomationReferrerSuite.scala InMemoryResearchWorkflowSuite.scala InMemoryRunApprovalSuite.scala
 InMemorySourceReferralSuite.scala LabelRenameMcpSuite.scala PostgresApprovalEffectsSuite.scala
 PostgresAutomationReferrerSuite.scala PostgresResearchWorkflowSuite.scala PostgresRunApprovalSuite.scala
-PostgresSourceReferralSuite.scala ProposeWorkflowContract.scala RequestAttributionSuite.scala
+PostgresSourceReferralSuite.scala ProposeWorkflowContract.scala ReferrerSuite.scala RequestAttributionSuite.scala
 ResearchKindsContract.scala ResearchWorkflowContract.scala ReviewWorkflowContract.scala RunApprovalContract.scala
 RunStartContract.scala SourceReferralContract.scala views/AboutViewSuite.scala views/ArticleChecksSuite.scala
 views/ArticleFormattingSuite.scala views/ArticlePagesSuite.scala views/ArticlePatchSuite.scala
-views/ArticlePutSuite.scala views/ArticleReadsSuite.scala views/ArticleRenamesSuite.scala
-views/ArticleRenderSuite.scala views/ArticleReviewSuite.scala views/ArticleSlugsSuite.scala
-views/ArticleSourcesSuite.scala views/ArticleVersionsSuite.scala
-```
-
-**`server-personal` main** (1 file, 2,162 bytes)
-
-```
-PersonalOwners.scala
-```
-
-**`server-personal` test** (6 files, 76,054 bytes)
-
-```
-AssetLinkRoutesSuite.scala IiifHttpSuite.scala MediaReadRoutesSuite.scala MediaWriteRoutesSuite.scala
-ReferrerSuite.scala views/ArticlePersonalSuite.scala
+views/ArticlePersonalSuite.scala views/ArticlePutSuite.scala views/ArticleReadsSuite.scala
+views/ArticleRenamesSuite.scala views/ArticleRenderSuite.scala views/ArticleReviewSuite.scala
+views/ArticleSlugsSuite.scala views/ArticleSourcesSuite.scala views/ArticleVersionsSuite.scala
 ```
 
 **`server-data` main** (8 files, 52,745 bytes)
@@ -810,7 +964,7 @@ generateReferencePages.scala views/ArticleExportSuite.scala
 
 A source added after `86f680f2b2` is placed by §1.2's steps: it starts at the highest part its imports, composition
 members and `/api/` paths need, and is then lifted to the highest part of any server file it names. The `InMemory` and
-`Postgres` twins of a contract go with the contract unless §3.2 #11 applies.
+`Postgres` twins of a contract go with the contract unless §3.2 #12 applies.
 
 ## Appendix B. Tests that sit above their own areas' part, and why
 
@@ -831,12 +985,11 @@ follow their contracts.
 | `MediaOracleServer` (root, serves) | `RealConverterDbSuite` (library → root) |
 | `ReferencePages` (root) | `generateReferencePages` (util → root) |
 | `InMemoryMediaStoreSuite`, `BuiltinImportContract`, `ImportsSurfaceContract` (media) | `InMemoryOwnImportSuite`, `InMemoryPluginMediaImportSuite`, `InMemoryRegisteredMediaSuite`, `InMemoryBuiltinImportSuite`, `InMemoryImportsSurfaceSuite` (util → media) |
-| `MediaStoreContract`, `PostgresMediaStoreSuite` (media contract, library twin; §3.2 #11) | `PostgresOwnImportSuite`, `PostgresPluginMediaImportSuite`, `PostgresRegisteredMediaSuite`, `PostgresBuiltinImportSuite`, `PostgresImportsSurfaceSuite` (util → library) |
-| `AssetServiceContract` (library) | `CoverCandidatesCompositionSuite`, `CoverReportsSuite` (media → library); its twins `InMemoryAsciiAssetServiceSuite`, `PostgresAsciiAssetServiceSuite` (util → library) |
+| `MediaStoreContract`, `PostgresMediaStoreSuite` (media contract, library twin; §3.2 #12) | `PostgresOwnImportSuite`, `PostgresPluginMediaImportSuite`, `PostgresRegisteredMediaSuite`, `PostgresBuiltinImportSuite`, `PostgresImportsSurfaceSuite` (util → library) |
+| `AssetServiceContract` (library) | `CoverCandidatesCompositionSuite`, `CoverReportsSuite`, `AssetLinkRoutesSuite` (media → library); its twins `InMemoryAsciiAssetServiceSuite`, `PostgresAsciiAssetServiceSuite` (util → library) |
 | `LibraryKindsContract` (library) | `InMemorySupervisorSuite`, `PostgresSupervisorSuite` (agents → library) |
 | `AcquireReplayFixture`, `MergeOracleView` (library) | `CollectionsFixture`, `DomainPlanOracle` (util → library) |
 | `ApprovalEffectsContract`, `ApprovalReplayContract`, `SourceReferralContract` (research) | `ApprovalReplayContract`, `AutomationReferrerContract` and its twins (library → research), `RunApprovalContract` and its twins (runs → research) |
-| `MediaReadRoutesSuite` (personal, `/api/bookmarks`) | `IiifHttpSuite`, `MediaWriteRoutesSuite` (media → personal) |
 | `AutopilotServiceContract` (agents) | `ApprovalDigestTickSuite` (runs → agents) |
 | `AutomationTranscript` (runs) | `AutomationTranscriptSuite` (util → runs) |
 | `CopyCatalogue`, `CapturedTileOrder`, `GazetteerMounts` (catalogue) | `copyCatalogueServer`, `liveTileOrder`, `data/InstalledStoresSuite` (util → catalogue) |
@@ -863,6 +1016,8 @@ root.
   roles, runGraph, schema, sessions, settings, settingsControllers, settingsHandlers, settingsService, stopRuns,
   storageBudgets, storageCache, storageControllers, storageHandlers, storageReports, systemRoles, ui, upstreamBudgets,
   vacuumJobs, webBuild
+- **personal (7):** bookmarks, marksControllers, marksHandlers, noteLength, notes, reading, seen (built last in the
+  root from every part's `bookmarkTargets`, §5.2)
 - **runs (30):** admissions, agentGeneration, agentStateControllers, agentStateHandlers, agentStateLimits, agentStates,
   agentsAtStart, approvalControllers, approvalEffects, approvalHandlers, approvalPolicy, approvalProposals,
   approvalSettings, approvals, decisionModes, managerDecisions, modelAdmissions, promptDirectories, runAdmission,
@@ -907,5 +1062,4 @@ root.
   proposeArticlesWorkflow, putControllers, renameControllers, research, researchAgentTools, researchData,
   researchManagers, researchWorkflows, reviewArticleWorkflow, reviewControllers, reviews, runChildren,
   versionsControllers
-- **personal (7):** bookmarks, marksControllers, marksHandlers, noteLength, notes, reading, seen
 - **data (6 before corrections):** answers, backups, bundles, limit, maintenance, merges
