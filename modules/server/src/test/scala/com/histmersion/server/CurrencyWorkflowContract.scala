@@ -72,6 +72,9 @@ abstract class CurrencyWorkflowContract extends FunSuite:
       withWorld(world => RuntimeWorkflowReplay.verify(world, scenario))
   }
 
+  test("the original enrichment input executes its metered tool turn, quote retry and geocoding"):
+    withWorld(world => OriginalEnrichmentReplay(world).verify())
+
   private def seed(world: World): Unit =
     Vector(old -> oldDoi, reply -> replyDoi).foreach { (key, doi) =>
       val _ = value(
