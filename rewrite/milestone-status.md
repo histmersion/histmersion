@@ -234,6 +234,14 @@ excluded.
     run beside the live install, and the docs reconciled with next.
 20. **M11 §2.6 (continuation)**: user config, backups and bundles kept by the installer, and user plugins rebuilt
     against next's SPI.
+21. ~~**G-N1**~~ closed (`gaps-b`): `histmersion ingest file <path>` uploads a local PDF/EPUB with `--quality`,
+    `--title`, `--author`, `--year`, `--doi`, `--provenance` and follows the job; `histmersion reocr <citekey>
+    [--quality]`. The description reaches the source after conversion (MCP `ingest` takes the same fields).
+22. ~~**G-N2**~~ closed (`gaps-b`): `library import --acquire-item`, `library <name> push --file`, `calibre gaps
+    --quiet` (one line, exit 1 while gaps remain); a push of a source without authors is refused as `NoAuthors`.
+23. ~~**G-N3**~~ closed (`gaps-b`): `histmersion queue import <dir>`; `GOALS.md` was already in export's meta folder.
+24. ~~**G-N4**~~ closed (`gaps-b`): `histmersion query "<sql>"` or `--file <path>`.
+25. ~~**G-N5**~~ closed (`gaps-b`): `place_merge` and `place_remove` are MCP tools.
 
 To triage, not yet classified: `/api/places?q=` returns different result sets than master on the restored copy
 (M8 §70), and the catalogue apply's one failure on a shared transaction seen from another thread (M8 §62).
