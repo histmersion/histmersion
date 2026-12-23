@@ -494,6 +494,24 @@ final class RunStepsSuite extends FunSuite:
     )
     assertEquals(calls.get(), 2)
 
+  test("structured model rejections survive journal publication and exhausted retries"):
+    val fixture = Fixture(RunJobs.Dry.No)
+    val why = RunSteps.Feedback("copy the quote exactly")
+    val problems = NonEmptyVector.one(
+      RunSteps.Refused.Declined(
+        Checkpoint.Name("checked"),
+        why,
+        NonEmptyVector.one(Engine.Refused.Interrupted)
+      )
+    )
+    val result = fixture.steps.model(Checkpoint.Name("checked"), codec, StepState.MaxRetries(0)) { _ =>
+      Right(RunSteps.Answered(Left(why), details, problems = Some(problems)))
+    }
+    assertEquals(result, Left(RunSteps.Halt.Fail(problems)))
+    val attempts = fixture.attempts
+    assertEquals(attempts.map(_.error), Vector(Some(StepAttempt.Error("the code step failed"))))
+    assertEquals(attempts.map(_.errorEntries), Vector(Some(errors.entries(problems))))
+
   test("validation sees the final persisted attempt and replay never validates again"):
     val fixture = Fixture(RunJobs.Dry.No)
     val rounds = fixture.memory.cell(Vector.empty[RunSteps.Round])

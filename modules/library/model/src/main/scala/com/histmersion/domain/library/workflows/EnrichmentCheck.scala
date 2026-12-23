@@ -2,10 +2,12 @@ package com.histmersion
 package domain.library.workflows
 
 import domain.automation.agents.RunSteps
+import domain.kernel.problem.{Outcome, Problem, Problems}
 import domain.kernel.time.{Period, Year}
 import domain.library.findings.Finding
 import domain.library.sources.Source
 import kernel.Newtype
+import util.nonempty.NonEmptyVector
 
 import io.github.iltotore.iron.constraint.any.Pure
 import io.github.iltotore.iron.constraint.numeric.{Greater, Interval}
@@ -26,6 +28,13 @@ object EnrichmentCheck:
     )
     private[EnrichmentCheck] def feedback(values: Vector[Text]): RunSteps.Feedback =
       RunSteps.Feedback.lift.carried(carry(values.map(unwrap).mkString("; ")))
+    private[EnrichmentCheck] def retryFeedback(values: Vector[Text]): RunSteps.Feedback =
+      RunSteps.Feedback.lift.carried(carry(values.map(unwrap).mkString("\n")))
+    private[EnrichmentCheck] def location(index: Int, claim: Finding.Claim): Text =
+      carry(s"finding ${(index + 1).toString} (${unwrap(lift.carried(claim)).take(60)})")
+    private[EnrichmentCheck] def quoteMissing(at: Text, best: Enrichment.Ratio): Text =
+      val score = Enrichment.Ratio.decimal(best).setScale(2, BigDecimal.RoundingMode.HALF_UP)
+      carry(s"${unwrap(at)}: the quote is not in the text (best match ${score.toString}) — copy it exactly")
     private[EnrichmentCheck] def dropped(reason: Text): Text = carry(s"period dropped — ${unwrap(reason)}")
     private[EnrichmentCheck] def unknownStatus(value: Text): Text = carry(s"unknown source status '${unwrap(value)}'")
     private[EnrichmentCheck] def badLink(target: String): Text = carry(
@@ -227,6 +236,7 @@ object EnrichmentCheck:
   final private case class FindingChecked(
       value: Option[Verified],
       errors: Vector[Text],
+      problem: Option[Refused],
       presence: Enrichment.Presence,
       period: Option[Period]
   )
@@ -242,8 +252,24 @@ object EnrichmentCheck:
       places: Places,
       round: RunSteps.Round
   ): Either[RunSteps.Feedback, Checked[VerifiedFindings]] =
-    val checked: Vector[FindingChecked] = raw.findings.map { proposed =>
+    checkedFindings(raw, window, minimum, maximum, within, existing, guards, places, round).left.map(_.feedback)
+
+  def checkedFindings(
+      raw: Findings,
+      window: Enrichment.Window,
+      minimum: Enrichment.Minimum,
+      maximum: MaximumYear,
+      within: Option[Period],
+      existing: Set[Finding.Claim],
+      guards: Guards,
+      places: Places,
+      round: RunSteps.Round
+  ): Either[RunSteps.Rejection, Checked[VerifiedFindings]] =
+    val checked: Vector[FindingChecked] = raw.findings.zipWithIndex.map { (proposed, index) =>
       val quote = Enrichment.Quote.matched(proposed.quote, window.text, minimum)
+      val problem = Option.when(quote.presence == Enrichment.Presence.Missing)(
+        Refused.QuoteNotInWindow(Text.location(index, proposed.claim), quote.ratio)
+      )
       val confidence = Finding.Confidence.values.find(value =>
         value.toString.toLowerCase(Locale.ROOT) == Text.lower(proposed.confidence)
       )
@@ -255,9 +281,7 @@ object EnrichmentCheck:
       }
       val errors: Vector[Text] =
         Option.when(Text.blank(Text.lift.carried(proposed.claim)))(Text("give the finding's claim")).toVector ++
-          Option.when(quote.presence == Enrichment.Presence.Missing)(
-            Text("copy a quote that is present in this source window")
-          ) ++
+          problem.map(Refused.sentence) ++
           Option.when(confidence.isEmpty)(Text("state confidence as high, medium, low or contested")) ++ period
             .flatMap(
               _.left.toOption
@@ -280,7 +304,7 @@ object EnrichmentCheck:
           )
         )
       }
-      FindingChecked(kept, errors, quote.presence, period.flatMap(_.toOption))
+      FindingChecked(kept, errors, problem, quote.presence, period.flatMap(_.toOption))
     }
     val located = raw.findings.zip(checked).flatMap { (proposed, result) =>
       proposed.place
@@ -296,7 +320,13 @@ object EnrichmentCheck:
           .century(proposal, period = result.period, within = within, guards.centuryGapYears)
       ) ++
       Option.when(Share.missed(guards.minPlacedShare, located))(Text("too few named places resolve in the gazetteer"))
-    if round == RunSteps.Round.More && (rejected.nonEmpty || soft.nonEmpty) then Left(Text.feedback(rejected ++ soft))
+    if round == RunSteps.Round.More && (rejected.nonEmpty || soft.nonEmpty) then
+      val quoted = checked.flatMap(_.problem)
+      val problems: Option[Problems] =
+        if soft.isEmpty && quoted.size == rejected.size then NonEmptyVector.from(quoted) else None
+      val feedback =
+        if problems.nonEmpty then Text.retryFeedback(rejected) else Text.feedback(rejected ++ soft)
+      Left(RunSteps.Rejection(feedback, problems))
     else
       val known = existing.map(claim => Enrichment.Quote.normalized(Enrichment.Quote.lift.carried(claim)))
       val kept = checked
@@ -365,6 +395,14 @@ object EnrichmentCheck:
 
   enum Known derives CanEqual:
     case Yes, No
+
+  enum Refused extends Problem derives CanEqual:
+    case QuoteNotInWindow(at: Text, best: Enrichment.Ratio)
+    def outcome: Outcome = Outcome.Fault
+
+  object Refused:
+    def sentence(problem: Refused): Text = problem match
+      case Refused.QuoteNotInWindow(at, best) => Text.quoteMissing(at, best)
   trait Links:
     def known(target: Text): Known
 

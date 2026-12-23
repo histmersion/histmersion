@@ -575,18 +575,23 @@ final class RunSteps(
                         output,
                         state = if failure.isDefined then StepState.Failed else StepState.Done,
                         started = started,
-                        error = failure.map(StepAttempt.Error.lift.carried(_)),
+                        error = failure.map(why =>
+                          if observed.halt.nonEmpty then StepAttempt.Error.lift.carried(why)
+                          else observed.problems.fold(StepAttempt.Error.lift.carried(why))(errors.failed)
+                        ),
                         writes = None,
                         observed = Some(observed.details),
                         errorEntries = returned match
                           case ModelAnswer.Limited(_, problems) => Some(errors.entries(problems))
                           case ModelAnswer.Judged(_)            =>
-                            observed.halt.flatMap {
-                              case Halt.Pause(problems, _) => Some(errors.entries(problems))
-                              case Halt.Fail(problems)     => Some(errors.entries(problems))
-                              case Halt.Cancel             => None
-                              case Halt.Wait(_)            => None
-                            }
+                            observed.halt
+                              .flatMap {
+                                case Halt.Pause(problems, _) => Some(errors.entries(problems))
+                                case Halt.Fail(problems)     => Some(errors.entries(problems))
+                                case Halt.Cancel             => None
+                                case Halt.Wait(_)            => None
+                              }
+                              .orElse(observed.problems.map(errors.entries))
                       )
                     )
                   )
@@ -601,13 +606,13 @@ final class RunSteps(
       case Left(halt)                       => Left(halt)
       case Right(ModelAnswer.Limited(_, _)) =>
         iterate(seq, name, codec, retries, feedback, recorded = recorded, judged = judged)(call)
-      case Right(ModelAnswer.Judged(Answered(_, _, Some(halt), _)))      => Left(halt)
-      case Right(ModelAnswer.Judged(Answered(Right(value), _, None, _))) => Right(value)
-      case Right(ModelAnswer.Judged(Answered(Left(why), _, None, _)))
+      case Right(ModelAnswer.Judged(Answered(_, _, Some(halt), _, _)))      => Left(halt)
+      case Right(ModelAnswer.Judged(Answered(Right(value), _, None, _, _))) => Right(value)
+      case Right(ModelAnswer.Judged(Answered(Left(why), _, None, _, _)))
           if StepState.Attempt.retries(StepState.Attempt.next(judged), retries) =>
         iterate(seq, name, codec, retries, why, recorded = recorded, judged = StepState.Attempt.next(judged))(call)
-      case Right(ModelAnswer.Judged(Answered(Left(why), _, None, _))) =>
-        Left(Halt.Fail(NonEmptyVector.one(Refused.Invalid(name, why))))
+      case Right(ModelAnswer.Judged(Answered(Left(why), _, None, _, problems))) =>
+        Left(Halt.Fail(problems.getOrElse(NonEmptyVector.one(Refused.Invalid(name, why)))))
 
   private def record(
       seq: Checkpoint.Seq,
@@ -741,11 +746,17 @@ object RunSteps:
       promptHash: Option[StepAttempt.PromptHash] = None
   ) derives CanEqual
 
+  final case class Rejection(feedback: Feedback, problems: Option[Problems])
+
+  object Rejection:
+    def plain(feedback: Feedback): Rejection = Rejection(feedback, None)
+
   final case class Answered[A](
       validation: Either[Feedback, A],
       details: Details,
       halt: Option[Halt] = None,
-      rejectedOutput: Option[Checkpoint.Output] = None
+      rejectedOutput: Option[Checkpoint.Output] = None,
+      problems: Option[Problems] = None
   )
 
   enum ModelAnswer[A]:
@@ -773,6 +784,7 @@ object RunSteps:
     case CheckpointUnread(seq: Checkpoint.Seq, name: Checkpoint.Name, why: Checkpoint.Output)
     case ContinuationInvalid(seq: Checkpoint.Seq, name: Checkpoint.Name)
     case Invalid(name: Checkpoint.Name, why: Feedback)
+    case Declined(name: Checkpoint.Name, why: Feedback, problems: Problems)
     case Unsettled(name: Checkpoint.Name)
 
     def outcome: Outcome = Outcome.Fault

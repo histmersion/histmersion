@@ -18,6 +18,19 @@ trait RunProgram extends SharedCapability:
 
 object RunProgram:
   trait Models:
+    def diagnosedFor[Ts <: Tuple, A, B](
+        definition: AgentDefinition[Ts],
+        role: AgentRole,
+        name: Checkpoint.Name,
+        ref: ModelRef,
+        question: ToolLoop.Step[A],
+        raw: RunSteps.Codec[A],
+        codec: RunSteps.Codec[B],
+        retries: StepState.MaxRetries,
+        limit: Duration,
+        allowed: Vector[ToolName]
+    )(validate: (A, RunSteps.Round) -> Either[RunSteps.Rejection, B]): Either[RunSteps.Halt, B]
+
     def model[Ts <: Tuple, A](
         definition: AgentDefinition[Ts],
         name: Checkpoint.Name,

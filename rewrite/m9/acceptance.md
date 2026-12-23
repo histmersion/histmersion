@@ -4038,3 +4038,26 @@ schemas and ordered tool descriptors. It then differs only in the retry's valida
 text still lacks the finding location and match score. Its retained previous answer matches byte for byte.
 The strict documentation check passes. No full frozen-block credit, reference replacement,
 enforcement change or native build is claimed.
+
+### 16.49 Retain structured quote rejections through model retries
+
+The enrichment validator retains the rejected finding's ordinal, claim and measured match ratio. Complete
+quote-only rejection sets supply typed problems alongside newline-separated retry feedback; mixed validation
+failures retain all their existing feedback. RunProgram.Models.diagnosedFor carries that information through
+RunModels and RunSteps without changing existing feedback-only callers. Provider/control halts retain priority.
+Exhausted validation returns the typed problems; each refused attempt journals the same structured error.
+ServerAnswers and RunErrors preserve the original Content.Proposal inside Run.AtStep.Declined.
+
+This step groups RunProgram, RunSteps, RunModels, RunWording, Enrichment, EnrichmentCheck, the enrichment Planner,
+ServerAnswers, RunErrors and their RunStepsSuite, EnrichmentCheckSuite, RunErrorsSuite and workflow-fixture
+updates. All five affected production projects and server test sources compile. The 34 RunSteps, nine enrichment
+validation, two model-bracket, two error-document and 26 architecture cases pass uncached with none ignored.
+The error-document case compares the complete frozen quote error, including its typed data and text.
+The first test compile used an unavailable boundary-text import in library-model tests, then dynamic newtype
+literal constructors; the corrected tests compare domain values through a private test newtype companion.
+
+The selected original enrichment execution now matches all four model requests, all offered tools/schemas,
+the previous rejected answer and the complete failed quote attempt. Its remaining step/message diff is exactly
+the two added null warnings fields on accepted classification/findings output. The draft comparison stays
+uncredited and uncommitted pending that correction and complete owner-row/file evidence. No frozen answer,
+enforcement code or native build changed.

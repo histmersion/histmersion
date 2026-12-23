@@ -464,6 +464,20 @@ object CurrencyWorkflowContract:
     )
 
   private def noModels: RunProgram.Models = new RunProgram.Models:
+    def diagnosedFor[Ts <: Tuple, A, B](
+        definition: AgentDefinition[Ts],
+        role: domain.automation.agents.AgentRole,
+        name: Checkpoint.Name,
+        ref: ModelRef,
+        question: ToolLoop.Step[A],
+        raw: RunSteps.Codec[A],
+        codec: RunSteps.Codec[B],
+        retries: StepState.MaxRetries,
+        limit: Duration,
+        allowed: Vector[ToolName]
+    )(validate: (A, RunSteps.Round) -> Either[RunSteps.Rejection, B]): Either[RunSteps.Halt, B] =
+      throw AssertionError("currency-check cannot call a model")
+
     def checked[Ts <: Tuple, A, B](
         definition: AgentDefinition[Ts],
         name: Checkpoint.Name,

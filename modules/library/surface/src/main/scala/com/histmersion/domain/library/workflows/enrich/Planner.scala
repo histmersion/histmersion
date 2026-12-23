@@ -56,7 +56,7 @@ final class Planner(
       raw = codecs.classification,
       codec = codecs.classified,
       models
-    )((answer, round) => EnrichmentCheck.classification(answer, maximum, round))
+    )((answer, round) => EnrichmentCheck.classification(answer, maximum, round).left.map(RunSteps.Rejection.plain))
 
   def findings(
       record: RunService.Record,
@@ -79,7 +79,7 @@ final class Planner(
         codec = codecs.verified,
         models
       )((answer, round) =>
-        EnrichmentCheck.findings(
+        EnrichmentCheck.checkedFindings(
           answer,
           window,
           config.minimum,
@@ -111,7 +111,7 @@ final class Planner(
         raw = codecs.notesAnswer,
         codec = codecs.notes,
         models
-      )((answer, _) => EnrichmentCheck.notes(answer, links))
+      )((answer, _) => EnrichmentCheck.notes(answer, links).left.map(RunSteps.Rejection.plain))
     yield result
 
   private def ask[Ts <: Tuple, A, B](
@@ -123,7 +123,7 @@ final class Planner(
       raw: RunSteps.Codec[A],
       codec: RunSteps.Codec[B],
       models: RunProgram.Models^
-  )(validate: (A, RunSteps.Round) -> Either[RunSteps.Feedback, B]): Either[RunSteps.Halt, B] =
+  )(validate: (A, RunSteps.Round) -> Either[RunSteps.Rejection, B]): Either[RunSteps.Halt, B] =
     for
       current <- canonical.read.left.map(RunSteps.Halt.Fail(_))
       definition <- current.definitions
@@ -136,7 +136,7 @@ final class Planner(
       selected <- selection.forRun(record, definition.role)
       system <- current.system(definition, ToolStyle.Bare).left.map(RunSteps.Halt.Fail(_))
       config = settings.current
-      result <- models.checkedFor(
+      result <- models.diagnosedFor(
         agent,
         definition.role,
         name,
