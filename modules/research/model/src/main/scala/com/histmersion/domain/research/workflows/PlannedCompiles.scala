@@ -1,0 +1,59 @@
+package com.histmersion
+package domain.research.workflows
+
+import domain.automation.managers.{Manager, ManagerService, Steering}
+import domain.automation.subjects.Goal
+import domain.automation.workflows.ManagerKindDefinition
+import domain.kernel.problem.{Outcome, Problems}
+import domain.research.articles.{Article, Slug}
+
+final class PlannedCompiles(managers: ManagerService, specs: PlannedCompiles.Specs) extends ProposeArticles.Planned:
+  def planned(area: Vector[Goal.Slug]): Either[Problems, Vector[ArticlePlanning.Existing]] =
+    area
+      .foldLeft[Either[Problems, Vector[Manager.Item]]](Right(Vector.empty))((done, goal) =>
+        for
+          kept <- done
+          found <- compiles(goal)
+        yield kept ++ found
+      )
+      .map(items =>
+        items
+          .flatMap(item =>
+            for
+              spec <- specs.read(item.state)
+              slug <- Slug.stated(Slug.Asked.lift.carried(item.target)).toOption
+            yield ArticlePlanning.Existing(slug, spec.title, spec.filter, Vector.empty)
+          )
+          .distinctBy(_.slug)
+      )
+
+  private def compiles(goal: Goal.Slug): Either[Problems, Vector[Manager.Item]] =
+    Steering
+      .identity(PlannedCompiles.seed, Some(goal))
+      .flatMap(id =>
+        managers.items(id, Set.empty) match
+          case Left(problems) if problems.toVector.forall(_.outcome == Outcome.NotFound) => Right(Vector.empty)
+          case Left(problems)                                                            => Left(problems)
+          case Right(items)                                                              =>
+            Right(
+              items
+                .filter(item => item.kind == PlannedCompiles.compile && PlannedCompiles.counted(item.status))
+                .sorted(using Manager.Item.listed)
+            )
+      )
+
+object PlannedCompiles:
+  final case class Spec(title: Article.Title, filter: Option[Article.Filter]) derives CanEqual
+
+  trait Specs:
+    def read(state: Manager.Item.State): Option[Spec]
+
+  def seed: ManagerKindDefinition.Kind = ManagerKindDefinition.Kind("seed")
+
+  def compile: ManagerKindDefinition.Item = ManagerKindDefinition.Item("article-compile")
+
+  private def counted(status: Manager.Item.Status): Boolean = status match
+    case Manager.Item.Status.Pending | Manager.Item.Status.Held | Manager.Item.Status.Active |
+        Manager.Item.Status.Done =>
+      true
+    case Manager.Item.Status.Stopped | Manager.Item.Status.Failed | Manager.Item.Status.Cancelled => false
