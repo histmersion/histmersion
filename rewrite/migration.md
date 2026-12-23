@@ -92,8 +92,8 @@ app's files from a pinned commit (`4bbd94b98` or the last commit before the cut-
 The oracle files (`oracle/**.txt`, 52 files across acquisition, automation runs, catalogue, data, library, media,
 pages, registries, research) are text renderings of scenarios. Each oracle suite is ported as a scenario over the
 new app's services (or over HTTP where the scenario is a surface's), and must produce the **same text**, except for
-the lines §6 lists. The agent-engine transcripts are regenerated on the current app first (#67), so the new app is
-compared against reviewed, current transcripts.
+the lines §6 lists. The agent-engine transcripts are not regenerated (#67): under the owner's functional bar (#626)
+they stay a specification only, and the new agent engine is proved by functional, law and two-twin contract tests.
 
 ### 4.3 Contract and law suites
 
