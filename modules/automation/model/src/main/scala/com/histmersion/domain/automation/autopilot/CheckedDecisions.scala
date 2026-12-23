@@ -3,13 +3,18 @@ package domain.automation.autopilot
 
 import domain.automation.approvals.{ApprovalService, DecisionState}
 import domain.automation.focus.GoalFocus
+import domain.automation.managers.Manager
 import domain.automation.subjects.Approval
+import domain.automation.worklists.QueueItem
 import domain.kernel.creator.Creator
+import domain.kernel.entity.Id as EntityId
 import domain.kernel.grant.{Granted, Permission}
 import domain.kernel.problem.Problems
 import kernel.Newtype
 import util.database.SharedTransactor
+import util.jobs.RunJobs
 
+import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
 
 import java.time.{Clock, Instant}
@@ -20,6 +25,7 @@ final class CheckedDecisions(
     approvals: ApprovalService,
     facts: CheckedDecisions.Facts,
     goals: CheckedDecisions.Goals,
+    owners: CheckedDecisions.Owners,
     effects: ApprovalService.Effects,
     clock: Clock
 ):
@@ -29,8 +35,11 @@ final class CheckedDecisions(
   ): Either[Problems, Vector[CheckedDecisions.Outcome]] =
     for
       records <- approvals.snapshot
+      unfinished <- goals.unfinished
+      plans = AutopilotPolicy.goalPlans(unfinished = unfinished, most = rules.unfinished)
       open = records.filter(record =>
-        record.state == DecisionState.Open && CheckedDecisions.checked(record.proposed.kind)
+        record.state == DecisionState.Open && CheckedDecisions.checked(record.proposed.kind) &&
+          !(plans == AutopilotPolicy.GoalPlans.Wait && record.proposed.kind == CheckedDecisions.goalPlan)
       )
       standings <- goals.standings(open)
     yield CheckedDecisions
@@ -51,7 +60,8 @@ final class CheckedDecisions(
       else
         for
           records <- approvals.snapshot
-          verdict <- judged(record, records, rules, drain)
+          owner <- owners.of(record)
+          verdict <- judged(record, records, CheckedDecisions.Rules.owned(rules, owner), drain)
           outcome <- verdict.decision match
             case None           => Right(CheckedDecisions.Outcome.Waits(record, verdict))
             case Some(decision) =>
@@ -101,7 +111,12 @@ final class CheckedDecisions(
           .goalPlan(record)
           .map(
             _.fold(Ruling.Leave(Ruling.Held.Unreadable))(
-              _.verdict(deepest = rules.deepest, today = today, cap = capOf(rules.goal, backlog))
+              _.verdict(
+                deepest = rules.deepest,
+                today = today,
+                cap = capOf(rules.goal, backlog),
+                mostOpen = rules.openSubGoals
+              )
             )
           )
       )(Right(_))
@@ -142,26 +157,77 @@ object CheckedDecisions:
   trait Goals:
     def goalPlan(record: ApprovalService.Record): Either[Problems, Option[GoalPlanCheck]]
     def standings(records: Vector[ApprovalService.Record]): Either[Problems, Map[Approval.Id, GoalFocus.Level]]
+    def unfinished: Either[Problems, AutopilotPolicy.Count]
 
   object Goals:
     def unranked: Goals = new Goals:
       def goalPlan(record: ApprovalService.Record): Either[Problems, Option[GoalPlanCheck]] = Right(None)
       def standings(records: Vector[ApprovalService.Record]): Either[Problems, Map[Approval.Id, GoalFocus.Level]] =
         Right(Map.empty)
+      def unfinished: Either[Problems, AutopilotPolicy.Count] = Right(AutopilotPolicy.Count.none)
+
+  trait Owners:
+    def of(record: ApprovalService.Record): Either[Problems, Option[Owner]]
+
+  object Owners:
+    def none: Owners = new Owners:
+      def of(record: ApprovalService.Record): Either[Problems, Option[Owner]] = Right(None)
+
+  final case class Owner(
+      manager: Manager.Id,
+      item: Option[Manager.Item.Id],
+      run: Option[EntityId[RunJobs.Row]],
+      mode: Option[AutoDecisions.Mode]
+  ) derives CanEqual
 
   final case class Rules(
       plan: AutoDecisions,
       publish: AutoDecisions,
       goal: AutoDecisions,
       deepest: AutopilotPolicy.Count,
-      most: AutopilotPolicy.Count
+      most: AutopilotPolicy.Count,
+      unfinished: AutopilotPolicy.Count,
+      openSubGoals: AutopilotPolicy.Count
   ) derives CanEqual
+
+  object Rules:
+    def owned(rules: Rules, owner: Option[Owner]): Rules = owner.flatMap(_.mode) match
+      case None       => rules
+      case Some(mode) =>
+        rules
+          .modify(_.plan.mode)
+          .setTo(mode)
+          .modify(_.publish.mode)
+          .setTo(mode)
+          .modify(_.goal.mode)
+          .setTo(mode)
 
   enum Outcome derives CanEqual:
     case Decided(record: ApprovalService.Record, verdict: Ruling)
     case Waits(record: ApprovalService.Record, verdict: Ruling)
     case Gone(id: Approval.Id)
     case Failed(id: Approval.Id, problems: Problems)
+
+    def event: Option[Manager.Event.Text] = this match
+      case Decided(record, verdict) =>
+        Lines.decided(record, verdict).map(Manager.Event.Text.lift.carried(_))
+      case Waits(record, Ruling.Leave(why)) =>
+        Some(
+          Manager.Event.Text.lift.carried(
+            Lines.of(
+              s"approval #${Lines.number(record.id)} (${Lines.text(record.proposed.kind)}) left for a person: " +
+                Ruling.Words.held(why)
+            )
+          )
+        )
+      case Waits(_, Ruling.Approve(_) | Ruling.Reject(_)) | Gone(_) | Failed(_, _) => None
+
+    def worklog: Option[QueueItem.Text] = this match
+      case Decided(record, verdict) =>
+        Lines
+          .decided(record, verdict)
+          .map(line => QueueItem.Text.lift.carried(Lines.cut(Lines.marked(line), 1000)))
+      case Waits(_, _) | Gone(_) | Failed(_, _) => None
 
   def articlePlan: Approval.Kind = Approval.Kind("article-plan")
   def articlePublish: Approval.Kind = Approval.Kind("article-publish")
@@ -187,6 +253,29 @@ object CheckedDecisions:
   private object Notes extends Newtype[String, Pure]:
     private[CheckedDecisions] def automatic(note: ApprovalService.Note): Boolean =
       unwrap(lift.carried(note)).startsWith(Ruling.Words.prefix)
+
+  private object Lines extends Newtype[String, Pure]:
+    private[CheckedDecisions] def of(line: String): T = carry(line)
+    private[CheckedDecisions] def marked(line: T): T = carry(s"${Ruling.Words.prefix} ${unwrap(line)}")
+    private[CheckedDecisions] def cut(line: T, most: Int): T = carry(unwrap(line).take(most))
+    private[CheckedDecisions] def text[A](value: A)(using source: Newtype.Lift[A, String, Pure]): String =
+      unwrap(lift.carried(value))
+    private[CheckedDecisions] def number(id: Approval.Id): Long = Ids.raw(id)
+    private[CheckedDecisions] def decided(record: ApprovalService.Record, verdict: Ruling): Option[T] =
+      val what = s"${text(record.proposed.kind)} #${number(record.id)} (${text(record.proposed.subject)})"
+      val failed =
+        if record.state == DecisionState.Failed then
+          s" — applying it failed: ${record.result.fold("")(result => text(result))}"
+        else ""
+      verdict match
+        case Ruling.Approve(why) =>
+          Some(carry(s"$what approved by the autopilot's checks: ${Ruling.Words.approved(why)}$failed"))
+        case Ruling.Reject(why) =>
+          Some(carry(s"$what rejected by the autopilot's checks: ${Ruling.Words.rejected(why)}$failed"))
+        case Ruling.Leave(_) => None
+
+  private object Ids extends Newtype[Long, Pure]:
+    private[CheckedDecisions] def raw(id: Approval.Id): Long = unwrap(lift.carried(id))
 
   private object Moment extends Newtype[Instant, Pure]:
     private[CheckedDecisions] def dayStart(clock: Clock): T = carry(clock.instant().truncatedTo(ChronoUnit.DAYS))

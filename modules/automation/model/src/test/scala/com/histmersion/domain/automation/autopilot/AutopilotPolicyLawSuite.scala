@@ -113,9 +113,15 @@ final class AutopilotPolicyLawSuite extends FunSuite:
             subGoals = Raw.count(subGoals),
             queries = Raw.count(queries),
             works = Raw.count(works),
-            depth = Raw.count(depth)
+            depth = Raw.count(depth),
+            openSubGoals = Raw.count(0)
           )
-          check.verdict(deepest = Raw.count(3), today = Raw.count(today), cap = Raw.count(4)) match
+          check.verdict(
+            deepest = Raw.count(3),
+            today = Raw.count(today),
+            cap = Raw.count(4),
+            mostOpen = Raw.count(3)
+          ) match
             case Ruling.Approve(_) =>
               subGoals + queries + works > 0 && (subGoals == 0 || depth < 3) && today < 4
             case Ruling.Reject(Ruling.Rejected.TooDeep(_, _, _)) => subGoals > 0 && depth >= 3

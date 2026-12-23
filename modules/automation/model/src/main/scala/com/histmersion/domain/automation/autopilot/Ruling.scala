@@ -55,6 +55,7 @@ object Ruling:
     case CapReached(today: Count, cap: Count)
     case Gate(reason: AutoDecisions.Reason)
     case Unreadable
+    case OpenSubGoals(open: Count, proposed: Count, most: Count)
 
   private[autopilot] object Words extends Newtype[String, Pure]:
     private[autopilot] def note(verb: String, why: String): ApprovalService.Note =
@@ -85,6 +86,21 @@ object Ruling:
       case Rejected.TooDeep(subGoals, depth, deepest) =>
         s"it proposes ${number(subGoals)} sub-goal(s) for a goal ${number(depth)} level(s) below a root; " +
           s"sub-goals stop at depth ${number(deepest)}"
+    private[autopilot] def held(why: Held): String = why match
+      case Held.OverCap(articles, cap) =>
+        s"the plan's ${number(articles)} article(s) exceed the day's cap of ${number(cap)} for its area"
+      case Held.CapReached(today, cap)             => s"the day's cap is reached (${number(today)} of ${number(cap)})"
+      case Held.Gate(reason)                       => gate(reason)
+      case Held.Unreadable                         => "the approval carries nothing the checks can read"
+      case Held.OpenSubGoals(open, proposed, most) =>
+        s"the goal has ${number(open)} unfinished sub-goal(s) and the plan adds ${number(proposed)}; " +
+          s"at most ${number(most)} are opened by code"
+    private def gate(reason: AutoDecisions.Reason): String = reason match
+      case AutoDecisions.Reason.Manual          => "its kind is decided by a person"
+      case AutoDecisions.Reason.NoAuthority     => "the autopilot holds no authority to decide it"
+      case AutoDecisions.Reason.Draining        => "the autopilot is draining"
+      case AutoDecisions.Reason.CapReached(cap) =>
+        s"the day's cap of ${AutoDecisions.Count.counted(cap).toString} is reached"
     private def failure(failed: Failed): String = failed match
       case Failed.SlugTaken(slug)               => s"${text(slug)}: the slug is taken now"
       case Failed.FewSources(slug, hits, least) =>
