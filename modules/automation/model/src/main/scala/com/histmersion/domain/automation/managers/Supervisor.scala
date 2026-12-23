@@ -1,9 +1,9 @@
 package com.histmersion
 package domain.automation.managers
 
-import domain.automation.agents.{AgentRole, Lease, LeaseService, RunOptions, RunService, RunState}
+import domain.automation.agents.{AgentRole, Engine, Lease, LeaseService, RunOptions, RunService, RunState}
 import domain.automation.autopilot.Housekeeper
-import domain.automation.models.Chain
+import domain.automation.models.{Budgets, Chain}
 import domain.automation.scheduler.SchedulerService
 import domain.automation.subjects.{Approval, Goal}
 import domain.automation.workflows.ManagerKindDefinition
@@ -18,10 +18,12 @@ import hearth.kindlings.optics.syntax.*
 import java.time.{Clock, Duration}
 
 import scala.annotation.tailrec
+import scala.caps.SharedCapability
 
 final class Supervisor(
     managers: ManagerService,
     runs: RunService,
+    engine: Engine,
     leases: LeaseService,
     schedules: ScheduleService,
     kinds: Vector[ManagerKindDefinition],
@@ -29,22 +31,13 @@ final class Supervisor(
     tasks: Supervisor.Tasks,
     scheduler: SchedulerService,
     settings: Supervisor.Settings,
+    caps: Supervisor.Caps,
     clock: Clock,
     sources: Supervisor.Sources
-):
+) extends SharedCapability:
   private def now: Manager.Time = Manager.Time.at(clock)
 
-  private object Site extends ManagerKindDefinition.Site:
-    def add(added: Manager.Item.Added): Either[Problems, Manager.Item] = managers.add(added)
-    def chain(into: Manager.Id, added: Manager.Item.Added): Either[Problems, Manager.Item] =
-      managers.add(added.modify(_.key.manager).setTo(into))
-    def event(written: Manager.Event.Written): Either[Problems, Manager.Event] = managers.appended(written)
-    def approval(id: Approval.Id): Either[Problems, ManagerKindDefinition.Decided] = approvals.decided(id)
-    def items(manager: Manager.Id, statuses: Set[Manager.Item.Status]): Either[Problems, Vector[Manager.Item]] =
-      managers.items(manager, statuses)
-    def standing(manager: Manager.Id): Either[Problems, Vector[Manager.Hint]] =
-      managers.hints(manager, Manager.Hint.Listed.Live)
-    def now: Manager.Time = Supervisor.this.now
+  private val site: ManagerKindDefinition.Site = Supervisor.KindSite(managers, approvals, clock)
 
   def tick(lease: Lease)(using Creator): Either[Problems, Supervisor.Report] = tick(lease, Supervisor.Chores.none)
 
@@ -66,7 +59,7 @@ final class Supervisor(
           .map(turns => Supervisor.Report.empty.modify(_.housework).setTo(turns))
       )
       val dispatched = dispatch(lease)
-      val pruned = managers.pruned(Manager.Time.before(now, settings.keepEvents)).map(_.size)
+      val pruned = leases.fenced(lease)(managers.pruned(Manager.Time.before(now, settings.keepEvents))).map(_.size)
       Supervisor.Report
         .joined((converted +: reports) ++ Vector(housework, dispatched))
         .modify(_.failures)
@@ -76,10 +69,10 @@ final class Supervisor(
   private def upkeep(lease: Lease, manager: Manager, kind: ManagerKindDefinition): Either[Problems, Supervisor.Report] =
     for
       evaluated <- evaluated(lease, manager, kind)
-      released <- released(manager)
-      fired <- fired(manager, kind)
+      released <- released(lease, manager)
+      fired <- fired(lease, manager, kind)
       refilled <-
-        if manager.state == Manager.State.Active then kind.refill(manager, Site).flatMap(added(_))
+        if manager.state == Manager.State.Active then leases.fenced(lease)(kind.refill(manager, site).flatMap(added(_)))
         else Right(Vector.empty)
     yield Supervisor.Report(
       started = Vector.empty,
@@ -121,20 +114,22 @@ final class Supervisor(
             Supervisor.settled(record.state) match
               case None          => Right(None)
               case Some(outcome) =>
-                val verdict = outcome match
-                  case ManagerKindDefinition.Settled.Outcome.Done =>
-                    kind.evaluate(manager, item, ManagerKindDefinition.Settled(run, outcome, None), Site)
-                  case ManagerKindDefinition.Settled.Outcome.Failed =>
-                    Right(ManagerKindDefinition.Verdict.Redo(ManagerKindDefinition.Note("run failed")))
-                  case ManagerKindDefinition.Settled.Outcome.Cancelled =>
-                    Right(
-                      ManagerKindDefinition.Verdict.Stop(
-                        Manager.Item.Outcome("stopped: its run was cancelled"),
-                        None,
-                        item.state
+                leases.fenced(lease) {
+                  val verdict = outcome match
+                    case ManagerKindDefinition.Settled.Outcome.Done =>
+                      kind.evaluate(manager, item, ManagerKindDefinition.Settled(run, outcome, None), site)
+                    case ManagerKindDefinition.Settled.Outcome.Failed =>
+                      Right(ManagerKindDefinition.Verdict.Redo(ManagerKindDefinition.Note("run failed")))
+                    case ManagerKindDefinition.Settled.Outcome.Cancelled =>
+                      Right(
+                        ManagerKindDefinition.Verdict.Stop(
+                          Manager.Item.Outcome("stopped: its run was cancelled"),
+                          None,
+                          item.state
+                        )
                       )
-                    )
-                verdict.flatMap(found => applied(lease, manager, item, run, found)).map(_ => Some(item.id))
+                  verdict.flatMap(found => applied(lease, manager, item, run, found)).map(_ => Some(item.id))
+                }
 
   private def requeued(lease: Lease, item: Manager.Item): Either[Problems, Option[Manager.Item.Id]] =
     leases.fenced(lease) {
@@ -247,12 +242,12 @@ final class Supervisor(
     }
 
   private def finished(manager: Manager, item: Manager.Item): Either[Problems, Unit] =
-    kinds.find(_.kind == manager.kind).fold(Right(()))(_.afterDone(manager, item, Site))
+    kinds.find(_.kind == manager.kind).fold(Right(()))(_.afterDone(manager, item, site))
 
-  private def released(manager: Manager): Either[Problems, Vector[Manager.Item.Id]] =
+  private def released(lease: Lease, manager: Manager): Either[Problems, Vector[Manager.Item.Id]] =
     managers.items(manager.id, Set(Manager.Item.Status.Held)).flatMap { held =>
       sources.present(held.flatMap(_.hold).flatMap(_.untilSource).toSet).flatMap { present =>
-        Supervisor.all(held)(item => release(manager, item, present)).map(_.flatten)
+        Supervisor.all(held)(item => leases.fenced(lease)(release(manager, item, present))).map(_.flatten)
       }
     }
 
@@ -302,24 +297,27 @@ final class Supervisor(
         yield Some(item.id)
     }
 
-  private def fired(manager: Manager, kind: ManagerKindDefinition): Either[Problems, Option[Manager.Id]] =
+  private def fired(lease: Lease, manager: Manager, kind: ManagerKindDefinition): Either[Problems, Option[Manager.Id]] =
     manager.cron.orElse(kind.cron) match
       case None       => Right(None)
       case Some(text) =>
         Cron.parse(text).flatMap { cron =>
           Cron.Step.at(manager.state, Some(cron), manager.nextTick, Manager.Time.firing(now)) match
             case Cron.Step.Idle           => Right(None)
-            case Cron.Step.Schedule(next) => managers.scheduled(manager.id, next).map(_ => None)
-            case Cron.Step.Fire(next)     =>
-              for
-                found <- kind.fire(manager, Site)
-                _ <- added(found).map(_ => ())
-                _ <- managers.scheduled(manager.id, next)
-                _ <- managers.appended(
-                  Manager.Event
-                    .Written(manager.id, None, None, Manager.Event.Kind.Fired, Manager.Event.Text("cron fired"))
-                )
-              yield Some(manager.id)
+            case Cron.Step.Schedule(next) =>
+              leases.fenced(lease)(managers.scheduled(manager.id, next)).map(_ => None)
+            case Cron.Step.Fire(next) =>
+              leases.fenced(lease) {
+                for
+                  found <- kind.fire(manager, site)
+                  _ <- added(found).map(_ => ())
+                  _ <- managers.scheduled(manager.id, next)
+                  _ <- managers.appended(
+                    Manager.Event
+                      .Written(manager.id, None, None, Manager.Event.Kind.Fired, Manager.Event.Text("cron fired"))
+                  )
+                yield Some(manager.id)
+              }
         }
 
   private def dispatch(lease: Lease)(using Creator): Supervisor.Report =
@@ -350,62 +348,138 @@ final class Supervisor(
   private def started(lease: Lease, manager: Manager, kind: ManagerKindDefinition, item: Manager.Item)(using
       Creator
   ): Either[Problems, Option[Manager.Item.Id]] =
-    kind.dispatch(manager, item, Site).flatMap {
+    kind.dispatch(manager, item, site).flatMap {
       case ManagerKindDefinition.Dispatch.Start(workflow, state, params, budget) =>
-        val request = RunService.Request(
-          pipeline = RunJobs.Pipeline.lift.rewrapped(workflow),
-          target = RunJobs.Target.lift.rewrapped(item.target),
-          params = params,
-          dry = RunJobs.Dry.No,
-          starter = Some(Principal.System(SystemRole.Managers)),
-          specification = RunJobs.Specification.empty
-            .modify(_.goal)
-            .setTo(manager.goal.map(RunJobs.Goal.lift.rewrapped(_)))
-            .modify(_.origin)
-            .setTo(Some(RunJobs.Origin("manager")))
-            .modify(_.manager)
-            .setTo(Some(RunJobs.Manager.lift.rewrapped(manager.id)))
-            .modify(_.managerItem)
-            .setTo(Some(RunJobs.ManagerItem.lift.rewrapped(item.id)))
-            .modify(_.budgetUsd)
-            .setTo(budget)
-        )
-        leases.fenced(lease) {
-          for
-            record <- runs.start(lease, request)
-            change = Manager.Item.Change
-              .of(item)
-              .modify(_.status)
-              .setTo(Manager.Item.Status.Active)
-              .modify(_.run)
-              .setTo(Some(record.row.id))
-              .modify(_.state)
-              .setTo(state)
-              .modify(_.attempts)
-              .using(Manager.Item.Attempts.next)
-            _ <- managers.transition(item.id, Manager.Item.Status.Pending, change, Manager.Item.Status.Move.Proceed)
-            hints <- managers.live(manager.id, Some(item.id))
-            _ <- managers.consumed(hints.map(_.id), record.row.id).map(_ => ())
-            _ <- managers.appended(
-              Manager.Event.Written(
-                manager.id,
-                Some(item.id),
-                Some(record.row.id),
-                Manager.Event.Kind.Started,
-                Manager.Event.Text.lift.rewrapped(item.target)
-              )
-            )
-          yield Some(item.id)
+        caps.run.flatMap { perRun =>
+          val request = RunService.Request(
+            pipeline = RunJobs.Pipeline.lift.rewrapped(workflow),
+            target = RunJobs.Target.lift.rewrapped(item.target),
+            params = params,
+            dry = RunJobs.Dry.No,
+            starter = Some(Principal.System(SystemRole.Managers)),
+            specification = RunJobs.Specification.empty
+              .modify(_.goal)
+              .setTo(manager.goal.map(RunJobs.Goal.lift.rewrapped(_)))
+              .modify(_.origin)
+              .setTo(Some(RunJobs.Origin("manager")))
+              .modify(_.manager)
+              .setTo(Some(RunJobs.Manager.lift.rewrapped(manager.id)))
+              .modify(_.managerItem)
+              .setTo(Some(RunJobs.ManagerItem.lift.rewrapped(item.id)))
+              .modify(_.budgetUsd)
+              .setTo(Some(budget.getOrElse(RunJobs.BudgetUsd.lift.carried(perRun.usd))))
+              .modify(_.budgetTokens)
+              .setTo(Some(RunJobs.BudgetTokens.lift.carried(perRun.tokens)))
+          )
+          engine.admit(request) match
+            case Left(problems)  => refused(lease, manager, item, problems)
+            case Right(admitted) =>
+              engine
+                .started(lease, admitted) { record =>
+                  val change = Manager.Item.Change
+                    .of(item)
+                    .modify(_.status)
+                    .setTo(Manager.Item.Status.Active)
+                    .modify(_.run)
+                    .setTo(Some(record.row.id))
+                    .modify(_.state)
+                    .setTo(state)
+                    .modify(_.attempts)
+                    .using(Manager.Item.Attempts.next)
+                  for
+                    _ <- managers.transition(
+                      item.id,
+                      Manager.Item.Status.Pending,
+                      change,
+                      Manager.Item.Status.Move.Proceed
+                    )
+                    hints <- managers.live(manager.id, Some(item.id))
+                    _ <- managers.consumed(hints.map(_.id), record.row.id).map(_ => ())
+                    _ <- managers.appended(
+                      Manager.Event.Written(
+                        manager.id,
+                        Some(item.id),
+                        Some(record.row.id),
+                        Manager.Event.Kind.Started,
+                        Manager.Event.Text.lift.rewrapped(item.target)
+                      )
+                    )
+                  yield ()
+                }
+                .map(_ => Some(item.id))
         }
       case ManagerKindDefinition.Dispatch.Settle(status, outcome) =>
         val change = Manager.Item.Change.of(item).modify(_.status).setTo(status).modify(_.outcome).setTo(Some(outcome))
-        managers
-          .transition(item.id, Manager.Item.Status.Pending, change, Manager.Item.Status.Move.Proceed)
+        leases
+          .fenced(lease)(
+            managers.transition(item.id, Manager.Item.Status.Pending, change, Manager.Item.Status.Move.Proceed)
+          )
           .map(_ => None)
       case ManagerKindDefinition.Dispatch.PreCheck(_) | ManagerKindDefinition.Dispatch.Wait(_) => Right(None)
     }
 
+  private def refused(
+      lease: Lease,
+      manager: Manager,
+      item: Manager.Item,
+      problems: Problems
+  ): Either[Problems, Option[Manager.Item.Id]] =
+    val outcome = Manager.Item.Outcome("its run was refused at start")
+    val change = settings.retries.after(item.failures) match
+      case Manager.Retries.Next.Retry(failures, after) =>
+        Manager.Item.Change
+          .of(item)
+          .modify(_.failures)
+          .setTo(failures)
+          .modify(_.notBefore)
+          .setTo(Some(Manager.Time.after(now, after)))
+          .modify(_.outcome)
+          .setTo(Some(outcome))
+      case Manager.Retries.Next.Stop(failures) =>
+        Manager.Item.Change
+          .of(item)
+          .modify(_.status)
+          .setTo(Manager.Item.Status.Stopped)
+          .modify(_.failures)
+          .setTo(failures)
+          .modify(_.outcome)
+          .setTo(Some(Manager.Item.Outcome("stopped: its run was refused too often")))
+    leases
+      .fenced(lease) {
+        for
+          moved <- managers.transition(item.id, Manager.Item.Status.Pending, change, Manager.Item.Status.Move.Proceed)
+          _ <- managers.appended(
+            Manager.Event.Written(
+              manager.id,
+              Some(item.id),
+              None,
+              if moved.status == Manager.Item.Status.Stopped then Manager.Event.Kind.Stopped
+              else Manager.Event.Kind.Evaluated,
+              Supervisor.noted(moved)
+            )
+          )
+        yield None
+      }
+      .left
+      .map(_.concat(problems))
+
 object Supervisor:
+  trait Caps:
+    def run: Either[Problems, Budgets.PerRun]
+
+  final private class KindSite(managers: ManagerService, approvals: Approvals, clock: Clock)
+      extends ManagerKindDefinition.Site:
+    def add(added: Manager.Item.Added): Either[Problems, Manager.Item] = managers.add(added)
+    def chain(into: Manager.Id, added: Manager.Item.Added): Either[Problems, Manager.Item] =
+      managers.add(added.modify(_.key.manager).setTo(into))
+    def event(written: Manager.Event.Written): Either[Problems, Manager.Event] = managers.appended(written)
+    def approval(id: Approval.Id): Either[Problems, ManagerKindDefinition.Decided] = approvals.decided(id)
+    def items(manager: Manager.Id, statuses: Set[Manager.Item.Status]): Either[Problems, Vector[Manager.Item]] =
+      managers.items(manager, statuses)
+    def standing(manager: Manager.Id): Either[Problems, Vector[Manager.Hint]] =
+      managers.hints(manager, Manager.Hint.Listed.Live)
+    def now: Manager.Time = Manager.Time.at(clock)
+
   def libraryWide: Set[ManagerKindDefinition.Kind] =
     Set(ManagerKindDefinition.Kind("review"), ManagerKindDefinition.Kind("enrich"))
 

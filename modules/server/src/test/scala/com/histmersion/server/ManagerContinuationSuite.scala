@@ -142,6 +142,7 @@ final class ManagerContinuationSuite extends FunSuite:
         val supervisor = Supervisor(
           managers,
           runs,
+          SupervisorContract.starts(runs, leases, kinds),
           leases,
           schedules,
           kinds,
@@ -161,6 +162,7 @@ final class ManagerContinuationSuite extends FunSuite:
             ),
             keepEvents = Span.ofDays(30)
           ),
+          SupervisorContract.caps,
           clock,
           Supervisor.Sources.none
         )

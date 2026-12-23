@@ -1,9 +1,19 @@
 package com.histmersion
 package server
 
-import domain.automation.agents.{Lease, LeaseService, RunService, RunState}
+import domain.automation.agents.{
+  Engine as RunEngine,
+  Lease,
+  LeaseService,
+  RunService,
+  RunState,
+  RunSteps,
+  StepJournal,
+  StoredStepFailures
+}
 import domain.automation.autopilot.Housekeeper
 import domain.automation.managers.{Cron, Manager, ManagerService, RaisedTasks, ScheduleService, Supervisor}
+import domain.automation.models.{Budgets, Usage}
 import domain.automation.scheduler.{Pass, SchedulerService}
 import domain.automation.subjects.{Approval, Goal}
 import domain.automation.workflows.{Housework, ManagerKindDefinition, WorkflowDefinition}
@@ -13,6 +23,7 @@ import domain.kernel.principal.{Principal, SystemRole}
 import domain.kernel.problem.Problems
 import kernel.Newtype
 import kernel.boundary.text.Show.shown
+import util.database.SharedMemory
 import util.jobs.RunJobs
 import util.nonempty.NonEmptyVector
 import util.runtime.Scope
@@ -41,6 +52,7 @@ abstract class SupervisorContract extends SchedulerServiceContract:
     Supervisor(
       engine.managers,
       engine.runs,
+      SupervisorContract.starts(engine.runs, engine.leases, Vector(kind)),
       engine.leases,
       engine.schedules,
       Vector(kind),
@@ -58,6 +70,7 @@ abstract class SupervisorContract extends SchedulerServiceContract:
         ),
         keepEvents = Duration.ofDays(30)
       ),
+      SupervisorContract.caps,
       TestComposition.clock,
       held => Right(held.intersect(present))
     )
@@ -457,6 +470,35 @@ abstract class SupervisorContract extends SchedulerServiceContract:
     }
 
 object SupervisorContract:
+  def starts(runs: RunService, leases: LeaseService, kinds: Vector[ManagerKindDefinition]): RunEngine =
+    val memory = SharedMemory()
+    RunEngine(
+      runs,
+      StepJournal.InMemory(memory.cell(Vector.empty), runs, StoredStepFailures(), leases = leases),
+      leases,
+      new RunEngine.Workflows:
+        def pipelines: Set[RunJobs.Pipeline] =
+          kinds
+            .flatMap(_.items)
+            .map(_.work)
+            .collect { case ManagerKindDefinition.Work.Pipeline(workflow) => RunJobs.Pipeline.lift.rewrapped(workflow) }
+            .toSet
+        def run(record: RunService.Record, steps: RunSteps): Either[RunSteps.Halt, Unit] = Right(())
+      ,
+      TestComposition.clock,
+      memory,
+      RunErrors(ServerAnswers(), ids = RunServiceContract.ids(LeaseServiceContract.moving)),
+      RunSupervisorFixture.watchdog
+    )
+
+  def caps: Supervisor.Caps = new Supervisor.Caps:
+    def run: Either[Problems, Budgets.PerRun] = Right(
+      Budgets.PerRun(Amounts.usd(BigDecimal(1)), Usage.Tokens(100_000L))
+    )
+
+  object Amounts extends Newtype[BigDecimal, Pure]:
+    def usd(raw: BigDecimal): Budgets.Usd = Budgets.Usd.lift.carried(carry(raw))
+
   final case class Engine(
       managers: ManagerService,
       runs: RunService,
