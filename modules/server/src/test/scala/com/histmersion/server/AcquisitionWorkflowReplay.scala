@@ -239,6 +239,9 @@ object AcquisitionWorkflowReplay extends Assertions:
         )
       )
     )
+    assertEquals(asked.row.specification.targetKind, Some(RunJobs.TargetKind("goal")))
+    assertEquals(asked.row.specification.goal, Some(RunJobs.Goal.lift.carried(goal)))
+    assertEquals(asked.row.specification.citekey, None)
     val outcome = value(initial.execute(lease, asked.row.id))
     val activeWorker = if scenario == Scenario.Resume then worker else firstWorker
     val finished = if scenario == Scenario.Resume then

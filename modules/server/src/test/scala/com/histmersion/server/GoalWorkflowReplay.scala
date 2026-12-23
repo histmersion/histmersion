@@ -215,12 +215,19 @@ object GoalWorkflowReplay extends Assertions:
           token: Secret[RunToken.Text]
       ): ModelStep =
         ModelStep(None, known, Vector.empty, None, None)
+    val registered = AgentRegistry(
+      composition.libraryAgentTools,
+      composition.researchAgentTools,
+      composition.approvalEffects,
+      workflowDefinitions = Vector(GoalPlanning.definition),
+      programs = Vector(program)
+    )
     val programs = RunPrograms(
-      Vector(program),
+      registered.programs,
       new RunPrograms.Principals:
         def starter(record: RunService.Record): Either[Problems, Principal] = Right(Principal.Local)
       ,
-      composition.agentRegistry.contributions,
+      registered.contributions,
       authorizer,
       StepTokens(tokens, authorizer, RunToken.Grace.of(Duration.ofSeconds(60))),
       new RunPrograms.Clients:
@@ -256,6 +263,9 @@ object GoalWorkflowReplay extends Assertions:
         )
       )
     )
+    assertEquals(queued.row.specification.targetKind, Some(RunJobs.TargetKind("goal")))
+    assertEquals(queued.row.specification.goal, Some(RunJobs.Goal.lift.carried(CurrencyWorkflowContract.goal)))
+    assertEquals(queued.row.specification.citekey, None)
     val result = value(first.execute(lease, queued.row.id))
     assertEquals(calls.get().size, 2)
     assertEquals(selections.get(), 1)

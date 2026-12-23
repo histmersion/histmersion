@@ -18,6 +18,7 @@ import domain.automation.agents.{
   StepTokens,
   ToolName
 }
+import domain.automation.goals.GoalPlanning
 import domain.automation.models.{
   Admissions,
   Budgets,
@@ -41,6 +42,7 @@ import domain.automation.models.{
 import domain.kernel.creator.Creator
 import domain.kernel.principal.Principal
 import domain.kernel.problem.Problems
+import domain.library.workflows.{AcquisitionSweep, CurrencyCheck, EnrichSource}
 import kernel.Newtype
 import operations.grant.Authorizer
 import util.database.{SharedMemory, SharedState}
@@ -113,13 +115,25 @@ final class WorkflowModelReplay(
 
   def engine(program: RunProgram, composition: Composition^, authorizer: Authorizer): Engine^ =
     val tokens = RunTokens(world.clock, Random(71L), SharedState(Vector.empty))
+    val registered = AgentRegistry(
+      composition.libraryAgentTools,
+      composition.researchAgentTools,
+      composition.approvalEffects,
+      workflowDefinitions = Vector(
+        CurrencyCheck.definition,
+        GoalPlanning.definition,
+        EnrichSource.definition,
+        AcquisitionSweep.definition
+      ),
+      programs = Vector(program)
+    )
     val programs = RunPrograms(
-      Vector(program),
+      registered.programs,
       new RunPrograms.Principals:
         def starter(record: RunService.Record): Either[Problems, Principal] =
           Right(record.row.starter.getOrElse(Principal.Anonymous))
       ,
-      composition.agentRegistry.contributions,
+      registered.contributions,
       authorizer,
       StepTokens(tokens, authorizer, RunToken.Grace.of(Duration.ofSeconds(60))),
       RunBudgetClients(clients, admissions, spending, world.clock, world.storage.journal),

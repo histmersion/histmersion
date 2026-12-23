@@ -231,6 +231,8 @@ object RuntimeWorkflowReplay extends Assertions:
         )
       )
     )
+    assertEquals(queued.row.specification.targetKind, Some(RunJobs.TargetKind("source")))
+    assertEquals(queued.row.specification.citekey, Some(RunJobs.Citekey.lift.carried(key)))
     val paused = value(initial.execute(lease, queued.row.id, control))
     assertEquals(paused.state, RunState.Paused)
     assertEquals(value(world.sources.get(key)), before)

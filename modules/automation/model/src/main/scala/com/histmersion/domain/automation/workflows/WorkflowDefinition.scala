@@ -3,7 +3,9 @@ package domain.automation.workflows
 
 import domain.automation.agents.{AgentDefinition, AgentRole, ToolName}
 import kernel.Newtype
+import util.jobs.RunJobs
 
+import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
 
 trait WorkflowDefinition:
@@ -32,6 +34,17 @@ object WorkflowDefinition:
     case Article extends Target(Target.Name("article"))
     case Goal extends Target(Target.Name("goal"))
     case Manager extends Target(Target.Name("manager"))
+
+    def specification(target: RunJobs.Target, previous: RunJobs.Specification): RunJobs.Specification =
+      val contextual = previous
+        .modify(_.targetKind)
+        .setTo(Some(RunJobs.TargetKind.lift.carried(name)))
+        .modify(_.citekey)
+        .setTo(None)
+      this match
+        case Source            => contextual.modify(_.citekey).setTo(Some(RunJobs.Citekey.lift.carried(target)))
+        case Goal              => contextual.modify(_.goal).setTo(Some(RunJobs.Goal.lift.carried(target)))
+        case Article | Manager => contextual
 
   object Target:
     type Name = Name.T
