@@ -1,6 +1,8 @@
-package com.histmersion.domain.library.findings
+package com.histmersion
+package domain.library.findings
 
-import com.histmersion.domain.library.Citekey
+import domain.library.Citekey
+
 import munit.FunSuite
 
 final class NumberedSuite extends FunSuite:
