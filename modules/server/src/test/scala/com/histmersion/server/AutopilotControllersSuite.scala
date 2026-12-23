@@ -50,7 +50,8 @@ final class AutopilotControllersSuite extends FunSuite:
         approvals,
         CheckedDecisions.Goals.unranked,
         Live.fixed(settings),
-        clock
+        clock,
+        memory
       ),
       managers,
       autopilot
@@ -104,6 +105,19 @@ final class AutopilotControllersSuite extends FunSuite:
     assertEquals(
       Vector("seed:goal-a", "watch:goal-a", "watch:goal-b").map(state(here, _)),
       Vector(Manager.State.Active, Manager.State.Stopped, Manager.State.Paused)
+    )
+
+  test("M1: a second pause keeps the managers the first one paused, and working resumes them"):
+    val here = world
+    created(here, id = "seed:goal-a", kind = "seed", Manager.State.Active)
+    created(here, id = "watch:goal-a", kind = "watch", Manager.State.Active)
+    val _ = ok(choose(here, "pause"))
+    val again = ok(choose(here, "pause"))
+    assertEquals(again.paused, Vector(AutopilotInfo.Text("seed:goal-a"), AutopilotInfo.Text("watch:goal-a")))
+    val _ = ok(choose(here, "working"))
+    assertEquals(
+      Vector("seed:goal-a", "watch:goal-a").map(state(here, _)),
+      Vector(Manager.State.Active, Manager.State.Active)
     )
 
   test("finish drains and records who; an unknown mode is refused and changes nothing"):

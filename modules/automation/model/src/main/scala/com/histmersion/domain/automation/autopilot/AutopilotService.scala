@@ -82,8 +82,15 @@ object AutopilotService:
             .modify(_.drained)
             .setTo(None)
         case Mode.Finish =>
-          changed.modify(_.switch).setTo(Switch.On).modify(_.drain).setTo(record.drain.orElse(Some(change)))
-        case Mode.Pause => changed.modify(_.switch).setTo(Switch.Off).modify(_.paused).setTo(paused)
+          changed
+            .modify(_.switch)
+            .setTo(Switch.On)
+            .modify(_.paused)
+            .setTo(Vector.empty)
+            .modify(_.drain)
+            .setTo(record.drain.orElse(Some(change)))
+        case Mode.Pause =>
+          changed.modify(_.switch).setTo(Switch.Off).modify(_.paused).setTo((record.paused ++ paused).distinct)
 
     def settled(record: Record, queued: AutoDecisions.Count, running: AutoDecisions.Count, at: At): Record =
       val after = AutoDecisions.Drainage.after(record.drainage, queued = queued, running = running)
