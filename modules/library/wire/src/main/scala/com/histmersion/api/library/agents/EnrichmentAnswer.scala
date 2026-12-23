@@ -1,6 +1,7 @@
 package com.histmersion
 package api.library.agents
 
+import api.library.agents.Schemas.omittableCollection
 import kernel.Newtype
 import kernel.boundary.json.NewtypeJson.given
 import kernel.boundary.json.WireConfig.Strict.given
@@ -8,7 +9,6 @@ import kernel.boundary.json.WireConfig.Strict.given
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
 import hearth.kindlings.tapirschemaderivation.KindlingsSchema
 import io.github.iltotore.iron.constraint.any.Pure
-import sttp.tapir.{Schema, SchemaType}
 import sttp.tapir.Schema.annotations.{customise, description, encodedName}
 
 object EnrichmentAnswer:
@@ -16,12 +16,6 @@ object EnrichmentAnswer:
   object Text extends Newtype[String, Pure]
   type Number = Number.T
   object Number extends Newtype[Long, Pure]
-
-  private def omittableCollection[A](schema: Schema[?]): Schema[?] = schema.schemaType match
-    case optional: SchemaType.SOption[?, ?] =>
-      val collection = optional.element.as[Option[Vector[A]]].default(None)
-      schema.description.fold(collection)(collection.description)
-    case _ => schema
 
   @encodedName("StatedYear")
   final case class Year(

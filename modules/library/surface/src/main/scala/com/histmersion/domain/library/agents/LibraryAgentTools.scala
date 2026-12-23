@@ -183,6 +183,9 @@ object LibraryAgentTools:
     final def inputSchema: Contribution.Schema =
       Contribution.Schema.lift.carried(ToolInput.of[A])
 
+    final override def modelSchema: Contribution.Schema =
+      Contribution.Schema.lift.carried(ToolInput.document(summon[KindlingsSchema[A]].schema))
+
     final def reads: Set[Contribution.Read] = Set(Contribution.Read.Library)
 
     final def call(arguments: Contribution.Arguments)(using

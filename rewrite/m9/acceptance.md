@@ -4014,3 +4014,27 @@ parameters. A clean automation-model compile retains the diagnostic, while javap
 constructor. RunModelsSuite spells those three calls as new RunSteps with the same arguments and defaults.
 Both uncached model-bracket cases then pass with none ignored. The Scala file passes ImportConventions,
 and the full format check and failure canary pass. No compiler flag, rule or production behavior changes.
+
+### 16.48 Retain model tool schemas and the declared tool order
+
+Tool contributions distinguish their MCP input fragment from their model schema, with the former retained
+as the default for contributions without a separate model document. Library read tools derive both from the
+same wire records. Model documents retain the captured dialect and names; MCP fragments retain their existing
+title/dialect policy. The private library schema annotation is shared by answer and read-tool records.
+
+RunModels offers the definition's distinct, ordered names only when the tool is both lent and implemented,
+and supplies that actual order to whole-step clients. Rendering metadata never calls a tool. WireConfig.OmitNone
+lives in the existing boundary-json home and omits absent read-input fields while preserving unknown-field
+tolerance; the existing default and strict configurations remain unchanged. Search collections remain
+explicit Option values and derive omittable, array-valued properties with their original descriptions.
+
+This step groups AgentTool, RunModels, RunModelsMetadataSuite, WireConfig, LibraryAgentTools, EnrichmentAnswer,
+LibraryToolInput, Schemas and LibraryToolInputSuite. The three metadata cases, two existing model-bracket cases,
+four read-input cases and four enrichment-answer cases pass uncached with none ignored. All 233 model cases and
+20 boundary JSON cases pass. The nine Scala files pass ImportConventions, and the full format check and failure
+canary pass. All 26 architecture cases pass after a clean server compile resolves the known EndpointSecurityInputsOps
+cycle. The selected original execution matches both the classifier and first findings request, including their
+schemas and ordered tool descriptors. It then differs only in the retry's validation bullet: the generic quote
+text still lacks the finding location and match score. Its retained previous answer matches byte for byte.
+The strict documentation check passes. No full frozen-block credit, reference replacement,
+enforcement change or native build is claimed.
