@@ -166,6 +166,7 @@ import domain.automation.approvals.{
 }
 import domain.automation.autopilot.{
   AutopilotControllers,
+  AutopilotDrain,
   AutopilotGoals,
   AutopilotHandlers,
   AutopilotService,
@@ -1529,7 +1530,19 @@ final class Composition(
     )
   )
   lazy val housekeepingJobs: Housekeeping.Jobs^ =
-    Housekeeping.Jobs(backups.jobs, backups.settings, lintService, authorizer, queues, clock)
+    Housekeeping.Jobs(
+      backups.jobs,
+      backups.settings,
+      lintService,
+      authorizer,
+      queues,
+      clock,
+      new Housekeeping.Failures:
+        def unrecorded(chore: Housekeeping.Chore, problems: Problems): Unit =
+          Logger.root.error(
+            s"housekeeping: the worklog line of ${chore.toString} was not written: ${problems.toString}"
+          )
+    )
   lazy val autopilotWork: Vector[Housework] =
     (autoApprovalSettings, focusStore, runStorage, managerStore) match
       case (Some(settings), Some(focus), Some(storage), Some(store)) =>
@@ -1566,7 +1579,8 @@ final class Composition(
             approvals,
             AutopilotGoals(approvalProposals, goals, focus),
             Live.fixed(AutopilotControllers.Settings(settings.rules, settings.digestHour)),
-            clock
+            clock,
+            mediaTransactions
           )
         )
       case _ => None
@@ -1579,8 +1593,22 @@ final class Composition(
       Creator.Part.Known(Creator.Agent.Code),
       Creator.Part.Known(Creator.Surface.Internal)
     )
-    (managerStore, scheduleStore, runStorage, runSupervisor.flatMap(_.lease), settings.running) match
-      case (Some(store), Some(schedules), Some(storage), Some(lease), ManagersConfig.Running.On) =>
+    (managerStore, scheduleStore, runStorage, modelSpending, runSupervisor.flatMap(_.lease), settings.running) match
+      case (Some(store), Some(schedules), Some(storage), Some(spending), Some(lease), ManagersConfig.Running.On) =>
+        managerRound(store, schedules, storage, spending, lease, settings)
+      case (_, _, _, _, _, ManagersConfig.Running.On | ManagersConfig.Running.Off) => Right(())
+
+  private def managerRound(
+      store: ManagerService,
+      schedules: ScheduleService,
+      storage: RunStorage,
+      spending: ModelSpending,
+      lease: Lease,
+      settings: ManagersConfig.Settings
+  )(using Creator): Either[Problems, Unit] =
+    runEngine match
+      case None         => Right(())
+      case Some(engine) =>
         val kinds = managerKinds
         val busy = Housekeeping.Maintenance(backups.permit, housekeeping)
         val chores = autopilotStore match
@@ -1594,12 +1622,13 @@ final class Composition(
           case None => Supervisor.Chores.none
         for
           passes <- scheduler.flatMap(_.toRight(NonEmptyVector.one(Composition.Unconfigured.Scheduler)))
-          _ <- Supervisor.ensured(store, kinds)
+          _ <- storage.leases.fenced(lease)(Supervisor.ensured(store, kinds))
           listed <- store.listed
           _ = modelStandingRefresh.refreshed(listed, kinds)
           report <- Supervisor(
             store,
             storage.runs,
+            engine,
             storage.leases,
             schedules,
             kinds,
@@ -1607,13 +1636,15 @@ final class Composition(
             RaisedTasks(queues, summon[Creator]),
             passes,
             settings.supervisor,
+            new Supervisor.Caps:
+              def run: Either[Problems, Budgets.PerRun] = spending.spending.map(_.budgets.run)
+            ,
             clock,
             HeldSources(sources)
           ).tick(lease, chores)
         yield report.failures.foreach(failure =>
           Logger.root.warn(s"manager tick: ${failure.manager.toString}: ${failure.problems.toString}")
         )
-      case (_, _, _, _, ManagersConfig.Running.On | ManagersConfig.Running.Off) => Right(())
 
   lazy val modelStanding: ModelStandingCell = ModelStandingCell()
 
@@ -1741,10 +1772,15 @@ final class Composition(
           RunErrors(answers, ids),
           watchdog,
           retention,
-          Some(runApprovals)
+          Some(runApprovals),
+          runDrain
         )
         Some(engine)
       case _ => None
+
+  private lazy val runDrain: Engine.Drain = autopilotStore match
+    case Some(autopilot) => AutopilotDrain(autopilot)
+    case None            => Engine.Drain.never
 
   private def assembledPrograms(
       clients: ModelClients,
