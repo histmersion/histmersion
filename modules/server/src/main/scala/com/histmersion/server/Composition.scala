@@ -201,7 +201,14 @@ import domain.catalogue.gazetteer.{
 import domain.catalogue.gazetteer.handlers.GazetteerHandlers
 import domain.catalogue.maptiles.{MapTilesControllers, MapTileService, MapTilesHandlers}
 import domain.catalogue.periods.{PeriodoDataset, PeriodsControllers, PeriodService, PeriodsHandlers, PeriodsSources}
-import domain.catalogue.places.{PlaceCheckService, PlacesControllers, PlaceScopeService, PlaceService, PlacesHandlers}
+import domain.catalogue.places.{
+  FindingPlacements,
+  PlaceCheckService,
+  PlacesControllers,
+  PlaceScopeService,
+  PlaceService,
+  PlacesHandlers
+}
 import domain.catalogue.places.refinement.Service
 import domain.kernel.creator.Creator
 import domain.kernel.database.{ReadTx, Transactor}
@@ -494,6 +501,7 @@ final class Composition(
     val eventLinks: EventLinkService,
     val eventJobs: EventJobs^,
     val gazetteer: GazetteerService,
+    val findingPlacements: FindingPlacements,
     val gazetteerFiles: Gazetteer.Files^,
     val gazetteerLimits: GazetteerControllers.Limits,
     val gazetteerSettings: CatalogueJobs.Settings,
@@ -1711,7 +1719,8 @@ final class Composition(
           inputs.placeholder,
           choice.selection,
           promptSource,
-          clock
+          clock,
+          placements = findingPlacements
         ).program
       )
     case _ => None

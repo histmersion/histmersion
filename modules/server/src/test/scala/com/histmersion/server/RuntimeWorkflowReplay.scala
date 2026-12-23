@@ -210,7 +210,8 @@ object RuntimeWorkflowReplay extends Assertions:
       Live.fixed(Geocode.PlaceholderMin(4)),
       models.selection,
       Canonical.Source.fixed(effective),
-      world.clock
+      world.clock,
+      placements = world.placements
     ).program
     val control = Engine.Control()
     val initial = models.engine(WorkflowModelReplay.pauseAfterNotes(program, control), composition, authorizer)

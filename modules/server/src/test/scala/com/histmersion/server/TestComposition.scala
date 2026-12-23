@@ -46,6 +46,7 @@ import domain.catalogue.places.PictureEquivalentsService
 import domain.catalogue.places.PlaceScopeService
 import domain.catalogue.places.{
   CatalogueState,
+  FindingPlacements,
   FindingPlaces,
   PictureCatalogueService,
   PictureCategoryService,
@@ -583,6 +584,8 @@ final case class TestComposition(
       case Some(found) => found
       case None        => TestComposition.bundles(bundledLayers, backups)
     Composition(
+      findingPlacements =
+        FindingPlacements.InMemory(catalogue, GeometryCodec(), Live.fixed(GazetteerService.ToleranceKm(10.0))),
       mediaTransactions = storedMediaTransactions.getOrElse(transactions),
       cardPictures = storedCards.getOrElse(
         CardService.InMemory(

@@ -1,16 +1,22 @@
 package com.histmersion
 package domain.catalogue.places
 
-import domain.catalogue.events.GeometryCodec
+import domain.catalogue.events.{Event, GeometryCodec}
 import domain.catalogue.gazetteer.GazetteerService
 import domain.kernel.creator.Creator
+import domain.kernel.entity.Id
 import domain.kernel.grant.Granted
 import domain.kernel.principal.Principal
 import domain.kernel.time.Year
-import util.database.SharedState
+import util.database.{SharedMemory, SharedState}
+import util.identity.Record
+import util.nonempty.NonEmptyVector
+import util.runtime.Live
 
 import hearth.kindlings.optics.syntax.*
 import munit.FunSuite
+
+import java.util.UUID
 
 final class FindingPlacesSuite extends FunSuite:
   private val id = Place.Id("zz_site")
@@ -60,6 +66,36 @@ final class FindingPlacesSuite extends FunSuite:
     val removed = FindingPlaces.replace(after, Vector(finding.id), Vector.empty, codec, tolerance)
     assertEquals(removed.findings, Vector(other))
     assertEquals(removed.placements, Set("zz_other" -> id))
+
+  private def replacement: FindingPlaces.Source = FindingPlaces.Source(
+    Id.of[Record](UUID(1L, 1L)),
+    FindingPlaces.Source.Key("zz_source"),
+    Vector(finding.modify(_.id).setTo(FindingPlaces.Finding.Id("zz_source#0")))
+  )
+
+  test("source materialization replaces only that source and preserves unrelated assignments"):
+    val obsolete = finding.modify(_.id).setTo(FindingPlaces.Finding.Id("zz_source#1"))
+    val before = state(Vector(finding, obsolete))
+      .modify(_.placements)
+      .using(_ + ("zz_source#1" -> elsewhere))
+    val after = FindingPlaces.replaced(before, replacement, codec, tolerance)
+    assertEquals(after.findings, Vector(finding) ++ replacement.findings)
+    assertEquals(after.placements, state().placements + ("zz_source#0" -> id))
+    assertEquals(FindingPlaces.replaced(after, replacement, codec, tolerance), after)
+    val cleared = FindingPlaces.replaced(after, replacement.modify(_.findings).setTo(Vector.empty), codec, tolerance)
+    assertEquals(cleared.findings, Vector(finding))
+    assertEquals(cleared.placements, state().placements)
+
+  test("a refused owner publication rolls back materialized findings and placements together"):
+    given Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
+    val memory = SharedMemory()
+    val kept = memory.cell(state())
+    val service = FindingPlacements.InMemory(kept, codec, Live.fixed(tolerance))
+    val refused = NonEmptyVector.one(Event.Problem.MalformedGeometry)
+    assertEquals(memory.atomically(service.replaced(replacement).flatMap(_ => Left(refused))), Left(refused))
+    assertEquals(kept.get(), state())
+    assert(service.replaced(replacement).isRight)
+    assertEquals(kept.get().placements, state().placements + ("zz_source#0" -> id))
 
   test("losing one location preserves another and reset restores the edited location"):
     given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
