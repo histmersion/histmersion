@@ -113,3 +113,28 @@ final class RunOptionsParserSuite extends FunSuite:
     val asked = readFromString[RunInfo.Start]("""{"pipeline":"scripted","target":"fixture"}""")
     val opaque = RunJobs.Document("""{"a":1,"z":2}""")
     assertEquals(RunOptionsParser.started(asked, opaque), Right(opaque))
+
+  test("written options read back as the same options, and no options write an empty object"):
+    assertEquals(RunOptionsParser.written(RunOptions.none), RunJobs.Document("{}"))
+    assertEquals(RunOptionsParser.read(RunOptionsParser.written(RunOptions.none)), Right(RunOptions.none))
+    val chain = Chain.Spec.chain(Chain.Spec("local:first > local:second")).fold(p => fail(p.toString), identity)
+    val full = RunOptions(
+      fix = Some(RunOptions.Switch.On),
+      rounds = Some(RunOptions.Count(3)),
+      title = Some(RunOptions.Text("Ostia's harbour")),
+      kind = Some(RunOptions.Text("overview")),
+      query = Some(RunOptions.Text("harbour")),
+      topics = Some(Vector(RunOptions.Text("ports"))),
+      tags = Some(Vector(RunOptions.Text("rome"))),
+      modelFor = Vector(RunOptions.Model(AgentRole.Planner, chain)),
+      notes = Vector(RunOptions.Text("look at the moles")),
+      chainReview = Some(RunOptions.Switch.Off),
+      minSources = Some(RunOptions.Count(5)),
+      maxArticles = Some(RunOptions.Count(6)),
+      autoIngest = Some(RunOptions.Count(1)),
+      hint = Some(RunOptions.Hint(9L)),
+      subGoals = Some(RunOptions.Count(0)),
+      oaBacklog = Some(RunOptions.Switch.On)
+    )
+    assertEquals(RunOptionsParser.read(RunOptionsParser.written(full)), Right(full))
+    assertEquals(Chain.Spec.chain(Chain.Spec.written(chain)).map(_.models), Right(chain.models))

@@ -32,6 +32,28 @@ object RunOptions:
   trait Reader:
     def read(document: RunJobs.Document): Either[Problems, RunOptions]
 
+  trait Writer:
+    def written(options: RunOptions): RunJobs.Document
+
+  def none: RunOptions = RunOptions(
+    fix = None,
+    rounds = None,
+    title = None,
+    kind = None,
+    query = None,
+    topics = None,
+    tags = None,
+    modelFor = Vector.empty,
+    notes = Vector.empty,
+    chainReview = None,
+    minSources = None,
+    maxArticles = None,
+    autoIngest = None,
+    hint = None,
+    subGoals = None,
+    oaBacklog = None
+  )
+
   final case class Model(role: AgentRole, model: Chain) derives CanEqual
 
   enum Switch derives CanEqual:

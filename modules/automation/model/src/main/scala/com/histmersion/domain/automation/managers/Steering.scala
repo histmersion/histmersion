@@ -40,6 +40,11 @@ final class Steering(
   def kindOf(manager: Manager): Either[Problems, ManagerKindDefinition] =
     kinds.find(_.kind == manager.kind).toRight(NonEmptyVector.one(Steering.Refused.UnknownKind(manager.kind)))
 
+  def marks(item: Manager.Item): Vector[ManagerKindDefinition.Mark] =
+    kinds.foldLeft(Vector.empty[ManagerKindDefinition.Mark])((found, kind) =>
+      if kind.items.exists(_.name == item.kind) then found ++ kind.marks(item) else found
+    )
+
   def effective(manager: Manager): Manager.Config =
     kinds
       .find(_.kind == manager.kind)
@@ -240,8 +245,8 @@ final class Steering(
       _ <-
         if kind.items.exists(_.name == asked.item) then Right(())
         else Left(NonEmptyVector.one(Steering.Refused.Foreign(asked.item, kind.kind)))
-      targets <- Steering.all(asked.targets)(kind.target)
-      expansion <- kind.expand(manager, targets, Site)
+      targets <- Steering.all(asked.targets)(target => kind.target(asked.item, target))
+      expansion <- kind.expand(manager, asked.item, targets, Site)
       priority = asked.priority.getOrElse(Manager.Item.Priority.person)
       wanted = (
         if expansion.added.isEmpty && expansion.skipped.isEmpty then

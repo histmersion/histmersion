@@ -226,9 +226,11 @@ object HintBookContract:
     def defaults: Manager.Config = Manager.Config.empty
     def settingsKeys: Vector[ManagerKindDefinition.SettingKey] =
       Vector(ManagerKindDefinition.SettingKey("rounds"), ManagerKindDefinition.SettingKey("maxRuns"))
-    def target(asked: Manager.Item.Target): Either[Problems, Manager.Item.Target] = Right(asked)
+    def target(item: ManagerKindDefinition.Item, asked: Manager.Item.Target): Either[Problems, Manager.Item.Target] =
+      Right(asked)
     def expand(
         manager: Manager,
+        item: ManagerKindDefinition.Item,
         asked: Vector[Manager.Item.Target],
         site: ManagerKindDefinition.Site
     ): Either[Problems, ManagerKindDefinition.Expansion] =
@@ -254,3 +256,4 @@ object HintBookContract:
       Right(ManagerKindDefinition.Verdict.Finished(Manager.Item.Outcome("done"), item.state))
     def afterDone(manager: Manager, item: Manager.Item, site: ManagerKindDefinition.Site): Either[Problems, Unit] =
       Right(())
+    def marks(item: Manager.Item): Vector[ManagerKindDefinition.Mark] = Vector.empty

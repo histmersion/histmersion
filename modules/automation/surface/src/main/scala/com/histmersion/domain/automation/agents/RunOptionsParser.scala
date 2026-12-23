@@ -14,7 +14,40 @@ import io.github.iltotore.iron.constraint.any.Pure
 
 import java.util.Locale
 
-object RunOptionsParser extends RunOptions.Reader:
+object RunOptionsParser extends RunOptions.Reader, RunOptions.Writer:
+  def written(options: RunOptions): RunJobs.Document =
+    def switch(value: RunOptions.Switch): WireOptions.Switch = value match
+      case RunOptions.Switch.On  => WireOptions.Switch(literal = true)
+      case RunOptions.Switch.Off => WireOptions.Switch(literal = false)
+    def listed(values: Vector[RunOptions.Text]): Option[Vector[RunInfo.Text]] =
+      Option.when(values.nonEmpty)(values.map(RunInfo.Text.lift.carried(_)))
+    val wire = WireOptions(
+      fix = options.fix.map(switch),
+      rounds = options.rounds.map(RunInfo.Count.lift.carried(_)),
+      title = options.title.map(RunInfo.Text.lift.carried(_)),
+      kind = options.kind.map(RunInfo.Text.lift.carried(_)),
+      query = options.query.map(RunInfo.Text.lift.carried(_)),
+      topics = options.topics.map(_.map(RunInfo.Text.lift.carried(_))),
+      tags = options.tags.map(_.map(RunInfo.Text.lift.carried(_))),
+      modelFor = Option.when(options.modelFor.nonEmpty)(
+        options.modelFor.map(chosen =>
+          WireOptions.Model(
+            RunInfo.Role.lift.carried(chosen.role.name),
+            RunInfo.Model.lift.carried(Chain.Spec.written(chosen.model))
+          )
+        )
+      ),
+      notes = listed(options.notes),
+      chainReview = options.chainReview.map(switch),
+      minSources = options.minSources.map(RunInfo.Count.lift.carried(_)),
+      maxArticles = options.maxArticles.map(RunInfo.Count.lift.carried(_)),
+      autoIngest = options.autoIngest.map(RunInfo.Count.lift.carried(_)),
+      hint = options.hint.map(WireOptions.Hint.lift.carried(_)),
+      subGoals = options.subGoals.map(RunInfo.Count.lift.carried(_)),
+      oaBacklog = options.oaBacklog.map(switch)
+    )
+    RunJobs.Document.lift.carried(Text.of(writeToString(wire)))
+
   def read(document: RunJobs.Document): Either[Problems, RunOptions] =
     decoded(document).flatMap { value =>
       value.modelFor.toVector.flatten

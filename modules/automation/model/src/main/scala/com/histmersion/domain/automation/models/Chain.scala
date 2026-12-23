@@ -139,6 +139,8 @@ object Chain:
 
   type Spec = Spec.T
   object Spec extends Newtype[String, Pure]:
+    def written(chain: Chain): Spec = carry(chain.models.map(model => unwrap(lift.carried(model.wire))).mkString(">"))
+
     def chain(spec: Spec): Either[Problems, Chain] =
       val parts = unwrap(spec).split('>').toVector.map(_.trim).filter(_.nonEmpty)
       val read = parts.map(part => ModelRef.Wire.parsed(ModelRef.Wire.lift.carried(Misread.Text.of(part))))

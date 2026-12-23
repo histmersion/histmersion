@@ -23,7 +23,7 @@ import munit.FunSuite
 
 import java.time.{Duration, Instant}
 import java.util.concurrent.CountDownLatch
-import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.{AtomicInteger, AtomicReference}
 
 abstract class SupervisorContract extends SchedulerServiceContract:
   import SupervisorContract.*
@@ -130,6 +130,8 @@ abstract class SupervisorContract extends SchedulerServiceContract:
       assertEquals(run.row.starter, Some(Principal.System(SystemRole.Managers)))
       assertEquals(run.row.specification.managerItem, Some(RunJobs.ManagerItem.lift.rewrapped(first.id)))
       assertEquals(run.row.pipeline, RunJobs.Pipeline("scripted"))
+      assertEquals(run.row.params, RunJobs.Document("{\"fix\": true}"))
+      assertEquals(run.row.specification.budgetUsd, Some(Manager.Config.Usd.budget(Manager.Config.Usd(0.5))))
       assertEquals(started.attempts, Manager.Item.Attempts(1))
       assertEquals(ok(engine.managers.live(Manager.Id("review"), Some(first.id))).map(_.id).contains(once.id), false)
       assertEquals(
@@ -227,8 +229,10 @@ abstract class SupervisorContract extends SchedulerServiceContract:
         Approval.Id(1L) -> ManagerKindDefinition.Decided.Approved,
         Approval.Id(2L) -> ManagerKindDefinition.Decided.Rejected
       )
-      val report = ok(supervisor(engine, Scripted(), decided).tick(engine.lease))
+      val kind = Scripted()
+      val report = ok(supervisor(engine, kind, decided).tick(engine.lease))
       assertEquals(report.released.toSet, Set(past.id, approved.id, rejected.id, focus.id))
+      assertEquals(kind.followed.get(), Vector(Named.target("approved")))
       assertEquals(report.started, Vector(past.id))
       assertEquals(
         Vector(past, future, approved, rejected, open, focus).map(found => status(engine, found.id)),
@@ -437,6 +441,7 @@ object SupervisorContract:
       prechecked: Set[Manager.Item.Target] = Set.empty
   ) extends ManagerKindDefinition:
     val fired: AtomicInteger = AtomicInteger(0)
+    val followed: AtomicReference[Vector[Manager.Item.Target]] = AtomicReference(Vector.empty)
     def creator: Creator = Creator.unrecorded
     def items: Vector[ManagerKindDefinition.ItemKind] = Vector(
       ManagerKindDefinition.ItemKind(
@@ -451,9 +456,11 @@ object SupervisorContract:
     def cron: Option[Cron.Text] = None
     def defaults: Manager.Config = Manager.Config.empty
     def settingsKeys: Vector[ManagerKindDefinition.SettingKey] = Vector.empty
-    def target(asked: Manager.Item.Target): Either[Problems, Manager.Item.Target] = Right(asked)
+    def target(item: ManagerKindDefinition.Item, asked: Manager.Item.Target): Either[Problems, Manager.Item.Target] =
+      Right(asked)
     def expand(
         manager: Manager,
+        item: ManagerKindDefinition.Item,
         asked: Vector[Manager.Item.Target],
         site: ManagerKindDefinition.Site
     ): Either[Problems, ManagerKindDefinition.Expansion] =
@@ -472,7 +479,15 @@ object SupervisorContract:
     ): Either[Problems, ManagerKindDefinition.Dispatch] =
       if prechecked.contains(item.target) then
         Right(ManagerKindDefinition.Dispatch.PreCheck(ManagerKindDefinition.Note("its candidate search runs as a job")))
-      else Right(ManagerKindDefinition.Dispatch.Start(WorkflowDefinition.Id("scripted"), item.state))
+      else
+        Right(
+          ManagerKindDefinition.Dispatch.Start(
+            WorkflowDefinition.Id("scripted"),
+            item.state,
+            RunJobs.Document("{\"fix\":true}"),
+            Some(Manager.Config.Usd.budget(Manager.Config.Usd(0.5)))
+          )
+        )
     def evaluate(
         manager: Manager,
         item: Manager.Item,
@@ -481,7 +496,15 @@ object SupervisorContract:
     ): Either[Problems, ManagerKindDefinition.Verdict] =
       Right(verdict(item))
     def afterDone(manager: Manager, item: Manager.Item, site: ManagerKindDefinition.Site): Either[Problems, Unit] =
+      val _ = followed.updateAndGet(_ :+ item.target)
       Right(())
+    def marks(item: Manager.Item): Vector[ManagerKindDefinition.Mark] =
+      Vector(
+        ManagerKindDefinition.Mark(
+          ManagerKindDefinition.Note("target"),
+          ManagerKindDefinition.Note.lift.rewrapped(item.target)
+        )
+      )
 
   object Scripted:
     def added(target: Manager.Item.Target): Manager.Item.Added = Manager.Item.Added(

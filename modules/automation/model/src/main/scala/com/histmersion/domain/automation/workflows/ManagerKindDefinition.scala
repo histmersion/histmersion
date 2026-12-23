@@ -20,9 +20,10 @@ trait ManagerKindDefinition:
   def defaults: Manager.Config
   def settingsKeys: Vector[ManagerKindDefinition.SettingKey]
 
-  def target(asked: Manager.Item.Target): Either[Problems, Manager.Item.Target]
+  def target(item: ManagerKindDefinition.Item, asked: Manager.Item.Target): Either[Problems, Manager.Item.Target]
   def expand(
       manager: Manager,
+      item: ManagerKindDefinition.Item,
       asked: Vector[Manager.Item.Target],
       site: ManagerKindDefinition.Site
   ): Either[Problems, ManagerKindDefinition.Expansion]
@@ -41,6 +42,7 @@ trait ManagerKindDefinition:
       site: ManagerKindDefinition.Site
   ): Either[Problems, ManagerKindDefinition.Verdict]
   def afterDone(manager: Manager, item: Manager.Item, site: ManagerKindDefinition.Site): Either[Problems, Unit]
+  def marks(item: Manager.Item): Vector[ManagerKindDefinition.Mark]
 
 object ManagerKindDefinition:
   type Kind = Kind.T
@@ -85,12 +87,19 @@ object ManagerKindDefinition:
     type Weight = Weight.T
     object Weight extends Newtype[Int, Pure]
 
+  final case class Mark(label: Note, text: Note) derives CanEqual
+
   final case class Skipped(target: Manager.Item.Target, reason: Note) derives CanEqual
 
   final case class Expansion(added: Vector[Manager.Item.Added], skipped: Vector[Skipped]) derives CanEqual
 
   enum Dispatch derives CanEqual:
-    case Start(workflow: WorkflowDefinition.Id, state: Manager.Item.State)
+    case Start(
+        workflow: WorkflowDefinition.Id,
+        state: Manager.Item.State,
+        params: RunJobs.Document,
+        budget: Option[RunJobs.BudgetUsd]
+    )
     case Settle(status: Manager.Item.Status, outcome: Manager.Item.Outcome)
     case PreCheck(note: Note)
     case Wait(note: Note)

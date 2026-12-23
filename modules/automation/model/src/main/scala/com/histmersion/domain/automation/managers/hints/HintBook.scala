@@ -170,7 +170,7 @@ final class HintBook(
         .map(_ => 1)
     case HintEffect.Step.Add(target, priority, hold) =>
       kind.items.headOption.fold[Either[Problems, Int]](Right(0)) { first =>
-        kind.target(target).toOption.fold[Either[Problems, Int]](Right(0)) { checked =>
+        kind.target(first.name, target).toOption.fold[Either[Problems, Int]](Right(0)) { checked =>
           managers
             .add(
               Manager.Item.Added(

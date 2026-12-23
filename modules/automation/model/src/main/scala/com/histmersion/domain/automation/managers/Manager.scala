@@ -167,6 +167,9 @@ object Manager:
     object Usd extends Newtype[Double, Pure]:
       private[Config] def read(raw: String): Option[Usd] = raw.toDoubleOption.filter(_ >= 0).map(carry)
       private[Config] def positive(usd: Usd): Boolean = unwrap(usd) > 0
+      def budget(usd: Usd): RunJobs.BudgetUsd = Decimals.budget(BigDecimal(unwrap(usd)))
+    private object Decimals extends Newtype[BigDecimal, Pure]:
+      private[Config] def budget(raw: BigDecimal): RunJobs.BudgetUsd = RunJobs.BudgetUsd.lift.carried(carry(raw))
     type Tag = Tag.T
     object Tag extends Newtype[String, Pure]:
       private[Config] def read(raw: String): Tag = carry(raw)
