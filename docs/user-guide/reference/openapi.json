@@ -1292,6 +1292,33 @@
         "title": "AssetLink",
         "type": "object"
       },
+      "Assignment": {
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "option": {
+            "type": "string"
+          },
+          "path": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "option",
+          "path",
+          "key",
+          "value"
+        ],
+        "title": "Assignment",
+        "type": "object"
+      },
       "Attempt": {
         "properties": {
           "answers": {
@@ -13572,6 +13599,12 @@
           "argumentPresence": {
             "$ref": "#/components/schemas/Presence"
           },
+          "assignments": {
+            "items": {
+              "$ref": "#/components/schemas/Assignment"
+            },
+            "type": "array"
+          },
           "baseline": {
             "type": "string"
           },
@@ -16404,6 +16437,22 @@
         "title": "RunMessage",
         "type": "object"
       },
+      "RunModelOverride": {
+        "properties": {
+          "model": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "role",
+          "model"
+        ],
+        "title": "RunModelOverride",
+        "type": "object"
+      },
       "RunObserved": {
         "properties": {
           "error": {
@@ -16499,11 +16548,23 @@
           "dryRun": {
             "type": "boolean"
           },
+          "fix": {
+            "type": "boolean"
+          },
           "goal": {
+            "type": "string"
+          },
+          "kind": {
             "type": "string"
           },
           "model": {
             "type": "string"
+          },
+          "modelFor": {
+            "items": {
+              "$ref": "#/components/schemas/RunModelOverride"
+            },
+            "type": "array"
           },
           "params": {
             "type": "string"
@@ -16515,8 +16576,30 @@
           "pipeline": {
             "type": "string"
           },
+          "query": {
+            "type": "string"
+          },
+          "rounds": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "target": {
             "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "topics": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "via": {
             "$ref": "#/components/schemas/Via"

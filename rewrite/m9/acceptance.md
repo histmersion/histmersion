@@ -3961,3 +3961,14 @@ ImportConventions. The generated configuration reference adds only the two setti
 documentation build, full format check and failure canary pass. The separate first original enrichment
 comparison remains under development; no full frozen block, frozen reference replacement, enforcement change
 or native build is claimed.
+
+### 16.44 Refresh the generated run-option references
+
+The reference generator publishes the already registered run options from §16.32 and §16.33 in the CLI
+usage and OpenAPI document. The CLI line adds the supported fix, rounds, title, kind, query, topics, tags and
+role/model assignment forms. OpenAPI adds Assignment and RunModelOverride, Projection.assignments and the
+eight RunStart properties; a recursive comparison confirms every existing value remains identical.
+
+This step groups only the generated cli.md and openapi.json references with this ledger entry. They were
+produced by generateReferencePages from the compiled registry, and the strict documentation check passes.
+No frozen transcript or contract was re-recorded, and this documentation step adds no workflow replay credit.
