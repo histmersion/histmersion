@@ -4006,3 +4006,11 @@ selected original execution confirms the complete classifier answer schema now m
 offered tools' ordering, missing dialect/titles and nullable search collections. That request fixture remains
 separate and under development; no full frozen-block credit,
 frozen reference replacement, enforcement change or native build is claimed.
+
+### 16.47 Resolve the run-step class explicitly in model fixtures
+
+The surface test compiler reports E050 at three RunSteps constructions: the companion object does not take
+parameters. A clean automation-model compile retains the diagnostic, while javap confirms the public class
+constructor. RunModelsSuite spells those three calls as new RunSteps with the same arguments and defaults.
+Both uncached model-bracket cases then pass with none ignored. The Scala file passes ImportConventions,
+and the full format check and failure canary pass. No compiler flag, rule or production behavior changes.

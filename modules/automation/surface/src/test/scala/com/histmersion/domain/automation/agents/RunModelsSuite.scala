@@ -171,7 +171,16 @@ final class RunModelsSuite extends FunSuite:
     val selection = RunSelection.single
     def models: RunModels[CapSet^{}]^{clients, spending, whole, selection} =
       val steps =
-        RunSteps(running, lease, runs, journal, leases, clock, memory.cell(Checkpoint.Seq.first), errors = stepErrors)
+        new RunSteps(
+          running,
+          lease,
+          runs,
+          journal,
+          leases,
+          clock,
+          memory.cell(Checkpoint.Seq.first),
+          errors = stepErrors
+        )
       RunModels(
         running,
         steps,
@@ -301,7 +310,8 @@ final class RunModelsSuite extends FunSuite:
     assertEquals(asked.get().size, 3)
     assertEquals(value(journal.attempts(running.row.id)), attempts)
     val changed = running.modify(_.row.specification.version).setTo(Some(RunJobs.Version(2)))
-    val guarded = RunSteps(changed, lease, runs, journal, leases, clock, memory.cell(Checkpoint.Seq.first), stepErrors)
+    val guarded =
+      new RunSteps(changed, lease, runs, journal, leases, clock, memory.cell(Checkpoint.Seq.first), stepErrors)
     assertEquals(
       programs.run(changed, guarded),
       Left(
@@ -364,7 +374,7 @@ final class RunModelsSuite extends FunSuite:
         val journal =
           StepJournal.InMemory(memory.cell(Vector.empty), runs, failures = failureDocuments, leases = leases)
         val steps =
-          RunSteps(running, lease, runs, journal, leases, clock, memory.cell(Checkpoint.Seq.first), stepErrors)
+          new RunSteps(running, lease, runs, journal, leases, clock, memory.cell(Checkpoint.Seq.first), stepErrors)
         val asked = memory.cell(0)
         val original = NonEmptyVector.one(ModelClients.Problem.Limited(ref, None))
         val used = Usage(
