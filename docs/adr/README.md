@@ -138,3 +138,4 @@ has nothing left to govern. Year arithmetic in 0010 is sharpened by D5: historic
 | [0098](0098-retain-reported-model-names-and-filter-configured-models.md) | Retain reported model names and filter configured models |
 | [0099](0099-atomic-approval-decisions.md) | Publish final approval decisions atomically with owner effects |
 | [0100](0100-read-workflow-facts-before-checkpoint-publication.md) | Read workflow facts before checkpoint publication |
+| [0101](0101-decode-agent-attempts-through-magnum-tuples.md) | Decode agent attempts through Magnum tuples |
