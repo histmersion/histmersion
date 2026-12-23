@@ -25,6 +25,11 @@ final class RunPrograms[C^, P^](
     options: Option[RunOptions.Reader] = None
 ) extends Engine.Workflows:
   def pipelines: Set[RunJobs.Pipeline] = programs.map(_.pipeline).toSet
+  override def specification(request: RunService.Request): RunJobs.Specification =
+    contributed.workflows
+      .find(definition => RunJobs.Pipeline.lift.carried(definition.id) == request.pipeline)
+      .fold(request.specification)(definition => definition.target.specification(request.target, request.specification))
+
   override def validate(request: RunService.Request): Either[Problems, Unit] =
     options.fold[Either[Problems, Unit]](Right(()))(_.read(request.params).map(_ => ()))
   override def version(pipeline: RunJobs.Pipeline): Option[RunJobs.Version] =

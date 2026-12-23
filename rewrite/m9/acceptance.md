@@ -3868,3 +3868,23 @@ and both workflow twins 31 each, all uncached with none ignored. Architecture pa
 The strict documentation build, full format check and failure canary pass; all seven Scala files pass
 ImportConventions. Complete frozen replay comparisons and exact personal-plan skip wording remain
 outstanding; no original transcript credit, oracle or enforcement edit, stored shape or native build is claimed.
+
+### 16.39 Derive queued run context from the registered workflow target
+
+Engine asks its workflow owner for the specification before stamping the version, validating and publishing
+the queued run. RunPrograms uses the contributed target definition; programs without a contributed definition
+retain their supplied context. A source target supplies its kind and citekey while retaining a linked goal.
+A goal target supplies its own goal and clears any source citekey; article and manager targets also clear a
+source citekey while retaining their linked goal. Spending and model settings are preserved.
+
+The pure mapping belongs to WorkflowDefinition.Target. Four model cases cover source, goal, article/manager,
+stale supplied context and an unlinked source. Existing registered enrichment, acquisition and goal-planning
+replays assert their queued context before execution on both stores. Their isolated compositions register
+the real owner definitions alongside the programs supplied manually to the engine. This step groups
+WorkflowDefinition, Engine, RunPrograms, WorkflowDefinitionSuite, the three replay fixtures,
+WorkflowModelReplay and the REST reference. Model and surface compile; WorkflowDefinitionSuite and
+EngineSuite pass four cases each. Both workflow twins pass 31 each, both StepSuite twins 66 each, and
+RunErrorsSuite one, all uncached with none ignored. Architecture passes 26 cases in 13 suites. The
+strict documentation build, full format check and failure canary pass; all eight Scala files pass
+ImportConventions. Full original frozen replay comparisons remain outstanding; no oracle or enforcement
+change, stored shape or native build is claimed.

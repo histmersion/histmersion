@@ -51,9 +51,10 @@ final class Engine(
 
   def start(lease: Lease, request: RunService.Request)(using Creator): Either[Problems, RunService.Record] =
     if workflows.pipelines.contains(request.pipeline) then
+      val specified = request.modify(_.specification).setTo(workflows.specification(request))
       val admitted = workflows
         .version(request.pipeline)
-        .fold(request)(version => request.modify(_.specification.version).setTo(Some(version)))
+        .fold(specified)(version => specified.modify(_.specification.version).setTo(Some(version)))
       workflows.validate(admitted).flatMap(_ => enqueue(lease)(runs.start(lease, admitted)))
     else Left(NonEmptyVector.one(Engine.Refused.UnknownPipeline(request.pipeline)))
 
@@ -491,6 +492,7 @@ object Engine:
 
   trait Workflows extends SharedCapability:
     def pipelines: Set[RunJobs.Pipeline]
+    def specification(request: RunService.Request): RunJobs.Specification = request.specification
     def validate(request: RunService.Request): Either[Problems, Unit] =
       val _ = request
       Right(())
