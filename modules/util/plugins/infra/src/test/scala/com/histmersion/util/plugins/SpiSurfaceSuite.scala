@@ -49,9 +49,12 @@ object SpiSurfaceSuite:
   type Directory = Directory.T
   object Directory extends Newtype[String, Pure]:
     def snapshot(spi: Plugin.Spi): Directory = carry(s"../../../../modules/plugin-api/spi/${spi.plain}")
-    def compiled: Directory = carry(
-      s"../../../../target/out/jvm/scala-${Properties.versionNumberString}/plugin-api/classes/com/histmersion/plugin/api"
-    )
+    def compiled: Directory =
+      val output = s"target/out/jvm/scala-${Properties.versionNumberString}/"
+      val location = classOf[Plugin].getProtectionDomain.getCodeSource.getLocation.getPath
+      require(location.contains(output), s"$location is not in $output")
+      val module = location.substring(location.indexOf(output) + output.length).takeWhile(_ != '/')
+      carry(s"../../../../$output$module/classes/com/histmersion/plugin/api")
 
   def recorded(spi: Plugin.Spi): Vector[String] =
     Files
