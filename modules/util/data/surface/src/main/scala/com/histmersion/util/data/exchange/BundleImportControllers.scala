@@ -95,6 +95,8 @@ final class BundleImportControllers(
           open.map(issue =>
             MergeAnswers.wire(MergeControllers.Refused.OpenIssue(PlanQuestions.Text.lift.carried(issue.title)))
           )
+        val notes: Vector[PlanQuestions.Text] =
+          Vector.concat(report.notes, result.backup.toVector.map(file => PlanQuestions.Text.backedUp(file)))
         WireMerge.Imported(
           plan.bundleId,
           plan.from,
@@ -104,7 +106,7 @@ final class BundleImportControllers(
           result.blobs.transformInto[WireMerge.Count],
           problems,
           conflicts = conflicts.transformInto[Vector[WireMerge.Text]],
-          report.notes.transformInto[Vector[WireMerge.Text]],
+          notes.transformInto[Vector[WireMerge.Text]],
           result.mergeId.map(WireMerge.Uid.lift.carried(_)),
           if result.plan.needsApply.nonEmpty then open ++ plan.issues.filter(_.decision.nonEmpty) else open,
           Some(plan.planHash),

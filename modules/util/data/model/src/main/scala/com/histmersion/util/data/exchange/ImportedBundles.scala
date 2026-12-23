@@ -6,6 +6,7 @@ import domain.kernel.database.{Transactor, WriteTx}
 import domain.kernel.entity.Id
 import domain.kernel.grant.Granted
 import domain.kernel.problem.Problems
+import util.data.backup.Backup
 import util.data.maintenance.Permit
 import util.database.{SharedState, SharedTransactor}
 import util.nonempty.NonEmptyVector
@@ -30,8 +31,29 @@ object ImportedBundles:
       preview: Report.Preview,
       digest: Bundle.Digest,
       blobs: Report.Count,
-      mergeId: Option[Id[History.Merge]]
+      mergeId: Option[Id[History.Merge]],
+      backup: Option[Backup.File]
   )
+
+  def backedUp(imports: ImportedBundles^, backups: MergeApply.Backups): ImportedBundles^ =
+    new ImportedBundles:
+      def importFile(
+          input: Bundle.Input^,
+          resolutions: MergePlans.Resolutions,
+          settings: MergeSettings,
+          preview: Report.Preview,
+          creator: Creator
+      )(using Granted.SettingsWrite): Either[Problems, Result] =
+        preview match
+          case Report.Preview.Preview => imports.importFile(input, resolutions, settings, preview, creator)
+          case Report.Preview.Apply   =>
+            backups
+              .create(creator)
+              .flatMap(file =>
+                imports
+                  .importFile(input, resolutions, settings, preview, creator)
+                  .map(_.modify(_.backup).setTo(Some(file)))
+              )
 
   private trait Transactions extends SharedCapability:
     def snapshot[A](work: => Either[Problems, A]): Either[Problems, A]
@@ -111,7 +133,7 @@ object ImportedBundles:
                 issue.issue.severity == PlanQuestions.Severity.Blocking && issue.condition.isEmpty && issue.decision.isEmpty
               ) ||
               plan.needsApply.nonEmpty
-            then Right(Result(plan, Report.Status.Skipped, preview, digest, Report.Count.of(0), None))
+            then Right(Result(plan, Report.Status.Skipped, preview, digest, Report.Count.of(0), None, None))
             else
               staging.staged(plan, creator, opened) { prepared =>
                 transactions.commit {
@@ -122,7 +144,7 @@ object ImportedBundles:
                       else Left(NonEmptyVector.one(Bundle.Refused.ConcurrentSnapshot))
                     _ <- prepared.write[W](writers, creator, modes)
                     merge <- history.record(plan, digest, prepared.blobs, creator)
-                  yield Result(plan, Report.Status.Applied, preview, digest, prepared.blobs, merge)
+                  yield Result(plan, Report.Status.Applied, preview, digest, prepared.blobs, merge, None)
                 }
               }
         yield result

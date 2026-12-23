@@ -91,7 +91,7 @@ object BackupWiring:
       new MergeApply.Backups:
         def create(creator: Creator)(using granted: Granted.SettingsWrite): Either[Problems, Backup.File] =
           val _ = (creator, granted)
-          archives.create(Backup.Time.now(clock), settings.current.keep).map(_.file)
+          archives.create(Backup.Time.now(clock), Backup.Keep.every).map(_.file)
     )
 
   private def malformed: Problems = NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.backups")))
