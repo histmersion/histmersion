@@ -16,6 +16,7 @@ import io.github.iltotore.iron.constraint.numeric.Greater
 
 import java.time.Clock
 
+import scala.annotation.tailrec
 import scala.caps.SharedCapability
 import scala.util.control.NonFatal
 
@@ -29,7 +30,8 @@ final class Engine(
     errors: RunErrors,
     supervision: Live[RunWatchdog.Settings],
     retention: Live[Option[RunRetention]] = Live.fixed(None),
-    approvals: Option[RunApprovals] = None
+    approvals: Option[RunApprovals] = None,
+    drain: Engine.Drain = Engine.Drain.never
 ) extends SharedCapability:
   private val active = memory.cell(Map.empty[Id[RunJobs.Row], Engine.Control])
   private val admissions = memory.cell(Map.empty[Id[RunJobs.Row], Engine.Admission])
@@ -50,17 +52,30 @@ final class Engine(
   def pipelines: Set[RunJobs.Pipeline] = workflows.pipelines
 
   def start(lease: Lease, request: RunService.Request)(using Creator): Either[Problems, RunService.Record] =
+    admit(request).flatMap(admitted => started(lease, admitted)(_ => Right(())))
+
+  def admit(request: RunService.Request): Either[Problems, Engine.Admitted] =
     if workflows.pipelines.contains(request.pipeline) then
-      workflows.validate(request).flatMap { validated =>
+      workflows.validate(request).map { validated =>
         val specified = validated.modify(_.specification).setTo(workflows.specification(validated))
-        val admitted = workflows
-          .version(validated.pipeline)
-          .fold(specified)(version => specified.modify(_.specification.version).setTo(Some(version)))
-        enqueue(lease)(runs.start(lease, admitted))
+        Engine.Admitted(
+          workflows
+            .version(validated.pipeline)
+            .fold(specified)(version => specified.modify(_.specification.version).setTo(Some(version)))
+        )
       }
     else Left(NonEmptyVector.one(Engine.Refused.UnknownPipeline(request.pipeline)))
 
+  def started[C^](lease: Lease, admitted: Engine.Admitted)(
+      follow: (RunService.Record -> Either[Problems, Unit])^{C}
+  )(using Creator): Either[Problems, RunService.Record] =
+    enqueue(lease, follow)(runs.start(lease, admitted.request))
+
   private def enqueue(lease: Lease)(
+      create: => Either[Problems, RunService.Record]
+  ): Either[Problems, RunService.Record] = enqueue(lease, _ => Right(()))(create)
+
+  private def enqueue[C^](lease: Lease, follow: (RunService.Record -> Either[Problems, Unit])^{C})(
       create: => Either[Problems, RunService.Record]
   ): Either[Problems, RunService.Record] =
     var retained = Option.empty[RunService.Record]
@@ -68,18 +83,20 @@ final class Engine(
     var accepted = false
     try
       val result = leases.fenced(lease) {
-        create.flatMap { record =>
-          if record.state != RunState.Queued then Right(record)
-          else
-            retained = Some(record)
-            workflows.queued(record).map { admitted =>
-              receipt = admitted
-              admitted.foreach { held =>
-                val _ = admissions.updateAndGet(_.updated(record.row.id, held))
+        create
+          .flatMap { record =>
+            if record.state != RunState.Queued then Right(record)
+            else
+              retained = Some(record)
+              workflows.queued(record).map { admitted =>
+                receipt = admitted
+                admitted.foreach { held =>
+                  val _ = admissions.updateAndGet(_.updated(record.row.id, held))
+                }
+                record
               }
-              record
-            }
-        }
+          }
+          .flatMap(record => follow(record).map(_ => record))
       }
       accepted = result.isRight
       result
@@ -309,12 +326,17 @@ final class Engine(
     }
 
   def reconcile(lease: Lease)(using Creator): Either[Problems, Unit] =
+    reconciled(lease).flatMap(unreadable =>
+      NonEmptyVector.from(unreadable.flatMap(_.toVector)).fold[Either[Problems, Unit]](Right(()))(Left(_))
+    )
+
+  def reconciled(lease: Lease)(using Creator): Either[Problems, Vector[Problems]] =
     relinquished()
     val now = RunJobs.Stamp.now(clock)
     val after = RunJobs.Stamp.after(now, supervision.current.interruptedResume)
     val error = errors.interrupted
     runs
-      .reconcile(
+      .reconciled(
         lease,
         record =>
           record.row.observed
@@ -329,7 +351,7 @@ final class Engine(
               )(after)
             )
       )
-      .flatMap(_ => prune(lease))
+      .flatMap(found => prune(lease).map(_ => found.unreadable))
 
   def relinquished(): Unit =
     admissions.set(Map.empty)
@@ -337,42 +359,55 @@ final class Engine(
     workflows.recovered()
 
   def resumeDue(lease: Lease)(using Creator): Either[Problems, Unit] =
-    val now = RunJobs.Stamp.now(clock)
-    runs.listed.flatMap { records =>
-      records
-        .filter(record =>
-          workflows.pipelines.contains(record.row.pipeline) &&
-            (record.state == RunState.Waiting || record.state == RunState.Paused &&
-              record.row.observed.resumeAt.exists(at => summon[Ordering[RunJobs.Stamp]].lteq(at, now)))
-        )
-        .foldLeft[Either[Problems, Unit]](Right(())) { (before, record) =>
-          before.flatMap { _ =>
-            val ready = if record.state == RunState.Waiting then
-              approvals.fold[Either[Problems, Boolean]](Right(false))(_.ready(record))
-            else Right(true)
-            ready.flatMap { proceed =>
-              if !proceed then Right(())
-              else
-                enqueue(lease) {
-                  runs.publishing(lease, record.row.id) { current =>
-                    if current.state != record.state then Right(current)
-                    else
-                      runs.moved(
-                        lease,
-                        record.row.id,
-                        expected = record.state,
-                        to = RunState.Queued,
-                        RunService.Change(
-                          specification = None,
-                          observed =
-                            Some(current.row.observed.modify(_.resumeAt).setTo(None).modify(_.error).setTo(None))
-                        )
-                      )
-                  }
-                }.map(_ => ())
-            }
-          }
+    resumed(lease).flatMap(found =>
+      NonEmptyVector.from(found.refused.flatMap(_.toVector)).fold[Either[Problems, Unit]](Right(()))(Left(_))
+    )
+
+  def resumed(lease: Lease)(using Creator): Either[Problems, Engine.Resumed] =
+    drain.standing.flatMap {
+      case Engine.Drain.Standing.Draining => Right(Engine.Resumed.none)
+      case Engine.Drain.Standing.Working  =>
+        runs.due(workflows.pipelines, RunJobs.Stamp.now(clock)).map { found =>
+          @tailrec def loop(
+              rest: List[RunService.Record],
+              requeued: Vector[Id[RunJobs.Row]],
+              refused: Vector[Problems]
+          ): Engine.Resumed =
+            rest match
+              case Nil            => Engine.Resumed(requeued, refused)
+              case record :: more =>
+                resumedOne(lease, record) match
+                  case Left(problems) => loop(more, requeued, refused :+ problems)
+                  case Right(queued)  => loop(more, requeued ++ queued.toVector, refused)
+          loop(found.records.toList, Vector.empty, found.unreadable)
         }
+    }
+
+  private def resumedOne(lease: Lease, record: RunService.Record)(using
+      Creator
+  ): Either[Problems, Option[Id[RunJobs.Row]]] =
+    val ready = if record.state == RunState.Waiting then
+      approvals.fold[Either[Problems, Boolean]](Right(false))(_.ready(record))
+    else Right(true)
+    ready.flatMap { proceed =>
+      if !proceed then Right(None)
+      else
+        enqueue(lease) {
+          runs.publishing(lease, record.row.id) { current =>
+            if current.state != record.state then Right(current)
+            else
+              runs.moved(
+                lease,
+                record.row.id,
+                expected = record.state,
+                to = RunState.Queued,
+                RunService.Change(
+                  specification = None,
+                  observed = Some(current.row.observed.modify(_.resumeAt).setTo(None).modify(_.error).setTo(None))
+                )
+              )
+          }
+        }.map(after => Option.when(after.state == RunState.Queued)(after.row.id))
     }
 
   def watch(lease: Lease, id: Id[RunJobs.Row], control: Engine.Control)(using
@@ -417,6 +452,23 @@ object Engine:
 
   enum Action derives CanEqual:
     case Pause, Resume, Cancel
+
+  final case class Admitted private[agents] (request: RunService.Request) derives CanEqual
+
+  final case class Resumed(requeued: Vector[Id[RunJobs.Row]], refused: Vector[Problems]) derives CanEqual
+
+  object Resumed:
+    def none: Resumed = Resumed(Vector.empty, Vector.empty)
+
+  trait Drain extends SharedCapability:
+    def standing: Either[Problems, Drain.Standing]
+
+  object Drain:
+    enum Standing derives CanEqual:
+      case Working, Draining
+
+    def never: Drain = new Drain:
+      def standing: Either[Problems, Standing] = Right(Standing.Working)
 
   type Admission = Admission.T
   object Admission extends Newtype[BigInt, Pure]
