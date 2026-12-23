@@ -65,6 +65,9 @@ when that instant arrives, including after restart. A person's pause keeps the r
 During a checked model step, a model allowance or personal-plan limit can hand the work to the next model
 without spending an answer-validation retry. Provider failures and shared budgets pause the run instead.
 Each limited attempt retains its selected model, usage, cost and trace; accepted checkpoints replay without a call.
+When a chain passes over a model, a run warning names the role, reason and selected model. Repeated selections
+with the same skipped-model facts add no duplicate warning. Allowance warnings include the limit, settled use,
+reserve and any outstanding reservations.
 Restoring a database rebuilds model spending before calls resume. If its settings or spending history cannot be
 read, model calls and budget standings return `NotRecovered` until recovery succeeds.
 Wrong-state controls answer 409, unknown ids 404, negative budgets or unknown JSON fields 400, and an unavailable

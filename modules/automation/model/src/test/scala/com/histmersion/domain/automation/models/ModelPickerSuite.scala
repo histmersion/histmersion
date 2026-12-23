@@ -319,6 +319,42 @@ final class ModelPickerSuite extends FunSuite:
         plan == Chain.PlanBlocked.Blocked && frees.map(_.at) == blocked.freesAt
       case Chain.Choice.Picked(_, _) | Chain.Choice.Unusable(_) => false)
 
+  test("an allowance skip retains its limit, reserve, settled use and outstanding reservations"):
+    val allowances = Allowance.Spec
+      .allowances(Allowance.Spec("local:qwen = 1k tokens/1h, reserve 20%"))
+      .fold(problems => fail(problems.toString), identity)
+    val configured = spending(BigDecimal(10)).modify(_.allowances).setTo(allowances)
+    val allowance = allowances.headOption.getOrElse(fail("allowance"))
+    val limit = allowance.limits.headOption.getOrElse(fail("limit"))
+    val key = Spending.limitKey(allowance.target, limit)
+    val admissions = Admissions.of(
+      configured.caps,
+      Vector(Admissions.Entry(key, Spend.At.later(now, -60L), Admissions.Units.counted(BigInt(700))))
+    )
+    val _ = admissions
+      .reserve(
+        Vector(Admissions.Claim(key, Admissions.Bound.Of(Admissions.Units.counted(BigInt(100))))),
+        now
+      )
+      .fold(problems => fail(problems.toString), identity)
+    val choice = chosen(picker(configured, fresh, admissions).pick(chain(local, paidKey), Chain.Fallthrough.Refused))
+    val passed = choice match
+      case Chain.Choice.Picked(model, passed) =>
+        assertEquals(model, paidKey)
+        passed
+      case Chain.Choice.Exhausted(_, _, _, _) | Chain.Choice.Unusable(_) => fail(choice.toString)
+    val problems = passed.flatMap(_.why match
+      case Chain.Why.Exhausted(problems)                                        => problems.toVector
+      case Chain.Why.Unready(_) | Chain.Why.Unavailable(_) | Chain.Why.PlanOnly => Vector.empty)
+    problems match
+      case Vector(ModelPicker.Problem.Spent(model, exhausted)) =>
+        assertEquals(model, local)
+        assertEquals(exhausted.standing.cap.key, key)
+        assertEquals(Admissions.Units.count(exhausted.standing.settled), BigInt(700))
+        assertEquals(Admissions.Units.count(exhausted.standing.reserved), BigInt(100))
+        assertEquals(exhausted.allowance, Some(ModelPicker.AllowanceLimit(limit, allowance.reserve)))
+      case other => fail(other.toString)
+
   test("a refused model allowance can hand off with positive headroom without replacing shared budgets"):
     val allowances = Allowance.Spec
       .allowances(Allowance.Spec("local:qwen = 1k tokens/1h"))

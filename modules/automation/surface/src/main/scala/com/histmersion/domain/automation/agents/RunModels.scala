@@ -20,6 +20,7 @@ import domain.kernel.problem.Problems
 import kernel.{Newtype, Secret}
 import kernel.boundary.text.Show.shown
 import operations.grant.Authorizer
+import util.database.SharedState
 import util.nonempty.NonEmptyVector
 
 import hearth.kindlings.optics.syntax.*
@@ -27,6 +28,7 @@ import io.github.iltotore.iron.constraint.any.Pure
 
 import java.time.Duration
 
+import scala.annotation.tailrec
 import scala.caps.SharedCapability
 
 final class RunModels[C^](
@@ -41,6 +43,21 @@ final class RunModels[C^](
     whole: RunModels.Whole,
     selection: RunSelection.Attempts
 ) extends RunProgram.Models:
+  private val warned = SharedState(Set.empty[Chain.Passed])
+
+  private def warnings(role: AgentRole, chosen: RunSelection.Chosen): Either[Problems, Unit] =
+    @tailrec def next(remaining: List[Chain.Passed]): Either[Problems, Unit] = remaining match
+      case Nil            => Right(())
+      case passed :: rest =>
+        if warned.get().contains(passed) then next(rest)
+        else
+          steps.observations.warning(RunWording.skipped(role, passed, chosen.model)) match
+            case Left(problems) => Left(problems)
+            case Right(_)       =>
+              val _ = warned.updateAndGet(_ + passed)
+              next(rest)
+    next(chosen.passed.toList)
+
   def checked[Ts <: Tuple, A, B](
       definition: AgentDefinition[Ts],
       name: Checkpoint.Name,
@@ -76,6 +93,7 @@ final class RunModels[C^](
     steps.modelWithFallback(name, codec, retries) { (feedback, round) =>
       for
         picked <- selection.next(record, role, original = ref, blocked)
+        _ <- warnings(role, picked).left.map(RunSteps.Halt.Pause(_))
         used = picked.model
         settings <- spending.spending.left.map(RunSteps.Halt.Pause(_))
         billing <- settings.billing(used).left.map(RunSteps.Halt.Pause(_))
