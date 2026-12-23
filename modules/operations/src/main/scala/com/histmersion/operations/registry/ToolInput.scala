@@ -7,17 +7,17 @@ import kernel.boundary.json.NewtypeJson
 import util.nonempty.NonEmptyVector
 
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString, JsonReaderException, JsonValueCodec}
+import hearth.kindlings.tapirschemaderivation.KindlingsSchema
 import io.circe.Json
 import io.circe.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
 import sttp.apispec.circe.*
-import sttp.tapir.Schema
 import sttp.tapir.docs.apispec.schema.TapirSchemaToJsonSchema
 
 type ToolInput = ToolInput.T
 object ToolInput extends Newtype[String, Pure]:
-  def of[A](schema: Schema[A]): ToolInput =
-    val top = untitled(TapirSchemaToJsonSchema(schema, markOptionsAsNullable = true).asJson)
+  def of[A](using derived: KindlingsSchema[A]): ToolInput =
+    val top = untitled(TapirSchemaToJsonSchema(derived.schema, markOptionsAsNullable = true).asJson)
       .mapObject(_.remove("$schema"))
     carry(
       top

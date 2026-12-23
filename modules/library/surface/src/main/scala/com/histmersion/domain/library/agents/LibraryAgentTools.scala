@@ -181,7 +181,7 @@ object LibraryAgentTools:
     def shaped(answer: Contribution.Answer, asked: A, cap: ToolResultCap): Contribution.Answer
 
     final def inputSchema: Contribution.Schema =
-      Contribution.Schema.lift.carried(ToolInput.of(summon[KindlingsSchema[A]].schema))
+      Contribution.Schema.lift.carried(ToolInput.of[A])
 
     final def reads: Set[Contribution.Read] = Set(Contribution.Read.Library)
 
