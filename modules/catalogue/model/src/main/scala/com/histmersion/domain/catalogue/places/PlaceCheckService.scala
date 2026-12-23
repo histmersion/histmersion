@@ -21,11 +21,11 @@ import scala.annotation.tailrec
 
 trait PlaceCheckService:
   def proposals()(using Granted.CatalogueRead): Either[Problems, Vector[PlaceReview.Proposal]]
-  def reclassify()(using Granted.CatalogueWrite): Either[Problems, PlaceCheckService.Reclassified]
+  def reclassify()(using Granted.LintFix): Either[Problems, PlaceCheckService.Reclassified]
   def relocations()(using Granted.CatalogueRead): Either[Problems, Vector[GridRelocation]]
-  def relocate()(using Granted.CatalogueWrite): Either[Problems, PointAreas.Count]
+  def relocate()(using Granted.LintFix): Either[Problems, PointAreas.Count]
   def pointAreas(limit: PointAreas.Count)(using Granted.CatalogueRead): Either[Problems, PointAreas.Listing]
-  def removePointAreas()(using Granted.CatalogueWrite): Either[Problems, PointAreas.Removal]
+  def removePointAreas()(using Granted.LintFix): Either[Problems, PointAreas.Removal]
 
 object PlaceCheckService:
   final case class Reclassified(reclassified: PointAreas.Count, merged: PointAreas.Count):
@@ -100,7 +100,7 @@ object PlaceCheckService:
     def proposals()(using Granted.CatalogueRead): Either[Problems, Vector[PlaceReview.Proposal]] =
       transactor.read(repository.evidence.map(proposed(_, settings.extant)))
 
-    def reclassify()(using Granted.CatalogueWrite): Either[Problems, Reclassified] =
+    def reclassify()(using Granted.LintFix): Either[Problems, Reclassified] =
       transactor.write(
         repository.evidence.flatMap(found =>
           repository.reclassified(proposed(found, settings.extant), settings.tolerance)
@@ -110,7 +110,7 @@ object PlaceCheckService:
     def relocations()(using Granted.CatalogueRead): Either[Problems, Vector[GridRelocation]] =
       transactor.read(repository.relocations)
 
-    def relocate()(using Granted.CatalogueWrite): Either[Problems, PointAreas.Count] =
+    def relocate()(using Granted.LintFix): Either[Problems, PointAreas.Count] =
       transactor.write(repository.relocations.flatMap(repository.relocated(_, settings.tolerance)))
 
     def pointAreas(limit: PointAreas.Count)(using Granted.CatalogueRead): Either[Problems, PointAreas.Listing] =
@@ -124,7 +124,7 @@ object PlaceCheckService:
           yield PointAreas.listing(groups, holders = holders, sample = sample, limit = limit)
         )
 
-    def removePointAreas()(using Granted.CatalogueWrite): Either[Problems, PointAreas.Removal] =
+    def removePointAreas()(using Granted.LintFix): Either[Problems, PointAreas.Removal] =
       if settings.kinds.isEmpty then Right(PointAreas.Removal.none)
       else
         val deadline = clock.instant().plus(BudgetSeconds.duration(settings.budget))
@@ -240,7 +240,7 @@ object PlaceCheckService:
             (kept, Vector(into))
         case PlaceReview.Proposal.Review(_, _, _, _) => (current, Vector.empty)
 
-    def reclassify()(using Granted.CatalogueWrite): Either[Problems, Reclassified] =
+    def reclassify()(using Granted.LintFix): Either[Problems, Reclassified] =
       CatalogueState.changed(state) { current =>
         val todo = proposed(evidence(current), settings.extant).filter(_.fixable)
         @tailrec
@@ -291,7 +291,7 @@ object PlaceCheckService:
 
     def relocations()(using Granted.CatalogueRead): Either[Problems, Vector[GridRelocation]] = Right(Vector.empty)
 
-    def relocate()(using Granted.CatalogueWrite): Either[Problems, PointAreas.Count] = Right(PointAreas.Count.none)
+    def relocate()(using Granted.LintFix): Either[Problems, PointAreas.Count] = Right(PointAreas.Count.none)
 
     private def kinds: Set[Place.Kind] = settings.kinds.toSet
 
@@ -352,7 +352,7 @@ object PlaceCheckService:
         areas.take(PointAreas.Count.rawOf(limit).max(0)).map(place => listedOf(place, held = 0, alone = 0, pinned = 0))
       Right(PointAreas.listing(groups, holders = holders, sample = sample, limit = limit))
 
-    def removePointAreas()(using Granted.CatalogueWrite): Either[Problems, PointAreas.Removal] =
+    def removePointAreas()(using Granted.LintFix): Either[Problems, PointAreas.Removal] =
       CatalogueState.changed(state) { current =>
         val ids = current.places.values.toVector
           .filter(place => pointArea(place) && pins(current, place.id) == 0)

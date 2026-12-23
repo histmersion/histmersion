@@ -20,7 +20,7 @@ final class BackupJobs(service: BackupService, clock: Clock) extends Backup.Acti
   private val stopped = AtomicBoolean(false)
 
   def start(now: Backup.Time, keep: Backup.Keep, waitForRequest: Duration)(using
-      Granted.SettingsWrite
+      Granted.DataBackup
   ): Either[Problems, Backup.Status] =
     val admitted = admission {
       if stopped.get() then Left(NonEmptyVector.one(Backup.Refused.Interrupted))

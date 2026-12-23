@@ -11,8 +11,8 @@ import java.util.concurrent.atomic.{AtomicBoolean, AtomicReference}
 import scala.caps.SharedCapability
 
 trait BackupService extends SharedCapability:
-  def prepare(now: Backup.Time, keep: Backup.Keep)(using Granted.SettingsWrite): Either[Problems, Backup.Prepared^]
-  def create(now: Backup.Time, keep: Backup.Keep)(using Granted.SettingsWrite): Either[Problems, Backup.Result] =
+  def prepare(now: Backup.Time, keep: Backup.Keep)(using Granted.DataBackup): Either[Problems, Backup.Prepared^]
+  def create(now: Backup.Time, keep: Backup.Keep)(using Granted.DataBackup): Either[Problems, Backup.Result] =
     prepare(now, keep).flatMap(_.run())
   def list()(using Granted.SettingsRead): Either[Problems, Vector[Backup.Info]]
   def status()(using Granted.SettingsRead): Option[Backup.Status]
@@ -27,7 +27,7 @@ object BackupService:
     def status()(using Granted.SettingsRead): Option[Backup.Status] = current.get()
     def download(file: Backup.File)(using Granted.SettingsRead): Either[Problems, Backup.Download^] =
       archives.download(file)
-    def prepare(now: Backup.Time, keep: Backup.Keep)(using Granted.SettingsWrite): Either[Problems, Backup.Prepared^] =
+    def prepare(now: Backup.Time, keep: Backup.Keep)(using Granted.DataBackup): Either[Problems, Backup.Prepared^] =
       val before = current.get()
       before match
         case Some(Backup.Status.Running(_, _)) => Left(NonEmptyVector.one(Backup.Refused.Busy))
@@ -95,5 +95,5 @@ object BackupService:
     def status()(using Granted.SettingsRead): Option[Backup.Status] = service.status()
     def download(file: Backup.File)(using Granted.SettingsRead): Either[Problems, Backup.Download^] =
       service.download(file)
-    def prepare(now: Backup.Time, keep: Backup.Keep)(using Granted.SettingsWrite): Either[Problems, Backup.Prepared^] =
+    def prepare(now: Backup.Time, keep: Backup.Keep)(using Granted.DataBackup): Either[Problems, Backup.Prepared^] =
       service.prepare(now, keep)

@@ -21,6 +21,8 @@ object Permission:
   sealed trait CatalogueWrite extends Permission
   sealed trait MediaRead extends Permission
   sealed trait MediaWrite extends Permission
+  sealed trait DataBackup extends Permission
+  sealed trait LintFix extends Permission
 
   type Name = Name.T
   object Name extends Newtype[String, Pure]
@@ -41,6 +43,8 @@ object Permission:
     given catalogueWrite: Named[CatalogueWrite] = Named(Name("catalogue.write"))
     given mediaRead: Named[MediaRead] = Named(Name("media.read"))
     given mediaWrite: Named[MediaWrite] = Named(Name("media.write"))
+    given dataBackup: Named[DataBackup] = Named(Name("data.backup"))
+    given lintFix: Named[LintFix] = Named(Name("lint.fix"))
 
     def all: Vector[Name] =
       Vector(
@@ -56,5 +60,7 @@ object Permission:
         catalogueRead,
         catalogueWrite,
         mediaRead,
-        mediaWrite
+        mediaWrite,
+        dataBackup,
+        lintFix
       ).map(_.name)

@@ -25,7 +25,7 @@ sealed trait LintOperations[I, O]
 
 object LintOperations extends Catalogue[LintOperations], Rendered[LintOperations]:
   case object Report extends LintOperations[Vector[Lint.Name], Lint] with Requires[Permission.SettingsRead]
-  case object Fix extends LintOperations[Vector[Lint.Name], Lint.Fixed] with Requires[Permission.SettingsWrite]
+  case object Fix extends LintOperations[Vector[Lint.Name], Lint.Fixed] with Requires[Permission.LintFix]
   case object Tool extends LintOperations[Lint.Asked, Lint.Answer] with Requires[Permission.SettingsRead]
 
   def operations: Vector[Catalogue.Declared[LintOperations, ?, ?]] =

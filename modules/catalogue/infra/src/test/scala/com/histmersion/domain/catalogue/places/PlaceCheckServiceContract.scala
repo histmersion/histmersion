@@ -28,7 +28,7 @@ abstract class PlaceCheckServiceContract extends FunSuite:
   test("place-kind proposes a province's region as a polity, the fix reclassifies it, and it is proposed no more"):
     withService(Vector(seed(id = "pleiades_1", label = "Zxprovince", kind = "region").typed("province"))) { checks =>
       given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
-      given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
+      given Granted.LintFix = Granted.LintFix(Principal.Local)
       assertEquals(
         checks.proposals().map(_.map(proposal => text(proposal.detail))),
         Right(
@@ -53,7 +53,7 @@ abstract class PlaceCheckServiceContract extends FunSuite:
       )
     ) { checks =>
       given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
-      given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
+      given Granted.LintFix = Granted.LintFix(Principal.Local)
       assertEquals(
         checks.proposals().map(_.map(proposal => text(proposal.detail))),
         Right(
@@ -69,7 +69,7 @@ abstract class PlaceCheckServiceContract extends FunSuite:
   test("place-imported-point-area lists an imported point region by group, and the fix removes it"):
     withService(Vector(seed(id = "gn_1", label = "Zxregion", kind = "region").from("geonames"))) { checks =>
       given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
-      given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
+      given Granted.LintFix = Granted.LintFix(Principal.Local)
       val listing = checks
         .pointAreas(PointAreas.Count.lifted(10))
         .getOrElse(PointAreas.Listing(PointAreas.Count.none, Vector.empty))
@@ -91,7 +91,7 @@ abstract class PlaceCheckServiceContract extends FunSuite:
   test("a collection with nothing to review, relocate or remove reports and fixes nothing"):
     withService(Vector(seed(id = "pleiades_4", label = "Zxsite", kind = "site"))) { checks =>
       given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
-      given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
+      given Granted.LintFix = Granted.LintFix(Principal.Local)
       assertEquals(checks.proposals().map(_.size), Right(0))
       assertEquals(checks.relocations().map(_.size), Right(0))
       assertEquals(checks.relocate().map(PointAreas.Count.rawOf), Right(0))

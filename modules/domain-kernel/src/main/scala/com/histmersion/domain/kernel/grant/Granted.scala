@@ -116,6 +116,21 @@ object Granted:
       Minting.atOperations()
       new MediaWrite(principal)
 
+  final class DataBackup @publicInBinary private[grant] (val principal: Principal)
+      extends Granted[Permission.DataBackup]
+
+  object DataBackup:
+    inline def apply(principal: Principal): DataBackup =
+      Minting.atOperations()
+      new DataBackup(principal)
+
+  final class LintFix @publicInBinary private[grant] (val principal: Principal) extends Granted[Permission.LintFix]
+
+  object LintFix:
+    inline def apply(principal: Principal): LintFix =
+      Minting.atOperations()
+      new LintFix(principal)
+
   final class Minting(q: Quotes) extends MacroCommonsScala3(using q):
     private val operations = "com.histmersion.operations"
 

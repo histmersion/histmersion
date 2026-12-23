@@ -764,7 +764,7 @@ Regenerate it with `bash tools/gen-reference-docs.sh`; `--check` rejects stale p
 | <code>delete&#95;attestation</code> | <code>DELETE</code> | <code>/api/attestations/{id}</code> | <code>catalogue.write</code> | remove one attestation, returning the removed record |
 | <code>attestation</code> | <code>GET</code> | <code>/api/attestations/{id}</code> | <code>catalogue.read</code> | one attestation with every selector it carries |
 | <code>patch&#95;attestation</code> | <code>PATCH</code> | <code>/api/attestations/{id}</code> | <code>catalogue.write</code> | patch the given fields of one attestation |
-| <code>backup</code> | <code>POST</code> | <code>/api/backup</code> | <code>settings.write</code> | create a custom-format database backup |
+| <code>backup</code> | <code>POST</code> | <code>/api/backup</code> | <code>data.backup</code> | create a custom-format database backup |
 | <code>backup&#95;status</code> | <code>GET</code> | <code>/api/backup/status</code> | <code>settings.read</code> | inspect the most recent backup |
 | <code>backups</code> | <code>GET</code> | <code>/api/backups</code> | <code>settings.read</code> | list backup archives, newest first |
 | <code>backup&#95;download</code> | <code>GET</code> | <code>/api/backups/{file}</code> | <code>settings.read</code> | download a backup archive |
@@ -846,7 +846,7 @@ Regenerate it with `bash tools/gen-reference-docs.sh`; `--check` rejects stale p
 | <code>job&#95;pause</code> | <code>POST</code> | <code>/api/jobs/{id}/pause</code> | <code>settings.write</code> | request a cooperative pause of a stoppable background job |
 | <code>job&#95;resume</code> | <code>POST</code> | <code>/api/jobs/{id}/resume</code> | <code>settings.write</code> | resume a background job paused by this server |
 | <code>lint&#95;report</code> | <code>GET</code> | <code>/api/lint</code> | <code>settings.read</code> | health-check the corpus: every owner's lint rules, or the named ones, each with its true count and the first items |
-| <code>lint&#95;fix</code> | <code>POST</code> | <code>/api/lint/fix</code> | <code>settings.write</code> | apply the repairs that are safe without a person: the ones every call runs, and those of the named rules; remaining &gt; 0 means call again |
+| <code>lint&#95;fix</code> | <code>POST</code> | <code>/api/lint/fix</code> | <code>lint.fix</code> | apply the repairs that are safe without a person: the ones every call runs, and those of the named rules; remaining &gt; 0 means call again |
 | <code>lint&#95;text</code> | <code>POST</code> | <code>/api/lint/text</code> | <code>research.read</code> | check unsaved Markdown as an article's body, a summary or a source's notes; fix returns the repaired text |
 | <code>lint</code> | <code>POST</code> | <code>/api/lint/tool</code> | <code>settings.read</code> | health-check the corpus by rule (rules; none runs every rule), or one article (a slug) or source (a citekey) for formatting problems; fix applies the safe repairs first |
 | <code>log</code> | <code>GET</code> | <code>/api/log</code> | <code>settings.read</code> | the structured log, newest first: requests, provider calls, problems and database writes |

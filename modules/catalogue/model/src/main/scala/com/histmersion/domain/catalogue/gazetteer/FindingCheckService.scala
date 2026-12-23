@@ -20,8 +20,8 @@ trait FindingCheckService:
   def moves()(using Granted.CatalogueRead): Either[Problems, Vector[FindingCheck.Move]]
   def placements()(using Granted.CatalogueRead): Either[Problems, Vector[FindingCheck.Placement]]
   def placeholders()(using Granted.CatalogueRead): Either[Problems, Vector[FindingCheck.Placeholder]]
-  def regeocode()(using Granted.CatalogueWrite): Either[Problems, FindingCheck.Count]
-  def place()(using Granted.CatalogueWrite): Either[Problems, FindingCheck.Count]
+  def regeocode()(using Granted.LintFix): Either[Problems, FindingCheck.Count]
+  def place()(using Granted.LintFix): Either[Problems, FindingCheck.Count]
 
 object FindingCheckService:
   trait Repository:
@@ -132,10 +132,10 @@ object FindingCheckService:
         yield loop(found.toList, known, Vector.empty)
       )
 
-    def regeocode()(using Granted.CatalogueWrite): Either[Problems, FindingCheck.Count] =
+    def regeocode()(using Granted.LintFix): Either[Problems, FindingCheck.Count] =
       transactor.write(movesIn.flatMap(repository.moved(_, Bundle.Time.now(clock), settings.tolerance)))
 
-    def place()(using Granted.CatalogueWrite): Either[Problems, FindingCheck.Count] =
+    def place()(using Granted.LintFix): Either[Problems, FindingCheck.Count] =
       transactor.write(placementsIn.flatMap(repository.placed(_, Bundle.Time.now(clock), settings.tolerance)))
 
   final class InMemory(
@@ -301,7 +301,7 @@ object FindingCheckService:
           })
       )
 
-    def regeocode()(using Granted.CatalogueWrite): Either[Problems, FindingCheck.Count] =
+    def regeocode()(using Granted.LintFix): Either[Problems, FindingCheck.Count] =
       state.atomically {
         val current = state.get()
         val found = movesIn(current)
@@ -318,7 +318,7 @@ object FindingCheckService:
         Right(FindingCheck.Count.lifted(found.size))
       }
 
-    def place()(using Granted.CatalogueWrite): Either[Problems, FindingCheck.Count] =
+    def place()(using Granted.LintFix): Either[Problems, FindingCheck.Count] =
       state.atomically {
         val current = state.get()
         val found = placementsIn(current)

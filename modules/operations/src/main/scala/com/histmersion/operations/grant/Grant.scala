@@ -80,7 +80,9 @@ object Grant:
       CatalogueRead,
       CatalogueWrite,
       MediaRead,
-      MediaWrite
+      MediaWrite,
+      DataBackup,
+      LintFix
     )
 
   object MediaRead extends Grant[Permission.MediaRead](Name("media.read")):
@@ -90,3 +92,11 @@ object Grant:
   object MediaWrite extends Grant[Permission.MediaWrite](Name("media.write")):
     type Case = Granted.MediaWrite
     private[grant] def minted(principal: Principal): Granted.MediaWrite = Granted.MediaWrite(principal)
+
+  object DataBackup extends Grant[Permission.DataBackup](Name("data.backup")):
+    type Case = Granted.DataBackup
+    private[grant] def minted(principal: Principal): Granted.DataBackup = Granted.DataBackup(principal)
+
+  object LintFix extends Grant[Permission.LintFix](Name("lint.fix")):
+    type Case = Granted.LintFix
+    private[grant] def minted(principal: Principal): Granted.LintFix = Granted.LintFix(principal)

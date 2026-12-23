@@ -378,7 +378,7 @@ The generator runs on the JVM and needs no running server or native binary.
 | <code>histmersion attestations patch &lt;id&gt; &#91;--body &lt;json&gt;&#93;</code> | <code>catalogue.write</code> | patch the given fields of one attestation |
 | <code>histmersion attestations put &#91;--body &lt;json&gt;&#93;</code> | <code>catalogue.write</code> | attest: link a target to a passage of a source (quote, character offsets, chunk, page, canvas, CTS URN); a renamed place or event id resolves to its current record |
 | <code>histmersion attestations show &lt;id&gt;</code> | <code>catalogue.read</code> | one attestation with every selector it carries |
-| <code>histmersion backup &#91;--json&#93; &#91;--output &lt;file&gt;&#93; &#91;--download &lt;directory&gt;&#93;</code> | <code>settings.write</code> | create a custom-format database backup |
+| <code>histmersion backup &#91;--json&#93; &#91;--output &lt;file&gt;&#93; &#91;--download &lt;directory&gt;&#93;</code> | <code>data.backup</code> | create a custom-format database backup |
 | <code>histmersion backup status</code> | <code>settings.read</code> | inspect the most recent backup |
 | <code>histmersion backups</code> | <code>settings.read</code> | list backup archives, newest first |
 | <code>histmersion backups download &lt;file&gt; &#91;--json&#93; &#91;--output &lt;file&gt;&#93;</code> | <code>settings.read</code> | download a backup archive |
@@ -476,7 +476,7 @@ The generator runs on the JVM and needs no running server or native binary.
 | <code>histmersion library update &lt;name&gt; &#91;--body &lt;json&gt;&#93;</code> | <code>library.write</code> | update one linked Calibre entry from the source record |
 | <code>histmersion library update-all &lt;name&gt; &#91;--body &lt;json&gt;&#93;</code> | <code>library.write</code> | preview or apply metadata updates for linked Calibre entries |
 | <code>histmersion lint &#91;--rule &lt;value&gt;&#93;</code> | <code>settings.read</code> | health-check the corpus: every owner's lint rules, or the named ones, each with its true count and the first items |
-| <code>histmersion lint fix &#91;--rule &lt;value&gt;&#93;</code> | <code>settings.write</code> | apply the repairs that are safe without a person: the ones every call runs, and those of the named rules; remaining &gt; 0 means call again |
+| <code>histmersion lint fix &#91;--rule &lt;value&gt;&#93;</code> | <code>lint.fix</code> | apply the repairs that are safe without a person: the ones every call runs, and those of the named rules; remaining &gt; 0 means call again |
 | <code>histmersion lint source &lt;citekey&gt;</code> | <code>library.read</code> | formatting problems in a source's summary and notes |
 | <code>histmersion lint text &#91;--body &lt;json&gt;&#93;</code> | <code>research.read</code> | check unsaved Markdown as an article's body, a summary or a source's notes; fix returns the repaired text |
 | <code>histmersion log &#91;--trace &lt;value&gt;&#93; &#91;--label &lt;value&gt;&#93; &#91;--job &lt;value&gt;&#93; &#91;--run &lt;value&gt;&#93; &#91;--source &lt;value&gt;&#93; &#91;--problem &lt;value&gt;&#93; &#91;--kind &lt;value&gt;&#93; &#91;--since &lt;value&gt;&#93; &#91;--until &lt;value&gt;&#93; &#91;--limit &lt;value&gt;&#93; &#91;--before &lt;value&gt;&#93; &#91;--from &lt;value&gt;&#93;</code> | <code>settings.read</code> | the structured log, newest first: requests, provider calls, problems and database writes |

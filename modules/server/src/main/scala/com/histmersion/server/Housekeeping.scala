@@ -98,7 +98,7 @@ object Housekeeping:
 
     private def backup(): Either[Problems, Backup.Status] =
       authorizer
-        .lend(Grant.SettingsWrite, principal) {
+        .lend(Grant.DataBackup, principal) {
           val current = settings.current
           backups.start(Backup.Time.now(clock), current.keep, current.timeout)
         }
@@ -109,7 +109,7 @@ object Housekeeping:
         .lend(Grant.LibraryWrite, principal)(
           authorizer
             .lend(Grant.ResearchWrite, principal)(
-              authorizer.lend(Grant.CatalogueWrite, principal)(lint.fix(Vector.empty)).flatten
+              authorizer.lend(Grant.LintFix, principal)(lint.fix(Vector.empty)).flatten
             )
             .flatten
         )

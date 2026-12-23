@@ -54,7 +54,7 @@ final class BackupRetentionSuite extends FunSuite:
             val answers = Scope.supervisedWith(files) {
               val wiring = BackupWiring.live(nodes, settings, PostgresFixture.searchPath, clock)
               val controllers = BackupControllers(wiring.service, wiring.jobs, wiring.settings, clock, ServerAnswers())
-              given Granted.SettingsWrite = Granted.SettingsWrite(Principal.Local)
+              given Granted.DataBackup = Granted.DataBackup(Principal.Local)
               given Granted.SettingsRead = Granted.SettingsRead(Principal.Local)
               val _ = Scope.fork(wiring.jobs.run())
               val created = Vector.fill(3)(controllers.create().fold(problems => fail(problems.toString), identity))

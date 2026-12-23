@@ -119,8 +119,8 @@ final class Installation(transport: Fetcher, open: WindowKey => Unit):
               )
             )
         },
-        held.allowed[Permission.SettingsWrite].fold(emptyNode) { allowed =>
-          given Allowed[Permission.SettingsWrite] = allowed
+        held.allowed[Permission.DataBackup].fold(emptyNode) { allowed =>
+          given Allowed[Permission.DataBackup] = allowed
           val create = Request.of(BackupOperations, BackupOperations.Create, transport)
           div(
             Panels.action("Back up now", create, () => ())(Installation.backupLine),

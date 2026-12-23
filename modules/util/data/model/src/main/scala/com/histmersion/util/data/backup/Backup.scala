@@ -21,7 +21,7 @@ import scala.util.Try
 
 object Backup:
   trait Activity extends SharedCapability:
-    def start(now: Time, keep: Keep, waitForRequest: Duration)(using Granted.SettingsWrite): Either[Problems, Status]
+    def start(now: Time, keep: Keep, waitForRequest: Duration)(using Granted.DataBackup): Either[Problems, Status]
     def status()(using Granted.SettingsRead): Option[Status]
 
   final case class Settings(

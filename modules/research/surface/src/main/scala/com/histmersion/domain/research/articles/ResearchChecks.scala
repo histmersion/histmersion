@@ -26,7 +26,7 @@ final class ResearchChecks(audits: AuditControllers) extends Checks:
   def fix(rule: Rule.Name)(using
       Granted.LibraryWrite,
       Granted.ResearchWrite,
-      Granted.CatalogueWrite
+      Granted.LintFix
   ): Either[Problems, Fixed] =
     val asked = ResearchChecks.rules.filter(known => ResearchChecks.named(known) == rule)
     if asked.isEmpty then Right(Fixed.none)

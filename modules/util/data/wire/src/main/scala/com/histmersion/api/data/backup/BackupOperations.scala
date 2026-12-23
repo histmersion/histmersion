@@ -29,7 +29,7 @@ import sttp.tapir.path
 sealed trait BackupOperations[I, O]
 
 object BackupOperations extends Catalogue[BackupOperations], Rendered[BackupOperations]:
-  case object Create extends BackupOperations[Unit, Backup.Status] with Requires[Permission.SettingsWrite]
+  case object Create extends BackupOperations[Unit, Backup.Status] with Requires[Permission.DataBackup]
   case object Status extends BackupOperations[Unit, Backup.Status] with Requires[Permission.SettingsRead]
   case object List extends BackupOperations[Unit, Vector[Backup.Info]] with Requires[Permission.SettingsRead]
   case object Download extends BackupOperations[Backup.File, Backup.Info] with Requires[Permission.SettingsRead]

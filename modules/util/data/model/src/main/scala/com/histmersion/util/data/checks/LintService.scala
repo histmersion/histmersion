@@ -18,7 +18,7 @@ trait LintService:
   def fix(requested: Vector[Rule.Name])(using
       Granted.LibraryWrite,
       Granted.ResearchWrite,
-      Granted.CatalogueWrite
+      Granted.LintFix
   ): Either[Problems, Fixed]
 
 object LintService:
@@ -43,7 +43,7 @@ object LintService:
     def fix(requested: Vector[Rule.Name])(using
         Granted.LibraryWrite,
         Granted.ResearchWrite,
-        Granted.CatalogueWrite
+        Granted.LintFix
     ): Either[Problems, Fixed] = fixed(plan, owners, requested)
 
   final class InMemory private[LintService] (plan: CheckPlan, owners: Vector[Checks]) extends LintService:
@@ -58,7 +58,7 @@ object LintService:
     def fix(requested: Vector[Rule.Name])(using
         Granted.LibraryWrite,
         Granted.ResearchWrite,
-        Granted.CatalogueWrite
+        Granted.LintFix
     ): Either[Problems, Fixed] = fixed(plan, owners, requested)
 
   private def reported(plan: CheckPlan, owners: Vector[Checks], requested: Vector[Rule.Name], limit: LintReport.Limit)(
@@ -90,7 +90,7 @@ object LintService:
   private def fixed(plan: CheckPlan, owners: Vector[Checks], requested: Vector[Rule.Name])(using
       Granted.LibraryWrite,
       Granted.ResearchWrite,
-      Granted.CatalogueWrite
+      Granted.LintFix
   ): Either[Problems, Fixed] =
     plan.fixes(requested).flatMap { chosen =>
       chosen.foldLeft[Either[Problems, Fixed]](Right(Fixed.none)) { (done, owned) =>
