@@ -6,7 +6,7 @@ import domain.automation.goals.{GoalRecordService, GoalService}
 import domain.automation.worklists.QueueService
 import domain.catalogue.events.GeometryCodec
 import domain.catalogue.gazetteer.GazetteerService
-import domain.catalogue.places.{CatalogueState, PlaceScopeService, PlaceService}
+import domain.catalogue.places.{CatalogueState, FindingPlacements, PlaceScopeService, PlaceService}
 import domain.kernel.entity.Id
 import domain.library.LibraryState
 import domain.library.acquisition.{AssessmentService, CandidateService, WorklistService}
@@ -18,6 +18,7 @@ import util.data.exchange.Carried
 import util.database.SharedMemory
 import util.identity.{IdentityExchange, Ids}
 import util.jobs.{Job, JobService}
+import util.runtime.Live
 
 import hearth.kindlings.optics.syntax.*
 
@@ -55,6 +56,8 @@ final class InMemoryCurrencyWorkflowSuite extends CurrencyWorkflowContract:
         worklist = WorklistService.InMemory(memory.cell(WorklistService.State.empty), clock),
         approvals = ApprovalService.InMemory(memory, memory.cell(Vector.empty), clock),
         transaction = memory,
-        clock = clock
+        clock = clock,
+        placements =
+          FindingPlacements.InMemory(catalogue, GeometryCodec(), Live.fixed(GazetteerService.ToleranceKm(10.0)))
       )
     )

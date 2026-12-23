@@ -246,7 +246,8 @@ object EnrichWorkflowReplay extends Assertions:
       Live.fixed(Geocode.PlaceholderMin(4)),
       models.selection,
       prompts,
-      world.clock
+      world.clock,
+      placements = world.placements
     ).program
     val control = Engine.Control()
     val first = models.engine(WorkflowModelReplay.pauseAfterNotes(program, control), composition, authorizer)

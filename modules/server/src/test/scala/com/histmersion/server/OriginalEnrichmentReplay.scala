@@ -39,6 +39,7 @@ final class OriginalEnrichmentReplay(world: CurrencyWorkflowContract.World) exte
 
   private given Creator = Creator.Manual(Creator.Part.Known(Creator.Surface.Internal))
   private inline given Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
+  private inline given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
   private inline given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
   private def value[A](result: Either[Problems, A]): A = result.fold(problems => fail(problems.toString), identity)
 
@@ -154,7 +155,8 @@ final class OriginalEnrichmentReplay(world: CurrencyWorkflowContract.World) exte
       Live.fixed(Geocode.PlaceholderMin(4)),
       models.selection,
       Canonical.Source.fixed(canonical),
-      world.clock
+      world.clock,
+      placements = world.placements
     ).program
     val engine = models.engine(program, composition, authorizer)
     val lease = value(world.storage.leases.takeOver(Lease.Name.agents, Lease.Owner("original:1"), Lease.Ttl(300L)))
@@ -188,6 +190,7 @@ final class OriginalEnrichmentReplay(world: CurrencyWorkflowContract.World) exte
     val findings = value(world.sources.findings(key))
     assertEquals(findings.size, 1)
     assertEquals(findings.map(_.claim.shown), Vector("The Uluburun ship carried copper and tin."))
+    assertEquals(value(world.places.get(Place.Id("zzagent_place"), None)).findings, Place.Hit.Findings(1))
     val attempts = value(world.storage.journal.attempts(queued.row.id))
     val block = AutomationLedger
       .blocks(DataOracle.resource("m9/frozen/automation/runs/AgentEngineSuite.txt"))

@@ -105,6 +105,7 @@ import domain.catalogue.periods.{PeriodoDataset, PeriodService, PeriodsSources, 
 import domain.catalogue.places.PictureSiteService
 import domain.catalogue.places.PostgresPictureSites
 import domain.catalogue.places.{
+  FindingPlacements,
   PictureCatalogueService,
   PictureCategoryService,
   Place,
@@ -1354,6 +1355,11 @@ object Serving:
                               pass => Logger.root.info(s"codex home retention: ${pass.summary.shown}")
                             )
                             val composition = Composition(
+                              findingPlacements = FindingPlacements(
+                                opened.transactor,
+                                PostgresGazetteerRepository(),
+                                Live.fixed(GazetteerService.ToleranceKm.lift.carried(placesConf.pointToleranceKm))
+                              ),
                               mediaTransactions = opened.transactor,
                               cardPictures = CardService(
                                 opened.transactor,

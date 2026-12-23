@@ -5,6 +5,7 @@ import domain.automation.agents.{Checkpoint, RunService, RunSteps}
 import domain.automation.approvals.{ApprovalService, DecisionPolicy, DecisionState}
 import domain.automation.subjects.{AgentRun, Approval, Goal, OpenWork, Subject}
 import domain.automation.worklists.{QueueItem, QueueService}
+import domain.catalogue.places.{FindingPlacements, FindingPlaces, Place}
 import domain.kernel.creator.Creator
 import domain.kernel.grant.Granted
 import domain.kernel.principal.Principal
@@ -43,6 +44,7 @@ import java.util.Locale
 
 final class Services(
     sources: SourceService,
+    placements: FindingPlacements,
     geography: Geography,
     publication: Assessment.Publication,
     approvals: ApprovalService,
@@ -171,7 +173,7 @@ final class Services(
     val plan = Enrichment.Patch.of(loaded, classified, geocoded.findings, notes)
     writes.write(Documents.patch(plan.patch)) {
       savepoints.attempt(sources.patch(loaded.citekey, plan.patch, creator)).flatMap {
-        case Right(_) => Right(plan.checkpoint)
+        case Right(written) => placed(written).map(_ => plan.checkpoint)
         case Left(problems) if problems.toVector.forall {
               case Patch.Problem.Stale(_, _) => true
               case _                         => false
@@ -185,12 +187,34 @@ final class Services(
               known.contains(Enrichment.Quote.normalized(Enrichment.Quote.lift.carried(finding.claim)))
             )
             rebuilt = Enrichment.Patch.of(fresh, classified, pending, notes)
-            _ <- sources.patch(fresh.citekey, rebuilt.patch, creator)
+            written <- sources.patch(fresh.citekey, rebuilt.patch, creator)
+            _ <- placed(written)
           yield rebuilt.checkpoint
         case Left(problems) => Left(problems)
       }
     }(plan.checkpoint)
   }
+
+  private def placed(source: Source)(using Granted.LibraryWrite): Either[Problems, Unit] =
+    for
+      findings <- sources.findings(source.citekey)
+      _ <- placements.replaced(
+        FindingPlaces.Source(
+          source.uid,
+          FindingPlaces.Source.Key.lift.carried(source.citekey),
+          findings.map(finding =>
+            FindingPlaces.Finding(
+              FindingPlaces.Finding.Id.lift.carried(finding.id),
+              finding.region.map(Place.Name.Value.lift.carried(_)),
+              finding.period.map(span => Place.Period(start = Some(span.start), end = Some(span.end))),
+              finding.point.map(point =>
+                Place.Point(Place.Lat.lift.carried(point.latitude), Place.Lon.lift.carried(point.longitude))
+              )
+            )
+          )
+        )
+      )
+    yield ()
 
   def references(
       record: RunService.Record,

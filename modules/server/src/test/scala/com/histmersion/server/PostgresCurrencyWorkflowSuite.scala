@@ -5,7 +5,13 @@ import domain.automation.approvals.{ApprovalService, PostgresApprovalRepository}
 import domain.automation.goals.{GoalRecordService, GoalService, PostgresGoalRepository}
 import domain.automation.worklists.{PostgresQueueRepository, QueueService}
 import domain.catalogue.gazetteer.{GazetteerService, PostgresGazetteerRepository}
-import domain.catalogue.places.{PlaceScopeService, PlaceService, PostgresPlaceRepository, PostgresPlaceScopeRepository}
+import domain.catalogue.places.{
+  FindingPlacements,
+  PlaceScopeService,
+  PlaceService,
+  PostgresPlaceRepository,
+  PostgresPlaceScopeRepository
+}
 import domain.kernel.time.Year
 import domain.library.acquisition.{
   AssessmentService,
@@ -23,6 +29,7 @@ import util.data.exchange.Carried
 import util.database.{Instance, TestDatabase}
 import util.identity.{Ids, OriginService, PostgresOriginRepository}
 import util.jobs.{JobService, PostgresJobRepository}
+import util.runtime.Live
 
 import hearth.kindlings.optics.syntax.*
 
@@ -81,7 +88,12 @@ final class PostgresCurrencyWorkflowSuite extends CurrencyWorkflowContract:
             worklist = WorklistService(database.transactor, PostgresWorklistRepository(), clock),
             approvals = ApprovalService(database.transactor, database.transactor, PostgresApprovalRepository(), clock),
             transaction = database.transactor,
-            clock = clock
+            clock = clock,
+            placements = FindingPlacements(
+              database.transactor,
+              PostgresGazetteerRepository(),
+              Live.fixed(GazetteerService.ToleranceKm(10.0))
+            )
           )
         )
       }

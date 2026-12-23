@@ -57,6 +57,23 @@ object FindingPlaces:
       case Nil        => done
     loop(rewritten.places.keys.toList.sorted, rewritten).modify(_.findings).setTo(all)
 
+  final case class Source(uid: Id[Record], key: Source.Key, findings: Vector[Finding])
+  object Source:
+    type Key = Key.T
+    object Key extends Newtype[String, Pure]:
+      private[places] def owns(key: Key, finding: Finding.Id): Boolean =
+        Finding.Id.rawOf(finding).startsWith(unwrap(key) + "#")
+
+  def replaced(
+      state: CatalogueState,
+      source: Source,
+      codec: Event.Geometry.Codec,
+      tolerance: GazetteerService.ToleranceKm
+  ): CatalogueState =
+    val owned = (state.findings.map(_.id) ++ state.placements.keys.toVector.sorted.map(Finding.Id.lifted)).distinct
+      .filter(Source.Key.owns(source.key, _))
+    replace(state, owned, source.findings, codec, tolerance)
+
   final case class Finding(
       id: Finding.Id,
       name: Option[Place.Name.Value],

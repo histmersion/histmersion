@@ -4,6 +4,7 @@ package server
 import domain.automation.agents.{
   AgentDefinition,
   Checkpoint,
+  Engine,
   Lease,
   RunApprovals,
   RunProgram,
@@ -20,6 +21,7 @@ import domain.automation.subjects.{AgentRun, Goal, OpenWork, Subject}
 import domain.automation.worklists.{QueueItem, QueueService}
 import domain.catalogue.gazetteer.{Gazetteer, GazetteerService, Geocode}
 import domain.catalogue.places.PlaceService
+import domain.catalogue.places.{FindingPlacements, FindingPlaces, Place}
 import domain.kernel.creator.Creator
 import domain.kernel.grant.{Granted, Permission}
 import domain.kernel.principal.Principal
@@ -42,15 +44,16 @@ import domain.library.acquisition.{
   WorklistService
 }
 import domain.library.citations.{Articles, CitationService, Cited}
-import domain.library.findings.FindingService
+import domain.library.findings.{Finding, FindingService}
 import domain.library.search.SearchService
-import domain.library.sources.{Source, SourceService}
+import domain.library.sources.{Patch, Source, SourceService}
 import domain.library.workflows.{CurrencyCheck, CurrencyServices, CurrencyUpstream, GoalPlanWorks, WorkflowStorage}
 import kernel.Newtype
 import kernel.boundary.text.Show.shown
 import operations.grant.{Authorizer, Grant}
 import util.database.{Savepoints, SharedState, SharedTransactor}
 import util.jobs.{JobService, RunJobs}
+import util.nonempty.NonEmptyVector
 import util.runtime.Live
 
 import hearth.kindlings.optics.syntax.*
@@ -74,6 +77,68 @@ abstract class CurrencyWorkflowContract extends FunSuite:
 
   test("the original enrichment input executes its metered tool turn, quote retry and geocoding"):
     withWorld(world => OriginalEnrichmentReplay(world).verify())
+
+  test("a refused source publication rolls back its finding and materialized place link together"):
+    withWorld { world =>
+      given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
+      given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
+      seed(world)
+      val id = Place.Id("zq-rollback")
+      val name = Place.Name.Value("Synthetic rollback harbour")
+      val point = Place.Point(Place.Lat(36.1), Place.Lon(31.4))
+      val _ = value(
+        world.places.add(
+          Place.Add(
+            id,
+            Place.Label("Synthetic rollback harbour"),
+            Place.Kind("site"),
+            point,
+            Place.Source("manual"),
+            Vector(name),
+            None,
+            None
+          )
+        )
+      )
+      val before = value(world.sources.get(old))
+      val original = value(world.sources.findings(old))
+      val input = Finding.Input(
+        Finding.Claim("The synthetic ship reached the harbour."),
+        Some(Finding.Region("Synthetic rollback harbour")),
+        None,
+        None,
+        None,
+        Vector.empty,
+        Some(Finding.Confidence.High),
+        None
+      )
+      val patch = Patch.empty.modify(_.findings).setTo(Some(Patch.Findings(Vector(input), Vector.empty, None)))
+      val refused: Problems = NonEmptyVector.one(Engine.Refused.Interrupted)
+      val result = world.transaction.atomically {
+        world.sources.patch(old, patch, summon[Creator]).flatMap { source =>
+          val finding = value(world.sources.findings(old)).last
+          world.placements
+            .replaced(
+              FindingPlaces.Source(
+                source.uid,
+                FindingPlaces.Source.Key.lift.carried(source.citekey),
+                Vector(
+                  FindingPlaces
+                    .Finding(FindingPlaces.Finding.Id.lift.carried(finding.id), Some(name), None, Some(point))
+                )
+              )
+            )
+            .flatMap { _ =>
+              assertEquals(value(world.places.get(id, None)).findings, Place.Hit.Findings(1))
+              Left(refused)
+            }
+        }
+      }
+      assertEquals(result, Left(refused))
+      assertEquals(value(world.sources.get(old)), before)
+      assertEquals(value(world.sources.findings(old)), original)
+      assertEquals(value(world.places.get(id, None)).findings, Place.Hit.Findings(0))
+    }
 
   private def seed(world: World): Unit =
     Vector(old -> oldDoi, reply -> replyDoi).foreach { (key, doi) =>
@@ -393,7 +458,8 @@ object CurrencyWorkflowContract:
       worklist: WorklistService,
       approvals: ApprovalService,
       transaction: SharedTransactor & Savepoints,
-      clock: LeaseServiceContract.Moving
+      clock: LeaseServiceContract.Moving,
+      placements: FindingPlacements
   )
 
   def citationSite(sources: SourceService): CitationService.Site =

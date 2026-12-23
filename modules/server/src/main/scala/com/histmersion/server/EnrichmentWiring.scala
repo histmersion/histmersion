@@ -8,7 +8,7 @@ import domain.automation.approvals.{ApprovalService, DecisionPolicy}
 import domain.automation.models.JsonAnswer
 import domain.automation.worklists.QueueService
 import domain.catalogue.gazetteer.{GazetteerService, Geocode}
-import domain.catalogue.places.PlaceService
+import domain.catalogue.places.{FindingPlacements, PlaceService}
 import domain.library.acquisition.{Discovery, WorklistService}
 import domain.library.sources.SourceService
 import domain.library.workflows.{EnrichSource, WorkflowStorage}
@@ -42,7 +42,8 @@ final class EnrichmentWiring(
     placeholder: Live[Geocode.PlaceholderMin],
     selection: RunSelection,
     canonical: Canonical.Source,
-    clock: Clock
+    clock: Clock,
+    placements: FindingPlacements
 ) extends SharedCapability:
   def program: EnrichSource =
     val codecs = WorkflowStorage.enrichment
@@ -50,6 +51,7 @@ final class EnrichmentWiring(
     EnrichSource(
       Services(
         sources,
+        placements,
         geography,
         discovery.publication,
         approvals,

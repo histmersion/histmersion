@@ -4084,3 +4084,56 @@ The four changed Scala files pass ImportConventions.
 This is original model-execution evidence, not complete frozen-block credit: PostgreSQL owner rows, trigger
 logs, initial-state/identity and file evidence remain outstanding. S9 remains notYet. No frozen answer,
 enforcement code, dependency pin or native build changed.
+
+### 16.51 Wire the catalogue owner into workflow fixtures with an AST
+
+The committed EnrichmentPlacements refactoring tool adds the placement owner only to EnrichmentWiring calls
+whose first argument is world.sources, and refuses non-test paths. Its fixture covers matching, already-wired
+and unrelated constructors, plus idempotence. The self-test passes. Its separate result updates the three
+original/runtime/shared enrichment fixture constructors; production owner construction and rollback cases
+require judgement and are wired explicitly in the following step.
+
+### 16.52 Materialize finding-place links with the enrichment publication
+
+The complete PostgreSQL row comparison exposed a real missing owner write: enrichment supplied coordinates
+but did not materialize finding_places. FindingPlacements is a catalogue-owned service. Its PostgreSQL adapter
+uses the existing materialiseSources repository operation, including spatial tolerance and all matching places.
+Its in-memory adapter replaces only that source's finding facts and assignments through the existing geometry
+policy. Unrelated facts/assignments remain unchanged, an empty replacement removes the source's assignments,
+and repeated replacement is idempotent. The source write's existing library grant gates this derived write.
+Enrichment publishes the source patch, findings, derived links and checkpoint through the same shared owner
+transaction, including a patch rebuilt after a stale revision. Production uses the configured point tolerance.
+
+This step groups FindingPlacements, FindingPlaces, PostgresGazetteerRepository, FindingPlacesSuite, enrichment
+Services/EnrichmentWiring and production Composition/Serving wiring. CurrencyWorkflowContract and both store
+factories supply the same owner, and add a real source/finding/placement rollback case. The AST result changes
+EnrichWorkflowReplay, RuntimeWorkflowReplay and OriginalEnrichmentReplay. TestComposition supplies its in-memory
+owner. The original captured scenario additionally checks its place's finding count on both stores.
+
+All 33 workflow cases pass on each store, seven placement cases pass, both error-document cases pass, and all
+26 architecture cases pass: 101 uncached cases, none ignored. The standalone rollback selection also passes
+once on each store. All affected production projects and server test sources compile. Initial edits were
+corrected for E-FOLD, named period arguments, coordinate field names, missing test imports and a mistakenly
+capability-bearing service protocol; the final protocol follows the existing catalogue owner-service pattern.
+A clean server compile resolved the previously observed EndpointSecurityInputsOps compiler cycle. All 16 Scala
+files inspected before separating the row-audit draft pass ImportConventions; the full format canary/check and
+strict documentation check pass. No enforcement code, dependency pin or native build changed.
+
+### 16.53 Full-row replay differences remain explicit and uncredited
+
+The separate draft whole-row check reads every PostgreSQL table under master's original exclusion list and
+xmin boundary, with the original masks and no new field or audit-sequence normalization. Its latest execution
+fails with `munit.ComparisonFailException: values are not the same`. The model requests, complete step/message
+rows, sources, findings, finding_places and queue_items match. Remaining differences are agent_leases (the
+fenced tenure already accepted under migration §6 Q3), jobs.detail containing the saved principal and empty
+continuation, and physical write/audit rows and counts. Removing saved authorization or adding redundant SQL
+writes solely to reproduce that audit sequence is not treated as a parity fix.
+
+The owner was asked directly whether to record explicit deltas for saved execution context and changed SQL
+audit patterns, retaining the immutable master reference and strict expectations for the specific differences.
+No answer or approval is assumed. The failing experiment is separate from the green committed model/owner
+contracts, and no whole original block is credited. S9 remains notYet; the executable ledger's original rows
+are unchanged. The remaining original engine/chain/quota/refresh/plugin, goal-plan, auto-enrich and scheduler
+families still need complete causal owner-row/file, identity and cross-reading evidence. Upfront owner target
+and model admission, and the exact personal-plan cooling warning, also remain outstanding. No snapshot
+replacement, relaxed comparison or enforcement change has been made.
