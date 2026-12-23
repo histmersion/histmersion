@@ -38,6 +38,18 @@ final class PostgresAttestationExchange extends AttestationExchange.Repository:
       }
     }
 
+  def anchored(uid: Id[Record], position: AttestationExchange.Position, at: Bundle.Time)(using
+      WriteTx
+  ): Either[Problems, Unit] =
+    val _ = sql"""UPDATE attestations SET char_start = ${position.charStart}, char_end = ${position.charEnd},
+            chunk_ord = ${position.chunkOrd}, updated_at = $at WHERE uid = $uid
+            AND (char_start, char_end, chunk_ord) IS DISTINCT FROM
+              (${position.charStart}::integer, ${position.charEnd}::integer, ${position.chunkOrd}::integer)""".update.written
+    Right(())
+
+  def removed(uid: Id[Record])(using WriteTx): Either[Problems, Option[Id[Origin]]] =
+    sql"DELETE FROM attestations WHERE uid = $uid RETURNING origin".query[Id[Origin]].rows.map(_.headOption)
+
   private type Row = (AttestationRow.Tuple, (Id[Record], Id[Origin], Bundle.Time, Bundle.Time), String)
 
   def records(scope: Bundle.Scope, after: Option[Id[Record]], size: Bundle.PageSize)(using

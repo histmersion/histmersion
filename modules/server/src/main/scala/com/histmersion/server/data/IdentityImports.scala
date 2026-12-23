@@ -5,9 +5,9 @@ import domain.kernel.creator.Creator
 import domain.kernel.database.WriteTx
 import domain.kernel.grant.Granted
 import domain.kernel.problem.Problems
-import util.data.exchange.{Bundle, BundlePlan, Entry, ImportBindings, MergePlanner}
+import util.data.exchange.{Bundle, BundlePlan, Carried, Entry, ImportBindings, MergePlanner}
 import util.data.registry.Contribution
-import util.identity.{IdentityExchange, Tombstone}
+import util.identity.{IdentityExchange, Record, Tombstone}
 import util.nonempty.NonEmptyVector
 
 object IdentityImports:
@@ -17,7 +17,7 @@ object IdentityImports:
     def originals: Vector[ImportBindings.Original] = Vector.empty
     def blobs: Set[Bundle.Digest] = Set.empty
 
-  final class Preparation extends ImportBindings.Preparation:
+  final class Preparation(site: Carried.Site) extends ImportBindings.Preparation:
     def prepare(
         plan: MergePlanner.Result,
         creator: Creator,
@@ -32,8 +32,13 @@ object IdentityImports:
         .map(_.line.uid)
         .toSet
       val tombstones = plan.tombstones.filter(value => selected(value.record))
+      val at = Record.Time.lift.carried(Bundle.Time.now(site.clock))
+      val dropped = plan.merge.effects.tombstones
+        .filterNot(value => selected(value.uid))
+        .distinctBy(_.uid)
+        .map(value => Tombstone(value.uid, value.kind.record, value.origin, at))
       if selected != tombstones.map(_.record).toSet then Left(NonEmptyVector.one(Bundle.Refused.InvalidPage))
-      else Right(Batch(tombstones))
+      else Right(Batch(tombstones ++ dropped))
 
   final class Writer(service: IdentityExchange) extends ImportBindings.Writer:
     def owner: Contribution.Owner = IdentityProtocol.contribution.owner

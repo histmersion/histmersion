@@ -212,7 +212,7 @@ object ImportWiring:
           settings.page,
           site
         ),
-        IdentityImports.Preparation()
+        IdentityImports.Preparation(site)
       ),
       originals,
       settings.chunk,
@@ -315,7 +315,7 @@ object ImportWiring:
           settings.page,
           site
         ),
-        IdentityImports.Preparation()
+        IdentityImports.Preparation(site)
       ),
       originals,
       settings.chunk,

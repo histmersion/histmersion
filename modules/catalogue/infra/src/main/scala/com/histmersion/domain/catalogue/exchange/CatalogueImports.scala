@@ -51,6 +51,8 @@ object CatalogueImports:
       removedEvents: Vector[Tombstone],
       removedPlaces: Vector[Tombstone],
       attestations: Vector[AttestationExchange.Recorded],
+      anchored: Vector[(Id[Record], AttestationExchange.Position)],
+      unanchored: Vector[Id[Record]],
       auxiliary: Map[Entry.Name, CatalogueAuxiliary.Import],
       omitted: Vector[(Entry.Name, Alias.Removed)],
       at: Bundle.Time
@@ -293,6 +295,16 @@ object CatalogueImports:
         removedEvents = removedEvents,
         removedPlaces = removedPlaces,
         attested,
+        anchored = plan.merge.effects.anchors
+          .filter(_.action == PlanMerge.AnchorAction.Keep)
+          .map(fix =>
+            fix.uid -> AttestationExchange.Position(
+              charStart = fix.anchor.map(value => Attestation.CharStart.lift.carried(value.start)),
+              charEnd = fix.anchor.map(value => Attestation.CharEnd.lift.carried(value.end)),
+              chunkOrd = fix.chunk.map(Attestation.ChunkOrd.lift.carried(_))
+            )
+          ),
+        unanchored = plan.merge.effects.anchors.filter(_.action == PlanMerge.AnchorAction.Drop).map(_.uid),
         Map(
           Entry.Name("entities/place-aliases.ndjson") -> CatalogueAuxiliary.Import(placeAliases =
             placeAliases
@@ -384,7 +396,23 @@ object CatalogueImports:
             else if dispatch.entry == Kind.Event.entry && dispatch.step.rank == Entry.Rank(46) then
               events.imported(value.events, value.at)
             else if dispatch.entry == Kind.Attestation.entry && dispatch.step.rank == Entry.Rank(103) then
-              attestations.imported(value.attestations)
+              for
+                _ <- attestations.imported(value.attestations)
+                _ <- value.anchored.foldLeft[Either[Problems, Unit]](Right(())) { (done, fix) =>
+                  done.flatMap(_ => attestations.anchored(fix._1, fix._2, value.at))
+                }
+                _ <- value.unanchored.foldLeft[Either[Problems, Unit]](Right(())) { (done, uid) =>
+                  for
+                    _ <- done
+                    origin <- attestations.removed(uid)
+                    _ <- origin.fold[Either[Problems, Unit]](Right(()))(found =>
+                      identity.bury(
+                        Tombstone(uid, Kind.Attestation.record, found, Record.Time.lift.carried(value.at))
+                      )
+                    )
+                  yield ()
+                }
+              yield ()
             else value.auxiliary.get(dispatch.entry).fold[Either[Problems, Unit]](Right(()))(auxiliary.imported)
           val omitted = value.omitted.filter(_._1 == dispatch.entry)
           val aliased = value.auxiliary
