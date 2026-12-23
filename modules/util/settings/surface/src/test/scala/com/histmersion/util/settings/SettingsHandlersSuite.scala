@@ -75,8 +75,8 @@ final class SettingsHandlersSuite extends FunSuite:
 
   private val readers = new Authorizer.Policy:
     def permits(principal: Principal): Set[Grant.Name] = principal match
-      case Principal.Person(_) | Principal.Local     => Set(Grant.SettingsRead.name)
-      case Principal.Anonymous | Principal.System(_) => Set.empty
+      case Principal.Person(_) | Principal.Local | Principal.Delegated => Set(Grant.SettingsRead.name)
+      case Principal.Anonymous | Principal.System(_)                   => Set.empty
 
   private def worded: Answers = new Answers:
     def wire(problem: KernelProblem): WireProblem = problem match

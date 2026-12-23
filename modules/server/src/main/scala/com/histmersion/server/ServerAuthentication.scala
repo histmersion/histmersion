@@ -48,6 +48,7 @@ object ServerAuthentication:
         case Access.Admission.Sessioned => held.getOrElse(Principal.Anonymous)
         case Access.Admission.Anonymous => Principal.Anonymous
         case Access.Admission.Keyed     => Principal.Local
+        case Access.Admission.Delegated => Principal.Delegated
       }
 
     def reached(request: ServerRequest): Either[Problems, Unit] =
@@ -64,12 +65,14 @@ object ServerAuthentication:
         case _ =>
           admitted(request, Access.Change.Reads, Access.Session.Absent) match
             case Right(Access.Admission.Keyed) => Opening.Issued(Opened(sessions.issue(), secure(request)))
-            case Right(Access.Admission.Anonymous | Access.Admission.Sessioned) | Left(_) => Opening.Closed
+            case Right(Access.Admission.Anonymous | Access.Admission.Delegated | Access.Admission.Sessioned) |
+                Left(_) =>
+              Opening.Closed
 
     def keyed(request: ServerRequest): Either[Problems, Opened] =
       admitted(request, Access.Change.Writes, Access.Session.Absent).flatMap {
-        case Access.Admission.Keyed                                  => Right(Opened(sessions.issue(), secure(request)))
-        case Access.Admission.Anonymous | Access.Admission.Sessioned =>
+        case Access.Admission.Keyed => Right(Opened(sessions.issue(), secure(request)))
+        case Access.Admission.Anonymous | Access.Admission.Delegated | Access.Admission.Sessioned =>
           Left(NonEmptyVector.one(Access.Problem.KeyRequired))
       }
 

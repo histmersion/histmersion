@@ -38,6 +38,12 @@ The owner decided on 2026-12-23:
   temporary file and moved into place) and logs the path. The CLI reads `HISTMERSION_TOKEN`, then
   `cli.token-file`, then the same `owner.key`. `just mcp-json` writes the key into the git-ignored
   `.mcp.json` files, mode `0600`.
+- A second key for assistants (owner decision of 2026-12-23): `mcp.key`, drawn beside `owner.key` on the
+  first start (mode `rw-------`). It admits as `Principal.Delegated`, which `ServerPolicy` lends every
+  permission of the key's role except `settings.admin`, and which acts for the owner in personal data
+  and as a run's starter. It never opens a browser session. `just mcp-json` writes this key (or
+  `$HISTMERSION_MCP_TOKEN`) into the generated `.mcp.json`, so a prompt-injected MCP session cannot change
+  administrative settings.
 - Sessions carry their issue time in the signed cookie and expire after `auth.session-hours` (168 by
   default; the cookie's `Max-Age` says the same); a cookie issued more than five minutes in the future
   does not open. The session secret is drawn at every start and the key is read only at start, so a new

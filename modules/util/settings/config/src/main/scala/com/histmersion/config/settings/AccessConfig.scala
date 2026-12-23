@@ -31,7 +31,8 @@ final case class AccessConfig(
       proxies = proxies,
       hosts = hosts,
       origins = origins,
-      key = apiKey.map(Secret(_))
+      key = apiKey.map(Secret(_)),
+      delegate = None
     )
 
 object AccessConfig:

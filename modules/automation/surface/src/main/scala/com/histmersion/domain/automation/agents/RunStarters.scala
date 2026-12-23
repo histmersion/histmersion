@@ -9,9 +9,10 @@ import util.nonempty.NonEmptyVector
 
 final class RunStarters(kinds: Vector[ManagerKindDefinition]) extends RunPrograms.Principals:
   def starter(record: RunService.Record): Either[Problems, Principal] = record.row.starter match
-    case Some(principal @ (Principal.Local | Principal.Person(_) | Principal.System(_))) => Right(principal)
-    case Some(Principal.Anonymous)                                                       => Left(missing(record))
-    case None                                                                            =>
+    case Some(principal @ (Principal.Local | Principal.Delegated | Principal.Person(_) | Principal.System(_))) =>
+      Right(principal)
+    case Some(Principal.Anonymous) => Left(missing(record))
+    case None                      =>
       record.row.specification.manager match
         case None    => Right(Principal.Local)
         case Some(_) => RunStarters.managed(kinds, record.row.pipeline).toRight(missing(record))
