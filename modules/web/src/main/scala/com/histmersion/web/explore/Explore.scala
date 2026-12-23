@@ -7,10 +7,10 @@ import api.settings.instance.{InstanceOperations, UiConfig}
 import web.explore.results.Sidebar
 import web.explore.timeline.{Interval, Timeline}
 import web.kernel.entitlement.{Allowed, Entitlements}
-import web.layout.{Drawer, MobileChrome, PageWidth}
 import web.kernel.markup.Classes
 import web.kernel.request.{Fetcher, Loaded, Request}
 import web.kernel.route.HashState
+import web.layout.{Drawer, MobileChrome, PageWidth}
 import web.windows.{UiState, WindowKey}
 
 import com.raquo.laminar.api.L.*
