@@ -4,6 +4,8 @@ package web.kernel.map
 final case class Bounds(west: Longitude, south: Latitude, east: Longitude, north: Latitude) derives CanEqual:
   def crossesAntimeridian: Boolean = west.inDegrees > east.inDegrees
 
+  def collapsed: Boolean = west.inDegrees == east.inDegrees || south.inDegrees >= north.inDegrees
+
   def contains(position: Position): Boolean =
     val longitude = position.longitude.wrapped.inDegrees
     val latitude = position.latitude.inDegrees

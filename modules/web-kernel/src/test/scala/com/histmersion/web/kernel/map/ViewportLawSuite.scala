@@ -29,6 +29,14 @@ final class ViewportLawSuite extends FunSuite:
       )
     )
 
+  test("a shown viewport has an area; a hidden map's (no pixels) has none"):
+    holds(
+      Prop.forAll(camera.suchThat(_.zoom.inLevels <= 16.0), pixels, pixels)((at, width, height) =>
+        !Viewport(at, width = width, height = height).bounds.collapsed &&
+          Viewport(at, width = Viewport.Pixels.of(0.0), height = Viewport.Pixels.of(0.0)).bounds.collapsed
+      )
+    )
+
   test("one zoom level in halves the longitudes a viewport spans"):
     holds(Prop.forAll(camera.suchThat(_.zoom.inLevels >= 3.0), pixels, pixels) { (at, width, height) =>
       val wide = span(Viewport(at, width = width, height = height).bounds)

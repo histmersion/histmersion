@@ -152,7 +152,8 @@ object ExplorePage:
               mount = context =>
                 val mounted = MapSurface.mount(context.thisNode.ref, start(hash.now().map, ui), deepest)
                 mounted.counting(Regions.fill)
-                hash.update(_.filtered(_.framed(Some(Filter.Box.of(mounted.viewport.bounds)))))
+                if !mounted.viewport.bounds.collapsed then
+                  hash.update(_.filtered(_.framed(Some(Filter.Box.of(mounted.viewport.bounds)))))
                 surface.set(Some(mounted))
                 mounted
               ,
@@ -196,14 +197,18 @@ object ExplorePage:
             json <- data
           do overlay(mounted, chosen, json)
         },
-        surface.signal.flatMapSwitch(_.fold(EventStream.empty)(_.moved)) --> { camera =>
+        surface.signal.flatMapSwitch(
+          _.fold(EventStream.empty)(mounted => mounted.moved.filter(_ => !mounted.viewport.bounds.collapsed))
+        ) --> { camera =>
           hash.update(_.mapped(_.looking(camera)))
         },
         surface.signal.flatMapSwitch(
           _.fold(EventStream.empty)(mounted =>
             mounted.moved
               .settled(Delay.configured(ui.viewportDebounceMs))
-              .map(_ => Filter.Box.of(mounted.viewport.bounds))
+              .map(_ => mounted.viewport.bounds)
+              .filter(!_.collapsed)
+              .map(Filter.Box.of)
           )
         ) --> (box => hash.update(_.filtered(_.framed(Some(box))))),
         surface.signal.combineWith(hash.current.map(_.map.camera).distinct, system) --> { (held, asked, motion) =>

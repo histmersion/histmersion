@@ -337,7 +337,9 @@ final class PointPanel(
         _.fold(EventStream.empty)(mounted =>
           EventStream
             .merge(EventStream.fromValue(()), mounted.moved.mapTo(()).settled(Delay.configured(ui.viewportDebounceMs)))
-            .map(_ => Filter.Box.of(mounted.viewport.bounds))
+            .map(_ => mounted.viewport.bounds)
+            .filter(!_.collapsed)
+            .map(Filter.Box.of)
         )
       ) --> (box => view.set(Some(box))),
       filter
