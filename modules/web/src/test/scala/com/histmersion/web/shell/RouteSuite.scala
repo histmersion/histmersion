@@ -1,11 +1,12 @@
 package com.histmersion
 package web.shell
 
+import api.catalogue.events.Event
 import web.activity.Activity
 import web.kernel.route.{Addressed, Router}
 
 import munit.FunSuite
-import org.scalajs.dom.window
+import org.scalajs.dom.{window, MouseEvent, MouseEventInit}
 
 final class RouteSuite extends FunSuite:
   private val addressed = summon[Addressed[Route]]
@@ -41,6 +42,17 @@ final class RouteSuite extends FunSuite:
     }
     assertEquals(addressed.route(Vector("research", "activity", "unknown")), None)
     assertEquals(addressed.route(Vector("job", "")), None)
+
+  test("a plain click on a page link stays in the page; a modified or middle click is left to the browser"):
+    def click(button: Int, ctrl: Boolean): MouseEvent =
+      val init = new MouseEventInit {}
+      init.button = button
+      init.ctrlKey = ctrl
+      new MouseEvent("click", init)
+    assert(Route.plain(click(0, ctrl = false)))
+    assert(!Route.plain(click(0, ctrl = true)))
+    assert(!Route.plain(click(1, ctrl = false)))
+    assertEquals(Route.address(Route.EventPage(Event.Id("vesuvius 79"))), "/event/vesuvius%2079")
 
   test("going to the page already shown adds no history entry"):
     val router = Router[Route]

@@ -20,13 +20,12 @@ import web.kernel.entitlement.{Allowed, Entitlements}
 import web.kernel.markup.Classes
 import web.kernel.request.{Fetcher, Loaded, Request}
 import web.kernel.route.HashState
-import web.layout.{MobileChrome, PageWidth, Sheet}
+import web.layout.{Drawer, MobileChrome, PageWidth, Sheet}
+import web.shell.Route
 import web.windows.{Px, UiState, WindowKey}
 
 import com.raquo.laminar.api.L.*
 import org.scalajs.dom.{window, HTMLElement, PointerEvent}
-
-import scala.scalajs.js.URIUtils.encodeURIComponent
 
 final class Sidebar(
     hash: HashState[UiState],
@@ -34,11 +33,12 @@ final class Sidebar(
     held: Entitlements,
     transport: Fetcher,
     config: UiConfig,
-    width: Signal[PageWidth]
+    width: Signal[PageWidth],
+    go: Route => Unit
 ):
   import Sidebar.given
 
-  private val filter: Signal[Filter] = hash.current.map(_.filter).distinct
+  private val filter: Signal[Filter] = hash.current.map(_.filter.asking).distinct
   private val tab: Signal[Sidebar.Tab] = hash.current.map(_.tab).distinct
 
   private def choose(shown: Sidebar.Tab): Unit = hash.update(_.choosing(shown))
@@ -143,18 +143,39 @@ final class Sidebar(
     div(
       Classes.of(Class.SidebarResize),
       role := "separator",
+      tabIndex := 0,
       aria.label := "Resize the results",
+      aria.orientation := "vertical",
       inContext { element =>
+        def aside: HTMLElement = element.ref.parentElement
+        def described(): Unit =
+          Sidebar.reach(aside).foreach { reach =>
+            element.ref.setAttribute("aria-valuemin", Sidebar.whole(reach.least))
+            element.ref.setAttribute("aria-valuemax", Sidebar.whole(reach.most))
+          }
+          element.ref.setAttribute("aria-valuenow", Sidebar.whole(Sidebar.shown(aside)))
         Seq(
+          onMountCallback(_ => described()),
+          resized.signal --> (_ => described()),
+          onKeyDown --> { event =>
+            Sidebar
+              .reach(aside)
+              .flatMap(_.keyed(Sidebar.shown(aside), event.key, event.shiftKey))
+              .foreach { width =>
+                event.preventDefault()
+                resized.set(Some(width))
+              }
+          },
           onPointerDown --> { event =>
             element.ref.setPointerCapture(event.pointerId)
-            val shown = element.ref.parentElement.getBoundingClientRect().width
-            gesture.set(Some(Sidebar.Drag(start = Sidebar.pointer(event), width = Px.of(shown))))
+            gesture.set(Some(Sidebar.Drag(start = Sidebar.pointer(event), width = Sidebar.shown(aside))))
           },
           onPointerMove --> (event =>
             gesture.now().foreach(drag => resized.set(Some(drag.to(Sidebar.pointer(event)))))
           ),
-          onPointerUp --> (_ => gesture.set(None))
+          onPointerUp --> (_ => gesture.set(None)),
+          onPointerCancel --> (_ => gesture.set(None)),
+          lostPointerCapture --> (_ => gesture.set(None))
         )
       }
     )
@@ -257,7 +278,7 @@ final class Sidebar(
     val request = Request.of(SearchOperations, SearchOperations.Timeline, transport)
     div(
       Classes.of(Class.Results),
-      filter --> (shown => request.run(grouped(shown, by))),
+      filter.map(grouped(_, by)).distinct --> (asked => request.run(asked)),
       p(Classes.bound(request.state.map(Sidebar.statusClasses)), child.text <-- request.state.map(Sidebar.treeLine)),
       ul(
         Classes.of(Class.Tree),
@@ -367,11 +388,7 @@ final class Sidebar(
         span(Classes.of(Class.Muted), Sidebar.written(event.kind)),
         span(Classes.of(Class.Muted), Year.span(start = event.timeSpan.notBefore, end = event.timeSpan.notAfter))
       ),
-      a(
-        Classes.of(Class.HitTitle),
-        href := s"/event/${encodeURIComponent(Sidebar.written(event.id))}",
-        Sidebar.written(event.label)
-      ),
+      a(Classes.of(Class.HitTitle), Route.followed(Route.EventPage(event.id), go), Sidebar.written(event.label)),
       p(Classes.of(Class.HitMeta), Sidebar.written(event.historicity)),
       event.description.fold(emptyNode)(text => p(Classes.of(Class.HitSnippet), Sidebar.written(text)))
     )
@@ -385,8 +402,8 @@ final class Sidebar(
       filter = filter,
       request = Request.of(PlacesOperations, PlacesOperations.Search, transport),
       page = hits => (hits, None),
-      first = shown => (shown.words.map(words => PlacesOperations.Query.lift.rewrapped(words)), None, size),
-      next = (shown, _) => (shown.words.map(words => PlacesOperations.Query.lift.rewrapped(words)), None, None),
+      first = shown => (Sidebar.placesQuery(shown), None, size),
+      next = (shown, _) => (Sidebar.placesQuery(shown), None, None),
       count = hits => s"${hits.size.toString} places",
       row = placeRow
     )
@@ -400,11 +417,7 @@ final class Sidebar(
         span(Classes.of(Class.Muted), Sidebar.written(place.kind)),
         span(Classes.of(Class.Muted), Year.span(start = place.periodStart, end = place.periodEnd))
       ),
-      a(
-        Classes.of(Class.HitTitle),
-        href := s"/place/${encodeURIComponent(Sidebar.written(place.id))}",
-        Sidebar.written(place.label)
-      )
+      a(Classes.of(Class.HitTitle), Route.followed(Route.PlacePage(place.id), go), Sidebar.written(place.label))
     )
 
   private def pictures(allowed: Allowed[Permission.MediaRead]): HtmlElement =
@@ -465,6 +478,40 @@ object Sidebar:
   final case class Drag(start: Px, width: Px) derives CanEqual:
     def to(pointer: Px): Px = (width + start - pointer).atLeast(Px.of(0))
 
+  final case class Reach(least: Px, most: Px, step: Px, bigStep: Px) derives CanEqual:
+    def keyed(current: Px, key: String, shifted: Boolean): Option[Px] =
+      val by = if shifted then bigStep else step
+      key match
+        case "ArrowLeft"  => Some((current + by).clamped(floor = least, ceiling = most))
+        case "ArrowRight" => Some((current - by).clamped(floor = least, ceiling = most))
+        case "Home"       => Some(least)
+        case "End"        => Some(most)
+        case _            => None
+
+  def reach(aside: HTMLElement): Option[Reach] =
+    for
+      least <- MobileChrome.token[Px](aside, Token.SidebarMinW)
+      share <- MobileChrome.token[Drawer.Ratio](aside, Token.SidebarMaxShare)
+      step <- MobileChrome.token[Px](aside, Token.SidebarStep)
+      bigStep <- MobileChrome.token[Px](aside, Token.SidebarBigStep)
+    yield Reach(
+      least = least,
+      most = share.times(Px.of(window.innerWidth.toDouble)).atLeast(least),
+      step = step,
+      bigStep = bigStep
+    )
+
+  def shown(aside: HTMLElement): Px = Px.of(aside.getBoundingClientRect().width)
+
+  def whole(width: Px): String = written(width).toDoubleOption.fold("0")(pixels => Math.round(pixels).toString)
+
+  private val placesLeastLetters = 3
+
+  def placesQuery(shown: Filter): Option[PlacesOperations.Query] =
+    shown.words
+      .filter(words => written(words).trim.length >= placesLeastLetters)
+      .map(words => PlacesOperations.Query.lift.rewrapped(words))
+
   def pointer(event: PointerEvent): Px = Px.of(event.clientX)
 
   def down(event: PointerEvent): Px = Px.of(event.clientY)
@@ -499,12 +546,12 @@ object Sidebar:
     div(
       Classes.of(Class.Results),
       pages.binders,
-      filter --> (shown => pages.ask(first(shown))),
+      filter.map(first).distinct --> (asked => pages.ask(asked)),
       p(Classes.bound(pages.state.map(statusClasses)), child.text <-- pages.state.map(line(count))),
       div(
         Classes.of(Class.ResultsList),
         role := "list",
-        children <-- pages.rows.map(_.rows).split(keyed.key)((_, initial, _) => row(initial))
+        children <-- pages.rows.map(_.rows).split(shown => (keyed.key(shown), shown))((_, initial, _) => row(initial))
       ),
       button(
         typ := "button",

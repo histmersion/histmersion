@@ -117,6 +117,20 @@ final class FilterLawSuite extends FunSuite:
       anywhere.minLon.isEmpty && inView.minLon.contains(framed.west) && inView.maxLat.contains(framed.north)
     })
 
+  test("panning the map changes what is asked only in view"):
+    holds(Prop.forAll(filter, box, box) { (shown, one, other) =>
+      val anywhere = shown.scoped(Filter.Scope.Anywhere)
+      val inView = shown.scoped(Filter.Scope.InView)
+      anywhere.framed(Some(one)).asking == anywhere.framed(Some(other)).asking &&
+      (one == other || inView.framed(Some(one)).asking != inView.framed(Some(other)).asking)
+    })
+
+  test("what is asked sends the same query as the filter it comes from"):
+    holds(Prop.forAll(filter) { shown =>
+      Tuple.fromProductTyped(shown.asking.asked(limit = None, offset = None)) ==
+        Tuple.fromProductTyped(shown.asked(limit = None, offset = None))
+    })
+
   test("entries that are empty, unreadable or unknown are dropped, never guessed"):
     assertEquals(
       hashed.state(Hashed.entries("#tag=&from=abc&to=1e3&sort=nonsense&bbox=1,2&inView=yes&q=%20&zzz=1&open=about")),

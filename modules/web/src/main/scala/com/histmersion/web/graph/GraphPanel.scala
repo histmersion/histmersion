@@ -67,7 +67,6 @@ object GraphPanel:
       stage(graph, hovered, open),
       p(
         Classes.of(Class.GraphInfo),
-        role := "status",
         child.text <-- hovered.signal.map {
           case Some(node) =>
             s"${node.title.fold(written(node.id))(written)}${node.year.fold("")(year => s" ($year)")} · ${statusLabel(node.status.getOrElse(Source.Status.Unassessed))}"

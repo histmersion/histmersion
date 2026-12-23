@@ -8,6 +8,7 @@ import api.settings.instance.UiConfig
 import kernel.boundary.dom.DomValue
 import kernel.boundary.dom.DomValue.writeProperty
 import web.explore.{Delay, Filter}
+import web.explore.Delay.settled
 import web.explore.results.Sidebar
 import web.kernel.entitlement.Allowed
 import web.kernel.markup.Classes
@@ -35,10 +36,14 @@ final class Timeline(
   private val playing: Var[Boolean] = Var(false)
   private val folded: Var[Boolean] = Var(false)
   private val drawn: Var[Vector[Bar]] = Var(Vector.empty)
+  private val previewed: Var[Option[Interval]] = Var(None)
+  private val wheeled: EventBus[Interval] = new EventBus[Interval]
+  private val shownInterval: Signal[Interval] =
+    interval.combineWith(previewed.signal).map(Timeline.previewing).distinct
 
   private val detailBars: Signal[Vector[Bar]] =
     detail.state
-      .combineWith(interval)
+      .combineWith(shownInterval)
       .map((loaded, shown) => loaded.shown.fold(Vector.empty[Bar])(histogram => Bar.of(shown, histogram.buckets)))
   private val overviewBars: Signal[Vector[Bar]] =
     overview.state.map(_.shown.fold(Vector.empty[Bar])(h => Bar.of(limits.whole, h.buckets)))
@@ -57,6 +62,8 @@ final class Timeline(
         (shown, width, each) => askOverview(shown, width, each)
       },
       playback,
+      interval --> (_ => previewed.set(None)),
+      wheeled.events.settled(Delay.configured(config.debounce.reloadMs)) --> commit,
       head,
       div(
         Classes.of(Class.TlOverview),
@@ -81,9 +88,11 @@ final class Timeline(
               val at = Timeline.fraction(element.ref, event)
               hovered.set(Bar.under(drawn.now(), at).map(found => (at, found)))
             },
-            onWheel.preventDefault.compose(_.withCurrentValueOf(interval)) --> { (event, shown) =>
+            onWheel.preventDefault.compose(_.withCurrentValueOf(shownInterval)) --> { (event, shown) =>
               val zoom = if event.deltaY > 0 then Interval.Zoom.Out else Interval.Zoom.In
-              commit(shown.zoomed(zoom = zoom, anchor = Timeline.fraction(element.ref, event), limits = limits))
+              val next = shown.zoomed(zoom = zoom, anchor = Timeline.fraction(element.ref, event), limits = limits)
+              previewed.set(Some(next))
+              wheeled.emit(next)
             },
             onPointerDown --> { event =>
               element.ref.setPointerCapture(event.pointerId)
@@ -93,12 +102,14 @@ final class Timeline(
             onPointerMove --> (event =>
               dragging.update(_.map((start, _) => (start, Timeline.fraction(element.ref, event))))
             ),
-            onPointerUp.compose(_.withCurrentValueOf(interval)) --> { (_, shown) =>
+            onPointerUp.compose(_.withCurrentValueOf(shownInterval)) --> { (_, shown) =>
               dragging.now().foreach { (start, end) =>
                 if start != end then commit(shown.selected(one = start, other = end, limits = limits))
               }
               dragging.set(None)
-            }
+            },
+            onPointerCancel --> (_ => dragging.set(None)),
+            lostPointerCapture --> (_ => dragging.set(None))
           )
         )
       )
@@ -142,7 +153,7 @@ final class Timeline(
           onClick --> (_ => playing.update(!_))
         )
       ),
-      span(Classes.of(Class.TlSpan), child.text <-- interval.map(Timeline.label)),
+      span(Classes.of(Class.TlSpan), child.text <-- shownInterval.map(Timeline.label)),
       div(
         Classes.of(Class.BtnGroup),
         zoomButton(Interval.Zoom.In, glyph = "+", label = "Zoom in"),
@@ -165,7 +176,7 @@ final class Timeline(
       aria.label := label,
       title := label,
       glyph,
-      onClick.compose(_.sample(interval)) --> (shown =>
+      onClick.compose(_.sample(shownInterval)) --> (shown =>
         commit(shown.zoomed(zoom = zoom, anchor = Timeline.middle, limits = limits))
       )
     )
@@ -183,23 +194,25 @@ final class Timeline(
     }
 
   private def strip(bars: Signal[Vector[Bar]], look: Class): HtmlElement =
-    div(Classes.of(look), children <-- bars.map(_.map(bar)))
+    div(Classes.of(look), children <-- bars.map(_.zipWithIndex).split(_._2)((_, _, placed) => bar(placed.map(_._1))))
 
-  private def bar(shown: Bar): HtmlElement =
+  private def bar(placed: Signal[Bar]): HtmlElement =
     div(
       Classes.of(Class.TlBar),
-      onMountCallback { context =>
-        context.thisNode.ref.writeProperty(s"--${Token.BarLeft.name}", shown.left)
-        context.thisNode.ref.writeProperty(s"--${Token.BarWidth.name}", shown.width)
-        context.thisNode.ref.writeProperty(s"--${Token.BarHeight.name}", shown.height)
-      }
+      inContext(element =>
+        placed --> { shown =>
+          element.ref.writeProperty(s"--${Token.BarLeft.name}", shown.left)
+          element.ref.writeProperty(s"--${Token.BarWidth.name}", shown.width)
+          element.ref.writeProperty(s"--${Token.BarHeight.name}", shown.height)
+        }
+      )
     )
 
   private def overviewSelection: HtmlElement =
     div(
       Classes.of(Class.TlSelection),
       inContext(element =>
-        interval --> { shown =>
+        shownInterval --> { shown =>
           val whole = limits.whole
           element.ref.writeProperty(s"--${Token.BarLeft.name}", whole.place(shown.start).clipped)
           element.ref
@@ -225,7 +238,6 @@ final class Timeline(
   private def hover: HtmlElement =
     div(
       Classes.of(Class.TlHover),
-      role := "status",
       Classes.when(hovered.signal.map(_.isEmpty), Class.IsHidden),
       child.text <-- hovered.signal.map(_.fold("")((_, shown) => Timeline.hoverText(shown))),
       inContext(element =>
@@ -235,6 +247,8 @@ final class Timeline(
 
 object Timeline:
   def middle: Fraction = Fraction.ratio(part = 1.0, whole = 2.0)
+
+  def previewing(committed: Interval, preview: Option[Interval]): Interval = preview.getOrElse(committed)
 
   def shownIn(config: UiConfig, limits: Interval.Limits)(shown: Filter): Interval =
     Interval.of(from = shown.from, to = shown.to, fallback = config.time, limits = limits)

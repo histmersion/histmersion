@@ -11,6 +11,7 @@ import api.media.assets.Asset
 import api.media.pictures.{Picture, PictureOperations}
 import api.settings.instance.UiConfig
 import kernel.boundary.dom.DomValue
+import web.explore.Delay.settled
 import web.kernel.entitlement.{Allowed, Entitlements}
 import web.kernel.map.{Camera, JsValue, MapColour, MapSurface, Viewport, Zoom}
 import web.kernel.markup.Classes
@@ -45,7 +46,7 @@ final class PointPanel(
   private val events: Request[EventsOperations.ListInput, Event.Geo.List] =
     Request.of(EventsOperations, EventsOperations.Geo, transport)
   private val layers = hash.current.map(_.layers).distinct
-  private val filter = hash.current.map(_.filter).distinct
+  private val filter = hash.current.map(_.filter.asking).distinct
   private val period = filter.map(_.span(ui.time)).distinct
   private val surface = mountedSurface.signal
   private val radius = Viewport.Pixels.of(summon[DomValue[UiConfig.Pixels]].write(ui.markerRadius).toDouble)
@@ -154,7 +155,7 @@ final class PointPanel(
       },
       layers.combineWith(period) --> { (chosen, _) =>
         if chosen.visible(PointLayers.Kind.Events) then
-          events.run(PointTiles.events(span, chosen, Some(EventsOperations.Limit.lift.carried(ui.events.mapLimit))))
+          events.run(PointTiles.events(span, chosen, Some(PointPanel.countsOnly)))
       },
       surface.flatMapSwitch(
         _.fold(EventStream.empty)(mounted => EventStream.merge(mounted.idle, mounted.moved.mapTo(())))
@@ -240,59 +241,54 @@ final class PointPanel(
       Classes.of(Class.PointProxies),
       role := "group",
       aria.label := "Map points",
-      children <-- clouds.signal.map { shown =>
-        shown.map { cloud =>
+      children <-- clouds.signal.split(_.key) { (_, _, cloud) =>
+        button(
+          Classes.of(Class.Btn),
+          typ := "button",
+          child.text <-- cloud.map(_.title),
+          onFocus(_.sample(cloud)) --> (shown =>
+            hovered.set(
+              Some(
+                HoverCard(
+                  title = shown.title,
+                  note = shown.members.headOption.fold("Nearby points")(_.note),
+                  x = Viewport.Pixels.of(shown.centre.x.number),
+                  y = Viewport.Pixels.of(shown.centre.y.number)
+                )
+              )
+            )
+          ),
+          onBlur --> (_ => hovered.set(None)),
+          onClick(_.sample(cloud)) --> (shown =>
+            if shown.members.size > 1 then expanded.update(_ + shown.key)
+            else shown.members.headOption.foreach(activate)
+          )
+        )
+      },
+      children <-- clouds.signal
+        .combineWith(expanded.signal)
+        .map((shown, spread) => shown.filter(cloud => spread.contains(cloud.key)).flatMap(_.members))
+        .split(_.key) { (_, _, point) =>
           button(
             Classes.of(Class.Btn),
             typ := "button",
-            cloud.title,
-            onFocus --> (_ =>
+            child.text <-- point.map(_.title),
+            onFocus(_.sample(point)) --> (shown =>
               hovered.set(
                 Some(
                   HoverCard(
-                    title = cloud.title,
-                    note = cloud.members.headOption.fold("Nearby points")(_.note),
-                    x = Viewport.Pixels.of(cloud.centre.x.number),
-                    y = Viewport.Pixels.of(cloud.centre.y.number)
+                    title = shown.title,
+                    note = shown.note,
+                    x = Viewport.Pixels.of(0),
+                    y = Viewport.Pixels.of(0)
                   )
                 )
               )
             ),
             onBlur --> (_ => hovered.set(None)),
-            onClick --> (_ =>
-              if cloud.members.size > 1 then expanded.update(_ + cloud.key)
-              else cloud.members.headOption.foreach(activate)
-            )
+            onClick(_.sample(point)) --> activate
           )
         }
-      },
-      children <-- clouds.signal.combineWith(expanded.signal).map { (shown, spread) =>
-        shown
-          .filter(cloud => spread.contains(cloud.key))
-          .flatMap(_.members)
-          .map(point =>
-            button(
-              Classes.of(Class.Btn),
-              typ := "button",
-              point.title,
-              onFocus --> (_ =>
-                hovered
-                  .set(
-                    Some(
-                      HoverCard(
-                        title = point.title,
-                        note = point.note,
-                        x = Viewport.Pixels.of(0),
-                        y = Viewport.Pixels.of(0)
-                      )
-                    )
-                  )
-              ),
-              onBlur --> (_ => hovered.set(None)),
-              onClick --> (_ => activate(point))
-            )
-          )
-      }
     )
 
   private def popupView(point: MapPoints): HtmlElement =
@@ -334,44 +330,25 @@ final class PointPanel(
 
   private def findingRequests(using Allowed[Permission.LibraryRead]): HtmlElement =
     val request = Request.of(SearchOperations, SearchOperations.Spots, transport)
-    val selected = EventStream.merge(
-      surface.flatMapSwitch(
-        _.fold(EventStream.empty)(mounted => EventStream.merge(EventStream.fromValue(()), mounted.moved.mapTo(())))
-      ),
-      filter.changes.mapTo(())
-    )
-    def asked(offset: Option[Search.Count]): Spot.Asked =
-      val bounds = mountedSurface.now().map(_.viewport.bounds)
-      Spot.Asked(
-        hash
-          .now()
-          .filter
-          .during(start = Some(span.from), end = Some(span.to))
-          .framed(bounds.map(Filter.Box.of))
-          .scoped(Filter.Scope.InView)
-          .asked(limit = Some(Search.Count.lift.carried(ui.pageSize)), offset = offset),
-        None
-      )
+    val view: Var[Option[Filter.Box]] = Var(None)
+    val most = Search.Count.lift.carried(ui.events.mapLimit)
     div(
+      surface.flatMapSwitch(
+        _.fold(EventStream.empty)(mounted =>
+          EventStream
+            .merge(EventStream.fromValue(()), mounted.moved.mapTo(()).settled(Delay.configured(ui.viewportDebounceMs)))
+            .map(_ => Filter.Box.of(mounted.viewport.bounds))
+        )
+      ) --> (box => view.set(Some(box))),
+      filter
+        .combineWith(view.signal)
+        .map((shown, framed) => framed.map(box => PointPanel.spotsAsked(shown, box, ui.time, most)))
+        .distinct --> (_.foreach(request.run)),
       request.state --> {
-        case Loaded.Ready(page) =>
-          val fresh = page.hits.zipWithIndex.flatMap { (spot, index) =>
-            MapPoints
-              .finding(spot)
-              .map(point =>
-                MapPoints(
-                  point.kind,
-                  point.at,
-                  point.properties.updated("id", JsValue.Text(MapPoints.Key.page(page.offset, index).text))
-                )
-              )
-          }
-          findings.update(previous => (previous ++ fresh.toList).distinctBy(_.key))
-          page.next.foreach(offset => request.run(asked(Some(offset))))
+        case Loaded.Ready(page)                                      => findings.set(PointPanel.spotted(page).toList)
         case Loaded.Failed(_) | Loaded.Garbled                       => findings.set(Nil)
         case Loaded.Idle | Loaded.Loading(_) | Loaded.Unreachable(_) => ()
-      },
-      selected --> { _ => findings.set(Nil); request.run(asked(None)) }
+      }
     )
 
   private def mediaRequests(using Allowed[Permission.MediaRead]): HtmlElement =
@@ -403,3 +380,32 @@ final class PointPanel(
       ),
       onMountCallback(_ => facets.run(()))
     )
+
+object PointPanel:
+  def countsOnly: EventsOperations.Limit = EventsOperations.Limit(1)
+
+  def spotsAsked(shown: Filter, view: Filter.Box, time: UiConfig.Time, most: Search.Count): Spot.Asked =
+    val span = shown.span(time)
+    Spot.Asked(
+      shown
+        .during(start = Some(span.from), end = Some(span.to))
+        .framed(Some(view))
+        .scoped(Filter.Scope.InView)
+        .asked(limit = Some(most), offset = None),
+      None
+    )
+
+  def spotted(page: Spot.Page): Vector[MapPoints] =
+    page.hits.zipWithIndex
+      .flatMap { (spot, index) =>
+        MapPoints
+          .finding(spot)
+          .map(point =>
+            MapPoints(
+              point.kind,
+              point.at,
+              point.properties.updated("id", JsValue.Text(MapPoints.Key.page(page.offset, index).text))
+            )
+          )
+      }
+      .distinctBy(_.key)

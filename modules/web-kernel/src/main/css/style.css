@@ -1,6 +1,9 @@
 :root {
   --activity-line-w: 1px;
-  --sidebar-min-w: 240px;
+  --sidebar-min-w: 240;
+  --sidebar-max-share: 0.6;
+  --sidebar-step: 16;
+  --sidebar-big-step: 64;
   --font: system-ui, -apple-system, "Segoe UI", sans-serif;
   --surface: #f7f6f2;
   --surface-raised: #ffffff;
@@ -1489,7 +1492,11 @@ a.chip:hover {
   grid-column: 2;
   grid-row: 2;
   position: relative;
-  width: clamp(var(--sidebar-min-w), calc(var(--sidebar-w) * 1px), 60vw);
+  width: clamp(
+    calc(var(--sidebar-min-w) * 1px),
+    calc(var(--sidebar-w) * 1px),
+    calc(var(--sidebar-max-share) * 100vw)
+  );
   min-height: 0;
   overflow-y: auto;
   background: var(--surface);
@@ -1504,7 +1511,8 @@ a.chip:hover {
   cursor: col-resize;
   touch-action: none;
 }
-.sidebar-resize:hover {
+.sidebar-resize:hover,
+.sidebar-resize:focus-visible {
   background: var(--accent-soft);
 }
 .results-tabs {

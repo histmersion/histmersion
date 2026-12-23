@@ -9,6 +9,9 @@ import kernel.boundary.dom.DomValue
 import web.activity.Activity.Tab as ActivityTab
 import web.kernel.route.Addressed
 
+import com.raquo.laminar.api.L.*
+import org.scalajs.dom.MouseEvent
+
 import scala.scalajs.js.JavaScriptException
 import scala.scalajs.js.URIUtils.{decodeURIComponent, encodeURIComponent}
 
@@ -48,6 +51,16 @@ enum Route derives CanEqual:
 
 object Route:
   private def written[T](value: T)(using dom: DomValue[T]): String = dom.write(value)
+
+  def address(route: Route): String = Addressed.pathname(summon[Addressed[Route]].path(route))
+
+  def plain(event: MouseEvent): Boolean =
+    event.button == 0 && !(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+
+  def followed(route: Route, go: Route => Unit): Modifier[HtmlElement] = Seq(
+    href := address(route),
+    onClick.filter(plain).preventDefault --> (_ => go(route))
+  )
 
   enum Tab(val label: String, val entry: Route) derives CanEqual:
     case Explore extends Tab("Explore", Route.Explore)

@@ -3,8 +3,9 @@ package web.explore
 
 import api.kernel.time.Year
 import api.library.findings.Finding
+import api.library.search.Search
 import api.settings.instance.UiConfig
-import web.kernel.map.{Bounds, Latitude, Longitude}
+import web.kernel.map.{Bounds, Latitude, Longitude, Viewport}
 import web.kernel.route.Hashed
 import web.windows.{UiState, WindowKey}
 
@@ -28,6 +29,31 @@ final class ExploreJoinSuite extends FunSuite:
       Filter.none.during(start = Some(Year(-1L)), end = Some(Year(1L))).span(time),
       Regions(Year(-1L), Year(1L))
     )
+
+  test("the map's findings are one bounded request for the view, whatever the filter's own box and scope"):
+    val view = Filter.Box(Finding.Degrees(20.0), Finding.Degrees(30.0), Finding.Degrees(40.0), Finding.Degrees(45.0))
+    val elsewhere =
+      Filter.Box(Finding.Degrees(-80.0), Finding.Degrees(-10.0), Finding.Degrees(-60.0), Finding.Degrees(5.0))
+    val most = Search.Count(2000)
+    val anywhere = Filter.none.searching(Filter.words("bronze")).framed(Some(elsewhere))
+    Vector(anywhere, anywhere.scoped(Filter.Scope.InView)).foreach { shown =>
+      val asked = PointPanel.spotsAsked(shown, view, time, most).filter
+      assertEquals(
+        (asked.minLon, asked.minLat, asked.maxLon, asked.maxLat),
+        (Some(view.west), Some(view.south), Some(view.east), Some(view.north))
+      )
+      assertEquals((asked.limit, asked.offset), (Some(most), None))
+      assertEquals((asked.from, asked.to), (Some(Year(-3500L)), Some(Year(-500L))))
+      assertEquals(asked.q, Filter.words("bronze"))
+    }
+
+  test("a hovered point's card wins over the region under it"):
+    val at = Viewport.Pixels.of(1)
+    val point = HoverCard(title = "Ugarit", note = "finding", x = at, y = at)
+    val region = HoverCard(title = "Levant", note = "region", x = at, y = at)
+    assertEquals(HoverCard.uppermost(point = Some(point), region = Some(region)), Some(point))
+    assertEquals(HoverCard.uppermost(point = None, region = Some(region)), Some(region))
+    assertEquals(HoverCard.uppermost(point = None, region = None), None)
 
   test("a viewport crossing the antimeridian reaches the shared query without reversing its bounds"):
     val bounds = Bounds(

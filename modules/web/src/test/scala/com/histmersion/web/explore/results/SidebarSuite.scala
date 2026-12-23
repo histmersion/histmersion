@@ -79,6 +79,21 @@ final class SidebarSuite extends FunSuite:
     assertEquals(drag.to(Px.of(700.0)), Px.of(480.0))
     assertEquals(drag.to(Px.of(2000.0)), Px.of(0.0))
 
+  test("the resizer's keys widen and narrow by a step, a bigger one with Shift, within the reach"):
+    val reach = Sidebar.Reach(least = Px.of(240), most = Px.of(600), step = Px.of(16), bigStep = Px.of(64))
+    assertEquals(reach.keyed(Px.of(380), "ArrowLeft", shifted = false), Some(Px.of(396)))
+    assertEquals(reach.keyed(Px.of(380), "ArrowRight", shifted = true), Some(Px.of(316)))
+    assertEquals(reach.keyed(Px.of(590), "ArrowLeft", shifted = true), Some(Px.of(600)))
+    assertEquals(reach.keyed(Px.of(250), "ArrowRight", shifted = false), Some(Px.of(240)))
+    assertEquals(reach.keyed(Px.of(380), "Home", shifted = false), Some(Px.of(240)))
+    assertEquals(reach.keyed(Px.of(380), "End", shifted = false), Some(Px.of(600)))
+    assertEquals(reach.keyed(Px.of(380), "a", shifted = false), None)
+
+  test("the places tab searches only from three letters on"):
+    assertEquals(Sidebar.placesQuery(Filter.none), None)
+    assertEquals(Sidebar.placesQuery(Filter.none.searching(Filter.words("sa"))), None)
+    assert(Sidebar.placesQuery(Filter.none.searching(Filter.words("san"))).isDefined)
+
   test("the suggestion highlight cycles both ways and is empty without suggestions"):
     assertEquals(QueryBar.moved(None, 3, QueryBar.Step.Forward), Some(0))
     assertEquals(QueryBar.moved(Some(2), 3, QueryBar.Step.Forward), Some(0))

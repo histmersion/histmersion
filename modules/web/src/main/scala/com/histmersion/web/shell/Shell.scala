@@ -62,7 +62,7 @@ final class Shell(
   private val desk: Desk = Desk(hash, windowContent)
 
   private val exploreMap: ExplorePage = ExplorePage(hash, transport, motion, desk.open, chrome)
-  private val explore: Explore = Explore(hash, desk.open, transport, exploreMap, chrome, width)
+  private val explore: Explore = Explore(hash, desk.open, transport, exploreMap, chrome, width, router.go)
 
   private val library: LibraryPage =
     LibraryPage(hash, desk.open, () => router.go(Route.Explore), transport, desk.retitle)

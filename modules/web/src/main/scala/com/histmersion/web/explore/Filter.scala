@@ -63,6 +63,8 @@ final case class Filter(
     case Filter.Scope.InView   => box
     case Filter.Scope.Anywhere => None
 
+  def asking: Filter = rebuilt(box = boxed)
+
   def asked(limit: Option[Search.Count], offset: Option[Search.Count]): Search.Asked =
     val shown = boxed
     Search.Asked(

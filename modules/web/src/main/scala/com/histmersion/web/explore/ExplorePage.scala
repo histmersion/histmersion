@@ -8,6 +8,7 @@ import api.kernel.style.{Class, Token}
 import api.settings.instance.{InstanceOperations, UiConfig}
 import kernel.boundary.dom.DomValue
 import kernel.boundary.dom.DomValue.writeProperty
+import web.explore.Delay.settled
 import web.kernel.entitlement.{Allowed, Entitlements}
 import web.kernel.map.{Camera, Latitude, Longitude, MapColour, MapSurface, Position, SystemMotion, Tile, Zoom}
 import web.kernel.markup.Classes
@@ -119,6 +120,9 @@ object ExplorePage:
   )(using Allowed[Permission.CatalogueRead]):
     private val surface: Var[Option[MapSurface]] = Var(None)
     private val hovered: Var[Option[HoverCard]] = Var(None)
+    private val regionHovered: Var[Option[HoverCard]] = Var(None)
+    private val carded: Signal[Option[HoverCard]] =
+      hovered.signal.combineWith(regionHovered.signal).map(HoverCard.uppermost)
     private val regionsData: Var[Option[String]] = Var(None)
     private val geo = Request.of(PlacesOperations, PlacesOperations.Geo, transport)
     private val shown = Request.of(PlacesOperations, PlacesOperations.Show, transport)
@@ -193,13 +197,15 @@ object ExplorePage:
           do overlay(mounted, chosen, json)
         },
         surface.signal.flatMapSwitch(_.fold(EventStream.empty)(_.moved)) --> { camera =>
-          hash.update { state =>
-            val framed = surface
-              .now()
-              .fold(state)(mounted => state.filtered(_.framed(Some(Filter.Box.of(mounted.viewport.bounds)))))
-            framed.mapped(_.looking(camera))
-          }
+          hash.update(_.mapped(_.looking(camera)))
         },
+        surface.signal.flatMapSwitch(
+          _.fold(EventStream.empty)(mounted =>
+            mounted.moved
+              .settled(Delay.configured(ui.viewportDebounceMs))
+              .map(_ => Filter.Box.of(mounted.viewport.bounds))
+          )
+        ) --> (box => hash.update(_.filtered(_.framed(Some(box))))),
         surface.signal.combineWith(hash.current.map(_.map.camera).distinct, system) --> { (held, asked, motion) =>
           for
             mounted <- held
@@ -208,7 +214,7 @@ object ExplorePage:
           do mounted.jump(camera, hash.now().map.motion.moves(motion))
         },
         surface.signal.flatMapSwitch(_.fold(EventStream.empty)(_.hovering(Regions.fill))) --> { hover =>
-          hovered.set(hover.flatMap(HoverCard.of(_, regions)))
+          regionHovered.set(hover.flatMap(HoverCard.of(_, regions)))
         },
         geo.state.map(_.shown.map(json => written(json))) --> regionsData.writer,
         period --> (span => geo.run(span.asked))
@@ -297,11 +303,10 @@ object ExplorePage:
     private def card: HtmlElement =
       div(
         Classes.of(Class.MapCard),
-        Classes.when(hovered.signal.map(_.isEmpty), Class.IsHidden),
-        role := "status",
-        div(Classes.of(Class.MapCardTitle), child.text <-- hovered.signal.map(_.fold("")(_.title))),
-        div(Classes.of(Class.MapCardNote), child.text <-- hovered.signal.map(_.fold("")(_.note))),
-        inContext(element => hovered.signal --> (shown => shown.foreach(place(element.ref, _))))
+        Classes.when(carded.map(_.isEmpty), Class.IsHidden),
+        div(Classes.of(Class.MapCardTitle), child.text <-- carded.map(_.fold("")(_.title))),
+        div(Classes.of(Class.MapCardNote), child.text <-- carded.map(_.fold("")(_.note))),
+        inContext(element => carded --> (shown => shown.foreach(place(element.ref, _))))
       )
 
     private def notice: HtmlElement =

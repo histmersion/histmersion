@@ -7,6 +7,8 @@ import web.kernel.map.{Hovered, Viewport}
 final case class HoverCard(title: String, note: String, x: Viewport.Pixels, y: Viewport.Pixels) derives CanEqual
 
 object HoverCard:
+  def uppermost(point: Option[HoverCard], region: Option[HoverCard]): Option[HoverCard] = point.orElse(region)
+
   def of(hovered: Hovered, regions: Regions): Option[HoverCard] =
     hovered.features.find(regions.dated).map { properties =>
       val period = Year.span(

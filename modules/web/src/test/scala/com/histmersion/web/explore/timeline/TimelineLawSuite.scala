@@ -171,6 +171,15 @@ final class TimelineLawSuite extends FunSuite:
       gestures.scanLeft(start)(moved).forall(inside)
     })
 
+  test("a wheel gesture is previewed until it is committed, and the committed span shows once nothing is previewed"):
+    holds(Prop.forAll(interval, Gen.listOf(Gen.zip(Gen.oneOf(Interval.Zoom.In, Interval.Zoom.Out), fraction))) {
+      (committed, wheel) =>
+        val steps =
+          wheel.scanLeft(committed)((shown, step) => shown.zoomed(zoom = step._1, anchor = step._2, limits))
+        Timeline.previewing(committed, None) == committed && steps.forall(inside) &&
+        steps.forall(previewed => Timeline.previewing(committed, Some(previewed)) == previewed)
+    })
+
   test("panning keeps the length, and zooming out then in restores it"):
     holds(Prop.forAll(interval, fraction, fraction) { (shown, by, at) =>
       val roomy = summon[Ordering[Astronomical.Length]]
