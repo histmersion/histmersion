@@ -7,8 +7,8 @@ import domain.automation.subjects.AgentRun
 import domain.kernel.problem.Problems
 import domain.library.Citekey
 import domain.library.citations.Edge
-import domain.research.articles.review.Ledger
 import domain.research.articles.{Article, Critique, Draft, Slug}
+import domain.research.articles.review.Ledger
 import kernel.Newtype
 
 import hearth.kindlings.optics.syntax.*

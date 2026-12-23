@@ -9,8 +9,8 @@ import domain.library.LibraryState
 import domain.library.citations.CitationService
 import domain.library.search.SearchService
 import domain.library.sources.{Samples, SourceService}
-import domain.research.articles.review.LedgerService
 import domain.research.articles.{ArticleService, ResearchState, WritingService}
+import domain.research.articles.review.LedgerService
 import util.data.exchange.Carried
 import util.database.SharedMemory
 import util.identity.{IdentityExchange, Ids, Record, RecordService}

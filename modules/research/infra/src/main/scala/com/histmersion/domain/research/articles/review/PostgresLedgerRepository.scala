@@ -1,16 +1,18 @@
-package com.histmersion.domain.research.articles.review
+package com.histmersion
+package domain.research.articles.review
+
+import domain.kernel.creator.Creator
+import domain.kernel.database.{ReadTx, WriteTx}
+import domain.kernel.problem.Problems
+import domain.research.articles.Slug
+import domain.research.stored.LedgerStored
+import kernel.boundary.db.NewtypeDb.given
+import kernel.boundary.db.TextArrayDb.given
+import util.database.Sql.{rows, written}
+import util.database.stored.StoredCreator
+import util.nonempty.NonEmptyVector
 
 import com.augustnagro.magnum.sql
-import com.histmersion.domain.kernel.creator.Creator
-import com.histmersion.domain.kernel.database.{ReadTx, WriteTx}
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.domain.research.articles.Slug
-import com.histmersion.domain.research.stored.LedgerStored
-import com.histmersion.kernel.boundary.db.NewtypeDb.given
-import com.histmersion.kernel.boundary.db.TextArrayDb.given
-import com.histmersion.util.database.Sql.{rows, written}
-import com.histmersion.util.database.stored.StoredCreator
-import com.histmersion.util.nonempty.NonEmptyVector
 
 final class PostgresLedgerRepository extends Ledger.Repository:
   def ledgers(slugs: Set[Slug])(using ReadTx): Either[Problems, Map[Slug, Ledger]] =

@@ -8,8 +8,8 @@ import domain.library.Citekey
 import domain.library.citations.{Cited, Edge}
 import domain.library.findings.Finding
 import domain.library.sources.Source
-import domain.research.articles.review.Ledger
 import domain.research.articles.{Article, Slug}
+import domain.research.articles.review.Ledger
 import domain.research.workflows.{CompileArticle, CompileDraft, CompileEvidence}
 import kernel.Newtype
 import kernel.boundary.json.NewtypeJson.given

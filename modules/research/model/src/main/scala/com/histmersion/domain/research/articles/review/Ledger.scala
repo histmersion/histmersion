@@ -1,12 +1,14 @@
-package com.histmersion.domain.research.articles.review
+package com.histmersion
+package domain.research.articles.review
 
-import com.histmersion.domain.automation.subjects.AgentRun
-import com.histmersion.domain.kernel.creator.Creator
-import com.histmersion.domain.kernel.database.{ReadTx, WriteTx}
-import com.histmersion.domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
-import com.histmersion.domain.library.Citekey
-import com.histmersion.domain.research.articles.Slug
-import com.histmersion.kernel.Newtype
+import domain.automation.subjects.AgentRun
+import domain.kernel.creator.Creator
+import domain.kernel.database.{ReadTx, WriteTx}
+import domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
+import domain.library.Citekey
+import domain.research.articles.Slug
+import kernel.Newtype
+
 import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
 

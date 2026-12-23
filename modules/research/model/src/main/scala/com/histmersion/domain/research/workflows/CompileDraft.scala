@@ -7,8 +7,8 @@ import domain.library.Citekey
 import domain.library.citations.Edge
 import domain.library.findings.Finding
 import domain.library.sources.Source
-import domain.research.articles.review.Ledger
 import domain.research.articles.{Article, Draft, Slug}
+import domain.research.articles.review.Ledger
 import kernel.Newtype
 
 import io.github.iltotore.iron.constraint.any.Pure
