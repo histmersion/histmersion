@@ -5,7 +5,7 @@ import domain.kernel.creator.Creator
 import domain.kernel.entity.{Id, IdSource}
 import domain.kernel.problem.Problems
 import util.data.registry.Contribution
-import util.identity.{Origin, Record}
+import util.identity.{Origin, Record, Tombstone}
 
 import hearth.kindlings.optics.syntax.*
 
@@ -38,5 +38,8 @@ object Carried:
 
     def touched(mark: Mark): Mark =
       mark.modify(_.updated).setTo(Bundle.Time.now(clock))
+
+    def buried(mark: Mark, kind: Kind): Tombstone =
+      Tombstone(mark.uid, kind.record, mark.origin, Record.Time.lift.carried(Bundle.Time.now(clock)))
 
   final case class Metadata(asOf: Option[Bundle.Time], reference: Option[Bundle.Reference]) derives CanEqual

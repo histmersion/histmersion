@@ -11,9 +11,9 @@ import domain.kernel.problem.Problems
 import domain.kernel.time.Year
 import kernel.Newtype
 import util.data.diagnostics.Figure
-import util.data.exchange.{Bundle, Carried}
+import util.data.exchange.{Bundle, Carried, Kind}
 import util.database.SharedState
-import util.identity.Record
+import util.identity.{IdentityExchange, Record}
 import util.nonempty.NonEmptyVector
 
 import hearth.kindlings.optics.syntax.*
@@ -374,6 +374,70 @@ object EventService:
   private[catalogue] def settled(s: CatalogueState, id: Event.Id): CatalogueState =
     s.modify(_.events).using(_.updatedWith(id)(_.map(settledEvent(s, _))))
 
+  private[catalogue] def renamed(
+      s: CatalogueState,
+      fromId: Event.Id,
+      to: Event.Id,
+      touched: Carried.Mark => Carried.Mark,
+      aliased: Option[Bundle.Time]
+  ): CatalogueState =
+    def ren(i: Event.Id): Event.Id = if i == fromId then to else i
+    s
+      .modify(_.events)
+      .using(
+        _.map((k, v) =>
+          ren(k) -> v
+            .modify(_.id)
+            .setTo(ren(v.id))
+            .modify(_.parentId)
+            .using(_.map(p => if p == fromId then to else p))
+        )
+      )
+      .modify(_.eventUids)
+      .using(_.map((k, uid) => ren(k) -> uid))
+      .modify(_.eventMarks)
+      .using(_.map((k, mark) => ren(k) -> (if k == fromId then touched(mark) else mark)))
+      .modify(_.eventDatings)
+      .using(_.map(d => d.modify(_.eventId).setTo(ren(d.eventId))))
+      .modify(_.eventEdges)
+      .using(_.map(e => e.modify(_.srcId).setTo(ren(e.srcId)).modify(_.dstId).setTo(ren(e.dstId))))
+      .modify(_.eventParticipants)
+      .using(_.map(p => p.modify(_.eventId).setTo(ren(p.eventId))))
+      .modify(_.attestations)
+      .using(
+        _.map(a =>
+          if a.targets(Attestation.TargetType.Event, Attestation.TargetId.lifted(Event.Id.rawOf(fromId))) then
+            a.modify(_.targetId).setTo(Attestation.TargetId.lifted(Event.Id.rawOf(to)))
+          else a
+        )
+      )
+      .modify(_.corrections)
+      .using(
+        _.map(c =>
+          if c.targetKind == Event.Correction.TargetKind.Event && c.targetId == Event.Correction.TargetId.of(fromId)
+          then c.modify(_.targetId).setTo(Event.Correction.TargetId.of(to))
+          else c
+        )
+      )
+      .modify(_.catalogueRefs)
+      .using(_.map((k: Event.Id, v: Vector[Event.CatalogueRef]) => ren(k) -> v))
+      .modify(_.catalogueRecords)
+      .using(_.map((k: Event.Id, v: Vector[Event.CatalogueRecord]) => ren(k) -> v))
+      .modify(_.candidates)
+      .using(_.map((k: Event.Id, v: Vector[Event.Candidate]) => ren(k) -> v.map(_.modify(_.eventId).setTo(ren(k)))))
+      .modify(_.candidateTimes)
+      .using(_.map((key, time) => (ren(key._1) -> key._2) -> time))
+      .modify(_.eventCheckTimes)
+      .using(_.map((id, time) => ren(id) -> time))
+      .modify(_.linkChecks)
+      .using(_.map(ren))
+      .modify(_.eventAliasTimes)
+      .using(times => aliased.fold(times)(at => times.updated(fromId, at)))
+      .modify(_.eventAliases)
+      .setTo(
+        (s.eventAliases - Event.Id.rawOf(to)).map((a, t) => a -> ren(t)) + (Event.Id.rawOf(fromId) -> to)
+      )
+
   private[catalogue] def deleted(s: CatalogueState, id: Event.Id): CatalogueState =
     val target = Event.Correction.TargetId.of(id)
     val children = s.events.values.filter(_.parentId.contains(id)).map(_.id).toSet
@@ -585,7 +649,8 @@ object EventService:
       catalogues: Vector[Event.CatalogueInfo] = Vector.empty,
       sources: Event.Query => Option[Vector[Event.Citekey]] = _ => None,
       source: Event.Citekey => Option[(Option[Event.SourceRef.Title], Option[Year])] = _ => None,
-      exchange: Option[Carried.Site] = None
+      exchange: Option[Carried.Site] = None,
+      identities: Option[IdentityExchange] = None
   ) extends EventService:
     private def catalogue: CatalogueState = state.get()
 
@@ -1178,62 +1243,13 @@ object EventService:
       }
 
     private def renamed(fromId: Event.Id, to: Event.Id)(s: CatalogueState): CatalogueState =
-      def ren(i: Event.Id): Event.Id = if i == fromId then to else i
-      s
-        .modify(_.events)
-        .using(
-          _.map((k, v) =>
-            ren(k) -> v
-              .modify(_.id)
-              .setTo(ren(v.id))
-              .modify(_.parentId)
-              .using(_.map(p => if p == fromId then to else p))
-          )
-        )
-        .modify(_.eventUids)
-        .using(_.map((k, uid) => ren(k) -> uid))
-        .modify(_.eventMarks)
-        .using(_.map((k, mark) => ren(k) -> (if k == fromId then exchange.fold(mark)(_.touched(mark)) else mark)))
-        .modify(_.eventDatings)
-        .using(_.map(d => d.modify(_.eventId).setTo(ren(d.eventId))))
-        .modify(_.eventEdges)
-        .using(_.map(e => e.modify(_.srcId).setTo(ren(e.srcId)).modify(_.dstId).setTo(ren(e.dstId))))
-        .modify(_.eventParticipants)
-        .using(_.map(p => p.modify(_.eventId).setTo(ren(p.eventId))))
-        .modify(_.attestations)
-        .using(
-          _.map(a =>
-            if a.targets(Attestation.TargetType.Event, Attestation.TargetId.lifted(Event.Id.rawOf(fromId))) then
-              a.modify(_.targetId).setTo(Attestation.TargetId.lifted(Event.Id.rawOf(to)))
-            else a
-          )
-        )
-        .modify(_.corrections)
-        .using(
-          _.map(c =>
-            if c.targetKind == Event.Correction.TargetKind.Event && c.targetId == Event.Correction.TargetId.of(fromId)
-            then c.modify(_.targetId).setTo(Event.Correction.TargetId.of(to))
-            else c
-          )
-        )
-        .modify(_.catalogueRefs)
-        .using(_.map((k: Event.Id, v: Vector[Event.CatalogueRef]) => ren(k) -> v))
-        .modify(_.catalogueRecords)
-        .using(_.map((k: Event.Id, v: Vector[Event.CatalogueRecord]) => ren(k) -> v))
-        .modify(_.candidates)
-        .using(_.map((k: Event.Id, v: Vector[Event.Candidate]) => ren(k) -> v.map(_.modify(_.eventId).setTo(ren(k)))))
-        .modify(_.candidateTimes)
-        .using(_.map((key, time) => (ren(key._1) -> key._2) -> time))
-        .modify(_.eventCheckTimes)
-        .using(_.map((id, time) => ren(id) -> time))
-        .modify(_.linkChecks)
-        .using(_.map(ren))
-        .modify(_.eventAliasTimes)
-        .using(times => exchange.fold(times)(site => times.updated(fromId, Bundle.Time.now(site.clock))))
-        .modify(_.eventAliases)
-        .setTo(
-          (s.eventAliases - Event.Id.rawOf(to)).map((a, t) => a -> ren(t)) + (Event.Id.rawOf(fromId) -> to)
-        )
+      EventService.renamed(
+        s,
+        fromId = fromId,
+        to = to,
+        mark => exchange.fold(mark)(_.touched(mark)),
+        exchange.map(site => Bundle.Time.now(site.clock))
+      )
 
     def rename(from: Event.Id, to: Event.Id)(using
         creator: Creator
@@ -1254,11 +1270,21 @@ object EventService:
 
     def delete(id: Event.Id)(using creator: Creator)(using grant: Granted.CatalogueWrite): Either[Problems, Event.Id] =
       state.joined {
-        CatalogueState.changed(state) { s =>
-          val to = current(s, id)
-          if s.events.contains(to) then Right((EventService.deleted(s, to), to))
-          else Left(NonEmptyVector.one(Event.Problem.Missing(to)))
-        }
+        CatalogueState
+          .changed(state) { s =>
+            val to = current(s, id)
+            if s.events.contains(to) then Right((EventService.deleted(s, to), to -> s.eventMarks.get(to)))
+            else Left(NonEmptyVector.one(Event.Problem.Missing(to)))
+          }
+          .flatMap { (to, mark) =>
+            exchange
+              .zip(mark)
+              .zip(identities)
+              .fold[Either[Problems, Unit]](Right(())) { case ((site, gone), buried) =>
+                buried.bury(site.buried(gone, Kind.Event))
+              }
+              .map(_ => to)
+          }
       }
 
     def known(ids: Set[Event.Id], uids: Set[EntityId[Record]])(using
