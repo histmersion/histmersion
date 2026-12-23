@@ -7,9 +7,14 @@ import domain.automation.workflows.ManagerKindDefinition.{JobType, SettingKey}
 import domain.kernel.creator.Creator
 import util.runtime.Live
 
-final class LibraryKinds(sources: EnrichKind.Sources, goals: WatchKind.Goals, options: RunOptions.Writer):
+final class LibraryKinds(
+    sources: EnrichKind.Sources,
+    goals: WatchKind.Goals,
+    ingests: WatchKind.Ingests,
+    options: RunOptions.Writer
+):
   def kinds(watch: Option[Live[WatchKind.Settings]]): Vector[ManagerKindDefinition] =
-    Vector(EnrichKind(sources, options)) ++ watch.map(WatchKind(goals, _, options)).toVector
+    Vector(EnrichKind(sources, options)) ++ watch.map(WatchKind(goals, ingests, _, options)).toVector
 
 object LibraryKinds:
   def creator(workflow: Creator.Workflow): Creator = Creator.Automated(

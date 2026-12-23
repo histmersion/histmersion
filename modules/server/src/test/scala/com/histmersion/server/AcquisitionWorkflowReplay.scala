@@ -234,6 +234,7 @@ object AcquisitionWorkflowReplay extends Assertions:
       settings,
       models.selection,
       value(CanonicalFiles.bundledSource(AgentDefinition.bundled.flatMap(_.tools).distinct, AgentRole.values.toVector)),
+      ManagerIngests(None),
       world.clock
     ).program
     val initial = models.engine(program(initialQueue), composition, authorizer)

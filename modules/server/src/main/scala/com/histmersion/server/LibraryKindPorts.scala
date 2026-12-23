@@ -2,28 +2,49 @@ package com.histmersion
 package server
 
 import domain.automation.agents.RunService
-import domain.automation.managers.Manager
-import domain.automation.subjects.{Goal, SubjectService}
+import domain.automation.managers.{Manager, ManagerService}
+import domain.automation.subjects.{Autopilot, Goal, SubjectService}
 import domain.kernel.problem.Problems
 import domain.library.Citekey
+import domain.library.acquisition.Recheck
 import domain.library.findings.Finding
-import domain.library.managers.{EnrichKind, WatchKind}
+import domain.library.managers.{EnrichKind, IngestBacklog, WatchKind}
 import domain.library.sources.SourceService
 import domain.library.workflows.{AutoEnrich, EnrichSource}
 import domain.research.articles.{ArticleService, CritiqueService, Slug}
 import kernel.Newtype
 import kernel.boundary.text.Show.shown
 import util.jobs.RunJobs
+import util.runtime.Live
 
 import io.github.iltotore.iron.constraint.any.Pure
+
+import scala.annotation.tailrec
 
 final class LibraryKindPorts(
     sources: SourceService,
     articles: ArticleService,
     subjects: SubjectService,
-    runs: Option[RunService]
+    runs: Option[RunService],
+    managers: Option[ManagerService],
+    schedule: Live[Recheck.Schedule]
 ) extends EnrichKind.Sources,
-      WatchKind.Goals:
+      WatchKind.Goals,
+      WatchKind.Ingests:
+  def today(manager: Manager.Id, now: Manager.Time): Either[Problems, IngestBacklog.Count] =
+    managers.fold[Either[Problems, IngestBacklog.Count]](Right(IngestBacklog.Count.none))(service =>
+      LibraryKindPorts.ingested(service, manager, Manager.Time.dayStart(now), None, Vector.empty)
+    )
+
+  def sharedLeft(now: Manager.Time): Either[Problems, Option[IngestBacklog.Count]] =
+    subjects
+      .allowance(Autopilot.Time.lift.rewrapped(now))
+      .map(facts =>
+        Recheck
+          .shared(facts, schedule.current, Recheck.Count(0))
+          .map(room => IngestBacklog.Count.lift.rewrapped(room.left))
+      )
+
   def current(citekey: Citekey): Either[Problems, Option[Citekey]] = sources.current(citekey)
 
   def enriched(citekey: Citekey): Either[Problems, Option[EnrichKind.Enriched]] =
@@ -78,6 +99,23 @@ final class LibraryKindPorts(
   def goal(slug: Goal.Slug): Either[Problems, Option[Goal.Slug]] = subjects.goal(slug).map(_.map(_.slug))
 
 object LibraryKindPorts:
+  private def page: Manager.Event.Limit = Manager.Event.Limit(200)
+
+  @tailrec private def ingested(
+      service: ManagerService,
+      manager: Manager.Id,
+      since: Manager.Time,
+      before: Option[Manager.Event.Id],
+      counted: Vector[Manager.Event]
+  ): Either[Problems, IngestBacklog.Count] =
+    service.events(manager, before, page) match
+      case Left(problems) => Left(problems)
+      case Right(events)  =>
+        val fresh = events.takeWhile(event => summon[Ordering[Manager.Time]].gteq(event.at, since))
+        val spent = counted ++ fresh.filter(_.kind == Manager.Event.Kind.Ingested)
+        if fresh.size < events.size || events.isEmpty then Right(IngestBacklog.Count.counting(spent))
+        else ingested(service, manager, since, events.lastOption.map(_.id), spent)
+
   private object Text extends Newtype[String, Pure]:
     def enriched(why: AutoEnrich.Rationale): EnrichKind.Enriched = EnrichKind.Enriched.lift.carried(carry(why match
       case AutoEnrich.Rationale.Findings(count) => s"it has ${count.shown} finding(s)"

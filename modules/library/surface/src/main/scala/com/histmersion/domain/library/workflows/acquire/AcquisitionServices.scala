@@ -56,9 +56,13 @@ final class AcquisitionServices(
     answers: Answers,
     settings: Live[AcquisitionSweep.Settings],
     options: RunOptions.Reader,
-    parking: Option[AcquisitionSweep.Backlog],
+    backlogs: Option[AcquisitionSweep.Backlog],
+    ingests: AcquisitionSweep.Ingests,
     clock: Clock
 ) extends AcquisitionSweep.Owner:
+  def parking: AcquisitionSweep.Routing =
+    if backlogs.nonEmpty then AcquisitionSweep.Routing.Backlog else AcquisitionSweep.Routing.Queue
+
   def ingest(run: RunService.Record, pick: AcquisitionSweep.Picked, prepared: AcquisitionSweep.Prepared)(using
       creator: Creator
   ): Either[Problems, AcquisitionSweep.Published] = writing(run) {
@@ -120,12 +124,7 @@ final class AcquisitionServices(
         Some(AcquisitionServices.Text.ingested(pick))
       )
       brought = AcquisitionSweep.Ingested(pick.candidate.doi, AcquisitionSweep.Ingested.Source.Stored(source.citekey))
-      _ <-
-        if run.row.specification.manager.isEmpty then Right(())
-        else
-          parking
-            .toRight(NonEmptyVector.one(AcquisitionSweep.Refused.BacklogUnavailable))
-            .flatMap(_.ingested(run, brought))
+      _ <- if run.row.specification.manager.isEmpty then Right(()) else ingests.ingested(run, brought)
     yield AcquisitionSweep.Published(brought, Some(job.id), checked)
   }
 
@@ -257,7 +256,7 @@ final class AcquisitionServices(
   )(using Creator): Either[Problems, AcquisitionSweep.Parked] = writing(run) {
     val _ = loaded
     val _ = observations
-    parking.toRight(NonEmptyVector.one(AcquisitionSweep.Refused.BacklogUnavailable)).flatMap { owner =>
+    backlogs.toRight(NonEmptyVector.one(AcquisitionSweep.Refused.BacklogUnavailable)).flatMap { owner =>
       picks
         .foldLeft[Either[Problems, Vector[AcquisitionSweep.Backlog.Placement]]](Right(Vector.empty))((before, pick) =>
           for
@@ -359,7 +358,7 @@ final class AcquisitionServices(
   private def queuedDois(run: RunService.Record)(using Granted.LibraryWrite): Either[Problems, Set[Work.Doi]] =
     for
       rows <- worklist.list(Worklist.Scope.All)
-      parked <- parking.fold[Either[Problems, Set[Work.Doi]]](Right(Set.empty))(_.known(run))
+      parked <- backlogs.fold[Either[Problems, Set[Work.Doi]]](Right(Set.empty))(_.known(run))
     yield rows.flatMap(row => Work.Doi.within(Work.Written.lift.carried(row.text))).toSet ++ parked
 
   private def warn(

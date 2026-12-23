@@ -96,8 +96,9 @@ final class AcquisitionSweep(
                 ingester.ingest(record, discovered.loaded, ranked.picks, allowance, steps)(using attribution)
               else Right(AcquisitionSweep.Tried.none)
             routing =
-              if record.row.specification.manager.nonEmpty && parameters.oaBacklog.contains(RunOptions.Switch.On) then
-                AcquisitionSweep.Routing.Backlog
+              if owner.parking == AcquisitionSweep.Routing.Backlog && record.row.specification.manager.nonEmpty &&
+                parameters.oaBacklog.contains(RunOptions.Switch.On)
+              then AcquisitionSweep.Routing.Backlog
               else AcquisitionSweep.Routing.Queue
             parked <-
               if routing == AcquisitionSweep.Routing.Backlog then
@@ -141,6 +142,7 @@ object AcquisitionSweep:
         Creator,
         Granted.LibraryWrite
     ): Either[Problems, Backlog.Placement]
+  trait Ingests:
     def ingested(run: RunService.Record, source: Ingested)(using Creator, Granted.LibraryWrite): Either[Problems, Unit]
   object Backlog:
     enum Placement derives CanEqual:
@@ -238,6 +240,7 @@ object AcquisitionSweep:
         using Creator
     ): Either[RunSteps.Halt, Tried]
   trait Owner:
+    def parking: Routing
     def ingest(run: RunService.Record, pick: Picked, prepared: Prepared)(using Creator): Either[Problems, Published]
     def load(run: RunService.Record): Either[Problems, Loaded]
     def discover(run: RunService.Record, read: Read, writes: RunSteps.Writes, observations: RunSteps.Observations)(using

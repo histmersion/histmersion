@@ -6,6 +6,7 @@ import domain.automation.managers.{Cron, Manager, Supervisor}
 import domain.automation.subjects.Goal
 import domain.automation.workflows.{ManagerKindDefinition, WorkflowDefinition}
 import domain.kernel.creator.Creator
+import domain.kernel.principal.SystemRole
 import domain.kernel.problem.{Outcome, Problem, Problems}
 import domain.library.acquisition.Work
 import domain.library.workflows.{AcquisitionSweep, CurrencyCheck}
@@ -14,10 +15,15 @@ import util.runtime.Live
 
 import hearth.kindlings.optics.syntax.*
 
-final class WatchKind(goals: WatchKind.Goals, settings: Live[WatchKind.Settings], options: RunOptions.Writer)
-    extends ManagerKindDefinition:
+final class WatchKind(
+    goals: WatchKind.Goals,
+    ingests: WatchKind.Ingests,
+    settings: Live[WatchKind.Settings],
+    options: RunOptions.Writer
+) extends ManagerKindDefinition:
   def kind: ManagerKindDefinition.Kind = WatchKind.kind
   def creator: Creator = LibraryKinds.creator(Creator.Workflow("watch-manager"))
+  def actsAs: SystemRole = SystemRole.LibraryHousework
   def items: Vector[ManagerKindDefinition.ItemKind] = Vector(
     ManagerKindDefinition.ItemKind(
       WatchKind.sweep,
@@ -101,22 +107,35 @@ final class WatchKind(goals: WatchKind.Goals, settings: Live[WatchKind.Settings]
     if item.kind == WatchKind.ingest then
       Right(ManagerKindDefinition.Dispatch.Wait(ManagerKindDefinition.Note("the ingest backlog drains it")))
     else
-      goal(item.target).map {
+      goal(item.target).flatMap {
         case None =>
-          ManagerKindDefinition.Dispatch
-            .Settle(Manager.Item.Status.Cancelled, Manager.Item.Outcome("the goal no longer exists"))
-        case Some(_) =>
-          val asked =
-            if item.kind == WatchKind.sweep then WatchKind.ingesting(manager.config, settings.current)
-            else RunOptions.none
-          val roles = items.find(_.name == item.kind).fold(Vector.empty)(_.roles)
-          ManagerKindDefinition.Dispatch.Start(
-            workflow(item),
-            item.state,
-            options.written(asked.modify(_.modelFor).setTo(Supervisor.overrides(manager.config, roles))),
-            manager.config.budgetUsd.map(Manager.Config.Usd.budget)
+          Right(
+            ManagerKindDefinition.Dispatch
+              .Settle(Manager.Item.Status.Cancelled, Manager.Item.Outcome("the goal no longer exists"))
           )
+        case Some(_) =>
+          allowance(manager, item, site).map { asked =>
+            val roles = items.find(_.name == item.kind).fold(Vector.empty)(_.roles)
+            ManagerKindDefinition.Dispatch.Start(
+              workflow(item),
+              item.state,
+              options.written(asked.modify(_.modelFor).setTo(Supervisor.overrides(manager.config, roles))),
+              manager.config.budgetUsd.map(Manager.Config.Usd.budget)
+            )
+          }
       }
+
+  private def allowance(
+      manager: Manager,
+      item: Manager.Item,
+      site: ManagerKindDefinition.Site
+  ): Either[Problems, RunOptions] =
+    if item.kind == WatchKind.sweep && WatchKind.autoIngesting(manager.config) then
+      for
+        today <- ingests.today(manager.id, site.now)
+        shared <- ingests.sharedLeft(site.now)
+      yield WatchKind.ingesting(manager.config, settings.current, today, shared)
+    else Right(RunOptions.none)
 
   private def goal(target: Manager.Item.Target): Either[Problems, Option[Goal.Slug]] =
     Goal.Slug.lift.parsed(target).toOption.fold[Either[Problems, Option[Goal.Slug]]](Right(None))(goals.goal)
@@ -175,6 +194,10 @@ object WatchKind:
   trait Goals:
     def goal(slug: Goal.Slug): Either[Problems, Option[Goal.Slug]]
 
+  trait Ingests:
+    def today(manager: Manager.Id, now: Manager.Time): Either[Problems, IngestBacklog.Count]
+    def sharedLeft(now: Manager.Time): Either[Problems, Option[IngestBacklog.Count]]
+
   enum Refused extends Problem derives CanEqual:
     case Unknown(target: Manager.Item.Target)
     def outcome: Outcome = Outcome.NotFound
@@ -190,12 +213,24 @@ object WatchKind:
       ).flatten
     )
 
-  def ingesting(config: Manager.Config, settings: Settings): RunOptions =
-    if config.autoIngest.contains(Manager.Config.Flag(literal = true)) then
+  private def autoIngesting(config: Manager.Config): Boolean =
+    config.autoIngest.contains(Manager.Config.Flag(literal = true))
+
+  def ingesting(
+      config: Manager.Config,
+      settings: Settings,
+      today: IngestBacklog.Count,
+      shared: Option[IngestBacklog.Count]
+  ): RunOptions =
+    if autoIngesting(config) then
       val perDay = config.autoIngestPerDay.getOrElse(settings.autoIngestPerDay)
+      val allowed = IngestBacklog.sweepAllowance(
+        own = IngestBacklog.Count.left(perDay, today),
+        shared = shared,
+        ownBacklog = IngestBacklog.Count.none,
+        allBacklog = IngestBacklog.Count.none
+      )
       RunOptions.none
         .modify(_.autoIngest)
-        .setTo(Option.when(Manager.Config.Count.counted(perDay) > 0)(RunOptions.Count.lift.rewrapped(perDay)))
-        .modify(_.oaBacklog)
-        .setTo(Some(RunOptions.Switch.On))
+        .setTo(IngestBacklog.Count.positive(allowed).map(RunOptions.Count.lift.rewrapped(_)))
     else RunOptions.none
