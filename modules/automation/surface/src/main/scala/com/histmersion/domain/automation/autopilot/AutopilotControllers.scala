@@ -8,6 +8,7 @@ import domain.automation.subjects.Approval
 import domain.kernel.problem.{Outcome, Problem, Problems}
 import kernel.Newtype
 import kernel.boundary.text.Show.shown
+import util.database.{Savepoints, SharedTransactor}
 import util.nonempty.NonEmptyVector
 import util.runtime.Live
 
@@ -23,7 +24,8 @@ final class AutopilotControllers(
     approvals: ApprovalService,
     goals: CheckedDecisions.Goals,
     settings: Live[AutopilotControllers.Settings],
-    clock: Clock
+    clock: Clock,
+    transaction: SharedTransactor & Savepoints
 ):
   import AutopilotControllers.*
 
@@ -37,9 +39,17 @@ final class AutopilotControllers(
   def chosen(asked: AutopilotInfo.Choice): Either[Problems, AutopilotInfo] =
     for
       mode <- modeOf(asked.mode)
-      before <- autopilot.current
       by = Words.by(asked.by)
-      _ <- mode match
+      _ <- transaction.atomically(switched(mode, by))
+      answer <- shown
+    yield answer
+
+  private def switched(
+      mode: AutopilotService.Mode,
+      by: AutopilotService.By
+  ): Either[Problems, AutopilotService.Record] =
+    autopilot.current.flatMap { before =>
+      mode match
         case AutopilotService.Mode.Pause =>
           paused
             .flatMap(ids => moved(ids, from = Manager.State.Active, to = Manager.State.Paused).map(_ => ids))
@@ -47,8 +57,7 @@ final class AutopilotControllers(
         case AutopilotService.Mode.Working | AutopilotService.Mode.Finish =>
           moved(before.paused, from = Manager.State.Paused, to = Manager.State.Active)
             .flatMap(_ => autopilot.switched(mode, Vector.empty, by))
-      answer <- shown
-    yield answer
+    }
 
   private def paused: Either[Problems, Vector[Manager.Id]] =
     managers.listed.map(found => AutopilotPolicy.toPause(found.map(Rows.of)))
@@ -56,10 +65,13 @@ final class AutopilotControllers(
   private def moved(ids: Vector[Manager.Id], from: Manager.State, to: Manager.State): Either[Problems, Unit] =
     ids.foldLeft[Either[Problems, Unit]](Right(()))((done, id) =>
       done.flatMap(_ =>
-        managers.moved(id, expected = from, to = to, pauseRuns = Manager.PauseRuns(literal = false)) match
-          case Right(_)                                                                          => Right(())
-          case Left(problems) if problems.toVector.forall(AutopilotControllers.settledElsewhere) => Right(())
-          case Left(problems)                                                                    => Left(problems)
+        transaction
+          .attempt(managers.moved(id, expected = from, to = to, pauseRuns = Manager.PauseRuns(literal = false)))
+          .flatMap {
+            case Right(_)                                                                          => Right(())
+            case Left(problems) if problems.toVector.forall(AutopilotControllers.settledElsewhere) => Right(())
+            case Left(problems)                                                                    => Left(problems)
+          }
       )
     )
 
