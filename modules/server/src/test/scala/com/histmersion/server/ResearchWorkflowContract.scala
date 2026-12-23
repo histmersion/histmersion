@@ -10,6 +10,7 @@ import domain.automation.agents.{
   RunModels,
   RunOptionsParser,
   RunPrograms,
+  RunSelection,
   RunService,
   RunState,
   RunSteps,
@@ -315,7 +316,13 @@ object ResearchWorkflowContract extends Assertions:
         shown = FilterInference.Count(40),
         excerpt = FilterInference.Count(4000),
         steps = ModelStep
-          .Limits(ToolLoop.Iteration(3), ToolLoop.MaxTokens(1024), ModelStep.Retries(1), ModelStep.Chars(60000)),
+          .Limits(
+            ToolLoop.Iteration(3),
+            ToolLoop.MaxTokens(1024),
+            ModelStep.Retries(1),
+            ModelStep.Chars(60000),
+            ModelStep.Retry(ModelStep.Chars(60000), ModelStep.Points(20))
+          ),
         limit = Duration.ofSeconds(30)
       )
     )
@@ -365,7 +372,9 @@ object ResearchWorkflowContract extends Assertions:
       owner,
       FilterInferrer(
         owner,
-        value(CanonicalFiles.bundled(AgentDefinition.bundled.flatMap(_.tools).distinct, AgentRole.values.toVector)),
+        value(
+          CanonicalFiles.bundledSource(AgentDefinition.bundled.flatMap(_.tools).distinct, AgentRole.values.toVector)
+        ),
         FilterInferrer.answer(JsonAnswer.of[FilterAnswer](FilterInferrer.shape)),
         codecs,
         settings,
@@ -416,6 +425,8 @@ object ResearchWorkflowContract extends Assertions:
             token: Secret[RunToken.Text]
         ): ModelStep = ModelStep(None, known, Vector.empty, None, None)
       ,
+      limits = Live.fixed(settings.current.steps),
+      selection = RunSelection.single,
       options = Some(RunOptionsParser)
     )
     val engine: Engine = Engine(

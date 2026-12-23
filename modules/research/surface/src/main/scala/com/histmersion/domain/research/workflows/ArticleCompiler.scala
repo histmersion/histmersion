@@ -21,7 +21,7 @@ import io.scalaland.chimney.Transformer
 import io.scalaland.chimney.dsl.*
 
 final class ArticleCompiler(
-    canonical: Canonical,
+    canonical: Canonical.Source,
     answers: ArticleCompiler.Answers,
     codecs: CompileArticle.Codecs,
     settings: Live[CompileArticle.Settings],
@@ -44,8 +44,9 @@ final class ArticleCompiler(
     val limits = CompileEvidence.Limits(config.maxClaims, config.minRatio)
     for
       model <- selection.forRun(record, AgentRole.Extractor)
-      found0 <- definition(AgentDefinition.CompileExtractor)
-      system <- canonical.system(found0, ToolStyle.Bare).left.map(RunSteps.Halt.Fail(_))
+      current <- canonical.read.left.map(RunSteps.Halt.Fail(_))
+      found0 <- definition(current, AgentDefinition.CompileExtractor)
+      system <- current.system(found0, ToolStyle.Bare).left.map(RunSteps.Halt.Fail(_))
       extracted <- models.checked(
         AgentDefinition.CompileExtractor,
         CompileArticle.Step.extract(index),
@@ -91,8 +92,9 @@ final class ArticleCompiler(
     )
     for
       model <- selection.forRun(record, AgentRole.Writer)
-      found0 <- definition(AgentDefinition.CompileWriter)
-      system <- canonical.system(found0, ToolStyle.Bare).left.map(RunSteps.Halt.Fail(_))
+      current <- canonical.read.left.map(RunSteps.Halt.Fail(_))
+      found0 <- definition(current, AgentDefinition.CompileWriter)
+      system <- current.system(found0, ToolStyle.Bare).left.map(RunSteps.Halt.Fail(_))
       drafted <- models.checked(
         AgentDefinition.CompileWriter,
         CompileArticle.Step.draft,
@@ -116,8 +118,8 @@ final class ArticleCompiler(
       }
     yield drafted
 
-  private def definition(agent: AgentDefinition[?]): Either[RunSteps.Halt, Definition] =
-    canonical.definitions
+  private def definition(current: Canonical, agent: AgentDefinition[?]): Either[RunSteps.Halt, Definition] =
+    current.definitions
       .find(_.name == agent.name)
       .toRight(
         RunSteps.Halt.Fail(

@@ -1781,6 +1781,7 @@ final class Composition(
           authorizer,
           inputs,
           choice.selection,
+          promptSource,
           clock
         ).inferFilter
       )
@@ -1800,6 +1801,7 @@ final class Composition(
           authorizer,
           inputs,
           choice.selection,
+          promptSource,
           clock
         ).reviewArticle(
           ResearchWorkflowsWiring.Reviewing(
@@ -1850,6 +1852,7 @@ final class Composition(
           authorizer,
           inputs,
           choice.selection,
+          promptSource,
           clock
         ).compileArticle(
           ResearchWorkflowsWiring.Compiling(articleWriting, drafts, citations, goalRecords, runChildren)
@@ -1872,6 +1875,7 @@ final class Composition(
           authorizer,
           inputs,
           choice.selection,
+          promptSource,
           clock
         ).proposeArticles(goals, ProposeArticles.Planned.none)
       )
@@ -2858,13 +2862,11 @@ object Composition:
         yield read).left
           .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.agents.seed"))))
       )(using Hot.Release.nothing, outbound)
-      canonical <- CanonicalFiles.bundled(AgentDefinition.bundled.flatMap(_.tools).distinct, AgentRole.values.toVector)
     yield ResearchWorkflowsWiring.Inputs(
       Live.of(graph, hot),
       Live.of(graph, review),
       Live.of(graph, compile),
-      Live.of(graph, propose),
-      canonical
+      Live.of(graph, propose)
     )
 
   def currencySettings(

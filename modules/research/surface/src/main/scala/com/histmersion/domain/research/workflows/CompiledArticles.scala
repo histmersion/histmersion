@@ -474,7 +474,10 @@ object CompiledArticles:
       val reviewing = ReviewArticle.definition.roles.toSet
       val overrides = models
         .filter(chosen => reviewing.contains(chosen.role))
-        .map(chosen => s"{\"role\":${quoted(raw(chosen.role.name))},\"model\":${quoted(raw(chosen.model.wire))}}")
+        .map(chosen =>
+          val chain = chosen.model.models.map(model => raw(model.wire)).mkString(">")
+          s"{\"role\":${quoted(raw(chosen.role.name))},\"model\":${quoted(chain)}}"
+        )
       RunJobs.Document.lift.carried(
         carry(
           if overrides.isEmpty then "{\"fix\":true}" else s"{\"fix\":true,\"modelFor\":[${overrides.mkString(",")}]}"

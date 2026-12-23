@@ -273,4 +273,17 @@ object WorkflowModelReplay:
           if definition.name == AgentDefinition.EnrichNotes.name && result.isRight then
             control.request(RunSteps.Halt.Pause(NonEmptyVector.one(Engine.Refused.Requested)), None)
           result
+
+        def branch[Ts <: Tuple, A, B](
+            definition: AgentDefinition[Ts],
+            name: Checkpoint.Name,
+            ref: ModelRef,
+            question: ToolLoop.Step[A],
+            raw: RunSteps.Codec[A],
+            codec: RunSteps.Codec[B],
+            retries: StepState.MaxRetries,
+            limit: Duration,
+            allowed: Vector[ToolName]
+        )(validate: (A, RunSteps.Round) -> Either[RunSteps.Feedback, B]): RunSteps.Branch[B]^ =
+          models.branch(definition, name, ref, question, raw, codec, retries, limit, allowed)(validate)
       program.run(record, steps, paused)

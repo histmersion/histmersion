@@ -619,7 +619,13 @@ object ReviewWorkflowContract:
         reasonChars = ReviewPanel.Count(500),
         backlogChars = Ledger.Backlog.Chars(1500),
         steps = ModelStep
-          .Limits(ToolLoop.Iteration(3), ToolLoop.MaxTokens(1024), ModelStep.Retries(1), ModelStep.Chars(60000)),
+          .Limits(
+            ToolLoop.Iteration(3),
+            ToolLoop.MaxTokens(1024),
+            ModelStep.Retries(1),
+            ModelStep.Chars(60000),
+            ModelStep.Retry(ModelStep.Chars(60000), ModelStep.Points(20))
+          ),
         limit = Duration.ofSeconds(30)
       )
     )
@@ -727,7 +733,7 @@ object ReviewWorkflowContract:
           )
         )
     private val canonical =
-      value(CanonicalFiles.bundled(AgentDefinition.bundled.flatMap(_.tools).distinct, AgentRole.values.toVector))
+      value(CanonicalFiles.bundledSource(AgentDefinition.bundled.flatMap(_.tools).distinct, AgentRole.values.toVector))
     private val program = ReviewArticle(
       ReviewedArticles(
         settings,
@@ -814,6 +820,8 @@ object ReviewWorkflowContract:
             token: Secret[RunToken.Text]
         ): ModelStep = ModelStep(None, known, Vector.empty, None, None)
       ,
+      limits = Live.fixed(settings.current.steps),
+      selection = RunSelection.single,
       options = Some(RunOptionsParser)
     )
     val engine: Engine = Engine(

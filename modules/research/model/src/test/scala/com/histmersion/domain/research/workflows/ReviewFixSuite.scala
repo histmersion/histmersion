@@ -313,7 +313,8 @@ final class ReviewFixSuite extends FunSuite:
         ToolLoop.Iteration(3),
         ToolLoop.MaxTokens(1024),
         ModelStep.Retries(1),
-        ModelStep.Chars(60000)
+        ModelStep.Chars(60000),
+        ModelStep.Retry(ModelStep.Chars(60000), ModelStep.Points(20))
       ),
       limit = Duration.ofSeconds(30)
     )

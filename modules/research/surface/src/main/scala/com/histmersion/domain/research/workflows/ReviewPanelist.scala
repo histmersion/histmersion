@@ -23,7 +23,7 @@ import io.scalaland.chimney.dsl.*
 import java.util.Locale
 
 final class ReviewPanelist(
-    canonical: Canonical,
+    canonical: Canonical.Source,
     answers: ReviewPanelist.Answers,
     codecs: ReviewArticle.Codecs,
     settings: Live[ReviewArticle.Settings],
@@ -205,12 +205,13 @@ final class ReviewPanelist(
   ): Either[RunSteps.Halt, Asking] =
     for
       model <- selection.forRun(record, role)
-      found <- canonical.definitions
+      current <- canonical.read.left.map(RunSteps.Halt.Fail(_))
+      found <- current.definitions
         .find(_.name == definition.name)
         .toRight(
           RunSteps.Halt.Fail(NonEmptyVector.one(Definition.Refused(Words.file(definition), Definition.Flaw.Unreadable)))
         )
-      system <- canonical.system(found, ToolStyle.Bare).left.map(RunSteps.Halt.Fail(_))
+      system <- current.system(found, ToolStyle.Bare).left.map(RunSteps.Halt.Fail(_))
     yield Asking(model, ToolLoop.System.lift.carried(system), ToolLoop.Iteration.lift.carried(found.maxTurns))
 
 object ReviewPanelist:

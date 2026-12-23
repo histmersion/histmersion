@@ -12,7 +12,13 @@ import java.time.Duration
 
 final class ReviewArticleConfigSuite extends FunSuite:
   private val steps =
-    ModelStep.Limits(ToolLoop.Iteration(3), ToolLoop.MaxTokens(1024), ModelStep.Retries(2), ModelStep.Chars(60000))
+    ModelStep.Limits(
+      ToolLoop.Iteration(3),
+      ToolLoop.MaxTokens(1024),
+      ModelStep.Retries(2),
+      ModelStep.Chars(60000),
+      ModelStep.Retry(ModelStep.Chars(60000), ModelStep.Points(20))
+    )
 
   private def review(finalPanel: String): String =
     s"""histmersion {
