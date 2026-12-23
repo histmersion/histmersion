@@ -124,6 +124,9 @@ object BodyCap:
     def exceeded(bytes: Long): Boolean = Composition.BodyLimit.exceeded(limit, bytes)
 
   object Route:
+    def everything(limit: Composition.BodyLimit, refusal: Refusal): Route =
+      Route(None, Vector(Segment.Rest), limit, refusal)
+
     def of(endpoint: AnyEndpoint, limit: Composition.BodyLimit, refusal: Refusal): Route =
       val template = endpoint.showPathTemplate(
         showPathParam = (_, _) => Segment.capturedOne,
