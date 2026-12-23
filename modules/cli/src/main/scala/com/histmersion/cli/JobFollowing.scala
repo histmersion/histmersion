@@ -10,7 +10,8 @@ package cli {
   import api.jobs.{JobInfo, JobsOperations}
   import api.kernel.operation.{Catalogue, Command}
   import api.kernel.problem.Error
-  import cli.kernel.{Exit, Invocation, Shell, Transport}
+  import api.library.ingest.IngestOperations
+  import cli.kernel.{Exit, Fields, Invocation, Shell, Transport}
   import util.console.Console
   import util.settings.Cli
 
@@ -23,11 +24,41 @@ package cli {
   import scala.annotation.tailrec
   import scala.util.control.NonFatal
 
-  final class JobFollowing(starting: Vector[Vector[Command.Word]], limits: Cli.Following, pause: JobFollowing.Pause)
-      extends Shell.Following:
+  final class JobFollowing(
+      starting: Vector[Vector[Command.Word]],
+      limits: Cli.Following,
+      pause: JobFollowing.Pause,
+      queueing: Vector[Vector[Command.Word]] = Vector.empty
+  ) extends Shell.Following:
     import JobFollowing.*
 
     def followed(invocation: Invocation, body: String, asking: Shell.Asking, json: Shell.Asked)(using
+        console: Console
+    ): Option[Exit] =
+      if queueing.contains(invocation.command.words) then Some(queued(body, asking, json))
+      else started(invocation, body, asking, json)
+
+    private def queued(body: String, asking: Shell.Asking, json: Shell.Asked)(using console: Console): Exit =
+      Fields.decoded(body).toOption.flatMap(answer => Fields.at(answer, Vector("jobId"))).flatMap(_.asString) match
+        case None =>
+          console.line(body)
+          console.problem("the job the command queued cannot be read, so it is not followed")
+          Exit.Fault
+        case Some(id) =>
+          polled(asking.get(path(JobInfo.Id("job")).dropRight(1) :+ id)) match
+            case Polled.Answered(job, _) =>
+              if json == Shell.Asked.No then console.problem(s"job ${job.id.shown} queued: ${stateLine(job)}")
+              follow(job.id, asking, json, waited = Duration.ZERO, failures = Cli.Following.Failures.none, last = job)
+            case Polled.Refused(answer) => refused(answer, json)
+            case Polled.Transient(why)  =>
+              console.line(body)
+              console.problem(s"job $id was queued, but its state cannot be read ($why)")
+              Exit.Unknown
+            case Polled.Garbled(answer) =>
+              console.problem(s"the server's answer about job $id cannot be read: ${answer.body}")
+              Exit.Fault
+
+    private def started(invocation: Invocation, body: String, asking: Shell.Asking, json: Shell.Asked)(using
         console: Console
     ): Option[Exit] =
       Option
@@ -132,7 +163,9 @@ package cli {
           started(BasemapOperations, BasemapOperations.Fetch)
         ),
         limits = limits,
-        pause = pause
+        pause = pause,
+        queueing =
+          Vector(IngestOperations.words(IngestOperations.Upload), IngestOperations.words(IngestOperations.Reocr))
       )
 
     def started[Op[_, _], I](catalogue: Catalogue[Op], declared: Op[I, JobInfo]): Vector[Command.Word] =

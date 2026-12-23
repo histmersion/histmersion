@@ -98,6 +98,12 @@ final class ServerAnswers extends Answers:
       ServerAnswers.entry(WireProblem.Group("plugin"), WireProblem.Case("Unreadable"), ServerAnswers.text(reason.plain))
     case PluginCall.Problem.Failed(_, Plugin.Failure.Refused(reason)) =>
       ServerAnswers.entry(WireProblem.Group("plugin"), WireProblem.Case("Refused"), ServerAnswers.text(reason.plain))
+    case PluginCall.Problem.Failed(_, Plugin.Failure.Invalid(field)) =>
+      ServerAnswers.entry(
+        WireProblem.Group("plugin"),
+        WireProblem.Case("Invalid"),
+        ServerAnswers.text(s"the plugin refused the value of ${field.plain}: give a valid ${field.plain}")
+      )
     case request: CoversControllers.Problem =>
       val (kind, message) = request match
         case CoversControllers.Problem.DryJob =>

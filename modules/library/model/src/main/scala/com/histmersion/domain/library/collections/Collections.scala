@@ -293,7 +293,7 @@ object Collections:
             .original(name, item.id, asked.format)
             .flatMap(copy =>
               queue
-                .enqueue(Ingest(imported.source.citekey, Ingest.Force.Safe, None), copy.upload, creator)
+                .enqueue(Ingest(imported.source.citekey, Ingest.Force.Safe, asked.acquireItem), copy.upload, creator)
                 .map(job => (copy, job))
             )
             .map(Some(_))
@@ -318,6 +318,11 @@ object Collections:
       for
         _ <- linking(name)
         source <- sources.get(citekey)
+        _ <- Either.cond(
+          mode == Push.Replace || source.authors.nonEmpty,
+          (),
+          NonEmptyVector.one(Collection.Problem.NoAuthors(source.citekey))
+        )
         file <- original(source)
         copy = Collection.Copy(Upload(file.name, file.bytes), Source.Provenance("original"), None)
         result <- mode match

@@ -39,6 +39,17 @@ object CollectionWording:
         )
       case Collection.Problem.NoCitekey(id) =>
         (WireProblem.Case("NoCitekey"), s"no citekey could be generated for '${id.shown}' — pass an explicit citekey")
+      case Collection.Problem.NoAuthors(citekey) =>
+        (
+          WireProblem.Case("NoAuthors"),
+          s"'${citekey.shown}' names no author, and Calibre needs one: patch the source's metadata.authors first"
+        )
+      case Collection.Problem.HostFile(name) =>
+        (
+          WireProblem.Case("HostFile"),
+          s"the server pushes a source's stored original to '${name.shown}'; a file of your own machine is pushed " +
+            s"by the CLI's own collection: histmersion library ${name.shown} push --file <path>"
+        )
     WireProblem(WireProblem.Group("collection"), kind, WireProblem.Text.lift.carried(Line.of(message)))
 
   private type Line = Line.T

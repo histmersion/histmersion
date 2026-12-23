@@ -66,6 +66,7 @@ package cli {
             )(transport =>
               val chosen = options.modify(_.rest).setTo(rest)
               if chosen.selfCheck == Shell.Asked.Yes then NativeCheck.run(reference)
+              else if GapsReminder.selected(rest) then GapsReminder(transport, ready.reach).run(chosen)
               else if CollectionCommands.local(rest) then
                 val logs = new PluginLog.Sink:
                   def written(level: PluginLog.Level, text: PluginLog.Text): Unit = console.problem(text.toString)
@@ -83,8 +84,26 @@ package cli {
                   case Right(providers) =>
                     val reached = Shell.Reach(server = chosen.server.orElse(ready.reach.server), key = ready.reach.key)
                     CollectionServer.live(transport, reached)(server =>
-                      CollectionCommands(providers, server).run(chosen)
+                      CollectionCommands(
+                        providers,
+                        server,
+                        ProjectionFiles(
+                          ConfigReader[Files.Count]
+                            .from(ready.layers.resolved.getValue("histmersion.http.stream-chunk-bytes"))
+                            .toOption
+                        )
+                      ).run(chosen)
                     )
+              else if QueueImports.selected(chosen.rest) then
+                QueueImports(
+                  transport,
+                  ready.reach,
+                  ProjectionFiles(
+                    ConfigReader[Files.Count]
+                      .from(ready.layers.resolved.getValue("histmersion.http.stream-chunk-bytes"))
+                      .toOption
+                  )
+                ).run(chosen)
               else if LintRepair.selected(chosen.rest) then
                 LintRepair(
                   transport,

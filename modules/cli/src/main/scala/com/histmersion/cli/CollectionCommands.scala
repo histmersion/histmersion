@@ -10,10 +10,10 @@ package cli {
   import api.kernel.time.Year
   import api.library.collections.{Collection, CollectionsOperations}
   import api.library.sources.Source
-  import cli.kernel.{Exit, Invocation, Shell}
+  import cli.kernel.{Exit, Fields, FileAccess, Invocation, Shell}
   import domain.kernel.problem.{Outcome, Problems}
   import domain.kernel.time.Year as KernelYear
-  import plugin.api.{Registry, SourceCollection, SourceFetcher}
+  import plugin.api.{Registry, SourceCollection, SourceFetcher, Text}
   import util.console.Console
   import util.plugins.guard.CollectionCall
 
@@ -22,7 +22,13 @@ package cli {
 
   import java.util.Locale
 
-  final class CollectionCommands(providers: CollectionProviders, server: CollectionServer):
+  import scala.annotation.tailrec
+
+  final class CollectionCommands(
+      providers: CollectionProviders,
+      server: CollectionServer,
+      files: FileAccess = FileAccess.unavailable
+  ):
     private def call(name: Collection.Name): Either[CollectionServer.Failure, CollectionCall] =
       providers
         .collection(Registry.Id.lift.rewrapped(name))
@@ -79,7 +85,7 @@ package cli {
           CollectionServer.Failure(Exit.Refused, "the local collection is read-only")
         )
         metadata <- server.metadata(asked.citekey)
-        file <- server.original(asked.citekey)
+        file <- asked.file.fold(server.original(asked.citekey))(path => CollectionCommands.local(files, path.spelled))
         id <-
           if replace then
             for
@@ -163,7 +169,7 @@ package cli {
               .original(item.id, asked.format.map(SourceFetcher.File.Extension.lift.rewrapped(_)))
               .left
               .map(CollectionCommands.failed)
-            job <- server.upload(received.citekey, file)
+            job <- server.upload(received.citekey, file, asked.acquireItem)
           yield job
           conversion match
             case Right(job) =>
@@ -294,7 +300,7 @@ package cli {
         val pushed = if !apply then Vector.empty
         else
           found.gaps.filter(_.counted == Collection.Flag(literal = true)).map { row =>
-            push(name, Collection.Push(row.citekey, None)) match
+            push(name, Collection.Push(row.citekey, None, None)) match
               case Right(result) => Collection.Sync.Push(row.citekey, Some(result.id), Vector.empty)
               case Left(failure) => Collection.Sync.Push(row.citekey, None, Vector(CollectionCommands.problem(failure)))
           }
@@ -389,7 +395,10 @@ package cli {
     )(
         work: I => Either[CollectionServer.Failure, O]
     )(using console: Console): Exit =
-      invocation.asked.input(CollectionsOperations.operation(declared)) match
+      Fields
+        .projected(invocation, FileAccess.unavailable)
+        .toOption
+        .flatMap(_.asked.input(CollectionsOperations.operation(declared))) match
         case None =>
           console.problem("the local collection arguments cannot be read")
           Exit.Usage
@@ -404,6 +413,35 @@ package cli {
               Exit.Done
 
   object CollectionCommands:
+    private def local(files: FileAccess, path: String): Either[CollectionServer.Failure, SourceFetcher.File] =
+      val extension = path.drop(path.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT) match
+        case "pdf" | "epub" | "djvu" | "mobi" | "azw3" => path.drop(path.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT)
+        case _                                         => "pdf"
+      files
+        .source(path) { source =>
+          @tailrec def drained(read: Vector[Byte]): Either[String, Vector[Byte]] =
+            source.next() match
+              case Left(reason)       => Left(reason)
+              case Right(Some(chunk)) => drained(read ++ chunk)
+              case Right(None)        => Right(read)
+          drained(Vector.empty)
+        }
+        .left
+        .map(reason => CollectionServer.Failure(Exit.Usage, reason))
+        .flatMap(read =>
+          Either.cond(
+            read.nonEmpty,
+            SourceFetcher.File(
+              SourceFetcher.File.Source("local"),
+              None,
+              SourceFetcher.File.Bytes.of(Text.bytes(read)),
+              SourceFetcher.File.Extension.of(extension),
+              None
+            ),
+            CollectionServer.Failure(Exit.Usage, s"the file is empty: $path")
+          )
+        )
+
     private def linkedId(id: Source.CalibreId): String =
       val text = id.spelled.trim
       text.toLongOption.fold(text)(_.toString)

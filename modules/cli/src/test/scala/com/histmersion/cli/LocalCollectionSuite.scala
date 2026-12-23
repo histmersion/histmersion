@@ -8,7 +8,7 @@ package cli {
   import api.library.collections.Collection
   import api.library.ingest.Ingest
   import api.library.sources.Source
-  import cli.kernel.{Exit, Shell}
+  import cli.kernel.{Exit, FileAccess, Shell, Transport}
   import domain.kernel.entity.IdSource
   import plugin.api.{Plugin, Registry, SourceCollection, SourceFetcher, Text}
   import util.console.Console
@@ -72,8 +72,12 @@ package cli {
         val _ = calls.updateAndGet(_ :+ "audit")
         assertEquals(snapshot.items.map(_.id), Vector(Collection.Id("1")))
         Right(Collection.Audit(Collection.Count(1L), Vector.empty))
-      def upload(citekey: Citekey, file: SourceFetcher.File): Either[CollectionServer.Failure, Ingest.Accepted] =
-        val _ = calls.updateAndGet(_ :+ "upload")
+      def upload(
+          citekey: Citekey,
+          file: SourceFetcher.File,
+          item: Option[Ingest.Item]
+      ): Either[CollectionServer.Failure, Ingest.Accepted] =
+        val _ = calls.updateAndGet(_ :+ item.fold("upload")(value => s"upload:${value.toString}"))
         assertEquals(citekey, key)
         assertEquals(Text.utf8(file.bytes.plain), "%PDF-1.5\nfixture")
         Right(
@@ -226,7 +230,7 @@ package cli {
         val called = AtomicReference(Vector.empty[Vector[String]])
         val corpus = Corpus()
         val commands = CollectionCommands(host(config(directory, writable = true, enabled = true), called), corpus)
-        assertEquals(commands.push(name, Collection.Push(key, None)).map(_.id), Right(Collection.Id("2")))
+        assertEquals(commands.push(name, Collection.Push(key, None, None)).map(_.id), Right(Collection.Id("2")))
         assertEquals(corpus.calls.get(), Vector("metadata", "original", "pushed:2"))
         assert(called.get().exists(_.contains("add")))
         val files = Files.existing(Location.Scratch, directory).fold(problems => fail(problems.toString), identity)
@@ -238,7 +242,7 @@ package cli {
         val called = AtomicReference(Vector.empty[Vector[String]])
         val corpus = Corpus()
         val commands = CollectionCommands(host(config(directory, writable = false, enabled = true), called), corpus)
-        assertEquals(commands.push(name, Collection.Push(key, None)).left.map(_.exit), Left(Exit.Refused))
+        assertEquals(commands.push(name, Collection.Push(key, None, None)).left.map(_.exit), Left(Exit.Refused))
         assert(
           !called
             .get()
@@ -320,7 +324,7 @@ package cli {
         val called = AtomicReference(Vector.empty[Vector[String]])
         val corpus = Corpus()
         val commands = CollectionCommands(host(config(directory, writable = false, enabled = true), called), corpus)
-        val asked = Collection.Import(Collection.Id("1"), Some(key), None, None)
+        val asked = Collection.Import(Collection.Id("1"), Some(key), None, None, None)
         val result = commands.imported(name, asked).fold(failure => fail(failure.sentence), identity)
         assert(result.job.isDefined)
         assertEquals(result.jobError, Vector.empty)
@@ -332,6 +336,69 @@ package cli {
         assertEquals(corpus.calls.get(), Vector("receive", "upload", "receive"))
       }
 
+    test("a local import names the acquisition item its upload fulfils"):
+      library { directory =>
+        val called = AtomicReference(Vector.empty[Vector[String]])
+        val corpus = Corpus()
+        val commands = CollectionCommands(host(config(directory, writable = false, enabled = true), called), corpus)
+        val asked = Collection.Import(Collection.Id("1"), Some(key), None, None, Some(Ingest.Item(12)))
+        assert(commands.imported(name, asked).isRight)
+        assertEquals(corpus.calls.get(), Vector("receive", "upload:12"))
+      }
+
+    test("push --file adds the local file's bytes instead of the stored original"):
+      library { directory =>
+        val called = AtomicReference(Vector.empty[Vector[String]])
+        val corpus = Corpus()
+        val local = new FileAccess:
+          override def source[A](path: String)(work: FileAccess.Source^ => Either[String, A]): Either[String, A] =
+            if path != "scans/atlas.pdf" then Left(s"cannot read: $path")
+            else
+              val chunks = AtomicReference(Vector(Vector[Byte](37, 80), Vector[Byte](68, 70)))
+              work(new FileAccess.Source:
+                def next(): Either[String, Option[Vector[Byte]]] =
+                  Right(chunks.getAndUpdate(_.drop(1)).headOption))
+          def prepare(directory: String): Either[String, Unit] = Left(directory)
+          def read(path: String): Either[String, FileAccess.Note] = Left(path)
+          def notes(directory: String, skip: Set[String]): Either[String, Vector[String]] = Left(directory)
+          def write(directory: String, relative: String, text: String): Either[String, Unit] = Left(directory)
+        val commands =
+          CollectionCommands(host(config(directory, writable = true, enabled = true), called), corpus, local)
+        val pushed = commands.push(name, Collection.Push(key, None, Some(Collection.Text("scans/atlas.pdf"))))
+        assertEquals(pushed.map(_.id), Right(Collection.Id("2")))
+        assertEquals(corpus.calls.get(), Vector("metadata", "pushed:2"))
+        val missing = commands.push(name, Collection.Push(key, None, Some(Collection.Text("absent.pdf"))))
+        assertEquals(missing.left.map(_.exit), Left(Exit.Usage))
+      }
+
+    test("the gaps reminder is one line and exit 1 while gaps remain, and silent when none do"):
+      val some = Collection.Export.Listed(Collection.Count(2L), Vector(exported))
+      assert(GapsReminder.line(some).exists(_.startsWith("2 source(s)")))
+      assertEquals(GapsReminder.line(Collection.Export.Listed(Collection.Count(0L), Vector.empty)), None)
+      assert(GapsReminder.selected(Vector("calibre", "gaps", "--quiet")))
+      assert(GapsReminder.selected(Vector("library", "calibre", "gaps", "--quiet")))
+      assert(GapsReminder.selected(Vector("library", "gaps", "calibre", "--quiet")))
+      assert(!GapsReminder.selected(Vector("calibre", "gaps")))
+      given Console = new Console:
+        def line(text: String): Unit =
+          val _ = text
+        def problem(text: String): Unit =
+          val _ = text
+      val answering = (body: String) =>
+        new Transport:
+          def send(request: Transport.Request): Either[Transport.Unreachable, Transport.Answer] =
+            Right(Transport.Answer(200, body))
+      val reach = Shell.Reach(server = Some("http://127.0.0.1:1"), key = None)
+      val quiet = Shell.Options.of(Vector("calibre", "gaps", "--quiet"))
+      assertEquals(
+        GapsReminder(answering("""{"count":0,"gaps":[]}"""), reach).run(quiet),
+        Exit.Done
+      )
+      assertEquals(
+        GapsReminder(answering("""{"count":3,"gaps":[]}"""), reach).run(quiet),
+        Exit.Usage
+      )
+
     test("a refused metadata import never reads or uploads its original"):
       library { directory =>
         val called = AtomicReference(Vector.empty[Vector[String]])
@@ -342,7 +409,7 @@ package cli {
         val commands =
           CollectionCommands(host(config(directory, writable = false, enabled = true), called, journal), corpus)
         assertEquals(
-          commands.imported(name, Collection.Import(Collection.Id("1"), None, None, None)).left.map(_.exit),
+          commands.imported(name, Collection.Import(Collection.Id("1"), None, None, None, None)).left.map(_.exit),
           Left(Exit.Conflict)
         )
         assert(!journal.all.exists(_.operation.spelled == "collection.original"))

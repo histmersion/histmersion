@@ -2,7 +2,9 @@ package com.histmersion
 package api.library.ingest
 
 import api.kernel.Markdown
+import api.kernel.time.Year
 import api.library.Citekey
+import api.library.sources.Source
 import kernel.Newtype
 import kernel.boundary.json.NewtypeJson.given
 import kernel.boundary.json.WireConfig.given
@@ -115,9 +117,26 @@ object Ingest:
       filename: Option[Name],
       quality: Option[Quality],
       force: Option[Force],
-      acquireItem: Option[Item]
+      acquireItem: Option[Item],
+      title: Option[Source.Title],
+      authors: Option[Vector[Source.Author]],
+      year: Option[Year],
+      doi: Option[Source.Doi],
+      provenance: Option[Source.Provenance]
   ) derives KindlingsJsonValueCodec,
         KindlingsSchema
+
+  final case class Described(
+      title: Option[Source.Title],
+      authors: Vector[Source.Author],
+      year: Option[Year],
+      doi: Option[Source.Doi],
+      provenance: Option[Source.Provenance]
+  )
+
+  object Described:
+    def of(local: Local): Described =
+      Described(local.title, local.authors.getOrElse(Vector.empty), local.year, local.doi, local.provenance)
 
   object Local:
     type Path = Path.T

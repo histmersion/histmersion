@@ -24,7 +24,16 @@ final class Handlers(controllers: Controllers, authorizer: Authorizer) extends O
           .flatMap(creator =>
             authorizer
               .lend(Grant.LibraryWrite, principal)(
-                controllers.upload(input._1, input._2, input._3, input._4, input._5, input._6, creator)
+                controllers.upload(
+                  input._1._1,
+                  input._1._2,
+                  input._1._3,
+                  input._1._4,
+                  input._1._5,
+                  input._1._6,
+                  input._2,
+                  creator
+                )
               )
               .flatten
           )

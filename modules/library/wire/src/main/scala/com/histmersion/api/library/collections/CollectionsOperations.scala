@@ -10,6 +10,7 @@ import api.kernel.operation.{
   Operation,
   Output,
   Permission,
+  Projection,
   Rationale,
   Rendered,
   Requires,
@@ -153,6 +154,44 @@ object CollectionsOperations extends Catalogue[CollectionsOperations], Rendered[
     case Audit          => Vector(Command.Word("library"), Command.Word("audit"))
     case UpdateAll      => Vector(Command.Word("library"), Command.Word("update-all"))
 
+  override def projection[I, O](declared: CollectionsOperations[I, O]): Option[Projection] = declared match
+    case Import =>
+      Some(
+        Projection(
+          switches = Vector(Command.Parameter.Name("convert")),
+          fields = Vector(
+            field(Command.Parameter.Name("id"), Projection.Encoding.Text),
+            field(Command.Parameter.Name("citekey"), Projection.Encoding.Text),
+            field(Command.Parameter.Name("format"), Projection.Encoding.Text),
+            Projection.Field(
+              Command.Parameter.Name("acquire-item"),
+              Vector(Command.Parameter.Name("acquireItem")),
+              Projection.Encoding.Json
+            )
+          ),
+          confirmation = None,
+          job = None
+        )
+      )
+    case Push =>
+      Some(
+        Projection(
+          switches = Vector(Command.Parameter.Name("replace")),
+          fields = Vector(
+            field(Command.Parameter.Name("citekey"), Projection.Encoding.Text),
+            field(Command.Parameter.Name("file"), Projection.Encoding.Text)
+          ),
+          confirmation = None,
+          job = None
+        )
+      )
+    case List | Info | Search | Link | Update | SetFields | Gaps | Sync | CalibreGaps | CalibreMeta | CalibrePushed |
+        CalibreReceive | CalibreAudit | ArchiveSearch | ArchiveInfo | ArchiveImport | Audit | UpdateAll =>
+      None
+
+  private def field(name: Command.Parameter.Name, encoding: Projection.Encoding): Projection.Field =
+    Projection.Field(name, Vector(name), encoding)
+
   def markdown[I, O](declared: CollectionsOperations[I, O], asked: I, answer: O): Markdown =
     CollectionMarkdown.of(declared, answer)
 
@@ -236,7 +275,9 @@ object CollectionsOperations extends Catalogue[CollectionsOperations], Rendered[
     case Import =>
       Operation(
         Operation.Id("collection_import"),
-        Operation.Summary("import collection metadata and optionally queue its original for OCR"),
+        Operation.Summary(
+          "import collection metadata and optionally queue its original for OCR, closing acquireItem when it is stored"
+        ),
         Surfaces.All,
         Exchange.post(
           Input.pair(named.followedBy("import"), Input.body(Operation.json[Collection.Import])),
@@ -256,7 +297,9 @@ object CollectionsOperations extends Catalogue[CollectionsOperations], Rendered[
     case Push =>
       Operation(
         Operation.Id("collection_push"),
-        Operation.Summary("push a source's stored original and metadata to Calibre"),
+        Operation.Summary(
+          "push a source's stored original and metadata to Calibre; the CLI's own collection pushes a local file instead"
+        ),
         Surfaces.All,
         Exchange.post(
           Input.pair(named.followedBy("push"), Input.body(Operation.json[Collection.Push])),
