@@ -3,6 +3,7 @@ package web.research
 
 import api.automation.goals.Goal
 import api.automation.worklists.{QueueImported, QueueItem, QueueOperations}
+import api.jobs.JobInfo
 import api.kernel.creator.Creation
 import api.kernel.operation.Permission
 import api.kernel.style.Class
@@ -16,6 +17,7 @@ import web.kernel.entitlement.{Allowed, Entitlements}
 import web.kernel.markup.{Classes, Confirmation}
 import web.kernel.request.{Fetcher, Loaded, Request}
 import web.kernel.route.HashState
+import web.shell.Route
 import web.windows.UiState
 
 import com.raquo.laminar.api.L.{input as inputTag, *}
@@ -23,6 +25,7 @@ import hearth.kindlings.optics.syntax.*
 
 import java.util.Locale
 
+import scala.scalajs.js.URIUtils.encodeURIComponent
 import scala.util.matching.Regex
 
 final class Lists(
@@ -246,8 +249,8 @@ final class Lists(
         Classes.of(Class.ResearchLinks),
         row.goals.map(goal => links.goalLink(Goal.Slug.lift.rewrapped(goal.slug), Research.written(goal.title)))
       ),
-      item.createdBy.map(job => a(href := s"/job/${Research.written(job)}", "Written by job ", Research.written(job))),
-      item.closedBy.map(job => a(href := s"/job/${Research.written(job)}", "Completed by job ", Research.written(job))),
+      item.createdBy.map(job => Lists.jobLink(links, job, "Written by job ")),
+      item.closedBy.map(job => Lists.jobLink(links, job, "Completed by job ")),
       item.creator.map(creator => p(Classes.of(Class.Muted), creator.line(item.createdAt.map(Research.written(_))))),
       item.doneAt.map(at => p(Classes.of(Class.Muted), "Done ", Research.written(at))),
       links.listLink(kind, Some(item.id), s"#${Research.written(item.id)}"),
@@ -403,6 +406,15 @@ object Lists:
     case Replace, Merge
 
   def merged(newer: Vector[Row], shown: Vector[Row]): Vector[Row] = (newer ++ shown).distinctBy(_.item.id)
+
+  def jobLink(links: Research, job: QueueItem.Job, caption: String): HtmlElement =
+    val text = Research.written(job)
+    summon[DomValue[JobInfo.Id]]
+      .read(text)
+      .toOption
+      .fold(a(href := s"/job/${encodeURIComponent(text)}", caption, text))(id =>
+        links.routeLink(Route.JobPage(id), caption + text)
+      )
 
   final case class Row(item: QueueItem, goals: Vector[QueueItem.GoalRef], check: Option[QueueItem.Check], group: Group)
       derives CanEqual
