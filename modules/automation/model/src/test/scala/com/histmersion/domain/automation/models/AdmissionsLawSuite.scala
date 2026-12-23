@@ -184,6 +184,20 @@ final class AdmissionsLawSuite extends FunSuite:
     assert(admissions.reserve(Vector(claim(daily, 1L)), late).isLeft)
     assert(admissions.reserve(Vector(claim(daily, 1L)), Spend.At.of(dayEnd.plusSeconds(1))).isRight)
 
+  test("a refused bound waits for enough headroom even when the cap still has some available"):
+    val admissions = Admissions.of(
+      caps(runLimit = 1000L, dailyLimit = 1000L, rollingLimit = 100L),
+      Vector(Admissions.Entry(rolling, now(-60), units(90L)))
+    )
+    val wanted = Vector(claim(rolling, 20L))
+    assert(admissions.reserve(wanted, now(0)).isLeft)
+    assertEquals(admissions.frees(rolling, now(0)), None)
+    assertEquals(admissions.frees(rolling, units(10L), now(0)), None)
+    assertEquals(admissions.frees(rolling, units(20L), now(0)), Some(now(17940)))
+    assertEquals(admissions.frees(rolling, units(101L), now(0)), None)
+    assert(admissions.reserve(wanted, now(17939)).isLeft)
+    assert(admissions.reserve(wanted, now(17940)).isRight)
+
   test("a release before dispatch gives back the whole bound"):
     holds(
       Prop.forAll(claims) { asked =>

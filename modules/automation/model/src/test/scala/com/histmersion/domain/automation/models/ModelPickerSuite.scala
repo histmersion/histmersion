@@ -296,6 +296,95 @@ final class ModelPickerSuite extends FunSuite:
         )
       case Chain.Choice.Picked(_, _) | Chain.Choice.Unusable(_) => fail(choice.toString)
 
+  test("a runtime plan limit persists its reset and preserves paid fallthrough consent during handoff"):
+    val pools = fresh
+    val pick = picker(spending(BigDecimal(10)), pools, Admissions.of(Vector.empty, Vector.empty))
+    val problem = NonEmptyVector.one(ModelClients.Problem.Limited(plan, Some(ModelClients.Seconds(3600L))))
+    val blocked = pick
+      .limited(plan, problem)
+      .fold(problems => fail(problems.toString), identity)
+      .getOrElse(fail("the plan limit must produce an exhausted standing"))
+    assertEquals(blocked.plan, Chain.PlanBlocked.Blocked)
+    assertEquals(blocked.freesAt, Some(Spend.At.later(now, 3600L)))
+    val refused = chosen(pick.pick(chain(plan, paidKey, local), Chain.Fallthrough.Refused, Map(plan -> blocked)))
+    assert(refused match
+      case Chain.Choice.Picked(model, _)                                 => model == local
+      case Chain.Choice.Exhausted(_, _, _, _) | Chain.Choice.Unusable(_) => false)
+    val allowed = chosen(pick.pick(chain(plan, paidKey), Chain.Fallthrough.Allowed, Map(plan -> blocked)))
+    assert(allowed match
+      case Chain.Choice.Picked(model, _)                                 => model == paidKey
+      case Chain.Choice.Exhausted(_, _, _, _) | Chain.Choice.Unusable(_) => false)
+    assert(chosen(pick.pick(chain(plan, paidKey), Chain.Fallthrough.Refused)) match
+      case Chain.Choice.Exhausted(_, frees, _, plan) =>
+        plan == Chain.PlanBlocked.Blocked && frees.map(_.at) == blocked.freesAt
+      case Chain.Choice.Picked(_, _) | Chain.Choice.Unusable(_) => false)
+
+  test("a refused model allowance can hand off with positive headroom without replacing shared budgets"):
+    val allowances = Allowance.Spec
+      .allowances(Allowance.Spec("local:qwen = 1k tokens/1h"))
+      .fold(problems => fail(problems.toString), identity)
+    val configured = spending(BigDecimal(10)).modify(_.allowances).setTo(allowances)
+    val allowance = allowances.headOption.getOrElse(fail("allowance"))
+    val limit = allowance.limits.headOption.getOrElse(fail("limit"))
+    val cap = Spending.limitKey(allowance.target, limit)
+    val admissions = Admissions.of(
+      configured.caps,
+      Vector(
+        Admissions.Entry(cap, Spend.At.later(now, -60L), Admissions.Units.counted(BigInt(500)))
+      )
+    )
+    val pick = picker(configured, fresh, admissions)
+    val chain = this.chain(local, paidKey)
+    assertEquals(chosen(pick.pick(chain, Chain.Fallthrough.Refused)), Chain.Choice.Picked(local, Vector.empty))
+    val problem = NonEmptyVector.one(
+      Admissions.Problem.Refused(
+        cap,
+        Measure.Tokens,
+        bound = Admissions.Units.counted(BigInt(600)),
+        available = Admissions.Units.counted(BigInt(500))
+      )
+    )
+    val blocked = pick
+      .limited(local, problem)
+      .fold(problems => fail(problems.toString), identity)
+      .getOrElse(fail("the model allowance must be exhausted for this call"))
+    assertEquals(blocked.plan, Chain.PlanBlocked.Clear)
+    assertEquals(blocked.freesAt, Some(Spend.At.later(now, 3540L)))
+    assert(chosen(pick.pick(chain, Chain.Fallthrough.Refused, Map(local -> blocked))) match
+      case Chain.Choice.Picked(model, _)                                 => model == paidKey
+      case Chain.Choice.Exhausted(_, _, _, _) | Chain.Choice.Unusable(_) => false)
+    assertEquals(chosen(pick.pick(chain, Chain.Fallthrough.Refused)), Chain.Choice.Picked(local, Vector.empty))
+    Vector(Spending.daily, Spending.monthly, Spending.runTokens(Budgets.RunId("fixture"))).foreach { key =>
+      val shared = NonEmptyVector.one(
+        Admissions.Problem.Refused(
+          key,
+          Measure.Tokens,
+          bound = Admissions.Units.counted(BigInt(600)),
+          available = Admissions.Units.counted(BigInt(500))
+        )
+      )
+      assertEquals(pick.limited(local, shared), Right(None))
+    }
+
+  test("provider failures, mixed failures and another model's limit never request a handoff"):
+    val pools = fresh
+    val pick = picker(spending(BigDecimal(10)), pools, Admissions.of(Vector.empty, Vector.empty))
+    val failed = ModelClients.Problem.Failed(
+      plan,
+      ModelClients.Failure.Unreachable(
+        ModelClients.Url("http://provider.test"),
+        ModelClients.Reason("down")
+      )
+    )
+    val limited = ModelClients.Problem.Limited(plan, Some(ModelClients.Seconds(3600L)))
+    Vector(
+      NonEmptyVector.one(failed),
+      NonEmptyVector.of(failed, limited),
+      NonEmptyVector.one(ModelClients.Problem.Limited(paidKey, Some(ModelClients.Seconds(3600L))))
+    ).foreach(problems => assertEquals(pick.limited(plan, problems), Right(None)))
+    assertEquals(pick.limited(paidKey, NonEmptyVector.one(ModelClients.Problem.Limited(paidKey, None))), Right(None))
+    assertEquals(pools.state(PlanPool.ClaudePlan), fresh.state(PlanPool.ClaudePlan))
+
   test("law: a paid model after a blocked plan is picked only with the role's fallthrough"):
     val result = Test.check(
       Test.Parameters.default.withMinSuccessfulTests(300),

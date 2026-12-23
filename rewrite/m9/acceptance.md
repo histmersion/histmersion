@@ -3803,3 +3803,23 @@ Architecture passes 26 cases in 13 suites. The strict documentation build, full 
 pass; all seven Scala files pass ImportConventions. A fresh server compile passes after the known Scala
 incremental EndpointSecurityInputsOps CyclicReference; no source workaround was used.
 No original transcript credit, enforcement change or native build is claimed.
+
+### 16.36 Classify runtime limits and forecast enough allowance for a call
+
+ModelPicker accepts only exhausted standings from earlier attempts when picking another model. A matching
+personal-plan limit records the pool refusal and retains its reset, held-pool and plan-blocked facts; paid
+fallthrough still follows the role's consent. A refused allowance of the selected model can also produce
+an exhausted standing. Provider failures, mixed failures, another model's limit, metered-provider limits
+and shared daily/monthly/run budget refusals do not request handoff.
+
+Admissions forecasts the first window release sufficient for the refused reservation bound, including
+when positive headroom remains. Its existing API still forecasts one unit of available capacity. The
+forecast uses one traversal after ordering the live history and includes outstanding reservations.
+
+This step groups ModelPicker, Admissions, ModelPickerSuite and AdmissionsLawSuite. Model compilation and
+the 12 picker, 13 admission and seven plan-refresh cases pass uncached. New tests cover persistent plan
+cooldown, consent, positive-headroom refusal, impossible bounds, refusal before and admission at the due
+boundary, and failures that must not hand off. All 218 model cases in 32 suites and all 26 architecture
+cases in 13 suites pass uncached, with none skipped. Format
+and its failure canary pass; all four Scala files pass ImportConventions. Production RunModels wiring and
+full original replay credit remain outstanding; no enforcement, stored shape or native-build change is made.
