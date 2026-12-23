@@ -14,7 +14,8 @@ const config = {
   narrowMaxWidthPx: 600, narrowMaxHeightPx: 500, tabletMaxWidthPx: 900,
   events: { localFadeSeconds: 1, regionalFadeSeconds: 2, mapLimit: 100, outlineToleranceDeg: 0.1 },
   mapTiles: { maxZoom: 14, playbackBucketSeconds: 1 }, countersPollSeconds: 30, jobPollMs: 1000,
-  keyRequired: false, tilesTone: "light", docsUrl: "https://example.org/docs",
+  keyRequired: false, tilesTone: "light", tilesMuted: "/blank/{z}/{x}/{y}", docsUrl: "https://example.org/docs",
+  doiResolver: "https://doi.org/",
   mapStart: { mode: "fixed", lat: 40, lon: 20, zoom: 5, label: "Fixture" }, setupDue: false, buildId: "s4-fixture",
 };
 
