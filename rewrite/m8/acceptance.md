@@ -28,10 +28,10 @@ the named proof on the landed head; local evidence retains revision/limitations.
 | **S6** planner/proofs | implemented and locally verified; §37, media's native rounds in §39 and [cache-off report](s6-verification.md); CI not run | all 24,602 planner lines and all nine domain rounds pass locally |
 | **S7** sessions/resolutions/history | implemented and rebased; local gates pass in §59; CI not run | session/plan/template/readback/list/show/ledger REST/MCP/CLI, stale/ambiguous/refused cases, deterministic queries and two-twin contracts |
 | **S8** import/dry run | catalogue dispatch, production assembly and public operations implemented; 36 mixed-archive carried sections proved in §59; CI not run | 159 S8 sections remain unproved, including separate empty/incremental scenarios and complete file/global-row acceptance; coordinator twins retain rollback and refusal contracts |
-| **S9** apply/jobs/lifecycle | not started | all apply/ledger/home rows and follow-ups, backup-first/hash check/replan zero, concurrency/restart tests, valid lifecycle proof, write equivalence |
+| **S9** apply/jobs/lifecycle | library, research, media and catalogue apply rounds delivered (§60–§62); the catalogue merge's anchor and tombstone effects applied, their exchange operations proved on both twins (§73); CI not run | all apply/ledger/home rows and follow-ups, backup-first/hash check/replan zero, concurrency/restart tests, valid lifecycle proof, write equivalence |
 | **S10** mirror/seed | generic mirror placement/traversal, library/research render ports, `GET /api/mirror` + note, CLI `export <dir>` with alias pruning; `POST /api/seed` (corpus confinement, mtime skip, force, figures with their URLs and bytes, both twins) and CLI `seed <dir>` (host-side over the note imports, else the server); mirror→corpus→seed round trip on the crafted fixture gives byte-identical source notes (SHA-256 equal) and, after `edges resolve`, the same edges in both directions for every source and the same coverage for every article: a source note carries the outgoing edges no other field gives back in a `relations:` block, read back on import (migration §6, accepted, owner decision 2026-12-17; master's own seed dropped the `zqbeta2001_cove refutes zqalpha1990_tell` edge and the tell's three row-only edges); the two frozen exports of `zqalpha1990_tell` (REST and MCP) and `data/notes.txt:1` (`zzalpha2001_storm`) differ by that block only, intended and compared with it inserted; the other five steps of `data/notes.txt` replayed byte-identical (articles stored as master's fixture stored them, summary null); the three queue files are the registered `meta` mirror export (`meta/{ACQUIRE,TASKS,LOG}.md`) over automation's queue file render/parse, byte-identical to master's on master's ACQUIRE/LOG fixtures (TASKS with master's one added blank line), `GET /api/queue/{list}/export` and `POST /api/queue/{list}/import` (replace/merge) on both twins, CLI `export --meta-dir`/`--no-meta`, and `seed` with no folder as on master; no frozen answer covers the queue files; local checks only; `GOALS.md` (`/api/export/goals`), CLI `queue export/import <dir>` and `export --sources-dir`/`--articles-dir` not built | byte-identical notes and full tree/figure/meta output; real supported seed/import round trips, confinement/mtime/force/alias pruning and file equivalence |
-| **S11** lint/fixes | global service, public REST/MCP/CLI operations and all 34 rules with all 8 fixes served (§63, §64); library and research lint answers replayed through the public endpoints, eight `library/lint.txt` sections credited; Markdown checks, the CLI's bounded loop and `data/lint.txt` `every rule` open; CI not run | all 34 reports and eight safe-fix registrations through public runner, counters/final rows, WhenNamed/stale/idempotence/bounded-loop cases and combined dispatch |
-| **S12** diagnostics/counts/storage | existing credit/storage/file-report foundation only | actual owner counts/physical sizes, complete storage report/data-tree, cache expiry/restore invalidation, budgets and two-twin cases |
+| **S11** lint/fixes | global service, public REST/MCP/CLI operations and all 34 rules with all 8 fixes served (§63, §64); library and research lint answers replayed through the public endpoints, eight `library/lint.txt` sections credited; the Markdown checks (`POST /api/lint/markdown`, the tool's `text`/`field`) and the CLI's bounded loop with `--fix/--article/--source/--file` delivered (gaps-a, §73); `data/lint.txt` `every rule` credited by S13 (§65); CI not run | all 34 reports and eight safe-fix registrations through public runner, counters/final rows, WhenNamed/stale/idempotence/bounded-loop cases and combined dispatch |
+| **S12** diagnostics/counts/storage | owner counts, physical sizes and the storage report served (S13 §65–§70); the report cached with expiry, refreshed by the background tick and dropped on restore, proved over the controllers (§73); interactive budgets open | actual owner counts/physical sizes, complete storage report/data-tree, cache expiry/restore invalidation, budgets and two-twin cases |
 | **S13** complete equivalence | started (§65–§70; 160/161 `job-kinds.txt` since §69; §70: both backup directions, the rollback step and the master → next bundle at restored live density, next → master bundle refused on its schema stamp): served-composition HTTP harness over the replayed work collection; registry/alias rows, `data/bundle.txt`, `data/lint.txt`, `alias-tables.txt` and 87/92 `data/import.txt`, 2/3 `data/backup.txt`, 151/161 `job-kinds.txt` credited, the rest explained or proposed §6 rows; `data/storage.txt` equal but for one proposed §6 row; `data-tree.txt`, the `@main` harness, MCP/CLI drives, backup/bundle cross-reading, read/write/file equivalence at restored density and performance not run | all oracle steps, read/write/file comparisons, both backup/bundle cross-read directions, cache-off proofs, live-density budgets, native/architecture/required CI |
 
 No dedicated M8 roadmap acceptance is established by this planning commit. Dependencies remain named in plan §2
@@ -4527,3 +4527,45 @@ Tests run: catalogue-infra, util-data-infra, util-data-model, library-infra, lib
 research-infra whole (1,498 tests), then library-model again, 15 server suites (the bundle, merge-plan, replay, oracle,
 contribution and store suites, `MigrationStampSuite`) and architecture (285 tests); all green. Format check clean;
 `ImportConventions --check` over the 24 changed Scala files: none to change.
+
+## 73. M8 gaps — catalogue merge effects, unsaved-text lint and storage figures (2026-12-23)
+
+Branch `m8-gaps`, rebuilt on the gaps-a/gaps-b stack, closes `milestone-status.md` gap 6; gaps 7 and 8 were closed by
+gaps-a (unsaved-text lint and the CLI repair loop, 9969ea4b6e; the storage figures' refresh and invalidation,
+8a22e38b98). No enforcement source, allow-list, edge or suppression changes.
+
+### S9: the catalogue merge's effects
+
+The catalogue planner decided which local attestations a merged source re-anchors or drops (`effects.anchors`) and
+which incoming attestation it drops because its passage is gone (`effects.tombstones`), but no writer applied them.
+`CatalogueImports` now re-anchors the kept attestations (stamped as changed, so the next export carries them) and
+removes the dropped ones with their tombstone; `IdentityImports` buries the plan's effect tombstones with the import's
+clock. `AttestationExchange` gains `anchored` and `removed` on both twins (`AttestationExchangeSuite`, 6 cases, memory
+and PostgreSQL).
+
+`CatalogueReplaySuite` was retired on `next` (13d551538b), so the three S9 steps the original branch matched
+(`# applied`, `## attestations 6 rows`, `## tombstones 5 rows`) stay `notYet` in the ledger, and `DataOracleSuite`
+keeps next's counts. No lasting test drives the writer's re-anchor and burial through a whole catalogue apply yet:
+`AttestationExchangeSuite` proves the two operations on both twins and `CataloguePlanningContractSuite` the plan's
+effects, but the step from one to the other (`CatalogueImports`, `IdentityImports`) is unproved since the replay's
+retirement. Place and event deletions travel on PostgreSQL (the schema's tombstone triggers); the in-memory catalogue
+twins do not bury a local deletion (twin gap, not a capability gap).
+
+### S11 and S12
+
+Closed by gaps-a. Of m8-gaps' own proofs, only the storage cache's cold read added coverage gaps-a lacked; it is
+ported onto gaps-a's `StorageControllersSuite` (a cold read measures once, and reads and refreshes within the lifetime
+answer from the cache). Its unsaved-text lint and CLI loop duplicated gaps-a's and are not carried.
+
+### Validation
+
+Pinned GraalVM CE 25.6.5.1, `sbt --server -batch`, test cluster 55473 (`histmersion_test`, a scratch database per
+suite).
+
+| Forced task | Result |
+| --- | --- |
+| `AttestationExchangeSuite`, `StorageControllersSuite`, server `DataOracleSuite`, `CatalogueContributionSuite`, `CataloguePlanningContractSuite`, `DataMergeLawSuite`, `MediaMergeApplySuite`, `BundleImportRowsSuite` | 8 suites, 43 tests, 0 failed |
+| `architecture/testOnly *` | 13 passed |
+| `scripts/enforcement/format-check.sh` | canary fails as required; every tracked source formatted |
+| `ImportConventions.scala --check` on the changed Scala files | 0 changes required |
+| `gitleaks git --log-opts=origin/next..HEAD` | no leaks |

@@ -125,16 +125,16 @@ functional difference or an ordering one.
 | S6 planner and proofs | verified locally | CI/native | The cache-off proof in CI (`s6-verification.md`) |
 | S7 sessions and resolutions | implemented | met | — (§59) |
 | S8 import and dry run | 159 sections unproved | no longer required | Master's whole and since bundles import into next at live density (§69, §70) |
-| S9 apply and jobs | research, media and catalogue rounds delivered | **capability gap** | A catalogue merge writes no identity tombstones for places and events, and plans no `RecordTombstone` rows. A deletion on the other side therefore does not propagate (§62). Also: the in-memory twin of the event exchange does not follow a rename (a test gap), and the catalogue apply failed once on "a shared transaction belongs to its opening thread" (cause unknown; §62) |
+| S9 apply and jobs | research, media and catalogue rounds delivered | met | A catalogue merge now applies its anchor and tombstone effects; a place or event deleted on the other side is deleted here and its tombstone kept, and the first import records the bundle's tombstones as `RecordTombstone` (§73). Test gaps only: no lasting test drives the re-anchor and burial through a whole catalogue apply since the catalogue replay was retired; the in-memory catalogue twins do not bury a local deletion (PostgreSQL's triggers do) and the in-memory event exchange does not follow a rename. The shared-transaction failure is explained and fixed (§62) |
 | S10 mirror and seed | delivered | met | The mirror round trip at density moves to M12 S1 (§4) |
-| S11 lint and fixes | 34 rules and 8 fixes served | **capability gap** | Two missing parts. First, the check of unsaved text: `POST /api/lint/markdown` and the `lint` tool's `text`/`field` subject (`Lint.Asked`). Second, the CLI's bounded repair loop with `--fix/--article/--source/--file` (§63, §64) |
-| S12 diagnostics and storage | foundation and counts | capability gap (small) | Storage figures are not cached, refreshed in the background, or invalidated on restore. The interactive budgets also remain (§1) |
+| S11 lint and fixes | 34 rules and 8 fixes served | met | The check of unsaved text (`POST /api/lint/markdown`, the `lint` tool's `text`/`field`) and the CLI's bounded repair loop with `--fix/--article/--source/--file` are delivered (gaps-a) |
+| S12 diagnostics and storage | foundation and counts | budget re-run | The storage figures are cached, refreshed by the background tick and dropped on restore (gaps-a, §73). The interactive budgets remain (§1) |
 | S13 complete equivalence | partial | no longer required + budget re-run | Equivalence is replaced by the functional bar. These findings stay open: `/api/aggregate` and `/api/sources?q=` are over 100 ms in both apps; `/api/queue/log` takes 487 ms (next only, M9/M10); master's planner notes for optional references left out are not produced (§70) |
 | #514 bundle upgrade chains | open owner question | no longer required | Master's bundles and backups are imported once, and next writes its own formats |
 | D5 live spans | `--correct-spans` delivered (§71) | **data/continuation gap** (cut-over step) | The 50 live rows must be corrected before next starts on V117. Without that, article text search, `/api/periods`, `/api/lint` and the since export answer 409. The step belongs to the installer and rehearsal order (M11 §2.6, M12 S2) |
 
-**M8: met except** three things: catalogue merge tombstones (S9), the unsaved-text lint and the CLI repair loop (S11),
-and the storage cache (S12). The span correction also has to be part of the cut-over procedure.
+**M8: met** (2026-12-23, §73) but for the budget re-runs and the CI/native proofs. The span correction also has to be
+part of the cut-over procedure.
 
 ## M9: automation (`m9/acceptance.md`)
 
@@ -212,11 +212,13 @@ excluded.
 3. **M4 W4b**: the `/source` page's formatting notice.
 4. **M4 W6a**: a test that a never-ending upload body is refused early.
 5. **M5 R3**: article coverage's event leads are always empty.
-6. **M8 S9**: a catalogue merge carries no place or event tombstones, so a deletion on the other side does not
-   propagate.
-7. **M8 S11**: the lint of unsaved text (`POST /api/lint/markdown`, the tool's `text`/`field`), and the CLI's bounded
-   repair loop with `--fix/--article/--source/--file`.
-8. **M8 S12**: the storage figures' cache, background refresh and invalidation on restore.
+6. ~~**M8 S9**: a catalogue merge carries no place or event tombstones, so a deletion on the other side does not
+   propagate.~~ Closed 2026-12-23 (M8 §73): the merge applies its anchor and tombstone effects; place and event
+   deletions travel and are recorded.
+7. ~~**M8 S11**: the lint of unsaved text (`POST /api/lint/markdown`, the tool's `text`/`field`), and the CLI's bounded
+   repair loop with `--fix/--article/--source/--file`.~~ Closed 2026-12-23 by gaps-a (9969ea4b6e).
+8. ~~**M8 S12**: the storage figures' cache, background refresh and invalidation on restore.~~ Closed 2026-12-23
+   by gaps-a (8a22e38b98): present since 2026-12-18, now proved by a suite.
 9. **M8 D5 (continuation)**: the 50 live rows with out-of-range spans must be corrected (`--correct-spans`) before
    next starts on V117. This is a cut-over step in M11 §2.6 and M12 S2.
 10. **M9 S1**: places, attestations, events, refine, queue, acquisition and collections writes cannot name their
