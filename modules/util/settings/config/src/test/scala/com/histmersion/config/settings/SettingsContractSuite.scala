@@ -125,6 +125,7 @@ final class SettingsContractSuite extends FunSuite:
     "histmersion.http.connect-timeout-seconds",
     "histmersion.http.read-timeout-seconds",
     "histmersion.plugin-host.call-seconds",
+    "histmersion.plugin-host.secret-variables",
     "histmersion.plugin-host.tools.calibredb.time",
     "histmersion.plugin-host.tools.calibredb.output",
     "histmersion.plugin-host.tools.calibredb.grace",
