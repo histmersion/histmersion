@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# bin/histmersion-relink — link the server again with the user's plugins (docs/research-plugins.md §7.4).
+# bin/histmersion-relink — link the server again with the user's plugins (docs/user-guide/plugins/installing.md).
 #
 #   histmersion-relink [--no-restart] [--unsigned] [--ignore-memory]   relink, swap, restart, check health
 #   histmersion-relink --check                                         the pre-flight alone (seconds)

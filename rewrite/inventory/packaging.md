@@ -58,5 +58,5 @@ Sources: `scripts/bundle/`, `scripts/ci/`, `scripts/dev/`, `justfile`, `.github/
       index generated, mcp-tools, configuration, formatting-lint, skills, troubleshooting), `contributing/`
       (architecture, docs, native-image), `ai-assistant.md`, `legal.md`, `responsible-use.md`, `llms.txt`
 - [ ] screenshots (`just docs-screenshots`), `just docs-build` checks every link
-- [ ] `docs/writing-guide.md` (the prose rules the article workflows enforce) and `docs/visualization-guide.md`
+- [ ] `docs/writing-guide.md` (the prose rules the article workflows enforce) and `docs/user-guide/contributing/visualization.md`
 - [ ] ADRs (`docs/adr/`, 42 records): the decisions the rewrite inherits are listed in `../design/README.md`

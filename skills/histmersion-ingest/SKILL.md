@@ -22,7 +22,7 @@ grepped.
 
 > The CLI folds identifier-ingest and file-ingest into one `histmersion ingest`; **MCP splits them into
 > two tools** — `ingest_doi` for an identifier, `ingest` for a file. The code stream is aligning
-> them (`docs/plan.md` §6).
+> them.
 
 `ingest_doi` runs metadata → legal OA PDF (Unpaywall → CORE → OpenAlex OA → Europe PMC/PMC → arXiv → a
 repository's landing page resolved one step — Zenodo, or an institutional repository's `citation_pdf_url` —
@@ -196,7 +196,7 @@ Stored kinds: **`references`, `challenges`, `refutes`, `updates`, `superseded_by
 `followups` *proposes* a different vocabulary (`confirms|challenges|refutes|supersedes|cites`).
 Translate before recording: `cites`/`confirms` → `references`, `supersedes` → `superseded_by` on
 the older source. `refs --apply` and `followups --apply` write edges for you — check what they wrote
-with `neighbors`. (The two vocabularies are handed to the code stream, `docs/plan.md` §6.)
+with `neighbors`.
 
 Edges connect **stored sources** only. A topic slug linked from a source's notes
 (`[[bronze_age_collapse]]`) is a topic, recorded in `topics`, not an edge. An edge to a work that is

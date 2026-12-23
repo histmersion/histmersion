@@ -176,7 +176,7 @@ The rules every provider follows:
 - **museum objects are tied to a place by their recorded find-spot and dates**, never by
   coordinates, and the reason is stored on the link.
 
-Details of each provider, and those not included and why: {{ repo_file("docs/media-providers.md") }}.
+Details of each provider, and those not included and why: [Media providers](../reference/media-providers.md).
 How to reuse a picture: [Pictures](../exploring/media.md#reusing-a-picture).
 
 ## The base map's data

@@ -56,7 +56,7 @@ Composition and clients:
 
 ## 3. The areas and what each may see
 
-The order of the current design (`docs/research-domain-model.md` §3.3) is kept; it is a DAG, so a cycle cannot be
+The order of the current design (ADR 0077) is kept; it is a DAG, so a cycle cannot be
 expressed.
 
 | area | may see (model parts) | owns tables (`../inventory/database.md`) |

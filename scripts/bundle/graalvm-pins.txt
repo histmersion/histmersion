@@ -1,4 +1,4 @@
-# GraalVM CE releases `histmersion-toolchain install` may download (docs/research-plugins.md §8.1–§8.2).
+# GraalVM CE releases `histmersion-toolchain install` may download (docs/adr/0083-graalvm-innovation-line.md).
 # One line per platform: <version> <platform> <sha256> <url>. THIS FILE IS THE PIN: the version is the
 # JDK version the release declares (JAVA_VERSION in its `release` file), which scripts/bundle/server.sh
 # builds with, writes into the kit (kit/graalvm-version) and the relink scripts look for. The sha256 is
@@ -9,7 +9,7 @@
 #
 # GraalVM CE 25.6 ("25 Innovation 6", release tag graal-25.6.5.1, JDK 25.0.5.1; since 2026-12-12):
 # an INNOVATION release, which gets no fixes once the next one is
-# out — move to each new one as it lands (docs/research-build-speed.md §5). It ships no macOS x64 build,
+# out — move to each new one as it lands (docs/adr/0083-graalvm-innovation-line.md). It ships no macOS x64 build,
 # so there is no macos-x64 line: an Intel Mac cannot provision it (histmersion-toolchain install says so;
 # JVM mode needs only a JDK 25).
 #

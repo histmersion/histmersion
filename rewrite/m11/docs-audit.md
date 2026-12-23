@@ -70,10 +70,11 @@ row is proposed by this documentation change.
 
 ## Writing and visualization guides
 
-Both `docs/writing-guide.md` and `docs/visualization-guide.md` are retained byte-for-byte. The
-former supplies evidence extraction, coverage/reasons, drafting and review standards. The latter
-supplies cited attestations, catalogue-only leads, date uncertainty, map/timeline encoding,
-accessibility and honest absence. They are linked on GitHub from Contributing and `llms.txt`.
+`docs/writing-guide.md` is retained byte-for-byte; the visualization guide moved into the site as
+`docs/user-guide/contributing/visualization.md` (#51), its text unchanged but for its title and one link
+to a removed document. The former supplies evidence extraction, coverage/reasons, drafting and review standards. The
+latter supplies cited attestations, catalogue-only leads, date uncertainty, map/timeline encoding,
+accessibility and honest absence. Contributing and `llms.txt` link both.
 They are specifications, not generated reference tables. M9 owns consuming the writing rules
 in its final roles/workflows; M10 owns rendering/capturing the visualization rules. Their old
 command examples must be reconciled with S8 before release, without duplicating generated tables.

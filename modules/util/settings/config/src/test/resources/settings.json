@@ -798,7 +798,7 @@
     },
     {
       "id" : "merge",
-      "doc" : "`merge plan`'s source matcher (docs/research-merge-import.md §5.2): a score adds a weight per field comparison (title, authors, year, venue, OCR body, a shared old citekey); a strong key (the same DOI, original file or ISBN) decides without one.",
+      "doc" : "`merge plan`'s source matcher: a score adds a weight per field comparison (title, authors, year, venue, OCR body, a shared old citekey); a strong key (the same DOI, original file or ISBN) decides without one.",
       "fields" : [
         {
           "key" : "histmersion.merge.auto-merge",
@@ -5334,7 +5334,7 @@
           "key" : "histmersion.acquire.chain",
           "section" : "acquire",
           "kind" : "text",
-          "doc" : "The acquisition CHAIN (docs/research-plugins.md §5): the source fetchers the plugins registered, asked in this order until one has a copy. Comma-separated fetcher ids; a fetcher not listed runs after these, in plugin order, and an id no enabled plugin registered is skipped. The built-in plugins register: archive-org (archive-org), the open-access indexes — oa-unpaywall (unpaywall), oa-core (core), oa-openalex (openalex), oa-landing (landing) — pmc (pmc, pmc-text) and arxiv (arxiv); switch one off with histmersion.plugins.<id>.enabled = false.",
+          "doc" : "The acquisition CHAIN: the source fetchers the plugins registered, asked in this order until one has a copy. Comma-separated fetcher ids; a fetcher not listed runs after these, in plugin order, and an id no enabled plugin registered is skipped. The built-in plugins register: archive-org (archive-org), the open-access indexes — oa-unpaywall (unpaywall), oa-core (core), oa-openalex (openalex), oa-landing (landing) — pmc (pmc, pmc-text) and arxiv (arxiv); switch one off with histmersion.plugins.<id>.enabled = false.",
           "default" : "\"archive-org,unpaywall,core,openalex,pmc,arxiv,landing,pmc-text\"",
           "value" : null,
           "effective" : "\"archive-org,unpaywall,core,openalex,pmc,arxiv,landing,pmc-text\"",
@@ -6658,7 +6658,7 @@
     },
     {
       "id" : "agents",
-      "doc" : "embedded research agents (docs/research-embedded-agents.md) OFF by default: the external Claude Code workflow is untouched until this is switched on. API keys are read from the environment ONLY and never stored, logged or returned. Model ids and prices are deliberately not filled in: a role is `provider:model` (provider = anthropic | openai | local) and a model with no price is REFUSED (sttp-ai would count it as free).",
+      "doc" : "embedded research agents OFF by default: the external Claude Code workflow is untouched until this is switched on. API keys are read from the environment ONLY and never stored, logged or returned. Model ids and prices are deliberately not filled in: a role is `provider:model` (provider = anthropic | openai | local) and a model with no price is REFUSED (sttp-ai would count it as free).",
       "fields" : [
         {
           "key" : "histmersion.agents.enabled",
@@ -8844,7 +8844,7 @@
           "key" : "histmersion.agents.scheduler.strategy",
           "section" : "agents",
           "kind" : "text",
-          "doc" : "THE CENTRAL SCHEDULER (docs/research-goal-advancement.md \"As built\"): one decision per managers' tick about which pending manager item starts a run, across every job type. Only a run that runs or is queued to run occupies a place (agents.max-concurrent-runs, a plan pool's calls); one waiting for a person's approval never does. `histmersion agent scheduler` shows the queue and why each item waits. type-balanced: the starts are spread over the job types by type-weights; inside a type the highest-priority goals first (then the oldest), so every goal advances. goal-first: the highest-priority goals, oldest first, take what they can use; newer goals of the same priority wait until the older ones have nothing to run. `histmersion agent scheduler strategy <name>` switches it live (kept in the database; `default` goes back to this value).",
+          "doc" : "THE CENTRAL SCHEDULER: one decision per managers' tick about which pending manager item starts a run, across every job type. Only a run that runs or is queued to run occupies a place (agents.max-concurrent-runs, a plan pool's calls); one waiting for a person's approval never does. `histmersion agent scheduler` shows the queue and why each item waits. type-balanced: the starts are spread over the job types by type-weights; inside a type the highest-priority goals first (then the oldest), so every goal advances. goal-first: the highest-priority goals, oldest first, take what they can use; newer goals of the same priority wait until the older ones have nothing to run. `histmersion agent scheduler strategy <name>` switches it live (kept in the database; `default` goes back to this value).",
           "default" : "\"type-balanced\"",
           "value" : null,
           "effective" : "\"type-balanced\"",
@@ -9951,7 +9951,7 @@
     },
     {
       "id" : "config",
-      "doc" : "reloading this config in place (docs/research-plugins.md §3.5)",
+      "doc" : "reloading this config in place",
       "fields" : [
         {
           "key" : "histmersion.config.watch",
@@ -10002,7 +10002,7 @@
     },
     {
       "id" : "basemap",
-      "doc" : "The terrain base map (docs/research-terrain-basemap.md; `histmersion basemap fetch|status|rm`): MODERN terrain only — relief, coast, water, rivers, natural land cover; no roads, places, borders or buildings. Downloaded once, as two regional PMTiles extracts, into `dir`; the server serves them to the web page. Nothing is downloaded until someone runs `histmersion basemap fetch`.",
+      "doc" : "The terrain base map (`histmersion basemap fetch|status|rm`): MODERN terrain only — relief, coast, water, rivers, natural land cover; no roads, places, borders or buildings. Downloaded once, as two regional PMTiles extracts, into `dir`; the server serves them to the web page. Nothing is downloaded until someone runs `histmersion basemap fetch`.",
       "fields" : [
         {
           "key" : "histmersion.basemap.dir",

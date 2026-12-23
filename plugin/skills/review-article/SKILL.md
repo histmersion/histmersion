@@ -105,7 +105,7 @@ article with `histmersion article patch <slug> --body-file … --if-updated-at �
 the sources it leaves out with `--reason <citekey>=<why>`, fixes `db_issues` with
 `histmersion patch <citekey> …`, and returns its JSON.
 
-Then **verify, do not re-review** (docs/research-review-convergence.md: a second full panel finds a
+Then **verify, do not re-review** (ADR 0080: a second full panel finds a
 fresh set of MAJORs every time, half of them in text the fixer wrote). Step 1 again, then spawn only
 the reviewers that own a finding the fixer lists as applied, each with: the merged findings of its
 own that the fixer claims fixed, the **edited passages** (`git diff --word-diff` of the export before

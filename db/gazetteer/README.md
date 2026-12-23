@@ -131,8 +131,7 @@ importer stores in `place_descriptions` (V074) — also for a record that JOINED
 **Heritage monuments, of every period (2026-10-28).** The roots above missed the medieval and Ottoman
 monuments of a region — Akronauplia (Q3555617), Larissa Castle (Q1012861), the Talantio monastery
 (Q56398298) and the Bermpaka church (Q38280392) are all in Wikidata with coordinates, but castles,
-monasteries and churches reach none of those classes (`docs/research-gazetteer-greece.md`). So the
-extract also keeps:
+monasteries and churches reach none of those classes. So the extract also keeps:
 
 - every item with a **heritage designation** (P1435), whatever its class — it is a site, with no
   `class` of its own unless it also reaches a root;

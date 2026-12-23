@@ -180,8 +180,8 @@ relink kit with a release.
 
 ## Plugins
 
-Design and as-built notes: `docs/research-plugins.md` (§2 the SPI, §3 config, §7–9 user plugins, the
-relink and signing, §15–21 as built).
+The decisions: `docs/adr/0078-plugin-decisions.md`; the design: `rewrite/design/plugins.md`; for users:
+`docs/user-guide/plugins/`.
 
 **The SPI** (`modules/plugin-api`, `com.histmersion.plugin`; a plugin sees nothing else — no core, db or
 server). ONE ServiceLoader service, `Plugin` (listed in `META-INF/services/com.histmersion.plugin.Plugin`,
@@ -250,7 +250,7 @@ client over `HttpMode.Live|Record(dir)|Replay(dir)|Stub`; `HttpMode.fromEnv(dir)
 `HISTMERSION_PLUGIN_LIVE=1`, else skip. Recordings: `NNN-<host>.http` + body file; no secrets, cookies or
 contact e-mail. Its public API is listed in `modules/plugin-testkit/plugin-testkit-api.txt`
 (`TestkitApiSuite`; `HISTMERSION_UPDATE_TESTKIT_API=1` rewrites it). User docs: developing.md "Testing";
-design: `docs/research-plugins.md` §25.
+design: `rewrite/design/plugins.md`.
 
 **Dependencies at install.** `plugin add` fetches the plugin's POM with its jar (beside a path or URL, or
 from the Maven repository) and runs `histmersion-relink --resolve`, the relink kit's plugin resolver
@@ -332,8 +332,8 @@ Rules are a catalog in `modules/api/src/main/scala/com/histmersion/api/Lint.scal
 description)`, wire spelling `--rule dangling-edges`) with the SQL in
 `modules/db/src/main/scala/com/histmersion/db/LintRepo.scala`. Adding one means: the catalog entry, the
 query, a `LintRepoSuite` case, and the count in every description that says "13 rules" — the CLI
-help string, the MCP tool description and the docs' reference pages. `docs/plan.md` §6 lists two prose rules
-(`article-filler`, `article-uncited-paragraph`) that the writing guide already names.
+help string, the MCP tool description and the docs' reference pages. The writing guide also names two prose rules
+(`article-filler`, `article-uncited-paragraph`).
 
 ## The writing rules apply to the docs too
 
