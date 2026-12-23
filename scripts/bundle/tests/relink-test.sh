@@ -130,8 +130,10 @@ new_install() {
   echo 25.0.5.0.3 > "$INSTALL/kit/graalvm-version"
   echo sloth > "$INSTALL/kit/tools/sloth.jar"; echo verify > "$INSTALL/kit/tools/SlothVerify.java"
   echo resolver > "$INSTALL/kit/tools/resolver/histmersion-plugin-resolver.jar"
+  echo histmersion-plugin-resolver.jar > "$INSTALL/kit/tools/resolver/classpath"
+  touch "$INSTALL/kit/modules" "$INSTALL/kit/excludes"
   echo '{"format":1,"version":"0.1.0","graalvm":"25.0.5.0.3","spiVersion":1}' > "$INSTALL/kit/kit.json"
-  (cd "$INSTALL/kit" && find . -type f ! -name kit.json ! -name SHA256SUMS | sed 's|^\./||' | sort \
+  (cd "$INSTALL/kit" && find . -type f ! -name SHA256SUMS | sed 's|^\./||' | LC_ALL=C sort \
     | while read -r f; do printf '%s  %s\n' "$(shasum -a 256 "$f" | awk '{print $1}')" "$f"; done > SHA256SUMS)
   export HISTMERSION_DATA_DIR="$tmp/data"
   mkdir -p "$HISTMERSION_DATA_DIR/plugins"

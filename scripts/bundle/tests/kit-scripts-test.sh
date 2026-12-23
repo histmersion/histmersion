@@ -6,8 +6,10 @@ src="$here/.."
 mkdir -p "$src/../../target"
 tmp="$(mktemp -d "$src/../../target/kit-scripts.XXXXXX")"
 tmp="$(cd "$tmp" && pwd)"
+gpg_tmp=""
 cleanup() {
   [ -n "${GNUPGHOME:-}" ] && gpgconf --homedir "$GNUPGHOME" --kill all >/dev/null 2>&1 || true
+  [ -z "$gpg_tmp" ] || rm -rf "$gpg_tmp"
   rm -rf "$tmp"
 }
 trap cleanup EXIT
@@ -136,7 +138,8 @@ if [ "$(uname -s)" = Darwin ]; then
     '[ "$cin_rc" = 2 ] && echo "$cin" | grep -q "unknown argument"'
 fi
 if command -v gpg >/dev/null 2>&1; then
-  export GNUPGHOME="$tmp/gnupg"; mkdir -m 700 "$GNUPGHOME"
+  gpg_tmp="$(mktemp -d)"
+  export GNUPGHOME="$gpg_tmp/gnupg"; mkdir -m 700 "$GNUPGHOME"
   gpg --batch --pinentry-mode loopback --passphrase '' --quick-generate-key "Histmersion Test <test@localhost>" ed25519 sign 1d >/dev/null 2>&1
   fpr="$(gpg --batch --with-colons --list-secret-keys | awk -F: '/^fpr:/ {print $10; exit}')"
   mkdir -p "$HISTMERSION_DATA_DIR/plugins"; echo one > "$HISTMERSION_DATA_DIR/plugins/a-1.0.jar"
