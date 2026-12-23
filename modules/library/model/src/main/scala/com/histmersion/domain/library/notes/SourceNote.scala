@@ -39,7 +39,7 @@ object SourceNote:
   def of(source: Source, findings: Vector[Finding], neighbors: Vector[Neighbor]): SourceNote =
     SourceNote(
       source = source,
-      findings = findings,
+      findings = Finding.Id.numbered(findings),
       supersededBy = neighbors.collectFirst {
         case neighbor if neighbor.direction == Neighbor.Direction.Out && neighbor.kind == Edge.Kind.SupersededBy =>
           neighbor.other.name
@@ -113,7 +113,8 @@ object SourceNote:
             findings = found,
             edges = linked.edges
           ),
-          edited = edited
+          edited = edited,
+          numbered = findings.map(_.id)
         )
 
   object Read:
@@ -139,6 +140,7 @@ object SourceNote:
         case _ => Right(None)
 
     final case class Noted(
+        id: Option[Finding.Id],
         claim: Option[Finding.Claim],
         region: Option[Finding.Region],
         latitude: Option[Degrees],

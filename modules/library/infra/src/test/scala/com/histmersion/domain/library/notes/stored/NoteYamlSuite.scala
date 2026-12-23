@@ -23,7 +23,7 @@ final class NoteYamlSuite extends FunSuite:
   extension (text: SourceNote.Text) private def shown: String = Written.of(Written.lift.carried(text))
 
   test(
-    "a source's note is master's front matter, with the edges no other field carries as relations after superseded_by"
+    "a source's note is master's front matter with each finding's id, and the edges no other field carries as relations"
   ):
     val note = SourceNote.of(Samples.tell, Vector(walls), neighbors)
     assertEquals(
@@ -59,7 +59,8 @@ final class NoteYamlSuite extends FunSuite:
         |influential_citations: null
         |summary: Walls and a harbour.
         |findings:
-        |- claim: the walls of Zqtell were raised around 1500 BC
+        |- id: zqalpha1990_tell#0
+        |  claim: the walls of Zqtell were raised around 1500 BC
         |  region: Zqtell
         |  lat: 40.0
         |  lon: 34.6
@@ -177,6 +178,7 @@ final class NoteYamlSuite extends FunSuite:
       Some(
         Vector(
           SourceNote.Read.Noted(
+            id = Some(walls.id),
             claim = Some(walls.claim),
             region = walls.region,
             latitude = Some(SourceNote.Read.Degrees(40.0)),

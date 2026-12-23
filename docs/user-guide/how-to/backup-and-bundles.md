@@ -24,6 +24,12 @@ export is a copy: edits to these files do not go back into the database. `histme
 can import such a tree into an empty collection (metadata, summaries, findings, notes, articles —
 not the full texts, which `ingest` re-creates from the originals).
 
+Each finding in a source's file carries its `id` (`citekey#n`), in number order. Seeding a file
+keeps those ids, so the links, attestations and pictures that name a finding still name the same
+claim. A finding you add to a file without an `id` gets a new number above every one the source has
+had; one you delete from the file is deleted. A file without any `id` (written by an older version)
+is numbered in its order, as before.
+
 ## Backups
 
 The dump is the backup; the export is the archive you can read. Keep both.

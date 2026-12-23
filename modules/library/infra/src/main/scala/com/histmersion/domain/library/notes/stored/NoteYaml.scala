@@ -90,6 +90,7 @@ object NoteYaml:
 
   private def noted(front: Document): SourceNote.Read.Noted =
     SourceNote.Read.Noted(
+      id = front.get[Finding.Id](Key("id")),
       claim = front.get[Finding.Claim](Key("claim")),
       region = front.get[Finding.Region](Key("region")),
       latitude = front.get[SourceNote.Read.Degrees](Key("lat")),
@@ -122,6 +123,7 @@ object NoteYaml:
   private def mapping(finding: Finding): Mapping =
     Mapping(
       Vector(
+        Field.of(Key("id"), finding.id),
         Field.of(Key("claim"), finding.claim),
         Field.of(Key("region"), finding.region),
         Field.of(Key("lat"), finding.point.map(_.latitude)),
