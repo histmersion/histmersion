@@ -143,7 +143,9 @@ final class GrantedAiRun private (
     case AiRun.Argument.At(path)    => place(path).map(Argument.lift.rewrapped(_))
 
   private def changed(changes: Vector[AiRun.Change]): Either[AiFailure, Vector[Streamed.Change]] =
-    changes.foldLeft(Right(Vector.empty): Either[AiFailure, Vector[Streamed.Change]])((before, change) =>
+    val kept: Vector[Streamed.Change] =
+      bounds.inherited.map(variable => Streamed.Change.Keep(Service.Name.lift.rewrapped(variable)))
+    changes.foldLeft(Right(kept): Either[AiFailure, Vector[Streamed.Change]])((before, change) =>
       before.flatMap(done =>
         change match
           case AiRun.Change.Remove(name)     => Right(done :+ Streamed.Change.Remove(Service.Name.lift.rewrapped(name)))
@@ -162,7 +164,13 @@ object GrantedAiRun:
     def silent: Progress = new Progress:
       def beat(): Unit = ()
 
-  final case class Bounds(output: Run.Output, diagnostics: Run.Output, drain: Run.Grace, grace: Run.Grace)
+  final case class Bounds(
+      output: Run.Output,
+      diagnostics: Run.Output,
+      drain: Run.Grace,
+      grace: Run.Grace,
+      inherited: Vector[Run.Variable]
+  )
 
   def lent[A](
       grants: Grants,

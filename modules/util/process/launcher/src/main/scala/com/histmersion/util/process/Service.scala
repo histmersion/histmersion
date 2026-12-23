@@ -13,6 +13,7 @@ import io.github.iltotore.iron.constraint.any.Pure
 
 import java.io.IOException
 import java.nio.ByteBuffer
+import java.util.Map as JavaMap
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -33,6 +34,30 @@ object Service:
   type Name = Name.T
   object Name extends Newtype[String, Pure]:
     extension (name: Name) private[process] def text: String = unwrap(name)
+
+    def passed: Vector[Name] = Vector(
+      Name("PATH"),
+      Name("HOME"),
+      Name("USER"),
+      Name("LOGNAME"),
+      Name("SHELL"),
+      Name("LANG"),
+      Name("LC_ALL"),
+      Name("LC_CTYPE"),
+      Name("LC_MESSAGES"),
+      Name("TZ"),
+      Name("TMPDIR"),
+      Name("TMP"),
+      Name("TEMP"),
+      Name("TERM"),
+      Name("SYSTEMROOT"),
+      Name("WINDIR"),
+      Name("COMSPEC"),
+      Name("PATHEXT")
+    )
+
+  private[process] def narrowed(environment: JavaMap[String, String], kept: Vector[Name]): Unit =
+    val _ = environment.keySet().retainAll((Name.passed ++ kept).map(_.text).toSet.asJava)
   type Value = Value.T
   object Value extends Newtype[String, Pure]:
     extension (value: Value) private[process] def text: String = unwrap(value)
@@ -45,6 +70,7 @@ object Service:
     val started = try
       val builder = ProcessBuilder((launch.tool.text +: launch.arguments.map(_.text)).asJava).redirectErrorStream(true)
       prepare(builder)
+      narrowed(builder.environment(), Vector.empty)
       launch.environment.foreach((name, value) =>
         val _ = builder.environment().put(name.text, value.text)
       )

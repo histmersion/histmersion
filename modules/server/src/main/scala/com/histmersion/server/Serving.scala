@@ -1976,7 +1976,8 @@ object Serving:
                                       bounds.output,
                                       bounds.diagnostics,
                                       drain = bounds.drain,
-                                      grace = bounds.grace
+                                      grace = bounds.grace,
+                                      inherited = bounds.inherit
                                     ),
                                   codex = retainedHome
                                 )
