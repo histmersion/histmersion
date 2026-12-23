@@ -533,7 +533,7 @@ and Q6's additions. Implementation evidence remains pending; these decisions pro
 | Q3: lease loss | decided: fence and stop | S7 admission/publication and takeover |
 | Q4: oracle drift | owner decided 2026-12-16: current master is the M9 reference | S0 replaces the 191 original blocks and adds the three current-master tests without frozen answers; old answers remain in git history only |
 | Q5: unattended permissions | decided: least-privilege configured system roles; concrete defaults to propose when needed | S7/S11–S13 activation, reload/revocation tests |
-| Q6: parity+ | decided: all #121/#124–#129/#131/#148/#72/#11/#116 and #130 before cut-over | Plan §6.1 audit/ownership/checks in S2/S6/S8/S10–S13; M10 web and S15 final audit |
+| Q6: parity+ | decided 2026-12-16: all #121/#124–#129/#131/#148/#72/#11/#116 and #130 before cut-over; narrowed by the owner 2026-12-23: #121, #124–#129, #131, #148, #72, #11 and #116 move to after the cut-over (s11-s13-plan §9.4), #130 stays a cut-over gate | #130: S12 `NonBlockingTick` and S15 final audit; the others are post-cut-over work, their parts already built keep their tests |
 | Q7: approvals | decided: atomic final decision | S8 terminal-state proof and crash/failure behavior |
 
 Plan §5 assigns every literal M9 hold found in M5/M7/M8 acceptance and migration:
@@ -4459,3 +4459,20 @@ Uncached on this head: `ReviewManagerPolicySuite` 6, `ArticleObjectivesSuite` 2,
 registration. Server suites not run locally (server/Test exceeds the machine's 4 GB sbt heap, as does
 `architecture/testOnly`, which compiles it): `ResearchKindsContract` on both twins and the touched server suites
 (`ArticleObjectivesContract`, `AutomationRegistrySuite`) are verified by the pre-push queue.
+### 18.4 The decision worker, the digest, the gates and the surfaces (rest of T26, T28; branch `m9-autopilot`, 2026-12-23)
+
+| item | built | proof |
+|---|---|---|
+| `AutoApprovalsConfig` | automation-config: the modes of `agents.approvals.article-plan`, `goal-plan` and `article-publish` (`auto` or `checked` decide by code, anything else is a person's), the `auto.*` caps, the backlog shares as per mille (0.34 → 340), the ceilings, `publish-min-sources`, `max-goal-depth`, the new `auto.per-tick` (master's constant 50, a proposed §6 row), `seed.min-sources`, `autopilot.max-unfinished-goals`, `max-open-sub-goals` and `digest-hour` | `AutoApprovalsConfigSuite` 3, `SettingsContractSuite` 9 |
+| decision worker | server `AutoApprovals`: a stamp-free Housework entry (each tick, not while draining) that lends `research.write` to `System(autopilot)` and runs `CheckedDecisions` over research's `AutopilotFacts`, automation's `AutopilotGoals`, the transactional approval effects and the clock; per decision one worklog line (`autopilot: <kind> #<id> (<subject>) approved/rejected by the autopilot's checks: …`) and one `approval` event on the manager whose run opened it; an approval left for a person is noted on its manager once (no repeat of the same latest note). automation-model `ApprovalOwners`: an approval's owner is its run's manager, whose `autoApprove` wins over the kind's mode both ways. Wired in `server/AutopilotWiring`, one block in `Composition` | `AutopilotWorkContract` on both twins (5 + 5), `CheckedDecisionsContract` on both twins (15 + 15) |
+| digest tick | server `ApprovalDigestTick`: stamped in `Cadence.Digest`, due once a UTC day after `digest-hour` (−1 never; independent of the switch and the drain, as master), the line from `Approval.line` over the approvals' digest | `AutopilotGatesLawSuite` (2 digest laws), `ApprovalDigestTickSuite` 2 |
+| goal-plan gates | goal plans are left out of the sweep (no decision, no note) while more goals with an approved plan than `max-unfinished-goals` are unfinished; a plan whose sub-goals would pass `max-open-sub-goals` (every unfinished descendant counted once) is left for a person; an approval about an article reaches its goal through the goal's `article` links for the sweep's order | `AutopilotGatesLawSuite` (4 laws), `CheckedDecisionsContract` (3 new cases) |
+| `AutopilotFacts` suite | `AutopilotFactsContract` mixed into both research-workflow twins: a proposed plan read from a real propose-articles run (slug free, filter reach), an unreadable proposal refused, a draft read from a real compile-article run's checkpoints and its slug taken once written | 3 + 3 |
+| T28 | automation-wire `api.automation.autopilot` (`AutopilotOperations`, `AutopilotInfo`), automation-surface `AutopilotControllers`, `AutopilotHandlers`, `AutopilotAnswers`: `autopilot` (GET /api/agents/autopilot: mode, who and when, the drain, the managers it paused, its cadences, each checked kind's mode, today's cap and decisions, whether goal plans wait, the digest hour) and `autopilot_mode` (POST /api/agents/autopilot/mode: working, finish, pause; pause pauses exactly the active seed and watch managers and records them, working resumes exactly those a person has not moved since); REST, MCP and CLI (`agent autopilot`, `agent autopilot mode`). server `DrainSettling` records `drained_at` once nothing is queued or running | `AutopilotControllersSuite` 3; snapshots and reference pages regenerated |
+
+Open in S13, with reasons: ensure, advance, the next article and extend (T27) need the seed and watch kinds from the
+kind lanes; the status's per-goal stage, pace and ETA follow them. `agent digest`/`decide-all` were already on the
+stack (S8). A digest line built from real open approvals is not covered by a server test (the test composition opens
+no approval without a run); `Approval.line` is exercised there only with none open. `McpContractSuite` (after its two
+new entries) and `architecture/testOnly *` were not run locally: both compile `server/Test`, which exceeds the
+machine's 4 GB cap; the pre-push queue runs them.

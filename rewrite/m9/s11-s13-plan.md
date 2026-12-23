@@ -585,3 +585,8 @@ contract snapshots and reference pages in the same commit as its surface.
    and admits no new automatic work until the owner lifts the drain after the side-by-side check.
 3. **CHECK migration (§1.4): ships with the cut-over.** A rehearsed V11x adds the CHECKs on the manager vocabularies,
    behind a data check that refuses if a live row violates one.
+4. **The parity+ issues move to after the cut-over (2026-12-23).** #121, #124, #125, #126, #127, #128, #129, #131,
+   #148, #72, #11 and #116 are no longer cut-over gates; they are built after the cut-over, on the functional-parity
+   app. This narrows Q6 (plan §6.1, migration §6's Q6 row) for these issues only: #130 (the non-blocking tick) stays a
+   cut-over gate. What of them is already built stays and keeps its tests; §5's ownership table and §8's
+   "#… checks" in T5, T7, T9 and T10 are read as post-cut-over work for these issues.
