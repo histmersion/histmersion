@@ -429,7 +429,7 @@
           "key" : "histmersion.backups.timeout-seconds",
           "section" : "backups",
           "kind" : "number",
-          "doc" : "a dump/restore that outlives this is killed rather than hanging a request",
+          "doc" : "a dump that outlives this is killed rather than hanging a request (a restore has its own restore-timeout-seconds)",
           "default" : "1800",
           "value" : null,
           "effective" : "1800",
