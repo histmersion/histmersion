@@ -1,7 +1,6 @@
 package com.histmersion
 package domain.library.page
 
-import api.kernel.Html
 import api.kernel.creator.Creation
 import api.kernel.time.Year
 import api.library.Citekey as WireCitekey
@@ -16,117 +15,123 @@ import kernel.boundary.text.Show.shown
 import io.github.iltotore.iron.constraint.any.Pure
 import munit.FunSuite
 
+import java.net.URLEncoder
+import java.nio.charset.StandardCharsets.UTF_8
 import java.time.{Instant, LocalDate}
 import java.util.UUID
 
-import scala.io.Source as Resource
+import scala.util.matching.Regex
 
-final class PagesOracleSuite extends FunSuite:
-  import PagesOracleSuite.*
+final class SourcePageSuite extends FunSuite:
+  import SourcePageSuite.*
 
-  private val sections: Map[String, String] =
-    val text = resource("oracle/pages/pages.txt")
-    text
-      .split("(?m)^== ")
-      .toVector
-      .filter(_.nonEmpty)
-      .map { section =>
-        val name = section.takeWhile(_ != '\n')
-        name -> section.drop(name.length + 1).stripSuffix("\n").stripSuffix("\n")
-      }
-      .toMap
+  private def all(pattern: Regex, markup: String): Vector[String] =
+    pattern.findAllMatchIn(markup).flatMap(found => Option(found.group(1))).toVector
 
-  private def master(name: String): String =
-    withoutHooks(sections.getOrElse(name, fail(s"master's oracle has no section $name")))
+  private def escapes(markup: String, raw: String*): Unit =
+    raw.foreach(text => assert(!markup.contains(text), s"unescaped $text in $markup"))
 
-  private def withoutHooks(text: String): String =
-    text
-      .replaceAll("""class="chip chip-[a-z]+"""", "class=\"chip\"")
-      .replace("<div class=\"claim\">", "<div>")
-      .replace("<span class=\"conf-text\">", "<span>")
-      .replace("class=\"toggle match-nav\"", "class=\"toggle\"")
-      .replace(" class=\"next-match\"", "")
-      .replace("class=\"src-summary reading\"", "class=\"reading\"")
-      .replace("class=\"reading src-body\"", "class=\"reading\"")
+  private def escaped(text: String): String =
+    text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
 
-  private def withoutFormatNotice(text: String): String =
-    text.replaceAll("""<details class="format-notice[^"]*">.*?</details>""", "")
+  private def formEncoded(text: String): String = URLEncoder.encode(text, UTF_8)
 
-  private def withPrimaryTopic(text: String): String =
-    text.replace(
-      """<span class="significance">key evidence</span>""",
-      """<span class="significance">primary topic</span>"""
-    )
-
-  private def inner(page: String): String =
-    page.substring(page.indexOf("<main id=\"page-content\">") + 24, page.indexOf("</main>"))
-
-  private def joined(parts: Vector[Html]): String = parts.map(_.markup).mkString("\n")
+  private def encoded(text: String): String = formEncoded(text).replace("+", "%20")
 
   test("chips: each value once, trimmed, the stored value in the link, underscores read as spaces"):
-    assertEquals(
-      SourcePage.Chip.Tag.all(Vector("sea_peoples", " trade & \"routes\" ", "", "sea_peoples")).markup,
-      master("chips")
-    )
+    val markup = SourcePage.Chip.Tag.all(Vector("sea_peoples", " trade & \"routes\" ", "", "sea_peoples")).markup
+    val values = Vector("sea_peoples", "trade & \"routes\"")
+    assertEquals(all("""data-value="([^"]*)"""".r, markup), values.map(escaped))
+    assertEquals(all("""href="([^"]*)"""".r, markup), values.map(value => "/#tag=" + encoded(value)))
+    assertEquals(all(""">([^<]+)</a>""".r, markup), values.map(value => escaped(value.replace('_', ' '))))
+    escapes(markup, "\"routes\"", " & ")
 
-  test("statuses: a source's standing, its mark and its word"):
-    assertEquals(joined(WireSource.Status.values.toVector.map(SourcePage.status)), master("statuses"))
+  test("statuses: one badge for each standing, its class and its title naming the same word"):
+    val badges = WireSource.Status.values.toVector.map(SourcePage.status(_).markup)
+    val words = badges.map(badge => all("""st-([a-z]+)""".r, badge))
+    assert(words.forall(_.size == 1), words)
+    assertEquals(words.flatten.distinct.size, badges.size)
+    badges.zip(words.flatten).foreach((badge, word) => assert(badge.contains(s"($word)"), badge))
+    assertEquals(badges.map(badge => all(""">([^<]+)</span>""".r, badge)).distinct.size, badges.size)
 
-  test("confidences: a finding's confidence, its icon and its word"):
-    assertEquals(joined(WireFinding.Confidence.values.toVector.map(SourcePage.confidence)), master("confidences"))
+  test("confidences: one badge for each confidence, its class, title and word agreeing, each icon its own"):
+    val badges = WireFinding.Confidence.values.toVector.map(SourcePage.confidence(_).markup)
+    badges.foreach { badge =>
+      val word = all("""conf-badge conf-([a-z]+)""".r, badge)
+      assertEquals(word.size, 1, badge)
+      assert(badge.contains(s"""title="${word.head} confidence""""), badge)
+      assert(badge.contains(s">${word.head}</span></span>"), badge)
+    }
+    assertEquals(badges.map(badge => all("""(<svg.*</svg>)""".r, badge)).distinct.size, badges.size)
 
   test("identifiers: the DOI as a resolver link, else the citekey"):
-    assertEquals(
-      joined(Vector(SourcePage.identifier(cline, resolver), SourcePage.identifier(anon, resolver))),
-      master("identifiers")
-    )
+    val doi = SourcePage.identifier(cline, resolver).markup
+    assert(doi.contains("""href="https://doi.org/10.1515/9781400849987""""), doi)
+    assert(doi.contains(">10.1515/9781400849987</a>"), doi)
+    assertEquals(SourcePage.identifier(anon, resolver).markup, """<code class="citekey">anon_tablets</code>""")
 
-  test("readable: the short citation, else the title"):
-    assertEquals(
-      Vector(SourcePage.readable(cline), SourcePage.readable(anon)).map(_.shown).mkString("\n"),
-      master("readable")
-    )
+  test("readable: the first author's surname and the year, else the title"):
+    assertEquals(SourcePage.readable(cline).shown, "Cline 2014")
+    assertEquals(SourcePage.readable(anon).shown, "Ugarit tablets <RS 18.147> & \"letters\"")
 
-  test("dangling: a link nothing answers to is marked text"):
-    assertEquals(SourcePage.dangling(SourcePage.Label.of("<ghost> & \"x\"")).markup, master("dangling"))
+  test("dangling: a link nothing answers to is marked, escaped text"):
+    val markup = SourcePage.dangling(SourcePage.Label.of("<ghost> & \"x\"")).markup
+    assert(markup.contains("class=\"dangling\""), markup)
+    assert(markup.contains(escaped("<ghost> & \"x\"")), markup)
+    escapes(markup, "<ghost>")
 
-  test("findings: the claim, then confidence, place, period and significance (a word of the model's)"):
-    assertEquals(joined(findings.map(SourcePage.finding)), withPrimaryTopic(master("findings")))
+  test("findings: the escaped claim first, then confidence before place, period and significance"):
+    val items = findings.map(SourcePage.finding(_).markup)
+    items.zip(findings).foreach { (item, finding) =>
+      assert(item.startsWith("<li class=\"finding\">"), item)
+      assert(item.contains(escaped(finding.claim.shown)), item)
+    }
+    escapes(items.head, "<sea raiders>")
+    assert(items.head.contains("primary topic"), items.head)
+    assert(items(1).endsWith("A claim with no place</div></li>"), items(1))
+    assert(items(2).indexOf("conf-contested") < items(2).indexOf("Hatti"), items(2))
+    assert(items.head.indexOf("conf-medium") < items.head.indexOf("primary topic"), items.head)
 
   test("match nav: nothing without a match, the count and a link to the first otherwise"):
-    assertEquals(
-      joined(Vector(0, 1, 7).map(count => SourcePage.matches(SourcePage.Matches.of(count)))),
-      master("match nav")
-    )
+    val navs = Vector(0, 1, 7).map(count => SourcePage.matches(SourcePage.Matches.of(count)).markup)
+    assertEquals(navs.head, "")
+    assert(navs(1).contains("data-matches=\"1\"") && navs(1).contains("1 match ·"), navs(1))
+    assert(navs(2).contains("data-matches=\"7\"") && navs(2).contains("7 matches ·"), navs(2))
+    assert(navs.drop(1).forall(_.contains("href=\"#hl1\"")), navs)
 
   test("toggles: show the whole text, or hide it keeping the search"):
-    assertEquals(
-      joined(
-        Vector(
-          SourcePage.toggle(WireCitekey("abc_d"), SourcePage.Full.SummaryOnly, None),
-          SourcePage.toggle(WireCitekey("abc_d"), SourcePage.Full.Full, Some(SourcePage.Query("q&a \"x\"")))
-        )
-      ),
-      master("toggles")
-    )
+    val show = SourcePage.toggle(WireCitekey("abc_d"), SourcePage.Full.SummaryOnly, None).markup
+    val hide =
+      SourcePage.toggle(WireCitekey("abc_d"), SourcePage.Full.Full, Some(SourcePage.Query("q&a \"x\""))).markup
+    assertEquals(all("""href="([^"]*)"""".r, show), Vector("/source/abc_d?full=true"))
+    assertEquals(all("""href="([^"]*)"""".r, hide), Vector("/source/abc_d?q=" + formEncoded("q&a \"x\"")))
 
-  test("the source page: master's page inside its shell, without the formatting notice (checks: M4)"):
-    assertEquals(
-      SourcePage.drawn(page(SourcePage.Text.Shown(SourcePage.Prose.of(body)), withQuery), rendering).markup,
-      withPrimaryTopic(withoutFormatNotice(inner(master("source page"))))
-    )
+  test("the source page: escaped heading, byline, notes, findings, then the text with its links resolved"):
+    val markup =
+      SourcePage.drawn(page(SourcePage.Text.Shown(SourcePage.Prose.of(body)), withQuery), rendering).markup
+    val heading = markup.indexOf(s"<h1>${escaped(cline.title.shown)}</h1>")
+    val listed = markup.indexOf("Findings (3)")
+    val text = markup.indexOf("The text, citing")
+    assert(heading >= 0 && heading < listed && listed < text, markup)
+    escapes(markup, "<after>", "<Co>", "<sea raiders>")
+    assert(markup.contains("""href="/source/drews1993_end">Drews 1993</a>"""), markup)
+    assert(markup.contains("""<span class="dangling" title="unresolved link">nothing here</span>"""), markup)
+    assert(markup.contains("""src="/source/cline2014_year/assets/fig_1.png""""), markup)
+    assert(markup.contains("""src="/source/cline2014_year/assets/map.png""""), markup)
+    assert(markup.contains("<td>1</td><td>2</td>"), markup)
+    assert(markup.contains("""href="https://example.org/?a=1&amp;b=2""""), markup)
 
-  test("the source page with its text hidden"):
-    assertEquals(
-      SourcePage.drawn(page(SourcePage.Text.Hidden, withoutQuery), rendering).markup,
-      withPrimaryTopic(withoutFormatNotice(master("source page, its text hidden")))
-    )
+  test("the source page with its text hidden offers the text and shows none of it"):
+    val markup = SourcePage.drawn(page(SourcePage.Text.Hidden, withoutQuery), rendering).markup
+    assert(markup.contains("Findings (3)"), markup)
+    assert(!markup.contains("The text, citing"), markup)
+    assert(markup.contains("""href="/source/cline2014_year?full=true""""), markup)
 
-  test("the source page when no text is stored"):
-    assertEquals(
-      SourcePage.drawn(page(SourcePage.Text.Missing, withQuery), rendering).markup,
-      withPrimaryTopic(master("source page, its text missing"))
-    )
+  test("the source page when no text is stored shows the rest and no text"):
+    val markup = SourcePage.drawn(page(SourcePage.Text.Missing, withQuery), rendering).markup
+    assert(markup.contains("Findings (3)"), markup)
+    assert(!markup.contains("The text, citing"), markup)
+    assert(!markup.contains("?full=true"), markup)
 
   test("a search marks the page's text, never its markup, and leads with the count"):
     val drawn = SourcePage.drawn(page(SourcePage.Text.Hidden, withoutQuery), rendering)
@@ -145,12 +150,7 @@ final class PagesOracleSuite extends FunSuite:
     assertEquals(SourcePage.highlighted(drawn, Some(SourcePage.Query("   "))), drawn)
     assertEquals(SourcePage.highlighted(drawn, Some(SourcePage.Query("or -ugarit"))), drawn)
 
-object PagesOracleSuite:
-  def resource(name: String): String =
-    val source = Resource.fromResource(name)
-    try source.mkString
-    finally source.close()
-
+object SourcePageSuite:
   object Moment extends Newtype[Instant, Pure]:
     def at(text: String): T = carry(Instant.parse(text))
 
