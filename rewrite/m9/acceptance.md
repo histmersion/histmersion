@@ -4407,9 +4407,10 @@ The housekeeping role's default grants gain two narrow permissions, `data.backup
 (running the safe lint fixes), and nothing broader (owner, 2026-12-23, replacing the earlier `settings.write` and
 `catalogue.write` grants). A backup (`POST /api/backup`, the `backup` tool and command, the backup job) requires
 `data.backup` instead of `settings.write`; the safe fixes (`POST /api/lint/fix`, the `lint` tool's `fix: true`, the
-lint chore) require `lint.fix` with `library.write` and `research.write`, in place of `settings.write` and
+lint chore) require `lint.fix` alone (owner, 2026-12-23; until §18.6 they also needed `library.write` and
+`research.write`, which the housekeeping role was therefore granted), in place of `settings.write` and
 `catalogue.write`. The owner role holds every permission, so no person loses a capability (`ServerPolicySuite`,
-`HousekeepingSuite`).
+`HousekeepingSuite`, `SystemRolesConfigSuite`).
 
 Open in S13, with reasons: the automatic decisions are not yet run by a server worker under `System(autopilot)` (they
 need `AutoApprovalsConfig`, the modes and caps of `agents.approvals.auto`, which is not written yet); the digest tick,
@@ -4510,3 +4511,33 @@ and util-settings-config, 302 suites and 1832 tests; server main compiles. Serve
 `ResearchKindsContract`, `LibraryKindsContract`, `ModelStandingCellSuite`, the research-workflow twins, McpContract,
 the snapshots) and `architecture/testOnly *` compile `server/Test`, over the machine's 4 GB cap: the pre-push queue
 runs them; the reference pages are regenerated there if a snapshot moved.
+
+### 18.6 Fixes from the stack review (branch `m9-fix`, 2026-12-23)
+
+The review of the stack at 86f680f2b2 (`.claude/notes/review-m9-stack.md`) found two high, seven medium and four low
+findings. Each fix and what proves it:
+
+| finding | fixed | proof |
+|---|---|---|
+| H1 manager runs bypassed `Engine.start` | `Engine.start` is now `admit` (registered pipeline, `validate`, `specification`, the program version) then `started(lease, admitted)(follow)`, which inserts, admits (`queued`) and runs `follow` in one lease-fenced transaction; `Engine.Admitted` can be made only by `admit`, so there is one start path. The supervisor holds the `Engine` and starts every item through it, its item move, hint use and `Started` event as the `follow`; a refused admission backs the item off under the retry policy (`Evaluated`, or `Stopped` at max-failures) and the round goes on. A manager run gets the per-run budgets of `agents.budgets` (`Supervisor.Caps`), the kind's `budget-usd` winning for USD | `SupervisorStartSuite` (version, target kind, token and USD budgets; a refusal backs off and the rest start; a failing `follow` rolls back the run and releases its admission); `SupervisorContract` and `ManagerContinuationSuite` build the supervisor over a real `Engine` |
+| H2 the worker went idle while holding the lease | `Lease.Keeper.Owned.holding`: a keeper whose owned work reports `Idle` under a renewed lease re-adopts it (stop, reconcile, resume; `Change.Recovered`); a keeper whose work cannot be stopped releases the lease instead of renewing it. The worker no longer stops on a failed watch or resume check: it reports and tries again on the next tick. `resumeDue`/`reconcile` read through `Engine.resumed`/`reconciled`, which refuse an unreadable row with its problem (`RunJobs.Refused.Unreadable` with the column) and handle the rest | `LeaseKeeperSuite` (+2), `DurableWorkerSuite` (a failed resume check keeps the lease and still executes the queue), `EngineResumeSuite` (an unreadable row refused, the readable due run re-queued; reconciliation reports it and pauses the rest) |
+| M1 a second pause forgot the paused managers; the switch was not atomic | `Record.switched(Pause)` keeps the managers already recorded (union, in order); `Finish` and `Working` forget them once resumed. `AutopilotControllers.chosen` moves the managers and writes the switch in one `SharedTransactor.atomically`, each move under a savepoint so a manager moved elsewhere does not roll the rest back | `AutopilotSwitchLawSuite` (3), `AutopilotControllersSuite` (+1, both modes) |
+| M2 the drain could be declared while due runs waited, and `resumeDue` re-queued during a drain | `Engine.Drain` (`AutopilotDrain` over the autopilot record): while a drain is recorded, drained included, `resumed` re-queues nothing, so no paused-automatic or waiting run can be admitted until the drain is lifted; `DrainSettling` records `drained_at` once nothing is queued or running. On lift the next tick resumes them | `EngineResumeSuite` (frozen while draining, resumed once lifted), `AutopilotSwitchLawSuite` (the standing from draining through drained to lifted) |
+| M3 housekeeping held `library.write` and `research.write` | the safe lint fix needs `lint.fix` alone: `Checks.fix`, `LintService.fix`, `LintControllers` and `CheckHandlers` take or lend only `Granted.LintFix`; the owner writes a fix makes accept `Granted.LibraryRepair`/`ResearchRepair` (`library.write` or `lint.fix`; `research.write` or `lint.fix`): `SourceService.resolve` and `reindexed(citekey)`, `CheckService`, `AuditService`, `AuditControllers.fix`, `ArticleService.rewritten`. The housekeeping role's default is `instance.read`, `data.backup`, `lint.fix` | `SystemRolesConfigSuite`, `ServerPolicySuite` (exactly those three), `HousekeepingSuite` (the chore runs on `lint.fix` alone), `LintServiceSuite`, `LintControllersSuite`, the check and audit twins |
+| M4 supervisor writes outside the fence | the cron schedule and fire (kind's items, `scheduled`, the `Fired` event), each release, the refill, the evaluation with its kind's writes, a settled dispatch, the event pruning and `Supervisor.ensured` each run in `leases.fenced`, so a step commits whole or not at all and nothing is written after the lease is lost | `SupervisorStartSuite` (lease lost: no fire, no schedule move, no event; a fire that fails part way leaves the schedule and fires again; a due cron fires once) |
+| M5 a restore dropped the reservations in flight | `Admissions.invalidated`/`replaced` keep the open reservations and their held amounts; a call settling while the ledger recovers keeps its spend through the replacement | `ReservingClientSuite` (+2), `AdmissionsLawSuite` (the replacement law now keeps the stale handle's reservation), `RunRestoreSuite` |
+| M6 a failed call charged its whole bound | the rule is that spending never exceeds the allowance: unknown use still settles the bound; a failure carrying `ModelClient.Charged(usage)` settles that usage. Stated in migration §6 (M9 S6 row) and the budget guide (`how-to/ai-providers.md` §4) | `ReservingClientSuite` (+1) |
+| M7 every tick decoded the whole run history | `RunJobs.due` (waiting, or paused with `resume_at` passed, by pipeline), `every(status)` and `counted(statuses)`, status predicates the existing `jobs_kind_status_page` index serves (no schema change); `RunService.due`/`counted`/`reconciled`; `resumeDue`, reconciliation and `DrainSettling` use them | `RunJobQueriesContract` on both twins (55473 `histmersion_test`), `EngineResumeSuite` (2) |
+| L1 auto-approval bookkeeping short-circuited | every decision's worklog line and event is attempted; the failures are returned together. The line and event still commit apart from the decision | — (server code; no in-module test) |
+| L2 the housekeeping worklog failure was ignored | `Housekeeping.Failures` reports a line that was not written (logged by the composition) | `HousekeepingSuite` builds the jobs with it |
+| L3 manager order differed between the twins | `Manager.Id.collated` orders by code point, as `COLLATE "C"` orders UTF-8 bytes; the in-memory list uses it | `ManagerIdOrderLawSuite` (1000 cases with supplementary and private-use characters; the list) |
+| L4 publishing did not re-check the token's authority | `RunTokens.publishing` refuses a token whose authority no longer admits it before any work | `RunTokensSuite` (+1) |
+
+Not done, with reasons: L1's "same transaction as the decision" needs `CheckedDecisions.sweep` to take the bookkeeping
+as part of each decision's settle (its transaction is the approval service's); only the short-circuit is fixed. No
+provider adapter yet reports usage on a failed call (`ModelClient.Charged`), so failures still settle their bound in
+practice. `RunService.listed` stays strict: the operator's listing fails on an unreadable row rather than hiding it;
+the worker, reconciliation and the drain no longer read it. Server suites (`SupervisorContract`,
+`ManagerContinuationSuite`, `AutopilotControllersSuite`, `HousekeepingSuite`, `ServerPolicySuite`, `RunRestoreSuite`)
+were edited for the new constructors and rules but not compiled here (`server/Test` is over the 4 GB cap); the
+pre-push queue runs them.
