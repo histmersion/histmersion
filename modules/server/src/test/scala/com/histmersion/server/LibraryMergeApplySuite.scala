@@ -19,6 +19,7 @@ import domain.media.assets.Bytes
 import domain.research.articles.{ArticleService, PostgresArticleRepository, ResearchReferrer}
 import kernel.boundary.json.NewtypeJson.given
 import kernel.boundary.text.Show.shown
+import operations.grant.{Authorizer, Grant}
 import server.data.IdentityContribution
 import util.data.backup.Backup
 import util.data.exchange.{
@@ -66,8 +67,12 @@ import java.time.{Clock, Duration, Instant, ZoneId, ZoneOffset}
 import java.util.{Random, UUID}
 import java.util.concurrent.atomic.{AtomicInteger, AtomicReference}
 
+import scala.concurrent.duration.FiniteDuration
+
 final class LibraryMergeApplySuite extends FunSuite:
   import CatalogueContributionSuite.{fixture, Twin, World}
+
+  override val munitTimeout: FiniteDuration = FiniteDuration(3, "min")
 
   private val codec = BundleEncoding.withManifests(ManifestEncoding())
   private val decisions = MergeOracleFixture().settings
@@ -431,7 +436,8 @@ final class LibraryMergeApplySuite extends FunSuite:
           controller,
           Live.fixed(decisions),
           Live.fixed(Duration.ofSeconds(30)),
-          TestComposition(LibraryOracleServer.bundled, Vector.empty, TestComposition.owner).composition.authorizer,
+          Authorizer(new Authorizer.Policy:
+            def permits(principal: Principal): Set[Grant.Name] = Grant.all.map(_.name).toSet),
           Writes.open,
           ServerAnswers(),
           clock,

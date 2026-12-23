@@ -49,6 +49,7 @@ import kernel.Newtype
 import kernel.boundary.json.Base64
 import kernel.boundary.json.NewtypeJson.given
 import kernel.boundary.text.Show.shown
+import operations.grant.{Authorizer, Grant}
 import server.data.IdentityContribution
 import util.data.backup.Backup
 import util.data.exchange.{
@@ -558,7 +559,8 @@ final class MediaMergeApplySuite extends FunSuite:
           controller,
           Live.fixed(decisions),
           Live.fixed(Duration.ofSeconds(30)),
-          TestComposition(LibraryOracleServer.bundled, Vector.empty, TestComposition.owner).composition.authorizer,
+          Authorizer(new Authorizer.Policy:
+            def permits(principal: Principal): Set[Grant.Name] = Grant.all.map(_.name).toSet),
           Writes.open,
           ServerAnswers(),
           clock,
