@@ -38,6 +38,7 @@ final class AcquisitionWiring(
     settings: Live[AcquisitionSweep.Settings],
     selection: RunSelection,
     canonical: Canonical.Source,
+    ingests: AcquisitionSweep.Ingests,
     clock: Clock
 ) extends SharedCapability:
   def program: AcquisitionSweep =
@@ -57,7 +58,8 @@ final class AcquisitionWiring(
       answers,
       settings,
       RunOptionsParser,
-      parking = None,
+      backlogs = None,
+      ingests,
       clock
     )
     AcquisitionSweep(

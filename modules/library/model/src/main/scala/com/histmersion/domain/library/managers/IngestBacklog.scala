@@ -13,6 +13,10 @@ object IngestBacklog:
   type Count = Count.T
   object Count extends Newtype[Int, Pure]:
     def none: Count = Count(0)
+    def left(perDay: Manager.Config.Count, spent: Count): Count =
+      of(Manager.Config.Count.counted(perDay) - counted(spent))
+    def positive(count: Count): Option[Count] = Option.when(unwrap(count) > 0)(count)
+    def counting[A](values: Vector[A]): Count = carry(values.size)
     private[managers] def counted(count: Count): BigInt = BigInt(unwrap(count))
     private[managers] def of(count: BigInt): Count = carry(count.max(BigInt(0)).min(BigInt(Int.MaxValue)).toInt)
 

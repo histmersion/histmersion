@@ -8,7 +8,7 @@ import domain.automation.workflows.ManagerKindDefinition
 import domain.kernel.creator.Creator
 import domain.kernel.problem.Problems
 import domain.library.Citekey
-import domain.library.managers.{EnrichKind, WatchKind}
+import domain.library.managers.{EnrichKind, IngestBacklog, WatchKind}
 import util.jobs.RunJobs
 import util.runtime.Live
 
@@ -57,6 +57,7 @@ abstract class LibraryKindsContract extends SupervisorContract:
   )
 
   private def watching: WatchKind = WatchKind(
+    Ports,
     Ports,
     Live.fixed(WatchKind.Settings(Cron.Text("@weekly"), Manager.Config.Count(1), Manager.Config.Count(5))),
     RunOptionsParser
@@ -136,8 +137,8 @@ abstract class LibraryKindsContract extends SupervisorContract:
       assertEquals(status(engine, backlog).status, Manager.Item.Status.Pending)
       val run = status(engine, sweep).run.getOrElse(fail("no run"))
       val options = found(RunOptionsParser.read(found(engine.runs.found(run)).row.params))
-      assertEquals(options.autoIngest, Some(RunOptions.Count(2)))
-      assertEquals(options.oaBacklog, Some(RunOptions.Switch.On))
+      assertEquals(options.autoIngest, Some(RunOptions.Count(1)))
+      assertEquals(options.oaBacklog, None)
       val _ = found(engine.runs.transition(engine.lease, run, expected = RunState.Queued, to = RunState.Running))
       val _ = found(engine.runs.transition(engine.lease, run, expected = RunState.Running, to = RunState.Done))
       val settled = found(supervising.tick(engine.lease))
@@ -187,7 +188,10 @@ abstract class LibraryKindsContract extends SupervisorContract:
     }
 
 object LibraryKindsContract:
-  object Ports extends EnrichKind.Sources, WatchKind.Goals:
+  object Ports extends EnrichKind.Sources, WatchKind.Goals, WatchKind.Ingests:
+    def today(manager: Manager.Id, now: Manager.Time): Either[Problems, IngestBacklog.Count] =
+      Right(IngestBacklog.Count(1))
+    def sharedLeft(now: Manager.Time): Either[Problems, Option[IngestBacklog.Count]] = Right(None)
     def current(citekey: Citekey): Either[Problems, Option[Citekey]] = Right(
       Option.when(citekey != Citekey("zq2003_gone"))(citekey)
     )

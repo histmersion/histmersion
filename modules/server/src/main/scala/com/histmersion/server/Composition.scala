@@ -134,6 +134,7 @@ import domain.automation.agents.{
   RunRetention,
   RunSelection,
   RunService,
+  RunStarters,
   RunSteps,
   RunSupervisor,
   RunToken,
@@ -1506,8 +1507,8 @@ final class Composition(
   lazy val admissions: Admissions = modelAdmissions.getOrElse(Admissions.of(Vector.empty, Vector.empty))
   lazy val managerKinds: Vector[ManagerKindDefinition] = libraryManagerKinds ++ researchManagerKinds
   lazy val libraryManagerKinds: Vector[ManagerKindDefinition] =
-    val ports = LibraryKindPorts(sources, articles, subjects, runStorage.map(_.runs))
-    LibraryKinds(ports, ports, RunOptionsParser).kinds(watchSettings.map(Live.fixed))
+    val ports = LibraryKindPorts(sources, articles, subjects, runStorage.map(_.runs), managerStore, recheckSchedule)
+    LibraryKinds(ports, ports, ports, RunOptionsParser).kinds(watchSettings.map(Live.fixed))
   lazy val researchManagerKinds: Vector[ManagerKindDefinition] = (runStorage, researchManagers) match
     case (Some(storage), Some(settings)) =>
       ResearchWorkflowsWiring.managerKinds(
@@ -1791,7 +1792,7 @@ final class Composition(
       journal: StepJournal
   ): Engine.Workflows = RunPrograms(
     agentRegistry.programs,
-    RunStarters(),
+    RunStarters(managerKinds),
     agentRegistry.contributions,
     authorizer,
     StepTokens(runTokens, authorizer, grace),
@@ -2104,6 +2105,7 @@ final class Composition(
           inputs.settings,
           choice.selection,
           promptSource,
+          ManagerIngests(managerStore),
           clock
         ).program
       )
