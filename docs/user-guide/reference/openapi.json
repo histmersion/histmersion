@@ -1435,6 +1435,126 @@
         "title": "Audit",
         "type": "object"
       },
+      "AutopilotCadence": {
+        "properties": {
+          "last": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "AutopilotCadence",
+        "type": "object"
+      },
+      "AutopilotDecisions": {
+        "properties": {
+          "capToday": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "decidedToday": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "mode": {
+            "type": "string"
+          },
+          "open": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "perDay": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "mode",
+          "perDay",
+          "capToday",
+          "open",
+          "decidedToday"
+        ],
+        "title": "AutopilotDecisions",
+        "type": "object"
+      },
+      "AutopilotMode": {
+        "properties": {
+          "by": {
+            "type": "string"
+          },
+          "mode": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "mode"
+        ],
+        "title": "AutopilotMode",
+        "type": "object"
+      },
+      "AutopilotStatus": {
+        "properties": {
+          "cadences": {
+            "items": {
+              "$ref": "#/components/schemas/AutopilotCadence"
+            },
+            "type": "array"
+          },
+          "changedAt": {
+            "type": "string"
+          },
+          "changedBy": {
+            "type": "string"
+          },
+          "decisions": {
+            "items": {
+              "$ref": "#/components/schemas/AutopilotDecisions"
+            },
+            "type": "array"
+          },
+          "digestHour": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "drainSince": {
+            "type": "string"
+          },
+          "drainedAt": {
+            "type": "string"
+          },
+          "goalPlans": {
+            "type": "string"
+          },
+          "mode": {
+            "type": "string"
+          },
+          "paused": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "mode",
+          "paused",
+          "cadences",
+          "decisions",
+          "goalPlans",
+          "digestHour"
+        ],
+        "title": "AutopilotStatus",
+        "type": "object"
+      },
       "Backlink": {
         "properties": {
           "id": {
@@ -22980,6 +23100,33 @@
         }
       }
     },
+    "/api/agents/autopilot": {
+      "get": {
+        "operationId": "getApiAgentsAutopilot",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutopilotStatus"
+                }
+              }
+            },
+            "description": ""
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
     "/api/agents/autopilot/focus": {
       "get": {
         "operationId": "getApiAgentsAutopilotFocus",
@@ -23024,6 +23171,53 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/FocusStatus"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Invalid value for: body"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
+    "/api/agents/autopilot/mode": {
+      "post": {
+        "operationId": "postApiAgentsAutopilotMode",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AutopilotMode"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutopilotStatus"
                 }
               }
             },

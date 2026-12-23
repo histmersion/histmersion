@@ -25,7 +25,8 @@ final class PostgresResearchWorkflowSuite
       CompileWorkflowContract,
       ProposeWorkflowContract,
       RunStartContract,
-      ResearchKindsContract:
+      ResearchKindsContract,
+      AutopilotFactsContract:
   override def munitTimeout: Duration = Duration(5, "min")
 
   protected def withWorld[A](use: ResearchWorkflowContract.World => A): A =

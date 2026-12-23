@@ -7,6 +7,7 @@ import api.kernel.BuildId
 import api.settings.instance.{About, Info}
 import config.automation.{
   AgentStateConfig,
+  AutoApprovalsConfig,
   AutopilotConfig,
   FocusConfig,
   GenerationConfig,
@@ -1881,6 +1882,7 @@ object Serving:
                                 AutopilotService(opened.transactor, PostgresAutopilotRepository(), clock)
                               ),
                               autopilotSettings = AutopilotConfig.settings(layers.resolved).toOption,
+                              autoApprovalSettings = AutoApprovalsConfig.settings(layers.resolved).toOption,
                               runSupervision = Some(runSupervision),
                               runGraph = Some(graph),
                               runWatchdog = Some(runWatchdog),

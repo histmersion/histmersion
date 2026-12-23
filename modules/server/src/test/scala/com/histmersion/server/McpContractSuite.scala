@@ -368,6 +368,8 @@ object McpContractSuite:
     "stalls: only next offers it" -> "master's scheduler tool with action stalls (M9 S12)",
     "focus: only next offers it" -> "master's manager tool with action focus (M9 S12)",
     "focus_set: only next offers it" -> "master's manager tool with action focus and a pin, priority or max (M9 S12)",
+    "autopilot: only next offers it" -> "master's manager tool with action autopilot, its status (M9 S13)",
+    "autopilot_mode: only next offers it" -> "master's manager tool with actions mode and drain (M9 S13)",
     "agent_models: only next offers it" ->
       "M9 S6 restores master's agent_models (GET /api/agents/models), absent from this frozen M2 excerpt",
     "set_agent_models: only next offers it" ->
