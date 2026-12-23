@@ -1,6 +1,7 @@
 package com.histmersion
 package config.research
 
+import domain.automation.autopilot.AutopilotPolicy
 import domain.automation.managers.Manager
 import domain.research.workflows.{ReviewManagerPolicy, SeedManagerKind}
 
@@ -17,6 +18,7 @@ final class ResearchManagersConfigSuite extends FunSuite:
       |  review { max-rounds = 3, rounds-cap = 5 }
       |  seed { max-articles = 6, min-sources = 5, max-overlap = 0.5, vocabulary = 40, overlap-sources = 1000 }
       |  approvals.auto { articles-per-goal-per-day = 6, max-goal-depth = 2 }
+      |  autopilot { max-unfinished-goals = 10 }
       |}""".stripMargin
 
   test("the review and seed kinds read master's agents.managers.review, managers.seed, seed and approvals.auto keys"):
@@ -29,6 +31,7 @@ final class ResearchManagersConfigSuite extends FunSuite:
     assertEquals(read.seed.maxRuns, Manager.Config.Count(1))
     assertEquals(read.seed.minSources, Manager.Config.Count(5))
     assertEquals(read.seed.maxGoalDepth, SeedManagerKind.Depth(2))
+    assertEquals(read.seed.maxUnfinishedGoals, AutopilotPolicy.Count(10))
 
   test("the review kind reads its round cap from agents.review.rounds-cap"):
     assert(ResearchManagersConfig.read(ConfigFactory.parseString(blocks.replace("rounds-cap = 5", ""))).isLeft)

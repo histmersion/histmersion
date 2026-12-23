@@ -79,6 +79,7 @@ final class AutopilotWiring(
       ApprovalDigestTick(
         controllers,
         queues,
+        ApprovalDigestTick.ManagerHolds(managers, storage.runs),
         new Live[AutopilotPolicy.Hour]:
           def current: AutopilotPolicy.Hour = read.current.digestHour
         ,
