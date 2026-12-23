@@ -25,7 +25,8 @@ object OwnerKey:
   object Text extends Newtype[String, Pure]:
     private[settings] def of(written: Access.Written): Text = carry(written.line)
 
-    extension (text: Text) private[settings] def firstLine: Option[Access.Written] = Access.Written.firstLine(unwrap(text))
+    extension (text: Text)
+      private[settings] def firstLine: Option[Access.Written] = Access.Written.firstLine(unwrap(text))
 
   def chosen(access: Access, stored: Option[Text], source: SecureRandom): OwnerKey =
     access.ownKey match

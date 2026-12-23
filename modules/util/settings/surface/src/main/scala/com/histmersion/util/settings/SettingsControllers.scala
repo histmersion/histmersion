@@ -22,21 +22,37 @@ final class SettingsControllers(settings: SettingsService^, answers: Answers) ex
   def page(prefix: Option[Field.Key])(using Granted.SettingsRead): Either[Problems, WirePage] =
     settings.page(prefix.map(_.transformInto[Setting.Key])).map(SettingsControllers.wire)
 
+  def reach(request: WireWrite): Setting.Reach =
+    if request.changes.map(SettingsControllers.edit).exists(_.key.reach == Setting.Reach.Administrative) then
+      Setting.Reach.Administrative
+    else Setting.Reach.Ordinary
+
   def write(request: WireWrite)(using Granted.SettingsWrite): Either[Problems, WireWritten] =
+    written(request, _.ordinary)
+
+  def administer(
+      request: WireWrite
+  )(using Granted.SettingsWrite, Granted.SettingsAdmin): Either[Problems, WireWritten] =
+    val _ = summon[Granted.SettingsAdmin]
+    written(request, Right(_))
+
+  private def written(request: WireWrite, allowed: Write => Either[Problems, Write])(using
+      Granted.SettingsWrite
+  ): Either[Problems, WireWritten] =
     NonEmptyVector
       .from(request.changes.map(SettingsControllers.edit))
       .toRight(NonEmptyVector.one(Write.Problem.NothingToChange))
-      .flatMap(edits =>
-        settings.write(
-          Write(
-            edits,
-            expected = request.version.transformInto[Option[Page.File.Version]],
-            consent =
-              if request.literalConsent == WireWrite.LiteralConsent(literal = true) then Write.Consent.Given
-              else Write.Consent.Withheld
-          )
+      .map(edits =>
+        Write(
+          edits,
+          expected = request.version.transformInto[Option[Page.File.Version]],
+          consent =
+            if request.literalConsent == WireWrite.LiteralConsent(literal = true) then Write.Consent.Given
+            else Write.Consent.Withheld
         )
       )
+      .flatMap(allowed)
+      .flatMap(settings.write)
       .map { written =>
         val reloaded =
           Option.when(request.reload == WireWrite.Reload(literal = true) && written.changed.nonEmpty)(settings.reload())

@@ -56,7 +56,7 @@ final class OwnerKeySuite extends FunSuite:
 
   test("two drawn keys differ"):
     val source = SecureRandom()
-    val lines = Vector.fill(2)(OwnerKey.chosen(access(None), None, source)).collect {
-      case OwnerKey.Drawn(_, line) => line.firstLine
+    val lines = Vector.fill(2)(OwnerKey.chosen(access(None), None, source)).collect { case OwnerKey.Drawn(_, line) =>
+      line.firstLine
     }
     assertEquals(lines.distinct.length, 2)

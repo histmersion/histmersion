@@ -11,6 +11,7 @@ object Permission:
   sealed trait InstanceRead extends Permission
   sealed trait SettingsRead extends Permission
   sealed trait SettingsWrite extends Permission
+  sealed trait SettingsAdmin extends Permission
   sealed trait ResearchRead extends Permission
   sealed trait ResearchWrite extends Permission
   sealed trait PersonalRead extends Permission
@@ -33,6 +34,7 @@ object Permission:
     given instanceRead: Named[InstanceRead] = Named(Name("instance.read"))
     given settingsRead: Named[SettingsRead] = Named(Name("settings.read"))
     given settingsWrite: Named[SettingsWrite] = Named(Name("settings.write"))
+    given settingsAdmin: Named[SettingsAdmin] = Named(Name("settings.admin"))
     given researchRead: Named[ResearchRead] = Named(Name("research.read"))
     given researchWrite: Named[ResearchWrite] = Named(Name("research.write"))
     given personalRead: Named[PersonalRead] = Named(Name("personal.read"))
@@ -51,6 +53,7 @@ object Permission:
         instanceRead,
         settingsRead,
         settingsWrite,
+        settingsAdmin,
         researchRead,
         researchWrite,
         personalRead,
