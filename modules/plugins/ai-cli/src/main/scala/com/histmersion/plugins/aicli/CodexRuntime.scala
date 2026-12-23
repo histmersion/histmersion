@@ -19,6 +19,7 @@ final class CodexRuntime(settings: CodexSettings) extends AiRuntime:
 
   def step(request: AiRuntime.Step, run: AiRun^): Either[AiFailure, AiRuntime.Ran] =
     for
+      _ <- ArgvWord.step(CodexSettings.command, request)
       role <- request.role.toRight(CodexRuntime.roleless)
       _ <- Either.cond(run.exists(CodexRuntime.profile(settings.home, role)), (), CodexRuntime.unprofiled(role))
       _ <- run.write(

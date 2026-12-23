@@ -16,6 +16,7 @@ final class OpencodeRuntime(settings: OpencodeSettings) extends AiRuntime:
 
   def step(request: AiRuntime.Step, run: AiRun^): Either[AiFailure, AiRuntime.Ran] =
     for
+      _ <- ArgvWord.step(OpencodeSettings.command, request)
       _ <- Either.cond(request.model.plain.contains('/'), (), OpencodeRuntime.unshaped(request.model))
       role <- request.role.toRight(OpencodeRuntime.roleless)
       _ <- Either.cond(run.exists(OpencodeRuntime.agent(role)), (), OpencodeRuntime.ungenerated(role))
