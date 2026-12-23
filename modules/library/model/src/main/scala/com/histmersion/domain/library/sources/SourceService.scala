@@ -1043,9 +1043,9 @@ object SourceService:
             state.set(
               kept
                 .modify(_.edges)
-                .using(_.filterNot(_.from == key) ++ wired.resolved)
+                .using(wired.resolvedOver(_, key))
                 .modify(_.unresolved)
-                .using(_.filterNot(_.from == key) ++ wired.parked)
+                .using(wired.parkedOver(_, key))
                 .modify(_.sources)
                 .using(values => values.updated(key, values(key).modify(_.updated).setTo(at)))
             )
@@ -1226,11 +1226,9 @@ object SourceService:
       val _ = state.updateAndGet((now: LibraryState) =>
         now
           .modify(_.edges)
-          .using(edges => joined(edges.filterNot(_.from == source.citekey) ++ wired.resolved, added = promoted))
+          .using(edges => joined(edges = wired.resolvedOver(edges, source.citekey), added = promoted))
           .modify(_.unresolved)
-          .using(parked =>
-            parked.filterNot(edge => edge.from == source.citekey || waiting.contains(edge)) ++ wired.parked
-          )
+          .using(parked => wired.parkedOver(parked.filterNot(waiting.contains), source.citekey))
           .modify(_.sources)
           .using(touched(_, waiting.map(_.from).toSet, source.updated))
       )

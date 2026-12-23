@@ -87,8 +87,20 @@ object Edge:
     def outgoing: Vector[Outgoing] =
       resolved.map(edge => Outgoing(Name.of(edge.to), edge.kind)) ++ parked.map(edge => Outgoing(edge.to, edge.kind))
 
+    def resolvedOver(edges: Vector[Edge], from: Citekey): Vector[Edge] =
+      Wired.kept(existing = edges, wired = resolved)(_.from == from, edge => (edge.to, edge.kind))
+
+    def parkedOver(waiting: Vector[Unresolved], from: Citekey): Vector[Unresolved] =
+      Wired.kept(existing = waiting, wired = parked)(_.from == from, edge => (edge.to, edge.kind))
+
   object Wired:
     def none: Wired = Wired(resolved = Vector.empty, parked = Vector.empty)
+
+    private def kept[E, K](existing: Vector[E], wired: Vector[E])(ours: E -> Boolean, key: E -> K): Vector[E] =
+      val wanted = wired.map(key).toSet
+      val retained = existing.filter(edge => !ours(edge) || wanted.contains(key(edge)))
+      val held = retained.filter(ours).map(key).toSet
+      retained ++ wired.filterNot(edge => held.contains(key(edge))).distinctBy(key)
 
     def settled(
         from: Citekey,

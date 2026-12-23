@@ -180,8 +180,16 @@ final class PostgresSourceRepository(
     yield Edge.Wired(resolved = resolved, parked = parked)
 
   def rewire(citekey: Citekey, wired: Edge.Wired, stamp: Source.Time)(using WriteTx): Either[Problems, Unit] =
-    val _ = sql"DELETE FROM edges WHERE src = $citekey".update.written
-    val _ = sql"DELETE FROM unresolved_edges WHERE src = $citekey".update.written
+    val resolvedTargets = wired.resolved.map(_.to)
+    val resolvedKinds = wired.resolved.map(edge => KindWord.of(edge.kind))
+    val parkedTargets = wired.parked.map(_.to)
+    val parkedKinds = wired.parked.map(edge => KindWord.of(edge.kind))
+    val _ = sql"""DELETE FROM edges e WHERE e.src = $citekey AND NOT EXISTS (
+                    SELECT 1 FROM unnest($resolvedTargets::text[], $resolvedKinds::text[]) AS w(dst, kind)
+                     WHERE w.dst = e.dst AND w.kind = e.kind)""".update.written
+    val _ = sql"""DELETE FROM unresolved_edges e WHERE e.src = $citekey AND NOT EXISTS (
+                    SELECT 1 FROM unnest($parkedTargets::text[], $parkedKinds::text[]) AS w(dst, kind)
+                     WHERE w.dst = e.dst AND w.kind = e.kind)""".update.written
     val _ = wired.resolved.map(edge => sql"""INSERT INTO edges (src, dst, kind, creator, created_at)
             VALUES (${edge.from}, ${edge.to}, ${KindWord.of(edge.kind)},
                     ${StoredCreator.column(edge.creator)}, ${edge.created})

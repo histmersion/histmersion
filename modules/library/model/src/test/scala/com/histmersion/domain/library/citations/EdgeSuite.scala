@@ -15,6 +15,33 @@ final class EdgeSuite extends FunSuite:
   private def at: Edge.Time =
     Edge.Time.lift.carried(Source.Time.of(Clock.fixed(Instant.parse("2026-12-05T10:00:00Z"), ZoneOffset.UTC)))
 
+  test("rewiring keeps an unchanged edge as stored, adds the new, drops the removed and leaves other sources alone"):
+    val other = Citekey("zqgamma2010_road")
+    val stored = Vector(
+      Edge(from = tell, to = cove, kind = Edge.Kind.Cites, creator = manual, created = Some(at)),
+      Edge(from = tell, to = other, kind = Edge.Kind.Refutes, creator = manual, created = Some(at)),
+      Edge(from = cove, to = tell, kind = Edge.Kind.Cites, creator = manual, created = Some(at))
+    )
+    val wired = Edge.Wired(
+      resolved = Vector(
+        Edge(from = tell, to = cove, kind = Edge.Kind.Cites, creator = robot, created = None),
+        Edge(from = tell, to = cove, kind = Edge.Kind.Confirms, creator = robot, created = None)
+      ),
+      parked = Vector(Edge.Unresolved(from = tell, to = Edge.Name("zqlater"), kind = Edge.Kind.Cites, creator = robot))
+    )
+    assertEquals(
+      wired.resolvedOver(stored, tell),
+      Vector(
+        stored(0),
+        stored(2),
+        Edge(from = tell, to = cove, kind = Edge.Kind.Confirms, creator = robot, created = None)
+      )
+    )
+    val waiting =
+      Vector(Edge.Unresolved(from = tell, to = Edge.Name("zqlater"), kind = Edge.Kind.Cites, creator = manual))
+    assertEquals(wired.parkedOver(waiting, tell), waiting)
+    assertEquals(Edge.Wired.none.resolvedOver(stored, tell), Vector(stored(2)))
+
   test("a name is trimmed; a blank one is absent; its target is its trimmed lower-case citekey, if it is one"):
     assertEquals(Edge.Name(" zqbeta2001_cove ").trimmed, Edge.Name("zqbeta2001_cove"))
     assertEquals(Edge.Name("  ").present, None)
