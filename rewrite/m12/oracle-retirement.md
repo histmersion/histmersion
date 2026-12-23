@@ -30,7 +30,7 @@ Mean and worst wall time per suite over the last 150 pre-push logs (`.claude/not
 | ResearchApplyReplaySuite | 7.3 | 49.8 | 1 | **retired** (§2.16) |
 | AiTrafficSuite | 6.6 | 23.6 | 4 | **converted** (§2.14) |
 | RestoreReplaySuite | 6.4 | 45.1 | 1 | **converted** to `RestoreRoundTripSuite` (§2.17) |
-| every other replay (38 suites) | < 6.2 each, 62.4 together | | | MediaLicenceReplaySuite (4.2 s) **retired** (§2.4); LibraryOracleReplaySuite, LibraryWrittenReplaySuite **retired** (§2.19, §2.20); LibraryFormatReplaySuite **converted** (§2.21); LibraryReferrersReplaySuite, LibraryLintReplaySuite **retired** (§2.22, §2.23); OcrReplaySuite **converted** (§2.24); IngestReplaySuite, IdentifierIngestReplaySuite **converted** (§2.25); AcquireOracleReplaySuite **retired** (§2.26); MediaApplyReplaySuite **converted** (§2.27); LibraryApplyReplaySuite, LibraryDomainPlanSuite **converted** (§2.29, §2.30); MergeResolutionReplaySuite **retired** (§2.31); AutomationOperationsReplaySuite, CollectionsReplaySuite, LibraryImportReplaySuite, DataTreeReplaySuite **converted** (§2.32–§2.35); BackupOracleSuite, PeriodsOracleSuite, MediaLicencesOracleSuite, BasemapCreditsOracleSuite **converted**, BasemapMasterRoutesSuite **retired** (§2.36–§2.39); BasemapOracleSuite, BasemapStorageOracleSuite, BasemapJobKindsOracleSuite **converted** (§2.40); DiscoveryReplaySuite **converted** (§2.41); RecordedRequestsSuite **converted** (§2.42); the four util-basemap byte-parity oracles **converted** (§2.43) |
+| every other replay (38 suites) | < 6.2 each, 62.4 together | | | MediaLicenceReplaySuite (4.2 s) **retired** (§2.4); LibraryOracleReplaySuite, LibraryWrittenReplaySuite **retired** (§2.19, §2.20); LibraryFormatReplaySuite **converted** (§2.21); LibraryReferrersReplaySuite, LibraryLintReplaySuite **retired** (§2.22, §2.23); OcrReplaySuite **converted** (§2.24); IngestReplaySuite, IdentifierIngestReplaySuite **converted** (§2.25); AcquireOracleReplaySuite **retired** (§2.26); MediaApplyReplaySuite **converted** (§2.27); LibraryApplyReplaySuite, LibraryDomainPlanSuite **converted** (§2.29, §2.30); MergeResolutionReplaySuite **retired** (§2.31); AutomationOperationsReplaySuite, CollectionsReplaySuite, LibraryImportReplaySuite, DataTreeReplaySuite **converted** (§2.32–§2.35); BackupOracleSuite, PeriodsOracleSuite, MediaLicencesOracleSuite, BasemapCreditsOracleSuite **converted**, BasemapMasterRoutesSuite **retired** (§2.36–§2.39); BasemapOracleSuite, BasemapStorageOracleSuite, BasemapJobKindsOracleSuite **converted** (§2.40); DiscoveryReplaySuite **converted** (§2.41); RecordedRequestsSuite **converted** (§2.42); the four util-basemap byte-parity oracles **converted** (§2.43); the media import contracts, MergePlanOracleSuite, PagesOracleSuite **converted**, FindingOracleSuite **retired** (§2.45–§2.48) |
 
 All replays together: about 562 s of mean suite time per full run. Not replays, but as heavy: the Postgres contract
 suites `PostgresAssetServiceSuite` and `PostgresAsciiAssetServiceSuite` (about 125 s each, 89 cases, one scratch
@@ -1489,6 +1489,11 @@ contract tests; this table is the list M12 reads.
 | NaturalEarthOracleSuite, SeaFloorOracleSuite, RangeExtractOracleSuite, BasemapTreeOracleSuite | generate the labels and sea-floor archives, extract ranges of remote archives, run the combined basemap workload with demand caches and removal | the §2.43 suites; NaturalEarthSuite; NaturalEarthTilesSuite; GebcoSeaFloorSuite; EtopoFetchSuite; BasemapServiceContract |
 | RecordedRequestsSuite (byte comparison) | send each HTTP AI provider a request its API accepts (Anthropic, OpenAI, a local server; strict and open tools; typed answers) | ProviderRequestsSuite (§2.42); JsonSuite (the strict schema); AiTrafficSuite |
 | DiscoveryReplaySuite | discover literature, look a work up, read a Wikipedia article's references, list and apply references and follow-ups, refresh the retraction mirror, assess and write a status, over REST and MCP | DiscoveryRoutesSuite (§2.41); DiscoveryHandlersSuite; DiscoveryMarkdownSuite |
+| OwnImportOracleContract | preview, import and refresh a plugin's own picture collection; a searched collection with renditions | OwnImportContract on both twins (§2.45) |
+| BuiltinImportOracleContract | preview and import each of the ten builtin picture collections, with licences, links, checkpoints and Commons categories | BuiltinImportContract on both twins (§2.45); the plugins/media parser suites |
+| MergePlanOracleSuite | plan a merge with answers, refusals and edition policies; findings near duplicates; score gates | MergePlanScenariosSuite (§2.46); LibraryPlanningContractSuite; PlanQuestionsSuite; MergePlannerSuite |
+| FindingOracleSuite | read master's findings with their periods | MasterLibraryLoadSuite (§2.47); FindingServiceContract |
+| PagesOracleSuite | render a source's page and its fragments | SourcePageSuite (§2.48) |
 
 ## 6. CI wiring
 
@@ -1497,31 +1502,32 @@ None needed so far: the retired suites run inside `server/test`, and nothing nam
 
 ## 7. Closing summary (2026-12-23)
 
-Converted, reduced or retired: 46 replay suites in §2.1–§2.42 (two of them reduced to master-data loading laws), with
-144 recorded mutations (#1–#145, #112 unused); every
-capability they exercised has its row in §5, held by functional, law or two-twin contract suites.
+Converted, reduced or retired: 55 replay suites in §2.1–§2.48 (two of them reduced to master-data loading laws, one
+folded into another), with 162 recorded mutations (#1–#163, #112 unused; #154 and #158 recorded as masked); every
+capability they exercised has its row in §5, held by functional, law or two-twin contract suites. §2.49 moved the AI
+traffic suite's last recorded input into code, §2.50 made the master-archive import cheaper.
 
 **Time.** The heaviest replays, in twelve groups (MediaOracleRead, DataMergePlan, ResearchOracleReplay with ServedTool,
 CatalogueReplay, MediaLinkOracle, CatalogueOracle, MediaCard, the three media writes, MediaContribution, LibraryOracle,
 DataReplay, ResearchApply) took about 403 s of mean suite time per full run; their replacements take about 50 s
 (§2.1–§2.16 time lines). The smaller ones roughly break even: the comparisons were cheap, and a converted suite that
 asserts outcomes runs the same scenario. About 350 s of suite time per full run is saved, a little under six minutes
-of CPU; the wall-clock saving in CI is smaller because the DB-backed suites run in parallel groups. What remains of
-replay-shaped suites takes about 80 s mean, of which `MasterArchiveImportSuite` alone is 54 s (14 pre-push runs;
-§2.9 measured about 20 s locally) and the next candidate for a look.
+of CPU; the wall-clock saving in CI is smaller because the DB-backed suites run in parallel groups. The §2.43–§2.48
+conversions cost a few seconds more than the comparisons did (about +5 s, mostly two Postgres scratch databases for
+the media imports and replanning in the merge scenarios). `MasterArchiveImportSuite` (about 49 s mean on the queue)
+no longer builds a composition per import: 31.5 s → 21.5 s locally (§2.50); the queue's figure should fall by more,
+since that work was CPU-bound.
 
 **What remains, and why** (the inventory's `replay-suite` rows and their readers):
 
 | suite | mean s | reads | why it stays for now |
 |---|---:|---|---|
-| MasterArchiveImportSuite (reduced, §2.9) | 54.4 | master's bundle archives | a data-survival law, not an answer comparison: master's existing archives import without losing a row. It holds until cut-over (the owner's bar: no data lost) |
-| MasterLibraryLoadSuite (reduced, §2.12) | 1.7 | master's library dumps | likewise: master's dumps still load |
-| AiTrafficSuite (converted, §2.14) | 6.6 | `traffic/ai.txt`, for inputs only | its assertions are outcomes and wire laws; the transcript only supplies the offered tools and schemas, which could move into code as §2.42 did |
-| PostgresOwnImportOracleSuite, PostgresBuiltinImportOracleSuite, InMemoryOwnImportOracleSuite, InMemoryBuiltinImportOracleSuite (over `OwnImportOracleContract`, `BuiltinImportOracleContract`) | 5.3 together | `oracle/media/imports.txt` and its traffic | not yet converted: the media collections' import reports and stored renditions compared with master's; the next component, the same shape as §2.33 |
-| MergePlanOracleSuite | 1.3 | `merge/plans.txt` | not yet converted: every recorded merge-plan scenario replayed; the planning contracts (§2.30) already hold most of it |
-| FindingOracleSuite (library infra), PagesOracleSuite (library surface) | 2.3 together | master's finding order, `oracle/pages/pages.txt` | not yet converted: one ordering answer, and the source and article pages' fragments (chips, statuses, links) |
+| MasterArchiveImportSuite (reduced, §2.9, §2.50) | about 49 (queue), 21.5 locally | master's bundle archives | a data-survival law, not an answer comparison: master's existing archives import without losing a row. It holds until cut-over (the owner's bar: no data lost) |
+| MasterLibraryLoadSuite (reduced, §2.12, §2.47) | 1.7 | master's library dumps | likewise: master's dumps, sources and findings still load as master meant them |
+| ImportReportsSuite, `OpenLibraryOracle` in AssetServiceContract, `ImportRows.ofProviders`, ImportsSurfaceContract and RegisteredMediaContract (one refusal each) | small; within their suites | `oracle/media/imports.txt`, `covers.txt` | not replay suites, but the last readers of the media import answers (§2.45): a report codec sample, the Open Library covers sequence, stored rows and two refusal texts. The next media candidates |
+| ArticleRenderSuite (server views) | small | the server's `oracle/pages/pages.txt` | the article page's fragments compared with master's markup, as §2.48 did for the source page; the next candidate |
 | MediaTrafficSuite, RecordedAnswersSuite (plugins/media) | 2.3 together | recorded upstream answers of the media collections | recorded upstream fixtures rather than master answers (what Met, Cleveland, AIC, LoC answered); they test reading real upstream shapes and stay as fixtures unless a provider's answer is better written as a crafted one |
-| DataOracleSuite, DataCaptureOracleSuite, AutomationCaptureSuite, OracleAnswerSuite | 4.7 together | the M8 ledger, the capture and its provenance, the answer helper | bookkeeping of the replays, not replays: they keep the ledger (470 `same`, 545 `retired`) and the capture honest, and go when the last ledger reader goes |
+| DataOracleSuite, DataCaptureOracleSuite, AutomationCaptureSuite, OracleAnswerSuite | 4.7 together | the M8 ledger, the capture and its provenance, the answer helper | bookkeeping of the replays, not replays: they keep the ledger (166 `same`, 849 `retired`) and the capture honest, and go when the last ledger reader goes |
 
-**Capability rows held by laws**: all of §5 (the 57 rows as of §2.42). None of them depends on a master answer any more,
+**Capability rows held by laws**: all of §5 (the 63 rows as of §2.48). None of them depends on a master answer any more,
 except through `MasterArchiveImportSuite` and `MasterLibraryLoadSuite`, whose claim is that master's data survives.
