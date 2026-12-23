@@ -98,10 +98,31 @@ final class AutomationExchange(
               captured.aliases.map(GoalLine.alias)
             ),
             incoming = AutomationExchange.Snapshot(incomingGoals, incomingQueue, incomingAliases),
-            codec
+            codec,
+            unkept = unkept(request, Kind.Goal.entry, incomingGoals.map(line => Text.payload(writeToString(line)))) ++
+              unkept(request, Kind.QueueItem.entry, incomingQueue.map(line => Text.payload(writeToString(line))))
           )
         yield run
       case _ => Left(NonEmptyVector.one(MergeRule.Set.Refused.UnexpectedSnapshot))
+
+  private def unkept(
+      request: MergePlanner.Request,
+      name: Entry.Name,
+      written: Vector[Bundle.Payload]
+  ): Vector[PlanQuestions.Text] =
+    request.entries
+      .filter(_.name == name)
+      .zip(written)
+      .zipWithIndex
+      .flatMap { (pair, index) =>
+        Size
+          .line(index + 1)
+          .toOption
+          .flatMap(line =>
+            codec.unkept(entries.find(_.name == name).get, read = pair._1.payload, written = pair._2, line)
+          )
+          .map(_.note)
+      }
 
   private def read[A: JsonValueCodec](request: MergePlanner.Request, name: Entry.Name): Either[Problems, Vector[A]] =
     request.entries.filter(_.name == name).zipWithIndex.foldLeft[Either[Problems, Vector[A]]](Right(Vector.empty)) {
@@ -216,7 +237,12 @@ final class AutomationExchange(
 object AutomationExchange:
   final case class Snapshot(goals: Vector[GoalLine], queue: Vector[QueueLine], aliases: Vector[GoalLine.Alias])
 
-  def planned(local: Snapshot, incoming: Snapshot, codec: Bundle.Codec): Either[Problems, PlanRun] =
+  def planned(
+      local: Snapshot,
+      incoming: Snapshot,
+      codec: Bundle.Codec,
+      unkept: Vector[PlanQuestions.Text] = Vector.empty
+  ): Either[Problems, PlanRun] =
     val encoding = Encoding(codec, local.goals ++ incoming.goals, local.queue ++ incoming.queue)
     def rows[A, B](values: Vector[A])(read: A => Either[Problems, B]): Either[Problems, Vector[B]] =
       values.foldLeft[Either[Problems, Vector[B]]](Right(Vector.empty))((done, value) =>
@@ -234,7 +260,8 @@ object AutomationExchange:
         right = incoming.aliases.map(_.transformInto[StoredGoal.Alias]),
         left = local.aliases.map(_.transformInto[StoredGoal.Alias])
       ),
-      encoding
+      encoding,
+      unkept = unkept
     )
 
   final private case class Captured(

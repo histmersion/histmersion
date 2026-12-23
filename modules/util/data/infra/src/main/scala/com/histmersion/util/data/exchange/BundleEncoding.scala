@@ -37,6 +37,12 @@ object BundleEncoding extends Bundle.Codec:
       BundleEncoding.checked(entry, payload, line)
     def corrected(entry: Entry, payload: Bundle.Payload, line: Bundle.File.Lines): Either[Problems, Bundle.Corrected] =
       BundleEncoding.corrected(entry, payload, line)
+    def unkept(
+        entry: Entry,
+        read: Bundle.Payload,
+        written: Bundle.Payload,
+        line: Bundle.File.Lines
+    ): Option[Bundle.Corrected.Unkept] = BundleEncoding.unkept(entry, read, written, line)
     def bytes(payload: Bundle.Payload): Vector[Byte] = BundleEncoding.bytes(payload)
     def sha256(bytes: Vector[Byte]): Bundle.Digest = BundleEncoding.sha256(bytes)
     def contentId(
@@ -164,6 +170,34 @@ object BundleEncoding extends Bundle.Codec:
         loop(PeriodLocator.periods(obj).toList, obj, Nil)
       }
     }
+
+  def unkept(
+      entry: Entry,
+      read: Bundle.Payload,
+      written: Bundle.Payload,
+      line: Bundle.File.Lines
+  ): Option[Bundle.Corrected.Unkept] =
+    def lost(path: String, before: Json, after: Option[Json]): Vector[String] =
+      (before.asObject, before.asArray) match
+        case (Some(fields), _) =>
+          fields.fields.toVector.flatMap { (name, value) =>
+            val at = if path.isEmpty then name else s"$path.$name"
+            lost(at, value, after.flatMap(_.asObject).flatMap(_(name)).filterNot(_.isNull))
+          }
+        case (None, Some(values)) =>
+          val kept = after.flatMap(_.asArray).getOrElse(Vector.empty)
+          values.toVector.zipWithIndex.flatMap((value, index) =>
+            lost(s"$path[${index.toString}]", value, kept.lift(index))
+          )
+        case (None, None) => Vector(path).filter(_ => !before.isNull && after.isEmpty)
+    try
+      val fields = lost(
+        "",
+        readFromString[Json](Bundle.Payload.text(read)),
+        Some(readFromString[Json](Bundle.Payload.text(written)))
+      ).filterNot(path => path == "rev").map(Bundle.Corrected.Field.read)
+      NonEmptyVector.from(fields).map(Bundle.Corrected.Unkept(entry.name, line, _))
+    catch case _: JsonReaderException => None
 
   private object PeriodLocator:
     final case class Found(field: Bundle.Corrected.Field, bounds: Bundle.Corrected.Bounds, at: Found.At):

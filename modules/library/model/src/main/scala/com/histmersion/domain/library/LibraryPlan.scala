@@ -677,6 +677,19 @@ final case class LibraryPlan(
       targets(value.source)
     )).distinct.sorted(using Citation.listed)
     val loops = joined.filter(value => value.target == Citation.Target.Record(value.source))
+    val present = (sources.left ++ sources.right ++ next.sources.right)
+      .flatMap(value => Vector(value.value.uid, value.line.uid, value.line.foreign))
+      .toSet ++ targets
+    val stranded = next.citations.right
+      .map(_.localized(mapped))
+      .flatMap(value =>
+        value.target match
+          case Citation.Target.Record(uid) => Option.when(!present(uid))(value -> uid)
+          case Citation.Target.Name(_)     => None
+      )
+    val citing = (sources.left ++ sources.right ++ next.sources.right)
+      .flatMap(value => Vector(value.value.uid -> value.value.citekey, value.line.foreign -> value.value.citekey))
+      .toMap
     val retained = joined.filterNot(loops.contains)
     val grown =
       targets.filter(uid => retained.filter(_.source == uid).toSet != next.citations.left.filter(_.source == uid).toSet)
@@ -691,6 +704,8 @@ final case class LibraryPlan(
         .using(_ ++ writes)
         .modify(_.notices)
         .using(_ ++ loops.map(value => Text.selfLoop(value.kind)))
+        .modify(_.notes)
+        .using(_ ++ stranded.map((value, uid) => Text.stranded(value, uid, citing.get(value.source))))
         .modify(_.effects.tally)
         .using(_ ++ Vector.fill(loops.size)(PlanMerge.Count.SelfLoopsDropped))
     )
@@ -985,6 +1000,13 @@ object LibraryPlan:
     def selfLoop(kind: Citation.Kind): PlanQuestions.Text = PlanQuestions.Text.lift.carried(
       carry(s"edge ${unwrap(lift.carried(kind))} from a source to itself (both ends merged into one) — left out")
     )
+    def stranded(value: Citation, target: Id[Record], citing: Option[Citekey]): PlanQuestions.Text =
+      PlanQuestions.Text.lift.carried(
+        carry(
+          s"edge ${unwrap(lift.carried(value.kind))} from ${citing.fold(value.source.toString)(key => s"$key")} " +
+            s"to record ${target.toString} is left out, as that source is neither here nor in the bundle"
+        )
+      )
     def cautious(left: Finding.Id, right: Finding.Id): PlanQuestions.Text = PlanQuestions.Text.lift.carried(
       carry(
         s"finding ${unwrap(lift.carried(left))}: the same claim as the bundle's ${unwrap(lift.carried(right))} at another confidence — the more cautious is kept"

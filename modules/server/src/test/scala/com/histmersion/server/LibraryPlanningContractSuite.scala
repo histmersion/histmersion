@@ -359,6 +359,39 @@ final class LibraryPlanningContractSuite extends FunSuite:
       }
     }
 
+    test(s"$label: an edge to a source neither here nor in the bundle is left out and said in the notes") {
+      fixture(twin) { home =>
+        val work = MemoryWorld(SharedMemory(), 77L)
+        val foreign = insert(work, Citekey("zzwork1995_walls"), put)
+        val definition = home.exchange.entries.find(_.name == Entry.Name("entities/edges.ndjson")).get
+        val absent = Id.of[Record](new UUID(0L, 999L))
+        val edge = PlanMerge.Entry(
+          definition.name,
+          result(
+            codec.stamped(
+              definition,
+              Text.payload(
+                writeToString(
+                  LibraryLine.Resolved(srcUid = foreign.uid, dstUid = absent, KindWord.of(Edge.Kind.Cites))
+                )
+              ),
+              Bundle.File.Lines(1)
+            )
+          )
+        )
+        val planned = result(planner(home).plan(request(work).modify(_.entries).using(_ :+ edge))(using readGrant))
+        assertEquals(planned.problems, Vector.empty)
+        val notes = planned.merge.notes.map(Text.message)
+        assert(
+          notes.exists(note =>
+            note.startsWith("edge cites from ") &&
+              note.endsWith(s"to record ${absent.toString} is left out, as that source is neither here nor in the bundle")
+          ),
+          notes.toString
+        )
+      }
+    }
+
     test(s"$label: file planning streams native exports through temporary storage without publishing or writes") {
       fixture(twin) { home =>
         val work = MemoryWorld(SharedMemory(), 77L)

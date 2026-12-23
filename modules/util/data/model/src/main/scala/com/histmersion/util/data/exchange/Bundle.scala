@@ -136,6 +136,13 @@ object Bundle:
             "(no year 0: a start at 0 is 1, an end at 0 is -1; no start before -10000000)"
         )
 
+    final case class Unkept(entry: Entry.Name, line: File.Lines, fields: NonEmptyVector[Field]) derives CanEqual:
+      def note: PlanQuestions.Text =
+        PlanQuestions.Text.read(
+          s"$entry line $line: ${fields.toVector.mkString(", ")} not kept, as this version has no place for " +
+            "them; the rest of the record is imported"
+        )
+
     private def spelled(bounds: Bounds): String =
       s"${bounds.start.fold("open")(year => s"$year")}..${bounds.end.fold("open")(year => s"$year")}"
 
@@ -221,6 +228,7 @@ object Bundle:
     def stamped(entry: Entry, payload: Payload, line: File.Lines): Either[Problems, Payload]
     def checked(entry: Entry, payload: Payload, line: File.Lines): Either[Problems, Unit]
     def corrected(entry: Entry, payload: Payload, line: File.Lines): Either[Problems, Corrected]
+    def unkept(entry: Entry, read: Payload, written: Payload, line: File.Lines): Option[Corrected.Unkept]
     def bytes(payload: Payload): Vector[Byte]
     def sha256(bytes: Vector[Byte]): Digest
     def contentId(metadata: Metadata, scope: Scope, files: Vector[File], blobs: Vector[Blob]): Id[Bundle]

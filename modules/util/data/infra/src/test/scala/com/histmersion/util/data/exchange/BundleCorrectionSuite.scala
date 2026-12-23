@@ -103,3 +103,32 @@ final class BundleCorrectionSuite extends FunSuite:
     assertEquals(span("0..").verdict, Bundle.Corrected.Bounds.Verdict.Fixed(span("1..")))
     assertEquals(span("-20000000..-20000000").verdict, Bundle.Corrected.Bounds.Verdict.Unfixable)
     assertEquals(span("0..0").verdict, Bundle.Corrected.Bounds.Verdict.Unfixable)
+
+  test("what a record says that its typed line does not write back is listed by path; nulls and empties are not"):
+    val read = Bundle.Payload.read(
+      """{"uid":"u","plan":{"steps":[{"tool":"a","extra":1},{"tool":"b"}],"budget":null,"hint":"h"},""" +
+        """"creator":{"kind":"agent","run":"r1"},"tags":[],"meta":{},"rev":"x"}"""
+    )
+    val written = Bundle.Payload.read(
+      """{"uid":"u","plan":{"steps":[{"tool":"a"},{"tool":"b"}]},"creator":{"kind":"agent"},"tags":[]}"""
+    )
+    assertEquals(
+      BundleEncoding.unkept(entry, read = read, written = written, line),
+      Some(
+        Bundle.Corrected.Unkept(
+          entry.name,
+          line,
+          NonEmptyVector.of(
+            Bundle.Corrected.Field("plan.steps[0].extra"),
+            Bundle.Corrected.Field("plan.hint"),
+            Bundle.Corrected.Field("creator.run")
+          )
+        )
+      )
+    )
+    assertEquals(BundleEncoding.unkept(entry, read = written, written = written, line), None)
+    assert(
+      BundleEncoding
+        .unkept(entry, read = read, written = written, line)
+        .exists(_.note.toString.contains("entities/places.ndjson line 7: plan.steps[0].extra, plan.hint, creator.run"))
+    )
