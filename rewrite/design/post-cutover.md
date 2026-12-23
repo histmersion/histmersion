@@ -300,6 +300,17 @@ without a new edge. The agent tools are `AgentTool.Contribution`s that research 
 - `artifact_refs`: `artifact_uid`, `n`, `kind`, `ref`: every corpus object a version cites, for the referrers and the
   "used in" lists.
 
+**Versioned like articles** (owner decision 2026-12-23). Artifacts use the same version model and surfaces as articles
+(`domain.research.articles`: `Article.Version`, `VersionsControllers`, `VersionRow`, the operations `article_versions`
+and `article_version`): every write — the agent's, the person's, a refresh, a restore — records a version with who made
+it, when and why; the person lists an artifact's versions, opens any one (rendered as it was, with its own data
+snapshot), compares two, and restores one (a restore appends, never rewrites). The operations mirror the article ones
+(`artifact_versions`, `artifact_version`, plus `artifact_restore`), on REST, MCP and the CLI, and the web UI reuses the
+article window's version list. Where the article code can be shared rather than copied (the version list, the
+comparison, the restore rule), the artifact slice extracts it into a shared research part first, so the two cannot
+drift; the slice's contract suite runs the same version laws on both. Bundles carry every version, and an import
+merges them as articles' versions are merged.
+
 Why the database and not a file store: artifacts are small (the default caps of question AQ7 are 2 MB per version
 and 200 versions per artifact). Backups already cover the database. The bundle mechanism carries rows. Pictures are
 not copied: a version references `picture:<uid>`, and the server serves it through the artifact's media route (§3.6).
@@ -657,6 +668,7 @@ cheap. None of them changes the cut-over's scope:
 | AQ6 | Standalone export (zip) | now / later | **later** (A9) |
 | AQ7 | Size caps | per version and per artifact | proposal: 2 MB per version, 200 versions, as settings |
 | AQ8 | Bundles carry artifacts | yes / no | **yes**, merged as a union of versions |
+| AQ12 | Versioning | like articles · own model | **decided (owner, 2026-12-23): like articles** — same version model, list, view, compare and restore, shared code where possible (§3.3) |
 | AQ9 | Hand editing by the person | now / later | **later**: v1 has restore; an editor for blocks follows |
 | AQ10 | The page runtime | (a) a new Scala.js part `artifact-runtime` (enforcement change) · (b) a second entry point of `web` | **(a)**: a small, separately reviewed script per page |
 | AQ11 | Deleting a cited source or place | (a) allowed; the page keeps its snapshot and marks the ref gone · (b) refused while an artifact cites it | **(a)** |
