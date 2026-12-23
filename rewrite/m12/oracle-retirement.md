@@ -30,7 +30,7 @@ Mean and worst wall time per suite over the last 150 pre-push logs (`.claude/not
 | ResearchApplyReplaySuite | 7.3 | 49.8 | 1 | **retired** (§2.16) |
 | AiTrafficSuite | 6.6 | 23.6 | 4 | **converted** (§2.14) |
 | RestoreReplaySuite | 6.4 | 45.1 | 1 | **converted** to `RestoreRoundTripSuite` (§2.17) |
-| every other replay (38 suites) | < 6.2 each, 62.4 together | | | MediaLicenceReplaySuite (4.2 s) **retired** (§2.4); LibraryOracleReplaySuite, LibraryWrittenReplaySuite **retired** (§2.19, §2.20); LibraryFormatReplaySuite **converted** (§2.21); LibraryReferrersReplaySuite, LibraryLintReplaySuite **retired** (§2.22, §2.23); OcrReplaySuite **converted** (§2.24); IngestReplaySuite, IdentifierIngestReplaySuite **converted** (§2.25); AcquireOracleReplaySuite **retired** (§2.26); MediaApplyReplaySuite **converted** (§2.27); LibraryApplyReplaySuite, LibraryDomainPlanSuite **converted** (§2.29, §2.30); MergeResolutionReplaySuite **retired** (§2.31); AutomationOperationsReplaySuite, CollectionsReplaySuite, LibraryImportReplaySuite, DataTreeReplaySuite **converted** (§2.32–§2.35); BackupOracleSuite, PeriodsOracleSuite, MediaLicencesOracleSuite, BasemapCreditsOracleSuite **converted**, BasemapMasterRoutesSuite **retired** (§2.36–§2.39); BasemapOracleSuite, BasemapStorageOracleSuite, BasemapJobKindsOracleSuite **converted** (§2.40); DiscoveryReplaySuite **converted** (§2.41); RecordedRequestsSuite **converted** (§2.42) |
+| every other replay (38 suites) | < 6.2 each, 62.4 together | | | MediaLicenceReplaySuite (4.2 s) **retired** (§2.4); LibraryOracleReplaySuite, LibraryWrittenReplaySuite **retired** (§2.19, §2.20); LibraryFormatReplaySuite **converted** (§2.21); LibraryReferrersReplaySuite, LibraryLintReplaySuite **retired** (§2.22, §2.23); OcrReplaySuite **converted** (§2.24); IngestReplaySuite, IdentifierIngestReplaySuite **converted** (§2.25); AcquireOracleReplaySuite **retired** (§2.26); MediaApplyReplaySuite **converted** (§2.27); LibraryApplyReplaySuite, LibraryDomainPlanSuite **converted** (§2.29, §2.30); MergeResolutionReplaySuite **retired** (§2.31); AutomationOperationsReplaySuite, CollectionsReplaySuite, LibraryImportReplaySuite, DataTreeReplaySuite **converted** (§2.32–§2.35); BackupOracleSuite, PeriodsOracleSuite, MediaLicencesOracleSuite, BasemapCreditsOracleSuite **converted**, BasemapMasterRoutesSuite **retired** (§2.36–§2.39); BasemapOracleSuite, BasemapStorageOracleSuite, BasemapJobKindsOracleSuite **converted** (§2.40); DiscoveryReplaySuite **converted** (§2.41); RecordedRequestsSuite **converted** (§2.42); the four util-basemap byte-parity oracles **converted** (§2.43) |
 
 All replays together: about 562 s of mean suite time per full run. Not replays, but as heavy: the Postgres contract
 suites `PostgresAssetServiceSuite` and `PostgresAsciiAssetServiceSuite` (about 125 s each, 89 cases, one scratch
@@ -1231,6 +1231,42 @@ upstream's answer (error statuses, malformed bodies, timeouts) are not re-sent: 
 seven shapes above, and reading the answers is `AnswerReadingSuite`'s and `AiTrafficSuite`'s.
 Time: mean 1.7 s over 28 pre-push runs (worst 8.8 s) → 0.6 s.
 
+### 2.43 Generated basemap archives — `NaturalEarthOracleSuite`, `SeaFloorOracleSuite`, `RangeExtractOracleSuite`, `BasemapTreeOracleSuite` (converted)
+
+What they did (util-basemap): generated the labels archive from ten synthetic features, the ETOPO1 and GEBCO
+archives from synthetic PNGs and a grid, five range extracts from two synthetic inputs, and the combined workload's
+whole tree (four layers, two focus archives, five demanded tiles, a removal), and compared every byte with what the
+pinned master service wrote, plus the extracts' recorded range requests and the tree's job descriptions.
+
+Now `NaturalEarthPipelineSuite`, `SeaFloorPipelineSuite`, `RangeExtractSuite` and `BasemapTreeSuite`, the same inputs,
+reading each archive back through `ArchiveTiles` (every addressed tile, the header, the metadata):
+
+| law | |
+|---|---|
+| the labels archive serves exactly the tiles `NaturalEarthTiles.generate` makes from the labels `NaturalEarth.parse` reads inside the region (with its margin), to the source's maximum zoom; records source, normalised bbox, fetch time and credit; deterministic | NaturalEarthPipelineSuite |
+| ETOPO1 serves exactly the answered template PNGs as sent and leaves the 404 out; GEBCO serves one 256×256 PNG for each tile its region touches (edges included) and no other; both record region and fetch time, the status credits the source fetched from; deterministic | SeaFloorPipelineSuite |
+| an extract serves exactly the input's tiles inside its window (a focus starts at its minimum zoom), terrain as sent, vector with the dropped layers gone and trimmed tiles that become empty left out, `keep-all` untouched; records its credit, `keepAll` and `drop`; numeric world bounds extract what the world does | RangeExtractSuite |
+| tile data comes in one range from the first needed content to the end of the last, across the 257-byte gap | RangeExtractSuite |
+| the combined workload's descriptions; its tree holds exactly the expected paths (no Crete after its removal); each archive's tile type, zooms and credit; terrain and focus tiles as the input's; sea-floor tiles as answered, never the 404 column; the demanded tiles cached as the input's (vector ones dropped as configured); each remote head the input's first 16 KiB, each remote record its URL (the newest listed build), size and ETag; the in-memory and mounted stores write the same tree | BasemapTreeSuite |
+
+| # | mutation | caught by |
+|---|---|---|
+| 146 | labels generated to zoom 0 only (`HttpBasemapFetch.physicalNames`) | NaturalEarthPipelineSuite |
+| 147 | the labels archive records the epoch as its fetch time | NaturalEarthPipelineSuite |
+| 148 | range coalescing never crosses a gap (`PmTilesExtract.coalesce`) | RangeExtractSuite |
+| 149 | the extract's recorded policy inverts `keepAll` | RangeExtractSuite (after adding the policy law; first only BasemapTreeSuite); lowering the overfetch to 0 is masked by the 64 KiB floor and caught by nothing, as it changes nothing |
+| 150 | the demand cache's remote record loses its ETag (`DemandArchiveCache`) | BasemapTreeSuite |
+
+Known weakness, recorded: the vector input's only layer is `physical`, so the trimmed extracts are empty and the
+numeric-bounds law compares two empty sets; a crafted input with a second layer would make both laws bite.
+Deleted: master's generated archives and request lists, the combined tree's recorded files, trees, manifests and job
+descriptions, the three READMEs that described them (the range-extract README now describes the inputs and the
+contract fixture) and the generators `MakeNaturalEarthFixtures.py`, `MakeSeaFloorFixtures.py`,
+`MakeBasemapTreeFixtures.py`. `MakeRangeExtractFixtures.py` stays for the service contract's `contract.pmtiles`; it
+still knows the five retired cases. ADR 0055's fixture paragraph is updated.
+Time: 1.1 + 0.1 + 0.1 + 0.4 s mean → about 2.2 + 0.8 + 1.2 + 0.4 s locally (the tree suite now runs both stores in one
+case).
+
 ## 3. Inventory
 
 `rewrite/m12/oracle-inventory.tsv` is regenerated with `python3 tools/refactor/OracleRetirement.py --write` in each
@@ -1311,6 +1347,7 @@ contract tests; this table is the list M12 reads.
 | BasemapOracleSuite | fetch, serve, remove, cancel, pause and resume a basemap layer | BasemapRoutesSuite (§2.40); the util-basemap range and service suites |
 | BasemapStorageOracleSuite | report the basemap store and its caches in the storage page | BasemapStorageSuite (§2.40) |
 | BasemapJobKindsOracleSuite | name every job kind and describe each job's subject | JobSubjectsSuite (§2.40); JobKindsSuite |
+| NaturalEarthOracleSuite, SeaFloorOracleSuite, RangeExtractOracleSuite, BasemapTreeOracleSuite | generate the labels and sea-floor archives, extract ranges of remote archives, run the combined basemap workload with demand caches and removal | the §2.43 suites; NaturalEarthSuite; NaturalEarthTilesSuite; GebcoSeaFloorSuite; EtopoFetchSuite; BasemapServiceContract |
 | RecordedRequestsSuite (byte comparison) | send each HTTP AI provider a request its API accepts (Anthropic, OpenAI, a local server; strict and open tools; typed answers) | ProviderRequestsSuite (§2.42); JsonSuite (the strict schema); AiTrafficSuite |
 | DiscoveryReplaySuite | discover literature, look a work up, read a Wikipedia article's references, list and apply references and follow-ups, refresh the retraction mirror, assess and write a status, over REST and MCP | DiscoveryRoutesSuite (§2.41); DiscoveryHandlersSuite; DiscoveryMarkdownSuite |
 
@@ -1341,7 +1378,6 @@ replay-shaped suites takes about 80 s mean, of which `MasterArchiveImportSuite` 
 | MasterArchiveImportSuite (reduced, §2.9) | 54.4 | master's bundle archives | a data-survival law, not an answer comparison: master's existing archives import without losing a row. It holds until cut-over (the owner's bar: no data lost) |
 | MasterLibraryLoadSuite (reduced, §2.12) | 1.7 | master's library dumps | likewise: master's dumps still load |
 | AiTrafficSuite (converted, §2.14) | 6.6 | `traffic/ai.txt`, for inputs only | its assertions are outcomes and wire laws; the transcript only supplies the offered tools and schemas, which could move into code as §2.42 did |
-| BasemapTreeOracleSuite, NaturalEarthOracleSuite, SeaFloorOracleSuite, RangeExtractOracleSuite (util-basemap) | 1.7 together | master's generated `.pmtiles` and request lists | byte parity of generated basemap archives and of the coalesced range requests with master's generator. Not examined by this lane; whether byte parity still matters before cut-over (archives already on users' disks) is the owner's call, otherwise each becomes a law over the decoded tiles |
 | PostgresOwnImportOracleSuite, PostgresBuiltinImportOracleSuite, InMemoryOwnImportOracleSuite, InMemoryBuiltinImportOracleSuite (over `OwnImportOracleContract`, `BuiltinImportOracleContract`) | 5.3 together | `oracle/media/imports.txt` and its traffic | not yet converted: the media collections' import reports and stored renditions compared with master's; the next component, the same shape as §2.33 |
 | MergePlanOracleSuite | 1.3 | `merge/plans.txt` | not yet converted: every recorded merge-plan scenario replayed; the planning contracts (§2.30) already hold most of it |
 | FindingOracleSuite (library infra), PagesOracleSuite (library surface) | 2.3 together | master's finding order, `oracle/pages/pages.txt` | not yet converted: one ordering answer, and the source and article pages' fragments (chips, statuses, links) |
