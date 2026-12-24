@@ -7,6 +7,7 @@ import domain.automation.worklists.{PostgresQueueRepository, QueueService}
 import domain.catalogue.gazetteer.{GazetteerService, PostgresGazetteerRepository}
 import domain.catalogue.places.{
   FindingPlacements,
+  Place,
   PlaceScopeService,
   PlaceService,
   PostgresPlaceRepository,
@@ -72,7 +73,7 @@ final class PostgresCurrencyWorkflowSuite extends CurrencyWorkflowContract, Arti
             places = PlaceService(
               database.transactor,
               PostgresPlaceRepository(GazetteerService.ToleranceKm(10.0), Some(site)),
-              PlaceService.Site(Year(1800L))
+              PlaceService.Site(Year(1800L), Place.Search.Candidates(200))
             ),
             gazetteer = GazetteerService(
               database.transactor,
