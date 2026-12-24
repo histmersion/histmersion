@@ -100,9 +100,10 @@ final class PointPanel(
                   case PointLayers.Field.EventKind => Vector(PointLayers.Word("natural"), PointLayers.Word("human"))
                   case PointLayers.Field.EventTier =>
                     Vector(PointLayers.Word("attested"), PointLayers.Word("catalogue"))
-                  case PointLayers.Field.SiteType => Vector.empty
-                (seen ++ offered ++ chosen.filters
-                  .get(field)).distinct.sortBy(_.text).map(word => option(value := word.text, word.text))
+                  case PointLayers.Field.SiteType => SiteKind.values.toVector.map(_.word)
+                (seen ++ offered ++ chosen.filters.get(field)).distinct
+                  .sortBy(_.text)
+                  .map(word => option(value := word.text, PointPanel.optionLabel(field, word)))
               },
               value <-- layers.map(_.filters.get(field).fold("")(_.text)),
               onChange.mapToValue --> (text => hash.update(_.layered(_.selecting(field, PointLayers.Word.read(text)))))
@@ -413,6 +414,12 @@ object PointPanel:
   def countsOnly: EventsOperations.Limit = EventsOperations.Limit(1)
 
   def periodOnlyDated: String = "A chosen period shows only what is dated within it."
+
+  def optionLabel(field: PointLayers.Field, word: PointLayers.Word): String = field match
+    case PointLayers.Field.SiteType => SiteKind.label(word)
+    case PointLayers.Field.SourceKind | PointLayers.Field.EventKind | PointLayers.Field.EventTier |
+        PointLayers.Field.MediaKind | PointLayers.Field.Provider | PointLayers.Field.License =>
+      word.text
 
   def spotsAsked(shown: Filter, view: Filter.Box, time: UiConfig.Time, most: Search.Count): Spot.Asked =
     val span = shown.span(time)
