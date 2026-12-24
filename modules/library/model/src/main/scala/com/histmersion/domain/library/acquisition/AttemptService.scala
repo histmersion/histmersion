@@ -47,7 +47,7 @@ object AttemptService:
         Granted.LibraryWrite
     ): Either[Problems, Unit] = state.joined {
       serial {
-        worklist.find(item).map { _ =>
+        worklist.find(item).flatMap(_ => attempt.recordable).map { _ =>
           val before = state.get()
           val ordered =
             (attempt +: before.getOrElse(item, Vector.empty))

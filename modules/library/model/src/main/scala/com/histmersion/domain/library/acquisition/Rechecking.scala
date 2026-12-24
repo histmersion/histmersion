@@ -148,12 +148,12 @@ final class Rechecking(
         closedWeek = Recheck.Count.of(week.filter(_.outcome match
           case Attempt.Outcome.Closed(_) => true
           case Attempt.Outcome.Fetched(_) | Attempt.Outcome.NoCopy | Attempt.Outcome.Failed(_) |
-              Attempt.Outcome.Legacy(_, _) =>
+              Attempt.Outcome.Legacy(_, _) | Attempt.Outcome.Unreadable(_, _, _) =>
             false)),
         fetchedWeek = Recheck.Count.of(week.filter(_.outcome match
           case Attempt.Outcome.Fetched(_) => true
           case Attempt.Outcome.Closed(_) | Attempt.Outcome.NoCopy | Attempt.Outcome.Failed(_) |
-              Attempt.Outcome.Legacy(_, _) =>
+              Attempt.Outcome.Legacy(_, _) | Attempt.Outcome.Unreadable(_, _, _) =>
             false)),
         next = next,
         draining = automation.switch.draining,
@@ -474,7 +474,7 @@ final class Rechecking(
               case Attempt.Outcome.Fetched(_) => (Recheck.Row.Action("fetched"), Recheck.Result.Fetched)
               case Attempt.Outcome.NoCopy     => (Recheck.Row.Action("no-copy"), Recheck.Result.NoCopy)
               case Attempt.Outcome.Failed(_)  => (Recheck.Row.Action("failed"), Recheck.Result.Failed)
-              case Attempt.Outcome.Closed(_) | Attempt.Outcome.Legacy(_, _) =>
+              case Attempt.Outcome.Closed(_) | Attempt.Outcome.Legacy(_, _) | Attempt.Outcome.Unreadable(_, _, _) =>
                 (Recheck.Row.Action("failed"), Recheck.Result.Failed)
             state -> Recheck.Row(
               fact.item.id,
@@ -552,14 +552,18 @@ object Rechecking:
           s"a legal copy found ($source) — converting; the item closes once it is stored"
         case Attempt.Outcome.NoCopy      => "no legal copy"
         case Attempt.Outcome.Failed(why) => why.toVector.map(_.text.toString).mkString("; ")
-        case Attempt.Outcome.Closed(_) | Attempt.Outcome.Legacy(_, _) => "in the corpus")
+        case Attempt.Outcome.Closed(_) | Attempt.Outcome.Legacy(_, _) => "in the corpus"
+        case Attempt.Outcome.Unreadable(trigger, outcome, why)        =>
+          s"unreadable: trigger '$trigger', outcome '$outcome' (${why.toVector.map(_.text.toString).mkString("; ")})")
       Recheck.Row.Detail.lift.carried(text)
 
   private object Progress extends Newtype[String, Pure]:
     def of(report: Recheck.Report, before: Vector[Attempt]): Job.Progress =
       val priorTries = Recheck.Count.of(before.filter(_.outcome match
-        case Attempt.Outcome.Fetched(_) | Attempt.Outcome.NoCopy | Attempt.Outcome.Failed(_) => true
-        case Attempt.Outcome.Closed(_) | Attempt.Outcome.Legacy(_, _)                        => false))
+        case Attempt.Outcome.Fetched(_) | Attempt.Outcome.NoCopy | Attempt.Outcome.Failed(_) |
+            Attempt.Outcome.Unreadable(_, _, _) =>
+          true
+        case Attempt.Outcome.Closed(_) | Attempt.Outcome.Legacy(_, _) => false))
       val tried = Recheck.Count.sum(Vector(Recheck.Count.of(report.plan.trying), priorTries))
       val closed = Recheck.Count.sum(
         Vector(
@@ -567,7 +571,7 @@ object Rechecking:
           Recheck.Count.of(before.filter(_.outcome match
             case Attempt.Outcome.Closed(_) => true
             case Attempt.Outcome.Fetched(_) | Attempt.Outcome.NoCopy | Attempt.Outcome.Failed(_) |
-                Attempt.Outcome.Legacy(_, _) =>
+                Attempt.Outcome.Legacy(_, _) | Attempt.Outcome.Unreadable(_, _, _) =>
               false))
         )
       )
@@ -577,7 +581,7 @@ object Rechecking:
           Recheck.Count.of(before.filter(_.outcome match
             case Attempt.Outcome.Fetched(_) => true
             case Attempt.Outcome.Closed(_) | Attempt.Outcome.NoCopy | Attempt.Outcome.Failed(_) |
-                Attempt.Outcome.Legacy(_, _) =>
+                Attempt.Outcome.Legacy(_, _) | Attempt.Outcome.Unreadable(_, _, _) =>
               false))
         )
       )
@@ -589,7 +593,7 @@ object Rechecking:
           Recheck.Count.of(before.filter(_.outcome match
             case Attempt.Outcome.Failed(_) => true
             case Attempt.Outcome.Closed(_) | Attempt.Outcome.Fetched(_) | Attempt.Outcome.NoCopy |
-                Attempt.Outcome.Legacy(_, _) =>
+                Attempt.Outcome.Legacy(_, _) | Attempt.Outcome.Unreadable(_, _, _) =>
               false))
         )
       )

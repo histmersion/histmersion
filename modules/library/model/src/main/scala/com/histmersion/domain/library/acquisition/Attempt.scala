@@ -2,7 +2,7 @@ package com.histmersion
 package domain.library.acquisition
 
 import domain.kernel.database.{ReadTx, WriteTx}
-import domain.kernel.problem.Problems
+import domain.kernel.problem.{Outcome as KernelOutcome, Problem as KernelProblem, Problems}
 import kernel.Newtype
 import util.nonempty.NonEmptyVector
 
@@ -19,7 +19,15 @@ final case class Attempt(
   private[acquisition] def failed: Boolean = outcome match
     case Attempt.Outcome.Failed(_) => true
     case Attempt.Outcome.NoCopy    => answers.exists(_.said.unanswered) || !answers.exists(_.said.looked)
-    case Attempt.Outcome.Closed(_) | Attempt.Outcome.Fetched(_) | Attempt.Outcome.Legacy(_, _) => false
+    case Attempt.Outcome.Closed(_) | Attempt.Outcome.Fetched(_) | Attempt.Outcome.Legacy(_, _) |
+        Attempt.Outcome.Unreadable(_, _, _) =>
+      false
+
+  def recordable: Either[Problems, Attempt] = outcome match
+    case Attempt.Outcome.Unreadable(_, _, _) => Left(NonEmptyVector.one(Attempt.Problem.Unrecordable))
+    case Attempt.Outcome.Closed(_) | Attempt.Outcome.Fetched(_) | Attempt.Outcome.NoCopy | Attempt.Outcome.Failed(_) |
+        Attempt.Outcome.Legacy(_, _) =>
+      Right(this)
 
 object Attempt:
   type Generation = Generation.T
@@ -40,8 +48,10 @@ object Attempt:
     def of(attempts: Vector[Attempt]): Tries = carry(
       attempts
         .map(_.outcome match
-          case Outcome.Legacy(_, checks)                                                   => unwrap(checks).max(1)
-          case Outcome.Closed(_) | Outcome.Fetched(_) | Outcome.NoCopy | Outcome.Failed(_) => 1)
+          case Outcome.Legacy(_, checks) => unwrap(checks).max(1)
+          case Outcome.Closed(_) | Outcome.Fetched(_) | Outcome.NoCopy | Outcome.Failed(_) |
+              Outcome.Unreadable(_, _, _) =>
+            1)
         .sum
     )
   type Kept = Kept.T
@@ -59,6 +69,7 @@ object Attempt:
     case WatcherBacklog extends Trigger(Trigger.Wire("watcher-backlog"))
     case Recheck extends Trigger(Trigger.Wire("recheck"))
     case Legacy extends Trigger(Trigger.Wire("legacy"))
+    case Unread extends Trigger(Trigger.Wire("unreadable"))
   object Trigger:
     type Wire = Wire.T
     object Wire extends Newtype[String, Pure]
@@ -69,6 +80,16 @@ object Attempt:
     case NoCopy
     case Failed(why: NonEmptyVector[AcquisitionIssue])
     case Legacy(note: Option[LegacyNote], checks: Tries)
+    case Unreadable(trigger: Word, outcome: Word, why: NonEmptyVector[AcquisitionIssue])
+
+  type Word = Word.T
+  object Word extends Newtype[String, Pure]
+
+  enum Problem extends KernelProblem derives CanEqual:
+    case Unrecordable
+
+    def outcome: KernelOutcome = this match
+      case Unrecordable => KernelOutcome.Fault
 
   enum Said(val wire: Said.Wire) derives CanEqual:
     case NoIdentifier extends Said(Said.Wire("no-identifier"))

@@ -367,6 +367,12 @@ object AcquisitionControllers:
           note.map(WireWorklist.Reason.lift.carried(_)),
           WireWorklist.Tries.lift.carried(checks)
         )
+      case Attempt.Outcome.Unreadable(trigger, written, why) =>
+        WireResearch.Outcome.Unreadable(
+          WireResearch.Word.lift.carried(trigger),
+          WireResearch.Word.lift.carried(written),
+          why.map(issue)
+        )
     WireResearch.Attempt(
       WireWorklist.At.lift.carried(attempt.attemptedAt),
       attempt.trigger match
@@ -374,6 +380,7 @@ object AcquisitionControllers:
         case Attempt.Trigger.WatcherBacklog => WireResearch.Trigger.WatcherBacklog
         case Attempt.Trigger.Recheck        => WireResearch.Trigger.Recheck
         case Attempt.Trigger.Legacy         => WireResearch.Trigger.OldCheck
+        case Attempt.Trigger.Unread         => WireResearch.Trigger.Unreadable
       ,
       WireResearch.Generation.lift.carried(attempt.generation),
       outcome,

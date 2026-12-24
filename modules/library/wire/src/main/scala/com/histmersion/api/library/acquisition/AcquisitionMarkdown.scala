@@ -95,8 +95,9 @@ object AcquisitionMarkdown:
     case Research.Verdict.NoIdentifier => "No DOI or arXiv id: add one so the providers can be asked"
 
   private def outcome(o: Research.Outcome): String = o match
-    case Research.Outcome.Closed(citekey)   => s"in the corpus as [[${citekey.shown}]]"
-    case Research.Outcome.Fetched(source)   => s"copy found (${source.shown})"
-    case Research.Outcome.NoCopy            => "no copy"
-    case Research.Outcome.Failed(why)       => why.toVector.map(_.text.shown).mkString("; ")
-    case Research.Outcome.OldCheck(note, _) => note.fold("old check")(_.shown)
+    case Research.Outcome.Closed(citekey)             => s"in the corpus as [[${citekey.shown}]]"
+    case Research.Outcome.Fetched(source)             => s"copy found (${source.shown})"
+    case Research.Outcome.NoCopy                      => "no copy"
+    case Research.Outcome.Failed(why)                 => why.toVector.map(_.text.shown).mkString("; ")
+    case Research.Outcome.OldCheck(note, _)           => note.fold("old check")(_.shown)
+    case found @ Research.Outcome.Unreadable(_, _, _) => Research.Outcome.unreadable(found)

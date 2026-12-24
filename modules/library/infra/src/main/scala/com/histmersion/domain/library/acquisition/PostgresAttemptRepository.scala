@@ -17,13 +17,14 @@ final class PostgresAttemptRepository extends Attempt.Repository:
     NonEmptyVector
       .from(read.flatMap(_.left.toOption.toVector.flatMap(_.toVector)))
       .toLeft(read.flatMap(_.toOption.toVector.flatten))
-      .flatMap(AttemptRow.decoded)
+      .map(AttemptRow.decoded)
 
   def record(item: Worklist.Id, attempt: Attempt, kept: Attempt.Kept)(using WriteTx): Either[Problems, Unit] =
     sql"SELECT id FROM queue_items WHERE id = $item AND list = ${"acquire"} ORDER BY id FOR UPDATE"
       .query[Worklist.Id]
       .rows
       .flatMap(_.headOption.toRight(Worklist.missing(item)))
+      .flatMap(_ => attempt.recordable)
       .map { _ =>
         val row = AttemptRow.of(item, attempt)
         val _ = sql"""INSERT INTO acquire_attempts (item_id, at, trigger, generation, outcome, citekey, source,
