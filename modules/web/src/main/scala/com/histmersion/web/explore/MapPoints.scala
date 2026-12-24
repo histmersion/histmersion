@@ -177,8 +177,10 @@ object MapPoints:
       start = start.filter(_.isFinite).map(Regions.Signed.year),
       end = end.filter(_.isFinite).map(Regions.Signed.year)
     )
+    val siteType = properties.field("siteType").asText.flatMap(PointLayers.Word.read).map(SiteKind.label)
     val detail =
-      Vector("claim", "caption", "kind", "tier", "sourceKind").flatMap(name => properties.field(name).asText).distinct
+      (siteType.toVector ++ Vector("claim", "caption", "kind", "tier", "sourceKind")
+        .flatMap(name => properties.field(name).asText)).distinct
     (detail ++ Option.when(dates.nonEmpty)(dates)).mkString(" · ")
 
   def selected(
