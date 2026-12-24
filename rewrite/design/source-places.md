@@ -59,9 +59,8 @@ backfill, the rebuild, the data check and the contract law (§4.4).
 ## 3. Schema (one forward migration)
 
 The migration ships with the cut-over release (owner, Q1). New versions must be consecutive from V117 (`[E-MIG]`), so
-it is **`V118__library_source_places.sql`** (in `modules/library/infra/src/main/resources/db/migration/`, beside
-V117), the next free version on its base; the M9 stack's `V118__automation_plan_dropped_issues.sql` is not on that
-base, and whichever of the two lands second renumbers. The rollback consequences are in §8.
+it is **`V119__library_source_places.sql`** (in `modules/library/infra/src/main/resources/db/migration/`, beside
+V117): the M9 stack's `V118__automation_plan_dropped_issues.sql` landed first, so this slice took the next version. The rollback consequences are in §8.
 
 ```sql
 CREATE TABLE public.source_places (
@@ -382,7 +381,7 @@ application (`../migration.md` §5), so the migration needs no inverse and no dr
 
 ## 9. The slice
 
-1. `V119__library_source_places.sql` (or V118, §3): tables, indexes, functions, triggers, backfill, `ANALYZE`; its
+1. `V119__library_source_places.sql` (§3): tables, indexes, functions, triggers, backfill, `ANALYZE`; its
    data check; `MigrationStampSuite`'s derived-only declaration; the rollback script's drop.
 2. Library model: `SourcePlaces.of` and its use in both twins' facet and tree; `LibraryProtocol`: owned tables,
    `rowsLeftOut`, `CacheSpec`, the `source-places-current` rule and its rebuild fix.
@@ -407,7 +406,7 @@ application (`../migration.md` §5), so the migration needs no inverse and no dr
 Commits on `source-places`: the migration and the derived-only stamp; the facet and tree over the tables with the held
 index; the check, rebuild, registration and laws; this record.
 
-- **Migration.** `V118__library_source_places.sql` as §3–4.2, with one plpgsql function per table
+- **Migration.** `V119__library_source_places.sql` as §3–4.2, with one plpgsql function per table
   (`histmersion_source_places_linked` for the four `finding_places` events, `…_findings` for `findings` DELETE and
   UPDATE, `…_relabelled` for `places` UPDATE, `histmersion_source_place_labels_counted` for the four `source_places`
   events) plus `histmersion_source_places_refresh(text[])`: eleven triggers. A `findings` UPDATE refreshes only the
