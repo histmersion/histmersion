@@ -40,6 +40,7 @@ trait JobService:
   def pending(kind: Job.Kind): Either[Problems, Vector[Job]]
   def completed(kind: Job.Kind): Either[Problems, Vector[Job]]
   def counts: Either[Problems, Job.Counts]
+  def page(query: Job.Query): Either[Problems, Job.Page]
 
 object JobService:
   def apply(transactor: Transactor, repository: Job.Repository, clock: Clock, ids: IdSource): JobService =
@@ -172,6 +173,8 @@ object JobService:
 
     def counts: Either[Problems, Job.Counts] = transactor.read(repository.counts).map(Job.Counts.of)
 
+    def page(query: Job.Query): Either[Problems, Job.Page] = transactor.read(repository.page(query)).map(query.paged)
+
   final class InMemory(state: SharedState[Map[Id[Job], Job]], clock: Clock, ids: IdSource) extends JobService:
     def create(kind: Job.Kind, creator: Creator, detail: Option[Job.Detail]): Either[Problems, Job] =
       state.joined {
@@ -290,6 +293,9 @@ object JobService:
 
     def counts: Either[Problems, Job.Counts] =
       Right(Job.Counts.of(state.get().values.toVector.map(job => job.stage -> Job.Count(1))))
+
+    def page(query: Job.Query): Either[Problems, Job.Page] =
+      Right(query.paged(state.get().values.toVector.filter(query.admits).sorted(using Job.Query.newestFirst)))
 
     private def changed(job: Id[Job])(change: Job -> Either[Job.Problem, Job]): Either[Problems, Job] =
       val before = state.getAndUpdate(jobs =>

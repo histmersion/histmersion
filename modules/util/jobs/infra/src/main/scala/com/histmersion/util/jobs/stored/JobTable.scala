@@ -24,7 +24,7 @@ object JobTable:
 
   final case class Report(read: Long, runs: Long, refused: Map[Refusal, Long], unreadable: Map[Unread, Long])
 
-  def runs: Job.Kind = Job.Kind("agent")
+  def runs: Job.Kind = Job.Kind.agentRuns
 
   def registeredRuns: Job.Kinds.Unstoppable = Job.Kinds.Unstoppable(runs, Job.Kinds.Name("Agent run"))
 

@@ -1,7 +1,7 @@
 package com.histmersion
 package util.jobs
 
-import api.jobs.{JobDetail, JobInfo}
+import api.jobs.{JobDetail, JobInfo, JobPage}
 import api.kernel.problem.Problem as WireProblem
 import domain.kernel.grant.Granted
 import domain.kernel.problem.Problems
@@ -18,6 +18,10 @@ import scala.caps.SharedCapability
 import scala.util.Try
 
 final class JobsControllers(jobs: JobService, kinds: Job.Kinds[?]^) extends SharedCapability:
+  def page(asked: JobPage.Asked)(using granted: Granted.InstanceRead): Either[Problems, JobPage] =
+    val _ = granted
+    JobsControllers.query(asked).flatMap(jobs.page).map(JobsControllers.page)
+
   def show(id: JobInfo.Id): Either[Problems, JobInfo] =
     jobs.findWritten(Job.Written.lifted(id.shown)).flatMap(JobsControllers.checked).map(JobsControllers.info)
 
@@ -32,6 +36,31 @@ final class JobsControllers(jobs: JobService, kinds: Job.Kinds[?]^) extends Shar
       .map(JobsControllers.info)
 
 object JobsControllers:
+  def query(asked: JobPage.Asked): Either[Problems, Job.Query] =
+    for
+      stage <- asked.status
+        .flatMap(wire => Job.StatusText.lift.carried(wire).present)
+        .fold[Either[Problems, Option[Stage]]](Right(None))(text =>
+          text.stage.map(Some(_)).toRight(NonEmptyVector.one(Job.Problem.UnknownStatus(text.written)))
+        )
+      before <- asked.before
+        .flatMap(wire => Job.CursorText.lift.carried(wire).present)
+        .fold[Either[Problems, Option[Job.Cursor]]](Right(None))(text =>
+          text.read.map(Some(_)).toRight(NonEmptyVector.one(Job.Problem.UnreadableCursor(text.written)))
+        )
+    yield Job.Query(
+      kind = asked.kind.map(wire => Job.Kind.lift.carried(wire)),
+      stage = stage,
+      limit = Job.Limit.clamped(asked.limit.map(wire => Job.Limit.lift.carried(wire))),
+      before = before
+    )
+
+  def page(found: Job.Page): JobPage =
+    JobPage(
+      jobs = found.jobs.map(info),
+      next = found.next.map(cursor => JobPage.Cursor.lift.carried(Job.CursorText.of(cursor)))
+    )
+
   private def checked(job: Job): Either[Problems, Job] =
     if job.detail.forall(raw =>
         Try(readFromString[JobInfo.Ingest](raw.shown)).isSuccess ||

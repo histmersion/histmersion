@@ -42,6 +42,7 @@ final class WorkerStartupSuite extends FunSuite:
         find,
         finished,
         output,
+        page,
         pending,
         progress,
         stop,
