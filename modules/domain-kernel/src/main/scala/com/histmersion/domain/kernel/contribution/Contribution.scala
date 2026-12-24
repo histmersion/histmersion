@@ -1,6 +1,8 @@
-package com.histmersion.domain.kernel.contribution
+package com.histmersion
+package domain.kernel.contribution
 
-import com.histmersion.kernel.Newtype
+import kernel.Newtype
+
 import io.github.iltotore.iron.constraint.any.Pure
 
 final case class Contribution(kind: Contribution.Kind, id: Contribution.Id) derives CanEqual

@@ -1,6 +1,8 @@
-package com.histmersion.domain.kernel.creator
+package com.histmersion
+package domain.kernel.creator
 
-import com.histmersion.kernel.Newtype
+import kernel.Newtype
+
 import io.github.iltotore.iron.constraint.any.Pure
 import io.github.iltotore.iron.constraint.string.Match
 
