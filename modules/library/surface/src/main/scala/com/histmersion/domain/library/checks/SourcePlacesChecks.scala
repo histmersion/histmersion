@@ -24,7 +24,7 @@ final class SourcePlacesChecks(places: SourcePlacesService):
         )
       )
 
-  def fix(rule: Rule.Name)(using Granted.LibraryWrite): Either[Problems, Fixed] =
+  def fix(rule: Rule.Name)(using Granted.LibraryRepair): Either[Problems, Fixed] =
     if rule != SourcePlacesChecks.rule then Right(Fixed.none)
     else
       places.drift.flatMap(found =>

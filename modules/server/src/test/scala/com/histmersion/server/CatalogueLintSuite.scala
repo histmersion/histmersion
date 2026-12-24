@@ -69,7 +69,9 @@ final class CatalogueLintSuite extends FunSuite:
     readFromString(text)(using JsonCodec.jsonValueCodec).asObject match
       case Some(answer) =>
         val kept = answeredRules(text).filterNot(ruleOf(_).contains(sourcePlacesRule))
-        val fields = answer.fields.toVector.map((key, value) => if key == "rules" then key -> Json.fromValues(kept) else key -> value)
+        val fields = answer.fields.toVector.map((key, value) =>
+          if key == "rules" then key -> Json.fromValues(kept) else key -> value
+        )
         writeToString(Json.fromJsonObject(JsonObject(fields)))(using JsonCodec.jsonValueCodec)
       case None => text
 
