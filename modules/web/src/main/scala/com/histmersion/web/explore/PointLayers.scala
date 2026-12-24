@@ -8,15 +8,33 @@ import web.kernel.route.Hashed
 
 import io.github.iltotore.iron.constraint.any.Pure
 
-final case class PointLayers(hidden: Set[PointLayers.Kind], filters: Map[PointLayers.Field, PointLayers.Word])
-    derives CanEqual:
+final case class PointLayers(
+    hidden: Set[PointLayers.Kind],
+    filters: Map[PointLayers.Field, PointLayers.Word],
+    undated: Set[PointLayers.Kind] = Set.empty
+) derives CanEqual:
   def visible(kind: PointLayers.Kind): Boolean = !hidden.contains(kind)
 
   def toggle(kind: PointLayers.Kind): PointLayers =
-    PointLayers(if hidden.contains(kind) then hidden - kind else hidden + kind, filters)
+    PointLayers(
+      hidden = if hidden.contains(kind) then hidden - kind else hidden + kind,
+      filters = filters,
+      undated = undated
+    )
 
   def selecting(field: PointLayers.Field, word: Option[PointLayers.Word]): PointLayers =
-    PointLayers(hidden, word.fold(filters - field)(value => filters.updated(field, value)))
+    PointLayers(
+      hidden = hidden,
+      filters = word.fold(filters - field)(value => filters.updated(field, value)),
+      undated = undated
+    )
+
+  def dating(kind: PointLayers.Kind, shown: PointLayers.Undated): PointLayers =
+    val asked = shown == PointLayers.Undated.Shown && kind.undatable
+    PointLayers(hidden = hidden, filters = filters, undated = if asked then undated + kind else undated - kind)
+
+  def undatedShown(kind: PointLayers.Kind, view: PointLayers.View): Boolean =
+    view == PointLayers.View.Timeless && visible(kind) && undated.contains(kind)
 
   def accepts(kind: PointLayers.Kind, properties: JsValue): Boolean =
     visible(kind) && (properties.field("n").asNumber.exists(_ > 1) || PointLayers.Field.values
@@ -31,8 +49,23 @@ final case class PointLayers(hidden: Set[PointLayers.Kind], filters: Map[PointLa
       })
 
 object PointLayers:
+  enum Undated derives CanEqual:
+    case Shown
+    case Hidden
+
+  enum View derives CanEqual:
+    case Period
+    case Timeless
+
+  object View:
+    def of(filter: Filter): View = if filter.from.isDefined || filter.to.isDefined then Period else Timeless
+
   enum Kind(val wire: String, val label: String, val shape: String, val tile: Option[MapTilesOperations.Layer])
       derives CanEqual:
+    def undatable: Boolean = this match
+      case Kind.Sites | Kind.Events      => true
+      case Kind.Findings | Kind.Pictures => false
+
     case Findings extends Kind(wire = "findings", label = "Sources", shape = "◆", tile = None)
     case Sites
         extends Kind(wire = "sites", label = "Sites", shape = "●", tile = Some(MapTilesOperations.Layer("sites")))
@@ -55,14 +88,18 @@ object PointLayers:
     def read(text: String): Option[Word] = Option.when(text.trim.nonEmpty)(carry(text.trim))
     extension (word: Word) def text: String = unwrap(word)
 
-  def defaults: PointLayers = PointLayers(Set(Kind.Sites, Kind.Events, Kind.Pictures), Map.empty)
+  def defaults: PointLayers = PointLayers(hidden = Set(Kind.Sites, Kind.Events, Kind.Pictures), filters = Map.empty)
 
   def entries(layers: PointLayers): Vector[Hashed.Entry] =
     Kind.values.toVector.filter(kind => layers.visible(kind) != defaults.visible(kind)).map { kind =>
       Hashed.Entry(key = s"layer.${kind.wire}", text = if layers.visible(kind) then "shown" else "hidden")
     } ++ Field.values.toVector.flatMap(field =>
       layers.filters.get(field).map(word => Hashed.Entry(key = s"layer.${field.wire}", text = word.text))
-    )
+    ) ++ Kind.values.toVector
+      .filter(layers.undated.contains)
+      .map(kind => Hashed.Entry(key = undatedKey(kind), text = "true"))
+
+  def undatedKey(kind: Kind): String = s"${kind.wire}Undated"
 
   def read(entries: Vector[Hashed.Entry]): PointLayers =
     val hidden = Kind.values.filter { kind =>
@@ -80,4 +117,7 @@ object PointLayers:
           .map(field -> _)
       )
       .toMap
-    PointLayers(hidden, filters)
+    val undated = Kind.values
+      .filter(kind => kind.undatable && entries.exists(entry => entry.key == undatedKey(kind) && entry.text == "true"))
+      .toSet
+    PointLayers(hidden = hidden, filters = filters, undated = undated)

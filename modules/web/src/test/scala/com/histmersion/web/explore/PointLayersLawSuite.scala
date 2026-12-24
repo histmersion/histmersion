@@ -18,7 +18,12 @@ final class PointLayersLawSuite extends FunSuite:
     filters <- Gen.mapOf(
       Gen.zip(Gen.oneOf(PointLayers.Field.values.toVector), Gen.oneOf("photo", "paper", "café & 海", "a=b,c"))
     )
-  yield PointLayers(hidden.toSet, filters.flatMap((field, word) => PointLayers.Word.read(word).map(field -> _)))
+    undated <- Gen.someOf(PointLayers.Kind.values.toVector.filter(_.undatable))
+  yield PointLayers(
+    hidden = hidden.toSet,
+    filters = filters.flatMap((field, word) => PointLayers.Word.read(word).map(field -> _)),
+    undated = undated.toSet
+  )
 
   test("layer preferences round-trip through the address, with deterministic writing"):
     holds(Prop.forAll(state) { layers =>

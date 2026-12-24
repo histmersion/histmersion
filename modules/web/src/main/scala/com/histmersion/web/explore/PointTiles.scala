@@ -42,14 +42,20 @@ object PointTiles:
       None
     )
 
-  def template(kind: PointLayers.Kind, span: Regions, layers: PointLayers): Option[String] =
-    kind.tile.flatMap(layer => served(layer, kind, span, layers))
+  def template(
+      kind: PointLayers.Kind,
+      span: Regions,
+      layers: PointLayers,
+      view: PointLayers.View = PointLayers.View.Period
+  ): Option[String] =
+    kind.tile.flatMap(layer => served(layer, kind, span, layers, view))
 
   private def served(
       layer: MapTilesOperations.Layer,
       kind: PointLayers.Kind,
       span: Regions,
-      layers: PointLayers
+      layers: PointLayers,
+      view: PointLayers.View
   ): Option[String] =
     val asked = MapTilesOperations.Request(
       MapTilesOperations.Address(
@@ -63,7 +69,8 @@ object PointTiles:
         layers.filters.get(PointLayers.Field.SiteType).map(word => MapTilesOperations.SiteType.lift.rewrapped(word)),
         layers.filters.get(PointLayers.Field.Provider).map(word => MapTilesOperations.Provider.lift.rewrapped(word)),
         layers.filters.get(PointLayers.Field.License).map(word => MapTilesOperations.License.lift.rewrapped(word)),
-        MapTilesOperations.Undated.Exclude
+        if layers.undatedShown(kind, view) then MapTilesOperations.Undated.Include
+        else MapTilesOperations.Undated.Exclude
       ),
       None
     )
@@ -79,11 +86,12 @@ object PointTiles:
       kind: PointLayers.Kind,
       span: Regions,
       layers: PointLayers,
-      config: UiConfig.MapTiles
+      config: UiConfig.MapTiles,
+      view: PointLayers.View
   ): Unit =
     if !layers.visible(kind) then surface.clear(source(kind))
     else
-      template(kind, span, layers).foreach { address =>
+      template(kind, span, layers, view).foreach { address =>
         surface.vectorOverlay(
           source(kind),
           JsValue.record(

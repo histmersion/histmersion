@@ -1700,6 +1700,15 @@ a.chip:hover {
 .tree-toggle {
   flex: none;
 }
+.layer-check {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gap-inline);
+  font-size: var(--fs-sm);
+}
+.layer-check:has(input:disabled) {
+  color: var(--ink-muted);
+}
 .tree-label {
   flex: 1;
   min-width: 0;
