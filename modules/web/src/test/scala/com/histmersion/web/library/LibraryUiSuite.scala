@@ -156,6 +156,8 @@ final class LibraryUiSuite extends FunSuite:
     assertEquals(patch.metadata.flatMap(_.title), Some(Some(Source.Title("A new title"))))
     assertEquals(patch.findings, None)
     assertEquals(patch.body, None)
+    assertEquals(patch.period, Some(None))
+    assertEquals(patch.regions, Some(Some(Vector.empty)))
 
   test("saving an edited source refreshes the matching open reader"):
     val calls = Vector.newBuilder[Call]

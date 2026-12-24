@@ -51,7 +51,7 @@ final class PatchSuite extends FunSuite:
     notes = None,
     topics = None,
     regions = None,
-    period = None,
+    period = Patch.Edit.Kept,
     tags = None,
     findings = None,
     edges = None,
@@ -65,7 +65,7 @@ final class PatchSuite extends FunSuite:
     notes = None,
     topics = None,
     regions = None,
-    period = None,
+    period = Patch.Edit.Kept,
     tags = None,
     findings = None,
     edges = None,
@@ -87,7 +87,7 @@ final class PatchSuite extends FunSuite:
       notes = None,
       topics = None,
       regions = None,
-      period = None,
+      period = Patch.Edit.Kept,
       tags = None,
       findings = None,
       edges = None,
@@ -104,7 +104,7 @@ final class PatchSuite extends FunSuite:
       notes = None,
       topics = None,
       regions = None,
-      period = None,
+      period = Patch.Edit.Kept,
       tags = None,
       findings = None,
       edges = None,
@@ -289,7 +289,7 @@ final class PatchSuite extends FunSuite:
       notes = Some(Source.Notes("Newer.")),
       topics = Some(Vector.empty),
       regions = Some(Vector(Source.Region("Zqcove"))),
-      period = span,
+      period = span.fold[Patch.Edit[Period]](Patch.Edit.Kept)(Patch.Edit.Replaced(_)),
       tags = None,
       findings = None,
       edges = None,
@@ -301,6 +301,21 @@ final class PatchSuite extends FunSuite:
     assertEquals(patched.map(_.topics), Right(Vector.empty))
     assertEquals(patched.map(_.regions), Right(Vector(Source.Region("Zqcove"))))
     assertEquals(patched.map(_.period), Right(span))
+
+  test("a cleared period leaves the source undated; an empty list of regions leaves it with none"):
+    val asked = nothing.modify(_.period).setTo(Patch.Edit.Cleared).modify(_.regions).setTo(Some(Vector.empty))
+    val patched = asked.applied(tell, Set.empty, now)
+    assert(tell.period.isDefined)
+    assertEquals(patched.map(_.period), Right(None))
+    assertEquals(patched.map(_.regions), Right(Vector.empty))
+    assertEquals(nothing.applied(tell, Set.empty, now).map(_.period), Right(tell.period))
+
+  test("an edit keeps, replaces or clears what it is applied to"):
+    assertEquals(Patch.Edit.Kept.applied(Some(Year(5L))), Some(Year(5L)))
+    assertEquals(Patch.Edit.Kept.applied(Option.empty[Year]), None)
+    assertEquals(Patch.Edit.Replaced(Year(7L)).applied(Some(Year(5L))), Some(Year(7L)))
+    assertEquals(Patch.Edit.Replaced(Year(7L)).applied(None), Some(Year(7L)))
+    assertEquals(Patch.Edit.Cleared.applied(Some(Year(5L))), None)
 
   test("tags: replace, then remove, then add what is not removed, once each"):
     val tags = Patch.Tags(

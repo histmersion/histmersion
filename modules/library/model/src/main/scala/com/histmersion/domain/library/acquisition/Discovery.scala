@@ -327,7 +327,7 @@ object Discovery:
     notes = None,
     topics = None,
     regions = None,
-    period = None,
+    period = Patch.Edit.Kept,
     tags = None,
     findings = None,
     edges = None,

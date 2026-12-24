@@ -295,9 +295,13 @@ object WritingControllers:
       authors <- required(edit.flatMap(_.authors), LibraryControllers.Problem.Required.Authors)
       kept <- required(edit.flatMap(_.status), LibraryControllers.Problem.Required.Status)
       published <- year(edit.flatMap(_.year).flatten)
-      period <- asked.period.fold[Either[Problems, Option[Period]]](Right(None))(written =>
-        span(start = Some(written.start), end = Some(written.end))
-      )
+      period <- asked.period match
+        case None                => Right(Patch.Edit.Kept)
+        case Some(None)          => Right(Patch.Edit.Cleared)
+        case Some(Some(written)) =>
+          span(start = Some(written.start), end = Some(written.end)).map(
+            _.fold[Patch.Edit[Period]](Patch.Edit.Kept)(Patch.Edit.Replaced(_))
+          )
       added <- findings(asked.findings.flatMap(_.add).getOrElse(Vector.empty))
       replacing <- asked.findings
         .flatMap(_.replace)
@@ -318,7 +322,7 @@ object WritingControllers:
       body = asked.body.map(Body.Text.lift.carried(_)),
       notes = asked.notes.map(Source.Notes.lift.carried(_)),
       topics = asked.topics.map(_.map(Source.Topic.lift.carried(_))),
-      regions = asked.regions.map(_.map(Source.Region.lift.carried(_))),
+      regions = asked.regions.map(_.getOrElse(Vector.empty).map(Source.Region.lift.carried(_))),
       period = period,
       tags = asked.tags.map(tags =>
         Patch.Tags(

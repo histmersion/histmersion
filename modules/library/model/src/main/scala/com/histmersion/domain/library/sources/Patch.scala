@@ -17,7 +17,7 @@ final case class Patch(
     notes: Option[Source.Notes],
     topics: Option[Vector[Source.Topic]],
     regions: Option[Vector[Source.Region]],
-    period: Option[Period],
+    period: Patch.Edit[Period],
     tags: Option[Patch.Tags],
     findings: Option[Patch.Findings],
     edges: Option[Patch.Edges],
@@ -72,7 +72,7 @@ final case class Patch(
       .modify(_.tags)
       .setTo(tags.fold(existing.tags)(_.applied(existing.tags)))
       .modify(_.period)
-      .setTo(period.orElse(existing.period))
+      .setTo(period.applied(existing.period))
       .modify(_.updated)
       .setTo(at)
 
@@ -84,12 +84,22 @@ object Patch:
     notes = None,
     topics = None,
     regions = None,
-    period = None,
+    period = Edit.Kept,
     tags = None,
     findings = None,
     edges = None,
     expected = None
   )
+
+  enum Edit[+A] derives CanEqual:
+    case Kept
+    case Replaced(value: A)
+    case Cleared
+
+    def applied[B >: A](current: Option[B]): Option[B] = this match
+      case Kept            => current
+      case Replaced(value) => Some(value)
+      case Cleared         => None
 
   enum Field derives CanEqual:
     case Year, Venue, Doi, Provenance, Calibre

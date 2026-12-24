@@ -240,8 +240,9 @@ object LibraryOperations extends Catalogue[LibraryOperations], Rendered[LibraryO
           "Selectively enrich an existing source: send ONLY the parts you are changing; everything else " +
             "is left exactly as it is. Parts: metadata{title,authors,year,venue,doi,status,provenance," +
             "calibreId} (null CLEARS year/venue/doi/provenance/calibreId), summary, " +
-            "body, notes (your compiled article about the source), topics, regions, period{start,end} " +
-            "(signed years, BCE negative), tags{add,remove,replace}, findings{add,remove(ids),replace}, " +
+            "body, notes (your compiled article about the source), topics, regions (null CLEARS them), " +
+            "period{start,end} (signed years, BCE negative; null CLEARS it), tags{add,remove,replace}, " +
+            "findings{add,remove(ids),replace}, " +
             "edges{add,remove} — edges FROM this source, each {dst,kind}: to record a --refutes--> b, " +
             "patch a (a src naming another source is refused). Findings keep stable ids '<citekey>#<n>', so one " +
             "can be removed or re-added individually. Pass ifUpdatedAt with the updatedAt you last read to be " +

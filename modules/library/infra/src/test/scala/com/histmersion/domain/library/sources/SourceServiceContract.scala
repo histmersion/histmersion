@@ -7,7 +7,7 @@ import domain.kernel.grant.Granted
 import domain.kernel.paging.Paging
 import domain.kernel.principal.Principal
 import domain.kernel.problem.{Problem, Problems}
-import domain.kernel.time.Year
+import domain.kernel.time.{Period, Year}
 import domain.library.{Citekey, LibraryState}
 import domain.library.checks.Check
 import domain.library.citations.Edge
@@ -554,7 +554,7 @@ abstract class SourceServiceContract extends FunSuite:
     notes = None,
     topics = None,
     regions = None,
-    period = None,
+    period = Patch.Edit.Kept,
     tags = None,
     findings = None,
     edges = None,
@@ -813,7 +813,7 @@ abstract class SourceServiceContract extends FunSuite:
         notes = None,
         topics = None,
         regions = None,
-        period = None,
+        period = Patch.Edit.Kept,
         tags = Some(Patch.Tags(add = Vector(Source.Tag("walls")), remove = Vector(Source.Tag("zq-oracle")), None)),
         findings = None,
         edges = None,
@@ -827,6 +827,25 @@ abstract class SourceServiceContract extends FunSuite:
         sources.patch(Samples.tell.citekey, first, manual)(using writer).left.map(_.toVector),
         Left(Vector[Problem](Patch.Problem.Stale(Samples.tell.citekey, Samples.tell.updated)))
       )
+    }
+
+  test("a patch clears a source's period and regions, and the source reads back undated and unplaced"):
+    withService(library) { sources =>
+      val dated = Patch.empty
+        .modify(_.period)
+        .setTo(Samples.lateBronze.fold[Patch.Edit[Period]](Patch.Edit.Kept)(Patch.Edit.Replaced(_)))
+        .modify(_.regions)
+        .setTo(Some(Vector(Source.Region("Zqland"))))
+      val first = sources.patch(Samples.tell.citekey, dated, manual)(using writer)
+      assertEquals(first.map(_.period), Right(Samples.lateBronze))
+      assertEquals(first.map(_.regions), Right(Vector(Source.Region("Zqland"))))
+      val cleared = Patch.empty.modify(_.period).setTo(Patch.Edit.Cleared).modify(_.regions).setTo(Some(Vector.empty))
+      val patched = sources.patch(Samples.tell.citekey, cleared, manual)(using writer)
+      assertEquals(patched.map(_.period), Right(None))
+      assertEquals(patched.map(_.regions), Right(Vector.empty))
+      assertEquals(sources.get(Samples.tell.citekey), patched)
+      val kept = sources.patch(Samples.tell.citekey, Patch.empty, manual)(using writer)
+      assertEquals(kept.map(_.period), Right(None))
     }
 
   test("a patch of a citekey no source has is missing"):
@@ -855,7 +874,7 @@ abstract class SourceServiceContract extends FunSuite:
       notes = None,
       topics = None,
       regions = None,
-      period = None,
+      period = Patch.Edit.Kept,
       tags = None,
       findings = None,
       edges = None,
