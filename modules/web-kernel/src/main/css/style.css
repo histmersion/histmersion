@@ -1697,6 +1697,18 @@ a.chip:hover {
   justify-content: space-between;
   gap: var(--gap-inline);
 }
+.tree-toggle {
+  flex: none;
+}
+.tree-label {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.hit:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
 .tree-count {
   color: var(--ink-muted);
   font-size: var(--fs-xs);

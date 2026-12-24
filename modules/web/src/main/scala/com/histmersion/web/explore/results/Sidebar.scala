@@ -25,7 +25,9 @@ import web.shell.Route
 import web.windows.{Px, UiState, WindowKey}
 
 import com.raquo.laminar.api.L.*
-import org.scalajs.dom.{window, HTMLElement, PointerEvent}
+import org.scalajs.dom.{document, window, HTMLElement, KeyboardEvent, PointerEvent}
+
+import java.util.Locale
 
 final class Sidebar(
     hash: HashState[UiState],
@@ -52,6 +54,7 @@ final class Sidebar(
   private val gesture: Var[Option[Sidebar.Drag]] = Var(None)
   private val grouping: Var[Option[Grouping]] = Var(None)
   private val chosen: Var[Option[Citekey]] = Var(None)
+  private val opened: Var[Set[Vector[Histogram.Node.Key]]] = Var(Set.empty)
 
   private def limit: Option[Search.Count] = Some(Search.Count.lift.rewrapped(config.pageSize))
 
@@ -245,6 +248,9 @@ final class Sidebar(
       Classes.of(Class.Hit),
       Classes.when(chosen.signal.map(_.contains(citekey)), Class.IsOn),
       role := "listitem",
+      aria.expanded <-- chosen.signal.map(_.contains(citekey)),
+      tabIndex := 0,
+      Sidebar.activating.compose(_.sample(width)) --> (laidOut => detail(citekey, laidOut)),
       div(
         Classes.of(Class.HitHead),
         span(Classes.of(Class.Citekey), Sidebar.written(citekey)),
@@ -265,14 +271,15 @@ final class Sidebar(
           Classes.of(Class.Btn),
           aria.expanded <-- chosen.signal.map(_.contains(citekey)),
           "Details",
-          onClick(_.sample(width)) --> { laidOut =>
-            chosen.update(current => if current.contains(citekey) then None else Some(citekey))
-            if laidOut.narrow then hash.update(_.sheeted(_.raised))
-          }
+          onClick(_.sample(width)) --> (laidOut => detail(citekey, laidOut))
         ),
         button(typ := "button", Classes.of(Class.Btn), "Open", onClick --> (_ => open(WindowKey.Source(citekey))))
       )
     )
+
+  private def detail(citekey: Citekey, laidOut: PageWidth): Unit =
+    chosen.update(current => if current.contains(citekey) then None else Some(citekey))
+    if laidOut.narrow then hash.update(_.sheeted(_.raised))
 
   private def tree(by: Grouping)(using Allowed[Permission.LibraryRead]): HtmlElement =
     val request = Request.of(SearchOperations, SearchOperations.Timeline, transport)
@@ -282,7 +289,10 @@ final class Sidebar(
       p(Classes.bound(request.state.map(Sidebar.statusClasses)), child.text <-- request.state.map(Sidebar.treeLine)),
       ul(
         Classes.of(Class.Tree),
-        children <-- request.state.map(_.shown.fold(Vector.empty[Histogram.Node])(_.tree).map(node))
+        role := "tree",
+        aria.label := s"Sources by ${by.label.toLowerCase(Locale.ROOT)}",
+        Sidebar.roving(s".${Class.TreeLabel.name}"),
+        children <-- request.state.map(_.shown.fold(Vector.empty[Histogram.Node])(_.tree).map(node(_, Vector.empty)))
       )
     )
 
@@ -297,36 +307,70 @@ final class Sidebar(
       size = None
     )
 
-  private def node(shown: Histogram.Node): HtmlElement =
+  private def node(shown: Histogram.Node, above: Vector[Histogram.Node.Key]): HtmlElement =
+    val path = above :+ shown.key
+    val openable = shown.children.nonEmpty || shown.samples.nonEmpty
+    val unfolded = opened.signal.map(_.contains(path)).distinct
     li(
       Classes.of(Class.TreeNode),
+      role := "treeitem",
+      if openable then aria.expanded <-- unfolded else emptyMod,
       div(
         Classes.of(Class.TreeHead),
         button(
           typ := "button",
-          Classes.of(Class.Btn),
+          Classes.of(Class.Btn, Class.BtnIcon, Class.TreeToggle),
+          tabIndex := -1,
+          disabled := !openable,
+          aria.label <-- unfolded.map(shownNow => if shownNow then "Fold" else "Unfold"),
+          child.text <-- unfolded.map(shownNow => Sidebar.fold(openable = openable, open = shownNow)),
+          onClick --> (_ => opened.update(Sidebar.toggled(path)))
+        ),
+        button(
+          typ := "button",
+          Classes.of(Class.Btn, Class.TreeLabel),
           Sidebar.written(shown.label),
-          onClick --> (_ => refine(Sidebar.drilled(shown)))
+          onClick --> (_ => refine(Sidebar.drilled(shown))),
+          onKeyDown.filter(_ => openable) --> { event =>
+            Sidebar.unfolding(event.key, opened.now().contains(path)).foreach { unfold =>
+              event.preventDefault()
+              opened.update(held => if unfold then held + path else held - path)
+            }
+          }
         ),
         span(Classes.of(Class.TreeCount), Sidebar.written(shown.count))
       ),
-      if shown.children.isEmpty then emptyNode else ul(Classes.of(Class.Tree), shown.children.map(node)),
-      if shown.samples.isEmpty then emptyNode
-      else
-        ul(
-          Classes.of(Class.TreeSamples),
-          shown.samples.map(sample =>
-            li(
-              button(
-                typ := "button",
-                Classes.of(Class.Btn),
-                Sidebar.written(sample.title),
-                onClick --> (_ => open(WindowKey.Source(sample.citekey)))
-              )
+      branches(shown, path, unfolded),
+      samples(shown, unfolded)
+    )
+
+  private def branches(shown: Histogram.Node, path: Vector[Histogram.Node.Key], unfolded: Signal[Boolean]): Node =
+    if shown.children.isEmpty then emptyNode
+    else
+      ul(
+        Classes.of(Class.Tree),
+        role := "group",
+        Classes.when(unfolded.map(!_), Class.IsHidden),
+        shown.children.map(node(_, path))
+      )
+
+  private def samples(shown: Histogram.Node, unfolded: Signal[Boolean]): Node =
+    if shown.samples.isEmpty then emptyNode
+    else
+      ul(
+        Classes.of(Class.TreeSamples),
+        Classes.when(unfolded.map(!_), Class.IsHidden),
+        shown.samples.map(sample =>
+          li(
+            button(
+              typ := "button",
+              Classes.of(Class.Btn),
+              Sidebar.written(sample.title),
+              onClick --> (_ => open(WindowKey.Source(sample.citekey)))
             )
           )
         )
-    )
+      )
 
   private def articles(allowed: Allowed[Permission.ResearchRead]): HtmlElement =
     given Allowed[Permission.ResearchRead] = allowed
@@ -352,6 +396,8 @@ final class Sidebar(
     articleTag(
       Classes.of(Class.Hit),
       role := "listitem",
+      tabIndex := 0,
+      Sidebar.activating --> (_ => open(WindowKey.Article(row.slug))),
       div(
         Classes.of(Class.HitHead),
         span(Classes.of(Class.Muted), Sidebar.written(row.kind)),
@@ -383,6 +429,8 @@ final class Sidebar(
     articleTag(
       Classes.of(Class.Hit),
       role := "listitem",
+      tabIndex := 0,
+      Sidebar.activating --> (_ => go(Route.EventPage(event.id))),
       div(
         Classes.of(Class.HitHead),
         span(Classes.of(Class.Muted), Sidebar.written(event.kind)),
@@ -412,6 +460,8 @@ final class Sidebar(
     articleTag(
       Classes.of(Class.Hit),
       role := "listitem",
+      tabIndex := 0,
+      Sidebar.activating --> (_ => go(Route.PlacePage(place.id))),
       div(
         Classes.of(Class.HitHead),
         span(Classes.of(Class.Muted), Sidebar.written(place.kind)),
@@ -438,6 +488,7 @@ final class Sidebar(
     articleTag(
       Classes.of(Class.Hit, Class.HitPicture),
       role := "listitem",
+      tabIndex := 0,
       img(
         Classes.of(Class.HitThumb),
         src := Sidebar.written(Picture.Url.thumbnail(picture.uid)),
@@ -549,6 +600,7 @@ object Sidebar:
       div(
         Classes.of(Class.ResultsList),
         role := "list",
+        roving(s".${Class.Hit.name}"),
         children <-- pages.rows.map(_.rows).split(shown => (keyed.key(shown), shown))((_, initial, _) => row(initial))
       ),
       button(
@@ -562,6 +614,52 @@ object Sidebar:
     )
 
   def written[T](value: T)(using dom: DomValue[T]): String = dom.write(value)
+
+  def activates(key: String): Boolean = key == "Enter" || key == " "
+
+  def activating: EventProcessor[KeyboardEvent, KeyboardEvent] =
+    onKeyDown.filter(event => activates(event.key) && (event.target eq event.currentTarget)).preventDefault
+
+  def stepped(current: Option[Int], size: Int, key: String): Option[Int] =
+    if size <= 0 then None
+    else
+      key match
+        case "ArrowDown" => Some(current.fold(0)(at => (at + 1).min(size - 1)))
+        case "ArrowUp"   => Some(current.fold(0)(at => (at - 1).max(0)))
+        case "Home"      => Some(0)
+        case "End"       => Some(size - 1)
+        case _           => None
+
+  def unfolding(key: String, open: Boolean): Option[Boolean] = key match
+    case "ArrowRight" if !open => Some(true)
+    case "ArrowLeft" if open   => Some(false)
+    case _                     => None
+
+  def toggled[K](key: K)(held: Set[K]): Set[K] = if held.contains(key) then held - key else held + key
+
+  def fold(openable: Boolean, open: Boolean): String =
+    if !openable then "·" else if open then "▾" else "▸"
+
+  def roving(selector: String): Modifier[HtmlElement] =
+    inContext(container =>
+      onKeyDown --> { event =>
+        val items = shownItems(container.ref, selector)
+        val current = items.indexWhere(item => item.contains(document.activeElement))
+        if current >= 0 || (event.target eq container.ref) then
+          stepped(Option.when(current >= 0)(current), items.size, event.key).filter(_ != current).foreach { next =>
+            event.preventDefault()
+            items(next).focus()
+          }
+      }
+    )
+
+  private def shownItems(container: HTMLElement, selector: String): Vector[HTMLElement] =
+    val found = container.querySelectorAll(selector)
+    (0 until found.length).toVector.flatMap { index =>
+      found(index) match
+        case item: HTMLElement if Option(item.closest(s".${Class.IsHidden.name}")).isEmpty => Some(item)
+        case _                                                                             => None
+    }
 
   def refused: HtmlElement = p(Classes.of(Class.Status, Class.StatusFailed), "Reading these results is not permitted.")
 
@@ -579,7 +677,7 @@ object Sidebar:
 
   def drilled(node: Histogram.Node): Filter => Filter =
     (node.start, node.end, node.placeId) match
-      case (_, _, Some(place))            => _.adding(Filter.Chip.Place(Search.Place.lift.rewrapped(place)))
+      case (_, _, Some(place))            => _.adding(Filter.Chip.Gazetteer(Place.Id.lift.rewrapped(place)))
       case (Some(start), Some(end), None) => _.during(start = Some(start), end = Some(end))
       case _                              => identity
 
@@ -591,7 +689,7 @@ object Sidebar:
     (
       shown.words.map(words => EventsOperations.Q.lift.rewrapped(words)),
       shown.chips.collect { case Filter.Chip.Tag(tag) => EventsOperations.Tags.lift.rewrapped(tag) },
-      shown.chips.collect { case Filter.Chip.Place(place) => EventsOperations.Places.lift.rewrapped(place) },
+      shown.chips.flatMap(_.where).map(place => EventsOperations.Places.lift.rewrapped(place)),
       shown.from,
       shown.to,
       limit,

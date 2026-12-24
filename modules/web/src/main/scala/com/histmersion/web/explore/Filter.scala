@@ -2,6 +2,7 @@ package com.histmersion
 package web.explore
 
 import api.catalogue.events.EventsOperations
+import api.catalogue.places.Place as CataloguePlace
 import api.kernel.time.Year
 import api.library.findings.Finding
 import api.library.search.{Facet, Search}
@@ -71,7 +72,7 @@ final case class Filter(
       q = words,
       tag = chips.collect { case Filter.Chip.Tag(tag) => tag }.toList,
       author = chips.collect { case Filter.Chip.Author(author) => author }.toList,
-      place = chips.collect { case Filter.Chip.Place(place) => place }.toList,
+      place = chips.flatMap(_.where).toList,
       topic = chips.collect { case Filter.Chip.Topic(topic) => topic }.toList,
       status = chips.collect { case Filter.Chip.Status(status) => status }.toList,
       yearFrom = yearFrom,
@@ -134,63 +135,77 @@ object Filter:
     case Tag(tag: Search.Tag)
     case Author(author: Search.Author)
     case Place(place: Search.Place)
+    case Gazetteer(id: CataloguePlace.Id)
     case Topic(topic: Search.Topic)
     case Status(status: Search.Status)
 
     def field: Chip.Field = this match
-      case Tag(_)    => Chip.Field.Tags
-      case Author(_) => Chip.Field.Authors
-      case Place(_)  => Chip.Field.Places
-      case Topic(_)  => Chip.Field.Topics
-      case Status(_) => Chip.Field.Statuses
+      case Tag(_)       => Chip.Field.Tags
+      case Author(_)    => Chip.Field.Authors
+      case Place(_)     => Chip.Field.Places
+      case Gazetteer(_) => Chip.Field.Gazetteers
+      case Topic(_)     => Chip.Field.Topics
+      case Status(_)    => Chip.Field.Statuses
 
     def text: String = this match
       case Tag(tag)       => written(tag)
       case Author(author) => written(author)
       case Place(place)   => written(place)
+      case Gazetteer(id)  => written(id)
       case Topic(topic)   => written(topic)
       case Status(status) => written(status)
+
+    def where: Option[Search.Place] = this match
+      case Place(place)                              => Some(place)
+      case Gazetteer(id)                             => Some(Search.Place.lift.rewrapped(id))
+      case Tag(_) | Author(_) | Topic(_) | Status(_) => None
 
   object Chip:
     enum Field derives CanEqual:
       case Tags
       case Authors
       case Places
+      case Gazetteers
       case Topics
       case Statuses
 
       def key: String = this match
-        case Tags     => "tag"
-        case Authors  => "author"
-        case Places   => "place"
-        case Topics   => "topic"
-        case Statuses => "status"
+        case Tags       => "tag"
+        case Authors    => "author"
+        case Places     => "place"
+        case Gazetteers => "placeId"
+        case Topics     => "topic"
+        case Statuses   => "status"
 
       def label: String = this match
-        case Tags     => "Tag"
-        case Authors  => "Author"
-        case Places   => "Place"
-        case Topics   => "Topic"
-        case Statuses => "Status"
+        case Tags       => "Tag"
+        case Authors    => "Author"
+        case Places     => "Place"
+        case Gazetteers => "Gazetteer place"
+        case Topics     => "Topic"
+        case Statuses   => "Status"
 
       def facet: Facet.Field = this match
-        case Tags     => Facet.Field("tags")
-        case Authors  => Facet.Field("authors")
-        case Places   => Facet.Field("places")
-        case Topics   => Facet.Field("topics")
-        case Statuses => Facet.Field("status")
+        case Tags                => Facet.Field("tags")
+        case Authors             => Facet.Field("authors")
+        case Places | Gazetteers => Facet.Field("places")
+        case Topics              => Facet.Field("topics")
+        case Statuses            => Facet.Field("status")
 
       def chip(text: String): Option[Chip] = this match
-        case Tags     => present[Search.Tag](text).map(Chip.Tag(_))
-        case Authors  => present[Search.Author](text).map(Chip.Author(_))
-        case Places   => present[Search.Place](text).map(Chip.Place(_))
-        case Topics   => present[Search.Topic](text).map(Chip.Topic(_))
-        case Statuses => present[Search.Status](text).map(Chip.Status(_))
+        case Tags       => present[Search.Tag](text).map(Chip.Tag(_))
+        case Authors    => present[Search.Author](text).map(Chip.Author(_))
+        case Places     => present[Search.Place](text).map(Chip.Place(_))
+        case Gazetteers => present[CataloguePlace.Id](text).map(Chip.Gazetteer(_))
+        case Topics     => present[Search.Topic](text).map(Chip.Topic(_))
+        case Statuses   => present[Search.Status](text).map(Chip.Status(_))
 
       def suggested(value: Facet.Value): Option[Chip] = chip(written(value))
 
     object Field:
       def keyed(key: String): Option[Field] = values.find(_.key == key)
+
+      def facetted: Vector[Field] = values.toVector.filter(_ != Gazetteers)
 
   enum Order derives CanEqual:
     case Relevance
