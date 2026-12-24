@@ -51,6 +51,28 @@ final class CatalogueLintSuite extends FunSuite:
       .find(_.asObject.flatMap(_("rule")).flatMap(_.asString).contains(rule))
       .getOrElse(fail(s"data.txt's lint answer names no rule $rule"))
 
+  private def sourcePlacesRule: String = "source-places-current"
+
+  private def ruleOf(report: Json): Option[String] = report.asObject.flatMap(_("rule")).flatMap(_.asString)
+
+  private def answeredRules(text: String): Vector[Json] =
+    readFromString(text)(using JsonCodec.jsonValueCodec).asObject
+      .flatMap(_("rules"))
+      .flatMap(_.asArray)
+      .toVector
+      .flatten
+
+  private def sourcePlacesReports(text: String): Vector[Json] =
+    answeredRules(text).filter(ruleOf(_).contains(sourcePlacesRule))
+
+  private def asMasterAnswered(text: String): String =
+    readFromString(text)(using JsonCodec.jsonValueCodec).asObject match
+      case Some(answer) =>
+        val kept = answeredRules(text).filterNot(ruleOf(_).contains(sourcePlacesRule))
+        val fields = answer.fields.toVector.map((key, value) => if key == "rules" then key -> Json.fromValues(kept) else key -> value)
+        writeToString(Json.fromJsonObject(JsonObject(fields)))(using JsonCodec.jsonValueCodec)
+      case None => text
+
   private def canonical(json: Json): String =
     json.asObject match
       case Some(obj) =>
@@ -179,7 +201,10 @@ final class CatalogueLintSuite extends FunSuite:
           events = EventComponents.postgres(database.transactor, TestComposition.clock)(TestComposition.bundledEvents)
         )
         val answered = DataWorkHarness.asked(composition, Vector("/api/lint"))
-        val section = answered.map(exchange => OracleAnswer(Map.empty).of(exchange.status, exchange.text))
+        val added = answered.flatMap(exchange => sourcePlacesReports(exchange.text))
+        assertEquals(added.map(report => report.asObject.flatMap(_("count")).map(canonical)), Vector(Some("0")))
+        val section =
+          answered.map(exchange => OracleAnswer(Map.empty).of(exchange.status, asMasterAnswered(exchange.text)))
         val block = ("# lint" +: section).mkString("", "\n", "\n")
         val step = DataOracle.steps.filter(_.answer == "catalogue/data.txt")
         assertNoDiff(block, DataOracle.block(step(0), step.lift(1)))
