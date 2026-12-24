@@ -843,6 +843,7 @@ Regenerate it with `bash tools/gen-reference-docs.sh`; `--check` rejects stale p
 | <code>init</code> | <code>POST</code> | <code>/api/init</code> | <code>catalogue.write</code> | import the bundled gazetteer and period presets, optionally also fetching the network sources |
 | <code>bundle&#95;instance</code> | <code>GET</code> | <code>/api/instance</code> | <code>settings.read</code> | read the instance identity and label |
 | <code>bundle&#95;instance&#95;label</code> | <code>PUT</code> | <code>/api/instance</code> | <code>settings.write</code> | set or clear the instance label with a comparison |
+| <code>jobs</code> | <code>GET</code> | <code>/api/jobs</code> | <code>instance.read</code> | the background jobs, newest first, by kind and status, a page at a time |
 | <code>job</code> | <code>GET</code> | <code>/api/jobs/{id}</code> | <code>instance.read</code> | one background job: its kind, status, progress and problems |
 | <code>job&#95;cancel</code> | <code>POST</code> | <code>/api/jobs/{id}/cancel</code> | <code>settings.write</code> | cancel a stoppable background job |
 | <code>job&#95;pause</code> | <code>POST</code> | <code>/api/jobs/{id}/pause</code> | <code>settings.write</code> | request a cooperative pause of a stoppable background job |

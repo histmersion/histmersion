@@ -25,6 +25,16 @@ object JobsAnswers:
         WireProblem.Case("MalformedDetail"),
         WireProblem.Text("the stored job detail cannot be read; it has been preserved for inspection")
       )
+    case Job.Problem.UnknownStatus(_) =>
+      entry(
+        WireProblem.Case("UnknownStatus"),
+        WireProblem.Text("status is one of queued, running, paused, done, failed or cancelled")
+      )
+    case Job.Problem.UnreadableCursor(_) =>
+      entry(
+        WireProblem.Case("UnreadableCursor"),
+        WireProblem.Text("before takes the cursor a page of jobs gave, unchanged")
+      )
 
   def wire(problem: Control.Problem): WireProblem = problem match
     case Control.Problem.Refused(_, _, reason) =>

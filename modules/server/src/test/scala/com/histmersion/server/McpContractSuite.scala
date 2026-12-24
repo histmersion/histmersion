@@ -506,6 +506,8 @@ object McpContractSuite:
       "the gazetteer's sources (GET /api/places/sources); the gazetteer's writes are REST/CLI only (S4)",
     "job: only next offers it" ->
       "one background job by id (GET /api/jobs/{id}), an operation of its own; the gazetteer's writes that run as jobs are REST/CLI only (S4)",
+    "jobs: only next offers it" ->
+      "the paged job list (GET /api/jobs, histmersion jobs) by kind and status with a keyset cursor, an operation of its own; the frozen contract predates master's job tools",
     "job_pause: only next offers it" -> "request a cooperative pause through the same job controller as REST and the CLI (S5b)",
     "log: only next offers it" ->
       "util.log (M1) ports master's structured log tool; the frozen contract predates it (master's row 21 came later)",

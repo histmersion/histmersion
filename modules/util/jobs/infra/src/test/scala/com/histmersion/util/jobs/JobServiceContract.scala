@@ -11,9 +11,10 @@ import util.nonempty.NonEmptyVector
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString}
 import hearth.kindlings.jsoniterjson.Json
 import hearth.kindlings.jsoniterjson.codec.JsonCodec.jsonValueCodec
+import hearth.kindlings.optics.syntax.*
 import munit.FunSuite
 
-import java.time.{Clock, Instant, ZoneOffset}
+import java.time.{Clock, Instant, ZoneId, ZoneOffset}
 import java.util.{Random, UUID}
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -310,6 +311,74 @@ abstract class JobServiceContract extends FunSuite:
           )
         )
       )
+    }
+
+  private def everything(limit: Job.Limit, before: Option[Job.Cursor] = None): Job.Query =
+    Job.Query(kind = None, stage = None, limit = Job.Limit.clamped(Some(limit)), before = before)
+
+  test("the job list is newest first, ties broken by UUID text descending, paged by its cursor, on both stores"):
+    val values = Vector(
+      "80000000-0000-7000-8000-000000000000",
+      "00000000-0000-7000-8000-000000000000",
+      "ffffffff-ffff-7fff-bfff-ffffffffffff",
+      "7fffffff-ffff-7fff-bfff-ffffffffffff",
+      "11111111-1111-7111-8111-111111111111"
+    ).map(UUID.fromString)
+    val index = AtomicInteger(0)
+    val ids = new IdSource:
+      def next[E](): Id[E] = Id.of[E](values(index.getAndIncrement()))
+    val tick = AtomicInteger(0)
+    val instants = Vector(
+      Instant.parse("2026-12-04T10:00:00Z"),
+      Instant.parse("2026-12-04T10:00:00Z"),
+      Instant.parse("2026-12-04T10:00:00Z"),
+      Instant.parse("2026-12-04T10:00:00Z"),
+      Instant.parse("2026-12-04T11:00:00.000001Z")
+    )
+    val stepping = new Clock:
+      def getZone: ZoneId = ZoneOffset.UTC
+      override def withZone(zone: ZoneId): Clock = this
+      def instant(): Instant = instants(tick.getAndIncrement().min(instants.size - 1))
+    withService(stepping, ids) { jobs =>
+      val _ = Vector.fill(4)(created(jobs))
+      val _ = jobs.create(Job.Kind("ingest"), scheduler, detail = None).getOrElse(fail("no ingest job"))
+      val newest = Vector(
+        "11111111-1111-7111-8111-111111111111",
+        "ffffffff-ffff-7fff-bfff-ffffffffffff",
+        "80000000-0000-7000-8000-000000000000",
+        "7fffffff-ffff-7fff-bfff-ffffffffffff",
+        "00000000-0000-7000-8000-000000000000"
+      )
+      assertEquals(jobs.page(everything(Job.Limit(50))).map(_.jobs.map(_.id.toString)), Right(newest))
+      assertEquals(jobs.page(everything(Job.Limit(50))).map(_.next), Right(None))
+      val first = jobs.page(everything(Job.Limit(2))).getOrElse(fail("no first page"))
+      assertEquals(first.jobs.map(_.id.toString), newest.take(2))
+      val second = jobs.page(everything(Job.Limit(2), first.next)).getOrElse(fail("no second page"))
+      assertEquals(second.jobs.map(_.id.toString), newest.slice(2, 4))
+      val third = jobs.page(everything(Job.Limit(2), second.next)).getOrElse(fail("no third page"))
+      assertEquals(third.jobs.map(_.id.toString), newest.drop(4))
+      assertEquals(third.next, None)
+      assert(first.next.isDefined && second.next.isDefined)
+    }
+
+  test("the job list narrows by kind and by status, and never lists agent runs, on both stores"):
+    service { jobs =>
+      val queued = created(jobs)
+      val running = walked(jobs, Stage.Running)
+      val done = walked(jobs, Stage.Done)
+      val ingest = jobs.create(Job.Kind("ingest"), scheduler, detail = None).getOrElse(fail("no ingest job"))
+      val _ = jobs.create(Job.Kind.agentRuns, scheduler, detail = None).getOrElse(fail("no agent run"))
+      def listed(kind: Option[Job.Kind], stage: Option[Stage]): Either[Problems, Set[Id[Job]]] =
+        jobs
+          .page(everything(Job.Limit(50)).modify(_.kind).setTo(kind).modify(_.stage).setTo(stage))
+          .map(_.jobs.map(_.id).toSet)
+      assertEquals(listed(None, None), Right(Set(queued.id, running.id, done.id, ingest.id)))
+      assertEquals(listed(Some(ocr), None), Right(Set(queued.id, running.id, done.id)))
+      assertEquals(listed(Some(Job.Kind("ingest")), None), Right(Set(ingest.id)))
+      assertEquals(listed(None, Some(Stage.Queued)), Right(Set(queued.id, ingest.id)))
+      assertEquals(listed(Some(ocr), Some(Stage.Running)), Right(Set(running.id)))
+      assertEquals(listed(Some(Job.Kind.agentRuns), None), Right(Set.empty[Id[Job]]))
+      assertEquals(listed(Some(Job.Kind("nothing")), None), Right(Set.empty[Id[Job]]))
     }
 
   test("cooperative stops preserve progress and cancellation records its reason on both stores"):

@@ -98,6 +98,25 @@ final class PostgresJobRepository extends Job.Repository:
       .rows
       .map(_.flatMap((status, count) => StoredStage.read(status).map(stored => stored.stage -> count)))
 
+  def page(query: Job.Query)(using ReadTx): Either[Problems, Vector[Job]] =
+    val kind = query.kind.fold(sql"")(wanted => sql" AND kind = $wanted")
+    val stage = query.stage.fold(sql"")(wanted => sql" AND status = ${wire(wanted)}")
+    val before = query.before.fold(sql"")(cursor => sql""" AND created_at <= ${cursor.created}
+                  AND (created_at < ${cursor.created}
+                       OR (created_at = ${cursor.created} AND id COLLATE "C" < ${cursor.id}::text))""")
+    sql"""$columns WHERE kind <> ${JobTable.runs}$kind$stage$before
+          ORDER BY created_at DESC, id COLLATE "C" DESC LIMIT ${query.limit.andOne}"""
+      .query[JobRow]
+      .rows
+      .flatMap(rows =>
+        rows.foldLeft[Either[Problems, Vector[Job]]](Right(Vector.empty)) { (prior, row) =>
+          for
+            jobs <- prior
+            job <- decoded(Vector(row))
+          yield jobs ++ job
+        }
+      )
+
   private def written(problems: Option[NonEmptyVector[Job.Entry]]): String =
     problems match
       case None          => "null"

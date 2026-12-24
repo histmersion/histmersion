@@ -9209,6 +9209,24 @@
         "title": "JobInfo",
         "type": "object"
       },
+      "JobPage": {
+        "properties": {
+          "jobs": {
+            "items": {
+              "$ref": "#/components/schemas/JobInfo"
+            },
+            "type": "array"
+          },
+          "next": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "jobs"
+        ],
+        "title": "JobPage",
+        "type": "object"
+      },
       "Jobs": {
         "properties": {
           "cancelled": {
@@ -31989,6 +32007,72 @@
               }
             },
             "description": "Invalid value for: body"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
+    "/api/jobs": {
+      "get": {
+        "operationId": "getApiJobs",
+        "parameters": [
+          {
+            "description": "one job kind, e.g. ingest or events-import",
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "queued, running, paused, done, failed or cancelled",
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "jobs per page (default 50, at most 500)",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "the next older page: the cursor the last page gave",
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobPage"
+                }
+              }
+            },
+            "description": ""
           },
           "default": {
             "content": {

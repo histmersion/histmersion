@@ -14,9 +14,10 @@ import io.github.iltotore.iron.constraint.any.Pure
 
 import java.time.{Clock, Instant}
 import java.time.temporal.ChronoUnit
-import java.util.Locale
+import java.util.{Locale, UUID}
 
 import scala.caps.SharedCapability
+import scala.util.Try
 
 final case class Job(
     id: Id[Job],
@@ -97,6 +98,7 @@ object Job:
 
   type Kind = Kind.T
   object Kind extends Newtype[String, Pure]:
+    def agentRuns: Kind = carry("agent")
     private[jobs] def lifted(raw: String): Kind = carry(raw)
     private[jobs] def words(kind: Kind): String =
       val spaced = unwrap(kind).replace('-', ' ').replace('_', ' ')
@@ -148,6 +150,85 @@ object Job:
   type Time = Time.T
   object Time extends Newtype[Instant, Pure]:
     private[jobs] def of(clock: Clock): Time = carry(clock.instant().truncatedTo(ChronoUnit.MICROS))
+    private[jobs] def at(instant: Instant): Time = carry(instant)
+    private[jobs] def instantOf(time: Time): Instant = unwrap(time)
+
+  final case class Query(kind: Option[Kind], stage: Option[Stage], limit: Limit, before: Option[Cursor])
+      derives CanEqual:
+    private[jobs] def admits(job: Job): Boolean =
+      job.kind != Kind.agentRuns &&
+        kind.forall(_ == job.kind) &&
+        stage.forall(wanted => Stage.same(one = wanted, other = job.stage)) &&
+        before.forall(_.precedes(job))
+
+    def paged(newestFirst: Vector[Job]): Page =
+      val (rows, rest) = newestFirst.splitAt(Limit.rowsOf(limit))
+      Page(jobs = rows, next = if rest.isEmpty then None else rows.lastOption.map(Cursor.of))
+
+  object Query:
+    def newestFirst: Ordering[Job] =
+      Ordering
+        .by[Job, Instant](job => Time.instantOf(job.created))
+        .orElse(Ordering.fromLessThan[Job]((one, other) => one.id.precedes(other.id)))
+        .reverse
+
+  final case class Page(jobs: Vector[Job], next: Option[Cursor]) derives CanEqual
+
+  final case class Cursor(created: Time, id: Id[Job]) derives CanEqual:
+    private[jobs] def precedes(job: Job): Boolean =
+      Time.instantOf(job.created).isBefore(Time.instantOf(created)) ||
+        (job.created == created && job.id.precedes(id))
+
+  object Cursor:
+    def of(job: Job): Cursor = Cursor(created = job.created, id = job.id)
+
+  type CursorText = CursorText.T
+  object CursorText extends Newtype[String, Pure]:
+    private val uuid = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}".r
+
+    def of(cursor: Cursor): CursorText = carry(Time.instantOf(cursor.created).toString + "~" + cursor.id.toString)
+
+    extension (text: CursorText)
+      def present: Option[CursorText] =
+        val trimmed = unwrap(text).trim
+        Option.when(trimmed.nonEmpty)(carry(trimmed))
+
+      def read: Option[Cursor] = unwrap(text).trim.split("~", 2) match
+        case Array(at, id) if uuid.matches(id) =>
+          Try(Instant.parse(at)).toOption.map(instant =>
+            Cursor(created = Time.at(instant), id = Id.of[Job](UUID.fromString(id)))
+          )
+        case _ => None
+
+      def written: Written = Written.lifted(unwrap(text))
+
+  type StatusText = StatusText.T
+  object StatusText extends Newtype[String, Pure]:
+    extension (text: StatusText)
+      def present: Option[StatusText] =
+        val trimmed = unwrap(text).trim
+        Option.when(trimmed.nonEmpty)(carry(trimmed))
+
+      def stage: Option[Stage] = unwrap(text).trim.toLowerCase(Locale.ROOT) match
+        case "queued"    => Some(Stage.Queued)
+        case "running"   => Some(Stage.Running)
+        case "paused"    => Some(Stage.Paused)
+        case "done"      => Some(Stage.Done)
+        case "failed"    => Some(Stage.Failed)
+        case "cancelled" => Some(Stage.Cancelled)
+        case _           => None
+
+      def written: Written = Written.lifted(unwrap(text))
+
+  type Limit = Limit.T
+  object Limit extends Newtype[Int, Pure]:
+    private def standard: Int = 50
+    private def largest: Int = 500
+
+    def clamped(asked: Option[Limit]): Limit = carry(asked.fold(standard)(unwrap).max(1).min(largest))
+    private[jobs] def rowsOf(limit: Limit): Int = unwrap(limit)
+
+    extension (limit: Limit) def andOne: Limit = carry(unwrap(limit) + 1)
 
   type Count = Count.T
   object Count extends Newtype[Int, Pure]:
@@ -177,13 +258,17 @@ object Job:
     case Moved(job: Id[Job])
     case Disallowed(job: Id[Job])
     case MalformedDetail(job: Id[Job])
+    case UnknownStatus(asked: Written)
+    case UnreadableCursor(asked: Written)
 
     def outcome: Outcome = this match
-      case Missing(_)         => Outcome.NotFound
-      case MissingText(_)     => Outcome.NotFound
-      case Moved(_)           => Outcome.Conflict
-      case Disallowed(_)      => Outcome.Conflict
-      case MalformedDetail(_) => Outcome.Fault
+      case Missing(_)          => Outcome.NotFound
+      case MissingText(_)      => Outcome.NotFound
+      case Moved(_)            => Outcome.Conflict
+      case Disallowed(_)       => Outcome.Conflict
+      case MalformedDetail(_)  => Outcome.Fault
+      case UnknownStatus(_)    => Outcome.Usage
+      case UnreadableCursor(_) => Outcome.Usage
 
   trait Repository:
     def insert(job: Job)(using WriteTx): Either[Problems, Job]
@@ -196,6 +281,7 @@ object Job:
     def progress(noted: Job)(using WriteTx): Either[Problems, Job]
     def detailed(job: Job)(using WriteTx): Either[Problems, Job]
     def counts(using ReadTx): Either[Problems, Vector[(Stage, Count)]]
+    def page(query: Query)(using ReadTx): Either[Problems, Vector[Job]]
 
   def queued(
       id: Id[Job],
