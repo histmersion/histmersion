@@ -1,7 +1,7 @@
 # M11 S9: documentation accounting
 
 Compared with `origin/master` at `f232071fa7`, starting from `m11-plan` at `8e3daf63a7`.
-All 48 textual user-guide files (47 Markdown pages and `llms.txt`) remain accounted for below.
+All 50 textual user-guide files (49 Markdown pages and `llms.txt`) remain accounted for below.
 No page is deleted. This is a prose/source audit, not a frozen-answer replay or UI acceptance.
 Existing next additions in references and the M6–M8 guides are preserved.
 
@@ -57,10 +57,12 @@ commands are ultimately checked against S8's generated catalogues; generated blo
 | `reference/skills.md` | retain historical workflow inventory; assistant page labels its pending next distribution | M9 role/skill generation and S8 tables |
 | `reference/formatting-lint.md` | retain rendering, issue fields, strict writes and safe fixes | M3/M5 shared formatting services |
 | `reference/troubleshooting.md` | port server/settings/token/plugin checks, storage/maps/text guidance and contributor checks; retire master module pins, optional Sloth and absent just recipes | M1/M4; S2 native diagnostics in CI |
+| `reference/media-providers.md` | moved from `docs/media-providers.md` (#51): retain the media providers, their licences and keys | media collection plugins and their settings |
 | `contributing/index.md` | replace old toolchain/recipe/test/generated-file checklist with next sbt server, affected suites, safe DB, enforcement and stage commands | AGENTS, current build and common lane brief |
 | `contributing/architecture.md` | replace master module/handler/map-adapter tables and research-note list with actual part boundaries, typed registry, capabilities and authoritative design links | rewrite/design; actual generated architecture |
 | `contributing/native-image.md` | replace measured master sizes, tracing/Sloth assumptions and kit claims with Runtime task/output contract and CI evidence requirements | NativeImage/PartExtras; S2/S3 pending |
 | `contributing/docs.md` | port actual local Justfile, strict+rendered checks, source links, generation ownership and screenshot handoff | scripts/docs/check.py, tests; M10 captures pending |
+| `contributing/visualization.md` | moved from `docs/visualization-guide.md` (#51): retained, see *Writing and visualization guides* | M10 rendering and captures |
 | `llms.txt` | port preview status, discovery/permission authority, no-year-zero, patch/revision/source rules and links; remove fixed tool count | same server registries; checker parses text links too |
 
 No functionality is deliberately removed by this audit. Instructions retired above refer to
