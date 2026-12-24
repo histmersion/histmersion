@@ -45,7 +45,11 @@ final class PluginHost(
     val ordered = configuration.order
     val lineup = Lineup.of(discovered.found.map(_.info), ordered.getOrElse(Vector.empty), Plugin.Spi.current)
     val admitted = lineup.admitted.flatMap(info => discovered.found.find(_.info == info))
-    val notes = discovered.problems ++ ordered.left.toOption.toVector.flatMap(_.toVector) ++ lineup.problems
+    val unclaimed = configuration.configured
+      .filterNot(id => discovered.found.exists(_.info.id == id))
+      .map(PluginSet.Problem.UnclaimedSettings(_))
+    val notes =
+      discovered.problems ++ ordered.left.toOption.toVector.flatMap(_.toVector) ++ lineup.problems ++ unclaimed
     val refused = lineup.problems.collect(PluginHost.refusedEntry(discovered))
     val registered =
       admit(admitted.toList, discovered.loader, configuration, previous, rebuild, PluginHost.Progress.start)
@@ -233,10 +237,11 @@ object PluginHost:
     case PluginSet.Problem.OtherSpi(plugin, _, _) => Some(plugin)
     case PluginSet.Problem.Misnamed(plugin)       => Some(plugin)
     case PluginSet.Problem.Reserved(plugin)       => Some(plugin)
-    case PluginSet.Problem.Unloadable(_) | PluginSet.Problem.NotInstalled(_) | PluginSet.Problem.UnknownSetting(_, _) |
-        PluginSet.Problem.Unreadable(_, _) | PluginSet.Problem.NoReference(_, _) | PluginSet.Problem.Unset(_, _, _) |
-        PluginSet.Problem.NoVault(_, _, _) | PluginSet.Problem.UnreadableOrder |
-        PluginSet.Problem.UnreadableDefaults(_) | PluginSet.Problem.UnreadableGrants(_) =>
+    case PluginSet.Problem.Unloadable(_) | PluginSet.Problem.NotInstalled(_) | PluginSet.Problem.UnclaimedSettings(_) |
+        PluginSet.Problem.UnknownSetting(_, _) | PluginSet.Problem.Unreadable(_, _) |
+        PluginSet.Problem.NoReference(_, _) | PluginSet.Problem.Unset(_, _, _) | PluginSet.Problem.NoVault(_, _, _) |
+        PluginSet.Problem.UnreadableOrder | PluginSet.Problem.UnreadableDefaults(_) |
+        PluginSet.Problem.UnreadableGrants(_) =>
       None
 
   private def entry(

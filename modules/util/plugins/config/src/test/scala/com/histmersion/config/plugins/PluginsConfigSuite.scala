@@ -196,6 +196,21 @@ final class PluginsConfigSuite extends FunSuite:
       Lineup.of(Vector(core), order, Plugin.Spi.current),
       Lineup(Vector(core), Vector(PluginSet.Problem.NotInstalled(formerIndex)))
     )
+    assertEquals(config.configured, Vector(formerIndex))
+
+  test("the configured blocks are every plugin id under histmersion.plugins but the order, sorted"):
+    assertEquals(
+      configured(
+        """histmersion.plugins {
+          |  order = [zq-b]
+          |  zq-b.enabled = false
+          |  zq-a { api-key = "value:x" }
+          |}""".stripMargin
+      ).configured,
+      Vector(Plugin.Info.Id("zq-a"), Plugin.Info.Id("zq-b"))
+    )
+    assertEquals(configured("").configured, Vector.empty)
+    assertEquals(configured("histmersion.plugins.order = [zq-a]").configured, Vector.empty)
 
   test("the grants are the jar's manifest, never the user's settings; a manifest of another shape is a problem"):
     assertEquals(
