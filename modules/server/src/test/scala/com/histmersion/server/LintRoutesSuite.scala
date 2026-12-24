@@ -63,7 +63,8 @@ final class LintRoutesSuite extends FunSuite:
     "place-imported-point-area",
     "finding-placeholder",
     "media-licence",
-    "event-correction-conflict"
+    "event-correction-conflict",
+    "source-places-current"
   )
 
   private def names(body: String): Vector[String] =

@@ -3,7 +3,7 @@ package domain.library.sources
 
 import domain.library.LibraryState
 import kernel.boundary.db.NewtypeDb.given
-import util.database.{Instance, TestDatabase}
+import util.database.{Instance, SourcePlacesLaw, TestDatabase}
 import util.database.Sql.written
 
 import com.augustnagro.magnum.sql
@@ -16,9 +16,7 @@ final class PostgresSourceServiceSuite extends SourceServiceContract:
       TestDatabase.opened(settings, application) { database =>
         val _ = database.migrate().getOrElse(fail("the migration chain did not apply"))
         val _ = database.transactor.write(Right(SourceSeed.written(seeded))).getOrElse(fail("the seed was refused"))
-        use(
-          Samples.stored(database.transactor)
-        )
+        SourcePlacesLaw.held(database)(use(Samples.stored(database.transactor)))
       }
     }
 

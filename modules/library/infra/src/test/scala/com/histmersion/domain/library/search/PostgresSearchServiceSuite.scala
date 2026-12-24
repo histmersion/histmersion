@@ -5,7 +5,7 @@ import domain.kernel.paging.Paging
 import domain.library.{Citekey, LibraryState}
 import domain.library.findings.FindingSeed
 import domain.library.sources.SourceSeed
-import util.database.{Instance, TestDatabase}
+import util.database.{Instance, SourcePlacesLaw, TestDatabase}
 
 import hearth.kindlings.optics.syntax.*
 
@@ -62,6 +62,8 @@ final class PostgresSearchServiceSuite extends SearchServiceContract:
           .write(Right(SourceSeed.written(seeded) + FindingSeed.written(seeded)))
           .getOrElse(fail("the seed was refused"))
         TestDatabase.scripted(suite = "search", script = linked(placed))
-        use(SearchService(transactor = database.transactor, repository = PostgresSearchRepository(), site = site))
+        SourcePlacesLaw.held(database)(
+          use(SearchService(transactor = database.transactor, repository = PostgresSearchRepository(), site = site))
+        )
       }
     }
