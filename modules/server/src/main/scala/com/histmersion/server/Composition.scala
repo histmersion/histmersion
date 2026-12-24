@@ -85,6 +85,7 @@ import config.settings.{Layers, McpConfig}
 import config.storage.StorageConfig
 import domain.automation.agents.{
   AgentGateway,
+  AgentRole,
   AgentStateControllers,
   AgentStateHandlers,
   AgentStateService,
@@ -300,7 +301,7 @@ import kernel.boundary.markdown.MarkdownHtml
 import kernel.boundary.text.Show.shown
 import operations.grant.Authorizer
 import operations.registry.{Admission, Handlers, Mcp, OperationReference, Registry, Tool}
-import plugin.api.UpstreamBudget
+import plugin.api.{Registry as PluginRegistry, UpstreamBudget}
 import server.data.Contributions
 import server.views.{
   AboutControllers,
@@ -529,6 +530,7 @@ final class Composition(
     val modelListening: PluginModelClients.Listening = PluginModelClients.Listening.Remote,
     val modelRuntimes: Option[PluginModelClients.Runtimes^] = None,
     val modelSpending: Option[ModelSpending] = None,
+    val fetchOrder: Live[Vector[PluginRegistry.Id]] = Live.fixed(Vector.empty),
     val modelAdmissions: Option[Admissions] = None
 ) extends SharedCapability:
   private lazy val remoteCovers: OpenLibrary.Fetch^ =
@@ -801,7 +803,23 @@ final class Composition(
   )
   lazy val contributions: Contribution.Directory = contribution =>
     KnownContributions.directory(plugins.current, KnownContributions.firstParty).standing(contribution)
-  lazy val pluginsControllers: PluginsControllers = PluginsControllers(plugins, answers)
+  lazy val pluginsControllers: PluginsControllers = PluginsControllers(
+    plugins,
+    answers,
+    new PluginsControllers.Named:
+      def fetchChain: Vector[PluginRegistry.Id] = fetchOrder.current
+      def modelProviders: Either[Problems, Vector[PluginRegistry.Id]] = modelSpending match
+        case None           => Right(Vector.empty)
+        case Some(spending) =>
+          spending.saved.saved.map { saved =>
+            AgentRole.values.toVector
+              .flatMap(role => saved.chain(role, spending.defaults.current).value.toOption.toVector)
+              .flatMap(_.models)
+              .map(_.provider)
+              .distinct
+              .map(provider => PluginRegistry.Id.lift.carried(provider))
+          }
+  )
   lazy val pluginsHandlers: PluginsHandlers = PluginsHandlers(pluginsControllers, authorizer)
   lazy val settingsService: SettingsService = SettingsService(settings, reloading, restarter)
   lazy val settingsControllers: SettingsControllers = SettingsControllers(settingsService, answers)

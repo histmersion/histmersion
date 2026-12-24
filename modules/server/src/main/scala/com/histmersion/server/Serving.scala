@@ -175,7 +175,7 @@ import kernel.boundary.json.NewtypeJson.given
 import kernel.boundary.text.Show.shown
 import operations.grant.{Authorizer, Grant}
 import operations.registry.Undecodable
-import plugin.api.{Credential, Plugin}
+import plugin.api.{Credential, Plugin, Registry}
 import server.data.{Contributions, DataCheck, InstalledStores}
 import server.views.{ArticleMentioning, ArticleTitles}
 import util.basemap.{
@@ -1509,6 +1509,9 @@ object Serving:
                                 layers.resolved.getStringList("histmersion.server.host").asScala.toVector
                               ),
                               modelSpending = Some(modelSpending),
+                              fetchOrder = new Live[Vector[Registry.Id]]:
+                                def current: Vector[Registry.Id] = fetchSettings.current.order
+                              ,
                               modelAdmissions = Some(modelAdmissions),
                               modelRuntimes = pluginHost.runtimes.map(bounds =>
                                 PluginModelClients.Runtimes(

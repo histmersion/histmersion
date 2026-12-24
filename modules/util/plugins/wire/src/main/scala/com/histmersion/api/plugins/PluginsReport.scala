@@ -15,7 +15,8 @@ import io.github.iltotore.iron.constraint.any.Pure
 final case class PluginsReport(
     spiVersion: PluginsReport.SpiVersion,
     plugins: Vector[PluginsReport.Entry],
-    warnings: Vector[Problem]
+    warnings: Vector[Problem],
+    notInstalled: Vector[PluginsReport.Named]
 ) derives KindlingsJsonValueCodec,
       KindlingsSchema
 
@@ -56,6 +57,20 @@ object PluginsReport:
 
   enum Kind:
     case Vault, Fetcher, Collection, Catalogue, Gazetteer, Refiner, Media
+
+  enum Where derives CanEqual, KindlingsJsonValueCodec, KindlingsSchema:
+    @named("plugins-order") case Order
+    @named("settings-block") case Settings
+    @named("fetch-chain") case FetchChain
+    @named("model-chain") case ModelChain
+
+    private[plugins] def word: String = this match
+      case Order      => "plugins.order"
+      case Settings   => "a settings block"
+      case FetchChain => "the acquisition chain"
+      case ModelChain => "a model chain"
+
+  final case class Named(id: Id, where: Vector[Where]) derives KindlingsJsonValueCodec, KindlingsSchema
 
   final case class Entry(
       id: Id,
