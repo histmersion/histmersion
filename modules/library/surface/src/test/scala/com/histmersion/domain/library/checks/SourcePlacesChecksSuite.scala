@@ -17,7 +17,7 @@ final class SourcePlacesChecksSuite extends FunSuite:
 
     def drift: Either[Problems, Vector[SourcePlaces.Drift]] = Right(state.get())
 
-    def rebuild(using Granted.LibraryWrite): Either[Problems, SourcePlaces.Rebuilt] =
+    def rebuild(using Granted.LibraryRepair): Either[Problems, SourcePlaces.Rebuilt] =
       state.set(Vector.empty)
       Right(SourcePlaces.Rebuilt(SourcePlaces.Count(7)))
 
@@ -44,8 +44,8 @@ final class SourcePlacesChecksSuite extends FunSuite:
     )
     assertEquals(checks.report(Vector(Rule.Name("stale-chunks")), LintReport.Limit(10)), Right(Vector.empty))
 
-  test("the fix rebuilds only when something drifted, and only for its own rule"):
-    given Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
+  test("the fix rebuilds only when something drifted, and only for its own rule, on lint.fix alone"):
+    given Granted.LintFix = Granted.LintFix(Principal.Local)
     val drifting = Drifting(Vector(drift))
     val checks = SourcePlacesChecks(drifting)
     assertEquals(checks.fix(Rule.Name("stale-chunks")), Right(Fixed.none))
