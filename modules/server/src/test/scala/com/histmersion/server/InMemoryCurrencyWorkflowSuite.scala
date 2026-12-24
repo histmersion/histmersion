@@ -6,7 +6,7 @@ import domain.automation.goals.{GoalRecordService, GoalService}
 import domain.automation.worklists.QueueService
 import domain.catalogue.events.GeometryCodec
 import domain.catalogue.gazetteer.GazetteerService
-import domain.catalogue.places.{CatalogueState, FindingPlacements, PlaceScopeService, PlaceService}
+import domain.catalogue.places.{CatalogueState, FindingPlacements, Place, PlaceScopeService, PlaceService}
 import domain.kernel.entity.Id
 import domain.library.LibraryState
 import domain.library.acquisition.{AssessmentService, CandidateService, WorklistService}
@@ -45,7 +45,12 @@ final class InMemoryCurrencyWorkflowSuite extends CurrencyWorkflowContract, Arti
           memory.cell(Vector.empty),
           SearchService.Site(PlaceScopeService.InMemory(catalogue), Search.SnippetWords(10))
         ),
-        places = PlaceService.InMemory(catalogue, GeometryCodec(), GazetteerService.ToleranceKm(10.0)),
+        places = PlaceService.InMemory(
+          catalogue,
+          GeometryCodec(),
+          GazetteerService.ToleranceKm(10.0),
+          candidates = Place.Search.Candidates(200)
+        ),
         gazetteer = GazetteerService.InMemory(catalogue, CurrencyWorkflowContract.gazetteerSite),
         assessments = AssessmentService.InMemory(memory.cell(AssessmentService.State.empty), sources, clock),
         candidates = CandidateService.InMemory(memory.cell(CandidateService.State.empty), clock),
