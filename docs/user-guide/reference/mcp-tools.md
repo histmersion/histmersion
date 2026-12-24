@@ -102,7 +102,8 @@ On `next`, `vacuum` takes `body: {analyze?, tables?}` and requires `settings.wri
 background job; inspect it with `job`. `maintenance_status` requires `settings.read` and reports
 the current exclusive operation. Restore and reindex are available through REST and the CLI.
 
-`event_catalogues` lists the registered event catalogues with their titles, licences, citations and home pages.
+`event_catalogues` lists the registered event catalogues and every catalogue with stored records, with their
+titles, licences, citations, home pages, record counts and plugin standing.
 It requires `catalogue.read` and uses the same operation as `GET /api/events/catalogues` and
 `histmersion events catalogues`.
 
@@ -256,7 +257,7 @@ agent definitions. Regenerate it with `bash tools/gen-reference-docs.sh`; `--che
 | <code>discover</code> | <code>library.read</code> | <code>limit</code>, <code>notInDb</code>, <code>q&#42;</code>, <code>since</code>, <code>sort</code> | search OpenAlex (Crossref if it fails) for literature to ingest |
 | <code>enqueue</code> | <code>research.write</code> | <code>body&#42;</code> | drive targets through the manager whose kind declares the item kind: a library-wide manager, or the goal's (the goal given, else the first target); a settled item is reopened |
 | <code>event</code> | <code>catalogue.read</code> | <code>id&#42;</code> | one event: its record, geometry, hierarchy, datings, edges, participants, catalogue refs, attesting sources, findings near it, leads and corrections |
-| <code>event&#95;catalogues</code> | <code>catalogue.read</code> |  | the registered event catalogues, their citations and licences |
+| <code>event&#95;catalogues</code> | <code>catalogue.read</code> |  | the registered event catalogues and every catalogue with stored records, with licence, citation, record count and plugin standing |
 | <code>event&#95;corrections</code> | <code>catalogue.read</code> | <code>event</code>, <code>limit</code>, <code>offset</code>, <code>status</code> | the corrections made by hand over catalogue-imported events (active by default; status: active&#124;agreed&#124;conflict) |
 | <code>event&#95;links</code> | <code>catalogue.read</code> | <code>from</code>, <code>id</code>, <code>limit</code>, <code>offset</code>, <code>to</code> | with &#96;id&#96;: the sources that may discuss the event (scored, proposed); without &#96;id&#96;: the research leads — catalogue events no source in the corpus discusses |
 | <code>event&#95;links&#95;apply</code> | <code>catalogue.write</code> | <code>body&#42;</code>, <code>id&#42;</code> | apply the link decisions for one event: optionally recompute its candidates, confirm some (attesting their first passage) and reject others |
@@ -435,7 +436,6 @@ agent definitions. Regenerate it with `bash tools/gen-reference-docs.sh`; `--che
 | <code>event&#95;delete</code> | the event put, delete and the jobs need catalogue.write — master had no MCP tool for them; patch&#95;event and event&#95;rename are |
 | <code>event&#95;links&#95;of</code> | the attestations and the event links are read with catalogue.read; only the list and the query are MCP tools |
 | <code>events&#95;candidates</code> | the event put, delete and the jobs need catalogue.write — master had no MCP tool for them; patch&#95;event and event&#95;rename are |
-| <code>events&#95;catalogues</code> | the events are read with catalogue.read; only the list, the show and the corrections are MCP tools |
 | <code>events&#95;geo</code> | the events are read with catalogue.read; only the list, the show and the corrections are MCP tools |
 | <code>events&#95;import</code> | the event put, delete and the jobs need catalogue.write — master had no MCP tool for them; patch&#95;event and event&#95;rename are |
 | <code>events&#95;leads</code> | the events are read with catalogue.read; only the list, the show and the corrections are MCP tools |

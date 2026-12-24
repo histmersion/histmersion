@@ -52,9 +52,9 @@ final class EventsControllers(
   def markdown[I, O](operation: EventsOperations[I, O], input: I, answer: O): Markdown = operation match
     case EventsOperations.Events =>
       answer.markdownList(Some(WireEvent.Page.FullSetMax.lift.carried(limits.fullSetMax)))
-    case EventsOperations.Geo | EventsOperations.Show | EventsOperations.Corrections | EventsOperations.Catalogues |
-        EventsOperations.Leads | EventsOperations.Put | EventsOperations.Patch | EventsOperations.Rename |
-        EventsOperations.Delete | EventsOperations.Import | EventsOperations.Rederive | EventsOperations.Candidates =>
+    case EventsOperations.Geo | EventsOperations.Show | EventsOperations.Corrections | EventsOperations.Leads |
+        EventsOperations.Put | EventsOperations.Patch | EventsOperations.Rename | EventsOperations.Delete |
+        EventsOperations.Import | EventsOperations.Rederive | EventsOperations.Candidates =>
       EventsOperations.markdown(operation, input, answer)
 
   private[catalogue] def queryOf(input: EventsOperations.ListInput): Either[Problems, Event.Query] =

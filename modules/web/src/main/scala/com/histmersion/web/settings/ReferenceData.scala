@@ -2,7 +2,7 @@ package com.histmersion
 package web.settings
 
 import api.basemap.{Basemap, BasemapOperations}
-import api.catalogue.events.{Event, EventsOperations}
+import api.catalogue.events.{Event, EventCataloguesOperations}
 import api.catalogue.gazetteer.{Gazetteer, GazetteerOperations}
 import api.kernel.contribution.PluginStanding
 import api.kernel.operation.Permission
@@ -89,22 +89,25 @@ final class ReferenceData(transport: Fetcher):
           },
           Panels.card("Bundled data", action(Download.Bundled)),
           Panels.card("Periods", action(Download.Periods), action(Download.Presets)),
-          Panels.read("Event catalogues", Request.of(EventsOperations, EventsOperations.Catalogues, transport), ()) {
-            catalogues =>
-              div(
-                catalogues.map(catalogue =>
-                  div(
-                    Classes.of(Class.SettingRow),
-                    strong(Sidebar.written(catalogue.title)),
-                    p(Classes.of(Class.Muted), Sidebar.written(catalogue.licence)),
-                    catalogue.standing match
-                      case PluginStanding.Installed(_) =>
-                        action(Download.Events(Event.Provider.lift.carried(catalogue.id)))
-                      case PluginStanding.Known(_) | PluginStanding.NotInstalled =>
-                        p(Classes.of(Class.Muted), Sidebar.written(catalogue.citation))
-                  )
+          Panels.read(
+            "Event catalogues",
+            Request.of(EventCataloguesOperations, EventCataloguesOperations.List, transport),
+            ()
+          ) { catalogues =>
+            div(
+              catalogues.map(catalogue =>
+                div(
+                  Classes.of(Class.SettingRow),
+                  strong(Sidebar.written(catalogue.title)),
+                  p(Classes.of(Class.Muted), Sidebar.written(catalogue.licence)),
+                  catalogue.standing match
+                    case PluginStanding.Installed(_) =>
+                      action(Download.Events(Event.Provider.lift.carried(catalogue.id)))
+                    case PluginStanding.Known(_) | PluginStanding.NotInstalled =>
+                      p(Classes.of(Class.Muted), Sidebar.written(catalogue.citation))
                 )
               )
+            )
           }
         )
       },

@@ -21,7 +21,6 @@ import api.kernel.operation.{
 import api.kernel.time.Year
 import kernel.Newtype
 import kernel.boundary.json.NewtypeJson.given
-import kernel.boundary.json.WireConfig.given
 import kernel.boundary.text.Show.shown
 import util.nonempty.NonEmptyVector
 
@@ -52,9 +51,6 @@ object EventsOperations extends Catalogue[EventsOperations], Rendered[EventsOper
         Event.Correction.Page
       ]
       with Requires[Permission.CatalogueRead]
-  case object Catalogues
-      extends EventsOperations[Unit, Vector[Event.CatalogueInfo]]
-      with Requires[Permission.CatalogueRead]
   case object Leads
       extends EventsOperations[EventsOperations.ListInput, Event.Lead.Page]
       with Requires[Permission.CatalogueRead]
@@ -77,7 +73,6 @@ object EventsOperations extends Catalogue[EventsOperations], Rendered[EventsOper
     case Show        => Vector(Command.Word("events"), Command.Word("show"))
     case Geo         => Vector(Command.Word("events"), Command.Word("geo"))
     case Corrections => Vector(Command.Word("events"), Command.Word("corrections"))
-    case Catalogues  => Vector(Command.Word("events"), Command.Word("catalogues"))
     case Leads       => Vector(Command.Word("events"), Command.Word("leads"))
     case Put         => Vector(Command.Word("events"), Command.Word("put"))
     case Patch       => Vector(Command.Word("events"), Command.Word("patch"))
@@ -92,7 +87,6 @@ object EventsOperations extends Catalogue[EventsOperations], Rendered[EventsOper
     val show: Catalogue.Declared[EventsOperations, ?, ?] = declare(Show)
     val geo: Catalogue.Declared[EventsOperations, ?, ?] = declare(Geo)
     val corrections: Catalogue.Declared[EventsOperations, ?, ?] = declare(Corrections)
-    val catalogues: Catalogue.Declared[EventsOperations, ?, ?] = declare(Catalogues)
     val leads: Catalogue.Declared[EventsOperations, ?, ?] = declare(Leads)
     val put: Catalogue.Declared[EventsOperations, ?, ?] = declare(Put)
     val patch: Catalogue.Declared[EventsOperations, ?, ?] = declare(Patch)
@@ -105,7 +99,6 @@ object EventsOperations extends Catalogue[EventsOperations], Rendered[EventsOper
       events,
       geo,
       corrections,
-      catalogues,
       leads,
       show,
       put,
@@ -127,22 +120,14 @@ object EventsOperations extends Catalogue[EventsOperations], Rendered[EventsOper
         )
       )
     case Corrections => answer.markdown
-    case Catalogues  =>
-      Markdown.lines(
-        Vector(s"### ${answer.size} catalogue(s)", "") ++
-          answer.map(c =>
-            s"- **${c.title.shown}** `${c.id.shown}`${c.standing.note}" + c.home.fold("")(home => s" — ${home.shown}") +
-              s" · ${c.records.shown} record(s) · licence: ${c.licence.shown} · cite: ${c.citation.shown}"
-          )
-      )
-    case Leads      => answer.markdown
-    case Put        => answer.markdown
-    case Patch      => answer.markdown
-    case Rename     => answer.markdown
-    case Delete     => answer.markdown
-    case Import     => jobMarkdown(answer)
-    case Rederive   => jobMarkdown(answer)
-    case Candidates => jobMarkdown(answer)
+    case Leads       => answer.markdown
+    case Put         => answer.markdown
+    case Patch       => answer.markdown
+    case Rename      => answer.markdown
+    case Delete      => answer.markdown
+    case Import      => jobMarkdown(answer)
+    case Rederive    => jobMarkdown(answer)
+    case Candidates  => jobMarkdown(answer)
 
   private def jobMarkdown(job: JobInfo): Markdown =
     val subject = JobInfo.Subject.of(job).map(value => s"subject: ${value.shown}")
@@ -160,10 +145,6 @@ object EventsOperations extends Catalogue[EventsOperations], Rendered[EventsOper
   private def correctionsCodec: JsonValueCodec[Event.Correction.Page] =
     summon[KindlingsJsonValueCodec[Event.Correction.Page]]
   private def correctionsShape: KindlingsSchema[Event.Correction.Page] = summon[KindlingsSchema[Event.Correction.Page]]
-  private def cataloguesCodec: JsonValueCodec[Vector[Event.CatalogueInfo]] =
-    summon[KindlingsJsonValueCodec[Vector[Event.CatalogueInfo]]]
-  private def cataloguesShape: KindlingsSchema[Vector[Event.CatalogueInfo]] =
-    summon[KindlingsSchema[Vector[Event.CatalogueInfo]]]
   private def leadsCodec: JsonValueCodec[Event.Lead.Page] = summon[KindlingsJsonValueCodec[Event.Lead.Page]]
   private def leadsShape: KindlingsSchema[Event.Lead.Page] = summon[KindlingsSchema[Event.Lead.Page]]
   private def putCodec: JsonValueCodec[Event.Put] = summon[KindlingsJsonValueCodec[Event.Put]]
@@ -317,18 +298,6 @@ object EventsOperations extends Catalogue[EventsOperations], Rendered[EventsOper
             )
             .at("api", "events", "corrections"),
           Output.body(Operation.json[Event.Correction.Page](using correctionsCodec, correctionsShape))
-        )
-      )
-    case Catalogues =>
-      Operation(
-        id = Operation.Id("events_catalogues"),
-        summary = Operation.Summary(
-          "the event catalogues the server is configured with and every catalogue with stored records, with licence, citation, record count and plugin standing"
-        ),
-        surfaces = readable,
-        exchange = Exchange.get(
-          Input.empty.at("api", "events", "catalogues"),
-          Output.body(Operation.json[Vector[Event.CatalogueInfo]](using cataloguesCodec, cataloguesShape))
         )
       )
     case Leads =>
