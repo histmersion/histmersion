@@ -1178,7 +1178,16 @@ final class Composition(
       val plans = PlanRefresh(spending.pools, reader, spending.plans, clock)
       val picker = ModelPicker(models, spending.settings, admissions, plans, clock)
       ModelHandlers(
-        ModelControllers(spending.saved, spending.defaults, picker, spending.pools, plans, spending.plans, clock),
+        ModelControllers(
+          spending.saved,
+          spending.defaults,
+          picker,
+          spending.pools,
+          plans,
+          spending.plans,
+          clock,
+          contributions
+        ),
         ProviderControllers(
           spending.saved,
           spending.defaults,

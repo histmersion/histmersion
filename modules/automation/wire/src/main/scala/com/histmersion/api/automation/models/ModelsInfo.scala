@@ -2,6 +2,7 @@ package com.histmersion
 package api.automation.models
 
 import api.kernel.Markdown
+import api.kernel.contribution.PluginStanding
 import kernel.Newtype
 import kernel.boundary.json.NewtypeJson.given
 import kernel.boundary.json.WireConfig.given
@@ -53,8 +54,13 @@ object ModelsInfo:
     case Readable, Unreadable
 
   @encodedName("ModelChainEntry")
-  final case class ChainEntry(model: Model, standing: Standing, why: Vector[Why], freesAt: Option[At])
-      derives KindlingsJsonValueCodec,
+  final case class ChainEntry(
+      model: Model,
+      standing: Standing,
+      why: Vector[Why],
+      freesAt: Option[At],
+      plugin: PluginStanding
+  ) derives KindlingsJsonValueCodec,
         KindlingsSchema
 
   @encodedName("ModelRoleChain")
@@ -80,7 +86,10 @@ object ModelsInfo:
       ) ++ chain.problems.map(why => s"- ${why.shown}") ++ chain.models.map { entry =>
         val frees = entry.freesAt.fold("")(at => s", frees at ${at.shown}")
         val why = if entry.why.isEmpty then "" else s" — ${entry.why.map(_.shown).mkString("; ")}"
-        s"- `${entry.model.shown}`: ${standing(entry.standing)}$frees$why"
+        val provider = entry.plugin match
+          case PluginStanding.Installed(_)                           => ""
+          case PluginStanding.Known(_) | PluginStanding.NotInstalled => s" — provider${entry.plugin.note}"
+        s"- `${entry.model.shown}`: ${standing(entry.standing)}$frees$why$provider"
       }
 
   @encodedName("ModelAllowanceStatus")

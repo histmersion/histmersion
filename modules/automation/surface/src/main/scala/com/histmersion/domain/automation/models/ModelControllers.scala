@@ -2,7 +2,9 @@ package com.histmersion
 package domain.automation.models
 
 import api.automation.models.{ModelsInfo, QuotaInfo}
+import api.kernel.contribution.PluginStanding
 import domain.automation.agents.AgentRole
+import domain.kernel.contribution.Contribution
 import domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
 import util.nonempty.NonEmptyVector
 import util.runtime.Live
@@ -18,7 +20,8 @@ final class ModelControllers(
     pools: PlanPoolService,
     refresh: PlanRefresh,
     rules: Live[PlanRefresh.Settings],
-    clock: Clock
+    clock: Clock,
+    contributions: Contribution.Directory
 ) extends SharedCapability:
   import ModelControllers.*
 
@@ -168,7 +171,7 @@ final class ModelControllers(
             ModelsInfo.RoleChain(
               role = name(role),
               source = source(chain.source),
-              models = picked.standings.map((ref, standing) => entry(ref, standing)),
+              models = picked.standings.map((ref, standing) => entry(ref, standing, plugin(ref))),
               active = active,
               fallthrough = fallthrough(through.value),
               fallthroughSource = source(through.source),
@@ -237,6 +240,12 @@ final class ModelControllers(
           ModelsInfo.Readable.Unreadable
         )
 
+  private def plugin(ref: ModelRef): PluginStanding =
+    contributions.standing(Contribution(Contribution.Kind.Ai, Contribution.Id.lift.carried(ref.provider))) match
+      case Contribution.Standing.Installed(found) => PluginStanding.Installed(PluginStanding.Plugin.lift.carried(found))
+      case Contribution.Standing.Known(found)     => PluginStanding.Known(PluginStanding.Plugin.lift.carried(found))
+      case Contribution.Standing.NotInstalled     => PluginStanding.NotInstalled
+
 object ModelControllers:
   enum Problem extends KernelProblem derives CanEqual:
     case UnknownRole(role: ModelsInfo.Role)
@@ -256,15 +265,16 @@ object ModelControllers:
       case Some(problems) => Left(problems)
       case None           => Chain.of(read.collect { case Right(ref) => ref })
 
-  private def entry(ref: ModelRef, standing: Chain.Standing): ModelsInfo.ChainEntry =
+  private def entry(ref: ModelRef, standing: Chain.Standing, plugin: PluginStanding): ModelsInfo.ChainEntry =
     standing match
-      case Chain.Standing.Usable => ModelsInfo.ChainEntry(model(ref), ModelsInfo.Standing.Usable, Vector.empty, None)
+      case Chain.Standing.Usable =>
+        ModelsInfo.ChainEntry(model(ref), ModelsInfo.Standing.Usable, Vector.empty, None, plugin)
       case Chain.Standing.Unready(problems) =>
-        ModelsInfo.ChainEntry(model(ref), ModelsInfo.Standing.Unready, whys(problems), None)
+        ModelsInfo.ChainEntry(model(ref), ModelsInfo.Standing.Unready, whys(problems), None, plugin)
       case Chain.Standing.Unavailable(problems) =>
-        ModelsInfo.ChainEntry(model(ref), ModelsInfo.Standing.Unavailable, whys(problems), None)
+        ModelsInfo.ChainEntry(model(ref), ModelsInfo.Standing.Unavailable, whys(problems), None, plugin)
       case Chain.Standing.Exhausted(problems, frees, _, _) =>
-        ModelsInfo.ChainEntry(model(ref), ModelsInfo.Standing.Exhausted, whys(problems), frees.map(at))
+        ModelsInfo.ChainEntry(model(ref), ModelsInfo.Standing.Exhausted, whys(problems), frees.map(at), plugin)
 
   private def usable(use: PlanStanding.Use): QuotaInfo.Usable = use match
     case PlanStanding.Use.Usable  => QuotaInfo.Usable.Usable

@@ -2,8 +2,11 @@ package com.histmersion
 package domain.automation.models
 
 import api.automation.models.{ModelsInfo, QuotaInfo}
+import api.kernel.contribution.PluginStanding
 import domain.automation.agents.AgentRole
+import domain.kernel.contribution.Contribution
 import domain.kernel.problem.Problems
+import kernel.boundary.text.Show.shown
 import util.database.SharedMemory
 import util.nonempty.NonEmptyVector
 import util.runtime.Live
@@ -69,7 +72,11 @@ final class ModelControllersSuite extends FunSuite:
         saved.saved.flatMap(settings => Spending.of(budgets, PlanPool.Logins.plans, settings, defaults))
     val refresh = PlanRefresh(pools, PlanRefresh.Reader.none, Live.fixed(plans), clock)
     val picker = ModelPicker(Ready(), spending, Admissions.of(Vector.empty, Vector.empty), refresh, clock)
-    ModelControllers(saved, Live.fixed(defaults), picker, pools, refresh, Live.fixed(plans), clock)
+    ModelControllers(saved, Live.fixed(defaults), picker, pools, refresh, Live.fixed(plans), clock, installedButGone)
+
+  private def installedButGone: Contribution.Directory = contribution =>
+    if contribution.id == Contribution.Id("zq-gone") then Contribution.Standing.NotInstalled
+    else Contribution.Standing.Installed(Contribution.Plugin("ai-fixture"))
 
   private def role(info: ModelsInfo, name: ModelsInfo.Role): ModelsInfo.RoleChain =
     info.roles.find(_.role == name).getOrElse(fail("role"))
@@ -97,6 +104,26 @@ final class ModelControllersSuite extends FunSuite:
       models.setChain(ModelsInfo.Role("extractor"), ModelsInfo.ChainSet(Vector(ModelsInfo.Model("nocolon")))).isLeft
     )
     assert(models.setChain(ModelsInfo.Role("nobody"), ModelsInfo.ChainSet(Vector.empty)).isLeft)
+
+  test("a chained model whose provider is not installed stays in the chain as written and says so"):
+    val models = controllers
+    val saved = models
+      .setChain(
+        ModelsInfo.Role("extractor"),
+        ModelsInfo.ChainSet(Vector(ModelsInfo.Model("zq-gone:m"), ModelsInfo.Model("local:qwen")))
+      )
+      .fold(problems => fail(problems.toString), identity)
+    assertEquals(saved.models.map(_.model), Vector(ModelsInfo.Model("zq-gone:m"), ModelsInfo.Model("local:qwen")))
+    assertEquals(
+      saved.models.map(_.plugin),
+      Vector(PluginStanding.NotInstalled, PluginStanding.Installed(PluginStanding.Plugin("ai-fixture")))
+    )
+    assertEquals(saved.active, Some(ModelsInfo.Model("local:qwen")))
+    assert(
+      ModelsInfo.RoleChain.markdown(saved).shown.contains("`zq-gone:m`"),
+      ModelsInfo.RoleChain.markdown(saved).shown
+    )
+    assert(ModelsInfo.RoleChain.markdown(saved).shown.contains("provider (not installed)"))
 
   test("an allowance is saved over config and dropped; bad limits are refused with nothing saved"):
     val models = controllers

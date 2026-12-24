@@ -70,6 +70,10 @@ histmersion agent doctor                 # keys, model listings, prices, the CLI
 histmersion agent probe cline2014        # ONE real model call with one read-only tool, checked against the record
 ```
 
+A model chain may name a provider whose plugin is not installed (removed, or not yet rebuilt). The
+chain is kept as written: `agent models` marks that model "provider (not installed)" and passes over
+it, and `agent doctor` warns once per such provider.
+
 ## 3. Prices
 
 A **metered** model — an API key, a local model, a CLI tool on an API key — needs a price, or it is
