@@ -46,6 +46,15 @@ final class VerdictSuite extends FunSuite:
       Verdict.Unchecked(now)
     )
 
+  test("an unreadable latest attempt makes an item unchecked, counts as one try and is never recordable"):
+    val unreadable = attempt
+      .modify(_.outcome)
+      .setTo(Attempt.Outcome.Unreadable(Attempt.Word("recheck"), Attempt.Word("zq"), NonEmptyVector.one(issue)))
+    assertEquals(judge(Vector(unreadable, attempt)), Verdict.Unchecked(now))
+    assertEquals(Attempt.Tries.of(Vector(unreadable)), Attempt.Tries(1))
+    assertEquals(unreadable.recordable, Left(NonEmptyVector.one(Attempt.Problem.Unrecordable)))
+    assertEquals(attempt.recordable, Right(attempt))
+
   test("stored copies convert; legal misses wait; a lending copy waits for its owner"):
     assertEquals(
       judge(Vector(attempt.modify(_.outcome).setTo(Attempt.Outcome.Fetched(Attempt.Provider("fixture"))))),

@@ -46,10 +46,10 @@ object Verdict:
         val current = attempts.filter(_.generation == generation)
         current.headOption.fold[Verdict](Unchecked(now)) { last =>
           last.outcome match
-            case Attempt.Outcome.Closed(_)                          => Converting(None)
-            case Attempt.Outcome.Fetched(source)                    => Converting(Some(source))
-            case Attempt.Outcome.Legacy(_, _)                       => Unchecked(now)
-            case Attempt.Outcome.NoCopy | Attempt.Outcome.Failed(_) =>
+            case Attempt.Outcome.Closed(_)                                          => Converting(None)
+            case Attempt.Outcome.Fetched(source)                                    => Converting(Some(source))
+            case Attempt.Outcome.Legacy(_, _) | Attempt.Outcome.Unreadable(_, _, _) => Unchecked(now)
+            case Attempt.Outcome.NoCopy | Attempt.Outcome.Failed(_)                 =>
               if last.answers.exists(_.said == Attempt.Said.BotChallenge) || last.oa.exists(
                   _.scripts == Attempt.Scripts.Refused
                 )
@@ -62,7 +62,8 @@ object Verdict:
                 val why = last.outcome match
                   case Attempt.Outcome.Failed(why) => why.toVector
                   case Attempt.Outcome.NoCopy      => last.answers.filter(_.said.unanswered).map(_.why)
-                  case Attempt.Outcome.Closed(_) | Attempt.Outcome.Fetched(_) | Attempt.Outcome.Legacy(_, _) =>
+                  case Attempt.Outcome.Closed(_) | Attempt.Outcome.Fetched(_) | Attempt.Outcome.Legacy(_, _) |
+                      Attempt.Outcome.Unreadable(_, _, _) =>
                     Vector.empty
                 if Failures.reaches(failures = failures, limit = settings.giveUpChecks) || Worklist.Time.due(
                     at = Worklist.Time.plus(since, settings.giveUpAfter),

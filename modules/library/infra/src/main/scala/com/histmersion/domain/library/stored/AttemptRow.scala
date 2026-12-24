@@ -3,7 +3,7 @@ package com.histmersion.domain.library.stored
 import com.augustnagro.magnum.{sql, Frag}
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString, JsonReaderException}
 import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.domain.library.acquisition.{Attempt, Worklist}
+import com.histmersion.domain.library.acquisition.{AcquisitionIssue, Attempt, Worklist}
 import com.histmersion.kernel.Newtype
 import com.histmersion.kernel.boundary.json.NewtypeJson.given
 import com.histmersion.util.database.{DatabaseProblem, Schema}
@@ -25,22 +25,40 @@ final case class AttemptRow(
     note: Option[Attempt.LegacyNote],
     checks: Option[Attempt.Tries]
 ):
-  def attempt: Either[Problems, Attempt] =
-    for
-      trigger <- Attempt.Trigger.values.find(_.wire == trigger).toRight(AttemptRow.unreadable(Schema.Column("trigger")))
-      outcome <- AttemptRow.outcome(this)
-      answers <- AttemptRow.answers(answers)
-      oa <- AttemptRow.oa(oa)
-      _ <- Either.cond(
-        (trigger == Attempt.Trigger.Legacy) == (outcome match
-          case Attempt.Outcome.Legacy(_, _) => true
-          case Attempt.Outcome.Closed(_) | Attempt.Outcome.Fetched(_) | Attempt.Outcome.NoCopy |
-              Attempt.Outcome.Failed(_) =>
-            false),
-        (),
-        AttemptRow.unreadable(Schema.Column("trigger"))
-      )
-    yield Attempt(at, trigger, generation, outcome, answers, oa)
+  def attempt: Attempt =
+    val triggered = Attempt.Trigger.values.find(_.wire == trigger)
+    val read =
+      for
+        trigger <- triggered.toRight(AttemptRow.unreadable(Schema.Column("trigger")))
+        outcome <- AttemptRow.outcome(this)
+        answers <- AttemptRow.answers(answers)
+        oa <- AttemptRow.oa(oa)
+        _ <- Either.cond(
+          (trigger == Attempt.Trigger.Legacy) == (outcome match
+            case Attempt.Outcome.Legacy(_, _) => true
+            case Attempt.Outcome.Closed(_) | Attempt.Outcome.Fetched(_) | Attempt.Outcome.NoCopy |
+                Attempt.Outcome.Failed(_) | Attempt.Outcome.Unreadable(_, _, _) =>
+              false),
+          (),
+          AttemptRow.unreadable(Schema.Column("trigger"))
+        )
+      yield Attempt(at, trigger, generation, outcome, answers, oa)
+    read.fold(
+      problems =>
+        Attempt(
+          at,
+          triggered.getOrElse(Attempt.Trigger.Unread),
+          generation,
+          Attempt.Outcome.Unreadable(
+            Attempt.Word.lift.carried(trigger),
+            Attempt.Word.lift.carried(outcome),
+            problems.map(AcquisitionIssue.of)
+          ),
+          Vector.empty,
+          None
+        ),
+      identity
+    )
 
 object AttemptRow:
   type Tuple = (
@@ -148,7 +166,9 @@ object AttemptRow:
           None,
           None
         )
-      case Attempt.Outcome.Legacy(note, checks) => (Outcome.Legacy.wire, None, None, None, note, Some(checks))
+      case Attempt.Outcome.Legacy(note, checks)   => (Outcome.Legacy.wire, None, None, None, note, Some(checks))
+      case Attempt.Outcome.Unreadable(_, word, _) =>
+        (Outcome.Wire.lift.carried(word), None, None, None, None, None)
     AttemptRow(
       item,
       attempt.attemptedAt,
@@ -166,8 +186,5 @@ object AttemptRow:
       checks = checks
     )
 
-  def decoded(rows: Vector[AttemptRow]): Either[Problems, Map[Worklist.Id, Vector[Attempt]]] =
-    val read = rows.map(row => row.attempt.map(row.item -> _))
-    NonEmptyVector
-      .from(read.flatMap(_.left.toOption.toVector.flatMap(_.toVector)))
-      .toLeft(read.flatMap(_.toOption).groupMap(_._1)(_._2))
+  def decoded(rows: Vector[AttemptRow]): Map[Worklist.Id, Vector[Attempt]] =
+    rows.groupMap(_.item)(_.attempt)

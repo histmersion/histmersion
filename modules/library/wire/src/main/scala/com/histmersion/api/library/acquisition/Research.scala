@@ -6,6 +6,7 @@ import api.kernel.problem.Problem
 import kernel.Newtype
 import kernel.boundary.json.NewtypeJson.given
 import kernel.boundary.json.WireConfig.given
+import kernel.boundary.text.Show.shown
 import util.nonempty.NonEmptyVector
 
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
@@ -256,8 +257,15 @@ object Research:
     case NoCopy
     case Failed(why: NonEmptyVector[Problem])
     case OldCheck(note: Option[Worklist.Reason], checks: Worklist.Tries)
+    case Unreadable(trigger: Word, outcome: Word, why: NonEmptyVector[Problem])
+  object Outcome:
+    private[acquisition] def unreadable(found: Outcome.Unreadable): String =
+      s"unreadable: trigger '${found.trigger.shown}', outcome '${found.outcome.shown}' — " +
+        found.why.toVector.map(_.text.shown).mkString("; ")
   enum Trigger derives KindlingsJsonValueCodec, KindlingsSchema:
-    case PersonIngest, WatcherBacklog, Recheck, OldCheck
+    case PersonIngest, WatcherBacklog, Recheck, OldCheck, Unreadable
+  type Word = Word.T
+  object Word extends Newtype[String, Pure]
   enum Said derives KindlingsJsonValueCodec, KindlingsSchema:
     case NoIdentifier, NotHeld, Unanswered, RateLimited, Unconfigured, BotChallenge, LendingOnly, NoEntitlement,
       LicenceForbids

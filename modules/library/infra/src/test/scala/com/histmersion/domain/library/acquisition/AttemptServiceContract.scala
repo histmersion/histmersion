@@ -62,7 +62,7 @@ abstract class AttemptServiceContract extends FunSuite:
           .setTo(outcome match
             case Attempt.Outcome.Legacy(_, _) => Attempt.Trigger.Legacy
             case Attempt.Outcome.Closed(_) | Attempt.Outcome.Fetched(_) | Attempt.Outcome.NoCopy |
-                Attempt.Outcome.Failed(_) =>
+                Attempt.Outcome.Failed(_) | Attempt.Outcome.Unreadable(_, _, _) =>
               Attempt.Trigger.Recheck)
           .modify(_.oa)
           .setTo(
@@ -94,6 +94,33 @@ abstract class AttemptServiceContract extends FunSuite:
       assertEquals(service.record(added.id, second, Attempt.Kept(2)), Right(()))
       assertEquals(service.record(added.id, older, Attempt.Kept(2)), Right(()))
       assertEquals(service.of(Vector(added.id)), Right(Map(added.id -> Vector(second, first))))
+    }
+
+  test("an answer and a found copy from a fetcher no plugin registers read back as written"):
+    withServices(clock) { (worklist, service) =>
+      val added = worklist.add(item).getOrElse(fail("add"))
+      val gone = attempt
+        .modify(_.answers)
+        .setTo(Vector(Attempt.Answer(Attempt.Provider("zq-gone"), Attempt.Said.NotHeld, issue)))
+        .modify(_.outcome)
+        .setTo(Attempt.Outcome.Fetched(Attempt.Provider("zq-gone")))
+      assertEquals(service.record(added.id, gone, Attempt.Kept(20)), Right(()))
+      assertEquals(service.of(Vector(added.id)), Right(Map(added.id -> Vector(gone))))
+    }
+
+  test("an attempt read as unreadable is never recorded back"):
+    withServices(clock) { (worklist, service) =>
+      val added = worklist.add(item).getOrElse(fail("add"))
+      val unreadable = attempt
+        .modify(_.outcome)
+        .setTo(
+          Attempt.Outcome.Unreadable(Attempt.Word("recheck"), Attempt.Word("zq-word"), NonEmptyVector.one(issue))
+        )
+      assertEquals(
+        service.record(added.id, unreadable, Attempt.Kept(20)),
+        Left(NonEmptyVector.one(Attempt.Problem.Unrecordable))
+      )
+      assertEquals(service.of(Vector(added.id)), Right(Map.empty))
     }
 
   test("missing items refuse an attempt and removal makes retained history unreachable"):

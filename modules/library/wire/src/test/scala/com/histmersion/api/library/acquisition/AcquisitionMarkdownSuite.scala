@@ -5,6 +5,7 @@ import api.kernel.contribution.PluginStanding as Standing
 import api.kernel.problem.Problem
 import kernel.Newtype
 import kernel.boundary.text.Show.shown
+import util.nonempty.NonEmptyVector
 
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString}
 import io.github.iltotore.iron.constraint.any.Pure
@@ -100,3 +101,29 @@ final class AcquisitionMarkdownSuite extends FunSuite:
     assert(rendered.contains("  - unpaywall (oa-unpaywall): NotHeld"), rendered)
     assert(rendered.contains("  - pmc-text (pmc, not loaded): NotHeld"), rendered)
     assertEquals(readFromString[Research.History](writeToString[Research.History](history)), history)
+    val reason = Worklist.Reason.checked(history.attempts).fold("")(_.shown)
+    assert(reason.contains("zq-gone (not installed): no copy"), reason)
+    assert(reason.contains("unpaywall (oa-unpaywall): no copy"), reason)
+
+  test("an unreadable stored attempt renders as unreadable with its stored words, and its check says so"):
+    val at = Worklist.At.lift.carried(Moment.at("2026-12-01T00:00:00Z"))
+    val attempt = Research.Attempt(
+      at,
+      Research.Trigger.Unreadable,
+      Research.Generation("g"),
+      Research.Outcome.Unreadable(
+        Research.Word("zq-trigger"),
+        Research.Word("no-copy"),
+        NonEmptyVector.one(Problem(Problem.Group("database"), Problem.Case("Unreadable"), Problem.Text("answers")))
+      ),
+      Vector.empty,
+      None
+    )
+    val history =
+      Research.History(Worklist.Id(8), Worklist.Text("Get 10.5555/zq"), Research.Verdict.Borrow, Vector(attempt))
+    val rendered = AcquisitionOperations.markdown(AcquisitionOperations.Why, Worklist.Id(8), history).shown
+    assert(rendered.contains("unreadable: trigger 'zq-trigger', outcome 'no-copy' — answers"), rendered)
+    assertEquals(
+      Worklist.Check.of(Worklist.Id(8), Vector(attempt), Worklist.Tries(1)).map(_.outcome),
+      Some(Worklist.Status("unreadable"))
+    )
