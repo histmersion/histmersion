@@ -1,13 +1,15 @@
-package com.histmersion.domain.library.stored
+package com.histmersion
+package domain.library.stored
+
+import domain.kernel.problem.Problems
+import domain.library.acquisition.{AcquisitionIssue, Attempt, Worklist}
+import kernel.Newtype
+import kernel.boundary.json.NewtypeJson.given
+import util.database.{DatabaseProblem, Schema}
+import util.nonempty.NonEmptyVector
 
 import com.augustnagro.magnum.{sql, Frag}
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString, JsonReaderException}
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.domain.library.acquisition.{AcquisitionIssue, Attempt, Worklist}
-import com.histmersion.kernel.Newtype
-import com.histmersion.kernel.boundary.json.NewtypeJson.given
-import com.histmersion.util.database.{DatabaseProblem, Schema}
-import com.histmersion.util.nonempty.NonEmptyVector
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
 import io.github.iltotore.iron.constraint.any.Pure
 

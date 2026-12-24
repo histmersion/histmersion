@@ -1,11 +1,14 @@
-package com.histmersion.domain.library.acquisition
+package com.histmersion
+package domain.library.acquisition
 
-import com.histmersion.domain.kernel.creator.Creator
-import com.histmersion.domain.kernel.grant.Granted
-import com.histmersion.util.nonempty.NonEmptyVector
+import domain.kernel.creator.Creator
+import domain.kernel.grant.Granted
+import util.nonempty.NonEmptyVector
+
 import hearth.kindlings.optics.syntax.*
-import java.time.{Clock, Instant, ZoneOffset}
 import munit.FunSuite
+
+import java.time.{Clock, Instant, ZoneOffset}
 
 abstract class AttemptServiceContract extends FunSuite:
   protected def withServices[A](clock: Clock)(
