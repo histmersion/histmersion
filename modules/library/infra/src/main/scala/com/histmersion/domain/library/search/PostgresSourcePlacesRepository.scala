@@ -33,16 +33,17 @@ final class PostgresSourcePlacesRepository extends SourcePlaces.Repository:
            ORDER BY k.citekey COLLATE "C""""
       .query[(Citekey, SourcePlaces.Count, SourcePlaces.Count, SourcePlaces.Count)]
       .rows
-      .map(_.map((citekey, missing, stale, labels) =>
-        SourcePlaces.Drift(citekey = citekey, missing = missing, stale = stale, labels = labels)
-      ))
+      .map(
+        _.map((citekey, missing, stale, labels) =>
+          SourcePlaces.Drift(citekey = citekey, missing = missing, stale = stale, labels = labels)
+        )
+      )
 
   def rebuild(using WriteTx): Either[Problems, SourcePlaces.Rebuilt] =
     val _ = sql"LOCK TABLE findings, finding_places, places IN SHARE MODE".update.written
     val _ = sql"TRUNCATE source_places".update.written
-    val links = sql"INSERT INTO source_places (citekey, place_id, label) ${PostgresSourcePlacesRepository.specified}"
-      .update
-      .written
+    val links =
+      sql"INSERT INTO source_places (citekey, place_id, label) ${PostgresSourcePlacesRepository.specified}".update.written
     Right(SourcePlaces.Rebuilt(SourcePlaces.Count.written(links)))
 
 object PostgresSourcePlacesRepository:

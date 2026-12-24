@@ -75,50 +75,58 @@ final class PostgresSourcePlacesServiceSuite extends SourcePlacesServiceContract
     val place = Gen.oneOf(placeIds)
     val label = Gen.oneOf(labels)
     Gen.frequency(
-      2 -> citekey.map(c => s"INSERT INTO sources (citekey, title, creator) VALUES ('$c', 'T', $creator) ON CONFLICT DO NOTHING"),
+      2 -> citekey.map(c =>
+        s"INSERT INTO sources (citekey, title, creator) VALUES ('$c', 'T', $creator) ON CONFLICT DO NOTHING"
+      ),
       1 -> citekey.map(c => s"DELETE FROM sources WHERE citekey = '$c'"),
-      1 -> Gen.zip(citekey, citekey).map((c, d) =>
-        s"UPDATE sources SET citekey = '$d' WHERE citekey = '$c' AND NOT ${sourceHeld(d)}"
-      ),
-      3 -> Gen.zip(id, citekey).map((f, c) =>
-        s"INSERT INTO findings (id, citekey, claim, creator) SELECT '$f', '$c', 'C', $creator " +
-          s"WHERE ${sourceHeld(c)} ON CONFLICT DO NOTHING"
-      ),
+      1 -> Gen
+        .zip(citekey, citekey)
+        .map((c, d) => s"UPDATE sources SET citekey = '$d' WHERE citekey = '$c' AND NOT ${sourceHeld(d)}"),
+      3 -> Gen
+        .zip(id, citekey)
+        .map((f, c) =>
+          s"INSERT INTO findings (id, citekey, claim, creator) SELECT '$f', '$c', 'C', $creator " +
+            s"WHERE ${sourceHeld(c)} ON CONFLICT DO NOTHING"
+        ),
       1 -> id.map(f => s"DELETE FROM findings WHERE id = '$f'"),
-      2 -> Gen.zip(id, citekey).map((f, c) =>
-        s"UPDATE findings SET citekey = '$c' WHERE id = '$f' AND ${sourceHeld(c)}"
-      ),
-      1 -> Gen.zip(id, id).map((f, g) =>
-        s"UPDATE findings SET id = '$g' WHERE id = '$f' AND NOT ${findingHeld(g)}"
-      ),
-      1 -> Gen.zip(citekey, citekey).map((c, d) =>
-        s"UPDATE findings SET citekey = CASE WHEN citekey = '$c' THEN '$d' ELSE '$c' END " +
-          s"WHERE citekey IN ('$c', '$d') AND ${sourceHeld(c)} AND ${sourceHeld(d)}"
-      ),
-      5 -> Gen.zip(id, place).map((f, p) =>
-        s"INSERT INTO finding_places (finding_id, place_id) SELECT '$f', '$p' " +
-          s"WHERE ${findingHeld(f)} AND ${placeHeld(p)} ON CONFLICT DO NOTHING"
-      ),
+      2 -> Gen
+        .zip(id, citekey)
+        .map((f, c) => s"UPDATE findings SET citekey = '$c' WHERE id = '$f' AND ${sourceHeld(c)}"),
+      1 -> Gen.zip(id, id).map((f, g) => s"UPDATE findings SET id = '$g' WHERE id = '$f' AND NOT ${findingHeld(g)}"),
+      1 -> Gen
+        .zip(citekey, citekey)
+        .map((c, d) =>
+          s"UPDATE findings SET citekey = CASE WHEN citekey = '$c' THEN '$d' ELSE '$c' END " +
+            s"WHERE citekey IN ('$c', '$d') AND ${sourceHeld(c)} AND ${sourceHeld(d)}"
+        ),
+      5 -> Gen
+        .zip(id, place)
+        .map((f, p) =>
+          s"INSERT INTO finding_places (finding_id, place_id) SELECT '$f', '$p' " +
+            s"WHERE ${findingHeld(f)} AND ${placeHeld(p)} ON CONFLICT DO NOTHING"
+        ),
       2 -> Gen.zip(id, place).map((f, p) => s"DELETE FROM finding_places WHERE finding_id = '$f' AND place_id = '$p'"),
       1 -> place.map(p =>
         s"INSERT INTO finding_places (finding_id, place_id) SELECT f.id, '$p' FROM findings f " +
           s"WHERE ${placeHeld(p)} ON CONFLICT DO NOTHING"
       ),
       1 -> place.map(p => s"DELETE FROM finding_places WHERE place_id = '$p'"),
-      2 -> Gen.zip(place, label).map((p, l) =>
-        s"INSERT INTO places (id, label, kind, creator) VALUES ('$p', '$l', 'region', $creator) ON CONFLICT DO NOTHING"
-      ),
+      2 -> Gen
+        .zip(place, label)
+        .map((p, l) =>
+          s"INSERT INTO places (id, label, kind, creator) VALUES ('$p', '$l', 'region', $creator) ON CONFLICT DO NOTHING"
+        ),
       1 -> place.map(p => s"DELETE FROM places WHERE id = '$p'"),
       2 -> Gen.zip(place, label).map((p, l) => s"UPDATE places SET label = '$l' WHERE id = '$p'"),
       1 -> label.map(l => s"UPDATE places SET label = '$l' WHERE id LIKE 'zq#_%' ESCAPE '#'"),
-      1 -> Gen.zip(place, place).map((p, q) =>
-        s"UPDATE places SET id = '$q' WHERE id = '$p' AND NOT ${placeHeld(q)}"
-      ),
-      1 -> Gen.zip(place, place).map((p, q) =>
-        s"UPDATE finding_places fp SET place_id = '$q' WHERE fp.place_id = '$p' AND ${placeHeld(q)} " +
-          s"AND NOT EXISTS (SELECT 1 FROM finding_places o WHERE o.finding_id = fp.finding_id AND o.place_id = '$q'); " +
-          s"DELETE FROM places WHERE id = '$p' AND '$p' <> '$q' AND ${placeHeld(q)}"
-      ),
+      1 -> Gen.zip(place, place).map((p, q) => s"UPDATE places SET id = '$q' WHERE id = '$p' AND NOT ${placeHeld(q)}"),
+      1 -> Gen
+        .zip(place, place)
+        .map((p, q) =>
+          s"UPDATE finding_places fp SET place_id = '$q' WHERE fp.place_id = '$p' AND ${placeHeld(q)} " +
+            s"AND NOT EXISTS (SELECT 1 FROM finding_places o WHERE o.finding_id = fp.finding_id AND o.place_id = '$q'); " +
+            s"DELETE FROM places WHERE id = '$p' AND '$p' <> '$q' AND ${placeHeld(q)}"
+        ),
       1 -> Gen.const("TRUNCATE finding_places"),
       1 -> Gen.const("TRUNCATE findings CASCADE")
     )
@@ -132,13 +140,15 @@ final class PostgresSourcePlacesServiceSuite extends SourcePlacesServiceContract
           script = "TRUNCATE finding_places; DELETE FROM findings WHERE id LIKE 'zq#_%' ESCAPE '#'; " +
             "DELETE FROM sources WHERE citekey LIKE 'zq#_%' ESCAPE '#'; DELETE FROM places WHERE id LIKE 'zq#_%' ESCAPE '#'"
         )
-        val drifted = statements.zipWithIndex.iterator.flatMap { (statement, index) =>
-          TestDatabase.scripted(suite = suite, script = statement)
-          val found = SourcePlacesLaw.differences(database)
-          Option.when(found.nonEmpty)(
-            s"after ${statements.take(index + 1).mkString("\n  ", ";\n  ", "")}\n${found.mkString("\n")}"
-          )
-        }.nextOption()
+        val drifted = statements.zipWithIndex.iterator
+          .flatMap { (statement, index) =>
+            TestDatabase.scripted(suite = suite, script = statement)
+            val found = SourcePlacesLaw.differences(database)
+            Option.when(found.nonEmpty)(
+              s"after ${statements.take(index + 1).mkString("\n  ", ";\n  ", "")}\n${found.mkString("\n")}"
+            )
+          }
+          .nextOption()
         drifted.fold(Prop.passed)(failure => Prop.falsified :| failure)
       }
       val checked = Test.check(Test.Parameters.default.withMinSuccessfulTests(60).withWorkers(1), property)
