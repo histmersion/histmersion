@@ -8,7 +8,7 @@ import util.database.{SharedState, Writes}
 
 trait SourcePlacesService:
   def drift: Either[Problems, Vector[SourcePlaces.Drift]]
-  def rebuild(using Granted.LibraryWrite): Either[Problems, SourcePlaces.Rebuilt]
+  def rebuild(using Granted.LibraryRepair): Either[Problems, SourcePlaces.Rebuilt]
   def restored(using Granted.SettingsWrite, Writes.Quiet): Either[Problems, SourcePlaces.Rebuilt]
 
 object SourcePlacesService:
@@ -19,7 +19,7 @@ object SourcePlacesService:
       extends SourcePlacesService:
     def drift: Either[Problems, Vector[SourcePlaces.Drift]] = transactor.read(repository.drift)
 
-    def rebuild(using Granted.LibraryWrite): Either[Problems, SourcePlaces.Rebuilt] =
+    def rebuild(using Granted.LibraryRepair): Either[Problems, SourcePlaces.Rebuilt] =
       transactor.write(repository.rebuild)
 
     def restored(using Granted.SettingsWrite, Writes.Quiet): Either[Problems, SourcePlaces.Rebuilt] =
@@ -28,7 +28,7 @@ object SourcePlacesService:
   final class InMemory(placed: SharedState[Vector[Search.Placed]]) extends SourcePlacesService:
     def drift: Either[Problems, Vector[SourcePlaces.Drift]] = Right(Vector.empty)
 
-    def rebuild(using Granted.LibraryWrite): Either[Problems, SourcePlaces.Rebuilt] = Right(rebuilt)
+    def rebuild(using Granted.LibraryRepair): Either[Problems, SourcePlaces.Rebuilt] = Right(rebuilt)
 
     def restored(using Granted.SettingsWrite, Writes.Quiet): Either[Problems, SourcePlaces.Rebuilt] =
       summon[Writes.Quiet](rebuilt)
