@@ -1,6 +1,8 @@
-package com.histmersion.util.database.stored
+package com.histmersion
+package util.database.stored
 
-import com.histmersion.domain.kernel.creator.Creator
+import domain.kernel.creator.Creator
+
 import munit.FunSuite
 
 final class StoredCreatorSuite extends FunSuite:
