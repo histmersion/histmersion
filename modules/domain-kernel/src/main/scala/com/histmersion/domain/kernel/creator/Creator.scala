@@ -29,6 +29,7 @@ object Creator:
     case Code
 
   type NameRule = Match["[a-z][a-z0-9_-]*"]
+  type ProviderRule = Match["[a-z0-9][a-z0-9_-]*"]
   type ModelRule = Match["[A-Za-z0-9][A-Za-z0-9._:/@+-]*"]
 
   type Plugin = Plugin.T
@@ -41,7 +42,7 @@ object Creator:
   object Definition extends Newtype[String, NameRule]
 
   type Provider = Provider.T
-  object Provider extends Newtype[String, NameRule]
+  object Provider extends Newtype[String, ProviderRule]
 
   type LanguageModel = LanguageModel.T
   object LanguageModel extends Newtype[String, ModelRule]

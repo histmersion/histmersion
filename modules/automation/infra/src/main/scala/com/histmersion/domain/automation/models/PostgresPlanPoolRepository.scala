@@ -4,7 +4,9 @@ package domain.automation.models
 import domain.kernel.database.{ReadTx, WriteTx}
 import domain.kernel.problem.Problems
 import kernel.boundary.db.NewtypeDb.given
+import util.database.{DatabaseProblem, Schema}
 import util.database.Sql.{rows, written}
+import util.nonempty.NonEmptyVector
 
 import com.augustnagro.magnum.sql
 
@@ -23,20 +25,25 @@ final class PostgresPlanPoolRepository extends PlanPoolService.Repository:
         )
       ]
       .rows
-      .map(_.map { case ((limit, kind, model, used), (resets, rejected, observed, source)) =>
-        PlanReading(
-          window = PlanReading.Window(
-            limit,
-            kind,
-            Option.when(model.nonEmpty)(ModelRef.Model.lift.carried(Misread.Text.of(model)))
-          ),
-          used = used,
-          resetsAt = resets,
-          rejected = if rejected then PlanReading.Rejected.Rejected else PlanReading.Rejected.Accepted,
-          observedAt = observed,
-          source = sourceOf(source)
-        )
-      })
+      .flatMap { rows =>
+        val read = rows.map { case ((limit, kind, model, used), (resets, rejected, observed, source)) =>
+          sourceOf(source).map(known =>
+            PlanReading(
+              window = PlanReading.Window(
+                limit,
+                kind,
+                Option.when(model.nonEmpty)(ModelRef.Model.lift.carried(Misread.Text.of(model)))
+              ),
+              used = used,
+              resetsAt = resets,
+              rejected = if rejected then PlanReading.Rejected.Rejected else PlanReading.Rejected.Accepted,
+              observedAt = observed,
+              source = known
+            )
+          )
+        }
+        read.collectFirst { case Left(problems) => problems }.toLeft(read.collect { case Right(reading) => reading })
+      }
 
   def record(pool: PlanPool, reading: PlanReading)(using WriteTx): Either[Problems, Unit] =
     val name = pool.pool
@@ -127,18 +134,22 @@ final class PostgresPlanPoolRepository extends PlanPoolService.Repository:
             WHERE pool = $name AND at >= $since ORDER BY at DESC, id DESC LIMIT 1"""
         .query[((Spend.At, String, String), (Boolean, PlanPoolService.Detail))]
         .rows
-    yield PlanPoolService.Attempts(
-      PlanPoolService.Count.of(counted.headOption.getOrElse(0)),
-      last.headOption.map { case ((at, mode, trigger), (ok, detail)) =>
-        PlanPoolService.Attempt(
-          at,
-          modeOf(mode),
-          triggerOf(trigger),
-          if ok then PlanPoolService.Result.Read else PlanPoolService.Result.Failed,
-          detail
-        )
-      }
-    )
+      latest <- last.headOption match
+        case None                                      => Right(None)
+        case Some(((at, mode, trigger), (ok, detail))) =>
+          for
+            known <- modeOf(mode)
+            cause <- triggerOf(trigger)
+          yield Some(
+            PlanPoolService.Attempt(
+              at,
+              known,
+              cause,
+              if ok then PlanPoolService.Result.Read else PlanPoolService.Result.Failed,
+              detail
+            )
+          )
+    yield PlanPoolService.Attempts(PlanPoolService.Count.of(counted.headOption.getOrElse(0)), latest)
 
 object PostgresPlanPoolRepository:
   private def wire(source: PlanReading.Source): String = source match
@@ -149,15 +160,22 @@ object PostgresPlanPoolRepository:
     case PlanReading.Source.Limit       => "limit"
     case PlanReading.Source.Probe       => "probe"
 
-  private def sourceOf(text: String): PlanReading.Source =
-    PlanReading.Source.values.find(source => wire(source) == text).getOrElse(PlanReading.Source.Run)
+  private def unreadable(table: Schema.Table, column: Schema.Column): Problems =
+    NonEmptyVector.one(DatabaseProblem.Unreadable(table = table, column = column))
+
+  private def sourceOf(text: String): Either[Problems, PlanReading.Source] =
+    PlanReading.Source.values
+      .find(source => wire(source) == text)
+      .toRight(unreadable(Schema.Table("plan_quota_readings"), Schema.Column("source")))
 
   private def modeWire(mode: PlanPoolService.Mode): String = mode match
     case PlanPoolService.Mode.Probe     => "probe"
     case PlanPoolService.Mode.AppServer => "app-server"
 
-  private def modeOf(text: String): PlanPoolService.Mode =
-    PlanPoolService.Mode.values.find(mode => modeWire(mode) == text).getOrElse(PlanPoolService.Mode.Probe)
+  private def modeOf(text: String): Either[Problems, PlanPoolService.Mode] =
+    PlanPoolService.Mode.values
+      .find(mode => modeWire(mode) == text)
+      .toRight(unreadable(Schema.Table("plan_quota_refreshes"), Schema.Column("mode")))
 
   private def triggerWire(trigger: PlanPoolService.Trigger): String = trigger match
     case PlanPoolService.Trigger.Pick     => "pick"
@@ -165,5 +183,7 @@ object PostgresPlanPoolRepository:
     case PlanPoolService.Trigger.Command  => "command"
     case PlanPoolService.Trigger.Schedule => "schedule"
 
-  private def triggerOf(text: String): PlanPoolService.Trigger =
-    PlanPoolService.Trigger.values.find(trigger => triggerWire(trigger) == text).getOrElse(PlanPoolService.Trigger.Pick)
+  private def triggerOf(text: String): Either[Problems, PlanPoolService.Trigger] =
+    PlanPoolService.Trigger.values
+      .find(trigger => triggerWire(trigger) == text)
+      .toRight(unreadable(Schema.Table("plan_quota_refreshes"), Schema.Column("trigger")))
