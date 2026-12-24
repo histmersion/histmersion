@@ -295,7 +295,7 @@ import domain.library.acquisition.{
   WorklistService
 }
 import domain.library.agents.LibraryAgentTools
-import domain.library.checks.{CheckService as SourceChecks, LibraryChecks, PlacementChecks}
+import domain.library.checks.{CheckService as SourceChecks, LibraryChecks, PlacementChecks, SourcePlacesChecks}
 import domain.library.citations.{Articles, CitationService}
 import domain.library.collections.{Collections, CollectionsControllers, PluginCollections, Routes as CollectionsRoutes}
 import domain.library.data.LibraryFigures
@@ -307,7 +307,7 @@ import domain.library.managers.{LibraryKinds, WatchKind}
 import domain.library.notes.{NoteFiles, NoteImportService, NotePublication, SourceMirror, SourceNote}
 import domain.library.page.SourcePages
 import domain.library.query.QueryService
-import domain.library.search.{Histogram, Search, SearchService}
+import domain.library.search.{Histogram, PostgresSourcePlacesRepository, Search, SearchService, SourcePlacesService}
 import domain.library.sources.{Source, SourceService}
 import domain.library.workflows.{
   AcquisitionSweep,
@@ -586,6 +586,7 @@ final class Composition(
     val mcpLimits: Live[Mcp.Limits],
     val sources: SourceService,
     val search: SearchService,
+    val sourcePlaces: SourcePlacesService,
     val searchLimits: Search.Limits,
     val timeline: Histogram.Limits,
     val query: QueryService,
@@ -1269,6 +1270,7 @@ final class Composition(
       ): Vector[Problems] =
         val _ = creator
         val restored = JobService(transactor, PostgresJobRepository(), clock, ids)
+        val placed = SourcePlacesService(transactor, PostgresSourcePlacesRepository()).restored.left.toOption.toVector
         val origins = OriginService(transactor, PostgresOriginRepository()).here() match
           case Left(problems) => Vector(problems)
           case Right(here)    =>
@@ -1295,7 +1297,7 @@ final class Composition(
           Job.Kind("merge-apply")
         ) ++ recoveredKinds.map(_.kind)
         val spending = modelSpending.toVector.flatMap(_.restored(admissions, transactor).left.toOption)
-        origins ++ spending ++ kinds.distinct.flatMap(kind => restored.interrupted(kind).left.toOption)
+        placed ++ origins ++ spending ++ kinds.distinct.flatMap(kind => restored.interrupted(kind).left.toOption)
   lazy val vacuumJobs: VacuumJobs = VacuumJobs(maintenanceService, jobs, maintenance.admission, answers)
   lazy val maintenanceControllers: MaintenanceControllers =
     MaintenanceControllers(
@@ -1501,7 +1503,7 @@ final class Composition(
     Vector(
       CatalogueChecks(events, placeChecks),
       MediaChecks(licences),
-      LibraryChecks(sourceChecks, PlacementChecks(findingChecks)),
+      LibraryChecks(sourceChecks, PlacementChecks(findingChecks), SourcePlacesChecks(sourcePlaces)),
       ResearchChecks(auditControllers)
     )
   ).fold(problems => throw Problem.Raised(problems), identity)

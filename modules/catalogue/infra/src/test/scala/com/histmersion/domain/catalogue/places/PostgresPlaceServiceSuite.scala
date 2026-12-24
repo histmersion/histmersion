@@ -4,7 +4,7 @@ package domain.catalogue.places
 import domain.catalogue.gazetteer.{GazetteerService, PostgresGazetteerRepository}
 import domain.kernel.time.Year
 import kernel.boundary.db.NewtypeDb.given
-import util.database.{Database, Instance, TestDatabase}
+import util.database.{Database, Instance, SourcePlacesLaw, TestDatabase}
 import util.database.Sql.{rows, written}
 
 import com.augustnagro.magnum.sql
@@ -116,12 +116,14 @@ final class PostgresPlaceServiceSuite extends PlaceServiceContract:
         val _ = database.migrate().getOrElse(fail("the migration chain did not apply"))
         seed(database)
         added(database, extra)
-        use(
-          PlaceService(
-            transactor = database.transactor,
-            repository = PostgresPlaceRepository(GazetteerService.ToleranceKm(10.0)),
-            site = PlaceService.Site(modernFrom = Year(1500L), candidates = PlaceServiceContract.candidates),
-            referrers = referrers
+        SourcePlacesLaw.held(database)(
+          use(
+            PlaceService(
+              transactor = database.transactor,
+              repository = PostgresPlaceRepository(GazetteerService.ToleranceKm(10.0)),
+              site = PlaceService.Site(modernFrom = Year(1500L), candidates = PlaceServiceContract.candidates),
+              referrers = referrers
+            )
           )
         )
       }

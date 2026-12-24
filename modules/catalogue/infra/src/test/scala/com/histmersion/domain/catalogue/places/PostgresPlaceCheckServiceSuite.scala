@@ -1,7 +1,7 @@
 package com.histmersion
 package domain.catalogue.places
 
-import util.database.{Instance, TestDatabase}
+import util.database.{Instance, SourcePlacesLaw, TestDatabase}
 import util.database.Sql.written
 
 import com.augustnagro.magnum.sql
@@ -22,12 +22,14 @@ final class PostgresPlaceCheckServiceSuite extends PlaceCheckServiceContract:
           })
         )
         val _ = seeded.getOrElse(fail("seeding failed"))
-        use(
-          PlaceCheckService(
-            database.transactor,
-            PostgresPlaceCheckRepository(),
-            settings,
-            Clock.fixed(Instant.parse("2026-12-17T00:00:00Z"), ZoneOffset.UTC)
+        SourcePlacesLaw.held(database)(
+          use(
+            PlaceCheckService(
+              database.transactor,
+              PostgresPlaceCheckRepository(),
+              settings,
+              Clock.fixed(Instant.parse("2026-12-17T00:00:00Z"), ZoneOffset.UTC)
+            )
           )
         )
       }

@@ -186,7 +186,13 @@ import domain.library.ingest.QueueItemService
 import domain.library.ingest.{AcquisitionItems, ConversionService, HttpConversion, Ingest, StoredOriginals, Worker}
 import domain.library.notes.stored.NoteYaml
 import domain.library.query.QueryService
-import domain.library.search.{PostgresEventSourceFilter, PostgresSearchRepository, SearchService}
+import domain.library.search.{
+  PostgresEventSourceFilter,
+  PostgresSearchRepository,
+  PostgresSourcePlacesRepository,
+  SearchService,
+  SourcePlacesService
+}
 import domain.library.sources.{
   AttestationSourceReferrer,
   AutomationSourceReferrer,
@@ -1996,6 +2002,7 @@ object Serving:
                                   snippet = library.searching.snippet.words
                                 )
                               ),
+                              sourcePlaces = SourcePlacesService(transactor, PostgresSourcePlacesRepository()),
                               searchLimits = library.searching,
                               timeline = timeline,
                               query = QueryService(reader, clock),
