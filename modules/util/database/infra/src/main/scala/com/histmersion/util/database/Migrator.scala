@@ -24,7 +24,7 @@ object Migrator:
   private[database] def indexOnly: Set[String] = Set("117")
 
   def derivedOnly: Map[String, Vector[Schema.Table]] =
-    Map("118" -> Vector(Schema.Table("source_places"), Schema.Table("source_place_labels")))
+    Map("119" ->Vector(Schema.Table("source_places"), Schema.Table("source_place_labels")))
 
   def lastDataChange(applied: Schema.Version): Schema.Version =
     names
