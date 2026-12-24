@@ -11,4 +11,4 @@ final class PluginsHandlers(controllers: PluginsControllers, authorizer: Authori
     extends Handlers[PluginsOperations]:
   def answer[I, O](operation: PluginsOperations[I, O], input: I, principal: Principal): Either[Problems, O] =
     operation match
-      case PluginsOperations.List => authorizer.lend(Grant.InstanceRead, principal)(controllers.list)
+      case PluginsOperations.List => authorizer.lend(Grant.InstanceRead, principal)(controllers.list).flatten

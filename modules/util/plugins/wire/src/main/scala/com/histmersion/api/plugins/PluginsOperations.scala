@@ -26,5 +26,6 @@ object PluginsOperations extends Catalogue[PluginsOperations], Rendered[PluginsO
       Markdown.lines(
         Vector(s"SPI ${answer.spiVersion.shown}") ++ answer.plugins.map(entry =>
           s"${entry.id.shown}: ${entry.state.wire.shown} · ${entry.provides.map(_.shown).mkString(", ")}"
-        )
+        ) ++ Option.when(answer.notInstalled.nonEmpty)("named but not installed:").toVector ++
+          answer.notInstalled.map(named => s"- ${named.id.shown}: in ${named.where.map(_.word).mkString(", ")}")
       )
