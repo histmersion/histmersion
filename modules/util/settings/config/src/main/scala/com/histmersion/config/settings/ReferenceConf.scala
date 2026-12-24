@@ -64,11 +64,12 @@ object ReferenceConf:
     val key = read[Setting.Key](name)
     val leaf = path.lastOption.fold(name)(identity)
     val default = Option.when(resolved.hasPath(name))(resolved.getValue(name))
-    val credential = Catalogue.credential(key)
+    val declared = default.fold(Setting.Kind.Text)(kind)
+    val credential = Catalogue.credential(key, declared)
     Setting(
       key,
       read[Setting.Section](path.lift(1).fold(name)(identity)),
-      default.fold(Setting.Kind.Text)(kind),
+      declared,
       docs.doc(value.origin.lineNumber, leaf).map(read[Setting.Doc]),
       default
         .filter(_ => credential.isEmpty)
