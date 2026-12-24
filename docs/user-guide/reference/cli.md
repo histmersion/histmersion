@@ -772,10 +772,10 @@ Global options: `--server <url>`, `--json`, `--help`; automated caller options: 
 | <code>places tree</code> | <code>--depth</code> | Optional | how many levels of descendants to include |
 | <code>put</code> | <code>--strict</code> | Optional |  |
 | <code>queue list</code> | <code>--all</code> | Optional | include done items and prose blocks |
+| <code>queue list</code> | <code>--before</code> | Optional | the log entries older than this one |
 | <code>queue list</code> | <code>--goal</code> | Optional | only the items serving this goal |
 | <code>queue list</code> | <code>--job</code> | Optional | only the items this run or job wrote or ticked off |
 | <code>queue list</code> | <code>--limit</code> | Optional | how many log entries a page holds |
-| <code>queue list</code> | <code>--before</code> | Optional | the log entries older than this one |
 | <code>reading</code> | <code>--kind</code> | Optional | only these: source, article, event, place, picture, goal, view, point, period |
 | <code>reading</code> | <code>--limit</code> | Optional | how many (default 200, at most 1000) |
 | <code>reading</code> | <code>--show</code> | Optional | read (default), opened or all |
