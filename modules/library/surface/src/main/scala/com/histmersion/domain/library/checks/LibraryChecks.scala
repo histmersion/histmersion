@@ -7,12 +7,14 @@ import domain.kernel.problem.Problems
 import util.data.checks.{Checks, Fixed, LintReport, Rule}
 import util.data.registry.Contribution
 
-final class LibraryChecks(checks: CheckService, placements: PlacementChecks) extends Checks:
+final class LibraryChecks(checks: CheckService, placements: PlacementChecks, sourcePlaces: SourcePlacesChecks)
+    extends Checks:
   private val controllers: CheckControllers = CheckControllers(checks)
 
   def owner: Contribution.Owner = Contribution.Owner("library")
 
-  def served: Vector[Rule.Name] = Check.Rule.all.map(LibraryChecks.named) ++ placements.served
+  def served: Vector[Rule.Name] =
+    Check.Rule.all.map(LibraryChecks.named) ++ placements.served ++ sourcePlaces.served
 
   def report(rules: Vector[Rule.Name], limit: LintReport.Limit)(using
       Granted.LibraryRead,
@@ -26,10 +28,12 @@ final class LibraryChecks(checks: CheckService, placements: PlacementChecks) ext
         .reports(asked, WireCheck.Limit.lift.carried(limit))
         .map(found => asked.zip(found).map((rule, wire) => LibraryChecks.reported(LibraryChecks.named(rule), wire)))
       placed <- placements.report(rules, limit)
-    yield own ++ placed
+      current <- sourcePlaces.report(rules, limit)
+    yield own ++ placed ++ current
 
   def fix(rule: Rule.Name)(using Granted.LintFix): Either[Problems, Fixed] =
     if placements.served.contains(rule) then placements.fix(rule)
+    else if sourcePlaces.served.contains(rule) then sourcePlaces.fix(rule)
     else if rule == LibraryChecks.named(Check.Rule.UnresolvedShortCitekeys) then
       checks.resolve.map(resolved =>
         Fixed(

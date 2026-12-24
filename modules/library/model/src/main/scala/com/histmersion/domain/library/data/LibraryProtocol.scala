@@ -7,6 +7,7 @@ import util.data.diagnostics.Figure
 import util.data.exchange.Entry
 import util.data.exchange.Kind
 import util.data.exchange.MergeRule
+import util.data.maintenance.CacheSpec
 import util.data.maintenance.Task
 import util.data.mirror.Export
 import util.data.registry.{AliasFamily, Contribution, OwnedTable}
@@ -61,12 +62,14 @@ object LibraryProtocol:
       OwnedTable(Schema.Table("retraction_watch")),
       OwnedTable(Schema.Table("candidate_watches")),
       OwnedTable(Schema.Table("acquire_attempts")),
-      OwnedTable(Schema.Table("upstream_quota"))
+      OwnedTable(Schema.Table("upstream_quota")),
+      OwnedTable(Schema.Table("source_places")),
+      OwnedTable(Schema.Table("source_place_labels"))
     ),
     backup = Backup.Share(
       Vector.empty,
       Vector(Backup.Share.Guarded(Schema.Table("sources"), Figure.Noun("source"))),
-      Vector.empty
+      Vector(Schema.Table("source_places"), Schema.Table("source_place_labels"))
     ),
     carried = Vector(
       Entry(
@@ -131,6 +134,14 @@ object LibraryProtocol:
       )
     ),
     mirror = Vector(notes),
+    caches = Vector(
+      CacheSpec(
+        Contribution.Cache.Name("source-places"),
+        Contribution.Cache.Label("sources by placed finding"),
+        CacheSpec.Holding.InTables(Vector(Schema.Table("source_places"), Schema.Table("source_place_labels"))),
+        Vector(CacheSpec.Event.Restored)
+      )
+    ),
     tasks = Vector(Task(Task.Name("reindex"))),
     checks = Vector(
       Rule(Rule.Name("dangling-edges"), None, Rule.Order(0)),
@@ -159,7 +170,12 @@ object LibraryProtocol:
       Rule(Rule.Name("note-markdown"), None, Rule.Order(25)),
       Rule(Rule.Name("finding-geocode"), Some(Rule.Fix(Rule.Rank(30), Rule.Selection.WhenNamed)), Rule.Order(26)),
       Rule(Rule.Name("finding-unplaced"), Some(Rule.Fix(Rule.Rank(40), Rule.Selection.WhenNamed)), Rule.Order(27)),
-      Rule(Rule.Name("finding-placeholder"), None, Rule.Order(31))
+      Rule(Rule.Name("finding-placeholder"), None, Rule.Order(31)),
+      Rule(
+        Rule.Name("source-places-current"),
+        Some(Rule.Fix(Rule.Rank(90), Rule.Selection.EveryFix)),
+        Rule.Order(34)
+      )
     ),
     figures = Vector(Figure.Noun("sources"), Figure.Noun("findings")),
     aliases = Vector(
