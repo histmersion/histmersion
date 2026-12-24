@@ -7,3 +7,4 @@ import scala.scalajs.js.{native, Any as JsAny, Object as JsObject}
 trait GlEvent extends JsObject:
   val point: JsAny = native
   val features: JsAny = native
+  val lngLat: GlLngLat = native

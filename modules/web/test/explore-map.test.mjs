@@ -51,6 +51,58 @@ test("the map and its layers fold into one panel that Escape closes, with the wa
   });
 });
 
+test("the map's context menu bookmarks the place or the view, writes a note shown as a marker, and locks the map", { timeout: 60000 }, async () => {
+  await withMap("/explore#q=walls", async (page, server) => {
+    const map = page.locator(".map-surface");
+    await page.locator(".map-surface[data-map-idle]").waitFor();
+    const box = await map.boundingBox();
+    const press = () => map.click({ button: "right", position: { x: box.width / 2, y: box.height / 2 } });
+    await press();
+    const menu = page.getByRole("menu", { name: "This place on the map" });
+    await menu.waitFor();
+    await page.waitForFunction(() => document.activeElement.textContent === "Add a note here");
+    const placed = await menu.boundingBox();
+    assert.ok(Math.abs(placed.x - (box.x + box.width / 2)) < 2 && Math.abs(placed.y - (box.y + box.height / 2)) < 2,
+      `the menu opens where the map was pressed: ${JSON.stringify(placed)}`);
+    await menu.getByRole("menuitem", { name: "Bookmark this place" }).click();
+    await until(() => server.posts.length === 1);
+    const place = server.posts[0];
+    assert.equal(place.path, "/api/bookmarks");
+    assert.equal(place.body.target.kind, "point");
+    assert.ok(Math.abs(place.body.target.lat - 40) < 5 && Math.abs(place.body.target.lon - 20) < 5, JSON.stringify(place.body.target));
+    assert.equal(place.body.title, "Place on the map");
+    await page.getByRole("status").filter({ hasText: "Bookmarked the place" }).waitFor();
+
+    await press();
+    await menu.getByRole("menuitem", { name: "Bookmark this view of the map" }).click();
+    await until(() => server.posts.length === 2);
+    assert.equal(server.posts[1].body.target.kind, "view");
+    assert.match(server.posts[1].body.target.view, /q=walls/);
+    assert.equal(server.posts[1].body.title, "Map view: walls");
+
+    await press();
+    await menu.getByRole("menuitem", { name: "Add a note here" }).click();
+    const note = page.getByRole("dialog", { name: "A note on this place" });
+    await note.getByLabel("Note").fill("A gate in the north wall");
+    await note.getByRole("button", { name: "Save the note" }).click();
+    await until(() => server.posts.length === 3);
+    assert.equal(server.posts[2].path, "/api/notes");
+    assert.equal(server.posts[2].body.text, "A gate in the north wall");
+    await until(() => server.requests.filter((path) => path.startsWith("/api/notes")).length >= 2);
+    await note.waitFor({ state: "hidden" });
+    await page.waitForFunction(() => Number(document.querySelector(".map-surface").getAttribute("data-drawn-hm-notes-point")) >= 1);
+
+    await press();
+    const lock = menu.getByRole("menuitemcheckbox", { name: "Lock the map" });
+    await lock.click();
+    await page.getByRole("status").filter({ hasText: "The map is locked" }).waitFor();
+    await press();
+    assert.equal(await menu.getByRole("menuitemcheckbox", { name: "Unlock the map" }).getAttribute("aria-checked"), "true");
+    await page.keyboard.press("Escape");
+    await menu.waitFor({ state: "hidden" });
+  }, { permissions: ["personal.read", "personal.write"] });
+});
+
 test("sites of no known date are asked for only outside a chosen period", { timeout: 60000 }, async () => {
   await withMap("/explore#layer.sites=shown", async (page, server) => {
     await page.getByRole("button", { name: /^Map and layers/ }).click();

@@ -193,8 +193,20 @@ final class QueryBar(held: Entitlements, transport: Fetcher, config: UiConfig, d
   private def presets(allowed: Allowed[Permission.CatalogueRead]): HtmlElement =
     given Allowed[Permission.CatalogueRead] = allowed
     val periods = Request.of(PeriodsOperations, PeriodsOperations.Search, transport)
+    val mine = held.allowed[Permission.PersonalRead].map { reading =>
+      MyPeriods(
+        held,
+        transport,
+        filter,
+        chosen =>
+          presetsShown.set(false)
+          refine(_.during(start = Some(chosen.from), end = Some(chosen.to)))
+      )(using reading)
+    }
+    val presetRows = periods.state.map(QueryBar.presetsOf).map(_.map(preset))
     div(
       Classes.of(Class.ChipsHost),
+      mine.fold(emptyMod)(_.binders),
       button(
         typ := "button",
         Classes.of(Class.Btn, Class.BtnToggle),
@@ -211,7 +223,7 @@ final class QueryBar(held: Entitlements, transport: Fetcher, config: UiConfig, d
         Classes.of(Class.Suggest),
         role := "menu",
         Classes.when(presetsShown.signal.map(!_), Class.IsHidden),
-        children <-- periods.state.map(QueryBar.presetsOf).map(_.map(preset))
+        children <-- mine.fold(presetRows)(own => own.items.combineWith(presetRows).map(_ ++ _))
       )
     )
 

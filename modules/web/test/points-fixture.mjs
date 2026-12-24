@@ -101,6 +101,9 @@ export const servePoints = async (linked, { permissions = [], answers: extra = {
   const requests = [];
   const stored = {};
   const writes = [];
+  const posts = [];
+  const notes = [];
+  const bookmarks = [];
   let answering = true;
   const server = createServer(async (request, response) => {
     try {
@@ -136,6 +139,28 @@ export const servePoints = async (linked, { permissions = [], answers: extra = {
           created: false, restart: [], warnings: [], restartable: false });
       }
       if (url.pathname === "/api/settings") return json(settingsPage(stored));
+      if ((url.pathname === "/api/notes" || url.pathname === "/api/bookmarks") && request.method === "POST") {
+        const sent = JSON.parse(await body(request));
+        posts.push({ path: url.pathname, body: sent });
+        const at = "2026-12-24T12:00:00Z";
+        const saved = { id: `00000000-0000-0000-0000-${String(posts.length).padStart(12, "0")}`, target: sent.target,
+          title: sent.title ?? "Untitled", createdAt: at, updatedAt: at, ...(sent.text ? { text: sent.text } : {}) };
+        if (url.pathname === "/api/notes") notes.push(saved);
+        else bookmarks.push({ ...saved, ...(sent.label ? { label: sent.label } : {}) });
+        return json(saved);
+      }
+      if (url.pathname === "/api/notes") return json(notes);
+      if (url.pathname === "/api/bookmarks") {
+        const kind = url.searchParams.get("kind");
+        return json(bookmarks.filter((mark) => !kind || mark.target.kind === kind));
+      }
+      const gone = url.pathname.match(/^\/api\/bookmarks\/([^/]+)$/);
+      if (gone && request.method === "DELETE") {
+        const at = bookmarks.findIndex((mark) => mark.id === gone[1]);
+        const [removed] = at >= 0 ? bookmarks.splice(at, 1) : [];
+        posts.push({ path: url.pathname, method: "DELETE" });
+        return json(removed ?? {});
+      }
       if (url.pathname in answers) return json(typeof answers[url.pathname] === "function" ? answers[url.pathname](url) : answers[url.pathname]);
       const requestedTile = url.pathname.match(/^\/api\/tiles\/(sites|events|media)\/(\d+)\/(\d+)\/(\d+)$/);
       if (requestedTile) {
@@ -173,7 +198,7 @@ export const servePoints = async (linked, { permissions = [], answers: extra = {
   });
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   return {
-    origin: `http://127.0.0.1:${server.address().port}`, requests, writes, stored,
+    origin: `http://127.0.0.1:${server.address().port}`, requests, writes, stored, posts, notes,
     answering: (now) => { answering = now; },
     close: () => new Promise((resolve) => { server.closeAllConnections(); server.close(resolve); }),
   };

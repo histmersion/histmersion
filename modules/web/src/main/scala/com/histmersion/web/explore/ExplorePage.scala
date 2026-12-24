@@ -140,6 +140,7 @@ object ExplorePage:
     private def regions: Regions = hash.now().filter.span(ui.time)
     private val period = hash.current.map(_.filter.span(ui.time)).distinctBy(span => (span.from, span.to))
     private val points = PointPanel(hash, transport, surface, ui, entitlements, hovered, open)
+    private val menu = MapMenu(hash, transport, surface, ui, hovered)
     private val local = StylePlan.local(basemap)
     private val downloaded = StylePlan.downloaded(basemap)
     private val configured = MapTone.configured(written(ui.tilesTone))
@@ -173,7 +174,8 @@ object ExplorePage:
           ),
           card,
           chosenPlace,
-          points.element
+          points.element,
+          child <-- entitlements.map(menu.element)
         ),
         surface.signal.flatMapSwitch(_.fold(EventStream.empty)(_.clicked(Regions.fill))) --> { click =>
           click.features
