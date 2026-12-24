@@ -26,6 +26,22 @@ final class PluginsConfig private (root: Config, environment: Map[String, String
         .left
         .map(_ => NonEmptyVector.one(PluginSet.Problem.UnreadableOrder))
 
+  def configured: Vector[Plugin.Info.Id] =
+    val path = ConfigUtil.joinPath("histmersion", "plugins")
+    try
+      if !root.hasPath(path) then Vector.empty
+      else
+        root
+          .getConfig(path)
+          .root
+          .keySet
+          .asScala
+          .toVector
+          .filterNot(_ == "order")
+          .sorted
+          .flatMap(id => ConfigReader[Plugin.Info.Id].from(ConfigValueFactory.fromAnyRef(id)).toOption)
+    catch case _: ConfigException => Vector.empty
+
   def block(plugin: Plugin.Info, loader: ClassLoader): Either[Problems, PluginBlock] =
     val id = ConfigWriter[Plugin.Info.Id].to(plugin.id).unwrapped.toString
     val unreadable = NonEmptyVector.one(PluginSet.Problem.UnreadableDefaults(plugin.id))

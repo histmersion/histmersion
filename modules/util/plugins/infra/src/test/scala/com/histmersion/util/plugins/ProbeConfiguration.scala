@@ -15,6 +15,8 @@ final class ProbeConfiguration(
 ) extends PluginSet.Configuration:
   def order: Either[Problems, Vector[Plugin.Info.Id]] = Right(listed)
 
+  def configured: Vector[Plugin.Info.Id] = blocks.keys.toVector.sortBy(_.plain)
+
   def block(plugin: Plugin.Info, loader: ClassLoader): Either[Problems, PluginSet.Block] =
     Right(ProbeConfiguration.Probe(blocks.getOrElse(plugin.id, ProbeConfiguration.Written.off)))
 

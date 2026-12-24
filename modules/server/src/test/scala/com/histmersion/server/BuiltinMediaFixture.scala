@@ -42,14 +42,15 @@ final class BuiltinMediaFixture(world: MediaStoreContract.Fixture) extends Share
     .fold(problems => fail(problems.toString), identity)
   private val agent = HttpConfig.settings(layers.resolved).fold(problems => fail(problems.toString), _.agent.shown)
   private val configuration =
-    val configured =
+    val read =
       PluginsConfig.of(layers.resolved, Map("ZQMT_SI_KEY" -> "si-fixture-key", "ZQMT_EU_KEY" -> "eu-fixture-key"))
     new PluginSet.Configuration:
-      def order: Either[Problems, Vector[Plugin.Info.Id]] = configured.order
+      def order: Either[Problems, Vector[Plugin.Info.Id]] = read.order
+      def configured: Vector[Plugin.Info.Id] = read.configured
       def block(plugin: Plugin.Info, loader: ClassLoader): Either[Problems, PluginSet.Block] =
-        configured.block(plugin, loader)
+        read.block(plugin, loader)
       def grants(plugin: Plugin.Info, loader: ClassLoader): Either[Problems, Grants] =
-        configured
+        read
           .grants(plugin, loader)
           .map(grants =>
             grants.modify(_.hosts).using(_ ++ Vector(Url.Host("upload.example"), Url.Host("images.fixture.example")))
