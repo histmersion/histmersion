@@ -12,11 +12,14 @@ final class PluginsControllersSuite extends FunSuite:
     def fetch(work: SourceFetcher.Work, context: SourceFetcher.Context): SourceFetcher.Fetched =
       SourceFetcher.Fetched.Elsewhere(Vector.empty)
 
-  test("every id named in the order, a settings block, the acquisition chain or a model chain but not installed is listed once"):
+  test(
+    "every id named in the order, a settings block, the acquisition chain or a model chain but not installed is listed once"
+  ):
     val set = PluginSet(
       plugins = Vector.empty,
       vaults = Vector.empty,
-      fetchers = Vector(Staged.Contribution[SourceFetcher](Plugin.Info.Id("oa-core"), Registry.Id("core"), Unanswering)),
+      fetchers =
+        Vector(Staged.Contribution[SourceFetcher](Plugin.Info.Id("oa-core"), Registry.Id("core"), Unanswering)),
       credentials = Map.empty,
       notes = Vector(
         PluginSet.Problem.NotInstalled(Plugin.Info.Id("oa-index")),
