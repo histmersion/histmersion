@@ -28,22 +28,22 @@ An item is one PR-sized piece: its view, its hash entries (if any), its laws or 
 | 14 | Counters and seen marks per board | S9 | M9 S2 (counters), M2 (`POST /api/ui/seen/{board}`) | |
 | 15 | Agents pill (working/paused) in the top bar, opening Activity | S9 | M9 S7 | uses 14's counters |
 | 16 | Decisions pill with its count, opening Research › Decisions | S10 | M9 S8 | uses 14's counters |
-| 17 | Global top-bar search (`#f-q`), Enter jumps to Library | S12 | | Shell; shares `SearchDraft` |
-| 18 | `/` focuses the search | S12 | | with 17 |
-| 19 | Theme toggle light/dark/system | S12 | | the dark block exists as `prefers-color-scheme` only; a class on the root redefines the tokens |
-| 20 | Help link (`ui.docsUrl`) | S12 | | `UiConfig.docsUrl` is already served |
-| 21 | Link preview cards: hover/focus shows, click/Enter pins, Escape unpins, bounded cache | S12 | | sources, articles, places, events; cards load the item |
-| 22 | In-page find: `n` jumps to the next match | S12 | | `/source` page script has its own marks (S12) |
+| 17 | Global top-bar search (`#f-q`), Enter jumps to Library | S12 | | **done** (`m10-app-wide`: `TopSearch` over `SearchDraft`; Enter searches at once and opens Library › Sources from a page without results; hidden at phone and tablet widths, where each page has its search; `shell.test.mjs`) |
+| 18 | `/` focuses the search | S12 | | **done** (`m10-app-wide`, with 17; not from inside a field) |
+| 19 | Theme toggle light/dark/system | S12 | | **done** (`m10-app-wide`: a personal setting on the server, `histmersion.ui.theme`, like the text width, since the page keeps nothing in the browser (G106); the button points the stylesheet's `prefers-color-scheme: dark` token blocks at the system, always or never, so a theme is still only the block that redefines the tokens; the reading pages apply it too) |
+| 20 | Help link (`ui.docsUrl`) | S12 | | **done** (`m10-app-wide`: shown when `docsUrl` is set; hidden on phones) |
+| 21 | Link preview cards: hover/focus shows, click/Enter pins, Escape unpins, bounded cache | S12 | | **done** (`m10-app-wide`: `Preview` over every link to `/source`, `/article`, `/place`, `/event`, after `debounce.preview-ms`; a click on the card pins it; the cache holds a page of results' worth (`ui.page-size`); `PreviewSuite`, `shell.test.mjs`); pictures on the cards not yet |
+| 22 | In-page find: `n` jumps to the next match | S12 | | **done** (`m10-s12`: the reading pages' script, `MatchNav`, `reading.test.mjs`) |
 | 23 | Explore kept mounted across pages | S12 | | **done** (`web-fixes`: `.is-away`) |
-| 24 | Phone/tablet layouts | S11 | | built on `m10-s11`; live-density replay with S12 |
-| 25 | Place picker by gazetteer id (hash `placeId`) | S5 | | a chip kind of its own, with the Places search behind it |
-| 26 | Results keyboard navigation: ↑↓ Enter/Space in the list, ←/→ in the tree (with kept expansion state) | S5 | | |
-| 27 | My periods on the timeline | S5 | | personal periods; `PersonalOperations` |
-| 28 | Map settings fold panel (base map, names, depth, contours, motion, downloads, states shown), Escape closes | S3 | | replaces the flat toolbars |
-| 29 | Undated sites/events toggles outside period views (`sitesUndated`, `eventsUndated`) | S4 | | law: never in a period view |
-| 30 | Site type icons and circles (#1449) | S4 | | `PointLayers.Field.SiteType` offers nothing yet |
-| 31 | Map context menu: add a note here, bookmark this place, bookmark this view, lock the map | S4 | | `PersonalOperations` |
-| 32 | Note markers on the map | S4 | | with 31 |
+| 24 | Phone/tablet layouts | S11 | | **done** (built on `m10-s11`, `layout.test.mjs` passes with this lane's top bar and map panel); live-density replay with S12 |
+| 25 | Place picker by gazetteer id (hash `placeId`) | S5 | | **done** (`m10-app-wide`: `PlacePicker` over `PlacesOperations.Search`, read at the period's middle; the `Gazetteer` chip shows the place's label and is sent as a `place` word, which the server resolves to the place and everything inside it; the tree's region drill-down adds it too; `PlacePickerSuite`, `explore-keys.test.mjs`) |
+| 26 | Results keyboard navigation: ↑↓ Enter/Space in the list, ←/→ in the tree (with kept expansion state) | S5 | | **done** (`m10-app-wide`: ↑↓ Home End move between rows, Enter/Space open a row; the grouped tree folds, ←/→ fold and unfold, the unfolded groups are kept across answers; `ResultsKeysSuite`, `explore-keys.test.mjs`) |
+| 27 | My periods on the timeline | S5 | | **done** (`m10-app-wide`: in the Periods menu; period bookmarks through `PersonalOperations`: choose, keep the chosen span under a name, remove; `MyPeriodsSuite`, `explore-keys.test.mjs`); master also offered them in the timeline's own menu |
+| 28 | Map settings fold panel (base map, names, depth, contours, motion, downloads, states shown), Escape closes | S3 | | **done** (`m10-app-wide`: one "Map and layers" panel with the base-map controls, the layers and the link to Settings › Data; Escape closes it and returns the focus; the drawer keeps them on phones and tablets); "States shown" waits for next's boundaries layer |
+| 29 | Undated sites/events toggles outside period views (`sitesUndated`, `eventsUndated`) | S4 | | **done** (`m10-app-wide`: a period view is one with a chosen year (`from`/`to`); there the boxes are disabled and nothing undated is asked or drawn; `UndatedLawSuite`, `explore-map.test.mjs`) |
+| 30 | Site type icons and circles (#1449) | S4 | | partly (`m10-app-wide`: the type menu lists the site types with marks and labels, the hover card names the type; `SiteKindSuite`); the per-type icons on the map not yet (MapLibre images, or glyphs the vendored fonts lack) |
+| 31 | Map context menu: add a note here, bookmark this place, bookmark this view, lock the map | S4 | | **done** (`m10-app-wide`: `MapMenu`, writes only with `personal.write`; the facade gains `contextmenu` and the interaction handlers; `MapMenuSuite`, `explore-map.test.mjs`); master's "Start the map here" is not carried yet |
+| 32 | Note markers on the map | S4 | | **done** (`m10-app-wide`, with 31: point notes drawn with their text on hover) |
 | 33 | Delete-note confirmation | S6 | | **done** (`web-fixes`: `Confirmation`) |
 | 34 | Bundled UI fonts (Source Sans 3, Source Serif 4) | S12 | | **done** (`web-fixes`: `@font-face`) |
 
@@ -52,12 +52,12 @@ An item is one PR-sized piece: its view, its hash entries (if any), its laws or 
 | item | slice | needs | what is left |
 |---|---|---|---|
 | Everything feed | S9 | M9 S2, S7 | master's merged jobs + agents feed; next shows the structured server log |
-| Hover cards | S3/S4 | | load the item (pictures, counts, findings) as master's `Preview` cards; today label and period |
+| Hover cards | S3/S4 | | the link cards load the item (`m10-app-wide`, item 21); the map's region and point cards still show label, period and (sites) type, without pictures or counts |
 | Settings presentation | S7 | | master's worded forms per section instead of every key under its setting name |
 | Keys vault picker | S7 | M4 (secret-reference writes, if not in `SettingsOperations.Save`) | per key: environment variable / Bitwarden / KeePassXC, Remove |
 | Plugin enable/disable | S7 | M4 | the plugin list is read-only |
 | Event fade playback | S4 | | events appear and fade, boundaries over a range; Play steps the period today |
-| Chip Backspace | S5 | | Backspace in an empty chip field removes the last chip; also Escape closes the period presets |
+| Chip Backspace | S5 | | **done** (`m10-app-wide`: Backspace in the empty filter field removes the last chip; Escape closes the period presets) |
 | Results width keyboard | S5 | | **done** (`web-fixes`: ←/→/Home/End with ARIA values); width not yet persisted in the hash |
 | Citation counts column | S6 | | in the Sources table, not only in the reading pane |
 | Places/Pictures tabs ignore period and chips | S5 | server: the places search and pictures list take the filter | today words only |
