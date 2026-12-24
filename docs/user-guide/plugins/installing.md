@@ -23,8 +23,12 @@ histmersion config reload
 
 Read the reload report: changes that require a restart do not take effect immediately.
 
+The report ends with what your settings name but no installed plugin provides: an id in
+`plugins.order`, a settings block, a fetcher in the acquisition chain (`acquire.chain`) or an AI
+provider in a model chain, each with where it is named.
+
 A `histmersion.plugins.<id>` block whose plugin is not installed is ignored. The plugins report lists
-it among its warnings ("settings for `oa-index`, a plugin that is not installed: ignored"), and the
+it there and among its warnings ("settings for `oa-index`, a plugin that is not installed: ignored"), and the
 server log names it at every start and reload, so you can remove or rename it
 by hand. This is what happens to the block of the former `oa-index` plugin: its settings no longer
 apply to the four `oa-*` fetchers, which read only their own blocks.
