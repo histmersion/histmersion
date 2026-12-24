@@ -5,6 +5,7 @@ import config.catalogue.EventsConfig
 import config.library.LibraryConfig
 import config.settings.{Layers, Ui}
 import domain.catalogue.events.{
+  CatalogueStanding,
   Event,
   EventJobs,
   EventMerge,
@@ -34,8 +35,8 @@ final case class EventComponents(
     paging: LibraryConfig,
     jobs: EventJobs.Settings
 ):
-  def controllers(scope: PlaceScopeService): EventsControllers =
-    EventsControllers(service, scope, limits, GeometryCodec())
+  def controllers(scope: PlaceScopeService, standing: CatalogueStanding): EventsControllers =
+    EventsControllers(service, scope, limits, GeometryCodec(), standing)
 
   def limits: EventsControllers.Limits =
     EventsControllers.Limits(

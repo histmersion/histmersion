@@ -949,6 +949,15 @@ final class PostgresEventRepository(
   def delete(id: Event.Id)(using WriteTx): Either[Problems, Boolean] =
     Right(sql"DELETE FROM events WHERE id = $id".update.written > 0)
 
+  def storedCatalogues(using ReadTx): Either[Problems, Vector[(Event.Catalogue, Event.CatalogueListing.Records)]] =
+    sql"""SELECT p.provider, coalesce(c.n, 0)
+          FROM (SELECT provider FROM event_catalogue UNION SELECT provider FROM event_import_parts) p
+          LEFT JOIN (SELECT provider, count(*)::bigint AS n FROM event_catalogue GROUP BY provider) c USING (provider)
+          ORDER BY p.provider COLLATE "C""""
+      .query[(String, Long)]
+      .rows
+      .map(_.map((provider, n) => Event.Catalogue.lifted(provider) -> Event.CatalogueListing.Records.counted(n)))
+
   def upstreamOf(id: Event.Id)(using ReadTx): Either[Problems, Option[Event.CatalogueRecord]] =
     for
       catalogue <- sql"SELECT catalogue FROM events WHERE id = $id"

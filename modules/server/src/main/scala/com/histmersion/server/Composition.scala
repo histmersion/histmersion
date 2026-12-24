@@ -124,6 +124,7 @@ import domain.automation.worklists.{QueueControllers, QueueHandlers, QueueServic
 import domain.catalogue.checks.CatalogueChecks
 import domain.catalogue.data.CatalogueFigures
 import domain.catalogue.events.{
+  CatalogueStanding,
   Event,
   EventJobs,
   EventsControllers,
@@ -892,10 +893,11 @@ final class Composition(
   private lazy val eventControllers: Live[EventsControllers] =
     val running = liveEvents
     val scope = placeScope
-    val fixed = EventsControllers(events, scope, eventsLimits, GeometryCodec())
+    val standing = CatalogueStanding(contributions, jobs)
+    val fixed = EventsControllers(events, scope, eventsLimits, GeometryCodec(), standing)
     new Live[EventsControllers]:
       def current: EventsControllers = running match
-        case Some(live) => live.current.controllers(scope)
+        case Some(live) => live.current.controllers(scope, standing)
         case None       => fixed
   def eventsControllers: EventsControllers = eventControllers.current
 

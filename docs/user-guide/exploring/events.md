@@ -39,7 +39,9 @@ Some events are written by hand, or by the agents from the sources. Many come fr
 | Wikidata | `wikidata` | battles, sieges, wars, treaties, revolts, disasters | CC0 |
 
 `histmersion events catalogues` lists the catalogues your server has (plugins can add more), with
-their licences and how to cite them. Importing is described in [Open data](../how-to/open-data.md).
+their licences and how to cite them. A catalogue whose plugin was removed stays in the list with its
+record count, marked "not installed", and its licence and citation are taken from its last import;
+its events keep their catalogue references. Importing is described in [Open data](../how-to/open-data.md).
 
 ## A catalogue event is a lead, not evidence
 

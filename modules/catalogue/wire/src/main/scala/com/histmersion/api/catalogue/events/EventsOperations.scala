@@ -131,7 +131,8 @@ object EventsOperations extends Catalogue[EventsOperations], Rendered[EventsOper
       Markdown.lines(
         Vector(s"### ${answer.size} catalogue(s)", "") ++
           answer.map(c =>
-            s"- **${c.title.shown}** `${c.id.shown}` — ${c.home.shown} · licence: ${c.licence.shown} · cite: ${c.citation.shown}"
+            s"- **${c.title.shown}** `${c.id.shown}`${c.standing.note}" + c.home.fold("")(home => s" — ${home.shown}") +
+              s" · ${c.records.shown} record(s) · licence: ${c.licence.shown} · cite: ${c.citation.shown}"
           )
       )
     case Leads      => answer.markdown
@@ -321,7 +322,9 @@ object EventsOperations extends Catalogue[EventsOperations], Rendered[EventsOper
     case Catalogues =>
       Operation(
         id = Operation.Id("events_catalogues"),
-        summary = Operation.Summary("the event catalogues the server is configured with, with licence and citation"),
+        summary = Operation.Summary(
+          "the event catalogues the server is configured with and every catalogue with stored records, with licence, citation, record count and plugin standing"
+        ),
         surfaces = readable,
         exchange = Exchange.get(
           Input.empty.at("api", "events", "catalogues"),

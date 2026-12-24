@@ -1034,6 +1034,35 @@ object Event:
       home: CatalogueInfo.Home
   )
 
+  final case class CatalogueListing(
+      id: CatalogueInfo.Id,
+      info: Option[CatalogueInfo],
+      records: CatalogueListing.Records
+  )
+
+  object CatalogueListing:
+    type Records = Records.T
+    object Records extends Newtype[Long, Pure]:
+      private[catalogue] def counted(n: Long): Records = carry(n)
+      private[catalogue] def none: Records = carry(0L)
+      private[catalogue] def rawOf(records: Records): Long = unwrap(records)
+
+    private[catalogue] def of(
+        registered: Vector[CatalogueInfo],
+        stored: Vector[(Event.Catalogue, Records)]
+    ): Vector[CatalogueListing] =
+      def held(id: CatalogueInfo.Id): Option[Records] =
+        stored.collectFirst {
+          case (provider, records) if Event.Catalogue.rawOf(provider) == CatalogueInfo.Id.rawOf(id) => records
+        }
+      val listed = registered.map(info => CatalogueListing(info.id, Some(info), held(info.id).getOrElse(Records.none)))
+      val gone = stored
+        .filterNot((provider, _) =>
+          registered.exists(info => CatalogueInfo.Id.rawOf(info.id) == Event.Catalogue.rawOf(provider))
+        )
+        .map((provider, records) => CatalogueListing(CatalogueInfo.Id.lift.carried(provider), None, records))
+      listed ++ gone
+
   object CatalogueInfo:
     type Id = Id.T
     object Id extends Newtype[String, Pure]:

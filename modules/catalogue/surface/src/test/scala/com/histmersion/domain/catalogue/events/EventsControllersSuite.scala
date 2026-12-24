@@ -4,13 +4,16 @@ package domain.catalogue.events
 import api.catalogue.events.{Event as WireEvent, EventsOperations}
 import api.kernel.time.Year as WireYear
 import domain.catalogue.places.{CatalogueState, Place, PlaceScopeService}
+import domain.kernel.contribution.Contribution
 import domain.kernel.creator.Creator
+import domain.kernel.entity.Id as EntityId
 import domain.kernel.grant.Granted
 import domain.kernel.principal.Principal
 import domain.kernel.time.Year
 import kernel.boundary.text.Show.shown
 import util.database.SharedState
 import util.identity.Ids
+import util.jobs.{Job, JobService}
 
 import hearth.kindlings.optics.syntax.*
 import munit.FunSuite
@@ -86,7 +89,15 @@ final class EventsControllersSuite extends FunSuite:
           limit = EventService.Limit(15)
         )
       ),
-      geometry = pointCodec
+      geometry = pointCodec,
+      standing = CatalogueStanding(
+        Contribution.Directory.of(installed = Map.empty, known = Map.empty),
+        JobService.InMemory(
+          SharedState(Map.empty[EntityId[Job], Job]),
+          Clock.fixed(Instant.parse("2026-12-12T10:00:00Z"), ZoneOffset.UTC),
+          Ids(Clock.fixed(Instant.parse("2026-12-12T10:00:00Z"), ZoneOffset.UTC), Random(31))
+        )
+      )
     )
 
   private def patch: WireEvent.Patch = WireEvent.Patch(

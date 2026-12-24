@@ -39,7 +39,7 @@ trait EventService:
       limit: EventService.Limit,
       offset: EventService.Offset
   )(using Granted.CatalogueRead): Either[Problems, Event.Correction.Page]
-  def catalogues(using Granted.CatalogueRead): Either[Problems, Vector[Event.CatalogueInfo]]
+  def catalogues(using Granted.CatalogueRead): Either[Problems, Vector[Event.CatalogueListing]]
   def leads(
       query: Event.Query,
       km: EventService.Tolerance.Km,
@@ -131,6 +131,7 @@ object EventService:
     def rename(from: Event.Id, to: Event.Id)(using WriteTx): Either[Problems, Unit]
     def delete(id: Event.Id)(using WriteTx): Either[Problems, Boolean]
     def upstreamOf(id: Event.Id)(using ReadTx): Either[Problems, Option[Event.CatalogueRecord]]
+    def storedCatalogues(using ReadTx): Either[Problems, Vector[(Event.Catalogue, Event.CatalogueListing.Records)]]
     def correctionsOf(id: Event.Id)(using ReadTx): Either[Problems, Vector[Event.Correction]]
     def writeCorrections(
         id: Event.Id,
@@ -504,8 +505,8 @@ object EventService:
     )(using grant: Granted.CatalogueRead): Either[Problems, Event.Correction.Page] =
       transactor.read(repository.corrections(status, event, limit, offset))
 
-    def catalogues(using grant: Granted.CatalogueRead): Either[Problems, Vector[Event.CatalogueInfo]] =
-      Right(catalogues)
+    def catalogues(using grant: Granted.CatalogueRead): Either[Problems, Vector[Event.CatalogueListing]] =
+      transactor.read(repository.storedCatalogues).map(Event.CatalogueListing.of(catalogues, _))
 
     def leads(
         query: Event.Query,
@@ -964,8 +965,14 @@ object EventService:
       Right(Event.Correction.Page(Event.Correction.Page.Total.counted(total), page))
     }
 
-    def catalogues(using grant: Granted.CatalogueRead): Either[Problems, Vector[Event.CatalogueInfo]] =
-      Right(catalogues)
+    def catalogues(using grant: Granted.CatalogueRead): Either[Problems, Vector[Event.CatalogueListing]] =
+      val refs = catalogue.catalogueRefs.values.flatten.toVector
+      val providers = (refs.map(_.provider) ++ catalogue.importParts.keys).distinct
+        .sortBy(Event.Catalogue.rawOf)(using Ordering.String)
+      val stored = providers.map(provider =>
+        provider -> Event.CatalogueListing.Records.counted(refs.count(_.provider == provider).toLong)
+      )
+      Right(Event.CatalogueListing.of(catalogues, stored))
 
     def leads(
         query: Event.Query,

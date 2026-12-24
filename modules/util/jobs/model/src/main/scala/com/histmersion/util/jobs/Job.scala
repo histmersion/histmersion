@@ -190,6 +190,7 @@ object Job:
     def find(job: Id[Job])(using ReadTx): Either[Problems, Option[Job]]
     def locked(job: Id[Job])(using WriteTx): Either[Problems, Option[Job]]
     def unfinished(kind: Kind)(using WriteTx): Either[Problems, Vector[Job]]
+    def completed(kind: Kind)(using ReadTx): Either[Problems, Vector[Job]]
     def transition(moved: Job, from: Stage)(using WriteTx): Either[Problems, Job]
     def concluded(concluded: Job, from: Stage)(using WriteTx): Either[Problems, Job]
     def progress(noted: Job)(using WriteTx): Either[Problems, Job]

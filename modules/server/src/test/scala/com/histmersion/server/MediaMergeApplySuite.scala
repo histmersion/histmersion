@@ -382,7 +382,13 @@ final class MediaMergeApplySuite extends FunSuite:
       offer(shared("entities/events.ndjson"))
       val writers = world.rebinding.at(at(here))
       val _ = accepted(
-        EventsControllers(writers.events, world.scope, TestComposition.eventsLimits, GeometryCodec()).put(
+        EventsControllers(
+          writers.events,
+          world.scope,
+          TestComposition.eventsLimits,
+          GeometryCodec(),
+          TestComposition.catalogueStanding
+        ).put(
           WireEvent.Id.lift.carried(MediaMergeApplySuite.Text.of("zq_siege")) -> readFromString[WireEvent.Put](
             input(3)
           )
