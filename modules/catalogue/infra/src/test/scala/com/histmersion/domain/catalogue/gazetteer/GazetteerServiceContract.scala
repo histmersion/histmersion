@@ -325,6 +325,32 @@ abstract class GazetteerServiceContract extends FunSuite:
       )
     }
 
+  test("rows a gone plugin's gazetteer imported survive an import and sweep of another source"):
+    withService { (service, _) =>
+      given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
+      given Creator = creator
+      val gone = Gazetteer.SourceInfo.Key.lifted("zq-gone")
+      val theirs = record(
+        ref = "z1",
+        id = "zq-gone_z1",
+        label = "Zzgone",
+        kind = "site",
+        names = Vector("Zzgone" -> "en"),
+        own = Some(externalId(Gazetteer.LinkScheme.Wikidata, "Q9001"))
+      )
+      val ours =
+        record(ref = "1001", id = "geonames_1001", label = "Zzalpha", kind = "site", names = Vector("Zzalpha" -> "en"))
+      val _ = service.beginImport(gone, GazetteerService.LoadApply.Apply)
+      val imported = service.importBatch(gone, version, Vector(theirs), GazetteerService.LoadApply.Apply)
+      assertEquals(imported.map(countOf), Right((1L, 1L, 1L, 1L)))
+      val _ = service.beginImport(geonames, GazetteerService.LoadApply.Apply)
+      val _ = service.importBatch(geonames, version, Vector(ours), GazetteerService.LoadApply.Apply)
+      val swept = service.sweepImport(geonames, version, GazetteerService.LoadApply.Apply)
+      assertEquals(swept.map(c => Gazetteer.Count.rawOf(c.placesRemoved)), Right(0L))
+      val again = service.importBatch(gone, version, Vector(theirs), GazetteerService.LoadApply.Apply)
+      assertEquals(again.map(_.unchanged), Right(true))
+    }
+
   test("importText upserts places and part_of relations; dangling parents are reported"):
     withService { (service, _) =>
       given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
