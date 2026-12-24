@@ -816,6 +816,10 @@ Global options: `--server <url>`, `--json`, `--help`; automated caller options: 
 | <code>ingest file</code> | <code>--title</code> | Optional |  |
 | <code>ingest file</code> | <code>--year</code> | Optional |  |
 | <code>init</code> | <code>--fetch</code> | Optional | also download the configured network sources |
+| <code>jobs</code> | <code>--before</code> | Optional | the next older page: the cursor the last page gave |
+| <code>jobs</code> | <code>--kind</code> | Optional | one job kind, e.g. ingest or events-import |
+| <code>jobs</code> | <code>--limit</code> | Optional | jobs per page (default 50, at most 500) |
+| <code>jobs</code> | <code>--status</code> | Optional | queued, running, paused, done, failed or cancelled |
 | <code>library gaps</code> | <code>--limit</code> | Optional |  |
 | <code>library search</code> | <code>--limit</code> | Optional |  |
 | <code>library search</code> | <code>--q</code> | Optional |  |
