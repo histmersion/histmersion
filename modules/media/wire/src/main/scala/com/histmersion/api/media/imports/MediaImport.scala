@@ -2,6 +2,7 @@ package com.histmersion
 package api.media.imports
 
 import api.kernel.Markdown
+import api.kernel.contribution.PluginStanding
 import kernel.Newtype
 import kernel.boundary.json.NewtypeJson.given
 import kernel.boundary.json.WireConfig.Strict.given
@@ -29,9 +30,14 @@ object MediaImport:
       description: Text,
       plugin: Text,
       builtin: Flag,
-      licences: Text
+      licences: Text,
+      checked: Checked,
+      standing: PluginStanding
   ) derives KindlingsJsonValueCodec,
         KindlingsSchema
+
+  type Checked = Checked.T
+  object Checked extends Newtype[Long, Pure]
 
   final case class Report(
       provider: Provider,
@@ -181,6 +187,7 @@ object MediaImport:
   def providersMarkdown(providers: Vector[ProviderInfo]): Markdown =
     Markdown.lines(
       providers.map(provider =>
-        s"${provider.name.shown}: ${provider.title.shown} (${provider.over.shown}) — ${provider.description.shown}"
+        s"${provider.name.shown}${provider.standing.note}: ${provider.title.shown} (${provider.over.shown}) — " +
+          s"${provider.description.shown} · ${provider.checked.shown} subject(s) asked"
       )
     )

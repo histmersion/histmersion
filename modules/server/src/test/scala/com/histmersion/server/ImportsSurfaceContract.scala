@@ -118,7 +118,8 @@ abstract class ImportsSurfaceContract extends FunSuite:
       new ImportReports(composition.answers, ImportReports.Samples(3)),
       ImportsControllers
         .Limits(defaultLimit = ImportTarget.Limit(50), maxLimit = ImportTarget.Limit(500), batch = MediaJobs.Batch(1)),
-      JobsControllers.info
+      JobsControllers.info,
+      composition.contributions
     )
     private val handlers: ImportHandlers^ = ImportHandlers(controllers, composition.authorizer)
 

@@ -4,6 +4,7 @@ package web.settings
 import api.basemap.{Basemap, BasemapOperations}
 import api.catalogue.events.{Event, EventsOperations}
 import api.catalogue.gazetteer.{Gazetteer, GazetteerOperations}
+import api.kernel.contribution.PluginStanding
 import api.kernel.operation.Permission
 import api.kernel.style.Class
 import api.media.imports.ImportOperations
@@ -96,7 +97,11 @@ final class ReferenceData(transport: Fetcher):
                     Classes.of(Class.SettingRow),
                     strong(Sidebar.written(catalogue.title)),
                     p(Classes.of(Class.Muted), Sidebar.written(catalogue.licence)),
-                    action(Download.Events(Event.Provider.lift.carried(catalogue.id)))
+                    catalogue.standing match
+                      case PluginStanding.Installed(_) =>
+                        action(Download.Events(Event.Provider.lift.carried(catalogue.id)))
+                      case PluginStanding.Known(_) | PluginStanding.NotInstalled =>
+                        p(Classes.of(Class.Muted), Sidebar.written(catalogue.citation))
                   )
                 )
               )
@@ -113,7 +118,10 @@ final class ReferenceData(transport: Fetcher):
                 strong(Sidebar.written(provider.title)),
                 p(Classes.of(Class.SettingDoc), Sidebar.written(provider.description)),
                 p(Classes.of(Class.Muted), Sidebar.written(provider.licences)),
-                action(Download.Pictures(provider.name))
+                provider.standing match
+                  case PluginStanding.Installed(_)                           => action(Download.Pictures(provider.name))
+                  case PluginStanding.Known(_) | PluginStanding.NotInstalled =>
+                    p(Classes.of(Class.Muted), Sidebar.written(provider.plugin))
               )
             )
           )

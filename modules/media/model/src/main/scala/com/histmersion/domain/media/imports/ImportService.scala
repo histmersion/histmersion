@@ -18,6 +18,7 @@ import scala.annotation.tailrec
 
 trait ImportService:
   def checks(provider: Asset.Provider): Either[Problems, Vector[ImportCheck]]
+  def checkedProviders: Either[Problems, Vector[(Asset.Provider, ImportCheck.Targets)]]
   def targets(candidates: Vector[ImportTarget], query: ImportTarget.Query): Either[Problems, Vector[ImportTarget]] =
     checks(query.provider).flatMap(found =>
       ImportTarget.selected(candidates, found, query).left.map(NonEmptyVector.one)
@@ -39,6 +40,9 @@ object ImportService:
     def checks(provider: Asset.Provider): Either[Problems, Vector[ImportCheck]] =
       transactor.read(repository.checks(provider))
 
+    def checkedProviders: Either[Problems, Vector[(Asset.Provider, ImportCheck.Targets)]] =
+      transactor.read(repository.providers)
+
     def checked(
         provider: Asset.Provider,
         target: PictureTarget,
@@ -52,6 +56,16 @@ object ImportService:
   final class InMemory[S](state: SharedState[S], memory: AssetService.Memory[S], clock: Clock) extends ImportService:
     def checks(provider: Asset.Provider): Either[Problems, Vector[ImportCheck]] =
       Right(ImportCheck.ordered(memory.media(state.get()).checks.filter(_.provider == provider)))
+
+    def checkedProviders: Either[Problems, Vector[(Asset.Provider, ImportCheck.Targets)]] =
+      val checks = memory.media(state.get()).checks
+      Right(
+        checks
+          .map(_.provider)
+          .distinct
+          .sorted
+          .map(provider => provider -> ImportCheck.Targets.counted(checks.count(_.provider == provider).toLong))
+      )
 
     def checked(
         provider: Asset.Provider,
