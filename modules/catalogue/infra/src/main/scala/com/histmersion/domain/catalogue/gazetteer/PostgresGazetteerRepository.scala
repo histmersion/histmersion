@@ -11,9 +11,11 @@ import kernel.boundary.db.NewtypeDb.given
 import kernel.boundary.db.TextArrayDb.given
 import kernel.boundary.db.UuidArrayDb.given
 import util.data.exchange.{Bundle, Carried}
+import util.database.{DatabaseProblem, Schema}
 import util.database.Sql.{rows, written}
 import util.database.stored.StoredCreator
 import util.identity.{Record, Reference}
+import util.nonempty.NonEmptyVector
 
 import com.augustnagro.magnum.{sql, DbCodec, Frag}
 import com.github.plokhotnyuk.jsoniter_scala.core.writeToString
@@ -106,10 +108,21 @@ final class PostgresGazetteerRepository(exchange: Option[Carried.Site] = None)
       .query[sourceRowTuple]
       .rows
       .map(_.map(sourceRowFromTuple))
-      .map(_.map { row =>
+      .flatMap { rows =>
+        val read = rows.map(row => Gazetteer.Kind.parse(Gazetteer.Kind.Wire.lifted(row.kind)).map(row -> _))
+        NonEmptyVector
+          .from(read.collect { case None => () })
+          .map(_ =>
+            NonEmptyVector.one(
+              DatabaseProblem.Unreadable(table = Schema.Table("gazetteer_sources"), column = Schema.Column("kind"))
+            )
+          )
+          .toLeft(read.flatten)
+      }
+      .map(_.map { (row, kind) =>
         GazetteerService.StoredSource(
           key = row.key,
-          kind = Gazetteer.Kind.parse(Gazetteer.Kind.Wire.lifted(row.kind)).getOrElse(Gazetteer.Kind.Lpf),
+          kind = kind,
           title = row.title,
           version = row.version,
           sha256 = row.sha256,
