@@ -70,6 +70,26 @@ final class StoredCreatorSuite extends FunSuite:
     )
     creators.foreach(creator => assertEquals(StoredCreator.read(StoredCreator.written(creator)), Some(creator)))
 
+  test("a creator naming any AI provider the plugin registry admits, gone or not, round-trips"):
+    val providers =
+      Vector(
+        Creator.Provider("1min"),
+        Creator.Provider("zq-gone"),
+        Creator.Provider("codex"),
+        Creator.Provider("old_style")
+      )
+    providers.foreach { provider =>
+      val creator = Creator.Automated(
+        plugin = Creator.Part.Unrecorded,
+        workflow = Creator.Part.Unrecorded,
+        agent = Creator.Part.Known(
+          Creator.Agent.Model(Creator.Definition("enricher"), provider, Creator.LanguageModel("m"))
+        ),
+        surface = Creator.Part.Known(Creator.Surface.Internal)
+      )
+      assertEquals(StoredCreator.read(StoredCreator.written(creator)), Some(creator), creator.toString)
+    }
+
   test("a written document names every field, an unrecorded part as null"):
     assertEquals(
       StoredCreator.written(Creator.Manual(Creator.Part.Known(Creator.Surface.Cli))),
