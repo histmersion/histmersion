@@ -51,6 +51,13 @@ abstract class ModelSettingsServiceContract extends FunSuite:
       assertEquals(allowancesOf(saved), configured.map(read => (Some(read), ModelSettings.Source.Config)))
     }
 
+  test("a saved chain naming a provider no plugin registers reads back exactly as written"):
+    withSettings { settings =>
+      val gone = written(Chain.Spec.chain(Chain.Spec("zq-gone:m > local:qwen2.5-coder:32b")))
+      assertEquals(written(settings.chainSet(AgentRole.Extractor, gone)), gone)
+      assertEquals(chainOf(written(settings.saved), AgentRole.Extractor), (Some(gone), ModelSettings.Source.Saved))
+    }
+
   test("a saved chain wins over config until it is reset; a second reset changes nothing"):
     withSettings { settings =>
       assertEquals(written(settings.chainSet(AgentRole.Extractor, haiku)), haiku)
