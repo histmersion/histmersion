@@ -29,7 +29,8 @@ final class SourcePlacesChecks(places: SourcePlacesService):
     else
       places.drift.flatMap(found =>
         if found.isEmpty then Right(Fixed.none)
-        else places.rebuild.map(rebuilt => Fixed(applied = Vector(SourcePlacesChecks.rebuiltLine(rebuilt)), Vector.empty))
+        else
+          places.rebuild.map(rebuilt => Fixed(applied = Vector(SourcePlacesChecks.rebuiltLine(rebuilt)), Vector.empty))
       )
 
 object SourcePlacesChecks:

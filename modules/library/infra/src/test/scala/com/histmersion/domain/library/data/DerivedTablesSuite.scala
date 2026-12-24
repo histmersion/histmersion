@@ -19,7 +19,7 @@ final class DerivedTablesSuite extends FunSuite:
 
   test("every table of a derived-only migration is a library cache rebuilt after a restore, its rows left out"):
     assert(derivedOnly.nonEmpty)
-    assertEquals(derivedOnly --cached(CacheSpec.Event.Restored), Set.empty[Schema.Table])
-    assertEquals(derivedOnly --LibraryProtocol.contribution.backup.rowsLeftOut.toSet, Set.empty[Schema.Table])
-    assertEquals(derivedOnly --LibraryProtocol.contribution.tables.map(_.name).toSet, Set.empty[Schema.Table])
+    assertEquals(derivedOnly -- cached(CacheSpec.Event.Restored), Set.empty[Schema.Table])
+    assertEquals(derivedOnly -- LibraryProtocol.contribution.backup.rowsLeftOut.toSet, Set.empty[Schema.Table])
+    assertEquals(derivedOnly -- LibraryProtocol.contribution.tables.map(_.name).toSet, Set.empty[Schema.Table])
     assert(LibraryProtocol.contribution.carried.flatMap(_.table).toSet.intersect(derivedOnly).isEmpty)
