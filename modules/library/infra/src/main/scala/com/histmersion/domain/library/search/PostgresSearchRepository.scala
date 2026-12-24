@@ -193,7 +193,24 @@ final class PostgresSearchRepository extends Search.Repository:
       .rows
       .map(_.map(tuple => AggregationRow.fromTuple(tuple).row))
 
+  def undated(unit: Histogram.Unit, filter: Filter, scope: Search.Scope)(using
+      ReadTx
+  ): Either[Problems, Histogram.Count] =
+    counted(unit, filter, scope).query[Histogram.Count].rows.map(_.headOption.getOrElse(Histogram.Count.of(0)))
+
 object PostgresSearchRepository:
+  def counted(unit: Histogram.Unit, filter: Filter, scope: Search.Scope): Frag = unit match
+    case Histogram.Unit.Findings =>
+      sql"""SELECT count(*)::int FROM findings f JOIN sources s ON s.citekey = f.citekey
+             WHERE ${where(filter.sourceOnly, scope)} AND ${findingWhere(filter, scope)} AND f.period IS NULL"""
+    case Histogram.Unit.Sources | Histogram.Unit.Starts =>
+      val gate = if filter.placeCriteria then sql" AND fp.matched > 0" else sql""
+      sql"""SELECT count(*)::int FROM sources s LEFT JOIN LATERAL (
+              SELECT count(*) AS matched, count(f.period) AS dated
+                FROM findings f
+               WHERE f.citekey = s.citekey AND ${findingWhere(filter, scope)}) fp ON true
+            WHERE ${where(filter.sourceOnly, scope)}$gate AND s.period IS NULL AND fp.dated = 0"""
+
   def grown(unit: Histogram.Unit, filter: Filter, scope: Search.Scope, places: Tree.Places): Frag = unit match
     case Histogram.Unit.Findings =>
       val placed = places match

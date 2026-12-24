@@ -34,6 +34,7 @@ object SearchService:
         scope: Search.Scope,
         places: Tree.Places
     ): Either[Problems, Vector[Tree.Row]]
+    def undated(unit: Histogram.Unit, filter: Filter, scope: Search.Scope): Either[Problems, Histogram.Count]
 
   private def histogrammed(
       asked: Histogram.Asked,
@@ -55,6 +56,7 @@ object SearchService:
         .map(refusal => NonEmptyVector.one(refusal))
       scope <- scoped(places, normal, Naming.ByName)
       found <- if asked.grouping.barred then read.spans(normal, scope) else Right(Vector.empty)
+      undated <- read.undated(asked.unit, normal.spanning(Filter.Bounds.open), scope)
       tree <-
         if asked.treeless then Right(Tree.empty)
         else
@@ -80,7 +82,8 @@ object SearchService:
       unit = asked.unit,
       grouping = asked.grouping,
       depth = shape.depth,
-      tree = tree
+      tree = tree,
+      undated = undated
     )
 
   private def gazetteered(
@@ -260,6 +263,8 @@ object SearchService:
               places: Tree.Places
           ): Either[Problems, Vector[Tree.Row]] =
             read(filter, scope).flatMap(chunked => transactor.read(repository.rows(unit, filter, chunked, places)))
+          def undated(unit: Histogram.Unit, filter: Filter, scope: Search.Scope): Either[Problems, Histogram.Count] =
+            read(filter, scope).flatMap(chunked => transactor.read(repository.undated(unit, filter, chunked)))
       )
 
   final class InMemory(state: SharedState[LibraryState], placed: SharedState[Vector[Search.Placed]], site: Site)
@@ -378,7 +383,33 @@ object SearchService:
               places: Tree.Places
           ): Either[Problems, Vector[Tree.Row]] =
             Right(treeRows(unit, filter, scope, places))
+          def undated(unit: Histogram.Unit, filter: Filter, scope: Search.Scope): Either[Problems, Histogram.Count] =
+            Right(undatedRows(unit, filter, scope))
       )
+
+    private def undatedRows(unit: Histogram.Unit, open: Filter, scope: Search.Scope): Histogram.Count =
+      val library = state.get()
+      val links = placed.get().map(link => link.finding.id -> link.places).toMap
+      val reach = scope.places.collect { case (word, Search.Reach.Within(_, ids)) => word -> ids.toSet }
+      val narrowed = open.sourceOnly
+      val sources = library.sources.values.toVector
+        .map(source => Search.Row(source, text(library, source, narrowed)))
+        .filter(row => selects(narrowed, scope, row, library, Vector.empty))
+        .map(_.source)
+      def matching(source: Source): Vector[Finding] =
+        library.findings
+          .filter(_.citekey == source.citekey)
+          .filter(finding =>
+            spotted(open, reach, Spot(finding = finding, source = source), links.getOrElse(finding.id, Vector.empty))
+          )
+      Histogram.Count.of(unit match
+        case Histogram.Unit.Findings =>
+          sources.map(source => matching(source).count(_.period.isEmpty)).sum
+        case Histogram.Unit.Sources | Histogram.Unit.Starts =>
+          sources.count { source =>
+            val matched = matching(source)
+            (!open.placeCriteria || matched.nonEmpty) && source.period.isEmpty && matched.forall(_.period.isEmpty)
+          })
 
     private def treeRows(
         unit: Histogram.Unit,

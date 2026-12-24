@@ -21,7 +21,8 @@ final case class Histogram(
     unit: Histogram.Unit,
     grouping: Histogram.Grouping,
     depth: Histogram.Depth,
-    tree: Tree
+    tree: Tree,
+    undated: Histogram.Count
 )
 
 object Histogram:
