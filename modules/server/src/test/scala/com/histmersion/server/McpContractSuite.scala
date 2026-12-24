@@ -532,5 +532,6 @@ object McpContractSuite:
     "histogram" -> "the inputs are the REST parameters",
     "search" -> "the inputs are the REST parameters",
     "geo_when" -> "the inputs are the REST parameters",
-    "neighbors" -> "master's description named two sections, Sources and Topics, its answer never had"
+    "neighbors" -> "master's description named two sections, Sources and Topics, its answer never had",
+    "patch_source" -> "a patch now clears the regions and the period with null, which master could not"
   )

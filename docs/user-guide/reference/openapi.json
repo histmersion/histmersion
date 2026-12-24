@@ -32074,6 +32074,16 @@
             },
             "description": ""
           },
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Invalid value for: query parameter limit"
+          },
           "default": {
             "content": {
               "application/json": {
