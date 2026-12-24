@@ -462,6 +462,47 @@ final class LibraryHandlersSuite extends FunSuite:
       Some(Outcome.Conflict)
     )
 
+  test("a patch's null clears the period and the regions; a period without null sets them"):
+    val blank = WireSource.Patch(
+      metadata = None,
+      summary = None,
+      body = None,
+      notes = None,
+      topics = None,
+      regions = None,
+      period = None,
+      tags = None,
+      findings = None,
+      edges = None,
+      ifUpdatedAt = None,
+      createdBy = None,
+      via = None
+    )
+    val library = handlers(writers)
+    def patched(edit: WireSource.Patch) =
+      library.answer(
+        LibraryOperations.PatchSource,
+        (WireCitekey("zqalpha1990_tell"), edit, WireSource.Strict(literal = false)),
+        Principal.Local
+      )
+    val dated = patched(
+      blank
+        .modify(_.period)
+        .setTo(Some(Some(WireSource.Patch.Span(start = WireYear(-1450L), end = WireYear(-1200L)))))
+        .modify(_.regions)
+        .setTo(Some(Some(Vector(WireSource.Region("Zqland")))))
+    )
+    assertEquals(
+      dated.map(found => (found.source.periodStart, found.source.periodEnd)),
+      Right((Some(WireYear(-1450L)), Some(WireYear(-1200L))))
+    )
+    assertEquals(dated.map(_.source.regions), Right(Vector(WireSource.Region("Zqland"))))
+    val kept = patched(blank)
+    assertEquals(kept.map(_.source.periodStart), Right(Some(WireYear(-1450L))))
+    val cleared = patched(blank.modify(_.period).setTo(Some(None)).modify(_.regions).setTo(Some(None)))
+    assertEquals(cleared.map(found => (found.source.periodStart, found.source.periodEnd)), Right((None, None)))
+    assertEquals(cleared.map(_.source.regions), Right(Vector.empty))
+
   test("a patch's null clears a field that may be absent; on a required field it is refused"):
     def patched(edit: WireSource.Patch.Metadata) =
       handlers(writers).answer(

@@ -28,6 +28,19 @@ class WritesSuite extends FunSuite:
     assert(unknown.failed.toOption.exists(_.getMessage.contains("nope")))
     assert(patch("""{"findings":{"add":[{"claim":"found","nope":1}]}}""").left.exists(_.contains("nope")))
 
+  test("period and regions: null clears, absence keeps"):
+    assertEquals(
+      patch("""{"period":null,"regions":null}""").map(found => (found.period, found.regions)),
+      Right((Some(None), Some(None)))
+    )
+    assertEquals(patch("""{}""").map(found => (found.period, found.regions)), Right((None, None)))
+    assertEquals(
+      patch("""{"period":{"start":-1450,"end":-1200},"regions":["Zqland"]}""").map(found =>
+        (found.period, found.regions)
+      ),
+      Right((Some(Some(Patch.Span(Year(-1450), Year(-1200)))), Some(Some(Vector(Source.Region("Zqland"))))))
+    )
+
   test("metadata: null is not absent"):
     assertEquals(patch("""{"metadata":{"year":null}}""").map(_.metadata.flatMap(_.year)), Right(Some(None)))
     assertEquals(patch("""{"metadata":{}}""").map(_.metadata.flatMap(_.year)), Right(None))

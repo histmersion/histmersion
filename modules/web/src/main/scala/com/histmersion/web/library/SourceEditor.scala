@@ -40,10 +40,8 @@ final class SourceEditor(
   private val invalid: Var[Set[SourceEditor.Field]] = Var(Set.empty)
   private val saving: Var[SourceEditor.Saving] = Var(SourceEditor.Saving.Ready)
   private val complete: Signal[Boolean] = from.signal
-    .combineWith(to.signal, baseline.signal)
-    .map((first, last, original) =>
-      (first.isDefined == last.isDefined) && (first.isDefined || original.periodStart.isEmpty)
-    )
+    .combineWith(to.signal)
+    .map((first, last) => first.isDefined == last.isDefined)
 
   def element: HtmlElement = form(
     Classes.of(Class.LibraryEditor),
@@ -69,7 +67,7 @@ final class SourceEditor(
     field(SourceEditor.Field.To, to),
     p(
       Classes.of(Class.Status, Class.StatusFailed),
-      child.text <-- complete.map(ready => if ready then "" else "Keep both period endpoints or enter a start and end.")
+      child.text <-- complete.map(ready => if ready then "" else "Enter a start and an end, or clear both.")
     ),
     label(
       "Summary",
@@ -108,7 +106,7 @@ final class SourceEditor(
     ),
     onSubmit.preventDefault --> (_ =>
       if invalid.now().isEmpty && (from.now().isDefined == to.now().isDefined) &&
-        (from.now().isDefined || baseline.now().periodStart.isEmpty) && saving.now() == SourceEditor.Saving.Ready
+        saving.now() == SourceEditor.Saving.Ready
       then
         request.run(
           (
@@ -131,8 +129,8 @@ final class SourceEditor(
               body = None,
               notes = notes.now(),
               topics = Some(topics.now()),
-              regions = Some(regions.now()),
-              period = from.now().zip(to.now()).map((start, end) => Source.Patch.Span(start = start, end = end)),
+              regions = Some(Some(regions.now())),
+              period = Some(from.now().zip(to.now()).map((start, end) => Source.Patch.Span(start = start, end = end))),
               tags = Some(Source.Patch.Tags(add = None, remove = None, replace = Some(tags.now()))),
               findings = None,
               edges = None,

@@ -109,7 +109,7 @@ final class FormatControllers(sources: SourceService, articles: Articles, parser
           notes = notes.filter(_.applied.nonEmpty).map(fixed => Source.Notes.lift.carried(fixed.text)),
           topics = None,
           regions = None,
-          period = None,
+          period = Patch.Edit.Kept,
           tags = None,
           findings = None,
           edges = None,
