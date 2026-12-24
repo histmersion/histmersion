@@ -250,6 +250,7 @@ import domain.catalogue.places.{
   PlacesHandlers
 }
 import domain.catalogue.places.refinement.Service
+import domain.kernel.contribution.Contribution
 import domain.kernel.creator.Creator
 import domain.kernel.database.{ReadTx, Transactor}
 import domain.kernel.entity.{Id, IdSource}
@@ -485,7 +486,7 @@ import util.jobs.stored.JobTable
 import util.log.{LogControllers, LogHandlers}
 import util.nonempty.NonEmptyVector
 import util.ocr.ConverterSupervisor
-import util.plugins.{FetchChain, PluginsControllers, PluginSet, PluginsHandlers, ProviderCalled}
+import util.plugins.{FetchChain, KnownContributions, PluginsControllers, PluginSet, PluginsHandlers, ProviderCalled}
 import util.plugins.guard.{Guarded, HostDownload, PluginLog}
 import util.runtime.Response as StreamResponse
 import util.runtime.{Graph, Hot, Live, Plan, Scope, Serial}
@@ -1009,6 +1010,8 @@ final class Composition(
       BasemapOperations.requirements ++
       LogOperations.requirements
   )
+  lazy val contributions: Contribution.Directory = contribution =>
+    KnownContributions.directory(plugins.current, KnownContributions.firstParty).standing(contribution)
   lazy val pluginsControllers: PluginsControllers = PluginsControllers(plugins, answers)
   lazy val pluginsHandlers: PluginsHandlers = PluginsHandlers(pluginsControllers, authorizer)
   lazy val settingsService: SettingsService = SettingsService(settings, reloading, restarter)
@@ -1963,7 +1966,8 @@ final class Composition(
     acquisitionGeneration,
     candidateLimits,
     AcquisitionFacts(sources, worklist, attempts),
-    OpenWorkControllers(openWork, decisionModes)
+    OpenWorkControllers(openWork, decisionModes),
+    contributions
   )
   lazy val acquisitionHandlers: AcquisitionHandlers = AcquisitionHandlers(acquisitionControllers, authorizer)
   lazy val rechecking: Rechecking = Rechecking(
