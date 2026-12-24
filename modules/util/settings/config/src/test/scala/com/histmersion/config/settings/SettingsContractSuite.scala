@@ -135,6 +135,11 @@ final class SettingsContractSuite extends FunSuite:
 
   private val changedDefaults: Map[String, String] = Map("histmersion.ui.map-tiles.undated-kept-zoom" -> "7")
 
+  private val flagsNotCredentials: Map[String, String] = Map(
+    "histmersion.agents.providers.claude-code.use-api-key" -> "false",
+    "histmersion.agents.providers.codex.use-api-key" -> "false"
+  )
+
   private val environment: Map[String, String] = Map(
     "histmersion.media.covers.size" -> "HISTMERSION_MEDIA_OPEN_LIBRARY_SIZE",
     "histmersion.media.covers.thumb-size" -> "HISTMERSION_MEDIA_OPEN_LIBRARY_THUMB_SIZE",
@@ -179,11 +184,14 @@ final class SettingsContractSuite extends FunSuite:
         doc = field.getString("doc"),
         default = changedDefaults
           .get(field.getString("key"))
-          .orElse(optional(field, "default"))
-          .filterNot(_ => withoutDefault.contains(field.getString("key"))),
+          .orElse(flagsNotCredentials.get(field.getString("key")))
+          .orElse(optional(field, "default").filterNot(_ => withoutDefault.contains(field.getString("key")))),
         variable = environment.get(field.getString("key")).orElse(optional(field, "envVar")),
         restart = optional(field, "restart"),
-        credential = Option.unless(field.getIsNull("credential"))(field.getString("credential.rule"))
+        credential =
+          Option.unless(field.getIsNull("credential") || flagsNotCredentials.contains(field.getString("key")))(
+            field.getString("credential.rule")
+          )
       )
     }
 
@@ -328,4 +336,16 @@ final class SettingsContractSuite extends FunSuite:
       Setting.Key("histmersion.runtimes").under(Setting.Key("histmersion.runtime")),
       Setting.Placement.Outside
     )
-    assertEquals(Catalogue.credential(Setting.Key("histmersion.plugins.x.token")), Some(Setting.Credential.Reference))
+    assertEquals(
+      Catalogue.credential(Setting.Key("histmersion.plugins.x.token"), Setting.Kind.Text),
+      Some(Setting.Credential.Reference)
+    )
+
+  test("a switch whose name ends like a secret is a flag anyone may write, its default shown"):
+    flagsNotCredentials.foreach { (key, default) =>
+      val setting = bundled.settings.find(setting => text(setting.key) == key).getOrElse(fail(key))
+      assertEquals(
+        (setting.kind, setting.credential, setting.default.map(text)),
+        (Setting.Kind.Flag, None, Some(default))
+      )
+    }

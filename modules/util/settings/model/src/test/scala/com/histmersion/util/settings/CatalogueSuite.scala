@@ -10,6 +10,18 @@ final class CatalogueSuite extends FunSuite:
       Some((Setting.Kind.Any, Setting.Section("plugins"), Some(Setting.Credential.Reference), Setting.Change.Rebuilt))
     )
 
+  test("a secret's name makes a credential only of a setting that holds text"):
+    val named = Setting.Key("histmersion.agents.providers.codex.use-api-key")
+    assertEquals(Catalogue.credential(named, Setting.Kind.Flag), None)
+    assertEquals(Catalogue.credential(named, Setting.Kind.Number), None)
+    assertEquals(Catalogue.credential(named, Setting.Kind.Items), None)
+    assertEquals(Catalogue.credential(named, Setting.Kind.Text), Some(Setting.Credential.FromEnvironment))
+    assertEquals(
+      Catalogue.credential(Setting.Key("histmersion.plugins.demo.token"), Setting.Kind.Any),
+      Some(Setting.Credential.Reference)
+    )
+    assertEquals(Catalogue.credential(Setting.Key("histmersion.ui.title"), Setting.Kind.Text), None)
+
   test("a plugin's enabled switch is a flag"):
     assertEquals(
       Catalogue.opened(Setting.Key("histmersion.plugins.demo.enabled")).map(_.kind),

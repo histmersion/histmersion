@@ -23,22 +23,23 @@ object Catalogue:
   def opened(key: Setting.Key): Option[Setting] =
     openBlocks
       .find(block => key != block && key.under(block) == Setting.Placement.Inside)
-      .map(_ =>
+      .map { _ =>
+        val kind =
+          if key.leaf == Setting.Key("enabled") && key
+              .under(Setting.Key("histmersion.plugins")) == Setting.Placement.Inside
+          then Setting.Kind.Flag
+          else Setting.Kind.Any
         Setting(
           key = key,
           section = key.section,
-          kind =
-            if key.leaf == Setting.Key("enabled") && key
-                .under(Setting.Key("histmersion.plugins")) == Setting.Placement.Inside
-            then Setting.Kind.Flag
-            else Setting.Kind.Any,
+          kind = kind,
           doc = None,
           default = None,
           variable = None,
           change = change(key),
-          credential = credential(key)
+          credential = credential(key, kind)
         )
-      )
+      }
 
   final case class Section(id: Setting.Section, doc: Option[Setting.Doc], settings: Vector[Setting]) derives CanEqual
 
@@ -47,14 +48,18 @@ object Catalogue:
       case Some(reason) => Setting.Change.SetOnce(reason)
       case None         => Setting.Change.Rebuilt
 
-  def credential(key: Setting.Key): Option[Setting.Credential] =
+  def credential(key: Setting.Key, kind: Setting.Kind): Option[Setting.Credential] =
     val leaf = key.leaf
-    val secret = secretLeaves.contains(leaf) ||
-      secretEndings.exists(ending => leaf.endsWith(ending) == Setting.Placement.Inside)
+    val secret = holdsText(kind) && (secretLeaves.contains(leaf) ||
+      secretEndings.exists(ending => leaf.endsWith(ending) == Setting.Placement.Inside))
     Option.when(secret)(
       if key.under(Setting.Key("histmersion.plugins")) == Setting.Placement.Inside then Setting.Credential.Reference
       else Setting.Credential.FromEnvironment
     )
+
+  private def holdsText(kind: Setting.Kind): Boolean = kind match
+    case Setting.Kind.Text | Setting.Kind.Any                         => true
+    case Setting.Kind.Number | Setting.Kind.Flag | Setting.Kind.Items => false
 
   private def secretLeaves: Set[Setting.Key] = Set(
     Setting.Key("api-key"),
