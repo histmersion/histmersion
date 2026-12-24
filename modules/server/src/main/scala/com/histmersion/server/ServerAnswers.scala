@@ -84,6 +84,7 @@ import util.database.{DatabaseProblem, Replacement, Statement}
 import util.identity.Origin
 import util.jobs.{Job, JobsAnswers, MergeApplyRuns}
 import util.log.{LogAnswers, LogProblem}
+import util.plugins.PluginSet
 import util.plugins.guard.PluginCall
 import util.runtime.Graph
 import util.runtime.Request
@@ -546,6 +547,20 @@ final class ServerAnswers extends Answers:
         WireProblem.Group("agent"),
         WireProblem.Case("Unrouted"),
         WireProblem.Text("the agent endpoint is /mcp/agent or /mcp/agent/<agent>")
+      )
+    case PluginSet.Problem.UnclaimedSettings(plugin) =>
+      ServerAnswers.entry(
+        WireProblem.Group("plugin"),
+        WireProblem.Case("UnclaimedSettings"),
+        ServerAnswers.text(
+          s"settings for `${plugin.plain}`, a plugin that is not installed: ignored; remove or rename the block"
+        )
+      )
+    case PluginSet.Problem.NotInstalled(plugin) =>
+      ServerAnswers.entry(
+        WireProblem.Group("plugin"),
+        WireProblem.Case("NotInstalled"),
+        ServerAnswers.text(s"`${plugin.plain}` is not installed")
       )
     case _ =>
       ServerAnswers.entry(

@@ -73,6 +73,7 @@ object PluginSet:
 
   trait Configuration:
     def order: Either[Problems, Vector[Plugin.Info.Id]]
+    def configured: Vector[Plugin.Info.Id]
     def block(plugin: Plugin.Info, loader: ClassLoader): Either[Problems, Block]
     def grants(plugin: Plugin.Info, loader: ClassLoader): Either[Problems, Grants]
 
@@ -89,6 +90,7 @@ object PluginSet:
     case Misnamed(plugin: Plugin.Info.Id)
     case Reserved(plugin: Plugin.Info.Id)
     case NotInstalled(plugin: Plugin.Info.Id)
+    case UnclaimedSettings(plugin: Plugin.Info.Id)
     case UnknownSetting(plugin: Plugin.Info.Id, key: Settings.Key)
     case Unreadable(plugin: Plugin.Info.Id, key: Settings.Key)
     case NoReference(plugin: Plugin.Info.Id, key: Settings.Key)
@@ -103,3 +105,4 @@ object PluginSet:
       case UnreadableDefaults(_) | UnreadableGrants(_)                                   => Outcome.Fault
       case NotInstalled(_) | UnknownSetting(_, _) | Unreadable(_, _) | NoReference(_, _) => Outcome.Usage
       case Unset(_, _, _) | NoVault(_, _, _) | UnreadableOrder                           => Outcome.Usage
+      case UnclaimedSettings(_)                                                          => Outcome.Usage

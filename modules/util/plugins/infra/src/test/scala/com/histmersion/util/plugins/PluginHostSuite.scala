@@ -95,6 +95,27 @@ final class PluginHostSuite extends FunSuite:
     assertEquals(second.collections, Vector.empty)
     assertEquals(second.status(vaultPlugin), Some(PluginSet.Status.Disabled))
 
+  test("a settings block naming no discovered plugin is one note, and the discovered plugins register as before"):
+    val (guarded, plugins) = host(ProviderCalled.Journal.none)
+    val formerIndex = Plugin.Info.Id("oa-index")
+    val set = plugins.generation(
+      guarded.discover(getClass.getClassLoader),
+      ProbeConfiguration(
+        Vector.empty,
+        Map(vaultPlugin -> ProbeConfiguration.Written.on(), formerIndex -> ProbeConfiguration.Written.off)
+      ),
+      PluginSet.empty,
+      PluginSet.Rebuild.Everything
+    )
+    assertEquals(
+      set.notes.collect { case note: PluginSet.Problem.UnclaimedSettings => note },
+      Vector(
+        PluginSet.Problem.UnclaimedSettings(formerIndex)
+      )
+    )
+    assertEquals(set.status(vaultPlugin), Some(PluginSet.Status.Registered))
+    assertEquals(set.status(formerIndex), None)
+
   test("discovery finds every provider and reports the one that cannot load"):
     val (guarded, _) = host(ProviderCalled.Journal.none)
     val discovered = guarded.discover(getClass.getClassLoader)
