@@ -8,6 +8,9 @@ from urllib.parse import unquote, urlsplit
 
 import markdown
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import numbering
+
 
 class Links(HTMLParser):
     def __init__(self, source):
@@ -129,6 +132,11 @@ def main():
     parser = argparse.ArgumentParser(description="Build the docs strictly and check rendered links, images and llms.txt")
     parser.parse_args()
     root = Path(__file__).resolve().parents[2]
+    clashes = numbering.check_records(root)
+    for clash in clashes:
+        print(clash, file=sys.stderr)
+    if clashes:
+        return 1
     built = subprocess.run(
         [sys.executable, "-m", "zensical", "build", "--strict", "--clean", "-f", "docs/mkdocs.yml"],
         cwd=root,
