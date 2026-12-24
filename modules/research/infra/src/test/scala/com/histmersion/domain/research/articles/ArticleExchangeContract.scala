@@ -152,3 +152,17 @@ abstract class ArticleExchangeContract extends FunSuite:
       )
       assertEquals(after, accepted(lib.snapshot))
     }
+
+  test("a bundle's record of an alias a rename made on import gives the alias its time, idempotently"):
+    exchanges { (lib, home) =>
+      written(lib)
+      imported(home, imports(accepted(lib.snapshot)))
+      val renamed = walls.modify(_.slug).setTo(Slug("ramparts")).modify(_.updated).setTo(time(5L))
+      val _ = accepted(home.imported(ArticleExchange.Import.Stored(renamed, Some(walls.updated)), creator))
+      val recorded = ArticleExchange.Alias(walls.slug, walls.uid, time(7L))
+      val _ = accepted(home.imported(ArticleExchange.Import.Aliased(recorded), creator))
+      val once = accepted(home.snapshot)
+      assertEquals(once.aliases.find(_.alias == walls.slug), Some(recorded))
+      val _ = accepted(home.imported(ArticleExchange.Import.Aliased(recorded), creator))
+      assertEquals(accepted(home.snapshot), once)
+    }

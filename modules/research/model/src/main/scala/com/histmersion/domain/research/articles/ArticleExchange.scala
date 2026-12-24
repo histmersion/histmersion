@@ -215,6 +215,8 @@ object ArticleExchange:
                 .modify(_.aliasTimes)
                 .using(_.updated(alias.alias, alias.createdAt))
             )
+          else if !kept.articles.contains(alias.alias) && kept.aliases.get(alias.alias).contains(article.slug) then
+            state.set(kept.modify(_.aliasTimes).using(_.updated(alias.alias, alias.createdAt)))
           Right(())
     }
 
