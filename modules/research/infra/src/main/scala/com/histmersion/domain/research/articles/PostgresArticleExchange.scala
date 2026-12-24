@@ -124,7 +124,8 @@ final class PostgresArticleExchange extends ArticleExchange.Repository:
         val _ = sql"""INSERT INTO article_aliases (alias, slug, created_at)
                       SELECT ${alias.alias}, slug, ${alias.createdAt} FROM articles WHERE uid = ${alias.articleUid}
                         AND slug <> ${alias.alias} AND NOT EXISTS (SELECT 1 FROM articles WHERE slug = ${alias.alias})
-                      ON CONFLICT (alias) DO NOTHING""".update.written
+                      ON CONFLICT (alias) DO UPDATE SET created_at = EXCLUDED.created_at
+                        WHERE article_aliases.slug = EXCLUDED.slug""".update.written
         Right(())
     }
 
