@@ -4,11 +4,12 @@ package web.shell
 import api.kernel.operation.Permission
 import api.kernel.problem.Error
 import api.kernel.style.Class
+import api.settings.{Field, Page as SettingsPage, SettingsOperations}
 import api.settings.instance.{Health, Info, InstanceOperations, Session, UiConfig}
 import kernel.boundary.dom.DomValue
 import web.activity.Activity
 import web.activity.Activity.Tab as ActivityTab
-import web.explore.{Explore, ExplorePage}
+import web.explore.{Delay, Explore, ExplorePage, SearchDraft}
 import web.graph.GraphPanel
 import web.items.ItemPage
 import web.kernel.entitlement.{Allowed, Entitlements}
@@ -85,6 +86,8 @@ final class Shell(
 
   private val opened: Signal[Shell.Gate] = sessionSeen.signal.map(Shell.gate).distinct
 
+  private val theme: Var[Theme] = Var(Theme.System)
+
   private val exploreVisited: Var[Boolean] = Var(false)
 
   private val exploreShown: Signal[Boolean] =
@@ -96,6 +99,7 @@ final class Shell(
       Classes.bound(width.map(_.classes)),
       windowEvents(_.onResize) --> (_ => screen.set(PageWidth.Screen.measured())),
       session.state --> sessionSeen.writer,
+      theme.signal --> Theme.shown,
       updated,
       unreachable,
       bar,
@@ -170,9 +174,69 @@ final class Shell(
             WindowKey.About.title,
             onClick --> (_ => desk.open(WindowKey.About))
           )
-        ),
+        )
+      ),
+      child <-- config.state.map(Explore.ready).distinct.map(_.fold(emptyNode)(search)),
+      div(
+        Classes.of(Class.TopStatus),
+        child <-- entitlements.map(_.allowed[Permission.SettingsRead]).distinctBy(_.isDefined).map {
+          case Some(reading) => themed(using reading)
+          case None          => emptyNode
+        },
+        child <-- config.state.map(_.shown.flatMap(Shell.help)).distinct.map(_.fold(emptyNode)(helpLink)),
         span(child.text <-- version.state.map(Shell.versionLine), Classes.bound(version.state.map(Shell.statusClasses)))
       )
+    )
+
+  private def search(settings: UiConfig): HtmlElement =
+    val draft = SearchDraft(
+      hash.current.map(_.filter).distinct,
+      change => hash.update(_.filtered(change)),
+      Delay.configured(settings.debounce.searchMs)
+    )
+    TopSearch(draft, router.current, router.go).element
+
+  private def helpLink(address: String): HtmlElement =
+    a(
+      Classes.of(Class.Btn, Class.HelpLink),
+      href := address,
+      target := "_blank",
+      rel := "noopener",
+      "Help"
+    )
+
+  private def themed(using Allowed[Permission.SettingsRead]): HtmlElement =
+    val read = Request.of(SettingsOperations, SettingsOperations.Read, transport)
+    span(
+      Classes.of(Class.BtnGroup),
+      read.state --> {
+        case Loaded.Ready(page) => theme.set(Theme.chosen(page))
+        case Loaded.Idle | Loaded.Loading(_) | Loaded.Failed(_) | Loaded.Garbled | Loaded.Unreachable(_) => ()
+      },
+      child <-- entitlements.map(_.allowed[Permission.SettingsWrite]).distinctBy(_.isDefined).map {
+        case Some(writing) => themeButton(read)(using writing)
+        case None          => emptyNode
+      },
+      onMountCallback(_ => read.run(Some(Theme.key)))
+    )
+
+  private def themeButton(read: Request[Option[Field.Key], SettingsPage])(using
+      Allowed[Permission.SettingsWrite]
+  ): HtmlElement =
+    val save = Request.of(SettingsOperations, SettingsOperations.Save, transport)
+    button(
+      typ := "button",
+      Classes.of(Class.Btn, Class.BtnIcon, Class.ThemeBtn),
+      aria.label <-- theme.signal.map(_.tooltip),
+      title <-- theme.signal.map(_.tooltip),
+      child.text <-- theme.signal.map(_.mark),
+      onClick --> { _ =>
+        val chosen = theme.now().next
+        theme.set(chosen)
+        save.run(Theme.write(chosen))
+      },
+      save.state.changes.collect { case Loaded.Failed(_) | Loaded.Garbled | Loaded.Unreachable(_) => () } -->
+        (_ => read.run(Some(Theme.key)))
     )
 
   private def tabButton(tab: Route.Tab): HtmlElement =
@@ -325,6 +389,8 @@ object Shell:
     case Loaded.Unreachable(_) | Loaded.Garbled | Loaded.Failed(_) => Seq(Class.Status, Class.StatusFailed)
 
   def problem(error: Error): String = written(error.problems.head.text)
+
+  def help(settings: UiConfig): Option[String] = Option(written(settings.docsUrl).trim).filter(_.nonEmpty)
 
   def refused: HtmlElement =
     p(Classes.of(Class.Status, Class.StatusFailed), "Reading the server's state is not permitted.")

@@ -363,6 +363,64 @@ body {
   font-weight: 600;
 }
 
+.top-search {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 520px;
+}
+
+.top-search-field {
+  width: 100%;
+  padding-right: 28px;
+}
+
+.top-search-key {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  translate: 0 -50%;
+  padding: 0 5px;
+  line-height: 18px;
+  font-size: var(--fs-xs);
+  color: var(--ink-muted);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  pointer-events: none;
+}
+
+.top-search-field:focus ~ .top-search-key,
+.top-search-field:not(:placeholder-shown) ~ .top-search-key {
+  display: none;
+}
+
+.top-status {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--gap-group);
+  margin-left: auto;
+}
+
+.theme-btn {
+  text-align: center;
+}
+
+.help-link {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .shell-nav {
   display: flex;
   flex-direction: column;
@@ -1957,7 +2015,10 @@ a.chip:hover {
 }
 
 .is-phone .shell-brand,
-.is-phone .shell-bar .status {
+.is-phone .shell-bar .status,
+.is-phone .help-link,
+.is-phone .theme-btn,
+.is-narrow .top-search {
   display: none;
 }
 

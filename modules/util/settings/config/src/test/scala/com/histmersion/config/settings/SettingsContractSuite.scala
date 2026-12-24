@@ -37,6 +37,7 @@ final class SettingsContractSuite extends FunSuite:
     "histmersion.ui.place-search-letters",
     "histmersion.ui.doi-resolver",
     "histmersion.ui.page-width",
+    "histmersion.ui.theme",
     "histmersion.media.max-redirects",
     "histmersion.media.thumbnail-timeout-seconds",
     "histmersion.media.image.input-bytes",
