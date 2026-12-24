@@ -17,10 +17,10 @@ import io.github.iltotore.iron.constraint.any.Pure
 import scala.caps.SharedCapability
 import scala.util.Try
 
-final class JobsControllers(jobs: JobService, kinds: Job.Kinds[?]^) extends SharedCapability:
+final class JobsControllers(jobs: JobService, kinds: Job.Kinds[?]^, limits: Job.Limits) extends SharedCapability:
   def page(asked: JobPage.Asked)(using granted: Granted.InstanceRead): Either[Problems, JobPage] =
     val _ = granted
-    JobsControllers.query(asked).flatMap(jobs.page).map(JobsControllers.page)
+    JobsControllers.query(asked, limits).flatMap(jobs.page).map(JobsControllers.page)
 
   def show(id: JobInfo.Id): Either[Problems, JobInfo] =
     jobs.findWritten(Job.Written.lifted(id.shown)).flatMap(JobsControllers.checked).map(JobsControllers.info)
@@ -36,7 +36,7 @@ final class JobsControllers(jobs: JobService, kinds: Job.Kinds[?]^) extends Shar
       .map(JobsControllers.info)
 
 object JobsControllers:
-  def query(asked: JobPage.Asked): Either[Problems, Job.Query] =
+  def query(asked: JobPage.Asked, limits: Job.Limits): Either[Problems, Job.Query] =
     for
       stage <- asked.status
         .flatMap(wire => Job.StatusText.lift.carried(wire).present)
@@ -51,7 +51,7 @@ object JobsControllers:
     yield Job.Query(
       kind = asked.kind.map(wire => Job.Kind.lift.carried(wire)),
       stage = stage,
-      limit = Job.Limit.clamped(asked.limit.map(wire => Job.Limit.lift.carried(wire))),
+      limit = limits.clamped(asked.limit.map(wire => Job.Limit.lift.carried(wire))),
       before = before
     )
 

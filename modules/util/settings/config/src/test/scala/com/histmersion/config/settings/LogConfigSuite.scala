@@ -1,7 +1,7 @@
 package com.histmersion
 package config.settings
 
-import util.log.{Recording, Retention}
+import util.log.{Query, Recording, Retention}
 import util.log.LogService.Event
 import util.storage.Root
 
@@ -20,6 +20,20 @@ final class LogConfigSuite extends FunSuite:
       .map(_.toString)
       .flatMap(layers => LogConfig.settings(layers.resolved).left.map(_.toString))
       .map(_.recording(Root("/data/logs/structured")))
+
+  test("the log list's page sizes come from configuration, and the environment overrides them"):
+    def limits(environment: Map[String, String]): Either[String, Query.Limits] =
+      Layers
+        .of(bundled, Layers.UserFile.none, environment)
+        .left
+        .map(_.toString)
+        .flatMap(layers => LogConfig.settings(layers.resolved).left.map(_.toString))
+        .map(_.limits)
+    assertEquals(limits(Map.empty), Right(Query.Limits(standard = Query.Limit(100), most = Query.Limit(1000))))
+    assertEquals(
+      limits(Map("HISTMERSION_LOG_LIST_LIMIT" -> "20", "HISTMERSION_LOG_MAX_LIST_LIMIT" -> "40")),
+      Right(Query.Limits(standard = Query.Limit(20), most = Query.Limit(40)))
+    )
 
   test("the bundled log keeps master's retention and writer settings; no dir means the data dir's"):
     val recording = read(Map.empty)

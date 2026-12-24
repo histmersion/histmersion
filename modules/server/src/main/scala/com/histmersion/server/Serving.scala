@@ -280,7 +280,7 @@ import util.identity.{
   PostgresRecordRepository,
   RecordService
 }
-import util.jobs.{JobService, PostgresJobRepository, RunJobs}
+import util.jobs.{Job, JobService, PostgresJobRepository, RunJobs}
 import util.log.{JournalFiles, LogInbox, LogService, LogWriter, PostgresLogRepository, Trace, TracedTransactor, Tracing}
 import util.nonempty.NonEmptyVector
 import util.ocr.ConverterSupervisor
@@ -734,6 +734,14 @@ object Serving:
         .from(layers.resolved.getValue("histmersion.limits.max-page"))
         .left
         .map(_.toString)
+      jobPage <- ConfigReader[Job.Limit]
+        .from(layers.resolved.getValue("histmersion.limits.job-list"))
+        .left
+        .map(_.toString)
+      jobMost <- ConfigReader[Job.Limit]
+        .from(layers.resolved.getValue("histmersion.limits.max-page"))
+        .left
+        .map(_.toString)
       dataRoot <- ConfigReader[Root].from(layers.resolved.getValue("histmersion.init.data-dir")).left.map(_.toString)
       restartCode <- ConfigReader[ServerExit.Code]
         .from(layers.resolved.getValue("histmersion.server.restart-exit-code"))
@@ -850,7 +858,7 @@ object Serving:
         val logWriter = LogWriter(inbox, logService, journal, recording, clock)
         val tracing = Tracing(logIds)
         val transactor = TracedTransactor(opened.transactor, tracing)
-        val log = ServerLog(logService, logWriter, inbox, tracing, recording, clock)
+        val log = ServerLog(logService, logWriter, inbox, tracing, recording, clock, logConf.limits)
         def sourcesOf(origin: Id[Origin], articles: ArticleService): SourceService = SourceService(
           transactor = transactor,
           repository = PostgresSourceRepository(
@@ -1794,6 +1802,7 @@ object Serving:
                                 maxPage = maxPage
                               ),
                               listLimit = listLimit,
+                              jobLimits = Job.Limits(standard = jobPage, most = jobMost),
                               placeScope = PlaceScopeService(opened.transactor, PostgresPlaceScopeRepository()),
                               mediaImportTargets = ImportCatalogue(
                                 opened.transactor,

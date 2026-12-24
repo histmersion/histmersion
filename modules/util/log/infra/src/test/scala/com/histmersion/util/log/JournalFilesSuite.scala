@@ -37,11 +37,11 @@ final class JournalFilesSuite extends FunSuite:
       files.list(Key.Root).map(_.map(_.name)),
       Right(Vector(Key("events-2026-11-19.jsonl"), Key("events-2026-11-20.jsonl"), Key("problems-2026-11-20.jsonl")))
     )
-    val page = journal.page(everything(Query.Limit.clamped(Some(Query.Limit(2))), Query.Store.File))
+    val page = journal.page(everything(Query.Limit(2), Query.Store.File))
     assertEquals(page.map(_.events.map(_.id).toSet), Right(Set(second.id, third.id)))
     assertEquals(page.map(_.origin), Right(Page.Origin.File))
     assertEquals(page.map(_.next.isDefined), Right(true))
-    val all = journal.page(everything(Query.Limit.most, Query.Store.File))
+    val all = journal.page(everything(Query.Limit(1000), Query.Store.File))
     assertEquals(all.map(_.events.last), Right(first))
 
   test("the first event naming a subject is found in the oldest day that holds one"):
@@ -105,4 +105,4 @@ final class JournalFilesSuite extends FunSuite:
       files.append(Key("events-2026-11-20.jsonl"), Content.utf8("{\"id\":\"torn")),
       Right(())
     )
-    assertEquals(journal.page(everything(Query.Limit.most, Query.Store.File)).map(_.events), Right(Vector(event)))
+    assertEquals(journal.page(everything(Query.Limit(1000), Query.Store.File)).map(_.events), Right(Vector(event)))

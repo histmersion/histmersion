@@ -106,13 +106,12 @@ object Query:
           )
         case _ => None
 
+  final case class Limits(standard: Limit, most: Limit) derives CanEqual:
+    def clamped(asked: Option[Limit]): Limit = Limit.between(asked = asked.getOrElse(standard), most = most)
+
   type Limit = Limit.T
   object Limit extends Newtype[Int, Pure]:
-    private def standard: Int = 100
-    private def largest: Int = 1000
-
-    def clamped(asked: Option[Limit]): Limit = carry(asked.fold(standard)(unwrap).max(1).min(largest))
-    def most: Limit = carry(largest)
+    private[log] def between(asked: Limit, most: Limit): Limit = carry(unwrap(asked).max(1).min(unwrap(most).max(1)))
     def one: Limit = carry(1)
     private[log] def of(rows: Int): Limit = carry(rows)
     private[log] def rowsOf(limit: Limit): Int = unwrap(limit)

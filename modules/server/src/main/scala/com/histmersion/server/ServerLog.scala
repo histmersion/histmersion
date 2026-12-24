@@ -6,7 +6,7 @@ import domain.kernel.problem.Problem
 import kernel.Newtype
 import kernel.boundary.text.Show.shown
 import operations.registry.Answers
-import util.log.{LogInbox, LogService, LogWriter, Recording, Trace, Tracing}
+import util.log.{LogInbox, LogService, LogWriter, Query, Recording, Trace, Tracing}
 import util.log.LogService.Event
 import util.runtime.Periodic
 
@@ -32,7 +32,8 @@ final class ServerLog(
     inbox: LogInbox,
     val tracing: Tracing,
     recording: Recording,
-    clock: Clock
+    clock: Clock,
+    val pages: Query.Limits
 ) extends SharedCapability:
   val periodic: Periodic.Monitor = Periodic.Monitor(new Periodic.Report:
     def failed(status: Periodic.Status): Unit =

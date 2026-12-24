@@ -2,7 +2,7 @@ package com.histmersion
 package config.settings
 
 import kernel.boundary.config.NewtypeConfig.given
-import util.log.{Recording, Retention}
+import util.log.{Query, Recording, Retention}
 import util.storage.Root
 
 import hearth.kindlings.sconfigderivation.{ConfigDecodingError, ConfigReader}
@@ -18,8 +18,12 @@ final case class LogConfig(
     flushMillis: Recording.Flush,
     backlog: Recording.Backlog,
     pruneEveryMinutes: Retention.Minutes,
-    counted: Recording.Counted
+    counted: Recording.Counted,
+    listLimit: Query.Limit,
+    maxListLimit: Query.Limit
 ) derives ConfigReader:
+  def limits: Query.Limits = Query.Limits(standard = listLimit, most = maxListLimit)
+
   def recording(fallback: Root): Recording =
     Recording(
       dir = dir.orElse(fallback),

@@ -750,6 +750,7 @@ with the reason shown in parentheses. Credential defaults are withheld by the ca
 | <code>histmersion.limits.graph.depth</code> | Number | <code>HISTMERSION&#95;GRAPH&#95;DEPTH</code> | <code>2</code> | Rebuilt | steps walked when the caller names no depth |
 | <code>histmersion.limits.graph.max-depth</code> | Number | <code>HISTMERSION&#95;GRAPH&#95;MAX&#95;DEPTH</code> | <code>4</code> | Rebuilt | the most steps a caller may ask for |
 | <code>histmersion.limits.inline-bytes</code> | Number | <code>HISTMERSION&#95;INLINE&#95;BYTES</code> | <code>33554432</code> | Rebuilt | 32 MB — largest inline (base64) payload the MCP &#96;ingest&#96; tool accepts |
+| <code>histmersion.limits.job-list</code> | Number | <code>HISTMERSION&#95;JOB&#95;LIST&#95;LIMIT</code> | <code>50</code> | Rebuilt | jobs one page of &#96;histmersion jobs&#96; shows when the caller gives no limit |
 | <code>histmersion.limits.max-page</code> | Number | <code>HISTMERSION&#95;MAX&#95;PAGE</code> | <code>500</code> | Rebuilt | HARD cap on any &#96;limit&#96; a caller may ask for (a page, a facet list, a job listing) — an unbounded limit is a denial of service |
 | <code>histmersion.limits.passages.context</code> | Number |  | <code>600</code> | Rebuilt | characters of context around a match, by default |
 | <code>histmersion.limits.passages.limit</code> | Number |  | <code>10</code> | Rebuilt | passages shown when the caller gives no limit |
@@ -770,7 +771,9 @@ with the reason shown in parentheses. Credential defaults are withheld by the ca
 | <code>histmersion.log.flush-millis</code> | Number |  | <code>200</code> | Rebuilt | …and waits at most this long for them |
 | <code>histmersion.log.keep-days</code> | Number | <code>HISTMERSION&#95;LOG&#95;KEEP&#95;DAYS</code> | <code>30</code> | Rebuilt | ordinary events are deleted after this many days (table and files) |
 | <code>histmersion.log.keep-problem-days</code> | Number | <code>HISTMERSION&#95;LOG&#95;KEEP&#95;PROBLEM&#95;DAYS</code> | <code>90</code> | Rebuilt | problems, failed answers and failed provider calls: kept this long |
+| <code>histmersion.log.list-limit</code> | Number | <code>HISTMERSION&#95;LOG&#95;LIST&#95;LIMIT</code> | <code>100</code> | Rebuilt | events a page of the log shows when the caller gives no limit |
 | <code>histmersion.log.max-bytes</code> | Number | <code>HISTMERSION&#95;LOG&#95;MAX&#95;BYTES</code> | <code>1073741824</code> | Rebuilt | at most this much each for the table and the files (1 GB); the oldest go first |
+| <code>histmersion.log.max-list-limit</code> | Number | <code>HISTMERSION&#95;LOG&#95;MAX&#95;LIST&#95;LIMIT</code> | <code>1000</code> | Rebuilt | the most events one page of the log, or one problem's trace, shows |
 | <code>histmersion.log.prune-every-minutes</code> | Number |  | <code>60</code> | Rebuilt | how often the retention runs |
 | <code>histmersion.log.queue-size</code> | Number |  | <code>20000</code> | SetOnce(LogQueue) | events waiting for the writer; when full, new ones are counted as lost (restart only) |
 | <code>histmersion.maintenance.vacuum-tables</code> | Text | <code>HISTMERSION&#95;MAINTENANCE&#95;VACUUM&#95;TABLES</code> | <code>"places,place&#95;names,place&#95;links,place&#95;descriptions,place&#95;footprints,place&#95;relations,finding&#95;places,findings"</code> | Rebuilt | what VACUUM covers when no --table is named: the tables a re-seed or a gazetteer load rewrites |

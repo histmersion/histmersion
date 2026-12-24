@@ -94,7 +94,15 @@ object DataWorkHarness:
     val journal = JournalFiles(structured)
     val service = LogService(database.transactor, PostgresLogRepository(), journal, clock, ids)
     val inbox = LogInbox(recording, clock, ids)
-    ServerLog(service, LogWriter(inbox, service, journal, recording, clock), inbox, Tracing(ids), recording, clock)
+    ServerLog(
+      service,
+      LogWriter(inbox, service, journal, recording, clock),
+      inbox,
+      Tracing(ids),
+      recording,
+      clock,
+      TestComposition.logPages
+    )
 
   final case class Exchange(path: String, status: Int, body: Vector[Byte]):
     def text: String = String(body.toArray, UTF_8)
