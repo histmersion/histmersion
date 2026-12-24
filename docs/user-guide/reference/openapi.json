@@ -453,12 +453,16 @@
           "said": {
             "$ref": "#/components/schemas/Said"
           },
+          "standing": {
+            "$ref": "#/components/schemas/PluginStanding"
+          },
           "why": {
             "$ref": "#/components/schemas/Problem"
           }
         },
         "required": [
           "fetcher",
+          "standing",
           "said",
           "why"
         ],
@@ -1966,6 +1970,13 @@
           "licence": {
             "type": "string"
           },
+          "records": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "standing": {
+            "$ref": "#/components/schemas/PluginStanding"
+          },
           "title": {
             "type": "string"
           }
@@ -1975,7 +1986,8 @@
           "title",
           "licence",
           "citation",
-          "home"
+          "records",
+          "standing"
         ],
         "title": "CatalogueInfo",
         "type": "object"
@@ -8218,6 +8230,18 @@
         "title": "Input",
         "type": "object"
       },
+      "Installed": {
+        "properties": {
+          "plugin": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "plugin"
+        ],
+        "title": "Installed",
+        "type": "object"
+      },
       "InstanceInfo": {
         "properties": {
           "createdAt": {
@@ -8603,6 +8627,18 @@
         ],
         "title": "Kind",
         "type": "string"
+      },
+      "Known": {
+        "properties": {
+          "plugin": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "plugin"
+        ],
+        "title": "Known",
+        "type": "object"
       },
       "LayerInfo": {
         "properties": {
@@ -11117,6 +11153,9 @@
           "model": {
             "type": "string"
           },
+          "plugin": {
+            "$ref": "#/components/schemas/PluginStanding"
+          },
           "standing": {
             "$ref": "#/components/schemas/Standing"
           },
@@ -11130,7 +11169,8 @@
         "required": [
           "model",
           "standing",
-          "why"
+          "why",
+          "plugin"
         ],
         "title": "ModelChainEntry",
         "type": "object"
@@ -11262,6 +11302,25 @@
           "wasImported"
         ],
         "title": "NameChanged",
+        "type": "object"
+      },
+      "Named": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "where": {
+            "items": {
+              "$ref": "#/components/schemas/Where"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "where"
+        ],
+        "title": "Named",
         "type": "object"
       },
       "Neighbor": {
@@ -11483,6 +11542,10 @@
         "title": "Node",
         "type": "object"
       },
+      "NotInstalled": {
+        "title": "NotInstalled",
+        "type": "object"
+      },
       "Note": {
         "properties": {
           "createdAt": {
@@ -11700,6 +11763,17 @@
             },
             "required": [
               "OldCheck"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "Unreadable": {
+                "$ref": "#/components/schemas/Unreadable"
+              }
+            },
+            "required": [
+              "Unreadable"
             ],
             "type": "object"
           }
@@ -12964,8 +13038,52 @@
         "title": "PlanWindowStatus",
         "type": "object"
       },
+      "PluginStanding": {
+        "oneOf": [
+          {
+            "properties": {
+              "Installed": {
+                "$ref": "#/components/schemas/Installed"
+              }
+            },
+            "required": [
+              "Installed"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "Known": {
+                "$ref": "#/components/schemas/Known"
+              }
+            },
+            "required": [
+              "Known"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "NotInstalled": {
+                "$ref": "#/components/schemas/NotInstalled"
+              }
+            },
+            "required": [
+              "NotInstalled"
+            ],
+            "type": "object"
+          }
+        ],
+        "title": "PluginStanding"
+      },
       "PluginsReport": {
         "properties": {
+          "notInstalled": {
+            "items": {
+              "$ref": "#/components/schemas/Named"
+            },
+            "type": "array"
+          },
           "plugins": {
             "items": {
               "$ref": "#/components/schemas/Entry4"
@@ -12986,7 +13104,8 @@
         "required": [
           "spiVersion",
           "plugins",
-          "warnings"
+          "warnings",
+          "notInstalled"
         ],
         "title": "PluginsReport",
         "type": "object"
@@ -13382,6 +13501,10 @@
           "builtin": {
             "type": "boolean"
           },
+          "checked": {
+            "format": "int64",
+            "type": "integer"
+          },
           "description": {
             "type": "string"
           },
@@ -13397,6 +13520,9 @@
           "plugin": {
             "type": "string"
           },
+          "standing": {
+            "$ref": "#/components/schemas/PluginStanding"
+          },
           "title": {
             "type": "string"
           }
@@ -13408,7 +13534,9 @@
           "description",
           "plugin",
           "builtin",
-          "licences"
+          "licences",
+          "checked",
+          "standing"
         ],
         "title": "ProviderInfo",
         "type": "object"
@@ -17874,7 +18002,8 @@
           "PersonIngest",
           "WatcherBacklog",
           "Recheck",
-          "OldCheck"
+          "OldCheck",
+          "Unreadable"
         ],
         "title": "Trigger",
         "type": "string"
@@ -18079,6 +18208,30 @@
           "offset"
         ],
         "title": "UnreadPage",
+        "type": "object"
+      },
+      "Unreadable": {
+        "properties": {
+          "outcome": {
+            "type": "string"
+          },
+          "trigger": {
+            "type": "string"
+          },
+          "why": {
+            "items": {
+              "$ref": "#/components/schemas/Problem"
+            },
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "trigger",
+          "outcome",
+          "why"
+        ],
+        "title": "Unreadable",
         "type": "object"
       },
       "Update": {
@@ -18662,6 +18815,16 @@
           }
         ],
         "title": "What"
+      },
+      "Where": {
+        "enum": [
+          "plugins-order",
+          "settings-block",
+          "fetch-chain",
+          "model-chain"
+        ],
+        "title": "Where",
+        "type": "string"
       },
       "Wikirefs": {
         "properties": {
