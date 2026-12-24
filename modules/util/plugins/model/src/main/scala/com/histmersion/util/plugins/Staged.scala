@@ -1,6 +1,7 @@
 package com.histmersion
 package util.plugins
 
+import domain.kernel.contribution.Contribution as Contributed
 import plugin.api.{Plugin, Registry}
 import util.nonempty.NonEmptyVector
 
@@ -43,32 +44,22 @@ object Staged:
     case Host, External
 
   enum Kind derives CanEqual:
-    case Catalogue, Gazetteer, Refiner, Media, Ai, Other
+    case Catalogue, Gazetteer, Refiner, Media, Ai, Fetcher, Other
+
+    def contribution: Option[Contributed.Kind] = this match
+      case Catalogue => Some(Contributed.Kind.Catalogue)
+      case Gazetteer => Some(Contributed.Kind.Gazetteer)
+      case Refiner   => Some(Contributed.Kind.Refiner)
+      case Media     => Some(Contributed.Kind.Media)
+      case Ai        => Some(Contributed.Kind.Ai)
+      case Fetcher   => Some(Contributed.Kind.Fetcher)
+      case Other     => None
 
     def parse(id: Registry.Id, ownership: Ownership): Either[Plugin.Failure, Registry.Id] =
-      val reserved = this match
-        case Ai        => Set("anthropic", "openai", "local", "claude-code", "codex", "opencode")
-        case Refiner   => Set("wikidata")
-        case Catalogue => Set("gvp", "noaa", "wikidata", "smithsonian", "volcano", "ncei", "wd")
-        case Gazetteer =>
-          Set("cliopatria", "awmc", "chronontology", "land", "periodo", "geonames", "wikidata", "lpf", "tgn")
-        case Media =>
-          Set(
-            "wikidata",
-            "depicts",
-            "met",
-            "cleveland",
-            "aic",
-            "loc",
-            "pleiades",
-            "opencontext",
-            "smithsonian",
-            "europeana"
-          )
-        case Other => Set.empty[String]
+      val reserved = contribution.fold(Set.empty[Registry.Id])(KnownContributions.firstParty.reserved)
       Either.cond(
         this == Other || (id.plain.matches("[a-z0-9][a-z0-9-]*") &&
-          (ownership == Ownership.Host || !reserved.contains(id.plain))),
+          (ownership == Ownership.Host || !reserved.contains(id))),
         id,
         Plugin.Failure.Invalid(Plugin.Failure.Field("id"))
       )
