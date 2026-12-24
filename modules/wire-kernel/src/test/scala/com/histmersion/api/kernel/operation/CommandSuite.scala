@@ -89,6 +89,21 @@ final class CommandSuite extends FunSuite:
     )
     assertEquals(listing.permitted(Set.empty), Command.Listing(Vector.empty))
 
+  test("a listing names every command its words give to more than one operation"):
+    def command(words: Command.Word*): Command = Command.of(edit, words.toVector, Permission.Name("personal.read"))
+    val notes = Command.Word("notes")
+    val note = Command.Word("note")
+    val edited = Command.Word("edit")
+    val events = Command.Word("events")
+    val catalogues = Command.Word("catalogues")
+    val backup = Command.Word("backup")
+    val distinct = Command.Listing(Vector(command(notes), command(notes, edited), command(note, edited)))
+    assertEquals(distinct.clashes, Vector.empty)
+    val clashing = Command.Listing(
+      Vector(command(events, catalogues), command(notes), command(events, catalogues), command(backup), command(backup))
+    )
+    assertEquals(clashing.clashes, Vector(Vector(backup), Vector(events, catalogues)))
+
   test("the operations callable are those whose permission is held, in their order"):
     val requirements = Operation.Requirements(
       Vector(

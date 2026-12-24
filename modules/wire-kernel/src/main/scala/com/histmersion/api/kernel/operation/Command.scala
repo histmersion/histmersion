@@ -29,6 +29,13 @@ object Command:
     def permitted(permissions: Set[Permission.Name]): Listing =
       Listing(commands.filter(command => permissions.contains(command.permission)))
 
+    def clashes: Vector[Vector[Word]] =
+      commands
+        .groupBy(_.words)
+        .collect { case (words, same) if same.sizeIs > 1 => words }
+        .toVector
+        .sorted(using Ordering.Implicits.seqOrdering[Vector, Word])
+
   type Word = Word.T
   object Word extends Newtype[String, Pure]:
     def of(id: Operation.Id): Vector[Word] =

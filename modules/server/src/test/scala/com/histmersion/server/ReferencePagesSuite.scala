@@ -23,6 +23,7 @@ final class ReferencePagesSuite extends FunSuite:
     val expectedCommands =
       references.filter(_.surfaces.offered.contains(Surface.Cli)).map(_.command.words.map(_.shown).mkString(" ")).sorted
     assertEquals(composition.listing.commands.map(_.words.map(_.shown).mkString(" ")).sorted, expectedCommands)
+    assertEquals(composition.listing.clashes.map(_.map(_.shown).mkString(" ")), Vector.empty)
     assertEquals(
       composition.tools.map(_.name.shown).sorted,
       references.filter(_.surfaces.offered.contains(Surface.Mcp)).map(_.id.shown).sorted
