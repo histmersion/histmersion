@@ -1351,6 +1351,51 @@ a.chip:hover {
 
 :root {
   --layer-fold: 5;
+  --menu-x: 0;
+  --menu-y: 0;
+  --note-marker: #b5487a;
+}
+
+.map-menu {
+  position: absolute;
+  left: calc(var(--menu-x) * 1px);
+  top: calc(var(--menu-y) * 1px);
+  z-index: var(--layer-fold);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 14rem;
+  padding: var(--gap-inline);
+  background: var(--surface-raised);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 8px 28px var(--shadow);
+}
+
+.map-note-form textarea {
+  width: 18rem;
+  min-height: 5rem;
+}
+
+.map-notice {
+  position: absolute;
+  left: 50%;
+  bottom: var(--bar-px);
+  translate: -50% 0;
+  z-index: var(--layer-fold);
+  display: flex;
+  align-items: center;
+  gap: var(--gap-inline);
+  padding: var(--gap-inline) var(--bar-px);
+  background: var(--surface-raised);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 8px 28px var(--shadow);
+}
+
+.map-menu.is-hidden,
+.map-notice.is-hidden {
+  display: none;
 }
 
 .map-fold {
@@ -1829,6 +1874,13 @@ a.chip:hover {
   cursor: pointer;
   font-size: var(--fs-control);
 }
+.suggest-head {
+  padding: 4px var(--bar-px);
+  color: var(--ink-muted);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-strong);
+}
+
 .suggest-item.is-current,
 .suggest-item:hover {
   background: var(--accent-soft);

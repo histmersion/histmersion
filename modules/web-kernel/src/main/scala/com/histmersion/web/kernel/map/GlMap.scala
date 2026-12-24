@@ -26,3 +26,9 @@ class GlMap(val options: GlOptions) extends JsObject:
   def removeLayer(id: String): GlMap = native
   def removeSource(id: String): GlMap = native
   def queryRenderedFeatures(options: JsAny): JsArray[JsAny] = native
+  val dragPan: GlHandler = native
+  val scrollZoom: GlHandler = native
+  val boxZoom: GlHandler = native
+  val doubleClickZoom: GlHandler = native
+  val keyboard: GlHandler = native
+  val touchZoomRotate: GlHandler = native

@@ -100,6 +100,30 @@ final class MapSurface private (private val gl: GlMap):
     val _ = gl.onLayer(kind = "mouseleave", layer = layer.name, listener = (_: GlEvent) => hovers.emit(None))
     hovers.events
 
+  def pressed: EventStream[MapSurface.Pressed] =
+    val presses = EventBus[MapSurface.Pressed]()
+    val _ = gl.on(
+      "contextmenu",
+      (event: GlEvent) =>
+        val point = JsValue.of(event.point)
+        presses.emit(
+          MapSurface.Pressed(
+            at = Position.degrees(latitude = event.lngLat.lat, longitude = event.lngLat.lng).wrapped,
+            x = Viewport.Pixels.of(point.field("x").asNumber.getOrElse(0.0)),
+            y = Viewport.Pixels.of(point.field("y").asNumber.getOrElse(0.0))
+          )
+        )
+    )
+    presses.events
+
+  def hold(held: MapSurface.Hold): Unit =
+    Vector(gl.dragPan, gl.scrollZoom, gl.boxZoom, gl.doubleClickZoom, gl.keyboard, gl.touchZoomRotate).foreach {
+      handler =>
+        held match
+          case MapSurface.Hold.Locked => handler.disable()
+          case MapSurface.Hold.Free   => handler.enable()
+    }
+
   def clicked(layer: MapSurface.LayerId): EventStream[Hovered] =
     val clicks = EventBus[Hovered]()
     val _ =
@@ -186,6 +210,15 @@ object MapSurface:
 
   enum Motion derives CanEqual:
     case Animated, Still
+
+  enum Hold derives CanEqual:
+    case Free, Locked
+
+    def toggled: Hold = this match
+      case Free   => Locked
+      case Locked => Free
+
+  final case class Pressed(at: Position, x: Viewport.Pixels, y: Viewport.Pixels) derives CanEqual
 
   enum Look derives CanEqual:
     case Fetched(address: String)
