@@ -606,6 +606,46 @@ abstract class SearchServiceContract extends FunSuite:
       )
     }
 
+  test("a histogram counts what has no date apart, under the same filter, whatever its window and grouping"):
+    val undatedNote = harbour
+      .modify(_.id)
+      .setTo(Finding.Id("zqnone2000_x#0"))
+      .modify(_.uid)
+      .setTo(Id.v7[Record](Instant.parse("2026-12-05T09:14:00Z"), Id.Random(high = 25L, low = 26L)))
+      .modify(_.citekey)
+      .setTo(bare)
+      .modify(_.claim)
+      .setTo(Finding.Claim("Undated, unplaced."))
+      .modify(_.region)
+      .setTo(None)
+      .modify(_.point)
+      .setTo(None)
+      .modify(_.period)
+      .setTo(None)
+      .modify(_.tags)
+      .setTo(Vector.empty)
+    val seeded = library.modify(_.findings).setTo(library.findings :+ undatedNote)
+    def undated(unit: Histogram.Unit, grouping: Histogram.Grouping, filter: Filter): Either[?, Histogram.Count] =
+      withService(seeded, placed)(search => grown(search, grouping, unit, filter).map(_.undated))
+    Vector(Histogram.Grouping.Time, Histogram.Grouping.Region).foreach { grouping =>
+      assertEquals(undated(Histogram.Unit.Sources, grouping, Filter.everything), Right(Histogram.Count.of(1)))
+      assertEquals(undated(Histogram.Unit.Starts, grouping, Filter.everything), Right(Histogram.Count.of(1)))
+      assertEquals(undated(Histogram.Unit.Findings, grouping, Filter.everything), Right(Histogram.Count.of(1)))
+    }
+    val tagged = asked(tags = Vector(Filter.Tag("zq-claim")))
+    assertEquals(undated(Histogram.Unit.Sources, Histogram.Grouping.Time, tagged), Right(Histogram.Count.of(0)))
+    assertEquals(undated(Histogram.Unit.Findings, Histogram.Grouping.Time, tagged), Right(Histogram.Count.of(0)))
+    withService(library, placed) { search =>
+      assertEquals(
+        grown(search, Histogram.Grouping.Time, Histogram.Unit.Findings).map(_.undated),
+        Right(Histogram.Count.of(0))
+      )
+      assertEquals(
+        grown(search, Histogram.Grouping.Time, Histogram.Unit.Sources).map(_.undated),
+        Right(Histogram.Count.of(1))
+      )
+    }
+
   test("a window needing more buckets than the setting allows is refused"):
     withService(library, placed) { search =>
       assert(bars(search, Histogram.Unit.Sources, most = 3).isLeft)

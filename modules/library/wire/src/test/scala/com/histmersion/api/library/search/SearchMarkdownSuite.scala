@@ -74,18 +74,53 @@ final class SearchMarkdownSuite extends FunSuite:
     assertEquals(last.next, None)
     assert(SearchMarkdown.found(last).shown.endsWith("_showing 2–2 of 2 — full set: limit=2_"))
 
-  private def grouped(tree: Vector[Histogram.Node]): Histogram = Histogram(
+  private def grouped(
+      tree: Vector[Histogram.Node],
+      undated: Histogram.Count = Histogram.Count(0),
+      unit: Histogram.Unit = Histogram.Unit("sources"),
+      by: Histogram.Axis = Histogram.Axis("region")
+  ): Histogram = Histogram(
     from = Year(-1700L),
     to = Year(-1100L),
     bucket = Histogram.Width(10L),
     buckets = Vector.empty,
-    by = Histogram.Axis("region"),
-    unit = Histogram.Unit("sources"),
+    by = by,
+    unit = unit,
     total = Histogram.Count(2),
     depth = Histogram.Depth(2),
     asOf = Some(Year(-1400L)),
-    tree = tree
+    tree = tree,
+    undated = undated
   )
+
+  test("what has no date is said under the histogram, in its unit, and only when there is some"):
+    assertEquals(
+      Histogram.markdown(grouped(Vector.empty, undated = Histogram.Count(3))).shown,
+      "_No sources to group for 1700 BCE → 1100 BCE._\n\n" +
+        "_3 sources have no date and cannot be placed in time; they are left out above._"
+    )
+    assertEquals(
+      Histogram
+        .markdown(grouped(Vector.empty, undated = Histogram.Count(1), unit = Histogram.Unit("findings")))
+        .shown,
+      "_No findings to group for 1700 BCE → 1100 BCE._\n\n" +
+        "_1 finding has no date and cannot be placed in time; they are left out above._"
+    )
+    assertEquals(
+      Histogram
+        .markdown(
+          grouped(
+            Vector.empty,
+            undated = Histogram.Count(2),
+            unit = Histogram.Unit("starts"),
+            by = Histogram.Axis.time
+          )
+        )
+        .shown,
+      "_No time buckets for 1700 BCE → 1100 BCE._\n\n" +
+        "_2 sources have no date and cannot be placed in time; they are left out above._"
+    )
+    assertEquals(Histogram.markdown(grouped(Vector.empty)).shown, "_No sources to group for 1700 BCE → 1100 BCE._")
 
   test("a tree is an indented list under its axes and window, with places, periods, overlaps and samples"):
     val sample = Histogram.Node.Sample(citekey = Citekey("zqgamma1975_kings"), title = Source.Title("Kings of Zqland"))

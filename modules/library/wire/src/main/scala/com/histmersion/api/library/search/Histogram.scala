@@ -26,7 +26,8 @@ final case class Histogram(
     total: Histogram.Count,
     depth: Histogram.Depth,
     asOf: Option[Year],
-    tree: Vector[Histogram.Node]
+    tree: Vector[Histogram.Node],
+    undated: Histogram.Count
 ) derives KindlingsJsonValueCodec,
       KindlingsSchema
 
@@ -145,7 +146,14 @@ object Histogram:
   final private case class Run(start: Year, end: Year, count: Count, merged: Count)
 
   def markdown(histogram: Histogram): Markdown =
-    if histogram.by == Axis.time && histogram.tree.isEmpty then bars(histogram) else grouped(histogram)
+    val drawn = if histogram.by == Axis.time && histogram.tree.isEmpty then bars(histogram) else grouped(histogram)
+    if histogram.undated.number == 0 then drawn
+    else Markdown.lines(Vector(drawn.shown, "", undatedNote(histogram)))
+
+  private def undatedNote(histogram: Histogram): String =
+    val noun = if histogram.unit.starts then "source" else histogram.unit.one
+    val counted = if histogram.undated.number == 1 then s"1 $noun has" else s"${histogram.undated.shown} ${noun}s have"
+    s"_$counted no date and cannot be placed in time; they are left out above._"
 
   private def grouped(histogram: Histogram): Markdown =
     val span = s"${histogram.from.reckoned} → ${histogram.to.reckoned}"

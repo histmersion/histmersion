@@ -232,7 +232,8 @@ object SearchOperations extends Catalogue[SearchOperations], Rendered[SearchOper
             "the region hierarchy is read at (`time,region` reads each bucket at its own midpoint). Counts are " +
             "NON-ADDITIVE: a source is counted in every bucket its period overlaps and in every place that " +
             "covers it, so children never sum to their parent — the tree says how many are double-counted. " +
-            "Narrow `from`/`to` or `place` to one bucket and ask again to drill into it."
+            "Narrow `from`/`to` or `place` to one bucket and ask again to drill into it. What the filter " +
+            "selects but has no date at all is left out of the buckets and the tree, and counted in `undated`."
         )
       )
     case Quick | Feed => None

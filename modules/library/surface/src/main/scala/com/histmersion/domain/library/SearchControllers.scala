@@ -116,7 +116,8 @@ final class SearchControllers(search: SearchService, limits: Search.Limits, time
       total = WireHistogram.Count.lift.carried(found.tree.total),
       depth = WireHistogram.Depth.lift.carried(found.depth),
       asOf = found.tree.asOf.map(WireYear.lift.carried(_)),
-      tree = found.tree.buckets.map(node)
+      tree = found.tree.buckets.map(node),
+      undated = WireHistogram.Count.lift.carried(found.undated)
     )
 
   private def node(bucket: Tree.Bucket): WireHistogram.Node =

@@ -132,6 +132,7 @@ object Search:
     def rows(unit: Histogram.Unit, filter: Filter, scope: Scope, places: Tree.Places)(using
         ReadTx
     ): Either[Problems, Vector[Tree.Row]]
+    def undated(unit: Histogram.Unit, filter: Filter, scope: Scope)(using ReadTx): Either[Problems, Histogram.Count]
 
   def relevant(wanted: Filter, placed: Vector[Placed], scope: Scope): Vector[Placed] =
     val asked = askedOf(wanted)

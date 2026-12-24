@@ -7900,6 +7900,10 @@
             },
             "type": "array"
           },
+          "undated": {
+            "format": "int32",
+            "type": "integer"
+          },
           "unit": {
             "type": "string"
           }
@@ -7913,7 +7917,8 @@
           "unit",
           "total",
           "depth",
-          "tree"
+          "tree",
+          "undated"
         ],
         "title": "Histogram",
         "type": "object"
