@@ -56,7 +56,7 @@ final class MapPointsLawSuite extends FunSuite:
     assert(!MapPoints.dated(cell.updated("hi", JsValue.Absent), span(from = 0, to = 20)))
 
   test("selection is idempotent and removes repeated tile copies without losing point kinds"):
-    val all = PointLayers(PointLayers.Kind.values.toSet -- PointLayers.Kind.values.toSet, Map.empty)
+    val all = PointLayers(hidden = Set.empty, filters = Map.empty)
     val points = PointLayers.Kind.values.toVector.map(point(_, start = Some(-20), end = Some(20)))
     val chosen = MapPoints.selected(points ++ points, all, span(from = 0, to = 10))
     assertEquals(chosen.size, 4)

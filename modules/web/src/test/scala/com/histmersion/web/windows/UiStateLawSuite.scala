@@ -67,7 +67,7 @@ final class UiStateLawSuite extends FunSuite:
           .during(start = from, end = None)
       )
       .mapped(_ => prefs)
-      .layered(_ => PointLayers(hidden.toSet, Map.empty))
+      .layered(_ => PointLayers(hidden = hidden.toSet, filters = Map.empty))
       .catalogued(_.shelved(shelf).choosing(item))
       .listing(_ => ListState(done.toSet, None, Some(QueueItem.Id(42)), ListState.Query.read(query)))
       .logging(

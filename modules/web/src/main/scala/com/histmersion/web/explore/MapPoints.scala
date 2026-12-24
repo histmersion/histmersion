@@ -181,8 +181,25 @@ object MapPoints:
       Vector("claim", "caption", "kind", "tier", "sourceKind").flatMap(name => properties.field(name).asText).distinct
     (detail ++ Option.when(dates.nonEmpty)(dates)).mkString(" · ")
 
-  def selected(points: Vector[MapPoints], layers: PointLayers, span: Regions): Vector[MapPoints] =
-    points.filter(point => point.dated(span) && layers.accepts(point.kind, point.properties)).distinctBy(_.key)
+  def selected(
+      points: Vector[MapPoints],
+      layers: PointLayers,
+      span: Regions,
+      view: PointLayers.View = PointLayers.View.Period
+  ): Vector[MapPoints] =
+    points
+      .filter(point =>
+        (point.dated(span) || (layers.undatedShown(point.kind, view) && undated(point.properties))) &&
+          layers.accepts(point.kind, point.properties)
+      )
+      .distinctBy(_.key)
+
+  def undated(properties: JsValue): Boolean =
+    val cell = properties.field("n").asNumber.exists(_ > 1)
+    val stated = Vector("periodStart", "periodEnd", "notBefore", "notAfter", "beginBy", "endFrom")
+      .flatMap(name => properties.field(name).asNumber)
+      .exists(_.isFinite)
+    if cell then properties.field("u").asNumber.exists(_ > 0) else !stated
 
   def merged(untiled: Vector[MapPoints], tiled: Vector[MapPoints]): Vector[MapPoints] =
     val covered = tiled.map(_.kind).toSet

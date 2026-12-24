@@ -48,6 +48,7 @@ final class PointPanel(
   private val layers = hash.current.map(_.layers).distinct
   private val filter = hash.current.map(_.filter.asking).distinct
   private val period = filter.map(_.span(ui.time)).distinct
+  private val view = filter.map(PointLayers.View.of).distinct
   private val surface = mountedSurface.signal
   private val radius = Viewport.Pixels.of(summon[DomValue[UiConfig.Pixels]].write(ui.markerRadius).toDouble)
 
@@ -106,9 +107,28 @@ final class PointPanel(
               value <-- layers.map(_.filters.get(field).fold("")(_.text)),
               onChange.mapToValue --> (text => hash.update(_.layered(_.selecting(field, PointLayers.Word.read(text)))))
             )
-          }
+          },
+          if kind.undatable then undatedChoice(kind) else emptyNode
         )
       }
+    )
+
+  private def undatedChoice(kind: PointLayers.Kind): HtmlElement =
+    val dated = view.map(_ == PointLayers.View.Period)
+    label(
+      Classes.of(Class.LayerCheck),
+      title <-- dated.map(inPeriod => if inPeriod then PointPanel.periodOnlyDated else ""),
+      input(
+        typ := "checkbox",
+        disabled <-- dated,
+        controlled(
+          checked <-- layers.map(_.undated.contains(kind)),
+          onClick.mapToChecked --> (on =>
+            hash.update(_.layered(_.dating(kind, if on then PointLayers.Undated.Shown else PointLayers.Undated.Hidden)))
+          )
+        )
+      ),
+      s"Also show ${kind.label.toLowerCase(Locale.ROOT)} with no known date"
     )
 
   def element: HtmlElement =
@@ -124,14 +144,14 @@ final class PointPanel(
         case Some(allowed) => mediaRequests(using allowed)
         case None          => div(onMountCallback(_ => pictures.set(Nil)))
       },
-      surface.combineWith(layers, entitlements, period) --> { (held, chosen, heldPermissions, _) =>
+      surface.combineWith(layers, entitlements, period, view) --> { (held, chosen, heldPermissions, _, seen) =>
         tiled.set(Nil)
         held.foreach { mounted =>
           Vector(PointLayers.Kind.Sites, PointLayers.Kind.Events).foreach(kind =>
-            PointTiles.attach(mounted, kind, span, chosen, ui.mapTiles)
+            PointTiles.attach(mounted, kind, span, chosen, ui.mapTiles, seen)
           )
           if heldPermissions.allowed[Permission.MediaRead].isDefined then
-            PointTiles.attach(mounted, PointLayers.Kind.Pictures, span, chosen, ui.mapTiles)
+            PointTiles.attach(mounted, PointLayers.Kind.Pictures, span, chosen, ui.mapTiles, seen)
           else mounted.clear(PointTiles.source(PointLayers.Kind.Pictures))
         }
         expanded.set(Set.empty)
@@ -176,14 +196,20 @@ final class PointPanel(
         surface,
         expanded.signal,
         camera.signal,
-        period
-      ) --> { (found, media, tiles, chosen, held, spread, _, _) =>
+        period,
+        view
+      ) --> { (found, media, tiles, chosen, held, spread, _, _, seen) =>
         held.foreach { mounted =>
           val view = mounted.viewport
           available.set((found ++ media ++ tiles).toVector)
           val points =
             MapPoints
-              .selected(MapPoints.merged(untiled = (found ++ media).toVector, tiled = tiles.toVector), chosen, span)
+              .selected(
+                MapPoints.merged(untiled = (found ++ media).toVector, tiled = tiles.toVector),
+                chosen,
+                span,
+                seen
+              )
               .filter(point => view.bounds.contains(point.at))
           drawn.set(points)
           val grouped = PointCloud.grouped(points, view, radius)
@@ -385,6 +411,8 @@ final class PointPanel(
 
 object PointPanel:
   def countsOnly: EventsOperations.Limit = EventsOperations.Limit(1)
+
+  def periodOnlyDated: String = "A chosen period shows only what is dated within it."
 
   def spotsAsked(shown: Filter, view: Filter.Box, time: UiConfig.Time, most: Search.Count): Spot.Asked =
     val span = shown.span(time)
