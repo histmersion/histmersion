@@ -136,12 +136,7 @@ final class SearchSqlSuite extends FunSuite:
         .spotted(normal, scope, Paging(size = Paging.Size(20), from = Paging.Offset(40))),
       "spotCount" -> PostgresSearchRepository.spotCount(normal, scope)
     ) ++ Facet.Field.values.toVector.map(field =>
-      s"facets ${field.toString}" -> PostgresSearchRepository.faceted(
-        field,
-        normal,
-        scope,
-        Vector(Place(id = Place.Id("zq_tell"), label = Place.Label("Zqtell"), provenance = Place.Provenance.Curated))
-      )
+      s"facets ${field.toString}" -> PostgresSearchRepository.faceted(field, normal, scope)
     ) ++ Histogram.Unit.values.toVector.map(unit =>
       s"periods ${unit.toString}" -> PostgresSearchRepository.spanned(
         unit,
@@ -238,3 +233,25 @@ final class SearchSqlSuite extends FunSuite:
         Histogram.Grouping.RegionTime -> Tree.Places.Listed
       )
     )
+
+  test("the places facet counts the stored labels of the chosen sources' places, never their findings' links"):
+    val read = for
+      (name, filter) <- criteria
+      scope <- scopes
+      text = PostgresSearchRepository.faceted(Facet.Field.Places, Filter.normalised(filter), scope).sqlString
+      valued = text.substring(text.indexOf("valued(citekey, v)"))
+      if !valued.contains("source_place_labels") || valued.contains("finding_places")
+    yield s"$name: $text"
+    assertEquals(read, Vector.empty)
+
+  test("a source's places in a regional tree come from the stored table unless a finding-level criterion narrows them"):
+    val wrong = for
+      (name, filter) <- criteria
+      scope <- scopes
+      unit <- Vector(Histogram.Unit.Sources, Histogram.Unit.Starts)
+      normal = Filter.normalised(filter)
+      text = PostgresSearchRepository.grown(unit, normal, scope, Tree.Places.Listed).sqlString
+      stored = text.contains("FROM source_places sp")
+      if stored == normal.placeCriteria || stored == text.contains("finding_places")
+    yield s"$name · ${unit.toString}: $text"
+    assertEquals(wrong, Vector.empty)
