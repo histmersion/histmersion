@@ -1,6 +1,7 @@
 # Where a source is: the derived `source_places` table (design, 2026-12-23)
 
-Status: **proposal** for the owner. Follow-up to the M12 performance audit (`git show
+Status: **implemented** (branch `source-places`, 2026-12-24; §11 records what was built and how it differs from the
+proposal; the owner's answers to §10 are in §10). Follow-up to the M12 performance audit (`git show
 perf-fixes:rewrite/m12/perf-audit.md`, §3.5, §3.6 and §7), whose fixes left two interactive paths over the 100 ms
 budget: the **first** places-facet call for a filter (~1.4 s: `linked` + `faceted(Places)` union 1.94 M rows) and
 the **regional** histogram groupings (`Region`, `TimeRegion`, `RegionTime`; 1.9 s cold: `grown` aggregates every
@@ -21,7 +22,7 @@ places 17 968.
 | building both from scratch (migration backfill, rebuild, restore) | — | 0.96 s for the pairs unloaded, 3.0 s under load; with labels and inserts ≈ 3–6 s | once |
 | places facet, first call, all sources | 0.42 + 1.0 s (audit, unloaded); 5.6 s simulated under load | query part ≈ **240 ms** under load (est. 80–120 ms unloaded) | 4–6× faster; at the budget's edge for the unfiltered library only |
 | places facet, first call, topic `aegean` (280 sources) | exceeded the query tool's statement timeout | query part ≈ **113 ms** under load, ~50 ms of it scanning the whole simulated table (a real table reads 28 064 rows by index); est. **40–60 ms** | meets |
-| regional tree rows (sources unit, −3000…2000, no filter) | 1.93 s cold (audit) | query part ≈ **680 ms** under load; still ships 515 136 place ids in 1 085 rows | the statement alone does **not** meet the budget; §6 adds the in-memory placed index that does |
+| regional tree rows (sources unit, −3000…2000, no filter) | 1.93 s cold (audit) | query part ≈ **680 ms** under load; still ships 515 136 place ids in 1 085 rows | the statement alone does **not** meet the budget; §6 adds the in-memory placed index that does: as built, a warm request runs only `timedSources` (24 ms on live, §7) and grows the tree in memory |
 | write: one source re-placed (largest, 11 130 links → 761 pairs) | — | 7.6 ms per refresh | |
 | write: one place re-materialised (largest, `eastern_mediterranean`, 4 262 links) | — | 12 ms | |
 
@@ -57,11 +58,10 @@ backfill, the rebuild, the data check and the contract law (§4.4).
 
 ## 3. Schema (one forward migration)
 
-The owner's brief allows the migration at the cut-over; `../migration.md` (§2 and the M9 Q6 #124 row) currently says
-every migration after V117 ships after the rollback window, and reserves `V118__goal_status_history.sql`. This
-document therefore writes **`V119__library_source_places.sql`** (in `modules/library/infra/src/main/resources/
-db/migration/`, beside V117); if the owner ships it at the cut-over it takes V118 and the goal history moves to V119.
-The rollback consequences are in §8.
+The migration ships with the cut-over release (owner, Q1). New versions must be consecutive from V117 (`[E-MIG]`), so
+it is **`V118__library_source_places.sql`** (in `modules/library/infra/src/main/resources/db/migration/`, beside
+V117), the next free version on its base; the M9 stack's `V118__automation_plan_dropped_issues.sql` is not on that
+base, and whichever of the two lands second renumbers. The rollback consequences are in §8.
 
 ```sql
 CREATE TABLE public.source_places (
@@ -339,6 +339,9 @@ key.
 | gazetteer, `JOIN up` form | ~15 | | | 4.4 s (hashes all places); timeout with `ORDER BY` |
 | refresh of the largest source (`chen2013_primeval`: 24 findings, 11 130 links → 761 pairs) | ~15 | — | 7.6 ms | 7.6 ms |
 | pairs of the most linked place (`eastern_mediterranean`: 4 262 links → 669 `(citekey, label)`) | ~15 | — | 12 ms | 12 ms |
+| 2026-12-24, as built: `timedSources`, the regional rows' statement once the places come from the held index (sources unit, −3000…2000, no filter; 1 085 rows) | ~14 | — | **24 ms** | 24 ms |
+| 2026-12-24: gazetteer of all placed places, join form as shipped (ids distinct from `finding_places` in a CTE, nested loop into `places_pkey`) | ~14 | 101 ms (ids) | ≈ 32 ms | 133 ms |
+| 2026-12-24: the same, `p.id = ANY(ARRAY(SELECT id FROM up))` form | ~14 | ≈ 100 ms (ids) | ≈ 380 ms | 480 ms |
 
 Reading the facet rows: of the old statement's time, ≈ 90 % is the 1.94 M-row branch; the place-level table removes
 the fan-out but still deduplicates 515 k pairs into 104 k `(citekey, label)` pairs per call (1.6–2.6 s); only the
@@ -369,16 +372,13 @@ sources and findings, the import's `materialiseSources` rebuilds their `finding_
 Nothing in the exchange format changes. The bundle stamp needs a decision: the migration creates tables and fills
 rows, so under today's rule (`Migrator.lastDataChange`, `MigrationStampSuite`: index-only migrations do not raise the
 stamp) it would raise `schemaVersion` from 116, and the current application would refuse the new application's
-bundles. Proposal: declare it a **derived-only** migration beside the index-only ones (every table it creates is
+bundles. Decided (Q2): it is a **derived-only** migration beside the index-only ones (every table it creates is
 registered as a `CacheSpec.Holding.InTables` cache with rows left out of backups; every other statement is a
-function, a trigger or the backfill), proven by the same suite, so the stamp stays 116.
+function, a trigger or the backfill), declared in `Migrator.derivedOnly` and proven by `MigrationStampSuite`, so the
+stamp stays 116.
 
-**Rollback.** The old application never reads the tables, and the triggers keep them current under its writes. What
-blocks it is Flyway: the old application's validation refuses an applied migration it does not know. If the owner
-ships this at the cut-over, the rollback step that already drops V117's indexes and history row (`../migration.md`
-§5) also drops the two tables, their eleven triggers and their functions, and the migration's history row; nothing else
-the old application reads changes. If it ships after the rollback window, as `../migration.md` currently requires,
-the rollback step is unchanged.
+**Rollback.** Since the owner decision of 2026-12-22 a rollback is a restore of the pre-cut-over backup into the old
+application (`../migration.md` §5), so the migration needs no inverse and no drop script.
 
 ## 9. The slice
 
@@ -396,8 +396,45 @@ the rollback step is unchanged.
 
 ## 10. Owner questions
 
-| # | question | proposal |
-|---|---|---|
-| Q1 | Ship at the cut-over (taking V118, moving goal history to V119) or after the rollback window as `../migration.md` requires? | after the window, unless the owner wants the facet fixed in the cut-over release; the rollback drop is ready either way |
-| Q2 | May a migration whose only tables are registered derived caches keep the bundle stamp (derived-only, like index-only)? | yes |
-| Q3 | Is the regional tree's in-memory placed index (§6) acceptable as the second half of this fix? | yes: the table alone leaves the tree at ~0.7 s under load |
+| # | question | proposal | owner, 2026-12-24 |
+|---|---|---|---|
+| Q1 | Ship at the cut-over (taking V118, moving goal history to V119) or after the rollback window as `../migration.md` requires? | after the window, unless the owner wants the facet fixed in the cut-over release; the rollback drop is ready either way | at the cut-over, next free version (V118 on its base) |
+| Q2 | May a migration whose only tables are registered derived caches keep the bundle stamp (derived-only, like index-only)? | yes | yes |
+| Q3 | Is the regional tree's in-memory placed index (§6) acceptable as the second half of this fix? | yes: the table alone leaves the tree at ~0.7 s under load | yes |
+
+## 11. As built (2026-12-24)
+
+Commits on `source-places`: the migration and the derived-only stamp; the facet and tree over the tables with the held
+index; the check, rebuild, registration and laws; this record.
+
+- **Migration.** `V118__library_source_places.sql` as §3–4.2, with one plpgsql function per table
+  (`histmersion_source_places_linked` for the four `finding_places` events, `…_findings` for `findings` DELETE and
+  UPDATE, `…_relabelled` for `places` UPDATE, `histmersion_source_place_labels_counted` for the four `source_places`
+  events) plus `histmersion_source_places_refresh(text[])`: eleven triggers. A `findings` UPDATE refreshes only the
+  citekeys of rows whose `(id, citekey)` changed; the relabel touches only places whose `(id, label)` is new.
+- **Reads.** `Search.Repository.linked` is gone and `facets` takes no labels; the Places branch reads
+  `source_place_labels`. `regionalSources` reads `source_places` when `!placeCriteria` (`placedSources`), the old
+  statement otherwise. `SearchService.Implementation` holds `SourcePlaces.Indexed` (index + gazetteer of every placed
+  place) per `Search.Generation`, read in one snapshot, and serves sources/starts regional rows as `timedSources` +
+  the held places; it is built on the first regional request of a generation (not off the request path: nothing in
+  the service runs in the background yet), so that request pays the build (≈ 1 s on live, §7) and the following ones
+  do not. The InMemory twin uses `SourcePlaces.of` for the facet and the tree. `Tree.Regions` indexes rows by
+  reached place once (`byPlace`) instead of filtering every row per candidate.
+- **Gazetteer statement unchanged.** Measured again (§7, last rows), the join form planned as a nested loop once the
+  ids arrive as a bound array (the real call), 133 ms for all 19 253 nodes, and the `= ANY(ARRAY(…))` form was slower
+  (480 ms); the 4.4 s run of §7 came from the simulated CTE's wrong estimate. `PostgresPlaceScopeRepository` stays.
+- **Check and rebuild.** `SourcePlacesService` (`drift`, `rebuild`, `restored`; `Implementation` over
+  `PostgresSourcePlacesRepository`, `InMemory` that never drifts) and the library's `source-places-current` rule
+  (order 34, safe fix rank 90, every fix; it rebuilds only when something drifted). The restore's `reconcile` in
+  `Composition` rebuilds both tables. No new `Fixed.Counter` (the wire would change): the fix reports one applied line.
+- **Laws.** `SourcePlacesLaw.held` (util-database test helper: both tables against the specification query) wraps
+  every case of the Postgres suites that write `finding_places` (sources, places, gazetteer, finding and place
+  checks, search); `PostgresSourcePlacesServiceSuite` runs 60 generated sequences of up to 24 writes (sources,
+  findings, links, places: insert, delete, rename, move, swap, relabel, bulk relabel, merge, truncate) and checks after
+  every statement; `SourcePlacesSuite` holds `SourcePlaces.of` and the index; `DerivedTablesSuite` ties
+  `Migrator.derivedOnly` to the cache registration. Known gap: two concurrent transactions, one deleting the last
+  support of a pair and the other adding a new one, can leave the pair missing (READ COMMITTED); the rule reports it
+  and its fix repairs it.
+- **Not done here.** The data check of `../migration.md` §3 (`--data-check`) has no `source_places` comparison yet (the
+  lint rule is the check); the M12 rehearsal script still expects exactly V117; the re-measurement on an idle
+  restored copy (§9 step 6) waits for the M12 runbook.

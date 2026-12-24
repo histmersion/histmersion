@@ -39,12 +39,14 @@ does not change, and with the old app installed beside it so that rollback is sw
   with V115 and V116** (its own release, its own backup), so the new app's first start against the live database
   applies nothing. If that deploy has not happened, the new app's start refuses a database below V116 instead of
   migrating it (a release must not do two risky things at once).
-- **The cut-over release adds one migration, and only indexes.** `V117__library_placed_finding_indexes.sql` adds two
-  indexes (`finding_places (place_id, finding_id)`, `findings (id) INCLUDE (citekey)`) that cold hover counts need to
-  meet the interactive budget; it changes no table and no row (owner decision 2026-12-17). The current app's Flyway
-  refuses a history row it does not know, so rolling back drops both indexes and V117's history row first (§5). Every
-  other new migration (V118+) ships in a later release, after the rollback window has closed. Every new migration is
-  rehearsed on a restored copy of the live database and carries a data check that runs before it (`§3`).
+- **The cut-over release carries the new migrations from V117 on** (owner decisions of 2026-12-17 and 2026-12-22).
+  `V117__library_placed_finding_indexes.sql` adds two indexes (`finding_places (place_id, finding_id)`,
+  `findings (id) INCLUDE (citekey)`) that cold hover counts need to meet the interactive budget. V118 and later
+  (goal status history, the derived `source_places` tables of `design/source-places.md`, personal preferences, cleaner
+  tables) ship in the same release; versions are consecutive from V117 (`[E-MIG]`), so a lane takes the next free one
+  on its base and the second of two lanes to land renumbers. Rolling back is the backup restore of §5, so no migration
+  needs an inverse. Every new migration is rehearsed on a restored copy of the live database and carries a data check
+  that runs before it (`§3`).
 - **Stored spans D5 refuses are corrected by a cut-over data step, not a migration** (owner decision 2026-12-19).
   The live data holds spans with a year 0 or a start below the earliest year (§70 of `m8/acceptance.md`: 50 rows in
   `articles`, `periods`, `places`, `place_footprints`, `place_names` and `place_relations`). The rule: a start of year
@@ -56,10 +58,13 @@ does not change, and with the old app installed beside it so that rollback is sw
   1,000,000) is left as it was and logged by table, column, key and value for the owner to fix by hand; every other
   span is still corrected, and the data check keeps listing the ones left (`UncorrectableSpan`). It is no Flyway migration, so V117 stays the cut-over's only one; the corrected years are ones the
   current app reads, so the rollback below needs nothing more. Until it has run, a read meeting such a span answers
+  without migrating. It is no Flyway migration; the corrected years are ones the current app reads. Until it has run, a read meeting such a span answers
   `database`/`UncorrectedSpan` (409) naming the table, the column and the command.
 - Bundles carry the newest migration that changes tables or rows (owner decision 2026-12-19): index-only migrations
-  (V117) do not raise a bundle's `schemaVersion`, which stays 116, so the current app imports the new app's bundles.
-  `MigrationStampSuite` proves the stamp against the SQL of every migration.
+  (V117) and derived-only ones (V118, `source_places`: every table it creates is a registered cache whose rows backups
+  leave out and bundles do not carry; owner decision 2026-12-24) do not raise a bundle's `schemaVersion`.
+  `MigrationStampSuite` proves both declarations against the SQL of every migration, `DerivedTablesSuite` the cache
+  registration.
 - No data is copied between schemas, no table is rewritten at the cut-over: at 25 GB with 17.8 M place names, a copy
   would be the riskiest step of the whole plan, and the adopted schema makes it unnecessary.
 
@@ -146,22 +151,20 @@ feedback: "test at real volumes"), against the current app's figures on the same
    the span correction). It changes only the rows the rule names, logs each one, and stops; if a corrected span would be
    inverted (start after end) Postgres refuses the statement, the transaction rolls back and nothing changes. Rehearsed on the restored copy of 2026-12-19: 50 rows in
    7 s, none left, and every read that refused them answers again.
-5. Start the new service against the live database. It applies V117 only (§2: two indexes, no data change) and
-   refuses to start if Flyway would apply any other migration.
+5. Start the new service against the live database. It applies the release's migrations from V117 on (§2), each
+   rehearsed on the restored copy with its data check; V118 (`source_places`) backfills its two tables in seconds.
 6. Smoke: health, a search, a source page, an article page, an MCP `tools/list`, `histmersion state`, one agent probe.
 7. Update the research workspace (skills, hooks, `.mcp.json`) for §6's differences, in one commit.
 
-**Rollback window** (two weeks, or until the owner closes it): no migration ships. Rolling back is: stop the new
-service; in one transaction, `DROP INDEX finding_places_place_finding; DROP INDEX findings_id_citekey; DELETE FROM
-flyway_schema_history WHERE version = '117';`; start the old one. The cut-over rehearsal runs this step on its restored
-copy and starts the old app against it. Because no table changed, the only rows the cut-over itself changed are the
-corrected spans (whose years the old app reads), and the new app writes only what the old one reads (§4.6), no restore
-is needed; the spans stay corrected. If the new app wrote something the old one cannot read (a defect §4.6 missed), the
-rollback is: stop, restore the step-2 backup into a fresh database name, point the old app at it, and replay the
-owner's own changes since the cut-over from the structured log's `Written` events by hand.
+**Rollback window** (two weeks, or until the owner closes it). Rolling back is a backup restore (owner decision
+2026-12-22): stop the new service, restore the verified step-2 backup into a fresh database name, point the old app at
+it and start it; what was written since the cut-over is lost, or replayed by hand from the structured log's `Written`
+events. The schema does not have to stay readable by the old app, so no migration needs an inverse and the former
+V117 undo step is gone. (`scripts/dev/m12/rehearsal.py` still rehearses that undo and expects exactly V117 to be
+applied; it changes with the M12 continuation.)
 
-**After the window:** the old bundle is removed, the current repository's `master` is replaced by the new tree (one
-signed commit; `README.md` decision D1), and forward migrations (V118+) start.
+**After the window:** the old bundle is removed and the current repository's `master` is replaced by the new tree (one
+signed commit; `README.md` decision D1).
 
 ## 6. Intended differences (filled during the rewrite, decided by the owner)
 
@@ -198,6 +201,9 @@ veto any row later; a veto becomes a lane's task. A row added after that date st
 | M9 Q6 #124: a goal's status history is a new immutable `goal_status_history` table (one row per transition: from, to, time, creator), added by migration `V118__goal_status_history.sql` in the first release after the rollback window (§2, §5); until that release, next records no status history, as master does not | goals, goal views, schema | master keeps no status history; an append-only table is the only way to record it, and a new table cannot ship with the cut-over release | accepted, owner decision 2026-12-18 |
 | M9 S11 Q5: the server's unattended work acts as `Principal.System(role)`, one of five least-privilege system roles, each lent only the permissions of `histmersion.agents.system-roles.<role>.permissions` (`HISTMERSION_AGENTS_SYSTEM_ROLES_<ROLE>`): `managers` research.write + library.read, `library-housework` library.write + library.read + research.read, `research-kinds` research.write + library.read, `autopilot` research.write, `housekeeping` instance.read + library.write + research.write; `["*"]` and unknown names are refused, a missing grant refuses the work and never falls back to `Local`. The acquisition re-check, which borrowed `Principal.Local` on master's port, runs as `library-housework`; a run's stored starter records the role | settings page, config reference, run starters, acquisition re-check | master's automation wrote as the trusted local caller; next lends each unattended pass only what it needs (rewrite/m9/s11-s13-plan.md §4.1) | accepted, owner decision 2026-12-22 |
 | M9 S11: migration `V119__automation_manager_vocabularies.sql` adds CHECK constraints so `agent_managers.state`, `manager_items.status`, `manager_items.origin` and `manager_events.kind` hold only the words next's vocabularies write (master's words; the live census of 2026-12-23 found no other, `rewrite/m12/live-data-audit.md`). Before adding them it refuses, naming every unknown `table.column 'word'`, when a stored row holds another word, so the server does not start (exit 3) and nothing changes; the migration can be applied again. Master accepted any text there | schema, server start | vocabulary columns hold only their enum's wire values (G83, §2's CHECK row) | decided (owner, 2026-12-22: ships with the cut-over, behind the data check) |
+| M9 Q6: include all selected automation additions before cut-over: #121 finish/stall/divergence explanations, #124 status history/progress/rate/ETA, #125 blocked-parent capacity/reopened reviews, #126 approved done-definitions/convergence, #127 goal-linked dropped/empty work and relevance, #128 all hold/drop/starve reasons, #129 scheduler view/guide, #130 non-blocking tick/dry accounting, #131 ingest relevance/suspect-link report, #148 decision buckets, #72 decide-by dates, #11 runless pipeline counts and #116 provider switches/all-off state. Audit each against current master first and retain its existing parts | automation REST/MCP/CLI/settings and web; scheduler/goal/approval/provider guides | selected parity+ scope and core #130; plan §6.1 assigns one owner and a mechanical check to every issue in S2/S6/S8/S10–S13, with M10 web contributions and S15 cut-over audit | accepted, owner decision 2026-12-16 |
+| M9 Q6 #124: a goal's status history is a new immutable `goal_status_history` table (one row per transition: from, to, time, creator), added by migration `V118__goal_status_history.sql` (the next free version when it lands, §2), shipped with the cut-over release since the owner decision of 2026-12-22 | goals, goal views, schema | master keeps no status history; an append-only table is the only way to record it | accepted, owner decision 2026-12-18; timing per owner decision 2026-12-22 |
+| `source_places` and `source_place_labels` (`V118__library_source_places.sql`, `design/source-places.md`): two library tables derived by triggers from findings, `finding_places` and places, holding which sources have a finding at which place and how many of a source's places carry each label. The places facet and the regional tree read them; their rows are left out of backups and rebuilt after a restore; the library's registry gains the two tables, the `source-places` cache and the `source-places-current` lint rule with its safe fix (`DataContributionsSuite` compares the rest of the registry with master's unchanged); the bundle stamp does not move (derived-only, §2) | schema, backups, lint (REST, MCP, CLI) | the places facet's first call and the regional tree read 1.9 M `finding_places` rows per request (M12 perf audit §3.5, §3.6) | accepted, owner decision 2026-12-24 |
 | `histmersion.merge.minhash-seed` (`HISTMERSION_MERGE_MINHASH_SEED`) adds a numeric permutation seed for deterministic OCR body sketches, rebuilt on reload, with no credential rule. Its default `-1640531527` is master's fixed seed (`0x9e3779b9`), so the planner's answers are unchanged at the default; `SettingsContractSuite.added` lists the new setting | settings page, config reference, merge planner | inject the sketch seed through merge settings rather than hard-code it in the sketcher | accepted (owner, 2026-12-20, bulk; veto later) |
 | Restore loads the archive into a scratch database (`<name>_restoring`, `pg_restore --jobs`, no `--clean`), checks every table, index and constraint of its table of contents and its schema version (116 to the newest this build knows), then swaps it in by renaming, keeping the replaced database as `<name>_replaced` until the next restore. Any `pg_restore` error fails it except version-skew `SET`, `COMMENT ON EXTENSION` and `CREATE SCHEMA public`. New settings `histmersion.backups.restore-timeout-seconds` (`HISTMERSION_RESTORE_TIMEOUT_SECONDS`, 14400) and `histmersion.backups.restore-jobs` (`HISTMERSION_RESTORE_JOBS`, 4); `timeout-seconds` now bounds dumps only. Master ran `pg_restore --clean` over the live database and reported a partial restore as success (data-safety review F1, F2, F5, F10) | restore, settings page, config reference, backup guide | the live database is never partly restored; a wrong archive costs the scratch copy only | proposed (data-safety lane, 2026-12-23) |
 | Coordinated bundle import prepares payloads outside the database transaction and rechecks the detached snapshot inside the write transaction. A changed snapshot refuses with `Bundle.Refused.ConcurrentSnapshot` and conflict outcome, cleaning newly published originals; master planned and wrote inside its import transaction | bundle import (S8) | prevent file I/O under the write transaction while refusing stale prepared writes | accepted (owner, 2026-12-20, bulk; veto later) |
