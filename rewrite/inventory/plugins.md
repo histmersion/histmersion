@@ -49,7 +49,8 @@ text.
 - [ ] discovery through `ServiceLoader` from the image's class path; reserved first-party names
 - [ ] typed plugin config under `plugins.<id>.*`, first-party settings mapped from `histmersion.acquire.*`,
       `histmersion.events.<catalogue>.*`, `histmersion.media.*`, `histmersion.agents.providers.<name>.*`
-      (`FirstPartySettings`); legacy `oa-index` mapping (#10, to be dropped)
+      (`FirstPartySettings`); the legacy `oa-index` mapping (#10) is dropped (owner, 2026-12-23): a block
+      naming no installed plugin is reported, not mapped (`design/plugin-ids-at-rest.md` §1, §3.5)
 - [ ] secret references (`value:`, `env:`, vault) resolved by vault plugins
 - [ ] the fetch chain (order, legal gate, `acquire.allow-unauthorised`, quotas; ADR 0038)
 - [ ] the hot component graph rebuilds the plugins a settings change concerns (ADR 0040)
