@@ -28,13 +28,21 @@ object SearchService:
 
   private trait Read:
     def spans(filter: Filter, scope: Search.Scope): Either[Problems, Vector[Histogram.Span]]
-    def rows(
+    def located(
         unit: Histogram.Unit,
         filter: Filter,
         scope: Search.Scope,
         places: Tree.Places
-    ): Either[Problems, Vector[Tree.Row]]
+    ): Either[Problems, Tree.Located]
     def undated(unit: Histogram.Unit, filter: Filter, scope: Search.Scope): Either[Problems, Histogram.Count]
+
+  private def located(
+      places: PlaceScopeService,
+      listed: Tree.Places,
+      rows: Vector[Tree.Row]
+  ): Either[Problems, Tree.Located] = listed match
+    case Tree.Places.Listed  => places.gazetteer(rows.flatMap(_.places).distinct).map(Tree.Located(rows, _))
+    case Tree.Places.Omitted => Right(Tree.Located(rows, Place.Gazetteer.empty))
 
   private def histogrammed(
       asked: Histogram.Asked,
@@ -60,20 +68,19 @@ object SearchService:
       tree <-
         if asked.treeless then Right(Tree.empty)
         else
-          for
-            rows <- read.rows(asked.unit, normal, scope, Tree.Places.of(asked.grouping))
-            gazetteer <-
-              if asked.grouping.regional then places.gazetteer(rows.flatMap(_.places).distinct)
-              else Right(Place.Gazetteer.empty)
-          yield Tree.grown(
-            grouping = asked.grouping,
-            asOf = asked.asOf,
-            window = Tree.Window(from = from, to = to),
-            shape = shape,
-            rows = rows,
-            gazetteer = gazetteer,
-            root = Tree.rooted(normal, scope)
-          )
+          read
+            .located(asked.unit, normal, scope, Tree.Places.of(asked.grouping))
+            .map(located =>
+              Tree.grown(
+                grouping = asked.grouping,
+                asOf = asked.asOf,
+                window = Tree.Window(from = from, to = to),
+                shape = shape,
+                rows = located.rows,
+                gazetteer = located.gazetteer,
+                root = Tree.rooted(normal, scope)
+              )
+            )
     yield Histogram(
       from = from,
       to = to,
@@ -139,6 +146,18 @@ object SearchService:
     private val chunks: AtomicReference[Map[(Filter.Words, Search.Generation), Vector[Search.Chunk]]] =
       AtomicReference(Map.empty)
     private val facets: AtomicReference[Map[Remembered.Facets, Vector[Facet.Counted]]] = AtomicReference(Map.empty)
+    private val indexed: AtomicReference[Option[(Search.Generation, SourcePlaces.Indexed)]] = AtomicReference(None)
+
+    def indexedAt(generation: Search.Generation)(
+        read: => Either[Problems, (Search.Generation, SourcePlaces.Indexed)]
+    ): Either[Problems, SourcePlaces.Indexed] =
+      indexed.get() match
+        case Some((held, index)) if held == generation => Right(index)
+        case Some(_) | None                            =>
+          read.map { (built, index) =>
+            indexed.set(Some(built -> index))
+            index
+          }
 
     def chunksOf(words: Filter.Words, generation: Search.Generation)(
         read: => Either[Problems, Vector[Search.Chunk]]
@@ -232,13 +251,7 @@ object SearchService:
             scope <- normal.words.fold[Either[Problems, Search.Scope]](Right(named))(words =>
               read(words, generation, named)
             )
-            labels <- asked.field match
-              case Facet.Field.Places =>
-                transactor.read(repository.linked(normal, scope)).flatMap(site.places.labelled)
-              case Facet.Field.Tags | Facet.Field.Authors | Facet.Field.Topics | Facet.Field.Status |
-                  Facet.Field.Provenance =>
-                Right(Vector.empty)
-            counted <- transactor.read(repository.facets(asked.field, normal, scope, labels))
+            counted <- transactor.read(repository.facets(asked.field, normal, scope))
           yield counted
         }
         facets <- gazetteered(
@@ -256,16 +269,44 @@ object SearchService:
         new Read:
           def spans(filter: Filter, scope: Search.Scope): Either[Problems, Vector[Histogram.Span]] =
             read(filter, scope).flatMap(chunked => transactor.read(repository.periods(asked.unit, filter, chunked)))
-          def rows(
+          def located(
               unit: Histogram.Unit,
               filter: Filter,
               scope: Search.Scope,
               places: Tree.Places
-          ): Either[Problems, Vector[Tree.Row]] =
-            read(filter, scope).flatMap(chunked => transactor.read(repository.rows(unit, filter, chunked, places)))
+          ): Either[Problems, Tree.Located] =
+            read(filter, scope).flatMap(chunked =>
+              if SourcePlaces.indexes(unit, filter, places) then
+                for
+                  held <- indexed
+                  rows <- transactor.read(repository.rows(unit, filter, chunked, Tree.Places.Omitted))
+                yield held.located(rows)
+              else
+                transactor
+                  .read(repository.rows(unit, filter, chunked, places))
+                  .flatMap(rows => SearchService.located(site.places, places, rows))
+            )
           def undated(unit: Histogram.Unit, filter: Filter, scope: Search.Scope): Either[Problems, Histogram.Count] =
             read(filter, scope).flatMap(chunked => transactor.read(repository.undated(unit, filter, chunked)))
       )
+
+    private def indexed: Either[Problems, SourcePlaces.Indexed] =
+      transactor
+        .read(repository.generation)
+        .flatMap(generation =>
+          remembered.indexedAt(generation)(
+            for
+              read <- transactor.snapshot(
+                for
+                  built <- repository.generation
+                  links <- repository.links
+                yield built -> SourcePlaces.Index.of(links)
+              )
+              (built, index) = read
+              gazetteer <- site.places.gazetteer(index.places)
+            yield built -> SourcePlaces.Indexed(index = index, gazetteer = gazetteer)
+          )
+        )
 
   final class InMemory(state: SharedState[LibraryState], placed: SharedState[Vector[Search.Placed]], site: Site)
       extends SearchService:
@@ -351,10 +392,10 @@ object SearchService:
           .filter(row => selects(normal, scope, row, library, links))
           .map(_.source)
         kept = chosen.map(_.citekey).toSet
-        linked = links.filter(link => kept.contains(link.finding.citekey))
+        linked = SourcePlaces.of(links.filter(link => kept.contains(link.finding.citekey)))
         labels <- asked.field match
           case Facet.Field.Places =>
-            site.places.labelled(linked.flatMap(_.places).distinct)
+            site.places.labelled(linked.map(_.place).distinct)
           case Facet.Field.Tags | Facet.Field.Authors | Facet.Field.Topics | Facet.Field.Status |
               Facet.Field.Provenance =>
             Right(Vector.empty)
@@ -376,13 +417,22 @@ object SearchService:
         new Read:
           def spans(filter: Filter, scope: Search.Scope): Either[Problems, Vector[Histogram.Span]] =
             Right(treeRows(asked.unit, filter, scope, Tree.Places.Omitted).map(_.span))
-          def rows(
+          def located(
               unit: Histogram.Unit,
               filter: Filter,
               scope: Search.Scope,
               places: Tree.Places
-          ): Either[Problems, Vector[Tree.Row]] =
-            Right(treeRows(unit, filter, scope, places))
+          ): Either[Problems, Tree.Located] =
+            if SourcePlaces.indexes(unit, filter, places) then
+              val index = SourcePlaces.Index.of(SourcePlaces.of(placed.get()))
+              site.places
+                .gazetteer(index.places)
+                .map(gazetteer =>
+                  SourcePlaces
+                    .Indexed(index = index, gazetteer = gazetteer)
+                    .located(treeRows(unit, filter, scope, Tree.Places.Omitted))
+                )
+            else SearchService.located(site.places, places, treeRows(unit, filter, scope, places))
           def undated(unit: Histogram.Unit, filter: Filter, scope: Search.Scope): Either[Problems, Histogram.Count] =
             Right(undatedRows(unit, filter, scope))
       )
@@ -477,7 +527,7 @@ object SearchService:
         field: Facet.Field,
         source: Source,
         findings: Vector[Finding],
-        linked: Vector[Search.Placed],
+        linked: Vector[SourcePlaces.Link],
         labelOf: Map[Place.Id, Place.Label]
     ): Vector[Facet.Value] = field match
       case Facet.Field.Tags =>
@@ -487,9 +537,8 @@ object SearchService:
         source.regions.map(Facet.Value.lift.carried(_)) ++
           findings.flatMap(_.region).map(Facet.Value.lift.carried(_)) ++
           linked
-            .filter(_.finding.citekey == source.citekey)
-            .flatMap(_.places)
-            .flatMap(labelOf.get)
+            .filter(_.citekey == source.citekey)
+            .flatMap(link => labelOf.get(link.place))
             .map(Facet.Value.lift.carried(_))
       case Facet.Field.Topics     => source.topics.map(Facet.Value.lift.carried(_))
       case Facet.Field.Status     => Vector(Facet.Value.of(source.status))

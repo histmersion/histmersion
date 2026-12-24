@@ -19,7 +19,11 @@ object Tree:
     case OfSource(citekey: Citekey)
     case OfFinding(id: Finding.Id)
 
-  final case class Row(key: Key, citekey: Citekey, title: Source.Title, span: Histogram.Span, places: Vector[Place.Id])
+  final case class Row(key: Key, citekey: Citekey, title: Source.Title, span: Histogram.Span, places: Vector[Place.Id]):
+    def placedAt(listed: Vector[Place.Id]): Row =
+      Row(key = key, citekey = citekey, title = title, span = span, places = listed)
+
+  final case class Located(rows: Vector[Row], gazetteer: Place.Gazetteer)
 
   enum Places derives CanEqual:
     case Listed, Omitted
@@ -272,7 +276,10 @@ object Tree:
         root: Option[Place.Id]
     ): Nested =
       val reach = rows.map(row => row.key -> ancestors(row.places.filter(live).toSet)).toMap
-      def at(id: Place.Id): Vector[Row] = rows.filter(row => reach.get(row.key).exists(_.contains(id)))
+      val byPlace = rows
+        .flatMap(row => reach.getOrElse(row.key, Set.empty[Place.Id]).toVector.map(id => id -> row))
+        .groupMap((id, _) => id)((_, row) => row)
+      def at(id: Place.Id): Vector[Row] = byPlace.getOrElse(id, Vector.empty)
       val ordering = Ordering
         .by[(Place.Id, Vector[Row]), Int](entry => -distinct(entry._2).number)
         .orElse(

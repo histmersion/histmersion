@@ -120,13 +120,11 @@ object Search:
     ): Either[Problems, Paging.Paged[Row]]
     def findings(citekeys: Vector[Citekey])(using ReadTx): Either[Problems, Vector[Placed]]
     def spots(filter: Filter, scope: Scope, page: Paging)(using ReadTx): Either[Problems, Paging.Paged[Spot]]
-    def linked(filter: Filter, scope: Scope)(using ReadTx): Either[Problems, Vector[Place.Id]]
+    def links(using ReadTx): Either[Problems, Vector[SourcePlaces.Link]]
     def periods(unit: Histogram.Unit, filter: Filter, scope: Scope)(using
         ReadTx
     ): Either[Problems, Vector[Histogram.Span]]
-    def facets(field: Facet.Field, filter: Filter, scope: Scope, labels: Vector[Place])(using
-        ReadTx
-    ): Either[Problems, Vector[Facet.Counted]]
+    def facets(field: Facet.Field, filter: Filter, scope: Scope)(using ReadTx): Either[Problems, Vector[Facet.Counted]]
     def generation(using ReadTx): Either[Problems, Generation]
     def chunks(words: Filter.Words)(using ReadTx): Either[Problems, Vector[Chunk]]
     def rows(unit: Histogram.Unit, filter: Filter, scope: Scope, places: Tree.Places)(using
