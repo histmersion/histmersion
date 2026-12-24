@@ -103,6 +103,22 @@ final class EventsJobRunnerSuite extends FunSuite:
     assertEquals(rig.drain(), Right(()))
     assertEquals(stage(rig, second), Stage.Cancelled)
 
+  test("a finished import's report gives the licence and citation of its catalogue, newest report first"):
+    val rig = scriptedRig(closed = false)
+    val _ = importing(rig)
+    assertEquals(rig.drain(), Right(()))
+    val newestFirst = rig.jobs.values.toVector.filter(job => Stage.same(one = job.stage, other = Stage.Done))
+    assertEquals(
+      CatalogueStanding.reported(newestFirst),
+      Map(
+        Event.Catalogue("gvp") -> CatalogueStanding.Terms(
+          Event.CatalogueInfo.Licence("terms"),
+          Event.CatalogueInfo.Citation("cite")
+        )
+      )
+    )
+    assertEquals(CatalogueStanding.reported(Vector.empty), Map.empty)
+
   test("a re-derivation cannot be stopped"):
     val rig = scriptedRig(closed = false)
     val job = rig.runner

@@ -30,7 +30,15 @@ import domain.automation.managers.{ManagerService, ManagerState, ScheduleService
 import domain.automation.scheduler.SchedulerService
 import domain.automation.subjects.{SubjectService, SubjectState}
 import domain.automation.worklists.QueueService
-import domain.catalogue.events.{Event, EventImportService, EventJobs, EventsControllers, EventService, GeometryCodec}
+import domain.catalogue.events.{
+  CatalogueStanding,
+  Event,
+  EventImportService,
+  EventJobs,
+  EventsControllers,
+  EventService,
+  GeometryCodec
+}
 import domain.catalogue.evidence.{Attestation, AttestationService, EventLinkService, EventMatcher}
 import domain.catalogue.evidence.passages.Passage
 import domain.catalogue.gazetteer.{
@@ -60,6 +68,7 @@ import domain.catalogue.places.{
 }
 import domain.catalogue.places.refinement.Service as RefinementService
 import domain.catalogue.places.stored.SiteTypeDecoder
+import domain.kernel.contribution.Contribution
 import domain.kernel.creator.Creator
 import domain.kernel.database.WriteTx
 import domain.kernel.entity.Id
@@ -1334,6 +1343,12 @@ object TestComposition:
         new Authorizer.Policy:
           def permits(principal: Principal): Set[Grant.Name] = Set(Grant.CatalogueRead.name)
       )
+    )
+
+  def catalogueStanding: CatalogueStanding =
+    CatalogueStanding(
+      Contribution.Directory.of(installed = Map.empty, known = Map.empty),
+      JobService.InMemory(SharedState(Map.empty[Id[Job], Job]), clock, Ids(clock, Random(41)))
     )
 
   def eventsLimits: EventsControllers.Limits =

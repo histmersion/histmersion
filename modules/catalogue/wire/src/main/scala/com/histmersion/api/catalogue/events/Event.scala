@@ -4,6 +4,7 @@ package api.catalogue.events
 import api.catalogue.pictures.CardPicture
 import api.catalogue.places.Place
 import api.kernel.Markdown
+import api.kernel.contribution.PluginStanding
 import api.kernel.creator.Creation
 import api.kernel.time.Year
 import kernel.Newtype
@@ -509,9 +510,14 @@ object Event:
       title: CatalogueTitle,
       licence: Licence,
       citation: Citation,
-      home: Home
+      home: Option[Home],
+      records: CatalogueRecords,
+      standing: PluginStanding
   ) derives KindlingsJsonValueCodec,
         KindlingsSchema
+
+  type CatalogueRecords = CatalogueRecords.T
+  object CatalogueRecords extends Newtype[Long, Pure]
 
   final case class Put(
       label: Label,

@@ -33,6 +33,7 @@ final class WorkerStartupSuite extends FunSuite:
       NonEmptyVector.one(DatabaseProblem.Disconnected(Fault(Fault.Failure("recovery connection"), None)))
     val jobs = new JobService:
       export delegate.{
+        completed,
         counts,
         create,
         detail,

@@ -209,6 +209,18 @@ abstract class JobServiceContract extends FunSuite:
       )
     }
 
+  test("the completed jobs of a kind are its done ones, newest first, the others left out"):
+    service { jobs =>
+      val first = walked(jobs, Stage.Running)
+      val second = walked(jobs, Stage.Running)
+      val _ = walked(jobs, Stage.Running)
+      val doneFirst = jobs.done(job = first.id, summary = Job.Progress("one")).getOrElse(fail("done"))
+      val doneSecond = jobs.done(job = second.id, summary = Job.Progress("two")).getOrElse(fail("done"))
+      val expected = Vector(doneFirst, doneSecond).sortBy(job => (job.updated, job.id.toString)).reverse
+      assertEquals(jobs.completed(ocr), Right(expected))
+      assertEquals(jobs.completed(Job.Kind("zq-other")), Right(Vector.empty))
+    }
+
   test("a running job concludes done or failed with its summary kept as progress, and a queued one is a lost race"):
     service { jobs =>
       val job = walked(jobs, Stage.Running)

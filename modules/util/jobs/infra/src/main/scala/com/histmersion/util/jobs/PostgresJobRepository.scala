@@ -49,6 +49,20 @@ final class PostgresJobRepository extends Job.Repository:
         }
       }
 
+  def completed(kind: Job.Kind)(using ReadTx): Either[Problems, Vector[Job]] =
+    sql"""$columns WHERE kind = $kind AND status = ${wire(Stage.Done)}
+          ORDER BY updated_at DESC, id COLLATE "C" DESC"""
+      .query[JobRow]
+      .rows
+      .flatMap { rows =>
+        rows.foldLeft[Either[Problems, Vector[Job]]](Right(Vector.empty)) { (prior, row) =>
+          for
+            jobs <- prior
+            job <- decoded(Vector(row))
+          yield jobs ++ job
+        }
+      }
+
   def transition(moved: Job, from: Stage)(using WriteTx): Either[Problems, Job] =
     counted(
       moved,
