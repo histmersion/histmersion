@@ -97,9 +97,10 @@ final class SourcePlacesSuite extends FunSuite:
       val index = SourcePlaces.Index.of(links)
       links.toSet == specified && links == links.distinct.sorted &&
       SourcePlaces.of(placed.reverse) == links &&
-      placed.map(_.finding.citekey).distinct.forall(citekey =>
-        index.placesOf(citekey) == links.filter(_.citekey == citekey).map(_.place)
-      )
+      placed
+        .map(_.finding.citekey)
+        .distinct
+        .forall(citekey => index.placesOf(citekey) == links.filter(_.citekey == citekey).map(_.place))
     }
     val checked = Test.check(Test.Parameters.default.withMinSuccessfulTests(500), property)
     assert(checked.passed, checked.status.toString)
