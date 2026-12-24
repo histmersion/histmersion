@@ -1,9 +1,11 @@
 package com.histmersion
 package domain.library.acquisition
 
+import api.kernel.contribution.PluginStanding as WireStanding
 import api.kernel.problem.Problem as WireProblem
 import api.kernel.time.Year as WireYear
 import api.library.acquisition.{Candidate as WireCandidate, Research as WireResearch, Worklist as WireWorklist}
+import domain.kernel.contribution.Contribution
 import domain.kernel.creator.Creator
 import domain.kernel.grant.Granted
 import domain.kernel.paging.Paging
@@ -22,7 +24,8 @@ final class AcquisitionControllers(
     generation: Live[Option[Attempt.Generation]],
     candidateLimits: Live[CandidateService.Limits],
     facts: AcquisitionFacts,
-    otherWork: OpenWorkControllers
+    otherWork: OpenWorkControllers,
+    contributions: Contribution.Directory
 ):
   import AcquisitionControllers.*
 
@@ -38,7 +41,7 @@ final class AcquisitionControllers(
         val history = checks.getOrElse(item.id, Vector.empty)
         WireWorklist.Check.of(
           WireWorklist.Id.lift.carried(item.id),
-          history.map(wireAttempt),
+          history.map(wireAttempt(_, contributions)),
           WireWorklist.Tries.lift.carried(Attempt.Tries.of(history))
         )
       },
@@ -197,7 +200,7 @@ final class AcquisitionControllers(
             Worklist.Time.of(clock)
           )
         ),
-        history.map(wireAttempt)
+        history.map(wireAttempt(_, contributions))
       )
 
 object AcquisitionControllers:
@@ -347,7 +350,13 @@ object AcquisitionControllers:
     case Verdict.Borrow              => WireResearch.Verdict.Borrow
     case Verdict.NoFreeCopy(recheck) => WireResearch.Verdict.NoFreeCopy(WireWorklist.At.lift.carried(recheck))
     case Verdict.NoIdentifier        => WireResearch.Verdict.NoIdentifier
-  private def wireAttempt(attempt: Attempt): WireResearch.Attempt =
+  private def standing(fetcher: Attempt.Provider, contributions: Contribution.Directory): WireStanding =
+    contributions.standing(Contribution(Contribution.Kind.Fetcher, Contribution.Id.lift.rewrapped(fetcher))) match
+      case Contribution.Standing.Installed(plugin) => WireStanding.Installed(WireStanding.Plugin.lift.carried(plugin))
+      case Contribution.Standing.Known(plugin)     => WireStanding.Known(WireStanding.Plugin.lift.carried(plugin))
+      case Contribution.Standing.NotInstalled      => WireStanding.NotInstalled
+
+  private def wireAttempt(attempt: Attempt, contributions: Contribution.Directory): WireResearch.Attempt =
     val outcome = attempt.outcome match
       case Attempt.Outcome.Closed(citekey) => WireResearch.Outcome.Closed(WireWorklist.Label.lift.carried(citekey))
       case Attempt.Outcome.Fetched(source) => WireResearch.Outcome.Fetched(WireResearch.Provider.lift.carried(source))
@@ -371,6 +380,7 @@ object AcquisitionControllers:
       attempt.answers.map(a =>
         WireResearch.Answer(
           WireResearch.Provider.lift.carried(a.fetcher),
+          standing(a.fetcher, contributions),
           a.said match
             case Attempt.Said.NoIdentifier   => WireResearch.Said.NoIdentifier
             case Attempt.Said.NotHeld        => WireResearch.Said.NotHeld

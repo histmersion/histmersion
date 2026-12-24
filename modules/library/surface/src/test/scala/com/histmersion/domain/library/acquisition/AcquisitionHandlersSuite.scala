@@ -8,6 +8,7 @@ import api.library.acquisition.{
   Worklist as WireWorklist
 }
 import domain.automation.subjects.{OpenWork, OpenWorkService}
+import domain.kernel.contribution.Contribution
 import domain.kernel.paging.Paging
 import domain.kernel.principal.Principal
 import domain.kernel.problem.Outcome
@@ -65,7 +66,8 @@ final class AcquisitionHandlersSuite extends FunSuite:
         OpenWorkControllers(
           OpenWorkService.InMemory(SharedState(OpenWork.Snapshot.empty)),
           Live.fixed(Set.empty)
-        )
+        ),
+        Contribution.Directory.of(installed = Map.empty, known = Map.empty)
       ),
       Authorizer(policy)
     )

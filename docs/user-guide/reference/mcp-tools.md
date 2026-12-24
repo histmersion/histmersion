@@ -83,7 +83,10 @@ It requires `catalogue.read` and uses the same operation as `GET /api/events/cat
 On `next`, acquisition reads are `acquire_list`, `candidates`,
 `candidate_watches`, `research_state` and `acquire_why` (`id`). They require
 `library.read`. `research_state` combines open approvals, acquisitions, tasks and
-paused runs, with optional `kind`, `goal` and `who` filters. Writes require
+paused runs, with optional `kind`, `goal` and `who` filters. `acquire_why` names each fetcher that answered
+with its plugin's standing: `unpaywall (oa-unpaywall)` when installed, `pmc-text (pmc, not loaded)` for a
+built-in plugin that is switched off, `doab (not installed)` for a plugin that is no longer installed; the
+answers of a removed plugin are kept and shown, never hidden (JSON: `standing`). Writes require
 `library.write`: `acquire_add`, `acquire_recheck`, `candidates_mark` and `candidates_sweep`. An
 acquisition item is changed or removed with `queue_patch` and `queue_delete`, which need
 `library.write` for it.
