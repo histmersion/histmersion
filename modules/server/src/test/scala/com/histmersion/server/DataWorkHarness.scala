@@ -238,7 +238,7 @@ object DataWorkHarness:
           "HISTMERSION_CONVERTER_URL" -> "http://127.0.0.1:9",
           "XDG_CACHE_HOME" -> scratch.path(Key("cache")).shown,
           "XDG_DATA_HOME" -> scratch.path(Key("share")).shown
-        ),
+        ) ++ PostgresFixture.searchPath.map("PATH" -> _),
         userHome = scratch.path(Key("home")).shown,
         temporary = scratch.path(Key("tmp")).shown,
         platform = SystemContext.Platform.Other,
