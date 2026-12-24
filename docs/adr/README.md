@@ -28,7 +28,8 @@ What follows from it, good and bad, and what would change it.
 The files (and functions) that implement it, so a reader of the code can find the reason and the reverse.
 ```
 
-Records are never renumbered. A record that no longer holds is marked superseded rather than edited into a
+Records are never renumbered, and a new record takes a number no other record has (`scripts/docs/numbering.py`, run by
+the docs check; 0018 and 0066–0068 number two records each from before that check). A record that no longer holds is marked superseded rather than edited into a
 different decision. Group related decisions into one record; one record per comment is too fine.
 
 ## Rewrite status
