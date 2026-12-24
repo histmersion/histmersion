@@ -42,7 +42,8 @@ final class QueueItemMarkdownSuite extends FunSuite:
         item(QueueItem.Id(2), QueueItem.Text("prose"), None, QueueItem.Status("note"))
       ),
       checks = Vector.empty,
-      goals = Vector.empty
+      goals = Vector.empty,
+      older = None
     )
     assertEquals(
       QueueItem.Listing.markdown(listing),
@@ -60,8 +61,13 @@ final class QueueItemMarkdownSuite extends FunSuite:
     )
     assertEquals(
       QueueItem.Listing.markdown(
-        QueueItem
-          .Listing(QueueImported.List("tasks"), items = Vector.empty, checks = Vector.empty, goals = Vector.empty)
+        QueueItem.Listing(
+          QueueImported.List("tasks"),
+          items = Vector.empty,
+          checks = Vector.empty,
+          goals = Vector.empty,
+          older = None
+        )
       ),
       Markdown.lines(Vector("_tasks: nothing queued._"))
     )
