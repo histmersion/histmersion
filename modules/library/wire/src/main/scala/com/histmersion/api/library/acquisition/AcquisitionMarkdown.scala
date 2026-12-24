@@ -34,7 +34,7 @@ object AcquisitionMarkdown:
           answer.attempts.flatMap(a =>
             Vector("", s"- ${a.at.shown} · ${a.trigger.toString} · ${outcome(a.outcome)}") ++
               a.answers.map(answer =>
-                s"  - ${answer.fetcher.shown}: ${answer.said.toString} — ${answer.why.text.shown}"
+                s"  - ${answer.fetcher.shown}${answer.standing.note}: ${answer.said.toString} — ${answer.why.text.shown}"
               )
           )
       )

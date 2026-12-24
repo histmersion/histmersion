@@ -1,6 +1,7 @@
 package com.histmersion
 package api.library.acquisition
 
+import api.kernel.contribution.PluginStanding
 import api.kernel.problem.Problem
 import kernel.Newtype
 import kernel.boundary.json.NewtypeJson.given
@@ -262,7 +263,9 @@ object Research:
       LicenceForbids
   enum Scripts derives KindlingsJsonValueCodec, KindlingsSchema:
     case Allowed, Refused
-  final case class Answer(fetcher: Provider, said: Said, why: Problem) derives KindlingsJsonValueCodec, KindlingsSchema
+  final case class Answer(fetcher: Provider, standing: PluginStanding, said: Said, why: Problem)
+      derives KindlingsJsonValueCodec,
+        KindlingsSchema
   final case class Oa(
       status: Option[Worklist.Status],
       url: Option[Url],

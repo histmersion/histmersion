@@ -1,12 +1,21 @@
 package com.histmersion
 package api.library.acquisition
 
+import api.kernel.contribution.PluginStanding as Standing
+import api.kernel.problem.Problem
+import kernel.Newtype
 import kernel.boundary.text.Show.shown
 
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString}
+import io.github.iltotore.iron.constraint.any.Pure
 import munit.FunSuite
 
+import java.time.Instant
+
 final class AcquisitionMarkdownSuite extends FunSuite:
+  private object Moment extends Newtype[Instant, Pure]:
+    def at(text: String): T = carry(Instant.parse(text))
+
   private def item(
       id: Worklist.Id,
       text: Worklist.Text,
@@ -58,3 +67,36 @@ final class AcquisitionMarkdownSuite extends FunSuite:
     val input = readFromString[Worklist.New]("{\"text\":\"Synthetic item\"}")
     assertEquals(input.topic, None)
     assertEquals(input.status, None)
+
+  test("an answer from a fetcher no installed plugin has renders its id as not installed, beside the installed ones"):
+    def answer(fetcher: Research.Provider, standing: Standing): Research.Answer =
+      Research.Answer(
+        fetcher,
+        standing,
+        Research.Said.NotHeld,
+        Problem(Problem.Group("acquire"), Problem.Case("NotHeld"), Problem.Text("no copy"))
+      )
+    val history = Research.History(
+      Worklist.Id(7),
+      Worklist.Text("Get 10.5555/zq"),
+      Research.Verdict.Borrow,
+      Vector(
+        Research.Attempt(
+          Worklist.At.lift.carried(Moment.at("2026-12-01T00:00:00Z")),
+          Research.Trigger.Recheck,
+          Research.Generation("g"),
+          Research.Outcome.NoCopy,
+          Vector(
+            answer(Research.Provider("zq-gone"), Standing.NotInstalled),
+            answer(Research.Provider("unpaywall"), Standing.Installed(Standing.Plugin("oa-unpaywall"))),
+            answer(Research.Provider("pmc-text"), Standing.Known(Standing.Plugin("pmc")))
+          ),
+          None
+        )
+      )
+    )
+    val rendered = AcquisitionOperations.markdown(AcquisitionOperations.Why, Worklist.Id(7), history).shown
+    assert(rendered.contains("  - zq-gone (not installed): NotHeld — no copy"), rendered)
+    assert(rendered.contains("  - unpaywall (oa-unpaywall): NotHeld"), rendered)
+    assert(rendered.contains("  - pmc-text (pmc, not loaded): NotHeld"), rendered)
+    assertEquals(readFromString[Research.History](writeToString[Research.History](history)), history)
