@@ -366,8 +366,13 @@ object CatalogueContributionSuite extends Assertions:
                 val location = Carried.Site(active.clock, active.ids, active.origin)
                 Writers(
                   SourceService.InMemory(library, active),
-                  PlaceService
-                    .InMemory(state, GeometryCodec(), GazetteerService.ToleranceKm(10.0), exchange = Some(location)),
+                  PlaceService.InMemory(
+                    state,
+                    GeometryCodec(),
+                    GazetteerService.ToleranceKm(10.0),
+                    exchange = Some(location),
+                    candidates = Place.Search.Candidates(200)
+                  ),
                   EventService.InMemory(
                     state,
                     GeometryCodec(),
