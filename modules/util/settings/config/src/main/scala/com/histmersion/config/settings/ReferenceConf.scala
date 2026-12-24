@@ -1,7 +1,9 @@
-package com.histmersion.config.settings
+package com.histmersion
+package config.settings
 
-import com.histmersion.kernel.boundary.config.NewtypeConfig.given
-import com.histmersion.util.settings.{Catalogue, Setting}
+import kernel.boundary.config.NewtypeConfig.given
+import util.settings.{Catalogue, Setting}
+
 import hearth.kindlings.sconfigderivation.ConfigReader
 import org.ekrich.config.{
   Config,
@@ -13,6 +15,7 @@ import org.ekrich.config.{
   ConfigValueFactory,
   ConfigValueType
 }
+
 import scala.jdk.CollectionConverters.*
 
 final class ReferenceConf private (text: String):

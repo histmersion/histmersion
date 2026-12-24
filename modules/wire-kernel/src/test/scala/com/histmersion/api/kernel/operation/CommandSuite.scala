@@ -1,4 +1,5 @@
-package com.histmersion.api.kernel.operation
+package com.histmersion
+package api.kernel.operation
 
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString}
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
