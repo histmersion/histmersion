@@ -1264,11 +1264,14 @@ object Event:
     object Licence extends Newtype[String, Pure]:
       private[catalogue] def lifted(raw: String): Licence = carry(raw)
       private[catalogue] def rawOf(value: Licence): String = unwrap(value)
+      def unregistered: Licence = Licence("licence unknown: the catalogue's plugin is not installed")
 
     type Citation = Citation.T
     object Citation extends Newtype[String, Pure]:
       private[catalogue] def lifted(raw: String): Citation = carry(raw)
       private[catalogue] def rawOf(value: Citation): String = unwrap(value)
+      def unregistered(provider: Event.Catalogue): Citation =
+        carry(s"${Event.Catalogue.rawOf(provider)} (catalogue plugin not installed)")
 
     type RetrievedAt = RetrievedAt.T
     object RetrievedAt extends Newtype[String, Pure]:

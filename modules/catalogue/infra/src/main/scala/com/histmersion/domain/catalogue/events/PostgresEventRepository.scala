@@ -483,10 +483,10 @@ final class PostgresEventRepository(
             .getOrElse(Event.CatalogueRef.Title.lifted(provider)),
           licence = info
             .map(i => Event.CatalogueRef.Licence.lifted(Event.CatalogueInfo.Licence.rawOf(i.licence)))
-            .getOrElse(Event.CatalogueRef.Licence.lifted("")),
+            .getOrElse(Event.CatalogueRef.Licence.unregistered),
           citation = info
             .map(i => Event.CatalogueRef.Citation.lifted(Event.CatalogueInfo.Citation.rawOf(i.citation)))
-            .getOrElse(Event.CatalogueRef.Citation.lifted("")),
+            .getOrElse(Event.CatalogueRef.Citation.unregistered(Event.Catalogue.lifted(provider))),
           vei = vei.map(Event.CatalogueRef.Vei.lifted),
           magnitude = magnitude.map(Event.CatalogueRef.Magnitude.lifted),
           deaths = deaths.map(Event.CatalogueRef.Deaths.lifted),

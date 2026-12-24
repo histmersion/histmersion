@@ -462,10 +462,10 @@ object EventImportService:
           .getOrElse(Event.CatalogueRef.Title.lift.carried(record.provider)),
         licence = info
           .map(found => Event.CatalogueRef.Licence.lift.carried(found.licence))
-          .getOrElse(Event.CatalogueRef.Licence.lifted("")),
+          .getOrElse(Event.CatalogueRef.Licence.unregistered),
         citation = info
           .map(found => Event.CatalogueRef.Citation.lift.carried(found.citation))
-          .getOrElse(Event.CatalogueRef.Citation.lifted("")),
+          .getOrElse(Event.CatalogueRef.Citation.unregistered(record.provider)),
         vei = record.vei.map(vei => Event.CatalogueRef.Vei.lift.carried(vei)),
         magnitude = record.magnitude.map(magnitude => Event.CatalogueRef.Magnitude.lift.carried(magnitude)),
         deaths = record.deaths.map(deaths => Event.CatalogueRef.Deaths.lift.carried(deaths)),
