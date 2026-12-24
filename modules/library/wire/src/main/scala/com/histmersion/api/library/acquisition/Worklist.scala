@@ -49,13 +49,16 @@ object Worklist:
         case Research.Outcome.Fetched(source) =>
           s"a legal copy found (${source.shown}) — converting; the item closes once it is stored"
         case Research.Outcome.NoCopy =>
-          "no legal copy (" + last.answers.map(a => s"${a.fetcher.shown}: ${a.why.text.shown}").mkString("; ") + ")"
-        case Research.Outcome.Failed(why)       => "failed: " + why.toVector.map(_.text.shown).mkString("; ")
-        case Research.Outcome.OldCheck(note, _) => note.fold("old check")(_.shown)
+          "no legal copy (" + last.answers
+            .map(a => s"${a.fetcher.shown}${a.standing.note}: ${a.why.text.shown}")
+            .mkString("; ") + ")"
+        case Research.Outcome.Failed(why)                 => "failed: " + why.toVector.map(_.text.shown).mkString("; ")
+        case Research.Outcome.OldCheck(note, _)           => note.fold("old check")(_.shown)
+        case found @ Research.Outcome.Unreadable(_, _, _) => Research.Outcome.unreadable(found)
       last.outcome match
         case Research.Outcome.OldCheck(Some(note), _) => note
         case Research.Outcome.Closed(_) | Research.Outcome.Fetched(_) | Research.Outcome.NoCopy |
-            Research.Outcome.Failed(_) | Research.Outcome.OldCheck(None, _) =>
+            Research.Outcome.Failed(_) | Research.Outcome.OldCheck(None, _) | Research.Outcome.Unreadable(_, _, _) =>
           carry((s"checked ${last.at.shown.take(10)}: $result").take(500))
     }
   type At = At.T
@@ -105,11 +108,12 @@ object Worklist:
     def of(item: Id, history: Vector[Research.Attempt], tries: Tries): Option[Check] =
       history.headOption.zip(Reason.checked(history)).map { (last, reason) =>
         val status = last.outcome match
-          case Research.Outcome.Closed(_)      => Status("closed")
-          case Research.Outcome.Fetched(_)     => Status("fetched")
-          case Research.Outcome.NoCopy         => Status("no-copy")
-          case Research.Outcome.Failed(_)      => Status("failed")
-          case Research.Outcome.OldCheck(_, _) => Status("legacy")
+          case Research.Outcome.Closed(_)           => Status("closed")
+          case Research.Outcome.Fetched(_)          => Status("fetched")
+          case Research.Outcome.NoCopy              => Status("no-copy")
+          case Research.Outcome.Failed(_)           => Status("failed")
+          case Research.Outcome.OldCheck(_, _)      => Status("legacy")
+          case Research.Outcome.Unreadable(_, _, _) => Status("unreadable")
         Check(item, last.at, status, reason, tries)
       }
 

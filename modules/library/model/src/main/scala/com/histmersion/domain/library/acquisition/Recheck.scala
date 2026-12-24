@@ -74,7 +74,7 @@ object Recheck:
         Worklist.Time.due(at = Worklist.Time.dayStart(now), now = a.attemptedAt) && (a.outcome match
           case Attempt.Outcome.Fetched(_) => true
           case Attempt.Outcome.Closed(_) | Attempt.Outcome.NoCopy | Attempt.Outcome.Failed(_) |
-              Attempt.Outcome.Legacy(_, _) =>
+              Attempt.Outcome.Legacy(_, _) | Attempt.Outcome.Unreadable(_, _, _) =>
             false)
       )
     )
@@ -188,8 +188,10 @@ object Recheck:
     Count.of(
       attempts.filter(attempt =>
         Worklist.Time.due(at = start, now = attempt.attemptedAt) && (attempt.outcome match
-          case Attempt.Outcome.Fetched(_) | Attempt.Outcome.NoCopy | Attempt.Outcome.Failed(_) => true
-          case Attempt.Outcome.Closed(_) | Attempt.Outcome.Legacy(_, _)                        => false)
+          case Attempt.Outcome.Fetched(_) | Attempt.Outcome.NoCopy | Attempt.Outcome.Failed(_) |
+              Attempt.Outcome.Unreadable(_, _, _) =>
+            true
+          case Attempt.Outcome.Closed(_) | Attempt.Outcome.Legacy(_, _) => false)
       )
     )
 
