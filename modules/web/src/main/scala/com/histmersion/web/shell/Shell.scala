@@ -114,6 +114,7 @@ final class Shell(
       ),
       desk.taskBar,
       child <-- locked.map(locked => if locked then emptyNode else desk.element),
+      child <-- config.state.map(Explore.ready).distinct.map(_.fold(emptyNode)(previews)),
       onMountCallback(_ =>
         session.run(())
         version.run(())
@@ -187,6 +188,10 @@ final class Shell(
         span(child.text <-- version.state.map(Shell.versionLine), Classes.bound(version.state.map(Shell.statusClasses)))
       )
     )
+
+  private def previews(settings: UiConfig): HtmlElement =
+    val preview = Preview(transport, settings, Preview.Pause.Configured)
+    div(child <-- entitlements.map(preview.element))
 
   private def search(settings: UiConfig): HtmlElement =
     val draft = SearchDraft(

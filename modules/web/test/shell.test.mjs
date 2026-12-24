@@ -92,3 +92,55 @@ test("the theme button cycles light, dark and the system's, keeps the choice on 
     assert.ok(unset[0].value === undefined || unset[0].value === null, "and the setting is unset");
   });
 });
+
+const eruption = {
+  event: {
+    id: "vesuvius-79", label: "The eruption of Vesuvius", kind: "eruption", timeSpan: { notBefore: 79, notAfter: 79 },
+    historicity: "historical", description: "Pompeii and Herculaneum are buried.", scale: "local", scaleStated: true,
+    tier: "attested", precision: "exact",
+  },
+  children: [], datings: [], edges: [], participants: [], media: [], tier: "attested", names: [], catalogue: [],
+  sources: [], findings: [], articles: [], candidates: [], leads: [], corrections: [],
+};
+
+test("a link to an event previews it on hover and focus, pins on a click and closes with Escape", { timeout: 60000 }, async () => {
+  const linked = process.env.HISTMERSION_WEB_LINKED;
+  const server = await servePoints(linked, { answers: { "/api/events/vesuvius-79": eruption } });
+  const browser = await chromium.launch({ args: ["--enable-unsafe-swiftshader"] });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    const thrown = [];
+    page.on("pageerror", (error) => thrown.push(error.message));
+    await page.goto(`${server.origin}/explore`);
+    await page.locator(".explore-grid").waitFor();
+    await page.evaluate(() => {
+      const link = document.createElement("a");
+      link.href = "/event/vesuvius-79";
+      link.textContent = "Vesuvius";
+      link.id = "probe";
+      document.querySelector(".shell-bar").append(link);
+    });
+    const card = page.getByRole("dialog", { name: "Preview" });
+    const started = Date.now();
+    await page.locator("#probe").hover();
+    await card.filter({ hasText: "The eruption of Vesuvius" }).waitFor();
+    assert.match(await card.textContent(), /eruption · 79 CE|eruption · 79/);
+    assert.match(await card.textContent(), /Pompeii and Herculaneum/);
+    const shownAfter = Date.now() - started;
+    await card.click();
+    await page.locator(".shell-brand").hover();
+    assert.ok(await card.isVisible(), "a pinned card stays when the pointer leaves");
+    await page.keyboard.press("Escape");
+    await card.waitFor({ state: "hidden" });
+    const asked = server.requests.filter((path) => path.startsWith("/api/events/vesuvius-79")).length;
+    await page.locator("#probe").focus();
+    await card.waitFor();
+    assert.equal(server.requests.filter((path) => path.startsWith("/api/events/vesuvius-79")).length, asked,
+      "focus shows the kept card without asking again");
+    assert.ok(shownAfter < 5000, `shown after ${shownAfter} ms`);
+    assert.deepEqual(thrown, []);
+  } finally {
+    await browser.close();
+    await server.close();
+  }
+});

@@ -412,6 +412,57 @@ body {
   text-decoration: none;
 }
 
+:root {
+  --preview-x: 0;
+  --preview-y: 0;
+  --layer-preview: 5000;
+  --preview-w: min(22rem, 90vw);
+}
+
+.preview-card {
+  position: fixed;
+  left: clamp(4px, calc(var(--preview-x) * 1px), calc(100vw - var(--preview-w) - 8px));
+  top: calc(var(--preview-y) * 1px + 6px);
+  z-index: var(--layer-preview);
+  box-sizing: border-box;
+  width: var(--preview-w);
+  padding: var(--gap-inline) var(--bar-px);
+  background: var(--surface-raised);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 8px 28px var(--shadow);
+  font-size: var(--fs-sm);
+}
+
+.preview-card.is-pinned {
+  border-color: var(--accent);
+}
+
+.preview-card.is-hidden {
+  display: none;
+}
+
+.preview-close {
+  float: right;
+}
+
+.preview-card:not(.is-pinned) .preview-close {
+  visibility: hidden;
+}
+
+.preview-title {
+  font-weight: var(--fw-strong);
+}
+
+.preview-text {
+  display: -webkit-box;
+  margin: var(--gap-inline) 0 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  line-clamp: 4;
+}
+
 .sr-only {
   position: absolute;
   width: 1px;
