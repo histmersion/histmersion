@@ -1,9 +1,12 @@
-package com.histmersion.domain.library.acquisition
+package com.histmersion
+package domain.library.acquisition
 
-import com.histmersion.util.nonempty.NonEmptyVector
+import util.nonempty.NonEmptyVector
+
 import hearth.kindlings.optics.syntax.*
-import java.time.{Clock, Duration, Instant, ZoneOffset}
 import munit.FunSuite
+
+import java.time.{Clock, Duration, Instant, ZoneOffset}
 
 final class VerdictSuite extends FunSuite:
   private def clock: Clock = Clock.fixed(Instant.parse("2026-12-06T10:00:00Z"), ZoneOffset.UTC)

@@ -1,12 +1,15 @@
-package com.histmersion.domain.library.acquisition
+package com.histmersion
+package domain.library.acquisition
+
+import domain.kernel.creator.Creator
+import domain.kernel.grant.Granted
+import domain.kernel.principal.Principal
+import kernel.boundary.db.NewtypeDb.given
+import util.database.{Instance, TestDatabase}
+import util.database.Sql.written
 
 import com.augustnagro.magnum.sql
-import com.histmersion.domain.kernel.creator.Creator
-import com.histmersion.domain.kernel.grant.Granted
-import com.histmersion.domain.kernel.principal.Principal
-import com.histmersion.kernel.boundary.db.NewtypeDb.given
-import com.histmersion.util.database.{Instance, TestDatabase}
-import com.histmersion.util.database.Sql.written
+
 import java.time.{Clock, Instant, ZoneOffset}
 
 final class PostgresAttemptServiceSuite extends AttemptServiceContract:
