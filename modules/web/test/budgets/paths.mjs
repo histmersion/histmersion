@@ -177,6 +177,8 @@ async function vectorMap(page, serverUrl, base, { at = '37.9,25.4,7' } = {}) {
   const longTasks = (await page.evaluate(() => window.__budgets.longTasks)).filter(task => task.start >= navigated);
   const pan = await mapPan(page);
   const zoom = await mapZoom(page);
+  const fold = page.getByRole('button', { name: /^Map and layers/ });
+  if (await fold.getAttribute('aria-expanded') === 'false') await fold.click();
   const names = page.getByRole('button', { name: 'Place names' });
   const language = page.getByRole('combobox', { name: 'Names in' });
   const options = await measure(page, async () => {
