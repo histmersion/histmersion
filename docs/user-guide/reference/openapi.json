@@ -2459,34 +2459,6 @@
         "title": "CatalogueInfo",
         "type": "object"
       },
-      "CatalogueProvider": {
-        "properties": {
-          "citation": {
-            "type": "string"
-          },
-          "home": {
-            "type": "string"
-          },
-          "id": {
-            "type": "string"
-          },
-          "licence": {
-            "type": "string"
-          },
-          "title": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "title",
-          "licence",
-          "citation",
-          "home"
-        ],
-        "title": "CatalogueProvider",
-        "type": "object"
-      },
       "CatalogueRef": {
         "properties": {
           "citation": {
@@ -29272,7 +29244,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/CatalogueProvider"
+                    "$ref": "#/components/schemas/CatalogueInfo"
                   },
                   "type": "array"
                 }

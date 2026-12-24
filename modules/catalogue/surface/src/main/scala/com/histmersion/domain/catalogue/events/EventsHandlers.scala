@@ -33,8 +33,6 @@ final class EventsHandlers(
         authorizer
           .lend(Grant.CatalogueRead, principal)(current.corrections(input._1, input._2, input._3, input._4))
           .flatten
-      case EventsOperations.Catalogues =>
-        authorizer.lend(Grant.CatalogueRead, principal)(current.catalogues()).flatten
       case EventsOperations.Leads =>
         authorizer.lend(Grant.CatalogueRead, principal)(current.leads(input)).flatten
       case EventsOperations.Put =>

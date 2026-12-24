@@ -24,7 +24,7 @@ sealed trait EventCataloguesOperations[I, O]
 
 object EventCataloguesOperations extends Catalogue[EventCataloguesOperations], Rendered[EventCataloguesOperations]:
   case object List
-      extends EventCataloguesOperations[Unit, Vector[CatalogueProvider]]
+      extends EventCataloguesOperations[Unit, Vector[Event.CatalogueInfo]]
       with Requires[Permission.CatalogueRead]
 
   override def words[I, O](declared: EventCataloguesOperations[I, O]): Vector[Command.Word] = declared match
@@ -36,20 +36,27 @@ object EventCataloguesOperations extends Catalogue[EventCataloguesOperations], R
     case List =>
       Operation(
         Operation.Id("event_catalogues"),
-        Operation.Summary("the registered event catalogues, their citations and licences"),
+        Operation.Summary(
+          "the registered event catalogues and every catalogue with stored records, with licence, citation, record count and plugin standing"
+        ),
         Surfaces.All,
         Exchange.get(
           Input.empty.at("api", "events", "catalogues"),
-          Output.body(Operation.json[Vector[CatalogueProvider]](using codec, shape))
+          Output.body(Operation.json[Vector[Event.CatalogueInfo]](using codec, shape))
         )
       )
 
   def markdown[I, O](declared: EventCataloguesOperations[I, O], asked: I, answer: O): Markdown = declared match
     case List =>
       Markdown.lines(
-        answer.map(info => s"${info.id.shown}: ${info.title.shown} (${info.licence.shown}) — ${info.citation.shown}")
+        Vector(s"### ${answer.size} catalogue(s)", "") ++
+          answer.map(c =>
+            s"- **${c.title.shown}** `${c.id.shown}`${c.standing.note}" + c.home.fold("")(home => s" — ${home.shown}") +
+              s" · ${c.records.shown} record(s) · licence: ${c.licence.shown} · cite: ${c.citation.shown}"
+          )
       )
 
-  private def codec: KindlingsJsonValueCodec[Vector[CatalogueProvider]] =
-    summon[KindlingsJsonValueCodec[Vector[CatalogueProvider]]]
-  private def shape: KindlingsSchema[Vector[CatalogueProvider]] = summon[KindlingsSchema[Vector[CatalogueProvider]]]
+  private def codec: KindlingsJsonValueCodec[Vector[Event.CatalogueInfo]] =
+    summon[KindlingsJsonValueCodec[Vector[Event.CatalogueInfo]]]
+  private def shape: KindlingsSchema[Vector[Event.CatalogueInfo]] =
+    summon[KindlingsSchema[Vector[Event.CatalogueInfo]]]
