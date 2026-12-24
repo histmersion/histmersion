@@ -50,7 +50,13 @@ final class PluginContext(
       val scope: PluginContext.this.type = PluginContext.this
 
   val sourceFetchers: (Staged[SourceFetcher] { val scope: PluginContext.this.type })^{this} =
-    new Staged[SourceFetcher](plugin, fetcherIds, grants.admits(Grants.Extension.SourceFetchers)):
+    new Staged[SourceFetcher](
+      plugin,
+      fetcherIds,
+      grants.admits(Grants.Extension.SourceFetchers),
+      Staged.Kind.Fetcher,
+      ownership
+    ):
       val scope: PluginContext.this.type = PluginContext.this
 
   val sourceCollections: (Staged[SourceCollection] { val scope: PluginContext.this.type })^{this} =
