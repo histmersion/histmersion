@@ -66,6 +66,28 @@ final class PostgresEventImportServiceSuite extends EventImportServiceContract:
 
   protected def withEnv[A](use: Env => A): A = withDatabase((_, environment) => use(environment))
 
+  test("records of a catalogue no plugin serves stay listed with their count, and their references keep a licence"):
+    withDatabase { (database, environment) =>
+      given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
+      given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
+      val _ = finished(jobs(environment, Scripted(gvpParts())).run(request(gvpCatalogue), free))
+      val moved = database.transactor.write(
+        Right(sql"""UPDATE event_catalogue SET provider = 'zq-gone' WHERE provider_id = '13882'""".update.written)
+      )
+      assertEquals(moved, Right(1))
+      val listed: Vector[Event.CatalogueListing] =
+        environment.events.catalogues.fold(problems => fail(problems.toString), identity)
+      val gone = listed.find(listing => Event.CatalogueInfo.Id.rawOf(listing.id) == "zq-gone").getOrElse(fail("gone"))
+      assertEquals((gone.info, Event.CatalogueListing.Records.rawOf(gone.records)), (None, 1L))
+      val gvp = listed.find(listing => Event.CatalogueInfo.Id.rawOf(listing.id) == "gvp").getOrElse(fail("gvp"))
+      assertEquals((gvp.info.isDefined, Event.CatalogueListing.Records.rawOf(gvp.records)), (true, 2L))
+      val references = ids(environment)
+        .flatMap(id => environment.events.get(id).toOption.flatten.toVector)
+        .flatMap(_.catalogueRefs)
+        .filter(ref => Event.Catalogue.rawOf(ref.provider) == "zq-gone")
+      assertEquals(references.map(_.licence), Vector(Event.CatalogueRef.Licence.unregistered))
+    }
+
   test("a stored record that no longer decodes is counted and left alone"):
     withDatabase { (database, environment) =>
       given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)

@@ -3,15 +3,18 @@ package domain.catalogue.evidence
 
 import api.catalogue.events.Event as WireEvent
 import api.catalogue.evidence.{Attestation as WireAttestation, EvidenceOperations}
-import domain.catalogue.events.{Event, EventsControllers, EventService}
+import domain.catalogue.events.{CatalogueStanding, Event, EventsControllers, EventService}
 import domain.catalogue.evidence.passages.Passage
 import domain.catalogue.places.{CatalogueState, Place, PlaceScopeService}
+import domain.kernel.contribution.Contribution
 import domain.kernel.creator.Creator
+import domain.kernel.entity.Id as EntityId
 import domain.kernel.grant.Granted
 import domain.kernel.principal.Principal
 import kernel.boundary.text.Show.shown
 import util.database.SharedState
 import util.identity.Ids
+import util.jobs.{Job, JobService}
 import util.nonempty.NonEmptyVector
 import util.runtime.Live
 
@@ -65,7 +68,15 @@ final class EvidenceControllersSuite extends FunSuite:
       ),
       placeScope = PlaceScopeService.InMemory(state),
       limits = limits,
-      geometry = geometry
+      geometry = geometry,
+      standing = CatalogueStanding(
+        Contribution.Directory.of(installed = Map.empty, known = Map.empty),
+        JobService.InMemory(
+          SharedState(Map.empty[EntityId[Job], Job]),
+          Clock.fixed(Instant.EPOCH, ZoneOffset.UTC),
+          Ids(Clock.fixed(Instant.EPOCH, ZoneOffset.UTC), Random(37))
+        )
+      )
     )
     EvidenceControllers(
       attestations = AttestationService.InMemory(state),

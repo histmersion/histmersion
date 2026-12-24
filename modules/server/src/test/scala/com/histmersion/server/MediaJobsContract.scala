@@ -182,6 +182,7 @@ object MediaJobsContract extends Assertions:
     private val completedJobs = LinkedBlockingQueue[Job]()
     private val jobs = new JobService:
       export world.jobs.{
+        completed,
         counts,
         create,
         detail,

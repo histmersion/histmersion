@@ -206,7 +206,8 @@ final class CatalogueLintSuite extends FunSuite:
           events,
           PlaceScopeService(database.transactor, PostgresPlaceScopeRepository()),
           TestComposition.eventsLimits,
-          GeometryCodec()
+          GeometryCodec(),
+          TestComposition.catalogueStanding
         )
         given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
         val items = controllers.conflicts().fold(problems => fail(problems.toString), identity)

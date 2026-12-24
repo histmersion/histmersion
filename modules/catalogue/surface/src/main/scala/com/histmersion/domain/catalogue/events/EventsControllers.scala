@@ -5,12 +5,14 @@ import api.catalogue.events.{Event as WireEvent, EventsOperations}
 import api.catalogue.places.Place as WirePlace
 import api.jobs.{EventImportReport, EventRederiveReport, EventReports, JobDetail, JobInfo}
 import api.kernel.Markdown
+import api.kernel.contribution.PluginStanding
 import api.kernel.creator.Creation
 import api.kernel.problem.Problem as WireProblem
 import api.kernel.time.Year as WireYear
 import domain.catalogue.evidence.EventLinkService
 import domain.catalogue.gazetteer.RawText
 import domain.catalogue.places.{Place, PlaceScopeService}
+import domain.kernel.contribution.Contribution
 import domain.kernel.creator.Creator
 import domain.kernel.grant.Granted
 import domain.kernel.problem.Problems
@@ -39,7 +41,8 @@ final class EventsControllers(
     events: EventService,
     placeScope: PlaceScopeService,
     limits: EventsControllers.Limits,
-    geometry: Event.Geometry.Codec
+    geometry: Event.Geometry.Codec,
+    standing: CatalogueStanding
 ):
   import EventsControllers.*
 
@@ -100,7 +103,7 @@ final class EventsControllers(
 
   def show(id: WireEvent.Id)(using granted: Granted.CatalogueRead): Either[Problems, WireEvent.Entry] =
     events.get(Event.Id.lift.carried(id)).flatMap {
-      case Some(entry) => Right(wireEntry(entry))
+      case Some(entry) => attributed(wireEntry(entry))
       case None        => Left(NonEmptyVector.one(Event.Problem.Missing(Event.Id.lift.carried(id))))
     }
 
@@ -150,7 +153,32 @@ final class EventsControllers(
     events.correctionConflicts.map(_.map(EventsControllers.Conflict.of))
 
   def catalogues()(using granted: Granted.CatalogueRead): Either[Problems, Vector[WireEvent.CatalogueInfo]] =
-    events.catalogues.map(_.map(wireCatalogue))
+    for
+      listed <- events.catalogues
+      reported <- standing.reported
+    yield listed.map(listing => wireListing(listing, reported, standing.of(Event.Catalogue.lift.carried(listing.id))))
+
+  private def attributed(entry: WireEvent.Entry): Either[Problems, WireEvent.Entry] =
+    val absent = entry.catalogue.filterNot(ref => standing.installed(Event.Catalogue.lift.carried(ref.provider)))
+    if absent.isEmpty then Right(entry)
+    else
+      standing.reported.map(reported =>
+        entry
+          .modify(_.catalogue)
+          .using(_.map { ref =>
+            val provider = Event.Catalogue.lift.carried(ref.provider)
+            reported
+              .get(provider)
+              .filterNot(_ => standing.installed(provider))
+              .fold(ref)(terms =>
+                ref
+                  .modify(_.licence)
+                  .setTo(WireEvent.Licence.lift.carried(terms.licence))
+                  .modify(_.citation)
+                  .setTo(WireEvent.Citation.lift.carried(terms.citation))
+              )
+          })
+      )
 
   def leads(
       input: EventsOperations.ListInput
@@ -867,13 +895,33 @@ object EventsControllers:
       retrievedAt = r.retrievedAt.map(WireEvent.RetrievedAt.lift.carried(_))
     )
 
-  def wireCatalogue(c: Event.CatalogueInfo): WireEvent.CatalogueInfo =
+  def wireListing(
+      listing: Event.CatalogueListing,
+      reported: Map[Event.Catalogue, CatalogueStanding.Terms],
+      found: Contribution.Standing
+  ): WireEvent.CatalogueInfo =
+    val provider = Event.Catalogue.lift.carried(listing.id)
+    val terms = reported.get(provider)
     WireEvent.CatalogueInfo(
-      id = WireEvent.CatalogueId.lift.carried(c.id),
-      title = WireEvent.CatalogueTitle.lift.carried(c.title),
-      licence = WireEvent.Licence.lift.carried(c.licence),
-      citation = WireEvent.Citation.lift.carried(c.citation),
-      home = WireEvent.Home.lift.carried(c.home)
+      id = WireEvent.CatalogueId.lift.carried(listing.id),
+      title = listing.info.fold(WireEvent.CatalogueTitle.lift.carried(listing.id))(info =>
+        WireEvent.CatalogueTitle.lift.carried(info.title)
+      ),
+      licence = listing.info
+        .map(info => WireEvent.Licence.lift.carried(info.licence))
+        .orElse(terms.map(found => WireEvent.Licence.lift.carried(found.licence)))
+        .getOrElse(WireEvent.Licence.lift.carried(Event.CatalogueRef.Licence.unregistered)),
+      citation = listing.info
+        .map(info => WireEvent.Citation.lift.carried(info.citation))
+        .orElse(terms.map(found => WireEvent.Citation.lift.carried(found.citation)))
+        .getOrElse(WireEvent.Citation.lift.carried(Event.CatalogueRef.Citation.unregistered(provider))),
+      home = listing.info.map(info => WireEvent.Home.lift.carried(info.home)),
+      records = WireEvent.CatalogueRecords.lift.carried(listing.records),
+      standing = found match
+        case Contribution.Standing.Installed(plugin) =>
+          PluginStanding.Installed(PluginStanding.Plugin.lift.carried(plugin))
+        case Contribution.Standing.Known(plugin) => PluginStanding.Known(PluginStanding.Plugin.lift.carried(plugin))
+        case Contribution.Standing.NotInstalled  => PluginStanding.NotInstalled
     )
 
   def wireAction(a: Event.Lead.Action): WireEvent.Lead.Action =

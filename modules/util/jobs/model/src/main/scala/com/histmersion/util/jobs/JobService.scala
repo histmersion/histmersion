@@ -38,6 +38,7 @@ trait JobService:
   def failed(job: Id[Job], summary: Job.Progress, problems: NonEmptyVector[Job.Entry]): Either[Problems, Job]
   def interrupted(kind: Job.Kind): Either[Problems, Job.Count]
   def pending(kind: Job.Kind): Either[Problems, Vector[Job]]
+  def completed(kind: Job.Kind): Either[Problems, Vector[Job]]
   def counts: Either[Problems, Job.Counts]
 
 object JobService:
@@ -167,6 +168,8 @@ object JobService:
 
     def pending(kind: Job.Kind): Either[Problems, Vector[Job]] = transactor.write(repository.unfinished(kind))
 
+    def completed(kind: Job.Kind): Either[Problems, Vector[Job]] = transactor.read(repository.completed(kind))
+
     def counts: Either[Problems, Job.Counts] = transactor.read(repository.counts).map(Job.Counts.of)
 
   final class InMemory(state: SharedState[Map[Id[Job], Job]], clock: Clock, ids: IdSource) extends JobService:
@@ -273,6 +276,17 @@ object JobService:
       state.joined {
         Right(state.get().values.toVector.filter(_.unfinished(kind)).sortBy(_.id.toString))
       }
+
+    def completed(kind: Job.Kind): Either[Problems, Vector[Job]] =
+      Right(
+        state
+          .get()
+          .values
+          .toVector
+          .filter(job => job.kind == kind && Stage.same(one = job.stage, other = Stage.Done))
+          .sortBy(job => (job.updated, job.id.toString))
+          .reverse
+      )
 
     def counts: Either[Problems, Job.Counts] =
       Right(Job.Counts.of(state.get().values.toVector.map(job => job.stage -> Job.Count(1))))
