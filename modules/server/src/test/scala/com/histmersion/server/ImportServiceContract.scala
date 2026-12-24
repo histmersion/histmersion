@@ -46,6 +46,27 @@ abstract class ImportServiceContract extends FunSuite:
       assertEquals(loaded(service.checks(provider)).map(_.target), Vector(target))
     }
 
+  test("the checked providers count every stored checkpoint, a provider no collection serves among them"):
+    admitted { service =>
+      val gone = Asset.Provider("zq-gone")
+      Vector(PictureTarget.Id("a"), PictureTarget.Id("b")).foreach { key =>
+        loaded(service.checked(gone, PictureTarget.Event(key), ImportCheck.Count.of(Vector.empty), None, creator))
+      }
+      loaded(
+        service.checked(
+          provider,
+          PictureTarget.Event(PictureTarget.Id("c")),
+          ImportCheck.Count.of(Vector.empty),
+          None,
+          creator
+        )
+      )
+      assertEquals(
+        service.checkedProviders,
+        Right(Vector(provider -> ImportCheck.Targets(1L), gone -> ImportCheck.Targets(2L)))
+      )
+    }
+
   test("a shared read-only scope refuses checkpoint writes without publishing them"):
     withService { (service, transactions) =>
       given Granted.MediaWrite = Granted.MediaWrite(Principal.Local)

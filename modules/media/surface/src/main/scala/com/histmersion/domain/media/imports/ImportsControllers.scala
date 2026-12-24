@@ -2,7 +2,9 @@ package com.histmersion
 package domain.media.imports
 
 import api.jobs.JobInfo
+import api.kernel.contribution.PluginStanding
 import api.media.imports.MediaImport
+import domain.kernel.contribution.Contribution
 import domain.kernel.creator.Creator
 import domain.kernel.grant.Granted
 import domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
@@ -21,40 +23,74 @@ final class ImportsControllers(
     runner: MediaJobRunner^,
     reports: ImportReports,
     limits: ImportsControllers.Limits,
-    present: Job -> JobInfo
+    present: Job -> JobInfo,
+    contributions: Contribution.Directory
 ) extends SharedCapability:
   import ImportsControllers.*
 
   def list: Either[Problems, Vector[MediaImport.ProviderInfo]] =
-    providers.list.map(_.map { info =>
-      info
-        .into[MediaImport.ProviderInfo]
-        .withFieldComputed(_.name, info => MediaImport.Provider.lift.carried(info.provider.name))
-        .withFieldComputed(_.title, info => MediaImport.Text.lift.carried(info.title))
-        .withFieldComputed(
-          _.over,
-          info =>
-            info.subjects match
-              case ImportProvider.Subjects.Places => MediaImport.Text("places")
-              case ImportProvider.Subjects.Events => MediaImport.Text("events")
-              case ImportProvider.Subjects.Both   => MediaImport.Text("places and events")
+    for
+      registered <- providers.list
+      checked <- imports.checkedProviders
+    yield ImportProvider.listed(registered, checked).map { listed =>
+      val standing = contributions.standing(
+        Contribution(Contribution.Kind.Media, Contribution.Id.lift.carried(listed.name))
+      ) match
+        case Contribution.Standing.Installed(plugin) =>
+          PluginStanding.Installed(PluginStanding.Plugin.lift.carried(plugin))
+        case Contribution.Standing.Known(plugin) => PluginStanding.Known(PluginStanding.Plugin.lift.carried(plugin))
+        case Contribution.Standing.NotInstalled  => PluginStanding.NotInstalled
+      val count = MediaImport.Checked.lift.carried(listed.checked)
+      listed.info.fold(
+        MediaImport.ProviderInfo(
+          name = MediaImport.Provider.lift.carried(listed.name),
+          title = MediaImport.Text.lift.carried(listed.name),
+          over = MediaImport.Text("unknown"),
+          description =
+            MediaImport.Text("no installed plugin serves this collection: its checks and pictures are kept"),
+          plugin = MediaImport.Text("not installed"),
+          builtin = MediaImport.Flag(literal = false),
+          licences = MediaImport.Text("unknown"),
+          checked = count,
+          standing = standing
         )
-        .withFieldComputed(_.description, info => MediaImport.Text.lift.carried(info.description))
-        .withFieldComputed(_.plugin, info => MediaImport.Text.lift.carried(info.plugin))
-        .withFieldComputed(
-          _.builtin,
-          info =>
-            if info.origin == ImportProvider.Origin.Builtin then MediaImport.Flag(literal = true)
-            else MediaImport.Flag(literal = false)
-        )
-        .withFieldComputed(
-          _.licences,
-          info =>
-            if info.origin == ImportProvider.Origin.Builtin then MediaImport.Text("")
-            else MediaImport.Text.lift.carried(info.licences)
-        )
-        .transform
-    })
+      )(info => wireInfo(info, count, standing))
+    }
+
+  private def wireInfo(
+      info: ImportProvider.Info,
+      count: MediaImport.Checked,
+      standing: PluginStanding
+  ): MediaImport.ProviderInfo =
+    info
+      .into[MediaImport.ProviderInfo]
+      .withFieldConst(_.checked, count)
+      .withFieldConst(_.standing, standing)
+      .withFieldComputed(_.name, info => MediaImport.Provider.lift.carried(info.provider.name))
+      .withFieldComputed(_.title, info => MediaImport.Text.lift.carried(info.title))
+      .withFieldComputed(
+        _.over,
+        info =>
+          info.subjects match
+            case ImportProvider.Subjects.Places => MediaImport.Text("places")
+            case ImportProvider.Subjects.Events => MediaImport.Text("events")
+            case ImportProvider.Subjects.Both   => MediaImport.Text("places and events")
+      )
+      .withFieldComputed(_.description, info => MediaImport.Text.lift.carried(info.description))
+      .withFieldComputed(_.plugin, info => MediaImport.Text.lift.carried(info.plugin))
+      .withFieldComputed(
+        _.builtin,
+        info =>
+          if info.origin == ImportProvider.Origin.Builtin then MediaImport.Flag(literal = true)
+          else MediaImport.Flag(literal = false)
+      )
+      .withFieldComputed(
+        _.licences,
+        info =>
+          if info.origin == ImportProvider.Origin.Builtin then MediaImport.Text("")
+          else MediaImport.Text.lift.carried(info.licences)
+      )
+      .transform
 
   private def prepared(input: MediaImport.Request, creator: Creator, mode: Mode): Either[Problems, Prepared] =
     val place = input.place.flatMap(MediaImport.Target.nonblank)

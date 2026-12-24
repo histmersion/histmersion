@@ -716,7 +716,7 @@ Regenerate it with `bash tools/gen-reference-docs.sh`; `--check` rejects stale p
 | <code>media&#95;fill&#95;licences</code> | <code>POST</code> | <code>/api/media/fill-licences</code> | <code>media.write</code> | fill blank source figure licences from nonblank source rights; preview unless apply is true |
 | <code>media&#95;import</code> | <code>POST</code> | <code>/api/media/import</code> | <code>media.write</code> | preview an import or apply one place or event; bulk applies require a job |
 | <code>media&#95;import&#95;job</code> | <code>POST</code> | <code>/api/media/import/job</code> | <code>media.write</code> | start a media import job; dry runs answer synchronously through media&#95;import |
-| <code>media&#95;providers</code> | <code>GET</code> | <code>/api/media/providers</code> | <code>media.read</code> | list registered media collections and their host licence policies |
+| <code>media&#95;providers</code> | <code>GET</code> | <code>/api/media/providers</code> | <code>media.read</code> | list registered media collections and their host licence policies, and every collection with stored checks whose plugin is not installed |
 | <code>media&#95;put&#95;cover</code> | <code>PUT</code> | <code>/api/media/sources/{citekey}/cover</code> | <code>media.write</code> | upload a local Calibre cover and select it for an existing source |
 | <code>get&#95;media</code> | <code>GET</code> | <code>/api/media/{uid}</code> | <code>media.read</code> | read one stored picture and its display targets |
 | <code>merge&#95;apply</code> | <code>POST</code> | <code>/api/merge/apply</code> | <code>settings.write</code> | apply the expected merge plan after a backup; refuse stale plans or unresolved questions; one apply runs at a time |

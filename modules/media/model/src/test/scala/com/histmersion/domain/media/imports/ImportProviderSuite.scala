@@ -1,6 +1,7 @@
 package com.histmersion
 package domain.media.imports
 
+import domain.kernel.rights.Licence
 import domain.media.assets.Asset
 
 import munit.FunSuite
@@ -27,6 +28,33 @@ final class ImportProviderSuite extends FunSuite:
     aliases.foreach { (asked, expected) =>
       assertEquals(ImportProvider.of(asked).name, expected)
     }
+
+  test("the listing keeps the registered collections and adds each stored check provider no collection serves"):
+    val wikidata = ImportProvider.Info(
+      provider = ImportProvider.of(ImportProvider.Name("wikidata")),
+      title = ImportProvider.Text("Wikimedia Commons"),
+      description = ImportProvider.Text("pictures"),
+      plugin = ImportProvider.Text("media-wikidata"),
+      subjects = ImportProvider.Subjects.Both,
+      origin = ImportProvider.Origin.Builtin,
+      licences = Licence.AllowList("CC0")
+    )
+    val listed = ImportProvider.listed(
+      Vector(wikidata),
+      Vector(
+        Asset.Provider("art-institute-chicago") -> ImportCheck.Targets.counted(4L),
+        Asset.Provider("wikimedia-commons") -> ImportCheck.Targets.counted(7L),
+        Asset.Provider("zq-gone") -> ImportCheck.Targets.counted(2L)
+      )
+    )
+    assertEquals(
+      listed,
+      Vector(
+        ImportProvider.Listed(ImportProvider.Name("wikidata"), Some(wikidata), ImportCheck.Targets.counted(7L)),
+        ImportProvider.Listed(ImportProvider.Name("aic"), None, ImportCheck.Targets.counted(4L)),
+        ImportProvider.Listed(ImportProvider.Name("zq-gone"), None, ImportCheck.Targets.counted(2L))
+      )
+    )
 
   test("Commons collections share assets while keeping distinct checkpoint names"):
     val names = Vector(ImportProvider.Name("wikidata"), ImportProvider.Name("depicts"), ImportProvider.Name("pleiades"))

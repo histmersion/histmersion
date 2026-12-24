@@ -108,7 +108,9 @@ object ImportOperations extends Catalogue[ImportOperations], Rendered[ImportOper
     case Providers =>
       Operation(
         Operation.Id("media_providers"),
-        Operation.Summary("list registered media collections and their host licence policies"),
+        Operation.Summary(
+          "list registered media collections and their host licence policies, and every collection with stored checks whose plugin is not installed"
+        ),
         Surfaces.All,
         Exchange.get(
           Input.empty.at("api", "media", "providers"),

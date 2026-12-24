@@ -267,7 +267,7 @@ agent definitions. Regenerate it with `bash tools/gen-reference-docs.sh`; `--che
 | <code>media&#95;geo</code> | <code>media.read</code> | <code>from</code>, <code>kind</code>, <code>license</code>, <code>limit</code>, <code>provider</code>, <code>to</code> | read located pictures in a signed-year window |
 | <code>media&#95;import</code> | <code>media.write</code> | <code>body&#42;</code> | preview an import or apply one place or event; bulk applies require a job |
 | <code>media&#95;import&#95;job</code> | <code>media.write</code> | <code>body&#42;</code> | start a media import job; dry runs answer synchronously through media&#95;import |
-| <code>media&#95;providers</code> | <code>media.read</code> |  | list registered media collections and their host licence policies |
+| <code>media&#95;providers</code> | <code>media.read</code> |  | list registered media collections and their host licence policies, and every collection with stored checks whose plugin is not installed |
 | <code>merge&#95;apply</code> | <code>settings.write</code> | <code>body&#42;</code> | apply the expected merge plan after a backup; refuse stale plans or unresolved questions; one apply runs at a time |
 | <code>merge&#95;apply&#95;status</code> | <code>settings.read</code> | <code>job&#42;</code> | follow a merge apply job, including interruption and failure |
 | <code>merge&#95;plan</code> | <code>settings.read</code> | <code>body&#42;</code> | plan a kept bundle without writing |
