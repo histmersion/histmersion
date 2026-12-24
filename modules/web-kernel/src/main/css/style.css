@@ -1349,6 +1349,57 @@ a.chip:hover {
   min-height: 0;
 }
 
+:root {
+  --layer-fold: 5;
+}
+
+.map-fold {
+  position: relative;
+  align-self: flex-start;
+}
+
+.map-fold-body {
+  display: none;
+  position: absolute;
+  left: 0;
+  top: calc(100% + var(--gap-inline));
+  z-index: var(--layer-fold);
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--gap-group);
+  width: max-content;
+  max-width: min(92vw, 720px);
+  max-height: 70vh;
+  overflow: auto;
+  padding: var(--bar-px);
+  background: var(--surface-raised);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 8px 28px var(--shadow);
+}
+
+.map-fold.is-open .map-fold-body {
+  display: flex;
+}
+
+.map-fold-body .toolbar {
+  flex-wrap: wrap;
+}
+
+.is-narrow .map-fold-toggle {
+  display: none;
+}
+
+.is-narrow .map-fold-body {
+  display: flex;
+  position: static;
+  max-height: none;
+  padding: 0;
+  background: none;
+  border: none;
+  box-shadow: none;
+}
+
 .explore-map {
   position: relative;
   flex: 1;

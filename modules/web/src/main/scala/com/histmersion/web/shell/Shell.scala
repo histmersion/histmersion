@@ -62,7 +62,7 @@ final class Shell(
 
   private val desk: Desk = Desk(hash, key => gated(windowContent(key)))
 
-  private val exploreMap: ExplorePage = ExplorePage(hash, transport, motion, desk.open, chrome)
+  private val exploreMap: ExplorePage = ExplorePage(hash, transport, motion, desk.open, chrome, router.go)
   private val explore: Explore = Explore(hash, desk.open, transport, exploreMap, chrome, width, router.go)
 
   private val library: LibraryPage =

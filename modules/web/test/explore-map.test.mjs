@@ -30,8 +30,30 @@ const until = async (holds, timeout = 5000) => {
   }
 };
 
+test("the map and its layers fold into one panel that Escape closes, with the way to the downloads", { timeout: 60000 }, async () => {
+  await withMap("/explore", async (page) => {
+    const toggle = page.getByRole("button", { name: /^Map and layers/ });
+    assert.equal(await toggle.getAttribute("aria-expanded"), "false");
+    assert.equal(await page.getByLabel("Base map").isVisible(), false, "folded away at first");
+    assert.match(await toggle.textContent(), /1 of 4 layers on/);
+    await toggle.click();
+    await page.getByLabel("Base map").waitFor();
+    await page.getByRole("button", { name: "● Sites", exact: true }).click();
+    await page.waitForFunction(() => /2 of 4 layers on/.test(document.querySelector(".map-fold-toggle").textContent));
+    await page.getByLabel("Base map").focus();
+    await page.keyboard.press("Escape");
+    assert.equal(await toggle.getAttribute("aria-expanded"), "false");
+    assert.equal(await page.evaluate(() => document.activeElement.classList.contains("map-fold-toggle")), true,
+      "the focus returns to the toggle");
+    await toggle.click();
+    await page.getByRole("link", { name: "Map settings and downloads" }).click();
+    await page.waitForURL(/\/settings\/data/);
+  });
+});
+
 test("sites of no known date are asked for only outside a chosen period", { timeout: 60000 }, async () => {
   await withMap("/explore#layer.sites=shown", async (page, server) => {
+    await page.getByRole("button", { name: /^Map and layers/ }).click();
     const choice = page.getByLabel("Also show sites with no known date");
     await choice.waitFor();
     assert.equal(await choice.isDisabled(), false);
@@ -40,6 +62,7 @@ test("sites of no known date are asked for only outside a chosen period", { time
     await until(() => server.requests.some((path) => path.startsWith("/api/tiles/sites/") && path.includes("undated=true")));
   });
   await withMap("/explore#layer.sites=shown&sitesUndated=true&from=-50&to=50", async (page, server) => {
+    await page.getByRole("button", { name: /^Map and layers/ }).click();
     const choice = page.getByLabel("Also show sites with no known date");
     await choice.waitFor();
     assert.equal(await choice.isDisabled(), true, "a period shows only what is dated");

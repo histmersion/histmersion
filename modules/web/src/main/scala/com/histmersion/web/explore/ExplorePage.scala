@@ -15,6 +15,7 @@ import web.kernel.markup.Classes
 import web.kernel.request.{Fetcher, Loaded, Request}
 import web.kernel.route.HashState
 import web.layout.{Drawer, MobileChrome}
+import web.shell.{Route, SettingsSection}
 import web.windows.{UiState, WindowKey}
 
 import com.raquo.laminar.api.L.*
@@ -27,7 +28,8 @@ final class ExplorePage(
     transport: Fetcher,
     system: Signal[SystemMotion],
     open: WindowKey => Unit,
-    chrome: MobileChrome
+    chrome: MobileChrome,
+    go: Route => Unit
 ):
   def element(entitlements: Signal[Entitlements]): HtmlElement =
     sectionTag(
@@ -57,7 +59,9 @@ final class ExplorePage(
         .distinctBy(_.isRight)
         .map {
           case Right((ui, basemap)) =>
-            ExplorePage.Shown(hash, transport, system, ui, basemap, entitlements, open, chrome)(using catalogue).element
+            ExplorePage
+              .Shown(hash, transport, system, ui, basemap, entitlements, open, chrome, go)(using catalogue)
+              .element
           case Left(line) => p(Classes.of(Class.Status), line)
         },
       onMountCallback(_ =>
@@ -68,6 +72,10 @@ final class ExplorePage(
 
 object ExplorePage:
   private def written[T](value: T)(using dom: DomValue[T]): String = dom.write(value)
+
+  def foldId: String = "map-fold-body"
+
+  def layersLine(on: Int): String = s"· $on of ${PointLayers.Kind.values.length} layers on"
 
   def waiting(ui: Loaded[UiConfig], basemap: Loaded[Basemap.Status]): String =
     (ui, basemap) match
@@ -116,7 +124,8 @@ object ExplorePage:
       basemap: Basemap.Status,
       entitlements: Signal[Entitlements],
       open: WindowKey => Unit,
-      chrome: MobileChrome
+      chrome: MobileChrome,
+      go: Route => Unit
   )(using Allowed[Permission.CatalogueRead]):
     private val surface: Var[Option[MapSurface]] = Var(None)
     private val hovered: Var[Option[HoverCard]] = Var(None)
@@ -142,7 +151,7 @@ object ExplorePage:
     def element: HtmlElement =
       div(
         Classes.of(Class.ExploreBody),
-        chrome.holding(Drawer.MapTools, tools, points.tools),
+        chrome.holding(Drawer.MapTools, fold),
         notice,
         div(
           Classes.of(Class.ExploreMap),
@@ -320,6 +329,45 @@ object ExplorePage:
         Classes.when(hash.current.map(state => !Shown.missing(state.map, local)), Class.IsHidden),
         s"The offline base map is not downloaded; run `${written(basemap.fetchCommand)}` to download it. " +
           "The online map is shown meanwhile."
+      )
+
+    private def fold: HtmlElement =
+      val open: Var[Boolean] = Var(false)
+      val layersOn = hash.current.map(state => PointLayers.Kind.values.count(state.layers.visible)).distinct
+      div(
+        Classes.of(Class.MapFold),
+        Classes.when(open.signal, Class.IsOpen),
+        button(
+          typ := "button",
+          Classes.of(Class.Btn, Class.MapFoldToggle),
+          aria.controls := ExplorePage.foldId,
+          aria.expanded <-- open.signal,
+          "Map and layers ",
+          span(Classes.of(Class.Muted), child.text <-- layersOn.map(ExplorePage.layersLine)),
+          onClick --> (_ => open.update(!_))
+        ),
+        div(
+          Classes.of(Class.MapFoldBody),
+          idAttr := ExplorePage.foldId,
+          role := "group",
+          aria.label := "Map and layers",
+          tools,
+          points.tools,
+          a(
+            Classes.of(Class.Btn, Class.HelpLink),
+            Route.followed(Route.Settings(SettingsSection.Data), go),
+            "Map settings and downloads"
+          )
+        ),
+        inContext(box =>
+          onKeyDown.filter(_.key == "Escape").compose(_.filter(_ => open.now())) --> { _ =>
+            open.set(false)
+            Option(box.ref.querySelector(s".${Class.MapFoldToggle.name}")).foreach {
+              case toggle: HTMLElement => toggle.focus()
+              case _                   => ()
+            }
+          }
+        )
       )
 
     private def tools: HtmlElement =
