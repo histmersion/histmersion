@@ -23,10 +23,14 @@ object Migrator:
   private val adopted = "116"
   private[database] def indexOnly: Set[String] = Set("117")
 
+  def derivedOnly: Map[String, Vector[Schema.Table]] =
+    Map("118" -> Vector(Schema.Table("source_places"), Schema.Table("source_place_labels")))
+
   def lastDataChange(applied: Schema.Version): Schema.Version =
     names
       .map(number)
       .filterNot(indexOnly.contains)
+      .filterNot(derivedOnly.contains)
       .filterNot(version => MigrationVersion.fromVersion(version).isNewerThan(Schema.Version.text(applied)))
       .lastOption
       .map(Schema.Version.written)
