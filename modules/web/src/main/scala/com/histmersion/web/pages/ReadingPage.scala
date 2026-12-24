@@ -10,7 +10,7 @@ import kernel.boundary.dom.DomValue
 import web.kernel.entitlement.{Allowed, Entitlements}
 import web.kernel.markup.Classes
 import web.kernel.request.{Fetcher, Loaded, Request}
-import web.shell.Shell
+import web.shell.{Shell, Theme}
 import web.windows.Desk
 
 import com.raquo.laminar.api.L.*
@@ -45,6 +45,7 @@ final class ReadingPage(transport: Fetcher, reveal: Element => Unit):
 
   private def widths(using Allowed[Permission.SettingsRead]): HtmlElement =
     val read = Request.of(SettingsOperations, SettingsOperations.Read, transport)
+    val themed = Request.of(SettingsOperations, SettingsOperations.Read, transport)
     div(
       Classes.of(Class.BtnGroup),
       role := "group",
@@ -53,6 +54,11 @@ final class ReadingPage(transport: Fetcher, reveal: Element => Unit):
         case Loaded.Ready(page) => width.set(TextWidth.chosen(page))
         case Loaded.Idle | Loaded.Loading(_) | Loaded.Failed(_) | Loaded.Garbled | Loaded.Unreachable(_) => ()
       },
+      themed.state --> {
+        case Loaded.Ready(page) => Theme.shown(Theme.chosen(page))
+        case Loaded.Idle | Loaded.Loading(_) | Loaded.Failed(_) | Loaded.Garbled | Loaded.Unreachable(_) => ()
+      },
+      onMountCallback(_ => themed.run(Some(Theme.key))),
       child <-- entitlements.map(_.allowed[Permission.SettingsWrite]).distinctBy(_.isDefined).map {
         case Some(writing) => choices(read)(using writing)
         case None          => emptyNode

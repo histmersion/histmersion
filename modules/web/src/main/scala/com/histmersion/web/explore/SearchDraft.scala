@@ -27,8 +27,12 @@ final class SearchDraft(val filter: Signal[Filter], val refine: (Filter => Filte
       Classes.of(Class.Field +: looks*),
       placeholder := "Search the corpus",
       aria.label := "Search the corpus",
-      controlled(value <-- typed.signal, onInput.mapToValue --> typed.writer)
+      typing
     )
+
+  def typing: Modifier[Input] = controlled(value <-- typed.signal, onInput.mapToValue --> typed.writer)
+
+  def commit(): Unit = refine(_.searching(Filter.words(typed.now())))
 
 object SearchDraft:
   def agrees(typed: String, shown: Option[Search.Words]): Boolean = Filter.words(typed) == shown

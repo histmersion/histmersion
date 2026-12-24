@@ -82,8 +82,25 @@ const tile = (kind, z, column, row) => {
     ...values.map((value) => block(4, typeof value === "number" ? number(value) : text(1, value))), whole(5, 4096), whole(15, 2)]));
 };
 
-export const servePoints = async (linked) => {
+const settingsPage = (stored) => ({
+  exists: true, version: "v1", restartable: false, setupDue: false, problems: [],
+  sections: [{ id: "ui", doc: "Page", fields: Object.entries({ "histmersion.ui.theme": "system" }).map(([key, fallback]) => ({
+    key, section: "ui", kind: "text", doc: key, default: `"${fallback}"`,
+    effective: `"${stored[key] ?? fallback}"`, source: key in stored ? "file" : "default",
+    ...(key in stored ? { value: `"${stored[key]}"` } : {}),
+  })) }],
+});
+
+const body = (request) => new Promise((resolve) => {
+  let text = "";
+  request.on("data", (chunk) => { text += chunk; });
+  request.on("end", () => resolve(text));
+});
+
+export const servePoints = async (linked, { permissions = [], answers: extra = {} } = {}) => {
   const requests = [];
+  const stored = {};
+  const writes = [];
   let answering = true;
   const server = createServer(async (request, response) => {
     try {
@@ -98,7 +115,7 @@ export const servePoints = async (linked) => {
         response.end(JSON.stringify(value));
       };
       const answers = {
-        "/api/session": { principal: "local", permissions: ["instance.read", "catalogue.read", "library.read", "media.read"], operations: [] },
+        "/api/session": { principal: "local", permissions: ["instance.read", "catalogue.read", "library.read", "media.read", ...permissions], operations: [] },
         "/api/version": { name: "Histmersion", version: "fixture" },
         "/api/config": config, "/api/basemap": basemap,
         "/api/findings/page": { total: 1, hits: [spot], offset: 0, next: null },
@@ -106,8 +123,20 @@ export const servePoints = async (linked) => {
         "/api/events/geo": { events: [], unplaced: 0, imprecise: 0 },
         "/api/media/facets": { providers: [{ key: "fixture", n: 1, allowed: true }], licences: [{ key: "CC BY", n: 1, allowed: true }] },
         "/api/media-geo": [], "/api/graph/fixture-source": graph,
+        ...extra,
       };
-      if (url.pathname in answers) return json(answers[url.pathname]);
+      if (url.pathname === "/api/settings" && request.method === "POST") {
+        const write = JSON.parse(await body(request));
+        writes.push(write);
+        for (const change of write.changes) {
+          if (change.value === undefined || change.value === null) delete stored[change.key];
+          else stored[change.key] = change.value;
+        }
+        return json({ file: "scratch.conf", changed: write.changes.map((change) => change.key), unchanged: [], version: "v2",
+          created: false, restart: [], warnings: [], restartable: false });
+      }
+      if (url.pathname === "/api/settings") return json(settingsPage(stored));
+      if (url.pathname in answers) return json(typeof answers[url.pathname] === "function" ? answers[url.pathname](url) : answers[url.pathname]);
       const requestedTile = url.pathname.match(/^\/api\/tiles\/(sites|events|media)\/(\d+)\/(\d+)\/(\d+)$/);
       if (requestedTile) {
         response.writeHead(200, { "content-type": "application/vnd.mapbox-vector-tile" });
@@ -121,7 +150,7 @@ export const servePoints = async (linked) => {
         response.end(Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==", "base64"));
         return;
       }
-      if (url.pathname === "/explore" || url.pathname === "/") {
+      if (url.pathname === "/" || /^\/(explore|library|research|settings|place|event)(\/|$)/.test(url.pathname)) {
         response.writeHead(200, { "content-type": "text/html" });
         response.end((await readFile(join(resources, "index.html"), "utf8")).replaceAll("{{session}}", "").replaceAll("{{build}}", "s4-fixture"));
         return;
@@ -144,7 +173,7 @@ export const servePoints = async (linked) => {
   });
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   return {
-    origin: `http://127.0.0.1:${server.address().port}`, requests,
+    origin: `http://127.0.0.1:${server.address().port}`, requests, writes, stored,
     answering: (now) => { answering = now; },
     close: () => new Promise((resolve) => { server.closeAllConnections(); server.close(resolve); }),
   };
