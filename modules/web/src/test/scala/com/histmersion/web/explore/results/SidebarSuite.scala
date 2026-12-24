@@ -2,6 +2,7 @@ package com.histmersion
 package web.explore.results
 
 import api.catalogue.events.EventsOperations
+import api.catalogue.places.Place
 import api.kernel.style.Class
 import api.kernel.time.Year
 import api.library.findings.Finding
@@ -47,7 +48,7 @@ final class SidebarSuite extends FunSuite:
       children = Vector.empty,
       samples = Vector.empty
     )
-    assertEquals(Sidebar.drilled(region)(Filter.none).chips, Vector(Filter.Chip.Place(Search.Place("pleiades:1"))))
+    assertEquals(Sidebar.drilled(region)(Filter.none).chips, Vector(Filter.Chip.Gazetteer(Place.Id("pleiades:1"))))
 
   test("the events tab asks with the same words, tags, places, period and box"):
     val box = Filter.Box(

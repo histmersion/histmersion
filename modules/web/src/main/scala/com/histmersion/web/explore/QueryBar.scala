@@ -39,6 +39,13 @@ final class QueryBar(held: Entitlements, transport: Fetcher, config: UiConfig, d
         div(Classes.of(Class.BtnGroup), held.allowed[Permission.LibraryRead].fold(emptyNode)(chipInput)),
         div(
           Classes.of(Class.BtnGroup),
+          held.allowed[Permission.CatalogueRead].fold(emptyNode) { allowed =>
+            given Allowed[Permission.CatalogueRead] = allowed
+            PlacePicker(transport, config, filter, chip => refine(_.adding(chip))).element
+          }
+        ),
+        div(
+          Classes.of(Class.BtnGroup),
           held.allowed[Permission.CatalogueRead].fold(emptyNode)(presets),
           inView,
           button(typ := "button", Classes.of(Class.Btn), "Clear", onClick --> (_ => refine(_.cleared)))
@@ -71,7 +78,7 @@ final class QueryBar(held: Entitlements, transport: Fetcher, config: UiConfig, d
       select(
         Classes.of(Class.Field),
         aria.label := "Filter by",
-        Filter.Chip.Field.values.toVector.map(each => option(value := each.key, each.label)),
+        Filter.Chip.Field.facetted.map(each => option(value := each.key, each.label)),
         controlled(
           value <-- field.signal.map(_.key),
           onChange.mapToValue --> (key => Filter.Chip.Field.keyed(key).foreach(field.set))
@@ -106,7 +113,9 @@ final class QueryBar(held: Entitlements, transport: Fetcher, config: UiConfig, d
           case Loaded.Idle | Loaded.Loading(_) | Loaded.Failed(_) | Loaded.Garbled | Loaded.Unreachable(_) => ()
         },
         shown --> offered.writer,
-        onKeyDown --> (event => key(event, offered.now(), field.now()))
+        onKeyDown.compose(_.withCurrentValueOf(filter)) --> ((event, current) =>
+          key(event, offered.now(), field.now(), current)
+        )
       ),
       ul(
         Classes.of(Class.Suggest),
@@ -119,21 +128,24 @@ final class QueryBar(held: Entitlements, transport: Fetcher, config: UiConfig, d
       )
     )
 
-  private def key(event: KeyboardEvent, listed: Vector[Facet], chosen: Filter.Chip.Field): Unit = event.key match
-    case "ArrowDown" =>
-      event.preventDefault()
-      highlighted.update(QueryBar.moved(_, listed.size, QueryBar.Step.Forward))
-    case "ArrowUp" =>
-      event.preventDefault()
-      highlighted.update(QueryBar.moved(_, listed.size, QueryBar.Step.Back))
-    case "Enter" =>
-      event.preventDefault()
-      val picked = highlighted.now().flatMap(listed.lift).flatMap(facet => chosen.suggested(facet.value))
-      picked.orElse(chosen.chip(typed.now())).foreach(add)
-    case "Escape" =>
-      typed.set("")
-      highlighted.set(None)
-    case _ => ()
+  private def key(event: KeyboardEvent, listed: Vector[Facet], chosen: Filter.Chip.Field, current: Filter): Unit =
+    event.key match
+      case "ArrowDown" =>
+        event.preventDefault()
+        highlighted.update(QueryBar.moved(_, listed.size, QueryBar.Step.Forward))
+      case "ArrowUp" =>
+        event.preventDefault()
+        highlighted.update(QueryBar.moved(_, listed.size, QueryBar.Step.Back))
+      case "Enter" =>
+        event.preventDefault()
+        val picked = highlighted.now().flatMap(listed.lift).flatMap(facet => chosen.suggested(facet.value))
+        picked.orElse(chosen.chip(typed.now())).foreach(add)
+      case "Escape" =>
+        typed.set("")
+        highlighted.set(None)
+      case "Backspace" if typed.now().isEmpty =>
+        current.chips.lastOption.foreach(chip => refine(_.removing(chip)))
+      case _ => ()
 
   private def suggestion(facet: Facet, index: Int, active: Boolean): HtmlElement =
     li(
@@ -154,10 +166,21 @@ final class QueryBar(held: Entitlements, transport: Fetcher, config: UiConfig, d
     typed.set("")
     highlighted.set(None)
 
+  private def chipLabel(chip: Filter.Chip): HtmlElement =
+    val plain = span(s"${chip.field.label}: ${chip.text}")
+    chip match
+      case Filter.Chip.Gazetteer(id) =>
+        held
+          .allowed[Permission.CatalogueRead]
+          .fold(plain)(allowed => span(s"${chip.field.label}: ", PlacePicker.label(id, transport)(using allowed)))
+      case Filter.Chip.Tag(_) | Filter.Chip.Author(_) | Filter.Chip.Place(_) | Filter.Chip.Topic(_) |
+          Filter.Chip.Status(_) =>
+        plain
+
   private def chipItem(chip: Filter.Chip): HtmlElement =
     li(
       Classes.of(Class.Chip),
-      span(s"${chip.field.label}: ${chip.text}"),
+      chipLabel(chip),
       button(
         typ := "button",
         Classes.of(Class.ChipX),
@@ -183,6 +206,7 @@ final class QueryBar(held: Entitlements, transport: Fetcher, config: UiConfig, d
           periods.run((None, None, None, None))
         }
       ),
+      onKeyDown.filter(_.key == "Escape") --> (_ => presetsShown.set(false)),
       ul(
         Classes.of(Class.Suggest),
         role := "menu",
