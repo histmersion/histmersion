@@ -336,7 +336,9 @@ dry run with a key is the check.
 Every provider above is a built-in **plugin** (`media-wikidata`, `media-depicts`, `media-met`,
 `media-cleveland`, `media-aic`, `media-loc`, `media-pleiades`, `media-opencontext`, and — off by
 default — `media-smithsonian`, `media-europeana`), and a third-party plugin can register a collection of its own
-(`com.histmersion.plugin.MediaCollection`). `histmersion media providers` lists what this server has;
+(`com.histmersion.plugin.MediaCollection`). `histmersion media providers` lists what this server has,
+with how many subjects each has asked; a collection whose plugin was removed stays in the list, marked
+"not installed", with no import offered, and its pictures stay in every gallery, facet and map;
 `histmersion media import <name>` runs a plugin's collection exactly like a built-in one — dry run, job,
 `--place`, `--refresh`.
 

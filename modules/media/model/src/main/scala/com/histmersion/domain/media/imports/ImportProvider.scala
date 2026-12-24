@@ -23,6 +23,29 @@ object ImportProvider:
       licences: Licence.AllowList
   )
   final case class Resolved(info: Info, selection: ImportTarget.Selection, rule: MediaImporter.Rule)
+  final case class Listed(name: Name, info: Option[Info], checked: ImportCheck.Targets)
+
+  def listed(registered: Vector[Info], checked: Vector[(Asset.Provider, ImportCheck.Targets)]): Vector[Listed] =
+    def total(found: Vector[(Asset.Provider, ImportCheck.Targets)]): ImportCheck.Targets =
+      ImportCheck.Targets.counted(found.map((_, n) => ImportCheck.Targets.rawOf(n)).sum)
+    val known =
+      registered.map(info => Listed(info.provider.name, Some(info), total(checked.filter(_._1 == info.provider.check))))
+    val unserved = checked
+      .filterNot((provider, _) => registered.exists(_.provider.check == provider))
+      .map((provider, n) => (Name.canonical(Name.lift.carried(provider)), n))
+    val gone = unserved
+      .map(_._1)
+      .distinct
+      .sortWith((a, b) => Name.precedes(left = a, right = b))
+      .map(name =>
+        Listed(
+          name,
+          None,
+          ImportCheck.Targets
+            .counted(unserved.filter(_._1 == name).map(found => ImportCheck.Targets.rawOf(found._2)).sum)
+        )
+      )
+    known ++ gone
 
   enum Subjects derives CanEqual:
     case Places, Events, Both

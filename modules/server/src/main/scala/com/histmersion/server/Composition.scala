@@ -1161,7 +1161,8 @@ final class Composition(
       new ImportReports(answers, ImportReports.Samples.lift.carried(settings.samples)),
       ImportsControllers
         .Limits(defaultLimit = settings.defaultLimit, maxLimit = settings.maxLimit, batch = settings.importBatch),
-      JobsControllers.info
+      JobsControllers.info,
+      contributions
     )
   lazy val importHandlers: ImportHandlers^ = ImportHandlers(importsControllers, authorizer)
   lazy val jobKinds: Job.Kinds[?]^ =

@@ -18,6 +18,12 @@ final private[imports] class ImportRepo extends ImportCheck.Repository:
       .rows
       .flatMap(ImportCheckRow.decoded)
 
+  def providers(using ReadTx): Either[Problems, Vector[(Asset.Provider, ImportCheck.Targets)]] =
+    sql"""SELECT provider, count(*)::bigint FROM media_checks GROUP BY provider ORDER BY provider COLLATE "C""""
+      .query[(Asset.Provider, Long)]
+      .rows
+      .map(_.map((provider, n) => provider -> ImportCheck.Targets.counted(n)))
+
   def record(check: ImportCheck)(using WriteTx): Either[Problems, Unit] =
     val _ = sql"""INSERT INTO media_checks (provider, target_type, target_id, checked_at, found, qid)
         VALUES (${check.provider}, ${check.target.word}, ${check.target.key}, ${check.checked}, ${check.found}, ${check.qid})

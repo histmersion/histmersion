@@ -1134,6 +1134,8 @@ abstract class AssetServiceContract extends FunSuite:
       val fetch = RemoteCover(Right(OpenLibrary.Download.Picture(remotePicture)))
       val checkpoint = new ImportService:
         def checks(provider: Asset.Provider): Either[Problems, Vector[ImportCheck]] = world.imports.checks(provider)
+        def checkedProviders: Either[Problems, Vector[(Asset.Provider, ImportCheck.Targets)]] =
+          world.imports.checkedProviders
         def checked(
             provider: Asset.Provider,
             target: PictureTarget,
