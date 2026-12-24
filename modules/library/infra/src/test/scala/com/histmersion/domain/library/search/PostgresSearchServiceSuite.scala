@@ -12,11 +12,18 @@ import hearth.kindlings.optics.syntax.*
 final class PostgresSearchServiceSuite extends SearchServiceContract:
   private def application: Instance.Holder = Instance.Holder("search-service-suite")
 
+  private def creator: String = """{"kind": "unattributed", "surface": "rest"}"""
+
   private def linked(placed: Vector[Search.Placed]): String =
+    val places = SearchServiceContract.catalogue.places.values.toVector
+      .sortBy(_.id)
+      .map(place =>
+        s"('${place.id}', '${place.label}', 'region', ${place.properties.fold("NULL")(json => s"'$json'::jsonb")}, '$creator')"
+      )
     val rows = placed.flatMap(one => one.places.map(place => s"('${one.finding.id}', '$place')"))
-    if rows.isEmpty then "SELECT 1"
-    else
-      s"SET session_replication_role = replica; INSERT INTO finding_places (finding_id, place_id) VALUES ${rows.mkString(", ")}"
+    val catalogued = s"INSERT INTO places (id, label, kind, properties, creator) VALUES ${places.mkString(", ")}"
+    if rows.isEmpty then catalogued
+    else s"$catalogued; INSERT INTO finding_places (finding_id, place_id) VALUES ${rows.mkString(", ")}"
 
   test("a remembered facet and the chunks a filter's words matched are read again once the corpus changes"):
     TestDatabase.scratch("search_remembered", collation = TestDatabase.Collation.Linguistic) { settings =>
