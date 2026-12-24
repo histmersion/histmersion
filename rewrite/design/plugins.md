@@ -466,7 +466,9 @@ takes it when it is built.
   reads the plugin's bytes, so it lives where E-PLUGINCALL allows that. `FetchChainConfig` (config) reads the two
   settings. Not yet: the chain's caller (A2's ingest by identifier). The later M4 slices add CORE quotas,
   the first-party upstreams and fetchers, and the per-run memo and registration view.
-- The legacy `oa-index` mapping (#10) and the legacy installer flags (#9) are not carried.
+- The legacy `oa-index` mapping (#10) and the legacy installer flags (#9) are not carried. The owner dropped the
+  mapping on 2026-12-23 and `oa-index` is not reserved; settings blocks naming no installed plugin are reported as a
+  note (`plugin-ids-at-rest.md` §1, §3.5).
 - Plugin operations (from #135 and the design review): a plugin may contribute **operations** to the registry
   (`features.md` §4) — they get authorisation, the session descriptor, MCP and CLI for free. The web shows plugin
   contributions only declaratively (a slot, a title, the operation supplying the data, a renderer from a closed set);

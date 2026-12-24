@@ -15,6 +15,7 @@ does not change, and with the old app installed beside it so that rollback is sw
 | the structured log files | `Logs` | JSON lines, 1 GB cap | same format (typed events keep their names) |
 | agent homes and Codex sessions | `AgentHomes`, `CodexSessions` | files | same layout |
 | the user's configuration | `histmersion.conf` (+ `.bak`), the LaunchAgent's `EnvironmentVariables` | 703 keys possible | read by the new config parts unchanged; the installer keeps the environment (ADR 0006) |
+| the former `oa-index` settings | a `histmersion.plugins.oa-index { … }` block, `oa-index` in `plugins.order`, `HISTMERSION_PLUGIN_OA_INDEX_ENABLED` | none in the owner's file (2026-12-23) | accepted and ignored: the four `oa-*` successors take only their own blocks; `--self-check` and the plugins report name the block as settings no installed plugin has (`design/plugin-ids-at-rest.md` §3.5) |
 | the user's own plugins and their linked server | `Plugins`, `RelinkKit` | the owner's set | the SPI changes (`design/plugins.md`): a third-party plugin is rebuilt against the new plugin-api; first-party ones ship with the app |
 | Calibre links | `sources.calibre_id` and the collection settings | per source | unchanged column; Calibre itself is never written except through the collection's push/update operations |
 | the research workspace | its `CLAUDE.md`, skills, hooks, `.mcp.json` | — | updated in the cut-over commit for any intended difference of CLI or MCP names (§6) |
