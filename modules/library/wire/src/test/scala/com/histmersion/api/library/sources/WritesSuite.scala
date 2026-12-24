@@ -1,9 +1,12 @@
-package com.histmersion.api.library.sources
+package com.histmersion
+package api.library.sources
+
+import api.kernel.time.Year
+import api.library.findings.Finding
 
 import com.github.plokhotnyuk.jsoniter_scala.core.readFromString
-import com.histmersion.api.kernel.time.Year
-import com.histmersion.api.library.findings.Finding
 import munit.FunSuite
+
 import scala.util.Try
 
 class WritesSuite extends FunSuite:

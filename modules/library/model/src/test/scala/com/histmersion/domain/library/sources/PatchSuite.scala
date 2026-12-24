@@ -1,15 +1,18 @@
-package com.histmersion.domain.library.sources
+package com.histmersion
+package domain.library.sources
 
-import com.histmersion.domain.kernel.creator.Creator
-import com.histmersion.domain.kernel.entity.Id
-import com.histmersion.domain.kernel.time.{Period, Year}
-import com.histmersion.domain.library.Citekey
-import com.histmersion.domain.library.citations.Edge
-import com.histmersion.util.identity.{Origin, Record}
-import com.histmersion.util.nonempty.NonEmptyVector
+import domain.kernel.creator.Creator
+import domain.kernel.entity.Id
+import domain.kernel.time.{Period, Year}
+import domain.library.Citekey
+import domain.library.citations.Edge
+import util.identity.{Origin, Record}
+import util.nonempty.NonEmptyVector
+
 import hearth.kindlings.optics.syntax.*
-import java.time.{Clock, Instant, ZoneOffset}
 import munit.FunSuite
+
+import java.time.{Clock, Instant, ZoneOffset}
 
 final class PatchSuite extends FunSuite:
   private def clock(text: String): Clock = Clock.fixed(Instant.parse(text), ZoneOffset.UTC)
