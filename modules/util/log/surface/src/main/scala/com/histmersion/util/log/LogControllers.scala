@@ -17,12 +17,13 @@ import java.time.Clock
 
 import scala.caps.SharedCapability
 
-final class LogControllers(log: LogService, clock: Clock) extends SharedCapability:
+final class LogControllers(log: LogService, clock: Clock, limits: Query.Limits) extends SharedCapability:
   def events(asked: LogPage.Asked)(using granted: Granted.SettingsRead): Either[Problems, LogPage] =
     val _ = granted
     LogControllers.problemAlone(asked) match
       case Some(problem) => around(problem)
-      case None          => LogControllers.query(asked, Event.At.of(clock)).flatMap(log.page).map(LogControllers.page)
+      case None          =>
+        LogControllers.query(asked, Event.At.of(clock), limits).flatMap(log.page).map(LogControllers.page)
 
   def problem(id: LogEvent.ProblemId)(using granted: Granted.SettingsRead): Either[Problems, LogPage] =
     val _ = granted
@@ -32,7 +33,7 @@ final class LogControllers(log: LogService, clock: Clock) extends SharedCapabili
     val problem = Event.ProblemId.lift.carried(id)
     problem.present
       .toRight(NonEmptyVector.one(LogProblem.Unrecorded(problem)))
-      .flatMap(found => log.around(found, Query.Limit.most))
+      .flatMap(found => log.around(found, limits.most))
       .map(LogControllers.page)
 
 object LogControllers:
@@ -50,7 +51,7 @@ object LogControllers:
     )
     asked.problem.filter(_ => !others.contains(true))
 
-  def query(asked: LogPage.Asked, now: Event.At): Either[Problems, Query] =
+  def query(asked: LogPage.Asked, now: Event.At, limits: Query.Limits): Either[Problems, Query] =
     for
       trace <- parsed(asked.trace)(wire =>
         val text = Query.TraceText.lift.carried(wire)
@@ -96,7 +97,7 @@ object LogControllers:
       kind = kind,
       since = since,
       until = until,
-      limit = Query.Limit.clamped(asked.limit.map(wire => Query.Limit.lift.carried(wire))),
+      limit = limits.clamped(asked.limit.map(wire => Query.Limit.lift.carried(wire))),
       before = before,
       store = store.getOrElse(Query.Store.Database)
     )

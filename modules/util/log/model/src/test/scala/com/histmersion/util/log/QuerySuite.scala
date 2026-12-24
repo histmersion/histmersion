@@ -30,7 +30,7 @@ final class QuerySuite extends FunSuite:
   test("a page is newest first, cut to its size, with a cursor only when an older page follows"):
     val trace = events.trace(None)
     val all = Vector.tabulate(5)(second => events.event(second.toLong, trace, Vector.empty, Events.every(6)))
-    val first = everything(Query.Limit.clamped(Some(Query.Limit(2)))).page(all, Page.Origin.Database)
+    val first = everything(Query.Limit(2)).page(all, Page.Origin.Database)
     assertEquals(first.events, Vector(all(4), all(3)))
     assertEquals(first.next, Some(Query.Cursor.of(all(3))))
     val second = Query(
@@ -40,12 +40,12 @@ final class QuerySuite extends FunSuite:
       kind = None,
       since = None,
       until = None,
-      limit = Query.Limit.clamped(Some(Query.Limit(2))),
+      limit = Query.Limit(2),
       before = first.next,
       store = Query.Store.Database
     ).page(all, Page.Origin.Database)
     assertEquals(second.events, Vector(all(2), all(1)))
-    val last = everything(Query.Limit.clamped(Some(Query.Limit(5)))).page(all, Page.Origin.File)
+    val last = everything(Query.Limit(5)).page(all, Page.Origin.File)
     assertEquals(last.next, None)
     assertEquals(last.origin, Page.Origin.File)
 
@@ -59,9 +59,9 @@ final class QuerySuite extends FunSuite:
     val late = events.event(100L, other, Vector.empty, Events.every(0))
     val all = Vector(both, sourceOnly, late)
     def kept(query: Query): Vector[Event] = query.page(all, Page.Origin.Database).events
-    val base = everything(Query.Limit.most)
-    assertEquals(kept(Query.ofTrace(labelled.id, Query.Limit.most)), Vector(both))
-    assertEquals(kept(Query.ofSubject(source, Query.Limit.most)), Vector(sourceOnly, both))
+    val base = everything(Query.Limit(1000))
+    assertEquals(kept(Query.ofTrace(labelled.id, Query.Limit(1000))), Vector(both))
+    assertEquals(kept(Query.ofSubject(source, Query.Limit(1000))), Vector(sourceOnly, both))
     assertEquals(
       kept(
         Query(
@@ -71,7 +71,7 @@ final class QuerySuite extends FunSuite:
           kind = Some(Event.Kind.Written),
           since = Some(events.at(10L)),
           until = Some(events.at(10L)),
-          limit = Query.Limit.most,
+          limit = Query.Limit(1000),
           before = None,
           store = Query.Store.Database
         )
@@ -80,10 +80,13 @@ final class QuerySuite extends FunSuite:
     )
     assertEquals(kept(base).size, 3)
 
-  test("a page's size is clamped between one and the most, a hundred when not asked"):
-    assertEquals(Query.Limit.clamped(None), Query.Limit(100))
-    assertEquals(Query.Limit.clamped(Some(Query.Limit(0))), Query.Limit(1))
-    assertEquals(Query.Limit.clamped(Some(Query.Limit(99999))), Query.Limit.most)
+  test("a page's size is clamped between one and the configured most, the configured standard when not asked"):
+    val limits = Query.Limits(standard = Query.Limit(100), most = Query.Limit(1000))
+    assertEquals(limits.clamped(None), Query.Limit(100))
+    assertEquals(limits.clamped(Some(Query.Limit(0))), Query.Limit(1))
+    assertEquals(limits.clamped(Some(Query.Limit(99999))), Query.Limit(1000))
+    assertEquals(limits.clamped(Some(Query.Limit(250))), Query.Limit(250))
+    assertEquals(Query.Limits(standard = Query.Limit(7), most = Query.Limit(5)).clamped(None), Query.Limit(5))
 
   test("a cursor reads back only as the server wrote it: an instant and an id"):
     val id = Id.of[Event](UUID.fromString("01a1f981-4912-7849-a9dc-9b021af12285"))
@@ -141,7 +144,7 @@ final class QuerySuite extends FunSuite:
       kind = None,
       since = Some(Event.At.lifted(Instant.parse("2026-11-18T10:00:00Z"))),
       until = Some(Event.At.lifted(Instant.parse("2026-11-19T10:00:00Z"))),
-      limit = Query.Limit.most,
+      limit = Query.Limit(1000),
       before = None,
       store = Query.Store.File
     )

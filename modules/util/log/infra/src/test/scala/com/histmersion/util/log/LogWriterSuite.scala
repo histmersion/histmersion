@@ -41,7 +41,7 @@ final class LogWriterSuite extends FunSuite:
       kind = None,
       since = None,
       until = None,
-      limit = Query.Limit.most,
+      limit = Query.Limit(1000),
       before = None,
       store = store
     )

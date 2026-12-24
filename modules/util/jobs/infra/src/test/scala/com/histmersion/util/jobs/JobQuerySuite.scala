@@ -73,8 +73,10 @@ final class JobQuerySuite extends FunSuite:
     assertEquals(Job.StatusText("finished").stage, None)
     assertEquals(Job.StatusText("  ").present, None)
 
-  test("the limit defaults to 50 and stays between 1 and 500"):
-    assertEquals(Job.Limit.clamped(None), Job.Limit(50))
-    assertEquals(Job.Limit.clamped(Some(Job.Limit(0))), Job.Limit(1))
-    assertEquals(Job.Limit.clamped(Some(Job.Limit(9000))), Job.Limit(500))
-    assertEquals(Job.Limit.clamped(Some(Job.Limit(20))).andOne, Job.Limit(21))
+  test("the limit defaults to the configured standard and stays between 1 and the configured most"):
+    val limits = Job.Limits(standard = Job.Limit(50), most = Job.Limit(500))
+    assertEquals(limits.clamped(None), Job.Limit(50))
+    assertEquals(limits.clamped(Some(Job.Limit(0))), Job.Limit(1))
+    assertEquals(limits.clamped(Some(Job.Limit(9000))), Job.Limit(500))
+    assertEquals(limits.clamped(Some(Job.Limit(20))).andOne, Job.Limit(21))
+    assertEquals(Job.Limits(standard = Job.Limit(80), most = Job.Limit(30)).clamped(None), Job.Limit(30))

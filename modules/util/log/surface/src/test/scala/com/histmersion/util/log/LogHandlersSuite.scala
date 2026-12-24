@@ -64,7 +64,8 @@ final class LogHandlersSuite extends FunSuite:
 
   test("the log is read only with settings.read, and answers its events on the wire"):
     val (service, raised) = seeded
-    val controllers = LogControllers(service, clock)
+    val controllers =
+      LogControllers(service, clock, Query.Limits(standard = Query.Limit(100), most = Query.Limit(1000)))
     val refused = LogHandlers(controllers, owner(Set(Grant.InstanceRead.name)))
     assert(refused.answer(LogOperations.Events, nothingAsked, Principal.Local).isLeft)
     val handlers = LogHandlers(controllers, owner(Set(Grant.SettingsRead.name)))
@@ -76,7 +77,10 @@ final class LogHandlersSuite extends FunSuite:
 
   test("a problem's id alone answers every step of its trace, oldest first; an unknown one is not found"):
     val (service, raised) = seeded
-    val handlers = LogHandlers(LogControllers(service, clock), owner(Set(Grant.SettingsRead.name)))
+    val handlers = LogHandlers(
+      LogControllers(service, clock, Query.Limits(standard = Query.Limit(100), most = Query.Limit(1000))),
+      owner(Set(Grant.SettingsRead.name))
+    )
     val asked = LogPage.Asked(
       trace = None,
       label = None,
@@ -102,7 +106,10 @@ final class LogHandlersSuite extends FunSuite:
 
   test("a filter that cannot be read is refused, naming what"):
     val (service, _) = seeded
-    val handlers = LogHandlers(LogControllers(service, clock), owner(Set(Grant.SettingsRead.name)))
+    val handlers = LogHandlers(
+      LogControllers(service, clock, Query.Limits(standard = Query.Limit(100), most = Query.Limit(1000))),
+      owner(Set(Grant.SettingsRead.name))
+    )
     def asked(kind: Option[LogPage.Kind], trace: Option[LogEvent.Trace], since: Option[LogPage.Bound]): LogPage.Asked =
       LogPage.Asked(
         trace = trace,

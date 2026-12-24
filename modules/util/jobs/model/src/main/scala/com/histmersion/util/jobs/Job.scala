@@ -220,12 +220,12 @@ object Job:
 
       def written: Written = Written.lifted(unwrap(text))
 
+  final case class Limits(standard: Limit, most: Limit) derives CanEqual:
+    def clamped(asked: Option[Limit]): Limit = Limit.between(asked = asked.getOrElse(standard), most = most)
+
   type Limit = Limit.T
   object Limit extends Newtype[Int, Pure]:
-    private def standard: Int = 50
-    private def largest: Int = 500
-
-    def clamped(asked: Option[Limit]): Limit = carry(asked.fold(standard)(unwrap).max(1).min(largest))
+    private[jobs] def between(asked: Limit, most: Limit): Limit = carry(unwrap(asked).max(1).min(unwrap(most).max(1)))
     private[jobs] def rowsOf(limit: Limit): Int = unwrap(limit)
 
     extension (limit: Limit) def andOne: Limit = carry(unwrap(limit) + 1)

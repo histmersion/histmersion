@@ -29,7 +29,11 @@ final class JobsHandlersSuite extends FunSuite:
         val _ = calls.incrementAndGet()
         val _ = action
         Right(job)
-    val controller = new JobsControllers(jobs, new Job.Kinds(Vector(owner), Vector.empty))
+    val controller = new JobsControllers(
+      jobs,
+      new Job.Kinds(Vector(owner), Vector.empty),
+      Job.Limits(standard = Job.Limit(50), most = Job.Limit(500))
+    )
     val reader = Authorizer(new Authorizer.Policy:
       def permits(principal: Principal): Set[Grant.Name] = Set(Grant.InstanceRead.name))
     val handlers = new JobsHandlers(controller, reader)
@@ -50,7 +54,16 @@ final class JobsHandlersSuite extends FunSuite:
   test("a reader pages the jobs by kind and status; an unknown status or a foreign cursor is a usage problem"):
     val clock = Clock.fixed(Instant.EPOCH, ZoneOffset.UTC)
     val jobs = JobService.InMemory(SharedState(Map.empty[Id[Job], Job]), clock, Ids(clock, Random(17)))
-    val controller = new JobsControllers(jobs, new Job.Kinds(Vector.empty, Vector.empty))
+    val controller = new JobsControllers(
+      jobs,
+      new Job.Kinds(Vector.empty, Vector.empty),
+      Job.Limits(standard = Job.Limit(50), most = Job.Limit(500))
+    )
+    val narrow = new JobsControllers(
+      jobs,
+      new Job.Kinds(Vector.empty, Vector.empty),
+      Job.Limits(standard = Job.Limit(1), most = Job.Limit(1))
+    )
     val reader = Authorizer(new Authorizer.Policy:
       def permits(principal: Principal): Set[Grant.Name] = Set(Grant.InstanceRead.name))
     val nobody = Authorizer(new Authorizer.Policy:
@@ -90,6 +103,12 @@ final class JobsHandlersSuite extends FunSuite:
           Vector.empty
         )).toSet,
       Set(ingest.id.shown, ocr.id.shown)
+    )
+    val capped = new JobsHandlers(narrow, reader)
+    assertEquals(capped.answer(JobsOperations.Page, asked(), Principal.Local).map(_.jobs.size), Right(1))
+    assertEquals(
+      capped.answer(JobsOperations.Page, asked(limit = Some(JobPage.Limit(5))), Principal.Local).map(_.jobs.size),
+      Right(1)
     )
     def outcome(answer: Either[Problems, JobPage]): Option[Outcome] = answer.left.toOption.map(_.head.outcome)
     assertEquals(

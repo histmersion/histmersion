@@ -63,12 +63,12 @@ abstract class LogServiceContract extends FunSuite:
       )
       assertEquals(log.store(stored, Query.Limit.one), Right(Vector.empty))
       val expected = stored.sorted(using Query.newestFirst)
-      val first = log.page(everything(Query.Limit.clamped(Some(Query.Limit(3))), None))
+      val first = log.page(everything(Query.Limit(3), None))
       assertEquals(first.map(_.events), Right(expected.take(3)))
       assertEquals(first.map(_.origin), Right(Page.Origin.Database))
       val next = first.toOption.flatMap(_.next)
       assertEquals(next, Some(Query.Cursor.of(expected(2))))
-      val second = log.page(everything(Query.Limit.clamped(Some(Query.Limit(3))), next))
+      val second = log.page(everything(Query.Limit(3), next))
       assertEquals(second.map(_.events), Right(expected.drop(3)))
       assertEquals(second.map(_.next), Right(None))
     }
@@ -85,8 +85,8 @@ abstract class LogServiceContract extends FunSuite:
       val none = event(made, at("2026-11-20T10:10:00Z"), other, Vector.empty, tool)
       assertEquals(log.store(Vector(both, sourceOnly, none), Query.Limit.one).map(_.size), Right(0))
       def kept(query: Query) = log.page(query).map(_.events)
-      assertEquals(kept(Query.ofTrace(labelled.id, Query.Limit.most)), Right(Vector(both)))
-      assertEquals(kept(Query.ofSubject(source, Query.Limit.most)), Right(Vector(sourceOnly, both)))
+      assertEquals(kept(Query.ofTrace(labelled.id, Query.Limit(1000))), Right(Vector(both)))
+      assertEquals(kept(Query.ofSubject(source, Query.Limit(1000))), Right(Vector(sourceOnly, both)))
       assertEquals(
         kept(
           Query(
@@ -96,7 +96,7 @@ abstract class LogServiceContract extends FunSuite:
             kind = Some(Event.Kind.ToolCalled),
             since = Some(at("2026-11-20T10:00:00Z")),
             until = Some(at("2026-11-20T10:00:00Z")),
-            limit = Query.Limit.most,
+            limit = Query.Limit(1000),
             before = None,
             store = Query.Store.Database
           )
@@ -110,7 +110,7 @@ abstract class LogServiceContract extends FunSuite:
         kind = Some(Event.Kind.ProblemRaised),
         since = None,
         until = None,
-        limit = Query.Limit.most,
+        limit = Query.Limit(1000),
         before = None,
         store = Query.Store.Database
       )
@@ -126,9 +126,9 @@ abstract class LogServiceContract extends FunSuite:
       val failed = event(made, at("2026-11-20T10:00:01Z"), trace, Vector(id.subject), raised(id))
       val elsewhere = event(made, at("2026-11-20T10:00:02Z"), Trace.minted(made, label = None), Vector.empty, tool)
       assertEquals(log.store(Vector(asked, failed, elsewhere), Query.Limit.one).map(_.size), Right(0))
-      assertEquals(log.around(id, Query.Limit.most).map(_.events), Right(Vector(asked, failed)))
+      assertEquals(log.around(id, Query.Limit(1000)).map(_.events), Right(Vector(asked, failed)))
       assertEquals(
-        log.around(Event.ProblemId("p2"), Query.Limit.most).left.map(_.toVector),
+        log.around(Event.ProblemId("p2"), Query.Limit(1000)).left.map(_.toVector),
         Left(Vector(LogProblem.Unrecorded(Event.ProblemId("p2"))))
       )
     }
@@ -163,13 +163,13 @@ abstract class LogServiceContract extends FunSuite:
       triggers.tallied(log, finished)
       triggers.tallied(log, open)
       val pending = event(made, at("2026-11-20T11:00:00Z"), trace, Vector.empty, tool)
-      val taken = log.store(Vector(pending, pending), Query.Limit.most).getOrElse(fail("nothing stored"))
+      val taken = log.store(Vector(pending, pending), Query.Limit(1000)).getOrElse(fail("nothing stored"))
       assertEquals(taken.map(_.kind), Vector(Event.Kind.Written, Event.Kind.WritesCounted))
       assertEquals(taken.headOption, Some(staged.event))
       assertEquals(taken.lift(1).map(_.what), Some(finished.event(made.next[Event](), trace).what))
       assertEquals(taken.lift(1).map(_.at), Some(finished.minute))
-      assertEquals(log.store(Vector(pending), Query.Limit.most), Right(Vector.empty), "the open minute waits")
-      val all = log.page(everything(Query.Limit.most, None)).map(_.events)
+      assertEquals(log.store(Vector(pending), Query.Limit(1000)), Right(Vector.empty), "the open minute waits")
+      val all = log.page(everything(Query.Limit(1000), None)).map(_.events)
       assertEquals(
         all.map(_.map(_.kind).sortBy(_.ordinal)),
         Right(Vector(Event.Kind.Written, Event.Kind.ToolCalled, Event.Kind.WritesCounted))
@@ -189,7 +189,7 @@ abstract class LogServiceContract extends FunSuite:
         Retention(ordinary = Retention.Days(30), problems = Retention.Days(90), largest = Retention.Bytes(1073741824L))
       assertEquals(log.expire(retention), Right(Event.Count(2L)))
       assertEquals(
-        log.page(everything(Query.Limit.most, None)).map(_.events.map(_.id).toSet),
+        log.page(everything(Query.Limit(1000), None)).map(_.events.map(_.id).toSet),
         Right(Set(oldProblem.id, recent.id))
       )
     }

@@ -314,7 +314,7 @@ abstract class JobServiceContract extends FunSuite:
     }
 
   private def everything(limit: Job.Limit, before: Option[Job.Cursor] = None): Job.Query =
-    Job.Query(kind = None, stage = None, limit = Job.Limit.clamped(Some(limit)), before = before)
+    Job.Query(kind = None, stage = None, limit = limit, before = before)
 
   test("the job list is newest first, ties broken by UUID text descending, paged by its cursor, on both stores"):
     val values = Vector(

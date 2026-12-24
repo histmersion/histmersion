@@ -583,6 +583,7 @@ final class Composition(
     val maintenance: MaintenanceWiring^,
     private val clock: Clock,
     val listLimit: Live[Paging.Size],
+    val jobLimits: Job.Limits,
     val noteLength: Live[Note.Length],
     val mcpLimits: Live[Mcp.Limits],
     val sources: SourceService,
@@ -1203,7 +1204,7 @@ final class Composition(
       )
     )
   private def recoveredKinds: Vector[Job.Kinds.Entry] = jobKinds.controlled
-  lazy val jobsControllers: JobsControllers^ = new JobsControllers(jobs, jobKinds)
+  lazy val jobsControllers: JobsControllers^ = new JobsControllers(jobs, jobKinds, jobLimits)
   lazy val jobsHandlers: JobsHandlers^ = new JobsHandlers(jobsControllers, authorizer)
   lazy val creditControllers: CreditControllers = DI.wire[CreditControllers]
   lazy val creditHandlers: CreditHandlers = DI.wire[CreditHandlers]
@@ -2318,7 +2319,7 @@ final class Composition(
   )
   lazy val acquireControllers: AcquireControllers = AcquireControllers(acquiring)
   lazy val acquireHandlers: AcquireRoutes = AcquireRoutes(acquireControllers, authorizer)
-  lazy val logControllers: LogControllers = LogControllers(log.service, clock)
+  lazy val logControllers: LogControllers = LogControllers(log.service, clock, log.pages)
   lazy val logHandlers: LogHandlers = LogHandlers(logControllers, authorizer)
 
   lazy val collections: Collections = Collections(

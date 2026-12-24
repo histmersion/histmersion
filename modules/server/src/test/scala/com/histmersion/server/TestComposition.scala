@@ -190,7 +190,7 @@ import util.http.Response
 import util.http.{Http, HttpProblem, Url}
 import util.identity.{Alias, IdentityExchange, Ids, Origin, OriginService, Record, RecordService, Referables, Reference}
 import util.jobs.{Job, JobService, MergeApplyRuns}
-import util.log.{JournalFiles, LogInbox, LogService, LogWriter, Recording, Retention, Tracing}
+import util.log.{JournalFiles, LogInbox, LogService, LogWriter, Query, Recording, Retention, Tracing}
 import util.nonempty.NonEmptyVector
 import util.ocr.ConverterSupervisor
 import util.plugins.Grants
@@ -828,6 +828,7 @@ final case class TestComposition(
       physicalStats = physicalStats,
       clock = compositionClock,
       listLimit = livePageSize.getOrElse(Live.fixed(Paging.Size(200))),
+      jobLimits = Job.Limits(standard = Job.Limit(50), most = Job.Limit(500)),
       liveEvents = liveEvents,
       noteLength = Live.fixed(Note.Length(50000)),
       mcpLimits = Live.fixed(mcpLimits),
@@ -1549,7 +1550,17 @@ object TestComposition:
     val journal = JournalFiles(Files.inMemory(Location.Logs))
     val service = LogService.InMemory(SharedState(LogService.State.empty), journal, clock, ids)
     val inbox = LogInbox(recording, clock, ids)
-    ServerLog(service, LogWriter(inbox, service, journal, recording, clock), inbox, Tracing(ids), recording, clock)
+    ServerLog(
+      service,
+      LogWriter(inbox, service, journal, recording, clock),
+      inbox,
+      Tracing(ids),
+      recording,
+      clock,
+      logPages
+    )
+
+  def logPages: Query.Limits = Query.Limits(standard = Query.Limit(100), most = Query.Limit(1000))
 
   def site: BookmarkService.Site =
     BookmarkService.Site(clock = clock, ids = Ids(clock, Random(17)), origin = origin, referables = Referables.none)
