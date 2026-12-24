@@ -1864,7 +1864,8 @@ final class Composition(
           spending.pools,
           choice.plans,
           spending.plans,
-          clock
+          clock,
+          contributions
         ),
         ProviderControllers(
           spending.saved,

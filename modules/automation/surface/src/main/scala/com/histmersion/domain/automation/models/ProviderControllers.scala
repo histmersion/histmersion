@@ -40,7 +40,17 @@ final class ProviderControllers(
     yield DoctorInfo(
       reach,
       providers.map(provider => examined(provider, chained.filter(_.provider == provider.name), reach)),
-      global(chains)
+      global(chains) ++ chained
+        .map(_.provider)
+        .distinct
+        .filterNot(name => providers.exists(_.name == name))
+        .map(name =>
+          check(
+            name = s"provider ${name.shown}",
+            level = DoctorInfo.Level.Warn,
+            detail = "named by a model chain but not installed: its models stay in the chain and are passed over"
+          )
+        )
     )
 
   def probe(asked: ProbeInfo.Probe): Either[Problems, ProbeInfo] =

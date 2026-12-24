@@ -10,6 +10,7 @@ import util.database.SharedMemory
 import util.runtime.Live
 
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, JsonReaderException}
+import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
 import munit.FunSuite
 
@@ -146,17 +147,21 @@ final class ProviderControllersSuite extends FunSuite:
         (_: Message.Call) => Message.Text("# A Catalogue of Fishes (1956)")
       )
 
-  private def controllers(clients: ModelClients, retries: Int): ProviderControllers =
+  private def controllers(
+      clients: ModelClients,
+      retries: Int,
+      configured: ModelSettings.Defaults = defaults
+  ): ProviderControllers =
     val saved = ModelSettingsService.InMemory(SharedMemory().cell(ModelSettings.none))
     val pools = PlanPoolService.InMemory(SharedMemory().cell(PlanPoolService.Pools.none))
     val spending = new ReservingClients.Settings:
       def spending: Either[Problems, Spending] =
-        saved.saved.flatMap(settings => Spending.of(budgets, PlanPool.Logins.plans, settings, defaults))
+        saved.saved.flatMap(settings => Spending.of(budgets, PlanPool.Logins.plans, settings, configured))
     val refresh = PlanRefresh(pools, PlanRefresh.Reader.none, Live.fixed(plans), clock)
     val picker = ModelPicker(clients, spending, Admissions.of(Vector.empty, Vector.empty), refresh, clock)
     ProviderControllers(
       saved,
-      Live.fixed(defaults),
+      Live.fixed(configured),
       picker,
       clients,
       spending,
@@ -253,6 +258,20 @@ final class ProviderControllersSuite extends FunSuite:
     assertEquals(quiet.upstream, Vector.empty)
     assert(quiet.checks.exists(_.detail == DoctorInfo.Detail("offline: not asked")), quiet.checks)
     assert(offline.checks.exists(check => check.level == DoctorInfo.Level.Warn), offline.checks)
+
+  test("doctor: a provider a chain names but no plugin registers is one warning, and its chain is kept"):
+    val clients = Scripted(Vector(right))
+    val gone = defaults
+      .modify(_.chains)
+      .using(_.updated(AgentRole.Extractor, Chain.Spec.chain(Chain.Spec("zq-gone:m > local:zzProbe"))))
+    val report = controllers(clients, retries = 2, gone)
+      .doctor(Some(DoctorInfo.Offline(literal = true)))
+      .fold(problems => fail(problems.toString), identity)
+    assertEquals(
+      report.checks.filter(_.name == DoctorInfo.Name("provider zq-gone")).map(_.level),
+      Vector(DoctorInfo.Level.Warn)
+    )
+    assertEquals(report.providers.exists(_.provider == DoctorInfo.Name("zq-gone")), false)
 
 object ProviderControllersSuite:
   object Count extends Newtype[Int, Pure]:
