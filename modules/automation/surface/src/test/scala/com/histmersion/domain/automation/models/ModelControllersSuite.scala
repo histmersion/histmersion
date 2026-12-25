@@ -4,7 +4,7 @@ package domain.automation.models
 import api.automation.models.{ModelsInfo, QuotaInfo}
 import api.kernel.contribution.PluginStanding
 import domain.automation.agents.AgentRole
-import domain.kernel.contribution.Contribution
+import domain.kernel.contribution.PluginContribution
 import domain.kernel.problem.Problems
 import kernel.boundary.text.Show.shown
 import util.database.SharedMemory
@@ -74,9 +74,9 @@ final class ModelControllersSuite extends FunSuite:
     val picker = ModelPicker(Ready(), spending, Admissions.of(Vector.empty, Vector.empty), refresh, clock)
     ModelControllers(saved, Live.fixed(defaults), picker, pools, refresh, Live.fixed(plans), clock, installedButGone)
 
-  private def installedButGone: Contribution.Directory = contribution =>
-    if contribution.id == Contribution.Id("zq-gone") then Contribution.Standing.NotInstalled
-    else Contribution.Standing.Installed(Contribution.Plugin("ai-fixture"))
+  private def installedButGone: PluginContribution.Directory = contribution =>
+    if contribution.id == PluginContribution.Id("zq-gone") then PluginContribution.Standing.NotInstalled
+    else PluginContribution.Standing.Installed(PluginContribution.Plugin("ai-fixture"))
 
   private def role(info: ModelsInfo, name: ModelsInfo.Role): ModelsInfo.RoleChain =
     info.roles.find(_.role == name).getOrElse(fail("role"))

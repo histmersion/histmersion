@@ -4,7 +4,7 @@ package domain.automation.models
 import api.automation.models.{ModelsInfo, QuotaInfo}
 import api.kernel.contribution.PluginStanding
 import domain.automation.agents.AgentRole
-import domain.kernel.contribution.Contribution
+import domain.kernel.contribution.PluginContribution
 import domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
 import util.nonempty.NonEmptyVector
 import util.runtime.Live
@@ -21,7 +21,7 @@ final class ModelControllers(
     refresh: PlanRefresh,
     rules: Live[PlanRefresh.Settings],
     clock: Clock,
-    contributions: Contribution.Directory
+    contributions: PluginContribution.Directory
 ) extends SharedCapability:
   import ModelControllers.*
 
@@ -241,10 +241,13 @@ final class ModelControllers(
         )
 
   private def plugin(ref: ModelRef): PluginStanding =
-    contributions.standing(Contribution(Contribution.Kind.Ai, Contribution.Id.lift.carried(ref.provider))) match
-      case Contribution.Standing.Installed(found) => PluginStanding.Installed(PluginStanding.Plugin.lift.carried(found))
-      case Contribution.Standing.Known(found)     => PluginStanding.Known(PluginStanding.Plugin.lift.carried(found))
-      case Contribution.Standing.NotInstalled     => PluginStanding.NotInstalled
+    contributions.standing(
+      PluginContribution(PluginContribution.Kind.Ai, PluginContribution.Id.lift.carried(ref.provider))
+    ) match
+      case PluginContribution.Standing.Installed(found) =>
+        PluginStanding.Installed(PluginStanding.Plugin.lift.carried(found))
+      case PluginContribution.Standing.Known(found) => PluginStanding.Known(PluginStanding.Plugin.lift.carried(found))
+      case PluginContribution.Standing.NotInstalled => PluginStanding.NotInstalled
 
 object ModelControllers:
   enum Problem extends KernelProblem derives CanEqual:

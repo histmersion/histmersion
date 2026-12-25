@@ -5,9 +5,9 @@ import kernel.Newtype
 
 import io.github.iltotore.iron.constraint.any.Pure
 
-final case class Contribution(kind: Contribution.Kind, id: Contribution.Id) derives CanEqual
+final case class PluginContribution(kind: PluginContribution.Kind, id: PluginContribution.Id) derives CanEqual
 
-object Contribution:
+object PluginContribution:
   enum Kind derives CanEqual:
     case Fetcher, Collection, Catalogue, Gazetteer, Refiner, Media, Ai, Vault
 
@@ -23,10 +23,10 @@ object Contribution:
     case NotInstalled
 
   trait Directory:
-    def standing(contribution: Contribution): Standing
+    def standing(contribution: PluginContribution): Standing
 
   object Directory:
-    def of(installed: Map[Contribution, Plugin], known: Map[Contribution, Plugin]): Directory =
+    def of(installed: Map[PluginContribution, Plugin], known: Map[PluginContribution, Plugin]): Directory =
       contribution =>
         installed
           .get(contribution)

@@ -4,7 +4,7 @@ package domain.media.imports
 import api.jobs.JobInfo
 import api.kernel.contribution.PluginStanding
 import api.media.imports.MediaImport
-import domain.kernel.contribution.Contribution
+import domain.kernel.contribution.PluginContribution
 import domain.kernel.creator.Creator
 import domain.kernel.grant.Granted
 import domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
@@ -24,7 +24,7 @@ final class ImportsControllers(
     reports: ImportReports,
     limits: ImportsControllers.Limits,
     present: Job -> JobInfo,
-    contributions: Contribution.Directory
+    contributions: PluginContribution.Directory
 ) extends SharedCapability:
   import ImportsControllers.*
 
@@ -34,12 +34,13 @@ final class ImportsControllers(
       checked <- imports.checkedProviders
     yield ImportProvider.listed(registered, checked).map { listed =>
       val standing = contributions.standing(
-        Contribution(Contribution.Kind.Media, Contribution.Id.lift.carried(listed.name))
+        PluginContribution(PluginContribution.Kind.Media, PluginContribution.Id.lift.carried(listed.name))
       ) match
-        case Contribution.Standing.Installed(plugin) =>
+        case PluginContribution.Standing.Installed(plugin) =>
           PluginStanding.Installed(PluginStanding.Plugin.lift.carried(plugin))
-        case Contribution.Standing.Known(plugin) => PluginStanding.Known(PluginStanding.Plugin.lift.carried(plugin))
-        case Contribution.Standing.NotInstalled  => PluginStanding.NotInstalled
+        case PluginContribution.Standing.Known(plugin) =>
+          PluginStanding.Known(PluginStanding.Plugin.lift.carried(plugin))
+        case PluginContribution.Standing.NotInstalled => PluginStanding.NotInstalled
       val count = MediaImport.Checked.lift.carried(listed.checked)
       listed.info.fold(
         MediaImport.ProviderInfo(

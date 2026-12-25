@@ -12,7 +12,7 @@ import api.kernel.time.Year as WireYear
 import domain.catalogue.evidence.EventLinkService
 import domain.catalogue.gazetteer.RawText
 import domain.catalogue.places.{Place, PlaceScopeService}
-import domain.kernel.contribution.Contribution
+import domain.kernel.contribution.PluginContribution
 import domain.kernel.creator.Creator
 import domain.kernel.grant.Granted
 import domain.kernel.problem.Problems
@@ -898,7 +898,7 @@ object EventsControllers:
   def wireListing(
       listing: Event.CatalogueListing,
       reported: Map[Event.Catalogue, CatalogueStanding.Terms],
-      found: Contribution.Standing
+      found: PluginContribution.Standing
   ): WireEvent.CatalogueInfo =
     val provider = Event.Catalogue.lift.carried(listing.id)
     val terms = reported.get(provider)
@@ -918,10 +918,11 @@ object EventsControllers:
       home = listing.info.map(info => WireEvent.Home.lift.carried(info.home)),
       records = WireEvent.CatalogueRecords.lift.carried(listing.records),
       standing = found match
-        case Contribution.Standing.Installed(plugin) =>
+        case PluginContribution.Standing.Installed(plugin) =>
           PluginStanding.Installed(PluginStanding.Plugin.lift.carried(plugin))
-        case Contribution.Standing.Known(plugin) => PluginStanding.Known(PluginStanding.Plugin.lift.carried(plugin))
-        case Contribution.Standing.NotInstalled  => PluginStanding.NotInstalled
+        case PluginContribution.Standing.Known(plugin) =>
+          PluginStanding.Known(PluginStanding.Plugin.lift.carried(plugin))
+        case PluginContribution.Standing.NotInstalled => PluginStanding.NotInstalled
     )
 
   def wireAction(a: Event.Lead.Action): WireEvent.Lead.Action =

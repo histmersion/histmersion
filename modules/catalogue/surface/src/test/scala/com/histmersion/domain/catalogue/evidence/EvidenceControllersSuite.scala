@@ -6,7 +6,7 @@ import api.catalogue.evidence.{Attestation as WireAttestation, EvidenceOperation
 import domain.catalogue.events.{CatalogueStanding, Event, EventsControllers, EventService}
 import domain.catalogue.evidence.passages.Passage
 import domain.catalogue.places.{CatalogueState, Place, PlaceScopeService}
-import domain.kernel.contribution.Contribution
+import domain.kernel.contribution.PluginContribution
 import domain.kernel.creator.Creator
 import domain.kernel.entity.Id as EntityId
 import domain.kernel.grant.Granted
@@ -70,7 +70,7 @@ final class EvidenceControllersSuite extends FunSuite:
       limits = limits,
       geometry = geometry,
       standing = CatalogueStanding(
-        Contribution.Directory.of(installed = Map.empty, known = Map.empty),
+        PluginContribution.Directory.of(installed = Map.empty, known = Map.empty),
         JobService.InMemory(
           SharedState(Map.empty[EntityId[Job], Job]),
           Clock.fixed(Instant.EPOCH, ZoneOffset.UTC),

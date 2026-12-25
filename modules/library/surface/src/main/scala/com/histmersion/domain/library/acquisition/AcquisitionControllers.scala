@@ -5,7 +5,7 @@ import api.kernel.contribution.PluginStanding as WireStanding
 import api.kernel.problem.Problem as WireProblem
 import api.kernel.time.Year as WireYear
 import api.library.acquisition.{Candidate as WireCandidate, Research as WireResearch, Worklist as WireWorklist}
-import domain.kernel.contribution.Contribution
+import domain.kernel.contribution.PluginContribution
 import domain.kernel.creator.Creator
 import domain.kernel.grant.Granted
 import domain.kernel.paging.Paging
@@ -25,7 +25,7 @@ final class AcquisitionControllers(
     candidateLimits: Live[CandidateService.Limits],
     facts: AcquisitionFacts,
     otherWork: OpenWorkControllers,
-    contributions: Contribution.Directory
+    contributions: PluginContribution.Directory
 ):
   import AcquisitionControllers.*
 
@@ -350,13 +350,16 @@ object AcquisitionControllers:
     case Verdict.Borrow              => WireResearch.Verdict.Borrow
     case Verdict.NoFreeCopy(recheck) => WireResearch.Verdict.NoFreeCopy(WireWorklist.At.lift.carried(recheck))
     case Verdict.NoIdentifier        => WireResearch.Verdict.NoIdentifier
-  private def standing(fetcher: Attempt.Provider, contributions: Contribution.Directory): WireStanding =
-    contributions.standing(Contribution(Contribution.Kind.Fetcher, Contribution.Id.lift.rewrapped(fetcher))) match
-      case Contribution.Standing.Installed(plugin) => WireStanding.Installed(WireStanding.Plugin.lift.carried(plugin))
-      case Contribution.Standing.Known(plugin)     => WireStanding.Known(WireStanding.Plugin.lift.carried(plugin))
-      case Contribution.Standing.NotInstalled      => WireStanding.NotInstalled
+  private def standing(fetcher: Attempt.Provider, contributions: PluginContribution.Directory): WireStanding =
+    contributions.standing(
+      PluginContribution(PluginContribution.Kind.Fetcher, PluginContribution.Id.lift.rewrapped(fetcher))
+    ) match
+      case PluginContribution.Standing.Installed(plugin) =>
+        WireStanding.Installed(WireStanding.Plugin.lift.carried(plugin))
+      case PluginContribution.Standing.Known(plugin) => WireStanding.Known(WireStanding.Plugin.lift.carried(plugin))
+      case PluginContribution.Standing.NotInstalled  => WireStanding.NotInstalled
 
-  private def wireAttempt(attempt: Attempt, contributions: Contribution.Directory): WireResearch.Attempt =
+  private def wireAttempt(attempt: Attempt, contributions: PluginContribution.Directory): WireResearch.Attempt =
     val outcome = attempt.outcome match
       case Attempt.Outcome.Closed(citekey) => WireResearch.Outcome.Closed(WireWorklist.Label.lift.carried(citekey))
       case Attempt.Outcome.Fetched(source) => WireResearch.Outcome.Fetched(WireResearch.Provider.lift.carried(source))
