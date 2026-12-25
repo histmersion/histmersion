@@ -525,7 +525,7 @@ Other projects still compile alongside a server unit, as they do alongside `serv
 - `scripts/enforcement/suites.sh` shards by package (`com.histmersion.server.*` in the `server` shard). The package stays,
   so the shards do not change. Root `testOnly` finds each suite in its new project.
 - `.jvmopts`: `-Xmx8g` → `-Xmx4g` in E2. CI honours it through `sbt --server -batch`, so every pull request then proves
-  the build fits. `NativeImage`'s `-J-Xmx10g` runs in a separate process and is unaffected.
+  the build fits. `NativeImage`'s `-J-Xmx12g` runs in a separate process and is unaffected.
 - The pre-push queue (`.claude/notes/prepush.sh`, outside the repository; the coordinator changes it when E2 lands):
   `-mem 6144` → `-mem 4096` at lines 39, 94 and 98. Its OOM-retry stays: a root `testOnly` of suite names still works.
 - `rewrite/design/modules.md`, in E1: §1 (`server`'s row and the `cli` row: "on the test class path of

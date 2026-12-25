@@ -309,7 +309,7 @@ if [ "${#linked[@]}" -gt 0 ]; then
 fi
 
 xmx=(); [ -n "${HISTMERSION_NATIVE_XMX:-}" ] && xmx=("-J-Xmx$HISTMERSION_NATIVE_XMX")
-step "native-image (about 2 minutes and 9–10 GB of memory; log: $log)"
+step "native-image (about 2 minutes and up to 12 GB of memory; log: $log)"
 start=$(date +%s)
 rc=0
 (cd "$work" && "$gv/bin/native-image" ${xmx[@]+"${xmx[@]}"} "@$kit/native-image.args" -cp "$(kit_cp)$patched" \

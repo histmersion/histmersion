@@ -20,7 +20,7 @@ class JvmPreflightTest(unittest.TestCase):
             "classpath": "b.jar\na.jar\n",
             "lib/a.jar": "a",
             "lib/b.jar": "b",
-            "native-image.args": "-J-Xmx10g\n",
+            "native-image.args": "-J-Xmx12g\n",
             "main-class": "com.histmersion.server.histmersionServer\n",
             "graalvm-version": "25.0.5.1\n",
             "modules": "g:a:1\n",

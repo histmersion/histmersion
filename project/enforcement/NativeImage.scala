@@ -23,7 +23,7 @@ object NativeImage {
   def settings(name: String, mainClassName: String): Seq[Setting[?]] = Seq(
     nativeImageOptions := Seq(
       "--no-fallback",
-      "-J-Xmx10g"
+      "-J-Xmx12g"
     ),
     nativeImageArguments := Def.uncached {
       val converter = fileConverter.value
