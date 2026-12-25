@@ -1037,7 +1037,8 @@ object Event:
   final case class CatalogueListing(
       id: CatalogueInfo.Id,
       info: Option[CatalogueInfo],
-      records: CatalogueListing.Records
+      records: CatalogueListing.Records,
+      configuration: CatalogueListing.Configuration
   )
 
   object CatalogueListing:
@@ -1047,20 +1048,33 @@ object Event:
       private[catalogue] def none: Records = carry(0L)
       private[catalogue] def rawOf(records: Records): Long = unwrap(records)
 
+    enum Configuration derives CanEqual:
+      case Configured, Unconfigured
+
     private[catalogue] def of(
-        registered: Vector[CatalogueInfo],
+        installed: Vector[CatalogueInfo],
+        configured: Vector[CatalogueInfo],
         stored: Vector[(Event.Catalogue, Records)]
     ): Vector[CatalogueListing] =
-      def held(id: CatalogueInfo.Id): Option[Records] =
-        stored.collectFirst {
-          case (provider, records) if Event.Catalogue.rawOf(provider) == CatalogueInfo.Id.rawOf(id) => records
-        }
-      val listed = registered.map(info => CatalogueListing(info.id, Some(info), held(info.id).getOrElse(Records.none)))
+      def named(id: CatalogueInfo.Id): CatalogueInfo => Boolean =
+        info => CatalogueInfo.Id.rawOf(info.id) == CatalogueInfo.Id.rawOf(id)
+      def held(id: CatalogueInfo.Id): Records =
+        stored
+          .collectFirst {
+            case (provider, records) if Event.Catalogue.rawOf(provider) == CatalogueInfo.Id.rawOf(id) => records
+          }
+          .getOrElse(Records.none)
+      def configuration(id: CatalogueInfo.Id): Configuration =
+        if configured.exists(named(id)) then Configuration.Configured else Configuration.Unconfigured
+      val served = installed ++ configured.filterNot(info => installed.exists(named(info.id)))
+      val listed = served.map(info => CatalogueListing(info.id, Some(info), held(info.id), configuration(info.id)))
       val gone = stored
         .filterNot((provider, _) =>
-          registered.exists(info => CatalogueInfo.Id.rawOf(info.id) == Event.Catalogue.rawOf(provider))
+          served.exists(info => CatalogueInfo.Id.rawOf(info.id) == Event.Catalogue.rawOf(provider))
         )
-        .map((provider, records) => CatalogueListing(CatalogueInfo.Id.lift.carried(provider), None, records))
+        .map((provider, records) =>
+          CatalogueListing(CatalogueInfo.Id.lift.carried(provider), None, records, Configuration.Unconfigured)
+        )
       listed ++ gone
 
   object CatalogueInfo:

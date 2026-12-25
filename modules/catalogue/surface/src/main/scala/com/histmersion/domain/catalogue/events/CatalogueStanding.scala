@@ -12,7 +12,13 @@ import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
 
 import scala.util.Try
 
-final class CatalogueStanding(contributions: PluginContribution.Directory, jobs: JobService):
+final class CatalogueStanding(
+    contributions: PluginContribution.Directory,
+    jobs: JobService,
+    registered: CatalogueStanding.Registered
+):
+  def registeredCatalogues: Either[Problems, Vector[Event.CatalogueInfo]] = registered.catalogues()
+
   def of(provider: Event.Catalogue): PluginContribution.Standing =
     contributions.standing(
       PluginContribution(PluginContribution.Kind.Catalogue, PluginContribution.Id.lift.carried(provider))
@@ -26,6 +32,12 @@ final class CatalogueStanding(contributions: PluginContribution.Directory, jobs:
     jobs.completed(CatalogueStanding.importKind).map(CatalogueStanding.reported)
 
 object CatalogueStanding:
+  trait Registered:
+    def catalogues(): Either[Problems, Vector[Event.CatalogueInfo]]
+
+  object Registered:
+    def none: Registered = () => Right(Vector.empty)
+
   final case class Terms(licence: Event.CatalogueInfo.Licence, citation: Event.CatalogueInfo.Citation)
 
   private[events] def importKind: Job.Kind = Job.Kind("events-import")

@@ -76,7 +76,7 @@ final class PostgresEventImportServiceSuite extends EventImportServiceContract:
       )
       assertEquals(moved, Right(1))
       val listed: Vector[Event.CatalogueListing] =
-        environment.events.catalogues.fold(problems => fail(problems.toString), identity)
+        environment.events.catalogues(Vector.empty).fold(problems => fail(problems.toString), identity)
       val gone = listed.find(listing => Event.CatalogueInfo.Id.rawOf(listing.id) == "zq-gone").getOrElse(fail("gone"))
       assertEquals((gone.info, Event.CatalogueListing.Records.rawOf(gone.records)), (None, 1L))
       val gvp = listed.find(listing => Event.CatalogueInfo.Id.rawOf(listing.id) == "gvp").getOrElse(fail("gvp"))

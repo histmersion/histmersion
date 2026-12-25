@@ -96,7 +96,8 @@ final class EventsControllersSuite extends FunSuite:
           SharedState(Map.empty[EntityId[Job], Job]),
           Clock.fixed(Instant.parse("2026-12-12T10:00:00Z"), ZoneOffset.UTC),
           Ids(Clock.fixed(Instant.parse("2026-12-12T10:00:00Z"), ZoneOffset.UTC), Random(31))
-        )
+        ),
+        CatalogueStanding.Registered.none
       )
     )
 

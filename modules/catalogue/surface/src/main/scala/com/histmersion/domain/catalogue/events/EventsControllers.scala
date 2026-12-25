@@ -154,7 +154,8 @@ final class EventsControllers(
 
   def catalogues()(using granted: Granted.CatalogueRead): Either[Problems, Vector[WireEvent.CatalogueInfo]] =
     for
-      listed <- events.catalogues
+      installed <- standing.registeredCatalogues
+      listed <- events.catalogues(installed)
       reported <- standing.reported
     yield listed.map(listing => wireListing(listing, reported, standing.of(Event.Catalogue.lift.carried(listing.id))))
 
@@ -917,6 +918,10 @@ object EventsControllers:
         .getOrElse(WireEvent.Citation.lift.carried(Event.CatalogueRef.Citation.unregistered(provider))),
       home = listing.info.map(info => WireEvent.Home.lift.carried(info.home)),
       records = WireEvent.CatalogueRecords.lift.carried(listing.records),
+      configured = listing.configuration match
+        case Event.CatalogueListing.Configuration.Configured   => WireEvent.CatalogueConfigured.yes
+        case Event.CatalogueListing.Configuration.Unconfigured => WireEvent.CatalogueConfigured.no
+      ,
       standing = found match
         case PluginContribution.Standing.Installed(plugin) =>
           PluginStanding.Installed(PluginStanding.Plugin.lift.carried(plugin))

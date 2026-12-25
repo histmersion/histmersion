@@ -1110,8 +1110,29 @@ abstract class EventServiceContract extends FunSuite:
   test("catalogues returns the configured ones"):
     withSeeded { events =>
       given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
-      val found = events.catalogues.toOption.get
+      val found = events.catalogues(Vector.empty).toOption.get
       assertEquals(found.map(c => Event.CatalogueInfo.Id.rawOf(c.id)), Vector("gvp"))
+      assertEquals(found.map(_.configuration), Vector(Event.CatalogueListing.Configuration.Configured))
+    }
+
+  test("catalogues lists an installed catalogue the settings do not name first, as unconfigured"):
+    withSeeded { events =>
+      given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
+      val noaa = Event.CatalogueInfo(
+        id = Event.CatalogueInfo.Id("noaa"),
+        title = Event.CatalogueInfo.Title("NOAA"),
+        licence = Event.CatalogueInfo.Licence("public-domain"),
+        citation = Event.CatalogueInfo.Citation("NOAA NCEI"),
+        home = Event.CatalogueInfo.Home("https://www.ngdc.noaa.gov")
+      )
+      val found = events.catalogues(Vector(noaa)).toOption.get
+      assertEquals(
+        found.map(c => (Event.CatalogueInfo.Id.rawOf(c.id), c.configuration)),
+        Vector(
+          "noaa" -> Event.CatalogueListing.Configuration.Unconfigured,
+          "gvp" -> Event.CatalogueListing.Configuration.Configured
+        )
+      )
     }
 
   test("geo lists the placed events"):

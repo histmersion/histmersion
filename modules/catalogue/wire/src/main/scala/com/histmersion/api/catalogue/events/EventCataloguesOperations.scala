@@ -37,7 +37,7 @@ object EventCataloguesOperations extends Catalogue[EventCataloguesOperations], R
       Operation(
         Operation.Id("event_catalogues"),
         Operation.Summary(
-          "the registered event catalogues and every catalogue with stored records, with licence, citation, record count and plugin standing"
+          "the installed and configured event catalogues and every catalogue with stored records, with licence, citation, record count, whether it is configured and plugin standing"
         ),
         Surfaces.All,
         Exchange.get(
@@ -51,7 +51,9 @@ object EventCataloguesOperations extends Catalogue[EventCataloguesOperations], R
       Markdown.lines(
         Vector(s"### ${answer.size} catalogue(s)", "") ++
           answer.map(c =>
-            s"- **${c.title.shown}** `${c.id.shown}`${c.standing.note}" + c.home.fold("")(home => s" — ${home.shown}") +
+            s"- **${c.title.shown}** `${c.id.shown}`${c.standing.note}" +
+              (if Event.CatalogueConfigured.rawOf(c.configured) then "" else " · not configured") +
+              c.home.fold("")(home => s" — ${home.shown}") +
               s" · ${c.records.shown} record(s) · licence: ${c.licence.shown} · cite: ${c.citation.shown}"
           )
       )
