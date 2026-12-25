@@ -2627,6 +2627,228 @@ a.chip:hover {
   width: 100%;
 }
 
+.research-overview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-group);
+  max-width: 78rem;
+  padding: var(--bar-px);
+}
+
+.research-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+  gap: var(--gap-group);
+  align-items: start;
+}
+
+.is-narrow .research-columns {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.card {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface-raised);
+}
+
+.card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gap-inline) var(--gap-group);
+  padding: var(--gap-inline) var(--bar-px);
+  border-bottom: 1px solid var(--line);
+}
+
+.card-head h2 {
+  margin: 0;
+  font-size: var(--fs-lg);
+  font-weight: var(--fw-strong);
+}
+
+.card-link {
+  margin-inline-start: auto;
+  font-size: var(--fs-sm);
+}
+
+.card-row {
+  padding: var(--gap-inline) var(--bar-px);
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+.card-row:last-child {
+  border-bottom: 0;
+}
+
+.research-state-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gap-inline) var(--gap-group);
+  padding: var(--gap-inline) var(--bar-px);
+  font-weight: var(--fw-strong);
+}
+
+.research-agents {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gap-group);
+  padding: var(--gap-inline) var(--bar-px);
+}
+
+.research-agents-text {
+  flex: 1 1 20rem;
+  min-width: 0;
+}
+
+.research-agents-head {
+  font-size: var(--fs-xl);
+  font-weight: var(--fw-strong);
+}
+
+.seg {
+  display: inline-flex;
+  flex-wrap: wrap;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+.seg-option {
+  min-height: var(--control-h);
+  padding: 0 var(--bar-px);
+  border: 0;
+  border-inline-end: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--fs-control);
+  cursor: pointer;
+}
+
+.seg-option:last-child {
+  border-inline-end: 0;
+}
+
+.seg-option.is-on {
+  background: var(--review-passed-soft);
+  color: var(--review-passed);
+}
+
+.seg-option:focus-visible {
+  outline: var(--focus-ring-w) solid var(--accent);
+  outline-offset: calc(-1 * var(--focus-ring-w));
+}
+
+.decision-question {
+  font-weight: var(--fw-strong);
+}
+
+.decision-reason {
+  margin-top: var(--gap-inline);
+}
+
+.decision-row .btn-group {
+  margin-top: var(--gap-inline);
+}
+
+.goal-progress {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-inline);
+}
+
+.goal-progress-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gap-inline);
+}
+
+.meter {
+  --meter-fill: 0;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--sunk);
+  overflow: hidden;
+}
+
+.meter i {
+  display: block;
+  width: calc(var(--meter-fill) * 1%);
+  height: 100%;
+  background: var(--accent);
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gap-inline);
+  min-height: var(--control-h);
+  padding: 0 var(--bar-px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: var(--surface-raised);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--fs-control);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.pill--attn {
+  border-color: var(--review-attention);
+  background: var(--review-attention-soft);
+  color: var(--review-attention);
+}
+
+.pill-dot {
+  flex: none;
+  width: var(--unread-dot);
+  height: var(--unread-dot);
+  border-radius: 50%;
+  background: var(--ink-muted);
+}
+
+.pill-dot.is-on {
+  background: var(--review-passed);
+}
+
+.is-phone .pill-text {
+  display: none;
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-sm);
+}
+
+.data-table th,
+.data-table td {
+  padding: var(--gap-inline);
+  border-bottom: 1px solid var(--line);
+  text-align: start;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.run-trace summary {
+  cursor: pointer;
+  font-size: var(--fs-sm);
+}
+
+.run-trace pre {
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+}
+
 .is-hidden {
   display: none;
 }

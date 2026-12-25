@@ -9,6 +9,7 @@ import api.settings.instance.{Health, Info, InstanceOperations, Session, UiConfi
 import kernel.boundary.dom.DomValue
 import web.activity.Activity
 import web.activity.Activity.Tab as ActivityTab
+import web.automation.Automation
 import web.explore.{Delay, Explore, ExplorePage, SearchDraft}
 import web.graph.GraphPanel
 import web.items.ItemPage
@@ -70,13 +71,17 @@ final class Shell(
 
   private val settings: Preferences = Preferences(transport, desk.open, router.go)
 
-  private val research: Research = Research(hash, router, desk.open, transport)
+  private val automation: Automation = Automation(hash, router, desk.open, transport)
+
+  private val research: Research =
+    Research(hash, router, desk.open, transport, Some((slug, held) => automation.schedules(slug, held)))
 
   private val activity: Activity = Activity(
     hash,
     router,
     transport,
-    worklog = Some((held, ticks) => research.lists(ListState.Kind.Log, held, ticks))
+    worklog = Some((held, ticks) => research.lists(ListState.Kind.Log, held, ticks)),
+    agentWork = Some((tab, held) => automation.page(Route.Activity(tab), held))
   )
 
   private val entitlements: Signal[Entitlements] =
@@ -180,6 +185,10 @@ final class Shell(
       child <-- config.state.map(Explore.ready).distinct.map(_.fold(emptyNode)(search)),
       div(
         Classes.of(Class.TopStatus),
+        child <-- opened
+          .combineWith(entitlements)
+          .distinct
+          .map((shown, held) => Shell.closed(shown).fold(automation.pills(held))(_ => emptyNode)),
         child <-- entitlements.map(_.allowed[Permission.SettingsRead]).distinctBy(_.isDefined).map {
           case Some(reading) => themed(using reading)
           case None          => emptyNode
@@ -281,14 +290,12 @@ final class Shell(
     case Route.PlacePage(id) => div(child <-- entitlements.map(held => ItemPage(held, transport).place(id)))
     case Route.EventPage(id) => div(child <-- entitlements.map(held => ItemPage(held, transport).event(id)))
     case Route.JobPage(id)   => div(child <-- entitlements.map(held => ItemPage(held, transport).job(id)))
-    case Route.Research(_)   => placeholder(route)
-
-  private def placeholder(route: Route): HtmlElement =
-    sectionTag(
-      Classes.of(Class.Panel),
-      h2(Classes.of(Class.PanelTitle), route.label),
-      p(Classes.of(Class.Status), "This page is not built yet.")
-    )
+    case Route.RunPage(_) | Route.ManagerPage(_) =>
+      div(child <-- entitlements.map(held => automation.page(route, held)))
+    case Route.Research(
+          ResearchSection.Overview | ResearchSection.State | ResearchSection.Decisions | ResearchSection.Models
+        ) =>
+      div(child <-- entitlements.map(held => automation.page(route, held)))
 
   private def aboutFacts: HtmlElement =
     div(
@@ -328,8 +335,9 @@ final class Shell(
       div(child <-- entitlements.map(held => research.lists(ListState.Kind.Acquire, held)))
     case WindowKey.Log  => div(child <-- entitlements.map(activity.element(ActivityTab.Worklog, _)))
     case WindowKey.Jobs => div(child <-- entitlements.map(activity.element(ActivityTab.JobList, _)))
-    case WindowKey.Runs | WindowKey.Models | WindowKey.Approvals | WindowKey.Managers =>
-      p(Classes.of(Class.Status), "This window is not built yet.")
+    case WindowKey.Runs | WindowKey.Models | WindowKey.Approvals | WindowKey.Managers | WindowKey.Run(_) |
+        WindowKey.Manager(_) =>
+      div(child <-- entitlements.map(held => automation.window(key, held)))
 
 object Shell:
   def unreachableNotice: String =

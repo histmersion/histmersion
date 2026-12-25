@@ -1,7 +1,9 @@
 package com.histmersion
 package web.shell
 
+import api.automation.agents.RunInfo
 import api.automation.goals.Goal
+import api.automation.managers.ManagerInfo
 import api.catalogue.events.Event
 import api.catalogue.places.Place
 import api.jobs.JobInfo
@@ -24,6 +26,8 @@ enum Route derives CanEqual:
   case PlacePage(id: Place.Id)
   case EventPage(id: Event.Id)
   case JobPage(id: JobInfo.Id)
+  case RunPage(id: RunInfo.Id)
+  case ManagerPage(id: ManagerInfo.Id)
   case Settings(section: SettingsSection)
   case Setup
 
@@ -33,6 +37,7 @@ enum Route derives CanEqual:
     case Library(_)                  => Some(Route.Tab.Library)
     case Research(_)                 => Some(Route.Tab.Research)
     case Activity(_) | JobPage(_)    => Some(Route.Tab.Research)
+    case RunPage(_) | ManagerPage(_) => Some(Route.Tab.Research)
     case PlacePage(_) | EventPage(_) => Some(Route.Tab.Explore)
     case Settings(_)                 => Some(Route.Tab.Settings)
     case Setup                       => None
@@ -46,6 +51,8 @@ enum Route derives CanEqual:
     case PlacePage(_)      => "Place"
     case EventPage(_)      => "Event"
     case JobPage(_)        => "Job"
+    case RunPage(_)        => "Agent run"
+    case ManagerPage(_)    => "Agent manager"
     case Settings(section) => section.label
     case Setup             => "Setup"
 
@@ -93,6 +100,8 @@ object Route:
       case PlacePage(id)                    => Vector("place", encodeURIComponent(written(id)))
       case EventPage(id)                    => Vector("event", encodeURIComponent(written(id)))
       case JobPage(id)                      => Vector("job", encodeURIComponent(written(id)))
+      case RunPage(id)                      => Vector("run", encodeURIComponent(written(id)))
+      case ManagerPage(id)                  => Vector("manager", encodeURIComponent(written(id)))
       case Settings(section)                => Vector("settings", section.slug)
       case Setup                            => Vector("setup")
 
@@ -110,6 +119,8 @@ object Route:
       case Vector("place", id)                  => decoded[Place.Id](id).map(PlacePage(_))
       case Vector("event", id)                  => decoded[Event.Id](id).map(EventPage(_))
       case Vector("job", id)                    => decoded[JobInfo.Id](id).map(JobPage(_))
+      case Vector("run", id)                    => decoded[RunInfo.Id](id).map(RunPage(_))
+      case Vector("manager", id)                => decoded[ManagerInfo.Id](id).map(ManagerPage(_))
       case Vector("research", slug)             => ResearchSection.values.find(_.slug == slug).map(Research(_))
       case Vector("settings", slug)             => SettingsSection.values.find(_.slug == slug).map(Settings(_))
       case _                                    => None

@@ -38,7 +38,7 @@ final class LibraryPage(
       reading.element(key, held)
     case WindowKey.Jobs | WindowKey.Acquire | WindowKey.Tasks | WindowKey.Log | WindowKey.ApiKey | WindowKey.About |
         WindowKey.Runs | WindowKey.Models | WindowKey.Approvals | WindowKey.Goals | WindowKey.GoalPage(_) |
-        WindowKey.Managers =>
+        WindowKey.Managers | WindowKey.Run(_) | WindowKey.Manager(_) =>
       div()
 
   def element(section: LibrarySection, held: Entitlements): HtmlElement = div(
@@ -198,7 +198,8 @@ object LibraryPage:
     case WindowKey.Source(_) | WindowKey.Article(_) => true
     case WindowKey.Graph(_) | WindowKey.EditSource(_) | WindowKey.Jobs | WindowKey.Upload | WindowKey.Acquire |
         WindowKey.Tasks | WindowKey.Log | WindowKey.ApiKey | WindowKey.About | WindowKey.Runs | WindowKey.Models |
-        WindowKey.Approvals | WindowKey.Goals | WindowKey.GoalPage(_) | WindowKey.Merge | WindowKey.Managers =>
+        WindowKey.Approvals | WindowKey.Goals | WindowKey.GoalPage(_) | WindowKey.Merge | WindowKey.Managers |
+        WindowKey.Run(_) | WindowKey.Manager(_) =>
       false
 
   def written[T](value: T)(using dom: DomValue[T]): String = dom.write(value)

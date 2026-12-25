@@ -41,7 +41,7 @@ final class ReadingPane(
       held.allowed[Permission.LibraryRead].fold(Sidebar.refused)(editing(citekey, held, _))
     case WindowKey.Jobs | WindowKey.Upload | WindowKey.Acquire | WindowKey.Tasks | WindowKey.Log | WindowKey.ApiKey |
         WindowKey.About | WindowKey.Runs | WindowKey.Models | WindowKey.Approvals | WindowKey.Goals |
-        WindowKey.GoalPage(_) | WindowKey.Merge | WindowKey.Managers =>
+        WindowKey.GoalPage(_) | WindowKey.Merge | WindowKey.Managers | WindowKey.Run(_) | WindowKey.Manager(_) =>
       div()
 
   private def source(citekey: Citekey, held: Entitlements, allowed: Allowed[Permission.LibraryRead]): HtmlElement =

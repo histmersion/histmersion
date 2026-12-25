@@ -1,6 +1,7 @@
 package com.histmersion
 package web.activity
 
+import api.automation.agents.RunInfo
 import api.jobs.JobInfo
 import api.kernel.operation.Permission
 import api.kernel.style.Class
@@ -26,7 +27,8 @@ final class Activity(
     router: Router[Route],
     transport: Fetcher,
     ticks: UiConfig => EventStream[Unit] = Activity.ticks,
-    worklog: Option[(Entitlements, EventStream[Unit]) -> HtmlElement] = None
+    worklog: Option[(Entitlements, EventStream[Unit]) -> HtmlElement] = None,
+    agentWork: Option[(Activity.Tab, Entitlements) -> HtmlElement] = None
 ):
   private val config: Request[Unit, UiConfig] =
     Request.bootstrap(InstanceOperations, InstanceOperations.Config, transport)
@@ -69,7 +71,9 @@ final class Activity(
             case Activity.Tab.Jobs | Activity.Tab.JobList =>
               p(Classes.of(Class.Status), "The background jobs list is not available yet.")
             case Activity.Tab.Running | Activity.Tab.Agents | Activity.Tab.Yours | Activity.Tab.Runs =>
-              p(Classes.of(Class.Status), "Agent activity is not available yet.")
+              agentWork.fold(p(Classes.of(Class.Status), "Agent activity is not available yet."))(view =>
+                view(tab, held)
+              )
       },
       onMountCallback(_ => config.run(()))
     )
@@ -202,8 +206,13 @@ final class Activity(
                 Activity.written(key),
                 onClick --> (_ => context(key))
               )
-            case LogEvent.Subject.AgentRun(key) => span("Run ", Activity.written(key))
-            case LogEvent.Subject.Request(key)  => span("Request ", Activity.written(key))
+            case LogEvent.Subject.AgentRun(key) =>
+              Activity
+                .run(key)
+                .fold[HtmlElement](span("Run ", Activity.written(key)))(id =>
+                  a(Route.followed(Route.RunPage(id), router.go), "Run ", Activity.written(key))
+                )
+            case LogEvent.Subject.Request(key) => span("Request ", Activity.written(key))
           },
           event.what match
             case LogEvent.What.ProblemRaised(Some(id), _) =>
@@ -245,6 +254,8 @@ object Activity:
     encodeURIComponent(written(value))
 
   def job(key: LogEvent.Key): Option[JobInfo.Id] = summon[DomValue[JobInfo.Id]].read(written(key)).toOption
+
+  def run(key: LogEvent.Key): Option[RunInfo.Id] = summon[DomValue[RunInfo.Id]].read(written(key)).toOption
 
   def loading[A](state: Loaded[A]): Boolean = state match
     case Loaded.Loading(_)                                                                         => true

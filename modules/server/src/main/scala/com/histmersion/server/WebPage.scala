@@ -50,6 +50,8 @@ final class WebPage(
       page(endpoint.get.in("place").in(path[String]("id"))),
       page(endpoint.get.in("event").in(path[String]("id"))),
       page(endpoint.get.in("job").in(path[String]("id"))),
+      page(endpoint.get.in("run").in(path[String]("id"))),
+      page(endpoint.get.in("manager").in(path[String]("id"))),
       keyed,
       endpoint.get
         .in(WebPage.served)
