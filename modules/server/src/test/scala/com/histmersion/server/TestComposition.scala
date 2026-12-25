@@ -1483,7 +1483,7 @@ object TestComposition:
   def build: BuildId = BuildId("0123456789abcdef0123456789abcdef")
 
   def sessions: SessionKey =
-    SessionKey(
+    new SessionKey(
       SessionKey.Material.of("a test's session secret"),
       () => SessionKey.Material.of("a nonce"),
       clock,
@@ -1498,7 +1498,7 @@ object TestComposition:
     def principal(request: ServerRequest): Either[Problems, Principal] =
       real.principal(request).map {
         case Principal.Anonymous => Principal.Local
-        case other               => other
+        case known @ (Principal.Local | Principal.Delegated | Principal.Person(_) | Principal.System(_)) => known
       }
     def reached(request: ServerRequest): Either[Problems, Unit] = real.reached(request)
     def opening(request: ServerRequest): ServerAuthentication.Opening = real.opening(request)

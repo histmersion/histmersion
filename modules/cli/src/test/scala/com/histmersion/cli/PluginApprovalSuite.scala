@@ -35,7 +35,8 @@ final class PluginApprovalSuite extends FunSuite:
     assert(!PluginApproval.selected(Vector("plugins")))
 
   test("the digest to approve is the one the server names for that plugin's unapproved grants"):
-    val listed = report(entry(PluginsReport.Id("zq-own"), Vector(unapproved)), entry(PluginsReport.Id("other"), Vector.empty))
+    val listed =
+      report(entry(PluginsReport.Id("zq-own"), Vector(unapproved)), entry(PluginsReport.Id("other"), Vector.empty))
     assertEquals(PluginApproval.awaiting(listed, "zq-own"), Right("ab" * 32))
     assert(PluginApproval.awaiting(listed, "other").isLeft)
     assert(PluginApproval.awaiting(listed, "missing").isLeft)

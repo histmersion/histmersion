@@ -90,7 +90,7 @@ final class ItemPageSuite extends FunSuite:
           calls.update(_ + 1)
           Fetcher.Answer.Answered(200, writeToString(job(status.now())))
       }
-    val writer = Entitlements.of(Vector(Permission.Name("instance.read"), Permission.Name("settings.write")))
+    val writer = Entitlements.of(Vector(Permission.Name("settings.read"), Permission.Name("settings.write")))
     mounted(ItemPage(writer, transport, _ => ticks.events).job(JobInfo.Id("job one"))) { container =>
       def control(label: String): HTMLElement =
         val buttons = container.querySelectorAll("button")

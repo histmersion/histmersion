@@ -105,7 +105,9 @@ package cli {
         .flatMap(entry =>
           entry.errors
             .filter(_.`case` == Problem.Case("Unapproved"))
-            .flatMap(problem => sha256.findFirstMatchIn(problem.text.shown).flatMap(found => Option(found.group(1))).toVector)
+            .flatMap(problem =>
+              sha256.findFirstMatchIn(problem.text.shown).flatMap(found => Option(found.group(1))).toVector
+            )
             .headOption
             .toRight(Transport.Rejected(Exit.Usage, s"$plugin has no grants awaiting approval"))
         )
